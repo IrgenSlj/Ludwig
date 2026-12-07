@@ -1,11 +1,15 @@
-__pycache__/
-*.pyc
-*.egg-info/
-.DS_Store
+/research/
+/target/
+node_modules/
+dist/
 .env
+.DS_Store
+# Local artifacts from earlier checkouts
 .venv/
 .pytest_cache/
 .ruff_cache/
+__pycache__/
+*.egg-info/
 /report/
 /out/
 /deploy/backups/
