@@ -1,0 +1,177 @@
+{
+  "schema": "ludwig.modeling-fixture/1",
+  "name": "arched-window-frame-unit",
+  "description": "Invented joinery frame: arched profile, through opening, six instances, large survey offset. Mirrors frame-detail.md.",
+  "units": { "length": "mm", "area": "mm2", "volume": "mm3", "angle": "deg" },
+  "tolerances": { "linear_mm": 0.01, "area_relative": 1e-06, "volume_relative": 1e-06 },
+  "georeference": {
+    "crs": "EPSG:28992",
+    "vertical_datum": "NAP",
+    "origin": { "x_m": 121384.512, "y_m": 487205.337, "z_m": -2.15 },
+    "note": "Document metadata only; must not alter part geometry."
+  },
+  "profile": {
+    "plane": "XY",
+    "closed": true,
+    "orientation": "counter-clockwise",
+    "vertices": [
+      { "id": "A", "x": 0, "y": 0 },
+      { "id": "B", "x": 1200, "y": 0 },
+      { "id": "C", "x": 1200, "y": 1450 },
+      { "id": "D", "x": 0, "y": 1450 }
+    ],
+    "segments": [
+      { "id": "AB", "kind": "line", "from": "A", "to": "B", "length": 1200 },
+      { "id": "BC", "kind": "line", "from": "B", "to": "C", "length": 1450 },
+      {
+        "id": "CD",
+        "kind": "arc",
+        "from": "C",
+        "to": "D",
+        "radius": 1275,
+        "center": { "x": 0, "y": 325 },
+        "sagitta": 150,
+        "arc_length": 1249.391,
+        "apex": { "x": 0, "y": 1600 }
+      },
+      { "id": "DA", "kind": "line", "from": "D", "to": "A", "length": 1450 }
+    ],
+    "expected": { "area": 1861486.878, "perimeter": 5349.391, "edges": 4, "vertices": 4 }
+  },
+  "operations": [
+    {
+      "id": 1,
+      "op": "sketch",
+      "input": "profile",
+      "expected": { "area": 1861486.878, "edges": 4, "line_edges": 3, "arc_edges": 1 }
+    },
+    {
+      "id": 2,
+      "op": "extrude",
+      "direction": "+Z",
+      "distance": 114,
+      "expected": {
+        "solids": 1,
+        "shells": 1,
+        "volume": 212209504.148,
+        "bbox": { "x": 1200, "y": 1600, "z": 114 }
+      }
+    },
+    {
+      "id": 3,
+      "op": "cut",
+      "shape": "rectangle",
+      "x": [-490, 490],
+      "y": [130, 1310],
+      "through": true,
+      "expected": {
+        "solids": 1,
+        "volume": 80379904.148,
+        "opening_perimeter": 4320,
+        "web_to_apex": 290
+      }
+    },
+    {
+      "id": 4,
+      "op": "instance",
+      "count": 6,
+      "shared_definition": true,
+      "placements": [
+        { "id": 1, "translation": [0, 0, 0], "rotation_z": 0 },
+        { "id": 2, "translation": [1350, 0, 0], "rotation_z": 0 },
+        { "id": 3, "translation": [2700, 0, 0], "rotation_z": 0 },
+        { "id": 4, "translation": [0, 1750, 0], "rotation_z": 0 },
+        { "id": 5, "translation": [1350, 1750, 0], "rotation_z": 0 },
+        { "id": 6, "translation": [2700, 1750, 0], "rotation_z": 0 }
+      ],
+      "expected": { "instances": 6, "bbox": { "x": 3900, "y": 3350, "z": 114 } }
+    },
+    {
+      "id": 5,
+      "op": "set_parameter",
+      "parameter": "opening_width",
+      "from": 980,
+      "to": 900,
+      "anchor": "opening_center",
+      "affected": "all_instances",
+      "expected": { "volume_per_instance": 91141504.148, "unchanged_faces": ["outer_profile", "front", "back"] }
+    },
+    {
+      "id": 6,
+      "op": "section",
+      "plane": { "normal": [1, 0, 0], "origin": [0, 0, 0] },
+      "expected": { "area": 47880, "loops": 2, "outer_loop_height": 1600 }
+    },
+    {
+      "id": 7,
+      "op": "export",
+      "format": "STEP",
+      "protocol": "AP242",
+      "units": "mm",
+      "reopen_in_independent_tool": true,
+      "expected": {
+        "solids": 1,
+        "shells": 1,
+        "loops": 2,
+        "volume": 80379904.148,
+        "arc_entity": { "kind": "CIRCLE", "radius": 1275 }
+      }
+    },
+    {
+      "id": 8,
+      "op": "undo",
+      "targets_operation": 5,
+      "expected": { "volume_per_instance": 80379904.148, "instances": 6 }
+    }
+  ],
+  "measurements": [
+    { "name": "outer_width", "value": 1200, "tolerance": 0.01 },
+    { "name": "outer_height", "value": 1600, "tolerance": 0.01 },
+    { "name": "arc_radius", "value": 1275, "tolerance": 0.01 },
+    { "name": "chord_at_y1500", "value": 989.949, "tolerance": 0.01 },
+    { "name": "opening_width", "value": 980, "tolerance": 0.01 },
+    { "name": "opening_height", "value": 1180, "tolerance": 0.01 },
+    { "name": "depth", "value": 114, "tolerance": 0.01 }
+  ],
+  "failure_cases": [
+    {
+      "id": "self_intersection",
+      "op": "sketch",
+      "vertices": [[0, 0], [100, 0], [0, 100], [100, 100]],
+      "expect": "rejected at sketch, no solid, revision unchanged"
+    },
+    { "id": "degenerate_profile", "op": "sketch", "input": "zero_width_slit", "expect": "rejected" },
+    { "id": "open_boundary", "op": "sketch", "input": "profile_without_arc", "expect": "rejected, open boundary named" },
+    {
+      "id": "near_coincident_cut",
+      "op": "cut",
+      "shape": "rectangle",
+      "x": [-200, 200],
+      "y": [700, 1000],
+      "z": [0.001, 114],
+      "expect": "either valid result of volume 66700024.148 or clean rejection naming the sliver; outcome recorded"
+    },
+    { "id": "stale_revision", "op": "set_parameter", "base_revision": "before_operation_3", "expect": "rejected, no change" },
+    { "id": "mixed_units", "op": "extrude", "distance": 0.114, "document_unit": "mm", "expect": "explicit rejection or explicit conversion and report" }
+  ],
+  "record_per_run": [
+    "hardware_model",
+    "cpu",
+    "memory_bytes",
+    "os",
+    "kernel_name",
+    "kernel_version",
+    "kernel_commit",
+    "build_flags",
+    "bridge_version",
+    "step_wall_time_cold",
+    "step_wall_time_warm",
+    "peak_rss_bytes",
+    "face_count",
+    "edge_count",
+    "vertex_count",
+    "warnings",
+    "failures"
+  ],
+  "results_location": "research/modeling-kernel/<candidate>/<date>/"
+}

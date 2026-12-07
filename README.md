@@ -1,15 +1,36 @@
 # Ludwig
 
-Ludwig is a planned open-source 2D and 3D design application for architects, engineers, designers and makers. The first release will focus on drawing precise profiles, editing solids and issuing geometry that another tool can use.
+Ludwig is an open-source 2D and 3D design application for architects, engineers,
+designers and makers. It combines precision drafting, exact solid modelling,
+general polygon mesh editing and an interactive preview in one native Rust engine.
+The first release targets drawing precise profiles, editing solids and meshes, and
+issuing geometry that another tool can consume.
 
-Development starts with a browser interface connected to a local Rust engine. The downloadable desktop app will package both for offline use. The same engine will support optional paid services for construction workflows, fabrication checks and client presentations.
+Development starts with a browser interface connected to a local Rust engine. The
+downloadable desktop app will package both for offline use. The same engine will
+support optional paid services for construction workflows, fabrication checks and
+client presentations, and a first-class AI client that drives the same editing
+commands a person does.
 
 ## Development
 
-This checkout contains the workspace scaffold and design documents. With a Rust toolchain supporting edition 2024, run `cargo check --workspace --locked` from the root to verify the scaffold.
+This checkout contains the workspace scaffold and design documents. With a Rust
+toolchain supporting edition 2024, run `cargo check --workspace --locked` from the
+root to verify the scaffold.
 
-Start with [the first milestone](PLAN.md#1-qualify-the-modeling-kernel) and [the engine boundaries](docs/ARCHITECTURE.md). Keep technology comparisons, external sources and working research in the ignored local `research/` directory. Put reproducible decisions and acceptance criteria in the tracked plan.
+- [PLAN.md](PLAN.md) — the staged milestones and acceptance criteria.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — engine/client boundaries and the
+  editing contract.
+- [docs/spec/README.md](docs/spec/README.md) — the implementation-ready engineering
+  specification for modelling, the application core and interactive preview; start
+  here to build.
+- [docs/DECISIONS.md](docs/DECISIONS.md) — recorded irreversible choices and open
+  questions.
 
-The earlier pre-production checker is available at the `pre-rust-checker` tag. View its documentation with `git show pre-rust-checker:README.md`.
+The specification is written from first principles and names no external product or
+upstream source: an implementer writes original code against the described
+engineering. Keep technology comparisons and working research in the ignored local
+`research/` directory; put reproducible decisions and acceptance criteria in the
+tracked docs.
 
 See [LICENSE](LICENSE) and [NOTICE](NOTICE) for distribution terms.
