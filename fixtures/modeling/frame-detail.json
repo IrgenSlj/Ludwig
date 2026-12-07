@@ -1,0 +1,44 @@
+{
+  "name": "arched-window-frame",
+  "description": "Arched window frame for kernel qualification test",
+  "units": "mm",
+  "tolerance": {
+    "linear": 0.01,
+    "relative": 1e-6
+  },
+  "geometry": {
+    "profile": {
+      "width": 1200.0,
+      "height": 1600.0,
+      "arc_radius": 1275.0,
+      "opening_width": 980.0,
+      "opening_height": 1180.0
+    },
+    "instances": {
+      "count": 6,
+      "pitch_x": 1350.0,
+      "pitch_y": 1750.0
+    }
+  },
+  "expected_results": {
+    "areas": [],
+    "volumes": [],
+    "section_areas": [],
+    "exchange_validation": {
+      "units": "mm",
+      "volume": null,
+      "bbox": null,
+      "arc_entity": null
+    }
+  },
+  "failure_cases": [
+    {
+      "type": "near_coincident_cut",
+      "description": "Cut operation with near-coincident boundaries"
+    },
+    {
+      "type": "invalid_profile",
+      "description": "Invalid profile geometry that should fail"
+    }
+  ]
+}
