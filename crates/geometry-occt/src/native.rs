@@ -10,8 +10,8 @@ use std::path::Path;
 
 use cxx::UniquePtr;
 use ludwig_geometry::kernel::{
-    BackendInfo, Bounds, CurveKind, EdgeInfo, KernelAdapter, KernelError, KernelErrorCode, MassProps, SectionLoop,
-    SectionPlane, ShapeKey, StepRead, StepWrite, Validity,
+    BackendInfo, Bounds, CurveKind, Deflection, DisplayMesh, EdgeInfo, KernelAdapter, KernelError, KernelErrorCode,
+    MassProps, SectionLoop, SectionPlane, ShapeKey, StepRead, StepWrite, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile};
@@ -75,6 +75,16 @@ mod ffi {
         units: Vec<String>,
     }
 
+    /// Flat arrays: three floats per position, normal and edge point.
+    struct MeshOut {
+        positions: Vec<f32>,
+        normals: Vec<f32>,
+        triangles: Vec<u32>,
+        /// Index into `edge_points` (in points) where each edge polyline starts.
+        edge_starts: Vec<u32>,
+        edge_points: Vec<f32>,
+    }
+
     unsafe extern "C++" {
         include!("bridge.h");
 
@@ -101,6 +111,7 @@ mod ffi {
             ny: f64,
             nz: f64,
         ) -> Result<Vec<SectionEdge>>;
+        fn tessellate(self: &Session, shape: u32, linear: f64, angular: f64) -> Result<MeshOut>;
         fn write_step(self: &Session, shape: u32, path: &str, unit: &str) -> Result<u64>;
         fn read_step(self: Pin<&mut Session>, path: &str) -> Result<StepReadOut>;
         fn release(self: Pin<&mut Session>, shape: u32);
@@ -249,6 +260,23 @@ impl KernelAdapter for OcctKernel {
             loops[i].edges.push(edge(s.edge));
         }
         Ok(loops)
+    }
+
+    fn tessellate(&mut self, shape: ShapeKey, d: Deflection) -> Result<DisplayMesh, KernelError> {
+        let m = self.session.tessellate(shape.0, d.linear_mm, d.angular_rad).map_err(|e| err("tessellate", e))?;
+        let triples = |v: &[f32]| v.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect::<Vec<_>>();
+        let points = triples(&m.edge_points);
+        let mut ends: Vec<usize> = m.edge_starts.iter().skip(1).map(|&i| i as usize).collect();
+        ends.push(points.len());
+        let edges = m.edge_starts.iter().zip(ends).map(|(&a, b)| points[a as usize..b].to_vec()).collect();
+        let mesh = DisplayMesh {
+            positions: triples(&m.positions),
+            normals: triples(&m.normals),
+            triangles: m.triangles.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect(),
+            edges,
+        };
+        mesh.check().map_err(|e| KernelError::new(KernelErrorCode::InvalidResult, "tessellate", e))?;
+        Ok(mesh)
     }
 
     fn write_step(&mut self, shape: ShapeKey, path: &Path, unit: LengthUnit) -> Result<StepWrite, KernelError> {

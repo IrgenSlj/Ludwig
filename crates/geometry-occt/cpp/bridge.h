@@ -37,6 +37,7 @@ struct BoxOut;
 struct EdgeOut;
 struct SectionEdge;
 struct StepReadOut;
+struct MeshOut;
 
 class Session {
  public:
@@ -49,6 +50,7 @@ class Session {
   rust::Vec<EdgeOut> edges(uint32_t shape) const;
   rust::Vec<SectionEdge> section(uint32_t shape, double ox, double oy, double oz, double nx, double ny,
                                  double nz) const;
+  MeshOut tessellate(uint32_t shape, double linear, double angular) const;
   uint64_t write_step(uint32_t shape, rust::Str path, rust::Str unit) const;
   StepReadOut read_step(rust::Str path);
   void release(uint32_t shape);

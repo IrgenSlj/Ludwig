@@ -21,6 +21,7 @@ mod native {
         "TKBool",
         "TKBO",
         "TKShHealing",
+        "TKMesh",
         "TKPrim",
         "TKTopAlgo",
         "TKGeomAlgo",

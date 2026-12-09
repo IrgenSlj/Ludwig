@@ -18,8 +18,8 @@ The Rust-only workspace needs no native package.
 
 ```bash
 brew install opencascade                        # OCCT 7.9.3 on Apple Silicon
-cargo run -p ludwig-qualify --features occt -- qualify [--out report.json]
-cargo run --release -p ludwig-qualify -- qualify --backend truck   # pure Rust, always built
+cargo run -p ludwig-cli --features occt -- qualify [--out report.json]
+cargo run --release -p ludwig-cli -- qualify --backend truck   # pure Rust, always built
 ```
 
 Prints a `ludwig.report/1` JSON report (stdout or `--out`) and failures to
@@ -31,6 +31,18 @@ timed out, 2 fixture or usage error,
 defaults to the repository's `fixtures/modeling/frame-detail.json` from any
 working directory. `build.rs` in `crates/geometry-occt` finds OCCT through
 `OCCT_PREFIX` or the Homebrew prefix.
+
+## Preview
+
+```bash
+cargo run -p ludwig-cli --features occt -- serve [DOC.json] [--port N] [--backend occt|truck]
+```
+
+Serves `apps/web/index.html` (embedded at build time; rebuild after editing it)
+on `127.0.0.1` and prints the URL with its session token. Without a document
+path it starts from the frame detail and saves to `frame-detail.ludwig.json`.
+Ctrl-C ends the session; unsaved changes are lost. What to test is in PLAN.md
+under Preview 0.
 
 ## Local research
 

@@ -167,6 +167,47 @@ pub struct StepRead {
     pub file_length_units: Vec<String>,
 }
 
+/// Bounds on a display tessellation's deviation from the exact surface.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Deflection {
+    /// Largest chord-to-surface distance, mm.
+    pub linear_mm: f64,
+    /// Largest angle between adjacent facet normals along a curve, radians.
+    pub angular_rad: f64,
+}
+
+/// A disposable single-precision display mesh in the shape's model
+/// coordinates. Never used for measurement; regenerate it from the shape.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct DisplayMesh {
+    pub positions: Vec<[f32; 3]>,
+    /// One unit normal per position, pointing out of the solid.
+    pub normals: Vec<[f32; 3]>,
+    /// Counter-clockwise seen from outside.
+    pub triangles: Vec<[u32; 3]>,
+    /// One polyline per boundary edge, for outline drawing.
+    pub edges: Vec<Vec<[f32; 3]>>,
+}
+
+impl DisplayMesh {
+    /// Checks the invariants a renderer relies on: one normal per position,
+    /// every index in range and every coordinate finite.
+    pub fn check(&self) -> Result<(), String> {
+        if self.normals.len() != self.positions.len() {
+            return Err(format!("{} normals for {} positions", self.normals.len(), self.positions.len()));
+        }
+        let n = self.positions.len() as u64;
+        if let Some(t) = self.triangles.iter().find(|t| t.iter().any(|&i| u64::from(i) >= n)) {
+            return Err(format!("triangle {t:?} indexes past {n} positions"));
+        }
+        let finite = |p: &[f32; 3]| p.iter().all(|c| c.is_finite());
+        if !self.positions.iter().chain(&self.normals).chain(self.edges.iter().flatten()).all(finite) {
+            return Err("non-finite coordinate".into());
+        }
+        Ok(())
+    }
+}
+
 /// Narrow exact-geometry boundary. Implementations are thread-confined
 /// unless they state otherwise; the engine owns IDs, edits and regeneration.
 pub trait KernelAdapter {
@@ -186,6 +227,9 @@ pub trait KernelAdapter {
     fn bounds(&mut self, shape: ShapeKey) -> Result<Bounds, KernelError>;
     fn edges(&mut self, shape: ShapeKey) -> Result<Vec<EdgeInfo>, KernelError>;
     fn section(&mut self, shape: ShapeKey, plane: &SectionPlane) -> Result<Vec<SectionLoop>, KernelError>;
+
+    /// A display mesh of `shape` within `deflection`, for preview only.
+    fn tessellate(&mut self, shape: ShapeKey, deflection: Deflection) -> Result<DisplayMesh, KernelError>;
 
     /// Writes AP242 STEP in the given length unit.
     fn write_step(&mut self, shape: ShapeKey, path: &Path, unit: LengthUnit) -> Result<StepWrite, KernelError>;

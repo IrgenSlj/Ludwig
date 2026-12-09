@@ -14,9 +14,48 @@ Run the same headless sequence on two open-source kernel candidates: sketch, ext
 - [ ] Reproduce the better run on a second machine or a clean build with the same numbers.
 - [ ] Decision record in `docs/DECISIONS.md`: backend, license and redistribution obligations, measured tradeoffs, rejected candidate and why. No selection before the reproduced numbers exist.
 
-**Status (2026-12-09):** `ludwig qualify` runs the fixture end to end on OCCT 7.9.3 (Homebrew, Apple Silicon): profile, prism, through-cut, validation, measurement, six occurrences, width edit with a stale-revision rejection, section with an analytic R1275 edge, AP242 STEP in mm and m with a second round trip, six failure cases with the state unchanged, the nearby valid cut and the georeference check. Verdict `pass`, 139/139 checks, volume deltas below 1e-6 mm³ (2e-5 mm³ via the metre file). Without `--features occt` it exits 3. Truck 0.6 (`--backend truck`) completes the run in 1.1 s and fails 22 of 88 checks plus 5 steps. It has no exact volume (the mesh at 1e-2 mm is 700.9 mm³ low; 1e-3 mm is 43.8 mm³ low and takes 12 s and 553 MB; 1e-4 mm does not finish). It cannot verify a boolean result, and it has no analytic circle and no plane section. Its STEP is AP214 in mm only, and it cannot re-read its own export of the cut solid. Occurrences share the base solid because transforming boolean output hangs in Truck. Details are in `crates/geometry-truck/README.md`. `ludwig qualify` runs the kernel on a worker thread and writes a partial report with a failing `watchdog` step if nothing completes within `--timeout` seconds. Next: the NIST STEP File Analyzer and a receiving application on the exported files; a clean second build reproducing the numbers; then the decision record. Timings are recorded per step; peak memory is not yet.
+**Status (2026-12-09):** Preview 0 is runnable (see below). `ludwig qualify` runs the fixture end to end on OCCT 7.9.3 (Homebrew, Apple Silicon): profile, prism, through-cut, validation, measurement, six occurrences, width edit with a stale-revision rejection, section with an analytic R1275 edge, AP242 STEP in mm and m with a second round trip, six failure cases with the state unchanged, the nearby valid cut and the georeference check. Verdict `pass`, 139/139 checks, volume deltas below 1e-6 mm³ (2e-5 mm³ via the metre file). Without `--features occt` it exits 3. Truck 0.6 (`--backend truck`) completes the run in 1.1 s and fails 22 of 88 checks plus 5 steps. It has no exact volume (the mesh at 1e-2 mm is 700.9 mm³ low; 1e-3 mm is 43.8 mm³ low and takes 12 s and 553 MB; 1e-4 mm does not finish). It cannot verify a boolean result, and it has no analytic circle and no plane section. Its STEP is AP214 in mm only, and it cannot re-read its own export of the cut solid. Occurrences share the base solid because transforming boolean output hangs in Truck. Details are in `crates/geometry-truck/README.md`. `ludwig qualify` runs the kernel on a worker thread and writes a partial report with a failing `watchdog` step if nothing completes within `--timeout` seconds. Next: the NIST STEP File Analyzer and a receiving application on the exported files; a clean second build reproducing the numbers; then the decision record. Timings are recorded per step; peak memory is not yet.
 
 **Acceptance:** operations 1 to 6 and the exchange check hold within tolerance, every failure case is a typed error with the document unchanged, and the run repeats with identical numbers. Timings and peak memory are recorded per step but not yet gated; the reference budgets come from the selected candidate's reproducible run.
+
+## Preview 0: first testable build
+
+```bash
+cargo run -p ludwig-cli --features occt -- serve [DOCUMENT.json]   # Truck without --features occt
+```
+
+It prints a loopback URL with a session token. Open it in a browser with WebGL2. It runs the section 2 engine path on whichever kernel the binary was built with. OCCT is the default when built in, because it is the only candidate that passes milestone 1. The kernel decision record stays open until the run is reproduced.
+
+**Base features, in build order.** IDs refer to [docs/spec/FEATURES.md](docs/spec/FEATURES.md).
+
+| # | Feature | IDs | State |
+|---|---|---|---|
+| 1 | Parametric part: arched or flat outline (width, side height, rise) or any line/arc loop, extruded to a depth, with rectangular through-openings | D-01, D-02, D-03 | Built |
+| 2 | One shared definition placed as a grid of instances; one edit updates every instance, and transform-only edits rebuild no geometry | C-11, E-09, G-07 | Built |
+| 3 | Typed commands (`ludwig_engine::command`), validated before any kernel call; named errors; the document is unchanged on failure | C-06, F-08 | Built |
+| 4 | Dry-run preview while typing, commit on Enter | C-07, C-14 | Built |
+| 5 | Revisions with stale-proposal rejection; undo and redo as new revisions | C-08, C-09, C-10 | Built |
+| 6 | Exact measurement from the kernel: volume per part and per instance set, area, bounds, a verified flag | 04 | Built |
+| 7 | Versioned JSON save (`ludwig.document/1`, atomic) and reopen; stable IDs that are never reused | C-01, C-05 | Built |
+| 8 | STEP export per part in mm or m (AP242 on OCCT) | 09 | Built |
+| 9 | Viewport: orbit, pan, zoom, fit, outlines, and a section plane on x, y or z with capped cuts | V-03, V-12 | Built (WebGL2) |
+| 10 | Exact section loops and dimensions drawn on the cut | 04, D-03 | Next |
+| 11 | Picking, selection, and a measure tool snapping to exact vertices, edges and arc centres | V-08, D-08 | Next |
+| 12 | Openings of any profile, and blind pockets | 03, 04 | Next |
+| 13 | Per-instance placement: move, rotate, and mirror for handing | 11, C-02 | Next |
+| 14 | Several parts and an outliner | 11 | Next |
+| 15 | Sketching outlines in a construction plane with snapping | D-04, D-08, D-09 | Next |
+| 16 | MCP over the same commands, with propose, approve and commit | C-13, 15 | Next |
+| 17 | DXF profile in; DXF and dimensioned PDF out | 09, milestone 4 | Later |
+
+**What to test:**
+1. Change the width, side height, rise, depth, an opening, or the grid. All instances update, and the measured volume changes.
+2. Try invalid values: an opening outside the outline, one within 0.1 mm of an edge, two overlapping openings, depth 0, or a rise over half the width. Each gives a named error, and the revision does not move.
+3. Undo and redo with the buttons or Ctrl/Cmd+Z.
+4. Save, stop the server, then start it again on the same file.
+5. Export STEP and open it in another tool.
+
+`crates/cli/tests/engine_occt.rs` asserts the fixture volumes through this path (63457819.06421 mm³, and 61333819.06421 mm³ after the opening edit) to within 1e-6 relative. `crates/preview/tests/session_api.rs` covers the API on Truck.
 
 ## 2. Establish the document and commands
 

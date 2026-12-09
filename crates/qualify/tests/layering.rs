@@ -8,7 +8,20 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("geometry-occt", &["ludwig-geometry"]),
     ("geometry-truck", &["ludwig-geometry"]),
     ("engine", &["ludwig-geometry"]),
-    ("qualify", &["ludwig-geometry", "ludwig-geometry-occt", "ludwig-geometry-truck"]),
+    // The Truck adapter is a dev-dependency for the Truck fixture test.
+    ("qualify", &["ludwig-geometry", "ludwig-geometry-truck"]),
+    ("preview", &["ludwig-engine", "ludwig-geometry", "ludwig-geometry-truck"]),
+    (
+        "cli",
+        &[
+            "ludwig-engine",
+            "ludwig-geometry",
+            "ludwig-geometry-occt",
+            "ludwig-geometry-truck",
+            "ludwig-preview",
+            "ludwig-qualify",
+        ],
+    ),
     ("mcp", &["ludwig-engine"]),
 ];
 

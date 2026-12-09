@@ -8,8 +8,8 @@ use std::rc::Rc;
 
 use ludwig_geometry::DVec3;
 use ludwig_geometry::kernel::{
-    BackendInfo, Bounds, EdgeInfo, KernelAdapter, KernelError, KernelErrorCode as Code, MassProps, SectionLoop,
-    SectionPlane, ShapeKey, StepRead, StepWrite, Validity,
+    BackendInfo, Bounds, Deflection, DisplayMesh, EdgeInfo, KernelAdapter, KernelError, KernelErrorCode as Code,
+    MassProps, SectionLoop, SectionPlane, ShapeKey, StepRead, StepWrite, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile};
@@ -249,6 +249,45 @@ impl KernelAdapter for TruckKernel {
 
     fn section(&mut self, _: ShapeKey, _: &SectionPlane) -> Result<Vec<SectionLoop>, KernelError> {
         Err(fail(Code::Unsupported, "section", "Truck 0.6 has no plane section"))
+    }
+
+    fn tessellate(&mut self, shape: ShapeKey, d: Deflection) -> Result<DisplayMesh, KernelError> {
+        const OP: &str = "tessellate";
+        if !(d.linear_mm > 0.0 && d.angular_rad > 0.0) {
+            return Err(fail(Code::InvalidInput, OP, "deflection must be positive"));
+        }
+        let stored = self.get(shape, OP)?;
+        guard(OP, || {
+            // The measurement mesh is cached and finer than any display needs.
+            let place = |p: Point3| {
+                let v = DVec3::new(p.x, p.y, p.z);
+                stored.placement.as_ref().map_or(v, |pl| pl.transform_point(v))
+            };
+            let f32x3 = |v: DVec3| [v.x as f32, v.y as f32, v.z as f32];
+            let mirrored = stored.placement.as_ref().is_some_and(Placement::is_mirrored);
+            let mut out = DisplayMesh::default();
+            for mesh in stored.base.meshes() {
+                let pos = mesh.positions();
+                for t in mesh.tri_faces() {
+                    let [a, b, c] = [t[0].pos, t[1].pos, t[2].pos].map(|i| place(pos[i]));
+                    let (b, c) = if mirrored { (c, b) } else { (b, c) };
+                    let n = (b - a).cross(c - a).normalize_or_zero();
+                    let first = out.positions.len() as u32;
+                    out.positions.extend([a, b, c].map(f32x3));
+                    out.normals.extend([f32x3(n); 3]);
+                    out.triangles.push([first, first + 1, first + 2]);
+                }
+            }
+            out.edges = stored
+                .base
+                .body
+                .edge_polylines(d.linear_mm)
+                .into_iter()
+                .map(|line| line.into_iter().map(|p| f32x3(place(p))).collect())
+                .collect();
+            out.check().map_err(|e| fail(Code::InvalidResult, OP, e))?;
+            Ok(out)
+        })
     }
 
     fn write_step(&mut self, shape: ShapeKey, path: &Path, unit: LengthUnit) -> Result<StepWrite, KernelError> {

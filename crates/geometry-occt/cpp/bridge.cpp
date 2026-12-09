@@ -15,14 +15,17 @@
 #include <BRepBuilderAPI_MakeWire.hxx>
 #include <BRepCheck_Analyzer.hxx>
 #include <BRepGProp.hxx>
+#include <BRepMesh_IncrementalMesh.hxx>
 #include <BRepPrimAPI_MakePrism.hxx>
 #include <BRepTools_WireExplorer.hxx>
 #include <BRep_Tool.hxx>
 #include <Bnd_Box.hxx>
 #include <GCPnts_AbscissaPoint.hxx>
+#include <GCPnts_TangentialDeflection.hxx>
 #include <GProp_GProps.hxx>
 #include <IFSelect_ReturnStatus.hxx>
 #include <Message.hxx>
+#include <Poly_Triangulation.hxx>
 #include <Message_Messenger.hxx>
 #include <Message_PrinterOStream.hxx>
 #include <Interface_Static.hxx>
@@ -38,6 +41,7 @@
 #include <TopTools_IndexedMapOfShape.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Edge.hxx>
+#include <TopoDS_Face.hxx>
 #include <TopoDS_Vertex.hxx>
 #include <TopoDS_Wire.hxx>
 #include <gp_Ax2.hxx>
@@ -238,6 +242,54 @@ rust::Vec<SectionEdge> Session::section(uint32_t shape, double ox, double oy, do
       se.closed = closed;
       se.edge = describe(ex.Current());
       out.push_back(std::move(se));
+    }
+  }
+  return out;
+}
+
+MeshOut Session::tessellate(uint32_t shape, double linear, double angular) const {
+  if (!(linear > 0.0) || !(angular > 0.0)) fail("invalid_input", "deflection must be positive");
+  // Meshing caches triangulations on the shape's faces. Measurement and
+  // sections read the exact geometry, so the cache cannot change a result.
+  const TopoDS_Shape &s = get(shape);
+  BRepMesh_IncrementalMesh mesher(s, linear, Standard_False, angular, Standard_True);
+  if (!mesher.IsDone()) fail("operation_failed", "meshing did not complete");
+  MeshOut out;
+  for (TopExp_Explorer fx(s, TopAbs_FACE); fx.More(); fx.Next()) {
+    const TopoDS_Face &face = TopoDS::Face(fx.Current());
+    TopLoc_Location loc;
+    Handle(Poly_Triangulation) tri = BRep_Tool::Triangulation(face, loc);
+    if (tri.IsNull()) fail("operation_failed", "a face has no triangulation");
+    if (!tri->HasNormals()) tri->ComputeNormals();
+    const gp_Trsf &t = loc.Transformation();
+    const bool reversed = face.Orientation() == TopAbs_REVERSED;
+    const uint32_t base = static_cast<uint32_t>(out.positions.size() / 3);
+    for (int i = 1; i <= tri->NbNodes(); ++i) {
+      gp_Pnt p = tri->Node(i).Transformed(t);
+      gp_Dir n = tri->Normal(i).Transformed(t);
+      if (reversed) n.Reverse();
+      for (double c : {p.X(), p.Y(), p.Z()}) out.positions.push_back(static_cast<float>(c));
+      for (double c : {n.X(), n.Y(), n.Z()}) out.normals.push_back(static_cast<float>(c));
+    }
+    for (int i = 1; i <= tri->NbTriangles(); ++i) {
+      int a, b, c;
+      tri->Triangle(i).Get(a, b, c);
+      if (reversed) std::swap(b, c);
+      for (int k : {a, b, c}) out.triangles.push_back(base + static_cast<uint32_t>(k - 1));
+    }
+  }
+  TopTools_IndexedMapOfShape edges;
+  TopExp::MapShapes(s, TopAbs_EDGE, edges);
+  for (int i = 1; i <= edges.Extent(); ++i) {
+    const TopoDS_Edge &e = TopoDS::Edge(edges(i));
+    if (BRep_Tool::Degenerated(e)) continue;
+    BRepAdaptor_Curve c(e);
+    GCPnts_TangentialDeflection pts(c, angular, linear);
+    if (pts.NbPoints() < 2) continue;
+    out.edge_starts.push_back(static_cast<uint32_t>(out.edge_points.size() / 3));
+    for (int k = 1; k <= pts.NbPoints(); ++k) {
+      gp_Pnt p = pts.Value(k);
+      for (double v : {p.X(), p.Y(), p.Z()}) out.edge_points.push_back(static_cast<float>(v));
     }
   }
   return out;

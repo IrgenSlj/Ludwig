@@ -29,6 +29,8 @@ pub(crate) trait Body {
     /// One triangle mesh per boundary shell, chord deviation within `tol` mm.
     fn meshes(&self, tol: f64) -> Vec<PolygonMesh>;
     fn edges(&self) -> Vec<EdgeInfo>;
+    /// One polyline per edge, chord deviation within `tol` mm.
+    fn edge_polylines(&self, tol: f64) -> Vec<Vec<Point3>>;
     fn step_text(&self) -> String;
 }
 
@@ -55,6 +57,17 @@ where
     fn edges(&self) -> Vec<EdgeInfo> {
         let mut seen = HashSet::new();
         self.edge_iter().filter(|e| seen.insert(e.id())).map(|e| edge_info(&e.oriented_curve())).collect()
+    }
+
+    fn edge_polylines(&self, tol: f64) -> Vec<Vec<Point3>> {
+        let mut seen = HashSet::new();
+        self.edge_iter()
+            .filter(|e| seen.insert(e.id()))
+            .map(|e| {
+                let c = e.oriented_curve();
+                c.parameter_division(c.range_tuple(), tol).1
+            })
+            .collect()
     }
 
     fn step_text(&self) -> String {

@@ -1,4 +1,4 @@
-//! `ludwig qualify [--backend occt|truck] [--fixture PATH] [--out PATH] [--timeout SECS]`
+//! `ludwig qualify`: runs the kernel qualification fixture.
 //!
 //! Prints the JSON report to stdout (or `--out`) and a summary to stderr.
 //! The kernel runs on a worker thread; if no step or check completes within
@@ -12,12 +12,14 @@ use std::process::ExitCode;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
-use ludwig_geometry::kernel::{BackendInfo, KernelAdapter, KernelErrorCode};
+use ludwig_geometry::kernel::BackendInfo;
 use ludwig_qualify::fixture::{Fixture, default_fixture_path};
 use ludwig_qualify::report::{Check, Report, Step, Verdict};
 use ludwig_qualify::runner::{self, Event};
 
-const USAGE: &str = "usage: ludwig qualify [--backend occt|truck] [--fixture PATH] [--out PATH] [--timeout SECS]";
+use crate::open_backend;
+
+pub const USAGE: &str = "ludwig qualify [--backend occt|truck] [--fixture PATH] [--out PATH] [--timeout SECS]";
 const DEFAULT_TIMEOUT_SECS: u64 = 600;
 
 /// What the worker thread sends back.
@@ -28,21 +30,9 @@ enum Msg {
     Done(Box<Report>),
 }
 
-fn main() -> ExitCode {
-    match cli(std::env::args().skip(1).collect()) {
-        Ok(code) => code,
-        Err((code, msg)) => {
-            eprintln!("ludwig: {msg}");
-            ExitCode::from(code)
-        }
-    }
-}
-
-fn cli(args: Vec<String>) -> Result<ExitCode, (u8, String)> {
+/// Runs `ludwig qualify` with the arguments after the subcommand.
+pub fn run(args: Vec<String>) -> Result<ExitCode, (u8, String)> {
     let mut it = args.into_iter();
-    if it.next().as_deref() != Some("qualify") {
-        return Err((2, USAGE.into()));
-    }
     let (mut backend, mut fixture, mut out) = ("occt".to_owned(), default_fixture_path(), None::<PathBuf>);
     let mut timeout = Duration::from_secs(DEFAULT_TIMEOUT_SECS);
     while let Some(flag) = it.next() {
@@ -101,7 +91,7 @@ fn supervise(
     let (tx, rx) = mpsc::channel::<Result<Msg, (u8, String)>>();
     let dir = scratch.to_owned();
     std::thread::spawn(move || {
-        let mut kernel = match open(&backend) {
+        let mut kernel = match open_backend(&backend) {
             Ok(k) => k,
             Err(e) => return drop(tx.send(Err(e))),
         };
@@ -136,13 +126,4 @@ fn supervise(
     let last = steps.last().map_or("(none)".to_owned(), |s: &Step| s.name.clone());
     steps.push(Step { name: "watchdog".into(), ok: false, error: Some(format!("{reason}; last step {last}")), millis });
     Ok(Report::new(name, info.into(), steps, checks))
-}
-
-fn open(backend: &str) -> Result<Box<dyn KernelAdapter>, (u8, String)> {
-    let result = match backend {
-        "occt" => ludwig_geometry_occt::open(),
-        "truck" => ludwig_geometry_truck::open(),
-        other => return Err((2, format!("unknown backend {other:?}; available: occt, truck"))),
-    };
-    result.map_err(|e| (if e.code == KernelErrorCode::BackendUnavailable { 3 } else { 2 }, e.to_string()))
 }

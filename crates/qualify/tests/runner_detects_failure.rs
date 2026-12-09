@@ -59,6 +59,9 @@ impl KernelAdapter for WrongVolume {
     fn section(&mut self, _s: ShapeKey, _p: &SectionPlane) -> Result<Vec<SectionLoop>, KernelError> {
         unsupported("section")
     }
+    fn tessellate(&mut self, _s: ShapeKey, _d: Deflection) -> Result<DisplayMesh, KernelError> {
+        unsupported("tessellate")
+    }
     fn write_step(&mut self, _s: ShapeKey, _p: &Path, _u: LengthUnit) -> Result<StepWrite, KernelError> {
         unsupported("write_step")
     }

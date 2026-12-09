@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ludwig preview</title>
+<style>
+  :root { --fg: #1d1f21; --muted: #6b7075; --line: #d9dcdf; --bg: #f6f7f8; --err: #b3261e; --ok: #1e6b35; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, sans-serif; color: var(--fg); }
+  body { display: grid; grid-template-columns: 320px 1fr; }
+  aside { overflow-y: auto; border-right: 1px solid var(--line); background: var(--bg); padding: 10px 12px; }
+  main { position: relative; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  h1 { font-size: 14px; margin: 0 0 2px; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 14px 0 6px; }
+  .meta { color: var(--muted); font-size: 12px; }
+  .row { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+  .row label { flex: 1; color: var(--muted); }
+  input[type=number], input[type=text], select { width: 92px; padding: 3px 5px; border: 1px solid var(--line); border-radius: 3px; font: inherit; background: #fff; }
+  input.wide { width: 100%; }
+  input.bad { border-color: var(--err); outline: 1px solid var(--err); }
+  button { font: inherit; padding: 3px 9px; border: 1px solid var(--line); border-radius: 3px; background: #fff; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  .opening { border-top: 1px solid var(--line); padding-top: 4px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .grid4 input { width: 100%; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 1px 0; } td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  #msg { min-height: 2.8em; margin-top: 8px; white-space: pre-wrap; }
+  #msg.err { color: var(--err); } #msg.ok { color: var(--ok); }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 3px; border: 1px solid currentColor; }
+  #toolbar { white-space: nowrap; position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; align-items: center; background: rgba(255,255,255,.9); padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; }
+  #hint { position: absolute; bottom: 6px; left: 8px; color: var(--muted); font-size: 11px; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Ludwig preview</h1>
+  <div class="meta" id="meta">connecting…</div>
+  <div class="row" style="margin-top:8px">
+    <button id="undo" title="Undo (Ctrl/Cmd+Z)">Undo</button>
+    <button id="redo" title="Redo (Shift+Ctrl/Cmd+Z)">Redo</button>
+    <button id="save" title="Save (Ctrl/Cmd+S)">Save</button>
+  </div>
+  <div id="parts"></div>
+  <div id="msg"></div>
+</aside>
+<main>
+  <canvas id="view"></canvas>
+  <div id="toolbar">
+    <button id="fit" title="Fit (F)">Fit</button>
+    <label><input type="checkbox" id="edges" checked> edges</label>
+    <label>section <select id="axis"><option value="">off</option><option value="0">x</option><option value="1">y</option><option value="2">z</option></select></label>
+    <input type="range" id="cut" min="0" max="1" step="0.001" value="0.5" style="width:120px" disabled>
+    <span id="cutv" class="meta"></span>
+  </div>
+  <div id="hint">drag orbit · right/shift-drag pan · wheel zoom · values in mm · Enter commits, typing previews</div>
+</main>
+<script>
+"use strict";
+const token = location.hash.slice(1);
+const $ = (id) => document.getElementById(id);
+let state = null;          // last /api/state
+const meshes = new Map();  // part id -> GPU buffers
+let busy = false;
+
+// ---------- API ----------
+async function api(method, path, body) {
+  const r = await fetch(path, {
+    method, headers: { "X-Ludwig-Session": token, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const v = await r.json().catch(() => ({ error: { code: "bad_reply", detail: `HTTP ${r.status}` } }));
+  if (!r.ok) throw v.error || { code: "http_" + r.status, detail: "" };
+  return v;
+}
+function say(text, kind) { const m = $("msg"); m.textContent = text; m.className = kind || ""; }
+function sayError(e) { say(`${e.code}\n${e.detail}`, "err"); }
+
+async function load(next) {
+  const prev = state;
+  state = next || await api("GET", "/api/state");
+  for (const p of state.parts) {
+    const old = prev && prev.parts.find((q) => q.part === p.part);
+    const changed = !old || JSON.stringify(old) !== JSON.stringify(p) || !meshes.has(p.part);
+    if (changed) upload(p.part, await api("GET", `/api/mesh?part=${p.part}`));
+  }
+  for (const id of [...meshes.keys()]) if (!state.parts.some((p) => p.part === id)) { freeMesh(meshes.get(id)); meshes.delete(id); }
+  renderPanel();
+  if (!prev) fit();
+  draw();
+}
+
+async function command(cmd, dryRun) {
+  if (busy && !dryRun) return;
+  busy = !dryRun;
+  try {
+    const r = await api("POST", "/api/command", { base_revision: state.revision, command: cmd, dry_run: !!dryRun });
+    if (dryRun) {
+      const p = r.outcome.parts.find((q) => q.part === cmd.part) || r.outcome.parts[0];
+      say(p ? `preview: volume ${fmt(p.volume_mm3 / 1e9, 6)} m³ (enter to commit)` : "preview ok", "");
+      return true;
+    }
+    await load(r.state);
+    say(`revision ${r.state.revision}: ${cmd.op.replace(/_/g, " ")}` + (r.outcome.rebuilt.length ? `, rebuilt ${r.outcome.rebuilt.map((i) => "#" + i).join(", ")}` : ""), "ok");
+    return true;
+  } catch (e) {
+    sayError(e);
+    if (!dryRun && e.code === "stale_revision") await load();
+    return false;
+  } finally { if (!dryRun) busy = false; }
+}
+
+async function history(kind) {
+  try { const r = await api("POST", `/api/${kind}`, { base_revision: state.revision }); await load(r.state); say(`revision ${r.state.revision}: ${kind}`, "ok"); }
+  catch (e) { sayError(e); }
+}
+
+// ---------- panel ----------
+const fmt = (v, d = 3) => Number(v).toLocaleString("en-US", { maximumFractionDigits: d });
+function num(value, onCommit, onPreview) {
+  const i = document.createElement("input");
+  i.type = "number"; i.step = "any"; i.value = value;
+  let t = 0;
+  i.addEventListener("input", () => {
+    clearTimeout(t);
+    const v = Number(i.value);
+    if (i.value === "" || !Number.isFinite(v)) { i.classList.add("bad"); return; }
+    t = setTimeout(async () => { i.classList.toggle("bad", !(await onPreview(v))); }, 180);
+  });
+  i.addEventListener("change", async () => { clearTimeout(t); const ok = await onCommit(Number(i.value)); if (!ok) i.classList.add("bad"); });
+  return i;
+}
+function row(label, ...els) {
+  const r = document.createElement("div"); r.className = "row";
+  const l = document.createElement("label"); l.textContent = label; r.append(l, ...els); return r;
+}
+function el(tag, attrs, ...kids) { const e = document.createElement(tag); Object.assign(e, attrs || {}); e.append(...kids); return e; }
+
+function renderPanel() {
+  const b = state.backend;
+  $("meta").textContent = `${b.name} · ${b.kernel_version} · revision ${state.revision}`;
+  $("undo").disabled = !state.can_undo; $("redo").disabled = !state.can_redo;
+  const root = $("parts"); root.replaceChildren();
+  for (const part of state.document.parts) {
+    const rep = state.parts.find((p) => p.part === part.id);
+    const both = (mk) => [(v) => command(mk(v)), (v) => command(mk(v), true)];
+    root.append(el("h2", { textContent: `Part #${part.id}` }));
+    const name = el("input", { type: "text", className: "wide", value: part.name });
+    name.addEventListener("change", () => command({ op: "rename_part", part: part.id, name: name.value }));
+    root.append(row("name", name));
+    const o = part.outer;
+    if (o.kind === "arched") {
+      const outer = (k) => (v) => ({ op: "set_outer", part: part.id, outer: { ...o, [k]: v } });
+      root.append(row("width", num(o.width_mm, ...both(outer("width_mm")))));
+      root.append(row("side height", num(o.spring_mm, ...both(outer("spring_mm")))));
+      root.append(row("arch rise (0 = flat)", num(o.rise_mm, ...both(outer("rise_mm")))));
+    } else {
+      root.append(row(`outline: ${o.segments.length} segments`, el("span")));
+    }
+    root.append(row("depth", num(part.depth_mm, ...both((v) => ({ op: "set_depth", part: part.id, depth_mm: v })))));
+
+    root.append(el("h2", { textContent: "Openings (min x, min y, max x, max y)" }));
+    for (const op of part.openings) {
+      const g = el("div", { className: "grid4" });
+      const vals = [op.min[0], op.min[1], op.max[0], op.max[1]];
+      vals.forEach((v, k) => {
+        const mk = (x) => { const w = vals.slice(); w[k] = x; return { op: "set_opening", part: part.id, opening: op.id, min: [w[0], w[1]], max: [w[2], w[3]] }; };
+        g.append(num(v, ...both(mk)));
+      });
+      const rm = el("button", { textContent: "remove", title: `remove opening #${op.id}` });
+      rm.onclick = () => command({ op: "remove_opening", part: part.id, opening: op.id });
+      root.append(el("div", { className: "opening" }, row(`#${op.id}`, rm), g));
+    }
+    const add = el("button", { textContent: "Add opening" });
+    add.onclick = () => {
+      const bx = rep ? rep.bounds_max : [100, 100, 0], w = bx[0], h = bx[1];
+      command({ op: "add_opening", part: part.id, min: [w * 0.4, h * 0.4], max: [w * 0.6, h * 0.6] });
+    };
+    root.append(row("", add));
+
+    const inst = state.document.instances.filter((i) => i.part === part.id);
+    const xs = [...new Set(inst.map((i) => i.origin[0]))].sort((a, b) => a - b);
+    const ys = [...new Set(inst.map((i) => i.origin[1]))].sort((a, b) => a - b);
+    // The document stores instances, not the grid; recover it, defaulting an
+    // unknown pitch to the part size plus a gap.
+    const size = rep ? rep.bounds_max.map((v, k) => v - rep.bounds_min[k]) : [1000, 1000];
+    const arr = { columns: Math.max(1, xs.length), rows: Math.max(1, ys.length),
+      px: xs.length > 1 ? xs[1] - xs[0] : Math.round(size[0] * 1.125), py: ys.length > 1 ? ys[1] - ys[0] : Math.round(size[1] * 1.1) };
+    const array = (k) => (v) => { const a = { ...arr, [k]: v }; return { op: "set_array", part: part.id, columns: a.columns, rows: a.rows, pitch_mm: [a.px, a.py] }; };
+    root.append(el("h2", { textContent: `Instances (${inst.length})` }));
+    root.append(row("columns", num(arr.columns, ...both(array("columns")))));
+    root.append(row("rows", num(arr.rows, ...both(array("rows")))));
+    root.append(row("pitch x", num(arr.px, ...both(array("px")))));
+    root.append(row("pitch y", num(arr.py, ...both(array("py")))));
+
+    if (rep) {
+      root.append(el("h2", {}, "Measured (exact) ", el("span", {
+        className: "badge", style: `color: var(--${rep.verified ? "ok" : "err"})`,
+        textContent: rep.verified ? "verified" : "unverified", title: rep.diagnostics.join("\n") || "kernel validity check passed",
+      })));
+      const t = el("table");
+      const tr = (k, v) => t.append(el("tr", {}, el("td", { textContent: k }), el("td", { textContent: v })));
+      tr("volume, one part", `${fmt(rep.volume_mm3 / 1e9, 6)} m³`);
+      tr(`volume, ${inst.length} instances`, `${fmt(rep.volume_mm3 * inst.length / 1e9, 6)} m³`);
+      tr("surface area", `${fmt(rep.area_mm2 / 1e6, 4)} m²`);
+      tr("bounds", rep.bounds_max.map((v, k) => fmt(v - rep.bounds_min[k], 2)).join(" × ") + " mm");
+      tr("faces / edges", `${rep.faces} / ${rep.edges}`);
+      root.append(t);
+      root.append(row("export STEP",
+        el("a", { href: "#", textContent: "mm", onclick: (e) => { e.preventDefault(); download(part.id, "mm"); } }),
+        el("a", { href: "#", textContent: "m", onclick: (e) => { e.preventDefault(); download(part.id, "m"); } })));
+    }
+  }
+}
+
+async function download(part, unit) {
+  const r = await fetch(`/api/step?part=${part}&unit=${unit}`, { headers: { "X-Ludwig-Session": token } });
+  if (!r.ok) return sayError((await r.json()).error);
+  const name = (r.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/)?.[1] || "part.step";
+  const a = el("a", { href: URL.createObjectURL(await r.blob()), download: name });
+  a.click(); URL.revokeObjectURL(a.href);
+  say(`exported ${name}`, "ok");
+}
+
+// ---------- WebGL2 viewport ----------
+const canvas = $("view");
+const gl = canvas.getContext("webgl2", { antialias: true });
+if (!gl) say("WebGL2 is not available in this browser", "err");
+
+function shader(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+function program(vs, fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, shader(gl.VERTEX_SHADER, vs)); gl.attachShader(p, shader(gl.FRAGMENT_SHADER, fs));
+  gl.bindAttribLocation(p, 0, "pos"); gl.bindAttribLocation(p, 1, "nor");
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }
+  return { p, u };
+}
+const VS = `#version 300 es
+layout(location=0) in vec3 pos; layout(location=1) in vec3 nor;
+uniform mat4 vp, model; out vec3 wpos; out vec3 wnor;
+void main() { vec4 w = model * vec4(pos, 1.0); wpos = w.xyz; wnor = mat3(model) * nor; gl_Position = vp * w; }`;
+const FS_FACE = `#version 300 es
+precision highp float; in vec3 wpos; in vec3 wnor; uniform vec3 eye; uniform vec4 clip; out vec4 color;
+void main() {
+  if (dot(clip.xyz, wpos) > clip.w) discard;
+  if (!gl_FrontFacing) { color = vec4(0.80, 0.33, 0.25, 1.0); return; }
+  vec3 n = normalize(wnor), v = normalize(eye - wpos);
+  float d = abs(dot(n, v)), k = 0.35 + 0.6 * d + 0.08 * n.y;
+  color = vec4(vec3(0.86, 0.78, 0.64) * k, 1.0);
+}`;
+const FS_EDGE = `#version 300 es
+precision highp float; in vec3 wpos; in vec3 wnor; uniform vec4 clip; out vec4 color;
+void main() { if (dot(clip.xyz, wpos) > clip.w) discard; color = vec4(0.12, 0.12, 0.13, 1.0); }`;
+const faceProg = gl && program(VS, FS_FACE), edgeProg = gl && program(VS, FS_EDGE);
+
+function upload(id, m) {
+  if (meshes.has(id)) freeMesh(meshes.get(id));
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  const buf = (target, data) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; };
+  const pb = buf(gl.ARRAY_BUFFER, new Float32Array(m.positions)); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  const nb = buf(gl.ARRAY_BUFFER, new Float32Array(m.normals)); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+  const ib = buf(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(m.triangles));
+  const lines = [];
+  for (const e of m.edges) for (let k = 0; k + 5 < e.length; k += 3) lines.push(...e.slice(k, k + 6));
+  const evao = gl.createVertexArray(); gl.bindVertexArray(evao);
+  const lb = buf(gl.ARRAY_BUFFER, new Float32Array(lines)); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  gl.vertexAttrib3f(1, 0, 0, 1);
+  gl.bindVertexArray(null);
+  meshes.set(id, { vao, evao, count: m.triangles.length, lineVerts: lines.length / 3, bufs: [pb, nb, ib, lb] });
+}
+function freeMesh(g) { gl.deleteVertexArray(g.vao); gl.deleteVertexArray(g.evao); g.bufs.forEach((b) => gl.deleteBuffer(b)); }
+
+// Column-major 4×4 helpers.
+const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
+const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
+function lookAt(eye, at, up) {
+  const z = norm(sub(eye, at)), x = norm(cross(up, z)), y = cross(z, x);
+  return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1]);
+}
+function perspective(fovy, aspect, near, far) {
+  const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+  return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+}
+const modelOf = (i) => new Float32Array([...i.axes[0], 0, ...i.axes[1], 0, ...i.axes[2], 0, ...i.origin, 1]);
+const det3 = (a) => dot(a[0], cross(a[1], a[2]));
+
+// Orbit camera around `target`; +Y is up (elevation view of XY profiles).
+const cam = { target: [0, 0, 0], dist: 3000, yaw: 0.45, pitch: 0.28 };
+function eye() {
+  const c = Math.cos(cam.pitch);
+  return [cam.target[0] + cam.dist * c * Math.sin(cam.yaw), cam.target[1] + cam.dist * Math.sin(cam.pitch), cam.target[2] + cam.dist * c * Math.cos(cam.yaw)];
+}
+function sceneBox() {
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  if (!state) return null;
+  for (const inst of state.document.instances) {
+    const rep = state.parts.find((p) => p.part === inst.part); if (!rep) continue;
+    for (let c = 0; c < 8; c++) {
+      const p = [0, 1, 2].map((k) => (c >> k) & 1 ? rep.bounds_max[k] : rep.bounds_min[k]);
+      for (let k = 0; k < 3; k++) {
+        const w = inst.origin[k] + inst.axes[0][k] * p[0] + inst.axes[1][k] * p[1] + inst.axes[2][k] * p[2];
+        lo[k] = Math.min(lo[k], w); hi[k] = Math.max(hi[k], w);
+      }
+    }
+  }
+  return lo[0] <= hi[0] ? { lo, hi } : null;
+}
+function fit() {
+  const b = sceneBox(); if (!b) return;
+  cam.target = b.lo.map((v, k) => (v + b.hi[k]) / 2);
+  // Bounding sphere inside the narrower of the two fields of view.
+  const fovy = Math.PI / 4, aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+  const half = Math.min(fovy / 2, Math.atan(Math.tan(fovy / 2) * aspect));
+  cam.dist = 1.05 * (Math.hypot(...sub(b.hi, b.lo)) / 2) / Math.sin(half);
+  updateCut(); draw();
+}
+function clipPlane() {
+  const axis = $("axis").value, b = sceneBox();
+  if (axis === "" || !b) return [0, 0, 0, 1];
+  const k = Number(axis), t = Number($("cut").value), v = b.lo[k] + t * (b.hi[k] - b.lo[k]);
+  const n = [0, 0, 0]; n[k] = 1; return [...n, v];
+}
+function updateCut() {
+  const c = clipPlane(), on = $("axis").value !== "";
+  $("cut").disabled = !on; $("cutv").textContent = on ? `${"xyz"[$("axis").value]} = ${fmt(c[3], 1)} mm` : "";
+}
+
+let pending = false;
+function draw() { if (!pending && gl) { pending = true; requestAnimationFrame(frame); } }
+function frame() {
+  pending = false;
+  const dpr = devicePixelRatio || 1, w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  gl.viewport(0, 0, w, h);
+  gl.clearColor(0.93, 0.94, 0.95, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  if (!state) return;
+  gl.enable(gl.DEPTH_TEST);
+  const e = eye(), vp = mul(perspective(Math.PI / 4, w / h, cam.dist / 200, cam.dist * 20), lookAt(e, cam.target, [0, 1, 0]));
+  const clip = clipPlane();
+  for (const [prog, edges] of [[faceProg, false], [edgeProg, true]]) {
+    if (edges && !$("edges").checked) continue;
+    gl.useProgram(prog.p);
+    gl.uniformMatrix4fv(prog.u.vp, false, vp); gl.uniform4fv(prog.u.clip, clip);
+    if (prog.u.eye) gl.uniform3fv(prog.u.eye, e);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
+    for (const inst of state.document.instances) {
+      const g = meshes.get(inst.part); if (!g) continue;
+      gl.uniformMatrix4fv(prog.u.model, false, modelOf(inst));
+      gl.frontFace(det3(inst.axes) < 0 ? gl.CW : gl.CCW);
+      if (edges) { gl.bindVertexArray(g.evao); gl.drawArrays(gl.LINES, 0, g.lineVerts); }
+      else { gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, 0); }
+    }
+  }
+  gl.bindVertexArray(null);
+}
+
+// ---------- input ----------
+let drag = null;
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey }; });
+canvas.addEventListener("pointerup", () => { drag = null; });
+canvas.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+  if (drag.pan) {
+    const ev = eye(), f = norm(sub(cam.target, ev)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
+    const s = cam.dist * 2 * Math.tan(Math.PI / 8) / canvas.clientHeight;
+    cam.target = cam.target.map((v, k) => v - (r[k] * dx - u[k] * dy) * s);
+  } else {
+    cam.yaw -= dx * 0.008; cam.pitch = Math.max(-1.55, Math.min(1.55, cam.pitch + dy * 0.008));
+  }
+  draw();
+});
+canvas.addEventListener("wheel", (e) => { e.preventDefault(); cam.dist *= Math.exp(e.deltaY * 0.0015); draw(); }, { passive: false });
+addEventListener("resize", draw);
+addEventListener("keydown", (e) => {
+  const mod = e.metaKey || e.ctrlKey, typing = e.target.tagName === "INPUT";
+  if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); history(e.shiftKey ? "redo" : "undo"); }
+  else if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); $("save").click(); }
+  else if (!mod && !typing && e.key.toLowerCase() === "f") fit();
+});
+$("fit").onclick = fit;
+$("edges").onchange = draw;
+$("axis").onchange = () => { updateCut(); draw(); };
+$("cut").oninput = () => { updateCut(); draw(); };
+$("undo").onclick = () => history("undo");
+$("redo").onclick = () => history("redo");
+$("save").onclick = async () => {
+  try { const r = await api("POST", "/api/save"); say(`saved revision ${r.revision} to ${r.path}`, "ok"); } catch (e) { sayError(e); }
+};
+
+// A new session URL in the same tab changes only the hash; start over with its token.
+addEventListener("hashchange", () => location.reload());
+if (!token) say("open the URL printed by `ludwig serve`; it carries the session token", "err");
+else load().catch(sayError);
+</script>
+</body>
+</html>

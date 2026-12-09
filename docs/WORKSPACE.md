@@ -11,15 +11,21 @@ concern, exposes a narrow public API and depends only in the directions below.
 | `crates/geometry` (`ludwig-geometry`) | Units, acceptance budgets, validated profiles (lines, arcs, persistent segment IDs), placement, map conversion, the `KernelAdapter` trait | `glam`, `robust` only. No native code, no serde, no engine | Built |
 | `crates/geometry-occt` (`ludwig-geometry-occt`) | The only place OCCT, C++ and `unsafe` exist: `cxx` bridge (`src/native.rs`, `cpp/`) behind the off-by-default `native` feature; without it `open()` returns `BackendUnavailable` | `ludwig-geometry`, `cxx` | Built, passes the fixture on OCCT 7.9.3 |
 | `crates/geometry-truck` (`ludwig-geometry-truck`) | Truck 0.6 adapter (candidate B), pure Rust, no `unsafe`; occurrences share their base solid; mass from a cached mesh | `ludwig-geometry`, Truck crates, `serde` | Built, fails the fixture (see its README) |
-| `crates/engine` (`ludwig-engine`) | Document, typed commands, revisions, undo (PLAN section 2). Today: base containers and mesh representations | `ludwig-geometry` | Mesh code kept |
-| `crates/qualify` (`ludwig-qualify`) | Typed fixture schema, harness revision state (`part.rs`), the single runner, JSON report, `ludwig` CLI | `ludwig-geometry`, kernel adapter crates, `serde` | Built |
+| `crates/engine` (`ludwig-engine`) | Document model (`model`), typed commands (`command`), the single-writer `Session` (revisions, dry runs, undo/redo, per-part build cache, display meshes), save/reopen (`persist`); base containers and mesh representations | `ludwig-geometry`, `serde` | Built (Preview 0) |
+| `crates/qualify` (`ludwig-qualify`) | Typed fixture schema, harness revision state (`part.rs`), the single runner, JSON report. Kernel-neutral | `ludwig-geometry`, `serde`; Truck as a dev-dependency | Built |
+| `crates/preview` (`ludwig-preview`) | Loopback HTTP session endpoint (token and Host checks) and JSON API over one engine `Session`; embeds `apps/web/index.html` | `ludwig-engine`, `ludwig-geometry`, `tiny_http`, `serde` | Built (Preview 0) |
+| `crates/cli` (`ludwig-cli`) | The `ludwig` binary: `qualify`, `serve`, and backend selection (`--features occt`) | every crate above | Built |
 | `crates/mcp` (`ludwig-mcp`) | Protocol adapter over the engine command path | `ludwig-engine` | Scaffold |
 
 ## Rules
 
 - Dependencies point down: `geometry` → adapters (`geometry-occt`, `geometry-truck`) →
-  `qualify`/`engine` → `mcp`/apps. Nothing depends on `qualify`. Only adapter
-  crates and backend selection in the `ludwig` binary name a kernel.
+  `qualify`/`engine` → `preview`/`mcp` → `cli`. Only `cli` depends on `qualify`.
+  Only adapter crates and backend selection in `cli` name a kernel (tests may
+  use Truck as a dev-dependency).
+- `apps/web/index.html` is the browser client: one file, hand-written WebGL2, no
+  build step and no third-party code. It changes the document only through
+  `/api/command`, `/api/undo` and `/api/redo`.
 - A kernel handle, C++ type or arena index never crosses a crate boundary or
   enters a file. Callers hold `ShapeKey`s and persistent IDs.
 - The Rust-only workspace build never needs a native package. Native backends

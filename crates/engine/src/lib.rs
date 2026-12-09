@@ -1,10 +1,17 @@
 //! Headless document model, typed commands and revisioned transactions.
 //!
-//! The document milestone (PLAN.md section 2) lands here. Today the crate holds
-//! the base containers and the mesh representations that later milestones
-//! build on. Kernel qualification lives in `ludwig-qualify`, exact geometry in
-//! `ludwig-geometry`.
+//! [`model`] is the persisted intent, [`command`] the only way to change it,
+//! [`session`] the single writer that validates, builds through a
+//! [`ludwig_geometry::kernel::KernelAdapter`] and keeps undo, and [`persist`]
+//! saves and reopens it. `base`, `mesh` and `topo_mesh` hold the container and
+//! mesh representations later milestones build on.
+
+#![forbid(unsafe_code)]
 
 pub mod base;
+pub mod command;
 pub mod mesh;
+pub mod model;
+pub mod persist;
+pub mod session;
 pub mod topo_mesh;
