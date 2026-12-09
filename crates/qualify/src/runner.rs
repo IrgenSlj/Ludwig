@@ -16,10 +16,28 @@ use crate::fixture::Fixture;
 use crate::part::{Edit, PartState};
 use crate::report::{Check, Report, Step};
 
+/// One recorded result, passed to the observer as soon as it exists.
+#[derive(Debug, Clone, Copy)]
+pub enum Event<'a> {
+    Step(&'a Step),
+    Check(&'a Check),
+}
+
 /// Runs the whole fixture. `scratch` receives the STEP files.
 pub fn run(fixture: &Fixture, kernel: &mut dyn KernelAdapter, scratch: &Path) -> Report {
+    run_observed(fixture, kernel, scratch, &mut |_| {})
+}
+
+/// [`run`], reporting every step and check to `observe` as it is recorded, so
+/// a caller can stream progress or keep a partial report if a kernel call hangs.
+pub fn run_observed(
+    fixture: &Fixture,
+    kernel: &mut dyn KernelAdapter,
+    scratch: &Path,
+    observe: &mut dyn FnMut(Event<'_>),
+) -> Report {
     let backend = kernel.info().into();
-    let mut r = Run { f: fixture, k: kernel, steps: Vec::new(), checks: Vec::new() };
+    let mut r = Run { f: fixture, k: kernel, steps: Vec::new(), checks: Vec::new(), observe };
     r.all(scratch);
     Report::new(fixture.name.clone(), backend, r.steps, r.checks)
 }
@@ -29,6 +47,7 @@ struct Run<'a> {
     k: &'a mut dyn KernelAdapter,
     steps: Vec<Step>,
     checks: Vec<Check>,
+    observe: &'a mut dyn FnMut(Event<'_>),
 }
 
 const AXES: [&str; 3] = ["x", "y", "z"];
@@ -76,21 +95,21 @@ impl Run<'_> {
             self.check_section("edited", edited, e.edited_net_area_mm2);
             self.k.release(edited);
             let committed = doc.commit(p).map_err(|e| e.code);
-            self.checks.push(Check::equal("edit.width.commit", Ok(rev + 1), committed));
+            self.check(Check::equal("edit.width.commit", Ok(rev + 1), committed));
         }
         if let Some(stale) = concurrent {
             let before = doc.fingerprint();
             let got = doc.commit(stale).map(|_| ()).map_err(|e| e.code);
-            self.checks.push(Check::equal("edit.stale_commit.error", Err("stale_revision"), got));
-            self.checks.push(Check::equal("edit.stale_commit.state_unchanged", before, doc.fingerprint()));
+            self.check(Check::equal("edit.stale_commit.error", Err("stale_revision"), got));
+            self.check(Check::equal("edit.stale_commit.state_unchanged", before, doc.fingerprint()));
         }
 
         // Failure cases: typed error, committed state untouched.
         for case in &f.failure_cases {
             let (rev, before) = (doc.revision(), doc.fingerprint());
             let got = doc.propose(rev, &case.edit).map(|_| ()).map_err(|e| e.code.to_owned());
-            self.checks.push(Check::equal(format!("failure.{}.error", case.id), Err(case.expect_error.clone()), got));
-            self.checks.push(Check::equal(
+            self.check(Check::equal(format!("failure.{}.error", case.id), Err(case.expect_error.clone()), got));
+            self.check(Check::equal(
                 format!("failure.{}.state_unchanged", case.id),
                 (rev, before),
                 (doc.revision(), doc.fingerprint()),
@@ -126,12 +145,20 @@ impl Run<'_> {
         let out = op(&mut *self.k);
         let millis = t.elapsed().as_secs_f64() * 1e3;
         let error = out.as_ref().err().map(|e| e.to_string());
-        self.steps.push(Step { name: name.to_owned(), ok: error.is_none(), error, millis });
+        let step = Step { name: name.to_owned(), ok: error.is_none(), error, millis };
+        (self.observe)(Event::Step(&step));
+        self.steps.push(step);
         out.ok()
     }
 
+    fn check(&mut self, check: Check) {
+        (self.observe)(Event::Check(&check));
+        self.checks.push(check);
+    }
+
     fn num(&mut self, id: String, q: Quantity, expected: f64, measured: f64) {
-        self.checks.push(Check::numeric(id, q, self.f.budget.compare(q, expected, measured)));
+        let c = Check::numeric(id, q, self.f.budget.compare(q, expected, measured));
+        self.check(c);
     }
 
     fn propose(
@@ -144,7 +171,7 @@ impl Run<'_> {
         match doc.propose(rev, edit) {
             Ok(p) => Some(p),
             Err(e) => {
-                self.checks.push(Check::flag(format!("{label}.propose"), false, json!(e.to_string())));
+                self.check(Check::flag(format!("{label}.propose"), false, json!(e.to_string())));
                 None
             }
         }
@@ -164,7 +191,7 @@ impl Run<'_> {
 
     fn check_solid(&mut self, label: &str, shape: ShapeKey, volume: f64, bbox: Option<Bounds>) {
         if let Some(v) = self.step(&format!("{label}.validate"), |k| k.validate(shape)) {
-            self.checks.push(Check::flag(
+            self.check(Check::flag(
                 format!("{label}.single_closed_solid"),
                 v.is_single_closed_solid(),
                 json!(v_json(&v)),
@@ -192,7 +219,7 @@ impl Run<'_> {
                 .iter()
                 .filter(|e| e.kind == CurveKind::Circle && e.radius.is_some_and(|er| (er - r).abs() <= tol))
                 .count();
-            self.checks.push(Check::equal(format!("{label}.circle_edges_r{r}"), 2, n));
+            self.check(Check::equal(format!("{label}.circle_edges_r{r}"), 2, n));
         }
     }
 
@@ -200,8 +227,8 @@ impl Run<'_> {
         let spec = self.f.section.clone();
         let plane = SectionPlane { origin: [0.0, 0.0, spec.z_mm], normal: [0.0, 0.0, 1.0] };
         let Some(loops) = self.step(&format!("{label}.section"), |k| k.section(shape, &plane)) else { return };
-        self.checks.push(Check::equal(format!("{label}.section.loops"), spec.loops, loops.len()));
-        self.checks.push(Check::equal(format!("{label}.section.all_closed"), true, loops.iter().all(|l| l.closed)));
+        self.check(Check::equal(format!("{label}.section.loops"), spec.loops, loops.len()));
+        self.check(Check::equal(format!("{label}.section.all_closed"), true, loops.iter().all(|l| l.closed)));
         let xy = |p: [f64; 3]| DVec2::new(p[0], p[1]);
         let areas: Vec<Option<f64>> = loops
             .iter()
@@ -215,7 +242,7 @@ impl Run<'_> {
             })
             .collect();
         if areas.iter().any(Option::is_none) || areas.is_empty() {
-            self.checks.push(Check::flag(
+            self.check(Check::flag(
                 format!("{label}.section.integrable"),
                 false,
                 json!("loop with a curve that cannot be integrated"),
@@ -234,7 +261,7 @@ impl Run<'_> {
                 e.kind == CurveKind::Circle && e.radius.is_some_and(|r| (r - spec.outer_arc_radius_mm).abs() <= tol)
             })
             .count();
-        self.checks.push(Check::equal(format!("{label}.section.outer_arcs"), 1, arcs));
+        self.check(Check::equal(format!("{label}.section.outer_arcs"), 1, arcs));
     }
 
     fn exchange(&mut self, part: ShapeKey, unit: LengthUnit, scratch: &Path) {
@@ -246,14 +273,10 @@ impl Run<'_> {
         }
         let text = std::fs::read_to_string(&path).unwrap_or_default();
         let schema = file_schema(&text);
-        self.checks.push(Check::flag(
-            format!("{label}.schema"),
-            schema.contains(&f.step_schema_contains),
-            json!(schema),
-        ));
+        self.check(Check::flag(format!("{label}.schema"), schema.contains(&f.step_schema_contains), json!(schema)));
         let Some(read) = self.step(&format!("{label}.read"), |k| k.read_step(&path)) else { return };
         let found = read.file_length_units.clone();
-        self.checks.push(Check::flag(
+        self.check(Check::flag(
             format!("{label}.file_unit"),
             found.iter().any(|n| unit_matches(unit, n)),
             json!(found),

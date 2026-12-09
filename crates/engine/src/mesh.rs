@@ -89,6 +89,12 @@ pub struct BitSpan {
     len: usize,
 }
 
+impl Default for BitSpan {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl BitSpan {
     /// Creates a new empty bit span
     pub fn new() -> Self {
@@ -97,7 +103,7 @@ impl BitSpan {
 
     /// Creates a new bit span with specified length
     pub fn with_len(len: usize) -> Self {
-        let num_words = (len + 63) / 64;
+        let num_words = len.div_ceil(64);
         Self { data: vec![0u64; num_words], len }
     }
 
@@ -203,6 +209,12 @@ pub struct AttributeStorage {
     layers: Vec<AttrLayer>,
     // Fast lookup by (domain, name)
     index: HashMap<(Domain, String), usize>,
+}
+
+impl Default for AttributeStorage {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl AttributeStorage {
@@ -414,6 +426,12 @@ pub struct MeshRuntime {
     // spatial caches (would be implemented with BVH in practice)
     bvh_tris: Option<()>,
     bvh_edges: Option<()>,
+}
+
+impl Default for MeshRuntime {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl MeshRuntime {

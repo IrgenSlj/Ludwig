@@ -6,8 +6,9 @@ use std::path::Path;
 const ALLOWED: &[(&str, &[&str])] = &[
     ("geometry", &[]),
     ("geometry-occt", &["ludwig-geometry"]),
+    ("geometry-truck", &["ludwig-geometry"]),
     ("engine", &["ludwig-geometry"]),
-    ("qualify", &["ludwig-geometry", "ludwig-geometry-occt"]),
+    ("qualify", &["ludwig-geometry", "ludwig-geometry-occt", "ludwig-geometry-truck"]),
     ("mcp", &["ludwig-engine"]),
 ];
 

@@ -63,6 +63,12 @@ pub struct Arena<T> {
     used: Vec<bool>,
 }
 
+impl<T> Default for Arena<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<T> Arena<T> {
     /// Creates a new empty arena.
     pub fn new() -> Self {

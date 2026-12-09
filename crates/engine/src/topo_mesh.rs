@@ -148,10 +148,10 @@ impl TopoMesh {
     /// Adds a face to the mesh and returns its index.
     pub fn add_face(&mut self, edge: Option<Index>) -> Result<Index, GeometryError> {
         // If we have an edge, validate that it exists
-        if let Some(edge_index) = edge {
-            if edge_index.0 >= self.edges.len() {
-                return Err(GeometryError::InvalidIndex);
-            }
+        if let Some(edge_index) = edge
+            && edge_index.0 >= self.edges.len()
+        {
+            return Err(GeometryError::InvalidIndex);
         }
 
         let index = self.faces.len();
