@@ -1,44 +1,94 @@
 {
-  "name": "arched-window-frame",
-  "description": "Arched window frame for kernel qualification test",
-  "units": "mm",
-  "tolerance": {
-    "linear": 0.01,
-    "relative": 1e-6
+  "schema": "ludwig.fixture/1",
+  "name": "arched-frame-detail",
+  "length_unit": "mm",
+  "budget": {
+    "linear_mm": 0.01,
+    "relative": 1e-6,
+    "area_floor_mm2": 0.01,
+    "volume_floor_mm3": 1.0
   },
-  "geometry": {
-    "profile": {
-      "width": 1200.0,
-      "height": 1600.0,
-      "arc_radius": 1275.0,
-      "opening_width": 980.0,
-      "opening_height": 1180.0
-    },
-    "instances": {
-      "count": 6,
-      "pitch_x": 1350.0,
-      "pitch_y": 1750.0
-    }
+  "policy": {
+    "coincidence_tol_mm": 0.001,
+    "near_coincident_reject_band_mm": 0.1
   },
-  "expected_results": {
-    "areas": [],
-    "volumes": [],
-    "section_areas": [],
-    "exchange_validation": {
-      "units": "mm",
-      "volume": null,
-      "bbox": null,
-      "arc_entity": null
-    }
+  "part": {
+    "outer": [
+      { "id": "base", "curve": { "line": { "from": [0, 0], "to": [1200, 0] } } },
+      { "id": "right", "curve": { "line": { "from": [1200, 0], "to": [1200, 1450] } } },
+      { "id": "crown", "curve": { "arc": { "from": [1200, 1450], "to": [0, 1450], "center": [600, 325], "radius": 1275, "ccw": true } } },
+      { "id": "left", "curve": { "line": { "from": [0, 1450], "to": [0, 0] } } }
+    ],
+    "base_z_mm": 0,
+    "depth_mm": 90,
+    "opening": { "min": [110, 200], "max": [1090, 1380] },
+    "cutter_z_mm": [-10, 100]
   },
+  "occurrences": { "count": 6, "columns": 3, "rows": 2, "pitch_mm": [1350, 1750] },
+  "edit": { "opening_width_mm": 1000, "about_x_mm": 600 },
+  "section": { "z_mm": 45, "loops": 2, "outer_arc_radius_mm": 1275 },
+  "expected": {
+    "outer_area_mm2": 1861486.878491,
+    "net_area_mm2": 705086.878491,
+    "volume_mm3": 63457819.064210,
+    "bbox_mm": { "min": [0, 0, 0], "max": [1200, 1600, 90] },
+    "edited_net_area_mm2": 681486.878491,
+    "edited_volume_mm3": 61333819.064210
+  },
+  "exchange": {
+    "schema_contains": "AP242",
+    "write_units": ["mm", "m"]
+  },
+  "georef": {
+    "crs": "EPSG:28992",
+    "local_unit": "mm",
+    "map_unit": "m",
+    "eastings": 155000,
+    "northings": 463000,
+    "orthogonal_height": 2.5,
+    "x_axis_abscissa": 0.8,
+    "x_axis_ordinate": 0.6,
+    "scale": 1,
+    "local_point_mm": [2700, 1750, 0],
+    "expected_map": [155001.11, 463003.02, 2.5]
+  },
+  "counts": { "failure_cases": 6, "valid_cases": 1 },
   "failure_cases": [
     {
-      "type": "near_coincident_cut",
-      "description": "Cut operation with near-coincident boundaries"
+      "id": "open_loop",
+      "edit": { "set_outer": { "segments": [
+        { "id": "base", "curve": { "line": { "from": [0, 0], "to": [1200, 0] } } },
+        { "id": "right", "curve": { "line": { "from": [1200, 0], "to": [1200, 1450] } } },
+        { "id": "crown", "curve": { "arc": { "from": [1200, 1450], "to": [0, 1450], "center": [600, 325], "radius": 1275, "ccw": true } } },
+        { "id": "left", "curve": { "line": { "from": [0, 1450], "to": [0, 5] } } }
+      ] } },
+      "expect_error": "open_boundary"
     },
     {
-      "type": "invalid_profile",
-      "description": "Invalid profile geometry that should fail"
+      "id": "self_crossing_loop",
+      "edit": { "set_outer": { "segments": [
+        { "id": "a", "curve": { "line": { "from": [0, 0], "to": [1200, 0] } } },
+        { "id": "b", "curve": { "line": { "from": [1200, 0], "to": [0, 1450] } } },
+        { "id": "c", "curve": { "line": { "from": [0, 1450], "to": [1200, 1450] } } },
+        { "id": "d", "curve": { "line": { "from": [1200, 1450], "to": [0, 0] } } }
+      ] } },
+      "expect_error": "self_intersection"
+    },
+    { "id": "zero_depth", "edit": { "set_depth": { "depth_mm": 0 } }, "expect_error": "non_positive_depth" },
+    { "id": "non_finite", "edit": { "set_opening_width": { "width_mm": "nan", "about_x_mm": 600 } }, "expect_error": "non_finite" },
+    {
+      "id": "singular_placement",
+      "edit": { "set_occurrence": { "index": 4, "x_axis": [1, 0, 0], "y_axis": [0, 1, 0], "z_axis": [0, 0, 0], "origin": [1350, 1750, 0] } },
+      "expect_error": "singular_placement"
+    },
+    { "id": "near_coincident_cut", "edit": { "set_opening": { "min": [0.005, 200], "max": [1090, 1380] } }, "expect_error": "near_coincident_cut" }
+  ],
+  "valid_cases": [
+    {
+      "id": "nearby_valid_cut",
+      "edit": { "set_opening": { "min": [1.0, 200], "max": [1090, 1380] } },
+      "net_area_mm2": 576466.878491,
+      "volume_mm3": 51882019.064210
     }
   ]
 }

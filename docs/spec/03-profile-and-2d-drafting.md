@@ -130,7 +130,7 @@ Checks, in order:
 5. **Area sign and magnitude**: compute exactly where possible; reject
    `|area| < tol`.
 
-Arc handling for the fixture: radius 1275.000, centre (0, 325), sagitta 150.000,
+Arc handling for the fixture: radius 1275.000, centre (600, 325) in the local frame, sagitta 150.000,
 chord at Y=1500 = 989.949 mm, perimeter 5349.391 mm, area 1861486.878 mm². These
 are acceptance values; a polyline approximation must fail them.
 

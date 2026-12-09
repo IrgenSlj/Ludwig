@@ -96,9 +96,8 @@ impl Placement {
         let m = self.basis;
         let t = self.origin;
         [
-            m.x_axis.x, m.y_axis.x, m.z_axis.x, t.x,
-            m.x_axis.y, m.y_axis.y, m.z_axis.y, t.y,
-            m.x_axis.z, m.y_axis.z, m.z_axis.z, t.z,
+            m.x_axis.x, m.y_axis.x, m.z_axis.x, t.x, m.x_axis.y, m.y_axis.y, m.z_axis.y, t.y, m.x_axis.z, m.y_axis.z,
+            m.z_axis.z, t.z,
         ]
     }
 }

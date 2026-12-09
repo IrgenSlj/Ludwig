@@ -34,9 +34,18 @@ impl fmt::Display for SegmentId {
 /// An exact planar curve. Arcs are never replaced by polylines.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Curve2 {
-    Line { from: DVec2, to: DVec2 },
+    Line {
+        from: DVec2,
+        to: DVec2,
+    },
     /// Circular arc from `from` to `to` around `center`, counter-clockwise when `ccw`.
-    Arc { from: DVec2, to: DVec2, center: DVec2, radius: f64, ccw: bool },
+    Arc {
+        from: DVec2,
+        to: DVec2,
+        center: DVec2,
+        radius: f64,
+        ccw: bool,
+    },
 }
 
 impl Curve2 {
@@ -143,9 +152,7 @@ impl Curve2 {
     /// Intersection points of two curves, with points closer than `tol` merged.
     pub fn intersections(&self, other: &Curve2, tol: f64) -> Vec<DVec2> {
         let mut pts = match (*self, *other) {
-            (Self::Line { from: a, to: b }, Self::Line { from: c, to: d }) => {
-                line_line_intersections(a, b, c, d)
-            }
+            (Self::Line { from: a, to: b }, Self::Line { from: c, to: d }) => line_line_intersections(a, b, c, d),
             (Self::Line { from, to }, arc @ Self::Arc { .. }) | (arc @ Self::Arc { .. }, Self::Line { from, to }) => {
                 line_arc_intersections(from, to, &arc, tol)
             }
@@ -190,7 +197,9 @@ impl Curve2 {
                     }
                 } else {
                     // Concentric: radial projection of each endpoint onto the other arc.
-                    for (p, other_arc, r_other) in [(a.start(), &b, r2), (a.end(), &b, r2), (b.start(), &a, r1), (b.end(), &a, r1)] {
+                    for (p, other_arc, r_other) in
+                        [(a.start(), &b, r2), (a.end(), &b, r2), (b.start(), &a, r1), (b.end(), &a, r1)]
+                    {
                         let dir = (p - c1).normalize_or_zero();
                         let q = c1 + dir * r_other;
                         if other_arc.arc_contains_angle(q, 0.0) {
@@ -582,7 +591,11 @@ impl Profile {
 
     /// Minimum distance between this boundary and another, with the nearest segment pair.
     pub fn clearance_to(&self, other: &Profile, tol_mm: f64) -> Clearance {
-        let mut best = Clearance { distance_mm: f64::INFINITY, segment: self.segments[0].id.clone(), other_segment: other.segments[0].id.clone() };
+        let mut best = Clearance {
+            distance_mm: f64::INFINITY,
+            segment: self.segments[0].id.clone(),
+            other_segment: other.segments[0].id.clone(),
+        };
         for a in &self.segments {
             for b in &other.segments {
                 let d = a.curve.distance_to_curve(&b.curve, tol_mm);

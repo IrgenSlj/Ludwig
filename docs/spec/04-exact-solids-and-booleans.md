@@ -116,8 +116,8 @@ pub struct PrismParams { pub direction: Vec3, pub length: Length, pub taper: f64
 - Side face from a line edge → planar/cylindrical ruled face; from an arc edge →
   cylindrical face. Keep analytic.
 - Caps are planar faces bounded by the wire loops.
-- Fixture: profile extruded +Z by 114.000 mm → volume 212209504.148 mm³,
-  bbox 1200 × 1600 × 114.
+- Fixture: profile extruded +Z by 90.000 mm → volume 167533819.064210 mm³,
+  bbox (0,0,0)–(1200,1600,90).
 
 ### 3.2 Revolve
 
@@ -158,8 +158,9 @@ Contract and procedure:
    - **Heal**: merge near-coincident faces within tolerance when the result stays
      valid.
    - **Reject**: return `Error::Sliver { width, limit }` naming the sliver.
-   The fixture permits either outcome for the near-coincident cut but requires it
-   be documented and non-crashing.
+   The fixture fixes Ludwig's policy as reject: a cut boundary within 0.1 mm of
+   the part boundary fails with `near_coincident_cut` before the kernel runs,
+   and a nearby cut at 1.0 mm must succeed.
 4. **Validate output**: closed shell, manifold, expected volume sign, no
    zero-area faces beyond tolerance.
 5. **Recover on failure**: discard the working result; the prior body is intact.
@@ -236,8 +237,8 @@ pub struct MassProperties {
 
 Compute with the kernel where it is reliable; verify against analytic values in
 tests. Report the kernel's tolerance alongside the number. Fixture volumes:
-step 2 = 212209504.148 mm³, step 3 = 80379904.148 mm³, step 5 per instance =
-91141504.148 mm³. Tolerance: 0.01 mm linear, 1e-6 relative for area/volume.
+step 2 = 167533819.064210 mm³, step 3 = 63457819.064210 mm³, step 5 per
+instance = 61333819.064210 mm³ (`fixtures/modeling/frame-detail.md`). Tolerance: 0.01 mm linear, 1e-6 relative for area/volume.
 
 ## 8. Tessellation to preview
 

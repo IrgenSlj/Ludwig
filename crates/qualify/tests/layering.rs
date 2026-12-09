@@ -1,0 +1,38 @@
+//! Enforces the dependency directions in docs/WORKSPACE.md.
+
+use std::path::Path;
+
+/// Each workspace crate and the workspace crates it may depend on.
+const ALLOWED: &[(&str, &[&str])] = &[
+    ("geometry", &[]),
+    ("geometry-occt", &["ludwig-geometry"]),
+    ("engine", &["ludwig-geometry"]),
+    ("qualify", &["ludwig-geometry", "ludwig-geometry-occt"]),
+    ("mcp", &["ludwig-engine"]),
+];
+
+#[test]
+fn workspace_crates_depend_only_downward() {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut seen = Vec::new();
+    for entry in std::fs::read_dir(&crates).unwrap() {
+        let dir = entry.unwrap().path();
+        let Ok(manifest) = std::fs::read_to_string(dir.join("Cargo.toml")) else { continue };
+        let name = dir.file_name().unwrap().to_str().unwrap().to_owned();
+        let allowed = ALLOWED
+            .iter()
+            .find(|(n, _)| *n == name)
+            .unwrap_or_else(|| {
+                panic!("crates/{name} is not in the layering table; add it here and to docs/WORKSPACE.md")
+            })
+            .1;
+        for line in manifest.lines() {
+            let dep = line.split(['=', ' ']).next().unwrap_or("");
+            if dep.starts_with("ludwig-") {
+                assert!(allowed.contains(&dep), "crates/{name} may not depend on {dep}");
+            }
+        }
+        seen.push(name);
+    }
+    assert_eq!(seen.len(), ALLOWED.len(), "a crate in the table is missing: {seen:?}");
+}

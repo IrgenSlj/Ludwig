@@ -81,21 +81,13 @@ impl std::error::Error for ValueError {}
 
 /// Returns the value if finite, otherwise a typed error naming the field.
 pub fn finite(field: &str, value: f64) -> Result<f64, ValueError> {
-    if value.is_finite() {
-        Ok(value)
-    } else {
-        Err(ValueError::NonFinite { field: field.to_owned() })
-    }
+    if value.is_finite() { Ok(value) } else { Err(ValueError::NonFinite { field: field.to_owned() }) }
 }
 
 /// Returns the value if finite and strictly positive.
 pub fn positive(field: &str, value: f64) -> Result<f64, ValueError> {
     let value = finite(field, value)?;
-    if value > 0.0 {
-        Ok(value)
-    } else {
-        Err(ValueError::NonPositive { field: field.to_owned(), value })
-    }
+    if value > 0.0 { Ok(value) } else { Err(ValueError::NonPositive { field: field.to_owned(), value }) }
 }
 
 /// An extrusion depth in millimetres. Finite and strictly positive by construction.
@@ -118,6 +110,15 @@ impl fmt::Display for DepthError {
 }
 
 impl std::error::Error for DepthError {}
+
+impl DepthError {
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::NonFinite => "non_finite",
+            Self::NonPositive => "non_positive_depth",
+        }
+    }
+}
 
 impl PositiveDepthMm {
     pub fn from_mm(mm: f64) -> Result<Self, DepthError> {

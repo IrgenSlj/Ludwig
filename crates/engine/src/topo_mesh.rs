@@ -6,7 +6,7 @@
 
 use std::fmt;
 
-use crate::base::{GeometryError, F64, Index};
+use crate::base::{F64, GeometryError, Index};
 
 /// Domain enumeration for topology storage
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -43,11 +43,7 @@ pub struct TopoVertex {
 impl TopoVertex {
     /// Creates a new vertex with given position
     pub fn new(position: [F64; 3]) -> Self {
-        Self {
-            position,
-            next: None,
-            prev: None,
-        }
+        Self { position, next: None, prev: None }
     }
 }
 
@@ -71,14 +67,7 @@ pub struct TopoEdge {
 impl TopoEdge {
     /// Creates a new edge with given start and end vertices  
     pub fn new(start: Index, end: Index) -> Self {
-        Self {
-            start,
-            end,
-            next: None,
-            prev: None,
-            left_face: None,
-            right_face: None,
-        }
+        Self { start, end, next: None, prev: None, left_face: None, right_face: None }
     }
 }
 
@@ -96,11 +85,7 @@ pub struct TopoFace {
 impl TopoFace {
     /// Creates a new face with given first edge
     pub fn new(edge: Option<Index>) -> Self {
-        Self {
-            edge,
-            next: None,
-            prev: None,
-        }
+        Self { edge, next: None, prev: None }
     }
 }
 
@@ -118,11 +103,7 @@ pub struct TopoCorner {
 impl TopoCorner {
     /// Creates a new corner with given components
     pub fn new(vertex: Index, edge: Index, face: Index) -> Self {
-        Self {
-            vertex,
-            edge,
-            face,
-        }
+        Self { vertex, edge, face }
     }
 }
 
@@ -142,12 +123,7 @@ pub struct TopoMesh {
 impl TopoMesh {
     /// Creates a new empty topology mesh.
     pub fn new() -> Self {
-        Self {
-            vertices: Vec::new(),
-            edges: Vec::new(), 
-            faces: Vec::new(),
-            corners: Vec::new(),
-        }
+        Self { vertices: Vec::new(), edges: Vec::new(), faces: Vec::new(), corners: Vec::new() }
     }
 
     /// Adds a vertex to the mesh and returns its index.
@@ -163,7 +139,7 @@ impl TopoMesh {
         if start_vertex.0 >= self.vertices.len() || end_vertex.0 >= self.vertices.len() {
             return Err(GeometryError::InvalidIndex);
         }
-        
+
         let index = self.edges.len();
         self.edges.push(TopoEdge::new(start_vertex, end_vertex));
         Ok(Index(index))
@@ -186,9 +162,7 @@ impl TopoMesh {
     /// Adds a corner to the mesh and returns its index.
     pub fn add_corner(&mut self, vertex: Index, edge: Index, face: Index) -> Result<Index, GeometryError> {
         // Validate indices
-        if vertex.0 >= self.vertices.len() || 
-           edge.0 >= self.edges.len() || 
-           face.0 >= self.faces.len() {
+        if vertex.0 >= self.vertices.len() || edge.0 >= self.edges.len() || face.0 >= self.faces.len() {
             return Err(GeometryError::InvalidIndex);
         }
 
@@ -202,7 +176,7 @@ impl TopoMesh {
         self.vertices.len()
     }
 
-    /// Gets the number of edges. 
+    /// Gets the number of edges.
     pub fn edge_count(&self) -> usize {
         self.edges.len()
     }
@@ -260,12 +234,12 @@ mod tests {
     #[test]
     fn test_topo_mesh_vertex_operations() {
         let mut mesh = TopoMesh::new();
-        
+
         // Add a vertex
         let vertex_index = mesh.add_vertex([1.0, 2.0, 3.0]).unwrap();
         assert_eq!(vertex_index, Index(0));
         assert_eq!(mesh.vertex_count(), 1);
-        
+
         // Check that the vertex is valid
         assert!(mesh.is_valid_vertex(vertex_index));
         assert!(!mesh.is_valid_vertex(Index(1)));
@@ -274,16 +248,16 @@ mod tests {
     #[test]
     fn test_topo_mesh_edge_operations() {
         let mut mesh = TopoMesh::new();
-        
+
         // Add vertices first
         let v0 = mesh.add_vertex([0.0, 0.0, 0.0]).unwrap();
         let v1 = mesh.add_vertex([1.0, 1.0, 1.0]).unwrap();
-        
+
         // Add an edge
         let edge_index = mesh.add_edge(v0, v1).unwrap();
         assert_eq!(edge_index, Index(0));
         assert_eq!(mesh.edge_count(), 1);
-        
+
         // Check that the edge is valid
         assert!(mesh.is_valid_edge(edge_index));
         assert!(!mesh.is_valid_edge(Index(1)));
@@ -292,12 +266,12 @@ mod tests {
     #[test]
     fn test_topo_mesh_face_operations() {
         let mut mesh = TopoMesh::new();
-        
+
         // Add a face
         let face_index = mesh.add_face(None).unwrap();
         assert_eq!(face_index, Index(0));
         assert_eq!(mesh.face_count(), 1);
-        
+
         // Check that the face is valid
         assert!(mesh.is_valid_face(face_index));
         assert!(!mesh.is_valid_face(Index(1)));
@@ -306,17 +280,17 @@ mod tests {
     #[test]
     fn test_topo_mesh_corner_operations() {
         let mut mesh = TopoMesh::new();
-        
+
         // Add vertices and edges first
-        let v0 = mesh.add_vertex([0.0, 0.0, 0.0]).unwrap();  
+        let v0 = mesh.add_vertex([0.0, 0.0, 0.0]).unwrap();
         let e0 = mesh.add_edge(v0, v0).unwrap(); // Self edge for test
         let f0 = mesh.add_face(None).unwrap();
-        
+
         // Add a corner
         let corner_index = mesh.add_corner(v0, e0, f0).unwrap();
         assert_eq!(corner_index, Index(0));
         assert_eq!(mesh.corner_count(), 1);
-        
+
         // Check that the corner is valid
         assert!(mesh.is_valid_corner(corner_index));
     }
@@ -324,21 +298,21 @@ mod tests {
     #[test]
     fn test_topo_mesh_error_cases() {
         let mut mesh = TopoMesh::new();
-        
+
         // Try to add invalid edge (non-existent vertices)
         let result = mesh.add_edge(Index(0), Index(1));
         assert!(result.is_err());
         assert_eq!(result.unwrap_err(), GeometryError::InvalidIndex);
-        
+
         // Try to add corner with invalid indices
         let v0 = mesh.add_vertex([0.0, 0.0, 0.0]).unwrap();
         let e0 = mesh.add_edge(v0, v0).unwrap();
-        let f0 = mesh.add_face(None).unwrap(); 
-        
-        // Valid case first  
+        let f0 = mesh.add_face(None).unwrap();
+
+        // Valid case first
         let result = mesh.add_corner(v0, e0, f0);
         assert!(result.is_ok());
-        
+
         // Now attempt with invalid face index
         let bad_result = mesh.add_corner(v0, e0, Index(5)); // Face index 5 doesn't exist
         assert!(bad_result.is_err());

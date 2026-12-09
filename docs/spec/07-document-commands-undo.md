@@ -238,7 +238,7 @@ Rules:
 - Parameters exposed by a definition are addressable by path; instances inherit
   unless an override sets a value.
 - Editing a shared parameter updates all non-overriding instances in one
-  transaction (fixture: opening 980 → 900 updates six instances, moves no other
+  transaction (fixture: opening 980 → 1000 updates six instances, moves no other
   face).
 - Override resolution and conflicts are reported; an override referencing a
   removed parameter becomes unresolved, not silently dropped.

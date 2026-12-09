@@ -12,18 +12,18 @@ RUSTFLAGS="-D warnings" cargo test --workspace --locked   # the devcontainer set
 
 The Rust-only workspace needs no native package.
 
-## Native kernel (milestone 1, not yet wired)
-
-Open CASCADE is the first exact-kernel candidate. On Apple Silicon the
-available pinned package is Homebrew `opencascade` 7.9.3 (bottle 7.9.3_1;
-LGPL-2.1 with the Open CASCADE exception, files in
-`/opt/homebrew/opt/opencascade`). STEP translation is in `TKDESTEP`.
+## Kernel qualification
 
 ```bash
-brew install opencascade
+brew install opencascade                        # OCCT 7.9.3 on Apple Silicon
+cargo run -p ludwig-qualify --features occt -- qualify [--out report.json]
 ```
 
-The adapter will build only with an explicit feature and find OCCT through
+Prints a `ludwig.report/1` JSON report (stdout or `--out`) and failures to
+stderr. Exit codes: 0 pass, 1 checks failed, 2 fixture or usage error,
+3 backend unavailable (e.g. built without `--features occt`). The fixture path
+defaults to the repository's `fixtures/modeling/frame-detail.json` from any
+working directory. `build.rs` in `crates/geometry-occt` finds OCCT through
 `OCCT_PREFIX` or the Homebrew prefix.
 
 ## Local research

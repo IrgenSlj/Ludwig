@@ -58,12 +58,7 @@ pub struct Comparison {
 }
 
 impl AcceptanceBudget {
-    pub fn new(
-        linear_mm: f64,
-        relative: f64,
-        area_floor_mm2: f64,
-        volume_floor_mm3: f64,
-    ) -> Result<Self, BudgetError> {
+    pub fn new(linear_mm: f64, relative: f64, area_floor_mm2: f64, volume_floor_mm3: f64) -> Result<Self, BudgetError> {
         for (name, v) in [
             ("linear_mm", linear_mm),
             ("relative", relative),

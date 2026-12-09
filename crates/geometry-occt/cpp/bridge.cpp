@@ -1,0 +1,274 @@
+// OCCT operations behind the Rust bridge. Every failure throws
+// std::runtime_error("<code>: <detail>"); OCCT exceptions are caught by the
+// trycatch hook in bridge.h.
+
+#include "bridge.h"
+#include "ludwig-geometry-occt/src/native.rs.h"
+
+#include <BRepAdaptor_Curve.hxx>
+#include <BRepAlgoAPI_Cut.hxx>
+#include <BRepAlgoAPI_Section.hxx>
+#include <BRepBndLib.hxx>
+#include <BRepBuilderAPI_MakeEdge.hxx>
+#include <BRepBuilderAPI_MakeFace.hxx>
+#include <BRepBuilderAPI_MakeVertex.hxx>
+#include <BRepBuilderAPI_MakeWire.hxx>
+#include <BRepCheck_Analyzer.hxx>
+#include <BRepGProp.hxx>
+#include <BRepPrimAPI_MakePrism.hxx>
+#include <BRepTools_WireExplorer.hxx>
+#include <BRep_Tool.hxx>
+#include <Bnd_Box.hxx>
+#include <GCPnts_AbscissaPoint.hxx>
+#include <GProp_GProps.hxx>
+#include <IFSelect_ReturnStatus.hxx>
+#include <Message.hxx>
+#include <Message_Messenger.hxx>
+#include <Message_PrinterOStream.hxx>
+#include <Interface_Static.hxx>
+#include <STEPControl_Reader.hxx>
+#include <STEPControl_Writer.hxx>
+#include <ShapeAnalysis_FreeBounds.hxx>
+#include <Standard_Version.hxx>
+#include <TColStd_SequenceOfAsciiString.hxx>
+#include <TopExp.hxx>
+#include <TopExp_Explorer.hxx>
+#include <TopLoc_Location.hxx>
+#include <TopTools_HSequenceOfShape.hxx>
+#include <TopTools_IndexedMapOfShape.hxx>
+#include <TopoDS.hxx>
+#include <TopoDS_Edge.hxx>
+#include <TopoDS_Vertex.hxx>
+#include <TopoDS_Wire.hxx>
+#include <gp_Ax2.hxx>
+#include <gp_Circ.hxx>
+#include <gp_Pln.hxx>
+#include <gp_Trsf.hxx>
+
+#include <array>
+#include <filesystem>
+#include <mutex>
+#include <stdexcept>
+
+namespace ludwig_occt {
+
+namespace {
+
+[[noreturn]] void fail(const char *code, const std::string &detail) {
+  throw std::runtime_error(std::string(code) + ": " + detail);
+}
+
+// STEP translation configures process-wide statics.
+std::mutex &step_mutex() {
+  static std::mutex m;
+  return m;
+}
+
+std::array<double, 3> xyz(const gp_Pnt &p) { return {p.X(), p.Y(), p.Z()}; }
+
+EdgeOut describe(const TopoDS_Edge &e) {
+  BRepAdaptor_Curve c(e);
+  double t0 = c.FirstParameter(), t1 = c.LastParameter();
+  gp_Pnt a = c.Value(t0), m = c.Value(0.5 * (t0 + t1)), b = c.Value(t1);
+  if (e.Orientation() == TopAbs_REVERSED) std::swap(a, b);
+  EdgeOut out;
+  out.start = xyz(a);
+  out.mid = xyz(m);
+  out.end = xyz(b);
+  out.radius = -1.0;
+  out.center = {0.0, 0.0, 0.0};
+  out.length = GCPnts_AbscissaPoint::Length(c);
+  switch (c.GetType()) {
+    case GeomAbs_Line: out.kind = "line"; break;
+    case GeomAbs_Circle: {
+      out.kind = "circle";
+      gp_Circ circ = c.Circle();
+      out.radius = circ.Radius();
+      out.center = xyz(circ.Location());
+      break;
+    }
+    case GeomAbs_Ellipse: out.kind = "ellipse"; break;
+    case GeomAbs_BSplineCurve: out.kind = "bspline"; break;
+    case GeomAbs_BezierCurve: out.kind = "bezier"; break;
+    default: out.kind = "other"; break;
+  }
+  return out;
+}
+
+uint32_t count(const TopoDS_Shape &s, TopAbs_ShapeEnum type) {
+  TopTools_IndexedMapOfShape map;
+  TopExp::MapShapes(s, type, map);
+  return static_cast<uint32_t>(map.Extent());
+}
+
+}  // namespace
+
+std::unique_ptr<Session> new_session() {
+  // OCCT's default printer writes translation statistics to stdout, which
+  // belongs to the caller (the report goes there).
+  Message::DefaultMessenger()->RemovePrinters(STANDARD_TYPE(Message_PrinterOStream));
+  return std::make_unique<Session>();
+}
+
+rust::String kernel_version() { return rust::String(OCC_VERSION_COMPLETE); }
+
+uint32_t Session::store(const TopoDS_Shape &s) {
+  if (s.IsNull()) fail("invalid_result", "kernel returned a null shape");
+  shapes_.push_back(s);
+  return static_cast<uint32_t>(shapes_.size() - 1);
+}
+
+const TopoDS_Shape &Session::get(uint32_t key) const {
+  if (key >= shapes_.size() || shapes_[key].IsNull()) fail("invalid_input", "unknown shape key " + std::to_string(key));
+  return shapes_[key];
+}
+
+void Session::release(uint32_t key) {
+  if (key < shapes_.size()) shapes_[key].Nullify();
+}
+
+uint32_t Session::prism(rust::Slice<const Seg> segs, double base_z, double depth) {
+  if (segs.size() < 2) fail("invalid_input", "profile needs at least 2 segments");
+  // One vertex per joint, shared by the edges on either side.
+  std::vector<TopoDS_Vertex> v;
+  for (const Seg &s : segs) v.push_back(BRepBuilderAPI_MakeVertex(gp_Pnt(s.x0, s.y0, base_z)));
+  BRepBuilderAPI_MakeWire wire;
+  for (size_t i = 0; i < segs.size(); ++i) {
+    const Seg &s = segs[i];
+    const TopoDS_Vertex &a = v[i], &b = v[(i + 1) % v.size()];
+    TopoDS_Edge e;
+    if (s.is_arc) {
+      gp_Ax2 ax(gp_Pnt(s.cx, s.cy, base_z), s.ccw ? gp::DZ() : -gp::DZ());
+      BRepBuilderAPI_MakeEdge me(gp_Circ(ax, s.radius), a, b);
+      if (!me.IsDone()) fail("operation_failed", "arc edge " + std::to_string(i));
+      e = me.Edge();
+    } else {
+      BRepBuilderAPI_MakeEdge me(a, b);
+      if (!me.IsDone()) fail("operation_failed", "line edge " + std::to_string(i));
+      e = me.Edge();
+    }
+    wire.Add(e);
+    if (!wire.IsDone()) fail("operation_failed", "wire rejected edge " + std::to_string(i));
+  }
+  BRepBuilderAPI_MakeFace face(wire.Wire(), Standard_True);
+  if (!face.IsDone()) fail("operation_failed", "planar face");
+  BRepPrimAPI_MakePrism prism(face.Face(), gp_Vec(0.0, 0.0, depth));
+  if (!prism.IsDone()) fail("operation_failed", "prism");
+  return store(prism.Shape());
+}
+
+uint32_t Session::cut(uint32_t target, uint32_t tool) {
+  BRepAlgoAPI_Cut op(get(target), get(tool));
+  if (!op.IsDone() || op.HasErrors()) fail("operation_failed", "boolean cut");
+  return store(op.Shape());
+}
+
+uint32_t Session::place(uint32_t shape, rust::Slice<const double> m) {
+  if (m.size() != 12) fail("invalid_input", "placement needs a 3x4 matrix");
+  gp_Trsf t;
+  t.SetValues(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11]);
+  return store(get(shape).Moved(TopLoc_Location(t)));
+}
+
+ValidityOut Session::validate(uint32_t shape) const {
+  const TopoDS_Shape &s = get(shape);
+  ValidityOut v;
+  v.valid = BRepCheck_Analyzer(s).IsValid();
+  v.solids = count(s, TopAbs_SOLID);
+  v.shells = count(s, TopAbs_SHELL);
+  v.closed_shells = 0;
+  TopTools_IndexedMapOfShape shells;
+  TopExp::MapShapes(s, TopAbs_SHELL, shells);
+  for (int i = 1; i <= shells.Extent(); ++i)
+    if (BRep_Tool::IsClosed(shells(i))) ++v.closed_shells;
+  v.faces = count(s, TopAbs_FACE);
+  v.edges = count(s, TopAbs_EDGE);
+  v.vertices = count(s, TopAbs_VERTEX);
+  return v;
+}
+
+MassOut Session::mass(uint32_t shape) const {
+  const TopoDS_Shape &s = get(shape);
+  GProp_GProps vol, surf;
+  BRepGProp::VolumeProperties(s, vol);
+  BRepGProp::SurfaceProperties(s, surf);
+  MassOut m;
+  m.volume = vol.Mass();
+  m.area = surf.Mass();
+  m.centroid = xyz(vol.CentreOfMass());
+  return m;
+}
+
+BoxOut Session::bounds(uint32_t shape) const {
+  Bnd_Box box;
+  BRepBndLib::AddOptimal(get(shape), box, Standard_False, Standard_False);
+  if (box.IsVoid()) fail("invalid_result", "empty bounding box");
+  BoxOut b;
+  box.Get(b.min[0], b.min[1], b.min[2], b.max[0], b.max[1], b.max[2]);
+  return b;
+}
+
+rust::Vec<EdgeOut> Session::edges(uint32_t shape) const {
+  TopTools_IndexedMapOfShape map;
+  TopExp::MapShapes(get(shape), TopAbs_EDGE, map);
+  rust::Vec<EdgeOut> out;
+  for (int i = 1; i <= map.Extent(); ++i) out.push_back(describe(TopoDS::Edge(map(i))));
+  return out;
+}
+
+rust::Vec<SectionEdge> Session::section(uint32_t shape, double ox, double oy, double oz, double nx, double ny,
+                                        double nz) const {
+  BRepAlgoAPI_Section op(get(shape), gp_Pln(gp_Pnt(ox, oy, oz), gp_Dir(nx, ny, nz)), Standard_False);
+  op.Approximation(Standard_False);
+  op.Build();
+  if (!op.IsDone() || op.HasErrors()) fail("operation_failed", "section");
+  Handle(TopTools_HSequenceOfShape) edges = new TopTools_HSequenceOfShape;
+  for (TopExp_Explorer ex(op.Shape(), TopAbs_EDGE); ex.More(); ex.Next()) edges->Append(ex.Current());
+  Handle(TopTools_HSequenceOfShape) wires;
+  ShapeAnalysis_FreeBounds::ConnectEdgesToWires(edges, 1e-6, Standard_False, wires);
+  rust::Vec<SectionEdge> out;
+  for (int w = 1; w <= wires->Length(); ++w) {
+    const TopoDS_Wire wire = TopoDS::Wire(wires->Value(w));
+    TopoDS_Vertex first, last;
+    TopExp::Vertices(wire, first, last);
+    bool closed = !first.IsNull() && first.IsSame(last);
+    for (BRepTools_WireExplorer ex(wire); ex.More(); ex.Next()) {
+      SectionEdge se;
+      se.loop_index = static_cast<uint32_t>(w - 1);
+      se.closed = closed;
+      se.edge = describe(ex.Current());
+      out.push_back(std::move(se));
+    }
+  }
+  return out;
+}
+
+uint64_t Session::write_step(uint32_t shape, rust::Str path, rust::Str unit) const {
+  std::lock_guard<std::mutex> lock(step_mutex());
+  STEPControl_Writer w;
+  std::string u(unit);
+  if (!Interface_Static::SetCVal("write.step.unit", u.c_str())) fail("invalid_input", "unit " + u);
+  if (!Interface_Static::SetCVal("write.step.schema", "AP242DIS")) fail("operation_failed", "schema AP242DIS");
+  if (w.Transfer(get(shape), STEPControl_AsIs) != IFSelect_RetDone) fail("operation_failed", "STEP transfer");
+  std::string p(path);
+  if (w.Write(p.c_str()) != IFSelect_RetDone) fail("io", "STEP write " + p);
+  return static_cast<uint64_t>(std::filesystem::file_size(p));
+}
+
+StepReadOut Session::read_step(rust::Str path) {
+  std::lock_guard<std::mutex> lock(step_mutex());
+  std::string p(path);
+  Interface_Static::SetCVal("xstep.cascade.unit", "MM");
+  STEPControl_Reader r;
+  if (r.ReadFile(p.c_str()) != IFSelect_RetDone) fail("io", "STEP read " + p);
+  StepReadOut out;
+  out.roots = static_cast<uint32_t>(r.NbRootsForTransfer());
+  if (r.TransferRoots() == 0) fail("operation_failed", "no STEP roots transferred");
+  TColStd_SequenceOfAsciiString lengths, angles, solid_angles;
+  r.FileUnits(lengths, angles, solid_angles);
+  for (int i = 1; i <= lengths.Length(); ++i) out.units.push_back(rust::String(lengths(i).ToCString()));
+  out.shape = store(r.OneShape());
+  return out;
+}
+
+}  // namespace ludwig_occt

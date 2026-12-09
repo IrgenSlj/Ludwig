@@ -3,7 +3,7 @@
 //! This module implements the foundational types, constants, and utilities used throughout Ludwig's geometry system.
 
 use std::fmt;
-use std::ops::{Add, Sub, Mul, Div};
+use std::ops::{Add, Div, Mul, Sub};
 
 // Basic floating point types
 pub type F64 = f64;
@@ -18,22 +18,22 @@ pub const DEFAULT_ANGLE_TOLERANCE: F64 = 1e-9; // radians
 pub enum GeometryError {
     /// An invalid or unexpected value was encountered.
     InvalidValue(String),
-    
+
     /// Mathematical operations that cannot proceed due to singularities.
     SingularOperation(String),
-    
+
     /// Operations that are out of bounds.
     OutOfBounds(String),
-    
+
     /// A topological operation failed (e.g., non-manifold geometry).
     TopologyError(String),
-    
+
     /// An invalid transformation matrix or coordinate system was provided.
     TransformError(String),
-    
+
     /// An operation that couldn't be completed due to precision limits.
     PrecisionError(String),
-    
+
     /// An invalid index was provided
     InvalidIndex,
 }
@@ -66,10 +66,7 @@ pub struct Arena<T> {
 impl<T> Arena<T> {
     /// Creates a new empty arena.
     pub fn new() -> Self {
-        Self {
-            data: Vec::new(),
-            used: Vec::new(),
-        }
+        Self { data: Vec::new(), used: Vec::new() }
     }
 
     /// Allocates a new item in the arena.
@@ -89,20 +86,12 @@ impl<T> Arena<T> {
 
     /// Gets an item by index.
     pub fn get(&self, idx: usize) -> Option<&T> {
-        if idx < self.data.len() && self.used[idx] {
-            Some(&self.data[idx])
-        } else {
-            None
-        }
+        if idx < self.data.len() && self.used[idx] { Some(&self.data[idx]) } else { None }
     }
 
     /// Gets a mutable reference to an item by index.
     pub fn get_mut(&mut self, idx: usize) -> Option<&mut T> {
-        if idx < self.data.len() && self.used[idx] {
-            Some(&mut self.data[idx])
-        } else {
-            None
-        }
+        if idx < self.data.len() && self.used[idx] { Some(&mut self.data[idx]) } else { None }
     }
 
     /// Frees an item by index.
@@ -182,11 +171,7 @@ impl Vector3 {
         if mag < DEFAULT_TOLERANCE {
             return Err(GeometryError::SingularOperation("Cannot normalize zero vector".to_string()));
         }
-        Ok(Self {
-            x: self.x / mag,
-            y: self.y / mag,
-            z: self.z / mag,
-        })
+        Ok(Self { x: self.x / mag, y: self.y / mag, z: self.z / mag })
     }
 
     /// Checks if the vector is nearly zero.
@@ -199,11 +184,7 @@ impl Add for Vector3 {
     type Output = Self;
 
     fn add(self, other: Self) -> Self::Output {
-        Self {
-            x: self.x + other.x,
-            y: self.y + other.y,
-            z: self.z + other.z,
-        }
+        Self { x: self.x + other.x, y: self.y + other.y, z: self.z + other.z }
     }
 }
 
@@ -211,11 +192,7 @@ impl Sub for Vector3 {
     type Output = Self;
 
     fn sub(self, other: Self) -> Self::Output {
-        Self {
-            x: self.x - other.x,
-            y: self.y - other.y,
-            z: self.z - other.z,
-        }
+        Self { x: self.x - other.x, y: self.y - other.y, z: self.z - other.z }
     }
 }
 
@@ -223,11 +200,7 @@ impl Mul<F64> for Vector3 {
     type Output = Self;
 
     fn mul(self, scalar: F64) -> Self::Output {
-        Self {
-            x: self.x * scalar,
-            y: self.y * scalar,
-            z: self.z * scalar,
-        }
+        Self { x: self.x * scalar, y: self.y * scalar, z: self.z * scalar }
     }
 }
 
@@ -238,11 +211,7 @@ impl Div<F64> for Vector3 {
         if scalar.abs() < DEFAULT_TOLERANCE {
             panic!("Division by near-zero scalar");
         }
-        Self {
-            x: self.x / scalar,
-            y: self.y / scalar,
-            z: self.z / scalar,
-        }
+        Self { x: self.x / scalar, y: self.y / scalar, z: self.z / scalar }
     }
 }
 
@@ -302,23 +271,23 @@ mod tests {
     fn test_vector_operations() {
         let v1 = Vector3::new(1.0, 2.0, 3.0);
         let v2 = Vector3::new(4.0, 5.0, 6.0);
-        
+
         // Test addition
         let sum = v1 + v2;
         assert_eq!(sum.x, 5.0);
         assert_eq!(sum.y, 7.0);
         assert_eq!(sum.z, 9.0);
-        
+
         // Test subtraction
         let diff = v2 - v1;
         assert_eq!(diff.x, 3.0);
         assert_eq!(diff.y, 3.0);
         assert_eq!(diff.z, 3.0);
-        
+
         // Test dot product
         let dot = v1.dot(&v2);
         assert_eq!(dot, 32.0);
-        
+
         // Test cross product
         let cross = v1.cross(&v2);
         assert_eq!(cross.x, -3.0);

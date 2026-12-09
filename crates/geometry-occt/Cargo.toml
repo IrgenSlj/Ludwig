@@ -1,0 +1,19 @@
+[package]
+name = "ludwig-geometry-occt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+# OCCT 7.9 is LGPL-2.1 with the Open CASCADE exception, linked dynamically.
+# See README.md for the obligations.
+
+[features]
+# Builds and links the C++ bridge against an installed OCCT.
+native = ["dep:cxx", "dep:cxx-build"]
+
+[dependencies]
+ludwig-geometry = { path = "../geometry" }
+cxx = { version = "1", optional = true }
+
+[build-dependencies]
+cxx-build = { version = "1", optional = true }

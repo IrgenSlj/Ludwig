@@ -1,12 +1,12 @@
 //! Attribute mesh representations and attributes.
 //!
-//! This module implements the data models, attribute layers, caches, sharing and 
+//! This module implements the data models, attribute layers, caches, sharing and
 //! conversion contracts for the geometry system.
 
 use std::collections::HashMap;
 use std::fmt;
 
-use crate::base::{GeometryError, F32, F64};
+use crate::base::{F32, F64, GeometryError};
 
 /// Domain enumeration for attribute storage
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -92,19 +92,13 @@ pub struct BitSpan {
 impl BitSpan {
     /// Creates a new empty bit span
     pub fn new() -> Self {
-        Self { 
-            data: Vec::new(), 
-            len: 0,
-        }
+        Self { data: Vec::new(), len: 0 }
     }
 
     /// Creates a new bit span with specified length
     pub fn with_len(len: usize) -> Self {
         let num_words = (len + 63) / 64;
-        Self { 
-            data: vec![0u64; num_words], 
-            len,
-        }
+        Self { data: vec![0u64; num_words], len }
     }
 
     /// Gets the value of a specific bit
@@ -214,23 +208,21 @@ pub struct AttributeStorage {
 impl AttributeStorage {
     /// Creates a new empty attribute storage
     pub fn new() -> Self {
-        Self {
-            layers: Vec::new(),
-            index: HashMap::new(),
-        }
+        Self { layers: Vec::new(), index: HashMap::new() }
     }
 
     /// Adds a new attribute layer to the storage
     pub fn add_layer(&mut self, layer: AttrLayer) -> Result<(), GeometryError> {
         let key = (layer.domain, layer.name.clone());
-        
+
         // Check if this layer already exists
         if self.index.contains_key(&key) {
-            return Err(GeometryError::InvalidValue(
-                format!("Layer '{}' already exists in domain {:?}", layer.name, layer.domain)
-            ));
+            return Err(GeometryError::InvalidValue(format!(
+                "Layer '{}' already exists in domain {:?}",
+                layer.name, layer.domain
+            )));
         }
-        
+
         let index = self.layers.len();
         self.layers.push(layer);
         self.index.insert(key, index);
@@ -239,17 +231,12 @@ impl AttributeStorage {
 
     /// Gets a reference to an attribute layer
     pub fn get_layer(&self, domain: Domain, name: &str) -> Option<&AttrLayer> {
-        self.index.get(&(domain, name.to_string()))
-            .map(|&idx| &self.layers[idx])
+        self.index.get(&(domain, name.to_string())).map(|&idx| &self.layers[idx])
     }
 
     /// Gets a mutable reference to an attribute layer
     pub fn get_layer_mut(&mut self, domain: Domain, name: &str) -> Option<&mut AttrLayer> {
-        if let Some(&idx) = self.index.get(&(domain, name.to_string())) {
-            Some(&mut self.layers[idx])
-        } else {
-            None
-        }
+        if let Some(&idx) = self.index.get(&(domain, name.to_string())) { Some(&mut self.layers[idx]) } else { None }
     }
 
     /// Checks if a layer exists for given domain and name
@@ -260,44 +247,40 @@ impl AttributeStorage {
     /// Removes a layer by domain and name
     pub fn remove_layer(&mut self, domain: Domain, name: &str) -> Result<(), GeometryError> {
         let key = (domain, name.to_string());
-        
+
         if let Some(idx) = self.index.remove(&key) {
             // Remove the layer from the vector
             self.layers.remove(idx);
-            
+
             // Rebuild the index since positions may have shifted
             self.rebuild_index();
             Ok(())
         } else {
-            Err(GeometryError::InvalidValue(
-                format!("Layer '{}' not found in domain {:?}", name, domain)
-            ))
+            Err(GeometryError::InvalidValue(format!("Layer '{}' not found in domain {:?}", name, domain)))
         }
     }
 
     /// Renames a layer
     pub fn rename_layer(&mut self, domain: Domain, old_name: &str, new_name: String) -> Result<(), GeometryError> {
         let key = (domain, old_name.to_string());
-        
+
         if let Some(&idx) = self.index.get(&key) {
             // Get the existing layer
             let mut layer = self.layers[idx].clone();
-            
+
             // Remove old key
             self.index.remove(&key);
-            
+
             // Update layer name
             layer.name = new_name.clone();
-            
+
             // Add updated layer back
             self.layers[idx] = layer;
             self.index.insert((domain, new_name), idx);
-            
+
             Ok(())
         } else {
-            Err(GeometryError::InvalidValue(
-                format!("Layer '{}' not found in domain {:?}", old_name, domain)
-            ))
+            Err(GeometryError::InvalidValue(format!("Layer '{}' not found in domain {:?}", old_name, domain)))
         }
     }
 
@@ -332,7 +315,7 @@ impl<'a, T: 'static> Span<'a, T> {
         Self { data }
     }
 
-    /// Gets the length of the span 
+    /// Gets the length of the span
     pub fn len(&self) -> usize {
         self.data.len()
     }
@@ -364,7 +347,7 @@ impl<'a, T: 'static> SpanMut<'a, T> {
         Self { data }
     }
 
-    /// Gets the length of the span 
+    /// Gets the length of the span
     pub fn len(&self) -> usize {
         self.data.len()
     }
@@ -418,14 +401,14 @@ pub enum NormalDomain {
 pub struct MeshRuntime {
     // adjacency / lookup caches
     // Note: These would be properly implemented with OnceCache in a real implementation
-    vert_to_face: Option<Vec<Vec<i32>>>,  // GroupedSpan<i32> would be used in practice  
+    vert_to_face: Option<Vec<Vec<i32>>>, // GroupedSpan<i32> would be used in practice
     corner_to_face: Option<Vec<i32>>,
-    edge_to_corner: Option<Vec<Vec<i32>>>,  // GroupedSpan<i32> would be used in practice
+    edge_to_corner: Option<Vec<Vec<i32>>>, // GroupedSpan<i32> would be used in practice
     loose_verts: Option<Vec<bool>>,
     loose_edges: Option<Vec<bool>>,
     // geometry caches
     corner_tris: Option<(Vec<[i32; 3]>, Vec<i32>)>, // tris + source face per tri
-    bounds: Option<[[F32; 3]; 2]>,  // min and max bounds
+    bounds: Option<[[F32; 3]; 2]>,                  // min and max bounds
     face_normals: Option<Vec<[F32; 3]>>,
     vert_normals: Option<Vec<[F32; 3]>>,
     // spatial caches (would be implemented with BVH in practice)
@@ -456,15 +439,15 @@ impl MeshRuntime {
 #[derive(Debug, Clone)]
 pub struct AttrMesh {
     // topology
-    pub positions: Vec<[F32; 3]>,      // vertex domain, dense 
-    pub edges: Vec<[i32; 2]>,          // edge domain
-    pub face_offsets: Vec<i32>,        // len = faces + 1
-    pub corner_verts: Vec<i32>,        // len = total corners
-    pub corner_edges: Vec<i32>,       // len = total corners
-    
-    // everything else  
+    pub positions: Vec<[F32; 3]>, // vertex domain, dense
+    pub edges: Vec<[i32; 2]>,     // edge domain
+    pub face_offsets: Vec<i32>,   // len = faces + 1
+    pub corner_verts: Vec<i32>,   // len = total corners
+    pub corner_edges: Vec<i32>,   // len = total corners
+
+    // everything else
     pub attrs: AttributeStorage,
-    
+
     // derived, lazily built
     pub runtime: MeshRuntime,
 }
@@ -502,12 +485,12 @@ impl AttrMesh {
     pub fn corner_count(&self) -> usize {
         self.corner_verts.len()
     }
-    
+
     /// Checks if the mesh is empty (no vertices)
     pub fn is_empty(&self) -> bool {
         self.vertex_count() == 0
     }
-    
+
     /// Gets a range for the given face's corners
     pub fn face_range(&self, f: usize) -> std::ops::Range<usize> {
         if f >= self.face_count() {
@@ -517,7 +500,7 @@ impl AttrMesh {
         let end = self.face_offsets[f + 1] as usize;
         start..end
     }
-    
+
     /// Gets the vertices for a given face
     pub fn face_verts(&self, f: usize) -> &[i32] {
         if f >= self.face_count() || self.corner_verts.is_empty() {
@@ -535,30 +518,30 @@ impl AttrMesh {
         let range = self.face_range(f);
         &self.corner_edges[range]
     }
-    
+
     /// Validates the face offsets invariant
     pub fn validate_face_offsets(&self) -> bool {
         if self.face_offsets.is_empty() {
-            return true;  // Empty mesh is valid
+            return true; // Empty mesh is valid
         }
-        
+
         // Check that first offset is 0
         if self.face_offsets[0] != 0 {
             return false;
         }
-        
+
         // Check that offsets are non-decreasing
         for i in 1..self.face_offsets.len() {
             if self.face_offsets[i] < self.face_offsets[i - 1] {
                 return false;
             }
         }
-        
+
         // Check that last offset equals corner count
         if self.face_offsets[self.face_offsets.len() - 1] != self.corner_count() as i32 {
             return false;
         }
-        
+
         true
     }
 }
@@ -576,7 +559,7 @@ mod tests {
     #[test]
     fn test_domain_display() {
         assert_eq!(format!("{}", Domain::Vertex), "Vertex");
-        assert_eq!(format!("{}", Domain::Edge), "Edge");  
+        assert_eq!(format!("{}", Domain::Edge), "Edge");
         assert_eq!(format!("{}", Domain::Face), "Face");
         assert_eq!(format!("{}", Domain::Corner), "Corner");
         assert_eq!(format!("{}", Domain::CurvePoint), "CurvePoint");
@@ -594,25 +577,21 @@ mod tests {
     #[test]
     fn test_attribute_storage() {
         let mut storage = AttributeStorage::new();
-        
+
         // Test adding layer
-        let layer = AttrLayer::new(
-            "position".to_string(), 
-            Domain::Vertex, 
-            AttrData::F32x3(vec![[0.0; 3]; 3])
-        );
-        
+        let layer = AttrLayer::new("position".to_string(), Domain::Vertex, AttrData::F32x3(vec![[0.0; 3]; 3]));
+
         assert!(storage.add_layer(layer).is_ok());
-        
+
         // Test getting existing layer
         let retrieved = storage.get_layer(Domain::Vertex, "position").unwrap();
         assert_eq!(retrieved.name, "position");
         assert_eq!(retrieved.domain, Domain::Vertex);
-        
+
         // Test layer count
         assert_eq!(storage.len(), 1);
-        
-        // Test removing layer  
+
+        // Test removing layer
         assert!(storage.remove_layer(Domain::Vertex, "position").is_ok());
         assert_eq!(storage.len(), 0);
     }
@@ -620,22 +599,22 @@ mod tests {
     #[test]
     fn test_attr_mesh() {
         let mut mesh = AttrMesh::new();
-        
+
         // Test initial state
         assert_eq!(mesh.vertex_count(), 0);
         assert_eq!(mesh.edge_count(), 0);
         assert_eq!(mesh.face_count(), 0);
         assert_eq!(mesh.corner_count(), 0);
-        
+
         // Test adding a vertex
         mesh.positions.push([1.0, 2.0, 3.0]);
         assert_eq!(mesh.vertex_count(), 1);
-        
+
         // Test adding face_offsets
-        mesh.face_offsets = vec![0, 4];  // One face covering 4 corners
+        mesh.face_offsets = vec![0, 4]; // One face covering 4 corners
         mesh.corner_verts = vec![0, 1, 2, 3];
         mesh.corner_edges = vec![0, 1, 2, 3];
-        
+
         assert_eq!(mesh.face_count(), 1);
         assert_eq!(mesh.corner_count(), 4);
     }
@@ -643,31 +622,31 @@ mod tests {
     #[test]
     fn test_face_offsets_invariant() {
         let mut mesh = AttrMesh::new();
-        
+
         // Empty mesh should be valid
         assert!(mesh.validate_face_offsets());
-        
+
         // Set up a valid face structure
-        mesh.face_offsets = vec![0, 4];  // One face with 4 corners
+        mesh.face_offsets = vec![0, 4]; // One face with 4 corners
         mesh.corner_verts = vec![0, 1, 2, 3];
         mesh.corner_edges = vec![0, 1, 2, 3];
-        
+
         assert!(mesh.validate_face_offsets());
-        
+
         // Invalid face_offsets (non-decreasing)
-        mesh.face_offsets = vec![0, 3, 2];  // This should fail
+        mesh.face_offsets = vec![0, 3, 2]; // This should fail
         assert!(!mesh.validate_face_offsets());
     }
 
     #[test]
     fn test_bit_span() {
         let mut bits = BitSpan::with_len(10);
-        
+
         // Test setting bits and getting them back
         bits.set(5, true);
         assert!(bits.get(5));
         assert!(!bits.get(6));
-        
+
         bits.set(5, false);
         assert!(!bits.get(5));
         assert_eq!(bits.len(), 10);

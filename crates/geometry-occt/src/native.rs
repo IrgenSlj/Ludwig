@@ -1,0 +1,276 @@
+//! The `cxx` bridge and the [`KernelAdapter`] implementation over it.
+//!
+//! C++ errors arrive as strings prefixed with a code (`invalid_input:`,
+//! `operation_failed:`, `invalid_result:`, `io:`, `native_exception:`); any
+//! other message is treated as a native exception.
+
+#![allow(unsafe_code)] // `cxx::bridge` declares an `unsafe extern "C++"` block; cxx checks the signatures.
+
+use std::path::Path;
+
+use cxx::UniquePtr;
+use ludwig_geometry::kernel::{
+    BackendInfo, Bounds, CurveKind, EdgeInfo, KernelAdapter, KernelError, KernelErrorCode, MassProps, SectionLoop,
+    SectionPlane, ShapeKey, StepRead, StepWrite, Validity,
+};
+use ludwig_geometry::placement::Placement;
+use ludwig_geometry::profile::{Curve2, Profile};
+use ludwig_geometry::units::{LengthUnit, PositiveDepthMm};
+
+#[cxx::bridge(namespace = "ludwig_occt")]
+mod ffi {
+    struct Seg {
+        is_arc: bool,
+        x0: f64,
+        y0: f64,
+        x1: f64,
+        y1: f64,
+        cx: f64,
+        cy: f64,
+        radius: f64,
+        ccw: bool,
+    }
+
+    struct ValidityOut {
+        valid: bool,
+        solids: u32,
+        shells: u32,
+        closed_shells: u32,
+        faces: u32,
+        edges: u32,
+        vertices: u32,
+    }
+
+    struct MassOut {
+        volume: f64,
+        area: f64,
+        centroid: [f64; 3],
+    }
+
+    struct BoxOut {
+        min: [f64; 3],
+        max: [f64; 3],
+    }
+
+    struct EdgeOut {
+        kind: String,
+        start: [f64; 3],
+        mid: [f64; 3],
+        end: [f64; 3],
+        /// Negative when the edge is not a circle.
+        radius: f64,
+        center: [f64; 3],
+        length: f64,
+    }
+
+    struct SectionEdge {
+        loop_index: u32,
+        closed: bool,
+        edge: EdgeOut,
+    }
+
+    struct StepReadOut {
+        shape: u32,
+        roots: u32,
+        units: Vec<String>,
+    }
+
+    unsafe extern "C++" {
+        include!("bridge.h");
+
+        type Session;
+
+        fn new_session() -> UniquePtr<Session>;
+        fn kernel_version() -> String;
+
+        fn prism(self: Pin<&mut Session>, segs: &[Seg], base_z: f64, depth: f64) -> Result<u32>;
+        fn cut(self: Pin<&mut Session>, target: u32, tool: u32) -> Result<u32>;
+        fn place(self: Pin<&mut Session>, shape: u32, m: &[f64]) -> Result<u32>;
+        fn validate(self: &Session, shape: u32) -> Result<ValidityOut>;
+        fn mass(self: &Session, shape: u32) -> Result<MassOut>;
+        fn bounds(self: &Session, shape: u32) -> Result<BoxOut>;
+        fn edges(self: &Session, shape: u32) -> Result<Vec<EdgeOut>>;
+        #[allow(clippy::too_many_arguments)]
+        fn section(
+            self: &Session,
+            shape: u32,
+            ox: f64,
+            oy: f64,
+            oz: f64,
+            nx: f64,
+            ny: f64,
+            nz: f64,
+        ) -> Result<Vec<SectionEdge>>;
+        fn write_step(self: &Session, shape: u32, path: &str, unit: &str) -> Result<u64>;
+        fn read_step(self: Pin<&mut Session>, path: &str) -> Result<StepReadOut>;
+        fn release(self: Pin<&mut Session>, shape: u32);
+    }
+}
+
+/// One OCCT session. Not `Send`: OCCT shapes and the session stay on the
+/// thread that created them.
+pub struct OcctKernel {
+    session: UniquePtr<ffi::Session>,
+}
+
+fn err(operation: &str, e: cxx::Exception) -> KernelError {
+    let msg = e.what();
+    let (code, detail) = match msg.split_once(": ") {
+        Some(("invalid_input", d)) => (KernelErrorCode::InvalidInput, d),
+        Some(("operation_failed", d)) => (KernelErrorCode::OperationFailed, d),
+        Some(("invalid_result", d)) => (KernelErrorCode::InvalidResult, d),
+        Some(("io", d)) => (KernelErrorCode::Io, d),
+        Some(("native_exception", d)) => (KernelErrorCode::NativeException, d),
+        _ => (KernelErrorCode::NativeException, msg),
+    };
+    KernelError::new(code, operation, detail)
+}
+
+fn edge(e: ffi::EdgeOut) -> EdgeInfo {
+    let kind = match e.kind.as_str() {
+        "line" => CurveKind::Line,
+        "circle" => CurveKind::Circle,
+        _ => CurveKind::Other(e.kind),
+    };
+    let circle = e.radius >= 0.0;
+    EdgeInfo {
+        kind,
+        start: e.start,
+        mid: e.mid,
+        end: e.end,
+        radius: circle.then_some(e.radius),
+        center: circle.then_some(e.center),
+        length: e.length,
+    }
+}
+
+fn path_str<'a>(operation: &str, path: &'a Path) -> Result<&'a str, KernelError> {
+    path.to_str().ok_or_else(|| KernelError::new(KernelErrorCode::InvalidInput, operation, "path is not UTF-8"))
+}
+
+impl OcctKernel {
+    pub fn new() -> Result<Self, KernelError> {
+        let session = ffi::new_session();
+        if session.is_null() {
+            return Err(KernelError::new(KernelErrorCode::BackendUnavailable, "open", "OCCT session not created"));
+        }
+        Ok(Self { session })
+    }
+}
+
+impl KernelAdapter for OcctKernel {
+    fn info(&self) -> BackendInfo {
+        BackendInfo {
+            name: "occt".into(),
+            kernel_version: format!("Open CASCADE Technology {}", ffi::kernel_version()),
+            package: env!("LUDWIG_OCCT_PREFIX").into(),
+            qualifies: true,
+        }
+    }
+
+    fn prism(&mut self, profile: &Profile, base_z: f64, depth: PositiveDepthMm) -> Result<ShapeKey, KernelError> {
+        let segs: Vec<ffi::Seg> = profile
+            .segments()
+            .iter()
+            .map(|s| match s.curve {
+                Curve2::Line { from, to } => ffi::Seg {
+                    is_arc: false,
+                    x0: from.x,
+                    y0: from.y,
+                    x1: to.x,
+                    y1: to.y,
+                    cx: 0.0,
+                    cy: 0.0,
+                    radius: 0.0,
+                    ccw: true,
+                },
+                Curve2::Arc { from, to, center, radius, ccw } => ffi::Seg {
+                    is_arc: true,
+                    x0: from.x,
+                    y0: from.y,
+                    x1: to.x,
+                    y1: to.y,
+                    cx: center.x,
+                    cy: center.y,
+                    radius,
+                    ccw,
+                },
+            })
+            .collect();
+        self.session.pin_mut().prism(&segs, base_z, depth.mm()).map(ShapeKey).map_err(|e| err("prism", e))
+    }
+
+    fn cut(&mut self, target: ShapeKey, tool: ShapeKey) -> Result<ShapeKey, KernelError> {
+        self.session.pin_mut().cut(target.0, tool.0).map(ShapeKey).map_err(|e| err("cut", e))
+    }
+
+    fn place(&mut self, shape: ShapeKey, placement: &Placement) -> Result<ShapeKey, KernelError> {
+        self.session.pin_mut().place(shape.0, &placement.row_major_3x4()).map(ShapeKey).map_err(|e| err("place", e))
+    }
+
+    fn validate(&mut self, shape: ShapeKey) -> Result<Validity, KernelError> {
+        let v = self.session.validate(shape.0).map_err(|e| err("validate", e))?;
+        Ok(Validity {
+            valid: v.valid,
+            solids: v.solids,
+            shells: v.shells,
+            closed_shells: v.closed_shells,
+            faces: v.faces,
+            edges: v.edges,
+            vertices: v.vertices,
+        })
+    }
+
+    fn mass(&mut self, shape: ShapeKey) -> Result<MassProps, KernelError> {
+        let m = self.session.mass(shape.0).map_err(|e| err("mass", e))?;
+        Ok(MassProps { volume_mm3: m.volume, surface_area_mm2: m.area, centroid: m.centroid })
+    }
+
+    fn bounds(&mut self, shape: ShapeKey) -> Result<Bounds, KernelError> {
+        let b = self.session.bounds(shape.0).map_err(|e| err("bounds", e))?;
+        Ok(Bounds { min: b.min, max: b.max })
+    }
+
+    fn edges(&mut self, shape: ShapeKey) -> Result<Vec<EdgeInfo>, KernelError> {
+        Ok(self.session.edges(shape.0).map_err(|e| err("edges", e))?.into_iter().map(edge).collect())
+    }
+
+    fn section(&mut self, shape: ShapeKey, plane: &SectionPlane) -> Result<Vec<SectionLoop>, KernelError> {
+        let [ox, oy, oz] = plane.origin;
+        let [nx, ny, nz] = plane.normal;
+        let raw = self.session.section(shape.0, ox, oy, oz, nx, ny, nz).map_err(|e| err("section", e))?;
+        let mut loops: Vec<SectionLoop> = Vec::new();
+        for s in raw {
+            let i = s.loop_index as usize;
+            while loops.len() <= i {
+                loops.push(SectionLoop { closed: true, edges: Vec::new() });
+            }
+            loops[i].closed &= s.closed;
+            loops[i].edges.push(edge(s.edge));
+        }
+        Ok(loops)
+    }
+
+    fn write_step(&mut self, shape: ShapeKey, path: &Path, unit: LengthUnit) -> Result<StepWrite, KernelError> {
+        let p = path_str("write_step", path)?;
+        let unit = match unit {
+            LengthUnit::Millimetre => "MM",
+            LengthUnit::Centimetre => "CM",
+            LengthUnit::Metre => "M",
+            LengthUnit::Inch => "INCH",
+            LengthUnit::Foot => "FT",
+        };
+        let bytes = self.session.write_step(shape.0, p, unit).map_err(|e| err("write_step", e))?;
+        Ok(StepWrite { bytes })
+    }
+
+    fn read_step(&mut self, path: &Path) -> Result<StepRead, KernelError> {
+        let p = path_str("read_step", path)?;
+        let r = self.session.pin_mut().read_step(p).map_err(|e| err("read_step", e))?;
+        Ok(StepRead { shape: ShapeKey(r.shape), roots: r.roots, file_length_units: r.units })
+    }
+
+    fn release(&mut self, shape: ShapeKey) {
+        self.session.pin_mut().release(shape.0);
+    }
+}
