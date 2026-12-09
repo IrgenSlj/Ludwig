@@ -12,6 +12,7 @@ pub mod base;
 pub mod command;
 pub mod mesh;
 pub mod model;
+pub mod naming;
 pub mod persist;
 pub mod section;
 pub mod session;

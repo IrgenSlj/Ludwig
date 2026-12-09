@@ -10,8 +10,8 @@ use std::path::Path;
 
 use cxx::UniquePtr;
 use ludwig_geometry::kernel::{
-    BackendInfo, Bounds, CurveKind, Deflection, DisplayMesh, EdgeInfo, KernelAdapter, KernelError, KernelErrorCode,
-    MassProps, SectionLoop, SectionPlane, ShapeKey, StepRead, StepWrite, Validity,
+    BackendInfo, Bounds, CurveKind, Deflection, DisplayMesh, EdgeInfo, FaceInfo, KernelAdapter, KernelError,
+    KernelErrorCode, MassProps, SectionLoop, SectionPlane, ShapeKey, StepRead, StepWrite, Surface, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile};
@@ -83,6 +83,21 @@ mod ffi {
         /// Index into `edge_points` (in points) where each edge polyline starts.
         edge_starts: Vec<u32>,
         edge_points: Vec<f32>,
+        /// First triangle of each face, in `faces` order.
+        face_starts: Vec<u32>,
+        /// Two face indices per edge polyline; `u32::MAX` when absent.
+        edge_faces: Vec<u32>,
+    }
+
+    /// A face's carrier surface. `dir` is the outward normal for a plane and
+    /// the axis for a cylinder.
+    struct FaceOut {
+        kind: String,
+        origin: [f64; 3],
+        dir: [f64; 3],
+        /// Negative unless a cylinder.
+        radius: f64,
+        area: f64,
     }
 
     unsafe extern "C++" {
@@ -112,6 +127,7 @@ mod ffi {
             nz: f64,
         ) -> Result<Vec<SectionEdge>>;
         fn tessellate(self: &Session, shape: u32, linear: f64, angular: f64) -> Result<MeshOut>;
+        fn faces(self: &Session, shape: u32) -> Result<Vec<FaceOut>>;
         fn write_step(self: &Session, shape: u32, path: &str, unit: &str) -> Result<u64>;
         fn read_step(self: Pin<&mut Session>, path: &str) -> Result<StepReadOut>;
         fn release(self: Pin<&mut Session>, shape: u32);
@@ -274,9 +290,26 @@ impl KernelAdapter for OcctKernel {
             normals: triples(&m.normals),
             triangles: m.triangles.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect(),
             edges,
+            face_starts: m.face_starts,
+            edge_faces: m.edge_faces.chunks_exact(2).map(|c| [c[0], c[1]]).collect(),
         };
         mesh.check().map_err(|e| KernelError::new(KernelErrorCode::InvalidResult, "tessellate", e))?;
         Ok(mesh)
+    }
+
+    fn faces(&mut self, shape: ShapeKey) -> Result<Vec<FaceInfo>, KernelError> {
+        let raw = self.session.faces(shape.0).map_err(|e| err("faces", e))?;
+        Ok(raw
+            .into_iter()
+            .map(|f| FaceInfo {
+                surface: match f.kind.as_str() {
+                    "plane" => Surface::Plane { origin: f.origin, normal: f.dir },
+                    "cylinder" => Surface::Cylinder { origin: f.origin, axis: f.dir, radius: f.radius },
+                    _ => Surface::Other(f.kind),
+                },
+                area_mm2: f.area,
+            })
+            .collect())
     }
 
     fn write_step(&mut self, shape: ShapeKey, path: &Path, unit: LengthUnit) -> Result<StepWrite, KernelError> {

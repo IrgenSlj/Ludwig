@@ -149,6 +149,9 @@ fn mesh(session: &Session, req: &Request) -> Result<Reply, Reply> {
             "normals": m.normals.as_flattened(),
             "triangles": m.triangles.as_flattened(),
             "edges": m.edges.iter().map(|e| e.as_flattened()).collect::<Vec<_>>(),
+            "face_starts": m.face_starts,
+            "edge_faces": m.edge_faces.as_flattened(),
+            "face_names": session.face_names(part).as_deref(),
         }),
     ))
 }

@@ -33,7 +33,24 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ## Accepted
 
-None yet.
+### Topology references are generative names (2026-12-09)
+
+- **Decision:** selections, measurements and dimensions refer to a face by
+  what generated it (`outer.<segment>`, `opening<id>.<side>`, `cap.start`,
+  `cap.end`), an edge by its two faces, never by kernel enumeration order.
+  The engine matches kernel faces to names by their exact carrier surface
+  (`ludwig_engine::naming`), so the scheme is kernel-neutral.
+- **Evidence:** generic naming for sweeps (Capoyleas, Chen, Hoffmann 1994/96);
+  production systems treat entity IDs as transient. `crates/cli/tests/engine_occt.rs`
+  `generative_names_survive_edits`: all 10 faces and 24 edges of the fixture
+  get unique names, which follow the faces through a width edit, an opening
+  edit and undo. Notes: `research/picking-and-naming/`.
+- **Rejected for now:** kernel history (OCCT `BRepTools_History`, FreeCAD 1.0's
+  approach), because it is OCCT-only behind the trait and not needed while
+  every face has a closed-form carrier.
+- **Reverses if:** fillets, chamfers or imported solids arrive; those parts
+  need history-based names from the adapter. A name that stops resolving
+  marks its measurement unresolved rather than rebinding it.
 
 ## Superseded
 

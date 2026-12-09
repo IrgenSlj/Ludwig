@@ -81,3 +81,65 @@ fn sections_are_exact_and_dimensioned_once_per_distinct_cut() {
     assert!(s.section(Axis::X, 5000.0).unwrap().loops.is_empty());
     assert_eq!(s.section(Axis::Y, f64::NAN).unwrap_err().code, "non_finite");
 }
+
+/// research/picking-and-naming: every face gets exactly one generative name,
+/// edges resolve to unique face pairs, and names follow the geometry through
+/// edits and undo.
+#[test]
+fn generative_names_survive_edits() {
+    use ludwig_engine::naming::{edge_name, resolve};
+    use ludwig_geometry::DVec3;
+    let mut s = Session::open(persist::frame_detail(), ludwig_geometry_occt::open().unwrap()).unwrap();
+    let part = s.document().parts[0].id;
+    let opening = s.document().parts[0].openings[0].id;
+    let side = |s: &Session, name: &str| {
+        let names = s.face_names(part).unwrap();
+        let mesh = s.mesh(part).unwrap();
+        let i = resolve(&names, name).unwrap_or_else(|| panic!("{name} does not resolve: {names:?}"));
+        // The face's triangles, as a check on the mesh ranges too.
+        let end = mesh.face_starts.get(i + 1).copied().unwrap_or(mesh.triangles.len() as u32);
+        let tris = &mesh.triangles[mesh.face_starts[i] as usize..end as usize];
+        assert!(!tris.is_empty(), "{name} has no triangles");
+        let p = tris.iter().flatten().map(|&v| mesh.positions[v as usize]);
+        p.map(|q| DVec3::new(q[0].into(), q[1].into(), q[2].into())).collect::<Vec<_>>()
+    };
+    let all_x = |pts: &[DVec3], x: f64| pts.iter().all(|p| (p.x - x).abs() < 1e-3);
+
+    let check_unique = |s: &Session| {
+        let names = s.face_names(part).unwrap();
+        assert_eq!(names.len(), 10, "{names:?}");
+        assert!(names.iter().all(|n| n.len() == 1), "{names:?}");
+        let mut flat: Vec<&str> = names.iter().map(|n| n[0].as_str()).collect();
+        flat.sort_unstable();
+        flat.dedup();
+        assert_eq!(flat.len(), 10, "names are unique: {flat:?}");
+        let mesh = s.mesh(part).unwrap();
+        let mut edges: Vec<String> =
+            mesh.edge_faces.iter().map(|&f| edge_name(&names, f).expect("every edge has two named faces")).collect();
+        let n = edges.len();
+        edges.sort();
+        edges.dedup();
+        assert_eq!((n, edges.len()), (24, 24), "edge names are unique: {edges:?}");
+        assert!(s.reports()[0].diagnostics.is_empty(), "{:?}", s.reports()[0].diagnostics);
+    };
+    check_unique(&s);
+    let o = format!("opening{}", opening.0);
+    assert!(all_x(&side(&s, "outer.right"), 1200.0));
+    assert!(all_x(&side(&s, &format!("{o}.left")), 110.0));
+
+    let wider = Command::SetOuter {
+        part,
+        outer: ludwig_engine::model::Outer::Arched { width_mm: 1300.0, spring_mm: 1450.0, rise_mm: 150.0 },
+    };
+    s.apply(1, &wider, false).unwrap();
+    let moved = Command::SetOpening { part, opening, min: [150.0, 200.0], max: [1090.0, 1380.0] };
+    s.apply(2, &moved, false).unwrap();
+    check_unique(&s);
+    assert!(all_x(&side(&s, "outer.right"), 1300.0), "the same name follows the moved face");
+    assert!(all_x(&side(&s, &format!("{o}.left")), 150.0));
+
+    s.undo(3).unwrap();
+    s.undo(4).unwrap();
+    check_unique(&s);
+    assert!(all_x(&side(&s, "outer.right"), 1200.0));
+}

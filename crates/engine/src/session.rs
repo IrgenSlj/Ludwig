@@ -12,13 +12,15 @@ use std::sync::Arc;
 
 use ludwig_geometry::DVec3;
 use ludwig_geometry::kernel::{
-    BackendInfo, Deflection, DisplayMesh, KernelAdapter, KernelError, SectionLoop, SectionPlane, ShapeKey, StepWrite,
+    BackendInfo, Deflection, DisplayMesh, KernelAdapter, KernelError, KernelErrorCode, SectionLoop, SectionPlane,
+    ShapeKey, StepWrite,
 };
 use ludwig_geometry::units::LengthUnit;
 use serde::Serialize;
 
 use crate::command::Command;
-use crate::model::{CommandError, Document, EntityId, Part};
+use crate::model::{CommandError, Document, EntityId, Part, PartGeometry};
+use crate::naming;
 use crate::section::{self, Axis, CutLoop, Occurrence, SectionView};
 
 /// Display tessellation bounds. Display only; measurement is exact.
@@ -59,6 +61,9 @@ struct Built {
     shape: ShapeKey,
     report: PartReport,
     mesh: Arc<DisplayMesh>,
+    /// Generative names per kernel face; empty when the kernel cannot
+    /// report face surfaces.
+    names: Arc<Vec<Vec<String>>>,
 }
 
 /// Same exact geometry; the name does not matter.
@@ -117,6 +122,12 @@ impl Session {
 
     pub fn mesh(&self, part: EntityId) -> Option<Arc<DisplayMesh>> {
         self.built.get(&part).map(|b| Arc::clone(&b.mesh))
+    }
+
+    /// Candidate names per face of `part`, in the mesh's face order; see
+    /// [`crate::naming`].
+    pub fn face_names(&self, part: EntityId) -> Option<Arc<Vec<Vec<String>>>> {
+        self.built.get(&part).map(|b| Arc::clone(&b.names))
     }
 
     /// Validates `command` against revision `base` and commits it, or with
@@ -280,10 +291,16 @@ fn build(kernel: &mut dyn KernelAdapter, doc: &Document, part: &Part) -> Result<
         kernel.release(shape);
         shape = step.map_err(kernel_error)?;
     }
-    measure(kernel, shape, part).inspect_err(|_| kernel.release(shape))
+    measure(kernel, shape, part, &g, doc.policy.coincidence_tol_mm).inspect_err(|_| kernel.release(shape))
 }
 
-fn measure(kernel: &mut dyn KernelAdapter, shape: ShapeKey, part: &Part) -> Result<Built, CommandError> {
+fn measure(
+    kernel: &mut dyn KernelAdapter,
+    shape: ShapeKey,
+    part: &Part,
+    g: &PartGeometry,
+    tol: f64,
+) -> Result<Built, CommandError> {
     let v = kernel.validate(shape).map_err(kernel_error)?;
     if v.solids != 1 || v.closed_shells != v.shells || v.shells == 0 {
         return Err(CommandError::new(
@@ -298,6 +315,18 @@ fn measure(kernel: &mut dyn KernelAdapter, shape: ShapeKey, part: &Part) -> Resu
     let mass = kernel.mass(shape).map_err(kernel_error)?;
     let bounds = kernel.bounds(shape).map_err(kernel_error)?;
     let mesh = kernel.tessellate(shape, DISPLAY_DEFLECTION).map_err(kernel_error)?;
+    let names = match kernel.faces(shape) {
+        Ok(faces) => naming::name_faces(g, &faces, tol),
+        Err(e) if e.code == KernelErrorCode::Unsupported => Vec::new(),
+        Err(e) => return Err(kernel_error(e)),
+    };
+    if names.iter().any(|n| n.len() != 1) {
+        diagnostics.push(format!(
+            "{} of {} faces have no single generative name",
+            names.iter().filter(|n| n.len() != 1).count(),
+            names.len()
+        ));
+    }
     let report = PartReport {
         part: part.id,
         volume_mm3: mass.volume_mm3,
@@ -309,5 +338,5 @@ fn measure(kernel: &mut dyn KernelAdapter, shape: ShapeKey, part: &Part) -> Resu
         verified: v.valid,
         diagnostics,
     };
-    Ok(Built { def: part.clone(), shape, report, mesh: Arc::new(mesh) })
+    Ok(Built { def: part.clone(), shape, report, mesh: Arc::new(mesh), names: Arc::new(names) })
 }

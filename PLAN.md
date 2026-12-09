@@ -40,7 +40,7 @@ It prints a loopback URL with a session token. Open it in a browser with WebGL2.
 | 8 | STEP export per part in mm or m (AP242 on OCCT) | 09 | Built |
 | 9 | Viewport: orbit, pan, zoom, fit, outlines, and a section plane on x, y or z with capped cuts | V-03, V-12 | Built (WebGL2) |
 | 10 | Exact section loops and dimensions drawn on the cut: line lengths and arc radii from the kernel, one kernel call per distinct cut | 04, D-03 | Built (OCCT; Truck reports `kernel_unsupported`) |
-| 11 | Picking, selection, and a measure tool snapping to exact vertices, edges and arc centres | V-08, D-08 | Next |
+| 11 | Picking, selection, and a measure tool snapping to exact vertices, edges and arc centres | V-08, D-08 | Naming built (OCCT): generative face and edge names in the mesh API, see DECISIONS. Next: face id-buffer picking, screen-space snapping to engine-sent targets, measure by name |
 | 12 | Openings of any profile, and blind pockets | 03, 04 | Next |
 | 13 | Per-instance placement: move, rotate, and mirror for handing | 11, C-02 | Next |
 | 14 | Several parts and an outliner | 11 | Next |

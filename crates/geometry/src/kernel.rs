@@ -167,6 +167,29 @@ pub struct StepRead {
     pub file_length_units: Vec<String>,
 }
 
+/// A face's carrier surface in the shape's model coordinates.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Surface {
+    /// `normal` points out of the solid.
+    Plane {
+        origin: [f64; 3],
+        normal: [f64; 3],
+    },
+    Cylinder {
+        origin: [f64; 3],
+        axis: [f64; 3],
+        radius: f64,
+    },
+    Other(String),
+}
+
+/// One face, in the order [`DisplayMesh::face_starts`] uses.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FaceInfo {
+    pub surface: Surface,
+    pub area_mm2: f64,
+}
+
 /// Bounds on a display tessellation's deviation from the exact surface.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Deflection {
@@ -187,6 +210,12 @@ pub struct DisplayMesh {
     pub triangles: Vec<[u32; 3]>,
     /// One polyline per boundary edge, for outline drawing.
     pub edges: Vec<Vec<[f32; 3]>>,
+    /// First triangle of each face, in [`KernelAdapter::faces`] order. Empty
+    /// when the adapter cannot attribute triangles to faces.
+    pub face_starts: Vec<u32>,
+    /// The two faces each edge bounds (`u32::MAX` for none); empty, or one
+    /// entry per edge.
+    pub edge_faces: Vec<[u32; 2]>,
 }
 
 impl DisplayMesh {
@@ -199,6 +228,20 @@ impl DisplayMesh {
         let n = self.positions.len() as u64;
         if let Some(t) = self.triangles.iter().find(|t| t.iter().any(|&i| u64::from(i) >= n)) {
             return Err(format!("triangle {t:?} indexes past {n} positions"));
+        }
+        let tris = self.triangles.len() as u64;
+        if self.face_starts.windows(2).any(|w| w[0] > w[1])
+            || self.face_starts.last().is_some_and(|&l| u64::from(l) > tris)
+            || self.face_starts.first().is_some_and(|&f| f != 0)
+        {
+            return Err("face starts are not ascending within the triangles".into());
+        }
+        if !self.edge_faces.is_empty() && self.edge_faces.len() != self.edges.len() {
+            return Err(format!("{} edge adjacencies for {} edges", self.edge_faces.len(), self.edges.len()));
+        }
+        let faces = self.face_starts.len() as u32;
+        if self.edge_faces.iter().flatten().any(|&f| f != u32::MAX && f >= faces) {
+            return Err("an edge names a face past the face list".into());
         }
         let finite = |p: &[f32; 3]| p.iter().all(|c| c.is_finite());
         if !self.positions.iter().chain(&self.normals).chain(self.edges.iter().flatten()).all(finite) {
@@ -230,6 +273,10 @@ pub trait KernelAdapter {
 
     /// A display mesh of `shape` within `deflection`, for preview only.
     fn tessellate(&mut self, shape: ShapeKey, deflection: Deflection) -> Result<DisplayMesh, KernelError>;
+
+    /// Every face's carrier surface, in the order the display mesh groups
+    /// triangles by face.
+    fn faces(&mut self, shape: ShapeKey) -> Result<Vec<FaceInfo>, KernelError>;
 
     /// Writes AP242 STEP in the given length unit.
     fn write_step(&mut self, shape: ShapeKey, path: &Path, unit: LengthUnit) -> Result<StepWrite, KernelError>;

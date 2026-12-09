@@ -8,8 +8,8 @@ use std::rc::Rc;
 
 use ludwig_geometry::DVec3;
 use ludwig_geometry::kernel::{
-    BackendInfo, Bounds, Deflection, DisplayMesh, EdgeInfo, KernelAdapter, KernelError, KernelErrorCode as Code,
-    MassProps, SectionLoop, SectionPlane, ShapeKey, StepRead, StepWrite, Validity,
+    BackendInfo, Bounds, Deflection, DisplayMesh, EdgeInfo, FaceInfo, KernelAdapter, KernelError,
+    KernelErrorCode as Code, MassProps, SectionLoop, SectionPlane, ShapeKey, StepRead, StepWrite, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile};
@@ -249,6 +249,10 @@ impl KernelAdapter for TruckKernel {
 
     fn section(&mut self, _: ShapeKey, _: &SectionPlane) -> Result<Vec<SectionLoop>, KernelError> {
         Err(fail(Code::Unsupported, "section", "Truck 0.6 has no plane section"))
+    }
+
+    fn faces(&mut self, _: ShapeKey) -> Result<Vec<FaceInfo>, KernelError> {
+        Err(fail(Code::Unsupported, "faces", "the Truck adapter does not report face surfaces"))
     }
 
     fn tessellate(&mut self, shape: ShapeKey, d: Deflection) -> Result<DisplayMesh, KernelError> {

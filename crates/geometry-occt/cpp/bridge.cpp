@@ -6,6 +6,7 @@
 #include "ludwig-geometry-occt/src/native.rs.h"
 
 #include <BRepAdaptor_Curve.hxx>
+#include <BRepAdaptor_Surface.hxx>
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepAlgoAPI_Section.hxx>
 #include <BRepBndLib.hxx>
@@ -38,6 +39,7 @@
 #include <TopExp_Explorer.hxx>
 #include <TopLoc_Location.hxx>
 #include <TopTools_HSequenceOfShape.hxx>
+#include <TopTools_IndexedDataMapOfShapeListOfShape.hxx>
 #include <TopTools_IndexedMapOfShape.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Edge.hxx>
@@ -255,8 +257,12 @@ MeshOut Session::tessellate(uint32_t shape, double linear, double angular) const
   BRepMesh_IncrementalMesh mesher(s, linear, Standard_False, angular, Standard_True);
   if (!mesher.IsDone()) fail("operation_failed", "meshing did not complete");
   MeshOut out;
-  for (TopExp_Explorer fx(s, TopAbs_FACE); fx.More(); fx.Next()) {
-    const TopoDS_Face &face = TopoDS::Face(fx.Current());
+  // Faces in IndexedMap order, the order faces() reports them in.
+  TopTools_IndexedMapOfShape faces;
+  TopExp::MapShapes(s, TopAbs_FACE, faces);
+  for (int fi = 1; fi <= faces.Extent(); ++fi) {
+    const TopoDS_Face &face = TopoDS::Face(faces(fi));
+    out.face_starts.push_back(static_cast<uint32_t>(out.triangles.size() / 3));
     TopLoc_Location loc;
     Handle(Poly_Triangulation) tri = BRep_Tool::Triangulation(face, loc);
     if (tri.IsNull()) fail("operation_failed", "a face has no triangulation");
@@ -278,19 +284,64 @@ MeshOut Session::tessellate(uint32_t shape, double linear, double angular) const
       for (int k : {a, b, c}) out.triangles.push_back(base + static_cast<uint32_t>(k - 1));
     }
   }
-  TopTools_IndexedMapOfShape edges;
-  TopExp::MapShapes(s, TopAbs_EDGE, edges);
+  TopTools_IndexedDataMapOfShapeListOfShape edges;
+  TopExp::MapShapesAndUniqueAncestors(s, TopAbs_EDGE, TopAbs_FACE, edges);
   for (int i = 1; i <= edges.Extent(); ++i) {
-    const TopoDS_Edge &e = TopoDS::Edge(edges(i));
+    const TopoDS_Edge &e = TopoDS::Edge(edges.FindKey(i));
     if (BRep_Tool::Degenerated(e)) continue;
     BRepAdaptor_Curve c(e);
     GCPnts_TangentialDeflection pts(c, angular, linear);
     if (pts.NbPoints() < 2) continue;
+    std::array<uint32_t, 2> adj{UINT32_MAX, UINT32_MAX};
+    int k = 0;
+    for (const TopoDS_Shape &f : edges(i)) {
+      if (k < 2) adj[k++] = static_cast<uint32_t>(faces.FindIndex(f) - 1);
+    }
+    out.edge_faces.push_back(adj[0]);
+    out.edge_faces.push_back(adj[1]);
     out.edge_starts.push_back(static_cast<uint32_t>(out.edge_points.size() / 3));
     for (int k = 1; k <= pts.NbPoints(); ++k) {
       gp_Pnt p = pts.Value(k);
       for (double v : {p.X(), p.Y(), p.Z()}) out.edge_points.push_back(static_cast<float>(v));
     }
+  }
+  return out;
+}
+
+rust::Vec<FaceOut> Session::faces(uint32_t shape) const {
+  TopTools_IndexedMapOfShape faces;
+  TopExp::MapShapes(get(shape), TopAbs_FACE, faces);
+  rust::Vec<FaceOut> out;
+  for (int i = 1; i <= faces.Extent(); ++i) {
+    const TopoDS_Face &face = TopoDS::Face(faces(i));
+    BRepAdaptor_Surface a(face);
+    FaceOut f;
+    f.radius = -1.0;
+    switch (a.GetType()) {
+      case GeomAbs_Plane: {
+        gp_Ax1 n = a.Plane().Axis();
+        gp_Dir d = n.Direction();
+        if (face.Orientation() == TopAbs_REVERSED) d.Reverse();
+        f.kind = "plane";
+        f.origin = xyz(n.Location());
+        f.dir = {d.X(), d.Y(), d.Z()};
+        break;
+      }
+      case GeomAbs_Cylinder: {
+        gp_Cylinder cyl = a.Cylinder();
+        gp_Dir d = cyl.Axis().Direction();
+        f.kind = "cylinder";
+        f.origin = xyz(cyl.Location());
+        f.dir = {d.X(), d.Y(), d.Z()};
+        f.radius = cyl.Radius();
+        break;
+      }
+      default: f.kind = "other"; f.origin = {0, 0, 0}; f.dir = {0, 0, 0}; break;
+    }
+    GProp_GProps props;
+    BRepGProp::SurfaceProperties(face, props);
+    f.area = props.Mass();
+    out.push_back(std::move(f));
   }
   return out;
 }
