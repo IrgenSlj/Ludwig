@@ -77,6 +77,12 @@ fn edit_preview_undo_save_and_reopen() {
     assert_eq!((status, r["state"]["revision"].as_u64()), (200, Some(4)));
     assert_eq!(r["state"]["document"]["instances"].as_array().unwrap().len(), 2);
 
+    // Truck has no plane section: the request names that, not a crash.
+    let (status, r) = call("GET", "/api/section?axis=x&offset=600", Value::Null);
+    assert_eq!((status, r["error"]["code"].as_str()), (422, Some("kernel_unsupported")));
+    let (status, _) = call("GET", "/api/section?axis=w&offset=600", Value::Null);
+    assert_eq!(status, 400);
+
     let (status, _) = call("POST", "/api/save", Value::Null);
     assert_eq!(status, 200);
     let reopened = persist::load(&doc_path).unwrap();

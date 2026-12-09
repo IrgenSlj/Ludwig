@@ -7,6 +7,7 @@ use std::path::Path;
 use ludwig_engine::command::Command;
 use ludwig_engine::model::{CommandError, EntityId};
 use ludwig_engine::persist;
+use ludwig_engine::section::Axis;
 use ludwig_engine::session::Session;
 use ludwig_geometry::units::LengthUnit;
 use serde::Deserialize;
@@ -130,6 +131,7 @@ pub fn route(session: &mut Session, doc_path: &Path, scratch: &Path, req: &Reque
             Err(e) => Reply::error(500, "io", &format!("{}: {e}", doc_path.display())),
         }),
         ("GET", "/api/step") => step(session, scratch, req),
+        ("GET", "/api/section") => section(session, req),
         _ => Err(Reply::error(404, "not_found", &format!("{} {}", req.method, req.path))),
     };
     result.unwrap_or_else(|reply| reply)
@@ -149,6 +151,17 @@ fn mesh(session: &Session, req: &Request) -> Result<Reply, Reply> {
             "edges": m.edges.iter().map(|e| e.as_flattened()).collect::<Vec<_>>(),
         }),
     ))
+}
+
+/// `axis=x|y|z&offset=<mm>`: exact loops and dimensions at the current revision.
+fn section(session: &mut Session, req: &Request) -> Result<Reply, Reply> {
+    let axis = param(req, "axis").and_then(Axis::parse);
+    let offset = param(req, "offset").and_then(|v| v.parse::<f64>().ok());
+    let (Some(axis), Some(offset)) = (axis, offset) else {
+        return Err(Reply::error(400, "bad_request", "query needs axis=x|y|z&offset=<mm>"));
+    };
+    let view = session.section(axis, offset).map_err(|e| rejected(&e))?;
+    Ok(Reply::json(200, &json!({ "revision": session.revision(), "section": view })))
 }
 
 fn step(session: &mut Session, scratch: &Path, req: &Request) -> Result<Reply, Reply> {

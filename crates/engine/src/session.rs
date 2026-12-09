@@ -10,12 +10,16 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
-use ludwig_geometry::kernel::{BackendInfo, Deflection, DisplayMesh, KernelAdapter, KernelError, ShapeKey, StepWrite};
+use ludwig_geometry::DVec3;
+use ludwig_geometry::kernel::{
+    BackendInfo, Deflection, DisplayMesh, KernelAdapter, KernelError, SectionLoop, SectionPlane, ShapeKey, StepWrite,
+};
 use ludwig_geometry::units::LengthUnit;
 use serde::Serialize;
 
 use crate::command::Command;
 use crate::model::{CommandError, Document, EntityId, Part};
+use crate::section::{self, Axis, CutLoop, Occurrence, SectionView};
 
 /// Display tessellation bounds. Display only; measurement is exact.
 pub const DISPLAY_DEFLECTION: Deflection = Deflection { linear_mm: 0.05, angular_rad: 0.25 };
@@ -157,6 +161,42 @@ impl Session {
         self.kernel.write_step(shape, path, unit).map_err(kernel_error)
     }
 
+    /// The exact section of every instance by the plane `axis = offset_mm`.
+    pub fn section(&mut self, axis: Axis, offset_mm: f64) -> Result<SectionView, CommandError> {
+        if !offset_mm.is_finite() {
+            return Err(CommandError::new("non_finite", "section offset is not finite"));
+        }
+        let n = axis.unit();
+        let world = SectionPlane { origin: (n * offset_mm).to_array(), normal: n.to_array() };
+        let tol = self.doc.policy.coincidence_tol_mm;
+        // (part, local plane, loops in the part's frame) per distinct cut.
+        let mut cuts: Vec<(EntityId, SectionPlane, Vec<SectionLoop>)> = Vec::new();
+        let (mut loops, mut dimensions) = (Vec::new(), Vec::new());
+        for inst in &self.doc.instances {
+            let Some(built) = self.built.get(&inst.part) else { continue };
+            let occ = Occurrence { instance: inst.id, part: inst.part, placement: inst.placement()? };
+            let (lo, hi) = world_span(&occ, &built.report, n);
+            if offset_mm < lo - tol || offset_mm > hi + tol {
+                continue;
+            }
+            let local = section::local_plane(&occ.placement, &world);
+            let seen = cuts.iter().position(|(p, pl, _)| *p == inst.part && section::same_plane(pl, &local, tol));
+            let placed: Vec<CutLoop> = match seen {
+                Some(i) => section::place_loops(&occ, &local, &cuts[i].2),
+                None => {
+                    let raw = self.kernel.section(built.shape, &local).map_err(kernel_error)?;
+                    let placed = section::place_loops(&occ, &local, &raw);
+                    dimensions.extend(section::dimensions(&placed));
+                    cuts.push((inst.part, local, raw));
+                    placed
+                }
+            };
+            loops.extend(placed);
+        }
+        let exact = loops.iter().flat_map(|l| &l.edges).all(|e| e.kind != section::EdgeKind::Other);
+        Ok(SectionView { axis, offset_mm, loops, dimensions, exact })
+    }
+
     fn check_base(&self, base: u64) -> Result<(), CommandError> {
         if base != self.revision {
             return Err(CommandError::new(
@@ -214,6 +254,17 @@ impl Session {
         }
         Ok((out, rebuilt))
     }
+}
+
+/// The occurrence's extent along `n`, from its part's exact bounds.
+fn world_span(occ: &Occurrence, report: &PartReport, n: DVec3) -> (f64, f64) {
+    (0..8).fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), c| {
+        let corner = DVec3::from_array(std::array::from_fn(|k| {
+            if c >> k & 1 == 1 { report.bounds_max[k] } else { report.bounds_min[k] }
+        }));
+        let d = occ.placement.transform_point(corner).dot(n);
+        (lo.min(d), hi.max(d))
+    })
 }
 
 /// Extrudes the outline, cuts each opening and measures the result.

@@ -33,6 +33,8 @@
   #toolbar { white-space: nowrap; position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; align-items: center; background: rgba(255,255,255,.9); padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; }
   #hint { position: absolute; bottom: 6px; left: 8px; color: var(--muted); font-size: 11px; }
   a { color: inherit; }
+  #dims { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .dim { position: absolute; transform: translate(-50%, -50%); font-size: 11px; padding: 0 3px; border-radius: 2px; background: rgba(255,255,255,.85); color: #0b4f8a; font-variant-numeric: tabular-nums; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -49,6 +51,7 @@
 </aside>
 <main>
   <canvas id="view"></canvas>
+  <div id="dims"></div>
   <div id="toolbar">
     <button id="fit" title="Fit (F)">Fit</button>
     <label><input type="checkbox" id="edges" checked> edges</label>
@@ -91,6 +94,7 @@ async function load(next) {
   renderPanel();
   if (!prev) fit();
   draw();
+  requestSection();
 }
 
 async function command(cmd, dryRun) {
@@ -257,10 +261,72 @@ void main() {
   float d = abs(dot(n, v)), k = 0.35 + 0.6 * d + 0.08 * n.y;
   color = vec4(vec3(0.86, 0.78, 0.64) * k, 1.0);
 }`;
+const FS_CUT = `#version 300 es
+precision highp float; in vec3 wpos; in vec3 wnor; out vec4 color;
+void main() { color = vec4(0.04, 0.31, 0.54, 1.0); }`;
 const FS_EDGE = `#version 300 es
 precision highp float; in vec3 wpos; in vec3 wnor; uniform vec4 clip; out vec4 color;
 void main() { if (dot(clip.xyz, wpos) > clip.w) discard; color = vec4(0.12, 0.12, 0.13, 1.0); }`;
-const faceProg = gl && program(VS, FS_FACE), edgeProg = gl && program(VS, FS_EDGE);
+const faceProg = gl && program(VS, FS_FACE), edgeProg = gl && program(VS, FS_EDGE), cutProg = gl && program(VS, FS_CUT);
+
+// ---------- exact section ----------
+// Loops and dimensions come from the kernel for the plane the slider sets;
+// the clipped mesh only shows where the cut is.
+let section = null;   // { key, verts, buf, vao, dims: [{at, el}] }
+let sectionSeq = 0, sectionTimer = 0;
+function requestSection() {
+  clearTimeout(sectionTimer);
+  sectionTimer = setTimeout(fetchSection, 60);
+}
+async function fetchSection() {
+  const axis = $("axis").value, c = clipPlane(), seq = ++sectionSeq;
+  if (axis === "" || !state) return setSection(null);
+  const key = `${state.revision}:${axis}:${c[3]}`;
+  if (section && section.key === key) return;
+  try {
+    const r = await api("GET", `/api/section?axis=${"xyz"[axis]}&offset=${c[3]}`);
+    if (seq === sectionSeq) setSection(key, r.section);
+  } catch (e) {
+    if (seq !== sectionSeq) return;
+    setSection(null);
+    $("cutv").textContent += e.code === "kernel_unsupported" ? " · exact section needs OCCT" : ` · ${e.code}`;
+  }
+}
+function setSection(key, view) {
+  if (section) { gl.deleteBuffer(section.buf); gl.deleteVertexArray(section.vao); }
+  section = null; $("dims").replaceChildren();
+  if (view) {
+    const lines = [];
+    for (const l of view.loops) for (const e of l.edges) for (let k = 0; k + 1 < e.points.length; k++) lines.push(...e.points[k], ...e.points[k + 1]);
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lines), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.vertexAttrib3f(1, 0, 0, 1);
+    gl.bindVertexArray(null);
+    const dims = view.dimensions.map((d) => {
+      const el = document.createElement("div"); el.className = "dim";
+      el.textContent = (d.kind === "radius" ? "R" : "") + fmt(d.value_mm, 3);
+      el.title = `${d.kind} ${d.value_mm} mm (exact)`;
+      $("dims").append(el); return { at: d.at, el };
+    });
+    section = { key, verts: lines.length / 3, buf, vao, dims };
+  }
+  draw();
+}
+const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+function drawSection(vp) {
+  if (!section) return;
+  gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(cutProg.p); gl.uniformMatrix4fv(cutProg.u.vp, false, vp); gl.uniformMatrix4fv(cutProg.u.model, false, IDENTITY);
+  gl.bindVertexArray(section.vao); gl.drawArrays(gl.LINES, 0, section.verts);
+  gl.enable(gl.DEPTH_TEST);
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  for (const d of section.dims) {
+    const [x, y, z] = d.at, cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
+    if (cw <= 0) { d.el.hidden = true; continue; }
+    const cx = (vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / cw, cy = (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / cw;
+    d.el.hidden = false; d.el.style.left = `${(cx + 1) / 2 * w}px`; d.el.style.top = `${(1 - cy) / 2 * h}px`;
+  }
+}
 
 function upload(id, m) {
   if (meshes.has(id)) freeMesh(meshes.get(id));
@@ -328,7 +394,8 @@ function fit() {
 function clipPlane() {
   const axis = $("axis").value, b = sceneBox();
   if (axis === "" || !b) return [0, 0, 0, 1];
-  const k = Number(axis), t = Number($("cut").value), v = b.lo[k] + t * (b.hi[k] - b.lo[k]);
+  // Snapped to 0.1 mm so the readout is the plane the kernel cuts.
+  const k = Number(axis), t = Number($("cut").value), v = Math.round((b.lo[k] + t * (b.hi[k] - b.lo[k])) * 10) / 10;
   const n = [0, 0, 0]; n[k] = 1; return [...n, v];
 }
 function updateCut() {
@@ -362,6 +429,7 @@ function frame() {
       else { gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, 0); }
     }
   }
+  drawSection(vp);
   gl.bindVertexArray(null);
 }
 
@@ -392,8 +460,8 @@ addEventListener("keydown", (e) => {
 });
 $("fit").onclick = fit;
 $("edges").onchange = draw;
-$("axis").onchange = () => { updateCut(); draw(); };
-$("cut").oninput = () => { updateCut(); draw(); };
+$("axis").onchange = () => { updateCut(); draw(); requestSection(); };
+$("cut").oninput = () => { updateCut(); draw(); requestSection(); };
 $("undo").onclick = () => history("undo");
 $("redo").onclick = () => history("redo");
 $("save").onclick = async () => {

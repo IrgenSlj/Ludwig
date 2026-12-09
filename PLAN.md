@@ -39,7 +39,7 @@ It prints a loopback URL with a session token. Open it in a browser with WebGL2.
 | 7 | Versioned JSON save (`ludwig.document/1`, atomic) and reopen; stable IDs that are never reused | C-01, C-05 | Built |
 | 8 | STEP export per part in mm or m (AP242 on OCCT) | 09 | Built |
 | 9 | Viewport: orbit, pan, zoom, fit, outlines, and a section plane on x, y or z with capped cuts | V-03, V-12 | Built (WebGL2) |
-| 10 | Exact section loops and dimensions drawn on the cut | 04, D-03 | Next |
+| 10 | Exact section loops and dimensions drawn on the cut: line lengths and arc radii from the kernel, one kernel call per distinct cut | 04, D-03 | Built (OCCT; Truck reports `kernel_unsupported`) |
 | 11 | Picking, selection, and a measure tool snapping to exact vertices, edges and arc centres | V-08, D-08 | Next |
 | 12 | Openings of any profile, and blind pockets | 03, 04 | Next |
 | 13 | Per-instance placement: move, rotate, and mirror for handing | 11, C-02 | Next |
@@ -52,10 +52,11 @@ It prints a loopback URL with a session token. Open it in a browser with WebGL2.
 1. Change the width, side height, rise, depth, an opening, or the grid. All instances update, and the measured volume changes.
 2. Try invalid values: an opening outside the outline, one within 0.1 mm of an edge, two overlapping openings, depth 0, or a rise over half the width. Each gives a named error, and the revision does not move.
 3. Undo and redo with the buttons or Ctrl/Cmd+Z.
-4. Save, stop the server, then start it again on the same file.
-5. Export STEP and open it in another tool.
+4. Turn on a section and move the slider. The blue loops and labels are the kernel's exact cut; at z = 45 the arc reads R1275.
+5. Save, stop the server, then start it again on the same file.
+6. Export STEP and open it in another tool.
 
-`crates/cli/tests/engine_occt.rs` asserts the fixture volumes through this path (63457819.06421 mm³, and 61333819.06421 mm³ after the opening edit) to within 1e-6 relative. `crates/preview/tests/session_api.rs` covers the API on Truck.
+`crates/cli/tests/engine_occt.rs` asserts the fixture volumes through this path (63457819.06421 mm³, and 61333819.06421 mm³ after the opening edit) to within 1e-6 relative. It also asserts the exact sections at z = 45 (R1275; 980, 1180, 1200, 1450) and x = 600 (90, 200, 220). `crates/preview/tests/session_api.rs` covers the API on Truck.
 
 ## 2. Establish the document and commands
 
