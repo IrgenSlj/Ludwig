@@ -1,70 +1,32 @@
-# Ludwig Development Setup
+# Development
 
-This document describes how to set up and work with the Ludwig codebase effectively.
+Rust 1.95.0, Edition 2024. The crate map and dependency rules are in
+[docs/WORKSPACE.md](docs/WORKSPACE.md); the milestones in [PLAN.md](PLAN.md).
 
-## Project Overview
-
-Ludwig is a 2D/3D design application focused on precision drafting and solid modeling. It uses Rust for its core engine with a modular architecture:
-
-- `crates/engine` - Core geometry engine with the main modeling kernel
-- `crates/geometry` - Geometry data structures and base types  
-- `crates/mcp` - Message Control Protocol adapter (for AI integration)
-
-## Current Development Status
-
-Based on PLAN.md milestone 1, we are in the process of qualifying the modeling kernel by testing two open-source candidates:
-- Open CASCADE (Candidate A)
-- Truck (Candidate B)
-
-We have a fixture test case involving an arched window frame with specific measurements and tolerance requirements.
-
-## Key Documentation Files
-
-- `docs/ARCHITECTURE.md` - System architecture and boundaries
-- `docs/spec/README.md` - Engineering specification 
-- `PLAN.md` - Development roadmap and milestones
-- `docs/DECISIONS.md` - Recorded architectural decisions
-
-## Building and Testing the Workspace
+## Build and test
 
 ```bash
-# Build the full workspace
-cargo build --workspace
-
-# Check all crates for compile issues
-cargo check --workspace --locked
-
-# Run tests (if any exist)
-cargo test --workspace
+cargo test --workspace --locked
+RUSTFLAGS="-D warnings" cargo test --workspace --locked   # the devcontainer setting
 ```
 
-## Development Approach
+The Rust-only workspace needs no native package.
 
-### For Milestone 1: Qualify the modeling kernel
-1. Complete the harness that can read `frame-detail.json` 
-2. Implement adapters for Open CASCADE and Truck libraries
-3. Add the required geometry operations: sketch, extrude, cut, instance, edit dimension, section, export STEP
-4. Validate against analytical expectations with 0.01mm linear tolerance
-5. Test failure cases to ensure proper error handling
+## Native kernel (milestone 1, not yet wired)
 
-### Key Crates to Work With
-- `crates/engine/src/base.rs` - Base functionality and definitions 
-- `crates/engine/src/mesh.rs` - Mesh representation system
-- `crates/engine/src/topo_mesh.rs` - Topology mesh operations
-- `crates/geometry/src/lib.rs` - Geometry data structures
+Open CASCADE is the first exact-kernel candidate. On Apple Silicon the
+available pinned package is Homebrew `opencascade` 7.9.3 (bottle 7.9.3_1;
+LGPL-2.1 with the Open CASCADE exception, files in
+`/opt/homebrew/opt/opencascade`). STEP translation is in `TKDESTEP`.
 
-## Development Tools Setup
+```bash
+brew install opencascade
+```
 
-The development environment should include:
-- Rust 1.95 (current version)
-- Git for version control
-- Llvm/clang for compilation 
-- Basic Unix tools for scripting and testing
+The adapter will build only with an explicit feature and find OCCT through
+`OCCT_PREFIX` or the Homebrew prefix.
 
-## Testing Strategy
+## Local research
 
-All operations should pass:
-- Valid operations within specified tolerance (0.01mm linear, 1e-6 relative)
-- Failure cases return typed errors with unchanged document
-- Repeatable measurements on clean builds
-- Proper STEP export/import validation
+Machine-specific results, vendor comparisons and drafts go in the ignored
+`research/` directory, e.g. `research/modeling-kernel/<candidate>/<date>/`.

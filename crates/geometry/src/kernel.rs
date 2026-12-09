@@ -1,0 +1,197 @@
+//! The exact-kernel boundary.
+//!
+//! A kernel adapter owns every native shape. Callers hold [`ShapeKey`]s: small
+//! transient keys into the adapter's own store, valid only for the adapter that
+//! issued them and never persisted. Inputs are validated Ludwig types; outputs
+//! are plain measured values and typed errors.
+
+use std::fmt;
+use std::path::Path;
+
+use crate::placement::Placement;
+use crate::profile::Profile;
+use crate::units::{LengthUnit, PositiveDepthMm};
+
+/// Transient key to a shape held by one adapter instance. Never persisted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ShapeKey(pub u32);
+
+/// What is linked and what it may be used for.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BackendInfo {
+    /// Adapter name used on the command line (`occt`, `truck`, ...).
+    pub name: String,
+    /// Kernel product and version as reported by the linked library.
+    pub kernel_version: String,
+    /// Where the native package came from (path, package manager version).
+    pub package: String,
+    /// Whether results from this adapter may count as kernel qualification evidence.
+    pub qualifies: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum KernelErrorCode {
+    /// The backend was requested but is not built into this binary or not installed.
+    BackendUnavailable,
+    /// The adapter refused the input before calling the kernel.
+    InvalidInput,
+    /// The kernel reported that the operation did not complete.
+    OperationFailed,
+    /// The kernel returned a shape that failed post-operation validation.
+    InvalidResult,
+    /// A native exception was caught at the boundary.
+    NativeException,
+    Io,
+    Unsupported,
+}
+
+impl KernelErrorCode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::BackendUnavailable => "backend_unavailable",
+            Self::InvalidInput => "kernel_invalid_input",
+            Self::OperationFailed => "kernel_operation_failed",
+            Self::InvalidResult => "kernel_invalid_result",
+            Self::NativeException => "kernel_native_exception",
+            Self::Io => "kernel_io",
+            Self::Unsupported => "kernel_unsupported",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct KernelError {
+    pub code: KernelErrorCode,
+    pub operation: String,
+    pub detail: String,
+}
+
+impl KernelError {
+    pub fn new(code: KernelErrorCode, operation: &str, detail: impl Into<String>) -> Self {
+        Self { code, operation: operation.to_owned(), detail: detail.into() }
+    }
+}
+
+impl fmt::Display for KernelError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} in {}: {}", self.code.as_str(), self.operation, self.detail)
+    }
+}
+
+impl std::error::Error for KernelError {}
+
+/// Topology summary and the kernel's own validity verdict.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Validity {
+    pub valid: bool,
+    pub solids: u32,
+    pub shells: u32,
+    pub closed_shells: u32,
+    pub faces: u32,
+    pub edges: u32,
+    pub vertices: u32,
+}
+
+impl Validity {
+    /// One valid solid bounded by closed shells.
+    pub fn is_single_closed_solid(&self) -> bool {
+        self.valid && self.solids == 1 && self.shells >= 1 && self.closed_shells == self.shells
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MassProps {
+    pub volume_mm3: f64,
+    pub surface_area_mm2: f64,
+    pub centroid: [f64; 3],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Bounds {
+    pub min: [f64; 3],
+    pub max: [f64; 3],
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CurveKind {
+    Line,
+    Circle,
+    Other(String),
+}
+
+impl CurveKind {
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Line => "line",
+            Self::Circle => "circle",
+            Self::Other(s) => s,
+        }
+    }
+}
+
+/// An edge as the kernel reports it, oriented along its use.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EdgeInfo {
+    pub kind: CurveKind,
+    pub start: [f64; 3],
+    pub mid: [f64; 3],
+    pub end: [f64; 3],
+    pub radius: Option<f64>,
+    pub center: Option<[f64; 3]>,
+    pub length: f64,
+}
+
+/// A connected chain of section edges in traversal order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SectionLoop {
+    pub closed: bool,
+    pub edges: Vec<EdgeInfo>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SectionPlane {
+    pub origin: [f64; 3],
+    pub normal: [f64; 3],
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct StepWrite {
+    pub bytes: u64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct StepRead {
+    pub shape: ShapeKey,
+    pub roots: u32,
+    /// Length unit names the reader found in the file.
+    pub file_length_units: Vec<String>,
+}
+
+/// Narrow exact-geometry boundary. Implementations are thread-confined
+/// unless they state otherwise; the engine owns IDs, edits and regeneration.
+pub trait KernelAdapter {
+    fn info(&self) -> BackendInfo;
+
+    /// Extrudes a validated profile in the XY plane at `base_z` along +Z.
+    fn prism(&mut self, profile: &Profile, base_z: f64, depth: PositiveDepthMm) -> Result<ShapeKey, KernelError>;
+
+    /// Boolean difference `target − tool`. Callers validate the result.
+    fn cut(&mut self, target: ShapeKey, tool: ShapeKey) -> Result<ShapeKey, KernelError>;
+
+    /// An occurrence of `shape` under `placement`, sharing its geometry.
+    fn place(&mut self, shape: ShapeKey, placement: &Placement) -> Result<ShapeKey, KernelError>;
+
+    fn validate(&mut self, shape: ShapeKey) -> Result<Validity, KernelError>;
+    fn mass(&mut self, shape: ShapeKey) -> Result<MassProps, KernelError>;
+    fn bounds(&mut self, shape: ShapeKey) -> Result<Bounds, KernelError>;
+    fn edges(&mut self, shape: ShapeKey) -> Result<Vec<EdgeInfo>, KernelError>;
+    fn section(&mut self, shape: ShapeKey, plane: &SectionPlane) -> Result<Vec<SectionLoop>, KernelError>;
+
+    /// Writes AP242 STEP in the given length unit.
+    fn write_step(&mut self, shape: ShapeKey, path: &Path, unit: LengthUnit) -> Result<StepWrite, KernelError>;
+
+    /// Reads STEP into millimetres.
+    fn read_step(&mut self, path: &Path) -> Result<StepRead, KernelError>;
+
+    fn release(&mut self, shape: ShapeKey);
+}

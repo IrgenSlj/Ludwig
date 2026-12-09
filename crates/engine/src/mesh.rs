@@ -397,9 +397,9 @@ impl<'a, T: 'static> SpanMut<'a, T> {
 
 /// Trait defining how to access attributes from storage
 pub trait AttributeAccessor {
-    fn get_f32x3(&self, domain: Domain, name: &str) -> Option<Span<[F32; 3]>>;
-    fn get_mut_f32x3(&mut self, domain: Domain, name: &str) -> Option<SpanMut<[F32; 3]>>;
-    fn get_i32(&self, domain: Domain, name: &str) -> Option<Span<i32>>;
+    fn get_f32x3(&self, domain: Domain, name: &str) -> Option<Span<'_, [F32; 3]>>;
+    fn get_mut_f32x3(&mut self, domain: Domain, name: &str) -> Option<SpanMut<'_, [F32; 3]>>;
+    fn get_i32(&self, domain: Domain, name: &str) -> Option<Span<'_, i32>>;
     fn contains(&self, domain: Domain, name: &str) -> bool;
     fn domain_len(&self, domain: Domain) -> usize;
 }
@@ -414,6 +414,7 @@ pub enum NormalDomain {
 
 /// Runtime mesh data with caches and derived information
 #[derive(Debug, Clone)]
+#[expect(dead_code, reason = "cache slots reserved for spec 02; filled when mesh caches land")]
 pub struct MeshRuntime {
     // adjacency / lookup caches
     // Note: These would be properly implemented with OnceCache in a real implementation

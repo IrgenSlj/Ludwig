@@ -14,6 +14,8 @@ Run the same headless sequence on two open-source kernel candidates: sketch, ext
 - [ ] Reproduce the better run on a second machine or a clean build with the same numbers.
 - [ ] Decision record in `docs/DECISIONS.md`: backend, license and redistribution obligations, measured tradeoffs, rejected candidate and why. No selection before the reproduced numbers exist.
 
+**Status (2026-12-09):** the workspace builds and tests clean with `-D warnings`. `ludwig-geometry` holds units, budgets, profile validation (robust predicates, exact arc area, clearance for the near-coincident cut policy), placement, map conversion and the `KernelAdapter` trait. Removed the placeholder harness and demo. Next: rewrite `frame-detail.json`/`.md` to the revised fixture (90 mm depth, local origin, opening 980 → 1000, section z = 45, six failure cases plus a nearby valid cut, georeference test), then add `crates/geometry-occt` (cxx bridge, OCCT 7.9.3 via Homebrew) and `crates/qualify` (runner, report, `ludwig` CLI) per [docs/WORKSPACE.md](docs/WORKSPACE.md). The fixture values in spec documents 03, 04 and 07 still use the earlier parameterisation; align them with the fixture when it is rewritten.
+
 **Acceptance:** operations 1 to 6 and the exchange check hold within tolerance, every failure case is a typed error with the document unchanged, and the run repeats with identical numbers. Timings and peak memory are recorded per step but not yet gated; the reference budgets come from the selected candidate's reproducible run.
 
 ## 2. Establish the document and commands

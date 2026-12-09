@@ -7,4 +7,3 @@ publish.workspace = true
 
 [dependencies]
 ludwig-geometry = { path = "../geometry" }
-serde_json = "1.0.157"
