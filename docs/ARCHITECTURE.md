@@ -111,11 +111,14 @@ pub struct ChangeSet {
 
 impl Session {
     pub fn propose(&self, base: Revision, batch: &Batch) -> Result<Proposal, OpError>;  // no state change
-    pub fn commit(&mut self, p: Proposal) -> Result<Revision, OpError>;                 // re-checks base
+    pub fn commit(&mut self, id: ProposalId) -> Result<Revision, OpError>;              // held by the engine; re-checks base
     pub fn undo(&mut self, base: Revision) -> Result<Revision, OpError>;
     pub fn redo(&mut self, base: Revision) -> Result<Revision, OpError>;
 }
 ```
+
+Each committed revision keeps its `edits` as the durable delta: it is what
+`link` sends, what the agent reads, and what later sync would replay.
 
 **History stores document snapshots, not inverse commands.** With
 `Arc<Definition>` a snapshot costs one map clone and shares every unchanged
@@ -168,13 +171,54 @@ pub trait Op {
 }
 ```
 
-- A **batch** is a list of `(op id, params)` whose steps may refer to the
-  ids created by earlier steps (`"$1"`). It proposes and commits as one step.
-  It is the agent's main tool and the script format.
+- A **batch** is a list of `(op id, params)` whose steps may name their
+  results and refer to them later. It proposes and commits as one step. It is
+  the agent's main tool and the script format.
+- **The registry is an explicit static list** (`pub static OPS: &[&OpEntry]`).
+  Nothing is registered before `main` and nothing is collected by the linker,
+  so it behaves the same on native and wasm.
 - **Keymap presets** map keys and aliases to op ids. A preset never changes
   what an op does.
 - A test walks the registry: every op has docs, at least one example, and
   every example proposes without error on its fixture.
+
+## Command language
+
+One text form for everything a person, a script or the agent writes:
+
+```
+w = wall(path=[(0,0), (6000,0), (6000,4000)], thickness=200, height=2700)
+opening(host=w, offset=1200, width=900, height=2100); export(format="pdf", view="plan")
+```
+
+- **Canonical form:** Python call syntax with keyword arguments, `;` or newline
+  between statements, `name = op(...)` to name a result, and `a.top` style
+  references to named faces. This is the simple-statement subset of Starlark,
+  so a full script language can be added later without changing any stored
+  text (see the trigger below).
+- **Where it is used:** the command line's history, saved scripts, skill
+  bodies, `OpSpec` examples, the agent's `run` tool and `ludwig ctl`. Every
+  action in the UI, a click or a drag included, is echoed into history in
+  this form. A history is therefore a runnable script, and any recorded
+  session can be replayed as a regression test.
+- **The AutoCAD-style front end:** `EXT 100`, prompts with `[Option]` letters,
+  `@dx,dy` and `@d<angle` fill the same parameter record and are echoed in
+  canonical form. Aliases and prompt replays are never stored, because they
+  change with keymaps and releases.
+- **One parser and one printer,** in `ops`, with no dependencies.
+  `print(parse(text)) == text` for canonical text, and
+  `parse(print(batch)) == batch`, are property tests. `link` carries the
+  parsed `Batch`, so there is one grammar and one wire form.
+- **Setup is data:** aliases, keymap presets, harness settings and skill
+  manifests are TOML. Nothing in them executes, and startup files may hold
+  settings commands only, never document edits.
+- **Not in the language:** files, network, processes, clocks and `while`.
+  System access comes from outside, through `ludwig ctl` in a real shell.
+- **Script engine trigger:** loops, `def` and conditionals are added (as
+  Starlark, Apache-2.0, behind a feature) only when the agent evaluation or a
+  real parametric need shows that array and pattern ops are not enough. The
+  alternative script engines were rejected: one fails the licence gate, and
+  the others have file access on by default or a C core.
 
 ## Session protocol (`link`)
 
@@ -186,8 +230,11 @@ sessions, stdio for scripts).
   Meshes travel as binary frames referenced by `(revision, key)`.
 - **Requests:** `propose`, `commit`, `undo`, `redo`, `query`, `subscribe`,
   `cancel`. Each carries a request id and, for edits, a base revision.
-- **Events:** `revision { n, change_set, mesh_keys }`, `job { id, state }`.
-  A client applies a revision event by replacing the listed meshes only.
+- **Events:** `revision { n, edits, change_set, mesh_keys }`,
+  `job { id, state }`. A client keeps a read-only replica of the document by
+  applying `edits` with `model::apply`, and replaces only the listed meshes.
+- **Commit by id:** `commit { proposal }` names a proposal the engine holds,
+  so preview meshes never travel back.
 - **Errors:** a stable `code`, a human `detail`, and the failing parameter
   when there is one.
 - **Grants:** a connection has a scope (read, propose, commit). The agent
@@ -204,15 +251,30 @@ UI thread ──link──► engine thread (Session, single writer) ──► w
      └──── revision events ◄───┴──────── results tagged with revision ◄┘
 ```
 
-The UI thread never calls the kernel. `propose` runs on the engine thread;
-long ones (booleans on large models, hidden-line projection, export) become
-jobs that can be cancelled.
+- The UI thread never calls the kernel. It drains events each frame and is
+  woken by the engine.
+- The engine thread owns `Session` and its own kernel. `propose` runs there;
+  long work (large booleans, hidden-line projection, export) becomes a
+  cancellable job.
+- **Each worker owns its own kernel instance.** A kernel session is not
+  `Send`, and its shapes stay on the thread that made them. Jobs therefore
+  carry intent (`Arc<Definition>` and the revision), never `ShapeKey`s.
+- Channels are `std::sync::mpsc`, with one inbox enum per receiving thread.
+  There is no global message bus; inside a thread, calls are direct.
+- The web build has no kernel in the browser. It holds the replica and talks
+  to an engine over WebSocket, until a Rust kernel can run there (MASTERPLAN P9).
 
 ## Workspace rules
 
 - **Layout:** `crates/*` are libraries, and the `cli` binary is the only
-  entry point. The shell will be added as a binary crate, and the web build as
-  a target of the same shell crate.
+  native entry point (`qualify`, `serve`, `ctl`, `chat`, `gui`). `shell` is a
+  library with a wasm entry point. It depends on `model`, `ops`, `link` and
+  `render`, never on `engine`; `cli gui` wires the two together in-process.
+- **Pure crates** (`geometry`, `model`, `ops`, `link`, `sketch`, `produce`) do
+  no file, network, thread or process I/O and build for
+  `wasm32-unknown-unknown`. `render` does GPU work and no other I/O.
+- **A crate is created when real code moves into it**, never as an empty
+  placeholder: `model` from `engine::model`, `ops` from `engine::command`.
 - **Toolchain** pinned in `rust-toolchain.toml`. Release builds use LTO and
   one codegen unit.
 - **Unsafe:** every crate has `#![forbid(unsafe_code)]` except

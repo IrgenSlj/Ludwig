@@ -48,13 +48,21 @@ In Pro the input bar can dock at the bottom as a collapsible command line
 (toggle with a key; collapsed, it is the single bar). Expanded, it shows:
 
 - Scrollback of commands, prompts, typed answers and results, the way a
-  drafting command line does. Every line is the `ops` call it ran, so it can
-  be copied out as a script.
+  drafting command line does. Every line is echoed in the canonical form,
+  `extrude(depth=100)`, so history is a runnable script
+  ([ARCHITECTURE.md](ARCHITECTURE.md), Command language).
 - The active prompt with its option letters, for example
   `Specify depth or [Both sides/Up to face] <100>:`.
 - History (up/down), mid-string completion, repeat-last on an empty Enter,
   and several commands on one line separated by `;`. A line with several
   commands runs as one `run` batch, so it is one undo step.
+
+**One language for the terminal, setup and the agent.** Typing `EXT 100`,
+clicking a tool, running a script and an agent step all produce the same
+canonical line. Aliases, keymaps, harness settings and agent skills are TOML
+data whose command bodies are in that same form. The agent learns one
+language, and every one of its steps can be read, edited and re-run by a
+person.
 
 **A shell from outside, not a shell inside.** The command line speaks the
 `ops` grammar, not bash: a CAD command is not a process, and an embedded
@@ -62,7 +70,7 @@ shell would let any pasted text run programs on the machine. Shell power
 comes the other way round: `ludwig ctl <command>` sends a command to a
 running session over `link` from any terminal. Bash scripts, pipes and
 `watch` can then drive Ludwig, for example
-`for h in 2700 3000; do ludwig ctl wall.height=$h; ludwig ctl export pdf; done`.
+`for h in 2700 3000; do ludwig ctl "set(w.height=$h)"; ludwig ctl 'export(format="pdf")'; done`.
 Inside the app, `!` stays reserved, and no system commands run from the
 command line.
 
@@ -99,8 +107,9 @@ dry-run, propose and commit contract (spec/07, spec/15) made visible.
 | `geometry` | f64 math, units, tolerance budgets, profiles, placements, the `KernelAdapter` trait | Built |
 | `geometry-occt` | Exact solids, booleans, sections, STEP, hidden-line projection | Built (OCCT 7.9.3) |
 | `sketch` | 2D entities, snapping maths, constraint solver | New |
-| `engine` | Document, revisions, undo, dry run, evaluation, exact queries, generative names, save | Built (Preview 0 scope) |
-| `ops` | The command registry: typed parameters, prompt sequences, bindings per keymap preset, preconditions, AI descriptions and examples | New (split from `engine::command` and the client code) |
+| `model` | Document types, ids, `Edit`, `ChangeSet`, pure `apply`, schema migrations. Pure, builds for wasm | New (split from `engine::model`) |
+| `engine` | `Session` (single writer), propose/commit, evaluation, exact queries, generative names, save, engine thread and kernel workers. Native | Built (Preview 0 scope) |
+| `ops` | The command registry: typed parameters, prompt sequences, bindings per keymap preset, preconditions, AI descriptions and examples; the canonical command-language parser and printer. Pure | New (split from `engine::command` and the client code) |
 | `link` | The session protocol: commands, proposals, change sets, mesh deltas, queries. Runs in-process on desktop and over WebSocket for the web and hosted sessions | New (grows out of `preview`'s JSON API) |
 | `render` | wgpu renderer: meshes, edges, picking, sections, overlays. Works offscreen too, so the agent can request views | New |
 | `shell` | egui application: viewport host, input bar, panels, modal tool runtime, keymaps | New; replaces `apps/web` after the spike |
@@ -217,8 +226,10 @@ and what would reverse it.
 
 **P5. Agent interface: a few coarse tools, with a command batch at the centre.**
 - **Tools:**
-  - `run`: a batch of typed commands with named results and references between
-    steps. It is dry-run by default and returns the diff.
+  - `run`: a batch in the canonical command language, with named results.
+    It is dry-run by default and returns the diff. Code-shaped actions beat
+    JSON tool calls for multi-step agent work in published comparisons, and
+    the language is the subset of Python that models already write well.
   - `inspect`
   - `measure`
   - `check`
@@ -272,6 +283,23 @@ and what would reverse it.
 - **When needed:** benchmark against the leading open-source mesh boolean
   library (Apache-2.0) before writing our own on the `robust` predicates.
 
+**P9. A Rust kernel for flat-and-cylindrical solids, beside OCCT, later.**
+- **Why:** most building geometry is planar faces plus cylinders: walls,
+  slabs, openings, extrusions. A Rust kernel for that subset would run in the
+  browser, build without C++, and allow one kernel per worker cheaply.
+- **Shape:** a second `KernelAdapter`. The kernel is chosen **per part**:
+  a part whose features stay within the subset may use it, and any other part
+  goes to OCCT. Face names are generative and do not depend on the kernel.
+- **Clean room:** written from textbooks and papers on boundary
+  representation, exact predicates and hidden-line removal. No OCCT source
+  is read for it. OCCT is used only as a black-box oracle in tests.
+- **Trigger:** the web build (build step 6), or OCCT costs that are measured
+  first. Then a two-week spike: extrude, cut, section and hidden-line on the
+  fixture's parts, with the same oracle values. Any newer Rust kernel goes
+  through the same harness at the same time.
+- **Not in scope ever:** general curved-surface booleans, fillets and STEP
+  import. These stay with OCCT.
+
 ## 5. Spec scope
 
 The active spec documents are:
@@ -304,7 +332,8 @@ Each step ends in something runnable and tested.
 2. **Assist without a new UI.**
    - Document schema `/2` (definitions, features, instances, groups) with the
      `/1 → /2` migration, per [ARCHITECTURE.md](ARCHITECTURE.md).
-   - Extract `ops` from `engine::command`.
+   - Split `model` out of `engine::model`, and `ops` out of
+     `engine::command`, with the canonical-language parser and printer.
    - Add `Session::propose` returning a structured diff, and the `run` batch.
    - Build the `agent` runtime with its tools, driving the engine from
      `ludwig chat` in a terminal.
@@ -361,7 +390,7 @@ permissive side is missing.
 | OCCT 8.0.2 | LGPL-2.1 + OCCT exception | **The one exception.** Link as a shared library the user can replace, ship its licence and source offer, and publish any change we make to OCCT itself. A hosted service has no source obligation. Our code stays closed. |
 | egui, eframe, egui-wgpu, egui_tiles 0.19 | MIT OR Apache-2.0 | Shell. Turn off `default_fonts`: `epaint_default_fonts` adds the Ubuntu Font Licence and OFL-1.1, so ship our own OFL font with its licence text instead. |
 | egui_dock 0.23 | MIT | Alternative docking |
-| wgpu 31, winit 0.31 | MIT OR Apache-2.0 / Apache-2.0 | Renderer, windowing |
+| wgpu 30, winit 0.30 (what egui 0.38 requires; wgpu 31 and winit 0.31 betas are newer but unusable with it) | MIT OR Apache-2.0 / Apache-2.0 | Renderer, windowing |
 | accesskit 0.25 | MIT OR Apache-2.0 | Native accessibility |
 | rmcp 3.13 | Apache-2.0 | MCP |
 | krilla 0.8, dxf 0.6 | MIT OR Apache-2.0 / MIT | PDF, DXF |
