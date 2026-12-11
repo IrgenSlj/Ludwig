@@ -18,6 +18,7 @@ This checkout contains the workspace scaffold and design documents. With a Rust
 toolchain supporting edition 2024, run `cargo check --workspace --locked` from the
 root to verify the scaffold.
 
+- [docs/MASTERPLAN.md](docs/MASTERPLAN.md) — the three modes, module map, information flows and build order.
 - [PLAN.md](PLAN.md) — the staged milestones and acceptance criteria.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — engine/client boundaries and the
   editing contract.

@@ -1,5 +1,7 @@
 # Development plan
 
+The modes, module map, information flows and proposed build order are in [docs/MASTERPLAN.md](docs/MASTERPLAN.md); milestones below are being re-sequenced to it.
+
 Start with precise, interactive modeling. Joinery provides the first test detail. The core accepts general curves, solids and instances so the same tools serve other trades and makers. The engineering specification for the modelling and preview subsystems is in [docs/spec/README.md](docs/spec/README.md); the milestones below consume it.
 
 ## 1. Qualify the modeling kernel

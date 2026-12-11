@@ -13,6 +13,8 @@ desktop client, and geometry that another tool can consume. It deliberately
 stops before final photorealistic rendering; only interactive preview is in
 scope.
 
+Which documents are active for the first two modes, and which stay reference until a mode needs them, is set in [MASTERPLAN.md](../MASTERPLAN.md) §5.
+
 ## What this specification covers
 
 | Area | In scope | Document |
