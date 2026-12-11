@@ -219,7 +219,7 @@ jobs that can be cancelled.
   `geometry-occt`, whose only unsafe item is the `cxx` bridge declaration.
   New unsafe code needs a `SAFETY:` comment and a reason in review.
 - **Licence gate:** `deny.toml` permits only the licences listed in
-  [MASTERPLAN.md](MASTERPLAN.md) §7. CI and `cargo deny check licenses` fail
+  [MASTERPLAN.md](MASTERPLAN.md) §7. `cargo deny check` fails
   on anything else, including transitive crates.
 - **Determinism:** document serialisation is ordered (maps sorted by id) and
   stable across runs, so saved files and revision hashes diff cleanly.

@@ -344,8 +344,12 @@ Each step ends in something runnable and tested.
 ## 7. Dependencies and licences
 
 Ludwig must stay sellable as closed-source binaries and as a hosted service.
-`deny.toml` enforces this on every crate in the build, transitive ones
-included (`cargo deny check licenses`).
+`deny.toml` enforces this on every crate in the shipped build, transitive
+ones included: `cargo deny check` runs licences, known vulnerabilities and
+unsound code, banned crates, and sources (crates.io only). The shipped build
+is `--no-default-features --features occt`. The Truck adapter is a
+development-only feature and never ships: it pulls a C library and crates
+with open security advisories.
 
 **Allowed:** MIT, Apache-2.0 (with or without the LLVM exception), BSD-2/3,
 ISC, Zlib, Unicode-3.0, BSL-1.0, CC0. **Not allowed:** GPL, AGPL, SSPL,

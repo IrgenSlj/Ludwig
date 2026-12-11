@@ -8,12 +8,16 @@ publish.workspace = true
 [features]
 # Links the native OCCT backend. Off by default: the Rust-only build needs no native package.
 occt = ["ludwig-geometry-occt/native"]
+# The pure-Rust qualification backend, for builds without OCCT. Never shipped:
+# release builds use `--no-default-features --features occt` (deny.toml checks that graph).
+truck = ["dep:ludwig-geometry-truck"]
+default = ["truck"]
 
 [dependencies]
 ludwig-engine = { path = "../engine" }
 ludwig-geometry = { path = "../geometry" }
 ludwig-geometry-occt = { path = "../geometry-occt" }
-ludwig-geometry-truck = { path = "../geometry-truck" }
+ludwig-geometry-truck = { path = "../geometry-truck", optional = true }
 ludwig-preview = { path = "../preview" }
 ludwig-qualify = { path = "../qualify" }
 serde_json = "1"

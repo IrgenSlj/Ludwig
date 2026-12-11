@@ -21,9 +21,10 @@ cargo test -p ludwig-engine <test_name_substring>            # one test
 cargo test -p ludwig-qualify --test layering                 # one integration test file
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check                                      # root rustfmt.toml, max_width 120
+cargo deny check                                             # licences, advisories, bans, sources of the shipped (OCCT) graph
 ```
 
-OCCT is the native backend. It is off by default, so the Rust-only build needs no native package. It needs `brew install opencascade` (7.9.3); `crates/geometry-occt/build.rs` finds it via `OCCT_PREFIX` or the Homebrew prefix.
+OCCT is the native backend. It is off by default, so the Rust-only build needs no native package (that build uses Truck through the default `ludwig-cli/truck` feature, which never ships). OCCT needs `brew install opencascade` (7.9.3); `crates/geometry-occt/build.rs` finds it via `OCCT_PREFIX` or the Homebrew prefix.
 
 ```bash
 cargo test -p ludwig-cli --features occt                     # crates/cli/tests/engine_occt.rs (exact fixture volumes/sections)
@@ -51,6 +52,6 @@ Keep source files under ~600 lines and split by concern before they grow past th
 
 - `docs/MASTERPLAN.md`: three modes (Assist, Pro, Studio) over one engine, planned modules (`ops`, `link`, `render`, `shell`, `agent`, `produce`), flows, proposed decisions P1–P8, build order, which spec docs are active.
 - `PLAN.md`: milestones, the Preview 0 feature table (IDs refer to `docs/spec/FEATURES.md`), and what to test.
-- `docs/ARCHITECTURE.md`: foundation contracts (invariants, document model, edits/proposals, `ops` registry, `link` protocol); `deny.toml` is the licence gate (`cargo deny check licenses`).
+- `docs/ARCHITECTURE.md`: foundation contracts (invariants, document model, edits/proposals, `ops` registry, `link` protocol); `deny.toml` is the supply-chain gate (`cargo deny check`).
 - `docs/spec/`: implementation-ready engineering spec, documents 01–16.
 - `docs/DECISIONS.md`: open questions and accepted decisions.

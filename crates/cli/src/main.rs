@@ -40,7 +40,10 @@ fn main() -> ExitCode {
 pub fn open_backend(backend: &str) -> Result<Box<dyn KernelAdapter>, (u8, String)> {
     let result = match backend {
         "occt" => ludwig_geometry_occt::open(),
+        #[cfg(feature = "truck")]
         "truck" => ludwig_geometry_truck::open(),
+        #[cfg(not(feature = "truck"))]
+        "truck" => return Err((3, "built without the `truck` feature".into())),
         other => return Err((2, format!("unknown backend {other:?}; available: occt, truck"))),
     };
     result.map_err(|e| (if e.code == KernelErrorCode::BackendUnavailable { 3 } else { 2 }, e.to_string()))
