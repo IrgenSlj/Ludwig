@@ -4,9 +4,19 @@
 //! coordinates, evaluated by adaptive-precision arithmetic (Shewchuk 1997):
 //! a fast floating-point estimate with a proven error bound, extended to
 //! exact arithmetic only when the estimate is too close to zero to trust.
-//! The sign is exact for any finite inputs: there is no tolerance here.
-//! Inputs are taken as they are stored, so these decide about stored
-//! points, never about points computed on the way.
+//! There is no tolerance here. Inputs are taken as they are stored, so these
+//! decide about stored points, never about points computed on the way.
+//!
+//! **Domain.** The adaptive method is exact only while no product underflows.
+//! Every coordinate is therefore read through [`domain`]: magnitudes below
+//! [`TINY`] (2⁻¹⁰⁰ mm, about 8e-31 mm) count as zero, and magnitudes above
+//! [`HUGE`] (2¹⁰⁰ mm) are outside every model. Within it the sign is exact:
+//! all coordinates are then multiples of 2⁻¹⁵², the splitting and
+//! error-free sums keep every intermediate value on the grid of its degree,
+//! and the highest degree (five, in-sphere) lands on 2⁻⁷⁶⁰, far above the
+//! subnormal step 2⁻¹⁰⁷⁴, so no operation loses bits and the error bounds of
+//! the floating-point filters hold. `tests/exact_predicates.rs` checks every
+//! predicate against exact big-integer evaluation.
 
 use crate::vec::{Point2, Point3};
 use robust::{Coord, Coord3D};
@@ -47,12 +57,26 @@ pub enum Containment {
     Outside,
 }
 
+/// Coordinates smaller in magnitude than this are zero to the predicates.
+pub const TINY: f64 = f64::from_bits((1023 - 100) << 52);
+
+/// Coordinates larger in magnitude than this are outside the predicates'
+/// domain (and far outside model space).
+pub const HUGE: f64 = f64::from_bits((1023 + 100) << 52);
+
+/// A coordinate as the predicates read it: zero below [`TINY`], otherwise
+/// unchanged. Panics in debug builds outside `[-HUGE, HUGE]` or on NaN.
+pub fn domain(x: f64) -> f64 {
+    debug_assert!(x.abs() <= HUGE, "coordinate {x} outside the predicate domain");
+    if x.abs() < TINY { 0.0 } else { x }
+}
+
 fn c2(p: Point2) -> Coord<f64> {
-    Coord { x: p.x, y: p.y }
+    Coord { x: domain(p.x), y: domain(p.y) }
 }
 
 fn c3(p: Point3) -> Coord3D<f64> {
-    Coord3D { x: p.x, y: p.y, z: p.z }
+    Coord3D { x: domain(p.x), y: domain(p.y), z: domain(p.z) }
 }
 
 /// `Positive` when `c` lies left of the directed line `a → b` (the three

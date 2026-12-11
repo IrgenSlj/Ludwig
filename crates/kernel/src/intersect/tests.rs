@@ -52,8 +52,34 @@ fn planes_meet_in_a_line() {
 fn three_planes_meet_in_a_corner() {
     let x = Plane::new(Point3::new(1200.0, 0.0, 0.0), Dir3::X);
     let y = Plane::new(Point3::new(0.0, 1450.0, 0.0), Dir3::Y);
-    assert_eq!(three_planes(&x, &y, &floor(90.0)), Some(Point3::new(1200.0, 1450.0, 90.0)));
-    assert_eq!(three_planes(&floor(0.0), &floor(90.0), &x), None);
+    assert_eq!(three_planes(&x, &y, &floor(90.0), T), Some(Point3::new(1200.0, 1450.0, 90.0)));
+    assert_eq!(three_planes(&floor(0.0), &floor(90.0), &x, T), None);
+}
+
+#[test]
+fn three_planes_through_one_line_have_no_corner() {
+    // Planes fanned about one skew edge, as faces meeting along a ridge.
+    // Their rounded normals mostly leave a non-zero determinant, which an
+    // exact-zero test would turn into a corner somewhere along the edge.
+    let edge = Dir3::new(Vec3::new(3.0, -1.0, 2.0)).unwrap();
+    let pivot = Point3::new(1234.5, 678.25, 90.0);
+    let base = edge.any_perpendicular();
+    let fan: Vec<Plane> = (0..12)
+        .map(|k| crate::transform::Transform::rotation(pivot, edge, 15.0 * f64::from(k) + 7.0))
+        .map(|t| Plane::new(pivot, t.apply_dir(base)))
+        .collect();
+    let mut nonzero = 0;
+    for (i, p) in fan.iter().enumerate() {
+        for (j, q) in fan.iter().enumerate().skip(i + 1) {
+            for r in fan.iter().skip(j + 1) {
+                let (n1, n2, n3) = (p.normal().vec(), q.normal().vec(), r.normal().vec());
+                nonzero += usize::from(n1.dot(n2.cross(n3)) != 0.0);
+                assert_eq!(three_planes(p, q, r, T), None);
+                assert_eq!(three_planes(r, p, q, T), None);
+            }
+        }
+    }
+    assert!(nonzero > 100, "only {nonzero} of 220 triples would have fooled an exact-zero test");
 }
 
 #[test]

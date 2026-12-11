@@ -102,19 +102,17 @@ pub fn plane_plane(p: &Plane, q: &Plane, tol: Tol) -> PlanePlane {
 }
 
 /// The point common to three planes, or `None` if they do not meet in
-/// exactly one point inside model space.
-pub fn three_planes(p: &Plane, q: &Plane, r: &Plane) -> Option<Point3> {
-    let (n1, n2, n3) = (p.normal().vec(), q.normal().vec(), r.normal().vec());
-    let det = n1.dot(n2.cross(n3));
-    if det == 0.0 {
-        return None;
+/// exactly one point inside model space. Decided as the line of `p` and `q`
+/// against `r`, with the same tolerances as [`plane_plane`] and
+/// [`line_plane`]: three planes that share a line within the tolerance
+/// (two coplanar faces and a third through their edge) have no corner,
+/// however the rounding of their normals falls.
+pub fn three_planes(p: &Plane, q: &Plane, r: &Plane, tol: Tol) -> Option<Point3> {
+    let PlanePlane::Line(line) = plane_plane(p, q, tol) else { return None };
+    match line_plane(&line, r, tol) {
+        LinePlane::Point { at, .. } => Some(at),
+        LinePlane::Parallel | LinePlane::Contained => None,
     }
-    // Relative to p's origin, so p's offset is zero.
-    let o = p.origin();
-    let h2 = n2.dot(q.origin() - o);
-    let h3 = n3.dot(r.origin() - o);
-    let x = o + (n3.cross(n1) * h2 + n1.cross(n2) * h3) * (1.0 / det);
-    in_model_space(x).then_some(x)
 }
 
 /// Nearest approach of two lines in space.

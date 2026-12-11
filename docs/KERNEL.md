@@ -80,8 +80,18 @@ Code: `crates/kernel` (`ludwig-kernel`). Decision record: DECISIONS,
   the tolerance across all of it. A segment against a plane is decided by
   the sides of its two ends, because signed distance is affine along it.
 - **Exact predicates.** Orientation in 2D and 3D, in-circle and in-sphere
-  signs by adaptive-precision arithmetic (Shewchuk 1997): exact for any
-  finite input.
+  signs by adaptive-precision arithmetic (Shewchuk 1997). The method is exact
+  only while no product underflows, so the predicates read coordinates below
+  2⁻¹⁰⁰ mm (about 8e-31 mm) as zero and take nothing beyond 2¹⁰⁰ mm. On
+  that domain every intermediate value stays on a grid coarser than the
+  subnormal step, so the sign is exact; `tests/exact_predicates.rs` checks
+  it against big-integer determinants on random, nearly and exactly
+  degenerate, and tiny-scale inputs.
+- **Corners decided pairwise.** Three planes meet in a point only if the
+  line of the first two crosses the third; planes sharing a line within the
+  tolerance have no corner, whatever their rounded determinant.
+- **Tolerance never silently capped.** Widening past 1 mm is refused, not
+  clamped: the entity is a modelling error to report.
 - **Determinism.** Basic operations and square roots are correctly rounded.
   Transcendentals come from one pure-Rust implementation on every target.
   Angles given in degrees are reduced exactly, so multiples of 90° are exact

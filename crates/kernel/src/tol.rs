@@ -54,9 +54,11 @@ impl Tol {
         Tol(self.0 + other.0)
     }
 
-    /// This tolerance widened to cover `mm` more, capped at [`MAX_TOL`].
-    pub fn widen(self, mm: f64) -> Tol {
-        Tol((self.0 + mm.abs()).min(MAX_TOL))
+    /// This tolerance widened to cover `mm` more, or `None` beyond
+    /// [`MAX_TOL`]: an entity that loose is a modelling error to report,
+    /// and capping would claim a precision it does not have.
+    pub fn widen(self, mm: f64) -> Option<Tol> {
+        Tol::new(self.0 + mm.abs())
     }
 }
 
@@ -118,7 +120,9 @@ mod tests {
         assert!(Tol::new(2.0).is_none());
         assert!(Tol::new(f64::NAN).is_none());
         assert_eq!(Tol::RESOLUTION.join(Tol::RESOLUTION).mm(), 2e-6);
-        assert_eq!(Tol::RESOLUTION.widen(5.0).mm(), MAX_TOL);
+        assert_eq!(Tol::RESOLUTION.widen(-1e-6).map(Tol::mm), Some(2e-6));
+        assert_eq!(Tol::RESOLUTION.widen(5.0), None);
+        assert_eq!(Tol::RESOLUTION.widen(f64::NAN), None);
     }
 
     #[test]
