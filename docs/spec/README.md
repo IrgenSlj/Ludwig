@@ -7,7 +7,7 @@ no external product, library or upstream project, and an implementer should not
 introduce such references into code, comments, or documentation.
 
 The specification targets the direction recorded in [PLAN.md](../../PLAN.md)
-and [docs/ARCHITECTURE.md](../ARCHITECTURE.md): precise profile drawing, exact
+and [ARCHITECTURE.md](../ARCHITECTURE.md): precise profile drawing, exact
 solid editing, revisioned commands, a native Rust engine with a browser and
 desktop client, and geometry that another tool can consume. It deliberately
 stops before final photorealistic rendering; only interactive preview is in
@@ -20,21 +20,14 @@ Which documents are active for the first two modes, and which stay reference unt
 | Area | In scope | Document |
 |---|---|---|
 | Numeric, container and handle foundations | `f64` exact / `f32` preview split, units, tolerance, arenas, index masks, offset tables, spatial trees, parallelism | [01-foundations](01-foundations.md) |
-| Geometry data models | Exact boundary representation, connectivity edit mesh, evaluated attribute mesh, per-domain attribute layers, copy-on-write sharing | [02-attribute-and-mesh-representations](02-attribute-and-mesh-representations.md) |
 | 2D drafting | Profiles with analytic curves, sketch entities, optional constraint solver, 2D editing operators, snapping, validation | [03-profile-and-2d-drafting](03-profile-and-2d-drafting.md) |
 | Exact solids | Boundary representation, kernel adapter boundary, extrude/revolve/loft/sweep/shell, robust booleans, sections, stable topological naming, tessellation | [04-exact-solids-and-booleans](04-exact-solids-and-booleans.md) |
-| Mesh editing | Connectivity mesh (vertices/edges/loops/faces), pools and index tables, selection state, editing operators, validation and repair | [05-topology-edit-mesh-and-operations](05-topology-edit-mesh-and-operations.md) |
-| Procedural evaluation | Modifier stacks, copy-on-write, dependency evaluation graph, dirty tags, caching, geometry fields, instancing | [06-procedural-modifiers-and-evaluation-graph](06-procedural-modifiers-and-evaluation-graph.md) |
 | Document and commands | Entities, stable IDs, property schema, versioned persistence, commands, preview/commit, revisions, undo/redo, overrides | [07-document-commands-undo](07-document-commands-undo.md) |
 | Preview viewport | GPU abstraction, draw manager, preview shading modes, attribute-to-GPU upload, picking, snapping overlays, gizmos, sections, frame budget | [08-preview-viewport-and-gpu](08-preview-viewport-and-gpu.md) |
 | Interchange, tests, plan | Format adapters, fixtures, test strategy, benchmarks, phased roadmap mapped to milestones | [09-io-testing-and-roadmap](09-io-testing-and-roadmap.md) |
-| Application shell | Main loop, platform services, workspaces and areas, editors, schema-driven property editor, modes, selection tiers, notifications, preferences, history UI, native/web parity | [10-application-shell-and-modes](10-application-shell-and-modes.md) |
 | Scene graph | Scenes, collections, object/data separation, transforms and parenting, visibility, linked data and overrides, instancing, outliner | [11-scene-graph-and-objects](11-scene-graph-and-objects.md) |
 | Operators and tools | Operator contract, context resolution, modal lifecycle, tools, keymap, repeat/redo panel, macros, command palette | [12-operator-tool-and-input](12-operator-tool-and-input.md) |
-| Materials and appearance | Material datablock, typed shader graph, surface parameters, images and colour space, UV mapping, slots, preview, glTF mapping | [13-materials-and-appearance](13-materials-and-appearance.md) |
-| Jobs and concurrency | Main-thread mutability rules, job model, scheduler, priorities, cancellation, backpressure, result integration, autosave | [14-jobs-scheduling-and-main-loop](14-jobs-scheduling-and-main-loop.md) |
 | AI and agents | Agent as a command client, generated tool surface, inspection/measurement, typed plans, propose/approve/commit, provenance, guardrails, local-first privacy, evaluation harness | [15-ai-and-agent-integration](15-ai-and-agent-integration.md) |
-| Extensibility and integration | Extension points, sandboxed plugins and macros, custom data, protocols, settings, versioning | [16-extensibility-and-integration](16-extensibility-and-integration.md) |
 | Feature catalogue | Every feature, its owning document, phase and acceptance check | [FEATURES](FEATURES.md) |
 
 Out of scope for this specification: final offline rendering (path tracing,
@@ -42,49 +35,18 @@ global illumination bake), animation, rigging, simulation, sculpting brushes,
 video sequencing, and construction-workflow formats (handled in later
 milestones).
 
-## The four-representation model
+## Representations
 
-Ludwig is precision-first. Exact geometry is authoritative; meshes are derived
-and disposable. The specification keeps four representations with explicit,
-one-directional conversion boundaries:
+Exact geometry is authoritative; everything else is derived and disposable.
 
 ```
-                 author edits
-                      │
-                      ▼
-        ┌───────────────────────────┐
-        │  Exact Geometry (XGeo)    │  B-rep + analytic curves, kernel-backed
-        └──────────────┬────────────┘
-                       │ tessellate (deflection-bounded)
-                       ▼
-        ┌───────────────────────────┐
-        │  Attribute Mesh (AttrMesh)│  Split arrays + per-domain attribute layers
-        └──────────────┬────────────┘
-                       │ upload (tagged, incremental)
-                       ▼
-        ┌───────────────────────────┐
-        │  Preview buffers (GPU)    │  Interleaved vertex/index buffers, batch
-        └───────────────────────────┘
-
-        ┌───────────────────────────┐
-        │  Topology Mesh (TopoMesh) │  Connectivity edit cage; converts to/from
-        └───────────────────────────┘  AttrMesh and to XGeo margins
+document (exact intent) ──evaluate──► exact B-rep ──tessellate (deflection-bounded)──► display mesh ──upload──► GPU buffers
 ```
 
-Rules:
-
-1. **The document stores exact intent**, not tessellated results. A saved part
-   must regenerate its exact geometry and a bounded tessellation.
-2. **`XGeo` is the authority for precise parts**. It owns analytic curves and
-   surfaces and is the only representation used for STEP/DXF output and
-   tolerance-bearing measurement.
-3. **`AttrMesh` is the preview and interchange workhorse**: split arrays,
-   per-domain attribute layers, lazy caches, cheap to evaluate, cheap to upload.
-4. **`TopoMesh` is the editable connectivity structure** used for direct mesh
-   modelling, profile editing, mesh-based modifiers and mesh booleans. It is not
-   persisted as the source of truth for exact parts.
-5. Conversions are explicit and lossy in declared, tested ways. Nothing
-   silently upgrades a tessellation into exact geometry.
+Measurement, sections, snapping targets and export read the exact B-rep only.
+A saved part must regenerate its exact geometry and a bounded tessellation.
+Editable meshes and per-domain attribute layers are out of scope until a mode
+needs them ([MASTERPLAN](../MASTERPLAN.md) §5).
 
 ## Adaptation to Ludwig's direction
 
@@ -172,33 +134,18 @@ project names.
 
 1. [FEATURES](FEATURES.md) — the checklist you will be held to.
 2. [01-foundations](01-foundations.md) — build Base first; everything depends on it.
-3. [02-attribute-and-mesh-representations](02-attribute-and-mesh-representations.md) — the geometry data models.
-4. [03-profile-and-2d-drafting](03-profile-and-2d-drafting.md) and
+3. [03-profile-and-2d-drafting](03-profile-and-2d-drafting.md) and
    [04-exact-solids-and-booleans](04-exact-solids-and-booleans.md) — precision path.
-5. [05-topology-edit-mesh-and-operations](05-topology-edit-mesh-and-operations.md) —
-   mesh edit path.
-6. [06-procedural-modifiers-and-evaluation-graph](06-procedural-modifiers-and-evaluation-graph.md) —
-   how evaluated state is produced.
-7. [07-document-commands-undo](07-document-commands-undo.md) — the contract the UI, MCP and AI share.
-8. [08-preview-viewport-and-gpu](08-preview-viewport-and-gpu.md) — interactive viewport.
-9. [09-io-testing-and-roadmap](09-io-testing-and-roadmap.md) — exchange, tests, sequencing.
-10. [10-application-shell-and-modes](10-application-shell-and-modes.md) — the shell that runs the tool.
-11. [11-scene-graph-and-objects](11-scene-graph-and-objects.md) — scenes, objects, transforms, instancing.
-12. [12-operator-tool-and-input](12-operator-tool-and-input.md) — how input becomes a validated command.
-13. [13-materials-and-appearance](13-materials-and-appearance.md) — materials and preview shading.
-14. [14-jobs-scheduling-and-main-loop](14-jobs-scheduling-and-main-loop.md) — background work and concurrency.
-15. [15-ai-and-agent-integration](15-ai-and-agent-integration.md) — the AI seam built on the command surface.
-16. [16-extensibility-and-integration](16-extensibility-and-integration.md) — extension, protocol and settings boundaries.
+4. [07-document-commands-undo](07-document-commands-undo.md) — the contract the UI, MCP and AI share.
+5. [08-preview-viewport-and-gpu](08-preview-viewport-and-gpu.md) — interactive viewport.
+6. [09-io-testing-and-roadmap](09-io-testing-and-roadmap.md) — exchange, tests, sequencing.
+7. [11-scene-graph-and-objects](11-scene-graph-and-objects.md) — scenes, objects, transforms, instancing.
+8. [12-operator-tool-and-input](12-operator-tool-and-input.md) — how input becomes a validated command.
+9. [15-ai-and-agent-integration](15-ai-and-agent-integration.md) — the AI seam built on the command surface.
 
 ## Traceability to the development plan
 
-| Plan milestone | Specification coverage |
-|---|---|
-| 1. Qualify the modelling kernel | 04 (kernel adapter, boolean/section contract), 02 (tessellation), 09 (fixtures, measurement). |
-| 2. Document and commands | 07 (entities, property schema, commands, revisions, undo), 06 (evaluation), 10 (shell), 11 (scene graph), 12 (operators/tools), 14 (jobs). |
-| 3. Interactive editing and MCP | 08 (preview, picking, snapping), 07 (command/preview/commit, MCP mapping), 12 (input/tools), 13 (materials), 15 (AI seam). |
-| 4. Offline desktop workflow | 08 (native/WebGPU parity), 09 (I/O breadth, packaging checks), 10 (platform services), 16 (extensions, settings). |
-| 5. Construction workflows | Boundary only; 09 and 16 record how later formats and extensions attach at the document edge. |
+The build order and which documents each step uses are in [MASTERPLAN](../MASTERPLAN.md) §5–6.
 
 ## Definition of done
 

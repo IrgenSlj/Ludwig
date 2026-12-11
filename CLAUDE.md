@@ -12,7 +12,7 @@ Ludwig is a 2D/3D precision modelling application: a native Rust engine that own
 
 ## Commands
 
-Rust 1.95.0, edition 2024. The devcontainer sets `RUSTFLAGS="-D warnings"`, and every crate must pass on its own with it.
+Rust 1.95.0, edition 2024. Builds run with `RUSTFLAGS="-D warnings"`, and every crate must pass on its own with it.
 
 ```bash
 cargo test --workspace --locked
@@ -51,6 +51,6 @@ Keep source files under ~600 lines and split by concern before they grow past th
 
 - `docs/MASTERPLAN.md`: three modes (Assist, Pro, Studio) over one engine, planned modules (`ops`, `link`, `render`, `shell`, `agent`, `produce`), flows, proposed decisions P1–P8, build order, which spec docs are active.
 - `PLAN.md`: milestones, the Preview 0 feature table (IDs refer to `docs/spec/FEATURES.md`), and what to test.
-- `docs/ARCHITECTURE.md`: boundaries and the editing contract (command → preview → commit; failed ops leave the last revision intact).
+- `docs/ARCHITECTURE.md`: foundation contracts (invariants, document model, edits/proposals, `ops` registry, `link` protocol); `deny.toml` is the licence gate (`cargo deny check licenses`).
 - `docs/spec/`: implementation-ready engineering spec, documents 01–16.
 - `docs/DECISIONS.md`: open questions and accepted decisions.

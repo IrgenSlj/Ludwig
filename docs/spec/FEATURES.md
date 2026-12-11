@@ -30,16 +30,6 @@ evaluation; **C** = interactive preview, materials, MCP and the AI seam;
 
 | # | Feature | Doc | Phase | Acceptance check |
 |---|---|---|---|---|
-| G-01 | Domains: Vertex, Edge, Face, Corner, CurvePoint | 02 | A | Attribute count per domain equals element count |
-| G-02 | Typed attribute layers with named generic attributes | 02 | A | Add/remove/rename layers; accessor round-trips values |
-| G-03 | Built-in attributes (position, edge_verts, face_offsets, corner_vert, corner_edge, normal, material_index, uv, colour, sharp, seam, selection, hide) | 02 | A | All present and consistent on a primitive |
-| G-04 | Normal domains (face / vertex / corner) with split-normal support | 02 | B | Smooth/flat/sharp combinations produce correct normals |
-| G-05 | Lazy caches with tag invalidation (adjacency maps, triangulation, bounds, BVH) | 02 | B | Mutating positions invalidates only position-derived caches |
-| G-06 | Attribute propagation contract across topology changes | 02 | B | Each operator declares and tests interpolate/copy/default mapping |
-| G-07 | Copy-on-write sharing of evaluated geometry | 02 | B | 6 instances share one evaluated buffer until one diverges |
-| G-08 | `AttrMesh` ↔ `TopoMesh` conversion | 02/05 | B | Round-trip preserves topology and named attributes |
-| G-09 | `XGeo` → `AttrMesh` deflected tessellation with provenance back-map | 02/04 | A | Tessellation within deflection; every mesh element maps to an exact face/edge |
-| G-10 | Memory accounting per representation | 02 | B | Reported byte counts match allocated buffers |
 
 ## 2D drafting
 
@@ -77,33 +67,11 @@ evaluation; **C** = interactive preview, materials, MCP and the AI seam;
 
 | # | Feature | Doc | Phase | Acceptance check |
 |---|---|---|---|---|
-| M-01 | Connectivity mesh: vertex (position, normal, one-edge), edge (two vertices, loop, disk links), loop (vertex, edge, face, radial, cycle), face (first loop, length, normal, material) | 05 | B | Radial/disk/cycle traversal visits every neighbour exactly once |
-| M-02 | Element pools and lazily built index tables | 05 | B | Index table rebuild matches pool contents |
-| M-03 | Element flags (select, hidden, seam, smooth, tag) and selection-order list | 05 | B | Selection convert/grow/shrink consistent |
-| M-04 | Topology validation and repair (weld, remove doubles, remove non-manifold) | 05 | B | Invalid input rejected or repaired with report |
-| M-05 | Primitive builders: plane, box, circle, cylinder, cone, sphere (UV + icosphere), torus, grid | 05 | B | Euler characteristic correct per primitive |
-| M-06 | Extrude (region/edge/vertex), inset, bevel (vertex/edge, segments), loop cut/slide, subdivide | 05 | B | Each preserves manifoldness or returns typed error |
-| M-07 | Knife/project knife, bridge edge loops, grid fill | 05 | B | Result manifold and matches analytic where applicable |
-| M-08 | Spin/screw, solidify, mirror, weld, dissolve (vert/edge/face), triangulate, fill holes | 05 | B | Deterministic, attribute-preserving |
-| M-09 | Normals: recalculate, flip, shade smooth/flat, sharp edges, custom normals | 05 | B | Matches orientation expectations |
-| M-10 | Selection operators: convert, linked, loops/rings, grow/shrink, by trait | 05 | B | Analytics on a known mesh |
-| M-11 | Transform operators with pivot, orientation and snap | 05/08 | B/C | Numeric input reproduces exact transform |
-| M-12 | Transactional application on a working copy | 05/07 | B | Failed op discards the working copy, document unchanged |
 
 ## Procedural evaluation
 
 | # | Feature | Doc | Phase | Acceptance check |
 |---|---|---|---|---|
-| E-01 | Ordered modifier stack per object/part | 06 | B | Stack order observable in evaluated output |
-| E-02 | Generate modifiers: array, mirror, solidify, subdivide, remesh, decimate, bevel, boolean, screw, wireframe | 06 | B | Analytic/snapshot checks per modifier |
-| E-03 | Deform modifiers: displace, simple deform (bend/twist/taper), shrinkwrap, lattice, curve deform, normalize | 06 | B | Analytic checks per modifier |
-| E-04 | Multi-context evaluation (preview, export, headless) with LOD policy | 06 | B | Export path never uses decimated preview geometry |
-| E-05 | Evaluation graph: nodes, relations, dirty tags, topological order, cycle rejection | 06 | B | Independent branches evaluate in parallel; cycles rejected |
-| E-06 | Per-node caching keyed by input version/hash | 06 | B | Re-evaluating unchanged graph does no work |
-| E-07 | Copy-on-write evaluated objects; shared when unmodified | 06 | B | Shared instances allocate once |
-| E-08 | Geometry fields / virtual arrays materialised on demand | 06 | B | Field-driven deformation matches dense reference |
-| E-09 | Instancing with shared definitions and per-instance transforms/overrides | 06/07 | B | Six instances share one definition; one override diverges |
-| E-10 | Cancellation and deterministic scheduling | 06 | B | Cancel mid-eval leaves last good revision |
 
 ## Document and commands
 
@@ -164,17 +132,6 @@ evaluation; **C** = interactive preview, materials, MCP and the AI seam;
 
 | # | Feature | Doc | Phase | Acceptance check |
 |---|---|---|---|---|
-| SH-01 | Fixed main loop: event pump → input dispatch → jobs → snapshot swap → layout → render | 10 | B | Idle frames do no work; button/key edges never dropped |
-| SH-02 | Platform services abstraction (files, dialogs, clipboard, time, scale) | 10 | C | Web and native implement it; no direct `std::fs` in shell |
-| SH-03 | Screens, workspaces, split/maximize areas, serialized layout | 10 | C | Layout round-trips by name; unknown editors fall back safely |
-| SH-04 | Editor set: viewport, outliner, properties, sketch, material, history, console, conversation | 10 | B–C | Each saves and restores its UI state |
-| SH-05 | Schema-driven property editor | 10 | B | Schema change renders without per-editor code |
-| SH-06 | Mode stack (object, mesh, curve, sketch, material, preview) | 10 | B | Mode switch preserves document; selection converts or clears |
-| SH-07 | Two-tier selection (document objects + edit-mode elements) | 10 | B | Active element distinct from selected; commands target stable IDs |
-| SH-08 | Notifications, status, progress, structured console | 10 | B | Every proposal/commit diagnostic has a stable code |
-| SH-09 | Preferences (units seed, theme, keymap, viewport, autosave, AI, a11y) | 10 | B | Persist atomically; corrupt file falls back with warning |
-| SH-10 | History UI with labels, revision and author | 10 | B | Jump-to-state matches engine undo semantics |
-| SH-11 | Native/web parity of shell and editors | 10 | C | Same workspace renders and behaves on both |
 
 ## Scene graph and objects
 
@@ -209,27 +166,11 @@ evaluation; **C** = interactive preview, materials, MCP and the AI seam;
 
 | # | Feature | Doc | Phase | Acceptance check |
 |---|---|---|---|---|
-| MA-01 | Material datablock referenced by slots, per-face indices | 13 | C | Default material present; missing slot warns, no crash |
-| MA-02 | Typed shader graph (nodes, sockets, links, surface output) | 13 | C | Type-incompatible links and cycles rejected |
-| MA-03 | Principled-style surface parameters (base, metallic, roughness, etc.) | 13 | C | Values linear; display transform applied at output |
-| MA-04 | Images with explicit colour space and source (embedded/file/generated) | 13 | C | Colour space drives sampling; decode runs off-frame |
-| MA-05 | Multiple UV layers and mapping transform | 13 | C | `Mapping` node transforms selected layer |
-| MA-06 | Material slot add/remove/reindex and face assignment | 13 | C | Removing referenced slot reindexes or errors |
-| MA-07 | Preview shading shortcut and cached material thumbnails | 13 | C | Thumbnail caches by graph hash |
-| MA-08 | glTF material import/export of the supported subset | 13 | C | Round-trips subset with a loss report |
 
 ## Jobs and concurrency
 
 | # | Feature | Doc | Phase | Acceptance check |
 |---|---|---|---|---|
-| JB-01 | Main-thread-only document/GPU/UI; jobs are pure and `Send` | 14 | B | No job touches the document, GPU or UI |
-| JB-02 | Job model with kind, priority, cancel token, progress | 14 | B | Jobs are deterministic; cancel leaves no partial output |
-| JB-03 | Scheduler with priority, FIFO tie-break, no starvation | 14 | B | Background work eventually runs under load |
-| JB-04 | Deduplicate identical in-flight requests; coalesce superseding ones | 14 | B | Superseding request cancels older job |
-| JB-05 | Backpressure with priority-aware drops | 14 | B | Interactive work never dropped |
-| JB-06 | Result integration: discard stale revision/context, O(1) swap | 14 | B | Stale results never displayed |
-| JB-07 | Autosave and snapshot jobs with crash recovery | 14 | B | Atomic write; last good document recoverable |
-| JB-08 | Job observability (timing, queue wait, outcome) | 14 | C | Status bar and job log reflect active work |
 
 ## AI and agents
 
@@ -251,9 +192,3 @@ evaluation; **C** = interactive preview, materials, MCP and the AI seam;
 
 | # | Feature | Doc | Phase | Acceptance check |
 |---|---|---|---|---|
-| EX-01 | Typed extension registries for all extension points | 16 | D | Reject incompatible artifact with a diagnostic |
-| EX-02 | Capability-based sandboxed plugins and declarative macros | 16 | D | Plugins reach core only through the dispatcher |
-| EX-03 | Namespaced custom attributes and properties, preserved on save | 16 | D | Namespaced, persisted, visible to AI surface |
-| EX-04 | Integration protocols (local, HTTP, file, AI provider) share one vocabulary | 16 | D | Same command/revision yields identical results |
-| EX-05 | Settings for engine/extensions/AI/telemetry, versioned and atomic | 16 | D | Never mutates open documents |
-| EX-06 | Disabling an extension preserves its data as opaque | 16 | D | Data readable after disable |

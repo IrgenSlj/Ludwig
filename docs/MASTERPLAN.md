@@ -3,7 +3,9 @@
 How the three ways of using Ludwig share one engine, which modules exist and
 how information moves between them, and the order to build them in. It sits
 above [PLAN.md](../PLAN.md) (milestones) and [spec/](spec/README.md) (module
-engineering). Decisions marked **Proposed** become entries in
+engineering). The contracts every module builds on (document model, edits and
+proposals, the command registry, the session protocol) are in
+[ARCHITECTURE.md](ARCHITECTURE.md). Decisions marked **Proposed** become entries in
 [DECISIONS.md](DECISIONS.md) once their spike passes. The evidence and
 comparisons behind them are in the local `research/masterplan/`.
 
@@ -39,6 +41,30 @@ This field is the command line, the search palette and the chat at once. Users
 with keyboard-command habits keep them, newcomers type a sentence, and both
 paths produce the same typed commands. The routing order above is a proposal to
 test with users.
+
+### The command line (Pro)
+
+In Pro the input bar can dock at the bottom as a collapsible command line
+(toggle with a key; collapsed, it is the single bar). Expanded, it shows:
+
+- Scrollback of commands, prompts, typed answers and results, the way a
+  drafting command line does. Every line is the `ops` call it ran, so it can
+  be copied out as a script.
+- The active prompt with its option letters, for example
+  `Specify depth or [Both sides/Up to face] <100>:`.
+- History (up/down), mid-string completion, repeat-last on an empty Enter,
+  and several commands on one line separated by `;`. A line with several
+  commands runs as one `run` batch, so it is one undo step.
+
+**A shell from outside, not a shell inside.** The command line speaks the
+`ops` grammar, not bash: a CAD command is not a process, and an embedded
+shell would let any pasted text run programs on the machine. Shell power
+comes the other way round: `ludwig ctl <command>` sends a command to a
+running session over `link` from any terminal. Bash scripts, pipes and
+`watch` can then drive Ludwig, for example
+`for h in 2700 3000; do ludwig ctl wall.height=$h; ludwig ctl export pdf; done`.
+Inside the app, `!` stays reserved, and no system commands run from the
+command line.
 
 ### Proposals, not surprises
 
@@ -248,28 +274,23 @@ and what would reverse it.
 
 ## 5. Spec scope
 
-The sixteen spec documents describe a complete modelling suite. For the first
-two modes, the active set is:
+The active spec documents are:
 - 01 foundations
 - 03 drafting
 - 04 solids
 - 07 commands
 - 08 preview
 - 09 interchange and tests
-- 11 scene graph: definitions, instances and collections only
+- 11 scene graph: definitions, instances and groups only
 - 12 operators
 - 15 AI
 
-The rest stay as reference and are not built until a mode needs them:
-- 02 attribute mesh, beyond display meshes
-- 05 edit mesh
-- 06 modifier graph and fields
-- 10 shell: workspaces beyond a single window
-- 13 material graphs
-- 14 jobs: beyond revision-tagged workers
-- 16 plugins
-
-Phase B in spec/09 is replaced by the order below.
+Documents 02 (attribute and edit meshes), 05 (mesh editing), 06 (modifier
+graph), 10 (multi-workspace shell), 13 (material graphs), 14 (job scheduler)
+and 16 (plugins) were removed in December 2026. They described a general
+mesh-modelling suite that no mode needs yet. They remain in git history
+(before this change) if a mode later needs one. Phase B in spec/09 is
+replaced by the order below.
 
 ## 6. Build order
 
@@ -281,10 +302,14 @@ Each step ends in something runnable and tested.
    - Upgrade to OCCT 8.0.x and re-run the fixture.
    - Record the kernel decision.
 2. **Assist without a new UI.**
+   - Document schema `/2` (definitions, features, instances, groups) with the
+     `/1 → /2` migration, per [ARCHITECTURE.md](ARCHITECTURE.md).
    - Extract `ops` from `engine::command`.
    - Add `Session::propose` returning a structured diff, and the `run` batch.
    - Build the `agent` runtime with its tools, driving the engine from
      `ludwig chat` in a terminal.
+   - `ludwig ctl`: the same command-line grammar from any shell, over
+     `link`. It is the first command line and the base of the in-app one.
    - Build an evaluation suite of about 30 tasks on parts like the fixture.
      Each task has an analytic answer, and the suite is scored by exact checks.
 
@@ -316,7 +341,63 @@ Each step ends in something runnable and tested.
    - The shell compiled to wasm, talking to an engine over `link`/WebSocket.
    - Headless production jobs.
 
-## 7. Open questions
+## 7. Dependencies and licences
+
+Ludwig must stay sellable as closed-source binaries and as a hosted service.
+`deny.toml` enforces this on every crate in the build, transitive ones
+included (`cargo deny check licenses`).
+
+**Allowed:** MIT, Apache-2.0 (with or without the LLVM exception), BSD-2/3,
+ISC, Zlib, Unicode-3.0, BSL-1.0, CC0. **Not allowed:** GPL, AGPL, SSPL,
+BUSL, "non-commercial" or field-of-use terms, and dual licences where the
+permissive side is missing.
+
+| Component | Licence (checked 2026-12-11) | Use |
+|---|---|---|
+| OCCT 8.0.2 | LGPL-2.1 + OCCT exception | **The one exception.** Link as a shared library the user can replace, ship its licence and source offer, and publish any change we make to OCCT itself. A hosted service has no source obligation. Our code stays closed. |
+| egui, eframe, egui-wgpu, egui_tiles 0.19 | MIT OR Apache-2.0 | Shell. Turn off `default_fonts`: `epaint_default_fonts` adds the Ubuntu Font Licence and OFL-1.1, so ship our own OFL font with its licence text instead. |
+| egui_dock 0.23 | MIT | Alternative docking |
+| wgpu 31, winit 0.31 | MIT OR Apache-2.0 / Apache-2.0 | Renderer, windowing |
+| accesskit 0.25 | MIT OR Apache-2.0 | Native accessibility |
+| rmcp 3.13 | Apache-2.0 | MCP |
+| krilla 0.8, dxf 0.6 | MIT OR Apache-2.0 / MIT | PDF, DXF |
+| serde, serde_json, schemars 1.2, glam, robust, cxx, tiny_http | MIT and/or Apache-2.0 | Core |
+| truck 0.6 | Apache-2.0 | Second qualification backend only |
+
+**Excluded, by licence:** Slint (GPL-3.0, or a royalty-free licence with
+attribution and limits on exposing its API), the copyleft releases of the
+newer Rust B-rep kernels (study only, through the qualification harness),
+copyleft constraint solvers (we read the published algorithms, not their
+code), and any DWG library.
+
+**Rules for adding a dependency:**
+- It replaces code we would otherwise have to maintain.
+- It passes `deny.toml`.
+- It has more than one active maintainer or is small enough to fork.
+- Its source is never copied into ours. Vendored code keeps its own licence
+  file.
+
+## 8. Borrowed from the sibling audio project
+
+The owner's audio workstation runs the same kind of Rust core (about 38k lines
+of Rust and two runtime dependencies). These parts carry over:
+
+| Pattern | In Ludwig |
+|---|---|
+| One descriptor per module, which UI controls and schemas are generated from | `OpSpec` in `ops` ([ARCHITECTURE.md](ARCHITECTURE.md)) |
+| One control protocol for every caller: one registry, check before change, base revision, one gesture = one undo step, jobs off the edit path, granted scopes | `link`, nearly rule for rule |
+| Versioned schema with pure migrations on read | `ludwig.document/N` |
+| Gesture coalescing in history | Propose per pointer move, commit once |
+| Pinned toolchain, release profile, CI that runs the same gates as local | Added with this plan |
+| A CI check that native and wasm builds give the same result | For the web build: the same fixture through both, compared exactly |
+| A plain `extern "C"` wasm export with a zero-imports check | Option for an engine-in-browser build, if the web shell does not embed the engine directly |
+| egui chosen behind a time-boxed art spike, with a named fallback | P2's spike and its reversal condition |
+| Adopt a framework only when a stated trigger fires | Applies to scripting, mesh booleans and the plugin system |
+
+Not carried over: its own JSON crate (serde is permissive and already in our
+tree), and its web UI stack (Ludwig's UI is Rust).
+
+## 9. Open questions
 
 - The input-bar routing order and prefixes: test them with users from each
   tradition.

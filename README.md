@@ -20,8 +20,8 @@ root to verify the scaffold.
 
 - [docs/MASTERPLAN.md](docs/MASTERPLAN.md) — the three modes, module map, information flows and build order.
 - [PLAN.md](PLAN.md) — the staged milestones and acceptance criteria.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — engine/client boundaries and the
-  editing contract.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — foundation contracts: invariants,
+  document model, proposals, command registry and session protocol.
 - [docs/spec/README.md](docs/spec/README.md) — the implementation-ready engineering
   specification for modelling, the application core and interactive preview; start
   here to build.

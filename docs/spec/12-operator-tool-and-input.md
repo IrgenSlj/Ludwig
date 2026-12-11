@@ -1,6 +1,6 @@
 # 12 — Operators, tools and input
 
-The shell ([10](10-application-shell-and-modes.md)) and the engine
+The shell (10) and the engine
 ([07](07-document-commands-undo.md)) meet at the operator: the unit that turns an
 intent ("extrude this face by 50 mm") into a validated command and a transaction.
 This document defines the operator model, context resolution, the modal event
@@ -93,7 +93,7 @@ Rules:
   per an explicit rule (default cancel-and-finish).
 - Modal operators honour the cancel token and never block the frame loop.
 - Numeric entry during a modal overrides the pointer-derived value and must
-  reproduce the exact transform ([05](05-topology-edit-mesh-and-operations.md) §7.13).
+  reproduce the exact transform (05 §7.13).
 
 ## 4. Tools versus operators
 

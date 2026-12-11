@@ -33,7 +33,7 @@ It prints a loopback URL with a session token. Open it in a browser with WebGL2.
 | # | Feature | IDs | State |
 |---|---|---|---|
 | 1 | Parametric part: arched or flat outline (width, side height, rise) or any line/arc loop, extruded to a depth, with rectangular through-openings | D-01, D-02, D-03 | Built |
-| 2 | One shared definition placed as a grid of instances; one edit updates every instance, and transform-only edits rebuild no geometry | C-11, E-09, G-07 | Built |
+| 2 | One shared definition placed as a grid of instances; one edit updates every instance, and transform-only edits rebuild no geometry | C-11 | Built |
 | 3 | Typed commands (`ludwig_engine::command`), validated before any kernel call; named errors; the document is unchanged on failure | C-06, F-08 | Built |
 | 4 | Dry-run preview while typing, commit on Enter | C-07, C-14 | Built |
 | 5 | Revisions with stale-proposal rejection; undo and redo as new revisions | C-08, C-09, C-10 | Built |

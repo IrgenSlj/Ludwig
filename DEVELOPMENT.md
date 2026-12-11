@@ -7,7 +7,7 @@ Rust 1.95.0, Edition 2024. The crate map and dependency rules are in
 
 ```bash
 cargo test --workspace --locked
-RUSTFLAGS="-D warnings" cargo test --workspace --locked   # the devcontainer setting
+RUSTFLAGS="-D warnings" cargo test --workspace --locked   # the CI-equivalent gate
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 ```

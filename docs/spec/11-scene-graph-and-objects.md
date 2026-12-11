@@ -73,7 +73,7 @@ Rules:
 
 - Object transforms placement; data is the geometric/material payload. Editing
   shared data is visible through every object that uses it
-  ([06](06-procedural-modifiers-and-evaluation-graph.md) §7).
+  (06 §7).
 - A modifier stack belongs to exactly one owner (object or data) and says which;
   never duplicate it in both.
 - `Empty` is a transform-only node (parent, hook, axis reference).
@@ -144,7 +144,7 @@ Rules:
   instance.
 - Per-instance override of a collection instance is explicit and reported.
 - Instance evaluation reuses copy-on-write sharing
-  ([02](02-attribute-and-mesh-representations.md) §7); do not flatten until export
+  (02 §7); do not flatten until export
   or a modifier requires it.
 - Recursion is rejected (an instance cannot contain itself).
 
@@ -159,7 +159,7 @@ Rules:
 
 ## 8. Scene evaluation inputs
 
-The evaluation graph ([06](06-procedural-modifiers-and-evaluation-graph.md)) reads:
+The evaluation graph (06) reads:
 
 - object placements and hierarchy (transform nodes),
 - data blocks and their modifier stacks,

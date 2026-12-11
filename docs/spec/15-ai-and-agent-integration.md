@@ -139,7 +139,7 @@ Rules:
 
 - Every transaction records an author: `Person`, `Agent { model, plan_id }`, or
   `Import { format }`.
-- The history ([10](10-application-shell-and-modes.md) §11) shows the author and
+- The history (10 §11) shows the author and
   the plan rationale for agent edits.
 - Provenance is persisted with the document and survives undo/redo.
 - An agent edit is reversible like any other; there is no "AI cannot be undone"
@@ -176,7 +176,7 @@ Layered, in the dispatcher and the planner:
 | Stale plan | Base-revision check on propose and apply. |
 | Destructive scope | `requires_approval`; dry-run diff; scope limits per plan. |
 | Invalid geometry | Typed errors; failed steps roll back the whole plan. |
-| Runaway loops | Per-session step and token budgets; cancellation via job tokens ([14](14-jobs-scheduling-and-main-loop.md)). |
+| Runaway loops | Per-session step and token budgets; cancellation via job tokens (14). |
 | Prompt injection from file content | File/text content is data, not instructions; it never grants new tools or bypasses approval. |
 | Data exfiltration | Local-first routing; redaction; explicit opt-in for any remote model. |
 
