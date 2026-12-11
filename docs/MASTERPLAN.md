@@ -26,6 +26,21 @@ headless. The only thing it needs from today's work is that the engine never
 depends on the UI and that every output is a deterministic function of a
 revision.
 
+### The process spine
+
+Modes say how a person works. The design process ([PROCESS.md](PROCESS.md))
+says what the model must be at each point: from brief, feasibility and
+massing options through schematic, developed and technical design, to
+tender, shop drawings, handover and use. **Every module is traced to the
+stages it serves.** One model grows through all of them:
+- the level of information is set per element;
+- decisions are frozen at gates;
+- options are branches;
+- every package (drawing set, schedule, bill of quantities) is a function of
+  a revision;
+- local rules (zoning, fire, codes, drawing standards, element types) are
+  data packs loaded per project.
+
 ### The input bar
 
 There is one text field. It accepts, in this order:
@@ -177,15 +192,17 @@ and the stopgap.**
   fillets and STEP in about three months (unverified until it runs our
   fixture). The main earlier pure-Rust effort was shut down after six years,
   so scope discipline is the risk.
-- **Consequences:** a `kernel` crate is built in stages K0–K5:
-  1. math and predicates;
-  2. half-edge topology with a checker;
-  3. extrude, planar booleans and sections, then cylinders;
-  4. hidden-line drawings and tessellation;
-  5. constant-radius fillets and offsets;
-  6. STEP write.
+- **Consequences:** a `kernel` crate is built in the stages of
+  [KERNEL.md](KERNEL.md):
+  - K0: math and predicates;
+  - K1: half-edge topology and the checker;
+  - K2: prismatic booleans and sections;
+  - K3: cylinders;
+  - K4: hidden-line drawings;
+  - K5: layers, fillets, clash and STEP write;
+  - K6: freeform and fabrication.
 
-  Each stage is a second `KernelAdapter` that must match OCCT on the same
+  Each stage is driven by the process stage that needs it. Each stage is a second `KernelAdapter` that must match OCCT on the same
   fixture before the engine uses it. OCCT stays an optional backend and the
   test oracle. It is never extended with features our kernel cannot plan
   for. It is clean room by rule: reference code is read, never translated

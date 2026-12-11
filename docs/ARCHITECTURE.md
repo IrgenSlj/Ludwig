@@ -201,7 +201,7 @@ opening(host=w, offset=1200, width=900, height=2100); export(format="pdf", view=
   action in the UI, a click or a drag included, is echoed into history in
   this form. A history is therefore a runnable script, and any recorded
   session can be replayed as a regression test.
-- **The AutoCAD-style front end:** `EXT 100`, prompts with `[Option]` letters,
+- **The drafting-style front end:** `EXT 100`, prompts with `[Option]` letters,
   `@dx,dy` and `@d<angle` fill the same parameter record and are echoed in
   canonical form. Aliases and prompt replays are never stored, because they
   change with keymaps and releases.

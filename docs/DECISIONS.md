@@ -18,9 +18,12 @@ criteria live here; machine-specific measurements stay in the ignored
 - **Oracles:** other kernels run only as black-box test oracles that compare
   exact numbers on shared fixtures.
 
-## Open: modeling kernel
+## Accepted direction: modeling kernel
 
-- **Status:** open. Candidates: Open CASCADE behind an owned bridge; Truck.
+- **Status:** our own Rust kernel, built in stages (`docs/KERNEL.md`,
+  MASTERPLAN P1). OCCT, behind the owned bridge, is the test oracle and the
+  stopgap backend. Each stage passes the fixture checklist below before the
+  engine uses it.
 - **Fixture:** `fixtures/modeling/frame-detail.md`.
 - **Evidence required:** the plan's kernel checklist in PLAN.md section 1,
   run twice with identical numbers.
@@ -30,8 +33,8 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ## Open: application shape
 
-- **Status:** open. The application core is specified in `docs/spec/10`–`16` but
-  a few choices stay open until a prototype measures them.
+- **Status:** open. The application core is specified in `docs/spec/11`, `12`
+  and `15` and in MASTERPLAN, but a few choices stay open until a prototype measures them.
 - **UI framework and layout model:** retained vs immediate-style. Judge on
   text/layout cost, native/WebGPU parity, accessibility, and the schema-driven
   property editor.
@@ -58,8 +61,8 @@ criteria live here; machine-specific measurements stay in the ignored
   `generative_names_survive_edits`: all 10 faces and 24 edges of the fixture
   get unique names, which follow the faces through a width edit, an opening
   edit and undo. Notes: `lab/research/picking-and-naming/`.
-- **Rejected for now:** kernel history (OCCT `BRepTools_History`, FreeCAD 1.0's
-  approach), because it is OCCT-only behind the trait and not needed while
+- **Rejected for now:** kernel history (OCCT `BRepTools_History`, and the
+  open-source modellers that build on it), because it is OCCT-only behind the trait and not needed while
   every face has a closed-form carrier.
 - **Reverses if:** fillets, chamfers or imported solids arrive; those parts
   need history-based names from the adapter. A name that stops resolving

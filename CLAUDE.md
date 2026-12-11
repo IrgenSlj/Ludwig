@@ -50,6 +50,8 @@ Keep source files under ~600 lines and split by concern before they grow past th
 
 ## Docs map
 
+- `docs/PROCESS.md`: the design process spine (brief → feasibility → concept → schematic → development → technical → tender → shop drawings → handover → use). Every module traces to the stages it serves.
+- `docs/KERNEL.md`: the own Rust kernel's principles, data model and stages K0–K6, each tied to a process need.
 - `docs/MASTERPLAN.md`: three modes (Assist, Pro, Studio) over one engine, planned modules (`ops`, `link`, `render`, `shell`, `agent`, `produce`), flows, proposed decisions P1–P8, build order, which spec docs are active.
 - `PLAN.md`: milestones, the Preview 0 feature table (IDs refer to `docs/spec/FEATURES.md`), and what to test.
 - `docs/ARCHITECTURE.md`: foundation contracts (invariants, document model, edits/proposals, `ops` registry, `link` protocol); `deny.toml` is the supply-chain gate (`cargo deny check`).
