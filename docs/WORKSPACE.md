@@ -8,6 +8,7 @@ concern, exposes a narrow public API and depends only in the directions below.
 
 | Crate | Owns | May depend on | Status |
 |---|---|---|---|
+| `crates/kernel` (`ludwig-kernel`) | The own B-rep kernel (`docs/KERNEL.md`). Stage K0: numeric model and tolerances, affine types, rigid transforms, exact predicates, intervals, roots, closed-form line/plane/circle intersections, loop areas | `robust`, `libm` only. No workspace crate, no serde, no `unsafe`. Gains `ludwig-geometry` when it implements `KernelAdapter` (K2) | K0 built |
 | `crates/geometry` (`ludwig-geometry`) | Units, acceptance budgets, validated profiles (lines, arcs, persistent segment IDs), placement, map conversion, the `KernelAdapter` trait | `glam`, `robust` only. No native code, no serde, no engine | Built |
 | `crates/geometry-occt` (`ludwig-geometry-occt`) | The only place OCCT, C++ and `unsafe` exist: `cxx` bridge (`src/native.rs`, `cpp/`) behind the off-by-default `native` feature; without it `open()` returns `BackendUnavailable` | `ludwig-geometry`, `cxx` | Built, passes the fixture on OCCT 7.9.3 |
 | `crates/geometry-truck` (`ludwig-geometry-truck`) | Truck 0.6 adapter (candidate B), pure Rust, no `unsafe`; occurrences share their base solid; mass from a cached mesh | `ludwig-geometry`, Truck crates, `serde` | Built, fails the fixture (see its README) |
@@ -19,6 +20,8 @@ concern, exposes a narrow public API and depends only in the directions below.
 
 ## Rules
 
+- `kernel` sits below everything and depends on no workspace crate until it
+  becomes an adapter.
 - Dependencies point down: `geometry` → adapters (`geometry-occt`, `geometry-truck`) →
   `qualify`/`engine` → `preview`/`mcp` → `cli`. Only `cli` depends on `qualify`.
   Only adapter crates and backend selection in `cli` name a kernel (tests may

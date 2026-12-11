@@ -1,0 +1,121 @@
+use super::*;
+use crate::transform::Frame;
+use crate::vec::{Dir2, Vec3};
+
+const T: Tol = Tol::RESOLUTION;
+
+fn floor(z: f64) -> Plane {
+    Plane::new(Point3::new(0.0, 0.0, z), Dir3::Z)
+}
+
+#[test]
+fn line_meets_plane() {
+    let l = Line3::through(Point3::new(1.0, 2.0, 0.0), Point3::new(1.0, 2.0, 10.0)).unwrap();
+    assert_eq!(line_plane(&l, &floor(45.0), T), LinePlane::Point { t: 45.0, at: Point3::new(1.0, 2.0, 45.0) });
+    let flat = Line3 { origin: Point3::new(0.0, 0.0, 45.0), dir: Dir3::X };
+    assert_eq!(line_plane(&flat, &floor(45.0), T), LinePlane::Contained);
+    assert_eq!(line_plane(&flat, &floor(46.0), T), LinePlane::Parallel);
+    // A slope of 1e-12 meets 46 at 1e12 mm, outside model space.
+    let shallow = Line3 { origin: Point3::new(0.0, 0.0, 45.0), dir: Dir3::new(Vec3::new(1.0, 0.0, 1e-12)).unwrap() };
+    assert_eq!(line_plane(&shallow, &floor(46.0), T), LinePlane::Parallel);
+}
+
+#[test]
+fn segment_against_floor_plane() {
+    let p = floor(3000.0);
+    let (a, b) = (Point3::new(0.0, 0.0, 0.0), Point3::new(0.0, 0.0, 9000.0));
+    let SegmentPlane::Crossing { t, at } = segment_plane(a, b, &p, T) else { panic!() };
+    assert_eq!((t, at), (1.0 / 3.0, Point3::new(0.0, 0.0, 3000.0)));
+    assert_eq!(
+        segment_plane(a, Point3::new(0.0, 0.0, 3000.0), &p, T),
+        SegmentPlane::Touches { end: End::End, other: Side::Below }
+    );
+    assert_eq!(
+        segment_plane(Point3::new(0.0, 0.0, 3000.0), Point3::new(5.0, 0.0, 3000.0), &p, T),
+        SegmentPlane::Contained
+    );
+    assert_eq!(segment_plane(a, Point3::new(0.0, 0.0, 10.0), &p, T), SegmentPlane::Apart(Side::Below));
+}
+
+#[test]
+fn planes_meet_in_a_line() {
+    let wall = Plane::new(Point3::new(1200.0, 0.0, 0.0), Dir3::X);
+    let PlanePlane::Line(l) = plane_plane(&floor(45.0), &wall, T) else { panic!() };
+    assert_eq!(l.origin, Point3::new(1200.0, 0.0, 45.0));
+    assert_eq!(l.dir, Dir3::Y);
+    assert_eq!(plane_plane(&floor(45.0), &floor(45.0), T), PlanePlane::Coincident { same_facing: true });
+    assert_eq!(plane_plane(&floor(45.0), &floor(45.0).reversed(), T), PlanePlane::Coincident { same_facing: false });
+    assert_eq!(plane_plane(&floor(45.0), &floor(46.0), T), PlanePlane::Parallel);
+}
+
+#[test]
+fn three_planes_meet_in_a_corner() {
+    let x = Plane::new(Point3::new(1200.0, 0.0, 0.0), Dir3::X);
+    let y = Plane::new(Point3::new(0.0, 1450.0, 0.0), Dir3::Y);
+    assert_eq!(three_planes(&x, &y, &floor(90.0)), Some(Point3::new(1200.0, 1450.0, 90.0)));
+    assert_eq!(three_planes(&floor(0.0), &floor(90.0), &x), None);
+}
+
+#[test]
+fn skew_lines_nearest_points() {
+    let l1 = Line3 { origin: Point3::ORIGIN, dir: Dir3::X };
+    let l2 = Line3 { origin: Point3::new(5.0, -3.0, 7.0), dir: Dir3::Y };
+    assert_eq!(line_line_3d(&l1, &l2), LineLine3::Nearest { t1: 5.0, t2: 3.0, distance: 7.0 });
+    let l3 = Line3 { origin: Point3::new(0.0, 4.0, 3.0), dir: Dir3::X };
+    assert_eq!(line_line_3d(&l1, &l3), LineLine3::Parallel { distance: 5.0 });
+}
+
+#[test]
+fn lines_in_the_plane() {
+    let a = Line2 { origin: Point2::new(0.0, 0.0), dir: Dir2::X };
+    let b = Line2 { origin: Point2::new(600.0, -5.0), dir: Dir2::Y };
+    assert_eq!(line_line_2d(&a, &b, T), LineLine2::Point { t1: 600.0, t2: 5.0, at: Point2::new(600.0, 0.0) });
+    let c = Line2 { origin: Point2::new(-7.0, 0.0), dir: -Dir2::X };
+    assert_eq!(line_line_2d(&a, &c, T), LineLine2::Coincident);
+    let d = Line2 { origin: Point2::new(0.0, 1.0), dir: Dir2::X };
+    assert_eq!(line_line_2d(&a, &d, T), LineLine2::Parallel);
+}
+
+/// The fixture's arch: R1275 centred at (600, 325) meets the sides x = 0
+/// and x = 1200 at y = 1450 (1275² − 600² = 1125²).
+#[test]
+fn fixture_arch_meets_its_sides() {
+    let arch = Circle2 { center: Point2::new(600.0, 325.0), radius: 1275.0 };
+    let left = Line2 { origin: Point2::new(0.0, 0.0), dir: Dir2::Y };
+    assert_eq!(line_circle_2d(&left, &arch, T), Hits2::Two(Point2::new(0.0, -800.0), Point2::new(0.0, 1450.0)));
+    let crown = Line2 { origin: Point2::new(0.0, 1600.0), dir: Dir2::X };
+    assert_eq!(line_circle_2d(&crown, &arch, T), Hits2::Tangent(Point2::new(600.0, 1600.0)));
+    let above = Line2 { origin: Point2::new(0.0, 1600.1), dir: Dir2::X };
+    assert_eq!(line_circle_2d(&above, &arch, T), Hits2::None);
+}
+
+#[test]
+fn circles_in_the_plane() {
+    let a = Circle2 { center: Point2::new(0.0, 0.0), radius: 5.0 };
+    let b = Circle2 { center: Point2::new(8.0, 0.0), radius: 5.0 };
+    assert_eq!(circle_circle_2d(&a, &b, T), Hits2::Two(Point2::new(4.0, 3.0), Point2::new(4.0, -3.0)));
+    let touching = Circle2 { center: Point2::new(10.0, 0.0), radius: 5.0 };
+    assert_eq!(circle_circle_2d(&a, &touching, T), Hits2::Tangent(Point2::new(5.0, 0.0)));
+    let inside = Circle2 { center: Point2::new(2.0, 0.0), radius: 3.0 };
+    assert_eq!(circle_circle_2d(&a, &inside, T), Hits2::Tangent(Point2::new(5.0, 0.0)));
+    assert_eq!(circle_circle_2d(&a, &a, T), Hits2::Coincident);
+    let apart = Circle2 { center: Point2::new(20.0, 0.0), radius: 5.0 };
+    assert_eq!(circle_circle_2d(&a, &apart, T), Hits2::None);
+}
+
+#[test]
+fn horizontal_plane_cuts_a_vertical_circle() {
+    // A vertical R1275 circle in the fixture's profile plane, cut at y = 1450.
+    let f = Frame::new(Point3::new(600.0, 325.0, 0.0), Dir3::Z, Some(Dir3::X));
+    let circle = Circle3 { frame: f, radius: 1275.0 };
+    let cut = Plane::new(Point3::new(0.0, 1450.0, 0.0), Dir3::Y);
+    let PlaneCircle::Two { at: (p, q), angles } = plane_circle(&cut, &circle, T) else { panic!() };
+    assert!(angles.0 < angles.1);
+    assert!(p.distance(Point3::new(1200.0, 1450.0, 0.0)) < 1e-9, "{p:?}");
+    assert!(q.distance(Point3::new(0.0, 1450.0, 0.0)) < 1e-9, "{q:?}");
+    let crown = Plane::new(Point3::new(0.0, 1600.0, 0.0), Dir3::Y);
+    let PlaneCircle::Tangent { at, .. } = plane_circle(&crown, &circle, T) else { panic!() };
+    assert!(at.distance(Point3::new(600.0, 1600.0, 0.0)) < 1e-9);
+    assert_eq!(plane_circle(&floor(0.0), &circle, T), PlaneCircle::Contained);
+    assert_eq!(plane_circle(&floor(1.0), &circle, T), PlaneCircle::None);
+}

@@ -1,0 +1,4 @@
+# Test binaries for WASI run under Node (tools/wasi-run.mjs), so the kernel's
+# determinism canary is checked on wasm: `cargo test --target wasm32-wasip1 -p ludwig-kernel`.
+[target.wasm32-wasip1]
+runner = "tools/wasi-run.mjs"

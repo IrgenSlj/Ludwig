@@ -49,6 +49,29 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ## Accepted
 
+### Kernel numeric model (2026-12-11)
+
+- **Decision:** the own kernel (`crates/kernel`) works in mm, `f64`, inside a
+  model space of ±10 km around the local origin, with a resolution of
+  1e-6 mm and a tolerance per entity (no global epsilon). Unbounded
+  primitives are parallel when they do not meet inside model space, so no
+  angular epsilon exists. Decisions on stored points use exact
+  adaptive-precision predicates; decisions on constructed points compare a
+  distance with the joined tolerance of the entities. Transcendentals come
+  from one pure-Rust implementation, and angles in degrees are reduced
+  exactly, so right angles are exact and every target gives the same bits.
+  Details: `docs/KERNEL.md`, "Numeric model".
+- **Evidence:** at 10 km one ulp is 1.9e-9 mm, so the resolution is more
+  than 500 ulps above rounding. `crates/kernel/tests/determinism.rs` pins
+  the bits of results through sin, cos, atan2 and acos; they are equal on
+  aarch64-apple-darwin and wasm32-wasip1, debug and release. The fixture's
+  outer area and arch intersections come out of K0 to 1e-6 mm² and exactly.
+- **Rejected:** a global epsilon (fails at both small and large scales);
+  platform math libraries (differ in the last place between systems);
+  a shared vector library (no point/vector distinction, platform `hypot`).
+- **Reverses if:** a project needs more than ±10 km in one model; that is a
+  second model with its own map conversion, not a larger extent.
+
 ### Topology references are generative names (2026-12-09)
 
 - **Decision:** selections, measurements and dimensions refer to a face by

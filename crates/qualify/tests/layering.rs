@@ -4,6 +4,7 @@ use std::path::Path;
 
 /// Each workspace crate and the workspace crates it may depend on.
 const ALLOWED: &[(&str, &[&str])] = &[
+    ("kernel", &[]),
     ("geometry", &[]),
     ("geometry-occt", &["ludwig-geometry"]),
     ("geometry-truck", &["ludwig-geometry"]),

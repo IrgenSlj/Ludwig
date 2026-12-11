@@ -59,6 +59,42 @@ Body ─► Shell* ─► Face ─► Loop* ─► Coedge ─► Edge ─► Ver
   that labels given to geometry come back out of later operations.
 - **Units:** millimetres, `f64`.
 
+## Numeric model (K0, built)
+
+Code: `crates/kernel` (`ludwig-kernel`). Decision record: DECISIONS,
+"Kernel numeric model".
+
+- **Units and space.** Millimetres in `f64`. Model space is ±10 km
+  (`tol::EXTENT`) around the local origin; site coordinates enter only
+  through the map conversion. Resolution 1e-6 mm (`tol::RESOLUTION`), more
+  than 500 ulps above rounding anywhere in model space.
+- **Tolerance per entity.** `Tol` lies in [1e-6, 1] mm. A decision between
+  two entities uses the sum of their tolerances: the regions where each may
+  truly lie touch.
+- **Decide, then construct.** Every intersection first classifies (apart,
+  touching, crossing, coincident) by comparing a distance with the
+  tolerance, then constructs the point or line in floating point.
+  Classification of stored input points uses exact predicates instead.
+- **No angular epsilon.** Two unbounded lines or planes are parallel when
+  they do not meet inside model space, and coincident when they stay within
+  the tolerance across all of it. A segment against a plane is decided by
+  the sides of its two ends, because signed distance is affine along it.
+- **Exact predicates.** Orientation in 2D and 3D, in-circle and in-sphere
+  signs by adaptive-precision arithmetic (Shewchuk 1997): exact for any
+  finite input.
+- **Determinism.** Basic operations and square roots are correctly rounded.
+  Transcendentals come from one pure-Rust implementation on every target.
+  Angles given in degrees are reduced exactly, so multiples of 90° are exact
+  and 30°, 45° and 60° are correctly rounded. `tests/determinism.rs` pins
+  the bits; `cargo test --target wasm32-wasip1 -p ludwig-kernel` checks them
+  on wasm.
+- **Affine types.** Points and vectors are distinct types; directions are
+  unit vectors; frames are right-handed and orthonormal; transforms are
+  rigid motions with optional mirror (no scale or shear reaches the kernel).
+- **Accurate sums.** Areas are summed relative to the first vertex with
+  compensation; `θ − sin θ` for shallow arcs uses a series. Loop areas of
+  lines and arcs are closed-form (Green's theorem).
+
 ## Operations and queries by stage
 
 Each stage is shipped as a `KernelAdapter` that must pass the fixture before
@@ -66,7 +102,7 @@ the engine uses it. Each row says which process stage needs it.
 
 | Stage | Capability | Process need |
 |---|---|---|
-| **K0 math** | Vectors and transforms; exact orientation and in-circle predicates; interval bounds; root finding; plane, line and circle intersection in closed form | everything |
+| **K0 math** (built) | Vectors and transforms; exact orientation and in-circle predicates; interval bounds; root finding; plane, line and circle intersection in closed form; areas of line and arc loops | everything |
 | **K1 topology** | Half-edge body; Euler operators (make or kill vertex, edge, face, loop); the validity checker; mass properties of a polyhedral body | everything |
 | **K2 prismatic** | Extrude a polygon with holes; box. Booleans on planar bodies: union, cut, common, split by plane. Exact planar section → loops and areas. Point-in-solid. Bounding box. Area by face filter (orientation, tag). Tessellation of planar faces | massing options, envelope intersection (zoning), floors by slicing, floor and facade areas, volumes; walls, slabs, openings |
 | **K3 round** | Cylinders and arcs in profiles; plane–cylinder booleans and sections (lines, circles, ellipses); tessellation by chord tolerance | round columns, curved walls, pipes, rounded corners |
