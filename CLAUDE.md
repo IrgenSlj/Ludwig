@@ -6,9 +6,9 @@ Ludwig is a 2D/3D precision modelling application: a native Rust engine that own
 
 ## Ground rules (from AGENTS.md and README)
 
-- Refer to the project owner by role title. Their personal name or handle goes only in copyright/license notices, including in the ignored `research/` directory.
+- Refer to the project owner by role title. Their personal name or handle goes only in copyright/license notices, including in the ignored `lab/research/` directory.
 - Read `docs/WORKSPACE.md` first. It maps each crate's ownership and the allowed dependency edges. Work inside one crate's contract where possible.
-- Code, specs and tracked docs name no external product or upstream source; write original code against the described engineering. Vendor comparisons, timings and drafts go in the git-ignored `research/` (indexed by `research/INDEX.md`). Reproducible decisions go in `docs/DECISIONS.md`.
+- Code, specs and tracked docs name no external product or upstream source; write original code against the described engineering. Vendor comparisons, timings and drafts go in the git-ignored `lab/research/` (indexed by `lab/research/INDEX.md`). The ignored `lab/` also holds read-only reference sources and kernel notes (`lab/README.md`: its provenance rule is binding: read, write a note in our words, implement from the note, never translate). Reproducible decisions go in `docs/DECISIONS.md`.
 
 ## Commands
 

@@ -47,4 +47,4 @@ under Preview 0.
 ## Local research
 
 Machine-specific results, vendor comparisons and drafts go in the ignored
-`research/` directory, e.g. `research/modeling-kernel/<candidate>/<date>/`.
+`lab/research/` directory, e.g. `lab/research/modeling-kernel/<candidate>/<date>/`.

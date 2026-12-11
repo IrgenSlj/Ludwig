@@ -81,7 +81,7 @@ Rules:
 - The machine-readable JSON and the markdown must stay identical; change the pair
   together and record why.
 - Run results are machine-specific and stay untracked in
-  `research/modeling-kernel/<candidate>/<date>/`; only the decision and its
+  `lab/research/modeling-kernel/<candidate>/<date>/`; only the decision and its
   acceptance criteria are committed.
 
 ## 3. Test strategy
@@ -130,7 +130,7 @@ Rules:
   exists on the reference laptop.
 - Reference budgets come from the fastest reproducible run of the selected
   candidate.
-- Machine-specific measurements stay in the ignored `research/` directory.
+- Machine-specific measurements stay in the ignored `lab/research/` directory.
 
 ## 5. Roadmap
 

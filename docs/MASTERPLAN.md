@@ -7,7 +7,7 @@ engineering). The contracts every module builds on (document model, edits and
 proposals, the command registry, the session protocol) are in
 [ARCHITECTURE.md](ARCHITECTURE.md). Decisions marked **Proposed** become entries in
 [DECISIONS.md](DECISIONS.md) once their spike passes. The evidence and
-comparisons behind them are in the local `research/masterplan/`.
+comparisons behind them are in the local `lab/research/masterplan/`.
 
 ## 1. Three modes, one engine
 
@@ -165,18 +165,34 @@ stale result is dropped.
 Each entry gives the reason, the evidence summary, the spike that confirms it
 and what would reverse it.
 
-**P1. Kernel: OCCT stays, as the one non-Rust component.**
-- **Reason:** it is the only candidate with exact booleans, exact sections,
-  AP242 and exact hidden-line projection. The last of these is what the
-  drawing sets need.
-- **Evidence:** it passed the fixture 139/139. Truck failed the fixture. The
-  main pure-Rust kernel effort was shut down in 2026 after six years.
-- **Consequences:** move to OCCT 8.0.x. Link it as a replaceable shared library
-  (LGPL-2.1 with the OCCT exception; a hosted service has no source
-  obligation). Run any newer Rust kernel through the qualification harness
-  instead of trusting its README.
-- **Reverses if:** a Rust kernel passes the fixture, including exact sections,
-  AP242 export and hidden-line projection.
+**P1. Kernel: our own Rust kernel is the product kernel; OCCT is the oracle
+and the stopgap.**
+- **Reason:** the kernel is the core of a precision tool. Owning it gives
+  the web build, determinism, provenance that feeds generative names, and
+  features no general kernel offers (building elements, drawings from
+  sections). OCCT is 3.1 M lines, and Ludwig needs an estimated 5–10 % of the
+  relevant parts.
+- **Evidence:** OCCT passed the fixture 139/139 and Truck failed it. A
+  single-author Rust kernel built with agents reached analytic booleans,
+  fillets and STEP in about three months (unverified until it runs our
+  fixture). The main earlier pure-Rust effort was shut down after six years,
+  so scope discipline is the risk.
+- **Consequences:** a `kernel` crate is built in stages K0–K5:
+  1. math and predicates;
+  2. half-edge topology with a checker;
+  3. extrude, planar booleans and sections, then cylinders;
+  4. hidden-line drawings and tessellation;
+  5. constant-radius fillets and offsets;
+  6. STEP write.
+
+  Each stage is a second `KernelAdapter` that must match OCCT on the same
+  fixture before the engine uses it. OCCT stays an optional backend and the
+  test oracle. It is never extended with features our kernel cannot plan
+  for. It is clean room by rule: reference code is read, never translated
+  (DECISIONS, "Kernel provenance").
+- **Reverses if:** a stage overruns its budget twice. Then we fall back to
+  OCCT for that stage, or adopt a permissive Rust kernel that passes the
+  fixture.
 
 **P2. UI: egui + eframe + wgpu, on native and web from one codebase.**
 - **Evidence:** a shipped open-source viewer uses this exact stack on desktop
@@ -222,7 +238,7 @@ and what would reverse it.
   modelling, push-pull), never by merging traditions into one map.
 - **Default preset:** command-line first, because it carries the most
   muscle memory and suits the input bar.
-- **Starter set:** about 40 commands, listed in `research/masterplan/commands-ux.md`.
+- **Starter set:** about 40 commands, listed in `lab/research/masterplan/commands-ux.md`.
 
 **P5. Agent interface: a few coarse tools, with a command batch at the centre.**
 - **Tools:**
@@ -282,23 +298,6 @@ and what would reverse it.
 - **Why:** exact solids cover the first products.
 - **When needed:** benchmark against the leading open-source mesh boolean
   library (Apache-2.0) before writing our own on the `robust` predicates.
-
-**P9. A Rust kernel for flat-and-cylindrical solids, beside OCCT, later.**
-- **Why:** most building geometry is planar faces plus cylinders: walls,
-  slabs, openings, extrusions. A Rust kernel for that subset would run in the
-  browser, build without C++, and allow one kernel per worker cheaply.
-- **Shape:** a second `KernelAdapter`. The kernel is chosen **per part**:
-  a part whose features stay within the subset may use it, and any other part
-  goes to OCCT. Face names are generative and do not depend on the kernel.
-- **Clean room:** written from textbooks and papers on boundary
-  representation, exact predicates and hidden-line removal. No OCCT source
-  is read for it. OCCT is used only as a black-box oracle in tests.
-- **Trigger:** the web build (build step 6), or OCCT costs that are measured
-  first. Then a two-week spike: extrude, cut, section and hidden-line on the
-  fixture's parts, with the same oracle values. Any newer Rust kernel goes
-  through the same harness at the same time.
-- **Not in scope ever:** general curved-surface booleans, fillets and STEP
-  import. These stay with OCCT.
 
 ## 5. Spec scope
 

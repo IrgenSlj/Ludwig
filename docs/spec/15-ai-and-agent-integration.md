@@ -212,7 +212,7 @@ AI behaviour is measured like geometry is measured.
   break the "same edit through UI and agent is identical" invariant
   ([07](07-document-commands-undo.md) C-13).
 - Runs are recorded with model id, prompt version, schema version and results;
-  machine-specific runs stay in the ignored `research/` directory, only summaries
+  machine-specific runs stay in the ignored `lab/research/` directory, only summaries
   are committed.
 
 ## 11. Failure and repair

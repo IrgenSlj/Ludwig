@@ -262,7 +262,7 @@ UI thread ──link──► engine thread (Session, single writer) ──► w
 - Channels are `std::sync::mpsc`, with one inbox enum per receiving thread.
   There is no global message bus; inside a thread, calls are direct.
 - The web build has no kernel in the browser. It holds the replica and talks
-  to an engine over WebSocket, until a Rust kernel can run there (MASTERPLAN P9).
+  to an engine over WebSocket, until a Rust kernel can run there (MASTERPLAN P1).
 
 ## Workspace rules
 

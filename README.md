@@ -31,7 +31,7 @@ root to verify the scaffold.
 The specification is written from first principles and names no external product or
 upstream source: an implementer writes original code against the described
 engineering. Keep technology comparisons and working research in the ignored local
-`research/` directory; put reproducible decisions and acceptance criteria in the
+`lab/research/` directory; put reproducible decisions and acceptance criteria in the
 tracked docs.
 
 See [LICENSE](LICENSE) and [NOTICE](NOTICE) for distribution terms.

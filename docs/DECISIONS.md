@@ -3,7 +3,20 @@
 One entry per irreversible choice: what was decided, the evidence, what was
 rejected, and what would reverse it. Reproducible detail and acceptance
 criteria live here; machine-specific measurements stay in the ignored
-`research/` directory.
+`lab/research/` directory.
+
+## Accepted: kernel provenance
+
+- **Rule:** reference kernels may be read to understand algorithms, data
+  models and failure modes. Each is summarised in our own words in the
+  ignored `lab/kernel/`, citing the paper or book. Code is written from that
+  note and the paper: never with a source file open, never by line-by-line
+  translation, and with no code, comments or identifiers carried over.
+- **Why:** code translated from a copyleft source is a derived work, and
+  only ideas and algorithms are free to reuse. The rule also forces
+  understanding over transcription.
+- **Oracles:** other kernels run only as black-box test oracles that compare
+  exact numbers on shared fixtures.
 
 ## Open: modeling kernel
 
@@ -44,7 +57,7 @@ criteria live here; machine-specific measurements stay in the ignored
   production systems treat entity IDs as transient. `crates/cli/tests/engine_occt.rs`
   `generative_names_survive_edits`: all 10 faces and 24 edges of the fixture
   get unique names, which follow the faces through a width edit, an opening
-  edit and undo. Notes: `research/picking-and-naming/`.
+  edit and undo. Notes: `lab/research/picking-and-naming/`.
 - **Rejected for now:** kernel history (OCCT `BRepTools_History`, FreeCAD 1.0's
   approach), because it is OCCT-only behind the trait and not needed while
   every face has a closed-form carrier.
