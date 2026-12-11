@@ -1,0 +1,56 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Ludwig is a 2D/3D precision modelling application: a native Rust engine that owns document state, with a browser client (and later desktop shell and MCP) as command clients. Current state and next steps are in the **Status** paragraph of `PLAN.md`; read it before starting work.
+
+## Ground rules (from AGENTS.md and README)
+
+- Refer to the project owner by role title. Their personal name or handle goes only in copyright/license notices, including in the ignored `research/` directory.
+- Read `docs/WORKSPACE.md` first. It maps each crate's ownership and the allowed dependency edges. Work inside one crate's contract where possible.
+- Code, specs and tracked docs name no external product or upstream source; write original code against the described engineering. Vendor comparisons, timings and drafts go in the git-ignored `research/` (indexed by `research/INDEX.md`). Reproducible decisions go in `docs/DECISIONS.md`.
+
+## Commands
+
+Rust 1.95.0, edition 2024. The devcontainer sets `RUSTFLAGS="-D warnings"`, and every crate must pass on its own with it.
+
+```bash
+cargo test --workspace --locked
+RUSTFLAGS="-D warnings" cargo test -p ludwig-engine          # one crate, as CI-equivalent
+cargo test -p ludwig-engine <test_name_substring>            # one test
+cargo test -p ludwig-qualify --test layering                 # one integration test file
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all --check                                      # root rustfmt.toml, max_width 120
+```
+
+OCCT is the native backend. It is off by default, so the Rust-only build needs no native package. It needs `brew install opencascade` (7.9.3); `crates/geometry-occt/build.rs` finds it via `OCCT_PREFIX` or the Homebrew prefix.
+
+```bash
+cargo test -p ludwig-cli --features occt                     # crates/cli/tests/engine_occt.rs (exact fixture volumes/sections)
+cargo run -p ludwig-cli --features occt -- qualify [--out report.json] [--timeout 600]
+cargo run --release -p ludwig-cli -- qualify --backend truck
+cargo run -p ludwig-cli --features occt -- serve [DOC.json] [--port N] [--backend occt|truck]
+```
+
+`qualify` prints a `ludwig.report/1` JSON report and exits with 0 pass, 1 checks failed or timed out, 2 fixture/usage error, or 3 backend unavailable (built without `--features occt`). `serve` prints a loopback URL with a session token. `apps/web/index.html` is embedded at build time, so rebuild after editing it.
+
+## Architecture
+
+Dependencies point one way, `geometry` → kernel adapters (`geometry-occt`, `geometry-truck`) → `engine`/`qualify` → `preview`/`mcp` → `cli`. `crates/qualify/tests/layering.rs` enforces the table in `docs/WORKSPACE.md`, so adding a crate or dependency edge means updating both.
+
+- **Kernel seam**: `ludwig_geometry::kernel::KernelAdapter` is the only interface to a kernel. Kernel handles, C++ types and arena indices never cross a crate boundary or reach a file; callers hold `ShapeKey`s and persistent IDs. All `unsafe`/C++ lives in `crates/geometry-occt` (`src/native.rs` + `cpp/bridge.*`, a `cxx` bridge behind the `native` feature). Only adapter crates and `cli` backend selection name a kernel. Tests may use Truck as a dev-dependency.
+- **Engine** (`crates/engine`): `model` is persisted intent, `command` is the only way to change it, and `session::Session` is the single writer. It validates commands before any kernel call, supports dry runs, keeps revisions with stale-base rejection, and records undo/redo as new revisions. It also caches per-part builds and produces display meshes. `persist` handles atomic save/reopen of `ludwig.document/1`, `section` does exact cuts, and `naming` gives generative face/edge names that survive edits (see DECISIONS "Topology references are generative names").
+- **Representations**: exact B-rep is the only authority for measurement and export. Meshes and GPU buffers are derived and never persisted.
+- **Preview** (`crates/preview`): `tiny_http` loopback server with token and Host checks, serving a JSON API over one `Session`. The client (`apps/web/index.html`) is one hand-written WebGL2 file with no build step or third-party code. It holds only view state and changes the document only through `/api/command`, `/api/undo` and `/api/redo`. Section loops and dimensions come from `GET /api/section` (the kernel's exact cut).
+- **Qualification** (`crates/qualify`): a kernel-neutral runner drives an adapter through `fixtures/modeling/frame-detail.json` (`ludwig.fixture/1`, oracle values in the fixture) and emits the report. OCCT passes. Truck fails documented checks (see `crates/geometry-truck/README.md`), and `crates/qualify/tests/truck.rs` pins those findings.
+- UI, MCP and the future AI client must all go through the same command dispatcher. The AI seam never gains an edit the UI lacks (`docs/spec/12`, `docs/spec/15`).
+
+Keep source files under ~600 lines and split by concern before they grow past that. A crate's public items are its contract: change them deliberately and update `docs/WORKSPACE.md`.
+
+## Docs map
+
+- `docs/MASTERPLAN.md`: three modes (Assist, Pro, Studio) over one engine, planned modules (`ops`, `link`, `render`, `shell`, `agent`, `produce`), flows, proposed decisions P1–P8, build order, which spec docs are active.
+- `PLAN.md`: milestones, the Preview 0 feature table (IDs refer to `docs/spec/FEATURES.md`), and what to test.
+- `docs/ARCHITECTURE.md`: boundaries and the editing contract (command → preview → commit; failed ops leave the last revision intact).
+- `docs/spec/`: implementation-ready engineering spec, documents 01–16.
+- `docs/DECISIONS.md`: open questions and accepted decisions.
