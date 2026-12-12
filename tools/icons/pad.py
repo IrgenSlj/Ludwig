@@ -179,6 +179,19 @@ DRAWN = {
         f'<path d="M16.4 17 18 21.5M3 21.5C8 23.6 16 23.6 21 21.5"{ACT}/>',
         BLUE,
     ),
+    # Round glasses: two rims on an arched bridge; a rim draws its circle.
+    "glasses": (
+        '<circle cx="6.1" cy="14" r="4.7"/>' f'<circle cx="17.9" cy="14" r="4.7"{ACT}/>'
+        '<path d="M10.6 12.4Q12 10.9 13.4 12.4"/>',
+        BLUE,
+    ),
+    # A cocktail glass from above: the rim that draws, the drink, an olive on a pick leaning out over the rim.
+    "cocktail": (
+        f'<circle cx="12" cy="12" r="9.6"{ACT}/><path d="M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0Z" fill="wash" data-only="fill"/>'
+        '<path d="M14.6 15.2 4.8 4"/><circle cx="4.2" cy="3.3" r="1"/>'
+        '<ellipse cx="13.8" cy="14.3" rx="2.8" ry="2.2" fill="currentColor"/>',
+        BLUE,
+    ),
     # The layers: sheets of paper lying one over the other, the top one lit.
     "layers": (
         '<path d="M3 16l9 5 9-5"/><path d="M3 12l9 5 9-5"/>' f'<path d="M12 3 21 8 12 13 3 8Z" fill="wash"{ACT}/>',
@@ -260,7 +273,7 @@ SHARED = {
 TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker"]
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension"]
-TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "compass"]
+TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
 
 
 def prepare(svg, act, fill, colour):

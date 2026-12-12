@@ -1,11 +1,12 @@
 //! Instruments as data: each [`Form`] is one instrument in its own mm, x along its drawing edge from its zero, y a
 //! quarter turn counter-clockwise. Sizes follow common drafting stock, each under the width of a small laptop's
 //! screen at true size (D12): a 200 mm scale rule, a 200 mm 45° square, a 250 mm 30/60° square, a drafting head
-//! with 200 and 150 mm rules, a 150 mm protractor and a shape template.
+//! with 200 and 150 mm rules, a 150 mm protractor and a shape template. The glasses and the cocktail glass are in
+//! [`super::glass`].
 
 use super::Kind;
 use super::edge::Edge;
-use super::template;
+use super::{glass, template};
 use crate::paint::Rgba;
 use crate::{Dir2, Point2};
 use ludwig_math::angle;
@@ -57,6 +58,15 @@ pub struct Label {
     pub text: String,
 }
 
+/// A round lens: what lies beneath it is shown `power` times larger about its centre, under its `tint`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lens {
+    pub c: Point2,
+    pub r: f64,
+    pub power: f64,
+    pub tint: Rgba,
+}
+
 pub const STEEL: Rgba = Rgba(0x9aa3_abff);
 pub const BRASS: Rgba = Rgba(0xb08d_57ff);
 
@@ -68,6 +78,8 @@ pub struct Form {
     /// Acrylic pieces, each its rings filled even-odd (an outline and its windows).
     pub pieces: Vec<Vec<Vec<Point2>>>,
     pub metal: Vec<Metal>,
+    /// Lenses, drawn first: what lies beneath shows through them enlarged.
+    pub lenses: Vec<Lens>,
     /// What a stroke can be held to.
     pub edges: Vec<Edge>,
     pub scales: Vec<Scale>,
@@ -90,7 +102,7 @@ const BAND: f64 = 32.0;
 /// A rule's width.
 const WIDTH: f64 = 32.0;
 
-fn v(x: f64, y: f64) -> Point2 {
+pub(super) fn v(x: f64, y: f64) -> Point2 {
     Point2::new(x, y)
 }
 
@@ -122,6 +134,8 @@ impl Form {
             Kind::Head => head(),
             Kind::Protractor => protractor(super::size::DIAMETER / 2.0 * size),
             Kind::Template => template::form(size),
+            Kind::Glasses => glass::glasses(),
+            Kind::Cocktail => glass::cocktail(),
         };
         f.size = size;
         f
@@ -136,12 +150,13 @@ impl Form {
     }
 }
 
-fn bare(kind: Kind, sizing: Sizing, grip: (Point2, f64), pivot: Point2) -> Form {
+pub(super) fn bare(kind: Kind, sizing: Sizing, grip: (Point2, f64), pivot: Point2) -> Form {
     Form {
         kind,
         sizing,
         pieces: Vec::new(),
         metal: Vec::new(),
+        lenses: Vec::new(),
         edges: Vec::new(),
         scales: Vec::new(),
         dials: Vec::new(),
@@ -245,7 +260,8 @@ mod tests {
             let f = Form::of(kind);
             let (lo, hi) = f.bounds();
             assert!(lo.x <= f.pivot.x && f.pivot.x <= hi.x && lo.y <= f.pivot.y && f.pivot.y <= hi.y, "{kind:?}");
-            assert!(!f.edges.is_empty() && !f.pieces.is_empty(), "{kind:?}");
+            let solid = !f.pieces.is_empty() || !f.metal.is_empty();
+            assert!(!f.edges.is_empty() && solid, "{kind:?}");
         }
     }
 }

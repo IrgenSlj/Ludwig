@@ -99,6 +99,26 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ## Accepted
 
+### Round glasses and a cocktail glass: lenses drawn again, not copied (D10, D11, 2026-12-13)
+
+Two pad instruments of character lie on the desk beside the drafting set, each one fixed size and true on the glass.
+The round glasses have black rims 5 mm thick round 46 mm lenses, an arched bridge (their grip) and hinges with steel
+rivets; each rim's outer edge holds a stroke to its circle. The cocktail glass is seen from above, 110 mm across the
+rim: a clear rim round the drink, and an olive with a pimento on a steel pick leaning out over the rim (the olive is
+its grip); the rim's outer edge holds a stroke to its circle. A lens is data in the instrument's form (`Lens`: centre,
+radius, power, tint) and a part of its own on the wire (`Geom::Lens`, kind 7); the glasses' lenses enlarge 1.6 times,
+the drink 1.1 times under a straw tint. The painter fills a lens by drawing again what lies beneath it (the desk,
+every layer and the instruments below) through the view scaled by the power about the lens's centre, clipped to the
+lens, then lays the tint, a darker rim and a glint lit from the screen's top left, as the shadows are. A press on a
+lens takes the instrument, as on its body.
+
+- **Rejected:** copying the screen's pixels into the lens and scaling them (blurred at 1.6 times, and it would show
+  the instruments above it too); a lens you draw through (the pen would land where the sheet is, not where the lens
+  shows it); a moving liquid (a frame loop for a picture); the architects' names in the UI (open).
+- **Would reverse it:** the redraw costing frames on a full sheet (the cull to the lens's box keeps it to what it
+  shows); the owner wanting to draw through the lens.
+- **Size:** 155,000 B gzip, up 2.3 KB.
+
 ### Measure is a plain dimension in the pad (G4, 2026-12-12)
 
 The pad's measure became a dimension, an item that stays: a drag lays a dimension line between its two points, with

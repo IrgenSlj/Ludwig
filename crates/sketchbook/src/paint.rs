@@ -75,6 +75,9 @@ pub enum Geom {
     /// Lines of text. `frame` is the first line's top left, then that point moved one em along the line and one
     /// em down the page, all placed: the painter sets text at size 1 in that frame. `corners` bound it.
     Text { frame: [Point2; 3], corners: [Point2; 4], text: String },
+    /// A round lens of radius `r` about `c`: the painter shows what lies beneath it `power` times larger, under
+    /// the part's colour as a tint.
+    Lens { c: Point2, r: f64, power: f64 },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -105,6 +108,7 @@ impl Part {
             Geom::Rings(rings) => Box::new(rings.iter().flatten().copied()),
             Geom::Lines { segs, .. } => Box::new(segs.iter().flatten().copied()),
             Geom::Text { frame, corners, .. } => Box::new(frame.iter().chain(corners).copied()),
+            Geom::Lens { c, r, .. } => Box::new([*c - Vec2::new(*r, *r), *c + Vec2::new(*r, *r)].into_iter()),
         }
     }
 
@@ -123,6 +127,7 @@ impl Part {
             Geom::Text { frame, corners, text } => {
                 Geom::Text { frame: frame.map(|p| f(&p)), corners: corners.map(|p| f(&p)), text: text.clone() }
             }
+            Geom::Lens { c, r, power } => Geom::Lens { c: f(c), r: *r, power: *power },
         };
         Part { geom, colour: self.colour }
     }

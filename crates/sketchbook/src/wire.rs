@@ -22,7 +22,8 @@
 //! y: f32`. Kinds: 1 ink (one run, non-zero fill), 2 rings (one run per ring, even-odd fill together), 3 lines (one
 //! run per segment, stroked at `width`), 4 dots (one run, radius `width`), 5 frame (one closed run, thin dashed
 //! stroke), 6 text (a run of three points framing the text, see [`Geom::Text`], a run of its four corners, then
-//! `bytes` and that many bytes of UTF-8, padded with zeros to a whole word).
+//! `bytes` and that many bytes of UTF-8, padded with zeros to a whole word), 7 lens (one run of its centre and a
+//! point on its rim, `width` its power, the colour its tint).
 //!
 //! A layer's `flags` are 1 trace, 2 dark paper, 4 casts a shadow; `tone` is its paper as `0xRRGGBBAA` (alpha: how
 //! opaque it lies); `opacity` is the whole sheet's over what lies below, paper and ink together; `shift` moves the
@@ -47,7 +48,7 @@ use crate::paint::{Geom, Part};
 use crate::scene::Delta;
 use crate::taps::Pointer;
 use crate::within::Within;
-use crate::{Dir2, Point2};
+use crate::{Dir2, Point2, Vec2};
 
 pub const TAG_UPSERT: u32 = 1;
 pub const TAG_REMOVE: u32 = 2;
@@ -118,6 +119,7 @@ impl<'a> Writer<'a> {
                 Geom::Dots { r, .. } => (4, *r),
                 Geom::Frame(_) => (5, 0.0),
                 Geom::Text { .. } => (6, 0.0),
+                Geom::Lens { power, .. } => (7, *power),
             };
             self.u32(kind);
             self.u32(part.colour.0);
@@ -126,6 +128,10 @@ impl<'a> Writer<'a> {
                 Geom::Ink(p) | Geom::Frame(p) | Geom::Dots { at: p, .. } => {
                     self.u32(1);
                     self.run(o, p.iter().copied());
+                }
+                Geom::Lens { c, r, .. } => {
+                    self.u32(1);
+                    self.run(o, [*c, *c + Vec2::new(*r, 0.0)].into_iter());
                 }
                 Geom::Rings(rings) => {
                     self.len(rings.len());

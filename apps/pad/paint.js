@@ -2,7 +2,8 @@
 // drafting instruments lying on top. Paths are built once per item version, in sheet units relative to the item's
 // origin; panning and zooming only change the transform. Items outside the screen are skipped by their bounds. A
 // layer shown less than opaque is drawn whole on a second canvas and laid on at its opacity, so paper and ink fade
-// together; a layer's shift (its paper dragged by edit paper) moves its whole drawing without resending it.
+// together; a layer's shift (its paper dragged by edit paper) moves its whole drawing without resending it. A lens on
+// an instrument shows what lies beneath it drawn again, enlarged about its centre and clipped to it (`through`).
 
 import { decode } from './scene.js';
 import { DESK, Grounds } from './ground.js';
@@ -21,6 +22,7 @@ export class Painter {
     this.layers = [];
     this.draft = null;
     this.instruments = new Instruments(this.g);
+    this.instruments.through = (cx, cy, r, power, below) => this.through(cx, cy, r, power, below);
     this.m = [1, 0, 0, -1, 0, 0];
     this.dpr = 1;
     this.dirty = true;
@@ -76,13 +78,12 @@ export class Painter {
     this.dirty = true;
   }
 
-  /** The screen in sheet units, as an axis-aligned box. */
-  visible() {
-    const [a, b, c, d, e, f] = this.m;
+  /** A screen box (CSS px, the whole screen by default) seen through view `m`, in sheet units, axis-aligned. */
+  visible(m, [x0, y0, x1, y1] = [0, 0, this.canvas.width / this.dpr, this.canvas.height / this.dpr]) {
+    const [a, b, c, d, e, f] = m;
     const det = a * d - b * c;
-    const w = this.canvas.width / this.dpr, h = this.canvas.height / this.dpr;
     const box = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const [sx, sy] of [[0, 0], [w, 0], [0, h], [w, h]]) {
+    for (const [sx, sy] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) {
       const x = (d * (sx - e) - c * (sy - f)) / det, y = (-b * (sx - e) + a * (sy - f)) / det;
       box[0] = Math.min(box[0], x), box[1] = Math.min(box[1], y);
       box[2] = Math.max(box[2], x), box[3] = Math.max(box[3], y);
@@ -98,8 +99,14 @@ export class Painter {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = DESK;
     g.fillRect(0, 0, canvas.width, canvas.height);
-    const see = this.visible();
-    const px = 1 / Math.hypot(this.m[0], this.m[1]); // one CSS px in sheet units
+    this.sheets(this.m, this.visible(this.m));
+    this.instruments.frame(this.m, this.dpr);
+  }
+
+  /** Every layer seen through view `m`, skipping what lies outside `see` (sheet units). */
+  sheets(m, see) {
+    const { g, canvas } = this;
+    const px = 1 / Math.hypot(m[0], m[1]); // one CSS px in sheet units
     for (const layer of this.layers) {
       const faded = layer.opacity < 1;
       const lg = faded ? this.og : g;
@@ -107,7 +114,7 @@ export class Painter {
         lg.setTransform(1, 0, 0, 1, 0, 0);
         lg.clearRect(0, 0, canvas.width, canvas.height);
       }
-      this.layer(lg, layer, see, px);
+      this.layer(lg, layer, m, see, px);
       if (faded) {
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.globalAlpha = layer.opacity;
@@ -115,14 +122,30 @@ export class Painter {
         g.globalAlpha = 1;
       }
     }
-    this.instruments.frame(this.m, this.dpr);
   }
 
-  /** One layer on `g`: its paper, its items, the tape over them and the draft, moved by the layer's shift. */
-  layer(g, layer, see, px) {
-    const [sx, sy] = layer.shift;
+  /**
+   * What lies beneath a lens of radius `r` CSS px about (cx, cy), `power` times larger: the desk, the sheets and the
+   * instruments below it (the first `below`), drawn again through the view scaled about the lens's centre. The
+   * caller has clipped to the lens.
+   */
+  through(cx, cy, r, power, below) {
+    const { g, dpr } = this;
     const [a, b, c, d, e, f] = this.m;
-    const m = sx || sy ? [a, b, c, d, e + a * sx + c * sy, f + b * sx + d * sy] : this.m;
+    const m = [a * power, b * power, c * power, d * power, cx + (e - cx) * power, cy + (f - cy) * power];
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = DESK;
+    g.fillRect(dpr * (cx - r), dpr * (cy - r), 2 * dpr * r, 2 * dpr * r);
+    this.sheets(m, this.visible(m, [cx - r, cy - r, cx + r, cy + r]));
+    this.instruments.frame(m, dpr, below);
+  }
+
+  /** One layer on `g` through view `view`: its paper, its items, the tape over them and the draft, moved by the
+   * layer's shift. */
+  layer(g, layer, view, see, px) {
+    const [sx, sy] = layer.shift;
+    const [a, b, c, d, e, f] = view;
+    const m = sx || sy ? [a, b, c, d, e + a * sx + c * sy, f + b * sx + d * sy] : view;
     const box = sx || sy ? [see[0] - sx, see[1] - sy, see[2] - sx, see[3] - sy] : see;
     this.grounds.under(g, layer, m, this.dpr, this.canvas.width, this.canvas.height);
     const hidden = this.draft && this.draft.sheet === layer.sheet ? this.draft.hidden : null;

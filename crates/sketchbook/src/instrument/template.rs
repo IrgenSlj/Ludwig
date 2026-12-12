@@ -126,6 +126,7 @@ pub fn form(s: f64) -> Form {
         sizing: Sizing::Paper,
         pieces: vec![rings],
         metal: Vec::new(),
+        lenses: Vec::new(),
         edges,
         scales: vec![Scale {
             a: Point2::new(-hw + 2.0 * CORNER, -hh),

@@ -230,7 +230,8 @@ impl Desk {
             }
             let on_piece = l.form.pieces.iter().any(|rings| inside(rings, local));
             let on_metal = l.form.metal.iter().any(|m| inside(&m.rings, local));
-            (on_piece || on_metal).then_some((l.kind, On::Body))
+            let on_lens = l.form.lenses.iter().any(|g| local.distance(g.c) <= g.r);
+            (on_piece || on_metal || on_lens).then_some((l.kind, On::Body))
         })
     }
 

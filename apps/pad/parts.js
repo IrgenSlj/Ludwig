@@ -21,6 +21,10 @@ export function css(rgba) {
 export function build(parts) {
   return parts.map(({ kind, rgba, width, runs, text }) => {
     if (kind === KIND.TEXT) return { kind, colour: css(rgba), frame: runs[0], lines: text.split('\n') };
+    if (kind === KIND.LENS) {
+      const [x, y, u, v] = runs[0];
+      return { kind, colour: css(rgba), power: width, c: [x, y], r: Math.hypot(u - x, v - y) };
+    }
     const path = new Path2D();
     for (const pts of runs) {
       if (kind === KIND.DOTS) {

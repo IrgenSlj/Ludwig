@@ -5,9 +5,10 @@
 //!
 //! Each coat is in one look the painter knows. Acrylic is a clear tint with a lit edge and a shadow on the paper;
 //! metal is turned or drawn metal, each part shaded across a bar or lit across a round; engraving is fine dark line
-//! (light on dark paper); marks are what the pad points out.
+//! (light on dark paper); marks are what the pad points out. A lens shows what lies beneath it enlarged, drawn
+//! again by the painter through it.
 
-use super::form::{Form, Label, Sizing, ring};
+use super::form::{Form, Label, Lens, Sizing, ring};
 use super::ticks::{self, Graduation};
 use super::{Edge, Place, Scope};
 use crate::paint::{Geom, Part, Rgba, SELECT};
@@ -20,6 +21,7 @@ pub enum Look {
     Metal = 2,
     Engrave = 3,
     Mark = 4,
+    Lens = 5,
 }
 
 /// Parts drawn in one look.
@@ -104,7 +106,14 @@ pub fn ink(scope: &Scope) -> Rgba {
 /// A form's body in its own mm, engraved for `reading`.
 pub fn body(form: &Form, reading: &Reading) -> Vec<Coat> {
     let rings = |rs: &Vec<Vec<Point2>>, colour| Part { geom: Geom::Rings(rs.clone()), colour };
-    let mut coats = vec![Coat { look: Look::Acrylic, parts: form.pieces.iter().map(|r| rings(r, ACRYLIC)).collect() }];
+    let lens = |l: &Lens| Part { geom: Geom::Lens { c: l.c, r: l.r, power: l.power }, colour: l.tint };
+    let mut coats = Vec::new();
+    if !form.lenses.is_empty() {
+        coats.push(Coat { look: Look::Lens, parts: form.lenses.iter().map(lens).collect() });
+    }
+    if !form.pieces.is_empty() {
+        coats.push(Coat { look: Look::Acrylic, parts: form.pieces.iter().map(|r| rings(r, ACRYLIC)).collect() });
+    }
     if !form.metal.is_empty() {
         coats.push(Coat { look: Look::Metal, parts: form.metal.iter().map(|m| rings(&m.rings, m.colour)).collect() });
     }

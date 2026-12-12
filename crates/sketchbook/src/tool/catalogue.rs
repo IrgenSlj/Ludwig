@@ -248,7 +248,7 @@ const fn lay(cmd: &'static CommandSpec, k: instrument::Kind) -> Entry {
 }
 
 /// Every entry, grouped, in display order.
-pub static ENTRIES: [Entry; 27] = [
+pub static ENTRIES: [Entry; 29] = [
     tool(&p::FREE, Group::Sketch, Kind::Freehand),
     tool(&s::LINE, Group::Sketch, Kind::Polyline),
     tool(&s::PAN, Group::Sketch, Kind::Hand),
@@ -268,6 +268,8 @@ pub static ENTRIES: [Entry; 27] = [
     lay(&p::HEAD, instrument::Kind::Head),
     lay(&p::PROTRACTOR, instrument::Kind::Protractor),
     lay(&p::TEMPLATE, instrument::Kind::Template),
+    lay(&p::GLASSES, instrument::Kind::Glasses),
+    lay(&p::COCKTAIL, instrument::Kind::Cocktail),
     tool(&p::COMPASS, Group::Tools, Kind::Compass),
     tool(&s::DIMENSION, Group::Tools, Kind::Dimension),
     tool(&s::HATCH, Group::Hatch, Kind::Hatch),

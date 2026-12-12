@@ -1,5 +1,5 @@
-//! Drafting instruments on the desk: rule, set squares, drafting head, protractor, shape template, and the
-//! compass's look.
+//! Drafting instruments on the desk: rule, set squares, drafting head, protractor, shape template, round glasses
+//! and a cocktail glass, and the compass's look.
 //!
 //! An instrument is an aid, never a mark: it lies on a [`Desk`] above the sheets and holds strokes to its edges.
 //! Its place and angle ([`Pose`]) are in sheet units, so its edges stay on the same paper line through pan and
@@ -12,6 +12,7 @@ mod desk;
 pub mod edge;
 mod figure;
 mod form;
+mod glass;
 pub mod look;
 mod size;
 mod template;
@@ -20,7 +21,7 @@ mod ticks;
 pub use desk::{Desk, DeskRecord, Grab, On};
 pub use edge::{Edge, Held};
 pub use figure::{Sweep, compass, straight};
-pub use form::{Dial, Form, Label, Metal, Scale, Sizing};
+pub use form::{Dial, Form, Label, Lens, Metal, Scale, Sizing};
 pub use look::{Coat, Look, Posed, Reading, Shown};
 
 use crate::json::names;
@@ -41,6 +42,10 @@ pub enum Kind {
     Protractor,
     /// A shape template of circles, squares and isometric ellipses, 200 × 110 mm of paper.
     Template,
+    /// Round glasses: their lenses enlarge the sketch below, their rims hold a stroke (D10).
+    Glasses,
+    /// A cocktail glass seen from above, an olive on a pick in it; its rim holds a stroke (D11).
+    Cocktail,
 }
 
 names!(Kind {
@@ -50,13 +55,23 @@ names!(Kind {
     Head: "head",
     Protractor: "protractor",
     Template: "template",
+    Glasses: "glasses",
+    Cocktail: "cocktail",
 });
 
 impl Kind {
-    pub const ALL: [Kind; 6] =
-        [Kind::Rule, Kind::Square45, Kind::Square60, Kind::Head, Kind::Protractor, Kind::Template];
+    pub const ALL: [Kind; 8] = [
+        Kind::Rule,
+        Kind::Square45,
+        Kind::Square60,
+        Kind::Head,
+        Kind::Protractor,
+        Kind::Template,
+        Kind::Glasses,
+        Kind::Cocktail,
+    ];
 
-    /// The number a painter is sent (the compass is 7).
+    /// The number a painter is sent (the compass is 7, the quick rule 8).
     pub fn code(self) -> u32 {
         match self {
             Kind::Rule => 1,
@@ -65,6 +80,8 @@ impl Kind {
             Kind::Head => 4,
             Kind::Protractor => 5,
             Kind::Template => 6,
+            Kind::Glasses => 9,
+            Kind::Cocktail => 10,
         }
     }
 }

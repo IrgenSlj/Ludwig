@@ -2,8 +2,8 @@
 // No DOM here, so tools/pad-check.mjs runs it in Node.
 
 export const TAG = { UPSERT: 1, REMOVE: 2, ORDER: 3, DRAFT: 4, LAYERS: 5, RESET: 6, INSTRUMENT: 7, DESK: 8, OVER: 9 };
-export const KIND = { INK: 1, RINGS: 2, LINES: 3, DOTS: 4, FRAME: 5, TEXT: 6 };
-export const LOOK = { ACRYLIC: 1, METAL: 2, ENGRAVE: 3, MARK: 4 };
+export const KIND = { INK: 1, RINGS: 2, LINES: 3, DOTS: 4, FRAME: 5, TEXT: 6, LENS: 7 };
+export const LOOK = { ACRYLIC: 1, METAL: 2, ENGRAVE: 3, MARK: 4, LENS: 5 };
 
 const utf8 = new TextDecoder();
 

@@ -2,7 +2,9 @@
 // and placed by its pose, so moving or turning one changes only a transform. What the pad points out over them (a
 // held edge, a reading, the compass, the quick rule) comes in sheet units. The looks are drawn here and nowhere
 // else: acrylic is a clear tint with a lit edge and a soft shadow on the paper; metal is shaded across each bar or
-// lit across a round; engraving and marks are drawn as they come.
+// lit across a round; engraving and marks are drawn as they come. A lens shows what lies beneath it enlarged, drawn
+// again by the painter (`through`) inside a clip to its circle, under a tint, a darker rim and a glint. Seen through
+// another lens, a lens shows its tint only.
 
 import { KIND, LOOK } from './scene.js';
 import { build, draw } from './parts.js';
@@ -19,6 +21,9 @@ const EDGE = [
   [2.4, 'rgba(255,255,255,.62)'],
   [0.8, 'rgba(58,92,106,.55)'],
 ];
+/** A lens in CSS px terms: where its rim starts to darken (of its radius) and how dark; its glint's place and
+ * strength. The light comes from the top left of the screen, as the shadows say. */
+const LENS = { rim: 0.62, dark: 'rgba(20,30,40,.24)', glint: [-0.36, -0.4, 0.5], shine: 'rgba(255,255,255,.34)' };
 /** Metal across a bar or a round: stops and how far each goes toward black (under 1) or white (over 1). */
 const METAL = [
   [0, 0.66],
@@ -41,6 +46,7 @@ export class Instruments {
     this.bodies = new Map(); // code -> coats in instrument mm
     this.desk = []; // poses, bottom first
     this.over = []; // figures in sheet units
+    this.through = null; // (cx, cy, r, power, below): draws what lies beneath a lens, set by the painter
   }
 
   clear() {
@@ -83,25 +89,37 @@ export class Instruments {
     return gr;
   }
 
-  /** Draws the desk, then what is over it. `m` maps sheet units to CSS px; `dpr` is device px per CSS px. */
-  frame(m, dpr) {
+  /**
+   * Draws the desk, then what is over it. `m` maps sheet units to CSS px; `dpr` is device px per CSS px. Through a
+   * lens only the instruments below it are drawn (`upto`), and nothing over them.
+   */
+  frame(m, dpr, upto) {
     const [a, b, c, d, e, f] = m;
     const px = 1 / Math.hypot(a, b);
-    for (const p of this.desk) {
+    const deep = upto !== undefined;
+    for (let i = 0; i < (deep ? upto : this.desk.length); i++) {
+      const p = this.desk[i];
       const coats = this.bodies.get(p.code);
       if (!coats) continue;
       // The view after the pose: instrument mm to sheet units at k along the axis, then to the screen.
       const ka = p.k * p.ax, kb = p.k * p.ay;
       const t = [a * ka + c * kb, b * ka + d * kb, c * ka - a * kb, d * ka - b * kb, a * p.x + c * p.y + e, b * p.x + d * p.y + f];
-      this.coats(coats, t, dpr, px / p.k);
+      this.coats(coats, t, dpr, px / p.k, deep ? -1 : i);
     }
+    if (deep) return;
     for (const o of this.over) this.coats(o.coats, [a, b, c, d, a * o.ox + c * o.oy + e, b * o.ox + d * o.oy + f], dpr, px);
   }
 
-  coats(coats, t, dpr, px) {
+  /** An instrument's coats under transform `t`; a lens on it shows the instruments under it, the first `below`
+   * (-1: only its tint, as seen through another lens). */
+  coats(coats, t, dpr, px, below = -1) {
     const g = this.g;
     const set = (away) => g.setTransform(dpr * t[0], dpr * t[1], dpr * t[2], dpr * t[3], dpr * t[4] + away, dpr * t[5]);
     for (const { look, parts } of coats) {
+      if (look === LOOK.LENS) {
+        for (const p of parts) this.lens(p, t, dpr, below);
+        continue;
+      }
       const bodies = parts.filter((p) => p.kind === KIND.RINGS);
       const shadow = SHADOW[look];
       if (shadow && bodies.length) {
@@ -147,5 +165,35 @@ export class Instruments {
         }
       }
     }
+  }
+
+  /** One lens under transform `t`: what lies beneath it enlarged, then its tint, its darker rim and its glint. */
+  lens({ c: [x, y], r, power, colour }, t, dpr, below) {
+    const g = this.g;
+    const cx = t[0] * x + t[2] * y + t[4], cy = t[1] * x + t[3] * y + t[5], R = r * Math.hypot(t[0], t[1]);
+    const [gx, gy, gr] = LENS.glint;
+    g.save();
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.beginPath();
+    g.arc(cx, cy, R, 0, 2 * Math.PI);
+    g.clip();
+    if (below >= 0 && this.through) {
+      this.through(cx, cy, R, power, below);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    const shade = (fill) => {
+      g.fillStyle = fill;
+      g.fillRect(cx - R, cy - R, 2 * R, 2 * R);
+    };
+    shade(colour);
+    const rim = g.createRadialGradient(cx, cy, LENS.rim * R, cx, cy, R);
+    rim.addColorStop(0, 'rgba(20,30,40,0)');
+    rim.addColorStop(1, LENS.dark);
+    shade(rim);
+    const glint = g.createRadialGradient(cx + gx * R, cy + gy * R, 0, cx + gx * R, cy + gy * R, gr * R);
+    glint.addColorStop(0, LENS.shine);
+    glint.addColorStop(1, 'rgba(255,255,255,0)');
+    shade(glint);
+    g.restore();
   }
 }

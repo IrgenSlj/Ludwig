@@ -28,6 +28,8 @@ pub static SQUARE60: C = instrument("square60", "30/60° set square");
 pub static HEAD: C = instrument("head", "Drafting head");
 pub static PROTRACTOR: C = instrument("protractor", "Protractor");
 pub static TEMPLATE: C = instrument("template", "Shape template").pair(&["rectangle"]);
+pub static GLASSES: C = instrument("glasses", "Round glasses");
+pub static COCKTAIL: C = instrument("cocktail", "Cocktail glass");
 
 pub static STICKY: C = hand("sticky", "Sticky note", F::Note);
 pub static TAPE: C = hand("tape", "Paper tape", F::Note).pad(Planned);
@@ -87,6 +89,8 @@ pub static ROWS: &[&C] = &[
     &HEAD,
     &PROTRACTOR,
     &TEMPLATE,
+    &GLASSES,
+    &COCKTAIL,
     &STICKY,
     &TAPE,
     &CYCLE,
