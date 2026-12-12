@@ -223,3 +223,19 @@ fn tab_steps_the_fill_through_nested_regions() {
         - f.boundary.iter().map(|p| p.x).fold(f64::MAX, f64::min);
     assert!(span * r.pad.chrome().px_per_unit > 250.0, "the outer square was filled");
 }
+
+#[test]
+fn shift_held_while_moving_keeps_the_move_level_plumb_or_diagonal() {
+    let mut r = two_crossing_strokes();
+    r.click(120.0, 200.0);
+    r.mods = Mods { shift: true, ..Mods::default() };
+    r.drag((120.0, 200.0), (220.0, 212.0));
+    let t = live(&r)[0].place.t;
+    assert!(t.y.abs() < 1e-9 && t.x > 0.0, "a nearly level move stays level: {t:?}");
+    r.cmd(r#"{"do":"undo"}"#);
+    r.drag((120.0, 200.0), (200.0, 290.0));
+    r.mods = Mods::default();
+    let t = live(&r)[0].place.t;
+    assert!((t.x + t.y).abs() < 1e-9 && t.x > 0.0, "a steep diagonal settles on 45°, screen down is sheet down: {t:?}");
+    assert_eq!(r.pad.chrome().status.selected, 1, "Shift on a selected item keeps the selection");
+}

@@ -4,7 +4,8 @@
 //! window ([`Window`]: dragged right it picks what lies inside, dragged left what it touches), or with Shift a
 //! freehand loop that picks what it touches and adds it. A tap picks the topmost item under it; a second tap at the same spot, or Tab,
 //! steps down through the items there. Shift adds to or takes from the selection; Alt while dragging leaves the
-//! originals and moves copies. A move is one undo step. The selection is outlined in the draft and lives only in
+//! originals and moves copies; Shift held while moving keeps the move level, plumb or on a diagonal ([`held`]). A move
+//! is one undo step. The selection is outlined in the draft and lives only in
 //! the tool: undo drops what no longer exists.
 
 use super::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
@@ -13,7 +14,8 @@ use crate::hit::{self, Take, Window};
 use crate::model::{ItemId, Place};
 use crate::paint::{self, Geom, Part, SELECT};
 use crate::pen::Pen;
-use crate::{Point2, Vec2};
+use crate::{Dir2, Point2, Vec2};
+use ludwig_math::angle;
 
 /// How far past an item's ink a press still takes it, screen px.
 const REACH_PX: f64 = 6.0;
@@ -21,6 +23,14 @@ const REACH_PX: f64 = 6.0;
 const SAME_PX: f64 = 6.0;
 /// A press that moves less than this is a tap, screen px.
 const SLOP_PX: f64 = 3.0;
+
+/// A move held to the nearest of level, plumb and the two diagonals (Shift while moving), its length along it kept.
+fn held(d: Vec2) -> Vec2 {
+    let Some(dir) = Dir2::new(d) else { return d };
+    let eight = angle::directions_15().into_iter().step_by(3);
+    let best = eight.fold(Dir2::X, |b, u| if dir.dot(u) > dir.dot(b) { u } else { b });
+    best * d.dot(best.vec())
+}
 
 #[derive(Clone, Debug, PartialEq)]
 enum Grip {
@@ -201,7 +211,7 @@ impl Tool for Select {
                 let slop = SLOP_PX * cx.units_per_px;
                 match &mut self.grip {
                     Some(Grip::Move { from, to, moved, .. }) => {
-                        *to = p.at;
+                        *to = if p.mods.shift { *from + held(p.at - *from) } else { p.at };
                         *moved |= p.at.distance(*from) > slop;
                     }
                     Some(Grip::Lasso(path)) => path.push(p.at),
@@ -214,7 +224,8 @@ impl Tool for Select {
                 let shift = p.mods.shift;
                 match self.grip.take() {
                     Some(Grip::Move { from, moved: true, copy, .. }) => {
-                        let edits = self.moves(p.at - from, copy, cx);
+                        let d = if shift { held(p.at - from) } else { p.at - from };
+                        let edits = self.moves(d, copy, cx);
                         self.stack = None;
                         return Outcome { edits, ..self.show(cx) };
                     }
