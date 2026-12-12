@@ -111,9 +111,9 @@ with its holes; the gesture is one undo step. The circle reads the radius the ci
 
 - **Rejected:** clipping the hatch to the circle or the window (its edge would follow the gesture, not a line of
   the drawing); finding the regions again on every move (the hatches the gesture lays would become regions).
-- **Size:** H8 took the pad to 162,014 B gzip of the 163,840 B (160 KiB) budget. The next size pass starts at the
-  JSON record readers: `Fields::or` and `Fields::req` are built 75 times (about 18 KB raw), mostly moves of large
-  results.
+- **Size:** H8 took the pad to 162,014 B gzip of the 163,840 B (160 KiB) budget. `Fields::or` and `Fields::req`
+  were built 75 times (about 18 KB raw), mostly moves of large results; `json::Error` is now one pointer wide (it
+  boxes its record), which shrinks every reader's result: 20 KB raw and 4.1 KB gzip less (157,904 B).
 
 ### Match properties is a tool that gives a style mark by mark (H6, 2026-12-12)
 

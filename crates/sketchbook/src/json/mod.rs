@@ -76,9 +76,13 @@ impl Value {
     }
 }
 
-/// Why text or a value was refused: what was wrong, and where.
+/// Why text or a value was refused: what was wrong, and where. One pointer wide, so the results every reader
+/// returns stay small: the pad's module carries one of them per type it reads.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Error {
+pub struct Error(Box<Refusal>);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Refusal {
     what: String,
     /// The byte offset, for text that is not JSON.
     offset: Option<usize>,
@@ -88,12 +92,12 @@ pub struct Error {
 
 impl Error {
     pub fn new(what: impl Into<String>) -> Self {
-        Self { what: what.into(), offset: None, path: String::new() }
+        Self(Box::new(Refusal { what: what.into(), offset: None, path: String::new() }))
     }
 
     #[cold]
     pub(crate) fn syntax(what: &str, offset: usize) -> Self {
-        Self { offset: Some(offset), ..Self::new(what) }
+        Self(Box::new(Refusal { what: what.to_owned(), offset: Some(offset), path: String::new() }))
     }
 
     #[cold]
@@ -119,10 +123,11 @@ impl Error {
     }
 
     fn inside(mut self, step: String) -> Self {
-        self.path = match self.path.as_bytes().first() {
+        let path = &mut self.0.path;
+        *path = match path.as_bytes().first() {
             None => step,
-            Some(b'[') => step + &self.path,
-            Some(_) => step + "." + &self.path,
+            Some(b'[') => step + path,
+            Some(_) => step + "." + path,
         };
         self
     }
@@ -130,10 +135,11 @@ impl Error {
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match (self.offset, self.path.is_empty()) {
-            (Some(at), _) => write!(f, "{} at byte {at}", self.what),
-            (None, false) => write!(f, "{}: {}", self.path, self.what),
-            (None, true) => f.write_str(&self.what),
+        let r = &self.0;
+        match (r.offset, r.path.is_empty()) {
+            (Some(at), _) => write!(f, "{} at byte {at}", r.what),
+            (None, false) => write!(f, "{}: {}", r.path, r.what),
+            (None, true) => f.write_str(&r.what),
         }
     }
 }
