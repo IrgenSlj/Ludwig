@@ -107,7 +107,12 @@ async function main() {
   new ResizeObserver(resize).observe(canvas);
   resize();
 
-  const saved = localStorage.getItem(STORE);
+  let saved = null;
+  try {
+    saved = localStorage.getItem(STORE);
+  } catch {
+    // Storage blocked: start with an empty book.
+  }
   if (saved) send({ do: 'load', book: saved });
 
   attach(canvas, pad, fx);
