@@ -174,6 +174,9 @@ check(gzip <= BUDGET.gzipBytes, `wasm gzip ${gzip} B`);
 // Debug formatting of a string (an `expect` on an error that holds text, a `{:?}`) links the Unicode escape tables:
 // about 5 KB gzip. Their panic path is the marker.
 check(!bytes.includes('unicode/printable.rs'), 'the module links string escaping');
+// Debug formatting of a float (`f64::clamp`'s panic message, a `{:?}` of a number) links core's float printer:
+// about 9 KB gzip. Numbers are written by `zmij`; use `.max(lo).min(hi)` for a clamp.
+check(!bytes.includes('num/flt2dec'), 'the module links core float printing');
 
 const report = {
   wasm: { raw: bytes.length, gzip },
