@@ -203,7 +203,9 @@ criteria live here; machine-specific measurements stay in the ignored
   X at the very bottom only when the pad is not standalone). Built in `apps/pad/file.js`, `settings.js` and
   `host.js`.
 - **Decision:**
-  - The rail's first key is the file key: the mark's red angles alone, no name, no ground (DECISIONS "The mark").
+  - The rail's first key is the file key: the mark alone in red, form 2, the angles and the cladding (owner, R7:
+    "for top logo use 2"), drawn at line 6 so it holds at key size, on a key a size up from a group key (`--m`,
+    1.18 of it); no name, no ground (DECISIONS "The mark"). `tools/icons/mark.py` writes its template (L16).
     It opens one panel: save, open, export an image, copy, paste, and a Settings row. Settings opens its own panel
     (the pen latch, the screen size). The book key at the foot is gone, so the rail reads file, tools, values,
     history, sheets, zoom.

@@ -14,6 +14,7 @@ use crate::taps::LiftOn;
 use crate::tool::catalogue::{self, Control, Group};
 
 use crate::tool::{Status, Style};
+use ludwig_ops::REST;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct EntryView {
@@ -35,6 +36,9 @@ pub struct GroupView {
     pub name: &'static str,
     /// The entry the group button shows and picks.
     pub last: &'static str,
+    /// Whether the group's key shows pressed: what has the turn is one of its entries. Resting in select, the key
+    /// that shows another of its tools is not pressed.
+    pub on: bool,
     pub entries: Vec<EntryView>,
 }
 
@@ -189,6 +193,7 @@ impl ToJson for GroupView {
             .field("id", &self.id)
             .field("name", &self.name)
             .field("last", &self.last)
+            .field("on", &self.on)
             .field("entries", &self.entries);
     }
 }
@@ -318,13 +323,23 @@ impl ToJson for Notice {
 }
 
 impl Pad {
+    /// The style controls the tool in hand reads; a selection brings the colour, which recolours it.
+    fn controls(&self) -> &'static [Control] {
+        match self.entry.kind.controls() {
+            [] if self.status.selected > 0 => &[Control::Colour],
+            controls => controls,
+        }
+    }
+
     pub fn chrome(&self) -> Chrome {
+        let current = self.current();
         let groups = Group::ALL
             .iter()
             .filter_map(|&g| {
                 let last = self.last_in(g)?;
+                let on = current.group == g && (current.cmd != REST || std::ptr::eq(last, current));
                 let entries = g.entries().map(|e| EntryView { id: e.id, name: e.name }).collect();
-                Some(GroupView { id: g, name: g.label(), last: last.id, entries })
+                Some(GroupView { id: g, name: g.label(), last: last.id, on, entries })
             })
             .collect();
         let sheets = self.book.sheets.iter().filter(|s| !s.head.meta.deleted).map(|s| SheetView::of(&s.head)).collect();
@@ -348,7 +363,7 @@ impl Pad {
             group: self.entry.group,
             groups,
             style: self.style,
-            controls: self.entry.kind.controls(),
+            controls: self.controls(),
             ink: Colour(ink.0 >> 8).to_string(),
             ink_shown: Colour(shown.0 >> 8).to_string(),
             own: media::of(self.style.pen.medium).ink.to_string(),
@@ -358,7 +373,7 @@ impl Pad {
             latched: self.recognizer.latched(),
             lift: self.lift,
             tap_gap_ms: self.recognizer.gap_ms,
-            current: self.current().id,
+            current: current.id,
             desk: catalogue::ENTRIES
                 .iter()
                 .filter(|e| e.aid().is_some_and(|a| self.instruments.desk.has(a)))

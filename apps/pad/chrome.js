@@ -1,6 +1,6 @@
 // The chrome, drawn from the pad's chrome state: one rail of round keys on the left (the file key with the mark at
-// its head, the tools, what they draw with, then undo, redo, the layers and the zoom, and the close key at its foot
-// when a host opened the pad), the column and panels they open, the scale bar, the hint beside the active tool,
+// its head, the tools and what they draw with) over the foot (undo, redo, the layers and the zoom, one block that
+// never wraps, and the close key under it when a host opened the pad), the column and panels they open, the scale bar, the hint beside the active tool,
 // the note field and the toast. Every key sends a command; nothing here decides.
 
 import { esc, railEdge } from './dom.js';
@@ -31,7 +31,7 @@ export class Chrome {
   constructor(root, send, pad, canvas) {
     const $ = (sel) => root.querySelector(sel);
     this.send = send;
-    this.el = { rail: $('#rail'), hint: $('#hint'), toastBox: $('#toast'), bar: $('#bar') };
+    this.el = { rail: $('#rail'), foot: $('#foot'), hint: $('#hint'), toastBox: $('#toast'), bar: $('#bar') };
     this.column = new Column($('#column'));
     this.tools = new Tools($('#tools'), this.column, send);
     this.values = new Values($('#values'), this.column, send);
@@ -56,7 +56,7 @@ export class Chrome {
     this.el.rail.prepend(file, Object.assign(document.createElement('span'), { className: 'gap' }));
   }
 
-  /** The keys at the rail's foot. */
+  /** The keys of the foot, under the rail. */
   foot() {
     const plain = (id, title, onclick) => key(false, { title, 'aria-label': title, onclick }, keyIcon(id));
     this.undo = plain('undo', 'Undo (Ctrl Z)', () => this.send({ do: 'undo' }));
@@ -80,7 +80,7 @@ export class Chrome {
             { focus, label: 'Zoom' },
           );
     bind(this.zoom, this.column, { tap: zoomTo, open: zoomTo });
-    this.el.rail.append(this.undo, this.redo, layers, this.zoom);
+    this.el.foot.append(this.undo, this.redo, layers, this.zoom);
     if (!host) return;
     // The close key keeps the very bottom, under the rail, however the rail wraps.
     const shut = plain('close', `Close: back to ${host}`, close);

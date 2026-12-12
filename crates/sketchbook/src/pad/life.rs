@@ -33,13 +33,21 @@ pub fn hosted() -> impl Iterator<Item = &'static CommandSpec> {
 }
 
 impl Pad {
-    /// Picks a rail entry, or a group's last used one.
+    /// Picks a rail entry, or a group's last used one. The key of the tool in hand, tapped again, puts it down:
+    /// the pad rests in select.
     pub(super) fn pick(&mut self, name: &str) -> Result<(), PadError> {
         let entry = match Group::NAMES.iter().position(|id| id.eq_ignore_ascii_case(name)) {
             Some(i) => self.last_in(Group::ALL[i]),
             None => catalogue::find(name),
         }
         .ok_or_else(|| PadError::UnknownTool(name.to_owned()))?;
+        if entry.aid().is_none() && std::ptr::eq(entry, self.current()) {
+            let steps = self.life.step(Input::Again(entry.cmd));
+            if !steps.is_empty() {
+                self.changed.chrome = true;
+                return self.carry(steps, None);
+            }
+        }
         self.start(entry);
         Ok(())
     }
@@ -62,7 +70,7 @@ impl Pad {
     }
 
     /// Starts an entry's command. Another preset of the command in hand keeps what is in progress and takes over.
-    fn start(&mut self, entry: &'static Entry) {
+    pub(super) fn start(&mut self, entry: &'static Entry) {
         self.last.insert(entry.group, entry.id);
         self.changed.chrome = true;
         let steps = self.life.step(Input::Start(entry.cmd));
@@ -91,7 +99,7 @@ impl Pad {
         self.changed.chrome = true;
     }
 
-    /// Escape.
+    /// Escape. With nothing in progress and no instrument's turn, the tool is put down and the pad rests in select.
     pub(super) fn esc(&mut self) {
         let steps = self.life.step(Input::Esc { busy: self.tool.busy() });
         let _ = self.carry(steps, None);

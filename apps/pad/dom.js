@@ -23,10 +23,10 @@ export function onPressOutside(inside, close) {
   return () => document.removeEventListener('pointerdown', f, true);
 }
 
-/** The right edge of the rail's keys, in px; the rail may wrap into a second column on a short window. */
+/** The right edge of the rail's and the foot's keys, in px; the rail may wrap into a second column on a short window. */
 export function railEdge() {
   let right = 0;
-  for (const k of document.querySelectorAll('#rail .key')) right = Math.max(right, k.getBoundingClientRect().right);
+  for (const k of document.querySelectorAll('#rail .key, #foot .key')) right = Math.max(right, k.getBoundingClientRect().right);
   return right;
 }
 

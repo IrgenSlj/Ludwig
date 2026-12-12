@@ -10,19 +10,29 @@
 //!   desk; its key brings it into view if it is already out.
 //! - Enter keeps what is in progress. With nothing in progress it ends the current aid or operator, and at rest
 //!   it repeats the last aid or operator.
-//! - Esc drops what is in progress. With nothing in progress it removes the current aid, or cancels the running
-//!   operator. Esc never removes an aid that is not current.
+//! - Esc drops what is in progress. With nothing in progress it removes the current aid, cancels the running
+//!   operator, or puts the tool down: the program rests in select ([`REST`]). Esc never removes an aid that is
+//!   not current.
+//! - A tap on the pressed key of the tool in hand puts it down too ([`Input::Again`]), so a tool runs until Esc,
+//!   that tap or another command.
 //! - An aid taken away by hand (a double tap on its body) leaves the desk; if it was current, the tool is.
 
 use crate::spec::{CommandSpec, Life};
+use crate::table::shared;
 
 type Cmd = &'static CommandSpec;
+
+/// The tool a program rests in when a tool is put down: select, which both programs host.
+pub static REST: Cmd = &shared::SELECT;
 
 /// What the user did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Input {
     /// A command was picked: by key, rail, palette or the agent.
     Start(Cmd),
+    /// The pressed key of a command was tapped again. For the tool in hand it puts the tool down; for anything
+    /// else it is [`Input::Start`].
+    Again(Cmd),
     /// Enter. `busy`: the command in hand has something in progress.
     Enter { busy: bool },
     /// Escape.
@@ -148,6 +158,10 @@ impl Lifecycle {
     pub fn step(&mut self, input: Input) -> Steps {
         match input {
             Input::Start(c) => self.start(c),
+            Input::Again(c) if c.life == Life::Tool && c == self.tool && c == self.current && c != REST => {
+                self.rest(Step::Keep)
+            }
+            Input::Again(c) => self.start(c),
             Input::Enter { busy } => self.enter(busy),
             Input::Esc { busy } => self.esc(busy),
             Input::Removed(aid) => self.removed(aid),
@@ -220,8 +234,16 @@ impl Lifecycle {
                 self.out.retain(|a| *a != aid);
                 Steps::one(Step::Remove(aid))
             }
+            Life::Tool if !busy && self.tool != REST => self.rest(Step::Drop),
             _ => Steps::one(Step::Drop),
         }
+    }
+
+    /// Puts the tool in hand down, after `first` (keep or drop what it holds), and takes up [`REST`].
+    fn rest(&mut self, first: Step) -> Steps {
+        self.tool = REST;
+        self.current = REST;
+        Steps::two(first, Step::Hand(REST))
     }
 
     fn removed(&mut self, aid: Cmd) -> Steps {

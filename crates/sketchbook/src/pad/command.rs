@@ -184,6 +184,11 @@ impl Pad {
                 pen.size = size.unwrap_or(pen.size);
                 pen.dash = dash.unwrap_or(pen.dash);
                 pen.colour = colour.map_or(pen.colour, Tint::colour);
+                if let Some(tint) = colour
+                    && self.status.selected > 0
+                {
+                    self.act(&Act::Recolour(tint.colour()));
+                }
                 self.style.pattern = pattern.unwrap_or(self.style.pattern);
                 self.style.sticky = sticky.unwrap_or(self.style.sticky);
                 self.style.radius = radius.unwrap_or(self.style.radius);

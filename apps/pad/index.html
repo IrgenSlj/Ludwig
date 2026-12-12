@@ -11,20 +11,21 @@
 /* A matte paper page with one rail of round keys on the left: free-standing keys, a thin silver rim, a face
    washed in its group's colour with a paper grain, a little translucent over the sheet. */
 :root{--paper:#F6F5F1;--rule:#D8D6CF;--ink:#1E2026;--graphite:#5B6068;--muted:#80848B;--focus:#3266C4;--latch:#E9A93A;
-  --k:clamp(42px,7.4vh,56px);--s:calc(var(--k)*.76);--rim:2.5px;--gap:9px;
+  --k:clamp(42px,7.4vh,56px);--s:calc(var(--k)*.76);--m:calc(var(--k)*1.18);--rim:2.5px;--gap:9px;
   --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .12 0 0 0 0 .12 0 0 0 0 .14 .8 0 0 0 -.33'/%3E%3C/filter%3E%3Crect width='96' height='96' filter='url(%23g)'/%3E%3C/svg%3E")}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font:14px/1.4 system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #pad{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
 button{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-/* The rail: the file key, the tools, what the tool draws with, then history, sheets and the zoom at the foot, and
-   the close key under them when a host opened the pad. */
-#rail{position:fixed;left:12px;top:12px;bottom:12px;display:flex;flex-flow:column wrap;align-content:flex-start;align-items:center;gap:var(--gap) 12px;z-index:2;pointer-events:none}
+/* The rail: the file key, the tools and what the tool draws with; on a short window they wrap into a second column.
+   The foot under it is one block that never wraps: undo, redo, the layers and the zoom, and the close key under
+   them when a host opened the pad. */
+#rail{position:fixed;left:12px;top:12px;bottom:calc(12px + 4*(var(--s) + var(--gap)));display:flex;flex-flow:column wrap;align-content:flex-start;align-items:center;gap:var(--gap) 12px;z-index:2;pointer-events:none}
 #rail>*,#rail>*>*{pointer-events:auto}
 #tools,#values{display:contents}
 #rail .gap{flex:none;height:3px;pointer-events:none}
-#rail .spring{flex:1 1 0;min-height:4px;pointer-events:none}
+#foot{position:fixed;left:12px;bottom:12px;width:var(--m);display:flex;flex-direction:column;align-items:center;gap:var(--gap);z-index:2}
 /* A key. The face fills the circle; the rim is a ring drawn over its edge. */
 .key{--f1:#FCFBF7E6;--f2:#E3E0D6E6;position:relative;flex:none;display:grid;place-items:center;width:var(--k);height:var(--k);padding:0;border:0;border-radius:50%;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;color:var(--ink);
   background:var(--grain) 0 0/96px 96px,radial-gradient(circle at 50% 30%,var(--f1) 32%,var(--f2) 100%);
@@ -107,10 +108,13 @@ button{font:inherit;color:inherit}
 #file{width:330px}
 #settings{width:260px}
 .panel hr{width:100%;margin:2px 0;border:0;border-top:1px solid var(--rule)}
-.key.mark svg{width:64%;height:64%}
-/* The close key a host gives the pad: the very bottom, in the rail's first column; the rail ends above it. */
-#close{position:fixed;left:calc(12px + (var(--k) - var(--s))/2);bottom:12px;z-index:2}
-body.hosted #rail{bottom:calc(12px + var(--s) + var(--gap))}
+/* The file key: a size up from a group's, the mark filling most of it. */
+.key.mark{width:var(--m);height:var(--m)}
+.key.mark svg{width:80%;height:80%}
+/* The close key a host gives the pad: the very bottom, under the foot; the foot and the rail end above it. */
+#close{position:fixed;left:calc(12px + (var(--m) - var(--s))/2);bottom:12px;z-index:2}
+body.hosted #foot{bottom:calc(12px + var(--s) + var(--gap))}
+body.hosted #rail{bottom:calc(12px + 5*(var(--s) + var(--gap)))}
 #layers{width:316px}
 #layers .list{display:flex;flex-direction:column;gap:2px;max-height:72vh;overflow:auto}
 .panel select{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--ink)}
@@ -164,8 +168,8 @@ body:has(#column.on) #bar{visibility:hidden}
   <div id="tools" role="group" aria-label="Tools"></div>
   <span class="gap"></span>
   <div id="values" role="group" aria-label="Drawn with"></div>
-  <span class="spring"></span>
 </nav>
+<div id="foot" role="group" aria-label="History, layers and zoom"></div>
 <div id="column" role="group"></div>
 <div id="layers" class="panel" role="dialog" aria-label="Layers"></div>
 <div id="calibrate" class="panel" role="dialog" aria-label="Screen size"></div>
@@ -174,8 +178,8 @@ body:has(#column.on) #bar{visibility:hidden}
 <div id="settings" class="panel" role="dialog" aria-label="Settings"></div>
 <div id="hint" role="status"></div>
 <div id="toast" role="alert"></div>
-<!-- File key: the column mark small and alone, the angles in red (DECISIONS "The mark"). -->
-<template id="mark"><svg aria-hidden='true' xmlns='http://www.w3.org/2000/svg' viewBox='-121 -121 242 242'><g fill='#C4401F'><path d='M4.5,-4.5 L89.5,-4.5 L89.5,-12.5 A4,4 0 0 0 85.5,-16.5 L28.5,-16.5 A12,12 0 0 1 16.5,-28.5 L16.5,-85.5 A4,4 0 0 0 12.5,-89.5 L4.5,-89.5 Z'/><path d='M4.5,4.5 L4.5,89.5 L12.5,89.5 A4,4 0 0 0 16.5,85.5 L16.5,28.5 A12,12 0 0 1 28.5,16.5 L85.5,16.5 A4,4 0 0 0 89.5,12.5 L89.5,4.5 Z'/><path d='M-4.5,4.5 L-89.5,4.5 L-89.5,12.5 A4,4 0 0 0 -85.5,16.5 L-28.5,16.5 A12,12 0 0 1 -16.5,28.5 L-16.5,85.5 A4,4 0 0 0 -12.5,89.5 L-4.5,89.5 Z'/><path d='M-4.5,-4.5 L-4.5,-89.5 L-12.5,-89.5 A4,4 0 0 0 -16.5,-85.5 L-16.5,-28.5 A12,12 0 0 1 -28.5,-16.5 L-85.5,-16.5 A4,4 0 0 0 -89.5,-12.5 L-89.5,-4.5 Z'/></g></svg></template>
+<!-- File key: the column mark alone in red, angles and cladding (DECISIONS "The mark"). -->
+<template id="mark"><svg aria-hidden='true' xmlns='http://www.w3.org/2000/svg' viewBox='-121 -121 242 242'><g fill='#C4401F'><path d='M4.5,-4.5 L89.5,-4.5 L89.5,-12.5 A4,4 0 0 0 85.5,-16.5 L28.5,-16.5 A12,12 0 0 1 16.5,-28.5 L16.5,-85.5 A4,4 0 0 0 12.5,-89.5 L4.5,-89.5 Z'/><path d='M4.5,4.5 L4.5,89.5 L12.5,89.5 A4,4 0 0 0 16.5,85.5 L16.5,28.5 A12,12 0 0 1 28.5,16.5 L85.5,16.5 A4,4 0 0 0 89.5,12.5 L89.5,4.5 Z'/><path d='M-4.5,4.5 L-89.5,4.5 L-89.5,12.5 A4,4 0 0 0 -85.5,16.5 L-28.5,16.5 A12,12 0 0 1 -16.5,28.5 L-16.5,85.5 A4,4 0 0 0 -12.5,89.5 L-4.5,89.5 Z'/><path d='M-4.5,-4.5 L-4.5,-89.5 L-12.5,-89.5 A4,4 0 0 0 -16.5,-85.5 L-16.5,-28.5 A12,12 0 0 1 -28.5,-16.5 L-85.5,-16.5 A4,4 0 0 0 -89.5,-12.5 L-89.5,-4.5 Z'/></g><path d='M-23,-97.5 A4.5,4.5 0 0 1 -18.5,-102 L18.5,-102 A4.5,4.5 0 0 1 23,-97.5 L23,-27 A4,4 0 0 0 27,-23 L97.5,-23 A4.5,4.5 0 0 1 102,-18.5 L102,18.5 A4.5,4.5 0 0 1 97.5,23 L27,23 A4,4 0 0 0 23,27 L23,97.5 A4.5,4.5 0 0 1 18.5,102 L-18.5,102 A4.5,4.5 0 0 1 -23,97.5 L-23,27 A4,4 0 0 0 -27,23 L-97.5,23 A4.5,4.5 0 0 1 -102,18.5 L-102,-18.5 A4.5,4.5 0 0 1 -97.5,-23 L-27,-23 A4,4 0 0 0 -23,-27 Z' fill='none' stroke='#C4401F' stroke-width='6'/></svg></template>
 <script type="module" src="app.js"></script>
 </body>
 </html>

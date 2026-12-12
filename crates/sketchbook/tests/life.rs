@@ -1,6 +1,7 @@
 //! The commands' lifecycle through the pad (`docs/COMMANDS.md`): Escape drops what is in progress, then takes the
-//! instrument whose turn it is away; Enter keeps what is in progress, then hands the turn back to the tool, or
-//! repeats the last instrument; a new tool keeps what is in progress; a double tap on an instrument takes it away.
+//! instrument whose turn it is away, then puts the tool down; Enter keeps what is in progress, then hands the turn
+//! back to the tool, or repeats the last instrument; a new tool keeps what is in progress; a double tap on an
+//! instrument takes it away; the pressed key tapped again puts its tool down. Put down, the pad rests in select.
 
 mod rig;
 
@@ -35,7 +36,57 @@ fn escape_takes_the_instrument_away_and_enter_keeps_it() {
     r.cmd(r#"{"do":"cancel"}"#);
     assert_eq!(turn(&r), ("pencil", "pencil", vec![]), "Escape: the rule goes");
     r.cmd(r#"{"do":"cancel"}"#);
-    assert_eq!(turn(&r), ("pencil", "pencil", vec![]));
+    assert_eq!(turn(&r), ("select", "select", vec![]), "then the pencil is put down");
+}
+
+fn pressed(r: &Rig) -> Vec<&'static str> {
+    r.pad.chrome().groups.iter().filter(|g| g.on).map(|g| g.last).collect()
+}
+
+#[test]
+fn a_tool_put_down_rests_in_select_and_the_rail_shows_no_values() {
+    let mut r = Rig::new();
+    assert_eq!((pressed(&r), r.pad.chrome().controls.len()), (vec!["pencil"], 3));
+    r.cmd(r#"{"do":"pick","tool":"draw"}"#);
+    assert_eq!(turn(&r).0, "select", "the pressed key tapped again puts the pencil down");
+    let c = r.pad.chrome();
+    assert!(pressed(&r).is_empty() && c.controls.is_empty(), "no key pressed, no value keys");
+    assert_eq!(c.groups.iter().find(|g| g.last == "pencil").map(|g| g.on), Some(false));
+    r.cmd(r#"{"do":"pick","tool":"draw"}"#);
+    assert_eq!(turn(&r).0, "pencil", "and the group's key picks it up again");
+
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    vertex(&mut r, 100.0, 100.0);
+    vertex(&mut r, 200.0, 100.0);
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    assert_eq!((turn(&r).0, lines(&r)), ("select", 1), "put down by its key, the line is kept");
+
+    r.cmd(r#"{"do":"pick","tool":"select"}"#);
+    r.cmd(r#"{"do":"pick","tool":"select"}"#);
+    assert_eq!((turn(&r).0, pressed(&r)), ("select", vec!["select"]), "select picked is select pressed");
+}
+
+#[test]
+fn a_selection_brings_the_colour_and_a_pick_recolours_it_as_one_edit() {
+    let mut r = Rig::new();
+    r.drag((100.0, 100.0), (200.0, 100.0));
+    r.drag((100.0, 200.0), (200.0, 200.0));
+    r.settle();
+    r.cmd(r#"{"do":"cancel"}"#);
+    let red = r##"{"do":"style","colour":"#b33a2b"}"##;
+    r.cmd(red);
+    assert_eq!(r.items(), 2, "at rest with nothing selected, a pick changes no mark");
+    r.drag((60.0, 60.0), (260.0, 260.0));
+    assert_eq!(r.pad.chrome().status.selected, 2);
+    assert_eq!(r.pad.chrome().controls, [ludwig_sketchbook::tool::catalogue::Control::Colour]);
+    r.cmd(r##"{"do":"style","colour":"#2b4c8c"}"##);
+    let blue = |r: &Rig| {
+        let sheet = r.pad.book().sheet(r.pad.active_sheet()).unwrap();
+        sheet.live().filter(|i| i.colour.map(|c| c.0) == Some(0x2b_4c8c)).count()
+    };
+    assert_eq!(blue(&r), 2);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(blue(&r), 0, "one undo step");
 }
 
 #[test]

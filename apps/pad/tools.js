@@ -25,7 +25,7 @@ export class Tools {
     for (const g of s.groups) {
       const k = this.keys.get(g.id);
       const entry = g.entries.find((e) => e.id === g.last);
-      const on = g.entries.some((e) => e.id === s.current);
+      const on = g.on;
       k.setAttribute('aria-pressed', String(on));
       k.classList.toggle('latched', on && s.latched);
       k.classList.toggle('out', g.entries.some((e) => s.desk.includes(e.id)));

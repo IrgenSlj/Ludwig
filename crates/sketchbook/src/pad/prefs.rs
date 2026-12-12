@@ -135,7 +135,7 @@ impl Pad {
             self.last.insert(e.group, e.id);
         }
         if let Some(e) = catalogue::find(renamed(&p.tool)) {
-            let _ = self.pick(e.id);
+            self.start(e);
             self.style = e.preset(p.style);
         }
         self.lift = p.lift;

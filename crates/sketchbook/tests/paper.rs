@@ -58,7 +58,6 @@ fn a_trace_over_a_scaled_page_measures_at_its_scale() {
     r.cmd(r#"{"do":"scale","sheet":"sheet-1","n":100}"#);
     r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Trace 1"}"#);
     assert_eq!(active(&r).scale, Some(100.0), "a trace lies in the frame of the page under it");
-    r.cmd(r#"{"do":"pick","tool":"measure"}"#);
     r.drag((100.0, 300.0), (200.0, 300.0));
     let c = r.pad.chrome();
     let mm = 100.0 / c.px_per_unit * 100.0;

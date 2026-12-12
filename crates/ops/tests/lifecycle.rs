@@ -1,6 +1,6 @@
 //! The lifecycle: the owner's sequences step by step, then its invariants over any run of inputs.
 
-use ludwig_ops::life::{Input, Lifecycle, Step};
+use ludwig_ops::life::{Input, Lifecycle, REST, Step};
 use ludwig_ops::spec::{CommandSpec, Life};
 use ludwig_ops::table::{ludwig, pad, shared};
 use proptest::prelude::*;
@@ -30,11 +30,12 @@ fn instruments_follow_esc_and_enter() {
     assert_eq!(steps(&mut lc, Input::Esc { busy: false }), [Step::Remove(&pad::RULE)]);
     assert_eq!((lc.current(), lc.out()), (&pad::PENCIL as Cmd, &[][..]));
 
-    // Enter keeps the rule out and gives the key back to the pencil; Esc then leaves it alone.
+    // Enter keeps the rule out and gives the key back to the pencil; Esc then puts the pencil down and leaves the
+    // rule alone.
     steps(&mut lc, Input::Start(&pad::RULE));
     assert_eq!(steps(&mut lc, Input::Enter { busy: false }), []);
     assert_eq!(lc.current(), &pad::PENCIL);
-    assert_eq!(steps(&mut lc, Input::Esc { busy: false }), [Step::Drop]);
+    assert_eq!(steps(&mut lc, Input::Esc { busy: false }), [Step::Drop, Step::Hand(REST)]);
     assert_eq!(ids(lc.out()), ["rule"]);
 
     // Another aid and another tool: both instruments stay.
@@ -60,6 +61,29 @@ fn tools_keep_what_is_in_progress() {
     assert_eq!(steps(&mut lc, Input::Start(&shared::LINE)), [], "the same tool again changes nothing");
     assert_eq!(steps(&mut lc, Input::Start(&pad::FREE)), [Step::Keep, Step::Hand(&pad::FREE)]);
     assert_eq!(steps(&mut lc, Input::Enter { busy: false }), [], "nothing to repeat yet");
+}
+
+/// A tool runs until Esc with nothing in progress, a tap on its pressed key, or another tool; then the program
+/// rests in select.
+#[test]
+fn a_tool_put_down_rests_in_select() {
+    let mut lc = Lifecycle::new(&pad::PENCIL);
+    assert_eq!(steps(&mut lc, Input::Esc { busy: true }), [Step::Drop], "the stroke goes first");
+    assert_eq!(lc.tool(), &pad::PENCIL);
+    assert_eq!(steps(&mut lc, Input::Esc { busy: false }), [Step::Drop, Step::Hand(REST)]);
+    assert_eq!((lc.tool(), lc.current()), (REST, REST));
+    assert_eq!(steps(&mut lc, Input::Esc { busy: false }), [Step::Drop], "select is where it rests");
+
+    // The pressed key tapped again keeps what the tool holds and puts it down.
+    steps(&mut lc, Input::Start(&shared::LINE));
+    assert_eq!(steps(&mut lc, Input::Again(&shared::LINE)), [Step::Keep, Step::Hand(REST)]);
+    assert_eq!(steps(&mut lc, Input::Again(&shared::SELECT)), [], "select's own key stays pressed");
+
+    // A key that is not pressed picks as usual; so does an aid's.
+    assert_eq!(steps(&mut lc, Input::Again(&pad::FREE)), [Step::Keep, Step::Hand(&pad::FREE)]);
+    assert_eq!(steps(&mut lc, Input::Again(&pad::RULE)), [Step::Lay(&pad::RULE)]);
+    assert_eq!(steps(&mut lc, Input::Again(&pad::FREE)), [], "the rule had the turn: it goes back to the tool");
+    assert_eq!((lc.tool(), lc.current()), (&pad::FREE as Cmd, &pad::FREE as Cmd));
 }
 
 #[test]
@@ -103,6 +127,7 @@ fn input() -> impl Strategy<Value = Input> {
     let aid = (3..6usize).prop_map(|i| ROWS[i]);
     prop_oneof![
         3 => row.prop_map(Input::Start),
+        1 => (0..ROWS.len()).prop_map(|i| Input::Again(ROWS[i])),
         2 => any::<bool>().prop_map(|busy| Input::Enter { busy }),
         2 => any::<bool>().prop_map(|busy| Input::Esc { busy }),
         1 => aid.prop_map(Input::Removed),
@@ -155,6 +180,9 @@ proptest! {
             }
             if let Input::Esc { busy: true } = input && before.current().life != Life::Operator {
                 prop_assert_eq!(state(&before), state(&lc), "Esc while busy only drops");
+            }
+            if let Input::Again(c) = input && c.life == Life::Tool && before.current() == c {
+                prop_assert_eq!(lc.tool(), REST, "the pressed key puts its tool down");
             }
         }
     }

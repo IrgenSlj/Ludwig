@@ -141,7 +141,7 @@ const sound = (coats) =>
     (c) => [1, 2, 3, 4].includes(c.look) &&
       c.parts.every((p) => [1, 2, 3, 4, 5, 6].includes(p.kind) && p.runs.every((r) => r.every(Number.isFinite))),
   );
-pad.command({ do: 'pick', tool: 'pencil' });
+pad.command({ do: 'run', id: 'pencil' }); // takes the pencil; a pick of the key already pressed would put it down
 look();
 pad.command({ do: 'pick', tool: 'rule' });
 look();

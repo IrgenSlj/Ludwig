@@ -12,6 +12,7 @@ use crate::edit::Edit;
 use crate::hit::{self, Take, Window};
 use crate::model::{ItemId, Place};
 use crate::paint::{self, Geom, Part, SELECT};
+use crate::pen::Pen;
 use crate::{Point2, Vec2};
 
 /// How far past an item's ink a press still takes it, screen px.
@@ -276,6 +277,19 @@ impl Tool for Select {
                     self.selected.drain(..).map(|id| Edit::Delete { sheet: cx.sheet.clone(), id }).collect::<Vec<_>>();
                 self.stack = None;
                 Outcome::commit(edits)
+            }
+            Act::Recolour(colour) => {
+                let Some(sheet) = cx.book.sheet(cx.sheet) else { return Outcome::default() };
+                let edits = sheet
+                    .live()
+                    .filter(|i| i.colour != *colour && self.selected.iter().any(|s| s.0 == i.meta.id))
+                    .map(|i| Edit::Restyle {
+                        sheet: cx.sheet.clone(),
+                        id: ItemId(i.meta.id.clone()),
+                        pen: Pen { colour: *colour, ..i.pen() },
+                    })
+                    .collect();
+                Outcome { edits, ..self.show(cx) }
             }
             Act::Text { .. } => Outcome::default(),
         }

@@ -90,9 +90,10 @@ def ts(ink, uid):
             f"<g fill='{ink}' mask='url(#{uid})'>{paths(T)}</g>")
 
 
-def body(form, ink, uid="m"):
-    clad = f"<g fill='none' stroke='{ink}' stroke-width='3'>{paths(CLAD)}</g>"
-    outline = f"<path d='{OUTLINE}' fill='none' stroke='{ink}' stroke-width='3'/>"
+def body(form, ink, uid="m", line=3):
+    """One form's drawing; `line` is the cladding's width (3 large; heavier where the mark is drawn small)."""
+    clad = f"<g fill='none' stroke='{ink}' stroke-width='{line}'>{paths(CLAD)}</g>"
+    outline = f"<path d='{OUTLINE}' fill='none' stroke='{ink}' stroke-width='{line}'/>"
     angles = f"<g fill='{ink}'>{paths(L)}</g>"
     return {
         "full": lambda: ts(ink, uid) + f"<g fill='{ink}'>{paths(L + STRIP)}</g>" + clad,
@@ -104,13 +105,13 @@ def body(form, ink, uid="m"):
     }[form]()
 
 
-def svg(form, ink, ground=None, uid="m"):
+def svg(form, ink, ground=None, uid="m", line=3):
     why = allowed(ink, ground)
     if why:
         sys.exit(f"mark.py: {why}")
     badge = f"<rect x='-{H}' y='-{H}' width='{2 * H}' height='{2 * H}' rx='{R}' fill='{ground}'/>" if ground else ""
     return (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='-{H} -{H} {2 * H} {2 * H}'>"
-            f"{badge}{body(form, ink, uid)}</svg>")
+            f"{badge}{body(form, ink, uid, line)}</svg>")
 
 
 def tab_icon():
@@ -120,10 +121,14 @@ def tab_icon():
             f'<link rel="icon" href="data:image/svg+xml,{uri}">')
 
 
+KEY_LINE = 6  # the cladding's width on the file key, about 1.3 CSS px there, so it holds beside the angles
+
+
 def key_mark():
-    """The file key's face in the pad: the mark small and alone, the angles in red with no ground."""
-    return ('<!-- File key: the column mark small and alone, the angles in red (DECISIONS "The mark"). -->\n'
-            f'<template id="mark">{svg("l", RED).replace("<svg ", "<svg aria-hidden=\'true\' ")}</template>')
+    """The file key's face in the pad: the mark alone in red, the angles and the cladding (form 2, L16)."""
+    face = svg("lc", RED, line=KEY_LINE).replace("<svg ", "<svg aria-hidden='true' ")
+    return ('<!-- File key: the column mark alone in red, angles and cladding (DECISIONS "The mark"). -->\n'
+            f'<template id="mark">{face}</template>')
 
 
 ICON = re.compile(r'<!-- Tab icon:[^\n]*-->\n<link rel="icon" href="data:image/svg\+xml,[^"]*">')

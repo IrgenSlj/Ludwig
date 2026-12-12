@@ -15,5 +15,5 @@ pub mod life;
 pub mod spec;
 pub mod table;
 
-pub use life::{Input, Lifecycle, Step, Steps};
+pub use life::{Input, Lifecycle, REST, Step, Steps};
 pub use spec::{CommandSpec, Family, Host, Hosts, Key, Life, Needs, Tone};

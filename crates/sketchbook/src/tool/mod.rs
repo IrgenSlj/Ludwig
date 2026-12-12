@@ -38,7 +38,7 @@ use crate::instrument::{Scope, Shown};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Book, Guide, ItemId, Sheet, SheetId, Sticky};
 use crate::paint::Part;
-use crate::pen::{Pen, Size};
+use crate::pen::{Colour, Pen, Size};
 use crate::{Point2, Vec2};
 
 /// A contact as a tool sees it: the recognizer's gestures with points in sheet units.
@@ -79,6 +79,8 @@ pub enum Act {
     Delete,
     /// The text of the note being typed, as it stands; `width` is its widest line in em, as the client measured it.
     Text { text: String, width: Option<f64> },
+    /// A colour picked: the selection takes it, as one edit (`None`: each item's medium's own).
+    Recolour(Option<Colour>),
 }
 
 /// A note open for typing, for the client's text field.
@@ -105,7 +107,7 @@ pub struct Status {
     pub reading: Option<String>,
 }
 
-/// What new marks are made with: the pen, the pattern a fill lays, the paper a sticky note takes; and the size of
+/// What new marks are made with: the pen, the pattern a hatch lays, the paper a sticky note takes; and the size of
 /// the circle eraser.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Style {
