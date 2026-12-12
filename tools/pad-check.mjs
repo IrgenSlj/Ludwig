@@ -177,6 +177,9 @@ check(!bytes.includes('unicode/printable.rs'), 'the module links string escaping
 // Debug formatting of a float (`f64::clamp`'s panic message, a `{:?}` of a number) links core's float printer:
 // about 9 KB gzip. Numbers are written by `zmij`; use `.max(lo).min(hi)` for a clamp.
 check(!bytes.includes('num/flt2dec'), 'the module links core float printing');
+// The standard float parser (`str::parse::<f64>`) carries a table of powers of ten: the module is about 11.5 KB gzip
+// larger with it than with the JSON reader's own (`json::decimal`).
+check(!bytes.includes('num/dec2flt'), 'the module links the standard float parser');
 
 const report = {
   wasm: { raw: bytes.length, gzip },

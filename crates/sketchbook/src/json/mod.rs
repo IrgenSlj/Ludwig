@@ -10,6 +10,7 @@
 //! and write its fields by name. That keeps the module that ships to the browser small (a generic derived codec
 //! weighed about half of it) and the forms readable in one place per surface.
 
+mod decimal;
 mod read;
 mod types;
 mod values;

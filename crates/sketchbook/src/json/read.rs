@@ -243,10 +243,7 @@ impl Reader<'_> {
                 return Ok(Value::Int(i));
             }
         }
-        match text.parse::<f64>() {
-            Ok(x) if x.is_finite() => Ok(Value::Float(x)),
-            _ => Err(Error::syntax("number out of range", start)),
-        }
+        super::decimal::parse(text).map(Value::Float).ok_or_else(|| Error::syntax("number out of range", start))
     }
 }
 

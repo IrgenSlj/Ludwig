@@ -727,6 +727,15 @@ like a primary one before; no requested gesture used it. On a short window the v
   rounded parser, and its writer prints the shortest form that reads back to
   the same bits. `samples_round_trip_exactly` still holds, and a test checks
   20 000 bit patterns both ways. The engine keeps `float_roundtrip`.
+- **Amended 2026-12-13 (G4):** the reader parses numbers itself (`json::decimal`). The standard parser's table of
+  powers of ten was 10.4 KB gzip of the pad's module; with its code, this reader in its place saves 11.5 KB. Up to
+  19 digits with a power of ten within ±22: digits up to 2^53 are one exact operation, rounded once; more are
+  estimated the same way and corrected against the midpoints next to the estimate in 128-bit integers. Any other number is estimated from its
+  leading bits and corrected with exact whole numbers. Tests compare it bit for bit with the standard parser
+  (20 000 floats in shortest and long forms, 20 000 random decimals, integers, the known hard cases) and check
+  that a midpoint goes to the even neighbour. `tools/pad-check.mjs` refuses a module that links the standard
+  parser. Cost: a common number takes 49 ns natively against 13 ns, and the check's 3 MB book loads in 85 ms in
+  wasm against 56 ms.
 
 ### Ludwig Pad reads and writes its JSON itself (2026-12-12)
 
