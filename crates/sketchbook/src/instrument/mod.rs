@@ -13,10 +13,11 @@ pub mod edge;
 mod figure;
 mod form;
 pub mod look;
+mod size;
 mod template;
 mod ticks;
 
-pub use desk::{Desk, DeskRecord, Grab};
+pub use desk::{Desk, DeskRecord, Grab, On};
 pub use edge::{Edge, Held};
 pub use figure::{Sweep, compass, straight};
 pub use form::{Dial, Form, Label, Metal, Scale, Sizing};

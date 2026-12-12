@@ -1,6 +1,7 @@
 //! The drafting desk in the session. Instruments lie over the sheets: a press on one moves it (on its grip, turns
-//! it; a second finger turns it with the first), before the recognizer sees the press. A double tap on the grip
-//! turns it back level; on the body, it takes it away. A pen or mouse still draws while a finger holds an
+//! it; a second finger turns it with the first; on its size knob, resizes it), before the recognizer sees the
+//! press. A double tap on the grip turns it back level; on the knob, back to its standard size; on the body, it
+//! takes it away. A pen or mouse still draws while a finger holds an
 //! instrument. A stroke of a guided tool that starts within reach of an edge is held to that edge to its end; one
 //! started with Shift is held to the quick rule. Points between two events on a round edge are filled in, so an
 //! arc never cuts a corner. The desk goes to the painter as bodies, poses and what is pointed out over them
@@ -9,7 +10,7 @@
 use super::Pad;
 use crate::gesture::{Button, Phase, Point, PointerInput};
 use crate::ground;
-use crate::instrument::{self, BAND_PX, Desk, Held, Reading, Scope, look};
+use crate::instrument::{self, BAND_PX, Desk, Held, On, Reading, Scope, look};
 use crate::model::Guide;
 use crate::taps::{Pointer, Taps};
 use crate::tool::Event;
@@ -26,9 +27,9 @@ pub(super) struct Instruments {
     hover: Option<Held>,
     /// Pointers the desk has: one moving or turning an instrument, or a finger ignored while one is held.
     taken: Vec<u32>,
-    /// Presses on instruments, counted into taps, and the instrument the series is on (and whether on its grip).
+    /// Presses on instruments, counted into taps, and the instrument and part the series is on.
     taps: Taps,
-    tapped: Option<(instrument::Kind, bool)>,
+    tapped: Option<(instrument::Kind, On)>,
 }
 
 fn lerp(a: f64, b: f64, t: f64) -> f64 {
@@ -142,7 +143,7 @@ impl Pad {
             }
             Phase::Move if taken => {
                 self.instruments.taps.moved(e.at);
-                self.instruments.desk.drag(e.id, at, &scope);
+                self.instruments.desk.drag(e.id, at, e.mods.alt, &scope);
                 true
             }
             Phase::Up | Phase::Cancel if taken => {
@@ -151,11 +152,15 @@ impl Pad {
                 ins.desk.release(e.id);
                 let double = ins.taps.up(e.t_ms).is_some_and(|n| n >= 2) && e.phase == Phase::Up;
                 match (double, ins.tapped) {
-                    (true, Some((kind, true))) => {
+                    (true, Some((kind, On::Grip))) => {
                         ins.taps = Taps::new();
                         ins.desk.level(kind, &scope);
                     }
-                    (true, Some((kind, false))) => {
+                    (true, Some((kind, On::Knob))) => {
+                        ins.taps = Taps::new();
+                        ins.desk.resize(kind, 1.0, &scope);
+                    }
+                    (true, Some((kind, On::Body))) => {
                         ins.taps = Taps::new();
                         self.removed(kind);
                     }
@@ -219,7 +224,7 @@ impl Pad {
         let scope = self.scope();
         let ins = &self.instruments;
         for form in ins.desk.forms() {
-            let reading = Reading::of(form.sizing, &scope);
+            let reading = Reading::of(form, &scope);
             self.scene.instrument(form.kind.code(), &reading, || look::body(form, &reading));
         }
         self.scene.desk(ins.desk.posed(&scope));

@@ -77,7 +77,11 @@ pub struct Form {
     pub labels: Vec<Label>,
     /// Where a press turns the instrument: a disc, centre and radius.
     pub grip: (Point2, f64),
-    /// The point it turns about.
+    /// Where a press resizes it: a square knob, centre and half side ([`super::size`]).
+    pub knob: Option<(Point2, f64)>,
+    /// The size it is made in, a factor on its standard make (1 for a fixed instrument).
+    pub size: f64,
+    /// The point it turns about, and grows from.
     pub pivot: Point2,
 }
 
@@ -105,14 +109,22 @@ fn line(a: Point2, b: Point2) -> Edge {
 
 impl Form {
     pub fn of(kind: Kind) -> Form {
-        match kind {
+        Form::sized(kind, 1.0)
+    }
+
+    /// An instrument made in a size ([`super::size`]); a fixed one has one size.
+    pub fn sized(kind: Kind, size: f64) -> Form {
+        let size = if super::size::sized(kind) { size } else { 1.0 };
+        let mut f = match kind {
             Kind::Rule => rule(),
             Kind::Square45 => square(141.421_356_237_309_5, 141.421_356_237_309_5, Kind::Square45),
             Kind::Square60 => square(250.0, 144.337_567_297_406_4, Kind::Square60),
             Kind::Head => head(),
-            Kind::Protractor => protractor(),
-            Kind::Template => template::form(),
-        }
+            Kind::Protractor => protractor(super::size::DIAMETER / 2.0 * size),
+            Kind::Template => template::form(size),
+        };
+        f.size = size;
+        f
     }
 
     /// The outline's corners in instrument mm: every point of every piece and metal part.
@@ -136,6 +148,8 @@ fn bare(kind: Kind, sizing: Sizing, grip: (Point2, f64), pivot: Point2) -> Form 
         marks: Vec::new(),
         labels: Vec::new(),
         grip,
+        knob: None,
+        size: 1.0,
         pivot,
     }
 }
@@ -187,10 +201,11 @@ fn head() -> Form {
     f
 }
 
-/// A 180° protractor of radius 75: its base on y = 0 with the centre mark at the zero.
-fn protractor() -> Form {
-    let r = 75.0;
+/// A 180° protractor of radius `r`: its base on y = 0 with the centre mark at the zero, the grip above it and the
+/// size knob beside the grip.
+fn protractor(r: f64) -> Form {
     let mut f = bare(Kind::Protractor, Sizing::Glass, (v(0.0, 0.32 * r), 9.0), Point2::default());
+    f.knob = Some((v(20.0, 0.32 * r), 5.0));
     let half: Vec<Point2> = angle::circle(2).into_iter().take(49).map(|d| Point2::ORIGIN + d * r).collect();
     f.pieces.push(vec![half]);
     f.edges = vec![

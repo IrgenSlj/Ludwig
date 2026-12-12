@@ -99,6 +99,24 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ## Accepted
 
+### The protractor and the template come in sizes, set by a knob (D8, 2026-12-12)
+
+The protractor and the shape template carry a size knob, a square dish beside the round grip (on the template, at
+the other end of the grip's row). A drag on it resizes the instrument about its pivot by the pointer's distance
+from the pivot, settling on the nearest size: the protractor at the common 100, 150, 180, 200, 250 and 300 mm
+across, the template at 0.75, 1, 1.5 and 2 times its plate. With Alt it goes freely between the smallest and the
+largest, the protractor by whole mm, the template by twentieths. A double tap on the knob brings the standard size
+back (150 mm, the plate as made), as one on the grip brings it level. The size is read beside the knob while it is
+dragged, and kept with the desk in the settings (`size`, written only when not 1) and on the shelf.
+
+A resized instrument is remade from its form, not magnified: the protractor's dial and the template's holes grow,
+while the engraving keeps its height and the margins their width, as on a larger real one, and the template's
+figures read the holes' true size. The others keep one size (D12).
+
+- **Rejected:** scaling the body as a picture (the lettering would grow with it, and the template's figures would
+  lie); a size setting in a panel (the instrument is where the hand is).
+- **Would reverse it:** the owner wanting other plates (a template of other shapes) rather than one plate in sizes.
+
 ### The eraser is drawn as a rubber block at its true width (D7, 2026-12-12)
 
 The item and circle erasers show, at the pointer, a rubber block in a card sleeve leaning up and to the right
@@ -119,7 +137,7 @@ screen as the real one. At the first sizes (rule 300 mm, 45° square 250 mm, 30/
 the 45° square (177 mm legs) taller, so none lay whole in view. Each now takes the next common stock size down:
 rule 200 mm, 45° square 200 mm on the hypotenuse (141 mm legs), 30/60° square 250 mm on the long leg (144 mm short
 leg), all three inside that area; head 200 and 150 mm, which with its disc is still about 250 × 200 mm. The
-protractor (150 mm) and the template (200 × 110 mm of paper) keep theirs.
+protractor (150 mm) and the template (200 × 110 mm of paper) keep theirs as their standard size (D8).
 
 - **Kept:** true size through the calibration, and the stock's naming: a 45° square by its hypotenuse, a 30/60°
   square by its long leg.

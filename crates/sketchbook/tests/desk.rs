@@ -240,3 +240,43 @@ fn settings_kept_by_an_earlier_pad_still_read() {
     r.cmd(r#"{"do":"prefs","prefs":{"last":["hand"]}}"#);
     assert!(r.pad.chrome().groups.iter().any(|g| g.last == "pan"));
 }
+
+#[test]
+fn the_knob_steps_the_protractor_through_its_sizes_about_its_centre() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"protractor"}"#);
+    r.pad.take_scene();
+    // A 150 mm protractor laid in the middle: its centre (the pivot) at sheet (0, −37.5), its knob 20 mm right of
+    // the grip, 24 mm above the base.
+    let screen = |p: Vec2| (400.0 + p.x * PX, 300.0 - p.y * PX);
+    let centre = Vec2::new(0.0, -37.5);
+    let knob = centre + Vec2::new(20.0, 24.0);
+    // Out to 1.3 times as far: the nearest size is 200 mm across, and only the body is sent again.
+    r.drag(screen(knob), screen(centre + (knob - centre) * 1.3));
+    let delta = r.pad.take_scene();
+    assert_eq!(delta.instruments.iter().map(|(c, _)| *c).collect::<Vec<_>>(), [5]);
+    assert!(delta.desk.is_none(), "about its centre: the pose is unchanged");
+    let kept = r.pad.chrome().prefs.desk[0];
+    assert_eq!(kept.size, 4.0 / 3.0, "kept with the settings");
+    assert!(json::to_string(&kept).contains(r#""size":1.33"#));
+
+    // With Alt, freely by whole mm: the knob now sits 32 mm above the base.
+    let knob = centre + Vec2::new(20.0, 32.0);
+    r.mods = Mods { alt: true, ..Mods::default() };
+    r.down(screen(knob).0, screen(knob).1);
+    let to = screen(centre + (knob - centre) * 1.1);
+    r.mv(to.0, to.1);
+    let over = r.pad.take_scene().over.unwrap();
+    assert!(format!("{over:?}").contains("⌀220 mm"), "the size read beside the knob");
+    r.up(to.0, to.1);
+    r.mods = Mods::default();
+    assert_eq!(r.pad.chrome().prefs.desk[0].size, 220.0 / 150.0);
+
+    // A double tap on the knob brings back the standard size.
+    let knob = screen(centre + Vec2::new(20.0, 0.32 * 110.0));
+    r.click(knob.0, knob.1);
+    r.click(knob.0, knob.1);
+    assert_eq!(r.pad.chrome().prefs.desk[0].size, 1.0);
+    assert!(!json::to_string(&r.pad.chrome().prefs.desk[0]).contains("size"), "a standard size is not written");
+    assert_eq!(r.items(), 0, "and nothing drawn");
+}

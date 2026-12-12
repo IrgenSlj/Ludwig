@@ -59,11 +59,14 @@ pub struct Reading {
     /// The sheet's scale and the unit, beside a rule's figures.
     pub caption: Option<String>,
     pub dark: bool,
+    /// The size the form is made in, so a resized body is drawn again.
+    pub size: f64,
 }
 
 impl Reading {
     /// A glass instrument reads real mm where the sheet is to scale (else paper mm); a paper one reads its own mm.
-    pub fn of(sizing: Sizing, scope: &Scope) -> Reading {
+    pub fn of(form: &Form, scope: &Scope) -> Reading {
+        let sizing = form.sizing;
         let k = scope.k(sizing);
         let per_mm = match sizing {
             Sizing::Glass => k * scope.read_per_unit(),
@@ -72,7 +75,7 @@ impl Reading {
         let graduation = ticks::graduation(k / scope.units_per_px / per_mm);
         let unit = graduation.as_ref().map_or("mm", ticks::unit);
         let caption = (sizing == Sizing::Glass).then(|| caption(scope, unit));
-        Reading { per_mm, graduation, caption, dark: scope.dark }
+        Reading { per_mm, graduation, caption, dark: scope.dark, size: form.size }
     }
 }
 
@@ -125,6 +128,13 @@ pub fn body(form: &Form, reading: &Reading) -> Vec<Coat> {
         for rr in [r, r * 0.62] {
             let ring = ring(g, rr);
             marks.extend(ring.iter().zip(ring.iter().cycle().skip(1)).map(|(a, b)| [*a, *b]));
+        }
+    }
+    // The size knob: a square dish, two engraved squares.
+    if let Some((c, h)) = form.knob {
+        for h in [h, h * 0.55] {
+            let d = [(-h, -h), (h, -h), (h, h), (-h, h)].map(|(x, y)| c + Vec2::new(x, y));
+            marks.extend((0..4).map(|i| [d[i], d[(i + 1) % 4]]));
         }
     }
     let colour = if reading.dark { INK_ON_DARK } else { INK };
@@ -202,11 +212,13 @@ mod tests {
     #[test]
     fn a_rule_regraduates_with_the_zoom_and_a_plate_keeps_its_body() {
         let (near, far) = (scope(0.25), scope(0.5));
-        let rule = |s: &Scope| Reading::of(Sizing::Glass, s);
+        let rule = |s: &Scope| Reading::of(&Form::of(Kind::Rule), s);
         assert_ne!(rule(&near), rule(&far), "a glass rule reads more of the drawing zoomed out");
         assert_eq!(rule(&near).caption.as_deref(), Some("1:50 m"));
-        let plate = |s: &Scope| Reading::of(Sizing::Paper, s);
+        let plate = |s: &Scope| Reading::of(&Form::of(Kind::Template), s);
         assert_eq!(plate(&scope(0.25)), plate(&scope(0.26)), "a small zoom keeps the template's steps");
+        let big = Reading::of(&Form::sized(Kind::Template, 2.0), &scope(0.25));
+        assert_ne!(plate(&scope(0.25)), big, "a resized plate is drawn again");
         let body = body(&Form::of(Kind::Rule), &rule(&near));
         assert_eq!(body.iter().map(|c| c.look).collect::<Vec<_>>(), [Look::Acrylic, Look::Engrave]);
     }
