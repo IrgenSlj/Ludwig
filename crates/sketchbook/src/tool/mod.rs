@@ -13,6 +13,7 @@ mod framer;
 mod freehand;
 mod hand;
 mod hatcher;
+mod look;
 mod matcher;
 mod measure;
 mod polyline;

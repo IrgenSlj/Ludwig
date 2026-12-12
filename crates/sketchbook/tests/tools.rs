@@ -7,7 +7,9 @@ use ludwig_sketchbook::hatch::Pattern;
 use ludwig_sketchbook::json;
 use ludwig_sketchbook::model::{Body, Item};
 use ludwig_sketchbook::pad::Command;
+use ludwig_sketchbook::paint::Geom;
 use ludwig_sketchbook::pen::{Colour, Dash, Size};
+use ludwig_sketchbook::taps::Pointer;
 use ludwig_sketchbook::tool::catalogue::Control;
 use rig::Rig;
 
@@ -179,6 +181,32 @@ fn a_double_tap_latches_the_eraser_too() {
     assert!(!r.pad.chrome().latched);
     r.settle();
     assert!(live(&r).is_empty(), "erased");
+}
+
+#[test]
+fn the_eraser_shows_a_rubber_block_where_it_hovers_and_a_touch_leaves_none() {
+    let filled = |r: &mut Rig| {
+        let draft = r.pad.take_scene().draft.unwrap_or_default();
+        draft.parts.iter().filter(|p| matches!(p.geom, Geom::Ink(_))).count()
+    };
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"eraser"}"#);
+    r.pad.take_scene();
+    r.mv(300.0, 200.0);
+    assert_eq!(filled(&mut r), 2, "the rubber and its sleeve");
+    r.cmd(r#"{"do":"pick","tool":"window_eraser"}"#);
+    r.pad.take_scene();
+    r.mv(310.0, 200.0);
+    assert_eq!(filled(&mut r), 0, "the window eraser shows only its window");
+
+    r.cmd(r#"{"do":"pick","tool":"circle_eraser"}"#);
+    r.pointer = Pointer::Touch;
+    r.down(300.0, 300.0);
+    r.mv(360.0, 300.0);
+    assert_eq!(filled(&mut r), 2, "under the finger while it erases");
+    r.up(360.0, 300.0);
+    let draft = r.pad.take_scene().draft.unwrap_or_default();
+    assert!(draft.parts.is_empty(), "nothing stays where the finger lifted");
 }
 
 /// The x extents of the live strokes and lines, sorted, in sheet units.

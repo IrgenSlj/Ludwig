@@ -7,9 +7,10 @@
 //! edge ([`crate::cut`]): a cut item is deleted and what is left of it added as new items with its pen and
 //! placement, painted on top. A window dragged to the right takes only the items wholly inside it ([`Window`]).
 //! Fills and notes go whole, when the item eraser touches them or the circle or window holds them. A latched
-//! eraser erases while it hovers, until the press that lifts it.
+//! eraser erases while it hovers, until the press that lifts it. The item and circle erasers show a rubber block at
+//! the pointer ([`super::look`]), its round end as wide as what they take; a touch leaves none behind when it lifts.
 
-use super::{Cx, Draft, Event, Outcome, Tool};
+use super::{Cx, Draft, Event, Outcome, Tool, look};
 use crate::Point2;
 use crate::cache::Derived;
 use crate::cut::{self, Capsule, Convex, Left, Rect};
@@ -17,10 +18,11 @@ use crate::edit::Edit;
 use crate::hit::{Bounds, Take, Window};
 use crate::model::{Body, Item, ItemId};
 use crate::paint::{self, Geom, Part, Rgba};
+use crate::taps::Pointer;
 use ludwig_math::angle;
 
-/// How far past an item's ink the item eraser reaches, screen px.
-const REACH_PX: f64 = 4.0;
+/// How far past an item's ink the item eraser reaches, screen px: its block is twice this across, wide enough to read.
+const REACH_PX: f64 = 6.0;
 /// The circle's diameter at size 1, screen px.
 pub const CIRCLE_PX: f64 = 24.0;
 /// The shortest piece a cut keeps, screen px.
@@ -67,7 +69,7 @@ pub struct Eraser {
     from: Option<Point2>,
     last: Option<Point2>,
     taken: Vec<Taken>,
-    /// Where the pointer hovers, for the circle.
+    /// Where the pointer hovers, for the block and the circle.
     hover: Option<Point2>,
 }
 
@@ -161,13 +163,17 @@ impl Eraser {
             .flat_map(|t| t.left.iter().map(|b| Item { body: b.clone(), ..t.item.clone() }))
             .flat_map(|piece| Derived::of(&piece).parts)
             .collect();
-        match (self.way, self.window()) {
-            (Erase::Circle, _) => {
-                if let Some(c) = self.last.or(self.hover) {
-                    parts.push(circle_guide(c, radius(cx), cx.units_per_px));
-                }
+        let at = self.last.or(self.hover);
+        match (self.way, self.window(), at) {
+            (Erase::Item, _, Some(c)) => {
+                parts.extend(look::rubber(c, 2.0 * REACH_PX * cx.units_per_px, cx.units_per_px))
             }
-            (Erase::Window, Some(w)) => parts.push(paint::window(&w, cx.units_per_px, GUIDE)),
+            (Erase::Circle, _, Some(c)) => {
+                let r = radius(cx);
+                parts.extend(look::rubber(c, 2.0 * r, cx.units_per_px));
+                parts.push(circle_guide(c, r, cx.units_per_px));
+            }
+            (Erase::Window, Some(w), _) => parts.push(paint::window(&w, cx.units_per_px, GUIDE)),
             _ => {}
         }
         let hidden = self.taken.iter().map(|t| ItemId(t.item.meta.id.clone())).collect();
@@ -216,10 +222,10 @@ impl Tool for Eraser {
                 if let Some(a) = self.last.replace(p.at) {
                     self.sweep(a, p.at, cx);
                 }
-                self.hover = Some(p.at);
+                self.hover = (p.pointer != Pointer::Touch).then_some(p.at);
                 self.commit(cx)
             }
-            Event::Hover { p } if self.way == Erase::Circle => {
+            Event::Hover { p } if self.way != Erase::Window => {
                 self.hover = Some(p.at);
                 Outcome::draft(self.draft(cx))
             }

@@ -99,6 +99,18 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ## Accepted
 
+### The eraser is drawn as a rubber block at its true width (D7, 2026-12-12)
+
+The item and circle erasers show, at the pointer, a rubber block in a card sleeve leaning up and to the right
+(`tool/look.rs`), drawn in the tool's draft in screen px so it reads the same at any zoom. Its round end is centred
+on the pointer and is exactly as wide as what the eraser takes: the circle eraser's circle, or twice the item
+eraser's reach. The item eraser's reach went from 4 to 6 px, so its block (12 px across) can be seen beside the
+pointer. The window eraser shows only its window. A finger that lifts leaves no block behind; a mouse or pen keeps
+it where it hovers.
+
+- **Rejected:** a cursor image (the client's cursor knows neither the zoom nor the width); a block of a fixed size
+  for the item eraser (it would claim a width it does not take).
+
 ### The instruments a size smaller, to fit a laptop screen at true size (D12, 2026-12-12)
 
 The rule, the set squares and the drafting head are sized on the glass, so a laid instrument is as large on the
