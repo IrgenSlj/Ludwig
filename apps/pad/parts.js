@@ -10,6 +10,8 @@ const EM = 100;
 /** A note's line advance in em (crates/sketchbook/src/model.rs, NOTE_LINE) and its first baseline below the top. */
 export const NOTE_LINE = 1.3;
 const BASELINE = 1.0;
+/** The finest line drawn, CSS px; finer ones are drawn this wide and fainter. */
+const HAIRLINE = 0.6;
 
 export function css(rgba) {
   return '#' + (rgba >>> 0).toString(16).padStart(8, '0');
@@ -61,12 +63,19 @@ export function draw(g, parts, px) {
         g.fillStyle = p.colour;
         g.fill(p.path, 'evenodd');
         break;
-      case KIND.LINES:
+      case KIND.LINES: {
+        // A line finer than the hairline is drawn at the hairline and fainter by the same ratio: the ink per length
+        // stays its own, so a hatch keeps its tone at any zoom instead of darkening as its lines close up.
+        const fine = p.width / px < HAIRLINE;
+        const alpha = g.globalAlpha;
+        if (fine) g.globalAlpha = (alpha * p.width) / (HAIRLINE * px);
         g.strokeStyle = p.colour;
-        g.lineWidth = Math.max(p.width, 0.6 * px); // hatches and engraving stay visible zoomed out
+        g.lineWidth = fine ? HAIRLINE * px : p.width;
         g.lineCap = 'round';
         g.stroke(p.path);
+        g.globalAlpha = alpha;
         break;
+      }
       case KIND.FRAME:
         g.strokeStyle = p.colour;
         g.lineWidth = px;

@@ -205,6 +205,13 @@ criteria live here; machine-specific measurements stay in the ignored
   size buttons give three densities, and lines are anchored to the sheet
   origin so neighbouring fills line up. Directions are fixed unit vectors, so
   no platform maths runs and a test pins the hatch bits on native and wasm.
+- A hatch keeps its tone at any zoom. A line that would be finer than the
+  0.6 px hairline is drawn at the hairline and fainter by the same ratio, so
+  the ink per length stays its own (owner's screenshot, 2026-12-12: a hatch
+  laid at 400% went dark grey at 43%, its lines held at the hairline while
+  they closed up). Measured on a 45° hatch: grey 220 from 400% to 43%, where
+  it had fallen to 135. Dot tones still darken slightly below 20% (226 to
+  206); exact cover for dots comes with the WebGL2 sheets (S6.4).
 - The sketchbook clips its own hatch (even-odd, holes, dashes, dots) and keeps
   no workspace dependency but the base maths, so it can be lifted into another project. Drawing
   hatches with material tables, scales, pens and pattern files belong to a
