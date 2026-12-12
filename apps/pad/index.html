@@ -26,12 +26,15 @@ button{font:inherit;color:inherit}
 #tools,#values{display:contents}
 #rail .gap{flex:none;height:3px;pointer-events:none}
 #foot{position:fixed;left:12px;bottom:12px;width:var(--m);display:flex;flex-direction:column;align-items:center;gap:var(--gap);z-index:2}
+/* Keys at rest (rest.js): a group fades slowly out of sight and out of reach, and comes back quickly. */
+body.rest-file #rail>.key.mark,body.rest-tools #tools>*,body.rest-values #values>*,body.rest-foot :is(#foot>*,#close){opacity:0;pointer-events:none;
+  transition:transform .07s ease-out,box-shadow .07s ease-out,opacity .7s ease-in}
 /* A key. The face fills the circle; the rim is a ring drawn over its edge. */
 .key{--f1:#FCFBF7E6;--f2:#E3E0D6E6;position:relative;flex:none;display:grid;place-items:center;width:var(--k);height:var(--k);padding:0;border:0;border-radius:50%;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;color:var(--ink);
   background:var(--grain) 0 0/96px 96px,radial-gradient(circle at 50% 30%,var(--f1) 32%,var(--f2) 100%);
   -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
   box-shadow:inset 0 2px 1.5px rgba(255,255,255,.75),inset 0 -2px 3px rgba(30,32,38,.13),0 1.5px 1.5px rgba(30,32,38,.2),0 6px 10px -5px rgba(30,32,38,.34);
-  transition:transform .07s ease-out,box-shadow .07s ease-out}
+  transition:transform .07s ease-out,box-shadow .07s ease-out,opacity .18s ease-out}
 .key::before{content:"";position:absolute;inset:0;border-radius:50%;padding:var(--rim);pointer-events:none;
   background:linear-gradient(155deg,#fff 0%,#d2d6dc 28%,#8f959d 50%,#eff1f4 70%,#a8aeb6 100%);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
@@ -68,21 +71,19 @@ button{font:inherit;color:inherit}
 .key:hover .name,.key.hot .name,.key:focus-visible .name,.key[aria-pressed=true] .name{opacity:1}
 /* A key's choices, beside the rail. */
 #column{position:fixed;display:none;flex-direction:column;gap:var(--gap);z-index:3}
-/* The size wheel: a ridged roller in the keys' metal rim, turned along its length; a red hairline marks the stop,
-   and the readout beside it shows the width as it lands and a spot as wide as the nib. */
+/* Full screen: the sheet alone. The mark key keeps its place unseen, for the hold that brings the keys back. */
+body.full :is(#rail,#foot,#close,#column,.panel,#bar,#hint){opacity:0;pointer-events:none;transition:opacity .25s ease-in}
+body.full #rail>.key.mark{pointer-events:auto}
+/* The size wheel: no roller, only the line as a wedge at each stop's width, fading at its ends, turned along its
+   length under a red hairline that marks the stop; the readout beside it shows a sample of the line and the width
+   as it lands. */
 .wheel{position:relative;width:var(--s);height:calc(var(--k)*3.4);touch-action:none;cursor:ns-resize;outline-offset:3px;border-radius:calc(var(--s)/2)}
-.wheel .drum{position:absolute;inset:0;border-radius:inherit;
-  background:linear-gradient(rgba(30,32,38,.36),#0000 30%,rgba(255,255,255,.22) 50%,#0000 70%,rgba(30,32,38,.36)),
-    repeating-linear-gradient(#0000 0 4px,rgba(30,32,38,.2) 4px 5px,rgba(255,255,255,.65) 5px 7px) 0 var(--turn,0)/100% 7px,
-    var(--grain) 0 0/96px 96px,linear-gradient(90deg,#E3E0D6,#FCFBF7 45%,#E3E0D6);
-  box-shadow:0 1.5px 1.5px rgba(30,32,38,.2),0 6px 10px -5px rgba(30,32,38,.34)}
-.wheel .drum::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:var(--rim);
-  background:linear-gradient(155deg,#fff 0%,#d2d6dc 28%,#8f959d 50%,#eff1f4 70%,#a8aeb6 100%);
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
-  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-.wheel .drum::after{content:"";position:absolute;left:var(--rim);right:var(--rim);top:50%;height:2px;margin-top:-1px;background:#C4401F}
+.wheel .drum{position:absolute;inset:0;overflow:hidden;-webkit-mask:linear-gradient(#0000,#000 22%,#000 78%,#0000);mask:linear-gradient(#0000,#000 22%,#000 78%,#0000)}
+.wheel .drum::after{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:#C4401F}
 .wheel .out{position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:8px;padding:4px 11px;white-space:nowrap;font-size:12px;background:var(--grain) 0 0/96px,#FDFCF8F0;border:1px solid var(--rule);border-radius:999px;pointer-events:none}
 .wheel .out b{font:600 12px/1 ui-rounded,system-ui,sans-serif}
+.wheel .wedge{position:absolute;left:0;top:50%;overflow:visible;pointer-events:none;transform:translateY(var(--turn,0))}
+.wheel .sample{flex:none;display:block}
 .wheel .spot{flex:none;min-width:1px;min-height:1px;border-radius:50%;background:var(--c)}
 .wheel .spot.ring{background:none;border:1.5px solid var(--graphite)}
 #column.on{display:flex}

@@ -7,7 +7,7 @@
 
 import { h, onPressOutside, railEdge } from './dom.js';
 
-const HOLD_MS = 350;
+export const HOLD_MS = 350;
 /** Vertical travel, in CSS px, that moves a walk one key on: shorter than a key, so a thumb's slide covers a group. */
 const STEP_PX = 28;
 /** A pointer resting this long on a key previews its column. */

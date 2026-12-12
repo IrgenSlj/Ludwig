@@ -1,0 +1,172 @@
+//! The display settings both programs read (L19): how the keys look and how large they are, overall and by kind,
+//! when the keys rest and wake (B20), motion and contrast. One record with its defaults, each value kept within
+//! its range; a program keeps it among its settings and hands it to its client, which draws by it. The manager
+//! that edits it comes later.
+
+/// Declares a choice: a unit enum with the ids it is stored by, in the order of `ALL`.
+macro_rules! choice {
+    ($(#[$m:meta])* $ty:ident { $($(#[$vm:meta])* $v:ident: $id:literal),+ $(,)? }) => {
+        $(#[$m])*
+        #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+        pub enum $ty {
+            #[default]
+            $($(#[$vm])* $v),+
+        }
+
+        impl $ty {
+            pub const ALL: &'static [Self] = &[$($ty::$v),+];
+            /// The ids, in the order of `ALL`.
+            pub const IDS: &'static [&'static str] = &[$($id),+];
+
+            pub const fn id(self) -> &'static str {
+                match self {
+                    $($ty::$v => $id),+
+                }
+            }
+
+            pub fn from_id(id: &str) -> Option<Self> {
+                Self::IDS.iter().position(|i| *i == id).map(|i| Self::ALL[i])
+            }
+        }
+    };
+}
+
+choice! {
+    /// How the keys are drawn. The mark on the file key keeps its red either way.
+    Look { Colour: "colour", Mono: "mono" }
+}
+
+choice! {
+    /// Whether the chrome moves: keys that rest fade, panels slide. `System` follows the system's setting.
+    Motion { System: "system", Reduced: "reduced", Full: "full" }
+}
+
+choice! {
+    /// The contrast of the keys' ink and the chrome's text. Reserved: `High` is listed and not yet drawn.
+    Contrast { Normal: "normal", High: "high" }
+}
+
+/// The size of the keys: `all` scales every key, and each kind's own factor scales it on top.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Scale {
+    pub all: f64,
+    /// The file key, with the mark.
+    pub file: f64,
+    /// The group keys of the tools and what they open.
+    pub tools: f64,
+    /// The value keys: size, line, colour, pattern, paper.
+    pub values: f64,
+    /// The foot: history, layers, zoom, and the close key.
+    pub foot: f64,
+}
+
+/// When the keys rest out of sight and come back (B20). A time of 0 never rests.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rest {
+    /// The file key rests this long after the last input of any kind, s, and is the first back on any input.
+    pub idle_s: f64,
+    /// A group of keys rests this long after the pointer was last near it, s.
+    pub group_s: f64,
+    /// How near the pointer comes to wake a group, in key widths.
+    pub near: f64,
+}
+
+/// The display settings.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Display {
+    pub look: Look,
+    pub scale: Scale,
+    pub rest: Rest,
+    pub motion: Motion,
+    pub contrast: Contrast,
+}
+
+/// The range of each size factor.
+pub const SCALE: (f64, f64) = (0.75, 1.5);
+/// The range of the file key's rest, s, when it rests.
+pub const IDLE_S: (f64, f64) = (3.0, 120.0);
+/// The range of a group's rest, s, when it rests.
+pub const GROUP_S: (f64, f64) = (2.0, 60.0);
+/// The range of the wake distance, key widths.
+pub const NEAR: (f64, f64) = (0.25, 4.0);
+
+impl Default for Scale {
+    fn default() -> Self {
+        Self { all: 1.0, file: 1.0, tools: 1.0, values: 1.0, foot: 1.0 }
+    }
+}
+
+impl Default for Rest {
+    fn default() -> Self {
+        Self { idle_s: 10.0, group_s: 6.0, near: 1.0 }
+    }
+}
+
+/// `v` if it lies in `range`, else `default`.
+fn within(v: f64, (lo, hi): (f64, f64), default: f64) -> f64 {
+    if (lo..=hi).contains(&v) { v } else { default }
+}
+
+/// A rest time: 0 (never), or within `range`; else `default`.
+fn rest_time(v: f64, range: (f64, f64), default: f64) -> f64 {
+    if v == 0.0 { 0.0 } else { within(v, range, default) }
+}
+
+impl Display {
+    /// This record with every value out of its range set back to its default.
+    pub fn valid(self) -> Self {
+        let r = Rest::default();
+        let f = |v| within(v, SCALE, 1.0);
+        Self {
+            scale: Scale {
+                all: f(self.scale.all),
+                file: f(self.scale.file),
+                tools: f(self.scale.tools),
+                values: f(self.scale.values),
+                foot: f(self.scale.foot),
+            },
+            rest: Rest {
+                idle_s: rest_time(self.rest.idle_s, IDLE_S, r.idle_s),
+                group_s: rest_time(self.rest.group_s, GROUP_S, r.group_s),
+                near: within(self.rest.near, NEAR, r.near),
+            },
+            ..self
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_defaults_are_a_calm_clean_screen() {
+        let d = Display::default();
+        assert_eq!((d.look, d.motion, d.contrast), (Look::Colour, Motion::System, Contrast::Normal));
+        assert_eq!((d.rest.idle_s, d.rest.group_s, d.rest.near), (10.0, 6.0, 1.0));
+        assert_eq!(d.scale, Scale { all: 1.0, file: 1.0, tools: 1.0, values: 1.0, foot: 1.0 });
+        assert_eq!(d.valid(), d);
+    }
+
+    #[test]
+    fn values_out_of_range_go_back_to_their_defaults() {
+        let mut d = Display::default();
+        d.scale.tools = 3.0;
+        d.scale.all = f64::NAN;
+        d.scale.foot = 1.25;
+        d.rest = Rest { idle_s: 0.0, group_s: 1.0, near: 9.0 };
+        let v = d.valid();
+        assert_eq!((v.scale.tools, v.scale.all, v.scale.foot), (1.0, 1.0, 1.25));
+        assert_eq!((v.rest.idle_s, v.rest.group_s, v.rest.near), (0.0, 6.0, 1.0), "0 never rests");
+    }
+
+    #[test]
+    fn choices_read_back_by_id() {
+        for &m in Motion::ALL {
+            assert_eq!(Motion::from_id(m.id()), Some(m));
+        }
+        assert_eq!(Look::from_id("mono"), Some(Look::Mono));
+        assert_eq!(Look::from_id("grey"), None);
+        assert_eq!((Look::IDS.len(), Contrast::IDS.len()), (Look::ALL.len(), Contrast::ALL.len()));
+    }
+}

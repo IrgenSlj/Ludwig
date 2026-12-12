@@ -101,6 +101,26 @@ fn the_double_tap_gap_is_a_setting_the_pad_keeps() {
 }
 
 #[test]
+fn the_display_settings_are_one_record_the_pad_keeps_and_hands_back() {
+    let mut r = Rig::new();
+    let d = r.pad.chrome().display;
+    assert_eq!((d.rest.idle_s, d.rest.group_s, d.rest.near), (10.0, 6.0, 1.0), "a calm default");
+    r.cmd(r#"{"do":"display","display":{"look":"mono","rest":{"idle_s":0,"group_s":2}}}"#);
+    let c = r.pad.chrome();
+    assert_eq!((c.display.rest.idle_s, c.display.rest.group_s), (0.0, 2.0), "0: the file key never rests");
+    assert_eq!(c.display.look, ludwig_ops::display::Look::Mono);
+    assert_eq!(c.prefs.display, c.display, "kept with the settings");
+    let odd = r#"{"do":"display","display":{"scale":{"all":4}}}"#;
+    assert!(r.pad.command(ludwig_sketchbook::json::from_str(odd).unwrap()).is_err(), "a size out of range");
+    let json = ludwig_sketchbook::json::to_string(&c.prefs);
+    let mut next = Rig::new();
+    next.cmd(&format!(r#"{{"do":"prefs","prefs":{json}}}"#));
+    assert_eq!(next.pad.chrome().display, c.display, "the next visit takes it back");
+    next.cmd(r#"{"do":"prefs","prefs":{"display":{"rest":{"near":40}}}}"#);
+    assert_eq!(next.pad.chrome().display.rest.near, 1.0, "a stored value out of range takes its default");
+}
+
+#[test]
 fn the_system_click_count_latches_a_double_click_the_pad_timed_out() {
     let mut r = Rig::new();
     r.click(200.0, 200.0);
@@ -347,4 +367,24 @@ fn trace_sheets_stack_with_their_veil() {
     assert_eq!(r.items(), 1);
     r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, chrome.sheets[0].id));
     assert_eq!(r.items(), 0);
+}
+
+#[test]
+fn full_screen_hides_every_key_until_escape_or_f_and_escape_leaves_it_before_the_tool() {
+    let mut r = Rig::new();
+    let keys = r.pad.chrome().keys;
+    let bound = |id: &str| keys.iter().filter(|k| k.id == id).map(|k| k.chord.clone()).collect::<Vec<_>>();
+    assert_eq!((bound("full_screen"), bound("zoom_fit")), (vec!["f".to_string()], vec!["primary+0".to_string()]));
+    assert!(!r.pad.chrome().full, "a session opens with its keys");
+    r.cmd(r#"{"do":"run","id":"pencil"}"#);
+    r.cmd(r#"{"do":"run","id":"full_screen"}"#);
+    assert!(r.pad.chrome().full);
+    r.cmd(r#"{"do":"cancel"}"#);
+    let c = r.pad.chrome();
+    assert_eq!((c.full, c.current), (false, "pencil"), "Escape leaves full screen and keeps the pencil in hand");
+    r.cmd(r#"{"do":"run","id":"full_screen"}"#);
+    r.cmd(r#"{"do":"run","id":"full_screen"}"#);
+    assert!(!r.pad.chrome().full, "F again leaves it");
+    let kept = ludwig_sketchbook::json::to_string(&r.pad.chrome().prefs);
+    assert!(!kept.contains("full"), "not kept for the next session");
 }

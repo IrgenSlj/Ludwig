@@ -77,7 +77,22 @@ Outside the crate:
     - `calibrate.js`: screen calibration against a card held to the glass.
     - `file.js`: the file key's panel: save, open, export an image, copy and
       paste the book, and the way to the settings.
-    - `settings.js`: the pen latch and the way to the screen size.
+    - `settings.js`: the pen latch, the double tap's gap, when the keys
+      rest, and the way to the screen size.
+    - `rest.js`: the keys at rest (B20), by the display settings the chrome
+      carries (`chrome.display.rest`). A group (tools, values, foot) fades
+      `group_s` after the pointer was last within `near` key widths of it
+      and comes back as it nears; the file key fades `idle_s` after the last
+      input and only once the groups rest, and any input brings it back. A
+      touch or pen press near a resting group wakes it and reaches nothing
+      under it; focus wakes the group it lands on. Nothing rests while a
+      column, panel or note is open, in full screen, under reduced motion, or
+      at a time of 0. It only adds and removes `rest-<group>` classes on the
+      body.
+    - `full.js`: full screen (B21), as the pad keeps it (`chrome.full`): the
+      `full` class on the body hides every key; a hold on the mark key goes
+      full screen and, on its unseen place, leaves it; the browser's own full
+      screen is asked for where it allows, and leaving it leaves the pad's.
     - `host.js`: the program that opened the pad (`?host=<name>`), and the
       close that hands back to it: a message to the parent frame
       (`{ludwig: 'pad', event: 'close'}`), or back in history.

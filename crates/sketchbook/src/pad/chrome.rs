@@ -2,6 +2,7 @@
 
 use super::paper::{cut_of, size_name};
 use super::{Pad, Prefs};
+use crate::dash;
 use crate::ground;
 use crate::json::{Out, ToJson};
 use crate::media;
@@ -14,7 +15,7 @@ use crate::taps::LiftOn;
 use crate::tool::catalogue::{self, Control, Group};
 
 use crate::tool::{Status, Style};
-use ludwig_ops::REST;
+use ludwig_ops::{Display, REST};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct EntryView {
@@ -93,6 +94,11 @@ pub struct WheelView {
     pub default: Size,
     pub px: f64,
     pub mm: f64,
+    /// What each stop draws, screen px: the drum shows them as a wedge.
+    pub widths: Vec<f64>,
+    /// The size draws a line: its pattern in line widths (`dash::sample`), empty for solid. `None`: letters or a
+    /// circle, shown as a spot.
+    pub line: Option<Vec<f64>>,
 }
 
 /// A paper stock on offer.
@@ -130,6 +136,10 @@ pub struct Chrome {
     pub lift: LiftOn,
     /// The double tap's gap, ms.
     pub tap_gap_ms: f64,
+    /// How the chrome is drawn: the keys' look and size, when they rest and wake, motion, contrast.
+    pub display: Display,
+    /// Full screen: the client shows the sheet alone.
+    pub full: bool,
     /// The entry whose key shows pressed: the tool in hand's, or the instrument's whose turn it is.
     pub current: &'static str,
     /// The entries whose instruments are out on the desk.
@@ -244,6 +254,8 @@ impl ToJson for Chrome {
             .field("latched", &self.latched)
             .field("lift", &self.lift)
             .field("tap_gap_ms", &self.tap_gap_ms)
+            .field("display", &self.display)
+            .field("full", &self.full)
             .field("current", &self.current)
             .field("desk", &self.desk)
             .field("keys", &self.keys)
@@ -285,7 +297,9 @@ impl ToJson for WheelView {
             .field("stops", &self.stops)
             .field("default", &self.default)
             .field("px", &self.px)
-            .field("mm", &self.mm);
+            .field("mm", &self.mm)
+            .field("widths", &self.widths)
+            .field("line", &self.line);
     }
 }
 
@@ -294,7 +308,20 @@ impl Pad {
         let (control, px) = self.entry.kind.sized(&self.style)?;
         let scope = self.scope();
         let mm = px * scope.paper_per_unit * scope.units_per_px;
-        Some(WheelView { control, stops: &Size::LADDER, default: Size::default(), px, mm })
+        let kind = self.entry.kind;
+        let widths = Size::LADDER
+            .iter()
+            .map(|&size| {
+                let mut style = self.style;
+                match control {
+                    Control::Radius => style.radius = size,
+                    _ => style.pen.size = size,
+                }
+                kind.sized(&style).map_or(0.0, |(_, px)| px)
+            })
+            .collect();
+        let line = kind.sample_line().map(|dashed| if dashed { dash::sample(self.style.pen.dash) } else { Vec::new() });
+        Some(WheelView { control, stops: &Size::LADDER, default: Size::default(), px, mm, widths, line })
     }
 }
 
@@ -373,6 +400,8 @@ impl Pad {
             latched: self.recognizer.latched(),
             lift: self.lift,
             tap_gap_ms: self.recognizer.gap_ms,
+            display: self.display,
+            full: self.full,
             current: current.id,
             desk: catalogue::ENTRIES
                 .iter()

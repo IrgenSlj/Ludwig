@@ -1,7 +1,8 @@
 // The chrome, drawn from the pad's chrome state: one rail of round keys on the left (the file key with the mark at
 // its head, the tools and what they draw with) over the foot (undo, redo, the layers and the zoom, one block that
-// never wraps, and the close key under it when a host opened the pad), the column and panels they open, the scale bar, the hint beside the active tool,
-// the note field and the toast. Every key sends a command; nothing here decides.
+// never wraps, and the close key under it when a host opened the pad), the column and panels they open, the scale
+// bar, the hint beside the active tool, the note field and the toast; the keys rest and wake by the display
+// settings, and full screen hides them all. Every key sends a command; nothing here decides.
 
 import { esc, railEdge } from './dom.js';
 import { keyIcon } from './icons.js';
@@ -14,6 +15,8 @@ import { Settings } from './settings.js';
 import { host, close } from './host.js';
 import { Calibrate } from './calibrate.js';
 import { Writer } from './writer.js';
+import { Rest } from './rest.js';
+import { Full } from './full.js';
 
 /** The zoom key's choices: on a page to scale a step is the next standard scale, else the next zoom. */
 const ZOOM = [
@@ -41,18 +44,20 @@ export class Chrome {
     const toast = (t) => this.toast(t);
     this.file = new FileMenu($('#file'), { pad, send, toast, canvas, settings: (at) => this.settings.toggle(at) });
     this.writer = new Writer($('#note'), send);
+    this.rest = new Rest();
     this.state = null;
     this.head();
     this.foot();
   }
 
-  /** The file key at the rail's head: the mark, opening save, open, export and the settings. */
+  /** The file key at the rail's head: the mark, opening save, open, export and the settings; held, full screen. */
   head() {
-    const title = 'File: save, open, export, settings';
+    const title = 'File: save, open, export, settings · hold for full screen (F)';
     const file = key(true, { title, 'aria-label': title, 'aria-haspopup': 'dialog' });
     file.classList.add('mark');
     file.innerHTML = document.getElementById('mark').innerHTML;
-    file.onclick = () => this.file.toggle(file);
+    this.full = new Full(file, this.send, (t) => this.toast(t));
+    file.onclick = () => this.full.took() || this.file.toggle(file);
     this.el.rail.prepend(file, Object.assign(document.createElement('span'), { className: 'gap' }));
   }
 
@@ -111,6 +116,9 @@ export class Chrome {
     }
     this.bar(s.bar);
     this.hint(s);
+    this.full.render(s.full);
+    if (s.full) this.dismiss();
+    this.rest.render(s.display, s.full);
     this.writer.show(s.status.editing, s.ink_shown);
     if (s.notice && s.notice.seq !== this.noticeSeq) {
       this.noticeSeq = s.notice.seq;

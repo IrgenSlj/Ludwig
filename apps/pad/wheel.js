@@ -1,12 +1,14 @@
-// The size wheel: a ridged thumb wheel beside the rail for a size the pad keeps as a number (a nib's, a note's, the
-// eraser circle's). It turns through the stops the pad lists (`chrome.wheel`), and each stop it rests on is a style
-// command. Drag along it, turn the scroll wheel over it or over its key, or use the arrow keys; a double tap brings
-// the default size back. The readout is what the size draws as it lands on the paper. Nothing here decides a size:
-// the stops, the default and the readout come from the pad.
+// The size wheel: a line beside the rail, turned like a thumb wheel, for a size the pad keeps as a number (a nib's, a
+// note's, the eraser circle's). It turns through the stops the pad lists (`chrome.wheel`), and each stop it rests on is
+// a style command. Drag along it, turn the scroll wheel over it or over its key, or use the arrow keys; a double tap
+// brings the default size back. It shows no roller, only the line as a wedge under a red hairline, each stop as wide as
+// it draws, so turning it shows the line grow or thin; the readout is a sample of the line at its width, dash and
+// colour (a spot for letters, a ring for the eraser's circle) and what the size draws on the paper. Nothing here
+// decides a size: the stops, their widths, the pattern, the default and the readout come from the pad.
 
 import { h } from './dom.js';
 
-/** Travel along the wheel, in CSS px, that turns it one stop; the ridges are half that apart. */
+/** Travel along the wheel, in CSS px, that turns it one stop. */
 const STEP_PX = 14;
 /** Scroll travel that turns it one stop: a mouse wheel's notch. */
 const NOTCH = 100;
@@ -14,6 +16,10 @@ const NOTCH = 100;
 const SPOT_PX = 40;
 /** Two taps on the wheel this close, ms, bring the default size back. */
 const TAP_MS = 350;
+/** The wedge leaves this much of the drum either side, px. */
+const WEDGE_MARGIN = 5;
+/** The line sample's length, px: at least, and at most when a pattern asks for two periods. */
+const SAMPLE_PX = [64, 180];
 
 /** Whether control `c` is the tool's size wheel. */
 export function isWheel(c, s) {
@@ -33,6 +39,25 @@ function nearest(stops, v) {
   return stops[i] / v < v / stops[i - 1] ? i : i - 1;
 }
 
+/** A short line at width `px` (held to the spot's size), in pattern `line` (line widths), in colour `ink`. */
+function sample(px, line, ink) {
+  const w = Math.max(Math.min(px, SPOT_PX), 1);
+  const period = line.reduce((a, b) => a + b, 0) * w;
+  const long = Math.min(Math.max(period * 2, SAMPLE_PX[0]), SAMPLE_PX[1]);
+  const dash = line.length ? ` stroke-dasharray="${line.map((x) => (x * w).toFixed(2)).join(' ')}"` : '';
+  const y = (w / 2 + 1).toFixed(2);
+  const ends = `x1="${(w / 2).toFixed(2)}" y1="${y}" x2="${(long - w / 2).toFixed(2)}" y2="${y}"`;
+  const pen = `stroke="${ink}" stroke-width="${w.toFixed(2)}" stroke-linecap="round"${dash}`;
+  const box = `width="${long}" height="${(w + 2).toFixed(2)}"`;
+  return `<svg class="sample" ${box} aria-hidden="true"><line ${ends} ${pen}/></svg>`;
+}
+
+/** A spot as wide as the size draws: letters' height, or the eraser's circle as a ring. */
+function spot(px, c, ink) {
+  const d = Math.min(px, SPOT_PX);
+  return `<i class="${c === 'radius' ? 'spot ring' : 'spot'}" style="width:${d}px;height:${d}px;--c:${ink}"></i>`;
+}
+
 export class Wheel {
   /** `set(c, v)` sends the size. */
   constructor(set) {
@@ -44,6 +69,9 @@ export class Wheel {
     this.tapped = -Infinity;
     this.el = h('div', { class: 'wheel', role: 'slider', tabindex: '0', 'aria-valuemin': '0' });
     this.drum = this.el.appendChild(h('div', { class: 'drum' }));
+    this.wedge = this.drum.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
+    this.wedge.setAttribute('class', 'wedge');
+    this.wedge.setAttribute('aria-hidden', 'true');
     this.out = this.el.appendChild(h('div', { class: 'out' }));
     this.el.addEventListener('pointerdown', (e) => this.down(e));
     this.el.addEventListener('pointermove', (e) => this.drag(e.clientX, e.clientY));
@@ -66,12 +94,34 @@ export class Wheel {
     this.el.setAttribute('aria-valuenow', String(i));
     this.el.setAttribute('aria-valuetext', text);
     if (!this.walk) this.drum.style.setProperty('--turn', `${-i * STEP_PX}px`);
-    const d = Math.min(s.wheel.px, SPOT_PX);
-    const spot = this.c === 'radius' ? 'spot ring' : 'spot';
-    const sig = `${this.c}|${v}|${text}|${s.ink}`;
+    this.drawWedge(s);
+    const line = s.wheel.line;
+    const sig = `${this.c}|${v}|${text}|${s.ink}|${line}`;
     if (this.out.dataset.shows === sig) return;
     this.out.dataset.shows = sig;
-    this.out.innerHTML = `<i class="${spot}" style="width:${d}px;height:${d}px;--c:${s.ink}"></i><b>${text}</b>`;
+    this.out.innerHTML = `${line ? sample(s.wheel.px, line, s.ink) : spot(s.wheel.px, this.c, s.ink)}<b>${text}</b>`;
+  }
+
+  /** The line along the drum: each stop as wide as it draws, the widest held inside the drum. */
+  drawWedge(s) {
+    const { widths } = s.wheel;
+    const sig = `${widths}|${s.ink}`;
+    if (this.wedge.dataset.shows === sig) return;
+    this.wedge.dataset.shows = sig;
+    // The drum is as wide as a value key; it may not be laid out yet as the column opens.
+    const across = document.querySelector('#values .key')?.offsetWidth || 36;
+    const most = across - 2 * WEDGE_MARGIN;
+    const half = widths.map((w) => Math.max(Math.min(w, most), 0.75) / 2);
+    const c = most / 2;
+    // Stop j sits STEP_PX * j below the hairline before the turn; the drum's turn lifts the one it rests on to it.
+    const left = half.map((r, j) => `${(c - r).toFixed(2)},${j * STEP_PX}`);
+    const right = half.map((r, j) => `${(c + r).toFixed(2)},${j * STEP_PX}`).reverse();
+    const tall = (widths.length - 1) * STEP_PX;
+    this.wedge.setAttribute('viewBox', `0 0 ${most} ${tall}`);
+    this.wedge.setAttribute('width', String(most));
+    this.wedge.style.left = `calc(50% - ${most / 2}px)`;
+    this.wedge.setAttribute('height', String(tall));
+    this.wedge.innerHTML = `<polygon points="${[...left, ...right].join(' ')}" fill="${s.ink}"/>`;
   }
 
   value() {

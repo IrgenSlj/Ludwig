@@ -13,10 +13,11 @@ use ludwig_ops::{CommandSpec, Input, Step, Steps};
 type Run = Option<fn(&mut Pad)>;
 
 /// The commands the pad runs at once, and what each does here. Save and open are the client's: it has the files.
-static INSTANTS: [(&CommandSpec, Run); 9] = [
+static INSTANTS: [(&CommandSpec, Run); 10] = [
     (&s::UNDO, Some(|p| p.undo(true))),
     (&s::REDO, Some(|p| p.undo(false))),
     (&s::ZOOM_FIT, Some(Pad::go_home)),
+    (&s::FULL_SCREEN, Some(|p| p.full = !p.full)),
     (&s::ZOOM_IN, Some(|p| p.step(true))),
     (&s::ZOOM_OUT, Some(|p| p.step(false))),
     (&s::DELETE, Some(|p| p.act(&Act::Delete))),
@@ -99,11 +100,16 @@ impl Pad {
         self.changed.chrome = true;
     }
 
-    /// Escape. With nothing in progress and no instrument's turn, the tool is put down and the pad rests in select.
+    /// Escape. With nothing in progress it first leaves full screen; then, with no instrument's turn, the tool is
+    /// put down and the pad rests in select.
     pub(super) fn esc(&mut self) {
+        self.changed.chrome = true;
+        if self.full && !self.tool.busy() {
+            self.full = false;
+            return;
+        }
         let steps = self.life.step(Input::Esc { busy: self.tool.busy() });
         let _ = self.carry(steps, None);
-        self.changed.chrome = true;
     }
 
     /// An instrument was taken off the desk by hand.

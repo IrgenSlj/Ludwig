@@ -1,7 +1,8 @@
 //! What the pad hands you next time: the tool last picked in each group, the style, how a latched pen lifts and how
-//! slow a double tap may be, the screen's calibration, the paper last given to each kind of sheet, the scale last drawn at, the desk as it was
-//! left, and the sheet last worked on. The chrome carries the record; a client keeps it between visits and passes it back at start. The pad
-//! never reads storage itself, and a stored record from another version is taken for what in it is still valid.
+//! slow a double tap may be, the screen's calibration, the paper last given to each kind of sheet, the scale last
+//! drawn at, the desk as it was left, the sheet last worked on, and the display settings. The chrome carries the
+//! record; a client keeps it between visits and passes it back at start. The pad never reads storage itself, and a
+//! stored record from another version is taken for what in it is still valid.
 
 use super::Pad;
 use crate::edit::Edit;
@@ -13,6 +14,7 @@ use crate::taps::{LiftOn, TAP_GAP_MS, TAP_GAP_RANGE};
 use crate::tool::Style;
 use crate::tool::catalogue;
 use crate::view::CSS_PX_PER_MM;
+use ludwig_ops::Display;
 
 /// The settings a session leaves behind. Read back, an absent field takes its default.
 #[derive(Clone, Debug, PartialEq)]
@@ -37,6 +39,8 @@ pub struct Prefs {
     pub desk: Vec<DeskRecord>,
     /// The sheet last worked on, taken back if the book still has it live.
     pub sheet: Option<String>,
+    /// How the chrome is drawn, shared with Ludwig (`ludwig_ops::display`).
+    pub display: Display,
 }
 
 /// How a new sheet of one kind is cut: its stock, its size (`None`: endless) and edge, and its veil.
@@ -91,6 +95,7 @@ impl Default for Prefs {
             scale: None,
             desk: Vec::new(),
             sheet: None,
+            display: Display::default(),
         }
     }
 }
@@ -125,6 +130,7 @@ impl Pad {
             scale: self.anchor().world_per_unit(),
             desk: self.instruments.desk.records(),
             sheet: Some(self.sheet.0.clone()),
+            display: self.display,
         }
     }
 
@@ -139,6 +145,7 @@ impl Pad {
             self.style = e.preset(p.style);
         }
         self.lift = p.lift;
+        self.display = p.display.valid();
         self.recognizer.set_lift(p.lift);
         if (TAP_GAP_RANGE.0..=TAP_GAP_RANGE.1).contains(&p.tap_gap_ms) {
             self.recognizer.gap_ms = p.tap_gap_ms;
@@ -197,7 +204,8 @@ impl ToJson for Prefs {
             .field("trace", &self.trace)
             .field("scale", &self.scale)
             .field("desk", &self.desk)
-            .field("sheet", &self.sheet);
+            .field("sheet", &self.sheet)
+            .field("display", &self.display);
     }
 }
 
@@ -217,6 +225,7 @@ impl FromJson for Prefs {
             scale: f.or("scale", d.scale)?,
             desk: f.or("desk", d.desk)?,
             sheet: f.or("sheet", d.sheet)?,
+            display: f.or("display", d.display)?,
         })
     }
 }

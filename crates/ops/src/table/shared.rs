@@ -7,9 +7,14 @@ pub static SELECT: C =
 pub static PAN: C = C::new("pan", "Pan", F::View, T::Look, L::Tool).alias("P").pad(Built).ludwig(Built);
 pub static ZOOM_FIT: C = C::new("zoom_fit", "Zoom fit", F::View, T::Look, L::Instant)
     .alias("ZF")
-    .keys(&[Key::primary("0"), Key::canvas("f")])
+    .keys(&[Key::primary("0")])
     .pad(Built)
     .ludwig(Built);
+/// The sheet alone, every key out of sight; Escape or the same command brings them back.
+pub static FULL_SCREEN: C = C::new("full_screen", "Full screen", F::View, T::Look, L::Instant)
+    .keys(&[Key::canvas("f")])
+    .pad(Built)
+    .ludwig(Planned);
 pub static ZOOM_IN: C = C::new("zoom_in", "Zoom in", F::View, T::Look, L::Instant)
     .keys(&[Key::canvas("="), Key::canvas("+")])
     .pad(Built)
@@ -62,6 +67,25 @@ pub static PRINT: C = C::new("print", "Print", F::Document, T::File, L::Operator
 pub static ASK: C = C::new("ask", "Ask", F::Document, T::File, L::Instant).pad(Planned).ludwig(Planned);
 
 pub static ROWS: &[&C] = &[
-    &SELECT, &PAN, &ZOOM_FIT, &ZOOM_IN, &ZOOM_OUT, &LINE, &HATCH, &TEXT, &MEASURE, &DIMENSION, &MATCH, &DELETE, &UNDO,
-    &REDO, &SAVE, &OPEN, &IMPORT, &EXPORT, &PRINT, &ASK,
+    &SELECT,
+    &PAN,
+    &ZOOM_FIT,
+    &FULL_SCREEN,
+    &ZOOM_IN,
+    &ZOOM_OUT,
+    &LINE,
+    &HATCH,
+    &TEXT,
+    &MEASURE,
+    &DIMENSION,
+    &MATCH,
+    &DELETE,
+    &UNDO,
+    &REDO,
+    &SAVE,
+    &OPEN,
+    &IMPORT,
+    &EXPORT,
+    &PRINT,
+    &ASK,
 ];

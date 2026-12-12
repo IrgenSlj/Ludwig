@@ -5,15 +5,20 @@
 //! - [`table`]: every command as a row. A surface (the pad's rail, Ludwig's keys, a keymap, the agent) binds ids
 //!   and never redefines a command.
 //! - [`life`]: the lifecycle as a pure state machine: operators, tools and aids; Enter, Esc, a new command, an
-//!   aid taken away by hand. A host feeds it what the user did and carries out the steps it returns.
+//!   aid taken away by hand, a tool put down to rest in select. A host feeds it what the user did and carries out
+//!   the steps it returns.
+//! - [`display`]: the display settings both programs read: how the keys look and how large, when they rest and
+//!   wake, motion and contrast.
 //!
 //! The crate depends on nothing, so the pad's wasm links only the rows it binds.
 
 #![forbid(unsafe_code)]
 
+pub mod display;
 pub mod life;
 pub mod spec;
 pub mod table;
 
+pub use display::Display;
 pub use life::{Input, Lifecycle, REST, Step, Steps};
 pub use spec::{CommandSpec, Family, Host, Hosts, Key, Life, Needs, Tone};

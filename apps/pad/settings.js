@@ -1,5 +1,6 @@
 // The settings panel, reached from the file key: what holds for the whole pad rather than for one tool (how a
-// latched pen lifts, how slow a double tap may be, the screen's size). Each row sends a command; the pad keeps the settings between visits.
+// latched pen lifts, how slow a double tap may be, when the keys rest, the screen's size). Each row sends a
+// command; the pad keeps the settings between visits.
 
 import { h } from './dom.js';
 import { icon } from './icons.js';
@@ -24,11 +25,30 @@ export class Settings extends Panel {
     ].map(([ms, name]) => [ms, h('button', { onclick: () => send({ do: 'tap_gap', ms }) }, name)]);
     const gap = h('div', { class: 'row', role: 'group', 'aria-label': 'A double tap may be' });
     gap.append(...this.gap.map(([, b]) => b));
+    // When the keys rest out of sight: the file key after `idle` s without input, a group `group` s after the
+    // pointer was last near it; 0 never. The display record keeps everything else as it is.
+    this.display = null;
+    this.rest = [
+      [5, 3, 'soon'],
+      [10, 6, 'calm'],
+      [30, 15, 'late'],
+      [0, 0, 'never'],
+    ].map(([idle_s, group_s, name]) => {
+      const set = () => {
+        const d = this.display;
+        send({ do: 'display', display: { ...d, rest: { ...d.rest, idle_s, group_s } } });
+      };
+      return [idle_s, group_s, h('button', { onclick: set }, name)];
+    });
+    const rest = h('div', { class: 'row', role: 'group', 'aria-label': 'Keys rest out of sight' });
+    rest.append(...this.rest.map(([, , b]) => b));
     panel.append(
       h('span', { class: 'label' }, 'A pen latched by a double tap lifts with'),
       latch,
       h('span', { class: 'label' }, 'A double tap may be'),
       gap,
+      h('span', { class: 'label' }, 'Keys rest out of sight'),
+      rest,
       h(
         'button',
         {
@@ -47,5 +67,8 @@ export class Settings extends Panel {
   render(s) {
     for (const [on, b] of Object.entries(this.lift)) b.setAttribute('aria-pressed', String(s.lift === on));
     for (const [ms, b] of this.gap) b.setAttribute('aria-pressed', String(s.tap_gap_ms === ms));
+    this.display = s.display;
+    const r = s.display.rest;
+    for (const [idle, group, b] of this.rest) b.setAttribute('aria-pressed', String(r.idle_s === idle && r.group_s === group));
   }
 }

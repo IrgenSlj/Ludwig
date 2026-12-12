@@ -37,6 +37,12 @@ fn steps(dash: Dash) -> &'static [Step] {
     }
 }
 
+/// The pattern as drawn and gap lengths in turn, in line widths, a dot drawn as 0: what a client strokes with
+/// round ends to show a sample of the line (the pieces here have round ends too). Empty: solid.
+pub fn sample(dash: Dash) -> Vec<f64> {
+    steps(dash).iter().map(|s| if let Step::On(l) | Step::Off(l) = s { *l } else { 0.0 }).collect()
+}
+
 /// The mean width of a centreline.
 pub fn width(nodes: &[Node]) -> f64 {
     if nodes.is_empty() {

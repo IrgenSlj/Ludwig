@@ -99,6 +99,44 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ## Accepted
 
+### Full screen is a view command on F; Escape leaves it first (B21, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12: "tap and hold the main logo button it should get to full screen mode
+  (shortcut F) from which you can escape with ESC, F"). Built in `ops` (`shared::FULL_SCREEN`), the pad's `full`
+  flag and `apps/pad/full.js`.
+- **Decision:** `full_screen` is a shared instant on F; zoom fit gives up F and keeps Ctrl 0. The pad keeps the
+  flag, sends it in the chrome and does not keep it between sessions. Escape with nothing in progress leaves full
+  screen before it takes an instrument away or puts the tool down. The client hides every key and panel, asks the
+  browser for its own full screen where it allows, and leaves when the browser leaves. A hold on the mark key goes
+  full screen; the key stays in its place unseen, so the same hold there leaves it, the way back on a screen with
+  no keyboard. The way back is told once a session.
+- **Rejected:** a double or triple tap to leave (the owner's question): a double tap on the sheet is the pen's
+  latch (A13), and a triple tap would latch the pen on its way; a visible key to leave (the owner asked for none).
+
+### Display settings are one record in `ops`; the keys rest and wake by it (L19, B20, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12: "a privisionary list of Desplay settings shared between the apps"; the
+  rest times from R5, the groups' 6 s from the owner). Built in `ludwig_ops::display`, the pad's prefs and
+  `display` command, and `apps/pad/rest.js`; the manager that edits the record comes later.
+- **Decision:**
+  - One record, `Display`, in `crates/ops`: both programs bind `ops` and it depends on nothing, and these settings
+    say how the command keys show, so they sit beside the table. A program keeps it among its settings, hands it
+    to its client in the chrome, and sets it whole by one command; a value out of its range is refused by the
+    command and read as its default from storage.
+  - The list and its defaults: the keys' look (`colour`, or `mono`; the mark keeps its red), their size (one
+    factor for all and one each for the file key, the tools, the values and the foot, 0.75–1.5, default 1), when
+    they rest (`idle_s` 10 s for the file key, `group_s` 6 s for a group, 0 never; `near`, one key width, how close
+    the pointer comes to wake a group), motion (`system`, `reduced`, `full`) and contrast (`normal`, `high`).
+    The look, sizes and contrast are listed and not yet drawn.
+  - The keys rest in a set order: a group fades `group_s` after the pointer was last near it and comes back as it
+    nears; the file key fades last, `idle_s` after the last input and only once the groups rest, and is the first
+    back on any input. A press near a resting group wakes it and draws nothing; focus wakes the group it lands
+    on. Nothing rests while a column, a panel or a note is open, or under reduced motion. The settings offer the
+    times as four choices: soon, calm (the default), late, never.
+- **Rejected:** the record in the sketchbook (Ludwig would depend on the pad's crate to read its own keys); a
+  record per program (the keys are shared, so their settings are); fading every key at once (the file key is the
+  way back, so it stays longest).
+
 ### A design stage is a preset of the project, chosen in its settings (L13, 2026-12-12)
 
 - **Status:** accepted (owner, 2026-12-12). Built with Ludwig's project settings; nothing on screen waits for it.
@@ -248,9 +286,11 @@ criteria live here; machine-specific measurements stay in the ignored
   - The chrome carries one `wheel` for the tool in hand: its control (size or the eraser's radius), the stops,
     and what the current size draws on the screen (px) and on the paper (mm, at the current zoom). The tool kind
     decides what that is: a line's width at half pressure, a hatch line's, the letters, the circle across.
-  - The Pad shows it as a ridged roller beside the rail. Holding the key and sliding turns it, as does a drag
-    along it, the scroll wheel over it or over the key (a notch a stop), or the arrow keys. The key shows the
-    millimetres.
+  - The Pad shows it as the line itself beside the rail, no roller (owner, 2026-12-12: "remove the wheel
+    graphically and keep the rest"): a wedge at the width each stop draws (`WheelView.widths`), fading at its
+    ends, under a red hairline at the stop in use, and a sample of the line at its width, dash and colour
+    (`WheelView.line`, from `dash::sample`). Holding the key and sliding turns it, as does a drag along it, the
+    scroll wheel over it or over the key (a notch a stop), or the arrow keys. The key shows the millimetres.
 - **Why mm on the paper:** a nib is screen-sized, so the same size lands thinner when zoomed in; the readout says
   what a line drawn now measures on the sheet, the way a pen width is chosen.
 - **Rejected:** a slider with free values (no stops to come back to); a size in absolute mm (a marker and a pen

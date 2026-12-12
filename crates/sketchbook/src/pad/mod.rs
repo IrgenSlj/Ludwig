@@ -13,6 +13,7 @@
 mod chrome;
 mod command;
 mod desk;
+mod display;
 mod envelope;
 mod life;
 mod paper;
@@ -109,6 +110,10 @@ pub struct Pad {
     px_per_mm: f64,
     /// How the next paper sheet and the next trace sheet are cut.
     blanks: [Blank; 2],
+    /// How the client draws the chrome (`ludwig_ops::display`).
+    display: ludwig_ops::Display,
+    /// Full screen: the sheet alone, no key in sight. Not kept: a new session opens with its keys.
+    full: bool,
     ids: Ids,
     nonces: Nonces,
     epoch_ms: f64,
@@ -147,6 +152,8 @@ impl Pad {
             style: entry.preset(Style::default()),
             px_per_mm: CSS_PX_PER_MM,
             blanks: [Blank::for_kind(SheetKind::Paper), Blank::for_kind(SheetKind::Trace)],
+            display: ludwig_ops::Display::default(),
+            full: false,
             ids: Ids::new(format!("{seed:x}")),
             nonces: Nonces(seed),
             epoch_ms: config.epoch_ms,

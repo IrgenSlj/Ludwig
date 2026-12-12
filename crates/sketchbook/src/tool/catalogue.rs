@@ -119,6 +119,15 @@ impl Kind {
         };
         Some((Control::Size, px))
     }
+
+    /// What a sample of the kind's size shows: a line (`Some`, and whether it takes the pen's dash), or a spot.
+    pub fn sample_line(self) -> Option<bool> {
+        match self {
+            Kind::Freehand | Kind::Polyline | Kind::Compass => Some(true),
+            Kind::Hatch => Some(false),
+            _ => None,
+        }
+    }
 }
 
 /// One tool on offer.

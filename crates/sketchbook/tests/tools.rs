@@ -265,3 +265,22 @@ fn a_size_is_any_number_on_the_wheel_and_reads_as_what_it_draws_on_the_paper() {
     assert_eq!(r.pad.chrome().wheel, None);
     assert!(json::from_str::<Command>(r#"{"do":"style","size":40}"#).is_err(), "past the wheel");
 }
+
+#[test]
+fn the_wheel_shows_every_stop_as_drawn_and_a_sample_of_the_line() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"pen"}"#);
+    r.cmd(r#"{"do":"style","size":2.378,"dash":"dash_dot"}"#);
+    let w = r.pad.chrome().wheel.unwrap();
+    assert_eq!(w.widths.len(), w.stops.len());
+    assert!(w.widths.windows(2).all(|p| p[0] < p[1]), "a wedge: each stop wider than the last");
+    assert_eq!(w.widths[17], w.px, "the stop it rests on draws what it reads");
+    assert_eq!(w.line, Some(vec![8.0, 3.0, 0.0, 3.0]), "dash, gap, dot, gap in line widths");
+    r.cmd(r#"{"do":"pick","tool":"hatch"}"#);
+    assert_eq!(r.pad.chrome().wheel.unwrap().line, Some(vec![]), "a hatch line is solid");
+    r.cmd(r#"{"do":"pick","tool":"text"}"#);
+    assert_eq!(r.pad.chrome().wheel.unwrap().line, None, "letters show as a spot");
+    r.cmd(r#"{"do":"pick","tool":"circle_eraser"}"#);
+    let c = r.pad.chrome().wheel.unwrap();
+    assert_eq!((c.line, c.widths[12]), (None, 24.0), "the circle at each stop");
+}

@@ -69,6 +69,10 @@ pub enum Command {
     TapGap {
         ms: f64,
     },
+    /// How the chrome is drawn: the whole display record, every value within its range.
+    Display {
+        display: ludwig_ops::Display,
+    },
     /// Replace the book with a `ludwig.sketch/1` document.
     Load {
         book: String,
@@ -223,6 +227,13 @@ impl Pad {
                     return Err(PadError::Invalid("a tap gap is 250 to 1200 ms"));
                 }
                 self.recognizer.gap_ms = ms;
+                self.changed.chrome = true;
+            }
+            Command::Display { display } => {
+                if display.valid() != display {
+                    return Err(PadError::Invalid("a display setting is out of its range"));
+                }
+                self.display = display;
                 self.changed.chrome = true;
             }
             Command::Load { book } => self.load(&book)?,

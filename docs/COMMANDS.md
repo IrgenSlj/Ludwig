@@ -35,7 +35,8 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 |---|---|---|---|
 | select | ✓ | ✓ | the pad moves by dragging the selection, Shift copies |
 | pan (hand) | ✓ | ✓ | |
-| zoom fit / home | ✓ | ✓ | |
+| zoom fit / home | ✓ | ✓ | Ctrl 0 |
+| full screen | ✓ | planned | F; the sheet alone, Escape or F again brings the keys back; in the pad also a hold on the mark key (B21) |
 | zoom in, zoom out | ✓ | ✓ | one standard scale finer or coarser on pages |
 | line | ✓ | ✓ | straight segments in the pen's hand in the pad, exact lines and polylines in Ludwig |
 | hatch | ✓ | ✓ | never called fill (H9); the pad's own light hatch by hand, a pattern as a value on one key (H5); Ludwig's section hatch from the material catalogue |
@@ -52,6 +53,7 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 | text | ✓ | ✓ | annotation in Ludwig (produce) |
 | calibrate screen | ✓ | ✓ | true size on screen |
 | ask (chat) | ✓ | ✓ | new (W4); the agent uses this table |
+| display settings | ✓ | ✓ | one record, `ludwig_ops::display` (L19): the keys' look and size, when they rest and wake, motion, contrast; the pad's `display` command sets it whole |
 
 **Paired:** the same intent, each program its own result: a hand mark in the pad, an exact entity in Ludwig. The pair is the bridge from a calibrated trace to a model proposal (W5).
 
