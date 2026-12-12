@@ -689,14 +689,28 @@ criteria live here; machine-specific measurements stay in the ignored
   motion becomes memory. Adaptive menus measured slower than static ones and
   users preferred ones they control.
 - Multi-tap is a pure state machine fed with timed pointer events
-  (`ludwig_sketchbook::taps`): presses count on within 500 ms and 24 px
-  (mouse) or 40 px (pen, touch); a press that moves past the slop is a drag,
-  never a tap and never dropped; actions on two taps fire at the press, a
-  single-tap action that a double tap would contradict waits for the series
-  to settle. The pen latch goes down on a double tap and lifts on the next press
-  (default, the owner's choice: a tap or click stops it) or, as a setting, on a
-  double tap; a release never lifts it. Recorded traces replay in
-  tests.
+  (`ludwig_sketchbook::taps`): a press counts on when it comes within the gap
+  after the last press's release (500 ms by default; a setting from 250 to
+  1200 ms) and within 24 px (mouse) or 40 px (pen, touch). A press that moves
+  past the slop is a drag, never a tap and never dropped. Actions on two taps
+  fire at the press; a single-tap action that a double tap would contradict
+  waits for the series to settle. The pen latch goes down on a double tap and
+  lifts on the next press (default, the owner's choice: a tap or click stops
+  it) or, as a setting, on a double tap; a release never lifts it. Recorded
+  traces replay in tests.
+- **A double tap that always works (A13, R7.1):** four rules, each from a
+  fault that was found. (1) The gap runs from the release, not the press, so
+  a slow hand that holds each click still pairs. (2) A press that pairs with
+  the press that lifted the pen belongs to the stop, so a double click to stop
+  never latches again or leaves a dot. (3) A timer tick settles a series 120
+  ms later than an input would, because the page's frame clock can run ahead
+  of a press still queued. (4) The client sends the system's click count with
+  each mouse press, and a count of two or more pairs a press within 2 s and the
+  radius that the rules here missed. One residue remains: if the series had
+  already settled, the first tap's dot stays under the stroke's start.
+  **Rejected:** learning the user's rhythm (hidden state; the setting and the
+  system count cover it). **Would reverse:** traces where a pair inside the
+  gap still fails.
 - **Rejected:** "most used first" reordering; per-tool timers in client code.
 - **Would reverse:** measured trials on our own users showing an adaptive
   group beats a stable one.

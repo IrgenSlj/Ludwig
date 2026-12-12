@@ -7,13 +7,18 @@
 //!
 //! - One pointer pressed is a contact: [`Gesture::Begin`], [`Gesture::Move`]s, [`Gesture::End`].
 //! - With the latch on, a double tap keeps the contact after the release: hover moves draw until a press (or a
-//!   double tap, per [`LiftOn`]) ends it. The press that lifts the pen is swallowed.
+//!   double tap, per [`LiftOn`]) ends it. The press that lifts the pen is swallowed, and so is any press that
+//!   pairs with it: a double click to stop is a stop, never a new latch or a dot.
 //! - A second touch turns the contact into a pinch. A contact that never left the slop is cancelled; one that
 //!   moved ends and is kept, so a drawn line is never lost.
 //! - The middle button pans. While a pen is down, touches are ignored (the palm).
 
-use crate::taps::{Latch, LiftOn, PenStep, Pointer, Taps};
+use crate::taps::{Latch, LiftOn, PenStep, Pointer, TAP_GAP_MS, TapRules, Taps};
 use crate::{Point2, Vec2};
+
+/// How long a timer tick waits past a series' gap before settling it, ms: a bound on how late a press may reach the
+/// pad after the time it carries (a busy page, a frame being drawn).
+pub const SETTLE_GRACE_MS: f64 = 120.0;
 
 /// What a pointer event is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,6 +73,8 @@ pub struct PointerInput {
     pub tilt_deg: f64,
     pub t_ms: f64,
     pub mods: Mods,
+    /// For a press, the system's click count when the client has one (0 when not): a second opinion on a series.
+    pub clicks: u32,
 }
 
 /// A position with what the pen reported there. Screen px in a [`Gesture`]; sheet units once the pad converts it.
@@ -152,6 +159,10 @@ pub struct Recognizer {
     latch: Latch,
     /// Whether a double tap latches the pen (the active tool's choice).
     pub latching: bool,
+    /// The longest gap from a release to the next press of a tap series, ms.
+    pub gap_ms: f64,
+    /// The pen was just lifted: a press that pairs with the lifting press belongs to the stop.
+    stopping: bool,
     contact: Option<Contact>,
     pinch: Option<Pinch>,
     /// Touches down that are not the contact.
@@ -165,7 +176,7 @@ pub struct Recognizer {
 
 impl Recognizer {
     pub fn new(lift: LiftOn) -> Self {
-        Self { latch: Latch::new(lift), latching: true, ..Self::default() }
+        Self { latch: Latch::new(lift), latching: true, gap_ms: TAP_GAP_MS, ..Self::default() }
     }
 
     /// Whether the pen is latched down.
@@ -187,8 +198,14 @@ impl Recognizer {
         self.latch.lift = lift;
     }
 
-    /// Time passes with no input.
+    /// Time passes with no input, by a clock that may run ahead of input still on its way: a series settles only
+    /// [`SETTLE_GRACE_MS`] later than an input at the same time would settle it, so a second press that is late to
+    /// arrive still pairs.
     pub fn tick(&mut self, t_ms: f64, out: &mut Vec<Gesture>) {
+        self.settle(t_ms - SETTLE_GRACE_MS, out);
+    }
+
+    fn settle(&mut self, t_ms: f64, out: &mut Vec<Gesture>) {
         if let Some(count) = self.taps.settle(t_ms) {
             out.push(Gesture::Settled { count, at: self.last_press });
         }
@@ -200,10 +217,11 @@ impl Recognizer {
             out.push(Gesture::End { p: c.last, tap: None });
         }
         self.latch.down = false;
+        self.stopping = false;
     }
 
     pub fn feed(&mut self, e: &PointerInput, out: &mut Vec<Gesture>) {
-        self.tick(e.t_ms, out);
+        self.settle(e.t_ms, out);
         match e.phase {
             Phase::Down => self.down(e, out),
             Phase::Move => self.moved(e, out),
@@ -224,14 +242,21 @@ impl Recognizer {
             return; // a second pointer while one draws
         }
         let p = Point::of(e);
-        let count = self.taps.down(e.pointer, e.t_ms, e.at);
+        let rules = TapRules::with_gap(e.pointer, self.gap_ms);
+        let count = self.taps.down_with(rules, e.pointer, e.t_ms, e.at, e.clicks);
         self.last_press = e.at;
+        if std::mem::take(&mut self.stopping) && count > 1 {
+            self.stopping = true;
+            self.swallowed = Some(e.id);
+            return;
+        }
         if let Some(c) = &mut self.contact {
             // A press while the pen is latched: it lifts the pen or stays part of the stroke.
             if self.latch.press(count) == PenStep::Up {
                 out.push(Gesture::End { p, tap: None });
                 self.contact = None;
                 self.swallowed = Some(e.id);
+                self.stopping = true;
             } else {
                 (c.id, c.pressed, c.last) = (e.id, true, p);
                 out.push(Gesture::Move { p });
@@ -249,7 +274,7 @@ impl Recognizer {
             Some(c) if c.pointer == Pointer::Pen => true, // the palm
             Some(c) if c.pointer == Pointer::Touch && c.pressed => {
                 let moved = self.taps.moved(c.last.at);
-                self.taps.up();
+                self.taps.up(e.t_ms);
                 out.push(if moved { Gesture::End { p: c.last, tap: None } } else { Gesture::Cancel });
                 self.contact = None;
                 self.latch.down = false;
@@ -335,7 +360,7 @@ impl Recognizer {
         }
         if self.swallowed == Some(e.id) {
             self.swallowed = None;
-            self.taps.up();
+            self.taps.up(e.t_ms);
             return;
         }
         let Some(c) = &mut self.contact else { return };
@@ -343,7 +368,7 @@ impl Recognizer {
             return;
         }
         let p = Point::of(e);
-        let tap = self.taps.up();
+        let tap = self.taps.up(e.t_ms);
         if c.latched && !cancelled {
             (c.pressed, c.last) = (false, p);
             return;

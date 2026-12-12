@@ -124,6 +124,8 @@ pub struct Chrome {
     pub status: Status,
     pub latched: bool,
     pub lift: LiftOn,
+    /// The double tap's gap, ms.
+    pub tap_gap_ms: f64,
     /// The entry whose key shows pressed: the tool in hand's, or the instrument's whose turn it is.
     pub current: &'static str,
     /// The entries whose instruments are out on the desk.
@@ -236,6 +238,7 @@ impl ToJson for Chrome {
             .field("status", &self.status)
             .field("latched", &self.latched)
             .field("lift", &self.lift)
+            .field("tap_gap_ms", &self.tap_gap_ms)
             .field("current", &self.current)
             .field("desk", &self.desk)
             .field("keys", &self.keys)
@@ -354,6 +357,7 @@ impl Pad {
             status: self.status.clone(),
             latched: self.recognizer.latched(),
             lift: self.lift,
+            tap_gap_ms: self.recognizer.gap_ms,
             current: self.current().id,
             desk: catalogue::ENTRIES
                 .iter()

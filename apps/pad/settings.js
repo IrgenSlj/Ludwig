@@ -1,5 +1,5 @@
 // The settings panel, reached from the file key: what holds for the whole pad rather than for one tool (how a
-// latched pen lifts, the screen's size). Each row sends a command; the pad keeps the settings between visits.
+// latched pen lifts, how slow a double tap may be, the screen's size). Each row sends a command; the pad keeps the settings between visits.
 
 import { h } from './dom.js';
 import { icon } from './icons.js';
@@ -15,9 +15,20 @@ export class Settings extends Panel {
     };
     const latch = h('div', { class: 'row', role: 'group', 'aria-label': 'A latched pen lifts with' });
     latch.append(this.lift.press, this.lift.double_tap);
+    // The longest pause between the two taps, ms; the pad holds it to 250..1200.
+    this.gap = [
+      [350, 'quick'],
+      [500, 'usual'],
+      [800, 'slow'],
+      [1100, 'slower'],
+    ].map(([ms, name]) => [ms, h('button', { onclick: () => send({ do: 'tap_gap', ms }) }, name)]);
+    const gap = h('div', { class: 'row', role: 'group', 'aria-label': 'A double tap may be' });
+    gap.append(...this.gap.map(([, b]) => b));
     panel.append(
       h('span', { class: 'label' }, 'A pen latched by a double tap lifts with'),
       latch,
+      h('span', { class: 'label' }, 'A double tap may be'),
+      gap,
       h(
         'button',
         {
@@ -35,5 +46,6 @@ export class Settings extends Panel {
 
   render(s) {
     for (const [on, b] of Object.entries(this.lift)) b.setAttribute('aria-pressed', String(s.lift === on));
+    for (const [ms, b] of this.gap) b.setAttribute('aria-pressed', String(s.tap_gap_ms === ms));
   }
 }

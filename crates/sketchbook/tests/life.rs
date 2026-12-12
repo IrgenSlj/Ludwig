@@ -20,7 +20,7 @@ fn lines(r: &Rig) -> usize {
 
 fn vertex(r: &mut Rig, x: f64, y: f64) {
     r.click(x, y);
-    r.wait(600.0);
+    r.settle();
 }
 
 #[test]
@@ -69,7 +69,7 @@ fn a_double_tap_on_an_instrument_takes_it_away() {
     r.drag((400.0, 300.0), (420.0, 300.0));
     r.click(420.0, 300.0);
     assert_eq!(turn(&r).2, vec!["rule"], "a drag then a tap is no double tap");
-    r.wait(600.0);
+    r.settle();
     r.click(420.0, 300.0);
     r.click(420.0, 300.0);
     assert_eq!(turn(&r), ("pencil", "pencil", vec![]));

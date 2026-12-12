@@ -196,7 +196,7 @@ fn instruments_are_sent_as_bodies_poses_and_marks() {
 }
 
 fn raw(phase: u32, x: f64, y: f64, t_ms: f64) -> RawInput {
-    RawInput { phase, pointer: 0, id: 1, button: 0, x, y, pressure: 0.5, tilt_deg: 0.0, t_ms, mods: 0 }
+    RawInput { phase, pointer: 0, id: 1, button: 0, x, y, pressure: 0.5, tilt_deg: 0.0, t_ms, mods: 0, clicks: 0 }
 }
 
 fn command(b: &mut Bridge, json: &str) -> u32 {

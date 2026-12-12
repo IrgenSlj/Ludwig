@@ -15,7 +15,7 @@ fn two_crossing_strokes() -> Rig {
     let mut r = Rig::new();
     r.drag((100.0, 200.0), (300.0, 200.0));
     r.drag((200.0, 100.0), (200.0, 300.0));
-    r.wait(600.0);
+    r.settle();
     r.cmd(r#"{"do":"pick","tool":"select"}"#);
     r
 }
@@ -41,7 +41,7 @@ fn a_second_tap_or_tab_steps_down_through_overlapping_items() {
     let (first, second) = (live(&r)[0].meta.id.clone(), live(&r)[1].meta.id.clone());
     r.click(200.0, 200.0);
     assert_eq!(r.pad.chrome().status.choice, Some([0, 2]), "the topmost of two");
-    r.wait(600.0);
+    r.settle();
     r.click(200.0, 200.0);
     assert_eq!(r.pad.chrome().status.choice, Some([1, 2]));
     r.cmd(r#"{"do":"cycle"}"#);
@@ -94,7 +94,7 @@ fn a_shift_loop_on_empty_paper_adds_what_it_touches() {
     assert_eq!(live(&r).len(), 1);
     // A tap on empty paper clears the selection.
     r.click(200.0, 120.0);
-    r.wait(600.0);
+    r.settle();
     r.click(700.0, 500.0);
     assert_eq!(r.pad.chrome().status.selected, 0);
 }
@@ -107,7 +107,7 @@ fn a_note_is_typed_kept_reopened_and_emptied_away() {
     let editing = r.pad.chrome().status.editing.expect("a note opens");
     assert!(live(&r).is_empty(), "nothing is kept while typing");
     r.cmd(r#"{"do":"text","text":"north wall\nkeep the sill","width":6.5}"#);
-    r.wait(600.0);
+    r.settle();
     r.click(600.0, 500.0);
     assert!(r.pad.chrome().status.editing.is_none());
     let items = live(&r);
@@ -117,7 +117,7 @@ fn a_note_is_typed_kept_reopened_and_emptied_away() {
     let m = 2.0 * 0.15;
     assert!((n.extent.y - (2.0 * NOTE_LINE + m) * n.em).abs() < 1e-9 && (n.extent.x - (6.5 + m) * n.em).abs() < 1e-9);
 
-    r.wait(600.0);
+    r.settle();
     r.click(310.0, 310.0);
     assert_eq!(r.pad.chrome().status.editing.map(|e| e.text).as_deref(), Some("north wall\nkeep the sill"));
     r.cmd(r#"{"do":"text","text":"","width":0}"#);
@@ -203,12 +203,12 @@ fn tab_steps_the_fill_through_nested_regions() {
     for (x, y, s) in [(100.0, 100.0, 300.0), (200.0, 200.0, 50.0)] {
         for (px, py) in [(x, y), (x + s, y), (x + s, y + s)] {
             r.click(px, py);
-            r.wait(600.0);
+            r.settle();
         }
         for _ in 0..3 {
             r.click(x, y + s);
         }
-        r.wait(600.0);
+        r.settle();
     }
     r.cmd(r#"{"do":"pick","tool":"fill"}"#);
     r.mv(220.0, 220.0);
@@ -216,7 +216,7 @@ fn tab_steps_the_fill_through_nested_regions() {
     r.cmd(r#"{"do":"cycle"}"#);
     assert_eq!(r.pad.chrome().status.choice, Some([1, 2]));
     r.click(220.0, 220.0);
-    r.wait(600.0);
+    r.settle();
     let Body::Fill(f) = &live(&r)[2].body else { panic!("a fill") };
     assert!(f.holes.is_empty(), "the outer square with the pointer inside the inner one has no hole around it");
     let span = f.boundary.iter().map(|p| p.x).fold(f64::MIN, f64::max)

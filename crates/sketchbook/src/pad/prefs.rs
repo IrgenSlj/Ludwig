@@ -1,5 +1,5 @@
-//! What the pad hands you next time: the tool last picked in each group, the style, how a latched pen lifts, the
-//! screen's calibration, the paper last given to each kind of sheet, the scale last drawn at, the desk as it was
+//! What the pad hands you next time: the tool last picked in each group, the style, how a latched pen lifts and how
+//! slow a double tap may be, the screen's calibration, the paper last given to each kind of sheet, the scale last drawn at, the desk as it was
 //! left, and the sheet last worked on. The chrome carries the record; a client keeps it between visits and passes it back at start. The pad
 //! never reads storage itself, and a stored record from another version is taken for what in it is still valid.
 
@@ -9,7 +9,7 @@ use crate::instrument::{Desk, DeskRecord};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Anchor, DEFAULT_VEIL, Edge, MAX_VEIL, SheetId, SheetKind};
 use crate::paper::{Format, Stock};
-use crate::taps::LiftOn;
+use crate::taps::{LiftOn, TAP_GAP_MS, TAP_GAP_RANGE};
 use crate::tool::Style;
 use crate::tool::catalogue;
 use crate::view::CSS_PX_PER_MM;
@@ -23,6 +23,8 @@ pub struct Prefs {
     pub last: Vec<String>,
     pub style: Style,
     pub lift: LiftOn,
+    /// The longest gap from a release to the next press of a double tap, ms.
+    pub tap_gap_ms: f64,
     /// Screen px per mm, as calibrated.
     pub px_per_mm: f64,
     /// How a new paper sheet is cut.
@@ -82,6 +84,7 @@ impl Default for Prefs {
             last: Vec::new(),
             style: first.preset(Style::default()),
             lift: LiftOn::default(),
+            tap_gap_ms: TAP_GAP_MS,
             px_per_mm: CSS_PX_PER_MM,
             paper: Blank::for_kind(SheetKind::Paper),
             trace: Blank::for_kind(SheetKind::Trace),
@@ -115,6 +118,7 @@ impl Pad {
             last: self.last.iter().map(|(_, id)| (*id).to_owned()).collect(),
             style: self.style,
             lift: self.lift,
+            tap_gap_ms: self.recognizer.gap_ms,
             px_per_mm: self.px_per_mm,
             paper: self.blanks[0].clone(),
             trace: self.blanks[1].clone(),
@@ -136,6 +140,9 @@ impl Pad {
         }
         self.lift = p.lift;
         self.recognizer.set_lift(p.lift);
+        if (TAP_GAP_RANGE.0..=TAP_GAP_RANGE.1).contains(&p.tap_gap_ms) {
+            self.recognizer.gap_ms = p.tap_gap_ms;
+        }
         if PX_PER_MM.contains(&p.px_per_mm) {
             self.px_per_mm = p.px_per_mm;
         }
@@ -184,6 +191,7 @@ impl ToJson for Prefs {
             .field("last", &self.last)
             .field("style", &self.style)
             .field("lift", &self.lift)
+            .field("tap_gap_ms", &self.tap_gap_ms)
             .field("px_per_mm", &self.px_per_mm)
             .field("paper", &self.paper)
             .field("trace", &self.trace)
@@ -202,6 +210,7 @@ impl FromJson for Prefs {
             last: f.or("last", d.last)?,
             style: f.or("style", d.style)?,
             lift: f.or("lift", d.lift)?,
+            tap_gap_ms: f.or("tap_gap_ms", d.tap_gap_ms)?,
             px_per_mm: f.or("px_per_mm", d.px_per_mm)?,
             paper: f.or("paper", d.paper)?,
             trace: f.or("trace", d.trace)?,

@@ -1,4 +1,7 @@
 // Pointer and wheel events to pad inputs. No rule here: every sample goes to the pad, which decides.
+//
+// A mouse press waits for its mouse event, which follows at once, to carry the system's click count with it (the
+// pad's second opinion on a double click); anything else that comes first sends the press without it.
 
 const PHASE = { pointerdown: 0, pointermove: 1, pointerup: 2, pointercancel: 3 };
 const POINTER = { mouse: 0, pen: 1, touch: 2 };
@@ -31,7 +34,7 @@ function capture(el, id) {
 
 /** Feeds `el`'s pointer and wheel events to `pad`; calls `fx(bits)` with what changed. */
 export function attach(el, pad, fx) {
-  const send = (e, phase, src) => {
+  const send = (e, phase, src, clicks = 0) => {
     const r = el.getBoundingClientRect();
     const pressure = e.pointerType === 'mouse' ? (e.buttons ? 0.5 : 0) : src.pressure;
     fx(
@@ -46,12 +49,27 @@ export function attach(el, pad, fx) {
         tilt(src),
         src.timeStamp || e.timeStamp,
         mods(e),
+        clicks,
       ),
     );
   };
+  let held = null; // a mouse press waiting for its click count
+  const flush = (clicks = 0) => {
+    if (!held) return;
+    const e = held;
+    held = null;
+    send(e, 0, e, clicks);
+  };
+  el.addEventListener('mousedown', (e) => flush(e.detail));
   const on = (e) => {
+    flush();
     const phase = PHASE[e.type];
     if (phase === 0) capture(el, e.pointerId);
+    if (phase === 0 && e.pointerType === 'mouse') {
+      held = e;
+      setTimeout(flush, 0);
+      return;
+    }
     if (phase === 1 && e.getCoalescedEvents) {
       const all = e.getCoalescedEvents();
       if (all.length) {
@@ -67,6 +85,7 @@ export function attach(el, pad, fx) {
     'wheel',
     (e) => {
       e.preventDefault();
+      flush();
       const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1;
       const r = el.getBoundingClientRect();
       fx(pad.wheel(e.clientX - r.left, e.clientY - r.top, e.deltaX * k, e.deltaY * k, mods(e), e.timeStamp));

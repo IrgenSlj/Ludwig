@@ -45,7 +45,7 @@ fn a_single_click_becomes_a_dot_only_when_the_series_settles() {
     let fx = r.wait(100.0);
     assert!(fx.tick, "still waiting");
     assert_eq!(r.items(), 0);
-    let fx = r.wait(600.0);
+    let fx = r.settle();
     assert!(!fx.tick && fx.scene);
     assert_eq!(r.items(), 1);
 }
@@ -68,6 +68,82 @@ fn double_click_latches_and_the_next_click_stops_the_pen() {
     assert_eq!(r.items(), 1, "one stroke, no dot from either click");
     r.wait(1000.0);
     assert_eq!(r.items(), 1, "the lifting click leaves nothing behind");
+}
+
+#[test]
+fn a_slow_double_click_latches_however_long_each_click_is_held() {
+    let mut r = Rig::new();
+    r.down(200.0, 200.0);
+    r.wait(300.0); // held
+    r.up(200.0, 200.0);
+    r.wait(420.0); // paused: about 750 ms press to press
+    r.down(200.0, 200.0);
+    assert!(r.pad.chrome().latched);
+    r.up(200.0, 200.0);
+    r.mv(260.0, 230.0);
+    r.click(260.0, 230.0);
+    assert_eq!(r.items(), 1, "one stroke and no dot from the first click");
+}
+
+#[test]
+fn the_double_tap_gap_is_a_setting_the_pad_keeps() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"tap_gap","ms":900}"#);
+    assert_eq!(r.pad.chrome().tap_gap_ms, 900.0);
+    r.click(200.0, 200.0);
+    r.wait(800.0);
+    assert_eq!(r.items(), 0, "no dot yet: the series may still grow");
+    r.down(200.0, 200.0);
+    assert!(r.pad.chrome().latched, "a pause of 800 ms pairs at 900");
+    assert!(r.pad.command(ludwig_sketchbook::json::from_str(r#"{"do":"tap_gap","ms":5000}"#).unwrap()).is_err());
+    let kept = r.pad.chrome();
+    assert_eq!(kept.tap_gap_ms, 900.0);
+}
+
+#[test]
+fn the_system_click_count_latches_a_double_click_the_pad_timed_out() {
+    let mut r = Rig::new();
+    r.click(200.0, 200.0);
+    r.wait(700.0); // longer than the pad's gap; the first click has settled into a dot
+    r.clicks = 2;
+    r.down(200.0, 200.0);
+    assert!(r.pad.chrome().latched, "the system counted a double click");
+}
+
+#[test]
+fn a_second_click_late_to_arrive_still_pairs() {
+    // The page's frame clock passes the gap before a queued press carrying an earlier time is handled.
+    let mut r = Rig::new();
+    r.click(200.0, 200.0);
+    let up = r.t;
+    r.pad.tick(up + 530.0);
+    r.t = up + 480.0;
+    r.down(200.0, 200.0);
+    assert!(r.pad.chrome().latched);
+}
+
+#[test]
+fn a_double_click_to_stop_is_a_stop() {
+    let mut r = Rig::new();
+    r.click(200.0, 200.0);
+    r.click(200.0, 200.0);
+    r.mv(260.0, 220.0);
+    r.click(260.0, 220.0);
+    assert!(!r.pad.chrome().latched, "the first click lifts the pen");
+    r.click(260.0, 220.0);
+    assert!(!r.pad.chrome().latched, "the second click does not put it down again");
+    r.wait(1000.0);
+    assert_eq!(r.items(), 1, "and leaves no dot");
+    // After a pause a double click starts a new line; straight after a stop, so does one somewhere else.
+    r.click(300.0, 300.0);
+    r.down(300.0, 300.0);
+    assert!(r.pad.chrome().latched);
+    r.up(300.0, 300.0);
+    r.mv(340.0, 300.0);
+    r.click(340.0, 300.0);
+    r.click(500.0, 100.0);
+    r.down(500.0, 100.0);
+    assert!(r.pad.chrome().latched, "a double click away from the stop latches at once");
 }
 
 #[test]

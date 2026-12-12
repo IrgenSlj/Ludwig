@@ -109,7 +109,7 @@ fn a_latched_pen_started_by_an_edge_stays_on_it() {
     }
     r.click(520.0, 100.0);
     assert!(!r.pad.chrome().latched);
-    r.wait(600.0);
+    r.settle();
     let s = &strokes(&r)[0];
     assert!(matches!(s.guide, Guide::Ruler { .. }));
     assert!(s.samples.iter().all(|p| (p.at.y - 16.0).abs() < 1e-9), "every point on the edge");

@@ -146,7 +146,7 @@ impl Pad {
                 let ins = &mut self.instruments;
                 ins.taken.retain(|&id| id != e.id);
                 ins.desk.release(e.id);
-                let double = ins.taps.up().is_some_and(|n| n >= 2) && e.phase == Phase::Up;
+                let double = ins.taps.up(e.t_ms).is_some_and(|n| n >= 2) && e.phase == Phase::Up;
                 match (double, ins.tapped) {
                     (true, Some((kind, true))) => {
                         ins.taps = Taps::new();

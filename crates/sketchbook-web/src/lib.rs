@@ -59,8 +59,9 @@ pub extern "C" fn pad_input(
     tilt_deg: f64,
     t_ms: f64,
     mods: u32,
+    clicks: u32,
 ) -> u32 {
-    with(|b| b.input(RawInput { phase, pointer, id, button, x, y, pressure, tilt_deg, t_ms, mods }))
+    with(|b| b.input(RawInput { phase, pointer, id, button, x, y, pressure, tilt_deg, t_ms, mods, clicks }))
 }
 
 #[allow(unsafe_code)]

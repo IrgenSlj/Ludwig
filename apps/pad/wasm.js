@@ -29,8 +29,8 @@ export class Pad {
     return new Uint8Array(this.x.memory.buffer, this.x.io_ptr(), len);
   }
 
-  input(phase, pointer, id, button, x, y, pressure, tilt, t, mods) {
-    return this.x.pad_input(phase, pointer, id, button, x, y, pressure, tilt, t, mods);
+  input(phase, pointer, id, button, x, y, pressure, tilt, t, mods, clicks = 0) {
+    return this.x.pad_input(phase, pointer, id, button, x, y, pressure, tilt, t, mods, clicks);
   }
   wheel(x, y, dx, dy, mods, t) {
     return this.x.pad_wheel(x, y, dx, dy, mods, t);

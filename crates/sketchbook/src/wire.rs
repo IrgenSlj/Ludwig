@@ -250,6 +250,8 @@ pub struct RawInput {
     pub t_ms: f64,
     /// 1 shift, 2 alt, 4 ctrl.
     pub mods: u32,
+    /// For a press, the system's click count (0 when the client has none).
+    pub clicks: u32,
 }
 
 impl RawInput {
@@ -273,6 +275,7 @@ impl RawInput {
             tilt_deg: self.tilt_deg,
             t_ms: self.t_ms,
             mods: Mods::from_bits(self.mods),
+            clicks: self.clicks,
         })
     }
 }

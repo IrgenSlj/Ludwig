@@ -9,7 +9,7 @@ use crate::edit::{self, Edit};
 use crate::fill::Pattern;
 use crate::model::{Anchor, Book, SheetId, SheetKind, Sticky};
 use crate::pen::{Colour, Dash, Medium, Size};
-use crate::taps::LiftOn;
+use crate::taps::{LiftOn, TAP_GAP_RANGE};
 use crate::tool::Act;
 use crate::tool::catalogue::{self, Group};
 
@@ -64,6 +64,10 @@ pub enum Command {
     /// What lifts a latched pen.
     Lift {
         on: LiftOn,
+    },
+    /// The longest gap from a release to the next press of a double tap, ms, within [`TAP_GAP_RANGE`].
+    TapGap {
+        ms: f64,
     },
     /// Replace the book with a `ludwig.sketch/1` document.
     Load {
@@ -207,6 +211,13 @@ impl Pad {
             Command::Lift { on } => {
                 self.lift = on;
                 self.recognizer.set_lift(on);
+                self.changed.chrome = true;
+            }
+            Command::TapGap { ms } => {
+                if !(TAP_GAP_RANGE.0..=TAP_GAP_RANGE.1).contains(&ms) {
+                    return Err(PadError::Invalid("a tap gap is 250 to 1200 ms"));
+                }
+                self.recognizer.gap_ms = ms;
                 self.changed.chrome = true;
             }
             Command::Load { book } => self.load(&book)?,

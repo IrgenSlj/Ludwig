@@ -18,7 +18,7 @@ fn live(r: &Rig) -> Vec<Item> {
 /// Taps one vertex, letting its series settle so the next tap starts a new one.
 fn vertex(r: &mut Rig, x: f64, y: f64) {
     r.click(x, y);
-    r.wait(600.0);
+    r.settle();
 }
 
 fn square(r: &mut Rig, x: f64, y: f64, s: f64) {
@@ -29,7 +29,7 @@ fn square(r: &mut Rig, x: f64, y: f64, s: f64) {
     for _ in 0..3 {
         r.click(x, y + s);
     }
-    r.wait(600.0);
+    r.settle();
 }
 
 #[test]
@@ -42,7 +42,7 @@ fn a_polyline_takes_a_vertex_per_tap_and_a_double_tap_ends_it() {
     r.click(300.0, 250.0);
     r.click(300.0, 250.0);
     assert!(!r.pad.chrome().latched, "a polyline reads double taps itself");
-    r.wait(600.0);
+    r.settle();
     let items = live(&r);
     let [item] = items.as_slice() else { panic!("one line, got {}", items.len()) };
     let Body::Line(l) = &item.body else { panic!("a line") };
@@ -59,7 +59,7 @@ fn a_triple_tap_closes_and_a_drag_adds_an_end_vertex() {
     for _ in 0..3 {
         r.click(100.0, 300.0);
     }
-    r.wait(600.0);
+    r.settle();
     let items = live(&r);
     let Body::Line(l) = &items[0].body else { panic!("a line") };
     assert!(l.closed);
@@ -177,7 +177,7 @@ fn a_double_tap_latches_the_eraser_too() {
     }
     r.click(300.0, 400.0);
     assert!(!r.pad.chrome().latched);
-    r.wait(600.0);
+    r.settle();
     assert!(live(&r).is_empty(), "erased");
 }
 

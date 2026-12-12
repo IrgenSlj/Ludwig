@@ -13,6 +13,8 @@ pub struct Rig {
     pub t: f64,
     pub pointer: Pointer,
     pub mods: Mods,
+    /// The system's click count the next press carries (0: none), then cleared.
+    pub clicks: u32,
 }
 
 impl Rig {
@@ -20,7 +22,7 @@ impl Rig {
         let mut pad = Pad::new(Config { project: "test".into(), seed: 7, epoch_ms: 1.0e12 });
         pad.command(Command::Resize { width: 800.0, height: 600.0 }).unwrap();
         pad.take_scene();
-        Self { pad, t: 1000.0, pointer: Pointer::Mouse, mods: Mods::default() }
+        Self { pad, t: 1000.0, pointer: Pointer::Mouse, mods: Mods::default(), clicks: 0 }
     }
 
     pub fn ev(&mut self, phase: Phase, id: u32, x: f64, y: f64) -> Effects {
@@ -35,6 +37,7 @@ impl Rig {
             tilt_deg: 0.0,
             t_ms: self.t,
             mods: self.mods,
+            clicks: if phase == Phase::Down { std::mem::take(&mut self.clicks) } else { 0 },
         };
         self.pad.handle(&e)
     }
@@ -67,6 +70,10 @@ impl Rig {
     pub fn wait(&mut self, ms: f64) -> Effects {
         self.t += ms;
         self.pad.tick(self.t)
+    }
+    /// Waits until any tap series has settled: past the gap and the tick's grace.
+    pub fn settle(&mut self) -> Effects {
+        self.wait(700.0)
     }
     pub fn cmd(&mut self, json: &str) -> Effects {
         self.pad.command(json::from_str(json).unwrap()).unwrap()

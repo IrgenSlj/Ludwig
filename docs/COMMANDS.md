@@ -75,7 +75,7 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 - eraser, in three ways as one command's variants: whole items, a circle swept along the pointer, a window (dragged right it takes the items wholly inside; left, the ink inside, cut at its edge: no way erases outside what it marks);
 - instruments: scale rule, set squares, drafting head, protractor, shape template;
 - notes: sticky note, paper tape;
-- the pen latch (lift);
+- the pen latch (lift) and how slow its double tap may be (tap_gap);
 - paper (stock, format, edge);
 - sheets (new, select, rename, show and lock, reorder, delete);
 - style (size, opacity, colour, dash);

@@ -1,11 +1,15 @@
 //! Multi-tap recognition and the pen latch, as pure state machines fed with pointer events.
 //!
-//! [`Taps`] counts presses: a press counts on from the last one when it comes soon enough, near enough, from the
-//! same kind of pointer, and the last press stayed a tap. A press that moves past the slop becomes a drag; it is
-//! never a tap and never discarded. Actions on a count of two fire at the press itself; a single-tap action that a
-//! double tap would contradict waits for [`Taps::settle`], which reports a series once its interval has passed
-//! with no new press. Times are ms, positions screen px; the caller supplies both, so a recorded trace replays
-//! to the same result.
+//! [`Taps`] counts presses: a press counts on from the last one when it comes soon enough after that one's release,
+//! near enough, from the same kind of pointer, and the last press stayed a tap. The gap is timed from release to
+//! press, so a slow hand that holds each click longer still pairs; a press that moves past the slop becomes a drag,
+//! never a tap and never discarded. The system's own click count, when the client has one, is a second opinion:
+//! it pairs a press that the rules here would have missed.
+//!
+//! Actions on a count of two fire at the press itself; a single-tap action that a double tap would contradict waits
+//! for [`Taps::settle`], which reports a series once its interval has passed after the last release with no new
+//! press. Times are ms, positions screen px; the caller supplies both, so a recorded trace replays to the same
+//! result.
 //!
 //! [`Latch`] is the pen: a double tap puts it down (drawing follows the pointer, pressed or not) and a press or a
 //! double tap, per [`LiftOn`], lifts it. A release never lifts it.
@@ -20,10 +24,17 @@ pub enum Pointer {
     Touch,
 }
 
+/// The default gap from a release to the next press of a series, ms: the desktop systems' usual double-click time.
+pub const TAP_GAP_MS: f64 = 500.0;
+/// The range a client may set the gap to.
+pub const TAP_GAP_RANGE: (f64, f64) = (250.0, 1200.0);
+/// The longest gap over which the system's click count is believed.
+const SYSTEM_GAP_MS: f64 = 2000.0;
+
 /// Tap limits for one kind of pointer.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TapRules {
-    /// Longest time from one press to the next in a series, ms.
+    /// Longest gap from one release to the next press in a series, ms.
     pub interval_ms: f64,
     /// Farthest one press may be from the last in a series, px.
     pub radius_px: f64,
@@ -32,11 +43,17 @@ pub struct TapRules {
 }
 
 impl TapRules {
-    /// The desktop default interval (500 ms) and radii for a fine or a coarse pointer.
+    /// The default gap and the radii for a fine or a coarse pointer.
     pub fn of(pointer: Pointer) -> Self {
+        Self::with_gap(pointer, TAP_GAP_MS)
+    }
+
+    /// The radii for `pointer` with a gap of `gap_ms`, held to [`TAP_GAP_RANGE`].
+    pub fn with_gap(pointer: Pointer, gap_ms: f64) -> Self {
+        let interval_ms = if gap_ms.is_finite() { gap_ms.clamp(TAP_GAP_RANGE.0, TAP_GAP_RANGE.1) } else { TAP_GAP_MS };
         match pointer {
-            Pointer::Mouse => Self { interval_ms: 500.0, radius_px: 24.0, slop_px: 6.0 },
-            Pointer::Pen | Pointer::Touch => Self { interval_ms: 500.0, radius_px: 40.0, slop_px: 10.0 },
+            Pointer::Mouse => Self { interval_ms, radius_px: 24.0, slop_px: 6.0 },
+            Pointer::Pen | Pointer::Touch => Self { interval_ms, radius_px: 40.0, slop_px: 10.0 },
         }
     }
 }
@@ -45,12 +62,15 @@ impl TapRules {
 struct Press {
     pointer: Pointer,
     rules: TapRules,
+    /// When it was released; while held, when it was pressed.
     t_ms: f64,
     at: Point2,
     count: u32,
     /// Still within the slop.
     tap: bool,
     held: bool,
+    /// [`Taps::settle`] has reported or dropped its series.
+    settled: bool,
 }
 
 /// Counts taps for one pointer stream.
@@ -64,28 +84,25 @@ impl Taps {
         Self::default()
     }
 
-    /// A press, with the rules for its pointer. Returns its place in the series: 1 for a first press, 2 for the
-    /// second of a double tap, and so on.
-    pub fn down_with(&mut self, rules: TapRules, pointer: Pointer, t_ms: f64, at: Point2) -> u32 {
+    /// A press, with the rules for its pointer and the system's click count for it (0 when the client has none).
+    /// Returns its place in the series: 1 for a first press, 2 for the second of a double tap, and so on.
+    pub fn down_with(&mut self, rules: TapRules, pointer: Pointer, t_ms: f64, at: Point2, system: u32) -> u32 {
         let count = match self.last {
-            Some(l)
-                if l.tap
-                    && !l.held
-                    && l.pointer == pointer
-                    && t_ms - l.t_ms <= rules.interval_ms
-                    && at.distance(l.at) <= rules.radius_px =>
-            {
-                l.count + 1
+            Some(l) if !l.held && l.pointer == pointer && at.distance(l.at) <= rules.radius_px => {
+                let gap = t_ms - l.t_ms;
+                let ours = l.tap && !l.settled && gap <= rules.interval_ms;
+                let theirs = system >= 2 && gap <= SYSTEM_GAP_MS;
+                if ours || theirs { l.count + 1 } else { 1 }
             }
             _ => 1,
         };
-        self.last = Some(Press { pointer, rules, t_ms, at, count, tap: true, held: true });
+        self.last = Some(Press { pointer, rules, t_ms, at, count, tap: true, held: true, settled: false });
         count
     }
 
-    /// A press with the default rules for its pointer.
+    /// A press with the default rules for its pointer and no system count.
     pub fn down(&mut self, pointer: Pointer, t_ms: f64, at: Point2) -> u32 {
-        self.down_with(TapRules::of(pointer), pointer, t_ms, at)
+        self.down_with(TapRules::of(pointer), pointer, t_ms, at, 0)
     }
 
     /// Movement while pressed. Returns true once the press has become a drag.
@@ -101,26 +118,30 @@ impl Taps {
         }
     }
 
-    /// The release. Returns the press's count if it was a tap, `None` if it was a drag.
-    pub fn up(&mut self) -> Option<u32> {
+    /// The release at `t_ms`. Returns the press's count if it was a tap, `None` if it was a drag.
+    pub fn up(&mut self, t_ms: f64) -> Option<u32> {
         let p = self.last.as_mut()?;
-        p.held = false;
+        if p.held {
+            p.held = false;
+            p.t_ms = p.t_ms.max(t_ms);
+        }
         p.tap.then_some(p.count)
     }
 
-    /// Whether a series is open: [`Taps::settle`] still has something to report or forget.
+    /// Whether a series is open: [`Taps::settle`] still has something to report.
     pub fn pending(&self) -> bool {
-        self.last.is_some()
+        self.last.is_some_and(|p| !p.settled)
     }
 
-    /// Once the interval after the last press has passed with nothing pressed, the final count of a tap series
-    /// (then forgotten). `None` while a series may still grow, or when it ended in a drag.
+    /// Once the interval after the last release has passed with nothing pressed, the final count of a tap series
+    /// (reported once). `None` while a series may still grow, or when it ended in a drag. The press is kept, so
+    /// the system's click count can still pair the next press with it.
     pub fn settle(&mut self, t_ms: f64) -> Option<u32> {
-        let p = self.last?;
-        if p.held || t_ms - p.t_ms <= p.rules.interval_ms {
+        let p = self.last.as_mut()?;
+        if p.settled || p.held || t_ms - p.t_ms <= p.rules.interval_ms {
             return None;
         }
-        self.last = None;
+        p.settled = true;
         p.tap.then_some(p.count)
     }
 }
