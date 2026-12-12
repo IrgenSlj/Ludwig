@@ -1,7 +1,7 @@
 //! The drafting desk in the session. Instruments lie over the sheets: a press on one moves it (on its grip, turns
-//! it; a second finger turns it with the first), before the recognizer sees the press. A pen or mouse still draws
-//! while a finger holds an instrument. A stroke of a guided tool that starts within reach of an edge is held to that
-//! edge to its end; one started with Shift or in straight mode is held to the quick rule. Points between two events
+//! it; a second finger turns it with the first), before the recognizer sees the press, and a double tap on one
+//! takes it away. A pen or mouse still draws while a finger holds an instrument. A stroke of a guided tool that
+//! starts within reach of an edge is held to that edge to its end; one started with Shift is held to the quick rule. Points between two events
 //! on a round edge are filled in, so an arc never cuts a corner. The desk goes to the painter as bodies, poses and
 //! what is pointed out over them ([`Pad::sync_desk`]).
 
@@ -10,17 +10,14 @@ use crate::gesture::{Button, Phase, Point, PointerInput};
 use crate::ground;
 use crate::instrument::{self, BAND_PX, Desk, Held, Reading, Scope, look};
 use crate::model::Guide;
-use crate::taps::Pointer;
+use crate::taps::{Pointer, Taps};
 use crate::tool::Event;
-use crate::tool::catalogue::Aid;
 use crate::{Dir2, Point2};
 
 /// The desk and what the current contact has to do with it.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Instruments {
     pub desk: Desk,
-    /// Every stroke of a guided tool starts on the quick rule.
-    pub straight: bool,
     /// What the stroke under way is held to, and its last point in sheet units.
     held: Option<Held>,
     last: Option<Point>,
@@ -28,6 +25,9 @@ pub(super) struct Instruments {
     hover: Option<Held>,
     /// Pointers the desk has: one moving or turning an instrument, or a finger ignored while one is held.
     taken: Vec<u32>,
+    /// Presses on instruments, counted into taps, and the instrument the series is on.
+    taps: Taps,
+    tapped: Option<instrument::Kind>,
 }
 
 fn lerp(a: f64, b: f64, t: f64) -> f64 {
@@ -39,7 +39,7 @@ impl Instruments {
     fn capture(&self, p: &Point, scope: &Scope) -> Option<Held> {
         let band = BAND_PX[usize::from(p.pointer == Pointer::Touch)];
         let quick = Held::Ray { from: p.at, frame: Dir2::X, fine: false, dir: None };
-        self.desk.capture(p.at, band, scope).or((self.straight || p.mods.shift).then_some(quick))
+        self.desk.capture(p.at, band, scope).or(p.mods.shift.then_some(quick))
     }
 
     /// `p` held to the stroke's edge, after the points a round edge needs before it, as moves with the pen's
@@ -84,31 +84,16 @@ impl Pad {
         }
     }
 
-    /// Puts an aid out on the desk, or away.
-    pub(super) fn toggle(&mut self, aid: Aid) {
-        match aid {
-            Aid::Lay(kind) => self.lay(kind),
-            Aid::Straight => self.instruments.straight = !self.instruments.straight,
-        }
-    }
-
-    /// Whether an aid is out on the desk.
-    pub(super) fn is_out(&self, aid: Aid) -> bool {
-        match aid {
-            Aid::Lay(kind) => self.instruments.desk.has(kind),
-            Aid::Straight => self.instruments.straight,
-        }
-    }
-
-    /// Lays an instrument out where it lay if that is in view, else in the middle of the view; or puts it away.
-    fn lay(&mut self, kind: instrument::Kind) {
+    /// Lays an instrument out where it lay if that is in view, else in the middle of the view; one already out
+    /// comes to the top, and into view.
+    pub(super) fn lay(&mut self, kind: instrument::Kind) {
         let scope = self.scope();
         let size = self.view.at.to_vec() * 2.0;
         let seen = [Point2::ORIGIN, Point2::new(size.x, 0.0), Point2::ORIGIN + size, Point2::new(0.0, size.y)]
             .map(|c| self.view.to_sheet(c));
         let lo = seen.iter().fold(seen[0], |a, c| Point2::new(a.x.min(c.x), a.y.min(c.y)));
         let hi = seen.iter().fold(seen[0], |a, c| Point2::new(a.x.max(c.x), a.y.max(c.y)));
-        self.instruments.desk.toggle(kind, self.view.centre, (lo, hi), &scope);
+        self.instruments.desk.lay(kind, self.view.centre, (lo, hi), &scope);
     }
 
     /// Input the desk takes before the recognizer sees it; returns whether it took it.
@@ -135,6 +120,7 @@ impl Pad {
                         Some(Held::Ray { .. })
                     );
                 let ins = &mut self.instruments;
+                let on = ins.desk.hit(at, &scope).map(|(kind, _)| kind);
                 let take = e.button == Button::Primary
                     && self.recognizer.idle()
                     && !mark
@@ -142,10 +128,16 @@ impl Pad {
                 if take {
                     ins.taken.push(e.id);
                     ins.hover = None;
+                    if ins.tapped != on {
+                        ins.taps = Taps::new(); // a series counts on one instrument only
+                        ins.tapped = on;
+                    }
+                    ins.taps.down(e.pointer, e.t_ms, e.at);
                 }
                 take
             }
             Phase::Move if taken => {
+                self.instruments.taps.moved(e.at);
                 self.instruments.desk.drag(e.id, at, &scope);
                 true
             }
@@ -153,6 +145,11 @@ impl Pad {
                 let ins = &mut self.instruments;
                 ins.taken.retain(|&id| id != e.id);
                 ins.desk.release(e.id);
+                let double = ins.taps.up().is_some_and(|n| n >= 2) && e.phase == Phase::Up;
+                if let (true, Some(kind)) = (double, ins.tapped) {
+                    ins.taps = Taps::new();
+                    self.removed(kind);
+                }
                 self.changed.chrome = true; // the desk is kept with the settings
                 true
             }

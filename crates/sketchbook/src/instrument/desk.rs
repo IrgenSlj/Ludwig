@@ -129,17 +129,12 @@ impl Desk {
         l.pose.place(scope.k(l.form.sizing))
     }
 
-    /// Lays an instrument out, or puts it away if it is out. It comes back where it lay when that is in `seen`
+    /// Lays an instrument out on top; one already out comes to the top. It lies where it lay when that is in `seen`
     /// (the sheet's visible rectangle, low and high corners); else it is laid at its last angle with its body
     /// centred on the spot in the middle of the view ([`spots`]) where it covers least of the instruments out and
-    /// of the view's edge: `centre` first. Returns whether it is out now.
-    pub fn toggle(&mut self, kind: Kind, centre: Point2, seen: (Point2, Point2), scope: &Scope) -> bool {
-        if let Some(i) = self.laid.iter().position(|l| l.kind == kind) {
-            let l = self.laid.remove(i);
-            self.shelf.insert(kind, l.pose);
-            self.grab = None;
-            return false;
-        }
+    /// of the view's edge: `centre` first.
+    pub fn lay(&mut self, kind: Kind, centre: Point2, seen: (Point2, Point2), scope: &Scope) {
+        self.remove(kind);
         let form = Form::of(kind);
         let last = self.shelf.get(kind).copied();
         let inside = |p: Point2| p.x >= seen.0.x && p.x <= seen.1.x && p.y >= seen.0.y && p.y <= seen.1.y;
@@ -164,6 +159,14 @@ impl Desk {
             }
         };
         self.laid.push(Laid { kind, pose, form });
+    }
+
+    /// Takes an instrument off the desk; it keeps its pose for the next time. Returns whether it was out.
+    pub fn remove(&mut self, kind: Kind) -> bool {
+        let Some(i) = self.laid.iter().position(|l| l.kind == kind) else { return false };
+        let l = self.laid.remove(i);
+        self.shelf.insert(kind, l.pose);
+        self.grab = None;
         true
     }
 
@@ -413,7 +416,7 @@ mod tests {
 
     fn rule_desk() -> Desk {
         let mut d = Desk::default();
-        d.toggle(Kind::Rule, Point2::new(500.0, 500.0), (Point2::default(), Point2::new(1000.0, 1000.0)), &scope());
+        d.lay(Kind::Rule, Point2::new(500.0, 500.0), (Point2::default(), Point2::new(1000.0, 1000.0)), &scope());
         d
     }
 
@@ -424,9 +427,16 @@ mod tests {
         let l = d.find(Kind::Rule).unwrap();
         // 2 sheet units per glass mm: 300 × 32 mm is 600 × 64, centred.
         assert_eq!(l.pose.at, Point2::new(200.0, 468.0));
-        assert!(!d.toggle(Kind::Rule, Point2::default(), (Point2::default(), Point2::new(1000.0, 1000.0)), &s));
-        assert!(d.toggle(Kind::Rule, Point2::default(), (Point2::default(), Point2::new(1000.0, 1000.0)), &s));
+        assert!(d.remove(Kind::Rule) && !d.remove(Kind::Rule));
+        let seen = (Point2::default(), Point2::new(1000.0, 1000.0));
+        d.lay(Kind::Rule, Point2::default(), seen, &s);
         assert_eq!(d.find(Kind::Rule).unwrap().pose.at, Point2::new(200.0, 468.0));
+        // Laid again while out, it stays where it lies, on top; out of view, it comes back into view.
+        d.lay(Kind::Rule, Point2::default(), seen, &s);
+        assert_eq!((d.laid.len(), d.find(Kind::Rule).unwrap().pose.at), (1, Point2::new(200.0, 468.0)));
+        let far = (Point2::new(5000.0, 5000.0), Point2::new(6000.0, 6000.0));
+        d.lay(Kind::Rule, Point2::new(5500.0, 5500.0), far, &s);
+        assert!(d.find(Kind::Rule).unwrap().pose.at.x > 4000.0);
     }
 
     #[test]

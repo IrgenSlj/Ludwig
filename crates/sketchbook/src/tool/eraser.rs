@@ -74,4 +74,14 @@ impl Tool for Eraser {
             Event::Settled { .. } | Event::Hover { .. } => Outcome::default(),
         }
     }
+
+    fn abort(&mut self) -> Outcome {
+        self.last = None;
+        self.hit.clear();
+        Outcome::clear()
+    }
+
+    fn busy(&self) -> bool {
+        self.last.is_some()
+    }
 }

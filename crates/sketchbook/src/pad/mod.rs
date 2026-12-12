@@ -14,13 +14,15 @@ mod chrome;
 mod command;
 mod desk;
 mod envelope;
+mod life;
 mod paper;
 mod prefs;
 mod sheets;
 mod zoom;
 
-pub use chrome::{Chrome, Notice, SheetView, StockView};
+pub use chrome::{Chrome, KeyView, Notice, SheetView, StockView};
 pub use command::{Command, PadError, Tint};
+pub use life::hosted;
 pub use paper::{CUSTOM, ENDLESS, Restyle};
 pub use prefs::{Blank, Prefs};
 
@@ -95,7 +97,10 @@ pub struct Pad {
     recognizer: Recognizer,
     aids: Aids,
     tool: Box<dyn Tool>,
+    /// The rail entry in hand: its command, or a preset of it.
     entry: &'static Entry,
+    /// Which command has the turn and which instruments are out (`ludwig_ops::life`).
+    life: ludwig_ops::Lifecycle,
     /// The drafting instruments and what the current stroke has to do with them.
     instruments: desk::Instruments,
     last: Table<Group, &'static str>,
@@ -134,6 +139,7 @@ impl Pad {
             aids: Aids::standard(),
             tool: entry.make().expect("the first entry is a tool"),
             entry,
+            life: ludwig_ops::Lifecycle::new(entry.cmd),
             instruments: desk::Instruments::default(),
             last: Table::default(),
             style: entry.preset(Style::default()),

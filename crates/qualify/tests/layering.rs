@@ -5,7 +5,9 @@ use std::path::Path;
 /// Each workspace crate and the workspace crates it may depend on.
 const ALLOWED: &[(&str, &[&str])] = &[
     ("math", &[]),
-    ("sketchbook", &["ludwig-math"]),
+    // The command table both programs host; it names no workspace crate.
+    ("ops", &[]),
+    ("sketchbook", &["ludwig-math", "ludwig-ops"]),
     // Export attributes only; every rule stays in the sketchbook.
     ("sketchbook-web", &["ludwig-sketchbook"]),
     ("material", &["ludwig-math"]),

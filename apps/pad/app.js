@@ -29,6 +29,7 @@ async function main() {
   let ticking = false;
   let saveTimer = 0;
 
+  let keys = []; // the table's keys, as the pad last sent them
   const fx = (bits) => {
     pending |= bits;
     if (!scheduled && pending) {
@@ -99,6 +100,7 @@ async function main() {
     }
     if (bits & FX.CHROME) {
       const s = pad.chrome();
+      keys = s.keys;
       chrome.render(s);
       keep(s.prefs);
     }
@@ -131,26 +133,29 @@ async function main() {
   }
 
   attach(canvas, pad, fx);
+  // Keys come from the command table (`chrome.keys`); the page runs only the commands that need its files.
+  const local = { save: () => chrome.book.download(), open: () => chrome.book.pick() };
   window.addEventListener('keydown', (e) => {
     if (e.target.closest('input, textarea')) return;
-    const mod = e.ctrlKey || e.metaKey;
     const onSheet = !e.target.closest('button, label, select');
-    if (mod && e.key.toLowerCase() === 'z') send({ do: e.shiftKey ? 'redo' : 'undo' });
-    else if (mod && e.key.toLowerCase() === 'y') send({ do: 'redo' });
-    else if (mod && e.key.toLowerCase() === 's') chrome.book.download();
-    else if (mod && e.key === '0') send({ do: 'home' });
-    else if (!mod && (e.key === '=' || e.key === '+') && onSheet) send({ do: 'step', by: 1 });
-    else if (!mod && e.key === '-' && onSheet) send({ do: 'step', by: -1 });
+    const k = chord(e);
+    const bound = keys.find((b) => b.chord === k && (onSheet || !b.canvas));
+    if (bound) local[bound.id] ? local[bound.id]() : send({ do: 'run', id: bound.id });
     else if (e.key === 'Enter' && onSheet) send({ do: 'finish' });
-    else if (e.key === 'Tab' && onSheet && !mod) send({ do: 'cycle' });
-    else if (!mod && e.key.toLowerCase() === 'r' && onSheet) send({ do: 'pick', tool: 'straight' });
-    else if ((e.key === 'Delete' || e.key === 'Backspace') && onSheet) send({ do: 'delete' });
     else if (e.key === 'Escape') chrome.dismiss() || send({ do: 'cancel' });
     else return;
     e.preventDefault();
   });
   fx(pad.fx | FX.SCENE | FX.VIEW | FX.CHROME);
   window.pad = { pad, painter, send }; // for the console and checks
+}
+
+/** A key press as the command table writes it: `primary+shift+z`. Shift counts only where it is not in the character. */
+// The chord string the command table writes (ops `Key::chord`): Shift counts on named keys and letters only.
+function chord(e) {
+  const key = e.key.toLowerCase();
+  const named = key.length > 1 || /^[a-z]$/.test(key);
+  return [(e.ctrlKey || e.metaKey) && 'primary', e.shiftKey && named && 'shift', key].filter(Boolean).join('+');
 }
 
 main().catch((e) => {

@@ -139,7 +139,7 @@ fn a_locked_or_hidden_sheet_refuses_drawing_and_says_why() {
     assert!(live(&r).is_empty());
     let notice = r.pad.chrome().notice.expect("a notice");
     assert!(notice.text.contains("locked"), "{}", notice.text);
-    r.cmd(r#"{"do":"pick","tool":"hand"}"#);
+    r.cmd(r#"{"do":"pick","tool":"pan"}"#);
     r.drag((100.0, 100.0), (300.0, 100.0));
     assert_eq!(r.pad.chrome().notice.map(|n| n.seq), Some(notice.seq), "the hand still pans, quietly");
 
@@ -186,7 +186,7 @@ fn sheets_reorder_rename_veil_and_delete_down_to_one() {
 #[test]
 fn tab_steps_the_fill_through_nested_regions() {
     let mut r = Rig::new();
-    r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
     for (x, y, s) in [(100.0, 100.0, 300.0), (200.0, 200.0, 50.0)] {
         for (px, py) in [(x, y), (x + s, y), (x + s, y + s)] {
             r.click(px, py);

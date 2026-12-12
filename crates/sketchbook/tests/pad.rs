@@ -161,7 +161,7 @@ fn the_palm_is_ignored_while_the_pen_draws() {
 #[test]
 fn the_hand_keeps_the_grabbed_point_under_the_pointer() {
     let mut r = Rig::new();
-    r.cmd(r#"{"do":"pick","tool":"hand"}"#);
+    r.cmd(r#"{"do":"pick","tool":"pan"}"#);
     let grabbed = r.pad.viewport().to_sheet(Point2::new(100.0, 100.0));
     r.down(100.0, 100.0);
     r.mv(180.0, 140.0);
@@ -188,12 +188,12 @@ fn groups_remember_the_last_used_entry() {
     let mut r = Rig::new();
     r.cmd(r#"{"do":"pick","tool":"brush"}"#);
     assert_eq!(r.pad.style().pen.medium, Medium::Brush);
-    r.cmd(r#"{"do":"pick","tool":"hand"}"#);
+    r.cmd(r#"{"do":"pick","tool":"pan"}"#);
     r.cmd(r#"{"do":"pick","tool":"draw"}"#);
     assert_eq!(r.pad.chrome().tool, "brush");
     r.cmd(r#"{"do":"pick","tool":"eraser"}"#);
     r.cmd(r#"{"do":"pick","tool":"sketch"}"#);
-    assert_eq!(r.pad.chrome().tool, "hand");
+    assert_eq!(r.pad.chrome().tool, "pan");
     r.cmd(r#"{"do":"pick","tool":"Draw"}"#);
     let chrome = r.pad.chrome();
     assert_eq!(chrome.tool, "eraser");

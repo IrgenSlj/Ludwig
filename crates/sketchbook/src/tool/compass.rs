@@ -200,6 +200,10 @@ impl Tool for Compass {
         Outcome::clear()
     }
 
+    fn busy(&self) -> bool {
+        !matches!(self.stage, Stage::Idle)
+    }
+
     fn finish(&mut self, cx: &mut Cx) -> Outcome {
         match std::mem::take(&mut self.stage) {
             Stage::Swinging { needle, r, swing } => Self::close(needle, r, *swing, cx).1,

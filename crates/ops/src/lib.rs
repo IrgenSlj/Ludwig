@@ -1,0 +1,19 @@
+//! The command table both programs host (`docs/COMMANDS.md`), and the lifecycle every host runs them by.
+//!
+//! - [`spec`]: one command, declared once: id, name, family, kind of action, lifecycle, typed alias, default keys,
+//!   which program hosts it, the command it pairs with in the other program, what it needs to start.
+//! - [`table`]: every command as a row. A surface (the pad's rail, Ludwig's keys, a keymap, the agent) binds ids
+//!   and never redefines a command.
+//! - [`life`]: the lifecycle as a pure state machine: operators, tools and aids; Enter, Esc, a new command, an
+//!   aid taken away by hand. A host feeds it what the user did and carries out the steps it returns.
+//!
+//! The crate depends on nothing, so the pad's wasm links only the rows it binds.
+
+#![forbid(unsafe_code)]
+
+pub mod life;
+pub mod spec;
+pub mod table;
+
+pub use life::{Input, Lifecycle, Step, Steps};
+pub use spec::{CommandSpec, Family, Host, Hosts, Key, Life, Needs, Tone};

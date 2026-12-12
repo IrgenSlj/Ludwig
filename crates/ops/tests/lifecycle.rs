@@ -1,0 +1,161 @@
+//! The lifecycle: the owner's sequences step by step, then its invariants over any run of inputs.
+
+use ludwig_ops::life::{Input, Lifecycle, Step};
+use ludwig_ops::spec::{CommandSpec, Life};
+use ludwig_ops::table::{ludwig, pad, shared};
+use proptest::prelude::*;
+
+type Cmd = &'static CommandSpec;
+
+fn steps(lc: &mut Lifecycle, input: Input) -> Vec<Step> {
+    lc.step(input).into_iter().collect()
+}
+
+fn ids(cs: &[Cmd]) -> Vec<&'static str> {
+    cs.iter().map(|c| c.id).collect()
+}
+
+/// Esc ends the instrument's command and it leaves the paper; Enter completes it and it stays; another tool keeps
+/// it; a double tap removes it.
+#[test]
+fn instruments_follow_esc_and_enter() {
+    let mut lc = Lifecycle::new(&pad::PENCIL);
+    assert_eq!(steps(&mut lc, Input::Start(&pad::RULE)), [Step::Lay(&pad::RULE)]);
+    assert_eq!(lc.current(), &pad::RULE);
+    assert_eq!(lc.tool(), &pad::PENCIL, "the pencil stays in hand");
+
+    // Drawing along the rule: Esc drops the stroke first, then the rule goes.
+    assert_eq!(steps(&mut lc, Input::Esc { busy: true }), [Step::Drop]);
+    assert_eq!(lc.current(), &pad::RULE);
+    assert_eq!(steps(&mut lc, Input::Esc { busy: false }), [Step::Remove(&pad::RULE)]);
+    assert_eq!((lc.current(), lc.out()), (&pad::PENCIL as Cmd, &[][..]));
+
+    // Enter keeps the rule out and gives the key back to the pencil; Esc then leaves it alone.
+    steps(&mut lc, Input::Start(&pad::RULE));
+    assert_eq!(steps(&mut lc, Input::Enter { busy: false }), []);
+    assert_eq!(lc.current(), &pad::PENCIL);
+    assert_eq!(steps(&mut lc, Input::Esc { busy: false }), [Step::Drop]);
+    assert_eq!(ids(lc.out()), ["rule"]);
+
+    // Another aid and another tool: both instruments stay.
+    steps(&mut lc, Input::Start(&pad::SQUARE45));
+    assert_eq!(steps(&mut lc, Input::Start(&pad::COMPASS)), [Step::Keep, Step::Hand(&pad::COMPASS)]);
+    assert_eq!(ids(lc.out()), ["rule", "square45"]);
+
+    // The key of an aid already out brings it into view; it does not take it away.
+    assert_eq!(steps(&mut lc, Input::Start(&pad::RULE)), [Step::Show(&pad::RULE)]);
+    assert_eq!(ids(lc.out()), ["rule", "square45"]);
+
+    // A double tap on the rule's body.
+    assert_eq!(steps(&mut lc, Input::Removed(&pad::RULE)), [Step::Remove(&pad::RULE)]);
+    assert_eq!(lc.current(), &pad::COMPASS);
+    assert_eq!(steps(&mut lc, Input::Removed(&pad::RULE)), [], "gone already");
+}
+
+#[test]
+fn tools_keep_what_is_in_progress() {
+    let mut lc = Lifecycle::new(&shared::LINE);
+    assert_eq!(steps(&mut lc, Input::Enter { busy: true }), [Step::Keep]);
+    assert_eq!(steps(&mut lc, Input::Esc { busy: true }), [Step::Drop]);
+    assert_eq!(steps(&mut lc, Input::Start(&shared::LINE)), [], "the same tool again changes nothing");
+    assert_eq!(steps(&mut lc, Input::Start(&pad::FREE)), [Step::Keep, Step::Hand(&pad::FREE)]);
+    assert_eq!(steps(&mut lc, Input::Enter { busy: false }), [], "nothing to repeat yet");
+}
+
+#[test]
+fn instants_leave_everything_as_it_is() {
+    let mut lc = Lifecycle::new(&pad::PENCIL);
+    steps(&mut lc, Input::Start(&pad::RULE));
+    assert_eq!(steps(&mut lc, Input::Start(&shared::UNDO)), [Step::Run(&shared::UNDO)]);
+    assert_eq!(lc.current(), &pad::RULE, "undo does not end the rule's turn");
+}
+
+#[test]
+fn operators_finish_cancel_and_repeat() {
+    let mut lc = Lifecycle::new(&shared::SELECT);
+    assert_eq!(steps(&mut lc, Input::Start(&ludwig::EXTRUDE)), [Step::Keep, Step::Begin(&ludwig::EXTRUDE)]);
+    assert_eq!(steps(&mut lc, Input::Enter { busy: true }), [Step::Keep]);
+    assert_eq!(lc.current(), &shared::SELECT);
+    assert_eq!(steps(&mut lc, Input::Enter { busy: false }), [Step::Keep, Step::Begin(&ludwig::EXTRUDE)], "repeat");
+    assert_eq!(steps(&mut lc, Input::Esc { busy: false }), [Step::Drop]);
+    assert_eq!(lc.current(), &shared::SELECT);
+    steps(&mut lc, Input::Start(&ludwig::MOVE));
+    assert_eq!(steps(&mut lc, Input::Start(&ludwig::ROTATE)), [Step::Keep, Step::Begin(&ludwig::ROTATE)]);
+    steps(&mut lc, Input::Done);
+    assert_eq!(lc.current(), &shared::SELECT);
+}
+
+const ROWS: [Cmd; 10] = [
+    &pad::PENCIL,
+    &shared::LINE,
+    &shared::SELECT,
+    &pad::RULE,
+    &pad::SQUARE45,
+    &pad::TEMPLATE,
+    &ludwig::EXTRUDE,
+    &ludwig::MOVE,
+    &shared::UNDO,
+    &shared::ZOOM_FIT,
+];
+
+fn input() -> impl Strategy<Value = Input> {
+    let row = (0..ROWS.len()).prop_map(|i| ROWS[i]);
+    let aid = (3..6usize).prop_map(|i| ROWS[i]);
+    prop_oneof![
+        3 => row.prop_map(Input::Start),
+        2 => any::<bool>().prop_map(|busy| Input::Enter { busy }),
+        2 => any::<bool>().prop_map(|busy| Input::Esc { busy }),
+        1 => aid.prop_map(Input::Removed),
+        1 => Just(Input::Done),
+    ]
+}
+
+fn state(lc: &Lifecycle) -> (&'static str, &'static str, Vec<&'static str>) {
+    (lc.tool().id, lc.current().id, ids(lc.out()))
+}
+
+proptest! {
+    #[test]
+    fn any_run_keeps_the_rules(inputs in proptest::collection::vec(input(), 0..40)) {
+        let mut lc = Lifecycle::new(&pad::PENCIL);
+        for input in inputs {
+            let before = lc.clone();
+            let out: Vec<Step> = lc.step(input).into_iter().collect();
+
+            // The state stays whole.
+            prop_assert_eq!(lc.tool().life, Life::Tool);
+            match lc.current().life {
+                Life::Tool => prop_assert_eq!(lc.current(), lc.tool()),
+                Life::Aid => prop_assert!(lc.is_out(lc.current())),
+                Life::Operator => {}
+                Life::Instant => prop_assert!(false, "an instant is never current"),
+            }
+            for (i, a) in lc.out().iter().enumerate() {
+                prop_assert_eq!(a.life, Life::Aid);
+                prop_assert!(!lc.out()[i + 1..].contains(a), "{} out twice", a.id);
+            }
+
+            // Keep comes first, and only an aid that was current, or was taken away by hand, is removed.
+            prop_assert!(out.iter().skip(1).all(|s| *s != Step::Keep && *s != Step::Drop));
+            for s in &out {
+                match *s {
+                    Step::Remove(a) => {
+                        prop_assert!(before.is_out(a) && !lc.is_out(a));
+                        let current = matches!(input, Input::Esc { busy: false }) && before.current() == a;
+                        prop_assert!(current || input == Input::Removed(a), "{} removed by {:?}", a.id, input);
+                    }
+                    Step::Lay(a) => prop_assert!(!before.is_out(a) && lc.is_out(a)),
+                    Step::Show(a) => prop_assert!(before.is_out(a) && lc.is_out(a)),
+                    _ => {}
+                }
+            }
+            if let Input::Start(c) = input && c.life == Life::Instant {
+                prop_assert_eq!(state(&before), state(&lc));
+                prop_assert_eq!(out, vec![Step::Run(c)]);
+            }
+            if let Input::Esc { busy: true } = input && before.current().life != Life::Operator {
+                prop_assert_eq!(state(&before), state(&lc), "Esc while busy only drops");
+            }
+        }
+    }
+}

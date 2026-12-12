@@ -83,10 +83,11 @@ impl Pad {
     /// Why the active tool may not draw on the active sheet now, if it may not.
     pub(super) fn blocked(&self) -> Option<String> {
         let head = &self.book.sheet(&self.sheet)?.head;
-        if self.entry.kind.needs_scale() && head.anchor.world_per_unit().is_none() {
+        let needs = self.entry.cmd.needs;
+        if needs.scale && head.anchor.world_per_unit().is_none() {
             return Some(format!("{} is not to scale", head.name));
         }
-        if !self.entry.kind.writes() {
+        if !needs.writable {
             return None;
         }
         if head.hidden {

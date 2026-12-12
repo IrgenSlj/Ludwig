@@ -64,9 +64,9 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | S8 | Device pass and polish on every input device; prototype 5 final; the source copied to the lab | A7 J3 |
 
 | D1–D4 | Design canvas draft 3: mark options, command icons, main view options, screen tone board | L1–L7 |
-| D5 | Ludwig with the Pad's keys: round keys sized by importance, the floating mark that opens a row of pill keys, the command line as a typewriter platen, every command group placed to judge the clutter | L9 N1–N4 |
+| D5 | Ludwig with the Pad's keys: round keys sized by importance, the floating mark that opens a row of pill keys, the command line as a typewriter platen, every command group placed to judge the clutter | L9 L10 L11 N1–N4 |
 
-W0 is done: K0 is the base crate `crates/math` under material and the sketchbook (DECISIONS "K0 is the base maths"). W0 and W1 run before R1 (owner, 2026-12-12: the shared rewrite is accepted, "this is the process i trust"). A11 and B13 are the lifecycle W1 defines, and E4 and H5 change rows of the table W1 creates. They follow the kernel's method: seam first, then stages, each with a fixture both hosts pass (`lab/research/shared-modules`, DECISIONS "Ludwig and the Pad share cores, not screens"). W2 runs after S6.4. W3–W5 run with produce and the agent.
+W0 is done: K0 is the base crate `crates/math` under material and the sketchbook (DECISIONS "K0 is the base maths"). W1 is done: the command table and the lifecycle are the crate `crates/ops`, and the pad's catalogue binds its rows (DECISIONS "The command table and its lifecycle are a crate"); A11, B11, B13 and B17 landed with it. W0 and W1 run before R1 (owner, 2026-12-12: the shared rewrite is accepted, "this is the process i trust"). A11 and B13 are the lifecycle W1 defines, and E4 and H5 change rows of the table W1 creates. They follow the kernel's method: seam first, then stages, each with a fixture both hosts pass (`lab/research/shared-modules`, DECISIONS "Ludwig and the Pad share cores, not screens"). W2 runs after S6.4. W3–W5 run with produce and the agent.
 
 The size pass ran before S6 (after S5 the module was at its 640/200 KB
 budget) and is done: 446 / 158 KB.
@@ -109,7 +109,7 @@ traces from the S8 devices.
 | A8 | Tab cycles through overlapping items at different depths | Hit list under the pointer, top first; Tab steps the candidate, the hint says "i of n" (`tool/select.rs`, `tests/arrange.rs`) | S3 | done |
 | A9 | Select tool (hand): pick lines and shapes, move them, Shift to copy | Tap picks, Shift adds, a drag on empty paper lassoes; a drag moves, Alt drag copies (Shift stays for adding); Delete removes; each move is one edit, undone as a new version (`tool/select.rs`) | S3 | done |
 | A10 | ‹ › buttons step the current scale | Closer and Farther (keys `=` and `-`) step the view through the standard scales, 1:1 to 1:5000, where the sheet is to scale, and through fixed zoom steps where it is not (`pad/zoom.rs`) | S4 | done |
-| A11 | Esc ends the command and the instrument leaves the paper; Enter completes it and the instrument stays; choosing another tool mid-command keeps the instrument; a double tap on a lying instrument removes it | Instrument life in the pad session, one rule for every instrument | R1 | planned |
+| A11 | Esc ends the command and the instrument leaves the paper; Enter completes it and the instrument stays; choosing another tool mid-command keeps the instrument; a double tap on a lying instrument removes it | The `ops` lifecycle in the pad session, one rule for every instrument; Esc twice drops a line in progress, then the instrument | R1 | done (W1) |
 
 ### B. Group buttons
 | Id | Request | How | Stage | State |
@@ -124,13 +124,13 @@ traces from the S8 devices.
 | B8 | Rims half as thin; the colour fills the whole inner circle and keeps a textured, translucent paper feel; nuanced bright hues; a digital paper tablet look; no row of buttons at the bottom, everything fitted on the left | One rail on the left: tool keys, then value keys, then undo, redo, layers, book and zoom at its foot; no top or bottom bar, the paper runs full bleed. 2.5 px rim; a grained wash per group (sky, amber, teal, coral, leaf); value keys show their value and open their choices beside the rail; a fixed grain on the paper | S3 | done |
 | B9 | A touch and hold on a group key opens its column, like a click and hold; dragging up or down while holding walks through the keys | `keys.js`: the hold opens the column at the pressed key; the drag walks one key per 28 px or onto the key under the finger, with a short vibration where the device has one; the release picks; pen, mouse and touch alike | S4 | done |
 | B10 | The interface stays in the background, unfolds in one direction when needed, and hands you what you used last instead of defaults | One settings record (`pad/prefs.rs`): the last tool per group, style, lift, calibration, the last paper per kind of sheet and the last scale; the client keeps it between visits (DECISIONS) | S4 | done; each stage keeps to it |
-| B11 | Sketch group order: free, line, hand, select | Catalogue order | R1 | planned |
+| B11 | Sketch group order: free, line, hand, select | Catalogue order | R1 | done (W1) |
 | B12 | Key colours lighter, less loud | Group washes lighter, rims kept | R1 | planned |
-| B13 | Compass and straight-lines keys sometimes stay pressed | A key is pressed only while its tool is current: derived from the session, never kept in the page | R1 | planned |
+| B13 | Compass and straight-lines keys sometimes stay pressed | A key is pressed only while its tool is current: derived from the session, never kept in the page | R1 | done (W1) |
 | B14 | A hover of 1 s on a group key shows its column at half size to the right; hovering the column brings it to full size | Hover preview in the rail; the hold (B6) and touch (B9) unchanged | R1 | planned |
 | B15 | While a tool runs, its own keys (white circles) sit right under its group key and the other keys step aside; they come back when the command ends or the group key is pressed | The rail lays out from the session's state: the running tool's controls under its group key | R1 | planned |
 | B16 | Keys rest out of sight when no pointer has come near for some seconds and come back smoothly on approach | Rest after idle, wake by proximity, focus or touch near the rail; no fade under reduced motion | R1 | planned |
-| B17 | Straight lines key is not needed beside the rule | Removed; Shift draws on the quick rule as before | R1 | planned |
+| B17 | Straight lines key is not needed beside the rule | Removed; Shift draws on the quick rule as before | R1 | done (W1) |
 
 ### C. Context bar
 | Id | Request | How | Stage | State |
@@ -220,6 +220,8 @@ traces from the S8 devices.
 | L7 | Terminal and chat combined at the bottom centre, collapsible | One command field at the bottom centre in all three view options: `/` command, `?` ask, values typed straight in | D3 | done (canvas draft 3) |
 | L8 | Name the sketchpad officially Ludwig Pad | App, page title and docs (02de3f6) | — | done |
 | L9 | Retrace the column as built: four steel angles, the sheet cladding round them, grey Ts carrying it, a cover strip over each joint; no flared ends. Variants: full; angles and cladding; angles; angles and Ts; cladding; solid | Parametric trace checked against the drawing by difference; board "Column mark, retraced" with the size ladder | D5 | done (canvas draft 3) |
+| L10 | Icons tested in the rectangular tiles and in the round keys, each as large and clear as the outline allows: thicker lines, arrows as filled triangles, gestures that show the action plainly, larger dots | Icons draft 4: the fit measured against the round key's inner circle as well as the square; pen and dot sizes up; arrowheads filled | D5 | in progress |
+| L11 | Symbols print either as drawn by hand (the default, the house style) or as plain CAD lines for formal sets and permits: level marks, section marks, grid bubbles, north, and the icons | One symbol definition, two renditions (`hand`, `plain`); the sheet or print set picks one; plain follows the standard symbol shapes. Decision "A symbol is drawn once and rendered hand or plain" | D5, S7 | decided; icons first |
 
 ### M. Materials
 | Id | Request | How | Stage | State |
@@ -239,9 +241,9 @@ traces from the S8 devices.
 |---|---|---|---|---|
 | O1 | Import images and PDFs into the pad to trace them; few image commands: transform, crop, opacity, black and white, sepia, as sketch; the same module in Ludwig | Underlay core: two-point calibration, non-destructive looks as shaders, bytes by content hash, PDF raster on import | W2 | planned (PDF reader is a new dependency: owner) |
 | O2 | Same x,y coordinates in both programs; the pad has no vertical axis | A sheet stores the view plane (origin, u, v in model mm): sheet x,y are model x,y on that plane, z comes from the plane. `Frame` moves to the page core | W3 | answered (COMMANDS.md) |
-| O3 | An overview of the basic commands: shared, Ludwig only, pad only | `docs/COMMANDS.md`: shared, paired, Ludwig only, pad only | W1 | done (overview); table in code in W1 |
+| O3 | An overview of the basic commands: shared, Ludwig only, pad only | `docs/COMMANDS.md`: shared, paired, Ludwig only, pad only | W1 | done; the table in code is `crates/ops` |
 | O4 | Print is the same module in both | Page core plus print at true scale; produce writes PDF with the same core | W3 | planned |
-| O5 | Command icons and behaviour shared | One `CommandSpec` row per command (icon, keys, lifecycle); chrome state as a pure module both programs paint | W1 | planned |
+| O5 | Command icons and behaviour shared | One `CommandSpec` row per command (icon, keys, lifecycle); chrome state as a pure module both programs paint | W1 | built in the pad (rows, keys, lifecycle, current command); Ludwig binds the same rows in W4 |
 | O6 | The chat window in the pad once finished | The agent is a client of the command table (spec 15 §2); the platen panel (N3) hosted in both | W4 | planned |
-| O7 | Research the patterns and do the abstractions properly, rewriting where needed | `lab/research/shared-modules`: operator contract, declared commands with per-surface bindings, ports and adapters with a pure core | W1 | research done |
+| O7 | Research the patterns and do the abstractions properly, rewriting where needed | `lab/research/shared-modules`: operator contract, declared commands with per-surface bindings, ports and adapters with a pure core | W1 | done |
 | O8 | Coordinate with the kernel's step-by-step plan | Modules are built like kernel stages (seam, stages, fixtures, checks); K0 becomes the one base maths; K4 views are what sheets lie on and produce prints | W0 | K0 as the base maths done (W0); K4 views wait for the kernel |

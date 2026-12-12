@@ -7,7 +7,6 @@ use super::{Effects, Pad, Prefs, Restyle};
 use crate::Point2;
 use crate::edit::{self, Edit};
 use crate::fill::Pattern;
-use crate::json::Named;
 use crate::model::{Anchor, Book, SheetId, SheetKind, Sticky};
 use crate::pen::{Colour, Dash, Medium, Size};
 use crate::taps::LiftOn;
@@ -17,7 +16,11 @@ use crate::tool::catalogue::{self, Group};
 /// One request to the pad.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
-    /// Pick a tool by entry id, or a group by name (its last used entry).
+    /// Run a command of the table by its id (`ludwig_ops`): a tool, an instrument, or one done at once.
+    Run {
+        id: String,
+    },
+    /// Pick a rail entry by id (a command or a preset of one), or a group by name (its last used entry).
     Pick {
         tool: String,
     },
@@ -41,9 +44,9 @@ pub enum Command {
         text: String,
         width: Option<f64>,
     },
-    /// End what the tool has in progress and keep it (Enter).
+    /// Enter: keep what is in progress; else end the instrument's turn, or repeat the last instrument.
     Finish,
-    /// Drop what the tool has in progress (Escape).
+    /// Escape: drop what is in progress; else take away the instrument whose turn it is.
     Cancel,
     /// The canvas has this size in screen px; the sheet point at its centre stays there.
     Resize {
@@ -158,22 +161,17 @@ impl std::error::Error for PadError {}
 impl Pad {
     /// Carries out one command.
     pub fn command(&mut self, cmd: Command) -> Result<Effects, PadError> {
+        self.exec(cmd)?;
+        Ok(self.finish_call())
+    }
+
+    /// One command, without collecting its effects.
+    pub(super) fn exec(&mut self, cmd: Command) -> Result<(), PadError> {
         match cmd {
+            Command::Run { id } => self.run_id(&id)?,
             Command::Pick { tool } => self.pick(&tool)?,
-            Command::Undo | Command::Redo => {
-                self.put_down();
-                let stamp = self.stamp();
-                let done = if cmd == Command::Undo {
-                    edit::undo(&mut self.book, &mut self.history, stamp)
-                } else {
-                    edit::redo(&mut self.book, &mut self.history, stamp)
-                };
-                if done {
-                    self.scene.sync(&self.book, &mut self.cache);
-                    self.keep_active();
-                }
-                self.changed.chrome = true;
-            }
+            Command::Undo => self.undo(true),
+            Command::Redo => self.undo(false),
             Command::Style { medium, size, dash, colour, pattern, sticky } => {
                 let pen = &mut self.style.pen;
                 pen.medium = medium.unwrap_or(pen.medium);
@@ -187,16 +185,8 @@ impl Pad {
             Command::Cycle => self.act(&Act::Cycle),
             Command::Delete => self.act(&Act::Delete),
             Command::Text { text, width } => self.act(&Act::Text { text, width }),
-            Command::Finish => self.put_down(),
-            Command::Cancel => {
-                let mut gestures = std::mem::take(&mut self.gestures);
-                self.recognizer.release(&mut gestures);
-                self.gestures = gestures;
-                self.origin = None;
-                let out = self.tool.abort();
-                self.apply(out);
-                self.changed.chrome = true;
-            }
+            Command::Finish => self.enter(),
+            Command::Cancel => self.esc(),
             Command::Resize { width, height } => {
                 if !(width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0) {
                     return Err(PadError::Invalid("a canvas needs a positive size"));
@@ -237,10 +227,27 @@ impl Pad {
             Command::MoveSheet { sheet, by } => self.move_sheet(&sheet, by)?,
             Command::DeleteSheet { sheet } => self.delete_sheet(&sheet)?,
         }
-        Ok(self.finish_call())
+        Ok(())
     }
 
     /// If an undo or redo took the active sheet away, the topmost live sheet becomes active.
+    /// Undo, or redo: keeps what the tool has in progress first. Not inlined: the command table runs it too.
+    #[inline(never)]
+    pub(super) fn undo(&mut self, back: bool) {
+        self.put_down();
+        let stamp = self.stamp();
+        let done = if back {
+            edit::undo(&mut self.book, &mut self.history, stamp)
+        } else {
+            edit::redo(&mut self.book, &mut self.history, stamp)
+        };
+        if done {
+            self.scene.sync(&self.book, &mut self.cache);
+            self.keep_active();
+        }
+        self.changed.chrome = true;
+    }
+
     fn keep_active(&mut self) {
         if self.book.sheet(&self.sheet).is_some_and(|s| !s.head.meta.deleted) {
             return;
@@ -248,29 +255,6 @@ impl Pad {
         if let Some(s) = self.book.sheets.iter().rev().find(|s| !s.head.meta.deleted) {
             self.sheet = s.id();
         }
-    }
-
-    pub(super) fn pick(&mut self, name: &str) -> Result<(), PadError> {
-        let entry = match Group::NAMES.iter().position(|id| id.eq_ignore_ascii_case(name)) {
-            Some(i) => self.last_in(Group::ALL[i]),
-            None => catalogue::find(name),
-        }
-        .ok_or_else(|| PadError::UnknownTool(name.to_owned()))?;
-        self.last.insert(entry.group, entry.id);
-        self.changed.chrome = true;
-        if let Some(aid) = entry.aid() {
-            self.toggle(aid);
-            return Ok(());
-        }
-        self.style = entry.preset(self.style);
-        if std::ptr::eq(entry, self.entry) {
-            return Ok(());
-        }
-        let Some(tool) = entry.make() else { return Ok(()) };
-        self.put_down();
-        self.entry = entry;
-        self.tool = tool;
-        Ok(())
     }
 
     /// A group's last used entry, or its first.

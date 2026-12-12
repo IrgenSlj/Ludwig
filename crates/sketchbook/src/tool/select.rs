@@ -233,6 +233,10 @@ impl Tool for Select {
         Outcome::clear()
     }
 
+    fn busy(&self) -> bool {
+        !self.selected.is_empty() || self.grip.is_some()
+    }
+
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
         self.prune(cx);
         match act {

@@ -49,8 +49,9 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ## Proposed: Ludwig and the Pad share cores, not screens (2026-12-12)
 
-- **Status:** proposed. The owner asked for it ("even if it means that we have to go back and rewrite") and trusts
-  the process. The stages start with W0, and the parts that need a new dependency wait for the owner.
+- **Status:** proposed; W0 and W1 built (see "K0 is the base maths" and "The command table and its lifecycle are a
+  crate" below). The owner asked for it ("even if it means that we have to go back and rewrite") and trusts the
+  process. The parts that need a new dependency wait for the owner.
 - **Decision:** every feature both programs use is a pure Rust core:
   - values, operations and checks;
   - no I/O;
@@ -97,6 +98,30 @@ criteria live here; machine-specific measurements stay in the ignored
   surface slower to change than a local list.
 
 ## Accepted
+
+### The command table and its lifecycle are a crate (W1, 2026-12-12)
+
+- **Decision:** `crates/ops` (`ludwig-ops`, no dependencies) holds the command table and the lifecycle from
+  "Ludwig and the Pad share cores, not screens", items 1, 2 and the key half of 6.
+  - A row is a named static `CommandSpec` built by `const` functions, so a host links only the rows it binds. The
+    pad's wasm carries no Ludwig-only row; pairs name the other program's row by id, not by reference.
+  - A row is a command, never a preset: a colour or a pattern is a value on the host's entry.
+  - `Lifecycle` is a pure machine over operator, tool, aid and instant. The host feeds it Enter, Esc, a new
+    command or an aid taken away, and carries out the returned steps. The pad keeps its single writer; the
+    machine only decides.
+  - The pad's catalogue entries bind rows (`Entry.cmd`). `{do:"run", id}` starts any hosted command. The chrome
+    reports the current command and every hosted key as a chord string, so the client's keymap is a lookup.
+  - The straight-lines toggle is gone (B17): Shift draws along the quick rule, and the scale rule is the
+    instrument. Settings saved with the old ids (`hand`, `polyline`, `straight`) still read.
+- **Why:** pressed keys came from two sources (the tool and the desk), so keys stuck (B13). The pad had its own
+  names for spec 12's concepts. One table and one machine fix both and give Ludwig's shell the same behaviour.
+- **Cost:** the pad's wasm grew 2.6 KB gzip, to 163,437 of the 163,840 bytes (160 KiB) allowed. To fit, the
+  order key stopped formatting a char with `{:?}` and building its string through `from_utf8(..).expect`: both
+  linked the standard library's escape and error formatting (about 0.8 KB gzip). The budget has 0.4 KB left, so
+  W2's underlay core must pay for itself or bring the next size pass.
+- **Tests:** `crates/ops/tests` (every row valid, ids and aliases unique, pairs resolve, the lifecycle table as
+  properties); `crates/sketchbook/tests/life.rs` (Esc, Enter, a new tool, double tap, run by id, the pad hosts
+  what the table says it built, the chrome sends their keys).
 
 ### K0 is the base maths; sketch and material values are typed (2026-12-12)
 

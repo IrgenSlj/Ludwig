@@ -219,6 +219,12 @@ pub trait Tool {
         Outcome::clear()
     }
 
+    /// Whether the tool has something in progress that Enter keeps and Escape drops: a stroke, open vertices, a
+    /// selection, a note being typed. Escape drops it before it takes away an instrument.
+    fn busy(&self) -> bool {
+        false
+    }
+
     /// Whether a double tap latches the pen for this tool. Tools that read double taps themselves say no.
     fn latching(&self) -> bool {
         true

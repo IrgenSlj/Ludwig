@@ -121,7 +121,6 @@ export class Chrome {
     const say = [];
     if (st.reading) say.push(st.reading);
     if (s.latched) say.push(s.lift === 'press' ? 'Pen down · tap to lift' : 'Pen down · double tap to lift');
-    if (s.straight) say.push('Straight lines · R to stop');
     if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
     if (st.choice) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     const box = this.el.hint;

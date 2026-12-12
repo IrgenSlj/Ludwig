@@ -150,11 +150,6 @@ DRAWN = {
         f'<path d="M16.4 17 18 21.5M3 21.5C8 23.6 16 23.6 21 21.5"{ACT}/>',
         BLUE,
     ),
-    "straight": (
-        '<path d="M3 19H12" data-dash="2 1.6"/><path d="M8.6 19C8.6 17.8 8.2 16.8 7.6 16.1"/>'
-        f'<path d="M3 19 21 7"{ACT}/><circle cx="3" cy="19" r="1.3" fill="currentColor"/>',
-        BLUE,
-    ),
     # The layers: sheets of paper lying one over the other, the top one lit.
     "layers": (
         '<path d="M3 16l9 5 9-5"/><path d="M3 12l9 5 9-5"/>' f'<path d="M12 3 21 8 12 13 3 8Z" fill="wash"{ACT}/>',
@@ -207,8 +202,8 @@ DRAWN = {
 
 # Pad tool id -> the Ludwig command it shares an icon with.
 SHARED = {
-    "hand": "pan",
-    "polyline": "polyline",
+    "pan": "pan",
+    "line": "polyline",
     "eraser": "delete",
     "undo": "undo",
     "redo": "redo",
@@ -218,9 +213,9 @@ SHARED = {
 }
 
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
-TOOLS = ["select", "hand", "free", "polyline", "pencil", "pen", "ink", "brush", "eraser", "red", "ochre", "marker"]
+TOOLS = ["free", "line", "pan", "select", "pencil", "pen", "ink", "brush", "eraser", "red", "ochre", "marker"]
 TOOLS += ["liner", "wash", "tone", "text", "sticky", "measure"]
-TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "compass", "straight"]
+TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "compass"]
 
 
 def prepare(svg, act, fill, colour):

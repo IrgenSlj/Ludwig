@@ -7,6 +7,7 @@ publish.workspace = true
 
 [dependencies]
 ludwig-math = { path = "../math" }
+ludwig-ops = { path = "../ops" }
 # Shortest round-trip float formatting, for the JSON writer.
 zmij = "1.0.23"
 

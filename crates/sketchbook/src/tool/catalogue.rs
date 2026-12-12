@@ -1,18 +1,21 @@
-//! The tool catalogue: every tool the pad offers, its group, and how to make it.
+//! The tool catalogue: the pad's binding of the command table (`ludwig_ops::table`) to its rail.
 //!
-//! The catalogue is data plus one factory ([`Entry::make`]); nothing else switches on tool ids. A preset is an
-//! entry with a medium (and maybe a colour) or a pattern: picking "pencil" is the freehand tool with the pencil,
-//! "ochre" the colour pencil in ochre, "wash" the fill tool
-//! laying a solid tint. Group buttons show the group's last used entry; positions inside a group never change with
-//! use. Each kind names the style controls it reads ([`Kind::controls`]), and the client shows only those. A
-//! drafting instrument's entry is not a tool: picking it lays the instrument on the desk or puts it away, and the
-//! tool in hand stays.
+//! An entry binds one command row to a group, a state machine and maybe a preset; the row says what the command
+//! is (id, name, lifecycle, keys, what it needs), the entry how the pad offers it. The catalogue is data plus one
+//! factory ([`Entry::make`]); nothing else switches on tool ids. A preset is an entry with a medium (and maybe a
+//! colour) or a pattern, bound to its command under an id of its own: "ochre" is the pencil command with the colour
+//! pencil in ochre, "wash" the fill command laying a solid tint. Group buttons show the group's last used entry;
+//! positions inside a group never change with use. Each kind names the style controls it reads
+//! ([`Kind::controls`]), and the client shows only those. An instrument's entry is an aid, not a tool: picking it
+//! lays the instrument on the desk, and the tool in hand stays.
 
 use super::{Compass, Eraser, Filler, Freehand, Hand, Measure, Polyline, Select, Style, Tool, Writer};
 use crate::fill::Pattern;
 use crate::instrument;
 use crate::json::names;
 use crate::pen::{Colour, Medium};
+use ludwig_ops::CommandSpec;
+use ludwig_ops::table::{pad as p, shared as s};
 
 /// The group buttons, in the order they are shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -77,17 +80,8 @@ pub enum Kind {
     Sticky,
     Measure,
     Compass,
-    /// Puts an aid out on the desk, or away, and keeps the tool in hand.
-    Desk(Aid),
-}
-
-/// What a desk entry puts out or away.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Aid {
-    /// An instrument laid on the desk.
-    Lay(instrument::Kind),
-    /// Straight mode: each stroke starts on the quick rule, as with Shift held.
-    Straight,
+    /// Lays an instrument on the desk and keeps the tool in hand.
+    Desk(instrument::Kind),
 }
 
 impl Kind {
@@ -101,24 +95,17 @@ impl Kind {
             Kind::Sticky => &[Control::Paper, Control::Size, Control::Colour],
         }
     }
-
-    /// Whether the tool changes the active sheet's items, and so waits while the sheet is locked or hidden.
-    pub fn writes(self) -> bool {
-        !matches!(self, Kind::Hand | Kind::Measure | Kind::Desk(_))
-    }
-
-    /// Whether the tool reads real lengths, and so is refused where the sheet is not to scale.
-    pub fn needs_scale(self) -> bool {
-        self == Kind::Measure
-    }
 }
 
 /// One tool on offer.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Entry {
-    /// Stable id, used by commands and settings.
+    /// Stable id, used by commands and settings: the command's own, or the preset's.
     pub id: &'static str,
+    /// The command this entry offers.
+    pub cmd: &'static CommandSpec,
     pub group: Group,
+    /// The command's name, or the preset's.
     pub name: &'static str,
     pub kind: Kind,
     /// The medium picking this entry sets; `None` keeps the current one.
@@ -159,8 +146,8 @@ impl Entry {
         })
     }
 
-    /// The aid this entry puts out on the desk.
-    pub fn aid(&self) -> Option<Aid> {
+    /// The instrument this entry lays on the desk.
+    pub fn aid(&self) -> Option<instrument::Kind> {
         match self.kind {
             Kind::Desk(a) => Some(a),
             _ => None,
@@ -168,59 +155,65 @@ impl Entry {
     }
 }
 
-const fn tool(id: &'static str, group: Group, name: &'static str, kind: Kind) -> Entry {
-    Entry { id, group, name, kind, medium: None, colour: None, pattern: None }
+const fn tool(cmd: &'static CommandSpec, group: Group, kind: Kind) -> Entry {
+    Entry { id: cmd.id, cmd, group, name: cmd.name, kind, medium: None, colour: None, pattern: None }
 }
 
-const fn medium(id: &'static str, name: &'static str, m: Medium) -> Entry {
-    Entry { id, group: Group::Draw, name, kind: Kind::Freehand, medium: Some(m), colour: None, pattern: None }
+const fn medium(cmd: &'static CommandSpec, m: Medium) -> Entry {
+    Entry { medium: Some(m), ..tool(cmd, Group::Draw, Kind::Freehand) }
 }
 
-const fn tinted(id: &'static str, name: &'static str, m: Medium, c: Colour) -> Entry {
-    Entry { colour: Some(c), ..medium(id, name, m) }
+/// A medium and colour on the pencil's command, under an id of its own.
+const fn tinted(id: &'static str, name: &'static str, m: Medium, c: Option<Colour>) -> Entry {
+    Entry { id, name, colour: c, ..medium(&p::PENCIL, m) }
 }
 
-const fn lay(id: &'static str, name: &'static str, k: instrument::Kind) -> Entry {
-    tool(id, Group::Tools, name, Kind::Desk(Aid::Lay(k)))
+const fn lay(cmd: &'static CommandSpec, k: instrument::Kind) -> Entry {
+    tool(cmd, Group::Tools, Kind::Desk(k))
 }
 
-const fn pattern(id: &'static str, name: &'static str, p: Pattern) -> Entry {
-    Entry { id, group: Group::Fill, name, kind: Kind::Fill, medium: None, colour: None, pattern: Some(p) }
+/// A pattern on the fill command, under an id of its own.
+const fn pattern(id: &'static str, name: &'static str, pat: Pattern) -> Entry {
+    Entry { id, name, pattern: Some(pat), ..tool(&p::FILL, Group::Fill, Kind::Fill) }
 }
 
 /// Every entry, grouped, in display order.
-pub static ENTRIES: [Entry; 26] = [
-    tool("select", Group::Sketch, "Select", Kind::Select),
-    tool("hand", Group::Sketch, "Hand", Kind::Hand),
-    tool("free", Group::Sketch, "Free line", Kind::Freehand),
-    tool("polyline", Group::Sketch, "Polyline", Kind::Polyline),
-    medium("pencil", "Pencil", Medium::Pencil),
-    medium("pen", "Pen", Medium::Pen),
-    medium("ink", "Technical pen", Medium::TechnicalPen),
-    medium("brush", "Brush", Medium::Brush),
-    tool("eraser", Group::Draw, "Eraser", Kind::Eraser),
-    medium("red", "Red pencil", Medium::ColourPencil),
-    tinted("ochre", "Ochre pencil", Medium::ColourPencil, Colour(0x8f_661a)),
-    medium("marker", "Marker", Medium::Marker),
-    lay("rule", "Scale rule", instrument::Kind::Rule),
-    lay("square45", "45° set square", instrument::Kind::Square45),
-    lay("square60", "30/60° set square", instrument::Kind::Square60),
-    lay("head", "Drafting head", instrument::Kind::Head),
-    lay("protractor", "Protractor", instrument::Kind::Protractor),
-    lay("template", "Shape template", instrument::Kind::Template),
-    tool("compass", Group::Tools, "Compass", Kind::Compass),
-    tool("straight", Group::Tools, "Straight lines", Kind::Desk(Aid::Straight)),
-    tool("measure", Group::Tools, "Measure", Kind::Measure),
+pub static ENTRIES: [Entry; 25] = [
+    tool(&p::FREE, Group::Sketch, Kind::Freehand),
+    tool(&s::LINE, Group::Sketch, Kind::Polyline),
+    tool(&s::PAN, Group::Sketch, Kind::Hand),
+    tool(&s::SELECT, Group::Sketch, Kind::Select),
+    medium(&p::PENCIL, Medium::Pencil),
+    medium(&p::PEN, Medium::Pen),
+    medium(&p::INK, Medium::TechnicalPen),
+    medium(&p::BRUSH, Medium::Brush),
+    tool(&p::ERASER, Group::Draw, Kind::Eraser),
+    tinted("red", "Red pencil", Medium::ColourPencil, None),
+    tinted("ochre", "Ochre pencil", Medium::ColourPencil, Some(Colour(0x8f_661a))),
+    medium(&p::MARKER, Medium::Marker),
+    lay(&p::RULE, instrument::Kind::Rule),
+    lay(&p::SQUARE45, instrument::Kind::Square45),
+    lay(&p::SQUARE60, instrument::Kind::Square60),
+    lay(&p::HEAD, instrument::Kind::Head),
+    lay(&p::PROTRACTOR, instrument::Kind::Protractor),
+    lay(&p::TEMPLATE, instrument::Kind::Template),
+    tool(&p::COMPASS, Group::Tools, Kind::Compass),
+    tool(&s::MEASURE, Group::Tools, Kind::Measure),
     pattern("liner", "Section liner", Pattern::Lines45),
     pattern("wash", "Wash", Pattern::Solid),
     pattern("tone", "Screen tone", Pattern::Dots),
-    tool("text", Group::Notes, "Text", Kind::Text),
-    tool("sticky", Group::Notes, "Sticky note", Kind::Sticky),
+    tool(&s::TEXT, Group::Notes, Kind::Text),
+    tool(&p::STICKY, Group::Notes, Kind::Sticky),
 ];
 
 /// The entry with this id.
 pub fn find(id: &str) -> Option<&'static Entry> {
     ENTRIES.iter().find(|e| e.id == id)
+}
+
+/// The entry that lays this instrument command.
+pub fn of_aid(cmd: &CommandSpec) -> Option<&'static Entry> {
+    ENTRIES.iter().find(|e| e.cmd == cmd && e.aid().is_some())
 }
 
 /// The entry a pad starts with.
@@ -241,5 +234,18 @@ mod tests {
         assert!(order.windows(2).all(|w| w[0] <= w[1]), "entries are listed group by group");
         assert_eq!(find("pencil"), Some(first()));
         assert!(ENTRIES.iter().all(|e| e.make().is_some() != e.aid().is_some()), "an entry is a tool or an aid");
+    }
+
+    /// An entry has its command's id unless it is a preset, and its kind runs the command's lifecycle.
+    #[test]
+    fn entries_bind_their_commands() {
+        use ludwig_ops::Life;
+        for e in &ENTRIES {
+            let preset = e.medium.is_some() || e.pattern.is_some();
+            assert!(e.id == e.cmd.id || preset, "{} is bound to {} but is no preset", e.id, e.cmd.id);
+            assert!(e.name == e.cmd.name || e.id != e.cmd.id, "{} renames its command", e.id);
+            let life = if e.aid().is_some() { Life::Aid } else { Life::Tool };
+            assert_eq!(e.cmd.life, life, "{}", e.id);
+        }
     }
 }

@@ -137,6 +137,12 @@ One declaration per command is the single source of truth. The input bar,
 prompts, keymaps, the properties panel, the agent's tool docs and the MCP
 schema are all generated from it.
 
+Built so far (W1): `crates/ops` holds `CommandSpec` (id, name, family, tone,
+lifecycle, alias, keys, hosts, pair, needs), one static row per command, and
+the lifecycle machine; the pad binds its rows (`docs/COMMANDS.md`). The
+parameters, doc and examples below join the row when the engine's commands
+move in.
+
 ```rust
 pub struct OpSpec {
     pub id: &'static str,                  // "extrude"
@@ -274,7 +280,8 @@ UI thread ──link──► engine thread (Session, single writer) ──► w
   no file, network, thread or process I/O and build for
   `wasm32-unknown-unknown`. `render` does GPU work and no other I/O.
 - **A crate is created when real code moves into it**, never as an empty
-  placeholder: `model` from `engine::model`, `ops` from `engine::command`.
+  placeholder: `model` from `engine::model`; `ops` started from the pad's
+  catalogue (W1), and `engine::command` moves in next.
 - **Toolchain** pinned in `rust-toolchain.toml`. Release builds use LTO and
   one codegen unit.
 - **Unsafe:** every crate has `#![forbid(unsafe_code)]` except

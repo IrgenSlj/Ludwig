@@ -1,0 +1,64 @@
+//! Commands both programs host, or will.
+
+use crate::spec::{CommandSpec as C, Family as F, Host::*, Key, Life as L, Needs, Tone as T};
+
+pub static SELECT: C =
+    C::new("select", "Select", F::View, T::Look, L::Tool).alias("SEL").pad(Built).ludwig(Planned).needs(Needs::WRITE);
+pub static PAN: C = C::new("pan", "Pan", F::View, T::Look, L::Tool).alias("P").pad(Built).ludwig(Built);
+pub static ZOOM_FIT: C = C::new("zoom_fit", "Zoom fit", F::View, T::Look, L::Instant)
+    .alias("ZF")
+    .keys(&[Key::primary("0"), Key::canvas("f")])
+    .pad(Built)
+    .ludwig(Built);
+pub static ZOOM_IN: C = C::new("zoom_in", "Zoom in", F::View, T::Look, L::Instant)
+    .keys(&[Key::canvas("="), Key::canvas("+")])
+    .pad(Built)
+    .ludwig(Planned);
+pub static ZOOM_OUT: C =
+    C::new("zoom_out", "Zoom out", F::View, T::Look, L::Instant).keys(&[Key::canvas("-")]).pad(Built).ludwig(Planned);
+pub static LINE: C =
+    C::new("line", "Line", F::Sketch, T::Draw, L::Tool).alias("L").pad(Built).ludwig(Planned).needs(Needs::WRITE);
+pub static TEXT: C =
+    C::new("text", "Text", F::Note, T::Draw, L::Tool).alias("T").pad(Built).ludwig(Planned).needs(Needs::WRITE);
+pub static MEASURE: C =
+    C::new("measure", "Measure", F::Check, T::Look, L::Tool).alias("ME").pad(Built).ludwig(Planned).needs(Needs::SCALE);
+pub static DIMENSION: C = C::new("dimension", "Dimension", F::Document, T::Draw, L::Tool)
+    .alias("DIM")
+    .pad(Planned)
+    .ludwig(Planned)
+    .needs(Needs::WRITE);
+pub static MATCH: C = C::new("match", "Match properties", F::Change, T::Change, L::Tool)
+    .alias("MA")
+    .pad(Planned)
+    .ludwig(Planned)
+    .needs(Needs::WRITE);
+pub static DELETE: C = C::new("delete", "Delete", F::Change, T::Change, L::Instant)
+    .alias("DEL")
+    .keys(&[Key::canvas("Delete"), Key::canvas("Backspace")])
+    .pad(Built)
+    .ludwig(Planned)
+    .needs(Needs::SELECTION);
+pub static UNDO: C = C::new("undo", "Undo", F::Document, T::File, L::Instant)
+    .alias("U")
+    .keys(&[Key::primary("z")])
+    .pad(Built)
+    .ludwig(Built);
+pub static REDO: C = C::new("redo", "Redo", F::Document, T::File, L::Instant)
+    .keys(&[Key::primary_shift("z"), Key::primary("y")])
+    .pad(Built)
+    .ludwig(Built);
+pub static SAVE: C =
+    C::new("save", "Save", F::Document, T::File, L::Instant).keys(&[Key::primary("s")]).pad(Built).ludwig(Built);
+pub static OPEN: C =
+    C::new("open", "Open", F::Document, T::File, L::Instant).keys(&[Key::primary("o")]).pad(Built).ludwig(Planned);
+pub static IMPORT: C =
+    C::new("import", "Import", F::Document, T::File, L::Operator).alias("IM").pad(Planned).ludwig(Planned);
+pub static EXPORT: C =
+    C::new("export", "Export", F::Document, T::File, L::Instant).alias("EX").pad(Planned).ludwig(Planned);
+pub static PRINT: C = C::new("print", "Print", F::Document, T::File, L::Operator).pad(Planned).ludwig(Planned);
+pub static ASK: C = C::new("ask", "Ask", F::Document, T::File, L::Instant).pad(Planned).ludwig(Planned);
+
+pub static ROWS: &[&C] = &[
+    &SELECT, &PAN, &ZOOM_FIT, &ZOOM_IN, &ZOOM_OUT, &LINE, &TEXT, &MEASURE, &DIMENSION, &MATCH, &DELETE, &UNDO, &REDO,
+    &SAVE, &OPEN, &IMPORT, &EXPORT, &PRINT, &ASK,
+];

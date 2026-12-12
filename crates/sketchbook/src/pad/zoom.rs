@@ -48,7 +48,8 @@ impl Pad {
     }
 
     /// One step finer (closer) or coarser through the standard scales, or the zoom steps where the sheet is not to
-    /// scale. Past either end nothing moves.
+    /// scale. Past either end nothing moves. Not inlined: the command table runs it too.
+    #[inline(never)]
     pub(super) fn step(&mut self, finer: bool) {
         let anchor = self.anchor();
         let to = match self.shown_scale() {

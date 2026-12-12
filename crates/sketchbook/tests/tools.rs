@@ -33,7 +33,7 @@ fn square(r: &mut Rig, x: f64, y: f64, s: f64) {
 #[test]
 fn a_polyline_takes_a_vertex_per_tap_and_a_double_tap_ends_it() {
     let mut r = Rig::new();
-    r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
     vertex(&mut r, 100.0, 100.0);
     vertex(&mut r, 300.0, 100.0);
     assert!(live(&r).is_empty(), "nothing kept while the line is open");
@@ -51,7 +51,7 @@ fn a_polyline_takes_a_vertex_per_tap_and_a_double_tap_ends_it() {
 #[test]
 fn a_triple_tap_closes_and_a_drag_adds_an_end_vertex() {
     let mut r = Rig::new();
-    r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
     vertex(&mut r, 100.0, 100.0);
     r.drag((300.0, 100.0), (300.0, 300.0));
     for _ in 0..3 {
@@ -67,7 +67,7 @@ fn a_triple_tap_closes_and_a_drag_adds_an_end_vertex() {
 #[test]
 fn enter_keeps_the_line_and_escape_drops_it() {
     let mut r = Rig::new();
-    r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
     vertex(&mut r, 100.0, 100.0);
     vertex(&mut r, 200.0, 100.0);
     r.cmd(r#"{"do":"cancel"}"#);
@@ -81,7 +81,7 @@ fn enter_keeps_the_line_and_escape_drops_it() {
 #[test]
 fn shift_snaps_the_next_segment_from_the_last_vertex() {
     let mut r = Rig::new();
-    r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
     vertex(&mut r, 100.0, 100.0);
     r.mods = Mods { shift: true, ..Mods::default() };
     vertex(&mut r, 300.0, 104.0);
@@ -94,7 +94,7 @@ fn shift_snaps_the_next_segment_from_the_last_vertex() {
 #[test]
 fn a_tap_fills_the_smallest_closed_region_around_it_with_holes() {
     let mut r = Rig::new();
-    r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
     square(&mut r, 100.0, 100.0, 300.0);
     square(&mut r, 200.0, 200.0, 50.0);
     assert_eq!(live(&r).len(), 2);
@@ -154,7 +154,7 @@ fn the_chrome_shows_only_the_controls_the_tool_reads() {
     assert_eq!(names(&r), r#"["size","dash","colour"]"#);
     r.cmd(r#"{"do":"pick","tool":"tone"}"#);
     assert_eq!(names(&r), r#"["pattern","size","colour"]"#);
-    r.cmd(r#"{"do":"pick","tool":"hand"}"#);
+    r.cmd(r#"{"do":"pick","tool":"pan"}"#);
     assert_eq!(names(&r), "[]");
     assert!(r.pad.chrome().palette.iter().all(|s| s.colour.len() == 7 && s.colour.starts_with('#')));
 }

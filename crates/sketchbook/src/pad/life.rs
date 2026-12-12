@@ -1,0 +1,151 @@
+//! The pad's commands in their lifecycle (`ludwig_ops::life`, `docs/COMMANDS.md`). The machine decides; this
+//! module carries out its steps on the pad: keep or drop what the tool has in progress, take a tool in hand, lay
+//! an instrument or take it away, run a command at once. The rail, the keys and the agent all come in here.
+
+use super::{Pad, PadError};
+use crate::json::Named;
+use crate::tool::Act;
+use crate::tool::catalogue::{self, Entry, Group};
+use ludwig_ops::table::{pad as p, shared as s};
+use ludwig_ops::{CommandSpec, Input, Step, Steps};
+
+/// What an instant command does on the pad; `None` where the client does it.
+type Run = Option<fn(&mut Pad)>;
+
+/// The commands the pad runs at once, and what each does here. Save and open are the client's: it has the files.
+static INSTANTS: [(&CommandSpec, Run); 9] = [
+    (&s::UNDO, Some(|p| p.undo(true))),
+    (&s::REDO, Some(|p| p.undo(false))),
+    (&s::ZOOM_FIT, Some(Pad::go_home)),
+    (&s::ZOOM_IN, Some(|p| p.step(true))),
+    (&s::ZOOM_OUT, Some(|p| p.step(false))),
+    (&s::DELETE, Some(|p| p.act(&Act::Delete))),
+    (&p::CYCLE, Some(|p| p.act(&Act::Cycle))),
+    (&s::SAVE, None),
+    (&s::OPEN, None),
+];
+
+/// Every command the pad hosts: its rail's and those it runs at once. Presets share their command.
+pub fn hosted() -> impl Iterator<Item = &'static CommandSpec> {
+    let all = &catalogue::ENTRIES;
+    let rail = all.iter().enumerate().filter(|&(i, e)| !all[..i].iter().any(|x| x.cmd == e.cmd)).map(|(_, e)| e.cmd);
+    rail.chain(INSTANTS.iter().map(|(c, _)| *c))
+}
+
+impl Pad {
+    /// Picks a rail entry, or a group's last used one.
+    pub(super) fn pick(&mut self, name: &str) -> Result<(), PadError> {
+        let entry = match Group::NAMES.iter().position(|id| id.eq_ignore_ascii_case(name)) {
+            Some(i) => self.last_in(Group::ALL[i]),
+            None => catalogue::find(name),
+        }
+        .ok_or_else(|| PadError::UnknownTool(name.to_owned()))?;
+        self.start(entry);
+        Ok(())
+    }
+
+    /// Runs a command of the table by id. A command the rail offers only as presets (fill) runs as the one last
+    /// picked.
+    pub(super) fn run_id(&mut self, id: &str) -> Result<(), PadError> {
+        if let Some(e) = catalogue::find(id) {
+            self.start(e);
+            return Ok(());
+        }
+        if let Some(e) = catalogue::ENTRIES.iter().find(|e| e.cmd.id == id) {
+            let last = self.last_in(e.group).filter(|l| l.cmd == e.cmd);
+            self.start(last.unwrap_or(e));
+            return Ok(());
+        }
+        let (cmd, _) = INSTANTS.iter().find(|(c, _)| c.id == id).ok_or_else(|| PadError::UnknownTool(id.into()))?;
+        let steps = self.life.step(Input::Start(cmd));
+        self.carry(steps, None)
+    }
+
+    /// Starts an entry's command. Another preset of the command in hand keeps what is in progress and takes over.
+    fn start(&mut self, entry: &'static Entry) {
+        self.last.insert(entry.group, entry.id);
+        self.changed.chrome = true;
+        let steps = self.life.step(Input::Start(entry.cmd));
+        let tool = entry.aid().is_none();
+        if tool && steps.is_empty() && !std::ptr::eq(entry, self.entry) {
+            self.put_down();
+            self.entry = entry;
+        }
+        let _ = self.carry(steps, Some(entry));
+        if tool {
+            self.style = entry.preset(self.style);
+        }
+    }
+
+    /// Enter.
+    pub(super) fn enter(&mut self) {
+        let steps = self.life.step(Input::Enter { busy: self.tool.busy() });
+        let _ = self.carry(steps, None);
+        self.changed.chrome = true;
+    }
+
+    /// Escape.
+    pub(super) fn esc(&mut self) {
+        let steps = self.life.step(Input::Esc { busy: self.tool.busy() });
+        let _ = self.carry(steps, None);
+        self.changed.chrome = true;
+    }
+
+    /// An instrument was taken off the desk by hand.
+    pub(super) fn removed(&mut self, kind: crate::instrument::Kind) {
+        if let Some(e) = catalogue::ENTRIES.iter().find(|e| e.aid() == Some(kind)) {
+            let steps = self.life.step(Input::Removed(e.cmd));
+            let _ = self.carry(steps, None);
+        }
+    }
+
+    /// Carries out the machine's steps. `entry` is the one picked, for the tool it puts in hand.
+    fn carry(&mut self, steps: Steps, entry: Option<&'static Entry>) -> Result<(), PadError> {
+        for step in steps {
+            match step {
+                Step::Keep => self.put_down(),
+                Step::Drop => self.drop_pending(),
+                Step::Hand(cmd) => {
+                    let e = entry.filter(|e| e.cmd == cmd).or_else(|| catalogue::ENTRIES.iter().find(|e| e.cmd == cmd));
+                    if let Some((e, tool)) = e.and_then(|e| Some((e, e.make()?))) {
+                        self.entry = e;
+                        self.tool = tool;
+                    }
+                }
+                Step::Lay(cmd) | Step::Show(cmd) => {
+                    if let Some(kind) = catalogue::of_aid(cmd).and_then(Entry::aid) {
+                        self.lay(kind);
+                    }
+                }
+                Step::Remove(cmd) => {
+                    if let Some(kind) = catalogue::of_aid(cmd).and_then(Entry::aid) {
+                        self.instruments.desk.remove(kind);
+                    }
+                }
+                Step::Run(cmd) => {
+                    let run = INSTANTS.iter().find(|(c, _)| *c == cmd).and_then(|(_, run)| *run);
+                    run.ok_or(PadError::Invalid("the page saves and opens files"))?(self);
+                }
+                Step::Begin(_) => {} // the pad has no operators
+            }
+            self.changed.chrome = true;
+        }
+        Ok(())
+    }
+
+    /// Drops what the tool has in progress, and any contact under way.
+    fn drop_pending(&mut self) {
+        let mut gestures = std::mem::take(&mut self.gestures);
+        self.recognizer.release(&mut gestures);
+        self.gestures = gestures;
+        self.origin = None;
+        let out = self.tool.abort();
+        self.apply(out);
+    }
+
+    /// The entry whose key shows pressed: the tool in hand's, or the instrument's whose turn it is.
+    pub(super) fn current(&self) -> &'static Entry {
+        let cmd = self.life.current();
+        if cmd == self.entry.cmd { self.entry } else { catalogue::of_aid(cmd).unwrap_or(self.entry) }
+    }
+}

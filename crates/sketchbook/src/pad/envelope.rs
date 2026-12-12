@@ -9,6 +9,7 @@ use crate::pen::Colour;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Verb {
+    Run,
     Pick,
     Undo,
     Redo,
@@ -37,6 +38,7 @@ enum Verb {
 }
 
 names!(Verb {
+    Run: "run",
     Pick: "pick",
     Undo: "undo",
     Redo: "redo",
@@ -68,6 +70,7 @@ impl FromJson for Command {
     fn read(v: &Value) -> Result<Command, Error> {
         let f = Fields::of(v)?;
         Ok(match f.req("do")? {
+            Verb::Run => Command::Run { id: f.req("id")? },
             Verb::Pick => Command::Pick { tool: f.req("tool")? },
             Verb::Undo => Command::Undo,
             Verb::Redo => Command::Redo,
@@ -136,6 +139,7 @@ mod tests {
     fn every_verb_reads_from_one_record() {
         assert_eq!(read(r#"{"do":"pick","tool":"eraser"}"#), Ok(Command::Pick { tool: "eraser".into() }));
         assert_eq!(read(r#"{"do":"undo"}"#), Ok(Command::Undo));
+        assert_eq!(read(r#"{"do":"run","id":"zoom_in"}"#), Ok(Command::Run { id: "zoom_in".into() }));
         assert_eq!(read(r#"{"do":"text","text":"a"}"#), Ok(Command::Text { text: "a".into(), width: None }));
         assert_eq!(
             read(r#"{"do":"move_sheet","sheet":"s1","by":-1}"#),

@@ -1,0 +1,216 @@
+//! One command, declared once.
+
+/// How a command lives once started (`docs/COMMANDS.md` "Lifecycle").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Life {
+    /// Runs once and may ask for points. Enter finishes it as one undo step; Esc cancels it and the document stays
+    /// byte-identical; a new command finishes it first. Then the tool in hand is back.
+    Operator,
+    /// Stays in hand across gestures. Enter keeps what is in progress, Esc drops it; a new tool keeps it, then
+    /// takes over.
+    Tool,
+    /// Lays an instrument that outlives the command. Esc while it is current removes it; Enter or a new command
+    /// leaves it out. The tool in hand stays in hand.
+    Aid,
+    /// Done at once: nothing in progress, and the current command stays current.
+    Instant,
+}
+
+/// What kind of action a command is. The icon's colour says it, the same in every group.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tone {
+    /// Look, navigate, measure.
+    Look,
+    /// Draw a line or a mark.
+    Draw,
+    /// Make or cut a solid; site and building.
+    Make,
+    /// Change what is there, or accept it.
+    Change,
+    /// Files, history, settings.
+    File,
+}
+
+/// Where a command sits in a palette or a list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Family {
+    View,
+    Sketch,
+    Solid,
+    Change,
+    Building,
+    Check,
+    Document,
+    Media,
+    Instrument,
+    Note,
+    Sheet,
+}
+
+/// Whether a program has a command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Host {
+    No,
+    /// Named in the plan, not built yet.
+    Planned,
+    Built,
+}
+
+/// Which program hosts a command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Hosts {
+    pub ludwig: Host,
+    pub pad: Host,
+}
+
+/// What a command needs before it starts; a host refuses it, with the reason, until it holds.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Needs {
+    /// It changes the active sheet or model, so it waits while that is hidden or locked.
+    pub writable: bool,
+    /// It reads real lengths, so it waits where the sheet is not to scale.
+    pub scale: bool,
+    /// It acts on the selection.
+    pub selection: bool,
+}
+
+impl Needs {
+    pub const NONE: Needs = Needs { writable: false, scale: false, selection: false };
+    pub const WRITE: Needs = Needs { writable: true, ..Needs::NONE };
+    pub const SCALE: Needs = Needs { scale: true, ..Needs::NONE };
+    pub const SELECTION: Needs = Needs { writable: true, selection: true, ..Needs::NONE };
+}
+
+/// A key that starts a command.
+///
+/// `key` is the key as the platform names it, letters in lower case (`"z"`, `"0"`, `"+"`, `"Delete"`, `"Tab"`).
+/// `primary` is Ctrl, or Cmd on a Mac. A typed character (`"+"`, `"="`) already says whether Shift was down, so
+/// `shift` is read only for letters and named keys.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Key {
+    pub key: &'static str,
+    pub primary: bool,
+    pub shift: bool,
+    /// Only while the drawing area has the focus, not a field or a button.
+    pub canvas: bool,
+}
+
+impl Key {
+    /// A plain key, on the drawing area.
+    pub const fn canvas(key: &'static str) -> Key {
+        Key { key, primary: false, shift: false, canvas: true }
+    }
+
+    /// Ctrl (Cmd) and the key, anywhere.
+    pub const fn primary(key: &'static str) -> Key {
+        Key { key, primary: true, shift: false, canvas: false }
+    }
+
+    /// Ctrl (Cmd), Shift and the key, anywhere.
+    pub const fn primary_shift(key: &'static str) -> Key {
+        Key { key, primary: true, shift: true, canvas: false }
+    }
+
+    /// Whether Shift is part of this key: letters and named keys, not typed characters.
+    fn shift_counts(key: &str) -> bool {
+        key.len() > 1 || key.bytes().all(|b| b.is_ascii_alphabetic())
+    }
+
+    /// The key as one chord string, `primary+shift+z`, the form keymaps and docs write. Both programs' clients
+    /// build the same string from a key event, so a lookup is all they do.
+    pub fn chord(&self) -> String {
+        let mut s = String::new();
+        if self.primary {
+            s.push_str("primary+");
+        }
+        if self.shift && Self::shift_counts(self.key) {
+            s.push_str("shift+");
+        }
+        s.push_str(&self.key.to_ascii_lowercase());
+        s
+    }
+}
+
+/// One command.
+#[derive(Clone, Copy, Debug)]
+pub struct CommandSpec {
+    /// Stable, in snake case: commands, settings, keymaps and the agent use it. A command's icon has its id.
+    pub id: &'static str,
+    pub name: &'static str,
+    pub family: Family,
+    pub tone: Tone,
+    pub life: Life,
+    /// Typed at the command line, upper case; empty for none.
+    pub alias: &'static str,
+    /// The default keys.
+    pub keys: &'static [Key],
+    pub hosts: Hosts,
+    /// The commands in the other program with the same intent and that program's own result (a hand mark in
+    /// the pad, an exact entity in Ludwig).
+    pub pair: &'static [&'static str],
+    pub needs: Needs,
+}
+
+/// A command is its id.
+impl PartialEq for CommandSpec {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+
+impl Eq for CommandSpec {}
+
+impl CommandSpec {
+    /// A command hosted nowhere yet, with no alias, keys, pair or needs.
+    pub const fn new(id: &'static str, name: &'static str, family: Family, tone: Tone, life: Life) -> Self {
+        Self {
+            id,
+            name,
+            family,
+            tone,
+            life,
+            alias: "",
+            keys: &[],
+            hosts: Hosts { ludwig: Host::No, pad: Host::No },
+            pair: &[],
+            needs: Needs::NONE,
+        }
+    }
+
+    pub const fn alias(self, alias: &'static str) -> Self {
+        Self { alias, ..self }
+    }
+
+    pub const fn keys(self, keys: &'static [Key]) -> Self {
+        Self { keys, ..self }
+    }
+
+    pub const fn ludwig(self, host: Host) -> Self {
+        Self { hosts: Hosts { ludwig: host, pad: self.hosts.pad }, ..self }
+    }
+
+    pub const fn pad(self, host: Host) -> Self {
+        Self { hosts: Hosts { ludwig: self.hosts.ludwig, pad: host }, ..self }
+    }
+
+    pub const fn pair(self, pair: &'static [&'static str]) -> Self {
+        Self { pair, ..self }
+    }
+
+    pub const fn needs(self, needs: Needs) -> Self {
+        Self { needs, ..self }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Key;
+
+    #[test]
+    fn chords_read_shift_only_where_it_is_not_in_the_character() {
+        assert_eq!(Key::primary_shift("z").chord(), "primary+shift+z");
+        assert_eq!(Key::canvas("Delete").chord(), "delete");
+        assert_eq!(Key { shift: true, ..Key::canvas("+") }.chord(), "+");
+        assert_eq!(Key { shift: true, ..Key::canvas("Tab") }.chord(), "shift+tab");
+    }
+}

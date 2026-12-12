@@ -1,0 +1,115 @@
+//! The commands' lifecycle through the pad (`docs/COMMANDS.md`): Escape drops what is in progress, then takes the
+//! instrument whose turn it is away; Enter keeps what is in progress, then hands the turn back to the tool, or
+//! repeats the last instrument; a new tool keeps what is in progress; a double tap on an instrument takes it away.
+
+mod rig;
+
+use ludwig_ops::{Host, table};
+use ludwig_sketchbook::model::Body;
+use rig::Rig;
+
+fn turn(r: &Rig) -> (&'static str, &'static str, Vec<&'static str>) {
+    let c = r.pad.chrome();
+    (c.tool, c.current, c.desk)
+}
+
+fn lines(r: &Rig) -> usize {
+    let sheet = r.pad.book().sheet(r.pad.active_sheet()).unwrap();
+    sheet.live().filter(|i| matches!(i.body, Body::Line(_))).count()
+}
+
+fn vertex(r: &mut Rig, x: f64, y: f64) {
+    r.click(x, y);
+    r.wait(600.0);
+}
+
+#[test]
+fn escape_takes_the_instrument_away_and_enter_keeps_it() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"rule"}"#);
+    assert_eq!(turn(&r), ("pencil", "rule", vec!["rule"]));
+    r.cmd(r#"{"do":"finish"}"#);
+    assert_eq!(turn(&r), ("pencil", "pencil", vec!["rule"]), "Enter: the rule stays, the pencil has the turn");
+    r.cmd(r#"{"do":"finish"}"#);
+    assert_eq!(turn(&r), ("pencil", "rule", vec!["rule"]), "Enter at rest: the rule again, not a second one");
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!(turn(&r), ("pencil", "pencil", vec![]), "Escape: the rule goes");
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!(turn(&r), ("pencil", "pencil", vec![]));
+}
+
+#[test]
+fn escape_drops_the_line_in_progress_before_the_instrument() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    vertex(&mut r, 100.0, 100.0);
+    r.cmd(r#"{"do":"pick","tool":"rule"}"#);
+    assert_eq!(turn(&r), ("line", "rule", vec!["rule"]), "the line stays open under the rule");
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!((turn(&r), lines(&r)), (("line", "rule", vec!["rule"]), 0), "first the open line goes");
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!(turn(&r), ("line", "line", vec![]), "then the rule");
+}
+
+#[test]
+fn a_new_tool_keeps_the_line_in_progress_and_the_instrument() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"rule"}"#);
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    vertex(&mut r, 100.0, 100.0);
+    vertex(&mut r, 200.0, 100.0);
+    r.cmd(r#"{"do":"pick","tool":"pen"}"#);
+    assert_eq!((turn(&r), lines(&r)), (("pen", "pen", vec!["rule"]), 1));
+}
+
+#[test]
+fn a_double_tap_on_an_instrument_takes_it_away() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"rule"}"#);
+    r.drag((400.0, 300.0), (420.0, 300.0));
+    r.click(420.0, 300.0);
+    assert_eq!(turn(&r).2, vec!["rule"], "a drag then a tap is no double tap");
+    r.wait(600.0);
+    r.click(420.0, 300.0);
+    r.click(420.0, 300.0);
+    assert_eq!(turn(&r), ("pencil", "pencil", vec![]));
+}
+
+#[test]
+fn run_starts_a_command_by_its_id() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"run","id":"pen"}"#);
+    assert_eq!(turn(&r).0, "pen");
+    r.cmd(r#"{"do":"pick","tool":"wash"}"#);
+    r.cmd(r#"{"do":"run","id":"ink"}"#);
+    r.cmd(r#"{"do":"run","id":"fill"}"#);
+    assert_eq!(turn(&r).0, "wash", "a command offered only as presets runs as the one last picked");
+    r.cmd(r#"{"do":"run","id":"zoom_in"}"#);
+    assert!(r.pad.chrome().zoom > 1.0);
+    r.cmd(r#"{"do":"run","id":"zoom_fit"}"#);
+    assert!((r.pad.chrome().zoom - 1.0).abs() < 1e-9);
+    let refused = r.pad.command(ludwig_sketchbook::json::from_str(r#"{"do":"run","id":"save"}"#).unwrap());
+    assert!(refused.is_err(), "the page saves");
+    let unknown = r.pad.command(ludwig_sketchbook::json::from_str(r#"{"do":"run","id":"extrude"}"#).unwrap());
+    assert!(unknown.is_err(), "not the pad's");
+}
+
+#[test]
+fn the_pad_hosts_what_the_table_says_it_built() {
+    let mut hosted: Vec<_> = ludwig_sketchbook::pad::hosted().map(|c| c.id).collect();
+    let mut built: Vec<_> = table::all().filter(|c| c.hosts.pad == Host::Built).map(|c| c.id).collect();
+    hosted.sort_unstable();
+    built.sort_unstable();
+    assert_eq!(hosted, built);
+}
+
+#[test]
+fn the_chrome_sends_the_keys_of_what_the_pad_hosts() {
+    let keys = Rig::new().pad.chrome().keys;
+    let of = |chord: &str| keys.iter().find(|k| k.chord == chord).map(|k| (k.id, k.canvas));
+    assert_eq!(of("primary+z"), Some(("undo", false)));
+    assert_eq!(of("primary+shift+z"), Some(("redo", false)));
+    assert_eq!(of("tab"), Some(("cycle", true)));
+    assert_eq!(of("f"), Some(("zoom_fit", true)));
+    assert!(keys.iter().all(|k| k.chord != "enter" && k.chord != "escape"));
+}

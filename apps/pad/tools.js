@@ -1,6 +1,7 @@
 // The tool keys: one big key per group, washed in the group's colour and showing its last used tool. A tap picks
-// that tool; holding opens the group's tools beside the rail. An instrument picked is laid on the desk (picked again,
-// put away) and the tool stays in hand; its key stays lit while it is out, and so does its group's.
+// that tool; holding opens the group's tools beside the rail. An instrument picked is laid on the desk and has the
+// turn while the tool stays in hand; Escape takes it away, Enter hands the turn back. The key of whatever has the
+// turn shows pressed (the pad says which: `current`); a key with an instrument out wears a dot.
 
 import { esc } from './dom.js';
 import { icon } from './icons.js';
@@ -23,7 +24,7 @@ export class Tools {
     for (const g of s.groups) {
       const k = this.keys.get(g.id);
       const entry = g.entries.find((e) => e.id === g.last);
-      const on = g.id === s.group;
+      const on = g.entries.some((e) => e.id === s.current);
       k.setAttribute('aria-pressed', String(on));
       k.classList.toggle('latched', on && s.latched);
       k.classList.toggle('out', g.entries.some((e) => s.desk.includes(e.id)));
@@ -33,7 +34,7 @@ export class Tools {
         k.dataset.shows = g.last;
         k.innerHTML = icon(g.last, 30);
       }
-      if (this.column.shows(k)) this.column.mark((b) => this.lit(b.dataset.pick));
+      if (this.column.shows(k)) this.mark();
     }
   }
 
@@ -54,7 +55,8 @@ export class Tools {
   }
 
   open(id, focus) {
-    const g = this.state.groups.find((x) => x.id === id);
+    const s = this.state;
+    const g = s.groups.find((x) => x.id === id);
     const items = g.entries.map((e) =>
       key(
         false,
@@ -62,18 +64,21 @@ export class Tools {
           'data-hue': g.id,
           'data-pick': e.id,
           'aria-label': e.name,
-          'aria-pressed': String(this.lit(e.id)),
+          'aria-pressed': String(e.id === s.current),
           onclick: () => this.pick(e.id),
         },
         `${icon(e.id, 22)}<span class="name">${esc(e.name)}</span>`,
       ),
     );
     this.column.show(this.keys.get(id), items, { focus, label: g.name });
+    this.mark();
   }
 
-  /** The tool in hand, or an aid out on the desk. */
-  lit(id) {
-    return id === this.state.tool || this.state.desk.includes(id);
+  /** The open column's keys: pressed for what has the turn, dotted for an instrument out. */
+  mark() {
+    const s = this.state;
+    this.column.mark((b) => b.dataset.pick === s.current);
+    for (const b of this.column.el.children) b.classList.toggle('out', s.desk.includes(b.dataset.pick));
   }
 
   pick(tool) {
@@ -81,7 +86,7 @@ export class Tools {
     this.send({ do: 'pick', tool });
   }
 
-  /** The key of the active group, for what sits beside it. */
+  /** The key of the group in hand, for what sits beside it. */
   active() {
     return this.state && this.keys.get(this.state.group);
   }

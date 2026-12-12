@@ -94,6 +94,10 @@ impl Tool for Measure {
         Outcome::clear()
     }
 
+    fn busy(&self) -> bool {
+        self.from.is_some() || self.reading.is_some()
+    }
+
     fn latching(&self) -> bool {
         false
     }

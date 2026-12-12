@@ -133,6 +133,10 @@ impl Tool for Filler {
         Outcome::clear()
     }
 
+    fn busy(&self) -> bool {
+        !self.lasso.is_empty() || self.tap.is_some()
+    }
+
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
         if *act != Act::Cycle || self.around.len() < 2 {
             return Outcome::default();

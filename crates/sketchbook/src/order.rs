@@ -27,7 +27,10 @@ impl std::fmt::Display for OrderError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             OrderError::Empty => write!(f, "order key is empty"),
-            OrderError::BadDigit(c) => write!(f, "order key has a character outside 0-9A-Za-z: {c:?}"),
+            // The code point, not `{c:?}`: escaping a char links Unicode tables into the pad.
+            OrderError::BadDigit(c) => {
+                write!(f, "order key has a character outside 0-9A-Za-z: U+{:04X}", u32::from(*c))
+            }
             OrderError::TrailingZero => write!(f, "order key ends in 0"),
             OrderError::NotBelow => write!(f, "lower order key is not below the upper one"),
         }
@@ -107,7 +110,8 @@ impl OrderKey {
             out.push(DIGITS[d_lo as usize]);
             hi = None;
         }
-        Ok(Self(String::from_utf8(out).expect("digits are ASCII")))
+        // Digits are ASCII, so each byte is its char; `from_utf8(..).expect` would link error formatting.
+        Ok(Self(out.into_iter().map(char::from).collect()))
     }
 }
 

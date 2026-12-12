@@ -682,6 +682,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ludwig-ops"
+version = "0.0.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "ludwig-preview"
 version = "0.0.0"
 dependencies = [
@@ -708,6 +715,7 @@ name = "ludwig-sketchbook"
 version = "0.0.0"
 dependencies = [
  "ludwig-math",
+ "ludwig-ops",
  "proptest",
  "zmij",
 ]

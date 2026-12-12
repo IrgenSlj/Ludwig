@@ -8,7 +8,7 @@ Ludwig and Ludwig Pad share one command table. A command is declared once:
 - parameters and lifecycle;
 - the surfaces that host it.
 
-Each program hosts a subset, and a surface binds ids and never redefines a command. The agent reads the same table ([spec 12](spec/12-operator-tool-and-input.md), [spec 15](spec/15-ai-and-agent-integration.md) §2). Decision: DECISIONS "Ludwig and the Pad share cores, not screens".
+The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, in three sections (shared, Ludwig only, pad only). Each program hosts a subset, and a surface binds ids and never redefines a command. A row declares a command, never a preset: a pencil colour or a fill pattern is a value the host's entry carries, so a medium has one key and one command, whatever colour it draws. The values an operator asks for (extrude's distance) join the row when the engine's commands move in (ARCHITECTURE "Command registry"). The agent reads the same table ([spec 12](spec/12-operator-tool-and-input.md), [spec 15](spec/15-ai-and-agent-integration.md) §2). Decision: DECISIONS "Ludwig and the Pad share cores, not screens".
 
 ## Lifecycle
 
@@ -17,10 +17,14 @@ Each program hosts a subset, and a surface binds ids and never redefines a comma
 | operator | runs once; may ask for points | finishes; one undo step | cancels; the document stays byte-identical | finishes it, then starts | extrude, offset, match properties |
 | tool | stays in hand across gestures | keeps what is in progress | drops what is in progress; the tool stays | keeps what is in progress, then switches | pencil, select, line |
 | aid | lays an instrument; it outlives the command | keeps it on the desk, back to the tool in hand | removes it if its own command is current | leaves it on the desk | scale rule, set square, protractor |
+| instant | done at once | — | — | — | undo, zoom fit, delete, save |
 
 - **At rest:** Enter repeats the last command.
 - **Keys:** only the current command's key shows pressed. An aid on the desk has a quiet mark of its own, not a pressed key.
 - **Removing an aid:** a double tap on its body. The key of an aid already out brings it into view and does not toggle it off.
+- **Esc twice:** with a line in progress and an aid current, the first Esc drops the line and the second puts the aid away.
+- **The machine:** `ludwig_ops::Lifecycle` holds the tool in hand, the current command and the aids out. A host feeds it what the user did and carries out the steps it returns (keep, drop, hand, lay, remove, run). The pad runs it now; Ludwig's client will run the same machine (W4).
+- **By id:** the pad's command `{do:"run", id}` starts any command it hosts. Its chrome lists the keys of every hosted command as chord strings (`primary+shift+z`), and the client's keymap is a lookup in that list.
 
 ## Which program uses which
 
@@ -31,9 +35,13 @@ Each program hosts a subset, and a surface binds ids and never redefines a comma
 | select | ✓ | ✓ | the pad moves by dragging the selection, Shift copies |
 | pan (hand) | ✓ | ✓ | |
 | zoom fit / home | ✓ | ✓ | |
-| zoom step | ✓ | ✓ | one standard scale finer or coarser on pages |
+| zoom in, zoom out | ✓ | ✓ | one standard scale finer or coarser on pages |
+| line | ✓ | ✓ | straight segments in the pen's hand in the pad, exact lines and polylines in Ludwig |
+| measure | ✓ | ✓ | a distance at the sheet's scale |
+| dimension | ✓ | ✓ | the pad's is plain; its number stays empty without a scale (G4) |
 | undo, redo | ✓ | ✓ | one gesture, one undo |
 | delete | ✓ | ✓ | |
+| save, open | ✓ | ✓ | the pad's page saves and opens the book file |
 | import | ✓ | ✓ | images and PDF as underlays in both; model formats in Ludwig only |
 | underlay: place, calibrate, crop, look | ✓ | ✓ | new (W2); looks: none, mono, sepia, sketch; non-destructive |
 | export | ✓ | ✓ | |
@@ -47,11 +55,9 @@ Each program hosts a subset, and a surface binds ids and never redefines a comma
 
 | Ludwig | Pad |
 |---|---|
-| line, polyline | polyline (straight segments in the pen's hand) |
 | circle, arc | compass |
 | rectangle | shape template |
 | hatch (section, material catalogue) | fill (pattern as a value, one key: H5) |
-| dimension | measure (a plain dimension; empty number without a scale: G4) |
 | grid, level, section marks | marks (S7) |
 
 **Ludwig only:**
@@ -64,7 +70,7 @@ Each program hosts a subset, and a surface binds ids and never redefines a comma
 - **project:** option.
 
 **Pad only:**
-- freehand;
+- free line (freehand);
 - media: pencil, pen, technical pen, brush, marker, watercolour, with one key per medium and the colour as a value;
 - eraser;
 - instruments: scale rule, set squares, drafting head, protractor, shape template;

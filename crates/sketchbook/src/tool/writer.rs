@@ -142,6 +142,10 @@ impl Tool for Writer {
         Outcome::clear()
     }
 
+    fn busy(&self) -> bool {
+        self.open.is_some()
+    }
+
     fn act(&mut self, act: &Act, _cx: &mut Cx) -> Outcome {
         let (Act::Text { text, width }, Some(open)) = (act, &mut self.open) else { return Outcome::default() };
         let n = &open.note;

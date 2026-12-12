@@ -20,8 +20,8 @@ Each layer uses only the layers above it in this table.
 | Change | `edit` | Commit, undo and redo as new edits, merge | Command: every change is an `Edit` |
 | Recognize | `taps`, `gesture` | Multi-tap, pen latch, press vs drag, pinch | State machines over timed events; no clock, no I/O |
 | Aids | `aid`, `instrument` | Constraints chained between input and tool (angle snap, guides); the desk: rule, set squares 45° and 30/60°, drafting head, protractor and shape template as data (body rings, edges, scales, grip), laid, moved and turned; a stroke that starts by an edge is held to it; the quick rule; the compass and quick-rule figures | Each aid is a `Constraint`; an instrument is a `Form`, built into coats in a look (acrylic, metal, engrave, mark) the painter knows |
-| Tools | `tool`, `tool/*` | One state machine per tool (select, freehand, polyline, eraser, filler, writer, measure, compass); regions; the catalogue of groups, entries and the controls each reads; an entry either makes a tool or puts an aid out on the desk (`Kind::Desk`) and keeps the tool in hand | Each implements `Tool`; returns a draft and edits, never mutates; reports a status (selection, candidate, note being typed) |
-| Session | `pad` | The single writer: book, history, viewports, recognizers, latch, active tool; sheet, paper and zoom commands (`pad/sheets.rs`, `pad/paper.rs`, `pad/zoom.rs`); the desk's input routing, capture and what it sends (`pad/desk.rs`); what you used last, the desk included (`pad/prefs.rs`) | Facade; `handle(input)` and `command(cmd)` return what changed; a command arrives as one flat record (`pad/envelope.rs`) |
+| Tools | `tool`, `tool/*` | One state machine per tool (select, freehand, polyline, eraser, filler, writer, measure, compass); regions; the catalogue of groups, entries and the controls each reads; each entry binds a `ludwig-ops` row (`Entry.cmd`, `docs/COMMANDS.md`) and either makes a tool or puts an aid out on the desk (`Kind::Desk`) and keeps the tool in hand | Each implements `Tool`; returns a draft and edits, never mutates; reports a status (selection, candidate, note being typed) |
+| Session | `pad` | The single writer: book, history, viewports, recognizers, latch, active tool; sheet, paper and zoom commands (`pad/sheets.rs`, `pad/paper.rs`, `pad/zoom.rs`); the desk's input routing, capture and what it sends (`pad/desk.rs`); what you used last, the desk included (`pad/prefs.rs`); the `ludwig-ops` lifecycle carried out, and the instant commands it hosts (`pad/life.rs`) | Facade; `handle(input)` and `command(cmd)` return what changed; a command arrives as one flat record (`pad/envelope.rs`) |
 | Scene | `scene` | What painters need: per-item outlines in sheet units, each sheet's ground, the draft, chrome state | Read model, updated from edits; never stored |
 
 Outside the crate:
@@ -66,7 +66,8 @@ Outside the crate:
       or touch alike.
     - `tools.js`: one key per group, washed in the group's hue and showing
       its last tool. An aid out on the desk keeps its key lit and puts a
-      small jewel on its group's key. R toggles straight lines.
+      small jewel on its group's key. Only the current command's key shows
+      pressed (`chrome.current`).
     - `values.js`: one key per control the active tool reads
       (`chrome.controls`), showing its value: nib, line, pattern, colour,
       note paper.
@@ -121,8 +122,10 @@ pointer event ─ input.js ─▶ Pad::handle(Input)
   simulated pressure and tapers use time constants, so a 240 Hz pen and a
   60 Hz mouse draw the same line from the same hand (checked on a swept
   curve at 60, 120 and 240 Hz).
-- **Adding a tool:** one file under `tool/`, one catalogue entry, its tests.
-  No code outside the catalogue switches on tool ids.
+- **Adding a tool:** a row in `crates/ops` (or an existing one), one file
+  under `tool/`, one catalogue entry, its tests. No code outside the
+  catalogue switches on tool ids. Keys come from the row: the client binds
+  the chord strings the chrome sends and holds no keymap of its own.
 - **No rule in the client.** No tap timers, geometry, undo or tool state in
   JavaScript. The client may keep paint caches and DOM state only.
 - **Budgets:** input to ink within one frame; 60 fps while panning a

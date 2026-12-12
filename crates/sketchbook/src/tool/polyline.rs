@@ -110,6 +110,10 @@ impl Tool for Polyline {
         Outcome::clear()
     }
 
+    fn busy(&self) -> bool {
+        self.live.is_some()
+    }
+
     fn latching(&self) -> bool {
         false
     }

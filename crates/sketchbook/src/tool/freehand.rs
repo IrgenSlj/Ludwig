@@ -128,6 +128,10 @@ impl Tool for Freehand {
         Outcome::clear()
     }
 
+    fn busy(&self) -> bool {
+        self.live.is_some() || self.dot.is_some()
+    }
+
     fn guided(&self) -> bool {
         true
     }

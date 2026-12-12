@@ -158,13 +158,14 @@ look();
 check(sound(desk.bodies.get(6) || []), 'the template has a sound body');
 check(desk.poses?.length === 2, 'two instruments lie on the desk');
 check(pad.chrome().tool === 'compass', 'the compass is a tool in hand');
-pad.command({ do: 'pick', tool: 'straight' });
-check(pad.chrome().straight && pad.chrome().desk.includes('straight'), 'straight lines are on');
-pad.command({ do: 'pick', tool: 'straight' });
 pad.command({ do: 'pick', tool: 'rule' });
+check(pad.chrome().current === 'rule', 'the rule picked again has the turn');
+pad.command({ do: 'cancel' });
 pad.command({ do: 'pick', tool: 'template' });
+pad.command({ do: 'cancel' });
 look();
-check(desk.poses?.length === 0 && !pad.chrome().straight, 'all put away');
+check(desk.poses?.length === 0 && pad.chrome().current === 'compass', 'Escape put both away');
+check(pad.chrome().keys.some((k) => k.chord === 'primary+z' && k.id === 'undo'), 'the keys come from the table');
 check(pad.book() === looked, 'instruments leave the book as it was');
 
 const gzip = gzipSync(bytes, { level: 9 }).length;

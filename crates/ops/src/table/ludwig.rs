@@ -1,0 +1,108 @@
+//! Commands only Ludwig hosts: views, exact construction, solids, transforms, site and building, analysis.
+
+use crate::spec::{CommandSpec as C, Family as F, Host::*, Life as L, Needs, Tone as T};
+
+/// A Ludwig operator, planned.
+const fn op(id: &'static str, name: &'static str, family: F, tone: T, alias: &'static str) -> C {
+    C::new(id, name, family, tone, L::Operator).alias(alias).ludwig(Planned).needs(Needs::WRITE)
+}
+
+/// A Ludwig operator on the selection, planned.
+const fn on_selection(id: &'static str, name: &'static str, alias: &'static str) -> C {
+    op(id, name, F::Change, T::Change, alias).needs(Needs::SELECTION)
+}
+
+/// A Ludwig drawing tool, planned.
+const fn draw(id: &'static str, name: &'static str, alias: &'static str) -> C {
+    C::new(id, name, F::Sketch, T::Draw, L::Tool).alias(alias).ludwig(Planned).needs(Needs::WRITE)
+}
+
+/// A reading of the model, planned.
+const fn look(id: &'static str, name: &'static str, life: L, alias: &'static str) -> C {
+    C::new(id, name, F::Check, T::Look, life).alias(alias).ludwig(Planned)
+}
+
+pub static ORBIT: C = C::new("orbit", "Orbit", F::View, T::Look, L::Tool).alias("O").ludwig(Built);
+pub static VIEW: C = C::new("view", "View", F::View, T::Look, L::Instant).alias("V").ludwig(Planned);
+pub static WORK_PLANE: C =
+    C::new("work_plane", "Work plane", F::View, T::Look, L::Operator).alias("WP").ludwig(Planned);
+
+pub static POLYLINE: C = draw("polyline", "Polyline", "PL");
+pub static RECTANGLE: C = draw("rectangle", "Rectangle", "REC").pair(&["template"]);
+pub static ARC: C = draw("arc", "Arc", "A").pair(&["compass"]);
+pub static CIRCLE: C = draw("circle", "Circle", "C").pair(&["compass"]);
+pub static HATCH: C = draw("hatch", "Hatch", "H").pair(&["fill"]);
+pub static OFFSET: C = op("offset", "Offset", F::Sketch, T::Draw, "OF");
+pub static TRIM: C = op("trim", "Trim", F::Sketch, T::Draw, "TR");
+pub static FILLET: C = op("fillet", "Fillet", F::Sketch, T::Draw, "F");
+pub static MIRROR: C = on_selection("mirror", "Mirror", "MI");
+pub static ARRAY: C = on_selection("array", "Array", "AR");
+
+pub static EXTRUDE: C = op("extrude", "Extrude", F::Solid, T::Make, "E");
+pub static REVOLVE: C = op("revolve", "Revolve", F::Solid, T::Make, "REV");
+pub static LOFT: C = op("loft", "Loft", F::Solid, T::Make, "LO");
+pub static SWEEP: C = op("sweep", "Sweep", F::Solid, T::Make, "SW");
+pub static SHELL: C = op("shell", "Shell", F::Solid, T::Make, "SH");
+pub static UNION: C = op("union", "Union", F::Solid, T::Make, "UN");
+pub static SUBTRACT: C = op("subtract", "Subtract", F::Solid, T::Make, "SU");
+pub static INTERSECT: C = op("intersect", "Intersect", F::Solid, T::Make, "IN");
+
+pub static MOVE: C = on_selection("move", "Move", "M");
+pub static COPY: C = on_selection("copy", "Copy", "CO");
+pub static ROTATE: C = on_selection("rotate", "Rotate", "RO");
+/// Scales the selection; the pad's sheet scale is a value of the sheet, not this command.
+pub static SCALE: C = on_selection("scale", "Scale", "SC");
+pub static ALIGN: C = on_selection("align", "Align", "AL");
+
+pub static SITE: C = op("site", "Site", F::Building, T::Make, "SITE");
+pub static SETBACK: C = op("setback", "Setback", F::Building, T::Make, "SB");
+pub static ENVELOPE: C = op("envelope", "Envelope", F::Building, T::Make, "ENV");
+pub static FLOORS: C = op("floors", "Floors", F::Building, T::Make, "FL");
+pub static GRID: C = op("grid", "Grid", F::Building, T::Make, "GR");
+pub static LEVEL: C = op("level", "Level", F::Building, T::Make, "LV");
+
+pub static AREA: C = look("area", "Area", L::Operator, "AA");
+pub static SECTION: C = C::new("section", "Section", F::Check, T::Look, L::Tool).alias("SEC").ludwig(Built);
+pub static CHECK: C = look("check", "Check", L::Instant, "CHK");
+pub static COMPARE: C = look("compare", "Compare", L::Operator, "CMP");
+pub static OPTION: C = C::new("option", "Option", F::Document, T::File, L::Instant).alias("OPT").ludwig(Planned);
+
+pub static ROWS: &[&C] = &[
+    &ORBIT,
+    &VIEW,
+    &WORK_PLANE,
+    &POLYLINE,
+    &RECTANGLE,
+    &ARC,
+    &CIRCLE,
+    &HATCH,
+    &OFFSET,
+    &TRIM,
+    &FILLET,
+    &MIRROR,
+    &ARRAY,
+    &EXTRUDE,
+    &REVOLVE,
+    &LOFT,
+    &SWEEP,
+    &SHELL,
+    &UNION,
+    &SUBTRACT,
+    &INTERSECT,
+    &MOVE,
+    &COPY,
+    &ROTATE,
+    &SCALE,
+    &ALIGN,
+    &SITE,
+    &SETBACK,
+    &ENVELOPE,
+    &FLOORS,
+    &GRID,
+    &LEVEL,
+    &AREA,
+    &SECTION,
+    &CHECK,
+    &COMPARE,
+    &OPTION,
+];

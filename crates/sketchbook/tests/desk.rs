@@ -50,7 +50,9 @@ fn laying_a_rule_keeps_the_pen_and_sends_its_body_once() {
     assert!(delta.instruments.is_empty() && delta.desk.is_none(), "a pan moves the paper and the desk together");
 
     r.cmd(r#"{"do":"pick","tool":"rule"}"#);
-    assert!(r.pad.chrome().desk.is_empty(), "picked again, it is put away");
+    assert_eq!(r.pad.chrome().desk, ["rule"], "picked again, it stays out");
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert!(r.pad.chrome().desk.is_empty(), "Escape puts it away");
     assert_eq!(r.pad.take_scene().desk, Some(Vec::new()));
 }
 
@@ -76,7 +78,7 @@ fn a_fresh_instrument_is_laid_clear_of_those_out() {
     assert!(desk[0].at.distance(rule) < 1e-9, "the rule stays put");
     assert!(desk[1].at.distance(alone) > 10.0, "the template moves off the rule's middle");
 
-    r.cmd(r#"{"do":"pick","tool":"template"}"#);
+    r.cmd(r#"{"do":"cancel"}"#);
     r.cmd(r#"{"do":"pick","tool":"template"}"#);
     let back = r.pad.take_scene().desk.unwrap();
     assert!(back[1].at.distance(desk[1].at) < 1e-9, "put away and laid again, it comes back where it lay");
@@ -191,18 +193,20 @@ fn a_glass_rule_reads_the_drawing_at_each_zoom_and_a_template_only_regraduates()
 fn the_next_session_finds_the_desk_as_it_was_left() {
     let mut r = with_rule();
     r.drag((400.0, 300.0), (440.0, 300.0));
-    r.cmd(r#"{"do":"pick","tool":"straight"}"#);
     let json = json::to_string(&r.pad.chrome().prefs);
     let mut next = Rig::new();
     next.cmd(&format!(r#"{{"do":"prefs","prefs":{json}}}"#));
     let chrome = next.pad.chrome();
-    assert_eq!(
-        (chrome.desk.as_slice(), chrome.straight, chrome.tool),
-        (["rule", "straight"].as_slice(), true, "pencil")
-    );
+    assert_eq!((chrome.desk.as_slice(), chrome.tool, chrome.current), (["rule"].as_slice(), "pencil", "pencil"));
     assert_eq!(chrome.prefs.desk, r.pad.chrome().prefs.desk);
+}
 
-    next.drag((100.0, 100.0), (300.0, 102.0)); // straight mode: level without Shift
-    let s = &strokes(&next)[0];
-    assert!(s.samples.iter().all(|p| (p.at.y - s.samples[0].at.y).abs() < 1e-9));
+#[test]
+fn settings_kept_by_an_earlier_pad_still_read() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"prefs","prefs":{"tool":"polyline","straight":true}}"#);
+    assert_eq!(r.pad.chrome().tool, "line");
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"prefs","prefs":{"last":["hand"]}}"#);
+    assert!(r.pad.chrome().groups.iter().any(|g| g.last == "pan"));
 }

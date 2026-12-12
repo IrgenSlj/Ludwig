@@ -20,6 +20,14 @@ pub struct EntryView {
     pub name: &'static str,
 }
 
+/// A key that runs a command: its chord (`ludwig_ops::Key::chord`), whether it acts only over the canvas.
+#[derive(Clone, Debug, PartialEq)]
+pub struct KeyView {
+    pub chord: String,
+    pub id: &'static str,
+    pub canvas: bool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct GroupView {
     pub id: Group,
@@ -103,10 +111,12 @@ pub struct Chrome {
     pub status: Status,
     pub latched: bool,
     pub lift: LiftOn,
-    /// The entries whose aids are out on the desk: instruments laid, straight lines on.
+    /// The entry whose key shows pressed: the tool in hand's, or the instrument's whose turn it is.
+    pub current: &'static str,
+    /// The entries whose instruments are out on the desk.
     pub desk: Vec<&'static str>,
-    /// Straight mode is on.
-    pub straight: bool,
+    /// The keys of the commands the pad hosts. Enter and Escape are always finish and cancel.
+    pub keys: Vec<KeyView>,
     pub can_undo: bool,
     pub can_redo: bool,
     pub sheet: String,
@@ -211,8 +221,9 @@ impl ToJson for Chrome {
             .field("status", &self.status)
             .field("latched", &self.latched)
             .field("lift", &self.lift)
+            .field("current", &self.current)
             .field("desk", &self.desk)
-            .field("straight", &self.straight)
+            .field("keys", &self.keys)
             .field("can_undo", &self.can_undo)
             .field("can_redo", &self.can_redo)
             .field("sheet", &self.sheet)
@@ -227,6 +238,25 @@ impl ToJson for Chrome {
             .field("stops", &self.stops)
             .field("prefs", &self.prefs)
             .field("notice", &self.notice);
+    }
+}
+
+impl Pad {
+    /// The keys of the commands the pad hosts.
+    fn keys(&self) -> Vec<KeyView> {
+        let mut keys = Vec::new();
+        for c in super::life::hosted() {
+            for k in c.keys {
+                keys.push(KeyView { chord: k.chord(), id: c.id, canvas: k.canvas });
+            }
+        }
+        keys
+    }
+}
+
+impl ToJson for KeyView {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("chord", &self.chord).field("id", &self.id).field("canvas", &self.canvas);
     }
 }
 
@@ -288,8 +318,13 @@ impl Pad {
             status: self.status.clone(),
             latched: self.recognizer.latched(),
             lift: self.lift,
-            desk: catalogue::ENTRIES.iter().filter(|e| e.aid().is_some_and(|a| self.is_out(a))).map(|e| e.id).collect(),
-            straight: self.instruments.straight,
+            current: self.current().id,
+            desk: catalogue::ENTRIES
+                .iter()
+                .filter(|e| e.aid().is_some_and(|a| self.instruments.desk.has(a)))
+                .map(|e| e.id)
+                .collect(),
+            keys: self.keys(),
             can_undo: self.history.can_undo(),
             can_redo: self.history.can_redo(),
             sheet: self.sheet.0.clone(),
