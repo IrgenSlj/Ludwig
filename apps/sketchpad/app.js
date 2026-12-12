@@ -27,11 +27,14 @@ async function main() {
     }
   };
 
+  /** Runs a command; says whether the pad took it. */
   const send = (cmd) => {
     try {
       fx(pad.command(cmd));
+      return true;
     } catch (e) {
       chrome.toast(e.message);
+      return false;
     }
   };
 
@@ -55,28 +58,7 @@ async function main() {
   window.addEventListener('pagehide', store);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && store());
 
-  const io = {
-    save() {
-      const blob = new Blob([pad.book()], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'sketch.json';
-      a.click();
-      URL.revokeObjectURL(a.href);
-    },
-    open() {
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.accept = '.json,application/json';
-      input.onchange = async () => {
-        const file = input.files[0];
-        if (file) send({ do: 'load', book: await file.text() });
-      };
-      input.click();
-    },
-  };
-
-  const chrome = new Chrome(document, send, io);
+  const chrome = new Chrome(document, send, pad);
 
   // One flush per animation frame: read only what changed.
   function flush() {
@@ -121,8 +103,10 @@ async function main() {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 'z') send({ do: e.shiftKey ? 'redo' : 'undo' });
     else if (mod && e.key.toLowerCase() === 'y') send({ do: 'redo' });
-    else if (mod && e.key.toLowerCase() === 's') io.save();
+    else if (mod && e.key.toLowerCase() === 's') chrome.book.download();
     else if (mod && e.key === '0') send({ do: 'home' });
+    else if (e.key === 'Enter' && !e.target.closest('button')) send({ do: 'finish' });
+    else if (e.key === 'Escape') chrome.dismiss() || send({ do: 'cancel' });
     else return;
     e.preventDefault();
   });

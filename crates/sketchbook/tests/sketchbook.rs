@@ -4,7 +4,7 @@ use ludwig_sketchbook::V2;
 use ludwig_sketchbook::edit::{Edit, EditError, History, Stamp, commit, merge, redo, undo};
 use ludwig_sketchbook::hit::{Lasso, Shape, lasso};
 use ludwig_sketchbook::model::{
-    Anchor, Body, Book, Guide, ItemId, Medium, Note, Place, Pressure, Sample, SheetId, SheetKind, Size, Stroke,
+    Anchor, Body, Book, Guide, ItemId, Medium, Note, Pen, Place, Pressure, Sample, SheetId, SheetKind, Size, Stroke,
 };
 use ludwig_sketchbook::outline::{outline, trace};
 use proptest::prelude::*;
@@ -33,7 +33,7 @@ fn stroke(a: V2, b: V2) -> Body {
 }
 
 fn add(i: &str, body: Body) -> Edit {
-    Edit::Add { sheet: sheet(), id: id(i), medium: Medium::Graphite, size: Size::Medium, body }
+    Edit::Add { sheet: sheet(), id: id(i), pen: Pen::default(), body }
 }
 
 fn base() -> (Book, History) {
@@ -206,9 +206,11 @@ fn run(book: &mut Book, h: &mut History, peer: &str, ops: &[(Op, u32)]) {
             Op::Move(k, d) => {
                 Edit::Place { sheet: sheet(), id: item(*k), place: Place::translate(V2::new(*d as f64, 1.0)) }
             }
-            Op::Restyle(k) => {
-                Edit::Restyle { sheet: sheet(), id: item(*k), medium: Medium::RedPencil, size: Size::Fine }
-            }
+            Op::Restyle(k) => Edit::Restyle {
+                sheet: sheet(),
+                id: item(*k),
+                pen: Pen { medium: Medium::RedPencil, size: Size::Fine, ..Pen::default() },
+            },
             Op::Raise(k) => Edit::Raise { sheet: sheet(), id: item(*k) },
             Op::Undo => {
                 undo(book, h, st(*nonce));

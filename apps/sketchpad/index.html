@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Ludwig sketchbook</title>
-<meta name="claude:search" content="A sketchbook for drawing by hand with a mouse, pen or touch on paper and tracing sheets. Pick instruments from grouped tool buttons (pencil, pens, brush, eraser, coloured pencils, marker), latch the pen with a double tap, zoom and pan, and lay translucent trace sheets over a drawing. A light drafting-table look with a small toolbar.">
+<meta name="claude:search" content="A sketchbook for drawing by hand with a mouse, pen or touch on paper and tracing sheets. Tools sit on round keys like an old typewriter's: tap a key for its last tool, hold it for the others (free line, polyline, pencil, pens, brush, eraser, coloured pencils, marker, hatch, wash and screen-tone fills). Choose nib size, dashes, colour and fill pattern, latch the pen with a double tap, zoom and pan, lay translucent trace sheets, and save or paste the sketch book.">
 <style>
 :root{--paper:#FBFCFE;--panel:#F0F3F7;--hover:#EAEDF2;--rule:#CFD3DA;--ink:#18191D;--graphite:#4F5358;--muted:#66696F;--clay:#A84A2C;--ochre:#B8862B;--blue:#2B4C8C}
 *{box-sizing:border-box}
@@ -14,7 +14,7 @@ button{font:inherit;color:inherit;background:none;border:1px solid transparent;b
 button:hover{background:var(--hover)}
 button:disabled{opacity:.35;cursor:default;background:none}
 button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
-button[aria-pressed=true]{background:var(--paper);border-color:var(--ink)}
+#top button[aria-pressed=true]{background:var(--paper);border-color:var(--ink)}
 #top{position:fixed;left:0;right:0;top:0;height:46px;display:flex;align-items:center;gap:10px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--rule)}
 #brand{display:flex;align-items:center;gap:8px;font-weight:700;white-space:nowrap}
 #brand span{font-weight:400;color:var(--graphite)}
@@ -27,16 +27,46 @@ button[aria-pressed=true]{background:var(--paper);border-color:var(--ink)}
 #sheets .tr{display:inline-block;width:10px;height:10px;background:var(--hover);border:1px solid var(--rule);box-shadow:2px 2px 0 -1px var(--paper),2px 2px 0 0 var(--rule)}
 .grow{flex:1}
 #zoom{font:12px ui-monospace,monospace;color:var(--graphite);min-width:56px;text-align:right}
-#tray{position:fixed;left:10px;top:58px;display:flex;flex-direction:column;gap:2px;padding:5px;background:var(--panel);border:1px solid var(--rule);border-radius:3px}
-#tray .group{position:relative;display:grid;justify-items:center;width:60px;padding:6px 2px 4px}
-#tray .group small{font-size:11px;color:var(--graphite);line-height:1.2}
-#tray .group i{position:absolute;right:4px;bottom:4px;border:3px solid transparent;border-right-color:var(--muted);border-bottom-color:var(--muted)}
-#tray .sizes{display:flex;justify-content:center;gap:2px;padding-top:5px;margin-top:3px;border-top:1px solid var(--rule)}
-#tray .sizes button{width:19px;height:22px;justify-content:center;padding:0}
-#tray .sizes b{display:block;border-radius:50%;background:var(--ink)}
-#flyout{position:fixed;left:84px;display:none;flex-direction:column;gap:1px;padding:5px;background:var(--panel);border:1px solid var(--rule);border-radius:3px;z-index:3}
-#flyout.on{display:flex}
-#flyout button{justify-content:flex-start;padding:4px 10px 4px 6px;white-space:nowrap}
+/* Tool keys: free-standing round keys, a chrome rim around a cream face, after old typing machines. */
+#keys{position:fixed;left:16px;top:64px;display:flex;flex-direction:column;gap:16px;z-index:2}
+.key,.subkey,.mini{position:relative;display:grid;place-items:center;padding:0;border:0;border-radius:50%;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;
+  background:linear-gradient(155deg,#fdfdfe 0%,#d3d7dd 30%,#8d939b 50%,#e9ebef 68%,#a7adb5 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 1px rgba(24,25,29,.3),0 3px 2px -1px rgba(24,25,29,.28),0 9px 14px -6px rgba(24,25,29,.4);
+  transition:transform .07s ease-out,box-shadow .07s ease-out}
+.key{width:58px;height:58px}
+.key .face,.subkey .face,.mini .face{display:grid;place-items:center;border-radius:50%;
+  background:radial-gradient(circle at 50% 30%,#fffdf7 0%,#f6f0e1 55%,#e8dfc8 100%);
+  box-shadow:inset 0 2px 3px rgba(24,25,29,.2),inset 0 -1px 1px rgba(255,255,255,.85),0 0 0 1px rgba(24,25,29,.32)}
+.key .face{width:47px;height:47px}
+.key:hover,.subkey:hover,.mini:hover{background:linear-gradient(155deg,#fff 0%,#dde1e6 30%,#979da5 50%,#f0f2f5 68%,#b2b8bf 100%)}
+.key:active,.key[aria-pressed=true],.subkey:active,.subkey[aria-pressed=true],.subkey.hot,.mini:active,.mini[aria-pressed=true]{transform:translateY(2px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -1px 1px rgba(24,25,29,.3),0 1px 1px rgba(24,25,29,.3),0 3px 5px -3px rgba(24,25,29,.4)}
+.key[aria-pressed=true] .face,.subkey[aria-pressed=true] .face,.mini[aria-pressed=true] .face{box-shadow:inset 0 2px 4px rgba(24,25,29,.28),0 0 0 1.5px var(--ink)}
+.key:focus-visible,.subkey:focus-visible,.mini:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+#column{position:fixed;display:none;flex-direction:column;gap:10px;z-index:3}
+#column.on{display:flex}
+.subkey{width:44px;height:44px}
+.subkey .face{width:35px;height:35px}
+.subkey .name{position:absolute;left:52px;top:50%;transform:translateY(-50%);padding:2px 8px;white-space:nowrap;font-size:12px;background:var(--paper);border:1px solid var(--rule);border-radius:3px;opacity:0;pointer-events:none;transition:opacity .1s}
+.subkey:hover .name,.subkey.hot .name,.subkey:focus-visible .name,.subkey[aria-pressed=true] .name{opacity:1}
+/* Context bar: the controls the tool reads, as small keys. */
+#context{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:8px 12px;background:rgba(240,243,247,.92);border:1px solid var(--rule);border-radius:30px;z-index:2;max-width:calc(100% - 24px);overflow-x:auto}
+#context.on{display:flex}
+#context .ctl{display:flex;gap:6px;align-items:center}
+#context .rule{width:1px;height:24px;background:var(--rule)}
+.mini{width:34px;height:34px;flex:none}
+.mini .face{width:27px;height:27px}
+.mini .chip{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;font:600 13px/1 system-ui;color:var(--graphite);font-style:normal}
+.mini .chip.own{border:1px dashed var(--muted)}
+.mini.any input{position:absolute;inset:0;opacity:0;cursor:pointer}
+/* Top bar glyphs and the book panel. */
+button.glyph{padding:3px 4px}
+#book{position:fixed;display:none;flex-direction:column;gap:8px;width:330px;padding:10px;background:var(--panel);border:1px solid var(--rule);border-radius:4px;z-index:5;box-shadow:0 8px 20px -10px rgba(24,25,29,.4)}
+#book.on{display:flex}
+#book .row{display:flex;gap:4px;flex-wrap:wrap}
+#book .row button{border-color:var(--rule);background:var(--paper)}
+#book textarea{font:12px ui-monospace,monospace;resize:vertical;padding:6px;border:1px solid var(--rule);border-radius:3px;background:var(--paper);color:var(--ink);-webkit-user-select:text;user-select:text}
+#book .note{margin:0;font-size:12px;color:var(--muted)}
 #latch{position:fixed;left:50%;top:56px;transform:translateX(-50%);display:none;align-items:center;gap:8px;padding:5px 12px;background:var(--paper);border:1px solid var(--ink);border-radius:3px;font-size:13px;pointer-events:none;z-index:2}
 #latch::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ochre)}
 #latch.on{display:flex}
@@ -54,8 +84,10 @@ button[aria-pressed=true]{background:var(--paper);border-color:var(--ink)}
   <span class="grow"></span>
   <span id="zoom" title="Zoom, or the scale where the sheet has one"></span>
 </header>
-<nav id="tray" aria-label="Tools"></nav>
-<div id="flyout" role="menu"></div>
+<nav id="keys" aria-label="Tools"></nav>
+<div id="column" role="group" aria-label="Tools in the group"></div>
+<div id="context" role="toolbar" aria-label="Style"></div>
+<div id="book" role="dialog" aria-label="Sketch book"></div>
 <div id="latch" role="status"></div>
 <div id="toast" role="alert"></div>
 <script type="module" src="app.js"></script>

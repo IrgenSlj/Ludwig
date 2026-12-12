@@ -1,0 +1,229 @@
+"""Sketchpad icons, drawn by the same sketched pen as the Ludwig command icons. Writes apps/sketchpad/icons.js.
+
+usage: python3 tools/icons/sketchpad.py
+
+A sketchpad tool that does what a Ludwig command does shows that command's icon (ludwig.COMMANDS). The rest
+are drawn here on the same 24-unit grid: instruments lie tip down-left, the part that marks takes the colour."""
+import math
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import sketch  # noqa: E402
+from ludwig import BLUE, CLAY, COMMANDS, INK, OCHRE  # noqa: E402
+
+OUT = os.path.join(HERE, "..", "..", "apps", "sketchpad", "icons.js")
+GRAPHITE, MUTED = "#4F5358", "#66696F"
+KEY, SMALL = 1.55, 1.9  # pen width for icons near 28 px and near 20 px (draft 3)
+BOX = (1.2, 22.8)  # the drawing's bounds fill this span of the 24-unit grid
+ACT = ' stroke="#A84A2C"'
+TAG = re.compile(r"<(path|rect|circle|ellipse)\b([^>]*?)/?>")
+
+
+def at(s, o):
+    """The point s along an instrument lying from (3, 21) up to the right, o across it."""
+    k = 1 / math.sqrt(2)
+    return (3 + (s + o) * k, 21 - (s - o) * k)
+
+
+def poly(*pts, close=True):
+    d = "M" + " L".join(f"{x:.2f} {y:.2f}" for x, y in pts)
+    return d + ("Z" if close else "")
+
+
+def band(s0, s1, w0, w1=None):
+    """The outline of an instrument's part from s0 to s1, half-width w0 tapering to w1."""
+    w1 = w0 if w1 is None else w1
+    return poly(at(s0, -w0), at(s1, -w1), at(s1, w1), at(s0, w0))
+
+
+def pencil(coloured):
+    """A pencil: cone, lead, body (hatched in its colour when coloured), end."""
+    body = f'<path d="{band(5, 19, 2.4)}"{ACT if coloured else ""}{" fill=\"currentColor\"" if coloured else ""}/>'
+    return (
+        f'<path d="{poly(at(5, -2.4), at(0, 0), at(5, 2.4), close=False)}"/>'
+        f'<path d="{poly(at(0, 0), at(1.9, -0.9), at(1.9, 0.9))}"{ACT} fill="currentColor"/>'
+        + body
+        + f'<path d="{poly(at(19, -2.4), at(21.5, -2.4), at(21.5, 2.4), at(19, 2.4), close=False)}"/>'
+    )
+
+
+BLOB = "M4 8 L11 3.5 L20 6 L20.5 15 L14 20.5 L5 18 Z"
+SQUARE = '<rect x="4" y="4" width="16" height="16"/>'
+
+# name -> (drawing, colour); a name in SHARED draws the Ludwig command instead.
+DRAWN = {
+    "free": (
+        '<path d="M3 19C5 11 8 6 10 8C12 10 7 17 10 18C13 19 15 8 18 8C20 8 19.5 12 21 12.5"/>'
+        f'<circle cx="21" cy="12.5" r="1.6"{ACT} fill="currentColor"/>',
+        OCHRE,
+    ),
+    "pencil": (pencil(False), GRAPHITE),
+    "red": (pencil(True), CLAY),
+    "ochre": (pencil(True), OCHRE),
+    "pen": (
+        f'<path d="{poly(at(4, -1.9), at(0.4, -0.3), at(0.4, 0.3), at(4, 1.9), close=False)}"/>'
+        f'<path d="{poly(at(0, 0), at(1.2, -0.6), at(1.2, 0.6))}"{ACT} fill="currentColor"/>'
+        f'<path d="{band(4, 21, 1.9)}"/>'
+        f'<path d="{poly(at(8, -1.9), at(8, 1.9), close=False)}"/>'
+        f'<path d="{poly(at(21, -1.9), at(21, -3.2), at(14, -3.2), close=False)}"{ACT}/>',
+        BLUE,
+    ),
+    "ink": (
+        f'<path d="{poly(at(0, 0), at(3.2, 0), close=False)}"{ACT}/>'
+        f'<path d="{band(3.2, 6.5, 0.7, 2.3)}"/>'
+        f'<path d="{band(6.5, 21, 2.3)}"/>'
+        f'<path d="{poly(at(9.5, -2.3), at(9.5, 2.3), close=False)}"/>'
+        f'<path d="{poly(at(11, -2.3), at(11, 2.3), close=False)}"/>',
+        INK,
+    ),
+    "brush": (
+        f'<path d="{poly(at(5.5, -1.7), at(2.5, -1.4), at(0, 0), at(2.5, 1.4), at(5.5, 1.7))}"{ACT} fill="currentColor"/>'
+        f'<path d="{band(5.5, 9, 1.7, 1.5)}"/>'
+        f'<path d="{band(9, 22, 1.2, 0.7)}"/>',
+        INK,
+    ),
+    "marker": (
+        f'<path d="{poly(at(0, -1.6), at(0, 0.5), at(3, 2), at(3, -2))}"{ACT} fill="currentColor"/>'
+        f'<path d="{band(3, 6, 2.2)}"/>'
+        f'<path d="{band(6, 20, 3.1)}"/>',
+        MUTED,
+    ),
+    "liner": (f'<path d="{BLOB}"/><path d="{BLOB}"{ACT} fill="currentColor" data-only="fill"/>', CLAY),
+    "wash": (f'<path d="{BLOB}"/><path d="{BLOB}"{ACT} fill="wash" data-only="fill"/>', CLAY),
+    "tone": (f'<path d="{BLOB}"/><path d="{BLOB}"{ACT} fill="dots" data-only="fill"/>', CLAY),
+    "trace": ('<rect x="3" y="3" width="13" height="15"/><rect x="8" y="7" width="13" height="14" fill="wash"/>', INK),
+    # Line styles, as the context bar offers them.
+    "solid": ('<path d="M2 12h20"/>', INK),
+    "dashed": ('<path d="M2 12h20" data-dash="5 3"/>', INK),
+    "dotted": ('<path d="M2 12h20" data-dash="0 3.8"/>', INK),
+    "dash_dot": ('<path d="M2 12h20" data-dash="6.5 2.6 0 2.6"/>', INK),
+    # Nib sizes: one stroke each, the pen scaled.
+    "fine": ('<path d="M5 19 19 5" data-w="0.55"/>', INK),
+    "medium": ('<path d="M5 19 19 5" data-w="1.1"/>', INK),
+    "bold": ('<path d="M5 19 19 5" data-w="2.1"/>', INK),
+    # Fill patterns.
+    "p_solid": (SQUARE.replace("/>", ' fill="wash"/>'), INK),
+    "p_lines45": (SQUARE.replace("/>", ' fill="currentColor"/>'), INK),
+    "p_cross": (
+        SQUARE.replace("/>", ' fill="currentColor"/>') + '<path d="M8 4 20 16M12 4l8 8M4 8l12 12M4 12l8 8M16 4l4 4M4 16l4 4"/>',
+        INK,
+    ),
+    "p_lines0": (SQUARE + '<path d="M4 8h16M4 12h16M4 16h16"/>', INK),
+    "p_grid": (SQUARE + '<path d="M4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/>', INK),
+    "p_dash45": (SQUARE + '<path d="M4 12 12 4M4 20 20 4M12 20l8-8" data-dash="2.6 1.6"/>', INK),
+    "p_dots": (SQUARE.replace("/>", ' fill="dots"/>'), INK),
+}
+
+# Sketchpad id -> the Ludwig command it shares an icon with.
+SHARED = {
+    "hand": "pan",
+    "polyline": "polyline",
+    "eraser": "delete",
+    "undo": "undo",
+    "redo": "redo",
+    "home": "zoom fit",
+    "open": "import",
+    "save": "export",
+}
+
+# Ids drawn at both weights (the tool keys); the rest only at the small weight.
+TOOLS = ["hand", "free", "polyline", "pencil", "pen", "ink", "brush", "eraser", "red", "ochre", "marker"]
+TOOLS += ["liner", "wash", "tone"]
+
+
+def prepare(svg, act, fill, colour):
+    """Mark acting parts with the action stroke and filled parts with currentColor, by part index (draft 3)."""
+    out = []
+    for i, m in enumerate(TAG.finditer(svg)):
+        kind, attrs = m.group(1), m.group(2)
+        acting = i in act or ACT.strip() in attrs
+        attrs = attrs.replace(ACT.strip(), "").replace('stroke-width="2"', "")
+        if acting and colour != INK:
+            attrs += ACT
+        if i in fill and 'fill="currentColor"' not in attrs:
+            attrs += ' fill="currentColor"'
+        out.append(f"<{kind}{attrs}/>")
+    return "".join(out)
+
+
+def source(name):
+    """(seed name, prepared drawing, colour) for a sketchpad id."""
+    if name in SHARED:
+        cmd = SHARED[name]
+        svg, colour, act, fill = COMMANDS[cmd]
+        return cmd, prepare(svg, act, fill, colour), colour
+    svg, colour = DRAWN[name]
+    return name, prepare(svg, [], [], colour), colour
+
+
+PATH = re.compile(r'<path d="([^"]*)" fill="([^"]*)" fill-opacity="([^"]*)"/>')
+NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+
+
+def num(v):
+    """A number at 0.1 units, written short: 0.5 as .5, -0.5 as -.5, 2.0 as 2."""
+    t = f"{round(v, 1):.1f}".rstrip("0").rstrip(".")
+    t = t.replace("0.", ".", 1) if t.startswith(("0.", "-0.")) else t
+    return "0" if t in ("", "-", "-0") else t
+
+
+def compact(d):
+    """A polygon path (M x y L x y ... Z) as relative moves at 0.1 units; arcs (dots) are kept as written."""
+    if "a" in d:
+        return re.sub(r"\d+\.\d+", lambda m: num(float(m.group())), d)
+    v = [float(t) for t in NUMBER.findall(d)]
+    pts = list(zip(v[0::2], v[1::2]))
+    x, y = round(pts[0][0], 1), round(pts[0][1], 1)
+    out = [f"M{num(x)} {num(y)}l"]
+    for px, py in pts[1:]:
+        px, py = round(px, 1), round(py, 1)
+        for c in (num(px - x), num(py - y)):
+            out.append(c if c.startswith("-") or out[-1].endswith("l") else " " + c)
+        x, y = px, py
+    return "".join(out) + "z"
+
+
+def draw(name, w):
+    """The icon's SVG body: its paths in drawing order, grouped by paint."""
+    seed, svg, colour = source(name)
+    body, paint = [], None
+    for d, fill, opacity in PATH.findall(sketch.sketch(svg, seed, INK, colour, w, BOX)):
+        if paint != (fill, opacity):
+            body.append(("</g>" if paint else "") + f'<g fill="{fill}" fill-opacity="{opacity}">')
+            paint = (fill, opacity)
+        body.append(f'<path d="{compact(d)}"/>')
+    return "".join(body) + ("</g>" if paint else "")
+
+
+def main():
+    names = TOOLS + [n for n in list(SHARED) + list(DRAWN) if n not in TOOLS]
+    key = {n: draw(n, KEY) for n in TOOLS}
+    small = {n: draw(n, SMALL) for n in names}
+    js = [
+        "// Generated by tools/icons/sketchpad.py: do not edit. Sketched icons on a 24-unit grid, drawn with the pen",
+        "// of the Ludwig command icons; a tool that matches a Ludwig command shows that command's icon.",
+        "",
+        "const KEY = {",
+        *(f"  {n!r}: {v!r}," for n, v in key.items()),
+        "};",
+        "const SMALL = {",
+        *(f"  {n!r}: {v!r}," for n, v in small.items()),
+        "};",
+        "",
+        "/** An icon as SVG markup, `px` wide; the heavier small cut below 26 px. */",
+        "export function icon(id, px) {",
+        "  const body = (px >= 26 && KEY[id]) || SMALL[id] || '';",
+        "  return `<svg width=\"${px}\" height=\"${px}\" viewBox=\"-1 -1 26 26\" aria-hidden=\"true\">${body}</svg>`;",
+        "}",
+        "",
+    ]
+    with open(OUT, "w") as f:
+        f.write("\n".join(js))
+    print(f"{OUT}: {os.path.getsize(OUT)} bytes, {len(key)} key icons, {len(small)} small")
+
+
+if __name__ == "__main__":
+    main()

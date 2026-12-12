@@ -1,13 +1,15 @@
 //! The tool catalogue: every tool the pad offers, its group, and how to make it.
 //!
 //! The catalogue is data plus one factory ([`Entry::make`]); nothing else switches on tool ids. A preset is an
-//! entry with a medium: picking "pencil" is the freehand tool with graphite. Group buttons show the group's last
-//! used entry; positions inside a group never change with use.
+//! entry with a medium or a pattern: picking "pencil" is the freehand tool with graphite, "wash" the fill tool
+//! laying a solid tint. Group buttons show the group's last used entry; positions inside a group never change with
+//! use. Each kind names the style controls it reads ([`Kind::controls`]), and the client shows only those.
 
 use serde::Serialize;
 
-use super::{Eraser, Freehand, Hand, Tool};
-use crate::model::Medium;
+use super::{Eraser, Filler, Freehand, Hand, Polyline, Style, Tool};
+use crate::fill::Pattern;
+use crate::pen::Medium;
 
 /// The group buttons, in the order they are shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, serde::Deserialize)]
@@ -44,12 +46,35 @@ impl Group {
     }
 }
 
+/// A style control the client shows beside the tools.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Control {
+    Size,
+    Dash,
+    Colour,
+    Pattern,
+}
+
 /// Which state machine an entry runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Hand,
     Freehand,
+    Polyline,
     Eraser,
+    Fill,
+}
+
+impl Kind {
+    /// The style controls this kind reads, in the order they are shown.
+    pub fn controls(self) -> &'static [Control] {
+        match self {
+            Kind::Hand | Kind::Eraser => &[],
+            Kind::Freehand | Kind::Polyline => &[Control::Size, Control::Dash, Control::Colour],
+            Kind::Fill => &[Control::Pattern, Control::Size, Control::Colour],
+        }
+    }
 }
 
 /// One tool on offer.
@@ -62,35 +87,63 @@ pub struct Entry {
     pub kind: Kind,
     /// The medium picking this entry sets; `None` keeps the current one.
     pub medium: Option<Medium>,
+    /// The pattern picking this entry sets; `None` keeps the current one.
+    pub pattern: Option<Pattern>,
 }
 
 impl Entry {
+    /// The style after picking this entry: a medium preset brings its own colour, a pattern preset its pattern.
+    pub fn preset(&self, mut style: Style) -> Style {
+        if let Some(m) = self.medium {
+            style.pen.medium = m;
+            style.pen.colour = None;
+        }
+        if let Some(p) = self.pattern {
+            style.pattern = p;
+        }
+        style
+    }
+
     /// The factory: a fresh tool for this entry.
     pub fn make(&self) -> Box<dyn Tool> {
         match self.kind {
             Kind::Hand => Box::new(Hand::new()),
             Kind::Freehand => Box::new(Freehand::new()),
+            Kind::Polyline => Box::new(Polyline::new()),
             Kind::Eraser => Box::new(Eraser::new()),
+            Kind::Fill => Box::new(Filler::new()),
         }
     }
 }
 
-const fn entry(id: &'static str, group: Group, name: &'static str, kind: Kind, medium: Option<Medium>) -> Entry {
-    Entry { id, group, name, kind, medium }
+const fn tool(id: &'static str, group: Group, name: &'static str, kind: Kind) -> Entry {
+    Entry { id, group, name, kind, medium: None, pattern: None }
+}
+
+const fn medium(id: &'static str, name: &'static str, m: Medium) -> Entry {
+    Entry { id, group: Group::Draw, name, kind: Kind::Freehand, medium: Some(m), pattern: None }
+}
+
+const fn pattern(id: &'static str, name: &'static str, p: Pattern) -> Entry {
+    Entry { id, group: Group::Fill, name, kind: Kind::Fill, medium: None, pattern: Some(p) }
 }
 
 /// Every entry, grouped, in display order.
-pub static ENTRIES: [Entry; 10] = [
-    entry("hand", Group::Sketch, "Hand", Kind::Hand, None),
-    entry("free", Group::Sketch, "Free line", Kind::Freehand, None),
-    entry("pencil", Group::Draw, "Pencil", Kind::Freehand, Some(Medium::Graphite)),
-    entry("pen", Group::Draw, "Pen", Kind::Freehand, Some(Medium::BluePen)),
-    entry("ink", Group::Draw, "Technical pen", Kind::Freehand, Some(Medium::Fineliner)),
-    entry("brush", Group::Draw, "Brush", Kind::Freehand, Some(Medium::Brush)),
-    entry("eraser", Group::Draw, "Eraser", Kind::Eraser, None),
-    entry("red", Group::Draw, "Red pencil", Kind::Freehand, Some(Medium::RedPencil)),
-    entry("ochre", Group::Draw, "Ochre pencil", Kind::Freehand, Some(Medium::Ochre)),
-    entry("marker", Group::Draw, "Marker", Kind::Freehand, Some(Medium::Marker)),
+pub static ENTRIES: [Entry; 14] = [
+    tool("hand", Group::Sketch, "Hand", Kind::Hand),
+    tool("free", Group::Sketch, "Free line", Kind::Freehand),
+    tool("polyline", Group::Sketch, "Polyline", Kind::Polyline),
+    medium("pencil", "Pencil", Medium::Graphite),
+    medium("pen", "Pen", Medium::BluePen),
+    medium("ink", "Technical pen", Medium::Fineliner),
+    medium("brush", "Brush", Medium::Brush),
+    tool("eraser", Group::Draw, "Eraser", Kind::Eraser),
+    medium("red", "Red pencil", Medium::RedPencil),
+    medium("ochre", "Ochre pencil", Medium::Ochre),
+    medium("marker", "Marker", Medium::Marker),
+    pattern("liner", "Section liner", Pattern::Lines45),
+    pattern("wash", "Wash", Pattern::Solid),
+    pattern("tone", "Screen tone", Pattern::Dots),
 ];
 
 /// The entry with this id.
@@ -100,7 +153,7 @@ pub fn find(id: &str) -> Option<&'static Entry> {
 
 /// The entry a pad starts with.
 pub fn first() -> &'static Entry {
-    &ENTRIES[2]
+    &ENTRIES[3]
 }
 
 #[cfg(test)]

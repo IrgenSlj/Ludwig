@@ -2,10 +2,10 @@
 //! drawing sheet, a table or a blank page. Layers, each using only those above it (see `docs/SKETCHBOOK.md`):
 //!
 //! - Values: [`frame`] (what a sheet's units are in the world), [`view`] (a sheet on one screen, and its stored
-//!   home).
+//!   home), [`pen`] (medium, size, dash, colour).
 //! - Model: [`model`] (book, sheets, items, merge state), [`order`] (order keys), [`format`] (`ludwig.sketch/1`).
 //! - Derive: [`outline`] (centrelines and ink outlines), [`fill`] (hatches), [`hit`] (eraser and lasso tests),
-//!   [`paint`] (what a painter draws, with colours), [`cache`] (all of it per item state).
+//!   [`dash`] (broken lines), [`paint`] (what a painter draws, with colours), [`cache`] (all of it per item state).
 //! - Change: [`edit`], the only way to change a book; undo and redo are new edits; [`edit::merge`] joins copies.
 //! - Recognize: [`taps`] (multi-tap and the pen latch), [`gesture`] (contacts, pinch, pan) as replayable state
 //!   machines.
@@ -22,6 +22,7 @@
 
 pub mod aid;
 pub mod cache;
+pub mod dash;
 pub mod edit;
 pub mod fill;
 pub mod format;
@@ -33,6 +34,7 @@ pub mod order;
 pub mod outline;
 pub mod pad;
 pub mod paint;
+pub mod pen;
 pub mod scene;
 pub mod taps;
 pub mod tool;

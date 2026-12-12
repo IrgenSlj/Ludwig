@@ -33,7 +33,7 @@ impl Live {
             scale: cx.units_per_px,
             t0: p.t_ms,
             samples: Vec::new(),
-            tracer: Tracer::new(style.medium, style.size, pressure, cx.units_per_px),
+            tracer: Tracer::new(style.pen.medium, style.pen.size, pressure, cx.units_per_px),
         };
         live.push(p);
         live
@@ -49,7 +49,7 @@ impl Live {
     }
 
     fn draft(&self) -> Draft {
-        Draft { parts: vec![paint::ink_of(&self.tracer.live(), self.style.medium)], hidden: Vec::new() }
+        Draft { parts: paint::line(&self.tracer.live(), self.style.pen), hidden: Vec::new() }
     }
 
     fn into_edit(self, cx: &mut Cx) -> Edit {
@@ -60,7 +60,7 @@ impl Live {
             samples: self.samples,
             guide: Guide::Hand,
         });
-        Edit::Add { sheet: cx.sheet.clone(), id, medium: self.style.medium, size: self.style.size, body }
+        Edit::Add { sheet: cx.sheet.clone(), id, pen: self.style.pen, body }
     }
 }
 
@@ -120,6 +120,12 @@ impl Tool for Freehand {
             },
             Event::Hover { .. } => Outcome::default(),
         }
+    }
+
+    fn abort(&mut self) -> Outcome {
+        self.live = None;
+        self.dot = None;
+        Outcome::clear()
     }
 
     fn finish(&mut self, cx: &mut Cx) -> Outcome {

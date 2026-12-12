@@ -1,0 +1,178 @@
+//! The tools replayed through the pad: polyline, fill, pens with dashes and colours, Enter and Escape.
+
+mod rig;
+
+use ludwig_sketchbook::fill::Pattern;
+use ludwig_sketchbook::gesture::Mods;
+use ludwig_sketchbook::model::{Body, Item};
+use ludwig_sketchbook::pen::{Colour, Dash};
+use rig::Rig;
+
+fn live(r: &Rig) -> Vec<Item> {
+    r.pad.book().sheet(r.pad.active_sheet()).unwrap().live().cloned().collect()
+}
+
+/// Taps one vertex, letting its series settle so the next tap starts a new one.
+fn vertex(r: &mut Rig, x: f64, y: f64) {
+    r.click(x, y);
+    r.wait(600.0);
+}
+
+fn square(r: &mut Rig, x: f64, y: f64, s: f64) {
+    vertex(r, x, y);
+    vertex(r, x + s, y);
+    vertex(r, x + s, y + s);
+    // The last vertex is tapped three times: it is placed, and the line ends closed.
+    for _ in 0..3 {
+        r.click(x, y + s);
+    }
+    r.wait(600.0);
+}
+
+#[test]
+fn a_polyline_takes_a_vertex_per_tap_and_a_double_tap_ends_it() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    vertex(&mut r, 100.0, 100.0);
+    vertex(&mut r, 300.0, 100.0);
+    assert!(live(&r).is_empty(), "nothing kept while the line is open");
+    r.click(300.0, 250.0);
+    r.click(300.0, 250.0);
+    assert!(!r.pad.chrome().latched, "a polyline reads double taps itself");
+    r.wait(600.0);
+    let items = live(&r);
+    let [item] = items.as_slice() else { panic!("one line, got {}", items.len()) };
+    let Body::Line(l) = &item.body else { panic!("a line") };
+    assert_eq!(l.vertices.len(), 3);
+    assert!(!l.closed);
+}
+
+#[test]
+fn a_triple_tap_closes_and_a_drag_adds_an_end_vertex() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    vertex(&mut r, 100.0, 100.0);
+    r.drag((300.0, 100.0), (300.0, 300.0));
+    for _ in 0..3 {
+        r.click(100.0, 300.0);
+    }
+    r.wait(600.0);
+    let items = live(&r);
+    let Body::Line(l) = &items[0].body else { panic!("a line") };
+    assert!(l.closed);
+    assert_eq!(l.vertices.len(), 4, "start, drag start, drag end, last tap");
+}
+
+#[test]
+fn enter_keeps_the_line_and_escape_drops_it() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    vertex(&mut r, 100.0, 100.0);
+    vertex(&mut r, 200.0, 100.0);
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert!(live(&r).is_empty());
+    vertex(&mut r, 100.0, 200.0);
+    vertex(&mut r, 200.0, 200.0);
+    r.cmd(r#"{"do":"finish"}"#);
+    assert_eq!(live(&r).len(), 1);
+}
+
+#[test]
+fn shift_snaps_the_next_segment_from_the_last_vertex() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    vertex(&mut r, 100.0, 100.0);
+    r.mods = Mods { shift: true, ..Mods::default() };
+    vertex(&mut r, 300.0, 104.0);
+    r.mods = Mods::default();
+    r.cmd(r#"{"do":"finish"}"#);
+    let Body::Line(l) = &live(&r)[0].body else { panic!("a line") };
+    assert!((l.vertices[1].y - l.vertices[0].y).abs() < 1e-9, "horizontal from the anchor: {:?}", l.vertices);
+}
+
+#[test]
+fn a_tap_fills_the_smallest_closed_region_around_it_with_holes() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    square(&mut r, 100.0, 100.0, 300.0);
+    square(&mut r, 200.0, 200.0, 50.0);
+    assert_eq!(live(&r).len(), 2);
+    r.cmd(r#"{"do":"pick","tool":"wash"}"#);
+    vertex(&mut r, 150.0, 150.0);
+    let items = live(&r);
+    let Body::Fill(f) = &items[2].body else { panic!("a fill") };
+    assert_eq!(f.pattern, Pattern::Solid, "the wash preset");
+    assert_eq!(f.boundary.len(), 4);
+    assert_eq!(f.holes.len(), 1, "the inner square is cut out");
+    // Inside the inner square the inner one is the region.
+    vertex(&mut r, 220.0, 220.0);
+    let Body::Fill(inner) = &live(&r)[3].body else { panic!("a fill") };
+    assert!(inner.holes.is_empty());
+    // Outside every closed line there is nothing to fill.
+    vertex(&mut r, 700.0, 500.0);
+    assert_eq!(live(&r).len(), 4);
+}
+
+#[test]
+fn a_drag_with_the_fill_tool_lays_a_lasso() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"liner"}"#);
+    r.down(100.0, 100.0);
+    for (x, y) in [(300.0, 100.0), (300.0, 300.0), (100.0, 300.0)] {
+        r.mv(x, y);
+    }
+    r.up(100.0, 300.0);
+    let Body::Fill(f) = &live(&r)[0].body else { panic!("a fill") };
+    assert_eq!(f.pattern, Pattern::Lines45);
+    assert_eq!(f.boundary.len(), 4);
+}
+
+#[test]
+fn the_pen_carries_dash_and_colour_into_new_marks() {
+    let mut r = Rig::new();
+    r.cmd(r##"{"do":"style","dash":"dash_dot","colour":"#a84a2c","size":"bold"}"##);
+    r.drag((100.0, 100.0), (400.0, 100.0));
+    let item = &live(&r)[0];
+    assert_eq!(item.dash, Dash::DashDot);
+    assert_eq!(item.colour, Some(Colour(0xa8_4a2c)));
+    assert_eq!(r.pad.chrome().ink, "#a84a2c", "the chrome shows the colour marks take");
+    r.cmd(r#"{"do":"style","colour":"medium"}"#);
+    assert_eq!(r.pad.style().pen.colour, None);
+    assert_eq!(r.pad.chrome().ink, "#4f5358", "the pencil's own graphite");
+    // A medium preset brings its own colour back.
+    r.cmd(r##"{"do":"style","colour":"#2b4c8c"}"##);
+    r.cmd(r#"{"do":"pick","tool":"red"}"#);
+    assert_eq!(r.pad.style().pen.colour, None);
+    assert_eq!(r.pad.style().pen.dash, Dash::DashDot, "the dash stays with the pen");
+}
+
+#[test]
+fn the_chrome_shows_only_the_controls_the_tool_reads() {
+    let mut r = Rig::new();
+    let names = |r: &Rig| serde_json::to_value(r.pad.chrome().controls).unwrap();
+    assert_eq!(names(&r), serde_json::json!(["size", "dash", "colour"]));
+    r.cmd(r#"{"do":"pick","tool":"tone"}"#);
+    assert_eq!(names(&r), serde_json::json!(["pattern", "size", "colour"]));
+    r.cmd(r#"{"do":"pick","tool":"hand"}"#);
+    assert_eq!(names(&r), serde_json::json!([]));
+    assert!(r.pad.chrome().palette.iter().all(|s| s.colour.len() == 7 && s.colour.starts_with('#')));
+}
+
+#[test]
+fn a_double_tap_latches_the_eraser_too() {
+    let mut r = Rig::new();
+    r.drag((100.0, 300.0), (500.0, 300.0));
+    r.cmd(r#"{"do":"pick","tool":"eraser"}"#);
+    r.click(300.0, 200.0);
+    r.down(300.0, 200.0);
+    assert!(r.pad.chrome().latched);
+    r.up(300.0, 200.0);
+    // Hovering across the stroke with the pen down erases it; the next press lifts the pen.
+    for y in [250.0, 300.0, 350.0] {
+        r.mv(300.0, y);
+    }
+    r.click(300.0, 400.0);
+    assert!(!r.pad.chrome().latched);
+    r.wait(600.0);
+    assert!(live(&r).is_empty(), "erased");
+}

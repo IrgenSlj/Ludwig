@@ -10,6 +10,7 @@ use crate::V2;
 use crate::fill::Pattern;
 use crate::frame::Frame;
 use crate::order::OrderKey;
+pub use crate::pen::{Colour, Dash, Medium, Pen, Size};
 use crate::view::Home;
 
 /// The format tag written into every book.
@@ -50,58 +51,6 @@ impl Meta {
             std::cmp::Ordering::Less => Some(false),
             std::cmp::Ordering::Equal if self.nonce != other.nonce => Some(self.nonce < other.nonce),
             std::cmp::Ordering::Equal => None,
-        }
-    }
-}
-
-/// A drawing medium. Its look (colour, grain, blend) belongs to the client; its geometry to [`crate::outline`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Medium {
-    /// HB pencil: pressure sets width, tilt widens it. Thinking.
-    Graphite,
-    /// Constant width. Clean notes, hand dimensions.
-    Fineliner,
-    /// Pressure and speed set width, sharp taper. Emphasis.
-    Brush,
-    /// Pencil in ochre: a proposal.
-    Ochre,
-    /// Thin, slight pressure. Notes to the team.
-    BluePen,
-    /// Pencil in clay red: corrections.
-    RedPencil,
-    /// Broad and translucent. Zones.
-    Marker,
-}
-
-impl Medium {
-    pub const ALL: [Medium; 7] = [
-        Medium::Graphite,
-        Medium::Fineliner,
-        Medium::Brush,
-        Medium::Ochre,
-        Medium::BluePen,
-        Medium::RedPencil,
-        Medium::Marker,
-    ];
-}
-
-/// One of three nib sizes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Size {
-    Fine,
-    #[default]
-    Medium,
-    Bold,
-}
-
-impl Size {
-    pub fn factor(self) -> f64 {
-        match self {
-            Size::Fine => 0.55,
-            Size::Medium => 1.0,
-            Size::Bold => 1.9,
         }
     }
 }
@@ -279,9 +228,21 @@ pub struct Item {
     pub medium: Medium,
     #[serde(default)]
     pub size: Size,
+    #[serde(default, skip_serializing_if = "Dash::is_solid")]
+    pub dash: Dash,
+    /// Replaces the medium's colour; the medium keeps its opacity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub colour: Option<Colour>,
     #[serde(default, skip_serializing_if = "Place::is_identity")]
     pub place: Place,
     pub body: Body,
+}
+
+impl Item {
+    /// How the item is drawn.
+    pub fn pen(&self) -> Pen {
+        Pen { medium: self.medium, size: self.size, dash: self.dash, colour: self.colour }
+    }
 }
 
 /// What a sheet lies on, and so what its units are (see [`crate::frame`]).

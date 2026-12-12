@@ -1,0 +1,71 @@
+//! A pad driven by recorded input, shared by the pad and tool tests.
+#![allow(dead_code)] // each test file uses part of the rig
+
+use ludwig_sketchbook::V2;
+use ludwig_sketchbook::gesture::{Button, Mods, Phase, PointerInput};
+use ludwig_sketchbook::pad::{Command, Config, Effects, Pad};
+use ludwig_sketchbook::taps::Pointer;
+
+/// A pad on an 800×600 canvas with a clock that only moves forward.
+pub struct Rig {
+    pub pad: Pad,
+    pub t: f64,
+    pub pointer: Pointer,
+    pub mods: Mods,
+}
+
+impl Rig {
+    pub fn new() -> Self {
+        let mut pad = Pad::new(Config { project: "test".into(), seed: 7, epoch_ms: 1.0e12 });
+        pad.command(Command::Resize { width: 800.0, height: 600.0 }).unwrap();
+        pad.take_scene();
+        Self { pad, t: 1000.0, pointer: Pointer::Mouse, mods: Mods::default() }
+    }
+
+    pub fn ev(&mut self, phase: Phase, id: u32, x: f64, y: f64) -> Effects {
+        self.t += 16.0;
+        let e = PointerInput {
+            phase,
+            pointer: self.pointer,
+            id,
+            button: Button::Primary,
+            at: V2::new(x, y),
+            pressure: 0.5,
+            tilt_deg: 0.0,
+            t_ms: self.t,
+            mods: self.mods,
+        };
+        self.pad.handle(&e)
+    }
+    pub fn down(&mut self, x: f64, y: f64) -> Effects {
+        self.ev(Phase::Down, 1, x, y)
+    }
+    pub fn mv(&mut self, x: f64, y: f64) -> Effects {
+        self.ev(Phase::Move, 1, x, y)
+    }
+    pub fn up(&mut self, x: f64, y: f64) -> Effects {
+        self.ev(Phase::Up, 1, x, y)
+    }
+    pub fn drag(&mut self, from: (f64, f64), to: (f64, f64)) {
+        self.down(from.0, from.1);
+        for i in 1..=10 {
+            let k = f64::from(i) / 10.0;
+            self.mv(from.0 + (to.0 - from.0) * k, from.1 + (to.1 - from.1) * k);
+        }
+        self.up(to.0, to.1);
+    }
+    pub fn click(&mut self, x: f64, y: f64) {
+        self.down(x, y);
+        self.up(x, y);
+    }
+    pub fn wait(&mut self, ms: f64) -> Effects {
+        self.t += ms;
+        self.pad.tick(self.t)
+    }
+    pub fn cmd(&mut self, json: &str) -> Effects {
+        self.pad.command(serde_json::from_str(json).unwrap()).unwrap()
+    }
+    pub fn items(&self) -> usize {
+        self.pad.book().sheet(self.pad.active_sheet()).unwrap().live().count()
+    }
+}

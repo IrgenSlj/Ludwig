@@ -3,12 +3,14 @@
 //! A command is data (`{"do": "pick", "tool": "eraser"}`), so the UI, keyboard shortcuts, tests and an agent all
 //! drive the pad the same way.
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 
 use super::{Effects, Pad};
 use crate::V2;
 use crate::edit::{self, Edit};
-use crate::model::{Anchor, Book, Medium, SheetId, SheetKind, Size};
+use crate::fill::Pattern;
+use crate::model::{Anchor, Book, SheetId, SheetKind};
+use crate::pen::{Colour, Dash, Medium, Size};
 use crate::taps::LiftOn;
 use crate::tool::catalogue::{self, Group};
 use crate::view::{CSS_PX_PER_MM, Viewport};
@@ -23,13 +25,23 @@ pub enum Command {
     },
     Undo,
     Redo,
-    /// Change the medium or size new marks are made with.
+    /// Change what new marks are made with; absent fields stay as they are.
     Style {
         #[serde(default)]
         medium: Option<Medium>,
         #[serde(default)]
         size: Option<Size>,
+        #[serde(default)]
+        dash: Option<Dash>,
+        #[serde(default)]
+        colour: Option<Tint>,
+        #[serde(default)]
+        pattern: Option<Pattern>,
     },
+    /// End what the tool has in progress and keep it (Enter).
+    Finish,
+    /// Drop what the tool has in progress (Escape).
+    Cancel,
     /// The canvas has this size in screen px; the sheet point at its centre stays there.
     Resize {
         width: f64,
@@ -58,6 +70,32 @@ pub enum Command {
     Select {
         sheet: String,
     },
+}
+
+/// A pen colour as a command gives it: `"medium"` for the medium's own, or `"#rrggbb"`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tint {
+    Medium,
+    Colour(Colour),
+}
+
+impl Tint {
+    fn colour(self) -> Option<Colour> {
+        match self {
+            Tint::Medium => None,
+            Tint::Colour(c) => Some(c),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Tint {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let s = String::deserialize(d)?;
+        if s == "medium" {
+            return Ok(Tint::Medium);
+        }
+        Colour::parse(&s).map(Tint::Colour).ok_or_else(|| serde::de::Error::custom("a colour is \"#rrggbb\""))
+    }
 }
 
 /// Why a command was refused. A refused command changes nothing.
@@ -102,9 +140,23 @@ impl Pad {
                 }
                 self.changed.chrome = true;
             }
-            Command::Style { medium, size } => {
-                self.style.medium = medium.unwrap_or(self.style.medium);
-                self.style.size = size.unwrap_or(self.style.size);
+            Command::Style { medium, size, dash, colour, pattern } => {
+                let pen = &mut self.style.pen;
+                pen.medium = medium.unwrap_or(pen.medium);
+                pen.size = size.unwrap_or(pen.size);
+                pen.dash = dash.unwrap_or(pen.dash);
+                pen.colour = colour.map_or(pen.colour, Tint::colour);
+                self.style.pattern = pattern.unwrap_or(self.style.pattern);
+                self.changed.chrome = true;
+            }
+            Command::Finish => self.put_down(),
+            Command::Cancel => {
+                let mut gestures = std::mem::take(&mut self.gestures);
+                self.recognizer.release(&mut gestures);
+                self.gestures = gestures;
+                self.origin = None;
+                let out = self.tool.abort();
+                self.apply(out);
                 self.changed.chrome = true;
             }
             Command::Resize { width, height } => {
@@ -163,9 +215,7 @@ impl Pad {
             None => catalogue::find(name),
         }
         .ok_or_else(|| PadError::UnknownTool(name.to_owned()))?;
-        if let Some(m) = entry.medium {
-            self.style.medium = m;
-        }
+        self.style = entry.preset(self.style);
         self.last.insert(entry.group, entry.id);
         self.changed.chrome = true;
         if std::ptr::eq(entry, self.entry) {

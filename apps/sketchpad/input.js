@@ -20,6 +20,15 @@ function tilt(e) {
   return Math.max(Math.abs(e.tiltX || 0), Math.abs(e.tiltY || 0));
 }
 
+/** Keeps a pointer's moves on `el` after it leaves; a pointer that is already gone needs nothing. */
+function capture(el, id) {
+  try {
+    el.setPointerCapture(id);
+  } catch {
+    // released before the press arrived
+  }
+}
+
 /** Feeds `el`'s pointer and wheel events to `pad`; calls `fx(bits)` with what changed. */
 export function attach(el, pad, fx) {
   const send = (e, phase, src) => {
@@ -42,7 +51,7 @@ export function attach(el, pad, fx) {
   };
   const on = (e) => {
     const phase = PHASE[e.type];
-    if (phase === 0) el.setPointerCapture(e.pointerId);
+    if (phase === 0) capture(el, e.pointerId);
     if (phase === 1 && e.getCoalescedEvents) {
       const all = e.getCoalescedEvents();
       if (all.length) {

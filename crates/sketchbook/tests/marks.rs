@@ -5,7 +5,7 @@ use ludwig_sketchbook::edit::{Edit, EditError, History, Stamp, commit, undo};
 use ludwig_sketchbook::fill::{Mark, PX_PER_MM, Pattern, area, contains, hatch};
 use ludwig_sketchbook::hit::{Shape, point_segment};
 use ludwig_sketchbook::model::{
-    Anchor, Body, Book, DEFAULT_VEIL, Edge, Fill, ItemId, Line, Medium, Rect, SheetId, SheetKind, Size,
+    Anchor, Body, Book, DEFAULT_VEIL, Edge, Fill, ItemId, Line, Medium, Pen, Rect, SheetId, SheetKind, Size,
 };
 
 fn st(nonce: u32) -> Stamp {
@@ -33,7 +33,12 @@ fn book() -> (Book, History) {
 }
 
 fn add(id: &str, size: Size, body: Body) -> Edit {
-    Edit::Add { sheet: sheet(), id: ItemId(id.into()), medium: Medium::Fineliner, size, body }
+    Edit::Add {
+        sheet: sheet(),
+        id: ItemId(id.into()),
+        pen: Pen { medium: Medium::Fineliner, size, ..Pen::default() },
+        body,
+    }
 }
 
 fn pts(p: &[[f64; 2]]) -> Vec<V2> {

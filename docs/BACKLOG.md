@@ -64,9 +64,9 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 |---|---|---|---|---|
 | A1 | Double tap starts the pen with no pressure and the hand can lift; a tap stops it; timing must feel consistent | Tap recognizer and latch in the crate (ed3ee77); a single press lifts by default; called through wasm (S1) | S1 | done |
 | A2 | Mouse: the second click starts drawing and it keeps drawing until the next click | Latch on mouse, lift on the next press; pad trace test and browser check (S1) | S1 | done |
-| A3 | The double tap works with almost every tool (ruler, compass, shaper, line, fill, eraser) | Tools take pen-down/up from the latch, not from button state | S2 | planned |
-| A4 | Polyline: a tap or click places a point, a double tap ends, a triple tap ends and closes | Tap counts from the recognizer | S2 | planned |
-| A5 | Freehand stays the most expressive mode | Raw samples kept, outline derived | S2 | done in the crate |
+| A3 | The double tap works with almost every tool (ruler, compass, shaper, line, fill, eraser) | Tools take pen-down/up from the latch, not from button state; each tool says whether it latches (`Tool::latching`) | S2 | done for the S2 tools (draw, eraser, fill); instruments follow in S5 |
+| A4 | Polyline: a tap or click places a point, a double tap ends, a triple tap ends and closes | Tap counts from the recognizer; Enter keeps, Escape drops, Shift snaps the angle (`tests/tools.rs`) | S2 | done |
+| A5 | Freehand stays the most expressive mode | Raw samples kept, outline derived | S2 | done |
 | A6 | A drawn line is never lost ("pen lifted" dropped strokes) | A press that moved is a stroke, never dropped (taps tests); a late second touch keeps the line (pad test) | S1 | done |
 | A7 | Works on phone, laptop trackpad, pen tablet, mouse in a browser, a Windows pen tablet | Device checklist with recorded traces | S8 | planned |
 | A8 | Tab cycles through overlapping items at different depths | Hit list under the pointer, ordered by depth | S3 | planned |
@@ -76,16 +76,18 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 ### B. Group buttons
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
-| B1 | A few big group buttons float on one side; hovering opens a panel with the group's tools; a click uses the last chosen | Hover 120 ms opens it; with a pen or touch, tap the active button or hold 350 ms | S2 | planned |
-| B2 | Groups: **Sketch** (hand: select/move, free, polyline); **Draw** (pencil, pen, technical ink pen, brush, eraser, then colour pencil, marker, chalk, pastel, watercolour); **Tools** (ruler, compass, shaper, measure, dimension, tape); **Fill** (period tools: section liner, wash, screen tone); **Notes** (text, sticky note) | Group table as data | S2 | planned |
-| B3 | Hatch patterns show only while the fill tool needs them, never on the toolbar | Patterns in the fill flyout and context bar | S2 | planned |
-| B4 | Shows the last used, which ends up the most useful | Last used, stable positions, no reordering by use (DECISIONS) | S2 | decided |
-| B5 | Carry the group buttons, last used and double tap over to the main app | Recorded as an app-wide rule; applied when the shell UI starts | later | decided |
+| B1 | A few big group buttons float on one side; a click uses the last chosen; the group's tools open beside it | Superseded by B6 (owner, 2026-12-12): a hold opens the group, not a hover | S2 | done as B6 |
+| B2 | Groups: **Sketch** (hand: select/move, free, polyline); **Draw** (pencil, pen, technical ink pen, brush, eraser, then colour pencil, marker, chalk, pastel, watercolour); **Tools** (ruler, compass, shaper, measure, dimension, tape); **Fill** (period tools: section liner, wash, screen tone); **Notes** (text, sticky note) | Group table as data (`tool/catalogue.rs`) | S2, S3, S5, S6 | Sketch, Draw (to marker) and Fill done; Notes S3, Tools S5, chalk to watercolour S6 |
+| B3 | Hatch patterns show only while the fill tool needs them, never on the toolbar | Each tool lists the controls it reads; the context bar shows those only | S2 | done |
+| B4 | Shows the last used, which ends up the most useful | Last used, stable positions, no reordering by use (DECISIONS); the key's face shows it | S2 | done |
+| B5 | Carry the group buttons, last used and double tap over to the main app; the round keys too, if they work | Recorded as an app-wide rule; applied when the shell UI starts; `tools/icons/` already draws in the Ludwig icon style | later | decided |
+| B6 | Group buttons as free-standing round keys like an old typewriter's; a quick tap picks the pictured (last) tool; a short hold opens the group as a column of smaller round keys | Chrome rim, cream face, sketched icon; hold 350 ms opens, release over a key picks, release elsewhere leaves the column open; Arrow keys from the keyboard (`apps/sketchpad/keys.js`) | S2 | done |
+| B7 | Tool icons drawn the way Ludwig's are; a tool that is also a Ludwig command has the same icon | `tools/icons/sketchpad.py` draws them with the draft-3 pen; shared icons use the Ludwig source, colour and seed | S2 | done |
 
 ### C. Context bar
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
-| C1 | Stroke size, stroke style (continuous, dashed, dotted, dash-dot), colour from the limited palette plus RGB entry | ISO pen widths; style as data on the stroke | S2 | planned |
+| C1 | Stroke size, stroke style (continuous, dashed, dotted, dash-dot), colour from the limited palette plus RGB entry | Size, dash and colour as data on the stroke (`pen.rs`, `dash.rs`); seven palette colours, the instrument's own colour, any RGB | S2 | done |
 
 ### D. Instruments
 | Id | Request | How | Stage | State |
@@ -123,10 +125,10 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 ### H. Fills and hatches
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
-| H1 | Basic hatches and solid fills with good UI | Crate fill and hatch (4a161fb) | S2 | crate done |
+| H1 | Basic hatches and solid fills with good UI | Crate fill and hatch (4a161fb); the Fill group and its pattern keys | S2 | done |
 | H2 | Metric/EU standards first; the common hatch text format | `crates/material` M1 (aabe8bc) | — | done |
 | H3 | Fill applied at the wrong depth among overlapping regions | Tab cycles the candidate regions before filling | S3 | planned |
-| H4 | The hatch tool should be more useful and inspiring | Period tools in the Fill group, live preview on the region | S2 | planned |
+| H4 | The hatch tool should be more useful and inspiring | Period tools in the Fill group (section liner, wash, screen tone); a tap fills the smallest closed region around it, holes kept; a drag lays a lasso | S2 | done; live preview on the region in S3 |
 
 ### I. Diagrams and annotation
 | Id | Request | How | Stage | State |

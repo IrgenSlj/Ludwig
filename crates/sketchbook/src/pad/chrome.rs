@@ -4,9 +4,11 @@ use serde::Serialize;
 
 use super::Pad;
 use crate::model::SheetKind;
+use crate::paint::{self, PALETTE};
+use crate::pen::Colour;
 use crate::taps::LiftOn;
 use crate::tool::Style;
-use crate::tool::catalogue::Group;
+use crate::tool::catalogue::{Control, Group};
 use crate::view::CSS_PX_PER_MM;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -39,6 +41,12 @@ pub struct Chrome {
     pub group: Group,
     pub groups: Vec<GroupView>,
     pub style: Style,
+    /// The style controls the active tool reads.
+    pub controls: &'static [Control],
+    /// The colour new marks take, as `"#rrggbb"`: the pen's own colour or its medium's.
+    pub ink: String,
+    /// Named colours for the pen, as `"#rrggbb"`.
+    pub palette: Vec<Swatch>,
     pub latched: bool,
     pub lift: LiftOn,
     pub can_undo: bool,
@@ -51,6 +59,12 @@ pub struct Chrome {
     pub scale: Option<f64>,
     /// Why the last change was refused. Its number grows with each refusal, so a client shows each one once.
     pub notice: Option<Notice>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Swatch {
+    pub name: &'static str,
+    pub colour: String,
 }
 
 /// A refused change, numbered so that re-reading the chrome does not repeat it.
@@ -88,6 +102,9 @@ impl Pad {
             group: self.entry.group,
             groups,
             style: self.style,
+            controls: self.entry.kind.controls(),
+            ink: Colour(paint::colour(self.style.pen).0 >> 8).to_string(),
+            palette: PALETTE.iter().map(|&(name, c)| Swatch { name, colour: c.to_string() }).collect(),
             latched: self.recognizer.latched(),
             lift: self.lift,
             can_undo: self.history.can_undo(),

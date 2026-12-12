@@ -8,10 +8,11 @@
 use crate::V2;
 use crate::fill;
 use crate::model::{
-    Anchor, Body, Book, DEFAULT_VEIL, Edge, Item, ItemId, MAX_VEIL, Medium, Meta, Place, Rect, Sheet, SheetHead,
-    SheetId, SheetKind, Size,
+    Anchor, Body, Book, DEFAULT_VEIL, Edge, Item, ItemId, MAX_VEIL, Meta, Place, Rect, Sheet, SheetHead, SheetId,
+    SheetKind,
 };
 use crate::order::{OrderError, OrderKey};
+use crate::pen::{Pen, Size};
 use crate::view::Home;
 
 /// Steps kept for undo.
@@ -56,8 +57,7 @@ pub enum Edit {
     Add {
         sheet: SheetId,
         id: ItemId,
-        medium: Medium,
-        size: Size,
+        pen: Pen,
         body: Body,
     },
     Delete {
@@ -70,11 +70,11 @@ pub enum Edit {
         id: ItemId,
         place: Place,
     },
+    /// Draw the item with another pen.
     Restyle {
         sheet: SheetId,
         id: ItemId,
-        medium: Medium,
-        size: Size,
+        pen: Pen,
     },
     /// Paint above everything else on the sheet.
     Raise {
@@ -343,13 +343,15 @@ fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change, EditError
             bump(&mut head.meta, stamp);
             Change { before, after: State::Head(head) }
         }
-        Edit::Add { sheet, id, medium, size, body } => {
+        Edit::Add { sheet, id, pen, body } => {
             let s = live_sheet(book, &sheet)?;
             if s.item(&id).is_some() {
                 return Err(EditError::Exists(id.0));
             }
-            check_body(&body, size)?;
-            let item = Item { meta: fresh(&id.0, top(s)?, stamp), medium, size, place: Place::IDENTITY, body };
+            check_body(&body, pen.size)?;
+            let Pen { medium, size, dash, colour } = pen;
+            let meta = fresh(&id.0, top(s)?, stamp);
+            let item = Item { meta, medium, size, dash, colour, place: Place::IDENTITY, body };
             Change { before: None, after: State::Item(sheet, item) }
         }
         Edit::Delete { sheet, id } => {
@@ -361,12 +363,14 @@ fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change, EditError
             let item = live_item(book, &sheet, &id)?;
             item_change(sheet, item, &|i| i.place = place)
         }
-        Edit::Restyle { sheet, id, medium, size } => {
+        Edit::Restyle { sheet, id, pen } => {
             let item = live_item(book, &sheet, &id)?;
-            check_body(&item.body, size)?;
+            check_body(&item.body, pen.size)?;
             item_change(sheet, item, &|i| {
-                i.medium = medium;
-                i.size = size;
+                i.medium = pen.medium;
+                i.size = pen.size;
+                i.dash = pen.dash;
+                i.colour = pen.colour;
             })
         }
         Edit::Raise { sheet, id } => {

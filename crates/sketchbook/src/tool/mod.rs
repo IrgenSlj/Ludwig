@@ -7,19 +7,27 @@
 
 pub mod catalogue;
 mod eraser;
+mod filler;
 mod freehand;
 mod hand;
+mod polyline;
+mod region;
 
 pub use eraser::Eraser;
+pub use filler::Filler;
 pub use freehand::Freehand;
 pub use hand::Hand;
+pub use polyline::Polyline;
+pub use region::Region;
 
 use crate::V2;
 use crate::cache::Cache;
 use crate::edit::Edit;
+use crate::fill::Pattern;
 use crate::gesture::Point;
-use crate::model::{Book, ItemId, Medium, Sheet, SheetId, Size};
+use crate::model::{Book, ItemId, Sheet, SheetId};
 use crate::paint::Part;
+use crate::pen::Pen;
 
 /// A contact as a tool sees it: the recognizer's gestures with points in sheet units.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -50,16 +58,16 @@ pub enum Event {
     },
 }
 
-/// The medium and size new marks are made with.
+/// What new marks are made with: the pen, and the pattern a fill lays.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Style {
-    pub medium: Medium,
-    pub size: Size,
+    pub pen: Pen,
+    pub pattern: Pattern,
 }
 
 impl Default for Style {
     fn default() -> Self {
-        Self { medium: Medium::Graphite, size: Size::Medium }
+        Self { pen: Pen::default(), pattern: Pattern::Lines45 }
     }
 }
 
@@ -157,7 +165,12 @@ pub trait Tool {
         Outcome::default()
     }
 
-    /// Whether a double tap latches the pen for this tool.
+    /// The tool drops what it has not committed (Escape).
+    fn abort(&mut self) -> Outcome {
+        Outcome::clear()
+    }
+
+    /// Whether a double tap latches the pen for this tool. Tools that read double taps themselves say no.
     fn latching(&self) -> bool {
         true
     }
@@ -165,5 +178,10 @@ pub trait Tool {
     /// Whether aids constrain this tool's points.
     fn aided(&self) -> bool {
         true
+    }
+
+    /// Where the aids measure from, if not from where the contact began (the last vertex of a polyline).
+    fn anchor(&self) -> Option<V2> {
+        None
     }
 }

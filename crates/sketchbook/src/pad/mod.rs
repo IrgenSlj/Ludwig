@@ -13,7 +13,7 @@ mod chrome;
 mod command;
 
 pub use chrome::{Chrome, Notice};
-pub use command::{Command, PadError};
+pub use command::{Command, PadError, Tint};
 
 use std::collections::BTreeMap;
 
@@ -118,7 +118,7 @@ impl Pad {
             tool: entry.make(),
             entry,
             last: BTreeMap::new(),
-            style: Style { medium: entry.medium.unwrap_or(Style::default().medium), ..Style::default() },
+            style: entry.preset(Style::default()),
             ids: Ids::new(format!("{seed:x}")),
             nonces: Nonces(seed),
             epoch_ms: config.epoch_ms,
@@ -253,6 +253,8 @@ impl Pad {
     fn event_of(&mut self, g: Gesture) -> Option<Event> {
         let units_per_px = 1.0 / self.view.px_per_unit;
         let aided = self.tool.aided();
+        // A tool with an anchor (the last vertex of a polyline) has the aids measure from it, its first press too.
+        let anchor = self.tool.anchor();
         let point = |p: Point, origin: Option<V2>, aids: &Aids, view: &Viewport| {
             let at = view.to_sheet(p.at);
             let at = if aided { aids.apply(&AidCx { origin, mods: p.mods, units_per_px }, at) } else { at };
@@ -260,13 +262,16 @@ impl Pad {
         };
         Some(match g {
             Gesture::Begin { p, count, latched } => {
-                let at = self.view.to_sheet(p.at);
-                self.origin = Some(at);
-                Event::Begin { p: Point { at, ..p }, count, latched }
+                let p = match anchor {
+                    Some(_) => point(p, anchor, &self.aids, &self.view),
+                    None => Point { at: self.view.to_sheet(p.at), ..p },
+                };
+                self.origin = Some(p.at);
+                Event::Begin { p, count, latched }
             }
-            Gesture::Move { p } => Event::Move { p: point(p, self.origin, &self.aids, &self.view) },
+            Gesture::Move { p } => Event::Move { p: point(p, anchor.or(self.origin), &self.aids, &self.view) },
             Gesture::End { p, tap } => {
-                let p = point(p, self.origin, &self.aids, &self.view);
+                let p = point(p, anchor.or(self.origin), &self.aids, &self.view);
                 self.origin = None;
                 Event::End { p, tap }
             }
@@ -275,7 +280,7 @@ impl Pad {
                 Event::Cancel
             }
             Gesture::Settled { count, at } => Event::Settled { count, at: self.view.to_sheet(at) },
-            Gesture::Hover { p } => Event::Hover { p: point(p, None, &self.aids, &self.view) },
+            Gesture::Hover { p } => Event::Hover { p: point(p, anchor, &self.aids, &self.view) },
             Gesture::View(_) => return None,
         })
     }
