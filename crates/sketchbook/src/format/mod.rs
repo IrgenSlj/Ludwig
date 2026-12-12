@@ -19,8 +19,8 @@ impl std::fmt::Display for FormatError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             FormatError::Json(e) => write!(f, "not a sketchbook: {e}"),
-            FormatError::Format(v) => write!(f, "expected {FORMAT}, found {v:?}"),
-            FormatError::DuplicateId(id) => write!(f, "id {id:?} appears twice"),
+            FormatError::Format(v) => write!(f, "expected {FORMAT}, found `{v}`"),
+            FormatError::DuplicateId(id) => write!(f, "id `{id}` appears twice"),
         }
     }
 }
@@ -51,7 +51,7 @@ impl Book {
 /// An id that appears more than once, the least such in byte order.
 fn twice<'a>(ids: impl Iterator<Item = &'a str>) -> Option<&'a str> {
     let mut ids: Vec<&str> = ids.collect();
-    ids.sort_unstable();
+    crate::sorted::sort_by(&mut ids, |a, b| a.cmp(b));
     ids.windows(2).find(|w| w[0] == w[1]).map(|w| w[0])
 }
 

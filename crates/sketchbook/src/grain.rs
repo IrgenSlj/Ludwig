@@ -434,6 +434,7 @@ mod tests {
             home: None,
             hidden: false,
             locked: false,
+            opacity: 1.0,
         };
         let a = of(&head).expect("a page is paper");
         assert_eq!(a.cell, CELL_MM);

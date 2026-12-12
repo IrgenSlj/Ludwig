@@ -66,8 +66,8 @@ impl Out {
                 0x00..=0x1f => "",
                 _ => continue,
             };
-            // `b` is ASCII, so the run before it is whole characters.
-            self.0.push_str(&s[run..i]);
+            // `b` is ASCII, so the run before it is whole characters: `get` never fails here.
+            self.0.push_str(s.get(run..i).unwrap_or_default());
             if short.is_empty() {
                 self.0.push_str("\\u00");
                 self.0.push(char::from(HEX[usize::from(b >> 4)]));
@@ -77,7 +77,7 @@ impl Out {
             }
             run = i + 1;
         }
-        self.0.push_str(&s[run..]);
+        self.0.push_str(s.get(run..).unwrap_or_default());
         self.0.push('"');
     }
 

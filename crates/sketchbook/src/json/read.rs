@@ -72,7 +72,7 @@ impl Reader<'_> {
     }
 
     fn word(&mut self, word: &str, v: Value) -> Result<Value, Error> {
-        if !self.text[self.at..].starts_with(word) {
+        if !self.text.as_bytes()[self.at..].starts_with(word.as_bytes()) {
             return Err(self.fail("expected a value"));
         }
         self.at += word.len();
@@ -135,8 +135,9 @@ impl Reader<'_> {
             while self.peek().is_some_and(|b| b != b'"' && b != b'\\' && b >= 0x20) {
                 self.at += 1;
             }
-            // The run ends at an ASCII byte or the end, so it is whole characters.
-            out.push_str(&self.text[run..self.at]);
+            // The run ends at an ASCII byte or the end, so it is whole characters; `get` never fails here and links no
+            // slicing panic into the module.
+            out.push_str(self.text.get(run..self.at).unwrap_or_default());
             match self.peek() {
                 None => return Err(self.fail("unterminated string")),
                 Some(b'"') => {
@@ -231,7 +232,7 @@ impl Reader<'_> {
                 return Err(self.fail("expected a digit"));
             }
         }
-        let text = &self.text[start..self.at];
+        let text = self.text.get(start..self.at).unwrap_or_default();
         if whole && !negative {
             if let Ok(u) = text.parse::<u64>() {
                 return Ok(Value::Uint(u));

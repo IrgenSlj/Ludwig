@@ -117,13 +117,12 @@ export class Grounds {
   }
 
   /**
-   * Lays the layer's paper under its items. `m` maps sheet units to CSS px, `k` is the device pixel ratio and
-   * `w`, `h` the canvas in device px.
+   * Lays the layer's paper under its items on `g`. `m` maps sheet units to CSS px, `k` is the device pixel ratio
+   * and `w`, `h` the canvas in device px.
    */
-  under(layer, m, k, w, h) {
+  under(g, layer, m, k, w, h) {
     const alpha = (layer.tone & 255) / 255;
     if (alpha <= 0) return;
-    const { g } = this;
     const [a, b, c, d, e, f] = m;
     // The layer's origin on the screen: the tooth moves with its paper.
     const sx = k * (a * layer.ox + c * layer.oy + e), sy = k * (b * layer.ox + d * layer.oy + f);

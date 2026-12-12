@@ -176,7 +176,7 @@ fn family_marks(hatch: &Hatch, f: &Family, u: f64, out: &mut Vec<Mark>) {
                 }
             }
         }
-        cuts.sort_by(f64::total_cmp);
+        crate::sorted::sort_by(&mut cuts, f64::total_cmp);
         let origin = Point2::ORIGIN + n * c;
         let at = |s: f64| origin + d * s;
         for pair in cuts.chunks_exact(2) {

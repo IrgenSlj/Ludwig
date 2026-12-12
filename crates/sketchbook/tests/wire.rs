@@ -101,10 +101,18 @@ fn every_record_kind_round_trips() {
     let delta = Delta {
         reset: true,
         layers: Some(vec![
-            Layer { sheet: 1, trace: false, ground: ground(0xfbfc_feff, Vec::new(), Vec::new()) },
+            Layer {
+                sheet: 1,
+                trace: false,
+                opacity: 1.0,
+                shift: Vec2::ZERO,
+                ground: ground(0xfbfc_feff, Vec::new(), Vec::new()),
+            },
             Layer {
                 sheet: 4,
                 trace: true,
+                opacity: 0.5,
+                shift: Vec2::new(12.5, -3.0),
                 ground: ground(0xf2f5_f873, vec![far, far + Vec2::new(4.0, 0.0)], vec![tape]),
             },
         ]),
@@ -140,13 +148,17 @@ fn every_record_kind_round_trips() {
     let (_, at, _) = recs[1];
     let mut r = Reader { b: &b, at };
     assert_eq!(r.u32(), 2);
-    // sheet, flags (1 trace, 2 dark, 4 shadow), tone, grain, sheen, origin, outline, parts over the items.
-    assert_eq!((r.u32(), r.u32(), r.u32(), r.f32(), r.f32()), (1, 4, 0xfbfc_feff, 0.5, 0.25));
+    // sheet, flags (1 trace, 2 dark, 4 shadow), tone, grain, sheen, opacity, shift, origin, outline, parts over
+    // the items.
+    assert_eq!((r.u32(), r.u32(), r.u32(), r.f32(), r.f32(), r.f32()), (1, 4, 0xfbfc_feff, 0.5, 0.25, 1.0));
+    assert_eq!(Vec2::new(r.f64(), r.f64()), Vec2::ZERO);
     let o = Point2::new(r.f64(), r.f64());
     assert_eq!((o, r.u32(), r.parts(o).len()), (Point2::default(), 0, 0), "an endless sheet has no outline");
     assert_eq!((r.u32(), r.u32(), r.u32()), (4, 5, 0xf2f5_f873));
     r.f32();
     r.f32();
+    assert_eq!(r.f32(), 0.5, "the sheet's opacity");
+    assert_eq!(Vec2::new(r.f64(), r.f64()), Vec2::new(12.5, -3.0), "the paper as a drag moves it");
     let o = Point2::new(r.f64(), r.f64());
     assert_eq!(o, far);
     let outline: Vec<Point2> =

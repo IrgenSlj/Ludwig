@@ -242,8 +242,13 @@ pub fn read_name(v: &Value, names: &[&'static str]) -> Result<usize, Error> {
 
 #[cold]
 fn unknown(s: &str, names: &[&'static str]) -> Error {
-    let list = names.iter().map(|n| format!("`{n}`")).collect::<Vec<_>>().join(", ");
-    Error::new(format!("unknown name `{s}`, expected one of {list}"))
+    let mut text = format!("unknown name `{s}`, expected one of ");
+    for (i, n) in names.iter().enumerate() {
+        text.push_str(if i == 0 { "`" } else { ", `" });
+        text.push_str(n);
+        text.push('`');
+    }
+    Error::new(text)
 }
 
 /// An object read as a record: each field by name. A field the record does not read is ignored, so what a newer

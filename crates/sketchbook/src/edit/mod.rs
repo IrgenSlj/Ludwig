@@ -51,11 +51,12 @@ pub enum Edit {
     DeleteSheet {
         sheet: SheetId,
     },
-    /// Show or hide a sheet; lock or unlock its items.
+    /// Show or hide a sheet; lock or unlock its items; how opaque it shows.
     SheetState {
         sheet: SheetId,
         hidden: bool,
         locked: bool,
+        opacity: f64,
     },
     /// Put a sheet directly above `above` in the stack, or at the bottom.
     MoveSheet {
@@ -128,10 +129,10 @@ pub enum EditError {
 impl std::fmt::Display for EditError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            EditError::NoSheet(s) => write!(f, "no sheet {:?}", s.0),
-            EditError::NoItem(i) => write!(f, "no item {:?}", i.0),
+            EditError::NoSheet(s) => write!(f, "no sheet `{}`", s.0),
+            EditError::NoItem(i) => write!(f, "no item `{}`", i.0),
             EditError::Locked(name) => write!(f, "{name} is locked"),
-            EditError::Exists(id) => write!(f, "id {id:?} is taken"),
+            EditError::Exists(id) => write!(f, "id `{id}` is taken"),
             EditError::Invalid(why) => write!(f, "invalid edit: {why}"),
             EditError::Order(e) => e.fmt(f),
         }

@@ -62,6 +62,7 @@ fn head(id: &str, order: &str, kind: SheetKind, anchor: Anchor) -> SheetHead {
         home: None,
         hidden: false,
         locked: false,
+        opacity: 1.0,
     }
 }
 

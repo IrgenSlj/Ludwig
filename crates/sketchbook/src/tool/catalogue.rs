@@ -10,7 +10,8 @@
 //! aid, not a tool: picking it lays the instrument on the desk, and the tool in hand stays.
 
 use super::{
-    CIRCLE_PX, Compass, Erase, Eraser, Freehand, Hand, Hatcher, Measure, Polyline, Select, Style, Tool, Writer, em_px,
+    CIRCLE_PX, Compass, Erase, Eraser, Framer, Freehand, Hand, Hatcher, Measure, Polyline, Select, Style, Tool, Writer,
+    em_px,
 };
 use crate::instrument;
 use crate::json::names;
@@ -35,12 +36,23 @@ pub enum Group {
     Hatch,
     /// Text and sticky notes.
     Notes,
+    /// The sheet's own: its paper by hand. Not on the rail; its keys sit in the sheet's settings.
+    Sheet,
 }
 
-names!(Group { Sketch: "sketch", Draw: "draw", Erase: "erase", Tools: "tools", Hatch: "hatch", Notes: "notes" });
+names!(Group {
+    Sketch: "sketch",
+    Draw: "draw",
+    Erase: "erase",
+    Tools: "tools",
+    Hatch: "hatch",
+    Notes: "notes",
+    Sheet: "sheet",
+});
 
 impl Group {
-    pub const ALL: [Group; 6] = [Group::Sketch, Group::Draw, Group::Erase, Group::Tools, Group::Hatch, Group::Notes];
+    /// The groups the rail shows, in its order.
+    pub const RAIL: [Group; 6] = [Group::Sketch, Group::Draw, Group::Erase, Group::Tools, Group::Hatch, Group::Notes];
 
     /// The name the client shows.
     pub fn label(self) -> &'static str {
@@ -51,6 +63,7 @@ impl Group {
             Group::Tools => "Tools",
             Group::Hatch => "Hatch",
             Group::Notes => "Notes",
+            Group::Sheet => "Sheet",
         }
     }
 
@@ -88,6 +101,8 @@ pub enum Kind {
     Sticky,
     Measure,
     Compass,
+    /// The sheet's paper by hand.
+    Paper,
     /// Lays an instrument on the desk and keeps the tool in hand.
     Desk(instrument::Kind),
 }
@@ -96,7 +111,7 @@ impl Kind {
     /// The style controls this kind reads, in the order they are shown.
     pub fn controls(self) -> &'static [Control] {
         match self {
-            Kind::Select | Kind::Hand | Kind::Measure | Kind::Desk(_) => &[],
+            Kind::Select | Kind::Hand | Kind::Measure | Kind::Paper | Kind::Desk(_) => &[],
             Kind::Erase(Erase::Circle) => &[Control::Radius],
             Kind::Erase(_) => &[],
             Kind::Freehand | Kind::Polyline | Kind::Compass => &[Control::Size, Control::Dash, Control::Colour],
@@ -167,6 +182,7 @@ impl Entry {
             Kind::Sticky => Box::new(Writer::new(true)),
             Kind::Measure => Box::new(Measure::new()),
             Kind::Compass => Box::new(Compass::new()),
+            Kind::Paper => Box::new(Framer::new()),
             Kind::Desk(_) => return None,
         })
     }
@@ -198,7 +214,7 @@ const fn lay(cmd: &'static CommandSpec, k: instrument::Kind) -> Entry {
 }
 
 /// Every entry, grouped, in display order.
-pub static ENTRIES: [Entry; 23] = [
+pub static ENTRIES: [Entry; 24] = [
     tool(&p::FREE, Group::Sketch, Kind::Freehand),
     tool(&s::LINE, Group::Sketch, Kind::Polyline),
     tool(&s::PAN, Group::Sketch, Kind::Hand),
@@ -222,6 +238,7 @@ pub static ENTRIES: [Entry; 23] = [
     tool(&s::HATCH, Group::Hatch, Kind::Hatch),
     tool(&s::TEXT, Group::Notes, Kind::Text),
     tool(&p::STICKY, Group::Notes, Kind::Sticky),
+    tool(&s::EDIT_PAPER, Group::Sheet, Kind::Paper),
 ];
 
 /// The entry with this id.

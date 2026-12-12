@@ -9,6 +9,7 @@
 pub mod catalogue;
 mod compass;
 mod eraser;
+mod framer;
 mod freehand;
 mod hand;
 mod hatcher;
@@ -20,6 +21,7 @@ mod writer;
 
 pub use compass::Compass;
 pub use eraser::{CIRCLE_PX, Erase, Eraser};
+pub use framer::Framer;
 pub use freehand::Freehand;
 pub use hand::Hand;
 pub use hatcher::Hatcher;
@@ -253,6 +255,22 @@ pub trait Tool {
 
     /// Where the aids measure from, if not from where the contact began (the last vertex of a polyline).
     fn anchor(&self) -> Option<Point2> {
+        None
+    }
+
+    /// The tool takes a press before the instruments on the desk do: edit paper's handles may lie under a rule.
+    fn before_desk(&self) -> bool {
+        false
+    }
+
+    /// What the tool shows with nothing in progress, asked at the end of every call to the pad: `Some` only when it
+    /// changed since the tool last said (put in hand, the book undone, another sheet, the view zoomed).
+    fn refresh(&mut self, _cx: &mut Cx) -> Option<Draft> {
+        None
+    }
+
+    /// A sheet's paper as the tool drags it, shown in its place until the drag is kept (edit paper).
+    fn framing(&self) -> Option<crate::scene::Framing> {
         None
     }
 

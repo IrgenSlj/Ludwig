@@ -76,7 +76,8 @@ impl ToJson for SheetHead {
             .field_if(self.rect.is_some(), "rect", &self.rect)
             .field_if(self.home.is_some(), "home", &self.home)
             .field_if(self.hidden, "hidden", &self.hidden)
-            .field_if(self.locked, "locked", &self.locked);
+            .field_if(self.locked, "locked", &self.locked)
+            .field_if(self.opacity != 1.0, "opacity", &self.opacity);
     }
 }
 
@@ -95,6 +96,7 @@ impl FromJson for SheetHead {
             home: f.opt("home")?,
             hidden: f.or("hidden", false)?,
             locked: f.or("locked", false)?,
+            opacity: f.or("opacity", 1.0)?,
         })
     }
 }

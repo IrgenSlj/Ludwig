@@ -90,7 +90,7 @@ impl<K: Ord, V> Keyed<K, V> {
             return;
         }
         // Stable, so among equal keys the later stays later; each run then keeps the earlier slot with the later value.
-        self.entries.sort_by(|a, b| a.0.cmp(&b.0));
+        crate::sorted::sort_by(&mut self.entries, |a, b| a.0.cmp(&b.0));
         self.entries.dedup_by(|later, kept| {
             let same = later.0 == kept.0;
             if same {

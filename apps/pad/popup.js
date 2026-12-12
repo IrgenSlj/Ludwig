@@ -1,0 +1,118 @@
+// The pop-up window, one template for all of them (L18): a head with the title and a close key, then rows made by
+// the row makers below, so every pop-up reads the same and stays small. It opens beside what opened it, out of the
+// way of the panel that holds it, and closes on its close key, on Escape and on a press outside it and the
+// elements it belongs to. Its rows are built again from the state each time the pad answers, as panels are.
+
+import { h, esc, onPressOutside } from './dom.js';
+import { icon } from './icons.js';
+
+export class Popup {
+  constructor(id, label) {
+    this.el = h('div', { id, class: 'panel popup', role: 'dialog', 'aria-label': label });
+    this.name = h('span', { class: 'title' });
+    const head = h('div', { class: 'head' });
+    const close = h('button', { class: 'ib', title: 'Close', 'aria-label': 'Close', onclick: () => this.close() }, icon('close', 16));
+    head.append(this.name, close);
+    this.body = h('div', { class: 'body' });
+    this.el.append(head, this.body);
+    this.el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      this.close();
+    });
+    document.body.append(this.el);
+    this.at = null;
+    this.unlisten = null;
+  }
+
+  get open() {
+    return this.at !== null;
+  }
+
+  /**
+   * Opens beside `anchor`. `title()` and `rows()` are asked again on every `fill`; `rows()` answering null closes
+   * the pop-up (what it shows is gone). A press inside `inside` keeps it open.
+   */
+  show(anchor, title, rows, inside = []) {
+    this.close();
+    const a = anchor.getBoundingClientRect();
+    const holder = anchor.closest('.panel')?.getBoundingClientRect() ?? a;
+    this.at = { left: holder.right + 10, right: holder.left - 10, top: a.top - 12 };
+    this.title = title;
+    this.rows = rows;
+    this.el.classList.add('on');
+    this.fill();
+    this.unlisten = onPressOutside([this.el, anchor, ...inside], () => this.close());
+  }
+
+  /** Builds the rows again from the state as it is now. */
+  fill() {
+    if (!this.at) return;
+    const rows = this.rows();
+    if (!rows) return void this.close();
+    this.name.textContent = this.title();
+    this.body.replaceChildren(...rows.filter(Boolean));
+    const p = this.el.getBoundingClientRect();
+    const left = this.at.left + p.width + 8 <= innerWidth ? this.at.left : Math.max(8, this.at.right - p.width);
+    this.el.style.left = `${left}px`;
+    this.el.style.top = `${Math.max(8, Math.min(this.at.top, innerHeight - p.height - 8))}px`;
+  }
+
+  close() {
+    if (!this.at) return false;
+    this.at = null;
+    this.el.classList.remove('on');
+    this.unlisten?.();
+    this.unlisten = null;
+    return true;
+  }
+}
+
+/** A row of keys, one pressed: `options` are `{ value, text, title, pressed, disabled, cls, style }`. */
+export function keys(label, options, pick) {
+  const row = h('div', { class: 'row', role: 'group', 'aria-label': label });
+  if (label) row.append(h('span', { class: 'label' }, esc(label)));
+  for (const o of options) {
+    const attrs = {
+      class: o.cls,
+      title: o.title,
+      'aria-label': o.title,
+      'aria-pressed': o.pressed === undefined ? null : String(o.pressed),
+      disabled: o.disabled ? '' : null,
+      style: o.style,
+      onclick: () => pick(o.value),
+    };
+    row.append(h('button', attrs, o.text ? esc(o.text) : ''));
+  }
+  return row;
+}
+
+/** A drop-down: `options` are `[value, text, disabled]`. */
+export function choose(label, options, value, set) {
+  const pick = h('select', { 'aria-label': label, onchange: (e) => set(e.target.value) });
+  for (const [v, t, off] of options) pick.append(h('option', { value: v, selected: v === value ? '' : null, disabled: off ? '' : null }, esc(t)));
+  return pick;
+}
+
+/** A slider that sends once, where it is let go: one change, one undo step. */
+export function slider(label, { min, max, step, value }, set) {
+  const box = h('label', { class: 'slider' }, `<span>${esc(label)}</span>`);
+  const input = h('input', { type: 'range', min, max, step, value: String(value), onchange: (e) => set(Number(e.target.value)) });
+  box.append(input);
+  return box;
+}
+
+/** A line of actions: `{ text, icon, title, run, disabled, danger }`. */
+export function actions(list) {
+  const row = h('div', { class: 'row actions' });
+  for (const a of list) {
+    const attrs = { class: a.danger ? 'danger' : null, title: a.title, disabled: a.disabled ? '' : null, onclick: a.run };
+    row.append(h('button', attrs, `${a.icon ? icon(a.icon, 16) : ''}${esc(a.text)}`));
+  }
+  return row;
+}
+
+/** A line of quiet text. */
+export function note(text) {
+  return h('p', { class: 'note' }, esc(text));
+}

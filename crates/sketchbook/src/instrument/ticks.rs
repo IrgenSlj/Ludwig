@@ -93,7 +93,9 @@ pub fn decimal(units: i64, e: i32) -> String {
     }
     let places = e.unsigned_abs() as usize;
     let digits = format!("{:0w$}", units.unsigned_abs(), w = places + 1);
-    let (whole, part) = digits.split_at(digits.len() - places);
+    // ASCII digits, so a byte split is a character split; `get` links no slicing panic into the pad.
+    let cut = digits.len() - places;
+    let (whole, part) = (digits.get(..cut).unwrap_or_default(), digits.get(cut..).unwrap_or_default());
     let part = part.trim_end_matches('0');
     let sign = if units < 0 { "-" } else { "" };
     if part.is_empty() { format!("{sign}{whole}") } else { format!("{sign}{whole}.{part}") }

@@ -24,8 +24,13 @@ export class Panel {
     anchor.setAttribute('aria-expanded', 'true');
     this.panel.classList.add('on');
     this.fill();
-    this.unlisten = onPressOutside([this.panel, anchor], () => this.close());
+    this.unlisten = onPressOutside([this.panel, anchor, ...this.inside()], () => this.close());
     return true;
+  }
+
+  /** Elements beside the panel that belong to it: a press in them keeps it open. */
+  inside() {
+    return [];
   }
 
   /** Builds the panel's contents as it opens, then places it; a panel kept up to date by `render` only places. */

@@ -15,14 +15,14 @@ Each layer uses only the layers above it in this table.
 | Layer | Modules | Owns | Shape |
 |---|---|---|---|
 | Values | `ludwig-math` (points, vectors, directions, angles), `within`, `frame`, `view`, `pen`, `media`, `paper`, `scale` | Tolerance comparisons; sheet frames, viewport and home; pen medium, size, dash and colour; one record per medium (width curve, smoothing, ink, opacity); paper stocks and formats; drawing scales, zoom steps, scale bar, lengths | Value types, pure functions |
-| Model | `model`, `order`, `format`, `record` | Book, sheets (paper, edge, veil, hidden, locked), items (strokes, lines, hatches, notes), merge stamps, `ludwig.sketch/1` | Plain data, the only thing stored; tagged choices are read as flat records |
+| Model | `model`, `order`, `format`, `record` | Book, sheets (paper, edge, veil, opacity, hidden, locked; a sheet covers what lies under it only when it is paper at full opacity, `SheetHead::covers`), items (strokes, lines, hatches, notes), merge stamps, `ludwig.sketch/1` | Plain data, the only thing stored; tagged choices are read as flat records |
 | Derive | `outline`, `hatch`, `hit`, `cut`, `dash`, `paint`, `ground`, `grain` | Outlines, hatch marks, hit tests, windows and loops (`hit::Window`: dragged right takes what is inside, left what it touches), cuts at a convex region's edge (the eraser's circle and leftward window), dash pieces, ink colours; each sheet's ground (tone, tooth, sheen, shadow, outline, tape); the paper's height field (lattice, levels, variance per level, each sheet's place on it) | Pure functions of model data, cached by item id and version |
 | Change | `edit` | Commit, undo and redo as new edits, merge | Command: every change is an `Edit` |
 | Recognize | `taps`, `gesture` | Multi-tap, pen latch, press vs drag, pinch | State machines over timed events; no clock, no I/O |
 | Aids | `aid`, `instrument` | Constraints chained between input and tool (angle snap, guides); the desk: rule, set squares 45° and 30/60°, drafting head, protractor and shape template as data (body rings, edges, scales, grip), laid, moved and turned; a stroke that starts by an edge is held to it; the quick rule; the compass and quick-rule figures | Each aid is a `Constraint`; an instrument is a `Form`, built into coats in a look (acrylic, metal, engrave, mark) the painter knows |
-| Tools | `tool`, `tool/*` | One state machine per tool (select, freehand, polyline, eraser, hatcher, writer, measure, compass); regions; the catalogue of groups, entries and the controls each reads; each entry binds a `ludwig-ops` row (`Entry.cmd`, `docs/COMMANDS.md`) and either makes a tool or puts an aid out on the desk (`Kind::Desk`) and keeps the tool in hand; an entry with an id of its own is a variant of its command's kind (the eraser's item, circle and window), never a colour or a pattern | Each implements `Tool`; returns a draft and edits, never mutates; reports a status (selection, candidate, note being typed) |
+| Tools | `tool`, `tool/*` | One state machine per tool (select, freehand, polyline, eraser, hatcher, writer, measure, compass, edit paper); regions; the catalogue of groups, entries and the controls each reads; each entry binds a `ludwig-ops` row (`Entry.cmd`, `docs/COMMANDS.md`) and either makes a tool or puts an aid out on the desk (`Kind::Desk`) and keeps the tool in hand; an entry with an id of its own is a variant of its command's kind (the eraser's item, circle and window), never a colour or a pattern | Each implements `Tool`; returns a draft and edits, never mutates; reports a status (selection, candidate, note being typed); shows what it draws with nothing in progress through `refresh`, asked at the end of every call (edit paper's handles); may take presses before the desk (`before_desk`) and preview the paper's frame (`framing`) |
 | Session | `pad` | The single writer: book, history, viewports, recognizers, latch, active tool; sheet, paper and zoom commands, the sheet worked on and what keeps a tool off a sheet that would not show its drawing (`pad/sheets.rs`, `pad/paper.rs`, `pad/zoom.rs`); the desk's input routing, capture and what it sends (`pad/desk.rs`); what you used last, the desk included (`pad/prefs.rs`); the `ludwig-ops` lifecycle carried out, and the instant commands it hosts (`pad/life.rs`) | Facade; `handle(input)` and `command(cmd)` return what changed; a command arrives as one flat record (`pad/envelope.rs`) |
-| Scene | `scene` | What painters need: per-item outlines in sheet units, each sheet's ground, the draft, chrome state | Read model, updated from edits; never stored |
+| Scene | `scene` | What painters need: per-item outlines in sheet units, each sheet's ground with its opacity and the shift a paper being moved shows (`scene::Framing`), the draft, chrome state | Read model, updated from edits; never stored |
 
 Outside the crate:
 
@@ -32,8 +32,9 @@ Outside the crate:
   points as `f32` offsets from it, so far-from-zero frames keep sub-mm
   detail. A note's part carries its frame, its corners and its text as
   UTF-8. A layers record carries each sheet's ground, bottom first: flags
-  (trace, dark, shadow), tone with its opacity, tooth, sheen, the outline
-  and the parts laid over the marks (tape). An instrument record carries a
+  (trace, dark, shadow), the sheet's opacity and shift, tone with its
+  opacity, tooth, sheen, the outline and the parts laid over the marks
+  (tape). An instrument record carries a
   kind's body once, in its own mm, as coats; a desk record carries each
   instrument's pose (place, axis, mm per sheet unit) with every change; an
   over record carries the figures drawn above it (the compass, the quick
@@ -47,7 +48,10 @@ Outside the crate:
   - `input.js` turns pointer events, coalesced samples and pressure into
     inputs.
   - `paint.js` draws the scene to a canvas: one `Path2D` per item version and
-    one transform per frame; note text through the note's own transform.
+    one transform per frame; note text through the note's own transform. A
+    sheet below full opacity is drawn on an offscreen canvas and laid on at
+    its opacity; a shifted sheet (a paper being moved) through its own
+    transform.
   - `ground.js` paints each sheet's ground under its marks: a tooth tile per
     tone and grain, cached, laid at the sheet's origin; sheen, shadow and
     outline from the record.
@@ -72,8 +76,13 @@ Outside the crate:
       (`chrome.controls`), showing its value: nib, line, pattern, colour,
       note paper.
     - `panel.js`: a panel beside the rail (toggle, place, Escape closes).
-    - `layers.js`: the sheets, top first: rename, hide, lock, reorder,
-      remove, veil; the active sheet's paper, size, edge and scale.
+    - `popup.js`: the one pop-up template (L18): a title, a close key, rows
+      of controls bound to commands, one spacing scale; a pop-up is described
+      as rows and drawn by this one renderer.
+    - `layers.js`: the sheets, top first, one row each: name, opacity
+      slider, eye, lock, up, down, Edit.
+    - `sheet.js`: a sheet's settings in a pop-up beside the layers: tone,
+      paper and size, stand or landscape, edge, scale, edit paper, remove.
     - `calibrate.js`: screen calibration against a card held to the glass.
     - `file.js`: the file key's panel: save, open, export an image, copy and
       paste the book, and the way to the settings.
@@ -157,8 +166,13 @@ pointer event ─ input.js ─▶ Pad::handle(Input)
   10 000-stroke book; input p99 under 1 ms; wasm at most 512 KB raw and
   160 KB gzip (DECISIONS, "Ludwig Pad's module budget" and "Ludwig Pad reads
   and writes its JSON itself").
-- Source files stay under ~600 lines. The crate's only workspace dependency
-  is `ludwig-math`, and it uses no platform maths, so results match on wasm.
+- **Size:** one stable sort for the crate (`sorted::sort_by`, positions
+  sorted through one non-generic function, already-sorted input left in one
+  pass); no `{:?}` in messages and no slicing that can panic, so the module
+  carries no debug formatting or bounds panics it does not need.
+- Source files stay under ~600 lines. The crate's workspace dependencies are
+  `ludwig-math` and `ludwig-ops`, and it uses no platform maths, so results
+  match on wasm.
 
 ## Extension
 

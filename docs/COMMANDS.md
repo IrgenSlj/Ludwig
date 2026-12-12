@@ -48,6 +48,7 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 | import | ✓ | ✓ | images and PDF as underlays in both; model formats in Ludwig only |
 | underlay: place, calibrate, crop, look | ✓ | ✓ | new (W2); looks: none, mono, sepia, sketch; non-destructive |
 | export | ✓ | ✓ | |
+| edit paper | ✓ | ✓ | a sheet's paper by hand (F13): a corner or an edge resizes it, a drag inside moves it, a page with its drawing; from the sheet's settings, not on the rail; Ludwig's sheets with plot (O4) |
 | print | ✓ | ✓ | new (W3); pages at true scale |
 | match properties | ✓ | ✓ | new (H6) |
 | text | ✓ | ✓ | annotation in Ludwig (produce) |

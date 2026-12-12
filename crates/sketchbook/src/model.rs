@@ -395,6 +395,8 @@ impl From<Rect> for [f64; 4] {
 pub const DEFAULT_VEIL: f64 = 0.45;
 /// The most opaque a trace sheet can be: what is below always shows.
 pub const MAX_VEIL: f64 = 0.9;
+/// The faintest a shown sheet can be: fainter, it is as good as hidden.
+pub const MIN_OPACITY: f64 = 0.1;
 
 /// A sheet without its items: the part a rename, restyle or delete changes.
 #[derive(Clone, Debug, PartialEq)]
@@ -416,12 +418,20 @@ pub struct SheetHead {
     pub hidden: bool,
     /// Drawn, but its items do not change.
     pub locked: bool,
+    /// How opaque the sheet shows, paper and ink together, [`MIN_OPACITY`] to 1. A trace sheet's veil is its paper
+    /// alone; this is the whole sheet over what lies below.
+    pub opacity: f64,
 }
 
 impl SheetHead {
     /// The stock the sheet is cut from.
     pub fn stock(&self) -> Stock {
         self.paper.unwrap_or_else(|| Stock::default_for(self.kind == SheetKind::Trace))
+    }
+
+    /// Whether the sheet hides what lies below where it lies: shown, paper, and at full opacity.
+    pub fn covers(&self) -> bool {
+        !self.meta.deleted && !self.hidden && self.kind == SheetKind::Paper && self.opacity >= 1.0
     }
 }
 
@@ -444,7 +454,7 @@ impl Sheet {
         self.items.iter().filter(|i| !i.meta.deleted)
     }
     pub(crate) fn sort(&mut self) {
-        self.items.sort_by(|a, b| (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id)));
+        crate::sorted::sort_by(&mut self.items, |a, b| (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id)));
     }
 }
 
@@ -467,7 +477,9 @@ impl Book {
         self.sheets.iter_mut().find(|s| s.head.meta.id == id.0)
     }
     pub(crate) fn sort(&mut self) {
-        self.sheets.sort_by(|a, b| (&a.head.meta.order, &a.head.meta.id).cmp(&(&b.head.meta.order, &b.head.meta.id)));
+        crate::sorted::sort_by(&mut self.sheets, |a, b| {
+            (&a.head.meta.order, &a.head.meta.id).cmp(&(&b.head.meta.order, &b.head.meta.id))
+        });
         for s in &mut self.sheets {
             s.sort();
         }

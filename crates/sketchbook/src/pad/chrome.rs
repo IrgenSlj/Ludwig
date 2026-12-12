@@ -59,6 +59,8 @@ pub struct SheetView {
     pub scale: Option<f64>,
     pub hidden: bool,
     pub locked: bool,
+    /// How opaque the whole sheet shows ([`crate::model::MIN_OPACITY`] to 1).
+    pub opacity: f64,
 }
 
 impl SheetView {
@@ -80,6 +82,7 @@ impl SheetView {
             scale,
             hidden: h.hidden,
             locked: h.locked,
+            opacity: h.opacity,
         }
     }
 }
@@ -222,7 +225,8 @@ impl ToJson for SheetView {
             .field("page", &self.page)
             .field("scale", &self.scale)
             .field("hidden", &self.hidden)
-            .field("locked", &self.locked);
+            .field("locked", &self.locked)
+            .field("opacity", &self.opacity);
     }
 }
 
@@ -360,7 +364,7 @@ impl Pad {
 
     pub fn chrome(&self) -> Chrome {
         let current = self.current();
-        let groups = Group::ALL
+        let groups = Group::RAIL
             .iter()
             .filter_map(|&g| {
                 let last = self.last_in(g)?;

@@ -37,8 +37,8 @@ impl Pad {
     /// Picks a rail entry, or a group's last used one. The key of the tool in hand, tapped again, puts it down:
     /// the pad rests in select.
     pub(super) fn pick(&mut self, name: &str) -> Result<(), PadError> {
-        let entry = match Group::NAMES.iter().position(|id| id.eq_ignore_ascii_case(name)) {
-            Some(i) => self.last_in(Group::ALL[i]),
+        let entry = match Group::RAIL.iter().find(|g| g.name().eq_ignore_ascii_case(name)) {
+            Some(&g) => self.last_in(g),
             None => catalogue::find(name),
         }
         .ok_or_else(|| PadError::UnknownTool(name.to_owned()))?;
@@ -129,6 +129,8 @@ impl Pad {
                 Step::Hand(cmd) => {
                     let e = entry.filter(|e| e.cmd == cmd).or_else(|| catalogue::ENTRIES.iter().find(|e| e.cmd == cmd));
                     if let Some((e, tool)) = e.and_then(|e| Some((e, e.make()?))) {
+                        // What the tool going down drew goes with it (edit paper's handles after Esc).
+                        self.apply(crate::tool::Outcome::clear());
                         self.entry = e;
                         self.tool = tool;
                     }

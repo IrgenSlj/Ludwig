@@ -4,20 +4,24 @@
 //! pad calls [`Scene::sync`], which compares the book with what was last sent and queues only the difference: new
 //! or changed items (upserts), removed ones, a sheet's paint order, the sheet stack. The draft is replaced as a
 //! whole. A client takes the queued [`Delta`] once a frame. Geometry is in sheet units; the painter applies the view
-//! transform, so panning and zooming never touch the scene. Each layer carries its sheet's paper ([`Ground`]); on
-//! dark paper, items and the draft are sent with their dark inks shown light ([`ground::on_dark`]).
+//! transform, so panning and zooming never touch the scene. Each layer carries its sheet's paper ([`Ground`]) and
+//! how opaque the whole sheet shows; on dark paper, items and the draft are sent with their dark inks shown light
+//! ([`ground::on_dark`]). While the paper is dragged ([`Framing`]), its layer shows the paper where the drag puts it,
+//! and the whole sheet moved by a shift the painter applies, so a drag sends no item again.
 //!
 //! The drafting instruments are sent the same way, in three parts that change at different rates: an instrument's
 //! body in its own mm, only when its [`Reading`] changes; the desk, each instrument's pose, as it moves; and what
 //! is pointed out over it, when that changes. Never stored.
 
+use crate::Vec2;
 use crate::cache::Cache;
 use crate::ground::{self, Ground};
 use crate::instrument::{self, Coat, Posed, Reading};
 use crate::keyed::Keyed;
-use crate::model::{Book, ItemId, SheetId, SheetKind};
+use crate::model::{Book, ItemId, MIN_OPACITY, Rect, Sheet, SheetHead, SheetId, SheetKind};
 use crate::paint::Part;
 use crate::tool::Draft;
+use crate::within::Within;
 
 /// A shown item or sheet.
 pub type Handle = u32;
@@ -37,6 +41,20 @@ pub struct Layer {
     pub trace: bool,
     /// The sheet's paper and edge.
     pub ground: Ground,
+    /// How opaque the whole sheet shows over what lies below, paper and ink together.
+    pub opacity: f64,
+    /// The whole sheet, its draft too, shown moved by this, in sheet units.
+    pub shift: Vec2,
+}
+
+/// A sheet's paper shown where a drag puts it, before the drag is kept.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Framing {
+    pub sheet: SheetId,
+    /// Where the paper lies.
+    pub rect: Rect,
+    /// The whole sheet shown moved by this.
+    pub shift: Vec2,
 }
 
 /// The draft over the active sheet.
@@ -127,6 +145,7 @@ pub struct Scene {
     readings: Vec<(u32, Reading)>,
     desk: Vec<Posed>,
     over: Vec<instrument::Shown>,
+    framing: Option<Framing>,
 }
 
 impl Scene {
@@ -210,7 +229,7 @@ impl Scene {
                 self.pending.orders.retain(|(h, _)| *h != slot.handle);
                 self.pending.orders.push((slot.handle, order));
             }
-            layers.push(Layer { sheet: slot.handle, trace: sheet.head.kind == SheetKind::Trace, ground });
+            layers.push(self.layer(sheet, slot.handle, ground));
             self.sheets.insert(sid.0, slot);
         }
         let mut gone = Vec::new();
@@ -222,12 +241,47 @@ impl Scene {
             kept
         });
         self.remove(gone);
+        self.queue_layers(layers);
+        let sheets = &self.sheets;
+        cache.retain(|s, i| sheets.get(s).is_some_and(|slot| slot.items.contains_key(i)));
+    }
+
+    /// A shown sheet's layer, its paper as `ground` unless the sheet is being framed.
+    fn layer(&self, sheet: &Sheet, handle: Handle, ground: Ground) -> Layer {
+        let framed = self.framing.as_ref().filter(|f| f.sheet.0 == sheet.head.meta.id);
+        let ground = match framed {
+            Some(f) => ground::of(&SheetHead { rect: Some(f.rect), ..sheet.head.clone() }),
+            None => ground,
+        };
+        Layer {
+            sheet: handle,
+            trace: sheet.head.kind == SheetKind::Trace,
+            ground,
+            opacity: sheet.head.opacity.within(MIN_OPACITY, 1.0),
+            shift: framed.map_or(Vec2::ZERO, |f| f.shift),
+        }
+    }
+
+    fn queue_layers(&mut self, layers: Vec<Layer>) {
         if layers != self.layers {
             self.layers = layers.clone();
             self.pending.layers = Some(layers);
         }
-        let sheets = &self.sheets;
-        cache.retain(|s, i| sheets.get(s).is_some_and(|slot| slot.items.contains_key(i)));
+    }
+
+    /// Shows a sheet's paper where a drag puts it, or as the book has it (`None`). Only the layers are sent again.
+    pub fn frame(&mut self, book: &Book, framing: Option<Framing>) {
+        if framing == self.framing {
+            return;
+        }
+        self.framing = framing;
+        let layers = book
+            .sheets
+            .iter()
+            .filter(|s| !s.head.meta.deleted && !s.head.hidden)
+            .filter_map(|s| Some(self.layer(s, self.sheets.get(&s.head.meta.id)?.handle, ground::of(&s.head))))
+            .collect();
+        self.queue_layers(layers);
     }
 
     fn queue(&mut self, up: Upsert) {

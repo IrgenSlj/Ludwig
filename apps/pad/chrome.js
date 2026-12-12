@@ -96,7 +96,7 @@ export class Chrome {
 
   /** Closes whatever is open over the sheet; says whether anything was. */
   dismiss() {
-    return this.column.close() || this.layers.close() || this.file.close() || this.settings.close() || this.calibrate.close();
+    return this.column.close() || this.layers.settings.close() || this.layers.close() || this.file.close() || this.settings.close() || this.calibrate.close();
   }
 
   render(s) {
@@ -155,6 +155,7 @@ export class Chrome {
     if (s.latched) say.push(s.lift === 'press' ? 'Pen down · tap to lift' : 'Pen down · double tap to lift');
     if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
     if (st.choice) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
+    if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
     const on = say.length > 0;
     box.classList.toggle('on', on);
@@ -162,7 +163,11 @@ export class Chrome {
     if (!on) return;
     box.textContent = say.join(' · ');
     const k = this.tools.active()?.getBoundingClientRect();
-    if (!k) return;
+    if (!k) {
+      box.style.left = `${railEdge() + 12}px`;
+      box.style.top = '12px';
+      return;
+    }
     box.style.left = `${k.right + 12}px`;
     box.style.top = `${k.top + k.height / 2 - box.offsetHeight / 2}px`;
   }

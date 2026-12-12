@@ -215,6 +215,20 @@ impl Pad {
 
     fn finish_call(&mut self) -> Effects {
         self.sync_desk();
+        if !self.tool.busy() {
+            let mut cx = Cx {
+                book: &self.book,
+                cache: &mut self.cache,
+                sheet: &self.sheet,
+                style: self.style,
+                units_per_px: 1.0 / self.view.px_per_unit,
+                ids: &mut self.ids,
+                guide: crate::model::Guide::Hand,
+            };
+            if let Some(d) = self.tool.refresh(&mut cx) {
+                self.scene.draft(&self.sheet, &d);
+            }
+        }
         let mut fx = std::mem::take(&mut self.changed);
         fx.scene = self.scene.dirty();
         fx.tick = self.recognizer.pending();
@@ -384,6 +398,7 @@ impl Pad {
 
     /// Applies a tool's outcome: commits its edits as one step, shows its draft, moves the view.
     fn apply(&mut self, out: Outcome) {
+        self.scene.frame(&self.book, self.tool.framing());
         if !out.edits.is_empty() {
             self.commit(out.edits);
         }

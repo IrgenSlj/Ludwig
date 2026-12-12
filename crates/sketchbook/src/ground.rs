@@ -186,6 +186,7 @@ mod tests {
             home: None,
             hidden: false,
             locked: false,
+            opacity: 1.0,
         }
     }
 

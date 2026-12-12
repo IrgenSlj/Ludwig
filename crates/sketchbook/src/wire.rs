@@ -9,7 +9,7 @@
 //! | Tag | Record | Payload |
 //! |---|---|---|
 //! | 6 | reset | none: forget everything shown |
-//! | 5 | layers | `n`, then per sheet bottom first `sheet, flags, tone, grain: f32, sheen: f32, origin x: f64, origin y: f64, shape, over` |
+//! | 5 | layers | `n`, then per sheet bottom first `sheet, flags, tone, grain: f32, sheen: f32, opacity: f32, shift x: f64, shift y: f64, origin x: f64, origin y: f64, shape, over` |
 //! | 2 | remove | `handle` |
 //! | 1 | upsert | `handle, sheet, origin x: f64, origin y: f64, parts` |
 //! | 3 | order | `sheet, n, handles…` |
@@ -25,8 +25,9 @@
 //! `bytes` and that many bytes of UTF-8, padded with zeros to a whole word).
 //!
 //! A layer's `flags` are 1 trace, 2 dark paper, 4 casts a shadow; `tone` is its paper as `0xRRGGBBAA` (alpha: how
-//! opaque it lies); `shape` is one run, the sheet's outline (empty: it covers the view); `over` is parts drawn
-//! over its items (tape), in the `parts` form.
+//! opaque it lies); `opacity` is the whole sheet's over what lies below, paper and ink together; `shift` moves the
+//! whole sheet, its items and the draft over it too, in sheet units (a drag of the paper); `shape` is one run, the
+//! sheet's outline (empty: it covers the view); `over` is parts drawn over its items (tape), in the `parts` form.
 //!
 //! `coats` is `n`, then per coat `look, parts`. Looks: 1 acrylic, 2 metal, 3 engraving, 4 a mark. A metal part
 //! whose first run has four points is a bar, shaded across from its first point to its last; any other metal part
@@ -177,6 +178,9 @@ pub fn encode(delta: &Delta, out: &mut Vec<u8>) {
             w.u32(g.tone.0);
             w.f32(g.grain);
             w.f32(g.sheen);
+            w.f32(l.opacity);
+            w.f64(l.shift.x);
+            w.f64(l.shift.y);
             let o = g.shape.first().copied().unwrap_or_default();
             w.origin(o);
             w.run(o, g.shape.iter().copied());

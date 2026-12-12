@@ -4,7 +4,8 @@ use super::{Change, Edit, EditError, MAX_NOTE, Stamp, State, bump, fresh};
 use crate::Point2;
 use crate::hatch;
 use crate::model::{
-    Anchor, Body, Book, DEFAULT_VEIL, Edge, Item, ItemId, MAX_VEIL, Place, Sheet, SheetHead, SheetId, SheetKind,
+    Anchor, Body, Book, DEFAULT_VEIL, Edge, Item, ItemId, MAX_VEIL, MIN_OPACITY, Place, Sheet, SheetHead, SheetId,
+    SheetKind,
 };
 use crate::order::OrderKey;
 use crate::pen::{Pen, Size};
@@ -119,6 +120,7 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
                     home: None,
                     hidden: false,
                     locked: false,
+                    opacity: 1.0,
                 }),
             }
         }
@@ -146,10 +148,13 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
             bump(&mut head.meta, stamp);
             Change { before, after: State::Head(head) }
         }
-        Edit::SheetState { sheet, hidden, locked } => {
+        Edit::SheetState { sheet, hidden, locked, opacity } => {
+            if !(MIN_OPACITY..=1.0).contains(&opacity) {
+                return Err(EditError::Invalid("a sheet's opacity must lie within 0.1..=1"));
+            }
             let mut head = live_sheet(book, &sheet)?.head.clone();
             let before = Some(State::Head(head.clone()));
-            (head.hidden, head.locked) = (hidden, locked);
+            (head.hidden, head.locked, head.opacity) = (hidden, locked, opacity);
             bump(&mut head.meta, stamp);
             Change { before, after: State::Head(head) }
         }

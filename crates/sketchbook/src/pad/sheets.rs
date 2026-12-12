@@ -1,4 +1,4 @@
-//! The sheet stack as the notebook shows it: rename, show or hide, lock, veil, reorder, delete. Each is one undo
+//! The sheet stack as the notebook shows it: rename, show or hide, lock, opacity, reorder, delete. Each is one undo
 //! step through the same commit as drawing. Also the sheet the pad works on, and what keeps a tool off it: a pad
 //! never draws where the drawing would not show.
 
@@ -6,7 +6,7 @@ use super::Pad;
 use super::command::PadError;
 use crate::Point2;
 use crate::edit::Edit;
-use crate::model::{Sheet, SheetHead, SheetId, SheetKind};
+use crate::model::{Sheet, SheetHead, SheetId};
 
 impl Pad {
     pub(super) fn live_sheet(&self, id: &str) -> Result<&Sheet, PadError> {
@@ -42,14 +42,16 @@ impl Pad {
         sheet: &str,
         hidden: Option<bool>,
         locked: Option<bool>,
+        opacity: Option<f64>,
     ) -> Result<(), PadError> {
         let head = &self.live_sheet(sheet)?.head;
         let (hidden, locked) = (hidden.unwrap_or(head.hidden), locked.unwrap_or(head.locked));
+        let opacity = opacity.unwrap_or(head.opacity);
         let sheet = SheetId(head.meta.id.clone());
-        if sheet == self.sheet {
+        if sheet == self.sheet && (hidden, locked) != (head.hidden, head.locked) {
             self.put_down();
         }
-        self.sheet_edit(Edit::SheetState { sheet, hidden, locked })
+        self.sheet_edit(Edit::SheetState { sheet, hidden, locked, opacity })
     }
 
     /// Moves a sheet `by` places up the stack (down when negative), stopping at either end.
@@ -98,15 +100,15 @@ impl Pad {
         live().find(|s| !s.head.hidden).or_else(|| live().next()).map(|s| s.id())
     }
 
-    /// The paper that hides the point `p` of the active sheet, if any: a shown paper sheet above it whose page
-    /// holds `p` (an endless one holds every point). Every sheet is drawn in the one view, so `p` is the same
+    /// The paper that hides the point `p` of the active sheet, if any: a shown, opaque paper sheet above it whose
+    /// page holds `p` (an endless one holds every point). Every sheet is drawn in the one view, so `p` is the same
     /// point on each.
     fn cover(&self, p: Point2) -> Option<&SheetHead> {
         let at = self.book.sheets.iter().position(|s| s.id() == self.sheet)?;
         self.book.sheets[at + 1..]
             .iter()
             .map(|s| &s.head)
-            .filter(|h| !h.meta.deleted && !h.hidden && h.kind == SheetKind::Paper)
+            .filter(|h| h.covers())
             .find(|h| h.rect.is_none_or(|r| (r.min.x..=r.max.x).contains(&p.x) && (r.min.y..=r.max.y).contains(&p.y)))
     }
 

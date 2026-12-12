@@ -99,6 +99,32 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ## Accepted
 
+### A sheet has an opacity; the paper is edited by hand on the sheet; pop-ups are one template (F12, F13, L18, 2026-12-12)
+
+- **Status:** accepted (owner, R7: "an opacity slider in the layers window", "a button EDIT that opens up the sheet
+  artboard settings window", "the paper edges and corners become adjustable and the whole paper movable by click
+  and drag", "a pop up windows design template"). Built in the sketchbook (`SheetHead.opacity`, `tool/framer.rs`,
+  `scene::Framing`), `ops` (`shared::EDIT_PAPER`) and `apps/pad/popup.js`, `layers.js`, `sheet.js`.
+- **Decision:**
+  - A sheet's opacity (0.1 to 1, stored only when not 1) is its own value, set with hidden and locked in one
+    `SheetState` edit. It is not the veil: the veil washes the sheets below, opacity fades the sheet itself. A sheet
+    covers what lies under it only when it is paper at full opacity, so a faded paper no longer hides the sheets
+    below from the cover check.
+  - A layer row is name, opacity slider, eye, lock, up, down and Edit. Edit opens the sheet's settings in a
+    pop-up; the rest of a sheet's settings left the row, so more rows show at once.
+  - Edit paper is a tool (`edit_paper`, a shared row, planned in Ludwig): its handles show as soon as it is in hand
+    (`Tool::refresh`, asked at the end of every call while nothing is in progress) and follow undo, the sheet and
+    the zoom; a corner or an edge resizes, a press inside moves the paper; one drag is one undo step. While it is
+    in hand the paper takes a press before the instruments on the desk (`Tool::before_desk`), since a rule often
+    lies over a corner. A page moves with its ink; a model sheet moves its paper only, since its drawing is placed
+    in model mm. The drag shows by the layer's shift (`scene::Framing`), so nothing is rebuilt until it ends.
+    Esc, or its key again, puts it down and its handles go with it. The rail does not show it: it sits in a group
+    of its own (`Group::Sheet`, outside `Group::RAIL`), reached from the sheet's pop-up.
+  - Every pop-up is rows of controls bound to commands, with a title, a close key and one spacing scale, drawn by
+    one renderer (`popup.js`); Escape closes the top one first.
+- **Rejected:** an opacity on the ground only (the marks would stay dark on a faded paper); the paper's frame
+  dragged by the client (a rule in JavaScript); sheet settings left in the row (the owner asked for room).
+
 ### Full screen is a view command on F; Escape leaves it first (B21, 2026-12-12)
 
 - **Status:** accepted (owner, 2026-12-12: "tap and hold the main logo button it should get to full screen mode
@@ -607,6 +633,14 @@ criteria live here; machine-specific measurements stay in the ignored
   finds what is gone by a sweep pass instead of building two sets per sync.
   The duplicate-id check sorts instead of hashing. Each removed tree type
   was 5 to 12 KB of wasm.
+- **Amendment (R7.3, 2026-12-12):** the module reached 165.9 KB gzip with
+  sheet opacity and edit paper. Six `sort_by` call sites each grew a copy of
+  the standard sort; one crate sort (`sorted::sort_by`: positions merged
+  through one non-generic function, then applied by swaps; sorted input is
+  left after one pass) replaced them, with `{:?}` in messages and slicing
+  that can panic. The module is 430 KB raw / 158.7 KB gzip. On 20 000
+  random entries the crate sort takes 3.8 ms against the standard's 2.6 ms,
+  and 0.19 ms when already sorted, the usual case for a book read back.
 - **Rejected:** a post-link optimiser (a native tool in the build, and not
   needed); another derive-based JSON crate (still a dependency and still
   per-type generated code, for a format we pin byte for byte anyway).

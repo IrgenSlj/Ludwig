@@ -136,6 +136,19 @@ fn a_sheet_under_paper_is_not_drawn_on_blind() {
     r.drag((100.0, 300.0), (300.0, 300.0));
     assert_eq!(r.items(), 1, "with the paper above hidden, the stroke shows and is kept");
     r.cmd(&format!(r#"{{"do":"sheet_state","sheet":"{top}","hidden":false}}"#));
+    // Paper above that shows through does not cover.
+    r.cmd(&format!(r#"{{"do":"sheet_state","sheet":"{top}","opacity":0.5}}"#));
+    r.cmd(r#"{"do":"select","sheet":"sheet-1"}"#);
+    r.drag((100.0, 350.0), (300.0, 350.0));
+    assert_eq!(r.items(), 2, "drawn under a paper at half opacity");
+    assert!(refused(&mut r, &format!(r#"{{"do":"sheet_state","sheet":"{top}","opacity":0.05}}"#)));
+    assert!(refused(&mut r, &format!(r#"{{"do":"sheet_state","sheet":"{top}","opacity":1.5}}"#)));
+    let text = r.pad.book().to_json();
+    let back = ludwig_sketchbook::model::Book::from_json(&text).unwrap();
+    assert_eq!(back.sheets[1].head.opacity, 0.5, "the opacity is kept in the file");
+    r.cmd(r#"{"do":"undo"}"#);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(r.pad.book().sheets[1].head.opacity, 1.0, "an opacity change is one step");
     r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Trace 1"}"#);
     r.drag((100.0, 400.0), (300.0, 400.0));
     assert_eq!(r.items(), 1, "drawn on the trace over the paper");
@@ -180,4 +193,70 @@ fn a_load_works_on_the_top_sheet_and_a_record_on_the_last_one() {
     let elsewhere = Prefs { sheet: Some("sheet-404".into()), ..prefs };
     gone.pad.command(Command::Prefs { prefs: Box::new(elsewhere) }).unwrap();
     assert_eq!(active(&gone).name, "Sheet 2", "a sheet the book lacks is not taken");
+}
+
+/// Edit paper: a corner and an edge resize the paper alone, a drag inside moves a page with its drawing; each drag
+/// is one step, and the layers show the drag before it is kept.
+#[test]
+fn the_paper_is_edited_by_hand_and_a_page_carries_its_drawing() {
+    use ludwig_sketchbook::Point2;
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"look","sheet":"sheet-1","format":"A4","landscape":true}"#);
+    r.cmd(r#"{"do":"run","id":"zoom_fit"}"#);
+    let rect = |r: &Rig| r.pad.book().sheet(r.pad.active_sheet()).unwrap().head.rect.unwrap();
+    let px = |r: &Rig, p: Point2| {
+        let q = r.pad.viewport().to_screen(p);
+        (q.x, q.y)
+    };
+    let mid = rect(&r).min.lerp(rect(&r).max, 0.5);
+    let (mx, my) = px(&r, mid);
+    r.drag((mx - 40.0, my), (mx + 40.0, my));
+    let line = |r: &Rig| r.pad.book().sheet(r.pad.active_sheet()).unwrap().live().next().unwrap().place;
+
+    let _ = r.pad.take_scene();
+    r.cmd(r#"{"do":"run","id":"edit_paper"}"#);
+    assert_eq!(r.pad.chrome().tool, "edit_paper");
+    let handles = |r: &mut Rig| r.pad.take_scene().draft.map(|d| d.parts.len());
+    assert_eq!(handles(&mut r), Some(3), "the paper's handles show as soon as the tool is in hand");
+    assert_eq!(handles(&mut r), None, "and are not sent again while nothing changed");
+    let before = (rect(&r), line(&r));
+    let corner = px(&r, Point2::new(before.0.max.x, before.0.min.y));
+    r.down(corner.0, corner.1);
+    r.mv(corner.0 + 20.0, corner.1 + 20.0);
+    let shown = r.pad.take_scene();
+    assert!(shown.layers.is_some(), "the drag shows the paper where it goes");
+    assert_eq!(rect(&r), before.0, "nothing is kept while the drag lasts");
+    r.up(corner.0 + 30.0, corner.1 + 30.0);
+    let after = rect(&r);
+    assert!(after.max.x > before.0.max.x && after.min.y < before.0.min.y, "the corner went right and down (y is up)");
+    assert_eq!((after.min.x, after.max.y), (before.0.min.x, before.0.max.y), "the opposite edges stay");
+    assert_eq!(line(&r), before.1, "a resize leaves the drawing");
+
+    let (cx, cy) = px(&r, after.min.lerp(after.max, 0.5));
+    r.drag((cx, cy + 60.0), (cx + 50.0, cy + 60.0));
+    let moved = rect(&r);
+    let d = moved.min - after.min;
+    assert!(d.x > 0.0 && d.y.abs() < 1e-9, "the page moved right");
+    assert!((moved.max - after.max - d).length() < 1e-9, "a move keeps the size");
+    let carried = line(&r).apply(Point2::new(0.0, 0.0)) - before.1.apply(Point2::new(0.0, 0.0));
+    assert!((carried - d).length() < 1e-9, "the drawing moved with its page");
+
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!((rect(&r), line(&r)), (after, before.1), "a move is one step");
+    let _ = r.pad.take_scene();
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(rect(&r), before.0, "a resize is one step");
+    assert_eq!(handles(&mut r), Some(3), "the handles follow the paper back");
+
+    // A rule laid across the middle does not take the press there: in edit paper the paper comes first.
+    r.cmd(r#"{"do":"pick","tool":"rule"}"#);
+    assert_eq!((r.pad.chrome().tool, r.pad.chrome().desk), ("edit_paper", vec!["rule"]));
+    r.drag((400.0, 300.0), (440.0, 300.0));
+    assert!(rect(&r).min.x > before.0.min.x, "the paper moved under the rule");
+    r.cmd(r#"{"do":"undo"}"#);
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert!(r.pad.chrome().desk.is_empty(), "Esc takes the rule off first");
+    let _ = r.pad.take_scene();
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!((r.pad.chrome().tool, handles(&mut r)), ("select", Some(0)), "and go with the tool on Esc");
 }

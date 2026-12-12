@@ -90,11 +90,12 @@ pub enum Command {
         sheet: String,
         name: String,
     },
-    /// Show or hide a sheet, lock or unlock it; absent fields stay as they are.
+    /// Show or hide a sheet, lock or unlock it, set how opaque it shows; absent fields stay as they are.
     SheetState {
         sheet: String,
         hidden: Option<bool>,
         locked: Option<bool>,
+        opacity: Option<f64>,
     },
     /// A sheet's paper: stock, size, edge, veil.
     Look {
@@ -157,8 +158,8 @@ pub enum PadError {
 impl std::fmt::Display for PadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            PadError::UnknownTool(t) => write!(f, "no tool {t:?}"),
-            PadError::NoSheet(s) => write!(f, "no sheet {s:?}"),
+            PadError::UnknownTool(t) => write!(f, "no tool `{t}`"),
+            PadError::NoSheet(s) => write!(f, "no sheet `{s}`"),
             PadError::Format(e) => write!(f, "not a sketchbook: {e}"),
             PadError::Edit(e) => write!(f, "refused: {e}"),
             PadError::Invalid(why) => f.write_str(why),
@@ -248,7 +249,9 @@ impl Pad {
                 self.changed.chrome = true;
             }
             Command::RenameSheet { sheet, name } => self.rename_sheet(&sheet, name)?,
-            Command::SheetState { sheet, hidden, locked } => self.sheet_state(&sheet, hidden, locked)?,
+            Command::SheetState { sheet, hidden, locked, opacity } => {
+                self.sheet_state(&sheet, hidden, locked, opacity)?
+            }
             Command::Look { sheet, restyle } => self.restyle(&sheet, restyle)?,
             Command::Scale { sheet, n } => self.rescale(&sheet, n)?,
             Command::Step { by } => self.step(by > 0),

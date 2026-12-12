@@ -105,6 +105,9 @@ impl Pad {
         }
         let (scope, at, touch) = (self.scope(), self.view.to_sheet(e.at), e.pointer == Pointer::Touch);
         let taken = self.instruments.taken.contains(&e.id);
+        if !taken && self.tool.before_desk() {
+            return false;
+        }
         match e.phase {
             Phase::Down if self.instruments.desk.grab().is_some() => {
                 if !touch {

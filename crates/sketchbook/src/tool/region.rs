@@ -69,7 +69,7 @@ impl Region {
         let point = Bounds { min: p, max: p };
         let mut outers: Vec<&(Bounds, Vec<Point2>)> =
             all.iter().filter(|(b, r)| b.contains(&point) && inside(r, p)).collect();
-        outers.sort_by(|a, b| polygon_area(&a.1).abs().total_cmp(&polygon_area(&b.1).abs()));
+        crate::sorted::sort_by(&mut outers, |a, b| polygon_area(&a.1).abs().total_cmp(&polygon_area(&b.1).abs()));
         outers.dedup_by(|a, b| a.1 == b.1);
         outers.into_iter().map(|outer| Self::with_holes(&all, outer, p)).collect()
     }

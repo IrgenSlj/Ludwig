@@ -104,13 +104,14 @@ export function decode(view, on) {
         const list = [];
         for (let n = r.u32(); n > 0; n--) {
           const sheet = r.u32(), flags = r.u32(), tone = r.u32() >>> 0, grain = r.f32(), sheen = r.f32();
+          const opacity = r.f32(), sx = r.f64(), sy = r.f64();
           const ox = r.f64(), oy = r.f64();
           const len = r.u32() * 2;
           const shape = new Float32Array(len);
           for (let k = 0; k < len; k++) shape[k] = r.f32();
           const { parts: over } = r.parts();
           list.push({ sheet, trace: (flags & 1) !== 0, dark: (flags & 2) !== 0, shadow: (flags & 4) !== 0,
-            tone, grain, sheen, ox, oy, shape, over });
+            tone, grain, sheen, opacity, shift: [sx, sy], ox, oy, shape, over });
         }
         on.layers(list);
         break;

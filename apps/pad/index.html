@@ -116,11 +116,19 @@ body.full #rail>.key.mark{pointer-events:auto}
 #close{position:fixed;left:calc(12px + (var(--m) - var(--s))/2);bottom:12px;z-index:2}
 body.hosted #foot{bottom:calc(12px + var(--s) + var(--gap))}
 body.hosted #rail{bottom:calc(12px + 5*(var(--s) + var(--gap)))}
-#layers{width:316px}
+#layers{width:352px}
 #layers .list{display:flex;flex-direction:column;gap:2px;max-height:72vh;overflow:auto}
 .panel select{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--ink)}
-.paper{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;padding:4px 6px 6px 32px}
-.paper .row{gap:5px}
+/* A pop-up window (popup.js): head, then rows; it sits beside the panel that opened it. */
+.popup{width:292px;z-index:6}
+.popup .head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px -2px 0 2px}
+.popup .title{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.popup .body{display:flex;flex-direction:column;gap:8px}
+.popup .row{gap:5px}
+.popup .slider{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}
+.popup .slider input{flex:1;accent-color:var(--graphite)}
+.popup .actions{border-top:1px solid var(--rule);padding-top:8px}
+.popup .actions .danger{margin-left:auto}
 .panel .row .stock{width:26px;height:26px;padding:0;border-radius:50%;background:var(--grain) 0 0/48px 48px,var(--c);box-shadow:inset 0 0 0 1px rgba(30,32,38,.22)}
 .panel .row .stock[aria-pressed=true]{background:var(--grain) 0 0/48px 48px,var(--c);box-shadow:inset 0 0 0 1px rgba(30,32,38,.22),0 0 0 2px var(--paper),0 0 0 3.5px var(--ink)}
 #calibrate{max-width:calc(100vw - 100px)}
@@ -137,14 +145,14 @@ body.hosted #rail{bottom:calc(12px + 5*(var(--s) + var(--gap)))}
 body:has(#column.on) #bar{visibility:hidden}
 #bar rect{fill:#FDFCF8;stroke:var(--ink);stroke-width:1}
 #bar rect.dark{fill:var(--ink)}
-.sheet{display:grid;grid-template-columns:minmax(0,1fr) repeat(5,28px);align-items:center;gap:1px;padding:2px 3px;border-radius:10px}
+.sheet{display:grid;grid-template-columns:minmax(0,1fr) 60px repeat(4,28px) auto;align-items:center;gap:1px;padding:2px 3px;border-radius:10px}
+.sheet .fade{width:56px;margin:0 2px;accent-color:var(--graphite)}
+.sheet .edit{font-size:12px;padding:4px 8px!important;color:var(--graphite)}
 .sheet.on{background:rgba(255,255,255,.65);box-shadow:inset 0 0 0 1px var(--rule)}
 .sheet .name{justify-content:flex-start;min-width:0;padding:4px 6px}
 .sheet .name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sheet.hidden .name{opacity:.5}
 .sheet input[type=text]{min-width:0;font:inherit;padding:3px 6px;border:1px solid var(--ink);border-radius:6px;background:#fff;-webkit-user-select:text;user-select:text}
-.sheet .veil{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:0 6px 3px 32px;color:var(--muted);font-size:12px}
-.sheet .veil input{flex:1;accent-color:var(--graphite)}
 .ib{position:relative;width:28px;height:28px;padding:0!important;justify-content:center;border-radius:50%!important}
 .ib[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
 .ib.off svg{opacity:.4}

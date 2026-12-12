@@ -103,7 +103,8 @@ impl FromJson for Command {
             Verb::Select => Command::Select { sheet: f.req("sheet")? },
             Verb::RenameSheet => Command::RenameSheet { sheet: f.req("sheet")?, name: f.req("name")? },
             Verb::SheetState => {
-                Command::SheetState { sheet: f.req("sheet")?, hidden: f.opt("hidden")?, locked: f.opt("locked")? }
+                let (hidden, locked, opacity) = (f.opt("hidden")?, f.opt("locked")?, f.opt("opacity")?);
+                Command::SheetState { sheet: f.req("sheet")?, hidden, locked, opacity }
             }
             Verb::Look => Command::Look {
                 sheet: f.req("sheet")?,

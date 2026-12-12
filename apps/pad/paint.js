@@ -1,6 +1,8 @@
 // Draws the scene on a canvas: the desk, then per layer its paper, its items and the tape over them, then the
 // drafting instruments lying on top. Paths are built once per item version, in sheet units relative to the item's
-// origin; panning and zooming only change the transform. Items outside the screen are skipped by their bounds.
+// origin; panning and zooming only change the transform. Items outside the screen are skipped by their bounds. A
+// layer shown less than opaque is drawn whole on a second canvas and laid on at its opacity, so paper and ink fade
+// together; a layer's shift (its paper dragged by edit paper) moves its whole drawing without resending it.
 
 import { decode } from './scene.js';
 import { DESK, Grounds } from './ground.js';
@@ -11,6 +13,8 @@ export class Painter {
   constructor(canvas) {
     this.canvas = canvas;
     this.g = canvas.getContext('2d', { desynchronized: true });
+    this.off = document.createElement('canvas'); // a layer below full opacity
+    this.og = this.off.getContext('2d');
     this.grounds = new Grounds(this.g);
     this.items = new Map(); // handle -> { sheet, ox, oy, parts, box }
     this.orders = new Map(); // sheet -> [handle]
@@ -28,6 +32,8 @@ export class Painter {
     this.dpr = window.devicePixelRatio || 1;
     this.canvas.width = Math.round(r.width * this.dpr);
     this.canvas.height = Math.round(r.height * this.dpr);
+    this.off.width = this.canvas.width;
+    this.off.height = this.canvas.height;
     this.dirty = true;
     return { width: r.width, height: r.height };
   }
@@ -95,27 +101,47 @@ export class Painter {
     const see = this.visible();
     const px = 1 / Math.hypot(this.m[0], this.m[1]); // one CSS px in sheet units
     for (const layer of this.layers) {
-      this.grounds.under(layer, this.m, this.dpr, canvas.width, canvas.height);
-      const hidden = this.draft && this.draft.sheet === layer.sheet ? this.draft.hidden : null;
-      for (const h of this.orders.get(layer.sheet) || []) {
-        if (hidden && hidden.has(h)) continue;
-        const it = this.items.get(h);
-        if (!it) continue;
-        const { box, ox, oy } = it;
-        if (ox + box[2] < see[0] || ox + box[0] > see[2] || oy + box[3] < see[1] || oy + box[1] > see[3]) continue;
-        this.paint(it, px);
+      const faded = layer.opacity < 1;
+      const lg = faded ? this.og : g;
+      if (faded) {
+        lg.setTransform(1, 0, 0, 1, 0, 0);
+        lg.clearRect(0, 0, canvas.width, canvas.height);
       }
-      if (layer.over.length) this.paint({ ox: layer.ox, oy: layer.oy, parts: layer.over }, px);
-      if (this.draft && this.draft.sheet === layer.sheet) this.paint(this.draft, px);
+      this.layer(lg, layer, see, px);
+      if (faded) {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalAlpha = layer.opacity;
+        g.drawImage(this.off, 0, 0);
+        g.globalAlpha = 1;
+      }
     }
     this.instruments.frame(this.m, this.dpr);
   }
 
-  paint({ ox, oy, parts }, px) {
+  /** One layer on `g`: its paper, its items, the tape over them and the draft, moved by the layer's shift. */
+  layer(g, layer, see, px) {
+    const [sx, sy] = layer.shift;
     const [a, b, c, d, e, f] = this.m;
+    const m = sx || sy ? [a, b, c, d, e + a * sx + c * sy, f + b * sx + d * sy] : this.m;
+    const box = sx || sy ? [see[0] - sx, see[1] - sy, see[2] - sx, see[3] - sy] : see;
+    this.grounds.under(g, layer, m, this.dpr, this.canvas.width, this.canvas.height);
+    const hidden = this.draft && this.draft.sheet === layer.sheet ? this.draft.hidden : null;
+    for (const h of this.orders.get(layer.sheet) || []) {
+      if (hidden && hidden.has(h)) continue;
+      const it = this.items.get(h);
+      if (!it) continue;
+      const { box: b0, ox, oy } = it;
+      if (ox + b0[2] < box[0] || ox + b0[0] > box[2] || oy + b0[3] < box[1] || oy + b0[1] > box[3]) continue;
+      this.paint(g, m, it, px);
+    }
+    if (layer.over.length) this.paint(g, m, { ox: layer.ox, oy: layer.oy, parts: layer.over }, px);
+    if (this.draft && this.draft.sheet === layer.sheet) this.paint(g, m, this.draft, px);
+  }
+
+  paint(g, [a, b, c, d, e, f], { ox, oy, parts }, px) {
     const k = this.dpr;
     // The origin is added in f64 here; the paths hold small f32 offsets.
-    this.g.setTransform(k * a, k * b, k * c, k * d, k * (a * ox + c * oy + e), k * (b * ox + d * oy + f));
-    draw(this.g, parts, px);
+    g.setTransform(k * a, k * b, k * c, k * d, k * (a * ox + c * oy + e), k * (b * ox + d * oy + f));
+    draw(g, parts, px);
   }
 }
