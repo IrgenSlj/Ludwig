@@ -114,6 +114,13 @@ DRAWN = {
         f'<path d="M10 9 L10 21.5 L13.2 18.6 L15.4 22.8 L17.6 21.7 L15.4 17.5 L19.6 17.2 Z"{ACT} fill="currentColor"/>',
         OLIVE,
     ),
+    # Match properties: a pipette, the drop it took at its tip (H6).
+    "match": (
+        '<path d="M14 6.4 17.2 3.2C18.3 2.1 20 2.1 21 3.2 22 4.2 22 5.9 20.9 7L17.6 10.2Z" fill="currentColor"/>'
+        '<path d="M12.4 4.8 19.2 11.6M15.4 8.4 6.6 17.2C5.8 18 5.4 18.8 5.4 19.6"/>'
+        f'<path d="M3.6 21.4C3.6 20.6 4.1 19.9 4.6 19.2 5.1 19.9 5.6 20.6 5.6 21.4 5.6 22 5.1 22.4 4.6 22.4 4.1 22.4 3.6 22 3.6 21.4Z" fill="currentColor"{ACT}/>',
+        OLIVE,
+    ),
     # Notes: a lettered T, a sticky note with its corner turned.
     "text": ('<path d="M5 7.5V4h14v3.5M12 4v16.5M8.5 20.5h7"/>' f'<path d="M18 14v7"{ACT}/>', OCHRE),
     "sticky": (
@@ -240,7 +247,7 @@ SHARED = {
 }
 
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
-TOOLS = ["free", "line", "pan", "select", "pencil", "pen", "ink", "brush", "marker"]
+TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker"]
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "text", "sticky", "measure"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "compass"]
 

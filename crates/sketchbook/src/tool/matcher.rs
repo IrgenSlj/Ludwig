@@ -1,0 +1,119 @@
+//! Match properties (H6): a tap on an item takes its style, and each tap on another item gives it that style, one
+//! edit each. The pen goes over whole, except that a size goes over only between notes or between marks (a note's
+//! size is its lettering), and only a hatch keeps an outline; a hatch given to a hatch takes its pattern too. A tap
+//! on empty paper or on the item it took from, or Escape, lets the style go, and the next tap takes again. The item
+//! it took from is outlined while it holds the style.
+
+use super::{Cx, Draft, Event, Outcome, Tool, under};
+use crate::Point2;
+use crate::edit::Edit;
+use crate::hatch::Pattern;
+use crate::model::{Body, Item, ItemId};
+use crate::paint::{Geom, Part, SELECT};
+use crate::pen::Pen;
+
+/// How far past an item's ink a tap still takes it, screen px.
+const REACH_PX: f64 = 6.0;
+
+/// The style taken, and the item it came from.
+#[derive(Clone, Debug, PartialEq)]
+struct Taken {
+    from: ItemId,
+    pen: Pen,
+    pattern: Option<Pattern>,
+    note: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Matcher {
+    taken: Option<Taken>,
+}
+
+impl Matcher {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The item the style came from, outlined.
+    fn draft(&self, cx: &mut Cx) -> Draft {
+        let mut draft = Draft::default();
+        let Some(t) = &self.taken else { return draft };
+        let Some(item) = cx.book.sheet(cx.sheet).and_then(|s| s.item(&t.from)).filter(|i| !i.meta.deleted) else {
+            return draft;
+        };
+        if let Some(b) = cx.cache.get(cx.sheet, item).bounds {
+            draft.parts.push(Part { geom: Geom::Frame(b.ring()), colour: SELECT });
+        }
+        draft
+    }
+
+    /// A tap at `p`: takes the style of the topmost item there, or gives it the style taken.
+    fn tap(&mut self, p: Point2, cx: &mut Cx) -> Vec<Edit> {
+        let top = under(cx, p, REACH_PX * cx.units_per_px).into_iter().next();
+        let book = cx.book;
+        match (top.and_then(|id| book.sheet(cx.sheet)?.item(&id)), &self.taken) {
+            (Some(item), Some(t)) if t.from.0 != item.meta.id => return give(t, item, cx),
+            (Some(item), None) => self.taken = Some(take(item)),
+            _ => self.taken = None,
+        }
+        Vec::new()
+    }
+}
+
+fn take(item: &Item) -> Taken {
+    let from = ItemId(item.meta.id.clone());
+    let pattern = match &item.body {
+        Body::Hatch(h) => Some(h.pattern),
+        _ => None,
+    };
+    Taken { from, pen: item.pen(), pattern, note: matches!(item.body, Body::Note(_)) }
+}
+
+/// The edits that give `item` the style taken; none where it has it already.
+fn give(t: &Taken, item: &Item, cx: &Cx) -> Vec<Edit> {
+    let id = ItemId(item.meta.id.clone());
+    let mut pen = t.pen;
+    if t.note != matches!(item.body, Body::Note(_)) {
+        pen.size = item.size;
+    }
+    let pen = item.body.keeps(pen);
+    let mut edits = Vec::new();
+    if pen != item.pen() {
+        edits.push(Edit::Restyle { sheet: cx.sheet.clone(), id: id.clone(), pen });
+    }
+    if let (Body::Hatch(h), Some(pattern)) = (&item.body, t.pattern)
+        && h.pattern != pattern
+    {
+        edits.push(Edit::Repattern { sheet: cx.sheet.clone(), id, pattern });
+    }
+    edits
+}
+
+impl Tool for Matcher {
+    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        match *ev {
+            Event::End { p, tap: Some(_) } => {
+                let edits = self.tap(p.at, cx);
+                Outcome { edits, ..Outcome::draft(self.draft(cx)) }
+            }
+            _ => Outcome::default(),
+        }
+    }
+
+    fn abort(&mut self) -> Outcome {
+        self.taken = None;
+        Outcome::clear()
+    }
+
+    fn busy(&self) -> bool {
+        self.taken.is_some()
+    }
+
+    fn latching(&self) -> bool {
+        false
+    }
+
+    fn aided(&self) -> bool {
+        false
+    }
+}

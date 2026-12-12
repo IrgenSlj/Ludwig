@@ -14,8 +14,8 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 
 | Kind | Starts | Enter | Esc | A new command | Example |
 |---|---|---|---|---|---|
-| operator | runs once; may ask for points | finishes; one undo step | cancels; the document stays byte-identical | finishes it, then starts | extrude, offset, match properties |
-| tool | stays in hand across gestures | keeps what is in progress | drops what is in progress; with nothing in progress, puts the tool down | keeps what is in progress, then switches | pencil, select, line |
+| operator | runs once; may ask for points | finishes; one undo step | cancels; the document stays byte-identical | finishes it, then starts | extrude, offset |
+| tool | stays in hand across gestures | keeps what is in progress | drops what is in progress; with nothing in progress, puts the tool down | keeps what is in progress, then switches | pencil, select, line, match properties |
 | aid | lays an instrument; it outlives the command | keeps it on the desk, back to the tool in hand | removes it if its own command is current | leaves it on the desk | scale rule, set square, protractor |
 | instant | done at once | — | — | — | undo, zoom fit, delete, save |
 
@@ -50,7 +50,7 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 | export | ✓ | ✓ | |
 | edit paper | ✓ | ✓ | a sheet's paper by hand (F13): a corner or an edge resizes it, a drag inside moves it, a page with its drawing; from the sheet's settings, not on the rail; Ludwig's sheets with plot (O4) |
 | print | ✓ | ✓ | new (W3); pages at true scale |
-| match properties | ✓ | ✓ | new (H6) |
+| match properties | ✓ | ✓ | built in the pad (H6): a tap takes an item's style, each tap on another gives it as one undo step; a hatch gives a hatch its pattern; a tap on empty paper or on the source, or Esc, lets it go |
 | text | ✓ | ✓ | annotation in Ludwig (produce) |
 | calibrate screen | ✓ | ✓ | true size on screen |
 | ask (chat) | ✓ | ✓ | new (W4); the agent uses this table |

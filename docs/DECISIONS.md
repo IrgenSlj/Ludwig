@@ -99,6 +99,19 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ## Accepted
 
+### Match properties is a tool that gives a style mark by mark (H6, 2026-12-12)
+
+A tap on an item takes its pen (and a hatch's pattern); each later tap on another item gives it, as one undo step
+(`Edit::Restyle`, and `Edit::Repattern` for a hatch's pattern). The size goes over only between two notes or two
+marks, since a note's size is its lettering; `Body::keeps` drops the outline from anything but a hatch. A tap on
+empty paper, on the item it took from, or Esc lets the style go. It is a tool, not an operator: it stays in hand
+for as many taps as needed, so the lifecycle table lists it with the tools. It leaves the pen in hand alone.
+
+- **Rejected:** taking the style into the pen in hand as well (an eyedropper); asked of the owner.
+- **Size:** an `expect` on a result whose error holds text linked string escaping and its Unicode tables into the
+  pad (about 5 KB gzip); the first sheet's commit now asserts instead, and `tools/pad-check.mjs` fails when the
+  module links them.
+
 ### A hatch has an outline; pen changes are one type; the drawing values' keys follow common design editors (H10, A15, A9, 2026-12-12)
 
 The pen carries `pen::Outline`, none or a colour (`"medium"`, `"#rrggbb"`), written only when set. Only a hatch keeps

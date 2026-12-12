@@ -243,6 +243,17 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
             let order = top(live_sheet(book, &sheet)?)?;
             item_change(sheet, item, &|i| i.meta.order = order.clone())
         }
+        Edit::Repattern { sheet, id, pattern } => {
+            let item = live_item(book, &sheet, &id)?;
+            if !matches!(item.body, Body::Hatch(_)) {
+                return Err(EditError::Invalid("only a hatch has a pattern"));
+            }
+            item_change(sheet, item, &|i| {
+                if let Body::Hatch(h) = &mut i.body {
+                    h.pattern = pattern;
+                }
+            })
+        }
         Edit::Retext { sheet, id, text, extent } => {
             let item = live_item(book, &sheet, &id)?;
             let Body::Note(mut note) = item.body.clone() else {

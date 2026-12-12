@@ -180,7 +180,9 @@ impl Pad {
             anchor: Anchor::PAGE,
         };
         let stamp = pad.stamp();
-        edit::commit(&mut pad.book, &mut pad.history, vec![first], stamp).expect("a new book takes its first sheet");
+        // Not `expect`: its message would link the edit error's Debug, and with it string escaping, into the pad.
+        let made = edit::commit(&mut pad.book, &mut pad.history, vec![first], stamp);
+        assert!(made.is_ok(), "a new book takes its first sheet");
         pad.history = History::default();
         pad.scene.sync(&pad.book, &mut pad.cache);
         pad

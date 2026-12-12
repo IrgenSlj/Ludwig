@@ -171,6 +171,9 @@ check(pad.book() === looked, 'instruments leave the book as it was');
 const gzip = gzipSync(bytes, { level: 9 }).length;
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);
 check(gzip <= BUDGET.gzipBytes, `wasm gzip ${gzip} B`);
+// Debug formatting of a string (an `expect` on an error that holds text, a `{:?}`) links the Unicode escape tables:
+// about 5 KB gzip. Their panic path is the marker.
+check(!bytes.includes('unicode/printable.rs'), 'the module links string escaping');
 
 const report = {
   wasm: { raw: bytes.length, gzip },

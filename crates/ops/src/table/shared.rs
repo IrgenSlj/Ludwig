@@ -37,7 +37,7 @@ pub static DIMENSION: C = C::new("dimension", "Dimension", F::Document, T::Draw,
     .needs(Needs::WRITE);
 pub static MATCH: C = C::new("match", "Match properties", F::Change, T::Change, L::Tool)
     .alias("MA")
-    .pad(Planned)
+    .pad(Built)
     .ludwig(Planned)
     .needs(Needs::WRITE);
 pub static DELETE: C = C::new("delete", "Delete", F::Change, T::Change, L::Instant)

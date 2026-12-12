@@ -8,6 +8,7 @@
 mod change;
 
 use crate::Vec2;
+use crate::hatch::Pattern;
 use crate::json::{self, ToJson};
 use crate::model::{Anchor, Body, Book, Edge, Item, ItemId, Meta, Place, Rect, Sheet, SheetHead, SheetId, SheetKind};
 use crate::order::{OrderError, OrderKey};
@@ -103,6 +104,12 @@ pub enum Edit {
     Raise {
         sheet: SheetId,
         id: ItemId,
+    },
+    /// Lay a hatch with another pattern.
+    Repattern {
+        sheet: SheetId,
+        id: ItemId,
+        pattern: Pattern,
     },
     /// Change a note's text and the box it takes.
     Retext {

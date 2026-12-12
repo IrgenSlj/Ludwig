@@ -26,6 +26,11 @@ impl Bounds {
             max: Point2::new(b.max.x.max(p.x), b.max.y.max(p.y)),
         }))
     }
+    /// The corners, counter-clockwise from the lowest.
+    pub fn ring(self) -> Vec<Point2> {
+        vec![self.min, Point2::new(self.max.x, self.min.y), self.max, Point2::new(self.min.x, self.max.y)]
+    }
+
     pub fn grow(self, d: f64) -> Bounds {
         Bounds { min: self.min - Vec2::new(d, d), max: self.max + Vec2::new(d, d) }
     }
@@ -193,8 +198,7 @@ impl Window {
 
     /// The corners, counter-clockwise from the lowest.
     pub fn ring(&self) -> Vec<Point2> {
-        let Bounds { min, max } = self.bounds();
-        vec![min, Point2::new(max.x, min.y), max, Point2::new(min.x, max.y)]
+        self.bounds().ring()
     }
 
     /// The live items of `sheet` it takes, in paint order.

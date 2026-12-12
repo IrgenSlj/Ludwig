@@ -10,8 +10,8 @@
 //! aid, not a tool: picking it lays the instrument on the desk, and the tool in hand stays.
 
 use super::{
-    CIRCLE_PX, Compass, Erase, Eraser, Framer, Freehand, Hand, Hatcher, Measure, Polyline, Select, Style, Tool, Writer,
-    em_px,
+    CIRCLE_PX, Compass, Erase, Eraser, Framer, Freehand, Hand, Hatcher, Matcher, Measure, Polyline, Select, Style,
+    Tool, Writer, em_px,
 };
 use crate::instrument;
 use crate::json::names;
@@ -105,6 +105,8 @@ names!(Control {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Select,
+    /// Match properties: takes one item's style and gives it to others (H6).
+    Match,
     Hand,
     Freehand,
     Polyline,
@@ -124,7 +126,7 @@ impl Kind {
     /// The style controls this kind reads, in the order they are shown.
     pub fn controls(self) -> &'static [Control] {
         match self {
-            Kind::Select | Kind::Hand | Kind::Measure | Kind::Paper | Kind::Desk(_) => &[],
+            Kind::Select | Kind::Match | Kind::Hand | Kind::Measure | Kind::Paper | Kind::Desk(_) => &[],
             Kind::Erase(Erase::Circle) => &[Control::Radius],
             Kind::Erase(_) => &[],
             Kind::Freehand | Kind::Polyline | Kind::Compass => {
@@ -188,6 +190,7 @@ impl Entry {
     pub fn make(&self) -> Option<Box<dyn Tool>> {
         Some(match self.kind {
             Kind::Select => Box::new(Select::new()),
+            Kind::Match => Box::new(Matcher::new()),
             Kind::Hand => Box::new(Hand::new()),
             Kind::Freehand => Box::new(Freehand::new()),
             Kind::Polyline => Box::new(Polyline::new()),
@@ -229,11 +232,12 @@ const fn lay(cmd: &'static CommandSpec, k: instrument::Kind) -> Entry {
 }
 
 /// Every entry, grouped, in display order.
-pub static ENTRIES: [Entry; 24] = [
+pub static ENTRIES: [Entry; 25] = [
     tool(&p::FREE, Group::Sketch, Kind::Freehand),
     tool(&s::LINE, Group::Sketch, Kind::Polyline),
     tool(&s::PAN, Group::Sketch, Kind::Hand),
     tool(&s::SELECT, Group::Sketch, Kind::Select),
+    tool(&s::MATCH, Group::Sketch, Kind::Match),
     medium(&p::PENCIL, Medium::Pencil),
     medium(&p::PEN, Medium::Pen),
     medium(&p::INK, Medium::TechnicalPen),
@@ -268,7 +272,7 @@ pub fn of_aid(cmd: &CommandSpec) -> Option<&'static Entry> {
 
 /// The entry a pad starts with.
 pub fn first() -> &'static Entry {
-    &ENTRIES[4]
+    find(p::PENCIL.id).unwrap_or(&ENTRIES[0])
 }
 
 #[cfg(test)]

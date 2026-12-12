@@ -86,8 +86,7 @@ impl Select {
                 }
             }
             if let Some(b) = derived.bounds {
-                let (lo, hi) = (b.min + d, b.max + d);
-                let ring = vec![lo, Point2::new(hi.x, lo.y), hi, Point2::new(lo.x, hi.y)];
+                let ring = hit::Bounds { min: b.min + d, max: b.max + d }.ring();
                 draft.parts.push(Part { geom: Geom::Frame(ring), colour: SELECT });
             }
         }
