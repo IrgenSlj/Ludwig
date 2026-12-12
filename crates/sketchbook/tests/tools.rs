@@ -199,7 +199,7 @@ fn spans(r: &Rig) -> Vec<(f64, f64)> {
 }
 
 #[test]
-fn the_window_eraser_takes_whole_items_by_the_way_it_was_dragged() {
+fn the_window_eraser_never_takes_ink_outside_the_window() {
     let mut r = Rig::new();
     r.drag((100.0, 300.0), (500.0, 300.0));
     r.cmd(r#"{"do":"pick","tool":"line"}"#);
@@ -213,8 +213,13 @@ fn the_window_eraser_takes_whole_items_by_the_way_it_was_dragged() {
     assert_eq!(spans(&r), before[..1], "dragged right: the square inside goes, the stroke across stays whole");
     r.cmd(r#"{"do":"undo"}"#);
     assert_eq!(spans(&r), before, "one gesture, one undo step");
+    // Dragged left: the ink inside goes, the stroke across is cut at the window's edge and both ends stay.
     r.drag((350.0, 250.0), (250.0, 450.0));
-    assert!(live(&r).is_empty(), "dragged left: whatever it touches goes");
+    let after = spans(&r);
+    assert_eq!(after.len(), 2, "{after:?}");
+    assert_eq!((after[0].0, after[1].1), (before[0].0, before[0].1), "the ends outside are kept");
+    let (gap, whole) = (after[1].0 - after[0].1, before[0].1 - before[0].0);
+    assert!(gap > 0.2 * whole && gap < 0.3 * whole, "a gap the window's width, a quarter of the stroke: {after:?}");
 }
 
 #[test]

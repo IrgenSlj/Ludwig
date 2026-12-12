@@ -72,7 +72,7 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 **Pad only:**
 - free line (freehand);
 - media: pencil, pen, technical pen, brush, marker, watercolour, with one key per medium and the colour as a value;
-- eraser, in three ways as one command's variants: whole items, a circle swept along the pointer, a window (dragged right it takes what is inside, left what it touches);
+- eraser, in three ways as one command's variants: whole items, a circle swept along the pointer, a window (dragged right it takes the items wholly inside; left, the ink inside, cut at its edge: no way erases outside what it marks);
 - instruments: scale rule, set squares, drafting head, protractor, shape template;
 - notes: sticky note, paper tape;
 - the pen latch (lift);

@@ -136,8 +136,9 @@ async function main() {
   // Keys come from the command table (`chrome.keys`); the page runs only the commands that need its files.
   const local = { save: () => chrome.file.download(), open: () => chrome.file.pick() };
   window.addEventListener('keydown', (e) => {
-    if (e.target.closest('input, textarea')) return;
-    const onSheet = !e.target.closest('button, label, select');
+    const at = e.target instanceof Element ? e.target : document.body; // a key sent to the window has no element
+    if (at.closest('input, textarea')) return;
+    const onSheet = !at.closest('button, label, select');
     const k = chord(e);
     const bound = keys.find((b) => b.chord === k && (onSheet || !b.canvas));
     if (bound) local[bound.id] ? local[bound.id]() : send({ do: 'run', id: bound.id });

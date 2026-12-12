@@ -1,13 +1,13 @@
 //! What the pad hands you next time: the tool last picked in each group, the style, how a latched pen lifts, the
-//! screen's calibration, the paper last given to each kind of sheet, the scale last drawn at, and the desk as it
-//! was left. The chrome carries the record; a client keeps it between visits and passes it back at start. The pad
+//! screen's calibration, the paper last given to each kind of sheet, the scale last drawn at, the desk as it was
+//! left, and the sheet last worked on. The chrome carries the record; a client keeps it between visits and passes it back at start. The pad
 //! never reads storage itself, and a stored record from another version is taken for what in it is still valid.
 
 use super::Pad;
 use crate::edit::Edit;
 use crate::instrument::{Desk, DeskRecord};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
-use crate::model::{Anchor, DEFAULT_VEIL, Edge, MAX_VEIL, SheetKind};
+use crate::model::{Anchor, DEFAULT_VEIL, Edge, MAX_VEIL, SheetId, SheetKind};
 use crate::paper::{Format, Stock};
 use crate::taps::LiftOn;
 use crate::tool::Style;
@@ -33,6 +33,8 @@ pub struct Prefs {
     pub scale: Option<f64>,
     /// The instruments, out on the desk or put away where they lay.
     pub desk: Vec<DeskRecord>,
+    /// The sheet last worked on, taken back if the book still has it live.
+    pub sheet: Option<String>,
 }
 
 /// How a new sheet of one kind is cut: its stock, its size (`None`: endless) and edge, and its veil.
@@ -85,6 +87,7 @@ impl Default for Prefs {
             trace: Blank::for_kind(SheetKind::Trace),
             scale: None,
             desk: Vec::new(),
+            sheet: None,
         }
     }
 }
@@ -117,6 +120,7 @@ impl Pad {
             trace: self.blanks[1].clone(),
             scale: self.anchor().world_per_unit(),
             desk: self.instruments.desk.records(),
+            sheet: Some(self.sheet.0.clone()),
         }
     }
 
@@ -136,6 +140,9 @@ impl Pad {
             self.px_per_mm = p.px_per_mm;
         }
         self.blanks = [p.paper.valid(SheetKind::Paper), p.trace.valid(SheetKind::Trace)];
+        if let Some(id) = p.sheet.map(SheetId) {
+            self.work_on(id);
+        }
         self.instruments.desk = Desk::from_records(&p.desk);
         let desk = &self.instruments.desk;
         self.life.restore(catalogue::ENTRIES.iter().filter(|e| e.aid().is_some_and(|k| desk.has(k))).map(|e| e.cmd));
@@ -181,7 +188,8 @@ impl ToJson for Prefs {
             .field("paper", &self.paper)
             .field("trace", &self.trace)
             .field("scale", &self.scale)
-            .field("desk", &self.desk);
+            .field("desk", &self.desk)
+            .field("sheet", &self.sheet);
     }
 }
 
@@ -199,6 +207,7 @@ impl FromJson for Prefs {
             trace: f.or("trace", d.trace)?,
             scale: f.or("scale", d.scale)?,
             desk: f.or("desk", d.desk)?,
+            sheet: f.or("sheet", d.sheet)?,
         })
     }
 }

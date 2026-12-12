@@ -118,6 +118,8 @@ pub struct Pad {
     mods: Mods,
     gestures: Vec<Gesture>,
     notice: Option<Notice>,
+    /// Why the last press, and the contact and tap series it began, are kept from the tool.
+    barred: Option<String>,
     /// The tool's status as the chrome last showed it.
     status: Status,
     changed: Effects,
@@ -153,6 +155,7 @@ impl Pad {
             mods: Mods::default(),
             gestures: Vec::new(),
             notice: None,
+            barred: None,
             status: Status::default(),
             changed: Effects::default(),
         };
@@ -279,11 +282,16 @@ impl Pad {
             let Some(ev) = self.event_of(g) else { continue };
             self.guide_event(ev, &mut events);
             for ev in events.drain(..) {
-                if let Some(why) = self.blocked() {
-                    if matches!(ev, Event::Begin { .. }) {
+                // A contact, and the tap series it opens, is let through or kept off whole, as its press began.
+                // Hover passes: a tool latches only through a press it was given.
+                if let Event::Begin { p, .. } = ev {
+                    self.barred = self.barred_at(p.at);
+                    if let Some(why) = self.barred.clone() {
                         self.refuse(why);
                     }
-                } else {
+                }
+                let kept_off = self.barred.is_some() && !matches!(ev, Event::Hover { .. });
+                if !kept_off && self.blocked().is_none() {
                     let out = self.run(Some(&ev));
                     self.apply(out);
                 }

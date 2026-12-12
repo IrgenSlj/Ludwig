@@ -1,10 +1,12 @@
 //! The sheet stack as the notebook shows it: rename, show or hide, lock, veil, reorder, delete. Each is one undo
-//! step through the same commit as drawing.
+//! step through the same commit as drawing. Also the sheet the pad works on, and what keeps a tool off it: a pad
+//! never draws where the drawing would not show.
 
 use super::Pad;
 use super::command::PadError;
+use crate::Point2;
 use crate::edit::Edit;
-use crate::model::{Sheet, SheetId};
+use crate::model::{Sheet, SheetHead, SheetId, SheetKind};
 
 impl Pad {
     pub(super) fn live_sheet(&self, id: &str) -> Result<&Sheet, PadError> {
@@ -78,6 +80,43 @@ impl Pad {
             self.sheet = live[if i > 0 { i - 1 } else { 1 }].clone();
         }
         Ok(())
+    }
+
+    /// Works on `id` if the book has it live; else on [`Self::top`]. The one rule for the sheet a pad works on
+    /// after a load, an undo or a stored record.
+    pub(super) fn work_on(&mut self, id: SheetId) {
+        let id = if self.book.sheet(&id).is_some_and(|s| !s.head.meta.deleted) { Some(id) } else { self.top() };
+        if let Some(id) = id.filter(|id| *id != self.sheet) {
+            self.sheet = id;
+            self.changed.chrome = true;
+        }
+    }
+
+    /// The topmost live sheet that shows, or the topmost live one if none shows.
+    pub(super) fn top(&self) -> Option<SheetId> {
+        let live = || self.book.sheets.iter().rev().filter(|s| !s.head.meta.deleted);
+        live().find(|s| !s.head.hidden).or_else(|| live().next()).map(|s| s.id())
+    }
+
+    /// The paper that hides the point `p` of the active sheet, if any: a shown paper sheet above it whose page
+    /// holds `p` (an endless one holds every point). Every sheet is drawn in the one view, so `p` is the same
+    /// point on each.
+    fn cover(&self, p: Point2) -> Option<&SheetHead> {
+        let at = self.book.sheets.iter().position(|s| s.id() == self.sheet)?;
+        self.book.sheets[at + 1..]
+            .iter()
+            .map(|s| &s.head)
+            .filter(|h| !h.meta.deleted && !h.hidden && h.kind == SheetKind::Paper)
+            .find(|h| h.rect.is_none_or(|r| (r.min.x..=r.max.x).contains(&p.x) && (r.min.y..=r.max.y).contains(&p.y)))
+    }
+
+    /// Why the active tool may not begin at `p`: [`Self::blocked`], or a paper above that would hide the drawing.
+    pub(super) fn barred_at(&self, p: Point2) -> Option<String> {
+        self.blocked().or_else(|| {
+            let cover = self.cover(p).filter(|_| self.entry.cmd.needs.writable)?;
+            let name = &self.book.sheet(&self.sheet)?.head.name;
+            Some(format!("{name} is under {}", cover.name))
+        })
     }
 
     /// Why the active tool may not draw on the active sheet now, if it may not.

@@ -245,7 +245,7 @@ criteria live here; machine-specific measurements stay in the ignored
 - **Rejected:** a slider with free values (no stops to come back to); a size in absolute mm (a marker and a pen
   would lose their own widths); labels for every stop (only the current one is read).
 
-### The eraser has three ways, the circle cuts at its edge; entries differ in kind, not value (B18, E4, H5, 2026-12-12)
+### The eraser has three ways and never takes ink outside what it marks; entries differ in kind, not value (B18, E4, H5, 2026-12-12)
 
 - **Status:** accepted (owner, 2026-12-12). Built in `tool/eraser.rs` and `cut.rs`.
 - **Decision:** the Pad's erase group holds three entries on the one `eraser` command, as `Erase::{Item, Circle,
@@ -253,9 +253,10 @@ criteria live here; machine-specific measurements stay in the ignored
   - item takes each item the pointer touches, whole;
   - circle takes what a circle swept along the pointer covers. Its radius is a style value (`Style.radius`), set
     as a nib's size is (C3), on a 24 px circle;
-  - window takes the items a rectangle dragged on the paper takes, whole, by the window rule below (A12). It
-    does not latch: a window is always dragged.
-  - The circle cuts strokes and lines at its edge. Each piece becomes a new item with the original's pen and
+  - window erases what a rectangle dragged on the paper holds (A12, R6): dragged left, the ink inside it, cut at
+    its edge; dragged right, the items wholly inside it. It does not latch: a window is always dragged.
+  - No way removes ink outside the area its gesture marked.
+  - The circle and the leftward window cut strokes and lines at their edge. Each piece becomes a new item with the original's pen and
     place, and a piece shorter than 1.5 px is dropped. Fills and notes are never cut: they go only when the
     circle holds them whole. One gesture is one edit set, so one undo restores it.
   - `cut` finds a segment's inside span from its deepest point in the convex region (golden section), then
@@ -285,13 +286,31 @@ criteria live here; machine-specific measurements stay in the ignored
     the rule shows before the release.
   - In select, a plain window replaces the selection; Shift draws a freehand loop that takes what it touches and
     adds it. A window smaller than the tap slop is a tap.
-  - The window eraser takes whole items by the same rule and no longer cuts at the window's edge. Cutting stays
-    with the circle, which is the eraser that follows a path.
+  - The window eraser keeps the eraser's own rule, that nothing outside the window is erased (R6): dragged right
+    it takes the items wholly inside, as select would; dragged left it takes the ink inside and cuts what crosses
+    the edge. The first build took whole items dragged left too, and a leftward window across long strokes then
+    erased them entire, outside the window as well: the owner's fault report of 2026-12-12.
 - **Why:** the convention most drafters know from desktop drawing programs, and one rule across tools: a window
   never means one thing in select and another in erase.
-- **Rejected:** a freehand loop by default (the owner found it strange for a drafting tool); a window that cuts
-  at its edge (it disagrees with select's window over the same drag; a cut along a straight edge is a trim,
-  a separate tool if it is wanted).
+- **Rejected:** a freehand loop by default (the owner found it strange for a drafting tool); a leftward eraser
+  window that takes whole items (it erases ink the window never covered).
+
+### A pad draws only where the drawing shows (F9, 2026-12-12)
+
+- **Status:** accepted (fault report, owner, 2026-12-12: nothing drew). Built in `pad/sheets.rs` (`work_on`,
+  `top`, `barred_at`), `pad/command.rs` (load, undo) and `pad/prefs.rs` (`sheet`).
+- **Fault:** a load made the bottom sheet the one worked on. With paper sheets above it, every stroke and every
+  erase after a reload went onto a sheet nothing of which showed.
+- **Decision:**
+  - After a load, and after an undo or redo that takes the sheet away, the pad works on the topmost live sheet
+    that shows (the topmost live one if none shows). One function holds the rule.
+  - The stored record (prefs) keeps the sheet last worked on and takes it back if the book still has it live.
+  - A press of a writing tool where a shown paper sheet above the one worked on would hide the drawing is
+    refused with a notice naming both sheets ("Sheet 1 is under Sheet 2"). An endless paper hides every point, a
+    sized one its page; trace sheets veil and never hide. All sheets are drawn in the one view, so the press
+    point is the same point on each. The press decides for its whole contact and the tap series it opens.
+- **Rejected:** moving to the covering sheet on its own (the sheet changes under the hand); dimming the sheets
+  above while a lower one is worked on (the drawing as it will look is the one the pad shows).
 
 ### A symbol is drawn once and rendered hand or plain (L11, 2026-12-12)
 

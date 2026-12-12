@@ -233,7 +233,6 @@ impl Pad {
         Ok(())
     }
 
-    /// If an undo or redo took the active sheet away, the topmost live sheet becomes active.
     /// Undo, or redo: keeps what the tool has in progress first. Not inlined: the command table runs it too.
     #[inline(never)]
     pub(super) fn undo(&mut self, back: bool) {
@@ -246,18 +245,9 @@ impl Pad {
         };
         if done {
             self.scene.sync(&self.book, &mut self.cache);
-            self.keep_active();
+            self.work_on(self.sheet.clone());
         }
         self.changed.chrome = true;
-    }
-
-    fn keep_active(&mut self) {
-        if self.book.sheet(&self.sheet).is_some_and(|s| !s.head.meta.deleted) {
-            return;
-        }
-        if let Some(s) = self.book.sheets.iter().rev().find(|s| !s.head.meta.deleted) {
-            self.sheet = s.id();
-        }
     }
 
     /// A group's last used entry, or its first.
@@ -272,8 +262,8 @@ impl Pad {
         self.history = Default::default();
         self.cache = Default::default();
         self.scene.reset();
-        match self.book.sheets.iter().find(|s| !s.head.meta.deleted) {
-            Some(s) => self.sheet = s.id(),
+        match self.top() {
+            Some(top) => self.sheet = top,
             None => {
                 self.sheet = SheetId("sheet-1".into());
                 let add = Edit::AddSheet {

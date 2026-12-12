@@ -117,3 +117,68 @@ fn prefs_hand_the_next_session_what_was_used_last() {
     busy.pad.command(Command::Prefs { prefs: Box::new(prefs) }).unwrap();
     assert_eq!((active(&busy).paper, busy.pad.chrome().tool), (Stock::Matte, "marker"));
 }
+
+fn notice(r: &Rig) -> String {
+    r.pad.chrome().notice.map(|n| n.text).unwrap_or_default()
+}
+
+/// A pad never draws where the drawing would not show: a press on a sheet that a shown paper sheet above it covers
+/// is refused with a notice, and nothing of that contact reaches the sheet.
+#[test]
+fn a_sheet_under_paper_is_not_drawn_on_blind() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Sheet 2"}"#);
+    let top = active(&r).id;
+    r.cmd(r#"{"do":"select","sheet":"sheet-1"}"#);
+    r.drag((100.0, 300.0), (300.0, 300.0));
+    assert_eq!((r.items(), notice(&r)), (0, "Sheet 1 is under Sheet 2".to_owned()));
+    // A trace sheet above lets what is under it show.
+    r.cmd(&format!(r#"{{"do":"sheet_state","sheet":"{top}","hidden":true}}"#));
+    r.drag((100.0, 300.0), (300.0, 300.0));
+    assert_eq!(r.items(), 1, "with the paper above hidden, the stroke shows and is kept");
+    r.cmd(&format!(r#"{{"do":"sheet_state","sheet":"{top}","hidden":false}}"#));
+    r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Trace 1"}"#);
+    r.drag((100.0, 400.0), (300.0, 400.0));
+    assert_eq!(r.items(), 1, "drawn on the trace over the paper");
+    // A sized paper above covers only its page.
+    r.cmd(&format!(r#"{{"do":"look","sheet":"{top}","format":"A4"}}"#));
+    r.cmd(r#"{"do":"select","sheet":"sheet-1"}"#);
+    r.cmd(r#"{"do":"home"}"#);
+    r.cmd(r#"{"do":"zoom","k":0.3}"#);
+    let page = r.pad.book().sheet(&ludwig_sketchbook::model::SheetId(top.clone())).unwrap().head.rect.unwrap();
+    let [a, b, c, d, e, f] = r.pad.view();
+    let px = |x: f64, y: f64| (a * x + c * y + e, b * x + d * y + f);
+    let (mid, off) = (px(page.min.x.midpoint(page.max.x), page.min.y.midpoint(page.max.y)), px(page.max.x, page.max.y));
+    let before = r.items();
+    r.drag(mid, (mid.0 + 5.0, mid.1 + 5.0));
+    assert_eq!(r.items(), before, "on the page above: refused");
+    r.drag((off.0 + 20.0, off.1 + 20.0), (off.0 + 60.0, off.1 + 20.0));
+    assert_eq!(r.items(), before + 1, "beside it: drawn");
+}
+
+/// After a load the pad works on the topmost sheet that shows; a stored record takes it back to the sheet last
+/// worked on if the book still has it.
+#[test]
+fn a_load_works_on_the_top_sheet_and_a_record_on_the_last_one() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Sheet 2"}"#);
+    r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Trace 1"}"#);
+    let trace = active(&r).id;
+    r.cmd(&format!(r#"{{"do":"sheet_state","sheet":"{trace}","hidden":true}}"#));
+    r.cmd(r#"{"do":"select","sheet":"sheet-1"}"#);
+    let prefs = r.pad.chrome().prefs;
+    assert_eq!(prefs.sheet.as_deref(), Some("sheet-1"), "the record keeps the sheet worked on");
+    let book = r.pad.book().to_json();
+
+    let mut next = Rig::new();
+    next.pad.command(Command::Load { book: book.clone() }).unwrap();
+    assert_eq!(active(&next).name, "Sheet 2", "the topmost that shows, not the bottom one");
+    next.pad.command(Command::Prefs { prefs: Box::new(prefs.clone()) }).unwrap();
+    assert_eq!(active(&next).id, "sheet-1", "the record takes it back");
+
+    let mut gone = Rig::new();
+    gone.pad.command(Command::Load { book }).unwrap();
+    let elsewhere = Prefs { sheet: Some("sheet-404".into()), ..prefs };
+    gone.pad.command(Command::Prefs { prefs: Box::new(elsewhere) }).unwrap();
+    assert_eq!(active(&gone).name, "Sheet 2", "a sheet the book lacks is not taken");
+}
