@@ -6,6 +6,7 @@ use std::path::Path;
 const ALLOWED: &[(&str, &[&str])] = &[
     ("kernel", &[]),
     ("sketchbook", &[]),
+    ("material", &[]),
     ("geometry", &[]),
     ("geometry-occt", &["ludwig-geometry"]),
     ("geometry-truck", &["ludwig-geometry"]),

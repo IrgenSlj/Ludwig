@@ -99,6 +99,35 @@ criteria live here; machine-specific measurements stay in the ignored
 - **Would reverse:** fills needing a material's real hatch in a sketch; then
   the sketch would name a material and draw it through the materials crate.
 
+### Materials crate, M1: section hatches as line families (2026-12-12)
+
+- **Decision:** `crates/material` holds drawing materials, starting with
+  section hatches. A pattern is a list of line families (angle, origin, shift
+  along the line, pitch, dash list where 0 is a dot); no families means solid.
+  It reads and writes the common hatch-pattern text format, adding two comment
+  directives that older readers skip: `;%UNITS=MM|INCH` and
+  `;%TYPE=DRAFTING|MODEL`. Drafting patterns are paper millimetres and scale
+  with the drawing; model patterns are fixed in model millimetres.
+- The clip is exact in f64 (even-odd, holes, half-open across each line so a
+  line on an edge runs along it on the material side), anchored to a placement
+  origin so neighbouring regions line up. Directions come from an exact table
+  or a Taylor series, so results match on wasm; a test pins the bits.
+- The catalogue is metric and follows DIN 1356-1 practice (masonry, stone,
+  concrete plain/reinforced/precast/lightweight, plaster, sealant, metal,
+  timber across the grain, wood panels, glass, ground, made ground, sand)
+  with ISO 128 general rules: thin lines, 45° where possible, no two lines
+  closer than 0.7 mm on paper (density clamps), hatch pen 0.35 mm at 1:50 and
+  larger, 0.25 mm below. Pattern names and geometry are our own.
+- Not line families, so deferred to M2: insulation (soft and rigid), timber
+  along the grain, gravel (cells along a path or scattered), the damp-proof
+  layer (a line style). National tables that differ (other EU or market
+  conventions) come as remap profiles onto the same materials, not as new
+  materials.
+- **Rejected:** copying vendor pattern files or descriptions (only their text
+  format is common ground); raster tiles (not exact, not measurable).
+- **Would reverse:** a profile that needs geometry line families cannot express;
+  then M2's cell patterns take it.
+
 ### Kernel numeric model (2026-12-11)
 
 - **Decision:** the own kernel (`crates/kernel`) works in mm, `f64`, inside a

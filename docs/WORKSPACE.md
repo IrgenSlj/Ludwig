@@ -17,13 +17,15 @@ concern, exposes a narrow public API and depends only in the directions below.
 | `crates/qualify` (`ludwig-qualify`) | Typed fixture schema, harness revision state (`part.rs`), the single runner, JSON report. Kernel-neutral | `ludwig-geometry`, `serde`; Truck as a dev-dependency | Built |
 | `crates/preview` (`ludwig-preview`) | Loopback HTTP session endpoint (token and Host checks) and JSON API over one engine `Session`; embeds `apps/web/index.html` | `ludwig-engine`, `ludwig-geometry`, `tiny_http`, `serde` | Built (Preview 0) |
 | `crates/cli` (`ludwig-cli`) | The `ludwig` binary: `qualify`, `serve`, and backend selection (`--features occt`) | every crate above | Built |
+| `crates/material` (`ludwig-material`) | Drawing materials, M1 section hatches: patterns as line families, the hatch-pattern text format with units and space directives, the exact clip to regions with holes (dashes, dots, origin anchoring), the metric section catalogue (DIN 1356-1 practice), densities with the 0.7 mm gap, hatch pens by scale | None. No trig (same bits on wasm), no `unsafe` | Started |
 | `crates/mcp` (`ludwig-mcp`) | Protocol adapter over the engine command path | `ludwig-engine` | Scaffold |
 
 ## Rules
 
 - `kernel` sits below everything and depends on no workspace crate until it
   becomes an adapter. `sketchbook` depends on no workspace crate either: the
-  engine only hands it anchors, and it never edits the model.
+  engine only hands it anchors, and it never edits the model. `material`
+  depends on nothing; drawings and sketches will call it, never the reverse.
 - Dependencies point down: `geometry` → adapters (`geometry-occt`, `geometry-truck`) →
   `qualify`/`engine` → `preview`/`mcp` → `cli`. Only `cli` depends on `qualify`.
   Only adapter crates and backend selection in `cli` name a kernel (tests may

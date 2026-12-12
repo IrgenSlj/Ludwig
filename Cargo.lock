@@ -668,6 +668,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "ludwig-material"
+version = "0.0.0"
+
+[[package]]
 name = "ludwig-mcp"
 version = "0.0.0"
 dependencies = [
