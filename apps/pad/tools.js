@@ -4,7 +4,7 @@
 // turn shows pressed (the pad says which: `current`); a key with an instrument out wears a dot.
 
 import { esc } from './dom.js';
-import { icon } from './icons.js';
+import { keyIcon } from './icons.js';
 import { key, bind } from './keys.js';
 
 export class Tools {
@@ -32,7 +32,7 @@ export class Tools {
       k.title = `${entry.name} · hold for ${g.name.toLowerCase()}`;
       if (k.dataset.shows !== g.last) {
         k.dataset.shows = g.last;
-        k.innerHTML = icon(g.last, 30);
+        k.innerHTML = keyIcon(g.last, true);
       }
       if (this.column.shows(k)) this.mark();
     }
@@ -67,7 +67,7 @@ export class Tools {
           'aria-pressed': String(e.id === s.current),
           onclick: () => this.pick(e.id),
         },
-        `${icon(e.id, 22)}<span class="name">${esc(e.name)}</span>`,
+        `${keyIcon(e.id)}<span class="name">${esc(e.name)}</span>`,
       ),
     );
     this.column.show(this.keys.get(id), items, { focus, label: g.name });

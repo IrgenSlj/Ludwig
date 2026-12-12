@@ -3,7 +3,7 @@
 // beside the active tool, the note field and the toast. Every key sends a command; nothing here decides.
 
 import { esc, railEdge } from './dom.js';
-import { icon } from './icons.js';
+import { keyIcon } from './icons.js';
 import { key, bind, Column } from './keys.js';
 import { Tools } from './tools.js';
 import { Values } from './values.js';
@@ -39,7 +39,7 @@ export class Chrome {
 
   /** The keys at the rail's foot. */
   foot() {
-    const plain = (id, title, onclick) => key(false, { title, 'aria-label': title, onclick }, icon(id, 22));
+    const plain = (id, title, onclick) => key(false, { title, 'aria-label': title, onclick }, keyIcon(id));
     this.undo = plain('undo', 'Undo (Ctrl Z)', () => this.send({ do: 'undo' }));
     this.redo = plain('redo', 'Redo (Ctrl Shift Z)', () => this.send({ do: 'redo' }));
     const layers = plain('layers', 'Layers: paper and trace', () => this.layers.toggle(layers));
@@ -57,7 +57,7 @@ export class Chrome {
         : this.column.show(
             this.zoom,
             ZOOM.map(([id, name, cmd]) =>
-              key(false, { 'aria-label': name, onclick: act(cmd) }, `${icon(id, 22)}<span class="name">${esc(name)}</span>`),
+              key(false, { 'aria-label': name, onclick: act(cmd) }, `${keyIcon(id)}<span class="name">${esc(name)}</span>`),
             ),
             { focus, label: 'Zoom' },
           );

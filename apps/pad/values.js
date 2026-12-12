@@ -2,7 +2,7 @@
 // key shows its current value; a tap or a hold opens the choices beside the rail, and a pick is a style command.
 
 import { h, esc } from './dom.js';
-import { icon } from './icons.js';
+import { keyIcon } from './icons.js';
 import { key, bind } from './keys.js';
 
 const CHOICES = {
@@ -46,7 +46,7 @@ function named(c, v, s) {
 }
 
 function iconOf(c, v) {
-  return icon(c === 'pattern' ? `p_${v}` : v, 22);
+  return keyIcon(c === 'pattern' ? `p_${v}` : v);
 }
 
 export class Values {

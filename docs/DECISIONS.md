@@ -99,6 +99,28 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ## Accepted
 
+### A symbol is drawn once and rendered hand or plain (L11, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12). Built with the pad's marks (S7) and Ludwig's sheets (`produce`); the
+  icons go first (L10).
+- **Decision:** a drawing symbol (level mark, section mark, grid bubble, north point, arrow ends, revision cloud)
+  is one definition: its parts as geometry in paper mm (filled triangles, circles, leaders), its text slots with
+  their anchors, its insertion point, and how it sizes (constant on paper at every drawing scale). Two renditions
+  draw that one definition:
+  - `hand`, the default and the house style: the icons' line, heavier strokes, filled arrowheads, larger dots,
+    the pen's texture;
+  - `plain`: the sheet's pen set only (uniform weights, no texture) and the standard shapes of the symbol set.
+- The rendition belongs to the sheet or the print set, never to one symbol: a permit set switches every symbol at
+  once, and the document does not change (a view setting, like an underlay's look).
+- Symbol sets are data, a set per drawing standard, like the hatch catalogue. The first set's shapes are chosen
+  with a lab note on the standard when S7 starts.
+- **Why:** a set has to read as the office's drawing in a presentation and as the standard symbol in a permit
+  set, from one model. Two drawn libraries drift apart.
+- **Rejected:** a style per symbol (a permit set would mean touching every symbol); two symbol libraries (drift);
+  hand symbols as images (they do not scale or export as vectors).
+- **Test, when built:** both renditions of every symbol share insertion point, extent and text slots; the plain
+  rendition's line weights come only from the pen set.
+
 ### The command table and its lifecycle are a crate (W1, 2026-12-12)
 
 - **Decision:** `crates/ops` (`ludwig-ops`, no dependencies) holds the command table and the lifecycle from

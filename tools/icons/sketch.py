@@ -148,12 +148,14 @@ class Pen:
             s=e+gap*self.u(.8,1.2)
     def hatch(self, poly, color):
         xs=[p[0] for p in poly]; ys=[p[1] for p in poly]
-        if max(xs)-min(xs)<7 and max(ys)-min(ys)<7:   # small: solid, like a filled-in pen mark
+        tri=len({(round(x,3),round(y,3)) for x,y in poly})==3   # an arrowhead or a tip, at any size
+        if tri or (max(xs)-min(xs)<7 and max(ys)-min(ys)<7):   # small: solid, like a filled-in pen mark
             j=[(x+self.u(-.12,.12),y+self.u(-.12,.12)) for x,y in poly]
             self.paths.append('<path d="M'+" L".join(f"{x:.2f} {y:.2f}" for x,y in j)+f'Z" fill="{color}" fill-opacity=".86"/>')
             return
         lo=min(x+y for x,y in poly); hi=max(x+y for x,y in poly)
-        c=lo+0.9
+        step=max(1.7,self.w*0.95)   # spacing follows the pen, so a fitted icon's hatch keeps its tone
+        c=lo+step*0.53
         while c<hi:
             hits=[]
             for i in range(len(poly)):
@@ -164,7 +166,7 @@ class Pen:
             hits.sort()
             for j in range(0,len(hits)-1,2):
                 self.outline([hits[j],hits[j+1]],color,self.w*0.45)
-            c+=1.7
+            c+=step
     def steps(self, pts, color, steps):
         """A broken line after steps (on, off, on, off, ...), an on-length of 0 being a dot."""
         d=[0]
@@ -192,7 +194,8 @@ class Pen:
         j=[(x+self.u(-.25,.25),y+self.u(-.25,.25)) for x,y in poly]
         self.paths.append('<path d="M'+" L".join(f"{x:.2f} {y:.2f}" for x,y in j)+f'Z" fill="{color}" fill-opacity=".34"/>')
     def dots(self, poly, color, step=2.1):
-        """A staggered dot screen inside poly."""
+        """A staggered dot screen inside poly; the pitch follows the pen, as the hatch's does."""
+        step=max(step,self.w*1.15)
         xs=[p[0] for p in poly]; ys=[p[1] for p in poly]
         def inside(x,y):
             c=False
@@ -264,10 +267,10 @@ def sketch(svg, name, ink="#1C1B19", red="#A84A2C", w=1.4, box=None):
             subs=g
         else:
             cx,cy,rx,ry=g
-            if filled and rx>=2:
+            if filled and rx<2.5:   # a dot (draft 4): solid, the drawn radius plus half the pen
+                pen.dot(cx,cy,rx+pen.w*0.5,color); continue
+            if filled:
                 pen.hatch([(cx+rx*math.cos(t*math.pi/16),cy+ry*math.sin(t*math.pi/16)) for t in range(32)],color)
-            if filled and rx<2:
-                pen.ellipse(cx,cy,rx*0.5,ry*0.5,color,pen.w*1.7); continue
             if dashed:
                 pen.dashes([(cx+rx*math.cos(t*math.pi/20),cy+ry*math.sin(t*math.pi/20)) for t in range(41)],color); continue
             pen.ellipse(cx,cy,rx,ry,color,w); continue

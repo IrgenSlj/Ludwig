@@ -1,11 +1,17 @@
 """Ludwig Pad icons, drawn by the same sketched pen as the Ludwig command icons. Writes apps/pad/icons.js.
 
-usage: python3 tools/icons/pad.py
+usage: python3 -I tools/icons/pad.py [--sheet OUT.svg]
 
 A Ludwig Pad tool that does what a Ludwig command does shows that command's icon (ludwig.COMMANDS). The rest
-are drawn here on the same 24-unit grid: instruments lie tip down-left, the part that marks takes the colour."""
+are drawn here on the same 24-unit grid: instruments lie tip down-left, the part that marks takes the colour.
+
+Draft 4 fits every icon to its face: the smallest circle round its ink reaches FACE of a round key's radius
+(or, for a square tile, its ink reaches TILE of the half side), so each icon is as large as the outline allows.
+The pen is a fixed fraction of the face, so every key draws the same line whatever the icon's own scale.
+`--sheet` also writes a contact sheet of both fits with their keylines, for review."""
 import math
 import os
+import random
 import re
 import sys
 
@@ -16,8 +22,9 @@ from ludwig import BLUE, CLAY, COMMANDS, INK, OCHRE, OLIVE  # noqa: E402
 
 OUT = os.path.join(HERE, "..", "..", "apps", "pad", "icons.js")
 GRAPHITE, MUTED = "#4F5358", "#66696F"
-KEY, SMALL = 1.55, 1.9  # pen width for icons near 28 px and near 20 px (draft 3)
-BOX = (1.2, 22.8)  # the drawing's bounds fill this span of the 24-unit grid
+KEY, SMALL = 0.062, 0.074  # pen width as a fraction of the face: group keys, every other key and row (draft 4)
+FACE, TILE = 0.80, 0.92  # how far the ink reaches: of a round face's radius, of a square tile's half side
+BOX = (1.2, 22.8)  # the drawing's bounds fill this span of the 24-unit grid before the fit
 ACT = ' stroke="#A84A2C"'
 TAG = re.compile(r"<(path|rect|circle|ellipse)\b([^>]*?)/?>")
 
@@ -57,7 +64,7 @@ SQUARE = '<rect x="4" y="4" width="16" height="16"/>'
 DRAWN = {
     "free": (
         '<path d="M3 19C5 11 8 6 10 8C12 10 7 17 10 18C13 19 15 8 18 8C20 8 19.5 12 21 12.5"/>'
-        f'<circle cx="21" cy="12.5" r="1.6"{ACT} fill="currentColor"/>',
+        f'<circle cx="21" cy="12.5" r="2"{ACT} fill="currentColor"/>',
         OCHRE,
     ),
     "pencil": (pencil(False), GRAPHITE),
@@ -129,7 +136,7 @@ DRAWN = {
         BLUE,
     ),
     "head": (
-        '<circle cx="7" cy="17" r="4.6"/><circle cx="7" cy="17" r="1.4" fill="currentColor"/>'
+        '<circle cx="7" cy="17" r="4.6"/><circle cx="7" cy="17" r="1.8" fill="currentColor"/>'
         '<path d="M11.4 15.4H22v4.2H11.4M8.6 12.6V2H4.4v10.4"/>' f'<path d="M11.6 15.4H22M8.6 2v10.4"{ACT}/>',
         BLUE,
     ),
@@ -175,8 +182,8 @@ DRAWN = {
         INK,
     ),
     "lock": ('<rect x="5" y="11" width="14" height="10"/><path d="M8 11V8C8 3 16 3 16 8V11"/>', INK),
-    "up": ('<path d="M12 20V5M6 11l6-6 6 6"/>', INK),
-    "down": ('<path d="M12 4v15M6 13l6 6 6-6"/>', INK),
+    "up": ('<path d="M12 20V9.4"/><path d="M8.6 9.4 12 4.2l3.4 5.2z" fill="currentColor"/>', INK),
+    "down": ('<path d="M12 4v10.6"/><path d="M8.6 14.6l3.4 5.2 3.4-5.2z" fill="currentColor"/>', INK),
     "remove": ('<path d="M6 6l12 12M18 6 6 18"/>', CLAY),
     # Line styles, as the context bar offers them.
     "solid": ('<path d="M2 12h20"/>', INK),
@@ -191,7 +198,7 @@ DRAWN = {
     "p_solid": (SQUARE.replace("/>", ' fill="wash"/>'), INK),
     "p_lines45": (SQUARE.replace("/>", ' fill="currentColor"/>'), INK),
     "p_cross": (
-        SQUARE.replace("/>", ' fill="currentColor"/>') + '<path d="M8 4 20 16M12 4l8 8M4 8l12 12M4 12l8 8M16 4l4 4M4 16l4 4"/>',
+        SQUARE.replace("/>", ' fill="currentColor"/>') + '<path d="M8 4 20 16M12 4l8 8M4 8l12 12M4 12l8 8M16 4l4 4M4 16l4 4" data-w="0.5"/>',
         INK,
     ),
     "p_lines0": (SQUARE + '<path d="M4 8h16M4 12h16M4 16h16"/>', INK),
@@ -245,6 +252,7 @@ def source(name):
 
 PATH = re.compile(r'<path d="([^"]*)" fill="([^"]*)" fill-opacity="([^"]*)"/>')
 NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+DOT = re.compile(r"M(-?[\d.]+) (-?[\d.]+)a([\d.]+)")
 
 
 def num(v):
@@ -270,25 +278,127 @@ def compact(d):
     return "".join(out) + "z"
 
 
-def draw(name, w):
-    """The icon's SVG body: its paths in drawing order, grouped by paint."""
+def ink(raw):
+    """Every point the sketched paths cover: polygon corners, and eight points round each dot."""
+    pts = []
+    for d, _, _ in PATH.findall(raw):
+        m = DOT.match(d)
+        if m and "a" in d:
+            x0, y, r = (float(g) for g in m.groups())
+            pts += [(x0 + r + r * math.cos(k * math.pi / 4), y + r * math.sin(k * math.pi / 4)) for k in range(8)]
+        else:
+            v = [float(t) for t in NUMBER.findall(d)]
+            pts += list(zip(v[0::2], v[1::2]))
+    return pts
+
+
+def circle(a, b, c=None):
+    """The circle through two points (as a diameter) or three; None for three in a line."""
+    if c is None:
+        return ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), math.dist(a, b) / 2
+    d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]))
+    if abs(d) < 1e-12:
+        return None
+    sa, sb, sc = (a[0] ** 2 + a[1] ** 2), (b[0] ** 2 + b[1] ** 2), (c[0] ** 2 + c[1] ** 2)
+    x = (sa * (b[1] - c[1]) + sb * (c[1] - a[1]) + sc * (a[1] - b[1])) / d
+    y = (sa * (c[0] - b[0]) + sb * (a[0] - c[0]) + sc * (b[0] - a[0])) / d
+    return (x, y), math.dist((x, y), a)
+
+
+def enclosing(pts):
+    """The smallest circle holding every point (randomised incremental; expected linear time)."""
+    p = pts[:]
+    random.Random(1).shuffle(p)
+    c, r = p[0], 0.0
+    for i in range(1, len(p)):
+        if math.dist(p[i], c) <= r + 1e-9:
+            continue
+        c, r = p[i], 0.0
+        for j in range(i):
+            if math.dist(p[j], c) <= r + 1e-9:
+                continue
+            c, r = circle(p[i], p[j])
+            for k in range(j):
+                if math.dist(p[k], c) > r + 1e-9:
+                    c, r = circle(p[i], p[j], p[k]) or max(
+                        (circle(u, v) for u, v in ((p[i], p[j]), (p[i], p[k]), (p[j], p[k]))), key=lambda t: t[1]
+                    )
+    return c, r
+
+
+def fit(name, pen, shape="round"):
+    """(viewBox (x, y, side), raw paths) of the icon fitted to a round key or a square tile. The pen is `pen` of the
+    face's width on screen, so it is drawn at pen × side units; the side depends a little on the pen, so a few
+    rounds settle both."""
     seed, svg, colour = source(name)
-    body, paint = [], None
-    for d, fill, opacity in PATH.findall(sketch.sketch(svg, seed, INK, colour, w, BOX)):
+    side = 24 / (FACE if shape == "round" else TILE)
+    for _ in range(4):
+        raw = sketch.sketch(svg, seed, INK, colour, pen * side, BOX)
+        pts = ink(raw)
+        if shape == "round":
+            (cx, cy), r = enclosing(pts)
+            half = r / FACE
+        else:
+            xs, ys = [x for x, _ in pts], [y for _, y in pts]
+            cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+            half = max(max(xs) - min(xs), max(ys) - min(ys)) / 2 / TILE
+        drawn, side = side, 2 * half
+    # The pen was drawn for the side before the last; past 2% the weights would visibly differ between keys.
+    assert abs(drawn - side) < 0.02 * side, f"{name}: the fit did not settle ({drawn:.2f} vs {side:.2f})"
+    return (cx - half, cy - half, side), raw
+
+
+def body(raw):
+    """The icon's SVG body: its paths in drawing order, grouped by paint."""
+    out, paint = [], None
+    for d, fill, opacity in PATH.findall(raw):
         if paint != (fill, opacity):
-            body.append(("</g>" if paint else "") + f'<g fill="{fill}" fill-opacity="{opacity}">')
+            out.append(("</g>" if paint else "") + f'<g fill="{fill}" fill-opacity="{opacity}">')
             paint = (fill, opacity)
-        body.append(f'<path d="{compact(d)}"/>')
-    return "".join(body) + ("</g>" if paint else "")
+        out.append(f'<path d="{compact(d)}"/>')
+    return "".join(out) + ("</g>" if paint else "")
+
+
+def entry(name, pen):
+    """The icons.js entry: [viewBox, body] fitted to a round face."""
+    (x, y, side), raw = fit(name, pen)
+    return [f"{num(x)} {num(y)} {num(side)}", body(raw)]
+
+
+def sheet(names, out):
+    """A contact sheet: each icon in a round key at the rail's two sizes and a small key, then in a square tile;
+    the keylines (FACE circle, TILE square) drawn faint over them."""
+    cell, rows = 150, []
+    for i, n in enumerate(names):
+        x0, y0 = (i % 3) * cell * 1.9, (i // 3) * cell
+        parts = [f'<text x="{x0 + 4}" y="{y0 + 12}" font-size="10" font-family="sans-serif" fill="#555">{n}</text>']
+        for j, (d, pen, shape) in enumerate(((37, KEY, "round"), (51, KEY, "round"), (27, SMALL, "round"), (44, KEY, "square"))):
+            (vx, vy, vs), raw = fit(n, pen, shape)
+            cx, cy = x0 + 30 + j * 62, y0 + 60
+            face = (f'<circle cx="{cx}" cy="{cy}" r="{d / 2}" fill="#F1EEE6" stroke="#9AA0A8" stroke-width="2.5"/>'
+                    f'<circle cx="{cx}" cy="{cy}" r="{d / 2 * FACE}" fill="none" stroke="#3266C4" stroke-opacity=".35" stroke-width=".6"/>'
+                    if shape == "round" else
+                    f'<rect x="{cx - d / 2}" y="{cy - d / 2}" width="{d}" height="{d}" rx="6" fill="#F1EEE6" stroke="#9AA0A8"/>'
+                    f'<rect x="{cx - d / 2 * TILE}" y="{cy - d / 2 * TILE}" width="{d * TILE}" height="{d * TILE}" fill="none" stroke="#3266C4" stroke-opacity=".35" stroke-width=".6"/>')
+            parts.append(face + f'<svg x="{cx - d / 2}" y="{cy - d / 2}" width="{d}" height="{d}" viewBox="{vx:.2f} {vy:.2f} {vs:.2f} {vs:.2f}">{body(raw)}</svg>')
+        rows.append("".join(parts))
+    w, h = 3 * cell * 1.9, ((len(names) + 2) // 3) * cell
+    with open(out, "w") as f:
+        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:.0f}" height="{h:.0f}" viewBox="0 0 {w:.0f} {h:.0f}">'
+                f'<rect width="100%" height="100%" fill="#F6F5F1"/>{"".join(rows)}</svg>')
+    print(f"{out}: {len(names)} icons")
 
 
 def main():
     names = TOOLS + [n for n in list(SHARED) + list(DRAWN) if n not in TOOLS]
-    key = {n: draw(n, KEY) for n in TOOLS}
-    small = {n: draw(n, SMALL) for n in names}
+    if "--sheet" in sys.argv:
+        sheet(names, sys.argv[sys.argv.index("--sheet") + 1])
+    key = {n: entry(n, KEY) for n in TOOLS}
+    small = {n: entry(n, SMALL) for n in names}
     js = [
-        "// Generated by tools/icons/pad.py: do not edit. Sketched icons on a 24-unit grid, drawn with the pen",
-        "// of the Ludwig command icons; a tool that matches a Ludwig command shows that command's icon.",
+        "// Generated by tools/icons/pad.py: do not edit. Sketched icons on a 24-unit grid, drawn with the pen of the",
+        "// Ludwig command icons; a tool that matches a Ludwig command shows that command's icon. Each entry is",
+        "// [viewBox, body]: the icon fitted to a round face, its pen a fixed share of the face (draft 4).",
         "",
         "const KEY = {",
         *(f"  {n!r}: {v!r}," for n, v in key.items()),
@@ -297,10 +407,18 @@ def main():
         *(f"  {n!r}: {v!r}," for n, v in small.items()),
         "};",
         "",
-        "/** An icon as SVG markup, `px` wide; the heavier small cut below 26 px. */",
+        "const svg = ([box, body], size) => `<svg ${size} viewBox=\"${box} ${box.split(' ')[2]}\" aria-hidden=\"true\">${body}</svg>`;",
+        "",
+        "/** An icon that fills a round key's face (index.html sizes `svg.fit` to the key's inner diameter); `big` takes the group key's cut. */",
+        "export function keyIcon(id, big = false) {",
+        "  const cut = (big && KEY[id]) || SMALL[id];",
+        "  return cut ? svg(cut, 'class=\"fit\"') : '';",
+        "}",
+        "",
+        "/** An icon `px` wide, for panel rows and buttons. */",
         "export function icon(id, px) {",
-        "  const body = (px >= 26 && KEY[id]) || SMALL[id] || '';",
-        "  return `<svg width=\"${px}\" height=\"${px}\" viewBox=\"-1 -1 26 26\" aria-hidden=\"true\">${body}</svg>`;",
+        "  const cut = (px >= 26 && KEY[id]) || SMALL[id];",
+        "  return cut ? svg(cut, `width=\"${px}\" height=\"${px}\"`) : '';",
         "}",
         "",
     ]
