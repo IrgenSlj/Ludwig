@@ -1,14 +1,19 @@
 // Round keys after an old typing machine's, and the column of smaller keys one opens beside the rail. A key acts
 // on a tap (a tool key picks its group's last tool; a value key opens its choices). Holding any key opens its
 // column; still holding, sliding up or down walks through its keys (or onto one), and letting go picks the key
-// the walk rests on. A column may hold a wheel instead (`wheel.js`), which the same hold turns. Nothing here
-// decides: a pick is a pad command.
+// the walk rests on. A column may hold a wheel instead (`wheel.js`), which the same hold turns. A mouse or pen
+// resting on a group key for a second previews its column at half size; coming onto it brings it to full size,
+// and leaving both closes it. Nothing here decides: a pick is a pad command.
 
 import { h, onPressOutside, railEdge } from './dom.js';
 
 const HOLD_MS = 350;
 /** Vertical travel, in CSS px, that moves a walk one key on: shorter than a key, so a thumb's slide covers a group. */
 const STEP_PX = 28;
+/** A pointer resting this long on a key previews its column. */
+const PEEK_MS = 1000;
+/** A preview closes this long after the pointer has left both the key and the column. */
+const LEAVE_MS = 400;
 
 /** A round key: `big` for a group, else the small size every other key has. */
 export function key(big, attrs, html = '') {
@@ -23,19 +28,30 @@ export class Column {
     this.unlisten = null;
     this.walk = null;
     this.wheel = null;
+    this.previewed = false;
+    this.leave = 0;
     el.addEventListener('keydown', (e) => this.keydown(e));
+    el.addEventListener('pointerenter', () => {
+      this.stay();
+      el.classList.remove('peek');
+    });
+    el.addEventListener('pointerleave', () => this.away());
   }
 
   /**
    * Shows `items` beside `anchor`; `grid` lays them two across, `focus` moves the keyboard in. A `wheel` among
    * them takes the hold that opened the column (`grab`, `drag`, `release`) instead of a walk through the keys.
+   * `preview` shows it at half size, to close again when the pointer goes.
    */
-  show(anchor, items, { grid = false, focus = false, label = '', wheel = null } = {}) {
+  show(anchor, items, { grid = false, focus = false, label = '', wheel = null, preview = false } = {}) {
     if (this.anchor !== anchor) this.close();
     this.anchor = anchor;
     this.wheel = wheel;
+    this.previewed = preview;
+    this.stay();
     this.el.replaceChildren(...items);
     this.el.classList.toggle('grid', grid);
+    this.el.classList.toggle('peek', preview);
     this.el.classList.add('on');
     this.el.setAttribute('aria-label', label);
     anchor.setAttribute('aria-expanded', 'true');
@@ -50,6 +66,22 @@ export class Column {
     return this.anchor === anchor;
   }
 
+  /** Whether a preview of `anchor` may open: nothing is open, or only another key's preview. */
+  free(anchor) {
+    return !this.anchor || (this.previewed && this.anchor !== anchor);
+  }
+
+  /** The pointer is back on the previewed key or its column. */
+  stay() {
+    clearTimeout(this.leave);
+  }
+
+  /** The pointer has left the key or the column: a preview closes unless it comes back. */
+  away() {
+    this.stay();
+    if (this.previewed) this.leave = setTimeout(() => this.previewed && this.close(), LEAVE_MS);
+  }
+
   /** Marks the column's keys pressed where `on(key)` says so. */
   mark(on) {
     for (const k of this.el.children) k.setAttribute('aria-pressed', String(on(k)));
@@ -58,8 +90,8 @@ export class Column {
   /** Centred on the anchor, clear of the rail, inside the window. */
   place() {
     const k = this.anchor.getBoundingClientRect();
-    const c = this.el.getBoundingClientRect();
-    const top = Math.min(k.top + k.height / 2 - c.height / 2, innerHeight - c.height - 8);
+    const height = this.el.offsetHeight; // laid out at full size, whatever the preview's scale
+    const top = Math.min(k.top + k.height / 2 - height / 2, innerHeight - height - 8);
     this.el.style.left = `${railEdge() + 14}px`;
     this.el.style.top = `${Math.max(top, 8)}px`;
   }
@@ -69,6 +101,8 @@ export class Column {
     const anchor = this.anchor;
     this.anchor = null;
     this.wheel = null;
+    this.previewed = false;
+    this.stay();
     this.unlisten?.();
     this.unlisten = null;
     const focused = this.el.contains(document.activeElement);
@@ -157,16 +191,30 @@ export class Column {
 
 /**
  * Wires a rail key: a quick tap calls `tap(keyboard)`; holding calls `open(false)` and starts a walk through the
- * open column, and letting go picks where it rests. Enter and Space tap, the right arrow opens.
+ * open column, and letting go picks where it rests. Enter and Space tap, the right arrow opens. With `preview`, a
+ * mouse or pen resting on the key calls `preview()` to show its column at half size.
  */
-export function bind(el, column, { tap, open }) {
+export function bind(el, column, { tap, open, preview = null }) {
   let hold = null;
+  let rest = 0;
   const cancel = () => {
     if (hold) clearTimeout(hold.timer);
     hold = null;
   };
+  if (preview) {
+    el.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'touch' || e.buttons) return;
+      column.stay();
+      rest = setTimeout(() => column.free(el) && preview(), PEEK_MS);
+    });
+    el.addEventListener('pointerleave', () => {
+      clearTimeout(rest);
+      if (column.shows(el)) column.away();
+    });
+  }
   el.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
+    clearTimeout(rest);
     e.preventDefault();
     try {
       el.setPointerCapture(e.pointerId);

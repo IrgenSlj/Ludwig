@@ -1,7 +1,8 @@
 // The tool keys: one big key per group, washed in the group's colour and showing its last used tool. A tap picks
-// that tool; holding opens the group's tools beside the rail. An instrument picked is laid on the desk and has the
-// turn while the tool stays in hand; Escape takes it away, Enter hands the turn back. The key of whatever has the
-// turn shows pressed (the pad says which: `current`); a key with an instrument out wears a dot.
+// that tool; holding opens the group's tools beside the rail, and a pointer resting on it previews them. An
+// instrument picked is laid on the desk and has the turn while the tool stays in hand; Escape takes it away, Enter
+// hands the turn back. The key of whatever has the turn shows pressed (the pad says which: `current`); a key with
+// an instrument out wears a dot.
 
 import { esc } from './dom.js';
 import { keyIcon } from './icons.js';
@@ -47,6 +48,7 @@ export class Tools {
         bind(k, this.column, {
           tap: () => this.pick(g.id),
           open: (focus) => this.open(g.id, focus),
+          preview: () => this.open(g.id, false, true),
         });
         this.keys.set(g.id, k);
         return k;
@@ -54,7 +56,7 @@ export class Tools {
     );
   }
 
-  open(id, focus) {
+  open(id, focus, preview = false) {
     const s = this.state;
     const g = s.groups.find((x) => x.id === id);
     const items = g.entries.map((e) =>
@@ -70,7 +72,7 @@ export class Tools {
         `${keyIcon(e.id)}<span class="name">${esc(e.name)}</span>`,
       ),
     );
-    this.column.show(this.keys.get(id), items, { focus, label: g.name });
+    this.column.show(this.keys.get(id), items, { focus, label: g.name, preview });
     this.mark();
   }
 

@@ -127,7 +127,7 @@ traces from the S8 devices.
 | B11 | Sketch group order: free, line, hand, select | Catalogue order | R1 | done (W1) |
 | B12 | Key colours lighter, less loud | Group washes lighter, rims kept | R1 | planned |
 | B13 | Compass and straight-lines keys sometimes stay pressed | A key is pressed only while its tool is current: derived from the session, never kept in the page | R1 | done (W1) |
-| B14 | A hover of 1 s on a group key shows its column at half size to the right; hovering the column brings it to full size | Hover preview in the rail; the hold (B6) and touch (B9) unchanged | R1 | planned |
+| B14 | A hover of 1 s on a group key shows its column at half size to the right; hovering the column brings it to full size | Hover preview in the rail; the hold (B6) and touch (B9) unchanged | R1 | done: `keys.js` (mouse and pen only; leaving key and column for 0.4 s closes it; a hold or another open column wins) |
 | B15 | While a tool runs, its own keys (white circles) sit right under its group key and the other keys step aside; they come back when the command ends or the group key is pressed | The rail lays out from the session's state: the running tool's controls under its group key | R1 | planned |
 | B16 | Keys rest out of sight when no pointer has come near for some seconds and come back smoothly on approach | Rest after idle, wake by proximity, focus or touch near the rail; no fade under reduced motion | R1 | planned |
 | B17 | Straight lines key is not needed beside the rule | Removed; Shift draws on the quick rule as before | R1 | done (W1) |

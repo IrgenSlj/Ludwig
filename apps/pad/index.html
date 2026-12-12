@@ -84,6 +84,10 @@ button{font:inherit;color:inherit}
 .wheel .spot{flex:none;min-width:1px;min-height:1px;border-radius:50%;background:var(--c)}
 .wheel .spot.ring{background:none;border:1.5px solid var(--graphite)}
 #column.on{display:flex}
+/* A group previewed by a resting pointer: half size until the pointer comes onto it. */
+#column{transform-origin:left center;transition:transform .12s ease-out}
+#column.peek{transform:scale(.5)}
+@media (prefers-reduced-motion:reduce){#column{transition:none}}
 #column.grid.on{display:grid;grid-template-columns:repeat(2,var(--s))}
 /* Panels: the layers, the book and the screen size. */
 .panel{position:fixed;display:none;flex-direction:column;gap:8px;padding:10px;font-size:13px;z-index:5;
