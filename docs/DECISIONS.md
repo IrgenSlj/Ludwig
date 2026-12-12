@@ -225,7 +225,7 @@ like a primary one before; no requested gesture used it. On a short window the v
 
 - **Status:** accepted (owner, 2026-12-12).
 - **Decision:** a sheet that stands taller than wide is "stand", one lying wider is "landscape"; never "upright",
-  "across" or "portrait". The command that lays a pattern in a closed region is "hatch", in both programs and in
+  "across" or "portrait" (stand is what other programs call portrait: owner, 2026-12-12). The command that lays a pattern in a closed region is "hatch", in both programs and in
   every id, name and notice; never "fill". Old books and settings that say fill are read as hatch.
 
 ### One key and one wash per group, in both programs (L14, 2026-12-12)

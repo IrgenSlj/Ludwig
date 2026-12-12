@@ -167,6 +167,8 @@ pub struct Chrome {
     pub wheel: Option<WheelView>,
     /// Where the value keys were brought, screen px `[x, y]`: a secondary click or a two-finger tap (C7).
     pub values_at: Option<[f64; 2]>,
+    /// The group key the value keys sit under while its tool runs (B15); none at rest, where they sit under the last.
+    pub values_under: Option<Group>,
     /// Paper stocks, sizes and the standard scales on offer.
     pub stocks: Vec<StockView>,
     pub formats: Vec<&'static str>,
@@ -276,6 +278,7 @@ impl ToJson for Chrome {
             .field("px_per_mm", &self.px_per_mm)
             .field("wheel", &self.wheel)
             .field("values_at", &self.values_at)
+            .field("values_under", &self.values_under)
             .field("stocks", &self.stocks)
             .field("formats", &self.formats)
             .field("stops", &self.stops)
@@ -427,6 +430,8 @@ impl Pad {
             px_per_mm: self.px_per_mm,
             wheel: self.wheel_view(),
             values_at: self.values_at.map(|p| [p.x, p.y]),
+            values_under: (self.entry.cmd != REST && Group::RAIL.contains(&self.entry.group))
+                .then_some(self.entry.group),
             stocks,
             formats: FORMATS.iter().map(|f| f.name).collect(),
             stops: &STOPS,

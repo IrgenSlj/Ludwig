@@ -174,3 +174,22 @@ fn the_chrome_sends_the_keys_of_what_the_pad_hosts() {
     assert_eq!(of("primary+0"), Some(("zoom_fit", false)));
     assert!(keys.iter().all(|k| k.chord != "enter" && k.chord != "escape"));
 }
+
+#[test]
+fn the_value_keys_sit_under_the_running_tool_and_under_the_last_key_at_rest() {
+    let mut r = Rig::new();
+    let under = |r: &Rig| r.pad.chrome().values_under.map(|g| ludwig_sketchbook::json::to_string(&g));
+    assert_eq!(under(&r).as_deref(), Some(r#""draw""#), "the pencil runs: under the draw key");
+    r.cmd(r#"{"do":"pick","tool":"hatch"}"#);
+    assert_eq!(under(&r).as_deref(), Some(r#""hatch""#));
+    r.drag((100.0, 100.0), (200.0, 100.0));
+    r.cmd(r#"{"do":"cancel"}"#);
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!(turn(&r).0, "select");
+    r.cmd(r#"{"do":"pick","tool":"pencil"}"#);
+    r.drag((100.0, 200.0), (200.0, 200.0));
+    r.cmd(r#"{"do":"cancel"}"#);
+    r.drag((60.0, 60.0), (260.0, 260.0));
+    assert!(r.pad.chrome().status.selected > 0);
+    assert_eq!(under(&r), None, "at rest a selection's keys sit under the last key");
+}
