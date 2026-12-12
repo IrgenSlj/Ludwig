@@ -1,6 +1,7 @@
 //! Instruments as data: each [`Form`] is one instrument in its own mm, x along its drawing edge from its zero, y a
-//! quarter turn counter-clockwise. Sizes follow common drafting stock: a 300 mm scale rule, a 250 mm 45° square,
-//! a 300 mm 30/60° square, a drafting head with 300 and 200 mm rules, a 150 mm protractor and a shape template.
+//! quarter turn counter-clockwise. Sizes follow common drafting stock, each under the width of a small laptop's
+//! screen at true size (D12): a 200 mm scale rule, a 200 mm 45° square, a 250 mm 30/60° square, a drafting head
+//! with 200 and 150 mm rules, a 150 mm protractor and a shape template.
 
 use super::Kind;
 use super::edge::Edge;
@@ -106,8 +107,8 @@ impl Form {
     pub fn of(kind: Kind) -> Form {
         match kind {
             Kind::Rule => rule(),
-            Kind::Square45 => square(176.776_695_296_636_9, 176.776_695_296_636_9, Kind::Square45),
-            Kind::Square60 => square(300.0, 173.205_080_756_887_7, Kind::Square60),
+            Kind::Square45 => square(141.421_356_237_309_5, 141.421_356_237_309_5, Kind::Square45),
+            Kind::Square60 => square(250.0, 144.337_567_297_406_4, Kind::Square60),
             Kind::Head => head(),
             Kind::Protractor => protractor(),
             Kind::Template => template::form(),
@@ -141,7 +142,7 @@ fn bare(kind: Kind, sizing: Sizing, grip: (Point2, f64), pivot: Point2) -> Form 
 
 /// A flat scale rule: its drawing edge along y = 0 with the scale from its zero, the back edge also true.
 fn rule() -> Form {
-    let len = 300.0;
+    let len = 200.0;
     let mut f = bare(Kind::Rule, Sizing::Glass, (v(len - 16.0, WIDTH / 2.0), 9.0), Point2::default());
     f.pieces.push(vec![rect(0.0, 0.0, len, WIDTH)]);
     f.edges = vec![line(v(0.0, 0.0), v(len, 0.0)), line(v(0.0, WIDTH), v(len, WIDTH))];
@@ -170,10 +171,10 @@ fn square(w: f64, h: f64, kind: Kind) -> Form {
     f
 }
 
-/// A drafting machine's head: a 300 mm rule along +x and a 200 mm rule along +y, their true edges meeting at the
+/// A drafting machine's head: a 200 mm rule along +x and a 150 mm rule along +y, their true edges meeting at the
 /// zero, the bodies outside the square they make, and the protractor disc at the corner, which turns it.
 fn head() -> Form {
-    let (long, short, hub) = (300.0, 200.0, v(-WIDTH / 2.0, -WIDTH / 2.0));
+    let (long, short, hub) = (200.0, 150.0, v(-WIDTH / 2.0, -WIDTH / 2.0));
     let mut f = bare(Kind::Head, Sizing::Glass, (hub, 30.0), Point2::default());
     f.pieces.push(vec![rect(0.0, -WIDTH, long, 0.0)]);
     f.pieces.push(vec![rect(-WIDTH, 0.0, 0.0, short)]);
@@ -220,7 +221,7 @@ mod tests {
         }
         let f = Form::of(Kind::Square45);
         let Edge::Line { a, b } = f.edges[2] else { panic!() };
-        assert!((a.distance(b) - 250.0).abs() < 1e-9);
+        assert!((a.distance(b) - 200.0).abs() < 1e-9);
     }
 
     #[test]

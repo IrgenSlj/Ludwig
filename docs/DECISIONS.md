@@ -99,6 +99,22 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ## Accepted
 
+### The instruments a size smaller, to fit a laptop screen at true size (D12, 2026-12-12)
+
+The rule, the set squares and the drafting head are sized on the glass, so a laid instrument is as large on the
+screen as the real one. At the first sizes (rule 300 mm, 45° square 250 mm, 30/60° square 300 mm, head 300 and
+200 mm) the rule and the 30/60° square were wider than a 13-inch laptop's drawing area (about 280 × 160 mm) and
+the 45° square (177 mm legs) taller, so none lay whole in view. Each now takes the next common stock size down:
+rule 200 mm, 45° square 200 mm on the hypotenuse (141 mm legs), 30/60° square 250 mm on the long leg (144 mm short
+leg), all three inside that area; head 200 and 150 mm, which with its disc is still about 250 × 200 mm. The
+protractor (150 mm) and the template (200 × 110 mm of paper) keep theirs.
+
+- **Kept:** true size through the calibration, and the stock's naming: a 45° square by its hypotenuse, a 30/60°
+  square by its long leg.
+- **Rejected:** scaling the bodies with the screen (the rule would stop being a measure of the glass); a size
+  setting per instrument (no request; one more value to keep).
+- **Would reverse it:** the owner finding them too small on a large screen; then a size choice per instrument.
+
 ### Size and opacity by Alt + drag on the paper (C2, 2026-12-12)
 
 While the tool in hand reads a size, an Alt press on the paper (Option on a Mac) sets values instead of drawing
@@ -936,7 +952,7 @@ like a primary one before; no requested gesture used it. On a short window the v
   items in the book. Their places are settings (`pad/prefs.rs`), so a pad
   hands back the desk as it was left. An instrument's place and angle are in
   sheet units; its body is sized in glass mm through the calibration, so a
-  300 mm rule is 300 mm on the screen at any zoom, and its ticks read drawing
+  200 mm rule is 200 mm on the screen at any zoom, and its ticks read drawing
   lengths at the sheet's scale. The template is the exception: its holes are
   paper sizes, so it is paper-sized.
 - The pen is captured only where a stroke starts: a press on paper within a

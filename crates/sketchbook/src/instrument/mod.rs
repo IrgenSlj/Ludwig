@@ -28,11 +28,11 @@ use crate::{Dir2, Point2, Vec2};
 /// An instrument that can lie on the desk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Kind {
-    /// A flat scale rule, 300 mm.
+    /// A flat scale rule, 200 mm.
     Rule,
-    /// A 45° set square, 250 mm along its long side.
+    /// A 45° set square, 200 mm along its long side.
     Square45,
-    /// A 30/60° set square, 300 mm along its long leg.
+    /// A 30/60° set square, 250 mm along its long leg.
     Square60,
     /// A drafting machine's head: two rules at a right angle on a protractor disc.
     Head,
