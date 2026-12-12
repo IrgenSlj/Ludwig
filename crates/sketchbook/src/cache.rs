@@ -4,9 +4,8 @@
 //! outline is traced once per item state however many readers want it. An entry is rebuilt when the item's version
 //! or nonce differs from the one it was built for: every edit, undo and merge changes one of them.
 
-use std::collections::BTreeMap;
-
 use crate::hit::{Bounds, Shape};
+use crate::keyed::Keyed;
 use crate::model::{Item, SheetId};
 use crate::outline::Node;
 use crate::paint::{self, Part};
@@ -42,33 +41,46 @@ impl Derived {
 /// Derived geometry for the items of a book, by sheet id and then item id.
 #[derive(Clone, Debug, Default)]
 pub struct Cache {
-    map: BTreeMap<String, BTreeMap<String, Derived>>,
+    map: Keyed<String, Keyed<String, Derived>>,
 }
 
 impl Cache {
     /// The derived geometry of `item` on `sheet`, built now if it is missing or stale. Looks up by borrowed ids,
     /// so a hit allocates nothing.
     pub fn get(&mut self, sheet: &SheetId, item: &Item) -> &Derived {
-        if !self.map.contains_key(&sheet.0) {
-            self.map.insert(sheet.0.clone(), BTreeMap::new());
+        let items = self.map.get_or_insert_with(sheet.0.as_str(), || (sheet.0.clone(), Keyed::new()));
+        let id = item.meta.id.as_str();
+        let d = items.get_or_insert_with(id, || (id.to_string(), Derived::of(item)));
+        if !d.is_for(item) {
+            *d = Derived::of(item);
         }
-        let items = self.map.get_mut(&sheet.0).expect("inserted above");
-        if !items.get(&item.meta.id).is_some_and(|d| d.is_for(item)) {
-            items.insert(item.meta.id.clone(), Derived::of(item));
+        d
+    }
+
+    /// Builds what is missing or stale for `items` of `sheet` in one go: new entries are sorted in once.
+    pub fn fill<'a>(&mut self, sheet: &SheetId, items: impl IntoIterator<Item = &'a Item>) {
+        let map = self.map.get_or_insert_with(sheet.0.as_str(), || (sheet.0.clone(), Keyed::new()));
+        let mut fresh = Vec::new();
+        for item in items {
+            match map.get_mut(item.meta.id.as_str()) {
+                Some(d) if d.is_for(item) => {}
+                Some(d) => *d = Derived::of(item),
+                None => fresh.push((item.meta.id.clone(), Derived::of(item))),
+            }
         }
-        &items[&item.meta.id]
+        map.extend(fresh);
     }
 
     /// Forgets everything not kept by `keep` (deleted items, removed sheets).
     pub fn retain(&mut self, mut keep: impl FnMut(&str, &str) -> bool) {
-        for (s, items) in &mut self.map {
+        for (s, items) in self.map.iter_mut() {
             items.retain(|i, _| keep(s, i));
         }
         self.map.retain(|_, items| !items.is_empty());
     }
 
     pub fn len(&self) -> usize {
-        self.map.values().map(BTreeMap::len).sum()
+        self.map.values().map(Keyed::len).sum()
     }
 
     pub fn is_empty(&self) -> bool {

@@ -186,6 +186,13 @@ criteria live here; machine-specific measurements stay in the ignored
   order key stopped formatting a char with `{:?}` and building its string through `from_utf8(..).expect`: both
   linked the standard library's escape and error formatting (about 0.8 KB gzip). The budget has 0.4 KB left, so
   W2's underlay core must pay for itself or bring the next size pass.
+- **Amended 2026-12-12 (size pass 2):** the scene's and the cache's five maps were the standard ordered map,
+  whose node code is compiled once per key and value type (about 55 KB raw). They are now `keyed::Keyed`, one
+  sorted vector each: lookups binary-search, and a sheet's new items go in through one sort (`Keyed::extend`,
+  `Cache::fill`), so opening a sheet stays n log n. The module went from 163.5 KB to 151.8 KB gzip (461 KB to
+  419 KB raw); the stable sort is 2.3 KB of that and keeps "a later entry wins" defined. Measured natively, one
+  sync of a fresh sheet of 10,000 strokes takes 8 ms (was 22 ms) and a resync 3.5 ms (was 5.7 ms); at 20,000,
+  16 ms and 7.6 ms (was 24 ms and 7.5 ms).
 - **Tests:** `crates/ops/tests` (every row valid, ids and aliases unique, pairs resolve, the lifecycle table as
   properties); `crates/sketchbook/tests/life.rs` (Esc, Enter, a new tool, double tap, run by id, the pad hosts
   what the table says it built, the chrome sends their keys).

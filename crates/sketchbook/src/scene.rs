@@ -11,11 +11,10 @@
 //! body in its own mm, only when its [`Reading`] changes; the desk, each instrument's pose, as it moves; and what
 //! is pointed out over it, when that changes. Never stored.
 
-use std::collections::BTreeMap;
-
 use crate::cache::Cache;
 use crate::ground::{self, Ground};
 use crate::instrument::{self, Coat, Posed, Reading};
+use crate::keyed::Keyed;
 use crate::model::{Book, ItemId, SheetId, SheetKind};
 use crate::paint::Part;
 use crate::tool::Draft;
@@ -103,7 +102,7 @@ struct Sent {
 #[derive(Clone, Debug, Default)]
 struct SheetSlot {
     handle: Handle,
-    items: BTreeMap<String, Sent>,
+    items: Keyed<String, Sent>,
     order: Vec<Handle>,
     /// The sheet's paper is dark.
     dark: bool,
@@ -115,11 +114,11 @@ struct SheetSlot {
 #[derive(Clone, Debug, Default)]
 pub struct Scene {
     next: Handle,
-    sheets: BTreeMap<String, SheetSlot>,
+    sheets: Keyed<String, SheetSlot>,
     layers: Vec<Layer>,
     pending: Delta,
     /// Upserts queued, by handle, so a handle changed twice before a take is sent once.
-    queued: BTreeMap<Handle, usize>,
+    queued: Keyed<Handle, usize>,
     /// The sync pass under way. What a pass does not find in the book is swept at its end, so finding what is gone
     /// needs no set of what was seen.
     pass: u32,
@@ -171,9 +170,12 @@ impl Scene {
             let ground = ground::of(&sheet.head);
             (slot.dark, slot.pass) = (ground.dark, pass);
             let mut order = Vec::new();
+            let mut fresh = Vec::new();
+            // Geometry for the whole sheet first, so new items are sorted into the cache once; the loop then reads it
+            // only for what it sends.
+            cache.fill(&sid, sheet.live());
             for item in sheet.live() {
-                let d = cache.get(&sid, item);
-                let look = Look { version: d.version, nonce: d.nonce, dark: slot.dark };
+                let look = Look { version: item.meta.version, nonce: item.meta.nonce, dark: slot.dark };
                 let (handle, send) = match slot.items.get_mut(&item.meta.id) {
                     Some(s) => {
                         let send = s.look != look;
@@ -182,16 +184,18 @@ impl Scene {
                     }
                     None => {
                         let handle = self.handle();
-                        slot.items.insert(item.meta.id.clone(), Sent { handle, look, pass });
+                        fresh.push((item.meta.id.clone(), Sent { handle, look, pass }));
                         (handle, true)
                     }
                 };
                 if send {
+                    let d = cache.get(&sid, item);
                     let parts = if slot.dark { ground::on_dark(&d.parts) } else { d.parts.clone() };
                     self.queue(Upsert { handle, sheet: slot.handle, parts });
                 }
                 order.push(handle);
             }
+            slot.items.extend(fresh);
             let mut gone = Vec::new();
             slot.items.retain(|_, s| {
                 let kept = s.pass == pass;
