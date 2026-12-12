@@ -215,6 +215,30 @@ criteria live here; machine-specific measurements stay in the ignored
   or a format change that the hand-written readers make error-prone. Every
   record has a read-back test, so neither should go unnoticed.
 
+### Strokes are shaped in time, not in samples (2026-12-12)
+
+- **Decision:** the stroke's centreline smoothing, the simulated pressure and
+  the brush's speed are first-order low-passes with time constants (ms), and
+  a stroke without real pressure swells in over 67 ms and tapers out over
+  83 ms. Each step moves `dt / (dt + τ)` of the way, the backward-Euler step:
+  no transcendental function, and a steady stroke trails the pen by exactly
+  τ at any rate.
+- **Why:** each was a fixed share per sample, so its cutoff rose with the
+  device's event rate (graphite: 29 Hz on a 60 Hz mouse, 115 Hz on a 240 Hz
+  pen) and the taper's length was five samples. On a swept curve the 60 and
+  240 Hz lines were 1.1 px apart (brush) and 6 px apart in width (marker);
+  now 0.36 px and 0.44 px. The time constants are the former shares at
+  60 Hz, so a 60 Hz mouse draws the same path (within 0.19 px). The end
+  taper is one sample shorter there, since the raw tip and the last node
+  share an instant.
+- **Rejected:** speed-adaptive smoothing (the 1€ filter's β) before a bench
+  with recorded traces shows that it helps: slow, deliberate lines should not
+  cut their corners; `pointerrawupdate`: moves already arrive once a frame
+  just before it is drawn, with every sample coalesced, so it adds events
+  without bringing ink into an earlier frame.
+- **Would reverse:** recorded traces showing jitter at slow speed that the
+  fixed time constants keep.
+
 ### Interaction: grouped tools show the last used; taps are a recognizer (2026-12-12)
 
 - **Decision (all of Ludwig, not only the pad):** a group of related tools

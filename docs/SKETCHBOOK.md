@@ -117,6 +117,10 @@ pointer event ─ input.js ─▶ Pad::handle(Input)
   geometry in sheet units, and the painter applies the view transform, so
   panning and zooming never rebuild geometry.
 - **Derived geometry is cached by item id and version** and never stored.
+- **Input is shaped in time and length, never in samples.** Smoothing,
+  simulated pressure and tapers use time constants, so a 240 Hz pen and a
+  60 Hz mouse draw the same line from the same hand (checked on a swept
+  curve at 60, 120 and 240 Hz).
 - **Adding a tool:** one file under `tool/`, one catalogue entry, its tests.
   No code outside the catalogue switches on tool ids.
 - **No rule in the client.** No tap timers, geometry, undo or tool state in
