@@ -7,8 +7,8 @@
 //!
 //! Screen pixels have y down; sheet units have y up. A rotation is a unit vector, never an angle (no trig).
 
-use crate::V2;
 use crate::model::Anchor;
+use crate::{Point2, Vec2};
 
 /// Screen px per mm for a nominal CSS pixel (96 per inch), used until a screen is calibrated.
 pub const CSS_PX_PER_MM: f64 = 96.0 / 25.4;
@@ -17,34 +17,34 @@ pub const CSS_PX_PER_MM: f64 = 96.0 / 25.4;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Viewport {
     /// The sheet point shown at `at`.
-    pub centre: V2,
+    pub centre: Point2,
     /// Where `centre` is shown, in screen px.
-    pub at: V2,
+    pub at: Point2,
     /// Screen px per sheet unit.
     pub px_per_unit: f64,
     /// The sheet's rotation on screen as a unit vector; `(1, 0)` is none.
-    pub turn: V2,
+    pub turn: Vec2,
 }
 
 impl Viewport {
-    pub fn new(centre: V2, at: V2, px_per_unit: f64) -> Self {
-        Self { centre, at, px_per_unit, turn: V2::new(1.0, 0.0) }
+    pub fn new(centre: Point2, at: Point2, px_per_unit: f64) -> Self {
+        Self { centre, at, px_per_unit, turn: Vec2::new(1.0, 0.0) }
     }
 
     /// Sheet units to screen px.
-    pub fn to_screen(&self, p: V2) -> V2 {
-        let q = p.minus(self.centre);
+    pub fn to_screen(&self, p: Point2) -> Point2 {
+        let q = p - self.centre;
         let (c, s) = (self.turn.x, self.turn.y);
         let k = self.px_per_unit;
-        V2::new(self.at.x + k * (q.x * c - q.y * s), self.at.y - k * (q.x * s + q.y * c))
+        Point2::new(self.at.x + k * (q.x * c - q.y * s), self.at.y - k * (q.x * s + q.y * c))
     }
 
     /// Screen px to sheet units.
-    pub fn to_sheet(&self, px: V2) -> V2 {
+    pub fn to_sheet(&self, px: Point2) -> Point2 {
         let k = self.px_per_unit;
         let (dx, dy) = ((px.x - self.at.x) / k, (self.at.y - px.y) / k);
         let (c, s) = (self.turn.x, self.turn.y);
-        V2::new(self.centre.x + dx * c + dy * s, self.centre.y - dx * s + dy * c)
+        Point2::new(self.centre.x + dx * c + dy * s, self.centre.y - dx * s + dy * c)
     }
 
     /// The map from sheet units to screen px as `[a, b, c, d, e, f]`, where `x' = a·x + c·y + e` and
@@ -59,17 +59,17 @@ impl Viewport {
     }
 
     /// Move by a screen offset (a drag of the paper).
-    pub fn pan(self, d_px: V2) -> Self {
-        let centre = self.to_sheet(self.at.minus(d_px));
+    pub fn pan(self, d_px: Vec2) -> Self {
+        let centre = self.to_sheet(self.at - d_px);
         Self { centre, ..self }
     }
 
     /// Zoom by `k` keeping the sheet point under `px` where it is (a wheel or pinch about the pointer).
-    pub fn zoom_about(self, px: V2, k: f64) -> Self {
+    pub fn zoom_about(self, px: Point2, k: f64) -> Self {
         let held = self.to_sheet(px);
         let mut v = Self { px_per_unit: self.px_per_unit * k, ..self };
-        let drift = v.to_sheet(px).minus(held);
-        v.centre = v.centre.minus(drift);
+        let drift = v.to_sheet(px) - held;
+        v.centre = v.centre - drift;
         v
     }
 
@@ -93,7 +93,7 @@ impl Viewport {
     }
 
     /// The view a [`Home`] gives on a screen with `px_per_mm`, its centre shown at `at`.
-    pub fn from_home(home: &Home, at: V2, px_per_mm: f64) -> Self {
+    pub fn from_home(home: &Home, at: Point2, px_per_mm: f64) -> Self {
         Self { centre: home.centre, at, px_per_unit: home.mm_per_unit * px_per_mm, turn: home.turn }
     }
 }
@@ -102,10 +102,10 @@ impl Viewport {
 /// and the rotation. Context for restoring a composition; never the authority for geometry.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Home {
-    pub centre: V2,
+    pub centre: Point2,
     pub mm_per_unit: f64,
     /// The sheet's x axis on screen, a unit vector; `[1, 0]` (no turn) is left out when written.
-    pub turn: V2,
+    pub turn: Vec2,
 }
 
 impl Home {

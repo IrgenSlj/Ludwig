@@ -111,6 +111,21 @@ pub fn polygon_area(vertices: &[Point2]) -> f64 {
     0.5 * s.value()
 }
 
+/// Whether `p` is inside rings filled even-odd (holes need no orientation), by the ray-crossing rule in floating
+/// point: a point within rounding of an edge may fall either side. Use [`winding`] where that matters.
+pub fn even_odd<'a>(rings: impl IntoIterator<Item = &'a [Point2]>, p: Point2) -> bool {
+    let mut odd = false;
+    for ring in rings {
+        for (i, a) in ring.iter().enumerate() {
+            let b = ring[(i + 1) % ring.len()];
+            if (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x {
+                odd = !odd;
+            }
+        }
+    }
+    odd
+}
+
 /// Winding number of a polygon around `p`, exactly, or `None` when `p` lies
 /// exactly on the boundary. Non-zero means inside.
 pub fn winding(vertices: &[Point2], p: Point2) -> Option<i32> {

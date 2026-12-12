@@ -4,7 +4,7 @@
 //! drive the pad the same way. Its wire form is read by [`super::envelope`].
 
 use super::{Effects, Pad, Prefs, Restyle};
-use crate::V2;
+use crate::Point2;
 use crate::edit::{self, Edit};
 use crate::fill::Pattern;
 use crate::json::Named;
@@ -201,7 +201,7 @@ impl Pad {
                 if !(width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0) {
                     return Err(PadError::Invalid("a canvas needs a positive size"));
                 }
-                self.view.at = V2::new(width / 2.0, height / 2.0);
+                self.view.at = Point2::new(width / 2.0, height / 2.0);
                 self.changed.view = true;
             }
             Command::Zoom { k } => {

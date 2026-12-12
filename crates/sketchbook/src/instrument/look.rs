@@ -10,8 +10,8 @@
 use super::form::{Form, Label, Sizing, ring};
 use super::ticks::{self, Graduation};
 use super::{Edge, Place, Scope};
-use crate::V2;
 use crate::paint::{Geom, Part, Rgba, SELECT};
+use crate::{Dir2, Point2, Vec2};
 
 /// A look the painter draws a coat in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,12 +30,12 @@ pub struct Coat {
 }
 
 /// An instrument on the desk as the painter places its body: `code` (see [`super::Kind::code`]), the sheet point
-/// its origin is at, its axis (unit), and sheet units per instrument mm.
+/// its origin is at, its axis, and sheet units per instrument mm.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Posed {
     pub code: u32,
-    pub at: V2,
-    pub axis: V2,
+    pub at: Point2,
+    pub axis: Dir2,
     pub k: f64,
 }
 
@@ -44,7 +44,7 @@ pub struct Posed {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Shown {
     pub code: u32,
-    pub at: V2,
+    pub at: Point2,
     pub coats: Vec<Coat>,
 }
 
@@ -91,7 +91,7 @@ const CHIP_GAP: f64 = 14.0;
 /// An average figure's width in em.
 const FIGURE: f64 = 0.58;
 /// The instrument's own frame.
-const OWN: Place = Place { at: V2::new(0.0, 0.0), dir: V2::new(1.0, 0.0), k: 1.0 };
+const OWN: Place = Place { at: Point2::ORIGIN, dir: Dir2::X, k: 1.0 };
 
 /// The engraving colour for the paper under the desk.
 pub fn ink(scope: &Scope) -> Rgba {
@@ -100,7 +100,7 @@ pub fn ink(scope: &Scope) -> Rgba {
 
 /// A form's body in its own mm, engraved for `reading`.
 pub fn body(form: &Form, reading: &Reading) -> Vec<Coat> {
-    let rings = |rs: &Vec<Vec<V2>>, colour| Part { geom: Geom::Rings(rs.clone()), colour };
+    let rings = |rs: &Vec<Vec<Point2>>, colour| Part { geom: Geom::Rings(rs.clone()), colour };
     let mut coats = vec![Coat { look: Look::Acrylic, parts: form.pieces.iter().map(|r| rings(r, ACRYLIC)).collect() }];
     if !form.metal.is_empty() {
         coats.push(Coat { look: Look::Metal, parts: form.metal.iter().map(|m| rings(&m.rings, m.colour)).collect() });
@@ -110,8 +110,8 @@ pub fn body(form: &Form, reading: &Reading) -> Vec<Coat> {
         for s in &form.scales {
             ticks::scale(s, reading.per_mm, g, &mut marks, &mut labels);
             if let Some(text) = &reading.caption {
-                let along = s.b.minus(s.a).scale(1.0 / s.b.dist(s.a));
-                let at = s.b.plus(along.scale(10.0)).plus(s.inward.scale(ticks::EM));
+                let along = (s.b - s.a) * (1.0 / s.b.distance(s.a));
+                let at = s.b + along * 10.0 + s.inward * ticks::EM;
                 labels.push(Label { at, em: ticks::EM, up: s.up, text: text.clone() });
             }
         }
@@ -151,33 +151,33 @@ fn caption(scope: &Scope, unit: &str) -> String {
 
 /// Engraved text at a place, upright toward its `up`.
 pub fn label(l: &Label, place: &Place, colour: Rgba) -> Part {
-    let up = place.vector(l.up).scale(1.0 / place.k);
-    let along = up.perp().scale(-1.0);
+    let up = place.vector(l.up.vec()) * (1.0 / place.k);
+    let along = -up.perp();
     let em = l.em * place.k;
     let w = FIGURE * em * l.text.chars().count() as f64;
     let c = place.sheet(l.at);
-    let tl = c.minus(along.scale(w / 2.0)).plus(up.scale(0.62 * em));
-    let frame = [tl, tl.plus(along.scale(em)), tl.minus(up.scale(em))];
-    let corners = [tl, tl.plus(along.scale(w)), tl.plus(along.scale(w)).minus(up.scale(em)), tl.minus(up.scale(em))];
+    let tl = c - along * (w / 2.0) + up * (0.62 * em);
+    let frame = [tl, tl + along * em, tl - up * em];
+    let corners = [tl, tl + along * w, tl + along * w - up * em, tl - up * em];
     Part { geom: Geom::Text { frame, corners, text: l.text.clone() }, colour }
 }
 
 /// A held edge pointed out, a fixed width on screen.
 pub fn held(edge: &Edge, place: &Place, units_per_px: f64) -> Part {
-    let path: Vec<V2> = edge.path().iter().map(|p| place.sheet(*p)).collect();
+    let path: Vec<Point2> = edge.path().iter().map(|p| place.sheet(*p)).collect();
     let segs = path.windows(2).map(|w| [w[0], w[1]]).collect();
     Part { geom: Geom::Lines { segs, width: HELD_PX * units_per_px }, colour: SELECT }
 }
 
 /// A reading on paper beside `at`, upright on the sheet, a fixed size on screen.
-pub fn chip(at: V2, text: &str, units_per_px: f64) -> Vec<Part> {
+pub fn chip(at: Point2, text: &str, units_per_px: f64) -> Vec<Part> {
     let em = CHIP_EM * units_per_px;
-    let half = V2::new(0.5 * FIGURE * em * text.chars().count() as f64 + 0.45 * em, 0.78 * em);
-    let c = at.plus(V2::new(half.x + CHIP_GAP * units_per_px, half.y + CHIP_GAP * units_per_px));
-    let (min, max) = (c.minus(half), c.plus(half));
-    let corners = [min, V2::new(max.x, min.y), max, V2::new(min.x, max.y)];
-    let tl = V2::new(min.x + 0.45 * em, c.y + 0.68 * em);
-    let frame = [tl, V2::new(tl.x + em, tl.y), V2::new(tl.x, tl.y - em)];
+    let half = Vec2::new(0.5 * FIGURE * em * text.chars().count() as f64 + 0.45 * em, 0.78 * em);
+    let c = at + half + Vec2::new(CHIP_GAP * units_per_px, CHIP_GAP * units_per_px);
+    let (min, max) = (c - half, c + half);
+    let corners = [min, Point2::new(max.x, min.y), max, Point2::new(min.x, max.y)];
+    let tl = Point2::new(min.x + 0.45 * em, c.y + 0.68 * em);
+    let frame = [tl, Point2::new(tl.x + em, tl.y), Point2::new(tl.x, tl.y - em)];
     vec![
         Part { geom: Geom::Rings(vec![corners.to_vec()]), colour: HALO },
         Part { geom: Geom::Text { frame, corners, text: text.to_owned() }, colour: SELECT },
@@ -185,8 +185,8 @@ pub fn chip(at: V2, text: &str, units_per_px: f64) -> Vec<Part> {
 }
 
 /// Whole degrees of a direction, 0 to 359, for a reading.
-pub fn degrees(dir: V2) -> String {
-    let d = crate::angle::degrees(dir).round() as i64 % 360;
+pub fn degrees(dir: Dir2) -> String {
+    let d = ludwig_math::angle::degrees(dir.vec()).round() as i64 % 360;
     format!("{d}°")
 }
 

@@ -3,9 +3,9 @@
 //! and is never stored. The pad refuses the tool on a sheet that is not to scale.
 
 use super::{Cx, Event, Outcome, Status, Tool};
-use crate::V2;
 use crate::paint::{Geom, Part, Rgba, SELECT};
 use crate::scale;
+use crate::{Point2, Vec2};
 
 /// The paper behind the reading, so it reads over any marks.
 const HALO: Rgba = Rgba(0xfbfc_fee8);
@@ -19,7 +19,7 @@ const FIGURE: f64 = 0.58;
 
 #[derive(Clone, Debug, Default)]
 pub struct Measure {
-    from: Option<V2>,
+    from: Option<Point2>,
     reading: Option<String>,
 }
 
@@ -28,7 +28,7 @@ impl Measure {
         Self::default()
     }
 
-    fn show(&mut self, a: V2, b: V2, cx: &Cx) -> Outcome {
+    fn show(&mut self, a: Point2, b: Point2, cx: &Cx) -> Outcome {
         let Some(mm) = cx.active().and_then(|s| s.head.anchor.measure(a, b)) else {
             self.reading = None;
             return Outcome::clear();
@@ -41,22 +41,22 @@ impl Measure {
 }
 
 /// The line between `a` and `b` with a tick across each end, and the reading on paper beside its middle.
-fn parts(a: V2, b: V2, text: &str, k: f64) -> Vec<Part> {
-    let d = b.minus(a);
-    let len = d.len();
-    let across = if len > 0.0 { d.scale(1.0 / len).perp() } else { V2::new(0.0, 1.0) };
-    let tick = across.scale(TICK * k);
-    let segs = vec![[a, b], [a.minus(tick), a.plus(tick)], [b.minus(tick), b.plus(tick)]];
+fn parts(a: Point2, b: Point2, text: &str, k: f64) -> Vec<Part> {
+    let d = b - a;
+    let len = d.length();
+    let across = if len > 0.0 { (d * (1.0 / len)).perp() } else { Vec2::new(0.0, 1.0) };
+    let tick = across * (TICK * k);
+    let segs = vec![[a, b], [a - tick, a + tick], [b - tick, b + tick]];
     // The reading sits on the line's upper side, upright on screen.
-    let up = if across.y < 0.0 { across.scale(-1.0) } else { across };
+    let up = if across.y < 0.0 { across * (-1.0) } else { across };
     let em = EM * k;
-    let half = V2::new(0.5 * FIGURE * em * text.chars().count() as f64 + 0.4 * em, 0.75 * em);
+    let half = Vec2::new(0.5 * FIGURE * em * text.chars().count() as f64 + 0.4 * em, 0.75 * em);
     let lift = GAP * k + (half.x * up.x).abs() + half.y * up.y;
-    let c = a.lerp(b, 0.5).plus(up.scale(lift));
-    let (min, max) = (c.minus(half), c.plus(half));
-    let corners = [min, V2::new(max.x, min.y), max, V2::new(min.x, max.y)];
-    let at = V2::new(min.x + 0.4 * em, c.y + 0.68 * em);
-    let frame = [at, V2::new(at.x + em, at.y), V2::new(at.x, at.y - em)];
+    let c = a.lerp(b, 0.5) + up * lift;
+    let (min, max) = (c - half, c + half);
+    let corners = [min, Point2::new(max.x, min.y), max, Point2::new(min.x, max.y)];
+    let at = Point2::new(min.x + 0.4 * em, c.y + 0.68 * em);
+    let frame = [at, Point2::new(at.x + em, at.y), Point2::new(at.x, at.y - em)];
     vec![
         Part { geom: Geom::Lines { segs, width: LINE * k }, colour: SELECT },
         Part { geom: Geom::Rings(vec![corners.to_vec()]), colour: HALO },
@@ -110,15 +110,16 @@ mod tests {
     #[test]
     fn the_reading_sits_clear_of_the_line_on_its_upper_side() {
         let k = 0.5;
-        for b in [V2::new(100.0, 0.0), V2::new(0.0, 100.0), V2::new(-80.0, -60.0)] {
-            let parts = parts(V2::default(), b, "100.0 mm", k);
+        for b in [Point2::new(100.0, 0.0), Point2::new(0.0, 100.0), Point2::new(-80.0, -60.0)] {
+            let parts = parts(Point2::default(), b, "100.0 mm", k);
             let Geom::Text { corners, .. } = &parts[2].geom else { panic!("a reading") };
             // No corner of the reading's paper comes nearer the line than the gap.
-            let dir = b.scale(1.0 / b.len());
+            let len = b.distance(Point2::ORIGIN);
+            let dir = b.to_vec() * (1.0 / len);
             for c in corners {
-                let off = c.cross(dir).abs();
-                let along = c.dot(dir);
-                assert!(off >= GAP * k - 1e-9 || along < 0.0 || along > b.len(), "{c:?} on the line to {b:?}");
+                let off = c.to_vec().cross(dir).abs();
+                let along = c.to_vec().dot(dir);
+                assert!(off >= GAP * k - 1e-9 || along < 0.0 || along > len, "{c:?} on the line to {b:?}");
             }
             assert!(corners.iter().all(|c| c.y >= -1e-9 || b.y < 0.0), "above a level or rising line");
         }

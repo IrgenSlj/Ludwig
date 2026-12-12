@@ -4,7 +4,7 @@
 //! undone in one step. A latched eraser erases while it hovers, until the press that lifts it.
 
 use super::{Cx, Draft, Event, Outcome, Tool};
-use crate::V2;
+use crate::Point2;
 use crate::edit::Edit;
 use crate::hit::Bounds;
 use crate::model::ItemId;
@@ -14,7 +14,7 @@ const REACH_PX: f64 = 4.0;
 
 #[derive(Clone, Debug, Default)]
 pub struct Eraser {
-    last: Option<V2>,
+    last: Option<Point2>,
     hit: Vec<ItemId>,
 }
 
@@ -24,7 +24,7 @@ impl Eraser {
     }
 
     /// Adds what the move `a`–`b` touches. Returns whether anything was added.
-    fn sweep(&mut self, a: V2, b: V2, cx: &mut Cx) -> bool {
+    fn sweep(&mut self, a: Point2, b: Point2, cx: &mut Cx) -> bool {
         let Some(sheet) = cx.book.sheet(cx.sheet) else { return false };
         let tol = REACH_PX * cx.units_per_px;
         let Some(reach) = Bounds::of([a, b]).map(|r| r.grow(tol)) else { return false };

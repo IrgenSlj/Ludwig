@@ -10,7 +10,7 @@
 //! [`Latch`] is the pen: a double tap puts it down (drawing follows the pointer, pressed or not) and a press or a
 //! double tap, per [`LiftOn`], lifts it. A release never lifts it.
 
-use crate::V2;
+use crate::Point2;
 
 /// The kind of pointer, which sets how loose a tap may be.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,7 +46,7 @@ struct Press {
     pointer: Pointer,
     rules: TapRules,
     t_ms: f64,
-    at: V2,
+    at: Point2,
     count: u32,
     /// Still within the slop.
     tap: bool,
@@ -66,14 +66,14 @@ impl Taps {
 
     /// A press, with the rules for its pointer. Returns its place in the series: 1 for a first press, 2 for the
     /// second of a double tap, and so on.
-    pub fn down_with(&mut self, rules: TapRules, pointer: Pointer, t_ms: f64, at: V2) -> u32 {
+    pub fn down_with(&mut self, rules: TapRules, pointer: Pointer, t_ms: f64, at: Point2) -> u32 {
         let count = match self.last {
             Some(l)
                 if l.tap
                     && !l.held
                     && l.pointer == pointer
                     && t_ms - l.t_ms <= rules.interval_ms
-                    && at.dist(l.at) <= rules.radius_px =>
+                    && at.distance(l.at) <= rules.radius_px =>
             {
                 l.count + 1
             }
@@ -84,15 +84,15 @@ impl Taps {
     }
 
     /// A press with the default rules for its pointer.
-    pub fn down(&mut self, pointer: Pointer, t_ms: f64, at: V2) -> u32 {
+    pub fn down(&mut self, pointer: Pointer, t_ms: f64, at: Point2) -> u32 {
         self.down_with(TapRules::of(pointer), pointer, t_ms, at)
     }
 
     /// Movement while pressed. Returns true once the press has become a drag.
-    pub fn moved(&mut self, at: V2) -> bool {
+    pub fn moved(&mut self, at: Point2) -> bool {
         match &mut self.last {
             Some(p) if p.held => {
-                if at.dist(p.at) > p.rules.slop_px {
+                if at.distance(p.at) > p.rules.slop_px {
                     p.tap = false;
                 }
                 !p.tap

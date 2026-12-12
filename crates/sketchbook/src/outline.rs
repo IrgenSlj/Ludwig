@@ -8,10 +8,10 @@
 //! Everything is measured in time or length, never in samples, so a pen at 240 Hz and a mouse at 60 Hz draw the
 //! same line from the same hand. The time constants give at 60 Hz the per-sample smoothing the pad was tuned with.
 
-use crate::V2;
 use crate::media::{self, Spec};
 use crate::model::{Line, Medium, Pressure, Sample, Size, Stroke};
-use crate::v2::Within;
+use crate::within::Within;
+use crate::{Point2, Vec2};
 
 /// Samples closer than this to the last kept one (screen pixels) are skipped.
 const MIN_STEP_PX: f64 = 0.6;
@@ -44,7 +44,7 @@ fn taper(dt: f64, span: f64, from: f64) -> f64 {
 /// A centreline node: position and half-width, sheet units.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Node {
-    pub at: V2,
+    pub at: Point2,
     pub r: f64,
 }
 
@@ -83,7 +83,7 @@ impl Tracer {
     pub fn push(&mut self, s: Sample) {
         self.tip = Some(s);
         let (step, dt) = match self.last {
-            Some(l) => (l.at.dist(s.at) / self.scale, (s.t_ms - l.t_ms).max(0.0)),
+            Some(l) => (l.at.distance(s.at) / self.scale, (s.t_ms - l.t_ms).max(0.0)),
             None => (0.0, 0.0),
         };
         if self.last.is_some() && step < MIN_STEP_PX {
@@ -174,51 +174,51 @@ pub fn line_nodes(medium: Medium, size: Size, line: &Line) -> Vec<Node> {
     line.vertices.iter().chain(close).map(|&at| Node { at, r }).collect()
 }
 
-fn turn_cw(v: V2) -> V2 {
-    V2::new(v.x * COS_STEP + v.y * SIN_STEP, -v.x * SIN_STEP + v.y * COS_STEP)
+fn turn_cw(v: Vec2) -> Vec2 {
+    Vec2::new(v.x * COS_STEP + v.y * SIN_STEP, -v.x * SIN_STEP + v.y * COS_STEP)
 }
 
 /// The closed outline around a centreline: left side, round end cap, right side back, round start cap. Fill it with
 /// the non-zero rule (sharp turns make the inner side overlap itself).
-pub fn outline(nodes: &[Node]) -> Vec<V2> {
+pub fn outline(nodes: &[Node]) -> Vec<Point2> {
     let n = nodes.len();
     if n == 0 {
         return Vec::new();
     }
     if n == 1 {
         let Node { at, r } = nodes[0];
-        let mut u = V2::new(0.0, r);
+        let mut u = Vec2::new(0.0, r);
         return (0..16)
             .map(|_| {
-                let p = at.plus(u);
+                let p = at + u;
                 u = turn_cw(u);
                 p
             })
             .collect();
     }
     let mut normals = Vec::with_capacity(n);
-    let mut last = V2::new(0.0, 1.0);
+    let mut last = Vec2::new(0.0, 1.0);
     for i in 0..n {
-        let d = nodes[(i + 1).min(n - 1)].at.minus(nodes[i.saturating_sub(1)].at);
-        let len = d.len();
+        let d = nodes[(i + 1).min(n - 1)].at - nodes[i.saturating_sub(1)].at;
+        let len = d.length();
         if len > 0.0 {
-            last = d.scale(1.0 / len).perp();
+            last = (d * (1.0 / len)).perp();
         }
         normals.push(last);
     }
     let mut out = Vec::with_capacity(2 * n + 16);
-    out.extend(nodes.iter().zip(&normals).map(|(k, m)| k.at.plus(m.scale(k.r))));
+    out.extend(nodes.iter().zip(&normals).map(|(k, &m)| k.at + m * k.r));
     // End cap: from the left offset, clockwise through the forward direction to the right offset.
-    let mut u = normals[n - 1].scale(nodes[n - 1].r);
+    let mut u = normals[n - 1] * nodes[n - 1].r;
     for _ in 0..7 {
         u = turn_cw(u);
-        out.push(nodes[n - 1].at.plus(u));
+        out.push(nodes[n - 1].at + u);
     }
-    out.extend(nodes.iter().zip(&normals).rev().map(|(k, m)| k.at.minus(m.scale(k.r))));
-    let mut u = normals[0].scale(-nodes[0].r);
+    out.extend(nodes.iter().zip(&normals).rev().map(|(k, &m)| k.at - m * k.r));
+    let mut u = normals[0] * (-nodes[0].r);
     for _ in 0..7 {
         u = turn_cw(u);
-        out.push(nodes[0].at.plus(u));
+        out.push(nodes[0].at + u);
     }
     out
 }
@@ -229,7 +229,12 @@ mod tests {
 
     fn line(n: usize, pressure: Pressure) -> Stroke {
         let samples = (0..n)
-            .map(|i| Sample { at: V2::new(i as f64 * 4.0, 0.0), pressure: 0.5, tilt_deg: 0.0, t_ms: i as f64 * 8.0 })
+            .map(|i| Sample {
+                at: Point2::new(i as f64 * 4.0, 0.0),
+                pressure: 0.5,
+                tilt_deg: 0.0,
+                t_ms: i as f64 * 8.0,
+            })
             .collect();
         Stroke { pressure, scale: 1.0, samples, guide: Default::default() }
     }
@@ -241,8 +246,8 @@ mod tests {
         assert!(nodes.iter().all(|k| (k.r - r).abs() < 1e-12));
         let (a, b) = (nodes[0].at, nodes[nodes.len() - 1].at);
         for p in outline(&nodes) {
-            let t = (p.minus(a).dot(b.minus(a)) / b.minus(a).dot(b.minus(a))).within(0.0, 1.0);
-            assert!((p.dist(a.lerp(b, t)) - r).abs() < 1e-9, "{p:?}");
+            let t = ((p - a).dot(b - a) / (b - a).dot(b - a)).within(0.0, 1.0);
+            assert!((p.distance(a.lerp(b, t)) - r).abs() < 1e-9, "{p:?}");
         }
     }
 
@@ -275,7 +280,12 @@ mod tests {
         let samples = (0..=(rate / 2.0) as usize)
             .map(|k| {
                 let t = k as f64 / rate;
-                Sample { at: V2::new(400.0 * t, 1500.0 * t * t), pressure: 0.3 + t, tilt_deg: 0.0, t_ms: 1000.0 * t }
+                Sample {
+                    at: Point2::new(400.0 * t, 1500.0 * t * t),
+                    pressure: 0.3 + t,
+                    tilt_deg: 0.0,
+                    t_ms: 1000.0 * t,
+                }
             })
             .collect();
         Stroke { pressure, scale: 1.0, samples, guide: Default::default() }
@@ -285,9 +295,9 @@ mod tests {
     fn apart(a: &[Node], b: &[Node]) -> (f64, f64) {
         let near = |n: &Node| {
             let on = |w: &[Node]| {
-                let ab = w[1].at.minus(w[0].at);
-                let t = (n.at.minus(w[0].at).dot(ab) / ab.dot(ab).max(f64::MIN_POSITIVE)).within(0.0, 1.0);
-                (n.at.dist(w[0].at.lerp(w[1].at, t)), w[0].r + (w[1].r - w[0].r) * t)
+                let ab = w[1].at - w[0].at;
+                let t = ((n.at - w[0].at).dot(ab) / ab.dot(ab).max(f64::MIN_POSITIVE)).within(0.0, 1.0);
+                (n.at.distance(w[0].at.lerp(w[1].at, t)), w[0].r + (w[1].r - w[0].r) * t)
             };
             b.windows(2).map(on).fold((f64::MAX, 0.0), |m, x| if x.0 < m.0 { x } else { m })
         };

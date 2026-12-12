@@ -5,9 +5,9 @@
 use super::Kind;
 use super::edge::Edge;
 use super::form::{Form, Label, Scale, Sizing, ring};
-use crate::V2;
-use crate::angle;
 use crate::model::Hole;
+use crate::{Dir2, Point2, Vec2};
+use ludwig_math::angle;
 
 /// A hole as the plate lists it.
 #[derive(Clone, Copy)]
@@ -19,10 +19,10 @@ enum Cut {
 }
 
 impl Cut {
-    fn size(self) -> V2 {
+    fn size(self) -> Vec2 {
         match self {
-            Cut::Circle(d) | Cut::Square(d) => V2::new(d, d),
-            Cut::Ellipse(d) => V2::new(d, d / 3.0_f64.sqrt()),
+            Cut::Circle(d) | Cut::Square(d) => Vec2::new(d, d),
+            Cut::Ellipse(d) => Vec2::new(d, d / 3.0_f64.sqrt()),
         }
     }
 
@@ -90,7 +90,7 @@ pub fn form() -> Form {
     let mut rings = vec![rounded(hw, hh, CORNER)];
     let (mut edges, mut marks, mut labels) = (Vec::new(), Vec::new(), Vec::new());
     let mut top = hh - MARGIN;
-    let mut grip = V2::default();
+    let mut grip = Point2::default();
     for (i, row) in ROWS.iter().enumerate() {
         let h = row.iter().map(|c| c.size().y).fold(0.0, f64::max);
         let span = row.iter().map(|c| c.size().x).sum::<f64>() + GAP * (row.len() - 1) as f64;
@@ -98,32 +98,30 @@ pub fn form() -> Form {
         let mut x = -span / 2.0;
         for &cut in *row {
             let size = cut.size();
-            let c = V2::new(x + size.x / 2.0, y);
+            let c = Point2::new(x + size.x / 2.0, y);
             x += size.x + GAP;
             let (ring_, edge) = match cut {
-                Cut::Circle(d) => (ring(c, d / 2.0), Edge::Arc { c, r: d / 2.0, half: V2::default() }),
+                Cut::Circle(d) => (ring(c, d / 2.0), Edge::Arc { c, r: d / 2.0, half: None }),
                 Cut::Square(_) => (square(c, size), Edge::Hole { hole: Hole::Square, c, size }),
                 Cut::Ellipse(_) => (ellipse(c, size), Edge::Hole { hole: Hole::Ellipse, c, size }),
             };
             rings.push(ring_);
             edges.push(edge);
             let (rx, ry) = (size.x / 2.0, size.y / 2.0);
-            for (d, r) in
-                [(V2::new(1.0, 0.0), rx), (V2::new(-1.0, 0.0), rx), (V2::new(0.0, 1.0), ry), (V2::new(0.0, -1.0), ry)]
-            {
-                marks.push([c.plus(d.scale(r + MARK.0)), c.plus(d.scale(r + MARK.0 + MARK.1))]);
+            for (d, r) in [(Dir2::X, rx), (-Dir2::X, rx), (Dir2::Y, ry), (-Dir2::Y, ry)] {
+                marks.push([c + d * (r + MARK.0), c + d * (r + MARK.0 + MARK.1)]);
             }
-            let at = V2::new(c.x, y - h / 2.0 - FIGURE / 2.0);
-            labels.push(Label { at, em: 2.2, up: V2::new(0.0, 1.0), text: format!("{}", cut.figure() as u32) });
+            let at = Point2::new(c.x, y - h / 2.0 - FIGURE / 2.0);
+            labels.push(Label { at, em: 2.2, up: Dir2::Y, text: format!("{}", cut.figure() as u32) });
         }
         if i == 1 {
-            grip = V2::new((span / 2.0 + hw) / 2.0, y);
+            grip = Point2::new((span / 2.0 + hw) / 2.0, y);
         }
         top -= h + FIGURE + GAP;
     }
-    let (lo, hi) = (V2::new(-hw + CORNER, -hh), V2::new(hw - CORNER, -hh));
+    let (lo, hi) = (Point2::new(-hw + CORNER, -hh), Point2::new(hw - CORNER, -hh));
     edges.push(Edge::Line { a: lo, b: hi });
-    edges.push(Edge::Line { a: V2::new(-hw + CORNER, hh), b: V2::new(hw - CORNER, hh) });
+    edges.push(Edge::Line { a: Point2::new(-hw + CORNER, hh), b: Point2::new(hw - CORNER, hh) });
     let mut f = Form {
         kind: Kind::Template,
         sizing: Sizing::Paper,
@@ -131,48 +129,47 @@ pub fn form() -> Form {
         metal: Vec::new(),
         edges,
         scales: vec![Scale {
-            a: V2::new(-hw + 2.0 * CORNER, -hh),
-            b: V2::new(hw - 4.0 * CORNER, -hh),
-            inward: V2::new(0.0, 1.0),
-            up: V2::new(0.0, 1.0),
+            a: Point2::new(-hw + 2.0 * CORNER, -hh),
+            b: Point2::new(hw - 4.0 * CORNER, -hh),
+            inward: Dir2::Y,
+            up: Dir2::Y,
         }],
         dials: Vec::new(),
         marks,
         labels,
         grip: (grip, 7.0),
-        pivot: V2::default(),
+        pivot: Point2::default(),
     };
-    f.labels.push(Label {
-        at: V2::new(hw - 2.0 * CORNER, -hh + 3.0),
-        em: 2.2,
-        up: V2::new(0.0, 1.0),
-        text: "mm".into(),
-    });
+    f.labels.push(Label { at: Point2::new(hw - 2.0 * CORNER, -hh + 3.0), em: 2.2, up: Dir2::Y, text: "mm".into() });
     f
 }
 
 /// A rectangle of half sizes `hw` × `hh` about the zero with round corners of radius `r`.
-fn rounded(hw: f64, hh: f64, r: f64) -> Vec<V2> {
-    let quarter: Vec<V2> = angle::circle(1).into_iter().take(13).collect();
-    let corners =
-        [V2::new(hw - r, hh - r), V2::new(-hw + r, hh - r), V2::new(-hw + r, -hh + r), V2::new(hw - r, -hh + r)];
+fn rounded(hw: f64, hh: f64, r: f64) -> Vec<Point2> {
+    let quarter: Vec<Dir2> = angle::circle(1).into_iter().take(13).collect();
+    let corners = [
+        Point2::new(hw - r, hh - r),
+        Point2::new(-hw + r, hh - r),
+        Point2::new(-hw + r, -hh + r),
+        Point2::new(hw - r, -hh + r),
+    ];
     let mut out = Vec::new();
     for (q, c) in corners.iter().enumerate() {
         for d in &quarter {
             let d = (0..q).fold(*d, |v, _| v.perp());
-            out.push(c.plus(d.scale(r)));
+            out.push(*c + d * r);
         }
     }
     out
 }
 
-fn square(c: V2, size: V2) -> Vec<V2> {
+fn square(c: Point2, size: Vec2) -> Vec<Point2> {
     let (x, y) = (size.x / 2.0, size.y / 2.0);
-    vec![c.plus(V2::new(-x, -y)), c.plus(V2::new(x, -y)), c.plus(V2::new(x, y)), c.plus(V2::new(-x, y))]
+    vec![c + Vec2::new(-x, -y), c + Vec2::new(x, -y), c + Vec2::new(x, y), c + Vec2::new(-x, y)]
 }
 
-fn ellipse(c: V2, size: V2) -> Vec<V2> {
-    angle::circle(2).into_iter().map(|d| c.plus(V2::new(d.x * size.x / 2.0, d.y * size.y / 2.0))).collect()
+fn ellipse(c: Point2, size: Vec2) -> Vec<Point2> {
+    angle::circle(2).into_iter().map(|d| c + Vec2::new(d.x() * size.x / 2.0, d.y() * size.y / 2.0)).collect()
 }
 
 #[cfg(test)]
@@ -184,11 +181,11 @@ mod tests {
         let f = form();
         let (lo, hi) = f.bounds();
         assert!((hi.x - lo.x - WIDTH).abs() < 1e-9);
-        let boxes: Vec<(V2, V2)> = f.pieces[0][1..]
+        let boxes: Vec<(Point2, Point2)> = f.pieces[0][1..]
             .iter()
             .map(|r| {
-                r.iter().fold((V2::new(f64::MAX, f64::MAX), V2::new(f64::MIN, f64::MIN)), |(a, b), p| {
-                    (V2::new(a.x.min(p.x), a.y.min(p.y)), V2::new(b.x.max(p.x), b.y.max(p.y)))
+                r.iter().fold((Point2::new(f64::MAX, f64::MAX), Point2::new(f64::MIN, f64::MIN)), |(a, b), p| {
+                    (Point2::new(a.x.min(p.x), a.y.min(p.y)), Point2::new(b.x.max(p.x), b.y.max(p.y)))
                 })
             })
             .collect();

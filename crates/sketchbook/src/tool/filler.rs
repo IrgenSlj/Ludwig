@@ -6,7 +6,7 @@
 //! colour and density from the pen.
 
 use super::{Act, Cx, Draft, Event, Outcome, Region, Status, Tool};
-use crate::V2;
+use crate::Point2;
 use crate::edit::Edit;
 use crate::fill::{self, Pattern};
 use crate::model::{Body, Fill};
@@ -18,9 +18,9 @@ const MIN_LASSO: usize = 3;
 /// The fill tool.
 #[derive(Clone, Debug, Default)]
 pub struct Filler {
-    lasso: Vec<V2>,
+    lasso: Vec<Point2>,
     /// A tap waiting for its series to settle, so a double tap can latch instead.
-    tap: Option<V2>,
+    tap: Option<Point2>,
     /// The regions around the pointer, smallest first, and which one the preview shows.
     around: Vec<Region>,
     choice: usize,

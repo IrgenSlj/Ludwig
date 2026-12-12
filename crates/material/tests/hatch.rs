@@ -1,10 +1,10 @@
 //! Oracles for M1: coverage, ends on the boundary, exact scaling, origin anchoring, the pattern text round trip,
 //! paper and model space, the minimum gap, and the hatch bits on every target.
 
-use ludwig_material::P2;
 use ludwig_material::catalogue::{Density, MIN_GAP_MM, Material, catalogue, closest_gap, hatch_pen_mm};
 use ludwig_material::hatch::{HatchError, MAX_LINES, Mark, Placement, area, contains, hatch};
 use ludwig_material::pattern::{Family, Pattern, Space, Units, parse, write};
+use ludwig_math::vec::{Point2 as P2, Vec2};
 
 /// A wall corner in plan with a duct through it, model mm.
 fn region() -> Vec<Vec<P2>> {
@@ -29,9 +29,9 @@ fn on_boundary(rings: &[Vec<P2>], p: P2) -> bool {
     rings.iter().any(|r| {
         (0..r.len()).any(|i| {
             let (a, b) = (r[i], r[(i + 1) % r.len()]);
-            let d = b.minus(a);
-            let t = (p.minus(a).dot(d) / d.dot(d)).clamp(0.0, 1.0);
-            p.dist(a.lerp(b, t)) < 1e-9
+            let d = b - a;
+            let t = ((p - a).dot(d) / d.dot(d)).clamp(0.0, 1.0);
+            p.distance(a.lerp(b, t)) < 1e-9
         })
     })
 }
@@ -42,7 +42,7 @@ fn inside(rings: &[Vec<P2>], p: P2) -> bool {
 }
 
 fn perimeter(rings: &[Vec<P2>]) -> f64 {
-    rings.iter().map(|r| (0..r.len()).map(|i| r[i].dist(r[(i + 1) % r.len()])).sum::<f64>()).sum()
+    rings.iter().map(|r| (0..r.len()).map(|i| r[i].distance(r[(i + 1) % r.len()])).sum::<f64>()).sum()
 }
 
 #[test]
@@ -54,7 +54,7 @@ fn solid_lines_sweep_the_area_and_end_on_the_boundary() {
         let marks = hatch(&p, &rings, &place).unwrap();
         for (k, f) in p.families.iter().enumerate().filter(|(_, f)| f.dashes.is_empty()) {
             let lines = dashes(&marks, k);
-            let swept: f64 = lines.iter().map(|(a, b)| a.dist(*b)).sum::<f64>() * f.pitch * place.mm_per_unit;
+            let swept: f64 = lines.iter().map(|(a, b)| a.distance(*b)).sum::<f64>() * f.pitch * place.mm_per_unit;
             // Each line stands for a band one pitch wide, so the sweep differs from the area by at most a pitch
             // along the region's extent across the lines, per crossing of the boundary.
             let pitch = f.pitch * place.mm_per_unit;
@@ -76,7 +76,7 @@ fn lines_cover_a_fitting_rectangle_exactly() {
     for k in 0..2 {
         let lines = dashes(&marks, k);
         assert_eq!(lines.len(), 10);
-        assert_eq!(lines.iter().map(|(a, b)| a.dist(*b)).sum::<f64>() * 60.0, area(&square));
+        assert_eq!(lines.iter().map(|(a, b)| a.distance(*b)).sum::<f64>() * 60.0, area(&square));
     }
 }
 
@@ -91,7 +91,7 @@ fn dashes_and_dots_stay_inside_and_keep_their_lengths() {
                 Mark::Dash { family, a, b } => {
                     let f = &p.families[family];
                     let longest = f.dashes.iter().fold(0.0_f64, |x, d| x.max(*d)) * place.mm_per_unit;
-                    assert!(f.dashes.is_empty() || a.dist(b) <= longest + 1e-9, "{m:?}");
+                    assert!(f.dashes.is_empty() || a.distance(b) <= longest + 1e-9, "{m:?}");
                     assert!(inside(&rings, a.lerp(b, 0.5)), "{m:?}");
                 }
                 Mark::Dot { at, .. } => assert!(inside(&rings, at), "{m:?}"),
@@ -113,24 +113,25 @@ fn hatch_scales_exactly_and_follows_its_origin() {
     let place = Placement::of(&p, 20.0, 1.0);
     let base = hatch(&p, &rings, &place).unwrap();
     // Region, scale and origin doubled: every mark doubles, bit for bit.
-    let big: Vec<Vec<P2>> = rings.iter().map(|r| r.iter().map(|q| q.scale(2.0)).collect()).collect();
-    let twice = hatch(&p, &big, &Placement::of(&p, 40.0, 1.0)).unwrap();
+    let twice = |q: P2| P2::ORIGIN + q.to_vec() * 2.0;
+    let big: Vec<Vec<P2>> = rings.iter().map(|r| r.iter().map(|&q| twice(q)).collect()).collect();
+    let doubled_marks = hatch(&p, &big, &Placement::of(&p, 40.0, 1.0)).unwrap();
     let doubled: Vec<Mark> = base
         .iter()
         .map(|m| match *m {
-            Mark::Dash { family, a, b } => Mark::Dash { family, a: a.scale(2.0), b: b.scale(2.0) },
-            Mark::Dot { family, at } => Mark::Dot { family, at: at.scale(2.0) },
+            Mark::Dash { family, a, b } => Mark::Dash { family, a: twice(a), b: twice(b) },
+            Mark::Dot { family, at } => Mark::Dot { family, at: twice(at) },
         })
         .collect();
-    assert_eq!(twice, doubled);
+    assert_eq!(doubled_marks, doubled);
     // Region and origin moved together: the same marks, moved.
-    let by = P2::new(1234.5, -678.25);
-    let moved: Vec<Vec<P2>> = rings.iter().map(|r| r.iter().map(|q| q.plus(by)).collect()).collect();
-    let shifted = hatch(&p, &moved, &Placement { origin: by, ..place }).unwrap();
+    let by = Vec2::new(1234.5, -678.25);
+    let moved: Vec<Vec<P2>> = rings.iter().map(|r| r.iter().map(|&q| q + by).collect()).collect();
+    let shifted = hatch(&p, &moved, &Placement { origin: P2::ORIGIN + by, ..place }).unwrap();
     assert_eq!(shifted.len(), base.len());
     for (m, n) in base.iter().zip(&shifted) {
         let (Mark::Dash { a, .. }, Mark::Dash { a: b, .. }) = (m, n) else { panic!("dashes only") };
-        assert!(a.plus(by).dist(*b) < 1e-6, "{a:?} {b:?}");
+        assert!((*a + by).distance(*b) < 1e-6, "{a:?} {b:?}");
     }
 }
 
@@ -175,7 +176,7 @@ fn pattern_text_round_trips() {
     assert_eq!((ps[0].units, ps[0].space, ps[0].description.as_str()), (Units::Inch, Space::Model, "Cladding boards"));
     assert_eq!(
         ps[0].families[1],
-        Family { origin: P2::new(0.0, 0.0), shift: 6.0, dashes: vec![6.0, -6.0], ..Family::line(90.0, 6.0) }
+        Family { origin: Vec2::ZERO, shift: 6.0, dashes: vec![6.0, -6.0], ..Family::line(90.0, 6.0) }
     );
     assert!(ps[1].is_solid() && ps[1].space == Space::Drafting && ps[1].units == Units::Inch);
 
@@ -201,7 +202,7 @@ fn refuses_what_it_cannot_draw() {
         Err(HatchError::TooDense { lines, .. }) => assert!(lines > MAX_LINES),
         other => panic!("{other:?}"),
     }
-    let nan = Placement { mm_per_unit: f64::NAN, origin: P2::default() };
+    let nan = Placement { mm_per_unit: f64::NAN, origin: P2::ORIGIN };
     assert_eq!(hatch(&p, &region(), &nan), Err(HatchError::Invalid));
     assert!(hatch(&Material::Metal.pattern(), &region(), &Placement::of(&p, 20.0, 1.0)).unwrap().is_empty());
 }

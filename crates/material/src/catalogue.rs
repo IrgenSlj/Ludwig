@@ -5,7 +5,6 @@
 //! Patterns that are cells along a path (soft and rigid insulation, timber along the grain, gravel) and the
 //! damp-proof layer (a line style, not an area) are not line families and come in a later stage.
 
-use crate::angle::direction;
 use crate::pattern::{Family, Pattern, Space, Units};
 
 /// No two parallel lines closer than this on paper (ISO 128-2), whatever the density.
@@ -49,7 +48,7 @@ fn dots(pitch: f64, step: f64, stagger: f64) -> Family {
 
 /// A family moved `by` across its lines.
 fn offset(mut f: Family, by: f64) -> Family {
-    f.origin = direction(f.angle_deg).perp().scale(by);
+    f.origin = f.dir().expect("catalogue angles are finite").perp() * by;
     f
 }
 
@@ -198,9 +197,8 @@ pub fn closest_gap(p: &Pattern) -> f64 {
     let mut gap = p.families.iter().map(|f| f.pitch.abs()).fold(f64::INFINITY, f64::min);
     for (i, f) in p.families.iter().enumerate() {
         for g in &p.families[i + 1..] {
-            if f.angle_deg == g.angle_deg && f.pitch.abs() == g.pitch.abs() {
-                let n = f.dir().perp();
-                let d = g.origin.minus(f.origin).dot(n).rem_euclid(f.pitch.abs());
+            if let (true, Some(along)) = (f.angle_deg == g.angle_deg && f.pitch.abs() == g.pitch.abs(), f.dir()) {
+                let d = (g.origin - f.origin).dot(along.perp().vec()).rem_euclid(f.pitch.abs());
                 gap = gap.min(d.min(f.pitch.abs() - d));
             }
         }

@@ -22,8 +22,8 @@ pub use figure::{Sweep, compass, straight};
 pub use form::{Dial, Form, Label, Metal, Scale, Sizing};
 pub use look::{Coat, Look, Posed, Reading, Shown};
 
-use crate::V2;
 use crate::json::names;
+use crate::{Dir2, Point2, Vec2};
 
 /// An instrument that can lie on the desk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -68,16 +68,19 @@ impl Kind {
     }
 }
 
-/// Where an instrument lies: its origin on the sheet and the direction of its own x axis (a unit vector).
+/// Where an instrument lies: its origin on the sheet and the direction of its own x axis.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pose {
-    pub at: V2,
-    pub dir: V2,
+    pub at: Point2,
+    pub dir: Dir2,
 }
 
 impl Pose {
-    pub fn is_valid(&self) -> bool {
-        self.at.is_finite() && self.dir.is_finite() && (self.dir.len() - 1.0).abs() < 1e-6
+    /// A pose as stored: a finite origin and an axis of unit length (to 1e-6, so a record from any client reads),
+    /// brought back to exactly unit.
+    pub fn read(at: Point2, dir: Vec2) -> Option<Pose> {
+        let unit = dir.is_finite() && (dir.length() - 1.0).abs() < 1e-6;
+        Some(Pose { at, dir: Dir2::new(dir).filter(|_| unit && at.is_finite())? })
     }
 
     /// The pose with sheet units `k` to one of the instrument's mm.
@@ -90,27 +93,27 @@ impl Pose {
 /// units.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Place {
-    pub at: V2,
-    pub dir: V2,
+    pub at: Point2,
+    pub dir: Dir2,
     /// Sheet units per instrument mm.
     pub k: f64,
 }
 
 impl Place {
     /// A vector in instrument mm as sheet units.
-    pub fn vector(&self, l: V2) -> V2 {
-        self.dir.scale(l.x * self.k).plus(self.dir.perp().scale(l.y * self.k))
+    pub fn vector(&self, l: Vec2) -> Vec2 {
+        self.dir * (l.x * self.k) + self.dir.perp() * (l.y * self.k)
     }
 
     /// A point in instrument mm on the sheet.
-    pub fn sheet(&self, l: V2) -> V2 {
-        self.at.plus(self.vector(l))
+    pub fn sheet(&self, l: Point2) -> Point2 {
+        self.at + self.vector(l.to_vec())
     }
 
     /// A sheet point in instrument mm.
-    pub fn local(&self, p: V2) -> V2 {
-        let d = p.minus(self.at).scale(1.0 / self.k);
-        V2::new(d.dot(self.dir), d.dot(self.dir.perp()))
+    pub fn local(&self, p: Point2) -> Point2 {
+        let d = (p - self.at) * (1.0 / self.k);
+        Point2::new(d.dot(self.dir.vec()), d.dot(self.dir.perp().vec()))
     }
 }
 
@@ -158,9 +161,9 @@ mod tests {
 
     #[test]
     fn a_place_maps_both_ways() {
-        let p = Place { at: V2::new(10.0, 5.0), dir: V2::new(0.0, 1.0), k: 2.0 };
-        let s = p.sheet(V2::new(3.0, 1.0));
-        assert_eq!(s, V2::new(8.0, 11.0));
-        assert_eq!(p.local(s), V2::new(3.0, 1.0));
+        let p = Place { at: Point2::new(10.0, 5.0), dir: Dir2::Y, k: 2.0 };
+        let s = p.sheet(Point2::new(3.0, 1.0));
+        assert_eq!(s, Point2::new(8.0, 11.0));
+        assert_eq!(p.local(s), Point2::new(3.0, 1.0));
     }
 }

@@ -12,8 +12,8 @@
 //!   moved ends and is kept, so a drawn line is never lost.
 //! - The middle button pans. While a pen is down, touches are ignored (the palm).
 
-use crate::V2;
 use crate::taps::{Latch, LiftOn, PenStep, Pointer, Taps};
+use crate::{Point2, Vec2};
 
 /// What a pointer event is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,7 +61,7 @@ pub struct PointerInput {
     pub id: u32,
     pub button: Button,
     /// Screen px, y down.
-    pub at: V2,
+    pub at: Point2,
     /// 0..=1 as reported; a mouse reports a constant.
     pub pressure: f64,
     /// Angle from upright, degrees.
@@ -73,7 +73,7 @@ pub struct PointerInput {
 /// A position with what the pen reported there. Screen px in a [`Gesture`]; sheet units once the pad converts it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Point {
-    pub at: V2,
+    pub at: Point2,
     pub pressure: f64,
     pub tilt_deg: f64,
     pub t_ms: f64,
@@ -91,9 +91,9 @@ impl Point {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ViewMove {
     /// Drag the sheet by this offset.
-    Pan(V2),
+    Pan(Vec2),
     /// Zoom by `k` about a screen point.
-    Zoom { about: V2, k: f64 },
+    Zoom { about: Point2, k: f64 },
 }
 
 /// What the recognizer reports.
@@ -120,7 +120,7 @@ pub enum Gesture {
     /// A tap series is over: `count` taps, the last at `at`.
     Settled {
         count: u32,
-        at: V2,
+        at: Point2,
     },
     /// The pointer moves with no contact.
     Hover {
@@ -141,8 +141,8 @@ struct Contact {
 
 #[derive(Clone, Copy, Debug)]
 struct Pinch {
-    a: (u32, V2),
-    b: (u32, V2),
+    a: (u32, Point2),
+    b: (u32, Point2),
 }
 
 /// The gesture state machine for one canvas.
@@ -155,12 +155,12 @@ pub struct Recognizer {
     contact: Option<Contact>,
     pinch: Option<Pinch>,
     /// Touches down that are not the contact.
-    touches: Vec<(u32, V2)>,
+    touches: Vec<(u32, Point2)>,
     /// A middle-button drag: pointer id and last position.
-    pan: Option<(u32, V2)>,
+    pan: Option<(u32, Point2)>,
     /// A press consumed by lifting the pen or ending a pinch; its moves and release are ignored.
     swallowed: Option<u32>,
-    last_press: V2,
+    last_press: Point2,
 }
 
 impl Recognizer {
@@ -281,18 +281,18 @@ impl Recognizer {
                 return;
             }
             let (a1, b1) = (pinch.a.1, pinch.b.1);
-            let (d0, d1) = (a0.dist(b0), a1.dist(b1));
+            let (d0, d1) = (a0.distance(b0), a1.distance(b1));
             let (m0, m1) = (a0.lerp(b0, 0.5), a1.lerp(b1, 0.5));
             if d0 > 1.0 && d1 > 1.0 {
                 out.push(Gesture::View(ViewMove::Zoom { about: m0, k: d1 / d0 }));
             }
-            out.push(Gesture::View(ViewMove::Pan(m1.minus(m0))));
+            out.push(Gesture::View(ViewMove::Pan(m1 - m0)));
             return;
         }
         if let Some((id, last)) = &mut self.pan
             && *id == e.id
         {
-            out.push(Gesture::View(ViewMove::Pan(e.at.minus(*last))));
+            out.push(Gesture::View(ViewMove::Pan(e.at - *last)));
             *last = e.at;
             return;
         }

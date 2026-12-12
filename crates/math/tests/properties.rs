@@ -1,15 +1,16 @@
 //! Invariants of the K0 math over random inputs (docs/KERNEL.md, build
 //! order step 3). Coordinates span a large building site: ±100 m.
 
-use ludwig_kernel::area::{Span, loop_area, polygon_area, winding};
-use ludwig_kernel::curve::{Circle2, Circle3, Line2, Plane};
-use ludwig_kernel::intersect::*;
-use ludwig_kernel::interval::Interval;
-use ludwig_kernel::num::{Roots, quadratic, sin_cos_degrees, two_product, two_sum};
-use ludwig_kernel::predicates::{Orientation, orient2d, orient3d};
-use ludwig_kernel::tol::{Side, Tol};
-use ludwig_kernel::transform::{Frame, Transform};
-use ludwig_kernel::vec::{Dir2, Dir3, Point2, Point3, Vec3};
+use ludwig_math::angle::direction;
+use ludwig_math::area::{Span, loop_area, polygon_area, winding};
+use ludwig_math::curve::{Circle2, Circle3, Line2, Plane};
+use ludwig_math::intersect::*;
+use ludwig_math::interval::Interval;
+use ludwig_math::num::{Roots, quadratic, two_product, two_sum};
+use ludwig_math::predicates::{Orientation, orient2d, orient3d};
+use ludwig_math::tol::{Side, Tol};
+use ludwig_math::transform::{Frame, Transform};
+use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
 use proptest::prelude::*;
 
 const T: Tol = Tol::RESOLUTION;
@@ -83,11 +84,11 @@ proptest! {
     #[test]
     fn degrees_are_periodic_and_unit(half_degrees in -1_000_000i32..1_000_000) {
         let d = 0.5 * f64::from(half_degrees);
-        let (s, c) = sin_cos_degrees(d);
-        prop_assert!((s * s + c * c - 1.0).abs() <= 4.0 * f64::EPSILON);
-        prop_assert_eq!(sin_cos_degrees(d + 360.0), (s, c));
-        let (sn, cn) = sin_cos_degrees(-d);
-        prop_assert_eq!((sn, cn), (-s, c));
+        let u = direction(d).unwrap();
+        prop_assert!((u.vec().length_squared() - 1.0).abs() <= 4.0 * f64::EPSILON);
+        prop_assert_eq!(direction(d + 360.0), Some(u));
+        let m = direction(-d).unwrap();
+        prop_assert_eq!((m.x(), m.y()), (u.x(), -u.y()));
     }
 
     #[test]
@@ -153,8 +154,7 @@ proptest! {
 
     #[test]
     fn line_hits_lie_on_line_and_circle(o in p2(), deg in 0.0..360.0f64, c in p2(), r in 1.0..5e4f64) {
-        let (s, k) = sin_cos_degrees(deg);
-        let line = Line2 { origin: o, dir: Dir2::new(ludwig_kernel::vec::Vec2::new(k, s)).unwrap() };
+        let line = Line2 { origin: o, dir: direction(deg).unwrap() };
         if let Hits2::Two(p, q) = line_circle_2d(&line, &Circle2 { center: c, radius: r }, T) {
             for x in [p, q] {
                 prop_assert!((x.distance(c) - r).abs() < 1e-6 && line.signed_distance(x).abs() < 1e-6);

@@ -1,6 +1,5 @@
 //! The sketchbook contract: edits, undo as new versions, merge convergence, the file format, eraser and lasso.
 
-use ludwig_sketchbook::V2;
 use ludwig_sketchbook::edit::{Edit, EditError, History, Stamp, commit, merge, redo, undo};
 use ludwig_sketchbook::hit::{Lasso, Shape, lasso};
 use ludwig_sketchbook::model::{
@@ -8,6 +7,7 @@ use ludwig_sketchbook::model::{
     Stroke,
 };
 use ludwig_sketchbook::outline::{outline, trace};
+use ludwig_sketchbook::{Point2, Vec2};
 use proptest::prelude::*;
 
 fn st(nonce: u32) -> Stamp {
@@ -23,7 +23,7 @@ fn id(s: &str) -> ItemId {
 }
 
 /// A straight pen stroke from `a` to `b`.
-fn stroke(a: V2, b: V2) -> Body {
+fn stroke(a: Point2, b: Point2) -> Body {
     let samples = (0..=20)
         .map(|i| {
             let t = i as f64 / 20.0;
@@ -51,7 +51,7 @@ fn base() -> (Book, History) {
     }];
     for k in 0..5 {
         let y = k as f64 * 20.0;
-        edits.push(add(&format!("i{k}"), stroke(V2::new(0.0, y), V2::new(100.0, y))));
+        edits.push(add(&format!("i{k}"), stroke(Point2::new(0.0, y), Point2::new(100.0, y))));
     }
     commit(&mut book, &mut h, edits, st(1)).unwrap();
     (book, h)
@@ -90,8 +90,8 @@ fn a_refused_batch_changes_nothing() {
         &mut h,
         vec![
             Edit::Delete { sheet: sheet(), id: id("i0") },
-            add("i9", stroke(V2::new(0.0, 0.0), V2::new(1.0, 1.0))),
-            add("i1", stroke(V2::new(0.0, 0.0), V2::new(1.0, 1.0))),
+            add("i9", stroke(Point2::new(0.0, 0.0), Point2::new(1.0, 1.0))),
+            add("i1", stroke(Point2::new(0.0, 0.0), Point2::new(1.0, 1.0))),
         ],
         st(2),
     );
@@ -103,7 +103,7 @@ fn a_refused_batch_changes_nothing() {
 #[test]
 fn an_undo_reaches_a_peer_that_already_has_the_stroke() {
     let (mut a, mut ha) = base();
-    commit(&mut a, &mut ha, vec![add("new", stroke(V2::new(0.0, 0.0), V2::new(5.0, 5.0)))], st(10)).unwrap();
+    commit(&mut a, &mut ha, vec![add("new", stroke(Point2::new(0.0, 0.0), Point2::new(5.0, 5.0)))], st(10)).unwrap();
     let mut b = a.clone();
     undo(&mut a, &mut ha, st(11));
     assert_eq!(merge(&mut b, &a), 1);
@@ -115,16 +115,16 @@ fn file_round_trip_is_byte_stable() {
     let (mut book, mut h) = base();
     let note = Body::Note(Note {
         text: "kitchen needs\nthe morning light".into(),
-        at: V2::new(10.0, 30.0),
+        at: Point2::new(10.0, 30.0),
         em: 18.0,
-        extent: V2::new(150.0, 45.0),
+        extent: Vec2::new(150.0, 45.0),
         sticky: Some(Sticky::Mint),
     });
     commit(&mut book, &mut h, vec![add("n", note)], st(2)).unwrap();
     commit(
         &mut book,
         &mut h,
-        vec![Edit::Place { sheet: sheet(), id: id("n"), place: Place::translate(V2::new(5.0, 0.0)) }],
+        vec![Edit::Place { sheet: sheet(), id: id("n"), place: Place::translate(Vec2::new(5.0, 0.0)) }],
         st(3),
     )
     .unwrap();
@@ -145,18 +145,19 @@ fn eraser_and_lasso() {
     // A short vertical swipe at x = 50 between y = 15 and y = 25 touches only the line at y = 20.
     let hit: Vec<_> = shapes
         .iter()
-        .filter(|(_, sh)| sh.erased_by(V2::new(50.0, 15.0), V2::new(50.0, 25.0), 0.5))
+        .filter(|(_, sh)| sh.erased_by(Point2::new(50.0, 15.0), Point2::new(50.0, 25.0), 0.5))
         .map(|(i, _)| i.as_str())
         .collect();
     assert_eq!(hit, ["i1"]);
     // A swipe 3 units beside a line (ink half-width about 1.3) misses at tolerance 0.5 and hits at 2.
-    let beside = |tol| shapes[0].1.erased_by(V2::new(40.0, -3.0), V2::new(60.0, -3.0), tol);
+    let beside = |tol| shapes[0].1.erased_by(Point2::new(40.0, -3.0), Point2::new(60.0, -3.0), tol);
     assert!(!beside(0.5) && beside(2.0));
 
-    let loop_ = [V2::new(-10.0, -10.0), V2::new(110.0, -10.0), V2::new(110.0, 30.0), V2::new(-10.0, 30.0)];
+    let loop_ =
+        [Point2::new(-10.0, -10.0), Point2::new(110.0, -10.0), Point2::new(110.0, 30.0), Point2::new(-10.0, 30.0)];
     let ids = |mode| lasso(s, &loop_, mode).iter().map(|i| i.meta.id.clone()).collect::<Vec<_>>();
     assert_eq!(ids(Lasso::Contain), ["i0", "i1"]);
-    let cut = [V2::new(50.0, -10.0), V2::new(150.0, -10.0), V2::new(150.0, 50.0), V2::new(50.0, 50.0)];
+    let cut = [Point2::new(50.0, -10.0), Point2::new(150.0, -10.0), Point2::new(150.0, 50.0), Point2::new(50.0, 50.0)];
     assert!(lasso(s, &cut, Lasso::Contain).is_empty());
     assert_eq!(lasso(s, &cut, Lasso::Touch).len(), 3);
 }
@@ -164,7 +165,7 @@ fn eraser_and_lasso() {
 /// Bits of a fixed outline: identical on every target (run on wasm too).
 #[test]
 fn outline_is_deterministic() {
-    let Body::Stroke(s) = stroke(V2::new(0.0, 0.0), V2::new(37.0, 11.0)) else { unreachable!() };
+    let Body::Stroke(s) = stroke(Point2::new(0.0, 0.0), Point2::new(37.0, 11.0)) else { unreachable!() };
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for m in Medium::ALL {
         for p in outline(&trace(m, Size::Bold, &s)) {
@@ -203,10 +204,10 @@ fn run(book: &mut Book, h: &mut History, peer: &str, ops: &[(Op, u32)]) {
     for (n, (op, nonce)) in ops.iter().enumerate() {
         let item = |k: u8| if k < 5 { id(&format!("i{k}")) } else { id(&format!("{peer}{k}")) };
         let edit = match op {
-            Op::Add(k) => add(&format!("{peer}{k}"), stroke(V2::new(*k as f64, 0.0), V2::new(9.0, n as f64))),
+            Op::Add(k) => add(&format!("{peer}{k}"), stroke(Point2::new(*k as f64, 0.0), Point2::new(9.0, n as f64))),
             Op::Delete(k) => Edit::Delete { sheet: sheet(), id: item(*k) },
             Op::Move(k, d) => {
-                Edit::Place { sheet: sheet(), id: item(*k), place: Place::translate(V2::new(*d as f64, 1.0)) }
+                Edit::Place { sheet: sheet(), id: item(*k), place: Place::translate(Vec2::new(*d as f64, 1.0)) }
             }
             Op::Restyle(k) => Edit::Restyle {
                 sheet: sheet(),
@@ -254,7 +255,7 @@ proptest! {
         let samples = pts
             .iter()
             .enumerate()
-            .map(|(i, &(x, y, pressure, tilt_deg))| Sample { at: V2::new(x, y), pressure, tilt_deg, t_ms: i as f64 * 7.3 })
+            .map(|(i, &(x, y, pressure, tilt_deg))| Sample { at: Point2::new(x, y), pressure, tilt_deg, t_ms: i as f64 * 7.3 })
             .collect();
         let body = Body::Stroke(Stroke { pressure: Pressure::Device, scale: 0.264_583_3, samples, guide: Guide::Hand });
         commit(&mut book, &mut h, vec![add("p", body)], st(9)).unwrap();

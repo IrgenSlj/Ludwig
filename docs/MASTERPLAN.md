@@ -195,7 +195,7 @@ and the stopgap.**
   so scope discipline is the risk.
 - **Consequences:** a `kernel` crate is built in the stages of
   [KERNEL.md](KERNEL.md):
-  - K0: math and predicates (built 2026-12-11, `crates/kernel`);
+  - K0: math and predicates (built 2026-12-11; since W0 the base crate `crates/math`, `ludwig-math`);
   - K1: half-edge topology and the checker;
   - K2: prismatic booleans and sections;
   - K3: cylinders;

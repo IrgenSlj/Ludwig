@@ -15,7 +15,7 @@
 //! Everything here is integer hashing, integer sums and plain float arithmetic (no platform maths), so the bytes
 //! and the table are the same on every target, wasm included.
 
-use crate::V2;
+use crate::Point2;
 use crate::model::SheetHead;
 
 /// Lattice cells per side. The field repeats after this many cells (614 mm at [`CELL_MM`]).
@@ -35,21 +35,21 @@ pub struct Octave {
     /// A rotation as (cos, sin) of a rational right triangle.
     pub turn: (f64, f64),
     /// In this octave's lattice cells.
-    pub shift: V2,
+    pub shift: Point2,
 }
 
 /// The octaves. Scales 2.3 and 5.1 are not multiples of one another, and the turns come from the 3-4-5 and
 /// 5-12-13 triangles. The weights sum to one.
 pub const OCTAVES: [Octave; 3] = [
-    Octave { scale: 1.0, lift: 0.0, weight: 0.5, turn: (1.0, 0.0), shift: V2::new(0.0, 0.0) },
-    Octave { scale: 2.3, lift: 1.201_634, weight: 0.3, turn: (0.6, 0.8), shift: V2::new(17.3, 5.9) },
-    Octave { scale: 5.1, lift: 2.350_497, weight: 0.2, turn: (5.0 / 13.0, 12.0 / 13.0), shift: V2::new(3.1, 29.7) },
+    Octave { scale: 1.0, lift: 0.0, weight: 0.5, turn: (1.0, 0.0), shift: Point2::new(0.0, 0.0) },
+    Octave { scale: 2.3, lift: 1.201_634, weight: 0.3, turn: (0.6, 0.8), shift: Point2::new(17.3, 5.9) },
+    Octave { scale: 5.1, lift: 2.350_497, weight: 0.2, turn: (5.0 / 13.0, 12.0 / 13.0), shift: Point2::new(3.1, 29.7) },
 ];
 
 /// Where an octave samples the lattice for a point in base lattice cells.
-pub fn octave_point(o: &Octave, q: V2) -> V2 {
+pub fn octave_point(o: &Octave, q: Point2) -> Point2 {
     let (c, s) = o.turn;
-    V2::new((c * q.x - s * q.y) * o.scale + o.shift.x, (s * q.x + c * q.y) * o.scale + o.shift.y)
+    Point2::new((c * q.x - s * q.y) * o.scale + o.shift.x, (s * q.x + c * q.y) * o.scale + o.shift.y)
 }
 
 /// The lattice and its mip levels, one byte per texel, all levels in one buffer (level 0 first).
@@ -111,7 +111,7 @@ impl Lattice {
     }
 
     /// One octave's eased height at a point in its lattice cells, level 0: bilinear with smoothstep weights.
-    pub fn eased(&self, p: V2) -> f64 {
+    pub fn eased(&self, p: Point2) -> f64 {
         let (i, j) = (p.x.floor(), p.y.floor());
         let (u, v) = (ease(p.x - i), ease(p.y - j));
         let (i, j) = (i as i64, j as i64);
@@ -121,7 +121,7 @@ impl Lattice {
     }
 
     /// The paper's height at a point in base lattice cells, 0..=1, at full detail.
-    pub fn height(&self, q: V2) -> f64 {
+    pub fn height(&self, q: Point2) -> f64 {
         OCTAVES.iter().map(|o| o.weight * self.eased(octave_point(o, q))).sum()
     }
 
@@ -256,8 +256,8 @@ pub struct Field {
 
 impl Field {
     /// The point in base lattice cells under a sheet point.
-    pub fn at(&self, p: V2) -> V2 {
-        V2::new(p.x / self.cell + f64::from(self.offset[0]), p.y / self.cell + f64::from(self.offset[1]))
+    pub fn at(&self, p: Point2) -> Point2 {
+        Point2::new(p.x / self.cell + f64::from(self.offset[0]), p.y / self.cell + f64::from(self.offset[1]))
     }
 }
 
@@ -402,7 +402,7 @@ mod tests {
     fn the_height_is_pinned_and_in_range() {
         let l = lattice();
         let samples: Vec<f64> =
-            (0..4096).map(|k| l.height(V2::new(k as f64 * 0.731 - 900.0, k as f64 * 1.379 + 37.0))).collect();
+            (0..4096).map(|k| l.height(Point2::new(k as f64 * 0.731 - 900.0, k as f64 * 1.379 + 37.0))).collect();
         assert!(samples.iter().all(|h| (0.0..=1.0).contains(h)));
         let mean = samples.iter().sum::<f64>() / samples.len() as f64;
         assert!((mean - 0.5).abs() < 0.02, "{mean}");
@@ -412,7 +412,7 @@ mod tests {
     #[test]
     fn the_field_repeats_only_after_the_whole_lattice() {
         let l = lattice();
-        let at = |x: f64| l.eased(V2::new(x, 3.25));
+        let at = |x: f64| l.eased(Point2::new(x, 3.25));
         assert_eq!(at(10.5).to_bits(), at(10.5 + SIDE as f64).to_bits());
         assert_ne!(at(10.5).to_bits(), at(10.5 + (SIDE / 2) as f64).to_bits());
     }
@@ -440,9 +440,11 @@ mod tests {
         assert_eq!(of(&head), Some(a));
         head.meta.id = "s2".into();
         assert_ne!(of(&head).map(|f| f.offset), Some(a.offset));
-        assert_eq!(a.at(V2::new(0.6, 1.2)), V2::new(1.0 + f64::from(a.offset[0]), 2.0 + f64::from(a.offset[1])));
-        head.anchor =
-            Anchor::View { view: "plan".into(), frame: crate::frame::Frame::plan(crate::frame::V3::default()) };
+        assert_eq!(
+            a.at(Point2::new(0.6, 1.2)),
+            Point2::new(1.0 + f64::from(a.offset[0]), 2.0 + f64::from(a.offset[1]))
+        );
+        head.anchor = Anchor::View { view: "plan".into(), frame: crate::frame::Frame::plan(crate::Point3::ORIGIN) };
         assert_eq!(of(&head), None, "over a view a sheet unit is not a paper mm");
     }
 

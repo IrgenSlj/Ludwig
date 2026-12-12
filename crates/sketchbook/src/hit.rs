@@ -4,30 +4,30 @@
 //! Tolerances are the caller's: pass them in sheet units (screen pixels × sheet units per pixel), so a hit feels the
 //! same at every zoom.
 
-use crate::V2;
 use crate::fill;
 use crate::model::{Body, Item, Sheet};
 use crate::outline::{Node, line_nodes, trace};
-use crate::v2::Within;
+use crate::within::Within;
+use crate::{Point2, Vec2};
 
 /// An axis-aligned box.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bounds {
-    pub min: V2,
-    pub max: V2,
+    pub min: Point2,
+    pub max: Point2,
 }
 
 impl Bounds {
-    pub fn of(points: impl IntoIterator<Item = V2>) -> Option<Bounds> {
+    pub fn of(points: impl IntoIterator<Item = Point2>) -> Option<Bounds> {
         let mut it = points.into_iter();
         let first = it.next()?;
         Some(it.fold(Bounds { min: first, max: first }, |b, p| Bounds {
-            min: V2::new(b.min.x.min(p.x), b.min.y.min(p.y)),
-            max: V2::new(b.max.x.max(p.x), b.max.y.max(p.y)),
+            min: Point2::new(b.min.x.min(p.x), b.min.y.min(p.y)),
+            max: Point2::new(b.max.x.max(p.x), b.max.y.max(p.y)),
         }))
     }
     pub fn grow(self, d: f64) -> Bounds {
-        Bounds { min: self.min.minus(V2::new(d, d)), max: self.max.plus(V2::new(d, d)) }
+        Bounds { min: self.min - Vec2::new(d, d), max: self.max + Vec2::new(d, d) }
     }
     pub fn overlaps(&self, o: &Bounds) -> bool {
         self.min.x <= o.max.x && o.min.x <= self.max.x && self.min.y <= o.max.y && o.min.y <= self.max.y
@@ -38,19 +38,19 @@ impl Bounds {
 }
 
 /// Distance from `p` to the segment `a`–`b`.
-pub fn point_segment(p: V2, a: V2, b: V2) -> f64 {
-    let d = b.minus(a);
+pub fn point_segment(p: Point2, a: Point2, b: Point2) -> f64 {
+    let d = b - a;
     let l2 = d.dot(d);
-    let t = if l2 > 0.0 { (p.minus(a).dot(d) / l2).within(0.0, 1.0) } else { 0.0 };
-    p.dist(a.plus(d.scale(t)))
+    let t = if l2 > 0.0 { ((p - a).dot(d) / l2).within(0.0, 1.0) } else { 0.0 };
+    p.distance(a + d * t)
 }
 
-fn side(a: V2, b: V2, p: V2) -> f64 {
-    b.minus(a).cross(p.minus(a))
+fn side(a: Point2, b: Point2, p: Point2) -> f64 {
+    (b - a).cross(p - a)
 }
 
 /// Whether two segments cross or touch.
-pub fn segments_meet(a0: V2, a1: V2, b0: V2, b1: V2) -> bool {
+pub fn segments_meet(a0: Point2, a1: Point2, b0: Point2, b1: Point2) -> bool {
     let (d1, d2) = (side(b0, b1, a0), side(b0, b1, a1));
     let (d3, d4) = (side(a0, a1, b0), side(a0, a1, b1));
     if ((d1 > 0.0 && d2 < 0.0) || (d1 < 0.0 && d2 > 0.0)) && ((d3 > 0.0 && d4 < 0.0) || (d3 < 0.0 && d4 > 0.0)) {
@@ -64,7 +64,7 @@ pub fn segments_meet(a0: V2, a1: V2, b0: V2, b1: V2) -> bool {
 }
 
 /// Distance between the segments `a0`–`a1` and `b0`–`b1`.
-pub fn segment_segment(a0: V2, a1: V2, b0: V2, b1: V2) -> f64 {
+pub fn segment_segment(a0: Point2, a1: Point2, b0: Point2, b1: Point2) -> f64 {
     if segments_meet(a0, a1, b0, b1) {
         return 0.0;
     }
@@ -74,8 +74,9 @@ pub fn segment_segment(a0: V2, a1: V2, b0: V2, b1: V2) -> f64 {
         .min(point_segment(b1, a0, a1))
 }
 
-/// Non-zero winding number of `poly` (closed implicitly) around `p`.
-pub fn winding(p: V2, poly: &[V2]) -> i32 {
+/// Non-zero winding number of `poly` (closed implicitly) around `p`, in floating point: picking works to a
+/// tolerance, so the exact winding of the base maths is not needed here and its code stays out of the pad.
+pub fn winding(p: Point2, poly: &[Point2]) -> i32 {
     let mut w = 0;
     for (i, a) in poly.iter().enumerate() {
         let b = poly[(i + 1) % poly.len()];
@@ -96,9 +97,9 @@ pub enum Shape {
     /// A stroke's or straight line's centreline.
     Line(Vec<Node>),
     /// A fill's rings, the outer one first (even-odd).
-    Area(Vec<Vec<V2>>),
+    Area(Vec<Vec<Point2>>),
     /// A note's box, as four corners in order.
-    Quad([V2; 4]),
+    Quad([Point2; 4]),
 }
 
 impl Shape {
@@ -126,7 +127,7 @@ impl Shape {
     }
 
     /// Whether the eraser's latest move `a`–`b` touches the shape, within `tol` beyond its ink.
-    pub fn erased_by(&self, a: V2, b: V2, tol: f64) -> bool {
+    pub fn erased_by(&self, a: Point2, b: Point2, tol: f64) -> bool {
         match self {
             Shape::Line(nodes) => match nodes.as_slice() {
                 [] => false,
@@ -145,11 +146,11 @@ impl Shape {
     }
 
     /// Whether the point `p` lies on the shape, within `tol` beyond its ink.
-    pub fn touches(&self, p: V2, tol: f64) -> bool {
+    pub fn touches(&self, p: Point2, tol: f64) -> bool {
         self.erased_by(p, p, tol)
     }
 
-    fn points(&self) -> Vec<V2> {
+    fn points(&self) -> Vec<Point2> {
         match self {
             Shape::Line(nodes) => nodes.iter().map(|n| n.at).collect(),
             Shape::Quad(c) => c.to_vec(),
@@ -168,12 +169,12 @@ pub enum Lasso {
 }
 
 /// The live items of `sheet` the closed loop `path` picks, in paint order.
-pub fn lasso<'a>(sheet: &'a Sheet, path: &[V2], mode: Lasso) -> Vec<&'a Item> {
+pub fn lasso<'a>(sheet: &'a Sheet, path: &[Point2], mode: Lasso) -> Vec<&'a Item> {
     let Some(loop_box) = Bounds::of(path.iter().copied()) else { return Vec::new() };
     if path.len() < 3 {
         return Vec::new();
     }
-    let crosses = |pts: &[V2]| {
+    let crosses = |pts: &[Point2]| {
         pts.windows(2).any(|w| (0..path.len()).any(|i| segments_meet(w[0], w[1], path[i], path[(i + 1) % path.len()])))
     };
     sheet
@@ -201,19 +202,19 @@ mod tests {
 
     #[test]
     fn segment_distances() {
-        let o = V2::new(0.0, 0.0);
-        let x = V2::new(10.0, 0.0);
-        assert_eq!(point_segment(V2::new(5.0, 3.0), o, x), 3.0);
-        assert_eq!(point_segment(V2::new(13.0, 4.0), o, x), 5.0);
-        assert_eq!(segment_segment(o, x, V2::new(5.0, -1.0), V2::new(5.0, 1.0)), 0.0);
-        assert_eq!(segment_segment(o, x, V2::new(5.0, 2.0), V2::new(5.0, 9.0)), 2.0);
-        assert!(segments_meet(o, x, x, V2::new(10.0, 5.0)));
+        let o = Point2::new(0.0, 0.0);
+        let x = Point2::new(10.0, 0.0);
+        assert_eq!(point_segment(Point2::new(5.0, 3.0), o, x), 3.0);
+        assert_eq!(point_segment(Point2::new(13.0, 4.0), o, x), 5.0);
+        assert_eq!(segment_segment(o, x, Point2::new(5.0, -1.0), Point2::new(5.0, 1.0)), 0.0);
+        assert_eq!(segment_segment(o, x, Point2::new(5.0, 2.0), Point2::new(5.0, 9.0)), 2.0);
+        assert!(segments_meet(o, x, x, Point2::new(10.0, 5.0)));
     }
 
     #[test]
     fn winding_of_a_square() {
-        let sq = [V2::new(0.0, 0.0), V2::new(4.0, 0.0), V2::new(4.0, 4.0), V2::new(0.0, 4.0)];
-        assert_eq!(winding(V2::new(2.0, 2.0), &sq).abs(), 1);
-        assert_eq!(winding(V2::new(5.0, 2.0), &sq), 0);
+        let sq = [Point2::new(0.0, 0.0), Point2::new(4.0, 0.0), Point2::new(4.0, 4.0), Point2::new(0.0, 4.0)];
+        assert_eq!(winding(Point2::new(2.0, 2.0), &sq).abs(), 1);
+        assert_eq!(winding(Point2::new(5.0, 2.0), &sq), 0);
     }
 }

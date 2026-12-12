@@ -5,7 +5,7 @@
 use super::Pad;
 use super::command::PadError;
 use super::prefs::PX_PER_MM;
-use crate::V2;
+use crate::Point2;
 use crate::gesture::ViewMove;
 use crate::model::Anchor;
 use crate::scale::{self, Bar, STOPS, ZOOMS};
@@ -28,7 +28,7 @@ impl Pad {
         self.view = match head.and_then(|h| h.home) {
             Some(h) => Viewport::from_home(&h, self.view.at, self.px_per_mm),
             None => {
-                let centre = head.and_then(|h| h.rect).map_or(V2::default(), |r| r.min.lerp(r.max, 0.5));
+                let centre = head.and_then(|h| h.rect).map_or(Point2::default(), |r| r.min.lerp(r.max, 0.5));
                 let paper = self.anchor().paper_per_unit().unwrap_or(1.0);
                 Viewport::new(centre, self.view.at, self.px_per_mm * paper)
             }

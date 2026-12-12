@@ -5,7 +5,7 @@
 //! arrive). Enter ends it, Escape drops it. The aids measure from the last vertex, so the next segment snaps to it.
 
 use super::{Cx, Draft, Event, Outcome, Tool};
-use crate::V2;
+use crate::Point2;
 use crate::edit::Edit;
 use crate::model::{Body, Line};
 use crate::outline::line_nodes;
@@ -17,17 +17,17 @@ use crate::pen::Pen;
 struct Live {
     pen: Pen,
     scale: f64,
-    vertices: Vec<V2>,
+    vertices: Vec<Point2>,
 }
 
 impl Live {
-    fn add(&mut self, p: V2) {
+    fn add(&mut self, p: Point2) {
         if self.vertices.last() != Some(&p) {
             self.vertices.push(p);
         }
     }
 
-    fn draft(&self, rubber: Option<V2>) -> Draft {
+    fn draft(&self, rubber: Option<Point2>) -> Draft {
         let vertices = self.vertices.iter().copied().chain(rubber).collect();
         let nodes = line_nodes(self.pen.medium, self.pen.size, &Line { vertices, closed: false, scale: self.scale });
         Draft { parts: paint::line(&nodes, self.pen), hidden: Vec::new() }
@@ -59,7 +59,7 @@ impl Polyline {
         Self::default()
     }
 
-    fn place(&mut self, at: V2, cx: &Cx) -> Outcome {
+    fn place(&mut self, at: Point2, cx: &Cx) -> Outcome {
         let live =
             self.live.get_or_insert_with(|| Live { pen: cx.style.pen, scale: cx.units_per_px, vertices: vec![] });
         live.add(at);
@@ -114,7 +114,7 @@ impl Tool for Polyline {
         false
     }
 
-    fn anchor(&self) -> Option<V2> {
+    fn anchor(&self) -> Option<Point2> {
         self.live.as_ref().and_then(|l| l.vertices.last().copied())
     }
 }

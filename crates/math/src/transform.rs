@@ -5,7 +5,7 @@
 //! would make stored tolerances and measures lie. A [`Transform`] is
 //! therefore a rotation or reflection matrix plus a translation.
 
-use crate::num::sin_cos_degrees;
+use crate::angle::direction;
 use crate::vec::{Dir3, Point2, Point3, Vec3};
 
 /// A right-handed orthonormal frame: an origin and three unit axes with
@@ -91,7 +91,7 @@ impl Transform {
     /// Rotation by `degrees` counter-clockwise about `axis` through `pivot`.
     /// Exact for right angles about a coordinate axis.
     pub fn rotation(pivot: Point3, axis: Dir3, degrees: f64) -> Transform {
-        let (s, c) = sin_cos_degrees(degrees);
+        let (s, c) = direction(degrees).map_or((f64::NAN, f64::NAN), |d| (d.y(), d.x()));
         let k = axis.vec();
         let v = 1.0 - c;
         let r = [

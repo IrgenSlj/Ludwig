@@ -95,13 +95,29 @@ impl Point2 {
         (o - self).length()
     }
 
+    /// The point halfway to `o`, as the mean of the coordinates (not [`Point2::lerp`] at ½, whose last bit may differ).
+    pub fn midpoint(self, o: Point2) -> Point2 {
+        Point2::new((self.x + o.x) * 0.5, (self.y + o.y) * 0.5)
+    }
+
     /// The point a fraction `t` of the way to `o`, exact at both ends.
     pub fn lerp(self, o: Point2, t: f64) -> Point2 {
         if t == 1.0 { o } else { self + (o - self) * t }
     }
+
+    /// The vector from the origin to this point.
+    pub fn to_vec(self) -> Vec2 {
+        Vec2 { x: self.x, y: self.y }
+    }
+
+    pub fn is_finite(self) -> bool {
+        self.x.is_finite() && self.y.is_finite()
+    }
 }
 
 impl Vec2 {
+    pub const ZERO: Vec2 = Vec2 { x: 0.0, y: 0.0 };
+
     pub const fn new(x: f64, y: f64) -> Vec2 {
         Vec2 { x, y }
     }
@@ -120,8 +136,19 @@ impl Vec2 {
         self.dot(self)
     }
 
+    /// Length, scaled like [`Vec3::length`]; inside model space it gives the bits of `√(x² + y²)`.
     pub fn length(self) -> f64 {
-        libm::hypot(self.x, self.y)
+        let m = self.x.abs().max(self.y.abs());
+        if m == 0.0 || !m.is_finite() {
+            return m;
+        }
+        let (_, e) = libm::frexp(m);
+        let s = self * libm::ldexp(1.0, -e);
+        libm::ldexp(s.length_squared().sqrt(), e)
+    }
+
+    pub fn is_finite(self) -> bool {
+        self.x.is_finite() && self.y.is_finite()
     }
 
     /// The vector turned a quarter counter-clockwise (exact).
@@ -152,6 +179,10 @@ impl Point3 {
     }
 
     /// Largest absolute coordinate.
+    pub fn is_finite(self) -> bool {
+        self.x.is_finite() && self.y.is_finite() && self.z.is_finite()
+    }
+
     pub fn max_abs(self) -> f64 {
         self.x.abs().max(self.y.abs()).max(self.z.abs())
     }
@@ -178,6 +209,10 @@ impl Vec3 {
 
     /// Length, scaled internally so that tiny and huge vectors neither
     /// underflow nor overflow.
+    pub fn is_finite(self) -> bool {
+        self.x.is_finite() && self.y.is_finite() && self.z.is_finite()
+    }
+
     pub fn length(self) -> f64 {
         let m = self.x.abs().max(self.y.abs()).max(self.z.abs());
         if m == 0.0 || !m.is_finite() {
@@ -204,8 +239,30 @@ impl Dir2 {
         (l > 0.0 && l.is_finite()).then(|| Dir2(Vec2::new(v.x / l, v.y / l)))
     }
 
+    /// A direction from components already of unit length, for exact tables and turns of unit directions.
+    pub(crate) const fn unit(x: f64, y: f64) -> Dir2 {
+        Dir2(Vec2 { x, y })
+    }
+
     pub fn vec(self) -> Vec2 {
         self.0
+    }
+
+    pub const fn x(self) -> f64 {
+        self.0.x
+    }
+
+    pub const fn y(self) -> f64 {
+        self.0.y
+    }
+
+    pub fn dot(self, o: Dir2) -> f64 {
+        self.0.dot(o.0)
+    }
+
+    /// The sine of the turn from this direction to `o`: positive counter-clockwise.
+    pub fn cross(self, o: Dir2) -> f64 {
+        self.0.cross(o.0)
     }
 
     /// Turned a quarter counter-clockwise (exact).

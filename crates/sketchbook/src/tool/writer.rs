@@ -7,7 +7,7 @@
 //! paper makes a sticky note.
 
 use super::{Act, Cx, Draft, Editing, Event, Outcome, Status, Tool, under};
-use crate::V2;
+use crate::Point2;
 use crate::edit::Edit;
 use crate::model::{Body, ItemId, Note, Place, Sticky};
 use crate::paint::{self, Geom, Part, SELECT};
@@ -53,7 +53,7 @@ impl Writer {
     }
 
     /// Opens the note under `p`, if there is one.
-    fn open_at(&mut self, p: V2, cx: &mut Cx) -> bool {
+    fn open_at(&mut self, p: Point2, cx: &mut Cx) -> bool {
         let ids = under(cx, p, REACH_PX * cx.units_per_px);
         let Some(sheet) = cx.active() else { return false };
         let found = ids.iter().filter_map(|id| sheet.item(id)).find_map(|item| match &item.body {
@@ -67,11 +67,11 @@ impl Writer {
     }
 
     /// Opens a new note whose first line starts at `p`.
-    fn open_new(&mut self, p: V2, cx: &Cx) {
+    fn open_new(&mut self, p: Point2, cx: &Cx) {
         let sticky = self.sticky.then_some(cx.style.sticky);
         let em = em_px(cx.style.pen.size) * cx.units_per_px;
         let m = Note::margin(sticky) * em;
-        let note = Note::sized(String::new(), V2::new(p.x - m, p.y + m), em, Some(0.0), sticky);
+        let note = Note::sized(String::new(), Point2::new(p.x - m, p.y + m), em, Some(0.0), sticky);
         self.open = Some(Open {
             id: None,
             place: Place::IDENTITY,

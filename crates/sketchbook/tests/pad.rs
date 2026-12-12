@@ -2,7 +2,7 @@
 
 mod rig;
 
-use ludwig_sketchbook::V2;
+use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::{Mods, Phase};
 use ludwig_sketchbook::model::{Body, Medium};
 use ludwig_sketchbook::pad::Command;
@@ -162,12 +162,12 @@ fn the_palm_is_ignored_while_the_pen_draws() {
 fn the_hand_keeps_the_grabbed_point_under_the_pointer() {
     let mut r = Rig::new();
     r.cmd(r#"{"do":"pick","tool":"hand"}"#);
-    let grabbed = r.pad.viewport().to_sheet(V2::new(100.0, 100.0));
+    let grabbed = r.pad.viewport().to_sheet(Point2::new(100.0, 100.0));
     r.down(100.0, 100.0);
     r.mv(180.0, 140.0);
     r.mv(260.0, 90.0);
     let shown = r.pad.viewport().to_screen(grabbed);
-    assert!(shown.dist(V2::new(260.0, 90.0)) < 1e-9);
+    assert!(shown.distance(Point2::new(260.0, 90.0)) < 1e-9);
     r.up(260.0, 90.0);
     assert_eq!(r.items(), 0);
 }

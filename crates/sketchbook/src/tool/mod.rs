@@ -29,7 +29,6 @@ pub use region::Region;
 pub use select::Select;
 pub use writer::Writer;
 
-use crate::V2;
 use crate::cache::Cache;
 use crate::edit::Edit;
 use crate::fill::Pattern;
@@ -39,6 +38,7 @@ use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Book, Guide, ItemId, Sheet, SheetId, Sticky};
 use crate::paint::Part;
 use crate::pen::Pen;
+use crate::{Point2, Vec2};
 
 /// A contact as a tool sees it: the recognizer's gestures with points in sheet units.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -62,7 +62,7 @@ pub enum Event {
     /// A tap series is over.
     Settled {
         count: u32,
-        at: V2,
+        at: Point2,
     },
     Hover {
         p: Point,
@@ -84,7 +84,7 @@ pub enum Act {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Editing {
     /// The first line's top left, sheet units.
-    pub at: V2,
+    pub at: Point2,
     /// Font size, sheet units.
     pub em: f64,
     pub text: String,
@@ -185,7 +185,7 @@ pub struct Outcome {
     /// The new draft; `None` leaves the shown draft as it is.
     pub draft: Option<Draft>,
     /// Move the view so the sheet shifts by this, in sheet units.
-    pub shift: Option<V2>,
+    pub shift: Option<Vec2>,
 }
 
 impl Outcome {
@@ -240,7 +240,7 @@ pub trait Tool {
     }
 
     /// Where the aids measure from, if not from where the contact began (the last vertex of a polyline).
-    fn anchor(&self) -> Option<V2> {
+    fn anchor(&self) -> Option<Point2> {
         None
     }
 
@@ -255,7 +255,7 @@ pub trait Tool {
 }
 
 /// The live items of the active sheet under `p`, topmost first, within `tol` beyond their ink.
-pub fn under(cx: &mut Cx, p: V2, tol: f64) -> Vec<ItemId> {
+pub fn under(cx: &mut Cx, p: Point2, tol: f64) -> Vec<ItemId> {
     let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
     let probe = crate::hit::Bounds { min: p, max: p };
     sheet

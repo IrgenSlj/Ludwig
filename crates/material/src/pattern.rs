@@ -16,8 +16,8 @@
 //! on paper and scaled with the drawing, or `MODEL`, measured on the building). A `TYPE` line applies to the open
 //! pattern while it has no family yet, otherwise to the next one.
 
-use crate::P2;
-use crate::angle::direction;
+use ludwig_math::angle::direction;
+use ludwig_math::vec::{Dir2, Vec2};
 
 /// What one pattern unit is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -66,8 +66,8 @@ impl Space {
 pub struct Family {
     /// Degrees counter-clockwise from +x (y up).
     pub angle_deg: f64,
-    /// A point on line zero.
-    pub origin: P2,
+    /// Where line zero passes, from the pattern origin.
+    pub origin: Vec2,
     /// How far each repeat moves along the line.
     pub shift: f64,
     /// Distance between neighbouring lines, across them; never zero.
@@ -78,10 +78,10 @@ pub struct Family {
 
 impl Family {
     pub fn line(angle_deg: f64, pitch: f64) -> Family {
-        Family { angle_deg, origin: P2::default(), shift: 0.0, pitch, dashes: Vec::new() }
+        Family { angle_deg, origin: Vec2::ZERO, shift: 0.0, pitch, dashes: Vec::new() }
     }
-    /// The unit vector along the lines.
-    pub fn dir(&self) -> P2 {
+    /// The direction along the lines; `None` for an angle that is not finite.
+    pub fn dir(&self) -> Option<Dir2> {
         direction(self.angle_deg)
     }
     /// The length of one dash period; zero for solid lines.
@@ -215,7 +215,7 @@ pub fn parse(text: &str) -> Result<Vec<Pattern>, ParseError> {
         };
         let f = Family {
             angle_deg: *angle_deg,
-            origin: P2::new(*x, *y),
+            origin: Vec2::new(*x, *y),
             shift: *shift,
             pitch: *pitch,
             dashes: dashes.to_vec(),

@@ -1,11 +1,11 @@
 //! The hand: drag the sheet. The sheet point under the pointer at the press stays under it.
 
 use super::{Cx, Event, Outcome, Tool};
-use crate::V2;
+use crate::Point2;
 
 #[derive(Clone, Debug, Default)]
 pub struct Hand {
-    grab: Option<V2>,
+    grab: Option<Point2>,
 }
 
 impl Hand {
@@ -22,7 +22,7 @@ impl Tool for Hand {
                 Outcome::default()
             }
             // Each point is read through the view as last moved, so the shift is what is left to close.
-            Event::Move { p } => Outcome { shift: self.grab.map(|g| g.minus(p.at)), ..Outcome::default() },
+            Event::Move { p } => Outcome { shift: self.grab.map(|g| g - p.at), ..Outcome::default() },
             Event::End { .. } | Event::Cancel => {
                 self.grab = None;
                 Outcome::default()

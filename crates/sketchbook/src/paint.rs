@@ -4,13 +4,13 @@
 //! Geometry is in sheet units with the item's placement applied, so a painter needs only the view transform. The
 //! colour of every mark is worked out here, once, so every client paints the same ink.
 
-use crate::V2;
 use crate::dash::{self, Piece};
 use crate::fill::{self, Mark};
 use crate::media;
 use crate::model::{Body, Fill, Item, Note, Place, Sticky};
 use crate::outline::{self, Node};
 use crate::pen::{Colour, Pen, Size};
+use crate::{Point2, Vec2};
 
 /// A colour as `0xRRGGBBAA`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,18 +61,18 @@ const HATCH_PX: f64 = 0.9;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Geom {
     /// A closed outline, filled with the non-zero rule.
-    Ink(Vec<V2>),
+    Ink(Vec<Point2>),
     /// Closed rings, filled together with the even-odd rule.
-    Rings(Vec<Vec<V2>>),
+    Rings(Vec<Vec<Point2>>),
     /// Separate segments stroked at a width in sheet units.
-    Lines { segs: Vec<[V2; 2]>, width: f64 },
+    Lines { segs: Vec<[Point2; 2]>, width: f64 },
     /// Round dots of a radius in sheet units.
-    Dots { at: Vec<V2>, r: f64 },
+    Dots { at: Vec<Point2>, r: f64 },
     /// A closed outline stroked thin and dashed (a lasso, a selection).
-    Frame(Vec<V2>),
+    Frame(Vec<Point2>),
     /// Lines of text. `frame` is the first line's top left, then that point moved one em along the line and one
     /// em down the page, all placed: the painter sets text at size 1 in that frame. `corners` bound it.
-    Text { frame: [V2; 3], corners: [V2; 4], text: String },
+    Text { frame: [Point2; 3], corners: [Point2; 4], text: String },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -83,7 +83,7 @@ pub struct Part {
 
 impl Part {
     /// Every point of the part, for bounds.
-    pub fn points(&self) -> Box<dyn Iterator<Item = V2> + '_> {
+    pub fn points(&self) -> Box<dyn Iterator<Item = Point2> + '_> {
         match &self.geom {
             Geom::Ink(p) | Geom::Frame(p) | Geom::Dots { at: p, .. } => Box::new(p.iter().copied()),
             Geom::Rings(rings) => Box::new(rings.iter().flatten().copied()),
@@ -93,9 +93,9 @@ impl Part {
     }
 
     /// The part moved by `d`.
-    pub fn moved(&self, d: V2) -> Part {
-        let f = |p: &V2| p.plus(d);
-        let all = |ps: &[V2]| ps.iter().map(f).collect();
+    pub fn moved(&self, d: Vec2) -> Part {
+        let f = |p: &Point2| *p + d;
+        let all = |ps: &[Point2]| ps.iter().map(f).collect();
         let geom = match &self.geom {
             Geom::Ink(p) => Geom::Ink(all(p)),
             Geom::Frame(p) => Geom::Frame(all(p)),
@@ -146,22 +146,22 @@ pub fn note(n: &Note, pen: Pen, place: &Place) -> Vec<Part> {
     let mut out = Vec::new();
     let corners = n.corners().map(|p| place.apply(p));
     if let Some(s) = n.sticky {
-        let lift = V2::new(0.12 * n.em, -0.18 * n.em);
-        let shadow = n.corners().map(|p| place.apply(p.plus(lift))).to_vec();
+        let lift = Vec2::new(0.12 * n.em, -0.18 * n.em);
+        let shadow = n.corners().map(|p| place.apply(p + lift)).to_vec();
         out.push(Part { geom: Geom::Rings(vec![shadow]), colour: Rgba(0x1e20_2618) });
         out.push(Part { geom: Geom::Rings(vec![corners.to_vec()]), colour: Rgba(sticky(s).0 << 8 | 0xf4) });
     }
     let at = n.text_at();
-    let frame = [at, V2::new(at.x + n.em, at.y), V2::new(at.x, at.y - n.em)].map(|p| place.apply(p));
+    let frame = [at, Point2::new(at.x + n.em, at.y), Point2::new(at.x, at.y - n.em)].map(|p| place.apply(p));
     out.push(Part { geom: Geom::Text { frame, corners, text: n.text.clone() }, colour: Rgba(colour(pen).0 | 0xff) });
     out
 }
 
 /// What a fill draws: its region tinted, then its hatch; a solid fill is one translucent region.
-pub fn fill(f: &Fill, pen: Pen, place: &dyn Fn(V2) -> V2, k: f64) -> Vec<Part> {
+pub fn fill(f: &Fill, pen: Pen, place: &dyn Fn(Point2) -> Point2, k: f64) -> Vec<Part> {
     let c = colour(pen);
     let size: Size = pen.size;
-    let rings: Vec<Vec<V2>> = fill::rings(f).map(|r| r.iter().map(|p| place(*p)).collect()).collect();
+    let rings: Vec<Vec<Point2>> = fill::rings(f).map(|r| r.iter().map(|p| place(*p)).collect()).collect();
     if f.pattern == fill::Pattern::Solid {
         return vec![Part { geom: Geom::Rings(rings), colour: Rgba((c.0 & 0xffff_ff00) | 0x8c) }];
     }
@@ -205,7 +205,7 @@ mod tests {
 
     #[test]
     fn a_dashed_line_is_several_inks() {
-        let nodes: Vec<Node> = (0..=20).map(|i| Node { at: V2::new(i as f64, 0.0), r: 0.5 }).collect();
+        let nodes: Vec<Node> = (0..=20).map(|i| Node { at: Point2::new(i as f64, 0.0), r: 0.5 }).collect();
         let solid = line(&nodes, Pen::default());
         assert_eq!(solid.len(), 1);
         let dashed = line(&nodes, Pen { dash: crate::pen::Dash::Dashed, ..Pen::default() });

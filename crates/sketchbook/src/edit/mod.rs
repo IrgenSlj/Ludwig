@@ -7,7 +7,7 @@
 
 mod change;
 
-use crate::V2;
+use crate::Vec2;
 use crate::json::{self, ToJson};
 use crate::model::{Anchor, Body, Book, Edge, Item, ItemId, Meta, Place, Rect, Sheet, SheetHead, SheetId, SheetKind};
 use crate::order::{OrderError, OrderKey};
@@ -108,7 +108,7 @@ pub enum Edit {
         sheet: SheetId,
         id: ItemId,
         text: String,
-        extent: V2,
+        extent: Vec2,
     },
 }
 

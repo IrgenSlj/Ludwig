@@ -19,13 +19,12 @@
 //! - Scene: [`scene`], what painters need, as changes; [`wire`] carries it and commands across a byte buffer.
 //!
 //! Stored strokes keep the raw samples; widths and outlines are derived, so a medium can be retuned without
-//! rewriting books. Depends on no workspace crate and no platform maths (no trig), so results match on every
-//! target, wasm included.
+//! rewriting books. Depends on `ludwig-math` alone among workspace crates and on no platform maths, so results
+//! match on every target, wasm included.
 
 #![forbid(unsafe_code)]
 
 pub mod aid;
-pub mod angle;
 pub mod cache;
 pub mod dash;
 pub mod edit;
@@ -51,8 +50,9 @@ pub mod scene;
 mod table;
 pub mod taps;
 pub mod tool;
-mod v2;
 pub mod view;
 pub mod wire;
+mod within;
 
-pub use v2::V2;
+/// The base maths' values: sheet points and vectors are mm (or image-plane units) in the sheet's frame.
+pub use ludwig_math::vec::{Dir2, Point2, Point3, Vec2, Vec3};

@@ -52,7 +52,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | S3 | Select and arrange: select, move, Shift to copy, Tab through overlapping items, layers as a ruled notebook, sticky notes, text | A8 A9 F5 F6 H3 |
 | S4 | Paper and scale: paper types and formats, trace opacity and edges, screen tones, scale bar, ‹ › scale steps, screen calibration, measure; layers as papers, hold and drag through a group, what you used last | A10 B9 B10 F1–F4 F7 G2 G3 |
 | S5 | Instruments drawn properly: ruler, set squares, T-square, compass and beam compass, protractor, shaper template, drafting machine | D1–D6 |
-| W0 | One base maths: the kernel's K0 values, exact predicates, trig-free angles and intervals under kernel, material and sketchbook; the duplicate vector types and angle modules go | O8 |
+| W0 | One base maths: the kernel's K0 values, exact predicates, angles and intervals under kernel, material and sketchbook; the duplicate vector types and angle modules go | O8 |
 | W1 | One command table and lifecycle: `ops` rows hosted by both programs, spec 12's operator contract with operators, tools and aids, chrome state as a pure module; the pad's catalogue becomes rows plus a binding | O3 O5 O7 |
 | R1 | Review of S2–S5 (owner, 2026-12-12): keys that stay pressed, the Sketch order, one pencil key, one fill key, lighter keys, Esc/Enter for instruments, scaling instruments, measure as a dimension, a drawn eraser, match properties, brush size and opacity on the paper, the group preview on hover, the tool's keys under its group key, keys that rest out of sight | A11 B11–B17 C2 D7 D8 E4 G4 H5 H6 |
 | S6 | Media: colour pencil, marker, chalk, pastel, watercolour, paper tape; media as data; paper grain renderer | E1–E3 |
@@ -66,7 +66,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | D1–D4 | Design canvas draft 3: mark options, command icons, main view options, screen tone board | L1–L7 |
 | D5 | Ludwig with the Pad's keys: round keys sized by importance, the floating mark that opens a row of pill keys, the command line as a typewriter platen, every command group placed to judge the clutter | L9 N1–N4 |
 
-W0 and W1 run before R1 (owner, 2026-12-12: the shared rewrite is accepted, "this is the process i trust"). A11 and B13 are the lifecycle W1 defines, and E4 and H5 change rows of the table W1 creates. They follow the kernel's method: seam first, then stages, each with a fixture both hosts pass (`lab/research/shared-modules`, DECISIONS "Ludwig and the Pad share cores, not screens"). W2 runs after S6.4. W3–W5 run with produce and the agent.
+W0 is done: K0 is the base crate `crates/math` under material and the sketchbook (DECISIONS "K0 is the base maths"). W0 and W1 run before R1 (owner, 2026-12-12: the shared rewrite is accepted, "this is the process i trust"). A11 and B13 are the lifecycle W1 defines, and E4 and H5 change rows of the table W1 creates. They follow the kernel's method: seam first, then stages, each with a fixture both hosts pass (`lab/research/shared-modules`, DECISIONS "Ludwig and the Pad share cores, not screens"). W2 runs after S6.4. W3–W5 run with produce and the agent.
 
 The size pass ran before S6 (after S5 the module was at its 640/200 KB
 budget) and is done: 446 / 158 KB.
@@ -244,4 +244,4 @@ traces from the S8 devices.
 | O5 | Command icons and behaviour shared | One `CommandSpec` row per command (icon, keys, lifecycle); chrome state as a pure module both programs paint | W1 | planned |
 | O6 | The chat window in the pad once finished | The agent is a client of the command table (spec 15 §2); the platen panel (N3) hosted in both | W4 | planned |
 | O7 | Research the patterns and do the abstractions properly, rewriting where needed | `lab/research/shared-modules`: operator contract, declared commands with per-surface bindings, ports and adapters with a pure core | W1 | research done |
-| O8 | Coordinate with the kernel's step-by-step plan | Modules are built like kernel stages (seam, stages, fixtures, checks); K0 becomes the one base maths; K4 views are what sheets lie on and produce prints | W0 | research done |
+| O8 | Coordinate with the kernel's step-by-step plan | Modules are built like kernel stages (seam, stages, fixtures, checks); K0 becomes the one base maths; K4 views are what sheets lie on and produce prints | W0 | K0 as the base maths done (W0); K4 views wait for the kernel |

@@ -5,10 +5,10 @@
 //! or straight edges with tape over the corners. Torn ends are seeded by the sheet's id, so a sheet tears the same
 //! way on every screen. Ink on dark paper is shown light ([`on_dark`]); the book keeps the ink as drawn.
 
-use crate::V2;
 use crate::model::{Edge, SheetHead, SheetKind};
 use crate::paint::{Geom, Part, Rgba};
-use crate::v2::Within;
+use crate::within::Within;
+use crate::{Point2, Vec2};
 
 /// A sheet's paper, for the painter.
 #[derive(Clone, Debug, PartialEq)]
@@ -24,7 +24,7 @@ pub struct Ground {
     /// The sheet casts a soft shadow (a cut edge).
     pub shadow: bool,
     /// The sheet's outline, closed, in sheet units; empty when it covers the whole view.
-    pub shape: Vec<V2>,
+    pub shape: Vec<Point2>,
     /// Drawn over the sheet's items: tape across the corners.
     pub over: Vec<Part>,
 }
@@ -48,9 +48,9 @@ pub fn of(head: &SheetHead) -> Ground {
     };
     let Some(r) = head.rect else { return g };
     // A paper mm in sheet units where the sheet is paper; else a fraction of the sheet.
-    let size = r.max.minus(r.min);
+    let size = r.max - r.min;
     let mm = head.anchor.paper_per_unit().map_or(size.x.min(size.y) / 200.0, |k| 1.0 / k);
-    let corners = [r.min, V2::new(r.max.x, r.min.y), r.max, V2::new(r.min.x, r.max.y)];
+    let corners = [r.min, Point2::new(r.max.x, r.min.y), r.max, Point2::new(r.min.x, r.max.y)];
     match head.edge {
         Edge::Cut => {
             g.shadow = true;
@@ -60,7 +60,7 @@ pub fn of(head: &SheetHead) -> Ground {
         Edge::Taped => {
             g.shape = corners.to_vec();
             let mut rng = Rng(seed(&head.meta.id) | 1);
-            g.over = corners.iter().map(|&c| tape(c, r.min.plus(r.max).scale(0.5), mm, &mut rng)).collect();
+            g.over = corners.iter().map(|&c| tape(c, r.min.midpoint(r.max), mm, &mut rng)).collect();
         }
     }
     g
@@ -86,11 +86,11 @@ impl Rng {
 }
 
 /// A sheet torn off a roll across both ends (the top and the bottom), its sides cut straight.
-fn torn(min: V2, max: V2, mm: f64, seed: u32) -> Vec<V2> {
+fn torn(min: Point2, max: Point2, mm: f64, seed: u32) -> Vec<Point2> {
     let mut rng = Rng(seed | 1);
     let teeth = ((max.x - min.x) / (3.5 * mm)).ceil().within(4.0, 400.0) as usize;
     let amp = 1.4 * mm;
-    let mut end = |y: f64, inward: f64| -> Vec<V2> {
+    let mut end = |y: f64, inward: f64| -> Vec<Point2> {
         let mut drift = 0.0;
         (0..=teeth)
             .map(|i| {
@@ -98,7 +98,7 @@ fn torn(min: V2, max: V2, mm: f64, seed: u32) -> Vec<V2> {
                 drift = 0.7 * drift + 0.3 * rng.unit();
                 // Fibres pull the edge in, never out past the sheet.
                 let d = if i == 0 || i == teeth { 0.0 } else { amp * (0.5 + 0.35 * drift + 0.15 * rng.unit()) };
-                V2::new(x, y + inward * d)
+                Point2::new(x, y + inward * d)
             })
             .collect()
     };
@@ -110,13 +110,13 @@ fn torn(min: V2, max: V2, mm: f64, seed: u32) -> Vec<V2> {
 }
 
 /// A strip of tape across a corner, laid at 45° pointing to the sheet's middle, its ends torn.
-fn tape(corner: V2, middle: V2, mm: f64, rng: &mut Rng) -> Part {
+fn tape(corner: Point2, middle: Point2, mm: f64, rng: &mut Rng) -> Part {
     const H: f64 = std::f64::consts::FRAC_1_SQRT_2;
-    let to = middle.minus(corner);
-    let along = V2::new(if to.x >= 0.0 { H } else { -H }, if to.y >= 0.0 { H } else { -H });
-    let across = V2::new(-along.y, along.x);
+    let to = middle - corner;
+    let along = Vec2::new(if to.x >= 0.0 { H } else { -H }, if to.y >= 0.0 { H } else { -H });
+    let across = along.perp();
     let (half, wide) = (16.0 * mm, 5.5 * mm);
-    let at = |s: f64, t: f64| corner.plus(along.scale(s)).plus(across.scale(t));
+    let at = |s: f64, t: f64| corner + along * s + across * t;
     let mut ring = Vec::with_capacity(12);
     for s in [-1.0, 1.0] {
         // Each end torn in three steps across the width.
@@ -189,7 +189,7 @@ mod tests {
         }
     }
 
-    const A4: Rect = Rect { min: V2 { x: 0.0, y: 0.0 }, max: V2 { x: 210.0, y: 297.0 } };
+    const A4: Rect = Rect { min: Point2 { x: 0.0, y: 0.0 }, max: Point2 { x: 210.0, y: 297.0 } };
 
     #[test]
     fn paper_is_opaque_and_trace_lies_at_its_veil() {
@@ -221,10 +221,10 @@ mod tests {
 
     #[test]
     fn dark_paper_shows_dark_ink_light_but_keeps_a_sticky_notes_text() {
-        let ink = Part { geom: Geom::Ink(vec![V2::default(); 3]), colour: Rgba(0x1819_1dff) };
+        let ink = Part { geom: Geom::Ink(vec![Point2::default(); 3]), colour: Rgba(0x1819_1dff) };
         let shown = on_dark(std::slice::from_ref(&ink));
         assert!(lightness(shown[0].colour) >= 170 && shown[0].colour.0 & 0xff == 0xff);
-        let paper = Part { geom: Geom::Rings(vec![vec![V2::default(); 4]]), colour: Rgba(0xf7e8_a4f4) };
+        let paper = Part { geom: Geom::Rings(vec![vec![Point2::default(); 4]]), colour: Rgba(0xf7e8_a4f4) };
         let note = on_dark(&[paper.clone(), ink.clone()]);
         assert_eq!(note, vec![paper, ink], "text on the note's paper stays dark");
     }

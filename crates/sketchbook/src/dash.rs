@@ -4,7 +4,7 @@
 //! the pattern keeps its proportions at every zoom. The cut is pure geometry over [`Node`]s; [`crate::paint`] turns
 //! the pieces into ink.
 
-use crate::V2;
+use crate::Point2;
 use crate::outline::Node;
 use crate::pen::Dash;
 
@@ -17,7 +17,7 @@ pub enum Piece {
     /// A dash: a centreline to outline.
     Run(Vec<Node>),
     /// A dot at a point, as wide as the line.
-    Dot(V2),
+    Dot(Point2),
 }
 
 /// One step of a pattern, in line widths.
@@ -46,7 +46,7 @@ pub fn width(nodes: &[Node]) -> f64 {
 }
 
 fn length(nodes: &[Node]) -> f64 {
-    nodes.windows(2).map(|w| w[0].at.dist(w[1].at)).sum()
+    nodes.windows(2).map(|w| w[0].at.distance(w[1].at)).sum()
 }
 
 fn lerp(a: &Node, b: &Node, t: f64) -> Node {
@@ -92,7 +92,7 @@ pub fn split(nodes: &[Node], dash: Dash) -> Vec<Piece> {
     enter(&mut i, &mut left, &mut run, &mut out, nodes[0]);
     for pair in nodes.windows(2) {
         let (a, b) = (&pair[0], &pair[1]);
-        let len = a.at.dist(b.at);
+        let len = a.at.distance(b.at);
         if len <= 0.0 {
             continue;
         }
@@ -126,7 +126,7 @@ mod tests {
     use super::*;
 
     fn straight(len: f64, r: f64) -> Vec<Node> {
-        (0..=10).map(|i| Node { at: V2::new(len * i as f64 / 10.0, 0.0), r }).collect()
+        (0..=10).map(|i| Node { at: Point2::new(len * i as f64 / 10.0, 0.0), r }).collect()
     }
 
     fn span(p: &Piece) -> (f64, f64) {
@@ -164,25 +164,25 @@ mod tests {
     #[test]
     fn dots_are_three_widths_apart_and_follow_corners() {
         let nodes = vec![
-            Node { at: V2::new(0.0, 0.0), r: 1.0 },
-            Node { at: V2::new(9.0, 0.0), r: 1.0 },
-            Node { at: V2::new(9.0, 9.0), r: 1.0 },
+            Node { at: Point2::new(0.0, 0.0), r: 1.0 },
+            Node { at: Point2::new(9.0, 0.0), r: 1.0 },
+            Node { at: Point2::new(9.0, 9.0), r: 1.0 },
         ];
-        let at: Vec<V2> = split(&nodes, Dash::Dotted)
+        let at: Vec<Point2> = split(&nodes, Dash::Dotted)
             .into_iter()
             .map(|p| match p {
                 Piece::Dot(at) => at,
                 Piece::Run(_) => panic!("dotted makes dots only"),
             })
             .collect();
-        assert_eq!(at, [V2::new(0.0, 0.0), V2::new(6.0, 0.0), V2::new(9.0, 3.0), V2::new(9.0, 9.0)]);
+        assert_eq!(at, [Point2::new(0.0, 0.0), Point2::new(6.0, 0.0), Point2::new(9.0, 3.0), Point2::new(9.0, 9.0)]);
     }
 
     #[test]
     fn too_fine_or_too_short_stays_whole() {
         let fine = straight(1e9, 1e-6);
         assert_eq!(split(&fine, Dash::Dashed).len(), 1);
-        let one = vec![Node { at: V2::default(), r: 1.0 }];
+        let one = vec![Node { at: Point2::default(), r: 1.0 }];
         assert_eq!(split(&one, Dash::Dotted), vec![Piece::Run(one.clone())]);
     }
 }

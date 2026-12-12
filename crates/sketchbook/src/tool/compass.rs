@@ -12,12 +12,12 @@ use std::f64::consts::PI;
 
 use super::freehand::Live;
 use super::{Cx, Draft, Event, Outcome, Tool};
-use crate::V2;
-use crate::angle;
 use crate::gesture::Point;
 use crate::instrument::{self, Scope, Shown, Sweep};
 use crate::model::Guide;
-use crate::v2::Within;
+use crate::within::Within;
+use crate::{Dir2, Point2, Vec2};
+use ludwig_math::angle;
 
 /// Screen px: the least opening, how near the needle a press moves it, the shortest arc kept.
 const OPEN_PX: f64 = 4.0;
@@ -29,13 +29,13 @@ const TURN: f64 = 2.0 * PI;
 #[derive(Clone, Debug)]
 struct Swing {
     /// Direction from the needle where the arc starts, and the pointer's last direction.
-    start: V2,
-    last: V2,
+    start: Dir2,
+    last: Dir2,
     /// Radians turned from `start` (counter-clockwise positive), and the furthest drawn, one way round.
     turn: f64,
     reach: f64,
     /// The direction at `reach`.
-    edge: V2,
+    edge: Dir2,
     live: Live,
     /// The contact is down; else the swing follows hover until the next press.
     pressed: bool,
@@ -48,23 +48,23 @@ enum Stage {
     Idle,
     /// The needle is in; the lead follows the pointer. `pressed` while a drag opens it.
     Opening {
-        needle: V2,
-        lead: V2,
+        needle: Point2,
+        lead: Point2,
         pressed: bool,
         moved: bool,
     },
     Set {
-        needle: V2,
-        lead: V2,
+        needle: Point2,
+        lead: Point2,
     },
     /// The needle follows the pointer by `grab` (needle − press point), the radius kept.
     Moving {
-        needle: V2,
-        lead: V2,
-        grab: V2,
+        needle: Point2,
+        lead: Point2,
+        grab: Vec2,
     },
     Swinging {
-        needle: V2,
+        needle: Point2,
         r: f64,
         swing: Box<Swing>,
     },
@@ -82,16 +82,16 @@ impl Compass {
     }
 
     /// Starts a swing at the pointer's direction from the needle.
-    fn swing(needle: V2, r: f64, lead: V2, p: &Point, cx: &Cx) -> Stage {
-        let start = angle::unit(p.at.minus(needle)).or(angle::unit(lead.minus(needle))).unwrap_or(V2::new(1.0, 0.0));
-        let live = Live::start(&Point { at: needle.plus(start.scale(r)), ..*p }, cx);
+    fn swing(needle: Point2, r: f64, lead: Point2, p: &Point, cx: &Cx) -> Stage {
+        let start = Dir2::new(p.at - needle).or(Dir2::new(lead - needle)).unwrap_or(Dir2::X);
+        let live = Live::start(&Point { at: needle + start * r, ..*p }, cx);
         let swing = Swing { start, last: start, turn: 0.0, reach: 0.0, edge: start, live, pressed: true };
         Stage::Swinging { needle, r, swing: Box::new(swing) }
     }
 
     /// The swing follows the pointer at `p`; returns the arc's draft when it grew.
-    fn follow(needle: V2, r: f64, s: &mut Swing, p: &Point) -> Option<Draft> {
-        let u = angle::unit(p.at.minus(needle))?;
+    fn follow(needle: Point2, r: f64, s: &mut Swing, p: &Point) -> Option<Draft> {
+        let u = Dir2::new(p.at - needle)?;
         s.turn = (s.turn + angle::between(s.last, u)).within(-TURN, TURN);
         s.last = u;
         let ccw = s.turn > 0.0;
@@ -102,7 +102,7 @@ impl Compass {
         if s.reach.abs() >= TURN {
             return None;
         }
-        let at = |d: V2| Point { at: needle.plus(d.scale(r)), ..*p };
+        let at = |d: Dir2| Point { at: needle + d * r, ..*p };
         for d in angle::steps(s.edge, to, ccw) {
             s.live.push(&at(d));
         }
@@ -112,8 +112,8 @@ impl Compass {
     }
 
     /// Ends a swing: keeps its arc if it is long enough, and leaves the compass set where the lead stopped.
-    fn close(needle: V2, r: f64, swing: Swing, cx: &mut Cx) -> (Stage, Outcome) {
-        let lead = needle.plus(swing.edge.scale(r));
+    fn close(needle: Point2, r: f64, swing: Swing, cx: &mut Cx) -> (Stage, Outcome) {
+        let lead = needle + swing.edge * r;
         let stage = Stage::Set { needle, lead };
         if swing.reach.abs() * r < ARC_PX * cx.units_per_px {
             return (stage, Outcome::clear());
@@ -131,7 +131,7 @@ impl Tool for Compass {
                 (Stage::Opening { needle: p.at, lead: p.at, pressed: true, moved: false }, Outcome::default())
             }
             (Stage::Opening { needle, pressed: false, .. }, Event::Begin { p, .. })
-                if p.at.dist(needle) <= OPEN_PX * px =>
+                if p.at.distance(needle) <= OPEN_PX * px =>
             {
                 (Stage::Opening { needle, lead: p.at, pressed: false, moved: false }, Outcome::default())
             }
@@ -139,28 +139,28 @@ impl Tool for Compass {
                 (Stage::Opening { needle, lead: p.at, pressed: true, moved: true }, Outcome::default())
             }
             (Stage::Opening { needle, moved, pressed, .. }, Event::Move { p } | Event::Hover { p }) => {
-                let moved = moved || (pressed && p.at.dist(needle) > OPEN_PX * px);
+                let moved = moved || (pressed && p.at.distance(needle) > OPEN_PX * px);
                 (Stage::Opening { needle, lead: p.at, pressed, moved }, Outcome::default())
             }
             (Stage::Opening { needle, moved, .. }, Event::End { p, .. }) => {
                 if !moved {
                     (Stage::Opening { needle, lead: p.at, pressed: false, moved: false }, Outcome::default())
-                } else if p.at.dist(needle) > OPEN_PX * px {
+                } else if p.at.distance(needle) > OPEN_PX * px {
                     (Stage::Set { needle, lead: p.at }, Outcome::default())
                 } else {
                     (Stage::Idle, Outcome::default())
                 }
             }
             (Stage::Set { needle, lead }, Event::Hover { p }) => {
-                let r = lead.dist(needle);
-                let lead = angle::unit(p.at.minus(needle)).map_or(lead, |u| needle.plus(u.scale(r)));
+                let r = lead.distance(needle);
+                let lead = Dir2::new(p.at - needle).map_or(lead, |u| needle + u * r);
                 (Stage::Set { needle, lead }, Outcome::default())
             }
-            (Stage::Set { needle, lead }, Event::Begin { p, .. }) if p.at.dist(needle) <= NEEDLE_PX * px => {
-                (Stage::Moving { needle, lead, grab: needle.minus(p.at) }, Outcome::default())
+            (Stage::Set { needle, lead }, Event::Begin { p, .. }) if p.at.distance(needle) <= NEEDLE_PX * px => {
+                (Stage::Moving { needle, lead, grab: needle - p.at }, Outcome::default())
             }
             (Stage::Set { needle, lead }, Event::Begin { p, .. }) => {
-                let stage = Self::swing(needle, lead.dist(needle), lead, &p, cx);
+                let stage = Self::swing(needle, lead.distance(needle), lead, &p, cx);
                 let draft = match &stage {
                     Stage::Swinging { swing, .. } => swing.live.draft(),
                     _ => Draft::default(),
@@ -168,8 +168,8 @@ impl Tool for Compass {
                 (stage, Outcome::draft(draft))
             }
             (Stage::Moving { needle, lead, grab }, Event::Move { p }) => {
-                let to = p.at.plus(grab);
-                (Stage::Moving { needle: to, lead: lead.plus(to.minus(needle)), grab }, Outcome::default())
+                let to = p.at + grab;
+                (Stage::Moving { needle: to, lead: lead + (to - needle), grab }, Outcome::default())
             }
             (Stage::Moving { needle, lead, .. }, Event::End { .. } | Event::Cancel) => {
                 (Stage::Set { needle, lead }, Outcome::default())
@@ -186,7 +186,7 @@ impl Tool for Compass {
                 Self::close(needle, r, *swing, cx)
             }
             (Stage::Swinging { needle, r, swing }, Event::Cancel) => {
-                (Stage::Set { needle, lead: needle.plus(swing.start.scale(r)) }, Outcome::clear())
+                (Stage::Set { needle, lead: needle + swing.start * r }, Outcome::clear())
             }
             (Stage::Opening { .. }, Event::Cancel) => (Stage::Idle, Outcome::default()),
             (stage, _) => (stage, Outcome::default()),
@@ -222,7 +222,7 @@ impl Tool for Compass {
                 (*needle, *lead, None)
             }
             Stage::Swinging { needle, r, swing } => {
-                let lead = needle.plus(swing.last.scale(*r));
+                let lead = *needle + swing.last * *r;
                 (*needle, lead, Some(Sweep { start: swing.start, turn: swing.reach }))
             }
         };
@@ -241,7 +241,7 @@ mod tests {
 
     fn pt(x: f64, y: f64) -> Point {
         Point {
-            at: V2::new(x, y),
+            at: Point2::new(x, y),
             pressure: 0.5,
             tilt_deg: 0.0,
             t_ms: 0.0,
@@ -289,13 +289,16 @@ mod tests {
         let mut t = Compass::new();
         let edits = run(&mut t, &[down(0.0, 0.0), mv(30.0, 0.0), up(50.0, 0.0, false)]);
         assert!(edits.is_empty(), "opening draws nothing");
-        assert!(matches!(t.stage, Stage::Set { lead, .. } if lead == V2::new(50.0, 0.0)));
+        assert!(matches!(t.stage, Stage::Set { lead, .. } if lead == Point2::new(50.0, 0.0)));
         let edits = run(&mut t, &[down(80.0, 1.0), mv(60.0, 60.0), mv(0.0, 90.0), up(0.0, 90.0, false)]);
         let [Edit::Add { body: Body::Stroke(s), .. }] = edits.as_slice() else { panic!("{edits:?}") };
-        assert_eq!(s.guide, Guide::Compass { centre: V2::default(), radius: 50.0 });
-        assert!(s.samples.iter().all(|x| (x.at.len() - 50.0).abs() < 1e-9), "every sample on the circle");
-        assert!(s.samples.windows(2).all(|w| w[0].at.dist(w[1].at) <= 50.0 * 0.0524), "steps under 3°");
-        assert!(s.samples.last().unwrap().at.dist(V2::new(0.0, 50.0)) < 1e-9);
+        assert_eq!(s.guide, Guide::Compass { centre: Point2::default(), radius: 50.0 });
+        assert!(
+            s.samples.iter().all(|x| (x.at.distance(Point2::ORIGIN) - 50.0).abs() < 1e-9),
+            "every sample on the circle"
+        );
+        assert!(s.samples.windows(2).all(|w| w[0].at.distance(w[1].at) <= 50.0 * 0.0524), "steps under 3°");
+        assert!(s.samples.last().unwrap().at.distance(Point2::new(0.0, 50.0)) < 1e-9);
     }
 
     #[test]
@@ -305,7 +308,7 @@ mod tests {
         let mut evs = vec![down(20.0, 0.0)];
         for deg in (0..=400).step_by(20) {
             let d = angle::degree(deg);
-            evs.push(mv(d.x * 20.0, d.y * 20.0));
+            evs.push(mv(d.x() * 20.0, d.y() * 20.0));
         }
         evs.push(mv(20.0, -5.0)); // back below the start: drawn already
         evs.push(up(20.0, -5.0, false));
@@ -313,7 +316,7 @@ mod tests {
         let [Edit::Add { body: Body::Stroke(s), .. }] = edits.as_slice() else { panic!() };
         let first = s.samples.first().unwrap().at;
         let last = s.samples.last().unwrap().at;
-        assert!(first.dist(V2::new(10.0, 0.0)) < 1e-9 && last.dist(first) < 1e-9, "a closed circle, once");
+        assert!(first.distance(Point2::new(10.0, 0.0)) < 1e-9 && last.distance(first) < 1e-9, "a closed circle, once");
         assert_eq!(s.samples.len(), 18 * 8 + 1, "the start, then each 20° move in eight steps of 2.5°");
     }
 
@@ -325,7 +328,7 @@ mod tests {
             &[down(0.0, 0.0), mv(40.0, 0.0), up(40.0, 0.0, false), down(3.0, 3.0), mv(13.0, 3.0), up(13.0, 3.0, false)],
         );
         assert!(
-            matches!(t.stage, Stage::Set { needle, lead } if needle == V2::new(10.0, 0.0) && lead == V2::new(50.0, 0.0))
+            matches!(t.stage, Stage::Set { needle, lead } if needle == Point2::new(10.0, 0.0) && lead == Point2::new(50.0, 0.0))
         );
         let mut t = Compass::new();
         run(&mut t, &[down(0.0, 0.0), mv(6.0, 0.0), up(2.0, 0.0, false)]);
@@ -336,10 +339,10 @@ mod tests {
     fn a_tap_opens_on_hover_and_the_next_press_sets_the_radius() {
         let mut t = Compass::new();
         run(&mut t, &[down(0.0, 0.0), up(0.0, 0.0, true), Event::Hover { p: pt(25.0, 0.0) }]);
-        assert!(matches!(t.stage, Stage::Opening { pressed: false, lead, .. } if lead == V2::new(25.0, 0.0)));
+        assert!(matches!(t.stage, Stage::Opening { pressed: false, lead, .. } if lead == Point2::new(25.0, 0.0)));
         run(&mut t, &[down(1.0, 1.0)]);
         assert!(matches!(t.stage, Stage::Opening { pressed: false, .. }), "a press on the needle is ignored");
         run(&mut t, &[down(30.0, 0.0), up(30.0, 0.0, true)]);
-        assert!(matches!(t.stage, Stage::Set { lead, .. } if lead == V2::new(30.0, 0.0)));
+        assert!(matches!(t.stage, Stage::Set { lead, .. } if lead == Point2::new(30.0, 0.0)));
     }
 }

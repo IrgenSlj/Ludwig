@@ -3,20 +3,21 @@
 //! (KERNEL.md principle 7); a change here means results moved on some
 //! platform, which breaks reproducible documents and generative names.
 
-use ludwig_kernel::area::{Span, loop_area};
-use ludwig_kernel::curve::Circle3;
-use ludwig_kernel::intersect::{PlaneCircle, plane_circle};
-use ludwig_kernel::num::sin_cos_degrees;
-use ludwig_kernel::tol::Tol;
-use ludwig_kernel::transform::{Frame, Transform};
-use ludwig_kernel::vec::{Dir3, Point2, Point3, Vec3};
+use ludwig_math::angle::direction;
+use ludwig_math::area::{Span, loop_area};
+use ludwig_math::curve::Circle3;
+use ludwig_math::intersect::{PlaneCircle, plane_circle};
+use ludwig_math::tol::Tol;
+use ludwig_math::transform::{Frame, Transform};
+use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
 
 fn bits(values: &[f64]) -> Vec<u64> {
     values.iter().map(|v| v.to_bits()).collect()
 }
 
 fn sample() -> Vec<f64> {
-    let (s, c) = sin_cos_degrees(37.25);
+    let d = direction(37.25).unwrap();
+    let (s, c) = (d.y(), d.x());
     let axis = Dir3::new(Vec3::new(1.0, 2.0, 3.0)).unwrap();
     let p =
         Transform::rotation(Point3::new(10.0, 20.0, 30.0), axis, 17.5).apply_point(Point3::new(1200.0, 1450.0, 90.0));
@@ -25,7 +26,7 @@ fn sample() -> Vec<f64> {
     let spans = [Span::Line, Span::Line, Span::Arc { center: Point2::new(600.0, 325.0), ccw: true }, Span::Line];
     let area = loop_area(&outer, &spans, Tol::RESOLUTION).unwrap();
     let circle = Circle3 { frame: Frame::new(Point3::new(600.0, 325.0, 0.0), axis, None), radius: 1275.0 };
-    let cut = ludwig_kernel::curve::Plane::new(Point3::new(0.0, 0.0, 300.0), Dir3::Z);
+    let cut = ludwig_math::curve::Plane::new(Point3::new(0.0, 0.0, 300.0), Dir3::Z);
     let PlaneCircle::Two { angles, .. } = plane_circle(&cut, &circle, Tol::RESOLUTION) else {
         panic!("expected two hits")
     };

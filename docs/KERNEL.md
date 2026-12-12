@@ -61,8 +61,9 @@ Body ─► Shell* ─► Face ─► Loop* ─► Coedge ─► Edge ─► Ver
 
 ## Numeric model (K0, built)
 
-Code: `crates/kernel` (`ludwig-kernel`). Decision record: DECISIONS,
-"Kernel numeric model".
+Code: `crates/math` (`ludwig-math`), the base crate under material and the
+sketchbook too; K1 onward starts `crates/kernel` on top of it. Decision
+records: DECISIONS, "Kernel numeric model" and "K0 is the base maths".
 
 - **Units and space.** Millimetres in `f64`. Model space is ±10 km
   (`tol::EXTENT`) around the local origin; site coordinates enter only
@@ -96,7 +97,7 @@ Code: `crates/kernel` (`ludwig-kernel`). Decision record: DECISIONS,
   Transcendentals come from one pure-Rust implementation on every target.
   Angles given in degrees are reduced exactly, so multiples of 90° are exact
   and 30°, 45° and 60° are correctly rounded. `tests/determinism.rs` pins
-  the bits; `cargo test --target wasm32-wasip1 -p ludwig-kernel` checks them
+  the bits; `cargo test --target wasm32-wasip1 -p ludwig-math` checks them
   on wasm.
 - **Affine types.** Points and vectors are distinct types; directions are
   unit vectors; frames are right-handed and orthonormal; transforms are

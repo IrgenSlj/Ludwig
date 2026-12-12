@@ -5,15 +5,15 @@
 //! They work in sheet units and never touch the book, so a tool cannot tell a held hand from a guided one except
 //! by the points it receives.
 
-use crate::V2;
-use crate::angle;
 use crate::gesture::Mods;
+use crate::{Dir2, Point2};
+use ludwig_math::angle;
 
 /// What an aid knows about the contact it constrains.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AidCx {
     /// Where the contact began, in sheet units; `None` while hovering.
-    pub origin: Option<V2>,
+    pub origin: Option<Point2>,
     pub mods: Mods,
     /// Sheet units per screen px, for tolerances given in px.
     pub units_per_px: f64,
@@ -24,7 +24,7 @@ pub trait Constraint {
     /// A stable name, for settings and tests.
     fn name(&self) -> &'static str;
     /// The constrained point.
-    fn apply(&self, cx: &AidCx, p: V2) -> V2;
+    fn apply(&self, cx: &AidCx, p: Point2) -> Point2;
 }
 
 /// The chain of aids in force.
@@ -56,7 +56,7 @@ impl Aids {
         self.chain.iter().map(|c| c.name())
     }
 
-    pub fn apply(&self, cx: &AidCx, p: V2) -> V2 {
+    pub fn apply(&self, cx: &AidCx, p: Point2) -> Point2 {
         self.chain.iter().fold(p, |q, c| c.apply(cx, q))
     }
 }
@@ -77,15 +77,15 @@ impl Constraint for AngleSnap {
         "angle_snap"
     }
 
-    fn apply(&self, cx: &AidCx, p: V2) -> V2 {
+    fn apply(&self, cx: &AidCx, p: Point2) -> Point2 {
         let Some(o) = cx.origin else { return p };
         if !cx.mods.shift {
             return p;
         }
-        let d = p.minus(o);
-        let Some(dir) = angle::unit(d) else { return p };
+        let d = p - o;
+        let Some(dir) = Dir2::new(d) else { return p };
         let best = angle::nearest_15(dir);
-        o.plus(best.scale(d.dot(best).max(0.0)))
+        o + best * d.dot(best.vec()).max(0.0)
     }
 }
 
@@ -96,14 +96,17 @@ mod tests {
     #[test]
     fn shift_snaps_to_the_nearest_ray() {
         let snap = AngleSnap;
-        let cx =
-            AidCx { origin: Some(V2::new(1.0, 1.0)), mods: Mods { shift: true, ..Mods::default() }, units_per_px: 1.0 };
-        let p = snap.apply(&cx, V2::new(11.0, 1.4));
+        let cx = AidCx {
+            origin: Some(Point2::new(1.0, 1.0)),
+            mods: Mods { shift: true, ..Mods::default() },
+            units_per_px: 1.0,
+        };
+        let p = snap.apply(&cx, Point2::new(11.0, 1.4));
         assert!((p.y - 1.0).abs() < 1e-12 && (p.x - 11.0).abs() < 1e-12);
-        let q = snap.apply(&cx, V2::new(11.0, 10.0));
+        let q = snap.apply(&cx, Point2::new(11.0, 10.0));
         assert!(((q.x - 1.0) - (q.y - 1.0)).abs() < 1e-12, "45°");
         let free = AidCx { mods: Mods::default(), ..cx };
-        assert_eq!(snap.apply(&free, V2::new(11.0, 1.4)), V2::new(11.0, 1.4));
-        assert_eq!(snap.apply(&cx, V2::new(1.0, 1.0)), V2::new(1.0, 1.0), "no direction yet");
+        assert_eq!(snap.apply(&free, Point2::new(11.0, 1.4)), Point2::new(11.0, 1.4));
+        assert_eq!(snap.apply(&cx, Point2::new(1.0, 1.0)), Point2::new(1.0, 1.0), "no direction yet");
     }
 }

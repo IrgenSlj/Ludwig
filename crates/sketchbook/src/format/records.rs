@@ -1,7 +1,7 @@
 //! The records of a book. A choice is one object with its tag beside its fields (`{"kind": "line", "vertices":
 //! […]}`); a field at its default is left out when written and taken as the default when absent.
 
-use crate::V2;
+use crate::Vec2;
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::model::{
@@ -112,7 +112,7 @@ impl FromJson for Rect {
     }
 }
 
-const NO_TURN: V2 = V2::new(1.0, 0.0);
+const NO_TURN: Vec2 = Vec2::new(1.0, 0.0);
 
 impl ToJson for Home {
     fn write(&self, out: &mut Out) {
@@ -384,9 +384,9 @@ impl FromJson for Guide {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frame::V3;
     use crate::json;
     use crate::model::{Hole, Sticky};
+    use crate::{Point2, Point3, Vec2, Vec3};
 
     fn again<T: ToJson + FromJson + PartialEq + std::fmt::Debug>(v: T) {
         let text = json::to_string(&v);
@@ -395,16 +395,21 @@ mod tests {
 
     #[test]
     fn every_choice_reads_back_as_written() {
-        let p = |x, y| V2::new(x, y);
+        let p = |x, y| Point2::new(x, y);
         again(Guide::Hand);
         again(Guide::Ruler { a: p(0.0, 0.0), b: p(1.0, 2.0) });
         again(Guide::Compass { centre: p(3.0, 4.0), radius: 5.0 });
-        again(Guide::Template { hole: Hole::Ellipse, centre: p(3.0, 4.0), axis: p(0.0, 1.0), size: p(12.0, 6.9) });
-        again(Frame::plan(V3::new(1.0, 2.0, 3.0)));
+        again(Guide::Template {
+            hole: Hole::Ellipse,
+            centre: p(3.0, 4.0),
+            axis: Vec2::new(0.0, 1.0),
+            size: Vec2::new(12.0, 6.9),
+        });
+        again(Frame::plan(Point3::new(1.0, 2.0, 3.0)));
         let cam = Frame::Camera {
-            eye: V3::new(0.0, -5.0, 2.0),
-            forward: V3::new(0.0, 1.0, 0.0),
-            up: V3::new(0.0, 0.0, 1.0),
+            eye: Point3::new(0.0, -5.0, 2.0),
+            forward: Vec3::new(0.0, 1.0, 0.0),
+            up: Vec3::new(0.0, 0.0, 1.0),
             half_height: 0.5,
         };
         again(cam);
@@ -418,7 +423,7 @@ mod tests {
             text: "a\nb".into(),
             at: p(1.0, 1.0),
             em: 4.0,
-            extent: p(2.0, 2.6),
+            extent: Vec2::new(2.0, 2.6),
             sticky: Some(Sticky::Mint),
         }));
     }

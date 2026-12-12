@@ -5,10 +5,11 @@
 //! and not around the tap, become its holes. Rings come from the derived cache, so they are placed and traced once per item state.
 
 use super::Cx;
-use crate::V2;
+use crate::Point2;
 use crate::cache::Cache;
 use crate::hit::{Bounds, Shape, winding};
 use crate::model::{Sheet, SheetId};
+use ludwig_math::area::polygon_area;
 
 /// How near a stroke's ends must be, in screen px, for it to close a region.
 const CLOSE_PX: f64 = 12.0;
@@ -16,21 +17,16 @@ const CLOSE_PX: f64 = 12.0;
 /// A closed region: an outer ring and the rings cut out of it, in sheet units.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Region {
-    pub boundary: Vec<V2>,
-    pub holes: Vec<Vec<V2>>,
-}
-
-/// Twice the signed area of a ring.
-fn area2(ring: &[V2]) -> f64 {
-    (0..ring.len()).map(|i| ring[i].cross(ring[(i + 1) % ring.len()])).sum()
+    pub boundary: Vec<Point2>,
+    pub holes: Vec<Vec<Point2>>,
 }
 
 /// The ring a derived shape closes, if it does.
-fn ring(shape: &Shape, tol: f64) -> Option<Vec<V2>> {
-    let mut ring: Vec<V2> = match shape {
+fn ring(shape: &Shape, tol: f64) -> Option<Vec<Point2>> {
+    let mut ring: Vec<Point2> = match shape {
         Shape::Line(nodes) => {
             let (first, last) = (nodes.first()?.at, nodes.last()?.at);
-            if first.dist(last) > tol {
+            if first.distance(last) > tol {
                 return None;
             }
             nodes.iter().map(|n| n.at).collect()
@@ -41,15 +37,15 @@ fn ring(shape: &Shape, tol: f64) -> Option<Vec<V2>> {
     if ring.len() > 1 && ring[0] == ring[ring.len() - 1] {
         ring.pop();
     }
-    (ring.len() >= 3 && area2(&ring).abs() > 0.0).then_some(ring)
+    (ring.len() >= 3 && polygon_area(&ring).abs() > 0.0).then_some(ring)
 }
 
-fn inside(ring: &[V2], p: V2) -> bool {
+fn inside(ring: &[Point2], p: Point2) -> bool {
     winding(p, ring) != 0
 }
 
 /// Every closed ring on the sheet with its box.
-fn rings(sheet: &Sheet, id: &SheetId, cache: &mut Cache, tol: f64) -> Vec<(Bounds, Vec<V2>)> {
+fn rings(sheet: &Sheet, id: &SheetId, cache: &mut Cache, tol: f64) -> Vec<(Bounds, Vec<Point2>)> {
     sheet
         .live()
         .filter_map(|item| {
@@ -62,27 +58,27 @@ fn rings(sheet: &Sheet, id: &SheetId, cache: &mut Cache, tol: f64) -> Vec<(Bound
 
 impl Region {
     /// The region a tap at `p` fills, if any: the smallest around it.
-    pub fn at(cx: &mut Cx, p: V2) -> Option<Region> {
+    pub fn at(cx: &mut Cx, p: Point2) -> Option<Region> {
         Self::around(cx, p).into_iter().next()
     }
 
     /// Every region around `p`, smallest first: the candidates when closed shapes overlap or nest.
-    pub fn around(cx: &mut Cx, p: V2) -> Vec<Region> {
+    pub fn around(cx: &mut Cx, p: Point2) -> Vec<Region> {
         let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
         let all = rings(sheet, cx.sheet, cx.cache, CLOSE_PX * cx.units_per_px);
         let point = Bounds { min: p, max: p };
-        let mut outers: Vec<&(Bounds, Vec<V2>)> =
+        let mut outers: Vec<&(Bounds, Vec<Point2>)> =
             all.iter().filter(|(b, r)| b.contains(&point) && inside(r, p)).collect();
-        outers.sort_by(|a, b| area2(&a.1).abs().total_cmp(&area2(&b.1).abs()));
+        outers.sort_by(|a, b| polygon_area(&a.1).abs().total_cmp(&polygon_area(&b.1).abs()));
         outers.dedup_by(|a, b| a.1 == b.1);
         outers.into_iter().map(|outer| Self::with_holes(&all, outer, p)).collect()
     }
 
     /// The region inside `outer`: rings within it that are not around `p` are its holes; of nested ones only the
     /// outermost.
-    fn with_holes(all: &[(Bounds, Vec<V2>)], (outer_box, outer): &(Bounds, Vec<V2>), p: V2) -> Region {
+    fn with_holes(all: &[(Bounds, Vec<Point2>)], (outer_box, outer): &(Bounds, Vec<Point2>), p: Point2) -> Region {
         let point = Bounds { min: p, max: p };
-        let within: Vec<&(Bounds, Vec<V2>)> = all
+        let within: Vec<&(Bounds, Vec<Point2>)> = all
             .iter()
             .filter(|(b, r)| r != outer && outer_box.contains(b) && r.iter().all(|q| inside(outer, *q)))
             .filter(|(b, r)| !(b.contains(&point) && inside(r, p)))

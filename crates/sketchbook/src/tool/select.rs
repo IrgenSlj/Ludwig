@@ -7,11 +7,11 @@
 //! the tool: undo drops what no longer exists.
 
 use super::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
-use crate::V2;
 use crate::edit::Edit;
 use crate::hit::{self, Lasso};
 use crate::model::{ItemId, Place};
 use crate::paint::{Geom, Part, SELECT};
+use crate::{Point2, Vec2};
 
 /// How far past an item's ink a press still takes it, screen px.
 const REACH_PX: f64 = 6.0;
@@ -23,15 +23,15 @@ const SLOP_PX: f64 = 3.0;
 #[derive(Clone, Debug, PartialEq)]
 enum Grip {
     /// Dragging the selection from `from`; `added` when the press itself put the item into the selection.
-    Move { from: V2, to: V2, moved: bool, copy: bool, added: Option<ItemId> },
+    Move { from: Point2, to: Point2, moved: bool, copy: bool, added: Option<ItemId> },
     /// Drawing a lasso.
-    Lasso(Vec<V2>),
+    Lasso(Vec<Point2>),
 }
 
 /// The items under one spot, topmost first, and which of them the last tap there picked.
 #[derive(Clone, Debug, PartialEq)]
 struct Stack {
-    at: V2,
+    at: Point2,
     ids: Vec<ItemId>,
     pick: usize,
 }
@@ -59,10 +59,10 @@ impl Select {
         let Some(sheet) = cx.book.sheet(cx.sheet) else { return Draft::default() };
         let mut draft = Draft::default();
         let (d, copy) = match &self.grip {
-            Some(Grip::Move { from, to, moved: true, copy, .. }) => (to.minus(*from), *copy),
-            _ => (V2::new(0.0, 0.0), false),
+            Some(Grip::Move { from, to, moved: true, copy, .. }) => (*to - *from, *copy),
+            _ => (Vec2::ZERO, false),
         };
-        let moving = d != V2::new(0.0, 0.0);
+        let moving = d != Vec2::ZERO;
         for item in sheet.live().filter(|i| self.selected.iter().any(|s| s.0 == i.meta.id)) {
             let derived = cx.cache.get(cx.sheet, item);
             if moving {
@@ -72,8 +72,8 @@ impl Select {
                 }
             }
             if let Some(b) = derived.bounds {
-                let (lo, hi) = (b.min.plus(d), b.max.plus(d));
-                let ring = vec![lo, V2::new(hi.x, lo.y), hi, V2::new(lo.x, hi.y)];
+                let (lo, hi) = (b.min + d, b.max + d);
+                let ring = vec![lo, Point2::new(hi.x, lo.y), hi, Point2::new(lo.x, hi.y)];
                 draft.parts.push(Part { geom: Geom::Frame(ring), colour: SELECT });
             }
         }
@@ -88,7 +88,7 @@ impl Select {
     }
 
     /// A tap at `p`: the topmost item there, or the next one down on a second tap at the same spot.
-    fn tap(&mut self, p: V2, shift: bool, cx: &mut Cx) {
+    fn tap(&mut self, p: Point2, shift: bool, cx: &mut Cx) {
         let ids = under(cx, p, REACH_PX * cx.units_per_px);
         if ids.is_empty() {
             self.stack = None;
@@ -99,7 +99,7 @@ impl Select {
         }
         let near = SAME_PX * cx.units_per_px;
         let pick = match &self.stack {
-            Some(s) if s.ids == ids && s.at.dist(p) <= near => (s.pick + 1) % ids.len(),
+            Some(s) if s.ids == ids && s.at.distance(p) <= near => (s.pick + 1) % ids.len(),
             _ => 0,
         };
         let id = ids[pick].clone();
@@ -115,7 +115,7 @@ impl Select {
     }
 
     /// The edits that move the selection by `d`, or move copies of it.
-    fn moves(&mut self, d: V2, copy: bool, cx: &mut Cx) -> Vec<Edit> {
+    fn moves(&mut self, d: Vec2, copy: bool, cx: &mut Cx) -> Vec<Edit> {
         let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
         let shift = Place::translate(d);
         let mut edits = Vec::new();
@@ -171,7 +171,7 @@ impl Tool for Select {
                 match &mut self.grip {
                     Some(Grip::Move { from, to, moved, .. }) => {
                         *to = p.at;
-                        *moved |= p.at.dist(*from) > slop;
+                        *moved |= p.at.distance(*from) > slop;
                     }
                     Some(Grip::Lasso(path)) => path.push(p.at),
                     None => return Outcome::default(),
@@ -182,7 +182,7 @@ impl Tool for Select {
                 let shift = p.mods.shift;
                 match self.grip.take() {
                     Some(Grip::Move { from, moved: true, copy, .. }) => {
-                        let edits = self.moves(p.at.minus(from), copy, cx);
+                        let edits = self.moves(p.at - from, copy, cx);
                         self.stack = None;
                         return Outcome { edits, ..self.show(cx) };
                     }
@@ -194,7 +194,7 @@ impl Tool for Select {
                         self.tap(p.at, shift, cx);
                     }
                     Some(Grip::Lasso(path)) => {
-                        let ink = path.windows(2).map(|w| w[1].dist(w[0])).sum::<f64>();
+                        let ink = path.windows(2).map(|w| w[1].distance(w[0])).sum::<f64>();
                         if ink <= SLOP_PX * cx.units_per_px {
                             self.tap(p.at, shift, cx);
                         } else if let Some(sheet) = cx.book.sheet(cx.sheet) {

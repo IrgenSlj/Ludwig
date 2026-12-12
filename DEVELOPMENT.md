@@ -14,12 +14,12 @@ cargo fmt --all --check
 
 The Rust-only workspace needs no native package.
 
-The own kernel's tests also run on wasm, to check its results are
+The base maths' tests (`ludwig-math`, the kernel's K0) also run on wasm, to check its results are
 bit-identical across targets (needs Node; `tools/wasi-run.mjs` is the runner):
 
 ```bash
-cargo test --target wasm32-wasip1 -p ludwig-kernel
-PROPTEST_CASES=50000 cargo test --release -p ludwig-kernel --test properties
+cargo test --target wasm32-wasip1 -p ludwig-math
+PROPTEST_CASES=50000 cargo test --release -p ludwig-math --test properties
 ```
 
 ## Kernel qualification

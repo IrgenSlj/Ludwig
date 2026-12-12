@@ -4,7 +4,6 @@
 //! on each change, a deleted flag (a tombstone, never removed) and an order key. Two copies merge item by item
 //! with [`Meta::wins_over`], so every peer reaches the same book whatever order changes arrive in.
 
-use crate::V2;
 use crate::fill::Pattern;
 use crate::frame::Frame;
 use crate::json::names;
@@ -12,6 +11,7 @@ use crate::order::OrderKey;
 use crate::paper::Stock;
 pub use crate::pen::{Colour, Dash, Medium, Pen, Size};
 use crate::view::Home;
+use crate::{Point2, Vec2};
 
 /// The format tag written into every book.
 pub const FORMAT: &str = "ludwig.sketch/1";
@@ -66,7 +66,7 @@ names!(Pressure { Device: "device", Simulated: "simulated" });
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sample {
     /// Position in sheet units.
-    pub at: V2,
+    pub at: Point2,
     /// 0..=1; ignored when the stroke's pressure is simulated.
     pub pressure: f64,
     /// Angle from upright, degrees (0 = upright pen).
@@ -77,7 +77,7 @@ pub struct Sample {
 
 impl From<[f64; 5]> for Sample {
     fn from([x, y, pressure, tilt_deg, t_ms]: [f64; 5]) -> Self {
-        Self { at: V2::new(x, y), pressure, tilt_deg, t_ms }
+        Self { at: Point2::new(x, y), pressure, tilt_deg, t_ms }
     }
 }
 
@@ -94,11 +94,11 @@ pub enum Guide {
     #[default]
     Hand,
     /// Along a straight edge through `a` and `b` (a rule, a set square, a protractor's ray).
-    Ruler { a: V2, b: V2 },
+    Ruler { a: Point2, b: Point2 },
     /// Around a centre: a compass needle, a round template hole, a protractor's arc.
-    Compass { centre: V2, radius: f64 },
+    Compass { centre: Point2, radius: f64 },
     /// Round a template hole that is not round: `size` along `axis` (a unit vector) and across it.
-    Template { hole: Hole, centre: V2, axis: V2, size: V2 },
+    Template { hole: Hole, centre: Point2, axis: Vec2, size: Vec2 },
 }
 
 /// The shape of a template hole that is not a circle.
@@ -130,7 +130,7 @@ pub struct Stroke {
 /// constant.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Line {
-    pub vertices: Vec<V2>,
+    pub vertices: Vec<Point2>,
     /// Joins the last vertex back to the first.
     pub closed: bool,
     /// Sheet units per screen pixel when it was drawn.
@@ -142,9 +142,9 @@ pub struct Line {
 pub struct Fill {
     pub pattern: Pattern,
     /// The outer ring, closed implicitly.
-    pub boundary: Vec<V2>,
+    pub boundary: Vec<Point2>,
     /// Rings cut out of it.
-    pub holes: Vec<Vec<V2>>,
+    pub holes: Vec<Vec<Point2>>,
     /// Sheet units per screen pixel when it was laid; sets the hatch pitch.
     pub scale: f64,
 }
@@ -173,11 +173,11 @@ pub const NOTE_LINE: f64 = 1.3;
 pub struct Note {
     pub text: String,
     /// Top-left corner of the note's box, sheet units (y points up, so the box lies below it).
-    pub at: V2,
+    pub at: Point2,
     /// Font size, sheet units.
     pub em: f64,
     /// Width and height of the box, sheet units, margin included.
-    pub extent: V2,
+    pub extent: Vec2,
     /// The paper, for a sticky note.
     pub sticky: Option<Sticky>,
 }
@@ -189,25 +189,25 @@ impl Note {
     }
 
     /// The box as four corners, clockwise from the top left.
-    pub fn corners(&self) -> [V2; 4] {
+    pub fn corners(&self) -> [Point2; 4] {
         let (a, e) = (self.at, self.extent);
-        [a, V2::new(a.x + e.x, a.y), V2::new(a.x + e.x, a.y - e.y), V2::new(a.x, a.y - e.y)]
+        [a, Point2::new(a.x + e.x, a.y), Point2::new(a.x + e.x, a.y - e.y), Point2::new(a.x, a.y - e.y)]
     }
 
     /// Where the first line's top left lies.
-    pub fn text_at(&self) -> V2 {
+    pub fn text_at(&self) -> Point2 {
         let m = Self::margin(self.sticky) * self.em;
-        V2::new(self.at.x + m, self.at.y - m)
+        Point2::new(self.at.x + m, self.at.y - m)
     }
 
     /// The box for `text` set at `em` from the top left `at`; `width` is the widest line in em as measured,
     /// or estimated from its characters.
-    pub fn sized(text: String, at: V2, em: f64, width: Option<f64>, sticky: Option<Sticky>) -> Note {
+    pub fn sized(text: String, at: Point2, em: f64, width: Option<f64>, sticky: Option<Sticky>) -> Note {
         let lines = text.split('\n').count().max(1) as f64;
         let widest = text.split('\n').map(|l| l.chars().count()).max().unwrap_or(0) as f64;
         let width = width.filter(|w| w.is_finite() && *w >= 0.0).unwrap_or(widest * 0.56).max(1.0);
         let m = 2.0 * Self::margin(sticky);
-        let extent = V2::new((width + m) * em, (lines * NOTE_LINE + m) * em);
+        let extent = Vec2::new((width + m) * em, (lines * NOTE_LINE + m) * em);
         Note { text, at, em, extent, sticky }
     }
 }
@@ -227,29 +227,33 @@ pub enum Body {
 pub struct Place {
     pub a: f64,
     pub b: f64,
-    pub t: V2,
+    pub t: Vec2,
 }
 
 impl Place {
-    pub const IDENTITY: Place = Place { a: 1.0, b: 0.0, t: V2::new(0.0, 0.0) };
+    pub const IDENTITY: Place = Place { a: 1.0, b: 0.0, t: Vec2::ZERO };
 
-    pub fn translate(t: V2) -> Self {
+    pub fn translate(t: Vec2) -> Self {
         Self { t, ..Self::IDENTITY }
     }
     /// Uniform scale by `k` about `centre`.
-    pub fn scale_about(k: f64, centre: V2) -> Self {
-        Self { a: k, b: 0.0, t: centre.minus(centre.scale(k)) }
+    pub fn scale_about(k: f64, centre: Point2) -> Self {
+        Self { a: k, b: 0.0, t: centre.to_vec() - centre.to_vec() * k }
     }
-    pub fn apply(&self, p: V2) -> V2 {
-        V2::new(self.a * p.x - self.b * p.y + self.t.x, self.b * p.x + self.a * p.y + self.t.y)
+    pub fn apply(&self, p: Point2) -> Point2 {
+        Point2::new(self.a * p.x - self.b * p.y + self.t.x, self.b * p.x + self.a * p.y + self.t.y)
     }
     /// The linear scale factor.
     pub fn scale(&self) -> f64 {
-        V2::new(self.a, self.b).len()
+        Vec2::new(self.a, self.b).length()
     }
     /// `self` applied after `inner`.
     pub fn after(&self, inner: &Place) -> Place {
-        Place { a: self.a * inner.a - self.b * inner.b, b: self.a * inner.b + self.b * inner.a, t: self.apply(inner.t) }
+        Place {
+            a: self.a * inner.a - self.b * inner.b,
+            b: self.a * inner.b + self.b * inner.a,
+            t: self.apply(Point2::ORIGIN + inner.t).to_vec(),
+        }
     }
     pub fn is_identity(&self) -> bool {
         *self == Self::IDENTITY
@@ -264,7 +268,7 @@ impl Default for Place {
 
 impl From<[f64; 4]> for Place {
     fn from([a, b, x, y]: [f64; 4]) -> Self {
-        Self { a, b, t: V2::new(x, y) }
+        Self { a, b, t: Vec2::new(x, y) }
     }
 }
 
@@ -332,8 +336,8 @@ impl Anchor {
     }
 
     /// The real distance between two sheet points, or `None` where nothing is to scale.
-    pub fn measure(&self, a: V2, b: V2) -> Option<f64> {
-        self.world_per_unit().map(|k| a.dist(b) * k)
+    pub fn measure(&self, a: Point2, b: Point2) -> Option<f64> {
+        self.world_per_unit().map(|k| a.distance(b) * k)
     }
 
     pub fn check(&self) -> Result<(), &'static str> {
@@ -371,13 +375,13 @@ names!(Edge { Cut: "cut", Torn: "torn", Taped: "taped" });
 /// An axis-aligned rectangle in sheet units, stored as `[x0, y0, x1, y1]`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect {
-    pub min: V2,
-    pub max: V2,
+    pub min: Point2,
+    pub max: Point2,
 }
 
 impl From<[f64; 4]> for Rect {
     fn from([x0, y0, x1, y1]: [f64; 4]) -> Self {
-        Self { min: V2::new(x0, y0), max: V2::new(x1, y1) }
+        Self { min: Point2::new(x0, y0), max: Point2::new(x1, y1) }
     }
 }
 

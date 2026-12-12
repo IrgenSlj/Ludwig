@@ -4,10 +4,8 @@
 //! plane, circle or sphere, then nudged by ulps), exactly degenerate, and
 //! scaled down towards the bottom of the predicate domain.
 
-use ludwig_kernel::predicates::{
-    Containment, HUGE, Orientation, TINY, domain, in_circle, in_sphere, orient2d, orient3d,
-};
-use ludwig_kernel::vec::{Point2, Point3};
+use ludwig_math::predicates::{Containment, HUGE, Orientation, TINY, domain, in_circle, in_sphere, orient2d, orient3d};
+use ludwig_math::vec::{Point2, Point3};
 use num_bigint::{BigInt, Sign};
 use proptest::prelude::*;
 

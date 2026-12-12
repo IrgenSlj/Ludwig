@@ -4,8 +4,9 @@
 //! family's lines are anchored to the pattern origin placed at [`Placement::origin`], so neighbouring regions of one
 //! pattern line up. Every dash ends on the boundary or on the dash pattern; nothing is approximated.
 
-use crate::P2;
 use crate::pattern::{Pattern, Space, Units};
+use ludwig_math::area::{even_odd, polygon_area};
+use ludwig_math::vec::{Dir2, Point2};
 
 /// A family needing more lines than this across the region is refused as too dense.
 pub const MAX_LINES: f64 = 100_000.0;
@@ -16,7 +17,7 @@ pub struct Placement {
     /// Model millimetres per pattern unit.
     pub mm_per_unit: f64,
     /// Where the pattern origin lies, model mm.
-    pub origin: P2,
+    pub origin: Point2,
 }
 
 impl Placement {
@@ -27,7 +28,7 @@ impl Placement {
             Space::Drafting => scale * density,
             Space::Model => 1.0,
         };
-        Placement { mm_per_unit: units.mm() * k, origin: P2::default() }
+        Placement { mm_per_unit: units.mm() * k, origin: Point2::ORIGIN }
     }
     pub fn of(p: &Pattern, scale: f64, density: f64) -> Placement {
         Placement::new(p.units, p.space, scale, density)
@@ -37,14 +38,14 @@ impl Placement {
 /// One mark, model mm, with the index of the family that drew it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Mark {
-    Dash { family: usize, a: P2, b: P2 },
-    Dot { family: usize, at: P2 },
+    Dash { family: usize, a: Point2, b: Point2 },
+    Dot { family: usize, at: Point2 },
 }
 
 /// Why a hatch was refused.
 #[derive(Clone, Debug, PartialEq)]
 pub enum HatchError {
-    /// The placement or region holds a number that is not finite, or a scale that is not positive.
+    /// The placement, region or a family's angle holds a number that is not finite, or a scale that is not positive.
     Invalid,
     /// Family `family` would need `lines` lines (see [`MAX_LINES`]).
     TooDense { family: usize, lines: f64 },
@@ -62,24 +63,20 @@ impl std::fmt::Display for HatchError {
 impl std::error::Error for HatchError {}
 
 /// Whether `p` lies inside the region (even-odd).
-pub fn contains(rings: &[Vec<P2>], p: P2) -> bool {
-    let mut inside = false;
-    for r in rings {
-        for (i, a) in r.iter().enumerate() {
-            let b = r[(i + 1) % r.len()];
-            if (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x {
-                inside = !inside;
-            }
-        }
-    }
-    inside
+pub fn contains(rings: &[Vec<Point2>], p: Point2) -> bool {
+    even_odd(rings.iter().map(Vec::as_slice), p)
 }
 
 /// The region's area: the first ring less the others, for an outer ring with holes inside it.
-pub fn area(rings: &[Vec<P2>]) -> f64 {
-    let ring = |r: &Vec<P2>| ((0..r.len()).map(|i| r[i].cross(r[(i + 1) % r.len()])).sum::<f64>() / 2.0).abs();
+pub fn area(rings: &[Vec<Point2>]) -> f64 {
+    let ring = |r: &Vec<Point2>| polygon_area(r).abs();
     let mut it = rings.iter();
     it.next().map(ring).unwrap_or(0.0) - it.map(ring).sum::<f64>()
+}
+
+/// Where `p` lies along `d`: its distance from the line through the origin across `d`.
+fn along(p: Point2, d: Dir2) -> f64 {
+    p.to_vec().dot(d.vec())
 }
 
 fn span(values: impl Iterator<Item = f64>) -> Option<(f64, f64)> {
@@ -91,7 +88,7 @@ fn span(values: impl Iterator<Item = f64>) -> Option<(f64, f64)> {
 
 /// The marks of `pattern` inside the region, family by family, line by line, along each line. Empty for a solid
 /// pattern (fill the region instead) or an empty region.
-pub fn hatch(pattern: &Pattern, rings: &[Vec<P2>], place: &Placement) -> Result<Vec<Mark>, HatchError> {
+pub fn hatch(pattern: &Pattern, rings: &[Vec<Point2>], place: &Placement) -> Result<Vec<Mark>, HatchError> {
     let finite = rings.iter().flatten().all(|p| p.is_finite()) && place.origin.is_finite();
     if !(finite && place.mm_per_unit.is_finite() && place.mm_per_unit > 0.0) {
         return Err(HatchError::Invalid);
@@ -99,13 +96,14 @@ pub fn hatch(pattern: &Pattern, rings: &[Vec<P2>], place: &Placement) -> Result<
     let mut out = Vec::new();
     for (k, f) in pattern.families.iter().enumerate() {
         let u = place.mm_per_unit;
-        let (d, n) = (f.dir(), f.dir().perp());
+        let Some(d) = f.dir() else { return Err(HatchError::Invalid) };
+        let n = d.perp();
         // Line i is { o + i·(shift·d + pitch·n) + s·d }: across the lines at c = o·n + i·pitch, its dash pattern
         // starting at s = o·d + i·shift.
-        let o = place.origin.plus(f.origin.scale(u));
+        let o = place.origin + f.origin * u;
         let (pitch, shift, period) = (f.pitch * u, f.shift * u, f.period() * u);
-        let Some((lo, hi)) = span(rings.iter().flatten().map(|p| p.dot(n))) else { continue };
-        let (a, b) = ((lo - o.dot(n)) / pitch, (hi - o.dot(n)) / pitch);
+        let Some((lo, hi)) = span(rings.iter().flatten().map(|&p| along(p, n))) else { continue };
+        let (a, b) = ((lo - along(o, n)) / pitch, (hi - along(o, n)) / pitch);
         let lines = (a - b).abs();
         if lines > MAX_LINES {
             return Err(HatchError::TooDense { family: k, lines });
@@ -113,22 +111,22 @@ pub fn hatch(pattern: &Pattern, rings: &[Vec<P2>], place: &Placement) -> Result<
         let sliver = pitch.abs() * 1e-9;
         let mut cuts: Vec<f64> = Vec::new();
         for i in a.min(b).ceil() as i64..=a.max(b).floor() as i64 {
-            let c = o.dot(n) + i as f64 * pitch;
+            let c = along(o, n) + i as f64 * pitch;
             cuts.clear();
             for r in rings {
                 for (j, p) in r.iter().enumerate() {
                     let q = r[(j + 1) % r.len()];
-                    let (np, nq) = (p.dot(n), q.dot(n));
+                    let (np, nq) = (along(*p, n), along(q, n));
                     // Half-open across the line, so a vertex on it counts once.
                     if (np <= c) != (nq <= c) {
-                        cuts.push(p.lerp(q, (c - np) / (nq - np)).dot(d));
+                        cuts.push(along(p.lerp(q, (c - np) / (nq - np)), d));
                     }
                 }
             }
             cuts.sort_by(f64::total_cmp);
-            let base = n.scale(c);
-            let at = |s: f64| base.plus(d.scale(s));
-            let phase = o.dot(d) + i as f64 * shift;
+            let base = Point2::ORIGIN + n * c;
+            let at = |s: f64| base + d * s;
+            let phase = along(o, d) + i as f64 * shift;
             for pair in cuts.chunks_exact(2) {
                 let (s0, s1) = (pair[0], pair[1]);
                 if s1 - s0 <= sliver {

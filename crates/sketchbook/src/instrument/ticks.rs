@@ -7,8 +7,8 @@
 //! target agrees.
 
 use super::form::{Dial, Label, Scale};
-use crate::V2;
-use crate::angle;
+use crate::Point2;
+use ludwig_math::angle;
 
 /// Screen px: the closest ticks and the closest figures.
 const TICK_PX: f64 = 7.0;
@@ -105,15 +105,15 @@ pub fn unit(g: &Graduation) -> &'static str {
 }
 
 /// Engraves a scale graduated `g`, `read_per_mm` read mm per instrument mm.
-pub fn scale(s: &Scale, read_per_mm: f64, g: &Graduation, marks: &mut Vec<[V2; 2]>, labels: &mut Vec<Label>) {
-    let along = s.b.minus(s.a);
-    let len = along.len();
-    let dir = along.scale(1.0 / len);
+pub fn scale(s: &Scale, read_per_mm: f64, g: &Graduation, marks: &mut Vec<[Point2; 2]>, labels: &mut Vec<Label>) {
+    let along = s.b - s.a;
+    let len = along.length();
+    let dir = along * (1.0 / len);
     let step_mm = g.step.value() / read_per_mm;
     let count = (len / step_mm + 1e-9).floor() as i64;
     let metres = g.figure.value() >= 1000.0;
     for i in 0..=count.min(4000) {
-        let at = s.a.plus(dir.scale(i as f64 * step_mm));
+        let at = s.a + dir * (i as f64 * step_mm);
         let figured = i % g.every == 0;
         let long = if figured {
             LONG[2]
@@ -122,18 +122,18 @@ pub fn scale(s: &Scale, read_per_mm: f64, g: &Graduation, marks: &mut Vec<[V2; 2
         } else {
             LONG[0]
         };
-        marks.push([at, at.plus(s.inward.scale(long))]);
+        marks.push([at, at + s.inward * long]);
         if figured {
             let n = i / g.every * g.figure.m;
             let text = if metres { decimal(n, g.figure.e - 3) } else { decimal(n, g.figure.e) };
-            let at = at.plus(s.inward.scale(LONG[2] + 0.9 + EM / 2.0));
+            let at = at + s.inward * (LONG[2] + 0.9 + EM / 2.0);
             labels.push(Label { at, em: EM, up: s.up, text });
         }
     }
 }
 
 /// Engraves a dial.
-pub fn dial(d: &Dial, marks: &mut Vec<[V2; 2]>, labels: &mut Vec<Label>) {
+pub fn dial(d: &Dial, marks: &mut Vec<[Point2; 2]>, labels: &mut Vec<Label>) {
     let mut deg = d.from;
     while deg <= d.to {
         let u = angle::degree(deg);
@@ -146,12 +146,12 @@ pub fn dial(d: &Dial, marks: &mut Vec<[V2; 2]>, labels: &mut Vec<Label>) {
         } else {
             2.4
         };
-        let rim = d.c.plus(u.scale(d.r));
-        marks.push([rim, d.c.plus(u.scale(d.r - long))]);
+        let rim = d.c + u * d.r;
+        marks.push([rim, d.c + u * (d.r - long)]);
         if d.step == 1 && deg % 10 == 0 {
-            labels.push(Label { at: d.c.plus(u.scale(d.r - 9.0)), em: 2.6, up: u, text: format!("{deg}") });
+            labels.push(Label { at: d.c + u * (d.r - 9.0), em: 2.6, up: u, text: format!("{deg}") });
             let back = d.to - deg + d.from;
-            labels.push(Label { at: d.c.plus(u.scale(d.r - 14.0)), em: 2.0, up: u, text: format!("{back}") });
+            labels.push(Label { at: d.c + u * (d.r - 14.0), em: 2.0, up: u, text: format!("{back}") });
         }
         deg += d.step;
     }
@@ -190,7 +190,7 @@ mod tests {
 
     #[test]
     fn a_rule_at_one_to_fifty_is_figured_in_metres() {
-        let s = Scale { a: V2::default(), b: V2::new(268.0, 0.0), inward: V2::new(0.0, 1.0), up: V2::new(0.0, 1.0) };
+        let s = Scale { a: Point2::ORIGIN, b: Point2::new(268.0, 0.0), inward: crate::Dir2::Y, up: crate::Dir2::Y };
         let (mut marks, mut labels) = (Vec::new(), Vec::new());
         // Glass mm at 3.78 px; 50 real mm per glass mm.
         let g = graduation(3.78 / 50.0).unwrap();

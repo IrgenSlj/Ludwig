@@ -38,7 +38,6 @@
 //! Points are sent relative to the record's origin (an f64 pair, its first point), so sheet coordinates far from
 //! zero (a plan in model mm) keep their precision in f32. The painter adds the origin in f64 to the view transform.
 
-use crate::V2;
 use crate::gesture::{Button, Mods, Phase, PointerInput};
 use crate::instrument::Coat;
 use crate::json;
@@ -46,7 +45,8 @@ use crate::pad::{Command, Config, Effects, Pad};
 use crate::paint::{Geom, Part};
 use crate::scene::Delta;
 use crate::taps::Pointer;
-use crate::v2::Within;
+use crate::within::Within;
+use crate::{Dir2, Point2};
 
 pub const TAG_UPSERT: u32 = 1;
 pub const TAG_REMOVE: u32 = 2;
@@ -83,31 +83,31 @@ impl<'a> Writer<'a> {
     fn len(&mut self, n: usize) {
         self.u32(u32::try_from(n).expect("counts fit in u32"));
     }
-    fn origin(&mut self, o: V2) {
+    fn origin(&mut self, o: Point2) {
         self.f64(o.x);
         self.f64(o.y);
     }
-    fn run(&mut self, o: V2, pts: impl ExactSizeIterator<Item = V2>) {
+    fn run(&mut self, o: Point2, pts: impl ExactSizeIterator<Item = Point2>) {
         self.len(pts.len());
         for p in pts {
             self.f32(p.x - o.x);
             self.f32(p.y - o.y);
         }
     }
-    fn coats(&mut self, o: V2, coats: &[Coat]) {
+    fn coats(&mut self, o: Point2, coats: &[Coat]) {
         self.len(coats.len());
         for c in coats {
             self.u32(c.look as u32);
             self.parts(o, &c.parts);
         }
     }
-    fn pose(&mut self, code: u32, at: V2, axis: V2) {
+    fn pose(&mut self, code: u32, at: Point2, axis: Dir2) {
         self.u32(code);
         self.origin(at);
-        self.f32(axis.x);
-        self.f32(axis.y);
+        self.f32(axis.x());
+        self.f32(axis.y());
     }
-    fn parts(&mut self, o: V2, parts: &[Part]) {
+    fn parts(&mut self, o: Point2, parts: &[Part]) {
         self.len(parts.len());
         for part in parts {
             let (kind, width) = match &part.geom {
@@ -158,7 +158,7 @@ impl Drop for Writer<'_> {
     }
 }
 
-fn origin_of(parts: &[Part]) -> V2 {
+fn origin_of(parts: &[Part]) -> Point2 {
     parts.iter().find_map(|p| p.points().next()).unwrap_or_default()
 }
 
@@ -212,7 +212,7 @@ pub fn encode(delta: &Delta, out: &mut Vec<u8>) {
     for (code, coats) in &delta.instruments {
         let mut w = Writer::record(out, TAG_INSTRUMENT);
         w.u32(*code);
-        w.coats(V2::default(), coats);
+        w.coats(Point2::default(), coats);
     }
     if let Some(desk) = &delta.desk {
         let mut w = Writer::record(out, TAG_DESK);
@@ -268,7 +268,7 @@ impl RawInput {
             pointer,
             id: self.id,
             button,
-            at: V2::new(self.x, self.y),
+            at: Point2::new(self.x, self.y),
             pressure: self.pressure.within(0.0, 1.0),
             tilt_deg: self.tilt_deg,
             t_ms: self.t_ms,
@@ -323,7 +323,7 @@ impl Bridge {
         if ![x, y, dx, dy, t_ms].iter().all(|v| v.is_finite()) {
             return 0;
         }
-        self.pad.wheel(V2::new(x, y), V2::new(dx, dy), Mods::from_bits(mods), t_ms).bits()
+        self.pad.wheel(Point2::new(x, y), Point2::new(dx, dy), Mods::from_bits(mods), t_ms).bits()
     }
 
     pub fn tick(&mut self, t_ms: f64) -> u32 {

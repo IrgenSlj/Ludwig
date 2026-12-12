@@ -1,6 +1,5 @@
 //! The bridge's byte formats, read back the way a client reads them.
 
-use ludwig_sketchbook::V2;
 use ludwig_sketchbook::ground::Ground;
 use ludwig_sketchbook::instrument::{Coat, Look, Posed, Shown};
 use ludwig_sketchbook::json;
@@ -8,6 +7,7 @@ use ludwig_sketchbook::pad::Config;
 use ludwig_sketchbook::paint::{Geom, Part, Rgba};
 use ludwig_sketchbook::scene::{Delta, DraftView, Layer, Upsert};
 use ludwig_sketchbook::wire::{self, Bridge, REFUSED, RawInput};
+use ludwig_sketchbook::{Dir2, Point2, Vec2};
 
 /// Reads records as a client does: tag, word count, payload.
 struct Reader<'a> {
@@ -30,7 +30,7 @@ impl Reader<'_> {
         v
     }
     /// Parts back as absolute points per run, and the text of a text part.
-    fn parts(&mut self, o: V2) -> Vec<Read> {
+    fn parts(&mut self, o: Point2) -> Vec<Read> {
         (0..self.u32())
             .map(|_| {
                 let (kind, rgba, _width) = (self.u32(), self.u32(), self.f32());
@@ -39,7 +39,7 @@ impl Reader<'_> {
                         (0..self.u32())
                             .map(|_| {
                                 let (x, y) = (self.f32(), self.f32());
-                                V2::new(o.x + f64::from(x), o.y + f64::from(y))
+                                Point2::new(o.x + f64::from(x), o.y + f64::from(y))
                             })
                             .collect()
                     })
@@ -57,7 +57,7 @@ impl Reader<'_> {
 }
 
 /// A part as read back: kind, colour, runs of points, and its text if it has one.
-type Read = (u32, u32, Vec<Vec<V2>>, Option<String>);
+type Read = (u32, u32, Vec<Vec<Point2>>, Option<String>);
 
 fn records(b: &[u8]) -> Vec<(u32, usize, usize)> {
     let mut r = Reader { b, at: 0 };
@@ -74,21 +74,21 @@ fn records(b: &[u8]) -> Vec<(u32, usize, usize)> {
 
 #[test]
 fn every_record_kind_round_trips() {
-    let far = V2::new(1.0e6, -2.5e5); // a plan in model mm, far from the origin
+    let far = Point2::new(1.0e6, -2.5e5); // a plan in model mm, far from the origin
     let ink = Part {
-        geom: Geom::Ink(vec![far, far.plus(V2::new(0.125, 0.0)), far.plus(V2::new(0.0, 0.25))]),
+        geom: Geom::Ink(vec![far, far + Vec2::new(0.125, 0.0), far + Vec2::new(0.0, 0.25)]),
         colour: Rgba(0x1122_33ff),
     };
     let rings = Part {
-        geom: Geom::Rings(vec![vec![far, far.plus(V2::new(1.0, 0.0))], vec![far.plus(V2::new(0.5, 0.5))]]),
+        geom: Geom::Rings(vec![vec![far, far + Vec2::new(1.0, 0.0)], vec![far + Vec2::new(0.5, 0.5)]]),
         colour: Rgba(1),
     };
     let lines =
-        Part { geom: Geom::Lines { segs: vec![[far, far.plus(V2::new(3.0, 0.0))]], width: 0.25 }, colour: Rgba(2) };
-    let frame = [far, far.plus(V2::new(2.0, 0.0)), far.plus(V2::new(0.0, -2.0))];
+        Part { geom: Geom::Lines { segs: vec![[far, far + Vec2::new(3.0, 0.0)]], width: 0.25 }, colour: Rgba(2) };
+    let frame = [far, far + Vec2::new(2.0, 0.0), far + Vec2::new(0.0, -2.0)];
     let corners = [far, far, far, far];
     let text = Part { geom: Geom::Text { frame, corners, text: "Süd 1:50".into() }, colour: Rgba(3) };
-    let tape = Part { geom: Geom::Rings(vec![vec![far, far.plus(V2::new(1.0, 1.0))]]), colour: Rgba(0xf1e8_cfb8) };
+    let tape = Part { geom: Geom::Rings(vec![vec![far, far + Vec2::new(1.0, 1.0)]]), colour: Rgba(0xf1e8_cfb8) };
     let ground = |tone, shape, over| Ground {
         tone: Rgba(tone),
         grain: 0.5,
@@ -105,7 +105,7 @@ fn every_record_kind_round_trips() {
             Layer {
                 sheet: 4,
                 trace: true,
-                ground: ground(0xf2f5_f873, vec![far, far.plus(V2::new(4.0, 0.0))], vec![tape]),
+                ground: ground(0xf2f5_f873, vec![far, far + Vec2::new(4.0, 0.0)], vec![tape]),
             },
         ]),
         upserts: vec![Upsert { handle: 2, sheet: 1, parts: vec![ink, rings, lines, text] }],
@@ -126,45 +126,47 @@ fn every_record_kind_round_trips() {
     let (_, at, _) = recs[3];
     let mut r = Reader { b: &b, at };
     assert_eq!((r.u32(), r.u32()), (2, 1));
-    let o = V2::new(r.f64(), r.f64());
+    let o = Point2::new(r.f64(), r.f64());
     assert_eq!(o, far, "the origin is the first point, exact");
     let parts = r.parts(o);
     assert_eq!(parts.len(), 4);
     assert_eq!((parts[0].0, parts[0].1), (1, 0x1122_33ff));
-    assert_eq!(parts[0].2[0][1], far.plus(V2::new(0.125, 0.0)), "sub-mm detail survives far from zero");
+    assert_eq!(parts[0].2[0][1], far + Vec2::new(0.125, 0.0), "sub-mm detail survives far from zero");
     assert_eq!(parts[1].2.len(), 2, "one run per ring");
     assert_eq!(parts[2].2[0].len(), 2, "one run per segment");
     assert_eq!((parts[3].0, parts[3].2.len(), parts[3].3.as_deref()), (6, 2, Some("Süd 1:50")), "frame, corners, text");
-    assert_eq!(parts[3].2[0][2], far.plus(V2::new(0.0, -2.0)));
+    assert_eq!(parts[3].2[0][2], far + Vec2::new(0.0, -2.0));
 
     let (_, at, _) = recs[1];
     let mut r = Reader { b: &b, at };
     assert_eq!(r.u32(), 2);
     // sheet, flags (1 trace, 2 dark, 4 shadow), tone, grain, sheen, origin, outline, parts over the items.
     assert_eq!((r.u32(), r.u32(), r.u32(), r.f32(), r.f32()), (1, 4, 0xfbfc_feff, 0.5, 0.25));
-    let o = V2::new(r.f64(), r.f64());
-    assert_eq!((o, r.u32(), r.parts(o).len()), (V2::default(), 0, 0), "an endless sheet has no outline");
+    let o = Point2::new(r.f64(), r.f64());
+    assert_eq!((o, r.u32(), r.parts(o).len()), (Point2::default(), 0, 0), "an endless sheet has no outline");
     assert_eq!((r.u32(), r.u32(), r.u32()), (4, 5, 0xf2f5_f873));
     r.f32();
     r.f32();
-    let o = V2::new(r.f64(), r.f64());
+    let o = Point2::new(r.f64(), r.f64());
     assert_eq!(o, far);
-    let outline: Vec<V2> = (0..r.u32()).map(|_| V2::new(o.x + f64::from(r.f32()), o.y + f64::from(r.f32()))).collect();
-    assert_eq!(outline, [far, far.plus(V2::new(4.0, 0.0))]);
+    let outline: Vec<Point2> =
+        (0..r.u32()).map(|_| Point2::new(o.x + f64::from(r.f32()), o.y + f64::from(r.f32()))).collect();
+    assert_eq!(outline, [far, far + Vec2::new(4.0, 0.0)]);
     let over = r.parts(o);
     assert_eq!((over.len(), over[0].1), (1, 0xf1e8_cfb8), "tape is drawn over the items");
 }
 
 #[test]
 fn instruments_are_sent_as_bodies_poses_and_marks() {
-    let far = V2::new(1.0e6, -2.5e5);
-    let edge =
-        Part { geom: Geom::Rings(vec![vec![V2::default(), V2::new(300.0, 0.0), V2::new(0.0, 40.0)]]), colour: Rgba(7) };
-    let mark =
-        Part { geom: Geom::Lines { segs: vec![[far, far.plus(V2::new(0.5, 0.0))]], width: 0.1 }, colour: Rgba(8) };
+    let far = Point2::new(1.0e6, -2.5e5);
+    let edge = Part {
+        geom: Geom::Rings(vec![vec![Point2::default(), Point2::new(300.0, 0.0), Point2::new(0.0, 40.0)]]),
+        colour: Rgba(7),
+    };
+    let mark = Part { geom: Geom::Lines { segs: vec![[far, far + Vec2::new(0.5, 0.0)]], width: 0.1 }, colour: Rgba(8) };
     let delta = Delta {
         instruments: vec![(1, vec![Coat { look: Look::Acrylic, parts: vec![edge] }])],
-        desk: Some(vec![Posed { code: 1, at: far, axis: V2::new(0.0, 1.0), k: 0.5 }]),
+        desk: Some(vec![Posed { code: 1, at: far, axis: Dir2::Y, k: 0.5 }]),
         over: Some(vec![Shown { code: 1, at: far, coats: vec![Coat { look: Look::Mark, parts: vec![mark] }] }]),
         ..Delta::default()
     };
@@ -175,18 +177,18 @@ fn instruments_are_sent_as_bodies_poses_and_marks() {
 
     let mut r = Reader { b: &b, at: recs[0].1 };
     assert_eq!((r.u32(), r.u32(), r.u32()), (1, 1, 1), "code, one coat, acrylic");
-    let body = r.parts(V2::default());
-    assert_eq!(body[0].2[0][1], V2::new(300.0, 0.0), "a body is in its own mm");
+    let body = r.parts(Point2::default());
+    assert_eq!(body[0].2[0][1], Point2::new(300.0, 0.0), "a body is in its own mm");
 
     let mut r = Reader { b: &b, at: recs[1].1 };
     assert_eq!((r.u32(), r.u32()), (1, 1));
-    assert_eq!((V2::new(r.f64(), r.f64()), r.f32(), r.f32(), r.f32()), (far, 0.0, 1.0, 0.5));
+    assert_eq!((Point2::new(r.f64(), r.f64()), r.f32(), r.f32(), r.f32()), (far, 0.0, 1.0, 0.5));
 
     let mut r = Reader { b: &b, at: recs[2].1 };
     assert_eq!((r.u32(), r.u32()), (1, 1));
-    let at = V2::new(r.f64(), r.f64());
+    let at = Point2::new(r.f64(), r.f64());
     assert_eq!((at, r.u32(), r.u32()), (far, 1, 4), "origin, one coat, a mark");
-    assert_eq!(r.parts(at)[0].2[0][1], far.plus(V2::new(0.5, 0.0)), "a mark is relative to its figure");
+    assert_eq!(r.parts(at)[0].2[0][1], far + Vec2::new(0.5, 0.0), "a mark is relative to its figure");
 
     let mut b = Vec::new();
     wire::encode(&Delta { desk: Some(Vec::new()), ..Delta::default() }, &mut b);

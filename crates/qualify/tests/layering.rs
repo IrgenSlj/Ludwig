@@ -4,11 +4,11 @@ use std::path::Path;
 
 /// Each workspace crate and the workspace crates it may depend on.
 const ALLOWED: &[(&str, &[&str])] = &[
-    ("kernel", &[]),
-    ("sketchbook", &[]),
+    ("math", &[]),
+    ("sketchbook", &["ludwig-math"]),
     // Export attributes only; every rule stays in the sketchbook.
     ("sketchbook-web", &["ludwig-sketchbook"]),
-    ("material", &[]),
+    ("material", &["ludwig-math"]),
     ("geometry", &[]),
     ("geometry-occt", &["ludwig-geometry"]),
     ("geometry-truck", &["ludwig-geometry"]),

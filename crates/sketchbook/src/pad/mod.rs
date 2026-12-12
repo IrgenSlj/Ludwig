@@ -24,7 +24,6 @@ pub use command::{Command, PadError, Tint};
 pub use paper::{CUSTOM, ENDLESS, Restyle};
 pub use prefs::{Blank, Prefs};
 
-use crate::V2;
 use crate::aid::{AidCx, Aids};
 use crate::cache::Cache;
 use crate::edit::{self, Edit, History, Stamp};
@@ -35,8 +34,9 @@ use crate::table::Table;
 use crate::taps::LiftOn;
 use crate::tool::catalogue::{self, Entry, Group};
 use crate::tool::{Act, Cx, Event, Ids, Outcome, Status, Style, Tool};
-use crate::v2::Within;
 use crate::view::{CSS_PX_PER_MM, Viewport};
+use crate::within::Within;
+use crate::{Point2, Vec2};
 
 /// How a pad starts.
 #[derive(Clone, Debug)]
@@ -109,7 +109,7 @@ pub struct Pad {
     epoch_ms: f64,
     now_ms: f64,
     /// Where the current contact began, in sheet units (for aids).
-    origin: Option<V2>,
+    origin: Option<Point2>,
     mods: Mods,
     gestures: Vec<Gesture>,
     notice: Option<Notice>,
@@ -128,7 +128,7 @@ impl Pad {
             cache: Cache::default(),
             scene: Scene::new(),
             sheet: SheetId("sheet-1".into()),
-            view: Viewport::new(V2::default(), V2::default(), CSS_PX_PER_MM),
+            view: Viewport::new(Point2::default(), Point2::default(), CSS_PX_PER_MM),
             lift: LiftOn::default(),
             recognizer: Recognizer::new(LiftOn::default()),
             aids: Aids::standard(),
@@ -225,13 +225,13 @@ impl Pad {
     }
 
     /// A wheel or trackpad scroll at a screen point: Ctrl zooms about the point, otherwise the sheet pans.
-    pub fn wheel(&mut self, at: V2, delta: V2, mods: Mods, t_ms: f64) -> Effects {
+    pub fn wheel(&mut self, at: Point2, delta: Point2, mods: Mods, t_ms: f64) -> Effects {
         self.now_ms = self.now_ms.max(t_ms);
         let step = if mods.ctrl {
             let k = 1.0 + delta.y.abs() * 0.002;
             ViewMove::Zoom { about: at, k: if delta.y < 0.0 { k } else { 1.0 / k } }
         } else {
-            ViewMove::Pan(V2::new(-delta.x, -delta.y))
+            ViewMove::Pan(Vec2::new(-delta.x, -delta.y))
         };
         self.move_view(step);
         let mut gestures = std::mem::take(&mut self.gestures);
@@ -294,7 +294,7 @@ impl Pad {
         let aided = self.tool.aided() && !self.held();
         // A tool with an anchor (the last vertex of a polyline) has the aids measure from it, its first press too.
         let anchor = self.tool.anchor();
-        let point = |p: Point, origin: Option<V2>, aids: &Aids, view: &Viewport| {
+        let point = |p: Point, origin: Option<Point2>, aids: &Aids, view: &Viewport| {
             let at = view.to_sheet(p.at);
             let at = if aided { aids.apply(&AidCx { origin, mods: p.mods, units_per_px }, at) } else { at };
             Point { at, ..p }
@@ -370,7 +370,7 @@ impl Pad {
             self.scene.draft(&self.sheet, &d);
         }
         if let Some(s) = out.shift {
-            self.view.centre = self.view.centre.plus(s);
+            self.view.centre = self.view.centre + s;
             self.changed.view = true;
         }
         let status = self.tool.status();

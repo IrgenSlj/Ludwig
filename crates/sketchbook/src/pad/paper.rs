@@ -5,7 +5,7 @@
 use super::Pad;
 use super::command::PadError;
 use super::prefs::Blank;
-use crate::V2;
+use crate::Point2;
 use crate::edit::Edit;
 use crate::model::{Anchor, Edge, Rect, SheetHead, SheetId, SheetKind};
 use crate::paper::{Format, Stock};
@@ -29,7 +29,7 @@ pub const CUSTOM: &str = "custom";
 /// The paper size a sheet is cut to, and whether it lies landscape.
 pub(super) fn cut_of(head: &SheetHead) -> (Option<Format>, bool) {
     let (Some(r), Some(k)) = (head.rect, head.anchor.paper_per_unit()) else { return (None, false) };
-    Format::of(r.max.minus(r.min).scale(k)).map_or((None, false), |(f, l)| (Some(f), l))
+    Format::of((r.max - r.min) * k).map_or((None, false), |(f, l)| (Some(f), l))
 }
 
 /// The name of a sheet's size: a format, [`ENDLESS`] or [`CUSTOM`].
@@ -42,9 +42,9 @@ pub(super) fn size_name(head: &SheetHead) -> &'static str {
 }
 
 /// A paper size laid out about `centre`, where the sheet's units are paper mm.
-fn sized(anchor: &Anchor, centre: V2, f: Format, landscape: bool) -> Option<Rect> {
-    let half = f.size(landscape).scale(0.5 / anchor.paper_per_unit()?);
-    Some(Rect { min: centre.minus(half), max: centre.plus(half) })
+fn sized(anchor: &Anchor, centre: Point2, f: Format, landscape: bool) -> Option<Rect> {
+    let half = f.size(landscape) * (0.5 / anchor.paper_per_unit()?);
+    Some(Rect { min: centre - half, max: centre + half })
 }
 
 impl Pad {

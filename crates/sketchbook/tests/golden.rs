@@ -3,15 +3,15 @@
 //! accident. `LUDWIG_GOLDEN=write cargo test -p ludwig-sketchbook --test golden` rewrites the files after a
 //! deliberate change. The files are compiled in, so the pins hold on wasm too (where no directory is open).
 
-use ludwig_sketchbook::V2;
 use ludwig_sketchbook::fill::Pattern;
-use ludwig_sketchbook::frame::{Frame, V3};
+use ludwig_sketchbook::frame::Frame;
 use ludwig_sketchbook::model::*;
 use ludwig_sketchbook::order::OrderKey;
 use ludwig_sketchbook::pad::Config;
 use ludwig_sketchbook::paper::Stock;
 use ludwig_sketchbook::view::Home;
 use ludwig_sketchbook::wire::Bridge;
+use ludwig_sketchbook::{Point2, Point3, Vec2, Vec3};
 
 const BOOK: &str = include_str!("golden/book.json");
 /// The same book as written before the media were renamed (2026-12-12): never rewritten.
@@ -66,12 +66,13 @@ fn head(id: &str, order: &str, kind: SheetKind, anchor: Anchor) -> SheetHead {
 }
 
 fn s(x: f64, y: f64, p: f64, tilt: f64, t: f64) -> Sample {
-    Sample { at: V2::new(x, y), pressure: p, tilt_deg: tilt, t_ms: t }
+    Sample { at: Point2::new(x, y), pressure: p, tilt_deg: tilt, t_ms: t }
 }
 
 /// One of every choice the format holds, with awkward numbers and text.
 fn book() -> Book {
-    let p = V2::new;
+    let p = Point2::new;
+    let v = Vec2::new;
     let stroke = |pressure, guide| {
         Body::Stroke(Stroke {
             pressure,
@@ -92,8 +93,8 @@ fn book() -> Book {
                 Guide::Template {
                     hole: Hole::Ellipse,
                     centre: p(1.0, 2.0),
-                    axis: p(0.6, 0.8),
-                    size: p(12.0, 6.928203230275509),
+                    axis: v(0.6, 0.8),
+                    size: v(12.0, 6.928203230275509),
                 },
             ),
         ),
@@ -102,7 +103,7 @@ fn book() -> Book {
             "5",
             stroke(
                 Pressure::Device,
-                Guide::Template { hole: Hole::Square, centre: p(0.0, 0.0), axis: p(1.0, 0.0), size: p(5.0, 5.0) },
+                Guide::Template { hole: Hole::Square, centre: p(0.0, 0.0), axis: v(1.0, 0.0), size: v(5.0, 5.0) },
             ),
         ),
         item(
@@ -142,14 +143,14 @@ fn book() -> Book {
                 text: "Quote \" slash \\ line\nTab\t bell \u{7} é ∅ 🙂 </script>".into(),
                 at: p(3.0, 4.0),
                 em: 4.5,
-                extent: p(40.0, 6.0),
+                extent: v(40.0, 6.0),
                 sticky: Some(Sticky::Mint),
             }),
         ),
         item(
             "k",
             "B",
-            Body::Note(Note { text: String::new(), at: p(0.0, 0.0), em: 1.0, extent: p(1.0, 1.0), sticky: None }),
+            Body::Note(Note { text: String::new(), at: p(0.0, 0.0), em: 1.0, extent: v(1.0, 1.0), sticky: None }),
         ),
     ];
     let styled = &mut items[6];
@@ -157,7 +158,7 @@ fn book() -> Book {
     styled.size = Size::Bold;
     styled.dash = Dash::DashDot;
     styled.colour = Some(Colour(0x2b_4c8c));
-    styled.place = Place { a: 0.8, b: -0.6, t: p(12.0, -7.5) };
+    styled.place = Place { a: 0.8, b: -0.6, t: v(12.0, -7.5) };
     let gone = &mut items[1];
     gone.meta.deleted = true;
     gone.meta.version = 9;
@@ -168,22 +169,22 @@ fn book() -> Book {
     let mut page = head("p1", "1", SheetKind::Paper, Anchor::Page { scale: Some(50.0) });
     page.paper = Some(Stock::Satin);
     page.rect = Some(Rect { min: p(0.0, -297.0), max: p(210.0, 0.0) });
-    page.home = Some(Home { centre: p(105.0, -148.5), mm_per_unit: 1.0, turn: p(0.6, 0.8) });
+    page.home = Some(Home { centre: p(105.0, -148.5), mm_per_unit: 1.0, turn: v(0.6, 0.8) });
     page.locked = true;
     let mut trace = head(
         "p2",
         "2",
         SheetKind::Trace,
-        Anchor::View { view: "plan".into(), frame: Frame::plan(V3::new(1.0, 2.0, 3.0)) },
+        Anchor::View { view: "plan".into(), frame: Frame::plan(Point3::new(1.0, 2.0, 3.0)) },
     );
     trace.veil = 0.3;
     trace.edge = Edge::Torn;
     trace.hidden = true;
-    trace.home = Some(Home { centre: p(0.0, 0.0), mm_per_unit: 0.02, turn: p(1.0, 0.0) });
+    trace.home = Some(Home { centre: p(0.0, 0.0), mm_per_unit: 0.02, turn: v(1.0, 0.0) });
     let camera = Frame::Camera {
-        eye: V3::new(0.0, -5000.0, 1600.0),
-        forward: V3::new(0.0, 1.0, 0.0),
-        up: V3::new(0.0, 0.0, 1.0),
+        eye: Point3::new(0.0, -5000.0, 1600.0),
+        forward: Vec3::new(0.0, 1.0, 0.0),
+        up: Vec3::new(0.0, 0.0, 1.0),
         half_height: 0.41421356237309503,
     };
     let mut taped = head("p3", "3", SheetKind::Trace, Anchor::View { view: "camera 1".into(), frame: camera });

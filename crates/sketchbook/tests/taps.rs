@@ -1,5 +1,6 @@
 //! Multi-tap counting and the pen latch, replayed from recorded event traces.
 
+use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::taps::{Latch, LiftOn, PenStep, Pointer, Taps};
 
 /// One recorded pointer event: press, move while pressed, release, or a timer tick. Times in ms, positions px.
@@ -25,9 +26,9 @@ fn replay(trace: &[Ev]) -> Vec<Out> {
     trace
         .iter()
         .map(|e| match *e {
-            Ev::Down(p, ms, at) => Out::Press(t.down(p, ms, at.into())),
+            Ev::Down(p, ms, at) => Out::Press(t.down(p, ms, Point2::new(at[0], at[1]))),
             Ev::Move(at) => {
-                t.moved(at.into());
+                t.moved(Point2::new(at[0], at[1]));
                 Out::Nothing
             }
             Ev::Up => Out::Tap(t.up()),
@@ -92,9 +93,9 @@ fn pen(lift: LiftOn, trace: &[Ev]) -> Vec<PenStep> {
     let mut steps = Vec::new();
     for e in trace {
         match *e {
-            Down(p, ms, at) => steps.push(l.press(t.down(p, ms, at.into()))),
+            Down(p, ms, at) => steps.push(l.press(t.down(p, ms, Point2::new(at[0], at[1])))),
             Move(at) => {
-                t.moved(at.into());
+                t.moved(Point2::new(at[0], at[1]));
             }
             Up => {
                 t.up();

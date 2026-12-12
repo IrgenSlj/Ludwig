@@ -7,7 +7,7 @@
 
 mod rig;
 
-use ludwig_sketchbook::V2;
+use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Mods;
 use ludwig_sketchbook::json;
 use ludwig_sketchbook::model::{Body, Guide, Stroke};
@@ -41,7 +41,9 @@ fn laying_a_rule_keeps_the_pen_and_sends_its_body_once() {
     let delta = r.pad.take_scene();
     assert_eq!(delta.instruments.iter().map(|(c, _)| *c).collect::<Vec<_>>(), [1]);
     let desk = delta.desk.unwrap();
-    assert!(desk.len() == 1 && desk[0].at.dist(V2::new(-150.0, -16.0)) < 1e-9 && (desk[0].k - 1.0).abs() < 1e-12);
+    assert!(
+        desk.len() == 1 && desk[0].at.distance(Point2::new(-150.0, -16.0)) < 1e-9 && (desk[0].k - 1.0).abs() < 1e-12
+    );
 
     r.wheel_pan(40.0);
     let delta = r.pad.take_scene();
@@ -71,13 +73,13 @@ fn a_fresh_instrument_is_laid_clear_of_those_out() {
     r.cmd(r#"{"do":"pick","tool":"template"}"#);
     let desk = r.pad.take_scene().desk.unwrap();
     assert_eq!(desk.iter().map(|p| p.code).collect::<Vec<_>>(), [1, 6]);
-    assert!(desk[0].at.dist(rule) < 1e-9, "the rule stays put");
-    assert!(desk[1].at.dist(alone) > 10.0, "the template moves off the rule's middle");
+    assert!(desk[0].at.distance(rule) < 1e-9, "the rule stays put");
+    assert!(desk[1].at.distance(alone) > 10.0, "the template moves off the rule's middle");
 
     r.cmd(r#"{"do":"pick","tool":"template"}"#);
     r.cmd(r#"{"do":"pick","tool":"template"}"#);
     let back = r.pad.take_scene().desk.unwrap();
-    assert!(back[1].at.dist(desk[1].at) < 1e-9, "put away and laid again, it comes back where it lay");
+    assert!(back[1].at.distance(desk[1].at) < 1e-9, "put away and laid again, it comes back where it lay");
 }
 
 #[test]
@@ -133,7 +135,7 @@ fn a_finger_holds_the_rule_while_the_pen_draws_along_it() {
     r.ev(ludwig_sketchbook::gesture::Phase::Up, 9, 300.0, 300.0);
     let s = &strokes(&r)[0];
     assert!(s.samples.iter().all(|p| (p.at.y + 16.0).abs() < 1e-9));
-    assert!(r.pad.chrome().prefs.desk[0].at.dist(V2::new(-150.0, -16.0)) < 1e-9, "the held rule did not move");
+    assert!(r.pad.chrome().prefs.desk[0].at.distance(Point2::new(-150.0, -16.0)) < 1e-9, "the held rule did not move");
 }
 
 #[test]
@@ -143,7 +145,7 @@ fn shift_draws_on_the_quick_rule_in_15_degree_steps() {
     r.drag((100.0, 100.0), (300.0, 152.0)); // 14.6° below level
     let s = &strokes(&r)[0];
     let (a, b) = (s.samples[0].at, s.samples.last().unwrap().at);
-    let u = b.minus(a).scale(1.0 / b.dist(a));
+    let u = (b - a) * (1.0 / b.distance(a));
     let c15 = (15.0f64).to_radians();
     assert!((u.x - c15.cos()).abs() < 1e-9 && (u.y + c15.sin()).abs() < 1e-9, "{u:?}");
     assert!(matches!(s.guide, Guide::Ruler { .. }));
@@ -162,10 +164,10 @@ fn the_compass_opens_then_swings_an_arc() {
     r.drag((400.0 + 50.0 * PX, 300.0), (400.0, 300.0 - 50.0 * PX)); // a quarter, counter-clockwise
     let s = &strokes(&r)[0];
     assert!(
-        matches!(s.guide, Guide::Compass { centre, radius } if centre == V2::default() && (radius - 50.0).abs() < 1e-9)
+        matches!(s.guide, Guide::Compass { centre, radius } if centre == Point2::default() && (radius - 50.0).abs() < 1e-9)
     );
-    assert!(s.samples.iter().all(|p| (p.at.len() - 50.0).abs() < 1e-6));
-    assert!(s.samples.last().unwrap().at.dist(V2::new(0.0, 50.0)) < 1e-6);
+    assert!(s.samples.iter().all(|p| (p.at.distance(Point2::ORIGIN) - 50.0).abs() < 1e-6));
+    assert!(s.samples.last().unwrap().at.distance(Point2::new(0.0, 50.0)) < 1e-6);
 }
 
 #[test]

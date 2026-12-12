@@ -6,7 +6,7 @@
 //! Sizes are ISO A sheets and pieces torn from a roll, in paper mm. Data only; [`crate::ground`] derives what a
 //! painter draws from it.
 
-use crate::V2;
+use crate::Vec2;
 use crate::json::names;
 use crate::pen::Colour;
 
@@ -119,13 +119,13 @@ impl Format {
     }
 
     /// Width and height in mm, turned on its side when `landscape`.
-    pub fn size(&self, landscape: bool) -> V2 {
-        if landscape { V2::new(self.height, self.width) } else { V2::new(self.width, self.height) }
+    pub fn size(&self, landscape: bool) -> Vec2 {
+        if landscape { Vec2::new(self.height, self.width) } else { Vec2::new(self.width, self.height) }
     }
 
     /// The format of a size in mm, and whether it lies landscape.
-    pub fn of(size: V2) -> Option<(Format, bool)> {
-        let near = |a: V2, b: V2| (a.x - b.x).abs() < 0.01 && (a.y - b.y).abs() < 0.01;
+    pub fn of(size: Vec2) -> Option<(Format, bool)> {
+        let near = |a: Vec2, b: Vec2| (a.x - b.x).abs() < 0.01 && (a.y - b.y).abs() < 0.01;
         FORMATS.iter().find_map(|f| [false, true].into_iter().find(|&l| near(f.size(l), size)).map(|l| (*f, l)))
     }
 }
@@ -149,8 +149,8 @@ mod tests {
     fn a_size_finds_its_format_either_way_round() {
         let a3 = Format::find("A3").unwrap();
         assert_eq!(Format::of(a3.size(true)), Some((a3, true)));
-        assert_eq!(Format::of(V2::new(297.0, 420.0)), Some((a3, false)));
-        assert_eq!(Format::of(V2::new(300.0, 420.0)), None);
+        assert_eq!(Format::of(Vec2::new(297.0, 420.0)), Some((a3, false)));
+        assert_eq!(Format::of(Vec2::new(300.0, 420.0)), None);
         // ISO halves: each A size is the next one up cut in two.
         for w in FORMATS[..5].windows(2) {
             assert_eq!(w[0].height, w[1].width);

@@ -6,8 +6,6 @@
 //! systems and wasm. The kernel calls the functions here instead, which are
 //! one pure-Rust implementation on every target.
 
-use std::f64::consts::FRAC_1_SQRT_2;
-
 /// Sine, bit-identical on every target.
 pub fn sin(x: f64) -> f64 {
     libm::sin(x)
@@ -42,40 +40,6 @@ pub fn normalize_angle(a: f64) -> f64 {
 /// Fused multiply-add `a * b + c` with one rounding.
 pub fn fma(a: f64, b: f64, c: f64) -> f64 {
     libm::fma(a, b, c)
-}
-
-/// Sine and cosine of an angle in degrees.
-///
-/// The angle is reduced to `[-45°, 45°]` exactly before conversion, so
-/// multiples of 90° give exact 0 and ±1, and 30°, 45° and 60° give the
-/// correctly rounded values. Rotations by right angles are therefore exact,
-/// which matters in buildings, where most of them are.
-pub fn sin_cos_degrees(degrees: f64) -> (f64, f64) {
-    if !degrees.is_finite() {
-        return (f64::NAN, f64::NAN);
-    }
-    // `%` is exact; so is subtracting a multiple of 90 from |r| < 360.
-    let r = degrees % 360.0;
-    let quarters = (r / 90.0).round();
-    let rest = r - quarters * 90.0;
-    let half_sqrt3 = 0.5 * 3f64.sqrt();
-    let (s, c) = match rest {
-        0.0 => (0.0, 1.0),
-        30.0 => (0.5, half_sqrt3),
-        -30.0 => (-0.5, half_sqrt3),
-        45.0 => (FRAC_1_SQRT_2, FRAC_1_SQRT_2),
-        -45.0 => (-FRAC_1_SQRT_2, FRAC_1_SQRT_2),
-        _ => {
-            let x = rest.to_radians();
-            (sin(x), cos(x))
-        }
-    };
-    match quarters.rem_euclid(4.0) as u8 {
-        0 => (s, c),
-        1 => (c, -s),
-        2 => (-s, -c),
-        _ => (-c, s),
-    }
 }
 
 /// `a + b` as the rounded sum and its exact rounding error.
@@ -201,26 +165,6 @@ pub fn bracketed_root(f: impl Fn(f64) -> f64, mut lo: f64, mut hi: f64, x_tol: f
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn right_angles_are_exact() {
-        for k in -8i32..=8 {
-            let (s, c) = sin_cos_degrees(90.0 * k as f64);
-            let expect = [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)][k.rem_euclid(4) as usize];
-            assert!(s == expect.0 && c == expect.1, "{k}: {s} {c}");
-        }
-    }
-
-    #[test]
-    fn common_angles_are_correctly_rounded() {
-        assert_eq!(sin_cos_degrees(30.0).0, 0.5);
-        assert_eq!(sin_cos_degrees(60.0).1, 0.5);
-        assert_eq!(sin_cos_degrees(150.0).0, 0.5);
-        assert_eq!(sin_cos_degrees(-120.0).1, -0.5);
-        assert_eq!(sin_cos_degrees(45.0), (FRAC_1_SQRT_2, FRAC_1_SQRT_2));
-        assert_eq!(sin_cos_degrees(225.0), (-FRAC_1_SQRT_2, -FRAC_1_SQRT_2));
-        assert_eq!(sin_cos_degrees(360.0 + 30.0).0, 0.5);
-    }
 
     #[test]
     fn error_free_transformations_are_exact() {

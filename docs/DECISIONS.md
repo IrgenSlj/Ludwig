@@ -67,8 +67,9 @@ criteria live here; machine-specific measurements stay in the ignored
      - A new command keeps what was made and switches.
      - Enter at rest repeats the last command.
      - Only the current command's key shows pressed.
-  3. **One base maths** (kernel K0: vectors, exact predicates, trig-free angles, intervals) under kernel, material
-     and sketchbook. The duplicate vector types and angle modules are deleted.
+  3. **One base maths** (kernel K0: vectors, exact predicates, angles, intervals) under kernel, material
+     and sketchbook. The duplicate vector types and angle modules are deleted. Done in W0 ("K0 is the base
+     maths" below).
   4. **Underlay core:**
      - place, calibrate by two points, crop;
      - opacity and a look (none, mono, sepia, sketch);
@@ -96,6 +97,30 @@ criteria live here; machine-specific measurements stay in the ignored
   surface slower to change than a local list.
 
 ## Accepted
+
+### K0 is the base maths; sketch and material values are typed (2026-12-12)
+
+- **Decision:** the kernel's stage K0 becomes the bottom crate `crates/math` (`ludwig-math`). Material and the
+  sketchbook depend on it and never on the B-rep kernel; K1 onward starts `crates/kernel` on top of it. One set of
+  values (`Point2`, `Vec2`, `Dir2`, `Point3`, `Vec3`), one angle module (`math::angle`), one polygon area and one
+  even-odd test serve every crate. `geometry` and `engine` stay on their vector library until K2.
+- **Type rules:**
+  - a position is a `Point2`; an offset, extent or size is a `Vec2`; a computed unit direction is a `Dir2`;
+  - a stored "unit" vector that is checked only to a tolerance (a template axis, a desk pose, a view turn) stays a
+    `Vec2` in the record and becomes a `Dir2` where it is read, so files keep their bytes and nothing is
+    normalised again on read;
+  - no conversions from bare arrays: points are built with `Point2::new`.
+- **Criteria:** one meaning per type (a point is not an offset); the same bits on native and wasm; files and
+  pinned bits unchanged; the pad inside its budget; the crates the kernel stages will grow into already in place.
+- **Evidence:** the sketchbook's wire bytes, outline bits and hatch bits, material's hatch bits and math's
+  determinism pins are all unchanged, on native and wasm, without a re-pin. The pad grew 2.4 KB gzip to
+  160.8 KB (3.0 KB under budget): math's `atan2` is the K0 one through the shared pure-Rust maths library, not
+  the pad's old series, and lengths are scaled so huge or tiny vectors neither overflow nor underflow.
+- **Rejected:** keeping the pad's own arctangent beside math's (two answers to one question); moving the
+  sketchbook onto the B-rep kernel crate (it needs values, not topology); converting persisted vectors to
+  directions on the wire (changes bytes for no gain).
+- **Would reverse:** the pad's budget needing the 2.4 KB back; then the angle readouts (the only callers of
+  `atan2` in the pad) move to a turn count with no arctangent, not to a second implementation.
 
 ### Sketchbook: raw samples, whole-item versions, undo as new edits (2026-12-12)
 
@@ -132,9 +157,9 @@ criteria live here; machine-specific measurements stay in the ignored
   drawn loop. Hatch pitch is paper millimetres at the zoom it was laid, the
   size buttons give three densities, and lines are anchored to the sheet
   origin so neighbouring fills line up. Directions are fixed unit vectors, so
-  no trigonometry runs and a test pins the hatch bits on native and wasm.
+  no platform maths runs and a test pins the hatch bits on native and wasm.
 - The sketchbook clips its own hatch (even-odd, holes, dashes, dots) and keeps
-  no workspace dependency, so it can be lifted into another project. Drawing
+  no workspace dependency but the base maths, so it can be lifted into another project. Drawing
   hatches with material tables, scales, pens and pattern files belong to a
   separate materials crate; the sketch catalogue is not a material table.
 - Trace sheets carry an opacity (0 to 0.9), an edge (cut, torn, taped) and an
@@ -523,7 +548,7 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ### Kernel numeric model (2026-12-11)
 
-- **Decision:** the own kernel (`crates/kernel`) works in mm, `f64`, inside a
+- **Decision:** the own kernel (K0 in `crates/math`) works in mm, `f64`, inside a
   model space of ±10 km around the local origin, with a resolution of
   1e-6 mm and a tolerance per entity (no global epsilon). Unbounded
   primitives are parallel when they do not meet inside model space, so no
@@ -534,7 +559,7 @@ criteria live here; machine-specific measurements stay in the ignored
   exactly, so right angles are exact and every target gives the same bits.
   Details: `docs/KERNEL.md`, "Numeric model".
 - **Evidence:** at 10 km one ulp is 1.9e-9 mm, so the resolution is more
-  than 500 ulps above rounding. `crates/kernel/tests/determinism.rs` pins
+  than 500 ulps above rounding. `crates/math/tests/determinism.rs` pins
   the bits of results through sin, cos, atan2 and acos; they are equal on
   aarch64-apple-darwin and wasm32-wasip1, debug and release. The fixture's
   outer area and arch intersections come out of K0 to 1e-6 mm² and exactly.

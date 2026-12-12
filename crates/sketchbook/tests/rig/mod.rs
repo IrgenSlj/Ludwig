@@ -1,7 +1,7 @@
 //! A pad driven by recorded input, shared by the pad and tool tests.
 #![allow(dead_code)] // each test file uses part of the rig
 
-use ludwig_sketchbook::V2;
+use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::{Button, Mods, Phase, PointerInput};
 use ludwig_sketchbook::json;
 use ludwig_sketchbook::pad::{Command, Config, Effects, Pad};
@@ -30,7 +30,7 @@ impl Rig {
             pointer: self.pointer,
             id,
             button: Button::Primary,
-            at: V2::new(x, y),
+            at: Point2::new(x, y),
             pressure: 0.5,
             tilt_deg: 0.0,
             t_ms: self.t,
@@ -62,7 +62,7 @@ impl Rig {
     /// A wheel scroll that pans the sheet up by `dy` px.
     pub fn wheel_pan(&mut self, dy: f64) -> Effects {
         self.t += 16.0;
-        self.pad.wheel(V2::new(400.0, 300.0), V2::new(0.0, dy), Mods::default(), self.t)
+        self.pad.wheel(Point2::new(400.0, 300.0), Point2::new(0.0, dy), Mods::default(), self.t)
     }
     pub fn wait(&mut self, ms: f64) -> Effects {
         self.t += ms;

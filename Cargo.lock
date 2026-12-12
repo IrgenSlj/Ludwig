@@ -658,7 +658,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "ludwig-kernel"
+name = "ludwig-material"
+version = "0.0.0"
+dependencies = [
+ "ludwig-math",
+]
+
+[[package]]
+name = "ludwig-math"
 version = "0.0.0"
 dependencies = [
  "libm",
@@ -666,10 +673,6 @@ dependencies = [
  "proptest",
  "robust",
 ]
-
-[[package]]
-name = "ludwig-material"
-version = "0.0.0"
 
 [[package]]
 name = "ludwig-mcp"
@@ -704,6 +707,7 @@ dependencies = [
 name = "ludwig-sketchbook"
 version = "0.0.0"
 dependencies = [
+ "ludwig-math",
  "proptest",
  "zmij",
 ]

@@ -6,7 +6,6 @@
 //! what is pointed out over them ([`Pad::sync_desk`]).
 
 use super::Pad;
-use crate::V2;
 use crate::gesture::{Button, Phase, Point, PointerInput};
 use crate::ground;
 use crate::instrument::{self, BAND_PX, Desk, Held, Reading, Scope, look};
@@ -14,6 +13,7 @@ use crate::model::Guide;
 use crate::taps::Pointer;
 use crate::tool::Event;
 use crate::tool::catalogue::Aid;
+use crate::{Dir2, Point2};
 
 /// The desk and what the current contact has to do with it.
 #[derive(Clone, Debug, Default)]
@@ -38,7 +38,7 @@ impl Instruments {
     /// What a stroke starting at `p` is held to: an edge in reach, else the quick rule when asked for.
     fn capture(&self, p: &Point, scope: &Scope) -> Option<Held> {
         let band = BAND_PX[usize::from(p.pointer == Pointer::Touch)];
-        let quick = Held::Ray { from: p.at, frame: V2::new(1.0, 0.0), fine: false, dir: None };
+        let quick = Held::Ray { from: p.at, frame: Dir2::X, fine: false, dir: None };
         self.desk.capture(p.at, band, scope).or((self.straight || p.mods.shift).then_some(quick))
     }
 
@@ -103,10 +103,11 @@ impl Pad {
     /// Lays an instrument out where it lay if that is in view, else in the middle of the view; or puts it away.
     fn lay(&mut self, kind: instrument::Kind) {
         let scope = self.scope();
-        let size = self.view.at.scale(2.0);
-        let seen = [V2::default(), V2::new(size.x, 0.0), size, V2::new(0.0, size.y)].map(|c| self.view.to_sheet(c));
-        let lo = seen.iter().fold(seen[0], |a, c| V2::new(a.x.min(c.x), a.y.min(c.y)));
-        let hi = seen.iter().fold(seen[0], |a, c| V2::new(a.x.max(c.x), a.y.max(c.y)));
+        let size = self.view.at.to_vec() * 2.0;
+        let seen = [Point2::ORIGIN, Point2::new(size.x, 0.0), Point2::ORIGIN + size, Point2::new(0.0, size.y)]
+            .map(|c| self.view.to_sheet(c));
+        let lo = seen.iter().fold(seen[0], |a, c| Point2::new(a.x.min(c.x), a.y.min(c.y)));
+        let hi = seen.iter().fold(seen[0], |a, c| Point2::new(a.x.max(c.x), a.y.max(c.y)));
         self.instruments.desk.toggle(kind, self.view.centre, (lo, hi), &scope);
     }
 

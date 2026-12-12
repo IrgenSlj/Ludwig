@@ -1,7 +1,7 @@
 //! One edit as the change it makes: the checks it must pass and the whole sheet head or item it writes.
 
 use super::{Change, Edit, EditError, MAX_NOTE, Stamp, State, bump, fresh};
-use crate::V2;
+use crate::Point2;
 use crate::fill;
 use crate::model::{
     Anchor, Body, Book, DEFAULT_VEIL, Edge, Item, ItemId, MAX_VEIL, Place, Sheet, SheetHead, SheetId, SheetKind,
@@ -32,7 +32,7 @@ fn check_place(p: &Place) -> Result<(), EditError> {
     if ok { Ok(()) } else { Err(EditError::Invalid("placement must be finite with a non-zero scale")) }
 }
 
-fn finite(points: &[V2]) -> bool {
+fn finite(points: &[Point2]) -> bool {
     points.iter().all(|p| p.is_finite())
 }
 

@@ -14,7 +14,7 @@ Each layer uses only the layers above it in this table.
 
 | Layer | Modules | Owns | Shape |
 |---|---|---|---|
-| Values | `v2`, `angle`, `frame`, `view`, `pen`, `media`, `paper`, `scale` | Points, directions without trig (literal degree table, own arctangent, 15° steps); sheet frames, viewport and home; pen medium, size, dash and colour; one record per medium (width curve, smoothing, ink, opacity); paper stocks and formats; drawing scales, zoom steps, scale bar, lengths | Value types, pure functions |
+| Values | `ludwig-math` (points, vectors, directions, angles), `within`, `frame`, `view`, `pen`, `media`, `paper`, `scale` | Tolerance comparisons; sheet frames, viewport and home; pen medium, size, dash and colour; one record per medium (width curve, smoothing, ink, opacity); paper stocks and formats; drawing scales, zoom steps, scale bar, lengths | Value types, pure functions |
 | Model | `model`, `order`, `format`, `record` | Book, sheets (paper, edge, veil, hidden, locked), items (strokes, lines, fills, notes), merge stamps, `ludwig.sketch/1` | Plain data, the only thing stored; tagged choices are read as flat records |
 | Derive | `outline`, `fill`, `hit`, `dash`, `paint`, `ground`, `grain` | Outlines, hatch marks, hit and lasso tests, dash pieces, ink colours; each sheet's ground (tone, tooth, sheen, shadow, outline, tape); the paper's height field (lattice, levels, variance per level, each sheet's place on it) | Pure functions of model data, cached by item id and version |
 | Change | `edit` | Commit, undo and redo as new edits, merge | Command: every change is an `Edit` |
@@ -129,8 +129,8 @@ pointer event ─ input.js ─▶ Pad::handle(Input)
   10 000-stroke book; input p99 under 1 ms; wasm at most 512 KB raw and
   160 KB gzip (DECISIONS, "Ludwig Pad's module budget" and "Ludwig Pad reads
   and writes its JSON itself").
-- Source files stay under ~600 lines. The crate depends on no workspace crate
-  and uses no platform trig, so results match on wasm.
+- Source files stay under ~600 lines. The crate's only workspace dependency
+  is `ludwig-math`, and it uses no platform maths, so results match on wasm.
 
 ## Extension
 

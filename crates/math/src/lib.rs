@@ -1,6 +1,5 @@
-//! Ludwig's own boundary-representation kernel (`docs/KERNEL.md`).
-//!
-//! Stage K0, the numeric foundation every later stage decides with:
+//! Ludwig's base maths: stage K0 of the own kernel (`docs/KERNEL.md`), the numeric foundation every later kernel
+//! stage decides with, and the one set of values the 2D crates (material, sketchbook) share with it.
 //!
 //! - [`tol`]: the numeric model (resolution, model space, per-entity tolerance).
 //! - [`num`]: deterministic transcendentals, error-free transformations,
@@ -12,6 +11,8 @@
 //! - [`curve`]: lines, planes and circles with their parameter spaces.
 //! - [`intersect`]: closed-form intersections of lines, planes and circles.
 //! - [`area`]: exact areas and winding of planar loops of lines and arcs.
+//! - [`angle`]: directions without trigonometry: the 15° steps in closed form, whole degrees from an exact
+//!   table, turns applied by multiplication, readings in degrees from an own arctangent.
 //!
 //! Decisions (which side, do they meet, are they equal) are exact or use a
 //! stated tolerance. Constructions (where do they meet) are computed in
@@ -20,6 +21,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod angle;
 pub mod area;
 pub mod curve;
 pub mod intersect;
