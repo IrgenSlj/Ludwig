@@ -99,6 +99,51 @@ criteria live here; machine-specific measurements stay in the ignored
 - **Would reverse:** fills needing a material's real hatch in a sketch; then
   the sketch would name a material and draw it through the materials crate.
 
+### Sketch coordinates: a sheet stores its frame, the screen is derived (2026-12-12)
+
+- **Decision:** a sheet never stores screen coordinates. Its anchor says what
+  its units are. Over a 2D view (plan, section, elevation) the anchor carries
+  the view plane as the engine framed it (origin and unit axes in model
+  coordinates), and one sheet unit is one model mm on that plane. Over a
+  perspective view it carries the camera (eye, forward, up, image half height
+  at unit distance), and sheet units are image-plane units with no scale. A
+  page is paper mm with an optional 1:N; a drawing sheet is paper mm at 1:1.
+- On screen a sheet is mapped by a viewport (centre, screen point, px per
+  unit, rotation as a unit vector), which is never stored. Over a view, the
+  host's viewport is the pad's, so a trace stays on what it traces, on scale,
+  at any zoom. The shown scale is real mm per screen mm, from px per mm
+  (nominal 96 per inch until a screen is calibrated).
+- A sheet may keep a home: centre, screen mm per sheet unit and rotation. It
+  restores the composition on any screen and never decides geometry.
+- Frame origins sit near the work, so sheet coordinates stay small enough for
+  f32 display buffers. Measuring is refused where nothing is to scale.
+- **Rejected:** screen x,y as pad coordinates (they change with pan, zoom,
+  window and device, and lose the scale); storing the camera as the authority
+  for a 2D sketch (the view plane is enough and survives a re-zoom).
+- **Would reverse:** sketches that must follow a view the engine later moves;
+  then the anchor would hold the view's persistent id and the stored frame
+  would only detect drift.
+
+### Interaction: grouped tools show the last used; taps are a recognizer (2026-12-12)
+
+- **Decision (all of Ludwig, not only the pad):** a group of related tools
+  shows the one used last; one press uses it, a hold or hover opens the group,
+  and the group's shortcut picks its current tool. Positions never reorder by
+  frequency; radial and group layouts are fixed or pinned by the user, so the
+  motion becomes memory. Adaptive menus measured slower than static ones and
+  users preferred ones they control.
+- Multi-tap is a pure state machine fed with timed pointer events
+  (`ludwig_sketchbook::taps`): presses count on within 500 ms and 24 px
+  (mouse) or 40 px (pen, touch); a press that moves past the slop is a drag,
+  never a tap and never dropped; actions on two taps fire at the press, a
+  single-tap action that a double tap would contradict waits for the series
+  to settle. The pen latch goes down on a double tap and lifts on a double tap
+  (default) or any press; a release never lifts it. Recorded traces replay in
+  tests.
+- **Rejected:** "most used first" reordering; per-tool timers in client code.
+- **Would reverse:** measured trials on our own users showing an adaptive
+  group beats a stable one.
+
 ### Materials crate, M1: section hatches as line families (2026-12-12)
 
 - **Decision:** `crates/material` holds drawing materials, starting with

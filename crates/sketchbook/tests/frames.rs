@@ -1,0 +1,174 @@
+//! Where sheet units sit in the world, how a sheet sits on a screen, and what a book stores of either.
+
+use ludwig_sketchbook::V2;
+use ludwig_sketchbook::edit::{Edit, EditError, History, Stamp, commit, undo};
+use ludwig_sketchbook::frame::{Frame, V3};
+use ludwig_sketchbook::model::{Anchor, Book, SheetId, SheetKind};
+use ludwig_sketchbook::view::{CSS_PX_PER_MM, Home, Viewport};
+
+fn st(nonce: u32) -> Stamp {
+    Stamp { nonce, at_ms: 1_797_000_000_000 + nonce as u64 }
+}
+
+fn near(a: V2, b: V2) -> bool {
+    a.dist(b) < 1e-9
+}
+
+/// A section looking north: sheet x runs east (model x), sheet y runs up (model z), from a point on grid A/1.
+fn section() -> Frame {
+    Frame::Plane { origin: V3::new(12_000.0, 4_500.0, 0.0), u: V3::new(1.0, 0.0, 0.0), v: V3::new(0.0, 0.0, 1.0) }
+}
+
+/// A camera at eye height looking along model +y, with a 60 degree vertical field (tan 30° ≈ 0.57735).
+fn camera() -> Frame {
+    Frame::Camera {
+        eye: V3::new(0.0, 0.0, 1_600.0),
+        forward: V3::new(0.0, 1.0, 0.0),
+        up: V3::new(0.0, 0.0, 1.0),
+        half_height: 0.577_350_269_189_625_8,
+    }
+}
+
+#[test]
+fn a_view_plane_maps_model_mm_both_ways() {
+    let f = section();
+    let w = V3::new(12_250.0, 4_500.0, 3_000.0);
+    let p = f.from_world(w).unwrap();
+    assert!(near(p, V2::new(250.0, 3_000.0)));
+    assert_eq!(f.to_world(p), Some(w));
+    // A point behind the section plane lands where it is seen; the ray from the sheet looks north.
+    assert!(near(f.from_world(V3::new(12_250.0, 9_000.0, 3_000.0)).unwrap(), p));
+    assert_eq!(f.ray(p).dir, V3::new(0.0, 1.0, 0.0));
+    assert_eq!(f.world_per_unit(), Some(1.0));
+}
+
+#[test]
+fn a_camera_maps_to_its_image_plane_and_has_no_scale() {
+    let f = camera();
+    assert!(near(f.from_world(V3::new(0.0, 5_000.0, 1_600.0)).unwrap(), V2::new(0.0, 0.0)));
+    // At 2 m ahead, the top of the image is 2 m × tan 30° above the eye; right is +x.
+    let top = V3::new(0.0, 2_000.0, 1_600.0 + 2_000.0 * 0.577_350_269_189_625_8);
+    assert!(near(f.from_world(top).unwrap(), V2::new(0.0, 1.0)));
+    assert!(f.from_world(V3::new(500.0, 1_000.0, 1_600.0)).unwrap().x > 0.0);
+    assert_eq!(f.from_world(V3::new(0.0, -10.0, 1_600.0)), None, "behind the eye");
+    // The ray through a sheet point passes through the model point that landed there.
+    let w = V3::new(700.0, 3_000.0, 900.0);
+    let r = f.ray(f.from_world(w).unwrap());
+    let d = w.minus(r.from);
+    assert!(d.cross(r.dir).len() < 1e-6);
+    assert_eq!(f.world_per_unit(), None);
+    assert_eq!(Anchor::View { view: "eye".into(), frame: f }.measure(V2::new(0.0, 0.0), V2::new(1.0, 0.0)), None);
+}
+
+#[test]
+fn anchors_measure_in_real_mm_or_refuse() {
+    let (a, b) = (V2::new(0.0, 0.0), V2::new(30.0, 40.0));
+    assert_eq!(Anchor::Page { scale: Some(50.0) }.measure(a, b), Some(2_500.0));
+    assert_eq!(Anchor::PAGE.measure(a, b), None);
+    assert_eq!(Anchor::DrawingSheet { sheet: "A-101".into() }.measure(a, b), Some(50.0));
+    assert_eq!(Anchor::View { view: "plan".into(), frame: Frame::plan(V3::default()) }.measure(a, b), Some(50.0));
+}
+
+#[test]
+fn screen_and_sheet_invert_with_a_turn() {
+    let mut v = Viewport::new(V2::new(1_000.0, 2_000.0), V2::new(720.0, 450.0), 0.08);
+    v.turn = V2::new(0.6, 0.8);
+    for p in [V2::new(1_000.0, 2_000.0), V2::new(-3_500.0, 12.5), V2::new(4_321.0, -987.0)] {
+        assert!(near(v.to_sheet(v.to_screen(p)), p));
+    }
+    assert!(near(v.to_screen(v.centre), v.at));
+    // Sheet y is up, screen y is down.
+    let u = Viewport::new(V2::default(), V2::new(100.0, 100.0), 2.0);
+    assert!(near(u.to_screen(V2::new(0.0, 10.0)), V2::new(100.0, 80.0)));
+}
+
+#[test]
+fn zoom_holds_the_point_under_the_pointer_and_pan_follows_the_drag() {
+    let v = Viewport::new(V2::new(50.0, 50.0), V2::new(400.0, 300.0), 3.0);
+    let px = V2::new(610.0, 95.0);
+    let under = v.to_sheet(px);
+    let z = v.zoom_about(px, 1.7);
+    assert!(near(z.to_sheet(px), under));
+    let p = V2::new(80.0, 20.0);
+    let moved = z.pan(V2::new(25.0, -40.0));
+    assert!(near(moved.to_screen(p), z.to_screen(p).plus(V2::new(25.0, -40.0))));
+}
+
+#[test]
+fn the_screen_shows_the_scale_it_is_set_to() {
+    let plan = Anchor::View { view: "plan".into(), frame: Frame::plan(V3::default()) };
+    let v = Viewport::new(V2::default(), V2::new(500.0, 400.0), 1.0).at_scale(&plan, CSS_PX_PER_MM, 50.0);
+    assert!((v.shown_scale(&plan, CSS_PX_PER_MM).unwrap() - 50.0).abs() < 1e-12);
+    // 1 m of plan at 1:50 is 20 screen mm.
+    let len = v.to_screen(V2::new(1_000.0, 0.0)).dist(v.to_screen(V2::default())) / CSS_PX_PER_MM;
+    assert!((len - 20.0).abs() < 1e-9);
+    // A calibrated screen with denser pixels shows the same 1:50 with more pixels per unit.
+    let dense = 6.3;
+    assert!((v.at_scale(&plan, dense, 50.0).shown_scale(&plan, dense).unwrap() - 50.0).abs() < 1e-12);
+    // No scale where there is none.
+    assert_eq!(v.shown_scale(&Anchor::PAGE, CSS_PX_PER_MM), None);
+    assert_eq!(v.at_scale(&Anchor::PAGE, CSS_PX_PER_MM, 20.0), v);
+}
+
+#[test]
+fn a_home_restores_the_same_composition_on_another_screen() {
+    let laptop = 4.4;
+    let wall = 2.1;
+    let v = Viewport::new(V2::new(300.0, 200.0), V2::new(640.0, 400.0), 0.9);
+    let home = v.home(laptop);
+    let w = Viewport::from_home(&home, V2::new(1920.0, 1080.0), wall);
+    // A 1 m line is the same length in screen mm on both screens.
+    let mm = |v: &Viewport, ppmm: f64| v.to_screen(V2::new(1_000.0, 0.0)).dist(v.to_screen(V2::default())) / ppmm;
+    assert!((mm(&v, laptop) - mm(&w, wall)).abs() < 1e-9);
+    assert_eq!(w.centre, v.centre);
+}
+
+fn book_with(anchor: Anchor) -> Result<(Book, History), EditError> {
+    let mut b = Book::new("Frame detail");
+    let mut h = History::default();
+    let add =
+        Edit::AddSheet { id: SheetId("s".into()), name: "Over the section".into(), kind: SheetKind::Trace, anchor };
+    commit(&mut b, &mut h, vec![add], st(1))?;
+    Ok((b, h))
+}
+
+#[test]
+fn a_bad_frame_or_scale_is_refused() {
+    let skew = Frame::Plane { origin: V3::default(), u: V3::new(1.0, 0.0, 0.0), v: V3::new(0.1, 1.0, 0.0) };
+    assert!(matches!(book_with(Anchor::View { view: "x".into(), frame: skew }), Err(EditError::Invalid(_))));
+    let flat = Frame::Camera {
+        eye: V3::default(),
+        forward: V3::new(0.0, 1.0, 0.0),
+        up: V3::new(0.0, 0.0, 1.0),
+        half_height: 0.0,
+    };
+    assert!(matches!(book_with(Anchor::View { view: "x".into(), frame: flat }), Err(EditError::Invalid(_))));
+    assert!(matches!(book_with(Anchor::Page { scale: Some(-1.0) }), Err(EditError::Invalid(_))));
+}
+
+#[test]
+fn frame_and_home_are_stored_and_undone() {
+    let (mut b, mut h) = book_with(Anchor::View { view: "section-aa".into(), frame: section() }).unwrap();
+    let home = Viewport::new(V2::new(250.0, 1_500.0), V2::new(600.0, 400.0), 0.15).home(CSS_PX_PER_MM);
+    commit(&mut b, &mut h, vec![Edit::SetHome { sheet: SheetId("s".into()), home: Some(home) }], st(2)).unwrap();
+    let text = b.to_json();
+    assert!(text.contains(r#""anchor":{"on":"view","view":"section-aa","frame":{"kind":"plane""#));
+    let back = Book::from_json(&text).unwrap();
+    assert_eq!(back, b);
+    assert_eq!(back.sheets[0].head.home, Some(home));
+    assert!(undo(&mut b, &mut h, st(3)));
+    assert_eq!(b.sheets[0].head.home, None);
+    let bad = Home { centre: V2::default(), mm_per_unit: 0.0, turn: V2::new(1.0, 0.0) };
+    let refused = commit(&mut b, &mut h, vec![Edit::SetHome { sheet: SheetId("s".into()), home: Some(bad) }], st(4));
+    assert!(matches!(refused, Err(EditError::Invalid(_))));
+}
+
+#[test]
+fn a_page_without_a_scale_reads_as_before() {
+    let b = Book::from_json(
+        r#"{"format":"ludwig.sketch/1","project":"p","sheets":[{"head":{"meta":{"id":"s","version":1,"nonce":1,
+        "order":"V","at_ms":0},"name":"n","kind":"paper","anchor":{"on":"page"}},"items":[]}]}"#,
+    )
+    .unwrap();
+    assert_eq!(b.sheets[0].head.anchor, Anchor::PAGE);
+}

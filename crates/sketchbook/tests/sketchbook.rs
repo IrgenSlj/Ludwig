@@ -43,7 +43,10 @@ fn base() -> (Book, History) {
         id: sheet(),
         name: "Plan markup".into(),
         kind: SheetKind::Trace,
-        anchor: Anchor::View { view: "plan-1".into() },
+        anchor: Anchor::View {
+            view: "plan-1".into(),
+            frame: ludwig_sketchbook::frame::Frame::plan(Default::default()),
+        },
     }];
     for k in 0..5 {
         let y = k as f64 * 20.0;

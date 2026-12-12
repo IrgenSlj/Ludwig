@@ -12,6 +12,7 @@ use crate::model::{
     SheetId, SheetKind, Size,
 };
 use crate::order::{OrderError, OrderKey};
+use crate::view::Home;
 
 /// Steps kept for undo.
 const HISTORY_LIMIT: usize = 200;
@@ -35,6 +36,11 @@ pub enum Edit {
     RenameSheet {
         sheet: SheetId,
         name: String,
+    },
+    /// Keep (or clear) how the sheet is framed on screen.
+    SetHome {
+        sheet: SheetId,
+        home: Option<Home>,
     },
     DeleteSheet {
         sheet: SheetId,
@@ -283,6 +289,7 @@ fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change, EditError
             if book.sheet(&id).is_some() {
                 return Err(EditError::Exists(id.0));
             }
+            anchor.check().map_err(EditError::Invalid)?;
             let order = OrderKey::between(book.sheets.last().map(|s| &s.head.meta.order), None)?;
             Change {
                 before: None,
@@ -294,8 +301,19 @@ fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change, EditError
                     veil: DEFAULT_VEIL,
                     edge: Edge::Cut,
                     rect: None,
+                    home: None,
                 }),
             }
+        }
+        Edit::SetHome { sheet, home } => {
+            if let Some(h) = &home {
+                h.check().map_err(EditError::Invalid)?;
+            }
+            let mut head = live_sheet(book, &sheet)?.head.clone();
+            let before = Some(State::Head(head.clone()));
+            head.home = home;
+            bump(&mut head.meta, stamp);
+            Change { before, after: State::Head(head) }
         }
         Edit::RenameSheet { sheet, name } => {
             let mut head = live_sheet(book, &sheet)?.head.clone();

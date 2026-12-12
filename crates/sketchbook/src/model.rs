@@ -8,7 +8,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::V2;
 use crate::fill::Pattern;
+use crate::frame::Frame;
 use crate::order::OrderKey;
+use crate::view::Home;
 
 /// The format tag written into every book.
 pub const FORMAT: &str = "ludwig.sketch/1";
@@ -282,18 +284,50 @@ pub struct Item {
     pub body: Body,
 }
 
-/// What a sheet lies on. Sheet units are those of the anchor: world units for a view, mm for a drawing sheet.
+/// What a sheet lies on, and so what its units are (see [`crate::frame`]).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "on", rename_all = "snake_case")]
 pub enum Anchor {
-    /// A loose page in the book.
-    Page,
-    /// A saved view (plan, section, camera), named by the engine.
-    View { view: String },
-    /// A drawing sheet; prints with it.
+    /// A loose page in the book. Units are paper mm; `scale` is N in 1:N, absent when not to scale.
+    Page {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scale: Option<f64>,
+    },
+    /// A saved view (plan, section, camera), named by the engine, with the frame it had when the sheet was made.
+    View { view: String, frame: Frame },
+    /// A drawing sheet; prints with it. Units are paper mm at 1:1 (the scale belongs to the viewport underneath).
     DrawingSheet { sheet: String },
-    /// A table, pinned to a cell range.
+    /// A table, pinned to a cell range. Units are the table's layout units; no scale.
     Table { table: String, cells: String },
+}
+
+impl Anchor {
+    /// A loose page, not to scale.
+    pub const PAGE: Anchor = Anchor::Page { scale: None };
+
+    /// Real mm per sheet unit: model mm for a view plane or a scaled page, paper mm on a drawing sheet. `None`
+    /// where nothing is to scale (a perspective view, a page without a scale, a table).
+    pub fn world_per_unit(&self) -> Option<f64> {
+        match self {
+            Anchor::Page { scale } => *scale,
+            Anchor::View { frame, .. } => frame.world_per_unit(),
+            Anchor::DrawingSheet { .. } => Some(1.0),
+            Anchor::Table { .. } => None,
+        }
+    }
+
+    /// The real distance between two sheet points, or `None` where nothing is to scale.
+    pub fn measure(&self, a: V2, b: V2) -> Option<f64> {
+        self.world_per_unit().map(|k| a.dist(b) * k)
+    }
+
+    pub fn check(&self) -> Result<(), &'static str> {
+        match self {
+            Anchor::Page { scale: Some(n) } if !(n.is_finite() && *n > 0.0) => Err("a page scale must be positive"),
+            Anchor::View { frame, .. } => frame.check(),
+            _ => Ok(()),
+        }
+    }
 }
 
 /// Paper is opaque; trace is a translucent sheet laid over what is below.
@@ -369,6 +403,9 @@ pub struct SheetHead {
     /// Where the sheet lies; `None` covers the whole view.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rect: Option<Rect>,
+    /// How the sheet was framed on screen when last set: restores the composition on any screen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub home: Option<Home>,
 }
 
 /// A sheet and its items, kept sorted by (order key, id).

@@ -2,6 +2,9 @@
 //! drawing sheet, a table or a blank page.
 //!
 //! - [`model`]: the book, its sheets and items, and the merge state every sheet and item carries.
+//! - [`frame`]: what a sheet's units are in the world (a view plane, a camera's image plane, paper mm).
+//! - [`view`]: a sheet on one screen (never stored) and the stored framing that restores it on any screen.
+//! - [`taps`]: multi-tap counting and the pen latch as replayable state machines.
 //! - [`order`]: order keys that always fit between two neighbours, so nobody renumbers.
 //! - [`outline`]: from raw pen samples to a smoothed centreline with a radius per node, and its fill outline.
 //! - [`fill`]: the basic hatch catalogue and its clipping to a fill's boundary.
@@ -18,10 +21,13 @@
 pub mod edit;
 pub mod fill;
 pub mod format;
+pub mod frame;
 pub mod hit;
 pub mod model;
 pub mod order;
 pub mod outline;
+pub mod taps;
 mod v2;
+pub mod view;
 
 pub use v2::V2;
