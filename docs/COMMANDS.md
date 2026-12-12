@@ -83,7 +83,7 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 - paper (stock, format, edge);
 - sheets (new, select, rename, show and lock, reorder, delete);
 - style (size, opacity, colour, dash, a hatch's outline);
-- the drawing values' keys, as common design editors have them (A15): X swaps a hatch's fill and outline colours, D sets both to the medium's own, / takes the outline off, [ and ] step the size the tool reads, a digit sets the opacity in tens (0 is full). Tool letters are left out: H, L and T are already the hatch, line and text aliases;
+- the drawing values' keys, as common design editors have them (A15): X swaps a hatch's fill and outline colours, D sets both to the medium's own, / takes the outline off, [ and ] step the size the tool reads, Shift with them the opacity by tenths, a digit sets the opacity in tens (0 is full), and Alt + drag on the paper sets size (right) or opacity (down) (C2). Tool letters are left out: H, L and T are already the hatch, line and text aliases;
 - cycle (Tab through overlapping items).
 
 **Removed:** straight lines (B17). Use the scale rule, or polyline.

@@ -26,7 +26,7 @@ pub const CIRCLE_PX: f64 = 24.0;
 /// The shortest piece a cut keeps, screen px.
 const CRUMB_PX: f64 = 1.5;
 /// The circle and the window as drawn: a thin grey line.
-pub(super) const GUIDE: Rgba = Rgba(0x6a6e_76c0);
+pub(crate) const GUIDE: Rgba = Rgba(0x6a6e_76c0);
 const GUIDE_PX: f64 = 1.0;
 
 /// The circle's radius in sheet units, from the style's radius: the circle eraser's and the circle fill's.
@@ -35,7 +35,7 @@ pub(super) fn radius(cx: &Cx) -> f64 {
 }
 
 /// The circle of radius `r` at `c` as drawn: a thin grey ring.
-pub(super) fn circle_guide(c: Point2, r: f64, units_per_px: f64) -> Part {
+pub(crate) fn circle_guide(c: Point2, r: f64, units_per_px: f64) -> Part {
     let pts: Vec<Point2> = angle::circle(1).into_iter().map(|d| c + d * r).collect();
     let segs = pts.iter().zip(pts.iter().cycle().skip(1)).map(|(&a, &b)| [a, b]).collect();
     Part { geom: Geom::Lines { segs, width: GUIDE_PX * units_per_px }, colour: GUIDE }

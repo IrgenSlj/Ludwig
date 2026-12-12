@@ -99,6 +99,23 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ## Accepted
 
+### Size and opacity by Alt + drag on the paper (C2, 2026-12-12)
+
+While the tool in hand reads a size, an Alt press on the paper (Option on a Mac) sets values instead of drawing
+(`pad/tune.rs`). The press keeps its place and shows the line there at its size. Right is larger, one ladder stop
+(a quarter octave) every 24 screen px; down is more opaque, the whole range in 400 px. A drag changes one value, the
+one its first clear movement (6 px) points to: size when at least twice as horizontal as vertical, opacity when more
+than three times as vertical, neither on a diagonal. The drag is one change of the pad's style; with a selection,
+one restyle of it. Esc puts the values back and keeps the rest of the contact from the tool. Shift with `[` `]`
+(the keys give `{` `}`) steps the opacity by tenths, as the digits set it.
+
+- **Range:** the size keeps C3's ladder, an eighth to sixteen times the medium's own width (a marker 0.6–81 mm, a
+  pencil 0.07–9.5 mm on the paper at full zoom); opacity keeps C6's 10–100 %. The research's absolute 0.1–40 mm and 5 %
+  floor were written before C3 and C6 settled the stored values; widening them changes the file format for little.
+- **Rejected:** Shift + drag (Shift draws on the quick rule, D1); the size following the pointer's distance
+  (a 2 px pencil passes its largest size within 20 px); Shift `[` `]` by quarters (the digits already step tens).
+- **Without a keyboard:** the size key's wheel already turns by drag; a drag off the key onto the paper waits.
+
 ### Circle hatch and window hatch take whole regions (H8, 2026-12-12)
 
 The hatch command has two more ways beside the tap and the lasso, as the eraser has: circle hatch and window hatch

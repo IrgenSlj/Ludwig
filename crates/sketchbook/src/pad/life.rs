@@ -15,7 +15,7 @@ use ludwig_ops::{CommandSpec, Input, Step, Steps};
 type Run = Option<fn(&mut Pad, &str)>;
 
 /// The commands the pad runs at once, and what each does here. Save and open are the client's: it has the files.
-static INSTANTS: [(&CommandSpec, Run); 16] = [
+static INSTANTS: [(&CommandSpec, Run); 18] = [
     (&s::UNDO, Some(|p, _| p.undo(true))),
     (&s::REDO, Some(|p, _| p.undo(false))),
     (&s::ZOOM_FIT, Some(|p, _| p.go_home())),
@@ -35,6 +35,8 @@ static INSTANTS: [(&CommandSpec, Run); 16] = [
     (&p::NO_STROKE, Some(|p, _| p.change(Change::Outline(Outline::None)))),
     (&p::SMALLER, Some(|p, _| p.resize(false))),
     (&p::LARGER, Some(|p, _| p.resize(true))),
+    (&p::FAINTER, Some(|p, _| p.step_opacity(false))),
+    (&p::STRONGER, Some(|p, _| p.step_opacity(true))),
     (&p::OPACITY, Some(|p, key| p.digit_opacity(key))),
     (&s::SAVE, None),
     (&s::OPEN, None),
@@ -117,6 +119,17 @@ impl Pad {
         self.changed.chrome = true;
     }
 
+    /// Shift+`[` or Shift+`]`: the opacity to the next tenth down or up, 10 % to full.
+    fn step_opacity(&mut self, up: bool) {
+        let tenths = self.style.pen.opacity.fraction() * 10.0;
+        let next = if up { tenths.floor() + 1.0 } else { tenths.ceil() - 1.0 };
+        if let Some(o) = Opacity::new(next.clamp(1.0, 10.0) / 10.0)
+            && o != self.style.pen.opacity
+        {
+            self.change(Change::Opacity(o));
+        }
+    }
+
     /// A digit: the opacity in tens, 0 for full (the common design editors' keys).
     fn digit_opacity(&mut self, key: &str) {
         let tens = match key.parse::<u8>() {
@@ -140,7 +153,7 @@ impl Pad {
     /// put down and the pad rests in select.
     pub(super) fn esc(&mut self) {
         self.changed.chrome = true;
-        if self.values_home() {
+        if self.tune_restore() || self.values_home() {
             return;
         }
         if self.full && !self.tool.busy() {

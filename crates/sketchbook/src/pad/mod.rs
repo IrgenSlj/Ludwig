@@ -20,6 +20,7 @@ mod near;
 mod paper;
 mod prefs;
 mod sheets;
+mod tune;
 mod zoom;
 
 pub use chrome::{Chrome, KeyView, Notice, SheetView, StockView, WheelView};
@@ -130,6 +131,8 @@ pub struct Pad {
     values_at: Option<Point2>,
     /// The last press sent them home: it and its tap series are kept from the tool.
     homing: bool,
+    /// An Alt drag on the paper setting size or opacity (C2, `tune.rs`).
+    tune: Option<tune::Tune>,
     /// The tool's status as the chrome last showed it.
     status: Status,
     changed: Effects,
@@ -170,6 +173,7 @@ impl Pad {
             barred: None,
             values_at: None,
             homing: false,
+            tune: None,
             status: Status::default(),
             changed: Effects::default(),
         };
@@ -224,7 +228,7 @@ impl Pad {
 
     fn finish_call(&mut self) -> Effects {
         self.sync_desk();
-        if !self.tool.busy() {
+        if !self.tool.busy() && self.tune.is_none() {
             let mut cx = Cx {
                 book: &self.book,
                 cache: &mut self.cache,
@@ -248,7 +252,7 @@ impl Pad {
     pub fn handle(&mut self, input: &PointerInput) -> Effects {
         self.now_ms = self.now_ms.max(input.t_ms);
         self.mods = input.mods;
-        if self.desk_input(input) {
+        if self.desk_input(input) || self.tune_input(input) {
             return self.finish_call();
         }
         // A press that sends the values home, and its series, never latches the pen.

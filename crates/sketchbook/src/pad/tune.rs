@@ -1,0 +1,172 @@
+//! Size and opacity by Alt + drag on the paper (C2), the painter's gesture of the common design editors. The press
+//! keeps its place and shows what the tool in hand draws there at its size; right makes it larger a ladder stop at a
+//! time, down more opaque. A drag changes one value, the one its first clear movement points to; a diagonal changes
+//! neither. The whole drag is one change of the pad's style (and, with a selection, one restyle of it); Esc puts the
+//! values back. Shift stays the quick rule's key and Alt is free in every tool that reads a size; only select reads
+//! Alt, to copy, and select reads no size.
+
+use super::Pad;
+use crate::gesture::{Button, Phase, PointerInput};
+use crate::paint::{self, Geom, Part};
+use crate::pen::{Change, Opacity, Size};
+use crate::tool::catalogue::Control;
+use crate::tool::{Draft, Style, circle_guide};
+use crate::{Point2, Vec2};
+
+/// Screen px a drag moves before it takes a value.
+const DECIDE_PX: f64 = 6.0;
+/// Screen px right per ladder stop (a quarter octave): the 28 stops take 672 px.
+const STOP_PX: f64 = 24.0;
+/// Opacity per screen px down: from the faintest to full in 360 px.
+const OPACITY_PER_PX: f64 = 1.0 / 400.0;
+/// The readout's letters, screen px.
+const READOUT_PX: f64 = 12.0;
+
+/// The value a drag changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Axis {
+    Size,
+    Opacity,
+}
+
+/// A drag under way.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Tune {
+    id: u32,
+    /// The press, screen px.
+    from: Point2,
+    /// The style at the press, which Esc puts back.
+    start: Style,
+    axis: Option<Axis>,
+    /// Esc ended it: the rest of the contact is kept from the tool and changes nothing.
+    spent: bool,
+}
+
+impl Pad {
+    /// Takes an Alt press on the paper, with the contact it begins, from the tool while the tool in hand reads a
+    /// size. While a drag is under way every pointer's input is its own.
+    pub(super) fn tune_input(&mut self, e: &PointerInput) -> bool {
+        let Some(t) = self.tune else {
+            let take = e.phase == Phase::Down
+                && e.mods.alt
+                && e.button == Button::Primary
+                && self.recognizer.idle()
+                && !self.tool.busy()
+                && self.entry.kind.sized(&self.style).is_some();
+            if take {
+                self.tune = Some(Tune { id: e.id, from: e.at, start: self.style, axis: None, spent: false });
+                self.show_tune(e.at);
+            }
+            return take;
+        };
+        match e.phase {
+            _ if e.id != t.id || t.spent && e.phase == Phase::Move => {}
+            Phase::Move => self.tune_to(t, e.at),
+            Phase::Up => self.tune_end(true),
+            Phase::Cancel => self.tune_end(false),
+            Phase::Down => {}
+        }
+        if t.spent && e.id == t.id && matches!(e.phase, Phase::Up | Phase::Cancel) {
+            self.tune = None;
+        }
+        true
+    }
+
+    /// Esc during a drag: the values it began with come back. Whether there was one.
+    pub(super) fn tune_restore(&mut self) -> bool {
+        let Some(t) = self.tune.filter(|t| !t.spent) else { return false };
+        self.tune_end(false);
+        self.tune = Some(Tune { spent: true, ..t });
+        true
+    }
+
+    fn tune_to(&mut self, mut t: Tune, at: Point2) {
+        let d = at - t.from;
+        if t.axis.is_none() && d.length() >= DECIDE_PX {
+            let opacity = self.entry.kind.controls().contains(&Control::Opacity);
+            t.axis = if d.x.abs() >= 2.0 * d.y.abs() {
+                Some(Axis::Size)
+            } else if opacity && d.y.abs() > 3.0 * d.x.abs() {
+                Some(Axis::Opacity)
+            } else {
+                None
+            };
+        }
+        let mut style = t.start;
+        match t.axis {
+            Some(Axis::Size) => {
+                let n = (d.x / STOP_PX).round() as i32;
+                let step = |s: Size| (0..n.unsigned_abs()).fold(s, |s, _| s.step(n > 0));
+                match self.entry.kind.sized(&style) {
+                    Some((Control::Radius, _)) => style.radius = step(style.radius),
+                    _ => style.pen.size = step(style.pen.size),
+                }
+            }
+            Some(Axis::Opacity) => {
+                let f = (t.start.pen.opacity.fraction() + d.y * OPACITY_PER_PX).clamp(0.1, 1.0);
+                style.pen.opacity = Opacity::new(f).unwrap_or(t.start.pen.opacity);
+            }
+            None => {}
+        }
+        self.tune = Some(t);
+        if style != self.style {
+            self.style = style;
+            self.changed.chrome = true;
+        }
+        self.show_tune(at);
+    }
+
+    /// Ends the drag: `keep`, its values as one change; otherwise those it began with.
+    fn tune_end(&mut self, keep: bool) {
+        let Some(t) = self.tune.take() else { return };
+        let end = self.style;
+        self.style = t.start;
+        if keep {
+            self.style.pen.size = end.pen.size;
+            self.style.radius = end.radius;
+            if end.pen.opacity != t.start.pen.opacity {
+                self.change(Change::Opacity(end.pen.opacity));
+            }
+        }
+        self.scene.draft(&self.sheet, &Draft::default());
+        self.changed.chrome = true;
+    }
+
+    /// The draft of a drag: what the tool draws at its size where the press was, ringed so it shows on any paper,
+    /// and the values beside the pointer.
+    fn show_tune(&mut self, at: Point2) {
+        let (Some(t), Some((control, px))) = (self.tune, self.entry.kind.sized(&self.style)) else { return };
+        let units_per_px = 1.0 / self.view.px_per_unit;
+        let c = self.view.to_sheet(t.from);
+        let r = px * units_per_px / 2.0;
+        let mut parts = Vec::new();
+        if control == Control::Size && self.entry.kind.sample_line().is_some() {
+            parts.push(Part { geom: Geom::Dots { at: vec![c], r }, colour: paint::colour(self.style.pen) });
+        }
+        parts.push(circle_guide(c, r + units_per_px, units_per_px));
+        parts.push(self.readout(at, px));
+        self.scene.draft(&self.sheet, &Draft { parts, hidden: Vec::new() });
+    }
+
+    /// The size as it lands on the paper and, where the tool reads one, the opacity: text below right of `at`.
+    fn readout(&self, at: Point2, px: f64) -> Part {
+        let scope = self.scope();
+        let mm = (px * scope.paper_per_unit * scope.units_per_px * 100.0).round() as u64;
+        let mut text = format!("{}.{:02} mm", mm / 100, mm % 100);
+        if self.entry.kind.controls().contains(&Control::Opacity) {
+            let percent = (self.style.pen.opacity.fraction() * 100.0).round() as u32;
+            text += &format!("  {percent} %");
+        }
+        let (em, w) = (READOUT_PX, 0.6 * READOUT_PX * text.chars().count() as f64);
+        let o = at + Vec2::new(em, em);
+        let s = |x: f64, y: f64| self.view.to_sheet(o + Vec2::new(x, y));
+        Part {
+            geom: Geom::Text {
+                frame: [s(0.0, 0.0), s(em, 0.0), s(0.0, em)],
+                corners: [s(0.0, 0.0), s(w, 0.0), s(w, 1.2 * em), s(0.0, 1.2 * em)],
+                text,
+            },
+            colour: crate::tool::GUIDE,
+        }
+    }
+}

@@ -50,6 +50,9 @@ pub static NO_STROKE: C = value("no_stroke", "No stroke", &[Key::canvas("/")]);
 /// [ and ]: the size a stop down or up.
 pub static SMALLER: C = value("smaller", "Smaller", &[Key::canvas("[")]);
 pub static LARGER: C = value("larger", "Larger", &[Key::canvas("]")]);
+/// Shift with [ and ] (the keys give { and }): the opacity a tenth down or up.
+pub static FAINTER: C = value("fainter", "Fainter", &[Key::canvas("{")]);
+pub static STRONGER: C = value("stronger", "Stronger", &[Key::canvas("}")]);
 /// A digit: the opacity in tens, 0 for full.
 pub static OPACITY: C = value(
     "opacity",
@@ -92,5 +95,7 @@ pub static ROWS: &[&C] = &[
     &NO_STROKE,
     &SMALLER,
     &LARGER,
+    &FAINTER,
+    &STRONGER,
     &OPACITY,
 ];

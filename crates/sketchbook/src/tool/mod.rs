@@ -23,6 +23,7 @@ mod writer;
 
 pub use compass::Compass;
 pub use eraser::{CIRCLE_PX, Erase, Eraser};
+pub(crate) use eraser::{GUIDE, circle_guide};
 pub use framer::Framer;
 pub use freehand::Freehand;
 pub use hand::Hand;
