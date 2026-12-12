@@ -137,8 +137,9 @@ criteria live here; machine-specific measurements stay in the ignored
   (mouse) or 40 px (pen, touch); a press that moves past the slop is a drag,
   never a tap and never dropped; actions on two taps fire at the press, a
   single-tap action that a double tap would contradict waits for the series
-  to settle. The pen latch goes down on a double tap and lifts on a double tap
-  (default) or any press; a release never lifts it. Recorded traces replay in
+  to settle. The pen latch goes down on a double tap and lifts on the next press
+  (default, the owner's choice: a tap or click stops it) or, as a setting, on a
+  double tap; a release never lifts it. Recorded traces replay in
   tests.
 - **Rejected:** "most used first" reordering; per-tool timers in client code.
 - **Would reverse:** measured trials on our own users showing an adaptive

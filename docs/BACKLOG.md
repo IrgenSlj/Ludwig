@@ -29,6 +29,16 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
   - a change to a ground rule;
   - a gate that cannot be made green.
 
+## Agreed with the owner (2026-12-12)
+
+- Order: the design canvas draft 3 (D1–D4) first, then S1–S8.
+- The run does not stop between stages: each stage is pushed and published
+  as it finishes, and the owner reviews when they choose.
+- A single tap or click stops the latched pen (default); stopping on a double
+  tap is a setting.
+- The wasm exports live in a new small crate, `crates/sketchbook-web`: export
+  attributes only, no other unsafe code, no new dependency.
+
 ## Stages
 
 | Stage | Content | Items |
@@ -48,7 +58,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 ### A. Input and gestures
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
-| A1 | Double tap starts the pen with no pressure and the hand can lift; a tap stops it; timing must feel consistent | Tap recognizer and latch in the crate (ed3ee77), now called through wasm | S1 | crate done |
+| A1 | Double tap starts the pen with no pressure and the hand can lift; a tap stops it; timing must feel consistent | Tap recognizer and latch in the crate (ed3ee77); a single press lifts by default; called through wasm | S1 | crate done |
 | A2 | Mouse: the second click starts drawing and it keeps drawing until the next click | Latch on mouse, lift on the next press | S1 | planned |
 | A3 | The double tap works with almost every tool (ruler, compass, shaper, line, fill, eraser) | Tools take pen-down/up from the latch, not from button state | S2 | planned |
 | A4 | Polyline: a tap or click places a point, a double tap ends, a triple tap ends and closes | Tap counts from the recognizer | S2 | planned |

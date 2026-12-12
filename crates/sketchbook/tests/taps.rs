@@ -128,3 +128,10 @@ fn a_triple_tap_does_not_lift_the_pen_it_just_put_down() {
     let trace = [Down(Pen, 0.0, [0.0, 0.0]), Up, Down(Pen, 150.0, [1.0, 0.0]), Up, Down(Pen, 300.0, [2.0, 0.0]), Up];
     assert_eq!(pen(LiftOn::DoubleTap, &trace), [S, D, S]);
 }
+
+#[test]
+fn a_single_tap_stops_the_pen_by_default() {
+    let mut latch = Latch::default();
+    assert_eq!(latch.press(2), PenStep::Down);
+    assert_eq!(latch.press(1), PenStep::Up);
+}

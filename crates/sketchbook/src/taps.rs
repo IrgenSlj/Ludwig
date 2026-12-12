@@ -123,10 +123,10 @@ impl Taps {
 /// What lifts a latched pen.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LiftOn {
-    /// Any new press: fast, but a stray tap ends a line.
-    Press,
-    /// A double tap only; a single press while down keeps drawing.
+    /// Any new press: a single tap or click stops the pen. The owner's choice, so the default.
     #[default]
+    Press,
+    /// A double tap only; a single press while down keeps drawing (a setting, for hands that tap by accident).
     DoubleTap,
 }
 
