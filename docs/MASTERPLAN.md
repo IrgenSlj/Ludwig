@@ -39,7 +39,10 @@ stages it serves.** One model grows through all of them:
 - every package (drawing set, schedule, bill of quantities) is a function of
   a revision;
 - local rules (zoning, fire, codes, drawing standards, element types) are
-  data packs loaded per project.
+  data packs loaded per project;
+- each stage is a preset of the project (commands shown, precision, drawing
+  styles, checks), chosen in its settings and never switched on the main
+  screen (DECISIONS "A design stage is a preset of the project").
 
 ### The input bar
 

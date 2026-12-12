@@ -99,6 +99,51 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ## Accepted
 
+### A design stage is a preset of the project, chosen in its settings (L13, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12). Built with Ludwig's project settings; nothing on screen waits for it.
+- **Decision:** each design stage (brief, feasibility, concept, schematic, development, technical, tender, shop
+  drawings, handover, use: `PROCESS.md`) is a **stage preset**, data that sets Ludwig up for what that stage
+  demands:
+  - the commands the keys and bars show, as ids from the `ops` table (a preset never defines a command; every
+    command stays reachable from the command field);
+  - the precision shown, snaps and units;
+  - drawing styles: pen set, hatch catalogue, symbol rendition (`hand` or `plain`, L11), sheet templates;
+  - the expectations of the stage: required properties per element class, the checks that run, what a package
+    issues.
+- The built-in presets are read only. A user copies one to change it, or makes a new one for a special stage
+  (a competition, a planning appeal, a fit-out). Presets are files like the hatch catalogue, so an office can
+  share its own.
+- The stage is chosen in the project settings, or at a gate when a stage is issued, **never by a switch on the
+  main screen**: a project stays in a stage for months, and a switch there costs space and invites a slip.
+  Choosing it is a command like any other edit (recorded, undoable, open to the agent through the same table).
+- A project whose parts are in different stages (a phased site) sets the preset per building or per option
+  branch. Information level stays a property of each element (`PROCESS.md`); the preset says what is expected,
+  it does not rewrite elements.
+- Stage and mode are separate: the mode (Assist, Pro, Studio) is how a person works and belongs to the user; the
+  stage preset is what the model must be and belongs to the project.
+- **Why:** the owner's rule (2026-12-12), and it matches `PROCESS.md`: "a stage is a set of expectations, not a
+  separate mode of the application".
+- **Rejected:** a stage switch in the main bar (backlog L5 option C showed one; dropped); stages hard-coded in the
+  program (offices name and split stages differently); a preset that hides commands from the command field (the
+  agent and the keyboard user would meet a wall).
+- **Would reverse it:** users who change stage several times a day in one project; then the stage would move
+  nearer the work, likely per view.
+
+### The mark: never black; red, blue or white by ground; a badge only beside the name (L12, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12). The tab icons follow it now; the canvas brand boards follow next.
+- **Decision:** the column mark is drawn in the red pencil `#C4401F` by default, in the blue pen `#2B4C8C`
+  sometimes, and in white on dark grounds. It is never black.
+  - Large and alone: the cross with no ground.
+  - Large with the name: the badge (the filled rounded square) on the left, "Ludwig" to its right.
+  - Small after the name, in place of a dot: the angles alone in red, or a red badge with the angles in white.
+  - The tab icon is the small form: a red badge, the angles in white.
+- **Measured contrast:** red on paper `#F4F0E8` 4.5:1; white on the red badge 5.1:1; blue on paper 7.4:1;
+  red on ink `#1C1B19` only 3.4:1 and blue on ink 2.1:1, so on a dark ground the bare cross is white and a
+  badge stays red.
+- **Rejected:** the ink badge used until now (black); blue on dark grounds (2.1:1).
+
 ### A symbol is drawn once and rendered hand or plain (L11, 2026-12-12)
 
 - **Status:** accepted (owner, 2026-12-12). Built with the pad's marks (S7) and Ludwig's sheets (`produce`); the

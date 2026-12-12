@@ -175,7 +175,9 @@ typical deliverables, and the measures that drive decisions.
   the earlier intent and its names.
 - **Information level per element** is a property of the element. A stage
   is a set of expectations (required properties, checks, drawing styles), not
-  a separate mode of the application.
+  a separate mode of the application: a stage preset of the project, which
+  users copy, change or make new (DECISIONS "A design stage is a preset of
+  the project").
 - **Freezes are first-class.** A frozen element or parameter accepts changes
   only as a recorded change proposal with a reason, and optionally a cost.
 - **Options are branches of the document** that can be compared side by side
