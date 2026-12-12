@@ -1,0 +1,237 @@
+//! The wire forms pinned byte for byte. A book written today must read back equal and write the same bytes, so a
+//! saved file, the merge tie-break (which compares written JSON) and the chrome a client reads never drift by
+//! accident. `LUDWIG_GOLDEN=write cargo test -p ludwig-sketchbook --test golden` rewrites the files after a
+//! deliberate change.
+
+use std::path::PathBuf;
+
+use ludwig_sketchbook::V2;
+use ludwig_sketchbook::fill::Pattern;
+use ludwig_sketchbook::frame::{Frame, V3};
+use ludwig_sketchbook::model::*;
+use ludwig_sketchbook::order::OrderKey;
+use ludwig_sketchbook::pad::Config;
+use ludwig_sketchbook::paper::Stock;
+use ludwig_sketchbook::view::Home;
+use ludwig_sketchbook::wire::Bridge;
+
+fn golden(name: &str, text: &str) {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(name);
+    if std::env::var_os("LUDWIG_GOLDEN").is_some_and(|v| v == "write") {
+        std::fs::write(&path, text).unwrap();
+        return;
+    }
+    let want = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    assert!(text == want, "{name} drifted:\n got {text}\nwant {want}");
+}
+
+fn meta(id: &str, order: &str) -> Meta {
+    Meta {
+        id: id.into(),
+        version: 3,
+        nonce: 4_000_000_000,
+        deleted: false,
+        order: OrderKey::parse(order).unwrap(),
+        at_ms: 1_765_000_000_123,
+    }
+}
+
+fn item(id: &str, order: &str, body: Body) -> Item {
+    Item {
+        meta: meta(id, order),
+        medium: Medium::Graphite,
+        size: Size::Medium,
+        dash: Dash::Solid,
+        colour: None,
+        place: Place::IDENTITY,
+        body,
+    }
+}
+
+fn head(id: &str, order: &str, kind: SheetKind, anchor: Anchor) -> SheetHead {
+    SheetHead {
+        meta: meta(id, order),
+        name: format!("Sheet {id}"),
+        kind,
+        anchor,
+        paper: None,
+        veil: DEFAULT_VEIL,
+        edge: Edge::Cut,
+        rect: None,
+        home: None,
+        hidden: false,
+        locked: false,
+    }
+}
+
+fn s(x: f64, y: f64, p: f64, tilt: f64, t: f64) -> Sample {
+    Sample { at: V2::new(x, y), pressure: p, tilt_deg: tilt, t_ms: t }
+}
+
+/// One of every choice the format holds, with awkward numbers and text.
+fn book() -> Book {
+    let p = V2::new;
+    let stroke = |pressure, guide| {
+        Body::Stroke(Stroke {
+            pressure,
+            scale: 0.25,
+            samples: vec![s(0.0, -0.0, 0.5, 0.0, 0.0), s(0.1, 1e-7, 1.0, 12.5, 16.666666666666668)],
+            guide,
+        })
+    };
+    let mut items = vec![
+        item("a", "1", stroke(Pressure::Device, Guide::Hand)),
+        item("b", "2", stroke(Pressure::Simulated, Guide::Ruler { a: p(1e21, 2.0), b: p(-3.5, 4.25) })),
+        item("c", "3", stroke(Pressure::Device, Guide::Compass { centre: p(5e-324, 0.3), radius: 15.0 })),
+        item(
+            "d",
+            "4",
+            stroke(
+                Pressure::Device,
+                Guide::Template {
+                    hole: Hole::Ellipse,
+                    centre: p(1.0, 2.0),
+                    axis: p(0.6, 0.8),
+                    size: p(12.0, 6.928203230275509),
+                },
+            ),
+        ),
+        item(
+            "e",
+            "5",
+            stroke(
+                Pressure::Device,
+                Guide::Template { hole: Hole::Square, centre: p(0.0, 0.0), axis: p(1.0, 0.0), size: p(5.0, 5.0) },
+            ),
+        ),
+        item(
+            "f",
+            "6",
+            Body::Line(Line {
+                vertices: vec![p(0.0, 0.0), p(10.0, 0.0), p(10.0, 1.7976931348623157e308)],
+                closed: true,
+                scale: 1.0,
+            }),
+        ),
+        item("g", "7", Body::Line(Line { vertices: vec![p(0.0, 0.0), p(2.0, 2.0)], closed: false, scale: 0.5 })),
+        item(
+            "h",
+            "8",
+            Body::Fill(Fill {
+                pattern: Pattern::Cross,
+                boundary: vec![p(0.0, 0.0), p(10.0, 0.0), p(10.0, 10.0)],
+                holes: vec![vec![p(1.0, 1.0), p(2.0, 1.0), p(2.0, 2.0)]],
+                scale: 0.125,
+            }),
+        ),
+        item(
+            "i",
+            "9",
+            Body::Fill(Fill {
+                pattern: Pattern::Solid,
+                boundary: vec![p(0.0, 0.0), p(1.0, 0.0), p(1.0, 1.0)],
+                holes: vec![],
+                scale: 2.0,
+            }),
+        ),
+        item(
+            "j",
+            "A",
+            Body::Note(Note {
+                text: "Quote \" slash \\ line\nTab\t bell \u{7} é ∅ 🙂 </script>".into(),
+                at: p(3.0, 4.0),
+                em: 4.5,
+                extent: p(40.0, 6.0),
+                sticky: Some(Sticky::Mint),
+            }),
+        ),
+        item(
+            "k",
+            "B",
+            Body::Note(Note { text: String::new(), at: p(0.0, 0.0), em: 1.0, extent: p(1.0, 1.0), sticky: None }),
+        ),
+    ];
+    let styled = &mut items[6];
+    styled.medium = Medium::BluePen;
+    styled.size = Size::Bold;
+    styled.dash = Dash::DashDot;
+    styled.colour = Some(Colour(0x2b_4c8c));
+    styled.place = Place { a: 0.8, b: -0.6, t: p(12.0, -7.5) };
+    let gone = &mut items[1];
+    gone.meta.deleted = true;
+    gone.meta.version = 9;
+    gone.medium = Medium::Marker;
+    gone.size = Size::Fine;
+    gone.dash = Dash::Dotted;
+
+    let mut page = head("p1", "1", SheetKind::Paper, Anchor::Page { scale: Some(50.0) });
+    page.paper = Some(Stock::Satin);
+    page.rect = Some(Rect { min: p(0.0, -297.0), max: p(210.0, 0.0) });
+    page.home = Some(Home { centre: p(105.0, -148.5), mm_per_unit: 1.0, turn: p(0.6, 0.8) });
+    page.locked = true;
+    let mut trace = head(
+        "p2",
+        "2",
+        SheetKind::Trace,
+        Anchor::View { view: "plan".into(), frame: Frame::plan(V3::new(1.0, 2.0, 3.0)) },
+    );
+    trace.veil = 0.3;
+    trace.edge = Edge::Torn;
+    trace.hidden = true;
+    trace.home = Some(Home { centre: p(0.0, 0.0), mm_per_unit: 0.02, turn: p(1.0, 0.0) });
+    let camera = Frame::Camera {
+        eye: V3::new(0.0, -5000.0, 1600.0),
+        forward: V3::new(0.0, 1.0, 0.0),
+        up: V3::new(0.0, 0.0, 1.0),
+        half_height: 0.41421356237309503,
+    };
+    let mut taped = head("p3", "3", SheetKind::Trace, Anchor::View { view: "camera 1".into(), frame: camera });
+    taped.edge = Edge::Taped;
+    taped.paper = Some(Stock::Detail);
+    let sheets = vec![
+        Sheet { head: page, items },
+        Sheet { head: trace, items: vec![] },
+        Sheet { head: taped, items: vec![] },
+        Sheet {
+            head: head("p4", "4", SheetKind::Paper, Anchor::DrawingSheet { sheet: "A-101".into() }),
+            items: vec![],
+        },
+        Sheet {
+            head: head("p5", "5", SheetKind::Paper, Anchor::Table { table: "doors".into(), cells: "B2:C4".into() }),
+            items: vec![],
+        },
+        Sheet { head: head("p6", "6", SheetKind::Paper, Anchor::PAGE), items: vec![] },
+    ];
+    Book { format: FORMAT.into(), project: "golden ✓".into(), sheets }
+}
+
+#[test]
+fn a_book_writes_its_pinned_bytes_and_reads_back_equal() {
+    let b = book();
+    let text = b.to_json();
+    golden("book.json", &text);
+    let back = Book::from_json(&text).unwrap();
+    assert_eq!(back, b);
+    assert_eq!(back.to_json(), text);
+}
+
+#[test]
+fn the_chrome_writes_its_pinned_bytes() {
+    let mut b = Bridge::new(Config { project: "p".into(), seed: 3, epoch_ms: 0.0 });
+    for c in [
+        r#"{"do":"resize","width":800,"height":600}"#,
+        r#"{"do":"pick","tool":"rule"}"#,
+        r#"{"do":"pick","tool":"marker"}"#,
+        r##"{"do":"style","colour":"#a84a2c","dash":"dashed"}"##,
+        r#"{"do":"new_sheet","kind":"trace","name":"Over \"it\""}"#,
+        r#"{"do":"scale","sheet":"sheet-3-1","n":50}"#,
+        r#"{"do":"sheet_state","sheet":"sheet-3-1","locked":true}"#,
+        r#"{"do":"text","text":"refused: the sheet is locked"}"#,
+    ] {
+        let bytes = c.as_bytes();
+        b.reserve(bytes.len())[..bytes.len()].copy_from_slice(bytes);
+        b.command(bytes.len());
+    }
+    let len = b.chrome() as usize;
+    golden("chrome.json", std::str::from_utf8(&b.buffer()[..len]).unwrap());
+}
