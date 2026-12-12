@@ -5,47 +5,73 @@
 
 use crate::json::{self, Error, FromJson, Out, ToJson, Value, names};
 
-/// A drawing medium. Its look (colour, grain, blend) belongs to the client; its geometry to [`crate::outline`].
+/// A drawing medium: how input becomes a line, and the ink it draws in unless the pen is given a colour. Its numbers
+/// are one record each in [`crate::media`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Medium {
-    /// HB pencil: pressure sets width, tilt widens it. Thinking.
+    /// Graphite pencil: pressure sets width, tilt widens it. Thinking.
     #[default]
-    Graphite,
-    /// Constant width. Clean notes, hand dimensions.
-    Fineliner,
+    Pencil,
+    /// Ballpoint: thin, slight pressure. Notes to the team.
+    Pen,
+    /// Technical pen: constant width. Clean notes, hand dimensions.
+    TechnicalPen,
     /// Pressure and speed set width, sharp taper. Emphasis.
     Brush,
-    /// Pencil in ochre: a proposal.
-    Ochre,
-    /// Thin, slight pressure. Notes to the team.
-    BluePen,
-    /// Pencil in clay red: corrections.
-    RedPencil,
+    /// A pencil in a colour: proposals in ochre, corrections in red.
+    ColourPencil,
     /// Broad and translucent. Zones.
     Marker,
 }
 
 impl Medium {
-    pub const ALL: [Medium; 7] = [
-        Medium::Graphite,
-        Medium::Fineliner,
-        Medium::Brush,
-        Medium::Ochre,
-        Medium::BluePen,
-        Medium::RedPencil,
-        Medium::Marker,
-    ];
+    pub const ALL: [Medium; 6] =
+        [Medium::Pencil, Medium::Pen, Medium::TechnicalPen, Medium::Brush, Medium::ColourPencil, Medium::Marker];
 }
 
 names!(Medium {
-    Graphite: "graphite",
-    Fineliner: "fineliner",
+    Pencil: "pencil",
+    Pen: "pen",
+    TechnicalPen: "technical_pen",
     Brush: "brush",
-    Ochre: "ochre",
-    BluePen: "blue_pen",
-    RedPencil: "red_pencil",
+    ColourPencil: "colour_pencil",
     Marker: "marker",
 });
+
+/// A medium as books before 2026-12-12 named it, some of which were a colour of another medium.
+const FORMER: [(&str, Medium, Option<Colour>); 5] = [
+    ("graphite", Medium::Pencil, None),
+    ("fineliner", Medium::TechnicalPen, None),
+    ("blue_pen", Medium::Pen, None),
+    ("ochre", Medium::ColourPencil, Some(Colour(0x8f_661a))),
+    ("red_pencil", Medium::ColourPencil, None),
+];
+
+/// A medium as a book names it, with the colour a former name implied. Read through this, a book written before the
+/// media were renamed draws exactly as it did; it is written back under the current names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StoredMedium(pub Medium, pub Option<Colour>);
+
+impl StoredMedium {
+    /// The medium and the colour to draw in: the item's own colour wins over one its former name implied.
+    pub fn with(self, colour: Option<Colour>) -> (Medium, Option<Colour>) {
+        (self.0, colour.or(self.1))
+    }
+}
+
+impl FromJson for StoredMedium {
+    fn read(v: &Value) -> Result<Self, Error> {
+        if let Ok(m) = Medium::read(v) {
+            return Ok(StoredMedium(m, None));
+        }
+        let name = String::read(v)?;
+        FORMER
+            .iter()
+            .find(|(n, ..)| *n == name)
+            .map(|&(_, m, c)| StoredMedium(m, c))
+            .ok_or_else(|| Error::new("not a medium"))
+    }
+}
 
 /// One of three nib sizes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -144,12 +170,8 @@ impl ToJson for Pen {
 impl FromJson for Pen {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = json::Fields::of(v)?;
-        Ok(Self {
-            medium: f.req("medium")?,
-            size: f.req("size")?,
-            dash: f.or("dash", Dash::Solid)?,
-            colour: f.opt("colour")?,
-        })
+        let (medium, colour) = f.req::<StoredMedium>("medium")?.with(f.opt("colour")?);
+        Ok(Self { medium, size: f.req("size")?, dash: f.or("dash", Dash::Solid)?, colour })
     }
 }
 
@@ -166,5 +188,22 @@ mod tests {
         assert_eq!(json::to_string(&Colour(0x00_0a0b)), "\"#000a0b\"");
         assert_eq!(json::from_str::<Colour>("\"#2b4c8c\""), Ok(Colour(0x2b_4c8c)));
         assert!(json::from_str::<Colour>("\"blue\"").is_err());
+    }
+
+    #[test]
+    fn former_media_names_read_as_the_medium_and_colour_they_drew() {
+        let pen = |s: &str| json::from_str::<Pen>(s).unwrap();
+        let was = |m: &str| pen(&format!(r#"{{"medium":"{m}","size":"fine"}}"#));
+        assert_eq!(was("graphite").medium, Medium::Pencil);
+        assert_eq!((was("blue_pen").medium, was("blue_pen").colour), (Medium::Pen, None));
+        assert_eq!((was("red_pencil").medium, was("red_pencil").colour), (Medium::ColourPencil, None));
+        assert_eq!((was("ochre").medium, was("ochre").colour), (Medium::ColourPencil, Some(Colour(0x8f_661a))));
+        let own = pen(r##"{"medium":"ochre","size":"fine","colour":"#32a852"}"##);
+        assert_eq!(own.colour, Some(Colour(0x32_a852)), "a colour of its own wins");
+        assert_eq!(
+            json::to_string(&was("fineliner")),
+            r#"{"medium":"technical_pen","size":"fine","dash":"solid","colour":null}"#
+        );
+        assert!(json::from_str::<Pen>(r#"{"medium":"crayon","size":"fine"}"#).is_err());
     }
 }

@@ -37,6 +37,7 @@ pub mod ground;
 pub mod hit;
 pub mod instrument;
 pub mod json;
+pub mod media;
 pub mod model;
 pub mod order;
 pub mod outline;

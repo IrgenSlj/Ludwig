@@ -9,6 +9,7 @@
 //! same line from the same hand. The time constants give at 60 Hz the per-sample smoothing the pad was tuned with.
 
 use crate::V2;
+use crate::media::{self, Spec};
 use crate::model::{Line, Medium, Pressure, Sample, Size, Stroke};
 use crate::v2::Within;
 
@@ -28,53 +29,6 @@ const SPEED_MS: f64 = 50.0;
 /// cos and sin of π/8: caps are drawn in eight steps of 22.5° without trigonometry.
 const COS_STEP: f64 = 0.923_879_532_511_286_7;
 const SIN_STEP: f64 = 0.382_683_432_365_089_8;
-
-/// How a medium turns input into width. Widths are screen pixels at size [`Size::Medium`].
-#[derive(Clone, Copy, Debug)]
-pub struct Spec {
-    pub width: f64,
-    /// Time constant of the centreline's smoothing, ms (0 = none): a steady stroke trails the pen by this long.
-    pub smooth_ms: f64,
-    /// Width factor at zero pressure and the added factor at full pressure: `lo + span · p^power`.
-    pub lo: f64,
-    pub span: f64,
-    pub power: f64,
-    /// Tilting the pen past 25° widens the line (pencils).
-    pub tilt_widens: bool,
-    /// Fast strokes thin the line (brush).
-    pub speed_thins: bool,
-}
-
-impl Spec {
-    pub fn of(m: Medium) -> Spec {
-        let pencil =
-            Spec { width: 3.0, smooth_ms: 5.6, lo: 0.3, span: 0.9, power: 1.0, tilt_widens: true, speed_thins: false };
-        match m {
-            Medium::Graphite => pencil,
-            Medium::Ochre | Medium::RedPencil => Spec { width: 2.8, ..pencil },
-            Medium::Fineliner => {
-                Spec { width: 1.5, smooth_ms: 16.7, lo: 0.85, span: 0.3, tilt_widens: false, ..pencil }
-            }
-            Medium::Brush => Spec {
-                width: 11.0,
-                smooth_ms: 25.0,
-                lo: 0.05,
-                span: 1.15,
-                power: 1.6,
-                tilt_widens: false,
-                speed_thins: true,
-            },
-            Medium::BluePen => Spec { width: 1.6, smooth_ms: 13.6, lo: 0.6, span: 0.6, tilt_widens: false, ..pencil },
-            Medium::Marker => Spec { width: 20.0, smooth_ms: 16.7, lo: 0.92, span: 0.08, tilt_widens: false, ..pencil },
-        }
-    }
-
-    fn factor(&self, p: f64) -> f64 {
-        // p^power for the brush's 1.6 without powf: interpolate between p and p² (exact at 0, 1 and power 1 or 2).
-        let curved = if self.power == 1.0 { p } else { p + (p * p - p) * (self.power - 1.0) };
-        self.lo + self.span * curved
-    }
-}
 
 /// The share a first-order low-pass with time constant `tau` moves toward a sample `dt` after the last (both ms).
 /// This is the backward-Euler step, so a steady ramp trails by exactly `tau` at any sample rate.
@@ -113,7 +67,7 @@ pub struct Tracer {
 impl Tracer {
     pub fn new(medium: Medium, size: Size, pressure: Pressure, scale: f64) -> Self {
         Self {
-            spec: Spec::of(medium),
+            spec: media::of(medium).spec,
             size: size.factor(),
             scale,
             device: pressure == Pressure::Device,
@@ -214,7 +168,7 @@ pub fn trace(medium: Medium, size: Size, stroke: &Stroke) -> Vec<Node> {
 /// The centreline of a straight line item: its vertices (the first again at the end when closed), each at the
 /// medium's width at half pressure, before its item's placement.
 pub fn line_nodes(medium: Medium, size: Size, line: &Line) -> Vec<Node> {
-    let spec = Spec::of(medium);
+    let spec = media::of(medium).spec;
     let r = (spec.width * size.factor() * spec.factor(0.5) / 2.0).max(MIN_RADIUS_PX) * line.scale;
     let close = line.closed.then(|| line.vertices.first()).flatten();
     line.vertices.iter().chain(close).map(|&at| Node { at, r }).collect()
@@ -282,8 +236,8 @@ mod tests {
 
     #[test]
     fn straight_pen_line_is_a_capsule() {
-        let nodes = trace(Medium::Fineliner, Size::Medium, &line(30, Pressure::Device));
-        let r = Spec::of(Medium::Fineliner).factor(0.5) * 1.5 / 2.0;
+        let nodes = trace(Medium::TechnicalPen, Size::Medium, &line(30, Pressure::Device));
+        let r = media::of(Medium::TechnicalPen).spec.factor(0.5) * 1.5 / 2.0;
         assert!(nodes.iter().all(|k| (k.r - r).abs() < 1e-12));
         let (a, b) = (nodes[0].at, nodes[nodes.len() - 1].at);
         for p in outline(&nodes) {
@@ -295,7 +249,7 @@ mod tests {
     #[test]
     fn line_reaches_the_pen_and_tapers_without_pressure() {
         let s = line(30, Pressure::Simulated);
-        let nodes = trace(Medium::Graphite, Size::Medium, &s);
+        let nodes = trace(Medium::Pencil, Size::Medium, &s);
         assert_eq!(nodes.last().unwrap().at, s.samples.last().unwrap().at);
         let mid = nodes[nodes.len() / 2].r;
         assert!(nodes[0].r < mid / 2.0 && nodes.last().unwrap().r < mid / 2.0);

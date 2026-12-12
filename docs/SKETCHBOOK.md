@@ -14,7 +14,7 @@ Each layer uses only the layers above it in this table.
 
 | Layer | Modules | Owns | Shape |
 |---|---|---|---|
-| Values | `v2`, `angle`, `frame`, `view`, `pen`, `paper`, `scale` | Points, directions without trig (literal degree table, own arctangent, 15° steps); sheet frames, viewport and home; pen medium, size, dash and colour; paper stocks and formats; drawing scales, zoom steps, scale bar, lengths | Value types, pure functions |
+| Values | `v2`, `angle`, `frame`, `view`, `pen`, `media`, `paper`, `scale` | Points, directions without trig (literal degree table, own arctangent, 15° steps); sheet frames, viewport and home; pen medium, size, dash and colour; one record per medium (width curve, smoothing, ink, opacity); paper stocks and formats; drawing scales, zoom steps, scale bar, lengths | Value types, pure functions |
 | Model | `model`, `order`, `format`, `record` | Book, sheets (paper, edge, veil, hidden, locked), items (strokes, lines, fills, notes), merge stamps, `ludwig.sketch/1` | Plain data, the only thing stored; tagged choices are read as flat records |
 | Derive | `outline`, `fill`, `hit`, `dash`, `paint`, `ground` | Outlines, hatch marks, hit and lasso tests, dash pieces, ink colours; each sheet's ground (tone, tooth, sheen, shadow, outline, tape) | Pure functions of model data, cached by item id and version |
 | Change | `edit` | Commit, undo and redo as new edits, merge | Command: every change is an `Edit` |

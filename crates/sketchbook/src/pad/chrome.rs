@@ -4,6 +4,7 @@ use super::paper::{cut_of, size_name};
 use super::{Pad, Prefs};
 use crate::ground;
 use crate::json::{Out, ToJson};
+use crate::media;
 use crate::model::{Anchor, Edge, SheetHead, SheetKind, Sticky};
 use crate::paint::{self, PALETTE, Part, Rgba};
 use crate::paper::{FORMATS, Stock};
@@ -281,7 +282,7 @@ impl Pad {
             controls: self.entry.kind.controls(),
             ink: Colour(ink.0 >> 8).to_string(),
             ink_shown: Colour(shown.0 >> 8).to_string(),
-            own: Colour(paint::ink(self.style.pen.medium).0 >> 8).to_string(),
+            own: media::of(self.style.pen.medium).ink.to_string(),
             palette: PALETTE.iter().map(|&(name, c)| Swatch { name, colour: c.to_string() }).collect(),
             papers: Sticky::ALL.iter().map(|&id| Paper { id, colour: paint::sticky(id).to_string() }).collect(),
             status: self.status.clone(),

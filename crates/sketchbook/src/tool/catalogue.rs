@@ -1,7 +1,8 @@
 //! The tool catalogue: every tool the pad offers, its group, and how to make it.
 //!
 //! The catalogue is data plus one factory ([`Entry::make`]); nothing else switches on tool ids. A preset is an
-//! entry with a medium or a pattern: picking "pencil" is the freehand tool with graphite, "wash" the fill tool
+//! entry with a medium (and maybe a colour) or a pattern: picking "pencil" is the freehand tool with the pencil,
+//! "ochre" the colour pencil in ochre, "wash" the fill tool
 //! laying a solid tint. Group buttons show the group's last used entry; positions inside a group never change with
 //! use. Each kind names the style controls it reads ([`Kind::controls`]), and the client shows only those. A
 //! drafting instrument's entry is not a tool: picking it lays the instrument on the desk or puts it away, and the
@@ -11,7 +12,7 @@ use super::{Compass, Eraser, Filler, Freehand, Hand, Measure, Polyline, Select, 
 use crate::fill::Pattern;
 use crate::instrument;
 use crate::json::names;
-use crate::pen::Medium;
+use crate::pen::{Colour, Medium};
 
 /// The group buttons, in the order they are shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -122,16 +123,18 @@ pub struct Entry {
     pub kind: Kind,
     /// The medium picking this entry sets; `None` keeps the current one.
     pub medium: Option<Medium>,
+    /// The colour a medium preset sets; `None` is the medium's own.
+    pub colour: Option<Colour>,
     /// The pattern picking this entry sets; `None` keeps the current one.
     pub pattern: Option<Pattern>,
 }
 
 impl Entry {
-    /// The style after picking this entry: a medium preset brings its own colour, a pattern preset its pattern.
+    /// The style after picking this entry: a medium preset brings its colour, a pattern preset its pattern.
     pub fn preset(&self, mut style: Style) -> Style {
         if let Some(m) = self.medium {
             style.pen.medium = m;
-            style.pen.colour = None;
+            style.pen.colour = self.colour;
         }
         if let Some(p) = self.pattern {
             style.pattern = p;
@@ -166,11 +169,15 @@ impl Entry {
 }
 
 const fn tool(id: &'static str, group: Group, name: &'static str, kind: Kind) -> Entry {
-    Entry { id, group, name, kind, medium: None, pattern: None }
+    Entry { id, group, name, kind, medium: None, colour: None, pattern: None }
 }
 
 const fn medium(id: &'static str, name: &'static str, m: Medium) -> Entry {
-    Entry { id, group: Group::Draw, name, kind: Kind::Freehand, medium: Some(m), pattern: None }
+    Entry { id, group: Group::Draw, name, kind: Kind::Freehand, medium: Some(m), colour: None, pattern: None }
+}
+
+const fn tinted(id: &'static str, name: &'static str, m: Medium, c: Colour) -> Entry {
+    Entry { colour: Some(c), ..medium(id, name, m) }
 }
 
 const fn lay(id: &'static str, name: &'static str, k: instrument::Kind) -> Entry {
@@ -178,7 +185,7 @@ const fn lay(id: &'static str, name: &'static str, k: instrument::Kind) -> Entry
 }
 
 const fn pattern(id: &'static str, name: &'static str, p: Pattern) -> Entry {
-    Entry { id, group: Group::Fill, name, kind: Kind::Fill, medium: None, pattern: Some(p) }
+    Entry { id, group: Group::Fill, name, kind: Kind::Fill, medium: None, colour: None, pattern: Some(p) }
 }
 
 /// Every entry, grouped, in display order.
@@ -187,13 +194,13 @@ pub static ENTRIES: [Entry; 26] = [
     tool("hand", Group::Sketch, "Hand", Kind::Hand),
     tool("free", Group::Sketch, "Free line", Kind::Freehand),
     tool("polyline", Group::Sketch, "Polyline", Kind::Polyline),
-    medium("pencil", "Pencil", Medium::Graphite),
-    medium("pen", "Pen", Medium::BluePen),
-    medium("ink", "Technical pen", Medium::Fineliner),
+    medium("pencil", "Pencil", Medium::Pencil),
+    medium("pen", "Pen", Medium::Pen),
+    medium("ink", "Technical pen", Medium::TechnicalPen),
     medium("brush", "Brush", Medium::Brush),
     tool("eraser", Group::Draw, "Eraser", Kind::Eraser),
-    medium("red", "Red pencil", Medium::RedPencil),
-    medium("ochre", "Ochre pencil", Medium::Ochre),
+    medium("red", "Red pencil", Medium::ColourPencil),
+    tinted("ochre", "Ochre pencil", Medium::ColourPencil, Colour(0x8f_661a)),
     medium("marker", "Marker", Medium::Marker),
     lay("rule", "Scale rule", instrument::Kind::Rule),
     lay("square45", "45° set square", instrument::Kind::Square45),

@@ -279,6 +279,28 @@ criteria live here; machine-specific measurements stay in the ignored
 - **Would reverse:** WebGL2 missing or unstable on a device the pad must
   support, or the pan check failing there.
 
+### Media are a table; a colour is not a medium (2026-12-12)
+
+- **Decision:** six media (pencil, pen, technical pen, brush, colour pencil,
+  marker), each one record in `media`: the width curve and smoothing, the
+  ink when the pen has no colour, the opacity. Tracing and painting read the
+  record and never branch on the medium. Blue pen, ochre and red pencil were
+  colours of a medium, so they became the pen (blue by default) and the
+  colour pencil (clay red by default; ochre is a preset with a colour).
+  `ludwig.sketch/1` keeps its name: a reader takes the former names
+  (`graphite`, `fineliner`, `blue_pen`, `ochre`, `red_pencil`) as the medium
+  and colour they drew, and a book is written back under the current names.
+- **Why:** a medium is how a line answers the hand; a colour is a choice on
+  any medium. Two media that differ only in ink double every table the
+  renderer will need per medium (shader, grain depth). The outline bits are
+  unchanged for every former medium, and a book from before reads as the
+  same book (pinned in `tests/golden/book-before-media.json`).
+- **Rejected:** a format version bump: the change is a rename that a reader
+  absorbs, and an old reader fails loudly on a new name rather than drawing
+  the wrong line.
+- **Would reverse:** a medium whose look depends on its colour (a reason to
+  key a record by both).
+
 ### Interaction: grouped tools show the last used; taps are a recognizer (2026-12-12)
 
 - **Decision (all of Ludwig, not only the pad):** a group of related tools

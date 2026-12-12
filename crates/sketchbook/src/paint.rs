@@ -2,31 +2,19 @@
 //! colour.
 //!
 //! Geometry is in sheet units with the item's placement applied, so a painter needs only the view transform. The
-//! colour of each medium lives here, once, so every client paints the same ink.
+//! colour of every mark is worked out here, once, so every client paints the same ink.
 
 use crate::V2;
 use crate::dash::{self, Piece};
 use crate::fill::{self, Mark};
+use crate::media;
 use crate::model::{Body, Fill, Item, Note, Place, Sticky};
 use crate::outline::{self, Node};
-use crate::pen::{Colour, Medium, Pen, Size};
+use crate::pen::{Colour, Pen, Size};
 
 /// A colour as `0xRRGGBBAA`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rgba(pub u32);
-
-/// The ink colour of a medium. Translucent media overlap darker, as on paper.
-pub fn ink(m: Medium) -> Rgba {
-    Rgba(match m {
-        Medium::Graphite => 0x4f53_58e6,
-        Medium::Fineliner => 0x1819_1dff,
-        Medium::Brush => 0x1819_1df2,
-        Medium::Ochre => 0x8f66_1ae6,
-        Medium::BluePen => 0x2b4c_8cff,
-        Medium::RedPencil => 0xa84a_2ce6,
-        Medium::Marker => 0x6669_6f59,
-    })
-}
 
 /// The colours a pen offers besides its medium's own, by name: ink and graphite, then bright hues held a little
 /// short of full colour so they sit on paper.
@@ -57,11 +45,8 @@ pub const SELECT: Rgba = Rgba(0x3266_c4ff);
 
 /// What a pen draws in: its colour if it has one, else its medium's; always with the medium's opacity.
 pub fn colour(pen: Pen) -> Rgba {
-    let base = ink(pen.medium);
-    match pen.colour {
-        Some(c) => Rgba((c.0 & 0xff_ffff) << 8 | (base.0 & 0xff)),
-        None => base,
-    }
+    let m = media::of(pen.medium);
+    Rgba((pen.colour.unwrap_or(m.ink).0 & 0xff_ffff) << 8 | m.alpha as u32)
 }
 
 /// The tint under a hatch, so a fill reads as a region before its lines do.
@@ -201,12 +186,13 @@ pub fn fill(f: &Fill, pen: Pen, place: &dyn Fn(V2) -> V2, k: f64) -> Vec<Part> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pen::Medium;
 
     #[test]
-    fn every_medium_has_a_visible_ink() {
-        for m in Medium::ALL {
-            assert!(ink(m).0 & 0xff >= 0x40, "{m:?}");
-            assert!(tint(ink(m)).0 & 0xff < ink(m).0 & 0xff);
+    fn a_fill_tint_is_lighter_than_its_ink() {
+        for medium in Medium::ALL {
+            let ink = colour(Pen { medium, ..Pen::default() });
+            assert!(tint(ink).0 & 0xff < ink.0 & 0xff, "{medium:?}");
         }
     }
 
@@ -214,7 +200,7 @@ mod tests {
     fn a_colour_keeps_the_medium_opacity() {
         let pen = Pen { medium: Medium::Marker, colour: Some(Colour(0xa8_4a2c)), ..Pen::default() };
         assert_eq!(colour(pen), Rgba(0xa84a_2c59));
-        assert_eq!(colour(Pen { colour: None, ..pen }), ink(Medium::Marker));
+        assert_eq!(colour(Pen { colour: None, ..pen }), Rgba(0x6669_6f59), "the marker's own grey");
     }
 
     #[test]

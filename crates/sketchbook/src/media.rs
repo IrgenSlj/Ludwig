@@ -1,0 +1,101 @@
+//! The media as data: one record per [`Medium`] with everything that differs between them, so a new medium is a row
+//! here and a name in [`crate::pen`], never a branch in the code that traces or paints.
+
+use crate::pen::{Colour, Medium};
+
+/// What a medium is: how it answers the hand and the ink it draws in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Media {
+    pub medium: Medium,
+    pub spec: Spec,
+    /// The ink when the pen is given no colour.
+    pub ink: Colour,
+    /// Opacity of a mark, 0–255. Translucent media overlap darker, as on paper.
+    pub alpha: u8,
+}
+
+/// How a medium turns input into width. Widths are screen pixels at size [`crate::pen::Size::Medium`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spec {
+    pub width: f64,
+    /// Time constant of the centreline's smoothing, ms (0 = none): a steady stroke trails the pen by this long.
+    pub smooth_ms: f64,
+    /// Width factor at zero pressure and the added factor at full pressure: `lo + span · p^power`.
+    pub lo: f64,
+    pub span: f64,
+    pub power: f64,
+    /// Tilting the pen past 25° widens the line (pencils).
+    pub tilt_widens: bool,
+    /// Fast strokes thin the line (brush).
+    pub speed_thins: bool,
+}
+
+impl Spec {
+    /// The width factor at pressure `p` in 0..=1.
+    pub fn factor(&self, p: f64) -> f64 {
+        // p^power for the brush's 1.6 without powf: interpolate between p and p² (exact at 0, 1 and power 1 or 2).
+        let curved = if self.power == 1.0 { p } else { p + (p * p - p) * (self.power - 1.0) };
+        self.lo + self.span * curved
+    }
+}
+
+/// The record of a medium.
+pub fn of(m: Medium) -> &'static Media {
+    &TABLE[m as usize]
+}
+
+const PENCIL: Spec =
+    Spec { width: 3.0, smooth_ms: 5.6, lo: 0.3, span: 0.9, power: 1.0, tilt_widens: true, speed_thins: false };
+const STEADY: Spec = Spec { tilt_widens: false, ..PENCIL };
+
+/// In the order of [`Medium::ALL`].
+const TABLE: [Media; 6] = [
+    Media { medium: Medium::Pencil, spec: PENCIL, ink: Colour(0x4f_5358), alpha: 0xe6 },
+    Media {
+        medium: Medium::Pen,
+        spec: Spec { width: 1.6, smooth_ms: 13.6, lo: 0.6, span: 0.6, ..STEADY },
+        ink: Colour(0x2b_4c8c),
+        alpha: 0xff,
+    },
+    Media {
+        medium: Medium::TechnicalPen,
+        spec: Spec { width: 1.5, smooth_ms: 16.7, lo: 0.85, span: 0.3, ..STEADY },
+        ink: Colour(0x18_191d),
+        alpha: 0xff,
+    },
+    Media {
+        medium: Medium::Brush,
+        spec: Spec { width: 11.0, smooth_ms: 25.0, lo: 0.05, span: 1.15, power: 1.6, speed_thins: true, ..STEADY },
+        ink: Colour(0x18_191d),
+        alpha: 0xf2,
+    },
+    Media { medium: Medium::ColourPencil, spec: Spec { width: 2.8, ..PENCIL }, ink: Colour(0xa8_4a2c), alpha: 0xe6 },
+    Media {
+        medium: Medium::Marker,
+        spec: Spec { width: 20.0, smooth_ms: 16.7, lo: 0.92, span: 0.08, ..STEADY },
+        ink: Colour(0x66_696f),
+        alpha: 0x59,
+    },
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_medium_has_its_own_row() {
+        assert_eq!(TABLE.len(), Medium::ALL.len());
+        for m in Medium::ALL {
+            assert_eq!(of(m).medium, m);
+        }
+    }
+
+    #[test]
+    fn every_medium_draws_a_visible_line() {
+        for m in Medium::ALL {
+            let r = of(m);
+            assert!(r.alpha >= 0x40, "{m:?}");
+            assert!(r.spec.width > 0.0 && r.spec.factor(0.0) > 0.0 && r.spec.factor(1.0) >= r.spec.factor(0.0));
+        }
+    }
+}

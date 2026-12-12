@@ -14,6 +14,8 @@ use ludwig_sketchbook::view::Home;
 use ludwig_sketchbook::wire::Bridge;
 
 const BOOK: &str = include_str!("golden/book.json");
+/// The same book as written before the media were renamed (2026-12-12): never rewritten.
+const BOOK_BEFORE_MEDIA: &str = include_str!("golden/book-before-media.json");
 const CHROME: &str = include_str!("golden/chrome.json");
 
 fn golden(name: &str, want: &str, text: &str) {
@@ -38,7 +40,7 @@ fn meta(id: &str, order: &str) -> Meta {
 fn item(id: &str, order: &str, body: Body) -> Item {
     Item {
         meta: meta(id, order),
-        medium: Medium::Graphite,
+        medium: Medium::Pencil,
         size: Size::Medium,
         dash: Dash::Solid,
         colour: None,
@@ -151,7 +153,7 @@ fn book() -> Book {
         ),
     ];
     let styled = &mut items[6];
-    styled.medium = Medium::BluePen;
+    styled.medium = Medium::Pen;
     styled.size = Size::Bold;
     styled.dash = Dash::DashDot;
     styled.colour = Some(Colour(0x2b_4c8c));
@@ -212,6 +214,14 @@ fn a_book_writes_its_pinned_bytes_and_reads_back_equal() {
     let back = Book::from_json(&text).unwrap();
     assert_eq!(back, b);
     assert_eq!(back.to_json(), text);
+}
+
+#[test]
+fn a_book_from_before_the_media_were_renamed_reads_as_the_same_book() {
+    assert_ne!(BOOK_BEFORE_MEDIA, BOOK);
+    let old = Book::from_json(BOOK_BEFORE_MEDIA).unwrap();
+    assert_eq!(old, book());
+    assert_eq!(old.to_json(), BOOK, "written back under the current names");
 }
 
 #[test]

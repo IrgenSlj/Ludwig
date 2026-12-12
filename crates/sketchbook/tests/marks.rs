@@ -36,7 +36,7 @@ fn add(id: &str, size: Size, body: Body) -> Edit {
     Edit::Add {
         sheet: sheet(),
         id: ItemId(id.into()),
-        pen: Pen { medium: Medium::Fineliner, size, ..Pen::default() },
+        pen: Pen { medium: Medium::TechnicalPen, size, ..Pen::default() },
         body,
     }
 }

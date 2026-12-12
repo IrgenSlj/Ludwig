@@ -8,6 +8,7 @@ use crate::model::{
     Anchor, Body, Book, DEFAULT_VEIL, Dash, Edge, Fill, Guide, Item, Line, Meta, Note, Place, Rect, Sample, Sheet,
     SheetHead, Size, Stroke,
 };
+use crate::pen::StoredMedium;
 use crate::view::Home;
 
 impl ToJson for Book {
@@ -220,12 +221,13 @@ impl ToJson for Item {
 impl FromJson for Item {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
+        let (medium, colour) = f.req::<StoredMedium>("medium")?.with(f.opt("colour")?);
         Ok(Self {
             meta: f.req("meta")?,
-            medium: f.req("medium")?,
+            medium,
             size: f.or("size", Size::default())?,
             dash: f.or("dash", Dash::Solid)?,
-            colour: f.opt("colour")?,
+            colour,
             place: f.or("place", Place::IDENTITY)?,
             body: f.req("body")?,
         })
