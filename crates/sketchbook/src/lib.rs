@@ -6,9 +6,10 @@
 //!   (stocks and formats), [`scale`] (drawing scales, the scale bar, lengths), [`json`] (the text form every
 //!   type reads and writes).
 //! - Model: [`model`] (book, sheets, items, merge state), [`order`] (order keys), [`format`] (`ludwig.sketch/1`).
-//! - Derive: [`outline`] (centrelines and ink outlines), [`hatch`] (hatch marks), [`hit`] (eraser tests, windows and loops),
-//!   [`dash`] (broken lines), [`paint`] (what a painter draws, with colours), [`ground`] (each sheet's paper),
-//!   [`grain`] (the paper's surface), [`cache`] (all of it per item state).
+//! - Derive: [`outline`] (centrelines and ink outlines), [`hatch`] (hatch marks), [`hit`] (eraser tests, windows and
+//!   loops), [`dash`] (broken lines), [`dimension`] (a dimension's marks and number), [`paint`] (what a painter
+//!   draws, with colours), [`ground`] (each sheet's paper), [`grain`] (the paper's surface), [`cache`] (all of it per
+//!   item state).
 //! - Change: [`edit`], the only way to change a book; undo and redo are new edits; [`edit::merge`] joins copies.
 //! - Recognize: [`taps`] (multi-tap and the pen latch), [`gesture`] (contacts, pinch, pan) as replayable state
 //!   machines.
@@ -28,6 +29,7 @@ pub mod aid;
 pub mod cache;
 pub mod cut;
 pub mod dash;
+pub mod dimension;
 pub mod edit;
 pub mod format;
 pub mod frame;

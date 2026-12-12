@@ -1,6 +1,6 @@
-// The note field: a bare text field over the note being typed, placed and sized from the pad's view. The pad owns
-// the note; the field sends the text as it changes, with its widest line measured in em, and ends it on Escape or
-// Ctrl Enter. A tap on the sheet ends it too, through the pad.
+// The note field: a bare text field over the note or the dimension's number being typed, placed and sized from the
+// pad's view. The pad owns the text; the field sends it as it changes, with its widest line measured in em, and ends
+// it on Escape or Ctrl Enter (Enter alone for one line). A tap on the sheet ends it too, through the pad.
 
 import { NOTE_FAMILY, NOTE_LINE } from './parts.js';
 
@@ -17,7 +17,8 @@ export class Writer {
     this.m = [1, 0, 0, -1, 0, 0];
     field.addEventListener('input', () => this.typed());
     field.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
+      const enter = e.key === 'Enter' && (e.ctrlKey || e.metaKey || this.editing?.line);
+      if (e.key === 'Escape' || enter) {
         e.preventDefault();
         e.stopPropagation();
         this.send({ do: 'finish' });
@@ -45,7 +46,9 @@ export class Writer {
       if (document.activeElement === this.field) this.field.blur();
       return;
     }
-    const fresh = !was || was.at[0] !== editing.at[0] || was.at[1] !== editing.at[1] || was.em !== editing.em;
+    // A dimension's number moves to stay centred as it is typed: only a move to other text is a new field.
+    const moved = !was || was.at[0] !== editing.at[0] || was.at[1] !== editing.at[1];
+    const fresh = !was || was.em !== editing.em || (moved && editing.text !== this.field.value);
     if (fresh) this.field.value = editing.text;
     this.field.style.color = ink;
     this.field.classList.add('on');

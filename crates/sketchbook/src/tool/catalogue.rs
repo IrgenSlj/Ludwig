@@ -10,7 +10,7 @@
 //! aid, not a tool: picking it lays the instrument on the desk, and the tool in hand stays.
 
 use super::{
-    CIRCLE_PX, Compass, Erase, Eraser, Framer, Freehand, Hand, Hatcher, Matcher, Measure, Polyline, Select, Style,
+    CIRCLE_PX, Compass, Dimensioner, Erase, Eraser, Framer, Freehand, Hand, Hatcher, Matcher, Polyline, Select, Style,
     Sweep, Sweeper, Tool, Writer, em_px,
 };
 use crate::instrument;
@@ -116,7 +116,8 @@ pub enum Kind {
     Sweep(Sweep),
     Text,
     Sticky,
-    Measure,
+    /// A plain dimension: its number the length where the sheet is to scale, else typed (G4).
+    Dimension,
     Compass,
     /// The sheet's paper by hand.
     Paper,
@@ -128,7 +129,7 @@ impl Kind {
     /// The style controls this kind reads, in the order they are shown.
     pub fn controls(self) -> &'static [Control] {
         match self {
-            Kind::Select | Kind::Match | Kind::Hand | Kind::Measure | Kind::Paper | Kind::Desk(_) => &[],
+            Kind::Select | Kind::Match | Kind::Hand | Kind::Paper | Kind::Desk(_) => &[],
             Kind::Erase(Erase::Circle) => &[Control::Radius],
             Kind::Erase(_) => &[],
             Kind::Freehand | Kind::Polyline | Kind::Compass => {
@@ -140,7 +141,7 @@ impl Kind {
             Kind::Sweep(Sweep::Circle) => {
                 &[Control::Pattern, Control::Radius, Control::Size, Control::Opacity, Control::Colour, Control::Outline]
             }
-            Kind::Text => &[Control::Size, Control::Colour],
+            Kind::Text | Kind::Dimension => &[Control::Size, Control::Colour],
             Kind::Sticky => &[Control::Paper, Control::Size, Control::Colour],
         }
     }
@@ -152,7 +153,7 @@ impl Kind {
         let px = match self {
             Kind::Freehand | Kind::Polyline | Kind::Compass => media::of(style.pen.medium).nib_px() * size.factor(),
             Kind::Hatch | Kind::Sweep(Sweep::Window) => HATCH_PX * size.factor(),
-            Kind::Text | Kind::Sticky => em_px(size),
+            Kind::Text | Kind::Sticky | Kind::Dimension => em_px(size),
             Kind::Erase(Erase::Circle) | Kind::Sweep(Sweep::Circle) => {
                 return Some((Control::Radius, CIRCLE_PX * style.radius.factor()));
             }
@@ -208,7 +209,7 @@ impl Entry {
             Kind::Sweep(way) => Box::new(Sweeper::new(way)),
             Kind::Text => Box::new(Writer::new(false)),
             Kind::Sticky => Box::new(Writer::new(true)),
-            Kind::Measure => Box::new(Measure::new()),
+            Kind::Dimension => Box::new(Dimensioner::new()),
             Kind::Compass => Box::new(Compass::new()),
             Kind::Paper => Box::new(Framer::new()),
             Kind::Desk(_) => return None,
@@ -268,7 +269,7 @@ pub static ENTRIES: [Entry; 27] = [
     lay(&p::PROTRACTOR, instrument::Kind::Protractor),
     lay(&p::TEMPLATE, instrument::Kind::Template),
     tool(&p::COMPASS, Group::Tools, Kind::Compass),
-    tool(&s::MEASURE, Group::Tools, Kind::Measure),
+    tool(&s::DIMENSION, Group::Tools, Kind::Dimension),
     tool(&s::HATCH, Group::Hatch, Kind::Hatch),
     sweep("circle_hatch", "Circle hatch", Sweep::Circle),
     sweep("window_hatch", "Window hatch", Sweep::Window),

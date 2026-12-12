@@ -99,6 +99,24 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ## Accepted
 
+### Measure is a plain dimension in the pad (G4, 2026-12-12)
+
+The pad's measure became a dimension, an item that stays: a drag lays a dimension line between its two points, with
+short extension lines and slashed ends, and its number above the line, read from below or from the right whichever
+way it was drawn. The dimension is kept at once. Where the sheet is to scale its number is the length (at the scale of the page under
+a trace), shown as it is dragged; where it is not, the number is left empty and opens to be typed, which is an undo
+step of its own. A tap on a dimension opens its number again; Enter, a press elsewhere or another tool keeps it, on
+one line. The pad's length readout went with the measure (the chrome's `reading`). Its marks are in the pen
+(the ticks twice the line), its number in the pen's colour at the note size the size key gives, fixed to the paper.
+A dimension does not follow the points it measures; a later step may bind it.
+
+- **Rejected:** keeping a measure that leaves nothing beside it (the owner asked for the plain dimension, and two
+  tools that read a length would differ only in what stays); refusing the dimension where there is no scale (a
+  dimension by hand is how a sketch without a scale is given its sizes).
+- **Would reverse it:** the owner wanting a quick reading back, as its own key, beside the dimension.
+- **Size:** G4 took the pad to 164,170 B gzip, 330 B over the 160 KiB budget, after trims. The reader's own float
+  parser ("JSON floats round-trip exactly", amended) took 11.5 KB gzip off: 152,699 B.
+
 ### The protractor and the template come in sizes, set by a knob (D8, 2026-12-12)
 
 The protractor and the shape template carry a size knob, a square dish beside the round grip (on the template, at

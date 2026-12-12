@@ -156,6 +156,7 @@ impl Tool for Writer {
             em: o.note.em * o.place.scale(),
             text: o.note.text.clone(),
             paper: o.note.sticky.map(|s: Sticky| paint::sticky(s).to_string()),
+            line: false,
         });
         Status { editing, ..Status::default() }
     }

@@ -1,0 +1,165 @@
+//! Dimension (G4): a drag between two points lays a plain dimension in the pen. Where the sheet is to scale its
+//! number is the length, shown as it is dragged. It is kept at once; where the sheet is not to scale its number is
+//! left empty and opens to be typed (the client's text field, as for a note). A tap on a dimension opens its
+//! number; Enter, a press elsewhere or another tool keeps what was typed as one more step, and Escape drops it.
+
+use super::{Act, Cx, Draft, Editing, Event, Outcome, Status, Tool, em_px, under};
+use crate::dimension;
+use crate::edit::Edit;
+use crate::model::{Body, Dimension, ItemId, Place};
+use crate::paint::{self, Geom, Part, SELECT};
+use crate::pen::Pen;
+use crate::scale;
+use crate::{Point2, Vec2};
+
+/// Screen px: how far past a dimension a tap still opens it, and the shortest drag that lays one.
+const REACH_PX: f64 = 4.0;
+const LEAST_PX: f64 = 4.0;
+
+/// A number open for typing.
+#[derive(Clone, Debug)]
+struct Open {
+    id: ItemId,
+    /// As it lies on the sheet.
+    dim: Dimension,
+    pen: Pen,
+    /// The number when opened, to keep nothing when it is unchanged.
+    was: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Dimensioner {
+    from: Option<Point2>,
+    open: Option<Open>,
+}
+
+impl Dimensioner {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The dimension from `a` to `b` in the pen at this zoom; its number is the length where the sheet is to scale.
+    fn laid(a: Point2, b: Point2, cx: &Cx) -> Dimension {
+        let length = cx.active().and_then(|s| s.head.anchor.measure(a, b));
+        let k = cx.units_per_px;
+        let text = length.map(scale::length).unwrap_or_default();
+        Dimension { a, b, text, em: em_px(cx.style.pen.size) * k, scale: k }
+    }
+
+    fn drag(a: Point2, b: Point2, cx: &Cx) -> Outcome {
+        let d = Self::laid(a, b, cx);
+        Outcome::draft(Draft { parts: paint::dimension(&d, cx.style.pen, &Place::IDENTITY), hidden: Vec::new() })
+    }
+
+    /// Keeps the dimension dragged from `a` to `b`; with no length its number opens to be typed.
+    fn lay(&mut self, a: Point2, b: Point2, cx: &mut Cx) -> Outcome {
+        if a.distance(b) < LEAST_PX * cx.units_per_px {
+            return Outcome::clear();
+        }
+        let dim = Self::laid(a, b, cx);
+        let (pen, id, sheet) = (cx.style.pen, cx.ids.item(cx.book.sheet(cx.sheet)), cx.sheet.clone());
+        if dim.text.is_empty() {
+            self.open = Some(Open { id: id.clone(), dim: dim.clone(), pen, was: String::new() });
+        }
+        let edits = vec![Edit::Add { id, sheet, pen, body: Body::Dimension(dim) }];
+        Outcome { edits, ..self.draft() }
+    }
+
+    /// Opens the number of the dimension under `p`, if there is one.
+    fn open_at(&mut self, p: Point2, cx: &mut Cx) -> Outcome {
+        let ids = under(cx, p, REACH_PX * cx.units_per_px);
+        let Some(sheet) = cx.active() else { return Outcome::default() };
+        self.open = ids.iter().filter_map(|id| sheet.item(id)).find_map(|item| match &item.body {
+            Body::Dimension(d) => Some(Open {
+                id: ItemId(item.meta.id.clone()),
+                dim: d.placed(&item.place),
+                pen: item.pen(),
+                was: d.text.clone(),
+            }),
+            _ => None,
+        });
+        self.draft()
+    }
+
+    /// Keeps what was typed, trimmed.
+    fn close(&mut self, cx: &mut Cx) -> Outcome {
+        let Some(Open { id, dim, was, .. }) = self.open.take() else { return Outcome::clear() };
+        let text = dim.text.trim().to_owned();
+        let sheet = cx.sheet.clone();
+        Outcome::commit(if text == was {
+            Vec::new()
+        } else {
+            vec![Edit::Retext { sheet, id, text, extent: Vec2::ZERO }]
+        })
+    }
+
+    /// The open dimension without its number (the client's field shows it) and a frame around the number's place;
+    /// the dimension as stored is hidden meanwhile.
+    fn draft(&self) -> Outcome {
+        let Some(o) = &self.open else { return Outcome::clear() };
+        let mut parts = paint::dimension(&Dimension { text: String::new(), ..o.dim.clone() }, o.pen, &Place::IDENTITY);
+        let ring = dimension::slot(&o.dim).corners.to_vec();
+        parts.push(Part { geom: Geom::Frame(ring), colour: SELECT });
+        Outcome::draft(Draft { parts, hidden: vec![o.id.clone()] })
+    }
+}
+
+impl Tool for Dimensioner {
+    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        match *ev {
+            Event::Begin { p, .. } => {
+                self.from = Some(p.at);
+                // A press away from an open number keeps it.
+                if self.open.is_some() { self.close(cx) } else { Outcome::default() }
+            }
+            Event::Move { p } => match self.from {
+                Some(a) => Self::drag(a, p.at, cx),
+                None => Outcome::default(),
+            },
+            Event::End { p, tap } => match (self.from.take(), tap) {
+                (Some(_), Some(_)) => self.open_at(p.at, cx),
+                (Some(a), None) => self.lay(a, p.at, cx),
+                (None, _) => Outcome::default(),
+            },
+            Event::Cancel => {
+                self.from = None;
+                self.draft()
+            }
+            Event::Settled { .. } | Event::Hover { .. } => Outcome::default(),
+        }
+    }
+
+    fn finish(&mut self, cx: &mut Cx) -> Outcome {
+        self.close(cx)
+    }
+
+    fn abort(&mut self) -> Outcome {
+        *self = Self::default();
+        Outcome::clear()
+    }
+
+    fn busy(&self) -> bool {
+        self.from.is_some() || self.open.is_some()
+    }
+
+    fn latching(&self) -> bool {
+        false
+    }
+
+    fn act(&mut self, act: &Act, _cx: &mut Cx) -> Outcome {
+        let (Act::Text { text, .. }, Some(open)) = (act, &mut self.open) else { return Outcome::default() };
+        open.dim.text = text.clone();
+        self.draft()
+    }
+
+    fn status(&self) -> Status {
+        let editing = self.open.as_ref().map(|o| Editing {
+            at: dimension::slot(&o.dim).frame[0],
+            em: o.dim.em,
+            text: o.dim.text.clone(),
+            paper: None,
+            line: true,
+        });
+        Status { editing, ..Status::default() }
+    }
+}

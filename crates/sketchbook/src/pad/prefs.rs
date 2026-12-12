@@ -105,6 +105,7 @@ impl Default for Prefs {
 fn renamed(id: &str) -> &str {
     match id {
         "hand" => "pan",
+        "measure" => "dimension",
         "polyline" => "line",
         "red" | "ochre" => "pencil",
         "liner" | "wash" | "tone" | "fill" => "hatch",

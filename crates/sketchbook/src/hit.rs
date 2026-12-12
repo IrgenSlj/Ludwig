@@ -4,11 +4,11 @@
 //! Tolerances are the caller's: pass them in sheet units (screen pixels × sheet units per pixel), so a hit feels the
 //! same at every zoom.
 
-use crate::hatch;
 use crate::model::{Body, Item, Sheet};
 use crate::outline::{Node, line_nodes, trace};
 use crate::within::Within;
 use crate::{Point2, Vec2};
+use crate::{dimension, hatch};
 
 /// An axis-aligned box.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -103,7 +103,7 @@ pub enum Shape {
     Line(Vec<Node>),
     /// A fill's rings, the outer one first (even-odd).
     Area(Vec<Vec<Point2>>),
-    /// A note's box, as four corners in order.
+    /// A note's or a dimension's box, as four corners in order.
     Quad([Point2; 4]),
 }
 
@@ -119,6 +119,7 @@ impl Shape {
                 Shape::Area(hatch::rings(f).map(|r| r.iter().map(|p| place.apply(*p)).collect()).collect())
             }
             Body::Note(n) => Shape::Quad(n.corners().map(|c| place.apply(c))),
+            Body::Dimension(d) => Shape::Quad(dimension::quad(&d.placed(&place))),
         }
     }
 

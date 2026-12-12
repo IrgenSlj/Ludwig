@@ -40,8 +40,7 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 | zoom in, zoom out | ✓ | ✓ | one standard scale finer or coarser on pages |
 | line | ✓ | ✓ | straight segments in the pen's hand in the pad, exact lines and polylines in Ludwig |
 | hatch | ✓ | ✓ | never called fill (H9); the pad's own light hatch by hand, a pattern as a value on one key (H5), by tap, lasso, circle or window (H8); Ludwig's section hatch from the material catalogue |
-| measure | ✓ | ✓ | a distance at the sheet's scale |
-| dimension | ✓ | ✓ | the pad's is plain; its number stays empty without a scale (G4) |
+| dimension | planned | ✓ | the pad's is plain: a drag lays it, its number the length where the sheet is to scale and typed where it is not; a tap opens the number (G4) |
 | undo, redo | ✓ | ✓ | one gesture, one undo |
 | delete | ✓ | ✓ | |
 | save, open | ✓ | ✓ | the pad's page saves and opens the book file |
@@ -70,7 +69,7 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 - **solids:** extrude, revolve, loft, sweep, shell, union, subtract, intersect.
 - **transform:** move, copy, rotate, scale, align. The pad moves by selection.
 - **site and building:** site, setback, envelope, floors, grid, level.
-- **analysis:** area, section, check, compare.
+- **analysis:** area, measure (a reading that keeps nothing; the pad lays a dimension, G4), section, check, compare.
 - **project:** option, pad (PAD: opens Ludwig Pad over the current view to trace on it; its close key comes back).
 
 **Pad only:**

@@ -5,10 +5,11 @@
 //! colour of every mark is worked out here, once, so every client paints the same ink.
 
 use crate::dash::{self, Piece};
+use crate::dimension;
 use crate::hatch::{self, Mark};
 use crate::hit::{Take, Window};
 use crate::media;
-use crate::model::{Body, Hatch, Item, Line, Note, Place, Sticky};
+use crate::model::{Body, Dimension, Hatch, Item, Line, Note, Place, Sticky};
 use crate::outline::{self, Node};
 use crate::pen::{Colour, Dash, Outline, Pen, Size};
 use crate::{Point2, Vec2};
@@ -153,7 +154,26 @@ pub fn item(item: &Item, line: &[Node]) -> Vec<Part> {
         Body::Stroke(_) | Body::Line(_) => self::line(line, pen),
         Body::Hatch(f) => hatch(f, pen, &|p| place.apply(p), place.scale()),
         Body::Note(n) => note(n, pen, &place),
+        Body::Dimension(d) => dimension(d, pen, &place),
     }
+}
+
+/// What a dimension draws, in the pen's colour: its line and extension lines as wide as a line of the pen, its ticks
+/// twice as wide, then its number.
+pub fn dimension(d: &Dimension, pen: Pen, place: &Place) -> Vec<Part> {
+    let d = d.placed(place);
+    let c = colour(pen);
+    let w = 2.0 * outline::line_radius(pen.medium, pen.size, d.scale);
+    let (lines, ticks) = dimension::marks(&d);
+    let mut out = vec![
+        Part { geom: Geom::Lines { segs: lines.to_vec(), width: w }, colour: c },
+        Part { geom: Geom::Lines { segs: ticks.to_vec(), width: 2.0 * w }, colour: c },
+    ];
+    if !d.text.is_empty() {
+        let dimension::Slot { frame, corners } = dimension::slot(&d);
+        out.push(Part { geom: Geom::Text { frame, corners, text: d.text }, colour: Rgba(c.0 | 0xff) });
+    }
+    out
 }
 
 /// What a note draws: a sticky note's paper with a faint shadow, then its text in the pen's colour.

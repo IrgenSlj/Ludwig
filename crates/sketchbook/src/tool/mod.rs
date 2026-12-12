@@ -8,6 +8,7 @@
 
 pub mod catalogue;
 mod compass;
+mod dimensioner;
 mod eraser;
 mod framer;
 mod freehand;
@@ -15,7 +16,6 @@ mod hand;
 mod hatcher;
 mod look;
 mod matcher;
-mod measure;
 mod polyline;
 mod region;
 mod select;
@@ -23,6 +23,7 @@ mod sweeper;
 mod writer;
 
 pub use compass::Compass;
+pub use dimensioner::Dimensioner;
 pub use eraser::{CIRCLE_PX, Erase, Eraser};
 pub(crate) use eraser::{GUIDE, circle_guide};
 pub use framer::Framer;
@@ -30,7 +31,6 @@ pub use freehand::Freehand;
 pub use hand::Hand;
 pub use hatcher::Hatcher;
 pub use matcher::Matcher;
-pub use measure::Measure;
 pub use polyline::Polyline;
 pub use region::Region;
 pub use select::Select;
@@ -101,6 +101,8 @@ pub struct Editing {
     pub text: String,
     /// The paper as `"#rrggbb"`, for a sticky note.
     pub paper: Option<String>,
+    /// One line, which Enter keeps (a dimension's number).
+    pub line: bool,
 }
 
 /// What the chrome shows of the active tool's state.
@@ -111,8 +113,6 @@ pub struct Status {
     /// Which of several overlapping candidates is shown, and how many there are (Tab steps through them).
     pub choice: Option<[usize; 2]>,
     pub editing: Option<Editing>,
-    /// A measured length, as read.
-    pub reading: Option<String>,
 }
 
 /// What new marks are made with: the pen, the pattern a hatch lays, the paper a sticky note takes; and the size of
@@ -331,16 +331,17 @@ impl FromJson for Style {
 
 impl ToJson for Editing {
     fn write(&self, out: &mut Out) {
-        out.obj().field("at", &self.at).field("em", &self.em).field("text", &self.text).field("paper", &self.paper);
+        out.obj()
+            .field("at", &self.at)
+            .field("em", &self.em)
+            .field("text", &self.text)
+            .field("paper", &self.paper)
+            .field("line", &self.line);
     }
 }
 
 impl ToJson for Status {
     fn write(&self, out: &mut Out) {
-        out.obj()
-            .field("selected", &self.selected)
-            .field("choice", &self.choice)
-            .field("editing", &self.editing)
-            .field("reading", &self.reading);
+        out.obj().field("selected", &self.selected).field("choice", &self.choice).field("editing", &self.editing);
     }
 }

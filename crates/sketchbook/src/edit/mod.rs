@@ -111,7 +111,7 @@ pub enum Edit {
         id: ItemId,
         pattern: Pattern,
     },
-    /// Change a note's text and the box it takes.
+    /// Change a note's text and the box it takes, or a dimension's number (`extent` is a note's alone).
     Retext {
         sheet: SheetId,
         id: ItemId,

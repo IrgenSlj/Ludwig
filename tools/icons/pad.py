@@ -138,10 +138,10 @@ DRAWN = {
         f'<path d="M7.5 9h9M7.5 13h5"{ACT}/>',
         OCHRE,
     ),
-    # Measure: a dimension line with its slashed ends, the figure above it.
-    "measure": (
+    # Dimension: a dimension line with its slashed ends, the figure above it.
+    "dimension": (
         '<path d="M3 15.5h18M3 19.5V11M21 19.5V11M1.5 17.5l3-4M19.5 17.5l3-4"/>' f'<path d="M8.5 9h7"{ACT}/>',
-        BLUE,
+        OCHRE,
     ),
     # The drafting instruments. The edge a line is drawn along is the acting part.
     "rule": (
@@ -259,7 +259,7 @@ SHARED = {
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
 TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker"]
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
-TOOLS += ["measure"]
+TOOLS += ["dimension"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "compass"]
 
 

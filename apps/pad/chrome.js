@@ -149,11 +149,10 @@ export class Chrome {
     el.style.left = `${railEdge() + 14}px`;
   }
 
-  /** What the tool holds, beside its key: a latched pen, a selection, which of several candidates shows, a length. */
+  /** What the tool holds, beside its key: a latched pen, a selection, which of several candidates shows. */
   hint(s) {
     const st = s.status;
     const say = [];
-    if (st.reading) say.push(st.reading);
     if (s.latched) say.push(s.lift === 'press' ? 'Pen down · tap to lift' : 'Pen down · double tap to lift');
     if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
     if (st.choice) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);

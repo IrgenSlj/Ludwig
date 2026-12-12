@@ -1,4 +1,4 @@
-//! The sketchbook model: a book holds sheets, a sheet holds items (strokes and notes).
+//! The sketchbook model: a book holds sheets, a sheet holds items (strokes, lines, hatches, notes, dimensions).
 //!
 //! Every sheet head and item carries [`Meta`]: an id, a version bumped on each change, a random tie-break redrawn
 //! on each change, a deleted flag (a tombstone, never removed) and an order key. Two copies merge item by item
@@ -212,6 +212,29 @@ impl Note {
     }
 }
 
+/// A plain dimension (G4): the line between two points, extension lines and ticks across its ends, and its number
+/// on the reading side. The number is the length where the sheet is to scale, or typed; it may be left empty.
+/// Its drawing is derived ([`crate::dimension`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Dimension {
+    pub a: Point2,
+    pub b: Point2,
+    pub text: String,
+    /// Height of the number, sheet units.
+    pub em: f64,
+    /// Sheet units per screen pixel when it was drawn.
+    pub scale: f64,
+}
+
+impl Dimension {
+    /// The dimension where `place` puts it, so that it is drawn and read the way it lies.
+    pub fn placed(&self, place: &Place) -> Dimension {
+        let k = place.scale();
+        let (a, b) = (place.apply(self.a), place.apply(self.b));
+        Dimension { a, b, text: self.text.clone(), em: self.em * k, scale: self.scale * k }
+    }
+}
+
 /// What an item is.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Body {
@@ -219,6 +242,7 @@ pub enum Body {
     Line(Line),
     Hatch(Hatch),
     Note(Note),
+    Dimension(Dimension),
 }
 
 impl Body {

@@ -1,11 +1,11 @@
-//! Paper and scale: a sheet's stock, size and edge; the next sheet cut as the last one was; a trace measuring at
-//! the scale of the page under it; steps through the standard scales; calibration; and what a session hands the
-//! next one.
+//! Paper and scale: a sheet's stock, size and edge; the next sheet cut as the last one was; a dimension typed where
+//! there is no scale and taking its length at the scale of the page under a trace; steps through the standard
+//! scales; calibration; and what a session hands the next one.
 
 mod rig;
 
 use ludwig_sketchbook::json;
-use ludwig_sketchbook::model::Edge;
+use ludwig_sketchbook::model::{Body, Edge};
 use ludwig_sketchbook::pad::{Command, Prefs};
 use ludwig_sketchbook::paper::Stock;
 use ludwig_sketchbook::scale;
@@ -14,6 +14,13 @@ use rig::Rig;
 fn active(r: &Rig) -> ludwig_sketchbook::pad::SheetView {
     let c = r.pad.chrome();
     c.sheets.into_iter().find(|s| s.id == c.sheet).unwrap()
+}
+
+/// The numbers of the active sheet's dimensions.
+fn numbers(r: &Rig) -> Vec<String> {
+    let sheet = r.pad.book().sheet(r.pad.active_sheet()).unwrap();
+    let number = |b: &Body| if let Body::Dimension(d) = b { Some(d.text.clone()) } else { None };
+    sheet.live().filter_map(|i| number(&i.body)).collect()
 }
 
 fn refused(r: &mut Rig, json: &str) -> bool {
@@ -47,22 +54,36 @@ fn a_look_cuts_the_next_sheet_of_its_kind_the_same_way() {
 }
 
 #[test]
-fn a_trace_over_a_scaled_page_measures_at_its_scale() {
+fn a_dimension_is_typed_where_there_is_no_scale_and_takes_its_length_where_there_is() {
     let mut r = Rig::new();
-    r.cmd(r#"{"do":"pick","tool":"measure"}"#);
+    r.cmd(r#"{"do":"pick","tool":"dimension"}"#);
     r.drag((100.0, 300.0), (200.0, 300.0));
-    let notice = r.pad.chrome().notice.map(|n| n.text).unwrap_or_default();
-    assert_eq!(notice, "Sheet 1 is not to scale");
+    let typing = r.pad.chrome().status.editing.expect("with no scale the number opens to be typed");
+    assert_eq!(typing.text, "");
+    assert_eq!(numbers(&r), [""], "it is kept at once, its number empty");
+    r.cmd(r#"{"do":"text","text":"1 200\n"}"#);
+    r.settle();
+    r.click(600.0, 500.0);
+    assert_eq!(numbers(&r), ["1 200"], "a press elsewhere keeps it, on one line");
+    r.settle();
+    r.click(150.0, 300.0);
+    assert_eq!(r.pad.chrome().status.editing.map(|e| e.text).as_deref(), Some("1 200"), "a tap opens it");
+    r.cmd(r#"{"do":"text","text":"1 250"}"#);
+    r.cmd(r#"{"do":"finish"}"#);
+    assert_eq!(numbers(&r), ["1 250"]);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(numbers(&r), ["1 200"], "retyping is one step");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(numbers(&r), [""], "and typing the first number another");
     assert!(refused(&mut r, r#"{"do":"scale","sheet":"sheet-1","n":-5}"#));
 
     r.cmd(r#"{"do":"scale","sheet":"sheet-1","n":100}"#);
     r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Trace 1"}"#);
     assert_eq!(active(&r).scale, Some(100.0), "a trace lies in the frame of the page under it");
     r.drag((100.0, 300.0), (200.0, 300.0));
-    let c = r.pad.chrome();
-    let mm = 100.0 / c.px_per_unit * 100.0;
-    assert_eq!(c.status.reading.as_deref(), Some(scale::length(mm).as_str()), "the reading stays after the drag");
-    assert_eq!(r.items(), 0, "a measure leaves no mark");
+    let mm = 100.0 / r.pad.chrome().px_per_unit * 100.0;
+    assert_eq!(numbers(&r), [scale::length(mm)], "at scale it is kept at once, its number the length");
+    assert!(r.pad.chrome().status.editing.is_none());
 }
 
 #[test]

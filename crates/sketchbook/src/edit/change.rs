@@ -4,8 +4,8 @@ use super::{Change, Edit, EditError, MAX_NOTE, Stamp, State, bump, fresh};
 use crate::Point2;
 use crate::hatch;
 use crate::model::{
-    Anchor, Body, Book, DEFAULT_VEIL, Edge, Item, ItemId, MAX_VEIL, MIN_OPACITY, Place, Sheet, SheetHead, SheetId,
-    SheetKind,
+    Anchor, Body, Book, DEFAULT_VEIL, Dimension, Edge, Item, ItemId, MAX_VEIL, MIN_OPACITY, Note, Place, Sheet,
+    SheetHead, SheetId, SheetKind,
 };
 use crate::order::OrderKey;
 use crate::pen::{Pen, Size};
@@ -88,6 +88,17 @@ fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
                 return Err(EditError::Invalid("a note holds some text, at most 4000 bytes"));
             }
             Ok(())
+        }
+        Body::Dimension(d) => {
+            check_scale(d.scale)?;
+            let ok = d.a.is_finite() && d.b.is_finite() && d.a != d.b && d.em.is_finite() && d.em > 0.0;
+            if ok && d.text.len() <= MAX_NOTE {
+                Ok(())
+            } else {
+                Err(EditError::Invalid(
+                    "a dimension's points must be finite and apart, its size positive, its number at most 4000 bytes",
+                ))
+            }
         }
     }
 }
@@ -256,13 +267,13 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
         }
         Edit::Retext { sheet, id, text, extent } => {
             let item = live_item(book, &sheet, &id)?;
-            let Body::Note(mut note) = item.body.clone() else {
-                return Err(EditError::Invalid("only a note has text"));
+            let body = match item.body.clone() {
+                Body::Note(n) => Body::Note(Note { text, extent, ..n }),
+                Body::Dimension(d) => Body::Dimension(Dimension { text, ..d }),
+                _ => return Err(EditError::Invalid("only a note or a dimension has text")),
             };
-            note.text = text;
-            note.extent = extent;
-            check_body(&Body::Note(note.clone()), item.size)?;
-            item_change(sheet, item, &|i| i.body = Body::Note(note.clone()))
+            check_body(&body, item.size)?;
+            item_change(sheet, item, &|i| i.body = body.clone())
         }
     })
 }

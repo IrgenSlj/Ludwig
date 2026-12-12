@@ -28,11 +28,10 @@ pub static TEXT: C =
 /// Hatch a closed region: the pad's own light hatch by hand, Ludwig's section hatch from the material catalogue.
 pub static HATCH: C =
     C::new("hatch", "Hatch", F::Sketch, T::Draw, L::Tool).alias("H").pad(Built).ludwig(Planned).needs(Needs::WRITE);
-pub static MEASURE: C =
-    C::new("measure", "Measure", F::Check, T::Look, L::Tool).alias("ME").pad(Built).ludwig(Planned).needs(Needs::SCALE);
+/// The pad's is plain: its number is the length where the sheet is to scale, else typed (G4).
 pub static DIMENSION: C = C::new("dimension", "Dimension", F::Document, T::Draw, L::Tool)
     .alias("DIM")
-    .pad(Planned)
+    .pad(Built)
     .ludwig(Planned)
     .needs(Needs::WRITE);
 pub static MATCH: C = C::new("match", "Match properties", F::Change, T::Change, L::Tool)
@@ -79,7 +78,6 @@ pub static ROWS: &[&C] = &[
     &LINE,
     &HATCH,
     &TEXT,
-    &MEASURE,
     &DIMENSION,
     &MATCH,
     &DELETE,

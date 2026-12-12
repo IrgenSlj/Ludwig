@@ -61,6 +61,8 @@ pub static GRID: C = op("grid", "Grid", F::Building, T::Make, "GR");
 pub static LEVEL: C = op("level", "Level", F::Building, T::Make, "LV");
 
 pub static AREA: C = look("area", "Area", L::Operator, "AA");
+/// A reading that keeps nothing; the pad lays a plain dimension instead (G4).
+pub static MEASURE: C = look("measure", "Measure", L::Tool, "ME").needs(Needs::SCALE);
 pub static SECTION: C = C::new("section", "Section", F::Check, T::Look, L::Tool).alias("SEC").ludwig(Built);
 pub static CHECK: C = look("check", "Check", L::Instant, "CHK");
 pub static COMPARE: C = look("compare", "Compare", L::Operator, "CMP");
@@ -101,6 +103,7 @@ pub static ROWS: &[&C] = &[
     &GRID,
     &LEVEL,
     &AREA,
+    &MEASURE,
     &SECTION,
     &CHECK,
     &COMPARE,

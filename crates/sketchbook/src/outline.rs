@@ -165,10 +165,15 @@ pub fn trace(medium: Medium, size: Size, stroke: &Stroke) -> Vec<Node> {
     t.finish()
 }
 
+/// Half the width of a straight line in `medium` at `size`, drawn at `scale` sheet units per px.
+pub fn line_radius(medium: Medium, size: Size, scale: f64) -> f64 {
+    (media::of(medium).nib_px() * size.factor() / 2.0).max(MIN_RADIUS_PX) * scale
+}
+
 /// The centreline of a straight line item: its vertices (the first again at the end when closed), each at the
 /// medium's width at half pressure, before its item's placement.
 pub fn line_nodes(medium: Medium, size: Size, line: &Line) -> Vec<Node> {
-    let r = (media::of(medium).nib_px() * size.factor() / 2.0).max(MIN_RADIUS_PX) * line.scale;
+    let r = line_radius(medium, size, line.scale);
     let close = line.closed.then(|| line.vertices.first()).flatten();
     line.vertices.iter().chain(close).map(|&at| Node { at, r }).collect()
 }
