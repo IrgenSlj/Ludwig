@@ -2,6 +2,7 @@
 // key shows its current value; a tap or a hold opens the choices beside the rail, and a pick is a style command.
 // A size opens a wheel instead (`wheel.js`), and the scroll wheel over its key turns it. While the pad sends
 // `values_at` (a secondary click or a two-finger tap), the keys float beside that point instead of in the rail.
+// A hatch has two colour keys, its fill and its outline, and a small key under them that trades the two (X).
 
 import { h, esc } from './dom.js';
 import { keyIcon } from './icons.js';
@@ -33,6 +34,7 @@ const TITLE = {
   dash: 'Line',
   pattern: 'Pattern',
   colour: 'Colour',
+  outline: 'Outline',
   paper: 'Note paper',
 };
 /** The style command's field for each control. */
@@ -43,22 +45,27 @@ const FIELD = {
   dash: 'dash',
   pattern: 'pattern',
   colour: 'colour',
+  outline: 'outline',
   paper: 'sticky',
 };
 const OWN = 'The instrument’s own colour';
+const NONE = 'No outline';
+const SWAP = 'Swap fill and outline (X)';
 
 function current(c, s) {
   if (c === 'size' || c === 'dash') return s.style.pen[c];
   if (c === 'pattern' || c === 'radius') return s.style[c];
   if (c === 'colour') return s.style.pen.colour || 'medium';
   if (c === 'opacity') return String(s.style.pen.opacity ?? 1);
+  if (c === 'outline') return s.style.pen.outline ?? 'none';
   return s.style.sticky;
 }
 
 function named(c, v, s) {
   if (isWheel(c, s)) return `${mm(s)} mm`;
   if (CHOICES[c]) return CHOICES[c].find(([id]) => id === v)?.[1] ?? v;
-  if (c === 'colour') return v === 'medium' ? OWN : s.palette.find((p) => p.colour === v)?.name ?? v;
+  if (v === 'none') return NONE;
+  if (c === 'colour' || c === 'outline') return v === 'medium' ? OWN : s.palette.find((p) => p.colour === v)?.name ?? v;
   return v.charAt(0).toUpperCase() + v.slice(1);
 }
 
@@ -96,7 +103,7 @@ export class Values {
     this.column.close();
     this.keys.clear();
     this.tray.replaceChildren(
-      ...s.controls.map((c) => {
+      ...s.controls.flatMap((c) => {
         const k = key(false, { class: c === 'colour' || c === 'paper' ? 'key s swatch' : 'key s', 'aria-haspopup': 'true' });
         bind(k, this.column, {
           tap: (focus) => (this.column.shows(k) ? this.column.close() : this.open(c, focus)),
@@ -104,7 +111,11 @@ export class Values {
         });
         if (isWheel(c, s)) k.addEventListener('wheel', (e) => this.turn(c, e), { passive: false });
         this.keys.set(c, k);
-        return k;
+        if (c !== 'outline') return [k];
+        k.classList.add('outline');
+        const swap = key(false, { class: 'key s swap', title: SWAP, 'aria-label': SWAP }, keyIcon('swap'));
+        swap.addEventListener('click', () => this.send({ do: 'run', id: 'swap_colours' }));
+        return [k, swap];
       }),
     );
   }
@@ -138,6 +149,9 @@ export class Values {
     if (c === 'colour') {
       k.style.setProperty('--c', s.ink);
       k.classList.toggle('own', v === 'medium');
+    } else if (c === 'outline') {
+      k.style.setProperty('--c', v === 'medium' ? s.own : v);
+      k.classList.toggle('none', v === 'none');
     } else if (c === 'paper') {
       k.style.setProperty('--c', s.papers.find((p) => p.id === v)?.colour ?? '#fff');
     } else if (isWheel(c, s)) {
@@ -187,12 +201,12 @@ export class Values {
       items = s.papers.map((p) =>
         opt(p.id, named(c, p.id, s), label(named(c, p.id, s)), { class: 'key s swatch', style: `--c:${p.colour}` }),
       );
-    } else items = this.colours(s, opt);
-    this.column.show(this.keys.get(c), items, { grid: c === 'colour', focus, label: TITLE[c] });
+    } else items = this.colours(c, s, opt);
+    this.column.show(this.keys.get(c), items, { grid: c === 'colour' || c === 'outline', focus, label: TITLE[c] });
   }
 
-  /** The pen's own colour, the palette, and any colour from the system picker. */
-  colours(s, opt) {
+  /** The pen's own colour, the palette, and any colour from the system picker; for an outline, none first. */
+  colours(c, s, opt) {
     const swatch = (colour) => ({ class: 'key s swatch', style: `--c:${colour}` });
     const any = h('label', { class: 'key s any', title: 'Any colour', 'data-value': 'any' }, '<b>+</b>');
     any.append(
@@ -200,10 +214,11 @@ export class Values {
         type: 'color',
         value: s.ink,
         'aria-label': 'Any colour',
-        onchange: (e) => this.set('colour', e.target.value),
+        onchange: (e) => this.set(c, e.target.value),
       }),
     );
     return [
+      ...(c === 'outline' ? [opt('none', NONE, '', { class: 'key s outline none', style: `--c:${s.own}` })] : []),
       opt('medium', OWN, '', { class: 'key s swatch own', style: `--c:${s.own}` }),
       ...s.palette.map((p) => opt(p.colour, p.name, '', swatch(p.colour))),
       any,

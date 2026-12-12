@@ -124,6 +124,13 @@ impl Size {
         f64::from(self.0) / 1000.0
     }
 
+    /// The next ladder stop above (`up`) or below this size; past the end, the end.
+    pub fn step(self, up: bool) -> Size {
+        let l = &Self::LADDER;
+        let next = if up { l.iter().find(|s| **s > self) } else { l.iter().rev().find(|s| **s < self) };
+        *next.unwrap_or(if up { &l[l.len() - 1] } else { &l[0] })
+    }
+
     /// A quantity the three former sizes set, at any size: straight lines through its values at fine, medium and
     /// bold, carried on past them.
     pub fn through(self, fine: f64, medium: f64, bold: f64) -> f64 {
@@ -257,14 +264,76 @@ impl FromJson for Colour {
     }
 }
 
+/// What a hatch draws on its boundary (H10): nothing, or a line at the pen's size in the medium's own colour
+/// (`Ink(None)`) or another. Written `"none"`, `"medium"` or `"#rrggbb"`. Only a hatch keeps one
+/// ([`crate::model::Body::keeps`]); its fill is the pen's colour.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Outline {
+    #[default]
+    None,
+    Ink(Option<Colour>),
+}
+
+impl ToJson for Outline {
+    fn write(&self, out: &mut Out) {
+        match self {
+            Outline::None => out.str("none"),
+            Outline::Ink(None) => out.str("medium"),
+            Outline::Ink(Some(c)) => c.write(out),
+        }
+    }
+}
+
+impl FromJson for Outline {
+    fn read(v: &Value) -> Result<Self, Error> {
+        match String::read(v)?.as_str() {
+            "none" => Ok(Outline::None),
+            "medium" => Ok(Outline::Ink(None)),
+            s => Colour::parse(s)
+                .map(|c| Outline::Ink(Some(c)))
+                .ok_or_else(|| Error::new("an outline is none, medium or #rrggbb")),
+        }
+    }
+}
+
 /// Everything about how a new mark is drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Pen {
     pub medium: Medium,
     pub size: Size,
     pub dash: Dash,
+    /// Replaces the medium's colour; a hatch's fill.
     pub colour: Option<Colour>,
     pub opacity: Opacity,
+    /// A hatch's outline.
+    pub outline: Outline,
+}
+
+/// One change to a pen: what a value key or a shortcut sets, and what a selection takes from it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Change {
+    Colour(Option<Colour>),
+    Opacity(Opacity),
+    Outline(Outline),
+    /// The fill and the outline trade colours (X); with no outline there is nothing to trade.
+    Swap,
+    /// The medium's own colour for the fill and an outline (D).
+    Defaults,
+}
+
+impl Change {
+    pub fn apply(self, pen: Pen) -> Pen {
+        match self {
+            Change::Colour(colour) => Pen { colour, ..pen },
+            Change::Opacity(opacity) => Pen { opacity, ..pen },
+            Change::Outline(outline) => Pen { outline, ..pen },
+            Change::Swap => match pen.outline {
+                Outline::Ink(c) => Pen { colour: c, outline: Outline::Ink(pen.colour), ..pen },
+                Outline::None => pen,
+            },
+            Change::Defaults => Pen { colour: None, outline: Outline::Ink(None), ..pen },
+        }
+    }
 }
 
 impl ToJson for Pen {
@@ -274,7 +343,8 @@ impl ToJson for Pen {
             .field("size", &self.size)
             .field("dash", &self.dash)
             .field("colour", &self.colour)
-            .field_if(self.opacity != Opacity::FULL, "opacity", &self.opacity);
+            .field_if(self.opacity != Opacity::FULL, "opacity", &self.opacity)
+            .field_if(self.outline != Outline::None, "outline", &self.outline);
     }
 }
 
@@ -288,6 +358,7 @@ impl FromJson for Pen {
             dash: f.or("dash", Dash::Solid)?,
             colour,
             opacity: f.or("opacity", Opacity::FULL)?,
+            outline: f.or("outline", Outline::None)?,
         })
     }
 }
@@ -295,6 +366,22 @@ impl FromJson for Pen {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn x_trades_fill_and_outline_and_d_sets_the_medium_colour_to_both() {
+        let red = Some(Colour(0xa8_4a2c));
+        let pen = Pen { colour: red, outline: Outline::Ink(None), ..Pen::default() };
+        let swapped = Change::Swap.apply(pen);
+        assert_eq!((swapped.colour, swapped.outline), (None, Outline::Ink(red)));
+        assert_eq!(Change::Swap.apply(swapped), pen, "twice is no change");
+        let bare = Pen { colour: red, ..Pen::default() };
+        assert_eq!(Change::Swap.apply(bare), bare, "no outline, nothing to trade");
+        let d = Change::Defaults.apply(bare);
+        assert_eq!((d.colour, d.outline), (None, Outline::Ink(None)));
+        for o in [Outline::None, Outline::Ink(None), Outline::Ink(red)] {
+            assert_eq!(json::from_str::<Outline>(&json::to_string(&o)), Ok(o));
+        }
+    }
 
     #[test]
     fn colours_read_and_write_as_hex() {

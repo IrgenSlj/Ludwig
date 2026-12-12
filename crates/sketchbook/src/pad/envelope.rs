@@ -74,7 +74,7 @@ impl FromJson for Command {
     fn read(v: &Value) -> Result<Command, Error> {
         let f = Fields::of(v)?;
         Ok(match f.req("do")? {
-            Verb::Run => Command::Run { id: f.req("id")? },
+            Verb::Run => Command::Run { id: f.req("id")?, key: f.opt("key")? },
             Verb::Pick => Command::Pick { tool: f.req("tool")? },
             Verb::Undo => Command::Undo,
             Verb::Redo => Command::Redo,
@@ -84,6 +84,7 @@ impl FromJson for Command {
                 dash: f.opt("dash")?,
                 colour: f.opt("colour")?,
                 opacity: f.opt("opacity")?,
+                outline: f.opt("outline")?,
                 pattern: f.opt("pattern")?,
                 sticky: f.opt("sticky")?,
                 radius: f.opt("radius")?,
@@ -148,7 +149,7 @@ mod tests {
     fn every_verb_reads_from_one_record() {
         assert_eq!(read(r#"{"do":"pick","tool":"eraser"}"#), Ok(Command::Pick { tool: "eraser".into() }));
         assert_eq!(read(r#"{"do":"undo"}"#), Ok(Command::Undo));
-        assert_eq!(read(r#"{"do":"run","id":"zoom_in"}"#), Ok(Command::Run { id: "zoom_in".into() }));
+        assert_eq!(read(r#"{"do":"run","id":"zoom_in"}"#), Ok(Command::Run { id: "zoom_in".into(), key: None }));
         assert_eq!(read(r#"{"do":"text","text":"a"}"#), Ok(Command::Text { text: "a".into(), width: None }));
         assert_eq!(
             read(r#"{"do":"move_sheet","sheet":"s1","by":-1}"#),
@@ -162,6 +163,7 @@ mod tests {
                 dash: None,
                 colour: Some(Tint::Medium),
                 opacity: None,
+                outline: None,
                 pattern: None,
                 sticky: None,
                 radius: None

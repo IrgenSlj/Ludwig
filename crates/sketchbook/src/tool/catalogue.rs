@@ -86,6 +86,8 @@ pub enum Control {
     Radius,
     /// How see-through the marks are (C6).
     Opacity,
+    /// A hatch's outline: none or a colour; its key carries the swap with the fill (H10).
+    Outline,
 }
 
 names!(Control {
@@ -96,6 +98,7 @@ names!(Control {
     Paper: "paper",
     Radius: "radius",
     Opacity: "opacity",
+    Outline: "outline",
 });
 
 /// Which state machine an entry runs.
@@ -127,7 +130,7 @@ impl Kind {
             Kind::Freehand | Kind::Polyline | Kind::Compass => {
                 &[Control::Size, Control::Opacity, Control::Dash, Control::Colour]
             }
-            Kind::Hatch => &[Control::Pattern, Control::Size, Control::Opacity, Control::Colour],
+            Kind::Hatch => &[Control::Pattern, Control::Size, Control::Opacity, Control::Colour, Control::Outline],
             Kind::Text => &[Control::Size, Control::Colour],
             Kind::Sticky => &[Control::Paper, Control::Size, Control::Colour],
         }

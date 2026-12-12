@@ -8,7 +8,7 @@ use crate::Point2;
 use crate::edit::{self, Edit};
 use crate::hatch::Pattern;
 use crate::model::{Anchor, Book, SheetId, SheetKind, Sticky};
-use crate::pen::{Colour, Dash, Medium, Opacity, Size};
+use crate::pen::{Change, Colour, Dash, Medium, Opacity, Outline, Size};
 use crate::taps::{LiftOn, TAP_GAP_RANGE};
 use crate::tool::Act;
 use crate::tool::catalogue::{self, Group};
@@ -16,9 +16,11 @@ use crate::tool::catalogue::{self, Group};
 /// One request to the pad.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
-    /// Run a command of the table by its id (`ludwig_ops`): a tool, an instrument, or one done at once.
+    /// Run a command of the table by its id (`ludwig_ops`): a tool, an instrument, or one done at once. `key` is the
+    /// chord that ran it, which an instant may read (a digit's opacity).
     Run {
         id: String,
+        key: Option<String>,
     },
     /// Pick a rail entry by id (a command or a preset of one), or a group by name (its last used entry).
     Pick {
@@ -33,6 +35,7 @@ pub enum Command {
         dash: Option<Dash>,
         colour: Option<Tint>,
         opacity: Option<Opacity>,
+        outline: Option<Outline>,
         pattern: Option<Pattern>,
         sticky: Option<Sticky>,
         /// The circle eraser's size.
@@ -171,6 +174,15 @@ impl std::fmt::Display for PadError {
 impl std::error::Error for PadError {}
 
 impl Pad {
+    /// A pen value set, by a key or a shortcut: new marks take it, and so does the selection, as one edit.
+    pub(super) fn change(&mut self, change: Change) {
+        self.style.pen = change.apply(self.style.pen);
+        if self.status.selected > 0 {
+            self.act(&Act::Restyle(change));
+        }
+        self.changed.chrome = true;
+    }
+
     /// Carries out one command.
     pub fn command(&mut self, cmd: Command) -> Result<Effects, PadError> {
         self.exec(cmd)?;
@@ -180,26 +192,19 @@ impl Pad {
     /// One command, without collecting its effects.
     pub(super) fn exec(&mut self, cmd: Command) -> Result<(), PadError> {
         match cmd {
-            Command::Run { id } => self.run_id(&id)?,
+            Command::Run { id, key } => self.run_id(&id, key.as_deref().unwrap_or_default())?,
             Command::Pick { tool } => self.pick(&tool)?,
             Command::Undo => self.undo(true),
             Command::Redo => self.undo(false),
-            Command::Style { medium, size, dash, colour, opacity, pattern, sticky, radius } => {
+            Command::Style { medium, size, dash, colour, opacity, outline, pattern, sticky, radius } => {
                 let pen = &mut self.style.pen;
                 pen.medium = medium.unwrap_or(pen.medium);
                 pen.size = size.unwrap_or(pen.size);
                 pen.dash = dash.unwrap_or(pen.dash);
-                pen.colour = colour.map_or(pen.colour, Tint::colour);
-                pen.opacity = opacity.unwrap_or(pen.opacity);
-                if let Some(tint) = colour
-                    && self.status.selected > 0
+                let colour = colour.map(|t| Change::Colour(t.colour()));
+                for change in [colour, opacity.map(Change::Opacity), outline.map(Change::Outline)].into_iter().flatten()
                 {
-                    self.act(&Act::Recolour(tint.colour()));
-                }
-                if let Some(o) = opacity
-                    && self.status.selected > 0
-                {
-                    self.act(&Act::Fade(o));
+                    self.change(change);
                 }
                 self.style.pattern = pattern.unwrap_or(self.style.pattern);
                 self.style.sticky = sticky.unwrap_or(self.style.sticky);

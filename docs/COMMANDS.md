@@ -33,7 +33,7 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 
 | Command | Ludwig | Pad | Notes |
 |---|---|---|---|
-| select | ✓ | ✓ | the pad moves by dragging the selection, Shift copies |
+| select | ✓ | ✓ | the pad moves by dragging the selection: Alt copies, Shift held keeps the move level, plumb or diagonal (A9) |
 | pan (hand) | ✓ | ✓ | |
 | zoom fit / home | ✓ | ✓ | Ctrl 0 |
 | full screen | ✓ | planned | F; the sheet alone, Escape or F again brings the keys back; in the pad also a hold on the mark key (B21) |
@@ -82,7 +82,8 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 - the pen latch (lift) and how slow its double tap may be (tap_gap);
 - paper (stock, format, edge);
 - sheets (new, select, rename, show and lock, reorder, delete);
-- style (size, opacity, colour, dash);
+- style (size, opacity, colour, dash, a hatch's outline);
+- the drawing values' keys, as common design editors have them (A15): X swaps a hatch's fill and outline colours, D sets both to the medium's own, / takes the outline off, [ and ] step the size the tool reads, a digit sets the opacity in tens (0 is full). Tool letters are left out: H, L and T are already the hatch, line and text aliases;
 - cycle (Tab through overlapping items).
 
 **Removed:** straight lines (B17). Use the scale rule, or polyline.

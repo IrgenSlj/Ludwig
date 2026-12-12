@@ -40,7 +40,7 @@ use crate::instrument::{Scope, Shown};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Book, Guide, ItemId, Sheet, SheetId, Sticky};
 use crate::paint::Part;
-use crate::pen::{Colour, Opacity, Pen, Size};
+use crate::pen::{Change, Outline, Pen, Size};
 use crate::{Point2, Vec2};
 
 /// A contact as a tool sees it: the recognizer's gestures with points in sheet units.
@@ -81,10 +81,8 @@ pub enum Act {
     Delete,
     /// The text of the note being typed, as it stands; `width` is its widest line in em, as the client measured it.
     Text { text: String, width: Option<f64> },
-    /// A colour picked: the selection takes it, as one edit (`None`: each item's medium's own).
-    Recolour(Option<Colour>),
-    /// An opacity picked: the selection takes it, as one edit.
-    Fade(Opacity),
+    /// A value picked or a shortcut (a colour, an opacity, an outline, X, D): the selection takes it, as one edit.
+    Restyle(Change),
 }
 
 /// A note open for typing, for the client's text field.
@@ -124,7 +122,9 @@ pub struct Style {
 
 impl Default for Style {
     fn default() -> Self {
-        Self { pen: Pen::default(), pattern: Pattern::Lines45, sticky: Sticky::default(), radius: Size::default() }
+        // A new hatch has an outline in its medium's colour (H10); every other mark drops it.
+        let pen = Pen { outline: Outline::Ink(None), ..Pen::default() };
+        Self { pen, pattern: Pattern::Lines45, sticky: Sticky::default(), radius: Size::default() }
     }
 }
 

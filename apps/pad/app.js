@@ -141,7 +141,7 @@ async function main() {
     const onSheet = !at.closest('button, label, select');
     const k = chord(e);
     const bound = keys.find((b) => b.chord === k && (onSheet || !b.canvas));
-    if (bound) local[bound.id] ? local[bound.id]() : send({ do: 'run', id: bound.id });
+    if (bound) local[bound.id] ? local[bound.id]() : send({ do: 'run', id: bound.id, key: k });
     else if (e.key === 'Enter' && onSheet) send({ do: 'finish' });
     else if (e.key === 'Escape') chrome.dismiss() || send({ do: 'cancel' });
     else return;

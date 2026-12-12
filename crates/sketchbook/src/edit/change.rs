@@ -211,9 +211,9 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
                 return Err(EditError::Exists(id.0));
             }
             check_body(&body, pen.size)?;
-            let Pen { medium, size, dash, colour, opacity } = pen;
+            let Pen { medium, size, dash, colour, opacity, outline } = body.keeps(pen);
             let meta = fresh(&id.0, top(s)?, stamp);
-            let item = Item { meta, medium, size, dash, colour, opacity, place: Place::IDENTITY, body };
+            let item = Item { meta, medium, size, dash, colour, opacity, outline, place: Place::IDENTITY, body };
             Change { before: None, after: State::Item(sheet, item) }
         }
         Edit::Delete { sheet, id } => {
@@ -228,12 +228,14 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
         Edit::Restyle { sheet, id, pen } => {
             let item = live_item(book, &sheet, &id)?;
             check_body(&item.body, pen.size)?;
+            let pen = item.body.keeps(pen);
             item_change(sheet, item, &|i| {
                 i.medium = pen.medium;
                 i.size = pen.size;
                 i.dash = pen.dash;
                 i.colour = pen.colour;
                 i.opacity = pen.opacity;
+                i.outline = pen.outline;
             })
         }
         Edit::Raise { sheet, id } => {

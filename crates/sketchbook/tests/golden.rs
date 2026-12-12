@@ -45,6 +45,7 @@ fn item(id: &str, order: &str, body: Body) -> Item {
         dash: Dash::Solid,
         colour: None,
         opacity: Opacity::FULL,
+        outline: Outline::None,
         place: Place::IDENTITY,
         body,
     }
@@ -121,26 +122,32 @@ fn book() -> Book {
             opacity: Opacity::new(0.4).unwrap(),
             ..item("g", "7", Body::Line(Line { vertices: vec![p(0.0, 0.0), p(2.0, 2.0)], closed: false, scale: 0.5 }))
         },
-        item(
-            "h",
-            "8",
-            Body::Hatch(Hatch {
-                pattern: Pattern::Cross,
-                boundary: vec![p(0.0, 0.0), p(10.0, 0.0), p(10.0, 10.0)],
-                holes: vec![vec![p(1.0, 1.0), p(2.0, 1.0), p(2.0, 2.0)]],
-                scale: 0.125,
-            }),
-        ),
-        item(
-            "i",
-            "9",
-            Body::Hatch(Hatch {
-                pattern: Pattern::Solid,
-                boundary: vec![p(0.0, 0.0), p(1.0, 0.0), p(1.0, 1.0)],
-                holes: vec![],
-                scale: 2.0,
-            }),
-        ),
+        Item {
+            outline: Outline::Ink(Some(Colour(0x2b_4c8c))),
+            ..item(
+                "h",
+                "8",
+                Body::Hatch(Hatch {
+                    pattern: Pattern::Cross,
+                    boundary: vec![p(0.0, 0.0), p(10.0, 0.0), p(10.0, 10.0)],
+                    holes: vec![vec![p(1.0, 1.0), p(2.0, 1.0), p(2.0, 2.0)]],
+                    scale: 0.125,
+                }),
+            )
+        },
+        Item {
+            outline: Outline::Ink(None),
+            ..item(
+                "i",
+                "9",
+                Body::Hatch(Hatch {
+                    pattern: Pattern::Solid,
+                    boundary: vec![p(0.0, 0.0), p(1.0, 0.0), p(1.0, 1.0)],
+                    holes: vec![],
+                    scale: 2.0,
+                }),
+            )
+        },
         item(
             "j",
             "A",
@@ -226,11 +233,16 @@ fn a_book_writes_its_pinned_bytes_and_reads_back_equal() {
 fn a_book_from_before_the_media_were_renamed_reads_as_the_same_book() {
     assert_ne!(BOOK_BEFORE_MEDIA, BOOK);
     let old = Book::from_json(BOOK_BEFORE_MEDIA).unwrap();
-    // It is also from before a mark had an opacity: every mark reads as full.
+    // It is also from before a mark had an opacity or a hatch an outline: every mark reads as full, no hatch outlined.
     let mut want = book();
-    want.sheets.iter_mut().flat_map(|s| s.items.iter_mut()).for_each(|i| i.opacity = Opacity::FULL);
+    for i in want.sheets.iter_mut().flat_map(|s| s.items.iter_mut()) {
+        (i.opacity, i.outline) = (Opacity::FULL, Outline::None);
+    }
     assert_eq!(old, want);
-    let full = BOOK.replace(r#""opacity":0.4,"#, "");
+    let full = BOOK
+        .replace(r#""opacity":0.4,"#, "")
+        .replace(r##""outline":"#2b4c8c","##, "")
+        .replace(r#""outline":"medium","#, "");
     assert_eq!(old.to_json(), full, "written back under the current names");
 }
 

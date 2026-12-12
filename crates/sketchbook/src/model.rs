@@ -9,7 +9,7 @@ use crate::hatch::Pattern;
 use crate::json::names;
 use crate::order::OrderKey;
 use crate::paper::Stock;
-pub use crate::pen::{Colour, Dash, Medium, Opacity, Pen, Size};
+pub use crate::pen::{Colour, Dash, Medium, Opacity, Outline, Pen, Size};
 use crate::view::Home;
 use crate::{Point2, Vec2};
 
@@ -221,6 +221,16 @@ pub enum Body {
     Note(Note),
 }
 
+impl Body {
+    /// The pen as an item of this body keeps it: only a hatch has an outline.
+    pub fn keeps(&self, pen: Pen) -> Pen {
+        match self {
+            Body::Hatch(_) => pen,
+            _ => Pen { outline: Outline::None, ..pen },
+        }
+    }
+}
+
 /// A similarity placing an item on its sheet: `p ↦ (a + ib)·p + t`, with points as complex numbers. Rotation and
 /// scale without trigonometry; identity is `[1, 0, 0, 0]`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -289,6 +299,8 @@ pub struct Item {
     pub colour: Option<Colour>,
     /// The medium's opacity is taken at this share (C6).
     pub opacity: Opacity,
+    /// A hatch's outline (H10); none on every other item.
+    pub outline: Outline,
     pub place: Place,
     pub body: Body,
 }
@@ -296,7 +308,8 @@ pub struct Item {
 impl Item {
     /// How the item is drawn.
     pub fn pen(&self) -> Pen {
-        Pen { medium: self.medium, size: self.size, dash: self.dash, colour: self.colour, opacity: self.opacity }
+        let (medium, size, dash, colour, opacity) = (self.medium, self.size, self.dash, self.colour, self.opacity);
+        Pen { medium, size, dash, colour, opacity, outline: self.outline }
     }
 }
 

@@ -99,6 +99,23 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ## Accepted
 
+### A hatch has an outline; pen changes are one type; the drawing values' keys follow common design editors (H10, A15, A9, 2026-12-12)
+
+The pen carries `pen::Outline`, none or a colour (`"medium"`, `"#rrggbb"`), written only when set. Only a hatch keeps
+it (`Body::keeps`); every other mark drops it on add and on restyle. A new hatch is outlined in its medium's colour.
+The painter draws each ring of the boundary as a closed solid line at the pen's size, over the fill. Every change to
+the pen is a `pen::Change` (colour, opacity, outline, swap, defaults) that applies to the style and, as one edit
+(`Act::Restyle`), to the selection; marks it leaves unchanged get no new version. X swaps the fill and outline colours
+(nothing to swap without an outline), D sets both to the medium's own, `/` takes the outline off, `[` `]` step the size
+the tool reads, and a digit sets the opacity in tens (0 is full). They are rows of the command table, so the keys
+list carries them, and `run` takes the chord that ran it. Tool letters stay out: H, L and T are the owner's hatch,
+line and text aliases. A drag on a selection moves it, Alt copies, and Shift held keeps the move level, plumb or at
+45°, as common editors do. Before, Shift copied.
+
+- **Rejected:** two-digit percents (two quick digits), which add a timer to the keys for a value the opacity key
+  already sets; and a second colour on every mark, which would put an outline on strokes that are already lines.
+- **Would reverse:** a mark other than the hatch that needs an outline (a sticky note's edge).
+
 ### Opacity is a pen value; flow waits for the strip painter; the value keys come to the pointer (C6, C7, 2026-12-12)
 
 A mark's opacity is `pen::Opacity`, a percent from 10 to 100, written only when not full; the painter takes the

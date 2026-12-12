@@ -4,30 +4,38 @@
 
 use super::{Pad, PadError};
 use crate::json::Named;
+use crate::pen::{Change, Opacity, Outline};
 use crate::tool::Act;
-use crate::tool::catalogue::{self, Entry, Group};
+use crate::tool::catalogue::{self, Control, Entry, Group};
 use ludwig_ops::table::{pad as p, shared as s};
 use ludwig_ops::{CommandSpec, Input, Step, Steps};
 
-/// What an instant command does on the pad; `None` where the client does it.
-type Run = Option<fn(&mut Pad)>;
+/// What an instant command does on the pad, given the chord that ran it (empty when run by id); `None` where the
+/// client does it.
+type Run = Option<fn(&mut Pad, &str)>;
 
 /// The commands the pad runs at once, and what each does here. Save and open are the client's: it has the files.
-static INSTANTS: [(&CommandSpec, Run); 10] = [
-    (&s::UNDO, Some(|p| p.undo(true))),
-    (&s::REDO, Some(|p| p.undo(false))),
-    (&s::ZOOM_FIT, Some(Pad::go_home)),
+static INSTANTS: [(&CommandSpec, Run); 16] = [
+    (&s::UNDO, Some(|p, _| p.undo(true))),
+    (&s::REDO, Some(|p, _| p.undo(false))),
+    (&s::ZOOM_FIT, Some(|p, _| p.go_home())),
     (
         &s::FULL_SCREEN,
-        Some(|p| {
+        Some(|p, _| {
             p.full = !p.full;
             p.values_home();
         }),
     ),
-    (&s::ZOOM_IN, Some(|p| p.step(true))),
-    (&s::ZOOM_OUT, Some(|p| p.step(false))),
-    (&s::DELETE, Some(|p| p.act(&Act::Delete))),
-    (&p::CYCLE, Some(|p| p.act(&Act::Cycle))),
+    (&s::ZOOM_IN, Some(|p, _| p.step(true))),
+    (&s::ZOOM_OUT, Some(|p, _| p.step(false))),
+    (&s::DELETE, Some(|p, _| p.act(&Act::Delete))),
+    (&p::CYCLE, Some(|p, _| p.act(&Act::Cycle))),
+    (&p::SWAP_COLOURS, Some(|p, _| p.change(Change::Swap))),
+    (&p::DEFAULT_COLOURS, Some(|p, _| p.change(Change::Defaults))),
+    (&p::NO_STROKE, Some(|p, _| p.change(Change::Outline(Outline::None)))),
+    (&p::SMALLER, Some(|p, _| p.resize(false))),
+    (&p::LARGER, Some(|p, _| p.resize(true))),
+    (&p::OPACITY, Some(|p, key| p.digit_opacity(key))),
     (&s::SAVE, None),
     (&s::OPEN, None),
 ];
@@ -52,7 +60,7 @@ impl Pad {
             let steps = self.life.step(Input::Again(entry.cmd));
             if !steps.is_empty() {
                 self.changed.chrome = true;
-                return self.carry(steps, None);
+                return self.carry(steps, None, "");
             }
         }
         self.start(entry);
@@ -61,7 +69,7 @@ impl Pad {
 
     /// Runs a command of the table by id, or a rail entry by its own. A command the rail offers in variants (the
     /// eraser's ways) runs as the variant last picked.
-    pub(super) fn run_id(&mut self, id: &str) -> Result<(), PadError> {
+    pub(super) fn run_id(&mut self, id: &str, key: &str) -> Result<(), PadError> {
         if let Some(e) = catalogue::ENTRIES.iter().find(|e| e.cmd.id == id) {
             let last = self.last_in(e.group).filter(|l| l.cmd == e.cmd);
             self.start(last.or_else(|| catalogue::find(id)).unwrap_or(e));
@@ -73,7 +81,7 @@ impl Pad {
         }
         let (cmd, _) = INSTANTS.iter().find(|(c, _)| c.id == id).ok_or_else(|| PadError::UnknownTool(id.into()))?;
         let steps = self.life.step(Input::Start(cmd));
-        self.carry(steps, None)
+        self.carry(steps, None, key)
     }
 
     /// Starts an entry's command. Another preset of the command in hand keeps what is in progress and takes over.
@@ -93,16 +101,38 @@ impl Pad {
             }
             self.entry = entry;
         }
-        let _ = self.carry(steps, Some(entry));
+        let _ = self.carry(steps, Some(entry), "");
         if tool {
             self.style = entry.preset(self.style);
+        }
+    }
+
+    /// `[` or `]`: the size the tool in hand reads (the pen's, the circle eraser's) a ladder stop down or up.
+    fn resize(&mut self, up: bool) {
+        let Some((control, _)) = self.entry.kind.sized(&self.style) else { return };
+        match control {
+            Control::Radius => self.style.radius = self.style.radius.step(up),
+            _ => self.style.pen.size = self.style.pen.size.step(up),
+        }
+        self.changed.chrome = true;
+    }
+
+    /// A digit: the opacity in tens, 0 for full (the common design editors' keys).
+    fn digit_opacity(&mut self, key: &str) {
+        let tens = match key.parse::<u8>() {
+            Ok(0) => 10,
+            Ok(d) => d,
+            Err(_) => return,
+        };
+        if let Some(o) = Opacity::new(f64::from(tens) / 10.0) {
+            self.change(Change::Opacity(o));
         }
     }
 
     /// Enter.
     pub(super) fn enter(&mut self) {
         let steps = self.life.step(Input::Enter { busy: self.tool.busy() });
-        let _ = self.carry(steps, None);
+        let _ = self.carry(steps, None, "");
         self.changed.chrome = true;
     }
 
@@ -118,19 +148,20 @@ impl Pad {
             return;
         }
         let steps = self.life.step(Input::Esc { busy: self.tool.busy() });
-        let _ = self.carry(steps, None);
+        let _ = self.carry(steps, None, "");
     }
 
     /// An instrument was taken off the desk by hand.
     pub(super) fn removed(&mut self, kind: crate::instrument::Kind) {
         if let Some(e) = catalogue::ENTRIES.iter().find(|e| e.aid() == Some(kind)) {
             let steps = self.life.step(Input::Removed(e.cmd));
-            let _ = self.carry(steps, None);
+            let _ = self.carry(steps, None, "");
         }
     }
 
-    /// Carries out the machine's steps. `entry` is the one picked, for the tool it puts in hand.
-    fn carry(&mut self, steps: Steps, entry: Option<&'static Entry>) -> Result<(), PadError> {
+    /// Carries out the machine's steps. `entry` is the one picked, for the tool it puts in hand; `key` the chord that
+    /// ran an instant.
+    fn carry(&mut self, steps: Steps, entry: Option<&'static Entry>, key: &str) -> Result<(), PadError> {
         for step in steps {
             match step {
                 Step::Keep => self.put_down(),
@@ -157,7 +188,7 @@ impl Pad {
                 }
                 Step::Run(cmd) => {
                     let run = INSTANTS.iter().find(|(c, _)| *c == cmd).and_then(|(_, run)| *run);
-                    run.ok_or(PadError::Invalid("the page saves and opens files"))?(self);
+                    run.ok_or(PadError::Invalid("the page saves and opens files"))?(self, key);
                 }
                 Step::Begin(_) => {} // the pad has no operators
             }

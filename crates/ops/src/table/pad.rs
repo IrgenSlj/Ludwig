@@ -36,6 +36,38 @@ pub static TAPE: C = hand("tape", "Paper tape", F::Note).pad(Planned);
 pub static CYCLE: C =
     C::new("cycle", "Next under the pointer", F::View, T::Look, L::Instant).keys(&[Key::canvas("Tab")]).pad(Built);
 
+/// A drawing value set at once, by the key users know from the common design editors (A15).
+const fn value(id: &'static str, name: &'static str, keys: &'static [Key]) -> C {
+    C::new(id, name, F::Media, T::Draw, L::Instant).keys(keys).pad(Built)
+}
+
+/// X: the fill and the stroke trade colours.
+pub static SWAP_COLOURS: C = value("swap_colours", "Swap fill and stroke", &[Key::canvas("x")]);
+/// D: the medium's own colour for both.
+pub static DEFAULT_COLOURS: C = value("default_colours", "Default colours", &[Key::canvas("d")]);
+/// /: no stroke.
+pub static NO_STROKE: C = value("no_stroke", "No stroke", &[Key::canvas("/")]);
+/// [ and ]: the size a stop down or up.
+pub static SMALLER: C = value("smaller", "Smaller", &[Key::canvas("[")]);
+pub static LARGER: C = value("larger", "Larger", &[Key::canvas("]")]);
+/// A digit: the opacity in tens, 0 for full.
+pub static OPACITY: C = value(
+    "opacity",
+    "Opacity",
+    &[
+        Key::canvas("1"),
+        Key::canvas("2"),
+        Key::canvas("3"),
+        Key::canvas("4"),
+        Key::canvas("5"),
+        Key::canvas("6"),
+        Key::canvas("7"),
+        Key::canvas("8"),
+        Key::canvas("9"),
+        Key::canvas("0"),
+    ],
+);
+
 pub static ROWS: &[&C] = &[
     &FREE,
     &PENCIL,
@@ -55,4 +87,10 @@ pub static ROWS: &[&C] = &[
     &STICKY,
     &TAPE,
     &CYCLE,
+    &SWAP_COLOURS,
+    &DEFAULT_COLOURS,
+    &NO_STROKE,
+    &SMALLER,
+    &LARGER,
+    &OPACITY,
 ];

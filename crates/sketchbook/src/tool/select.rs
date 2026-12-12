@@ -172,13 +172,16 @@ impl Select {
         edits
     }
 
-    /// The selection restyled by `f`, one edit per item it changes.
+    /// The selection restyled by `f`, one edit per item it changes (a stroke has no outline to change).
     fn restyle(&mut self, cx: &mut Cx, f: &dyn Fn(Pen) -> Pen) -> Outcome {
         let Some(sheet) = cx.book.sheet(cx.sheet) else { return Outcome::default() };
         let edits = sheet
             .live()
-            .filter(|i| f(i.pen()) != i.pen() && self.selected.iter().any(|s| s.0 == i.meta.id))
-            .map(|i| Edit::Restyle { sheet: cx.sheet.clone(), id: ItemId(i.meta.id.clone()), pen: f(i.pen()) })
+            .filter(|i| self.selected.iter().any(|s| s.0 == i.meta.id))
+            .filter_map(|i| {
+                let pen = i.body.keeps(f(i.pen()));
+                (pen != i.pen()).then(|| Edit::Restyle { sheet: cx.sheet.clone(), id: ItemId(i.meta.id.clone()), pen })
+            })
             .collect();
         Outcome { edits, ..self.show(cx) }
     }
@@ -300,8 +303,7 @@ impl Tool for Select {
                 self.stack = None;
                 Outcome::commit(edits)
             }
-            Act::Recolour(colour) => self.restyle(cx, &|p| Pen { colour: *colour, ..p }),
-            Act::Fade(opacity) => self.restyle(cx, &|p| Pen { opacity: *opacity, ..p }),
+            Act::Restyle(change) => self.restyle(cx, &|p| change.apply(p)),
             Act::Text { .. } => Outcome::default(),
         }
     }

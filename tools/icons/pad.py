@@ -191,6 +191,12 @@ DRAWN = {
         INK,
     ),
     "close": ('<path d="M6 6l12 12M18 6 6 18"/>', INK),
+    # The value keys' swap: fill and outline trade colours (H10).
+    "swap": (
+        '<path d="M7 17V11C7 8.8 8.8 7 11 7H16.4"/>'
+        '<path d="M16 4.2 20.2 7 16 9.8z" fill="currentColor"/><path d="M4.2 16.6 7 20.8 9.8 16.6z" fill="currentColor"/>',
+        INK,
+    ),
     "zoom_in": ('<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/>' f'<path d="M7 10h6M10 7v6"{ACT}/>', BLUE),
     "zoom_out": ('<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/>' f'<path d="M7 10h6"{ACT}/>', BLUE),
     # The layer rows' keys.

@@ -8,9 +8,9 @@ use crate::dash::{self, Piece};
 use crate::hatch::{self, Mark};
 use crate::hit::{Take, Window};
 use crate::media;
-use crate::model::{Body, Hatch, Item, Note, Place, Sticky};
+use crate::model::{Body, Hatch, Item, Line, Note, Place, Sticky};
 use crate::outline::{self, Node};
-use crate::pen::{Colour, Pen, Size};
+use crate::pen::{Colour, Dash, Outline, Pen, Size};
 use crate::{Point2, Vec2};
 
 /// A colour as `0xRRGGBBAA`.
@@ -177,8 +177,10 @@ pub fn hatch(f: &Hatch, pen: Pen, place: &dyn Fn(Point2) -> Point2, k: f64) -> V
     let c = colour(pen);
     let size: Size = pen.size;
     let rings: Vec<Vec<Point2>> = hatch::rings(f).map(|r| r.iter().map(|p| place(*p)).collect()).collect();
+    let mut out = boundary(&rings, pen, f.scale * k);
     if f.pattern == hatch::Pattern::Solid {
-        return vec![Part { geom: Geom::Rings(rings), colour: Rgba((c.0 & 0xffff_ff00) | 0x8c) }];
+        out.insert(0, Part { geom: Geom::Rings(rings), colour: Rgba((c.0 & 0xffff_ff00) | 0x8c) });
+        return out;
     }
     let width = HATCH_PX * size.factor() * f.scale * k;
     let (mut segs, mut dots) = (Vec::new(), Vec::new());
@@ -188,14 +190,29 @@ pub fn hatch(f: &Hatch, pen: Pen, place: &dyn Fn(Point2) -> Point2, k: f64) -> V
             Mark::Dot(p) => dots.push(place(p)),
         }
     }
-    let mut out = vec![Part { geom: Geom::Rings(rings), colour: tint(c) }];
+    let mut fill = vec![Part { geom: Geom::Rings(rings), colour: tint(c) }];
     if !segs.is_empty() {
-        out.push(Part { geom: Geom::Lines { segs, width }, colour: c });
+        fill.push(Part { geom: Geom::Lines { segs, width }, colour: c });
     }
     if !dots.is_empty() {
-        out.push(Part { geom: Geom::Dots { at: dots, r: width }, colour: c });
+        fill.push(Part { geom: Geom::Dots { at: dots, r: width }, colour: c });
     }
-    out
+    fill.append(&mut out);
+    fill
+}
+
+/// A hatch's outline (H10): each placed ring drawn as a closed solid line of the pen at `scale` sheet units per px,
+/// in the outline's colour; nothing when it has none.
+fn boundary(rings: &[Vec<Point2>], pen: Pen, scale: f64) -> Vec<Part> {
+    let Outline::Ink(colour) = pen.outline else { return Vec::new() };
+    let pen = Pen { colour, dash: Dash::Solid, ..pen };
+    rings
+        .iter()
+        .flat_map(|r| {
+            let ring = Line { vertices: r.clone(), closed: true, scale };
+            line(&outline::line_nodes(pen.medium, pen.size, &ring), pen)
+        })
+        .collect()
 }
 
 #[cfg(test)]
