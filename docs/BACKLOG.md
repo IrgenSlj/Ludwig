@@ -54,7 +54,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | S5 | Instruments drawn properly: ruler, set squares, T-square, compass and beam compass, protractor, shaper template, drafting machine | D1–D6 |
 | W0 | One base maths: the kernel's K0 values, exact predicates, angles and intervals under kernel, material and sketchbook; the duplicate vector types and angle modules go | O8 |
 | W1 | One command table and lifecycle: `ops` rows hosted by both programs, spec 12's operator contract with operators, tools and aids, chrome state as a pure module; the pad's catalogue becomes rows plus a binding | O3 O5 O7 |
-| R1 | Review of S2–S5 (owner, 2026-12-12): keys that stay pressed, the Sketch order, one pencil key, one fill key, lighter keys, Esc/Enter for instruments, scaling instruments, measure as a dimension, a drawn eraser, match properties, brush size and opacity on the paper, the group preview on hover, the tool's keys under its group key, keys that rest out of sight | A11 B11–B17 C2 D7 D8 E4 G4 H5 H6 |
+| R1 | Review of S2–S5 (owner, 2026-12-12): keys that stay pressed, the Sketch order, one pencil key, one fill key, lighter keys, Esc/Enter for instruments, scaling instruments, measure as a dimension, a drawn eraser, match properties, brush size and opacity on the paper, the group preview on hover, the tool's keys under its group key, keys that rest out of sight; the eraser's own group, a size wheel, the hatch icon | A11 B11–B18 C2 C3 D7 D8 E4 G4 H5–H7 |
 | S6 | Media: colour pencil, marker, chalk, pastel, watercolour, paper tape; media as data; paper grain renderer | E1–E3 |
 | W2 | Underlay core and the pad host: import images and PDFs, place, calibrate by two points, crop, opacity, looks (mono, sepia, sketch); a PDF reader loaded only on import | O1 |
 | W3 | Page core (formats, scale ladder, frames) and print at true scale, shared with produce | O2 O4 |
@@ -131,12 +131,14 @@ traces from the S8 devices.
 | B15 | While a tool runs, its own keys (white circles) sit right under its group key and the other keys step aside; they come back when the command ends or the group key is pressed | The rail lays out from the session's state: the running tool's controls under its group key | R1 | planned |
 | B16 | Keys rest out of sight when no pointer has come near for some seconds and come back smoothly on approach | Rest after idle, wake by proximity, focus or touch near the rail; no fade under reduced motion | R1 | planned |
 | B17 | Straight lines key is not needed beside the rule | Removed; Shift draws on the quick rule as before | R1 | done (W1) |
+| B18 | The eraser gets its own group key with its ways of erasing: the whole item (as now), what the cursor circle covers (its radius set like a stroke's size), and a window drawn on the paper that takes everything inside | Group `erase` with three entries on the one erase command; the circle and the window cut strokes and lines at their edge, a cut item splitting into pieces, one edit per gesture | R1 | planned |
 
 ### C. Context bar
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
 | C1 | Stroke size, stroke style (continuous, dashed, dotted, dash-dot), colour from the limited palette plus RGB entry | Size, dash and colour as data on the stroke (`pen.rs`, `dash.rs`); nine palette colours, the instrument's own colour, any RGB; shown as value keys on the rail (B8), the colour as a two-column grid | S2, S3 | done |
 | C2 | More range and control over stroke size, opacity and texture; drag on the paper to set size and opacity, as in the common photo editors | Size 0.1–40 mm, opacity 5–100 %; Alt+drag on the paper (right larger, down more opaque, one axis at a time), `[` `]` and Shift+`[` `]` step; one style change per drag, Esc restores; texture is the paper relief, a key on the rail (lab `brush-controls`) | R1, S6.4 | planned (texture with S6.4) |
+| C3 | Every size on a sliding wheel instead of three size keys, which limit too much | The size value key turns a wheel: drag along it or turn the scroll wheel, continuous from 0.1 to 40 mm in even steps of ratio; the stored size is a number, the three old sizes read as their widths | R1 | planned |
 
 ### D. Instruments
 | Id | Request | How | Stage | State |
@@ -188,6 +190,7 @@ traces from the S8 devices.
 | H4 | The hatch tool should be more useful and inspiring | Period tools in the Fill group (section liner, wash, screen tone); a tap fills the smallest closed region around it, holes kept; a drag lays a lasso | S2 | done; live preview on the region in S3 |
 | H5 | Three fill keys are unclear | One fill key; the pattern (lines, solid, dots, the catalogue's hatches) is a value, like the pencil's colour | R1 | planned |
 | H6 | Match properties | A tool: a tap on an item takes its style, then taps on others give it to them, one edit each | R1 | planned |
+| H7 | The hatch icon reads as a shaper: draw it as 45° parallel lines inside a thin dashed outline | Icon redrawn in `tools/icons/pad.py` | R1 | planned |
 
 ### I. Diagrams and annotation
 | Id | Request | How | Stage | State |
@@ -225,6 +228,7 @@ traces from the S8 devices.
 | L12 | The cross is never black: mostly red, sometimes blue, white on dark grounds. Large and alone: no ground. Large with the name: the badge on the left, with its fill. Small after the name, like a dot: the angles in red, or a red badge with the angles in white | Decision "The mark: never black"; tab icons a red badge with white angles; canvas brand boards redrawn to the rule | D5 | done: tab icons from `tools/icons/mark.py`, canvas board "Mark: colour and ground", Brand board redrawn red |
 | L13 | Design stages (feasibility, concept, …) are presets that set Ludwig up for each stage; the user changes them or makes new ones; the choice is not on the main screen, since a project stays in a stage for months | Decision "A design stage is a preset of the project": data naming `ops` command ids, precision, styles, rendition, checks; chosen in project settings or at a gate | shell | decided |
 | L14 | Transfer the Pad's exact key style and colour grouping to Ludwig's design board, one design across both programs | Canvas board "Main window, draft 4: the Pad's keys": the Pad's key CSS read from its page, Ludwig's seven groups on the rail, three washes only Ludwig uses; decision "One key and one wash per group, in both programs" | D5 | done on the canvas; Ludwig's client follows with its rail |
+| L15 | Clear the Ludwig design canvas of old design elements; keep only the latest drafts, concise | Superseded boards leave the canvas (their versions stay in its history); boards showing the variations of a decided part stay (owner, 2026-12-12: "keep variations of decided parts"); one board per subject | D5 | planned |
 
 ### M. Materials
 | Id | Request | How | Stage | State |
