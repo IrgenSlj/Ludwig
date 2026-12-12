@@ -60,3 +60,4 @@ Keep source files under ~600 lines and split by concern before they grow past th
 - `docs/ARCHITECTURE.md`: foundation contracts (invariants, document model, edits/proposals, `ops` registry, `link` protocol); `deny.toml` is the supply-chain gate (`cargo deny check`).
 - `docs/spec/`: implementation-ready engineering spec, documents 01–16.
 - `docs/DECISIONS.md`: open questions and accepted decisions.
+- `docs/BACKLOG.md`: every owner request for the sketchbook and the design, with stage and state; work it in stage order.
