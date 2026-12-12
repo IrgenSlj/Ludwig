@@ -1,7 +1,8 @@
 // The size wheel: a ridged thumb wheel beside the rail for a size the pad keeps as a number (a nib's, a note's, the
 // eraser circle's). It turns through the stops the pad lists (`chrome.wheel`), and each stop it rests on is a style
-// command. Drag along it, turn the scroll wheel over it or over its key, or use the arrow keys; the readout is what
-// the size draws as it lands on the paper. Nothing here decides a size: the stops and the readout come from the pad.
+// command. Drag along it, turn the scroll wheel over it or over its key, or use the arrow keys; a double tap brings
+// the default size back. The readout is what the size draws as it lands on the paper. Nothing here decides a size:
+// the stops, the default and the readout come from the pad.
 
 import { h } from './dom.js';
 
@@ -11,6 +12,8 @@ const STEP_PX = 14;
 const NOTCH = 100;
 /** The widest preview spot, px. */
 const SPOT_PX = 40;
+/** Two taps on the wheel this close, ms, bring the default size back. */
+const TAP_MS = 350;
 
 /** Whether control `c` is the tool's size wheel. */
 export function isWheel(c, s) {
@@ -38,12 +41,13 @@ export class Wheel {
     this.s = null;
     this.walk = null;
     this.acc = 0;
+    this.tapped = -Infinity;
     this.el = h('div', { class: 'wheel', role: 'slider', tabindex: '0', 'aria-valuemin': '0' });
     this.drum = this.el.appendChild(h('div', { class: 'drum' }));
     this.out = this.el.appendChild(h('div', { class: 'out' }));
     this.el.addEventListener('pointerdown', (e) => this.down(e));
     this.el.addEventListener('pointermove', (e) => this.drag(e.clientX, e.clientY));
-    this.el.addEventListener('pointerup', () => this.release());
+    this.el.addEventListener('pointerup', (e) => this.release(e.timeStamp));
     this.el.addEventListener('pointercancel', () => this.release());
     this.el.addEventListener('wheel', (e) => this.scroll(e), { passive: false });
     this.el.addEventListener('keydown', (e) => this.keydown(e));
@@ -104,12 +108,27 @@ export class Wheel {
     this.turn(Math.round(dy / STEP_PX), w.from);
   }
 
-  /** Ends a turn; whether the wheel moved. */
-  release() {
-    const moved = !!this.walk?.moved;
+  /** Ends a turn; whether the wheel moved. A tap on the wheel itself (at time `t`) that follows another resets it. */
+  release(t) {
+    const w = this.walk;
+    const moved = !!w?.moved;
     this.walk = null;
+    if (w && !moved && t !== undefined) {
+      if (t - this.tapped < TAP_MS) {
+        this.tapped = -Infinity;
+        this.reset();
+      } else this.tapped = t;
+    }
     if (this.s?.wheel) this.update(this.s, this.el.getAttribute('aria-label'));
     return moved;
+  }
+
+  /** Back to the default size. */
+  reset() {
+    const d = this.s.wheel.default;
+    if (d === this.value()) return;
+    navigator.vibrate?.(4);
+    this.set(this.c, d);
   }
 
   scroll(e) {

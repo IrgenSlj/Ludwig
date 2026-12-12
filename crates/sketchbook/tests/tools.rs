@@ -246,7 +246,7 @@ fn a_size_is_any_number_on_the_wheel_and_reads_as_what_it_draws_on_the_paper() {
     r.drag((100.0, 300.0), (500.0, 300.0));
     assert_eq!(live(&r)[0].size, Size::LADDER[17]);
     let w = r.pad.chrome().wheel.unwrap();
-    assert_eq!((w.control, w.stops.len()), (Control::Size, 29));
+    assert_eq!((w.control, w.stops.len(), w.default), (Control::Size, 29, Size::MEDIUM));
     assert!(w.px > 2.0 && w.px < 5.0, "the pen's line at 2.4 times, {} px", w.px);
     // Zoomed in twice as close, the same nib lands half as wide on the paper.
     r.cmd(r#"{"do":"zoom","k":2}"#);

@@ -79,12 +79,14 @@ impl SheetView {
     }
 }
 
-/// A size wheel: the control it sets, the stops it turns through, and what the size drawn now comes to, on the
-/// screen (px) and as it lands on the paper (mm; screen mm where the sheet is no paper).
+/// A size wheel: the control it sets, the stops it turns through, the size a double tap brings it back to, and what
+/// the size drawn now comes to, on the screen (px) and as it lands on the paper (mm; screen mm where the sheet is no
+/// paper).
 #[derive(Clone, Debug, PartialEq)]
 pub struct WheelView {
     pub control: Control,
     pub stops: &'static [Size],
+    pub default: Size,
     pub px: f64,
     pub mm: f64,
 }
@@ -273,6 +275,7 @@ impl ToJson for WheelView {
         out.obj()
             .field("control", &self.control)
             .field("stops", &self.stops)
+            .field("default", &self.default)
             .field("px", &self.px)
             .field("mm", &self.mm);
     }
@@ -282,7 +285,8 @@ impl Pad {
     fn wheel_view(&self) -> Option<WheelView> {
         let (control, px) = self.entry.kind.sized(&self.style)?;
         let scope = self.scope();
-        Some(WheelView { control, stops: &Size::LADDER, px, mm: px * scope.paper_per_unit * scope.units_per_px })
+        let mm = px * scope.paper_per_unit * scope.units_per_px;
+        Some(WheelView { control, stops: &Size::LADDER, default: Size::default(), px, mm })
     }
 }
 

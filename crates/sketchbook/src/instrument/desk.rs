@@ -125,6 +125,21 @@ impl Desk {
         self.laid.iter().find(|l| l.kind == kind)
     }
 
+    /// Turns a laid instrument to `dir` about its pivot, which stays where it is.
+    fn turn_to(l: &mut Laid, dir: Dir2, scope: &Scope) {
+        let k = scope.k(l.form.sizing);
+        let pivot = l.pose.place(k).sheet(l.form.pivot);
+        let after = Pose { at: Point2::ORIGIN, dir }.place(k);
+        l.pose = Pose { at: pivot - after.vector(l.form.pivot.to_vec()), dir };
+    }
+
+    /// Turns an instrument back level, its own x along the sheet's, about its pivot. Returns whether it is out.
+    pub fn level(&mut self, kind: Kind, scope: &Scope) -> bool {
+        let Some(l) = self.laid.iter_mut().find(|l| l.kind == kind) else { return false };
+        Self::turn_to(l, Dir2::X, scope);
+        true
+    }
+
     fn place(l: &Laid, scope: &Scope) -> Place {
         l.pose.place(scope.k(l.form.sizing))
     }
@@ -225,14 +240,10 @@ impl Desk {
                 self.grab = Some(Grab::Move { id, kind, last: p, touch });
             }
             Grab::Turn { id: g, kind, from, dir } if g == id => {
-                let Some(k) = k(kind, self) else { return true };
-                let l = self.laid.iter_mut().find(|l| l.kind == kind).expect("found above");
-                let place = l.pose.place(k);
-                let pivot = place.sheet(l.form.pivot);
+                let Some(l) = self.laid.iter_mut().find(|l| l.kind == kind) else { return true };
+                let pivot = Self::place(l, scope).sheet(l.form.pivot);
                 let Some(now) = Dir2::new(p - pivot) else { return true };
-                let turned = angle::detent(angle::turn(dir, angle::turn_between(from, now)));
-                let after = Pose { at: Point2::ORIGIN, dir: turned }.place(k);
-                l.pose = Pose { at: pivot - after.vector(l.form.pivot.to_vec()), dir: turned };
+                Self::turn_to(l, angle::detent(angle::turn(dir, angle::turn_between(from, now))), scope);
             }
             Grab::Two { a, b, kind, pose, span, mid } if a.0 == id || b.0 == id => {
                 let (a, b) = if a.0 == id { ((id, p), b) } else { (a, (id, p)) };
@@ -460,6 +471,11 @@ mod tests {
         let l = d.find(Kind::Rule).unwrap();
         assert!((l.pose.dir.vec() - angle::degree(45).vec()).length() < 1e-12, "{:?}", l.pose.dir);
         assert!(l.pose.at.distance(pivot) < 1e-9);
+        assert!(d.release(2) && d.level(Kind::Rule, &s));
+        let l = d.find(Kind::Rule).unwrap();
+        assert_eq!(l.pose.dir, Dir2::X, "levelled");
+        assert!(l.pose.at.distance(pivot) < 1e-9, "about its pivot");
+        assert!(!d.level(Kind::Protractor, &s), "only one that is out");
     }
 
     #[test]

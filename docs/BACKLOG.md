@@ -55,6 +55,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | W0 | One base maths: the kernel's K0 values, exact predicates, angles and intervals under kernel, material and sketchbook; the duplicate vector types and angle modules go | O8 |
 | W1 | One command table and lifecycle: `ops` rows hosted by both programs, spec 12's operator contract with operators, tools and aids, chrome state as a pure module; the pad's catalogue becomes rows plus a binding | O3 O5 O7 |
 | R1 | Review of S2–S5 (owner, 2026-12-12): keys that stay pressed, the Sketch order, one pencil key, one fill key, lighter keys, Esc/Enter for instruments, scaling instruments, measure as a dimension, a drawn eraser, match properties, brush size and opacity on the paper, the group preview on hover, the tool's keys under its group key, keys that rest out of sight; the eraser's own group, a size wheel, the hatch icon | A11 B11–B18 C2 C3 D7 D8 E4 G4 H5–H7 |
+| R2 | Second review (owner, 2026-12-12): a double tap resets a rotation or a size; two instruments of character, the round glasses (a magnifier) and the cocktail glass (a circle rim), fixed in size | D9–D11 |
 | S6 | Media: colour pencil, marker, chalk, pastel, watercolour, paper tape; media as data; paper grain renderer | E1–E3 |
 | W2 | Underlay core and the pad host: import images and PDFs, place, calibrate by two points, crop, opacity, looks (mono, sepia, sketch); a PDF reader loaded only on import | O1 |
 | W3 | Page core (formats, scale ladder, frames) and print at true scale, shared with produce | O2 O4 |
@@ -151,6 +152,9 @@ traces from the S8 devices.
 | D6 | Bring back the instrument graphics of the earlier prototypes: ruler, compass, protractor, set square, shape template, drafting machine (owner's reference pictures: a drafting machine, a shape template with a protractor, a pencil study of compass, protractor, ruler and paper roll) | Research note on prototypes 2–4 and the real instruments first; then drawn from that note | S5 | done: research note lab/research/instruments, then drawn from it |
 | D7 | Tools drawn as things, the eraser first | The eraser shows a rubber block under the pointer at its true width | R1 | planned |
 | D8 | Controlled scaling: the protractor's radius, the shape template's size | A scale handle beside the rotate handle; steps of the standard sizes, free with Alt | R1 | planned |
+| D9 | A double tap or click on a tool's rotation handle brings it back to its default | A double tap on an instrument's grip turns it back level about its pivot (`Desk::level`); a double tap on the size wheel brings the default size back (`chrome.wheel.default`); a double tap on the body still takes the instrument away | R2 | done |
+| D10 | Round glasses after a famous architect's, as real as the other instruments: they magnify the sketch below and their outline can be drawn | A desk instrument of fixed size: two round lenses that enlarge what lies under them, rims whose edges hold a stroke; not scalable | R2 | planned |
+| D11 | A cocktail glass seen from above with an olive on a pick, after a famous architect's favourite drink, with a simple liquid effect; its rim draws circles | A desk instrument of fixed size: a round glass whose rim holds a stroke to a circle, the liquid shown with a slow light; not scalable | R2 | planned |
 
 ### E. Media
 | Id | Request | How | Stage | State |

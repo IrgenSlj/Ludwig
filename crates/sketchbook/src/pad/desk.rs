@@ -1,9 +1,10 @@
 //! The drafting desk in the session. Instruments lie over the sheets: a press on one moves it (on its grip, turns
-//! it; a second finger turns it with the first), before the recognizer sees the press, and a double tap on one
-//! takes it away. A pen or mouse still draws while a finger holds an instrument. A stroke of a guided tool that
-//! starts within reach of an edge is held to that edge to its end; one started with Shift is held to the quick rule. Points between two events
-//! on a round edge are filled in, so an arc never cuts a corner. The desk goes to the painter as bodies, poses and
-//! what is pointed out over them ([`Pad::sync_desk`]).
+//! it; a second finger turns it with the first), before the recognizer sees the press. A double tap on the grip
+//! turns it back level; on the body, it takes it away. A pen or mouse still draws while a finger holds an
+//! instrument. A stroke of a guided tool that starts within reach of an edge is held to that edge to its end; one
+//! started with Shift is held to the quick rule. Points between two events on a round edge are filled in, so an
+//! arc never cuts a corner. The desk goes to the painter as bodies, poses and what is pointed out over them
+//! ([`Pad::sync_desk`]).
 
 use super::Pad;
 use crate::gesture::{Button, Phase, Point, PointerInput};
@@ -25,9 +26,9 @@ pub(super) struct Instruments {
     hover: Option<Held>,
     /// Pointers the desk has: one moving or turning an instrument, or a finger ignored while one is held.
     taken: Vec<u32>,
-    /// Presses on instruments, counted into taps, and the instrument the series is on.
+    /// Presses on instruments, counted into taps, and the instrument the series is on (and whether on its grip).
     taps: Taps,
-    tapped: Option<instrument::Kind>,
+    tapped: Option<(instrument::Kind, bool)>,
 }
 
 fn lerp(a: f64, b: f64, t: f64) -> f64 {
@@ -120,7 +121,7 @@ impl Pad {
                         Some(Held::Ray { .. })
                     );
                 let ins = &mut self.instruments;
-                let on = ins.desk.hit(at, &scope).map(|(kind, _)| kind);
+                let on = ins.desk.hit(at, &scope);
                 let take = e.button == Button::Primary
                     && self.recognizer.idle()
                     && !mark
@@ -129,7 +130,7 @@ impl Pad {
                     ins.taken.push(e.id);
                     ins.hover = None;
                     if ins.tapped != on {
-                        ins.taps = Taps::new(); // a series counts on one instrument only
+                        ins.taps = Taps::new(); // a series counts on one part of one instrument only
                         ins.tapped = on;
                     }
                     ins.taps.down(e.pointer, e.t_ms, e.at);
@@ -146,9 +147,16 @@ impl Pad {
                 ins.taken.retain(|&id| id != e.id);
                 ins.desk.release(e.id);
                 let double = ins.taps.up().is_some_and(|n| n >= 2) && e.phase == Phase::Up;
-                if let (true, Some(kind)) = (double, ins.tapped) {
-                    ins.taps = Taps::new();
-                    self.removed(kind);
+                match (double, ins.tapped) {
+                    (true, Some((kind, true))) => {
+                        ins.taps = Taps::new();
+                        ins.desk.level(kind, &scope);
+                    }
+                    (true, Some((kind, false))) => {
+                        ins.taps = Taps::new();
+                        self.removed(kind);
+                    }
+                    _ => {}
                 }
                 self.changed.chrome = true; // the desk is kept with the settings
                 true

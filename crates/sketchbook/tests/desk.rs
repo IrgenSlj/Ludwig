@@ -7,11 +7,11 @@
 
 mod rig;
 
-use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Mods;
 use ludwig_sketchbook::json;
 use ludwig_sketchbook::model::{Body, Guide, Stroke};
 use ludwig_sketchbook::taps::Pointer;
+use ludwig_sketchbook::{Dir2, Point2, Vec2};
 use rig::Rig;
 
 const PX: f64 = 96.0 / 25.4;
@@ -113,6 +113,36 @@ fn a_latched_pen_started_by_an_edge_stays_on_it() {
     let s = &strokes(&r)[0];
     assert!(matches!(s.guide, Guide::Ruler { .. }));
     assert!(s.samples.iter().all(|p| (p.at.y - 16.0).abs() < 1e-9), "every point on the edge");
+}
+
+#[test]
+fn a_double_tap_on_the_grip_levels_it_and_on_the_body_takes_it_away() {
+    let mut r = with_rule();
+    r.pad.take_scene();
+    // The zero (the pivot) is at sheet (−150, −16); the grip is 16 mm short of the far end, mid-width. Sheet y is up.
+    let screen = |p: Vec2| (400.0 + p.x * PX, 300.0 - p.y * PX);
+    let zero = Vec2::new(-150.0, -16.0);
+    let grip = Vec2::new(284.0, 16.0);
+    let turned = |deg: f64| {
+        let (s, c) = deg.to_radians().sin_cos();
+        zero + Vec2::new(grip.x * c - grip.y * s, grip.x * s + grip.y * c)
+    };
+    r.drag(screen(zero + grip), screen(turned(29.0)));
+    let axis = r.pad.take_scene().desk.unwrap()[0].axis;
+    assert!((axis.vec() - Vec2::new(0.866, 0.5)).length() < 1e-3, "turned onto the 30° detent: {axis:?}");
+
+    let at = screen(turned(30.0));
+    r.click(at.0, at.1);
+    r.click(at.0, at.1);
+    let desk = r.pad.take_scene().desk.unwrap();
+    assert_eq!(desk[0].axis, Dir2::X, "level again");
+    assert!(desk[0].at.distance(Point2::new(-150.0, -16.0)) < 1e-9, "about its zero");
+    assert_eq!(r.pad.chrome().desk, ["rule"], "still out");
+
+    r.click(400.0, 300.0);
+    r.click(400.0, 300.0);
+    assert!(r.pad.chrome().desk.is_empty(), "a double tap on the body takes it away");
+    assert_eq!(r.items(), 0, "and draws nothing");
 }
 
 #[test]
