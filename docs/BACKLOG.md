@@ -64,6 +64,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | R4 | Fourth review (owner, 2026-12-12): value keys only while their command runs, the colour key for a selection; a wheel that shows the line; smaller instruments; fill by circle and window; rectangular windows that take what they touch or what is inside | A12 C4 C5 D12 H8 |
 | R5 | Fifth review (owner, 2026-12-12): the zoom key back under the layers key; a more detailed cross on the file key; keys that rest and wake in a set order (the file key last to rest and first back, the others back as the pointer nears them), with the times as settings and a calm default | B19 B20 L16 |
 | R6 | Fault report (owner, 2026-12-12): nothing draws, or the eraser takes everything; check the wiring | F9 A12 |
+| R7 | Seventh review (owner, 2026-12-12): complete the pad and consolidate the shared modules (text and fonts, plot, pop-ups, key bindings, the `.mies` format), then Ludwig in 2D, then a clean codebase and the base marked, then the kernel's compartments; a double tap that always works; hatch never called fill | A13 A14 B16 B19 B20 C2 C4 C5 C6 D10 D11 D12 F10–F14 H8 H9 L15–L18 N5 O4 O9–O11 K2 Q1 Q2 |
 | S6 | Media: colour pencil, marker, chalk, pastel, watercolour, paper tape; media as data; paper grain renderer | E1–E3 |
 | W2 | Underlay core and the pad host: import images and PDFs, place, calibrate by two points, crop, opacity, looks (mono, sepia, sketch); a PDF reader loaded only on import | O1 |
 | W3 | Page core (formats, scale ladder, frames) and print at true scale, shared with produce | O2 O4 |
@@ -79,6 +80,30 @@ W0 is done: K0 is the base crate `crates/math` under material and the sketchbook
 
 The size pass ran before S6 (after S5 the module was at its 640/200 KB
 budget) and is done: 446 / 158 KB.
+
+### R7 in steps: the base
+
+The owner's order (2026-12-12): complete the pad and consolidate the modules
+Ludwig will share, then a first Ludwig in 2D on the pad's UI, then a clean
+codebase and the base marked complete, then the kernel's compartments, so the
+2D and 3D commands are built on the right parts. Each step ends with the
+gates green, a push to main and the test site updated. What the owner misses
+in daily use goes first.
+
+| Step | Content | Items | State |
+|---|---|---|---|
+| R7.1 | Daily faults: the double tap that always works (research first), the paper texture that scales, hatch never called fill, stand and landscape, the cross never black, the test drawings cleared | A13 F10 F11 F14 H9 L17 | planned |
+| R7.2 | The rail at rest and the mark: keys rest and wake in order with the times as settings, the zoom key under layers, the bigger file key in angles and cladding, value keys only while their command runs, the wheel; the design canvas cleared | B16 B19 B20 C4 C5 L15 L16 | planned |
+| R7.3 | Pop-ups: one template; Layers with an opacity slider and one EDIT key per sheet; the sheet's settings in a pop-up and the paper's edit mode (edges, corners, move) | F12 F13 L18 | planned |
+| R7.4 | Drawing: hatch by circle and by window, line opacity and flow, the round glasses and the cocktail glass, smaller instruments; the R1 remainder (the tool's keys under its group key, the eraser drawn as a thing, scaling instruments, measure as a dimension, match properties) | H8 C2 C6 D10 D11 D12 B15 D7 D8 G4 H6 | planned |
+| R7.5 | Shared modules: key bindings, text and fonts, plot, the `.mies` format; the rule that a program carries every module it uses | A14 O9 O4 O11 O10 K2 | planned |
+| R7.6 | Ludwig in 2D on the pad's UI, sharing x and y and the data with the pad | N5 | planned |
+| R7.7 | Clean codebase; the base marked complete | Q1 | planned |
+| R7.8 | The kernel's modules and compartments, for discussion | Q2 | planned |
+
+After the base: S6.4–S6.7 (the WebGL2 sheets, papers at true size, the
+swatch bench, tape, watercolour), S7 (diagrams and annotation), S8 (devices),
+W2 (underlays), W4–W5 (the chat, trace to model).
 
 ### S6 in steps
 
@@ -120,6 +145,8 @@ traces from the S8 devices.
 | A10 | ‹ › buttons step the current scale | Closer and Farther (keys `=` and `-`) step the view through the standard scales, 1:1 to 1:5000, where the sheet is to scale, and through fixed zoom steps where it is not (`pad/zoom.rs`) | S4 | done |
 | A11 | Esc ends the command and the instrument leaves the paper; Enter completes it and the instrument stays; choosing another tool mid-command keeps the instrument; a double tap on a lying instrument removes it | The `ops` lifecycle in the pad session, one rule for every instrument; Esc twice drops a line in progress, then the instrument | R1 | done (W1) |
 | A12 | A window drawn with the pointer is a rectangle; with Shift it is a freehand loop. Dragged to the left it takes everything it touches; dragged to the right, only what lies wholly inside | One rule for every window (select, the window eraser, window fill), read from the drag's direction on the screen; a window that takes what it touches is drawn dashed, one that takes what is inside solid (`hit::Window`). The eraser never removes ink outside the window: dragged left it cuts at the edge, dragged right it takes the items wholly inside (R6) | R4 R6 | done: `hit::Window`, select and the window eraser |
+| A13 | The double tap that starts drawing always works, slow or quick; it is still not consistent | The pen latch re-engineered from recorded timings: the count judged from the first release to the second press, a window that fits slow double clicks, the user's own rhythm learned within bounds, and a check that replays slow, quick and trackpad-tap sequences (research first) | R7 | research first |
+| A14 | Keys, gestures, trackpad and mouse do what people expect from drawing programs; the owner's own gestures and aliases are never overridden; the bindings carry to Ludwig, some stay the pad's own | One binding table per program over the `ops` rows: shared defaults, program-only rows, the owner's set marked as kept; a test refuses a clash or an override of a kept binding | R7 | planned |
 
 ### B. Group buttons
 | Id | Request | How | Stage | State |
@@ -153,6 +180,7 @@ traces from the S8 devices.
 | C3 | Every size on a sliding wheel instead of three size keys, which limit too much | The size value key turns a wheel: hold and slide, drag along it, scroll or arrow keys, through quarter-octave stops from 1/8 to 16 times the tool's own size; the stored size is a number, the three old sizes read as theirs; the key reads mm on the paper | R1 | done: `pen::Size`, `apps/pad/wheel.js` |
 | C4 | The size wheel shows the line getting thinner or thicker; otherwise drop it and keep only the changing dot by the key | The wheel's drum is a wedge at the widths of its stops, so turning it shows the line grow or thin; beside it a sample of the line at its width, dash and colour | R4 | planned |
 | C5 | A value key shows only while a command that reads it runs: the hatch pattern with the fill, the line and the colour with the tools that draw; the colour also while items are selected, to change theirs | A tool runs until Esc with nothing in progress, a tap on its pressed key, or another tool; then the pad rests in select and the rail shows no value keys. A selection brings the colour key; a pick recolours the selection as one edit | R4 | planned |
+| C6 | Line transparency and flow | Opacity (how see-through the line is) and flow (how much one pass lays down, so passes build up) are style values beside size, set by the value keys and by a drag on the paper (C2) | R7 | planned |
 
 ### D. Instruments
 | Id | Request | How | Stage | State |
@@ -183,13 +211,18 @@ traces from the S8 devices.
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
 | F1 | Paper types: neutral tracing with rough edges, matte/satin/gloss white, yellow detail tracing, blueprint, blackboard | Seven stocks as data (`paper.rs`: tone, tooth, sheen, dark); the ground is derived (`ground.rs`) and painted with a cached tooth tile (`ground.js`) | S4 | done |
-| F2 | Industry standard sizes | ISO A4–A0 upright or across, rolls 297–914 mm wide (1200 mm cut), or endless | S4 | done |
+| F2 | Industry standard sizes | ISO A4–A0 stand or landscape, rolls 297–914 mm wide (1200 mm cut), or endless | S4 | done |
 | F3 | Opacity per tracing sheet; edge effects that can be switched | Veil per trace sheet; edge cut (soft shadow), torn (both ends, seeded by the sheet) or taped (four strips); set in the Layers panel | S4 | done |
 | F4 | Screen tones: not too yellow, white not too white, cooler but human, not flat; separate from the brand palette; 3 tones getting lighter as sheets stack; a lab bench for continuous tests | Set A neutral-cool ships: matte #FBFCFE, tracing veil #F2F5F8 at 0.45, which over matte gives set A's first ground #F7F9FB; the bench is `lab/screen/` (ignored), for trials on real screens | S4 | done |
 | F5 | Layers as a pop-up on the left that looks like a small ruled notebook: add, rename, hide, lock, reorder, opacity | Layers are the book's sheets: the Layers key (the notebook until S4) opens them beside the rail, top sheet first; rename in place, hide, lock (a locked sheet takes no marks), up and down, remove, veil for trace sheets; each is a pad command and an edit | S3 | done |
 | F6 | Sticky notes | Note item: text and sticky note tools; four sticky papers; typed in place, measured by the client, kept by the pad; moved and copied with select | S3 | done |
 | F7 | The tracing papers are the layers: textured, old-school sketching papers, with texture, colour and transparency as each layer's attributes | Every sheet has a paper stock; the notebook became the Layers panel (paper, size, edge, veil, scale per sheet) (DECISIONS) | S4 | done |
 | F9 | Nothing draws, or the eraser takes everything (fault, 2026-12-12) | A reload put the pad on the bottom sheet, under opaque paper, so strokes and erasing went where nothing shows. After a load the pad works on the topmost sheet that shows; the stored record keeps the sheet worked on; a press where a shown paper sheet above would hide the drawing is refused with a notice ("Sheet 1 is under Sheet 2") | R6 | done |
+| F10 | The paper texture does not scale with the paper | The tooth is anchored to the sheet in mm and scales with the zoom, within the lattice's levels (S6.3) | R7 | planned |
+| F11 | Clear the owner's test drawings | The items drawn while testing are erased as one edit in the owner's local book | R7 | planned |
+| F12 | An opacity slider in the Layers window | Every sheet row has a slider for its opacity | R7 | planned |
+| F13 | Each layer row has one EDIT key that opens the sheet's settings in a pop-up, so the rows are smaller and more show at once; while editing, the paper's edges and corners drag to resize and a drag inside the paper moves it | Sheet settings (paper, size, stand or landscape, edge, scale, opacity) in the pop-up template (L18); an edit mode on the sheet with edge, corner and move handles, one edit per drag | R7 | planned |
+| F14 | Always "stand" and "landscape", never "upright" and "across" | A wording rule for every text and name the user reads | R7 | planned |
 | F8 | Papers at true size (A4, A3…), zoom out past their edges, edges drawn per paper | The sheet sits on a desk when zoomed out; edge per stock (tracing rough, cartridge cut, blueprint trimmed) | S6.4 | planned |
 
 ### G. Scale and measurement
@@ -211,6 +244,7 @@ traces from the S8 devices.
 | H6 | Match properties | A tool: a tap on an item takes its style, then taps on others give it to them, one edit each | R1 | planned |
 | H7 | The hatch icon reads as a shaper: draw it as 45° parallel lines inside a thin dashed outline | Icon redrawn in `tools/icons/pad.py` | R1 | done |
 | H8 | Fill ways like the eraser's: fill whatever the circle touches, and fill by drawing a window | Circle fill and window fill on the one fill command; every closed region the circle sweeps over, or the window takes (A12), is filled with its holes kept, one edit per gesture | R4 | planned |
+| H9 | The hatch command is called hatch, never fill | The group, its key, entries, names and notices say hatch; old ids are read as hatch | R7 | planned |
 
 ### I. Diagrams and annotation
 | Id | Request | How | Stage | State |
@@ -230,6 +264,7 @@ traces from the S8 devices.
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
 | K1 | The community can add custom tools and share them | Sketch packs as data only (media, papers, templates, stamps, hatches), `ludwig.sketch-pack/1`; code plug-ins deferred for safety | S7 | planned |
+| K2 | Avoid dependencies: rewrite cleanly only the features we need; if one is needed, it is open source under a licence that lets a commercial business run on top of the open product | `deny.toml` licence list; a new dependency is recorded in DECISIONS with its licence | R7 | rule |
 
 ### L. Design canvas (brand and UI)
 | Id | Request | How | Stage | State |
@@ -249,7 +284,9 @@ traces from the S8 devices.
 | L13 | Design stages (feasibility, concept, …) are presets that set Ludwig up for each stage; the user changes them or makes new ones; the choice is not on the main screen, since a project stays in a stage for months | Decision "A design stage is a preset of the project": data naming `ops` command ids, precision, styles, rendition, checks; chosen in project settings or at a gate | shell | decided |
 | L14 | Transfer the Pad's exact key style and colour grouping to Ludwig's design board, one design across both programs | Canvas board "Main window, draft 4: the Pad's keys": the Pad's key CSS read from its page, Ludwig's seven groups on the rail, three washes only Ludwig uses; decision "One key and one wash per group, in both programs" | D5 | done on the canvas; Ludwig's client follows with its rail |
 | L15 | Clear the Ludwig design canvas of old design elements; keep only the latest drafts, concise | Superseded boards leave the canvas (their versions stay in its history); boards showing the variations of a decided part stay (owner, 2026-12-12: "keep variations of decided parts"); one board per subject | D5 | planned |
-| L16 | The file key shows the cross mark with more detail than the angles alone | A key form of the mark from `tools/icons/mark.py`: the angles with the cladding outline, drawn heavier so it holds at key size, in red; compared at key size against the angles with the Ts and the full section | R5 | planned |
+| L16 | The file key shows the cross mark bigger and with more detail than the angles alone; the owner picked form 2, angles and cladding | The `lc` form from `tools/icons/mark.py` in red, drawn heavier so it holds at key size, filling more of a larger file key | R5 R7 | planned |
+| L17 | The cross is never associated with black | No rendering of the mark in black anywhere: keys, icons, tab icons, the canvas, the site, plots; mostly red, sometimes blue, white on dark; `mark.py --check` refuses a black mark | R7 | planned |
+| L18 | One pop-up window design for both programs, simple and efficient, in the design language | A pop-up template: a title, a close key, rows of controls bound to commands, one spacing scale, the keys' rim and paper; a panel described as data and drawn by one renderer in each client | R7 | planned |
 
 ### M. Materials
 | Id | Request | How | Stage | State |
@@ -263,6 +300,7 @@ traces from the S8 devices.
 | N2 | The Ludwig+ mark floats top left; a click opens a row of pill keys (rounded rectangles with the round keys' rim) | Same board | D5 | planned |
 | N3 | The command line and chat at the bottom drawn as a typewriter's platen rolling the paper | Same board | D5 | planned |
 | N4 | Place every command group's keys round the screen to see the clutter, then decide what to fold | Same board, every group from the command list | D5 | planned |
+| N5 | A first version of Ludwig in 2D: x and y only, sharing coordinates and data with the pad; the pad's UI and graphics and canvas draft 3 (floating keys, the mark's row of pill keys, the platen) | A 2D client over the engine's plan view: the pad's rail and keys, the file key, the command line as the platen; the pad opens over it on the same sheet frame (O2) | R7 | planned |
 
 ### O. Shared modules (Ludwig and the Pad)
 | Id | Request | How | Stage | State |
@@ -270,11 +308,20 @@ traces from the S8 devices.
 | O1 | Import images and PDFs into the pad to trace them; few image commands: transform, crop, opacity, black and white, sepia, as sketch; the same module in Ludwig | Underlay core: two-point calibration, non-destructive looks as shaders, bytes by content hash, PDF raster on import | W2 | planned (PDF reader is a new dependency: owner) |
 | O2 | Same x,y coordinates in both programs; the pad has no vertical axis | A sheet stores the view plane (origin, u, v in model mm): sheet x,y are model x,y on that plane, z comes from the plane. `Frame` moves to the page core | W3 | answered (COMMANDS.md) |
 | O3 | An overview of the basic commands: shared, Ludwig only, pad only | `docs/COMMANDS.md`: shared, paired, Ludwig only, pad only | W1 | done; the table in code is `crates/ops` |
-| O4 | Print is the same module in both | Page core plus print at true scale; produce writes PDF with the same core | W3 | planned |
+| O4 | One PLOT module for both programs | Page core (sizes, stand or landscape, margins, frames, scale ladder) and plot at true scale to PDF and SVG with our own writers; the pad and produce call the same module | W3 R7 | planned |
 | O5 | Command icons and behaviour shared | One `CommandSpec` row per command (icon, keys, lifecycle); chrome state as a pure module both programs paint | W1 | built in the pad (rows, keys, lifecycle, current command); Ludwig binds the same rows in W4 |
 | O6 | The chat window in the pad once finished | The agent is a client of the command table (spec 15 §2); the platen panel (N3) hosted in both | W4 | planned |
 | O7 | Research the patterns and do the abstractions properly, rewriting where needed | `lab/research/shared-modules`: operator contract, declared commands with per-surface bindings, ports and adapters with a pure core | W1 | done |
 | O8 | Coordinate with the kernel's step-by-step plan | Modules are built like kernel stages (seam, stages, fixtures, checks); K0 becomes the one base maths; K4 views are what sheets lie on and produce prints | W0 | K0 as the base maths done (W0); K4 views wait for the kernel |
+| O9 | A text service module shared by both: the basic text keys and font management, with fonts built in: hand-drawn (the default), Confu, a drafting face like CAD lettering, a plain generic face | A crate with the font registry, text items' model and layout; a single-stroke drafting face of our own as data (plots need no font file); outline faces drawn by the client | R7 | planned |
+| O10 | Modules are built once and shared or not; each program carries every module it uses: the pad alone carries all it needs, and the pad taken out of Ludwig keeps its modules | A rule and a manifest per program; the layering test checks that a program's modules close over their dependencies | R7 | planned |
+| O11 | The `.mies` file format: one file both programs read and write; it holds a model, a pad book or both, saved and opened together or apart | A container with a manifest and named parts (model, books, media by hash); a program keeps the parts it does not read when it saves (research first) | R7 | research first |
+
+### Q. Base and kernel
+| Id | Request | How | Stage | State |
+|---|---|---|---|---|
+| Q1 | Clean the codebase of old and extra code and mark the base complete | Remove what nothing uses and what a later module replaced; one commit marks the base | R7 | planned |
+| Q2 | Discuss the kernel's modules and compartments, so the 2D and then the 3D commands are built right | A paper for the owner: the kernel stages, the 2D compartments the commands need, the order | R7 | after Q1 |
 
 ### P. Hosting, the file key and the agent
 | Id | Request | How | Stage | State |
