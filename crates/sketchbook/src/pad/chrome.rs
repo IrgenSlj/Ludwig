@@ -1,10 +1,9 @@
-//! The chrome: what the client's buttons and bars show, as one serialisable view of the pad.
-
-use serde::Serialize;
+//! The chrome: what the client's buttons and bars show, as one view of the pad written as JSON.
 
 use super::paper::{cut_of, size_name};
 use super::{Pad, Prefs};
 use crate::ground;
+use crate::json::{Out, ToJson};
 use crate::model::{Anchor, Edge, SheetHead, SheetKind, Sticky};
 use crate::paint::{self, PALETTE, Part, Rgba};
 use crate::paper::{FORMATS, Stock};
@@ -14,13 +13,13 @@ use crate::taps::LiftOn;
 use crate::tool::catalogue::{self, Control, Group};
 use crate::tool::{Status, Style};
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct EntryView {
     pub id: &'static str,
     pub name: &'static str,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct GroupView {
     pub id: Group,
     pub name: &'static str,
@@ -29,7 +28,7 @@ pub struct GroupView {
     pub entries: Vec<EntryView>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SheetView {
     pub id: String,
     pub name: String,
@@ -71,7 +70,7 @@ impl SheetView {
 }
 
 /// A paper stock on offer.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct StockView {
     pub id: Stock,
     pub name: &'static str,
@@ -81,7 +80,7 @@ pub struct StockView {
 }
 
 /// Everything the client's chrome shows.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Chrome {
     pub tool: &'static str,
     pub group: Group,
@@ -131,23 +130,121 @@ pub struct Chrome {
     pub notice: Option<Notice>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Paper {
     pub id: Sticky,
     pub colour: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Swatch {
     pub name: &'static str,
     pub colour: String,
 }
 
 /// A refused change, numbered so that re-reading the chrome does not repeat it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Notice {
     pub seq: u32,
     pub text: String,
+}
+
+impl ToJson for EntryView {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("id", &self.id).field("name", &self.name);
+    }
+}
+
+impl ToJson for GroupView {
+    fn write(&self, out: &mut Out) {
+        out.obj()
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("last", &self.last)
+            .field("entries", &self.entries);
+    }
+}
+
+impl ToJson for SheetView {
+    fn write(&self, out: &mut Out) {
+        out.obj()
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("kind", &self.kind)
+            .field("paper", &self.paper)
+            .field("veil", &self.veil)
+            .field("edge", &self.edge)
+            .field("format", &self.format)
+            .field("landscape", &self.landscape)
+            .field("page", &self.page)
+            .field("scale", &self.scale)
+            .field("hidden", &self.hidden)
+            .field("locked", &self.locked);
+    }
+}
+
+impl ToJson for StockView {
+    fn write(&self, out: &mut Out) {
+        out.obj()
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("tone", &self.tone)
+            .field("trace", &self.trace)
+            .field("dark", &self.dark);
+    }
+}
+
+impl ToJson for Chrome {
+    fn write(&self, out: &mut Out) {
+        out.obj()
+            .field("tool", &self.tool)
+            .field("group", &self.group)
+            .field("groups", &self.groups)
+            .field("style", &self.style)
+            .field("controls", &self.controls)
+            .field("ink", &self.ink)
+            .field("ink_shown", &self.ink_shown)
+            .field("own", &self.own)
+            .field("palette", &self.palette)
+            .field("papers", &self.papers)
+            .field("status", &self.status)
+            .field("latched", &self.latched)
+            .field("lift", &self.lift)
+            .field("desk", &self.desk)
+            .field("straight", &self.straight)
+            .field("can_undo", &self.can_undo)
+            .field("can_redo", &self.can_redo)
+            .field("sheet", &self.sheet)
+            .field("sheets", &self.sheets)
+            .field("px_per_unit", &self.px_per_unit)
+            .field("zoom", &self.zoom)
+            .field("scale", &self.scale)
+            .field("bar", &self.bar)
+            .field("px_per_mm", &self.px_per_mm)
+            .field("stocks", &self.stocks)
+            .field("formats", &self.formats)
+            .field("stops", &self.stops)
+            .field("prefs", &self.prefs)
+            .field("notice", &self.notice);
+    }
+}
+
+impl ToJson for Paper {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("id", &self.id).field("colour", &self.colour);
+    }
+}
+
+impl ToJson for Swatch {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("name", &self.name).field("colour", &self.colour);
+    }
+}
+
+impl ToJson for Notice {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("seq", &self.seq).field("text", &self.text);
+    }
 }
 
 impl Pad {
@@ -157,7 +254,7 @@ impl Pad {
             .filter_map(|&g| {
                 let last = self.last_in(g)?;
                 let entries = g.entries().map(|e| EntryView { id: e.id, name: e.name }).collect();
-                Some(GroupView { id: g, name: g.name(), last: last.id, entries })
+                Some(GroupView { id: g, name: g.label(), last: last.id, entries })
             })
             .collect();
         let sheets = self.book.sheets.iter().filter(|s| !s.head.meta.deleted).map(|s| SheetView::of(&s.head)).collect();

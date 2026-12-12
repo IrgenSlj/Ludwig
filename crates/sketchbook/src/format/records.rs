@@ -1,0 +1,439 @@
+//! The records of a book. A choice is one object with its tag beside its fields (`{"kind": "line", "vertices":
+//! […]}`); a field at its default is left out when written and taken as the default when absent.
+
+use crate::V2;
+use crate::frame::Frame;
+use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
+use crate::model::{
+    Anchor, Body, Book, DEFAULT_VEIL, Dash, Edge, Fill, Guide, Item, Line, Meta, Note, Place, Rect, Sample, Sheet,
+    SheetHead, Size, Stroke,
+};
+use crate::view::Home;
+
+impl ToJson for Book {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("format", &self.format).field("project", &self.project).field("sheets", &self.sheets);
+    }
+}
+
+impl FromJson for Book {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { format: f.req("format")?, project: f.req("project")?, sheets: f.req("sheets")? })
+    }
+}
+
+impl ToJson for Sheet {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("head", &self.head).field("items", &self.items);
+    }
+}
+
+impl FromJson for Sheet {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { head: f.req("head")?, items: f.req("items")? })
+    }
+}
+
+impl ToJson for Meta {
+    fn write(&self, out: &mut Out) {
+        out.obj()
+            .field("id", &self.id)
+            .field("version", &self.version)
+            .field("nonce", &self.nonce)
+            .field_if(self.deleted, "deleted", &self.deleted)
+            .field("order", &self.order)
+            .field("at_ms", &self.at_ms);
+    }
+}
+
+impl FromJson for Meta {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self {
+            id: f.req("id")?,
+            version: f.req("version")?,
+            nonce: f.req("nonce")?,
+            deleted: f.or("deleted", false)?,
+            order: f.req("order")?,
+            at_ms: f.req("at_ms")?,
+        })
+    }
+}
+
+impl ToJson for SheetHead {
+    fn write(&self, out: &mut Out) {
+        out.obj()
+            .field("meta", &self.meta)
+            .field("name", &self.name)
+            .field("kind", &self.kind)
+            .field("anchor", &self.anchor)
+            .field_if(self.paper.is_some(), "paper", &self.paper)
+            .field_if(self.veil != DEFAULT_VEIL, "veil", &self.veil)
+            .field_if(self.edge != Edge::Cut, "edge", &self.edge)
+            .field_if(self.rect.is_some(), "rect", &self.rect)
+            .field_if(self.home.is_some(), "home", &self.home)
+            .field_if(self.hidden, "hidden", &self.hidden)
+            .field_if(self.locked, "locked", &self.locked);
+    }
+}
+
+impl FromJson for SheetHead {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self {
+            meta: f.req("meta")?,
+            name: f.req("name")?,
+            kind: f.req("kind")?,
+            anchor: f.req("anchor")?,
+            paper: f.opt("paper")?,
+            veil: f.or("veil", DEFAULT_VEIL)?,
+            edge: f.or("edge", Edge::Cut)?,
+            rect: f.opt("rect")?,
+            home: f.opt("home")?,
+            hidden: f.or("hidden", false)?,
+            locked: f.or("locked", false)?,
+        })
+    }
+}
+
+/// `[min x, min y, max x, max y]`.
+impl ToJson for Rect {
+    fn write(&self, out: &mut Out) {
+        <[f64; 4]>::from(*self).write(out);
+    }
+}
+
+impl FromJson for Rect {
+    fn read(v: &Value) -> Result<Self, Error> {
+        <[f64; 4]>::read(v).map(Self::from)
+    }
+}
+
+const NO_TURN: V2 = V2::new(1.0, 0.0);
+
+impl ToJson for Home {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("centre", &self.centre).field("mm_per_unit", &self.mm_per_unit).field_if(
+            self.turn != NO_TURN,
+            "turn",
+            &self.turn,
+        );
+    }
+}
+
+impl FromJson for Home {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { centre: f.req("centre")?, mm_per_unit: f.req("mm_per_unit")?, turn: f.or("turn", NO_TURN)? })
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum AnchorOn {
+    Page,
+    View,
+    DrawingSheet,
+    Table,
+}
+names!(AnchorOn { Page: "page", View: "view", DrawingSheet: "drawing_sheet", Table: "table" });
+
+impl ToJson for Anchor {
+    fn write(&self, out: &mut Out) {
+        let mut o = out.obj();
+        match self {
+            Anchor::Page { scale } => o.field("on", &AnchorOn::Page).field_if(scale.is_some(), "scale", scale),
+            Anchor::View { view, frame } => o.field("on", &AnchorOn::View).field("view", view).field("frame", frame),
+            Anchor::DrawingSheet { sheet } => o.field("on", &AnchorOn::DrawingSheet).field("sheet", sheet),
+            Anchor::Table { table, cells } => {
+                o.field("on", &AnchorOn::Table).field("table", table).field("cells", cells)
+            }
+        };
+    }
+}
+
+impl FromJson for Anchor {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(match f.req("on")? {
+            AnchorOn::Page => Anchor::Page { scale: f.opt("scale")? },
+            AnchorOn::View => Anchor::View { view: f.req("view")?, frame: f.req("frame")? },
+            AnchorOn::DrawingSheet => Anchor::DrawingSheet { sheet: f.req("sheet")? },
+            AnchorOn::Table => Anchor::Table { table: f.req("table")?, cells: f.req("cells")? },
+        })
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum FrameKind {
+    Plane,
+    Camera,
+}
+names!(FrameKind { Plane: "plane", Camera: "camera" });
+
+impl ToJson for Frame {
+    fn write(&self, out: &mut Out) {
+        let mut o = out.obj();
+        match self {
+            Frame::Plane { origin, u, v } => {
+                o.field("kind", &FrameKind::Plane).field("origin", origin).field("u", u).field("v", v)
+            }
+            Frame::Camera { eye, forward, up, half_height } => o
+                .field("kind", &FrameKind::Camera)
+                .field("eye", eye)
+                .field("forward", forward)
+                .field("up", up)
+                .field("half_height", half_height),
+        };
+    }
+}
+
+impl FromJson for Frame {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(match f.req("kind")? {
+            FrameKind::Plane => Frame::Plane { origin: f.req("origin")?, u: f.req("u")?, v: f.req("v")? },
+            FrameKind::Camera => Frame::Camera {
+                eye: f.req("eye")?,
+                forward: f.req("forward")?,
+                up: f.req("up")?,
+                half_height: f.req("half_height")?,
+            },
+        })
+    }
+}
+
+impl ToJson for Item {
+    fn write(&self, out: &mut Out) {
+        out.obj()
+            .field("meta", &self.meta)
+            .field("medium", &self.medium)
+            .field("size", &self.size)
+            .field_if(!self.dash.is_solid(), "dash", &self.dash)
+            .field_if(self.colour.is_some(), "colour", &self.colour)
+            .field_if(!self.place.is_identity(), "place", &self.place)
+            .field("body", &self.body);
+    }
+}
+
+impl FromJson for Item {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self {
+            meta: f.req("meta")?,
+            medium: f.req("medium")?,
+            size: f.or("size", Size::default())?,
+            dash: f.or("dash", Dash::Solid)?,
+            colour: f.opt("colour")?,
+            place: f.or("place", Place::IDENTITY)?,
+            body: f.req("body")?,
+        })
+    }
+}
+
+/// `[a, b, tx, ty]`.
+impl ToJson for Place {
+    fn write(&self, out: &mut Out) {
+        <[f64; 4]>::from(*self).write(out);
+    }
+}
+
+impl FromJson for Place {
+    fn read(v: &Value) -> Result<Self, Error> {
+        <[f64; 4]>::read(v).map(Self::from)
+    }
+}
+
+/// `[x, y, pressure, tilt_deg, t_ms]`.
+impl ToJson for Sample {
+    fn write(&self, out: &mut Out) {
+        <[f64; 5]>::from(*self).write(out);
+    }
+}
+
+impl FromJson for Sample {
+    fn read(v: &Value) -> Result<Self, Error> {
+        <[f64; 5]>::read(v).map(Self::from)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum BodyKind {
+    Stroke,
+    Line,
+    Fill,
+    Note,
+}
+names!(BodyKind { Stroke: "stroke", Line: "line", Fill: "fill", Note: "note" });
+
+impl ToJson for Body {
+    fn write(&self, out: &mut Out) {
+        let mut o = out.obj();
+        match self {
+            Body::Stroke(s) => stroke(o.field("kind", &BodyKind::Stroke), s),
+            Body::Line(l) => o
+                .field("kind", &BodyKind::Line)
+                .field("vertices", &l.vertices)
+                .field_if(l.closed, "closed", &l.closed)
+                .field("scale", &l.scale),
+            Body::Fill(fill) => o
+                .field("kind", &BodyKind::Fill)
+                .field("pattern", &fill.pattern)
+                .field("boundary", &fill.boundary)
+                .field_if(!fill.holes.is_empty(), "holes", &fill.holes)
+                .field("scale", &fill.scale),
+            Body::Note(n) => o
+                .field("kind", &BodyKind::Note)
+                .field("text", &n.text)
+                .field("at", &n.at)
+                .field("em", &n.em)
+                .field("extent", &n.extent)
+                .field_if(n.sticky.is_some(), "sticky", &n.sticky),
+        };
+    }
+}
+
+fn stroke<'o, 'a>(o: &'o mut Obj<'a>, s: &Stroke) -> &'o mut Obj<'a> {
+    o.field("pressure", &s.pressure).field("scale", &s.scale).field("samples", &s.samples).field_if(
+        !s.guide.is_hand(),
+        "guide",
+        &s.guide,
+    )
+}
+
+impl FromJson for Body {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(match f.req("kind")? {
+            BodyKind::Stroke => Body::Stroke(Stroke {
+                pressure: f.req("pressure")?,
+                scale: f.req("scale")?,
+                samples: f.req("samples")?,
+                guide: f.or("guide", Guide::Hand)?,
+            }),
+            BodyKind::Line => Body::Line(Line {
+                vertices: f.req("vertices")?,
+                closed: f.or("closed", false)?,
+                scale: f.req("scale")?,
+            }),
+            BodyKind::Fill => Body::Fill(Fill {
+                pattern: f.req("pattern")?,
+                boundary: f.req("boundary")?,
+                holes: f.or("holes", Vec::new())?,
+                scale: f.req("scale")?,
+            }),
+            BodyKind::Note => Body::Note(Note {
+                text: f.req("text")?,
+                at: f.req("at")?,
+                em: f.req("em")?,
+                extent: f.req("extent")?,
+                sticky: f.opt("sticky")?,
+            }),
+        })
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum GuideBy {
+    Hand,
+    Ruler,
+    Compass,
+    Template,
+}
+names!(GuideBy { Hand: "hand", Ruler: "ruler", Compass: "compass", Template: "template" });
+
+impl ToJson for Guide {
+    fn write(&self, out: &mut Out) {
+        let mut o = out.obj();
+        match self {
+            Guide::Hand => o.field("by", &GuideBy::Hand),
+            Guide::Ruler { a, b } => o.field("by", &GuideBy::Ruler).field("a", a).field("b", b),
+            Guide::Compass { centre, radius } => {
+                o.field("by", &GuideBy::Compass).field("centre", centre).field("radius", radius)
+            }
+            Guide::Template { hole, centre, axis, size } => o
+                .field("by", &GuideBy::Template)
+                .field("hole", hole)
+                .field("centre", centre)
+                .field("axis", axis)
+                .field("size", size),
+        };
+    }
+}
+
+impl FromJson for Guide {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(match f.req("by")? {
+            GuideBy::Hand => Guide::Hand,
+            GuideBy::Ruler => Guide::Ruler { a: f.req("a")?, b: f.req("b")? },
+            GuideBy::Compass => Guide::Compass { centre: f.req("centre")?, radius: f.req("radius")? },
+            GuideBy::Template => Guide::Template {
+                hole: f.req("hole")?,
+                centre: f.req("centre")?,
+                axis: f.req("axis")?,
+                size: f.req("size")?,
+            },
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::frame::V3;
+    use crate::json;
+    use crate::model::{Hole, Sticky};
+
+    fn again<T: ToJson + FromJson + PartialEq + std::fmt::Debug>(v: T) {
+        let text = json::to_string(&v);
+        assert_eq!(json::from_str::<T>(&text), Ok(v), "{text}");
+    }
+
+    #[test]
+    fn every_choice_reads_back_as_written() {
+        let p = |x, y| V2::new(x, y);
+        again(Guide::Hand);
+        again(Guide::Ruler { a: p(0.0, 0.0), b: p(1.0, 2.0) });
+        again(Guide::Compass { centre: p(3.0, 4.0), radius: 5.0 });
+        again(Guide::Template { hole: Hole::Ellipse, centre: p(3.0, 4.0), axis: p(0.0, 1.0), size: p(12.0, 6.9) });
+        again(Frame::plan(V3::new(1.0, 2.0, 3.0)));
+        let cam = Frame::Camera {
+            eye: V3::new(0.0, -5.0, 2.0),
+            forward: V3::new(0.0, 1.0, 0.0),
+            up: V3::new(0.0, 0.0, 1.0),
+            half_height: 0.5,
+        };
+        again(cam);
+        again(Anchor::PAGE);
+        again(Anchor::Page { scale: Some(50.0) });
+        again(Anchor::View { view: "plan".into(), frame: cam });
+        again(Anchor::DrawingSheet { sheet: "A1".into() });
+        again(Anchor::Table { table: "doors".into(), cells: "B2:C4".into() });
+        again(Body::Line(Line { vertices: vec![p(0.0, 0.0), p(1.0, 0.0)], closed: true, scale: 0.5 }));
+        again(Body::Note(Note {
+            text: "a\nb".into(),
+            at: p(1.0, 1.0),
+            em: 4.0,
+            extent: p(2.0, 2.6),
+            sticky: Some(Sticky::Mint),
+        }));
+    }
+
+    #[test]
+    fn a_choice_without_its_field_is_refused_and_named() {
+        let e = |text: &str| json::from_str::<Body>(text).unwrap_err().to_string();
+        assert_eq!(
+            json::from_str::<Guide>(r#"{"by":"ruler","a":[0,0]}"#).unwrap_err().to_string(),
+            "missing field `b`"
+        );
+        assert_eq!(e(r#"{"kind":"line","scale":1}"#), "missing field `vertices`");
+        assert_eq!(
+            e(r#"{"kind":"line","scale":1,"vertices":[[0,0],[1]]}"#),
+            "vertices[1]: expected 2 numbers, found 1"
+        );
+        assert!(e(r#"{"kind":"blob"}"#).starts_with("kind: unknown name `blob`"));
+        assert!(json::from_str::<Anchor>(r#"{"on":"nowhere"}"#).is_err());
+    }
+}

@@ -35,6 +35,7 @@ use crate::edit::Edit;
 use crate::fill::Pattern;
 use crate::gesture::Point;
 use crate::instrument::{Scope, Shown};
+use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Book, Guide, ItemId, Sheet, SheetId, Sticky};
 use crate::paint::Part;
 use crate::pen::Pen;
@@ -80,7 +81,7 @@ pub enum Act {
 }
 
 /// A note open for typing, for the client's text field.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Editing {
     /// The first line's top left, sheet units.
     pub at: V2,
@@ -92,7 +93,7 @@ pub struct Editing {
 }
 
 /// What the chrome shows of the active tool's state.
-#[derive(Clone, Debug, Default, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Status {
     /// Items selected.
     pub selected: usize,
@@ -104,11 +105,10 @@ pub struct Status {
 }
 
 /// What new marks are made with: the pen, the pattern a fill lays, the paper a sticky note takes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Style {
     pub pen: Pen,
     pub pattern: Pattern,
-    #[serde(default)]
     pub sticky: Sticky,
 }
 
@@ -267,4 +267,33 @@ pub fn under(cx: &mut Cx, p: V2, tol: f64) -> Vec<ItemId> {
         })
         .map(|item| ItemId(item.meta.id.clone()))
         .collect()
+}
+
+impl ToJson for Style {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("pen", &self.pen).field("pattern", &self.pattern).field("sticky", &self.sticky);
+    }
+}
+
+impl FromJson for Style {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { pen: f.req("pen")?, pattern: f.req("pattern")?, sticky: f.or("sticky", Sticky::default())? })
+    }
+}
+
+impl ToJson for Editing {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("at", &self.at).field("em", &self.em).field("text", &self.text).field("paper", &self.paper);
+    }
+}
+
+impl ToJson for Status {
+    fn write(&self, out: &mut Out) {
+        out.obj()
+            .field("selected", &self.selected)
+            .field("choice", &self.choice)
+            .field("editing", &self.editing)
+            .field("reading", &self.reading);
+    }
 }

@@ -8,8 +8,8 @@ import { performance } from 'node:perf_hooks';
 import { instantiate, Pad, FX } from '../apps/pad/wasm.js';
 import { decode, KIND } from '../apps/pad/scene.js';
 
-// Size raised for S4 to S8 (docs/DECISIONS.md, "Ludwig Pad's module budget"); S8 brings it back under 512/160 KiB.
-const BUDGET = { rawBytes: 640 * 1024, gzipBytes: 200 * 1024, inputP99Ms: 1, loadMs: 1500 };
+// docs/DECISIONS.md, "Ludwig Pad's module budget" and "Ludwig Pad reads and writes its JSON itself".
+const BUDGET = { rawBytes: 512 * 1024, gzipBytes: 160 * 1024, inputP99Ms: 1, loadMs: 1500 };
 const bytes = readFileSync(new URL('../apps/pad/pad.wasm', import.meta.url));
 const pad = new Pad(await instantiate(bytes), 7, 0);
 const fails = [];

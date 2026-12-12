@@ -163,6 +163,9 @@ criteria live here; machine-specific measurements stay in the ignored
   512 KB / 160 KB: a post-link optimiser, serde error text trimmed, and the
   chrome state cut to what the client reads. Input p99 stays under 1 ms
   (0.55 ms measured).
+- **Amended 2026-12-12 (size pass):** back under 512 KB / 160 KB without a
+  post-link optimiser, by "Ludwig Pad reads and writes its JSON itself" below.
+  The budget in `tools/pad-check.mjs` is 512 KB raw and 160 KB gzip again.
 
 ### JSON floats round-trip exactly (2026-12-12)
 
@@ -174,6 +177,43 @@ criteria live here; machine-specific measurements stay in the ignored
   feature and passes with it.
 - **Cost:** slower float parsing (a 3 MB book of 1000 strokes loads in about
   40 ms in wasm) and about 20 KB of wasm.
+- **Amended 2026-12-12:** the sketchbook no longer uses `serde_json` (next
+  entry). Its reader parses numbers with the standard library's correctly
+  rounded parser, and its writer prints the shortest form that reads back to
+  the same bits. `samples_round_trip_exactly` still holds, and a test checks
+  20 000 bit patterns both ways. The engine keeps `float_roundtrip`.
+
+### Ludwig Pad reads and writes its JSON itself (2026-12-12)
+
+- **Decision:** `crates/sketchbook` drops `serde` and `serde_json` for its own
+  module `json`: a strict reader into a value tree with errors that name the
+  path (`a[1].b: expected a number, found a string`), a writer straight into a
+  string, and `ToJson`/`FromJson` beside each type. Records refuse a field
+  given twice and ignore unknown ones. Defaults are skipped on write and
+  taken when absent. Unit enums get their names from one macro, which refuses
+  a name given twice at compile time. Floats are written by `zmij` (MIT, no
+  dependencies), the shortest-round-trip printer `serde_json` already used, so
+  the bytes are the ones serde wrote: the golden book and chrome files did not
+  change, and the golden test now runs on wasm too.
+- **Why:** serde was 296 KB raw / 85 KB gzip of the 639 KB module (measured by
+  building with JSON stubbed out: 343 KB / 119 KB). Per-type generated code
+  was most of it. With the codec the module is 446 KB raw / 158 KB gzip.
+  The S1 objection, a second format to keep in step, no longer applies:
+  serde is gone, so the codec is the only description of `ludwig.sketch/1`,
+  and the golden bytes pin it.
+- **Also in the pass:** `f64::clamp` checks its bounds with a message that
+  prints them, which linked the float printer (17 KB). A crate helper
+  (`Within`) holds a number without it. Two maps keyed by a closed enum (the
+  desk's shelf, the last entry per group) are positional tables. The scene
+  finds what is gone by a sweep pass instead of building two sets per sync.
+  The duplicate-id check sorts instead of hashing. Each removed tree type
+  was 5 to 12 KB of wasm.
+- **Rejected:** a post-link optimiser (a native tool in the build, and not
+  needed); another derive-based JSON crate (still a dependency and still
+  per-type generated code, for a format we pin byte for byte anyway).
+- **Would reverse:** a second client that needs the full serde data model,
+  or a format change that the hand-written readers make error-prone. Every
+  record has a read-back test, so neither should go unnoticed.
 
 ### Interaction: grouped tools show the last used; taps are a recognizer (2026-12-12)
 

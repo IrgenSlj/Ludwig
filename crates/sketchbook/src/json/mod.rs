@@ -1,0 +1,353 @@
+//! JSON as the sketchbook reads and writes it: strict RFC 8259 text, one value tree, and each type's own form.
+//!
+//! Reading takes two steps: [`parse`] checks the text into a [`Value`], then [`FromJson::read`] turns the value
+//! into a type and names the path of any field that does not fit. Writing takes one: [`ToJson::write`] puts a type
+//! straight into text. A value always writes the same bytes: fields in the order its type gives them, numbers in
+//! the shortest form that reads back exactly, strings escaped only where they must be. The merge tie-break
+//! compares written bytes, so this is part of the format.
+//!
+//! Each type states its form in code beside it, unit enums through [`names!`]: a record is a few lines that read
+//! and write its fields by name. That keeps the module that ships to the browser small (a generic derived codec
+//! weighed about half of it) and the forms readable in one place per surface.
+
+mod read;
+mod types;
+mod write;
+
+pub use read::parse;
+pub use write::{Obj, Out};
+
+/// A parsed value. Numbers keep whether they were written as integers, so a count can refuse `1.5` and a large
+/// integer reads exactly.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Value {
+    Null,
+    Bool(bool),
+    /// An integer from 0 to `u64::MAX`.
+    Uint(u64),
+    /// A negative integer down to `i64::MIN`.
+    Int(i64),
+    /// Any other number: one with a fraction or an exponent, `-0`, or an integer too large for the above.
+    Float(f64),
+    Str(String),
+    Arr(Vec<Value>),
+    /// Fields in the order written. A name may repeat here; [`Fields`] refuses it when a record reads it.
+    Obj(Vec<(String, Value)>),
+}
+
+impl Value {
+    /// What kind of value this is, for messages.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Value::Null => "null",
+            Value::Bool(_) => "a boolean",
+            Value::Uint(_) | Value::Int(_) | Value::Float(_) => "a number",
+            Value::Str(_) => "a string",
+            Value::Arr(_) => "an array",
+            Value::Obj(_) => "an object",
+        }
+    }
+
+    /// The first field named `key`, for a loose look into an object.
+    pub fn get(&self, key: &str) -> Option<&Value> {
+        match self {
+            Value::Obj(fields) => fields.iter().find(|(k, _)| k == key).map(|(_, v)| v),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            Value::Str(s) => Some(s),
+            _ => None,
+        }
+    }
+
+    pub fn as_array(&self) -> Option<&[Value]> {
+        match self {
+            Value::Arr(a) => Some(a),
+            _ => None,
+        }
+    }
+
+    pub fn as_f64(&self) -> Option<f64> {
+        f64::read(self).ok()
+    }
+}
+
+/// Why text or a value was refused: what was wrong, and where.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Error {
+    what: String,
+    /// The byte offset, for text that is not JSON.
+    offset: Option<usize>,
+    /// The path to the value that did not fit, as `sheets[0].items[2].body`.
+    path: String,
+}
+
+impl Error {
+    pub fn new(what: impl Into<String>) -> Self {
+        Self { what: what.into(), offset: None, path: String::new() }
+    }
+
+    #[cold]
+    pub(crate) fn syntax(what: &str, offset: usize) -> Self {
+        Self { offset: Some(offset), ..Self::new(what) }
+    }
+
+    #[cold]
+    pub fn missing(key: &str) -> Self {
+        Self::new(format!("missing field `{key}`"))
+    }
+
+    #[cold]
+    pub fn expected(what: &str, found: &Value) -> Self {
+        Self::new(format!("expected {what}, found {}", found.kind()))
+    }
+
+    /// The same error, inside field `key`.
+    #[cold]
+    pub fn in_field(self, key: &str) -> Self {
+        self.inside(key.to_owned())
+    }
+
+    /// The same error, inside element `i` of an array.
+    #[cold]
+    pub fn in_element(self, i: usize) -> Self {
+        self.inside(format!("[{i}]"))
+    }
+
+    fn inside(mut self, step: String) -> Self {
+        self.path = match self.path.as_bytes().first() {
+            None => step,
+            Some(b'[') => step + &self.path,
+            Some(_) => step + "." + &self.path,
+        };
+        self
+    }
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match (self.offset, self.path.is_empty()) {
+            (Some(at), _) => write!(f, "{} at byte {at}", self.what),
+            (None, false) => write!(f, "{}: {}", self.path, self.what),
+            (None, true) => f.write_str(&self.what),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// A type with a JSON form it writes.
+pub trait ToJson {
+    fn write(&self, out: &mut Out);
+}
+
+/// A type read back from its JSON form.
+pub trait FromJson: Sized {
+    fn read(v: &Value) -> Result<Self, Error>;
+}
+
+/// A unit enum written as one of a fixed set of names. Implemented by [`names!`].
+pub trait Named: Copy + PartialEq + 'static {
+    /// Every value, in declaration order.
+    const ALL: &'static [Self];
+    /// Their names, in the same order.
+    const NAMES: &'static [&'static str];
+
+    fn name(self) -> &'static str;
+
+    /// Its position in [`Self::ALL`].
+    fn index(self) -> usize {
+        Self::ALL.iter().position(|v| *v == self).expect("ALL lists every value")
+    }
+
+    fn named(name: &str) -> Option<Self> {
+        Self::NAMES.iter().position(|n| *n == name).map(|i| Self::ALL[i])
+    }
+}
+
+/// Gives a unit enum its names, which are its JSON form: `names!(Size { Fine: "fine", Medium: "medium" })`.
+/// The compiler holds the list to every variant once (the name lookup is a match) and each name to once.
+macro_rules! names {
+    ($ty:ident { $($variant:ident: $name:literal),+ $(,)? }) => {
+        const _: () = assert!($crate::json::distinct(&[$($name),+]), "a name is given twice");
+
+        impl $crate::json::Named for $ty {
+            const ALL: &'static [Self] = &[$($ty::$variant),+];
+            const NAMES: &'static [&'static str] = &[$($name),+];
+
+            fn name(self) -> &'static str {
+                match self {
+                    $($ty::$variant => $name),+
+                }
+            }
+        }
+
+        impl $crate::json::ToJson for $ty {
+            fn write(&self, out: &mut $crate::json::Out) {
+                out.str($crate::json::Named::name(*self));
+            }
+        }
+
+        impl $crate::json::FromJson for $ty {
+            fn read(v: &$crate::json::Value) -> Result<Self, $crate::json::Error> {
+                let i = $crate::json::read_name(v, <Self as $crate::json::Named>::NAMES)?;
+                Ok(<Self as $crate::json::Named>::ALL[i])
+            }
+        }
+    };
+}
+pub(crate) use names;
+
+/// Whether no name is given twice; run by [`names!`] as the crate compiles.
+#[doc(hidden)]
+pub const fn distinct(names: &[&str]) -> bool {
+    let mut i = 0;
+    while i < names.len() {
+        let mut j = i + 1;
+        while j < names.len() {
+            if same(names[i].as_bytes(), names[j].as_bytes()) {
+                return false;
+            }
+            j += 1;
+        }
+        i += 1;
+    }
+    true
+}
+
+const fn same(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// Reads one of `names`, giving its index. One function for every named type: the per-type part is the index.
+#[doc(hidden)]
+pub fn read_name(v: &Value, names: &[&'static str]) -> Result<usize, Error> {
+    let s = v.as_str().ok_or_else(|| Error::expected("a name", v))?;
+    names.iter().position(|n| *n == s).ok_or_else(|| unknown(s, names))
+}
+
+#[cold]
+fn unknown(s: &str, names: &[&'static str]) -> Error {
+    let list = names.iter().map(|n| format!("`{n}`")).collect::<Vec<_>>().join(", ");
+    Error::new(format!("unknown name `{s}`, expected one of {list}"))
+}
+
+/// An object read as a record: each field by name. A field the record does not read is ignored, so what a newer
+/// writer adds passes an older reader; a field it reads must be there once.
+#[derive(Clone, Copy)]
+pub struct Fields<'a>(&'a [(String, Value)]);
+
+impl<'a> Fields<'a> {
+    pub fn of(v: &'a Value) -> Result<Self, Error> {
+        match v {
+            Value::Obj(fields) => Ok(Self(fields)),
+            _ => Err(Error::expected("an object", v)),
+        }
+    }
+
+    /// The field's value, `None` when absent. Not inlined: every typed read shares it.
+    #[inline(never)]
+    pub fn get(&self, key: &str) -> Result<Option<&'a Value>, Error> {
+        let mut found = None;
+        for (k, v) in self.0 {
+            if k == key {
+                if found.is_some() {
+                    return Err(Error::new(format!("duplicate field `{key}`")));
+                }
+                found = Some(v);
+            }
+        }
+        Ok(found)
+    }
+
+    /// The value of a field that must be there.
+    #[inline(never)]
+    pub fn need(&self, key: &str) -> Result<&'a Value, Error> {
+        self.get(key)?.ok_or_else(|| Error::missing(key))
+    }
+
+    /// A field that must be there.
+    pub fn req<T: FromJson>(&self, key: &str) -> Result<T, Error> {
+        T::read(self.need(key)?).map_err(|e| e.in_field(key))
+    }
+
+    /// A field that may be absent or null.
+    pub fn opt<T: FromJson>(&self, key: &str) -> Result<Option<T>, Error> {
+        self.or(key, None)
+    }
+
+    /// A field that may be absent, `default` then.
+    pub fn or<T: FromJson>(&self, key: &str, default: T) -> Result<T, Error> {
+        match self.get(key)? {
+            Some(v) => T::read(v).map_err(|e| e.in_field(key)),
+            None => Ok(default),
+        }
+    }
+}
+
+/// Reads a `T` from text.
+pub fn from_str<T: FromJson>(text: &str) -> Result<T, Error> {
+    T::read(&parse(text)?)
+}
+
+/// Writes a value as text.
+pub fn to_string<T: ToJson + ?Sized>(v: &T) -> String {
+    let mut out = Out::default();
+    v.write(&mut out);
+    out.into_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Tone {
+        Light,
+        DarkGrey,
+    }
+    names!(Tone { Light: "light", DarkGrey: "dark_grey" });
+
+    #[test]
+    fn names_read_and_write_and_refuse_others() {
+        assert!(super::distinct(&["a", "b", "ab"]) && !super::distinct(&["a", "b", "a"]));
+        assert_eq!(to_string(&Tone::DarkGrey), "\"dark_grey\"");
+        assert_eq!(from_str::<Tone>("\"light\""), Ok(Tone::Light));
+        let e = from_str::<Tone>("\"pale\"").unwrap_err().to_string();
+        assert!(e.contains("`pale`") && e.contains("`light`, `dark_grey`"), "{e}");
+        assert_eq!(Tone::named("dark_grey"), Some(Tone::DarkGrey));
+    }
+
+    #[test]
+    fn a_record_names_the_path_to_what_does_not_fit() {
+        let v = parse(r#"{"a":[{"b":1},{"b":"x"}],"c":1,"c":2}"#).unwrap();
+        let f = Fields::of(&v).unwrap();
+        let e = f
+            .req::<Vec<Value>>("a")
+            .and_then(|a| {
+                a.iter()
+                    .enumerate()
+                    .try_for_each(|(i, x)| Fields::of(x)?.req::<f64>("b").map(|_| ()).map_err(|e| e.in_element(i)))
+            })
+            .map_err(|e| e.in_field("a"))
+            .unwrap_err();
+        assert_eq!(e.to_string(), "a[1].b: expected a number, found a string");
+        assert_eq!(f.req::<f64>("c").unwrap_err().to_string(), "duplicate field `c`");
+        assert_eq!(f.req::<f64>("d").unwrap_err().to_string(), "missing field `d`");
+        assert_eq!(f.opt::<f64>("d"), Ok(None));
+        assert_eq!(f.or("d", 4.0), Ok(4.0));
+    }
+}

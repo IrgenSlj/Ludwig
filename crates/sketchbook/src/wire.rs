@@ -41,10 +41,12 @@
 use crate::V2;
 use crate::gesture::{Button, Mods, Phase, PointerInput};
 use crate::instrument::Coat;
+use crate::json;
 use crate::pad::{Command, Config, Effects, Pad};
 use crate::paint::{Geom, Part};
 use crate::scene::Delta;
 use crate::taps::Pointer;
+use crate::v2::Within;
 
 pub const TAG_UPSERT: u32 = 1;
 pub const TAG_REMOVE: u32 = 2;
@@ -267,7 +269,7 @@ impl RawInput {
             id: self.id,
             button,
             at: V2::new(self.x, self.y),
-            pressure: self.pressure.clamp(0.0, 1.0),
+            pressure: self.pressure.within(0.0, 1.0),
             tilt_deg: self.tilt_deg,
             t_ms: self.t_ms,
             mods: Mods::from_bits(self.mods),
@@ -338,7 +340,8 @@ impl Bridge {
             .io
             .get(..len)
             .ok_or_else(|| "the command is longer than the buffer".to_owned())
-            .and_then(|b| serde_json::from_slice::<Command>(b).map_err(|e| e.to_string()));
+            .and_then(|b| std::str::from_utf8(b).map_err(|_| "the command is not UTF-8".to_owned()))
+            .and_then(|text| json::from_str::<Command>(text).map_err(|e| e.to_string()));
         match parsed.and_then(|c| self.pad.command(c).map_err(|e| e.to_string())) {
             Ok(fx) => fx.bits(),
             Err(why) => REFUSED | self.put(why.as_bytes()),
@@ -355,8 +358,8 @@ impl Bridge {
 
     /// Writes the chrome as JSON; returns its length.
     pub fn chrome(&mut self) -> u32 {
-        let json = serde_json::to_vec(&self.pad.chrome()).expect("the chrome serialises");
-        self.put(&json)
+        let text = json::to_string(&self.pad.chrome());
+        self.put(text.as_bytes())
     }
 
     /// Writes the book as `ludwig.sketch/1` JSON; returns its length.

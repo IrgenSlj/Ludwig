@@ -3,13 +3,11 @@
 //! A command is data (`{"do": "pick", "tool": "eraser"}`), so the UI, keyboard shortcuts, tests and an agent all
 //! drive the pad the same way. Its wire form is read by [`super::envelope`].
 
-use serde::{Deserialize, Deserializer};
-
-use super::envelope::Envelope;
 use super::{Effects, Pad, Prefs, Restyle};
 use crate::V2;
 use crate::edit::{self, Edit};
 use crate::fill::Pattern;
+use crate::json::Named;
 use crate::model::{Anchor, Book, SheetId, SheetKind, Sticky};
 use crate::pen::{Colour, Dash, Medium, Size};
 use crate::taps::LiftOn;
@@ -17,8 +15,7 @@ use crate::tool::Act;
 use crate::tool::catalogue::{self, Group};
 
 /// One request to the pad.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-#[serde(try_from = "Envelope")]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Command {
     /// Pick a tool by entry id, or a group by name (its last used entry).
     Pick {
@@ -131,16 +128,6 @@ impl Tint {
             Tint::Medium => None,
             Tint::Colour(c) => Some(c),
         }
-    }
-}
-
-impl<'de> Deserialize<'de> for Tint {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let s = String::deserialize(d)?;
-        if s == "medium" {
-            return Ok(Tint::Medium);
-        }
-        Colour::parse(&s).map(Tint::Colour).ok_or_else(|| serde::de::Error::custom("a colour is \"#rrggbb\""))
     }
 }
 
@@ -264,8 +251,8 @@ impl Pad {
     }
 
     pub(super) fn pick(&mut self, name: &str) -> Result<(), PadError> {
-        let entry = match Group::ALL.iter().find(|g| g.name().eq_ignore_ascii_case(name)) {
-            Some(&g) => self.last_in(g),
+        let entry = match Group::NAMES.iter().position(|id| id.eq_ignore_ascii_case(name)) {
+            Some(i) => self.last_in(Group::ALL[i]),
             None => catalogue::find(name),
         }
         .ok_or_else(|| PadError::UnknownTool(name.to_owned()))?;
@@ -288,7 +275,7 @@ impl Pad {
 
     /// A group's last used entry, or its first.
     pub(super) fn last_in(&self, g: Group) -> Option<&'static catalogue::Entry> {
-        self.last.get(&g).and_then(|id| catalogue::find(id)).or_else(|| g.entries().next())
+        self.last.get(g).and_then(|id| catalogue::find(id)).or_else(|| g.entries().next())
     }
 
     fn load(&mut self, text: &str) -> Result<(), PadError> {

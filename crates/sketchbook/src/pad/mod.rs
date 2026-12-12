@@ -24,8 +24,6 @@ pub use command::{Command, PadError, Tint};
 pub use paper::{CUSTOM, ENDLESS, Restyle};
 pub use prefs::{Blank, Prefs};
 
-use std::collections::BTreeMap;
-
 use crate::V2;
 use crate::aid::{AidCx, Aids};
 use crate::cache::Cache;
@@ -33,9 +31,11 @@ use crate::edit::{self, Edit, History, Stamp};
 use crate::gesture::{Gesture, Mods, Point, PointerInput, Recognizer, ViewMove};
 use crate::model::{Anchor, Book, SheetId, SheetKind};
 use crate::scene::{Delta, Scene};
+use crate::table::Table;
 use crate::taps::LiftOn;
 use crate::tool::catalogue::{self, Entry, Group};
 use crate::tool::{Act, Cx, Event, Ids, Outcome, Status, Style, Tool};
+use crate::v2::Within;
 use crate::view::{CSS_PX_PER_MM, Viewport};
 
 /// How a pad starts.
@@ -98,7 +98,7 @@ pub struct Pad {
     entry: &'static Entry,
     /// The drafting instruments and what the current stroke has to do with them.
     instruments: desk::Instruments,
-    last: BTreeMap<Group, &'static str>,
+    last: Table<Group, &'static str>,
     style: Style,
     /// Screen px per mm: nominal until the screen is calibrated.
     px_per_mm: f64,
@@ -135,7 +135,7 @@ impl Pad {
             tool: entry.make().expect("the first entry is a tool"),
             entry,
             instruments: desk::Instruments::default(),
-            last: BTreeMap::new(),
+            last: Table::default(),
             style: entry.preset(Style::default()),
             px_per_mm: CSS_PX_PER_MM,
             blanks: [Blank::for_kind(SheetKind::Paper), Blank::for_kind(SheetKind::Trace)],
@@ -255,7 +255,7 @@ impl Pad {
         self.view = match m {
             ViewMove::Pan(d) => self.view.pan(d),
             ViewMove::Zoom { about, k } => {
-                let k = k.clamp(1e-6 / self.view.px_per_unit, 1e6 / self.view.px_per_unit);
+                let k = k.within(1e-6 / self.view.px_per_unit, 1e6 / self.view.px_per_unit);
                 self.view.zoom_about(about, k)
             }
         };

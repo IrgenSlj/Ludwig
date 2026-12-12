@@ -6,14 +6,12 @@
 //! Sizes are ISO A sheets and pieces torn from a roll, in paper mm. Data only; [`crate::ground`] derives what a
 //! painter draws from it.
 
-use serde::{Deserialize, Serialize};
-
 use crate::V2;
+use crate::json::names;
 use crate::pen::Colour;
 
 /// A paper stock.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Stock {
     /// Matte drawing paper, a cool white with a fine tooth.
     Matte,
@@ -30,6 +28,16 @@ pub enum Stock {
     /// Yellow detail tracing.
     Detail,
 }
+
+names!(Stock {
+    Matte: "matte",
+    Satin: "satin",
+    Gloss: "gloss",
+    Blueprint: "blueprint",
+    Blackboard: "blackboard",
+    Tracing: "tracing",
+    Detail: "detail",
+});
 
 /// How a stock looks.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -129,8 +137,7 @@ mod tests {
     #[test]
     fn every_stock_reads_back_and_defaults_match_their_kind() {
         for s in Stock::ALL {
-            let json = serde_json::to_string(&s).unwrap();
-            assert_eq!(serde_json::from_str::<Stock>(&json).unwrap(), s);
+            assert_eq!(crate::json::from_str::<Stock>(&crate::json::to_string(&s)), Ok(s));
             let l = s.look();
             assert!((0.0..=1.0).contains(&l.grain) && (0.0..=1.0).contains(&l.sheen), "{s:?}");
         }

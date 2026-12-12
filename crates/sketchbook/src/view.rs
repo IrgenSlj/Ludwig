@@ -7,8 +7,6 @@
 //!
 //! Screen pixels have y down; sheet units have y up. A rotation is a unit vector, never an angle (no trig).
 
-use serde::{Deserialize, Serialize};
-
 use crate::V2;
 use crate::model::Anchor;
 
@@ -100,21 +98,13 @@ impl Viewport {
     }
 }
 
-fn no_turn() -> V2 {
-    V2::new(1.0, 0.0)
-}
-
-fn is_no_turn(t: &V2) -> bool {
-    *t == no_turn()
-}
-
 /// How a sheet was framed, independent of the screen: the sheet point at the centre, screen mm per sheet unit,
 /// and the rotation. Context for restoring a composition; never the authority for geometry.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Home {
     pub centre: V2,
     pub mm_per_unit: f64,
-    #[serde(default = "no_turn", skip_serializing_if = "is_no_turn")]
+    /// The sheet's x axis on screen, a unit vector; `[1, 0]` (no turn) is left out when written.
     pub turn: V2,
 }
 

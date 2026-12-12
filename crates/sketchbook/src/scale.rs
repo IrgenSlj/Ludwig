@@ -38,7 +38,7 @@ pub fn tidy(n: f64) -> f64 {
 const DECADES: [f64; 13] = [0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9];
 
 /// A scale bar: a round real length, how long it is on screen, and how many parts it is cut into.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Bar {
     /// Screen px.
     pub px: f64,
@@ -96,6 +96,12 @@ fn fixed(x: f64, places: u32) -> String {
     let sign = if x < 0.0 && n > 0 { "-" } else { "" };
     let (whole, part) = (n / unit, n % unit);
     if places == 0 { format!("{sign}{whole}") } else { format!("{sign}{whole}.{part:0w$}", w = places as usize) }
+}
+
+impl crate::json::ToJson for Bar {
+    fn write(&self, out: &mut crate::json::Out) {
+        out.obj().field("px", &self.px).field("parts", &self.parts).field("label", &self.label);
+    }
 }
 
 #[cfg(test)]

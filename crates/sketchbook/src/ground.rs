@@ -8,6 +8,7 @@
 use crate::V2;
 use crate::model::{Edge, SheetHead, SheetKind};
 use crate::paint::{Geom, Part, Rgba};
+use crate::v2::Within;
 
 /// A sheet's paper, for the painter.
 #[derive(Clone, Debug, PartialEq)]
@@ -35,7 +36,7 @@ const TAPE: Rgba = Rgba(0xf1e8_cfb8);
 pub fn of(head: &SheetHead) -> Ground {
     let look = head.stock().look();
     let opacity = if head.kind == SheetKind::Trace { head.veil } else { 1.0 };
-    let tone = Rgba(look.tone.0 << 8 | (opacity.clamp(0.0, 1.0) * 255.0).round() as u32);
+    let tone = Rgba(look.tone.0 << 8 | (opacity.within(0.0, 1.0) * 255.0).round() as u32);
     let mut g = Ground {
         tone,
         grain: look.grain,
@@ -87,7 +88,7 @@ impl Rng {
 /// A sheet torn off a roll across both ends (the top and the bottom), its sides cut straight.
 fn torn(min: V2, max: V2, mm: f64, seed: u32) -> Vec<V2> {
     let mut rng = Rng(seed | 1);
-    let teeth = ((max.x - min.x) / (3.5 * mm)).ceil().clamp(4.0, 400.0) as usize;
+    let teeth = ((max.x - min.x) / (3.5 * mm)).ceil().within(4.0, 400.0) as usize;
     let amp = 1.4 * mm;
     let mut end = |y: f64, inward: f64| -> Vec<V2> {
         let mut drift = 0.0;
@@ -138,7 +139,7 @@ fn lighten(c: Rgba) -> Rgba {
     const LEAST: f64 = 170.0;
     let ch = [c.0 >> 24, c.0 >> 16 & 0xff, c.0 >> 8 & 0xff].map(f64::from);
     let shift = 255.0 - ch.iter().copied().fold(0.0, f64::max) - ch.iter().copied().fold(255.0, f64::min);
-    let mut out = ch.map(|v| (v + shift).clamp(0.0, 255.0));
+    let mut out = ch.map(|v| (v + shift).within(0.0, 255.0));
     let l = (out.iter().copied().fold(0.0, f64::max) + out.iter().copied().fold(255.0, f64::min)) / 2.0;
     if l < LEAST {
         let t = (LEAST - l) / (255.0 - l);

@@ -4,6 +4,7 @@
 
 mod rig;
 
+use ludwig_sketchbook::json;
 use ludwig_sketchbook::model::Edge;
 use ludwig_sketchbook::pad::{Command, Prefs};
 use ludwig_sketchbook::paper::Stock;
@@ -16,7 +17,7 @@ fn active(r: &Rig) -> ludwig_sketchbook::pad::SheetView {
 }
 
 fn refused(r: &mut Rig, json: &str) -> bool {
-    r.pad.command(serde_json::from_str(json).unwrap()).is_err()
+    r.pad.command(json::from_str(json).unwrap()).is_err()
 }
 
 #[test]
@@ -102,7 +103,7 @@ fn prefs_hand_the_next_session_what_was_used_last() {
     assert_eq!((prefs.scale, prefs.px_per_mm), (Some(50.0), 4.5));
 
     let mut next = Rig::new();
-    let json = serde_json::to_string(&prefs).unwrap();
+    let json = json::to_string(&prefs);
     next.cmd(&format!(r#"{{"do":"prefs","prefs":{json}}}"#));
     let c = next.pad.chrome();
     let s = active(&next);

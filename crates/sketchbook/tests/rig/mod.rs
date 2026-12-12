@@ -3,6 +3,7 @@
 
 use ludwig_sketchbook::V2;
 use ludwig_sketchbook::gesture::{Button, Mods, Phase, PointerInput};
+use ludwig_sketchbook::json;
 use ludwig_sketchbook::pad::{Command, Config, Effects, Pad};
 use ludwig_sketchbook::taps::Pointer;
 
@@ -68,7 +69,7 @@ impl Rig {
         self.pad.tick(self.t)
     }
     pub fn cmd(&mut self, json: &str) -> Effects {
-        self.pad.command(serde_json::from_str(json).unwrap()).unwrap()
+        self.pad.command(json::from_str(json).unwrap()).unwrap()
     }
     pub fn items(&self) -> usize {
         self.pad.book().sheet(self.pad.active_sheet()).unwrap().live().count()

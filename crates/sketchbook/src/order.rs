@@ -4,14 +4,13 @@
 //!
 //! A key is non-empty, uses only the 62 digits and never ends in `0` (a trailing zero would equal the shorter key).
 
-use serde::{Deserialize, Serialize};
+use crate::json::{Error, FromJson, Out, ToJson, Value};
 
 const DIGITS: &[u8; 62] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const BASE: u8 = 62;
 
 /// A valid order key.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(try_from = "String", into = "String")]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct OrderKey(String);
 
 /// Why a key or a pair of bounds was refused.
@@ -122,6 +121,18 @@ impl TryFrom<String> for OrderKey {
 impl From<OrderKey> for String {
     fn from(k: OrderKey) -> Self {
         k.0
+    }
+}
+
+impl ToJson for OrderKey {
+    fn write(&self, out: &mut Out) {
+        out.str(&self.0);
+    }
+}
+
+impl FromJson for OrderKey {
+    fn read(v: &Value) -> Result<Self, Error> {
+        Self::parse(&String::read(v)?).map_err(|e| Error::new(e.to_string()))
     }
 }
 

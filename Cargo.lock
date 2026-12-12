@@ -705,8 +705,7 @@ name = "ludwig-sketchbook"
 version = "0.0.0"
 dependencies = [
  "proptest",
- "serde",
- "serde_json",
+ "zmij",
 ]
 
 [[package]]

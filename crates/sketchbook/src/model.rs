@@ -4,11 +4,10 @@
 //! on each change, a deleted flag (a tombstone, never removed) and an order key. Two copies merge item by item
 //! with [`Meta::wins_over`], so every peer reaches the same book whatever order changes arrive in.
 
-use serde::{Deserialize, Serialize};
-
 use crate::V2;
 use crate::fill::Pattern;
 use crate::frame::Frame;
+use crate::json::names;
 use crate::order::OrderKey;
 use crate::paper::Stock;
 pub use crate::pen::{Colour, Dash, Medium, Pen, Size};
@@ -18,24 +17,21 @@ use crate::view::Home;
 pub const FORMAT: &str = "ludwig.sketch/1";
 
 /// A sheet's id, chosen by the client (unique within the book).
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SheetId(pub String);
 
 /// An item's id, chosen by the client (unique within its sheet).
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ItemId(pub String);
 
 /// Merge state of a sheet head or an item.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Meta {
     pub id: String,
     /// Bumped by one on every change, undo and redo included.
     pub version: u32,
     /// Redrawn at random on every change; breaks ties between equal versions.
     pub nonce: u32,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub deleted: bool,
     /// Paint order within the sheet (sheet order within the book).
     pub order: OrderKey,
@@ -58,16 +54,16 @@ impl Meta {
 
 /// Where a stroke's pressure came from. A mouse or trackpad reports a constant, so its pressure is not stored and
 /// the outline derives weight from speed instead.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pressure {
     Device,
     Simulated,
 }
 
+names!(Pressure { Device: "device", Simulated: "simulated" });
+
 /// One input sample, stored as `[x, y, pressure, tilt_deg, t_ms]`.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(from = "[f64; 5]", into = "[f64; 5]")]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sample {
     /// Position in sheet units.
     pub at: V2,
@@ -93,8 +89,7 @@ impl From<Sample> for [f64; 5] {
 
 /// What a stroke's hand was held to. The samples are still what the pen drew; the guide says what it followed, so a
 /// reader (or the agent) can take the intended line rather than the wobble.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "by", rename_all = "snake_case", try_from = "crate::record::GuideRecord")]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Guide {
     #[default]
     Hand,
@@ -107,12 +102,13 @@ pub enum Guide {
 }
 
 /// The shape of a template hole that is not a circle.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hole {
     Square,
     Ellipse,
 }
+
+names!(Hole { Square: "square", Ellipse: "ellipse" });
 
 impl Guide {
     pub fn is_hand(&self) -> bool {
@@ -121,44 +117,40 @@ impl Guide {
 }
 
 /// A hand-drawn stroke: the raw samples as the device gave them.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Stroke {
     pub pressure: Pressure,
     /// Sheet units per screen pixel when it was drawn, so a stroke drawn zoomed in stays fine.
     pub scale: f64,
     pub samples: Vec<Sample>,
-    #[serde(default, skip_serializing_if = "Guide::is_hand")]
     pub guide: Guide,
 }
 
 /// Straight segments through tapped points (line mode). The vertices are the geometry; the width is the medium's,
 /// constant.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Line {
     pub vertices: Vec<V2>,
     /// Joins the last vertex back to the first.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub closed: bool,
     /// Sheet units per screen pixel when it was drawn.
     pub scale: f64,
 }
 
 /// A wash or hatch inside a closed boundary. The medium gives the colour, the size the density ([`crate::fill`]).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Fill {
     pub pattern: Pattern,
     /// The outer ring, closed implicitly.
     pub boundary: Vec<V2>,
     /// Rings cut out of it.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub holes: Vec<Vec<V2>>,
     /// Sheet units per screen pixel when it was laid; sets the hatch pitch.
     pub scale: f64,
 }
 
 /// The paper of a sticky note.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Sticky {
     #[default]
     Butter,
@@ -166,6 +158,8 @@ pub enum Sticky {
     Mint,
     Sky,
 }
+
+names!(Sticky { Butter: "butter", Rose: "rose", Mint: "mint", Sky: "sky" });
 
 impl Sticky {
     pub const ALL: [Sticky; 4] = [Sticky::Butter, Sticky::Rose, Sticky::Mint, Sticky::Sky];
@@ -175,7 +169,7 @@ impl Sticky {
 pub const NOTE_LINE: f64 = 1.3;
 
 /// A typed note: text on the sheet, or on a sticky note's paper.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Note {
     pub text: String,
     /// Top-left corner of the note's box, sheet units (y points up, so the box lies below it).
@@ -185,7 +179,6 @@ pub struct Note {
     /// Width and height of the box, sheet units, margin included.
     pub extent: V2,
     /// The paper, for a sticky note.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sticky: Option<Sticky>,
 }
 
@@ -220,8 +213,7 @@ impl Note {
 }
 
 /// What an item is.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case", try_from = "crate::record::BodyRecord")]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Body {
     Stroke(Stroke),
     Line(Line),
@@ -231,8 +223,7 @@ pub enum Body {
 
 /// A similarity placing an item on its sheet: `p ↦ (a + ib)·p + t`, with points as complex numbers. Rotation and
 /// scale without trigonometry; identity is `[1, 0, 0, 0]`.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(from = "[f64; 4]", into = "[f64; 4]")]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Place {
     pub a: f64,
     pub b: f64,
@@ -284,18 +275,14 @@ impl From<Place> for [f64; 4] {
 }
 
 /// A stroke or note on a sheet.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Item {
     pub meta: Meta,
     pub medium: Medium,
-    #[serde(default)]
     pub size: Size,
-    #[serde(default, skip_serializing_if = "Dash::is_solid")]
     pub dash: Dash,
     /// Replaces the medium's colour; the medium keeps its opacity.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub colour: Option<Colour>,
-    #[serde(default, skip_serializing_if = "Place::is_identity")]
     pub place: Place,
     pub body: Body,
 }
@@ -308,14 +295,10 @@ impl Item {
 }
 
 /// What a sheet lies on, and so what its units are (see [`crate::frame`]).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "on", rename_all = "snake_case", try_from = "crate::record::AnchorRecord")]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Anchor {
     /// A loose page in the book. Units are paper mm; `scale` is N in 1:N, absent when not to scale.
-    Page {
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        scale: Option<f64>,
-    },
+    Page { scale: Option<f64> },
     /// A saved view (plan, section, camera), named by the engine, with the frame it had when the sheet was made.
     View { view: String, frame: Frame },
     /// A drawing sheet; prints with it. Units are paper mm at 1:1 (the scale belongs to the viewport underneath).
@@ -363,16 +346,16 @@ impl Anchor {
 }
 
 /// Paper is opaque; trace is a translucent sheet laid over what is below.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SheetKind {
     Paper,
     Trace,
 }
 
+names!(SheetKind { Paper: "paper", Trace: "trace" });
+
 /// How a trace sheet's edge is drawn.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Edge {
     /// A clean cut with a soft shadow.
     #[default]
@@ -383,9 +366,10 @@ pub enum Edge {
     Taped,
 }
 
+names!(Edge { Cut: "cut", Torn: "torn", Taped: "taped" });
+
 /// An axis-aligned rectangle in sheet units, stored as `[x0, y0, x1, y1]`.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(from = "[f64; 4]", into = "[f64; 4]")]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect {
     pub min: V2,
     pub max: V2,
@@ -408,44 +392,25 @@ pub const DEFAULT_VEIL: f64 = 0.45;
 /// The most opaque a trace sheet can be: what is below always shows.
 pub const MAX_VEIL: f64 = 0.9;
 
-fn default_veil() -> f64 {
-    DEFAULT_VEIL
-}
-
-fn is_default_veil(v: &f64) -> bool {
-    *v == DEFAULT_VEIL
-}
-
-fn is_cut(e: &Edge) -> bool {
-    *e == Edge::Cut
-}
-
 /// A sheet without its items: the part a rename, restyle or delete changes.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SheetHead {
     pub meta: Meta,
     pub name: String,
     pub kind: SheetKind,
     pub anchor: Anchor,
     /// The stock the sheet is cut from; `None` is its kind's default.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paper: Option<Stock>,
     /// A trace sheet's opacity, 0 (clear) to [`MAX_VEIL`]. Ignored for paper.
-    #[serde(default = "default_veil", skip_serializing_if = "is_default_veil")]
     pub veil: f64,
-    #[serde(default, skip_serializing_if = "is_cut")]
     pub edge: Edge,
     /// Where the sheet lies; `None` covers the whole view.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rect: Option<Rect>,
     /// How the sheet was framed on screen when last set: restores the composition on any screen.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub home: Option<Home>,
     /// Not drawn, and not drawn on.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hidden: bool,
     /// Drawn, but its items do not change.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub locked: bool,
 }
 
@@ -457,7 +422,7 @@ impl SheetHead {
 }
 
 /// A sheet and its items, kept sorted by (order key, id).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Sheet {
     pub head: SheetHead,
     pub items: Vec<Item>,
@@ -480,7 +445,7 @@ impl Sheet {
 }
 
 /// A project's sketchbook.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Book {
     pub format: String,
     pub project: String,

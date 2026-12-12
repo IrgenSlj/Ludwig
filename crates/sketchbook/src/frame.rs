@@ -8,13 +8,11 @@
 //! Keep a frame's origin near the work: sheet coordinates then stay small, which keeps them exact enough for f32
 //! display buffers.
 
-use serde::{Deserialize, Serialize};
-
 use crate::V2;
+use crate::json::{Error, FromJson, Out, ToJson, Value};
 
 /// A point or vector in model coordinates (mm), stored as `[x, y, z]`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(from = "[f64; 3]", into = "[f64; 3]")]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct V3 {
     pub x: f64,
     pub y: f64,
@@ -60,12 +58,23 @@ impl From<V3> for [f64; 3] {
     }
 }
 
+impl ToJson for V3 {
+    fn write(&self, out: &mut Out) {
+        [self.x, self.y, self.z].write(out);
+    }
+}
+
+impl FromJson for V3 {
+    fn read(v: &Value) -> Result<Self, Error> {
+        <[f64; 3]>::read(v).map(Self::from)
+    }
+}
+
 /// How far a stored axis may be from unit length or from square, so a frame written by any client reads back.
 const AXIS_TOL: f64 = 1e-9;
 
 /// The view a sheet lies over, as the engine framed it when the sheet was made.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case", try_from = "crate::record::FrameRecord")]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Frame {
     /// An orthographic view: sheet x runs along `u`, y along `v`, from `origin`; one sheet unit is one model mm.
     /// The viewer looks along `-(u × v)`.

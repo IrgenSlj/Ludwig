@@ -1,9 +1,7 @@
 //! The wire forms pinned byte for byte. A book written today must read back equal and write the same bytes, so a
 //! saved file, the merge tie-break (which compares written JSON) and the chrome a client reads never drift by
 //! accident. `LUDWIG_GOLDEN=write cargo test -p ludwig-sketchbook --test golden` rewrites the files after a
-//! deliberate change.
-
-use std::path::PathBuf;
+//! deliberate change. The files are compiled in, so the pins hold on wasm too (where no directory is open).
 
 use ludwig_sketchbook::V2;
 use ludwig_sketchbook::fill::Pattern;
@@ -15,13 +13,14 @@ use ludwig_sketchbook::paper::Stock;
 use ludwig_sketchbook::view::Home;
 use ludwig_sketchbook::wire::Bridge;
 
-fn golden(name: &str, text: &str) {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(name);
+const BOOK: &str = include_str!("golden/book.json");
+const CHROME: &str = include_str!("golden/chrome.json");
+
+fn golden(name: &str, want: &str, text: &str) {
     if std::env::var_os("LUDWIG_GOLDEN").is_some_and(|v| v == "write") {
-        std::fs::write(&path, text).unwrap();
+        std::fs::write(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(name), text).unwrap();
         return;
     }
-    let want = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert!(text == want, "{name} drifted:\n got {text}\nwant {want}");
 }
 
@@ -209,7 +208,7 @@ fn book() -> Book {
 fn a_book_writes_its_pinned_bytes_and_reads_back_equal() {
     let b = book();
     let text = b.to_json();
-    golden("book.json", &text);
+    golden("book.json", BOOK, &text);
     let back = Book::from_json(&text).unwrap();
     assert_eq!(back, b);
     assert_eq!(back.to_json(), text);
@@ -233,5 +232,5 @@ fn the_chrome_writes_its_pinned_bytes() {
         b.command(bytes.len());
     }
     let len = b.chrome() as usize;
-    golden("chrome.json", std::str::from_utf8(&b.buffer()[..len]).unwrap());
+    golden("chrome.json", CHROME, std::str::from_utf8(&b.buffer()[..len]).unwrap());
 }

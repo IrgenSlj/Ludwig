@@ -11,7 +11,7 @@
 //! body in its own mm, only when its [`Reading`] changes; the desk, each instrument's pose, as it moves; and what
 //! is pointed out over it, when that changes. Never stored.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use crate::cache::Cache;
 use crate::ground::{self, Ground};
@@ -83,13 +83,21 @@ impl Delta {
     }
 }
 
+/// What an item was sent as: a change in any of these sends it again.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Sent {
-    handle: Handle,
+struct Look {
     version: u32,
     nonce: u32,
-    /// Sent as shown on dark paper.
+    /// Shown on dark paper.
     dark: bool,
+}
+
+/// An item as sent, and the sync pass that last found it in the book.
+#[derive(Clone, Copy, Debug)]
+struct Sent {
+    handle: Handle,
+    look: Look,
+    pass: u32,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -99,6 +107,8 @@ struct SheetSlot {
     order: Vec<Handle>,
     /// The sheet's paper is dark.
     dark: bool,
+    /// The sync pass that last found the sheet in the book.
+    pass: u32,
 }
 
 /// What has been sent to the painter, and what is queued for it.
@@ -110,8 +120,12 @@ pub struct Scene {
     pending: Delta,
     /// Upserts queued, by handle, so a handle changed twice before a take is sent once.
     queued: BTreeMap<Handle, usize>,
-    /// The reading each instrument's body was last sent for, the desk and what was over it.
-    readings: BTreeMap<u32, Reading>,
+    /// The sync pass under way. What a pass does not find in the book is swept at its end, so finding what is gone
+    /// needs no set of what was seen.
+    pass: u32,
+    /// The reading each instrument's body was last sent for, by instrument code (a handful), the desk and what was
+    /// over it.
+    readings: Vec<(u32, Reading)>,
     desk: Vec<Posed>,
     over: Vec<instrument::Shown>,
 }
@@ -145,60 +159,65 @@ impl Scene {
 
     /// Queue the difference between the book and what was sent. Prunes the cache of what is gone.
     pub fn sync(&mut self, book: &Book, cache: &mut Cache) {
+        self.pass = self.pass.wrapping_add(1);
+        let pass = self.pass;
         let mut layers = Vec::new();
-        let mut seen_sheets = BTreeSet::new();
         for sheet in book.sheets.iter().filter(|s| !s.head.meta.deleted && !s.head.hidden) {
             let sid = sheet.id();
-            if !self.sheets.contains_key(&sid.0) {
-                let handle = self.handle();
-                self.sheets.insert(sid.0.clone(), SheetSlot { handle, ..SheetSlot::default() });
-            }
-            let mut slot = self.sheets.remove(&sid.0).expect("inserted above");
+            let mut slot = match self.sheets.remove(&sid.0) {
+                Some(slot) => slot,
+                None => SheetSlot { handle: self.handle(), ..SheetSlot::default() },
+            };
             let ground = ground::of(&sheet.head);
-            slot.dark = ground.dark;
+            (slot.dark, slot.pass) = (ground.dark, pass);
             let mut order = Vec::new();
-            let mut seen = BTreeSet::new();
             for item in sheet.live() {
                 let d = cache.get(&sid, item);
-                let shown = Sent { handle: 0, version: d.version, nonce: d.nonce, dark: slot.dark };
-                let handle = match slot.items.get(&item.meta.id) {
-                    Some(s) if Sent { handle: s.handle, ..shown } == *s => s.handle,
-                    known => {
-                        let handle = known.map_or_else(|| self.handle(), |s| s.handle);
-                        let parts = if slot.dark { ground::on_dark(&d.parts) } else { d.parts.clone() };
-                        self.queue(Upsert { handle, sheet: slot.handle, parts });
-                        slot.items.insert(item.meta.id.clone(), Sent { handle, ..shown });
-                        handle
+                let look = Look { version: d.version, nonce: d.nonce, dark: slot.dark };
+                let (handle, send) = match slot.items.get_mut(&item.meta.id) {
+                    Some(s) => {
+                        let send = s.look != look;
+                        (s.look, s.pass) = (look, pass);
+                        (s.handle, send)
+                    }
+                    None => {
+                        let handle = self.handle();
+                        slot.items.insert(item.meta.id.clone(), Sent { handle, look, pass });
+                        (handle, true)
                     }
                 };
-                seen.insert(item.meta.id.as_str());
+                if send {
+                    let parts = if slot.dark { ground::on_dark(&d.parts) } else { d.parts.clone() };
+                    self.queue(Upsert { handle, sheet: slot.handle, parts });
+                }
                 order.push(handle);
             }
-            let gone: Vec<String> = slot.items.keys().filter(|k| !seen.contains(k.as_str())).cloned().collect();
-            for k in gone {
-                if let Some(s) = slot.items.remove(&k) {
-                    self.unqueue(s.handle);
-                    self.pending.removes.push(s.handle);
+            let mut gone = Vec::new();
+            slot.items.retain(|_, s| {
+                let kept = s.pass == pass;
+                if !kept {
+                    gone.push(s.handle);
                 }
-            }
+                kept
+            });
+            self.remove(gone);
             if order != slot.order {
                 slot.order = order.clone();
                 self.pending.orders.retain(|(h, _)| *h != slot.handle);
                 self.pending.orders.push((slot.handle, order));
             }
             layers.push(Layer { sheet: slot.handle, trace: sheet.head.kind == SheetKind::Trace, ground });
-            seen_sheets.insert(sid.0.clone());
             self.sheets.insert(sid.0, slot);
         }
-        let gone: Vec<String> = self.sheets.keys().filter(|k| !seen_sheets.contains(*k)).cloned().collect();
-        for k in gone {
-            if let Some(slot) = self.sheets.remove(&k) {
-                for s in slot.items.values() {
-                    self.unqueue(s.handle);
-                    self.pending.removes.push(s.handle);
-                }
+        let mut gone = Vec::new();
+        self.sheets.retain(|_, slot| {
+            let kept = slot.pass == pass;
+            if !kept {
+                gone.extend(slot.items.values().map(|s| s.handle));
             }
-        }
+            kept
+        });
+        self.remove(gone);
         if layers != self.layers {
             self.layers = layers.clone();
             self.pending.layers = Some(layers);
@@ -214,6 +233,14 @@ impl Scene {
                 self.queued.insert(up.handle, self.pending.upserts.len());
                 self.pending.upserts.push(up);
             }
+        }
+    }
+
+    /// Takes items off the painter.
+    fn remove(&mut self, handles: Vec<Handle>) {
+        for h in handles {
+            self.unqueue(h);
+            self.pending.removes.push(h);
         }
     }
 
@@ -238,10 +265,11 @@ impl Scene {
 
     /// Queue an instrument's body, made by `body`, unless it was sent for this reading already.
     pub fn instrument(&mut self, code: u32, reading: &Reading, body: impl FnOnce() -> Vec<Coat>) {
-        if self.readings.get(&code) == Some(reading) {
-            return;
+        match self.readings.iter_mut().find(|(c, _)| *c == code) {
+            Some((_, r)) if r == reading => return,
+            Some((_, r)) => *r = reading.clone(),
+            None => self.readings.push((code, reading.clone())),
         }
-        self.readings.insert(code, reading.clone());
         self.pending.instruments.retain(|(c, _)| *c != code);
         self.pending.instruments.push((code, body()));
     }

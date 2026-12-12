@@ -8,6 +8,7 @@ use crate::V2;
 use crate::fill;
 use crate::model::{Body, Item, Sheet};
 use crate::outline::{Node, line_nodes, trace};
+use crate::v2::Within;
 
 /// An axis-aligned box.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -40,7 +41,7 @@ impl Bounds {
 pub fn point_segment(p: V2, a: V2, b: V2) -> f64 {
     let d = b.minus(a);
     let l2 = d.dot(d);
-    let t = if l2 > 0.0 { (p.minus(a).dot(d) / l2).clamp(0.0, 1.0) } else { 0.0 };
+    let t = if l2 > 0.0 { (p.minus(a).dot(d) / l2).within(0.0, 1.0) } else { 0.0 };
     p.dist(a.plus(d.scale(t)))
 }
 

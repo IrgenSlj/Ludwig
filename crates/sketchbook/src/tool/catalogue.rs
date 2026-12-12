@@ -7,16 +7,14 @@
 //! drafting instrument's entry is not a tool: picking it lays the instrument on the desk or puts it away, and the
 //! tool in hand stays.
 
-use serde::Serialize;
-
 use super::{Compass, Eraser, Filler, Freehand, Hand, Measure, Polyline, Select, Style, Tool, Writer};
 use crate::fill::Pattern;
 use crate::instrument;
+use crate::json::names;
 use crate::pen::Medium;
 
 /// The group buttons, in the order they are shown.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, serde::Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Group {
     /// Select and arrange, the hand, the free line.
     Sketch,
@@ -30,10 +28,13 @@ pub enum Group {
     Notes,
 }
 
+names!(Group { Sketch: "sketch", Draw: "draw", Tools: "tools", Fill: "fill", Notes: "notes" });
+
 impl Group {
     pub const ALL: [Group; 5] = [Group::Sketch, Group::Draw, Group::Tools, Group::Fill, Group::Notes];
 
-    pub fn name(self) -> &'static str {
+    /// The name the client shows.
+    pub fn label(self) -> &'static str {
         match self {
             Group::Sketch => "Sketch",
             Group::Draw => "Draw",
@@ -50,8 +51,7 @@ impl Group {
 }
 
 /// A style control the client shows beside the tools.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Control {
     Size,
     Dash,
@@ -60,6 +60,8 @@ pub enum Control {
     /// A sticky note's paper.
     Paper,
 }
+
+names!(Control { Size: "size", Dash: "dash", Colour: "colour", Pattern: "pattern", Paper: "paper" });
 
 /// Which state machine an entry runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

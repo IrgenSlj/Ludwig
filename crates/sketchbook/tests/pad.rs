@@ -102,8 +102,16 @@ fn eraser_deletes_what_it_crosses_as_one_step() {
     r.mv(200.0, 250.0);
     r.up(200.0, 250.0);
     assert_eq!(r.items(), 1);
+    let delta = r.pad.take_scene();
+    assert_eq!(
+        (delta.removes.len(), delta.upserts.len()),
+        (2, 0),
+        "the erased leave the scene, the kept is not resent"
+    );
     r.cmd(r#"{"do":"undo"}"#);
     assert_eq!(r.items(), 3, "one undo brings both back");
+    let delta = r.pad.take_scene();
+    assert_eq!((delta.removes.len(), delta.upserts.len()), (0, 2), "only what came back is sent");
 }
 
 #[test]

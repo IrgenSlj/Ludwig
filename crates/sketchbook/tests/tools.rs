@@ -4,6 +4,7 @@ mod rig;
 
 use ludwig_sketchbook::fill::Pattern;
 use ludwig_sketchbook::gesture::Mods;
+use ludwig_sketchbook::json;
 use ludwig_sketchbook::model::{Body, Item};
 use ludwig_sketchbook::pen::{Colour, Dash};
 use rig::Rig;
@@ -149,12 +150,12 @@ fn the_pen_carries_dash_and_colour_into_new_marks() {
 #[test]
 fn the_chrome_shows_only_the_controls_the_tool_reads() {
     let mut r = Rig::new();
-    let names = |r: &Rig| serde_json::to_value(r.pad.chrome().controls).unwrap();
-    assert_eq!(names(&r), serde_json::json!(["size", "dash", "colour"]));
+    let names = |r: &Rig| json::to_string(r.pad.chrome().controls);
+    assert_eq!(names(&r), r#"["size","dash","colour"]"#);
     r.cmd(r#"{"do":"pick","tool":"tone"}"#);
-    assert_eq!(names(&r), serde_json::json!(["pattern", "size", "colour"]));
+    assert_eq!(names(&r), r#"["pattern","size","colour"]"#);
     r.cmd(r#"{"do":"pick","tool":"hand"}"#);
-    assert_eq!(names(&r), serde_json::json!([]));
+    assert_eq!(names(&r), "[]");
     assert!(r.pad.chrome().palette.iter().all(|s| s.colour.len() == 7 && s.colour.starts_with('#')));
 }
 

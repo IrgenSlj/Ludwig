@@ -8,6 +8,7 @@
 mod change;
 
 use crate::V2;
+use crate::json::{self, ToJson};
 use crate::model::{Anchor, Body, Book, Edge, Item, ItemId, Meta, Place, Rect, Sheet, SheetHead, SheetId, SheetKind};
 use crate::order::{OrderError, OrderKey};
 use crate::paper::Stock;
@@ -309,11 +310,11 @@ pub fn redo(book: &mut Book, history: &mut History, stamp: Stamp) -> bool {
 
 /// Which of two states of the same thing a merge keeps: by [`Meta::wins_over`], then (equal version and nonce,
 /// different content) the smaller JSON, so every peer chooses the same.
-fn remote_wins<T: serde::Serialize + PartialEq>(local: &T, lm: &Meta, remote: &T, rm: &Meta) -> bool {
+fn remote_wins<T: ToJson + PartialEq>(local: &T, lm: &Meta, remote: &T, rm: &Meta) -> bool {
     match rm.wins_over(lm) {
         Some(w) => w,
         None if local == remote => false,
-        None => serde_json::to_string(remote).ok() < serde_json::to_string(local).ok(),
+        None => json::to_string(remote) < json::to_string(local),
     }
 }
 

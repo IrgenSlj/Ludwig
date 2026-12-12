@@ -126,8 +126,7 @@ impl Taps {
 }
 
 /// What lifts a latched pen.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LiftOn {
     /// Any new press: a single tap or click stops the pen. The owner's choice, so the default.
     #[default]
@@ -135,6 +134,8 @@ pub enum LiftOn {
     /// A double tap only; a single press while down keeps drawing (a setting, for hands that tap by accident).
     DoubleTap,
 }
+
+crate::json::names!(LiftOn { Press: "press", DoubleTap: "double_tap" });
 
 /// What a press does to the pen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

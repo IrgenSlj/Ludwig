@@ -7,6 +7,7 @@
 
 use crate::V2;
 use crate::model::{Line, Medium, Pressure, Sample, Size, Stroke};
+use crate::v2::Within;
 
 /// Samples closer than this to the last kept one (screen pixels) are skipped.
 const MIN_STEP_PX: f64 = 0.6;
@@ -110,14 +111,14 @@ impl Tracer {
         }
         let v = step / dt; // screen px per ms
         self.pressure = if self.device {
-            s.pressure.clamp(0.0, 1.0)
+            s.pressure.within(0.0, 1.0)
         } else {
             // Slow and deliberate reads as pressing harder.
             let target = 0.75 - 0.35 * (v / 3.0).min(1.0);
             self.pressure * 0.7 + target * 0.3
         };
         if self.spec.speed_thins {
-            self.speed = self.speed * 0.75 + (1.2 - v * 0.2).clamp(0.5, 1.15) * 0.25;
+            self.speed = self.speed * 0.75 + (1.2 - v * 0.2).within(0.5, 1.15) * 0.25;
         }
         let at = match self.nodes.last() {
             Some(prev) => prev.at.lerp(s.at, self.spec.follow),
@@ -253,7 +254,7 @@ mod tests {
         assert!(nodes.iter().all(|k| (k.r - r).abs() < 1e-12));
         let (a, b) = (nodes[0].at, nodes[nodes.len() - 1].at);
         for p in outline(&nodes) {
-            let t = (p.minus(a).dot(b.minus(a)) / b.minus(a).dot(b.minus(a))).clamp(0.0, 1.0);
+            let t = (p.minus(a).dot(b.minus(a)) / b.minus(a).dot(b.minus(a))).within(0.0, 1.0);
             assert!((p.dist(a.lerp(b, t)) - r).abs() < 1e-9, "{p:?}");
         }
     }

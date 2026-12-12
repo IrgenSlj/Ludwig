@@ -5,17 +5,15 @@
 //! holds it turns and moves it with both. The pressed instrument comes to the top. A stroke that starts on paper
 //! within the band of an edge is held to that edge ([`Desk::capture`]); a press inside a body never draws.
 
-use std::collections::BTreeMap;
-
-use serde::{Deserialize, Serialize};
-
 use super::edge::{self, Edge, Held};
 use super::form::Form;
 use super::look::{self, Coat, Look, Posed, Shown};
 use super::{Kind, Place, Pose, Scope};
 use crate::V2;
 use crate::angle;
+use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::Guide;
+use crate::table::Table;
 
 /// One instrument on the desk.
 #[derive(Clone, Debug)]
@@ -85,7 +83,7 @@ pub enum Grab {
 }
 
 /// An instrument as a preference keeps it.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DeskRecord {
     pub kind: Kind,
     pub at: V2,
@@ -97,7 +95,7 @@ pub struct DeskRecord {
 #[derive(Clone, Debug, Default)]
 pub struct Desk {
     laid: Vec<Laid>,
-    shelf: BTreeMap<Kind, Pose>,
+    shelf: Table<Kind, Pose>,
     grab: Option<Grab>,
 }
 
@@ -139,7 +137,7 @@ impl Desk {
             return false;
         }
         let form = Form::of(kind);
-        let last = self.shelf.get(&kind).copied();
+        let last = self.shelf.get(kind).copied();
         let inside = |p: V2| p.x >= seen.0.x && p.x <= seen.1.x && p.y >= seen.0.y && p.y <= seen.1.y;
         let pose = match last {
             Some(p) if inside(p.at) => p,
@@ -354,8 +352,8 @@ impl Desk {
     /// The desk and shelf as preferences keep them, desk bottom to top first.
     pub fn records(&self) -> Vec<DeskRecord> {
         let out = self.laid.iter().map(|l| DeskRecord { kind: l.kind, at: l.pose.at, dir: l.pose.dir, out: true });
-        let shelf = self.shelf.iter().filter(|(k, _)| !self.has(**k));
-        out.chain(shelf.map(|(k, p)| DeskRecord { kind: *k, at: p.at, dir: p.dir, out: false })).collect()
+        let shelf = self.shelf.iter().filter(|(k, _)| !self.has(*k));
+        out.chain(shelf.map(|(kind, p)| DeskRecord { kind, at: p.at, dir: p.dir, out: false })).collect()
     }
 
     /// A desk from preferences; records that are not valid are left out.
@@ -363,7 +361,7 @@ impl Desk {
         let mut desk = Desk::default();
         for r in records {
             let pose = Pose { at: r.at, dir: r.dir };
-            if !pose.is_valid() || desk.has(r.kind) || desk.shelf.contains_key(&r.kind) {
+            if !pose.is_valid() || desk.has(r.kind) || desk.shelf.contains(r.kind) {
                 continue;
             }
             if r.out {
@@ -389,6 +387,19 @@ fn inside(rings: &[Vec<V2>], p: V2) -> bool {
         }
     }
     odd
+}
+
+impl ToJson for DeskRecord {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("kind", &self.kind).field("at", &self.at).field("dir", &self.dir).field("out", &self.out);
+    }
+}
+
+impl FromJson for DeskRecord {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { kind: f.req("kind")?, at: f.req("at")?, dir: f.req("dir")?, out: f.req("out")? })
+    }
 }
 
 #[cfg(test)]

@@ -3,11 +3,10 @@
 //! These are values: tools make marks with a [`Pen`], items store its parts, and [`crate::paint`] turns them into
 //! colours and geometry.
 
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use crate::json::{self, Error, FromJson, Out, ToJson, Value, names};
 
 /// A drawing medium. Its look (colour, grain, blend) belongs to the client; its geometry to [`crate::outline`].
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Medium {
     /// HB pencil: pressure sets width, tilt widens it. Thinking.
     #[default]
@@ -38,9 +37,18 @@ impl Medium {
     ];
 }
 
+names!(Medium {
+    Graphite: "graphite",
+    Fineliner: "fineliner",
+    Brush: "brush",
+    Ochre: "ochre",
+    BluePen: "blue_pen",
+    RedPencil: "red_pencil",
+    Marker: "marker",
+});
+
 /// One of three nib sizes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Size {
     Fine,
     #[default]
@@ -58,9 +66,10 @@ impl Size {
     }
 }
 
+names!(Size { Fine: "fine", Medium: "medium", Bold: "bold" });
+
 /// How a line is broken. Lengths follow the line's width, so a dash looks the same at any size.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Dash {
     #[default]
     Solid,
@@ -76,6 +85,8 @@ impl Dash {
         *self == Dash::Solid
     }
 }
+
+names!(Dash { Solid: "solid", Dashed: "dashed", Dotted: "dotted", DashDot: "dash_dot" });
 
 /// An opaque colour as `0xRRGGBB`, written `"#rrggbb"`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -98,28 +109,48 @@ impl std::fmt::Display for Colour {
     }
 }
 
-impl Serialize for Colour {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        s.collect_str(self)
+impl ToJson for Colour {
+    fn write(&self, out: &mut Out) {
+        out.str(&self.to_string());
     }
 }
 
-impl<'de> Deserialize<'de> for Colour {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let s = String::deserialize(d)?;
-        Colour::parse(&s).ok_or_else(|| serde::de::Error::custom("a colour is written #rrggbb"))
+impl FromJson for Colour {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let s = String::read(v)?;
+        Colour::parse(&s).ok_or_else(|| Error::new("a colour is written #rrggbb"))
     }
 }
 
 /// Everything about how a new mark is drawn.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Pen {
     pub medium: Medium,
     pub size: Size,
-    #[serde(default)]
     pub dash: Dash,
-    #[serde(default)]
     pub colour: Option<Colour>,
+}
+
+impl ToJson for Pen {
+    fn write(&self, out: &mut Out) {
+        out.obj()
+            .field("medium", &self.medium)
+            .field("size", &self.size)
+            .field("dash", &self.dash)
+            .field("colour", &self.colour);
+    }
+}
+
+impl FromJson for Pen {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = json::Fields::of(v)?;
+        Ok(Self {
+            medium: f.req("medium")?,
+            size: f.req("size")?,
+            dash: f.or("dash", Dash::Solid)?,
+            colour: f.opt("colour")?,
+        })
+    }
 }
 
 #[cfg(test)]
@@ -132,8 +163,8 @@ mod tests {
         assert_eq!(Colour::parse("a84a2c"), Some(Colour(0xa8_4a2c)));
         assert_eq!(Colour::parse("#a84a2"), None);
         assert_eq!(Colour::parse("#a84a2g"), None);
-        assert_eq!(serde_json::to_string(&Colour(0x00_0a0b)).unwrap(), "\"#000a0b\"");
-        assert_eq!(serde_json::from_str::<Colour>("\"#2b4c8c\"").unwrap(), Colour(0x2b_4c8c));
-        assert!(serde_json::from_str::<Colour>("\"blue\"").is_err());
+        assert_eq!(json::to_string(&Colour(0x00_0a0b)), "\"#000a0b\"");
+        assert_eq!(json::from_str::<Colour>("\"#2b4c8c\""), Ok(Colour(0x2b_4c8c)));
+        assert!(json::from_str::<Colour>("\"blue\"").is_err());
     }
 }

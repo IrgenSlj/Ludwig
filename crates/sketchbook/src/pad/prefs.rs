@@ -3,21 +3,19 @@
 //! was left. The chrome carries the record; a client keeps it between visits and passes it back at start. The pad
 //! never reads storage itself, and a stored record from another version is taken for what in it is still valid.
 
-use serde::{Deserialize, Serialize};
-
 use super::Pad;
 use crate::edit::Edit;
 use crate::instrument::{Desk, DeskRecord};
+use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Anchor, DEFAULT_VEIL, Edge, MAX_VEIL, SheetKind};
 use crate::paper::{Format, Stock};
 use crate::taps::LiftOn;
 use crate::tool::Style;
-use crate::tool::catalogue::{self, Group};
+use crate::tool::catalogue;
 use crate::view::CSS_PX_PER_MM;
 
-/// The settings a session leaves behind.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+/// The settings a session leaves behind. Read back, an absent field takes its default.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Prefs {
     /// The active tool's entry id.
     pub tool: String,
@@ -40,8 +38,7 @@ pub struct Prefs {
 }
 
 /// How a new sheet of one kind is cut: its stock, its size (`None`: endless) and edge, and its veil.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Blank {
     pub stock: Stock,
     pub format: Option<String>,
@@ -103,7 +100,7 @@ impl Pad {
     pub(super) fn prefs(&self) -> Prefs {
         Prefs {
             tool: self.entry.id.to_owned(),
-            last: Group::ALL.iter().filter_map(|g| self.last.get(g)).map(|id| (*id).to_owned()).collect(),
+            last: self.last.iter().map(|(_, id)| (*id).to_owned()).collect(),
             style: self.style,
             lift: self.lift,
             px_per_mm: self.px_per_mm,
@@ -164,6 +161,66 @@ impl Pad {
     }
 }
 
+impl ToJson for Prefs {
+    fn write(&self, out: &mut Out) {
+        out.obj()
+            .field("tool", &self.tool)
+            .field("last", &self.last)
+            .field("style", &self.style)
+            .field("lift", &self.lift)
+            .field("px_per_mm", &self.px_per_mm)
+            .field("paper", &self.paper)
+            .field("trace", &self.trace)
+            .field("scale", &self.scale)
+            .field("desk", &self.desk)
+            .field("straight", &self.straight);
+    }
+}
+
+impl FromJson for Prefs {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        let d = Prefs::default();
+        Ok(Self {
+            tool: f.or("tool", d.tool)?,
+            last: f.or("last", d.last)?,
+            style: f.or("style", d.style)?,
+            lift: f.or("lift", d.lift)?,
+            px_per_mm: f.or("px_per_mm", d.px_per_mm)?,
+            paper: f.or("paper", d.paper)?,
+            trace: f.or("trace", d.trace)?,
+            scale: f.or("scale", d.scale)?,
+            desk: f.or("desk", d.desk)?,
+            straight: f.or("straight", d.straight)?,
+        })
+    }
+}
+
+impl ToJson for Blank {
+    fn write(&self, out: &mut Out) {
+        out.obj()
+            .field("stock", &self.stock)
+            .field("format", &self.format)
+            .field("landscape", &self.landscape)
+            .field("edge", &self.edge)
+            .field("veil", &self.veil);
+    }
+}
+
+impl FromJson for Blank {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        let d = Blank::default();
+        Ok(Self {
+            stock: f.or("stock", d.stock)?,
+            format: f.or("format", d.format)?,
+            landscape: f.or("landscape", d.landscape)?,
+            edge: f.or("edge", d.edge)?,
+            veil: f.or("veil", d.veil)?,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -171,10 +228,11 @@ mod tests {
     #[test]
     fn a_stored_record_keeps_what_is_valid_and_drops_the_rest() {
         let json = r#"{"tool":"gone","paper":{"stock":"tracing","format":"A9","veil":3},"trace":{"stock":"detail"},"px_per_mm":0}"#;
-        let p: Prefs = serde_json::from_str(json).unwrap();
+        let p: Prefs = crate::json::from_str(json).unwrap();
         let paper = p.paper.clone().valid(SheetKind::Paper);
         assert_eq!((paper.stock, paper.format, paper.veil), (Stock::Matte, None, DEFAULT_VEIL));
         assert_eq!(p.trace.valid(SheetKind::Trace).stock, Stock::Detail);
-        assert!(serde_json::from_str::<Prefs>("{}").is_ok(), "an empty record is the defaults");
+        assert_eq!(crate::json::from_str::<Prefs>("{}"), Ok(Prefs::default()), "an empty record is the defaults");
+        assert!(crate::json::from_str::<Prefs>(r#"{"lift":"never"}"#).is_err(), "a field that is there must fit");
     }
 }

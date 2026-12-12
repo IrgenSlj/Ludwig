@@ -17,6 +17,7 @@ use crate::angle;
 use crate::gesture::Point;
 use crate::instrument::{self, Scope, Shown, Sweep};
 use crate::model::Guide;
+use crate::v2::Within;
 
 /// Screen px: the least opening, how near the needle a press moves it, the shortest arc kept.
 const OPEN_PX: f64 = 4.0;
@@ -91,7 +92,7 @@ impl Compass {
     /// The swing follows the pointer at `p`; returns the arc's draft when it grew.
     fn follow(needle: V2, r: f64, s: &mut Swing, p: &Point) -> Option<Draft> {
         let u = angle::unit(p.at.minus(needle))?;
-        s.turn = (s.turn + angle::between(s.last, u)).clamp(-TURN, TURN);
+        s.turn = (s.turn + angle::between(s.last, u)).within(-TURN, TURN);
         s.last = u;
         let ccw = s.turn > 0.0;
         if s.turn.abs() <= s.reach.abs() || (s.reach != 0.0 && ccw != (s.reach > 0.0)) {

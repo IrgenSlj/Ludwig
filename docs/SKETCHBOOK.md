@@ -122,9 +122,9 @@ pointer event ─ input.js ─▶ Pad::handle(Input)
 - **No rule in the client.** No tap timers, geometry, undo or tool state in
   JavaScript. The client may keep paint caches and DOM state only.
 - **Budgets:** input to ink within one frame; 60 fps while panning a
-  10 000-stroke book; input p99 under 1 ms; wasm at most 640 KB raw and
-  200 KB gzip until the S8 size pass brings it back under 512 KB and 160 KB
-  (DECISIONS, "Ludwig Pad's module budget").
+  10 000-stroke book; input p99 under 1 ms; wasm at most 512 KB raw and
+  160 KB gzip (DECISIONS, "Ludwig Pad's module budget" and "Ludwig Pad reads
+  and writes its JSON itself").
 - Source files stay under ~600 lines. The crate depends on no workspace crate
   and uses no platform trig, so results match on wasm.
 

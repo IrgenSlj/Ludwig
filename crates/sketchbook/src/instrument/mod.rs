@@ -22,13 +22,11 @@ pub use figure::{Sweep, compass, straight};
 pub use form::{Dial, Form, Label, Metal, Scale, Sizing};
 pub use look::{Coat, Look, Posed, Reading, Shown};
 
-use serde::{Deserialize, Serialize};
-
 use crate::V2;
+use crate::json::names;
 
 /// An instrument that can lie on the desk.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Kind {
     /// A flat scale rule, 300 mm.
     Rule,
@@ -43,6 +41,15 @@ pub enum Kind {
     /// A shape template of circles, squares and isometric ellipses, 200 × 110 mm of paper.
     Template,
 }
+
+names!(Kind {
+    Rule: "rule",
+    Square45: "square45",
+    Square60: "square60",
+    Head: "head",
+    Protractor: "protractor",
+    Template: "template",
+});
 
 impl Kind {
     pub const ALL: [Kind; 6] =
@@ -62,7 +69,7 @@ impl Kind {
 }
 
 /// Where an instrument lies: its origin on the sheet and the direction of its own x axis (a unit vector).
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pose {
     pub at: V2,
     pub dir: V2,

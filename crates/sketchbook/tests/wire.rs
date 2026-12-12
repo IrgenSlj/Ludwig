@@ -3,6 +3,7 @@
 use ludwig_sketchbook::V2;
 use ludwig_sketchbook::ground::Ground;
 use ludwig_sketchbook::instrument::{Coat, Look, Posed, Shown};
+use ludwig_sketchbook::json;
 use ludwig_sketchbook::pad::Config;
 use ludwig_sketchbook::paint::{Geom, Part, Rgba};
 use ludwig_sketchbook::scene::{Delta, DraftView, Layer, Upsert};
@@ -216,9 +217,9 @@ fn the_bridge_runs_a_session_through_its_buffer() {
     assert!(tags.contains(&wire::TAG_UPSERT) && tags.contains(&wire::TAG_ORDER));
 
     let len = b.chrome() as usize;
-    let chrome: serde_json::Value = serde_json::from_slice(&b.buffer()[..len]).unwrap();
-    assert_eq!(chrome["tool"], "pencil");
-    assert_eq!(chrome["can_undo"], true);
+    let chrome = json::parse(std::str::from_utf8(&b.buffer()[..len]).unwrap()).unwrap();
+    assert_eq!(chrome.get("tool").and_then(json::Value::as_str), Some("pencil"));
+    assert_eq!(chrome.get("can_undo"), Some(&json::Value::Bool(true)));
 
     let len = b.book() as usize;
     let book = String::from_utf8(b.buffer()[..len].to_vec()).unwrap();

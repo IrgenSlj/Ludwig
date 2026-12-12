@@ -9,6 +9,7 @@ use super::{Kind, Place};
 use crate::V2;
 use crate::angle;
 use crate::model::{Guide, Hole};
+use crate::v2::Within;
 
 /// An edge of an instrument, in its own mm.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -30,7 +31,7 @@ impl Edge {
         match *self {
             Edge::Line { a, b } => {
                 let d = b.minus(a);
-                let t = (l.minus(a).dot(d) / d.dot(d)).clamp(0.0, 1.0);
+                let t = (l.minus(a).dot(d) / d.dot(d)).within(0.0, 1.0);
                 a.plus(d.scale(t))
             }
             Edge::Arc { c, r, half } => {

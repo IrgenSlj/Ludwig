@@ -9,6 +9,7 @@ mod rig;
 
 use ludwig_sketchbook::V2;
 use ludwig_sketchbook::gesture::Mods;
+use ludwig_sketchbook::json;
 use ludwig_sketchbook::model::{Body, Guide, Stroke};
 use ludwig_sketchbook::taps::Pointer;
 use rig::Rig;
@@ -189,7 +190,7 @@ fn the_next_session_finds_the_desk_as_it_was_left() {
     let mut r = with_rule();
     r.drag((400.0, 300.0), (440.0, 300.0));
     r.cmd(r#"{"do":"pick","tool":"straight"}"#);
-    let json = serde_json::to_string(&r.pad.chrome().prefs).unwrap();
+    let json = json::to_string(&r.pad.chrome().prefs);
     let mut next = Rig::new();
     next.cmd(&format!(r#"{{"do":"prefs","prefs":{json}}}"#));
     let chrome = next.pad.chrome();

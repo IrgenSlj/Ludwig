@@ -3,7 +3,8 @@
 //!
 //! - Values: [`angle`] (directions from tables and an own arctangent), [`frame`] (what a sheet's units are in the
 //!   world), [`view`] (a sheet on one screen, and its stored home), [`pen`] (medium, size, dash, colour), [`paper`]
-//!   (stocks and formats), [`scale`] (drawing scales, the scale bar, lengths).
+//!   (stocks and formats), [`scale`] (drawing scales, the scale bar, lengths), [`json`] (the text form every
+//!   type reads and writes).
 //! - Model: [`model`] (book, sheets, items, merge state), [`order`] (order keys), [`format`] (`ludwig.sketch/1`).
 //! - Derive: [`outline`] (centrelines and ink outlines), [`fill`] (hatches), [`hit`] (eraser and lasso tests),
 //!   [`dash`] (broken lines), [`paint`] (what a painter draws, with colours), [`ground`] (each sheet's paper),
@@ -35,6 +36,7 @@ pub mod gesture;
 pub mod ground;
 pub mod hit;
 pub mod instrument;
+pub mod json;
 pub mod model;
 pub mod order;
 pub mod outline;
@@ -42,9 +44,9 @@ pub mod pad;
 pub mod paint;
 pub mod paper;
 pub mod pen;
-mod record;
 pub mod scale;
 pub mod scene;
+mod table;
 pub mod taps;
 pub mod tool;
 mod v2;

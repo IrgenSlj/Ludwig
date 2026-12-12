@@ -9,9 +9,8 @@
 //! hatches with material tables, scales and pens are the material crate's job. Directions are fixed unit vectors
 //! (0°, 45°, 90°, 135°), so no trigonometry runs and results match on every target.
 
-use serde::{Deserialize, Serialize};
-
 use crate::V2;
+use crate::json::names;
 use crate::model::{Fill, Size};
 
 /// CSS pixels per millimetre: the screen unit a fill's `scale` is measured in.
@@ -20,8 +19,7 @@ pub const PX_PER_MM: f64 = 96.0 / 25.4;
 pub const MAX_LINES: f64 = 20_000.0;
 
 /// The basic catalogue.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Pattern {
     Solid,
     /// Diagonal lines at 45°, 2 mm.
@@ -37,6 +35,16 @@ pub enum Pattern {
     /// Dots on a 1.5 mm staggered grid.
     Dots,
 }
+
+names!(Pattern {
+    Solid: "solid",
+    Lines45: "lines45",
+    Cross: "cross",
+    Lines0: "lines0",
+    Grid: "grid",
+    Dash45: "dash45",
+    Dots: "dots",
+});
 
 impl Pattern {
     pub const ALL: [Pattern; 7] = [
