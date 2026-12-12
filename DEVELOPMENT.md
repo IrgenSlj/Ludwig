@@ -54,7 +54,8 @@ under Preview 0.
 
 ## Test site
 
-Every push to main publishes Ludwig and the pad to `https://irgenslj.github.io/Ludwig/` (`.github/workflows/site.yml`).
+Every push to main publishes Ludwig and the pad to the repository's GitHub Pages site, under `/Ludwig/`
+(`.github/workflows/site.yml`).
 Ludwig there runs its engine in the page on the test kernel (`crates/preview-web`; check it with
 `node tools/web-check.mjs`).
 To build the same site locally:

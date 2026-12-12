@@ -211,9 +211,9 @@ criteria live here; machine-specific measurements stay in the ignored
 
 - **Status:** accepted (owner, 2026-12-12: "public test mode ... so I can test it in my tablet even if it is not
   ready"). Built in `.github/workflows/site.yml` and `tools/site.mjs`.
-- **Decision:** every push to main builds the pad's module and a static site, published at
-  `https://irgenslj.github.io/Ludwig/`: a landing page with one key per program, then each program under its own
-  folder (`pad/`; `ludwig/` once its engine runs in the browser).
+- **Decision:** every push to main builds both modules and a static site, published on the repository's GitHub
+  Pages site under `/Ludwig/`: a landing page with one key per program, then each program in its own folder
+  (`ludwig/`, `pad/`).
   - The site stamps each reference between its files with the commit (`?v=<build>`), so a device holding older
     files in its cache never runs a page of one build against a module of another. The page carries the build id.
   - The workflow builds and publishes only. The gates stay where they are, run before each push; a timed budget

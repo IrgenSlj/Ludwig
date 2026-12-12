@@ -1,4 +1,4 @@
-# The public test site (https://irgenslj.github.io/Ludwig/): built from main on every push, not ready for use.
+# The public test site (this repository's GitHub Pages site, /Ludwig/): built from main on every push, not ready for use.
 # Actions are pinned to commits; the tag each one was is noted beside it.
 name: Test site
 
