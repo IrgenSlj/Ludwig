@@ -109,7 +109,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | F1 | Paper types: neutral tracing with rough edges, matte/satin/gloss white, yellow detail tracing, blueprint, blackboard | Paper table as data (tone, grain, edge) | S4 | planned |
 | F2 | Industry standard sizes | ISO A0–A4 and roll widths | S4 | planned |
 | F3 | Opacity per tracing sheet; edge effects that can be switched | Trace style in the crate; UI per sheet | S4 | crate done |
-| F4 | Screen tones: not too yellow, white not too white, cooler but human, not flat; separate from the brand palette; 3 tones getting lighter as sheets stack; a lab bench for continuous tests | Tone set D on `lab/screen/` | S4 | in progress |
+| F4 | Screen tones: not too yellow, white not too white, cooler but human, not flat; separate from the brand palette; 3 tones getting lighter as sheets stack; a lab bench for continuous tests | Tone board (canvas draft 3) compares current, A, B, C, D: set A neutral-cool ships, B is the control; D is out (panel brighter than paper) | S4 | chosen, ships in S4 |
 | F5 | Layers as a pop-up on the left that looks like a small ruled notebook: add, rename, hide, lock, reorder, opacity | Layers are the book's sheets | S3 | planned |
 | F6 | Sticky notes | Note item: four colours, text, can be moved | S3 | planned |
 
@@ -154,9 +154,9 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | L2 | Wordmark in the display font, bold italic, the column section in place of the square dot, carefully refined | Draft 2 base | D1 | in progress |
 | L3 | Palette extended; pencil, ink and blue pen for different roles | Draft 2 | D1 | done in draft 2 |
 | L4 | Command icons as large as their frame allows, with weight or fills and sparse colour for group, kit or action; hand-sketched and unique | Icons draft 3: drawings fit to 21.6 of 24 units, heavier pen per size, fills on the acted-on part, colour by kind of action (look, draw, make, change, file) | D2 | done (canvas draft 3) |
-| L5 | Main view: simple, but new and intriguing, not standard | Options board | D3 | planned |
+| L5 | Main view: simple, but new and intriguing, not standard | Three options on canvas draft 3: A sheet on the table (title block as status bar), B cut first (level ruler, live section strip), C one line (tools, command and stage in one bar) | D3 | options drawn, owner picks |
 | L6 | Ideas kept: radial "weapon wheel" for a general choice (not tools); tools tied to design stage | Ideas board | — | kept |
-| L7 | Terminal and chat combined at the bottom centre, collapsible | Main window board | D3 | in draft 2 |
+| L7 | Terminal and chat combined at the bottom centre, collapsible | One command field at the bottom centre in all three view options: `/` command, `?` ask, values typed straight in | D3 | done (canvas draft 3) |
 
 ### M. Materials
 | Id | Request | How | Stage | State |
