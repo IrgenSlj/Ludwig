@@ -66,6 +66,23 @@ button{font:inherit;color:inherit}
 .key:hover .name,.key.hot .name,.key:focus-visible .name,.key[aria-pressed=true] .name{opacity:1}
 /* A key's choices, beside the rail. */
 #column{position:fixed;display:none;flex-direction:column;gap:var(--gap);z-index:3}
+/* The size wheel: a ridged roller in the keys' metal rim, turned along its length; a red hairline marks the stop,
+   and the readout beside it shows the width as it lands and a spot as wide as the nib. */
+.wheel{position:relative;width:var(--s);height:calc(var(--k)*3.4);touch-action:none;cursor:ns-resize;outline-offset:3px;border-radius:calc(var(--s)/2)}
+.wheel .drum{position:absolute;inset:0;border-radius:inherit;
+  background:linear-gradient(rgba(30,32,38,.36),#0000 30%,rgba(255,255,255,.22) 50%,#0000 70%,rgba(30,32,38,.36)),
+    repeating-linear-gradient(#0000 0 4px,rgba(30,32,38,.2) 4px 5px,rgba(255,255,255,.65) 5px 7px) 0 var(--turn,0)/100% 7px,
+    var(--grain) 0 0/96px 96px,linear-gradient(90deg,#E3E0D6,#FCFBF7 45%,#E3E0D6);
+  box-shadow:0 1.5px 1.5px rgba(30,32,38,.2),0 6px 10px -5px rgba(30,32,38,.34)}
+.wheel .drum::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:var(--rim);
+  background:linear-gradient(155deg,#fff 0%,#d2d6dc 28%,#8f959d 50%,#eff1f4 70%,#a8aeb6 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.wheel .drum::after{content:"";position:absolute;left:var(--rim);right:var(--rim);top:50%;height:2px;margin-top:-1px;background:#C4401F}
+.wheel .out{position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:8px;padding:4px 11px;white-space:nowrap;font-size:12px;background:var(--grain) 0 0/96px,#FDFCF8F0;border:1px solid var(--rule);border-radius:999px;pointer-events:none}
+.wheel .out b{font:600 12px/1 ui-rounded,system-ui,sans-serif}
+.wheel .spot{flex:none;min-width:1px;min-height:1px;border-radius:50%;background:var(--c)}
+.wheel .spot.ring{background:none;border:1.5px solid var(--graphite)}
 #column.on{display:flex}
 #column.grid.on{display:grid;grid-template-columns:repeat(2,var(--s))}
 /* Panels: the layers, the book and the screen size. */

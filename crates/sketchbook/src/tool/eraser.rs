@@ -19,7 +19,7 @@ use ludwig_math::angle;
 
 /// How far past an item's ink the item eraser reaches, screen px.
 const REACH_PX: f64 = 4.0;
-/// The circle's diameter at size medium, screen px.
+/// The circle's diameter at size 1, screen px.
 pub const CIRCLE_PX: f64 = 24.0;
 /// The shortest piece a cut keeps, screen px.
 const CRUMB_PX: f64 = 1.5;

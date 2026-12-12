@@ -8,10 +8,11 @@ use crate::media;
 use crate::model::{Anchor, Edge, SheetHead, SheetKind, Sticky};
 use crate::paint::{self, PALETTE, Part, Rgba};
 use crate::paper::{FORMATS, Stock};
-use crate::pen::Colour;
+use crate::pen::{Colour, Size};
 use crate::scale::{Bar, STOPS};
 use crate::taps::LiftOn;
 use crate::tool::catalogue::{self, Control, Group};
+
 use crate::tool::{Status, Style};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -78,6 +79,16 @@ impl SheetView {
     }
 }
 
+/// A size wheel: the control it sets, the stops it turns through, and what the size drawn now comes to, on the
+/// screen (px) and as it lands on the paper (mm; screen mm where the sheet is no paper).
+#[derive(Clone, Debug, PartialEq)]
+pub struct WheelView {
+    pub control: Control,
+    pub stops: &'static [Size],
+    pub px: f64,
+    pub mm: f64,
+}
+
 /// A paper stock on offer.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StockView {
@@ -131,6 +142,8 @@ pub struct Chrome {
     pub bar: Option<Bar>,
     /// The screen's px per mm (nominal until calibrated).
     pub px_per_mm: f64,
+    /// The size wheel of the tool in hand, if it reads a size.
+    pub wheel: Option<WheelView>,
     /// Paper stocks, sizes and the standard scales on offer.
     pub stocks: Vec<StockView>,
     pub formats: Vec<&'static str>,
@@ -233,6 +246,7 @@ impl ToJson for Chrome {
             .field("scale", &self.scale)
             .field("bar", &self.bar)
             .field("px_per_mm", &self.px_per_mm)
+            .field("wheel", &self.wheel)
             .field("stocks", &self.stocks)
             .field("formats", &self.formats)
             .field("stops", &self.stops)
@@ -251,6 +265,24 @@ impl Pad {
             }
         }
         keys
+    }
+}
+
+impl ToJson for WheelView {
+    fn write(&self, out: &mut Out) {
+        out.obj()
+            .field("control", &self.control)
+            .field("stops", &self.stops)
+            .field("px", &self.px)
+            .field("mm", &self.mm);
+    }
+}
+
+impl Pad {
+    fn wheel_view(&self) -> Option<WheelView> {
+        let (control, px) = self.entry.kind.sized(&self.style)?;
+        let scope = self.scope();
+        Some(WheelView { control, stops: &Size::LADDER, px, mm: px * scope.paper_per_unit * scope.units_per_px })
     }
 }
 
@@ -334,6 +366,7 @@ impl Pad {
             scale: self.shown_scale(),
             bar: self.bar(),
             px_per_mm: self.px_per_mm,
+            wheel: self.wheel_view(),
             stocks,
             formats: FORMATS.iter().map(|f| f.name).collect(),
             stops: &STOPS,

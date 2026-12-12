@@ -16,13 +16,9 @@ use crate::pen::{Pen, Size};
 /// How far past a note a tap still opens it, screen px.
 const REACH_PX: f64 = 4.0;
 
-/// Text height on screen for each pen size at the zoom the note is made, px.
-fn em_px(size: Size) -> f64 {
-    match size {
-        Size::Fine => 13.0,
-        Size::Medium => 18.0,
-        Size::Bold => 28.0,
-    }
+/// Text height on screen at the zoom the note is made, px: 13, 18 and 28 at the three former sizes, never under 6.
+pub(crate) fn em_px(size: Size) -> f64 {
+    size.through(13.0, 18.0, 28.0).max(6.0)
 }
 
 /// The note being typed.

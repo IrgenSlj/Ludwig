@@ -131,14 +131,14 @@ traces from the S8 devices.
 | B15 | While a tool runs, its own keys (white circles) sit right under its group key and the other keys step aside; they come back when the command ends or the group key is pressed | The rail lays out from the session's state: the running tool's controls under its group key | R1 | planned |
 | B16 | Keys rest out of sight when no pointer has come near for some seconds and come back smoothly on approach | Rest after idle, wake by proximity, focus or touch near the rail; no fade under reduced motion | R1 | planned |
 | B17 | Straight lines key is not needed beside the rule | Removed; Shift draws on the quick rule as before | R1 | done (W1) |
-| B18 | The eraser gets its own group key with its ways of erasing: the whole item (as now), what the cursor circle covers (its radius set like a stroke's size), and a window drawn on the paper that takes everything inside | Group `erase` with three entries on the one erase command; the circle and the window cut strokes and lines at their edge, a cut item splitting into pieces, one edit per gesture | R1 | done: `tool/eraser.rs`, `cut.rs`; the radius sits on the three sizes until C3 |
+| B18 | The eraser gets its own group key with its ways of erasing: the whole item (as now), what the cursor circle covers (its radius set like a stroke's size), and a window drawn on the paper that takes everything inside | Group `erase` with three entries on the one erase command; the circle and the window cut strokes and lines at their edge, a cut item splitting into pieces, one edit per gesture | R1 | done: `tool/eraser.rs`, `cut.rs` |
 
 ### C. Context bar
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
 | C1 | Stroke size, stroke style (continuous, dashed, dotted, dash-dot), colour from the limited palette plus RGB entry | Size, dash and colour as data on the stroke (`pen.rs`, `dash.rs`); nine palette colours, the instrument's own colour, any RGB; shown as value keys on the rail (B8), the colour as a two-column grid | S2, S3 | done |
 | C2 | More range and control over stroke size, opacity and texture; drag on the paper to set size and opacity, as in the common photo editors | Size 0.1–40 mm, opacity 5–100 %; Alt+drag on the paper (right larger, down more opaque, one axis at a time), `[` `]` and Shift+`[` `]` step; one style change per drag, Esc restores; texture is the paper relief, a key on the rail (lab `brush-controls`) | R1, S6.4 | planned (texture with S6.4) |
-| C3 | Every size on a sliding wheel instead of three size keys, which limit too much | The size value key turns a wheel: drag along it or turn the scroll wheel, continuous from 0.1 to 40 mm in even steps of ratio; the stored size is a number, the three old sizes read as their widths | R1 | planned |
+| C3 | Every size on a sliding wheel instead of three size keys, which limit too much | The size value key turns a wheel: hold and slide, drag along it, scroll or arrow keys, through quarter-octave stops from 1/8 to 16 times the tool's own size; the stored size is a number, the three old sizes read as theirs; the key reads mm on the paper | R1 | done: `pen::Size`, `apps/pad/wheel.js` |
 
 ### D. Instruments
 | Id | Request | How | Stage | State |

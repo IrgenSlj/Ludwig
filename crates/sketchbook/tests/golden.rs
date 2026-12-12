@@ -41,7 +41,7 @@ fn item(id: &str, order: &str, body: Body) -> Item {
     Item {
         meta: meta(id, order),
         medium: Medium::Pencil,
-        size: Size::Medium,
+        size: Size::MEDIUM,
         dash: Dash::Solid,
         colour: None,
         place: Place::IDENTITY,
@@ -155,7 +155,7 @@ fn book() -> Book {
     ];
     let styled = &mut items[6];
     styled.medium = Medium::Pen;
-    styled.size = Size::Bold;
+    styled.size = Size::BOLD;
     styled.dash = Dash::DashDot;
     styled.colour = Some(Colour(0x2b_4c8c));
     styled.place = Place { a: 0.8, b: -0.6, t: v(12.0, -7.5) };
@@ -163,7 +163,7 @@ fn book() -> Book {
     gone.meta.deleted = true;
     gone.meta.version = 9;
     gone.medium = Medium::Marker;
-    gone.size = Size::Fine;
+    gone.size = Size::FINE;
     gone.dash = Dash::Dotted;
 
     let mut page = head("p1", "1", SheetKind::Paper, Anchor::Page { scale: Some(50.0) });

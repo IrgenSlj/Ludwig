@@ -168,7 +168,7 @@ fn outline_is_deterministic() {
     let Body::Stroke(s) = stroke(Point2::new(0.0, 0.0), Point2::new(37.0, 11.0)) else { unreachable!() };
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for m in Medium::ALL {
-        for p in outline(&trace(m, Size::Bold, &s)) {
+        for p in outline(&trace(m, Size::BOLD, &s)) {
             for b in [p.x.to_bits(), p.y.to_bits()] {
                 h = (h ^ b).wrapping_mul(0x0100_0000_01b3);
             }
@@ -212,7 +212,7 @@ fn run(book: &mut Book, h: &mut History, peer: &str, ops: &[(Op, u32)]) {
             Op::Restyle(k) => Edit::Restyle {
                 sheet: sheet(),
                 id: item(*k),
-                pen: Pen { medium: Medium::Marker, size: Size::Fine, ..Pen::default() },
+                pen: Pen { medium: Medium::Marker, size: Size::FINE, ..Pen::default() },
             },
             Op::Raise(k) => Edit::Raise { sheet: sheet(), id: item(*k) },
             Op::Undo => {

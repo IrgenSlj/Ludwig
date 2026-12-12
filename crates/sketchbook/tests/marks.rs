@@ -70,7 +70,7 @@ fn hatch_covers_the_area_and_ends_on_the_boundary() {
     for pattern in [Pattern::Lines45, Pattern::Lines0, Pattern::Cross, Pattern::Grid] {
         let f = room(pattern, 1.0);
         let fams = pattern.families();
-        let marks = dashes(&hatch(&f, Size::Medium));
+        let marks = dashes(&hatch(&f, Size::MEDIUM));
         let length: f64 = marks.iter().map(|(a, b)| a.distance(*b)).sum();
         // Each family's lines, times its pitch, sweep the area once.
         let swept: f64 = fams.iter().map(|fam| fam.pitch_mm).sum::<f64>() / fams.len() as f64 * length;
@@ -91,11 +91,11 @@ fn hatch_scales_exactly_and_neighbours_line_up() {
         *p = Point2::ORIGIN + p.to_vec() * 2.0;
     }
     g.scale *= 2.0;
-    let twice: Vec<_> = dashes(&hatch(&f, Size::Bold))
+    let twice: Vec<_> = dashes(&hatch(&f, Size::BOLD))
         .iter()
         .map(|(a, b)| (Point2::ORIGIN + a.to_vec() * 2.0, Point2::ORIGIN + b.to_vec() * 2.0))
         .collect();
-    assert_eq!(dashes(&hatch(&g, Size::Bold)), twice);
+    assert_eq!(dashes(&hatch(&g, Size::BOLD)), twice);
 
     // Two rooms side by side: every line of either lies on the same grid of offsets.
     let left = room(Pattern::Lines45, 1.0);
@@ -104,7 +104,7 @@ fn hatch_scales_exactly_and_neighbours_line_up() {
         *p = *p + Vec2::new(400.0, 37.0);
     }
     let n = Pattern::Lines45.families()[0].dir.perp();
-    for (a, _) in dashes(&hatch(&left, Size::Medium)).into_iter().chain(dashes(&hatch(&right, Size::Medium))) {
+    for (a, _) in dashes(&hatch(&left, Size::MEDIUM)).into_iter().chain(dashes(&hatch(&right, Size::MEDIUM))) {
         let k = a.to_vec().dot(n.vec()) / 2.0;
         assert!((k - k.round()).abs() < 1e-9, "line off the grid: {k}");
     }
@@ -113,17 +113,17 @@ fn hatch_scales_exactly_and_neighbours_line_up() {
 #[test]
 fn dashes_and_dots_follow_the_pattern() {
     let f = room(Pattern::Dash45, 1.0);
-    for (a, b) in dashes(&hatch(&f, Size::Medium)) {
+    for (a, b) in dashes(&hatch(&f, Size::MEDIUM)) {
         assert!(a.distance(b) <= 2.0 + 1e-9);
         assert!(contains(&f, a.lerp(b, 0.5)), "{a:?} {b:?} {}", a.distance(b));
     }
     let f = room(Pattern::Dots, 1.0);
     let dots: Vec<Point2> =
-        hatch(&f, Size::Medium).into_iter().filter_map(|m| if let Mark::Dot(p) = m { Some(p) } else { None }).collect();
+        hatch(&f, Size::MEDIUM).into_iter().filter_map(|m| if let Mark::Dot(p) = m { Some(p) } else { None }).collect();
     assert!(dots.iter().all(|p| contains(&f, *p)));
     let per = area(&f) / (1.5 * 1.5);
     assert!((dots.len() as f64 - per).abs() / per < 0.02, "{} dots for {per}", dots.len());
-    assert!(hatch(&room(Pattern::Solid, 1.0), Size::Medium).is_empty());
+    assert!(hatch(&room(Pattern::Solid, 1.0), Size::MEDIUM).is_empty());
 }
 
 #[test]
@@ -131,18 +131,18 @@ fn lines_and_fills_are_checked_and_hit() {
     let (mut b, mut h) = book();
     let open = Line { vertices: pts(&[[0.0, 0.0], [200.0, 0.0]]), closed: false, scale: 1.0 };
     let tri = Line { vertices: pts(&[[0.0, 0.0], [200.0, 0.0]]), closed: true, scale: 1.0 };
-    commit(&mut b, &mut h, vec![add("l", Size::Medium, Body::Line(open))], st(2)).unwrap();
+    commit(&mut b, &mut h, vec![add("l", Size::MEDIUM, Body::Line(open))], st(2)).unwrap();
     assert!(matches!(
-        commit(&mut b, &mut h, vec![add("x", Size::Medium, Body::Line(tri))], st(3)),
+        commit(&mut b, &mut h, vec![add("x", Size::MEDIUM, Body::Line(tri))], st(3)),
         Err(EditError::Invalid(_))
     ));
     // Fills: no area, and a hatch too fine for its size, are refused.
     let flat = Fill { boundary: pts(&[[0.0, 0.0], [10.0, 0.0], [20.0, 0.0]]), ..room(Pattern::Solid, 1.0) };
-    assert!(commit(&mut b, &mut h, vec![add("x", Size::Medium, Body::Fill(flat))], st(4)).is_err());
+    assert!(commit(&mut b, &mut h, vec![add("x", Size::MEDIUM, Body::Fill(flat))], st(4)).is_err());
     assert!(
-        commit(&mut b, &mut h, vec![add("x", Size::Fine, Body::Fill(room(Pattern::Lines0, 0.001)))], st(5)).is_err()
+        commit(&mut b, &mut h, vec![add("x", Size::FINE, Body::Fill(room(Pattern::Lines0, 0.001)))], st(5)).is_err()
     );
-    commit(&mut b, &mut h, vec![add("f", Size::Medium, Body::Fill(room(Pattern::Lines45, 1.0)))], st(6)).unwrap();
+    commit(&mut b, &mut h, vec![add("f", Size::MEDIUM, Body::Fill(room(Pattern::Lines45, 1.0)))], st(6)).unwrap();
 
     let s = b.sheet(&sheet()).unwrap();
     let shape = |id: &str| Shape::of(s.item(&ItemId(id.into())).unwrap());
@@ -187,7 +187,7 @@ fn trace_sheet_style_is_an_edit() {
 fn hatch_is_deterministic() {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for pattern in Pattern::ALL {
-        for m in hatch(&room(pattern, 3.7), Size::Fine) {
+        for m in hatch(&room(pattern, 3.7), Size::FINE) {
             let ps = match m {
                 Mark::Dash(a, b) => vec![a, b],
                 Mark::Dot(p) => vec![p],

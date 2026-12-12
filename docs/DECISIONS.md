@@ -164,6 +164,28 @@ criteria live here; machine-specific measurements stay in the ignored
 - **Rejected:** draft 3's square toolbar buttons, ink-filled when on (two looks for one family of programs);
   building sharing solid's lilac (both `Tone::Make`, but a stage preset may show both keys at once).
 
+### A size is a number turned on a wheel (C3, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12: "adjustable with a sliding rotating wheel instead of dedicated thickness
+  buttons"). Built in `pen::Size`, `Kind::sized`, `pad::WheelView` and `apps/pad/wheel.js`.
+- **Decision:** `Size` is a factor on what the tool draws at size 1, kept in thousandths so a pen stays `Eq`, from
+  1/8 to 16. A wheel turns through 29 stops a quarter octave apart (2^(k/4), k = -12..=16); a command may set any
+  value in range.
+  - Files write the factor (`"size":0.55`) and still read `fine`, `medium` and `bold` as 0.55, 1 and 1.9.
+  - What the three sizes set beside the width (hatch density, letter height) runs on straight lines through their
+    old values (`Size::through`), so nothing drawn before changes. Density is held between 0.25 and 4, letters
+    at 6 px or more.
+  - The chrome carries one `wheel` for the tool in hand: its control (size or the eraser's radius), the stops,
+    and what the current size draws on the screen (px) and on the paper (mm, at the current zoom). The tool kind
+    decides what that is: a line's width at half pressure, a hatch line's, the letters, the circle across.
+  - The Pad shows it as a ridged roller beside the rail. Holding the key and sliding turns it, as does a drag
+    along it, the scroll wheel over it or over the key (a notch a stop), or the arrow keys. The key shows the
+    millimetres.
+- **Why mm on the paper:** a nib is screen-sized, so the same size lands thinner when zoomed in; the readout says
+  what a line drawn now measures on the sheet, the way a pen width is chosen.
+- **Rejected:** a slider with free values (no stops to come back to); a size in absolute mm (a marker and a pen
+  would lose their own widths); labels for every stop (only the current one is read).
+
 ### The eraser has three ways and cuts at their edge; entries differ in kind, not value (B18, E4, H5, 2026-12-12)
 
 - **Status:** accepted (owner, 2026-12-12). Built in `tool/eraser.rs` and `cut.rs`.
@@ -171,7 +193,7 @@ criteria live here; machine-specific measurements stay in the ignored
   Window}`:
   - item takes each item the pointer touches, whole;
   - circle takes what a circle swept along the pointer covers. Its radius is a style value (`Style.radius`), set
-    as a nib's size is, on a 24 px circle;
+    as a nib's size is (C3), on a 24 px circle;
   - window takes what a rectangle dragged on the paper frames. It does not latch: a window is always dragged.
   - The circle and the window cut strokes and lines at their edge. Each piece becomes a new item with the
     original's pen and place, and a piece shorter than 1.5 px is dropped. Fills and notes are never cut: they go

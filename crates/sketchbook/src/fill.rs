@@ -85,13 +85,9 @@ pub struct Family {
     pub shift_mm: f64,
 }
 
-/// The size buttons pick the density: fine, normal or coarse.
+/// The size sets the density: a fine size hatches closer, a bold one wider, held between a quarter and four.
 pub fn density(size: Size) -> f64 {
-    match size {
-        Size::Fine => 0.6,
-        Size::Medium => 1.0,
-        Size::Bold => 1.5,
-    }
+    size.through(0.6, 1.0, 1.5).clamp(0.25, 4.0)
 }
 
 /// One mark of a hatch, in sheet units before the item's placement.
@@ -229,7 +225,7 @@ mod tests {
     fn horizontal_lines_in_a_square() {
         // scale chosen so a hatch millimetre is one sheet unit.
         let fill = Fill { pattern: Pattern::Lines0, boundary: square(9.5), holes: Vec::new(), scale: 1.0 / PX_PER_MM };
-        let marks = hatch(&fill, Size::Medium);
+        let marks = hatch(&fill, Size::MEDIUM);
         // Lines at y = 0, 2, 4, 6, 8.
         assert_eq!(marks.len(), 5);
         for m in marks {
@@ -239,11 +235,19 @@ mod tests {
     }
 
     #[test]
+    fn the_size_sets_the_density_as_the_three_sizes_did_and_on_past_them() {
+        assert_eq!([Size::FINE, Size::MEDIUM, Size::BOLD].map(density), [0.6, 1.0, 1.5]);
+        let ladder = Size::LADDER.map(density);
+        assert!(ladder.windows(2).all(|w| w[0] <= w[1]), "never coarser for a finer size");
+        assert_eq!((ladder[0], ladder[28]), (0.25, 4.0), "held at the ends");
+    }
+
+    #[test]
     fn a_hole_splits_lines() {
         let hole = vec![Point2::new(3.0, 3.0), Point2::new(7.0, 3.0), Point2::new(7.0, 7.0), Point2::new(3.0, 7.0)];
         let fill = Fill { pattern: Pattern::Lines0, boundary: square(9.5), holes: vec![hole], scale: 1.0 / PX_PER_MM };
         // y = 4 and 6 cross the hole and split in two.
-        assert_eq!(hatch(&fill, Size::Medium).len(), 7);
+        assert_eq!(hatch(&fill, Size::MEDIUM).len(), 7);
         assert_eq!(area(&fill), 9.5 * 9.5 - 16.0);
         assert!(!contains(&fill, Point2::new(5.0, 5.0)) && contains(&fill, Point2::new(1.0, 5.0)));
     }

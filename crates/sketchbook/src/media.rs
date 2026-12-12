@@ -14,7 +14,7 @@ pub struct Media {
     pub alpha: u8,
 }
 
-/// How a medium turns input into width. Widths are screen pixels at size [`crate::pen::Size::Medium`].
+/// How a medium turns input into width. Widths are screen pixels at size [`crate::pen::Size::MEDIUM`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Spec {
     pub width: f64,
@@ -42,6 +42,14 @@ impl Spec {
 /// The record of a medium.
 pub fn of(m: Medium) -> &'static Media {
     &TABLE[m as usize]
+}
+
+impl Media {
+    /// The width of the medium's line at size 1 and half pressure, screen px: a straight line's width, and what
+    /// a size wheel reads its sizes against.
+    pub fn nib_px(&self) -> f64 {
+        self.spec.width * self.spec.factor(0.5)
+    }
 }
 
 const PENCIL: Spec =

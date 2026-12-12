@@ -1,7 +1,8 @@
 // Round keys after an old typing machine's, and the column of smaller keys one opens beside the rail. A key acts
 // on a tap (a tool key picks its group's last tool; a value key opens its choices). Holding any key opens its
 // column; still holding, sliding up or down walks through its keys (or onto one), and letting go picks the key
-// the walk rests on. Nothing here decides: a pick is a pad command.
+// the walk rests on. A column may hold a wheel instead (`wheel.js`), which the same hold turns. Nothing here
+// decides: a pick is a pad command.
 
 import { h, onPressOutside, railEdge } from './dom.js';
 
@@ -21,13 +22,18 @@ export class Column {
     this.anchor = null;
     this.unlisten = null;
     this.walk = null;
+    this.wheel = null;
     el.addEventListener('keydown', (e) => this.keydown(e));
   }
 
-  /** Shows `items` beside `anchor`; `grid` lays them two across, `focus` moves the keyboard in. */
-  show(anchor, items, { grid = false, focus = false, label = '' } = {}) {
+  /**
+   * Shows `items` beside `anchor`; `grid` lays them two across, `focus` moves the keyboard in. A `wheel` among
+   * them takes the hold that opened the column (`grab`, `drag`, `release`) instead of a walk through the keys.
+   */
+  show(anchor, items, { grid = false, focus = false, label = '', wheel = null } = {}) {
     if (this.anchor !== anchor) this.close();
     this.anchor = anchor;
+    this.wheel = wheel;
     this.el.replaceChildren(...items);
     this.el.classList.toggle('grid', grid);
     this.el.classList.add('on');
@@ -62,6 +68,7 @@ export class Column {
     if (!this.anchor) return false;
     const anchor = this.anchor;
     this.anchor = null;
+    this.wheel = null;
     this.unlisten?.();
     this.unlisten = null;
     const focused = this.el.contains(document.activeElement);
@@ -80,12 +87,14 @@ export class Column {
 
   /** Starts a walk from the pressed key, at the held pointer's height `y` (a hold has just opened the column). */
   grab(y) {
+    if (this.wheel) return this.wheel.grab(y);
     const i = [...this.el.children].findIndex((k) => k.getAttribute('aria-pressed') === 'true');
     this.walk = { y, start: Math.max(i, 0), at: -1, moved: false };
   }
 
   /** Follows the held pointer: a key under it wins; else each step of travel up or down moves one key on. */
   drag(x, y) {
+    if (this.wheel) return this.wheel.drag(x, y);
     const w = this.walk;
     if (!w) return;
     const items = [...this.el.children];
@@ -105,8 +114,21 @@ export class Column {
     navigator.vibrate?.(4);
   }
 
-  /** Ends the walk and picks the key it rests on; a hold let go without moving leaves the column open for a tap. */
+  /** A hold taken away (the pointer cancelled): nothing is picked. */
+  cancel() {
+    this.walk = null;
+    this.wheel?.release();
+  }
+
+  /**
+   * Ends the walk and picks the key it rests on, or ends a turn of the wheel where it rests; a hold let go without
+   * moving leaves the column open for a tap.
+   */
   release(x, y) {
+    if (this.wheel) {
+      if (this.wheel.release()) this.close();
+      return;
+    }
     const w = this.walk;
     this.walk = null;
     const items = [...this.el.children];
@@ -174,7 +196,7 @@ export function bind(el, column, { tap, open }) {
     else tap(false);
   });
   el.addEventListener('pointercancel', () => {
-    if (hold?.opened) column.walk = null;
+    if (hold?.opened) column.cancel();
     cancel();
   });
   el.addEventListener('contextmenu', (e) => e.preventDefault());

@@ -9,9 +9,13 @@
 //! the style controls it reads ([`Kind::controls`]), and the client shows only those. An instrument's entry is an
 //! aid, not a tool: picking it lays the instrument on the desk, and the tool in hand stays.
 
-use super::{Compass, Erase, Eraser, Filler, Freehand, Hand, Measure, Polyline, Select, Style, Tool, Writer};
+use super::{
+    CIRCLE_PX, Compass, Erase, Eraser, Filler, Freehand, Hand, Measure, Polyline, Select, Style, Tool, Writer, em_px,
+};
 use crate::instrument;
 use crate::json::names;
+use crate::media;
+use crate::paint::HATCH_PX;
 use crate::pen::Medium;
 use ludwig_ops::CommandSpec;
 use ludwig_ops::table::{pad as p, shared as s};
@@ -100,6 +104,20 @@ impl Kind {
             Kind::Text => &[Control::Size, Control::Colour],
             Kind::Sticky => &[Control::Paper, Control::Size, Control::Colour],
         }
+    }
+
+    /// The size control the kind reads, if any, and what its size draws, screen px at the zoom it is drawn at: a
+    /// line's width at half pressure, a hatch line's, a note's letters, the eraser's circle across.
+    pub fn sized(self, style: &Style) -> Option<(Control, f64)> {
+        let size = style.pen.size;
+        let px = match self {
+            Kind::Freehand | Kind::Polyline | Kind::Compass => media::of(style.pen.medium).nib_px() * size.factor(),
+            Kind::Fill => HATCH_PX * size.factor(),
+            Kind::Text | Kind::Sticky => em_px(size),
+            Kind::Erase(Erase::Circle) => return Some((Control::Radius, CIRCLE_PX * style.radius.factor())),
+            _ => return None,
+        };
+        Some((Control::Size, px))
     }
 }
 

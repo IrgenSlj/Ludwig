@@ -168,8 +168,7 @@ pub fn trace(medium: Medium, size: Size, stroke: &Stroke) -> Vec<Node> {
 /// The centreline of a straight line item: its vertices (the first again at the end when closed), each at the
 /// medium's width at half pressure, before its item's placement.
 pub fn line_nodes(medium: Medium, size: Size, line: &Line) -> Vec<Node> {
-    let spec = media::of(medium).spec;
-    let r = (spec.width * size.factor() * spec.factor(0.5) / 2.0).max(MIN_RADIUS_PX) * line.scale;
+    let r = (media::of(medium).nib_px() * size.factor() / 2.0).max(MIN_RADIUS_PX) * line.scale;
     let close = line.closed.then(|| line.vertices.first()).flatten();
     line.vertices.iter().chain(close).map(|&at| Node { at, r }).collect()
 }
@@ -241,7 +240,7 @@ mod tests {
 
     #[test]
     fn straight_pen_line_is_a_capsule() {
-        let nodes = trace(Medium::TechnicalPen, Size::Medium, &line(30, Pressure::Device));
+        let nodes = trace(Medium::TechnicalPen, Size::MEDIUM, &line(30, Pressure::Device));
         let r = media::of(Medium::TechnicalPen).spec.factor(0.5) * 1.5 / 2.0;
         assert!(nodes.iter().all(|k| (k.r - r).abs() < 1e-12));
         let (a, b) = (nodes[0].at, nodes[nodes.len() - 1].at);
@@ -254,7 +253,7 @@ mod tests {
     #[test]
     fn line_reaches_the_pen_and_tapers_without_pressure() {
         let s = line(30, Pressure::Simulated);
-        let nodes = trace(Medium::Pencil, Size::Medium, &s);
+        let nodes = trace(Medium::Pencil, Size::MEDIUM, &s);
         assert_eq!(nodes.last().unwrap().at, s.samples.last().unwrap().at);
         let mid = nodes[nodes.len() / 2].r;
         assert!(nodes[0].r < mid / 2.0 && nodes.last().unwrap().r < mid / 2.0);
@@ -264,7 +263,7 @@ mod tests {
     fn frozen_nodes_do_not_change() {
         for pressure in [Pressure::Device, Pressure::Simulated] {
             let s = line(40, pressure);
-            let mut t = Tracer::new(Medium::Brush, Size::Bold, pressure, 1.0);
+            let mut t = Tracer::new(Medium::Brush, Size::BOLD, pressure, 1.0);
             let mut seen: Vec<Node> = Vec::new();
             for x in s.samples {
                 t.push(x);
@@ -310,9 +309,9 @@ mod tests {
     fn the_line_does_not_depend_on_the_event_rate() {
         for pressure in [Pressure::Device, Pressure::Simulated] {
             for m in Medium::ALL {
-                let slow = trace(m, Size::Medium, &hand(60.0, pressure));
+                let slow = trace(m, Size::MEDIUM, &hand(60.0, pressure));
                 for rate in [120.0, 240.0] {
-                    let (path, r) = apart(&trace(m, Size::Medium, &hand(rate, pressure)), &slow);
+                    let (path, r) = apart(&trace(m, Size::MEDIUM, &hand(rate, pressure)), &slow);
                     assert!(path < 0.5 && r < 0.5, "{m:?} {pressure:?} at {rate} Hz: path {path}, radius {r}");
                 }
             }
@@ -321,7 +320,7 @@ mod tests {
 
     #[test]
     fn dot_is_a_disc() {
-        let nodes = trace(Medium::Marker, Size::Medium, &line(1, Pressure::Device));
+        let nodes = trace(Medium::Marker, Size::MEDIUM, &line(1, Pressure::Device));
         assert_eq!(nodes.len(), 1);
         assert_eq!(outline(&nodes).len(), 16);
     }

@@ -70,26 +70,96 @@ impl FromJson for StoredMedium {
     }
 }
 
-/// One of three nib sizes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum Size {
-    Fine,
-    #[default]
-    Medium,
-    Bold,
-}
+/// A nib's size: a factor on its medium's width, kept in thousandths so a pen stays `Eq`. Written as the factor;
+/// the three sizes it once was read as their factors.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Size(u32);
 
 impl Size {
+    pub const FINE: Size = Size(550);
+    pub const MEDIUM: Size = Size(1000);
+    pub const BOLD: Size = Size(1900);
+    /// The stops a size wheel turns through: quarter octaves (2^(k/4) for k = -12..=16, rounded to thousandths) from
+    /// an eighth of the medium's width to sixteen times it. Any size in that range is kept as given.
+    pub const LADDER: [Size; 29] = [
+        Size(125),
+        Size(149),
+        Size(177),
+        Size(210),
+        Size(250),
+        Size(297),
+        Size(354),
+        Size(420),
+        Size(500),
+        Size(595),
+        Size(707),
+        Size(841),
+        Size(1000),
+        Size(1189),
+        Size(1414),
+        Size(1682),
+        Size(2000),
+        Size(2378),
+        Size(2828),
+        Size(3364),
+        Size(4000),
+        Size(4757),
+        Size(5657),
+        Size(6727),
+        Size(8000),
+        Size(9514),
+        Size(11314),
+        Size(13454),
+        Size(16000),
+    ];
+
+    /// The size of a factor, rounded to thousandths; none outside the ladder's range.
+    pub fn new(factor: f64) -> Option<Size> {
+        let (lo, hi) = (Self::LADDER[0].0, Self::LADDER[Self::LADDER.len() - 1].0);
+        let milli = (factor * 1000.0).round();
+        (milli >= f64::from(lo) && milli <= f64::from(hi)).then_some(Size(milli as u32))
+    }
+
     pub fn factor(self) -> f64 {
-        match self {
-            Size::Fine => 0.55,
-            Size::Medium => 1.0,
-            Size::Bold => 1.9,
+        f64::from(self.0) / 1000.0
+    }
+
+    /// A quantity the three former sizes set, at any size: straight lines through its values at fine, medium and
+    /// bold, carried on past them.
+    pub fn through(self, fine: f64, medium: f64, bold: f64) -> f64 {
+        let (f, b, x) = (Size::FINE.factor(), Size::BOLD.factor(), self.factor());
+        if x <= 1.0 {
+            medium + (x - 1.0) * (medium - fine) / (1.0 - f)
+        } else {
+            medium + (x - 1.0) * (bold - medium) / (b - 1.0)
         }
     }
 }
 
-names!(Size { Fine: "fine", Medium: "medium", Bold: "bold" });
+impl Default for Size {
+    fn default() -> Self {
+        Size::MEDIUM
+    }
+}
+
+impl ToJson for Size {
+    fn write(&self, out: &mut Out) {
+        out.float(self.factor());
+    }
+}
+
+impl FromJson for Size {
+    fn read(v: &Value) -> Result<Self, Error> {
+        if let Value::Str(name) = v {
+            return [("fine", Size::FINE), ("medium", Size::MEDIUM), ("bold", Size::BOLD)]
+                .iter()
+                .find(|(n, _)| n == name)
+                .map(|&(_, s)| s)
+                .ok_or_else(|| Error::new("a size is a number, or fine, medium or bold"));
+        }
+        Size::new(f64::read(v)?).ok_or_else(|| Error::new("a size is from 0.125 to 16"))
+    }
+}
 
 /// How a line is broken. Lengths follow the line's width, so a dash looks the same at any size.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -188,9 +258,29 @@ mod tests {
     }
 
     #[test]
+    fn sizes_climb_in_quarter_octaves_and_read_as_numbers_or_their_former_names() {
+        let quarter = 2f64.sqrt().sqrt();
+        let mut x = 0.125;
+        for stop in Size::LADDER {
+            assert_eq!(Size::new(x), Some(stop), "{x}");
+            x *= quarter;
+        }
+        assert_eq!(Size::new(0.1), None);
+        assert_eq!(Size::new(16.0004), Some(Size::LADDER[28]), "rounded to thousandths");
+        assert_eq!(json::from_str::<Size>("1.5"), Ok(Size(1500)));
+        assert_eq!(json::from_str::<Size>("2"), Ok(Size(2000)));
+        assert_eq!(json::from_str::<Size>(r#""bold""#), Ok(Size::BOLD));
+        assert!(json::from_str::<Size>("20").is_err());
+        assert!(json::from_str::<Size>(r#""huge""#).is_err());
+        assert_eq!(json::to_string(&Size::LADDER[13]), "1.189");
+        assert_eq!(json::to_string(&Size::MEDIUM), "1.0");
+    }
+
+    #[test]
     fn former_media_names_read_as_the_medium_and_colour_they_drew() {
         let pen = |s: &str| json::from_str::<Pen>(s).unwrap();
         let was = |m: &str| pen(&format!(r#"{{"medium":"{m}","size":"fine"}}"#));
+        assert_eq!(was("graphite").size, Size::FINE);
         assert_eq!(was("graphite").medium, Medium::Pencil);
         assert_eq!((was("blue_pen").medium, was("blue_pen").colour), (Medium::Pen, None));
         assert_eq!((was("red_pencil").medium, was("red_pencil").colour), (Medium::Pencil, Some(RED)));
@@ -200,7 +290,7 @@ mod tests {
         assert_eq!(own.colour, Some(Colour(0x32_a852)), "a colour of its own wins");
         assert_eq!(
             json::to_string(&was("fineliner")),
-            r#"{"medium":"technical_pen","size":"fine","dash":"solid","colour":null}"#
+            r#"{"medium":"technical_pen","size":0.55,"dash":"solid","colour":null}"#
         );
         assert!(json::from_str::<Pen>(r#"{"medium":"crayon","size":"fine"}"#).is_err());
     }

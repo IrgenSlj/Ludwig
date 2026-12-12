@@ -28,6 +28,7 @@ pub use polyline::Polyline;
 pub use region::Region;
 pub use select::Select;
 pub use writer::Writer;
+pub(crate) use writer::em_px;
 
 use crate::cache::Cache;
 use crate::edit::Edit;

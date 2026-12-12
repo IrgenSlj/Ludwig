@@ -1,16 +1,13 @@
 // The value keys under the tools: what the active tool draws with (the pad lists them in `chrome.controls`). Each
 // key shows its current value; a tap or a hold opens the choices beside the rail, and a pick is a style command.
+// A size opens a wheel instead (`wheel.js`), and the scroll wheel over its key turns it.
 
 import { h, esc } from './dom.js';
 import { keyIcon } from './icons.js';
 import { key, bind } from './keys.js';
+import { Wheel, isWheel, mm } from './wheel.js';
 
 const CHOICES = {
-  size: [
-    ['fine', 'Fine'],
-    ['medium', 'Medium'],
-    ['bold', 'Bold'],
-  ],
   dash: [
     ['solid', 'Solid'],
     ['dashed', 'Dashed'],
@@ -27,8 +24,7 @@ const CHOICES = {
     ['solid', 'Solid'],
   ],
 };
-CHOICES.radius = CHOICES.size; // the eraser's circle is sized as a nib is
-const TITLE = { size: 'Nib', radius: 'Circle', dash: 'Line', pattern: 'Pattern', colour: 'Colour', paper: 'Note paper' };
+const TITLE = { size: 'Size', radius: 'Circle', dash: 'Line', pattern: 'Pattern', colour: 'Colour', paper: 'Note paper' };
 /** The style command's field for each control. */
 const FIELD = { size: 'size', radius: 'radius', dash: 'dash', pattern: 'pattern', colour: 'colour', paper: 'sticky' };
 const OWN = 'The instrument’s own colour';
@@ -41,6 +37,7 @@ function current(c, s) {
 }
 
 function named(c, v, s) {
+  if (isWheel(c, s)) return `${mm(s)} mm`;
   if (CHOICES[c]) return CHOICES[c].find(([id]) => id === v)?.[1] ?? v;
   if (c === 'colour') return v === 'medium' ? OWN : s.palette.find((p) => p.colour === v)?.name ?? v;
   return v.charAt(0).toUpperCase() + v.slice(1);
@@ -58,6 +55,7 @@ export class Values {
     this.send = send;
     this.keys = new Map(); // control -> key
     this.state = null;
+    this.wheel = new Wheel((c, v) => this.send({ do: 'style', [FIELD[c]]: v }));
   }
 
   render(s) {
@@ -66,7 +64,9 @@ export class Values {
     if (list !== this.list) this.build(s, list);
     for (const [c, k] of this.keys) {
       this.face(c, k, s);
-      if (this.column.shows(k)) this.column.mark((b) => b.dataset.value === current(c, s));
+      if (!this.column.shows(k)) continue;
+      if (isWheel(c, s)) this.wheel.update(s, TITLE[c]);
+      else this.column.mark((b) => b.dataset.value === current(c, s));
     }
   }
 
@@ -81,6 +81,7 @@ export class Values {
           tap: (focus) => (this.column.shows(k) ? this.column.close() : this.open(c, focus)),
           open: (focus) => this.open(c, focus),
         });
+        if (isWheel(c, s)) k.addEventListener('wheel', (e) => this.turn(c, e), { passive: false });
         this.keys.set(c, k);
         return k;
       }),
@@ -90,7 +91,7 @@ export class Values {
   /** The key's face shows the value: an icon, or the colour itself. */
   face(c, k, s) {
     const v = current(c, s);
-    const sig = `${v}|${s.ink}`;
+    const sig = `${v}|${s.ink}|${isWheel(c, s) ? mm(s) : ''}`;
     if (k.dataset.shows === sig) return;
     k.dataset.shows = sig;
     const title = `${TITLE[c]}: ${named(c, v, s)}`;
@@ -101,13 +102,26 @@ export class Values {
       k.classList.toggle('own', v === 'medium');
     } else if (c === 'paper') {
       k.style.setProperty('--c', s.papers.find((p) => p.id === v)?.colour ?? '#fff');
+    } else if (isWheel(c, s)) {
+      k.innerHTML = `<span class="read">${mm(s)}</span>`;
     } else {
       k.innerHTML = iconOf(c, v);
     }
   }
 
+  /** The scroll wheel over a size key turns its wheel, open or not. */
+  turn(c, e) {
+    this.wheel.update(this.state, TITLE[c]);
+    this.wheel.scroll(e);
+  }
+
   open(c, focus) {
     const s = this.state;
+    if (isWheel(c, s)) {
+      this.wheel.update(s, TITLE[c]);
+      this.column.show(this.keys.get(c), [this.wheel.el], { focus, label: TITLE[c], wheel: this.wheel });
+      return;
+    }
     const v = current(c, s);
     const opt = (value, name, html, attrs = {}) =>
       key(

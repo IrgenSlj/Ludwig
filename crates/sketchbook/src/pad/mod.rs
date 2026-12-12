@@ -20,7 +20,7 @@ mod prefs;
 mod sheets;
 mod zoom;
 
-pub use chrome::{Chrome, KeyView, Notice, SheetView, StockView};
+pub use chrome::{Chrome, KeyView, Notice, SheetView, StockView, WheelView};
 pub use command::{Command, PadError, Tint};
 pub use life::hosted;
 pub use paper::{CUSTOM, ENDLESS, Restyle};

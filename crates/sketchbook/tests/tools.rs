@@ -6,7 +6,9 @@ use ludwig_sketchbook::fill::Pattern;
 use ludwig_sketchbook::gesture::Mods;
 use ludwig_sketchbook::json;
 use ludwig_sketchbook::model::{Body, Item};
-use ludwig_sketchbook::pen::{Colour, Dash};
+use ludwig_sketchbook::pad::Command;
+use ludwig_sketchbook::pen::{Colour, Dash, Size};
+use ludwig_sketchbook::tool::catalogue::Control;
 use rig::Rig;
 
 fn live(r: &Rig) -> Vec<Item> {
@@ -230,8 +232,33 @@ fn the_circle_eraser_cuts_what_its_path_covers() {
     assert!(gap > 0.0, "a gap where the circle passed");
     // A larger circle leaves a wider gap.
     r.cmd(r#"{"do":"undo"}"#);
-    r.cmd(r#"{"do":"style","radius":"bold"}"#);
+    r.cmd(r#"{"do":"style","radius":4}"#);
     r.drag((300.0, 200.0), (300.0, 400.0));
     let wide = spans(&r);
-    assert!(wide[1].0 - wide[0].1 > gap * 1.5, "{wide:?}");
+    assert!(wide[1].0 - wide[0].1 > gap * 3.0, "{wide:?}");
+}
+
+#[test]
+fn a_size_is_any_number_on_the_wheel_and_reads_as_what_it_draws_on_the_paper() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"pen"}"#);
+    r.cmd(r#"{"do":"style","size":2.378}"#);
+    r.drag((100.0, 300.0), (500.0, 300.0));
+    assert_eq!(live(&r)[0].size, Size::LADDER[17]);
+    let w = r.pad.chrome().wheel.unwrap();
+    assert_eq!((w.control, w.stops.len()), (Control::Size, 29));
+    assert!(w.px > 2.0 && w.px < 5.0, "the pen's line at 2.4 times, {} px", w.px);
+    // Zoomed in twice as close, the same nib lands half as wide on the paper.
+    r.cmd(r#"{"do":"zoom","k":2}"#);
+    let closer = r.pad.chrome().wheel.unwrap();
+    assert_eq!(closer.px, w.px);
+    assert!((closer.mm * 2.0 - w.mm).abs() < 1e-12);
+    // Text reads as its letters, the circle eraser as its circle; the hand reads no size.
+    r.cmd(r#"{"do":"pick","tool":"text"}"#);
+    assert!(r.pad.chrome().wheel.unwrap().px > 18.0, "bigger than medium letters");
+    r.cmd(r#"{"do":"pick","tool":"circle_eraser"}"#);
+    assert_eq!(r.pad.chrome().wheel.map(|w| (w.control, w.px)), Some((Control::Radius, 24.0)));
+    r.cmd(r#"{"do":"pick","tool":"pan"}"#);
+    assert_eq!(r.pad.chrome().wheel, None);
+    assert!(json::from_str::<Command>(r#"{"do":"style","size":40}"#).is_err(), "past the wheel");
 }

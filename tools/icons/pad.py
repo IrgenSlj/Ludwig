@@ -195,10 +195,6 @@ DRAWN = {
     "dashed": ('<path d="M2 12h20" data-dash="5 3"/>', INK),
     "dotted": ('<path d="M2 12h20" data-dash="0 3.8"/>', INK),
     "dash_dot": ('<path d="M2 12h20" data-dash="6.5 2.6 0 2.6"/>', INK),
-    # Nib sizes: one wave each, the pen scaled (a straight diagonal in a round key reads as a prohibition sign).
-    "fine": ('<path d="M3 14C6 7 9 7 12 12C15 17 18 17 21 10" data-w="0.55"/>', INK),
-    "medium": ('<path d="M3 14C6 7 9 7 12 12C15 17 18 17 21 10" data-w="1.15"/>', INK),
-    "bold": ('<path d="M3 14C6 7 9 7 12 12C15 17 18 17 21 10" data-w="2.3"/>', INK),
     # Fill patterns.
     "p_solid": (SQUARE.replace("/>", ' fill="wash"/>'), INK),
     "p_lines45": (SQUARE.replace("/>", ' fill="currentColor"/>'), INK),

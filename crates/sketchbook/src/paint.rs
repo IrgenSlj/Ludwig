@@ -55,7 +55,7 @@ fn tint(c: Rgba) -> Rgba {
 }
 
 /// Screen px a hatch line is wide at the zoom the fill was drawn at, at size medium.
-const HATCH_PX: f64 = 0.9;
+pub(crate) const HATCH_PX: f64 = 0.9;
 
 /// One thing to draw.
 #[derive(Clone, Debug, PartialEq)]
