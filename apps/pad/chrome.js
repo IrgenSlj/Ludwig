@@ -1,20 +1,23 @@
 // The chrome, drawn from the pad's chrome state: one rail of round keys on the left (tools, what they draw with,
-// then undo, redo, the notebook, the book and the zoom), the column and panels they open, the hint beside the
-// active tool, the note field and the toast. Every key sends a command; nothing here decides.
+// then undo, redo, the layers, the book and the zoom), the column and panels they open, the scale bar, the hint
+// beside the active tool, the note field and the toast. Every key sends a command; nothing here decides.
 
-import { esc } from './dom.js';
+import { esc, railEdge } from './dom.js';
 import { icon } from './icons.js';
 import { key, bind, Column } from './keys.js';
 import { Tools } from './tools.js';
 import { Values } from './values.js';
-import { Notebook } from './notebook.js';
+import { Layers } from './layers.js';
 import { Book } from './book.js';
+import { Calibrate } from './calibrate.js';
 import { Writer } from './writer.js';
 
+/** The zoom key's choices: on a page to scale a step is the next standard scale, else the next zoom. */
 const ZOOM = [
-  ['zoom_in', 'Zoom in', { do: 'zoom', k: 1.25 }],
-  ['zoom_out', 'Zoom out', { do: 'zoom', k: 0.8 }],
+  ['zoom_in', 'Closer (=)', { do: 'step', by: 1 }],
+  ['zoom_out', 'Farther (-)', { do: 'step', by: -1 }],
   ['home', 'Home framing (Ctrl 0)', { do: 'home' }],
+  ['calibrate', 'Screen size', null],
 ];
 
 export class Chrome {
@@ -22,11 +25,12 @@ export class Chrome {
   constructor(root, send, pad) {
     const $ = (sel) => root.querySelector(sel);
     this.send = send;
-    this.el = { rail: $('#rail'), hint: $('#hint'), toastBox: $('#toast') };
+    this.el = { rail: $('#rail'), hint: $('#hint'), toastBox: $('#toast'), bar: $('#bar') };
     this.column = new Column($('#column'));
     this.tools = new Tools($('#tools'), this.column, send);
     this.values = new Values($('#values'), this.column, send);
-    this.notebook = new Notebook($('#notebook'), send);
+    this.layers = new Layers($('#layers'), send);
+    this.calibrate = new Calibrate($('#calibrate'), send);
     this.book = new Book($('#book'), pad, send, (t) => this.toast(t));
     this.writer = new Writer($('#note'), send);
     this.state = null;
@@ -38,27 +42,32 @@ export class Chrome {
     const plain = (id, title, onclick) => key(false, { title, 'aria-label': title, onclick }, icon(id, 22));
     this.undo = plain('undo', 'Undo (Ctrl Z)', () => this.send({ do: 'undo' }));
     this.redo = plain('redo', 'Redo (Ctrl Shift Z)', () => this.send({ do: 'redo' }));
-    const notes = plain('notebook', 'Sheets', () => this.notebook.toggle(notes));
+    const layers = plain('layers', 'Layers: paper and trace', () => this.layers.toggle(layers));
     const book = plain('book', 'Sketch book: save, open, pen latch', () => this.book.toggle(book));
-    for (const k of [notes, book]) k.setAttribute('aria-haspopup', 'dialog');
-    this.zoom = key(false, { 'aria-haspopup': 'true', title: 'Zoom · tap for zoom in, out and home' });
+    for (const k of [layers, book]) k.setAttribute('aria-haspopup', 'dialog');
+    this.zoom = key(false, { 'aria-haspopup': 'true', title: 'Zoom and scale · hold and slide for closer, farther, home' });
+    const act = (cmd) => () => {
+      if (cmd) return this.send(cmd);
+      this.column.close();
+      this.calibrate.toggle(this.zoom);
+    };
     const zoomTo = (focus) =>
       this.column.shows(this.zoom)
         ? this.column.close()
         : this.column.show(
             this.zoom,
             ZOOM.map(([id, name, cmd]) =>
-              key(false, { 'aria-label': name, onclick: () => this.send(cmd) }, `${icon(id, 22)}<span class="name">${esc(name)}</span>`),
+              key(false, { 'aria-label': name, onclick: act(cmd) }, `${icon(id, 22)}<span class="name">${esc(name)}</span>`),
             ),
             { focus, label: 'Zoom' },
           );
     bind(this.zoom, this.column, { tap: zoomTo, open: zoomTo });
-    this.el.rail.append(this.undo, this.redo, notes, book, this.zoom);
+    this.el.rail.append(this.undo, this.redo, layers, book, this.zoom);
   }
 
   /** Closes whatever is open over the sheet; says whether anything was. */
   dismiss() {
-    return this.column.close() || this.notebook.close() || this.book.close();
+    return this.column.close() || this.layers.close() || this.book.close() || this.calibrate.close();
   }
 
   render(s) {
@@ -67,17 +76,18 @@ export class Chrome {
     this.redo.disabled = !s.can_redo;
     this.tools.render(s);
     this.values.render(s);
-    this.notebook.render(s);
+    this.layers.render(s);
     this.book.render(s);
-    const pct = Math.round((s.px_per_unit / (96 / 25.4)) * 100);
-    const zoom = s.scale ? `1:${fmt(s.scale)}` : `${pct}%`;
+    this.calibrate.render(s);
+    const zoom = s.scale ? `1:${fmt(s.scale)}` : `${Math.round(s.zoom * 100)}%`;
     if (this.zoom.dataset.shows !== zoom) {
       this.zoom.dataset.shows = zoom;
       this.zoom.innerHTML = `<span class="read">${zoom}</span>`;
-      this.zoom.setAttribute('aria-label', `Zoom ${zoom}`);
+      this.zoom.setAttribute('aria-label', s.scale ? `Scale ${zoom}` : `Zoom ${zoom}`);
     }
+    this.bar(s.bar);
     this.hint(s);
-    this.writer.show(s.status.editing, s.ink);
+    this.writer.show(s.status.editing, s.ink_shown);
     if (s.notice && s.notice.seq !== this.noticeSeq) {
       this.noticeSeq = s.notice.seq;
       this.toast(s.notice.text);
@@ -89,10 +99,27 @@ export class Chrome {
     this.writer.view(m);
   }
 
-  /** What the tool holds, beside its key: a latched pen, a selection, which of several candidates shows. */
+  /** A scale bar at the foot beside the rail, where the sheet is to scale: equal parts of a round length. */
+  bar(b) {
+    const el = this.el.bar;
+    const sig = b ? `${b.px.toFixed(1)}|${b.parts}|${b.label}` : '';
+    if (el.dataset.shows === sig) return;
+    el.dataset.shows = sig;
+    el.classList.toggle('on', Boolean(b));
+    if (!b) return;
+    const part = b.px / b.parts;
+    let cells = '';
+    for (let i = 0; i < b.parts; i++) cells += `<rect x="${(0.5 + i * part).toFixed(2)}" y=".5" width="${part.toFixed(2)}" height="5"${i % 2 ? '' : ' class="dark"'}/>`;
+    el.innerHTML = `<svg width="${Math.ceil(b.px + 1)}" height="6" aria-hidden="true">${cells}</svg><span>${esc(b.label)}</span>`;
+    el.setAttribute('aria-label', `Scale bar ${b.label}`);
+    el.style.left = `${railEdge() + 14}px`;
+  }
+
+  /** What the tool holds, beside its key: a latched pen, a selection, which of several candidates shows, a length. */
   hint(s) {
     const st = s.status;
     const say = [];
+    if (st.reading) say.push(st.reading);
     if (s.latched) say.push(s.lift === 'press' ? 'Pen down · tap to lift' : 'Pen down · double tap to lift');
     if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
     if (st.choice) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);

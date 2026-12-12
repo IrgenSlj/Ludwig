@@ -109,12 +109,22 @@ DRAWN = {
         f'<path d="M7.5 9h9M7.5 13h5"{ACT}/>',
         OCHRE,
     ),
-    # The rail's own keys: the sheets (a bound notebook), the book on file, zoom.
-    "notebook": (
-        '<rect x="6.5" y="3" width="14" height="18"/><path d="M3.5 7h5M3.5 12h5M3.5 17h5"/>'
-        f'<path d="M11 8.5h6.5M11 12.5h6.5"{ACT}/>',
+    # Measure: a dimension line with its slashed ends, the figure above it.
+    "measure": (
+        '<path d="M3 15.5h18M3 19.5V11M21 19.5V11M1.5 17.5l3-4M19.5 17.5l3-4"/>' f'<path d="M8.5 9h7"{ACT}/>',
+        BLUE,
+    ),
+    # The layers: sheets of paper lying one over the other, the top one lit.
+    "layers": (
+        '<path d="M3 16l9 5 9-5"/><path d="M3 12l9 5 9-5"/>' f'<path d="M12 3 21 8 12 13 3 8Z" fill="wash"{ACT}/>',
         INK,
     ),
+    # Calibrate: a card held to the screen, a ruler's ticks along its edge.
+    "calibrate": (
+        '<rect x="3" y="5" width="18" height="12"/><path d="M6 9.5h5"/>' f'<path d="M3 21h18M6 21v-2.5M9 21v-1.5M12 21v-2.5M15 21v-1.5M18 21v-2.5"{ACT}/>',
+        BLUE,
+    ),
+    # The rail's own keys: the book on file, zoom.
     "book": (
         '<path d="M5 19.5V5C5 3.8 5.8 3 7 3H19V17.5H7C5.8 17.5 5 18.3 5 19.5C5 20.7 5.8 21.5 7 21.5H19"/>'
         f'<path d="M9 7.5h6"{ACT}/>',
@@ -122,7 +132,7 @@ DRAWN = {
     ),
     "zoom_in": ('<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/>' f'<path d="M7 10h6M10 7v6"{ACT}/>', BLUE),
     "zoom_out": ('<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/>' f'<path d="M7 10h6"{ACT}/>', BLUE),
-    # The notebook's row keys.
+    # The layer rows' keys.
     "eye": (
         '<path d="M2 12C5 7 8.5 5.5 12 5.5C15.5 5.5 19 7 22 12C19 17 15.5 18.5 12 18.5C8.5 18.5 5 17 2 12Z"/>'
         '<circle cx="12" cy="12" r="3" fill="currentColor"/>',
@@ -168,7 +178,7 @@ SHARED = {
 
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
 TOOLS = ["select", "hand", "free", "polyline", "pencil", "pen", "ink", "brush", "eraser", "red", "ochre", "marker"]
-TOOLS += ["liner", "wash", "tone", "text", "sticky"]
+TOOLS += ["liner", "wash", "tone", "text", "sticky", "measure"]
 
 
 def prepare(svg, act, fill, colour):

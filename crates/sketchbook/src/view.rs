@@ -78,7 +78,7 @@ impl Viewport {
     /// N in the 1:N the screen shows (real mm per screen mm), or `None` where the anchor has no scale.
     /// `px_per_mm` is the screen's: [`CSS_PX_PER_MM`] until calibrated.
     pub fn shown_scale(&self, anchor: &Anchor, px_per_mm: f64) -> Option<f64> {
-        anchor.world_per_unit().map(|w| w * px_per_mm / self.px_per_unit)
+        anchor.world_per_unit().map(|w| crate::scale::tidy(w * px_per_mm / self.px_per_unit))
     }
 
     /// The same view zoomed about `at` to show 1:N. Unchanged where the anchor has no scale.

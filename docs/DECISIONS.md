@@ -153,6 +153,16 @@ criteria live here; machine-specific measurements stay in the ignored
   512 KB raw and 160 KB gzip, checked by `tools/pad-check.mjs`; input
   p99 measured 0.5 ms. A hand-written codec to win back the size would be a
   second format to keep in step.
+- **Amended 2026-12-12 (S4), "Ludwig Pad's module budget":** paper, scale,
+  measure and prefs took the module to 553 KB raw (175 KB gzip). A section
+  diff against S3 puts the growth in `serde_json` (+20 KB: new command and
+  chrome fields), `alloc` (+11 KB), the pad (+9 KB), `core` (+6 KB, float
+  formatting for lengths), `serde` (+4 KB), and ground, scale and paper
+  (+6 KB). Size optimisation "s" is larger than "z" (594 KB). The budget is
+  640 KB raw and 200 KB gzip through S8, which ends with a size pass back under
+  512 KB / 160 KB: a post-link optimiser, serde error text trimmed, and the
+  chrome state cut to what the client reads. Input p99 stays under 1 ms
+  (0.55 ms measured).
 
 ### JSON floats round-trip exactly (2026-12-12)
 
@@ -185,6 +195,53 @@ criteria live here; machine-specific measurements stay in the ignored
 - **Rejected:** "most used first" reordering; per-tool timers in client code.
 - **Would reverse:** measured trials on our own users showing an adaptive
   group beats a stable one.
+
+### Pad layers are sheets of paper; the ground is derived (2026-12-12)
+
+- **Decision:** every layer of a sketch is a sheet with a paper stock: matte,
+  satin, gloss, blueprint, blackboard, tracing or yellow detail tracing.
+  A stock is data (`paper.rs`): tone, tooth, sheen and dark. It is the only
+  thing stored, beside a format (ISO A4–A0 or a roll width, upright or
+  across, or endless), an edge (cut, torn, taped) and, on trace, a veil. The
+  ground a painter fills (tone, tooth, sheen, shadow, outline, tape strips) is
+  derived in `ground.rs` and sent in the scene's layers record; the client
+  only rasterises it. Torn ends are seeded by the sheet id, so they do not
+  change between visits. Tones come from screen tone set A (neutral-cool),
+  with no brand colour on any surface.
+- **Why:** the owner's direction that the tracing papers are the layers, with
+  texture, colour and transparency as their attributes. A stored ground would
+  be a second source of truth and would be wrong on another screen.
+- **Rejected:** separate layer and paper concepts; paper bitmaps (size, and
+  tooth that scales with zoom).
+- **Would reverse:** a printed or exported sheet that must match the screen
+  ground; then the ground moves to a shared renderer.
+
+### Scale is a page property; the screen is calibrated, not guessed (2026-12-12)
+
+- **Decision:** a page carries 1:N or "not to scale". Scale steps walk the
+  standard stops (1:1 to 1:5000); zoom on a page that is not to scale walks
+  fixed fractions of paper size. The shown scale is sheet mm per real screen
+  mm, rounded to seven significant digits by `scale::tidy` (multiplication,
+  no logarithm). The scale bar picks the longest 1, 2 or 5 × 10ⁿ length that
+  fits. Screen px per mm defaults to 96 per inch and is calibrated against an
+  ID-1 card (85.60 × 53.98 mm). Measure reads in real mm and is refused
+  where nothing is to scale.
+- **Why:** browsers report a nominal CSS mm, not the physical one, so the only
+  honest scale on screen is one the user has measured.
+- **Would reverse:** a platform API that reports the physical pixel pitch.
+
+### The pad hands you what you used last (2026-12-12)
+
+- **Decision:** the pad keeps one settings record (`pad/prefs.rs`): the tool
+  last picked in each group, the style, how a latched pen lifts, the
+  calibration, the paper last given to each kind of sheet, and the last
+  scale. The chrome carries it; the client stores it and passes it back at
+  start; the pad keeps what is still valid and drops the rest. The pad never
+  reads storage itself.
+- **Why:** the owner asked that the interface stay in the background and
+  hand over what was used last, not start from defaults every time.
+- **Rejected:** saving settings inside the book (they belong to the person and
+  the device, not the drawing).
 
 ### Materials crate, M1: section hatches as line families (2026-12-12)
 

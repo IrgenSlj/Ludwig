@@ -248,7 +248,9 @@ fn trace_sheets_stack_with_their_veil() {
     let delta = r.pad.take_scene();
     let layers = delta.layers.unwrap();
     assert_eq!(layers.len(), 2);
-    assert!(!layers[0].trace && layers[1].trace && layers[1].veil > 0.0);
+    assert!(!layers[0].trace && layers[1].trace);
+    let alpha = |l: &ludwig_sketchbook::scene::Layer| l.ground.tone.0 & 0xff;
+    assert!(alpha(&layers[0]) == 0xff && alpha(&layers[1]) < 0xff, "paper is opaque, trace veils");
     r.drag((100.0, 100.0), (200.0, 100.0));
     let chrome = r.pad.chrome();
     assert_eq!(chrome.sheets.len(), 2);

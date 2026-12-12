@@ -1,0 +1,84 @@
+//! The view at a scale: home, steps through the standard scales (zoom steps where the sheet is not to scale), the
+//! screen's calibration, and the scale bar. Everything here reads the screen's px per mm, so a calibrated screen
+//! shows 1:50 as 1:50 on a ruler held to the glass.
+
+use super::Pad;
+use super::command::PadError;
+use super::prefs::PX_PER_MM;
+use crate::V2;
+use crate::gesture::ViewMove;
+use crate::model::Anchor;
+use crate::scale::{self, Bar, STOPS, ZOOMS};
+use crate::view::Viewport;
+
+/// The longest a scale bar is drawn, screen px.
+const BAR_PX: f64 = 150.0;
+
+static PAGE: Anchor = Anchor::PAGE;
+
+impl Pad {
+    /// What the active sheet's units are.
+    pub(super) fn anchor(&self) -> &Anchor {
+        self.book.sheet(&self.sheet).map_or(&PAGE, |s| &s.head.anchor)
+    }
+
+    /// The sheet's stored framing; else its paper at actual size, centred on the sheet.
+    pub(super) fn go_home(&mut self) {
+        let head = self.book.sheet(&self.sheet).map(|s| &s.head);
+        self.view = match head.and_then(|h| h.home) {
+            Some(h) => Viewport::from_home(&h, self.view.at, self.px_per_mm),
+            None => {
+                let centre = head.and_then(|h| h.rect).map_or(V2::default(), |r| r.min.lerp(r.max, 0.5));
+                let paper = self.anchor().paper_per_unit().unwrap_or(1.0);
+                Viewport::new(centre, self.view.at, self.px_per_mm * paper)
+            }
+        };
+        self.changed.view = true;
+        self.changed.chrome = true;
+    }
+
+    /// N in the 1:N shown, where the sheet is to scale.
+    pub(super) fn shown_scale(&self) -> Option<f64> {
+        self.view.shown_scale(self.anchor(), self.px_per_mm)
+    }
+
+    /// Paper shown at this fraction of its size (1: actual size).
+    pub(super) fn zoom(&self) -> f64 {
+        self.view.px_per_unit / (self.px_per_mm * self.anchor().paper_per_unit().unwrap_or(1.0))
+    }
+
+    /// One step finer (closer) or coarser through the standard scales, or the zoom steps where the sheet is not to
+    /// scale. Past either end nothing moves.
+    pub(super) fn step(&mut self, finer: bool) {
+        let anchor = self.anchor();
+        let to = match self.shown_scale() {
+            Some(n) => {
+                scale::next(&STOPS, n, !finer).map(|m| self.view.at_scale(anchor, self.px_per_mm, m).px_per_unit)
+            }
+            None => {
+                let paper = self.px_per_mm * anchor.paper_per_unit().unwrap_or(1.0);
+                scale::next(&ZOOMS, self.zoom(), finer).map(|z| z * paper)
+            }
+        };
+        if let Some(px) = to {
+            self.move_view(ViewMove::Zoom { about: self.view.at, k: px / self.view.px_per_unit });
+        }
+    }
+
+    /// The screen has this many px per mm. The scale shown stays; the view zooms to make it true.
+    pub(super) fn calibrate(&mut self, px_per_mm: f64) -> Result<(), PadError> {
+        if !PX_PER_MM.contains(&px_per_mm) {
+            return Err(PadError::Invalid("a screen has 1 to 40 px per mm"));
+        }
+        let k = px_per_mm / self.px_per_mm;
+        self.px_per_mm = px_per_mm;
+        self.move_view(ViewMove::Zoom { about: self.view.at, k });
+        Ok(())
+    }
+
+    /// A round real length as a bar on screen, where the sheet is to scale.
+    pub(super) fn bar(&self) -> Option<Bar> {
+        let world = self.anchor().world_per_unit()?;
+        scale::bar(self.view.px_per_unit / world, BAR_PX)
+    }
+}

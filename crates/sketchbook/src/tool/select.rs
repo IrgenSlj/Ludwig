@@ -257,7 +257,7 @@ impl Tool for Select {
 
     fn status(&self) -> Status {
         let choice = self.stack.as_ref().filter(|s| s.ids.len() > 1).map(|s| [s.pick, s.ids.len()]);
-        Status { selected: self.selected.len(), choice, editing: None }
+        Status { selected: self.selected.len(), choice, ..Status::default() }
     }
 
     fn latching(&self) -> bool {

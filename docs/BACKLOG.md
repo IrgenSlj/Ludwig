@@ -50,8 +50,8 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | S1 | Browser bridge: `crates/sketchbook-web` exports the crate to wasm; the page loads it; taps, latch, viewport, frames, outlines, hit, fill and edits go through it; book JSON in and out; a Node test runs the wasm; input-to-ink latency measured | A1 A2 A6 J2 J3 |
 | S2 | Prototype 5 core: group buttons with flyouts and last used, the context bar, freehand and polyline, double tap for every tool, a fill tool whose patterns show only while it is active | A3 A4 A5 B1–B4 C1 H1 H4 |
 | S3 | Select and arrange: select, move, Shift to copy, Tab through overlapping items, layers as a ruled notebook, sticky notes, text | A8 A9 F5 F6 H3 |
-| S4 | Paper and scale: paper types and formats, trace opacity and edges, screen tones, scale bar, ‹ › scale steps, screen calibration, measure | A10 F1–F4 G2 G3 |
-| S5 | Instruments drawn properly: ruler, set squares, T-square, compass and beam compass, shaper template, drafting machine | D1–D5 |
+| S4 | Paper and scale: paper types and formats, trace opacity and edges, screen tones, scale bar, ‹ › scale steps, screen calibration, measure; layers as papers, hold and drag through a group, what you used last | A10 B9 B10 F1–F4 F7 G2 G3 |
+| S5 | Instruments drawn properly: ruler, set squares, T-square, compass and beam compass, protractor, shaper template, drafting machine | D1–D6 |
 | S6 | Media: colour pencil, marker, chalk, pastel, watercolour, paper tape; media as data; paper grain renderer | E1–E3 |
 | S7 | Diagrams and annotation: bound and elbow arrows, labels, architectural arrow ends, leader with note, revision cloud, level/section/north marks, dimension tool, sketch packs | G3 I1 I2 K1 |
 | S8 | Device pass and polish on every input device; prototype 5 final; the source copied to the lab | A7 J3 |
@@ -71,7 +71,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | A7 | Works on phone, laptop trackpad, pen tablet, mouse in a browser, a Windows pen tablet | Device checklist with recorded traces | S8 | planned |
 | A8 | Tab cycles through overlapping items at different depths | Hit list under the pointer, top first; Tab steps the candidate, the hint says "i of n" (`tool/select.rs`, `tests/arrange.rs`) | S3 | done |
 | A9 | Select tool (hand): pick lines and shapes, move them, Shift to copy | Tap picks, Shift adds, a drag on empty paper lassoes; a drag moves, Alt drag copies (Shift stays for adding); Delete removes; each move is one edit, undone as a new version (`tool/select.rs`) | S3 | done |
-| A10 | ‹ › buttons step the current scale | Steps through the standard scale list | S4 | planned |
+| A10 | ‹ › buttons step the current scale | Closer and Farther (keys `=` and `-`) step the view through the standard scales, 1:1 to 1:5000, where the sheet is to scale, and through fixed zoom steps where it is not (`pad/zoom.rs`) | S4 | done |
 
 ### B. Group buttons
 | Id | Request | How | Stage | State |
@@ -83,7 +83,9 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | B5 | Carry the group buttons, last used and double tap over to the main app; the round keys too, if they work | Recorded as an app-wide rule; applied when the shell UI starts; `tools/icons/` already draws in the Ludwig icon style | later | decided |
 | B6 | Group buttons as free-standing round keys like an old typewriter's; a quick tap picks the pictured (last) tool; a short hold opens the group as a column of smaller round keys | Chrome rim, cream face, sketched icon; hold 350 ms opens, release over a key picks, release elsewhere leaves the column open; Arrow keys from the keyboard (`apps/pad/keys.js`) | S2 | done |
 | B7 | Tool icons drawn the way Ludwig's are; a tool that is also a Ludwig command has the same icon | `tools/icons/pad.py` draws them with the draft-3 pen; shared icons use the Ludwig source, colour and seed | S2 | done |
-| B8 | Rims half as thin; the colour fills the whole inner circle and keeps a textured, translucent paper feel; nuanced bright hues; a digital paper tablet look; no row of buttons at the bottom, everything fitted on the left | One rail on the left: tool keys, then value keys, then undo, redo, notebook, book and zoom at its foot; no top or bottom bar, the paper runs full bleed. 2.5 px rim; a grained wash per group (sky, amber, teal, coral, leaf); value keys show their value and open their choices beside the rail; a fixed grain on the paper | S3 | done |
+| B8 | Rims half as thin; the colour fills the whole inner circle and keeps a textured, translucent paper feel; nuanced bright hues; a digital paper tablet look; no row of buttons at the bottom, everything fitted on the left | One rail on the left: tool keys, then value keys, then undo, redo, layers, book and zoom at its foot; no top or bottom bar, the paper runs full bleed. 2.5 px rim; a grained wash per group (sky, amber, teal, coral, leaf); value keys show their value and open their choices beside the rail; a fixed grain on the paper | S3 | done |
+| B9 | A touch and hold on a group key opens its column, like a click and hold; dragging up or down while holding walks through the keys | `keys.js`: the hold opens the column at the pressed key; the drag walks one key per 28 px or onto the key under the finger, with a short vibration where the device has one; the release picks; pen, mouse and touch alike | S4 | done |
+| B10 | The interface stays in the background, unfolds in one direction when needed, and hands you what you used last instead of defaults | One settings record (`pad/prefs.rs`): the last tool per group, style, lift, calibration, the last paper per kind of sheet and the last scale; the client keeps it between visits (DECISIONS) | S4 | done; each stage keeps to it |
 
 ### C. Context bar
 | Id | Request | How | Stage | State |
@@ -98,6 +100,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | D3 | Shaper: draw all kinds of shapes, interactive like ruler and compass, the first classic template look made realistic | Translucent template with cut-outs (circles, squares, ellipses, arcs) | S5 | planned |
 | D4 | Realistic set squares, T-square, drafting machine | Same drawing method | S5 | planned |
 | D5 | Period drafting tools with a retro feel, but abstract and functional | Material and wear, without decoration | S5 | planned |
+| D6 | Bring back the instrument graphics of the earlier prototypes: ruler, compass, protractor, set square, shape template, drafting machine (owner's reference pictures: a drafting machine, a shape template with a protractor, a pencil study of compass, protractor, ruler and paper roll) | Research note on prototypes 2–4 and the real instruments first; then drawn from that note | S5 | planned |
 
 ### E. Media
 | Id | Request | How | Stage | State |
@@ -109,19 +112,20 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 ### F. Paper, layers, notes
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
-| F1 | Paper types: neutral tracing with rough edges, matte/satin/gloss white, yellow detail tracing, blueprint, blackboard | Paper table as data (tone, grain, edge) | S4 | planned |
-| F2 | Industry standard sizes | ISO A0–A4 and roll widths | S4 | planned |
-| F3 | Opacity per tracing sheet; edge effects that can be switched | Trace style in the crate; UI per sheet | S4 | crate done |
-| F4 | Screen tones: not too yellow, white not too white, cooler but human, not flat; separate from the brand palette; 3 tones getting lighter as sheets stack; a lab bench for continuous tests | Tone board (canvas draft 3) compares current, A, B, C, D: set A neutral-cool ships, B is the control; D is out (panel brighter than paper) | S4 | chosen, ships in S4 |
-| F5 | Layers as a pop-up on the left that looks like a small ruled notebook: add, rename, hide, lock, reorder, opacity | Layers are the book's sheets: the notebook key opens them beside the rail, top sheet first; rename in place, hide, lock (a locked sheet takes no marks), up and down, remove, veil for trace sheets; each is a pad command and an edit | S3 | done |
+| F1 | Paper types: neutral tracing with rough edges, matte/satin/gloss white, yellow detail tracing, blueprint, blackboard | Seven stocks as data (`paper.rs`: tone, tooth, sheen, dark); the ground is derived (`ground.rs`) and painted with a cached tooth tile (`ground.js`) | S4 | done |
+| F2 | Industry standard sizes | ISO A4–A0 upright or across, rolls 297–914 mm wide (1200 mm cut), or endless | S4 | done |
+| F3 | Opacity per tracing sheet; edge effects that can be switched | Veil per trace sheet; edge cut (soft shadow), torn (both ends, seeded by the sheet) or taped (four strips); set in the Layers panel | S4 | done |
+| F4 | Screen tones: not too yellow, white not too white, cooler but human, not flat; separate from the brand palette; 3 tones getting lighter as sheets stack; a lab bench for continuous tests | Set A neutral-cool ships: matte #FBFCFE, tracing veil #F2F5F8 at 0.45, which over matte gives set A's first ground #F7F9FB; the lab bench is still to build | S4 | done; bench open |
+| F5 | Layers as a pop-up on the left that looks like a small ruled notebook: add, rename, hide, lock, reorder, opacity | Layers are the book's sheets: the Layers key (the notebook until S4) opens them beside the rail, top sheet first; rename in place, hide, lock (a locked sheet takes no marks), up and down, remove, veil for trace sheets; each is a pad command and an edit | S3 | done |
 | F6 | Sticky notes | Note item: text and sticky note tools; four sticky papers; typed in place, measured by the client, kept by the pad; moved and copied with select | S3 | done |
+| F7 | The tracing papers are the layers: textured, old-school sketching papers, with texture, colour and transparency as each layer's attributes | Every sheet has a paper stock; the notebook became the Layers panel (paper, size, edge, veil, scale per sheet) (DECISIONS) | S4 | done |
 
 ### G. Scale and measurement
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
 | G1 | A sketch over a scaled 2D view stays on scale; the camera is saved with it | Sheet frame stored, screen derived, home saved (ed3ee77) | — | done |
-| G2 | Adjustable scale bar at the bottom; real scale shown on different screens | Scale from the frame and screen px per mm; credit-card calibration | S4 | planned |
-| G3 | Measuring and dimension tools | Measure where a scale exists, refused on "not to scale"; dimension item | S4, S7 | planned |
+| G2 | Adjustable scale bar at the bottom; real scale shown on different screens | A page carries 1:N or not to scale; the bar shows the longest round length that fits (1, 2, 5 × 10ⁿ); screen calibrated against an ID-1 card or a 50 mm ruler, kept between visits | S4 | done |
+| G3 | Measuring and dimension tools | Measure (Tools group) reads real lengths where a scale exists and is refused on "not to scale" (`tool/measure.rs`); the dimension item follows in S7 | S4, S7 | measure done; dimension S7 |
 
 ### H. Fills and hatches
 | Id | Request | How | Stage | State |
@@ -142,7 +146,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 |---|---|---|---|---|
 | J1 | Rebuild the coordinate engine cleanly | Frames, viewport, home (ed3ee77) | — | done |
 | J2 | One engine, no duplicate logic in the browser | `crates/sketchbook-web` and the thin client Ludwig Pad, `apps/pad/`; layers and rules in `docs/SKETCHBOOK.md` | S1 | done |
-| J3 | Fast and light | Budgets: input p99 < 1 ms (0.5 measured); wasm ≤ 512 KB raw / 160 KB gzip (480 / 155 at S3); 60 fps panning a 10 000-stroke book checked in S8. Tagged choices are read as flat records (`record.rs`), which cut the module by 83 KB | S1, S8 | S1 done; gzip is the tight one |
+| J3 | Fast and light | Budgets: input p99 < 1 ms (0.55 measured); wasm ≤ 640 KB raw / 200 KB gzip through S8 (553 / 175 at S4), then a size pass back under 512 / 160 (DECISIONS, "Ludwig Pad's module budget"); 60 fps panning a 10 000-stroke book checked in S8. Tagged choices are read as flat records (`record.rs`), which cut the module by 83 KB | S1, S8 | S1 done; size pass in S8 |
 | J4 | A clean module, usable in other projects | No workspace dependency (layering test) | — | rule |
 
 ### K. Extension
@@ -160,6 +164,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | L5 | Main view: simple, but new and intriguing, not standard | Three options on canvas draft 3: A sheet on the table (title block as status bar), B cut first (level ruler, live section strip), C one line (tools, command and stage in one bar) | D3 | options drawn, owner picks |
 | L6 | Ideas kept: radial "weapon wheel" for a general choice (not tools); tools tied to design stage | Ideas board | — | kept |
 | L7 | Terminal and chat combined at the bottom centre, collapsible | One command field at the bottom centre in all three view options: `/` command, `?` ask, values typed straight in | D3 | done (canvas draft 3) |
+| L8 | Name the sketchpad officially Ludwig Pad | App, page title and docs (02de3f6) | — | done |
 
 ### M. Materials
 | Id | Request | How | Stage | State |

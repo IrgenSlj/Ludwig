@@ -5,21 +5,22 @@
 //! state back as a new version, so a peer sees them as ordinary changes; an undo also overrides whatever a peer did
 //! to the same item since. [`merge`] joins a copy from a peer and never touches local history.
 
+mod change;
+
 use crate::V2;
-use crate::fill;
-use crate::model::{
-    Anchor, Body, Book, DEFAULT_VEIL, Edge, Item, ItemId, MAX_VEIL, Meta, Place, Rect, Sheet, SheetHead, SheetId,
-    SheetKind,
-};
+use crate::model::{Anchor, Body, Book, Edge, Item, ItemId, Meta, Place, Rect, Sheet, SheetHead, SheetId, SheetKind};
 use crate::order::{OrderError, OrderKey};
-use crate::pen::{Pen, Size};
+use crate::paper::Stock;
+use crate::pen::Pen;
 use crate::view::Home;
+
+use change::change_for;
 
 /// Steps kept for undo.
 const HISTORY_LIMIT: usize = 200;
 
 /// The most text a note holds, in bytes.
-const MAX_NOTE: usize = 4000;
+pub(crate) const MAX_NOTE: usize = 4000;
 
 /// Supplied by the caller for each commit, undo or redo: a random nonce and the clock.
 #[derive(Clone, Copy, Debug)]
@@ -60,12 +61,18 @@ pub enum Edit {
         sheet: SheetId,
         above: Option<SheetId>,
     },
-    /// A trace sheet's opacity, edge and extent (a client grows the extent in the same batch as a stroke past it).
+    /// The sheet's paper (`None`: its kind's default), a trace sheet's opacity, the edge and the extent.
     StyleSheet {
         sheet: SheetId,
+        paper: Option<Stock>,
         veil: f64,
         edge: Edge,
         rect: Option<Rect>,
+    },
+    /// A page's scale, N in 1:N, or `None` for not to scale. Only a page has a scale of its own.
+    ScaleSheet {
+        sheet: SheetId,
+        scale: Option<f64>,
     },
     /// A new stroke, line, fill or note, painted above everything on the sheet.
     Add {
@@ -229,229 +236,6 @@ fn bump(meta: &mut Meta, stamp: Stamp) {
     meta.version += 1;
     meta.nonce = stamp.nonce;
     meta.at_ms = stamp.at_ms;
-}
-
-fn live_sheet<'a>(book: &'a Book, id: &SheetId) -> Result<&'a Sheet, EditError> {
-    book.sheet(id).filter(|s| !s.head.meta.deleted).ok_or_else(|| EditError::NoSheet(id.clone()))
-}
-
-/// A live sheet whose items may change.
-fn open_sheet<'a>(book: &'a Book, id: &SheetId) -> Result<&'a Sheet, EditError> {
-    let s = live_sheet(book, id)?;
-    if s.head.locked { Err(EditError::Locked(s.head.name.clone())) } else { Ok(s) }
-}
-
-fn live_item(book: &Book, sheet: &SheetId, id: &ItemId) -> Result<Item, EditError> {
-    open_sheet(book, sheet)?.item(id).filter(|i| !i.meta.deleted).cloned().ok_or_else(|| EditError::NoItem(id.clone()))
-}
-
-fn top(sheet: &Sheet) -> Result<OrderKey, EditError> {
-    Ok(OrderKey::between(sheet.items.last().map(|i| &i.meta.order), None)?)
-}
-
-fn check_place(p: &Place) -> Result<(), EditError> {
-    let ok = p.a.is_finite() && p.b.is_finite() && p.t.is_finite() && p.scale() > 1e-9;
-    if ok { Ok(()) } else { Err(EditError::Invalid("placement must be finite with a non-zero scale")) }
-}
-
-fn finite(points: &[V2]) -> bool {
-    points.iter().all(|p| p.is_finite())
-}
-
-fn check_scale(scale: f64) -> Result<(), EditError> {
-    if scale.is_finite() && scale > 0.0 { Ok(()) } else { Err(EditError::Invalid("scale must be positive")) }
-}
-
-fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
-    match body {
-        Body::Stroke(s) => {
-            if s.samples.is_empty() {
-                return Err(EditError::Invalid("a stroke needs a sample"));
-            }
-            check_scale(s.scale)?;
-            let ok = s.samples.iter().all(|x| {
-                x.at.is_finite() && (0.0..=1.0).contains(&x.pressure) && x.tilt_deg.is_finite() && x.t_ms.is_finite()
-            });
-            if ok { Ok(()) } else { Err(EditError::Invalid("samples must be finite, pressure within 0..=1")) }
-        }
-        Body::Line(l) => {
-            check_scale(l.scale)?;
-            let least = if l.closed { 3 } else { 2 };
-            if l.vertices.len() < least || !finite(&l.vertices) {
-                return Err(EditError::Invalid("a line needs two finite vertices, a closed one three"));
-            }
-            Ok(())
-        }
-        Body::Fill(f) => {
-            check_scale(f.scale)?;
-            if fill::rings(f).any(|r| r.len() < 3 || !finite(r)) {
-                return Err(EditError::Invalid("every fill ring needs three finite points"));
-            }
-            if fill::area(f).partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
-                return Err(EditError::Invalid("a fill must enclose an area"));
-            }
-            let fine = f
-                .pattern
-                .families()
-                .iter()
-                .any(|fam| fill::line_count(f, size, fam).is_none_or(|c| c > fill::MAX_LINES));
-            if fine {
-                return Err(EditError::Invalid("the hatch is too fine for the fill's size"));
-            }
-            Ok(())
-        }
-        Body::Note(n) => {
-            let ok = n.at.is_finite() && n.extent.is_finite() && n.extent.x >= 0.0 && n.extent.y >= 0.0;
-            if !(ok && n.em.is_finite() && n.em > 0.0) {
-                return Err(EditError::Invalid("a note's position and size must be finite, its size not negative"));
-            }
-            if n.text.trim().is_empty() || n.text.len() > MAX_NOTE {
-                return Err(EditError::Invalid("a note holds some text, at most 4000 bytes"));
-            }
-            Ok(())
-        }
-    }
-}
-
-fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change, EditError> {
-    let item_change = |sheet: SheetId, mut item: Item, f: &dyn Fn(&mut Item)| {
-        let before = Some(State::Item(sheet.clone(), item.clone()));
-        f(&mut item);
-        bump(&mut item.meta, stamp);
-        Change { before, after: State::Item(sheet, item) }
-    };
-    Ok(match edit {
-        Edit::AddSheet { id, name, kind, anchor } => {
-            if book.sheet(&id).is_some() {
-                return Err(EditError::Exists(id.0));
-            }
-            anchor.check().map_err(EditError::Invalid)?;
-            let order = OrderKey::between(book.sheets.last().map(|s| &s.head.meta.order), None)?;
-            Change {
-                before: None,
-                after: State::Head(SheetHead {
-                    meta: fresh(&id.0, order, stamp),
-                    name,
-                    kind,
-                    anchor,
-                    veil: DEFAULT_VEIL,
-                    edge: Edge::Cut,
-                    rect: None,
-                    home: None,
-                    hidden: false,
-                    locked: false,
-                }),
-            }
-        }
-        Edit::SetHome { sheet, home } => {
-            if let Some(h) = &home {
-                h.check().map_err(EditError::Invalid)?;
-            }
-            let mut head = live_sheet(book, &sheet)?.head.clone();
-            let before = Some(State::Head(head.clone()));
-            head.home = home;
-            bump(&mut head.meta, stamp);
-            Change { before, after: State::Head(head) }
-        }
-        Edit::RenameSheet { sheet, name } => {
-            let mut head = live_sheet(book, &sheet)?.head.clone();
-            let before = Some(State::Head(head.clone()));
-            head.name = name;
-            bump(&mut head.meta, stamp);
-            Change { before, after: State::Head(head) }
-        }
-        Edit::DeleteSheet { sheet } => {
-            let mut head = live_sheet(book, &sheet)?.head.clone();
-            let before = Some(State::Head(head.clone()));
-            head.meta.deleted = true;
-            bump(&mut head.meta, stamp);
-            Change { before, after: State::Head(head) }
-        }
-        Edit::SheetState { sheet, hidden, locked } => {
-            let mut head = live_sheet(book, &sheet)?.head.clone();
-            let before = Some(State::Head(head.clone()));
-            (head.hidden, head.locked) = (hidden, locked);
-            bump(&mut head.meta, stamp);
-            Change { before, after: State::Head(head) }
-        }
-        Edit::MoveSheet { sheet, above } => {
-            let mut head = live_sheet(book, &sheet)?.head.clone();
-            let others: Vec<&OrderKey> =
-                book.sheets.iter().filter(|s| s.head.meta.id != sheet.0).map(|s| &s.head.meta.order).collect();
-            let at = match &above {
-                Some(a) if *a == sheet => return Err(EditError::Invalid("a sheet cannot go above itself")),
-                Some(a) => {
-                    let lo = &live_sheet(book, a)?.head.meta.order;
-                    others.iter().position(|o| *o == lo).map_or(others.len(), |i| i + 1)
-                }
-                None => 0,
-            };
-            let order = OrderKey::between(at.checked_sub(1).map(|i| others[i]), others.get(at).copied())?;
-            let before = Some(State::Head(head.clone()));
-            head.meta.order = order;
-            bump(&mut head.meta, stamp);
-            Change { before, after: State::Head(head) }
-        }
-        Edit::StyleSheet { sheet, veil, edge, rect } => {
-            if !(0.0..=MAX_VEIL).contains(&veil) {
-                return Err(EditError::Invalid("veil must lie within 0..=0.9"));
-            }
-            if rect.is_some_and(|r| !(r.min.is_finite() && r.max.is_finite() && r.min.x < r.max.x && r.min.y < r.max.y))
-            {
-                return Err(EditError::Invalid("a sheet's rectangle must be finite and not empty"));
-            }
-            let mut head = live_sheet(book, &sheet)?.head.clone();
-            let before = Some(State::Head(head.clone()));
-            (head.veil, head.edge, head.rect) = (veil, edge, rect);
-            bump(&mut head.meta, stamp);
-            Change { before, after: State::Head(head) }
-        }
-        Edit::Add { sheet, id, pen, body } => {
-            let s = open_sheet(book, &sheet)?;
-            if s.item(&id).is_some() {
-                return Err(EditError::Exists(id.0));
-            }
-            check_body(&body, pen.size)?;
-            let Pen { medium, size, dash, colour } = pen;
-            let meta = fresh(&id.0, top(s)?, stamp);
-            let item = Item { meta, medium, size, dash, colour, place: Place::IDENTITY, body };
-            Change { before: None, after: State::Item(sheet, item) }
-        }
-        Edit::Delete { sheet, id } => {
-            let item = live_item(book, &sheet, &id)?;
-            item_change(sheet, item, &|i| i.meta.deleted = true)
-        }
-        Edit::Place { sheet, id, place } => {
-            check_place(&place)?;
-            let item = live_item(book, &sheet, &id)?;
-            item_change(sheet, item, &|i| i.place = place)
-        }
-        Edit::Restyle { sheet, id, pen } => {
-            let item = live_item(book, &sheet, &id)?;
-            check_body(&item.body, pen.size)?;
-            item_change(sheet, item, &|i| {
-                i.medium = pen.medium;
-                i.size = pen.size;
-                i.dash = pen.dash;
-                i.colour = pen.colour;
-            })
-        }
-        Edit::Raise { sheet, id } => {
-            let item = live_item(book, &sheet, &id)?;
-            let order = top(live_sheet(book, &sheet)?)?;
-            item_change(sheet, item, &|i| i.meta.order = order.clone())
-        }
-        Edit::Retext { sheet, id, text, extent } => {
-            let item = live_item(book, &sheet, &id)?;
-            let Body::Note(mut note) = item.body.clone() else {
-                return Err(EditError::Invalid("only a note has text"));
-            };
-            note.text = text;
-            note.extent = extent;
-            check_body(&Body::Note(note.clone()), item.size)?;
-            item_change(sheet, item, &|i| i.body = Body::Note(note.clone()))
-        }
-    })
 }
 
 /// Applies a batch as one undo step; on any refusal nothing changes.

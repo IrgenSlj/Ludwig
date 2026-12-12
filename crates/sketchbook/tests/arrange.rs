@@ -167,7 +167,7 @@ fn sheets_reorder_rename_veil_and_delete_down_to_one() {
     r.cmd(&format!(r#"{{"do":"move_sheet","sheet":"{top}","by":1}}"#));
     assert_eq!(names(&r), ["Sheet 1", "Trace 2", "Trace 1"]);
     r.cmd(&format!(r#"{{"do":"rename_sheet","sheet":"{top}","name":"  Overlay  "}}"#));
-    r.cmd(&format!(r#"{{"do":"veil","sheet":"{top}","veil":0.7}}"#));
+    r.cmd(&format!(r#"{{"do":"look","sheet":"{top}","veil":0.7}}"#));
     let overlay = r.pad.chrome().sheets.into_iter().find(|s| s.id == top).unwrap();
     assert_eq!((overlay.name.as_str(), overlay.veil), ("Overlay", 0.7));
 

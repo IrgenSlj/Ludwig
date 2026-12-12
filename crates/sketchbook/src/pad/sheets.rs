@@ -7,14 +7,19 @@ use crate::edit::Edit;
 use crate::model::{Sheet, SheetId};
 
 impl Pad {
-    fn live_sheet(&self, id: &str) -> Result<&Sheet, PadError> {
+    pub(super) fn live_sheet(&self, id: &str) -> Result<&Sheet, PadError> {
         let id = SheetId(id.to_owned());
         self.book.sheet(&id).filter(|s| !s.head.meta.deleted).ok_or(PadError::NoSheet(id.0))
     }
 
     /// Commits one sheet edit, or says why not.
     fn sheet_edit(&mut self, edit: Edit) -> Result<(), PadError> {
-        if self.commit(vec![edit]) {
+        self.commit_or_refuse(vec![edit])
+    }
+
+    /// Commits edits as one step, or says why not.
+    pub(super) fn commit_or_refuse(&mut self, edits: Vec<Edit>) -> Result<(), PadError> {
+        if self.commit(edits) {
             Ok(())
         } else {
             Err(PadError::Edit(self.notice.as_ref().map(|n| n.text.clone()).unwrap_or_default()))
@@ -43,12 +48,6 @@ impl Pad {
             self.put_down();
         }
         self.sheet_edit(Edit::SheetState { sheet, hidden, locked })
-    }
-
-    pub(super) fn veil(&mut self, sheet: &str, veil: f64) -> Result<(), PadError> {
-        let head = &self.live_sheet(sheet)?.head;
-        let edit = Edit::StyleSheet { sheet: SheetId(head.meta.id.clone()), veil, edge: head.edge, rect: head.rect };
-        self.sheet_edit(edit)
     }
 
     /// Moves a sheet `by` places up the stack (down when negative), stopping at either end.
@@ -83,10 +82,13 @@ impl Pad {
 
     /// Why the active tool may not draw on the active sheet now, if it may not.
     pub(super) fn blocked(&self) -> Option<String> {
+        let head = &self.book.sheet(&self.sheet)?.head;
+        if self.entry.kind.needs_scale() && head.anchor.world_per_unit().is_none() {
+            return Some(format!("{} is not to scale", head.name));
+        }
         if !self.entry.kind.writes() {
             return None;
         }
-        let head = &self.book.sheet(&self.sheet)?.head;
         if head.hidden {
             Some(format!("{} is hidden", head.name))
         } else if head.locked {

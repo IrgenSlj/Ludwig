@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Ludwig Pad</title>
-<meta name="claude:search" content="Ludwig Pad: a sketchbook for drawing by hand with a mouse, pen or touch on paper and tracing sheets. Every control is a round key in one rail on the left, like an old typewriter's: tap a key for its last tool, hold it for the others (select, hand, free line, polyline, pencils, pens, brush, eraser, marker, section hatch, wash, screen tone, text and sticky notes). The keys under the tools show the nib, line, pattern, colour and note paper and open their choices beside the rail. Select, move, copy and delete marks, step through overlapping ones with Tab, latch the pen with a double tap, zoom and pan, keep paper and trace sheets in a notebook (hide, lock, veil, reorder, rename), and save or paste the sketch book.">
+<meta name="claude:search" content="Ludwig Pad: a sketchbook for drawing by hand with a mouse, pen or touch on paper and tracing sheets. Every control is a round key in one rail on the left, like an old typewriter's: tap a key for its last tool, hold it and slide up or down for the others (select, hand, free line, polyline, pencils, pens, brush, eraser, marker, section hatch, wash, screen tone, measure, text and sticky notes). The keys under the tools show the nib, line, pattern, colour and note paper and open their choices beside the rail. Select, move, copy and delete marks, step through overlapping ones with Tab, latch the pen with a double tap, zoom and pan. Layers are sheets of paper and trace: matte, satin, gloss, blueprint, blackboard, tracing and yellow trace, endless or cut to A4–A0 or a roll, with a cut, torn or taped edge; hide, lock, veil, reorder and rename them. A page can be drawn to a standard scale, with a scale bar and lengths read in mm; the screen is calibrated against a bank card. The next sheet and the next visit start from what was used last.">
 <style>
 /* A matte paper page with one rail of round keys on the left: free-standing keys, a thin silver rim, a face
    washed in its group's colour with a paper grain, a little translucent over the sheet. */
@@ -60,7 +60,7 @@ button{font:inherit;color:inherit}
 #column{position:fixed;display:none;flex-direction:column;gap:var(--gap);z-index:3}
 #column.on{display:flex}
 #column.grid.on{display:grid;grid-template-columns:repeat(2,var(--s))}
-/* Panels: the notebook and the book. */
+/* Panels: the layers, the book and the screen size. */
 .panel{position:fixed;display:none;flex-direction:column;gap:8px;padding:10px;font-size:13px;z-index:5;
   background:var(--grain) 0 0/96px 96px,#F7F6F2F2;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
   border:1px solid var(--rule);border-radius:14px;box-shadow:0 14px 30px -16px rgba(30,32,38,.5)}
@@ -75,8 +75,27 @@ button{font:inherit;color:inherit}
 .panel textarea{font:12px ui-monospace,monospace;resize:vertical;padding:6px;border:1px solid var(--rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--ink);-webkit-user-select:text;user-select:text}
 .panel .note{margin:0;font-size:12px;color:var(--muted)}
 #book{width:330px}
-#notebook{width:306px}
-#notebook .list{display:flex;flex-direction:column;gap:2px;max-height:62vh;overflow:auto}
+#layers{width:316px}
+#layers .list{display:flex;flex-direction:column;gap:2px;max-height:72vh;overflow:auto}
+.panel select{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--ink)}
+.paper{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;padding:4px 6px 6px 32px}
+.paper .row{gap:5px}
+.panel .row .stock{width:26px;height:26px;padding:0;border-radius:50%;background:var(--grain) 0 0/48px 48px,var(--c);box-shadow:inset 0 0 0 1px rgba(30,32,38,.22)}
+.panel .row .stock[aria-pressed=true]{background:var(--grain) 0 0/48px 48px,var(--c);box-shadow:inset 0 0 0 1px rgba(30,32,38,.22),0 0 0 2px var(--paper),0 0 0 3.5px var(--ink)}
+#calibrate{max-width:calc(100vw - 100px)}
+#calibrate .card{flex:none;border:1.5px dashed var(--ink);border-radius:calc(var(--mm)*3.18);background:rgba(255,255,255,.35)}
+#calibrate input[type=range]{flex:1;min-width:120px;accent-color:var(--graphite)}
+#calibrate .ruler{position:relative;width:calc(var(--mm)*50);height:12px;margin:2px 0 14px;border-bottom:1px solid var(--ink);
+  background:repeating-linear-gradient(90deg,var(--ink) 0 1px,transparent 1px calc(var(--mm)*10)) 0 0/calc(var(--mm)*50 + 1px) 100% no-repeat}
+#calibrate .ruler span{position:absolute;left:0;top:14px;font-size:11px;color:var(--muted)}
+/* The scale bar: equal parts of a round length, at the foot beside the rail. */
+#bar{position:fixed;bottom:16px;display:none;align-items:center;gap:8px;padding:5px 10px;font-size:11px;color:var(--graphite);pointer-events:none;z-index:1;
+  background:var(--grain) 0 0/96px,#FDFCF8D9;border:1px solid var(--rule);border-radius:999px}
+#bar.on{display:flex}
+/* A column open beside the rail would cover the bar; the zoom key still shows the scale. */
+body:has(#column.on) #bar{visibility:hidden}
+#bar rect{fill:#FDFCF8;stroke:var(--ink);stroke-width:1}
+#bar rect.dark{fill:var(--ink)}
 .sheet{display:grid;grid-template-columns:minmax(0,1fr) repeat(5,28px);align-items:center;gap:1px;padding:2px 3px;border-radius:10px}
 .sheet.on{background:rgba(255,255,255,.65);box-shadow:inset 0 0 0 1px var(--rule)}
 .sheet .name{justify-content:flex-start;min-width:0;padding:4px 6px}
@@ -112,7 +131,9 @@ button{font:inherit;color:inherit}
   <span class="spring"></span>
 </nav>
 <div id="column" role="group"></div>
-<div id="notebook" class="panel" role="dialog" aria-label="Sheets"></div>
+<div id="layers" class="panel" role="dialog" aria-label="Layers"></div>
+<div id="calibrate" class="panel" role="dialog" aria-label="Screen size"></div>
+<div id="bar" role="img"></div>
 <div id="book" class="panel" role="dialog" aria-label="Sketch book"></div>
 <div id="hint" role="status"></div>
 <div id="toast" role="alert"></div>

@@ -10,6 +10,7 @@ use crate::V2;
 use crate::fill::Pattern;
 use crate::frame::Frame;
 use crate::order::OrderKey;
+use crate::paper::Stock;
 pub use crate::pen::{Colour, Dash, Medium, Pen, Size};
 use crate::view::Home;
 
@@ -328,6 +329,15 @@ impl Anchor {
         }
     }
 
+    /// Paper mm per sheet unit, where the sheet is paper (a page, a drawing sheet): what a paper size is laid
+    /// out in.
+    pub fn paper_per_unit(&self) -> Option<f64> {
+        match self {
+            Anchor::Page { .. } | Anchor::DrawingSheet { .. } => Some(1.0),
+            Anchor::View { .. } | Anchor::Table { .. } => None,
+        }
+    }
+
     /// The real distance between two sheet points, or `None` where nothing is to scale.
     pub fn measure(&self, a: V2, b: V2) -> Option<f64> {
         self.world_per_unit().map(|k| a.dist(b) * k)
@@ -407,6 +417,9 @@ pub struct SheetHead {
     pub name: String,
     pub kind: SheetKind,
     pub anchor: Anchor,
+    /// The stock the sheet is cut from; `None` is its kind's default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paper: Option<Stock>,
     /// A trace sheet's opacity, 0 (clear) to [`MAX_VEIL`]. Ignored for paper.
     #[serde(default = "default_veil", skip_serializing_if = "is_default_veil")]
     pub veil: f64,
@@ -424,6 +437,13 @@ pub struct SheetHead {
     /// Drawn, but its items do not change.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub locked: bool,
+}
+
+impl SheetHead {
+    /// The stock the sheet is cut from.
+    pub fn stock(&self) -> Stock {
+        self.paper.unwrap_or_else(|| Stock::default_for(self.kind == SheetKind::Trace))
+    }
 }
 
 /// A sheet and its items, kept sorted by (order key, id).

@@ -69,7 +69,11 @@ class Reader {
 }
 
 /**
- * Decodes `bytes` (a DataView over the records) and calls one handler per record, in order:
+ * Decodes `bytes` (a DataView over the records) and calls one handler per record, in order. A layer is
+ * `{sheet, trace, dark, shadow, tone, grain, sheen, ox, oy, shape, over}`: its paper (`tone` 0xRRGGBBAA, alpha
+ * how opaque it lies), its outline as offsets from the origin (empty: it covers the view), and the parts laid
+ * over its items (tape).
+ *
  * reset(), layers(list), remove(handle), upsert(handle, sheet, ox, oy, parts, box), order(sheet, handles),
  * draft(sheet, ox, oy, parts, hidden). Unknown tags are skipped.
  */
@@ -86,7 +90,16 @@ export function decode(view, on) {
         break;
       case TAG.LAYERS: {
         const list = [];
-        for (let n = r.u32(); n > 0; n--) list.push({ sheet: r.u32(), trace: r.u32() === 1, veil: r.f32() });
+        for (let n = r.u32(); n > 0; n--) {
+          const sheet = r.u32(), flags = r.u32(), tone = r.u32() >>> 0, grain = r.f32(), sheen = r.f32();
+          const ox = r.f64(), oy = r.f64();
+          const len = r.u32() * 2;
+          const shape = new Float32Array(len);
+          for (let k = 0; k < len; k++) shape[k] = r.f32();
+          const { parts: over } = r.parts();
+          list.push({ sheet, trace: (flags & 1) !== 0, dark: (flags & 2) !== 0, shadow: (flags & 4) !== 0,
+            tone, grain, sheen, ox, oy, shape, over });
+        }
         on.layers(list);
         break;
       }

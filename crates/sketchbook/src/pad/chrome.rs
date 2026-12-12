@@ -2,15 +2,17 @@
 
 use serde::Serialize;
 
-use super::Pad;
-use crate::model::SheetKind;
-use crate::model::Sticky;
-use crate::paint::{self, PALETTE};
+use super::paper::{cut_of, size_name};
+use super::{Pad, Prefs};
+use crate::ground;
+use crate::model::{Anchor, Edge, SheetHead, SheetKind, Sticky};
+use crate::paint::{self, PALETTE, Part, Rgba};
+use crate::paper::{FORMATS, Stock};
 use crate::pen::Colour;
+use crate::scale::{Bar, STOPS};
 use crate::taps::LiftOn;
 use crate::tool::catalogue::{Control, Group};
 use crate::tool::{Status, Style};
-use crate::view::CSS_PX_PER_MM;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct EntryView {
@@ -32,9 +34,50 @@ pub struct SheetView {
     pub id: String,
     pub name: String,
     pub kind: SheetKind,
+    pub paper: Stock,
     pub veil: f64,
+    pub edge: Edge,
+    /// A paper size's name, `"endless"` or `"custom"`.
+    pub format: &'static str,
+    pub landscape: bool,
+    /// Whether the sheet is a page, with a scale of its own; the scale, N in 1:N, if it is to scale.
+    pub page: bool,
+    pub scale: Option<f64>,
     pub hidden: bool,
     pub locked: bool,
+}
+
+impl SheetView {
+    fn of(h: &SheetHead) -> Self {
+        let (page, scale) = match h.anchor {
+            Anchor::Page { scale } => (true, scale),
+            _ => (false, h.anchor.world_per_unit()),
+        };
+        Self {
+            id: h.meta.id.clone(),
+            name: h.name.clone(),
+            kind: h.kind,
+            paper: h.stock(),
+            veil: h.veil,
+            edge: h.edge,
+            format: size_name(h),
+            landscape: cut_of(h).1,
+            page,
+            scale,
+            hidden: h.hidden,
+            locked: h.locked,
+        }
+    }
+}
+
+/// A paper stock on offer.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct StockView {
+    pub id: Stock,
+    pub name: &'static str,
+    pub tone: String,
+    pub trace: bool,
+    pub dark: bool,
 }
 
 /// Everything the client's chrome shows.
@@ -48,6 +91,8 @@ pub struct Chrome {
     pub controls: &'static [Control],
     /// The colour new marks take, as `"#rrggbb"`: the pen's own colour or its medium's.
     pub ink: String,
+    /// That colour as it shows on the active sheet's paper (light on dark paper).
+    pub ink_shown: String,
     /// The medium's own colour, as `"#rrggbb"`, whatever colour the pen has been given.
     pub own: String,
     /// Named colours for the pen, as `"#rrggbb"`.
@@ -64,8 +109,20 @@ pub struct Chrome {
     pub sheets: Vec<SheetView>,
     /// Screen zoom: px per sheet unit.
     pub px_per_unit: f64,
-    /// N in 1:N, where the sheet has a scale (at the nominal screen density until calibrated).
+    /// Paper shown at this fraction of its size; 1 is actual size on a calibrated screen.
+    pub zoom: f64,
+    /// N in the 1:N shown, where the sheet is to scale.
     pub scale: Option<f64>,
+    /// A round real length to draw as a scale bar, where the sheet is to scale.
+    pub bar: Option<Bar>,
+    /// The screen's px per mm (nominal until calibrated).
+    pub px_per_mm: f64,
+    /// Paper stocks, sizes and the standard scales on offer.
+    pub stocks: Vec<StockView>,
+    pub formats: Vec<&'static str>,
+    pub stops: &'static [f64],
+    /// What to keep for the next session.
+    pub prefs: Prefs,
     /// Why the last change was refused. Its number grows with each refusal, so a client shows each one once.
     pub notice: Option<Notice>,
 }
@@ -99,28 +156,30 @@ impl Pad {
                 Some(GroupView { id: g, name: g.name(), last: last.id, entries })
             })
             .collect();
-        let sheets = self
-            .book
-            .sheets
+        let sheets = self.book.sheets.iter().filter(|s| !s.head.meta.deleted).map(|s| SheetView::of(&s.head)).collect();
+        let ink = paint::colour(self.style.pen);
+        let dark = self.book.sheet(&self.sheet).is_some_and(|s| s.head.stock().look().dark);
+        let shown = if dark {
+            let mark = Part { geom: paint::Geom::Ink(Vec::new()), colour: Rgba(ink.0 | 0xff) };
+            ground::on_dark(&[mark])[0].colour
+        } else {
+            ink
+        };
+        let stocks = Stock::ALL
             .iter()
-            .filter(|s| !s.head.meta.deleted)
-            .map(|s| SheetView {
-                id: s.head.meta.id.clone(),
-                name: s.head.name.clone(),
-                kind: s.head.kind,
-                veil: s.head.veil,
-                hidden: s.head.hidden,
-                locked: s.head.locked,
+            .map(|&id| {
+                let l = id.look();
+                StockView { id, name: l.name, tone: l.tone.to_string(), trace: l.trace, dark: l.dark }
             })
             .collect();
-        let anchor = self.book.sheet(&self.sheet).map(|s| &s.head.anchor);
         Chrome {
             tool: self.entry.id,
             group: self.entry.group,
             groups,
             style: self.style,
             controls: self.entry.kind.controls(),
-            ink: Colour(paint::colour(self.style.pen).0 >> 8).to_string(),
+            ink: Colour(ink.0 >> 8).to_string(),
+            ink_shown: Colour(shown.0 >> 8).to_string(),
             own: Colour(paint::ink(self.style.pen.medium).0 >> 8).to_string(),
             palette: PALETTE.iter().map(|&(name, c)| Swatch { name, colour: c.to_string() }).collect(),
             papers: Sticky::ALL.iter().map(|&id| Paper { id, colour: paint::sticky(id).to_string() }).collect(),
@@ -132,7 +191,14 @@ impl Pad {
             sheet: self.sheet.0.clone(),
             sheets,
             px_per_unit: self.view.px_per_unit,
-            scale: anchor.and_then(|a| self.view.shown_scale(a, CSS_PX_PER_MM)),
+            zoom: self.zoom(),
+            scale: self.shown_scale(),
+            bar: self.bar(),
+            px_per_mm: self.px_per_mm,
+            stocks,
+            formats: FORMATS.iter().map(|f| f.name).collect(),
+            stops: &STOPS,
+            prefs: self.prefs(),
             notice: self.notice.clone(),
         }
     }

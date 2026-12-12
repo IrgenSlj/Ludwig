@@ -5,8 +5,10 @@
 use serde::Deserialize;
 
 use super::command::{Command, Tint};
+use super::{Prefs, Restyle};
 use crate::fill::Pattern;
-use crate::model::{SheetKind, Sticky};
+use crate::model::{Edge, SheetKind, Sticky};
+use crate::paper::Stock;
 use crate::pen::{Dash, Medium, Size};
 use crate::record::{Missing, need};
 use crate::taps::LiftOn;
@@ -32,7 +34,11 @@ enum Verb {
     Select,
     RenameSheet,
     SheetState,
-    Veil,
+    Look,
+    Scale,
+    Step,
+    Calibrate,
+    Prefs,
     MoveSheet,
     DeleteSheet,
 }
@@ -62,6 +68,13 @@ pub(super) struct Envelope {
     locked: Option<bool>,
     veil: Option<f64>,
     by: Option<i32>,
+    paper: Option<Stock>,
+    edge: Option<Edge>,
+    format: Option<String>,
+    landscape: Option<bool>,
+    n: Option<f64>,
+    px_per_mm: Option<f64>,
+    prefs: Option<Box<Prefs>>,
 }
 
 impl TryFrom<Envelope> for Command {
@@ -95,7 +108,20 @@ impl TryFrom<Envelope> for Command {
             Verb::Select => Command::Select { sheet: sheet()? },
             Verb::RenameSheet => Command::RenameSheet { sheet: sheet()?, name: need(e.name, "name")? },
             Verb::SheetState => Command::SheetState { sheet: sheet()?, hidden: e.hidden, locked: e.locked },
-            Verb::Veil => Command::Veil { sheet: sheet()?, veil: need(e.veil, "veil")? },
+            Verb::Look => Command::Look {
+                sheet: sheet()?,
+                restyle: Restyle {
+                    paper: e.paper,
+                    veil: e.veil,
+                    edge: e.edge,
+                    format: e.format,
+                    landscape: e.landscape,
+                },
+            },
+            Verb::Scale => Command::Scale { sheet: sheet()?, n: e.n },
+            Verb::Step => Command::Step { by: need(e.by, "by")? },
+            Verb::Calibrate => Command::Calibrate { px_per_mm: need(e.px_per_mm, "px_per_mm")? },
+            Verb::Prefs => Command::Prefs { prefs: need(e.prefs, "prefs")? },
             Verb::MoveSheet => Command::MoveSheet { sheet: sheet()?, by: need(e.by, "by")? },
             Verb::DeleteSheet => Command::DeleteSheet { sheet: sheet()? },
         })
@@ -135,7 +161,7 @@ mod tests {
     #[test]
     fn a_verb_without_its_field_or_an_unknown_verb_is_refused() {
         assert!(read(r#"{"do":"pick"}"#).unwrap_err().contains("`tool`"));
-        assert!(read(r#"{"do":"veil","sheet":"s1"}"#).unwrap_err().contains("`veil`"));
+        assert!(read(r#"{"do":"calibrate"}"#).unwrap_err().contains("`px_per_mm`"));
         assert!(read(r#"{"do":"fly"}"#).is_err());
         assert!(read(r#"{"tool":"pen"}"#).is_err());
     }

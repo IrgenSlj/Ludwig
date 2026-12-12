@@ -7,7 +7,7 @@
 
 use serde::Serialize;
 
-use super::{Eraser, Filler, Freehand, Hand, Polyline, Select, Style, Tool, Writer};
+use super::{Eraser, Filler, Freehand, Hand, Measure, Polyline, Select, Style, Tool, Writer};
 use crate::fill::Pattern;
 use crate::pen::Medium;
 
@@ -69,13 +69,14 @@ pub enum Kind {
     Fill,
     Text,
     Sticky,
+    Measure,
 }
 
 impl Kind {
     /// The style controls this kind reads, in the order they are shown.
     pub fn controls(self) -> &'static [Control] {
         match self {
-            Kind::Select | Kind::Hand | Kind::Eraser => &[],
+            Kind::Select | Kind::Hand | Kind::Eraser | Kind::Measure => &[],
             Kind::Freehand | Kind::Polyline => &[Control::Size, Control::Dash, Control::Colour],
             Kind::Fill => &[Control::Pattern, Control::Size, Control::Colour],
             Kind::Text => &[Control::Size, Control::Colour],
@@ -85,7 +86,12 @@ impl Kind {
 
     /// Whether the tool changes the active sheet's items, and so waits while the sheet is locked or hidden.
     pub fn writes(self) -> bool {
-        self != Kind::Hand
+        !matches!(self, Kind::Hand | Kind::Measure)
+    }
+
+    /// Whether the tool reads real lengths, and so is refused where the sheet is not to scale.
+    pub fn needs_scale(self) -> bool {
+        self == Kind::Measure
     }
 }
 
@@ -127,6 +133,7 @@ impl Entry {
             Kind::Fill => Box::new(Filler::new()),
             Kind::Text => Box::new(Writer::new(false)),
             Kind::Sticky => Box::new(Writer::new(true)),
+            Kind::Measure => Box::new(Measure::new()),
         }
     }
 }
@@ -144,7 +151,7 @@ const fn pattern(id: &'static str, name: &'static str, p: Pattern) -> Entry {
 }
 
 /// Every entry, grouped, in display order.
-pub static ENTRIES: [Entry; 17] = [
+pub static ENTRIES: [Entry; 18] = [
     tool("select", Group::Sketch, "Select", Kind::Select),
     tool("hand", Group::Sketch, "Hand", Kind::Hand),
     tool("free", Group::Sketch, "Free line", Kind::Freehand),
@@ -157,6 +164,7 @@ pub static ENTRIES: [Entry; 17] = [
     medium("red", "Red pencil", Medium::RedPencil),
     medium("ochre", "Ochre pencil", Medium::Ochre),
     medium("marker", "Marker", Medium::Marker),
+    tool("measure", Group::Tools, "Measure", Kind::Measure),
     pattern("liner", "Section liner", Pattern::Lines45),
     pattern("wash", "Wash", Pattern::Solid),
     pattern("tone", "Screen tone", Pattern::Dots),

@@ -156,7 +156,7 @@ fn lines_and_fills_are_checked_and_hit() {
 #[test]
 fn trace_sheet_style_is_an_edit() {
     let (mut b, mut h) = book();
-    let style = |veil, rect| Edit::StyleSheet { sheet: sheet(), veil, edge: Edge::Torn, rect };
+    let style = |veil, rect| Edit::StyleSheet { sheet: sheet(), paper: None, veil, edge: Edge::Torn, rect };
     let r = Some(Rect { min: V2::new(-50.0, -50.0), max: V2::new(1250.0, 870.0) });
     assert!(commit(&mut b, &mut h, vec![style(0.95, r)], st(2)).is_err());
     assert!(

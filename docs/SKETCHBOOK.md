@@ -14,15 +14,15 @@ Each layer uses only the layers above it in this table.
 
 | Layer | Modules | Owns | Shape |
 |---|---|---|---|
-| Values | `v2`, `frame`, `view`, `pen` | Points, sheet frames, viewport and home; pen medium, size, dash and colour | Value types, pure functions |
-| Model | `model`, `order`, `format`, `record` | Book, sheets (hidden, locked), items (strokes, lines, fills, notes), merge stamps, `ludwig.sketch/1` | Plain data, the only thing stored; tagged choices are read as flat records |
-| Derive | `outline`, `fill`, `hit`, `dash`, `paint` | Outlines, hatch marks, hit and lasso tests, dash pieces, ink colours | Pure functions of model data, cached by item id and version |
+| Values | `v2`, `frame`, `view`, `pen`, `paper`, `scale` | Points, sheet frames, viewport and home; pen medium, size, dash and colour; paper stocks and formats; drawing scales, zoom steps, scale bar, lengths | Value types, pure functions |
+| Model | `model`, `order`, `format`, `record` | Book, sheets (paper, edge, veil, hidden, locked), items (strokes, lines, fills, notes), merge stamps, `ludwig.sketch/1` | Plain data, the only thing stored; tagged choices are read as flat records |
+| Derive | `outline`, `fill`, `hit`, `dash`, `paint`, `ground` | Outlines, hatch marks, hit and lasso tests, dash pieces, ink colours; each sheet's ground (tone, tooth, sheen, shadow, outline, tape) | Pure functions of model data, cached by item id and version |
 | Change | `edit` | Commit, undo and redo as new edits, merge | Command: every change is an `Edit` |
 | Recognize | `taps`, `gesture` | Multi-tap, pen latch, press vs drag, pinch | State machines over timed events; no clock, no I/O |
 | Aids | `aid` | Ruler, set squares, T-square, compass, angle snap | Each aid is a `Constraint`; aids chain between input and tool |
-| Tools | `tool`, `tool/*` | One state machine per tool (select, freehand, polyline, eraser, filler, writer); regions; the catalogue of groups, entries and the controls each reads | Each implements `Tool`; returns a draft and edits, never mutates; reports a status (selection, candidate, note being typed) |
-| Session | `pad` | The single writer: book, history, viewports, recognizers, latch, active tool, last used per group, settings; sheet commands (`pad/sheets.rs`) | Facade; `handle(input)` and `command(cmd)` return what changed; a command arrives as one flat record (`pad/envelope.rs`) |
-| Scene | `scene` | What painters need: per-item outlines in sheet units, the draft, chrome state | Read model, updated from edits; never stored |
+| Tools | `tool`, `tool/*` | One state machine per tool (select, freehand, polyline, eraser, filler, writer, measure); regions; the catalogue of groups, entries and the controls each reads | Each implements `Tool`; returns a draft and edits, never mutates; reports a status (selection, candidate, note being typed) |
+| Session | `pad` | The single writer: book, history, viewports, recognizers, latch, active tool; sheet, paper and zoom commands (`pad/sheets.rs`, `pad/paper.rs`, `pad/zoom.rs`); what you used last (`pad/prefs.rs`) | Facade; `handle(input)` and `command(cmd)` return what changed; a command arrives as one flat record (`pad/envelope.rs`) |
+| Scene | `scene` | What painters need: per-item outlines in sheet units, each sheet's ground, the draft, chrome state | Read model, updated from edits; never stored |
 
 Outside the crate:
 
@@ -31,7 +31,9 @@ Outside the crate:
   cross as little-endian records: each item carries an `f64` origin and its
   points as `f32` offsets from it, so far-from-zero frames keep sub-mm
   detail. A note's part carries its frame, its corners and its text as
-  UTF-8.
+  UTF-8. A layers record carries each sheet's ground, bottom first: flags
+  (trace, dark, shadow), tone with its opacity, tooth, sheen, the outline
+  and the parts laid over the marks (tape).
 - `apps/pad/` is the browser client: ES modules, no build step, no
   third-party code.
   - `wasm.js` loads the module and wraps the exports.
@@ -40,20 +42,26 @@ Outside the crate:
   - `input.js` turns pointer events, coalesced samples and pressure into
     inputs.
   - `paint.js` draws the scene to a canvas: one `Path2D` per item version and
-    one transform per frame; note text through the note's own transform, on
-    paper with a fixed grain.
+    one transform per frame; note text through the note's own transform.
+  - `ground.js` paints each sheet's ground under its marks: a tooth tile per
+    tone and grain, cached, laid at the sheet's origin; sheen, shadow and
+    outline from the record.
   - `chrome.js` builds one rail of round keys on the left and renders the
     chrome state into it. There is no top or bottom bar. It delegates to:
     - `keys.js`: the round key, its tap and hold binding, and the column of
       smaller keys a key opens beside the rail (a 350 ms hold, or a tap on a
-      value key; releasing over a key picks it).
+      value key). Still holding, a drag walks the column one key per 28 px,
+      or onto the key under the finger; the release picks it, by mouse, pen
+      or touch alike.
     - `tools.js`: one key per group, washed in the group's hue and showing
       its last tool.
     - `values.js`: one key per control the active tool reads
       (`chrome.controls`), showing its value: nib, line, pattern, colour,
       note paper.
-    - `notebook.js`: the sheets, top first: rename, hide, lock, reorder,
-      remove, veil.
+    - `panel.js`: a panel beside the rail (toggle, place, Escape closes).
+    - `layers.js`: the sheets, top first: rename, hide, lock, reorder,
+      remove, veil; the active sheet's paper, size, edge and scale.
+    - `calibrate.js`: screen calibration against a card held to the glass.
     - `book.js`: save, copy, open and paste the book; the pen latch.
     - `writer.js`: the field a note is typed in, placed from the view; it
       measures lines and sends the text; the pad keeps the note.
@@ -63,7 +71,8 @@ Outside the crate:
     filled outlines, colour by kind of action, and a heavier pen at small
     sizes. A tool that is also a Ludwig command (pan, polyline, delete, undo,
     zoom fit, import, export) uses that command's drawing and seed.
-  - `app.js` wires them together and keeps the book in browser storage.
+  - `app.js` wires them together and keeps the book and the settings record
+    (`ludwig.prefs/1`) in browser storage.
 - `tools/pad.sh` builds the module; `node tools/pad-check.mjs`
   runs it headless against the budgets below.
 
@@ -101,8 +110,9 @@ pointer event ─ input.js ─▶ Pad::handle(Input)
 - **No rule in the client.** No tap timers, geometry, undo or tool state in
   JavaScript. The client may keep paint caches and DOM state only.
 - **Budgets:** input to ink within one frame; 60 fps while panning a
-  10 000-stroke book; input p99 under 1 ms; wasm at most 512 KB raw and
-  160 KB gzip.
+  10 000-stroke book; input p99 under 1 ms; wasm at most 640 KB raw and
+  200 KB gzip until the S8 size pass brings it back under 512 KB and 160 KB
+  (DECISIONS, "Ludwig Pad's module budget").
 - Source files stay under ~600 lines. The crate depends on no workspace crate
   and uses no platform trig, so results match on wasm.
 

@@ -8,7 +8,8 @@ import { performance } from 'node:perf_hooks';
 import { instantiate, Pad, FX } from '../apps/pad/wasm.js';
 import { decode, KIND } from '../apps/pad/scene.js';
 
-const BUDGET = { rawBytes: 512 * 1024, gzipBytes: 160 * 1024, inputP99Ms: 1, loadMs: 1500 };
+// Size raised for S4 to S8 (docs/DECISIONS.md, "Ludwig Pad's module budget"); S8 brings it back under 512/160 KiB.
+const BUDGET = { rawBytes: 640 * 1024, gzipBytes: 200 * 1024, inputP99Ms: 1, loadMs: 1500 };
 const bytes = readFileSync(new URL('../apps/pad/pad.wasm', import.meta.url));
 const pad = new Pad(await instantiate(bytes), 7, 0);
 const fails = [];
@@ -87,6 +88,35 @@ check(upserts === STROKES, `reload shows ${upserts}`);
 check(fresh.book() === book, 'reload keeps the book');
 check(loadMs <= BUDGET.loadMs, `load ${loadMs.toFixed(0)} ms`);
 
+// Layers are papers: the first sheet lies opaque; cut to A4 with a taped edge it has an outline and tape over it.
+take();
+const first = shown.layers[0];
+check(shown.layers.length === 1 && !first.trace && (first.tone & 255) === 255, 'the paper lies opaque');
+const sheet = pad.chrome().sheet;
+pad.command({ do: 'look', sheet, format: 'A4', edge: 'taped' });
+take();
+const cut = shown.layers[0];
+check(cut.shape.length === 8 && cut.shape.every(Number.isFinite), 'an A4 sheet has its outline');
+check(cut.over.length === 4, 'a taped sheet has tape at its corners');
+pad.command({ do: 'scale', sheet, n: 50 });
+check(pad.chrome().scale === 50 && pad.chrome().bar, 'a page at 1:50 shows its scale and a bar');
+pad.command({ do: 'step', by: 1 });
+check(pad.chrome().scale === 25, 'a step closer goes to 1:25');
+// What was used last starts the next pad: its first sheet is cut the same way, at the same scale.
+const next = new Pad(await instantiate(bytes), 9, 0);
+next.command({ do: 'resize', width: 1200, height: 800 });
+next.command({ do: 'prefs', prefs: pad.chrome().prefs });
+const head = next.chrome().sheets[0];
+check(head.format === 'A4' && head.edge === 'taped' && head.scale === 50, 'prefs hand the next pad the last paper');
+const paper = JSON.stringify(pad.chrome().sheets);
+pad.command({ do: 'undo' });
+pad.command({ do: 'undo' });
+check(pad.chrome().sheets[0].format === 'endless', 'paper changes undo');
+pad.command({ do: 'redo' });
+pad.command({ do: 'redo' });
+check(JSON.stringify(pad.chrome().sheets) === paper, 'and redo');
+const looked = pad.book();
+
 // A refused command reports why and changes nothing.
 try {
   pad.command({ do: 'pick', tool: 'laser' });
@@ -94,7 +124,7 @@ try {
 } catch (e) {
   check(/laser/.test(e.message), 'refusal names the tool');
 }
-check(pad.book() === book, 'a refusal changes nothing');
+check(pad.book() === looked, 'a refusal changes nothing');
 
 const gzip = gzipSync(bytes, { level: 9 }).length;
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);

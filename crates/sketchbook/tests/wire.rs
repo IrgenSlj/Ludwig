@@ -1,6 +1,7 @@
 //! The bridge's byte formats, read back the way a client reads them.
 
 use ludwig_sketchbook::V2;
+use ludwig_sketchbook::ground::Ground;
 use ludwig_sketchbook::pad::Config;
 use ludwig_sketchbook::paint::{Geom, Part, Rgba};
 use ludwig_sketchbook::scene::{Delta, DraftView, Layer, Upsert};
@@ -85,9 +86,26 @@ fn every_record_kind_round_trips() {
     let frame = [far, far.plus(V2::new(2.0, 0.0)), far.plus(V2::new(0.0, -2.0))];
     let corners = [far, far, far, far];
     let text = Part { geom: Geom::Text { frame, corners, text: "Süd 1:50".into() }, colour: Rgba(3) };
+    let tape = Part { geom: Geom::Rings(vec![vec![far, far.plus(V2::new(1.0, 1.0))]]), colour: Rgba(0xf1e8_cfb8) };
+    let ground = |tone, shape, over| Ground {
+        tone: Rgba(tone),
+        grain: 0.5,
+        sheen: 0.25,
+        dark: false,
+        shadow: true,
+        shape,
+        over,
+    };
     let delta = Delta {
         reset: true,
-        layers: Some(vec![Layer { sheet: 1, trace: false, veil: 0.0 }, Layer { sheet: 4, trace: true, veil: 0.45 }]),
+        layers: Some(vec![
+            Layer { sheet: 1, trace: false, ground: ground(0xfbfc_feff, Vec::new(), Vec::new()) },
+            Layer {
+                sheet: 4,
+                trace: true,
+                ground: ground(0xf2f5_f873, vec![far, far.plus(V2::new(4.0, 0.0))], vec![tape]),
+            },
+        ]),
         upserts: vec![Upsert { handle: 2, sheet: 1, parts: vec![ink, rings, lines, text] }],
         removes: vec![9],
         orders: vec![(1, vec![2, 3])],
@@ -119,8 +137,19 @@ fn every_record_kind_round_trips() {
     let (_, at, _) = recs[1];
     let mut r = Reader { b: &b, at };
     assert_eq!(r.u32(), 2);
-    assert_eq!((r.u32(), r.u32(), r.f32()), (1, 0, 0.0));
-    assert_eq!((r.u32(), r.u32(), r.f32()), (4, 1, 0.45));
+    // sheet, flags (1 trace, 2 dark, 4 shadow), tone, grain, sheen, origin, outline, parts over the items.
+    assert_eq!((r.u32(), r.u32(), r.u32(), r.f32(), r.f32()), (1, 4, 0xfbfc_feff, 0.5, 0.25));
+    let o = V2::new(r.f64(), r.f64());
+    assert_eq!((o, r.u32(), r.parts(o).len()), (V2::default(), 0, 0), "an endless sheet has no outline");
+    assert_eq!((r.u32(), r.u32(), r.u32()), (4, 5, 0xf2f5_f873));
+    r.f32();
+    r.f32();
+    let o = V2::new(r.f64(), r.f64());
+    assert_eq!(o, far);
+    let outline: Vec<V2> = (0..r.u32()).map(|_| V2::new(o.x + f64::from(r.f32()), o.y + f64::from(r.f32()))).collect();
+    assert_eq!(outline, [far, far.plus(V2::new(4.0, 0.0))]);
+    let over = r.parts(o);
+    assert_eq!((over.len(), over[0].1), (1, 0xf1e8_cfb8), "tape is drawn over the items");
 }
 
 fn raw(phase: u32, x: f64, y: f64, t_ms: f64) -> RawInput {

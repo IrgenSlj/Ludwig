@@ -12,10 +12,15 @@
 mod chrome;
 mod command;
 mod envelope;
+mod paper;
+mod prefs;
 mod sheets;
+mod zoom;
 
-pub use chrome::{Chrome, Notice};
+pub use chrome::{Chrome, Notice, SheetView, StockView};
 pub use command::{Command, PadError, Tint};
+pub use paper::{CUSTOM, ENDLESS, Restyle};
+pub use prefs::{Blank, Prefs};
 
 use std::collections::BTreeMap;
 
@@ -91,6 +96,10 @@ pub struct Pad {
     entry: &'static Entry,
     last: BTreeMap<Group, &'static str>,
     style: Style,
+    /// Screen px per mm: nominal until the screen is calibrated.
+    px_per_mm: f64,
+    /// How the next paper sheet and the next trace sheet are cut.
+    blanks: [Blank; 2],
     ids: Ids,
     nonces: Nonces,
     epoch_ms: f64,
@@ -123,6 +132,8 @@ impl Pad {
             entry,
             last: BTreeMap::new(),
             style: entry.preset(Style::default()),
+            px_per_mm: CSS_PX_PER_MM,
+            blanks: [Blank::for_kind(SheetKind::Paper), Blank::for_kind(SheetKind::Trace)],
             ids: Ids::new(format!("{seed:x}")),
             nonces: Nonces(seed),
             epoch_ms: config.epoch_ms,

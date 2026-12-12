@@ -6,6 +6,16 @@ import { Painter } from './paint.js';
 import { Chrome } from './chrome.js';
 
 const STORE = 'ludwig.sketch/1';
+/** What was used last (tool, pen, paper, scale, screen size), handed to the next visit. */
+const PREFS = 'ludwig.prefs/1';
+
+function stored(name) {
+  try {
+    return localStorage.getItem(name);
+  } catch {
+    return null; // storage blocked: start from the defaults
+  }
+}
 
 async function main() {
   const exports = await instantiate(new URL('./pad.wasm', import.meta.url));
@@ -60,6 +70,19 @@ async function main() {
 
   const chrome = new Chrome(document, send, pad);
 
+  // The pad says what to keep for next time; it is written when it changes.
+  let kept = stored(PREFS) || '';
+  const keep = (prefs) => {
+    const text = JSON.stringify(prefs);
+    if (text === kept) return;
+    kept = text;
+    try {
+      localStorage.setItem(PREFS, text);
+    } catch {
+      // Storage full or blocked: the next visit starts from the defaults.
+    }
+  };
+
   // One flush per animation frame: read only what changed.
   function flush() {
     const bits = pending;
@@ -74,7 +97,11 @@ async function main() {
       painter.setView(m);
       chrome.view(m);
     }
-    if (bits & FX.CHROME) chrome.render(pad.chrome());
+    if (bits & FX.CHROME) {
+      const s = pad.chrome();
+      chrome.render(s);
+      keep(s.prefs);
+    }
     if (bits & FX.TICK && !ticking) {
       ticking = true;
       requestAnimationFrame(tick);
@@ -93,13 +120,15 @@ async function main() {
   new ResizeObserver(resize).observe(canvas);
   resize();
 
-  let saved = null;
-  try {
-    saved = localStorage.getItem(STORE);
-  } catch {
-    // Storage blocked: start with an empty book.
-  }
+  const saved = stored(STORE);
   if (saved) send({ do: 'load', book: saved });
+  if (kept) {
+    try {
+      fx(pad.command({ do: 'prefs', prefs: JSON.parse(kept) }));
+    } catch {
+      kept = ''; // from an older pad: the defaults stand, and the next change writes them anew
+    }
+  }
 
   attach(canvas, pad, fx);
   window.addEventListener('keydown', (e) => {
@@ -110,6 +139,8 @@ async function main() {
     else if (mod && e.key.toLowerCase() === 'y') send({ do: 'redo' });
     else if (mod && e.key.toLowerCase() === 's') chrome.book.download();
     else if (mod && e.key === '0') send({ do: 'home' });
+    else if (!mod && (e.key === '=' || e.key === '+') && onSheet) send({ do: 'step', by: 1 });
+    else if (!mod && e.key === '-' && onSheet) send({ do: 'step', by: -1 });
     else if (e.key === 'Enter' && onSheet) send({ do: 'finish' });
     else if (e.key === 'Tab' && onSheet && !mod) send({ do: 'cycle' });
     else if ((e.key === 'Delete' || e.key === 'Backspace') && onSheet) send({ do: 'delete' });

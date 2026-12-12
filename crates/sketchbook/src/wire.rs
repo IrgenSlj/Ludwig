@@ -9,7 +9,7 @@
 //! | Tag | Record | Payload |
 //! |---|---|---|
 //! | 6 | reset | none: forget everything shown |
-//! | 5 | layers | `n`, then per sheet bottom first `sheet, trace (0/1), veil: f32` |
+//! | 5 | layers | `n`, then per sheet bottom first `sheet, flags, tone, grain: f32, sheen: f32, origin x: f64, origin y: f64, shape, over` |
 //! | 2 | remove | `handle` |
 //! | 1 | upsert | `handle, sheet, origin x: f64, origin y: f64, parts` |
 //! | 3 | order | `sheet, n, handles…` |
@@ -20,6 +20,10 @@
 //! run per segment, stroked at `width`), 4 dots (one run, radius `width`), 5 frame (one closed run, thin dashed
 //! stroke), 6 text (a run of three points framing the text, see [`Geom::Text`], a run of its four corners, then
 //! `bytes` and that many bytes of UTF-8, padded with zeros to a whole word).
+//!
+//! A layer's `flags` are 1 trace, 2 dark paper, 4 casts a shadow; `tone` is its paper as `0xRRGGBBAA` (alpha: how
+//! opaque it lies); `shape` is one run, the sheet's outline (empty: it covers the view); `over` is parts drawn
+//! over its items (tape), in the `parts` form.
 //!
 //! Points are sent relative to the record's origin (an f64 pair, its first point), so sheet coordinates far from
 //! zero (a plan in model mm) keep their precision in f32. The painter adds the origin in f64 to the view transform.
@@ -138,9 +142,16 @@ pub fn encode(delta: &Delta, out: &mut Vec<u8>) {
         let mut w = Writer::record(out, TAG_LAYERS);
         w.len(layers.len());
         for l in layers {
+            let g = &l.ground;
             w.u32(l.sheet);
-            w.u32(u32::from(l.trace));
-            w.f32(l.veil);
+            w.u32(u32::from(l.trace) | u32::from(g.dark) << 1 | u32::from(g.shadow) << 2);
+            w.u32(g.tone.0);
+            w.f32(g.grain);
+            w.f32(g.sheen);
+            let o = g.shape.first().copied().unwrap_or_default();
+            w.origin(o);
+            w.run(o, g.shape.iter().copied());
+            w.parts(o, &g.over);
         }
     }
     for &h in &delta.removes {

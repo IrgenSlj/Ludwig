@@ -6,7 +6,7 @@
 use serde::{Deserialize, Deserializer};
 
 use super::envelope::Envelope;
-use super::{Effects, Pad};
+use super::{Effects, Pad, Prefs, Restyle};
 use crate::V2;
 use crate::edit::{self, Edit};
 use crate::fill::Pattern;
@@ -15,7 +15,6 @@ use crate::pen::{Colour, Dash, Medium, Size};
 use crate::taps::LiftOn;
 use crate::tool::Act;
 use crate::tool::catalogue::{self, Group};
-use crate::view::{CSS_PX_PER_MM, Viewport};
 
 /// One request to the pad.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -87,10 +86,27 @@ pub enum Command {
         hidden: Option<bool>,
         locked: Option<bool>,
     },
-    /// How much a trace sheet veils the sheets below it, 0..=0.9.
-    Veil {
+    /// A sheet's paper: stock, size, edge, veil.
+    Look {
         sheet: String,
-        veil: f64,
+        restyle: Restyle,
+    },
+    /// A page's scale, N in 1:N; `None` for not to scale.
+    Scale {
+        sheet: String,
+        n: Option<f64>,
+    },
+    /// One standard scale (or zoom step) finer when `by` is positive, coarser when negative.
+    Step {
+        by: i32,
+    },
+    /// The screen's px per mm, measured against something of known size.
+    Calibrate {
+        px_per_mm: f64,
+    },
+    /// Settings kept from an earlier session.
+    Prefs {
+        prefs: Box<Prefs>,
     },
     /// Move a sheet `by` places up the stack, or down when negative.
     MoveSheet {
@@ -207,30 +223,14 @@ impl Pad {
                 }
                 self.move_view(crate::gesture::ViewMove::Zoom { about: self.view.at, k });
             }
-            Command::Home => {
-                let home = self.book.sheet(&self.sheet).and_then(|s| s.head.home);
-                self.view = match home {
-                    Some(h) => Viewport::from_home(&h, self.view.at, CSS_PX_PER_MM),
-                    None => Viewport::new(V2::default(), self.view.at, CSS_PX_PER_MM),
-                };
-                self.changed.view = true;
-                self.changed.chrome = true;
-            }
+            Command::Home => self.go_home(),
             Command::Lift { on } => {
                 self.lift = on;
                 self.recognizer.set_lift(on);
                 self.changed.chrome = true;
             }
             Command::Load { book } => self.load(&book)?,
-            Command::NewSheet { kind, name } => {
-                self.put_down();
-                let id = SheetId(format!("sheet-{}", self.ids.item(None).0));
-                let add = Edit::AddSheet { id: id.clone(), name, kind, anchor: Anchor::PAGE };
-                if !self.commit(vec![add]) {
-                    return Err(PadError::Edit(self.notice.as_ref().map(|n| n.text.clone()).unwrap_or_default()));
-                }
-                self.sheet = id;
-            }
+            Command::NewSheet { kind, name } => self.new_sheet(kind, name)?,
             Command::Select { sheet } => {
                 let id = SheetId(sheet);
                 if self.book.sheet(&id).is_none_or(|s| s.head.meta.deleted) {
@@ -242,7 +242,11 @@ impl Pad {
             }
             Command::RenameSheet { sheet, name } => self.rename_sheet(&sheet, name)?,
             Command::SheetState { sheet, hidden, locked } => self.sheet_state(&sheet, hidden, locked)?,
-            Command::Veil { sheet, veil } => self.veil(&sheet, veil)?,
+            Command::Look { sheet, restyle } => self.restyle(&sheet, restyle)?,
+            Command::Scale { sheet, n } => self.rescale(&sheet, n)?,
+            Command::Step { by } => self.step(by > 0),
+            Command::Calibrate { px_per_mm } => self.calibrate(px_per_mm)?,
+            Command::Prefs { prefs } => self.take_prefs(*prefs),
             Command::MoveSheet { sheet, by } => self.move_sheet(&sheet, by)?,
             Command::DeleteSheet { sheet } => self.delete_sheet(&sheet)?,
         }
@@ -259,7 +263,7 @@ impl Pad {
         }
     }
 
-    fn pick(&mut self, name: &str) -> Result<(), PadError> {
+    pub(super) fn pick(&mut self, name: &str) -> Result<(), PadError> {
         let entry = match Group::ALL.iter().find(|g| g.name().eq_ignore_ascii_case(name)) {
             Some(&g) => self.last_in(g),
             None => catalogue::find(name),

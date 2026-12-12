@@ -1,10 +1,10 @@
-// Draws the scene on a canvas. Paths are built once per item version, in sheet units relative to the item's
-// origin; panning and zooming only change the transform. Items outside the screen are skipped by their bounds.
+// Draws the scene on a canvas: the desk, then per layer its paper, its items and the tape over them. Paths are
+// built once per item version, in sheet units relative to the item's origin; panning and zooming only change the
+// transform. Items outside the screen are skipped by their bounds.
 
 import { decode, KIND } from './scene.js';
+import { DESK, Grounds } from './ground.js';
 
-/** The sheet's paper: a warm matte white, as the page around the keys. */
-export const PAPER = '#F6F5F1';
 /** Notes are set in this family; the note editor measures and shows text in it too. */
 export const NOTE_FAMILY = 'ui-rounded, system-ui, sans-serif';
 /** Note text is laid out at 100 px to the em and scaled, so small text keeps its outline. */
@@ -12,25 +12,6 @@ const EM = 100;
 /** A note's line advance in em (crates/sketchbook/src/model.rs, NOTE_LINE) and its first baseline below the top. */
 export const NOTE_LINE = 1.3;
 const BASELINE = 1.0;
-
-/** The paper with a faint fixed grain, as a pattern: the sheet reads as matte paper under the marks. */
-function grain(g) {
-  const n = 128;
-  const tile = document.createElement('canvas');
-  tile.width = tile.height = n;
-  const t = tile.getContext('2d');
-  const img = t.createImageData(n, n);
-  const base = [0xf6, 0xf5, 0xf1];
-  let seed = 0x2545f491;
-  for (let i = 0; i < n * n; i++) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    const d = ((seed >>> 24) / 255 - 0.5) * 9;
-    for (let k = 0; k < 3; k++) img.data[i * 4 + k] = base[k] + d;
-    img.data[i * 4 + 3] = 255;
-  }
-  t.putImageData(img, 0, 0);
-  return g.createPattern(tile, 'repeat');
-}
 
 function css(rgba) {
   return '#' + (rgba >>> 0).toString(16).padStart(8, '0');
@@ -61,7 +42,7 @@ export class Painter {
   constructor(canvas) {
     this.canvas = canvas;
     this.g = canvas.getContext('2d', { desynchronized: true });
-    this.paper = grain(this.g) || PAPER;
+    this.grounds = new Grounds(this.g);
     this.items = new Map(); // handle -> { sheet, ox, oy, parts, box }
     this.orders = new Map(); // sheet -> [handle]
     this.layers = [];
@@ -91,6 +72,7 @@ export class Painter {
         self.draft = null;
       },
       layers(list) {
+        for (const l of list) l.over = build(l.over);
         self.layers = list;
       },
       remove(h) {
@@ -134,18 +116,12 @@ export class Painter {
     this.dirty = false;
     const { g, canvas } = this;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = this.paper;
+    g.fillStyle = DESK;
     g.fillRect(0, 0, canvas.width, canvas.height);
     const see = this.visible();
     const px = 1 / Math.hypot(this.m[0], this.m[1]); // one CSS px in sheet units
     for (const layer of this.layers) {
-      if (layer.trace && layer.veil > 0) {
-        g.setTransform(1, 0, 0, 1, 0, 0);
-        g.globalAlpha = layer.veil;
-        g.fillStyle = this.paper;
-        g.fillRect(0, 0, canvas.width, canvas.height);
-        g.globalAlpha = 1;
-      }
+      this.grounds.under(layer, this.m, this.dpr, canvas.width, canvas.height);
       const hidden = this.draft && this.draft.sheet === layer.sheet ? this.draft.hidden : null;
       for (const h of this.orders.get(layer.sheet) || []) {
         if (hidden && hidden.has(h)) continue;
@@ -155,6 +131,7 @@ export class Painter {
         if (ox + box[2] < see[0] || ox + box[0] > see[2] || oy + box[3] < see[1] || oy + box[1] > see[3]) continue;
         this.paint(it, px);
       }
+      if (layer.over.length) this.paint({ ox: layer.ox, oy: layer.oy, parts: layer.over }, px);
       if (this.draft && this.draft.sheet === layer.sheet) this.paint(this.draft, px);
     }
   }

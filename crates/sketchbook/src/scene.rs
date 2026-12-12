@@ -4,11 +4,13 @@
 //! pad calls [`Scene::sync`], which compares the book with what was last sent and queues only the difference: new
 //! or changed items (upserts), removed ones, a sheet's paint order, the sheet stack. The draft is replaced as a
 //! whole. A client takes the queued [`Delta`] once a frame. Geometry is in sheet units; the painter applies the view
-//! transform, so panning and zooming never touch the scene. Never stored.
+//! transform, so panning and zooming never touch the scene. Each layer carries its sheet's paper ([`Ground`]); on
+//! dark paper, items and the draft are sent with their dark inks shown light ([`ground::on_dark`]). Never stored.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::cache::Cache;
+use crate::ground::{self, Ground};
 use crate::model::{Book, ItemId, SheetId, SheetKind};
 use crate::paint::Part;
 use crate::tool::Draft;
@@ -29,8 +31,8 @@ pub struct Upsert {
 pub struct Layer {
     pub sheet: Handle,
     pub trace: bool,
-    /// How much a trace sheet veils what lies under it, 0..=1.
-    pub veil: f64,
+    /// The sheet's paper and edge.
+    pub ground: Ground,
 }
 
 /// The draft over the active sheet.
@@ -67,11 +69,13 @@ impl Delta {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct Shown {
     handle: Handle,
     version: u32,
     nonce: u32,
+    /// Sent as shown on dark paper.
+    dark: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -79,6 +83,8 @@ struct SheetSlot {
     handle: Handle,
     items: BTreeMap<String, Shown>,
     order: Vec<Handle>,
+    /// The sheet's paper is dark.
+    dark: bool,
 }
 
 /// What has been sent to the painter, and what is queued for it.
@@ -130,17 +136,20 @@ impl Scene {
                 self.sheets.insert(sid.0.clone(), SheetSlot { handle, ..SheetSlot::default() });
             }
             let mut slot = self.sheets.remove(&sid.0).expect("inserted above");
+            let ground = ground::of(&sheet.head);
+            slot.dark = ground.dark;
             let mut order = Vec::new();
             let mut seen = BTreeSet::new();
             for item in sheet.live() {
                 let d = cache.get(&sid, item);
+                let shown = Shown { handle: 0, version: d.version, nonce: d.nonce, dark: slot.dark };
                 let handle = match slot.items.get(&item.meta.id) {
-                    Some(s) if s.version == d.version && s.nonce == d.nonce => s.handle,
+                    Some(s) if Shown { handle: s.handle, ..shown } == *s => s.handle,
                     known => {
                         let handle = known.map_or_else(|| self.handle(), |s| s.handle);
-                        let up = Upsert { handle, sheet: slot.handle, parts: d.parts.clone() };
-                        self.queue(up);
-                        slot.items.insert(item.meta.id.clone(), Shown { handle, version: d.version, nonce: d.nonce });
+                        let parts = if slot.dark { ground::on_dark(&d.parts) } else { d.parts.clone() };
+                        self.queue(Upsert { handle, sheet: slot.handle, parts });
+                        slot.items.insert(item.meta.id.clone(), Shown { handle, ..shown });
                         handle
                     }
                 };
@@ -159,8 +168,7 @@ impl Scene {
                 self.pending.orders.retain(|(h, _)| *h != slot.handle);
                 self.pending.orders.push((slot.handle, order));
             }
-            let veil = if sheet.head.kind == SheetKind::Trace { sheet.head.veil } else { 0.0 };
-            layers.push(Layer { sheet: slot.handle, trace: sheet.head.kind == SheetKind::Trace, veil });
+            layers.push(Layer { sheet: slot.handle, trace: sheet.head.kind == SheetKind::Trace, ground });
             seen_sheets.insert(sid.0.clone());
             self.sheets.insert(sid.0, slot);
         }
@@ -205,8 +213,9 @@ impl Scene {
     /// Queue a new draft over `sheet`.
     pub fn draft(&mut self, sheet: &SheetId, draft: &Draft) {
         let hidden = draft.hidden.iter().filter_map(|id| self.item(sheet, id)).collect();
-        let sheet = self.sheet(sheet).unwrap_or(0);
-        self.pending.draft = Some(DraftView { sheet, parts: draft.parts.clone(), hidden });
+        let (sheet, dark) = self.sheets.get(&sheet.0).map_or((0, false), |s| (s.handle, s.dark));
+        let parts = if dark { ground::on_dark(&draft.parts) } else { draft.parts.clone() };
+        self.pending.draft = Some(DraftView { sheet, parts, hidden });
     }
 
     /// The changes queued since the last take.

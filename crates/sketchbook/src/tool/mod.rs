@@ -11,6 +11,7 @@ mod eraser;
 mod filler;
 mod freehand;
 mod hand;
+mod measure;
 mod polyline;
 mod region;
 mod select;
@@ -20,6 +21,7 @@ pub use eraser::Eraser;
 pub use filler::Filler;
 pub use freehand::Freehand;
 pub use hand::Hand;
+pub use measure::Measure;
 pub use polyline::Polyline;
 pub use region::Region;
 pub use select::Select;
@@ -94,6 +96,8 @@ pub struct Status {
     /// Which of several overlapping candidates is shown, and how many there are (Tab steps through them).
     pub choice: Option<[usize; 2]>,
     pub editing: Option<Editing>,
+    /// A measured length, as read.
+    pub reading: Option<String>,
 }
 
 /// What new marks are made with: the pen, the pattern a fill lays, the paper a sticky note takes.

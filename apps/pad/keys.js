@@ -1,10 +1,13 @@
 // Round keys after an old typing machine's, and the column of smaller keys one opens beside the rail. A key acts
 // on a tap (a tool key picks its group's last tool; a value key opens its choices). Holding any key opens its
-// column, and releasing over one of the column's keys picks it. Nothing here decides: a pick is a pad command.
+// column; still holding, sliding up or down walks through its keys (or onto one), and letting go picks the key
+// the walk rests on. Nothing here decides: a pick is a pad command.
 
 import { h, onPressOutside, railEdge } from './dom.js';
 
 const HOLD_MS = 350;
+/** Vertical travel, in CSS px, that moves a walk one key on: shorter than a key, so a thumb's slide covers a group. */
+const STEP_PX = 28;
 
 /** A round key: `big` for a group, else the small size every other key has. */
 export function key(big, attrs, html = '') {
@@ -17,6 +20,7 @@ export class Column {
     this.el = el;
     this.anchor = null;
     this.unlisten = null;
+    this.walk = null;
     el.addEventListener('keydown', (e) => this.keydown(e));
   }
 
@@ -74,14 +78,41 @@ export class Column {
     return el && this.el.contains(el) ? el : null;
   }
 
-  hover(x, y) {
-    const over = this.at(x, y);
-    for (const k of this.el.children) k.classList.toggle('hot', k === over);
+  /** Starts a walk from the pressed key, at the held pointer's height `y` (a hold has just opened the column). */
+  grab(y) {
+    const i = [...this.el.children].findIndex((k) => k.getAttribute('aria-pressed') === 'true');
+    this.walk = { y, start: Math.max(i, 0), at: -1, moved: false };
   }
 
-  /** Picks the key under a point; released elsewhere, the column stays open for a tap. */
-  pickAt(x, y) {
-    this.at(x, y)?.click();
+  /** Follows the held pointer: a key under it wins; else each step of travel up or down moves one key on. */
+  drag(x, y) {
+    const w = this.walk;
+    if (!w) return;
+    const items = [...this.el.children];
+    const over = this.at(x, y);
+    let i;
+    if (over) i = items.indexOf(over);
+    else {
+      const dy = y - w.y;
+      if (!w.moved && Math.abs(dy) < STEP_PX / 2) return;
+      const across = this.el.classList.contains('grid') ? 2 : 1;
+      i = Math.min(Math.max(w.start + Math.round(dy / STEP_PX) * across, 0), items.length - 1);
+    }
+    w.moved = true;
+    if (i === w.at) return;
+    w.at = i;
+    items.forEach((k, n) => k.classList.toggle('hot', n === i));
+    navigator.vibrate?.(4);
+  }
+
+  /** Ends the walk and picks the key it rests on; a hold let go without moving leaves the column open for a tap. */
+  release(x, y) {
+    const w = this.walk;
+    this.walk = null;
+    const items = [...this.el.children];
+    const hot = this.at(x, y) || (w?.moved ? items[w.at] : null);
+    for (const k of items) k.classList.remove('hot');
+    hot?.click();
   }
 
   keydown(e) {
@@ -103,8 +134,8 @@ export class Column {
 }
 
 /**
- * Wires a rail key: a quick tap calls `tap(keyboard)`; holding calls `open(false)`, and releasing over a key of
- * the open column picks it. Enter and Space tap, the right arrow opens.
+ * Wires a rail key: a quick tap calls `tap(keyboard)`; holding calls `open(false)` and starts a walk through the
+ * open column, and letting go picks where it rests. Enter and Space tap, the right arrow opens.
  */
 export function bind(el, column, { tap, open }) {
   let hold = null;
@@ -121,24 +152,31 @@ export function bind(el, column, { tap, open }) {
       // The pointer is already gone; its release still comes here.
     }
     cancel();
-    const mine = { pointer: e.pointerId, opened: false };
+    const mine = { pointer: e.pointerId, opened: false, y: e.clientY };
     mine.timer = setTimeout(() => {
       mine.opened = true;
       open(false);
+      if (column.shows(el)) column.grab(mine.y);
     }, HOLD_MS);
     hold = mine;
   });
   el.addEventListener('pointermove', (e) => {
-    if (hold?.opened && e.pointerId === hold.pointer) column.hover(e.clientX, e.clientY);
+    if (hold && e.pointerId === hold.pointer) {
+      hold.y = hold.opened ? hold.y : e.clientY;
+      if (hold.opened) column.drag(e.clientX, e.clientY);
+    }
   });
   el.addEventListener('pointerup', (e) => {
     const was = hold;
     if (!was || e.pointerId !== was.pointer) return;
     cancel();
-    if (was.opened) column.pickAt(e.clientX, e.clientY);
+    if (was.opened) column.release(e.clientX, e.clientY);
     else tap(false);
   });
-  el.addEventListener('pointercancel', cancel);
+  el.addEventListener('pointercancel', () => {
+    if (hold?.opened) column.walk = null;
+    cancel();
+  });
   el.addEventListener('contextmenu', (e) => e.preventDefault());
   el.addEventListener('click', (e) => e.detail === 0 && tap(true));
   el.addEventListener('keydown', (e) => {
