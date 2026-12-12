@@ -39,7 +39,7 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 | full screen | ✓ | planned | F; the sheet alone, Escape or F again brings the keys back; in the pad also a hold on the mark key (B21) |
 | zoom in, zoom out | ✓ | ✓ | one standard scale finer or coarser on pages |
 | line | ✓ | ✓ | straight segments in the pen's hand in the pad, exact lines and polylines in Ludwig |
-| hatch | ✓ | ✓ | never called fill (H9); the pad's own light hatch by hand, a pattern as a value on one key (H5); Ludwig's section hatch from the material catalogue |
+| hatch | ✓ | ✓ | never called fill (H9); the pad's own light hatch by hand, a pattern as a value on one key (H5), by tap, lasso, circle or window (H8); Ludwig's section hatch from the material catalogue |
 | measure | ✓ | ✓ | a distance at the sheet's scale |
 | dimension | ✓ | ✓ | the pad's is plain; its number stays empty without a scale (G4) |
 | undo, redo | ✓ | ✓ | one gesture, one undo |

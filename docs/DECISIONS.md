@@ -99,6 +99,22 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ## Accepted
 
+### Circle hatch and window hatch take whole regions (H8, 2026-12-12)
+
+The hatch command has two more ways beside the tap and the lasso, as the eraser has: circle hatch and window hatch
+(`tool/sweeper.rs`, `Kind::Sweep`). When the contact begins, every distinct closed ring on the sheet becomes a region
+with the outermost rings inside it as holes (`Region::all`), so nested regions tile and never overlap. The circle
+takes a region when its centre lies in it or its path comes within the radius of one of its edges; the window takes
+by A12, dragged right the regions wholly inside, dragged left those it touches. Each region taken is hatched whole,
+with its holes; the gesture is one undo step. The circle reads the radius the circle eraser reads, so the wheel and
+`[` `]` size it.
+
+- **Rejected:** clipping the hatch to the circle or the window (its edge would follow the gesture, not a line of
+  the drawing); finding the regions again on every move (the hatches the gesture lays would become regions).
+- **Size:** H8 took the pad to 162,014 B gzip of the 163,840 B (160 KiB) budget. The next size pass starts at the
+  JSON record readers: `Fields::or` and `Fields::req` are built 75 times (about 18 KB raw), mostly moves of large
+  results.
+
 ### Match properties is a tool that gives a style mark by mark (H6, 2026-12-12)
 
 A tap on an item takes its pen (and a hatch's pattern); each later tap on another item gives it, as one undo step
@@ -395,11 +411,11 @@ like a primary one before; no requested gesture used it. On a short window the v
 
 - **Status:** accepted (owner, 2026-12-12: windows are rectangular, Shift draws the freehand loop, dragged left
   takes what it touches, dragged right only what lies within). Built in `hit::Window`, `tool/select.rs` and
-  `tool/eraser.rs`; window fill follows with H8.
+  `tool/eraser.rs`, and window hatch with H8 (`tool/sweeper.rs`).
 - **Decision:** every window drawn with the pointer is a rectangle from the press to the pointer. Dragged to the
   right it takes what lies wholly inside; dragged to the left, whatever lies inside or crosses its edge. One
   type, `hit::Window`, holds the rule for every tool that takes by window: select, the window eraser, window
-  fill. The direction is read on the sheet's x, which is the screen's while the pad's view does not turn.
+  hatch. The direction is read on the sheet's x, which is the screen's while the pad's view does not turn.
   - While dragged, a window that takes what it touches is drawn dashed, one that takes what is inside solid, so
     the rule shows before the release.
   - In select, a plain window replaces the selection; Shift draws a freehand loop that takes what it touches and

@@ -58,6 +58,10 @@ def pencil():
 
 # A struck line the erasers cut: its two pieces, either side of the gap.
 # The cut is off the ring's centre, so the circle never reads as a prohibition sign.
+HATCHED = (
+    '<path d="M3 6H17V20H3Z" data-w="0.6"/>'
+    f'<path d="M3 11 8 6M3 16.5 13.5 6M5 20 17 8M10.5 20 17 13.5"{ACT}/>'
+)
 STRUCK = '<path d="M1.5 17C3.5 15.2 5.4 14.3 7.3 14.2"/><path d="M16.7 14.2C18.6 14.1 20.5 13.4 22.5 11.6"/>'
 SQUARE = '<rect x="4" y="4" width="16" height="16"/>'
 
@@ -103,6 +107,12 @@ DRAWN = {
         f'<path d="M4 9 9 4M4 14.5 14.5 4M4 20 20 4M9.5 20 20 9.5M15 20 20 15"{ACT}/>',
         CLAY,
     ),
+    # The hatch command's sweeping ways (H8): a hatched region under the circle's ring, or under a dashed window.
+    "circle_hatch": (
+        HATCHED + '<circle cx="16" cy="8.5" r="5.5" data-w="0.6"/>',
+        CLAY,
+    ),
+    "window_hatch": (HATCHED + '<path d="M9.5 3H21.5V14H9.5Z" data-dash="2.2 1.5" data-w="0.6"/>', CLAY),
     # The eraser's ways (B18): the circle's ring, the window's frame, each over the line it cut.
     "circle_eraser": (STRUCK + f'<circle cx="12" cy="10.4" r="6"{ACT}/>', OLIVE),
     "window_eraser": (STRUCK + f'<path d="M7.3 4H16.7V18.5H7.3Z" data-dash="2.4 1.6"{ACT}/>', OLIVE),
@@ -248,7 +258,8 @@ SHARED = {
 
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
 TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker"]
-TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "text", "sticky", "measure"]
+TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
+TOOLS += ["measure"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "compass"]
 
 

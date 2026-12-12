@@ -15,7 +15,7 @@ use crate::paint::{self, Geom, Part};
 /// The fewest lasso points that make a boundary.
 const MIN_LASSO: usize = 3;
 
-/// The fill tool.
+/// The hatch tool.
 #[derive(Clone, Debug, Default)]
 pub struct Hatcher {
     lasso: Vec<Point2>,
@@ -31,7 +31,7 @@ impl Hatcher {
         Self::default()
     }
 
-    fn body(pattern: Pattern, region: Region, cx: &Cx) -> Option<Body> {
+    pub(super) fn body(pattern: Pattern, region: Region, cx: &Cx) -> Option<Body> {
         let f = Hatch { pattern, boundary: region.boundary, holes: region.holes, scale: cx.units_per_px };
         (hatch::area(&f) > 0.0).then_some(Body::Hatch(f))
     }
@@ -43,7 +43,7 @@ impl Hatcher {
     }
 
     /// The region previewed as it would be filled, with its outline on top.
-    fn preview(region: &Region, cx: &Cx) -> Draft {
+    pub(super) fn preview(region: &Region, cx: &Cx) -> Draft {
         let f = Hatch {
             pattern: cx.style.pattern,
             boundary: region.boundary.clone(),

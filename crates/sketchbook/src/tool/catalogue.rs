@@ -11,7 +11,7 @@
 
 use super::{
     CIRCLE_PX, Compass, Erase, Eraser, Framer, Freehand, Hand, Hatcher, Matcher, Measure, Polyline, Select, Style,
-    Tool, Writer, em_px,
+    Sweep, Sweeper, Tool, Writer, em_px,
 };
 use crate::instrument;
 use crate::json::names;
@@ -112,6 +112,8 @@ pub enum Kind {
     Polyline,
     Erase(Erase),
     Hatch,
+    /// The hatch command's sweeping ways: the regions a circle or a window takes (H8).
+    Sweep(Sweep),
     Text,
     Sticky,
     Measure,
@@ -132,7 +134,12 @@ impl Kind {
             Kind::Freehand | Kind::Polyline | Kind::Compass => {
                 &[Control::Size, Control::Opacity, Control::Dash, Control::Colour]
             }
-            Kind::Hatch => &[Control::Pattern, Control::Size, Control::Opacity, Control::Colour, Control::Outline],
+            Kind::Hatch | Kind::Sweep(Sweep::Window) => {
+                &[Control::Pattern, Control::Size, Control::Opacity, Control::Colour, Control::Outline]
+            }
+            Kind::Sweep(Sweep::Circle) => {
+                &[Control::Pattern, Control::Radius, Control::Size, Control::Opacity, Control::Colour, Control::Outline]
+            }
             Kind::Text => &[Control::Size, Control::Colour],
             Kind::Sticky => &[Control::Paper, Control::Size, Control::Colour],
         }
@@ -144,9 +151,11 @@ impl Kind {
         let size = style.pen.size;
         let px = match self {
             Kind::Freehand | Kind::Polyline | Kind::Compass => media::of(style.pen.medium).nib_px() * size.factor(),
-            Kind::Hatch => HATCH_PX * size.factor(),
+            Kind::Hatch | Kind::Sweep(Sweep::Window) => HATCH_PX * size.factor(),
             Kind::Text | Kind::Sticky => em_px(size),
-            Kind::Erase(Erase::Circle) => return Some((Control::Radius, CIRCLE_PX * style.radius.factor())),
+            Kind::Erase(Erase::Circle) | Kind::Sweep(Sweep::Circle) => {
+                return Some((Control::Radius, CIRCLE_PX * style.radius.factor()));
+            }
             _ => return None,
         };
         Some((Control::Size, px))
@@ -156,7 +165,7 @@ impl Kind {
     pub fn sample_line(self) -> Option<bool> {
         match self {
             Kind::Freehand | Kind::Polyline | Kind::Compass => Some(true),
-            Kind::Hatch => Some(false),
+            Kind::Hatch | Kind::Sweep(Sweep::Window) => Some(false),
             _ => None,
         }
     }
@@ -196,6 +205,7 @@ impl Entry {
             Kind::Polyline => Box::new(Polyline::new()),
             Kind::Erase(way) => Box::new(Eraser::new(way)),
             Kind::Hatch => Box::new(Hatcher::new()),
+            Kind::Sweep(way) => Box::new(Sweeper::new(way)),
             Kind::Text => Box::new(Writer::new(false)),
             Kind::Sticky => Box::new(Writer::new(true)),
             Kind::Measure => Box::new(Measure::new()),
@@ -227,12 +237,17 @@ const fn erase(id: &'static str, name: &'static str, way: Erase) -> Entry {
     Entry { id, name, ..tool(&p::ERASER, Group::Erase, Kind::Erase(way)) }
 }
 
+/// A way of hatching on the hatch command, under an id of its own.
+const fn sweep(id: &'static str, name: &'static str, way: Sweep) -> Entry {
+    Entry { id, name, ..tool(&s::HATCH, Group::Hatch, Kind::Sweep(way)) }
+}
+
 const fn lay(cmd: &'static CommandSpec, k: instrument::Kind) -> Entry {
     tool(cmd, Group::Tools, Kind::Desk(k))
 }
 
 /// Every entry, grouped, in display order.
-pub static ENTRIES: [Entry; 25] = [
+pub static ENTRIES: [Entry; 27] = [
     tool(&p::FREE, Group::Sketch, Kind::Freehand),
     tool(&s::LINE, Group::Sketch, Kind::Polyline),
     tool(&s::PAN, Group::Sketch, Kind::Hand),
@@ -255,6 +270,8 @@ pub static ENTRIES: [Entry; 25] = [
     tool(&p::COMPASS, Group::Tools, Kind::Compass),
     tool(&s::MEASURE, Group::Tools, Kind::Measure),
     tool(&s::HATCH, Group::Hatch, Kind::Hatch),
+    sweep("circle_hatch", "Circle hatch", Sweep::Circle),
+    sweep("window_hatch", "Window hatch", Sweep::Window),
     tool(&s::TEXT, Group::Notes, Kind::Text),
     tool(&p::STICKY, Group::Notes, Kind::Sticky),
     tool(&s::EDIT_PAPER, Group::Sheet, Kind::Paper),

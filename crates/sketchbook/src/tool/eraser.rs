@@ -26,8 +26,20 @@ pub const CIRCLE_PX: f64 = 24.0;
 /// The shortest piece a cut keeps, screen px.
 const CRUMB_PX: f64 = 1.5;
 /// The circle and the window as drawn: a thin grey line.
-const GUIDE: Rgba = Rgba(0x6a6e_76c0);
+pub(super) const GUIDE: Rgba = Rgba(0x6a6e_76c0);
 const GUIDE_PX: f64 = 1.0;
+
+/// The circle's radius in sheet units, from the style's radius: the circle eraser's and the circle fill's.
+pub(super) fn radius(cx: &Cx) -> f64 {
+    0.5 * CIRCLE_PX * cx.style.radius.factor() * cx.units_per_px
+}
+
+/// The circle of radius `r` at `c` as drawn: a thin grey ring.
+pub(super) fn circle_guide(c: Point2, r: f64, units_per_px: f64) -> Part {
+    let pts: Vec<Point2> = angle::circle(1).into_iter().map(|d| c + d * r).collect();
+    let segs = pts.iter().zip(pts.iter().cycle().skip(1)).map(|(&a, &b)| [a, b]).collect();
+    Part { geom: Geom::Lines { segs, width: GUIDE_PX * units_per_px }, colour: GUIDE }
+}
 
 /// A way of erasing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,10 +74,6 @@ pub struct Eraser {
 impl Eraser {
     pub fn new(way: Erase) -> Self {
         Self { way, from: None, last: None, taken: Vec::new(), hover: None }
-    }
-
-    fn radius(cx: &Cx) -> f64 {
-        0.5 * CIRCLE_PX * cx.style.radius.factor() * cx.units_per_px
     }
 
     fn has(&self, item: &Item) -> bool {
@@ -126,7 +134,7 @@ impl Eraser {
     fn sweep(&mut self, a: Point2, b: Point2, cx: &mut Cx) {
         match self.way {
             Erase::Item => self.touch(a, b, cx),
-            Erase::Circle => self.cut(&Capsule { a, b, r: Self::radius(cx) }, cx),
+            Erase::Circle => self.cut(&Capsule { a, b, r: radius(cx) }, cx),
             Erase::Window => {
                 self.taken.clear();
                 let Some(w) = self.window() else { return };
@@ -153,16 +161,10 @@ impl Eraser {
             .flat_map(|t| t.left.iter().map(|b| Item { body: b.clone(), ..t.item.clone() }))
             .flat_map(|piece| Derived::of(&piece).parts)
             .collect();
-        let width = GUIDE_PX * cx.units_per_px;
-        let ring = |pts: Vec<Point2>| {
-            let segs = pts.iter().zip(pts.iter().cycle().skip(1)).map(|(&a, &b)| [a, b]).collect();
-            Part { geom: Geom::Lines { segs, width }, colour: GUIDE }
-        };
         match (self.way, self.window()) {
             (Erase::Circle, _) => {
                 if let Some(c) = self.last.or(self.hover) {
-                    let r = Self::radius(cx);
-                    parts.push(ring(angle::circle(1).into_iter().map(|d| c + d * r).collect()));
+                    parts.push(circle_guide(c, radius(cx), cx.units_per_px));
                 }
             }
             (Erase::Window, Some(w)) => parts.push(paint::window(&w, cx.units_per_px, GUIDE)),

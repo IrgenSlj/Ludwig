@@ -1,13 +1,16 @@
-//! Closed regions on a sheet: what a tap with the fill tool fills.
+//! Closed regions on a sheet: what a tap with the hatch tool hatches, and what a circle or a window hatch takes.
 //!
-//! A region is bounded by an item that closes on itself: a closed line, a fill's outer ring, or a stroke whose ends
+//! A region is bounded by an item that closes on itself: a closed line, a hatch's outer ring, or a stroke whose ends
 //! meet. A tap picks the smallest such ring around it, or with Tab a larger one; closed rings inside the chosen one,
-//! and not around the tap, become its holes. Rings come from the derived cache, so they are placed and traced once per item state.
+//! and not around the tap, become its holes. A sweep takes from every ring's region, the outermost rings inside it
+//! as its holes, so nested regions tile without overlap. Rings come from the derived cache, so they are placed and
+//! traced once per item state.
 
 use super::Cx;
 use crate::Point2;
 use crate::cache::Cache;
-use crate::hit::{Bounds, Shape, winding};
+use crate::cut::{self, Rect};
+use crate::hit::{Bounds, Shape, Take, Window, segment_segment, winding};
 use crate::model::{Sheet, SheetId};
 use ludwig_math::area::polygon_area;
 
@@ -57,7 +60,7 @@ fn rings(sheet: &Sheet, id: &SheetId, cache: &mut Cache, tol: f64) -> Vec<(Bound
 }
 
 impl Region {
-    /// The region a tap at `p` fills, if any: the smallest around it.
+    /// The region a tap at `p` hatches, if any: the smallest around it.
     pub fn at(cx: &mut Cx, p: Point2) -> Option<Region> {
         Self::around(cx, p).into_iter().next()
     }
@@ -71,17 +74,34 @@ impl Region {
             all.iter().filter(|(b, r)| b.contains(&point) && inside(r, p)).collect();
         crate::sorted::sort_by(&mut outers, |a, b| polygon_area(&a.1).abs().total_cmp(&polygon_area(&b.1).abs()));
         outers.dedup_by(|a, b| a.1 == b.1);
-        outers.into_iter().map(|outer| Self::with_holes(&all, outer, p)).collect()
+        outers.into_iter().map(|outer| Self::with_holes(&all, outer, Some(p))).collect()
+    }
+
+    /// Every region on the sheet, one per distinct closed ring: what a circle or a window hatch takes from.
+    pub fn all(cx: &mut Cx) -> Vec<Region> {
+        let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
+        let mut all: Vec<(Bounds, Vec<Point2>)> = Vec::new();
+        for r in rings(sheet, cx.sheet, cx.cache, CLOSE_PX * cx.units_per_px) {
+            if !all.iter().any(|a| a.1 == r.1) {
+                all.push(r);
+            }
+        }
+        all.iter().map(|outer| Self::with_holes(&all, outer, None)).collect()
     }
 
     /// The region inside `outer`: rings within it that are not around `p` are its holes; of nested ones only the
     /// outermost.
-    fn with_holes(all: &[(Bounds, Vec<Point2>)], (outer_box, outer): &(Bounds, Vec<Point2>), p: Point2) -> Region {
-        let point = Bounds { min: p, max: p };
+    fn with_holes(
+        all: &[(Bounds, Vec<Point2>)],
+        (outer_box, outer): &(Bounds, Vec<Point2>),
+        p: Option<Point2>,
+    ) -> Region {
+        let around =
+            |b: &Bounds, r: &[Point2]| p.is_some_and(|p| b.contains(&Bounds { min: p, max: p }) && inside(r, p));
         let within: Vec<&(Bounds, Vec<Point2>)> = all
             .iter()
             .filter(|(b, r)| r != outer && outer_box.contains(b) && r.iter().all(|q| inside(outer, *q)))
-            .filter(|(b, r)| !(b.contains(&point) && inside(r, p)))
+            .filter(|(b, r)| !around(b, r))
             .collect();
         let holes = within
             .iter()
@@ -91,5 +111,34 @@ impl Region {
             .map(|(_, r)| r.clone())
             .collect();
         Region { boundary: outer.clone(), holes }
+    }
+
+    fn rings(&self) -> impl Iterator<Item = &Vec<Point2>> {
+        std::iter::once(&self.boundary).chain(&self.holes)
+    }
+
+    fn edges(&self) -> impl Iterator<Item = (Point2, Point2)> {
+        self.rings().flat_map(|r| (0..r.len()).map(|i| (r[i], r[(i + 1) % r.len()])))
+    }
+
+    /// Whether `p` lies in the region: inside its boundary and in none of its holes.
+    pub fn holds(&self, p: Point2) -> bool {
+        self.rings().filter(|r| inside(r, p)).count() % 2 == 1
+    }
+
+    /// Whether the circle of radius `r` swept from `a` to `b` reaches into the region: its centre is in it, or its
+    /// edge comes within `r` of the path.
+    pub fn swept(&self, a: Point2, b: Point2, r: f64) -> bool {
+        self.holds(a) || self.edges().any(|(p, q)| segment_segment(p, q, a, b) <= r)
+    }
+
+    /// Whether the window takes the region: dragged right, when its boundary lies wholly inside; dragged left, when
+    /// a corner of the window lies in the region or an edge of the region crosses the window.
+    pub fn taken_by(&self, w: &Window) -> bool {
+        let b = w.bounds();
+        match w.take() {
+            Take::Inside => w.takes(&self.boundary),
+            Take::Touch => self.holds(b.min) || self.edges().any(|(p, q)| cut::span(&Rect(b), p, q).is_some()),
+        }
     }
 }

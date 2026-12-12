@@ -18,6 +18,7 @@ mod measure;
 mod polyline;
 mod region;
 mod select;
+mod sweeper;
 mod writer;
 
 pub use compass::Compass;
@@ -31,6 +32,7 @@ pub use measure::Measure;
 pub use polyline::Polyline;
 pub use region::Region;
 pub use select::Select;
+pub use sweeper::{Sweep, Sweeper};
 pub use writer::Writer;
 pub(crate) use writer::em_px;
 
