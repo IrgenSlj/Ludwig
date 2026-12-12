@@ -1,7 +1,7 @@
 # Backlog: owner requests for the sketchbook and the design
 
 Every request the project owner made in the design sessions of 2026-12-11 and
-2026-12-12, in our words, so none has to be written twice. The verbatim
+2026-12-12 (the review of S2–S5 included), in our words, so none has to be written twice. The verbatim
 messages are kept locally in `lab/research/owner-notes/verbatim.md`. An item
 leaves this list only as **done** (with the commit or artifact), **dropped**
 (by the owner) or **deferred** (with the reason).
@@ -52,11 +52,13 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | S3 | Select and arrange: select, move, Shift to copy, Tab through overlapping items, layers as a ruled notebook, sticky notes, text | A8 A9 F5 F6 H3 |
 | S4 | Paper and scale: paper types and formats, trace opacity and edges, screen tones, scale bar, ‹ › scale steps, screen calibration, measure; layers as papers, hold and drag through a group, what you used last | A10 B9 B10 F1–F4 F7 G2 G3 |
 | S5 | Instruments drawn properly: ruler, set squares, T-square, compass and beam compass, protractor, shaper template, drafting machine | D1–D6 |
+| R1 | Review of S2–S5 (owner, 2026-12-12): keys that stay pressed, the Sketch order, one pencil key, one fill key, lighter keys, Esc/Enter for instruments, scaling instruments, measure as a dimension, a drawn eraser, match properties, brush size and opacity on the paper, the group preview on hover, the tool's keys under its group key, keys that rest out of sight | A11 B11–B17 C2 D7 D8 E4 G4 H5 H6 |
 | S6 | Media: colour pencil, marker, chalk, pastel, watercolour, paper tape; media as data; paper grain renderer | E1–E3 |
 | S7 | Diagrams and annotation: bound and elbow arrows, labels, architectural arrow ends, leader with note, revision cloud, level/section/north marks, dimension tool, sketch packs | G3 I1 I2 K1 |
 | S8 | Device pass and polish on every input device; prototype 5 final; the source copied to the lab | A7 J3 |
 
 | D1–D4 | Design canvas draft 3: mark options, command icons, main view options, screen tone board | L1–L7 |
+| D5 | Ludwig with the Pad's keys: round keys sized by importance, the floating mark that opens a row of pill keys, the command line as a typewriter platen, every command group placed to judge the clutter | L9 N1–N4 |
 
 The size pass ran before S6 (after S5 the module was at its 640/200 KB
 budget) and is done: 446 / 158 KB.
@@ -74,7 +76,12 @@ paints the sheets with WebGL2".
 | S6.3 | Paper height field: integer hash and value noise in sheet mm, three octaves, per stock, seeded by the sheet; bits pinned native and wasm | crate: a `grain` module | done: one 1024² lattice with its levels and their variance, the zoom-out rule, a place per sheet (DECISIONS "Paper grain is one lattice texture"); relief per stock waits for the S6.5 bench, view and table sheets for the owner |
 | S6.4 | WebGL2 sheets: strips from the scene, a shader per medium, once-per-stroke passes, stencil fills, text textures, paper from the S6.3 field, instruments on a 2D overlay; compact vertex layout; context loss rebuilds | `sketchbook-web`, `apps/pad/` | planned |
 | S6.5 | Swatch bench: each medium over pressure × speed at three zooms, hatch and crossing rows; the recorder for `ludwig.input-trace/1`; merge order does not change the pixels | `bench/`, browser check | planned |
-| S6.6 | Paper tape item (E3) | crate and client | planned |
+| S6.6 | Paper tape item, in the Notes group, yellowish (E3) | crate and client | planned |
+| S6.7 | Watercolour: the colour wets the paper and spreads; dark edges, granulation in the paper's tooth (E5) | crate: a bleed derived per item; shader | research first |
+
+R1 runs before S6.4: it fixes what the owner meets in daily use, and S6.4
+then paints the rail it settles. Sheets at true size, the desk round them and
+edges per paper (F8) are part of S6.4.
 
 The speed term of the smoothing (1€ β) and pen prediction wait for recorded
 traces from the S8 devices.
@@ -94,6 +101,7 @@ traces from the S8 devices.
 | A8 | Tab cycles through overlapping items at different depths | Hit list under the pointer, top first; Tab steps the candidate, the hint says "i of n" (`tool/select.rs`, `tests/arrange.rs`) | S3 | done |
 | A9 | Select tool (hand): pick lines and shapes, move them, Shift to copy | Tap picks, Shift adds, a drag on empty paper lassoes; a drag moves, Alt drag copies (Shift stays for adding); Delete removes; each move is one edit, undone as a new version (`tool/select.rs`) | S3 | done |
 | A10 | ‹ › buttons step the current scale | Closer and Farther (keys `=` and `-`) step the view through the standard scales, 1:1 to 1:5000, where the sheet is to scale, and through fixed zoom steps where it is not (`pad/zoom.rs`) | S4 | done |
+| A11 | Esc ends the command and the instrument leaves the paper; Enter completes it and the instrument stays; choosing another tool mid-command keeps the instrument; a double tap on a lying instrument removes it | Instrument life in the pad session, one rule for every instrument | R1 | planned |
 
 ### B. Group buttons
 | Id | Request | How | Stage | State |
@@ -108,11 +116,19 @@ traces from the S8 devices.
 | B8 | Rims half as thin; the colour fills the whole inner circle and keeps a textured, translucent paper feel; nuanced bright hues; a digital paper tablet look; no row of buttons at the bottom, everything fitted on the left | One rail on the left: tool keys, then value keys, then undo, redo, layers, book and zoom at its foot; no top or bottom bar, the paper runs full bleed. 2.5 px rim; a grained wash per group (sky, amber, teal, coral, leaf); value keys show their value and open their choices beside the rail; a fixed grain on the paper | S3 | done |
 | B9 | A touch and hold on a group key opens its column, like a click and hold; dragging up or down while holding walks through the keys | `keys.js`: the hold opens the column at the pressed key; the drag walks one key per 28 px or onto the key under the finger, with a short vibration where the device has one; the release picks; pen, mouse and touch alike | S4 | done |
 | B10 | The interface stays in the background, unfolds in one direction when needed, and hands you what you used last instead of defaults | One settings record (`pad/prefs.rs`): the last tool per group, style, lift, calibration, the last paper per kind of sheet and the last scale; the client keeps it between visits (DECISIONS) | S4 | done; each stage keeps to it |
+| B11 | Sketch group order: free, line, hand, select | Catalogue order | R1 | planned |
+| B12 | Key colours lighter, less loud | Group washes lighter, rims kept | R1 | planned |
+| B13 | Compass and straight-lines keys sometimes stay pressed | A key is pressed only while its tool is current: derived from the session, never kept in the page | R1 | planned |
+| B14 | A hover of 1 s on a group key shows its column at half size to the right; hovering the column brings it to full size | Hover preview in the rail; the hold (B6) and touch (B9) unchanged | R1 | planned |
+| B15 | While a tool runs, its own keys (white circles) sit right under its group key and the other keys step aside; they come back when the command ends or the group key is pressed | The rail lays out from the session's state: the running tool's controls under its group key | R1 | planned |
+| B16 | Keys rest out of sight when no pointer has come near for some seconds and come back smoothly on approach | Rest after idle, wake by proximity, focus or touch near the rail; no fade under reduced motion | R1 | planned |
+| B17 | Straight lines key is not needed beside the rule | Removed; Shift draws on the quick rule as before | R1 | planned |
 
 ### C. Context bar
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
 | C1 | Stroke size, stroke style (continuous, dashed, dotted, dash-dot), colour from the limited palette plus RGB entry | Size, dash and colour as data on the stroke (`pen.rs`, `dash.rs`); nine palette colours, the instrument's own colour, any RGB; shown as value keys on the rail (B8), the colour as a two-column grid | S2, S3 | done |
+| C2 | More range and control over stroke size, opacity and texture; drag on the paper to set size and opacity, as in the common photo editors | Size 0.1–40 mm, opacity 5–100 %; Alt+drag on the paper (right larger, down more opaque, one axis at a time), `[` `]` and Shift+`[` `]` step; one style change per drag, Esc restores; texture is the paper relief, a key on the rail (lab `brush-controls`) | R1, S6.4 | planned (texture with S6.4) |
 
 ### D. Instruments
 | Id | Request | How | Stage | State |
@@ -123,13 +139,17 @@ traces from the S8 devices.
 | D4 | Realistic set squares, T-square, drafting machine | Same drawing method | S5 | done: 45° and 30/60° set squares, drafting head; the rule's parallel motion does the T-square's job |
 | D5 | Period drafting tools with a retro feel, but abstract and functional | Material and wear, without decoration | S5 | looks done (clear acrylic with a lit bevel, brushed steel, brass, engraving); wear not drawn |
 | D6 | Bring back the instrument graphics of the earlier prototypes: ruler, compass, protractor, set square, shape template, drafting machine (owner's reference pictures: a drafting machine, a shape template with a protractor, a pencil study of compass, protractor, ruler and paper roll) | Research note on prototypes 2–4 and the real instruments first; then drawn from that note | S5 | done: research note lab/research/instruments, then drawn from it |
+| D7 | Tools drawn as things, the eraser first | The eraser shows a rubber block under the pointer at its true width | R1 | planned |
+| D8 | Controlled scaling: the protractor's radius, the shape template's size | A scale handle beside the rotate handle; steps of the standard sizes, free with Alt | R1 | planned |
 
 ### E. Media
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
 | E1 | Pencil, pen, ink pen, brush, eraser; add chalk, pastel, watercolour (plus colour pencil, marker) | Media as data curves (width, opacity, grain by pressure and speed) | S6 | partly built in prototypes |
 | E2 | Media must be controlled and satisfying to use | Rust centreline shaped in time (S6.1), a shader per medium, grain anchored to the paper (lab `sketch-media`, renderer probe) | S6 | S6.1 done; renderer decided |
-| E3 | Paper tape tool, for realism | Tape strip item, torn ends, holds a sheet corner | S6 | planned |
+| E3 | Paper tape tool, for realism; in the Notes group, yellowish | Tape strip item, torn ends, holds a sheet corner | S6.6 | planned |
+| E4 | One pencil key for every colour | Colour pencil folds into the pencil; the colour key picks graphite or a colour; old books read the colour pencil as a coloured pencil | R1 | planned |
+| E5 | Watercolour: the colour wets the paper and spreads like spilled ink | Our own bleed, derived per item and repeatable: a wet edge that darkens, granulation in the paper's tooth (lab `sketch-media`) | S6.7 | research first |
 
 ### F. Paper, layers, notes
 | Id | Request | How | Stage | State |
@@ -141,6 +161,7 @@ traces from the S8 devices.
 | F5 | Layers as a pop-up on the left that looks like a small ruled notebook: add, rename, hide, lock, reorder, opacity | Layers are the book's sheets: the Layers key (the notebook until S4) opens them beside the rail, top sheet first; rename in place, hide, lock (a locked sheet takes no marks), up and down, remove, veil for trace sheets; each is a pad command and an edit | S3 | done |
 | F6 | Sticky notes | Note item: text and sticky note tools; four sticky papers; typed in place, measured by the client, kept by the pad; moved and copied with select | S3 | done |
 | F7 | The tracing papers are the layers: textured, old-school sketching papers, with texture, colour and transparency as each layer's attributes | Every sheet has a paper stock; the notebook became the Layers panel (paper, size, edge, veil, scale per sheet) (DECISIONS) | S4 | done |
+| F8 | Papers at true size (A4, A3…), zoom out past their edges, edges drawn per paper | The sheet sits on a desk when zoomed out; edge per stock (tracing rough, cartridge cut, blueprint trimmed) | S6.4 | planned |
 
 ### G. Scale and measurement
 | Id | Request | How | Stage | State |
@@ -148,6 +169,7 @@ traces from the S8 devices.
 | G1 | A sketch over a scaled 2D view stays on scale; the camera is saved with it | Sheet frame stored, screen derived, home saved (ed3ee77) | — | done |
 | G2 | Adjustable scale bar at the bottom; real scale shown on different screens | A page carries 1:N or not to scale; the bar shows the longest round length that fits (1, 2, 5 × 10ⁿ); screen calibrated against an ID-1 card or a 50 mm ruler, kept between visits | S4 | done |
 | G3 | Measuring and dimension tools | Measure (Tools group) reads real lengths where a scale exists and is refused on "not to scale" (`tool/measure.rs`); the dimension item follows in S7 | S4, S7 | measure done; dimension S7 |
+| G4 | Measure is a plain dimension; where there is no scale its number is left empty to type | Dimension item with extension lines and a text slot; the length fills it where a scale exists | R1 | planned |
 
 ### H. Fills and hatches
 | Id | Request | How | Stage | State |
@@ -156,6 +178,8 @@ traces from the S8 devices.
 | H2 | Metric/EU standards first; the common hatch text format | `crates/material` M1 (aabe8bc) | — | done |
 | H3 | Fill applied at the wrong depth among overlapping regions | Tab steps through the nested regions under the pointer before filling, holes kept (`tool/filler.rs`) | S3 | done |
 | H4 | The hatch tool should be more useful and inspiring | Period tools in the Fill group (section liner, wash, screen tone); a tap fills the smallest closed region around it, holes kept; a drag lays a lasso | S2 | done; live preview on the region in S3 |
+| H5 | Three fill keys are unclear | One fill key; the pattern (lines, solid, dots, the catalogue's hatches) is a value, like the pencil's colour | R1 | planned |
+| H6 | Match properties | A tool: a tap on an item takes its style, then taps on others give it to them, one edit each | R1 | planned |
 
 ### I. Diagrams and annotation
 | Id | Request | How | Stage | State |
@@ -179,7 +203,7 @@ traces from the S8 devices.
 ### L. Design canvas (brand and UI)
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
-| L1 | Column mark: shown alone, more abstract; no dashed lines, no dots behind the Ls, no outer beige boxes; one clay colour, no line weights. Options: no grey outline; outer outline only; outer outline + black Ls; black Ls only. Smaller sizes get more abstract and may change colour | Board "Column mark, reduced": three ring families × six options, size ladder 240→18 px, small sizes in five colours | D1 | done (canvas draft 3) |
+| L1 | Column mark: shown alone, more abstract; no dashed lines, no dots behind the Ls, no outer beige boxes; one clay colour, no line weights. Options: no grey outline; outer outline only; outer outline + black Ls; black Ls only. Smaller sizes get more abstract and may change colour | Board "Column mark, reduced": three ring families × six options, size ladder 240→18 px, small sizes in five colours | D1 | superseded by L9: the reduced mark had flared tips |
 | L2 | Wordmark in the display font, bold italic, the column section in place of the square dot, carefully refined | Draft 2 base | D1 | in progress |
 | L3 | Palette extended; pencil, ink and blue pen for different roles | Draft 2 | D1 | done in draft 2 |
 | L4 | Command icons as large as their frame allows, with weight or fills and sparse colour for group, kit or action; hand-sketched and unique | Icons draft 3: drawings fit to 21.6 of 24 units, heavier pen per size, fills on the acted-on part, colour by kind of action (look, draw, make, change, file) | D2 | done (canvas draft 3) |
@@ -187,8 +211,17 @@ traces from the S8 devices.
 | L6 | Ideas kept: radial "weapon wheel" for a general choice (not tools); tools tied to design stage | Ideas board | — | kept |
 | L7 | Terminal and chat combined at the bottom centre, collapsible | One command field at the bottom centre in all three view options: `/` command, `?` ask, values typed straight in | D3 | done (canvas draft 3) |
 | L8 | Name the sketchpad officially Ludwig Pad | App, page title and docs (02de3f6) | — | done |
+| L9 | Retrace the column as built: four steel angles, the sheet cladding round them, grey Ts carrying it, a cover strip over each joint; no flared ends. Variants: full; angles and cladding; angles; angles and Ts; cladding; solid | Parametric trace checked against the drawing by difference; board "Column mark, retraced" with the size ladder | D5 | done (canvas draft 3) |
 
 ### M. Materials
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
 | M1 | Generate material textures and hatches internally and efficiently; imports possible later | `crates/material`; M2 cell patterns next, then seeded textures (lab `materials-synthesis`) | after S8 | M1 done |
+
+### N. Ludwig with the Pad's keys
+| Id | Request | How | Stage | State |
+|---|---|---|---|---|
+| N1 | Bring the Pad's round keys to Ludwig: lightly coloured or black and white, sized by importance, moving aside or resting while another command runs | Board on the design canvas, then the shell (B5) | D5 | planned |
+| N2 | The Ludwig+ mark floats top left; a click opens a row of pill keys (rounded rectangles with the round keys' rim) | Same board | D5 | planned |
+| N3 | The command line and chat at the bottom drawn as a typewriter's platen rolling the paper | Same board | D5 | planned |
+| N4 | Place every command group's keys round the screen to see the clutter, then decide what to fold | Same board, every group from the command list | D5 | planned |
