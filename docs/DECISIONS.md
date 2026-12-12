@@ -164,6 +164,22 @@ criteria live here; machine-specific measurements stay in the ignored
 - **Rejected:** draft 3's square toolbar buttons, ink-filled when on (two looks for one family of programs);
   building sharing solid's lilac (both `Tone::Make`, but a stage preset may show both keys at once).
 
+### A public test site, rebuilt from main (P1, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12: "public test mode ... so I can test it in my tablet even if it is not
+  ready"). Built in `.github/workflows/site.yml` and `tools/site.mjs`.
+- **Decision:** every push to main builds the pad's module and a static site, published at
+  `https://irgenslj.github.io/Ludwig/`: a landing page with one key per program, then each program under its own
+  folder (`pad/`; `ludwig/` once its engine runs in the browser).
+  - The site stamps each reference between its files with the commit (`?v=<build>`), so a device holding older
+    files in its cache never runs a page of one build against a module of another. The page carries the build id.
+  - The workflow builds and publishes only. The gates stay where they are, run before each push; a timed budget
+    would flake on a shared runner.
+  - Actions are pinned to commits, the tag noted beside each; the build job reads the repository only.
+- **Why:** the pad is meant for a pen on a tablet, and a loopback server cannot reach one.
+- **Rejected:** a branch of built files (history fills with generated module bytes); a separate site repository
+  (two places to keep in step).
+
 ### A size is a number turned on a wheel (C3, 2026-12-12)
 
 - **Status:** accepted (owner, 2026-12-12: "adjustable with a sliding rotating wheel instead of dedicated thickness

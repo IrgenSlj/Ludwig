@@ -56,6 +56,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | W1 | One command table and lifecycle: `ops` rows hosted by both programs, spec 12's operator contract with operators, tools and aids, chrome state as a pure module; the pad's catalogue becomes rows plus a binding | O3 O5 O7 |
 | R1 | Review of S2–S5 (owner, 2026-12-12): keys that stay pressed, the Sketch order, one pencil key, one fill key, lighter keys, Esc/Enter for instruments, scaling instruments, measure as a dimension, a drawn eraser, match properties, brush size and opacity on the paper, the group preview on hover, the tool's keys under its group key, keys that rest out of sight; the eraser's own group, a size wheel, the hatch icon | A11 B11–B18 C2 C3 D7 D8 E4 G4 H5–H7 |
 | R2 | Second review (owner, 2026-12-12): a double tap resets a rotation or a size; two instruments of character, the round glasses (a magnifier) and the cocktail glass (a circle rim), fixed in size | D9–D11 |
+| R3 | Third review (owner, 2026-12-12): a public test site to try both programs on a tablet; the file key top left; the close key and the PAD command; the pad tracing over Ludwig's views; an agent drawing beside the user | P1–P6 |
 | S6 | Media: colour pencil, marker, chalk, pastel, watercolour, paper tape; media as data; paper grain renderer | E1–E3 |
 | W2 | Underlay core and the pad host: import images and PDFs, place, calibrate by two points, crop, opacity, looks (mono, sepia, sketch); a PDF reader loaded only on import | O1 |
 | W3 | Page core (formats, scale ladder, frames) and print at true scale, shared with produce | O2 O4 |
@@ -258,3 +259,13 @@ traces from the S8 devices.
 | O6 | The chat window in the pad once finished | The agent is a client of the command table (spec 15 §2); the platen panel (N3) hosted in both | W4 | planned |
 | O7 | Research the patterns and do the abstractions properly, rewriting where needed | `lab/research/shared-modules`: operator contract, declared commands with per-surface bindings, ports and adapters with a pure core | W1 | done |
 | O8 | Coordinate with the kernel's step-by-step plan | Modules are built like kernel stages (seam, stages, fixtures, checks); K0 becomes the one base maths; K4 views are what sheets lie on and produce prints | W0 | K0 as the base maths done (W0); K4 views wait for the kernel |
+
+### P. Hosting, the file key and the agent
+| Id | Request | How | Stage | State |
+|---|---|---|---|---|
+| P1 | Ludwig and the pad on a public test site under the owner's GitHub Pages, to try on a tablet before they are ready | `.github/workflows/site.yml` builds the pad's module and `tools/site.mjs` the site on every push to main; each file carries the build id so a device never mixes two builds; Ludwig joins when its engine runs in the browser | R3 | pad done; Ludwig planned |
+| P2 | A round key with an X at the very bottom closes the pad and goes back to Ludwig, or to whichever program opened it; standalone there is no X | The pad learns its host from the page that opens it (a frame or `?host=`); the close key asks the host to take it away | R3 | planned |
+| P3 | A key in Ludwig opens the pad; its command is PAD | Ludwig-only row `pad`, alias PAD; opens the pad over the current view | R3 | planned |
+| P4 | With Ludwig, the pad traces over the current view, with a key to reach any of Ludwig's sheets, plots and views | The pad's sheet takes the view's frame (O2); a key lists Ludwig's views to trace over | R3 | planned |
+| P5 | A round key top left with the cross mark and no name is the file key: save, import, export; Settings (gear) inside it opens the settings; the book key at the foot goes | File key with the mark in red; file panel (save, open, copy, paste, export an image) and a Settings entry for the pen latch and the screen size | R3 | planned |
+| P6 | MCP and agent integration of high quality for the pad, so the model and the user draw at the same time; Ludwig after | The agent is a second writer through the same command table; items already merge by version (research first) | R3 | planned |

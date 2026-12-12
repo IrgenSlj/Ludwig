@@ -52,6 +52,15 @@ path it starts from the frame detail and saves to `frame-detail.ludwig.json`.
 Ctrl-C ends the session; unsaved changes are lost. What to test is in PLAN.md
 under Preview 0.
 
+## Test site
+
+Every push to main publishes the pad to `https://irgenslj.github.io/Ludwig/` (`.github/workflows/site.yml`).
+To build the same site locally:
+
+```bash
+tools/pad.sh && node tools/site.mjs && python3 -m http.server -d target/site
+```
+
 ## Local research
 
 Machine-specific results, vendor comparisons and drafts go in the ignored
