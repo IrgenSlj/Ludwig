@@ -44,6 +44,7 @@ fn item(id: &str, order: &str, body: Body) -> Item {
         size: Size::MEDIUM,
         dash: Dash::Solid,
         colour: None,
+        opacity: Opacity::FULL,
         place: Place::IDENTITY,
         body,
     }
@@ -116,7 +117,10 @@ fn book() -> Book {
                 scale: 1.0,
             }),
         ),
-        item("g", "7", Body::Line(Line { vertices: vec![p(0.0, 0.0), p(2.0, 2.0)], closed: false, scale: 0.5 })),
+        Item {
+            opacity: Opacity::new(0.4).unwrap(),
+            ..item("g", "7", Body::Line(Line { vertices: vec![p(0.0, 0.0), p(2.0, 2.0)], closed: false, scale: 0.5 }))
+        },
         item(
             "h",
             "8",
@@ -222,8 +226,12 @@ fn a_book_writes_its_pinned_bytes_and_reads_back_equal() {
 fn a_book_from_before_the_media_were_renamed_reads_as_the_same_book() {
     assert_ne!(BOOK_BEFORE_MEDIA, BOOK);
     let old = Book::from_json(BOOK_BEFORE_MEDIA).unwrap();
-    assert_eq!(old, book());
-    assert_eq!(old.to_json(), BOOK, "written back under the current names");
+    // It is also from before a mark had an opacity: every mark reads as full.
+    let mut want = book();
+    want.sheets.iter_mut().flat_map(|s| s.items.iter_mut()).for_each(|i| i.opacity = Opacity::FULL);
+    assert_eq!(old, want);
+    let full = BOOK.replace(r#""opacity":0.4,"#, "");
+    assert_eq!(old.to_json(), full, "written back under the current names");
 }
 
 #[test]

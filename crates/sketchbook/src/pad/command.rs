@@ -8,7 +8,7 @@ use crate::Point2;
 use crate::edit::{self, Edit};
 use crate::hatch::Pattern;
 use crate::model::{Anchor, Book, SheetId, SheetKind, Sticky};
-use crate::pen::{Colour, Dash, Medium, Size};
+use crate::pen::{Colour, Dash, Medium, Opacity, Size};
 use crate::taps::{LiftOn, TAP_GAP_RANGE};
 use crate::tool::Act;
 use crate::tool::catalogue::{self, Group};
@@ -32,6 +32,7 @@ pub enum Command {
         size: Option<Size>,
         dash: Option<Dash>,
         colour: Option<Tint>,
+        opacity: Option<Opacity>,
         pattern: Option<Pattern>,
         sticky: Option<Sticky>,
         /// The circle eraser's size.
@@ -183,16 +184,22 @@ impl Pad {
             Command::Pick { tool } => self.pick(&tool)?,
             Command::Undo => self.undo(true),
             Command::Redo => self.undo(false),
-            Command::Style { medium, size, dash, colour, pattern, sticky, radius } => {
+            Command::Style { medium, size, dash, colour, opacity, pattern, sticky, radius } => {
                 let pen = &mut self.style.pen;
                 pen.medium = medium.unwrap_or(pen.medium);
                 pen.size = size.unwrap_or(pen.size);
                 pen.dash = dash.unwrap_or(pen.dash);
                 pen.colour = colour.map_or(pen.colour, Tint::colour);
+                pen.opacity = opacity.unwrap_or(pen.opacity);
                 if let Some(tint) = colour
                     && self.status.selected > 0
                 {
                     self.act(&Act::Recolour(tint.colour()));
+                }
+                if let Some(o) = opacity
+                    && self.status.selected > 0
+                {
+                    self.act(&Act::Fade(o));
                 }
                 self.style.pattern = pattern.unwrap_or(self.style.pattern);
                 self.style.sticky = sticky.unwrap_or(self.style.sticky);

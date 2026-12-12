@@ -8,7 +8,7 @@ use crate::model::{
     Anchor, Body, Book, DEFAULT_VEIL, Dash, Edge, Guide, Hatch, Item, Line, Meta, Note, Place, Rect, Sample, Sheet,
     SheetHead, Size, Stroke,
 };
-use crate::pen::StoredMedium;
+use crate::pen::{Opacity, StoredMedium};
 use crate::view::Home;
 
 impl ToJson for Book {
@@ -215,6 +215,7 @@ impl ToJson for Item {
             .field("size", &self.size)
             .field_if(!self.dash.is_solid(), "dash", &self.dash)
             .field_if(self.colour.is_some(), "colour", &self.colour)
+            .field_if(self.opacity != Opacity::FULL, "opacity", &self.opacity)
             .field_if(!self.place.is_identity(), "place", &self.place)
             .field("body", &self.body);
     }
@@ -230,6 +231,7 @@ impl FromJson for Item {
             size: f.or("size", Size::default())?,
             dash: f.or("dash", Dash::Solid)?,
             colour,
+            opacity: f.or("opacity", Opacity::FULL)?,
             place: f.or("place", Place::IDENTITY)?,
             body: f.req("body")?,
         })

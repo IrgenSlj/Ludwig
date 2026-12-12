@@ -119,6 +119,7 @@ export class Chrome {
     this.full.render(s.full);
     if (s.full) this.dismiss();
     this.rest.render(s.display, s.full);
+    if (s.values_at) this.rest.stay('values'); // afloat at the pointer: awake, and held so (rest.js)
     this.writer.show(s.status.editing, s.ink_shown);
     if (s.notice && s.notice.seq !== this.noticeSeq) {
       this.noticeSeq = s.notice.seq;

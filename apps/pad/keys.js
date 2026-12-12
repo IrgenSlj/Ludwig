@@ -92,7 +92,10 @@ export class Column {
     const k = this.anchor.getBoundingClientRect();
     const height = this.el.offsetHeight; // laid out at full size, whatever the preview's scale
     const top = Math.min(k.top + k.height / 2 - height / 2, innerHeight - height - 8);
-    this.el.style.left = `${railEdge() + 14}px`;
+    // Beside the rail, or beside a key floating out of it (the values at the pointer), on the side with room.
+    let left = Math.max(railEdge(), k.right) + 14;
+    if (left + this.el.offsetWidth > innerWidth - 8) left = Math.max(8, k.left - 14 - this.el.offsetWidth);
+    this.el.style.left = `${left}px`;
     this.el.style.top = `${Math.max(top, 8)}px`;
   }
 

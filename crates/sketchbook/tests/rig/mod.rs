@@ -15,6 +15,8 @@ pub struct Rig {
     pub mods: Mods,
     /// The system's click count the next press carries (0: none), then cleared.
     pub clicks: u32,
+    /// The button the presses are made with.
+    pub button: Button,
 }
 
 impl Rig {
@@ -22,7 +24,7 @@ impl Rig {
         let mut pad = Pad::new(Config { project: "test".into(), seed: 7, epoch_ms: 1.0e12 });
         pad.command(Command::Resize { width: 800.0, height: 600.0 }).unwrap();
         pad.take_scene();
-        Self { pad, t: 1000.0, pointer: Pointer::Mouse, mods: Mods::default(), clicks: 0 }
+        Self { pad, t: 1000.0, pointer: Pointer::Mouse, mods: Mods::default(), clicks: 0, button: Button::Primary }
     }
 
     pub fn ev(&mut self, phase: Phase, id: u32, x: f64, y: f64) -> Effects {
@@ -31,7 +33,7 @@ impl Rig {
             phase,
             pointer: self.pointer,
             id,
-            button: Button::Primary,
+            button: self.button,
             at: Point2::new(x, y),
             pressure: 0.5,
             tilt_deg: 0.0,
@@ -61,6 +63,12 @@ impl Rig {
     pub fn click(&mut self, x: f64, y: f64) {
         self.down(x, y);
         self.up(x, y);
+    }
+    /// A secondary click: a two-finger click on a trackpad, or the right button.
+    pub fn secondary(&mut self, x: f64, y: f64) {
+        self.button = Button::Secondary;
+        self.click(x, y);
+        self.button = Button::Primary;
     }
     /// A wheel scroll that pans the sheet up by `dy` px.
     pub fn wheel_pan(&mut self, dy: f64) -> Effects {

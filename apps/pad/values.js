@@ -1,6 +1,7 @@
 // The value keys under the tools: what the active tool draws with (the pad lists them in `chrome.controls`). Each
 // key shows its current value; a tap or a hold opens the choices beside the rail, and a pick is a style command.
-// A size opens a wheel instead (`wheel.js`), and the scroll wheel over its key turns it.
+// A size opens a wheel instead (`wheel.js`), and the scroll wheel over its key turns it. While the pad sends
+// `values_at` (a secondary click or a two-finger tap), the keys float beside that point instead of in the rail.
 
 import { h, esc } from './dom.js';
 import { keyIcon } from './icons.js';
@@ -23,16 +24,34 @@ const CHOICES = {
     ['dots', 'Dots'],
     ['solid', 'Solid'],
   ],
+  opacity: ['1', '0.8', '0.6', '0.4', '0.25', '0.1'].map((v) => [v, `${Math.round(v * 100)} %`]),
 };
-const TITLE = { size: 'Size', radius: 'Circle', dash: 'Line', pattern: 'Pattern', colour: 'Colour', paper: 'Note paper' };
+const TITLE = {
+  size: 'Size',
+  radius: 'Circle',
+  opacity: 'Opacity',
+  dash: 'Line',
+  pattern: 'Pattern',
+  colour: 'Colour',
+  paper: 'Note paper',
+};
 /** The style command's field for each control. */
-const FIELD = { size: 'size', radius: 'radius', dash: 'dash', pattern: 'pattern', colour: 'colour', paper: 'sticky' };
+const FIELD = {
+  size: 'size',
+  radius: 'radius',
+  opacity: 'opacity',
+  dash: 'dash',
+  pattern: 'pattern',
+  colour: 'colour',
+  paper: 'sticky',
+};
 const OWN = 'The instrument’s own colour';
 
 function current(c, s) {
   if (c === 'size' || c === 'dash') return s.style.pen[c];
   if (c === 'pattern' || c === 'radius') return s.style[c];
   if (c === 'colour') return s.style.pen.colour || 'medium';
+  if (c === 'opacity') return String(s.style.pen.opacity ?? 1);
   return s.style.sticky;
 }
 
@@ -44,6 +63,7 @@ function named(c, v, s) {
 }
 
 function iconOf(c, v) {
+  if (c === 'opacity') return `<i class="dab" style="opacity:${v}"></i>`;
   return keyIcon(c === 'pattern' ? `p_${v}` : v);
 }
 
@@ -62,6 +82,7 @@ export class Values {
     this.state = s;
     const list = s.controls.join();
     if (list !== this.list) this.build(s, list);
+    this.float(s.values_at);
     for (const [c, k] of this.keys) {
       this.face(c, k, s);
       if (!this.column.shows(k)) continue;
@@ -88,6 +109,23 @@ export class Values {
     );
   }
 
+  /** The keys beside `at` (CSS px), kept in the window, or back in the rail. */
+  float(at) {
+    const where = at ? at.join() : '';
+    if (where === this.where) return;
+    this.where = where;
+    this.column.close();
+    this.tray.classList.toggle('near', !!at);
+    if (!at) {
+      this.tray.style.left = this.tray.style.top = '';
+      return;
+    }
+    const [w, h] = [this.tray.offsetWidth, this.tray.offsetHeight];
+    const right = at[0] + 24 + w <= innerWidth - 8;
+    this.tray.style.left = `${right ? at[0] + 24 : Math.max(8, at[0] - 24 - w)}px`;
+    this.tray.style.top = `${Math.min(Math.max(8, at[1] - h / 2), innerHeight - h - 8)}px`;
+  }
+
   /** The key's face shows the value: an icon, or the colour itself. */
   face(c, k, s) {
     const v = current(c, s);
@@ -104,6 +142,9 @@ export class Values {
       k.style.setProperty('--c', s.papers.find((p) => p.id === v)?.colour ?? '#fff');
     } else if (isWheel(c, s)) {
       k.innerHTML = `<span class="read">${mm(s)}</span>`;
+    } else if (c === 'opacity') {
+      k.style.setProperty('--c', s.ink);
+      k.innerHTML = `${iconOf(c, v)}<span class="read">${Math.round(v * 100)}</span>`;
     } else {
       k.innerHTML = iconOf(c, v);
     }
@@ -138,7 +179,10 @@ export class Values {
       );
     const label = (name) => `<span class="name">${esc(name)}</span>`;
     let items;
-    if (CHOICES[c]) items = CHOICES[c].map(([id, name]) => opt(id, name, iconOf(c, id) + label(name)));
+    if (CHOICES[c]) {
+      const ink = c === 'opacity' ? { style: `--c:${s.ink}` } : {};
+      items = CHOICES[c].map(([id, name]) => opt(id, name, iconOf(c, id) + label(name), ink));
+    }
     else if (c === 'paper') {
       items = s.papers.map((p) =>
         opt(p.id, named(c, p.id, s), label(named(c, p.id, s)), { class: 'key s swatch', style: `--c:${p.colour}` }),
@@ -168,6 +212,6 @@ export class Values {
 
   set(c, value) {
     this.column.close();
-    this.send({ do: 'style', [FIELD[c]]: value });
+    this.send({ do: 'style', [FIELD[c]]: c === 'opacity' ? Number(value) : value });
   }
 }

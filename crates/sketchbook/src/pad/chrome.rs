@@ -165,6 +165,8 @@ pub struct Chrome {
     pub px_per_mm: f64,
     /// The size wheel of the tool in hand, if it reads a size.
     pub wheel: Option<WheelView>,
+    /// Where the value keys were brought, screen px `[x, y]`: a secondary click or a two-finger tap (C7).
+    pub values_at: Option<[f64; 2]>,
     /// Paper stocks, sizes and the standard scales on offer.
     pub stocks: Vec<StockView>,
     pub formats: Vec<&'static str>,
@@ -273,6 +275,7 @@ impl ToJson for Chrome {
             .field("bar", &self.bar)
             .field("px_per_mm", &self.px_per_mm)
             .field("wheel", &self.wheel)
+            .field("values_at", &self.values_at)
             .field("stocks", &self.stocks)
             .field("formats", &self.formats)
             .field("stops", &self.stops)
@@ -354,10 +357,10 @@ impl ToJson for Notice {
 }
 
 impl Pad {
-    /// The style controls the tool in hand reads; a selection brings the colour, which recolours it.
-    fn controls(&self) -> &'static [Control] {
+    /// The style controls the tool in hand reads; a selection brings opacity and colour, which restyle it.
+    pub(super) fn controls(&self) -> &'static [Control] {
         match self.entry.kind.controls() {
-            [] if self.status.selected > 0 => &[Control::Colour],
+            [] if self.status.selected > 0 => &[Control::Opacity, Control::Colour],
             controls => controls,
         }
     }
@@ -423,6 +426,7 @@ impl Pad {
             bar: self.bar(),
             px_per_mm: self.px_per_mm,
             wheel: self.wheel_view(),
+            values_at: self.values_at.map(|p| [p.x, p.y]),
             stocks,
             formats: FORMATS.iter().map(|f| f.name).collect(),
             stops: &STOPS,

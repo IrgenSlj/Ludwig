@@ -16,6 +16,7 @@ mod desk;
 mod display;
 mod envelope;
 mod life;
+mod near;
 mod paper;
 mod prefs;
 mod sheets;
@@ -125,6 +126,10 @@ pub struct Pad {
     notice: Option<Notice>,
     /// Why the last press, and the contact and tap series it began, are kept from the tool.
     barred: Option<String>,
+    /// Where the value keys were brought, screen px (C7, `near.rs`).
+    values_at: Option<Point2>,
+    /// The last press sent them home: it and its tap series are kept from the tool.
+    homing: bool,
     /// The tool's status as the chrome last showed it.
     status: Status,
     changed: Effects,
@@ -163,6 +168,8 @@ impl Pad {
             gestures: Vec::new(),
             notice: None,
             barred: None,
+            values_at: None,
+            homing: false,
             status: Status::default(),
             changed: Effects::default(),
         };
@@ -242,7 +249,8 @@ impl Pad {
         if self.desk_input(input) {
             return self.finish_call();
         }
-        self.recognizer.latching = self.tool.latching();
+        // A press that sends the values home, and its series, never latches the pen.
+        self.recognizer.latching = self.tool.latching() && self.values_at.is_none() && !self.homing;
         let was_latched = self.recognizer.latched();
         let mut gestures = std::mem::take(&mut self.gestures);
         self.recognizer.feed(input, &mut gestures);
@@ -296,8 +304,12 @@ impl Pad {
     fn dispatch(&mut self, gestures: &mut Vec<Gesture>) {
         let mut events = Vec::new();
         for g in gestures.drain(..) {
-            if let Gesture::View(m) = g {
-                self.move_view(m);
+            match g {
+                Gesture::View(m) => self.move_view(m),
+                Gesture::Values { at } => self.values_here(at),
+                _ => {}
+            }
+            if matches!(g, Gesture::View(_) | Gesture::Values { .. }) {
                 continue;
             }
             let Some(ev) = self.event_of(g) else { continue };
@@ -305,13 +317,13 @@ impl Pad {
             for ev in events.drain(..) {
                 // A contact, and the tap series it opens, is let through or kept off whole, as its press began.
                 // Hover passes: a tool latches only through a press it was given.
-                if let Event::Begin { p, .. } = ev {
-                    self.barred = self.barred_at(p.at);
+                if let Event::Begin { p, count, .. } = ev {
+                    self.barred = if self.homing(count) { None } else { self.barred_at(p.at) };
                     if let Some(why) = self.barred.clone() {
                         self.refuse(why);
                     }
                 }
-                let kept_off = self.barred.is_some() && !matches!(ev, Event::Hover { .. });
+                let kept_off = (self.barred.is_some() || self.homing) && !matches!(ev, Event::Hover { .. });
                 if !kept_off && self.blocked().is_none() {
                     let out = self.run(Some(&ev));
                     self.apply(out);
@@ -355,7 +367,7 @@ impl Pad {
             }
             Gesture::Settled { count, at } => Event::Settled { count, at: self.view.to_sheet(at) },
             Gesture::Hover { p } => Event::Hover { p: point(p, anchor, &self.aids, &self.view) },
-            Gesture::View(_) => return None,
+            Gesture::View(_) | Gesture::Values { .. } => return None,
         })
     }
 

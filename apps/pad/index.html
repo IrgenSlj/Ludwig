@@ -23,7 +23,10 @@ button{font:inherit;color:inherit}
    them when a host opened the pad. */
 #rail{position:fixed;left:12px;top:12px;bottom:calc(12px + 4*(var(--s) + var(--gap)));display:flex;flex-flow:column wrap;align-content:flex-start;align-items:center;gap:var(--gap) 12px;z-index:2;pointer-events:none}
 #rail>*,#rail>*>*{pointer-events:auto}
-#tools,#values{display:contents}
+#tools{display:contents}
+/* The value keys are one block: on a short window they move to the next column together, never one alone. */
+#values{display:flex;flex-direction:column;align-items:center;gap:var(--gap)}
+#rail>#values{pointer-events:none}
 #rail .gap{flex:none;height:3px;pointer-events:none}
 #foot{position:fixed;left:12px;bottom:12px;width:var(--m);display:flex;flex-direction:column;align-items:center;gap:var(--gap);z-index:2}
 /* Keys at rest (rest.js): a group fades slowly out of sight and out of reach, and comes back quickly. */
@@ -62,6 +65,11 @@ body.rest-file #rail>.key.mark,body.rest-tools #tools>*,body.rest-values #values
 .key.any b{font:500 20px/1 system-ui;color:var(--graphite)}
 .key.any input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border-radius:50%}
 .key .read{font:600 11px/1 ui-rounded,system-ui,sans-serif;letter-spacing:-.01em;color:var(--graphite);pointer-events:none}
+/* The opacity key: a dab of the ink at that opacity over a light check, its percent on top. */
+.key .dab{position:absolute;inset:calc(var(--rim) + 6px);border-radius:50%;pointer-events:none;background:var(--c,var(--ink))}
+.key .dab+.read{position:relative;padding:1px 3px;border-radius:4px;background:#FDFCF8D0}
+/* The values at the pointer (C7): the value keys float beside it, out of the rail, until they are sent back. */
+#values.near{position:fixed;z-index:3}
 .key.latched{animation:latched 1.6s ease-in-out infinite}
 /* An instrument out on the desk: a small lit jewel on its group's key. */
 .key.out::after{content:"";position:absolute;right:3%;top:3%;width:18%;height:18%;border-radius:50%;pointer-events:none;

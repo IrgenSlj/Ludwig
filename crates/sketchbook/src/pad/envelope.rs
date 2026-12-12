@@ -83,6 +83,7 @@ impl FromJson for Command {
                 size: f.opt("size")?,
                 dash: f.opt("dash")?,
                 colour: f.opt("colour")?,
+                opacity: f.opt("opacity")?,
                 pattern: f.opt("pattern")?,
                 sticky: f.opt("sticky")?,
                 radius: f.opt("radius")?,
@@ -160,6 +161,7 @@ mod tests {
                 size: None,
                 dash: None,
                 colour: Some(Tint::Medium),
+                opacity: None,
                 pattern: None,
                 sticky: None,
                 radius: None

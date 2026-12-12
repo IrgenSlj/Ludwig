@@ -17,7 +17,13 @@ static INSTANTS: [(&CommandSpec, Run); 10] = [
     (&s::UNDO, Some(|p| p.undo(true))),
     (&s::REDO, Some(|p| p.undo(false))),
     (&s::ZOOM_FIT, Some(Pad::go_home)),
-    (&s::FULL_SCREEN, Some(|p| p.full = !p.full)),
+    (
+        &s::FULL_SCREEN,
+        Some(|p| {
+            p.full = !p.full;
+            p.values_home();
+        }),
+    ),
     (&s::ZOOM_IN, Some(|p| p.step(true))),
     (&s::ZOOM_OUT, Some(|p| p.step(false))),
     (&s::DELETE, Some(|p| p.act(&Act::Delete))),
@@ -104,6 +110,9 @@ impl Pad {
     /// put down and the pad rests in select.
     pub(super) fn esc(&mut self) {
         self.changed.chrome = true;
+        if self.values_home() {
+            return;
+        }
         if self.full && !self.tool.busy() {
             self.full = false;
             return;
@@ -131,6 +140,7 @@ impl Pad {
                     if let Some((e, tool)) = e.and_then(|e| Some((e, e.make()?))) {
                         // What the tool going down drew goes with it (edit paper's handles after Esc).
                         self.apply(crate::tool::Outcome::clear());
+                        self.values_home();
                         self.entry = e;
                         self.tool = tool;
                     }

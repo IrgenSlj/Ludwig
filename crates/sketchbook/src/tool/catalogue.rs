@@ -84,9 +84,19 @@ pub enum Control {
     Paper,
     /// The circle eraser's size.
     Radius,
+    /// How see-through the marks are (C6).
+    Opacity,
 }
 
-names!(Control { Size: "size", Dash: "dash", Colour: "colour", Pattern: "pattern", Paper: "paper", Radius: "radius" });
+names!(Control {
+    Size: "size",
+    Dash: "dash",
+    Colour: "colour",
+    Pattern: "pattern",
+    Paper: "paper",
+    Radius: "radius",
+    Opacity: "opacity",
+});
 
 /// Which state machine an entry runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -114,8 +124,10 @@ impl Kind {
             Kind::Select | Kind::Hand | Kind::Measure | Kind::Paper | Kind::Desk(_) => &[],
             Kind::Erase(Erase::Circle) => &[Control::Radius],
             Kind::Erase(_) => &[],
-            Kind::Freehand | Kind::Polyline | Kind::Compass => &[Control::Size, Control::Dash, Control::Colour],
-            Kind::Hatch => &[Control::Pattern, Control::Size, Control::Colour],
+            Kind::Freehand | Kind::Polyline | Kind::Compass => {
+                &[Control::Size, Control::Opacity, Control::Dash, Control::Colour]
+            }
+            Kind::Hatch => &[Control::Pattern, Control::Size, Control::Opacity, Control::Colour],
             Kind::Text => &[Control::Size, Control::Colour],
             Kind::Sticky => &[Control::Paper, Control::Size, Control::Colour],
         }

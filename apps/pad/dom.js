@@ -26,7 +26,9 @@ export function onPressOutside(inside, close) {
 /** The right edge of the rail's and the foot's keys, in px; the rail may wrap into a second column on a short window. */
 export function railEdge() {
   let right = 0;
-  for (const k of document.querySelectorAll('#rail .key, #foot .key')) right = Math.max(right, k.getBoundingClientRect().right);
+  for (const k of document.querySelectorAll('#rail .key, #foot .key')) {
+    if (!k.closest('#values.near')) right = Math.max(right, k.getBoundingClientRect().right); // not the keys afloat
+  }
   return right;
 }
 

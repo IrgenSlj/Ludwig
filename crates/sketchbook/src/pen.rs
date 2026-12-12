@@ -161,6 +161,48 @@ impl FromJson for Size {
     }
 }
 
+/// How see-through a mark is, in percent of its medium's own opacity: 10 to 100 (C6). Strokes overlap darker, as
+/// translucent ink does; one stroke covers its paper once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Opacity(u8);
+
+impl Default for Opacity {
+    fn default() -> Self {
+        Self::FULL
+    }
+}
+
+impl Opacity {
+    pub const FULL: Opacity = Opacity(100);
+
+    /// From a fraction, to the nearest percent: `None` outside 0.1 to 1.
+    pub fn new(fraction: f64) -> Option<Opacity> {
+        let percent = fraction * 100.0 + 0.5;
+        (10.0..101.0).contains(&percent).then_some(Opacity(percent as u8))
+    }
+
+    pub fn fraction(self) -> f64 {
+        f64::from(self.0) / 100.0
+    }
+
+    /// A medium's alpha (0–255) at this opacity.
+    pub fn of(self, alpha: u8) -> u8 {
+        ((u32::from(alpha) * u32::from(self.0) + 50) / 100) as u8
+    }
+}
+
+impl ToJson for Opacity {
+    fn write(&self, out: &mut Out) {
+        out.float(self.fraction());
+    }
+}
+
+impl FromJson for Opacity {
+    fn read(v: &Value) -> Result<Self, Error> {
+        Opacity::new(f64::read(v)?).ok_or_else(|| Error::new("an opacity is from 0.1 to 1"))
+    }
+}
+
 /// How a line is broken. Lengths follow the line's width, so a dash looks the same at any size.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Dash {
@@ -222,6 +264,7 @@ pub struct Pen {
     pub size: Size,
     pub dash: Dash,
     pub colour: Option<Colour>,
+    pub opacity: Opacity,
 }
 
 impl ToJson for Pen {
@@ -230,7 +273,8 @@ impl ToJson for Pen {
             .field("medium", &self.medium)
             .field("size", &self.size)
             .field("dash", &self.dash)
-            .field("colour", &self.colour);
+            .field("colour", &self.colour)
+            .field_if(self.opacity != Opacity::FULL, "opacity", &self.opacity);
     }
 }
 
@@ -238,7 +282,13 @@ impl FromJson for Pen {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = json::Fields::of(v)?;
         let (medium, colour) = f.req::<StoredMedium>("medium")?.with(f.opt("colour")?);
-        Ok(Self { medium, size: f.req("size")?, dash: f.or("dash", Dash::Solid)?, colour })
+        Ok(Self {
+            medium,
+            size: f.req("size")?,
+            dash: f.or("dash", Dash::Solid)?,
+            colour,
+            opacity: f.or("opacity", Opacity::FULL)?,
+        })
     }
 }
 
@@ -293,5 +343,19 @@ mod tests {
             r#"{"medium":"technical_pen","size":0.55,"dash":"solid","colour":null}"#
         );
         assert!(json::from_str::<Pen>(r#"{"medium":"crayon","size":"fine"}"#).is_err());
+    }
+
+    #[test]
+    fn opacity_is_a_percent_written_only_when_not_full() {
+        assert_eq!(Opacity::new(0.6), Some(Opacity(60)));
+        assert_eq!(Opacity::new(0.096), Some(Opacity(10)), "to the nearest percent");
+        assert_eq!((Opacity::new(0.09), Opacity::new(1.01), Opacity::new(f64::NAN)), (None, None, None));
+        assert_eq!((Opacity(40).of(0xff), Opacity(40).of(0xe6), Opacity::FULL.of(0x59)), (102, 92, 0x59));
+        let pen = Pen { opacity: Opacity(40), ..Pen::default() };
+        let text = json::to_string(&pen);
+        assert!(text.ends_with(r#","opacity":0.4}"#), "{text}");
+        assert_eq!(json::from_str::<Pen>(&text), Ok(pen));
+        assert!(!json::to_string(&Pen::default()).contains("opacity"));
+        assert!(json::from_str::<Pen>(r#"{"medium":"pen","size":1,"opacity":0}"#).is_err());
     }
 }

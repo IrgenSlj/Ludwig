@@ -161,6 +161,17 @@ impl Select {
         }
         edits
     }
+
+    /// The selection restyled by `f`, one edit per item it changes.
+    fn restyle(&mut self, cx: &mut Cx, f: &dyn Fn(Pen) -> Pen) -> Outcome {
+        let Some(sheet) = cx.book.sheet(cx.sheet) else { return Outcome::default() };
+        let edits = sheet
+            .live()
+            .filter(|i| f(i.pen()) != i.pen() && self.selected.iter().any(|s| s.0 == i.meta.id))
+            .map(|i| Edit::Restyle { sheet: cx.sheet.clone(), id: ItemId(i.meta.id.clone()), pen: f(i.pen()) })
+            .collect();
+        Outcome { edits, ..self.show(cx) }
+    }
 }
 
 impl Tool for Select {
@@ -278,19 +289,8 @@ impl Tool for Select {
                 self.stack = None;
                 Outcome::commit(edits)
             }
-            Act::Recolour(colour) => {
-                let Some(sheet) = cx.book.sheet(cx.sheet) else { return Outcome::default() };
-                let edits = sheet
-                    .live()
-                    .filter(|i| i.colour != *colour && self.selected.iter().any(|s| s.0 == i.meta.id))
-                    .map(|i| Edit::Restyle {
-                        sheet: cx.sheet.clone(),
-                        id: ItemId(i.meta.id.clone()),
-                        pen: Pen { colour: *colour, ..i.pen() },
-                    })
-                    .collect();
-                Outcome { edits, ..self.show(cx) }
-            }
+            Act::Recolour(colour) => self.restyle(cx, &|p| Pen { colour: *colour, ..p }),
+            Act::Fade(opacity) => self.restyle(cx, &|p| Pen { opacity: *opacity, ..p }),
             Act::Text { .. } => Outcome::default(),
         }
     }

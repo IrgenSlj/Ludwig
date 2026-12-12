@@ -134,7 +134,15 @@ pub enum Gesture {
         p: Point,
     },
     View(ViewMove),
+    /// A secondary click (two fingers on a trackpad, the right button) or two fingers tapped on glass: the
+    /// values the tool reads come to the pointer (C7). Never a contact: it draws nothing.
+    Values {
+        at: Point2,
+    },
 }
+
+/// Longest two fingers may rest on glass and still be a tap, ms.
+pub const TWO_TAP_MS: f64 = 350.0;
 
 #[derive(Clone, Copy, Debug)]
 struct Contact {
@@ -150,6 +158,8 @@ struct Contact {
 struct Pinch {
     a: (u32, Point2),
     b: (u32, Point2),
+    /// When it began and the fingers' first places, while it can still be a two-finger tap.
+    tap: Option<(f64, Point2, Point2)>,
 }
 
 /// The gesture state machine for one canvas.
@@ -169,6 +179,8 @@ pub struct Recognizer {
     touches: Vec<(u32, Point2)>,
     /// A middle-button drag: pointer id and last position.
     pan: Option<(u32, Point2)>,
+    /// A secondary press: its moves and release are ignored.
+    aside: Option<u32>,
     /// A press consumed by lifting the pen or ending a pinch; its moves and release are ignored.
     swallowed: Option<u32>,
     last_press: Point2,
@@ -238,6 +250,11 @@ impl Recognizer {
             self.pan = Some((e.id, e.at));
             return;
         }
+        if e.button == Button::Secondary {
+            self.aside = Some(e.id);
+            out.push(Gesture::Values { at: e.at });
+            return;
+        }
         if self.contact.is_some_and(|c| !c.latched) {
             return; // a second pointer while one draws
         }
@@ -278,7 +295,8 @@ impl Recognizer {
                 out.push(if moved { Gesture::End { p: c.last, tap: None } } else { Gesture::Cancel });
                 self.contact = None;
                 self.latch.down = false;
-                self.pinch = Some(Pinch { a: (c.id, c.last.at), b: (e.id, e.at) });
+                let a = (c.id, c.last.at);
+                self.pinch = Some(Pinch { a, b: (e.id, e.at), tap: Some((e.t_ms, a.1, e.at)) });
                 true
             }
             _ if self.pinch.is_some() => {
@@ -287,7 +305,7 @@ impl Recognizer {
             }
             _ => match self.touches.pop() {
                 Some(first) => {
-                    self.pinch = Some(Pinch { a: first, b: (e.id, e.at) });
+                    self.pinch = Some(Pinch { a: first, b: (e.id, e.at), tap: Some((e.t_ms, first.1, e.at)) });
                     true
                 }
                 None => false,
@@ -306,6 +324,10 @@ impl Recognizer {
                 return;
             }
             let (a1, b1) = (pinch.a.1, pinch.b.1);
+            let slop = TapRules::of(Pointer::Touch).slop_px;
+            if pinch.tap.is_some_and(|(_, a, b)| a1.distance(a) > slop || b1.distance(b) > slop) {
+                pinch.tap = None;
+            }
             let (d0, d1) = (a0.distance(b0), a1.distance(b1));
             let (m0, m1) = (a0.lerp(b0, 0.5), a1.lerp(b1, 0.5));
             if d0 > 1.0 && d1 > 1.0 {
@@ -321,7 +343,7 @@ impl Recognizer {
             *last = e.at;
             return;
         }
-        if self.swallowed == Some(e.id) {
+        if self.swallowed == Some(e.id) || self.aside == Some(e.id) {
             return;
         }
         let p = Point::of(e);
@@ -343,8 +365,18 @@ impl Recognizer {
         if let Some(pinch) = self.pinch {
             if pinch.a.0 == e.id || pinch.b.0 == e.id {
                 let other = if pinch.a.0 == e.id { pinch.b.0 } else { pinch.a.0 };
-                self.pinch =
-                    self.touches.pop().map(|t| Pinch { a: t, b: if pinch.a.0 == e.id { pinch.b } else { pinch.a } });
+                // Two fingers that lifted soon and never moved were a tap, unless a third is still down.
+                if !cancelled
+                    && self.touches.is_empty()
+                    && pinch.tap.is_some_and(|(t0, _, _)| e.t_ms - t0 <= TWO_TAP_MS)
+                {
+                    out.push(Gesture::Values { at: pinch.a.1.lerp(pinch.b.1, 0.5) });
+                }
+                self.pinch = self.touches.pop().map(|t| Pinch {
+                    a: t,
+                    b: if pinch.a.0 == e.id { pinch.b } else { pinch.a },
+                    tap: None,
+                });
                 if self.pinch.is_none() {
                     self.swallowed = Some(other);
                 }
@@ -356,6 +388,10 @@ impl Recognizer {
         self.touches.retain(|t| t.0 != e.id);
         if self.pan.is_some_and(|(id, _)| id == e.id) {
             self.pan = None;
+            return;
+        }
+        if self.aside == Some(e.id) {
+            self.aside = None;
             return;
         }
         if self.swallowed == Some(e.id) {

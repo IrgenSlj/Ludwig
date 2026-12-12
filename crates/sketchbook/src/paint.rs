@@ -44,10 +44,10 @@ pub fn sticky(s: Sticky) -> Colour {
 /// What a selection is outlined in.
 pub const SELECT: Rgba = Rgba(0x3266_c4ff);
 
-/// What a pen draws in: its colour if it has one, else its medium's; always with the medium's opacity.
+/// What a pen draws in: its colour if it has one, else its medium's; the medium's opacity at the pen's.
 pub fn colour(pen: Pen) -> Rgba {
     let m = media::of(pen.medium);
-    Rgba((pen.colour.unwrap_or(m.ink).0 & 0xff_ffff) << 8 | m.alpha as u32)
+    Rgba((pen.colour.unwrap_or(m.ink).0 & 0xff_ffff) << 8 | u32::from(pen.opacity.of(m.alpha)))
 }
 
 /// The tint under a hatch, so a fill reads as a region before its lines do.

@@ -40,7 +40,7 @@ use crate::instrument::{Scope, Shown};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Book, Guide, ItemId, Sheet, SheetId, Sticky};
 use crate::paint::Part;
-use crate::pen::{Colour, Pen, Size};
+use crate::pen::{Colour, Opacity, Pen, Size};
 use crate::{Point2, Vec2};
 
 /// A contact as a tool sees it: the recognizer's gestures with points in sheet units.
@@ -83,6 +83,8 @@ pub enum Act {
     Text { text: String, width: Option<f64> },
     /// A colour picked: the selection takes it, as one edit (`None`: each item's medium's own).
     Recolour(Option<Colour>),
+    /// An opacity picked: the selection takes it, as one edit.
+    Fade(Opacity),
 }
 
 /// A note open for typing, for the client's text field.

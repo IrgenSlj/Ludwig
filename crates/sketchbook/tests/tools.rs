@@ -154,9 +154,9 @@ fn the_pen_carries_dash_and_colour_into_new_marks() {
 fn the_chrome_shows_only_the_controls_the_tool_reads() {
     let mut r = Rig::new();
     let names = |r: &Rig| json::to_string(r.pad.chrome().controls);
-    assert_eq!(names(&r), r#"["size","dash","colour"]"#);
+    assert_eq!(names(&r), r#"["size","opacity","dash","colour"]"#);
     r.cmd(r#"{"do":"pick","tool":"hatch"}"#);
-    assert_eq!(names(&r), r#"["pattern","size","colour"]"#);
+    assert_eq!(names(&r), r#"["pattern","size","opacity","colour"]"#);
     r.cmd(r#"{"do":"pick","tool":"pan"}"#);
     assert_eq!(names(&r), "[]");
     assert!(r.pad.chrome().palette.iter().all(|s| s.colour.len() == 7 && s.colour.starts_with('#')));

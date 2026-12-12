@@ -99,6 +99,17 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ## Accepted
 
+### Opacity is a pen value; flow waits for the strip painter; the value keys come to the pointer (C6, C7, 2026-12-12)
+
+A mark's opacity is `pen::Opacity`, a percent from 10 to 100, written only when not full; the painter takes the
+medium's alpha at that share. Flow (passes that build up) cannot differ from opacity while a stroke is one filled
+outline that covers each pixel once, so it comes with the S6 WebGL2 strip painter. A secondary press (two-finger
+click, right button) or a two-finger tap on glass (≤ 350 ms, within the touch slop) is `Gesture::Values`: the tool's
+value keys float beside that point (`chrome.values_at`) until a press on the sheet, Esc (first), another tool or full
+screen sends them back. That press and its tap series draw nothing and never put the pen down. A secondary press drew
+like a primary one before; no requested gesture used it. On a short window the value keys wrap as one block.
+
+
 ### A sheet has an opacity; the paper is edited by hand on the sheet; pop-ups are one template (F12, F13, L18, 2026-12-12)
 
 - **Status:** accepted (owner, R7: "an opacity slider in the layers window", "a button EDIT that opens up the sheet

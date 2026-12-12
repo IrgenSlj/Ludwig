@@ -46,7 +46,7 @@ fn pressed(r: &Rig) -> Vec<&'static str> {
 #[test]
 fn a_tool_put_down_rests_in_select_and_the_rail_shows_no_values() {
     let mut r = Rig::new();
-    assert_eq!((pressed(&r), r.pad.chrome().controls.len()), (vec!["pencil"], 3));
+    assert_eq!((pressed(&r), r.pad.chrome().controls.len()), (vec!["pencil"], 4));
     r.cmd(r#"{"do":"pick","tool":"draw"}"#);
     assert_eq!(turn(&r).0, "select", "the pressed key tapped again puts the pencil down");
     let c = r.pad.chrome();
@@ -67,7 +67,7 @@ fn a_tool_put_down_rests_in_select_and_the_rail_shows_no_values() {
 }
 
 #[test]
-fn a_selection_brings_the_colour_and_a_pick_recolours_it_as_one_edit() {
+fn a_selection_brings_opacity_and_colour_and_a_pick_restyles_it_as_one_edit() {
     let mut r = Rig::new();
     r.drag((100.0, 100.0), (200.0, 100.0));
     r.drag((100.0, 200.0), (200.0, 200.0));
@@ -78,15 +78,24 @@ fn a_selection_brings_the_colour_and_a_pick_recolours_it_as_one_edit() {
     assert_eq!(r.items(), 2, "at rest with nothing selected, a pick changes no mark");
     r.drag((60.0, 60.0), (260.0, 260.0));
     assert_eq!(r.pad.chrome().status.selected, 2);
-    assert_eq!(r.pad.chrome().controls, [ludwig_sketchbook::tool::catalogue::Control::Colour]);
+    use ludwig_sketchbook::tool::catalogue::Control;
+    assert_eq!(r.pad.chrome().controls, [Control::Opacity, Control::Colour]);
     r.cmd(r##"{"do":"style","colour":"#2b4c8c"}"##);
     let blue = |r: &Rig| {
         let sheet = r.pad.book().sheet(r.pad.active_sheet()).unwrap();
         sheet.live().filter(|i| i.colour.map(|c| c.0) == Some(0x2b_4c8c)).count()
     };
     assert_eq!(blue(&r), 2);
+    r.cmd(r#"{"do":"style","opacity":0.4}"#);
+    let faded = |r: &Rig| {
+        let sheet = r.pad.book().sheet(r.pad.active_sheet()).unwrap();
+        sheet.live().filter(|i| i.opacity.fraction() == 0.4 && i.colour.map(|c| c.0) == Some(0x2b_4c8c)).count()
+    };
+    assert_eq!(faded(&r), 2, "the opacity keeps the colour");
     r.cmd(r#"{"do":"undo"}"#);
-    assert_eq!(blue(&r), 0, "one undo step");
+    assert_eq!((faded(&r), blue(&r)), (0, 2), "one undo step each");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(blue(&r), 0);
 }
 
 #[test]

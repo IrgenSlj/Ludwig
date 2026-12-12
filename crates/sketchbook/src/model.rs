@@ -9,7 +9,7 @@ use crate::hatch::Pattern;
 use crate::json::names;
 use crate::order::OrderKey;
 use crate::paper::Stock;
-pub use crate::pen::{Colour, Dash, Medium, Pen, Size};
+pub use crate::pen::{Colour, Dash, Medium, Opacity, Pen, Size};
 use crate::view::Home;
 use crate::{Point2, Vec2};
 
@@ -287,6 +287,8 @@ pub struct Item {
     pub dash: Dash,
     /// Replaces the medium's colour; the medium keeps its opacity.
     pub colour: Option<Colour>,
+    /// The medium's opacity is taken at this share (C6).
+    pub opacity: Opacity,
     pub place: Place,
     pub body: Body,
 }
@@ -294,7 +296,7 @@ pub struct Item {
 impl Item {
     /// How the item is drawn.
     pub fn pen(&self) -> Pen {
-        Pen { medium: self.medium, size: self.size, dash: self.dash, colour: self.colour }
+        Pen { medium: self.medium, size: self.size, dash: self.dash, colour: self.colour, opacity: self.opacity }
     }
 }
 

@@ -3,7 +3,8 @@
 // widths of it and wakes as it comes that near again. The file key rests on its own, `idle_s` after the last input
 // of any kind and only once the others rest, and is the first back on any input. A touch or a pen that lands near a
 // resting group wakes it and does not draw; focus wakes the group it lands on. Nothing rests while a column or a
-// panel is open, in full screen (every key is out of sight), under reduced motion, or at a time of 0. The times come
+// panel is open, while the values float at the pointer, in full screen (every key is out of sight), under reduced
+// motion, or at a time of 0. The times come
 // from the display settings (`ludwig_ops::display`); this file only shows and hides.
 
 const GROUPS = {
@@ -125,6 +126,7 @@ export class Rest {
       if (this.asleep.has(g) || !(this.due[g] <= now)) continue;
       const held =
         open ||
+        (g === 'values' && document.querySelector('#values.near')) ||
         (g !== 'file' && this.at && this.near(g, this.at)) ||
         (g === 'file' && OTHERS.some((o) => !this.asleep.has(o) && this.boxOf(o))) ||
         [...GROUPS[g]()].some((k) => k.contains(document.activeElement));
