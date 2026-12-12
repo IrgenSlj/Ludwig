@@ -191,15 +191,20 @@ fn groups_remember_the_last_used_entry() {
     r.cmd(r#"{"do":"pick","tool":"pan"}"#);
     r.cmd(r#"{"do":"pick","tool":"draw"}"#);
     assert_eq!(r.pad.chrome().tool, "brush");
-    r.cmd(r#"{"do":"pick","tool":"eraser"}"#);
+    r.cmd(r#"{"do":"pick","tool":"marker"}"#);
     r.cmd(r#"{"do":"pick","tool":"sketch"}"#);
     assert_eq!(r.pad.chrome().tool, "pan");
     r.cmd(r#"{"do":"pick","tool":"Draw"}"#);
     let chrome = r.pad.chrome();
-    assert_eq!(chrome.tool, "eraser");
+    assert_eq!(chrome.tool, "marker");
     let draw = chrome.groups.iter().find(|g| g.name == "Draw").unwrap();
-    assert_eq!(draw.last, "eraser");
+    assert_eq!(draw.last, "marker");
     assert_eq!(draw.entries.first().unwrap().id, "pencil", "positions never change with use");
+    // The eraser's ways are a group of their own.
+    r.cmd(r#"{"do":"pick","tool":"window_eraser"}"#);
+    r.cmd(r#"{"do":"pick","tool":"draw"}"#);
+    r.cmd(r#"{"do":"pick","tool":"erase"}"#);
+    assert_eq!(r.pad.chrome().tool, "window_eraser");
     assert!(r.pad.command(Command::Pick { tool: "laser".into() }).is_err());
 }
 

@@ -95,6 +95,8 @@ fn renamed(id: &str) -> &str {
     match id {
         "hand" => "pan",
         "polyline" => "line",
+        "red" | "ochre" => "pencil",
+        "liner" | "wash" | "tone" => "fill",
         id => id,
     }
 }

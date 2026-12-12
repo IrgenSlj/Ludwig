@@ -81,6 +81,7 @@ impl FromJson for Command {
                 colour: f.opt("colour")?,
                 pattern: f.opt("pattern")?,
                 sticky: f.opt("sticky")?,
+                radius: f.opt("radius")?,
             },
             Verb::Cycle => Command::Cycle,
             Verb::Delete => Command::Delete,
@@ -153,7 +154,8 @@ mod tests {
                 dash: None,
                 colour: Some(Tint::Medium),
                 pattern: None,
-                sticky: None
+                sticky: None,
+                radius: None
             })
         );
     }

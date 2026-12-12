@@ -27,14 +27,15 @@ const CHOICES = {
     ['solid', 'Solid'],
   ],
 };
-const TITLE = { size: 'Nib', dash: 'Line', pattern: 'Pattern', colour: 'Colour', paper: 'Note paper' };
+CHOICES.radius = CHOICES.size; // the eraser's circle is sized as a nib is
+const TITLE = { size: 'Nib', radius: 'Circle', dash: 'Line', pattern: 'Pattern', colour: 'Colour', paper: 'Note paper' };
 /** The style command's field for each control. */
-const FIELD = { size: 'size', dash: 'dash', pattern: 'pattern', colour: 'colour', paper: 'sticky' };
+const FIELD = { size: 'size', radius: 'radius', dash: 'dash', pattern: 'pattern', colour: 'colour', paper: 'sticky' };
 const OWN = 'The instrument’s own colour';
 
 function current(c, s) {
   if (c === 'size' || c === 'dash') return s.style.pen[c];
-  if (c === 'pattern') return s.style.pattern;
+  if (c === 'pattern' || c === 'radius') return s.style[c];
   if (c === 'colour') return s.style.pen.colour || 'medium';
   return s.style.sticky;
 }

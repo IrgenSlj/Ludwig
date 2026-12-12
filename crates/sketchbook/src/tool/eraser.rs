@@ -1,48 +1,190 @@
-//! The stroke eraser: whatever the pointer's path touches goes, as one undo step when the contact ends.
+//! The eraser, in three ways: whole items the pointer's path touches, what a circle swept along the path covers,
+//! or everything inside a window drawn on the paper. One gesture is one undo step.
 //!
-//! Touched items are hidden from the draft at once and deleted together at the end, so a slip can still be
-//! undone in one step. A latched eraser erases while it hovers, until the press that lifts it.
+//! What a gesture takes is hidden from the draft at once and committed together when the contact ends, so a slip
+//! can still be undone in one step. The circle and the window cut strokes and lines at their edge ([`crate::cut`]):
+//! a cut item is deleted and what is left of it added as new items with its pen and placement, painted on top.
+//! Fills and notes go whole, when the item eraser touches them or the circle or window holds them. A latched eraser
+//! erases while it hovers, until the press that lifts it.
 
 use super::{Cx, Draft, Event, Outcome, Tool};
 use crate::Point2;
+use crate::cache::Derived;
+use crate::cut::{self, Capsule, Convex, Left, Window};
 use crate::edit::Edit;
 use crate::hit::Bounds;
-use crate::model::ItemId;
+use crate::model::{Body, Item, ItemId};
+use crate::paint::{Geom, Part, Rgba};
+use ludwig_math::angle;
 
-/// How far past an item's ink the eraser reaches, screen px.
+/// How far past an item's ink the item eraser reaches, screen px.
 const REACH_PX: f64 = 4.0;
+/// The circle's diameter at size medium, screen px.
+pub const CIRCLE_PX: f64 = 24.0;
+/// The shortest piece a cut keeps, screen px.
+const CRUMB_PX: f64 = 1.5;
+/// The circle and the window as drawn: a thin grey line.
+const GUIDE: Rgba = Rgba(0x6a6e_76c0);
+const GUIDE_PX: f64 = 1.0;
 
-#[derive(Clone, Debug, Default)]
+/// A way of erasing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Erase {
+    /// Whole items the path touches.
+    Item,
+    /// What the circle covers along the path.
+    Circle,
+    /// Everything inside a window.
+    Window,
+}
+
+/// An item the gesture has taken, and what is left of it.
+#[derive(Clone, Debug)]
+struct Taken {
+    item: Item,
+    left: Vec<Body>,
+}
+
+#[derive(Clone, Debug)]
 pub struct Eraser {
+    way: Erase,
+    /// Where the contact began (the window's corner) and where it was last.
+    from: Option<Point2>,
     last: Option<Point2>,
-    hit: Vec<ItemId>,
+    taken: Vec<Taken>,
+    /// Where the pointer hovers, for the circle.
+    hover: Option<Point2>,
 }
 
 impl Eraser {
-    pub fn new() -> Self {
-        Self::default()
+    pub fn new(way: Erase) -> Self {
+        Self { way, from: None, last: None, taken: Vec::new(), hover: None }
     }
 
-    /// Adds what the move `a`–`b` touches. Returns whether anything was added.
-    fn sweep(&mut self, a: Point2, b: Point2, cx: &mut Cx) -> bool {
-        let Some(sheet) = cx.book.sheet(cx.sheet) else { return false };
+    fn radius(cx: &Cx) -> f64 {
+        0.5 * CIRCLE_PX * cx.style.radius.factor() * cx.units_per_px
+    }
+
+    fn has(&self, item: &Item) -> bool {
+        self.taken.iter().any(|t| t.item.meta.id == item.meta.id)
+    }
+
+    /// The item eraser: adds the items the move `a`–`b` touches.
+    fn touch(&mut self, a: Point2, b: Point2, cx: &mut Cx) {
+        let Some(sheet) = cx.book.sheet(cx.sheet) else { return };
         let tol = REACH_PX * cx.units_per_px;
-        let Some(reach) = Bounds::of([a, b]).map(|r| r.grow(tol)) else { return false };
-        let before = self.hit.len();
+        let Some(reach) = Bounds::of([a, b]).map(|r| r.grow(tol)) else { return };
         for item in sheet.live() {
-            if self.hit.iter().any(|h| h.0 == item.meta.id) {
+            if self.has(item) {
                 continue;
             }
             let d = cx.cache.get(cx.sheet, item);
             if d.bounds.is_some_and(|bx| bx.overlaps(&reach)) && d.shape.erased_by(a, b, tol) {
-                self.hit.push(ItemId(item.meta.id.clone()));
+                self.taken.push(Taken { item: item.clone(), left: Vec::new() });
             }
         }
-        self.hit.len() != before
     }
 
-    fn draft(&self) -> Outcome {
-        Outcome::draft(Draft { parts: Vec::new(), hidden: self.hit.clone() })
+    /// The circle and the window: cuts what the region reaches, the pieces of items already cut included.
+    fn cut(&mut self, region: &dyn Convex, cx: &mut Cx) {
+        let Some(sheet) = cx.book.sheet(cx.sheet) else { return };
+        let crumb = CRUMB_PX * cx.units_per_px;
+        let reach = region.bounds();
+        for t in &mut self.taken {
+            let mut left = Vec::new();
+            for body in t.left.drain(..) {
+                let piece = Item { body, ..t.item.clone() };
+                match cut::cut(&piece, region, crumb) {
+                    Left::Whole => left.push(piece.body),
+                    Left::Pieces(p) => left.extend(p),
+                }
+            }
+            t.left = left;
+        }
+        for item in sheet.live() {
+            if self.has(item) {
+                continue;
+            }
+            let Some(bx) = cx.cache.get(cx.sheet, item).bounds else { continue };
+            if !bx.overlaps(&reach) {
+                continue;
+            }
+            match cut::cut(item, region, crumb) {
+                Left::Pieces(left) => self.taken.push(Taken { item: item.clone(), left }),
+                Left::Whole if cut::holds(region, &bx) => {
+                    self.taken.push(Taken { item: item.clone(), left: Vec::new() })
+                }
+                Left::Whole => {}
+            }
+        }
+    }
+
+    /// The circle and the item eraser along the move `a`–`b`; the window erases what it frames as it stands.
+    fn sweep(&mut self, a: Point2, b: Point2, cx: &mut Cx) {
+        match self.way {
+            Erase::Item => self.touch(a, b, cx),
+            Erase::Circle => self.cut(&Capsule { a, b, r: Self::radius(cx) }, cx),
+            Erase::Window => {
+                self.taken.clear();
+                if let Some(w) = self.window() {
+                    self.cut(&w, cx);
+                }
+            }
+        }
+    }
+
+    fn window(&self) -> Option<Window> {
+        Some(Window(Bounds::of([self.from?, self.last?])?))
+    }
+
+    fn draft(&self, cx: &Cx) -> Draft {
+        let mut parts: Vec<Part> = self
+            .taken
+            .iter()
+            .flat_map(|t| t.left.iter().map(|b| Item { body: b.clone(), ..t.item.clone() }))
+            .flat_map(|piece| Derived::of(&piece).parts)
+            .collect();
+        let width = GUIDE_PX * cx.units_per_px;
+        let ring = |pts: Vec<Point2>| {
+            let segs = pts.iter().zip(pts.iter().cycle().skip(1)).map(|(&a, &b)| [a, b]).collect();
+            Part { geom: Geom::Lines { segs, width }, colour: GUIDE }
+        };
+        match (self.way, self.window()) {
+            (Erase::Circle, _) => {
+                if let Some(c) = self.last.or(self.hover) {
+                    let r = Self::radius(cx);
+                    parts.push(ring(angle::circle(1).into_iter().map(|d| c + d * r).collect()));
+                }
+            }
+            (Erase::Window, Some(Window(b))) => {
+                parts.push(ring(vec![b.min, Point2::new(b.max.x, b.min.y), b.max, Point2::new(b.min.x, b.max.y)]));
+            }
+            _ => {}
+        }
+        let hidden = self.taken.iter().map(|t| ItemId(t.item.meta.id.clone())).collect();
+        Draft { parts, hidden }
+    }
+
+    fn commit(&mut self, cx: &mut Cx) -> Outcome {
+        let mut edits = Vec::new();
+        for t in self.taken.drain(..) {
+            edits.push(Edit::Delete { sheet: cx.sheet.clone(), id: ItemId(t.item.meta.id.clone()) });
+            for body in t.left {
+                let id = cx.ids.item(cx.book.sheet(cx.sheet));
+                edits.push(Edit::Add { sheet: cx.sheet.clone(), id: id.clone(), pen: t.item.pen(), body });
+                edits.push(Edit::Place { sheet: cx.sheet.clone(), id, place: t.item.place });
+            }
+        }
+        self.from = None;
+        self.last = None;
+        Outcome { edits, draft: Some(self.draft(cx)), shift: None }
+    }
+
+    fn reset(&mut self, cx: Option<&Cx>) -> Outcome {
+        self.from = None;
+        self.last = None;
+        self.taken.clear();
+        cx.map_or_else(Outcome::clear, |cx| Outcome::draft(self.draft(cx)))
     }
 }
 
@@ -50,38 +192,43 @@ impl Tool for Eraser {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
         match *ev {
             Event::Begin { p, .. } => {
-                self.hit.clear();
+                self.taken.clear();
+                self.from = Some(p.at);
                 self.last = Some(p.at);
                 self.sweep(p.at, p.at, cx);
-                self.draft()
+                Outcome::draft(self.draft(cx))
             }
             Event::Move { p } => {
                 let Some(a) = self.last.replace(p.at) else { return Outcome::default() };
-                if self.sweep(a, p.at, cx) { self.draft() } else { Outcome::default() }
+                self.sweep(a, p.at, cx);
+                Outcome::draft(self.draft(cx))
             }
             Event::End { p, .. } => {
-                if let Some(a) = self.last.take() {
+                if let Some(a) = self.last.replace(p.at) {
                     self.sweep(a, p.at, cx);
                 }
-                let edits = self.hit.drain(..).map(|id| Edit::Delete { sheet: cx.sheet.clone(), id }).collect();
-                Outcome::commit(edits)
+                self.hover = Some(p.at);
+                self.commit(cx)
             }
-            Event::Cancel => {
-                self.last = None;
-                self.hit.clear();
-                Outcome::clear()
+            Event::Hover { p } if self.way == Erase::Circle => {
+                self.hover = Some(p.at);
+                Outcome::draft(self.draft(cx))
             }
+            Event::Cancel => self.reset(Some(cx)),
             Event::Settled { .. } | Event::Hover { .. } => Outcome::default(),
         }
     }
 
     fn abort(&mut self) -> Outcome {
-        self.last = None;
-        self.hit.clear();
-        Outcome::clear()
+        self.reset(None)
     }
 
     fn busy(&self) -> bool {
         self.last.is_some()
+    }
+
+    /// The window is drawn by dragging; a double tap does not latch it.
+    fn latching(&self) -> bool {
+        self.way != Erase::Window
     }
 }

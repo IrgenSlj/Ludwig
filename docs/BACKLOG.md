@@ -131,7 +131,7 @@ traces from the S8 devices.
 | B15 | While a tool runs, its own keys (white circles) sit right under its group key and the other keys step aside; they come back when the command ends or the group key is pressed | The rail lays out from the session's state: the running tool's controls under its group key | R1 | planned |
 | B16 | Keys rest out of sight when no pointer has come near for some seconds and come back smoothly on approach | Rest after idle, wake by proximity, focus or touch near the rail; no fade under reduced motion | R1 | planned |
 | B17 | Straight lines key is not needed beside the rule | Removed; Shift draws on the quick rule as before | R1 | done (W1) |
-| B18 | The eraser gets its own group key with its ways of erasing: the whole item (as now), what the cursor circle covers (its radius set like a stroke's size), and a window drawn on the paper that takes everything inside | Group `erase` with three entries on the one erase command; the circle and the window cut strokes and lines at their edge, a cut item splitting into pieces, one edit per gesture | R1 | planned |
+| B18 | The eraser gets its own group key with its ways of erasing: the whole item (as now), what the cursor circle covers (its radius set like a stroke's size), and a window drawn on the paper that takes everything inside | Group `erase` with three entries on the one erase command; the circle and the window cut strokes and lines at their edge, a cut item splitting into pieces, one edit per gesture | R1 | done: `tool/eraser.rs`, `cut.rs`; the radius sits on the three sizes until C3 |
 
 ### C. Context bar
 | Id | Request | How | Stage | State |
@@ -158,7 +158,7 @@ traces from the S8 devices.
 | E1 | Pencil, pen, ink pen, brush, eraser; add chalk, pastel, watercolour (plus colour pencil, marker) | Media as data curves (width, opacity, grain by pressure and speed) | S6 | partly built in prototypes |
 | E2 | Media must be controlled and satisfying to use | Rust centreline shaped in time (S6.1), a shader per medium, grain anchored to the paper (lab `sketch-media`, renderer probe) | S6 | S6.1 done; renderer decided |
 | E3 | Paper tape tool, for realism; in the Notes group, yellowish | Tape strip item, torn ends, holds a sheet corner | S6.6 | planned |
-| E4 | One pencil key for every colour | Colour pencil folds into the pencil; the colour key picks graphite or a colour; old books read the colour pencil as a coloured pencil | R1 | planned |
+| E4 | One pencil key for every colour | Colour pencil folds into the pencil; the colour key picks graphite or a colour; old books read the colour pencil as a coloured pencil | R1 | done: red and ochre fold in too; the colour stays when the medium changes |
 | E5 | Watercolour: the colour wets the paper and spreads like spilled ink | Our own bleed, derived per item and repeatable: a wet edge that darkens, granulation in the paper's tooth (lab `sketch-media`) | S6.7 | research first |
 
 ### F. Paper, layers, notes
@@ -188,9 +188,9 @@ traces from the S8 devices.
 | H2 | Metric/EU standards first; the common hatch text format | `crates/material` M1 (aabe8bc) | — | done |
 | H3 | Fill applied at the wrong depth among overlapping regions | Tab steps through the nested regions under the pointer before filling, holes kept (`tool/filler.rs`) | S3 | done |
 | H4 | The hatch tool should be more useful and inspiring | Period tools in the Fill group (section liner, wash, screen tone); a tap fills the smallest closed region around it, holes kept; a drag lays a lasso | S2 | done; live preview on the region in S3 |
-| H5 | Three fill keys are unclear | One fill key; the pattern (lines, solid, dots, the catalogue's hatches) is a value, like the pencil's colour | R1 | planned |
+| H5 | Three fill keys are unclear | One fill key; the pattern (lines, solid, dots, the catalogue's hatches) is a value, like the pencil's colour | R1 | done |
 | H6 | Match properties | A tool: a tap on an item takes its style, then taps on others give it to them, one edit each | R1 | planned |
-| H7 | The hatch icon reads as a shaper: draw it as 45° parallel lines inside a thin dashed outline | Icon redrawn in `tools/icons/pad.py` | R1 | planned |
+| H7 | The hatch icon reads as a shaper: draw it as 45° parallel lines inside a thin dashed outline | Icon redrawn in `tools/icons/pad.py` | R1 | done |
 
 ### I. Diagrams and annotation
 | Id | Request | How | Stage | State |

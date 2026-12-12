@@ -49,7 +49,7 @@ const PENCIL: Spec =
 const STEADY: Spec = Spec { tilt_widens: false, ..PENCIL };
 
 /// In the order of [`Medium::ALL`].
-const TABLE: [Media; 6] = [
+const TABLE: [Media; 5] = [
     Media { medium: Medium::Pencil, spec: PENCIL, ink: Colour(0x4f_5358), alpha: 0xe6 },
     Media {
         medium: Medium::Pen,
@@ -69,7 +69,6 @@ const TABLE: [Media; 6] = [
         ink: Colour(0x18_191d),
         alpha: 0xf2,
     },
-    Media { medium: Medium::ColourPencil, spec: Spec { width: 2.8, ..PENCIL }, ink: Colour(0xa8_4a2c), alpha: 0xe6 },
     Media {
         medium: Medium::Marker,
         spec: Spec { width: 20.0, smooth_ms: 16.7, lo: 0.92, span: 0.08, ..STEADY },

@@ -98,11 +98,12 @@ fn a_tap_fills_the_smallest_closed_region_around_it_with_holes() {
     square(&mut r, 100.0, 100.0, 300.0);
     square(&mut r, 200.0, 200.0, 50.0);
     assert_eq!(live(&r).len(), 2);
-    r.cmd(r#"{"do":"pick","tool":"wash"}"#);
+    r.cmd(r#"{"do":"pick","tool":"fill"}"#);
+    r.cmd(r#"{"do":"style","pattern":"solid"}"#);
     vertex(&mut r, 150.0, 150.0);
     let items = live(&r);
     let Body::Fill(f) = &items[2].body else { panic!("a fill") };
-    assert_eq!(f.pattern, Pattern::Solid, "the wash preset");
+    assert_eq!(f.pattern, Pattern::Solid, "the pattern is a value");
     assert_eq!(f.boundary.len(), 4);
     assert_eq!(f.holes.len(), 1, "the inner square is cut out");
     // Inside the inner square the inner one is the region.
@@ -117,7 +118,7 @@ fn a_tap_fills_the_smallest_closed_region_around_it_with_holes() {
 #[test]
 fn a_drag_with_the_fill_tool_lays_a_lasso() {
     let mut r = Rig::new();
-    r.cmd(r#"{"do":"pick","tool":"liner"}"#);
+    r.cmd(r#"{"do":"pick","tool":"fill"}"#);
     r.down(100.0, 100.0);
     for (x, y) in [(300.0, 100.0), (300.0, 300.0), (100.0, 300.0)] {
         r.mv(x, y);
@@ -140,10 +141,10 @@ fn the_pen_carries_dash_and_colour_into_new_marks() {
     r.cmd(r#"{"do":"style","colour":"medium"}"#);
     assert_eq!(r.pad.style().pen.colour, None);
     assert_eq!(r.pad.chrome().ink, "#4f5358", "the pencil's own graphite");
-    // A medium preset brings its own colour back.
+    // One pencil for every colour: the colour is a value and stays when the medium changes.
     r.cmd(r##"{"do":"style","colour":"#2b4c8c"}"##);
-    r.cmd(r#"{"do":"pick","tool":"red"}"#);
-    assert_eq!(r.pad.style().pen.colour, None);
+    r.cmd(r#"{"do":"pick","tool":"pen"}"#);
+    assert_eq!(r.pad.style().pen.colour, Some(Colour(0x2b_4c8c)));
     assert_eq!(r.pad.style().pen.dash, Dash::DashDot, "the dash stays with the pen");
 }
 
@@ -152,7 +153,7 @@ fn the_chrome_shows_only_the_controls_the_tool_reads() {
     let mut r = Rig::new();
     let names = |r: &Rig| json::to_string(r.pad.chrome().controls);
     assert_eq!(names(&r), r#"["size","dash","colour"]"#);
-    r.cmd(r#"{"do":"pick","tool":"tone"}"#);
+    r.cmd(r#"{"do":"pick","tool":"fill"}"#);
     assert_eq!(names(&r), r#"["pattern","size","colour"]"#);
     r.cmd(r#"{"do":"pick","tool":"pan"}"#);
     assert_eq!(names(&r), "[]");
@@ -176,4 +177,61 @@ fn a_double_tap_latches_the_eraser_too() {
     assert!(!r.pad.chrome().latched);
     r.wait(600.0);
     assert!(live(&r).is_empty(), "erased");
+}
+
+/// The x extents of the live strokes and lines, sorted, in sheet units.
+fn spans(r: &Rig) -> Vec<(f64, f64)> {
+    let mut out: Vec<(f64, f64)> = live(r)
+        .iter()
+        .map(|i| {
+            let xs: Vec<f64> = match &i.body {
+                Body::Stroke(s) => s.samples.iter().map(|s| i.place.apply(s.at).x).collect(),
+                Body::Line(l) => l.vertices.iter().map(|&v| i.place.apply(v).x).collect(),
+                _ => Vec::new(),
+            };
+            (xs.iter().cloned().fold(f64::MAX, f64::min), xs.iter().cloned().fold(f64::MIN, f64::max))
+        })
+        .collect();
+    out.sort_by(|a, b| a.0.total_cmp(&b.0));
+    out
+}
+
+#[test]
+fn the_window_eraser_takes_what_it_frames_and_cuts_at_its_edge() {
+    let mut r = Rig::new();
+    r.drag((100.0, 300.0), (500.0, 300.0));
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    square(&mut r, 260.0, 380.0, 40.0);
+    assert_eq!(live(&r).len(), 2);
+    let before = spans(&r);
+    // From another way of the same command: the picked way is the one in hand.
+    r.cmd(r#"{"do":"pick","tool":"circle_eraser"}"#);
+    r.cmd(r#"{"do":"pick","tool":"window_eraser"}"#);
+    r.drag((250.0, 250.0), (350.0, 450.0));
+    let after = spans(&r);
+    assert_eq!(after.len(), 2, "the stroke in two pieces, the square inside the window gone: {after:?}");
+    let gap_px = (after[1].0 - after[0].1) * r.pad.chrome().px_per_unit;
+    assert!((gap_px - 100.0).abs() < 1e-6, "cut at the window's edges: {gap_px}");
+    assert!(live(&r).iter().all(|i| i.pen().medium == ludwig_sketchbook::pen::Medium::Pencil));
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(spans(&r), before, "one gesture, one undo step");
+}
+
+#[test]
+fn the_circle_eraser_cuts_what_its_path_covers() {
+    let mut r = Rig::new();
+    r.drag((100.0, 300.0), (500.0, 300.0));
+    r.cmd(r#"{"do":"pick","tool":"circle_eraser"}"#);
+    assert_eq!(json::to_string(r.pad.chrome().controls), r#"["radius"]"#);
+    r.drag((300.0, 200.0), (300.0, 400.0));
+    let after = spans(&r);
+    assert_eq!(after.len(), 2, "{after:?}");
+    let gap = after[1].0 - after[0].1;
+    assert!(gap > 0.0, "a gap where the circle passed");
+    // A larger circle leaves a wider gap.
+    r.cmd(r#"{"do":"undo"}"#);
+    r.cmd(r#"{"do":"style","radius":"bold"}"#);
+    r.drag((300.0, 200.0), (300.0, 400.0));
+    let wide = spans(&r);
+    assert!(wide[1].0 - wide[0].1 > gap * 1.5, "{wide:?}");
 }

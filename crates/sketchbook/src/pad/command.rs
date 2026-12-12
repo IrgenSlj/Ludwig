@@ -34,6 +34,8 @@ pub enum Command {
         colour: Option<Tint>,
         pattern: Option<Pattern>,
         sticky: Option<Sticky>,
+        /// The circle eraser's size.
+        radius: Option<Size>,
     },
     /// Tab: the next of the candidates under the pointer.
     Cycle,
@@ -172,7 +174,7 @@ impl Pad {
             Command::Pick { tool } => self.pick(&tool)?,
             Command::Undo => self.undo(true),
             Command::Redo => self.undo(false),
-            Command::Style { medium, size, dash, colour, pattern, sticky } => {
+            Command::Style { medium, size, dash, colour, pattern, sticky, radius } => {
                 let pen = &mut self.style.pen;
                 pen.medium = medium.unwrap_or(pen.medium);
                 pen.size = size.unwrap_or(pen.size);
@@ -180,6 +182,7 @@ impl Pad {
                 pen.colour = colour.map_or(pen.colour, Tint::colour);
                 self.style.pattern = pattern.unwrap_or(self.style.pattern);
                 self.style.sticky = sticky.unwrap_or(self.style.sticky);
+                self.style.radius = radius.unwrap_or(self.style.radius);
                 self.changed.chrome = true;
             }
             Command::Cycle => self.act(&Act::Cycle),

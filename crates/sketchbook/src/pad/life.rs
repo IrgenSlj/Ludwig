@@ -25,7 +25,7 @@ static INSTANTS: [(&CommandSpec, Run); 9] = [
     (&s::OPEN, None),
 ];
 
-/// Every command the pad hosts: its rail's and those it runs at once. Presets share their command.
+/// Every command the pad hosts: its rail's and those it runs at once. Variants share their command.
 pub fn hosted() -> impl Iterator<Item = &'static CommandSpec> {
     let all = &catalogue::ENTRIES;
     let rail = all.iter().enumerate().filter(|&(i, e)| !all[..i].iter().any(|x| x.cmd == e.cmd)).map(|(_, e)| e.cmd);
@@ -44,16 +44,16 @@ impl Pad {
         Ok(())
     }
 
-    /// Runs a command of the table by id. A command the rail offers only as presets (fill) runs as the one last
-    /// picked.
+    /// Runs a command of the table by id, or a rail entry by its own. A command the rail offers in variants (the
+    /// eraser's ways) runs as the variant last picked.
     pub(super) fn run_id(&mut self, id: &str) -> Result<(), PadError> {
-        if let Some(e) = catalogue::find(id) {
-            self.start(e);
-            return Ok(());
-        }
         if let Some(e) = catalogue::ENTRIES.iter().find(|e| e.cmd.id == id) {
             let last = self.last_in(e.group).filter(|l| l.cmd == e.cmd);
-            self.start(last.unwrap_or(e));
+            self.start(last.or_else(|| catalogue::find(id)).unwrap_or(e));
+            return Ok(());
+        }
+        if let Some(e) = catalogue::find(id) {
+            self.start(e);
             return Ok(());
         }
         let (cmd, _) = INSTANTS.iter().find(|(c, _)| c.id == id).ok_or_else(|| PadError::UnknownTool(id.into()))?;
@@ -68,7 +68,14 @@ impl Pad {
         let steps = self.life.step(Input::Start(entry.cmd));
         let tool = entry.aid().is_none();
         if tool && steps.is_empty() && !std::ptr::eq(entry, self.entry) {
+            // The same command again, as another entry: a preset keeps the tool (and a line in progress), a
+            // variant of another kind (the eraser's ways) puts its own in hand.
             self.put_down();
+            if entry.kind != self.entry.kind
+                && let Some(tool) = entry.make()
+            {
+                self.tool = tool;
+            }
             self.entry = entry;
         }
         let _ = self.carry(steps, Some(entry));

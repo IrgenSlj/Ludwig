@@ -9,7 +9,8 @@ use crate::json::{self, Error, FromJson, Out, ToJson, Value, names};
 /// are one record each in [`crate::media`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Medium {
-    /// Graphite pencil: pressure sets width, tilt widens it. Thinking.
+    /// Pencil: pressure sets width, tilt widens it. Graphite unless given a colour. Thinking; proposals in ochre,
+    /// corrections in red.
     #[default]
     Pencil,
     /// Ballpoint: thin, slight pressure. Notes to the team.
@@ -18,37 +19,33 @@ pub enum Medium {
     TechnicalPen,
     /// Pressure and speed set width, sharp taper. Emphasis.
     Brush,
-    /// A pencil in a colour: proposals in ochre, corrections in red.
-    ColourPencil,
     /// Broad and translucent. Zones.
     Marker,
 }
 
 impl Medium {
-    pub const ALL: [Medium; 6] =
-        [Medium::Pencil, Medium::Pen, Medium::TechnicalPen, Medium::Brush, Medium::ColourPencil, Medium::Marker];
+    pub const ALL: [Medium; 5] = [Medium::Pencil, Medium::Pen, Medium::TechnicalPen, Medium::Brush, Medium::Marker];
 }
 
-names!(Medium {
-    Pencil: "pencil",
-    Pen: "pen",
-    TechnicalPen: "technical_pen",
-    Brush: "brush",
-    ColourPencil: "colour_pencil",
-    Marker: "marker",
-});
+names!(Medium { Pencil: "pencil", Pen: "pen", TechnicalPen: "technical_pen", Brush: "brush", Marker: "marker" });
 
-/// A medium as books before 2026-12-12 named it, some of which were a colour of another medium.
-const FORMER: [(&str, Medium, Option<Colour>); 5] = [
+/// The colour pencil's own ink, red, while it was a medium of its own.
+const RED: Colour = Colour(0xa8_4a2c);
+
+/// A medium as former books named it, some of which were a colour of another medium. The colour pencil was a medium
+/// until it folded into the pencil (E4); its lines read as the pencil's in their colour.
+const FORMER: [(&str, Medium, Option<Colour>); 6] = [
     ("graphite", Medium::Pencil, None),
     ("fineliner", Medium::TechnicalPen, None),
     ("blue_pen", Medium::Pen, None),
-    ("ochre", Medium::ColourPencil, Some(Colour(0x8f_661a))),
-    ("red_pencil", Medium::ColourPencil, None),
+    ("ochre", Medium::Pencil, Some(Colour(0x8f_661a))),
+    ("red_pencil", Medium::Pencil, Some(RED)),
+    ("colour_pencil", Medium::Pencil, Some(RED)),
 ];
 
 /// A medium as a book names it, with the colour a former name implied. Read through this, a book written before the
-/// media were renamed draws exactly as it did; it is written back under the current names.
+/// media were renamed draws as it did (a colour pencil line as the pencil's, 7% wider); it is written back under the
+/// current names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StoredMedium(pub Medium, pub Option<Colour>);
 
@@ -196,8 +193,9 @@ mod tests {
         let was = |m: &str| pen(&format!(r#"{{"medium":"{m}","size":"fine"}}"#));
         assert_eq!(was("graphite").medium, Medium::Pencil);
         assert_eq!((was("blue_pen").medium, was("blue_pen").colour), (Medium::Pen, None));
-        assert_eq!((was("red_pencil").medium, was("red_pencil").colour), (Medium::ColourPencil, None));
-        assert_eq!((was("ochre").medium, was("ochre").colour), (Medium::ColourPencil, Some(Colour(0x8f_661a))));
+        assert_eq!((was("red_pencil").medium, was("red_pencil").colour), (Medium::Pencil, Some(RED)));
+        assert_eq!((was("colour_pencil").medium, was("colour_pencil").colour), (Medium::Pencil, Some(RED)));
+        assert_eq!((was("ochre").medium, was("ochre").colour), (Medium::Pencil, Some(Colour(0x8f_661a))));
         let own = pen(r##"{"medium":"ochre","size":"fine","colour":"#32a852"}"##);
         assert_eq!(own.colour, Some(Colour(0x32_a852)), "a colour of its own wins");
         assert_eq!(

@@ -167,8 +167,9 @@ class Pen:
             for j in range(0,len(hits)-1,2):
                 self.outline([hits[j],hits[j+1]],color,self.w*0.45)
             c+=step
-    def steps(self, pts, color, steps):
-        """A broken line after steps (on, off, on, off, ...), an on-length of 0 being a dot."""
+    def steps(self, pts, color, steps, w=None):
+        """A broken line after steps (on, off, on, off, ...), an on-length of 0 being a dot; w scales as data-w."""
+        w=w or self.w
         d=[0]
         for i in range(1,len(pts)): d.append(d[-1]+math.dist(pts[i-1],pts[i]))
         def at(x):
@@ -181,9 +182,9 @@ class Pen:
         while s<d[-1]:
             n=steps[k%len(steps)]*self.u(.9,1.1)
             if k%2==0:
-                if n==0: p=at(s); self.dot(p[0],p[1],self.w*0.55,color)
+                if n==0: p=at(s); self.dot(p[0],p[1],w*0.55,color)
                 else:
-                    e=min(s+n,d[-1]); self.outline([at(s+(e-s)*j/6) for j in range(7)],color,self.w*0.95)
+                    e=min(s+n,d[-1]); self.outline([at(s+(e-s)*j/6) for j in range(7)],color,w*0.95)
             s+=n; k+=1
     def dot(self, x, y, r, color):
         """A pen dot: a filled circle, slightly uneven in size."""
@@ -254,7 +255,7 @@ def sketch(svg, name, ink="#1C1B19", red="#A84A2C", w=1.4, box=None):
             for segs in g:
                 pts=[]
                 for s in segs: pts+= [s[1],s[2]] if s[0]=="L" else s[1]
-                pen.steps(pts,color,steps)
+                pen.steps(pts,color,steps,w if "data-w" in a else None)
             continue
         dashed="stroke-dasharray" in a; filled=a.get("fill")=="currentColor"
         if kind in ("path","rect") and a.get("fill") in ("wash","dots"):

@@ -157,12 +157,38 @@ criteria live here; machine-specific measurements stay in the ignored
     drawing media) is the Pad's only.
   - Ludwig's own groups take washes the Pad does not use: solid lilac `#E9E3FB`→`#BBA9ED`, building olive
     `#EEF0D6`→`#C3C98A`, change rose `#FBE2EE`→`#E8A3C4`, at the Pad's alpha (`E6`). Values and the foot are
-    cream.
+    cream. The Pad's erase group shares change's rose: both alter what exists.
   - The icon keeps the colour of its action (`ops::Tone`); the wash names the group.
 - **One source:** the washes and the key rules live in `apps/pad/index.html`. When Ludwig's client gets its rail,
   both pages load one key stylesheet instead of each holding a copy.
 - **Rejected:** draft 3's square toolbar buttons, ink-filled when on (two looks for one family of programs);
   building sharing solid's lilac (both `Tone::Make`, but a stage preset may show both keys at once).
+
+### The eraser has three ways and cuts at their edge; entries differ in kind, not value (B18, E4, H5, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12). Built in `tool/eraser.rs` and `cut.rs`.
+- **Decision:** the Pad's erase group holds three entries on the one `eraser` command, as `Erase::{Item, Circle,
+  Window}`:
+  - item takes each item the pointer touches, whole;
+  - circle takes what a circle swept along the pointer covers. Its radius is a style value (`Style.radius`), set
+    as a nib's size is, on a 24 px circle;
+  - window takes what a rectangle dragged on the paper frames. It does not latch: a window is always dragged.
+  - The circle and the window cut strokes and lines at their edge. Each piece becomes a new item with the
+    original's pen and place, and a piece shorter than 1.5 px is dropped. Fills and notes are never cut: they go
+    only when the region holds them whole. One gesture is one edit set, so one undo restores it.
+  - `cut` finds a segment's inside span from its deepest point in the convex region (golden section), then
+    bisects to the edges. Inside is strict, so a touch or a tangent cuts nothing.
+- **Catalogue rule:** an entry with an id of its own is a variant of its command, differing from the plain entry
+  in kind. A colour or a fill pattern is a value on the style, never an entry. So the colour, red and ochre
+  pencils fold into the pencil (E4), and section liner, wash and screen tone into one fill key (H5). Old books
+  and prefs read the removed ids as the pencil with its colour, or the fill (`pen::FORMER`, `prefs::renamed`).
+  - Picking another variant of the command in hand puts that variant's tool in hand. Another entry of the same
+    kind keeps the tool and any line in progress.
+  - Run by its command id, a command with variants runs as the variant last picked.
+- **Wash:** erase is rose, as Ludwig's change group, since both alter what exists (L14).
+- **Rejected:** cutting at an item's bounds (a circle would take whole long strokes); erasing by a mask (it never
+  leaves the file, and its pieces could not be selected); the eraser as a medium in the draw group (it draws
+  nothing).
 
 ### A symbol is drawn once and rendered hand or plain (L11, 2026-12-12)
 

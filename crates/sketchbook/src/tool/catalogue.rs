@@ -1,19 +1,18 @@
 //! The tool catalogue: the pad's binding of the command table (`ludwig_ops::table`) to its rail.
 //!
-//! An entry binds one command row to a group, a state machine and maybe a preset; the row says what the command
+//! An entry binds one command row to a group, a state machine and maybe a medium; the row says what the command
 //! is (id, name, lifecycle, keys, what it needs), the entry how the pad offers it. The catalogue is data plus one
-//! factory ([`Entry::make`]); nothing else switches on tool ids. A preset is an entry with a medium (and maybe a
-//! colour) or a pattern, bound to its command under an id of its own: "ochre" is the pencil command with the colour
-//! pencil in ochre, "wash" the fill command laying a solid tint. Group buttons show the group's last used entry;
-//! positions inside a group never change with use. Each kind names the style controls it reads
-//! ([`Kind::controls`]), and the client shows only those. An instrument's entry is an aid, not a tool: picking it
-//! lays the instrument on the desk, and the tool in hand stays.
+//! factory ([`Entry::make`]); nothing else switches on tool ids. A variant is an entry bound to its command under an
+//! id of its own: "circle_eraser" is the erase command cutting what a circle covers. Colours and fill patterns are
+//! values on the rail, not entries: one pencil draws in every colour (E4), one fill key lays every pattern (H5).
+//! Group buttons show the group's last used entry; positions inside a group never change with use. Each kind names
+//! the style controls it reads ([`Kind::controls`]), and the client shows only those. An instrument's entry is an
+//! aid, not a tool: picking it lays the instrument on the desk, and the tool in hand stays.
 
-use super::{Compass, Eraser, Filler, Freehand, Hand, Measure, Polyline, Select, Style, Tool, Writer};
-use crate::fill::Pattern;
+use super::{Compass, Erase, Eraser, Filler, Freehand, Hand, Measure, Polyline, Select, Style, Tool, Writer};
 use crate::instrument;
 use crate::json::names;
-use crate::pen::{Colour, Medium};
+use crate::pen::Medium;
 use ludwig_ops::CommandSpec;
 use ludwig_ops::table::{pad as p, shared as s};
 
@@ -22,8 +21,10 @@ use ludwig_ops::table::{pad as p, shared as s};
 pub enum Group {
     /// Select and arrange, the hand, the free line.
     Sketch,
-    /// Drawing media and the eraser.
+    /// Drawing media.
     Draw,
+    /// The ways of erasing.
+    Erase,
     /// Instruments and measures.
     Tools,
     /// Section liners, washes, screen tones.
@@ -32,16 +33,17 @@ pub enum Group {
     Notes,
 }
 
-names!(Group { Sketch: "sketch", Draw: "draw", Tools: "tools", Fill: "fill", Notes: "notes" });
+names!(Group { Sketch: "sketch", Draw: "draw", Erase: "erase", Tools: "tools", Fill: "fill", Notes: "notes" });
 
 impl Group {
-    pub const ALL: [Group; 5] = [Group::Sketch, Group::Draw, Group::Tools, Group::Fill, Group::Notes];
+    pub const ALL: [Group; 6] = [Group::Sketch, Group::Draw, Group::Erase, Group::Tools, Group::Fill, Group::Notes];
 
     /// The name the client shows.
     pub fn label(self) -> &'static str {
         match self {
             Group::Sketch => "Sketch",
             Group::Draw => "Draw",
+            Group::Erase => "Erase",
             Group::Tools => "Tools",
             Group::Fill => "Fill",
             Group::Notes => "Notes",
@@ -63,9 +65,11 @@ pub enum Control {
     Pattern,
     /// A sticky note's paper.
     Paper,
+    /// The circle eraser's size.
+    Radius,
 }
 
-names!(Control { Size: "size", Dash: "dash", Colour: "colour", Pattern: "pattern", Paper: "paper" });
+names!(Control { Size: "size", Dash: "dash", Colour: "colour", Pattern: "pattern", Paper: "paper", Radius: "radius" });
 
 /// Which state machine an entry runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,7 +78,7 @@ pub enum Kind {
     Hand,
     Freehand,
     Polyline,
-    Eraser,
+    Erase(Erase),
     Fill,
     Text,
     Sticky,
@@ -88,7 +92,9 @@ impl Kind {
     /// The style controls this kind reads, in the order they are shown.
     pub fn controls(self) -> &'static [Control] {
         match self {
-            Kind::Select | Kind::Hand | Kind::Eraser | Kind::Measure | Kind::Desk(_) => &[],
+            Kind::Select | Kind::Hand | Kind::Measure | Kind::Desk(_) => &[],
+            Kind::Erase(Erase::Circle) => &[Control::Radius],
+            Kind::Erase(_) => &[],
             Kind::Freehand | Kind::Polyline | Kind::Compass => &[Control::Size, Control::Dash, Control::Colour],
             Kind::Fill => &[Control::Pattern, Control::Size, Control::Colour],
             Kind::Text => &[Control::Size, Control::Colour],
@@ -105,26 +111,18 @@ pub struct Entry {
     /// The command this entry offers.
     pub cmd: &'static CommandSpec,
     pub group: Group,
-    /// The command's name, or the preset's.
+    /// The command's name, or the variant's.
     pub name: &'static str,
     pub kind: Kind,
-    /// The medium picking this entry sets; `None` keeps the current one.
+    /// The medium picking this entry sets; `None` keeps the current one. The colour stays: it is a value.
     pub medium: Option<Medium>,
-    /// The colour a medium preset sets; `None` is the medium's own.
-    pub colour: Option<Colour>,
-    /// The pattern picking this entry sets; `None` keeps the current one.
-    pub pattern: Option<Pattern>,
 }
 
 impl Entry {
-    /// The style after picking this entry: a medium preset brings its colour, a pattern preset its pattern.
+    /// The style after picking this entry.
     pub fn preset(&self, mut style: Style) -> Style {
         if let Some(m) = self.medium {
             style.pen.medium = m;
-            style.pen.colour = self.colour;
-        }
-        if let Some(p) = self.pattern {
-            style.pattern = p;
         }
         style
     }
@@ -136,7 +134,7 @@ impl Entry {
             Kind::Hand => Box::new(Hand::new()),
             Kind::Freehand => Box::new(Freehand::new()),
             Kind::Polyline => Box::new(Polyline::new()),
-            Kind::Eraser => Box::new(Eraser::new()),
+            Kind::Erase(way) => Box::new(Eraser::new(way)),
             Kind::Fill => Box::new(Filler::new()),
             Kind::Text => Box::new(Writer::new(false)),
             Kind::Sticky => Box::new(Writer::new(true)),
@@ -156,29 +154,24 @@ impl Entry {
 }
 
 const fn tool(cmd: &'static CommandSpec, group: Group, kind: Kind) -> Entry {
-    Entry { id: cmd.id, cmd, group, name: cmd.name, kind, medium: None, colour: None, pattern: None }
+    Entry { id: cmd.id, cmd, group, name: cmd.name, kind, medium: None }
 }
 
 const fn medium(cmd: &'static CommandSpec, m: Medium) -> Entry {
     Entry { medium: Some(m), ..tool(cmd, Group::Draw, Kind::Freehand) }
 }
 
-/// A medium and colour on the pencil's command, under an id of its own.
-const fn tinted(id: &'static str, name: &'static str, m: Medium, c: Option<Colour>) -> Entry {
-    Entry { id, name, colour: c, ..medium(&p::PENCIL, m) }
+/// A way of erasing on the erase command, under an id of its own.
+const fn erase(id: &'static str, name: &'static str, way: Erase) -> Entry {
+    Entry { id, name, ..tool(&p::ERASER, Group::Erase, Kind::Erase(way)) }
 }
 
 const fn lay(cmd: &'static CommandSpec, k: instrument::Kind) -> Entry {
     tool(cmd, Group::Tools, Kind::Desk(k))
 }
 
-/// A pattern on the fill command, under an id of its own.
-const fn pattern(id: &'static str, name: &'static str, pat: Pattern) -> Entry {
-    Entry { id, name, pattern: Some(pat), ..tool(&p::FILL, Group::Fill, Kind::Fill) }
-}
-
 /// Every entry, grouped, in display order.
-pub static ENTRIES: [Entry; 25] = [
+pub static ENTRIES: [Entry; 23] = [
     tool(&p::FREE, Group::Sketch, Kind::Freehand),
     tool(&s::LINE, Group::Sketch, Kind::Polyline),
     tool(&s::PAN, Group::Sketch, Kind::Hand),
@@ -187,10 +180,10 @@ pub static ENTRIES: [Entry; 25] = [
     medium(&p::PEN, Medium::Pen),
     medium(&p::INK, Medium::TechnicalPen),
     medium(&p::BRUSH, Medium::Brush),
-    tool(&p::ERASER, Group::Draw, Kind::Eraser),
-    tinted("red", "Red pencil", Medium::ColourPencil, None),
-    tinted("ochre", "Ochre pencil", Medium::ColourPencil, Some(Colour(0x8f_661a))),
     medium(&p::MARKER, Medium::Marker),
+    tool(&p::ERASER, Group::Erase, Kind::Erase(Erase::Item)),
+    erase("circle_eraser", "Circle eraser", Erase::Circle),
+    erase("window_eraser", "Window eraser", Erase::Window),
     lay(&p::RULE, instrument::Kind::Rule),
     lay(&p::SQUARE45, instrument::Kind::Square45),
     lay(&p::SQUARE60, instrument::Kind::Square60),
@@ -199,9 +192,7 @@ pub static ENTRIES: [Entry; 25] = [
     lay(&p::TEMPLATE, instrument::Kind::Template),
     tool(&p::COMPASS, Group::Tools, Kind::Compass),
     tool(&s::MEASURE, Group::Tools, Kind::Measure),
-    pattern("liner", "Section liner", Pattern::Lines45),
-    pattern("wash", "Wash", Pattern::Solid),
-    pattern("tone", "Screen tone", Pattern::Dots),
+    tool(&p::FILL, Group::Fill, Kind::Fill),
     tool(&s::TEXT, Group::Notes, Kind::Text),
     tool(&p::STICKY, Group::Notes, Kind::Sticky),
 ];
@@ -236,13 +227,15 @@ mod tests {
         assert!(ENTRIES.iter().all(|e| e.make().is_some() != e.aid().is_some()), "an entry is a tool or an aid");
     }
 
-    /// An entry has its command's id unless it is a preset, and its kind runs the command's lifecycle.
+    /// An entry has its command's id unless it is a variant of its command's own entry, and its kind runs the
+    /// command's lifecycle.
     #[test]
     fn entries_bind_their_commands() {
         use ludwig_ops::Life;
         for e in &ENTRIES {
-            let preset = e.medium.is_some() || e.pattern.is_some();
-            assert!(e.id == e.cmd.id || preset, "{} is bound to {} but is no preset", e.id, e.cmd.id);
+            let own = ENTRIES.iter().find(|o| o.id == e.cmd.id);
+            let variant = own.is_some_and(|o| o.kind != e.kind && o.group == e.group);
+            assert!(e.id == e.cmd.id || variant, "{} is bound to {} but is no variant", e.id, e.cmd.id);
             assert!(e.name == e.cmd.name || e.id != e.cmd.id, "{} renames its command", e.id);
             let life = if e.aid().is_some() { Life::Aid } else { Life::Tool };
             assert_eq!(e.cmd.life, life, "{}", e.id);

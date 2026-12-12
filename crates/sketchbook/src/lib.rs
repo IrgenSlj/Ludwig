@@ -26,6 +26,7 @@
 
 pub mod aid;
 pub mod cache;
+pub mod cut;
 pub mod dash;
 pub mod edit;
 pub mod fill;

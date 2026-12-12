@@ -177,7 +177,7 @@ fn outline_is_deterministic() {
     assert_eq!(h, OUTLINE_BITS, "outline bits changed: {h:#x}");
 }
 
-const OUTLINE_BITS: u64 = 0xa756_397b_4acd_a675;
+const OUTLINE_BITS: u64 = 0xb9ba_f021_0999_7a8e;
 
 #[derive(Clone, Debug)]
 enum Op {
@@ -212,7 +212,7 @@ fn run(book: &mut Book, h: &mut History, peer: &str, ops: &[(Op, u32)]) {
             Op::Restyle(k) => Edit::Restyle {
                 sheet: sheet(),
                 id: item(*k),
-                pen: Pen { medium: Medium::ColourPencil, size: Size::Fine, ..Pen::default() },
+                pen: Pen { medium: Medium::Marker, size: Size::Fine, ..Pen::default() },
             },
             Op::Raise(k) => Edit::Raise { sheet: sheet(), id: item(*k) },
             Op::Undo => {

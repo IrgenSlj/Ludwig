@@ -197,7 +197,7 @@ fn tab_steps_the_fill_through_nested_regions() {
         }
         r.wait(600.0);
     }
-    r.cmd(r#"{"do":"pick","tool":"wash"}"#);
+    r.cmd(r#"{"do":"pick","tool":"fill"}"#);
     r.mv(220.0, 220.0);
     assert_eq!(r.pad.chrome().status.choice, Some([0, 2]), "inside both squares");
     r.cmd(r#"{"do":"cycle"}"#);

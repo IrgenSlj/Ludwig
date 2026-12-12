@@ -19,7 +19,7 @@ mod select;
 mod writer;
 
 pub use compass::Compass;
-pub use eraser::Eraser;
+pub use eraser::{CIRCLE_PX, Erase, Eraser};
 pub use filler::Filler;
 pub use freehand::Freehand;
 pub use hand::Hand;
@@ -37,7 +37,7 @@ use crate::instrument::{Scope, Shown};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Book, Guide, ItemId, Sheet, SheetId, Sticky};
 use crate::paint::Part;
-use crate::pen::Pen;
+use crate::pen::{Pen, Size};
 use crate::{Point2, Vec2};
 
 /// A contact as a tool sees it: the recognizer's gestures with points in sheet units.
@@ -104,17 +104,20 @@ pub struct Status {
     pub reading: Option<String>,
 }
 
-/// What new marks are made with: the pen, the pattern a fill lays, the paper a sticky note takes.
+/// What new marks are made with: the pen, the pattern a fill lays, the paper a sticky note takes; and the size of
+/// the circle eraser.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Style {
     pub pen: Pen,
     pub pattern: Pattern,
     pub sticky: Sticky,
+    /// The circle eraser's size, on [`CIRCLE_PX`].
+    pub radius: Size,
 }
 
 impl Default for Style {
     fn default() -> Self {
-        Self { pen: Pen::default(), pattern: Pattern::Lines45, sticky: Sticky::default() }
+        Self { pen: Pen::default(), pattern: Pattern::Lines45, sticky: Sticky::default(), radius: Size::default() }
     }
 }
 
@@ -277,14 +280,23 @@ pub fn under(cx: &mut Cx, p: Point2, tol: f64) -> Vec<ItemId> {
 
 impl ToJson for Style {
     fn write(&self, out: &mut Out) {
-        out.obj().field("pen", &self.pen).field("pattern", &self.pattern).field("sticky", &self.sticky);
+        out.obj()
+            .field("pen", &self.pen)
+            .field("pattern", &self.pattern)
+            .field("sticky", &self.sticky)
+            .field("radius", &self.radius);
     }
 }
 
 impl FromJson for Style {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        Ok(Self { pen: f.req("pen")?, pattern: f.req("pattern")?, sticky: f.or("sticky", Sticky::default())? })
+        Ok(Self {
+            pen: f.req("pen")?,
+            pattern: f.req("pattern")?,
+            sticky: f.or("sticky", Sticky::default())?,
+            radius: f.or("radius", Size::default())?,
+        })
     }
 }
 

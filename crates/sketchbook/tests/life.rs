@@ -80,10 +80,10 @@ fn run_starts_a_command_by_its_id() {
     let mut r = Rig::new();
     r.cmd(r#"{"do":"run","id":"pen"}"#);
     assert_eq!(turn(&r).0, "pen");
-    r.cmd(r#"{"do":"pick","tool":"wash"}"#);
+    r.cmd(r#"{"do":"pick","tool":"circle_eraser"}"#);
     r.cmd(r#"{"do":"run","id":"ink"}"#);
-    r.cmd(r#"{"do":"run","id":"fill"}"#);
-    assert_eq!(turn(&r).0, "wash", "a command offered only as presets runs as the one last picked");
+    r.cmd(r#"{"do":"run","id":"eraser"}"#);
+    assert_eq!(turn(&r).0, "circle_eraser", "a command with variants runs as the one last picked");
     r.cmd(r#"{"do":"run","id":"zoom_in"}"#);
     assert!(r.pad.chrome().zoom > 1.0);
     r.cmd(r#"{"do":"run","id":"zoom_fit"}"#);
