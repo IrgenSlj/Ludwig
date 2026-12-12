@@ -71,7 +71,7 @@ paints the sheets with WebGL2".
 |---|---|---|---|
 | S6.1 | Smoothing, simulated pressure, speed and tapers in time, not samples | `outline.rs` | done (f7c1067) |
 | S6.2 | Media as data: the Draw group's media, each with curves for width, opacity and grain depth by pressure and speed; colour kept apart from the medium; old books migrate (blue pen → pen in blue, ochre and red pencil → colour pencil) | crate: `pen.rs`, `media`, format | done: six media in one table, former names read (grain depth joins the record in S6.3–S6.4, where it is used) |
-| S6.3 | Paper height field: integer hash and value noise in sheet mm, three octaves, per stock, seeded by the sheet; bits pinned native and wasm | crate: a `grain` module | next |
+| S6.3 | Paper height field: integer hash and value noise in sheet mm, three octaves, per stock, seeded by the sheet; bits pinned native and wasm | crate: a `grain` module | done: one 1024² lattice with its levels and their variance, the zoom-out rule, a place per sheet (DECISIONS "Paper grain is one lattice texture"); relief per stock waits for the S6.5 bench, view and table sheets for the owner |
 | S6.4 | WebGL2 sheets: strips from the scene, a shader per medium, once-per-stroke passes, stencil fills, text textures, paper from the S6.3 field, instruments on a 2D overlay; compact vertex layout; context loss rebuilds | `sketchbook-web`, `apps/pad/` | planned |
 | S6.5 | Swatch bench: each medium over pressure × speed at three zooms, hatch and crossing rows; the recorder for `ludwig.input-trace/1`; merge order does not change the pixels | `bench/`, browser check | planned |
 | S6.6 | Paper tape item (E3) | crate and client | planned |

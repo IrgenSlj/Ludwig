@@ -8,7 +8,7 @@
 //! - Model: [`model`] (book, sheets, items, merge state), [`order`] (order keys), [`format`] (`ludwig.sketch/1`).
 //! - Derive: [`outline`] (centrelines and ink outlines), [`fill`] (hatches), [`hit`] (eraser and lasso tests),
 //!   [`dash`] (broken lines), [`paint`] (what a painter draws, with colours), [`ground`] (each sheet's paper),
-//!   [`cache`] (all of it per item state).
+//!   [`grain`] (the paper's surface), [`cache`] (all of it per item state).
 //! - Change: [`edit`], the only way to change a book; undo and redo are new edits; [`edit::merge`] joins copies.
 //! - Recognize: [`taps`] (multi-tap and the pen latch), [`gesture`] (contacts, pinch, pan) as replayable state
 //!   machines.
@@ -33,6 +33,7 @@ pub mod fill;
 pub mod format;
 pub mod frame;
 pub mod gesture;
+pub mod grain;
 pub mod ground;
 pub mod hit;
 pub mod instrument;

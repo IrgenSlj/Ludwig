@@ -301,6 +301,38 @@ criteria live here; machine-specific measurements stay in the ignored
 - **Would reverse:** a medium whose look depends on its colour (a reason to
   key a record by both).
 
+### Paper grain is one lattice texture; zooming out widens the threshold (2026-12-12)
+
+- **Decision:** the paper's height is three octaves of eased value noise
+  (scales 1, 2.3, 5.1; weights .5, .3, .2; the finer two turned by the 3-4-5
+  and 5-12-13 triangles and shifted) over one 1024² lattice of hashed bytes,
+  a cell of 0.6 paper mm, so the field repeats after 614 mm. `grain` makes
+  the bytes, averages its own mip levels and gives the variance of the eased
+  field at each level, all pinned on native and wasm. A renderer samples each
+  octave with one explicit-level fetch: the coordinate is moved by the
+  smoothstep of its fraction so bilinear filtering gives the eased weights,
+  and the level comes from the unmoved footprint. A mark covers where the
+  height is above its pressure threshold; when zoomed out, the threshold's
+  soft edge widens by the variance the levels removed (`grain::removed`),
+  so a light line keeps its tone. Each sheet has its own place on the
+  lattice, from its id.
+- **Why:** in the lab probe (`lab/research/sketch-media`, findings §6) the
+  covered fraction held within 0.072–0.083 at a light pressure (0.402–0.413
+  at half, 0.837–0.847 hard) from 1/8× to 16×, with no repeat above 0.013
+  out to 320 mm. A full band at 8× drew in 0.56 ms against 0.73–0.82 ms for
+  noise hashed in the shader (0.19 ms with no grain).
+- **Rejected:** hashing in the shader (slower, a second copy of the hash to
+  keep equal, and no known variance per level, so no tone rule); an eased
+  512² tile (repeats at 38.4 mm, visible at 2×); fading to the expected
+  coverage when cells go under a pixel (erases the grain from 3× out); mip
+  levels made by the graphics API (it leaves the filter to the
+  implementation, so the variance table would not hold).
+- **Open:** a sheet over a model view or a table has no paper mm, so it has
+  no grain until the owner decides what its paper size is (`grain::of`
+  returns `None`). Relief per stock is tuned on the S6.5 bench, not guessed.
+- **Would reverse:** a target GPU slow with explicit-level fetches, or the
+  base octave's 614 mm period seen on a sheet from A1 up.
+
 ### Interaction: grouped tools show the last used; taps are a recognizer (2026-12-12)
 
 - **Decision (all of Ludwig, not only the pad):** a group of related tools

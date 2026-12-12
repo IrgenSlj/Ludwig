@@ -66,8 +66,8 @@ pub fn of(head: &SheetHead) -> Ground {
     g
 }
 
-/// FNV-1a of the id: the same torn edge everywhere.
-fn seed(id: &str) -> u32 {
+/// FNV-1a of the id: the same torn edge and grain everywhere.
+pub(crate) fn seed(id: &str) -> u32 {
     id.bytes().fold(0x811c_9dc5_u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193))
 }
 
