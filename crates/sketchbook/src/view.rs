@@ -49,6 +49,17 @@ impl Viewport {
         V2::new(self.centre.x + dx * c + dy * s, self.centre.y - dx * s + dy * c)
     }
 
+    /// The map from sheet units to screen px as `[a, b, c, d, e, f]`, where `x' = a·x + c·y + e` and
+    /// `y' = b·x + d·y + f`: what a painter sets once a frame.
+    pub fn matrix(&self) -> [f64; 6] {
+        let k = self.px_per_unit;
+        let (c, s) = (self.turn.x, self.turn.y);
+        let (ma, mb, mc, md) = (k * c, -k * s, -k * s, -k * c);
+        let e = self.at.x - (ma * self.centre.x + mc * self.centre.y);
+        let f = self.at.y - (mb * self.centre.x + md * self.centre.y);
+        [ma, mb, mc, md, e, f]
+    }
+
     /// Move by a screen offset (a drag of the paper).
     pub fn pan(self, d_px: V2) -> Self {
         let centre = self.to_sheet(self.at.minus(d_px));

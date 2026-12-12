@@ -1,0 +1,354 @@
+//! From raw pointer input to gestures: contacts, taps, the pen latch, and view moves.
+//!
+//! [`Recognizer`] is a state machine over [`PointerInput`]s in screen px. It owns the [`Taps`] counter and the
+//! [`Latch`], so every tool sees the same timing. It emits [`Gesture`]s, still in screen px: the pad converts them
+//! to sheet units once. Time arrives with each input; the recognizer has no clock, so a recorded session replays
+//! to the same gestures.
+//!
+//! - One pointer pressed is a contact: [`Gesture::Begin`], [`Gesture::Move`]s, [`Gesture::End`].
+//! - With the latch on, a double tap keeps the contact after the release: hover moves draw until a press (or a
+//!   double tap, per [`LiftOn`]) ends it. The press that lifts the pen is swallowed.
+//! - A second touch turns the contact into a pinch. A contact that never left the slop is cancelled; one that
+//!   moved ends and is kept, so a drawn line is never lost.
+//! - The middle button pans. While a pen is down, touches are ignored (the palm).
+
+use crate::V2;
+use crate::taps::{Latch, LiftOn, PenStep, Pointer, Taps};
+
+/// What a pointer event is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    Down,
+    Move,
+    Up,
+    Cancel,
+}
+
+/// The button a press is made with.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Button {
+    #[default]
+    Primary,
+    /// Pans the view.
+    Middle,
+    Secondary,
+    /// The eraser end of a pen.
+    Eraser,
+}
+
+/// Modifier keys held during an event.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Mods {
+    pub shift: bool,
+    pub alt: bool,
+    /// Control, or Command on a Mac.
+    pub ctrl: bool,
+}
+
+impl Mods {
+    /// From a bit set: 1 shift, 2 alt, 4 ctrl.
+    pub fn from_bits(bits: u32) -> Self {
+        Self { shift: bits & 1 != 0, alt: bits & 2 != 0, ctrl: bits & 4 != 0 }
+    }
+}
+
+/// One pointer event as the device reported it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PointerInput {
+    pub phase: Phase,
+    pub pointer: Pointer,
+    /// The pointer's id; each touch has its own.
+    pub id: u32,
+    pub button: Button,
+    /// Screen px, y down.
+    pub at: V2,
+    /// 0..=1 as reported; a mouse reports a constant.
+    pub pressure: f64,
+    /// Angle from upright, degrees.
+    pub tilt_deg: f64,
+    pub t_ms: f64,
+    pub mods: Mods,
+}
+
+/// A position with what the pen reported there. Screen px in a [`Gesture`]; sheet units once the pad converts it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Point {
+    pub at: V2,
+    pub pressure: f64,
+    pub tilt_deg: f64,
+    pub t_ms: f64,
+    pub pointer: Pointer,
+    pub mods: Mods,
+}
+
+impl Point {
+    fn of(e: &PointerInput) -> Self {
+        Self { at: e.at, pressure: e.pressure, tilt_deg: e.tilt_deg, t_ms: e.t_ms, pointer: e.pointer, mods: e.mods }
+    }
+}
+
+/// A change of view, in screen px.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ViewMove {
+    /// Drag the sheet by this offset.
+    Pan(V2),
+    /// Zoom by `k` about a screen point.
+    Zoom { about: V2, k: f64 },
+}
+
+/// What the recognizer reports.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Gesture {
+    /// A contact begins: a press, or (`latched`) the press of a double tap that put the pen down. `count` is the
+    /// press's place in its tap series.
+    Begin {
+        p: Point,
+        count: u32,
+        latched: bool,
+    },
+    /// The contact moves, pressed or latched.
+    Move {
+        p: Point,
+    },
+    /// The contact ends and is kept. `tap` is the series count when it never left the slop.
+    End {
+        p: Point,
+        tap: Option<u32>,
+    },
+    /// The contact is void: it was still a tap when a pinch took over.
+    Cancel,
+    /// A tap series is over: `count` taps, the last at `at`.
+    Settled {
+        count: u32,
+        at: V2,
+    },
+    /// The pointer moves with no contact.
+    Hover {
+        p: Point,
+    },
+    View(ViewMove),
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Contact {
+    id: u32,
+    pointer: Pointer,
+    latched: bool,
+    /// The physical press that belongs to this contact is still down.
+    pressed: bool,
+    last: Point,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Pinch {
+    a: (u32, V2),
+    b: (u32, V2),
+}
+
+/// The gesture state machine for one canvas.
+#[derive(Clone, Debug, Default)]
+pub struct Recognizer {
+    taps: Taps,
+    latch: Latch,
+    /// Whether a double tap latches the pen (the active tool's choice).
+    pub latching: bool,
+    contact: Option<Contact>,
+    pinch: Option<Pinch>,
+    /// Touches down that are not the contact.
+    touches: Vec<(u32, V2)>,
+    /// A middle-button drag: pointer id and last position.
+    pan: Option<(u32, V2)>,
+    /// A press consumed by lifting the pen or ending a pinch; its moves and release are ignored.
+    swallowed: Option<u32>,
+    last_press: V2,
+}
+
+impl Recognizer {
+    pub fn new(lift: LiftOn) -> Self {
+        Self { latch: Latch::new(lift), latching: true, ..Self::default() }
+    }
+
+    /// Whether the pen is latched down.
+    pub fn latched(&self) -> bool {
+        self.latch.down
+    }
+
+    /// Whether a tap series is open, so the caller should keep sending ticks until it settles.
+    pub fn pending(&self) -> bool {
+        self.taps.pending()
+    }
+
+    pub fn set_lift(&mut self, lift: LiftOn) {
+        self.latch.lift = lift;
+    }
+
+    /// Time passes with no input.
+    pub fn tick(&mut self, t_ms: f64, out: &mut Vec<Gesture>) {
+        if let Some(count) = self.taps.settle(t_ms) {
+            out.push(Gesture::Settled { count, at: self.last_press });
+        }
+    }
+
+    /// Ends any contact as if the pen were lifted, keeping what was drawn (a tool change, a lost window).
+    pub fn release(&mut self, out: &mut Vec<Gesture>) {
+        if let Some(c) = self.contact.take() {
+            out.push(Gesture::End { p: c.last, tap: None });
+        }
+        self.latch.down = false;
+    }
+
+    pub fn feed(&mut self, e: &PointerInput, out: &mut Vec<Gesture>) {
+        self.tick(e.t_ms, out);
+        match e.phase {
+            Phase::Down => self.down(e, out),
+            Phase::Move => self.moved(e, out),
+            Phase::Up => self.up(e, out, false),
+            Phase::Cancel => self.up(e, out, true),
+        }
+    }
+
+    fn down(&mut self, e: &PointerInput, out: &mut Vec<Gesture>) {
+        if e.pointer == Pointer::Touch && self.start_pinch(e, out) {
+            return;
+        }
+        if e.button == Button::Middle {
+            self.pan = Some((e.id, e.at));
+            return;
+        }
+        if self.contact.is_some_and(|c| !c.latched) {
+            return; // a second pointer while one draws
+        }
+        let p = Point::of(e);
+        let count = self.taps.down(e.pointer, e.t_ms, e.at);
+        self.last_press = e.at;
+        if let Some(c) = &mut self.contact {
+            // A press while the pen is latched: it lifts the pen or stays part of the stroke.
+            if self.latch.press(count) == PenStep::Up {
+                out.push(Gesture::End { p, tap: None });
+                self.contact = None;
+                self.swallowed = Some(e.id);
+            } else {
+                (c.id, c.pressed, c.last) = (e.id, true, p);
+                out.push(Gesture::Move { p });
+            }
+            return;
+        }
+        let latched = self.latching && self.latch.press(count) == PenStep::Down;
+        self.contact = Some(Contact { id: e.id, pointer: e.pointer, latched, pressed: true, last: p });
+        out.push(Gesture::Begin { p, count, latched });
+    }
+
+    /// A touch while another touch is down starts a pinch. Returns whether the event was taken.
+    fn start_pinch(&mut self, e: &PointerInput, out: &mut Vec<Gesture>) -> bool {
+        match self.contact {
+            Some(c) if c.pointer == Pointer::Pen => true, // the palm
+            Some(c) if c.pointer == Pointer::Touch && c.pressed => {
+                let moved = self.taps.moved(c.last.at);
+                self.taps.up();
+                out.push(if moved { Gesture::End { p: c.last, tap: None } } else { Gesture::Cancel });
+                self.contact = None;
+                self.latch.down = false;
+                self.pinch = Some(Pinch { a: (c.id, c.last.at), b: (e.id, e.at) });
+                true
+            }
+            _ if self.pinch.is_some() => {
+                self.touches.push((e.id, e.at));
+                true
+            }
+            _ => match self.touches.pop() {
+                Some(first) => {
+                    self.pinch = Some(Pinch { a: first, b: (e.id, e.at) });
+                    true
+                }
+                None => false,
+            },
+        }
+    }
+
+    fn moved(&mut self, e: &PointerInput, out: &mut Vec<Gesture>) {
+        if let Some(pinch) = &mut self.pinch {
+            let (a0, b0) = (pinch.a.1, pinch.b.1);
+            if pinch.a.0 == e.id {
+                pinch.a.1 = e.at;
+            } else if pinch.b.0 == e.id {
+                pinch.b.1 = e.at;
+            } else {
+                return;
+            }
+            let (a1, b1) = (pinch.a.1, pinch.b.1);
+            let (d0, d1) = (a0.dist(b0), a1.dist(b1));
+            let (m0, m1) = (a0.lerp(b0, 0.5), a1.lerp(b1, 0.5));
+            if d0 > 1.0 && d1 > 1.0 {
+                out.push(Gesture::View(ViewMove::Zoom { about: m0, k: d1 / d0 }));
+            }
+            out.push(Gesture::View(ViewMove::Pan(m1.minus(m0))));
+            return;
+        }
+        if let Some((id, last)) = &mut self.pan
+            && *id == e.id
+        {
+            out.push(Gesture::View(ViewMove::Pan(e.at.minus(*last))));
+            *last = e.at;
+            return;
+        }
+        if self.swallowed == Some(e.id) {
+            return;
+        }
+        let p = Point::of(e);
+        match &mut self.contact {
+            Some(c) if c.pressed && c.id == e.id => {
+                self.taps.moved(e.at);
+                c.last = p;
+                out.push(Gesture::Move { p });
+            }
+            Some(c) if c.latched && !c.pressed && c.pointer == e.pointer => {
+                c.last = p;
+                out.push(Gesture::Move { p });
+            }
+            _ => out.push(Gesture::Hover { p }),
+        }
+    }
+
+    fn up(&mut self, e: &PointerInput, out: &mut Vec<Gesture>, cancelled: bool) {
+        if let Some(pinch) = self.pinch {
+            if pinch.a.0 == e.id || pinch.b.0 == e.id {
+                let other = if pinch.a.0 == e.id { pinch.b.0 } else { pinch.a.0 };
+                self.pinch =
+                    self.touches.pop().map(|t| Pinch { a: t, b: if pinch.a.0 == e.id { pinch.b } else { pinch.a } });
+                if self.pinch.is_none() {
+                    self.swallowed = Some(other);
+                }
+            } else {
+                self.touches.retain(|t| t.0 != e.id);
+            }
+            return;
+        }
+        self.touches.retain(|t| t.0 != e.id);
+        if self.pan.is_some_and(|(id, _)| id == e.id) {
+            self.pan = None;
+            return;
+        }
+        if self.swallowed == Some(e.id) {
+            self.swallowed = None;
+            self.taps.up();
+            return;
+        }
+        let Some(c) = &mut self.contact else { return };
+        if c.id != e.id || !c.pressed {
+            return;
+        }
+        let p = Point::of(e);
+        let tap = self.taps.up();
+        if c.latched && !cancelled {
+            (c.pressed, c.last) = (false, p);
+            return;
+        }
+        self.contact = None;
+        self.latch.down = false;
+        if cancelled && tap.is_some() {
+            out.push(Gesture::Cancel);
+        } else {
+            out.push(Gesture::End { p, tap: if cancelled { None } else { tap } });
+        }
+    }
+}

@@ -108,6 +108,11 @@ impl Taps {
         p.tap.then_some(p.count)
     }
 
+    /// Whether a series is open: [`Taps::settle`] still has something to report or forget.
+    pub fn pending(&self) -> bool {
+        self.last.is_some()
+    }
+
     /// Once the interval after the last press has passed with nothing pressed, the final count of a tap series
     /// (then forgotten). `None` while a series may still grow, or when it ended in a drag.
     pub fn settle(&mut self, t_ms: f64) -> Option<u32> {
@@ -121,7 +126,8 @@ impl Taps {
 }
 
 /// What lifts a latched pen.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum LiftOn {
     /// Any new press: a single tap or click stops the pen. The owner's choice, so the default.
     #[default]

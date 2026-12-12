@@ -238,3 +238,23 @@ proptest! {
         prop_assert_eq!(merge(&mut ab, &b), 0);
     }
 }
+
+proptest! {
+    /// Every finite sample value survives save and reload bit for bit, so a reloaded book replays and merges the
+    /// same as the one saved.
+    #[test]
+    fn samples_round_trip_exactly(
+        pts in prop::collection::vec((-1.0e7f64..1.0e7, -1.0e7f64..1.0e7, 0.0f64..1.0, 0.0f64..90.0), 2..40),
+    ) {
+        let (mut book, mut h) = base();
+        let samples = pts
+            .iter()
+            .enumerate()
+            .map(|(i, &(x, y, pressure, tilt_deg))| Sample { at: V2::new(x, y), pressure, tilt_deg, t_ms: i as f64 * 7.3 })
+            .collect();
+        let body = Body::Stroke(Stroke { pressure: Pressure::Device, scale: 0.264_583_3, samples, guide: Guide::Hand });
+        commit(&mut book, &mut h, vec![add("p", body)], st(9)).unwrap();
+        let back = Book::from_json(&book.to_json()).unwrap();
+        prop_assert_eq!(back, book);
+    }
+}

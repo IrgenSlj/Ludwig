@@ -1,0 +1,68 @@
+// The pad module and its exports, wrapped. Every rule runs in the module; this file only moves bytes.
+
+/** Effect bits returned by every call (crates/sketchbook/src/pad/mod.rs, Effects::bits). */
+export const FX = { SCENE: 1, CHROME: 2, VIEW: 4, TICK: 8 };
+const REFUSED = 0x80000000;
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+/** Instantiates the module from bytes or a URL. */
+export async function instantiate(source) {
+  if (source instanceof ArrayBuffer || ArrayBuffer.isView(source)) {
+    return (await WebAssembly.instantiate(source, {})).instance.exports;
+  }
+  const res = await fetch(source);
+  if (!res.ok) throw new Error(`${source}: ${res.status}`);
+  return (await WebAssembly.instantiate(await res.arrayBuffer(), {})).instance.exports;
+}
+
+export class Pad {
+  /** `seed` keeps item ids distinct between devices; `epoch` is the wall clock in ms. */
+  constructor(exports, seed, epoch) {
+    this.x = exports;
+    this.fx = exports.pad_new(seed >>> 0, epoch);
+  }
+
+  /** The exchange buffer's bytes `[0, len)`, valid until the next call into the module. */
+  bytes(len) {
+    return new Uint8Array(this.x.memory.buffer, this.x.io_ptr(), len);
+  }
+
+  input(phase, pointer, id, button, x, y, pressure, tilt, t, mods) {
+    return this.x.pad_input(phase, pointer, id, button, x, y, pressure, tilt, t, mods);
+  }
+  wheel(x, y, dx, dy, mods, t) {
+    return this.x.pad_wheel(x, y, dx, dy, mods, t);
+  }
+  tick(t) {
+    return this.x.pad_tick(t);
+  }
+
+  /** Runs a command object; returns effect bits, or throws with the pad's reason. */
+  command(cmd) {
+    const bytes = enc.encode(JSON.stringify(cmd));
+    const ptr = this.x.io_reserve(bytes.length);
+    new Uint8Array(this.x.memory.buffer, ptr, bytes.length).set(bytes);
+    const out = this.x.pad_command(bytes.length);
+    if (out & REFUSED) throw new Error(dec.decode(this.bytes(out & ~REFUSED & 0x7fffffff)));
+    return out;
+  }
+
+  /** Scene records since the last call, as a DataView valid until the next call. */
+  scene() {
+    const len = this.x.pad_scene();
+    return new DataView(this.x.memory.buffer, this.x.io_ptr(), len);
+  }
+  chrome() {
+    return JSON.parse(dec.decode(this.bytes(this.x.pad_chrome())));
+  }
+  book() {
+    return dec.decode(this.bytes(this.x.pad_book()));
+  }
+  /** The view transform `[a, b, c, d, e, f]`: sheet units to CSS px. */
+  view() {
+    this.x.pad_view();
+    return Array.from(new Float64Array(this.x.memory.buffer.slice(this.x.io_ptr(), this.x.io_ptr() + 48)));
+  }
+}

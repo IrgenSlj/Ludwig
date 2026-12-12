@@ -1,0 +1,341 @@
+//! The pad: the single writer of one sketchbook session.
+//!
+//! [`Pad`] is the facade every client talks to. It owns the book and its history, the derived cache, the scene,
+//! the active sheet and viewport, the recognizer, the aids, the active tool and the settings. Input goes in through
+//! [`Pad::handle`], [`Pad::wheel`] and [`Pad::tick`]; everything else through [`Pad::command`]. Each returns the
+//! [`Effects`] it had, and the client then pulls what changed: [`Pad::take_scene`], [`Pad::chrome`],
+//! [`Pad::view`]. Screen px become sheet units here, once; past this point every layer works in sheet units.
+//!
+//! The pad has no clock. Input carries its time; edits are stamped with the epoch given at start plus that time,
+//! and nonces come from a seeded generator, so an input log replays to the same book.
+
+mod chrome;
+mod command;
+
+pub use chrome::{Chrome, Notice};
+pub use command::{Command, PadError};
+
+use std::collections::BTreeMap;
+
+use crate::V2;
+use crate::aid::{AidCx, Aids};
+use crate::cache::Cache;
+use crate::edit::{self, Edit, History, Stamp};
+use crate::gesture::{Gesture, Mods, Point, PointerInput, Recognizer, ViewMove};
+use crate::model::{Anchor, Book, SheetId, SheetKind};
+use crate::scene::{Delta, Scene};
+use crate::taps::LiftOn;
+use crate::tool::catalogue::{self, Entry, Group};
+use crate::tool::{Cx, Event, Ids, Outcome, Style, Tool};
+use crate::view::{CSS_PX_PER_MM, Viewport};
+
+/// How a pad starts.
+#[derive(Clone, Debug)]
+pub struct Config {
+    pub project: String,
+    /// Seeds nonces and the id prefix; give each device or session its own.
+    pub seed: u32,
+    /// Wall-clock ms at input time zero.
+    pub epoch_ms: f64,
+}
+
+/// What a call changed, so the client pulls only that.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Effects {
+    /// The scene has queued changes: take them.
+    pub scene: bool,
+    /// Tool, style, history or sheet state changed: read the chrome.
+    pub chrome: bool,
+    /// The view transform changed: read it.
+    pub view: bool,
+    /// A tap series is open: call [`Pad::tick`] until this clears.
+    pub tick: bool,
+}
+
+impl Effects {
+    /// As bits: 1 scene, 2 chrome, 4 view, 8 tick.
+    pub fn bits(self) -> u32 {
+        u32::from(self.scene) | u32::from(self.chrome) << 1 | u32::from(self.view) << 2 | u32::from(self.tick) << 3
+    }
+}
+
+/// A small deterministic generator for nonces (xorshift32).
+#[derive(Clone, Copy, Debug)]
+struct Nonces(u32);
+
+impl Nonces {
+    fn next(&mut self) -> u32 {
+        let mut x = self.0;
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        self.0 = x;
+        x
+    }
+}
+
+/// The session.
+pub struct Pad {
+    book: Book,
+    history: History,
+    cache: Cache,
+    scene: Scene,
+    sheet: SheetId,
+    view: Viewport,
+    lift: LiftOn,
+    recognizer: Recognizer,
+    aids: Aids,
+    tool: Box<dyn Tool>,
+    entry: &'static Entry,
+    last: BTreeMap<Group, &'static str>,
+    style: Style,
+    ids: Ids,
+    nonces: Nonces,
+    epoch_ms: f64,
+    now_ms: f64,
+    /// Where the current contact began, in sheet units (for aids).
+    origin: Option<V2>,
+    mods: Mods,
+    gestures: Vec<Gesture>,
+    notice: Option<Notice>,
+    changed: Effects,
+}
+
+impl Pad {
+    pub fn new(config: Config) -> Self {
+        let seed = config.seed.max(1);
+        let entry = catalogue::first();
+        let mut pad = Self {
+            book: Book::new(config.project),
+            history: History::default(),
+            cache: Cache::default(),
+            scene: Scene::new(),
+            sheet: SheetId("sheet-1".into()),
+            view: Viewport::new(V2::default(), V2::default(), CSS_PX_PER_MM),
+            lift: LiftOn::default(),
+            recognizer: Recognizer::new(LiftOn::default()),
+            aids: Aids::standard(),
+            tool: entry.make(),
+            entry,
+            last: BTreeMap::new(),
+            style: Style { medium: entry.medium.unwrap_or(Style::default().medium), ..Style::default() },
+            ids: Ids::new(format!("{seed:x}")),
+            nonces: Nonces(seed),
+            epoch_ms: config.epoch_ms,
+            now_ms: 0.0,
+            origin: None,
+            mods: Mods::default(),
+            gestures: Vec::new(),
+            notice: None,
+            changed: Effects::default(),
+        };
+        let first = Edit::AddSheet {
+            id: pad.sheet.clone(),
+            name: "Sheet 1".into(),
+            kind: SheetKind::Paper,
+            anchor: Anchor::PAGE,
+        };
+        let stamp = pad.stamp();
+        edit::commit(&mut pad.book, &mut pad.history, vec![first], stamp).expect("a new book takes its first sheet");
+        pad.history = History::default();
+        pad.scene.sync(&pad.book, &mut pad.cache);
+        pad
+    }
+
+    pub fn book(&self) -> &Book {
+        &self.book
+    }
+
+    pub fn viewport(&self) -> &Viewport {
+        &self.view
+    }
+
+    pub fn active_sheet(&self) -> &SheetId {
+        &self.sheet
+    }
+
+    pub fn style(&self) -> Style {
+        self.style
+    }
+
+    pub fn aids_mut(&mut self) -> &mut Aids {
+        &mut self.aids
+    }
+
+    /// The view transform for painters, see [`Viewport::matrix`].
+    pub fn view(&self) -> [f64; 6] {
+        self.view.matrix()
+    }
+
+    /// The scene changes queued since the last take.
+    pub fn take_scene(&mut self) -> Delta {
+        self.scene.take()
+    }
+
+    fn stamp(&mut self) -> Stamp {
+        Stamp { nonce: self.nonces.next(), at_ms: (self.epoch_ms + self.now_ms).max(0.0) as u64 }
+    }
+
+    fn finish_call(&mut self) -> Effects {
+        let mut fx = std::mem::take(&mut self.changed);
+        fx.scene = self.scene.dirty();
+        fx.tick = self.recognizer.pending();
+        fx
+    }
+
+    /// One pointer event.
+    pub fn handle(&mut self, input: &PointerInput) -> Effects {
+        self.now_ms = self.now_ms.max(input.t_ms);
+        self.mods = input.mods;
+        self.recognizer.latching = self.tool.latching();
+        let was_latched = self.recognizer.latched();
+        let mut gestures = std::mem::take(&mut self.gestures);
+        self.recognizer.feed(input, &mut gestures);
+        self.dispatch(&mut gestures);
+        self.gestures = gestures;
+        if self.recognizer.latched() != was_latched {
+            self.changed.chrome = true;
+        }
+        self.finish_call()
+    }
+
+    /// A wheel or trackpad scroll at a screen point: Ctrl zooms about the point, otherwise the sheet pans.
+    pub fn wheel(&mut self, at: V2, delta: V2, mods: Mods, t_ms: f64) -> Effects {
+        self.now_ms = self.now_ms.max(t_ms);
+        let step = if mods.ctrl {
+            let k = 1.0 + delta.y.abs() * 0.002;
+            ViewMove::Zoom { about: at, k: if delta.y < 0.0 { k } else { 1.0 / k } }
+        } else {
+            ViewMove::Pan(V2::new(-delta.x, -delta.y))
+        };
+        self.move_view(step);
+        let mut gestures = std::mem::take(&mut self.gestures);
+        self.recognizer.tick(t_ms, &mut gestures);
+        self.dispatch(&mut gestures);
+        self.gestures = gestures;
+        self.finish_call()
+    }
+
+    /// Time passes with no input; settles tap series.
+    pub fn tick(&mut self, t_ms: f64) -> Effects {
+        self.now_ms = self.now_ms.max(t_ms);
+        let mut gestures = std::mem::take(&mut self.gestures);
+        self.recognizer.tick(t_ms, &mut gestures);
+        self.dispatch(&mut gestures);
+        self.gestures = gestures;
+        self.finish_call()
+    }
+
+    fn move_view(&mut self, m: ViewMove) {
+        self.view = match m {
+            ViewMove::Pan(d) => self.view.pan(d),
+            ViewMove::Zoom { about, k } => {
+                let k = k.clamp(1e-6 / self.view.px_per_unit, 1e6 / self.view.px_per_unit);
+                self.view.zoom_about(about, k)
+            }
+        };
+        self.changed.view = true;
+        self.changed.chrome = true; // the shown scale
+    }
+
+    fn dispatch(&mut self, gestures: &mut Vec<Gesture>) {
+        for g in gestures.drain(..) {
+            if let Gesture::View(m) = g {
+                self.move_view(m);
+            } else if let Some(ev) = self.event_of(g) {
+                let out = self.run(Some(&ev));
+                self.apply(out);
+            }
+        }
+    }
+
+    /// A gesture in screen px as a tool event in sheet units, through the aids.
+    fn event_of(&mut self, g: Gesture) -> Option<Event> {
+        let units_per_px = 1.0 / self.view.px_per_unit;
+        let aided = self.tool.aided();
+        let point = |p: Point, origin: Option<V2>, aids: &Aids, view: &Viewport| {
+            let at = view.to_sheet(p.at);
+            let at = if aided { aids.apply(&AidCx { origin, mods: p.mods, units_per_px }, at) } else { at };
+            Point { at, ..p }
+        };
+        Some(match g {
+            Gesture::Begin { p, count, latched } => {
+                let at = self.view.to_sheet(p.at);
+                self.origin = Some(at);
+                Event::Begin { p: Point { at, ..p }, count, latched }
+            }
+            Gesture::Move { p } => Event::Move { p: point(p, self.origin, &self.aids, &self.view) },
+            Gesture::End { p, tap } => {
+                let p = point(p, self.origin, &self.aids, &self.view);
+                self.origin = None;
+                Event::End { p, tap }
+            }
+            Gesture::Cancel => {
+                self.origin = None;
+                Event::Cancel
+            }
+            Gesture::Settled { count, at } => Event::Settled { count, at: self.view.to_sheet(at) },
+            Gesture::Hover { p } => Event::Hover { p: point(p, None, &self.aids, &self.view) },
+            Gesture::View(_) => return None,
+        })
+    }
+
+    fn run(&mut self, ev: Option<&Event>) -> Outcome {
+        let units_per_px = 1.0 / self.view.px_per_unit;
+        let mut cx = Cx {
+            book: &self.book,
+            cache: &mut self.cache,
+            sheet: &self.sheet,
+            style: self.style,
+            units_per_px,
+            ids: &mut self.ids,
+        };
+        match ev {
+            Some(ev) => self.tool.on(ev, &mut cx),
+            None => self.tool.finish(&mut cx),
+        }
+    }
+
+    /// Applies a tool's outcome: commits its edits as one step, shows its draft, moves the view.
+    fn apply(&mut self, out: Outcome) {
+        if !out.edits.is_empty() {
+            self.commit(out.edits);
+        }
+        if let Some(d) = out.draft {
+            self.scene.draft(&self.sheet, &d);
+        }
+        if let Some(s) = out.shift {
+            self.view.centre = self.view.centre.plus(s);
+            self.changed.view = true;
+        }
+    }
+
+    /// The only place the book changes from input or commands.
+    fn commit(&mut self, edits: Vec<Edit>) -> bool {
+        let stamp = self.stamp();
+        match edit::commit(&mut self.book, &mut self.history, edits, stamp) {
+            Ok(()) => {
+                self.scene.sync(&self.book, &mut self.cache);
+                self.changed.chrome = true;
+                true
+            }
+            Err(e) => {
+                let seq = self.notice.as_ref().map_or(1, |n| n.seq.wrapping_add(1));
+                self.notice = Some(Notice { seq, text: e.to_string() });
+                self.changed.chrome = true;
+                false
+            }
+        }
+    }
+
+    /// Ends any contact (keeping what was drawn) and lets the tool keep what is pending, before a tool change,
+    /// undo, or a sheet switch.
+    fn put_down(&mut self) {
+        let mut gestures = std::mem::take(&mut self.gestures);
+        self.recognizer.release(&mut gestures);
+        self.dispatch(&mut gestures);
+        self.gestures = gestures;
+        let out = self.run(None);
+        self.apply(out);
+    }
+}

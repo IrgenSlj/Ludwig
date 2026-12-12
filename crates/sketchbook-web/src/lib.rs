@@ -1,0 +1,129 @@
+//! The sketchpad as a WebAssembly module: one [`Bridge`] behind plain exported functions.
+//!
+//! This crate holds only the export attributes. Every rule lives in `ludwig-sketchbook`; the functions here
+//! forward numbers to the bridge and return its results. The client writes commands and books into the exchange
+//! buffer and reads every output from it; it asks for the buffer's address with [`io_ptr`] after each call, since
+//! the buffer may move when it grows.
+//!
+//! Build: `cargo build -p ludwig-sketchbook-web --target wasm32-unknown-unknown --profile wasm`.
+
+use std::cell::RefCell;
+
+use ludwig_sketchbook::pad::Config;
+use ludwig_sketchbook::wire::{Bridge, RawInput};
+
+thread_local! {
+    static PAD: RefCell<Option<Bridge>> = const { RefCell::new(None) };
+}
+
+/// Runs `f` on the bridge, or returns 0 before [`pad_new`].
+fn with(f: impl FnOnce(&mut Bridge) -> u32) -> u32 {
+    PAD.with(|p| p.borrow_mut().as_mut().map_or(0, f))
+}
+
+/// Starts a pad with an empty book; `seed` makes item ids distinct between devices, `epoch_ms` is the wall clock
+/// at start. Returns [`Bridge::all`].
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_new(seed: u32, epoch_ms: f64) -> u32 {
+    let bridge = Bridge::new(Config { project: "sketch".into(), seed, epoch_ms });
+    PAD.with(|p| *p.borrow_mut() = Some(bridge));
+    Bridge::all()
+}
+
+/// The exchange buffer's address in linear memory.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn io_ptr() -> u32 {
+    PAD.with(|p| p.borrow().as_ref().map_or(0, |b| b.buffer().as_ptr() as usize as u32))
+}
+
+/// Grows the buffer to at least `n` bytes for the client to write into; returns its address.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn io_reserve(n: u32) -> u32 {
+    with(|b| b.reserve(n as usize).as_ptr() as usize as u32)
+}
+
+/// One pointer event (codes as in [`RawInput`]); returns effect bits.
+#[allow(unsafe_code, clippy::too_many_arguments)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_input(
+    phase: u32,
+    pointer: u32,
+    id: u32,
+    button: u32,
+    x: f64,
+    y: f64,
+    pressure: f64,
+    tilt_deg: f64,
+    t_ms: f64,
+    mods: u32,
+) -> u32 {
+    with(|b| b.input(RawInput { phase, pointer, id, button, x, y, pressure, tilt_deg, t_ms, mods }))
+}
+
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_wheel(x: f64, y: f64, dx: f64, dy: f64, mods: u32, t_ms: f64) -> u32 {
+    with(|b| b.wheel(x, y, dx, dy, mods, t_ms))
+}
+
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_tick(t_ms: f64) -> u32 {
+    with(|b| b.tick(t_ms))
+}
+
+/// Runs the JSON command in the first `len` bytes of the buffer.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_command(len: u32) -> u32 {
+    with(|b| b.command(len as usize))
+}
+
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_scene() -> u32 {
+    with(Bridge::scene)
+}
+
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_chrome() -> u32 {
+    with(Bridge::chrome)
+}
+
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_book() -> u32 {
+    with(Bridge::book)
+}
+
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_view() -> u32 {
+    with(Bridge::view)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nothing_runs_before_the_pad_starts() {
+        assert_eq!(pad_tick(0.0), 0);
+        assert_eq!(io_ptr(), 0);
+    }
+
+    #[test]
+    fn a_command_goes_through_the_buffer() {
+        assert_eq!(pad_new(1, 0.0), Bridge::all());
+        let json = br#"{"do":"pick","tool":"pen"}"#;
+        let at = io_reserve(json.len() as u32);
+        assert_ne!(at, 0);
+        PAD.with(|p| p.borrow_mut().as_mut().unwrap().reserve(json.len())[..json.len()].copy_from_slice(json));
+        assert_eq!(pad_command(json.len() as u32) & (1 << 31), 0);
+        assert_eq!(pad_view(), 48);
+    }
+}

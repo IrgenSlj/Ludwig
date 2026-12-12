@@ -27,17 +27,24 @@ Outside the crate:
 
 - `crates/sketchbook-web` exports one `Pad` to wasm. It holds the export
   attributes only. Commands and chrome state cross as JSON. Scene changes
-  cross as little-endian `f32` records.
+  cross as little-endian records: each item carries an `f64` origin and its
+  points as `f32` offsets from it, so far-from-zero frames keep sub-mm
+  detail.
 - `apps/sketchpad/` is the browser client: ES modules, no build step, no
   third-party code.
   - `wasm.js` loads the module and wraps the exports.
+  - `scene.js` decodes the scene records; it touches no DOM, so Node tests
+    use it too.
   - `input.js` turns pointer events, coalesced samples and pressure into
     inputs.
   - `paint.js` draws the scene to a canvas: one `Path2D` per item version and
     one transform per frame.
   - `chrome.js` builds group buttons, flyouts and the context bar from the
     catalogue.
-  - `app.js` wires them together.
+  - `icons.js` holds the drawn instruments and command glyphs.
+  - `app.js` wires them together and keeps the book in browser storage.
+- `tools/sketchpad.sh` builds the module; `node tools/sketchpad-check.mjs`
+  runs it headless against the budgets below.
 
 ## Flow
 
@@ -73,7 +80,8 @@ pointer event ─ input.js ─▶ Pad::handle(Input)
 - **No rule in the client.** No tap timers, geometry, undo or tool state in
   JavaScript. The client may keep paint caches and DOM state only.
 - **Budgets:** input to ink within one frame; 60 fps while panning a
-  10 000-stroke book; wasm at most 300 KB.
+  10 000-stroke book; input p99 under 1 ms; wasm at most 512 KB raw and
+  160 KB gzip.
 - Source files stay under ~600 lines. The crate depends on no workspace crate
   and uses no platform trig, so results match on wasm.
 

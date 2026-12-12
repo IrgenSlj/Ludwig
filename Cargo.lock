@@ -710,6 +710,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ludwig-sketchbook-web"
+version = "0.0.0"
+dependencies = [
+ "ludwig-sketchbook",
+]
+
+[[package]]
 name = "lz4_flex"
 version = "0.7.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ludwig sketchbook</title>
+<style>
+:root{--paper:#FBFCFE;--panel:#F0F3F7;--hover:#EAEDF2;--rule:#CFD3DA;--ink:#18191D;--graphite:#4F5358;--muted:#66696F;--clay:#A84A2C;--ochre:#B8862B;--blue:#2B4C8C}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font:14px/1.4 system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#pad{position:fixed;inset:46px 0 0 0;width:100%;height:calc(100% - 46px);touch-action:none;cursor:crosshair;display:block}
+button{font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:3px;padding:4px 6px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button:hover{background:var(--hover)}
+button:disabled{opacity:.35;cursor:default;background:none}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+button[aria-pressed=true]{background:var(--paper);border-color:var(--ink)}
+#top{position:fixed;left:0;right:0;top:0;height:46px;display:flex;align-items:center;gap:10px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--rule)}
+#brand{display:flex;align-items:center;gap:8px;font-weight:700;white-space:nowrap}
+#brand span{font-weight:400;color:var(--graphite)}
+#bar{display:flex;align-items:center;gap:2px}
+#bar .text{padding:4px 9px;color:var(--graphite)}
+.sep{width:1px;height:20px;background:var(--rule);margin:0 4px}
+#sheets{display:flex;gap:2px;align-items:center;overflow:auto}
+#sheets button{white-space:nowrap}
+#sheets button.on{background:var(--paper);border-color:var(--rule)}
+#sheets .tr{display:inline-block;width:10px;height:10px;background:var(--hover);border:1px solid var(--rule);box-shadow:2px 2px 0 -1px var(--paper),2px 2px 0 0 var(--rule)}
+.grow{flex:1}
+#zoom{font:12px ui-monospace,monospace;color:var(--graphite);min-width:56px;text-align:right}
+#tray{position:fixed;left:10px;top:58px;display:flex;flex-direction:column;gap:2px;padding:5px;background:var(--panel);border:1px solid var(--rule);border-radius:3px}
+#tray .group{position:relative;display:grid;justify-items:center;width:60px;padding:6px 2px 4px}
+#tray .group small{font-size:11px;color:var(--graphite);line-height:1.2}
+#tray .group i{position:absolute;right:4px;bottom:4px;border:3px solid transparent;border-right-color:var(--muted);border-bottom-color:var(--muted)}
+#tray .sizes{display:flex;justify-content:center;gap:2px;padding-top:5px;margin-top:3px;border-top:1px solid var(--rule)}
+#tray .sizes button{width:19px;height:22px;justify-content:center;padding:0}
+#tray .sizes b{display:block;border-radius:50%;background:var(--ink)}
+#flyout{position:fixed;left:84px;display:none;flex-direction:column;gap:1px;padding:5px;background:var(--panel);border:1px solid var(--rule);border-radius:3px;z-index:3}
+#flyout.on{display:flex}
+#flyout button{justify-content:flex-start;padding:4px 10px 4px 6px;white-space:nowrap}
+#latch{position:fixed;left:50%;top:56px;transform:translateX(-50%);display:none;align-items:center;gap:8px;padding:5px 12px;background:var(--paper);border:1px solid var(--ink);border-radius:3px;font-size:13px;pointer-events:none;z-index:2}
+#latch::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ochre)}
+#latch.on{display:flex}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);padding:6px 12px;background:var(--ink);color:var(--paper);border-radius:3px;font-size:13px;opacity:0;transition:opacity .14s;pointer-events:none;z-index:4}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<canvas id="pad" aria-label="Sketch sheet"></canvas>
+<header id="top">
+  <div id="brand"><svg viewBox="-34 -34 68 68" width="20" height="20" aria-hidden="true"><path fill="#A84A2C" d="M2.3 -3.5A1.2 1.2 0 0 0 3.5 -2.3L30.8 -2.3A1.2 1.2 0 0 0 32 -3.5L32 -12.3A3 3 0 0 0 29 -15.3L15.3 -15.3L15.3 -29A3 3 0 0 0 12.3 -32L3.5 -32A1.2 1.2 0 0 0 2.3 -30.8ZM3.5 2.3A1.2 1.2 0 0 0 2.3 3.5L2.3 30.8A1.2 1.2 0 0 0 3.5 32L12.3 32A3 3 0 0 0 15.3 29L15.3 15.3L29 15.3A3 3 0 0 0 32 12.3L32 3.5A1.2 1.2 0 0 0 30.8 2.3ZM-2.3 3.5A1.2 1.2 0 0 0 -3.5 2.3L-30.8 2.3A1.2 1.2 0 0 0 -32 3.5L-32 12.3A3 3 0 0 0 -29 15.3L-15.3 15.3L-15.3 29A3 3 0 0 0 -12.3 32L-3.5 32A1.2 1.2 0 0 0 -2.3 30.8ZM-3.5 -2.3A1.2 1.2 0 0 0 -2.3 -3.5L-2.3 -30.8A1.2 1.2 0 0 0 -3.5 -32L-12.3 -32A3 3 0 0 0 -15.3 -29L-15.3 -15.3L-29 -15.3A3 3 0 0 0 -32 -12.3L-32 -3.5A1.2 1.2 0 0 0 -30.8 -2.3Z"/></svg>Ludwig <span>sketchbook</span></div>
+  <nav id="bar" aria-label="Sketch"></nav>
+  <span class="sep"></span>
+  <nav id="sheets" aria-label="Sheets"></nav>
+  <span class="grow"></span>
+  <span id="zoom" title="Zoom, or the scale where the sheet has one"></span>
+</header>
+<nav id="tray" aria-label="Tools"></nav>
+<div id="flyout" role="menu"></div>
+<div id="latch" role="status"></div>
+<div id="toast" role="alert"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

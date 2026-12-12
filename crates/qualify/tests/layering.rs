@@ -6,6 +6,8 @@ use std::path::Path;
 const ALLOWED: &[(&str, &[&str])] = &[
     ("kernel", &[]),
     ("sketchbook", &[]),
+    // Export attributes only; every rule stays in the sketchbook.
+    ("sketchbook-web", &["ludwig-sketchbook"]),
     ("material", &[]),
     ("geometry", &[]),
     ("geometry-occt", &["ludwig-geometry"]),

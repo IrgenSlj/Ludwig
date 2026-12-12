@@ -1,0 +1,213 @@
+//! Commands: everything a client asks of the pad that is not pointer input.
+//!
+//! A command is data (`{"do": "pick", "tool": "eraser"}`), so the UI, keyboard shortcuts, tests and an agent all
+//! drive the pad the same way.
+
+use serde::Deserialize;
+
+use super::{Effects, Pad};
+use crate::V2;
+use crate::edit::{self, Edit};
+use crate::model::{Anchor, Book, Medium, SheetId, SheetKind, Size};
+use crate::taps::LiftOn;
+use crate::tool::catalogue::{self, Group};
+use crate::view::{CSS_PX_PER_MM, Viewport};
+
+/// One request to the pad.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(tag = "do", rename_all = "snake_case")]
+pub enum Command {
+    /// Pick a tool by entry id, or a group by name (its last used entry).
+    Pick {
+        tool: String,
+    },
+    Undo,
+    Redo,
+    /// Change the medium or size new marks are made with.
+    Style {
+        #[serde(default)]
+        medium: Option<Medium>,
+        #[serde(default)]
+        size: Option<Size>,
+    },
+    /// The canvas has this size in screen px; the sheet point at its centre stays there.
+    Resize {
+        width: f64,
+        height: f64,
+    },
+    /// Zoom about the canvas centre.
+    Zoom {
+        k: f64,
+    },
+    /// Back to the sheet's home framing (or the origin at paper scale).
+    Home,
+    /// What lifts a latched pen.
+    Lift {
+        on: LiftOn,
+    },
+    /// Replace the book with a `ludwig.sketch/1` document.
+    Load {
+        book: String,
+    },
+    /// Add a sheet on top and make it active.
+    NewSheet {
+        kind: SheetKind,
+        name: String,
+    },
+    /// Make a sheet active.
+    Select {
+        sheet: String,
+    },
+}
+
+/// Why a command was refused. A refused command changes nothing.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PadError {
+    UnknownTool(String),
+    NoSheet(String),
+    Format(String),
+    Edit(String),
+    Invalid(&'static str),
+}
+
+impl std::fmt::Display for PadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            PadError::UnknownTool(t) => write!(f, "no tool {t:?}"),
+            PadError::NoSheet(s) => write!(f, "no sheet {s:?}"),
+            PadError::Format(e) => write!(f, "not a sketchbook: {e}"),
+            PadError::Edit(e) => write!(f, "refused: {e}"),
+            PadError::Invalid(why) => f.write_str(why),
+        }
+    }
+}
+
+impl std::error::Error for PadError {}
+
+impl Pad {
+    /// Carries out one command.
+    pub fn command(&mut self, cmd: Command) -> Result<Effects, PadError> {
+        match cmd {
+            Command::Pick { tool } => self.pick(&tool)?,
+            Command::Undo | Command::Redo => {
+                self.put_down();
+                let stamp = self.stamp();
+                let done = if cmd == Command::Undo {
+                    edit::undo(&mut self.book, &mut self.history, stamp)
+                } else {
+                    edit::redo(&mut self.book, &mut self.history, stamp)
+                };
+                if done {
+                    self.scene.sync(&self.book, &mut self.cache);
+                }
+                self.changed.chrome = true;
+            }
+            Command::Style { medium, size } => {
+                self.style.medium = medium.unwrap_or(self.style.medium);
+                self.style.size = size.unwrap_or(self.style.size);
+                self.changed.chrome = true;
+            }
+            Command::Resize { width, height } => {
+                if !(width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0) {
+                    return Err(PadError::Invalid("a canvas needs a positive size"));
+                }
+                self.view.at = V2::new(width / 2.0, height / 2.0);
+                self.changed.view = true;
+            }
+            Command::Zoom { k } => {
+                if !(k.is_finite() && k > 0.0) {
+                    return Err(PadError::Invalid("a zoom needs a positive factor"));
+                }
+                self.move_view(crate::gesture::ViewMove::Zoom { about: self.view.at, k });
+            }
+            Command::Home => {
+                let home = self.book.sheet(&self.sheet).and_then(|s| s.head.home);
+                self.view = match home {
+                    Some(h) => Viewport::from_home(&h, self.view.at, CSS_PX_PER_MM),
+                    None => Viewport::new(V2::default(), self.view.at, CSS_PX_PER_MM),
+                };
+                self.changed.view = true;
+                self.changed.chrome = true;
+            }
+            Command::Lift { on } => {
+                self.lift = on;
+                self.recognizer.set_lift(on);
+                self.changed.chrome = true;
+            }
+            Command::Load { book } => self.load(&book)?,
+            Command::NewSheet { kind, name } => {
+                self.put_down();
+                let id = SheetId(format!("sheet-{}", self.ids.item(None).0));
+                let add = Edit::AddSheet { id: id.clone(), name, kind, anchor: Anchor::PAGE };
+                if !self.commit(vec![add]) {
+                    return Err(PadError::Edit(self.notice.as_ref().map(|n| n.text.clone()).unwrap_or_default()));
+                }
+                self.sheet = id;
+            }
+            Command::Select { sheet } => {
+                let id = SheetId(sheet);
+                if self.book.sheet(&id).is_none_or(|s| s.head.meta.deleted) {
+                    return Err(PadError::NoSheet(id.0));
+                }
+                self.put_down();
+                self.sheet = id;
+                self.changed.chrome = true;
+            }
+        }
+        Ok(self.finish_call())
+    }
+
+    fn pick(&mut self, name: &str) -> Result<(), PadError> {
+        let entry = match Group::ALL.iter().find(|g| g.name().eq_ignore_ascii_case(name)) {
+            Some(&g) => self.last_in(g),
+            None => catalogue::find(name),
+        }
+        .ok_or_else(|| PadError::UnknownTool(name.to_owned()))?;
+        if let Some(m) = entry.medium {
+            self.style.medium = m;
+        }
+        self.last.insert(entry.group, entry.id);
+        self.changed.chrome = true;
+        if std::ptr::eq(entry, self.entry) {
+            return Ok(());
+        }
+        self.put_down();
+        self.entry = entry;
+        self.tool = entry.make();
+        Ok(())
+    }
+
+    /// A group's last used entry, or its first.
+    pub(super) fn last_in(&self, g: Group) -> Option<&'static catalogue::Entry> {
+        self.last.get(&g).and_then(|id| catalogue::find(id)).or_else(|| g.entries().next())
+    }
+
+    fn load(&mut self, text: &str) -> Result<(), PadError> {
+        let book = Book::from_json(text).map_err(|e| PadError::Format(e.to_string()))?;
+        self.put_down();
+        self.book = book;
+        self.history = Default::default();
+        self.cache = Default::default();
+        self.scene.reset();
+        match self.book.sheets.iter().find(|s| !s.head.meta.deleted) {
+            Some(s) => self.sheet = s.id(),
+            None => {
+                self.sheet = SheetId("sheet-1".into());
+                let add = Edit::AddSheet {
+                    id: self.sheet.clone(),
+                    name: "Sheet 1".into(),
+                    kind: SheetKind::Paper,
+                    anchor: Anchor::PAGE,
+                };
+                let stamp = self.stamp();
+                edit::commit(&mut self.book, &mut self.history, vec![add], stamp)
+                    .map_err(|e| PadError::Edit(e.to_string()))?;
+                self.history = Default::default();
+            }
+        }
+        self.scene.sync(&self.book, &mut self.cache);
+        self.changed.chrome = true;
+        self.changed.view = true;
+        Ok(())
+    }
+}

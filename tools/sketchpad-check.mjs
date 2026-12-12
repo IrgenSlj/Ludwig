@@ -1,0 +1,111 @@
+// Drives the built sketchpad module the way the browser client does, and checks its budgets.
+// Run tools/sketchpad.sh first, then: node tools/sketchpad-check.mjs
+// Exits 1 when a check fails. Prints the measurements as JSON.
+
+import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+import { performance } from 'node:perf_hooks';
+import { instantiate, Pad, FX } from '../apps/sketchpad/wasm.js';
+import { decode, KIND } from '../apps/sketchpad/scene.js';
+
+const BUDGET = { rawBytes: 512 * 1024, gzipBytes: 160 * 1024, inputP99Ms: 1, loadMs: 1500 };
+const bytes = readFileSync(new URL('../apps/sketchpad/sketchpad.wasm', import.meta.url));
+const pad = new Pad(await instantiate(bytes), 7, 0);
+const fails = [];
+const check = (ok, what) => ok || fails.push(what);
+
+/** A client view of the scene, as the painter keeps it, without drawing. */
+const shown = { items: new Map(), orders: new Map(), layers: [], draft: null };
+const take = () =>
+  decode(pad.scene(), {
+    reset: () => (shown.items.clear(), shown.orders.clear()),
+    layers: (l) => (shown.layers = l),
+    remove: (h) => shown.items.delete(h),
+    upsert: (h, sheet, ox, oy, parts) => {
+      for (const p of parts) {
+        check([1, 2, 3, 4, 5].includes(p.kind), `part kind ${p.kind}`);
+        for (const run of p.runs) check(run.every(Number.isFinite), 'finite points');
+      }
+      shown.items.set(h, { sheet, ox, oy, parts });
+    },
+    order: (sheet, hs) => shown.orders.set(sheet, hs),
+    draft: (sheet, ox, oy, parts, hidden) => (shown.draft = { parts, hidden }),
+  });
+
+let t = 0;
+const lat = [];
+const input = (phase, x, y) => {
+  t += 8;
+  const a = performance.now();
+  const bits = pad.input(phase, 1, 1, 0, x, y, 0.4 + 0.2 * Math.sin(t / 50), 20, t, 0);
+  if (bits & FX.SCENE) take();
+  lat.push(performance.now() - a);
+  return bits;
+};
+
+pad.command({ do: 'resize', width: 1200, height: 800 });
+take();
+
+// 1000 pen strokes of 40 samples each: draw, then read the scene as the client does every frame.
+const STROKES = 1000;
+for (let s = 0; s < STROKES; s++) {
+  const x0 = 40 + (s % 40) * 28, y0 = 40 + Math.floor(s / 40) * 28;
+  input(0, x0, y0);
+  for (let i = 1; i < 40; i++) input(1, x0 + i * 0.6, y0 + Math.sin(i / 4) * 6);
+  input(2, x0 + 24, y0);
+}
+lat.sort((a, b) => a - b);
+const p = (q) => lat[Math.floor(q * (lat.length - 1))];
+const order = [...shown.orders.values()][0] || [];
+check(order.length === STROKES, `order has ${order.length} strokes`);
+check(shown.items.size === STROKES, `scene shows ${shown.items.size} items`);
+check(p(0.99) <= BUDGET.inputP99Ms, `input p99 ${p(0.99).toFixed(3)} ms`);
+check(
+  [...shown.items.values()].every((it) => it.parts[0].kind === KIND.INK),
+  'strokes paint as ink',
+);
+
+// Undo removes one stroke from the scene; redo brings it back.
+pad.command({ do: 'undo' });
+take();
+check(shown.items.size === STROKES - 1, 'undo removes one');
+pad.command({ do: 'redo' });
+take();
+check(shown.items.size === STROKES, 'redo restores it');
+
+// The saved book reloads to the same scene in a fresh pad.
+const book = pad.book();
+const fresh = new Pad(await instantiate(bytes), 8, 0);
+fresh.command({ do: 'resize', width: 1200, height: 800 });
+fresh.scene();
+let a = performance.now();
+fresh.command({ do: 'load', book });
+const loadMs = performance.now() - a;
+let upserts = 0;
+decode(fresh.scene(), { reset() {}, layers() {}, remove() {}, upsert: () => upserts++, order() {}, draft() {} });
+check(upserts === STROKES, `reload shows ${upserts}`);
+check(fresh.book() === book, 'reload keeps the book');
+check(loadMs <= BUDGET.loadMs, `load ${loadMs.toFixed(0)} ms`);
+
+// A refused command reports why and changes nothing.
+try {
+  pad.command({ do: 'pick', tool: 'laser' });
+  check(false, 'unknown tool refused');
+} catch (e) {
+  check(/laser/.test(e.message), 'refusal names the tool');
+}
+check(pad.book() === book, 'a refusal changes nothing');
+
+const gzip = gzipSync(bytes, { level: 9 }).length;
+check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);
+check(gzip <= BUDGET.gzipBytes, `wasm gzip ${gzip} B`);
+
+const report = {
+  wasm: { raw: bytes.length, gzip },
+  input: { n: lat.length, p50: +p(0.5).toFixed(4), p99: +p(0.99).toFixed(4), max: +lat.at(-1).toFixed(3) },
+  load: { strokes: STROKES, bookBytes: book.length, ms: +loadMs.toFixed(1) },
+  budget: BUDGET,
+  fails,
+};
+console.log(JSON.stringify(report, null, 2));
+process.exit(fails.length ? 1 : 0);

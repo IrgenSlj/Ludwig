@@ -1,0 +1,106 @@
+// Reads the pad's scene records (format in crates/sketchbook/src/wire.rs) into plain objects.
+// No DOM here, so tools/sketchpad-check.mjs runs it in Node.
+
+export const TAG = { UPSERT: 1, REMOVE: 2, ORDER: 3, DRAFT: 4, LAYERS: 5, RESET: 6 };
+export const KIND = { INK: 1, RINGS: 2, LINES: 3, DOTS: 4, FRAME: 5 };
+
+class Reader {
+  constructor(view, at) {
+    this.v = view;
+    this.at = at;
+  }
+  u32() {
+    const x = this.v.getUint32(this.at, true);
+    this.at += 4;
+    return x;
+  }
+  f32() {
+    const x = this.v.getFloat32(this.at, true);
+    this.at += 4;
+    return x;
+  }
+  f64() {
+    const x = this.v.getFloat64(this.at, true);
+    this.at += 8;
+    return x;
+  }
+  /** Parts with runs as Float32Arrays of x, y offsets from the record's origin, and their offset bounds. */
+  parts() {
+    const n = this.u32();
+    const out = [];
+    const box = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < n; i++) {
+      const kind = this.u32(), rgba = this.u32(), width = this.f32();
+      const runs = [];
+      for (let r = this.u32(); r > 0; r--) {
+        const len = this.u32() * 2;
+        const pts = new Float32Array(len);
+        for (let k = 0; k < len; k += 2) {
+          const x = this.f32(), y = this.f32();
+          pts[k] = x;
+          pts[k + 1] = y;
+          if (x < box[0]) box[0] = x;
+          if (y < box[1]) box[1] = y;
+          if (x > box[2]) box[2] = x;
+          if (y > box[3]) box[3] = y;
+        }
+        runs.push(pts);
+      }
+      const pad = kind === KIND.LINES || kind === KIND.DOTS ? width : 0;
+      box[0] -= pad, box[1] -= pad, box[2] += pad, box[3] += pad;
+      out.push({ kind, rgba, width, runs });
+    }
+    return { parts: out, box };
+  }
+}
+
+/**
+ * Decodes `bytes` (a DataView over the records) and calls one handler per record, in order:
+ * reset(), layers(list), remove(handle), upsert(handle, sheet, ox, oy, parts, box), order(sheet, handles),
+ * draft(sheet, ox, oy, parts, hidden). Unknown tags are skipped.
+ */
+export function decode(view, on) {
+  let at = 0;
+  while (at < view.byteLength) {
+    const tag = view.getUint32(at, true);
+    const words = view.getUint32(at + 4, true);
+    const r = new Reader(view, at + 8);
+    const end = at + 8 + words * 4;
+    switch (tag) {
+      case TAG.RESET:
+        on.reset();
+        break;
+      case TAG.LAYERS: {
+        const list = [];
+        for (let n = r.u32(); n > 0; n--) list.push({ sheet: r.u32(), trace: r.u32() === 1, veil: r.f32() });
+        on.layers(list);
+        break;
+      }
+      case TAG.REMOVE:
+        on.remove(r.u32());
+        break;
+      case TAG.UPSERT: {
+        const handle = r.u32(), sheet = r.u32(), ox = r.f64(), oy = r.f64();
+        const { parts, box } = r.parts();
+        on.upsert(handle, sheet, ox, oy, parts, box);
+        break;
+      }
+      case TAG.ORDER: {
+        const sheet = r.u32();
+        const handles = [];
+        for (let n = r.u32(); n > 0; n--) handles.push(r.u32());
+        on.order(sheet, handles);
+        break;
+      }
+      case TAG.DRAFT: {
+        const sheet = r.u32(), ox = r.f64(), oy = r.f64();
+        const { parts } = r.parts();
+        const hidden = new Set();
+        for (let n = r.u32(); n > 0; n--) hidden.add(r.u32());
+        on.draft(sheet, ox, oy, parts, hidden);
+        break;
+      }
+    }
+    at = end;
+  }
+}

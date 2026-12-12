@@ -1,16 +1,18 @@
 //! The sketchbook: hand-drawn strokes, straight lines, fills and typed notes on sheets that lie over a view, a
-//! drawing sheet, a table or a blank page.
+//! drawing sheet, a table or a blank page. Layers, each using only those above it (see `docs/SKETCHBOOK.md`):
 //!
-//! - [`model`]: the book, its sheets and items, and the merge state every sheet and item carries.
-//! - [`frame`]: what a sheet's units are in the world (a view plane, a camera's image plane, paper mm).
-//! - [`view`]: a sheet on one screen (never stored) and the stored framing that restores it on any screen.
-//! - [`taps`]: multi-tap counting and the pen latch as replayable state machines.
-//! - [`order`]: order keys that always fit between two neighbours, so nobody renumbers.
-//! - [`outline`]: from raw pen samples to a smoothed centreline with a radius per node, and its fill outline.
-//! - [`fill`]: the basic hatch catalogue and its clipping to a fill's boundary.
-//! - [`hit`]: eraser and lasso tests against centrelines.
-//! - [`edit`]: the only way to change a book; undo and redo are new edits; [`edit::merge`] joins two copies.
-//! - [`format`]: `ludwig.sketch/1` JSON.
+//! - Values: [`frame`] (what a sheet's units are in the world), [`view`] (a sheet on one screen, and its stored
+//!   home).
+//! - Model: [`model`] (book, sheets, items, merge state), [`order`] (order keys), [`format`] (`ludwig.sketch/1`).
+//! - Derive: [`outline`] (centrelines and ink outlines), [`fill`] (hatches), [`hit`] (eraser and lasso tests),
+//!   [`paint`] (what a painter draws, with colours), [`cache`] (all of it per item state).
+//! - Change: [`edit`], the only way to change a book; undo and redo are new edits; [`edit::merge`] joins copies.
+//! - Recognize: [`taps`] (multi-tap and the pen latch), [`gesture`] (contacts, pinch, pan) as replayable state
+//!   machines.
+//! - Aids: [`aid`], constraints chained between input and tool.
+//! - Tools: [`tool`], one state machine per tool and the catalogue.
+//! - Session: [`pad`], the single writer.
+//! - Scene: [`scene`], what painters need, as changes; [`wire`] carries it and commands across a byte buffer.
 //!
 //! Stored strokes keep the raw samples; widths and outlines are derived, so a medium can be retuned without
 //! rewriting books. Depends on no workspace crate and no platform maths (no trig), so results match on every
@@ -18,16 +20,24 @@
 
 #![forbid(unsafe_code)]
 
+pub mod aid;
+pub mod cache;
 pub mod edit;
 pub mod fill;
 pub mod format;
 pub mod frame;
+pub mod gesture;
 pub mod hit;
 pub mod model;
 pub mod order;
 pub mod outline;
+pub mod pad;
+pub mod paint;
+pub mod scene;
 pub mod taps;
+pub mod tool;
 mod v2;
 pub mod view;
+pub mod wire;
 
 pub use v2::V2;

@@ -62,12 +62,12 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 ### A. Input and gestures
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
-| A1 | Double tap starts the pen with no pressure and the hand can lift; a tap stops it; timing must feel consistent | Tap recognizer and latch in the crate (ed3ee77); a single press lifts by default; called through wasm | S1 | crate done |
-| A2 | Mouse: the second click starts drawing and it keeps drawing until the next click | Latch on mouse, lift on the next press | S1 | planned |
+| A1 | Double tap starts the pen with no pressure and the hand can lift; a tap stops it; timing must feel consistent | Tap recognizer and latch in the crate (ed3ee77); a single press lifts by default; called through wasm (S1) | S1 | done |
+| A2 | Mouse: the second click starts drawing and it keeps drawing until the next click | Latch on mouse, lift on the next press; pad trace test and browser check (S1) | S1 | done |
 | A3 | The double tap works with almost every tool (ruler, compass, shaper, line, fill, eraser) | Tools take pen-down/up from the latch, not from button state | S2 | planned |
 | A4 | Polyline: a tap or click places a point, a double tap ends, a triple tap ends and closes | Tap counts from the recognizer | S2 | planned |
 | A5 | Freehand stays the most expressive mode | Raw samples kept, outline derived | S2 | done in the crate |
-| A6 | A drawn line is never lost ("pen lifted" dropped strokes) | A press that moved is a stroke, never dropped (taps tests) | S1 | crate done |
+| A6 | A drawn line is never lost ("pen lifted" dropped strokes) | A press that moved is a stroke, never dropped (taps tests); a late second touch keeps the line (pad test) | S1 | done |
 | A7 | Works on phone, laptop trackpad, pen tablet, mouse in a browser, a Windows pen tablet | Device checklist with recorded traces | S8 | planned |
 | A8 | Tab cycles through overlapping items at different depths | Hit list under the pointer, ordered by depth | S3 | planned |
 | A9 | Select tool (hand): pick lines and shapes, move them, Shift to copy | Move edit in the crate, undo as a new version | S3 | planned |
@@ -138,8 +138,8 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
 | J1 | Rebuild the coordinate engine cleanly | Frames, viewport, home (ed3ee77) | — | done |
-| J2 | One engine, no duplicate logic in the browser | wasm bridge crate; layers and rules in `docs/SKETCHBOOK.md` | S1 | planned |
-| J3 | Fast and light | Budgets: input to ink ≤ 1 frame; 60 fps panning a 10 000-stroke book; wasm ≤ 300 KB | S1, S8 | planned |
+| J2 | One engine, no duplicate logic in the browser | `crates/sketchbook-web` and the thin client `apps/sketchpad/`; layers and rules in `docs/SKETCHBOOK.md` | S1 | done |
+| J3 | Fast and light | Budgets: input p99 < 1 ms (0.5 measured); wasm ≤ 512 KB raw / 160 KB gzip (480 / 137); 60 fps panning a 10 000-stroke book checked in S8 | S1, S8 | S1 done |
 | J4 | A clean module, usable in other projects | No workspace dependency (layering test) | — | rule |
 
 ### K. Extension

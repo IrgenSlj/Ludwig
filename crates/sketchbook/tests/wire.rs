@@ -1,0 +1,155 @@
+//! The bridge's byte formats, read back the way a client reads them.
+
+use ludwig_sketchbook::V2;
+use ludwig_sketchbook::pad::Config;
+use ludwig_sketchbook::paint::{Geom, Part, Rgba};
+use ludwig_sketchbook::scene::{Delta, DraftView, Layer, Upsert};
+use ludwig_sketchbook::wire::{self, Bridge, REFUSED, RawInput};
+
+/// Reads records as a client does: tag, word count, payload.
+struct Reader<'a> {
+    b: &'a [u8],
+    at: usize,
+}
+
+impl Reader<'_> {
+    fn u32(&mut self) -> u32 {
+        let v = u32::from_le_bytes(self.b[self.at..self.at + 4].try_into().unwrap());
+        self.at += 4;
+        v
+    }
+    fn f32(&mut self) -> f32 {
+        f32::from_bits(self.u32())
+    }
+    fn f64(&mut self) -> f64 {
+        let v = f64::from_le_bytes(self.b[self.at..self.at + 8].try_into().unwrap());
+        self.at += 8;
+        v
+    }
+    /// Parts back as absolute points per run.
+    fn parts(&mut self, o: V2) -> Vec<(u32, u32, Vec<Vec<V2>>)> {
+        (0..self.u32())
+            .map(|_| {
+                let (kind, rgba, _width) = (self.u32(), self.u32(), self.f32());
+                let runs = (0..self.u32())
+                    .map(|_| {
+                        (0..self.u32())
+                            .map(|_| {
+                                let (x, y) = (self.f32(), self.f32());
+                                V2::new(o.x + f64::from(x), o.y + f64::from(y))
+                            })
+                            .collect()
+                    })
+                    .collect();
+                (kind, rgba, runs)
+            })
+            .collect()
+    }
+}
+
+fn records(b: &[u8]) -> Vec<(u32, usize, usize)> {
+    let mut r = Reader { b, at: 0 };
+    let mut out = Vec::new();
+    while r.at < b.len() {
+        let tag = r.u32();
+        let words = r.u32() as usize;
+        out.push((tag, r.at, words));
+        r.at += words * 4;
+    }
+    assert_eq!(r.at, b.len(), "records tile the buffer");
+    out
+}
+
+#[test]
+fn every_record_kind_round_trips() {
+    let far = V2::new(1.0e6, -2.5e5); // a plan in model mm, far from the origin
+    let ink = Part {
+        geom: Geom::Ink(vec![far, far.plus(V2::new(0.125, 0.0)), far.plus(V2::new(0.0, 0.25))]),
+        colour: Rgba(0x1122_33ff),
+    };
+    let rings = Part {
+        geom: Geom::Rings(vec![vec![far, far.plus(V2::new(1.0, 0.0))], vec![far.plus(V2::new(0.5, 0.5))]]),
+        colour: Rgba(1),
+    };
+    let lines =
+        Part { geom: Geom::Lines { segs: vec![[far, far.plus(V2::new(3.0, 0.0))]], width: 0.25 }, colour: Rgba(2) };
+    let delta = Delta {
+        reset: true,
+        layers: Some(vec![Layer { sheet: 1, trace: false, veil: 0.0 }, Layer { sheet: 4, trace: true, veil: 0.45 }]),
+        upserts: vec![Upsert { handle: 2, sheet: 1, parts: vec![ink, rings, lines] }],
+        removes: vec![9],
+        orders: vec![(1, vec![2, 3])],
+        draft: Some(DraftView { sheet: 1, parts: Vec::new(), hidden: vec![3] }),
+    };
+    let mut b = Vec::new();
+    wire::encode(&delta, &mut b);
+    let recs = records(&b);
+    let tags: Vec<u32> = recs.iter().map(|r| r.0).collect();
+    assert_eq!(
+        tags,
+        [wire::TAG_RESET, wire::TAG_LAYERS, wire::TAG_REMOVE, wire::TAG_UPSERT, wire::TAG_ORDER, wire::TAG_DRAFT]
+    );
+
+    let (_, at, _) = recs[3];
+    let mut r = Reader { b: &b, at };
+    assert_eq!((r.u32(), r.u32()), (2, 1));
+    let o = V2::new(r.f64(), r.f64());
+    assert_eq!(o, far, "the origin is the first point, exact");
+    let parts = r.parts(o);
+    assert_eq!(parts.len(), 3);
+    assert_eq!((parts[0].0, parts[0].1), (1, 0x1122_33ff));
+    assert_eq!(parts[0].2[0][1], far.plus(V2::new(0.125, 0.0)), "sub-mm detail survives far from zero");
+    assert_eq!(parts[1].2.len(), 2, "one run per ring");
+    assert_eq!(parts[2].2[0].len(), 2, "one run per segment");
+
+    let (_, at, _) = recs[1];
+    let mut r = Reader { b: &b, at };
+    assert_eq!(r.u32(), 2);
+    assert_eq!((r.u32(), r.u32(), r.f32()), (1, 0, 0.0));
+    assert_eq!((r.u32(), r.u32(), r.f32()), (4, 1, 0.45));
+}
+
+fn raw(phase: u32, x: f64, y: f64, t_ms: f64) -> RawInput {
+    RawInput { phase, pointer: 0, id: 1, button: 0, x, y, pressure: 0.5, tilt_deg: 0.0, t_ms, mods: 0 }
+}
+
+fn command(b: &mut Bridge, json: &str) -> u32 {
+    b.reserve(json.len())[..json.len()].copy_from_slice(json.as_bytes());
+    b.command(json.len())
+}
+
+#[test]
+fn the_bridge_runs_a_session_through_its_buffer() {
+    let mut b = Bridge::new(Config { project: "p".into(), seed: 3, epoch_ms: 0.0 });
+    assert_eq!(command(&mut b, r#"{"do":"resize","width":640,"height":480}"#) & 4, 4, "the view changed");
+    b.input(raw(0, 100.0, 100.0, 10.0));
+    for i in 1..=8 {
+        b.input(raw(1, 100.0 + f64::from(i) * 20.0, 100.0, 10.0 + f64::from(i) * 16.0));
+    }
+    let fx = b.input(raw(2, 260.0, 100.0, 200.0));
+    assert_eq!(fx & 1, 1, "scene changed");
+    let len = b.scene() as usize;
+    let tags: Vec<u32> = records(&b.buffer()[..len]).iter().map(|r| r.0).collect();
+    assert!(tags.contains(&wire::TAG_UPSERT) && tags.contains(&wire::TAG_ORDER));
+
+    let len = b.chrome() as usize;
+    let chrome: serde_json::Value = serde_json::from_slice(&b.buffer()[..len]).unwrap();
+    assert_eq!(chrome["tool"], "pencil");
+    assert_eq!(chrome["can_undo"], true);
+
+    let len = b.book() as usize;
+    let book = String::from_utf8(b.buffer()[..len].to_vec()).unwrap();
+    assert!(book.contains("ludwig.sketch/1"));
+
+    assert_eq!(b.view(), 48);
+    let e = f64::from_le_bytes(b.buffer()[32..40].try_into().unwrap());
+    assert_eq!(e, 320.0, "the sheet origin sits at the canvas centre");
+
+    let out = command(&mut b, r#"{"do":"pick","tool":"laser"}"#);
+    assert_ne!(out & REFUSED, 0);
+    let why = String::from_utf8(b.buffer()[..(out & !REFUSED) as usize].to_vec()).unwrap();
+    assert!(why.contains("laser"));
+    assert_ne!(command(&mut b, "not json") & REFUSED, 0);
+    assert_eq!(b.input(RawInput { phase: 9, ..raw(0, 0.0, 0.0, 300.0) }), 0, "malformed input is dropped");
+    assert_eq!(b.input(raw(1, f64::NAN, 0.0, 300.0)), 0);
+}

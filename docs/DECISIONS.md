@@ -145,7 +145,25 @@ criteria live here; machine-specific measurements stay in the ignored
   - Painting to a pixel buffer in wasm: it copies every frame and is larger.
     Canvas paths with a cached `Path2D` per item are faster for vector ink.
 - **Would reverse:** the input-to-ink budget missed because of the call
-  boundary, or the module over 300 KB without a way to split it.
+  boundary, or the module over 512 KB raw / 160 KB gzip without a way to
+  split it.
+- **Amended 2026-12-12 (S1):** the probe's 205 KB had no serde. The pad reads
+  and writes `ludwig.sketch/1` and takes JSON commands, and serde is about
+  200 KB of the 480 KB module (137 KB gzip, size-optimised). The budget is
+  512 KB raw and 160 KB gzip, checked by `tools/sketchpad-check.mjs`; input
+  p99 measured 0.5 ms. A hand-written codec to win back the size would be a
+  second format to keep in step.
+
+### JSON floats round-trip exactly (2026-12-12)
+
+- **Decision:** `serde_json` is built with `float_roundtrip` in the
+  sketchbook and the engine.
+- **Why:** the default parser can be one unit in the last place off. A saved
+  book reloaded differently from the one in memory, so merge and replay
+  diverged. A property test (`samples_round_trip_exactly`) fails without the
+  feature and passes with it.
+- **Cost:** slower float parsing (a 3 MB book of 1000 strokes loads in about
+  40 ms in wasm) and about 20 KB of wasm.
 
 ### Interaction: grouped tools show the last used; taps are a recognizer (2026-12-12)
 

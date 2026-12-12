@@ -1,0 +1,307 @@
+//! The bridge to a client across a byte buffer: scene changes as packed little-endian records, commands and
+//! chrome as JSON. It is safe Rust and tested natively; `crates/sketchbook-web` only exports it.
+//!
+//! # Scene records
+//!
+//! Every field is 4 bytes, so records stay 4-byte aligned. A record is `tag: u32, words: u32` and then `words`
+//! words of payload, so a reader can skip a tag it does not know.
+//!
+//! | Tag | Record | Payload |
+//! |---|---|---|
+//! | 6 | reset | none: forget everything shown |
+//! | 5 | layers | `n`, then per sheet bottom first `sheet, trace (0/1), veil: f32` |
+//! | 2 | remove | `handle` |
+//! | 1 | upsert | `handle, sheet, origin x: f64, origin y: f64, parts` |
+//! | 3 | order | `sheet, n, handles…` |
+//! | 4 | draft | `sheet, origin x: f64, origin y: f64, parts, n hidden, handles…` |
+//!
+//! `parts` is `n`, then per part `kind, rgba, width: f32, runs`, then per run `n` and `n` points as `x: f32,
+//! y: f32`. Kinds: 1 ink (one run, non-zero fill), 2 rings (one run per ring, even-odd fill together), 3 lines (one
+//! run per segment, stroked at `width`), 4 dots (one run, radius `width`), 5 frame (one closed run, thin stroke).
+//!
+//! Points are sent relative to the record's origin (an f64 pair, its first point), so sheet coordinates far from
+//! zero (a plan in model mm) keep their precision in f32. The painter adds the origin in f64 to the view transform.
+
+use crate::V2;
+use crate::gesture::{Button, Mods, Phase, PointerInput};
+use crate::pad::{Command, Config, Effects, Pad};
+use crate::paint::{Geom, Part};
+use crate::scene::Delta;
+use crate::taps::Pointer;
+
+pub const TAG_UPSERT: u32 = 1;
+pub const TAG_REMOVE: u32 = 2;
+pub const TAG_ORDER: u32 = 3;
+pub const TAG_DRAFT: u32 = 4;
+pub const TAG_LAYERS: u32 = 5;
+pub const TAG_RESET: u32 = 6;
+
+/// Writes one record at a time into a byte buffer.
+struct Writer<'a> {
+    out: &'a mut Vec<u8>,
+    start: usize,
+}
+
+impl<'a> Writer<'a> {
+    fn record(out: &'a mut Vec<u8>, tag: u32) -> Self {
+        out.extend_from_slice(&tag.to_le_bytes());
+        let start = out.len();
+        out.extend_from_slice(&0u32.to_le_bytes());
+        Self { out, start }
+    }
+    fn u32(&mut self, v: u32) {
+        self.out.extend_from_slice(&v.to_le_bytes());
+    }
+    fn f32(&mut self, v: f64) {
+        self.out.extend_from_slice(&(v as f32).to_le_bytes());
+    }
+    fn f64(&mut self, v: f64) {
+        self.out.extend_from_slice(&v.to_le_bytes());
+    }
+    fn len(&mut self, n: usize) {
+        self.u32(u32::try_from(n).expect("counts fit in u32"));
+    }
+    fn origin(&mut self, o: V2) {
+        self.f64(o.x);
+        self.f64(o.y);
+    }
+    fn run(&mut self, o: V2, pts: impl ExactSizeIterator<Item = V2>) {
+        self.len(pts.len());
+        for p in pts {
+            self.f32(p.x - o.x);
+            self.f32(p.y - o.y);
+        }
+    }
+    fn parts(&mut self, o: V2, parts: &[Part]) {
+        self.len(parts.len());
+        for part in parts {
+            let (kind, width) = match &part.geom {
+                Geom::Ink(_) => (1, 0.0),
+                Geom::Rings(_) => (2, 0.0),
+                Geom::Lines { width, .. } => (3, *width),
+                Geom::Dots { r, .. } => (4, *r),
+                Geom::Frame(_) => (5, 0.0),
+            };
+            self.u32(kind);
+            self.u32(part.colour.0);
+            self.f32(width);
+            match &part.geom {
+                Geom::Ink(p) | Geom::Frame(p) | Geom::Dots { at: p, .. } => {
+                    self.u32(1);
+                    self.run(o, p.iter().copied());
+                }
+                Geom::Rings(rings) => {
+                    self.len(rings.len());
+                    for r in rings {
+                        self.run(o, r.iter().copied());
+                    }
+                }
+                Geom::Lines { segs, .. } => {
+                    self.len(segs.len());
+                    for s in segs {
+                        self.run(o, s.iter().copied());
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl Drop for Writer<'_> {
+    fn drop(&mut self) {
+        let words = u32::try_from((self.out.len() - self.start - 4) / 4).expect("records fit in u32 words");
+        self.out[self.start..self.start + 4].copy_from_slice(&words.to_le_bytes());
+    }
+}
+
+fn origin_of(parts: &[Part]) -> V2 {
+    parts.iter().find_map(|p| p.points().next()).unwrap_or_default()
+}
+
+/// Appends a scene delta as records.
+pub fn encode(delta: &Delta, out: &mut Vec<u8>) {
+    if delta.reset {
+        drop(Writer::record(out, TAG_RESET));
+    }
+    if let Some(layers) = &delta.layers {
+        let mut w = Writer::record(out, TAG_LAYERS);
+        w.len(layers.len());
+        for l in layers {
+            w.u32(l.sheet);
+            w.u32(u32::from(l.trace));
+            w.f32(l.veil);
+        }
+    }
+    for &h in &delta.removes {
+        Writer::record(out, TAG_REMOVE).u32(h);
+    }
+    for up in &delta.upserts {
+        let o = origin_of(&up.parts);
+        let mut w = Writer::record(out, TAG_UPSERT);
+        w.u32(up.handle);
+        w.u32(up.sheet);
+        w.origin(o);
+        w.parts(o, &up.parts);
+    }
+    for (sheet, order) in &delta.orders {
+        let mut w = Writer::record(out, TAG_ORDER);
+        w.u32(*sheet);
+        w.len(order.len());
+        order.iter().for_each(|&h| w.u32(h));
+    }
+    if let Some(d) = &delta.draft {
+        let o = origin_of(&d.parts);
+        let mut w = Writer::record(out, TAG_DRAFT);
+        w.u32(d.sheet);
+        w.origin(o);
+        w.parts(o, &d.parts);
+        w.len(d.hidden.len());
+        d.hidden.iter().for_each(|&h| w.u32(h));
+    }
+}
+
+/// Pointer input as plain numbers, the way a client passes it across.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RawInput {
+    /// 0 down, 1 move, 2 up, 3 cancel.
+    pub phase: u32,
+    /// 0 mouse, 1 pen, 2 touch.
+    pub pointer: u32,
+    pub id: u32,
+    /// 0 primary, 1 middle, 2 secondary, 3 eraser end.
+    pub button: u32,
+    pub x: f64,
+    pub y: f64,
+    pub pressure: f64,
+    pub tilt_deg: f64,
+    pub t_ms: f64,
+    /// 1 shift, 2 alt, 4 ctrl.
+    pub mods: u32,
+}
+
+impl RawInput {
+    /// The input, or `None` for a code out of range or a non-finite number.
+    pub fn decode(&self) -> Option<PointerInput> {
+        let phase = [Phase::Down, Phase::Move, Phase::Up, Phase::Cancel].get(self.phase as usize).copied()?;
+        let pointer = [Pointer::Mouse, Pointer::Pen, Pointer::Touch].get(self.pointer as usize).copied()?;
+        let button =
+            [Button::Primary, Button::Middle, Button::Secondary, Button::Eraser].get(self.button as usize).copied()?;
+        let nums = [self.x, self.y, self.pressure, self.tilt_deg, self.t_ms];
+        if !nums.iter().all(|v| v.is_finite()) {
+            return None;
+        }
+        Some(PointerInput {
+            phase,
+            pointer,
+            id: self.id,
+            button,
+            at: V2::new(self.x, self.y),
+            pressure: self.pressure.clamp(0.0, 1.0),
+            tilt_deg: self.tilt_deg,
+            t_ms: self.t_ms,
+            mods: Mods::from_bits(self.mods),
+        })
+    }
+}
+
+/// A pad and its exchange buffer. Every output replaces the buffer's contents; a client reads the buffer's address
+/// again after each call, since it may have moved.
+pub struct Bridge {
+    pad: Pad,
+    io: Vec<u8>,
+}
+
+/// Returned by [`Bridge::command`] for a refused command; the reason is in the buffer.
+pub const REFUSED: u32 = 1 << 31;
+
+impl Bridge {
+    pub fn new(config: Config) -> Self {
+        Self { pad: Pad::new(config), io: vec![0; 64 * 1024] }
+    }
+
+    pub fn pad(&self) -> &Pad {
+        &self.pad
+    }
+
+    /// The buffer, at least `n` bytes long, for the client to write a command or book into.
+    pub fn reserve(&mut self, n: usize) -> &mut [u8] {
+        if self.io.len() < n {
+            self.io.resize(n, 0);
+        }
+        &mut self.io
+    }
+
+    pub fn buffer(&self) -> &[u8] {
+        &self.io
+    }
+
+    fn put(&mut self, bytes: &[u8]) -> u32 {
+        self.io.clear();
+        self.io.extend_from_slice(bytes);
+        u32::try_from(bytes.len()).expect("outputs fit in u32")
+    }
+
+    /// One pointer event; returns [`Effects::bits`], or 0 for malformed input.
+    pub fn input(&mut self, raw: RawInput) -> u32 {
+        raw.decode().map_or(0, |e| self.pad.handle(&e).bits())
+    }
+
+    pub fn wheel(&mut self, x: f64, y: f64, dx: f64, dy: f64, mods: u32, t_ms: f64) -> u32 {
+        if ![x, y, dx, dy, t_ms].iter().all(|v| v.is_finite()) {
+            return 0;
+        }
+        self.pad.wheel(V2::new(x, y), V2::new(dx, dy), Mods::from_bits(mods), t_ms).bits()
+    }
+
+    pub fn tick(&mut self, t_ms: f64) -> u32 {
+        if !t_ms.is_finite() {
+            return 0;
+        }
+        self.pad.tick(t_ms).bits()
+    }
+
+    /// Runs the JSON command in the first `len` bytes of the buffer. Returns its effects' bits, or [`REFUSED`]
+    /// plus the length of the reason, written to the buffer.
+    pub fn command(&mut self, len: usize) -> u32 {
+        let parsed = self
+            .io
+            .get(..len)
+            .ok_or_else(|| "the command is longer than the buffer".to_owned())
+            .and_then(|b| serde_json::from_slice::<Command>(b).map_err(|e| e.to_string()));
+        match parsed.and_then(|c| self.pad.command(c).map_err(|e| e.to_string())) {
+            Ok(fx) => fx.bits(),
+            Err(why) => REFUSED | self.put(why.as_bytes()),
+        }
+    }
+
+    /// Writes the scene changes since the last call; returns their length in bytes.
+    pub fn scene(&mut self) -> u32 {
+        let delta = self.pad.take_scene();
+        self.io.clear();
+        encode(&delta, &mut self.io);
+        u32::try_from(self.io.len()).expect("outputs fit in u32")
+    }
+
+    /// Writes the chrome as JSON; returns its length.
+    pub fn chrome(&mut self) -> u32 {
+        let json = serde_json::to_vec(&self.pad.chrome()).expect("the chrome serialises");
+        self.put(&json)
+    }
+
+    /// Writes the book as `ludwig.sketch/1` JSON; returns its length.
+    pub fn book(&mut self) -> u32 {
+        let json = self.pad.book().to_json();
+        self.put(json.as_bytes())
+    }
+
+    /// Writes the view transform as six little-endian f64 (see [`crate::view::Viewport::matrix`]); returns 48.
+    pub fn view(&mut self) -> u32 {
+        let bytes: Vec<u8> = self.pad.view().iter().flat_map(|v| v.to_le_bytes()).collect();
+        self.put(&bytes)
+    }
+
+    /// Effects as bits, for a client that wants everything once (start, after a reload).
+    pub fn all() -> u32 {
+        Effects { scene: true, chrome: true, view: true, tick: false }.bits()
+    }
+}
