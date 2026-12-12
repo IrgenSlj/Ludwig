@@ -49,6 +49,29 @@ criteria live here; machine-specific measurements stay in the ignored
 
 ## Accepted
 
+### Sketchbook: raw samples, whole-item versions, undo as new edits (2026-12-12)
+
+- **Decision:** a stroke stores the device's raw samples (position, pressure,
+  tilt, time) and the sheet units per screen pixel it was drawn at. Widths and
+  outlines are derived, so a medium can be retuned without rewriting books.
+  Without real pressure (mouse, trackpad) the stroke says so and weight comes
+  from speed.
+- Each sheet head and item carries an id, a version, a random tie-break, a
+  tombstone flag and an order key (base-62 fraction). A change writes the
+  whole item with the version bumped. Merging keeps the higher version, then the
+  lower tie-break, then the smaller JSON, so every copy converges in any order
+  (property-tested).
+- Undo and redo write the earlier state back as a new version: a peer sees
+  them as ordinary edits, and remote changes never enter local history.
+- Geometry uses only `+ − × ÷ √`; a test pins the outline bits on native and
+  wasm.
+- **Rejected:** storing rendered widths (locks the look in); per-field deltas
+  (strokes are immutable, so whole-item writes are small and simpler to merge);
+  shape recognition while drawing (ink stays ink; reading a sketch is an
+  explicit agent action).
+- **Would reverse:** live co-drawing on one sheet at a rate where whole-item
+  writes cost too much bandwidth.
+
 ### Kernel numeric model (2026-12-11)
 
 - **Decision:** the own kernel (`crates/kernel`) works in mm, `f64`, inside a

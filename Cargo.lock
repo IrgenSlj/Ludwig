@@ -697,6 +697,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ludwig-sketchbook"
+version = "0.0.0"
+dependencies = [
+ "proptest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lz4_flex"
 version = "0.7.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"

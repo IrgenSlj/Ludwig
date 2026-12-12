@@ -1,0 +1,237 @@
+//! The sketchbook contract: edits, undo as new versions, merge convergence, the file format, eraser and lasso.
+
+use ludwig_sketchbook::V2;
+use ludwig_sketchbook::edit::{Edit, EditError, History, Stamp, commit, merge, redo, undo};
+use ludwig_sketchbook::hit::{Lasso, Shape, lasso};
+use ludwig_sketchbook::model::{
+    Anchor, Body, Book, ItemId, Medium, Note, Place, Pressure, Sample, SheetId, SheetKind, Size, Stroke,
+};
+use ludwig_sketchbook::outline::{outline, trace};
+use proptest::prelude::*;
+
+fn st(nonce: u32) -> Stamp {
+    Stamp { nonce, at_ms: 1_797_000_000_000 + nonce as u64 }
+}
+
+fn sheet() -> SheetId {
+    SheetId("s".into())
+}
+
+fn id(s: &str) -> ItemId {
+    ItemId(s.into())
+}
+
+/// A straight pen stroke from `a` to `b`.
+fn stroke(a: V2, b: V2) -> Body {
+    let samples = (0..=20)
+        .map(|i| {
+            let t = i as f64 / 20.0;
+            Sample { at: a.lerp(b, t), pressure: 0.6, tilt_deg: 0.0, t_ms: i as f64 * 8.0 }
+        })
+        .collect();
+    Body::Stroke(Stroke { pressure: Pressure::Device, scale: 1.0, samples })
+}
+
+fn add(i: &str, body: Body) -> Edit {
+    Edit::Add { sheet: sheet(), id: id(i), medium: Medium::Graphite, size: Size::Medium, body }
+}
+
+fn base() -> (Book, History) {
+    let mut book = Book::new("Frame detail");
+    let mut h = History::default();
+    let mut edits = vec![Edit::AddSheet {
+        id: sheet(),
+        name: "Plan markup".into(),
+        kind: SheetKind::Trace,
+        anchor: Anchor::View { view: "plan-1".into() },
+    }];
+    for k in 0..5 {
+        let y = k as f64 * 20.0;
+        edits.push(add(&format!("i{k}"), stroke(V2::new(0.0, y), V2::new(100.0, y))));
+    }
+    commit(&mut book, &mut h, edits, st(1)).unwrap();
+    (book, h)
+}
+
+#[test]
+fn undo_and_redo_are_new_versions() {
+    let (mut book, mut h) = base();
+    commit(&mut book, &mut h, vec![Edit::Delete { sheet: sheet(), id: id("i2") }], st(2)).unwrap();
+    let s = book.sheet(&sheet()).unwrap();
+    assert_eq!(s.live().count(), 4);
+    assert_eq!(s.item(&id("i2")).unwrap().meta.version, 2);
+
+    assert!(undo(&mut book, &mut h, st(3)));
+    let i2 = book.sheet(&sheet()).unwrap().item(&id("i2")).unwrap().clone();
+    assert!(!i2.meta.deleted);
+    assert_eq!((i2.meta.version, i2.meta.nonce), (3, 3));
+
+    assert!(redo(&mut book, &mut h, st(4)));
+    let i2 = book.sheet(&sheet()).unwrap().item(&id("i2")).unwrap();
+    assert!(i2.meta.deleted && i2.meta.version == 4);
+
+    // Undo past the first commit removes the sheet and its strokes as tombstones.
+    assert!(undo(&mut book, &mut h, st(5)) && undo(&mut book, &mut h, st(6)));
+    assert!(!undo(&mut book, &mut h, st(7)));
+    let s = book.sheet(&sheet()).unwrap();
+    assert!(s.head.meta.deleted && s.live().count() == 0);
+}
+
+#[test]
+fn a_refused_batch_changes_nothing() {
+    let (mut book, mut h) = base();
+    let before = book.clone();
+    let err = commit(
+        &mut book,
+        &mut h,
+        vec![
+            Edit::Delete { sheet: sheet(), id: id("i0") },
+            add("i9", stroke(V2::new(0.0, 0.0), V2::new(1.0, 1.0))),
+            add("i1", stroke(V2::new(0.0, 0.0), V2::new(1.0, 1.0))),
+        ],
+        st(2),
+    );
+    assert_eq!(err, Err(EditError::Exists("i1".into())));
+    assert_eq!(book, before);
+    assert!(undo(&mut book, &mut h, st(3)), "the refused batch left no step behind the base one");
+}
+
+#[test]
+fn an_undo_reaches_a_peer_that_already_has_the_stroke() {
+    let (mut a, mut ha) = base();
+    commit(&mut a, &mut ha, vec![add("new", stroke(V2::new(0.0, 0.0), V2::new(5.0, 5.0)))], st(10)).unwrap();
+    let mut b = a.clone();
+    undo(&mut a, &mut ha, st(11));
+    assert_eq!(merge(&mut b, &a), 1);
+    assert!(b.sheet(&sheet()).unwrap().item(&id("new")).unwrap().meta.deleted);
+}
+
+#[test]
+fn file_round_trip_is_byte_stable() {
+    let (mut book, mut h) = base();
+    let note = Body::Note(Note {
+        text: "kitchen needs\nthe morning light".into(),
+        at: V2::new(10.0, 30.0),
+        em: 18.0,
+        extent: V2::new(150.0, 45.0),
+    });
+    commit(&mut book, &mut h, vec![add("n", note)], st(2)).unwrap();
+    commit(
+        &mut book,
+        &mut h,
+        vec![Edit::Place { sheet: sheet(), id: id("n"), place: Place::translate(V2::new(5.0, 0.0)) }],
+        st(3),
+    )
+    .unwrap();
+    let text = book.to_json();
+    assert!(text.starts_with(r#"{"format":"ludwig.sketch/1","project":"Frame detail""#));
+    let back = Book::from_json(&text).unwrap();
+    assert_eq!(back, book);
+    assert_eq!(back.to_json(), text);
+    assert!(Book::from_json(&text.replace("ludwig.sketch/1", "ludwig.sketch/2")).is_err());
+    assert!(Book::from_json(&text.replace(r#""order":"W""#, r#""order":"W0""#)).is_err());
+}
+
+#[test]
+fn eraser_and_lasso() {
+    let (book, _) = base();
+    let s = book.sheet(&sheet()).unwrap();
+    let shapes: Vec<_> = s.live().map(|i| (i.meta.id.clone(), Shape::of(i))).collect();
+    // A short vertical swipe at x = 50 between y = 15 and y = 25 touches only the line at y = 20.
+    let hit: Vec<_> = shapes
+        .iter()
+        .filter(|(_, sh)| sh.erased_by(V2::new(50.0, 15.0), V2::new(50.0, 25.0), 0.5))
+        .map(|(i, _)| i.as_str())
+        .collect();
+    assert_eq!(hit, ["i1"]);
+    // A swipe 3 units beside a line (ink half-width about 1.3) misses at tolerance 0.5 and hits at 2.
+    let beside = |tol| shapes[0].1.erased_by(V2::new(40.0, -3.0), V2::new(60.0, -3.0), tol);
+    assert!(!beside(0.5) && beside(2.0));
+
+    let loop_ = [V2::new(-10.0, -10.0), V2::new(110.0, -10.0), V2::new(110.0, 30.0), V2::new(-10.0, 30.0)];
+    let ids = |mode| lasso(s, &loop_, mode).iter().map(|i| i.meta.id.clone()).collect::<Vec<_>>();
+    assert_eq!(ids(Lasso::Contain), ["i0", "i1"]);
+    let cut = [V2::new(50.0, -10.0), V2::new(150.0, -10.0), V2::new(150.0, 50.0), V2::new(50.0, 50.0)];
+    assert!(lasso(s, &cut, Lasso::Contain).is_empty());
+    assert_eq!(lasso(s, &cut, Lasso::Touch).len(), 3);
+}
+
+/// Bits of a fixed outline: identical on every target (run on wasm too).
+#[test]
+fn outline_is_deterministic() {
+    let Body::Stroke(s) = stroke(V2::new(0.0, 0.0), V2::new(37.0, 11.0)) else { unreachable!() };
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for m in Medium::ALL {
+        for p in outline(&trace(m, Size::Bold, &s)) {
+            for b in [p.x.to_bits(), p.y.to_bits()] {
+                h = (h ^ b).wrapping_mul(0x0100_0000_01b3);
+            }
+        }
+    }
+    assert_eq!(h, OUTLINE_BITS, "outline bits changed: {h:#x}");
+}
+
+const OUTLINE_BITS: u64 = 0x0456_8414_9f25_5a8a;
+
+#[derive(Clone, Debug)]
+enum Op {
+    Add(u8),
+    Delete(u8),
+    Move(u8, i8),
+    Restyle(u8),
+    Raise(u8),
+    Undo,
+}
+
+fn op() -> impl Strategy<Value = Op> {
+    prop_oneof![
+        (0u8..8).prop_map(Op::Add),
+        (0u8..8).prop_map(Op::Delete),
+        (0u8..8, any::<i8>()).prop_map(|(k, d)| Op::Move(k, d)),
+        (0u8..8).prop_map(Op::Restyle),
+        (0u8..8).prop_map(Op::Raise),
+        Just(Op::Undo),
+    ]
+}
+
+fn run(book: &mut Book, h: &mut History, peer: &str, ops: &[(Op, u32)]) {
+    for (n, (op, nonce)) in ops.iter().enumerate() {
+        let item = |k: u8| if k < 5 { id(&format!("i{k}")) } else { id(&format!("{peer}{k}")) };
+        let edit = match op {
+            Op::Add(k) => add(&format!("{peer}{k}"), stroke(V2::new(*k as f64, 0.0), V2::new(9.0, n as f64))),
+            Op::Delete(k) => Edit::Delete { sheet: sheet(), id: item(*k) },
+            Op::Move(k, d) => {
+                Edit::Place { sheet: sheet(), id: item(*k), place: Place::translate(V2::new(*d as f64, 1.0)) }
+            }
+            Op::Restyle(k) => {
+                Edit::Restyle { sheet: sheet(), id: item(*k), medium: Medium::RedPencil, size: Size::Fine }
+            }
+            Op::Raise(k) => Edit::Raise { sheet: sheet(), id: item(*k) },
+            Op::Undo => {
+                undo(book, h, st(*nonce));
+                continue;
+            }
+        };
+        let _ = commit(book, h, vec![edit], st(*nonce));
+    }
+}
+
+proptest! {
+    #[test]
+    fn merge_converges(
+        a_ops in prop::collection::vec((op(), any::<u32>()), 0..24),
+        b_ops in prop::collection::vec((op(), any::<u32>()), 0..24),
+    ) {
+        let (base, _) = base();
+        let (mut a, mut b) = (base.clone(), base.clone());
+        run(&mut a, &mut History::default(), "a", &a_ops);
+        run(&mut b, &mut History::default(), "b", &b_ops);
+        let mut ab = a.clone();
+        merge(&mut ab, &b);
+        let mut ba = b.clone();
+        merge(&mut ba, &a);
+        prop_assert_eq!(&ab.sheets, &ba.sheets);
+        prop_assert_eq!(merge(&mut ab, &a), 0);
+        prop_assert_eq!(merge(&mut ab, &b), 0);
+    }
+}

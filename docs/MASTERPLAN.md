@@ -122,6 +122,7 @@ dry-run, propose and commit contract (spec/07, spec/15) made visible.
 | `geometry` | f64 math, units, tolerance budgets, profiles, placements, the `KernelAdapter` trait | Built |
 | `geometry-occt` | Exact solids, booleans, sections, STEP, hidden-line projection | Built (OCCT 7.9.3) |
 | `sketch` | 2D entities, snapping maths, constraint solver | New |
+| `sketchbook` | Hand sketches and notes on sheets over views, drawing sheets, tables or blank pages; pen geometry, eraser, lasso, undo, merge, `ludwig.sketch/1`. Never edits the model: a sketch reaches the agent as strokes plus what they lie on, and the answer is a proposal | Started |
 | `model` | Document types, ids, `Edit`, `ChangeSet`, pure `apply`, schema migrations. Pure, builds for wasm | New (split from `engine::model`) |
 | `engine` | `Session` (single writer), propose/commit, evaluation, exact queries, generative names, save, engine thread and kernel workers. Native | Built (Preview 0 scope) |
 | `ops` | The command registry: typed parameters, prompt sequences, bindings per keymap preset, preconditions, AI descriptions and examples; the canonical command-language parser and printer. Pure | New (split from `engine::command` and the client code) |
