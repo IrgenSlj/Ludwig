@@ -124,6 +124,29 @@ criteria live here; machine-specific measurements stay in the ignored
   then the anchor would hold the view's persistent id and the stored frame
   would only detect drift.
 
+### Sketchbook: interaction lives in the crate, the browser only paints (2026-12-12)
+
+- **Decision:** the sketchpad is rewritten on the layers in
+  `docs/SKETCHBOOK.md`. Recognizers, aids, tools and one session (`pad`, the
+  single writer) join the existing values, model, derive and change layers in
+  `crates/sketchbook`. A scene read model holds geometry in sheet units for the
+  painter. `crates/sketchbook-web` exports the pad to wasm and holds the export
+  attributes only: its `#[unsafe(no_mangle)]` items are the one `unsafe`
+  outside `crates/geometry-occt`. There is no other unsafe code and no new
+  dependency. `apps/sketchpad/` paints and forwards input, and holds no rule.
+- **Why:** prototype 4 duplicated tap timing, tools and undo in script, and its
+  double tap drifted from the tested recognizer. A probe on 2026-12-12 built
+  the crate for the browser at 205 KB with no imports and no dependency, at
+  about 10 ns a call.
+- **Rejected:**
+  - Logic kept in both script and Rust: the two drift.
+  - A web framework or a wasm binding generator: new dependencies, for a few
+    dozen functions.
+  - Painting to a pixel buffer in wasm: it copies every frame and is larger.
+    Canvas paths with a cached `Path2D` per item are faster for vector ink.
+- **Would reverse:** the input-to-ink budget missed because of the call
+  boundary, or the module over 300 KB without a way to split it.
+
 ### Interaction: grouped tools show the last used; taps are a recognizer (2026-12-12)
 
 - **Decision (all of Ludwig, not only the pad):** a group of related tools

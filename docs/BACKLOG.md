@@ -38,6 +38,10 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
   tap is a setting.
 - The wasm exports live in a new small crate, `crates/sketchbook-web`: export
   attributes only, no other unsafe code, no new dependency.
+- The sketchpad is rewritten, not extended (owner, 2026-12-12): a clean
+  modular architecture as part of the overall infrastructure, with methodical
+  code and named design patterns. The plan is `docs/SKETCHBOOK.md`. P4 is
+  reference only, and no P4 code is carried over unreviewed.
 
 ## Stages
 
@@ -134,7 +138,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
 | J1 | Rebuild the coordinate engine cleanly | Frames, viewport, home (ed3ee77) | — | done |
-| J2 | One engine, no duplicate logic in the browser | wasm bridge crate | S1 | planned |
+| J2 | One engine, no duplicate logic in the browser | wasm bridge crate; layers and rules in `docs/SKETCHBOOK.md` | S1 | planned |
 | J3 | Fast and light | Budgets: input to ink ≤ 1 frame; 60 fps panning a 10 000-stroke book; wasm ≤ 300 KB | S1, S8 | planned |
 | J4 | A clean module, usable in other projects | No workspace dependency (layering test) | — | rule |
 
@@ -146,10 +150,10 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 ### L. Design canvas (brand and UI)
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
-| L1 | Column mark: shown alone, more abstract; no dashed lines, no dots behind the Ls, no outer beige boxes; one clay colour, no line weights. Options: no grey outline; outer outline only; outer outline + black Ls; black Ls only. Smaller sizes get more abstract and may change colour | New board | D1 | planned |
+| L1 | Column mark: shown alone, more abstract; no dashed lines, no dots behind the Ls, no outer beige boxes; one clay colour, no line weights. Options: no grey outline; outer outline only; outer outline + black Ls; black Ls only. Smaller sizes get more abstract and may change colour | Board "Column mark, reduced": three ring families × six options, size ladder 240→18 px, small sizes in five colours | D1 | done (canvas draft 3) |
 | L2 | Wordmark in the display font, bold italic, the column section in place of the square dot, carefully refined | Draft 2 base | D1 | in progress |
 | L3 | Palette extended; pencil, ink and blue pen for different roles | Draft 2 | D1 | done in draft 2 |
-| L4 | Command icons as large as their frame allows, with weight or fills and sparse colour for group, kit or action; hand-sketched and unique | Icons board | D2 | planned |
+| L4 | Command icons as large as their frame allows, with weight or fills and sparse colour for group, kit or action; hand-sketched and unique | Icons draft 3: drawings fit to 21.6 of 24 units, heavier pen per size, fills on the acted-on part, colour by kind of action (look, draw, make, change, file) | D2 | done (canvas draft 3) |
 | L5 | Main view: simple, but new and intriguing, not standard | Options board | D3 | planned |
 | L6 | Ideas kept: radial "weapon wheel" for a general choice (not tools); tools tied to design stage | Ideas board | — | kept |
 | L7 | Terminal and chat combined at the bottom centre, collapsible | Main window board | D3 | in draft 2 |
