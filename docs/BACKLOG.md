@@ -56,7 +56,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | S7 | Diagrams and annotation: bound and elbow arrows, labels, architectural arrow ends, leader with note, revision cloud, level/section/north marks, dimension tool, sketch packs | G3 I1 I2 K1 |
 | S8 | Device pass and polish on every input device; prototype 5 final; the source copied to the lab | A7 J3 |
 
-The S8 size pass (module back under 512/160 KB) runs before S6: after S5 the module is at its 640/200 KB budget.
+The size pass ran before S6 (after S5 the module was at its 640/200 KB budget) and is done: 446 / 158 KB.
 | D1–D4 | Design canvas draft 3: mark options, command icons, main view options, screen tone board | L1–L7 |
 
 ## Ledger
@@ -148,7 +148,7 @@ The S8 size pass (module back under 512/160 KB) runs before S6: after S5 the mod
 |---|---|---|---|---|
 | J1 | Rebuild the coordinate engine cleanly | Frames, viewport, home (ed3ee77) | — | done |
 | J2 | One engine, no duplicate logic in the browser | `crates/sketchbook-web` and the thin client Ludwig Pad, `apps/pad/`; layers and rules in `docs/SKETCHBOOK.md` | S1 | done |
-| J3 | Fast and light | Budgets: input p99 < 1 ms (0.55 measured); wasm ≤ 640 KB raw / 200 KB gzip through S8 (553 / 175 at S4), then a size pass back under 512 / 160 (DECISIONS, "Ludwig Pad's module budget"); 60 fps panning a 10 000-stroke book checked in S8. Tagged choices are read as flat records (`record.rs`), which cut the module by 83 KB | S1, S8 | S1 done; size pass in S8 |
+| J3 | Fast and light | Budgets: input p99 < 1 ms (0.43 measured); wasm ≤ 512 KB raw / 160 KB gzip (446 / 158 after the size pass: the crate's own JSON codec, DECISIONS "Ludwig Pad reads and writes its JSON itself"); 60 fps panning a 10 000-stroke book checked in S8 | S1, S8 | size pass done; 60 fps check in S8 |
 | J4 | A clean module, usable in other projects | No workspace dependency (layering test) | — | rule |
 
 ### K. Extension

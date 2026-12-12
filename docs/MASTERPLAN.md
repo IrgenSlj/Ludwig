@@ -445,7 +445,9 @@ of Rust and two runtime dependencies). These parts carry over:
 | Adopt a framework only when a stated trigger fires | Applies to scripting, mesh booleans and the plugin system |
 
 Not carried over: its own JSON crate (serde is permissive and already in our
-tree), and its web UI stack (Ludwig's UI is Rust).
+tree; the sketchbook alone writes its JSON itself, for the size of its wasm
+module: DECISIONS, "Ludwig Pad reads and writes its JSON itself"), and its web
+UI stack (Ludwig's UI is Rust).
 
 ## 9. Open questions
 
