@@ -14,14 +14,14 @@ Each layer uses only the layers above it in this table.
 
 | Layer | Modules | Owns | Shape |
 |---|---|---|---|
-| Values | `v2`, `frame`, `view`, `pen`, `paper`, `scale` | Points, sheet frames, viewport and home; pen medium, size, dash and colour; paper stocks and formats; drawing scales, zoom steps, scale bar, lengths | Value types, pure functions |
+| Values | `v2`, `angle`, `frame`, `view`, `pen`, `paper`, `scale` | Points, directions without trig (literal degree table, own arctangent, 15° steps); sheet frames, viewport and home; pen medium, size, dash and colour; paper stocks and formats; drawing scales, zoom steps, scale bar, lengths | Value types, pure functions |
 | Model | `model`, `order`, `format`, `record` | Book, sheets (paper, edge, veil, hidden, locked), items (strokes, lines, fills, notes), merge stamps, `ludwig.sketch/1` | Plain data, the only thing stored; tagged choices are read as flat records |
 | Derive | `outline`, `fill`, `hit`, `dash`, `paint`, `ground` | Outlines, hatch marks, hit and lasso tests, dash pieces, ink colours; each sheet's ground (tone, tooth, sheen, shadow, outline, tape) | Pure functions of model data, cached by item id and version |
 | Change | `edit` | Commit, undo and redo as new edits, merge | Command: every change is an `Edit` |
 | Recognize | `taps`, `gesture` | Multi-tap, pen latch, press vs drag, pinch | State machines over timed events; no clock, no I/O |
-| Aids | `aid` | Ruler, set squares, T-square, compass, angle snap | Each aid is a `Constraint`; aids chain between input and tool |
-| Tools | `tool`, `tool/*` | One state machine per tool (select, freehand, polyline, eraser, filler, writer, measure); regions; the catalogue of groups, entries and the controls each reads | Each implements `Tool`; returns a draft and edits, never mutates; reports a status (selection, candidate, note being typed) |
-| Session | `pad` | The single writer: book, history, viewports, recognizers, latch, active tool; sheet, paper and zoom commands (`pad/sheets.rs`, `pad/paper.rs`, `pad/zoom.rs`); what you used last (`pad/prefs.rs`) | Facade; `handle(input)` and `command(cmd)` return what changed; a command arrives as one flat record (`pad/envelope.rs`) |
+| Aids | `aid`, `instrument` | Constraints chained between input and tool (angle snap, guides); the desk: rule, set squares 45° and 30/60°, drafting head, protractor and shape template as data (body rings, edges, scales, grip), laid, moved and turned; a stroke that starts by an edge is held to it; the quick rule; the compass and quick-rule figures | Each aid is a `Constraint`; an instrument is a `Form`, built into coats in a look (acrylic, metal, engrave, mark) the painter knows |
+| Tools | `tool`, `tool/*` | One state machine per tool (select, freehand, polyline, eraser, filler, writer, measure, compass); regions; the catalogue of groups, entries and the controls each reads; an entry either makes a tool or puts an aid out on the desk (`Kind::Desk`) and keeps the tool in hand | Each implements `Tool`; returns a draft and edits, never mutates; reports a status (selection, candidate, note being typed) |
+| Session | `pad` | The single writer: book, history, viewports, recognizers, latch, active tool; sheet, paper and zoom commands (`pad/sheets.rs`, `pad/paper.rs`, `pad/zoom.rs`); the desk's input routing, capture and what it sends (`pad/desk.rs`); what you used last, the desk included (`pad/prefs.rs`) | Facade; `handle(input)` and `command(cmd)` return what changed; a command arrives as one flat record (`pad/envelope.rs`) |
 | Scene | `scene` | What painters need: per-item outlines in sheet units, each sheet's ground, the draft, chrome state | Read model, updated from edits; never stored |
 
 Outside the crate:
@@ -33,7 +33,12 @@ Outside the crate:
   detail. A note's part carries its frame, its corners and its text as
   UTF-8. A layers record carries each sheet's ground, bottom first: flags
   (trace, dark, shadow), tone with its opacity, tooth, sheen, the outline
-  and the parts laid over the marks (tape).
+  and the parts laid over the marks (tape). An instrument record carries a
+  kind's body once, in its own mm, as coats; a desk record carries each
+  instrument's pose (place, axis, mm per sheet unit) with every change; an
+  over record carries the figures drawn above it (the compass, the quick
+  rule, an edge's reading) at a sheet origin. A metal part whose first run
+  has four points is a bar, shaded across; any other is lit as a round.
 - `apps/pad/` is the browser client: ES modules, no build step, no
   third-party code.
   - `wasm.js` loads the module and wraps the exports.
@@ -46,6 +51,12 @@ Outside the crate:
   - `ground.js` paints each sheet's ground under its marks: a tooth tile per
     tone and grain, cached, laid at the sheet's origin; sheen, shadow and
     outline from the record.
+  - `parts.js` builds and draws the parts both marks and instruments are
+    made of.
+  - `desk.js` paints the desk above the sheets: each body built once per
+    kind and drawn through its pose; acrylic tinted with a lit bevel and a
+    shadow that falls only outside the body, metal shaded across, engraving
+    in the ink the scope gives.
   - `chrome.js` builds one rail of round keys on the left and renders the
     chrome state into it. There is no top or bottom bar. It delegates to:
     - `keys.js`: the round key, its tap and hold binding, and the column of
@@ -54,7 +65,8 @@ Outside the crate:
       or onto the key under the finger; the release picks it, by mouse, pen
       or touch alike.
     - `tools.js`: one key per group, washed in the group's hue and showing
-      its last tool.
+      its last tool. An aid out on the desk keeps its key lit and puts a
+      small jewel on its group's key. R toggles straight lines.
     - `values.js`: one key per control the active tool reads
       (`chrome.controls`), showing its value: nib, line, pattern, colour,
       note paper.

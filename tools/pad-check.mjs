@@ -126,6 +126,47 @@ try {
 }
 check(pad.book() === looked, 'a refusal changes nothing');
 
+// Instruments: a rule laid on the desk sends its body once, its pose with every view, and keeps the pen in hand.
+const desk = { bodies: new Map(), poses: null, over: null };
+const look = () =>
+  decode(pad.scene(), {
+    reset() {}, layers() {}, remove() {}, upsert() {}, order() {}, draft() {},
+    instrument: (code, coats) => desk.bodies.set(code, coats),
+    desk: (poses) => (desk.poses = poses),
+    over: (figures) => (desk.over = figures),
+  });
+const sound = (coats) =>
+  coats.length > 0 &&
+  coats.every(
+    (c) => [1, 2, 3, 4].includes(c.look) &&
+      c.parts.every((p) => [1, 2, 3, 4, 5, 6].includes(p.kind) && p.runs.every((r) => r.every(Number.isFinite))),
+  );
+pad.command({ do: 'pick', tool: 'pencil' });
+look();
+pad.command({ do: 'pick', tool: 'rule' });
+look();
+const laid = pad.chrome();
+check(laid.tool === 'pencil' && laid.desk.includes('rule'), 'laying the rule keeps the pencil');
+check(sound(desk.bodies.get(1) || []), 'the rule has a sound body');
+const pose = desk.poses?.[0];
+check(desk.poses?.length === 1 && pose.code === 1 && [pose.x, pose.y, pose.ax, pose.ay, pose.k].every(Number.isFinite), 'the rule has a pose');
+check(Math.abs(Math.hypot(pose.ax, pose.ay) - 1) < 1e-6, 'its axis is a unit');
+desk.bodies.clear();
+pad.command({ do: 'pick', tool: 'template' });
+pad.command({ do: 'pick', tool: 'compass' });
+look();
+check(sound(desk.bodies.get(6) || []), 'the template has a sound body');
+check(desk.poses?.length === 2, 'two instruments lie on the desk');
+check(pad.chrome().tool === 'compass', 'the compass is a tool in hand');
+pad.command({ do: 'pick', tool: 'straight' });
+check(pad.chrome().straight && pad.chrome().desk.includes('straight'), 'straight lines are on');
+pad.command({ do: 'pick', tool: 'straight' });
+pad.command({ do: 'pick', tool: 'rule' });
+pad.command({ do: 'pick', tool: 'template' });
+look();
+check(desk.poses?.length === 0 && !pad.chrome().straight, 'all put away');
+check(pad.book() === looked, 'instruments leave the book as it was');
+
 const gzip = gzipSync(bytes, { level: 9 }).length;
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);
 check(gzip <= BUDGET.gzipBytes, `wasm gzip ${gzip} B`);

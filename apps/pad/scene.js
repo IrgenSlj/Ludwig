@@ -1,8 +1,9 @@
 // Reads the pad's scene records (format in crates/sketchbook/src/wire.rs) into plain objects.
 // No DOM here, so tools/pad-check.mjs runs it in Node.
 
-export const TAG = { UPSERT: 1, REMOVE: 2, ORDER: 3, DRAFT: 4, LAYERS: 5, RESET: 6 };
+export const TAG = { UPSERT: 1, REMOVE: 2, ORDER: 3, DRAFT: 4, LAYERS: 5, RESET: 6, INSTRUMENT: 7, DESK: 8, OVER: 9 };
 export const KIND = { INK: 1, RINGS: 2, LINES: 3, DOTS: 4, FRAME: 5, TEXT: 6 };
+export const LOOK = { ACRYLIC: 1, METAL: 2, ENGRAVE: 3, MARK: 4 };
 
 const utf8 = new TextDecoder();
 
@@ -66,6 +67,15 @@ class Reader {
     }
     return { parts: out, box };
   }
+  /** Coats: parts drawn in one look each, as `{look, parts}`. */
+  coats() {
+    const out = [];
+    for (let n = this.u32(); n > 0; n--) {
+      const look = this.u32();
+      out.push({ look, parts: this.parts().parts });
+    }
+    return out;
+  }
 }
 
 /**
@@ -75,7 +85,9 @@ class Reader {
  * over its items (tape).
  *
  * reset(), layers(list), remove(handle), upsert(handle, sheet, ox, oy, parts, box), order(sheet, handles),
- * draft(sheet, ox, oy, parts, hidden). Unknown tags are skipped.
+ * draft(sheet, ox, oy, parts, hidden), and for the drafting instruments instrument(code, coats) with the body in
+ * its own mm, desk(poses) with `{code, x, y, ax, ay, k}` bottom first, over(figures) with `{code, ox, oy, coats}`.
+ * Unknown tags, and instrument records without a handler, are skipped.
  */
 export function decode(view, on) {
   let at = 0;
@@ -127,6 +139,29 @@ export function decode(view, on) {
         on.draft(sheet, ox, oy, parts, hidden);
         break;
       }
+      case TAG.INSTRUMENT:
+        if (on.instrument) on.instrument(r.u32(), r.coats());
+        break;
+      case TAG.DESK:
+        if (on.desk) {
+          const list = [];
+          for (let n = r.u32(); n > 0; n--) {
+            const code = r.u32(), x = r.f64(), y = r.f64();
+            list.push({ code, x, y, ax: r.f32(), ay: r.f32(), k: r.f32() });
+          }
+          on.desk(list);
+        }
+        break;
+      case TAG.OVER:
+        if (on.over) {
+          const list = [];
+          for (let n = r.u32(); n > 0; n--) {
+            const code = r.u32(), ox = r.f64(), oy = r.f64();
+            list.push({ code, ox, oy, coats: r.coats() });
+          }
+          on.over(list);
+        }
+        break;
     }
     at = end;
   }

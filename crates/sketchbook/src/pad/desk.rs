@@ -1,0 +1,224 @@
+//! The drafting desk in the session. Instruments lie over the sheets: a press on one moves it (on its grip, turns
+//! it; a second finger turns it with the first), before the recognizer sees the press. A pen or mouse still draws
+//! while a finger holds an instrument. A stroke of a guided tool that starts within reach of an edge is held to that
+//! edge to its end; one started with Shift or in straight mode is held to the quick rule. Points between two events
+//! on a round edge are filled in, so an arc never cuts a corner. The desk goes to the painter as bodies, poses and
+//! what is pointed out over them ([`Pad::sync_desk`]).
+
+use super::Pad;
+use crate::V2;
+use crate::gesture::{Button, Phase, Point, PointerInput};
+use crate::ground;
+use crate::instrument::{self, BAND_PX, Desk, Held, Reading, Scope, look};
+use crate::model::Guide;
+use crate::taps::Pointer;
+use crate::tool::Event;
+use crate::tool::catalogue::Aid;
+
+/// The desk and what the current contact has to do with it.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Instruments {
+    pub desk: Desk,
+    /// Every stroke of a guided tool starts on the quick rule.
+    pub straight: bool,
+    /// What the stroke under way is held to, and its last point in sheet units.
+    held: Option<Held>,
+    last: Option<Point>,
+    /// The edge a hovering pointer is within reach of.
+    hover: Option<Held>,
+    /// Pointers the desk has: one moving or turning an instrument, or a finger ignored while one is held.
+    taken: Vec<u32>,
+}
+
+fn lerp(a: f64, b: f64, t: f64) -> f64 {
+    a + (b - a) * t
+}
+
+impl Instruments {
+    /// What a stroke starting at `p` is held to: an edge in reach, else the quick rule when asked for.
+    fn capture(&self, p: &Point, scope: &Scope) -> Option<Held> {
+        let band = BAND_PX[usize::from(p.pointer == Pointer::Touch)];
+        let quick = Held::Ray { from: p.at, frame: V2::new(1.0, 0.0), fine: false, dir: None };
+        self.desk.capture(p.at, band, scope).or((self.straight || p.mods.shift).then_some(quick))
+    }
+
+    /// `p` held to the stroke's edge, after the points a round edge needs before it, as moves with the pen's
+    /// pressure, tilt and time in between.
+    fn follow(&mut self, p: Point, scope: &Scope, out: &mut Vec<Event>) -> Point {
+        let Some(held) = &mut self.held else { return p };
+        let (before, at) = self.desk.guide_point(held, self.last.map(|l| l.at), p.at, scope);
+        if let Some(last) = self.last {
+            let n = before.len() as f64 + 1.0;
+            for (i, b) in before.into_iter().enumerate() {
+                let t = (i as f64 + 1.0) / n;
+                out.push(Event::Move {
+                    p: Point {
+                        at: b,
+                        pressure: lerp(last.pressure, p.pressure, t),
+                        tilt_deg: lerp(last.tilt_deg, p.tilt_deg, t),
+                        t_ms: lerp(last.t_ms, p.t_ms, t),
+                        ..p
+                    },
+                });
+            }
+        }
+        let p = Point { at, ..p };
+        self.last = Some(p);
+        p
+    }
+}
+
+impl Pad {
+    /// What sizes the desk now: the zoom, the screen and the active sheet. A sheet with no paper sizes a template
+    /// on the glass.
+    pub(super) fn scope(&self) -> Scope {
+        let units_per_px = 1.0 / self.view.px_per_unit;
+        let anchor = self.anchor();
+        let glass = self.px_per_mm * units_per_px;
+        Scope {
+            units_per_px,
+            px_per_mm: self.px_per_mm,
+            real_per_unit: anchor.world_per_unit(),
+            paper_per_unit: anchor.paper_per_unit().unwrap_or(1.0 / glass),
+            dark: self.book.sheet(&self.sheet).is_some_and(|s| ground::of(&s.head).dark),
+        }
+    }
+
+    /// Puts an aid out on the desk, or away.
+    pub(super) fn toggle(&mut self, aid: Aid) {
+        match aid {
+            Aid::Lay(kind) => self.lay(kind),
+            Aid::Straight => self.instruments.straight = !self.instruments.straight,
+        }
+    }
+
+    /// Whether an aid is out on the desk.
+    pub(super) fn is_out(&self, aid: Aid) -> bool {
+        match aid {
+            Aid::Lay(kind) => self.instruments.desk.has(kind),
+            Aid::Straight => self.instruments.straight,
+        }
+    }
+
+    /// Lays an instrument out where it lay if that is in view, else in the middle of the view; or puts it away.
+    fn lay(&mut self, kind: instrument::Kind) {
+        let scope = self.scope();
+        let size = self.view.at.scale(2.0);
+        let seen = [V2::default(), V2::new(size.x, 0.0), size, V2::new(0.0, size.y)].map(|c| self.view.to_sheet(c));
+        let lo = seen.iter().fold(seen[0], |a, c| V2::new(a.x.min(c.x), a.y.min(c.y)));
+        let hi = seen.iter().fold(seen[0], |a, c| V2::new(a.x.max(c.x), a.y.max(c.y)));
+        self.instruments.desk.toggle(kind, self.view.centre, (lo, hi), &scope);
+    }
+
+    /// Input the desk takes before the recognizer sees it; returns whether it took it.
+    pub(super) fn desk_input(&mut self, e: &PointerInput) -> bool {
+        let ins = &self.instruments;
+        if ins.desk.is_empty() && ins.taken.is_empty() {
+            return false;
+        }
+        let (scope, at, touch) = (self.scope(), self.view.to_sheet(e.at), e.pointer == Pointer::Touch);
+        let taken = self.instruments.taken.contains(&e.id);
+        match e.phase {
+            Phase::Down if self.instruments.desk.grab().is_some() => {
+                if !touch {
+                    return false; // the pen draws while a finger holds the instrument
+                }
+                self.instruments.desk.press(e.id, at, true, &scope);
+                self.instruments.taken.push(e.id);
+                true
+            }
+            Phase::Down => {
+                let mark = self.tool.guided()
+                    && matches!(
+                        self.instruments.desk.capture(at, BAND_PX[usize::from(touch)], &scope),
+                        Some(Held::Ray { .. })
+                    );
+                let ins = &mut self.instruments;
+                let take = e.button == Button::Primary
+                    && self.recognizer.idle()
+                    && !mark
+                    && ins.desk.press(e.id, at, touch, &scope);
+                if take {
+                    ins.taken.push(e.id);
+                    ins.hover = None;
+                }
+                take
+            }
+            Phase::Move if taken => {
+                self.instruments.desk.drag(e.id, at, &scope);
+                true
+            }
+            Phase::Up | Phase::Cancel if taken => {
+                let ins = &mut self.instruments;
+                ins.taken.retain(|&id| id != e.id);
+                ins.desk.release(e.id);
+                self.changed.chrome = true; // the desk is kept with the settings
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// A tool event with the desk applied: a stroke held from its start, hover within reach of an edge.
+    pub(super) fn guide_event(&mut self, ev: Event, out: &mut Vec<Event>) {
+        let scope = self.scope();
+        let guided = self.tool.guided();
+        let ins = &mut self.instruments;
+        match ev {
+            Event::Begin { p, count, latched } => {
+                ins.held = if guided { ins.capture(&p, &scope) } else { None };
+                (ins.last, ins.hover) = (None, None);
+                let p = ins.follow(p, &scope, out);
+                out.push(Event::Begin { p, count, latched });
+            }
+            Event::Move { p } => {
+                let p = ins.follow(p, &scope, out);
+                out.push(Event::Move { p });
+            }
+            Event::End { p, tap } => {
+                let p = ins.follow(p, &scope, out);
+                out.push(Event::End { p, tap });
+            }
+            Event::Hover { p } => {
+                let band = BAND_PX[usize::from(p.pointer == Pointer::Touch)];
+                let near = if guided { ins.desk.capture(p.at, band, &scope) } else { None };
+                ins.hover = near.filter(|h| matches!(h, Held::Edge { .. }));
+                out.push(ev);
+            }
+            ev => out.push(ev),
+        }
+    }
+
+    /// Whether the stroke under way is held, so the aids leave it alone.
+    pub(super) fn held(&self) -> bool {
+        self.instruments.held.is_some()
+    }
+
+    /// What the stroke under way records.
+    pub(super) fn guide(&self) -> Guide {
+        let ins = &self.instruments;
+        ins.held.map_or(Guide::Hand, |h| ins.desk.guide(&h, &self.scope()))
+    }
+
+    /// The stroke has ended or is void.
+    pub(super) fn let_go(&mut self) {
+        (self.instruments.held, self.instruments.last) = (None, None);
+    }
+
+    /// Queues the desk for the painter: bodies whose reading changed, the poses, and what is pointed out.
+    pub(super) fn sync_desk(&mut self) {
+        let scope = self.scope();
+        let ins = &self.instruments;
+        for form in ins.desk.forms() {
+            let reading = Reading::of(form.sizing, &scope);
+            self.scene.instrument(form.kind.code(), &reading, || look::body(form, &reading));
+        }
+        self.scene.desk(ins.desk.posed(&scope));
+        let mut over = ins.desk.marks(&scope, ins.held.as_ref().or(ins.hover.as_ref()));
+        if let (Some(Held::Ray { from, dir: Some(u), .. }), Some(last)) = (ins.held, ins.last) {
+            over.push(instrument::straight(from, u, last.at, &scope));
+        }
+        over.extend(self.tool.figure(&scope));
+        self.scene.over(over);
+    }
+}

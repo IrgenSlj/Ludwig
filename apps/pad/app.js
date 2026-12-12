@@ -143,13 +143,14 @@ async function main() {
     else if (!mod && e.key === '-' && onSheet) send({ do: 'step', by: -1 });
     else if (e.key === 'Enter' && onSheet) send({ do: 'finish' });
     else if (e.key === 'Tab' && onSheet && !mod) send({ do: 'cycle' });
+    else if (!mod && e.key.toLowerCase() === 'r' && onSheet) send({ do: 'pick', tool: 'straight' });
     else if ((e.key === 'Delete' || e.key === 'Backspace') && onSheet) send({ do: 'delete' });
     else if (e.key === 'Escape') chrome.dismiss() || send({ do: 'cancel' });
     else return;
     e.preventDefault();
   });
   fx(pad.fx | FX.SCENE | FX.VIEW | FX.CHROME);
-  window.pad = { pad, painter }; // for the console and checks
+  window.pad = { pad, painter, send }; // for the console and checks
 }
 
 main().catch((e) => {

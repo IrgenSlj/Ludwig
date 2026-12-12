@@ -2,7 +2,7 @@
 // the note; the field sends the text as it changes, with its widest line measured in em, and ends it on Escape or
 // Ctrl Enter. A tap on the sheet ends it too, through the pad.
 
-import { NOTE_FAMILY, NOTE_LINE } from './paint.js';
+import { NOTE_FAMILY, NOTE_LINE } from './parts.js';
 
 const EM = 100;
 

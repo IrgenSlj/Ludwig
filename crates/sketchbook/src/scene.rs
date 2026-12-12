@@ -5,12 +5,17 @@
 //! or changed items (upserts), removed ones, a sheet's paint order, the sheet stack. The draft is replaced as a
 //! whole. A client takes the queued [`Delta`] once a frame. Geometry is in sheet units; the painter applies the view
 //! transform, so panning and zooming never touch the scene. Each layer carries its sheet's paper ([`Ground`]); on
-//! dark paper, items and the draft are sent with their dark inks shown light ([`ground::on_dark`]). Never stored.
+//! dark paper, items and the draft are sent with their dark inks shown light ([`ground::on_dark`]).
+//!
+//! The drafting instruments are sent the same way, in three parts that change at different rates: an instrument's
+//! body in its own mm, only when its [`Reading`] changes; the desk, each instrument's pose, as it moves; and what
+//! is pointed out over it, when that changes. Never stored.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::cache::Cache;
 use crate::ground::{self, Ground};
+use crate::instrument::{self, Coat, Posed, Reading};
 use crate::model::{Book, ItemId, SheetId, SheetKind};
 use crate::paint::Part;
 use crate::tool::Draft;
@@ -56,6 +61,12 @@ pub struct Delta {
     /// A sheet's items in paint order, for each sheet whose order changed.
     pub orders: Vec<(Handle, Vec<Handle>)>,
     pub draft: Option<DraftView>,
+    /// Instrument bodies to cache, by code, in the instrument's own mm.
+    pub instruments: Vec<(u32, Vec<Coat>)>,
+    /// The instruments on the desk, bottom first, when any moved.
+    pub desk: Option<Vec<Posed>>,
+    /// What is pointed out over the desk, when it changed.
+    pub over: Option<Vec<instrument::Shown>>,
 }
 
 impl Delta {
@@ -66,11 +77,14 @@ impl Delta {
             && self.removes.is_empty()
             && self.orders.is_empty()
             && self.draft.is_none()
+            && self.instruments.is_empty()
+            && self.desk.is_none()
+            && self.over.is_none()
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Shown {
+struct Sent {
     handle: Handle,
     version: u32,
     nonce: u32,
@@ -81,7 +95,7 @@ struct Shown {
 #[derive(Clone, Debug, Default)]
 struct SheetSlot {
     handle: Handle,
-    items: BTreeMap<String, Shown>,
+    items: BTreeMap<String, Sent>,
     order: Vec<Handle>,
     /// The sheet's paper is dark.
     dark: bool,
@@ -96,6 +110,10 @@ pub struct Scene {
     pending: Delta,
     /// Upserts queued, by handle, so a handle changed twice before a take is sent once.
     queued: BTreeMap<Handle, usize>,
+    /// The reading each instrument's body was last sent for, the desk and what was over it.
+    readings: BTreeMap<u32, Reading>,
+    desk: Vec<Posed>,
+    over: Vec<instrument::Shown>,
 }
 
 impl Scene {
@@ -142,14 +160,14 @@ impl Scene {
             let mut seen = BTreeSet::new();
             for item in sheet.live() {
                 let d = cache.get(&sid, item);
-                let shown = Shown { handle: 0, version: d.version, nonce: d.nonce, dark: slot.dark };
+                let shown = Sent { handle: 0, version: d.version, nonce: d.nonce, dark: slot.dark };
                 let handle = match slot.items.get(&item.meta.id) {
-                    Some(s) if Shown { handle: s.handle, ..shown } == *s => s.handle,
+                    Some(s) if Sent { handle: s.handle, ..shown } == *s => s.handle,
                     known => {
                         let handle = known.map_or_else(|| self.handle(), |s| s.handle);
                         let parts = if slot.dark { ground::on_dark(&d.parts) } else { d.parts.clone() };
                         self.queue(Upsert { handle, sheet: slot.handle, parts });
-                        slot.items.insert(item.meta.id.clone(), Shown { handle, ..shown });
+                        slot.items.insert(item.meta.id.clone(), Sent { handle, ..shown });
                         handle
                     }
                 };
@@ -216,6 +234,32 @@ impl Scene {
         let (sheet, dark) = self.sheets.get(&sheet.0).map_or((0, false), |s| (s.handle, s.dark));
         let parts = if dark { ground::on_dark(&draft.parts) } else { draft.parts.clone() };
         self.pending.draft = Some(DraftView { sheet, parts, hidden });
+    }
+
+    /// Queue an instrument's body, made by `body`, unless it was sent for this reading already.
+    pub fn instrument(&mut self, code: u32, reading: &Reading, body: impl FnOnce() -> Vec<Coat>) {
+        if self.readings.get(&code) == Some(reading) {
+            return;
+        }
+        self.readings.insert(code, reading.clone());
+        self.pending.instruments.retain(|(c, _)| *c != code);
+        self.pending.instruments.push((code, body()));
+    }
+
+    /// Queue the desk if any instrument moved, came or went.
+    pub fn desk(&mut self, posed: Vec<Posed>) {
+        if posed != self.desk {
+            self.desk = posed.clone();
+            self.pending.desk = Some(posed);
+        }
+    }
+
+    /// Queue what is pointed out over the desk if it changed.
+    pub fn over(&mut self, shown: Vec<instrument::Shown>) {
+        if shown != self.over {
+            self.over = shown.clone();
+            self.pending.over = Some(shown);
+        }
     }
 
     /// The changes queued since the last take.

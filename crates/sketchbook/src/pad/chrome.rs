@@ -11,7 +11,7 @@ use crate::paper::{FORMATS, Stock};
 use crate::pen::Colour;
 use crate::scale::{Bar, STOPS};
 use crate::taps::LiftOn;
-use crate::tool::catalogue::{Control, Group};
+use crate::tool::catalogue::{self, Control, Group};
 use crate::tool::{Status, Style};
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -103,6 +103,10 @@ pub struct Chrome {
     pub status: Status,
     pub latched: bool,
     pub lift: LiftOn,
+    /// The entries whose aids are out on the desk: instruments laid, straight lines on.
+    pub desk: Vec<&'static str>,
+    /// Straight mode is on.
+    pub straight: bool,
     pub can_undo: bool,
     pub can_redo: bool,
     pub sheet: String,
@@ -186,6 +190,8 @@ impl Pad {
             status: self.status.clone(),
             latched: self.recognizer.latched(),
             lift: self.lift,
+            desk: catalogue::ENTRIES.iter().filter(|e| e.aid().is_some_and(|a| self.is_out(a))).map(|e| e.id).collect(),
+            straight: self.instruments.straight,
             can_undo: self.history.can_undo(),
             can_redo: self.history.can_redo(),
             sheet: self.sheet.0.clone(),

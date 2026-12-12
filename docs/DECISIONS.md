@@ -243,6 +243,49 @@ criteria live here; machine-specific measurements stay in the ignored
 - **Rejected:** saving settings inside the book (they belong to the person and
   the device, not the drawing).
 
+### Drafting instruments lie on the desk; pose on the paper, size on the glass (2026-12-12)
+
+- **Decision:** the pad's instruments (rule, set squares, drafting head,
+  protractor, shape template) are aids on a desk above the sheets, never
+  items in the book. Their places are settings (`pad/prefs.rs`), so a pad
+  hands back the desk as it was left. An instrument's place and angle are in
+  sheet units; its body is sized in glass mm through the calibration, so a
+  300 mm rule is 300 mm on the screen at any zoom, and its ticks read drawing
+  lengths at the sheet's scale. The template is the exception: its holes are
+  paper sizes, so it is paper-sized.
+- The pen is captured only where a stroke starts: a press on paper within a
+  band (12 px fine pointer, 20 px touch) of an edge holds the stroke to that
+  edge until it lifts; the stroke records the guide it followed. A press on a
+  body moves the instrument without turning it; its grip turns it with 15°
+  detents (2° pull) and a level and plumb hold (8° pull); two fingers turn
+  and move it. A window or hole is paper. The desk takes a press only when no
+  contact is active, so it never steals the press that lifts a latched pen.
+- The compass is a tool that draws with the current medium (needle, open,
+  set, swing; a tap lifts), shown as a bow compass up to 140 mm radius on the
+  glass and a beam compass beyond. Shift (or straight mode) draws in 15°
+  steps with the level and plumb hold and shows a rule along the line.
+- Every instrument is data: body rings, edges, scales, a grip. One capture
+  routine, one view builder and one painter path serve them all; the painter
+  gets each coat with a look (acrylic, metal, engraving, mark) and no rules.
+  Angles are unit vectors from closed-form and literal tables; readings use
+  an own arctangent of + − × ÷ and √, so every target reads the same.
+- **Why:** the owner's direction that the instruments come back as real
+  drafting instruments that hand over what was used last; a stroke must stay
+  on the paper line it was drawn along through any pan and zoom.
+- **Rejected:** instruments as book items (they would print and merge as
+  marks); sizing instruments in paper (a rule shrinks to nothing zoomed out);
+  capture during a stroke (a line jumps between edges); summoning aids from
+  the screen border, or cycling aids by tapping a grip (both claimed in a 2011
+  patent on multi-touch drawing aids).
+- An instrument is picked from the Tools key like a tool, but it is laid on
+  the desk (picked again, put away) and the tool in hand stays. Straight
+  lines are the same kind of entry: on, every guided stroke runs on the
+  quick rule without Shift; R toggles them. A fresh instrument is laid
+  where it covers least of those out and of the view's edge, among nine
+  spots in the middle half of the view, centre first; one put away comes
+  back where it lay when that is in view.
+- **Would reverse:** trials showing that a desk per sheet is needed.
+
 ### Materials crate, M1: section hatches as line families (2026-12-12)
 
 - **Decision:** `crates/material` holds drawing materials, starting with

@@ -1,0 +1,159 @@
+//! Drafting instruments on the desk: rule, set squares, drafting head, protractor, shape template, and the
+//! compass's look.
+//!
+//! An instrument is an aid, never a mark: it lies on a [`Desk`] above the sheets and holds strokes to its edges.
+//! Its place and angle ([`Pose`]) are in sheet units, so its edges stay on the same paper line through pan and
+//! zoom; its body is sized in glass mm through the screen's calibration, so it keeps its real size on the screen
+//! ([`Sizing`]). Every instrument is data, a [`Form`] in its own mm: body rings, edges, engraved scales, a dial, a
+//! grip. One capture routine ([`edge`]), one view builder ([`look`]) and one desk serve them all; a new instrument
+//! is a new form, not new code paths.
+
+mod desk;
+pub mod edge;
+mod figure;
+mod form;
+pub mod look;
+mod template;
+mod ticks;
+
+pub use desk::{Desk, DeskRecord, Grab};
+pub use edge::{Edge, Held};
+pub use figure::{Sweep, compass, straight};
+pub use form::{Dial, Form, Label, Metal, Scale, Sizing};
+pub use look::{Coat, Look, Posed, Reading, Shown};
+
+use serde::{Deserialize, Serialize};
+
+use crate::V2;
+
+/// An instrument that can lie on the desk.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// A flat scale rule, 300 mm.
+    Rule,
+    /// A 45° set square, 250 mm along its long side.
+    Square45,
+    /// A 30/60° set square, 300 mm along its long leg.
+    Square60,
+    /// A drafting machine's head: two rules at a right angle on a protractor disc.
+    Head,
+    /// A semicircular protractor, 150 mm across.
+    Protractor,
+    /// A shape template of circles, squares and isometric ellipses, 200 × 110 mm of paper.
+    Template,
+}
+
+impl Kind {
+    pub const ALL: [Kind; 6] =
+        [Kind::Rule, Kind::Square45, Kind::Square60, Kind::Head, Kind::Protractor, Kind::Template];
+
+    /// The number a painter is sent (the compass is 7).
+    pub fn code(self) -> u32 {
+        match self {
+            Kind::Rule => 1,
+            Kind::Square45 => 2,
+            Kind::Square60 => 3,
+            Kind::Head => 4,
+            Kind::Protractor => 5,
+            Kind::Template => 6,
+        }
+    }
+}
+
+/// Where an instrument lies: its origin on the sheet and the direction of its own x axis (a unit vector).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Pose {
+    pub at: V2,
+    pub dir: V2,
+}
+
+impl Pose {
+    pub fn is_valid(&self) -> bool {
+        self.at.is_finite() && self.dir.is_finite() && (self.dir.len() - 1.0).abs() < 1e-6
+    }
+
+    /// The pose with sheet units `k` to one of the instrument's mm.
+    pub fn place(&self, k: f64) -> Place {
+        Place { at: self.at, dir: self.dir, k }
+    }
+}
+
+/// A pose with a size: maps an instrument's own mm (x along `dir`, y a quarter turn counter-clockwise) to sheet
+/// units.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Place {
+    pub at: V2,
+    pub dir: V2,
+    /// Sheet units per instrument mm.
+    pub k: f64,
+}
+
+impl Place {
+    /// A vector in instrument mm as sheet units.
+    pub fn vector(&self, l: V2) -> V2 {
+        self.dir.scale(l.x * self.k).plus(self.dir.perp().scale(l.y * self.k))
+    }
+
+    /// A point in instrument mm on the sheet.
+    pub fn sheet(&self, l: V2) -> V2 {
+        self.at.plus(self.vector(l))
+    }
+
+    /// A sheet point in instrument mm.
+    pub fn local(&self, p: V2) -> V2 {
+        let d = p.minus(self.at).scale(1.0 / self.k);
+        V2::new(d.dot(self.dir), d.dot(self.dir.perp()))
+    }
+}
+
+/// What sizes the desk as it is shown: the zoom, the screen's calibration and the active sheet's scale and paper.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Scope {
+    /// Sheet units per screen px.
+    pub units_per_px: f64,
+    /// Screen px per mm of glass.
+    pub px_per_mm: f64,
+    /// Real mm per sheet unit where the sheet is to scale.
+    pub real_per_unit: Option<f64>,
+    /// Paper mm per sheet unit.
+    pub paper_per_unit: f64,
+    /// The sheet's paper is dark: engravings are shown light.
+    pub dark: bool,
+}
+
+impl Scope {
+    /// Sheet units per mm of glass.
+    pub fn glass(&self) -> f64 {
+        self.px_per_mm * self.units_per_px
+    }
+
+    /// Sheet units per instrument mm for a form sized this way.
+    pub fn k(&self, sizing: Sizing) -> f64 {
+        match sizing {
+            Sizing::Glass => self.glass(),
+            Sizing::Paper => 1.0 / self.paper_per_unit,
+        }
+    }
+
+    /// What a length along a scale reads in: real mm where the sheet is to scale, paper mm otherwise.
+    pub fn read_per_unit(&self) -> f64 {
+        self.real_per_unit.unwrap_or(self.paper_per_unit)
+    }
+}
+
+/// Screen px a stroke may start from an edge and still be held to it: a fine pointer, then a finger.
+pub const BAND_PX: [f64; 2] = [12.0, 20.0];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_place_maps_both_ways() {
+        let p = Place { at: V2::new(10.0, 5.0), dir: V2::new(0.0, 1.0), k: 2.0 };
+        let s = p.sheet(V2::new(3.0, 1.0));
+        assert_eq!(s, V2::new(8.0, 11.0));
+        assert_eq!(p.local(s), V2::new(3.0, 1.0));
+    }
+}

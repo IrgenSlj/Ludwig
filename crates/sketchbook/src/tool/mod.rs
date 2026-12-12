@@ -7,6 +7,7 @@
 //! file here, one entry in [`catalogue`] and its tests.
 
 pub mod catalogue;
+mod compass;
 mod eraser;
 mod filler;
 mod freehand;
@@ -17,6 +18,7 @@ mod region;
 mod select;
 mod writer;
 
+pub use compass::Compass;
 pub use eraser::Eraser;
 pub use filler::Filler;
 pub use freehand::Freehand;
@@ -32,7 +34,8 @@ use crate::cache::Cache;
 use crate::edit::Edit;
 use crate::fill::Pattern;
 use crate::gesture::Point;
-use crate::model::{Book, ItemId, Sheet, SheetId, Sticky};
+use crate::instrument::{Scope, Shown};
+use crate::model::{Book, Guide, ItemId, Sheet, SheetId, Sticky};
 use crate::paint::Part;
 use crate::pen::Pen;
 
@@ -149,6 +152,8 @@ pub struct Cx<'a> {
     /// Sheet units per screen px at the current zoom.
     pub units_per_px: f64,
     pub ids: &'a mut Ids,
+    /// What holds the current contact's points: an instrument's edge, the quick rule, or the hand.
+    pub guide: Guide,
 }
 
 impl Cx<'_> {
@@ -222,6 +227,16 @@ pub trait Tool {
     /// Whether aids constrain this tool's points.
     fn aided(&self) -> bool {
         true
+    }
+
+    /// Whether laid instruments and the quick rule hold this tool's strokes.
+    fn guided(&self) -> bool {
+        false
+    }
+
+    /// An instrument the tool holds while it works (the compass), drawn on the desk.
+    fn figure(&self, _scope: &Scope) -> Option<Shown> {
+        None
     }
 
     /// Where the aids measure from, if not from where the contact began (the last vertex of a polyline).

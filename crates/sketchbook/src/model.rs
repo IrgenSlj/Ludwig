@@ -98,10 +98,20 @@ impl From<Sample> for [f64; 5] {
 pub enum Guide {
     #[default]
     Hand,
-    /// Along a ruler edge through `a` and `b`.
+    /// Along a straight edge through `a` and `b` (a rule, a set square, a protractor's ray).
     Ruler { a: V2, b: V2 },
-    /// Around a compass needle at `centre`.
+    /// Around a centre: a compass needle, a round template hole, a protractor's arc.
     Compass { centre: V2, radius: f64 },
+    /// Round a template hole that is not round: `size` along `axis` (a unit vector) and across it.
+    Template { hole: Hole, centre: V2, axis: V2, size: V2 },
+}
+
+/// The shape of a template hole that is not a circle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Hole {
+    Square,
+    Ellipse,
 }
 
 impl Guide {

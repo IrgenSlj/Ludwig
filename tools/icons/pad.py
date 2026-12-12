@@ -114,6 +114,47 @@ DRAWN = {
         '<path d="M3 15.5h18M3 19.5V11M21 19.5V11M1.5 17.5l3-4M19.5 17.5l3-4"/>' f'<path d="M8.5 9h7"{ACT}/>',
         BLUE,
     ),
+    # The drafting instruments. The edge a line is drawn along is the acting part.
+    "rule": (
+        '<rect x="2" y="7" width="20" height="9" fill="wash"/><rect x="2" y="7" width="20" height="9"/>'
+        '<path d="M5 16v-3M8 16v-1.8M11 16v-3M14 16v-1.8M17 16v-3M20 16v-1.8"/>' f'<path d="M2 16h20"{ACT}/>',
+        BLUE,
+    ),
+    "square45": (
+        '<path d="M3 21H21L3 3Z"/><path d="M7 17.5h7.4L7 10.1Z"/>' f'<path d="M3 3 21 21"{ACT}/>',
+        BLUE,
+    ),
+    "square60": (
+        '<path d="M5 21.5H16L5 2.5Z"/><path d="M8.2 18.3h3.6L8.2 12.1Z"/>' f'<path d="M5 2.5 16 21.5"{ACT}/>',
+        BLUE,
+    ),
+    "head": (
+        '<circle cx="7" cy="17" r="4.6"/><circle cx="7" cy="17" r="1.4" fill="currentColor"/>'
+        '<path d="M11.4 15.4H22v4.2H11.4M8.6 12.6V2H4.4v10.4"/>' f'<path d="M11.6 15.4H22M8.6 2v10.4"{ACT}/>',
+        BLUE,
+    ),
+    "protractor": (
+        '<path d="M2 18C2 12.5 6.5 8 12 8C17.5 8 22 12.5 22 18Z"/><path d="M7 18C7 15.2 9.2 13 12 13C14.8 13 17 15.2 17 18"/>'
+        '<path d="M12 8v2.2M5 11l1.5 1.5M19 11l-1.5 1.5M2.8 14.4l2 .7M21.2 14.4l-2 .7"/>'
+        f'<path d="M12 18v-2.6M9.6 18h4.8"{ACT}/>',
+        BLUE,
+    ),
+    "template": (
+        '<rect x="2" y="5" width="20" height="14" fill="wash"/><rect x="2" y="5" width="20" height="14"/>'
+        '<rect x="12.5" y="7.5" width="6" height="5"/><ellipse cx="9" cy="15.6" rx="4" ry="1.7"/>'
+        '<circle cx="18" cy="15.8" r="1.3"/>' f'<circle cx="7.2" cy="9.8" r="2.6"{ACT}/>',
+        BLUE,
+    ),
+    "compass": (
+        '<circle cx="12" cy="5" r="2"/><path d="M12 3V1M10.9 6.7 6 21.5M13.1 6.7 16.4 17"/>'
+        f'<path d="M16.4 17 18 21.5M3 21.5C8 23.6 16 23.6 21 21.5"{ACT}/>',
+        BLUE,
+    ),
+    "straight": (
+        '<path d="M3 19H12" data-dash="2 1.6"/><path d="M8.6 19C8.6 17.8 8.2 16.8 7.6 16.1"/>'
+        f'<path d="M3 19 21 7"{ACT}/><circle cx="3" cy="19" r="1.3" fill="currentColor"/>',
+        BLUE,
+    ),
     # The layers: sheets of paper lying one over the other, the top one lit.
     "layers": (
         '<path d="M3 16l9 5 9-5"/><path d="M3 12l9 5 9-5"/>' f'<path d="M12 3 21 8 12 13 3 8Z" fill="wash"{ACT}/>',
@@ -179,6 +220,7 @@ SHARED = {
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
 TOOLS = ["select", "hand", "free", "polyline", "pencil", "pen", "ink", "brush", "eraser", "red", "ochre", "marker"]
 TOOLS += ["liner", "wash", "tone", "text", "sticky", "measure"]
+TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "compass", "straight"]
 
 
 def prepare(svg, act, fill, colour):

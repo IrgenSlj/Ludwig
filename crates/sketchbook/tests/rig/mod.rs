@@ -58,6 +58,11 @@ impl Rig {
         self.down(x, y);
         self.up(x, y);
     }
+    /// A wheel scroll that pans the sheet up by `dy` px.
+    pub fn wheel_pan(&mut self, dy: f64) -> Effects {
+        self.t += 16.0;
+        self.pad.wheel(V2::new(400.0, 300.0), V2::new(0.0, dy), Mods::default(), self.t)
+    }
     pub fn wait(&mut self, ms: f64) -> Effects {
         self.t += ms;
         self.pad.tick(self.t)

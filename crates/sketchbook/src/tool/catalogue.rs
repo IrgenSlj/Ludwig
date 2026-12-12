@@ -3,12 +3,15 @@
 //! The catalogue is data plus one factory ([`Entry::make`]); nothing else switches on tool ids. A preset is an
 //! entry with a medium or a pattern: picking "pencil" is the freehand tool with graphite, "wash" the fill tool
 //! laying a solid tint. Group buttons show the group's last used entry; positions inside a group never change with
-//! use. Each kind names the style controls it reads ([`Kind::controls`]), and the client shows only those.
+//! use. Each kind names the style controls it reads ([`Kind::controls`]), and the client shows only those. A
+//! drafting instrument's entry is not a tool: picking it lays the instrument on the desk or puts it away, and the
+//! tool in hand stays.
 
 use serde::Serialize;
 
-use super::{Eraser, Filler, Freehand, Hand, Measure, Polyline, Select, Style, Tool, Writer};
+use super::{Compass, Eraser, Filler, Freehand, Hand, Measure, Polyline, Select, Style, Tool, Writer};
 use crate::fill::Pattern;
+use crate::instrument;
 use crate::pen::Medium;
 
 /// The group buttons, in the order they are shown.
@@ -70,14 +73,26 @@ pub enum Kind {
     Text,
     Sticky,
     Measure,
+    Compass,
+    /// Puts an aid out on the desk, or away, and keeps the tool in hand.
+    Desk(Aid),
+}
+
+/// What a desk entry puts out or away.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Aid {
+    /// An instrument laid on the desk.
+    Lay(instrument::Kind),
+    /// Straight mode: each stroke starts on the quick rule, as with Shift held.
+    Straight,
 }
 
 impl Kind {
     /// The style controls this kind reads, in the order they are shown.
     pub fn controls(self) -> &'static [Control] {
         match self {
-            Kind::Select | Kind::Hand | Kind::Eraser | Kind::Measure => &[],
-            Kind::Freehand | Kind::Polyline => &[Control::Size, Control::Dash, Control::Colour],
+            Kind::Select | Kind::Hand | Kind::Eraser | Kind::Measure | Kind::Desk(_) => &[],
+            Kind::Freehand | Kind::Polyline | Kind::Compass => &[Control::Size, Control::Dash, Control::Colour],
             Kind::Fill => &[Control::Pattern, Control::Size, Control::Colour],
             Kind::Text => &[Control::Size, Control::Colour],
             Kind::Sticky => &[Control::Paper, Control::Size, Control::Colour],
@@ -86,7 +101,7 @@ impl Kind {
 
     /// Whether the tool changes the active sheet's items, and so waits while the sheet is locked or hidden.
     pub fn writes(self) -> bool {
-        !matches!(self, Kind::Hand | Kind::Measure)
+        !matches!(self, Kind::Hand | Kind::Measure | Kind::Desk(_))
     }
 
     /// Whether the tool reads real lengths, and so is refused where the sheet is not to scale.
@@ -122,9 +137,9 @@ impl Entry {
         style
     }
 
-    /// The factory: a fresh tool for this entry.
-    pub fn make(&self) -> Box<dyn Tool> {
-        match self.kind {
+    /// The factory: a fresh tool for this entry, or `None` for an aid on the desk.
+    pub fn make(&self) -> Option<Box<dyn Tool>> {
+        Some(match self.kind {
             Kind::Select => Box::new(Select::new()),
             Kind::Hand => Box::new(Hand::new()),
             Kind::Freehand => Box::new(Freehand::new()),
@@ -134,6 +149,16 @@ impl Entry {
             Kind::Text => Box::new(Writer::new(false)),
             Kind::Sticky => Box::new(Writer::new(true)),
             Kind::Measure => Box::new(Measure::new()),
+            Kind::Compass => Box::new(Compass::new()),
+            Kind::Desk(_) => return None,
+        })
+    }
+
+    /// The aid this entry puts out on the desk.
+    pub fn aid(&self) -> Option<Aid> {
+        match self.kind {
+            Kind::Desk(a) => Some(a),
+            _ => None,
         }
     }
 }
@@ -146,12 +171,16 @@ const fn medium(id: &'static str, name: &'static str, m: Medium) -> Entry {
     Entry { id, group: Group::Draw, name, kind: Kind::Freehand, medium: Some(m), pattern: None }
 }
 
+const fn lay(id: &'static str, name: &'static str, k: instrument::Kind) -> Entry {
+    tool(id, Group::Tools, name, Kind::Desk(Aid::Lay(k)))
+}
+
 const fn pattern(id: &'static str, name: &'static str, p: Pattern) -> Entry {
     Entry { id, group: Group::Fill, name, kind: Kind::Fill, medium: None, pattern: Some(p) }
 }
 
 /// Every entry, grouped, in display order.
-pub static ENTRIES: [Entry; 18] = [
+pub static ENTRIES: [Entry; 26] = [
     tool("select", Group::Sketch, "Select", Kind::Select),
     tool("hand", Group::Sketch, "Hand", Kind::Hand),
     tool("free", Group::Sketch, "Free line", Kind::Freehand),
@@ -164,6 +193,14 @@ pub static ENTRIES: [Entry; 18] = [
     medium("red", "Red pencil", Medium::RedPencil),
     medium("ochre", "Ochre pencil", Medium::Ochre),
     medium("marker", "Marker", Medium::Marker),
+    lay("rule", "Scale rule", instrument::Kind::Rule),
+    lay("square45", "45° set square", instrument::Kind::Square45),
+    lay("square60", "30/60° set square", instrument::Kind::Square60),
+    lay("head", "Drafting head", instrument::Kind::Head),
+    lay("protractor", "Protractor", instrument::Kind::Protractor),
+    lay("template", "Shape template", instrument::Kind::Template),
+    tool("compass", Group::Tools, "Compass", Kind::Compass),
+    tool("straight", Group::Tools, "Straight lines", Kind::Desk(Aid::Straight)),
     tool("measure", Group::Tools, "Measure", Kind::Measure),
     pattern("liner", "Section liner", Pattern::Lines45),
     pattern("wash", "Wash", Pattern::Solid),
@@ -194,5 +231,6 @@ mod tests {
         let order: Vec<Group> = ENTRIES.iter().map(|e| e.group).collect();
         assert!(order.windows(2).all(|w| w[0] <= w[1]), "entries are listed group by group");
         assert_eq!(find("pencil"), Some(first()));
+        assert!(ENTRIES.iter().all(|e| e.make().is_some() != e.aid().is_some()), "an entry is a tool or an aid");
     }
 }

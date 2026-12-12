@@ -269,15 +269,20 @@ impl Pad {
             None => catalogue::find(name),
         }
         .ok_or_else(|| PadError::UnknownTool(name.to_owned()))?;
-        self.style = entry.preset(self.style);
         self.last.insert(entry.group, entry.id);
         self.changed.chrome = true;
+        if let Some(aid) = entry.aid() {
+            self.toggle(aid);
+            return Ok(());
+        }
+        self.style = entry.preset(self.style);
         if std::ptr::eq(entry, self.entry) {
             return Ok(());
         }
+        let Some(tool) = entry.make() else { return Ok(()) };
         self.put_down();
         self.entry = entry;
-        self.tool = entry.make();
+        self.tool = tool;
         Ok(())
     }
 

@@ -8,7 +8,7 @@ use serde::Deserialize;
 use crate::V2;
 use crate::fill::Pattern;
 use crate::frame::{Frame, V3};
-use crate::model::{Anchor, Body, Fill, Guide, Line, Note, Pressure, Sample, Sticky, Stroke};
+use crate::model::{Anchor, Body, Fill, Guide, Hole, Line, Note, Pressure, Sample, Sticky, Stroke};
 
 /// A choice came without a field it needs.
 #[derive(Debug)]
@@ -93,6 +93,7 @@ enum GuideBy {
     Hand,
     Ruler,
     Compass,
+    Template,
 }
 
 #[derive(Deserialize)]
@@ -102,6 +103,9 @@ pub struct GuideRecord {
     b: Option<V2>,
     centre: Option<V2>,
     radius: Option<f64>,
+    hole: Option<Hole>,
+    axis: Option<V2>,
+    size: Option<V2>,
 }
 
 impl TryFrom<GuideRecord> for Guide {
@@ -112,6 +116,12 @@ impl TryFrom<GuideRecord> for Guide {
             GuideBy::Hand => Guide::Hand,
             GuideBy::Ruler => Guide::Ruler { a: need(r.a, "a")?, b: need(r.b, "b")? },
             GuideBy::Compass => Guide::Compass { centre: need(r.centre, "centre")?, radius: need(r.radius, "radius")? },
+            GuideBy::Template => Guide::Template {
+                hole: need(r.hole, "hole")?,
+                centre: need(r.centre, "centre")?,
+                axis: need(r.axis, "axis")?,
+                size: need(r.size, "size")?,
+            },
         })
     }
 }
@@ -203,6 +213,7 @@ mod tests {
         again(Guide::Hand);
         again(Guide::Ruler { a: p(0.0, 0.0), b: p(1.0, 2.0) });
         again(Guide::Compass { centre: p(3.0, 4.0), radius: 5.0 });
+        again(Guide::Template { hole: Hole::Ellipse, centre: p(3.0, 4.0), axis: p(0.0, 1.0), size: p(12.0, 6.9) });
         again(Frame::plan(V3::new(1.0, 2.0, 3.0)));
         let cam = Frame::Camera {
             eye: V3::new(0.0, -5.0, 2.0),

@@ -14,6 +14,9 @@
 //! | 1 | upsert | `handle, sheet, origin x: f64, origin y: f64, parts` |
 //! | 3 | order | `sheet, n, handles…` |
 //! | 4 | draft | `sheet, origin x: f64, origin y: f64, parts, n hidden, handles…` |
+//! | 7 | instrument | `code, coats`: a drafting instrument's body in its own mm, to keep until sent again |
+//! | 8 | desk | `n`, then per instrument bottom first `code, at x: f64, at y: f64, axis x: f32, axis y: f32, k: f32` |
+//! | 9 | over | `n`, then per figure `code, at x: f64, at y: f64, coats` |
 //!
 //! `parts` is `n`, then per part `kind, rgba, width: f32, runs`, then per run `n` and `n` points as `x: f32,
 //! y: f32`. Kinds: 1 ink (one run, non-zero fill), 2 rings (one run per ring, even-odd fill together), 3 lines (one
@@ -25,11 +28,19 @@
 //! opaque it lies); `shape` is one run, the sheet's outline (empty: it covers the view); `over` is parts drawn
 //! over its items (tape), in the `parts` form.
 //!
+//! `coats` is `n`, then per coat `look, parts`. Looks: 1 acrylic, 2 metal, 3 engraving, 4 a mark. A metal part
+//! whose first run has four points is a bar, shaded across from its first point to its last; any other metal part
+//! is lit as a round. Instrument codes: 1 rule, 2 45° square, 3 30/60° square, 4 drafting head, 5 protractor, 6 template, 7
+//! the compass, 8 the quick rule. An instrument's points are its own mm about its origin; the desk places a body
+//! at sheet point `at`, its x along unit `axis`, at `k` sheet units per mm. A figure over the desk is in sheet units
+//! relative to its `at`. An empty desk or over record clears what was shown.
+//!
 //! Points are sent relative to the record's origin (an f64 pair, its first point), so sheet coordinates far from
 //! zero (a plan in model mm) keep their precision in f32. The painter adds the origin in f64 to the view transform.
 
 use crate::V2;
 use crate::gesture::{Button, Mods, Phase, PointerInput};
+use crate::instrument::Coat;
 use crate::pad::{Command, Config, Effects, Pad};
 use crate::paint::{Geom, Part};
 use crate::scene::Delta;
@@ -41,6 +52,9 @@ pub const TAG_ORDER: u32 = 3;
 pub const TAG_DRAFT: u32 = 4;
 pub const TAG_LAYERS: u32 = 5;
 pub const TAG_RESET: u32 = 6;
+pub const TAG_INSTRUMENT: u32 = 7;
+pub const TAG_DESK: u32 = 8;
+pub const TAG_OVER: u32 = 9;
 
 /// Writes one record at a time into a byte buffer.
 struct Writer<'a> {
@@ -77,6 +91,19 @@ impl<'a> Writer<'a> {
             self.f32(p.x - o.x);
             self.f32(p.y - o.y);
         }
+    }
+    fn coats(&mut self, o: V2, coats: &[Coat]) {
+        self.len(coats.len());
+        for c in coats {
+            self.u32(c.look as u32);
+            self.parts(o, &c.parts);
+        }
+    }
+    fn pose(&mut self, code: u32, at: V2, axis: V2) {
+        self.u32(code);
+        self.origin(at);
+        self.f32(axis.x);
+        self.f32(axis.y);
     }
     fn parts(&mut self, o: V2, parts: &[Part]) {
         self.len(parts.len());
@@ -179,6 +206,28 @@ pub fn encode(delta: &Delta, out: &mut Vec<u8>) {
         w.parts(o, &d.parts);
         w.len(d.hidden.len());
         d.hidden.iter().for_each(|&h| w.u32(h));
+    }
+    for (code, coats) in &delta.instruments {
+        let mut w = Writer::record(out, TAG_INSTRUMENT);
+        w.u32(*code);
+        w.coats(V2::default(), coats);
+    }
+    if let Some(desk) = &delta.desk {
+        let mut w = Writer::record(out, TAG_DESK);
+        w.len(desk.len());
+        for p in desk {
+            w.pose(p.code, p.at, p.axis);
+            w.f32(p.k);
+        }
+    }
+    if let Some(over) = &delta.over {
+        let mut w = Writer::record(out, TAG_OVER);
+        w.len(over.len());
+        for s in over {
+            w.u32(s.code);
+            w.origin(s.at);
+            w.coats(s.at, &s.coats);
+        }
     }
 }
 

@@ -1,0 +1,205 @@
+//! The drafting desk through the pad: instruments laid and moved, strokes held to their edges, the quick rule and
+//! the compass, and what the painter is sent.
+//!
+//! The rig's canvas is 800×600 px with the sheet origin at its centre and 96 px per inch, so one paper mm is 3.78
+//! px, and a glass mm is one sheet unit. A rule laid in the middle of the view spans x −150..150 mm and y −16..16
+//! mm: its top edge shows at y 239.5 px, its bottom (scale) edge at 360.5 px.
+
+mod rig;
+
+use ludwig_sketchbook::V2;
+use ludwig_sketchbook::gesture::Mods;
+use ludwig_sketchbook::model::{Body, Guide, Stroke};
+use ludwig_sketchbook::taps::Pointer;
+use rig::Rig;
+
+const PX: f64 = 96.0 / 25.4;
+
+fn strokes(r: &Rig) -> Vec<Stroke> {
+    let sheet = r.pad.book().sheet(r.pad.active_sheet()).unwrap();
+    sheet
+        .live()
+        .filter_map(|i| match &i.body {
+            Body::Stroke(s) => Some(s.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn with_rule() -> Rig {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"rule"}"#);
+    r
+}
+
+#[test]
+fn laying_a_rule_keeps_the_pen_and_sends_its_body_once() {
+    let mut r = with_rule();
+    let chrome = r.pad.chrome();
+    assert_eq!((chrome.tool, chrome.desk.as_slice()), ("pencil", ["rule"].as_slice()), "the pencil stays in hand");
+    let delta = r.pad.take_scene();
+    assert_eq!(delta.instruments.iter().map(|(c, _)| *c).collect::<Vec<_>>(), [1]);
+    let desk = delta.desk.unwrap();
+    assert!(desk.len() == 1 && desk[0].at.dist(V2::new(-150.0, -16.0)) < 1e-9 && (desk[0].k - 1.0).abs() < 1e-12);
+
+    r.wheel_pan(40.0);
+    let delta = r.pad.take_scene();
+    assert!(delta.instruments.is_empty() && delta.desk.is_none(), "a pan moves the paper and the desk together");
+
+    r.cmd(r#"{"do":"pick","tool":"rule"}"#);
+    assert!(r.pad.chrome().desk.is_empty(), "picked again, it is put away");
+    assert_eq!(r.pad.take_scene().desk, Some(Vec::new()));
+}
+
+#[test]
+fn a_fresh_instrument_is_laid_clear_of_those_out() {
+    // A desktop window (423 × 238 mm): wide enough for the rule and the template to lie side by side.
+    let wide = || {
+        let mut r = Rig::new();
+        r.cmd(r#"{"do":"resize","width":1600,"height":900}"#);
+        r
+    };
+    let alone = {
+        let mut r = wide();
+        r.cmd(r#"{"do":"pick","tool":"template"}"#);
+        r.pad.take_scene().desk.unwrap()[0].at
+    };
+    let mut r = wide();
+    r.cmd(r#"{"do":"pick","tool":"rule"}"#);
+    let rule = r.pad.take_scene().desk.unwrap()[0].at;
+    r.cmd(r#"{"do":"pick","tool":"template"}"#);
+    let desk = r.pad.take_scene().desk.unwrap();
+    assert_eq!(desk.iter().map(|p| p.code).collect::<Vec<_>>(), [1, 6]);
+    assert!(desk[0].at.dist(rule) < 1e-9, "the rule stays put");
+    assert!(desk[1].at.dist(alone) > 10.0, "the template moves off the rule's middle");
+
+    r.cmd(r#"{"do":"pick","tool":"template"}"#);
+    r.cmd(r#"{"do":"pick","tool":"template"}"#);
+    let back = r.pad.take_scene().desk.unwrap();
+    assert!(back[1].at.dist(desk[1].at) < 1e-9, "put away and laid again, it comes back where it lay");
+}
+
+#[test]
+fn a_stroke_started_by_an_edge_is_held_to_it() {
+    let mut r = with_rule();
+    r.drag((380.0, 232.0), (520.0, 214.0)); // starts 7.5 px above the top edge, wanders up
+    let s = &strokes(&r)[0];
+    assert!(s.samples.iter().all(|p| (p.at.y - 16.0).abs() < 1e-9), "every point on the edge");
+    assert!((s.samples.last().unwrap().at.x - 120.0 / PX).abs() < 1e-9, "as far along as the pen went");
+    assert!(matches!(s.guide, Guide::Ruler { a, b } if (a.y - 16.0).abs() < 1e-9 && (b.y - 16.0).abs() < 1e-9));
+
+    r.drag((380.0, 200.0), (520.0, 180.0)); // 40 px off: free
+    assert_eq!(strokes(&r)[1].guide, Guide::Hand);
+}
+
+#[test]
+fn a_latched_pen_started_by_an_edge_stays_on_it() {
+    let mut r = with_rule();
+    r.click(380.0, 232.0);
+    r.down(380.0, 232.0);
+    assert!(r.pad.chrome().latched, "a double tap by the edge puts the pen down");
+    r.up(380.0, 232.0);
+    for i in 1..=14 {
+        r.mv(380.0 + f64::from(i) * 10.0, 232.0 - f64::from(i)); // hovering, wandering up
+    }
+    r.click(520.0, 100.0);
+    assert!(!r.pad.chrome().latched);
+    r.wait(600.0);
+    let s = &strokes(&r)[0];
+    assert!(matches!(s.guide, Guide::Ruler { .. }));
+    assert!(s.samples.iter().all(|p| (p.at.y - 16.0).abs() < 1e-9), "every point on the edge");
+}
+
+#[test]
+fn a_press_on_the_body_moves_it_and_draws_nothing() {
+    let mut r = with_rule();
+    r.pad.take_scene();
+    r.drag((400.0, 300.0), (400.0, 262.0));
+    assert!(strokes(&r).is_empty());
+    let desk = r.pad.take_scene().desk.unwrap();
+    assert!((desk[0].at.y - (-16.0 + 38.0 / PX)).abs() < 1e-9, "moved up with the pointer");
+    assert_eq!(r.pad.chrome().prefs.desk[0].at, desk[0].at, "kept with the settings");
+}
+
+#[test]
+fn a_finger_holds_the_rule_while_the_pen_draws_along_it() {
+    let mut r = with_rule();
+    r.pointer = Pointer::Touch;
+    r.ev(ludwig_sketchbook::gesture::Phase::Down, 9, 300.0, 300.0);
+    r.pointer = Pointer::Pen;
+    r.drag((380.0, 368.0), (560.0, 380.0)); // under the bottom edge
+    r.pointer = Pointer::Touch;
+    r.ev(ludwig_sketchbook::gesture::Phase::Up, 9, 300.0, 300.0);
+    let s = &strokes(&r)[0];
+    assert!(s.samples.iter().all(|p| (p.at.y + 16.0).abs() < 1e-9));
+    assert!(r.pad.chrome().prefs.desk[0].at.dist(V2::new(-150.0, -16.0)) < 1e-9, "the held rule did not move");
+}
+
+#[test]
+fn shift_draws_on_the_quick_rule_in_15_degree_steps() {
+    let mut r = Rig::new();
+    r.mods = Mods { shift: true, ..Mods::default() };
+    r.drag((100.0, 100.0), (300.0, 152.0)); // 14.6° below level
+    let s = &strokes(&r)[0];
+    let (a, b) = (s.samples[0].at, s.samples.last().unwrap().at);
+    let u = b.minus(a).scale(1.0 / b.dist(a));
+    let c15 = (15.0f64).to_radians();
+    assert!((u.x - c15.cos()).abs() < 1e-9 && (u.y + c15.sin()).abs() < 1e-9, "{u:?}");
+    assert!(matches!(s.guide, Guide::Ruler { .. }));
+    let over = r.pad.take_scene().over.unwrap();
+    assert!(over.is_empty(), "the quick rule goes with the stroke");
+}
+
+#[test]
+fn the_compass_opens_then_swings_an_arc() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"compass"}"#);
+    r.drag((400.0, 300.0), (400.0 + 50.0 * PX, 300.0)); // needle at the origin, 50 mm open
+    assert!(strokes(&r).is_empty());
+    let over = r.pad.take_scene().over.unwrap();
+    assert_eq!(over.iter().map(|s| s.code).collect::<Vec<_>>(), [7], "the compass stands on the sheet");
+    r.drag((400.0 + 50.0 * PX, 300.0), (400.0, 300.0 - 50.0 * PX)); // a quarter, counter-clockwise
+    let s = &strokes(&r)[0];
+    assert!(
+        matches!(s.guide, Guide::Compass { centre, radius } if centre == V2::default() && (radius - 50.0).abs() < 1e-9)
+    );
+    assert!(s.samples.iter().all(|p| (p.at.len() - 50.0).abs() < 1e-6));
+    assert!(s.samples.last().unwrap().at.dist(V2::new(0.0, 50.0)) < 1e-6);
+}
+
+#[test]
+fn a_glass_rule_reads_the_drawing_at_each_zoom_and_a_template_only_regraduates() {
+    let mut r = with_rule();
+    r.cmd(r#"{"do":"pick","tool":"template"}"#);
+    r.pad.take_scene();
+    let (mut rule, mut template) = (0, 0);
+    for _ in 0..40 {
+        r.cmd(r#"{"do":"zoom","k":1.02}"#);
+        let delta = r.pad.take_scene();
+        assert_eq!(delta.desk.map(|d| d.len()), Some(2), "glass keeps its size on screen, so its pose changes");
+        rule += delta.instruments.iter().filter(|(c, _)| *c == 1).count();
+        template += delta.instruments.iter().filter(|(c, _)| *c == 6).count();
+    }
+    assert_eq!(rule, 40, "the rule's ticks slide as it covers more of the drawing");
+    assert!(template <= 2, "{template}: the template's mm only change their steps");
+}
+
+#[test]
+fn the_next_session_finds_the_desk_as_it_was_left() {
+    let mut r = with_rule();
+    r.drag((400.0, 300.0), (440.0, 300.0));
+    r.cmd(r#"{"do":"pick","tool":"straight"}"#);
+    let json = serde_json::to_string(&r.pad.chrome().prefs).unwrap();
+    let mut next = Rig::new();
+    next.cmd(&format!(r#"{{"do":"prefs","prefs":{json}}}"#));
+    let chrome = next.pad.chrome();
+    assert_eq!(
+        (chrome.desk.as_slice(), chrome.straight, chrome.tool),
+        (["rule", "straight"].as_slice(), true, "pencil")
+    );
+    assert_eq!(chrome.prefs.desk, r.pad.chrome().prefs.desk);
+
+    next.drag((100.0, 100.0), (300.0, 102.0)); // straight mode: level without Shift
+    let s = &strokes(&next)[0];
+    assert!(s.samples.iter().all(|p| (p.at.y - s.samples[0].at.y).abs() < 1e-9));
+}

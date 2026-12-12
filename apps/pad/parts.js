@@ -1,0 +1,82 @@
+// Parts as the pad sends them (format in crates/sketchbook/src/wire.rs): one Path2D per part, built once, drawn
+// under whatever transform is set. Items, tape, the draft and the instruments all draw through here.
+
+import { KIND } from './scene.js';
+
+/** Notes are set in this family; the note editor measures and shows text in it too. */
+export const NOTE_FAMILY = 'ui-rounded, system-ui, sans-serif';
+/** Note text is laid out at 100 px to the em and scaled, so small text keeps its outline. */
+const EM = 100;
+/** A note's line advance in em (crates/sketchbook/src/model.rs, NOTE_LINE) and its first baseline below the top. */
+export const NOTE_LINE = 1.3;
+const BASELINE = 1.0;
+
+export function css(rgba) {
+  return '#' + (rgba >>> 0).toString(16).padStart(8, '0');
+}
+
+/** One Path2D per part, ready to fill or stroke. */
+export function build(parts) {
+  return parts.map(({ kind, rgba, width, runs, text }) => {
+    if (kind === KIND.TEXT) return { kind, colour: css(rgba), frame: runs[0], lines: text.split('\n') };
+    const path = new Path2D();
+    for (const pts of runs) {
+      if (kind === KIND.DOTS) {
+        for (let k = 0; k < pts.length; k += 2) {
+          path.moveTo(pts[k] + width, pts[k + 1]);
+          path.arc(pts[k], pts[k + 1], width, 0, 2 * Math.PI);
+        }
+        continue;
+      }
+      path.moveTo(pts[0], pts[1]);
+      for (let k = 2; k < pts.length; k += 2) path.lineTo(pts[k], pts[k + 1]);
+      if (kind !== KIND.LINES) path.closePath();
+    }
+    return { kind, colour: css(rgba), width, path };
+  });
+}
+
+/** Text set in the frame's em square: x along the line, y down the lines. */
+function text(g, { colour, frame, lines }) {
+  const [x0, y0, x1, y1, x2, y2] = frame;
+  g.save();
+  g.transform((x1 - x0) / EM, (y1 - y0) / EM, (x2 - x0) / EM, (y2 - y0) / EM, x0, y0);
+  g.fillStyle = colour;
+  g.font = `${EM}px ${NOTE_FAMILY}`;
+  g.textBaseline = 'alphabetic';
+  lines.forEach((line, i) => g.fillText(line, 0, (i * NOTE_LINE + BASELINE) * EM));
+  g.restore();
+}
+
+/** Draws built parts under the current transform; `px` is one CSS px in its units. */
+export function draw(g, parts, px) {
+  for (const p of parts) {
+    switch (p.kind) {
+      case KIND.INK:
+      case KIND.DOTS:
+        g.fillStyle = p.colour;
+        g.fill(p.path, 'nonzero');
+        break;
+      case KIND.RINGS:
+        g.fillStyle = p.colour;
+        g.fill(p.path, 'evenodd');
+        break;
+      case KIND.LINES:
+        g.strokeStyle = p.colour;
+        g.lineWidth = Math.max(p.width, 0.6 * px); // hatches and engraving stay visible zoomed out
+        g.lineCap = 'round';
+        g.stroke(p.path);
+        break;
+      case KIND.FRAME:
+        g.strokeStyle = p.colour;
+        g.lineWidth = px;
+        g.setLineDash([4 * px, 3 * px]);
+        g.stroke(p.path);
+        g.setLineDash([]);
+        break;
+      case KIND.TEXT:
+        text(g, p);
+        break;
+    }
+  }
+}

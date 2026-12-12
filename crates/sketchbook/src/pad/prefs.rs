@@ -1,12 +1,13 @@
 //! What the pad hands you next time: the tool last picked in each group, the style, how a latched pen lifts, the
-//! screen's calibration, the paper last given to each kind of sheet, and the scale last drawn at. The chrome carries the record; a client
-//! keeps it between visits and passes it back at start. The pad never reads storage itself, and a stored record
-//! from another version is taken for what in it is still valid.
+//! screen's calibration, the paper last given to each kind of sheet, the scale last drawn at, and the desk as it
+//! was left. The chrome carries the record; a client keeps it between visits and passes it back at start. The pad
+//! never reads storage itself, and a stored record from another version is taken for what in it is still valid.
 
 use serde::{Deserialize, Serialize};
 
 use super::Pad;
 use crate::edit::Edit;
+use crate::instrument::{Desk, DeskRecord};
 use crate::model::{Anchor, DEFAULT_VEIL, Edge, MAX_VEIL, SheetKind};
 use crate::paper::{Format, Stock};
 use crate::taps::LiftOn;
@@ -32,6 +33,10 @@ pub struct Prefs {
     pub trace: Blank,
     /// The scale the last page was drawn at, N in 1:N.
     pub scale: Option<f64>,
+    /// The instruments, out on the desk or put away where they lay.
+    pub desk: Vec<DeskRecord>,
+    /// Straight mode is on.
+    pub straight: bool,
 }
 
 /// How a new sheet of one kind is cut: its stock, its size (`None`: endless) and edge, and its veil.
@@ -84,6 +89,8 @@ impl Default for Prefs {
             paper: Blank::for_kind(SheetKind::Paper),
             trace: Blank::for_kind(SheetKind::Trace),
             scale: None,
+            desk: Vec::new(),
+            straight: false,
         }
     }
 }
@@ -103,6 +110,8 @@ impl Pad {
             paper: self.blanks[0].clone(),
             trace: self.blanks[1].clone(),
             scale: self.anchor().world_per_unit(),
+            desk: self.instruments.desk.records(),
+            straight: self.instruments.straight,
         }
     }
 
@@ -122,6 +131,8 @@ impl Pad {
             self.px_per_mm = p.px_per_mm;
         }
         self.blanks = [p.paper.valid(SheetKind::Paper), p.trace.valid(SheetKind::Trace)];
+        self.instruments.desk = Desk::from_records(&p.desk);
+        self.instruments.straight = p.straight;
         if self.pristine() {
             let mut edits = vec![self.cut(self.sheet.clone(), self.anchor(), &self.blanks[0])];
             if matches!(self.anchor(), Anchor::Page { .. }) && p.scale.is_some_and(|n| n.is_finite() && n > 0.0) {

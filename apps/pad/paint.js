@@ -1,42 +1,11 @@
-// Draws the scene on a canvas: the desk, then per layer its paper, its items and the tape over them. Paths are
-// built once per item version, in sheet units relative to the item's origin; panning and zooming only change the
-// transform. Items outside the screen are skipped by their bounds.
+// Draws the scene on a canvas: the desk, then per layer its paper, its items and the tape over them, then the
+// drafting instruments lying on top. Paths are built once per item version, in sheet units relative to the item's
+// origin; panning and zooming only change the transform. Items outside the screen are skipped by their bounds.
 
-import { decode, KIND } from './scene.js';
+import { decode } from './scene.js';
 import { DESK, Grounds } from './ground.js';
-
-/** Notes are set in this family; the note editor measures and shows text in it too. */
-export const NOTE_FAMILY = 'ui-rounded, system-ui, sans-serif';
-/** Note text is laid out at 100 px to the em and scaled, so small text keeps its outline. */
-const EM = 100;
-/** A note's line advance in em (crates/sketchbook/src/model.rs, NOTE_LINE) and its first baseline below the top. */
-export const NOTE_LINE = 1.3;
-const BASELINE = 1.0;
-
-function css(rgba) {
-  return '#' + (rgba >>> 0).toString(16).padStart(8, '0');
-}
-
-/** One Path2D per part, ready to fill or stroke. */
-function build(parts) {
-  return parts.map(({ kind, rgba, width, runs, text }) => {
-    if (kind === KIND.TEXT) return { kind, colour: css(rgba), frame: runs[0], lines: text.split('\n') };
-    const path = new Path2D();
-    for (const pts of runs) {
-      if (kind === KIND.DOTS) {
-        for (let k = 0; k < pts.length; k += 2) {
-          path.moveTo(pts[k] + width, pts[k + 1]);
-          path.arc(pts[k], pts[k + 1], width, 0, 2 * Math.PI);
-        }
-        continue;
-      }
-      path.moveTo(pts[0], pts[1]);
-      for (let k = 2; k < pts.length; k += 2) path.lineTo(pts[k], pts[k + 1]);
-      if (kind !== KIND.LINES) path.closePath();
-    }
-    return { kind, colour: css(rgba), width, path };
-  });
-}
+import { build, draw } from './parts.js';
+import { Instruments } from './desk.js';
 
 export class Painter {
   constructor(canvas) {
@@ -47,6 +16,7 @@ export class Painter {
     this.orders = new Map(); // sheet -> [handle]
     this.layers = [];
     this.draft = null;
+    this.instruments = new Instruments(this.g);
     this.m = [1, 0, 0, -1, 0, 0];
     this.dpr = 1;
     this.dirty = true;
@@ -70,6 +40,7 @@ export class Painter {
         self.items.clear();
         self.orders.clear();
         self.draft = null;
+        self.instruments.clear();
       },
       layers(list) {
         for (const l of list) l.over = build(l.over);
@@ -87,6 +58,9 @@ export class Painter {
       draft(sheet, ox, oy, parts, hidden) {
         self.draft = parts.length || hidden.size ? { sheet, ox, oy, parts: build(parts), hidden } : null;
       },
+      instrument: (code, coats) => self.instruments.body(code, coats),
+      desk: (poses) => self.instruments.place(poses),
+      over: (figures) => self.instruments.point(figures),
     });
     this.dirty = true;
   }
@@ -134,19 +108,7 @@ export class Painter {
       if (layer.over.length) this.paint({ ox: layer.ox, oy: layer.oy, parts: layer.over }, px);
       if (this.draft && this.draft.sheet === layer.sheet) this.paint(this.draft, px);
     }
-  }
-
-  /** Text set in the frame's em square: x along the line, y down the lines. */
-  text({ colour, frame, lines }) {
-    const g = this.g;
-    const [x0, y0, x1, y1, x2, y2] = frame;
-    g.save();
-    g.transform((x1 - x0) / EM, (y1 - y0) / EM, (x2 - x0) / EM, (y2 - y0) / EM, x0, y0);
-    g.fillStyle = colour;
-    g.font = `${EM}px ${NOTE_FAMILY}`;
-    g.textBaseline = 'alphabetic';
-    lines.forEach((line, i) => g.fillText(line, 0, (i * NOTE_LINE + BASELINE) * EM));
-    g.restore();
+    this.instruments.frame(this.m, this.dpr);
   }
 
   paint({ ox, oy, parts }, px) {
@@ -154,34 +116,6 @@ export class Painter {
     const k = this.dpr;
     // The origin is added in f64 here; the paths hold small f32 offsets.
     this.g.setTransform(k * a, k * b, k * c, k * d, k * (a * ox + c * oy + e), k * (b * ox + d * oy + f));
-    for (const p of parts) {
-      switch (p.kind) {
-        case KIND.INK:
-        case KIND.DOTS:
-          this.g.fillStyle = p.colour;
-          this.g.fill(p.path, 'nonzero');
-          break;
-        case KIND.RINGS:
-          this.g.fillStyle = p.colour;
-          this.g.fill(p.path, 'evenodd');
-          break;
-        case KIND.LINES:
-          this.g.strokeStyle = p.colour;
-          this.g.lineWidth = Math.max(p.width, 0.6 * px); // hatches stay visible zoomed out
-          this.g.lineCap = 'round';
-          this.g.stroke(p.path);
-          break;
-        case KIND.FRAME:
-          this.g.strokeStyle = p.colour;
-          this.g.lineWidth = px;
-          this.g.setLineDash([4 * px, 3 * px]);
-          this.g.stroke(p.path);
-          this.g.setLineDash([]);
-          break;
-        case KIND.TEXT:
-          this.text(p);
-          break;
-      }
-    }
+    draw(this.g, parts, px);
   }
 }

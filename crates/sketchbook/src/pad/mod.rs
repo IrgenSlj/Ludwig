@@ -4,13 +4,15 @@
 //! the active sheet and viewport, the recognizer, the aids, the active tool and the settings. Input goes in through
 //! [`Pad::handle`], [`Pad::wheel`] and [`Pad::tick`]; everything else through [`Pad::command`]. Each returns the
 //! [`Effects`] it had, and the client then pulls what changed: [`Pad::take_scene`], [`Pad::chrome`],
-//! [`Pad::view`]. Screen px become sheet units here, once; past this point every layer works in sheet units.
+//! [`Pad::view`]. Screen px become sheet units here, once; past this point every layer works in sheet units. The
+//! drafting desk sees raw input first (`desk`), then the recognizer, then the tool.
 //!
 //! The pad has no clock. Input carries its time; edits are stamped with the epoch given at start plus that time,
 //! and nonces come from a seeded generator, so an input log replays to the same book.
 
 mod chrome;
 mod command;
+mod desk;
 mod envelope;
 mod paper;
 mod prefs;
@@ -94,6 +96,8 @@ pub struct Pad {
     aids: Aids,
     tool: Box<dyn Tool>,
     entry: &'static Entry,
+    /// The drafting instruments and what the current stroke has to do with them.
+    instruments: desk::Instruments,
     last: BTreeMap<Group, &'static str>,
     style: Style,
     /// Screen px per mm: nominal until the screen is calibrated.
@@ -128,8 +132,9 @@ impl Pad {
             lift: LiftOn::default(),
             recognizer: Recognizer::new(LiftOn::default()),
             aids: Aids::standard(),
-            tool: entry.make(),
+            tool: entry.make().expect("the first entry is a tool"),
             entry,
+            instruments: desk::Instruments::default(),
             last: BTreeMap::new(),
             style: entry.preset(Style::default()),
             px_per_mm: CSS_PX_PER_MM,
@@ -193,6 +198,7 @@ impl Pad {
     }
 
     fn finish_call(&mut self) -> Effects {
+        self.sync_desk();
         let mut fx = std::mem::take(&mut self.changed);
         fx.scene = self.scene.dirty();
         fx.tick = self.recognizer.pending();
@@ -203,6 +209,9 @@ impl Pad {
     pub fn handle(&mut self, input: &PointerInput) -> Effects {
         self.now_ms = self.now_ms.max(input.t_ms);
         self.mods = input.mods;
+        if self.desk_input(input) {
+            return self.finish_call();
+        }
         self.recognizer.latching = self.tool.latching();
         let was_latched = self.recognizer.latched();
         let mut gestures = std::mem::take(&mut self.gestures);
@@ -255,18 +264,26 @@ impl Pad {
     }
 
     fn dispatch(&mut self, gestures: &mut Vec<Gesture>) {
+        let mut events = Vec::new();
         for g in gestures.drain(..) {
             if let Gesture::View(m) = g {
                 self.move_view(m);
-            } else if let Some(ev) = self.event_of(g) {
+                continue;
+            }
+            let Some(ev) = self.event_of(g) else { continue };
+            self.guide_event(ev, &mut events);
+            for ev in events.drain(..) {
                 if let Some(why) = self.blocked() {
                     if matches!(ev, Event::Begin { .. }) {
                         self.refuse(why);
                     }
-                    continue;
+                } else {
+                    let out = self.run(Some(&ev));
+                    self.apply(out);
                 }
-                let out = self.run(Some(&ev));
-                self.apply(out);
+                if matches!(ev, Event::End { .. } | Event::Cancel) {
+                    self.let_go();
+                }
             }
         }
     }
@@ -274,7 +291,7 @@ impl Pad {
     /// A gesture in screen px as a tool event in sheet units, through the aids.
     fn event_of(&mut self, g: Gesture) -> Option<Event> {
         let units_per_px = 1.0 / self.view.px_per_unit;
-        let aided = self.tool.aided();
+        let aided = self.tool.aided() && !self.held();
         // A tool with an anchor (the last vertex of a polyline) has the aids measure from it, its first press too.
         let anchor = self.tool.anchor();
         let point = |p: Point, origin: Option<V2>, aids: &Aids, view: &Viewport| {
@@ -309,6 +326,7 @@ impl Pad {
 
     fn run(&mut self, ev: Option<&Event>) -> Outcome {
         let units_per_px = 1.0 / self.view.px_per_unit;
+        let guide = self.guide();
         let mut cx = Cx {
             book: &self.book,
             cache: &mut self.cache,
@@ -316,6 +334,7 @@ impl Pad {
             style: self.style,
             units_per_px,
             ids: &mut self.ids,
+            guide,
         };
         match ev {
             Some(ev) => self.tool.on(ev, &mut cx),
@@ -336,6 +355,7 @@ impl Pad {
             style: self.style,
             units_per_px,
             ids: &mut self.ids,
+            guide: crate::model::Guide::Hand,
         };
         let out = self.tool.act(act, &mut cx);
         self.apply(out);

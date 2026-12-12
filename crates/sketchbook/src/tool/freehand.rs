@@ -1,5 +1,8 @@
 //! Freehand: the raw pen path becomes a stroke.
 //!
+//! A stroke held to an instrument's edge arrives with its points already on the edge; it records what held it
+//! ([`Cx::guide`]).
+//!
 //! A drag is a stroke when it ends, never dropped. A latched contact (double tap) draws until the press that
 //! lifts the pen. A single tap is a dot, but only once its series settles: if the tap turns out to be the first
 //! half of a double tap, the dot is thrown away and the latch takes over.
@@ -12,9 +15,9 @@ use crate::outline::Tracer;
 use crate::paint;
 use crate::taps::Pointer;
 
-/// A stroke in progress.
+/// A stroke in progress (the compass builds its arcs with one too).
 #[derive(Clone, Debug)]
-struct Live {
+pub(super) struct Live {
     style: Style,
     pressure: Pressure,
     scale: f64,
@@ -24,7 +27,7 @@ struct Live {
 }
 
 impl Live {
-    fn start(p: &Point, cx: &Cx) -> Self {
+    pub(super) fn start(p: &Point, cx: &Cx) -> Self {
         let pressure = if p.pointer == Pointer::Pen { Pressure::Device } else { Pressure::Simulated };
         let style = cx.style;
         let mut live = Self {
@@ -39,7 +42,7 @@ impl Live {
         live
     }
 
-    fn push(&mut self, p: &Point) {
+    pub(super) fn push(&mut self, p: &Point) {
         let s = Sample { at: p.at, pressure: p.pressure, tilt_deg: p.tilt_deg, t_ms: (p.t_ms - self.t0).max(0.0) };
         if self.samples.last().is_some_and(|l| l.at == s.at) {
             return;
@@ -48,18 +51,14 @@ impl Live {
         self.tracer.push(s);
     }
 
-    fn draft(&self) -> Draft {
+    pub(super) fn draft(&self) -> Draft {
         Draft { parts: paint::line(&self.tracer.live(), self.style.pen), hidden: Vec::new() }
     }
 
-    fn into_edit(self, cx: &mut Cx) -> Edit {
+    /// The stroke as an edit, recording what guided it.
+    pub(super) fn into_edit(self, cx: &mut Cx, guide: Guide) -> Edit {
         let id: ItemId = cx.ids.item(cx.book.sheet(cx.sheet));
-        let body = Body::Stroke(Stroke {
-            pressure: self.pressure,
-            scale: self.scale,
-            samples: self.samples,
-            guide: Guide::Hand,
-        });
+        let body = Body::Stroke(Stroke { pressure: self.pressure, scale: self.scale, samples: self.samples, guide });
         Edit::Add { sheet: cx.sheet.clone(), id, pen: self.style.pen, body }
     }
 }
@@ -84,7 +83,7 @@ impl Tool for Freehand {
             Event::Begin { p, count, .. } => {
                 // A second press in a series voids the pending dot; a press outside it keeps the dot.
                 let kept = match self.dot.take() {
-                    Some(dot) if count == 1 => vec![dot.into_edit(cx)],
+                    Some(dot) if count == 1 => vec![dot.into_edit(cx, Guide::Hand)],
                     _ => Vec::new(),
                 };
                 let live = Live::start(&p, cx);
@@ -107,14 +106,15 @@ impl Tool for Freehand {
                     self.dot = Some(live);
                     return Outcome::draft(draft);
                 }
-                Outcome::commit(vec![live.into_edit(cx)])
+                let guide = cx.guide;
+                Outcome::commit(vec![live.into_edit(cx, guide)])
             }
             Event::Cancel => {
                 self.live = None;
                 Outcome::clear()
             }
             Event::Settled { count, .. } => match self.dot.take() {
-                Some(dot) if count == 1 => Outcome::commit(vec![dot.into_edit(cx)]),
+                Some(dot) if count == 1 => Outcome::commit(vec![dot.into_edit(cx, Guide::Hand)]),
                 Some(_) => Outcome::clear(),
                 None => Outcome::default(),
             },
@@ -128,10 +128,14 @@ impl Tool for Freehand {
         Outcome::clear()
     }
 
+    fn guided(&self) -> bool {
+        true
+    }
+
     fn finish(&mut self, cx: &mut Cx) -> Outcome {
         self.live = None;
         match self.dot.take() {
-            Some(dot) => Outcome::commit(vec![dot.into_edit(cx)]),
+            Some(dot) => Outcome::commit(vec![dot.into_edit(cx, Guide::Hand)]),
             None => Outcome::clear(),
         }
     }

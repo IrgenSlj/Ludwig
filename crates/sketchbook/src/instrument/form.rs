@@ -1,0 +1,235 @@
+//! Instruments as data: each [`Form`] is one instrument in its own mm, x along its drawing edge from its zero, y a
+//! quarter turn counter-clockwise. Sizes follow common drafting stock: a 300 mm scale rule, a 250 mm 45° square,
+//! a 300 mm 30/60° square, a drafting head with 300 and 200 mm rules, a 150 mm protractor and a shape template.
+
+use super::Kind;
+use super::edge::Edge;
+use super::template;
+use crate::V2;
+use crate::angle;
+use crate::paint::Rgba;
+
+/// How an instrument keeps its size on screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sizing {
+    /// Its mm are mm of glass: the same size on screen at any zoom, like a rule lying on the tablet.
+    Glass,
+    /// Its mm are mm of paper: it zooms with the sheet, so its holes keep their paper size.
+    Paper,
+}
+
+/// An engraved scale along a straight edge, from its zero `a` toward `b`. Ticks run `inward` (a unit vector into
+/// the body); figures stand upright toward `up`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Scale {
+    pub a: V2,
+    pub b: V2,
+    pub inward: V2,
+    pub up: V2,
+}
+
+/// An engraved degree dial: ticks inward from radius `r` about `c`, every `step` degrees from `from` to `to`
+/// (in the instrument's own angles), longer each 5° and figured each 10° when `step` is 1.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Dial {
+    pub c: V2,
+    pub r: f64,
+    pub from: i32,
+    pub to: i32,
+    pub step: i32,
+}
+
+/// A metal part: rings filled as brushed metal of a base colour. A bar is one ring of four corners, the first and
+/// the last across the bar at one end, and is shaded across its length; any other part is lit as a round.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Metal {
+    pub rings: Vec<Vec<V2>>,
+    pub colour: Rgba,
+}
+
+/// Fixed engraved text: centred at `at`, `em` mm high, upright toward `up`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Label {
+    pub at: V2,
+    pub em: f64,
+    pub up: V2,
+    pub text: String,
+}
+
+pub const STEEL: Rgba = Rgba(0x9aa3_abff);
+pub const BRASS: Rgba = Rgba(0xb08d_57ff);
+
+/// One instrument in its own mm.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Form {
+    pub kind: Kind,
+    pub sizing: Sizing,
+    /// Acrylic pieces, each its rings filled even-odd (an outline and its windows).
+    pub pieces: Vec<Vec<Vec<V2>>>,
+    pub metal: Vec<Metal>,
+    /// What a stroke can be held to.
+    pub edges: Vec<Edge>,
+    pub scales: Vec<Scale>,
+    pub dials: Vec<Dial>,
+    /// Fixed engraved lines.
+    pub marks: Vec<[V2; 2]>,
+    pub labels: Vec<Label>,
+    /// Where a press turns the instrument: a disc, centre and radius.
+    pub grip: (V2, f64),
+    /// The point it turns about.
+    pub pivot: V2,
+}
+
+/// Body bands of the set squares: how far the window stands in from the outline.
+const BAND: f64 = 32.0;
+/// A rule's width.
+const WIDTH: f64 = 32.0;
+
+fn v(x: f64, y: f64) -> V2 {
+    V2::new(x, y)
+}
+
+fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<V2> {
+    vec![v(x0, y0), v(x1, y0), v(x1, y1), v(x0, y1)]
+}
+
+/// A circle of radius `r` about `c` as a ring of 96 points.
+pub fn ring(c: V2, r: f64) -> Vec<V2> {
+    angle::circle(2).into_iter().map(|d| c.plus(d.scale(r))).collect()
+}
+
+fn line(a: V2, b: V2) -> Edge {
+    Edge::Line { a, b }
+}
+
+impl Form {
+    pub fn of(kind: Kind) -> Form {
+        match kind {
+            Kind::Rule => rule(),
+            Kind::Square45 => square(176.776_695_296_636_9, 176.776_695_296_636_9, Kind::Square45),
+            Kind::Square60 => square(300.0, 173.205_080_756_887_7, Kind::Square60),
+            Kind::Head => head(),
+            Kind::Protractor => protractor(),
+            Kind::Template => template::form(),
+        }
+    }
+
+    /// The outline's corners in instrument mm: every point of every piece and metal part.
+    pub fn bounds(&self) -> (V2, V2) {
+        let pts = self.pieces.iter().flatten().chain(self.metal.iter().flat_map(|m| &m.rings)).flatten();
+        pts.fold((v(f64::MAX, f64::MAX), v(f64::MIN, f64::MIN)), |(lo, hi), p| {
+            (v(lo.x.min(p.x), lo.y.min(p.y)), v(hi.x.max(p.x), hi.y.max(p.y)))
+        })
+    }
+}
+
+fn bare(kind: Kind, sizing: Sizing, grip: (V2, f64), pivot: V2) -> Form {
+    Form {
+        kind,
+        sizing,
+        pieces: Vec::new(),
+        metal: Vec::new(),
+        edges: Vec::new(),
+        scales: Vec::new(),
+        dials: Vec::new(),
+        marks: Vec::new(),
+        labels: Vec::new(),
+        grip,
+        pivot,
+    }
+}
+
+/// A flat scale rule: its drawing edge along y = 0 with the scale from its zero, the back edge also true.
+fn rule() -> Form {
+    let len = 300.0;
+    let mut f = bare(Kind::Rule, Sizing::Glass, (v(len - 16.0, WIDTH / 2.0), 9.0), V2::default());
+    f.pieces.push(vec![rect(0.0, 0.0, len, WIDTH)]);
+    f.edges = vec![line(v(0.0, 0.0), v(len, 0.0)), line(v(0.0, WIDTH), v(len, WIDTH))];
+    f.scales.push(Scale { a: v(0.0, 0.0), b: v(len - 32.0, 0.0), inward: v(0.0, 1.0), up: v(0.0, 1.0) });
+    f
+}
+
+/// A set square with its right angle at the zero, legs `w` along x and `h` along y, and a window that keeps a band
+/// of even width: the outline shrunk about its incentre.
+fn square(w: f64, h: f64, kind: Kind) -> Form {
+    let hyp = (w * w + h * h).sqrt();
+    let r = (w + h - hyp) / 2.0; // the inradius
+    let k = (r - BAND) / r;
+    let incentre = v(r, r);
+    let inner = [v(0.0, 0.0), v(w, 0.0), v(0.0, h)].map(|p| incentre.plus(p.minus(incentre).scale(k)));
+    let grip = (v(w - 3.2 * BAND, 0.42 * BAND), 9.0);
+    let mut f = bare(kind, Sizing::Glass, grip, V2::default());
+    f.pieces.push(vec![vec![v(0.0, 0.0), v(w, 0.0), v(0.0, h)], inner.to_vec()]);
+    f.edges = vec![line(v(0.0, 0.0), v(w, 0.0)), line(v(0.0, 0.0), v(0.0, h)), line(v(w, 0.0), v(0.0, h))];
+    f.scales.push(Scale { a: v(0.0, 0.0), b: v(w - 2.2 * BAND, 0.0), inward: v(0.0, 1.0), up: v(0.0, 1.0) });
+    f.scales.push(Scale { a: v(0.0, 0.0), b: v(0.0, h - 2.2 * BAND), inward: v(1.0, 0.0), up: v(1.0, 0.0) });
+    // The angles, engraved where the band is widest.
+    let figure = if kind == Kind::Square45 { "45°" } else { "30°" };
+    let at = v(w - 2.0 * BAND, 0.42 * BAND);
+    f.labels.push(Label { at, em: 5.0, up: v(0.0, 1.0), text: figure.into() });
+    f
+}
+
+/// A drafting machine's head: a 300 mm rule along +x and a 200 mm rule along +y, their true edges meeting at the
+/// zero, the bodies outside the square they make, and the protractor disc at the corner, which turns it.
+fn head() -> Form {
+    let (long, short, hub) = (300.0, 200.0, v(-WIDTH / 2.0, -WIDTH / 2.0));
+    let mut f = bare(Kind::Head, Sizing::Glass, (hub, 30.0), V2::default());
+    f.pieces.push(vec![rect(0.0, -WIDTH, long, 0.0)]);
+    f.pieces.push(vec![rect(-WIDTH, 0.0, 0.0, short)]);
+    f.edges = vec![line(v(0.0, 0.0), v(long, 0.0)), line(v(0.0, 0.0), v(0.0, short))];
+    f.scales.push(Scale { a: v(0.0, 0.0), b: v(long - 24.0, 0.0), inward: v(0.0, -1.0), up: v(0.0, 1.0) });
+    f.scales.push(Scale { a: v(0.0, 0.0), b: v(0.0, short - 24.0), inward: v(-1.0, 0.0), up: v(-1.0, 0.0) });
+    f.metal.push(Metal { rings: vec![ring(hub, 30.0), ring(hub, 7.0)], colour: STEEL });
+    f.metal.push(Metal { rings: vec![ring(hub, 6.0)], colour: BRASS });
+    f.dials.push(Dial { c: hub, r: 28.0, from: 0, to: 345, step: 15 });
+    f
+}
+
+/// A 180° protractor of radius 75: its base on y = 0 with the centre mark at the zero.
+fn protractor() -> Form {
+    let r = 75.0;
+    let mut f = bare(Kind::Protractor, Sizing::Glass, (v(0.0, 0.32 * r), 9.0), V2::default());
+    let half: Vec<V2> = angle::circle(2).into_iter().take(49).map(|d| d.scale(r)).collect();
+    f.pieces.push(vec![half]);
+    f.edges = vec![
+        Edge::Rays { c: V2::default() },
+        Edge::Arc { c: V2::default(), r, half: v(0.0, 1.0) },
+        line(v(-r, 0.0), v(r, 0.0)),
+    ];
+    f.dials.push(Dial { c: V2::default(), r, from: 0, to: 180, step: 1 });
+    // The centre mark and the base line through it.
+    f.marks = vec![[v(-4.0, 0.0), v(4.0, 0.0)], [v(0.0, 0.0), v(0.0, 6.0)], [v(-r + 12.0, 0.6), v(r - 12.0, 0.6)]];
+    f
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn set_square_windows_keep_an_even_band() {
+        for kind in [Kind::Square45, Kind::Square60] {
+            let f = Form::of(kind);
+            let inner = &f.pieces[0][1];
+            // Each window corner stands BAND clear of the two legs it faces.
+            assert!((inner[0].x - BAND).abs() < 1e-9 && (inner[0].y - BAND).abs() < 1e-9, "{kind:?}");
+            let Edge::Line { a, b } = f.edges[2] else { panic!("a hypotenuse") };
+            let n = b.minus(a).perp().scale(1.0 / b.dist(a));
+            assert!((inner[1].minus(a).dot(n).abs() - BAND).abs() < 1e-9, "{kind:?}");
+        }
+        let f = Form::of(Kind::Square45);
+        let Edge::Line { a, b } = f.edges[2] else { panic!() };
+        assert!((a.dist(b) - 250.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn every_form_turns_about_a_point_inside_its_bounds() {
+        for kind in Kind::ALL {
+            let f = Form::of(kind);
+            let (lo, hi) = f.bounds();
+            assert!(lo.x <= f.pivot.x && f.pivot.x <= hi.x && lo.y <= f.pivot.y && f.pivot.y <= hi.y, "{kind:?}");
+            assert!(!f.edges.is_empty() && !f.pieces.is_empty(), "{kind:?}");
+        }
+    }
+}

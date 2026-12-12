@@ -173,6 +173,11 @@ impl Recognizer {
         self.latch.down
     }
 
+    /// Whether nothing is down: no contact (nor a latched pen), pinch, pan or stray touch.
+    pub fn idle(&self) -> bool {
+        self.contact.is_none() && self.pinch.is_none() && self.pan.is_none() && self.touches.is_empty()
+    }
+
     /// Whether a tap series is open, so the caller should keep sending ticks until it settles.
     pub fn pending(&self) -> bool {
         self.taps.pending()

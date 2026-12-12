@@ -2,6 +2,7 @@
 
 use ludwig_sketchbook::V2;
 use ludwig_sketchbook::ground::Ground;
+use ludwig_sketchbook::instrument::{Coat, Look, Posed, Shown};
 use ludwig_sketchbook::pad::Config;
 use ludwig_sketchbook::paint::{Geom, Part, Rgba};
 use ludwig_sketchbook::scene::{Delta, DraftView, Layer, Upsert};
@@ -110,6 +111,7 @@ fn every_record_kind_round_trips() {
         removes: vec![9],
         orders: vec![(1, vec![2, 3])],
         draft: Some(DraftView { sheet: 1, parts: Vec::new(), hidden: vec![3] }),
+        ..Delta::default()
     };
     let mut b = Vec::new();
     wire::encode(&delta, &mut b);
@@ -150,6 +152,44 @@ fn every_record_kind_round_trips() {
     assert_eq!(outline, [far, far.plus(V2::new(4.0, 0.0))]);
     let over = r.parts(o);
     assert_eq!((over.len(), over[0].1), (1, 0xf1e8_cfb8), "tape is drawn over the items");
+}
+
+#[test]
+fn instruments_are_sent_as_bodies_poses_and_marks() {
+    let far = V2::new(1.0e6, -2.5e5);
+    let edge =
+        Part { geom: Geom::Rings(vec![vec![V2::default(), V2::new(300.0, 0.0), V2::new(0.0, 40.0)]]), colour: Rgba(7) };
+    let mark =
+        Part { geom: Geom::Lines { segs: vec![[far, far.plus(V2::new(0.5, 0.0))]], width: 0.1 }, colour: Rgba(8) };
+    let delta = Delta {
+        instruments: vec![(1, vec![Coat { look: Look::Acrylic, parts: vec![edge] }])],
+        desk: Some(vec![Posed { code: 1, at: far, axis: V2::new(0.0, 1.0), k: 0.5 }]),
+        over: Some(vec![Shown { code: 1, at: far, coats: vec![Coat { look: Look::Mark, parts: vec![mark] }] }]),
+        ..Delta::default()
+    };
+    let mut b = Vec::new();
+    wire::encode(&delta, &mut b);
+    let recs = records(&b);
+    assert_eq!(recs.iter().map(|r| r.0).collect::<Vec<_>>(), [wire::TAG_INSTRUMENT, wire::TAG_DESK, wire::TAG_OVER]);
+
+    let mut r = Reader { b: &b, at: recs[0].1 };
+    assert_eq!((r.u32(), r.u32(), r.u32()), (1, 1, 1), "code, one coat, acrylic");
+    let body = r.parts(V2::default());
+    assert_eq!(body[0].2[0][1], V2::new(300.0, 0.0), "a body is in its own mm");
+
+    let mut r = Reader { b: &b, at: recs[1].1 };
+    assert_eq!((r.u32(), r.u32()), (1, 1));
+    assert_eq!((V2::new(r.f64(), r.f64()), r.f32(), r.f32(), r.f32()), (far, 0.0, 1.0, 0.5));
+
+    let mut r = Reader { b: &b, at: recs[2].1 };
+    assert_eq!((r.u32(), r.u32()), (1, 1));
+    let at = V2::new(r.f64(), r.f64());
+    assert_eq!((at, r.u32(), r.u32()), (far, 1, 4), "origin, one coat, a mark");
+    assert_eq!(r.parts(at)[0].2[0][1], far.plus(V2::new(0.5, 0.0)), "a mark is relative to its figure");
+
+    let mut b = Vec::new();
+    wire::encode(&Delta { desk: Some(Vec::new()), ..Delta::default() }, &mut b);
+    assert_eq!(b, [8, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], "an empty desk clears it");
 }
 
 fn raw(phase: u32, x: f64, y: f64, t_ms: f64) -> RawInput {

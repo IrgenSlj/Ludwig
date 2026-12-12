@@ -55,6 +55,8 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | S6 | Media: colour pencil, marker, chalk, pastel, watercolour, paper tape; media as data; paper grain renderer | E1–E3 |
 | S7 | Diagrams and annotation: bound and elbow arrows, labels, architectural arrow ends, leader with note, revision cloud, level/section/north marks, dimension tool, sketch packs | G3 I1 I2 K1 |
 | S8 | Device pass and polish on every input device; prototype 5 final; the source copied to the lab | A7 J3 |
+
+The S8 size pass (module back under 512/160 KB) runs before S6: after S5 the module is at its 640/200 KB budget.
 | D1–D4 | Design canvas draft 3: mark options, command icons, main view options, screen tone board | L1–L7 |
 
 ## Ledger
@@ -64,7 +66,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 |---|---|---|---|---|
 | A1 | Double tap starts the pen with no pressure and the hand can lift; a tap stops it; timing must feel consistent | Tap recognizer and latch in the crate (ed3ee77); a single press lifts by default; called through wasm (S1) | S1 | done |
 | A2 | Mouse: the second click starts drawing and it keeps drawing until the next click | Latch on mouse, lift on the next press; pad trace test and browser check (S1) | S1 | done |
-| A3 | The double tap works with almost every tool (ruler, compass, shaper, line, fill, eraser) | Tools take pen-down/up from the latch, not from button state; each tool says whether it latches (`Tool::latching`) | S2 | done for the S2 tools (draw, eraser, fill); instruments follow in S5 |
+| A3 | The double tap works with almost every tool (ruler, compass, shaper, line, fill, eraser) | Tools take pen-down/up from the latch, not from button state; each tool says whether it latches (`Tool::latching`) | S2 | done: a stroke held to an instrument edge latches like any pen stroke; the compass swings on hover after a tap instead |
 | A4 | Polyline: a tap or click places a point, a double tap ends, a triple tap ends and closes | Tap counts from the recognizer; Enter keeps, Escape drops, Shift snaps the angle (`tests/tools.rs`) | S2 | done |
 | A5 | Freehand stays the most expressive mode | Raw samples kept, outline derived | S2 | done |
 | A6 | A drawn line is never lost ("pen lifted" dropped strokes) | A press that moved is a stroke, never dropped (taps tests); a late second touch keeps the line (pad test) | S1 | done |
@@ -77,7 +79,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
 | B1 | A few big group buttons float on one side; a click uses the last chosen; the group's tools open beside it | Superseded by B6 (owner, 2026-12-12): a hold opens the group, not a hover | S2 | done as B6 |
-| B2 | Groups: **Sketch** (hand: select/move, free, polyline); **Draw** (pencil, pen, technical ink pen, brush, eraser, then colour pencil, marker, chalk, pastel, watercolour); **Tools** (ruler, compass, shaper, measure, dimension, tape); **Fill** (period tools: section liner, wash, screen tone); **Notes** (text, sticky note) | Group table as data (`tool/catalogue.rs`) | S2, S3, S5, S6 | Sketch, Draw (to marker), Fill and Notes done; Tools S5, chalk to watercolour S6 |
+| B2 | Groups: **Sketch** (hand: select/move, free, polyline); **Draw** (pencil, pen, technical ink pen, brush, eraser, then colour pencil, marker, chalk, pastel, watercolour); **Tools** (ruler, compass, shaper, measure, dimension, tape); **Fill** (period tools: section liner, wash, screen tone); **Notes** (text, sticky note) | Group table as data (`tool/catalogue.rs`) | S2, S3, S5, S6 | Sketch, Draw (to marker), Fill and Notes done; Tools done in S5 (rule, set squares, drafting head, protractor, template, compass, straight lines, measure); dimension and tape S7, chalk to watercolour S6 |
 | B3 | Hatch patterns show only while the fill tool needs them, never on the toolbar | Each tool lists the controls it reads; the context bar shows those only | S2 | done |
 | B4 | Shows the last used, which ends up the most useful | Last used, stable positions, no reordering by use (DECISIONS); the key's face shows it | S2 | done |
 | B5 | Carry the group buttons, last used and double tap over to the main app; the round keys too, if they work | Recorded as an app-wide rule; applied when the shell UI starts; `tools/icons/` already draws in the Ludwig icon style | later | decided |
@@ -95,12 +97,12 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 ### D. Instruments
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
-| D1 | Ruler: keep the behaviour (ortho with Shift); a realistic acrylic look | Drawn to real proportions, mm ticks | S5 | behaviour done |
-| D2 | Compass: keep the behaviour; redesign the instrument in our design language, metal and realistic | Bow compass; a beam compass for large radii | S5 | behaviour done |
-| D3 | Shaper: draw all kinds of shapes, interactive like ruler and compass, the first classic template look made realistic | Translucent template with cut-outs (circles, squares, ellipses, arcs) | S5 | planned |
-| D4 | Realistic set squares, T-square, drafting machine | Same drawing method | S5 | planned |
-| D5 | Period drafting tools with a retro feel, but abstract and functional | Material and wear, without decoration | S5 | planned |
-| D6 | Bring back the instrument graphics of the earlier prototypes: ruler, compass, protractor, set square, shape template, drafting machine (owner's reference pictures: a drafting machine, a shape template with a protractor, a pencil study of compass, protractor, ruler and paper roll) | Research note on prototypes 2–4 and the real instruments first; then drawn from that note | S5 | planned |
+| D1 | Ruler: keep the behaviour (ortho with Shift); a realistic acrylic look | Drawn to real proportions, mm ticks | S5 | done: 300 mm acrylic rule, its mm scale reads the drawing at the sheet's scale; Shift or straight lines draw on the quick rule |
+| D2 | Compass: keep the behaviour; redesign the instrument in our design language, metal and realistic | Bow compass; a beam compass for large radii | S5 | done: bow compass in steel and brass to 140 mm radius, beam compass beyond, a rose under the needle |
+| D3 | Shaper: draw all kinds of shapes, interactive like ruler and compass, the first classic template look made realistic | Translucent template with cut-outs (circles, squares, ellipses, arcs) | S5 | done: shape template (circles, squares, ellipses with centre marks); a stroke started by a hole runs round it |
+| D4 | Realistic set squares, T-square, drafting machine | Same drawing method | S5 | done: 45° and 30/60° set squares, drafting head; the rule's parallel motion does the T-square's job |
+| D5 | Period drafting tools with a retro feel, but abstract and functional | Material and wear, without decoration | S5 | looks done (clear acrylic with a lit bevel, brushed steel, brass, engraving); wear not drawn |
+| D6 | Bring back the instrument graphics of the earlier prototypes: ruler, compass, protractor, set square, shape template, drafting machine (owner's reference pictures: a drafting machine, a shape template with a protractor, a pencil study of compass, protractor, ruler and paper roll) | Research note on prototypes 2–4 and the real instruments first; then drawn from that note | S5 | done: research note lab/research/instruments, then drawn from it |
 
 ### E. Media
 | Id | Request | How | Stage | State |
@@ -115,7 +117,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | F1 | Paper types: neutral tracing with rough edges, matte/satin/gloss white, yellow detail tracing, blueprint, blackboard | Seven stocks as data (`paper.rs`: tone, tooth, sheen, dark); the ground is derived (`ground.rs`) and painted with a cached tooth tile (`ground.js`) | S4 | done |
 | F2 | Industry standard sizes | ISO A4–A0 upright or across, rolls 297–914 mm wide (1200 mm cut), or endless | S4 | done |
 | F3 | Opacity per tracing sheet; edge effects that can be switched | Veil per trace sheet; edge cut (soft shadow), torn (both ends, seeded by the sheet) or taped (four strips); set in the Layers panel | S4 | done |
-| F4 | Screen tones: not too yellow, white not too white, cooler but human, not flat; separate from the brand palette; 3 tones getting lighter as sheets stack; a lab bench for continuous tests | Set A neutral-cool ships: matte #FBFCFE, tracing veil #F2F5F8 at 0.45, which over matte gives set A's first ground #F7F9FB; the lab bench is still to build | S4 | done; bench open |
+| F4 | Screen tones: not too yellow, white not too white, cooler but human, not flat; separate from the brand palette; 3 tones getting lighter as sheets stack; a lab bench for continuous tests | Set A neutral-cool ships: matte #FBFCFE, tracing veil #F2F5F8 at 0.45, which over matte gives set A's first ground #F7F9FB; the bench is `lab/screen/` (ignored), for trials on real screens | S4 | done |
 | F5 | Layers as a pop-up on the left that looks like a small ruled notebook: add, rename, hide, lock, reorder, opacity | Layers are the book's sheets: the Layers key (the notebook until S4) opens them beside the rail, top sheet first; rename in place, hide, lock (a locked sheet takes no marks), up and down, remove, veil for trace sheets; each is a pad command and an edit | S3 | done |
 | F6 | Sticky notes | Note item: text and sticky note tools; four sticky papers; typed in place, measured by the client, kept by the pad; moved and copied with select | S3 | done |
 | F7 | The tracing papers are the layers: textured, old-school sketching papers, with texture, colour and transparency as each layer's attributes | Every sheet has a paper stock; the notebook became the Layers panel (paper, size, edge, veil, scale per sheet) (DECISIONS) | S4 | done |
