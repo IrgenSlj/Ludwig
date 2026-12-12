@@ -1,0 +1,84 @@
+# Commands: one table, two programs
+
+Ludwig and Ludwig Pad share one command table. A command is declared once:
+
+- id, name and group;
+- icon and colour role;
+- keys and alias;
+- parameters and lifecycle;
+- the surfaces that host it.
+
+Each program hosts a subset, and a surface binds ids and never redefines a command. The agent reads the same table ([spec 12](spec/12-operator-tool-and-input.md), [spec 15](spec/15-ai-and-agent-integration.md) §2). Decision: DECISIONS "Ludwig and the Pad share cores, not screens".
+
+## Lifecycle
+
+| Kind | Starts | Enter | Esc | A new command | Example |
+|---|---|---|---|---|---|
+| operator | runs once; may ask for points | finishes; one undo step | cancels; the document stays byte-identical | finishes it, then starts | extrude, offset, match properties |
+| tool | stays in hand across gestures | keeps what is in progress | drops what is in progress; the tool stays | keeps what is in progress, then switches | pencil, select, line |
+| aid | lays an instrument; it outlives the command | keeps it on the desk, back to the tool in hand | removes it if its own command is current | leaves it on the desk | scale rule, set square, protractor |
+
+- **At rest:** Enter repeats the last command.
+- **Keys:** only the current command's key shows pressed. An aid on the desk has a quiet mark of its own, not a pressed key.
+- **Removing an aid:** a double tap on its body. The key of an aid already out brings it into view and does not toggle it off.
+
+## Which program uses which
+
+**Shared:** one behaviour, one icon, both programs.
+
+| Command | Ludwig | Pad | Notes |
+|---|---|---|---|
+| select | ✓ | ✓ | the pad moves by dragging the selection, Shift copies |
+| pan (hand) | ✓ | ✓ | |
+| zoom fit / home | ✓ | ✓ | |
+| zoom step | ✓ | ✓ | one standard scale finer or coarser on pages |
+| undo, redo | ✓ | ✓ | one gesture, one undo |
+| delete | ✓ | ✓ | |
+| import | ✓ | ✓ | images and PDF as underlays in both; model formats in Ludwig only |
+| underlay: place, calibrate, crop, look | ✓ | ✓ | new (W2); looks: none, mono, sepia, sketch; non-destructive |
+| export | ✓ | ✓ | |
+| print | ✓ | ✓ | new (W3); pages at true scale |
+| match properties | ✓ | ✓ | new (H6) |
+| text | ✓ | ✓ | annotation in Ludwig (produce) |
+| calibrate screen | ✓ | ✓ | true size on screen |
+| ask (chat) | ✓ | ✓ | new (W4); the agent uses this table |
+
+**Paired:** the same intent, each program its own result: a hand mark in the pad, an exact entity in Ludwig. The pair is the bridge from a calibrated trace to a model proposal (W5).
+
+| Ludwig | Pad |
+|---|---|
+| line, polyline | polyline (straight segments in the pen's hand) |
+| circle, arc | compass |
+| rectangle | shape template |
+| hatch (section, material catalogue) | fill (pattern as a value, one key: H5) |
+| dimension | measure (a plain dimension; empty number without a scale: G4) |
+| grid, level, section marks | marks (S7) |
+
+**Ludwig only:**
+- **view:** orbit, view, work plane.
+- **2D construction:** offset, trim, fillet, mirror, array.
+- **solids:** extrude, revolve, loft, sweep, shell, union, subtract, intersect.
+- **transform:** move, copy, rotate, scale, align. The pad moves by selection.
+- **site and building:** site, setback, envelope, floors, grid, level.
+- **analysis:** area, section, check, compare.
+- **project:** option.
+
+**Pad only:**
+- freehand;
+- media: pencil, pen, technical pen, brush, marker, watercolour, with one key per medium and the colour as a value;
+- eraser;
+- instruments: scale rule, set squares, drafting head, protractor, shape template;
+- notes: sticky note, paper tape;
+- the pen latch (lift);
+- paper (stock, format, edge);
+- sheets (new, select, rename, show and lock, reorder, delete);
+- style (size, opacity, colour, dash);
+- cycle (Tab through overlapping items).
+
+**Removed:** straight lines (B17). Use the scale rule, or polyline.
+
+## Coordinates
+
+Both programs use the same x and y. A pad sheet over a Ludwig view stores the view plane: origin, u and v in model mm. A sheet point (x, y) is the model point origin + x·u + y·v. On a plan, sheet x and y are model x and y measured from the origin, and z is the plane's height. The pad has no z axis because a sheet is a plane, and the frame supplies the third coordinate.
+
+Blank pages use paper mm at 1:N. Sheets over a perspective have no scale.

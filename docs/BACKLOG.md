@@ -52,13 +52,21 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | S3 | Select and arrange: select, move, Shift to copy, Tab through overlapping items, layers as a ruled notebook, sticky notes, text | A8 A9 F5 F6 H3 |
 | S4 | Paper and scale: paper types and formats, trace opacity and edges, screen tones, scale bar, ‹ › scale steps, screen calibration, measure; layers as papers, hold and drag through a group, what you used last | A10 B9 B10 F1–F4 F7 G2 G3 |
 | S5 | Instruments drawn properly: ruler, set squares, T-square, compass and beam compass, protractor, shaper template, drafting machine | D1–D6 |
+| W0 | One base maths: the kernel's K0 values, exact predicates, trig-free angles and intervals under kernel, material and sketchbook; the duplicate vector types and angle modules go | O8 |
+| W1 | One command table and lifecycle: `ops` rows hosted by both programs, spec 12's operator contract with operators, tools and aids, chrome state as a pure module; the pad's catalogue becomes rows plus a binding | O3 O5 O7 |
 | R1 | Review of S2–S5 (owner, 2026-12-12): keys that stay pressed, the Sketch order, one pencil key, one fill key, lighter keys, Esc/Enter for instruments, scaling instruments, measure as a dimension, a drawn eraser, match properties, brush size and opacity on the paper, the group preview on hover, the tool's keys under its group key, keys that rest out of sight | A11 B11–B17 C2 D7 D8 E4 G4 H5 H6 |
 | S6 | Media: colour pencil, marker, chalk, pastel, watercolour, paper tape; media as data; paper grain renderer | E1–E3 |
+| W2 | Underlay core and the pad host: import images and PDFs, place, calibrate by two points, crop, opacity, looks (mono, sepia, sketch); a PDF reader loaded only on import | O1 |
+| W3 | Page core (formats, scale ladder, frames) and print at true scale, shared with produce | O2 O4 |
+| W4 | The chat as a client of the command table, in both programs | O6 |
+| W5 | Trace to model: paired commands turn a calibrated trace into a model proposal | O3 |
 | S7 | Diagrams and annotation: bound and elbow arrows, labels, architectural arrow ends, leader with note, revision cloud, level/section/north marks, dimension tool, sketch packs | G3 I1 I2 K1 |
 | S8 | Device pass and polish on every input device; prototype 5 final; the source copied to the lab | A7 J3 |
 
 | D1–D4 | Design canvas draft 3: mark options, command icons, main view options, screen tone board | L1–L7 |
 | D5 | Ludwig with the Pad's keys: round keys sized by importance, the floating mark that opens a row of pill keys, the command line as a typewriter platen, every command group placed to judge the clutter | L9 N1–N4 |
+
+W0 and W1 run before R1 (owner, 2026-12-12: the shared rewrite is accepted, "this is the process i trust"). A11 and B13 are the lifecycle W1 defines, and E4 and H5 change rows of the table W1 creates. They follow the kernel's method: seam first, then stages, each with a fixture both hosts pass (`lab/research/shared-modules`, DECISIONS "Ludwig and the Pad share cores, not screens"). W2 runs after S6.4. W3–W5 run with produce and the agent.
 
 The size pass ran before S6 (after S5 the module was at its 640/200 KB
 budget) and is done: 446 / 158 KB.
@@ -225,3 +233,15 @@ traces from the S8 devices.
 | N2 | The Ludwig+ mark floats top left; a click opens a row of pill keys (rounded rectangles with the round keys' rim) | Same board | D5 | planned |
 | N3 | The command line and chat at the bottom drawn as a typewriter's platen rolling the paper | Same board | D5 | planned |
 | N4 | Place every command group's keys round the screen to see the clutter, then decide what to fold | Same board, every group from the command list | D5 | planned |
+
+### O. Shared modules (Ludwig and the Pad)
+| Id | Request | How | Stage | State |
+|---|---|---|---|---|
+| O1 | Import images and PDFs into the pad to trace them; few image commands: transform, crop, opacity, black and white, sepia, as sketch; the same module in Ludwig | Underlay core: two-point calibration, non-destructive looks as shaders, bytes by content hash, PDF raster on import | W2 | planned (PDF reader is a new dependency: owner) |
+| O2 | Same x,y coordinates in both programs; the pad has no vertical axis | A sheet stores the view plane (origin, u, v in model mm): sheet x,y are model x,y on that plane, z comes from the plane. `Frame` moves to the page core | W3 | answered (COMMANDS.md) |
+| O3 | An overview of the basic commands: shared, Ludwig only, pad only | `docs/COMMANDS.md`: shared, paired, Ludwig only, pad only | W1 | done (overview); table in code in W1 |
+| O4 | Print is the same module in both | Page core plus print at true scale; produce writes PDF with the same core | W3 | planned |
+| O5 | Command icons and behaviour shared | One `CommandSpec` row per command (icon, keys, lifecycle); chrome state as a pure module both programs paint | W1 | planned |
+| O6 | The chat window in the pad once finished | The agent is a client of the command table (spec 15 §2); the platen panel (N3) hosted in both | W4 | planned |
+| O7 | Research the patterns and do the abstractions properly, rewriting where needed | `lab/research/shared-modules`: operator contract, declared commands with per-surface bindings, ports and adapters with a pure core | W1 | research done |
+| O8 | Coordinate with the kernel's step-by-step plan | Modules are built like kernel stages (seam, stages, fixtures, checks); K0 becomes the one base maths; K4 views are what sheets lie on and produce prints | W0 | research done |

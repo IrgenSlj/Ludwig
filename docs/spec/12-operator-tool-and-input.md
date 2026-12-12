@@ -89,8 +89,8 @@ modal_event(ev):
 Rules:
 
 - Transient previews are disposable; cancel leaves the document byte-identical.
-- Only one modal operator is active per area; a new invocation cancels or nests
-  per an explicit rule (default cancel-and-finish).
+- Only one modal operator is active per area. A new invocation finishes the
+  running one (what it made is kept, as on Enter), then starts; only Esc discards.
 - Modal operators honour the cancel token and never block the frame loop.
 - Numeric entry during a modal overrides the pointer-derived value and must
   reproduce the exact transform (05 §7.13).
@@ -115,7 +115,12 @@ pub struct ToolDesc {
 
 - Tool settings are session state, not document state (snap on/off, offsets,
   radius). Tools may expose a settings bar in the header.
-- Switching tools flushes any in-progress gesture.
+- Switching tools finishes any in-progress gesture and keeps it.
+- An **aid** (a drafting instrument, a guide) is laid by a command and outlives
+  it as session state. Esc while its own command is current removes it; Enter
+  and a new command leave it; a double tap on its body removes it. Only the
+  current command shows as pressed; an aid that is out has its own quiet mark.
+- At rest, Enter repeats the last command (§6).
 - The active tool per area is part of the serialized UI state.
 
 ## 5. Input events and keymap

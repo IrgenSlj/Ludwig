@@ -47,6 +47,54 @@ criteria live here; machine-specific measurements stay in the ignored
 - **AI routing and approval defaults:** which models run on-device vs remote, and
   the default approval policy per risk class.
 
+## Proposed: Ludwig and the Pad share cores, not screens (2026-12-12)
+
+- **Status:** proposed. The owner asked for it ("even if it means that we have to go back and rewrite") and trusts
+  the process. The stages start with W0, and the parts that need a new dependency wait for the owner.
+- **Decision:** every feature both programs use is a pure Rust core:
+  - values, operations and checks;
+  - no I/O;
+  - the same bits on wasm.
+
+  Each program hosts the core through a thin adapter: the pad through wasm and JS, Ludwig through the shell, the
+  agent through the command schema. Shared:
+  1. **One command table** (`ops`), with one `CommandSpec` row per command (id, name, group, icon, colour role,
+     keys, parameters, lifecycle, surfaces). Surfaces bind ids and never redefine a command. The pad's catalogue
+     becomes rows plus a pad binding. The overview is [COMMANDS.md](COMMANDS.md).
+  2. **One lifecycle**, spec 12's operator contract, with three kinds: operator, tool and aid.
+     - Esc cancels, and removes the aid its own command laid.
+     - Enter keeps.
+     - A new command keeps what was made and switches.
+     - Enter at rest repeats the last command.
+     - Only the current command's key shows pressed.
+  3. **One base maths** (kernel K0: vectors, exact predicates, trig-free angles, intervals) under kernel, material
+     and sketchbook. The duplicate vector types and angle modules are deleted.
+  4. **Underlay core:**
+     - place, calibrate by two points, crop;
+     - opacity and a look (none, mono, sepia, sketch);
+     - non-destructive;
+     - bytes stored by a content hash that the host computes;
+     - the host decodes images;
+     - a PDF reader loads only when a PDF is imported, never inside `pad.wasm`.
+  5. **Page core:** paper formats, the scale ladder and `Frame`, which pad sheets and produce sheets both use.
+  6. **Chrome state** (keys shown, current command, rest and wake, last used per group) as a pure module, so
+     Ludwig's shell paints the pad's key behaviour without a second implementation.
+- **Built like the kernel** (KERNEL.md): seam first; stages W0–W5, each tied to a process need; a fixture that both
+  hosts pass; a lab note first; property tests; a registry check that runs in tests.
+- **Evidence:** `lab/research/shared-modules`.
+  - spec 12 already defines the operator contract, and the pad's tools, catalogue and command enum are informal
+    versions of it;
+  - the stuck keys come from deriving "pressed" from two sources;
+  - there are four vector types and two angle modules;
+  - wasm probe: shared values cost the pad nothing, and the exact orientation test 2.2 KB gzip of the 5.4 KB left.
+- **Rejected:**
+  - two command lists kept in step by hand (they drift: the pad already has its own names for spec 12 concepts);
+  - sharing screens (a web view inside the desktop shell): the shell is native, and the cores are what must match;
+  - a PDF reader inside `pad.wasm` (over budget);
+  - destructive image editing.
+- **Would reverse it:** the shared maths breaking the pad's wasm budget or bit tests, or the registry making a
+  surface slower to change than a local list.
+
 ## Accepted
 
 ### Sketchbook: raw samples, whole-item versions, undo as new edits (2026-12-12)
