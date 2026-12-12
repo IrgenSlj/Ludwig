@@ -72,6 +72,33 @@ criteria live here; machine-specific measurements stay in the ignored
 - **Would reverse:** live co-drawing on one sheet at a rate where whole-item
   writes cost too much bandwidth.
 
+### Sketchbook: a few drawing aids, vector fills, its own light hatch (2026-12-12)
+
+- **Decision:** besides freehand strokes the sketchbook has straight lines
+  (tapped vertices, open or closed), fills (a boundary with holes and one of
+  seven patterns: solid, diagonal, cross, horizontal, grid, dashed diagonal,
+  dots) and a guide tag on a stroke (hand, ruler edge, compass centre and
+  radius). Samples stay the record; the guide says what the hand followed.
+- A fill is a vector boundary, never a raster flood: it is taken from a closed
+  line, a full circle, a closed freehand loop, a room of the plan below, or a
+  drawn loop. Hatch pitch is paper millimetres at the zoom it was laid, the
+  size buttons give three densities, and lines are anchored to the sheet
+  origin so neighbouring fills line up. Directions are fixed unit vectors, so
+  no trigonometry runs and a test pins the hatch bits on native and wasm.
+- The sketchbook clips its own hatch (even-odd, holes, dashes, dots) and keeps
+  no workspace dependency, so it can be lifted into another project. Drawing
+  hatches with material tables, scales, pens and pattern files belong to a
+  separate materials crate; the sketch catalogue is not a material table.
+- Trace sheets carry an opacity (0 to 0.9), an edge (cut, torn, taped) and an
+  extent that grows as one draws past it. Screen surface tones are tested in
+  the lab and kept apart from the brand palette.
+- **Rejected:** shape tools (a closed line covers them), raster flood fill
+  (the engine could not read or measure it), stamps and symbols (they belong
+  to the model), an eyedropper (eight media are enough), a layers panel (trace
+  sheets are the layers).
+- **Would reverse:** fills needing a material's real hatch in a sketch; then
+  the sketch would name a material and draw it through the materials crate.
+
 ### Kernel numeric model (2026-12-11)
 
 - **Decision:** the own kernel (`crates/kernel`) works in mm, `f64`, inside a

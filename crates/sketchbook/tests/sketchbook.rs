@@ -4,7 +4,7 @@ use ludwig_sketchbook::V2;
 use ludwig_sketchbook::edit::{Edit, EditError, History, Stamp, commit, merge, redo, undo};
 use ludwig_sketchbook::hit::{Lasso, Shape, lasso};
 use ludwig_sketchbook::model::{
-    Anchor, Body, Book, ItemId, Medium, Note, Place, Pressure, Sample, SheetId, SheetKind, Size, Stroke,
+    Anchor, Body, Book, Guide, ItemId, Medium, Note, Place, Pressure, Sample, SheetId, SheetKind, Size, Stroke,
 };
 use ludwig_sketchbook::outline::{outline, trace};
 use proptest::prelude::*;
@@ -29,7 +29,7 @@ fn stroke(a: V2, b: V2) -> Body {
             Sample { at: a.lerp(b, t), pressure: 0.6, tilt_deg: 0.0, t_ms: i as f64 * 8.0 }
         })
         .collect();
-    Body::Stroke(Stroke { pressure: Pressure::Device, scale: 1.0, samples })
+    Body::Stroke(Stroke { pressure: Pressure::Device, scale: 1.0, samples, guide: Guide::Hand })
 }
 
 fn add(i: &str, body: Body) -> Edit {

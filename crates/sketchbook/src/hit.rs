@@ -5,8 +5,9 @@
 //! same at every zoom.
 
 use crate::V2;
+use crate::fill;
 use crate::model::{Body, Item, Sheet};
-use crate::outline::{Node, trace};
+use crate::outline::{Node, line_nodes, trace};
 
 /// An axis-aligned box.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -91,8 +92,10 @@ pub fn winding(p: V2, poly: &[V2]) -> i32 {
 /// What an item covers on its sheet, after its placement.
 #[derive(Clone, Debug)]
 pub enum Shape {
-    /// A stroke's centreline.
+    /// A stroke's or straight line's centreline.
     Line(Vec<Node>),
+    /// A fill's rings, the outer one first (even-odd).
+    Area(Vec<Vec<V2>>),
     /// A note's box, as four corners in order.
     Quad([V2; 4]),
 }
@@ -100,16 +103,12 @@ pub enum Shape {
 impl Shape {
     pub fn of(item: &Item) -> Shape {
         let place = item.place;
+        let k = place.scale();
+        let placed = |nodes: Vec<Node>| nodes.into_iter().map(|n| Node { at: place.apply(n.at), r: n.r * k }).collect();
         match &item.body {
-            Body::Stroke(s) => {
-                let k = place.scale();
-                Shape::Line(
-                    trace(item.medium, item.size, s)
-                        .into_iter()
-                        .map(|n| Node { at: place.apply(n.at), r: n.r * k })
-                        .collect(),
-                )
-            }
+            Body::Stroke(s) => Shape::Line(placed(trace(item.medium, item.size, s))),
+            Body::Line(l) => Shape::Line(placed(line_nodes(item.medium, item.size, l))),
+            Body::Fill(f) => Shape::Area(fill::rings(f).map(|r| r.iter().map(|p| place.apply(*p)).collect()).collect()),
             Body::Note(n) => {
                 let (a, e) = (n.at, n.extent);
                 let corners = [a, V2::new(a.x + e.x, a.y), a.plus(e), V2::new(a.x, a.y + e.y)];
@@ -125,6 +124,7 @@ impl Shape {
                 Bounds::of(nodes.iter().map(|n| n.at)).map(|b| b.grow(r))
             }
             Shape::Quad(c) => Bounds::of(c.iter().copied()),
+            Shape::Area(rings) => Bounds::of(rings.first().into_iter().flatten().copied()),
         }
     }
 
@@ -137,6 +137,13 @@ impl Shape {
                 _ => nodes.windows(2).any(|w| segment_segment(w[0].at, w[1].at, a, b) <= w[0].r.max(w[1].r) + tol),
             },
             Shape::Quad(c) => winding(a, c) != 0 || (0..4).any(|i| segment_segment(c[i], c[(i + 1) % 4], a, b) <= tol),
+            Shape::Area(rings) => {
+                let inside = rings.iter().filter(|r| winding(a, r) != 0).count() % 2 == 1;
+                inside
+                    || rings
+                        .iter()
+                        .any(|r| (0..r.len()).any(|i| segment_segment(r[i], r[(i + 1) % r.len()], a, b) <= tol))
+            }
         }
     }
 
@@ -144,6 +151,7 @@ impl Shape {
         match self {
             Shape::Line(nodes) => nodes.iter().map(|n| n.at).collect(),
             Shape::Quad(c) => c.to_vec(),
+            Shape::Area(rings) => rings.first().cloned().unwrap_or_default(),
         }
     }
 }
@@ -172,8 +180,10 @@ pub fn lasso<'a>(sheet: &'a Sheet, path: &[V2], mode: Lasso) -> Vec<&'a Item> {
             let shape = Shape::of(item);
             let Some(b) = shape.bounds() else { return false };
             let mut pts = shape.points();
-            if let Shape::Quad(c) = &shape {
-                pts.push(c[0]);
+            match &shape {
+                Shape::Quad(c) => pts.push(c[0]),
+                Shape::Area(r) if !r[0].is_empty() => pts.push(r[0][0]),
+                _ => {}
             }
             match mode {
                 Lasso::Contain => loop_box.contains(&b) && pts.iter().all(|p| winding(*p, path) != 0) && !crosses(&pts),

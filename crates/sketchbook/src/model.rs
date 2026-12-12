@@ -7,6 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::V2;
+use crate::fill::Pattern;
 use crate::order::OrderKey;
 
 /// The format tag written into every book.
@@ -138,6 +139,25 @@ impl From<Sample> for [f64; 5] {
     }
 }
 
+/// What a stroke's hand was held to. The samples are still what the pen drew; the guide says what it followed, so a
+/// reader (or the agent) can take the intended line rather than the wobble.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "by", rename_all = "snake_case")]
+pub enum Guide {
+    #[default]
+    Hand,
+    /// Along a ruler edge through `a` and `b`.
+    Ruler { a: V2, b: V2 },
+    /// Around a compass needle at `centre`.
+    Compass { centre: V2, radius: f64 },
+}
+
+impl Guide {
+    pub fn is_hand(&self) -> bool {
+        *self == Guide::Hand
+    }
+}
+
 /// A hand-drawn stroke: the raw samples as the device gave them.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Stroke {
@@ -145,6 +165,33 @@ pub struct Stroke {
     /// Sheet units per screen pixel when it was drawn, so a stroke drawn zoomed in stays fine.
     pub scale: f64,
     pub samples: Vec<Sample>,
+    #[serde(default, skip_serializing_if = "Guide::is_hand")]
+    pub guide: Guide,
+}
+
+/// Straight segments through tapped points (line mode). The vertices are the geometry; the width is the medium's,
+/// constant.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Line {
+    pub vertices: Vec<V2>,
+    /// Joins the last vertex back to the first.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub closed: bool,
+    /// Sheet units per screen pixel when it was drawn.
+    pub scale: f64,
+}
+
+/// A wash or hatch inside a closed boundary. The medium gives the colour, the size the density ([`crate::fill`]).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Fill {
+    pub pattern: Pattern,
+    /// The outer ring, closed implicitly.
+    pub boundary: Vec<V2>,
+    /// Rings cut out of it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub holes: Vec<Vec<V2>>,
+    /// Sheet units per screen pixel when it was laid; sets the hatch pitch.
+    pub scale: f64,
 }
 
 /// A typed note, set in the hand font.
@@ -164,6 +211,8 @@ pub struct Note {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Body {
     Stroke(Stroke),
+    Line(Line),
+    Fill(Fill),
     Note(Note),
 }
 
@@ -247,7 +296,7 @@ pub enum Anchor {
     Table { table: String, cells: String },
 }
 
-/// Paper is opaque; trace is the yellow roll laid over what is below.
+/// Paper is opaque; trace is a translucent sheet laid over what is below.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SheetKind {
@@ -255,13 +304,71 @@ pub enum SheetKind {
     Trace,
 }
 
-/// A sheet without its items: the part a rename or delete changes.
+/// How a trace sheet's edge is drawn.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Edge {
+    /// A clean cut with a soft shadow.
+    #[default]
+    Cut,
+    /// Torn across both ends of the roll.
+    Torn,
+    /// Taped down at the corners.
+    Taped,
+}
+
+/// An axis-aligned rectangle in sheet units, stored as `[x0, y0, x1, y1]`.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(from = "[f64; 4]", into = "[f64; 4]")]
+pub struct Rect {
+    pub min: V2,
+    pub max: V2,
+}
+
+impl From<[f64; 4]> for Rect {
+    fn from([x0, y0, x1, y1]: [f64; 4]) -> Self {
+        Self { min: V2::new(x0, y0), max: V2::new(x1, y1) }
+    }
+}
+
+impl From<Rect> for [f64; 4] {
+    fn from(r: Rect) -> Self {
+        [r.min.x, r.min.y, r.max.x, r.max.y]
+    }
+}
+
+/// The opacity a new trace sheet starts with.
+pub const DEFAULT_VEIL: f64 = 0.45;
+/// The most opaque a trace sheet can be: what is below always shows.
+pub const MAX_VEIL: f64 = 0.9;
+
+fn default_veil() -> f64 {
+    DEFAULT_VEIL
+}
+
+fn is_default_veil(v: &f64) -> bool {
+    *v == DEFAULT_VEIL
+}
+
+fn is_cut(e: &Edge) -> bool {
+    *e == Edge::Cut
+}
+
+/// A sheet without its items: the part a rename, restyle or delete changes.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SheetHead {
     pub meta: Meta,
     pub name: String,
     pub kind: SheetKind,
     pub anchor: Anchor,
+    /// A trace sheet's opacity, 0 (clear) to [`MAX_VEIL`]. Ignored for paper.
+    #[serde(default = "default_veil", skip_serializing_if = "is_default_veil")]
+    pub veil: f64,
+    #[serde(default, skip_serializing_if = "is_cut")]
+    pub edge: Edge,
+    /// Where the sheet lies; `None` covers the whole view.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rect: Option<Rect>,
 }
 
 /// A sheet and its items, kept sorted by (order key, id).

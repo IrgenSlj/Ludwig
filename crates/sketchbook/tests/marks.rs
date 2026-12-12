@@ -1,0 +1,189 @@
+//! Line items, fills and trace sheet style: validation, hit tests, the hatch's geometry and its bits.
+
+use ludwig_sketchbook::V2;
+use ludwig_sketchbook::edit::{Edit, EditError, History, Stamp, commit, undo};
+use ludwig_sketchbook::fill::{Mark, PX_PER_MM, Pattern, area, contains, hatch};
+use ludwig_sketchbook::hit::{Shape, point_segment};
+use ludwig_sketchbook::model::{
+    Anchor, Body, Book, DEFAULT_VEIL, Edge, Fill, ItemId, Line, Medium, Rect, SheetId, SheetKind, Size,
+};
+
+fn st(nonce: u32) -> Stamp {
+    Stamp { nonce, at_ms: 1_797_000_000_000 + nonce as u64 }
+}
+
+fn sheet() -> SheetId {
+    SheetId("t".into())
+}
+
+fn book() -> (Book, History) {
+    let mut b = Book::new("Frame detail");
+    let mut h = History::default();
+    let add = Edit::AddSheet {
+        id: sheet(),
+        name: "Trace 1".into(),
+        kind: SheetKind::Trace,
+        anchor: Anchor::View { view: "plan-1".into() },
+    };
+    commit(&mut b, &mut h, vec![add], st(1)).unwrap();
+    (b, h)
+}
+
+fn add(id: &str, size: Size, body: Body) -> Edit {
+    Edit::Add { sheet: sheet(), id: ItemId(id.into()), medium: Medium::Fineliner, size, body }
+}
+
+fn pts(p: &[[f64; 2]]) -> Vec<V2> {
+    p.iter().map(|&a| a.into()).collect()
+}
+
+/// An L-shaped room with a column in it; one hatch millimetre is `mm` sheet units.
+fn room(pattern: Pattern, mm: f64) -> Fill {
+    Fill {
+        pattern,
+        boundary: pts(&[[0.0, 0.0], [400.0, 0.0], [400.0, 180.0], [250.0, 180.0], [250.0, 300.0], [0.0, 300.0]]),
+        holes: vec![pts(&[[100.0, 100.0], [130.0, 100.0], [130.0, 130.0], [100.0, 130.0]])],
+        scale: mm / PX_PER_MM,
+    }
+}
+
+fn dashes(marks: &[Mark]) -> Vec<(V2, V2)> {
+    marks.iter().filter_map(|m| if let Mark::Dash(a, b) = m { Some((*a, *b)) } else { None }).collect()
+}
+
+fn on_boundary(f: &Fill, p: V2) -> bool {
+    std::iter::once(&f.boundary)
+        .chain(&f.holes)
+        .any(|r| (0..r.len()).any(|i| point_segment(p, r[i], r[(i + 1) % r.len()]) < 1e-9))
+}
+
+#[test]
+fn hatch_covers_the_area_and_ends_on_the_boundary() {
+    for pattern in [Pattern::Lines45, Pattern::Lines0, Pattern::Cross, Pattern::Grid] {
+        let f = room(pattern, 1.0);
+        let fams = pattern.families();
+        let marks = dashes(&hatch(&f, Size::Medium));
+        let length: f64 = marks.iter().map(|(a, b)| a.dist(*b)).sum();
+        // Each family's lines, times its pitch, sweep the area once.
+        let swept: f64 = fams.iter().map(|fam| fam.pitch_mm).sum::<f64>() / fams.len() as f64 * length;
+        let expected = area(&f) * fams.len() as f64;
+        assert!((swept - expected).abs() / expected < 0.01, "{pattern:?}: {swept} vs {expected}");
+        for (a, b) in marks {
+            assert!(on_boundary(&f, a) && on_boundary(&f, b), "{pattern:?} {a:?} {b:?}");
+            assert!(contains(&f, a.lerp(b, 0.5)), "{pattern:?} midpoint outside");
+        }
+    }
+}
+
+#[test]
+fn hatch_scales_exactly_and_neighbours_line_up() {
+    let f = room(Pattern::Cross, 1.0);
+    let mut g = f.clone();
+    for p in g.boundary.iter_mut().chain(g.holes.iter_mut().flatten()) {
+        *p = p.scale(2.0);
+    }
+    g.scale *= 2.0;
+    let twice: Vec<_> = dashes(&hatch(&f, Size::Bold)).iter().map(|(a, b)| (a.scale(2.0), b.scale(2.0))).collect();
+    assert_eq!(dashes(&hatch(&g, Size::Bold)), twice);
+
+    // Two rooms side by side: every line of either lies on the same grid of offsets.
+    let left = room(Pattern::Lines45, 1.0);
+    let mut right = left.clone();
+    for p in right.boundary.iter_mut().chain(right.holes.iter_mut().flatten()) {
+        *p = p.plus(V2::new(400.0, 37.0));
+    }
+    let n = Pattern::Lines45.families()[0].dir.perp();
+    for (a, _) in dashes(&hatch(&left, Size::Medium)).into_iter().chain(dashes(&hatch(&right, Size::Medium))) {
+        let k = a.dot(n) / 2.0;
+        assert!((k - k.round()).abs() < 1e-9, "line off the grid: {k}");
+    }
+}
+
+#[test]
+fn dashes_and_dots_follow_the_pattern() {
+    let f = room(Pattern::Dash45, 1.0);
+    for (a, b) in dashes(&hatch(&f, Size::Medium)) {
+        assert!(a.dist(b) <= 2.0 + 1e-9);
+        assert!(contains(&f, a.lerp(b, 0.5)), "{a:?} {b:?} {}", a.dist(b));
+    }
+    let f = room(Pattern::Dots, 1.0);
+    let dots: Vec<V2> =
+        hatch(&f, Size::Medium).into_iter().filter_map(|m| if let Mark::Dot(p) = m { Some(p) } else { None }).collect();
+    assert!(dots.iter().all(|p| contains(&f, *p)));
+    let per = area(&f) / (1.5 * 1.5);
+    assert!((dots.len() as f64 - per).abs() / per < 0.02, "{} dots for {per}", dots.len());
+    assert!(hatch(&room(Pattern::Solid, 1.0), Size::Medium).is_empty());
+}
+
+#[test]
+fn lines_and_fills_are_checked_and_hit() {
+    let (mut b, mut h) = book();
+    let open = Line { vertices: pts(&[[0.0, 0.0], [200.0, 0.0]]), closed: false, scale: 1.0 };
+    let tri = Line { vertices: pts(&[[0.0, 0.0], [200.0, 0.0]]), closed: true, scale: 1.0 };
+    commit(&mut b, &mut h, vec![add("l", Size::Medium, Body::Line(open))], st(2)).unwrap();
+    assert!(matches!(
+        commit(&mut b, &mut h, vec![add("x", Size::Medium, Body::Line(tri))], st(3)),
+        Err(EditError::Invalid(_))
+    ));
+    // Fills: no area, and a hatch too fine for its size, are refused.
+    let flat = Fill { boundary: pts(&[[0.0, 0.0], [10.0, 0.0], [20.0, 0.0]]), ..room(Pattern::Solid, 1.0) };
+    assert!(commit(&mut b, &mut h, vec![add("x", Size::Medium, Body::Fill(flat))], st(4)).is_err());
+    assert!(
+        commit(&mut b, &mut h, vec![add("x", Size::Fine, Body::Fill(room(Pattern::Lines0, 0.001)))], st(5)).is_err()
+    );
+    commit(&mut b, &mut h, vec![add("f", Size::Medium, Body::Fill(room(Pattern::Lines45, 1.0)))], st(6)).unwrap();
+
+    let s = b.sheet(&sheet()).unwrap();
+    let shape = |id: &str| Shape::of(s.item(&ItemId(id.into())).unwrap());
+    // The line is hit midway between its two vertices; the fill inside its outer ring, not in the column.
+    assert!(shape("l").erased_by(V2::new(100.0, -1.0), V2::new(100.0, 1.0), 0.0));
+    let f = shape("f");
+    assert!(f.erased_by(V2::new(50.0, 50.0), V2::new(51.0, 50.0), 0.0));
+    assert!(!f.erased_by(V2::new(110.0, 110.0), V2::new(111.0, 111.0), 0.5));
+    assert!(!f.erased_by(V2::new(500.0, 50.0), V2::new(501.0, 50.0), 0.5));
+    // The round trip keeps both.
+    assert_eq!(Book::from_json(&b.to_json()).unwrap(), b);
+}
+
+#[test]
+fn trace_sheet_style_is_an_edit() {
+    let (mut b, mut h) = book();
+    let style = |veil, rect| Edit::StyleSheet { sheet: sheet(), veil, edge: Edge::Torn, rect };
+    let r = Some(Rect { min: V2::new(-50.0, -50.0), max: V2::new(1250.0, 870.0) });
+    assert!(commit(&mut b, &mut h, vec![style(0.95, r)], st(2)).is_err());
+    assert!(
+        commit(&mut b, &mut h, vec![style(0.6, Some(Rect { min: V2::new(5.0, 0.0), max: V2::new(5.0, 9.0) }))], st(3))
+            .is_err()
+    );
+    commit(&mut b, &mut h, vec![style(0.7, r)], st(4)).unwrap();
+    let text = b.to_json();
+    assert!(text.contains(r#""veil":0.7,"edge":"torn","rect":[-50.0,-50.0,1250.0,870.0]"#), "{text}");
+    assert_eq!(Book::from_json(&text).unwrap(), b);
+    undo(&mut b, &mut h, st(5));
+    let head = &b.sheet(&sheet()).unwrap().head;
+    assert_eq!((head.veil, head.edge, head.rect), (DEFAULT_VEIL, Edge::Cut, None));
+    // Defaults are not written, so books from before the style still read the same.
+    assert!(!b.to_json().contains("veil"));
+}
+
+/// Bits of a fixed hatch: identical on every target (run on wasm too).
+#[test]
+fn hatch_is_deterministic() {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for pattern in Pattern::ALL {
+        for m in hatch(&room(pattern, 3.7), Size::Fine) {
+            let ps = match m {
+                Mark::Dash(a, b) => vec![a, b],
+                Mark::Dot(p) => vec![p],
+            };
+            for p in ps {
+                for b in [p.x.to_bits(), p.y.to_bits()] {
+                    h = (h ^ b).wrapping_mul(0x0100_0000_01b3);
+                }
+            }
+        }
+    }
+    assert_eq!(h, HATCH_BITS, "hatch bits changed: {h:#x}");
+}
+
+const HATCH_BITS: u64 = 0x9acc_bc27_9375_d979;

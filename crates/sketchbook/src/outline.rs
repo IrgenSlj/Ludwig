@@ -6,7 +6,7 @@
 //! The live tip runs to the raw pen position, so the line never lags behind the nib.
 
 use crate::V2;
-use crate::model::{Medium, Pressure, Sample, Size, Stroke};
+use crate::model::{Line, Medium, Pressure, Sample, Size, Stroke};
 
 /// Samples closer than this to the last kept one (screen pixels) are skipped.
 const MIN_STEP_PX: f64 = 0.6;
@@ -177,6 +177,15 @@ pub fn trace(medium: Medium, size: Size, stroke: &Stroke) -> Vec<Node> {
     t.finish()
 }
 
+/// The centreline of a straight line item: its vertices (the first again at the end when closed), each at the
+/// medium's width at half pressure, before its item's placement.
+pub fn line_nodes(medium: Medium, size: Size, line: &Line) -> Vec<Node> {
+    let spec = Spec::of(medium);
+    let r = (spec.width * size.factor() * spec.factor(0.5) / 2.0).max(MIN_RADIUS_PX) * line.scale;
+    let close = line.closed.then(|| line.vertices.first()).flatten();
+    line.vertices.iter().chain(close).map(|&at| Node { at, r }).collect()
+}
+
 fn turn_cw(v: V2) -> V2 {
     V2::new(v.x * COS_STEP + v.y * SIN_STEP, -v.x * SIN_STEP + v.y * COS_STEP)
 }
@@ -234,7 +243,7 @@ mod tests {
         let samples = (0..n)
             .map(|i| Sample { at: V2::new(i as f64 * 4.0, 0.0), pressure: 0.5, tilt_deg: 0.0, t_ms: i as f64 * 8.0 })
             .collect();
-        Stroke { pressure, scale: 1.0, samples }
+        Stroke { pressure, scale: 1.0, samples, guide: Default::default() }
     }
 
     #[test]

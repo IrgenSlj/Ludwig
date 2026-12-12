@@ -5,7 +5,12 @@
 //! state back as a new version, so a peer sees them as ordinary changes; an undo also overrides whatever a peer did
 //! to the same item since. [`merge`] joins a copy from a peer and never touches local history.
 
-use crate::model::{Anchor, Body, Book, Item, ItemId, Medium, Meta, Place, Sheet, SheetHead, SheetId, SheetKind, Size};
+use crate::V2;
+use crate::fill;
+use crate::model::{
+    Anchor, Body, Book, DEFAULT_VEIL, Edge, Item, ItemId, MAX_VEIL, Medium, Meta, Place, Rect, Sheet, SheetHead,
+    SheetId, SheetKind, Size,
+};
 use crate::order::{OrderError, OrderKey};
 
 /// Steps kept for undo.
@@ -34,7 +39,14 @@ pub enum Edit {
     DeleteSheet {
         sheet: SheetId,
     },
-    /// A new stroke or note, painted above everything on the sheet.
+    /// A trace sheet's opacity, edge and extent (a client grows the extent in the same batch as a stroke past it).
+    StyleSheet {
+        sheet: SheetId,
+        veil: f64,
+        edge: Edge,
+        rect: Option<Rect>,
+    },
+    /// A new stroke, line, fill or note, painted above everything on the sheet.
     Add {
         sheet: SheetId,
         id: ItemId,
@@ -206,19 +218,51 @@ fn check_place(p: &Place) -> Result<(), EditError> {
     if ok { Ok(()) } else { Err(EditError::Invalid("placement must be finite with a non-zero scale")) }
 }
 
-fn check_body(body: &Body) -> Result<(), EditError> {
+fn finite(points: &[V2]) -> bool {
+    points.iter().all(|p| p.is_finite())
+}
+
+fn check_scale(scale: f64) -> Result<(), EditError> {
+    if scale.is_finite() && scale > 0.0 { Ok(()) } else { Err(EditError::Invalid("scale must be positive")) }
+}
+
+fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
     match body {
         Body::Stroke(s) => {
             if s.samples.is_empty() {
                 return Err(EditError::Invalid("a stroke needs a sample"));
             }
-            if !(s.scale.is_finite() && s.scale > 0.0) {
-                return Err(EditError::Invalid("stroke scale must be positive"));
-            }
+            check_scale(s.scale)?;
             let ok = s.samples.iter().all(|x| {
                 x.at.is_finite() && (0.0..=1.0).contains(&x.pressure) && x.tilt_deg.is_finite() && x.t_ms.is_finite()
             });
             if ok { Ok(()) } else { Err(EditError::Invalid("samples must be finite, pressure within 0..=1")) }
+        }
+        Body::Line(l) => {
+            check_scale(l.scale)?;
+            let least = if l.closed { 3 } else { 2 };
+            if l.vertices.len() < least || !finite(&l.vertices) {
+                return Err(EditError::Invalid("a line needs two finite vertices, a closed one three"));
+            }
+            Ok(())
+        }
+        Body::Fill(f) => {
+            check_scale(f.scale)?;
+            if fill::rings(f).any(|r| r.len() < 3 || !finite(r)) {
+                return Err(EditError::Invalid("every fill ring needs three finite points"));
+            }
+            if fill::area(f).partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+                return Err(EditError::Invalid("a fill must enclose an area"));
+            }
+            let fine = f
+                .pattern
+                .families()
+                .iter()
+                .any(|fam| fill::line_count(f, size, fam).is_none_or(|c| c > fill::MAX_LINES));
+            if fine {
+                return Err(EditError::Invalid("the hatch is too fine for the fill's size"));
+            }
+            Ok(())
         }
         Body::Note(n) => {
             let ok = n.at.is_finite() && n.extent.is_finite() && n.em.is_finite() && n.em > 0.0;
@@ -242,7 +286,15 @@ fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change, EditError
             let order = OrderKey::between(book.sheets.last().map(|s| &s.head.meta.order), None)?;
             Change {
                 before: None,
-                after: State::Head(SheetHead { meta: fresh(&id.0, order, stamp), name, kind, anchor }),
+                after: State::Head(SheetHead {
+                    meta: fresh(&id.0, order, stamp),
+                    name,
+                    kind,
+                    anchor,
+                    veil: DEFAULT_VEIL,
+                    edge: Edge::Cut,
+                    rect: None,
+                }),
             }
         }
         Edit::RenameSheet { sheet, name } => {
@@ -259,12 +311,26 @@ fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change, EditError
             bump(&mut head.meta, stamp);
             Change { before, after: State::Head(head) }
         }
+        Edit::StyleSheet { sheet, veil, edge, rect } => {
+            if !(0.0..=MAX_VEIL).contains(&veil) {
+                return Err(EditError::Invalid("veil must lie within 0..=0.9"));
+            }
+            if rect.is_some_and(|r| !(r.min.is_finite() && r.max.is_finite() && r.min.x < r.max.x && r.min.y < r.max.y))
+            {
+                return Err(EditError::Invalid("a sheet's rectangle must be finite and not empty"));
+            }
+            let mut head = live_sheet(book, &sheet)?.head.clone();
+            let before = Some(State::Head(head.clone()));
+            (head.veil, head.edge, head.rect) = (veil, edge, rect);
+            bump(&mut head.meta, stamp);
+            Change { before, after: State::Head(head) }
+        }
         Edit::Add { sheet, id, medium, size, body } => {
             let s = live_sheet(book, &sheet)?;
             if s.item(&id).is_some() {
                 return Err(EditError::Exists(id.0));
             }
-            check_body(&body)?;
+            check_body(&body, size)?;
             let item = Item { meta: fresh(&id.0, top(s)?, stamp), medium, size, place: Place::IDENTITY, body };
             Change { before: None, after: State::Item(sheet, item) }
         }
@@ -279,6 +345,7 @@ fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change, EditError
         }
         Edit::Restyle { sheet, id, medium, size } => {
             let item = live_item(book, &sheet, &id)?;
+            check_body(&item.body, size)?;
             item_change(sheet, item, &|i| {
                 i.medium = medium;
                 i.size = size;
