@@ -109,11 +109,7 @@ impl Shape {
             Body::Stroke(s) => Shape::Line(placed(trace(item.medium, item.size, s))),
             Body::Line(l) => Shape::Line(placed(line_nodes(item.medium, item.size, l))),
             Body::Fill(f) => Shape::Area(fill::rings(f).map(|r| r.iter().map(|p| place.apply(*p)).collect()).collect()),
-            Body::Note(n) => {
-                let (a, e) = (n.at, n.extent);
-                let corners = [a, V2::new(a.x + e.x, a.y), a.plus(e), V2::new(a.x, a.y + e.y)];
-                Shape::Quad(corners.map(|c| place.apply(c)))
-            }
+            Body::Note(n) => Shape::Quad(n.corners().map(|c| place.apply(c))),
         }
     }
 
@@ -145,6 +141,11 @@ impl Shape {
                         .any(|r| (0..r.len()).any(|i| segment_segment(r[i], r[(i + 1) % r.len()], a, b) <= tol))
             }
         }
+    }
+
+    /// Whether the point `p` lies on the shape, within `tol` beyond its ink.
+    pub fn touches(&self, p: V2, tol: f64) -> bool {
+        self.erased_by(p, p, tol)
     }
 
     fn points(&self) -> Vec<V2> {

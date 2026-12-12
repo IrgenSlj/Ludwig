@@ -123,7 +123,7 @@ impl Scene {
     pub fn sync(&mut self, book: &Book, cache: &mut Cache) {
         let mut layers = Vec::new();
         let mut seen_sheets = BTreeSet::new();
-        for sheet in book.sheets.iter().filter(|s| !s.head.meta.deleted) {
+        for sheet in book.sheets.iter().filter(|s| !s.head.meta.deleted && !s.head.hidden) {
             let sid = sheet.id();
             if !self.sheets.contains_key(&sid.0) {
                 let handle = self.handle();

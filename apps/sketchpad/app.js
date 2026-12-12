@@ -69,7 +69,11 @@ async function main() {
       painter.apply(pad.scene());
       save();
     }
-    if (bits & FX.VIEW) painter.setView(pad.view());
+    if (bits & FX.VIEW) {
+      const m = pad.view();
+      painter.setView(m);
+      chrome.view(m);
+    }
     if (bits & FX.CHROME) chrome.render(pad.chrome());
     if (bits & FX.TICK && !ticking) {
       ticking = true;
@@ -101,11 +105,14 @@ async function main() {
   window.addEventListener('keydown', (e) => {
     if (e.target.closest('input, textarea')) return;
     const mod = e.ctrlKey || e.metaKey;
+    const onSheet = !e.target.closest('button, label, select');
     if (mod && e.key.toLowerCase() === 'z') send({ do: e.shiftKey ? 'redo' : 'undo' });
     else if (mod && e.key.toLowerCase() === 'y') send({ do: 'redo' });
     else if (mod && e.key.toLowerCase() === 's') chrome.book.download();
     else if (mod && e.key === '0') send({ do: 'home' });
-    else if (e.key === 'Enter' && !e.target.closest('button')) send({ do: 'finish' });
+    else if (e.key === 'Enter' && onSheet) send({ do: 'finish' });
+    else if (e.key === 'Tab' && onSheet && !mod) send({ do: 'cycle' });
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && onSheet) send({ do: 'delete' });
     else if (e.key === 'Escape') chrome.dismiss() || send({ do: 'cancel' });
     else return;
     e.preventDefault();

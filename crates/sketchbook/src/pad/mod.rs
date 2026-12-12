@@ -11,6 +11,8 @@
 
 mod chrome;
 mod command;
+mod envelope;
+mod sheets;
 
 pub use chrome::{Chrome, Notice};
 pub use command::{Command, PadError, Tint};
@@ -26,7 +28,7 @@ use crate::model::{Anchor, Book, SheetId, SheetKind};
 use crate::scene::{Delta, Scene};
 use crate::taps::LiftOn;
 use crate::tool::catalogue::{self, Entry, Group};
-use crate::tool::{Cx, Event, Ids, Outcome, Style, Tool};
+use crate::tool::{Act, Cx, Event, Ids, Outcome, Status, Style, Tool};
 use crate::view::{CSS_PX_PER_MM, Viewport};
 
 /// How a pad starts.
@@ -98,6 +100,8 @@ pub struct Pad {
     mods: Mods,
     gestures: Vec<Gesture>,
     notice: Option<Notice>,
+    /// The tool's status as the chrome last showed it.
+    status: Status,
     changed: Effects,
 }
 
@@ -127,6 +131,7 @@ impl Pad {
             mods: Mods::default(),
             gestures: Vec::new(),
             notice: None,
+            status: Status::default(),
             changed: Effects::default(),
         };
         let first = Edit::AddSheet {
@@ -243,6 +248,12 @@ impl Pad {
             if let Gesture::View(m) = g {
                 self.move_view(m);
             } else if let Some(ev) = self.event_of(g) {
+                if let Some(why) = self.blocked() {
+                    if matches!(ev, Event::Begin { .. }) {
+                        self.refuse(why);
+                    }
+                    continue;
+                }
                 let out = self.run(Some(&ev));
                 self.apply(out);
             }
@@ -301,6 +312,24 @@ impl Pad {
         }
     }
 
+    /// Passes a key or typed text to the tool.
+    fn act(&mut self, act: &Act) {
+        if let Some(why) = self.blocked() {
+            return self.refuse(why);
+        }
+        let units_per_px = 1.0 / self.view.px_per_unit;
+        let mut cx = Cx {
+            book: &self.book,
+            cache: &mut self.cache,
+            sheet: &self.sheet,
+            style: self.style,
+            units_per_px,
+            ids: &mut self.ids,
+        };
+        let out = self.tool.act(act, &mut cx);
+        self.apply(out);
+    }
+
     /// Applies a tool's outcome: commits its edits as one step, shows its draft, moves the view.
     fn apply(&mut self, out: Outcome) {
         if !out.edits.is_empty() {
@@ -313,6 +342,18 @@ impl Pad {
             self.view.centre = self.view.centre.plus(s);
             self.changed.view = true;
         }
+        let status = self.tool.status();
+        if status != self.status {
+            self.status = status;
+            self.changed.chrome = true;
+        }
+    }
+
+    /// Tells the client why something did not happen.
+    fn refuse(&mut self, text: String) {
+        let seq = self.notice.as_ref().map_or(1, |n| n.seq.wrapping_add(1));
+        self.notice = Some(Notice { seq, text });
+        self.changed.chrome = true;
     }
 
     /// The only place the book changes from input or commands.
@@ -325,9 +366,7 @@ impl Pad {
                 true
             }
             Err(e) => {
-                let seq = self.notice.as_ref().map_or(1, |n| n.seq.wrapping_add(1));
-                self.notice = Some(Notice { seq, text: e.to_string() });
-                self.changed.chrome = true;
+                self.refuse(e.to_string());
                 false
             }
         }

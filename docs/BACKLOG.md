@@ -69,25 +69,26 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | A5 | Freehand stays the most expressive mode | Raw samples kept, outline derived | S2 | done |
 | A6 | A drawn line is never lost ("pen lifted" dropped strokes) | A press that moved is a stroke, never dropped (taps tests); a late second touch keeps the line (pad test) | S1 | done |
 | A7 | Works on phone, laptop trackpad, pen tablet, mouse in a browser, a Windows pen tablet | Device checklist with recorded traces | S8 | planned |
-| A8 | Tab cycles through overlapping items at different depths | Hit list under the pointer, ordered by depth | S3 | planned |
-| A9 | Select tool (hand): pick lines and shapes, move them, Shift to copy | Move edit in the crate, undo as a new version | S3 | planned |
+| A8 | Tab cycles through overlapping items at different depths | Hit list under the pointer, top first; Tab steps the candidate, the hint says "i of n" (`tool/select.rs`, `tests/arrange.rs`) | S3 | done |
+| A9 | Select tool (hand): pick lines and shapes, move them, Shift to copy | Tap picks, Shift adds, a drag on empty paper lassoes; a drag moves, Alt drag copies (Shift stays for adding); Delete removes; each move is one edit, undone as a new version (`tool/select.rs`) | S3 | done |
 | A10 | ‹ › buttons step the current scale | Steps through the standard scale list | S4 | planned |
 
 ### B. Group buttons
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
 | B1 | A few big group buttons float on one side; a click uses the last chosen; the group's tools open beside it | Superseded by B6 (owner, 2026-12-12): a hold opens the group, not a hover | S2 | done as B6 |
-| B2 | Groups: **Sketch** (hand: select/move, free, polyline); **Draw** (pencil, pen, technical ink pen, brush, eraser, then colour pencil, marker, chalk, pastel, watercolour); **Tools** (ruler, compass, shaper, measure, dimension, tape); **Fill** (period tools: section liner, wash, screen tone); **Notes** (text, sticky note) | Group table as data (`tool/catalogue.rs`) | S2, S3, S5, S6 | Sketch, Draw (to marker) and Fill done; Notes S3, Tools S5, chalk to watercolour S6 |
+| B2 | Groups: **Sketch** (hand: select/move, free, polyline); **Draw** (pencil, pen, technical ink pen, brush, eraser, then colour pencil, marker, chalk, pastel, watercolour); **Tools** (ruler, compass, shaper, measure, dimension, tape); **Fill** (period tools: section liner, wash, screen tone); **Notes** (text, sticky note) | Group table as data (`tool/catalogue.rs`) | S2, S3, S5, S6 | Sketch, Draw (to marker), Fill and Notes done; Tools S5, chalk to watercolour S6 |
 | B3 | Hatch patterns show only while the fill tool needs them, never on the toolbar | Each tool lists the controls it reads; the context bar shows those only | S2 | done |
 | B4 | Shows the last used, which ends up the most useful | Last used, stable positions, no reordering by use (DECISIONS); the key's face shows it | S2 | done |
 | B5 | Carry the group buttons, last used and double tap over to the main app; the round keys too, if they work | Recorded as an app-wide rule; applied when the shell UI starts; `tools/icons/` already draws in the Ludwig icon style | later | decided |
 | B6 | Group buttons as free-standing round keys like an old typewriter's; a quick tap picks the pictured (last) tool; a short hold opens the group as a column of smaller round keys | Chrome rim, cream face, sketched icon; hold 350 ms opens, release over a key picks, release elsewhere leaves the column open; Arrow keys from the keyboard (`apps/sketchpad/keys.js`) | S2 | done |
 | B7 | Tool icons drawn the way Ludwig's are; a tool that is also a Ludwig command has the same icon | `tools/icons/sketchpad.py` draws them with the draft-3 pen; shared icons use the Ludwig source, colour and seed | S2 | done |
+| B8 | Rims half as thin; the colour fills the whole inner circle and keeps a textured, translucent paper feel; nuanced bright hues; a digital paper tablet look; no row of buttons at the bottom, everything fitted on the left | One rail on the left: tool keys, then value keys, then undo, redo, notebook, book and zoom at its foot; no top or bottom bar, the paper runs full bleed. 2.5 px rim; a grained wash per group (sky, amber, teal, coral, leaf); value keys show their value and open their choices beside the rail; a fixed grain on the paper | S3 | done |
 
 ### C. Context bar
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
-| C1 | Stroke size, stroke style (continuous, dashed, dotted, dash-dot), colour from the limited palette plus RGB entry | Size, dash and colour as data on the stroke (`pen.rs`, `dash.rs`); seven palette colours, the instrument's own colour, any RGB | S2 | done |
+| C1 | Stroke size, stroke style (continuous, dashed, dotted, dash-dot), colour from the limited palette plus RGB entry | Size, dash and colour as data on the stroke (`pen.rs`, `dash.rs`); nine palette colours, the instrument's own colour, any RGB; shown as value keys on the rail (B8), the colour as a two-column grid | S2, S3 | done |
 
 ### D. Instruments
 | Id | Request | How | Stage | State |
@@ -112,8 +113,8 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | F2 | Industry standard sizes | ISO A0–A4 and roll widths | S4 | planned |
 | F3 | Opacity per tracing sheet; edge effects that can be switched | Trace style in the crate; UI per sheet | S4 | crate done |
 | F4 | Screen tones: not too yellow, white not too white, cooler but human, not flat; separate from the brand palette; 3 tones getting lighter as sheets stack; a lab bench for continuous tests | Tone board (canvas draft 3) compares current, A, B, C, D: set A neutral-cool ships, B is the control; D is out (panel brighter than paper) | S4 | chosen, ships in S4 |
-| F5 | Layers as a pop-up on the left that looks like a small ruled notebook: add, rename, hide, lock, reorder, opacity | Layers are the book's sheets | S3 | planned |
-| F6 | Sticky notes | Note item: four colours, text, can be moved | S3 | planned |
+| F5 | Layers as a pop-up on the left that looks like a small ruled notebook: add, rename, hide, lock, reorder, opacity | Layers are the book's sheets: the notebook key opens them beside the rail, top sheet first; rename in place, hide, lock (a locked sheet takes no marks), up and down, remove, veil for trace sheets; each is a pad command and an edit | S3 | done |
+| F6 | Sticky notes | Note item: text and sticky note tools; four sticky papers; typed in place, measured by the client, kept by the pad; moved and copied with select | S3 | done |
 
 ### G. Scale and measurement
 | Id | Request | How | Stage | State |
@@ -127,7 +128,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 |---|---|---|---|---|
 | H1 | Basic hatches and solid fills with good UI | Crate fill and hatch (4a161fb); the Fill group and its pattern keys | S2 | done |
 | H2 | Metric/EU standards first; the common hatch text format | `crates/material` M1 (aabe8bc) | — | done |
-| H3 | Fill applied at the wrong depth among overlapping regions | Tab cycles the candidate regions before filling | S3 | planned |
+| H3 | Fill applied at the wrong depth among overlapping regions | Tab steps through the nested regions under the pointer before filling, holes kept (`tool/filler.rs`) | S3 | done |
 | H4 | The hatch tool should be more useful and inspiring | Period tools in the Fill group (section liner, wash, screen tone); a tap fills the smallest closed region around it, holes kept; a drag lays a lasso | S2 | done; live preview on the region in S3 |
 
 ### I. Diagrams and annotation
@@ -141,7 +142,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 |---|---|---|---|---|
 | J1 | Rebuild the coordinate engine cleanly | Frames, viewport, home (ed3ee77) | — | done |
 | J2 | One engine, no duplicate logic in the browser | `crates/sketchbook-web` and the thin client `apps/sketchpad/`; layers and rules in `docs/SKETCHBOOK.md` | S1 | done |
-| J3 | Fast and light | Budgets: input p99 < 1 ms (0.5 measured); wasm ≤ 512 KB raw / 160 KB gzip (480 / 137); 60 fps panning a 10 000-stroke book checked in S8 | S1, S8 | S1 done |
+| J3 | Fast and light | Budgets: input p99 < 1 ms (0.5 measured); wasm ≤ 512 KB raw / 160 KB gzip (480 / 155 at S3); 60 fps panning a 10 000-stroke book checked in S8. Tagged choices are read as flat records (`record.rs`), which cut the module by 83 KB | S1, S8 | S1 done; gzip is the tight one |
 | J4 | A clean module, usable in other projects | No workspace dependency (layering test) | — | rule |
 
 ### K. Extension

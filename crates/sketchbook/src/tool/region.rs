@@ -1,8 +1,8 @@
 //! Closed regions on a sheet: what a tap with the fill tool fills.
 //!
 //! A region is bounded by an item that closes on itself: a closed line, a fill's outer ring, or a stroke whose ends
-//! meet. A tap picks the smallest such ring around it; closed rings inside that one, and not around the tap, become
-//! its holes. Rings come from the derived cache, so they are placed and traced once per item state.
+//! meet. A tap picks the smallest such ring around it, or with Tab a larger one; closed rings inside the chosen one,
+//! and not around the tap, become its holes. Rings come from the derived cache, so they are placed and traced once per item state.
 
 use super::Cx;
 use crate::V2;
@@ -61,16 +61,27 @@ fn rings(sheet: &Sheet, id: &SheetId, cache: &mut Cache, tol: f64) -> Vec<(Bound
 }
 
 impl Region {
-    /// The region a tap at `p` fills, if any.
+    /// The region a tap at `p` fills, if any: the smallest around it.
     pub fn at(cx: &mut Cx, p: V2) -> Option<Region> {
-        let sheet = cx.book.sheet(cx.sheet)?;
+        Self::around(cx, p).into_iter().next()
+    }
+
+    /// Every region around `p`, smallest first: the candidates when closed shapes overlap or nest.
+    pub fn around(cx: &mut Cx, p: V2) -> Vec<Region> {
+        let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
         let all = rings(sheet, cx.sheet, cx.cache, CLOSE_PX * cx.units_per_px);
         let point = Bounds { min: p, max: p };
-        let (outer_box, outer) = all
-            .iter()
-            .filter(|(b, r)| b.contains(&point) && inside(r, p))
-            .min_by(|a, b| area2(&a.1).abs().total_cmp(&area2(&b.1).abs()))?;
-        // Rings inside the outer one that are not around the tap; of nested ones only the outermost.
+        let mut outers: Vec<&(Bounds, Vec<V2>)> =
+            all.iter().filter(|(b, r)| b.contains(&point) && inside(r, p)).collect();
+        outers.sort_by(|a, b| area2(&a.1).abs().total_cmp(&area2(&b.1).abs()));
+        outers.dedup_by(|a, b| a.1 == b.1);
+        outers.into_iter().map(|outer| Self::with_holes(&all, outer, p)).collect()
+    }
+
+    /// The region inside `outer`: rings within it that are not around `p` are its holes; of nested ones only the
+    /// outermost.
+    fn with_holes(all: &[(Bounds, Vec<V2>)], (outer_box, outer): &(Bounds, Vec<V2>), p: V2) -> Region {
+        let point = Bounds { min: p, max: p };
         let within: Vec<&(Bounds, Vec<V2>)> = all
             .iter()
             .filter(|(b, r)| r != outer && outer_box.contains(b) && r.iter().all(|q| inside(outer, *q)))
@@ -83,6 +94,6 @@ impl Region {
             })
             .map(|(_, r)| r.clone())
             .collect();
-        Some(Region { boundary: outer.clone(), holes })
+        Region { boundary: outer.clone(), holes }
     }
 }

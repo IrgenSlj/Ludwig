@@ -65,7 +65,7 @@ const AXIS_TOL: f64 = 1e-9;
 
 /// The view a sheet lies over, as the engine framed it when the sheet was made.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", try_from = "crate::record::FrameRecord")]
 pub enum Frame {
     /// An orthographic view: sheet x runs along `u`, y along `v`, from `origin`; one sheet unit is one model mm.
     /// The viewer looks along `-(u × v)`.

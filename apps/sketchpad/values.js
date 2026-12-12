@@ -1,0 +1,158 @@
+// The value keys under the tools: what the active tool draws with (the pad lists them in `chrome.controls`). Each
+// key shows its current value; a tap or a hold opens the choices beside the rail, and a pick is a style command.
+
+import { h, esc } from './dom.js';
+import { icon } from './icons.js';
+import { key, bind } from './keys.js';
+
+const CHOICES = {
+  size: [
+    ['fine', 'Fine'],
+    ['medium', 'Medium'],
+    ['bold', 'Bold'],
+  ],
+  dash: [
+    ['solid', 'Solid'],
+    ['dashed', 'Dashed'],
+    ['dotted', 'Dotted'],
+    ['dash_dot', 'Dash dot'],
+  ],
+  pattern: [
+    ['lines45', 'Diagonal lines'],
+    ['cross', 'Crossed lines'],
+    ['lines0', 'Level lines'],
+    ['grid', 'Grid'],
+    ['dash45', 'Diagonal dashes'],
+    ['dots', 'Dots'],
+    ['solid', 'Solid'],
+  ],
+};
+const TITLE = { size: 'Nib', dash: 'Line', pattern: 'Pattern', colour: 'Colour', paper: 'Note paper' };
+/** The style command's field for each control. */
+const FIELD = { size: 'size', dash: 'dash', pattern: 'pattern', colour: 'colour', paper: 'sticky' };
+const OWN = 'The instrument’s own colour';
+
+function current(c, s) {
+  if (c === 'size' || c === 'dash') return s.style.pen[c];
+  if (c === 'pattern') return s.style.pattern;
+  if (c === 'colour') return s.style.pen.colour || 'medium';
+  return s.style.sticky;
+}
+
+function named(c, v, s) {
+  if (CHOICES[c]) return CHOICES[c].find(([id]) => id === v)?.[1] ?? v;
+  if (c === 'colour') return v === 'medium' ? OWN : s.palette.find((p) => p.colour === v)?.name ?? v;
+  return v.charAt(0).toUpperCase() + v.slice(1);
+}
+
+function iconOf(c, v) {
+  return icon(c === 'pattern' ? `p_${v}` : v, 22);
+}
+
+export class Values {
+  /** `tray` holds the value keys; `column` shows a key's choices; `send(cmd)` runs a pad command. */
+  constructor(tray, column, send) {
+    this.tray = tray;
+    this.column = column;
+    this.send = send;
+    this.keys = new Map(); // control -> key
+    this.state = null;
+  }
+
+  render(s) {
+    this.state = s;
+    const list = s.controls.join();
+    if (list !== this.list) this.build(s, list);
+    for (const [c, k] of this.keys) {
+      this.face(c, k, s);
+      if (this.column.shows(k)) this.column.mark((b) => b.dataset.value === current(c, s));
+    }
+  }
+
+  build(s, list) {
+    this.list = list;
+    this.column.close();
+    this.keys.clear();
+    this.tray.replaceChildren(
+      ...s.controls.map((c) => {
+        const k = key(false, { class: c === 'colour' || c === 'paper' ? 'key s swatch' : 'key s', 'aria-haspopup': 'true' });
+        bind(k, this.column, {
+          tap: (focus) => (this.column.shows(k) ? this.column.close() : this.open(c, focus)),
+          open: (focus) => this.open(c, focus),
+        });
+        this.keys.set(c, k);
+        return k;
+      }),
+    );
+  }
+
+  /** The key's face shows the value: an icon, or the colour itself. */
+  face(c, k, s) {
+    const v = current(c, s);
+    const sig = `${v}|${s.ink}`;
+    if (k.dataset.shows === sig) return;
+    k.dataset.shows = sig;
+    const title = `${TITLE[c]}: ${named(c, v, s)}`;
+    k.setAttribute('aria-label', title);
+    k.title = title;
+    if (c === 'colour') {
+      k.style.setProperty('--c', s.ink);
+      k.classList.toggle('own', v === 'medium');
+    } else if (c === 'paper') {
+      k.style.setProperty('--c', s.papers.find((p) => p.id === v)?.colour ?? '#fff');
+    } else {
+      k.innerHTML = iconOf(c, v);
+    }
+  }
+
+  open(c, focus) {
+    const s = this.state;
+    const v = current(c, s);
+    const opt = (value, name, html, attrs = {}) =>
+      key(
+        false,
+        {
+          'data-value': value,
+          'aria-label': name,
+          title: name,
+          'aria-pressed': String(value === v),
+          onclick: () => this.set(c, value),
+          ...attrs,
+        },
+        html,
+      );
+    const label = (name) => `<span class="name">${esc(name)}</span>`;
+    let items;
+    if (CHOICES[c]) items = CHOICES[c].map(([id, name]) => opt(id, name, iconOf(c, id) + label(name)));
+    else if (c === 'paper') {
+      items = s.papers.map((p) =>
+        opt(p.id, named(c, p.id, s), label(named(c, p.id, s)), { class: 'key s swatch', style: `--c:${p.colour}` }),
+      );
+    } else items = this.colours(s, opt);
+    this.column.show(this.keys.get(c), items, { grid: c === 'colour', focus, label: TITLE[c] });
+  }
+
+  /** The pen's own colour, the palette, and any colour from the system picker. */
+  colours(s, opt) {
+    const swatch = (colour) => ({ class: 'key s swatch', style: `--c:${colour}` });
+    const any = h('label', { class: 'key s any', title: 'Any colour', 'data-value': 'any' }, '<b>+</b>');
+    any.append(
+      h('input', {
+        type: 'color',
+        value: s.ink,
+        'aria-label': 'Any colour',
+        onchange: (e) => this.set('colour', e.target.value),
+      }),
+    );
+    return [
+      opt('medium', OWN, '', { class: 'key s swatch own', style: `--c:${s.own}` }),
+      ...s.palette.map((p) => opt(p.colour, p.name, '', swatch(p.colour))),
+      any,
+    ];
+  }
+
+  set(c, value) {
+    this.column.close();
+    this.send({ do: 'style', [FIELD[c]]: value });
+  }
+}

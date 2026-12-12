@@ -93,7 +93,7 @@ impl From<Sample> for [f64; 5] {
 /// What a stroke's hand was held to. The samples are still what the pen drew; the guide says what it followed, so a
 /// reader (or the agent) can take the intended line rather than the wobble.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "by", rename_all = "snake_case")]
+#[serde(tag = "by", rename_all = "snake_case", try_from = "crate::record::GuideRecord")]
 pub enum Guide {
     #[default]
     Hand,
@@ -145,21 +145,72 @@ pub struct Fill {
     pub scale: f64,
 }
 
-/// A typed note, set in the hand font.
+/// The paper of a sticky note.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Sticky {
+    #[default]
+    Butter,
+    Rose,
+    Mint,
+    Sky,
+}
+
+impl Sticky {
+    pub const ALL: [Sticky; 4] = [Sticky::Butter, Sticky::Rose, Sticky::Mint, Sticky::Sky];
+}
+
+/// Line height of note text, in em.
+pub const NOTE_LINE: f64 = 1.3;
+
+/// A typed note: text on the sheet, or on a sticky note's paper.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Note {
     pub text: String,
-    /// Top-left corner, sheet units.
+    /// Top-left corner of the note's box, sheet units (y points up, so the box lies below it).
     pub at: V2,
     /// Font size, sheet units.
     pub em: f64,
-    /// Width and height as the client measured them, sheet units.
+    /// Width and height of the box, sheet units, margin included.
     pub extent: V2,
+    /// The paper, for a sticky note.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sticky: Option<Sticky>,
+}
+
+impl Note {
+    /// The margin between the box and the text, in em.
+    pub fn margin(sticky: Option<Sticky>) -> f64 {
+        if sticky.is_some() { 0.6 } else { 0.15 }
+    }
+
+    /// The box as four corners, clockwise from the top left.
+    pub fn corners(&self) -> [V2; 4] {
+        let (a, e) = (self.at, self.extent);
+        [a, V2::new(a.x + e.x, a.y), V2::new(a.x + e.x, a.y - e.y), V2::new(a.x, a.y - e.y)]
+    }
+
+    /// Where the first line's top left lies.
+    pub fn text_at(&self) -> V2 {
+        let m = Self::margin(self.sticky) * self.em;
+        V2::new(self.at.x + m, self.at.y - m)
+    }
+
+    /// The box for `text` set at `em` from the top left `at`; `width` is the widest line in em as measured,
+    /// or estimated from its characters.
+    pub fn sized(text: String, at: V2, em: f64, width: Option<f64>, sticky: Option<Sticky>) -> Note {
+        let lines = text.split('\n').count().max(1) as f64;
+        let widest = text.split('\n').map(|l| l.chars().count()).max().unwrap_or(0) as f64;
+        let width = width.filter(|w| w.is_finite() && *w >= 0.0).unwrap_or(widest * 0.56).max(1.0);
+        let m = 2.0 * Self::margin(sticky);
+        let extent = V2::new((width + m) * em, (lines * NOTE_LINE + m) * em);
+        Note { text, at, em, extent, sticky }
+    }
 }
 
 /// What an item is.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", try_from = "crate::record::BodyRecord")]
 pub enum Body {
     Stroke(Stroke),
     Line(Line),
@@ -247,7 +298,7 @@ impl Item {
 
 /// What a sheet lies on, and so what its units are (see [`crate::frame`]).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "on", rename_all = "snake_case")]
+#[serde(tag = "on", rename_all = "snake_case", try_from = "crate::record::AnchorRecord")]
 pub enum Anchor {
     /// A loose page in the book. Units are paper mm; `scale` is N in 1:N, absent when not to scale.
     Page {
@@ -367,6 +418,12 @@ pub struct SheetHead {
     /// How the sheet was framed on screen when last set: restores the composition on any screen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub home: Option<Home>,
+    /// Not drawn, and not drawn on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
+    /// Drawn, but its items do not change.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
 }
 
 /// A sheet and its items, kept sorted by (order key, id).
@@ -384,7 +441,7 @@ impl Sheet {
         self.items.iter().find(|i| i.meta.id == id.0)
     }
     /// Items not deleted, in paint order.
-    pub fn live(&self) -> impl Iterator<Item = &Item> {
+    pub fn live(&self) -> impl DoubleEndedIterator<Item = &Item> {
         self.items.iter().filter(|i| !i.meta.deleted)
     }
     pub(crate) fn sort(&mut self) {

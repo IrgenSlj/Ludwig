@@ -1,4 +1,5 @@
-//! What a painter draws for an item: filled ink outlines, hatch rings and marks, note boxes, each with a colour.
+//! What a painter draws for an item: filled ink outlines, hatch rings and marks, note paper and text, each with a
+//! colour.
 //!
 //! Geometry is in sheet units with the item's placement applied, so a painter needs only the view transform. The
 //! colour of each medium lives here, once, so every client paints the same ink.
@@ -6,7 +7,7 @@
 use crate::V2;
 use crate::dash::{self, Piece};
 use crate::fill::{self, Mark};
-use crate::model::{Body, Fill, Item};
+use crate::model::{Body, Fill, Item, Note, Place, Sticky};
 use crate::outline::{self, Node};
 use crate::pen::{Colour, Medium, Pen, Size};
 
@@ -27,16 +28,32 @@ pub fn ink(m: Medium) -> Rgba {
     })
 }
 
-/// The colours a pen offers besides its medium's own, by name.
-pub const PALETTE: [(&str, Colour); 7] = [
-    ("Ink", Colour(0x18_191d)),
-    ("Graphite", Colour(0x4f_5358)),
-    ("Clay", Colour(0xa8_4a2c)),
-    ("Olive", Colour(0x5e_6a3c)),
-    ("Blue", Colour(0x2b_4c8c)),
-    ("Ochre", Colour(0x8f_661a)),
-    ("Grey", Colour(0x8a_8e95)),
+/// The colours a pen offers besides its medium's own, by name: ink and graphite, then bright hues held a little
+/// short of full colour so they sit on paper.
+pub const PALETTE: [(&str, Colour); 9] = [
+    ("Ink", Colour(0x1e_2026)),
+    ("Graphite", Colour(0x5b_6068)),
+    ("Cobalt", Colour(0x32_66c4)),
+    ("Teal", Colour(0x1c_8f88)),
+    ("Leaf", Colour(0x4d_963c)),
+    ("Saffron", Colour(0xd9_951c)),
+    ("Vermilion", Colour(0xd9_542e)),
+    ("Rose", Colour(0xc9_497a)),
+    ("Violet", Colour(0x6f_52be)),
 ];
+
+/// The paper of a sticky note.
+pub fn sticky(s: Sticky) -> Colour {
+    match s {
+        Sticky::Butter => Colour(0xf7_e8a4),
+        Sticky::Rose => Colour(0xf6_cad6),
+        Sticky::Mint => Colour(0xcb_ebd6),
+        Sticky::Sky => Colour(0xcc_e0f7),
+    }
+}
+
+/// What a selection is outlined in.
+pub const SELECT: Rgba = Rgba(0x3266_c4ff);
 
 /// What a pen draws in: its colour if it has one, else its medium's; always with the medium's opacity.
 pub fn colour(pen: Pen) -> Rgba {
@@ -66,8 +83,11 @@ pub enum Geom {
     Lines { segs: Vec<[V2; 2]>, width: f64 },
     /// Round dots of a radius in sheet units.
     Dots { at: Vec<V2>, r: f64 },
-    /// A closed outline stroked thin (a note's box until text is drawn).
+    /// A closed outline stroked thin and dashed (a lasso, a selection).
     Frame(Vec<V2>),
+    /// Lines of text. `frame` is the first line's top left, then that point moved one em along the line and one
+    /// em down the page, all placed: the painter sets text at size 1 in that frame. `corners` bound it.
+    Text { frame: [V2; 3], corners: [V2; 4], text: String },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -83,7 +103,27 @@ impl Part {
             Geom::Ink(p) | Geom::Frame(p) | Geom::Dots { at: p, .. } => Box::new(p.iter().copied()),
             Geom::Rings(rings) => Box::new(rings.iter().flatten().copied()),
             Geom::Lines { segs, .. } => Box::new(segs.iter().flatten().copied()),
+            Geom::Text { frame, corners, .. } => Box::new(frame.iter().chain(corners).copied()),
         }
+    }
+
+    /// The part moved by `d`.
+    pub fn moved(&self, d: V2) -> Part {
+        let f = |p: &V2| p.plus(d);
+        let all = |ps: &[V2]| ps.iter().map(f).collect();
+        let geom = match &self.geom {
+            Geom::Ink(p) => Geom::Ink(all(p)),
+            Geom::Frame(p) => Geom::Frame(all(p)),
+            Geom::Rings(rings) => Geom::Rings(rings.iter().map(|r| all(r)).collect()),
+            Geom::Lines { segs, width } => {
+                Geom::Lines { segs: segs.iter().map(|s| s.map(|p| f(&p))).collect(), width: *width }
+            }
+            Geom::Dots { at, r } => Geom::Dots { at: all(at), r: *r },
+            Geom::Text { frame, corners, text } => {
+                Geom::Text { frame: frame.map(|p| f(&p)), corners: corners.map(|p| f(&p)), text: text.clone() }
+            }
+        };
+        Part { geom, colour: self.colour }
     }
 }
 
@@ -112,12 +152,24 @@ pub fn item(item: &Item, line: &[Node]) -> Vec<Part> {
     match &item.body {
         Body::Stroke(_) | Body::Line(_) => self::line(line, pen),
         Body::Fill(f) => fill(f, pen, &|p| place.apply(p), place.scale()),
-        Body::Note(n) => {
-            let (a, e) = (n.at, n.extent);
-            let corners = [a, V2::new(a.x + e.x, a.y), a.plus(e), V2::new(a.x, a.y + e.y)];
-            vec![Part { geom: Geom::Frame(corners.iter().map(|c| place.apply(*c)).collect()), colour: colour(pen) }]
-        }
+        Body::Note(n) => note(n, pen, &place),
     }
+}
+
+/// What a note draws: a sticky note's paper with a faint shadow, then its text in the pen's colour.
+pub fn note(n: &Note, pen: Pen, place: &Place) -> Vec<Part> {
+    let mut out = Vec::new();
+    let corners = n.corners().map(|p| place.apply(p));
+    if let Some(s) = n.sticky {
+        let lift = V2::new(0.12 * n.em, -0.18 * n.em);
+        let shadow = n.corners().map(|p| place.apply(p.plus(lift))).to_vec();
+        out.push(Part { geom: Geom::Rings(vec![shadow]), colour: Rgba(0x1e20_2618) });
+        out.push(Part { geom: Geom::Rings(vec![corners.to_vec()]), colour: Rgba(sticky(s).0 << 8 | 0xf4) });
+    }
+    let at = n.text_at();
+    let frame = [at, V2::new(at.x + n.em, at.y), V2::new(at.x, at.y - n.em)].map(|p| place.apply(p));
+    out.push(Part { geom: Geom::Text { frame, corners, text: n.text.clone() }, colour: Rgba(colour(pen).0 | 0xff) });
+    out
 }
 
 /// What a fill draws: its region tinted, then its hatch; a solid fill is one translucent region.

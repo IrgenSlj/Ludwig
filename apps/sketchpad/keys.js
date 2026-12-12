@@ -1,190 +1,150 @@
-// The tool keys: one round key per group, showing the group's last used tool. A quick tap picks that tool;
-// holding the key opens the group's tools as a column of smaller keys beside it, and releasing over one picks
-// it. Every pick is a command to the pad; this file only places keys and reads the pointer.
+// Round keys after an old typing machine's, and the column of smaller keys one opens beside the rail. A key acts
+// on a tap (a tool key picks its group's last tool; a value key opens its choices). Holding any key opens its
+// column, and releasing over one of the column's keys picks it. Nothing here decides: a pick is a pad command.
 
-import { h, esc, onPressOutside } from './dom.js';
-import { icon } from './icons.js';
+import { h, onPressOutside, railEdge } from './dom.js';
 
 const HOLD_MS = 350;
 
-export class Keys {
-  /** `tray` holds the group keys, `column` shows a group's tools; `send(cmd)` runs a pad command. */
-  constructor(tray, column, send) {
-    this.tray = tray;
-    this.column = column;
-    this.send = send;
-    this.keys = new Map(); // group id -> key element
-    this.state = null;
-    this.open = null; // the group whose column shows
-    this.hold = null; // { group, pointer, timer, opened }
+/** A round key: `big` for a group, else the small size every other key has. */
+export function key(big, attrs, html = '') {
+  return h('button', { class: big ? 'key' : 'key s', ...attrs }, html);
+}
+
+/** The one column of keys open beside the rail. */
+export class Column {
+  constructor(el) {
+    this.el = el;
+    this.anchor = null;
     this.unlisten = null;
-    column.addEventListener('keydown', (e) => this.columnKey(e));
+    el.addEventListener('keydown', (e) => this.keydown(e));
   }
 
-  render(s) {
-    this.state = s;
-    const ids = s.groups.map((g) => g.id).join();
-    if (ids !== this.ids) this.build(s);
-    for (const g of s.groups) {
-      const key = this.keys.get(g.id);
-      const entry = g.entries.find((e) => e.id === g.last);
-      key.setAttribute('aria-pressed', String(g.id === s.group));
-      key.setAttribute('aria-expanded', String(this.open === g.id));
-      key.setAttribute('aria-label', `${g.name}: ${entry.name}`);
-      key.title = `${entry.name} · hold for ${g.name.toLowerCase()} tools`;
-      if (key.dataset.shows !== g.last) {
-        key.dataset.shows = g.last;
-        key.firstChild.innerHTML = icon(g.last, 30);
-      }
-    }
-    if (this.open) this.fill(s.groups.find((g) => g.id === this.open));
-  }
-
-  build(s) {
-    this.ids = s.groups.map((g) => g.id).join();
-    this.keys.clear();
-    this.tray.replaceChildren(
-      ...s.groups.map((g) => {
-        const key = h('button', { class: 'key', 'aria-haspopup': 'true', 'data-group': g.id }, '<span class="face"></span>');
-        key.addEventListener('pointerdown', (e) => this.press(e, g.id));
-        key.addEventListener('pointermove', (e) => this.drag(e));
-        key.addEventListener('pointerup', (e) => this.release(e));
-        key.addEventListener('pointercancel', () => this.cancelHold());
-        key.addEventListener('contextmenu', (e) => e.preventDefault());
-        key.addEventListener('click', (e) => e.detail === 0 && this.pickGroup(g.id)); // keyboard only
-        key.addEventListener('keydown', (e) => {
-          if (e.key === 'ArrowRight' || e.key === 'ContextMenu') {
-            e.preventDefault();
-            this.show(g.id, true);
-          }
-        });
-        this.keys.set(g.id, key);
-        return key;
-      }),
-    );
-  }
-
-  press(e, group) {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // The pointer is already gone; the release still arrives on the key.
-    }
-    this.cancelHold();
-    if (this.open && this.open !== group) this.close();
-    const timer = setTimeout(() => {
-      this.hold.opened = true;
-      this.show(group, false);
-    }, HOLD_MS);
-    this.hold = { group, pointer: e.pointerId, timer, opened: false };
-  }
-
-  drag(e) {
-    if (!this.hold || e.pointerId !== this.hold.pointer || !this.hold.opened) return;
-    const over = this.entryAt(e.clientX, e.clientY);
-    for (const b of this.column.children) b.classList.toggle('hot', b === over);
-  }
-
-  release(e) {
-    const hold = this.hold;
-    if (!hold || e.pointerId !== hold.pointer) return;
-    this.cancelHold();
-    if (!hold.opened) return this.pickGroup(hold.group);
-    const over = this.entryAt(e.clientX, e.clientY);
-    if (over) this.pickEntry(over.dataset.entry);
-    // Released elsewhere: the column stays open for a tap.
-  }
-
-  cancelHold() {
-    if (this.hold) clearTimeout(this.hold.timer);
-    this.hold = null;
-  }
-
-  entryAt(x, y) {
-    const el = document.elementFromPoint(x, y);
-    return el && el.closest('.subkey');
-  }
-
-  pickGroup(group) {
-    this.close();
-    this.send({ do: 'pick', tool: group });
-  }
-
-  pickEntry(id) {
-    this.close();
-    this.send({ do: 'pick', tool: id });
-  }
-
-  /** Opens a group's column beside its key; `focus` moves the keyboard into it. */
-  show(group, focus) {
-    const g = this.state.groups.find((x) => x.id === group);
-    if (!g) return;
-    this.open = group;
-    this.fill(g);
-    this.column.classList.add('on');
-    this.place(this.keys.get(group));
-    this.keys.get(group).setAttribute('aria-expanded', 'true');
+  /** Shows `items` beside `anchor`; `grid` lays them two across, `focus` moves the keyboard in. */
+  show(anchor, items, { grid = false, focus = false, label = '' } = {}) {
+    if (this.anchor !== anchor) this.close();
+    this.anchor = anchor;
+    this.el.replaceChildren(...items);
+    this.el.classList.toggle('grid', grid);
+    this.el.classList.add('on');
+    this.el.setAttribute('aria-label', label);
+    anchor.setAttribute('aria-expanded', 'true');
+    this.place();
     this.unlisten?.();
-    this.unlisten = onPressOutside([this.column, this.tray], () => this.close());
-    if (focus) (this.column.querySelector('[aria-pressed="true"]') || this.column.firstChild)?.focus();
+    this.unlisten = onPressOutside([this.el, anchor], () => this.close());
+    if (focus) (this.el.querySelector('[aria-pressed="true"]') || this.el.firstElementChild)?.focus();
   }
 
-  fill(g) {
-    if (!g) return this.close();
-    const shown = [...this.column.children].map((b) => b.dataset.entry).join();
-    if (shown !== g.entries.map((e) => e.id).join()) {
-      this.column.replaceChildren(
-        ...g.entries.map((e) =>
-          h(
-            'button',
-            {
-              class: 'subkey',
-              'data-entry': e.id,
-              'aria-label': e.name,
-              onclick: () => this.pickEntry(e.id),
-            },
-            `<span class="face">${icon(e.id, 22)}</span><span class="name">${esc(e.name)}</span>`,
-          ),
-        ),
-      );
-    }
-    for (const b of this.column.children) b.setAttribute('aria-pressed', String(b.dataset.entry === this.state.tool));
+  /** Whether the column shows `anchor`'s choices. */
+  shows(anchor) {
+    return this.anchor === anchor;
   }
 
-  /** Centres the column on the key, kept inside the window. */
-  place(key) {
-    const k = key.getBoundingClientRect();
-    const c = this.column.getBoundingClientRect();
-    const top = Math.min(Math.max(k.top + k.height / 2 - c.height / 2, 54), innerHeight - c.height - 8);
-    this.column.style.left = `${k.right + 14}px`;
-    this.column.style.top = `${Math.max(top, 8)}px`;
+  /** Marks the column's keys pressed where `on(key)` says so. */
+  mark(on) {
+    for (const k of this.el.children) k.setAttribute('aria-pressed', String(on(k)));
+  }
+
+  /** Centred on the anchor, clear of the rail, inside the window. */
+  place() {
+    const k = this.anchor.getBoundingClientRect();
+    const c = this.el.getBoundingClientRect();
+    const top = Math.min(k.top + k.height / 2 - c.height / 2, innerHeight - c.height - 8);
+    this.el.style.left = `${railEdge() + 14}px`;
+    this.el.style.top = `${Math.max(top, 8)}px`;
   }
 
   close() {
-    if (!this.open) return false;
-    const key = this.keys.get(this.open);
-    this.open = null;
+    if (!this.anchor) return false;
+    const anchor = this.anchor;
+    this.anchor = null;
     this.unlisten?.();
     this.unlisten = null;
-    this.column.classList.remove('on');
-    key?.setAttribute('aria-expanded', 'false');
-    if (this.column.contains(document.activeElement)) key?.focus();
+    const focused = this.el.contains(document.activeElement);
+    this.el.classList.remove('on');
+    this.el.replaceChildren();
+    anchor.setAttribute('aria-expanded', 'false');
+    if (focused) anchor.focus();
     return true;
   }
 
-  columnKey(e) {
-    const items = [...this.column.children];
+  /** The column's key under a point. */
+  at(x, y) {
+    const el = document.elementFromPoint(x, y)?.closest('.key');
+    return el && this.el.contains(el) ? el : null;
+  }
+
+  hover(x, y) {
+    const over = this.at(x, y);
+    for (const k of this.el.children) k.classList.toggle('hot', k === over);
+  }
+
+  /** Picks the key under a point; released elsewhere, the column stays open for a tap. */
+  pickAt(x, y) {
+    this.at(x, y)?.click();
+  }
+
+  keydown(e) {
+    const items = [...this.el.children];
     const i = items.indexOf(document.activeElement);
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      const n = items.length;
-      items[(i + (e.key === 'ArrowDown' ? 1 : n - 1)) % n].focus();
-    } else if (e.key === 'Escape' || e.key === 'ArrowLeft') {
+    const across = this.el.classList.contains('grid') ? 2 : 1;
+    if (e.key === 'Escape' || (e.key === 'ArrowLeft' && i % across === 0)) {
       e.preventDefault();
       e.stopPropagation();
       this.close();
+      return;
     }
+    const step = { ArrowDown: across, ArrowUp: -across, ArrowRight: across - 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const n = items.length;
+    items[(((i + step) % n) + n) % n].focus();
   }
+}
+
+/**
+ * Wires a rail key: a quick tap calls `tap(keyboard)`; holding calls `open(false)`, and releasing over a key of
+ * the open column picks it. Enter and Space tap, the right arrow opens.
+ */
+export function bind(el, column, { tap, open }) {
+  let hold = null;
+  const cancel = () => {
+    if (hold) clearTimeout(hold.timer);
+    hold = null;
+  };
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch {
+      // The pointer is already gone; its release still comes here.
+    }
+    cancel();
+    const mine = { pointer: e.pointerId, opened: false };
+    mine.timer = setTimeout(() => {
+      mine.opened = true;
+      open(false);
+    }, HOLD_MS);
+    hold = mine;
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (hold?.opened && e.pointerId === hold.pointer) column.hover(e.clientX, e.clientY);
+  });
+  el.addEventListener('pointerup', (e) => {
+    const was = hold;
+    if (!was || e.pointerId !== was.pointer) return;
+    cancel();
+    if (was.opened) column.pickAt(e.clientX, e.clientY);
+    else tap(false);
+  });
+  el.addEventListener('pointercancel', cancel);
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+  el.addEventListener('click', (e) => e.detail === 0 && tap(true));
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ContextMenu') {
+      e.preventDefault();
+      open(true);
+    }
+  });
 }

@@ -35,6 +35,7 @@ pub mod outline;
 pub mod pad;
 pub mod paint;
 pub mod pen;
+mod record;
 pub mod scene;
 pub mod taps;
 pub mod tool;

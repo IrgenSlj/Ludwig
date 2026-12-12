@@ -26,8 +26,8 @@ impl Reader<'_> {
         self.at += 8;
         v
     }
-    /// Parts back as absolute points per run.
-    fn parts(&mut self, o: V2) -> Vec<(u32, u32, Vec<Vec<V2>>)> {
+    /// Parts back as absolute points per run, and the text of a text part.
+    fn parts(&mut self, o: V2) -> Vec<Read> {
         (0..self.u32())
             .map(|_| {
                 let (kind, rgba, _width) = (self.u32(), self.u32(), self.f32());
@@ -41,11 +41,20 @@ impl Reader<'_> {
                             .collect()
                     })
                     .collect();
-                (kind, rgba, runs)
+                let text = (kind == 6).then(|| {
+                    let n = self.u32() as usize;
+                    let t = String::from_utf8(self.b[self.at..self.at + n].to_vec()).unwrap();
+                    self.at += n.div_ceil(4) * 4;
+                    t
+                });
+                (kind, rgba, runs, text)
             })
             .collect()
     }
 }
+
+/// A part as read back: kind, colour, runs of points, and its text if it has one.
+type Read = (u32, u32, Vec<Vec<V2>>, Option<String>);
 
 fn records(b: &[u8]) -> Vec<(u32, usize, usize)> {
     let mut r = Reader { b, at: 0 };
@@ -73,10 +82,13 @@ fn every_record_kind_round_trips() {
     };
     let lines =
         Part { geom: Geom::Lines { segs: vec![[far, far.plus(V2::new(3.0, 0.0))]], width: 0.25 }, colour: Rgba(2) };
+    let frame = [far, far.plus(V2::new(2.0, 0.0)), far.plus(V2::new(0.0, -2.0))];
+    let corners = [far, far, far, far];
+    let text = Part { geom: Geom::Text { frame, corners, text: "Süd 1:50".into() }, colour: Rgba(3) };
     let delta = Delta {
         reset: true,
         layers: Some(vec![Layer { sheet: 1, trace: false, veil: 0.0 }, Layer { sheet: 4, trace: true, veil: 0.45 }]),
-        upserts: vec![Upsert { handle: 2, sheet: 1, parts: vec![ink, rings, lines] }],
+        upserts: vec![Upsert { handle: 2, sheet: 1, parts: vec![ink, rings, lines, text] }],
         removes: vec![9],
         orders: vec![(1, vec![2, 3])],
         draft: Some(DraftView { sheet: 1, parts: Vec::new(), hidden: vec![3] }),
@@ -96,11 +108,13 @@ fn every_record_kind_round_trips() {
     let o = V2::new(r.f64(), r.f64());
     assert_eq!(o, far, "the origin is the first point, exact");
     let parts = r.parts(o);
-    assert_eq!(parts.len(), 3);
+    assert_eq!(parts.len(), 4);
     assert_eq!((parts[0].0, parts[0].1), (1, 0x1122_33ff));
     assert_eq!(parts[0].2[0][1], far.plus(V2::new(0.125, 0.0)), "sub-mm detail survives far from zero");
     assert_eq!(parts[1].2.len(), 2, "one run per ring");
     assert_eq!(parts[2].2[0].len(), 2, "one run per segment");
+    assert_eq!((parts[3].0, parts[3].2.len(), parts[3].3.as_deref()), (6, 2, Some("Süd 1:50")), "frame, corners, text");
+    assert_eq!(parts[3].2[0][2], far.plus(V2::new(0.0, -2.0)));
 
     let (_, at, _) = recs[1];
     let mut r = Reader { b: &b, at };

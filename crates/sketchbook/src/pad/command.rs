@@ -1,23 +1,25 @@
 //! Commands: everything a client asks of the pad that is not pointer input.
 //!
 //! A command is data (`{"do": "pick", "tool": "eraser"}`), so the UI, keyboard shortcuts, tests and an agent all
-//! drive the pad the same way.
+//! drive the pad the same way. Its wire form is read by [`super::envelope`].
 
 use serde::{Deserialize, Deserializer};
 
+use super::envelope::Envelope;
 use super::{Effects, Pad};
 use crate::V2;
 use crate::edit::{self, Edit};
 use crate::fill::Pattern;
-use crate::model::{Anchor, Book, SheetId, SheetKind};
+use crate::model::{Anchor, Book, SheetId, SheetKind, Sticky};
 use crate::pen::{Colour, Dash, Medium, Size};
 use crate::taps::LiftOn;
+use crate::tool::Act;
 use crate::tool::catalogue::{self, Group};
 use crate::view::{CSS_PX_PER_MM, Viewport};
 
 /// One request to the pad.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
-#[serde(tag = "do", rename_all = "snake_case")]
+#[serde(try_from = "Envelope")]
 pub enum Command {
     /// Pick a tool by entry id, or a group by name (its last used entry).
     Pick {
@@ -27,16 +29,21 @@ pub enum Command {
     Redo,
     /// Change what new marks are made with; absent fields stay as they are.
     Style {
-        #[serde(default)]
         medium: Option<Medium>,
-        #[serde(default)]
         size: Option<Size>,
-        #[serde(default)]
         dash: Option<Dash>,
-        #[serde(default)]
         colour: Option<Tint>,
-        #[serde(default)]
         pattern: Option<Pattern>,
+        sticky: Option<Sticky>,
+    },
+    /// Tab: the next of the candidates under the pointer.
+    Cycle,
+    /// Delete what the tool has selected.
+    Delete,
+    /// The text of the open note as typed; `width` is its widest line in em, measured by the client.
+    Text {
+        text: String,
+        width: Option<f64>,
     },
     /// End what the tool has in progress and keep it (Enter).
     Finish,
@@ -68,6 +75,29 @@ pub enum Command {
     },
     /// Make a sheet active.
     Select {
+        sheet: String,
+    },
+    RenameSheet {
+        sheet: String,
+        name: String,
+    },
+    /// Show or hide a sheet, lock or unlock it; absent fields stay as they are.
+    SheetState {
+        sheet: String,
+        hidden: Option<bool>,
+        locked: Option<bool>,
+    },
+    /// How much a trace sheet veils the sheets below it, 0..=0.9.
+    Veil {
+        sheet: String,
+        veil: f64,
+    },
+    /// Move a sheet `by` places up the stack, or down when negative.
+    MoveSheet {
+        sheet: String,
+        by: i32,
+    },
+    DeleteSheet {
         sheet: String,
     },
 }
@@ -137,18 +167,23 @@ impl Pad {
                 };
                 if done {
                     self.scene.sync(&self.book, &mut self.cache);
+                    self.keep_active();
                 }
                 self.changed.chrome = true;
             }
-            Command::Style { medium, size, dash, colour, pattern } => {
+            Command::Style { medium, size, dash, colour, pattern, sticky } => {
                 let pen = &mut self.style.pen;
                 pen.medium = medium.unwrap_or(pen.medium);
                 pen.size = size.unwrap_or(pen.size);
                 pen.dash = dash.unwrap_or(pen.dash);
                 pen.colour = colour.map_or(pen.colour, Tint::colour);
                 self.style.pattern = pattern.unwrap_or(self.style.pattern);
+                self.style.sticky = sticky.unwrap_or(self.style.sticky);
                 self.changed.chrome = true;
             }
+            Command::Cycle => self.act(&Act::Cycle),
+            Command::Delete => self.act(&Act::Delete),
+            Command::Text { text, width } => self.act(&Act::Text { text, width }),
             Command::Finish => self.put_down(),
             Command::Cancel => {
                 let mut gestures = std::mem::take(&mut self.gestures);
@@ -205,8 +240,23 @@ impl Pad {
                 self.sheet = id;
                 self.changed.chrome = true;
             }
+            Command::RenameSheet { sheet, name } => self.rename_sheet(&sheet, name)?,
+            Command::SheetState { sheet, hidden, locked } => self.sheet_state(&sheet, hidden, locked)?,
+            Command::Veil { sheet, veil } => self.veil(&sheet, veil)?,
+            Command::MoveSheet { sheet, by } => self.move_sheet(&sheet, by)?,
+            Command::DeleteSheet { sheet } => self.delete_sheet(&sheet)?,
         }
         Ok(self.finish_call())
+    }
+
+    /// If an undo or redo took the active sheet away, the topmost live sheet becomes active.
+    fn keep_active(&mut self) {
+        if self.book.sheet(&self.sheet).is_some_and(|s| !s.head.meta.deleted) {
+            return;
+        }
+        if let Some(s) = self.book.sheets.iter().rev().find(|s| !s.head.meta.deleted) {
+            self.sheet = s.id();
+        }
     }
 
     fn pick(&mut self, name: &str) -> Result<(), PadError> {

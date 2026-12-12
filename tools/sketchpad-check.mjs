@@ -23,7 +23,7 @@ const take = () =>
     remove: (h) => shown.items.delete(h),
     upsert: (h, sheet, ox, oy, parts) => {
       for (const p of parts) {
-        check([1, 2, 3, 4, 5].includes(p.kind), `part kind ${p.kind}`);
+        check([1, 2, 3, 4, 5, 6].includes(p.kind), `part kind ${p.kind}`);
         for (const run of p.runs) check(run.every(Number.isFinite), 'finite points');
       }
       shown.items.set(h, { sheet, ox, oy, parts });

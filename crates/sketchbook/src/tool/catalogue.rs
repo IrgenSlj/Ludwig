@@ -7,7 +7,7 @@
 
 use serde::Serialize;
 
-use super::{Eraser, Filler, Freehand, Hand, Polyline, Style, Tool};
+use super::{Eraser, Filler, Freehand, Hand, Polyline, Select, Style, Tool, Writer};
 use crate::fill::Pattern;
 use crate::pen::Medium;
 
@@ -15,7 +15,7 @@ use crate::pen::Medium;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Group {
-    /// The hand and the free line.
+    /// Select and arrange, the hand, the free line.
     Sketch,
     /// Drawing media and the eraser.
     Draw,
@@ -54,26 +54,38 @@ pub enum Control {
     Dash,
     Colour,
     Pattern,
+    /// A sticky note's paper.
+    Paper,
 }
 
 /// Which state machine an entry runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
+    Select,
     Hand,
     Freehand,
     Polyline,
     Eraser,
     Fill,
+    Text,
+    Sticky,
 }
 
 impl Kind {
     /// The style controls this kind reads, in the order they are shown.
     pub fn controls(self) -> &'static [Control] {
         match self {
-            Kind::Hand | Kind::Eraser => &[],
+            Kind::Select | Kind::Hand | Kind::Eraser => &[],
             Kind::Freehand | Kind::Polyline => &[Control::Size, Control::Dash, Control::Colour],
             Kind::Fill => &[Control::Pattern, Control::Size, Control::Colour],
+            Kind::Text => &[Control::Size, Control::Colour],
+            Kind::Sticky => &[Control::Paper, Control::Size, Control::Colour],
         }
+    }
+
+    /// Whether the tool changes the active sheet's items, and so waits while the sheet is locked or hidden.
+    pub fn writes(self) -> bool {
+        self != Kind::Hand
     }
 }
 
@@ -107,11 +119,14 @@ impl Entry {
     /// The factory: a fresh tool for this entry.
     pub fn make(&self) -> Box<dyn Tool> {
         match self.kind {
+            Kind::Select => Box::new(Select::new()),
             Kind::Hand => Box::new(Hand::new()),
             Kind::Freehand => Box::new(Freehand::new()),
             Kind::Polyline => Box::new(Polyline::new()),
             Kind::Eraser => Box::new(Eraser::new()),
             Kind::Fill => Box::new(Filler::new()),
+            Kind::Text => Box::new(Writer::new(false)),
+            Kind::Sticky => Box::new(Writer::new(true)),
         }
     }
 }
@@ -129,7 +144,8 @@ const fn pattern(id: &'static str, name: &'static str, p: Pattern) -> Entry {
 }
 
 /// Every entry, grouped, in display order.
-pub static ENTRIES: [Entry; 14] = [
+pub static ENTRIES: [Entry; 17] = [
+    tool("select", Group::Sketch, "Select", Kind::Select),
     tool("hand", Group::Sketch, "Hand", Kind::Hand),
     tool("free", Group::Sketch, "Free line", Kind::Freehand),
     tool("polyline", Group::Sketch, "Polyline", Kind::Polyline),
@@ -144,6 +160,8 @@ pub static ENTRIES: [Entry; 14] = [
     pattern("liner", "Section liner", Pattern::Lines45),
     pattern("wash", "Wash", Pattern::Solid),
     pattern("tone", "Screen tone", Pattern::Dots),
+    tool("text", Group::Notes, "Text", Kind::Text),
+    tool("sticky", Group::Notes, "Sticky note", Kind::Sticky),
 ];
 
 /// The entry with this id.
@@ -153,7 +171,7 @@ pub fn find(id: &str) -> Option<&'static Entry> {
 
 /// The entry a pad starts with.
 pub fn first() -> &'static Entry {
-    &ENTRIES[3]
+    &ENTRIES[4]
 }
 
 #[cfg(test)]

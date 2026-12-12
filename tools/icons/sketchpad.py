@@ -12,7 +12,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import sketch  # noqa: E402
-from ludwig import BLUE, CLAY, COMMANDS, INK, OCHRE  # noqa: E402
+from ludwig import BLUE, CLAY, COMMANDS, INK, OCHRE, OLIVE  # noqa: E402
 
 OUT = os.path.join(HERE, "..", "..", "apps", "sketchpad", "icons.js")
 GRAPHITE, MUTED = "#4F5358", "#66696F"
@@ -95,15 +95,52 @@ DRAWN = {
     "wash": (f'<path d="{BLOB}"/><path d="{BLOB}"{ACT} fill="wash" data-only="fill"/>', CLAY),
     "tone": (f'<path d="{BLOB}"/><path d="{BLOB}"{ACT} fill="dots" data-only="fill"/>', CLAY),
     "trace": ('<rect x="3" y="3" width="13" height="15"/><rect x="8" y="7" width="13" height="14" fill="wash"/>', INK),
+    "paper": ('<rect x="5" y="3" width="14" height="18"/><path d="M8 8h8M8 12h8M8 16h5"/>', INK),
+    # Select and arrange: the pointer over a dashed pick.
+    "select": (
+        '<path d="M3 9V3h6M21 9V3h-6M3 15v6h6" data-dash="2.4 1.8"/>'
+        f'<path d="M10 9 L10 21.5 L13.2 18.6 L15.4 22.8 L17.6 21.7 L15.4 17.5 L19.6 17.2 Z"{ACT} fill="currentColor"/>',
+        OLIVE,
+    ),
+    # Notes: a lettered T, a sticky note with its corner turned.
+    "text": ('<path d="M5 7.5V4h14v3.5M12 4v16.5M8.5 20.5h7"/>' f'<path d="M18 14v7"{ACT}/>', OCHRE),
+    "sticky": (
+        '<path d="M4 4h16v10.5L14.5 20H4Z" fill="wash"/><path d="M14.5 20v-5.5H20"/>'
+        f'<path d="M7.5 9h9M7.5 13h5"{ACT}/>',
+        OCHRE,
+    ),
+    # The rail's own keys: the sheets (a bound notebook), the book on file, zoom.
+    "notebook": (
+        '<rect x="6.5" y="3" width="14" height="18"/><path d="M3.5 7h5M3.5 12h5M3.5 17h5"/>'
+        f'<path d="M11 8.5h6.5M11 12.5h6.5"{ACT}/>',
+        INK,
+    ),
+    "book": (
+        '<path d="M5 19.5V5C5 3.8 5.8 3 7 3H19V17.5H7C5.8 17.5 5 18.3 5 19.5C5 20.7 5.8 21.5 7 21.5H19"/>'
+        f'<path d="M9 7.5h6"{ACT}/>',
+        INK,
+    ),
+    "zoom_in": ('<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/>' f'<path d="M7 10h6M10 7v6"{ACT}/>', BLUE),
+    "zoom_out": ('<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/>' f'<path d="M7 10h6"{ACT}/>', BLUE),
+    # The notebook's row keys.
+    "eye": (
+        '<path d="M2 12C5 7 8.5 5.5 12 5.5C15.5 5.5 19 7 22 12C19 17 15.5 18.5 12 18.5C8.5 18.5 5 17 2 12Z"/>'
+        '<circle cx="12" cy="12" r="3" fill="currentColor"/>',
+        INK,
+    ),
+    "lock": ('<rect x="5" y="11" width="14" height="10"/><path d="M8 11V8C8 3 16 3 16 8V11"/>', INK),
+    "up": ('<path d="M12 20V5M6 11l6-6 6 6"/>', INK),
+    "down": ('<path d="M12 4v15M6 13l6 6 6-6"/>', INK),
+    "remove": ('<path d="M6 6l12 12M18 6 6 18"/>', CLAY),
     # Line styles, as the context bar offers them.
     "solid": ('<path d="M2 12h20"/>', INK),
     "dashed": ('<path d="M2 12h20" data-dash="5 3"/>', INK),
     "dotted": ('<path d="M2 12h20" data-dash="0 3.8"/>', INK),
     "dash_dot": ('<path d="M2 12h20" data-dash="6.5 2.6 0 2.6"/>', INK),
-    # Nib sizes: one stroke each, the pen scaled.
-    "fine": ('<path d="M5 19 19 5" data-w="0.55"/>', INK),
-    "medium": ('<path d="M5 19 19 5" data-w="1.1"/>', INK),
-    "bold": ('<path d="M5 19 19 5" data-w="2.1"/>', INK),
+    # Nib sizes: one wave each, the pen scaled (a straight diagonal in a round key reads as a prohibition sign).
+    "fine": ('<path d="M3 14C6 7 9 7 12 12C15 17 18 17 21 10" data-w="0.55"/>', INK),
+    "medium": ('<path d="M3 14C6 7 9 7 12 12C15 17 18 17 21 10" data-w="1.15"/>', INK),
+    "bold": ('<path d="M3 14C6 7 9 7 12 12C15 17 18 17 21 10" data-w="2.3"/>', INK),
     # Fill patterns.
     "p_solid": (SQUARE.replace("/>", ' fill="wash"/>'), INK),
     "p_lines45": (SQUARE.replace("/>", ' fill="currentColor"/>'), INK),
@@ -130,8 +167,8 @@ SHARED = {
 }
 
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
-TOOLS = ["hand", "free", "polyline", "pencil", "pen", "ink", "brush", "eraser", "red", "ochre", "marker"]
-TOOLS += ["liner", "wash", "tone"]
+TOOLS = ["select", "hand", "free", "polyline", "pencil", "pen", "ink", "brush", "eraser", "red", "ochre", "marker"]
+TOOLS += ["liner", "wash", "tone", "text", "sticky"]
 
 
 def prepare(svg, act, fill, colour):

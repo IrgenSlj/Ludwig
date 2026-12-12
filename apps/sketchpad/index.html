@@ -4,91 +4,117 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Ludwig sketchbook</title>
-<meta name="claude:search" content="A sketchbook for drawing by hand with a mouse, pen or touch on paper and tracing sheets. Tools sit on round keys like an old typewriter's: tap a key for its last tool, hold it for the others (free line, polyline, pencil, pens, brush, eraser, coloured pencils, marker, hatch, wash and screen-tone fills). Choose nib size, dashes, colour and fill pattern, latch the pen with a double tap, zoom and pan, lay translucent trace sheets, and save or paste the sketch book.">
+<meta name="claude:search" content="A sketchbook for drawing by hand with a mouse, pen or touch on paper and tracing sheets. Every control is a round key in one rail on the left, like an old typewriter's: tap a key for its last tool, hold it for the others (select, hand, free line, polyline, pencils, pens, brush, eraser, marker, section hatch, wash, screen tone, text and sticky notes). The keys under the tools show the nib, line, pattern, colour and note paper and open their choices beside the rail. Select, move, copy and delete marks, step through overlapping ones with Tab, latch the pen with a double tap, zoom and pan, keep paper and trace sheets in a notebook (hide, lock, veil, reorder, rename), and save or paste the sketch book.">
 <style>
-:root{--paper:#FBFCFE;--panel:#F0F3F7;--hover:#EAEDF2;--rule:#CFD3DA;--ink:#18191D;--graphite:#4F5358;--muted:#66696F;--clay:#A84A2C;--ochre:#B8862B;--blue:#2B4C8C}
+/* A matte paper page with one rail of round keys on the left: free-standing keys, a thin silver rim, a face
+   washed in its group's colour with a paper grain, a little translucent over the sheet. */
+:root{--paper:#F6F5F1;--rule:#D8D6CF;--ink:#1E2026;--graphite:#5B6068;--muted:#80848B;--focus:#3266C4;--latch:#E9A93A;
+  --k:clamp(42px,7.4vh,56px);--s:calc(var(--k)*.76);--rim:2.5px;--gap:9px;
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .12 0 0 0 0 .12 0 0 0 0 .14 .8 0 0 0 -.33'/%3E%3C/filter%3E%3Crect width='96' height='96' filter='url(%23g)'/%3E%3C/svg%3E")}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font:14px/1.4 system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-#pad{position:fixed;inset:46px 0 0 0;width:100%;height:calc(100% - 46px);touch-action:none;cursor:crosshair;display:block}
-button{font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:3px;padding:4px 6px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
-button:hover{background:var(--hover)}
-button:disabled{opacity:.35;cursor:default;background:none}
-button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
-#top button[aria-pressed=true]{background:var(--paper);border-color:var(--ink)}
-#top{position:fixed;left:0;right:0;top:0;height:46px;display:flex;align-items:center;gap:10px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--rule)}
-#brand{display:flex;align-items:center;gap:8px;font-weight:700;white-space:nowrap}
-#brand span{font-weight:400;color:var(--graphite)}
-#bar{display:flex;align-items:center;gap:2px}
-#bar .text{padding:4px 9px;color:var(--graphite)}
-.sep{width:1px;height:20px;background:var(--rule);margin:0 4px}
-#sheets{display:flex;gap:2px;align-items:center;overflow:auto}
-#sheets button{white-space:nowrap}
-#sheets button.on{background:var(--paper);border-color:var(--rule)}
-#sheets .tr{display:inline-block;width:10px;height:10px;background:var(--hover);border:1px solid var(--rule);box-shadow:2px 2px 0 -1px var(--paper),2px 2px 0 0 var(--rule)}
-.grow{flex:1}
-#zoom{font:12px ui-monospace,monospace;color:var(--graphite);min-width:56px;text-align:right}
-/* Tool keys: free-standing round keys, a chrome rim around a cream face, after old typing machines. */
-#keys{position:fixed;left:16px;top:64px;display:flex;flex-direction:column;gap:16px;z-index:2}
-.key,.subkey,.mini{position:relative;display:grid;place-items:center;padding:0;border:0;border-radius:50%;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;
-  background:linear-gradient(155deg,#fdfdfe 0%,#d3d7dd 30%,#8d939b 50%,#e9ebef 68%,#a7adb5 100%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 1px rgba(24,25,29,.3),0 3px 2px -1px rgba(24,25,29,.28),0 9px 14px -6px rgba(24,25,29,.4);
+#pad{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* The rail: tools, then what the tool draws with, then history, sheets, the book and the zoom at the foot. */
+#rail{position:fixed;left:12px;top:12px;bottom:12px;display:flex;flex-flow:column wrap;align-content:flex-start;align-items:center;gap:var(--gap) 12px;z-index:2;pointer-events:none}
+#rail>*,#rail>*>*{pointer-events:auto}
+#tools,#values{display:contents}
+#rail .gap{flex:none;height:3px;pointer-events:none}
+#rail .spring{flex:1 1 0;min-height:4px;pointer-events:none}
+/* A key. The face fills the circle; the rim is a ring drawn over its edge. */
+.key{--f1:#FCFBF7E6;--f2:#E3E0D6E6;position:relative;flex:none;display:grid;place-items:center;width:var(--k);height:var(--k);padding:0;border:0;border-radius:50%;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;color:var(--ink);
+  background:var(--grain) 0 0/96px 96px,radial-gradient(circle at 50% 30%,var(--f1) 32%,var(--f2) 100%);
+  -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+  box-shadow:inset 0 2px 1.5px rgba(255,255,255,.75),inset 0 -2px 3px rgba(30,32,38,.13),0 1.5px 1.5px rgba(30,32,38,.2),0 6px 10px -5px rgba(30,32,38,.34);
   transition:transform .07s ease-out,box-shadow .07s ease-out}
-.key{width:58px;height:58px}
-.key .face,.subkey .face,.mini .face{display:grid;place-items:center;border-radius:50%;
-  background:radial-gradient(circle at 50% 30%,#fffdf7 0%,#f6f0e1 55%,#e8dfc8 100%);
-  box-shadow:inset 0 2px 3px rgba(24,25,29,.2),inset 0 -1px 1px rgba(255,255,255,.85),0 0 0 1px rgba(24,25,29,.32)}
-.key .face{width:47px;height:47px}
-.key:hover,.subkey:hover,.mini:hover{background:linear-gradient(155deg,#fff 0%,#dde1e6 30%,#979da5 50%,#f0f2f5 68%,#b2b8bf 100%)}
-.key:active,.key[aria-pressed=true],.subkey:active,.subkey[aria-pressed=true],.subkey.hot,.mini:active,.mini[aria-pressed=true]{transform:translateY(2px);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -1px 1px rgba(24,25,29,.3),0 1px 1px rgba(24,25,29,.3),0 3px 5px -3px rgba(24,25,29,.4)}
-.key[aria-pressed=true] .face,.subkey[aria-pressed=true] .face,.mini[aria-pressed=true] .face{box-shadow:inset 0 2px 4px rgba(24,25,29,.28),0 0 0 1.5px var(--ink)}
-.key:focus-visible,.subkey:focus-visible,.mini:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-#column{position:fixed;display:none;flex-direction:column;gap:10px;z-index:3}
+.key::before{content:"";position:absolute;inset:0;border-radius:50%;padding:var(--rim);pointer-events:none;
+  background:linear-gradient(155deg,#fff 0%,#d2d6dc 28%,#8f959d 50%,#eff1f4 70%,#a8aeb6 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.key.s{width:var(--s);height:var(--s)}
+.key:hover::before{filter:brightness(1.07)}
+.key:active,.key.hot,.key[aria-pressed=true]{transform:translateY(1.5px);
+  box-shadow:inset 0 2px 4px rgba(30,32,38,.24),inset 0 0 0 calc(var(--rim) + 1.5px) rgba(30,32,38,.82),0 1px 1px rgba(30,32,38,.22),0 3px 5px -3px rgba(30,32,38,.32)}
+.key.hot:not([aria-pressed=true]){box-shadow:inset 0 2px 4px rgba(30,32,38,.2),0 1px 1px rgba(30,32,38,.22)}
+.key:disabled{cursor:default;opacity:.45;transform:none}
+.key svg{pointer-events:none}
+/* Group washes: bright but soft, one hue per group. */
+.key[data-hue=sketch]{--f1:#E1EAFBE6;--f2:#A9C2F0E6}
+.key[data-hue=draw]{--f1:#FDEFCCE6;--f2:#F2C673E6}
+.key[data-hue=tools]{--f1:#D9F3EFE6;--f2:#8FD4CBE6}
+.key[data-hue=fill]{--f1:#FDE2D7E6;--f2:#F0A88EE6}
+.key[data-hue=notes]{--f1:#E3F3DAE6;--f2:#A8D794E6}
+/* A colour key is all colour. The pen's own colour shows a dashed ring inside. */
+.key.swatch{--f1:color-mix(in oklab,var(--c) 78%,white);--f2:color-mix(in oklab,var(--c) 92%,black)}
+.key.swatch.own::after{content:"";position:absolute;inset:calc(var(--rim) + 5px);border-radius:50%;border:1.5px dashed rgba(255,255,255,.85);pointer-events:none}
+.key.any{--f1:#FCFBF7;--f2:#E3E0D6}
+.key.any b{font:500 20px/1 system-ui;color:var(--graphite)}
+.key.any input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border-radius:50%}
+.key .read{font:600 11px/1 ui-rounded,system-ui,sans-serif;letter-spacing:-.01em;color:var(--graphite);pointer-events:none}
+.key.latched{animation:latched 1.6s ease-in-out infinite}
+@keyframes latched{50%{box-shadow:inset 0 2px 4px rgba(30,32,38,.24),inset 0 0 0 calc(var(--rim) + 1.5px) rgba(30,32,38,.82),0 0 0 4px color-mix(in oklab,var(--latch) 55%,transparent)}}
+.key .name{position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-50%);padding:2px 9px;white-space:nowrap;font-size:12px;background:var(--grain) 0 0/96px,#FDFCF8F0;border:1px solid var(--rule);border-radius:999px;opacity:0;pointer-events:none;transition:opacity .1s}
+.key:hover .name,.key.hot .name,.key:focus-visible .name,.key[aria-pressed=true] .name{opacity:1}
+/* A key's choices, beside the rail. */
+#column{position:fixed;display:none;flex-direction:column;gap:var(--gap);z-index:3}
 #column.on{display:flex}
-.subkey{width:44px;height:44px}
-.subkey .face{width:35px;height:35px}
-.subkey .name{position:absolute;left:52px;top:50%;transform:translateY(-50%);padding:2px 8px;white-space:nowrap;font-size:12px;background:var(--paper);border:1px solid var(--rule);border-radius:3px;opacity:0;pointer-events:none;transition:opacity .1s}
-.subkey:hover .name,.subkey.hot .name,.subkey:focus-visible .name,.subkey[aria-pressed=true] .name{opacity:1}
-/* Context bar: the controls the tool reads, as small keys. */
-#context{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:8px 12px;background:rgba(240,243,247,.92);border:1px solid var(--rule);border-radius:30px;z-index:2;max-width:calc(100% - 24px);overflow-x:auto}
-#context.on{display:flex}
-#context .ctl{display:flex;gap:6px;align-items:center}
-#context .rule{width:1px;height:24px;background:var(--rule)}
-.mini{width:34px;height:34px;flex:none}
-.mini .face{width:27px;height:27px}
-.mini .chip{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;font:600 13px/1 system-ui;color:var(--graphite);font-style:normal}
-.mini .chip.own{border:1px dashed var(--muted)}
-.mini.any input{position:absolute;inset:0;opacity:0;cursor:pointer}
-/* Top bar glyphs and the book panel. */
-button.glyph{padding:3px 4px}
-#book{position:fixed;display:none;flex-direction:column;gap:8px;width:330px;padding:10px;background:var(--panel);border:1px solid var(--rule);border-radius:4px;z-index:5;box-shadow:0 8px 20px -10px rgba(24,25,29,.4)}
-#book.on{display:flex}
-#book .row{display:flex;gap:4px;flex-wrap:wrap}
-#book .row button{border-color:var(--rule);background:var(--paper)}
-#book textarea{font:12px ui-monospace,monospace;resize:vertical;padding:6px;border:1px solid var(--rule);border-radius:3px;background:var(--paper);color:var(--ink);-webkit-user-select:text;user-select:text}
-#book .note{margin:0;font-size:12px;color:var(--muted)}
-#latch{position:fixed;left:50%;top:56px;transform:translateX(-50%);display:none;align-items:center;gap:8px;padding:5px 12px;background:var(--paper);border:1px solid var(--ink);border-radius:3px;font-size:13px;pointer-events:none;z-index:2}
-#latch::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ochre)}
-#latch.on{display:flex}
-#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);padding:6px 12px;background:var(--ink);color:var(--paper);border-radius:3px;font-size:13px;opacity:0;transition:opacity .14s;pointer-events:none;z-index:4}
+#column.grid.on{display:grid;grid-template-columns:repeat(2,var(--s))}
+/* Panels: the notebook and the book. */
+.panel{position:fixed;display:none;flex-direction:column;gap:8px;padding:10px;font-size:13px;z-index:5;
+  background:var(--grain) 0 0/96px 96px,#F7F6F2F2;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  border:1px solid var(--rule);border-radius:14px;box-shadow:0 14px 30px -16px rgba(30,32,38,.5)}
+.panel.on{display:flex}
+.panel button{background:none;border:0;border-radius:8px;padding:5px 8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.panel button:hover{background:rgba(30,32,38,.06)}
+.panel button:disabled{opacity:.3;cursor:default;background:none}
+.panel .row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.panel .row button{background:rgba(255,255,255,.6);box-shadow:inset 0 0 0 1px var(--rule)}
+.panel .row button[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.panel .label{color:var(--muted);font-size:12px}
+.panel textarea{font:12px ui-monospace,monospace;resize:vertical;padding:6px;border:1px solid var(--rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--ink);-webkit-user-select:text;user-select:text}
+.panel .note{margin:0;font-size:12px;color:var(--muted)}
+#book{width:330px}
+#notebook{width:306px}
+#notebook .list{display:flex;flex-direction:column;gap:2px;max-height:62vh;overflow:auto}
+.sheet{display:grid;grid-template-columns:minmax(0,1fr) repeat(5,28px);align-items:center;gap:1px;padding:2px 3px;border-radius:10px}
+.sheet.on{background:rgba(255,255,255,.65);box-shadow:inset 0 0 0 1px var(--rule)}
+.sheet .name{justify-content:flex-start;min-width:0;padding:4px 6px}
+.sheet .name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet.hidden .name{opacity:.5}
+.sheet input[type=text]{min-width:0;font:inherit;padding:3px 6px;border:1px solid var(--ink);border-radius:6px;background:#fff;-webkit-user-select:text;user-select:text}
+.sheet .veil{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:0 6px 3px 32px;color:var(--muted);font-size:12px}
+.sheet .veil input{flex:1;accent-color:var(--graphite)}
+.ib{position:relative;width:28px;height:28px;padding:0!important;justify-content:center;border-radius:50%!important}
+.ib[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.ib.off svg{opacity:.4}
+.ib.off::after{content:"";position:absolute;left:6px;right:6px;top:50%;height:1.5px;background:var(--ink);transform:rotate(-40deg)}
+/* What the tool holds, beside its key; why a change was refused, at the top. */
+#hint{position:fixed;display:none;align-items:center;gap:7px;padding:4px 11px;font-size:12px;color:var(--graphite);white-space:nowrap;pointer-events:none;z-index:2;
+  background:var(--grain) 0 0/96px,#FDFCF8EE;border:1px solid var(--rule);border-radius:999px}
+#hint.on{display:flex}
+#hint.latched::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--latch)}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:6px 14px;background:var(--ink);color:var(--paper);border-radius:999px;font-size:13px;opacity:0;transition:opacity .14s;pointer-events:none;z-index:6}
 #toast.on{opacity:1}
+/* The note being typed: a bare field over the note, in the note's type. */
+#note{position:fixed;display:none;margin:0;padding:0;border:0;outline:0;background:transparent;resize:none;overflow:hidden;white-space:pre;color:var(--ink);caret-color:var(--focus);z-index:1;
+  font-family:ui-rounded,system-ui,sans-serif;line-height:1.3;-webkit-user-select:text;user-select:text}
+#note.on{display:block}
 </style>
 </head>
 <body>
 <canvas id="pad" aria-label="Sketch sheet"></canvas>
-<header id="top">
-  <div id="brand"><svg viewBox="-34 -34 68 68" width="20" height="20" aria-hidden="true"><path fill="#A84A2C" d="M2.3 -3.5A1.2 1.2 0 0 0 3.5 -2.3L30.8 -2.3A1.2 1.2 0 0 0 32 -3.5L32 -12.3A3 3 0 0 0 29 -15.3L15.3 -15.3L15.3 -29A3 3 0 0 0 12.3 -32L3.5 -32A1.2 1.2 0 0 0 2.3 -30.8ZM3.5 2.3A1.2 1.2 0 0 0 2.3 3.5L2.3 30.8A1.2 1.2 0 0 0 3.5 32L12.3 32A3 3 0 0 0 15.3 29L15.3 15.3L29 15.3A3 3 0 0 0 32 12.3L32 3.5A1.2 1.2 0 0 0 30.8 2.3ZM-2.3 3.5A1.2 1.2 0 0 0 -3.5 2.3L-30.8 2.3A1.2 1.2 0 0 0 -32 3.5L-32 12.3A3 3 0 0 0 -29 15.3L-15.3 15.3L-15.3 29A3 3 0 0 0 -12.3 32L-3.5 32A1.2 1.2 0 0 0 -2.3 30.8ZM-3.5 -2.3A1.2 1.2 0 0 0 -2.3 -3.5L-2.3 -30.8A1.2 1.2 0 0 0 -3.5 -32L-12.3 -32A3 3 0 0 0 -15.3 -29L-15.3 -15.3L-29 -15.3A3 3 0 0 0 -32 -12.3L-32 -3.5A1.2 1.2 0 0 0 -30.8 -2.3Z"/></svg>Ludwig <span>sketchbook</span></div>
-  <nav id="bar" aria-label="Sketch"></nav>
-  <span class="sep"></span>
-  <nav id="sheets" aria-label="Sheets"></nav>
-  <span class="grow"></span>
-  <span id="zoom" title="Zoom, or the scale where the sheet has one"></span>
-</header>
-<nav id="keys" aria-label="Tools"></nav>
-<div id="column" role="group" aria-label="Tools in the group"></div>
-<div id="context" role="toolbar" aria-label="Style"></div>
-<div id="book" role="dialog" aria-label="Sketch book"></div>
-<div id="latch" role="status"></div>
+<textarea id="note" aria-label="Note text" spellcheck="false" autocomplete="off"></textarea>
+<nav id="rail" aria-label="Sketchbook">
+  <div id="tools" role="group" aria-label="Tools"></div>
+  <span class="gap"></span>
+  <div id="values" role="group" aria-label="Drawn with"></div>
+  <span class="spring"></span>
+</nav>
+<div id="column" role="group"></div>
+<div id="notebook" class="panel" role="dialog" aria-label="Sheets"></div>
+<div id="book" class="panel" role="dialog" aria-label="Sketch book"></div>
+<div id="hint" role="status"></div>
 <div id="toast" role="alert"></div>
 <script type="module" src="app.js"></script>
 </body>

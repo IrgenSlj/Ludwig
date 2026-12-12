@@ -17,7 +17,9 @@
 //!
 //! `parts` is `n`, then per part `kind, rgba, width: f32, runs`, then per run `n` and `n` points as `x: f32,
 //! y: f32`. Kinds: 1 ink (one run, non-zero fill), 2 rings (one run per ring, even-odd fill together), 3 lines (one
-//! run per segment, stroked at `width`), 4 dots (one run, radius `width`), 5 frame (one closed run, thin stroke).
+//! run per segment, stroked at `width`), 4 dots (one run, radius `width`), 5 frame (one closed run, thin dashed
+//! stroke), 6 text (a run of three points framing the text, see [`Geom::Text`], a run of its four corners, then
+//! `bytes` and that many bytes of UTF-8, padded with zeros to a whole word).
 //!
 //! Points are sent relative to the record's origin (an f64 pair, its first point), so sheet coordinates far from
 //! zero (a plan in model mm) keep their precision in f32. The painter adds the origin in f64 to the view transform.
@@ -81,6 +83,7 @@ impl<'a> Writer<'a> {
                 Geom::Lines { width, .. } => (3, *width),
                 Geom::Dots { r, .. } => (4, *r),
                 Geom::Frame(_) => (5, 0.0),
+                Geom::Text { .. } => (6, 0.0),
             };
             self.u32(kind);
             self.u32(part.colour.0);
@@ -101,6 +104,14 @@ impl<'a> Writer<'a> {
                     for s in segs {
                         self.run(o, s.iter().copied());
                     }
+                }
+                Geom::Text { frame, corners, text } => {
+                    self.u32(2);
+                    self.run(o, frame.iter().copied());
+                    self.run(o, corners.iter().copied());
+                    self.len(text.len());
+                    self.out.extend_from_slice(text.as_bytes());
+                    self.out.resize(self.out.len() + (4 - text.len() % 4) % 4, 0);
                 }
             }
         }

@@ -4,7 +4,8 @@ use ludwig_sketchbook::V2;
 use ludwig_sketchbook::edit::{Edit, EditError, History, Stamp, commit, merge, redo, undo};
 use ludwig_sketchbook::hit::{Lasso, Shape, lasso};
 use ludwig_sketchbook::model::{
-    Anchor, Body, Book, Guide, ItemId, Medium, Note, Pen, Place, Pressure, Sample, SheetId, SheetKind, Size, Stroke,
+    Anchor, Body, Book, Guide, ItemId, Medium, Note, Pen, Place, Pressure, Sample, SheetId, SheetKind, Size, Sticky,
+    Stroke,
 };
 use ludwig_sketchbook::outline::{outline, trace};
 use proptest::prelude::*;
@@ -117,6 +118,7 @@ fn file_round_trip_is_byte_stable() {
         at: V2::new(10.0, 30.0),
         em: 18.0,
         extent: V2::new(150.0, 45.0),
+        sticky: Some(Sticky::Mint),
     });
     commit(&mut book, &mut h, vec![add("n", note)], st(2)).unwrap();
     commit(

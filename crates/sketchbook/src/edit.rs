@@ -18,6 +18,9 @@ use crate::view::Home;
 /// Steps kept for undo.
 const HISTORY_LIMIT: usize = 200;
 
+/// The most text a note holds, in bytes.
+const MAX_NOTE: usize = 4000;
+
 /// Supplied by the caller for each commit, undo or redo: a random nonce and the clock.
 #[derive(Clone, Copy, Debug)]
 pub struct Stamp {
@@ -45,6 +48,17 @@ pub enum Edit {
     },
     DeleteSheet {
         sheet: SheetId,
+    },
+    /// Show or hide a sheet; lock or unlock its items.
+    SheetState {
+        sheet: SheetId,
+        hidden: bool,
+        locked: bool,
+    },
+    /// Put a sheet directly above `above` in the stack, or at the bottom.
+    MoveSheet {
+        sheet: SheetId,
+        above: Option<SheetId>,
     },
     /// A trace sheet's opacity, edge and extent (a client grows the extent in the same batch as a stroke past it).
     StyleSheet {
@@ -81,6 +95,13 @@ pub enum Edit {
         sheet: SheetId,
         id: ItemId,
     },
+    /// Change a note's text and the box it takes.
+    Retext {
+        sheet: SheetId,
+        id: ItemId,
+        text: String,
+        extent: V2,
+    },
 }
 
 /// Why an edit was refused. A refused batch changes nothing.
@@ -88,6 +109,8 @@ pub enum Edit {
 pub enum EditError {
     NoSheet(SheetId),
     NoItem(ItemId),
+    /// The sheet is locked: its items do not change.
+    Locked(String),
     /// The id is taken (deleted things keep their ids).
     Exists(String),
     Invalid(&'static str),
@@ -99,6 +122,7 @@ impl std::fmt::Display for EditError {
         match self {
             EditError::NoSheet(s) => write!(f, "no sheet {:?}", s.0),
             EditError::NoItem(i) => write!(f, "no item {:?}", i.0),
+            EditError::Locked(name) => write!(f, "{name} is locked"),
             EditError::Exists(id) => write!(f, "id {id:?} is taken"),
             EditError::Invalid(why) => write!(f, "invalid edit: {why}"),
             EditError::Order(e) => e.fmt(f),
@@ -211,8 +235,14 @@ fn live_sheet<'a>(book: &'a Book, id: &SheetId) -> Result<&'a Sheet, EditError> 
     book.sheet(id).filter(|s| !s.head.meta.deleted).ok_or_else(|| EditError::NoSheet(id.clone()))
 }
 
+/// A live sheet whose items may change.
+fn open_sheet<'a>(book: &'a Book, id: &SheetId) -> Result<&'a Sheet, EditError> {
+    let s = live_sheet(book, id)?;
+    if s.head.locked { Err(EditError::Locked(s.head.name.clone())) } else { Ok(s) }
+}
+
 fn live_item(book: &Book, sheet: &SheetId, id: &ItemId) -> Result<Item, EditError> {
-    live_sheet(book, sheet)?.item(id).filter(|i| !i.meta.deleted).cloned().ok_or_else(|| EditError::NoItem(id.clone()))
+    open_sheet(book, sheet)?.item(id).filter(|i| !i.meta.deleted).cloned().ok_or_else(|| EditError::NoItem(id.clone()))
 }
 
 fn top(sheet: &Sheet) -> Result<OrderKey, EditError> {
@@ -271,8 +301,14 @@ fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
             Ok(())
         }
         Body::Note(n) => {
-            let ok = n.at.is_finite() && n.extent.is_finite() && n.em.is_finite() && n.em > 0.0;
-            if ok { Ok(()) } else { Err(EditError::Invalid("note position and size must be finite")) }
+            let ok = n.at.is_finite() && n.extent.is_finite() && n.extent.x >= 0.0 && n.extent.y >= 0.0;
+            if !(ok && n.em.is_finite() && n.em > 0.0) {
+                return Err(EditError::Invalid("a note's position and size must be finite, its size not negative"));
+            }
+            if n.text.trim().is_empty() || n.text.len() > MAX_NOTE {
+                return Err(EditError::Invalid("a note holds some text, at most 4000 bytes"));
+            }
+            Ok(())
         }
     }
 }
@@ -302,6 +338,8 @@ fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change, EditError
                     edge: Edge::Cut,
                     rect: None,
                     home: None,
+                    hidden: false,
+                    locked: false,
                 }),
             }
         }
@@ -329,6 +367,31 @@ fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change, EditError
             bump(&mut head.meta, stamp);
             Change { before, after: State::Head(head) }
         }
+        Edit::SheetState { sheet, hidden, locked } => {
+            let mut head = live_sheet(book, &sheet)?.head.clone();
+            let before = Some(State::Head(head.clone()));
+            (head.hidden, head.locked) = (hidden, locked);
+            bump(&mut head.meta, stamp);
+            Change { before, after: State::Head(head) }
+        }
+        Edit::MoveSheet { sheet, above } => {
+            let mut head = live_sheet(book, &sheet)?.head.clone();
+            let others: Vec<&OrderKey> =
+                book.sheets.iter().filter(|s| s.head.meta.id != sheet.0).map(|s| &s.head.meta.order).collect();
+            let at = match &above {
+                Some(a) if *a == sheet => return Err(EditError::Invalid("a sheet cannot go above itself")),
+                Some(a) => {
+                    let lo = &live_sheet(book, a)?.head.meta.order;
+                    others.iter().position(|o| *o == lo).map_or(others.len(), |i| i + 1)
+                }
+                None => 0,
+            };
+            let order = OrderKey::between(at.checked_sub(1).map(|i| others[i]), others.get(at).copied())?;
+            let before = Some(State::Head(head.clone()));
+            head.meta.order = order;
+            bump(&mut head.meta, stamp);
+            Change { before, after: State::Head(head) }
+        }
         Edit::StyleSheet { sheet, veil, edge, rect } => {
             if !(0.0..=MAX_VEIL).contains(&veil) {
                 return Err(EditError::Invalid("veil must lie within 0..=0.9"));
@@ -344,7 +407,7 @@ fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change, EditError
             Change { before, after: State::Head(head) }
         }
         Edit::Add { sheet, id, pen, body } => {
-            let s = live_sheet(book, &sheet)?;
+            let s = open_sheet(book, &sheet)?;
             if s.item(&id).is_some() {
                 return Err(EditError::Exists(id.0));
             }
@@ -377,6 +440,16 @@ fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change, EditError
             let item = live_item(book, &sheet, &id)?;
             let order = top(live_sheet(book, &sheet)?)?;
             item_change(sheet, item, &|i| i.meta.order = order.clone())
+        }
+        Edit::Retext { sheet, id, text, extent } => {
+            let item = live_item(book, &sheet, &id)?;
+            let Body::Note(mut note) = item.body.clone() else {
+                return Err(EditError::Invalid("only a note has text"));
+            };
+            note.text = text;
+            note.extent = extent;
+            check_body(&Body::Note(note.clone()), item.size)?;
+            item_change(sheet, item, &|i| i.body = Body::Note(note.clone()))
         }
     })
 }

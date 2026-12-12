@@ -2,8 +2,9 @@
 //!
 //! A tool receives [`Event`]s in sheet units (the pad has converted them and run the aids) and answers each with an
 //! [`Outcome`]: edits to commit, a new draft to show, a view shift. It reads the book and the derived cache through
-//! [`Cx`] and never changes either: only the pad commits. Adding a tool is one file here, one entry in
-//! [`catalogue`] and its tests.
+//! [`Cx`] and never changes either: only the pad commits. Keys the client forwards (Tab, Delete) and typed text
+//! arrive as an [`Act`]; what the chrome shows of a tool's state comes back as its [`Status`]. Adding a tool is one
+//! file here, one entry in [`catalogue`] and its tests.
 
 pub mod catalogue;
 mod eraser;
@@ -12,6 +13,8 @@ mod freehand;
 mod hand;
 mod polyline;
 mod region;
+mod select;
+mod writer;
 
 pub use eraser::Eraser;
 pub use filler::Filler;
@@ -19,13 +22,15 @@ pub use freehand::Freehand;
 pub use hand::Hand;
 pub use polyline::Polyline;
 pub use region::Region;
+pub use select::Select;
+pub use writer::Writer;
 
 use crate::V2;
 use crate::cache::Cache;
 use crate::edit::Edit;
 use crate::fill::Pattern;
 use crate::gesture::Point;
-use crate::model::{Book, ItemId, Sheet, SheetId};
+use crate::model::{Book, ItemId, Sheet, SheetId, Sticky};
 use crate::paint::Part;
 use crate::pen::Pen;
 
@@ -58,16 +63,51 @@ pub enum Event {
     },
 }
 
-/// What new marks are made with: the pen, and the pattern a fill lays.
+/// A key or text a client passes to the active tool.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Act {
+    /// Tab: the next of the overlapping candidates (items under the pointer, regions around it).
+    Cycle,
+    /// Delete or Backspace: remove what is selected.
+    Delete,
+    /// The text of the note being typed, as it stands; `width` is its widest line in em, as the client measured it.
+    Text { text: String, width: Option<f64> },
+}
+
+/// A note open for typing, for the client's text field.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct Editing {
+    /// The first line's top left, sheet units.
+    pub at: V2,
+    /// Font size, sheet units.
+    pub em: f64,
+    pub text: String,
+    /// The paper as `"#rrggbb"`, for a sticky note.
+    pub paper: Option<String>,
+}
+
+/// What the chrome shows of the active tool's state.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize)]
+pub struct Status {
+    /// Items selected.
+    pub selected: usize,
+    /// Which of several overlapping candidates is shown, and how many there are (Tab steps through them).
+    pub choice: Option<[usize; 2]>,
+    pub editing: Option<Editing>,
+}
+
+/// What new marks are made with: the pen, the pattern a fill lays, the paper a sticky note takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Style {
     pub pen: Pen,
     pub pattern: Pattern,
+    #[serde(default)]
+    pub sticky: Sticky,
 }
 
 impl Default for Style {
     fn default() -> Self {
-        Self { pen: Pen::default(), pattern: Pattern::Lines45 }
+        Self { pen: Pen::default(), pattern: Pattern::Lines45, sticky: Sticky::default() }
     }
 }
 
@@ -184,4 +224,28 @@ pub trait Tool {
     fn anchor(&self) -> Option<V2> {
         None
     }
+
+    /// A key or text the client passes on.
+    fn act(&mut self, _act: &Act, _cx: &mut Cx) -> Outcome {
+        Outcome::default()
+    }
+
+    fn status(&self) -> Status {
+        Status::default()
+    }
+}
+
+/// The live items of the active sheet under `p`, topmost first, within `tol` beyond their ink.
+pub fn under(cx: &mut Cx, p: V2, tol: f64) -> Vec<ItemId> {
+    let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
+    let probe = crate::hit::Bounds { min: p, max: p };
+    sheet
+        .live()
+        .rev()
+        .filter(|item| {
+            let d = cx.cache.get(cx.sheet, item);
+            d.bounds.is_some_and(|b| b.grow(tol).contains(&probe)) && d.shape.touches(p, tol)
+        })
+        .map(|item| ItemId(item.meta.id.clone()))
+        .collect()
 }

@@ -4,11 +4,12 @@ use serde::Serialize;
 
 use super::Pad;
 use crate::model::SheetKind;
+use crate::model::Sticky;
 use crate::paint::{self, PALETTE};
 use crate::pen::Colour;
 use crate::taps::LiftOn;
-use crate::tool::Style;
 use crate::tool::catalogue::{Control, Group};
+use crate::tool::{Status, Style};
 use crate::view::CSS_PX_PER_MM;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -32,6 +33,8 @@ pub struct SheetView {
     pub name: String,
     pub kind: SheetKind,
     pub veil: f64,
+    pub hidden: bool,
+    pub locked: bool,
 }
 
 /// Everything the client's chrome shows.
@@ -45,8 +48,14 @@ pub struct Chrome {
     pub controls: &'static [Control],
     /// The colour new marks take, as `"#rrggbb"`: the pen's own colour or its medium's.
     pub ink: String,
+    /// The medium's own colour, as `"#rrggbb"`, whatever colour the pen has been given.
+    pub own: String,
     /// Named colours for the pen, as `"#rrggbb"`.
     pub palette: Vec<Swatch>,
+    /// Sticky-note papers, by name.
+    pub papers: Vec<Paper>,
+    /// What the active tool shows of its state: the selection, the candidate Tab is on, the note being typed.
+    pub status: Status,
     pub latched: bool,
     pub lift: LiftOn,
     pub can_undo: bool,
@@ -59,6 +68,12 @@ pub struct Chrome {
     pub scale: Option<f64>,
     /// Why the last change was refused. Its number grows with each refusal, so a client shows each one once.
     pub notice: Option<Notice>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Paper {
+    pub id: Sticky,
+    pub colour: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -94,6 +109,8 @@ impl Pad {
                 name: s.head.name.clone(),
                 kind: s.head.kind,
                 veil: s.head.veil,
+                hidden: s.head.hidden,
+                locked: s.head.locked,
             })
             .collect();
         let anchor = self.book.sheet(&self.sheet).map(|s| &s.head.anchor);
@@ -104,7 +121,10 @@ impl Pad {
             style: self.style,
             controls: self.entry.kind.controls(),
             ink: Colour(paint::colour(self.style.pen).0 >> 8).to_string(),
+            own: Colour(paint::ink(self.style.pen.medium).0 >> 8).to_string(),
             palette: PALETTE.iter().map(|&(name, c)| Swatch { name, colour: c.to_string() }).collect(),
+            papers: Sticky::ALL.iter().map(|&id| Paper { id, colour: paint::sticky(id).to_string() }).collect(),
+            status: self.status.clone(),
             latched: self.recognizer.latched(),
             lift: self.lift,
             can_undo: self.history.can_undo(),

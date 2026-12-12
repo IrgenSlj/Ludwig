@@ -2,7 +2,9 @@
 // No DOM here, so tools/sketchpad-check.mjs runs it in Node.
 
 export const TAG = { UPSERT: 1, REMOVE: 2, ORDER: 3, DRAFT: 4, LAYERS: 5, RESET: 6 };
-export const KIND = { INK: 1, RINGS: 2, LINES: 3, DOTS: 4, FRAME: 5 };
+export const KIND = { INK: 1, RINGS: 2, LINES: 3, DOTS: 4, FRAME: 5, TEXT: 6 };
+
+const utf8 = new TextDecoder();
 
 class Reader {
   constructor(view, at) {
@@ -24,7 +26,17 @@ class Reader {
     this.at += 8;
     return x;
   }
-  /** Parts with runs as Float32Arrays of x, y offsets from the record's origin, and their offset bounds. */
+  /** A UTF-8 string: its byte length, then the bytes padded to a whole word. */
+  text() {
+    const n = this.u32();
+    const s = utf8.decode(new Uint8Array(this.v.buffer, this.v.byteOffset + this.at, n));
+    this.at += (n + 3) & ~3;
+    return s;
+  }
+  /**
+   * Parts with runs as Float32Arrays of x, y offsets from the record's origin, and their offset bounds. A text
+   * part also has `text`; its first run frames it (line one's top left, one em along, one em down).
+   */
   parts() {
     const n = this.u32();
     const out = [];
@@ -48,7 +60,9 @@ class Reader {
       }
       const pad = kind === KIND.LINES || kind === KIND.DOTS ? width : 0;
       box[0] -= pad, box[1] -= pad, box[2] += pad, box[3] += pad;
-      out.push({ kind, rgba, width, runs });
+      const part = { kind, rgba, width, runs };
+      if (kind === KIND.TEXT) part.text = this.text();
+      out.push(part);
     }
     return { parts: out, box };
   }

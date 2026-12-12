@@ -1,10 +1,11 @@
 //! Fill: lays a section liner, wash or screen tone.
 //!
 //! A drag draws the boundary freehand (a lasso) and fills it when the contact ends. A tap fills the closed region
-//! around it ([`Region::at`]); hovering previews that region. The pattern comes from the style, the colour and
-//! density from the pen.
+//! around it; hovering previews that region, and where closed shapes overlap or nest, Tab steps the preview through
+//! the regions around the pointer, smallest first ([`Region::around`]). The pattern comes from the style, the
+//! colour and density from the pen.
 
-use super::{Cx, Draft, Event, Outcome, Region, Tool};
+use super::{Act, Cx, Draft, Event, Outcome, Region, Status, Tool};
 use crate::V2;
 use crate::edit::Edit;
 use crate::fill::{self, Pattern};
@@ -20,6 +21,9 @@ pub struct Filler {
     lasso: Vec<V2>,
     /// A tap waiting for its series to settle, so a double tap can latch instead.
     tap: Option<V2>,
+    /// The regions around the pointer, smallest first, and which one the preview shows.
+    around: Vec<Region>,
+    choice: usize,
 }
 
 impl Filler {
@@ -50,6 +54,14 @@ impl Filler {
         let c = paint::colour(cx.style.pen);
         parts.extend(fill::rings(&f).map(|r| Part { geom: Geom::Frame(r.to_vec()), colour: c }));
         Draft { parts, hidden: Vec::new() }
+    }
+
+    /// The preview of the chosen region around the pointer, if any.
+    fn shown(&self, cx: &Cx) -> Outcome {
+        match self.around.get(self.choice) {
+            Some(r) => Outcome::draft(Self::preview(r, cx)),
+            None => Outcome::clear(),
+        }
     }
 
     fn lasso_draft(&self, cx: &Cx) -> Draft {
@@ -93,22 +105,45 @@ impl Tool for Filler {
             }
             Event::Settled { count, .. } => match self.tap.take() {
                 Some(at) if count == 1 => {
-                    let body = Region::at(cx, at).and_then(|r| Self::body(cx.style.pattern, r, cx));
+                    // The region the preview showed, if the tap is where the preview was.
+                    let mut around = Region::around(cx, at);
+                    let i = if around == self.around { self.choice } else { 0 };
+                    let region = (i < around.len()).then(|| around.swap_remove(i));
+                    self.around.clear();
+                    let body = region.and_then(|r| Self::body(cx.style.pattern, r, cx));
                     Self::commit(body, cx)
                 }
                 _ => Outcome::default(),
             },
-            Event::Hover { p } => match Region::at(cx, p.at) {
-                Some(r) => Outcome::draft(Self::preview(&r, cx)),
-                None => Outcome::clear(),
-            },
+            Event::Hover { p } => {
+                let around = Region::around(cx, p.at);
+                if around != self.around {
+                    self.around = around;
+                    self.choice = 0;
+                }
+                self.shown(cx)
+            }
         }
     }
 
     fn abort(&mut self) -> Outcome {
         self.lasso.clear();
         self.tap = None;
+        self.around.clear();
         Outcome::clear()
+    }
+
+    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+        if *act != Act::Cycle || self.around.len() < 2 {
+            return Outcome::default();
+        }
+        self.choice = (self.choice + 1) % self.around.len();
+        self.shown(cx)
+    }
+
+    fn status(&self) -> Status {
+        let n = self.around.len();
+        Status { choice: (n > 1).then_some([self.choice, n]), ..Status::default() }
     }
 
     fn aided(&self) -> bool {

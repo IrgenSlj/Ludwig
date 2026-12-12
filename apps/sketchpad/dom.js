@@ -22,3 +22,18 @@ export function onPressOutside(inside, close) {
   document.addEventListener('pointerdown', f, true);
   return () => document.removeEventListener('pointerdown', f, true);
 }
+
+/** The right edge of the rail's keys, in px; the rail may wrap into a second column on a short window. */
+export function railEdge() {
+  let right = 0;
+  for (const k of document.querySelectorAll('#rail .key')) right = Math.max(right, k.getBoundingClientRect().right);
+  return right;
+}
+
+/** Places a panel beside the rail, its foot level with the anchor's, inside the window. */
+export function beside(panel, anchor) {
+  const a = anchor.getBoundingClientRect();
+  const p = panel.getBoundingClientRect();
+  panel.style.left = `${railEdge() + 14}px`;
+  panel.style.top = `${Math.max(8, Math.min(a.bottom - p.height, innerHeight - p.height - 8))}px`;
+}

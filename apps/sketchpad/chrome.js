@@ -1,94 +1,111 @@
-// The chrome, drawn from the pad's chrome state: the top bar, the tool keys, the context bar and the book
-// panel. Every button sends a command; nothing here decides.
+// The chrome, drawn from the pad's chrome state: one rail of round keys on the left (tools, what they draw with,
+// then undo, redo, the notebook, the book and the zoom), the column and panels they open, the hint beside the
+// active tool, the note field and the toast. Every key sends a command; nothing here decides.
 
-import { h, esc } from './dom.js';
+import { esc } from './dom.js';
 import { icon } from './icons.js';
-import { Keys } from './keys.js';
-import { Context } from './context.js';
+import { key, bind, Column } from './keys.js';
+import { Tools } from './tools.js';
+import { Values } from './values.js';
+import { Notebook } from './notebook.js';
 import { Book } from './book.js';
+import { Writer } from './writer.js';
+
+const ZOOM = [
+  ['zoom_in', 'Zoom in', { do: 'zoom', k: 1.25 }],
+  ['zoom_out', 'Zoom out', { do: 'zoom', k: 0.8 }],
+  ['home', 'Home framing (Ctrl 0)', { do: 'home' }],
+];
 
 export class Chrome {
   /** `send(cmd)` runs a pad command and says whether the pad took it; `pad.book()` gives the book's text. */
   constructor(root, send, pad) {
     const $ = (sel) => root.querySelector(sel);
     this.send = send;
-    this.el = { sheets: $('#sheets'), zoom: $('#zoom'), latch: $('#latch'), toastBox: $('#toast'), bar: $('#bar') };
-    this.keys = new Keys($('#keys'), $('#column'), send);
-    this.context = new Context($('#context'), send);
+    this.el = { rail: $('#rail'), hint: $('#hint'), toastBox: $('#toast') };
+    this.column = new Column($('#column'));
+    this.tools = new Tools($('#tools'), this.column, send);
+    this.values = new Values($('#values'), this.column, send);
+    this.notebook = new Notebook($('#notebook'), send);
     this.book = new Book($('#book'), pad, send, (t) => this.toast(t));
+    this.writer = new Writer($('#note'), send);
     this.state = null;
-    this.bar();
+    this.foot();
   }
 
-  bar() {
-    const glyph = (id, title, onclick) => h('button', { class: 'glyph', title, 'aria-label': title, onclick }, icon(id, 20));
-    this.undo = glyph('undo', 'Undo (Ctrl Z)', () => this.send({ do: 'undo' }));
-    this.redo = glyph('redo', 'Redo (Ctrl Shift Z)', () => this.send({ do: 'redo' }));
-    this.lift = h('button', { class: 'text', title: 'What lifts a pen latched down by a double tap', onclick: () => this.toggleLift() });
-    const bookBtn = h('button', { class: 'text', 'aria-haspopup': 'dialog', onclick: () => this.book.toggle(bookBtn) }, 'Book');
-    this.el.bar.append(
-      this.undo,
-      this.redo,
-      h('span', { class: 'sep' }),
-      glyph('home', 'Home framing (Ctrl 0)', () => this.send({ do: 'home' })),
-      h('span', { class: 'sep' }),
-      this.lift,
-      h('span', { class: 'sep' }),
-      bookBtn,
-    );
-  }
-
-  toggleLift() {
-    this.send({ do: 'lift', on: this.state.lift === 'press' ? 'double_tap' : 'press' });
+  /** The keys at the rail's foot. */
+  foot() {
+    const plain = (id, title, onclick) => key(false, { title, 'aria-label': title, onclick }, icon(id, 22));
+    this.undo = plain('undo', 'Undo (Ctrl Z)', () => this.send({ do: 'undo' }));
+    this.redo = plain('redo', 'Redo (Ctrl Shift Z)', () => this.send({ do: 'redo' }));
+    const notes = plain('notebook', 'Sheets', () => this.notebook.toggle(notes));
+    const book = plain('book', 'Sketch book: save, open, pen latch', () => this.book.toggle(book));
+    for (const k of [notes, book]) k.setAttribute('aria-haspopup', 'dialog');
+    this.zoom = key(false, { 'aria-haspopup': 'true', title: 'Zoom · tap for zoom in, out and home' });
+    const zoomTo = (focus) =>
+      this.column.shows(this.zoom)
+        ? this.column.close()
+        : this.column.show(
+            this.zoom,
+            ZOOM.map(([id, name, cmd]) =>
+              key(false, { 'aria-label': name, onclick: () => this.send(cmd) }, `${icon(id, 22)}<span class="name">${esc(name)}</span>`),
+            ),
+            { focus, label: 'Zoom' },
+          );
+    bind(this.zoom, this.column, { tap: zoomTo, open: zoomTo });
+    this.el.rail.append(this.undo, this.redo, notes, book, this.zoom);
   }
 
   /** Closes whatever is open over the sheet; says whether anything was. */
   dismiss() {
-    return this.keys.close() || this.book.close();
+    return this.column.close() || this.notebook.close() || this.book.close();
   }
 
   render(s) {
     this.state = s;
     this.undo.disabled = !s.can_undo;
     this.redo.disabled = !s.can_redo;
-    this.lift.textContent = s.lift === 'press' ? 'Lift: one tap' : 'Lift: double tap';
-    this.keys.render(s);
-    this.context.render(s);
-    this.sheets(s);
+    this.tools.render(s);
+    this.values.render(s);
+    this.notebook.render(s);
+    this.book.render(s);
     const pct = Math.round((s.px_per_unit / (96 / 25.4)) * 100);
-    this.el.zoom.textContent = s.scale ? `1:${fmt(s.scale)}` : `${pct} %`;
-    this.el.latch.classList.toggle('on', s.latched);
-    this.el.latch.textContent = s.lift === 'press' ? 'Pen down · tap to lift' : 'Pen down · double tap to lift';
+    const zoom = s.scale ? `1:${fmt(s.scale)}` : `${pct}%`;
+    if (this.zoom.dataset.shows !== zoom) {
+      this.zoom.dataset.shows = zoom;
+      this.zoom.innerHTML = `<span class="read">${zoom}</span>`;
+      this.zoom.setAttribute('aria-label', `Zoom ${zoom}`);
+    }
+    this.hint(s);
+    this.writer.show(s.status.editing, s.ink);
     if (s.notice && s.notice.seq !== this.noticeSeq) {
       this.noticeSeq = s.notice.seq;
       this.toast(s.notice.text);
     }
   }
 
-  sheets(s) {
-    this.el.sheets.replaceChildren(
-      ...s.sheets.map((sh) =>
-        h(
-          'button',
-          {
-            class: sh.id === s.sheet ? 'on' : '',
-            title: sh.kind === 'trace' ? 'Trace sheet' : 'Paper sheet',
-            onclick: () => this.send({ do: 'select', sheet: sh.id }),
-          },
-          (sh.kind === 'trace' ? '<i class="tr"></i>' : '') + esc(sh.name),
-        ),
-      ),
-      h(
-        'button',
-        {
-          class: 'glyph',
-          title: 'Lay a trace sheet over the stack',
-          'aria-label': 'New trace sheet',
-          onclick: () => this.send({ do: 'new_sheet', kind: 'trace', name: `Trace ${s.sheets.length}` }),
-        },
-        icon('trace', 20),
-      ),
-    );
+  /** The view moved. */
+  view(m) {
+    this.writer.view(m);
+  }
+
+  /** What the tool holds, beside its key: a latched pen, a selection, which of several candidates shows. */
+  hint(s) {
+    const st = s.status;
+    const say = [];
+    if (s.latched) say.push(s.lift === 'press' ? 'Pen down · tap to lift' : 'Pen down · double tap to lift');
+    if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
+    if (st.choice) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
+    const box = this.el.hint;
+    const on = say.length > 0;
+    box.classList.toggle('on', on);
+    box.classList.toggle('latched', s.latched);
+    if (!on) return;
+    box.textContent = say.join(' · ');
+    const k = this.tools.active()?.getBoundingClientRect();
+    if (!k) return;
+    box.style.left = `${k.right + 12}px`;
+    box.style.top = `${k.top + k.height / 2 - box.offsetHeight / 2}px`;
   }
 
   toast(text) {

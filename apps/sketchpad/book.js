@@ -1,7 +1,8 @@
 // The book panel: take the sketch book out as a file or text, and bring one in. Works where downloads or the
-// file picker are blocked (an embedded frame): copy and paste carry the same text.
+// file picker are blocked (an embedded frame): copy and paste carry the same text. The pen latch setting lives
+// here too, as it holds for the whole book.
 
-import { h, onPressOutside } from './dom.js';
+import { h, onPressOutside, beside } from './dom.js';
 import { icon } from './icons.js';
 
 export class Book {
@@ -12,12 +13,20 @@ export class Book {
     this.send = send;
     this.toast = toast;
     this.unlisten = null;
+    this.anchor = null;
+    this.lift = {
+      press: h('button', { onclick: () => send({ do: 'lift', on: 'press' }) }, 'one tap'),
+      double_tap: h('button', { onclick: () => send({ do: 'lift', on: 'double_tap' }) }, 'double tap'),
+    };
+    const latch = h('div', { class: 'row', role: 'group', 'aria-label': 'A latched pen lifts with' });
+    latch.append(h('span', { class: 'label' }, 'A pen latched by a double tap lifts with'), this.lift.press, this.lift.double_tap);
     this.text = h('textarea', { rows: '4', spellcheck: 'false', placeholder: 'Paste a sketch book here' });
     panel.append(
       h('div', { class: 'row' }),
       this.text,
       h('div', { class: 'row' }),
       h('p', { class: 'note' }, 'The book is also kept in this browser between visits.'),
+      latch,
     );
     const [top, bottom] = panel.querySelectorAll('.row');
     top.append(
@@ -29,17 +38,23 @@ export class Book {
     panel.addEventListener('keydown', (e) => e.key === 'Escape' && (e.stopPropagation(), this.close()));
   }
 
+  render(s) {
+    for (const [on, b] of Object.entries(this.lift)) b.setAttribute('aria-pressed', String(s.lift === on));
+  }
+
   toggle(anchor) {
-    if (this.panel.classList.contains('on')) return this.close();
-    const r = anchor.getBoundingClientRect();
-    this.panel.style.top = `${r.bottom + 6}px`;
-    this.panel.style.left = `${Math.max(8, Math.min(r.left, innerWidth - 340))}px`;
+    if (this.anchor) return this.close();
+    this.anchor = anchor;
+    anchor.setAttribute('aria-expanded', 'true');
     this.panel.classList.add('on');
+    beside(this.panel, anchor);
     this.unlisten = onPressOutside([this.panel, anchor], () => this.close());
   }
 
   close() {
-    if (!this.panel.classList.contains('on')) return false;
+    if (!this.anchor) return false;
+    this.anchor.setAttribute('aria-expanded', 'false');
+    this.anchor = null;
     this.panel.classList.remove('on');
     this.unlisten?.();
     this.unlisten = null;
