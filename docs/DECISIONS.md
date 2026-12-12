@@ -144,6 +144,26 @@ criteria live here; machine-specific measurements stay in the ignored
   badge stays red.
 - **Rejected:** the ink badge used until now (black); blue on dark grounds (2.1:1).
 
+### One key and one wash per group, in both programs (L14, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12). Canvas board "Main window, draft 4: the Pad's keys"; Ludwig's
+  client takes it when it gets its rail.
+- **Decision:** Ludwig's main window uses Ludwig Pad's keys as they are: round, the chrome rim, the grained
+  two-stop wash a little translucent over the drawing, the press shadow, the name as a pill beside the key, small
+  cream keys for values and at the foot. The rail works as the Pad's does: one key per group shows the tool last
+  used from it, and holding it opens the group beside the rail.
+  - A group's wash says what it holds. A group that holds the same kind of work in both programs has the same
+    id and wash: sketch sky, tools teal (Ludwig names it Check), fill salmon, notes green. Draw (yellow, the
+    drawing media) is the Pad's only.
+  - Ludwig's own groups take washes the Pad does not use: solid lilac `#E9E3FB`→`#BBA9ED`, building olive
+    `#EEF0D6`→`#C3C98A`, change rose `#FBE2EE`→`#E8A3C4`, at the Pad's alpha (`E6`). Values and the foot are
+    cream.
+  - The icon keeps the colour of its action (`ops::Tone`); the wash names the group.
+- **One source:** the washes and the key rules live in `apps/pad/index.html`. When Ludwig's client gets its rail,
+  both pages load one key stylesheet instead of each holding a copy.
+- **Rejected:** draft 3's square toolbar buttons, ink-filled when on (two looks for one family of programs);
+  building sharing solid's lilac (both `Tone::Make`, but a stage preset may show both keys at once).
+
 ### A symbol is drawn once and rendered hand or plain (L11, 2026-12-12)
 
 - **Status:** accepted (owner, 2026-12-12). Built with the pad's marks (S7) and Ludwig's sheets (`produce`); the
