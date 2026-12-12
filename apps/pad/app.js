@@ -8,7 +8,7 @@ import { Chrome } from './chrome.js';
 const STORE = 'ludwig.sketch/1';
 
 async function main() {
-  const exports = await instantiate(new URL('./sketchpad.wasm', import.meta.url));
+  const exports = await instantiate(new URL('./pad.wasm', import.meta.url));
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
   const pad = new Pad(exports, seed, Date.now());
   const canvas = document.getElementById('pad');
@@ -118,10 +118,10 @@ async function main() {
     e.preventDefault();
   });
   fx(pad.fx | FX.SCENE | FX.VIEW | FX.CHROME);
-  window.sketchpad = { pad, painter }; // for the console and checks
+  window.pad = { pad, painter }; // for the console and checks
 }
 
 main().catch((e) => {
-  document.getElementById('toast').textContent = `The sketchpad did not start: ${e.message}`;
+  document.getElementById('toast').textContent = `Ludwig Pad did not start: ${e.message}`;
   document.getElementById('toast').classList.add('on');
 });

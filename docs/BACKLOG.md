@@ -38,7 +38,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
   tap is a setting.
 - The wasm exports live in a new small crate, `crates/sketchbook-web`: export
   attributes only, no other unsafe code, no new dependency.
-- The sketchpad is rewritten, not extended (owner, 2026-12-12): a clean
+- Ludwig Pad is rewritten, not extended (owner, 2026-12-12): a clean
   modular architecture as part of the overall infrastructure, with methodical
   code and named design patterns. The plan is `docs/SKETCHBOOK.md`. P4 is
   reference only, and no P4 code is carried over unreviewed.
@@ -81,8 +81,8 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | B3 | Hatch patterns show only while the fill tool needs them, never on the toolbar | Each tool lists the controls it reads; the context bar shows those only | S2 | done |
 | B4 | Shows the last used, which ends up the most useful | Last used, stable positions, no reordering by use (DECISIONS); the key's face shows it | S2 | done |
 | B5 | Carry the group buttons, last used and double tap over to the main app; the round keys too, if they work | Recorded as an app-wide rule; applied when the shell UI starts; `tools/icons/` already draws in the Ludwig icon style | later | decided |
-| B6 | Group buttons as free-standing round keys like an old typewriter's; a quick tap picks the pictured (last) tool; a short hold opens the group as a column of smaller round keys | Chrome rim, cream face, sketched icon; hold 350 ms opens, release over a key picks, release elsewhere leaves the column open; Arrow keys from the keyboard (`apps/sketchpad/keys.js`) | S2 | done |
-| B7 | Tool icons drawn the way Ludwig's are; a tool that is also a Ludwig command has the same icon | `tools/icons/sketchpad.py` draws them with the draft-3 pen; shared icons use the Ludwig source, colour and seed | S2 | done |
+| B6 | Group buttons as free-standing round keys like an old typewriter's; a quick tap picks the pictured (last) tool; a short hold opens the group as a column of smaller round keys | Chrome rim, cream face, sketched icon; hold 350 ms opens, release over a key picks, release elsewhere leaves the column open; Arrow keys from the keyboard (`apps/pad/keys.js`) | S2 | done |
+| B7 | Tool icons drawn the way Ludwig's are; a tool that is also a Ludwig command has the same icon | `tools/icons/pad.py` draws them with the draft-3 pen; shared icons use the Ludwig source, colour and seed | S2 | done |
 | B8 | Rims half as thin; the colour fills the whole inner circle and keeps a textured, translucent paper feel; nuanced bright hues; a digital paper tablet look; no row of buttons at the bottom, everything fitted on the left | One rail on the left: tool keys, then value keys, then undo, redo, notebook, book and zoom at its foot; no top or bottom bar, the paper runs full bleed. 2.5 px rim; a grained wash per group (sky, amber, teal, coral, leaf); value keys show their value and open their choices beside the rail; a fixed grain on the paper | S3 | done |
 
 ### C. Context bar
@@ -141,7 +141,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
 | J1 | Rebuild the coordinate engine cleanly | Frames, viewport, home (ed3ee77) | — | done |
-| J2 | One engine, no duplicate logic in the browser | `crates/sketchbook-web` and the thin client `apps/sketchpad/`; layers and rules in `docs/SKETCHBOOK.md` | S1 | done |
+| J2 | One engine, no duplicate logic in the browser | `crates/sketchbook-web` and the thin client Ludwig Pad, `apps/pad/`; layers and rules in `docs/SKETCHBOOK.md` | S1 | done |
 | J3 | Fast and light | Budgets: input p99 < 1 ms (0.5 measured); wasm ≤ 512 KB raw / 160 KB gzip (480 / 155 at S3); 60 fps panning a 10 000-stroke book checked in S8. Tagged choices are read as flat records (`record.rs`), which cut the module by 83 KB | S1, S8 | S1 done; gzip is the tight one |
 | J4 | A clean module, usable in other projects | No workspace dependency (layering test) | — | rule |
 

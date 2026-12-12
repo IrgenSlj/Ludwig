@@ -12,7 +12,7 @@ publish = false
 lto = true
 codegen-units = 1
 
-# The sketchpad module: small and without unwinding.
+# The Ludwig Pad module: small and without unwinding.
 [profile.wasm]
 inherits = "release"
 opt-level = "z"

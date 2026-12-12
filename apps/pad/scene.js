@@ -1,5 +1,5 @@
 // Reads the pad's scene records (format in crates/sketchbook/src/wire.rs) into plain objects.
-// No DOM here, so tools/sketchpad-check.mjs runs it in Node.
+// No DOM here, so tools/pad-check.mjs runs it in Node.
 
 export const TAG = { UPSERT: 1, REMOVE: 2, ORDER: 3, DRAFT: 4, LAYERS: 5, RESET: 6 };
 export const KIND = { INK: 1, RINGS: 2, LINES: 3, DOTS: 4, FRAME: 5, TEXT: 6 };

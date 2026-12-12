@@ -1,15 +1,15 @@
-// Drives the built sketchpad module the way the browser client does, and checks its budgets.
-// Run tools/sketchpad.sh first, then: node tools/sketchpad-check.mjs
+// Drives the built Ludwig Pad module the way the browser client does, and checks its budgets.
+// Run tools/pad.sh first, then: node tools/pad-check.mjs
 // Exits 1 when a check fails. Prints the measurements as JSON.
 
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { performance } from 'node:perf_hooks';
-import { instantiate, Pad, FX } from '../apps/sketchpad/wasm.js';
-import { decode, KIND } from '../apps/sketchpad/scene.js';
+import { instantiate, Pad, FX } from '../apps/pad/wasm.js';
+import { decode, KIND } from '../apps/pad/scene.js';
 
 const BUDGET = { rawBytes: 512 * 1024, gzipBytes: 160 * 1024, inputP99Ms: 1, loadMs: 1500 };
-const bytes = readFileSync(new URL('../apps/sketchpad/sketchpad.wasm', import.meta.url));
+const bytes = readFileSync(new URL('../apps/pad/pad.wasm', import.meta.url));
 const pad = new Pad(await instantiate(bytes), 7, 0);
 const fails = [];
 const check = (ok, what) => ok || fails.push(what);

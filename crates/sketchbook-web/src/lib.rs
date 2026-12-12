@@ -1,4 +1,4 @@
-//! The sketchpad as a WebAssembly module: one [`Bridge`] behind plain exported functions.
+//! Ludwig Pad as a WebAssembly module: one [`Bridge`] behind plain exported functions.
 //!
 //! This crate holds only the export attributes. Every rule lives in `ludwig-sketchbook`; the functions here
 //! forward numbers to the bridge and return its results. The client writes commands and books into the exchange
