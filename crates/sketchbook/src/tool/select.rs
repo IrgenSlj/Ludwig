@@ -1,16 +1,17 @@
 //! Select and arrange: pick items, move them, copy them, delete them.
 //!
 //! A press on an item drags it (and the rest of the selection, if it is selected); a press on empty paper drags a
-//! lasso that picks what it touches. A tap picks the topmost item under it; a second tap at the same spot, or Tab,
+//! window ([`Window`]: dragged right it picks what lies inside, dragged left what it touches), or with Shift a
+//! freehand loop that picks what it touches and adds it. A tap picks the topmost item under it; a second tap at the same spot, or Tab,
 //! steps down through the items there. Shift adds to or takes from the selection; Alt while dragging leaves the
 //! originals and moves copies. A move is one undo step. The selection is outlined in the draft and lives only in
 //! the tool: undo drops what no longer exists.
 
 use super::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
 use crate::edit::Edit;
-use crate::hit::{self, Lasso};
+use crate::hit::{self, Take, Window};
 use crate::model::{ItemId, Place};
-use crate::paint::{Geom, Part, SELECT};
+use crate::paint::{self, Geom, Part, SELECT};
 use crate::{Point2, Vec2};
 
 /// How far past an item's ink a press still takes it, screen px.
@@ -24,7 +25,9 @@ const SLOP_PX: f64 = 3.0;
 enum Grip {
     /// Dragging the selection from `from`; `added` when the press itself put the item into the selection.
     Move { from: Point2, to: Point2, moved: bool, copy: bool, added: Option<ItemId> },
-    /// Drawing a lasso.
+    /// Drawing a window.
+    Window(Window),
+    /// Drawing a freehand loop (Shift).
     Lasso(Vec<Point2>),
 }
 
@@ -77,8 +80,10 @@ impl Select {
                 draft.parts.push(Part { geom: Geom::Frame(ring), colour: SELECT });
             }
         }
-        if let Some(Grip::Lasso(path)) = &self.grip {
-            draft.parts.push(Part { geom: Geom::Frame(path.clone()), colour: SELECT });
+        match &self.grip {
+            Some(Grip::Lasso(path)) => draft.parts.push(Part { geom: Geom::Frame(path.clone()), colour: SELECT }),
+            Some(Grip::Window(w)) => draft.parts.push(paint::window(w, cx.units_per_px, SELECT)),
+            _ => {}
         }
         draft
     }
@@ -112,6 +117,19 @@ impl Select {
         } else {
             self.selected = vec![id];
         }
+    }
+
+    /// Picks what a window or loop took: in place of the selection, or added to it with Shift.
+    fn pick(&mut self, ids: Vec<ItemId>, add: bool) {
+        if !add {
+            self.selected.clear();
+        }
+        for id in ids {
+            if !self.selected.contains(&id) {
+                self.selected.push(id);
+            }
+        }
+        self.stack = None;
     }
 
     /// The edits that move the selection by `d`, or move copies of it.
@@ -161,7 +179,8 @@ impl Tool for Select {
                             let added = Some(top.clone());
                             Some(Grip::Move { from: p.at, to: p.at, moved: false, copy: p.mods.alt, added })
                         }
-                        None => Some(Grip::Lasso(vec![p.at])),
+                        None if p.mods.shift => Some(Grip::Lasso(vec![p.at])),
+                        None => Some(Grip::Window(Window { from: p.at, to: p.at })),
                     },
                 };
                 self.show(cx)
@@ -174,6 +193,7 @@ impl Tool for Select {
                         *moved |= p.at.distance(*from) > slop;
                     }
                     Some(Grip::Lasso(path)) => path.push(p.at),
+                    Some(Grip::Window(w)) => w.to = p.at,
                     None => return Outcome::default(),
                 }
                 self.show(cx)
@@ -198,16 +218,18 @@ impl Tool for Select {
                         if ink <= SLOP_PX * cx.units_per_px {
                             self.tap(p.at, shift, cx);
                         } else if let Some(sheet) = cx.book.sheet(cx.sheet) {
-                            if !shift {
-                                self.selected.clear();
-                            }
-                            for item in hit::lasso(sheet, &path, Lasso::Touch) {
-                                let id = ItemId(item.meta.id.clone());
-                                if !self.selected.contains(&id) {
-                                    self.selected.push(id);
-                                }
-                            }
-                            self.stack = None;
+                            let ids =
+                                hit::lasso(sheet, &path, Take::Touch).into_iter().map(|i| ItemId(i.meta.id.clone()));
+                            self.pick(ids.collect(), shift);
+                        }
+                    }
+                    Some(Grip::Window(w)) => {
+                        let b = w.bounds();
+                        if (b.max - b.min).x.max((b.max - b.min).y) <= SLOP_PX * cx.units_per_px {
+                            self.tap(p.at, shift, cx);
+                        } else if let Some(sheet) = cx.book.sheet(cx.sheet) {
+                            let ids = w.items(sheet).into_iter().map(|i| ItemId(i.meta.id.clone()));
+                            self.pick(ids.collect(), shift);
                         }
                     }
                     None => {}

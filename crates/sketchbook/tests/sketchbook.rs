@@ -1,7 +1,7 @@
 //! The sketchbook contract: edits, undo as new versions, merge convergence, the file format, eraser and lasso.
 
 use ludwig_sketchbook::edit::{Edit, EditError, History, Stamp, commit, merge, redo, undo};
-use ludwig_sketchbook::hit::{Lasso, Shape, lasso};
+use ludwig_sketchbook::hit::{Shape, Take, Window, lasso};
 use ludwig_sketchbook::model::{
     Anchor, Body, Book, Guide, ItemId, Medium, Note, Pen, Place, Pressure, Sample, SheetId, SheetKind, Size, Sticky,
     Stroke,
@@ -156,10 +156,15 @@ fn eraser_and_lasso() {
     let loop_ =
         [Point2::new(-10.0, -10.0), Point2::new(110.0, -10.0), Point2::new(110.0, 30.0), Point2::new(-10.0, 30.0)];
     let ids = |mode| lasso(s, &loop_, mode).iter().map(|i| i.meta.id.clone()).collect::<Vec<_>>();
-    assert_eq!(ids(Lasso::Contain), ["i0", "i1"]);
+    assert_eq!(ids(Take::Inside), ["i0", "i1"]);
     let cut = [Point2::new(50.0, -10.0), Point2::new(150.0, -10.0), Point2::new(150.0, 50.0), Point2::new(50.0, 50.0)];
-    assert!(lasso(s, &cut, Lasso::Contain).is_empty());
-    assert_eq!(lasso(s, &cut, Lasso::Touch).len(), 3);
+    assert!(lasso(s, &cut, Take::Inside).is_empty());
+    assert_eq!(lasso(s, &cut, Take::Touch).len(), 3);
+    // The same boxes as windows: dragged right takes what is inside, dragged left what it touches.
+    let w = |a: Point2, b: Point2| Window { from: a, to: b }.items(s).len();
+    assert_eq!(w(loop_[0], loop_[2]), 2);
+    assert_eq!(w(cut[2], cut[0]), 3);
+    assert_eq!(w(cut[0], cut[2]), 0);
 }
 
 /// Bits of a fixed outline: identical on every target (run on wasm too).

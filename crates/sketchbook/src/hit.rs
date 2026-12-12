@@ -159,17 +159,72 @@ impl Shape {
     }
 }
 
-/// How a lasso picks.
+/// What a loop or a window takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Lasso {
-    /// Wholly inside the loop.
-    Contain,
-    /// Inside or crossed by the loop.
+pub enum Take {
+    /// What lies wholly inside.
+    Inside,
+    /// What lies inside or is crossed by the edge.
     Touch,
 }
 
-/// The live items of `sheet` the closed loop `path` picks, in paint order.
-pub fn lasso<'a>(sheet: &'a Sheet, path: &[Point2], mode: Lasso) -> Vec<&'a Item> {
+/// A window dragged on the paper from one corner to the other. Dragged to the right it takes what lies wholly
+/// inside; dragged to the left, whatever it touches. The pad's view never turns, so the screen's right is the
+/// sheet's +x.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Window {
+    pub from: Point2,
+    pub to: Point2,
+}
+
+impl Window {
+    pub fn take(&self) -> Take {
+        if self.to.x >= self.from.x { Take::Inside } else { Take::Touch }
+    }
+
+    pub fn bounds(&self) -> Bounds {
+        Bounds {
+            min: Point2::new(self.from.x.min(self.to.x), self.from.y.min(self.to.y)),
+            max: Point2::new(self.from.x.max(self.to.x), self.from.y.max(self.to.y)),
+        }
+    }
+
+    /// The corners, counter-clockwise from the lowest.
+    pub fn ring(&self) -> Vec<Point2> {
+        let Bounds { min, max } = self.bounds();
+        vec![min, Point2::new(max.x, min.y), max, Point2::new(min.x, max.y)]
+    }
+
+    /// The live items of `sheet` it takes, in paint order.
+    pub fn items<'a>(&self, sheet: &'a Sheet) -> Vec<&'a Item> {
+        lasso(sheet, &self.ring(), self.take())
+    }
+
+    /// Whether it takes the closed `ring`: wholly inside, or inside or crossing.
+    pub fn takes(&self, ring: &[Point2]) -> bool {
+        let b = self.bounds();
+        match self.take() {
+            Take::Inside => ring.iter().all(|p| b.contains(&Bounds { min: *p, max: *p })),
+            Take::Touch => {
+                let edge = self.ring();
+                Bounds::of(ring.iter().copied()).is_some_and(|rb| rb.overlaps(&b))
+                    && (ring.iter().any(|p| b.contains(&Bounds { min: *p, max: *p }))
+                        || edge.iter().any(|c| winding(*c, ring) != 0)
+                        || crossing(ring, &edge))
+            }
+        }
+    }
+}
+
+/// Whether two closed loops' edges cross.
+fn crossing(a: &[Point2], b: &[Point2]) -> bool {
+    let edges = |r: &[Point2]| (0..r.len()).map(|i| (r[i], r[(i + 1) % r.len()])).collect::<Vec<_>>();
+    let eb = edges(b);
+    edges(a).iter().any(|&(p, q)| eb.iter().any(|&(u, v)| segments_meet(p, q, u, v)))
+}
+
+/// The live items of `sheet` the closed loop `path` takes, in paint order.
+pub fn lasso<'a>(sheet: &'a Sheet, path: &[Point2], mode: Take) -> Vec<&'a Item> {
     let Some(loop_box) = Bounds::of(path.iter().copied()) else { return Vec::new() };
     if path.len() < 3 {
         return Vec::new();
@@ -189,8 +244,8 @@ pub fn lasso<'a>(sheet: &'a Sheet, path: &[Point2], mode: Lasso) -> Vec<&'a Item
                 _ => {}
             }
             match mode {
-                Lasso::Contain => loop_box.contains(&b) && pts.iter().all(|p| winding(*p, path) != 0) && !crosses(&pts),
-                Lasso::Touch => loop_box.overlaps(&b) && (pts.iter().any(|p| winding(*p, path) != 0) || crosses(&pts)),
+                Take::Inside => loop_box.contains(&b) && pts.iter().all(|p| winding(*p, path) != 0) && !crosses(&pts),
+                Take::Touch => loop_box.overlaps(&b) && (pts.iter().any(|p| winding(*p, path) != 0) || crosses(&pts)),
             }
         })
         .collect()
@@ -216,5 +271,21 @@ mod tests {
         let sq = [Point2::new(0.0, 0.0), Point2::new(4.0, 0.0), Point2::new(4.0, 4.0), Point2::new(0.0, 4.0)];
         assert_eq!(winding(Point2::new(2.0, 2.0), &sq).abs(), 1);
         assert_eq!(winding(Point2::new(5.0, 2.0), &sq), 0);
+    }
+
+    /// Dragged right a window takes what lies wholly inside; dragged left, what it touches as well.
+    #[test]
+    fn a_window_takes_by_the_way_it_was_dragged() {
+        let p = Point2::new;
+        let right = Window { from: p(0.0, 0.0), to: p(10.0, 10.0) };
+        let left = Window { from: p(10.0, 10.0), to: p(0.0, 0.0) };
+        assert_eq!((right.take(), left.take()), (Take::Inside, Take::Touch));
+        assert_eq!(right.bounds(), left.bounds());
+        let inside = [p(2.0, 2.0), p(4.0, 2.0), p(4.0, 4.0)];
+        let across = [p(8.0, 8.0), p(14.0, 8.0), p(14.0, 14.0)];
+        let around = [p(-5.0, -5.0), p(20.0, -5.0), p(20.0, 20.0), p(-5.0, 20.0)];
+        let away = [p(20.0, 20.0), p(24.0, 20.0), p(24.0, 24.0)];
+        assert!(right.takes(&inside) && !right.takes(&across) && !right.takes(&around));
+        assert!(left.takes(&inside) && left.takes(&across) && left.takes(&around) && !left.takes(&away));
     }
 }

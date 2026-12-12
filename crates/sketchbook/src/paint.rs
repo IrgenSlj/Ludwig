@@ -6,6 +6,7 @@
 
 use crate::dash::{self, Piece};
 use crate::fill::{self, Mark};
+use crate::hit::{Take, Window};
 use crate::media;
 use crate::model::{Body, Fill, Item, Note, Place, Sticky};
 use crate::outline::{self, Node};
@@ -79,6 +80,20 @@ pub enum Geom {
 pub struct Part {
     pub geom: Geom,
     pub colour: Rgba,
+}
+
+/// A window as drawn while it is dragged: a thin solid ring where it takes what lies inside, a dashed one where it
+/// takes what it touches. `units_per_px` sets the solid ring's width at one screen px.
+pub fn window(w: &Window, units_per_px: f64, colour: Rgba) -> Part {
+    let ring = w.ring();
+    let geom = match w.take() {
+        Take::Touch => Geom::Frame(ring),
+        Take::Inside => {
+            let segs = (0..ring.len()).map(|i| [ring[i], ring[(i + 1) % ring.len()]]).collect();
+            Geom::Lines { segs, width: units_per_px }
+        }
+    };
+    Part { geom, colour }
 }
 
 impl Part {

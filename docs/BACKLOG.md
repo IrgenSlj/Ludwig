@@ -20,6 +20,10 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
   - a commit to main, pushed;
   - for UI stages, a published prototype and screenshots checked against the
     items in that stage.
+- **Every owner message is recorded before work on it starts:** verbatim in
+  `lab/research/owner-notes/verbatim.md`, and each request in it as a row
+  here, with a review stage. A message that arrives mid-turn is recorded
+  first, then the work goes on.
 - **Research comes first** for each new tool family: notes in `lab/research/`,
   decisions in `docs/DECISIONS.md`.
 - **Work stops for the owner** only on:
@@ -56,7 +60,9 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | W1 | One command table and lifecycle: `ops` rows hosted by both programs, spec 12's operator contract with operators, tools and aids, chrome state as a pure module; the pad's catalogue becomes rows plus a binding | O3 O5 O7 |
 | R1 | Review of S2–S5 (owner, 2026-12-12): keys that stay pressed, the Sketch order, one pencil key, one fill key, lighter keys, Esc/Enter for instruments, scaling instruments, measure as a dimension, a drawn eraser, match properties, brush size and opacity on the paper, the group preview on hover, the tool's keys under its group key, keys that rest out of sight; the eraser's own group, a size wheel, the hatch icon | A11 B11–B18 C2 C3 D7 D8 E4 G4 H5–H7 |
 | R2 | Second review (owner, 2026-12-12): a double tap resets a rotation or a size; two instruments of character, the round glasses (a magnifier) and the cocktail glass (a circle rim), fixed in size | D9–D11 |
-| R3 | Third review (owner, 2026-12-12): a public test site to try both programs on a tablet; the file key top left; the close key and the PAD command; the pad tracing over Ludwig's views; an agent drawing beside the user | P1–P6 |
+| R3 | Third review (owner, 2026-12-12): a public test site to try both programs on a tablet; the file key top left; the close key and the PAD command; the pad tracing over Ludwig's views; an agent drawing beside the user | P1–P7 |
+| R4 | Fourth review (owner, 2026-12-12): value keys only while their command runs, the colour key for a selection; a wheel that shows the line; smaller instruments; fill by circle and window; rectangular windows that take what they touch or what is inside | A12 C4 C5 D12 H8 |
+| R5 | Fifth review (owner, 2026-12-12): the zoom key back under the layers key; a more detailed cross on the file key; keys that rest and wake in a set order (the file key last to rest and first back, the others back as the pointer nears them), with the times as settings and a calm default | B19 B20 L16 |
 | S6 | Media: colour pencil, marker, chalk, pastel, watercolour, paper tape; media as data; paper grain renderer | E1–E3 |
 | W2 | Underlay core and the pad host: import images and PDFs, place, calibrate by two points, crop, opacity, looks (mono, sepia, sketch); a PDF reader loaded only on import | O1 |
 | W3 | Page core (formats, scale ladder, frames) and print at true scale, shared with produce | O2 O4 |
@@ -112,6 +118,7 @@ traces from the S8 devices.
 | A9 | Select tool (hand): pick lines and shapes, move them, Shift to copy | Tap picks, Shift adds, a drag on empty paper lassoes; a drag moves, Alt drag copies (Shift stays for adding); Delete removes; each move is one edit, undone as a new version (`tool/select.rs`) | S3 | done |
 | A10 | ‹ › buttons step the current scale | Closer and Farther (keys `=` and `-`) step the view through the standard scales, 1:1 to 1:5000, where the sheet is to scale, and through fixed zoom steps where it is not (`pad/zoom.rs`) | S4 | done |
 | A11 | Esc ends the command and the instrument leaves the paper; Enter completes it and the instrument stays; choosing another tool mid-command keeps the instrument; a double tap on a lying instrument removes it | The `ops` lifecycle in the pad session, one rule for every instrument; Esc twice drops a line in progress, then the instrument | R1 | done (W1) |
+| A12 | A window drawn with the pointer is a rectangle; with Shift it is a freehand loop. Dragged to the left it takes everything it touches; dragged to the right, only what lies wholly inside | One rule for every window (select, the window eraser, window fill), read from the drag's direction on the screen; a window that takes what it touches is drawn dashed, one that takes what is inside solid (`hit::Window`) | R4 | done: `hit::Window`, select and the window eraser |
 
 ### B. Group buttons
 | Id | Request | How | Stage | State |
@@ -131,9 +138,11 @@ traces from the S8 devices.
 | B13 | Compass and straight-lines keys sometimes stay pressed | A key is pressed only while its tool is current: derived from the session, never kept in the page | R1 | done (W1) |
 | B14 | A hover of 1 s on a group key shows its column at half size to the right; hovering the column brings it to full size | Hover preview in the rail; the hold (B6) and touch (B9) unchanged | R1 | done: `keys.js` (mouse and pen only; leaving key and column for 0.4 s closes it; a hold or another open column wins) |
 | B15 | While a tool runs, its own keys (white circles) sit right under its group key and the other keys step aside; they come back when the command ends or the group key is pressed | The rail lays out from the session's state: the running tool's controls under its group key | R1 | planned |
-| B16 | Keys rest out of sight when no pointer has come near for some seconds and come back smoothly on approach | Rest after idle, wake by proximity, focus or touch near the rail; no fade under reduced motion | R1 | planned |
+| B16 | Keys rest out of sight when no pointer has come near for some seconds and come back smoothly on approach | Rest after idle, wake by proximity, focus or touch near the rail; no fade under reduced motion | R1 | planned: refined by B20 |
 | B17 | Straight lines key is not needed beside the rule | Removed; Shift draws on the quick rule as before | R1 | done (W1) |
 | B18 | The eraser gets its own group key with its ways of erasing: the whole item (as now), what the cursor circle covers (its radius set like a stroke's size), and a window drawn on the paper that takes everything inside | Group `erase` with three entries on the one erase command; the circle and the window cut strokes and lines at their edge, a cut item splitting into pieces, one edit per gesture | R1 | done: `tool/eraser.rs`, `cut.rs` |
+| B19 | The zoom key (the percentage or the scale) back under the layers key | The foot keys (undo, redo, layers, zoom) stay one block at the foot of the rail's first column; when the window is short the tool and value keys wrap, never the foot | R5 | planned |
+| B20 | Keys rest and wake in a set order, the times adjustable, the default a balanced clean screen: the file key rests last, 10 s after the last input, and is the first back on any input; the other keys come back when the pointer nears their place; a group of keys rests 5 s after the pointer last came near it | One record of chrome timings among the settings (rest after idle, group rest, approach distance), defaults 10 s, 5 s and a key's width; the rail's keys fade by group, the file key on its own; touch, pen and keyboard wake the file key, focus wakes what it lands on; nothing fades under reduced motion. Refines B16 | R5 | planned |
 
 ### C. Context bar
 | Id | Request | How | Stage | State |
@@ -141,6 +150,8 @@ traces from the S8 devices.
 | C1 | Stroke size, stroke style (continuous, dashed, dotted, dash-dot), colour from the limited palette plus RGB entry | Size, dash and colour as data on the stroke (`pen.rs`, `dash.rs`); nine palette colours, the instrument's own colour, any RGB; shown as value keys on the rail (B8), the colour as a two-column grid | S2, S3 | done |
 | C2 | More range and control over stroke size, opacity and texture; drag on the paper to set size and opacity, as in the common photo editors | Size 0.1–40 mm, opacity 5–100 %; Alt+drag on the paper (right larger, down more opaque, one axis at a time), `[` `]` and Shift+`[` `]` step; one style change per drag, Esc restores; texture is the paper relief, a key on the rail (lab `brush-controls`) | R1, S6.4 | planned (texture with S6.4) |
 | C3 | Every size on a sliding wheel instead of three size keys, which limit too much | The size value key turns a wheel: hold and slide, drag along it, scroll or arrow keys, through quarter-octave stops from 1/8 to 16 times the tool's own size; the stored size is a number, the three old sizes read as theirs; the key reads mm on the paper | R1 | done: `pen::Size`, `apps/pad/wheel.js` |
+| C4 | The size wheel shows the line getting thinner or thicker; otherwise drop it and keep only the changing dot by the key | The wheel's drum is a wedge at the widths of its stops, so turning it shows the line grow or thin; beside it a sample of the line at its width, dash and colour | R4 | planned |
+| C5 | A value key shows only while a command that reads it runs: the hatch pattern with the fill, the line and the colour with the tools that draw; the colour also while items are selected, to change theirs | A tool runs until Esc with nothing in progress, a tap on its pressed key, or another tool; then the pad rests in select and the rail shows no value keys. A selection brings the colour key; a pick recolours the selection as one edit | R4 | planned |
 
 ### D. Instruments
 | Id | Request | How | Stage | State |
@@ -156,6 +167,7 @@ traces from the S8 devices.
 | D9 | A double tap or click on a tool's rotation handle brings it back to its default | A double tap on an instrument's grip turns it back level about its pivot (`Desk::level`); a double tap on the size wheel brings the default size back (`chrome.wheel.default`); a double tap on the body still takes the instrument away | R2 | done |
 | D10 | Round glasses after a famous architect's, as real as the other instruments: they magnify the sketch below and their outline can be drawn | A desk instrument of fixed size: two round lenses that enlarge what lies under them, rims whose edges hold a stroke; not scalable | R2 | planned |
 | D11 | A cocktail glass seen from above with an olive on a pick, after a famous architect's favourite drink, with a simple liquid effect; its rim draws circles | A desk instrument of fixed size: a round glass whose rim holds a stroke to a circle, the liquid shown with a slow light; not scalable | R2 | planned |
+| D12 | The rule a bit smaller, and some of the other instruments | The next standard size down for the rule and the larger instruments, still true size through the calibration | R4 | planned |
 
 ### E. Media
 | Id | Request | How | Stage | State |
@@ -196,6 +208,7 @@ traces from the S8 devices.
 | H5 | Three fill keys are unclear | One fill key; the pattern (lines, solid, dots, the catalogue's hatches) is a value, like the pencil's colour | R1 | done |
 | H6 | Match properties | A tool: a tap on an item takes its style, then taps on others give it to them, one edit each | R1 | planned |
 | H7 | The hatch icon reads as a shaper: draw it as 45° parallel lines inside a thin dashed outline | Icon redrawn in `tools/icons/pad.py` | R1 | done |
+| H8 | Fill ways like the eraser's: fill whatever the circle touches, and fill by drawing a window | Circle fill and window fill on the one fill command; every closed region the circle sweeps over, or the window takes (A12), is filled with its holes kept, one edit per gesture | R4 | planned |
 
 ### I. Diagrams and annotation
 | Id | Request | How | Stage | State |
@@ -234,6 +247,7 @@ traces from the S8 devices.
 | L13 | Design stages (feasibility, concept, …) are presets that set Ludwig up for each stage; the user changes them or makes new ones; the choice is not on the main screen, since a project stays in a stage for months | Decision "A design stage is a preset of the project": data naming `ops` command ids, precision, styles, rendition, checks; chosen in project settings or at a gate | shell | decided |
 | L14 | Transfer the Pad's exact key style and colour grouping to Ludwig's design board, one design across both programs | Canvas board "Main window, draft 4: the Pad's keys": the Pad's key CSS read from its page, Ludwig's seven groups on the rail, three washes only Ludwig uses; decision "One key and one wash per group, in both programs" | D5 | done on the canvas; Ludwig's client follows with its rail |
 | L15 | Clear the Ludwig design canvas of old design elements; keep only the latest drafts, concise | Superseded boards leave the canvas (their versions stay in its history); boards showing the variations of a decided part stay (owner, 2026-12-12: "keep variations of decided parts"); one board per subject | D5 | planned |
+| L16 | The file key shows the cross mark with more detail than the angles alone | A key form of the mark from `tools/icons/mark.py`: the angles with the cladding outline, drawn heavier so it holds at key size, in red; compared at key size against the angles with the Ts and the full section | R5 | planned |
 
 ### M. Materials
 | Id | Request | How | Stage | State |
@@ -269,3 +283,4 @@ traces from the S8 devices.
 | P4 | With Ludwig, the pad traces over the current view, with a key to reach any of Ludwig's sheets, plots and views | The pad's sheet takes the view's frame (O2); a key lists Ludwig's views to trace over | R3 | planned |
 | P5 | A round key top left with the cross mark and no name is the file key: save, import, export; Settings (gear) inside it opens the settings; the book key at the foot goes | The file key heads the rail with the mark's red angles (from `tools/icons/mark.py`); its panel saves, opens, copies, pastes and exports an image, and its Settings row opens the settings (the pen latch, the screen size). The book key is gone. Import joins with W2 | R3 | done |
 | P6 | MCP and agent integration of high quality for the pad, so the model and the user draw at the same time; Ludwig after | The agent is a second writer through the same command table; items already merge by version (research first) | R3 | planned |
+| P7 | Rewrite the main README | What Ludwig is, how to try it, where it stands, how to build it (65862bf) | R3 | done |

@@ -6,7 +6,7 @@
 //!   (stocks and formats), [`scale`] (drawing scales, the scale bar, lengths), [`json`] (the text form every
 //!   type reads and writes).
 //! - Model: [`model`] (book, sheets, items, merge state), [`order`] (order keys), [`format`] (`ludwig.sketch/1`).
-//! - Derive: [`outline`] (centrelines and ink outlines), [`fill`] (hatches), [`hit`] (eraser and lasso tests),
+//! - Derive: [`outline`] (centrelines and ink outlines), [`fill`] (hatches), [`hit`] (eraser tests, windows and loops),
 //!   [`dash`] (broken lines), [`paint`] (what a painter draws, with colours), [`ground`] (each sheet's paper),
 //!   [`grain`] (the paper's surface), [`cache`] (all of it per item state).
 //! - Change: [`edit`], the only way to change a book; undo and redo are new edits; [`edit::merge`] joins copies.

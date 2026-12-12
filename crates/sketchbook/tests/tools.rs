@@ -199,7 +199,7 @@ fn spans(r: &Rig) -> Vec<(f64, f64)> {
 }
 
 #[test]
-fn the_window_eraser_takes_what_it_frames_and_cuts_at_its_edge() {
+fn the_window_eraser_takes_whole_items_by_the_way_it_was_dragged() {
     let mut r = Rig::new();
     r.drag((100.0, 300.0), (500.0, 300.0));
     r.cmd(r#"{"do":"pick","tool":"line"}"#);
@@ -210,13 +210,11 @@ fn the_window_eraser_takes_what_it_frames_and_cuts_at_its_edge() {
     r.cmd(r#"{"do":"pick","tool":"circle_eraser"}"#);
     r.cmd(r#"{"do":"pick","tool":"window_eraser"}"#);
     r.drag((250.0, 250.0), (350.0, 450.0));
-    let after = spans(&r);
-    assert_eq!(after.len(), 2, "the stroke in two pieces, the square inside the window gone: {after:?}");
-    let gap_px = (after[1].0 - after[0].1) * r.pad.chrome().px_per_unit;
-    assert!((gap_px - 100.0).abs() < 1e-6, "cut at the window's edges: {gap_px}");
-    assert!(live(&r).iter().all(|i| i.pen().medium == ludwig_sketchbook::pen::Medium::Pencil));
+    assert_eq!(spans(&r), before[..1], "dragged right: the square inside goes, the stroke across stays whole");
     r.cmd(r#"{"do":"undo"}"#);
     assert_eq!(spans(&r), before, "one gesture, one undo step");
+    r.drag((350.0, 250.0), (250.0, 450.0));
+    assert!(live(&r).is_empty(), "dragged left: whatever it touches goes");
 }
 
 #[test]

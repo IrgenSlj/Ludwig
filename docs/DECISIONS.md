@@ -245,7 +245,7 @@ criteria live here; machine-specific measurements stay in the ignored
 - **Rejected:** a slider with free values (no stops to come back to); a size in absolute mm (a marker and a pen
   would lose their own widths); labels for every stop (only the current one is read).
 
-### The eraser has three ways and cuts at their edge; entries differ in kind, not value (B18, E4, H5, 2026-12-12)
+### The eraser has three ways, the circle cuts at its edge; entries differ in kind, not value (B18, E4, H5, 2026-12-12)
 
 - **Status:** accepted (owner, 2026-12-12). Built in `tool/eraser.rs` and `cut.rs`.
 - **Decision:** the Pad's erase group holds three entries on the one `eraser` command, as `Erase::{Item, Circle,
@@ -253,10 +253,11 @@ criteria live here; machine-specific measurements stay in the ignored
   - item takes each item the pointer touches, whole;
   - circle takes what a circle swept along the pointer covers. Its radius is a style value (`Style.radius`), set
     as a nib's size is (C3), on a 24 px circle;
-  - window takes what a rectangle dragged on the paper frames. It does not latch: a window is always dragged.
-  - The circle and the window cut strokes and lines at their edge. Each piece becomes a new item with the
-    original's pen and place, and a piece shorter than 1.5 px is dropped. Fills and notes are never cut: they go
-    only when the region holds them whole. One gesture is one edit set, so one undo restores it.
+  - window takes the items a rectangle dragged on the paper takes, whole, by the window rule below (A12). It
+    does not latch: a window is always dragged.
+  - The circle cuts strokes and lines at its edge. Each piece becomes a new item with the original's pen and
+    place, and a piece shorter than 1.5 px is dropped. Fills and notes are never cut: they go only when the
+    circle holds them whole. One gesture is one edit set, so one undo restores it.
   - `cut` finds a segment's inside span from its deepest point in the convex region (golden section), then
     bisects to the edges. Inside is strict, so a touch or a tangent cuts nothing.
 - **Catalogue rule:** an entry with an id of its own is a variant of its command, differing from the plain entry
@@ -270,6 +271,27 @@ criteria live here; machine-specific measurements stay in the ignored
 - **Rejected:** cutting at an item's bounds (a circle would take whole long strokes); erasing by a mask (it never
   leaves the file, and its pieces could not be selected); the eraser as a medium in the draw group (it draws
   nothing).
+
+### A window takes by the way it was dragged (A12, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12: windows are rectangular, Shift draws the freehand loop, dragged left
+  takes what it touches, dragged right only what lies within). Built in `hit::Window`, `tool/select.rs` and
+  `tool/eraser.rs`; window fill follows with H8.
+- **Decision:** every window drawn with the pointer is a rectangle from the press to the pointer. Dragged to the
+  right it takes what lies wholly inside; dragged to the left, whatever lies inside or crosses its edge. One
+  type, `hit::Window`, holds the rule for every tool that takes by window: select, the window eraser, window
+  fill. The direction is read on the sheet's x, which is the screen's while the pad's view does not turn.
+  - While dragged, a window that takes what it touches is drawn dashed, one that takes what is inside solid, so
+    the rule shows before the release.
+  - In select, a plain window replaces the selection; Shift draws a freehand loop that takes what it touches and
+    adds it. A window smaller than the tap slop is a tap.
+  - The window eraser takes whole items by the same rule and no longer cuts at the window's edge. Cutting stays
+    with the circle, which is the eraser that follows a path.
+- **Why:** the convention most drafters know from desktop drawing programs, and one rule across tools: a window
+  never means one thing in select and another in erase.
+- **Rejected:** a freehand loop by default (the owner found it strange for a drafting tool); a window that cuts
+  at its edge (it disagrees with select's window over the same drag; a cut along a straight edge is a trim,
+  a separate tool if it is wanted).
 
 ### A symbol is drawn once and rendered hand or plain (L11, 2026-12-12)
 

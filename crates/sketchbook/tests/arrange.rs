@@ -69,13 +69,26 @@ fn alt_drag_moves_copies_and_leaves_the_originals() {
 }
 
 #[test]
-fn a_lasso_on_empty_paper_picks_what_it_touches() {
+fn a_window_dragged_right_takes_what_is_inside_and_left_what_it_touches() {
     let mut r = two_crossing_strokes();
+    r.drag((90.0, 150.0), (310.0, 250.0));
+    assert_eq!(r.pad.chrome().status.selected, 1, "only the horizontal stroke lies wholly inside");
+    r.drag((250.0, 150.0), (150.0, 250.0));
+    assert_eq!(r.pad.chrome().status.selected, 2, "dragged left it takes both, in place of the selection");
+    r.drag((350.0, 150.0), (400.0, 250.0));
+    assert_eq!(r.pad.chrome().status.selected, 0, "an empty window clears the selection");
+}
+
+#[test]
+fn a_shift_loop_on_empty_paper_adds_what_it_touches() {
+    let mut r = two_crossing_strokes();
+    r.mods = Mods { shift: true, ..Mods::default() };
     r.down(80.0, 150.0);
     for (x, y) in [(150.0, 150.0), (150.0, 250.0), (80.0, 250.0), (80.0, 160.0)] {
         r.mv(x, y);
     }
     r.up(80.0, 160.0);
+    r.mods = Mods::default();
     assert_eq!(r.pad.chrome().status.selected, 1, "the loop crosses the horizontal stroke only");
     r.cmd(r#"{"do":"delete"}"#);
     assert_eq!(live(&r).len(), 1);

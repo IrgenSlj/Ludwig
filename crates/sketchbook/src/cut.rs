@@ -41,11 +41,11 @@ impl Convex for Capsule {
     }
 }
 
-/// A window with sides along the sheet's axes.
+/// A box with sides along the sheet's axes.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Window(pub Bounds);
+pub struct Rect(pub Bounds);
 
-impl Convex for Window {
+impl Convex for Rect {
     fn depth(&self, p: Point2) -> f64 {
         let Bounds { min, max } = self.0;
         (min.x - p.x).max(p.x - max.x).max(min.y - p.y).max(p.y - max.y)
@@ -211,8 +211,8 @@ pub fn holds(region: &dyn Convex, b: &Bounds) -> bool {
 mod tests {
     use super::*;
 
-    fn win(x0: f64, y0: f64, x1: f64, y1: f64) -> Window {
-        Window(Bounds { min: Point2::new(x0, y0), max: Point2::new(x1, y1) })
+    fn win(x0: f64, y0: f64, x1: f64, y1: f64) -> Rect {
+        Rect(Bounds { min: Point2::new(x0, y0), max: Point2::new(x1, y1) })
     }
 
     #[test]

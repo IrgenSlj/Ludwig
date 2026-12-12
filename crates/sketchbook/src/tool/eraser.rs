@@ -1,20 +1,21 @@
 //! The eraser, in three ways: whole items the pointer's path touches, what a circle swept along the path covers,
-//! or everything inside a window drawn on the paper. One gesture is one undo step.
+//! or the items a window drawn on the paper takes (dragged right, what lies inside; dragged left, what it touches:
+//! [`Window`]). One gesture is one undo step.
 //!
 //! What a gesture takes is hidden from the draft at once and committed together when the contact ends, so a slip
-//! can still be undone in one step. The circle and the window cut strokes and lines at their edge ([`crate::cut`]):
-//! a cut item is deleted and what is left of it added as new items with its pen and placement, painted on top.
-//! Fills and notes go whole, when the item eraser touches them or the circle or window holds them. A latched eraser
-//! erases while it hovers, until the press that lifts it.
+//! can still be undone in one step. The circle cuts strokes and lines at its edge ([`crate::cut`]): a cut item is
+//! deleted and what is left of it added as new items with its pen and placement, painted on top. Fills and notes
+//! go whole, when the item eraser touches them or the circle holds them. A latched eraser erases while it hovers,
+//! until the press that lifts it.
 
 use super::{Cx, Draft, Event, Outcome, Tool};
 use crate::Point2;
 use crate::cache::Derived;
-use crate::cut::{self, Capsule, Convex, Left, Window};
+use crate::cut::{self, Capsule, Convex, Left};
 use crate::edit::Edit;
-use crate::hit::Bounds;
+use crate::hit::{Bounds, Window};
 use crate::model::{Body, Item, ItemId};
-use crate::paint::{Geom, Part, Rgba};
+use crate::paint::{self, Geom, Part, Rgba};
 use ludwig_math::angle;
 
 /// How far past an item's ink the item eraser reaches, screen px.
@@ -34,7 +35,7 @@ pub enum Erase {
     Item,
     /// What the circle covers along the path.
     Circle,
-    /// Everything inside a window.
+    /// The items a window takes.
     Window,
 }
 
@@ -85,7 +86,7 @@ impl Eraser {
         }
     }
 
-    /// The circle and the window: cuts what the region reaches, the pieces of items already cut included.
+    /// The circle: cuts what the region reaches, the pieces of items already cut included.
     fn cut(&mut self, region: &dyn Convex, cx: &mut Cx) {
         let Some(sheet) = cx.book.sheet(cx.sheet) else { return };
         let crumb = CRUMB_PX * cx.units_per_px;
@@ -126,15 +127,16 @@ impl Eraser {
             Erase::Circle => self.cut(&Capsule { a, b, r: Self::radius(cx) }, cx),
             Erase::Window => {
                 self.taken.clear();
-                if let Some(w) = self.window() {
-                    self.cut(&w, cx);
+                if let (Some(w), Some(sheet)) = (self.window(), cx.book.sheet(cx.sheet)) {
+                    self.taken =
+                        w.items(sheet).into_iter().map(|i| Taken { item: i.clone(), left: Vec::new() }).collect();
                 }
             }
         }
     }
 
     fn window(&self) -> Option<Window> {
-        Some(Window(Bounds::of([self.from?, self.last?])?))
+        Some(Window { from: self.from?, to: self.last? })
     }
 
     fn draft(&self, cx: &Cx) -> Draft {
@@ -156,9 +158,7 @@ impl Eraser {
                     parts.push(ring(angle::circle(1).into_iter().map(|d| c + d * r).collect()));
                 }
             }
-            (Erase::Window, Some(Window(b))) => {
-                parts.push(ring(vec![b.min, Point2::new(b.max.x, b.min.y), b.max, Point2::new(b.min.x, b.max.y)]));
-            }
+            (Erase::Window, Some(w)) => parts.push(paint::window(&w, cx.units_per_px, GUIDE)),
             _ => {}
         }
         let hidden = self.taken.iter().map(|t| ItemId(t.item.meta.id.clone())).collect();
