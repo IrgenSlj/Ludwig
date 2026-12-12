@@ -143,7 +143,8 @@ criteria live here; machine-specific measurements stay in the ignored
   - A web framework or a wasm binding generator: new dependencies, for a few
     dozen functions.
   - Painting to a pixel buffer in wasm: it copies every frame and is larger.
-    Canvas paths with a cached `Path2D` per item are faster for vector ink.
+    Canvas paths with a cached `Path2D` per item are faster for vector ink
+    (until S6: "Ludwig Pad paints the sheets with WebGL2").
 - **Would reverse:** the input-to-ink budget missed because of the call
   boundary, or the module over 512 KB raw / 160 KB gzip without a way to
   split it.
@@ -238,6 +239,45 @@ criteria live here; machine-specific measurements stay in the ignored
   without bringing ink into an earlier frame.
 - **Would reverse:** recorded traces showing jitter at slow speed that the
   fixed time constants keep.
+
+### Ludwig Pad paints the sheets with WebGL2 (2026-12-12)
+
+- **Decision:** S6 moves the sheets (desk, papers, marks, tape, the live
+  stroke) from canvas paths to one WebGL2 canvas. A 2D canvas stacked above it
+  in the page keeps the instruments, selection frames and the caret. The
+  crate sends strokes as strips (centreline nodes with radius, pressure and
+  speed) beside the outlines it keeps for hits and export. Each medium is a
+  fragment shader. Grain comes from the paper's height field in sheet mm, so
+  ink skips the same pits the paper shows and crossing hatches share them.
+  A stroke covers a pixel once: its full-coverage core writes depth (later
+  strokes nearer) and its anti-aliased rim is depth-tested without writing.
+  Strokes multiply, so the picture does not depend on draw or merge order.
+  Fills use stencil-then-cover (even-odd for rings); note text is drawn by
+  the browser into a texture and laid in its sheet's order.
+- **Why:** a lab probe panned 10 000 strokes on the reference laptop (120 Hz
+  screen, under heavy unrelated load). With the whole book on screen, the
+  `Path2D` painter took 25–42 ms a frame (8.6–17 ms on the main thread). The
+  strip renderer with grain held 8.4 ms in every run (0.1 ms on the main
+  thread). Paths also cannot vary grain with pressure along a stroke:
+  pressure-banded patterns band, and per-pixel shading is the medium's look.
+  The once-per-stroke passes removed the darkening where a translucent loop
+  crosses itself and the seam where a strip folds, at no measurable cost.
+- **Rejected:**
+  - Grain as canvas patterns, one per pressure band: it bands and it splits
+    strokes.
+  - Flattening each stroke in its own target before multiplying: a pass per
+    stroke.
+  - Drawing GL layers into the 2D canvas: the copies cost more than they
+    save (frame p50 up to 25 ms).
+  - Raster tiles cached in canvas: they fix panning but not the look, and
+    every zoom step re-rasters.
+  - WebGPU first: this load does not need it. The shaders are kept portable.
+- **Before it ships:** a compact layout (the probe used 36 B a vertex,
+  66 MB for the book); vertex data written by the wasm per item version into
+  a per-sheet arena; rebuild from a scene reset on context loss; the 60 fps
+  pan check on the S8 devices.
+- **Would reverse:** WebGL2 missing or unstable on a device the pad must
+  support, or the pan check failing there.
 
 ### Interaction: grouped tools show the last used; taps are a recognizer (2026-12-12)
 

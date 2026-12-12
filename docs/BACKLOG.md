@@ -56,8 +56,28 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 | S7 | Diagrams and annotation: bound and elbow arrows, labels, architectural arrow ends, leader with note, revision cloud, level/section/north marks, dimension tool, sketch packs | G3 I1 I2 K1 |
 | S8 | Device pass and polish on every input device; prototype 5 final; the source copied to the lab | A7 J3 |
 
-The size pass ran before S6 (after S5 the module was at its 640/200 KB budget) and is done: 446 / 158 KB.
 | D1–D4 | Design canvas draft 3: mark options, command icons, main view options, screen tone board | L1–L7 |
+
+The size pass ran before S6 (after S5 the module was at its 640/200 KB
+budget) and is done: 446 / 158 KB.
+
+### S6 in steps
+
+Research: `lab/research/sketch-media` (proposal and the renderer probe).
+Decisions: "Strokes are shaped in time, not in samples" and "Ludwig Pad
+paints the sheets with WebGL2".
+
+| Step | Content | Where | State |
+|---|---|---|---|
+| S6.1 | Smoothing, simulated pressure, speed and tapers in time, not samples | `outline.rs` | done (f7c1067) |
+| S6.2 | Media as data: the Draw group's media, each with curves for width, opacity and grain depth by pressure and speed; colour kept apart from the medium; old books migrate (blue pen → pen in blue, ochre and red pencil → colour pencil) | crate: `pen.rs`, a media catalogue, format | next |
+| S6.3 | Paper height field: integer hash and value noise in sheet mm, three octaves, per stock, seeded by the sheet; bits pinned native and wasm | crate: a `grain` module | planned |
+| S6.4 | WebGL2 sheets: strips from the scene, a shader per medium, once-per-stroke passes, stencil fills, text textures, paper from the S6.3 field, instruments on a 2D overlay; compact vertex layout; context loss rebuilds | `sketchbook-web`, `apps/pad/` | planned |
+| S6.5 | Swatch bench: each medium over pressure × speed at three zooms, hatch and crossing rows; the recorder for `ludwig.input-trace/1`; merge order does not change the pixels | `bench/`, browser check | planned |
+| S6.6 | Paper tape item (E3) | crate and client | planned |
+
+The speed term of the smoothing (1€ β) and pen prediction wait for recorded
+traces from the S8 devices.
 
 ## Ledger
 
@@ -108,7 +128,7 @@ The size pass ran before S6 (after S5 the module was at its 640/200 KB budget) a
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
 | E1 | Pencil, pen, ink pen, brush, eraser; add chalk, pastel, watercolour (plus colour pencil, marker) | Media as data curves (width, opacity, grain by pressure and speed) | S6 | partly built in prototypes |
-| E2 | Media must be controlled and satisfying to use | Rust centreline, a shader per medium, grain anchored to the paper (lab `sketch-media`) | S6 | researched |
+| E2 | Media must be controlled and satisfying to use | Rust centreline shaped in time (S6.1), a shader per medium, grain anchored to the paper (lab `sketch-media`, renderer probe) | S6 | S6.1 done; renderer decided |
 | E3 | Paper tape tool, for realism | Tape strip item, torn ends, holds a sheet corner | S6 | planned |
 
 ### F. Paper, layers, notes
