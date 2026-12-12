@@ -164,6 +164,25 @@ criteria live here; machine-specific measurements stay in the ignored
 - **Rejected:** draft 3's square toolbar buttons, ink-filled when on (two looks for one family of programs);
   building sharing solid's lilac (both `Tone::Make`, but a stage preset may show both keys at once).
 
+### The file key heads the rail; a host gives the pad its close key (P5, P2, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12: the mark top left as the "master file button", settings inside it, an
+  X at the very bottom only when the pad is not standalone). Built in `apps/pad/file.js`, `settings.js` and
+  `host.js`.
+- **Decision:**
+  - The rail's first key is the file key: the mark's red angles alone, no name, no ground (DECISIONS "The mark").
+    It opens one panel: save, open, export an image, copy, paste, and a Settings row. Settings opens its own panel
+    (the pen latch, the screen size). The book key at the foot is gone, so the rail reads file, tools, values,
+    history, sheets, zoom.
+  - The pad is standalone unless the page that opens it names a host: `?host=<name>`. Only then is there a close
+    key, fixed at the very bottom under the rail. In a frame it posts `{ludwig: 'pad', event: 'close'}` to the
+    parent, which removes the frame; opened as a page it goes back, or closes the window.
+  - Ludwig's way in is the row `pad` (alias PAD), Ludwig only.
+- **Why:** an explicit opt-in, because the pad also runs framed where nothing can take it away (a preview, an
+  embed); a guess from `window.parent` would show an X that does nothing.
+- **Rejected:** detecting the host from the frame alone (above); the close key inside the rail's flow (it wraps
+  away from the bottom on a short screen).
+
 ### A public test site, rebuilt from main (P1, 2026-12-12)
 
 - **Status:** accepted (owner, 2026-12-12: "public test mode ... so I can test it in my tablet even if it is not

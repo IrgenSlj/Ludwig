@@ -18,7 +18,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 #pad{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
 button{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-/* The rail: tools, then what the tool draws with, then history, sheets, the book and the zoom at the foot. */
+/* The rail: the file key, the tools, what the tool draws with, then history, sheets and the zoom at the foot, and
+   the close key under them when a host opened the pad. */
 #rail{position:fixed;left:12px;top:12px;bottom:12px;display:flex;flex-flow:column wrap;align-content:flex-start;align-items:center;gap:var(--gap) 12px;z-index:2;pointer-events:none}
 #rail>*,#rail>*>*{pointer-events:auto}
 #tools,#values{display:contents}
@@ -89,7 +90,7 @@ button{font:inherit;color:inherit}
 #column.peek{transform:scale(.5)}
 @media (prefers-reduced-motion:reduce){#column{transition:none}}
 #column.grid.on{display:grid;grid-template-columns:repeat(2,var(--s))}
-/* Panels: the layers, the book and the screen size. */
+/* Panels: the file, the settings, the layers and the screen size. */
 .panel{position:fixed;display:none;flex-direction:column;gap:8px;padding:10px;font-size:13px;z-index:5;
   background:var(--grain) 0 0/96px 96px,#F7F6F2F2;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
   border:1px solid var(--rule);border-radius:14px;box-shadow:0 14px 30px -16px rgba(30,32,38,.5)}
@@ -103,7 +104,13 @@ button{font:inherit;color:inherit}
 .panel .label{color:var(--muted);font-size:12px}
 .panel textarea{font:12px ui-monospace,monospace;resize:vertical;padding:6px;border:1px solid var(--rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--ink);-webkit-user-select:text;user-select:text}
 .panel .note{margin:0;font-size:12px;color:var(--muted)}
-#book{width:330px}
+#file{width:330px}
+#settings{width:260px}
+.panel hr{width:100%;margin:2px 0;border:0;border-top:1px solid var(--rule)}
+.key.mark svg{width:64%;height:64%}
+/* The close key a host gives the pad: the very bottom, in the rail's first column; the rail ends above it. */
+#close{position:fixed;left:calc(12px + (var(--k) - var(--s))/2);bottom:12px;z-index:2}
+body.hosted #rail{bottom:calc(12px + var(--s) + var(--gap))}
 #layers{width:316px}
 #layers .list{display:flex;flex-direction:column;gap:2px;max-height:72vh;overflow:auto}
 .panel select{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--ink)}
@@ -163,9 +170,12 @@ body:has(#column.on) #bar{visibility:hidden}
 <div id="layers" class="panel" role="dialog" aria-label="Layers"></div>
 <div id="calibrate" class="panel" role="dialog" aria-label="Screen size"></div>
 <div id="bar" role="img"></div>
-<div id="book" class="panel" role="dialog" aria-label="Sketch book"></div>
+<div id="file" class="panel" role="dialog" aria-label="File"></div>
+<div id="settings" class="panel" role="dialog" aria-label="Settings"></div>
 <div id="hint" role="status"></div>
 <div id="toast" role="alert"></div>
+<!-- File key: the column mark small and alone, the angles in red (DECISIONS "The mark"). -->
+<template id="mark"><svg aria-hidden='true' xmlns='http://www.w3.org/2000/svg' viewBox='-121 -121 242 242'><g fill='#C4401F'><path d='M4.5,-4.5 L89.5,-4.5 L89.5,-12.5 A4,4 0 0 0 85.5,-16.5 L28.5,-16.5 A12,12 0 0 1 16.5,-28.5 L16.5,-85.5 A4,4 0 0 0 12.5,-89.5 L4.5,-89.5 Z'/><path d='M4.5,4.5 L4.5,89.5 L12.5,89.5 A4,4 0 0 0 16.5,85.5 L16.5,28.5 A12,12 0 0 1 28.5,16.5 L85.5,16.5 A4,4 0 0 0 89.5,12.5 L89.5,4.5 Z'/><path d='M-4.5,4.5 L-89.5,4.5 L-89.5,12.5 A4,4 0 0 0 -85.5,16.5 L-28.5,16.5 A12,12 0 0 1 -16.5,28.5 L-16.5,85.5 A4,4 0 0 0 -12.5,89.5 L-4.5,89.5 Z'/><path d='M-4.5,-4.5 L-4.5,-89.5 L-12.5,-89.5 A4,4 0 0 0 -16.5,-85.5 L-16.5,-28.5 A12,12 0 0 1 -28.5,-16.5 L-85.5,-16.5 A4,4 0 0 0 -89.5,-12.5 L-89.5,-4.5 Z'/></g></svg></template>
 <script type="module" src="app.js"></script>
 </body>
 </html>

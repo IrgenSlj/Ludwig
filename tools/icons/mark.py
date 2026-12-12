@@ -10,8 +10,8 @@ Colour (DECISIONS "The mark: never black"): red by default, blue sometimes, whit
 Large and alone the cross has no ground; beside the name it is the badge, first; after the name it is small, the
 angles alone in red or a red badge with the angles in white. The tab icon is that small badge.
 
-With no option the tab icon in apps/pad/index.html and apps/web/index.html is rewritten; --check exits 1 if
-either differs from it. --svg writes one form for review."""
+With no option the tab icon in apps/pad/index.html and apps/web/index.html, and the pad's file key mark, are
+rewritten; --check exits 1 if any differs. --svg writes one form for review."""
 import os
 import re
 import sys
@@ -97,7 +97,16 @@ def tab_icon():
             f'<link rel="icon" href="data:image/svg+xml,{uri}">')
 
 
+def key_mark():
+    """The file key's face in the pad: the mark small and alone, the angles in red with no ground."""
+    return ('<!-- File key: the column mark small and alone, the angles in red (DECISIONS "The mark"). -->\n'
+            f'<template id="mark">{svg("l", RED).replace("<svg ", "<svg aria-hidden=\'true\' ")}</template>')
+
+
 ICON = re.compile(r'<!-- Tab icon:[^\n]*-->\n<link rel="icon" href="data:image/svg\+xml,[^"]*">')
+KEY = re.compile(r'<!-- File key:[^\n]*-->\n<template id="mark">.*?</template>')
+# Each managed snippet, and the pages that carry it.
+SNIPPETS = [(ICON, tab_icon, PAGES), (KEY, key_mark, PAGES[:1])]
 
 
 def main():
@@ -108,22 +117,24 @@ def main():
         with open(out, "w") as f:
             f.write(svg(form, ink, ground))
         return 0
-    want, stale = tab_icon(), []
-    for page in PAGES:
-        with open(page) as f:
-            text = f.read()
-        found = ICON.findall(text)
-        if len(found) != 1:
-            sys.exit(f"{page}: expected one tab icon, found {len(found)}")
-        if found[0] != want:
-            stale.append(page)
-            if "--check" not in sys.argv:
-                with open(page, "w") as f:
-                    f.write(text.replace(found[0], want))
+    stale = []
+    for pattern, make, pages in SNIPPETS:
+        want = make()
+        for page in pages:
+            with open(page) as f:
+                text = f.read()
+            found = pattern.findall(text)
+            if len(found) != 1:
+                sys.exit(f"{page}: expected one {pattern.pattern[5:14]!r} snippet, found {len(found)}")
+            if found[0] != want:
+                stale.append(page)
+                if "--check" not in sys.argv:
+                    with open(page, "w") as f:
+                        f.write(text.replace(found[0], want))
     if stale and "--check" in sys.argv:
-        print("tab icon out of date (run python3 -I tools/icons/mark.py):", *stale, sep="\n  ")
+        print("mark out of date (run python3 -I tools/icons/mark.py):", *stale, sep="\n  ")
         return 1
-    print("tab icons", "checked" if "--check" in sys.argv else "written", *PAGES, sep="\n  ")
+    print("marks", "checked" if "--check" in sys.argv else "written", *PAGES, sep="\n  ")
     return 0
 
 

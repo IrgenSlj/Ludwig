@@ -69,7 +69,7 @@ async function main() {
   window.addEventListener('pagehide', store);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && store());
 
-  const chrome = new Chrome(document, send, pad);
+  const chrome = new Chrome(document, send, pad, canvas);
 
   // The pad says what to keep for next time; it is written when it changes.
   let kept = stored(PREFS) || '';
@@ -134,7 +134,7 @@ async function main() {
 
   attach(canvas, pad, fx);
   // Keys come from the command table (`chrome.keys`); the page runs only the commands that need its files.
-  const local = { save: () => chrome.book.download(), open: () => chrome.book.pick() };
+  const local = { save: () => chrome.file.download(), open: () => chrome.file.pick() };
   window.addEventListener('keydown', (e) => {
     if (e.target.closest('input, textarea')) return;
     const onSheet = !e.target.closest('button, label, select');

@@ -67,7 +67,7 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 - **transform:** move, copy, rotate, scale, align. The pad moves by selection.
 - **site and building:** site, setback, envelope, floors, grid, level.
 - **analysis:** area, section, check, compare.
-- **project:** option.
+- **project:** option, pad (PAD: opens Ludwig Pad over the current view to trace on it; its close key comes back).
 
 **Pad only:**
 - free line (freehand);

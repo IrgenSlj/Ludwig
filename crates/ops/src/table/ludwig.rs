@@ -66,6 +66,8 @@ pub static SECTION: C = C::new("section", "Section", F::Check, T::Look, L::Tool)
 pub static CHECK: C = look("check", "Check", L::Instant, "CHK");
 pub static COMPARE: C = look("compare", "Compare", L::Operator, "CMP");
 pub static OPTION: C = C::new("option", "Option", F::Document, T::File, L::Instant).alias("OPT").ludwig(Planned);
+/// Opens Ludwig Pad over the current view, to trace on it (P3, P4).
+pub static PAD: C = C::new("pad", "Sketch pad", F::Document, T::File, L::Instant).alias("PAD").ludwig(Planned);
 
 pub static ROWS: &[&C] = &[
     &ORBIT,
@@ -105,4 +107,5 @@ pub static ROWS: &[&C] = &[
     &CHECK,
     &COMPARE,
     &OPTION,
+    &PAD,
 ];

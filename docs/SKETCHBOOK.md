@@ -57,8 +57,8 @@ Outside the crate:
     kind and drawn through its pose; acrylic tinted with a lit bevel and a
     shadow that falls only outside the body, metal shaded across, engraving
     in the ink the scope gives.
-  - `chrome.js` builds one rail of round keys on the left and renders the
-    chrome state into it. There is no top or bottom bar. It delegates to:
+  - `chrome.js` builds one rail of round keys on the left, headed by the file
+    key (the mark), and renders the chrome state into it. There is no top or bottom bar. It delegates to:
     - `keys.js`: the round key, its tap and hold binding, and the column of
       smaller keys a key opens beside the rail (a 350 ms hold, or a tap on a
       value key). Still holding, a drag walks the column one key per 28 px,
@@ -75,7 +75,12 @@ Outside the crate:
     - `layers.js`: the sheets, top first: rename, hide, lock, reorder,
       remove, veil; the active sheet's paper, size, edge and scale.
     - `calibrate.js`: screen calibration against a card held to the glass.
-    - `book.js`: save, copy, open and paste the book; the pen latch.
+    - `file.js`: the file key's panel: save, open, export an image, copy and
+      paste the book, and the way to the settings.
+    - `settings.js`: the pen latch and the way to the screen size.
+    - `host.js`: the program that opened the pad (`?host=<name>`), and the
+      close that hands back to it: a message to the parent frame
+      (`{ludwig: 'pad', event: 'close'}`), or back in history.
     - `writer.js`: the field a note is typed in, placed from the view; it
       measures lines and sends the text; the pad keeps the note.
     - `dom.js`: element helpers.

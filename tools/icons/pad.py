@@ -178,6 +178,19 @@ DRAWN = {
         f'<path d="M9 7.5h6"{ACT}/>',
         INK,
     ),
+    # The file key's rows: settings, an image of the view; and the close key a host gives the pad.
+    "settings": (
+        '<path d="M19.1 10.6 21.5 10.8 21.5 13.2 19.1 13.4 18 16 19.6 17.9 17.9 19.6 16 18 13.4 19.1 13.2 21.5 '
+        '10.8 21.5 10.6 19.1 8 18 6.1 19.6 4.4 17.9 6 16 4.9 13.4 2.5 13.2 2.5 10.8 4.9 10.6 6 8 4.4 6.1 6.1 4.4 '
+        '8 6 10.6 4.9 10.8 2.5 13.2 2.5 13.4 4.9 16 6 17.9 4.4 19.6 6.1 18 8Z"/>' f'<circle cx="12" cy="12" r="3"{ACT}/>',
+        INK,
+    ),
+    "image": (
+        '<rect x="3" y="5" width="18" height="14"/><path d="M3 16.5l5-5 4.5 4.5 3-3 5.5 5.5"/>'
+        f'<circle cx="16" cy="9.2" r="1.7"{ACT}/>',
+        INK,
+    ),
+    "close": ('<path d="M6 6l12 12M18 6 6 18"/>', INK),
     "zoom_in": ('<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/>' f'<path d="M7 10h6M10 7v6"{ACT}/>', BLUE),
     "zoom_out": ('<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/>' f'<path d="M7 10h6"{ACT}/>', BLUE),
     # The layer rows' keys.

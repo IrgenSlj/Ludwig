@@ -1,6 +1,7 @@
-// The chrome, drawn from the pad's chrome state: one rail of round keys on the left (tools, what they draw with,
-// then undo, redo, the layers, the book and the zoom), the column and panels they open, the scale bar, the hint
-// beside the active tool, the note field and the toast. Every key sends a command; nothing here decides.
+// The chrome, drawn from the pad's chrome state: one rail of round keys on the left (the file key with the mark at
+// its head, the tools, what they draw with, then undo, redo, the layers and the zoom, and the close key at its foot
+// when a host opened the pad), the column and panels they open, the scale bar, the hint beside the active tool,
+// the note field and the toast. Every key sends a command; nothing here decides.
 
 import { esc, railEdge } from './dom.js';
 import { keyIcon } from './icons.js';
@@ -8,7 +9,9 @@ import { key, bind, Column } from './keys.js';
 import { Tools } from './tools.js';
 import { Values } from './values.js';
 import { Layers } from './layers.js';
-import { Book } from './book.js';
+import { FileMenu } from './file.js';
+import { Settings } from './settings.js';
+import { host, close } from './host.js';
 import { Calibrate } from './calibrate.js';
 import { Writer } from './writer.js';
 
@@ -21,8 +24,11 @@ const ZOOM = [
 ];
 
 export class Chrome {
-  /** `send(cmd)` runs a pad command and says whether the pad took it; `pad.book()` gives the book's text. */
-  constructor(root, send, pad) {
+  /**
+   * `send(cmd)` runs a pad command and says whether the pad took it; `pad.book()` gives the book's text;
+   * `canvas` is the drawn sheet.
+   */
+  constructor(root, send, pad, canvas) {
     const $ = (sel) => root.querySelector(sel);
     this.send = send;
     this.el = { rail: $('#rail'), hint: $('#hint'), toastBox: $('#toast'), bar: $('#bar') };
@@ -31,10 +37,23 @@ export class Chrome {
     this.values = new Values($('#values'), this.column, send);
     this.layers = new Layers($('#layers'), send);
     this.calibrate = new Calibrate($('#calibrate'), send);
-    this.book = new Book($('#book'), pad, send, (t) => this.toast(t));
+    this.settings = new Settings($('#settings'), send, (at) => this.calibrate.toggle(at));
+    const toast = (t) => this.toast(t);
+    this.file = new FileMenu($('#file'), { pad, send, toast, canvas, settings: (at) => this.settings.toggle(at) });
     this.writer = new Writer($('#note'), send);
     this.state = null;
+    this.head();
     this.foot();
+  }
+
+  /** The file key at the rail's head: the mark, opening save, open, export and the settings. */
+  head() {
+    const title = 'File: save, open, export, settings';
+    const file = key(true, { title, 'aria-label': title, 'aria-haspopup': 'dialog' });
+    file.classList.add('mark');
+    file.innerHTML = document.getElementById('mark').innerHTML;
+    file.onclick = () => this.file.toggle(file);
+    this.el.rail.prepend(file, Object.assign(document.createElement('span'), { className: 'gap' }));
   }
 
   /** The keys at the rail's foot. */
@@ -43,8 +62,7 @@ export class Chrome {
     this.undo = plain('undo', 'Undo (Ctrl Z)', () => this.send({ do: 'undo' }));
     this.redo = plain('redo', 'Redo (Ctrl Shift Z)', () => this.send({ do: 'redo' }));
     const layers = plain('layers', 'Layers: paper and trace', () => this.layers.toggle(layers));
-    const book = plain('book', 'Sketch book: save, open, pen latch', () => this.book.toggle(book));
-    for (const k of [layers, book]) k.setAttribute('aria-haspopup', 'dialog');
+    layers.setAttribute('aria-haspopup', 'dialog');
     this.zoom = key(false, { 'aria-haspopup': 'true', title: 'Zoom and scale · hold and slide for closer, farther, home' });
     const act = (cmd) => () => {
       if (cmd) return this.send(cmd);
@@ -62,12 +80,18 @@ export class Chrome {
             { focus, label: 'Zoom' },
           );
     bind(this.zoom, this.column, { tap: zoomTo, open: zoomTo });
-    this.el.rail.append(this.undo, this.redo, layers, book, this.zoom);
+    this.el.rail.append(this.undo, this.redo, layers, this.zoom);
+    if (!host) return;
+    // The close key keeps the very bottom, under the rail, however the rail wraps.
+    const shut = plain('close', `Close: back to ${host}`, close);
+    shut.id = 'close';
+    document.body.classList.add('hosted');
+    document.body.append(shut);
   }
 
   /** Closes whatever is open over the sheet; says whether anything was. */
   dismiss() {
-    return this.column.close() || this.layers.close() || this.book.close() || this.calibrate.close();
+    return this.column.close() || this.layers.close() || this.file.close() || this.settings.close() || this.calibrate.close();
   }
 
   render(s) {
@@ -77,7 +101,7 @@ export class Chrome {
     this.tools.render(s);
     this.values.render(s);
     this.layers.render(s);
-    this.book.render(s);
+    this.settings.render(s);
     this.calibrate.render(s);
     const zoom = s.scale ? `1:${fmt(s.scale)}` : `${Math.round(s.zoom * 100)}%`;
     if (this.zoom.dataset.shows !== zoom) {
