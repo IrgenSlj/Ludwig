@@ -3,8 +3,8 @@
 //! accident. `LUDWIG_GOLDEN=write cargo test -p ludwig-sketchbook --test golden` rewrites the files after a
 //! deliberate change. The files are compiled in, so the pins hold on wasm too (where no directory is open).
 
-use ludwig_sketchbook::fill::Pattern;
 use ludwig_sketchbook::frame::Frame;
+use ludwig_sketchbook::hatch::Pattern;
 use ludwig_sketchbook::model::*;
 use ludwig_sketchbook::order::OrderKey;
 use ludwig_sketchbook::pad::Config;
@@ -119,7 +119,7 @@ fn book() -> Book {
         item(
             "h",
             "8",
-            Body::Fill(Fill {
+            Body::Hatch(Hatch {
                 pattern: Pattern::Cross,
                 boundary: vec![p(0.0, 0.0), p(10.0, 0.0), p(10.0, 10.0)],
                 holes: vec![vec![p(1.0, 1.0), p(2.0, 1.0), p(2.0, 2.0)]],
@@ -129,7 +129,7 @@ fn book() -> Book {
         item(
             "i",
             "9",
-            Body::Fill(Fill {
+            Body::Hatch(Hatch {
                 pattern: Pattern::Solid,
                 boundary: vec![p(0.0, 0.0), p(1.0, 0.0), p(1.0, 1.0)],
                 holes: vec![],

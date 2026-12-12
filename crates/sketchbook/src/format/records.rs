@@ -5,7 +5,7 @@ use crate::Vec2;
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::model::{
-    Anchor, Body, Book, DEFAULT_VEIL, Dash, Edge, Fill, Guide, Item, Line, Meta, Note, Place, Rect, Sample, Sheet,
+    Anchor, Body, Book, DEFAULT_VEIL, Dash, Edge, Guide, Hatch, Item, Line, Meta, Note, Place, Rect, Sample, Sheet,
     SheetHead, Size, Stroke,
 };
 use crate::pen::StoredMedium;
@@ -264,10 +264,12 @@ impl FromJson for Sample {
 enum BodyKind {
     Stroke,
     Line,
-    Fill,
+    Hatch,
     Note,
+    /// A hatch as an earlier book named it: read, never written.
+    Fill,
 }
-names!(BodyKind { Stroke: "stroke", Line: "line", Fill: "fill", Note: "note" });
+names!(BodyKind { Stroke: "stroke", Line: "line", Hatch: "hatch", Note: "note", Fill: "fill" });
 
 impl ToJson for Body {
     fn write(&self, out: &mut Out) {
@@ -279,12 +281,12 @@ impl ToJson for Body {
                 .field("vertices", &l.vertices)
                 .field_if(l.closed, "closed", &l.closed)
                 .field("scale", &l.scale),
-            Body::Fill(fill) => o
-                .field("kind", &BodyKind::Fill)
-                .field("pattern", &fill.pattern)
-                .field("boundary", &fill.boundary)
-                .field_if(!fill.holes.is_empty(), "holes", &fill.holes)
-                .field("scale", &fill.scale),
+            Body::Hatch(h) => o
+                .field("kind", &BodyKind::Hatch)
+                .field("pattern", &h.pattern)
+                .field("boundary", &h.boundary)
+                .field_if(!h.holes.is_empty(), "holes", &h.holes)
+                .field("scale", &h.scale),
             Body::Note(n) => o
                 .field("kind", &BodyKind::Note)
                 .field("text", &n.text)
@@ -319,7 +321,7 @@ impl FromJson for Body {
                 closed: f.or("closed", false)?,
                 scale: f.req("scale")?,
             }),
-            BodyKind::Fill => Body::Fill(Fill {
+            BodyKind::Hatch | BodyKind::Fill => Body::Hatch(Hatch {
                 pattern: f.req("pattern")?,
                 boundary: f.req("boundary")?,
                 holes: f.or("holes", Vec::new())?,

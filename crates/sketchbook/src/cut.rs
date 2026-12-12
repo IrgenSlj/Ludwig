@@ -198,7 +198,7 @@ pub fn cut(item: &Item, region: &dyn Convex, crumb: f64) -> Left {
                     .collect(),
             )
         }
-        Body::Fill(_) | Body::Note(_) => Left::Whole,
+        Body::Hatch(_) | Body::Note(_) => Left::Whole,
     }
 }
 

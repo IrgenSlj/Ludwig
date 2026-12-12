@@ -1,4 +1,4 @@
-//! The sketchbook: hand-drawn strokes, straight lines, fills and typed notes on sheets that lie over a view, a
+//! The sketchbook: hand-drawn strokes, straight lines, hatches and typed notes on sheets that lie over a view, a
 //! drawing sheet, a table or a blank page. Layers, each using only those above it (see `docs/SKETCHBOOK.md`):
 //!
 //! - Values: [`angle`] (directions from tables and an own arctangent), [`frame`] (what a sheet's units are in the
@@ -6,7 +6,7 @@
 //!   (stocks and formats), [`scale`] (drawing scales, the scale bar, lengths), [`json`] (the text form every
 //!   type reads and writes).
 //! - Model: [`model`] (book, sheets, items, merge state), [`order`] (order keys), [`format`] (`ludwig.sketch/1`).
-//! - Derive: [`outline`] (centrelines and ink outlines), [`fill`] (hatches), [`hit`] (eraser tests, windows and loops),
+//! - Derive: [`outline`] (centrelines and ink outlines), [`hatch`] (hatch marks), [`hit`] (eraser tests, windows and loops),
 //!   [`dash`] (broken lines), [`paint`] (what a painter draws, with colours), [`ground`] (each sheet's paper),
 //!   [`grain`] (the paper's surface), [`cache`] (all of it per item state).
 //! - Change: [`edit`], the only way to change a book; undo and redo are new edits; [`edit::merge`] joins copies.
@@ -29,12 +29,12 @@ pub mod cache;
 pub mod cut;
 pub mod dash;
 pub mod edit;
-pub mod fill;
 pub mod format;
 pub mod frame;
 pub mod gesture;
 pub mod grain;
 pub mod ground;
+pub mod hatch;
 pub mod hit;
 pub mod instrument;
 pub mod json;

@@ -102,7 +102,7 @@ fn renamed(id: &str) -> &str {
         "hand" => "pan",
         "polyline" => "line",
         "red" | "ochre" => "pencil",
-        "liner" | "wash" | "tone" => "fill",
+        "liner" | "wash" | "tone" | "fill" => "hatch",
         id => id,
     }
 }

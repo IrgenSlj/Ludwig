@@ -1,16 +1,16 @@
-//! Fills: a solid wash or a hatch inside a closed boundary, with holes.
+//! Hatches: one or two families of lines, or a solid tone, inside a closed boundary with holes.
 //!
-//! A hatch is one or two families of parallel lines. Each family has a direction, a pitch, an optional dash pattern
-//! and a shift along the line from one line to the next. Pitches are paper millimetres at the zoom the fill was
+//! A line pattern is one or two families of parallel lines. Each family has a direction, a pitch, an optional dash pattern
+//! and a shift along the line from one line to the next. Pitches are paper millimetres at the zoom the hatch was
 //! drawn at, so a hatch looks the same density on screen as when it was laid. Lines are anchored to the sheet
-//! origin, not to the boundary, so neighbouring fills of one pattern line up.
+//! origin, not to the boundary, so neighbouring hatches of one pattern line up.
 //!
-//! [`hatch`] clips the families to the boundary with the even-odd rule. It is the sketch's own light hatch; drawing
+//! [`marks`] clips the families to the boundary with the even-odd rule. It is the sketch's own light hatch; drawing
 //! hatches with material tables, scales and pens are the material crate's job. Directions are fixed unit vectors
 //! (0°, 45°, 90°, 135°), so results match on every target.
 
 use crate::json::names;
-use crate::model::{Fill, Size};
+use crate::model::{Hatch, Size};
 use crate::{Dir2, Point2};
 use ludwig_math::angle;
 use ludwig_math::area::{even_odd, polygon_area};
@@ -98,33 +98,33 @@ pub enum Mark {
 }
 
 /// The boundary's rings: the outer one first, then the holes.
-pub fn rings(fill: &Fill) -> impl Iterator<Item = &[Point2]> {
-    std::iter::once(fill.boundary.as_slice()).chain(fill.holes.iter().map(Vec::as_slice))
+pub fn rings(hatch: &Hatch) -> impl Iterator<Item = &[Point2]> {
+    std::iter::once(hatch.boundary.as_slice()).chain(hatch.holes.iter().map(Vec::as_slice))
 }
 
 /// Sheet units per hatch millimetre for a fill drawn at `size`.
-pub fn unit(fill: &Fill, size: Size) -> f64 {
-    PX_PER_MM * fill.scale * density(size)
+pub fn unit(hatch: &Hatch, size: Size) -> f64 {
+    PX_PER_MM * hatch.scale * density(size)
 }
 
 /// Whether `p` is inside the fill (even-odd over all rings).
-pub fn contains(fill: &Fill, p: Point2) -> bool {
-    even_odd(rings(fill), p)
+pub fn contains(hatch: &Hatch, p: Point2) -> bool {
+    even_odd(rings(hatch), p)
 }
 
 /// The fill's area (outer ring less holes; rings may wind either way).
-pub fn area(fill: &Fill) -> f64 {
+pub fn area(hatch: &Hatch) -> f64 {
     let ring_area = |r: &[Point2]| polygon_area(r).abs();
-    let mut rs = rings(fill);
+    let mut rs = rings(hatch);
     let outer = rs.next().map(ring_area).unwrap_or(0.0);
     outer - rs.map(ring_area).sum::<f64>()
 }
 
 /// How many lines a family needs across the fill's bounds; `None` for an empty boundary.
-pub fn line_count(fill: &Fill, size: Size, family: &Family) -> Option<f64> {
+pub fn line_count(hatch: &Hatch, size: Size, family: &Family) -> Option<f64> {
     let n = family.dir.perp();
-    let (lo, hi) = span(fill.boundary.iter().map(|p| along(*p, n)))?;
-    Some((hi - lo) / (family.pitch_mm * unit(fill, size)))
+    let (lo, hi) = span(hatch.boundary.iter().map(|p| along(*p, n)))?;
+    Some((hi - lo) / (family.pitch_mm * unit(hatch, size)))
 }
 
 /// How far `p` lies along `d` from the sheet origin.
@@ -141,22 +141,22 @@ fn span(values: impl Iterator<Item = f64>) -> Option<(f64, f64)> {
 
 /// The hatch marks inside the fill, family by family, line by line, along each line. Empty for a solid fill or one
 /// too fine for its size (see [`MAX_LINES`]).
-pub fn hatch(fill: &Fill, size: Size) -> Vec<Mark> {
-    let u = unit(fill, size);
+pub fn marks(hatch: &Hatch, size: Size) -> Vec<Mark> {
+    let u = unit(hatch, size);
     let mut out = Vec::new();
-    for f in fill.pattern.families() {
-        match line_count(fill, size, &f) {
-            Some(c) if c <= MAX_LINES => family_marks(fill, &f, u, &mut out),
+    for f in hatch.pattern.families() {
+        match line_count(hatch, size, &f) {
+            Some(c) if c <= MAX_LINES => family_marks(hatch, &f, u, &mut out),
             _ => {}
         }
     }
     out
 }
 
-fn family_marks(fill: &Fill, f: &Family, u: f64, out: &mut Vec<Mark>) {
+fn family_marks(hatch: &Hatch, f: &Family, u: f64, out: &mut Vec<Mark>) {
     let (d, n) = (f.dir, f.dir.perp());
     let pitch = f.pitch_mm * u;
-    let Some((lo, hi)) = span(fill.boundary.iter().map(|p| along(*p, n))) else { return };
+    let Some((lo, hi)) = span(hatch.boundary.iter().map(|p| along(*p, n))) else { return };
     let period: f64 = f.dash_mm.iter().map(|x| x.abs()).sum::<f64>() * u;
     // Marks shorter than this are rounding slivers where a dash meets the boundary.
     let sliver = pitch * 1e-9;
@@ -166,7 +166,7 @@ fn family_marks(fill: &Fill, f: &Family, u: f64, out: &mut Vec<Mark>) {
         // Where the line n·p = c crosses each edge, as a distance along d. Half-open in n so a vertex on the line
         // counts once.
         cuts.clear();
-        for ring in rings(fill) {
+        for ring in rings(hatch) {
             for (j, a) in ring.iter().enumerate() {
                 let b = ring[(j + 1) % ring.len()];
                 let (na, nb) = (along(*a, n), along(b, n));
@@ -215,7 +215,7 @@ fn family_marks(fill: &Fill, f: &Family, u: f64, out: &mut Vec<Mark>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Fill;
+    use crate::model::Hatch;
 
     fn square(w: f64) -> Vec<Point2> {
         vec![Point2::new(0.0, 0.0), Point2::new(w, 0.0), Point2::new(w, w), Point2::new(0.0, w)]
@@ -224,8 +224,9 @@ mod tests {
     #[test]
     fn horizontal_lines_in_a_square() {
         // scale chosen so a hatch millimetre is one sheet unit.
-        let fill = Fill { pattern: Pattern::Lines0, boundary: square(9.5), holes: Vec::new(), scale: 1.0 / PX_PER_MM };
-        let marks = hatch(&fill, Size::MEDIUM);
+        let hatch =
+            Hatch { pattern: Pattern::Lines0, boundary: square(9.5), holes: Vec::new(), scale: 1.0 / PX_PER_MM };
+        let marks = marks(&hatch, Size::MEDIUM);
         // Lines at y = 0, 2, 4, 6, 8.
         assert_eq!(marks.len(), 5);
         for m in marks {
@@ -245,10 +246,11 @@ mod tests {
     #[test]
     fn a_hole_splits_lines() {
         let hole = vec![Point2::new(3.0, 3.0), Point2::new(7.0, 3.0), Point2::new(7.0, 7.0), Point2::new(3.0, 7.0)];
-        let fill = Fill { pattern: Pattern::Lines0, boundary: square(9.5), holes: vec![hole], scale: 1.0 / PX_PER_MM };
+        let hatch =
+            Hatch { pattern: Pattern::Lines0, boundary: square(9.5), holes: vec![hole], scale: 1.0 / PX_PER_MM };
         // y = 4 and 6 cross the hole and split in two.
-        assert_eq!(hatch(&fill, Size::MEDIUM).len(), 7);
-        assert_eq!(area(&fill), 9.5 * 9.5 - 16.0);
-        assert!(!contains(&fill, Point2::new(5.0, 5.0)) && contains(&fill, Point2::new(1.0, 5.0)));
+        assert_eq!(marks(&hatch, Size::MEDIUM).len(), 7);
+        assert_eq!(area(&hatch), 9.5 * 9.5 - 16.0);
+        assert!(!contains(&hatch, Point2::new(5.0, 5.0)) && contains(&hatch, Point2::new(1.0, 5.0)));
     }
 }

@@ -114,7 +114,7 @@ export class Layers extends Panel {
     const sized = sh.format !== 'endless';
     const lies = h('div', { class: 'row', role: 'group', 'aria-label': 'Size and how it lies' });
     lies.append(size);
-    for (const [land, label] of [[false, 'Upright'], [true, 'Across']]) {
+    for (const [land, label] of [[false, 'Stand'], [true, 'Landscape']]) {
       lies.append(
         h(
           'button',

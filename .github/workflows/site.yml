@@ -19,6 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install 1.95.0 --profile minimal --target wasm32-unknown-unknown
+      - run: python3 -I tools/icons/mark.py --check
       - run: tools/pad.sh
       - run: tools/web.sh
       - run: node tools/site.mjs

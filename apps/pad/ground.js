@@ -3,13 +3,29 @@
 
 /** The desk the papers lie on, seen around a sheet cut to size. */
 export const DESK = '#E3E5E8';
-/** The fibre tile, device px: fine noise with no feature to catch the eye, so its repeat stays unseen. */
+/** The fibre tile, in cells: fine noise with no feature to catch the eye, so its repeat stays unseen. */
 const FIBRE = 131;
 /**
- * The cloud tile, device px: the soft mottle of the paper's formation. Its side is coprime with the fibre's, so the
- * two only line up again after FIBRE * CLOUD px and the paper shows no grid.
+ * The cloud tile, in cells: the soft mottle of the paper's formation. Its side is coprime with the fibre's, so the
+ * two only line up again after FIBRE * CLOUD cells and the paper shows no grid.
  */
 const CLOUD = 509;
+/**
+ * A cell of both tiles on the paper, mm: about a device pixel on a 2x screen at the first zoom. A pad sheet's units
+ * are paper mm, so the tooth is the paper's and grows and shrinks with it.
+ */
+const CELL_MM = 0.13;
+
+/**
+ * The tiles' two scales at `s` device px per cell, and how far the finer has faded in: zooming in, each octave
+ * grows to twice its size while the next finer one fades in under it, so the tooth scales with the paper without
+ * ever being blown up more than 2x or shrunk below 1/2.
+ */
+function octaves(s) {
+  const l = Math.log2(s), n = Math.floor(l);
+  const big = s / 2 ** n;
+  return [[big, 1 - (l - n)], [big / 2, l - n]];
+}
 
 /** A generator for the tooth: the same paper every visit. */
 function lcg(seed) {
@@ -65,15 +81,23 @@ export class Grounds {
     this.tiles = new Map(); // tone and grain -> pattern
   }
 
-  /** The paper's tone with its fibre, as a repeating pattern; one per tone and grain. */
+  /**
+   * The paper's fibre over its tone, as a repeating pattern of light and dark specks; one per tone and grain. A
+   * speck moves the tone by up to (4 + 16 grain) / 2 levels, as far as white or black allow.
+   */
   fibre(rgb, grain) {
     const key = `${rgb}/${Math.round(grain * 100)}`;
     let p = this.tiles.get(key);
-    if (p) return p;
-    const base = [(rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255];
+    if (p !== undefined) return p;
+    const tone = (((rgb >>> 16) & 255) + ((rgb >>> 8) & 255) + (rgb & 255)) / 3;
     const amp = 4 + 16 * grain;
-    const c = tile(FIBRE, (i) => [...base.map((v) => v + FIBRES[i] * amp), 255]);
-    p = this.g.createPattern(c, 'repeat') || `rgb(${base})`;
+    const c = tile(FIBRE, (i) => {
+      const v = FIBRES[i] * amp;
+      const a = v < 0 ? -v / Math.max(tone, 1) : v / Math.max(255 - tone, 1);
+      const w = v < 0 ? 0 : 255;
+      return [w, w, w, Math.round(Math.min(a, 1) * 255)];
+    });
+    p = this.g.createPattern(c, 'repeat');
     this.tiles.set(key, p);
     return p;
   }
@@ -125,22 +149,30 @@ export class Grounds {
       fill();
       g.restore();
     }
-    // The tooth moves with its paper and keeps its size on screen at any zoom.
-    const at = new DOMMatrix([1, 0, 0, 1, sx, sy]);
-    const fibre = this.fibre(rgb, layer.grain);
-    if (typeof fibre !== 'string') fibre.setTransform(at);
-    g.globalAlpha = alpha;
-    g.fillStyle = fibre;
+    g.fillStyle = `rgba(${(rgb >>> 16) & 255},${(rgb >>> 8) & 255},${rgb & 255},${alpha})`;
     fill();
-    const cloud = this.cloud(layer.dark);
-    if (cloud && layer.grain > 0) {
-      cloud.setTransform(at);
-      // Up to about 6 of 255 levels at full grain.
-      g.globalAlpha = alpha * (0.006 + 0.02 * layer.grain);
-      g.fillStyle = cloud;
-      fill();
-      g.globalAlpha = alpha;
+    // The tooth lies on the paper: it moves, turns and scales with it, in two octaves (`octaves`).
+    const unit = Math.hypot(a, b) || 1;
+    const fibre = this.fibre(rgb, layer.grain);
+    const cloud = layer.grain > 0 ? this.cloud(layer.dark) : null;
+    for (const [q, weight] of octaves(k * unit * CELL_MM)) {
+      if (weight <= 0) continue;
+      const at = new DOMMatrix([(a / unit) * q, (b / unit) * q, (c / unit) * q, (d / unit) * q, sx, sy]);
+      if (fibre) {
+        fibre.setTransform(at);
+        g.globalAlpha = alpha * weight;
+        g.fillStyle = fibre;
+        fill();
+      }
+      if (cloud) {
+        cloud.setTransform(at);
+        // Up to about 6 of 255 levels at full grain.
+        g.globalAlpha = alpha * weight * (0.006 + 0.02 * layer.grain);
+        g.fillStyle = cloud;
+        fill();
+      }
     }
+    g.globalAlpha = alpha;
     if (layer.sheen > 0) {
       // Light from the upper left, as a window over the desk: it stays with the screen, not the paper.
       const lit = g.createLinearGradient(0, 0, w, h);

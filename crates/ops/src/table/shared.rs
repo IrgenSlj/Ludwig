@@ -20,6 +20,9 @@ pub static LINE: C =
     C::new("line", "Line", F::Sketch, T::Draw, L::Tool).alias("L").pad(Built).ludwig(Planned).needs(Needs::WRITE);
 pub static TEXT: C =
     C::new("text", "Text", F::Note, T::Draw, L::Tool).alias("T").pad(Built).ludwig(Planned).needs(Needs::WRITE);
+/// Hatch a closed region: the pad's own light hatch by hand, Ludwig's section hatch from the material catalogue.
+pub static HATCH: C =
+    C::new("hatch", "Hatch", F::Sketch, T::Draw, L::Tool).alias("H").pad(Built).ludwig(Planned).needs(Needs::WRITE);
 pub static MEASURE: C =
     C::new("measure", "Measure", F::Check, T::Look, L::Tool).alias("ME").pad(Built).ludwig(Planned).needs(Needs::SCALE);
 pub static DIMENSION: C = C::new("dimension", "Dimension", F::Document, T::Draw, L::Tool)
@@ -59,6 +62,6 @@ pub static PRINT: C = C::new("print", "Print", F::Document, T::File, L::Operator
 pub static ASK: C = C::new("ask", "Ask", F::Document, T::File, L::Instant).pad(Planned).ludwig(Planned);
 
 pub static ROWS: &[&C] = &[
-    &SELECT, &PAN, &ZOOM_FIT, &ZOOM_IN, &ZOOM_OUT, &LINE, &TEXT, &MEASURE, &DIMENSION, &MATCH, &DELETE, &UNDO, &REDO,
-    &SAVE, &OPEN, &IMPORT, &EXPORT, &PRINT, &ASK,
+    &SELECT, &PAN, &ZOOM_FIT, &ZOOM_IN, &ZOOM_OUT, &LINE, &HATCH, &TEXT, &MEASURE, &DIMENSION, &MATCH, &DELETE, &UNDO,
+    &REDO, &SAVE, &OPEN, &IMPORT, &EXPORT, &PRINT, &ASK,
 ];

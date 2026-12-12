@@ -7,6 +7,7 @@ The mark is a built-up cruciform column in section, traced from the owner's draw
 and a cover strip over each tip joint (STRIP). Coordinates are in a 242-unit square centred on the column.
 
 Colour (DECISIONS "The mark: never black"): red by default, blue sometimes, white on dark grounds, never black.
+`allowed` holds that rule; every form this script draws passes it, so no ink or badge outside it is ever written.
 Large and alone the cross has no ground; beside the name it is the badge, first; after the name it is small, the
 angles alone in red or a red badge with the angles in white. The tab icon is that small badge.
 
@@ -58,6 +59,25 @@ SOLID = ("M-24.5,-97.5 A6,6 0 0 1 -18.5,-103.5 L18.5,-103.5 A6,6 0 0 1 24.5,-97.
 FORMS = ("full", "lc", "l", "lt", "c", "s")  # full section; angles and cladding; angles; angles and Ts; cladding; solid
 
 
+def norm(c):
+    """A colour as #RRGGBB in capitals."""
+    c = c.upper()
+    return "#" + "".join(ch * 2 for ch in c[1:]) if len(c) == 4 else c
+
+
+def allowed(ink, ground=None):
+    """Why this ink on this badge breaks the colour rule, or None: the mark is red, blue or white, its badge red or
+    blue, never the same as the mark, never black (L17)."""
+    ink, ground = norm(ink), ground and norm(ground)
+    if ink not in (RED, BLUE, WHITE):
+        return f"the mark is red {RED}, blue {BLUE} or white, never {ink}"
+    if ground is not None and ground not in (RED, BLUE):
+        return f"a badge is red or blue, never {ground}"
+    if ground == ink:
+        return "the mark and its badge differ"
+    return None
+
+
 def paths(ds):
     return "".join(f"<path d='{d}'/>" for d in ds)
 
@@ -85,6 +105,9 @@ def body(form, ink, uid="m"):
 
 
 def svg(form, ink, ground=None, uid="m"):
+    why = allowed(ink, ground)
+    if why:
+        sys.exit(f"mark.py: {why}")
     badge = f"<rect x='-{H}' y='-{H}' width='{2 * H}' height='{2 * H}' rx='{R}' fill='{ground}'/>" if ground else ""
     return (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='-{H} -{H} {2 * H} {2 * H}'>"
             f"{badge}{body(form, ink, uid)}</svg>")

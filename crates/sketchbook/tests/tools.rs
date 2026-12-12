@@ -2,8 +2,8 @@
 
 mod rig;
 
-use ludwig_sketchbook::fill::Pattern;
 use ludwig_sketchbook::gesture::Mods;
+use ludwig_sketchbook::hatch::Pattern;
 use ludwig_sketchbook::json;
 use ludwig_sketchbook::model::{Body, Item};
 use ludwig_sketchbook::pad::Command;
@@ -100,17 +100,17 @@ fn a_tap_fills_the_smallest_closed_region_around_it_with_holes() {
     square(&mut r, 100.0, 100.0, 300.0);
     square(&mut r, 200.0, 200.0, 50.0);
     assert_eq!(live(&r).len(), 2);
-    r.cmd(r#"{"do":"pick","tool":"fill"}"#);
+    r.cmd(r#"{"do":"pick","tool":"hatch"}"#);
     r.cmd(r#"{"do":"style","pattern":"solid"}"#);
     vertex(&mut r, 150.0, 150.0);
     let items = live(&r);
-    let Body::Fill(f) = &items[2].body else { panic!("a fill") };
+    let Body::Hatch(f) = &items[2].body else { panic!("a hatch") };
     assert_eq!(f.pattern, Pattern::Solid, "the pattern is a value");
     assert_eq!(f.boundary.len(), 4);
     assert_eq!(f.holes.len(), 1, "the inner square is cut out");
     // Inside the inner square the inner one is the region.
     vertex(&mut r, 220.0, 220.0);
-    let Body::Fill(inner) = &live(&r)[3].body else { panic!("a fill") };
+    let Body::Hatch(inner) = &live(&r)[3].body else { panic!("a hatch") };
     assert!(inner.holes.is_empty());
     // Outside every closed line there is nothing to fill.
     vertex(&mut r, 700.0, 500.0);
@@ -120,13 +120,13 @@ fn a_tap_fills_the_smallest_closed_region_around_it_with_holes() {
 #[test]
 fn a_drag_with_the_fill_tool_lays_a_lasso() {
     let mut r = Rig::new();
-    r.cmd(r#"{"do":"pick","tool":"fill"}"#);
+    r.cmd(r#"{"do":"pick","tool":"hatch"}"#);
     r.down(100.0, 100.0);
     for (x, y) in [(300.0, 100.0), (300.0, 300.0), (100.0, 300.0)] {
         r.mv(x, y);
     }
     r.up(100.0, 300.0);
-    let Body::Fill(f) = &live(&r)[0].body else { panic!("a fill") };
+    let Body::Hatch(f) = &live(&r)[0].body else { panic!("a hatch") };
     assert_eq!(f.pattern, Pattern::Lines45);
     assert_eq!(f.boundary.len(), 4);
 }
@@ -155,7 +155,7 @@ fn the_chrome_shows_only_the_controls_the_tool_reads() {
     let mut r = Rig::new();
     let names = |r: &Rig| json::to_string(r.pad.chrome().controls);
     assert_eq!(names(&r), r#"["size","dash","colour"]"#);
-    r.cmd(r#"{"do":"pick","tool":"fill"}"#);
+    r.cmd(r#"{"do":"pick","tool":"hatch"}"#);
     assert_eq!(names(&r), r#"["pattern","size","colour"]"#);
     r.cmd(r#"{"do":"pick","tool":"pan"}"#);
     assert_eq!(names(&r), "[]");

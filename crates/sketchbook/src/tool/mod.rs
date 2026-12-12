@@ -9,9 +9,9 @@
 pub mod catalogue;
 mod compass;
 mod eraser;
-mod filler;
 mod freehand;
 mod hand;
+mod hatcher;
 mod measure;
 mod polyline;
 mod region;
@@ -20,9 +20,9 @@ mod writer;
 
 pub use compass::Compass;
 pub use eraser::{CIRCLE_PX, Erase, Eraser};
-pub use filler::Filler;
 pub use freehand::Freehand;
 pub use hand::Hand;
+pub use hatcher::Hatcher;
 pub use measure::Measure;
 pub use polyline::Polyline;
 pub use region::Region;
@@ -32,8 +32,8 @@ pub(crate) use writer::em_px;
 
 use crate::cache::Cache;
 use crate::edit::Edit;
-use crate::fill::Pattern;
 use crate::gesture::Point;
+use crate::hatch::Pattern;
 use crate::instrument::{Scope, Shown};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Book, Guide, ItemId, Sheet, SheetId, Sticky};

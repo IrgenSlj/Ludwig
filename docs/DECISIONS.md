@@ -143,6 +143,15 @@ criteria live here; machine-specific measurements stay in the ignored
   red on ink `#1C1B19` only 3.4:1 and blue on ink 2.1:1, so on a dark ground the bare cross is white and a
   badge stays red.
 - **Rejected:** the ink badge used until now (black); blue on dark grounds (2.1:1).
+- **Enforced (L17):** `tools/icons/mark.py` refuses any other ink or badge (`allowed`), and the site build runs
+  `mark.py --check`, so a black mark is never written or shipped.
+
+### Words the user reads (F14, H9, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12).
+- **Decision:** a sheet that stands taller than wide is "stand", one lying wider is "landscape"; never "upright",
+  "across" or "portrait". The command that lays a pattern in a closed region is "hatch", in both programs and in
+  every id, name and notice; never "fill". Old books and settings that say fill are read as hatch.
 
 ### One key and one wash per group, in both programs (L14, 2026-12-12)
 
@@ -153,7 +162,7 @@ criteria live here; machine-specific measurements stay in the ignored
   cream keys for values and at the foot. The rail works as the Pad's does: one key per group shows the tool last
   used from it, and holding it opens the group beside the rail.
   - A group's wash says what it holds. A group that holds the same kind of work in both programs has the same
-    id and wash: sketch sky, tools teal (Ludwig names it Check), fill salmon, notes green. Draw (yellow, the
+    id and wash: sketch sky, tools teal (Ludwig names it Check), hatch salmon, notes green. Draw (yellow, the
     drawing media) is the Pad's only.
   - Ludwig's own groups take washes the Pad does not use: solid lilac `#E9E3FB`→`#BBA9ED`, building olive
     `#EEF0D6`→`#C3C98A`, change rose `#FBE2EE`→`#E8A3C4`, at the Pad's alpha (`E6`). Values and the foot are
@@ -679,6 +688,14 @@ criteria live here; machine-specific measurements stay in the ignored
   returns `None`). Relief per stock is tuned on the S6.5 bench, not guessed.
 - **Would reverse:** a target GPU slow with explicit-level fetches, or the
   base octave's 614 mm period seen on a sheet from A1 up.
+- **Until the WebGL2 sheets (S6.4), F10:** the Canvas 2D tooth (fibre and
+  formation tiles in `apps/pad/ground.js`) lies on the paper: it moves,
+  turns and scales with it, a cell 0.13 paper mm. It is drawn in two
+  octaves, each growing to twice its size while the next finer one fades
+  in, so the tiles are never magnified past 2× or shrunk below ½. The
+  fibre is light and dark specks over a plain tone, so the cross-fade
+  never changes how opaque a trace sheet lies. Measured on this Mac: 8.3 ms
+  median frame while zooming.
 
 ### Interaction: grouped tools show the last used; taps are a recognizer (2026-12-12)
 

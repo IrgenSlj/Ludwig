@@ -97,8 +97,8 @@ DRAWN = {
         f'<path d="{band(6, 20, 3.1)}"/>',
         MUTED,
     ),
-    # Fill: a section hatch, 45-degree lines in a thin dashed boundary (H7).
-    "fill": (
+    # Hatch: a section hatch, 45-degree lines in a thin dashed boundary (H7).
+    "hatch": (
         '<path d="M4 4H20V20H4Z" data-dash="2.2 1.5" data-w="0.6"/>'
         f'<path d="M4 9 9 4M4 14.5 14.5 4M4 20 20 4M9.5 20 20 9.5M15 20 20 15"{ACT}/>',
         CLAY,
@@ -235,7 +235,7 @@ SHARED = {
 
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
 TOOLS = ["free", "line", "pan", "select", "pencil", "pen", "ink", "brush", "marker"]
-TOOLS += ["eraser", "circle_eraser", "window_eraser", "fill", "text", "sticky", "measure"]
+TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "text", "sticky", "measure"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "compass"]
 
 

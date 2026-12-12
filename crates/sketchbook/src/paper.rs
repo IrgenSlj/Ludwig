@@ -80,7 +80,7 @@ impl Stock {
     }
 }
 
-/// A paper size, portrait, in mm.
+/// A paper size, standing (the long side vertical), in mm.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Format {
     pub name: &'static str,

@@ -4,7 +4,7 @@
 //! Tolerances are the caller's: pass them in sheet units (screen pixels × sheet units per pixel), so a hit feels the
 //! same at every zoom.
 
-use crate::fill;
+use crate::hatch;
 use crate::model::{Body, Item, Sheet};
 use crate::outline::{Node, line_nodes, trace};
 use crate::within::Within;
@@ -110,7 +110,9 @@ impl Shape {
         match &item.body {
             Body::Stroke(s) => Shape::Line(placed(trace(item.medium, item.size, s))),
             Body::Line(l) => Shape::Line(placed(line_nodes(item.medium, item.size, l))),
-            Body::Fill(f) => Shape::Area(fill::rings(f).map(|r| r.iter().map(|p| place.apply(*p)).collect()).collect()),
+            Body::Hatch(f) => {
+                Shape::Area(hatch::rings(f).map(|r| r.iter().map(|p| place.apply(*p)).collect()).collect())
+            }
             Body::Note(n) => Shape::Quad(n.corners().map(|c| place.apply(c))),
         }
     }

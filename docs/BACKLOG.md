@@ -92,7 +92,7 @@ in daily use goes first.
 
 | Step | Content | Items | State |
 |---|---|---|---|
-| R7.1 | Daily faults: the double tap that always works (research first), the paper texture that scales, hatch never called fill, stand and landscape, the cross never black, the test drawings cleared | A13 F10 F11 F14 H9 L17 | planned |
+| R7.1 | Daily faults: the double tap that always works (research first), the paper texture that scales, hatch never called fill, stand and landscape, the cross never black, the test drawings cleared | A13 F10 F11 F14 H9 L17 | in progress: all but F11 done |
 | R7.2 | The rail at rest and the mark: keys rest and wake in order with the times as settings, the zoom key under layers, the bigger file key in angles and cladding, value keys only while their command runs, the wheel; the design canvas cleared; the provisional list of display settings both programs share | B16 B19 B20 C4 C5 L15 L16 L19 | planned |
 | R7.3 | Pop-ups: one template; Layers with an opacity slider and one EDIT key per sheet; the sheet's settings in a pop-up and the paper's edit mode (edges, corners, move) | F12 F13 L18 | planned |
 | R7.4 | Drawing: hatch by circle and by window, line opacity and flow, the round glasses and the cocktail glass, smaller instruments; the R1 remainder (the tool's keys under its group key, the eraser drawn as a thing, scaling instruments, measure as a dimension, match properties) | H8 C2 C6 D10 D11 D12 B15 D7 D8 G4 H6 | planned |
@@ -218,11 +218,11 @@ traces from the S8 devices.
 | F6 | Sticky notes | Note item: text and sticky note tools; four sticky papers; typed in place, measured by the client, kept by the pad; moved and copied with select | S3 | done |
 | F7 | The tracing papers are the layers: textured, old-school sketching papers, with texture, colour and transparency as each layer's attributes | Every sheet has a paper stock; the notebook became the Layers panel (paper, size, edge, veil, scale per sheet) (DECISIONS) | S4 | done |
 | F9 | Nothing draws, or the eraser takes everything (fault, 2026-12-12) | A reload put the pad on the bottom sheet, under opaque paper, so strokes and erasing went where nothing shows. After a load the pad works on the topmost sheet that shows; the stored record keeps the sheet worked on; a press where a shown paper sheet above would hide the drawing is refused with a notice ("Sheet 1 is under Sheet 2") | R6 | done |
-| F10 | The paper texture does not scale with the paper | The tooth is anchored to the sheet in mm and scales with the zoom, within the lattice's levels (S6.3) | R7 | planned |
+| F10 | The paper texture does not scale with the paper | The tooth is anchored to the sheet in mm and moves, turns and scales with it, in two cross-faded octaves (DECISIONS "Paper grain", until S6.4) | R7.1 | done |
 | F11 | Clear the owner's test drawings | The items drawn while testing are erased as one edit in the owner's local book | R7 | planned |
 | F12 | An opacity slider in the Layers window | Every sheet row has a slider for its opacity | R7 | planned |
 | F13 | Each layer row has one EDIT key that opens the sheet's settings in a pop-up, so the rows are smaller and more show at once; while editing, the paper's edges and corners drag to resize and a drag inside the paper moves it | Sheet settings (paper, size, stand or landscape, edge, scale, opacity) in the pop-up template (L18); an edit mode on the sheet with edge, corner and move handles, one edit per drag | R7 | planned |
-| F14 | Always "stand" and "landscape", never "upright" and "across" | A wording rule for every text and name the user reads | R7 | planned |
+| F14 | Always "stand" and "landscape", never "upright" and "across" | A wording rule for every text and name the user reads (DECISIONS "Words the user reads"); the paper's keys say Stand and Landscape | R7.1 | done |
 | F8 | Papers at true size (A4, A3…), zoom out past their edges, edges drawn per paper | The sheet sits on a desk when zoomed out; edge per stock (tracing rough, cartridge cut, blueprint trimmed) | S6.4 | planned |
 
 ### G. Scale and measurement
@@ -244,7 +244,7 @@ traces from the S8 devices.
 | H6 | Match properties | A tool: a tap on an item takes its style, then taps on others give it to them, one edit each | R1 | planned |
 | H7 | The hatch icon reads as a shaper: draw it as 45° parallel lines inside a thin dashed outline | Icon redrawn in `tools/icons/pad.py` | R1 | done |
 | H8 | Fill ways like the eraser's: fill whatever the circle touches, and fill by drawing a window | Circle fill and window fill on the one fill command; every closed region the circle sweeps over, or the window takes (A12), is filled with its holes kept, one edit per gesture | R4 | planned |
-| H9 | The hatch command is called hatch, never fill | The group, its key, entries, names and notices say hatch; old ids are read as hatch | R7 | planned |
+| H9 | The hatch command is called hatch, never fill | One shared command `hatch` (alias H) in both programs; the pad's group, key, entry, item kind, module and notices say hatch; books and settings that say fill are read as hatch | R7.1 | done |
 
 ### I. Diagrams and annotation
 | Id | Request | How | Stage | State |
@@ -285,7 +285,7 @@ traces from the S8 devices.
 | L14 | Transfer the Pad's exact key style and colour grouping to Ludwig's design board, one design across both programs | Canvas board "Main window, draft 4: the Pad's keys": the Pad's key CSS read from its page, Ludwig's seven groups on the rail, three washes only Ludwig uses; decision "One key and one wash per group, in both programs" | D5 | done on the canvas; Ludwig's client follows with its rail |
 | L15 | Clear the Ludwig design canvas of old design elements; keep only the latest drafts, concise | Superseded boards leave the canvas (their versions stay in its history); boards showing the variations of a decided part stay (owner, 2026-12-12: "keep variations of decided parts"); one board per subject | D5 | planned |
 | L16 | The file key shows the cross mark bigger and with more detail than the angles alone; the owner picked form 2, angles and cladding | The `lc` form from `tools/icons/mark.py` in red, drawn heavier so it holds at key size, filling more of a larger file key | R5 R7 | planned |
-| L17 | The cross is never associated with black | No rendering of the mark in black anywhere: keys, icons, tab icons, the canvas, the site, plots; mostly red, sometimes blue, white on dark; `mark.py --check` refuses a black mark | R7 | planned |
+| L17 | The cross is never associated with black | No rendering of the mark in black anywhere: keys, icons, tab icons, the canvas, the site, plots; mostly red, sometimes blue, white on dark; `mark.py --check` refuses a black mark | R7.1 | done in the repo (`allowed`, checked by the site build); the canvas boards with L15 |
 | L18 | One pop-up window design for both programs, simple and efficient, in the design language | A pop-up template: a title, a close key, rows of controls bound to commands, one spacing scale, the keys' rim and paper; a panel described as data and drawn by one renderer in each client | R7 | planned |
 | L19 | A design style manager for the keys, reserved for later: every key monochrome or in colour, their size scaled together or per category; a provisional list of display settings shared by both programs | One display-settings record both programs read (key style, key scale overall and per group, the rest and wake times of B20, reduced motion, ink contrast), listed now with its defaults; the manager that edits it comes later | R7 | planned: the list in R7.2, the manager later |
 

@@ -6,7 +6,7 @@
 use super::{Effects, Pad, Prefs, Restyle};
 use crate::Point2;
 use crate::edit::{self, Edit};
-use crate::fill::Pattern;
+use crate::hatch::Pattern;
 use crate::model::{Anchor, Book, SheetId, SheetKind, Sticky};
 use crate::pen::{Colour, Dash, Medium, Size};
 use crate::taps::{LiftOn, TAP_GAP_RANGE};

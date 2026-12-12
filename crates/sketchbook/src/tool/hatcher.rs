@@ -1,6 +1,6 @@
-//! Fill: lays a section liner, wash or screen tone.
+//! Hatch: lays a line pattern, a solid tone or a screen in a closed region.
 //!
-//! A drag draws the boundary freehand (a lasso) and fills it when the contact ends. A tap fills the closed region
+//! A drag draws the boundary freehand (a lasso) and hatches it when the contact ends. A tap hatches the closed region
 //! around it; hovering previews that region, and where closed shapes overlap or nest, Tab steps the preview through
 //! the regions around the pointer, smallest first ([`Region::around`]). The pattern comes from the style, the
 //! colour and density from the pen.
@@ -8,8 +8,8 @@
 use super::{Act, Cx, Draft, Event, Outcome, Region, Status, Tool};
 use crate::Point2;
 use crate::edit::Edit;
-use crate::fill::{self, Pattern};
-use crate::model::{Body, Fill};
+use crate::hatch::{self, Pattern};
+use crate::model::{Body, Hatch};
 use crate::paint::{self, Geom, Part};
 
 /// The fewest lasso points that make a boundary.
@@ -17,7 +17,7 @@ const MIN_LASSO: usize = 3;
 
 /// The fill tool.
 #[derive(Clone, Debug, Default)]
-pub struct Filler {
+pub struct Hatcher {
     lasso: Vec<Point2>,
     /// A tap waiting for its series to settle, so a double tap can latch instead.
     tap: Option<Point2>,
@@ -26,14 +26,14 @@ pub struct Filler {
     choice: usize,
 }
 
-impl Filler {
+impl Hatcher {
     pub fn new() -> Self {
         Self::default()
     }
 
     fn body(pattern: Pattern, region: Region, cx: &Cx) -> Option<Body> {
-        let f = Fill { pattern, boundary: region.boundary, holes: region.holes, scale: cx.units_per_px };
-        (fill::area(&f) > 0.0).then_some(Body::Fill(f))
+        let f = Hatch { pattern, boundary: region.boundary, holes: region.holes, scale: cx.units_per_px };
+        (hatch::area(&f) > 0.0).then_some(Body::Hatch(f))
     }
 
     fn commit(body: Option<Body>, cx: &mut Cx) -> Outcome {
@@ -44,15 +44,15 @@ impl Filler {
 
     /// The region previewed as it would be filled, with its outline on top.
     fn preview(region: &Region, cx: &Cx) -> Draft {
-        let f = Fill {
+        let f = Hatch {
             pattern: cx.style.pattern,
             boundary: region.boundary.clone(),
             holes: region.holes.clone(),
             scale: cx.units_per_px,
         };
-        let mut parts = paint::fill(&f, cx.style.pen, &|p| p, 1.0);
+        let mut parts = paint::hatch(&f, cx.style.pen, &|p| p, 1.0);
         let c = paint::colour(cx.style.pen);
-        parts.extend(fill::rings(&f).map(|r| Part { geom: Geom::Frame(r.to_vec()), colour: c }));
+        parts.extend(hatch::rings(&f).map(|r| Part { geom: Geom::Frame(r.to_vec()), colour: c }));
         Draft { parts, hidden: Vec::new() }
     }
 
@@ -70,7 +70,7 @@ impl Filler {
     }
 }
 
-impl Tool for Filler {
+impl Tool for Hatcher {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
         match *ev {
             Event::Begin { p, .. } => {

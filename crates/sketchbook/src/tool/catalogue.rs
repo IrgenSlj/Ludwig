@@ -3,14 +3,14 @@
 //! An entry binds one command row to a group, a state machine and maybe a medium; the row says what the command
 //! is (id, name, lifecycle, keys, what it needs), the entry how the pad offers it. The catalogue is data plus one
 //! factory ([`Entry::make`]); nothing else switches on tool ids. A variant is an entry bound to its command under an
-//! id of its own: "circle_eraser" is the erase command cutting what a circle covers. Colours and fill patterns are
-//! values on the rail, not entries: one pencil draws in every colour (E4), one fill key lays every pattern (H5).
+//! id of its own: "circle_eraser" is the erase command cutting what a circle covers. Colours and hatch patterns are
+//! values on the rail, not entries: one pencil draws in every colour (E4), one hatch key lays every pattern (H5).
 //! Group buttons show the group's last used entry; positions inside a group never change with use. Each kind names
 //! the style controls it reads ([`Kind::controls`]), and the client shows only those. An instrument's entry is an
 //! aid, not a tool: picking it lays the instrument on the desk, and the tool in hand stays.
 
 use super::{
-    CIRCLE_PX, Compass, Erase, Eraser, Filler, Freehand, Hand, Measure, Polyline, Select, Style, Tool, Writer, em_px,
+    CIRCLE_PX, Compass, Erase, Eraser, Freehand, Hand, Hatcher, Measure, Polyline, Select, Style, Tool, Writer, em_px,
 };
 use crate::instrument;
 use crate::json::names;
@@ -32,15 +32,15 @@ pub enum Group {
     /// Instruments and measures.
     Tools,
     /// Section liners, washes, screen tones.
-    Fill,
+    Hatch,
     /// Text and sticky notes.
     Notes,
 }
 
-names!(Group { Sketch: "sketch", Draw: "draw", Erase: "erase", Tools: "tools", Fill: "fill", Notes: "notes" });
+names!(Group { Sketch: "sketch", Draw: "draw", Erase: "erase", Tools: "tools", Hatch: "hatch", Notes: "notes" });
 
 impl Group {
-    pub const ALL: [Group; 6] = [Group::Sketch, Group::Draw, Group::Erase, Group::Tools, Group::Fill, Group::Notes];
+    pub const ALL: [Group; 6] = [Group::Sketch, Group::Draw, Group::Erase, Group::Tools, Group::Hatch, Group::Notes];
 
     /// The name the client shows.
     pub fn label(self) -> &'static str {
@@ -49,7 +49,7 @@ impl Group {
             Group::Draw => "Draw",
             Group::Erase => "Erase",
             Group::Tools => "Tools",
-            Group::Fill => "Fill",
+            Group::Hatch => "Hatch",
             Group::Notes => "Notes",
         }
     }
@@ -83,7 +83,7 @@ pub enum Kind {
     Freehand,
     Polyline,
     Erase(Erase),
-    Fill,
+    Hatch,
     Text,
     Sticky,
     Measure,
@@ -100,7 +100,7 @@ impl Kind {
             Kind::Erase(Erase::Circle) => &[Control::Radius],
             Kind::Erase(_) => &[],
             Kind::Freehand | Kind::Polyline | Kind::Compass => &[Control::Size, Control::Dash, Control::Colour],
-            Kind::Fill => &[Control::Pattern, Control::Size, Control::Colour],
+            Kind::Hatch => &[Control::Pattern, Control::Size, Control::Colour],
             Kind::Text => &[Control::Size, Control::Colour],
             Kind::Sticky => &[Control::Paper, Control::Size, Control::Colour],
         }
@@ -112,7 +112,7 @@ impl Kind {
         let size = style.pen.size;
         let px = match self {
             Kind::Freehand | Kind::Polyline | Kind::Compass => media::of(style.pen.medium).nib_px() * size.factor(),
-            Kind::Fill => HATCH_PX * size.factor(),
+            Kind::Hatch => HATCH_PX * size.factor(),
             Kind::Text | Kind::Sticky => em_px(size),
             Kind::Erase(Erase::Circle) => return Some((Control::Radius, CIRCLE_PX * style.radius.factor())),
             _ => return None,
@@ -153,7 +153,7 @@ impl Entry {
             Kind::Freehand => Box::new(Freehand::new()),
             Kind::Polyline => Box::new(Polyline::new()),
             Kind::Erase(way) => Box::new(Eraser::new(way)),
-            Kind::Fill => Box::new(Filler::new()),
+            Kind::Hatch => Box::new(Hatcher::new()),
             Kind::Text => Box::new(Writer::new(false)),
             Kind::Sticky => Box::new(Writer::new(true)),
             Kind::Measure => Box::new(Measure::new()),
@@ -210,7 +210,7 @@ pub static ENTRIES: [Entry; 23] = [
     lay(&p::TEMPLATE, instrument::Kind::Template),
     tool(&p::COMPASS, Group::Tools, Kind::Compass),
     tool(&s::MEASURE, Group::Tools, Kind::Measure),
-    tool(&p::FILL, Group::Fill, Kind::Fill),
+    tool(&s::HATCH, Group::Hatch, Kind::Hatch),
     tool(&s::TEXT, Group::Notes, Kind::Text),
     tool(&p::STICKY, Group::Notes, Kind::Sticky),
 ];

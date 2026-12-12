@@ -177,7 +177,7 @@ fn turn_cw(v: Vec2) -> Vec2 {
     Vec2::new(v.x * COS_STEP + v.y * SIN_STEP, -v.x * SIN_STEP + v.y * COS_STEP)
 }
 
-/// The closed outline around a centreline: left side, round end cap, right side back, round start cap. Fill it with
+/// The closed outline around a centreline: left side, round end cap, right side back, round start cap. Hatch it with
 /// the non-zero rule (sharp turns make the inner side overlap itself).
 pub fn outline(nodes: &[Node]) -> Vec<Point2> {
     let n = nodes.len();

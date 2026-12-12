@@ -31,7 +31,6 @@ pub static POLYLINE: C = draw("polyline", "Polyline", "PL");
 pub static RECTANGLE: C = draw("rectangle", "Rectangle", "REC").pair(&["template"]);
 pub static ARC: C = draw("arc", "Arc", "A").pair(&["compass"]);
 pub static CIRCLE: C = draw("circle", "Circle", "C").pair(&["compass"]);
-pub static HATCH: C = draw("hatch", "Hatch", "H").pair(&["fill"]);
 pub static OFFSET: C = op("offset", "Offset", F::Sketch, T::Draw, "OF");
 pub static TRIM: C = op("trim", "Trim", F::Sketch, T::Draw, "TR");
 pub static FILLET: C = op("fillet", "Fillet", F::Sketch, T::Draw, "F");
@@ -77,7 +76,6 @@ pub static ROWS: &[&C] = &[
     &RECTANGLE,
     &ARC,
     &CIRCLE,
-    &HATCH,
     &OFFSET,
     &TRIM,
     &FILLET,

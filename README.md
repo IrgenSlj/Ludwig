@@ -19,7 +19,7 @@ ready for use: it changes with each push and may break.
   - Limits: in the browser the engine runs on the test kernel, so measurements show as unverified, there is no exact
     section, and there is no STEP export. The installed program has all three.
 - **Ludwig Pad**
-  - Drawing: pencil, pens, brush, marker and watercolour on paper stocks; fills with hatches; text and sticky notes;
+  - Drawing: pencil, pens, brush, marker and watercolour on paper stocks; hatches; text and sticky notes;
     sheets as layers.
   - Instruments: a rule, set squares, a drafting head, a protractor, a shape template and a compass.
   - The file key (the mark, top left) saves and opens a sketch and exports an image. It also opens the settings.

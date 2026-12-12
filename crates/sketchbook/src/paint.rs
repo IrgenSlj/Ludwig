@@ -5,10 +5,10 @@
 //! colour of every mark is worked out here, once, so every client paints the same ink.
 
 use crate::dash::{self, Piece};
-use crate::fill::{self, Mark};
+use crate::hatch::{self, Mark};
 use crate::hit::{Take, Window};
 use crate::media;
-use crate::model::{Body, Fill, Item, Note, Place, Sticky};
+use crate::model::{Body, Hatch, Item, Note, Place, Sticky};
 use crate::outline::{self, Node};
 use crate::pen::{Colour, Pen, Size};
 use crate::{Point2, Vec2};
@@ -151,7 +151,7 @@ pub fn item(item: &Item, line: &[Node]) -> Vec<Part> {
     let pen = item.pen();
     match &item.body {
         Body::Stroke(_) | Body::Line(_) => self::line(line, pen),
-        Body::Fill(f) => fill(f, pen, &|p| place.apply(p), place.scale()),
+        Body::Hatch(f) => hatch(f, pen, &|p| place.apply(p), place.scale()),
         Body::Note(n) => note(n, pen, &place),
     }
 }
@@ -173,16 +173,16 @@ pub fn note(n: &Note, pen: Pen, place: &Place) -> Vec<Part> {
 }
 
 /// What a fill draws: its region tinted, then its hatch; a solid fill is one translucent region.
-pub fn fill(f: &Fill, pen: Pen, place: &dyn Fn(Point2) -> Point2, k: f64) -> Vec<Part> {
+pub fn hatch(f: &Hatch, pen: Pen, place: &dyn Fn(Point2) -> Point2, k: f64) -> Vec<Part> {
     let c = colour(pen);
     let size: Size = pen.size;
-    let rings: Vec<Vec<Point2>> = fill::rings(f).map(|r| r.iter().map(|p| place(*p)).collect()).collect();
-    if f.pattern == fill::Pattern::Solid {
+    let rings: Vec<Vec<Point2>> = hatch::rings(f).map(|r| r.iter().map(|p| place(*p)).collect()).collect();
+    if f.pattern == hatch::Pattern::Solid {
         return vec![Part { geom: Geom::Rings(rings), colour: Rgba((c.0 & 0xffff_ff00) | 0x8c) }];
     }
     let width = HATCH_PX * size.factor() * f.scale * k;
     let (mut segs, mut dots) = (Vec::new(), Vec::new());
-    for m in fill::hatch(f, size) {
+    for m in hatch::marks(f, size) {
         match m {
             Mark::Dash(a, b) => segs.push([place(a), place(b)]),
             Mark::Dot(p) => dots.push(place(p)),
@@ -204,7 +204,7 @@ mod tests {
     use crate::pen::Medium;
 
     #[test]
-    fn a_fill_tint_is_lighter_than_its_ink() {
+    fn a_solid_hatch_is_lighter_than_its_ink() {
         for medium in Medium::ALL {
             let ink = colour(Pen { medium, ..Pen::default() });
             assert!(tint(ink).0 & 0xff < ink.0 & 0xff, "{medium:?}");

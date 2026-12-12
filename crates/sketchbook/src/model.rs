@@ -4,8 +4,8 @@
 //! on each change, a deleted flag (a tombstone, never removed) and an order key. Two copies merge item by item
 //! with [`Meta::wins_over`], so every peer reaches the same book whatever order changes arrive in.
 
-use crate::fill::Pattern;
 use crate::frame::Frame;
+use crate::hatch::Pattern;
 use crate::json::names;
 use crate::order::OrderKey;
 use crate::paper::Stock;
@@ -137,9 +137,9 @@ pub struct Line {
     pub scale: f64,
 }
 
-/// A wash or hatch inside a closed boundary. The medium gives the colour, the size the density ([`crate::fill`]).
+/// A wash or hatch inside a closed boundary. The medium gives the colour, the size the density ([`crate::hatch`]).
 #[derive(Clone, Debug, PartialEq)]
-pub struct Fill {
+pub struct Hatch {
     pub pattern: Pattern,
     /// The outer ring, closed implicitly.
     pub boundary: Vec<Point2>,
@@ -217,7 +217,7 @@ impl Note {
 pub enum Body {
     Stroke(Stroke),
     Line(Line),
-    Fill(Fill),
+    Hatch(Hatch),
     Note(Note),
 }
 

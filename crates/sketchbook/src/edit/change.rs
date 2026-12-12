@@ -2,7 +2,7 @@
 
 use super::{Change, Edit, EditError, MAX_NOTE, Stamp, State, bump, fresh};
 use crate::Point2;
-use crate::fill;
+use crate::hatch;
 use crate::model::{
     Anchor, Body, Book, DEFAULT_VEIL, Edge, Item, ItemId, MAX_VEIL, Place, Sheet, SheetHead, SheetId, SheetKind,
 };
@@ -60,21 +60,21 @@ fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
             }
             Ok(())
         }
-        Body::Fill(f) => {
+        Body::Hatch(f) => {
             check_scale(f.scale)?;
-            if fill::rings(f).any(|r| r.len() < 3 || !finite(r)) {
-                return Err(EditError::Invalid("every fill ring needs three finite points"));
+            if hatch::rings(f).any(|r| r.len() < 3 || !finite(r)) {
+                return Err(EditError::Invalid("every hatch ring needs three finite points"));
             }
-            if fill::area(f).partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
-                return Err(EditError::Invalid("a fill must enclose an area"));
+            if hatch::area(f).partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+                return Err(EditError::Invalid("a hatch must enclose an area"));
             }
             let fine = f
                 .pattern
                 .families()
                 .iter()
-                .any(|fam| fill::line_count(f, size, fam).is_none_or(|c| c > fill::MAX_LINES));
+                .any(|fam| hatch::line_count(f, size, fam).is_none_or(|c| c > hatch::MAX_LINES));
             if fine {
-                return Err(EditError::Invalid("the hatch is too fine for the fill's size"));
+                return Err(EditError::Invalid("the hatch is too fine for its size"));
             }
             Ok(())
         }

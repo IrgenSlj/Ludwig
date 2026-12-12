@@ -210,14 +210,14 @@ fn tab_steps_the_fill_through_nested_regions() {
         }
         r.settle();
     }
-    r.cmd(r#"{"do":"pick","tool":"fill"}"#);
+    r.cmd(r#"{"do":"pick","tool":"hatch"}"#);
     r.mv(220.0, 220.0);
     assert_eq!(r.pad.chrome().status.choice, Some([0, 2]), "inside both squares");
     r.cmd(r#"{"do":"cycle"}"#);
     assert_eq!(r.pad.chrome().status.choice, Some([1, 2]));
     r.click(220.0, 220.0);
     r.settle();
-    let Body::Fill(f) = &live(&r)[2].body else { panic!("a fill") };
+    let Body::Hatch(f) = &live(&r)[2].body else { panic!("a hatch") };
     assert!(f.holes.is_empty(), "the outer square with the pointer inside the inner one has no hole around it");
     let span = f.boundary.iter().map(|p| p.x).fold(f64::MIN, f64::max)
         - f.boundary.iter().map(|p| p.x).fold(f64::MAX, f64::min);
