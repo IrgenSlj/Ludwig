@@ -5,4 +5,5 @@ dist/
 .env
 .DS_Store
 apps/pad/*.wasm
+apps/web/*.wasm
 __pycache__/

@@ -51,10 +51,15 @@ impl Base {
 
     /// Truck's geometric consistency check. `None` where Truck cannot run it:
     /// imported solids, and intersection curves (Truck 0.6 panics with
-    /// `unimplemented!`). An unverifiable solid is not reported valid.
+    /// `unimplemented!`). Those are skipped before the call rather than caught,
+    /// since a build without unwinding (the browser test site) cannot catch a
+    /// panic. An unverifiable solid is not reported valid.
     fn consistent(&self) -> Option<bool> {
         *self.consistent.get_or_init(|| {
             let s = self.modeled.as_ref()?;
+            if s.edge_iter().any(|e| matches!(e.curve(), truck_modeling::Curve::IntersectionCurve(_))) {
+                return None;
+            }
             catch_unwind(AssertUnwindSafe(|| s.is_geometric_consistent())).ok()
         })
     }

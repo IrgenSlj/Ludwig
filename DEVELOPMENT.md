@@ -54,11 +54,13 @@ under Preview 0.
 
 ## Test site
 
-Every push to main publishes the pad to `https://irgenslj.github.io/Ludwig/` (`.github/workflows/site.yml`).
+Every push to main publishes Ludwig and the pad to `https://irgenslj.github.io/Ludwig/` (`.github/workflows/site.yml`).
+Ludwig there runs its engine in the page on the test kernel (`crates/preview-web`; check it with
+`node tools/web-check.mjs`).
 To build the same site locally:
 
 ```bash
-tools/pad.sh && node tools/site.mjs && python3 -m http.server -d target/site
+tools/pad.sh && tools/web.sh && node tools/site.mjs && python3 -m http.server -d target/site
 ```
 
 ## Local research

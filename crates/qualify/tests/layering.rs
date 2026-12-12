@@ -18,6 +18,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
     // The Truck adapter is a dev-dependency for the Truck fixture test.
     ("qualify", &["ludwig-geometry", "ludwig-geometry-truck"]),
     ("preview", &["ludwig-engine", "ludwig-geometry", "ludwig-geometry-truck"]),
+    // Export attributes over the preview's routes, on the test kernel, for the test site only.
+    ("preview-web", &["ludwig-engine", "ludwig-geometry-truck", "ludwig-preview"]),
     (
         "cli",
         &[

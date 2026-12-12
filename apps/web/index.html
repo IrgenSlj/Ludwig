@@ -66,19 +66,28 @@
 <script>
 "use strict";
 const token = location.hash.slice(1);
+// On the public test site the engine runs in this page; `data-engine` names its module.
+const local = document.documentElement.dataset.engine;
+let engine = null;
 const $ = (id) => document.getElementById(id);
 let state = null;          // last /api/state
 const meshes = new Map();  // part id -> GPU buffers
 let busy = false;
 
 // ---------- API ----------
+// One request to the loopback server, or to the engine in this page; both answer with a Response.
+function send(method, path, body) {
+  const text = body === undefined ? undefined : JSON.stringify(body);
+  if (engine) return engine.fetch(method, path, text);
+  return fetch(path, { method, headers: { "X-Ludwig-Session": token, "Content-Type": "application/json" }, body: text });
+}
 async function api(method, path, body) {
-  const r = await fetch(path, {
-    method, headers: { "X-Ludwig-Session": token, "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  const r = await send(method, path, body);
   const v = await r.json().catch(() => ({ error: { code: "bad_reply", detail: `HTTP ${r.status}` } }));
-  if (!r.ok) throw v.error || { code: "http_" + r.status, detail: "" };
+  if (!r.ok) {
+    if (v.error?.code === "engine_restarted") load().catch(sayError);
+    throw v.error || { code: "http_" + r.status, detail: "" };
+  }
   return v;
 }
 function say(text, kind) { const m = $("msg"); m.textContent = text; m.className = kind || ""; }
@@ -215,7 +224,8 @@ function renderPanel() {
       tr("bounds", rep.bounds_max.map((v, k) => fmt(v - rep.bounds_min[k], 2)).join(" × ") + " mm");
       tr("faces / edges", `${rep.faces} / ${rep.edges}`);
       root.append(t);
-      root.append(row("export STEP",
+      // STEP export needs a disk: the installed program only.
+      if (!engine) root.append(row("export STEP",
         el("a", { href: "#", textContent: "mm", onclick: (e) => { e.preventDefault(); download(part.id, "mm"); } }),
         el("a", { href: "#", textContent: "m", onclick: (e) => { e.preventDefault(); download(part.id, "m"); } })));
     }
@@ -223,12 +233,16 @@ function renderPanel() {
 }
 
 async function download(part, unit) {
-  const r = await fetch(`/api/step?part=${part}&unit=${unit}`, { headers: { "X-Ludwig-Session": token } });
+  const r = await send("GET", `/api/step?part=${part}&unit=${unit}`);
   if (!r.ok) return sayError((await r.json()).error);
   const name = (r.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/)?.[1] || "part.step";
-  const a = el("a", { href: URL.createObjectURL(await r.blob()), download: name });
-  a.click(); URL.revokeObjectURL(a.href);
+  keep(await r.blob(), name);
   say(`exported ${name}`, "ok");
+}
+
+function keep(blob, name) {
+  const a = el("a", { href: URL.createObjectURL(blob), download: name });
+  a.click(); URL.revokeObjectURL(a.href);
 }
 
 // ---------- WebGL2 viewport ----------
@@ -467,12 +481,24 @@ $("cut").oninput = () => { updateCut(); draw(); requestSection(); };
 $("undo").onclick = () => history("undo");
 $("redo").onclick = () => history("redo");
 $("save").onclick = async () => {
-  try { const r = await api("POST", "/api/save"); say(`saved revision ${r.revision} to ${r.path}`, "ok"); } catch (e) { sayError(e); }
+  try {
+    const r = await api("POST", "/api/save");
+    // A host without a disk hands the document back to keep as a file.
+    if (r.file !== undefined) keep(new Blob([r.file], { type: "application/json" }), "frame.ludwig.json");
+    say(`saved revision ${r.revision} ${r.file !== undefined ? "as frame.ludwig.json" : "to " + r.path}`, "ok");
+  } catch (e) { sayError(e); }
 };
 
 // A new session URL in the same tab changes only the hash; start over with its token.
 addEventListener("hashchange", () => location.reload());
-if (!token) say("open the URL printed by `ludwig serve`; it carries the session token", "err");
+if (local) {
+  say("starting the engine…", "");
+  import("./engine.js")
+    .then((m) => m.engine(local))
+    .then((e) => { engine = e; return load(); })
+    .then(() => say("test build: the engine runs in this page on the test kernel; Save downloads the document", ""))
+    .catch(sayError);
+} else if (!token) say("open the URL printed by `ludwig serve`; it carries the session token", "err");
 else load().catch(sayError);
 </script>
 </body>

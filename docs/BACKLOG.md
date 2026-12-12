@@ -263,7 +263,7 @@ traces from the S8 devices.
 ### P. Hosting, the file key and the agent
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
-| P1 | Ludwig and the pad on a public test site under the owner's GitHub Pages, to try on a tablet before they are ready | `.github/workflows/site.yml` builds the pad's module and `tools/site.mjs` the site on every push to main; each file carries the build id so a device never mixes two builds; Ludwig joins when its engine runs in the browser | R3 | pad done; Ludwig planned |
+| P1 | Ludwig and the pad on a public test site under the owner's GitHub Pages, to try on a tablet before they are ready | `.github/workflows/site.yml` builds the pad's module and `tools/site.mjs` the site on every push to main; each file carries the build id so a device never mixes two builds; Ludwig runs its engine in the page on the test kernel (`crates/preview-web`, `apps/web/engine.js`) | R3 | done |
 | P2 | A round key with an X at the very bottom closes the pad and goes back to Ludwig, or to whichever program opened it; standalone there is no X | A host opens the pad with `?host=<name>`; only then is there a close key, at the very bottom under the rail. In a frame it posts `{ludwig:'pad', event:'close'}` to the host; opened as a page it goes back (`apps/pad/host.js`) | R3 | done |
 | P3 | A key in Ludwig opens the pad; its command is PAD | Ludwig-only row `pad`, alias PAD (in the table, planned); opens the pad over the current view | R3 | row in; key planned |
 | P4 | With Ludwig, the pad traces over the current view, with a key to reach any of Ludwig's sheets, plots and views | The pad's sheet takes the view's frame (O2); a key lists Ludwig's views to trace over | R3 | planned |

@@ -1,4 +1,5 @@
-// Builds the public test site into target/site: a landing page and Ludwig Pad. Run tools/pad.sh first.
+// Builds the public test site into target/site: a landing page, Ludwig and Ludwig Pad. Run tools/pad.sh and
+// tools/web.sh first.
 //   node tools/site.mjs [build]       build defaults to the short commit id
 // Every file a page loads carries ?v=<build>, so a device never mixes files of two builds from its cache.
 // Serve the result with: python3 -m http.server -d target/site
@@ -13,8 +14,11 @@ const build =
   process.argv[2] || execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 const v = `?v=${build}`;
 
-/** Copies an app's page, scripts and module, each reference to a sibling file stamped with the build. */
-function app(from, to, files) {
+/**
+ * Copies an app's page, scripts and module, each reference to a sibling file stamped with the build; `attrs` go on
+ * the page's root element.
+ */
+function app(from, to, files, attrs = '') {
   mkdirSync(`${out}/${to}`, { recursive: true });
   for (const f of readdirSync(`${root}${from}`).filter(files)) {
     const src = `${root}${from}/${f}`;
@@ -23,9 +27,9 @@ function app(from, to, files) {
       continue;
     }
     let text = readFileSync(src, 'utf8');
-    if (f.endsWith('.js')) text = text.replace(/(['"])(\.\/[\w-]+\.(?:js|wasm))\1/g, `$1$2${v}$1`);
+    text = text.replace(/(['"])(\.\/[\w-]+\.(?:js|wasm))\1/g, `$1$2${v}$1`);
     if (f.endsWith('.html')) {
-      text = text.replace(/src="([\w-]+\.js)"/g, `src="$1${v}"`).replace('<html', `<html data-build="${build}"`);
+      text = text.replace(/src="([\w-]+\.js)"/g, `src="$1${v}"`).replace('<html', `<html data-build="${build}"${attrs}`);
     }
     writeFileSync(`${out}/${to}/${f}`, text);
   }
@@ -33,6 +37,8 @@ function app(from, to, files) {
 
 rmSync(out, { recursive: true, force: true });
 app('apps/pad', 'pad', (f) => /\.(js|html|wasm)$/.test(f));
+// Ludwig with its engine in the page, on the test kernel.
+app('apps/web', 'ludwig', (f) => /^(index\.html|engine\.js|ludwig\.wasm)$/.test(f), ` data-engine="ludwig.wasm${v}"`);
 
 // The landing page: the badge on the left with the name to its right, then one key per program.
 const icon = readFileSync(`${root}apps/pad/index.html`, 'utf8').match(/<link rel="icon"[^>]*>/)[0];
@@ -62,6 +68,7 @@ p{margin:0;font-size:13px;color:#6B665E}
 <body>
 <h1>${badge}Ludwig</h1>
 <nav>
+<a href="ludwig/"><b>Ludwig</b>Model a frame and edit it; runs on the test kernel</a>
 <a href="pad/"><b>Ludwig Pad</b>Sketch, trace and draw with instruments</a>
 </nav>
 <p>Test build ${build}. Not ready: things change with every push and may break. Your sketches stay in this browser.</p>

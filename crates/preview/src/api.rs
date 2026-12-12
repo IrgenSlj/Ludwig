@@ -1,6 +1,6 @@
-//! JSON API routes. Status codes: 200 ok, 400 malformed request, 403 token,
-//! 404 unknown route or entity, 409 stale revision, 422 rejected by
-//! validation or the kernel, 500 local I/O.
+//! JSON API routes, pure over one [`Session`]: the loopback server and the browser build both host them. Status
+//! codes: 200 ok, 400 malformed request, 403 token, 404 unknown route or entity, 409 stale revision, 422 rejected by
+//! validation or the kernel, 500 local I/O, 501 not offered by this host.
 
 use std::path::Path;
 
@@ -107,7 +107,15 @@ pub fn state(session: &Session) -> Value {
     })
 }
 
-pub fn route(session: &mut Session, doc_path: &Path, scratch: &Path, req: &Request) -> Reply {
+/// Where a host keeps files. A host without a disk (the browser) gives neither: saving then returns the document's
+/// text for the client to keep, and STEP export is not offered.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Files<'a> {
+    pub document: Option<&'a Path>,
+    pub scratch: Option<&'a Path>,
+}
+
+pub fn route(session: &mut Session, files: Files, req: &Request) -> Reply {
     let result = match (req.method.as_str(), req.path.as_str()) {
         ("GET", "/api/state") => Ok(Reply::json(200, &state(session))),
         ("GET", "/api/mesh") => mesh(session, req),
@@ -124,17 +132,26 @@ pub fn route(session: &mut Session, doc_path: &Path, scratch: &Path, req: &Reque
                 Err(e) => rejected(&e),
             }
         }),
-        ("POST", "/api/save") => Ok(match persist::save(session.document(), doc_path) {
-            Ok(()) => {
-                Reply::json(200, &json!({ "path": doc_path.display().to_string(), "revision": session.revision() }))
-            }
-            Err(e) => Reply::error(500, "io", &format!("{}: {e}", doc_path.display())),
-        }),
-        ("GET", "/api/step") => step(session, scratch, req),
+        ("POST", "/api/save") => Ok(save(session, files.document)),
+        ("GET", "/api/step") => match files.scratch {
+            Some(scratch) => step(session, scratch, req),
+            None => Err(Reply::error(501, "unavailable", "STEP export runs in the installed program")),
+        },
         ("GET", "/api/section") => section(session, req),
         _ => Err(Reply::error(404, "not_found", &format!("{} {}", req.method, req.path))),
     };
     result.unwrap_or_else(|reply| reply)
+}
+
+fn save(session: &Session, path: Option<&Path>) -> Reply {
+    let revision = session.revision();
+    let Some(path) = path else {
+        return Reply::json(200, &json!({ "file": persist::to_json(session.document()), "revision": revision }));
+    };
+    match persist::save(session.document(), path) {
+        Ok(()) => Reply::json(200, &json!({ "path": path.display().to_string(), "revision": revision })),
+        Err(e) => Reply::error(500, "io", &format!("{}: {e}", path.display())),
+    }
 }
 
 fn mesh(session: &Session, req: &Request) -> Result<Reply, Reply> {

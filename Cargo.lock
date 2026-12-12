@@ -701,6 +701,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ludwig-preview-web"
+version = "0.0.0"
+dependencies = [
+ "ludwig-engine",
+ "ludwig-geometry-truck",
+ "ludwig-preview",
+ "serde_json",
+]
+
+[[package]]
 name = "ludwig-qualify"
 version = "0.0.0"
 dependencies = [

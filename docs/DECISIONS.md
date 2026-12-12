@@ -164,6 +164,30 @@ criteria live here; machine-specific measurements stay in the ignored
 - **Rejected:** draft 3's square toolbar buttons, ink-filled when on (two looks for one family of programs);
   building sharing solid's lilac (both `Tone::Make`, but a stage preset may show both keys at once).
 
+### Ludwig on the test site runs on the test kernel (P1, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12: Ludwig and the pad on the public test site, "even if it is not
+  ready"). Built in `crates/preview-web`, `apps/web/engine.js`, `tools/web.sh`, `tools/web-check.mjs`.
+- **Decision:** the test site's Ludwig runs its engine in the page. `ludwig-preview-web` compiles the engine, the
+  Truck adapter and the preview's routes (`api::route`, unchanged) to one WebAssembly module; `engine.js` answers
+  the client's requests from it with a `Response`, so `apps/web/index.html` reads both hosts the same way and
+  changes only its transport. The site sets `data-engine` on the page; `ludwig serve` does not.
+  - A host without a disk: saving hands the document's text back for the page to download; STEP export answers
+    501 and its row is hidden.
+  - The module imports the JS bindings of Truck's clock and random source (STEP headers, test helpers). No route
+    reaches them; the page answers each with a stub that throws. A browser build cannot catch a panic, so the
+    adapter now skips the consistency check Truck cannot run (intersection curves) before calling it, and a
+    kernel failure that still stops the module restarts it from the last document that built: one edit lost.
+  - Built for speed (`profile.web`: 1.75 MB, 527 KB gzip); opt-level z opened the sample three times slower.
+    `tools/web-check.mjs` holds the budget: the sample opens within 2 s and an edit commits within 1 s.
+- **Why:** a tablet reaches a static site, not a loopback server. The shipped kernel does not build for the
+  browser, and the test kernel already passes every route but the plane section, which the client shows as a
+  clip with a note.
+- **Limits:** Truck never ships; this crate is excluded from `cargo deny`'s shipped graph like the adapter. The
+  test site is no evidence for the shipped kernel's results.
+- **Rejected:** a hosted server per visitor (accounts and hosting, out of scope now); the wasm-bindgen tool chain
+  (a generator to install and pin for two imports no route calls).
+
 ### The file key heads the rail; a host gives the pad its close key (P5, P2, 2026-12-12)
 
 - **Status:** accepted (owner, 2026-12-12: the mark top left as the "master file button", settings inside it, an

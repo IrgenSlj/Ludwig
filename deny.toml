@@ -9,7 +9,10 @@
 no-default-features = true
 features = ["occt"]
 exclude-dev = true                        # test-only crates never ship
-exclude = ["ludwig-geometry-truck"]       # the qualification-only crate itself is a workspace member
+exclude = [
+    "ludwig-geometry-truck",              # the qualification-only crate itself is a workspace member
+    "ludwig-preview-web",                 # the test site's engine, on Truck; never ships
+]
 # Only the platforms we ship, so dependencies for other OSes add no noise.
 targets = [
     "aarch64-apple-darwin",
