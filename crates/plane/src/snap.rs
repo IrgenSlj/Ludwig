@@ -1,0 +1,366 @@
+//! Snap: the exact point a pick means.
+//!
+//! Given the cursor, an aperture in model mm (the host converts pixels), the curves with the host's keys and the
+//! kinds turned on, [`snap`] returns the best target: the first kind in [`Kind`]'s order that has a target inside the
+//! aperture, and of its targets the one nearest the cursor (on a tie, the first found, in the order the curves came).
+//! Every target is computed from the curves in closed form, never read from a display, and lies on its curves.
+//!
+//! A snap keeps its construction ([`On`]): which curves and which of their points. [`On::locate`] finds the point
+//! again from the curves, bit for bit while they are unchanged, and follows them when they move. The same
+//! construction is how an agent names a point without a cursor: "where A meets B" is `On::Intersection`.
+
+use crate::curve::Curve;
+use crate::hit::{Hit, hits};
+use ludwig_math::tol::Tol;
+use ludwig_math::vec::{Dir2, Point2};
+
+/// What a snap lands on, in priority order: an earlier kind with a target inside the aperture beats any later one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Kind {
+    /// The start or end of a segment or arc.
+    End,
+    /// Where two curves cross or touch.
+    Intersection,
+    /// The point halfway along a segment or arc.
+    Middle,
+    /// The centre of an arc or circle.
+    Centre,
+    /// An arc's or circle's point due east, north, west or south of its centre.
+    Quadrant,
+    /// The foot of the perpendicular from the last point.
+    Perpendicular,
+    /// Where a line from the last point touches an arc or circle.
+    Tangent,
+    /// The point of a curve nearest the cursor.
+    Nearest,
+    /// The nearest node of the grid.
+    Grid,
+}
+
+impl Kind {
+    /// Every kind, in priority order.
+    pub const ALL: [Kind; 9] = [
+        Kind::End,
+        Kind::Intersection,
+        Kind::Middle,
+        Kind::Centre,
+        Kind::Quadrant,
+        Kind::Perpendicular,
+        Kind::Tangent,
+        Kind::Nearest,
+        Kind::Grid,
+    ];
+}
+
+/// A set of kinds: the ones turned on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Kinds(u16);
+
+impl Kinds {
+    pub const NONE: Kinds = Kinds(0);
+    pub const ALL: Kinds = Kinds((1 << Kind::ALL.len()) - 1);
+
+    pub fn with(self, kind: Kind) -> Kinds {
+        Kinds(self.0 | 1 << kind as u16)
+    }
+
+    pub fn without(self, kind: Kind) -> Kinds {
+        Kinds(self.0 & !(1 << kind as u16))
+    }
+
+    pub fn has(self, kind: Kind) -> bool {
+        self.0 & 1 << kind as u16 != 0
+    }
+}
+
+/// A square grid: nodes at `origin` plus whole steps along x and y.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Grid {
+    pub origin: Point2,
+    pub step: f64,
+}
+
+impl Grid {
+    /// The node at whole steps `i` along x and `j` along y.
+    pub fn node(&self, i: i64, j: i64) -> Point2 {
+        Point2::new(self.origin.x + i as f64 * self.step, self.origin.y + j as f64 * self.step)
+    }
+}
+
+/// What the host asks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ask {
+    pub cursor: Point2,
+    /// How far from the cursor a target may lie, in model mm.
+    pub aperture: f64,
+    pub kinds: Kinds,
+    /// The last point picked, for perpendicular and tangent.
+    pub last: Option<Point2>,
+    pub grid: Option<Grid>,
+    /// The tolerance a target is on its curve within.
+    pub tol: Tol,
+}
+
+/// How a snapped point is made from the curves, with the host's keys for them. Where a construction has more than
+/// one point (two crossings, two tangents), the parameter picks the one meant: the nearest to it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum On<K> {
+    /// `t` is 0 (start) or 1 (end).
+    End {
+        curve: K,
+        t: f64,
+    },
+    /// `t1` on `a`, `t2` on `b`.
+    Intersection {
+        a: K,
+        b: K,
+        t1: f64,
+        t2: f64,
+    },
+    Middle {
+        curve: K,
+    },
+    Centre {
+        curve: K,
+    },
+    /// 0 east, 1 north, 2 west, 3 south of the centre.
+    Quadrant {
+        curve: K,
+        quarter: u8,
+    },
+    Perpendicular {
+        curve: K,
+        from: Point2,
+        t: f64,
+    },
+    Tangent {
+        curve: K,
+        from: Point2,
+        t: f64,
+    },
+    Nearest {
+        curve: K,
+        t: f64,
+    },
+    Grid {
+        i: i64,
+        j: i64,
+    },
+}
+
+/// A snapped point and how it is made.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Snap<K> {
+    pub at: Point2,
+    pub on: On<K>,
+}
+
+impl<K> Snap<K> {
+    pub fn kind(&self) -> Kind {
+        self.on.kind()
+    }
+}
+
+impl<K> On<K> {
+    pub fn kind(&self) -> Kind {
+        match self {
+            On::End { .. } => Kind::End,
+            On::Intersection { .. } => Kind::Intersection,
+            On::Middle { .. } => Kind::Middle,
+            On::Centre { .. } => Kind::Centre,
+            On::Quadrant { .. } => Kind::Quadrant,
+            On::Perpendicular { .. } => Kind::Perpendicular,
+            On::Tangent { .. } => Kind::Tangent,
+            On::Nearest { .. } => Kind::Nearest,
+            On::Grid { .. } => Kind::Grid,
+        }
+    }
+}
+
+impl<K: Copy> On<K> {
+    /// The point this construction makes from the curves as they are now (`find` gives a key's curve); `None` when a
+    /// curve is gone or no longer has such a point.
+    pub fn locate<'a>(&self, find: impl Fn(K) -> Option<&'a Curve>, grid: Option<&Grid>, tol: Tol) -> Option<Point2> {
+        let pick = |c: Vec<(f64, Point2)>, t: f64| {
+            c.into_iter().min_by(|p, q| (p.0 - t).abs().total_cmp(&(q.0 - t).abs())).map(|(_, p)| p)
+        };
+        match *self {
+            On::End { curve, t } => find(curve)?.ends().map(|(s, e)| if t < 0.5 { s } else { e }),
+            On::Intersection { a, b, t1, .. } => pick(crossings(find(a)?, find(b)?, tol), t1),
+            On::Middle { curve } => middle(find(curve)?),
+            On::Centre { curve } => centre(find(curve)?),
+            On::Quadrant { curve, quarter } => {
+                quadrants(find(curve)?, tol).into_iter().find(|q| q.0 == quarter).map(|q| q.1)
+            }
+            On::Perpendicular { curve, from, t } => pick(feet(find(curve)?, from, tol), t),
+            On::Tangent { curve, from, t } => pick(tangents(find(curve)?, from, tol), t),
+            On::Nearest { curve, t } => Some(find(curve)?.at(t)),
+            On::Grid { i, j } => grid.map(|g| g.node(i, j)),
+        }
+    }
+}
+
+/// The best target for the cursor, or `None` when no kind turned on has one inside the aperture.
+pub fn snap<'a, K: Copy + 'a>(ask: &Ask, curves: impl IntoIterator<Item = (K, &'a Curve)>) -> Option<Snap<K>> {
+    let all: Vec<(K, &Curve)> = curves.into_iter().collect();
+    let p = ask.cursor;
+    // A target on a curve is within the aperture only if the curve is.
+    let near: Vec<(K, &Curve)> = all.iter().copied().filter(|(_, c)| within(c, p, ask.aperture)).collect();
+    for kind in Kind::ALL.into_iter().filter(|&k| ask.kinds.has(k)) {
+        let mut best: Option<(f64, Snap<K>)> = None;
+        let mut offer = |at: Point2, on: On<K>| {
+            let d = at.distance(p);
+            if d <= ask.aperture && best.as_ref().is_none_or(|b| d < b.0) {
+                best = Some((d, Snap { at, on }));
+            }
+        };
+        match kind {
+            Kind::End => {
+                for &(k, c) in &near {
+                    if let Some((s, e)) = c.ends() {
+                        offer(s, On::End { curve: k, t: 0.0 });
+                        offer(e, On::End { curve: k, t: 1.0 });
+                    }
+                }
+            }
+            Kind::Intersection => {
+                for (i, &(a, ca)) in near.iter().enumerate() {
+                    for &(b, cb) in &near[i + 1..] {
+                        for h in hits(ca, cb, ask.tol) {
+                            if let Hit::Cross { at, t1, t2 } | Hit::Touch { at, t1, t2 } = h {
+                                offer(at, On::Intersection { a, b, t1, t2 });
+                            }
+                        }
+                    }
+                }
+            }
+            Kind::Middle => near.iter().for_each(|&(k, c)| {
+                middle(c).into_iter().for_each(|m| offer(m, On::Middle { curve: k }));
+            }),
+            // A centre lies off its curve, so every curve is asked.
+            Kind::Centre => all.iter().for_each(|&(k, c)| {
+                centre(c).into_iter().for_each(|m| offer(m, On::Centre { curve: k }));
+            }),
+            Kind::Quadrant => near.iter().for_each(|&(k, c)| {
+                quadrants(c, ask.tol).into_iter().for_each(|(quarter, q)| offer(q, On::Quadrant { curve: k, quarter }));
+            }),
+            Kind::Perpendicular | Kind::Tangent => {
+                let Some(from) = ask.last else { continue };
+                let square = kind == Kind::Perpendicular;
+                for &(k, c) in &near {
+                    let found = if square { feet(c, from, ask.tol) } else { tangents(c, from, ask.tol) };
+                    for (t, at) in found {
+                        let curve = k;
+                        offer(
+                            at,
+                            if square { On::Perpendicular { curve, from, t } } else { On::Tangent { curve, from, t } },
+                        );
+                    }
+                }
+            }
+            Kind::Nearest => near.iter().for_each(|&(k, c)| {
+                if let Some((t, at)) = c.nearest(p) {
+                    offer(at, On::Nearest { curve: k, t });
+                }
+            }),
+            Kind::Grid => {
+                if let Some(g) = ask.grid.filter(|g| g.step > 0.0) {
+                    let (i, j) = (((p.x - g.origin.x) / g.step).round(), ((p.y - g.origin.y) / g.step).round());
+                    let (i, j) = (i as i64, j as i64);
+                    offer(g.node(i, j), On::Grid { i, j });
+                }
+            }
+        }
+        if let Some((_, s)) = best {
+            return Some(s);
+        }
+    }
+    None
+}
+
+/// Whether the curve passes within `aperture` of `p`. An arc lies on its circle, so the distance to the circle rules
+/// most curves out before the exact test.
+fn within(c: &Curve, p: Point2, aperture: f64) -> bool {
+    if let Some((m, r)) = circle(c)
+        && (p.distance(m) - r).abs() > aperture
+    {
+        return false;
+    }
+    match c.nearest(p) {
+        Some((_, q)) => q.distance(p) <= aperture,
+        None => circle(c).is_some_and(|(_, r)| r <= aperture), // from the centre, every point is a radius away
+    }
+}
+
+fn middle(c: &Curve) -> Option<Point2> {
+    c.ends().map(|_| c.at(0.5))
+}
+
+fn centre(c: &Curve) -> Option<Point2> {
+    match c {
+        Curve::Seg(_) => None,
+        Curve::Arc(a) => Some(a.center()),
+        Curve::Circle(a) => Some(a.center()),
+    }
+}
+
+fn circle(c: &Curve) -> Option<(Point2, f64)> {
+    match c {
+        Curve::Seg(_) => None,
+        Curve::Arc(a) => Some((a.center(), a.radius())),
+        Curve::Circle(a) => Some((a.center(), a.radius())),
+    }
+}
+
+/// The quadrant points on the curve, each with its quarter; exact, as one coordinate is the centre's.
+fn quadrants(c: &Curve, tol: Tol) -> Vec<(u8, Point2)> {
+    let Some((m, r)) = circle(c) else { return Vec::new() };
+    let all = [(m.x + r, m.y), (m.x, m.y + r), (m.x - r, m.y), (m.x, m.y - r)];
+    (0..4u8).zip(all).map(|(q, (x, y))| (q, Point2::new(x, y))).filter(|&(_, q)| c.point_on(q, tol).is_some()).collect()
+}
+
+/// The crossing and touching points of two curves, with their parameters on the first.
+fn crossings(a: &Curve, b: &Curve, tol: Tol) -> Vec<(f64, Point2)> {
+    hits(a, b, tol)
+        .into_iter()
+        .filter_map(|h| match h {
+            Hit::Cross { at, t1, .. } | Hit::Touch { at, t1, .. } => Some((t1, at)),
+            Hit::Overlap { .. } => None,
+        })
+        .collect()
+}
+
+/// The points of the curve where the line from `from` meets it at a right angle: on a segment the foot of the
+/// perpendicular, inside the segment; on an arc or circle the two points on the line through the centre.
+fn feet(c: &Curve, from: Point2, tol: Tol) -> Vec<(f64, Point2)> {
+    let found = match c {
+        Curve::Seg(s) => {
+            let ab = s.b() - s.a();
+            vec![s.a() + ab * ((from - s.a()).dot(ab) / ab.length_squared())]
+        }
+        _ => {
+            let Some((m, r)) = circle(c) else { return Vec::new() };
+            let Some(u) = Dir2::new(from - m) else { return Vec::new() };
+            vec![m + u.vec() * r, m - u.vec() * r]
+        }
+    };
+    on_curve(c, found, tol)
+}
+
+/// The points where a line from `from`, outside the circle, touches an arc or circle. With `d` from the centre to
+/// `from`, they are the centre plus `d·r²/|d|²` and plus or minus `d⊥·r·√(|d|² − r²)/|d|²`: no angle is needed.
+fn tangents(c: &Curve, from: Point2, tol: Tol) -> Vec<(f64, Point2)> {
+    let Some((m, r)) = circle(c) else { return Vec::new() };
+    let d = from - m;
+    let dd = d.length_squared();
+    if d.length() - r <= tol.mm() {
+        return Vec::new();
+    }
+    let (along, across) = (d * (r * r / dd), d.perp() * (r * (dd - r * r).sqrt() / dd));
+    on_curve(c, vec![m + along + across, m + along - across], tol)
+}
+
+/// The points that lie on the curve, each with its parameter there.
+fn on_curve(c: &Curve, points: Vec<Point2>, tol: Tol) -> Vec<(f64, Point2)> {
+    points.into_iter().filter_map(|p| c.point_on(p, tol).map(|t| (t, p))).collect()
+}

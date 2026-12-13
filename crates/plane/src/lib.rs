@@ -4,6 +4,7 @@
 //! - [`curve`]: validated construction with its refusals, point and tangent along a curve, length, bounding box,
 //!   reversal, nearest point, split.
 //! - [`hit`]: curve against curve: crossings, touches and overlaps, with both curves' parameters.
+//! - [`snap`]: the exact point a pick means, by kind and priority, with the construction that finds it again.
 //!
 //! Points are K0's `Point2`, decisions take the caller's K0 `Tol`, and transcendentals come from `ludwig_math::num`,
 //! so the same input gives the same bits on every target, wasm included. Each 2D command becomes a pure function
@@ -13,3 +14,4 @@
 
 pub mod curve;
 pub mod hit;
+pub mod snap;

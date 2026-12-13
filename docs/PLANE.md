@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 2.1.
+**Now:** step 2.2.
 
 ## What we build
 
@@ -112,12 +112,20 @@ Representation (decided at 1.1):
 
 ### M2: snaps, and the first command end to end
 
-- [ ] **2.1 `snap`, the targets.** Given the cursor, an aperture in mm (the host converts pixels), the curves with
+- [x] **2.1 `snap`, the targets.** Given the cursor, an aperture in mm (the host converts pixels), the curves with
   their keys and the kinds turned on, it returns the best target. Kinds in priority order: end, intersection, middle,
   centre, quadrant, perpendicular, tangent (from the last point), nearest; grid last. The highest kind with a target
   inside the aperture wins, and then the nearest. The result is `Snap { at, kind, on: keys and parameters }`, enough to
   rebuild the point later (dimensions follow it). That construction is also how an agent names a point: a click on an
-  intersection and an agent's "where A meets B" store the same thing.
+  intersection and an agent's "where A meets B" store the same thing. Built as planned; settled on the way: the kind
+  is read from `on` (`Snap::kind`), and `On::locate` rebuilds the point from the curves, bit for bit while they are
+  unchanged, following them when they move, `None` once they no longer make it; where a construction has several
+  points (two crossings, two feet on a circle, two tangents) its parameter picks the one meant; a tie within a kind
+  goes to the curve given first; a foot on a segment lies inside it (extensions come with tracking, 2.2); no tangent
+  from a point on or inside the circle; the grid is square, an origin and a step. Speed: the centre kind asks every
+  curve, the others only curves within the aperture, and the distance to an arc's circle rules most out before the
+  exact test. Over 10,000 curves a snap takes 0.18 ms (p99 0.55 ms) natively and 0.21 ms (p99 0.25 ms) on wasm
+  (`tests/snap_time.rs`, run by hand), so the spatial index waits.
 - [ ] **2.2 `snap`, tracking.** Ortho and polar rays from the last point (angle steps from `ludwig_math::angle`, exact
   at the 15° directions), horizontal and vertical lines through points the cursor rested on, and the crossings of those
   lines with each other and with curves. A one-shot kind overrides the set for one pick.
