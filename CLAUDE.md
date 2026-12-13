@@ -33,6 +33,8 @@ cargo run --release -p ludwig-cli -- qualify --backend truck
 cargo run -p ludwig-cli --features occt -- serve [DOC.json] [--port N] [--backend occt|truck]
 ```
 
+CI (`.github/workflows/site.yml`) only builds and publishes the test site (icon check, `tools/pad.sh`, `tools/web.sh`, `tools/site.mjs`); no workflow runs the tests, clippy, fmt or `cargo deny`, so run those gates locally before every push.
+
 `qualify` prints a `ludwig.report/1` JSON report and exits with 0 pass, 1 checks failed or timed out, 2 fixture/usage error, or 3 backend unavailable (built without `--features occt`). `serve` prints a loopback URL with a session token. `apps/web/index.html` is embedded at build time, so rebuild after editing it.
 
 ## Architecture
@@ -48,6 +50,7 @@ Dependencies point one way, `geometry` → kernel adapters (`geometry-occt`, `ge
 - **Representations**: exact B-rep is the only authority for measurement and export. Meshes and GPU buffers are derived and never persisted.
 - **Preview** (`crates/preview`): a pure JSON API over one `Session` (`api::route`), served by a `tiny_http` loopback server with token and Host checks (feature `serve`). `crates/preview-web` answers the same routes in the browser for the public test site (Truck; `tools/web.sh`, `node tools/web-check.mjs`); `tools/site.mjs` builds the site, which every push to main publishes. The client (`apps/web/index.html`) is one hand-written WebGL2 file with no build step or third-party code. It holds only view state and changes the document only through `/api/command`, `/api/undo` and `/api/redo`. Section loops and dimensions come from `GET /api/section` (the kernel's exact cut).
 - **Qualification** (`crates/qualify`): a kernel-neutral runner drives an adapter through `fixtures/modeling/frame-detail.json` (`ludwig.fixture/1`, oracle values in the fixture) and emits the report. OCCT passes. Truck fails documented checks (see `crates/geometry-truck/README.md`), and `crates/qualify/tests/truck.rs` pins those findings.
+- `crates/mcp` is a one-line placeholder (no tools yet); `apps/fonts` holds the OFL outline faces both programs load.
 - UI, MCP and the future AI client must all go through the same command dispatcher. The AI seam never gains an edit the UI lacks (`docs/spec/12`, `docs/spec/15`).
 
 Keep source files under ~600 lines and split by concern before they grow past that. A crate's public items are its contract: change them deliberately and update `docs/WORKSPACE.md`.
