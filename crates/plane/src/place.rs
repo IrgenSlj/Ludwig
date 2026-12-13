@@ -1,0 +1,123 @@
+//! Motions of the plane: moves, turns, uniform scales and mirrors of points, curves and paths.
+//!
+//! A motion keeps one point fixed and works about it: `p ↦ about + L·(p − about) + by`, where `L` is a turn times a
+//! scale, mirrored or not. `L` is stored as numbers, never as an angle, so quarter turns, mirrors across horizontal,
+//! vertical and 45° lines, and power-of-two scales have exact entries (0, ±1, ±2ⁿ). Then:
+//! - the fixed point maps to itself exactly, and so does every point on a horizontal or vertical mirror line;
+//! - a coordinate an exact row leaves alone is kept to the bit, and equal coordinates stay equal, so a horizontal or
+//!   vertical segment stays horizontal or vertical under a quarter turn or an axis mirror;
+//! - about the origin, a quarter turn or an axis mirror only swaps and negates.
+//!
+//! Points map one by one, so ends shared bit for bit stay shared and a closed path stays closed. A mirror changes an
+//! arc's sense. A mapped curve is checked again as when it was made, so a motion that shrinks a curve below the
+//! tolerance or carries it out of model space is refused.
+
+use crate::curve::{Arc, Circle, Curve, Refusal, Seg};
+use crate::path::{Path, Refused, Span};
+use ludwig_math::tol::Tol;
+use ludwig_math::vec::{Dir2, Point2, Vec2};
+
+/// A move, turn, uniform scale or mirror; see the module's notes for which are exact.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Motion {
+    /// The point the linear part keeps fixed.
+    about: Point2,
+    /// The linear part, by rows.
+    rows: [[f64; 2]; 2],
+    /// The factor lengths are multiplied by.
+    scale: f64,
+    /// Added last.
+    by: Vec2,
+}
+
+impl Motion {
+    /// The motion that leaves every point where it is.
+    pub const IDENTITY: Motion =
+        Motion { about: Point2::ORIGIN, rows: [[1.0, 0.0], [0.0, 1.0]], scale: 1.0, by: Vec2::ZERO };
+
+    /// A move by `by`.
+    pub fn moved(by: Vec2) -> Motion {
+        Motion { by, ..Motion::IDENTITY }
+    }
+
+    /// A turn about `about` by the turn `by`, `(cos a, sin a)` (from `ludwig_math::angle`: exact at quarter turns).
+    pub fn turned(about: Point2, by: Dir2) -> Motion {
+        let (c, s) = (by.x(), by.y());
+        Motion { about, rows: [[c, -s], [s, c]], ..Motion::IDENTITY }
+    }
+
+    /// A uniform scale by `k` about `about`; refused unless `k` is finite and above zero.
+    pub fn scaled(about: Point2, k: f64) -> Result<Motion, Refusal> {
+        match k {
+            _ if !k.is_finite() => Err(Refusal::OutOfSpace),
+            _ if k <= 0.0 => Err(Refusal::Degenerate),
+            _ => Ok(Motion { about, rows: [[k, 0.0], [0.0, k]], scale: k, by: Vec2::ZERO }),
+        }
+    }
+
+    /// The mirror across the line through `a` and `b`; refused when they are no farther apart than the tolerance.
+    pub fn mirrored(a: Point2, b: Point2, tol: Tol) -> Result<Motion, Refusal> {
+        let d = b - a;
+        if !(d.x.is_finite() && d.y.is_finite()) {
+            return Err(Refusal::OutOfSpace);
+        }
+        if d.length() <= tol.mm() {
+            return Err(Refusal::Degenerate);
+        }
+        // The reflection's entries, cos 2φ and sin 2φ of the line's angle φ, as ratios: exact on the axes and at 45°.
+        let l2 = d.x * d.x + d.y * d.y;
+        let (c, s) = ((d.x * d.x - d.y * d.y) / l2, (2.0 * d.x * d.y) / l2);
+        Ok(Motion { about: a, rows: [[c, s], [s, -c]], ..Motion::IDENTITY })
+    }
+
+    /// Whether the motion mirrors: it turns counter-clockwise into clockwise.
+    pub fn mirrors(&self) -> bool {
+        let [[a, b], [c, d]] = self.rows;
+        a * d - b * c < 0.0
+    }
+
+    /// The factor lengths are multiplied by.
+    pub fn scale(&self) -> f64 {
+        self.scale
+    }
+
+    /// Where `p` goes.
+    pub fn point(&self, p: Point2) -> Point2 {
+        let d = p - self.about;
+        // A row that keeps its own coordinate keeps it exactly, where `about + (p − about)` could round.
+        let along = |row: [f64; 2], own: f64, at: f64, keeps: bool| {
+            if keeps { own } else { at + (row[0] * d.x + row[1] * d.y) }
+        };
+        let [rx, ry] = self.rows;
+        Point2::new(
+            along(rx, p.x, self.about.x, rx == [1.0, 0.0]) + self.by.x,
+            along(ry, p.y, self.about.y, ry == [0.0, 1.0]) + self.by.y,
+        )
+    }
+
+    /// The curve moved, checked again with the tolerance.
+    pub fn curve(&self, c: &Curve, tol: Tol) -> Result<Curve, Refusal> {
+        let p = |q| self.point(q);
+        match c {
+            Curve::Seg(s) => Seg::new(p(s.a()), p(s.b()), tol).map(Curve::Seg),
+            Curve::Arc(a) => {
+                Arc::new(p(a.center()), p(a.start()), p(a.end()), a.ccw() != self.mirrors(), tol).map(Curve::Arc)
+            }
+            Curve::Circle(k) => Circle::new(p(k.center()), k.radius() * self.scale, tol).map(Curve::Circle),
+        }
+    }
+
+    /// The path moved, each span checked again with the tolerance; a refused one is named.
+    pub fn path(&self, path: &Path, tol: Tol) -> Result<Path, Refused> {
+        let spans: Vec<Span> = path
+            .spans()
+            .map(|s| match s {
+                Span::Line { to } => Span::Line { to: self.point(to) },
+                Span::Arc { center, to, ccw } => {
+                    Span::Arc { center: self.point(center), to: self.point(to), ccw: ccw != self.mirrors() }
+                }
+            })
+            .collect();
+        Path::new(self.point(path.start()), &spans, tol)
+    }
+}

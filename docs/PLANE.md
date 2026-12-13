@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 3.1.
+**Now:** step 3.2.
 
 ## What we build
 
@@ -181,14 +181,20 @@ Representation (decided at 1.1):
 
 Each command has both surfaces from its first commit (D5): a pure function in `plane`, a batch and a tool.
 
-- [ ] **3.1 `place`.** A `Motion` holds a rotation as an exact (cos, sin) pair, a uniform scale, a translation and an
-  optional mirror. It is made from a move, from a rotation in degrees (exact at quarter turns, and at the 15° steps
-  through `ludwig_math::angle`), from a scale above zero, or from a mirror across the line through two points. It
-  applies to points, curves and paths, and under a mirror an arc changes its sense. Tests:
-  - quarter turns and axis mirrors to the bit;
-  - a mirror twice is the identity on them;
-  - lengths scale by the factor;
-  - a closed path stays closed to the bit.
+- [x] **3.1 `place`.** A `Motion` keeps one point fixed and works about it, `p ↦ about + L·(p − about) + by`, with
+  `L` stored as numbers, never as an angle. It is made by a move, by a turn about a point (a `Dir2` from
+  `ludwig_math::angle`, so quarter turns are exact), by a uniform scale above zero, or by a mirror across the line
+  through two points, whose entries come as ratios (exact on the axes and at 45°). It applies to points, curves and
+  paths, and a mirror turns arcs round. Settled on the way:
+  - a row that keeps its own coordinate keeps it to the bit, so the fixed point, every point on an axis mirror's
+    line, and each coordinate a quarter turn or an axis mirror leaves alone stay exact;
+  - about the origin, a quarter turn only swaps and negates;
+  - a mapped curve is checked again, so a scale that shrinks a span below the tolerance, or a move out of model
+    space, is refused and the span named;
+  - a turn keeps distances, and a mirror applied twice comes back, within 1e-8 mm over 2·10⁶ mm (20,000 cases).
+
+  No composition and no inverse yet: D6 (3.3) decides whether an item's place is folded in, and with it whether
+  they are needed.
 - [ ] **3.2 The batch as a call (D5).** The session takes a host's batch as one call. The call is dry by default and
   answers with a proposal: the new or changed items' names, their paths, exact lengths, and a verdict on each check
   sent with it. The commit is a second call on the proposal's base version. Line and polyline go through it first.
