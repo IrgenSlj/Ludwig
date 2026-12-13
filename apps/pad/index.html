@@ -11,9 +11,10 @@
 /* A matte paper page with one rail of round keys on the left: free-standing keys, a thin silver rim, a face
    washed in its group's colour with a paper grain, a little translucent over the sheet. */
 :root{--paper:#F6F5F1;--rule:#D8D6CF;--ink:#1E2026;--graphite:#5B6068;--muted:#80848B;--focus:#3266C4;--latch:#E9A93A;
-  --k:clamp(42px,7.4vh,56px);--s:calc(var(--k)*.76);--m:calc(var(--k)*1.18);--rim:2.5px;--gap:9px;
+  --k:calc(clamp(42px,7.4vh,56px)*.85);--s:calc(var(--k)*.76);--m:calc(var(--k)*1.18);--rim:2.5px;--gap:9px;
   --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .12 0 0 0 0 .12 0 0 0 0 .14 .8 0 0 0 -.33'/%3E%3C/filter%3E%3Crect width='96' height='96' filter='url(%23g)'/%3E%3C/svg%3E")}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font:14px/1.4 system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #pad{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
 button{font:inherit;color:inherit}
@@ -24,8 +25,8 @@ button{font:inherit;color:inherit}
 #rail{position:fixed;left:12px;top:12px;bottom:calc(12px + 4*(var(--s) + var(--gap)));display:flex;flex-flow:column wrap;align-content:flex-start;align-items:center;gap:var(--gap) 12px;z-index:2;pointer-events:none}
 #rail>*,#rail>*>*{pointer-events:auto}
 #tools{display:contents}
-/* The value keys are one block, right under the key of the tool that runs, else under the last key (B15); on a short
-   window they move to the next column together, never one alone. */
+/* The value keys are one block under the last tool key, always (B22); on a short window they move to the next column
+   together, never one alone. */
 #values{display:flex;flex-direction:column;align-items:center;gap:var(--gap);order:1000}
 #rail>#values{pointer-events:none}
 #rail .gap{flex:none;height:3px;pointer-events:none;order:999}

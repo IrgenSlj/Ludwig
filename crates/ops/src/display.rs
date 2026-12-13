@@ -65,8 +65,11 @@ pub struct Scale {
 pub struct Rest {
     /// The file key rests this long after the last input of any kind, s, and is the first back on any input.
     pub idle_s: f64,
-    /// A group of keys rests this long after the pointer was last near it, s.
+    /// The tool keys rest this long after the pointer was last near them, s.
     pub group_s: f64,
+    /// The plain keys, under the tool keys (what the tool draws with, and the foot), rest this long after the
+    /// pointer was last near them, s.
+    pub plain_s: f64,
     /// How near the pointer comes to wake a group, in key widths.
     pub near: f64,
 }
@@ -98,7 +101,7 @@ impl Default for Scale {
 
 impl Default for Rest {
     fn default() -> Self {
-        Self { idle_s: 10.0, group_s: 6.0, near: 1.0 }
+        Self { idle_s: 10.0, group_s: 6.0, plain_s: 5.0, near: 1.0 }
     }
 }
 
@@ -128,6 +131,7 @@ impl Display {
             rest: Rest {
                 idle_s: rest_time(self.rest.idle_s, IDLE_S, r.idle_s),
                 group_s: rest_time(self.rest.group_s, GROUP_S, r.group_s),
+                plain_s: rest_time(self.rest.plain_s, GROUP_S, r.plain_s),
                 near: within(self.rest.near, NEAR, r.near),
             },
             ..self
@@ -143,7 +147,7 @@ mod tests {
     fn the_defaults_are_a_calm_clean_screen() {
         let d = Display::default();
         assert_eq!((d.look, d.motion, d.contrast), (Look::Colour, Motion::System, Contrast::Normal));
-        assert_eq!((d.rest.idle_s, d.rest.group_s, d.rest.near), (10.0, 6.0, 1.0));
+        assert_eq!((d.rest.idle_s, d.rest.group_s, d.rest.plain_s, d.rest.near), (10.0, 6.0, 5.0, 1.0));
         assert_eq!(d.scale, Scale { all: 1.0, file: 1.0, tools: 1.0, values: 1.0, foot: 1.0 });
         assert_eq!(d.valid(), d);
     }
@@ -154,10 +158,10 @@ mod tests {
         d.scale.tools = 3.0;
         d.scale.all = f64::NAN;
         d.scale.foot = 1.25;
-        d.rest = Rest { idle_s: 0.0, group_s: 1.0, near: 9.0 };
+        d.rest = Rest { idle_s: 0.0, group_s: 1.0, plain_s: 200.0, near: 9.0 };
         let v = d.valid();
         assert_eq!((v.scale.tools, v.scale.all, v.scale.foot), (1.0, 1.0, 1.25));
-        assert_eq!((v.rest.idle_s, v.rest.group_s, v.rest.near), (0.0, 6.0, 1.0), "0 never rests");
+        assert_eq!((v.rest.idle_s, v.rest.group_s, v.rest.plain_s, v.rest.near), (0.0, 6.0, 5.0, 1.0), "0 never rests");
     }
 
     #[test]

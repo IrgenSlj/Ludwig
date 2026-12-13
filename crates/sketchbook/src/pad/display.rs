@@ -76,7 +76,11 @@ impl FromJson for Scale {
 
 impl ToJson for Rest {
     fn write(&self, out: &mut Out) {
-        out.obj().field("idle_s", &self.idle_s).field("group_s", &self.group_s).field("near", &self.near);
+        out.obj()
+            .field("idle_s", &self.idle_s)
+            .field("group_s", &self.group_s)
+            .field("plain_s", &self.plain_s)
+            .field("near", &self.near);
     }
 }
 
@@ -87,6 +91,7 @@ impl FromJson for Rest {
         Ok(Self {
             idle_s: f.or("idle_s", d.idle_s)?,
             group_s: f.or("group_s", d.group_s)?,
+            plain_s: f.or("plain_s", d.plain_s)?,
             near: f.or("near", d.near)?,
         })
     }

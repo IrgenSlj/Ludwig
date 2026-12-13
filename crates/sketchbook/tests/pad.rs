@@ -104,7 +104,8 @@ fn the_double_tap_gap_is_a_setting_the_pad_keeps() {
 fn the_display_settings_are_one_record_the_pad_keeps_and_hands_back() {
     let mut r = Rig::new();
     let d = r.pad.chrome().display;
-    assert_eq!((d.rest.idle_s, d.rest.group_s, d.rest.near), (10.0, 6.0, 1.0), "a calm default");
+    let rest = (d.rest.idle_s, d.rest.group_s, d.rest.plain_s, d.rest.near);
+    assert_eq!(rest, (10.0, 6.0, 5.0, 1.0), "a calm default: the plain keys under the tools go first");
     r.cmd(r#"{"do":"display","display":{"look":"mono","rest":{"idle_s":0,"group_s":2}}}"#);
     let c = r.pad.chrome();
     assert_eq!((c.display.rest.idle_s, c.display.rest.group_s), (0.0, 2.0), "0: the file key never rests");

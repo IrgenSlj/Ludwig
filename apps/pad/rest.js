@@ -1,6 +1,6 @@
 // The keys at rest (B20): out of sight while nothing comes near them, back as the pointer nears their place. Each
-// group (the tools, what they draw with, the foot) rests `group_s` after the pointer was last within `near` key
-// widths of it and wakes as it comes that near again. The file key rests on its own, `idle_s` after the last input
+// group (the tools, what they draw with, the foot) rests after the pointer was last within `near` key widths of it,
+// the tools `group_s` and the plain keys under them `plain_s`, and wakes as it comes that near again. The file key rests on its own, `idle_s` after the last input
 // of any kind and only once the others rest, and is the first back on any input. A touch or a pen that lands near a
 // resting group wakes it and does not draw; focus wakes the group it lands on. Nothing rests while a column or a
 // panel is open, while the values float at the pointer, in full screen (every key is out of sight), under reduced
@@ -60,7 +60,7 @@ export class Rest {
   rests() {
     const d = this.display;
     if (!d || this.full || d.motion === 'reduced' || (d.motion === 'system' && reduced.matches)) return false;
-    return d.rest.idle_s > 0 || d.rest.group_s > 0;
+    return d.rest.idle_s > 0 || d.rest.group_s > 0 || d.rest.plain_s > 0;
   }
 
   moved(e) {
@@ -99,7 +99,8 @@ export class Rest {
   stay(g) {
     if (!this.on) return;
     this.wake(g);
-    const s = g === 'file' ? this.display.rest.idle_s : this.display.rest.group_s;
+    const r = this.display.rest;
+    const s = g === 'file' ? r.idle_s : g === 'tools' ? r.group_s : r.plain_s;
     this.due[g] = s > 0 ? performance.now() + s * 1000 : Infinity;
     if (!this.timer || this.due[g] < this.next) this.arm(); // else the timer set fires sooner and settles then
   }

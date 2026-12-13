@@ -101,11 +101,11 @@ export class Chrome {
 
   render(s) {
     this.state = s;
-    this.undo.disabled = !s.can_undo;
-    this.redo.disabled = !s.can_redo;
+    // Undo and redo show only when there is something to take back or bring back.
+    this.undo.hidden = !s.can_undo;
+    this.redo.hidden = !s.can_redo;
     this.tools.render(s);
     this.values.render(s);
-    this.values.tray.style.order = String(this.tools.slot(s.values_under)); // under the running tool (B15)
     this.layers.render(s);
     this.settings.render(s);
     this.calibrate.render(s);

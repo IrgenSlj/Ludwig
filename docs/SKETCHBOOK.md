@@ -92,7 +92,8 @@ Outside the crate:
       rest, and the way to the screen size.
     - `rest.js`: the keys at rest (B20), by the display settings the chrome
       carries (`chrome.display.rest`). A group (tools, values, foot) fades
-      `group_s` after the pointer was last within `near` key widths of it
+      after the pointer was last within `near` key widths of it, the tools
+      `group_s` and the plain keys under them `plain_s` (B22),
       and comes back as it nears; the file key fades `idle_s` after the last
       input and only once the groups rest, and any input brings it back. A
       touch or pen press near a resting group wakes it and reaches nothing
