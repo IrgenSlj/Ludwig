@@ -735,6 +735,7 @@ version = "0.0.0"
 dependencies = [
  "ludwig-math",
  "ludwig-ops",
+ "ludwig-plane",
  "proptest",
  "zmij",
 ]

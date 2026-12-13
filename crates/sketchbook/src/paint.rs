@@ -156,7 +156,7 @@ pub fn item(item: &Item, line: &[Node]) -> Vec<Part> {
     let place = item.place;
     let pen = item.pen();
     match &item.body {
-        Body::Stroke(_) | Body::Line(_) => self::line(line, pen),
+        Body::Stroke(_) | Body::Line(_) | Body::Path(_) => self::line(line, pen),
         Body::Hatch(f) => hatch(f, pen, &|p| place.apply(p), place.scale()),
         Body::Note(n) => note(n, pen, &place),
         Body::Dimension(d) => dimension(d, pen, &place),

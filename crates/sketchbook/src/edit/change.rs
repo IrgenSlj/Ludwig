@@ -61,6 +61,8 @@ fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
             }
             Ok(())
         }
+        // Its curves were checked when it was made.
+        Body::Path(p) => check_scale(p.scale),
         Body::Hatch(f) => {
             check_scale(f.scale)?;
             if hatch::rings(f).any(|r| r.len() < 3 || !finite(r)) {

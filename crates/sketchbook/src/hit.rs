@@ -5,7 +5,7 @@
 //! same at every zoom.
 
 use crate::model::{Body, Item, Sheet};
-use crate::outline::{Node, line_nodes, trace};
+use crate::outline::{Node, line_nodes, path_nodes, trace};
 use crate::within::Within;
 use crate::{Point2, Vec2};
 use crate::{dimension, hatch};
@@ -115,6 +115,7 @@ impl Shape {
         match &item.body {
             Body::Stroke(s) => Shape::Line(placed(trace(item.medium, item.size, s))),
             Body::Line(l) => Shape::Line(placed(line_nodes(item.medium, item.size, l))),
+            Body::Path(p) => Shape::Line(placed(path_nodes(item.medium, item.size, p))),
             Body::Hatch(f) => {
                 Shape::Area(hatch::rings(f).map(|r| r.iter().map(|p| place.apply(*p)).collect()).collect())
             }

@@ -7,6 +7,7 @@
 //!   curve.
 //! - [`guide`]: tracking lines at whole degrees, from the last point and through points the cursor rested on.
 //! - [`snap`]: the exact point a pick means, by kind and priority, with the construction that finds it again.
+//! - [`path`]: segments and arcs end to end, sharing their ends bit for bit: the body a drawing keeps.
 //!
 //! Points are K0's `Point2`, decisions take the caller's K0 `Tol`, and transcendentals come from `ludwig_math::num`,
 //! so the same input gives the same bits on every target, wasm included. Each 2D command becomes a pure function
@@ -17,4 +18,5 @@
 pub mod curve;
 pub mod guide;
 pub mod hit;
+pub mod path;
 pub mod snap;

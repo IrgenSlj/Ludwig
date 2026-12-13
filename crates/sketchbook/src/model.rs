@@ -12,6 +12,7 @@ use crate::paper::Stock;
 pub use crate::pen::{Colour, Dash, Medium, Opacity, Outline, Pen, Size};
 use crate::view::Home;
 use crate::{Point2, Vec2};
+use ludwig_plane::path;
 
 /// The format tag written into every book.
 pub const FORMAT: &str = "ludwig.sketch/1";
@@ -137,6 +138,15 @@ pub struct Line {
     pub scale: f64,
 }
 
+/// Exact segments and arcs end to end, as Ludwig's 2D tools draw them on a plan, in model mm from its origin. The
+/// curves are the geometry, checked when made; the width is the medium's, constant.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Path {
+    pub path: path::Path,
+    /// Sheet units per screen pixel when it was drawn.
+    pub scale: f64,
+}
+
 /// A wash or hatch inside a closed boundary. The medium gives the colour, the size the density ([`crate::hatch`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Hatch {
@@ -240,6 +250,7 @@ impl Dimension {
 pub enum Body {
     Stroke(Stroke),
     Line(Line),
+    Path(Path),
     Hatch(Hatch),
     Note(Note),
     Dimension(Dimension),

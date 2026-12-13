@@ -5,11 +5,14 @@ use crate::Vec2;
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::model::{
-    Anchor, Body, Book, DEFAULT_VEIL, Dash, Dimension, Edge, Guide, Hatch, Item, Line, Meta, Note, Place, Rect, Sample,
-    Sheet, SheetHead, Size, Stroke,
+    Anchor, Body, Book, DEFAULT_VEIL, Dash, Dimension, Edge, Guide, Hatch, Item, Line, Meta, Note, Path, Place, Rect,
+    Sample, Sheet, SheetHead, Size, Stroke,
 };
 use crate::pen::{Opacity, Outline, StoredMedium};
 use crate::view::Home;
+use ludwig_math::tol::Tol;
+use ludwig_plane::curve::Refusal;
+use ludwig_plane::path::{self, Span};
 
 impl ToJson for Book {
     fn write(&self, out: &mut Out) {
@@ -270,13 +273,22 @@ impl FromJson for Sample {
 enum BodyKind {
     Stroke,
     Line,
+    Path,
     Hatch,
     Note,
     Dimension,
     /// A hatch as an earlier book named it: read, never written.
     Fill,
 }
-names!(BodyKind { Stroke: "stroke", Line: "line", Hatch: "hatch", Note: "note", Dimension: "dimension", Fill: "fill" });
+names!(BodyKind {
+    Stroke: "stroke",
+    Line: "line",
+    Path: "path",
+    Hatch: "hatch",
+    Note: "note",
+    Dimension: "dimension",
+    Fill: "fill",
+});
 
 impl ToJson for Body {
     fn write(&self, out: &mut Out) {
@@ -288,6 +300,11 @@ impl ToJson for Body {
                 .field("vertices", &l.vertices)
                 .field_if(l.closed, "closed", &l.closed)
                 .field("scale", &l.scale),
+            Body::Path(p) => o
+                .field("kind", &BodyKind::Path)
+                .field("start", &p.path.start())
+                .field("spans", &p.path.spans().collect::<Vec<_>>())
+                .field("scale", &p.scale),
             Body::Hatch(h) => o
                 .field("kind", &BodyKind::Hatch)
                 .field("pattern", &h.pattern)
@@ -310,6 +327,44 @@ impl ToJson for Body {
                 .field("scale", &d.scale),
         };
     }
+}
+
+/// A path's span: `{"to": [x, y]}` straight; an arc adds its `"center"` and `"ccw"`.
+impl ToJson for Span {
+    fn write(&self, out: &mut Out) {
+        let mut o = out.obj();
+        match self {
+            Span::Line { to } => o.field("to", to),
+            Span::Arc { center, to, ccw } => o.field("to", to).field("center", center).field("ccw", ccw),
+        };
+    }
+}
+
+impl FromJson for Span {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        let to = f.req("to")?;
+        Ok(match f.opt("center")? {
+            None => Span::Line { to },
+            Some(center) => Span::Arc { center, to, ccw: f.req("ccw")? },
+        })
+    }
+}
+
+/// A path from its start and spans, each checked as a curve to the model's resolution; a refusal names its span.
+fn read_path(f: &Fields) -> Result<path::Path, Error> {
+    let spans: Vec<Span> = f.req("spans")?;
+    if spans.is_empty() {
+        return Err(Error::new("a path needs a span").in_field("spans"));
+    }
+    path::Path::new(f.req("start")?, &spans, Tol::RESOLUTION).map_err(|r| {
+        let why = match r.why {
+            Refusal::OutOfSpace => "outside model space",
+            Refusal::Degenerate => "no longer than the resolution",
+            Refusal::OffCircle => "its end is off its circle",
+        };
+        Error::new(why).in_element(r.span).in_field("spans")
+    })
 }
 
 fn stroke<'o, 'a>(o: &'o mut Obj<'a>, s: &Stroke) -> &'o mut Obj<'a> {
@@ -335,6 +390,7 @@ impl FromJson for Body {
                 closed: f.or("closed", false)?,
                 scale: f.req("scale")?,
             }),
+            BodyKind::Path => Body::Path(Path { path: read_path(&f)?, scale: f.req("scale")? }),
             BodyKind::Hatch | BodyKind::Fill => Body::Hatch(Hatch {
                 pattern: f.req("pattern")?,
                 boundary: f.req("boundary")?,

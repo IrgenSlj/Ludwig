@@ -2,6 +2,37 @@
 
 How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](../DECISIONS.md).
 
+## Ludwig draws its 2D in the book, as exact paths; its tools are a second module (D2, 2026-12-13)
+
+- **Status:** accepted (`docs/PLANE.md` step 2.3). Built: `plane::path`, `Body::Path`, its record and its painting.
+- **Decision:** the book is the 2D document of both programs (N5, O2). Ludwig's 2D tools draw items on its sheets,
+  on a sheet over a plan view in model mm from the view's origin (`docs/COMMANDS.md` "Coordinates"). Versions,
+  undo, merge, sheets and the file are the pad's own.
+  - The body is `Body::Path`: segments and arcs end to end (`ludwig_plane::path::Path`). Each span is checked as
+    a curve when made and again when read, to the model's resolution (1e-6 mm). A span starts at the stored end
+    of the span before it, so the ends are shared bit for bit. A path is closed when its last span ends at its
+    start.
+  - Its record is `{"kind": "path", "start": [x, y], "spans": [{"to": [x, y]}, {"to": [x, y], "center": [x, y],
+    "ccw": true}], "scale": s}`. Floats are written as the shortest text that reads back ("JSON floats round-trip
+    exactly"), so a file keeps every bit. A refused span is named, as `spans[2]: its end is off its circle`.
+  - The pad reads every body. It paints a path as a line of the medium's width, arcs in steps of at most 3° by
+    K0's turn bisection (no sine), and hits it along that centreline. It moves a path by its place, like any
+    item, and Ludwig's tools read the curves through that place. The pad's eraser never cuts a path, as it never
+    cuts a fill or a note: cutting exact curves is trim's (M6), and erasing them by a pick is step 2.5's.
+  - The pad's module links only the curve checks: +2.7 KB gzip, to 442,904 B raw and 157,692 B gzip, 6.1 KB under
+    its 160 KB. The snaps, guides and Ludwig's 2D tools go into a second module, built from the same session with
+    them added. The pad's module never links them: curves with snaps and guides add 16.7 KB gzip, more than it
+    has left. Direction for 2.4: a crate of Ludwig's 2D tools over `sketchbook` and `plane`, whose catalogue
+    entries the session takes beside the pad's.
+  - A full circle is no span: it comes with its command.
+- **Rejected:**
+  - Ludwig's 2D in the engine's document: a second store the pad could not read without the engine.
+  - A polyline with bulges: a bulge's centre is computed, so a centre snap would not be the stored value.
+  - Each curve stored whole: every shared end twice in the file, free to differ.
+  - Arcs painted with `Arc::at`: it links sine and cosine into the pad (4.5 KB raw) for no gain.
+- **Would reverse:** a size pass on the pad that frees room for the snaps (then one module), or the pad editing
+  exact paths itself.
+
 ## Sketchbook: raw samples, whole-item versions, undo as new edits (2026-12-12)
 
 - **Decision:** a stroke stores the device's raw samples (position, pressure,

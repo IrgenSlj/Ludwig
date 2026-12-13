@@ -135,7 +135,7 @@ T4 and T11 go first.
 | R7.5 | Shared modules: key bindings, text and fonts, plot, the `.mies` format; the rule that a program carries every module it uses | A14 O9 O4 O11 O10 K2 | each with the first command that needs it (Q4) |
 | R7.6 | Ludwig in 2D on the pad's UI, sharing x and y and the data with the pad | N5 | next, with R7.8 (Q4) |
 | R7.7 | Clean codebase; the base marked complete | Q1 | planned |
-| R7.8 | The kernel's 2D compartments and the 2D commands one by one (Q4), then the 3D compartments for discussion (Q2); the steps are in `docs/PLANE.md` (Q6) | Q4 Q2 Q5 Q6 | started: M1 built (`crates/plane`, curves and their hits); M2 under way (snap targets and tracking built), next D2 and the host |
+| R7.8 | The kernel's 2D compartments and the 2D commands one by one (Q4), then the 3D compartments for discussion (Q2); the steps are in `docs/PLANE.md` (Q6) | Q4 Q2 Q5 Q6 | started: M1 built (`crates/plane`, curves and their hits); M2 under way (snap targets, tracking, and D2: exact paths in the book), next the D5 research and 2.4 |
 
 After the base: S6.4–S6.7 (the WebGL2 sheets, papers at true size, the
 swatch bench, tape, watercolour), S7 (diagrams and annotation), S8 (devices),

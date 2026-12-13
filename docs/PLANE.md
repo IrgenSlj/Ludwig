@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 2.3.
+**Now:** the D5 research in `lab/research/agent-access/`, then step 2.4.
 
 ## What we build
 
@@ -139,9 +139,14 @@ Representation (decided at 1.1):
   `Along` alone over the 90° set. The extension of a segment beyond a rested end waits for trim and extend (M6): its
   angle is not a whole degree. `hit::line_hits` gives an unbounded line's hits with a curve. Speed with 18 guides is
   unchanged (0.18 ms natively, 0.22 ms on wasm).
-- [ ] **2.3 Decision D2 and the host.** Read the pad session's tool catalogue, then decide where Ludwig's 2D entities
+- [x] **2.3 Decision D2 and the host.** Read the pad session's tool catalogue, then decide where Ludwig's 2D entities
   live and which module carries them (see D2). Record the decision. Add the exact body and its codec with a round-trip
-  test.
+  test. Settled: the book holds Ludwig's 2D as
+  `Body::Path`, segments and arcs end to end (`plane::path`: `Span`, `Path::new` naming a refused span, `spans`
+  giving the data back unchanged). Its record keeps every bit, and a refused span is named when read. The pad
+  paints a path in steps of at most 3° without sine, hits it, and never cuts it. The pad's module grew 2.7 KB gzip
+  (6.1 KB left); the snaps and Ludwig's tools go into a second module, as the snaps alone would overrun the pad's
+  budget (DECISIONS "Ludwig draws its 2D in the book, as exact paths; its tools are a second module").
 - [ ] **2.4 Line and polyline in the host, with snaps.** The tool collects picks from `snap` and keeps a line or a
   polyline with exact ends. Closing snaps to the start, and a zero-length segment is refused. A driven test runs it like
   `pad-check` does. The test site shows it, and the wasm cost is written in the review. The experiment for D5: the
@@ -182,7 +187,7 @@ M13, plot with print.
 | | Decision | When | Default |
 |---|---|---|---|
 | D1 | The crate's name and its layering edges | 1.1 | `ludwig-plane` on `ludwig-math`; `sketchbook`, `material` and the later `kernel` may depend on it |
-| D2 | Where Ludwig's 2D entities live, and which wasm module carries them | 2.3 | The book is the 2D document (sheets over a plan view in model mm, as `docs/COMMANDS.md` "Coordinates" has it), with an exact body of line and arc spans. Ludwig's 2D tools run in the same session as the pad's but are built into a second module, so the pad's stays within its 160 KB (8.8 KB were left on 2026-12-13) |
+| D2 | Where Ludwig's 2D entities live, and which wasm module carries them | 2.3 | Decided at 2.3: the book, as exact paths (`Body::Path` over `plane::path`). The pad's module links the curve checks (+2.7 KB gzip); the snaps and Ludwig's 2D tools go into a second module (DECISIONS "Ludwig draws its 2D in the book, as exact paths; its tools are a second module") |
 | D3 | Imported ellipses and splines before K6 | M4 | Refused with a reason; no approximation stored |
 | D4 | A font reader for text outlines (a new dependency) | M13 | Asks the owner |
 | D5 | How an agent drives the 2D commands (Q7) | M2 review, after the research in `lab/research/agent-access/` | The same command rows as the hand's, sent as one batch; each input is a value or a reference (a curve's name, its end, where two curves meet), never a screen point; the answer is a proposal with its diff and exact measures (`docs/ARCHITECTURE.md` "Edits, proposals and history") |

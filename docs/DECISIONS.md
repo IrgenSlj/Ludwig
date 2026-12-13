@@ -38,6 +38,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Sketchbook data, geometry, formats and painting: [decisions/sketchbook.md](decisions/sketchbook.md)
 
+- Ludwig draws its 2D in the book, as exact paths; its tools are a second module (D2, 2026-12-13)
 - Sketchbook: raw samples, whole-item versions, undo as new edits (2026-12-12)
 - Sketchbook: a few drawing aids, vector fills, its own light hatch (2026-12-12)
 - Sketch coordinates: a sheet stores its frame, the screen is derived (2026-12-12)

@@ -9,9 +9,12 @@
 //! same line from the same hand. The time constants give at 60 Hz the per-sample smoothing the pad was tuned with.
 
 use crate::media::{self, Spec};
-use crate::model::{Line, Medium, Pressure, Sample, Size, Stroke};
+use crate::model::{Line, Medium, Path, Pressure, Sample, Size, Stroke};
 use crate::within::Within;
 use crate::{Point2, Vec2};
+use ludwig_math::angle;
+use ludwig_math::vec::Dir2;
+use ludwig_plane::path::Span;
 
 /// Samples closer than this to the last kept one (screen pixels) are skipped.
 const MIN_STEP_PX: f64 = 0.6;
@@ -176,6 +179,25 @@ pub fn line_nodes(medium: Medium, size: Size, line: &Line) -> Vec<Node> {
     let r = line_radius(medium, size, line.scale);
     let close = line.closed.then(|| line.vertices.first()).flatten();
     line.vertices.iter().chain(close).map(|&at| Node { at, r }).collect()
+}
+
+/// The centreline of an exact path: its start, each span's end, and points along each arc no more than 3° apart
+/// (K0's turn steps, so no sine), each at the medium's width at half pressure, before its item's placement.
+pub fn path_nodes(medium: Medium, size: Size, path: &Path) -> Vec<Node> {
+    let r = line_radius(medium, size, path.scale);
+    let mut at = path.path.start();
+    let mut out = vec![Node { at, r }];
+    for span in path.path.spans() {
+        if let Span::Arc { center, to, ccw } = span {
+            let radius = at.distance(center);
+            let radial = |p: Point2| Dir2::new(p - center).expect("an arc's ends are off its centre");
+            let along = angle::steps(radial(at), radial(to), ccw);
+            out.extend(along.into_iter().map(|d| Node { at: center + d.vec() * radius, r }));
+        }
+        at = span.to();
+        out.push(Node { at, r });
+    }
+    out
 }
 
 fn turn_cw(v: Vec2) -> Vec2 {
