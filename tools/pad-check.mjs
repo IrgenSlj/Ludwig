@@ -1,7 +1,6 @@
 // Drives the built Ludwig Pad module the way the browser client does, and checks its budgets.
 // Run tools/pad.sh first, then: node tools/pad-check.mjs
-// Exits 1 when a check fails. Prints the measurements as JSON. In CI (CI=true) the timing budgets are reported in
-// `over`, not enforced: a shared runner's timings are not this machine's (docs/PLANE.md, step 0.1).
+// Exits 1 when a check fails, timings included (in CI too: docs/PLANE.md, step 0.2). Prints the measurements as JSON.
 
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -15,9 +14,6 @@ const bytes = readFileSync(new URL('../apps/pad/pad.wasm', import.meta.url));
 const pad = new Pad(await instantiate(bytes), 7, 0);
 const fails = [];
 const check = (ok, what) => ok || fails.push(what);
-const timed = process.env.CI !== 'true';
-const over = [];
-const checkTime = (ok, what) => ok || (timed ? fails : over).push(what);
 
 /** A client view of the scene, as the painter keeps it, without drawing. */
 const shown = { items: new Map(), orders: new Map(), layers: [], draft: null };
@@ -64,7 +60,7 @@ const p = (q) => lat[Math.floor(q * (lat.length - 1))];
 const order = [...shown.orders.values()][0] || [];
 check(order.length === STROKES, `order has ${order.length} strokes`);
 check(shown.items.size === STROKES, `scene shows ${shown.items.size} items`);
-checkTime(p(0.99) <= BUDGET.inputP99Ms, `input p99 ${p(0.99).toFixed(3)} ms`);
+check(p(0.99) <= BUDGET.inputP99Ms, `input p99 ${p(0.99).toFixed(3)} ms`);
 check(
   [...shown.items.values()].every((it) => it.parts[0].kind === KIND.INK),
   'strokes paint as ink',
@@ -90,7 +86,7 @@ let upserts = 0;
 decode(fresh.scene(), { reset() {}, layers() {}, remove() {}, upsert: () => upserts++, order() {}, draft() {} });
 check(upserts === STROKES, `reload shows ${upserts}`);
 check(fresh.book() === book, 'reload keeps the book');
-checkTime(loadMs <= BUDGET.loadMs, `load ${loadMs.toFixed(0)} ms`);
+check(loadMs <= BUDGET.loadMs, `load ${loadMs.toFixed(0)} ms`);
 
 // Layers are papers: the first sheet lies opaque; cut to A4 with a taped edge it has an outline and tape over it.
 take();
@@ -190,8 +186,6 @@ const report = {
   input: { n: lat.length, p50: +p(0.5).toFixed(4), p99: +p(0.99).toFixed(4), max: +lat.at(-1).toFixed(3) },
   load: { strokes: STROKES, bookBytes: book.length, ms: +loadMs.toFixed(1) },
   budget: BUDGET,
-  timing: timed ? 'enforced' : 'reported',
-  over,
   fails,
 };
 console.log(JSON.stringify(report, null, 2));

@@ -1,8 +1,7 @@
 // Drives Ludwig's browser engine through apps/web/engine.js the way the page does: open the sample, mesh every part,
 // cut a section, preview, commit and undo an edit, save and reopen, and refuse STEP. Run tools/web.sh first, then:
 //   node tools/web-check.mjs
-// Exits 1 when a check fails. Prints the measurements as JSON. In CI (CI=true) the timing budgets are reported in
-// `over`, not enforced: a shared runner's timings are not this machine's (docs/PLANE.md, step 0.1).
+// Exits 1 when a check fails, timings included (in CI too: docs/PLANE.md, step 0.2). Prints the measurements as JSON.
 
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -14,8 +13,6 @@ const BUDGET = { gzipBytes: 768 * 1024, openMs: 2000, editMs: 1000 };
 const bytes = readFileSync(new URL('../apps/web/ludwig.wasm', import.meta.url));
 const fails = [];
 const check = (ok, what) => ok || fails.push(what);
-const timed = process.env.CI !== 'true';
-const over = [];
 let measuredFar = null;
 
 let t = performance.now();
@@ -82,10 +79,7 @@ check((await api('GET', `/api/step?part=${part}&unit=mm`))[0] === 501, 'STEP is 
 
 const measured = { gzipBytes: gzipSync(bytes, { level: 9 }).length, openMs: Math.round(openMs), editMs: Math.round(editMs) };
 for (const [k, max] of Object.entries(BUDGET)) {
-  const ok = measured[k] <= max;
-  const what = `${k} ${measured[k]} > ${max}`;
-  if (k === 'gzipBytes' || timed) check(ok, what);
-  else if (!ok) over.push(what);
+  check(measured[k] <= max, `${k} ${measured[k]} > ${max}`);
 }
-console.log(JSON.stringify({ measured, far: measuredFar, budget: BUDGET, timing: timed ? 'enforced' : 'reported', over, fails }, null, 2));
+console.log(JSON.stringify({ measured, far: measuredFar, budget: BUDGET, fails }, null, 2));
 process.exit(fails.length ? 1 : 0);

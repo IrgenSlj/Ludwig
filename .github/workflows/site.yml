@@ -22,7 +22,7 @@ jobs:
       - run: python3 -I tools/icons/mark.py --check
       - run: tools/pad.sh
       - run: tools/web.sh
-      # The budgets and behaviour checks stop the publish (BACKLOG T4); timings are only reported here.
+      # The budgets, timings and behaviour checks stop the publish (BACKLOG T4, docs/PLANE.md 0.2).
       - run: node tools/pad-check.mjs
       - run: node tools/web-check.mjs
       - run: node tools/site.mjs

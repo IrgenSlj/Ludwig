@@ -69,8 +69,9 @@ Representation (decided at 1.1):
 
 - [x] **0.1 T4: the budget checks in CI.** `site.yml` runs `node tools/pad-check.mjs` and `node tools/web-check.mjs`
   after the builds, so a module over its size budget or a broken behaviour stops the publish. With `CI=true` the
-  timing budgets are reported in `over`, not enforced; locally they are enforced. Step 0.2 reads two runs' timings and
-  decides whether CI enforces them too.
+  timing budgets were reported, not enforced, until two runs were read (0.2). The two runs: input p99 0.41 and
+  0.33 ms of 1, load 150 and 130 ms of 1500, open 462 and 368 ms of 2000, edit 337 and 278 ms of 1000. Every timing
+  sat under half its budget, so CI now enforces them as the local run does.
 - [x] **0.2 T11: the web client's matrices in f64.** The page's view maths (`apps/web/index.html`, between its "view
   maths" markers) composes in JavaScript numbers; the view keeps the eye at the origin, each model matrix holds its
   origin minus the eye, the clip plane and the section's points are moved the same way, and only then are f32 copies
