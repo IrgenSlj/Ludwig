@@ -18,6 +18,11 @@ It is not a second numeric model: points are K0's `Point2`, decisions go through
 transcendentals come from `ludwig_math::num`, so the bits are the same on wasm. It holds no ellipses or splines (they
 come at K6) and stores no curve approximated by segments.
 
+It is built for programs, not for one kind of user: typed, pure and deterministic functions with exact answers. Two
+equal surfaces sit over it. The architect's hand works through tools, snaps and the pen; the agent works through
+batches whose inputs are references and values, never screen points, and reads exact queries and checks back (D5).
+A snap's construction is the reference both use.
+
 ## Guard rails: how we don't get lost
 
 1. **One step at a time.** Each step below is one commit: about 400 changed lines, tests and fixtures aside. It is
@@ -102,7 +107,8 @@ Representation (decided at 1.1):
   their keys and the kinds turned on, it returns the best target. Kinds in priority order: end, intersection, middle,
   centre, quadrant, perpendicular, tangent (from the last point), nearest; grid last. The highest kind with a target
   inside the aperture wins, and then the nearest. The result is `Snap { at, kind, on: keys and parameters }`, enough to
-  rebuild the point later (dimensions follow it).
+  rebuild the point later (dimensions follow it). That construction is also how an agent names a point: a click on an
+  intersection and an agent's "where A meets B" store the same thing.
 - [ ] **2.2 `snap`, tracking.** Ortho and polar rays from the last point (angle steps from `ludwig_math::angle`, exact
   at the 15° directions), horizontal and vertical lines through points the cursor rested on, and the crossings of those
   lines with each other and with curves. A one-shot kind overrides the set for one pick.
@@ -111,7 +117,8 @@ Representation (decided at 1.1):
   test.
 - [ ] **2.4 Line and polyline in the host, with snaps.** The tool collects picks from `snap` and keeps a line or a
   polyline with exact ends. Closing snaps to the start, and a zero-length segment is refused. A driven test runs it like
-  `pad-check` does. The test site shows it, and the wasm cost is written in the review.
+  `pad-check` does. The test site shows it, and the wasm cost is written in the review. The experiment for D5: the
+  same polyline is also built from a typed batch of references with no picks, and both give the same stored curves.
 - [ ] **2.5 Erase and select over exact curves.** The pick uses `curve::nearest` within the aperture.
 
 ### M3 onward: one line each until they come up
@@ -151,6 +158,7 @@ M13, plot with print.
 | D2 | Where Ludwig's 2D entities live, and which wasm module carries them | 2.3 | The book is the 2D document (sheets over a plan view in model mm, as `docs/COMMANDS.md` "Coordinates" has it), with an exact body of line and arc spans. Ludwig's 2D tools run in the same session as the pad's but are built into a second module, so the pad's stays within its 160 KB (8.8 KB were left on 2026-12-13) |
 | D3 | Imported ellipses and splines before K6 | M4 | Refused with a reason; no approximation stored |
 | D4 | A font reader for text outlines (a new dependency) | M13 | Asks the owner |
+| D5 | How an agent drives the 2D commands (Q7) | M2 review, after the research in `lab/research/agent-access/` | The same command rows as the hand's, sent as one batch; each input is a value or a reference (a curve's name, its end, where two curves meet), never a screen point; the answer is a proposal with its diff and exact measures (`docs/ARCHITECTURE.md` "Edits, proposals and history") |
 
 ## Reviews
 
