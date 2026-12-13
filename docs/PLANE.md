@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 2.4c.
+**Now:** step 2.4d.
 
 ## What we build
 
@@ -158,10 +158,12 @@ Representation (decided at 1.1):
     names). The sheet's paths are read where their places put them and resolve a reference bit for bit. A list of
     references builds lines (a path per segment; a later reference may name a segment made before it) or a
     polyline (one path, closed on request); a zero-length segment and a reference to a curve gone are refused.
-  - [ ] **2.4c Line and polyline tools.** The tools take their picks from `snap` over the sheet's paths and their
-    own segments, with polar guides from the last point, show the target's kind, and keep each pick as a reference,
-    building through the batch's functions. Closing snaps to the start, and a zero-length pick is not taken. The
-    experiment for D5: the hand's picks and a typed batch build the same items, pinned to the bit.
+  - [x] **2.4c Line and polyline tools.** The tools take their picks from `snap` over the sheet's paths and their
+    own segments, with polar guides every 15° from the last point, and mark the target's kind (a shape per kind,
+    5 px, with its guides). A pick keeps its construction when it names only the sheet's curves, its point when it
+    names the line's own. Line keeps a path per segment as it goes; polyline one path at a double tap, closed by a
+    pick on the start or a triple tap. A zero-length pick is not taken. The D5 experiment holds: four picks by hand
+    and the typed batch of the same references build the same items, bit for bit, for line and closed polyline.
   - [ ] **2.4d The second module on the test site.** The web crate with the drafting tools builds a second
     module, which the pad's client loads on its own page of the test site. A driven test runs line and polyline
     like `pad-check` does, and the wasm cost is written in the review.

@@ -28,7 +28,8 @@ pub const CIRCLE_PX: f64 = 24.0;
 /// The shortest piece a cut keeps, screen px.
 const CRUMB_PX: f64 = 1.5;
 /// The circle and the window as drawn: a thin grey line.
-pub(crate) const GUIDE: Rgba = Rgba(0x6a6e_76c0);
+/// The colour of guides drawn over the sheet.
+pub const GUIDE: Rgba = Rgba(0x6a6e_76c0);
 const GUIDE_PX: f64 = 1.0;
 
 /// The circle's radius in sheet units, from the style's radius: the circle eraser's and the circle fill's.

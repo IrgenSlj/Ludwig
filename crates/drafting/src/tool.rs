@@ -1,0 +1,210 @@
+//! Line and polyline over exact curves: each pick a snap on the sheet's paths, kept as its construction.
+//!
+//! The cursor snaps to the sheet's paths (read through their places), to the line's own segments and to polar
+//! guides every 15° from the last point; the draft marks the target's kind. A pick is kept as a [`Ref`] and
+//! resolved again on the curves, so the tool builds through the same functions a typed batch does ([`refs`]).
+//! Line keeps a path per segment as it goes and a pick on the chain's start ends it; polyline keeps one path, and
+//! a pick on its start closes it. A double tap ends either, a triple tap closes a polyline, Enter ends, Escape
+//! drops. A zero-length segment is refused: the pick is not taken.
+//!
+//! [`refs`]: crate::refs
+
+use crate::mark;
+use crate::refs::{self, Curves, Ref, TOL};
+use ludwig_plane::curve::{Curve, Seg};
+use ludwig_plane::guide::Guide;
+use ludwig_plane::path::{Path, Span};
+use ludwig_plane::snap::{self, Ask, Kind, Kinds, Snap};
+use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::edit::Edit;
+use ludwig_sketchbook::model::{self, Body};
+use ludwig_sketchbook::outline::path_nodes;
+use ludwig_sketchbook::paint;
+use ludwig_sketchbook::pen::Pen;
+use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
+
+/// How far from the cursor a target may lie, in screen px.
+pub const APERTURE_PX: f64 = 10.0;
+/// The polar guides' step from the last point, in degrees.
+pub const POLAR_DEG: u16 = 15;
+
+/// What the tool keeps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shape {
+    /// A path per segment.
+    Line,
+    /// One path.
+    Polyline,
+}
+
+/// A chain in progress: its points as resolved, and the references they came from.
+#[derive(Clone, Debug)]
+struct Live {
+    pen: Pen,
+    scale: f64,
+    points: Vec<Point2>,
+    refs: Vec<Ref>,
+}
+
+/// The line and polyline tool.
+#[derive(Clone, Debug)]
+pub struct Drafter {
+    shape: Shape,
+    live: Option<Live>,
+}
+
+impl Drafter {
+    pub fn new(shape: Shape) -> Self {
+        Self { shape, live: None }
+    }
+
+    /// The line's own segments not yet on the sheet: a polyline's, as snap targets.
+    fn own(&self) -> Vec<Curve> {
+        match (&self.live, self.shape) {
+            (Some(l), Shape::Polyline) => {
+                l.points.windows(2).filter_map(|w| Seg::new(w[0], w[1], TOL).ok().map(Curve::Seg)).collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// The target under the cursor, if any, with the sheet's curves it was found on.
+    fn target(&self, at: Point2, cx: &Cx) -> (Curves, Option<Snap<usize>>) {
+        let curves = cx.active().map(|s| Curves::of(s, TOL)).unwrap_or_default();
+        let last = self.live.as_ref().and_then(|l| l.points.last().copied());
+        let guides = last.map(|p| Guide::polar(p, POLAR_DEG)).unwrap_or_default();
+        let ask = Ask {
+            cursor: at,
+            aperture: APERTURE_PX * cx.units_per_px,
+            kinds: Kinds::ALL.without(Kind::Grid),
+            last,
+            grid: None,
+            guides: &guides,
+            tol: TOL,
+        };
+        let own = self.own();
+        let n = curves.len();
+        let all = curves.iter().chain(own.iter().enumerate().map(|(i, c)| (n + i, c)));
+        let hit = snap::snap(&ask, all);
+        (curves, hit)
+    }
+
+    /// The pick at the cursor: the target's construction when it names only the sheet's curves, else its point.
+    fn pick(&self, at: Point2, cx: &Cx) -> (Point2, Ref) {
+        let (curves, hit) = self.target(at, cx);
+        let Some(s) = hit else { return (at, Ref::At(at)) };
+        if s.on.curves().iter().any(|&&i| i >= curves.len()) {
+            return (s.at, Ref::At(s.at));
+        }
+        let r = Ref::On(s.on.map(|&i| curves.key(i).expect("a snapped curve is the sheet's").clone()));
+        match curves.resolve(&r, TOL) {
+            Some(p) => (p, r),
+            None => (s.at, Ref::At(s.at)),
+        }
+    }
+
+    fn place(&mut self, at: Point2, cx: &mut Cx) -> Outcome {
+        let (p, r) = self.pick(at, cx);
+        let Some(live) = &mut self.live else {
+            self.live = Some(Live { pen: cx.style.pen, scale: cx.units_per_px, points: vec![p], refs: vec![r] });
+            return self.hover(at, cx);
+        };
+        let (start, last, n) = (live.points[0], live.points[live.points.len() - 1], live.points.len());
+        let Ok(segment) = refs::segment(last, p, TOL) else { return Outcome::default() };
+        let closing = p == start && n >= 3;
+        if self.shape == Shape::Polyline && closing {
+            return self.end(true, cx);
+        }
+        live.points.push(p);
+        live.refs.push(r);
+        let edits = match self.shape {
+            Shape::Polyline => Vec::new(),
+            Shape::Line => vec![add(cx, live.pen, live.scale, segment)],
+        };
+        if closing {
+            self.live = None;
+        }
+        Outcome { edits, ..self.hover(at, cx) }
+    }
+
+    /// Ends the chain: a polyline keeps its path, built from its references (closed back to its start when asked).
+    fn end(&mut self, closed: bool, cx: &mut Cx) -> Outcome {
+        let Some(live) = self.live.take() else { return Outcome::clear() };
+        if self.shape == Shape::Line {
+            return Outcome::clear();
+        }
+        let curves = cx.active().map(|s| Curves::of(s, TOL)).unwrap_or_default();
+        let closed = closed && live.points.len() >= 3;
+        match refs::polyline(&curves, &live.refs, closed, TOL) {
+            Ok(path) => Outcome::commit(vec![add(cx, live.pen, live.scale, path)]),
+            Err(_) => Outcome::clear(),
+        }
+    }
+
+    /// The draft: the chain so far, the rubber band to the target and the target's mark.
+    fn hover(&self, at: Point2, cx: &Cx) -> Outcome {
+        let (_, hit) = self.target(at, cx);
+        let to = hit.as_ref().map_or(at, |s| s.at);
+        let mut parts = Vec::new();
+        if let Some(l) = &self.live {
+            let from = match self.shape {
+                Shape::Polyline => 0,
+                Shape::Line => l.points.len() - 1,
+            };
+            // The rubber band, unless it has no length yet (the pointer still on the last point).
+            let last = l.points[l.points.len() - 1];
+            let rubber = refs::segment(last, to, TOL).is_ok().then_some(&to);
+            let spans: Vec<_> = l.points[from + 1..].iter().chain(rubber).map(|&to| Span::Line { to }).collect();
+            if let Ok(path) = Path::new(l.points[from], &spans, TOL) {
+                let body = model::Path { path, scale: l.scale };
+                parts.extend(paint::line(&path_nodes(l.pen.medium, l.pen.size, &body), l.pen));
+            }
+        }
+        if let Some(s) = &hit {
+            parts.push(mark::mark(s, cx.units_per_px));
+        }
+        Outcome::draft(Draft { parts, hidden: Vec::new() })
+    }
+}
+
+/// The edit that keeps a path as a new item on the active sheet.
+fn add(cx: &mut Cx, pen: Pen, scale: f64, path: Path) -> Edit {
+    let id = cx.ids.item(cx.book.sheet(cx.sheet));
+    Edit::Add { sheet: cx.sheet.clone(), id, pen, body: Body::Path(model::Path { path, scale }) }
+}
+
+impl Tool for Drafter {
+    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        match *ev {
+            // The second and third taps of a series end the chain; they place nothing.
+            Event::Begin { p, count: 1, .. } => self.place(p.at, cx),
+            Event::Move { p } | Event::Hover { p } => self.hover(p.at, cx),
+            Event::End { p, tap: None } => self.place(p.at, cx),
+            Event::Settled { count: 2, .. } => self.end(false, cx),
+            Event::Settled { count, .. } if count > 2 => self.end(true, cx),
+            _ => Outcome::default(),
+        }
+    }
+
+    fn finish(&mut self, cx: &mut Cx) -> Outcome {
+        self.end(false, cx)
+    }
+
+    fn abort(&mut self) -> Outcome {
+        self.live = None;
+        Outcome::clear()
+    }
+
+    fn busy(&self) -> bool {
+        self.live.is_some()
+    }
+
+    fn latching(&self) -> bool {
+        false
+    }
+
+    /// The tool snaps on its own; the pad's aids would move the point first.
+    fn aided(&self) -> bool {
+        false
+    }
+}
