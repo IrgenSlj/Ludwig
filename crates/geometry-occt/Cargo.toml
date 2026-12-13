@@ -3,9 +3,13 @@ name = "ludwig-geometry-occt"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
 publish.workspace = true
 # OCCT 7.9 is LGPL-2.1 with the Open CASCADE exception, linked dynamically.
 # See README.md for the obligations.
+
+[lints]
+workspace = true
 
 [features]
 # Builds and links the C++ bridge against an installed OCCT.

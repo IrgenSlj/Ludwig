@@ -3,7 +3,11 @@ name = "ludwig-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
 publish.workspace = true
+
+[lints]
+workspace = true
 
 [features]
 # Links the native OCCT backend. Off by default: the Rust-only build needs no native package.
