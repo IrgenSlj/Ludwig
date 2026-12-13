@@ -1,7 +1,6 @@
 # Backlog: owner requests for the sketchbook and the design
 
-Every request the project owner made in the design sessions of 2026-12-11 and
-2026-12-12 (the review of S2–S5 included), in our words, so none has to be written twice. The verbatim
+Every request the project owner has made since 2026-12-11, in our words, so none has to be written twice. The verbatim
 messages are kept locally in `lab/research/owner-notes/verbatim.md`. An item
 leaves this list only as **done** (with the commit or artifact), **dropped**
 (by the owner) or **deferred** (with the reason).
@@ -13,8 +12,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
   measuring. It lives in `crates/sketchbook`. The browser calls the same crate
   compiled to wasm. JavaScript only draws and forwards pointer events, so the
   prototype cannot drift from the tested logic. That drift is what made the
-  double tap feel inconsistent. A probe on 2026-12-12 built the crate for the
-  browser at 205 KB with no imports and no new dependency, about 10 ns a call.
+  double tap feel inconsistent.
 - **Stages S1–S8 run in order.** Each ends with:
   - the gates green (`-D warnings` tests, clippy, fmt, wasm tests);
   - a commit to main, pushed;
@@ -46,6 +44,26 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
   modular architecture as part of the overall infrastructure, with methodical
   code and named design patterns. The plan is `docs/SKETCHBOOK.md`. P4 is
   reference only, and no P4 code is carried over unreviewed.
+
+## Waiting on the owner
+
+Questions parked while the work went on (2026-12-12 to 13). Ask them together; each answer becomes a row or a
+change to one.
+
+1. May the pad name the architects behind the round glasses and the cocktail glass? For now they are
+   "Round glasses" and "Cocktail glass" (D10, D11).
+2. One-letter tool keys: H, L and T are the owner's aliases. Are V (select) and E (eraser) free (A14)?
+3. A dimension drawn with a wide marker looks heavy. Should a dimension always use a fine line (G4)?
+4. Should the pad keep a quick measure that leaves nothing on the sheet, beside the dimension (G4)?
+5. Where does the close key sit on a pop-up (L18)?
+6. Full screen took F. Does zoom to fit lose F (B21)?
+7. Do the value keys at the pointer stay there after a pick (C7)?
+8. Does match properties also set the current drawing style (H6)?
+9. Is a 200 mm 45° set square right? Are the template's sizes (0.75× to 2×) and its knob easy to see (D12, D8)?
+10. Should the drink move (a slow light on the liquid), and may a stroke draw through a lens (D10, D11)?
+
+From shorter session notes, to be put to the owner in full: deleting the test sheets; a touch near resting keys;
+the "9 s"; the white card on the design canvas's Column board; the readouts' legibility; looks for the pens.
 
 ## Stages
 
@@ -96,6 +114,7 @@ in daily use goes first.
 | R7.2 | The rail at rest and the mark: keys rest and wake in order with the times as settings, the zoom key under layers, the bigger file key in angles and cladding, value keys only while their command runs, the wheel; the design canvas cleared; the provisional list of display settings both programs share | B16 B19 B20 C4 C5 L15 L16 L19 | done |
 | R7.3 | Pop-ups: one template; Layers with an opacity slider and one EDIT key per sheet; the sheet's settings in a pop-up and the paper's edit mode (edges, corners, move) | F12 F13 L18 | done |
 | R7.4 | Drawing: line opacity and flow as a value key, the value keys at the pointer on a two-finger click (first, asked 2026-12-12; done 1e76e20 but flow); then (asked 2026-12-12, after) the tool's keys under its key while it runs (B15), the hatch's outline with a fill and a stroke colour and a swap on X (H10), Shift and Alt on a drag decided (A9), the common design editors' shortcuts for the drawing values (A15); hatch by circle and by window, the round glasses and the cocktail glass, smaller instruments; the R1 remainder (the tool's keys under its group key, the eraser drawn as a thing, scaling instruments, measure as a dimension, match properties) | ~~C6 C7 B15 H10 A9 A15 H8 C2 D10 D11 D12 D7 D8 G4 H6~~ | done (flow waits for S6) |
+| Retro | A retrospective and a critique of R7.1–R7.4 in a fresh session, before any new work (owner, 2026-12-13); its findings become rows here | Q3 | next |
 | R7.5 | Shared modules: key bindings, text and fonts, plot, the `.mies` format; the rule that a program carries every module it uses | A14 O9 O4 O11 O10 K2 | planned |
 | R7.6 | Ludwig in 2D on the pad's UI, sharing x and y and the data with the pad | N5 | planned |
 | R7.7 | Clean codebase; the base marked complete | Q1 | planned |
@@ -327,6 +346,7 @@ traces from the S8 devices.
 |---|---|---|---|---|
 | Q1 | Clean the codebase of old and extra code and mark the base complete | Remove what nothing uses and what a later module replaced; one commit marks the base | R7 | planned |
 | Q2 | Discuss the kernel's modules and compartments, so the 2D and then the 3D commands are built right | A paper for the owner: the kernel stages, the 2D compartments the commands need, the order | R7 | after Q1 |
+| Q3 | Start the next session fresh with a retrospective and a critique, so the engineering improves | PLAN.md Status lists the measured inputs; findings go here or into "How the work runs"; a ground rule changes only with the owner | R7 | next |
 
 ### P. Hosting, the file key and the agent
 | Id | Request | How | Stage | State |

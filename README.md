@@ -21,7 +21,8 @@ ready for use: it changes with each push and may break.
 - **Ludwig Pad**
   - Drawing: pencil, pens, brush, marker and watercolour on paper stocks; hatches; text and sticky notes;
     sheets as layers.
-  - Instruments: a rule, set squares, a drafting head, a protractor, a shape template and a compass.
+  - Instruments: a rule, set squares, a drafting head, a protractor, a shape template and a compass; round
+    glasses that enlarge the sketch below and a cocktail glass to draw round.
   - The file key (the mark, top left) saves and opens a sketch and exports an image. It also opens the settings.
   - Sketches are kept in the browser.
 
@@ -32,7 +33,7 @@ ready for use: it changes with each push and may break.
 | Engine and preview (`crates/engine`, `crates/preview`, `apps/web`) | Preview 0 runs. Revisions, dry runs, rejection of stale edits, undo as new revisions, exact sections, save and reopen |
 | Kernel qualification (`crates/qualify`) | OCCT 7.9.3 passes the frame-detail fixture, 139 of 139 checks. Truck fails documented checks and is a test kernel only |
 | Own kernel (`crates/math`) | Stage K0, the base maths: exact predicates, closed-form intersections, loop areas. It gives the same bits on native and wasm |
-| Sketchbook (`crates/sketchbook`, `apps/pad`) | Stages S1–S5 and parts of S6 are done. The wasm module is under 512 KB, with input p99 under 1 ms |
+| Sketchbook (`crates/sketchbook`, `apps/pad`) | Complete for daily drawing (stages S1–S5, the owner's reviews to R7.4); the media (S6) are in steps. The wasm module is 155 KB gzip of a 160 KB budget, with input p99 under 1 ms |
 | Commands (`crates/ops`) | One table both programs host, with the operator, tool, aid and instant lifecycle |
 | Materials (`crates/material`) | M1: section hatches with an exact clip, and a metric catalogue |
 
