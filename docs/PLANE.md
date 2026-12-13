@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 3.2.
+**Now:** step 3.3.
 
 ## What we build
 
@@ -195,7 +195,7 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
 
   No composition and no inverse yet: D6 (3.3) decides whether an item's place is folded in, and with it whether
   they are needed.
-- [ ] **3.2 The batch as a call (D5).** The session takes a host's batch as one call. The call is dry by default and
+- [x] **3.2 The batch as a call (D5).** The session takes a host's batch as one call. The call is dry by default and
   answers with a proposal: the new or changed items' names, their paths, exact lengths, and a verdict on each check
   sent with it. The commit is a second call on the proposal's base version. Line and polyline go through it first.
   If the session needs a plug for it, as 2.4a was for tools, that plug is its own commit first.
@@ -205,8 +205,13 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
     item's exact length, judged within the resolution. Only the drafting module exports the call and its commit, so
     the pad's module stays at 158,214 B gzip (+64 B). pad-check keeps the best of three rounds for the drafting
     hover's p99: on a loaded machine one round can stall, while a slow hover is slow in all three.
-  - [ ] 3.2b Line and polyline answer the call: their references as JSON, the proposal and commit equal to the
-    hand's picks to the bit.
+  - [x] 3.2b Line and polyline answer the call: their references as JSON, the proposal and commit equal to the
+    hand's picks to the bit, ids, pens and scale included. A reference is `[x, y]` or `{"on": kind, ...}` with the
+    snap's kinds and fields; a span left out is 0; no grid, as references resolve without one. A closed polyline
+    takes three points in the batch too, as by hand. The revision now moves only where the book changed, so an undo
+    with nothing to undo leaves a proposal live. The client's `wasm.js` gains `call` and `commit`, and pad-check
+    calls a line on the drafting module, commits it, and has a stale commit refused. The drafting module is
+    187,649 B gzip (+3.2 KB), 8.9 KB under its ceiling.
 - [ ] **3.3 Move and copy, and decision D6.** Each takes a base point and a target, both references or values. Copy
   keeps the originals and gives the copies new names. The tool works on the selection: two picks with snaps, with
   the items shown moved under the pointer.
@@ -276,7 +281,7 @@ M13, plot with print.
 | D2 | Where Ludwig's 2D entities live, and which wasm module carries them | 2.3 | Decided at 2.3: the book, as exact paths (`Body::Path` over `plane::path`). The pad's module links the curve checks (+2.7 KB gzip); the snaps and Ludwig's 2D tools go into a second module (DECISIONS "Ludwig draws its 2D in the book, as exact paths; its tools are a second module") |
 | D3 | Imported ellipses and splines before K6 | M4 | Refused with a reason; no approximation stored |
 | D4 | A font reader for text outlines (a new dependency) | M13 | Asks the owner |
-| D5 | How an agent drives the 2D commands (Q7) | M2 review | Decided at the M2 review as proposed: the same command rows as the hand's, each input a value or a reference resolved once, never a screen point, no persistent constraint yet; a batch runs dry by default, its proposal judges the checks sent with it, and the commit is a separate call. Built so far: references and the batch (2.4b), the hand equal to the batch to the bit (2.4c); the dry call is 3.2 (DECISIONS "An agent drives the 2D commands by references and batches, the hand by tools") |
+| D5 | How an agent drives the 2D commands (Q7) | M2 review | Decided at the M2 review as proposed: the same command rows as the hand's, each input a value or a reference resolved once, never a screen point, no persistent constraint yet; a batch runs dry by default, its proposal judges the checks sent with it, and the commit is a separate call. Built: references and the batch (2.4b), the hand equal to the batch to the bit (2.4c), the dry call and its commit, the hand equal to the call (3.2) (DECISIONS "An agent drives the 2D commands by references and batches, the hand by tools") |
 | D6 | How a transform reaches a drafted path | 3.3 | The path's coordinates are rewritten through `place` with its place folded in, so a mirror is possible and the file holds the exact result; the pad's own drag keeps moving any item by its place |
 | D7 | How a full circle is stored | 4.1 | A closed path of two half arcs between quadrants, unless trim (M6) or the arrangement (M8) needs one curve |
 

@@ -289,6 +289,7 @@ impl Pad {
             edit::redo(&mut self.book, &mut self.history, stamp)
         };
         if done {
+            self.revision += 1;
             self.scene.sync(&self.book, &mut self.cache);
             self.work_on(self.sheet.clone());
         }

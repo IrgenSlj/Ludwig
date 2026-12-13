@@ -39,14 +39,29 @@ export class Pad {
     return this.x.pad_tick(t);
   }
 
-  /** Runs a command object; returns effect bits, or throws with the pad's reason. */
-  command(cmd) {
-    const bytes = enc.encode(JSON.stringify(cmd));
+  /** Sends an object as JSON to an export; returns what it answers, or throws with the pad's reason. */
+  send(f, obj) {
+    const bytes = enc.encode(JSON.stringify(obj));
     const ptr = this.x.io_reserve(bytes.length);
     new Uint8Array(this.x.memory.buffer, ptr, bytes.length).set(bytes);
-    const out = this.x.pad_command(bytes.length);
+    const out = f(bytes.length);
     if (out & REFUSED) throw new Error(dec.decode(this.bytes(out & ~REFUSED & 0x7fffffff)));
     return out;
+  }
+
+  /** Runs a command object; returns effect bits. */
+  command(cmd) {
+    return this.send(this.x.pad_command, cmd);
+  }
+
+  /** The drafting module only: a row called dry with `{id, args, checks}`; returns its proposal. */
+  call(req) {
+    return JSON.parse(dec.decode(this.bytes(this.send(this.x.pad_call, req))));
+  }
+
+  /** The drafting module only: commits the proposal made on `base`; returns effect bits. */
+  commit(base) {
+    return this.send(this.x.pad_commit, { base });
   }
 
   /** Scene records since the last call, as a DataView valid until the next call. */

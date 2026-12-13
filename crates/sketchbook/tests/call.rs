@@ -88,6 +88,12 @@ fn a_dry_call_proposes_and_the_commit_makes_exactly_that() {
 fn a_change_to_the_book_makes_the_proposal_stale() {
     let mut r = rig();
     let p = r.pad.call("line", &args(THREE_FOUR), Vec::new()).unwrap().clone();
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(
+        r.pad.proposal(),
+        Some(&p),
+        "an undo with nothing to undo leaves the book, and the proposal, as they were"
+    );
     let n = r.items();
     r.drag((100.0, 100.0), (300.0, 160.0)); // the pencil, the session's first tool
     assert_eq!(r.items(), n + 1, "the hand drew a stroke");

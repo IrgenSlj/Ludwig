@@ -3,8 +3,9 @@
 //!
 //! The tools are plugged into the session's catalogue ([`ENTRIES`]); the sketchbook never names them. Each pick is a
 //! [`refs::Ref`], and a program builds the same items from a typed list of them with no picks ([`refs::lines`],
-//! [`refs::polyline`]).
+//! [`refs::polyline`]), or calls the row with the list as JSON ([`call`]).
 
+pub mod call;
 pub mod mark;
 pub mod refs;
 pub mod tool;
@@ -32,7 +33,7 @@ pub static ENTRIES: [Entry; 2] = [
         cmd: &shared::LINE,
         group: Group::Sketch,
         name: "Line",
-        kind: Kind::Plug(Plug { id: "exact_line", make: line, controls: CONTROLS, call: None }),
+        kind: Kind::Plug(Plug { id: "exact_line", make: line, controls: CONTROLS, call: Some(call::line) }),
         medium: None,
     },
     Entry {
@@ -40,7 +41,7 @@ pub static ENTRIES: [Entry; 2] = [
         cmd: &ludwig::POLYLINE,
         group: Group::Sketch,
         name: "Polyline",
-        kind: Kind::Plug(Plug { id: "exact_polyline", make: polyline, controls: CONTROLS, call: None }),
+        kind: Kind::Plug(Plug { id: "exact_polyline", make: polyline, controls: CONTROLS, call: Some(call::polyline) }),
         medium: None,
     },
 ];

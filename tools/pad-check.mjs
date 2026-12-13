@@ -224,6 +224,34 @@ const dP99 = Math.min(
 check(paths().length === 1003, `drafting: ${paths().length} paths`);
 check(dP99 <= BUDGET.inputP99Ms, `drafting hover p99 ${dP99.toFixed(3)} ms`);
 for (const m of ['unicode/printable.rs', 'num/flt2dec', 'num/dec2flt']) check(!dBytes.includes(m), `drafting links ${m}`);
+// A program's call (docs/PLANE.md 3.2): a line from the origin line's start, dry, with a check on its length, then
+// committed on the proposal's base; a commit after the book has changed is refused.
+check(!pad.x.pad_call && !pad.x.pad_commit, "the pad's module exports no call");
+const origin = JSON.parse(dPad.book()).sheets[0].items.find((i) => i.body.kind === 'path');
+const [fx, fy] = origin.body.start;
+const ask = (to) => ({
+  id: 'line',
+  args: { refs: [{ on: 'end', curve: { item: origin.meta.id }, t: 0 }, to] },
+  checks: [{ item: 0, length: Math.hypot(to[0] - fx, to[1] - fy) }],
+});
+const proposal = dPad.call(ask([fx + 3, fy + 4]));
+check(proposal.ok && proposal.made.length === 1 && Math.abs(proposal.made[0].length - 5) < 1e-9, 'a 3-4-5 line proposed');
+check(bits(proposal.made[0].body.start) === bits(origin.body.start), "the call's line starts on the origin's, to the bit");
+check(paths().length === 1003, 'a proposal changes nothing');
+dPad.commit(proposal.base);
+check(paths().length === 1004, 'the commit makes it');
+const stale = dPad.call(ask([fx + 6, fy + 8])).base;
+dPad.command({ do: 'undo' });
+const refusal = (f) => {
+  try {
+    f();
+  } catch (e) {
+    return e.message;
+  }
+};
+const live = () => JSON.parse(dPad.book()).sheets[0].items.filter((i) => !i.meta.deleted && i.body.kind === 'path');
+check(/stale/.test(refusal(() => dPad.commit(stale))) && live().length === 1003, 'a stale proposal is refused');
+check(/segment 0 is refused/.test(refusal(() => dPad.call(ask([fx, fy])))), 'a call that makes nothing says why');
 
 const gzip = gzipSync(bytes, { level: 9 }).length;
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);

@@ -22,7 +22,8 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 ## An agent drives the 2D commands by references and batches, the hand by tools (D5, 2026-12-13)
 
 - **Status:** accepted at the M2 review (`docs/PLANE.md`). Built: `drafting::refs` (references and the batch) and
-  line and polyline tools that build through it. The dry call, its proposal and its checks are step 3.2.
+  line and polyline tools that build through it; the dry call (3.2): `Pad::call` proposes, with a verdict per
+  check, `Pad::commit_proposal` commits on the proposal's base, and line and polyline answer it to the hand's bit.
 - **Decision:** Ludwig serves two equal surfaces over one set of command rows (BACKLOG Q7):
   - the architect's hand, through tools, snaps and the pen;
   - an agent, through batches.

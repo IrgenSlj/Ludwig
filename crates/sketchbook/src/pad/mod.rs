@@ -234,9 +234,8 @@ impl Pad {
         self.scene.take()
     }
 
-    /// The stamp of a change to the book; the revision moves with it.
+    /// The stamp of a change to the book.
     fn stamp(&mut self) -> Stamp {
-        self.revision += 1;
         Stamp { nonce: self.nonces.next(), at_ms: (self.epoch_ms + self.now_ms).max(0.0) as u64 }
     }
 
@@ -460,6 +459,7 @@ impl Pad {
         let stamp = self.stamp();
         match edit::commit(&mut self.book, &mut self.history, edits, stamp) {
             Ok(()) => {
+                self.revision += 1;
                 self.scene.sync(&self.book, &mut self.cache);
                 self.changed.chrome = true;
                 true

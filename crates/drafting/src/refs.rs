@@ -109,7 +109,7 @@ pub enum Fault {
     Unresolved(usize),
     /// A segment is refused (its index, from 0), as a curve is: a zero-length one is degenerate.
     Refused(Refused),
-    /// Fewer than two points.
+    /// Fewer than two points, or than three for a closed polyline.
     TooFew,
 }
 
@@ -118,11 +118,11 @@ pub fn points(curves: &Curves, refs: &[Ref], tol: Tol) -> Result<Vec<Point2>, Fa
     refs.iter().enumerate().map(|(i, r)| curves.resolve(r, tol).ok_or(Fault::Unresolved(i))).collect()
 }
 
-/// One path through the points, closed back to the first when asked.
+/// One path through the points, closed back to the first when asked; closed, it takes three at least.
 pub fn polyline(curves: &Curves, refs: &[Ref], closed: bool, tol: Tol) -> Result<Path, Fault> {
     let points = points(curves, refs, tol)?;
     let [start, rest @ ..] = points.as_slice() else { return Err(Fault::TooFew) };
-    if rest.is_empty() {
+    if rest.is_empty() || closed && rest.len() < 2 {
         return Err(Fault::TooFew);
     }
     let spans: Vec<Span> = rest.iter().chain(closed.then_some(start)).map(|&to| Span::Line { to }).collect();
