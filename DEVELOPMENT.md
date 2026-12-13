@@ -7,12 +7,15 @@ Rust 1.95.0, Edition 2024. The crate map and dependency rules are in
 
 ```bash
 cargo test --workspace --locked
-RUSTFLAGS="-D warnings" cargo test --workspace --locked   # the CI-equivalent gate
-cargo clippy --workspace --all-targets -- -D warnings
+RUSTFLAGS="-D warnings" cargo test --workspace --locked   # the CI gate
+cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo fmt --all --check
+cargo deny check
 ```
 
-The Rust-only workspace needs no native package.
+The Rust-only workspace needs no native package. CI (`.github/workflows/rust.yml`) runs these four on
+Linux for every push to main and every pull request, with default features. The OCCT tests and clippy
+on the native bridge, and the wasm runs of `ludwig-math` below, still run only locally.
 
 The base maths' tests (`ludwig-math`, the kernel's K0) also run on wasm, to check its results are
 bit-identical across targets (needs Node; `tools/wasi-run.mjs` is the runner):
