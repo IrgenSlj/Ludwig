@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/math", "crates/ops", "crates/sketchbook", "crates/sketchbook-web", "crates/material", "crates/plane", "crates/geometry", "crates/geometry-occt", "crates/geometry-truck", "crates/engine", "crates/qualify", "crates/preview", "crates/preview-web", "crates/cli", "crates/mcp"]
+members = ["crates/math", "crates/ops", "crates/sketchbook", "crates/sketchbook-web", "crates/material", "crates/plane", "crates/drafting", "crates/geometry", "crates/geometry-occt", "crates/geometry-truck", "crates/engine", "crates/qualify", "crates/preview", "crates/preview-web", "crates/cli", "crates/mcp"]
 resolver = "3"
 
 [workspace.package]

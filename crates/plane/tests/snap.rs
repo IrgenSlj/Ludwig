@@ -140,6 +140,18 @@ fn a_snap_follows_its_curves() {
     assert_eq!(s.on.locate(|k| c.get(k + 5), None, T), None, "a curve is gone");
 }
 
+#[test]
+fn a_construction_keeps_the_hosts_names() {
+    let c = [seg((0.0, 0.0), (10.0, 10.0)), seg((0.0, 10.0), (10.0, 0.0))];
+    let s = run(&ask(5.0, 5.2, 1.0), &c).unwrap();
+    let names = ["wall", "beam"];
+    let named = s.on.map(|&k| names[k]);
+    assert_eq!(named.curves(), [&"wall", &"beam"]);
+    let back = named.map(|n| names.iter().position(|m| m == n).unwrap());
+    assert_eq!(back, s.on);
+    assert_eq!(back.locate(|k| c.get(k), None, T).map(|p| p.x.to_bits()), Some(s.at.x.to_bits()));
+}
+
 proptest! {
     /// A snap lies within the aperture, on its curves and guides, and its construction finds it again bit for bit.
     #[test]

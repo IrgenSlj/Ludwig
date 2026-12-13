@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 2.4b.
+**Now:** step 2.4c.
 
 ## What we build
 
@@ -147,18 +147,22 @@ Representation (decided at 1.1):
   paints a path in steps of at most 3° without sine, hits it, and never cuts it. The pad's module grew 2.7 KB gzip
   (6.1 KB left); the snaps and Ludwig's tools go into a second module, as the snaps alone would overrun the pad's
   budget (DECISIONS "Ludwig draws its 2D in the book, as exact paths; its tools are a second module").
-- [ ] **2.4 Line and polyline in the host, with snaps**, in three commits:
+- [ ] **2.4 Line and polyline in the host, with snaps**, in four commits:
   - [x] **2.4a The session takes plugged tools.** The catalogue becomes a value the pad's session is made with: the
     pad's entries, and a host's entries, each replacing the pad's of its id or joining its group. A plugged kind is
     an id, a factory and the controls it reads. The pad behaves as before; a test plugs a tool and picks it.
     Built: `Catalogue` (resolved once into a list, `faults` for a host's tests), `Kind::Plug`, `Config.catalogue`.
     The pad's module grew 458 B gzip, to 158,150 B (5.6 KB under).
-  - [ ] **2.4b Line and polyline over exact curves** (`crates/drafting`, over `sketchbook` and `plane`). The tool
-    takes its picks from `snap` over the sheet's paths, read through their places, shows the target's kind, and
-    keeps each pick's construction. Line keeps a path per segment, polyline one path. Closing snaps to the start,
-    and a zero-length segment is refused. The experiment for D5: a typed batch of references (values or snap
-    constructions) builds the same items with no picks, pinned to the bit.
-  - [ ] **2.4c The second module on the test site.** The web crate with the drafting tools builds a second
+  - [x] **2.4b References and the batch** (`crates/drafting`, over `sketchbook` and `plane`). A point is a value or
+    a snap's construction naming the sheet's curves by item and span (`On::map` carries a construction to those
+    names). The sheet's paths are read where their places put them and resolve a reference bit for bit. A list of
+    references builds lines (a path per segment; a later reference may name a segment made before it) or a
+    polyline (one path, closed on request); a zero-length segment and a reference to a curve gone are refused.
+  - [ ] **2.4c Line and polyline tools.** The tools take their picks from `snap` over the sheet's paths and their
+    own segments, with polar guides from the last point, show the target's kind, and keep each pick as a reference,
+    building through the batch's functions. Closing snaps to the start, and a zero-length pick is not taken. The
+    experiment for D5: the hand's picks and a typed batch build the same items, pinned to the bit.
+  - [ ] **2.4d The second module on the test site.** The web crate with the drafting tools builds a second
     module, which the pad's client loads on its own page of the test site. A driven test runs line and polyline
     like `pad-check` does, and the wasm cost is written in the review.
 - [ ] **2.5 Erase and select over exact curves.** The pick uses `curve::nearest` within the aperture.

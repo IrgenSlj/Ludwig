@@ -1,0 +1,16 @@
+[package]
+name = "ludwig-drafting"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ludwig-math = { path = "../math" }
+ludwig-ops = { path = "../ops" }
+ludwig-plane = { path = "../plane" }
+ludwig-sketchbook = { path = "../sketchbook" }

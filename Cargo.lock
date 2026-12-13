@@ -618,6 +618,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ludwig-drafting"
+version = "0.0.0"
+dependencies = [
+ "ludwig-math",
+ "ludwig-ops",
+ "ludwig-plane",
+ "ludwig-sketchbook",
+]
+
+[[package]]
 name = "ludwig-engine"
 version = "0.0.0"
 dependencies = [

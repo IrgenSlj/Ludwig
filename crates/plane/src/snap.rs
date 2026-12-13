@@ -214,6 +214,43 @@ impl<K> On<K> {
     }
 }
 
+impl<K> On<K> {
+    /// The same construction with each curve's key mapped: a host keeps its own names for the curves (an item and a
+    /// span) and maps them back to the keys it snaps over.
+    pub fn map<L>(&self, mut f: impl FnMut(&K) -> L) -> On<L> {
+        match self {
+            On::End { curve, t } => On::End { curve: f(curve), t: *t },
+            On::Intersection { a, b, t1, t2 } => On::Intersection { a: f(a), b: f(b), t1: *t1, t2: *t2 },
+            On::Middle { curve } => On::Middle { curve: f(curve) },
+            On::Centre { curve } => On::Centre { curve: f(curve) },
+            On::Quadrant { curve, quarter } => On::Quadrant { curve: f(curve), quarter: *quarter },
+            On::Perpendicular { curve, from, t } => On::Perpendicular { curve: f(curve), from: *from, t: *t },
+            On::Tangent { curve, from, t } => On::Tangent { curve: f(curve), from: *from, t: *t },
+            On::Guides { a, b } => On::Guides { a: *a, b: *b },
+            On::GuideCurve { guide, curve, t } => On::GuideCurve { guide: *guide, curve: f(curve), t: *t },
+            On::Nearest { curve, t } => On::Nearest { curve: f(curve), t: *t },
+            On::Along { guide, d } => On::Along { guide: *guide, d: *d },
+            On::Grid { i, j } => On::Grid { i: *i, j: *j },
+        }
+    }
+
+    /// The keys of the curves it is made from.
+    pub fn curves(&self) -> Vec<&K> {
+        match self {
+            On::Intersection { a, b, .. } => vec![a, b],
+            On::End { curve, .. }
+            | On::Middle { curve }
+            | On::Centre { curve }
+            | On::Quadrant { curve, .. }
+            | On::Perpendicular { curve, .. }
+            | On::Tangent { curve, .. }
+            | On::GuideCurve { curve, .. }
+            | On::Nearest { curve, .. } => vec![curve],
+            On::Guides { .. } | On::Along { .. } | On::Grid { .. } => Vec::new(),
+        }
+    }
+}
+
 impl<K: Copy> On<K> {
     /// The point this construction makes from the curves as they are now (`find` gives a key's curve); `None` when a
     /// curve is gone or no longer has such a point.
