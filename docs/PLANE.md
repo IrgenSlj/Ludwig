@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 0.1.
+**Now:** step 0.2.
 
 ## What we build
 
@@ -67,10 +67,10 @@ Representation (decided at 1.1):
 
 ### M0: hygiene before the kernel
 
-- [ ] **0.1 T4: the budget checks in CI.** `site.yml` runs `node tools/pad-check.mjs` and `node tools/web-check.mjs`
-  after the builds, so a module over its size budget or a broken behaviour stops the publish. Timing budgets are
-  reported in CI and enforced locally until the runner's numbers are read from two runs. Then CI enforces them too,
-  with their margin written down.
+- [x] **0.1 T4: the budget checks in CI.** `site.yml` runs `node tools/pad-check.mjs` and `node tools/web-check.mjs`
+  after the builds, so a module over its size budget or a broken behaviour stops the publish. With `CI=true` the
+  timing budgets are reported in `over`, not enforced; locally they are enforced. Step 0.2 reads two runs' timings and
+  decides whether CI enforces them too.
 - [ ] **0.2 T11: the web client's matrices in f64.** `mul`, `lookAt` and `modelOf` in `apps/web/index.html` compose in
   JavaScript numbers, and one f32 matrix is uploaded, relative to the eye. `tools/web-check.mjs` checks the composed
   matrix for a part at 9 km against a direct f64 product.
