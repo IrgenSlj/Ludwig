@@ -33,15 +33,11 @@ cargo run -p ludwig-cli --features occt -- qualify [--out report.json]
 cargo run --release -p ludwig-cli -- qualify --backend truck   # pure Rust, always built
 ```
 
-Prints a `ludwig.report/1` JSON report (stdout or `--out`) and failures to
-stderr. Steps stream to stderr as they finish; if none
-finishes within `--timeout` seconds (default 600) the run stops with a partial
-report and a failing `watchdog` step. Exit codes: 0 pass, 1 checks failed or
-timed out, 2 fixture or usage error,
-3 backend unavailable (e.g. built without `--features occt`). The fixture path
-defaults to the repository's `fixtures/modeling/frame-detail.json` from any
-working directory. `build.rs` in `crates/geometry-occt` finds OCCT through
-`OCCT_PREFIX` or the Homebrew prefix.
+Prints a `ludwig.report/1` JSON report (stdout or `--out`); steps and failures stream to stderr. If none
+finishes within `--timeout` seconds (default 600), the run stops with a partial report and a failing `watchdog`
+step. Exit codes: 0 pass, 1 checks failed or timed out, 2 fixture or usage error, 3 backend unavailable (built
+without `--features occt`). The fixture defaults to `fixtures/modeling/frame-detail.json` from any working
+directory. `crates/geometry-occt/build.rs` finds OCCT through `OCCT_PREFIX` or the Homebrew prefix.
 
 ## Preview
 
