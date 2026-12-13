@@ -1,0 +1,152 @@
+# Plane: the 2D kernel and Ludwig's 2D commands
+
+The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
+`lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
+when its commit is pushed.
+
+**Now:** step 0.1.
+
+## What we build
+
+`crates/plane` (`ludwig-plane`) is the 2D kernel, built on `ludwig-math` alone. It holds exact lines and circular arcs
+in model millimetres, their intersections and nearest points, and snaps. Later it also holds the arrangement of
+overlapping curves into regions, and the constructions (offset, fillet, chamfer, tangents). Each 2D command is a pure
+function there, tested against closed forms and the oracle. A host (Ludwig 2D, then the pad) only collects picks and
+calls it.
+
+It is not a second numeric model: points are K0's `Point2`, decisions go through K0's predicates and `Tol`, and the
+transcendentals come from `ludwig_math::num`, so the bits are the same on wasm. It holds no ellipses or splines (they
+come at K6) and stores no curve approximated by segments.
+
+## Guard rails: how we don't get lost
+
+1. **One step at a time.** Each step below is one commit: about 400 changed lines, tests and fixtures aside. It is
+   made with the gates green, pushed, and ticked here. A step that looks bigger is split here before it is written.
+2. **Only what the next command uses.** A compartment grows when a command needs it, never ahead. The spatial index
+   waits until snapping over the 10,000-curve fixture takes more than 1 ms. Until then a linear scan does it.
+3. **One working slice early.** The first command runs end to end in a browser (M2) before the hard compartment (the
+   arrangement, M8) starts.
+4. **The hard part is boxed.** The arrangement starts as an experiment on four fixed cases with a stop rule (M8).
+5. **Decisions at fixed points.** Each open decision has a step where it is made, a default, and a record in
+   `docs/decisions/` (see "Decisions" below). Nothing else waits on it.
+6. **Plan two milestones ahead only.** The next two milestones are planned to the step; later ones are a line each and
+   get their steps when they come up.
+7. **A review after each milestone.** Five lines under "Reviews": what was built, what grew, what was cut, the wasm
+   cost, and the next milestone's steps. If a step ran more than twice its size, the plan changes before the next
+   step.
+8. **No new dependency.** The one expected (a font reader for text outlines, M13) waits for the owner.
+9. **Tests carry the behaviour.** A closed form is checked exactly. The oracle is checked within tolerance, through
+   areas, points, tangent points and membership, never topology counts. Properties are checked on random input. Every
+   decided edge case has its own test.
+
+## The crate
+
+| Module | Holds | Milestone |
+|---|---|---|
+| `curve` | `Seg`, `Arc`, `Circle`, `Curve`: validated construction, point and tangent at `t`, length, exact bounding box, reverse, nearest point, split | M1 |
+| `hit` | curve against curve: crossings, tangent touches, overlaps as intervals; on K0's closed forms, filtered by the sweep | M1 |
+| `snap` | snap targets near a cursor in priority then distance; tracking lines; each result keeps its construction | M2 |
+| `place` | rigid motions with mirror and uniform scale of curves; arcs keep their sense under a mirror | M3 |
+| `build` | constructions: circles through points and tangent to curves, tangent lines, fillet, chamfer, offset of one curve | M4, M7 |
+| `cut` | trim and extend against boundaries | M6 |
+| `graph` | the arrangement: curves split at their hits, vertices merged, edges sorted around vertices, faces with holes | M8 |
+| `region` | faces as regions: area, perimeter, centroid, booleans by overlay, offset of loops | M9, M11 |
+| `index` | a static bounding-box tree, when the linear scan is measured too slow | when needed |
+
+Representation (decided at 1.1):
+
+- `Seg { a, b }`, refused when shorter than the tolerance.
+- `Arc { center, start, end, ccw }` keeps both ends exactly, as K0's `area::Span::Arc` does: a neighbour shares the very
+  same point. The radius is `|start − center|`, and `end` must lie on it within the tolerance. Equal ends are refused,
+  because that shape is a `Circle { center, radius }`.
+- Every bounded curve takes a parameter `t` in [0, 1], the fraction of its length. At `t = 0` and `t = 1` it returns its
+  stored ends exactly. A circle's `t` is its angle from +x, counter-clockwise, in turns.
+- Functions take a `Tol` as K0's do; curves store none until the arrangement needs per-entity tolerances (M8).
+
+## Steps
+
+### M0: hygiene before the kernel
+
+- [ ] **0.1 T4: the budget checks in CI.** `site.yml` runs `node tools/pad-check.mjs` and `node tools/web-check.mjs`
+  after the builds, so a module over its size budget or a broken behaviour stops the publish. Timing budgets are
+  reported in CI and enforced locally until the runner's numbers are read from two runs. Then CI enforces them too,
+  with their margin written down.
+- [ ] **0.2 T11: the web client's matrices in f64.** `mul`, `lookAt` and `modelOf` in `apps/web/index.html` compose in
+  JavaScript numbers, and one f32 matrix is uploaded, relative to the eye. `tools/web-check.mjs` checks the composed
+  matrix for a part at 9 km against a direct f64 product.
+
+### M1: curves and their hits (library only)
+
+- [ ] **1.1 The crate and `curve`, part one.** `crates/plane` on `ludwig-math`, the layering table and
+  `docs/WORKSPACE.md`, the decision "The 2D kernel is a crate on K0". `Seg`, `Arc`, `Circle`, `Curve`: construction
+  with its refusals, `at`, `tangent`, `length`, `bbox` (ends plus the quadrant points inside the sweep), `reversed`.
+  Tests: closed-form values, ends returned exactly, bbox on all four quadrant crossings, wasm bits.
+- [ ] **1.2 `curve`, part two.** `nearest(p) → (t, point)` (a segment's foot clamped to its ends; an arc's radial
+  projection if inside the sweep, else the nearer end; the centre of a circle has no nearest point and says so, unlike
+  the oracle's empty answer, O12), `split(t)` with the split point shared exactly by both pieces, `point_on(p, tol)`.
+  Property tests: `at(nearest(p).t)` is the nearest point, and split pieces join and keep their length.
+- [ ] **1.3 `hit`.** Segment–segment, segment–arc and arc–arc, with circles. The result is a list of `Cross { at, t1,
+  t2 }`, `Touch { at, t1, t2 }` and `Overlap { t1: [a, b], t2: [c, d] }`. Lines and circles are decided by K0, and the
+  hits are kept by their parameters inside each sweep (inside within the tolerance, so an end that lands on the other
+  curve counts). `fixtures/plane/hit.json` holds the closed form and the oracle's values from the probe. The oracle's
+  tolerance zones (O10) become points here.
+
+### M2: snaps, and the first command end to end
+
+- [ ] **2.1 `snap`, the targets.** Given the cursor, an aperture in mm (the host converts pixels), the curves with
+  their keys and the kinds turned on, it returns the best target. Kinds in priority order: end, intersection, middle,
+  centre, quadrant, perpendicular, tangent (from the last point), nearest; grid last. The highest kind with a target
+  inside the aperture wins, and then the nearest. The result is `Snap { at, kind, on: keys and parameters }`, enough to
+  rebuild the point later (dimensions follow it).
+- [ ] **2.2 `snap`, tracking.** Ortho and polar rays from the last point (angle steps from `ludwig_math::angle`, exact
+  at the 15° directions), horizontal and vertical lines through points the cursor rested on, and the crossings of those
+  lines with each other and with curves. A one-shot kind overrides the set for one pick.
+- [ ] **2.3 Decision D2 and the host.** Read the pad session's tool catalogue, then decide where Ludwig's 2D entities
+  live and which module carries them (see D2). Record the decision. Add the exact body and its codec with a round-trip
+  test.
+- [ ] **2.4 Line and polyline in the host, with snaps.** The tool collects picks from `snap` and keeps a line or a
+  polyline with exact ends. Closing snaps to the start, and a zero-length segment is refused. A driven test runs it like
+  `pad-check` does. The test site shows it, and the wasm cost is written in the review.
+- [ ] **2.5 Erase and select over exact curves.** The pick uses `curve::nearest` within the aperture.
+
+### M3 onward: one line each until they come up
+
+- **M3 Transforms:** `place`, then move, copy, rotate, mirror and scale (uniform only; a non-uniform scale is refused
+  until K6). Quarter turns typed in are exact.
+- **M4 Circle and arc:** centre and radius, two points, three points (collinear points refused by `orient2d`), start,
+  centre and end, tangent–tangent–radius, tangent–tangent–tangent. The pick's side chooses between two answers. Tangent
+  families (O9) are refused with a reason. The centre, quadrant, tangent and perpendicular snaps come in here.
+- **M5 Rectangle and polygon:** two corners in the plane's frame, three points for a rotated one; polygons inscribed or
+  circumscribed.
+- **M6 Trim and extend:** in `cut`; quick mode trims against every visible curve. No hit refuses with a reason instead
+  of deleting silently. A trimmed circle becomes an arc.
+- **M7 Fillet and chamfer:** the side comes from the picks, never from argument order (O7). Radius 0 makes a corner. A
+  radius too big is refused with the largest that fits. A chamfer too long is an error (O8).
+- **M8 The arrangement experiment:** four cases (a tangent arc on a line, overlapping arcs on one circle, three curves
+  through one point, the frame's arch with its opening). It passes when the faces' areas match the closed form and the
+  oracle. Stop rule: if they don't after three commits, stop and re-plan here with what failed.
+- **M9 Offset:** one side by the pick; round, miter with a limit then bevel, or bevel joins; a closed loop goes through
+  the arrangement and keeps the positive winding. A collapse is one result (O2). A loop may split into several (O3).
+  Sharp corners never fail (O4).
+- **M10 Array:** rectangular and polar; polar angles exact at quarter turns.
+- **M11 Boundary, area, measure, hatch:** the face under a pick with its islands; exact area, perimeter and centroid;
+  gaps reported by their ends; the hatch clip in `ludwig-material` takes arc edges.
+- **M12 Dimension:** linear, aligned, angular, radius, diameter and arc length, measured exactly; the layout after
+  ISO 129-1; each dimension follows the snaps' constructions.
+- **M13 Text:** the annotation (string, face, height, anchor, angle). Outlines wait for D4.
+
+The R7.5 shared modules come in with the first command that needs them: the key bindings with 2.4, text and fonts with
+M13, plot with print.
+
+## Decisions
+
+| | Decision | When | Default |
+|---|---|---|---|
+| D1 | The crate's name and its layering edges | 1.1 | `ludwig-plane` on `ludwig-math`; `sketchbook`, `material` and the later `kernel` may depend on it |
+| D2 | Where Ludwig's 2D entities live, and which wasm module carries them | 2.3 | The book is the 2D document (sheets over a plan view in model mm, as `docs/COMMANDS.md` "Coordinates" has it), with an exact body of line and arc spans. Ludwig's 2D tools run in the same session as the pad's but are built into a second module, so the pad's stays within its 160 KB (8.8 KB were left on 2026-12-13) |
+| D3 | Imported ellipses and splines before K6 | M4 | Refused with a reason; no approximation stored |
+| D4 | A font reader for text outlines (a new dependency) | M13 | Asks the owner |
+
+## Reviews
+
+(One entry per finished milestone, newest first.)

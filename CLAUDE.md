@@ -83,6 +83,7 @@ Dependencies point one way: `geometry` → kernel adapters (`geometry-occt`, `ge
 - `PLAN.md`: status, milestones, the Preview 0 feature table (IDs refer to `docs/spec/FEATURES.md`) and what to test.
 - `docs/BACKLOG.md`: every owner request (pad, design, base), engineering findings T1–T10, the open owner questions and the work rules above.
 - `docs/KERNEL.md`: the own kernel's principles, data model and stages K0–K6.
+- `docs/PLANE.md`: the 2D kernel's build plan (crate `plane`, the 2D commands): guard rails, steps, decisions; its **Now** line is the next step.
 - `docs/ARCHITECTURE.md`: foundation contracts (invariants, document model, edits/proposals, `ops` registry, `link` protocol).
 - `docs/SKETCHBOOK.md`: Ludwig Pad's layers (values → model → derive → change → recognize → aids → tools → pad → scene), the wasm bridge and the thin client.
 - `docs/COMMANDS.md`: the one command table (shared, paired, Ludwig only, pad only) and the operator/tool/aid lifecycle.
