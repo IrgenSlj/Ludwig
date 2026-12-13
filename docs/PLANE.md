@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 1.3.
+**Now:** step 2.1.
 
 ## What we build
 
@@ -98,11 +98,17 @@ Representation (decided at 1.1):
   planned; settled on the way: `nearest` answers `None` from the centre of an arc as well as a circle; in an arc's gap
   a tie goes to the start; `split` refuses a piece no longer than the tolerance; a circle has no ends, so it opens
   with `Circle::arc(from, to)` at two places instead of `split(t)`; `t` is never −0.
-- [ ] **1.3 `hit`.** Segment–segment, segment–arc and arc–arc, with circles. The result is a list of `Cross { at, t1,
-  t2 }`, `Touch { at, t1, t2 }` and `Overlap { t1: [a, b], t2: [c, d] }`. Lines and circles are decided by K0, and the
-  hits are kept by their parameters inside each sweep (inside within the tolerance, so an end that lands on the other
-  curve counts). `fixtures/plane/hit.json` holds the closed form and the oracle's values from the probe. The oracle's
-  tolerance zones (O10) become points here.
+- [x] **1.3 `hit`.** Segment–segment, segment–arc and arc–arc, with circles. The result is a list of `Cross { at, t1,
+  t2 }`, `Touch { at, t1, t2 }` and `Overlap { at, t1: [a, b], t2: [c, d] }`. Lines and circles are decided by K0, and
+  the hits are kept by their parameters inside each sweep (inside within the tolerance, so an end that lands on the
+  other curve counts). `fixtures/plane/hit.json` holds the closed form and the oracle's values from the probe (33
+  cases). The oracle's tolerance zones (O10) become points here. Built as planned; settled on the way: an overlap
+  carries its two points as well; two segments are on one line when either one's ends lie within the tolerance of
+  the other's line (decided along the segments, not over the whole model); a hit within the tolerance of an end that
+  lies on both curves is that end, bit for bit; isolated shared ends of curves on one carrier are touches; a circle's
+  overlap may pass `t` = 1 and keeps the other curve's `t2` continuous; the oracle throws on arcs of one circle that
+  meet end to end (O13) and splits overlaps at its seam (O14), and a touch comes back as two zones that meet at it
+  (O10, corrected), so the test reads a zone as one that holds our point.
 
 ### M2: snaps, and the first command end to end
 
@@ -166,3 +172,11 @@ M13, plot with print.
 ## Reviews
 
 (One entry per finished milestone, newest first.)
+
+**M1, curves and their hits (2026-12-13).** Built: `curve` (construction with its refusals, point, tangent, length,
+tight box, reversal, nearest point, point on, split, a circle opened by `Circle::arc`) and `hit` (crossings, touches,
+overlaps with both curves' parameters); 640 source lines, 28 tests with properties, the 33 fixture cases against the
+closed form and the oracle, 18 values pinned to the bit and equal on wasm. Grew: `Overlap.at`, `Curve::ends`, the
+plane fixture format, `serde_json` as a test-only dependency (the workspace already ships it). Cut: nothing; each step
+stayed near its size. Wasm cost: none yet, as `plane` is in no module; it is measured when it enters one at 2.4. Next,
+M2 as planned (2.1–2.5), with the D5 research in `lab/research/agent-access/` before 2.4.

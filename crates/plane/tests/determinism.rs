@@ -4,7 +4,8 @@
 use ludwig_math::angle::degree;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::Point2;
-use ludwig_plane::curve::{Arc, Circle};
+use ludwig_plane::curve::{Arc, Circle, Curve, Seg};
+use ludwig_plane::hit::{Hit, hits};
 
 fn sample() -> Vec<f64> {
     let c = Point2::new(1234.5, -678.25);
@@ -17,7 +18,30 @@ fn sample() -> Vec<f64> {
     let (t, n) = arc.nearest(far).unwrap();
     let (u, _) = circle.nearest(far).unwrap();
     let (_, half) = arc.split(0.41, Tol::RESOLUTION).unwrap();
-    vec![arc.sweep(), arc.length(), q.x, q.y, d.x(), d.y(), b.min.x, b.max.y, r.x, r.y, t, n.x, n.y, u, half.length()]
+    let chord = Seg::new(Point2::new(1300.125, -700.5), Point2::new(2400.75, -2100.375), Tol::RESOLUTION).unwrap();
+    let Hit::Cross { at, t1, t2 } = hits(&Curve::from(arc), &Curve::from(chord), Tol::RESOLUTION)[0] else {
+        panic!("the chord crosses the arc")
+    };
+    vec![
+        arc.sweep(),
+        arc.length(),
+        q.x,
+        q.y,
+        d.x(),
+        d.y(),
+        b.min.x,
+        b.max.y,
+        r.x,
+        r.y,
+        t,
+        n.x,
+        n.y,
+        u,
+        half.length(),
+        at.x,
+        t1,
+        t2,
+    ]
 }
 
 #[test]
@@ -30,7 +54,7 @@ fn transcendental_results_are_pinned() {
 }
 
 /// Recorded on aarch64-apple-darwin, Rust 1.95.0.
-const PINNED: [u64; 15] = [
+const PINNED: [u64; 18] = [
     0xc001504c6d400850, // sweep, clockwise 124°
     0x40a00ffee75ae7b5, // length
     0x40a09c23019aed4e, // point at 0.3, x
@@ -46,4 +70,7 @@ const PINNED: [u64; 15] = [
     0xc092565ccca3ffc1, // arc's nearest, y
     0x3fed34dcb272afc0, // circle's nearest, t
     0x4092f427aa995918, // second piece of a split at 0.41, length
+    0x409cebca5c181e68, // a chord's crossing with the arc, x
+    0x3fe12c0e67c57e20, // the crossing on the arc, t
+    0x3fe003cbfc91f11e, // the crossing on the chord, t
 ];

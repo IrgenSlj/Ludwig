@@ -371,6 +371,15 @@ impl Curve {
         each!(self, c => Curve::from(c.reversed()))
     }
 
+    /// The stored start and end; a circle has none.
+    pub fn ends(&self) -> Option<(Point2, Point2)> {
+        match self {
+            Curve::Seg(s) => Some((s.a, s.b)),
+            Curve::Arc(s) => Some((s.start, s.end)),
+            Curve::Circle(_) => None,
+        }
+    }
+
     /// The parameter and point nearest to `p`; `None` from the centre of an arc or circle, where every point is.
     pub fn nearest(&self, p: Point2) -> Option<(f64, Point2)> {
         each!(self, c => c.nearest(p))

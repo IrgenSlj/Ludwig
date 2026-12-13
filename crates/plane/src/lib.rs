@@ -2,7 +2,8 @@
 //! (`ludwig-math`) alone.
 //!
 //! - [`curve`]: validated construction with its refusals, point and tangent along a curve, length, bounding box,
-//!   reversal.
+//!   reversal, nearest point, split.
+//! - [`hit`]: curve against curve: crossings, touches and overlaps, with both curves' parameters.
 //!
 //! Points are K0's `Point2`, decisions take the caller's K0 `Tol`, and transcendentals come from `ludwig_math::num`,
 //! so the same input gives the same bits on every target, wasm included. Each 2D command becomes a pure function
@@ -11,3 +12,4 @@
 #![forbid(unsafe_code)]
 
 pub mod curve;
+pub mod hit;

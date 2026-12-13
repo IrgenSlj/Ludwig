@@ -5,7 +5,10 @@ use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
 use ludwig_plane::curve::{Arc, Circle, Curve, Refusal, Seg};
 use proptest::prelude::*;
-use std::f64::consts::{PI, TAU};
+use std::f64::consts::PI;
+
+mod common;
+use common::any_curve;
 
 const T: Tol = Tol::RESOLUTION;
 
@@ -101,25 +104,6 @@ fn a_circle_opens_at_two_places() {
     let next = c.arc(0.25, 0.6, T).unwrap();
     assert_eq!(wrap.end(), next.start());
     assert_eq!(c.arc(0.3, 0.3, T), Err(Refusal::Degenerate));
-}
-
-fn arc_of(cx: f64, cy: f64, r: f64, a0: f64, sweep: f64, ccw: bool) -> Arc {
-    let c = p(cx, cy);
-    let at = |a: f64| c + Vec2::new(a.cos(), a.sin()) * r;
-    let a1 = if ccw { a0 + sweep } else { a0 - sweep };
-    Arc::new(c, at(a0), at(a1), ccw, T).unwrap()
-}
-
-fn any_curve() -> impl Strategy<Value = Curve> {
-    let xy = || -1e4..1e4f64;
-    prop_oneof![
-        (xy(), xy(), xy(), xy()).prop_filter_map("long enough", |(ax, ay, bx, by)| {
-            Seg::new(p(ax, ay), p(bx, by), T).ok().map(Curve::from)
-        }),
-        (xy(), xy(), 0.01..5e3f64, 0.0..TAU, 0.01..(TAU - 0.01), any::<bool>())
-            .prop_map(|(cx, cy, r, a0, sw, ccw)| Curve::from(arc_of(cx, cy, r, a0, sw, ccw))),
-        (xy(), xy(), 0.01..5e3f64).prop_map(|(cx, cy, r)| Curve::from(Circle::new(p(cx, cy), r, T).unwrap())),
-    ]
 }
 
 proptest! {

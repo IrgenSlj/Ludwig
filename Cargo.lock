@@ -694,6 +694,7 @@ version = "0.0.0"
 dependencies = [
  "ludwig-math",
  "proptest",
+ "serde_json",
 ]
 
 [[package]]
