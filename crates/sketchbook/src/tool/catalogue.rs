@@ -11,7 +11,7 @@
 //!
 //! A session offers a [`Catalogue`]: the pad's entries, and a host's own on top (Ludwig's 2D tools). A host's entry
 //! replaces the pad's entry of its id in its place, or joins its group after the pad's. Its kind is a [`Plug`]: the
-//! host's factory, so this crate never names the host's tools.
+//! host's factory, so this crate never names the host's tools, and maybe the row's batch as a [`Call`].
 
 use super::{
     CIRCLE_PX, Compass, Dimensioner, Erase, Eraser, Framer, Freehand, Hand, Hatcher, Matcher, Polyline, Select, Style,
@@ -138,7 +138,13 @@ pub struct Plug {
     pub id: &'static str,
     pub make: fn() -> Box<dyn Tool>,
     pub controls: &'static [Control],
+    /// The same command as a batch, for a program: the edits it makes from its JSON arguments on the active sheet,
+    /// or why it makes none. The session runs it dry first (`Pad::call`).
+    pub call: Option<Call>,
 }
+
+/// A row's batch: edits from arguments, read in the context a tool reads, with no picks.
+pub type Call = fn(&crate::json::Value, &mut super::Cx) -> Result<Vec<crate::edit::Edit>, String>;
 
 /// Plugs are the same when their ids are: a factory has no identity to compare.
 impl PartialEq for Plug {
@@ -412,7 +418,7 @@ mod tests {
         Box::new(Hand::new())
     }
 
-    static PLUG: Plug = Plug { id: "plugged", make: plugged, controls: &[Control::Size] };
+    static PLUG: Plug = Plug { id: "plugged", make: plugged, controls: &[Control::Size], call: None };
     static HOST: [Entry; 2] = [
         Entry { kind: Kind::Plug(PLUG), ..tool(&s::LINE, Group::Sketch, Kind::Polyline) },
         Entry {

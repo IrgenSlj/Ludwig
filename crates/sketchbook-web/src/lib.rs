@@ -118,6 +118,22 @@ pub extern "C" fn pad_view() -> u32 {
     with(Bridge::view)
 }
 
+/// A row's batch, dry (`Bridge::call`): Ludwig's module only, as the pad's own rows take no call.
+#[cfg(feature = "drafting")]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_call(len: u32) -> u32 {
+    with(|b| b.call(len as usize))
+}
+
+/// Commits the proposal (`Bridge::commit`).
+#[cfg(feature = "drafting")]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_commit(len: u32) -> u32 {
+    with(|b| b.commit(len as usize))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

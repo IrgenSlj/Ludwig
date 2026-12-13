@@ -157,6 +157,8 @@ pub enum PadError {
     Format(String),
     Edit(String),
     Invalid(&'static str),
+    /// A row's call made nothing, and why.
+    Call(String),
 }
 
 impl std::fmt::Display for PadError {
@@ -167,6 +169,7 @@ impl std::fmt::Display for PadError {
             PadError::Format(e) => write!(f, "not a sketchbook: {e}"),
             PadError::Edit(e) => write!(f, "refused: {e}"),
             PadError::Invalid(why) => f.write_str(why),
+            PadError::Call(why) => write!(f, "the call makes nothing: {why}"),
         }
     }
 }
@@ -301,6 +304,7 @@ impl Pad {
         let book = Book::from_json(text).map_err(|e| PadError::Format(e.to_string()))?;
         self.put_down();
         self.book = book;
+        self.revision += 1;
         self.history = Default::default();
         self.cache = Default::default();
         self.scene.reset();

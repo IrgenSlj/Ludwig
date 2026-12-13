@@ -10,6 +10,7 @@
 //! The pad has no clock. Input carries its time; edits are stamped with the epoch given at start plus that time,
 //! and nonces come from a seeded generator, so an input log replays to the same book.
 
+mod call;
 mod chrome;
 mod command;
 mod desk;
@@ -23,6 +24,7 @@ mod sheets;
 mod tune;
 mod zoom;
 
+pub use call::{Check, Proposal, Request, Verdict};
 pub use chrome::{Chrome, KeyView, Notice, SheetView, StockView, WheelView};
 pub use command::{Command, PadError, Tint};
 pub use life::hosted;
@@ -139,6 +141,10 @@ pub struct Pad {
     /// The tool's status as the chrome last showed it.
     status: Status,
     changed: Effects,
+    /// Moves with each change to the book: what a proposal is made on (`call.rs`).
+    revision: u64,
+    /// The last dry call's answer, until it is committed or the book changes.
+    proposal: Option<call::Proposal>,
 }
 
 impl Pad {
@@ -180,6 +186,8 @@ impl Pad {
             tune: None,
             status: Status::default(),
             changed: Effects::default(),
+            revision: 0,
+            proposal: None,
         };
         let first = Edit::AddSheet {
             id: pad.sheet.clone(),
@@ -226,7 +234,9 @@ impl Pad {
         self.scene.take()
     }
 
+    /// The stamp of a change to the book; the revision moves with it.
     fn stamp(&mut self) -> Stamp {
+        self.revision += 1;
         Stamp { nonce: self.nonces.next(), at_ms: (self.epoch_ms + self.now_ms).max(0.0) as u64 }
     }
 

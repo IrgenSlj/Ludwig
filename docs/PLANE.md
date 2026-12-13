@@ -199,6 +199,14 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   answers with a proposal: the new or changed items' names, their paths, exact lengths, and a verdict on each check
   sent with it. The commit is a second call on the proposal's base version. Line and polyline go through it first.
   If the session needs a plug for it, as 2.4a was for tools, that plug is its own commit first.
+  - [x] 3.2a The plug. A plug's row takes a `Call`, its edits from JSON arguments. The session runs it dry: the edits
+    are committed to a copy of the book, so a locked sheet or a refused edit shows in the proposal and not at the
+    commit. The proposal names its base, the book's revision; any change to the book makes it stale. A check is an
+    item's exact length, judged within the resolution. Only the drafting module exports the call and its commit, so
+    the pad's module stays at 158,214 B gzip (+64 B). pad-check keeps the best of three rounds for the drafting
+    hover's p99: on a loaded machine one round can stall, while a slow hover is slow in all three.
+  - [ ] 3.2b Line and polyline answer the call: their references as JSON, the proposal and commit equal to the
+    hand's picks to the bit.
 - [ ] **3.3 Move and copy, and decision D6.** Each takes a base point and a target, both references or values. Copy
   keeps the originals and gives the copies new names. The tool works on the selection: two picks with snaps, with
   the items shown moved under the pointer.

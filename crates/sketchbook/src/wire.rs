@@ -42,8 +42,8 @@
 
 use crate::gesture::{Button, Mods, Phase, PointerInput};
 use crate::instrument::Coat;
-use crate::json;
-use crate::pad::{Command, Config, Effects, Pad};
+use crate::json::{self, FromJson};
+use crate::pad::{Command, Config, Effects, Pad, Request};
 use crate::paint::{Geom, Part};
 use crate::scene::Delta;
 use crate::taps::Pointer;
@@ -321,6 +321,12 @@ impl Bridge {
         &self.io
     }
 
+    /// The first `len` bytes of the buffer as text.
+    fn text(&self, len: usize) -> Result<&str, String> {
+        let bytes = self.io.get(..len).ok_or_else(|| "the input is longer than the buffer".to_owned())?;
+        std::str::from_utf8(bytes).map_err(|_| "the input is not UTF-8".to_owned())
+    }
+
     fn put(&mut self, bytes: &[u8]) -> u32 {
         self.io.clear();
         self.io.extend_from_slice(bytes);
@@ -349,12 +355,7 @@ impl Bridge {
     /// Runs the JSON command in the first `len` bytes of the buffer. Returns its effects' bits, or [`REFUSED`]
     /// plus the length of the reason, written to the buffer.
     pub fn command(&mut self, len: usize) -> u32 {
-        let parsed = self
-            .io
-            .get(..len)
-            .ok_or_else(|| "the command is longer than the buffer".to_owned())
-            .and_then(|b| std::str::from_utf8(b).map_err(|_| "the command is not UTF-8".to_owned()))
-            .and_then(|text| json::from_str::<Command>(text).map_err(|e| e.to_string()));
+        let parsed = self.text(len).and_then(|text| json::from_str::<Command>(text).map_err(|e| e.to_string()));
         match parsed.and_then(|c| self.pad.command(c).map_err(|e| e.to_string())) {
             Ok(fx) => fx.bits(),
             Err(why) => REFUSED | self.put(why.as_bytes()),
@@ -379,6 +380,32 @@ impl Bridge {
     pub fn book(&mut self) -> u32 {
         let json = self.pad.book().to_json();
         self.put(json.as_bytes())
+    }
+
+    /// Runs the call `{"id", "args", "checks"}` in the first `len` bytes of the buffer, dry (`Pad::call`). Writes
+    /// the proposal as JSON and returns its length, or [`REFUSED`] plus the length of the reason.
+    pub fn call(&mut self, len: usize) -> u32 {
+        let request = self.text(len).and_then(|text| json::from_str::<Request>(text).map_err(|e| e.to_string()));
+        let answer = request
+            .and_then(|r| self.pad.call(&r.id, &r.args, r.checks).map(json::to_string).map_err(|e| e.to_string()));
+        match answer {
+            Ok(text) => self.put(text.as_bytes()),
+            Err(why) => REFUSED | self.put(why.as_bytes()),
+        }
+    }
+
+    /// Commits the proposal named by `{"base"}` in the first `len` bytes of the buffer. Returns the effects' bits,
+    /// or [`REFUSED`] plus the length of the reason.
+    pub fn commit(&mut self, len: usize) -> u32 {
+        let base =
+            self.text(len).ok().and_then(|text| json::parse(text).ok()).and_then(|v| u64::read(v.get("base")?).ok());
+        let done = base
+            .ok_or_else(|| "a commit names its `base`".to_owned())
+            .and_then(|base| self.pad.commit_proposal(base).map_err(|e| e.to_string()));
+        match done {
+            Ok(fx) => fx.bits(),
+            Err(why) => REFUSED | self.put(why.as_bytes()),
+        }
     }
 
     /// Writes the view transform as six little-endian f64 (see [`crate::view::Viewport::matrix`]); returns 48.

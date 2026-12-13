@@ -174,7 +174,7 @@ static HOST: [Entry; 1] = [Entry {
     cmd: &table::shared::LINE,
     group: Group::Sketch,
     name: "Line",
-    kind: Kind::Plug(Plug { id: "host_line", make: freehand, controls: &[Control::Size] }),
+    kind: Kind::Plug(Plug { id: "host_line", make: freehand, controls: &[Control::Size], call: None }),
     medium: None,
 }];
 

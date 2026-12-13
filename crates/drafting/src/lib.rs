@@ -32,7 +32,7 @@ pub static ENTRIES: [Entry; 2] = [
         cmd: &shared::LINE,
         group: Group::Sketch,
         name: "Line",
-        kind: Kind::Plug(Plug { id: "exact_line", make: line, controls: CONTROLS }),
+        kind: Kind::Plug(Plug { id: "exact_line", make: line, controls: CONTROLS, call: None }),
         medium: None,
     },
     Entry {
@@ -40,7 +40,7 @@ pub static ENTRIES: [Entry; 2] = [
         cmd: &ludwig::POLYLINE,
         group: Group::Sketch,
         name: "Polyline",
-        kind: Kind::Plug(Plug { id: "exact_polyline", make: polyline, controls: CONTROLS }),
+        kind: Kind::Plug(Plug { id: "exact_polyline", make: polyline, controls: CONTROLS, call: None }),
         medium: None,
     },
 ];
