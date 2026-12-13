@@ -27,7 +27,9 @@ Each layer uses only the layers above it in this table.
 Outside the crate:
 
 - `crates/sketchbook-web` exports one `Pad` to wasm. It holds the export
-  attributes only. Commands and chrome state cross as JSON. Scene changes
+  attributes only. Built with its feature `drafting`, the same exports run
+  Ludwig's 2D drafting tools on top of the pad's: the second module, which
+  the client loads on the page `?tools=drafting`, with a book of its own. Commands and chrome state cross as JSON. Scene changes
   cross as little-endian records: each item carries an `f64` origin and its
   points as `f32` offsets from it, so far-from-zero frames keep sub-mm
   detail. A note's part carries its frame, its corners and its text as

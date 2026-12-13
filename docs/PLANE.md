@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 2.4d.
+**Now:** step 2.5.
 
 ## What we build
 
@@ -147,7 +147,7 @@ Representation (decided at 1.1):
   paints a path in steps of at most 3° without sine, hits it, and never cuts it. The pad's module grew 2.7 KB gzip
   (6.1 KB left); the snaps and Ludwig's tools go into a second module, as the snaps alone would overrun the pad's
   budget (DECISIONS "Ludwig draws its 2D in the book, as exact paths; its tools are a second module").
-- [ ] **2.4 Line and polyline in the host, with snaps**, in four commits:
+- [x] **2.4 Line and polyline in the host, with snaps**, in four commits:
   - [x] **2.4a The session takes plugged tools.** The catalogue becomes a value the pad's session is made with: the
     pad's entries, and a host's entries, each replacing the pad's of its id or joining its group. A plugged kind is
     an id, a factory and the controls it reads. The pad behaves as before; a test plugs a tool and picks it.
@@ -164,9 +164,12 @@ Representation (decided at 1.1):
     names the line's own. Line keeps a path per segment as it goes; polyline one path at a double tap, closed by a
     pick on the start or a triple tap. A zero-length pick is not taken. The D5 experiment holds: four picks by hand
     and the typed batch of the same references build the same items, bit for bit, for line and closed polyline.
-  - [ ] **2.4d The second module on the test site.** The web crate with the drafting tools builds a second
-    module, which the pad's client loads on its own page of the test site. A driven test runs line and polyline
-    like `pad-check` does, and the wasm cost is written in the review.
+  - [x] **2.4d The second module on the test site.** The web crate's feature `drafting` builds the second
+    module, `drafting.wasm`, which the pad's client loads on the page `?tools=drafting` with a book and settings of
+    its own; the landing page links it. `pad-check` drives it: a line end to end, a polyline whose first pick snaps
+    to the line's end to the bit and that closes on its start, the target's mark, and hover over 1003 paths at a p99
+    of 0.15 ms. Wasm cost for the M2 review: 504,671 B raw and 180,132 B gzip, +60.3 KB and +22.0 KB gzip over the
+    pad's module, which is unchanged. The size is recorded, not budgeted.
 - [ ] **2.5 Erase and select over exact curves.** The pick uses `curve::nearest` within the aperture.
 
 ### M3 onward: one line each until they come up

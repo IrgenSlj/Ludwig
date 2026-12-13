@@ -1,4 +1,4 @@
-// Builds the public test site into target/site: a landing page, Ludwig and Ludwig Pad. Run tools/pad.sh and
+// Builds the public test site into target/site: a landing page, Ludwig, Ludwig Pad and Ludwig's 2D tools in the pad. Run tools/pad.sh and
 // tools/web.sh first.
 //   node tools/site.mjs [build]       build defaults to the short commit id
 // Every file a page loads carries ?v=<build>, so a device never mixes files of two builds from its cache.
@@ -70,6 +70,7 @@ p{margin:0;font-size:13px;color:#6B665E}
 <nav>
 <a href="ludwig/"><b>Ludwig</b>Model a frame and edit it; runs on the test kernel</a>
 <a href="pad/"><b>Ludwig Pad</b>Sketch, trace and draw with instruments</a>
+<a href="pad/?tools=drafting"><b>Ludwig 2D</b>Exact lines and polylines that snap, in the pad</a>
 </nav>
 <p>Test build ${build}. Not ready: things change with every push and may break. Your sketches stay in this browser.</p>
 </body>

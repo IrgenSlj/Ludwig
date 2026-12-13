@@ -5,9 +5,13 @@ import { attach } from './input.js';
 import { Painter } from './paint.js';
 import { Chrome } from './chrome.js';
 
-const STORE = 'ludwig.sketch/1';
+// Ludwig's 2D drafting tools come in a second module, on a page of their own (`?tools=drafting`) that keeps its own
+// book and settings, so the pad's stay as they were.
+const DRAFTING = new URLSearchParams(location.search).get('tools') === 'drafting';
+const MODULE = DRAFTING ? './drafting.wasm' : './pad.wasm';
+const STORE = DRAFTING ? 'ludwig.sketch/1:drafting' : 'ludwig.sketch/1';
 /** What was used last (tool, pen, paper, scale, screen size), handed to the next visit. */
-const PREFS = 'ludwig.prefs/1';
+const PREFS = DRAFTING ? 'ludwig.prefs/1:drafting' : 'ludwig.prefs/1';
 
 function stored(name) {
   try {
@@ -18,7 +22,8 @@ function stored(name) {
 }
 
 async function main() {
-  const exports = await instantiate(new URL('./pad.wasm', import.meta.url));
+  if (DRAFTING) document.title = 'Ludwig 2D';
+  const exports = await instantiate(new URL(MODULE, import.meta.url));
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
   const pad = new Pad(exports, seed, Date.now());
   const canvas = document.getElementById('pad');

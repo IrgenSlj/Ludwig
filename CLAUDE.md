@@ -52,8 +52,8 @@ cargo run -p ludwig-cli --features occt -- serve [DOC.json] [--port N] [--backen
 `qualify` prints a `ludwig.report/1` JSON report and exits 0 pass, 1 checks failed or timed out, 2 fixture/usage error, 3 backend unavailable (built without `--features occt`). `serve` prints a loopback URL with a session token. `apps/web/index.html` is embedded at build time (`include_str!` in `crates/preview/src/serve.rs`), so rebuild after editing it.
 
 ```bash
-tools/pad.sh && node tools/pad-check.mjs                     # Ludwig Pad's wasm into apps/pad/; drives it, checks its budgets
-python3 -m http.server -d apps/pad                           # serve the pad
+tools/pad.sh && node tools/pad-check.mjs                     # the pad's wasm and the drafting module into apps/pad/; drives both, checks budgets
+python3 -m http.server -d apps/pad                           # serve the pad (Ludwig's 2D tools: ?tools=drafting)
 tools/web.sh && node tools/web-check.mjs                     # Ludwig's engine for the test site (Truck) into apps/web/; checks it
 tools/pad.sh && tools/web.sh && node tools/site.mjs          # the test site into target/site (site.yml publishes main)
 python3 -I tools/icons/pad.py                                # regenerates apps/pad/icons.js

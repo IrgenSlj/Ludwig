@@ -168,6 +168,56 @@ check(desk.poses?.length === 0 && pad.chrome().current === 'compass', 'Escape pu
 check(pad.chrome().keys.some((k) => k.chord === 'primary+z' && k.id === 'undo'), 'the keys come from the table');
 check(pad.book() === looked, 'instruments leave the book as it was');
 
+// The second module: the pad with Ludwig's 2D drafting tools on top (docs/PLANE.md, 2.4d). Line and polyline driven
+// as the client does; their picks snap, so a pick near an end lands on it to the bit.
+const dBytes = readFileSync(new URL('../apps/pad/drafting.wasm', import.meta.url));
+const dPad = new Pad(await instantiate(dBytes), 7, 0);
+const dLat = [];
+let dT = 0;
+let dDraft = null;
+const ignore = { reset() {}, layers() {}, remove() {}, upsert() {}, order() {} };
+const dTake = () => decode(dPad.scene(), { ...ignore, draft: (sheet, ox, oy, parts) => (dDraft = parts) });
+const dAt = (phase, x, y) => {
+  const a = performance.now();
+  if (dPad.input(phase, 0, 1, 0, x, y, 0.5, 0, (dT += 8), 0) & FX.SCENE) dTake();
+  if (phase === 1) dLat.push(performance.now() - a);
+};
+const dPick = (x, y) => (dAt(1, x, y), dAt(0, x, y), dAt(2, x, y), dPad.tick((dT += 700)), dTake());
+const paths = () => JSON.parse(dPad.book()).sheets[0].items.map((i) => i.body).filter((b) => b.kind === 'path');
+const bits = (p) => JSON.stringify(p);
+dPad.command({ do: 'resize', width: 1200, height: 800 });
+dTake();
+check(pad.chrome().groups.every((g) => g.entries.every((e) => e.id !== 'polyline')), 'the pad has no exact polyline');
+check(dPad.chrome().groups.find((g) => g.id === 'sketch').entries.some((e) => e.id === 'polyline'), 'polyline on the rail');
+dPad.command({ do: 'pick', tool: 'line' });
+dPick(300, 300);
+dPick(600, 300);
+dPick(600, 500);
+dPad.command({ do: 'cancel' });
+const lines = paths();
+check(lines.length === 2 && bits(lines[1].start) === bits(lines[0].spans[0].to), 'line: two segments end to end');
+dDraft = null;
+dAt(1, 303, 302);
+check(dDraft?.length > 0, 'a target near an end is marked');
+dPad.command({ do: 'pick', tool: 'polyline' });
+dPick(603, 298);
+dPick(800, 300);
+dPick(800, 500);
+dPick(602, 301);
+const poly = paths()[2];
+check(poly && bits(poly.start) === bits(lines[0].spans[0].to), "polyline: its first pick snapped to the line's end");
+check(poly && poly.spans.length === 3 && bits(poly.spans[2].to) === bits(poly.start), 'polyline: closed on its start');
+// Hover over a sheet of a thousand exact lines: each move reads the sheet's paths and snaps over them.
+dPad.command({ do: 'pick', tool: 'line' });
+for (let i = 0; i <= 1000; i++) dPick(40 + (i % 40) * 28, 40 + Math.floor(i / 40) * 28 + (i % 2) * 9);
+dLat.length = 0;
+for (let i = 0; i < 300; i++) dAt(1, 50 + ((i * 3.7) % 1100), 50 + ((i * 2.3) % 700));
+dLat.sort((a, b) => a - b);
+const dP99 = dLat[Math.floor(0.99 * (dLat.length - 1))];
+check(paths().length === 1003, `drafting: ${paths().length} paths`);
+check(dP99 <= BUDGET.inputP99Ms, `drafting hover p99 ${dP99.toFixed(3)} ms`);
+for (const m of ['unicode/printable.rs', 'num/flt2dec', 'num/dec2flt']) check(!dBytes.includes(m), `drafting links ${m}`);
+
 const gzip = gzipSync(bytes, { level: 9 }).length;
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);
 check(gzip <= BUDGET.gzipBytes, `wasm gzip ${gzip} B`);
@@ -185,6 +235,8 @@ const report = {
   wasm: { raw: bytes.length, gzip },
   input: { n: lat.length, p50: +p(0.5).toFixed(4), p99: +p(0.99).toFixed(4), max: +lat.at(-1).toFixed(3) },
   load: { strokes: STROKES, bookBytes: book.length, ms: +loadMs.toFixed(1) },
+  // Its size is recorded, not budgeted: the cost over the pad is written in docs/PLANE.md's review.
+  drafting: { raw: dBytes.length, gzip: gzipSync(dBytes, { level: 9 }).length, hoverP99: +dP99.toFixed(4) },
   budget: BUDGET,
   fails,
 };

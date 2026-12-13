@@ -5,7 +5,9 @@
 //! buffer and reads every output from it; it asks for the buffer's address with [`io_ptr`] after each call, since
 //! the buffer may move when it grows.
 //!
-//! Build: `cargo build -p ludwig-sketchbook-web --target wasm32-unknown-unknown --profile wasm`.
+//! Build: `cargo build -p ludwig-sketchbook-web --target wasm32-unknown-unknown --profile wasm`. With the feature
+//! `drafting` the same exports run a session with Ludwig's 2D drafting tools on top of the pad's: the second module,
+//! which the pad's client loads on a page of its own.
 
 use std::cell::RefCell;
 
@@ -15,6 +17,14 @@ use ludwig_sketchbook::wire::{Bridge, RawInput};
 
 thread_local! {
     static PAD: RefCell<Option<Bridge>> = const { RefCell::new(None) };
+}
+
+/// The session's tools: the pad's, with Ludwig's drafting tools on top in the `drafting` build.
+fn catalogue() -> Catalogue {
+    #[cfg(feature = "drafting")]
+    return Catalogue::with(&ludwig_drafting::ENTRIES);
+    #[cfg(not(feature = "drafting"))]
+    Catalogue::pad()
 }
 
 /// Runs `f` on the bridge, or returns 0 before [`pad_new`].
@@ -27,7 +37,7 @@ fn with(f: impl FnOnce(&mut Bridge) -> u32) -> u32 {
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_new(seed: u32, epoch_ms: f64) -> u32 {
-    let bridge = Bridge::new(Config { project: "sketch".into(), seed, epoch_ms, catalogue: Catalogue::pad() });
+    let bridge = Bridge::new(Config { project: "sketch".into(), seed, epoch_ms, catalogue: catalogue() });
     PAD.with(|p| *p.borrow_mut() = Some(bridge));
     Bridge::all()
 }

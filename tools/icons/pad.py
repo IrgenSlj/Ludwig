@@ -261,6 +261,7 @@ DRAWN = {
 SHARED = {
     "pan": "pan",
     "line": "polyline",
+    "polyline": "polyline",
     "eraser": "delete",
     "undo": "undo",
     "redo": "redo",
@@ -272,7 +273,7 @@ SHARED = {
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
 TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker"]
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
-TOOLS += ["dimension"]
+TOOLS += ["dimension", "polyline"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
 
 
