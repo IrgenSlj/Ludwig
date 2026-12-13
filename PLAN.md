@@ -2,15 +2,15 @@
 
 Modes, module map, flows and build order: [docs/MASTERPLAN.md](docs/MASTERPLAN.md). The engineering spec, which the milestones below consume: [docs/spec/README.md](docs/spec/README.md). Every owner request for the pad, the design and the base, with its stage and state: [docs/BACKLOG.md](docs/BACKLOG.md).
 
-**Status (2026-12-13):** the base (BACKLOG, "R7 in steps") is under way. R7.1–R7.4 are done and pushed (23 commits, 8ed157b..556da96, about 5 active hours): Ludwig Pad is complete for daily drawing except the media steps S6.4–S6.7. All gates are green; the test site and the Pad artifact carry 556da96. The pad module is 434.6 KB raw and 155.0 KB gzip, against a budget of 512 and 160 KB (`node tools/pad-check.mjs`); input p99 is under 0.5 ms. About 65 % of R7's work is left: R7.5 shared modules (key bindings, text and fonts, plot, the `.mies` file, the rule that a program carries its modules), R7.6 Ludwig in 2D, R7.7 a clean codebase, R7.8 the kernel's compartments.
+**Status (2026-12-13):** the base (BACKLOG, "R7 in steps") is under way. R7.1–R7.4 are done and pushed (23 commits, 8ed157b..556da96, about 5 active hours): Ludwig Pad is complete for daily drawing except the media steps S6.4–S6.7. All gates are green; the test site and the Pad artifact carry 556da96. The pad module is 434.6 KB raw and 155.0 KB gzip, against a budget of 512 and 160 KB (`node tools/pad-check.mjs`); input p99 is under 0.5 ms. An estimated 65 % of R7's work is left: R7.5 shared modules (key bindings, text and fonts, plot, the `.mies` file, the rule that a program carries its modules), R7.6 Ludwig in 2D, R7.7 a clean codebase, R7.8 the kernel's compartments.
 
-**Next session: a retrospective and a critique first (owner, 2026-12-13; Q3).** Start fresh and build nothing new until it is done. Review how R7.1–R7.4 were engineered and built: the layering (`docs/SKETCHBOOK.md`), the code, the tests, the process in BACKLOG "How the work runs". Record each finding as a BACKLOG row or an amendment to that section; a change to a ground rule waits for the owner. Measured inputs, not conclusions:
+**Next session: a retrospective and a critique first (owner, 2026-12-13; Q3).** Start fresh and build nothing new until it is done. Review how the work since 2026-12-11 (S6.1–S6.3, R1–R7.4; R7 most) was engineered and built: the layering (`docs/SKETCHBOOK.md`), the code, the tests, the process in BACKLOG "How the work runs". It is done when each finding (keep, change, why) is a BACKLOG row or an amendment to that section, and the owner has seen any change to a ground rule. Measured inputs, not conclusions:
 
 - Pace: 78 commits in 18 active hours over 2026-12-11 to 13, 66 of them on 2026-12-12. Were the steps sized and tested well?
 - Size: 155.0 of 160 KB gzip. Several commits bought bytes back (own JSON reader and float parser, a check that refuses core's float printer). S6.4 adds WebGL2 next: is the budget, or the module's split, right?
 - Browser checks were screenshots. A scripted mouse drag cannot draw without the pen latch, so some behaviour (a stroke held to the glasses' rim) is pinned only by a Rust test.
 - Files over the ~600-line rule: `crates/geometry/src/profile.rs` (791). `docs/DECISIONS.md` is 1,141 lines.
-- Owner questions are piling up: BACKLOG "Waiting on the owner".
+- Owner questions are piling up: BACKLOG "Waiting on the owner" (11). Six more were parked only in session notes and lost their wording when the context was compressed; five could not be recovered. A question needs a BACKLOG line, in full, when it arises.
 - The pad's rules ("no rule in JavaScript", one writer): check `apps/pad/*.js` against them.
 
 Then R7.5.

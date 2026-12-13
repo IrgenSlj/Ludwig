@@ -61,9 +61,8 @@ change to one.
 8. Does match properties also set the current drawing style (H6)?
 9. Is a 200 mm 45° set square right? Are the template's sizes (0.75× to 2×) and its knob easy to see (D12, D8)?
 10. Should the drink move (a slow light on the liquid), and may a stroke draw through a lens (D10, D11)?
-
-From shorter session notes, to be put to the owner in full: deleting the test sheets; a touch near resting keys;
-the "9 s"; the white card on the design canvas's Column board; the readouts' legibility; looks for the pens.
+11. A press near a resting group wakes it and draws nothing (DECISIONS, "Display settings"). Is that right on
+    touch, where the hand rests near the rail (B20)?
 
 ## Stages
 
@@ -114,7 +113,7 @@ in daily use goes first.
 | R7.2 | The rail at rest and the mark: keys rest and wake in order with the times as settings, the zoom key under layers, the bigger file key in angles and cladding, value keys only while their command runs, the wheel; the design canvas cleared; the provisional list of display settings both programs share | B16 B19 B20 C4 C5 L15 L16 L19 | done |
 | R7.3 | Pop-ups: one template; Layers with an opacity slider and one EDIT key per sheet; the sheet's settings in a pop-up and the paper's edit mode (edges, corners, move) | F12 F13 L18 | done |
 | R7.4 | Drawing: line opacity and flow as a value key, the value keys at the pointer on a two-finger click (first, asked 2026-12-12; done 1e76e20 but flow); then (asked 2026-12-12, after) the tool's keys under its key while it runs (B15), the hatch's outline with a fill and a stroke colour and a swap on X (H10), Shift and Alt on a drag decided (A9), the common design editors' shortcuts for the drawing values (A15); hatch by circle and by window, the round glasses and the cocktail glass, smaller instruments; the R1 remainder (the tool's keys under its group key, the eraser drawn as a thing, scaling instruments, measure as a dimension, match properties) | ~~C6 C7 B15 H10 A9 A15 H8 C2 D10 D11 D12 D7 D8 G4 H6~~ | done (flow waits for S6) |
-| Retro | A retrospective and a critique of R7.1–R7.4 in a fresh session, before any new work (owner, 2026-12-13); its findings become rows here | Q3 | next |
+| Retro | A retrospective and a critique of the work since 2026-12-11 (S6.1–S6.3, R1–R7.4; R7 most) in a fresh session, before any new work (owner, 2026-12-13); its findings become rows here | Q3 | next |
 | R7.5 | Shared modules: key bindings, text and fonts, plot, the `.mies` format; the rule that a program carries every module it uses | A14 O9 O4 O11 O10 K2 | planned |
 | R7.6 | Ludwig in 2D on the pad's UI, sharing x and y and the data with the pad | N5 | planned |
 | R7.7 | Clean codebase; the base marked complete | Q1 | planned |
