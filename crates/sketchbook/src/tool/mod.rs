@@ -203,6 +203,8 @@ pub struct Outcome {
     pub draft: Option<Draft>,
     /// Move the view so the sheet shifts by this, in sheet units.
     pub shift: Option<Vec2>,
+    /// The operator in hand has completed by itself: the tool beneath comes back.
+    pub done: bool,
 }
 
 impl Outcome {
@@ -212,7 +214,12 @@ impl Outcome {
 
     /// Commit `edits` and clear the draft.
     pub fn commit(edits: Vec<Edit>) -> Self {
-        Self { edits, draft: Some(Draft::default()), shift: None }
+        Self { edits, draft: Some(Draft::default()), ..Self::default() }
+    }
+
+    /// Commit `edits`, clear the draft and end the operator in hand.
+    pub fn done(edits: Vec<Edit>) -> Self {
+        Self { done: true, ..Self::commit(edits) }
     }
 
     /// Clear the draft.
@@ -290,6 +297,16 @@ pub trait Tool {
 
     fn status(&self) -> Status {
         Status::default()
+    }
+
+    /// The items the tool has selected, handed to the tool that takes its place.
+    fn selection(&self) -> Vec<ItemId> {
+        Vec::new()
+    }
+
+    /// Takes the selection of the tool it replaces and shows it; a tool that keeps none lets it go.
+    fn hand(&mut self, _items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
+        Outcome::default()
     }
 }
 

@@ -88,7 +88,7 @@ impl Sweeper {
             edits.push(Edit::Add { sheet: cx.sheet.clone(), id, pen: cx.style.pen, body });
         }
         self.reset();
-        Outcome { edits, draft: Some(self.draft(cx)), shift: None }
+        Outcome { edits, ..Outcome::draft(self.draft(cx)) }
     }
 
     fn reset(&mut self) {

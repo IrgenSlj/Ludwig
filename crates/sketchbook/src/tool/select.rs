@@ -319,4 +319,15 @@ impl Tool for Select {
     fn aided(&self) -> bool {
         false
     }
+
+    fn selection(&self) -> Vec<ItemId> {
+        self.selected.clone()
+    }
+
+    fn hand(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
+        self.selected = items;
+        self.stack = None;
+        self.prune(cx);
+        Outcome::draft(self.draft(cx))
+    }
 }

@@ -4,11 +4,12 @@
 
 use super::{Pad, PadError};
 use crate::json::Named;
+use crate::model::ItemId;
 use crate::pen::{Change, Opacity, Outline};
-use crate::tool::Act;
 use crate::tool::catalogue::{Catalogue, Control, Entry, Group};
+use crate::tool::{Act, Cx, Outcome, Tool};
 use ludwig_ops::table::{pad as p, shared as s};
-use ludwig_ops::{CommandSpec, Input, Step, Steps};
+use ludwig_ops::{CommandSpec, Input, Life, Step, Steps};
 
 /// What an instant command does on the pad, given the chord that ran it (empty when run by id); `None` where the
 /// client does it.
@@ -93,6 +94,9 @@ impl Pad {
 
     /// Starts an entry's command. Another preset of the command in hand keeps what is in progress and takes over.
     pub(super) fn start(&mut self, entry: &'static Entry) {
+        if entry.cmd.needs.selection && self.tool.selection().is_empty() {
+            return self.refuse("nothing is selected".into());
+        }
         self.last.insert(entry.group, entry.id);
         self.changed.chrome = true;
         let steps = self.life.step(Input::Start(entry.cmd));
@@ -180,6 +184,8 @@ impl Pad {
     /// Carries out the machine's steps. `entry` is the one picked, for the tool it puts in hand; `key` the chord that
     /// ran an instant.
     fn carry(&mut self, steps: Steps, entry: Option<&'static Entry>, key: &str) -> Result<(), PadError> {
+        // Taken before the tool in hand is put down: putting it down may let its selection go.
+        let mut handed = self.tool.selection();
         for step in steps {
             match step {
                 Step::Keep => self.put_down(),
@@ -189,11 +195,8 @@ impl Pad {
                         .filter(|e| e.cmd == cmd)
                         .or_else(|| self.catalogue.entries().iter().find(|e| e.cmd == cmd).copied());
                     if let Some((e, tool)) = e.and_then(|e| Some((e, e.make()?))) {
-                        // What the tool going down drew goes with it (edit paper's handles after Esc).
-                        self.apply(crate::tool::Outcome::clear());
-                        self.values_home();
-                        self.entry = e;
-                        self.tool = tool;
+                        self.beneath = None;
+                        self.swap(e, tool, std::mem::take(&mut handed));
                     }
                 }
                 Step::Lay(cmd) | Step::Show(cmd) => {
@@ -210,11 +213,55 @@ impl Pad {
                     let run = INSTANTS.iter().find(|(c, _)| *c == cmd).and_then(|(_, run)| *run);
                     run.ok_or(PadError::Invalid("the page saves and opens files"))?(self, key);
                 }
-                Step::Begin(_) => {} // the pad has no operators
+                Step::Begin(cmd) => {
+                    // Only a host's plug brings an operator; it runs over the tool in hand.
+                    let e = entry
+                        .filter(|e| e.cmd == cmd)
+                        .or_else(|| self.catalogue.entries().iter().find(|e| e.cmd == cmd).copied());
+                    if let Some((e, op)) = e.and_then(|e| Some((e, e.make()?))) {
+                        let was = self.entry;
+                        let under = self.swap(e, op, std::mem::take(&mut handed));
+                        self.beneath.get_or_insert((was, under));
+                    }
+                }
             }
             self.changed.chrome = true;
         }
+        self.surface();
         Ok(())
+    }
+
+    /// Puts `tool` in hand for `entry` with the selection `items`, and returns the tool it replaces.
+    fn swap(&mut self, entry: &'static Entry, tool: Box<dyn Tool>, items: Vec<ItemId>) -> Box<dyn Tool> {
+        // What the tool going down drew goes with it (edit paper's handles after Esc).
+        self.apply(Outcome::clear());
+        self.values_home();
+        self.entry = entry;
+        let old = std::mem::replace(&mut self.tool, tool);
+        let mut cx = Cx {
+            book: &self.book,
+            cache: &mut self.cache,
+            sheet: &self.sheet,
+            style: self.style,
+            units_per_px: 1.0 / self.view.px_per_unit,
+            ids: &mut self.ids,
+            guide: crate::model::Guide::Hand,
+        };
+        let out = self.tool.hand(items, &mut cx);
+        self.apply(out);
+        self.changed.chrome = true;
+        old
+    }
+
+    /// Once the machine has ended the operator in hand, brings back the tool it ran over, with its selection.
+    pub(super) fn surface(&mut self) {
+        if self.life.current().life == Life::Operator {
+            return;
+        }
+        if let Some((entry, tool)) = self.beneath.take() {
+            let items = self.tool.selection();
+            self.swap(entry, tool, items);
+        }
     }
 
     /// Drops what the tool has in progress, and any contact under way.

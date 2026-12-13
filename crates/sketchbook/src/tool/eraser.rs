@@ -193,7 +193,7 @@ impl Eraser {
         }
         self.from = None;
         self.last = None;
-        Outcome { edits, draft: Some(self.draft(cx)), shift: None }
+        Outcome { edits, ..Outcome::draft(self.draft(cx)) }
     }
 
     fn reset(&mut self, cx: Option<&Cx>) -> Outcome {

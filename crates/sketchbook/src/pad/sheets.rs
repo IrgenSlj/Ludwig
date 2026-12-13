@@ -131,6 +131,9 @@ impl Pad {
         if !needs.writable {
             return None;
         }
+        if needs.selection && self.tool.selection().is_empty() {
+            return Some("nothing is selected".into());
+        }
         if head.hidden {
             Some(format!("{} is hidden", head.name))
         } else if head.locked {

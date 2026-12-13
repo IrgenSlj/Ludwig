@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 3.3b.
+**Now:** step 3.3c.
 
 ## What we build
 
@@ -219,8 +219,13 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
     with the place back to identity; a move is exact, every point plus the vector. Any other item moves by its
     place (`Motion::as_similar`), and a mirror carries paths only until 3.5. A batch that would miss or break an
     item carries nothing, and the item is named.
-  - [ ] 3.3b Move and copy on both surfaces: their rows as plugs with the tool (two picks with snaps, the selection
-    shown moved under the pointer) and the call (`{"items", "base", "target"}`).
+  - [x] 3.3b The session hosts operators, which the pad did not: a host's plug may bind one, and it runs over the
+    tool in hand with that tool's selection (`Tool::selection`, `Tool::hand`), taken before the tool is put down.
+    It is refused while nothing is selected. Done by itself (`Outcome::done`), kept by Enter or dropped by Escape,
+    it hands the selection back to the tool beneath; another operator takes its place, a tool ends it.
+  - [ ] 3.3c Move and copy on both surfaces: their rows as plugs with the operator (two picks with snaps, the
+    selection shown moved under the pointer, `carry` with `Motion::moved`, then done) and the call
+    (`{"items", "base", "target"}`).
 - [ ] **3.4 Rotate.** A base point and an angle: typed in a batch, or two picks with the polar guides in the tool.
   Quarter turns are exact. The hand types values only once the pad has a numeric entry, which is its own step
   when a command first needs one.

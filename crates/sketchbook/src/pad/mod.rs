@@ -106,6 +106,8 @@ pub struct Pad {
     tool: Box<dyn Tool>,
     /// The rail entry in hand: its command, or a preset of it.
     entry: &'static Entry,
+    /// The tool an operator in hand runs over, with its entry; it comes back when the operator ends.
+    beneath: Option<(&'static Entry, Box<dyn Tool>)>,
     catalogue: Catalogue,
     /// Which command has the turn and which instruments are out (`ludwig_ops::life`).
     life: ludwig_ops::Lifecycle,
@@ -163,6 +165,7 @@ impl Pad {
             aids: Aids::standard(),
             tool: entry.make().expect("the first entry is a tool"),
             entry,
+            beneath: None,
             catalogue: config.catalogue,
             life: ludwig_ops::Lifecycle::new(entry.cmd),
             instruments: desk::Instruments::default(),
@@ -444,6 +447,11 @@ impl Pad {
         if status != self.status {
             self.status = status;
             self.changed.chrome = true;
+        }
+        // Only the operator whose turn it is ends itself: one put down as another starts leaves the turn as it is.
+        if out.done && self.entry.cmd.life == ludwig_ops::Life::Operator && self.life.current() == self.entry.cmd {
+            self.life.step(ludwig_ops::Input::Done);
+            self.surface();
         }
     }
 

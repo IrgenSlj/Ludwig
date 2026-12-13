@@ -89,7 +89,7 @@ impl Tool for Freehand {
                 let live = Live::start(&p, cx);
                 let draft = live.draft();
                 self.live = Some(live);
-                Outcome { edits: kept, draft: Some(draft), shift: None }
+                Outcome { edits: kept, draft: Some(draft), ..Outcome::default() }
             }
             Event::Move { p } => match &mut self.live {
                 Some(live) => {

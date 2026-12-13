@@ -393,7 +393,9 @@ impl Catalogue {
                 faults.push(format!("{} renames its command", e.id));
             }
             let life = if e.aid().is_some() { Life::Aid } else { Life::Tool };
-            if e.cmd.life != life {
+            // A host's plug may also bring an operator, a tool that runs over the one in hand until it is done.
+            let operator = e.cmd.life == Life::Operator && matches!(e.kind, Kind::Plug(_));
+            if e.cmd.life != life && !operator {
                 faults.push(format!("{} runs as {:?}, its command as {:?}", e.id, life, e.cmd.life));
             }
         }
