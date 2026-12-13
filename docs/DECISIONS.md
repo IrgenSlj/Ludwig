@@ -23,6 +23,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 ## Both programs and the test site: [decisions/application.md](decisions/application.md)
 
 - Open: application shape
+- An agent drives the 2D commands by references and batches, the hand by tools (D5, 2026-12-13)
 - Proposed: Ludwig and the Pad share cores, not screens (2026-12-12)
 - Full screen is a view command on F; Escape leaves it first (B21, 2026-12-12)
 - Display settings are one record in `ops`; the keys rest and wake by it (L19, B20, 2026-12-12)

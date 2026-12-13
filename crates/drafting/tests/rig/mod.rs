@@ -129,3 +129,23 @@ impl Rig {
         self.pad.take_scene().draft.map(|d| d.parts)
     }
 }
+
+impl Rig {
+    /// Drags from one sheet point to another in eight moves, then lets the series settle.
+    pub fn drag(&mut self, from: Point2, to: Point2) {
+        let (a, b) = (self.pad.viewport().to_screen(from), self.pad.viewport().to_screen(to));
+        self.ev(Phase::Move, a);
+        self.ev(Phase::Down, a);
+        for i in 1..=8 {
+            self.ev(Phase::Move, a + (b - a) * (f64::from(i) / 8.0));
+        }
+        self.ev(Phase::Up, b);
+        self.t += 700.0;
+        self.pad.tick(self.t);
+    }
+
+    /// A sheet point at screen pixels from the viewport's centre, y up.
+    pub fn at(&self, x: f64, y: f64) -> Point2 {
+        self.pad.viewport().to_sheet(Point2::new(400.0 + x, 300.0 - y))
+    }
+}

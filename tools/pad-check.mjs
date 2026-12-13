@@ -10,6 +10,8 @@ import { decode, KIND } from '../apps/pad/scene.js';
 
 // docs/DECISIONS.md, "Ludwig Pad's module budget" and "Ludwig Pad reads and writes its JSON itself".
 const BUDGET = { rawBytes: 512 * 1024, gzipBytes: 160 * 1024, inputP99Ms: 1, loadMs: 1500 };
+// The drafting module's gzip ceiling, set at the M2 review and looked at again after each milestone (docs/PLANE.md).
+const DRAFTING_GZIP = 192 * 1024;
 const bytes = readFileSync(new URL('../apps/pad/pad.wasm', import.meta.url));
 const pad = new Pad(await instantiate(bytes), 7, 0);
 const fails = [];
@@ -221,6 +223,8 @@ for (const m of ['unicode/printable.rs', 'num/flt2dec', 'num/dec2flt']) check(!d
 const gzip = gzipSync(bytes, { level: 9 }).length;
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);
 check(gzip <= BUDGET.gzipBytes, `wasm gzip ${gzip} B`);
+const dGzip = gzipSync(dBytes, { level: 9 }).length;
+check(dGzip <= DRAFTING_GZIP, `drafting gzip ${dGzip} B`);
 // Debug formatting of a string (an `expect` on an error that holds text, a `{:?}`) links the Unicode escape tables:
 // about 5 KB gzip. Their panic path is the marker.
 check(!bytes.includes('unicode/printable.rs'), 'the module links string escaping');
@@ -235,8 +239,7 @@ const report = {
   wasm: { raw: bytes.length, gzip },
   input: { n: lat.length, p50: +p(0.5).toFixed(4), p99: +p(0.99).toFixed(4), max: +lat.at(-1).toFixed(3) },
   load: { strokes: STROKES, bookBytes: book.length, ms: +loadMs.toFixed(1) },
-  // Its size is recorded, not budgeted: the cost over the pad is written in docs/PLANE.md's review.
-  drafting: { raw: dBytes.length, gzip: gzipSync(dBytes, { level: 9 }).length, hoverP99: +dP99.toFixed(4) },
+  drafting: { raw: dBytes.length, gzip: dGzip, gzipBudget: DRAFTING_GZIP, hoverP99: +dP99.toFixed(4) },
   budget: BUDGET,
   fails,
 };

@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 2.5.
+**Now:** step 3.1.
 
 ## What we build
 
@@ -170,18 +170,71 @@ Representation (decided at 1.1):
     to the line's end to the bit and that closes on its start, the target's mark, and hover over 1003 paths at a p99
     of 0.15 ms. Wasm cost for the M2 review: 504,671 B raw and 180,132 B gzip, +60.3 KB and +22.0 KB gzip over the
     pad's module, which is unchanged. The size is recorded, not budgeted.
-- [ ] **2.5 Erase and select over exact curves.** The pick uses `curve::nearest` within the aperture.
+- [x] **2.5 The pad's own tools on drafted paths.** Planned as erase and select over exact curves, and re-scoped at
+  the M2 review. A path is hit along the centreline the pad paints, which is exact on segments and follows 3° chords
+  on arcs. The eraser takes a path whole. Ludwig's tools draw only segments so far, so an exact pick would change
+  nothing yet. It moves to M6, where trim first needs a span and a side, and exact hits with arcs drawn to match
+  move to M4. Built instead: tests that a drafted path is selected by a window, moved in one step, erased whole and
+  brought back by one undo, and that a snap and a reference find it where it was moved.
 
-### M3 onward: one line each until they come up
+### M3: transforms
 
-- **M3 Transforms:** `place`, then move, copy, rotate, mirror and scale (uniform only; a non-uniform scale is refused
-  until K6). Quarter turns typed in are exact.
-- **M4 Circle and arc:** centre and radius, two points, three points (collinear points refused by `orient2d`), start,
-  centre and end, tangent–tangent–radius, tangent–tangent–tangent. The pick's side chooses between two answers. Tangent
-  families (O9) are refused with a reason. The centre, quadrant, tangent and perpendicular snaps come in here.
+Each command has both surfaces from its first commit (D5): a pure function in `plane`, a batch and a tool.
+
+- [ ] **3.1 `place`.** A `Motion` holds a rotation as an exact (cos, sin) pair, a uniform scale, a translation and an
+  optional mirror. It is made from a move, from a rotation in degrees (exact at quarter turns, and at the 15° steps
+  through `ludwig_math::angle`), from a scale above zero, or from a mirror across the line through two points. It
+  applies to points, curves and paths, and under a mirror an arc changes its sense. Tests:
+  - quarter turns and axis mirrors to the bit;
+  - a mirror twice is the identity on them;
+  - lengths scale by the factor;
+  - a closed path stays closed to the bit.
+- [ ] **3.2 The batch as a call (D5).** The session takes a host's batch as one call. The call is dry by default and
+  answers with a proposal: the new or changed items' names, their paths, exact lengths, and a verdict on each check
+  sent with it. The commit is a second call on the proposal's base version. Line and polyline go through it first.
+  If the session needs a plug for it, as 2.4a was for tools, that plug is its own commit first.
+- [ ] **3.3 Move and copy, and decision D6.** Each takes a base point and a target, both references or values. Copy
+  keeps the originals and gives the copies new names. The tool works on the selection: two picks with snaps, with
+  the items shown moved under the pointer.
+- [ ] **3.4 Rotate.** A base point and an angle: typed in a batch, or two picks with the polar guides in the tool.
+  Quarter turns are exact. The hand types values only once the pad has a numeric entry, which is its own step
+  when a command first needs one.
+- [ ] **3.5 Mirror and scale.**
+  - Mirror across the line through two points, keeping or replacing the originals.
+  - Scale by a factor above zero, typed or given by two reference lengths. A non-uniform scale is refused until K6.
+- [ ] **3.6 On the test site.** The transform tools in the drafting module, and one of each driven by `pad-check`.
+  Wasm cost for the M3 review.
+
+### M4: circle and arc
+
+- [ ] **4.1 Circles, and decision D7.** `build` makes a circle from:
+  - a centre and a radius;
+  - two points across it;
+  - three points, refused by `orient2d` when they are collinear.
+
+  Each comes as a batch and as a tool.
+- [ ] **4.2 Arcs.** An arc from:
+  - three points;
+  - a start, a centre and an end;
+  - a start, an end and a radius, with the side taken from the pick.
+
+  Each comes as a batch and as a tool. The polyline gains an arc segment tangent to the one before.
+- [ ] **4.3 Tangent–tangent–radius** over lines and circles. The pick's side chooses among up to eight answers.
+  Tangent families are refused with a reason (O9).
+- [ ] **4.4 Tangent–tangent–tangent** over lines and circles, with the picks choosing among the answers. It starts
+  as an experiment on fixed cases, checked against the closed form and the oracle.
+- [ ] **4.5 Arcs as drawn are arcs as hit.**
+  - Arcs are drawn close enough that a pick on the exact curve meets what is shown at every zoom the pad allows.
+  - The pick and the eraser use the exact curves (`curve::nearest` within the aperture).
+  - The tools turn on the centre, quadrant, tangent and perpendicular snaps.
+- [ ] **4.6 On the test site.** One of each driven by `pad-check`. Wasm cost for the M4 review.
+
+### M5 onward: one line each until they come up
+
 - **M5 Rectangle and polygon:** two corners in the plane's frame, three points for a rotated one; polygons inscribed or
   circumscribed.
-- **M6 Trim and extend:** in `cut`; quick mode trims against every visible curve. No hit refuses with a reason instead
+- **M6 Trim and extend:** in `cut`; the pick names a span and a side (moved here from 2.5); quick mode trims against
+  every visible curve. No hit refuses with a reason instead
   of deleting silently. A trimmed circle becomes an arc.
 - **M7 Fillet and chamfer:** the side comes from the picks, never from argument order (O7). Radius 0 makes a corner. A
   radius too big is refused with the largest that fits. A chamfer too long is an error (O8).
@@ -209,11 +262,38 @@ M13, plot with print.
 | D2 | Where Ludwig's 2D entities live, and which wasm module carries them | 2.3 | Decided at 2.3: the book, as exact paths (`Body::Path` over `plane::path`). The pad's module links the curve checks (+2.7 KB gzip); the snaps and Ludwig's 2D tools go into a second module (DECISIONS "Ludwig draws its 2D in the book, as exact paths; its tools are a second module") |
 | D3 | Imported ellipses and splines before K6 | M4 | Refused with a reason; no approximation stored |
 | D4 | A font reader for text outlines (a new dependency) | M13 | Asks the owner |
-| D5 | How an agent drives the 2D commands (Q7) | M2 review, after the research in `lab/research/agent-access/` | The same command rows as the hand's; each input is a value or a reference resolved once (a curve's name, its end, where two curves meet), never a screen point, and no persistent constraint yet. A batch per step runs dry by default; its answer is a proposal with the new curves' names, its diff and exact measures, and it judges the checks the agent sends with it ("length of B = 3000"); the commit is a separate call (`docs/ARCHITECTURE.md` "Edits, proposals and history"). Research done: verification at claim time is what cuts an agent's silent failures, and persistent constraints lower its first-try success |
+| D5 | How an agent drives the 2D commands (Q7) | M2 review | Decided at the M2 review as proposed: the same command rows as the hand's, each input a value or a reference resolved once, never a screen point, no persistent constraint yet; a batch runs dry by default, its proposal judges the checks sent with it, and the commit is a separate call. Built so far: references and the batch (2.4b), the hand equal to the batch to the bit (2.4c); the dry call is 3.2 (DECISIONS "An agent drives the 2D commands by references and batches, the hand by tools") |
+| D6 | How a transform reaches a drafted path | 3.3 | The path's coordinates are rewritten through `place` with its place folded in, so a mirror is possible and the file holds the exact result; the pad's own drag keeps moving any item by its place |
+| D7 | How a full circle is stored | 4.1 | A closed path of two half arcs between quadrants, unless trim (M6) or the arrangement (M8) needs one curve |
 
 ## Reviews
 
 (One entry per finished milestone, newest first.)
+
+**M2, snaps and the first command end to end (2026-12-13).** Built:
+- `snap` with tracking `guide`s: nine kinds and two along guides, each keeping the construction that rebuilds its
+  point;
+- `path` and `Body::Path` in the book (D2);
+- the session's plugged catalogue;
+- the `drafting` crate: references, the batch, line and polyline tools and the target's mark;
+- its module on the test site.
+
+That is 647 source lines in `plane` and 464 in `drafting`, and the hand and the batch meet to the bit (D5).
+
+Grew:
+- 2.4 looked past twice its size and was split into four commits before it was written.
+- `On::map` and `On::curves` carry a construction to the sheet's names.
+- `Kinds::only`, and the `Track` and `Along` kinds.
+
+Cut: 2.5's exact pick and hits, moved to M4 and M6 (see 2.5).
+
+Wasm cost:
+- The pad's module grew 3.2 KB gzip, to 158,150 B, 5.6 KB under its 160 KB.
+- The drafting module is 180,132 B gzip, 22.0 KB over the pad. `pad-check` now holds it under 192 KB, a ceiling
+  looked at again after each milestone.
+
+Next: D5 is decided as proposed. M3 and M4 are planned to the step above. The batch becomes a call at 3.2, so each
+later command has both surfaces from the start.
 
 **M1, curves and their hits (2026-12-13).** Built: `curve` (construction with its refusals, point, tangent, length,
 tight box, reversal, nearest point, point on, split, a circle opened by `Circle::arc`) and `hit` (crossings, touches,

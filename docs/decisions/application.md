@@ -19,6 +19,33 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **AI routing and approval defaults:** which models run on-device vs remote, and
   the default approval policy per risk class.
 
+## An agent drives the 2D commands by references and batches, the hand by tools (D5, 2026-12-13)
+
+- **Status:** accepted at the M2 review (`docs/PLANE.md`). Built: `drafting::refs` (references and the batch) and
+  line and polyline tools that build through it. The dry call, its proposal and its checks are step 3.2.
+- **Decision:** Ludwig serves two equal surfaces over one set of command rows (BACKLOG Q7):
+  - the architect's hand, through tools, snaps and the pen;
+  - an agent, through batches.
+
+  Neither gains an edit the other lacks.
+  - An agent's input is a value or a reference resolved once: a curve named by item and span, its end, or where two
+    curves meet. It is never a screen point. A reference is a snap's construction (`plane::snap::On`) carried to
+    the sheet's names, so a click on a crossing and an agent's "where the wall meets the beam" store the same thing.
+  - The hand's picks build through the same functions. Four picks and the typed batch of the same references make
+    the same items, bit for bit; this is tested for line and closed polyline.
+  - A batch runs dry by default. Its answer is a proposal: the new items' names, their paths and exact measures,
+    and a verdict on each check sent with it ("length of B = 3000"). The commit is a second call on the proposal's
+    base version (`docs/ARCHITECTURE.md` "Edits, proposals and history").
+  - There is no persistent constraint yet: a reference resolves when its batch runs.
+- **Rejected:**
+  - Screen points for an agent: they depend on the view and miss the snaps.
+  - An agent API with commands of its own: it would drift from the hand's.
+  - Persistent constraints now: in the research (`lab/research/agent-access/`), checks at claim time cut an
+    agent's silent failures, while constraints lowered its first-try success.
+- **Would reverse:**
+  - an agent that fails more often with references than with another input, measured on the same tasks;
+  - constraints that must hold across edits (dimensions that follow their constructions, M12, are the first case).
+
 ## Proposed: Ludwig and the Pad share cores, not screens (2026-12-12)
 
 - **Status:** proposed; W0 and W1 built (see "K0 is the base maths" in [kernel.md](kernel.md) and "The command table and its lifecycle are a

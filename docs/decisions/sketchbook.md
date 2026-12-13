@@ -18,7 +18,7 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   - The pad reads every body. It paints a path as a line of the medium's width, arcs in steps of at most 3° by
     K0's turn bisection (no sine), and hits it along that centreline. It moves a path by its place, like any
     item, and Ludwig's tools read the curves through that place. The pad's eraser never cuts a path, as it never
-    cuts a fill or a note: cutting exact curves is trim's (M6), and erasing them by a pick is step 2.5's.
+    cuts a fill or a note: it takes a path whole (tested at step 2.5), and cutting exact curves is trim's (M6).
   - The pad's module links only the curve checks: +2.7 KB gzip, to 442,904 B raw and 157,692 B gzip, 6.1 KB under
     its 160 KB. The snaps, guides and Ludwig's 2D tools go into a second module, built from the same session with
     them added. The pad's module never links them: curves with snaps and guides add 16.7 KB gzip, more than it
