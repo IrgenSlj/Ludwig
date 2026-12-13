@@ -323,7 +323,7 @@ Rules:
   `serde` + a compact codec for persistence (doc 07). Exact predicates may use a
   small proven crate or a hand-written adaptive implementation.
 - No dependency with a copyleft license incompatible with the project's
-  `Apache-2.0` distribution. Run a license check in CI.
+  `MIT OR Apache-2.0` distribution. Run a license check in CI.
 - `#![forbid(unsafe_code)]` in `base` unless a proven predicate/FFI module needs
   it; isolate and document any `unsafe`.
 - Feature-gate external kernel adapters and GPU backends so headless builds stay
