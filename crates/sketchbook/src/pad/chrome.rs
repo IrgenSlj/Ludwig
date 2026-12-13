@@ -12,7 +12,7 @@ use crate::paper::{FORMATS, Stock};
 use crate::pen::{Colour, Size};
 use crate::scale::{Bar, STOPS};
 use crate::taps::LiftOn;
-use crate::tool::catalogue::{self, Control, Group};
+use crate::tool::catalogue::{Control, Group};
 
 use crate::tool::{Status, Style};
 use ludwig_ops::{Display, REST};
@@ -291,7 +291,7 @@ impl Pad {
     /// The keys of the commands the pad hosts.
     fn keys(&self) -> Vec<KeyView> {
         let mut keys = Vec::new();
-        for c in super::life::hosted() {
+        for c in super::life::hosted(&self.catalogue) {
             for k in c.keys {
                 keys.push(KeyView { chord: k.chord(), id: c.id, canvas: k.canvas });
             }
@@ -375,7 +375,7 @@ impl Pad {
             .filter_map(|&g| {
                 let last = self.last_in(g)?;
                 let on = current.group == g && (current.cmd != REST || std::ptr::eq(last, current));
-                let entries = g.entries().map(|e| EntryView { id: e.id, name: e.name }).collect();
+                let entries = self.catalogue.group(g).map(|e| EntryView { id: e.id, name: e.name }).collect();
                 Some(GroupView { id: g, name: g.label(), last: last.id, on, entries })
             })
             .collect();
@@ -413,7 +413,9 @@ impl Pad {
             display: self.display,
             full: self.full,
             current: current.id,
-            desk: catalogue::ENTRIES
+            desk: self
+                .catalogue
+                .entries()
                 .iter()
                 .filter(|e| e.aid().is_some_and(|a| self.instruments.desk.has(a)))
                 .map(|e| e.id)
@@ -459,7 +461,12 @@ mod tests {
 
     #[test]
     fn each_refusal_is_numbered_once_and_rereading_does_not_repeat_it() {
-        let mut pad = Pad::new(Config { project: "p".into(), seed: 3, epoch_ms: 0.0 });
+        let mut pad = Pad::new(Config {
+            project: "p".into(),
+            seed: 3,
+            epoch_ms: 0.0,
+            catalogue: crate::tool::catalogue::Catalogue::pad(),
+        });
         assert_eq!(pad.chrome().notice, None);
         refuse(&mut pad);
         let first = pad.chrome().notice.expect("refused");

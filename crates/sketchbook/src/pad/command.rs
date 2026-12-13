@@ -294,7 +294,7 @@ impl Pad {
 
     /// A group's last used entry, or its first.
     pub(super) fn last_in(&self, g: Group) -> Option<&'static catalogue::Entry> {
-        self.last.get(g).and_then(|id| catalogue::find(id)).or_else(|| g.entries().next())
+        self.last.get(g).and_then(|id| self.catalogue.find(id)).or_else(|| self.catalogue.group(g).next())
     }
 
     fn load(&mut self, text: &str) -> Result<(), PadError> {

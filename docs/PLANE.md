@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** the D5 research in `lab/research/agent-access/`, then step 2.4.
+**Now:** step 2.4b.
 
 ## What we build
 
@@ -147,10 +147,20 @@ Representation (decided at 1.1):
   paints a path in steps of at most 3° without sine, hits it, and never cuts it. The pad's module grew 2.7 KB gzip
   (6.1 KB left); the snaps and Ludwig's tools go into a second module, as the snaps alone would overrun the pad's
   budget (DECISIONS "Ludwig draws its 2D in the book, as exact paths; its tools are a second module").
-- [ ] **2.4 Line and polyline in the host, with snaps.** The tool collects picks from `snap` and keeps a line or a
-  polyline with exact ends. Closing snaps to the start, and a zero-length segment is refused. A driven test runs it like
-  `pad-check` does. The test site shows it, and the wasm cost is written in the review. The experiment for D5: the
-  same polyline is also built from a typed batch of references with no picks, and both give the same stored curves.
+- [ ] **2.4 Line and polyline in the host, with snaps**, in three commits:
+  - [x] **2.4a The session takes plugged tools.** The catalogue becomes a value the pad's session is made with: the
+    pad's entries, and a host's entries, each replacing the pad's of its id or joining its group. A plugged kind is
+    an id, a factory and the controls it reads. The pad behaves as before; a test plugs a tool and picks it.
+    Built: `Catalogue` (resolved once into a list, `faults` for a host's tests), `Kind::Plug`, `Config.catalogue`.
+    The pad's module grew 458 B gzip, to 158,150 B (5.6 KB under).
+  - [ ] **2.4b Line and polyline over exact curves** (`crates/drafting`, over `sketchbook` and `plane`). The tool
+    takes its picks from `snap` over the sheet's paths, read through their places, shows the target's kind, and
+    keeps each pick's construction. Line keeps a path per segment, polyline one path. Closing snaps to the start,
+    and a zero-length segment is refused. The experiment for D5: a typed batch of references (values or snap
+    constructions) builds the same items with no picks, pinned to the bit.
+  - [ ] **2.4c The second module on the test site.** The web crate with the drafting tools builds a second
+    module, which the pad's client loads on its own page of the test site. A driven test runs line and polyline
+    like `pad-check` does, and the wasm cost is written in the review.
 - [ ] **2.5 Erase and select over exact curves.** The pick uses `curve::nearest` within the aperture.
 
 ### M3 onward: one line each until they come up
@@ -190,7 +200,7 @@ M13, plot with print.
 | D2 | Where Ludwig's 2D entities live, and which wasm module carries them | 2.3 | Decided at 2.3: the book, as exact paths (`Body::Path` over `plane::path`). The pad's module links the curve checks (+2.7 KB gzip); the snaps and Ludwig's 2D tools go into a second module (DECISIONS "Ludwig draws its 2D in the book, as exact paths; its tools are a second module") |
 | D3 | Imported ellipses and splines before K6 | M4 | Refused with a reason; no approximation stored |
 | D4 | A font reader for text outlines (a new dependency) | M13 | Asks the owner |
-| D5 | How an agent drives the 2D commands (Q7) | M2 review, after the research in `lab/research/agent-access/` | The same command rows as the hand's, sent as one batch; each input is a value or a reference (a curve's name, its end, where two curves meet), never a screen point; the answer is a proposal with its diff and exact measures (`docs/ARCHITECTURE.md` "Edits, proposals and history") |
+| D5 | How an agent drives the 2D commands (Q7) | M2 review, after the research in `lab/research/agent-access/` | The same command rows as the hand's; each input is a value or a reference resolved once (a curve's name, its end, where two curves meet), never a screen point, and no persistent constraint yet. A batch per step runs dry by default; its answer is a proposal with the new curves' names, its diff and exact measures, and it judges the checks the agent sends with it ("length of B = 3000"); the commit is a separate call (`docs/ARCHITECTURE.md` "Edits, proposals and history"). Research done: verification at claim time is what cuts an agent's silent failures, and persistent constraints lower its first-try success |
 
 ## Reviews
 

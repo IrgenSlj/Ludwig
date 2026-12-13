@@ -12,7 +12,7 @@ use crate::model::{Anchor, DEFAULT_VEIL, Edge, MAX_VEIL, SheetId, SheetKind};
 use crate::paper::{Format, Stock};
 use crate::taps::{LiftOn, TAP_GAP_MS, TAP_GAP_RANGE};
 use crate::tool::Style;
-use crate::tool::catalogue;
+use crate::tool::catalogue::Catalogue;
 use crate::view::CSS_PX_PER_MM;
 use ludwig_ops::Display;
 
@@ -82,7 +82,7 @@ impl Blank {
 
 impl Default for Prefs {
     fn default() -> Self {
-        let first = catalogue::first();
+        let first = Catalogue::pad().first();
         Self {
             tool: first.id.to_owned(),
             last: Vec::new(),
@@ -138,10 +138,10 @@ impl Pad {
     /// Takes a stored record: what is valid in it applies, the rest stays. A fresh book's first sheet is cut as
     /// paper was last cut, at the scale last drawn at, and the view goes home at the screen's calibration.
     pub(super) fn take_prefs(&mut self, p: Prefs) {
-        for e in p.last.iter().filter_map(|id| catalogue::find(renamed(id))) {
+        for e in p.last.iter().filter_map(|id| self.catalogue.find(renamed(id))) {
             self.last.insert(e.group, e.id);
         }
-        if let Some(e) = catalogue::find(renamed(&p.tool)) {
+        if let Some(e) = self.catalogue.find(renamed(&p.tool)) {
             self.start(e);
             self.style = e.preset(p.style);
         }
@@ -160,7 +160,8 @@ impl Pad {
         }
         self.instruments.desk = Desk::from_records(&p.desk);
         let desk = &self.instruments.desk;
-        self.life.restore(catalogue::ENTRIES.iter().filter(|e| e.aid().is_some_and(|k| desk.has(k))).map(|e| e.cmd));
+        self.life
+            .restore(self.catalogue.entries().iter().filter(|e| e.aid().is_some_and(|k| desk.has(k))).map(|e| e.cmd));
         if self.pristine() {
             let mut edits = vec![self.cut(self.sheet.clone(), self.anchor(), &self.blanks[0])];
             if matches!(self.anchor(), Anchor::Page { .. }) && p.scale.is_some_and(|n| n.is_finite() && n > 0.0) {

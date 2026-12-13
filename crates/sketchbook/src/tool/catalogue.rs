@@ -8,6 +8,10 @@
 //! Group buttons show the group's last used entry; positions inside a group never change with use. Each kind names
 //! the style controls it reads ([`Kind::controls`]), and the client shows only those. An instrument's entry is an
 //! aid, not a tool: picking it lays the instrument on the desk, and the tool in hand stays.
+//!
+//! A session offers a [`Catalogue`]: the pad's entries, and a host's own on top (Ludwig's 2D tools). A host's entry
+//! replaces the pad's entry of its id in its place, or joins its group after the pad's. Its kind is a [`Plug`]: the
+//! host's factory, so this crate never names the host's tools.
 
 use super::{
     CIRCLE_PX, Compass, Dimensioner, Erase, Eraser, Framer, Freehand, Hand, Hatcher, Matcher, Polyline, Select, Style,
@@ -18,6 +22,7 @@ use crate::json::names;
 use crate::media;
 use crate::paint::HATCH_PX;
 use crate::pen::Medium;
+use core::fmt;
 use ludwig_ops::CommandSpec;
 use ludwig_ops::table::{pad as p, shared as s};
 
@@ -67,10 +72,9 @@ impl Group {
         }
     }
 
-    /// The entries of the group, in their fixed order.
-    pub fn entries(self) -> impl Iterator<Item = &'static Entry> {
-        ENTRIES.iter().filter(move |e| e.group == self)
-    }
+    /// Every group, in the order entries are listed.
+    pub const ALL: [Group; 7] =
+        [Group::Sketch, Group::Draw, Group::Erase, Group::Tools, Group::Hatch, Group::Notes, Group::Sheet];
 }
 
 /// A style control the client shows beside the tools.
@@ -123,6 +127,32 @@ pub enum Kind {
     Paper,
     /// Lays an instrument on the desk and keeps the tool in hand.
     Desk(instrument::Kind),
+    /// A host's own tool.
+    Plug(Plug),
+}
+
+/// A host's own tool: its id, its factory and the style controls it reads. It draws in the pen's hand, so a size
+/// control sizes its line like the pen's.
+#[derive(Clone, Copy)]
+pub struct Plug {
+    pub id: &'static str,
+    pub make: fn() -> Box<dyn Tool>,
+    pub controls: &'static [Control],
+}
+
+/// Plugs are the same when their ids are: a factory has no identity to compare.
+impl PartialEq for Plug {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+
+impl Eq for Plug {}
+
+impl fmt::Debug for Plug {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("Plug").field(&self.id).finish()
+    }
 }
 
 impl Kind {
@@ -143,6 +173,7 @@ impl Kind {
             }
             Kind::Text | Kind::Dimension => &[Control::Size, Control::Colour],
             Kind::Sticky => &[Control::Paper, Control::Size, Control::Colour],
+            Kind::Plug(plug) => plug.controls,
         }
     }
 
@@ -152,6 +183,9 @@ impl Kind {
         let size = style.pen.size;
         let px = match self {
             Kind::Freehand | Kind::Polyline | Kind::Compass => media::of(style.pen.medium).nib_px() * size.factor(),
+            Kind::Plug(plug) if plug.controls.contains(&Control::Size) => {
+                media::of(style.pen.medium).nib_px() * size.factor()
+            }
             Kind::Hatch | Kind::Sweep(Sweep::Window) => HATCH_PX * size.factor(),
             Kind::Text | Kind::Sticky | Kind::Dimension => em_px(size),
             Kind::Erase(Erase::Circle) | Kind::Sweep(Sweep::Circle) => {
@@ -165,7 +199,7 @@ impl Kind {
     /// What a sample of the kind's size shows: a line (`Some`, and whether it takes the pen's dash), or a spot.
     pub fn sample_line(self) -> Option<bool> {
         match self {
-            Kind::Freehand | Kind::Polyline | Kind::Compass => Some(true),
+            Kind::Freehand | Kind::Polyline | Kind::Compass | Kind::Plug(_) => Some(true),
             Kind::Hatch | Kind::Sweep(Sweep::Window) => Some(false),
             _ => None,
         }
@@ -212,6 +246,7 @@ impl Entry {
             Kind::Dimension => Box::new(Dimensioner::new()),
             Kind::Compass => Box::new(Compass::new()),
             Kind::Paper => Box::new(Framer::new()),
+            Kind::Plug(plug) => (plug.make)(),
             Kind::Desk(_) => return None,
         })
     }
@@ -280,19 +315,84 @@ pub static ENTRIES: [Entry; 29] = [
     tool(&s::EDIT_PAPER, Group::Sheet, Kind::Paper),
 ];
 
-/// The entry with this id.
-pub fn find(id: &str) -> Option<&'static Entry> {
-    ENTRIES.iter().find(|e| e.id == id)
+/// The entries a session offers: the pad's, with a host's on top, resolved once into display order.
+#[derive(Clone, Debug)]
+pub struct Catalogue {
+    entries: Vec<&'static Entry>,
 }
 
-/// The entry that lays this instrument command.
-pub fn of_aid(cmd: &CommandSpec) -> Option<&'static Entry> {
-    ENTRIES.iter().find(|e| e.cmd == cmd && e.aid().is_some())
-}
+impl Catalogue {
+    /// The pad's own.
+    pub fn pad() -> Self {
+        Self { entries: ENTRIES.iter().collect() }
+    }
 
-/// The entry a pad starts with.
-pub fn first() -> &'static Entry {
-    find(p::PENCIL.id).unwrap_or(&ENTRIES[0])
+    /// The pad's, with `host`'s on top: each replaces the pad's entry of its id in its place, or joins its group
+    /// after the pad's.
+    pub fn with(host: &'static [Entry]) -> Self {
+        let mut entries = Vec::with_capacity(ENTRIES.len() + host.len());
+        for g in Group::ALL {
+            for e in ENTRIES.iter().filter(|e| e.group == g) {
+                entries.push(host.iter().find(|h| h.id == e.id).unwrap_or(e));
+            }
+            entries.extend(host.iter().filter(|h| h.group == g && !ENTRIES.iter().any(|e| e.id == h.id)));
+        }
+        Self { entries }
+    }
+
+    /// Every entry, group by group, in display order.
+    pub fn entries(&self) -> &[&'static Entry] {
+        &self.entries
+    }
+
+    /// The entries of a group, in their fixed order.
+    pub fn group(&self, g: Group) -> impl Iterator<Item = &'static Entry> + '_ {
+        self.entries.iter().filter(move |e| e.group == g).copied()
+    }
+
+    /// The entry with this id.
+    pub fn find(&self, id: &str) -> Option<&'static Entry> {
+        self.entries.iter().find(|e| e.id == id).copied()
+    }
+
+    /// The entry that lays this instrument command.
+    pub fn of_aid(&self, cmd: &CommandSpec) -> Option<&'static Entry> {
+        self.entries.iter().find(|e| e.cmd == cmd && e.aid().is_some()).copied()
+    }
+
+    /// The entry a session starts with.
+    pub fn first(&self) -> &'static Entry {
+        self.find(p::PENCIL.id).unwrap_or(&ENTRIES[0])
+    }
+
+    /// Breaks of the catalogue's rules, for a host's tests: ids unique, a tool or an aid each, an entry under its
+    /// command's id unless it is a variant of its command's own entry, and the lifecycle its kind runs.
+    pub fn faults(&self) -> Vec<String> {
+        use ludwig_ops::Life;
+        let all = &self.entries;
+        let mut faults = Vec::new();
+        for (i, e) in all.iter().enumerate() {
+            if all[i + 1..].iter().any(|b| b.id == e.id) {
+                faults.push(format!("{} is listed twice", e.id));
+            }
+            if e.make().is_some() == e.aid().is_some() {
+                faults.push(format!("{} is neither a tool nor an aid alone", e.id));
+            }
+            let own = all.iter().find(|o| o.id == e.cmd.id);
+            let variant = own.is_some_and(|o| o.kind != e.kind && o.group == e.group);
+            if e.id != e.cmd.id && !variant {
+                faults.push(format!("{} is bound to {} but is no variant", e.id, e.cmd.id));
+            }
+            if e.id == e.cmd.id && e.name != e.cmd.name {
+                faults.push(format!("{} renames its command", e.id));
+            }
+            let life = if e.aid().is_some() { Life::Aid } else { Life::Tool };
+            if e.cmd.life != life {
+                faults.push(format!("{} runs as {:?}, its command as {:?}", e.id, life, e.cmd.life));
+            }
+        }
+        faults
+    }
 }
 
 #[cfg(test)]
@@ -300,28 +400,40 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ids_are_unique_and_groups_contiguous() {
-        for (i, a) in ENTRIES.iter().enumerate() {
-            assert!(ENTRIES[i + 1..].iter().all(|b| b.id != a.id), "{}", a.id);
-        }
-        let order: Vec<Group> = ENTRIES.iter().map(|e| e.group).collect();
-        assert!(order.windows(2).all(|w| w[0] <= w[1]), "entries are listed group by group");
-        assert_eq!(find("pencil"), Some(first()));
-        assert!(ENTRIES.iter().all(|e| e.make().is_some() != e.aid().is_some()), "an entry is a tool or an aid");
+    fn the_pads_entries_keep_the_rules() {
+        let pad = Catalogue::pad();
+        assert_eq!(pad.faults(), Vec::<String>::new());
+        assert!(pad.entries().iter().copied().eq(ENTRIES.iter()), "the pad's catalogue is its entries, in order");
+        assert_eq!(Catalogue::with(&[]).entries(), pad.entries());
+        assert_eq!(pad.find("pencil"), Some(pad.first()));
     }
 
-    /// An entry has its command's id unless it is a variant of its command's own entry, and its kind runs the
-    /// command's lifecycle.
+    fn plugged() -> Box<dyn Tool> {
+        Box::new(Hand::new())
+    }
+
+    static PLUG: Plug = Plug { id: "plugged", make: plugged, controls: &[Control::Size] };
+    static HOST: [Entry; 2] = [
+        Entry { kind: Kind::Plug(PLUG), ..tool(&s::LINE, Group::Sketch, Kind::Polyline) },
+        Entry {
+            id: "plugged_line",
+            name: "Plugged line",
+            kind: Kind::Plug(PLUG),
+            ..tool(&p::FREE, Group::Sketch, Kind::Freehand)
+        },
+    ];
+
     #[test]
-    fn entries_bind_their_commands() {
-        use ludwig_ops::Life;
-        for e in &ENTRIES {
-            let own = ENTRIES.iter().find(|o| o.id == e.cmd.id);
-            let variant = own.is_some_and(|o| o.kind != e.kind && o.group == e.group);
-            assert!(e.id == e.cmd.id || variant, "{} is bound to {} but is no variant", e.id, e.cmd.id);
-            assert!(e.name == e.cmd.name || e.id != e.cmd.id, "{} renames its command", e.id);
-            let life = if e.aid().is_some() { Life::Aid } else { Life::Tool };
-            assert_eq!(e.cmd.life, life, "{}", e.id);
-        }
+    fn a_host_replaces_in_place_and_joins_its_group() {
+        let host = Catalogue::with(&HOST);
+        let ids: Vec<&str> = host.group(Group::Sketch).map(|e| e.id).collect();
+        assert_eq!(ids, ["free", "line", "pan", "select", "match", "plugged_line"]);
+        assert!(std::ptr::eq(host.find("line").unwrap(), &HOST[0]));
+        assert_eq!(host.entries().len(), ENTRIES.len() + 1);
+        assert!(host.find("line").unwrap().make().is_some());
+        assert_eq!(host.find("line").unwrap().kind.controls(), &[Control::Size]);
+        assert_eq!(host.faults(), Vec::<String>::new());
+        let groups: Vec<Group> = host.entries().iter().map(|e| e.group).collect();
+        assert!(groups.windows(2).all(|w| w[0] <= w[1]), "entries are listed group by group");
     }
 }

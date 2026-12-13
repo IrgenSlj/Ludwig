@@ -9,6 +9,7 @@ use ludwig_sketchbook::model::*;
 use ludwig_sketchbook::order::OrderKey;
 use ludwig_sketchbook::pad::Config;
 use ludwig_sketchbook::paper::Stock;
+use ludwig_sketchbook::tool::catalogue::Catalogue;
 use ludwig_sketchbook::view::Home;
 use ludwig_sketchbook::wire::Bridge;
 use ludwig_sketchbook::{Point2, Point3, Vec2, Vec3};
@@ -248,7 +249,7 @@ fn a_book_from_before_the_media_were_renamed_reads_as_the_same_book() {
 
 #[test]
 fn the_chrome_writes_its_pinned_bytes() {
-    let mut b = Bridge::new(Config { project: "p".into(), seed: 3, epoch_ms: 0.0 });
+    let mut b = Bridge::new(Config { project: "p".into(), seed: 3, epoch_ms: 0.0, catalogue: Catalogue::pad() });
     for c in [
         r#"{"do":"resize","width":800,"height":600}"#,
         r#"{"do":"pick","tool":"rule"}"#,

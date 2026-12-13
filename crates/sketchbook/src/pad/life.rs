@@ -6,7 +6,7 @@ use super::{Pad, PadError};
 use crate::json::Named;
 use crate::pen::{Change, Opacity, Outline};
 use crate::tool::Act;
-use crate::tool::catalogue::{self, Control, Entry, Group};
+use crate::tool::catalogue::{Catalogue, Control, Entry, Group};
 use ludwig_ops::table::{pad as p, shared as s};
 use ludwig_ops::{CommandSpec, Input, Step, Steps};
 
@@ -42,11 +42,16 @@ static INSTANTS: [(&CommandSpec, Run); 18] = [
     (&s::OPEN, None),
 ];
 
-/// Every command the pad hosts: its rail's and those it runs at once. Variants share their command.
-pub fn hosted() -> impl Iterator<Item = &'static CommandSpec> {
-    let all = &catalogue::ENTRIES;
-    let rail = all.iter().enumerate().filter(|&(i, e)| !all[..i].iter().any(|x| x.cmd == e.cmd)).map(|(_, e)| e.cmd);
-    rail.chain(INSTANTS.iter().map(|(c, _)| *c))
+/// Every command a session with `catalogue` hosts: its rail's and those it runs at once. Variants share their
+/// command.
+pub fn hosted(catalogue: &Catalogue) -> impl Iterator<Item = &'static CommandSpec> + use<> {
+    let mut rail: Vec<&'static CommandSpec> = Vec::new();
+    for e in catalogue.entries() {
+        if !rail.contains(&e.cmd) {
+            rail.push(e.cmd);
+        }
+    }
+    rail.into_iter().chain(INSTANTS.iter().map(|(c, _)| *c))
 }
 
 impl Pad {
@@ -55,7 +60,7 @@ impl Pad {
     pub(super) fn pick(&mut self, name: &str) -> Result<(), PadError> {
         let entry = match Group::RAIL.iter().find(|g| g.name().eq_ignore_ascii_case(name)) {
             Some(&g) => self.last_in(g),
-            None => catalogue::find(name),
+            None => self.catalogue.find(name),
         }
         .ok_or_else(|| PadError::UnknownTool(name.to_owned()))?;
         if entry.aid().is_none() && std::ptr::eq(entry, self.current()) {
@@ -72,12 +77,12 @@ impl Pad {
     /// Runs a command of the table by id, or a rail entry by its own. A command the rail offers in variants (the
     /// eraser's ways) runs as the variant last picked.
     pub(super) fn run_id(&mut self, id: &str, key: &str) -> Result<(), PadError> {
-        if let Some(e) = catalogue::ENTRIES.iter().find(|e| e.cmd.id == id) {
+        if let Some(&e) = self.catalogue.entries().iter().find(|e| e.cmd.id == id) {
             let last = self.last_in(e.group).filter(|l| l.cmd == e.cmd);
-            self.start(last.or_else(|| catalogue::find(id)).unwrap_or(e));
+            self.start(last.or_else(|| self.catalogue.find(id)).unwrap_or(e));
             return Ok(());
         }
-        if let Some(e) = catalogue::find(id) {
+        if let Some(e) = self.catalogue.find(id) {
             self.start(e);
             return Ok(());
         }
@@ -166,7 +171,7 @@ impl Pad {
 
     /// An instrument was taken off the desk by hand.
     pub(super) fn removed(&mut self, kind: crate::instrument::Kind) {
-        if let Some(e) = catalogue::ENTRIES.iter().find(|e| e.aid() == Some(kind)) {
+        if let Some(&e) = self.catalogue.entries().iter().find(|e| e.aid() == Some(kind)) {
             let steps = self.life.step(Input::Removed(e.cmd));
             let _ = self.carry(steps, None, "");
         }
@@ -180,7 +185,9 @@ impl Pad {
                 Step::Keep => self.put_down(),
                 Step::Drop => self.drop_pending(),
                 Step::Hand(cmd) => {
-                    let e = entry.filter(|e| e.cmd == cmd).or_else(|| catalogue::ENTRIES.iter().find(|e| e.cmd == cmd));
+                    let e = entry
+                        .filter(|e| e.cmd == cmd)
+                        .or_else(|| self.catalogue.entries().iter().find(|e| e.cmd == cmd).copied());
                     if let Some((e, tool)) = e.and_then(|e| Some((e, e.make()?))) {
                         // What the tool going down drew goes with it (edit paper's handles after Esc).
                         self.apply(crate::tool::Outcome::clear());
@@ -190,12 +197,12 @@ impl Pad {
                     }
                 }
                 Step::Lay(cmd) | Step::Show(cmd) => {
-                    if let Some(kind) = catalogue::of_aid(cmd).and_then(Entry::aid) {
+                    if let Some(kind) = self.catalogue.of_aid(cmd).and_then(Entry::aid) {
                         self.lay(kind);
                     }
                 }
                 Step::Remove(cmd) => {
-                    if let Some(kind) = catalogue::of_aid(cmd).and_then(Entry::aid) {
+                    if let Some(kind) = self.catalogue.of_aid(cmd).and_then(Entry::aid) {
                         self.instruments.desk.remove(kind);
                     }
                 }
@@ -223,6 +230,6 @@ impl Pad {
     /// The entry whose key shows pressed: the tool in hand's, or the instrument's whose turn it is.
     pub(super) fn current(&self) -> &'static Entry {
         let cmd = self.life.current();
-        if cmd == self.entry.cmd { self.entry } else { catalogue::of_aid(cmd).unwrap_or(self.entry) }
+        if cmd == self.entry.cmd { self.entry } else { self.catalogue.of_aid(cmd).unwrap_or(self.entry) }
     }
 }

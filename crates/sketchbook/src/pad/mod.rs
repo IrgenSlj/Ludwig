@@ -37,7 +37,7 @@ use crate::model::{Anchor, Book, SheetId, SheetKind};
 use crate::scene::{Delta, Scene};
 use crate::table::Table;
 use crate::taps::LiftOn;
-use crate::tool::catalogue::{self, Entry, Group};
+use crate::tool::catalogue::{Catalogue, Entry, Group};
 use crate::tool::{Act, Cx, Event, Ids, Outcome, Status, Style, Tool};
 use crate::view::{CSS_PX_PER_MM, Viewport};
 use crate::within::Within;
@@ -51,6 +51,8 @@ pub struct Config {
     pub seed: u32,
     /// Wall-clock ms at input time zero.
     pub epoch_ms: f64,
+    /// The tools on offer: the pad's, or a host's on top.
+    pub catalogue: Catalogue,
 }
 
 /// What a call changed, so the client pulls only that.
@@ -102,6 +104,7 @@ pub struct Pad {
     tool: Box<dyn Tool>,
     /// The rail entry in hand: its command, or a preset of it.
     entry: &'static Entry,
+    catalogue: Catalogue,
     /// Which command has the turn and which instruments are out (`ludwig_ops::life`).
     life: ludwig_ops::Lifecycle,
     /// The drafting instruments and what the current stroke has to do with them.
@@ -141,7 +144,7 @@ pub struct Pad {
 impl Pad {
     pub fn new(config: Config) -> Self {
         let seed = config.seed.max(1);
-        let entry = catalogue::first();
+        let entry = config.catalogue.first();
         let mut pad = Self {
             book: Book::new(config.project),
             history: History::default(),
@@ -154,6 +157,7 @@ impl Pad {
             aids: Aids::standard(),
             tool: entry.make().expect("the first entry is a tool"),
             entry,
+            catalogue: config.catalogue,
             life: ludwig_ops::Lifecycle::new(entry.cmd),
             instruments: desk::Instruments::default(),
             last: Table::default(),

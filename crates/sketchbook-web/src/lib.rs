@@ -10,6 +10,7 @@
 use std::cell::RefCell;
 
 use ludwig_sketchbook::pad::Config;
+use ludwig_sketchbook::tool::catalogue::Catalogue;
 use ludwig_sketchbook::wire::{Bridge, RawInput};
 
 thread_local! {
@@ -26,7 +27,7 @@ fn with(f: impl FnOnce(&mut Bridge) -> u32) -> u32 {
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_new(seed: u32, epoch_ms: f64) -> u32 {
-    let bridge = Bridge::new(Config { project: "sketch".into(), seed, epoch_ms });
+    let bridge = Bridge::new(Config { project: "sketch".into(), seed, epoch_ms, catalogue: Catalogue::pad() });
     PAD.with(|p| *p.borrow_mut() = Some(bridge));
     Bridge::all()
 }

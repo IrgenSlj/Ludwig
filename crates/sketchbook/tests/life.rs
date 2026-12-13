@@ -7,6 +7,8 @@ mod rig;
 
 use ludwig_ops::{Host, table};
 use ludwig_sketchbook::model::Body;
+use ludwig_sketchbook::tool::catalogue::{Catalogue, Control, Entry, Group, Kind, Plug};
+use ludwig_sketchbook::tool::{Freehand, Tool};
 use rig::Rig;
 
 fn turn(r: &Rig) -> (&'static str, &'static str, Vec<&'static str>) {
@@ -156,11 +158,39 @@ fn run_starts_a_command_by_its_id() {
 
 #[test]
 fn the_pad_hosts_what_the_table_says_it_built() {
-    let mut hosted: Vec<_> = ludwig_sketchbook::pad::hosted().map(|c| c.id).collect();
+    let mut hosted: Vec<_> = ludwig_sketchbook::pad::hosted(&Catalogue::pad()).map(|c| c.id).collect();
     let mut built: Vec<_> = table::all().filter(|c| c.hosts.pad == Host::Built).map(|c| c.id).collect();
     hosted.sort_unstable();
     built.sort_unstable();
     assert_eq!(hosted, built);
+}
+
+fn freehand() -> Box<dyn Tool> {
+    Box::new(Freehand::new())
+}
+
+static HOST: [Entry; 1] = [Entry {
+    id: "line",
+    cmd: &table::shared::LINE,
+    group: Group::Sketch,
+    name: "Line",
+    kind: Kind::Plug(Plug { id: "host_line", make: freehand, controls: &[Control::Size] }),
+    medium: None,
+}];
+
+/// A host's entry takes the pad's place: the rail offers it, the session puts its tool in hand, and what the tool
+/// keeps is committed like any other.
+#[test]
+fn a_host_plugs_its_own_tool() {
+    let mut r = Rig::with(Catalogue::with(&HOST));
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    let chrome = r.pad.chrome();
+    assert_eq!(chrome.current, "line");
+    assert_eq!(chrome.controls, &[Control::Size]);
+    r.drag((100.0, 100.0), (300.0, 160.0));
+    let sheet = r.pad.book().sheet(r.pad.active_sheet()).expect("the active sheet");
+    let kept = sheet.live().last().expect("the plugged tool kept its stroke");
+    assert!(matches!(kept.body, Body::Stroke(_)));
 }
 
 #[test]

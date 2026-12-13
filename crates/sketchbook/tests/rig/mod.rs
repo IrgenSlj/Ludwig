@@ -6,6 +6,7 @@ use ludwig_sketchbook::gesture::{Button, Mods, Phase, PointerInput};
 use ludwig_sketchbook::json;
 use ludwig_sketchbook::pad::{Command, Config, Effects, Pad};
 use ludwig_sketchbook::taps::Pointer;
+use ludwig_sketchbook::tool::catalogue::Catalogue;
 
 /// A pad on an 800×600 canvas with a clock that only moves forward.
 pub struct Rig {
@@ -21,7 +22,12 @@ pub struct Rig {
 
 impl Rig {
     pub fn new() -> Self {
-        let mut pad = Pad::new(Config { project: "test".into(), seed: 7, epoch_ms: 1.0e12 });
+        Self::with(Catalogue::pad())
+    }
+
+    /// A rig whose session offers `catalogue`.
+    pub fn with(catalogue: Catalogue) -> Self {
+        let mut pad = Pad::new(Config { project: "test".into(), seed: 7, epoch_ms: 1.0e12, catalogue });
         pad.command(Command::Resize { width: 800.0, height: 600.0 }).unwrap();
         pad.take_scene();
         Self { pad, t: 1000.0, pointer: Pointer::Mouse, mods: Mods::default(), clicks: 0, button: Button::Primary }

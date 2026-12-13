@@ -6,6 +6,7 @@ use ludwig_sketchbook::json;
 use ludwig_sketchbook::pad::Config;
 use ludwig_sketchbook::paint::{Geom, Part, Rgba};
 use ludwig_sketchbook::scene::{Delta, DraftView, Layer, Upsert};
+use ludwig_sketchbook::tool::catalogue::Catalogue;
 use ludwig_sketchbook::wire::{self, Bridge, REFUSED, RawInput};
 use ludwig_sketchbook::{Dir2, Point2, Vec2};
 
@@ -218,7 +219,7 @@ fn command(b: &mut Bridge, json: &str) -> u32 {
 
 #[test]
 fn the_bridge_runs_a_session_through_its_buffer() {
-    let mut b = Bridge::new(Config { project: "p".into(), seed: 3, epoch_ms: 0.0 });
+    let mut b = Bridge::new(Config { project: "p".into(), seed: 3, epoch_ms: 0.0, catalogue: Catalogue::pad() });
     assert_eq!(command(&mut b, r#"{"do":"resize","width":640,"height":480}"#) & 4, 4, "the view changed");
     b.input(raw(0, 100.0, 100.0, 10.0));
     for i in 1..=8 {
