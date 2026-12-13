@@ -407,7 +407,7 @@ permissive side is missing.
 
 | Component | Licence (checked 2026-12-11) | Use |
 |---|---|---|
-| OCCT 8.0.2 | LGPL-2.1 + OCCT exception | **The one exception.** Link as a shared library the user can replace, ship its licence and source offer, and publish any change we make to OCCT itself. A hosted service has no source obligation. Our code stays closed. |
+| OCCT 7.9.3 (8.0.x next, PLAN milestone 1) | LGPL-2.1 + OCCT exception | **The one exception.** Link as a shared library the user can replace, ship its licence and source offer, and publish any change we make to OCCT itself. A hosted service has no source obligation. Our code stays closed. |
 | egui, eframe, egui-wgpu, egui_tiles 0.19 | MIT OR Apache-2.0 | Shell. Turn off `default_fonts`: `epaint_default_fonts` adds the Ubuntu Font Licence and OFL-1.1, so ship our own OFL font with its licence text instead. |
 | egui_dock 0.23 | MIT | Alternative docking |
 | wgpu 30, winit 0.30 (what egui 0.38 requires; wgpu 31 and winit 0.31 betas are newer but unusable with it) | MIT OR Apache-2.0 / Apache-2.0 | Renderer, windowing |

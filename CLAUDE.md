@@ -33,7 +33,7 @@ cargo run --release -p ludwig-cli -- qualify --backend truck
 cargo run -p ludwig-cli --features occt -- serve [DOC.json] [--port N] [--backend occt|truck]
 ```
 
-CI (`.github/workflows/site.yml`) only builds and publishes the test site (icon check, `tools/pad.sh`, `tools/web.sh`, `tools/site.mjs`); no workflow runs the tests, clippy, fmt or `cargo deny`, so run those gates locally before every push.
+CI: `.github/workflows/rust.yml` runs fmt, clippy, the tests (default features, so no OCCT) and `cargo deny` on every push to main and every pull request; `site.yml` builds and publishes the test site. The OCCT tests, clippy on the native bridge and the `ludwig-math` wasm canary run only locally.
 
 `qualify` prints a `ludwig.report/1` JSON report and exits with 0 pass, 1 checks failed or timed out, 2 fixture/usage error, or 3 backend unavailable (built without `--features occt`). `serve` prints a loopback URL with a session token. `apps/web/index.html` is embedded at build time, so rebuild after editing it.
 
