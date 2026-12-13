@@ -4,6 +4,7 @@
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Dir2, Point2};
 use ludwig_plane::curve::{Arc, Circle, Curve, Seg};
+use ludwig_plane::guide::Guide;
 use ludwig_plane::hit::{Hit, hits};
 use ludwig_plane::snap::{Ask, Grid, Kind, Kinds, On, Snap, snap};
 use proptest::prelude::*;
@@ -25,11 +26,11 @@ fn circle(c: (f64, f64), r: f64) -> Curve {
     Circle::new(p(c.0, c.1), r, T).unwrap().into()
 }
 
-fn ask(x: f64, y: f64, aperture: f64) -> Ask {
-    Ask { cursor: p(x, y), aperture, kinds: Kinds::ALL, last: None, grid: None, tol: T }
+fn ask(x: f64, y: f64, aperture: f64) -> Ask<'static> {
+    Ask { cursor: p(x, y), aperture, kinds: Kinds::ALL, last: None, grid: None, guides: &[], tol: T }
 }
 
-fn only(a: Ask, kind: Kind) -> Ask {
+fn only(a: Ask<'_>, kind: Kind) -> Ask<'_> {
     Ask { kinds: Kinds::NONE.with(kind), ..a }
 }
 
@@ -140,26 +141,34 @@ fn a_snap_follows_its_curves() {
 }
 
 proptest! {
-    /// A snap lies within the aperture, on its curve when it has one, and its construction finds it again bit for bit.
+    /// A snap lies within the aperture, on its curves and guides, and its construction finds it again bit for bit.
     #[test]
     fn a_snap_is_found_again(
         curves in proptest::collection::vec(any_curve(), 1..5),
         pick in 0usize..5, t in 0.0..1.0f64, dx in -5.0..5.0f64, dy in -5.0..5.0f64,
         aperture in prop_oneof![0.1..50.0f64, Just(1e5)], last in proptest::option::of((-1e4..1e4f64, -1e4..1e4f64)),
-        kinds in proptest::sample::subsequence(Kind::ALL.to_vec(), 1..=9),
+        kinds in proptest::sample::subsequence(Kind::ALL.to_vec(), 1..=11),
+        step in prop_oneof![Just(15u16), Just(90)], rested in (-1e4..1e4f64, -1e4..1e4f64),
     ) {
         let near = curves[pick % curves.len()].at(t);
         let g = Grid { origin: p(0.25, -0.5), step: 7.5 };
         let kinds = kinds.into_iter().fold(Kinds::NONE, Kinds::with);
-        let a = Ask { last: last.map(|(x, y)| p(x, y)), grid: Some(g), kinds, ..ask(near.x + dx, near.y + dy, aperture) };
+        let last = last.map(|(x, y)| p(x, y));
+        let mut guides: Vec<Guide> = last.map(|l| Guide::polar(l, step)).unwrap_or_default();
+        guides.extend(Guide::ortho(p(rested.0, near.y + dy)));
+        let a = Ask { last, grid: Some(g), kinds, guides: &guides, ..ask(near.x + dx, near.y + dy, aperture) };
         let Some(s) = run(&a, &curves) else { return Ok(()) };
         prop_assert!(s.at.distance(a.cursor) <= aperture);
         prop_assert_eq!(s.on.locate(|k| curves.get(k), Some(&g), T), Some(s.at));
         let on = |k: usize| curves[k].point_on(s.at, Tol::new(2e-6).unwrap()).is_some();
+        let along = |g: &Guide| g.distance(s.at) <= 2e-6;
         match s.on {
             On::End { curve, .. } | On::Middle { curve } | On::Quadrant { curve, .. } | On::Perpendicular { curve, .. }
             | On::Tangent { curve, .. } | On::Nearest { curve, .. } => prop_assert!(on(curve)),
             On::Intersection { a, b, .. } => prop_assert!(on(a) && on(b)),
+            On::Guides { a, b } => prop_assert!(along(&a) && along(&b)),
+            On::GuideCurve { guide, curve, .. } => prop_assert!(along(&guide) && on(curve)),
+            On::Along { guide, .. } => prop_assert!(along(&guide)),
             On::Centre { .. } | On::Grid { .. } => {}
         }
     }

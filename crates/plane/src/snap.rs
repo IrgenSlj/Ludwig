@@ -8,8 +8,13 @@
 //! A snap keeps its construction ([`On`]): which curves and which of their points. [`On::locate`] finds the point
 //! again from the curves, bit for bit while they are unchanged, and follows them when they move. The same
 //! construction is how an agent names a point without a cursor: "where A meets B" is `On::Intersection`.
+//!
+//! Tracking adds [`Guide`]s, the host's lines from the last point and through points the cursor rested on: a point
+//! where guides cross each other or a curve ranks after the targets on curves, and a point along a guide after the
+//! nearest point of a curve.
 
 use crate::curve::Curve;
+use crate::guide::{Guide, cross, meets};
 use crate::hit::{Hit, hits};
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Dir2, Point2};
@@ -31,15 +36,19 @@ pub enum Kind {
     Perpendicular,
     /// Where a line from the last point touches an arc or circle.
     Tangent,
+    /// Where two guides cross, or a guide meets a curve.
+    Track,
     /// The point of a curve nearest the cursor.
     Nearest,
+    /// The point of a guide nearest the cursor.
+    Along,
     /// The nearest node of the grid.
     Grid,
 }
 
 impl Kind {
     /// Every kind, in priority order.
-    pub const ALL: [Kind; 9] = [
+    pub const ALL: [Kind; 11] = [
         Kind::End,
         Kind::Intersection,
         Kind::Middle,
@@ -47,7 +56,9 @@ impl Kind {
         Kind::Quadrant,
         Kind::Perpendicular,
         Kind::Tangent,
+        Kind::Track,
         Kind::Nearest,
+        Kind::Along,
         Kind::Grid,
     ];
 }
@@ -59,6 +70,12 @@ pub struct Kinds(u16);
 impl Kinds {
     pub const NONE: Kinds = Kinds(0);
     pub const ALL: Kinds = Kinds((1 << Kind::ALL.len()) - 1);
+
+    /// One kind alone: a one-shot override for the next pick. With no target for it, the host refuses the pick
+    /// rather than taking the cursor.
+    pub fn only(kind: Kind) -> Kinds {
+        Kinds::NONE.with(kind)
+    }
 
     pub fn with(self, kind: Kind) -> Kinds {
         Kinds(self.0 | 1 << kind as u16)
@@ -89,7 +106,7 @@ impl Grid {
 
 /// What the host asks.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Ask {
+pub struct Ask<'g> {
     pub cursor: Point2,
     /// How far from the cursor a target may lie, in model mm.
     pub aperture: f64,
@@ -97,6 +114,8 @@ pub struct Ask {
     /// The last point picked, for perpendicular and tangent.
     pub last: Option<Point2>,
     pub grid: Option<Grid>,
+    /// The tracking guides, for track and along.
+    pub guides: &'g [Guide],
     /// The tolerance a target is on its curve within.
     pub tol: Tol,
 }
@@ -138,9 +157,25 @@ pub enum On<K> {
         from: Point2,
         t: f64,
     },
+    /// Two guides' crossing.
+    Guides {
+        a: Guide,
+        b: Guide,
+    },
+    /// Where a guide meets a curve, at `t` on the curve.
+    GuideCurve {
+        guide: Guide,
+        curve: K,
+        t: f64,
+    },
     Nearest {
         curve: K,
         t: f64,
+    },
+    /// `d` along the guide from its point.
+    Along {
+        guide: Guide,
+        d: f64,
     },
     Grid {
         i: i64,
@@ -171,7 +206,9 @@ impl<K> On<K> {
             On::Quadrant { .. } => Kind::Quadrant,
             On::Perpendicular { .. } => Kind::Perpendicular,
             On::Tangent { .. } => Kind::Tangent,
+            On::Guides { .. } | On::GuideCurve { .. } => Kind::Track,
             On::Nearest { .. } => Kind::Nearest,
+            On::Along { .. } => Kind::Along,
             On::Grid { .. } => Kind::Grid,
         }
     }
@@ -194,7 +231,10 @@ impl<K: Copy> On<K> {
             }
             On::Perpendicular { curve, from, t } => pick(feet(find(curve)?, from, tol), t),
             On::Tangent { curve, from, t } => pick(tangents(find(curve)?, from, tol), t),
+            On::Guides { a, b } => cross(&a, &b, tol),
+            On::GuideCurve { guide, curve, t } => pick(meets(&guide, find(curve)?, tol), t),
             On::Nearest { curve, t } => Some(find(curve)?.at(t)),
+            On::Along { guide, d } => Some(guide.at(d)),
             On::Grid { i, j } => grid.map(|g| g.node(i, j)),
         }
     }
@@ -206,6 +246,7 @@ pub fn snap<'a, K: Copy + 'a>(ask: &Ask, curves: impl IntoIterator<Item = (K, &'
     let p = ask.cursor;
     // A target on a curve is within the aperture only if the curve is.
     let near: Vec<(K, &Curve)> = all.iter().copied().filter(|(_, c)| within(c, p, ask.aperture)).collect();
+    let guides: Vec<&Guide> = ask.guides.iter().filter(|g| g.distance(p) <= ask.aperture).collect();
     for kind in Kind::ALL.into_iter().filter(|&k| ask.kinds.has(k)) {
         let mut best: Option<(f64, Snap<K>)> = None;
         let mut offer = |at: Point2, on: On<K>| {
@@ -258,10 +299,28 @@ pub fn snap<'a, K: Copy + 'a>(ask: &Ask, curves: impl IntoIterator<Item = (K, &'
                     }
                 }
             }
+            Kind::Track => {
+                for (i, &a) in guides.iter().enumerate() {
+                    for &b in &guides[i + 1..] {
+                        if let Some(at) = cross(a, b, ask.tol) {
+                            offer(at, On::Guides { a: *a, b: *b });
+                        }
+                    }
+                    for &(k, c) in &near {
+                        for (t, at) in meets(a, c, ask.tol) {
+                            offer(at, On::GuideCurve { guide: *a, curve: k, t });
+                        }
+                    }
+                }
+            }
             Kind::Nearest => near.iter().for_each(|&(k, c)| {
                 if let Some((t, at)) = c.nearest(p) {
                     offer(at, On::Nearest { curve: k, t });
                 }
+            }),
+            Kind::Along => guides.iter().for_each(|g| {
+                let d = g.along(p);
+                offer(g.at(d), On::Along { guide: **g, d });
             }),
             Kind::Grid => {
                 if let Some(g) = ask.grid.filter(|g| g.step > 0.0) {

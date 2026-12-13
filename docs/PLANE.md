@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 2.2.
+**Now:** step 2.3.
 
 ## What we build
 
@@ -121,14 +121,24 @@ Representation (decided at 1.1):
   is read from `on` (`Snap::kind`), and `On::locate` rebuilds the point from the curves, bit for bit while they are
   unchanged, following them when they move, `None` once they no longer make it; where a construction has several
   points (two crossings, two feet on a circle, two tangents) its parameter picks the one meant; a tie within a kind
-  goes to the curve given first; a foot on a segment lies inside it (extensions come with tracking, 2.2); no tangent
+  goes to the curve given first; a foot on a segment lies inside it (extensions: see 2.2); no tangent
   from a point on or inside the circle; the grid is square, an origin and a step. Speed: the centre kind asks every
   curve, the others only curves within the aperture, and the distance to an arc's circle rules most out before the
   exact test. Over 10,000 curves a snap takes 0.18 ms (p99 0.55 ms) natively and 0.21 ms (p99 0.25 ms) on wasm
   (`tests/snap_time.rs`, run by hand), so the spatial index waits.
-- [ ] **2.2 `snap`, tracking.** Ortho and polar rays from the last point (angle steps from `ludwig_math::angle`, exact
+- [x] **2.2 `snap`, tracking.** Ortho and polar rays from the last point (angle steps from `ludwig_math::angle`, exact
   at the 15° directions), horizontal and vertical lines through points the cursor rested on, and the crossings of those
-  lines with each other and with curves. A one-shot kind overrides the set for one pick.
+  lines with each other and with curves. A one-shot kind overrides the set for one pick. Built as planned in a module
+  `guide`; settled on the way: a guide is an unbounded line through a point at whole degrees (`Guide::polar` from the
+  last point, a step that divides 180; `Guide::ortho` through a rested point), and the host passes the guides in
+  `Ask`, so an agent can name any guide too. Two kinds join the order: `Track` (guides crossing each other or a curve)
+  after tangent, `Along` (the foot on a guide) after nearest, so targets on curves come first. A point on a horizontal
+  guide keeps the guide's y exactly, on a vertical one its x: the crossing of the last point's horizontal with a
+  rested point's vertical is the pair of coordinates, to the bit. Guides through one point do not snap to it. A
+  one-shot kind is `Kinds::only`; with no target the host refuses the pick. Ortho as a mode is the host asking
+  `Along` alone over the 90° set. The extension of a segment beyond a rested end waits for trim and extend (M6): its
+  angle is not a whole degree. `hit::line_hits` gives an unbounded line's hits with a curve. Speed with 18 guides is
+  unchanged (0.18 ms natively, 0.22 ms on wasm).
 - [ ] **2.3 Decision D2 and the host.** Read the pad session's tool catalogue, then decide where Ludwig's 2D entities
   live and which module carries them (see D2). Record the decision. Add the exact body and its codec with a round-trip
   test.

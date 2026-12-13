@@ -68,6 +68,46 @@ pub fn hits(a: &Curve, b: &Curve, tol: Tol) -> Vec<Hit> {
     out
 }
 
+/// Every hit of an unbounded line with a curve, by ascending `t1`: here the distance along the line from its origin
+/// (`Line2::param`), negative behind it. `t2` is the curve's parameter, and a hit within the tolerance of one of the
+/// curve's ends that lies on the line is that end. A line along a segment overlaps all of it.
+pub fn line_hits(line: &Line2, c: &Curve, tol: Tol) -> Vec<Hit> {
+    let near = |p: &Point2| line.signed_distance(*p).abs() <= tol.mm();
+    let on_line: Vec<Point2> = c.ends().into_iter().flat_map(|(p, q)| [p, q]).filter(near).collect();
+    let (kind, found) = match carrier(c) {
+        // Both ends of a segment on the line: so is every point between.
+        Carrier::Line(_) if on_line.len() == 2 => {
+            let (p, q) = (on_line[0], on_line[1]);
+            let (s, e) = (line.param(p), line.param(q));
+            return vec![if s <= e {
+                Hit::Overlap { at: [p, q], t1: [s, e], t2: [0.0, 1.0] }
+            } else {
+                Hit::Overlap { at: [q, p], t1: [e, s], t2: [1.0, 0.0] }
+            }];
+        }
+        Carrier::Line(l) => match line_line_2d(line, &l, tol) {
+            LineLine2::Point { at, .. } => (Kind::Cross, vec![at]),
+            _ => (Kind::Touch, Vec::new()),
+        },
+        Carrier::Circle(k) => match line_circle_2d(line, &k, tol) {
+            Hits2::Two(p, q) => (Kind::Cross, vec![p, q]),
+            Hits2::Tangent(p) => (Kind::Touch, vec![p]),
+            Hits2::None | Hits2::Coincident => (Kind::Cross, Vec::new()),
+        },
+    };
+    let mut points = Vec::new();
+    for p in found.into_iter().filter(|&p| on(c, p, tol)) {
+        let end = on_line.iter().find(|e| e.distance(p) <= tol.mm());
+        push_new(&mut points, end.copied().unwrap_or(p), tol);
+    }
+    for &e in &on_line {
+        push_new(&mut points, e, tol);
+    }
+    let mut out: Vec<Hit> = points.into_iter().map(|at| point(kind, at, line.param(at), param(c, at))).collect();
+    out.sort_by(|p, q| p.t1().total_cmp(&q.t1()));
+    out
+}
+
 #[derive(Clone, Copy)]
 enum Kind {
     Cross,

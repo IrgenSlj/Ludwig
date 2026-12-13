@@ -5,6 +5,7 @@
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
 use ludwig_plane::curve::{Arc, Circle, Curve, Seg};
+use ludwig_plane::guide::Guide;
 use ludwig_plane::snap::{Ask, Grid, Kinds, snap};
 use std::time::Instant;
 
@@ -37,6 +38,11 @@ fn plan() -> Vec<Curve> {
 #[ignore = "timing: run by hand in release"]
 fn a_snap_over_ten_thousand_curves() {
     let curves = plan();
+    // The polar set from the last point and the ortho pair through three points the cursor rested on.
+    let mut guides = Guide::polar(Point2::new(5e4, 5e4), 15);
+    for k in [11, 222, 3333] {
+        guides.extend(Guide::ortho(curves[k].at(0.0)));
+    }
     let mut ms: Vec<f64> = (0..500)
         .map(|k| {
             let c = curves[k * 37 % curves.len()].at(0.3);
@@ -46,6 +52,7 @@ fn a_snap_over_ten_thousand_curves() {
                 kinds: Kinds::ALL,
                 last: Some(Point2::new(5e4, 5e4)),
                 grid: Some(Grid { origin: Point2::new(0.0, 0.0), step: 100.0 }),
+                guides: &guides,
                 tol: Tol::RESOLUTION,
             };
             let start = Instant::now();
