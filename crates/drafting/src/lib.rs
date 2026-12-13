@@ -9,6 +9,7 @@ pub mod call;
 pub mod mark;
 pub mod refs;
 pub mod tool;
+pub mod transform;
 
 use ludwig_ops::table::{ludwig, shared};
 use ludwig_sketchbook::tool::Tool;

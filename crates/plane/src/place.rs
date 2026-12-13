@@ -70,6 +70,31 @@ impl Motion {
         Ok(Motion { about: a, rows: [[c, s], [s, -c]], ..Motion::IDENTITY })
     }
 
+    /// The similarity `p ↦ (a + ib)·p + by`, with points as complex numbers: a turn and a uniform scale about the
+    /// origin, then a move. This is how an item's place is stored; refused unless its numbers are finite and the
+    /// scale is above zero.
+    pub fn similar(a: f64, b: f64, by: Vec2) -> Result<Motion, Refusal> {
+        let scale = Vec2::new(a, b).length();
+        if ![a, b, scale, by.x, by.y].iter().all(|v| v.is_finite()) {
+            Err(Refusal::OutOfSpace)
+        } else if scale == 0.0 {
+            Err(Refusal::Degenerate)
+        } else {
+            Ok(Motion { rows: [[a, -b], [b, a]], scale, by, ..Motion::IDENTITY })
+        }
+    }
+
+    /// The motion as `similar`'s numbers `(a, b, by)`, or `None` for a mirror, which no such similarity makes.
+    pub fn as_similar(&self) -> Option<(f64, f64, Vec2)> {
+        if self.mirrors() {
+            return None;
+        }
+        let [[a, _], [b, _]] = self.rows;
+        let fixed = |row: [f64; 2], own: f64| own - (row[0] * self.about.x + row[1] * self.about.y);
+        let [rx, ry] = self.rows;
+        Some((a, b, Vec2::new(fixed(rx, self.about.x), fixed(ry, self.about.y)) + self.by))
+    }
+
     /// Whether the motion mirrors: it turns counter-clockwise into clockwise.
     pub fn mirrors(&self) -> bool {
         let [[a, b], [c, d]] = self.rows;

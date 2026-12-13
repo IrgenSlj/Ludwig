@@ -4,7 +4,7 @@ use super::{Change, Edit, EditError, MAX_NOTE, Stamp, State, bump, fresh};
 use crate::Point2;
 use crate::hatch;
 use crate::model::{
-    Anchor, Body, Book, DEFAULT_VEIL, Dimension, Edge, Item, ItemId, MAX_VEIL, MIN_OPACITY, Note, Place, Sheet,
+    Anchor, Body, Book, DEFAULT_VEIL, Dimension, Edge, Item, ItemId, MAX_VEIL, MIN_OPACITY, Note, Path, Place, Sheet,
     SheetHead, SheetId, SheetKind,
 };
 use crate::order::OrderKey;
@@ -237,6 +237,15 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
             check_place(&place)?;
             let item = live_item(book, &sheet, &id)?;
             item_change(sheet, item, &|i| i.place = place)
+        }
+        Edit::Reshape { sheet, id, path } => {
+            let item = live_item(book, &sheet, &id)?;
+            let Body::Path(p) = &item.body else { return Err(EditError::Invalid("only a drafted path is reshaped")) };
+            let body = Body::Path(Path { path, ..p.clone() });
+            item_change(sheet, item, &|i| {
+                i.body = body.clone();
+                i.place = Place::IDENTITY;
+            })
         }
         Edit::Restyle { sheet, id, pen } => {
             let item = live_item(book, &sheet, &id)?;

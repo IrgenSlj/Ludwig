@@ -109,8 +109,14 @@ pub enum Fault {
     Unresolved(usize),
     /// A segment is refused (its index, from 0), as a curve is: a zero-length one is degenerate.
     Refused(Refused),
-    /// Fewer than two points, or than three for a closed polyline.
+    /// Fewer than two points, or than three for a closed polyline; or no item to carry.
     TooFew,
+    /// The item at this index is not live on the sheet.
+    Missing(usize),
+    /// The motion breaks the item at this index: a span of its path, named, as a curve is refused.
+    Carried(usize, Refused),
+    /// A mirror carries drafted paths only, and the item at this index is not one.
+    Mirrored(usize),
 }
 
 /// The points of a batch, each resolved on the curves as they are.

@@ -58,6 +58,17 @@ fn why(fault: Fault) -> String {
             }
         ),
         Fault::TooFew => "too few points".into(),
+        Fault::Missing(i) => format!("item {i} is not on the sheet"),
+        Fault::Carried(i, r) => format!(
+            "item {i} is refused: span {} {}",
+            r.span,
+            match r.why {
+                Refusal::OutOfSpace => "leaves model space",
+                Refusal::Degenerate => "shrinks below the resolution",
+                Refusal::OffCircle => "falls off its circle",
+            }
+        ),
+        Fault::Mirrored(i) => format!("item {i} is not a drafted path, and a mirror carries only those"),
     }
 }
 

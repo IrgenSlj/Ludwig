@@ -2,6 +2,21 @@
 
 How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](../DECISIONS.md).
 
+## A transform rewrites a drafted path's coordinates; the pad's drag moves any item by its place (D6, 2026-12-13)
+
+- **Status:** accepted at `docs/PLANE.md` step 3.3 as proposed. Built: `drafting::transform::carry`, `Edit::Reshape`,
+  `plane::place::Motion::similar` and `as_similar`.
+- **Decision:** Ludwig's move, copy, rotate, mirror and scale carry a drafted path by rewriting its coordinates
+  through a `Motion`. The item's place is folded in first, then goes back to identity, so the file holds the exact
+  result and a reference reads the stored values.
+  - A move adds the same vector to every point: shared ends stay shared and level or plumb segments stay so.
+  - A copy is a new item with the carried path, the same pen and scale. It leaves the original.
+  - Any other item, a stroke or a note, moves by its place, as the pad's own drag moves every item, a path
+    included. A mirror, which no place makes, carries drafted paths only until step 3.5 decides the rest.
+  - No composition and no inverse of motions: a place is folded in as a motion of its own, then the command's.
+- **Rejected:** carrying a drafted path by its place alone. A place cannot mirror, and the file would hold the
+  path's old coordinates with a similarity whose products round each time they are read.
+
 ## Ludwig draws its 2D in the book, as exact paths; its tools are a second module (D2, 2026-12-13)
 
 - **Status:** accepted (`docs/PLANE.md` step 2.3). Built: `plane::path`, `Body::Path`, its record and its painting.

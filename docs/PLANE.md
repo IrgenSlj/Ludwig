@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 3.3.
+**Now:** step 3.3b.
 
 ## What we build
 
@@ -193,8 +193,7 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
     space, is refused and the span named;
   - a turn keeps distances, and a mirror applied twice comes back, within 1e-8 mm over 2·10⁶ mm (20,000 cases).
 
-  No composition and no inverse yet: D6 (3.3) decides whether an item's place is folded in, and with it whether
-  they are needed.
+  No composition and no inverse: D6 (3.3) folds an item's place in as a motion of its own, then the command's.
 - [x] **3.2 The batch as a call (D5).** The session takes a host's batch as one call. The call is dry by default and
   answers with a proposal: the new or changed items' names, their paths, exact lengths, and a verdict on each check
   sent with it. The commit is a second call on the proposal's base version. Line and polyline go through it first.
@@ -215,11 +214,19 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
 - [ ] **3.3 Move and copy, and decision D6.** Each takes a base point and a target, both references or values. Copy
   keeps the originals and gives the copies new names. The tool works on the selection: two picks with snaps, with
   the items shown moved under the pointer.
+  - [x] 3.3a D6, decided as proposed, and the batch. `transform::carry` takes items, a `Motion` and whether to
+    copy. A drafted path is rewritten with its place folded in (`Motion::similar`), and `Edit::Reshape` stores it
+    with the place back to identity; a move is exact, every point plus the vector. Any other item moves by its
+    place (`Motion::as_similar`), and a mirror carries paths only until 3.5. A batch that would miss or break an
+    item carries nothing, and the item is named.
+  - [ ] 3.3b Move and copy on both surfaces: their rows as plugs with the tool (two picks with snaps, the selection
+    shown moved under the pointer) and the call (`{"items", "base", "target"}`).
 - [ ] **3.4 Rotate.** A base point and an angle: typed in a batch, or two picks with the polar guides in the tool.
   Quarter turns are exact. The hand types values only once the pad has a numeric entry, which is its own step
   when a command first needs one.
 - [ ] **3.5 Mirror and scale.**
-  - Mirror across the line through two points, keeping or replacing the originals.
+  - Mirror across the line through two points, keeping or replacing the originals. What it does to an item that
+    is not a drafted path (refused since 3.3a: a place cannot mirror) is decided here.
   - Scale by a factor above zero, typed or given by two reference lengths. A non-uniform scale is refused until K6.
 - [ ] **3.6 On the test site.** The transform tools in the drafting module, and one of each driven by `pad-check`.
   Wasm cost for the M3 review.
@@ -282,7 +289,7 @@ M13, plot with print.
 | D3 | Imported ellipses and splines before K6 | M4 | Refused with a reason; no approximation stored |
 | D4 | A font reader for text outlines (a new dependency) | M13 | Asks the owner |
 | D5 | How an agent drives the 2D commands (Q7) | M2 review | Decided at the M2 review as proposed: the same command rows as the hand's, each input a value or a reference resolved once, never a screen point, no persistent constraint yet; a batch runs dry by default, its proposal judges the checks sent with it, and the commit is a separate call. Built: references and the batch (2.4b), the hand equal to the batch to the bit (2.4c), the dry call and its commit, the hand equal to the call (3.2) (DECISIONS "An agent drives the 2D commands by references and batches, the hand by tools") |
-| D6 | How a transform reaches a drafted path | 3.3 | The path's coordinates are rewritten through `place` with its place folded in, so a mirror is possible and the file holds the exact result; the pad's own drag keeps moving any item by its place |
+| D6 | How a transform reaches a drafted path | 3.3 | Decided at 3.3 as proposed: the path's coordinates are rewritten through `place` with its place folded in, so a mirror is possible and the file holds the exact result; the pad's own drag keeps moving any item by its place (DECISIONS "A transform rewrites a drafted path's coordinates; the pad's drag moves any item by its place") |
 | D7 | How a full circle is stored | 4.1 | A closed path of two half arcs between quadrants, unless trim (M6) or the arrangement (M8) needs one curve |
 
 ## Reviews

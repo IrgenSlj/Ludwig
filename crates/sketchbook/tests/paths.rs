@@ -4,9 +4,9 @@
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
 use ludwig_sketchbook::cache::Derived;
-use ludwig_sketchbook::edit::{Edit, EditError, History, Stamp, commit};
+use ludwig_sketchbook::edit::{Edit, EditError, History, Stamp, commit, undo};
 use ludwig_sketchbook::hit::Shape;
-use ludwig_sketchbook::model::{Anchor, Body, Book, ItemId, Path, Pen, SheetId, SheetKind};
+use ludwig_sketchbook::model::{Anchor, Body, Book, ItemId, Note, Path, Pen, Place, SheetId, SheetKind};
 use ludwig_sketchbook::{Point2, Vec2};
 
 fn st(nonce: u32) -> Stamp {
@@ -101,6 +101,36 @@ fn a_refused_span_is_named_in_the_file() {
     let line = refused(r#"{"to":[4200.3,1e-9]}"#, r#"{"to":[0.30000000000000004,0]}"#);
     assert!(line.ends_with("body.spans[0]: no longer than the resolution"), "{line}");
     assert!(Book::from_json(&text.replace(r#","ccw":true"#, "")).unwrap_err().to_string().contains("ccw"));
+}
+
+#[test]
+fn a_reshaped_path_holds_its_place_in_its_coordinates_and_undo_brings_both_back() {
+    let (mut book, mut h) = plan();
+    let (sheet, id) = (SheetId("s".into()), ItemId("room".into()));
+    let place = Place::translate(Vec2::new(5.0, -2.5));
+    let placed = Edit::Place { sheet: sheet.clone(), id: id.clone(), place };
+    commit(&mut book, &mut h, vec![add(drawn(0.5)), placed], st(2)).unwrap();
+    let before = book.clone();
+    let moved = path::Path::new(p(1.0, 1.0), &[Span::Line { to: p(2.0, 3.0) }], Tol::RESOLUTION).unwrap();
+    let reshape = Edit::Reshape { sheet: sheet.clone(), id: id.clone(), path: moved.clone() };
+    commit(&mut book, &mut h, vec![reshape], st(3)).unwrap();
+    let item = book.sheet(&sheet).unwrap().item(&id).unwrap().clone();
+    assert_eq!(item.body, Body::Path(Path { path: moved, scale: 0.5 }), "the scale it was drawn at stays");
+    assert!(item.place.is_identity());
+    assert!(undo(&mut book, &mut h, st(4)));
+    let back = book.sheet(&sheet).unwrap().item(&id).unwrap();
+    let was = before.sheet(&sheet).unwrap().item(&id).unwrap();
+    assert_eq!((&back.body, back.place), (&was.body, place));
+    let note = Edit::Add {
+        sheet: sheet.clone(),
+        id: ItemId("n".into()),
+        pen: Pen::default(),
+        body: Body::Note(Note { text: "door".into(), at: p(0.0, 0.0), em: 3.0, extent: Vec2::ZERO, sticky: None }),
+    };
+    let line = path::Path::new(p(0.0, 0.0), &[Span::Line { to: p(1.0, 0.0) }], Tol::RESOLUTION).unwrap();
+    let not = Edit::Reshape { sheet, id: ItemId("n".into()), path: line };
+    let refused = commit(&mut book, &mut h, vec![note, not], st(5)).unwrap_err();
+    assert_eq!(refused, EditError::Invalid("only a drafted path is reshaped"));
 }
 
 #[test]

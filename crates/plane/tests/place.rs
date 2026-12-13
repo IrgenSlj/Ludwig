@@ -81,6 +81,28 @@ fn lengths_take_the_scale_and_a_mirror_turns_an_arc_round() {
     assert!((Motion::turned(p(9.0, 9.0), degree(37)).curve(&seg, TOL).unwrap().length() - 5.0).abs() < 1e-12);
 }
 
+#[test]
+fn a_similarity_maps_as_its_numbers_and_every_motion_but_a_mirror_gives_them_back() {
+    let (a, b, by) = (0.6, 0.8, Vec2::new(-7.5, 2.25));
+    let m = Motion::similar(a, b, by).unwrap();
+    let q = p(3.0, -4.0);
+    assert_eq!(bits(m.point(q)), bits(p(a * q.x - b * q.y + by.x, b * q.x + a * q.y + by.y)), "as a place applies");
+    assert_eq!((m.scale(), m.mirrors()), (1.0, false));
+    assert_eq!(m.as_similar(), Some((a, b, by)));
+    assert_eq!(Motion::moved(by).as_similar(), Some((1.0, 0.0, by)), "a move is its own numbers, exactly");
+    let c = p(10.0, 20.0);
+    let turn = Motion::turned(c, degree(90));
+    assert_eq!(turn.as_similar(), Some((0.0, 1.0, Vec2::new(30.0, 10.0))), "a quarter turn about a point, exactly");
+    let grow = Motion::scaled(c, 2.0).unwrap();
+    let (ga, gb, gt) = grow.as_similar().unwrap();
+    let again = Motion::similar(ga, gb, gt).unwrap();
+    assert_eq!(bits(again.point(q)), bits(grow.point(q)), "a power-of-two scale comes back to the bit");
+    assert_eq!(Motion::mirrored(p(0.0, 0.0), p(1.0, 0.0), TOL).unwrap().as_similar(), None);
+    assert_eq!(Motion::similar(0.0, 0.0, by), Err(Refusal::Degenerate));
+    assert_eq!(Motion::similar(f64::NAN, 0.0, by), Err(Refusal::OutOfSpace));
+    assert_eq!(Motion::similar(1.0, 0.0, Vec2::new(f64::INFINITY, 0.0)), Err(Refusal::OutOfSpace));
+}
+
 /// A room's outline with a door swing, closed on its start.
 fn room() -> Path {
     let start = p(0.1 + 0.2, -0.0);

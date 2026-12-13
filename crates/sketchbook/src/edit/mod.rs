@@ -94,6 +94,13 @@ pub enum Edit {
         id: ItemId,
         place: Place,
     },
+    /// Lay a drafted path on other exact coordinates, which now hold where it is: its place goes back to identity
+    /// (D6 in docs/PLANE.md). Only a path item takes it.
+    Reshape {
+        sheet: SheetId,
+        id: ItemId,
+        path: ludwig_plane::path::Path,
+    },
     /// Draw the item with another pen.
     Restyle {
         sheet: SheetId,
