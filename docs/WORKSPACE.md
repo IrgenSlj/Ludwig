@@ -21,6 +21,7 @@ concern, exposes a narrow public API and depends only in the directions below.
 | `crates/preview-web` (`ludwig-preview-web`) | Ludwig's engine for the public test site: `extern "C"` exports answering the preview's routes over one session on Truck, framed through one buffer; the page side is `apps/web/engine.js` | `ludwig-preview` (no `serve`), `ludwig-engine`, `ludwig-geometry-truck`. Export attributes are its only `unsafe`. Never ships (excluded from `cargo deny`'s shipped graph) | Built (test site) |
 | `crates/cli` (`ludwig-cli`) | The `ludwig` binary: `qualify`, `serve`, and backend selection (`--features occt`) | every crate above | Built |
 | `crates/material` (`ludwig-material`) | Drawing materials, M1 section hatches: patterns as line families, the hatch-pattern text format with units and space directives, the exact clip to regions with holes (dashes, dots, origin anchoring), the metric section catalogue (DIN 1356-1 practice), densities with the 0.7 mm gap, hatch pens by scale | `ludwig-math` only. Directions through `math::angle` (same bits on wasm), no `unsafe` | Started |
+| `crates/plane` (`ludwig-plane`) | The 2D kernel (`docs/PLANE.md`): exact segments, circular arcs and circles in model mm (`curve`: `Seg`, `Arc`, `Circle`, `Curve`, construction with its refusals (`Refusal`: out of model space, no longer than the tolerance, an arc's end off its circle), point and direction of travel at the length fraction `t` with the stored ends returned exactly, length, tight bounding box, reversal). Hits, snaps, the arrangement into regions and the 2D constructions come by milestone | `ludwig-math` only. Transcendentals through `math::num` (same bits on wasm), no `unsafe` | M1 started |
 | `crates/mcp` (`ludwig-mcp`) | Protocol adapter over the engine command path | `ludwig-engine` | Scaffold |
 
 ## Rules
@@ -31,6 +32,9 @@ concern, exposes a narrow public API and depends only in the directions below.
   `sketchbook` and `material` depend on `math` only, never on the B-rep
   kernel: the engine only hands the sketchbook anchors, and it never edits
   the model; drawings and sketches call `material`, never the reverse.
+- `plane`, the 2D kernel, depends on `math` only. Ludwig's 2D commands, and
+  the pad when it links them (`docs/PLANE.md` D2), call it; it never calls a
+  host, and the B-rep kernel's planar work will call it, never the reverse.
   `geometry` and `engine` move from `glam` to `math` at K2.
 - `ops` depends on nothing. The sketchbook binds its rows, and Ludwig's
   surfaces (keys, panels, MCP, the agent) will bind them too (W2–W5): a

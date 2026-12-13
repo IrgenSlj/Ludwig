@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 1.1.
+**Now:** step 1.2.
 
 ## What we build
 
@@ -80,10 +80,12 @@ Representation (decided at 1.1):
 
 ### M1: curves and their hits (library only)
 
-- [ ] **1.1 The crate and `curve`, part one.** `crates/plane` on `ludwig-math`, the layering table and
+- [x] **1.1 The crate and `curve`, part one.** `crates/plane` on `ludwig-math`, the layering table and
   `docs/WORKSPACE.md`, the decision "The 2D kernel is a crate on K0". `Seg`, `Arc`, `Circle`, `Curve`: construction
   with its refusals, `at`, `tangent`, `length`, `bbox` (ends plus the quadrant points inside the sweep), `reversed`.
-  Tests: closed-form values, ends returned exactly, bbox on all four quadrant crossings, wasm bits.
+  Tests: closed-form values, ends returned exactly, bbox on all four quadrant crossings, wasm bits. Built as
+  planned; settled on the way: `t` outside `[0, 1]` is clamped, an arc's inner points turn the start's radius (so
+  they lie on its circle exactly to rounding), and a circle reverses to itself (it has no ends).
 - [ ] **1.2 `curve`, part two.** `nearest(p) → (t, point)` (a segment's foot clamped to its ends; an arc's radial
   projection if inside the sweep, else the nearer end; the centre of a circle has no nearest point and says so, unlike
   the oracle's empty answer, O12), `split(t)` with the split point shared exactly by both pieces, `point_on(p, tol)`.

@@ -1,0 +1,40 @@
+//! Pins the exact bits of curve results that pass through transcendental functions. They must be the same on every
+//! target (`docs/KERNEL.md` principle 7); a change here means curves moved on some platform.
+
+use ludwig_math::angle::degree;
+use ludwig_math::tol::Tol;
+use ludwig_math::vec::Point2;
+use ludwig_plane::curve::{Arc, Circle};
+
+fn sample() -> Vec<f64> {
+    let c = Point2::new(1234.5, -678.25);
+    let (start, end) = (c + degree(17).vec() * 950.0, c + degree(253).vec() * 950.0);
+    let arc = Arc::new(c, start, end, false, Tol::RESOLUTION).unwrap();
+    let (q, d, b) = (arc.at(0.3), arc.tangent(0.7), arc.bbox());
+    let circle = Circle::new(c, 950.0, Tol::RESOLUTION).unwrap();
+    let r = circle.at(0.123);
+    vec![arc.sweep(), arc.length(), q.x, q.y, d.x(), d.y(), b.min.x, b.max.y, r.x, r.y]
+}
+
+#[test]
+fn transcendental_results_are_pinned() {
+    let got: Vec<u64> = sample().iter().map(|v| v.to_bits()).collect();
+    if std::env::var_os("LUDWIG_PRINT_BITS").is_some() {
+        println!("{got:#018x?}");
+    }
+    assert_eq!(got, PINNED.to_vec(), "values: {:?}", sample());
+}
+
+/// Recorded on aarch64-apple-darwin, Rust 1.95.0.
+const PINNED: [u64; 10] = [
+    0xc001504c6d400850, // sweep, clockwise 124°
+    0x40a00ffee75ae7b5, // length
+    0x40a09c23019aed4e, // point at 0.3, x
+    0xc08f72442d0c78af, // point at 0.3, y
+    0xbfee08228508d8e6, // tangent at 0.7, x
+    0xbfd6195d9e044000, // tangent at 0.7, y
+    0x408de5f99c7d9896, // box min x (the end)
+    0xc07907f338fb312b, // box max y (the start)
+    0x409dea8f02bc29b2, // circle at 0.123 turns, x
+    0xc02dfc5717734e40, // circle at 0.123 turns, y
+];

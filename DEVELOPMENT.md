@@ -15,13 +15,13 @@ cargo deny check
 
 The Rust-only workspace needs no native package. CI (`.github/workflows/rust.yml`) runs these four on
 Linux for every push to main and every pull request, with default features. The OCCT tests and clippy
-on the native bridge, and the wasm runs of `ludwig-math` below, still run only locally.
+on the native bridge, and the wasm runs below, still run only locally.
 
-The base maths' tests (`ludwig-math`, the kernel's K0) also run on wasm, to check its results are
+The base maths' tests (`ludwig-math`, the kernel's K0) and the 2D kernel's (`ludwig-plane`) also run on wasm, to check its results are
 bit-identical across targets (needs Node; `tools/wasi-run.mjs` is the runner):
 
 ```bash
-cargo test --target wasm32-wasip1 -p ludwig-math
+cargo test --target wasm32-wasip1 -p ludwig-math -p ludwig-plane
 PROPTEST_CASES=50000 cargo test --release -p ludwig-math --test properties
 ```
 

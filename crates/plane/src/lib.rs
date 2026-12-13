@@ -1,0 +1,13 @@
+//! Ludwig's 2D kernel (`docs/PLANE.md`): exact segments, circular arcs and circles in model millimetres, on K0
+//! (`ludwig-math`) alone.
+//!
+//! - [`curve`]: validated construction with its refusals, point and tangent along a curve, length, bounding box,
+//!   reversal.
+//!
+//! Points are K0's `Point2`, decisions take the caller's K0 `Tol`, and transcendentals come from `ludwig_math::num`,
+//! so the same input gives the same bits on every target, wasm included. Each 2D command becomes a pure function
+//! here; a host only collects picks and calls it.
+
+#![forbid(unsafe_code)]
+
+pub mod curve;

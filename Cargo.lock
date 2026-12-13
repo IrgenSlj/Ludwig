@@ -689,6 +689,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ludwig-plane"
+version = "0.0.0"
+dependencies = [
+ "ludwig-math",
+ "proptest",
+]
+
+[[package]]
 name = "ludwig-preview"
 version = "0.0.0"
 dependencies = [

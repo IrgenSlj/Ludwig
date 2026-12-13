@@ -11,6 +11,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
     // Export attributes only; every rule stays in the sketchbook.
     ("sketchbook-web", &["ludwig-sketchbook"]),
     ("material", &["ludwig-math"]),
+    // The 2D kernel: curves, hits, snaps and constructions on K0 alone.
+    ("plane", &["ludwig-math"]),
     ("geometry", &[]),
     ("geometry-occt", &["ludwig-geometry"]),
     ("geometry-truck", &["ludwig-geometry"]),

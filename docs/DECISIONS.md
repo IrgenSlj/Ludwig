@@ -14,6 +14,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 - Accepted: kernel provenance
 - Accepted direction: modeling kernel
+- The 2D kernel is a crate on K0 (D1, 2026-12-13)
 - K0 is the base maths; sketch and material values are typed (2026-12-12)
 - Materials crate, M1: section hatches as line families (2026-12-12)
 - Kernel numeric model (2026-12-11)

@@ -29,6 +29,29 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   fidelity, near-coincident cuts, open shells, section curves, peak memory,
   incremental meshing, build and packaging cost.
 
+## The 2D kernel is a crate on K0 (D1, 2026-12-13)
+
+- **Decision:** the 2D kernel is `crates/plane` (`ludwig-plane`), on `ludwig-math` alone. It holds exact segments,
+  circular arcs and circles in model millimetres, then their hits, nearest points and snaps, the arrangement into
+  regions and the 2D constructions; each 2D command is a pure function there (`docs/PLANE.md`). It sits beside the
+  sketchbook and material, not inside the B-rep kernel's stages: their planar work will call it, never the reverse.
+- **Representation:**
+  - a segment by its two ends; an arc by its centre, both ends and its sense, with the radius taken from the start
+    and the end on that circle within the tolerance; a circle by centre and radius;
+  - ends are stored and returned exactly, so neighbours share them bit for bit;
+  - a segment's or arc's parameter is the fraction of its length; a circle's is its angle in turns;
+  - each function takes the caller's `Tol`; curves store none until the arrangement needs per-entity tolerances.
+- **Criteria:** the same bits on native and wasm; no new dependency; the pad can link it without the B-rep kernel;
+  each command testable alone against closed forms and the oracle.
+- **Evidence:** `crates/plane/tests/determinism.rs` pins an arc's sweep, length, points, tangent and box and a
+  circle's points; the bits are equal on aarch64-apple-darwin and wasm32-wasip1, debug and release. Research:
+  `lab/research/kernel-2d/`.
+- **Rejected:** the 2D work inside the sketchbook (Ludwig's 2D needs it without the pad's tools and model); inside
+  K0 (K0 stays the closed-form numeric base, with no validated curves); curves kept as polylines (areas, offsets and
+  fillets need the exact arcs); an arc's parameter by angle (one meaning of `t` for every bounded curve).
+- **Would reverse:** the pad's budget unable to hold the crate's share when it links it (D2, step 2.3); then the pad
+  keeps its own sketch lines and Ludwig's 2D tools load as a second module.
+
 ## K0 is the base maths; sketch and material values are typed (2026-12-12)
 
 - **Decision:** the kernel's stage K0 becomes the bottom crate `crates/math` (`ludwig-math`). Material and the
