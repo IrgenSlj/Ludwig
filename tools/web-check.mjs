@@ -16,6 +16,7 @@ const fails = [];
 const check = (ok, what) => ok || fails.push(what);
 const timed = process.env.CI !== 'true';
 const over = [];
+let measuredFar = null;
 
 let t = performance.now();
 const host = await engine(bytes);
@@ -53,6 +54,32 @@ check(s5 === 200 && typeof saved.file === 'string', 'save hands the document bac
 check((await engine(bytes, saved.file).then(() => true, () => false)), 'the saved document opens');
 check((await api('GET', `/api/step?part=${part}&unit=mm`))[0] === 501, 'STEP is the installed program');
 
+// T11: the page's view maths, run here as the page runs them. A vertex of a part 9 km out, seen from 500 mm, keeps its
+// place in eye space to a hundredth of a millimetre when the GPU does its sums in f32; f32 world coordinates would not.
+{
+  const page = readFileSync(new URL('../apps/web/index.html', import.meta.url), 'utf8');
+  const block = page.split('// ---------- view maths ----------')[1]?.split('// ---------- end view maths ----------')[0];
+  check(block, 'the page has its view maths block');
+  const m = new Function(`${block}\nreturn { mul, view, modelOf, sub };`)();
+  const f = Math.fround;
+  // A column-major 4×4 matrix times a point, each product and sum rounded to f32 as the GPU does.
+  const gpu = (a, p) => [0, 1, 2].map((r) => f(f(f(f(a[r] * p[0]) + f(a[4 + r] * p[1])) + f(a[8 + r] * p[2])) + a[12 + r]));
+  const inst = { origin: [9e6 + 0.37, 2500.25, -300.5], axes: [[0, 0, -1], [0, 1, 0], [1, 0, 0]] };
+  const pos = [123.4567, 7.891, 0.25];
+  const target = [9e6 + 40, 2520, -290], eye = [target[0] + 300, target[1] + 120, target[2] + 380];
+  const r = m.view(eye, target, [0, 1, 0]);
+  const world = [0, 1, 2].map((k) => inst.origin[k] + inst.axes[0][k] * pos[0] + inst.axes[1][k] * pos[1] + inst.axes[2][k] * pos[2]);
+  const exact = [0, 1, 2].map((k) => r[k] * (world[0] - eye[0]) + r[4 + k] * (world[1] - eye[1]) + r[8 + k] * (world[2] - eye[2]));
+  const off = (q) => Math.hypot(...q.map((v, k) => v - exact[k]));
+  const rel = gpu(r.map(f), gpu(m.modelOf(inst, eye).map(f), pos.map(f)));
+  // As before T11: the world position and the view's translation in f32.
+  const full = m.mul(r, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...eye.map((v) => -v), 1]);
+  const old = gpu(full.map(f), gpu(m.modelOf(inst, [0, 0, 0]).map(f), pos.map(f)));
+  check(off(rel) < 0.01, `a part at 9 km is off by ${off(rel)} mm`);
+  check(off(old) > 0.1, `the check sees f32 world coordinates (${off(old)} mm)`);
+  measuredFar = { rteMm: +off(rel).toExponential(2), f32WorldMm: +off(old).toFixed(3) };
+}
+
 const measured = { gzipBytes: gzipSync(bytes, { level: 9 }).length, openMs: Math.round(openMs), editMs: Math.round(editMs) };
 for (const [k, max] of Object.entries(BUDGET)) {
   const ok = measured[k] <= max;
@@ -60,5 +87,5 @@ for (const [k, max] of Object.entries(BUDGET)) {
   if (k === 'gzipBytes' || timed) check(ok, what);
   else if (!ok) over.push(what);
 }
-console.log(JSON.stringify({ measured, budget: BUDGET, timing: timed ? 'enforced' : 'reported', over, fails }, null, 2));
+console.log(JSON.stringify({ measured, far: measuredFar, budget: BUDGET, timing: timed ? 'enforced' : 'reported', over, fails }, null, 2));
 process.exit(fails.length ? 1 : 0);

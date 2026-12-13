@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 0.2.
+**Now:** step 1.1.
 
 ## What we build
 
@@ -71,9 +71,11 @@ Representation (decided at 1.1):
   after the builds, so a module over its size budget or a broken behaviour stops the publish. With `CI=true` the
   timing budgets are reported in `over`, not enforced; locally they are enforced. Step 0.2 reads two runs' timings and
   decides whether CI enforces them too.
-- [ ] **0.2 T11: the web client's matrices in f64.** `mul`, `lookAt` and `modelOf` in `apps/web/index.html` compose in
-  JavaScript numbers, and one f32 matrix is uploaded, relative to the eye. `tools/web-check.mjs` checks the composed
-  matrix for a part at 9 km against a direct f64 product.
+- [x] **0.2 T11: the web client's matrices in f64.** The page's view maths (`apps/web/index.html`, between its "view
+  maths" markers) composes in JavaScript numbers; the view keeps the eye at the origin, each model matrix holds its
+  origin minus the eye, the clip plane and the section's points are moved the same way, and only then are f32 copies
+  uploaded. `tools/web-check.mjs` runs that block with the GPU's f32 sums: a vertex of a part at 9 km lands within
+  2.5e-5 mm of its f64 place, where f32 world coordinates miss by 0.6 mm.
 
 ### M1: curves and their hits (library only)
 
