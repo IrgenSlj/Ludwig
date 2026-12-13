@@ -75,7 +75,7 @@ wasm crates.
 - [docs/SKETCHBOOK.md](docs/SKETCHBOOK.md): the pad's layers and its thin client.
 - [docs/COMMANDS.md](docs/COMMANDS.md): the one command table and its lifecycle.
 - [docs/spec/README.md](docs/spec/README.md): the engineering specification, documents 01 to 16.
-- [docs/DECISIONS.md](docs/DECISIONS.md): accepted decisions and open questions.
+- [docs/DECISIONS.md](docs/DECISIONS.md): accepted decisions and open questions, an index into `docs/decisions/` by area.
 
 The specification names no external product or upstream source: it describes the engineering, and the code is
 written against it. Comparisons with other products and working research stay in the ignored `lab/` directory.

@@ -4,7 +4,7 @@ Modes, module map, flows and build order: [docs/MASTERPLAN.md](docs/MASTERPLAN.m
 
 **Status (2026-12-13):** the base (BACKLOG, "R7 in steps") is under way. R7.1–R7.4 are done and pushed (23 commits, 8ed157b..556da96, about 5 active hours): Ludwig Pad is complete for daily drawing except the media steps S6.4–S6.7. All gates are green; the test site and the Pad artifact carry 556da96. The pad module is 434.6 KB raw and 155.0 KB gzip, against a budget of 512 and 160 KB (`node tools/pad-check.mjs`); input p99 is under 0.5 ms. An estimated 65 % of R7's work is left: R7.5 shared modules (key bindings, text and fonts, plot, the `.mies` file, the rule that a program carries its modules), R7.6 Ludwig in 2D, R7.7 a clean codebase, R7.8 the kernel's compartments.
 
-**Retrospective done (2026-12-13, Q3):** findings T1–T10 in BACKLOG "T. Engineering", the process changes in its "How the work runs" (gates named in full, commits of about 400 lines, every owner question written down when it arises). One ground rule waits on the owner: may the client keep timers that only show and hide keys (question 12, T2)? Next: R7.5, starting with T4 (the budget checks in CI); T1–T3, T6 and T7 go with R7.7; T5 before S6.4.
+**Retrospective done (2026-12-13, Q3):** findings T1–T10 in BACKLOG "T. Engineering", the process changes in its "How the work runs" (gates named in full, commits of about 400 lines, every owner question written down when it arises). One ground rule waits on the owner: may the client keep timers that only show and hide keys (question 12, T2)? Next: R7.5, starting with T4 (the budget checks in CI); T6 is done (the long files split); T1–T3 and T7 go with R7.7; T5 before S6.4.
 
 ## Where each part stands
 

@@ -1,0 +1,353 @@
+# Decisions: sketchbook data, geometry, formats and painting
+
+How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](../DECISIONS.md).
+
+## Sketchbook: raw samples, whole-item versions, undo as new edits (2026-12-12)
+
+- **Decision:** a stroke stores the device's raw samples (position, pressure,
+  tilt, time) and the sheet units per screen pixel it was drawn at. Widths and
+  outlines are derived, so a medium can be retuned without rewriting books.
+  Without real pressure (mouse, trackpad) the stroke says so and weight comes
+  from speed.
+- Each sheet head and item carries an id, a version, a random tie-break, a
+  tombstone flag and an order key (base-62 fraction). A change writes the
+  whole item with the version bumped. Merging keeps the higher version, then the
+  lower tie-break, then the smaller JSON, so every copy converges in any order
+  (property-tested).
+- Undo and redo write the earlier state back as a new version: a peer sees
+  them as ordinary edits, and remote changes never enter local history.
+- Geometry uses only `+ − × ÷ √`; a test pins the outline bits on native and
+  wasm.
+- **Rejected:** storing rendered widths (locks the look in); per-field deltas
+  (strokes are immutable, so whole-item writes are small and simpler to merge);
+  shape recognition while drawing (ink stays ink; reading a sketch is an
+  explicit agent action).
+- **Would reverse:** live co-drawing on one sheet at a rate where whole-item
+  writes cost too much bandwidth.
+
+## Sketchbook: a few drawing aids, vector fills, its own light hatch (2026-12-12)
+
+- **Decision:** besides freehand strokes the sketchbook has straight lines
+  (tapped vertices, open or closed), fills (a boundary with holes and one of
+  seven patterns: solid, diagonal, cross, horizontal, grid, dashed diagonal,
+  dots) and a guide tag on a stroke (hand, ruler edge, compass centre and
+  radius). Samples stay the record; the guide says what the hand followed.
+- A fill is a vector boundary, never a raster flood: it is taken from a closed
+  line, a full circle, a closed freehand loop, a room of the plan below, or a
+  drawn loop. Hatch pitch is paper millimetres at the zoom it was laid, the
+  size buttons give three densities, and lines are anchored to the sheet
+  origin so neighbouring fills line up. Directions are fixed unit vectors, so
+  no platform maths runs and a test pins the hatch bits on native and wasm.
+- A hatch keeps its tone at any zoom. A line that would be finer than the
+  0.6 px hairline is drawn at the hairline and fainter by the same ratio, so
+  the ink per length stays its own (owner's screenshot, 2026-12-12: a hatch
+  laid at 400% went dark grey at 43%, its lines held at the hairline while
+  they closed up). Measured on a 45° hatch: grey 220 from 400% to 43%, where
+  it had fallen to 135. Dot tones still darken slightly below 20% (226 to
+  206); exact cover for dots comes with the WebGL2 sheets (S6.4).
+- The sketchbook clips its own hatch (even-odd, holes, dashes, dots) and keeps
+  no workspace dependency but the base maths, so it can be lifted into another project. Drawing
+  hatches with material tables, scales, pens and pattern files belong to a
+  separate materials crate; the sketch catalogue is not a material table.
+- Trace sheets carry an opacity (0 to 0.9), an edge (cut, torn, taped) and an
+  extent that grows as one draws past it. Screen surface tones are tested in
+  the lab and kept apart from the brand palette.
+- **Rejected:** shape tools (a closed line covers them), raster flood fill
+  (the engine could not read or measure it), stamps and symbols (they belong
+  to the model), an eyedropper (eight media are enough), a layers panel (trace
+  sheets are the layers).
+- **Would reverse:** fills needing a material's real hatch in a sketch; then
+  the sketch would name a material and draw it through the materials crate.
+
+## Sketch coordinates: a sheet stores its frame, the screen is derived (2026-12-12)
+
+- **Decision:** a sheet never stores screen coordinates. Its anchor says what
+  its units are. Over a 2D view (plan, section, elevation) the anchor carries
+  the view plane as the engine framed it (origin and unit axes in model
+  coordinates), and one sheet unit is one model mm on that plane. Over a
+  perspective view it carries the camera (eye, forward, up, image half height
+  at unit distance), and sheet units are image-plane units with no scale. A
+  page is paper mm with an optional 1:N; a drawing sheet is paper mm at 1:1.
+- On screen a sheet is mapped by a viewport (centre, screen point, px per
+  unit, rotation as a unit vector), which is never stored. Over a view, the
+  host's viewport is the pad's, so a trace stays on what it traces, on scale,
+  at any zoom. The shown scale is real mm per screen mm, from px per mm
+  (nominal 96 per inch until a screen is calibrated).
+- A sheet may keep a home: centre, screen mm per sheet unit and rotation. It
+  restores the composition on any screen and never decides geometry.
+- Frame origins sit near the work, so sheet coordinates stay small enough for
+  f32 display buffers. Measuring is refused where nothing is to scale.
+- **Rejected:** screen x,y as pad coordinates (they change with pan, zoom,
+  window and device, and lose the scale); storing the camera as the authority
+  for a 2D sketch (the view plane is enough and survives a re-zoom).
+- **Would reverse:** sketches that must follow a view the engine later moves;
+  then the anchor would hold the view's persistent id and the stored frame
+  would only detect drift.
+
+## Sketchbook: interaction lives in the crate, the browser only paints (2026-12-12)
+
+- **Decision:** Ludwig Pad (the sketchpad) is rewritten on the layers in
+  `docs/SKETCHBOOK.md`. Recognizers, aids, tools and one session (`pad`, the
+  single writer) join the existing values, model, derive and change layers in
+  `crates/sketchbook`. A scene read model holds geometry in sheet units for the
+  painter. `crates/sketchbook-web` exports the pad to wasm and holds the export
+  attributes only: its `#[unsafe(no_mangle)]` items are the one `unsafe`
+  outside `crates/geometry-occt`. There is no other unsafe code and no new
+  dependency. `apps/pad/` paints and forwards input, and holds no rule.
+- **Why:** prototype 4 duplicated tap timing, tools and undo in script, and its
+  double tap drifted from the tested recognizer. A probe on 2026-12-12 built
+  the crate for the browser at 205 KB with no imports and no dependency, at
+  about 10 ns a call.
+- **Rejected:**
+  - Logic kept in both script and Rust: the two drift.
+  - A web framework or a wasm binding generator: new dependencies, for a few
+    dozen functions.
+  - Painting to a pixel buffer in wasm: it copies every frame and is larger.
+    Canvas paths with a cached `Path2D` per item are faster for vector ink
+    (until S6: "Ludwig Pad paints the sheets with WebGL2").
+- **Would reverse:** the input-to-ink budget missed because of the call
+  boundary, or the module over 512 KB raw / 160 KB gzip without a way to
+  split it.
+- **Amended 2026-12-12 (S1):** the probe's 205 KB had no serde. The pad reads
+  and writes `ludwig.sketch/1` and takes JSON commands, and serde is about
+  200 KB of the 480 KB module (137 KB gzip, size-optimised). The budget is
+  512 KB raw and 160 KB gzip, checked by `tools/pad-check.mjs`; input
+  p99 measured 0.5 ms. A hand-written codec to win back the size would be a
+  second format to keep in step.
+- **Amended 2026-12-12 (S4), "Ludwig Pad's module budget":** paper, scale,
+  measure and prefs took the module to 553 KB raw (175 KB gzip). A section
+  diff against S3 puts the growth in `serde_json` (+20 KB: new command and
+  chrome fields), `alloc` (+11 KB), the pad (+9 KB), `core` (+6 KB, float
+  formatting for lengths), `serde` (+4 KB), and ground, scale and paper
+  (+6 KB). Size optimisation "s" is larger than "z" (594 KB). The budget is
+  640 KB raw and 200 KB gzip through S8, which ends with a size pass back under
+  512 KB / 160 KB: a post-link optimiser, serde error text trimmed, and the
+  chrome state cut to what the client reads. Input p99 stays under 1 ms
+  (0.55 ms measured).
+- **Amended 2026-12-12 (size pass):** back under 512 KB / 160 KB without a
+  post-link optimiser, by "Ludwig Pad reads and writes its JSON itself" below.
+  The budget in `tools/pad-check.mjs` is 512 KB raw and 160 KB gzip again.
+
+## JSON floats round-trip exactly (2026-12-12)
+
+- **Decision:** `serde_json` is built with `float_roundtrip` in the
+  sketchbook and the engine.
+- **Why:** the default parser can be one unit in the last place off. A saved
+  book reloaded differently from the one in memory, so merge and replay
+  diverged. A property test (`samples_round_trip_exactly`) fails without the
+  feature and passes with it.
+- **Cost:** slower float parsing (a 3 MB book of 1000 strokes loads in about
+  40 ms in wasm) and about 20 KB of wasm.
+- **Amended 2026-12-12:** the sketchbook no longer uses `serde_json` (next
+  entry). Its reader parses numbers with the standard library's correctly
+  rounded parser, and its writer prints the shortest form that reads back to
+  the same bits. `samples_round_trip_exactly` still holds, and a test checks
+  20 000 bit patterns both ways. The engine keeps `float_roundtrip`.
+- **Amended 2026-12-13 (G4):** the reader parses numbers itself (`json::decimal`). The standard parser's table of
+  powers of ten was 10.4 KB gzip of the pad's module; with its code, this reader in its place saves 11.5 KB. Up to
+  19 digits with a power of ten within ±22: digits up to 2^53 are one exact operation, rounded once; more are
+  estimated the same way and corrected against the midpoints next to the estimate in 128-bit integers. Any other number is estimated from its
+  leading bits and corrected with exact whole numbers. Tests compare it bit for bit with the standard parser
+  (20 000 floats in shortest and long forms, 20 000 random decimals, integers, the known hard cases) and check
+  that a midpoint goes to the even neighbour. `tools/pad-check.mjs` refuses a module that links the standard
+  parser. Cost: a common number takes 49 ns natively against 13 ns, and the check's 3 MB book loads in 85 ms in
+  wasm against 56 ms.
+
+## Ludwig Pad reads and writes its JSON itself (2026-12-12)
+
+- **Decision:** `crates/sketchbook` drops `serde` and `serde_json` for its own
+  module `json`: a strict reader into a value tree with errors that name the
+  path (`a[1].b: expected a number, found a string`), a writer straight into a
+  string, and `ToJson`/`FromJson` beside each type. Records refuse a field
+  given twice and ignore unknown ones. Defaults are skipped on write and
+  taken when absent. Unit enums get their names from one macro, which refuses
+  a name given twice at compile time. Floats are written by `zmij` (MIT, no
+  dependencies), the shortest-round-trip printer `serde_json` already used, so
+  the bytes are the ones serde wrote: the golden book and chrome files did not
+  change, and the golden test now runs on wasm too.
+- **Why:** serde was 296 KB raw / 85 KB gzip of the 639 KB module (measured by
+  building with JSON stubbed out: 343 KB / 119 KB). Per-type generated code
+  was most of it. With the codec the module is 446 KB raw / 158 KB gzip.
+  The S1 objection, a second format to keep in step, no longer applies:
+  serde is gone, so the codec is the only description of `ludwig.sketch/1`,
+  and the golden bytes pin it.
+- **Also in the pass:** `f64::clamp` checks its bounds with a message that
+  prints them, which linked the float printer (17 KB). A crate helper
+  (`Within`) holds a number without it. Two maps keyed by a closed enum (the
+  desk's shelf, the last entry per group) are positional tables. The scene
+  finds what is gone by a sweep pass instead of building two sets per sync.
+  The duplicate-id check sorts instead of hashing. Each removed tree type
+  was 5 to 12 KB of wasm.
+- **Amendment (R7.3, 2026-12-12):** the module reached 165.9 KB gzip with
+  sheet opacity and edit paper. Six `sort_by` call sites each grew a copy of
+  the standard sort; one crate sort (`sorted::sort_by`: positions merged
+  through one non-generic function, then applied by swaps; sorted input is
+  left after one pass) replaced them, with `{:?}` in messages and slicing
+  that can panic. The module is 430 KB raw / 158.7 KB gzip. On 20 000
+  random entries the crate sort takes 3.8 ms against the standard's 2.6 ms,
+  and 0.19 ms when already sorted, the usual case for a book read back.
+- **Rejected:** a post-link optimiser (a native tool in the build, and not
+  needed); another derive-based JSON crate (still a dependency and still
+  per-type generated code, for a format we pin byte for byte anyway).
+- **Would reverse:** a second client that needs the full serde data model,
+  or a format change that the hand-written readers make error-prone. Every
+  record has a read-back test, so neither should go unnoticed.
+
+## Strokes are shaped in time, not in samples (2026-12-12)
+
+- **Decision:** the stroke's centreline smoothing, the simulated pressure and
+  the brush's speed are first-order low-passes with time constants (ms), and
+  a stroke without real pressure swells in over 67 ms and tapers out over
+  83 ms. Each step moves `dt / (dt + τ)` of the way, the backward-Euler step:
+  no transcendental function, and a steady stroke trails the pen by exactly
+  τ at any rate.
+- **Why:** each was a fixed share per sample, so its cutoff rose with the
+  device's event rate (graphite: 29 Hz on a 60 Hz mouse, 115 Hz on a 240 Hz
+  pen) and the taper's length was five samples. On a swept curve the 60 and
+  240 Hz lines were 1.1 px apart (brush) and 6 px apart in width (marker);
+  now 0.36 px and 0.44 px. The time constants are the former shares at
+  60 Hz, so a 60 Hz mouse draws the same path (within 0.19 px). The end
+  taper is one sample shorter there, since the raw tip and the last node
+  share an instant.
+- **Rejected:** speed-adaptive smoothing (the 1€ filter's β) before a bench
+  with recorded traces shows that it helps: slow, deliberate lines should not
+  cut their corners; `pointerrawupdate`: moves already arrive once a frame
+  just before it is drawn, with every sample coalesced, so it adds events
+  without bringing ink into an earlier frame.
+- **Would reverse:** recorded traces showing jitter at slow speed that the
+  fixed time constants keep.
+
+## Ludwig Pad paints the sheets with WebGL2 (2026-12-12)
+
+- **Decision:** S6 moves the sheets (desk, papers, marks, tape, the live
+  stroke) from canvas paths to one WebGL2 canvas. A 2D canvas stacked above it
+  in the page keeps the instruments, selection frames and the caret. The
+  crate sends strokes as strips (centreline nodes with radius, pressure and
+  speed) beside the outlines it keeps for hits and export. Each medium is a
+  fragment shader. Grain comes from the paper's height field in sheet mm, so
+  ink skips the same pits the paper shows and crossing hatches share them.
+  A stroke covers a pixel once: its full-coverage core writes depth (later
+  strokes nearer) and its anti-aliased rim is depth-tested without writing.
+  Strokes multiply, so the picture does not depend on draw or merge order.
+  Fills use stencil-then-cover (even-odd for rings); note text is drawn by
+  the browser into a texture and laid in its sheet's order.
+- **Why:** a lab probe panned 10 000 strokes on the reference laptop (120 Hz
+  screen, under heavy unrelated load). With the whole book on screen, the
+  `Path2D` painter took 25–42 ms a frame (8.6–17 ms on the main thread). The
+  strip renderer with grain held 8.4 ms in every run (0.1 ms on the main
+  thread). Paths also cannot vary grain with pressure along a stroke:
+  pressure-banded patterns band, and per-pixel shading is the medium's look.
+  The once-per-stroke passes removed the darkening where a translucent loop
+  crosses itself and the seam where a strip folds, at no measurable cost.
+- **Rejected:**
+  - Grain as canvas patterns, one per pressure band: it bands and it splits
+    strokes.
+  - Flattening each stroke in its own target before multiplying: a pass per
+    stroke.
+  - Drawing GL layers into the 2D canvas: the copies cost more than they
+    save (frame p50 up to 25 ms).
+  - Raster tiles cached in canvas: they fix panning but not the look, and
+    every zoom step re-rasters.
+  - WebGPU first: this load does not need it. The shaders are kept portable.
+- **Before it ships:** a compact layout (the probe used 36 B a vertex,
+  66 MB for the book); vertex data written by the wasm per item version into
+  a per-sheet arena; rebuild from a scene reset on context loss; the 60 fps
+  pan check on the S8 devices.
+- **Would reverse:** WebGL2 missing or unstable on a device the pad must
+  support, or the pan check failing there.
+
+## Media are a table; a colour is not a medium (2026-12-12)
+
+- **Decision:** six media (pencil, pen, technical pen, brush, colour pencil,
+  marker), each one record in `media`: the width curve and smoothing, the
+  ink when the pen has no colour, the opacity. Tracing and painting read the
+  record and never branch on the medium. Blue pen, ochre and red pencil were
+  colours of a medium, so they became the pen (blue by default) and the
+  colour pencil (clay red by default; ochre is a preset with a colour).
+  `ludwig.sketch/1` keeps its name: a reader takes the former names
+  (`graphite`, `fineliner`, `blue_pen`, `ochre`, `red_pencil`) as the medium
+  and colour they drew, and a book is written back under the current names.
+- **Why:** a medium is how a line answers the hand; a colour is a choice on
+  any medium. Two media that differ only in ink double every table the
+  renderer will need per medium (shader, grain depth). The outline bits are
+  unchanged for every former medium, and a book from before reads as the
+  same book (pinned in `tests/golden/book-before-media.json`).
+- **Rejected:** a format version bump: the change is a rename that a reader
+  absorbs, and an old reader fails loudly on a new name rather than drawing
+  the wrong line.
+- **Would reverse:** a medium whose look depends on its colour (a reason to
+  key a record by both).
+
+## Paper grain is one lattice texture; zooming out widens the threshold (2026-12-12)
+
+- **Decision:** the paper's height is three octaves of eased value noise
+  (scales 1, 2.3, 5.1; weights .5, .3, .2; the finer two turned by the 3-4-5
+  and 5-12-13 triangles and shifted) over one 1024² lattice of hashed bytes,
+  a cell of 0.6 paper mm, so the field repeats after 614 mm. `grain` makes
+  the bytes, averages its own mip levels and gives the variance of the eased
+  field at each level, all pinned on native and wasm. A renderer samples each
+  octave with one explicit-level fetch: the coordinate is moved by the
+  smoothstep of its fraction so bilinear filtering gives the eased weights,
+  and the level comes from the unmoved footprint. A mark covers where the
+  height is above its pressure threshold; when zoomed out, the threshold's
+  soft edge widens by the variance the levels removed (`grain::removed`),
+  so a light line keeps its tone. Each sheet has its own place on the
+  lattice, from its id.
+- **Why:** in the lab probe (`lab/research/sketch-media`, findings §6) the
+  covered fraction held within 0.072–0.083 at a light pressure (0.402–0.413
+  at half, 0.837–0.847 hard) from 1/8× to 16×, with no repeat above 0.013
+  out to 320 mm. A full band at 8× drew in 0.56 ms against 0.73–0.82 ms for
+  noise hashed in the shader (0.19 ms with no grain).
+- **Rejected:** hashing in the shader (slower, a second copy of the hash to
+  keep equal, and no known variance per level, so no tone rule); an eased
+  512² tile (repeats at 38.4 mm, visible at 2×); fading to the expected
+  coverage when cells go under a pixel (erases the grain from 3× out); mip
+  levels made by the graphics API (it leaves the filter to the
+  implementation, so the variance table would not hold).
+- **Open:** a sheet over a model view or a table has no paper mm, so it has
+  no grain until the owner decides what its paper size is (`grain::of`
+  returns `None`). Relief per stock is tuned on the S6.5 bench, not guessed.
+- **Would reverse:** a target GPU slow with explicit-level fetches, or the
+  base octave's 614 mm period seen on a sheet from A1 up.
+- **Until the WebGL2 sheets (S6.4), F10:** the Canvas 2D tooth (fibre and
+  formation tiles in `apps/pad/ground.js`) lies on the paper: it moves,
+  turns and scales with it, a cell 0.13 paper mm. It is drawn in two
+  octaves, each growing to twice its size while the next finer one fades
+  in, so the tiles are never magnified past 2× or shrunk below ½. The
+  fibre is light and dark specks over a plain tone, so the cross-fade
+  never changes how opaque a trace sheet lies. Measured on this Mac: 8.3 ms
+  median frame while zooming.
+
+## Pad layers are sheets of paper; the ground is derived (2026-12-12)
+
+- **Decision:** every layer of a sketch is a sheet with a paper stock: matte,
+  satin, gloss, blueprint, blackboard, tracing or yellow detail tracing.
+  A stock is data (`paper.rs`): tone, tooth, sheen and dark. It is the only
+  thing stored, beside a format (ISO A4–A0 or a roll width, upright or
+  across, or endless), an edge (cut, torn, taped) and, on trace, a veil. The
+  ground a painter fills (tone, tooth, sheen, shadow, outline, tape strips) is
+  derived in `ground.rs` and sent in the scene's layers record; the client
+  only rasterises it. Torn ends are seeded by the sheet id, so they do not
+  change between visits. Tones come from screen tone set A (neutral-cool),
+  with no brand colour on any surface.
+- **Why:** the owner's direction that the tracing papers are the layers, with
+  texture, colour and transparency as their attributes. A stored ground would
+  be a second source of truth and would be wrong on another screen.
+- **Rejected:** separate layer and paper concepts; paper bitmaps (size, and
+  tooth that scales with zoom).
+- **Would reverse:** a printed or exported sheet that must match the screen
+  ground; then the ground moves to a shared renderer.
+
+## Scale is a page property; the screen is calibrated, not guessed (2026-12-12)
+
+- **Decision:** a page carries 1:N or "not to scale". Scale steps walk the
+  standard stops (1:1 to 1:5000); zoom on a page that is not to scale walks
+  fixed fractions of paper size. The shown scale is sheet mm per real screen
+  mm, rounded to seven significant digits by `scale::tidy` (multiplication,
+  no logarithm). The scale bar picks the longest 1, 2 or 5 × 10ⁿ length that
+  fits. Screen px per mm defaults to 96 per inch and is calibrated against an
+  ID-1 card (85.60 × 53.98 mm). Measure reads in real mm and is refused
+  where nothing is to scale.
+- **Why:** browsers report a nominal CSS mm, not the physical one, so the only
+  honest scale on screen is one the user has measured.
+- **Would reverse:** a platform API that reports the physical pixel pitch.

@@ -1,0 +1,296 @@
+# Decisions: both programs and the test site
+
+What Ludwig and the Pad share (cores, the command table, display settings, keys, the mark, words,
+symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
+
+## Open: application shape
+
+- **Status:** open. The application core is specified in `docs/spec/11`, `12`
+  and `15` and in MASTERPLAN, but a few choices stay open until a prototype measures them.
+- **UI framework and layout model:** retained vs immediate-style. Judge on
+  text/layout cost, native/WebGPU parity, accessibility, and the schema-driven
+  property editor.
+- **Scene and evaluation ownership:** confirm that modifiers belong to the object
+  or the data per kind, and that transform-only edits never rebuild geometry.
+- **Job pool sizing and priority policy:** measured against the fixture and a
+  large instanced scene; pick aging and per-kind caps from data.
+- **Plugin/script target:** a portable sandboxed target and API versioning scheme
+  for extensions; confirm the command dispatcher is the only core entry point.
+- **AI routing and approval defaults:** which models run on-device vs remote, and
+  the default approval policy per risk class.
+
+## Proposed: Ludwig and the Pad share cores, not screens (2026-12-12)
+
+- **Status:** proposed; W0 and W1 built (see "K0 is the base maths" in [kernel.md](kernel.md) and "The command table and its lifecycle are a
+  crate" below). The owner asked for it ("even if it means that we have to go back and rewrite") and trusts the
+  process. The parts that need a new dependency wait for the owner.
+- **Decision:** every feature both programs use is a pure Rust core:
+  - values, operations and checks;
+  - no I/O;
+  - the same bits on wasm.
+
+  Each program hosts the core through a thin adapter: the pad through wasm and JS, Ludwig through the shell, the
+  agent through the command schema. Shared:
+  1. **One command table** (`ops`), with one `CommandSpec` row per command (id, name, group, icon, colour role,
+     keys, parameters, lifecycle, surfaces). Surfaces bind ids and never redefine a command. The pad's catalogue
+     becomes rows plus a pad binding. The overview is [COMMANDS.md](../COMMANDS.md).
+  2. **One lifecycle**, spec 12's operator contract, with three kinds: operator, tool and aid.
+     - Esc cancels, and removes the aid its own command laid.
+     - Enter keeps.
+     - A new command keeps what was made and switches.
+     - Enter at rest repeats the last command.
+     - Only the current command's key shows pressed.
+  3. **One base maths** (kernel K0: vectors, exact predicates, angles, intervals) under kernel, material
+     and sketchbook. The duplicate vector types and angle modules are deleted. Done in W0 ("K0 is the base
+     maths" in [kernel.md](kernel.md)).
+  4. **Underlay core:**
+     - place, calibrate by two points, crop;
+     - opacity and a look (none, mono, sepia, sketch);
+     - non-destructive;
+     - bytes stored by a content hash that the host computes;
+     - the host decodes images;
+     - a PDF reader loads only when a PDF is imported, never inside `pad.wasm`.
+  5. **Page core:** paper formats, the scale ladder and `Frame`, which pad sheets and produce sheets both use.
+  6. **Chrome state** (keys shown, current command, rest and wake, last used per group) as a pure module, so
+     Ludwig's shell paints the pad's key behaviour without a second implementation.
+- **Built like the kernel** (KERNEL.md): seam first; stages W0–W5, each tied to a process need; a fixture that both
+  hosts pass; a lab note first; property tests; a registry check that runs in tests.
+- **Evidence:** `lab/research/shared-modules`.
+  - spec 12 already defines the operator contract, and the pad's tools, catalogue and command enum are informal
+    versions of it;
+  - the stuck keys come from deriving "pressed" from two sources;
+  - there are four vector types and two angle modules;
+  - wasm probe: shared values cost the pad nothing, and the exact orientation test 2.2 KB gzip of the 5.4 KB left.
+- **Rejected:**
+  - two command lists kept in step by hand (they drift: the pad already has its own names for spec 12 concepts);
+  - sharing screens (a web view inside the desktop shell): the shell is native, and the cores are what must match;
+  - a PDF reader inside `pad.wasm` (over budget);
+  - destructive image editing.
+- **Would reverse it:** the shared maths breaking the pad's wasm budget or bit tests, or the registry making a
+  surface slower to change than a local list.
+
+## Full screen is a view command on F; Escape leaves it first (B21, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12: "tap and hold the main logo button it should get to full screen mode
+  (shortcut F) from which you can escape with ESC, F"). Built in `ops` (`shared::FULL_SCREEN`), the pad's `full`
+  flag and `apps/pad/full.js`.
+- **Decision:** `full_screen` is a shared instant on F; zoom fit gives up F and keeps Ctrl 0. The pad keeps the
+  flag, sends it in the chrome and does not keep it between sessions. Escape with nothing in progress leaves full
+  screen before it takes an instrument away or puts the tool down. The client hides every key and panel, asks the
+  browser for its own full screen where it allows, and leaves when the browser leaves. A hold on the mark key goes
+  full screen; the key stays in its place unseen, so the same hold there leaves it, the way back on a screen with
+  no keyboard. The way back is told once a session.
+- **Rejected:** a double or triple tap to leave (the owner's question): a double tap on the sheet is the pen's
+  latch (A13), and a triple tap would latch the pen on its way; a visible key to leave (the owner asked for none).
+
+## Display settings are one record in `ops`; the keys rest and wake by it (L19, B20, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12: "a privisionary list of Desplay settings shared between the apps"; the
+  rest times from R5, the groups' 6 s from the owner). Built in `ludwig_ops::display`, the pad's prefs and
+  `display` command, and `apps/pad/rest.js`; the manager that edits the record comes later.
+- **Decision:**
+  - One record, `Display`, in `crates/ops`: both programs bind `ops` and it depends on nothing, and these settings
+    say how the command keys show, so they sit beside the table. A program keeps it among its settings, hands it
+    to its client in the chrome, and sets it whole by one command; a value out of its range is refused by the
+    command and read as its default from storage.
+  - The list and its defaults: the keys' look (`colour`, or `mono`; the mark keeps its red), their size (one
+    factor for all and one each for the file key, the tools, the values and the foot, 0.75–1.5, default 1), when
+    they rest (`idle_s` 10 s for the file key, `group_s` 6 s for a group, 0 never; `near`, one key width, how close
+    the pointer comes to wake a group), motion (`system`, `reduced`, `full`) and contrast (`normal`, `high`).
+    The look, sizes and contrast are listed and not yet drawn.
+  - The keys rest in a set order: a group fades `group_s` after the pointer was last near it and comes back as it
+    nears; the file key fades last, `idle_s` after the last input and only once the groups rest, and is the first
+    back on any input. A press near a resting group wakes it and draws nothing; focus wakes the group it lands
+    on. Nothing rests while a column, a panel or a note is open, or under reduced motion. The settings offer the
+    times as four choices: soon, calm (the default), late, never.
+- **Rejected:** the record in the sketchbook (Ludwig would depend on the pad's crate to read its own keys); a
+  record per program (the keys are shared, so their settings are); fading every key at once (the file key is the
+  way back, so it stays longest).
+
+## A design stage is a preset of the project, chosen in its settings (L13, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12). Built with Ludwig's project settings; nothing on screen waits for it.
+- **Decision:** each design stage (brief, feasibility, concept, schematic, development, technical, tender, shop
+  drawings, handover, use: `PROCESS.md`) is a **stage preset**, data that sets Ludwig up for what that stage
+  demands:
+  - the commands the keys and bars show, as ids from the `ops` table (a preset never defines a command; every
+    command stays reachable from the command field);
+  - the precision shown, snaps and units;
+  - drawing styles: pen set, hatch catalogue, symbol rendition (`hand` or `plain`, L11), sheet templates;
+  - the expectations of the stage: required properties per element class, the checks that run, what a package
+    issues.
+- The built-in presets are read only. A user copies one to change it, or makes a new one for a special stage
+  (a competition, a planning appeal, a fit-out). Presets are files like the hatch catalogue, so an office can
+  share its own.
+- The stage is chosen in the project settings, or at a gate when a stage is issued, **never by a switch on the
+  main screen**: a project stays in a stage for months, and a switch there costs space and invites a slip.
+  Choosing it is a command like any other edit (recorded, undoable, open to the agent through the same table).
+- A project whose parts are in different stages (a phased site) sets the preset per building or per option
+  branch. Information level stays a property of each element (`PROCESS.md`); the preset says what is expected,
+  it does not rewrite elements.
+- Stage and mode are separate: the mode (Assist, Pro, Studio) is how a person works and belongs to the user; the
+  stage preset is what the model must be and belongs to the project.
+- **Why:** the owner's rule (2026-12-12), and it matches `PROCESS.md`: "a stage is a set of expectations, not a
+  separate mode of the application".
+- **Rejected:** a stage switch in the main bar (backlog L5 option C showed one; dropped); stages hard-coded in the
+  program (offices name and split stages differently); a preset that hides commands from the command field (the
+  agent and the keyboard user would meet a wall).
+- **Would reverse it:** users who change stage several times a day in one project; then the stage would move
+  nearer the work, likely per view.
+
+## The mark: never black; red, blue or white by ground; a badge only beside the name (L12, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12). The tab icons follow it now; the canvas brand boards follow next.
+- **Decision:** the column mark is drawn in the red pencil `#C4401F` by default, in the blue pen `#2B4C8C`
+  sometimes, and in white on dark grounds. It is never black.
+  - Large and alone: the cross with no ground.
+  - Large with the name: the badge (the filled rounded square) on the left, "Ludwig" to its right.
+  - Small after the name, in place of a dot: the angles alone in red, or a red badge with the angles in white.
+  - The tab icon is the small form: a red badge, the angles in white.
+- **Measured contrast:** red on paper `#F4F0E8` 4.5:1; white on the red badge 5.1:1; blue on paper 7.4:1;
+  red on ink `#1C1B19` only 3.4:1 and blue on ink 2.1:1, so on a dark ground the bare cross is white and a
+  badge stays red.
+- **Rejected:** the ink badge used until now (black); blue on dark grounds (2.1:1).
+- **Enforced (L17):** `tools/icons/mark.py` refuses any other ink or badge (`allowed`), and the site build runs
+  `mark.py --check`, so a black mark is never written or shipped.
+
+## Words the user reads (F14, H9, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12).
+- **Decision:** a sheet that stands taller than wide is "stand", one lying wider is "landscape"; never "upright",
+  "across" or "portrait" (stand is what other programs call portrait: owner, 2026-12-12). The command that lays a pattern in a closed region is "hatch", in both programs and in
+  every id, name and notice; never "fill". Old books and settings that say fill are read as hatch.
+
+## One key and one wash per group, in both programs (L14, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12). Canvas board "Main window, draft 4: the Pad's keys"; Ludwig's
+  client takes it when it gets its rail.
+- **Decision:** Ludwig's main window uses Ludwig Pad's keys as they are: round, the chrome rim, the grained
+  two-stop wash a little translucent over the drawing, the press shadow, the name as a pill beside the key, small
+  cream keys for values and at the foot. The rail works as the Pad's does: one key per group shows the tool last
+  used from it, and holding it opens the group beside the rail.
+  - A group's wash says what it holds. A group that holds the same kind of work in both programs has the same
+    id and wash: sketch sky, tools teal (Ludwig names it Check), hatch salmon, notes green. Draw (yellow, the
+    drawing media) is the Pad's only.
+  - Ludwig's own groups take washes the Pad does not use: solid lilac `#E9E3FB`→`#BBA9ED`, building olive
+    `#EEF0D6`→`#C3C98A`, change rose `#FBE2EE`→`#E8A3C4`, at the Pad's alpha (`E6`). Values and the foot are
+    cream. The Pad's erase group shares change's rose: both alter what exists.
+  - The icon keeps the colour of its action (`ops::Tone`); the wash names the group.
+- **One source:** the washes and the key rules live in `apps/pad/index.html`. When Ludwig's client gets its rail,
+  both pages load one key stylesheet instead of each holding a copy.
+- **Rejected:** draft 3's square toolbar buttons, ink-filled when on (two looks for one family of programs);
+  building sharing solid's lilac (both `Tone::Make`, but a stage preset may show both keys at once).
+
+## Ludwig on the test site runs on the test kernel (P1, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12: Ludwig and the pad on the public test site, "even if it is not
+  ready"). Built in `crates/preview-web`, `apps/web/engine.js`, `tools/web.sh`, `tools/web-check.mjs`.
+- **Decision:** the test site's Ludwig runs its engine in the page. `ludwig-preview-web` compiles the engine, the
+  Truck adapter and the preview's routes (`api::route`, unchanged) to one WebAssembly module; `engine.js` answers
+  the client's requests from it with a `Response`, so `apps/web/index.html` reads both hosts the same way and
+  changes only its transport. The site sets `data-engine` on the page; `ludwig serve` does not.
+  - A host without a disk: saving hands the document's text back for the page to download; STEP export answers
+    501 and its row is hidden.
+  - The module imports the JS bindings of Truck's clock and random source (STEP headers, test helpers). No route
+    reaches them; the page answers each with a stub that throws. A browser build cannot catch a panic, so the
+    adapter now skips the consistency check Truck cannot run (intersection curves) before calling it, and a
+    kernel failure that still stops the module restarts it from the last document that built: one edit lost.
+  - Built for speed (`profile.web`: 1.75 MB, 527 KB gzip); opt-level z opened the sample three times slower.
+    `tools/web-check.mjs` holds the budget: the sample opens within 2 s and an edit commits within 1 s.
+- **Why:** a tablet reaches a static site, not a loopback server. The shipped kernel does not build for the
+  browser, and the test kernel already passes every route but the plane section, which the client shows as a
+  clip with a note.
+- **Limits:** Truck never ships; this crate is excluded from `cargo deny`'s shipped graph like the adapter. The
+  test site is no evidence for the shipped kernel's results.
+- **Rejected:** a hosted server per visitor (accounts and hosting, out of scope now); the wasm-bindgen tool chain
+  (a generator to install and pin for two imports no route calls).
+
+## The file key heads the rail; a host gives the pad its close key (P5, P2, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12: the mark top left as the "master file button", settings inside it, an
+  X at the very bottom only when the pad is not standalone). Built in `apps/pad/file.js`, `settings.js` and
+  `host.js`.
+- **Decision:**
+  - The rail's first key is the file key: the mark alone in red, form 2, the angles and the cladding (owner, R7:
+    "for top logo use 2"), drawn at line 6 so it holds at key size, on a key a size up from a group key (`--m`,
+    1.18 of it); no name, no ground (DECISIONS "The mark"). `tools/icons/mark.py` writes its template (L16).
+    It opens one panel: save, open, export an image, copy, paste, and a Settings row. Settings opens its own panel
+    (the pen latch, the screen size). The book key at the foot is gone, so the rail reads file, tools, values,
+    history, sheets, zoom.
+  - The pad is standalone unless the page that opens it names a host: `?host=<name>`. Only then is there a close
+    key, fixed at the very bottom under the rail. In a frame it posts `{ludwig: 'pad', event: 'close'}` to the
+    parent, which removes the frame; opened as a page it goes back, or closes the window.
+  - Ludwig's way in is the row `pad` (alias PAD), Ludwig only.
+- **Why:** an explicit opt-in, because the pad also runs framed where nothing can take it away (a preview, an
+  embed); a guess from `window.parent` would show an X that does nothing.
+- **Rejected:** detecting the host from the frame alone (above); the close key inside the rail's flow (it wraps
+  away from the bottom on a short screen).
+
+## A public test site, rebuilt from main (P1, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12: "public test mode ... so I can test it in my tablet even if it is not
+  ready"). Built in `.github/workflows/site.yml` and `tools/site.mjs`.
+- **Decision:** every push to main builds both modules and a static site, published on the repository's GitHub
+  Pages site under `/Ludwig/`: a landing page with one key per program, then each program in its own folder
+  (`ludwig/`, `pad/`).
+  - The site stamps each reference between its files with the commit (`?v=<build>`), so a device holding older
+    files in its cache never runs a page of one build against a module of another. The page carries the build id.
+  - The workflow builds and publishes only. The gates stay where they are, run before each push; a timed budget
+    would flake on a shared runner.
+  - Actions are pinned to commits, the tag noted beside each; the build job reads the repository only.
+- **Why:** the pad is meant for a pen on a tablet, and a loopback server cannot reach one.
+- **Rejected:** a branch of built files (history fills with generated module bytes); a separate site repository
+  (two places to keep in step).
+
+## A symbol is drawn once and rendered hand or plain (L11, 2026-12-12)
+
+- **Status:** accepted (owner, 2026-12-12). Built with the pad's marks (S7) and Ludwig's sheets (`produce`); the
+  icons go first (L10).
+- **Decision:** a drawing symbol (level mark, section mark, grid bubble, north point, arrow ends, revision cloud)
+  is one definition: its parts as geometry in paper mm (filled triangles, circles, leaders), its text slots with
+  their anchors, its insertion point, and how it sizes (constant on paper at every drawing scale). Two renditions
+  draw that one definition:
+  - `hand`, the default and the house style: the icons' line, heavier strokes, filled arrowheads, larger dots,
+    the pen's texture;
+  - `plain`: the sheet's pen set only (uniform weights, no texture) and the standard shapes of the symbol set.
+- The rendition belongs to the sheet or the print set, never to one symbol: a permit set switches every symbol at
+  once, and the document does not change (a view setting, like an underlay's look).
+- Symbol sets are data, a set per drawing standard, like the hatch catalogue. The first set's shapes are chosen
+  with a lab note on the standard when S7 starts.
+- **Why:** a set has to read as the office's drawing in a presentation and as the standard symbol in a permit
+  set, from one model. Two drawn libraries drift apart.
+- **Rejected:** a style per symbol (a permit set would mean touching every symbol); two symbol libraries (drift);
+  hand symbols as images (they do not scale or export as vectors).
+- **Test, when built:** both renditions of every symbol share insertion point, extent and text slots; the plain
+  rendition's line weights come only from the pen set.
+
+## The command table and its lifecycle are a crate (W1, 2026-12-12)
+
+- **Decision:** `crates/ops` (`ludwig-ops`, no dependencies) holds the command table and the lifecycle from
+  "Ludwig and the Pad share cores, not screens", items 1, 2 and the key half of 6.
+  - A row is a named static `CommandSpec` built by `const` functions, so a host links only the rows it binds. The
+    pad's wasm carries no Ludwig-only row; pairs name the other program's row by id, not by reference.
+  - A row is a command, never a preset: a colour or a pattern is a value on the host's entry.
+  - `Lifecycle` is a pure machine over operator, tool, aid and instant. The host feeds it Enter, Esc, a new
+    command or an aid taken away, and carries out the returned steps. The pad keeps its single writer; the
+    machine only decides.
+  - The pad's catalogue entries bind rows (`Entry.cmd`). `{do:"run", id}` starts any hosted command. The chrome
+    reports the current command and every hosted key as a chord string, so the client's keymap is a lookup.
+  - The straight-lines toggle is gone (B17): Shift draws along the quick rule, and the scale rule is the
+    instrument. Settings saved with the old ids (`hand`, `polyline`, `straight`) still read.
+- **Why:** pressed keys came from two sources (the tool and the desk), so keys stuck (B13). The pad had its own
+  names for spec 12's concepts. One table and one machine fix both and give Ludwig's shell the same behaviour.
+- **Cost:** the pad's wasm grew 2.6 KB gzip, to 163,437 of the 163,840 bytes (160 KiB) allowed. To fit, the
+  order key stopped formatting a char with `{:?}` and building its string through `from_utf8(..).expect`: both
+  linked the standard library's escape and error formatting (about 0.8 KB gzip). The budget has 0.4 KB left, so
+  W2's underlay core must pay for itself or bring the next size pass.
+- **Amended 2026-12-12 (size pass 2):** the scene's and the cache's five maps were the standard ordered map,
+  whose node code is compiled once per key and value type (about 55 KB raw). They are now `keyed::Keyed`, one
+  sorted vector each: lookups binary-search, and a sheet's new items go in through one sort (`Keyed::extend`,
+  `Cache::fill`), so opening a sheet stays n log n. The module went from 163.5 KB to 151.8 KB gzip (461 KB to
+  419 KB raw); the stable sort is 2.3 KB of that and keeps "a later entry wins" defined. Measured natively, one
+  sync of a fresh sheet of 10,000 strokes takes 8 ms (was 22 ms) and a resync 3.5 ms (was 5.7 ms); at 20,000,
+  16 ms and 7.6 ms (was 24 ms and 7.5 ms).
+- **Tests:** `crates/ops/tests` (every row valid, ids and aliases unique, pairs resolve, the lifecycle table as
+  properties); `crates/sketchbook/tests/life.rs` (Esc, Enter, a new tool, double tap, run by id, the pad hosts
+  what the table says it built, the chrome sends their keys).
