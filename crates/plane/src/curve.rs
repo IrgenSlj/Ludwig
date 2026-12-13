@@ -4,6 +4,9 @@
 //! than the tolerance. After that every query is total. A segment or arc runs over `t` in `[0, 1]`, the fraction of
 //! its length, and returns its stored ends exactly at 0 and 1, so neighbours that share an end keep sharing it bit
 //! for bit. A circle's `t` is its angle from +x, counter-clockwise, in turns.
+//!
+//! The nearest point is unique except from the centre of an arc or circle, where every point is equally near: there
+//! `nearest` answers `None` and the caller decides (a snap offers the centre itself).
 
 use ludwig_math::area::arc_sweep;
 use ludwig_math::interval::Box2;
@@ -67,6 +70,11 @@ fn box_in_space(b: Box2) -> bool {
     in_space(b.min) && in_space(b.max)
 }
 
+/// Both pieces of a split must be longer than the tolerance.
+fn pieces_long(a: Point2, m: Point2, b: Point2, tol: Tol) -> Result<(), Refusal> {
+    if a.distance(m) <= tol.mm() || m.distance(b) <= tol.mm() { Err(Refusal::Degenerate) } else { Ok(()) }
+}
+
 fn point_box(p: Point2) -> Box2 {
     Box2 { min: p, max: p }
 }
@@ -127,6 +135,21 @@ impl Seg {
 
     pub fn reversed(&self) -> Seg {
         Seg { a: self.b, b: self.a }
+    }
+
+    /// The parameter and point nearest to `p`: the foot of the perpendicular, clamped to the ends.
+    pub fn nearest(&self, p: Point2) -> Option<(f64, Point2)> {
+        let ab = self.b - self.a;
+        let t = ((p - self.a).dot(ab) / ab.length_squared()).clamp(0.0, 1.0);
+        Some((t, self.at(t)))
+    }
+
+    /// The two pieces either side of `t`; they share the point at `t` exactly. Refused when a piece would be no longer
+    /// than the tolerance.
+    pub fn split(&self, t: f64, tol: Tol) -> Result<(Seg, Seg), Refusal> {
+        let m = self.at(t);
+        pieces_long(self.a, m, self.b, tol)?;
+        Ok((Seg { a: self.a, b: m }, Seg { a: m, b: self.b }))
     }
 }
 
@@ -223,6 +246,32 @@ impl Arc {
     pub fn reversed(&self) -> Arc {
         Arc::through(self.center, self.end, self.start, !self.ccw)
     }
+
+    /// The parameter and point nearest to `p`: its projection onto the circle when that lies inside the sweep, else
+    /// the nearer end (the start on a tie). `None` from the centre.
+    pub fn nearest(&self, p: Point2) -> Option<(f64, Point2)> {
+        let v = Dir2::new(p - self.center)?.vec();
+        let u = self.start - self.center;
+        // The turn from the start's radius to `p`'s, in the sense of travel, in [0, 2π).
+        let turn = atan2(u.cross(v), u.dot(v)) * if self.ccw { 1.0 } else { -1.0 };
+        let turn = if turn < 0.0 { turn + TAU } else { turn.abs() }; // abs: never −0
+        let t = if turn <= self.sweep.abs() {
+            turn / self.sweep.abs()
+        } else if p.distance(self.end) < p.distance(self.start) {
+            1.0
+        } else {
+            0.0
+        };
+        Some((t, self.at(t)))
+    }
+
+    /// The two pieces either side of `t`; they share the point at `t` exactly. Refused when a piece would be no longer
+    /// than the tolerance.
+    pub fn split(&self, t: f64, tol: Tol) -> Result<(Arc, Arc), Refusal> {
+        let m = self.at(t);
+        pieces_long(self.start, m, self.end, tol)?;
+        Ok((Arc::through(self.center, self.start, m, self.ccw), Arc::through(self.center, m, self.end, self.ccw)))
+    }
 }
 
 impl Circle {
@@ -275,6 +324,20 @@ impl Circle {
     pub fn reversed(&self) -> Circle {
         *self
     }
+
+    /// The parameter in `[0, 1)` and point nearest to `p`: its projection onto the circle. `None` from the centre.
+    pub fn nearest(&self, p: Point2) -> Option<(f64, Point2)> {
+        let v = Dir2::new(p - self.center)?;
+        let turns = atan2(v.y(), v.x()) / TAU;
+        let t = if turns < 0.0 { turns + 1.0 } else { turns.abs() }; // abs: never −0
+        let t = if t >= 1.0 { 0.0 } else { t };
+        Some((t, self.at(t)))
+    }
+
+    /// The piece run counter-clockwise from `from` to `to` turns. A circle has no ends, so it is cut at two places.
+    pub fn arc(&self, from: f64, to: f64, tol: Tol) -> Result<Arc, Refusal> {
+        Arc::new(self.center, self.at(from), self.at(to), true, tol)
+    }
 }
 
 macro_rules! each {
@@ -306,6 +369,16 @@ impl Curve {
 
     pub fn reversed(&self) -> Curve {
         each!(self, c => Curve::from(c.reversed()))
+    }
+
+    /// The parameter and point nearest to `p`; `None` from the centre of an arc or circle, where every point is.
+    pub fn nearest(&self, p: Point2) -> Option<(f64, Point2)> {
+        each!(self, c => c.nearest(p))
+    }
+
+    /// The parameter of `p` if it lies on the curve within the tolerance.
+    pub fn point_on(&self, p: Point2, tol: Tol) -> Option<f64> {
+        self.nearest(p).filter(|(_, q)| q.distance(p) <= tol.mm()).map(|(t, _)| t)
     }
 }
 

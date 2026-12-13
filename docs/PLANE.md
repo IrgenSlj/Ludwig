@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 1.2.
+**Now:** step 1.3.
 
 ## What we build
 
@@ -91,10 +91,13 @@ Representation (decided at 1.1):
   Tests: closed-form values, ends returned exactly, bbox on all four quadrant crossings, wasm bits. Built as
   planned; settled on the way: `t` outside `[0, 1]` is clamped, an arc's inner points turn the start's radius (so
   they lie on its circle exactly to rounding), and a circle reverses to itself (it has no ends).
-- [ ] **1.2 `curve`, part two.** `nearest(p) → (t, point)` (a segment's foot clamped to its ends; an arc's radial
+- [x] **1.2 `curve`, part two.** `nearest(p) → (t, point)` (a segment's foot clamped to its ends; an arc's radial
   projection if inside the sweep, else the nearer end; the centre of a circle has no nearest point and says so, unlike
   the oracle's empty answer, O12), `split(t)` with the split point shared exactly by both pieces, `point_on(p, tol)`.
-  Property tests: `at(nearest(p).t)` is the nearest point, and split pieces join and keep their length.
+  Property tests: `at(nearest(p).t)` is the nearest point, and split pieces join and keep their length. Built as
+  planned; settled on the way: `nearest` answers `None` from the centre of an arc as well as a circle; in an arc's gap
+  a tie goes to the start; `split` refuses a piece no longer than the tolerance; a circle has no ends, so it opens
+  with `Circle::arc(from, to)` at two places instead of `split(t)`; `t` is never −0.
 - [ ] **1.3 `hit`.** Segment–segment, segment–arc and arc–arc, with circles. The result is a list of `Cross { at, t1,
   t2 }`, `Touch { at, t1, t2 }` and `Overlap { t1: [a, b], t2: [c, d] }`. Lines and circles are decided by K0, and the
   hits are kept by their parameters inside each sweep (inside within the tolerance, so an end that lands on the other

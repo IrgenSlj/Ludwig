@@ -13,7 +13,11 @@ fn sample() -> Vec<f64> {
     let (q, d, b) = (arc.at(0.3), arc.tangent(0.7), arc.bbox());
     let circle = Circle::new(c, 950.0, Tol::RESOLUTION).unwrap();
     let r = circle.at(0.123);
-    vec![arc.sweep(), arc.length(), q.x, q.y, d.x(), d.y(), b.min.x, b.max.y, r.x, r.y]
+    let far = Point2::new(3234.75, -1900.5);
+    let (t, n) = arc.nearest(far).unwrap();
+    let (u, _) = circle.nearest(far).unwrap();
+    let (_, half) = arc.split(0.41, Tol::RESOLUTION).unwrap();
+    vec![arc.sweep(), arc.length(), q.x, q.y, d.x(), d.y(), b.min.x, b.max.y, r.x, r.y, t, n.x, n.y, u, half.length()]
 }
 
 #[test]
@@ -26,7 +30,7 @@ fn transcendental_results_are_pinned() {
 }
 
 /// Recorded on aarch64-apple-darwin, Rust 1.95.0.
-const PINNED: [u64; 10] = [
+const PINNED: [u64; 15] = [
     0xc001504c6d400850, // sweep, clockwise 124°
     0x40a00ffee75ae7b5, // length
     0x40a09c23019aed4e, // point at 0.3, x
@@ -37,4 +41,9 @@ const PINNED: [u64; 10] = [
     0xc07907f338fb312b, // box max y (the start)
     0x409dea8f02bc29b2, // circle at 0.123 turns, x
     0xc02dfc5717734e40, // circle at 0.123 turns, y
+    0x3fd8fe9b6fb8a8ac, // arc's nearest to a far point, t
+    0x409ff48fa5ed56af, // arc's nearest, x
+    0xc092565ccca3ffc1, // arc's nearest, y
+    0x3fed34dcb272afc0, // circle's nearest, t
+    0x4092f427aa995918, // second piece of a split at 0.41, length
 ];
