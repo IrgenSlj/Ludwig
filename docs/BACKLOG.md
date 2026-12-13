@@ -14,14 +14,22 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
   prototype cannot drift from the tested logic. That drift is what made the
   double tap feel inconsistent.
 - **Stages S1–S8 run in order.** Each ends with:
-  - the gates green (`-D warnings` tests, clippy, fmt, wasm tests);
+  - the gates green: CI's four (fmt, clippy, `-D warnings` tests, `cargo deny`),
+    and locally the wasm tests, `node tools/pad-check.mjs` after a pad change,
+    `node tools/web-check.mjs` after a preview change and the OCCT tests after
+    an engine or kernel change (T10);
+  - commits of up to about 400 changed lines, tests and goldens aside; a bigger
+    step splits (T8);
   - a commit to main, pushed;
-  - for UI stages, a published prototype and screenshots checked against the
-    items in that stage.
+  - for UI stages, a published prototype. A test that drives the module pins
+    the behaviour; screenshots check only the look (T3).
 - **Every owner message is recorded before work on it starts:** verbatim in
   `lab/research/owner-notes/verbatim.md`, and each request in it as a row
   here, with a review stage. A message that arrives mid-turn is recorded
   first, then the work goes on.
+- **A question for the owner gets its line, in full, under "Waiting on the
+  owner" when it arises,** before the work goes on. Session notes do not
+  survive a compressed context (T9).
 - **Research comes first** for each new tool family: notes in `lab/research/`,
   decisions in `docs/DECISIONS.md`.
 - **Work stops for the owner** only on:
@@ -63,6 +71,10 @@ change to one.
 10. Should the drink move (a slow light on the liquid), and may a stroke draw through a lens (D10, D11)?
 11. A press near a resting group wakes it and draws nothing (DECISIONS, "Display settings"). Is that right on
     touch, where the hand rests near the rail (B20)?
+12. "No rule in the client" forbids tap timers in JavaScript, yet `apps/pad/keys.js` holds the hold, peek and
+    leave timers (350, 1000 and 400 ms) and `rest.js` the order in which keys rest and wake. Should they move into
+    the crate, or may the client keep timers that only show and hide keys, with their times from the display
+    settings? A ground rule either way (T2).
 
 ## Stages
 
@@ -113,7 +125,7 @@ in daily use goes first.
 | R7.2 | The rail at rest and the mark: keys rest and wake in order with the times as settings, the zoom key under layers, the bigger file key in angles and cladding, value keys only while their command runs, the wheel; the design canvas cleared; the provisional list of display settings both programs share | B16 B19 B20 C4 C5 L15 L16 L19 | done |
 | R7.3 | Pop-ups: one template; Layers with an opacity slider and one EDIT key per sheet; the sheet's settings in a pop-up and the paper's edit mode (edges, corners, move) | F12 F13 L18 | done |
 | R7.4 | Drawing: line opacity and flow as a value key, the value keys at the pointer on a two-finger click (first, asked 2026-12-12; done 1e76e20 but flow); then (asked 2026-12-12, after) the tool's keys under its key while it runs (B15), the hatch's outline with a fill and a stroke colour and a swap on X (H10), Shift and Alt on a drag decided (A9), the common design editors' shortcuts for the drawing values (A15); hatch by circle and by window, the round glasses and the cocktail glass, smaller instruments; the R1 remainder (the tool's keys under its group key, the eraser drawn as a thing, scaling instruments, measure as a dimension, match properties) | ~~C6 C7 B15 H10 A9 A15 H8 C2 D10 D11 D12 D7 D8 G4 H6~~ | done (flow waits for S6) |
-| Retro | A retrospective and a critique of the work since 2026-12-11 (S6.1–S6.3, R1–R7.4; R7 most) in a fresh session, before any new work (owner, 2026-12-13); its findings become rows here | Q3 | next |
+| Retro | A retrospective and a critique of the work since 2026-12-11 (S6.1–S6.3, R1–R7.4; R7 most) in a fresh session, before any new work (owner, 2026-12-13); its findings become rows here | Q3 | done (T1–T10) |
 | R7.5 | Shared modules: key bindings, text and fonts, plot, the `.mies` format; the rule that a program carries every module it uses | A14 O9 O4 O11 O10 K2 | planned |
 | R7.6 | Ludwig in 2D on the pad's UI, sharing x and y and the data with the pad | N5 | planned |
 | R7.7 | Clean codebase; the base marked complete | Q1 | planned |
@@ -345,7 +357,27 @@ traces from the S8 devices.
 |---|---|---|---|---|
 | Q1 | Clean the codebase of old and extra code and mark the base complete | Remove what nothing uses and what a later module replaced; one commit marks the base | R7 | planned |
 | Q2 | Discuss the kernel's modules and compartments, so the 2D and then the 3D commands are built right | A paper for the owner: the kernel stages, the 2D compartments the commands need, the order | R7 | after Q1 |
-| Q3 | Start the next session fresh with a retrospective and a critique, so the engineering improves | PLAN.md Status lists the measured inputs; findings go here or into "How the work runs"; a ground rule changes only with the owner | R7 | next |
+| Q3 | Start the next session fresh with a retrospective and a critique, so the engineering improves | PLAN.md Status lists the measured inputs; findings go here or into "How the work runs"; a ground rule changes only with the owner | R7 | done (T1–T10) |
+
+### T. Engineering (retrospective, 2026-12-13)
+
+Kept, as measured: the exact rules in Rust behind a thin client (259 tests in `ludwig-sketchbook`, goldens, a
+budget check that drives the module as the client does); one writer (the client only stores what `pad.book()`
+returns); steps pushed one by one (R7: 23 commits, median 346 changed lines, against 2,800–4,200 for each of
+S1–S5); undo as new edits; the own JSON reader and float parser (the module went from 639 to 435 KB raw).
+
+| Id | Finding | Change | Stage | State |
+|---|---|---|---|---|
+| T1 | The sketchbook's inner layers are a rule with no test, and have drifted: 9 imports run against the table in `docs/SKETCHBOOK.md` (`model` uses `dimension` and `hatch`; `pen` uses `model` and `paint`; `view` uses `model`; `paper` uses `ground`; `pad`, `tool` and `tool/framer` use `scene`), and 6 modules sit in no layer (`cache`, `json`, `keyed`, `sorted`, `table`, `wire`) | Give each module its layer; move the types that sit a layer too low, or correct the table where its order is wrong; then a test in the crate checks every `crate::` use against the table, as `crates/qualify/tests/layering.rs` does for crates | R7.7 | planned |
+| T2 | Rules in the client: `keys.js` holds the hold, peek and leave timers and `full.js` reuses the hold; `rest.js` decides which keys rest, in what order, and that a press near resting keys wakes them and draws nothing | The press that wakes keys and draws nothing moves into the pad session, since it decides input; the timers wait on the owner (question 12) | R7.7 | waiting |
+| T3 | Behaviour in the browser was checked by screenshots. The client's 3,259 lines of JavaScript have no test, and a scripted mouse drag cannot draw without the pen latch, so some behaviour (a stroke held to the glasses' rim) is pinned only by a Rust test | Replay scripted pen sessions (press, drag, latch, wake, rim) through the wasm bridge in Node, as `tools/pad-check.mjs` already drives it, and check the scene | R7.7 | planned |
+| T4 | The budget checks run nowhere in CI: `site.yml` builds both modules but never runs `node tools/pad-check.mjs` or `node tools/web-check.mjs`, so a module over budget can be published | Run both in `site.yml` after the builds, so a broken budget stops the publish; measure the timing limits on the runner first | R7.5, first | planned |
+| T5 | 5 KB of headroom (155.0 of 160 KB gzip). Five commits bought bytes back, two of them inside features (17fb29a, e46fcbf). S6.4 paints sheets with WebGL2 in the client, which adds JavaScript that no budget counts | Before S6.4: the budget check also counts the client's JavaScript (gzip); what does not fit loads on first use (a second module, such as the desk's instruments), chosen by measurement, not trimmed inside feature commits | before S6.4 | planned |
+| T6 | Files over the ~600-line rule: `crates/geometry/src/profile.rs` (791) and `docs/DECISIONS.md` (1,141, read whole by every agent) | Split `profile.rs` by concern; split DECISIONS by area (kernel, sketchbook and pad, application) behind an index | R7.7 | planned |
+| T7 | One public library function returns a `String` error, `ludwig_geometry::kernel::DisplayMesh::check`; every other library error is an enum | An error enum for it | R7.7 | planned |
+| T8 | Pace: 84 commits in three days, 66 on 2026-12-12; 13 commits changed 1,000 lines or more (S1–S5, K0, the JSON codec, the contracts), too large to review | Commits of up to about 400 lines ("How the work runs") | — | done |
+| T9 | Owner questions lost: 11 wait, and five of six parked in session notes were lost when the context was compressed | Each question gets its line under "Waiting on the owner" when it arises ("How the work runs") | — | done |
+| T10 | The gates named neither `cargo deny` nor the budget checks, and no workflow ran the tests until 044a20f | The gates named in full ("How the work runs"); CI runs fmt, clippy, the tests and `cargo deny` | — | done (044a20f) |
 
 ### P. Hosting, the file key and the agent
 | Id | Request | How | Stage | State |
