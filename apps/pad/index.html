@@ -105,6 +105,7 @@ body.full #rail>.key.mark{pointer-events:auto}
 .wheel .drum{position:absolute;inset:0;overflow:hidden;-webkit-mask:linear-gradient(#0000,#000 22%,#000 78%,#0000);mask:linear-gradient(#0000,#000 22%,#000 78%,#0000)}
 .wheel .drum::after{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:#C4401F}
 .wheel .out{position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:8px;padding:4px 11px;white-space:nowrap;font-size:12px;background:var(--grain) 0 0/96px,#FDFCF8F0;border:1px solid var(--rule);border-radius:999px;pointer-events:none}
+.wheel .out.stacked{flex-direction:column;gap:3px}
 .wheel .out b{font:600 12px/1 ui-rounded,system-ui,sans-serif}
 .wheel .wedge{position:absolute;left:0;top:50%;overflow:visible;pointer-events:none;transform:translateY(var(--turn,0))}
 .wheel .sample{flex:none;display:block}

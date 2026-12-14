@@ -12,7 +12,9 @@ The [stroke stabilization range](docs/SKETCHBOOK.md#stroke-stabilization) keeps 
 raw, medium-specific and adjustable assisted ink.
 Pad's view pass adds the wider touch band, paper-only opacity, the rounded-square keys, direct zoom/pan, and
 raster Plot view. Selected keys use one inner outline, and Zoom to selection uses a framed object icon.
-Touch taps release the hover face. Paper hit tests use the painted cut or torn edge.
+Touch taps release the hover face. Paper hit tests use the painted cut or torn edge. Visible ink
+keeps its stored opacity through translucent overlays. The size wheel shows the full nominal
+stroke width at the top stop.
 Live sharing has its own button and a floating stop control.
 The [next document work](docs/SKETCHBOOK.md#layers-references-and-recent-projects) covers routing a stroke across
 visible sheets, placed images and PDF pages, freezing Screen into an attachment, and recent projects.

@@ -281,6 +281,10 @@ marks on sheets below a trace or translucent paper. An opaque paper conceals low
 outline. Trace stock has its own veil even at 100%. Hiding a sheet hides its ground and ink, and the
 session keeps drawing off it.
 
+The ink opacity control sets the alpha of strokes, outline strokes, text and solid fills. The
+medium controls nib behavior and its default color. A patterned hatch lays down its actual lines
+and dots at the same opacity. Saved marks use their existing opacity field.
+
 **File → Plot view** sends the visible viewport composition to the browser's print dialog. It
 uses the same painter for paper texture, trace veil, ink, the displayed Screen frame and visible
 layers. Settings includes desk instruments by default. Move and rotate controls, live guides and
@@ -292,7 +296,9 @@ dialog controls physical scale, margins and colour management. W3 covers true-sc
 The zoom key takes a vertical drag for continuous zoom or a horizontal drag for pan. It keeps the
 dominant axis chosen at the start of the drag. Double tap fits the selected drawing or returns to
 the sheet's home framing. The zoom key menu has separate **Zoom to selection** and **Home framing**
-commands. The size and ink opacity controls keep their existing hold-and-turn wheel.
+commands. The size wheel fits the whole size ladder with a single scale for its wedge. The
+floating sample shows the actual nominal stroke width at every stop, including 16×, and follows
+the dash and ink opacity. The wheel's gestures and stops are shared across the browser hosts.
 
 ## Layers, references and recent projects
 

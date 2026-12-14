@@ -1,8 +1,8 @@
 // The size wheel: a line beside the rail, turned like a thumb wheel, for a size the pad keeps as a number (a nib's, a
 // note's, the eraser circle's). It turns through the stops the pad lists (`chrome.wheel`), and each stop it rests on is
 // a style command. Drag along it, turn the scroll wheel over it or over its key, or use the arrow keys; a double tap
-// brings the default size back. It shows no roller, only the line as a wedge under a red hairline, each stop as wide as
-// it draws, so turning it shows the line grow or thin; the readout is a sample of the line at its width, dash and
+// brings the default size back. It shows no roller, only the line as a wedge under a red hairline, each stop scaled by the same factor
+// to fit the drum, so turning it shows the line grow or thin; the readout samples the actual width, dash and
 // colour (a spot for letters, a ring for the eraser's circle) and what the size draws on the paper. Nothing here
 // decides a size: the stops, their widths, the pattern, the default and the readout come from the pad.
 
@@ -39,17 +39,15 @@ function nearest(stops, v) {
   return stops[i] / v < v / stops[i - 1] ? i : i - 1;
 }
 
-/** A short line at width `px` (held to the spot's size), in pattern `line` (line widths), in colour `ink`. */
-function sample(px, line, ink) {
-  const w = Math.max(Math.min(px, SPOT_PX), 1);
+/** A stroke at its actual width in CSS pixels. A long dash cannot limit the thickness. */
+function sample(w, line, ink, opacity) {
   const period = line.reduce((a, b) => a + b, 0) * w;
-  const long = Math.min(Math.max(period * 2, SAMPLE_PX[0]), SAMPLE_PX[1]);
+  const long = Math.max(w + 12, Math.min(Math.max(period * 2, SAMPLE_PX[0]), SAMPLE_PX[1]));
   const dash = line.length ? ` stroke-dasharray="${line.map((x) => (x * w).toFixed(2)).join(' ')}"` : '';
-  const y = (w / 2 + 1).toFixed(2);
-  const ends = `x1="${(w / 2).toFixed(2)}" y1="${y}" x2="${(long - w / 2).toFixed(2)}" y2="${y}"`;
-  const pen = `stroke="${ink}" stroke-width="${w.toFixed(2)}" stroke-linecap="round"${dash}`;
-  const box = `width="${long}" height="${(w + 2).toFixed(2)}"`;
-  return `<svg class="sample" ${box} aria-hidden="true"><line ${ends} ${pen}/></svg>`;
+  const y = w / 2 + 1;
+  const ends = `x1="${w / 2}" y1="${y}" x2="${long - w / 2}" y2="${y}"`;
+  const pen = `stroke="${ink}" stroke-opacity="${opacity}" stroke-width="${w}" stroke-linecap="round"${dash}`;
+  return `<svg class="sample" width="${long}" height="${w + 2}" aria-hidden="true"><line ${ends} ${pen}/></svg>`;
 }
 
 /** A spot as wide as the size draws: letters' height, or the eraser's circle as a ring. */
@@ -95,23 +93,49 @@ export class Wheel {
     this.el.setAttribute('aria-valuetext', text);
     if (!this.walk) this.drum.style.setProperty('--turn', `${-i * STEP_PX}px`);
     this.drawWedge(s);
-    const line = s.wheel.line;
-    const sig = `${this.c}|${v}|${text}|${s.ink}|${line}`;
-    if (this.out.dataset.shows === sig) return;
-    this.out.dataset.shows = sig;
-    this.out.innerHTML = `${line ? sample(s.wheel.px, line, s.ink) : spot(s.wheel.px, this.c, s.ink)}<b>${text}</b>`;
+    const { line, px } = s.wheel;
+    const opacity = s.style.pen.opacity ?? 1;
+    const ink = s.ink_shown || s.ink;
+    const sig = `${this.c}|${v}|${px}|${text}|${ink}|${opacity}|${line}`;
+    if (this.out.dataset.shows !== sig) {
+      this.out.dataset.shows = sig;
+      this.out.innerHTML = `${line ? sample(px, line, ink, opacity) : spot(px, this.c, ink)}<b>${text}</b>`;
+    }
+    this.placePreview();
   }
 
-  /** The line along the drum: each stop as wide as it draws, the widest held inside the drum. */
+  /** Fits the readout in the viewport without resizing its stroke sample. */
+  placePreview() {
+    if (!this.el.isConnected) return;
+    const wheel = this.el.getBoundingClientRect();
+    const [sample, label] = this.out.children;
+    const inset = 8;
+    this.out.classList.toggle('stacked', sample.getBoundingClientRect().width + label.offsetWidth + 32 > innerWidth - 2 * inset);
+    const maxLeft = innerWidth - inset - this.out.offsetWidth;
+    const x = Math.max(inset, Math.min(wheel.right + 9, maxLeft));
+    const half = this.out.offsetHeight / 2;
+    const centre = wheel.top + wheel.height / 2;
+    let preferred = centre;
+    if (x < wheel.right) {
+      preferred = centre + half + inset < innerHeight - inset - half ? centre + half + inset : centre - half - inset;
+    }
+    const y = Math.max(inset + half, Math.min(preferred, innerHeight - inset - half));
+    this.out.style.left = `${x - wheel.left}px`;
+    this.out.style.top = `${y - wheel.top}px`;
+  }
+
+  /** The drum fits the full ladder by one factor, so its widths never hit a fixed plateau. */
   drawWedge(s) {
     const { widths } = s.wheel;
-    const sig = `${widths}|${s.ink}`;
+    const across = document.querySelector('#values .key')?.offsetWidth || 36;
+    const most = Math.max(1, across - 2 * WEDGE_MARGIN);
+    const ink = s.ink_shown || s.ink;
+    const opacity = s.style.pen.opacity ?? 1;
+    const sig = `${widths}|${ink}|${opacity}|${most}`;
     if (this.wedge.dataset.shows === sig) return;
     this.wedge.dataset.shows = sig;
-    // The drum is as wide as a value key; it may not be laid out yet as the column opens.
-    const across = document.querySelector('#values .key')?.offsetWidth || 36;
-    const most = across - 2 * WEDGE_MARGIN;
-    const half = widths.map((w) => Math.max(Math.min(w, most), 0.75) / 2);
+    const ratio = Math.min(1, most / Math.max(...widths));
+    const half = widths.map((w) => w * ratio / 2);
     const c = most / 2;
     // Stop j sits STEP_PX * j below the hairline before the turn; the drum's turn lifts the one it rests on to it.
     const left = half.map((r, j) => `${(c - r).toFixed(2)},${j * STEP_PX}`);
@@ -121,7 +145,7 @@ export class Wheel {
     this.wedge.setAttribute('width', String(most));
     this.wedge.style.left = `calc(50% - ${most / 2}px)`;
     this.wedge.setAttribute('height', String(tall));
-    this.wedge.innerHTML = `<polygon points="${[...left, ...right].join(' ')}" fill="${s.ink}"/>`;
+    this.wedge.innerHTML = `<polygon points="${[...left, ...right].join(' ')}" fill="${ink}" fill-opacity="${opacity}"/>`;
   }
 
   value() {
@@ -154,7 +178,9 @@ export class Wheel {
     if (!w) return;
     const dy = w.y - y;
     w.moved ||= Math.abs(dy) >= STEP_PX / 2;
-    this.drum.style.setProperty('--turn', `${-w.from * STEP_PX - dy}px`);
+    const minTurn = -(this.s.wheel.stops.length - 1) * STEP_PX;
+    const turn = Math.max(minTurn, Math.min(0, -w.from * STEP_PX - dy));
+    this.drum.style.setProperty('--turn', `${turn}px`);
     this.turn(Math.round(dy / STEP_PX), w.from);
   }
 

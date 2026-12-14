@@ -97,6 +97,7 @@ export class Column {
     if (left + this.el.offsetWidth > innerWidth - 8) left = Math.max(8, k.left - 14 - this.el.offsetWidth);
     this.el.style.left = `${left}px`;
     this.el.style.top = `${Math.max(top, 8)}px`;
+    this.wheel?.placePreview();
   }
 
   close() {

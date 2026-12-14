@@ -10,8 +10,6 @@ pub struct Media {
     pub spec: Spec,
     /// The ink when the pen is given no colour.
     pub ink: Colour,
-    /// Opacity of a mark, 0–255. Translucent media overlap darker, as on paper.
-    pub alpha: u8,
 }
 
 /// How a medium turns input into width. Widths are screen pixels at size [`crate::pen::Size::MEDIUM`].
@@ -58,30 +56,26 @@ const STEADY: Spec = Spec { tilt_widens: false, ..PENCIL };
 
 /// In the order of [`Medium::ALL`].
 const TABLE: [Media; 5] = [
-    Media { medium: Medium::Pencil, spec: PENCIL, ink: Colour(0x4f_5358), alpha: 0xe6 },
+    Media { medium: Medium::Pencil, spec: PENCIL, ink: Colour(0x4f_5358) },
     Media {
         medium: Medium::Pen,
         spec: Spec { width: 1.6, smooth_ms: 13.6, lo: 0.6, span: 0.6, ..STEADY },
         ink: Colour(0x2b_4c8c),
-        alpha: 0xff,
     },
     Media {
         medium: Medium::TechnicalPen,
         spec: Spec { width: 1.5, smooth_ms: 16.7, lo: 0.85, span: 0.3, ..STEADY },
         ink: Colour(0x18_191d),
-        alpha: 0xff,
     },
     Media {
         medium: Medium::Brush,
         spec: Spec { width: 11.0, smooth_ms: 25.0, lo: 0.05, span: 1.15, power: 1.6, speed_thins: true, ..STEADY },
         ink: Colour(0x18_191d),
-        alpha: 0xf2,
     },
     Media {
         medium: Medium::Marker,
         spec: Spec { width: 20.0, smooth_ms: 16.7, lo: 0.92, span: 0.08, ..STEADY },
         ink: Colour(0x66_696f),
-        alpha: 0x59,
     },
 ];
 
@@ -98,10 +92,9 @@ mod tests {
     }
 
     #[test]
-    fn every_medium_draws_a_visible_line() {
+    fn every_medium_has_a_positive_nib_width() {
         for m in Medium::ALL {
             let r = of(m);
-            assert!(r.alpha >= 0x40, "{m:?}");
             assert!(r.spec.width > 0.0 && r.spec.factor(0.0) > 0.0 && r.spec.factor(1.0) >= r.spec.factor(0.0));
         }
     }

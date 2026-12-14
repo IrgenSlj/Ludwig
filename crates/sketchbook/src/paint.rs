@@ -45,15 +45,10 @@ pub fn sticky(s: Sticky) -> Colour {
 /// What a selection is outlined in.
 pub const SELECT: Rgba = Rgba(0x3266_c4ff);
 
-/// What a pen draws in: its colour if it has one, else its medium's; the medium's opacity at the pen's.
+/// The pen colour and its stored opacity. The medium supplies the colour when omitted.
 pub fn colour(pen: Pen) -> Rgba {
     let m = media::of(pen.medium);
-    Rgba((pen.colour.unwrap_or(m.ink).0 & 0xff_ffff) << 8 | u32::from(pen.opacity.of(m.alpha)))
-}
-
-/// The tint under a hatch, so a fill reads as a region before its lines do.
-fn tint(c: Rgba) -> Rgba {
-    Rgba((c.0 & 0xffff_ff00) | 0x14)
+    Rgba((pen.colour.unwrap_or(m.ink).0 & 0xff_ffff) << 8 | u32::from(pen.opacity.alpha()))
 }
 
 /// Screen px a hatch line is wide at the zoom the fill was drawn at, at size medium.
@@ -176,7 +171,7 @@ pub fn dimension(d: &Dimension, pen: Pen, place: &Place) -> Vec<Part> {
     ];
     if !d.text.is_empty() {
         let dimension::Slot { frame, corners } = dimension::slot(&d);
-        out.push(Part { geom: Geom::Text { frame, corners, text: d.text }, colour: Rgba(c.0 | 0xff) });
+        out.push(Part { geom: Geom::Text { frame, corners, text: d.text }, colour: c });
     }
     out
 }
@@ -189,22 +184,25 @@ pub fn note(n: &Note, pen: Pen, place: &Place) -> Vec<Part> {
         let lift = Vec2::new(0.12 * n.em, -0.18 * n.em);
         let shadow = n.corners().map(|p| place.apply(p + lift)).to_vec();
         out.push(Part { geom: Geom::Rings(vec![shadow]), colour: Rgba(0x1e20_2618) });
-        out.push(Part { geom: Geom::Rings(vec![corners.to_vec()]), colour: Rgba(sticky(s).0 << 8 | 0xf4) });
+        out.push(Part {
+            geom: Geom::Rings(vec![corners.to_vec()]),
+            colour: Rgba(sticky(s).0 << 8 | u32::from(pen.opacity.alpha())),
+        });
     }
     let at = n.text_at();
     let frame = [at, Point2::new(at.x + n.em, at.y), Point2::new(at.x, at.y - n.em)].map(|p| place.apply(p));
-    out.push(Part { geom: Geom::Text { frame, corners, text: n.text.clone() }, colour: Rgba(colour(pen).0 | 0xff) });
+    out.push(Part { geom: Geom::Text { frame, corners, text: n.text.clone() }, colour: colour(pen) });
     out
 }
 
-/// What a fill draws: its region tinted, then its hatch; a solid fill is one translucent region.
+/// The authored region or its hatch marks, with the pen opacity and optional boundary.
 pub fn hatch(f: &Hatch, pen: Pen, place: &dyn Fn(Point2) -> Point2, k: f64) -> Vec<Part> {
     let c = colour(pen);
     let size: Size = pen.size;
     let rings: Vec<Vec<Point2>> = hatch::rings(f).map(|r| r.iter().map(|p| place(*p)).collect()).collect();
     let mut out = boundary(&rings, pen, f.scale * k);
     if f.pattern == hatch::Pattern::Solid {
-        out.insert(0, Part { geom: Geom::Rings(rings), colour: Rgba((c.0 & 0xffff_ff00) | 0x8c) });
+        out.insert(0, Part { geom: Geom::Rings(rings), colour: c });
         return out;
     }
     let width = HATCH_PX * size.factor() * f.scale * k;
@@ -215,7 +213,7 @@ pub fn hatch(f: &Hatch, pen: Pen, place: &dyn Fn(Point2) -> Point2, k: f64) -> V
             Mark::Dot(p) => dots.push(place(p)),
         }
     }
-    let mut fill = vec![Part { geom: Geom::Rings(rings), colour: tint(c) }];
+    let mut fill = Vec::new();
     if !segs.is_empty() {
         fill.push(Part { geom: Geom::Lines { segs, width }, colour: c });
     }
@@ -246,18 +244,36 @@ mod tests {
     use crate::pen::Medium;
 
     #[test]
-    fn a_solid_hatch_is_lighter_than_its_ink() {
+    fn stored_opacity_sets_alpha_for_every_medium_and_colour() {
+        use crate::pen::Opacity;
+
         for medium in Medium::ALL {
-            let ink = colour(Pen { medium, ..Pen::default() });
-            assert!(tint(ink).0 & 0xff < ink.0 & 0xff, "{medium:?}");
+            let pen = Pen { medium, colour: Some(Colour(0xa8_4a2c)), ..Pen::default() };
+            assert_eq!(colour(pen), Rgba(0xa84a_2cff));
+            assert_eq!(colour(Pen { opacity: Opacity::new(0.4).unwrap(), ..pen }), Rgba(0xa84a_2c66));
         }
     }
 
     #[test]
-    fn a_colour_keeps_the_medium_opacity() {
-        let pen = Pen { medium: Medium::Marker, colour: Some(Colour(0xa8_4a2c)), ..Pen::default() };
-        assert_eq!(colour(pen), Rgba(0xa84a_2c59));
-        assert_eq!(colour(Pen { colour: None, ..pen }), Rgba(0x6669_6f59), "the marker's own grey");
+    fn a_solid_hatch_uses_the_stored_opacity_and_a_pattern_has_no_tint() {
+        use crate::pen::Opacity;
+
+        let mut h = Hatch {
+            boundary: vec![Point2::ORIGIN, Point2::new(10.0, 0.0), Point2::new(10.0, 10.0), Point2::new(0.0, 10.0)],
+            holes: vec![],
+            pattern: hatch::Pattern::Solid,
+            scale: 1.0,
+        };
+        let pen = Pen { outline: Outline::None, ..Pen::default() };
+        let opaque = hatch(&h, pen, &|p| p, 1.0);
+        assert!(matches!(opaque.as_slice(), [Part { geom: Geom::Rings(_), .. }]));
+        assert_eq!(opaque[0].colour.0 & 255, 255);
+        let faded = hatch(&h, Pen { opacity: Opacity::new(0.4).unwrap(), ..pen }, &|p| p, 1.0);
+        assert_eq!(faded[0].colour.0 & 255, 102);
+
+        h.pattern = hatch::Pattern::Lines45;
+        let patterned = hatch(&h, pen, &|p| p, 1.0);
+        assert!(matches!(patterned.as_slice(), [Part { geom: Geom::Lines { .. }, .. }]));
     }
 
     #[test]

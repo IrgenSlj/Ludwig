@@ -19,7 +19,7 @@ pub enum Medium {
     TechnicalPen,
     /// Pressure and speed set width, sharp taper. Emphasis.
     Brush,
-    /// Broad and translucent. Zones.
+    /// Broad and steady. Zones.
     Marker,
 }
 
@@ -168,8 +168,7 @@ impl FromJson for Size {
     }
 }
 
-/// How see-through a mark is, in percent of its medium's own opacity: 10 to 100 (C6). Strokes overlap darker, as
-/// translucent ink does; one stroke covers its paper once.
+/// A mark's opacity, 10 to 100 percent. A translucent mark covers its paper once.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Opacity(u8);
 
@@ -192,9 +191,9 @@ impl Opacity {
         f64::from(self.0) / 100.0
     }
 
-    /// A medium's alpha (0–255) at this opacity.
-    pub fn of(self, alpha: u8) -> u8 {
-        ((u32::from(alpha) * u32::from(self.0) + 50) / 100) as u8
+    /// The mark's alpha channel.
+    pub fn alpha(self) -> u8 {
+        ((255 * u32::from(self.0) + 50) / 100) as u8
     }
 }
 
@@ -437,7 +436,7 @@ mod tests {
         assert_eq!(Opacity::new(0.6), Some(Opacity(60)));
         assert_eq!(Opacity::new(0.096), Some(Opacity(10)), "to the nearest percent");
         assert_eq!((Opacity::new(0.09), Opacity::new(1.01), Opacity::new(f64::NAN)), (None, None, None));
-        assert_eq!((Opacity(40).of(0xff), Opacity(40).of(0xe6), Opacity::FULL.of(0x59)), (102, 92, 0x59));
+        assert_eq!((Opacity(40).alpha(), Opacity::FULL.alpha()), (102, 255));
         let pen = Pen { opacity: Opacity(40), ..Pen::default() };
         let text = json::to_string(&pen);
         assert!(text.ends_with(r#","opacity":0.4}"#), "{text}");
