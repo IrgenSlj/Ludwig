@@ -39,6 +39,10 @@ const ALLOWED: &[(&str, &[&str])] = &[
         ],
     ),
     ("mcp", &["ludwig-engine"]),
+    // The model stream: no workspace crate.
+    ("llm", &[]),
+    // The agent loop over a drawing: the stream, and the 2D session it drives through the drafting rows.
+    ("agent", &["ludwig-drafting", "ludwig-llm", "ludwig-sketchbook"]),
 ];
 
 #[test]

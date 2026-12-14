@@ -223,6 +223,16 @@ impl Pad {
         &self.book
     }
 
+    /// Moves with each change to the book; a proposal names the one it was made on.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// The tools on offer, the host's included.
+    pub fn catalogue(&self) -> &Catalogue {
+        &self.catalogue
+    }
+
     pub fn viewport(&self) -> &Viewport {
         &self.view
     }

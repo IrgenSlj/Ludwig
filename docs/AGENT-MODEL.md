@@ -63,7 +63,7 @@ The kernel and the loop develop in parallel through eight wiring points. The ker
 - **Rows:** a row with a call is a tool. Each ships with one example argument object, and a test proposes every example on a fixture book.
 - **References:** the reference kinds are a table the reader matches on and the capabilities answer prints.
 - **Checks:** tagged kinds (`length` first, the untagged form still read as it); new kinds arrive with the steps that can measure them.
-- **Proposals:** one document port (revision, inspect, propose, commit) with an adapter per kernel and one conformance test for both.
+- **Proposals:** one document port (revision, inspect, propose, commit) with an adapter per kernel and one conformance test for both. `ludwig-agent` holds the port and the pad adapter; `ludwig-llm` holds the model stream.
 - **Refusals:** a stable code per case (stale, superseded, failed check, unknown row, bad arguments with their path, refused geometry) beside the message.
 - **Reads:** the reader lives in the sketchbook, not the CLI; sheet rows carry units and scale, item rows bounds and length.
 - **Canvas:** the pad draws a kept proposal as an overlay, the same for a typed one and an agent's.

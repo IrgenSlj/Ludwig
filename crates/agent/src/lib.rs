@@ -1,0 +1,13 @@
+//! The agent over a drawing (BACKLOG U11, docs/AGENT-MODEL.md "The native loop").
+//!
+//! A model draws through the rows the hand uses: it lists them, proposes a row's call dry with checks, and commits
+//! the proposal it names on the revision it was made on. The crate does no I/O; a host moves the model's bytes and
+//! asks the person. It never enters a wasm module.
+//!
+//! - [`port`]: the document as the agent sees it. The loop and its tools see only this.
+//! - [`pad`]: the port over a 2D pad session, whatever rows its catalogue was made with.
+
+#![forbid(unsafe_code)]
+
+pub mod pad;
+pub mod port;
