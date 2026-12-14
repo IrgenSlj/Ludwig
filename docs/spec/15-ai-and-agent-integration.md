@@ -1,5 +1,7 @@
 # 15 — AI and agent integration
 
+See [the 2D-first model, drawing and agent plan](../AGENT-MODEL.md) for current delivery order, host capabilities and tests.
+
 Ludwig is AI-native: an assistant is a first-class client, but never a privileged
 one. It sees the same document, the same schema and the same commands a person
 does, and its every change passes the same validation, preview and undo path. This
@@ -39,7 +41,7 @@ The agent's tools are generated, not hand-written, from the operator registry
 
 ```rust
 pub struct ToolSpec {
-    pub name: String,                 // "mesh.extrude_region"
+    pub name: String,                 // "move"
     pub description: String,
     pub parameters: JsonSchema,       // derived from PropertyDef[]
     pub requires_approval: bool,
@@ -56,8 +58,8 @@ Rules:
   model is not tempted by unavailable actions.
 - Destructive or wide-scope tools are marked `requires_approval`.
 - `headless_safe` excludes anything needing an interactive viewport gesture.
-- The tool list is stable per document schema version; add tools by adding
-  operators, not by editing a prompt.
+- Version the operation schemas independently of the document format. Discover available handlers
+  by host, inspect context and actor grant.
 
 ## 3. Inspection and measurement surface
 
@@ -73,7 +75,7 @@ pub struct InspectReport {
     pub active: Option<EntitySummary>,
     pub schema: SchemaSummary,        // available types and operators
 }
-pub struct MeasureReport { pub volume: f64, pub area: f64, pub bbox: Bounds, /* ... */ }
+pub struct MeasureReport { pub revision: u64, pub values: Vec<Measurement>, /* ... */ }
 ```
 
 Rules:
@@ -81,8 +83,8 @@ Rules:
 - Reports are size-bounded and paginated (large scenes summarise, then drill in by
   ID).
 - Reports carry the revision so the agent can detect staleness.
-- Measurement is the exact measurement of a revision, not of the preview mesh
-  ([04](04-exact-solids-and-booleans.md) §7).
+- A measurement carries its method, units and revision. A mesh estimate and an analytical
+  result have different quality and acceptance rules ([04](04-exact-solids-and-booleans.md) §7).
 
 ## 4. The plan
 
@@ -118,7 +120,7 @@ Rules:
 ## 5. Propose, approve, commit
 
 ```text
-inspect → plan → propose(plan) → [user or policy approves] → apply(plan)
+inspect → plan → propose(plan) → [user or policy approves proposal] → apply(proposal_id, base)
 ```
 
 Rules:
@@ -128,8 +130,8 @@ Rules:
   commands that would run ([07](07-document-commands-undo.md) §4).
 - Approval is explicit for `requires_approval` steps; low-risk steps may be
   auto-approved by user policy (recorded in provenance).
-- `apply` revalidates the base revision; a stale proposal is rejected and must be
-  re-planned.
+- `apply` validates the exact proposal ID, base revision, actor grant and required checks. A stale
+  proposal returns a conflict to resolve against fresh inspection.
 - The proposal's diff is the review surface: the user sees measured before/after,
   not just prose.
 - A failed step leaves the document untouched and returns the typed error for

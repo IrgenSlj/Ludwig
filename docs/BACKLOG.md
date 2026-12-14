@@ -401,3 +401,20 @@ S1–S5); undo as new edits; the own JSON reader and float parser (the module we
 | P5 | A round key top left with the cross mark and no name is the file key: save, import, export; Settings (gear) inside it opens the settings; the book key at the foot goes | The file key heads the rail with the mark's red angles (from `tools/icons/mark.py`); its panel saves, opens, copies, pastes and exports an image, and its Settings row opens the settings (the pen latch, the screen size). The book key is gone. Import joins with W2 | R3 | done |
 | P6 | MCP and agent integration of high quality for the pad, so the model and the user draw at the same time; Ludwig after | The agent is a second writer through the same command table; items already merge by version (research first) | R3 | planned |
 | P7 | Rewrite the main README | What Ludwig is, how to try it, where it stands, how to build it (65862bf) | R3 | done |
+
+### U. Model, drawing and agent
+
+The [2D-first plan](AGENT-MODEL.md) describes the contracts and acceptance tests. The existing command sequence in [PLANE](PLANE.md) remains the implementation order. Work from the review enters the crate or host that can reproduce it.
+
+| ID | Work | Order |
+| --- | --- | --- |
+| U1 | Bind approval to the actual proposal and require requested checks. Exercise same-revision supersession and stale commit across WASM. | Built with PLANE 3.3c |
+| U2 | Protect Pad recovery and surface browser save failures. Validate historical books and physical print. Use atomic storage when simultaneous writers become a supported workflow. Keep standalone release after shared Ludwig 2D. | Restore, quota/retry and sequential stale-tab behavior verified in both browser modules. Atomic writes and print remain queued |
+| U3 | Fix tangent residual, bounded plane intersection and large-origin profile cancellation. Add reproducible fixtures including disjoint section outers and nested loops. | 2D circle regression fixed. Remaining cases before affected operations qualify |
+| U4 | Add durable revision and ID migration, allocation independent of undo, stable occurrences under array edits, full history boundary regression and exclusive native save with an intervening-edit check. | Before linked drawings or shared writers use each host |
+| U5 | Invalidate GPU geometry by content generation, separate shape validity from measurement quality, surface backend-specific capabilities, add reopen on the public preview and exercise each in a browser. | Before using Preview 0 as a comparison host |
+| U6 | Durable subentity lineage, deliberate profile handoff, associative sheets, driving vs measured dimensions, vector SVG/PDF with a physical-scale test and curve-aware hatch error. Pilot numeric input, close snaps and real pen/touch recovery. | Shared 2D, followed by derived 3D sections |
+| U7 | Phase-specific typed assertions and lineage for concept refinement, anchored markup and native scripted host. Compare live provider and MCP workflows against resulting state with scoped access and budgets. | After shared 2D and basic 3D |
+| U8 | Public conformance packets, pinned oracle CI, independent STEP analysis and reopen, clean second build and timing/memory profiles. Cover native and WASM smoke tests before merge. Budget hosted/packaged graphs and page transfer, improve resolved layering checks, run a differential JSON compatibility corpus, measure dense snap and avoid duplicate geometry builds when justified. | Incrementally at each host and operation gate |
+| U9 | Revision-linked vector issue, exact and qualified quantities and external IDs with map conversion. Verify a modest IFC/BCF exchange and run a human handoff pilot before expanding integrations. | After the first qualified 3D workflow |
+| U10 | Ground inspection in saved sheet frames, stable IDs and the current command catalogue. Extend the read contract to live revision-bound context when the host needs it. | Saved-book CLI and loopback inspection built. Live reads follow their first model workflow |

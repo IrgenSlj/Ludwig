@@ -4,6 +4,7 @@ import { instantiate, Pad, FX } from './wasm.js';
 import { attach } from './input.js';
 import { Painter } from './paint.js';
 import { Chrome } from './chrome.js';
+import { BookAutosave } from './autosave.js';
 
 // Ludwig's 2D drafting tools come in a second module, on a page of their own (`?tools=drafting`) that keeps its own
 // book and settings, so the pad's stay as they were.
@@ -33,10 +34,24 @@ async function main() {
   let scheduled = false;
   let ticking = false;
   let saveTimer = 0;
+  const autosave = new BookAutosave({
+    read: () => localStorage.getItem(STORE),
+    write: (book) => localStorage.setItem(STORE, book),
+    snapshot: () => pad.book(),
+    report: (message, recovery) => chrome.file.autosaveStatus(message, recovery),
+  });
+  const store = () => {
+    clearTimeout(saveTimer);
+    autosave.flush();
+  };
 
   let keys = []; // the table's keys, as the pad last sent them
   const fx = (bits) => {
-    pending |= bits;
+    if (bits & FX.BOOK && autosave.change()) {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(store, 400);
+    }
+    pending |= bits & ~FX.BOOK;
     if (!scheduled && pending) {
       scheduled = true;
       requestAnimationFrame(flush);
@@ -54,23 +69,6 @@ async function main() {
     }
   };
 
-  // The book is kept in the browser between visits: shortly after each change, and when the page hides.
-  let unsaved = false;
-  const store = () => {
-    clearTimeout(saveTimer);
-    if (!unsaved) return;
-    unsaved = false;
-    try {
-      localStorage.setItem(STORE, pad.book());
-    } catch {
-      // Storage full or blocked: the file save still works.
-    }
-  };
-  const save = () => {
-    unsaved = true;
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(store, 400);
-  };
   window.addEventListener('pagehide', store);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && store());
 
@@ -96,7 +94,6 @@ async function main() {
     scheduled = false;
     if (bits & FX.SCENE) {
       painter.apply(pad.scene());
-      save();
     }
     if (bits & FX.VIEW) {
       const m = pad.view();
@@ -127,11 +124,18 @@ async function main() {
   new ResizeObserver(resize).observe(canvas);
   resize();
 
-  const saved = stored(STORE);
-  if (saved) send({ do: 'load', book: saved });
+  // Loading the browser copy and applying startup preferences do not schedule a write back.
+  autosave.restore((book) => {
+    try {
+      fx(pad.command({ do: 'load', book }) & ~FX.BOOK);
+      return true;
+    } catch {
+      return false;
+    }
+  });
   if (kept) {
     try {
-      fx(pad.command({ do: 'prefs', prefs: JSON.parse(kept) }));
+      fx(pad.command({ do: 'prefs', prefs: JSON.parse(kept) }) & ~FX.BOOK);
     } catch {
       kept = ''; // from an older pad: the defaults stand, and the next change writes them anew
     }

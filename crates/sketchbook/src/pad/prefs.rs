@@ -169,7 +169,7 @@ impl Pad {
             }
             let stamp = self.stamp();
             if crate::edit::commit(&mut self.book, &mut self.history, edits, stamp).is_ok() {
-                self.revision += 1;
+                self.book_changed();
                 self.history = Default::default();
                 self.scene.sync(&self.book, &mut self.cache);
             }

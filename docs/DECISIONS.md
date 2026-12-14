@@ -78,3 +78,17 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 ## Superseded
 
 None yet.
+
+## The shared 2D session proves the command contract
+
+2026-12-14. Ludwig and Pad continue on one 2D development path. Build basic 3D for Ludwig after shared 2D. Then start the
+native harness with the callable operations in the current host and a
+scripted adapter. A live provider and an external MCP adapter follow the same
+document transactions. The implementation and evidence gates are in
+[the model, drawing and agent plan](AGENT-MODEL.md).
+
+A dry proposal returns its base revision and its own ID. Commit validates both
+and requires every supplied measurement check to pass. Two dry calls at the
+same revision produce distinct proposals. The bidirectional drawing contract
+is scheduled to start with a planar model and two views of one driving
+parameter.

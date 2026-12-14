@@ -21,6 +21,11 @@ export class FileMenu extends Panel {
       return r;
     };
     const build = document.documentElement.dataset.build;
+    this.status = h('p', { class: 'note', role: 'status' });
+    this.recoveryButton = h('button', {
+      onclick: () => this.save(new Blob([this.recovery], { type: 'application/json' }), 'browser-sketch-recovery.json'),
+    }, 'Download browser copy');
+    this.autosaveStatus('', null);
     panel.append(
       row(
         h('button', { onclick: () => this.download() }, `${icon('save', 20)}Save file`),
@@ -29,7 +34,8 @@ export class FileMenu extends Panel {
       ),
       row(h('button', { onclick: () => this.copy() }, 'Copy'), h('button', { onclick: () => this.paste() }, 'Load pasted')),
       this.text,
-      h('p', { class: 'note' }, 'The book is also kept in this browser between visits.'),
+      this.status,
+      this.recoveryButton,
       h('hr'),
       h(
         'button',
@@ -45,6 +51,13 @@ export class FileMenu extends Panel {
       ),
     );
     if (build) panel.append(h('p', { class: 'note' }, `Test build ${build}`));
+  }
+
+  autosaveStatus(message, recovery) {
+    this.status.textContent = message || 'This browser keeps an autosave. Use Save file for a separate copy.';
+    this.recovery = recovery;
+    this.recoveryButton.hidden = recovery === null;
+    if (message) this.toast(message);
   }
 
   download() {

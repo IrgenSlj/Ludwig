@@ -1,0 +1,145 @@
+use std::io::Write;
+use std::process::{Command, Output, Stdio};
+
+use ludwig_sketchbook::model::Book;
+use serde_json::Value;
+
+const BOOK: &str = include_str!("../../sketchbook/tests/golden/book.json");
+
+fn run(args: &[&str], input: &str) -> Output {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ludwig"))
+        .arg("draft")
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+    child.wait_with_output().unwrap()
+}
+
+fn json(args: &[&str], input: &str) -> Value {
+    let result = run(args, input);
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+    serde_json::from_slice(&result.stdout).unwrap()
+}
+
+#[test]
+fn the_cli_reads_native_books_and_reports_the_source_frame() {
+    let book = Book::from_json(BOOK).unwrap();
+    let normalized = run(&["normalize", "-"], BOOK);
+    assert!(normalized.status.success());
+    assert_eq!(String::from_utf8(normalized.stdout).unwrap(), format!("{}\n", book.to_json()));
+
+    let sheets = json(&["sheets", "-"], BOOK);
+    assert_eq!(sheets["format"], "ludwig.draft-sheets/1");
+    assert_eq!(sheets["rows"][0]["anchor"]["scale"], 50.0);
+    let sheet = book.sheets.iter().find(|s| !s.head.meta.deleted && s.live().next().is_some()).unwrap();
+    let item = sheet.live().next().unwrap();
+    let detail = json(&["item", "-", &sheet.head.meta.id, &item.meta.id], BOOK);
+    assert_eq!(detail["sheet"]["id"], sheet.head.meta.id);
+    assert_eq!(detail["item"], serde_json::from_str::<Value>(&ludwig_sketchbook::json::to_string(item)).unwrap());
+
+    let invalid = run(&["normalize", "-"], r#"{"format":"ludwig.sketch/999","project":"p","sheets":[]}"#);
+    assert_eq!(invalid.status.code(), Some(2));
+    assert!(invalid.stdout.is_empty());
+    assert!(String::from_utf8(invalid.stderr).unwrap().contains("expected ludwig.sketch/1"));
+}
+
+#[test]
+fn inspection_pages_live_items_and_discovery_lists_only_callable_rows() {
+    let mut book = Book::from_json(BOOK).unwrap();
+    let sheet = book.sheets.iter_mut().find(|s| !s.head.meta.deleted && s.live().next().is_some()).unwrap();
+    let template = sheet.live().next().unwrap().clone();
+    sheet.items = (0..67)
+        .map(|n| {
+            let mut item = template.clone();
+            item.meta.id = format!("item-{n:02}");
+            item.meta.deleted = n == 30;
+            item
+        })
+        .collect();
+    let sheet = sheet.head.meta.id.clone();
+    let input = book.to_json();
+    let first = json(&["items", "-", &sheet], &input);
+    let tail = json(&["items", "-", &sheet, "64"], &input);
+    assert_eq!(first["rows"].as_array().unwrap().len(), 64);
+    assert_eq!(first["next_offset"], 64);
+    assert_eq!(first["rows"][63]["id"], "item-64");
+    assert_eq!(tail["rows"].as_array().unwrap().len(), 2);
+    assert_eq!(tail["rows"][0]["id"], "item-65");
+    assert!(tail["next_offset"].is_null());
+    let deleted = run(&["item", "-", &sheet, "item-30"], &input);
+    assert_eq!(deleted.status.code(), Some(2));
+    assert!(deleted.stdout.is_empty());
+
+    let caps = json(&["capabilities"], "");
+    let callable = caps["callable"].as_array().unwrap();
+    for id in ["line", "polyline", "move", "copy", "rotate", "mirror", "scale"] {
+        assert!(callable.iter().any(|name| name == id));
+    }
+    assert!(callable.iter().all(|id| id != "extrude"));
+}
+
+#[test]
+fn the_loopback_server_shares_cli_results_and_requires_session_access() {
+    use std::io::{BufRead, BufReader, Read};
+    use std::net::TcpStream;
+    use std::process::Child;
+    use std::time::Duration;
+
+    struct Server(Child);
+    impl Drop for Server {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    let mut server = Server(
+        Command::new(env!("CARGO_BIN_EXE_ludwig"))
+            .args(["draft", "serve", concat!(env!("CARGO_MANIFEST_DIR"), "/../sketchbook/tests/golden/book.json")])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    let mut ready = String::new();
+    BufReader::new(server.0.stderr.take().unwrap()).read_line(&mut ready).unwrap();
+    let (address, token) = ready.trim().strip_prefix("http://").unwrap().split_once("/#").unwrap();
+
+    let request = |method, path, host, token, body: &str| {
+        let mut tcp = TcpStream::connect(address).unwrap();
+        tcp.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        write!(
+            tcp,
+            "{method} {path} HTTP/1.1\r\nHost: {host}\r\nX-Ludwig-Session: {token}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+        let mut reply = String::new();
+        tcp.read_to_string(&mut reply).unwrap();
+        let (head, body) = reply.split_once("\r\n\r\n").unwrap();
+        let status: u16 = head.split_ascii_whitespace().nth(1).unwrap().parse().unwrap();
+        (status, body.to_owned())
+    };
+    let capabilities = "/api/draft/capabilities";
+    assert_eq!(request("GET", capabilities, address, "wrong", "").0, 403);
+    assert_eq!(request("GET", capabilities, "example.test", token, "").0, 403);
+    let (status, body) = request("GET", capabilities, address, token, "");
+    assert_eq!(status, 200);
+    assert_eq!(body, String::from_utf8(run(&["capabilities"], "").stdout).unwrap().trim_end());
+
+    let inspect = "/api/draft/inspect";
+    let (status, body) = request("POST", inspect, address, token, r#"{"kind":"sheets"}"#);
+    assert_eq!(status, 200);
+    assert_eq!(body, String::from_utf8(run(&["sheets", "-"], BOOK).stdout).unwrap().trim_end());
+    let (status, body) = request("POST", inspect, address, token, r#"{"kind":"items","sheet":"p1","offset":1}"#);
+    assert_eq!(status, 200);
+    assert_eq!(body, String::from_utf8(run(&["items", "-", "p1", "1"], BOOK).stdout).unwrap().trim_end());
+    assert_eq!(request("POST", inspect, address, token, r#"{"kind":"sheets","offset":-1}"#).0, 400);
+    assert_eq!(request("POST", inspect, address, token, r#"{"kind":"items","sheet":"missing"}"#).0, 404);
+    assert_eq!(request("POST", "/api/draft/commit", address, token, "{}").0, 404);
+}

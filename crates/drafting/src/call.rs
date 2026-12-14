@@ -7,10 +7,12 @@
 //! `perpendicular` and `tangent` (curve, from, t), `nearest` (curve, t), `guides` (a, b), `guide_curve`
 //! (guide, curve, t), `along` (guide, d). A curve's span is 0 when left out; a guide is `{"through": [x, y], "deg": d}`.
 
+use crate::operator::{Operation, carry_selection, rotation, scale};
 use crate::refs::{self, CurveRef, Curves, Fault, Ref, TOL};
 use ludwig_plane::curve::Refusal;
 use ludwig_plane::guide::Guide;
 use ludwig_plane::path::Path;
+use ludwig_plane::place::Motion;
 use ludwig_plane::snap::On;
 use ludwig_sketchbook::edit::Edit;
 use ludwig_sketchbook::json::{Error, Fields, FromJson, Value};
@@ -33,6 +35,70 @@ pub fn polyline(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let path = refs::polyline(&curves(cx), &refs, closed, TOL).map_err(why)?;
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
     Ok(vec![add(cx, id, path)])
+}
+
+fn transform(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, String> {
+    let (motion, items, copy) = read_transform(args, cx, op).map_err(|e| e.to_string())?;
+    carry_selection(cx, &items, &motion, copy).map_err(why)
+}
+
+fn read_transform(args: &Value, cx: &Cx, op: Operation) -> Result<(Motion, Vec<ItemId>, bool), Error> {
+    let f = Fields::of(args)?;
+    let names: Vec<String> = f.req("items")?;
+    let curves = curves(cx);
+    let resolve =
+        |key| curves.resolve(&f.req(key)?, TOL).ok_or_else(|| Error::new("reference does not resolve").in_field(key));
+    let base = resolve("base")?;
+    let mut copy = op == Operation::Copy;
+    let motion = match op {
+        Operation::Move | Operation::Copy => {
+            let to = resolve("target")?;
+            if base == to {
+                return Err(Error::new("base and target coincide"));
+            }
+            Motion::moved(to - base)
+        }
+        Operation::Rotate => rotation(base, f.req("degrees")?)
+            .ok_or_else(|| Error::new("angle must be finite and differ from a full turn"))?,
+        Operation::Mirror => {
+            copy = f.or("copy", false)?;
+            Motion::mirrored(base, resolve("target")?, TOL)
+                .map_err(|_| Error::new("mirror axis needs two distinct points in model space"))?
+        }
+        Operation::Scale => {
+            if let Value::Obj(fields) = args
+                && fields.iter().any(|(key, _)| !matches!(key.as_str(), "items" | "base" | "factor"))
+            {
+                return Err(Error::new("uniform scale accepts items, base and one factor"));
+            }
+            scale(base, f.req("factor")?)
+                .ok_or_else(|| Error::new("scale factor must be finite, positive and different from one"))?
+        }
+    };
+    Ok((motion, names.into_iter().map(ItemId).collect(), copy))
+}
+
+pub fn move_items(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    transform(args, cx, Operation::Move)
+}
+
+pub fn copy_items(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    transform(args, cx, Operation::Copy)
+}
+
+/// Rotate selected items counter-clockwise about a reference point, by degrees.
+pub fn rotate_items(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    transform(args, cx, Operation::Rotate)
+}
+
+/// Mirror across the line through base and target. Copy keeps the originals.
+pub fn mirror_items(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    transform(args, cx, Operation::Mirror)
+}
+
+/// Uniformly scale selected items about base.
+pub fn scale_items(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    transform(args, cx, Operation::Scale)
 }
 
 fn curves(cx: &Cx) -> Curves {

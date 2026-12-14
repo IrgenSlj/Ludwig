@@ -31,8 +31,8 @@ fn args(text: &str) -> Value {
 /// Calls a row and commits its proposal.
 fn call(r: &mut Rig, id: &str, text: &str, checks: Vec<Check>) -> bool {
     let p = r.pad.call(id, &args(text), checks).unwrap();
-    let (base, ok) = (p.base, p.ok());
-    r.pad.commit_proposal(base).unwrap();
+    let (base, id, ok) = (p.base, p.id.clone(), p.ok());
+    r.pad.commit_proposal(base, &id).unwrap();
     ok
 }
 
@@ -145,4 +145,195 @@ fn a_call_that_makes_nothing_says_why() {
     assert!(refused(&mut r, "line", r#"{"refs":[[1,1],{"on":"end"}]}"#).contains("refs"));
     assert!(refused(&mut r, "polyline", r#"{"points":[]}"#).contains("refs"));
     assert!(r.drawn().is_empty() && r.pad.proposal().is_none());
+}
+
+#[test]
+fn move_and_copy_by_hand_match_snapped_calls_and_undo_as_one_edit() {
+    for command in ["move", "copy"] {
+        let mut hand = rig();
+        let mut called = rig();
+        let wall = ludwig_sketchbook::model::ItemId("wall".into());
+        let points = ludwig_drafting::refs::points(&hand.curves(), &typed(), TOL).unwrap();
+        let original = hand.pad.book().clone();
+        hand.cmd(r#"{"do":"pick","tool":"select"}"#);
+        hand.pick(hand.at(-130.0, 0.0));
+        assert_eq!(hand.pad.chrome().status.selected, 1);
+        hand.cmd(&format!(r#"{{"do":"pick","tool":"{command}"}}"#));
+        hand.pick(points[0]);
+        hand.ev(ludwig_sketchbook::gesture::Phase::Move, hand.pad.viewport().to_screen(points[3]));
+        assert!(hand.take_draft().is_some_and(|p| p.iter().any(|part| part.colour != ludwig_sketchbook::tool::GUIDE)));
+        assert_eq!(hand.pad.book(), &original);
+        hand.cmd(r#"{"do":"cancel"}"#);
+        assert_eq!(hand.pad.book(), &original);
+        assert_eq!(hand.pad.chrome().tool, "select");
+        hand.cmd(&format!(r#"{{"do":"pick","tool":"{command}"}}"#));
+        hand.pick(points[0]);
+        hand.pick(points[3]);
+
+        let args = r#"{"items":["wall"],"base":{"on":"end","curve":{"item":"wall"},"t":0},
+                      "target":{"on":"end","curve":{"item":"beam"},"t":1}}"#;
+        assert!(call(&mut called, command, args, Vec::new()));
+        same(&hand.drawn(), &called.drawn());
+        let first = |r: &Rig| path(r.sheet().item(&wall).unwrap()).start();
+        same(&[hand.sheet().item(&wall).unwrap().clone()], &[called.sheet().item(&wall).unwrap().clone()]);
+        if command == "move" {
+            assert!(first(&hand).distance(points[3]) < ludwig_math::tol::RESOLUTION);
+            assert!(hand.drawn().is_empty());
+        } else {
+            assert_eq!(first(&hand), points[0]);
+            assert!(path(&hand.drawn()[0]).start().distance(points[3]) < ludwig_math::tol::RESOLUTION);
+        }
+        hand.cmd(r#"{"do":"undo"}"#);
+        assert!(hand.drawn().is_empty());
+        assert_eq!(first(&hand), points[0]);
+    }
+}
+
+#[test]
+fn a_snapped_quarter_turn_matches_the_numeric_call_and_undoes_in_one_step() {
+    let mut hand = rig();
+    let mut batch = rig();
+    let pivot = hand.at(-50.0, 0.0);
+    let north = hand.at(-50.0, 150.0);
+    let wall = ludwig_sketchbook::model::ItemId("wall".into());
+    let original = hand.sheet().item(&wall).unwrap().clone();
+    hand.cmd(r#"{"do":"pick","tool":"select"}"#);
+    hand.pick(hand.at(-130.0, 0.0));
+    hand.cmd(r#"{"do":"pick","tool":"rotate"}"#);
+    hand.pick(pivot);
+    hand.ev(ludwig_sketchbook::gesture::Phase::Move, hand.pad.viewport().to_screen(north));
+    assert!(hand.take_draft().is_some_and(|p| p.iter().any(|part| part.colour != ludwig_sketchbook::tool::GUIDE)));
+    assert_eq!(hand.sheet().item(&wall), Some(&original));
+    hand.pick(north);
+
+    let args = r#"{"items":["wall"],"base":{"on":"intersection","a":{"item":"wall"},"b":{"item":"beam"},"t1":0.5,"t2":0.5},"degrees":90}"#;
+    let request = json::parse(args).unwrap();
+    let p = batch.pad.call("rotate", &request, Vec::new()).unwrap().clone();
+    assert_eq!(p.changed.len(), 1);
+    assert_eq!(p.changed[0].id, wall);
+    assert_eq!(batch.sheet().item(&wall), Some(&original));
+    batch.pad.commit_proposal(p.base, &p.id).unwrap();
+
+    let moved = hand.sheet().item(&wall).unwrap();
+    assert_ne!(path(moved), path(&original));
+    assert_eq!(path(moved).start().x, path(moved).end().x);
+    assert_eq!(bits(path(moved)), bits(path(batch.sheet().item(&wall).unwrap())));
+    assert_eq!(moved.body, p.changed[0].body);
+    hand.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(path(hand.sheet().item(&wall).unwrap()), path(&original));
+    let zero = args.replace("90", "360");
+    assert!(batch.pad.call("rotate", &json::parse(&zero).unwrap(), Vec::new()).is_err());
+}
+
+#[test]
+fn mirror_replaces_or_copies_on_the_same_axis_by_hand_and_call() {
+    for copy in [false, true] {
+        let mut hand = rig();
+        let mut batch = rig();
+        let id = on("wall", 0).item;
+        let original = hand.sheet().item(&id).unwrap().clone();
+        hand.cmd(r#"{"do":"pick","tool":"select"}"#);
+        hand.pick(hand.at(-130.0, 0.0));
+        hand.cmd(r#"{"do":"pick","tool":"mirror"}"#);
+        if copy {
+            hand.cmd(r#"{"do":"cycle"}"#);
+        }
+        let base = hand.at(-50.0, -150.0);
+        let target = hand.at(-50.0, 150.0);
+        hand.pick(base);
+        hand.ev(ludwig_sketchbook::gesture::Phase::Move, hand.pad.viewport().to_screen(target));
+        let scene = hand.pad.take_scene().draft.unwrap();
+        assert_eq!(scene.hidden.is_empty(), copy);
+        assert_eq!(hand.sheet().item(&id), Some(&original));
+        hand.pick(target);
+
+        let json = format!(
+            r#"{{"items":["wall"],"base":{{"on":"end","curve":{{"item":"beam"}},"t":0}},
+                "target":{{"on":"end","curve":{{"item":"beam"}},"t":1}},"copy":{copy}}}"#
+        );
+        let p = batch.pad.call("mirror", &args(&json), Vec::new()).unwrap().clone();
+        assert_eq!((p.made().count(), p.changed.len()), if copy { (1, 0) } else { (0, 1) });
+        batch.pad.commit_proposal(p.base, &p.id).unwrap();
+
+        let result_id = if copy { p.made().next().unwrap().0 } else { &id };
+        let result = hand.sheet().item(result_id).unwrap();
+        same(std::slice::from_ref(result), std::slice::from_ref(batch.sheet().item(result_id).unwrap()));
+        assert!(path(result).start().distance(path(&original).end()) < TOL.mm());
+        assert!(path(result).end().distance(path(&original).start()) < TOL.mm());
+        hand.cmd(r#"{"do":"undo"}"#);
+        assert_eq!(path(hand.sheet().item(&id).unwrap()), path(&original));
+        assert!(hand.drawn().is_empty());
+    }
+}
+
+#[test]
+fn mirror_reverses_arc_winding_and_refuses_a_mixed_batch_atomically() {
+    let mut r = rig();
+    let arc = on("arc", 0).item;
+    let original = r.sheet().item(&arc).unwrap().clone();
+    let request = r#"{"items":["arc"],"base":[0,0],"target":[10,0]}"#;
+    call(&mut r, "mirror", request, Vec::new());
+    let reflected = path(r.sheet().item(&arc).unwrap());
+    assert_eq!(reflected.start(), path(&original).start());
+    let span = reflected.spans().next().unwrap();
+    assert!(matches!(span, ludwig_plane::path::Span::Arc { ccw: false, .. }));
+
+    r.cmd(r#"{"do":"pick","tool":"free"}"#);
+    r.drag(r.at(-250.0, -180.0), r.at(-220.0, -120.0));
+    let ink = r.drawn().pop().unwrap();
+    assert!(matches!(ink.body, Body::Stroke(_)));
+    let book = r.pad.book().clone();
+    let mixed = request.replace(r#""arc""#, &format!(r#""arc","{}""#, ink.meta.id));
+    assert!(matches!(
+        r.pad.call("mirror", &args(&mixed), Vec::new()),
+        Err(PadError::Call(why)) if why.contains("item 1")
+    ));
+    for invalid in [request.replace("[10,0]", "[0,0]"), request.replace("[10,0]", "[1e200,0]")] {
+        assert!(matches!(
+            r.pad.call("mirror", &args(&invalid), Vec::new()),
+            Err(PadError::Call(why)) if why.contains("mirror axis")
+        ));
+    }
+    assert_eq!(r.pad.book(), &book);
+    assert!(r.pad.proposal().is_none());
+}
+
+#[test]
+fn scale_by_picked_lengths_matches_a_numeric_factor_and_its_preview() {
+    let mut hand = rig();
+    let mut batch = rig();
+    let id = on("wall", 0).item;
+    let original = hand.sheet().item(&id).unwrap().clone();
+    let pivot = path(&original).start();
+    let last = path(&original).end();
+    hand.cmd(r#"{"do":"pick","tool":"select"}"#);
+    hand.pick(hand.at(-130.0, 0.0));
+    hand.cmd(r#"{"do":"pick","tool":"scale"}"#);
+    hand.pick(pivot);
+    hand.pick(hand.at(-50.0, 0.0));
+    hand.ev(ludwig_sketchbook::gesture::Phase::Move, hand.pad.viewport().to_screen(last));
+    let draft = hand.pad.take_scene().draft.unwrap();
+    assert_eq!(draft.hidden.len(), 1);
+    assert_eq!(hand.sheet().item(&id), Some(&original));
+    hand.pick(last);
+
+    let json = r#"{"items":["wall"],"base":{"on":"end","curve":{"item":"wall"},"t":0},"factor":2}"#;
+    call(&mut batch, "scale", json, Vec::new());
+    let scaled = hand.sheet().item(&id).unwrap();
+    same(std::slice::from_ref(scaled), std::slice::from_ref(batch.sheet().item(&id).unwrap()));
+    assert_eq!(path(scaled).start(), pivot);
+    assert_eq!(path(scaled).end(), pivot + (last - pivot) * 2.0);
+    let mut parts = draft.parts;
+    parts.retain(|p| p.colour != ludwig_sketchbook::tool::GUIDE);
+    assert_eq!(parts, ludwig_sketchbook::cache::Derived::of(scaled).parts);
+    hand.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(path(hand.sheet().item(&id).unwrap()), path(&original));
+
+    let book = batch.pad.book().clone();
+    for bad in ["0", "-2", "1", "[1,2]", r#"2,"factor_y":3"#, "1e-12", "1e12"] {
+        let request = args(&json.replace(r#""factor":2"#, &format!(r#""factor":{bad}"#)));
+        assert!(batch.pad.call("scale", &request, Vec::new()).is_err(), "{bad}");
+    }
+    assert_eq!(batch.pad.book(), &book);
+    assert!(batch.pad.proposal().is_none());
 }

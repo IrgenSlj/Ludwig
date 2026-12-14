@@ -6,13 +6,13 @@
 //! - their exact lengths;
 //! - a verdict on each check sent with it.
 //!
-//! The commit is a second call naming the proposal's base revision. Once the book has changed it is refused as
+//! The commit is a second call naming the proposal and its base revision. Once the book has changed it is refused as
 //! stale, and the program calls again on the book as it is.
 
 use super::{Effects, Pad, PadError};
 use crate::edit::{self, Edit, History, Stamp};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
-use crate::model::{Body, ItemId};
+use crate::model::{Body, ItemId, Place};
 use crate::tool::Cx;
 use crate::tool::catalogue::Kind;
 use ludwig_math::tol::RESOLUTION;
@@ -42,10 +42,28 @@ impl Verdict {
 /// A dry call's answer, kept by the session until it is committed or the book changes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Proposal {
-    /// The revision it was made on: the commit names it.
+    /// The revision used to evaluate the proposal.
     pub base: u64,
+    /// Opaque identifier scoped to the issuing session.
+    pub id: String,
     pub edits: Vec<Edit>,
+    /// Final records for geometry or placement edits. A placed copy also appears in `made`.
+    pub changed: Vec<ProposedChange>,
     pub verdicts: Vec<Verdict>,
+}
+
+/// Geometry and placement of an affected item after validating the dry edit.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProposedChange {
+    pub id: ItemId,
+    pub body: Body,
+    pub place: Place,
+}
+
+impl ToJson for ProposedChange {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("id", &self.id.0).field("body", &self.body).field("place", &self.place);
+    }
 }
 
 impl Proposal {
@@ -102,20 +120,37 @@ impl Pad {
             .collect();
         let verdicts =
             checks.into_iter().map(|check| Verdict { is: made.get(check.item).copied().flatten(), check }).collect();
-        Ok(self.proposal.insert(Proposal { base: self.revision, edits, verdicts }))
+        self.proposal_sequence =
+            self.proposal_sequence.checked_add(1).ok_or(PadError::Invalid("proposal ids exhausted"))?;
+        let id = format!("{:x}-{:x}-{}", self.session_seed, self.epoch_ms.to_bits(), self.proposal_sequence);
+        let mut changed = Vec::new();
+        for edit in &edits {
+            let (Edit::Reshape { sheet, id, .. } | Edit::Place { sheet, id, .. }) = edit else { continue };
+            if let Some(item) = copy.sheet(sheet).and_then(|s| s.item(id)) {
+                changed.push(ProposedChange { id: id.clone(), body: item.body.clone(), place: item.place });
+            }
+        }
+        Ok(self.proposal.insert(Proposal { id, base: self.revision, edits, changed, verdicts }))
     }
 
-    /// The last dry call's answer, while it can still be committed.
+    /// The latest dry call's answer on the current revision.
     pub fn proposal(&self) -> Option<&Proposal> {
         self.proposal.as_ref().filter(|p| p.base == self.revision)
     }
 
-    /// Commits the proposal made on `base`. Refused, the book unchanged, once the book has changed since.
-    pub fn commit_proposal(&mut self, base: u64) -> Result<Effects, PadError> {
+    /// Commits the identified proposal if it is current and all requested checks passed.
+    pub fn commit_proposal(&mut self, base: u64, id: &str) -> Result<Effects, PadError> {
         if base != self.revision {
             return Err(PadError::Invalid("stale: the book has changed since the proposal"));
         }
-        let p = self.proposal.take().filter(|p| p.base == base).ok_or(PadError::Invalid("nothing proposed"))?;
+        let p = self.proposal().ok_or(PadError::Invalid("nothing proposed"))?;
+        if p.id != id {
+            return Err(PadError::Invalid("proposal superseded or belongs to another session"));
+        }
+        if !p.ok() {
+            return Err(PadError::Invalid("required measurement check failed"));
+        }
+        let p = self.proposal.take().expect("checked above");
         if !self.commit(p.edits) {
             return Err(PadError::Invalid("refused by the book"));
         }
@@ -157,7 +192,7 @@ impl ToJson for Verdict {
     }
 }
 
-/// `{"base", "made": [{"id", "body", "length"}], "checks", "ok"}`.
+/// Includes the base, proposal ID, created items, and changed records when present.
 impl ToJson for Proposal {
     fn write(&self, out: &mut Out) {
         struct Made<'a>(&'a ItemId, &'a Body);
@@ -173,6 +208,11 @@ impl ToJson for Proposal {
         }
         let made: Vec<Made> = self.made().map(|(id, b)| Made(id, b)).collect();
         let mut o = out.obj();
-        o.field("base", &self.base).field("made", &made).field("checks", &self.verdicts).field("ok", &self.ok());
+        o.field("base", &self.base)
+            .field("proposal", &self.id)
+            .field("made", &made)
+            .field_if(!self.changed.is_empty(), "changed", &self.changed)
+            .field("checks", &self.verdicts)
+            .field("ok", &self.ok());
     }
 }

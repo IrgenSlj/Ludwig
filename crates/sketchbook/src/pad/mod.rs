@@ -24,7 +24,7 @@ mod sheets;
 mod tune;
 mod zoom;
 
-pub use call::{Check, Proposal, Request, Verdict};
+pub use call::{Check, Proposal, ProposedChange, Request, Verdict};
 pub use chrome::{Chrome, KeyView, Notice, SheetView, StockView, WheelView};
 pub use command::{Command, PadError, Tint};
 pub use life::hosted;
@@ -68,12 +68,18 @@ pub struct Effects {
     pub view: bool,
     /// A tap series is open: call [`Pad::tick`] until this clears.
     pub tick: bool,
+    /// The persisted book changed: schedule a save.
+    pub book: bool,
 }
 
 impl Effects {
-    /// As bits: 1 scene, 2 chrome, 4 view, 8 tick.
+    /// As bits: 1 scene, 2 chrome, 4 view, 8 tick, 16 book.
     pub fn bits(self) -> u32 {
-        u32::from(self.scene) | u32::from(self.chrome) << 1 | u32::from(self.view) << 2 | u32::from(self.tick) << 3
+        u32::from(self.scene)
+            | u32::from(self.chrome) << 1
+            | u32::from(self.view) << 2
+            | u32::from(self.tick) << 3
+            | u32::from(self.book) << 4
     }
 }
 
@@ -147,6 +153,8 @@ pub struct Pad {
     revision: u64,
     /// The last dry call's answer, until it is committed or the book changes.
     proposal: Option<call::Proposal>,
+    proposal_sequence: u64,
+    session_seed: u32,
 }
 
 impl Pad {
@@ -191,6 +199,8 @@ impl Pad {
             changed: Effects::default(),
             revision: 0,
             proposal: None,
+            proposal_sequence: 0,
+            session_seed: seed,
         };
         let first = Edit::AddSheet {
             id: pad.sheet.clone(),
@@ -462,12 +472,17 @@ impl Pad {
         self.changed.chrome = true;
     }
 
-    /// The only place the book changes from input or commands.
+    fn book_changed(&mut self) {
+        self.revision += 1;
+        self.changed.book = true;
+    }
+
+    /// Commit an edit batch and publish the resulting book and scene changes.
     fn commit(&mut self, edits: Vec<Edit>) -> bool {
         let stamp = self.stamp();
         match edit::commit(&mut self.book, &mut self.history, edits, stamp) {
             Ok(()) => {
-                self.revision += 1;
+                self.book_changed();
                 self.scene.sync(&self.book, &mut self.cache);
                 self.changed.chrome = true;
                 true

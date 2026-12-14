@@ -111,6 +111,15 @@ fn a_copy_leaves_the_original_and_other_items_move_by_their_place() {
     assert!(matches!(&copy.body, Body::Path(p) if p.scale == drawn.scale));
     assert_eq!((&of_note.body, of_note.place), (&note, Place::translate(d)), "a note moves by its place");
     assert_eq!(item(&book, &sheet, "n").place, Place::IDENTITY);
+
+    let pivot = Point2::new(1.0, -2.0);
+    let motion = Motion::scaled(pivot, 2.0).unwrap();
+    let scale = carry(book.sheet(&sheet.id()).unwrap(), &ids(&["copy-1"]), &motion, false, names(), TOL).unwrap();
+    let scaled = committed(&book, scale);
+    let scaled_note = item(&scaled, &sheet, "copy-1");
+    assert_eq!(scaled_note.body, note);
+    assert_eq!(scaled_note.pen(), of_note.pen());
+    assert_eq!(scaled_note.place, Place::scale_about(2.0, pivot).after(&of_note.place));
 }
 
 #[test]

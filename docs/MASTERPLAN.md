@@ -342,53 +342,13 @@ replaced by the order below.
 
 ## 6. Build order
 
-Each step ends in something runnable and tested.
+The [model, drawing and agent plan](AGENT-MODEL.md) specifies the Rust boundaries and the passing evidence for each step.
 
-1. **Close milestone 1.**
-   - Run the exchange check in an independent tool.
-   - Reproduce the numbers on a clean build.
-   - Upgrade to OCCT 8.0.x and re-run the fixture.
-   - Record the kernel decision.
-2. **Assist without a new UI.**
-   - Document schema `/2` (definitions, features, instances, groups) with the
-     `/1 → /2` migration, per [ARCHITECTURE.md](ARCHITECTURE.md).
-   - Split `model` out of `engine::model`, and `ops` out of
-     `engine::command`, with the canonical-language parser and printer.
-   - Add `Session::propose` returning a structured diff, and the `run` batch.
-   - Build the `agent` runtime with its tools, driving the engine from
-     `ludwig chat` in a terminal.
-   - `ludwig ctl`: the same command-line grammar from any shell, over
-     `link`. It is the first command line and the base of the in-app one.
-   - Build an evaluation suite of about 30 tasks on parts like the fixture.
-     Each task has an analytic answer, and the suite is scored by exact checks.
-
-   This proves the core of mode 1 before any interface work. The current
-   browser client keeps working through `preview`.
-3. **Shell spike (P2), then the shell.**
-   - The egui window with the viewport.
-   - The input bar routing to commands or the agent.
-   - Proposals drawn as ghost overlays.
-   - Picking, plus snapping to targets sent by the engine.
-
-   `link` carries the session in-process on desktop.
-4. **Modelling breadth for Pro.**
-   - Sketches with constraints.
-   - Features: extrude, revolve, cut, fillet.
-   - Several parts and placements.
-   - Measurement.
-   - Keymap presets.
-
-   Every tool is an `ops` command, so the agent gains it at the same time.
-5. **Drawings.**
-   - Views and sheets as document objects.
-   - Hidden-line projection.
-   - Annotations.
-   - PDF and DXF export.
-
-   This runs locally first and becomes the Studio pipeline later.
-6. **Web build and Studio** (no hosting work until the earlier steps hold).
-   - The shell compiled to wasm, talking to an engine over `link`/WebSocket.
-   - Headless production jobs.
+1. Complete the shared 2D commands in [PLANE](PLANE.md), with naming and recovery regressions in [BACKLOG](BACKLOG.md). Use one session and catalogue for Ludwig and Pad. Prove a headless book reader, editable planar views, print scale and independently readable vector output. Plan standalone Pad packaging after Ludwig 2D.
+2. Qualify the 2D profile handoff and build basic 3D for Ludwig in order of tested need. Keep OCCT and the existing 3D preview for comparison and qualification. Start with polygonal extrusion, then analytic arcs and sections. Prove a model input driven from a 2D view and verify exchange separately.
+3. Complete the base package with a native harness and MCP over the same documented commands. Start with a scripted adapter, then evaluate one streaming provider. Prove contextual inspection, reviewable proposals, user intervention and revision conflicts.
+4. Add CAD, BIM and CNC capabilities as phase workflows demonstrate demand. Issue revision-bound drawings and quantities. Pilot a phase-specific handoff in independent consuming software before expanding exchange or fabrication coverage.
+5. Extend desktop or hosted packaging after the local document, drawing and handoff tests pass.
 
 ## 7. Dependencies and licences
 

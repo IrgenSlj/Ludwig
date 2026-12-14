@@ -13,7 +13,7 @@ pub mod api;
 
 pub use api::{Files, Reply, Request};
 #[cfg(feature = "serve")]
-pub use serve::{INDEX_HTML, MAX_BODY_BYTES, Preview};
+pub use serve::{INDEX_HTML, MAX_BODY_BYTES, Preview, serve_api};
 
 #[cfg(feature = "serve")]
 mod serve;

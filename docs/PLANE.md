@@ -4,7 +4,10 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 3.3c.
+**Now:** step 4.1 (circles and D7). The saved-book reader is runnable through
+`ludwig draft` ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
+The 2D hit suite covers tolerant internal circle contact in both operand orders,
+including no hit and two crossings on either side of the contact band.
 
 ## What we build
 
@@ -211,30 +214,38 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
     with nothing to undo leaves a proposal live. The client's `wasm.js` gains `call` and `commit`, and pad-check
     calls a line on the drafting module, commits it, and has a stale commit refused. The drafting module is
     187,649 B gzip (+3.2 KB), 8.9 KB under its ceiling.
-- [ ] **3.3 Move and copy, and decision D6.** Each takes a base point and a target, both references or values. Copy
+- [x] **3.3 Move and copy, and decision D6.** Each takes a base point and a target, both references or values. Copy
   keeps the originals and gives the copies new names. The tool works on the selection: two picks with snaps, with
   the items shown moved under the pointer.
   - [x] 3.3a D6, decided as proposed, and the batch. `transform::carry` takes items, a `Motion` and whether to
     copy. A drafted path is rewritten with its place folded in (`Motion::similar`), and `Edit::Reshape` stores it
     with the place back to identity; a move is exact, every point plus the vector. Any other item moves by its
-    place (`Motion::as_similar`), and a mirror carries paths only until 3.5. A batch that would miss or break an
+    place (`Motion::as_similar`), and a mirror carries drafted paths only. A batch that would miss or break an
     item carries nothing, and the item is named.
   - [x] 3.3b The session hosts operators, which the pad did not: a host's plug may bind one, and it runs over the
     tool in hand with that tool's selection (`Tool::selection`, `Tool::hand`), taken before the tool is put down.
     It is refused while nothing is selected. Done by itself (`Outcome::done`), kept by Enter or dropped by Escape,
     it hands the selection back to the tool beneath; another operator takes its place, a tool ends it.
-  - [ ] 3.3c Move and copy on both surfaces: their rows as plugs with the operator (two picks with snaps, the
+  - [x] 3.3c Move and copy on both surfaces: their rows as plugs with the operator (two picks with snaps, the
     selection shown moved under the pointer, `carry` with `Motion::moved`, then done) and the call
-    (`{"items", "base", "target"}`).
-- [ ] **3.4 Rotate.** A base point and an angle: typed in a batch, or two picks with the polar guides in the tool.
-  Quarter turns are exact. The hand types values only once the pad has a numeric entry, which is its own step
-  when a command first needs one.
-- [ ] **3.5 Mirror and scale.**
-  - Mirror across the line through two points, keeping or replacing the originals. What it does to an item that
-    is not a drafted path (refused since 3.3a: a place cannot mirror) is decided here.
-  - Scale by a factor above zero, typed or given by two reference lengths. A non-uniform scale is refused until K6.
-- [ ] **3.6 On the test site.** The transform tools in the drafting module, and one of each driven by `pad-check`.
-  Wasm cost for the M3 review.
+    (`{"items", "base", "target"}`). The proposal reports added items and any changed item records. Approval
+    carries `{"base", "proposal"}`. Length checks currently index created paths in `made`. Failed checks block commit.
+- [x] **3.4 Rotate.** Pick the pivot, then a counter-clockwise bearing from the sheet's positive x-axis with snaps
+  and polar guides. The typed call takes `{"items", "base", "degrees"}`. Both use the same motion and path
+  validation. A snapped quarter turn matches the typed quarter turn to the bit. Escape cancels the draft.
+  Numeric UI entry is a separate step.
+- [x] **3.5 Mirror and scale.**
+  - Mirror takes `{"items", "base", "target", "copy": false}`. The two references define its axis. It replaces the
+    selected paths in place by default. Keep originals (or Tab) switches the pointer tool to making copies. Each
+    copy has a new item ID. The stored placement represents orientation-preserving similarities, so a selection
+    containing sketch marks, notes, hatches or dimensions is refused as a batch. A reflected arc reverses direction.
+  - Scale takes `{"items", "base", "factor"}`, or three picks for a pivot and the ends of the original and desired
+    distances from that pivot. The factor must be finite and positive. One leaves the geometry as it was and is
+    refused as a no-op. Drafted paths keep their drawing pen and item ID. Other marks scale through their placement.
+    Axis-specific factors are refused until K6. Preview geometry uses the same item transform as the edit.
+- [x] **3.6 Test-site build.** `pad-check` drives all five transforms in the drafting Wasm module and checks commit
+  and undo. CLI and loopback capability tests cover the same catalogue. The measured M3 build is 196,266 B gzip,
+  342 B under its 192 KiB ceiling. Recheck size early in M4. The test-site build was verified locally.
 
 ### M4: circle and arc
 

@@ -1,5 +1,7 @@
 # Architecture: foundation contracts
 
+See [the 2D-first model, drawing and agent plan](AGENT-MODEL.md) for current delivery order, host capabilities and tests.
+
 The types and rules every later feature builds on. [MASTERPLAN.md](MASTERPLAN.md)
 says what gets built and in what order; this file fixes the contracts so that
 Assist, Pro and Studio can all sit on them unchanged. The Rust below is a design

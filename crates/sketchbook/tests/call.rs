@@ -76,11 +76,20 @@ fn a_dry_call_proposes_and_the_commit_makes_exactly_that() {
     assert_eq!(oks, [(Some(5000.0), true), (Some(5000.0), false), (None, false)], "an item not made has no measure");
     assert!(!p.ok());
 
-    r.pad.commit_proposal(p.base).unwrap();
+    assert!(r.pad.commit_proposal(p.base, &p.id).is_err());
+    let accepted = r.pad.call("line", &args(THREE_FOUR), vec![Check { item: 0, length: 5000.0 }]).unwrap().clone();
+    assert_eq!(accepted.base, p.base);
+    assert_ne!(accepted.id, p.id);
+    assert!(r.pad.commit_proposal(p.base, &p.id).is_err());
+    assert_eq!(r.pad.book().to_json(), before);
+    r.pad.commit_proposal(accepted.base, &accepted.id).unwrap();
     let sheet = r.pad.book().sheet(r.pad.active_sheet()).unwrap();
-    let kept = sheet.item(&made[0].0).expect("the proposed id");
-    assert_eq!(kept.body, made[0].1, "the proposed body, bit for bit");
-    assert_eq!(r.pad.commit_proposal(p.base), Err(PadError::Invalid("stale: the book has changed since the proposal")));
+    let kept = sheet.item(accepted.made().next().unwrap().0).expect("the proposed id");
+    assert_eq!(&kept.body, accepted.made().next().unwrap().1, "the proposed body, bit for bit");
+    assert_eq!(
+        r.pad.commit_proposal(p.base, &p.id),
+        Err(PadError::Invalid("stale: the book has changed since the proposal"))
+    );
     assert_eq!(r.pad.proposal(), None);
 }
 
@@ -99,13 +108,13 @@ fn a_change_to_the_book_makes_the_proposal_stale() {
     assert_eq!(r.items(), n + 1, "the hand drew a stroke");
     let n = n + 1;
     assert_eq!(r.pad.proposal(), None, "nothing left to commit");
-    assert!(r.pad.commit_proposal(p.base).is_err());
+    assert!(r.pad.commit_proposal(p.base, &p.id).is_err());
     assert_eq!(r.items(), n, "a stale commit changes nothing");
 
     // On the book as it is, the same call makes the same path under a new id.
     let again = r.pad.call("line", &args(THREE_FOUR), Vec::new()).unwrap().clone();
     assert!(again.base > p.base);
-    r.pad.commit_proposal(again.base).unwrap();
+    r.pad.commit_proposal(again.base, &again.id).unwrap();
     assert_eq!(r.items(), n + 1);
     // Undo takes it back as one step.
     r.cmd(r#"{"do":"undo"}"#);
@@ -144,7 +153,10 @@ fn the_call_and_its_proposal_go_as_json() {
     assert!(!refused, "{text}");
     let p = b.pad().proposal().expect("kept").clone();
     let id = &p.made().next().unwrap().0.0;
-    let head = format!(r#"{{"base":{},"made":[{{"id":"{id}","body":{{"kind":"path","start":[0.0,0.0],"#, p.base);
+    let head = format!(
+        r#"{{"base":{},"proposal":"{}","made":[{{"id":"{id}","body":{{"kind":"path","start":[0.0,0.0],"#,
+        p.base, p.id
+    );
     assert!(text.starts_with(&head), "{text}");
     let tail = r#""length":5000.0}],"checks":[{"item":0,"length":5000.0,"is":5000.0,"ok":true}],"ok":true}"#;
     assert!(text.ends_with(tail), "{text}");
@@ -152,9 +164,11 @@ fn the_call_and_its_proposal_go_as_json() {
     assert!(send(&mut b, r#"{"id":"line","args":{}}"#, Bridge::call).0, "no `from`: refused");
     assert_eq!(b.pad().proposal(), None, "a refused call leaves nothing to commit");
     send(&mut b, call, Bridge::call);
-    let base = b.pad().proposal().unwrap().base;
-    assert!(send(&mut b, &format!(r#"{{"base":{}}}"#, base + 1), Bridge::commit).0, "another base");
-    let (refused, _) = send(&mut b, &format!(r#"{{"base":{base}}}"#), Bridge::commit);
+    let p = b.pad().proposal().unwrap().clone();
+    let (base, id) = (p.base, p.id);
+    assert!(send(&mut b, &format!(r#"{{"base":{base}}}"#), Bridge::commit).0);
+    assert!(send(&mut b, &format!(r#"{{"base":{},"proposal":"{id}"}}"#, base + 1), Bridge::commit).0, "another base");
+    let (refused, _) = send(&mut b, &format!(r#"{{"base":{base},"proposal":"{id}"}}"#), Bridge::commit);
     assert!(!refused);
     let sheet = b.pad().book().sheet(b.pad().active_sheet()).unwrap();
     assert_eq!(sheet.live().count(), 1);

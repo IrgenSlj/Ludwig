@@ -201,3 +201,29 @@ proptest! {
         prop_assert!(matches!(h[..], [Hit::Cross { at, .. }] if at.distance(c) <= 1e-6), "{:?}", h);
     }
 }
+
+#[test]
+fn nearly_internally_tangent_circles_report_a_contact_on_both_curves() {
+    let tol = Tol::RESOLUTION;
+    // Near-coincident centres magnify the displacement of the chord midpoint.
+    let small: Curve = Circle::new(Point2::ORIGIN, 1000.0, tol).unwrap().into();
+    for (gap, expected) in [(-2e-6, 0), (-0.5e-6, 1), (0.0, 1), (0.5e-6, 1), (2e-6, 2)] {
+        let large: Curve = Circle::new(Point2::new(0.01 + gap, 0.0), 1000.01, tol).unwrap().into();
+        for (a, b) in [(&small, &large), (&large, &small)] {
+            let got = hits(a, b, tol);
+            assert_eq!(got.len(), expected, "gap {gap}: {got:?}");
+            for hit in got {
+                let (at, t1, t2) = match hit {
+                    Hit::Touch { at, t1, t2 } if expected == 1 => (at, t1, t2),
+                    Hit::Cross { at, t1, t2 } if expected == 2 => (at, t1, t2),
+                    _ => panic!("gap {gap}: {hit:?}"),
+                };
+                assert!(at.distance(a.at(t1)) <= tol.mm());
+                assert!(at.distance(b.at(t2)) <= tol.mm());
+                if expected == 1 {
+                    assert!(at.distance(Point2::new(-1000.0, 0.0)) <= tol.mm());
+                }
+            }
+        }
+    }
+}

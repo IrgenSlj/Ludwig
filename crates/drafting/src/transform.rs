@@ -33,24 +33,35 @@ pub fn carry(
     let on = sheet.id();
     let mut edits = Vec::new();
     for (item, i) in sheet.live().filter_map(|item| named(item).map(|i| (item, i))) {
+        let placed = carried_item(item, motion, i, tol)?;
         let id = if copy { fresh() } else { ItemId(item.meta.id.clone()) };
-        if let Body::Path(p) = &item.body {
-            let path = carried(&p.path, &item.place, motion, tol).map_err(|why| Fault::Carried(i, why))?;
-            edits.push(if copy {
-                let body = Body::Path(model::Path { path, ..p.clone() });
-                Edit::Add { sheet: on.clone(), id, pen: item.pen(), body }
-            } else {
-                Edit::Reshape { sheet: on.clone(), id, path }
-            });
-            continue;
-        }
-        let (a, b, t) = motion.as_similar().ok_or(Fault::Mirrored(i))?;
         if copy {
-            edits.push(Edit::Add { sheet: on.clone(), id: id.clone(), pen: item.pen(), body: item.body.clone() });
+            edits.push(Edit::Add { sheet: on.clone(), id: id.clone(), pen: item.pen(), body: placed.body });
+            if !placed.place.is_identity() {
+                edits.push(Edit::Place { sheet: on.clone(), id, place: placed.place });
+            }
+        } else {
+            edits.push(match placed.body {
+                Body::Path(p) => Edit::Reshape { sheet: on.clone(), id, path: p.path },
+                _ => Edit::Place { sheet: on.clone(), id, place: placed.place },
+            });
         }
-        edits.push(Edit::Place { sheet: on.clone(), id, place: Place { a, b, t }.after(&item.place) });
     }
     Ok(edits)
+}
+
+/// One transformed item, also used to paint a preview with the committed pen and placement.
+pub(crate) fn carried_item(item: &Item, motion: &Motion, index: usize, tol: Tol) -> Result<Item, Fault> {
+    let mut placed = item.clone();
+    if let Body::Path(p) = &item.body {
+        let path = carried(&p.path, &item.place, motion, tol).map_err(|why| Fault::Carried(index, why))?;
+        placed.body = Body::Path(model::Path { path, scale: p.scale });
+        placed.place = Place::IDENTITY;
+    } else {
+        let (a, b, t) = motion.as_similar().ok_or(Fault::Mirrored(index))?;
+        placed.place = Place { a, b, t }.after(&item.place);
+    }
+    Ok(placed)
 }
 
 /// A path where its place puts it, then carried through the motion; a refused span is named.

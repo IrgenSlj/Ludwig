@@ -7,6 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { performance } from 'node:perf_hooks';
 import { instantiate, Pad, FX } from '../apps/pad/wasm.js';
 import { decode, KIND } from '../apps/pad/scene.js';
+import { BookAutosave } from '../apps/pad/autosave.js';
 
 // docs/DECISIONS.md, "Ludwig Pad's module budget" and "Ludwig Pad reads and writes its JSON itself".
 const BUDGET = { rawBytes: 512 * 1024, gzipBytes: 160 * 1024, inputP99Ms: 1, loadMs: 1500 };
@@ -16,6 +17,79 @@ const bytes = readFileSync(new URL('../apps/pad/pad.wasm', import.meta.url));
 const pad = new Pad(await instantiate(bytes), 7, 0);
 const fails = [];
 const check = (ok, what) => ok || fails.push(what);
+
+// Exercise the browser save policy with the real Wasm book reader and an injectable storage slot.
+const savePad = new Pad(await instantiate(bytes), 8, 0);
+const originalBook = savePad.book();
+let slot = originalBook;
+let writes = 0;
+let full = false;
+let inaccessible = false;
+const reports = [];
+const autosave = () => new BookAutosave({
+  read: () => {
+    if (inaccessible) throw new DOMException('Denied', 'SecurityError');
+    return slot;
+  },
+  write: (book) => {
+    if (full) throw new DOMException('Full', 'QuotaExceededError');
+    slot = book;
+    writes++;
+  },
+  snapshot: () => savePad.book(),
+  report: (message, recovery) => reports.push({ message, recovery }),
+});
+const load = (book) => {
+  try {
+    check(savePad.command({ do: 'load', book }) & FX.BOOK, 'load signals a book change');
+    return true;
+  } catch {
+    return false;
+  }
+};
+const save = autosave();
+save.restore(load);
+const canvasOnly = savePad.command({ do: 'resize', width: 800, height: 600 });
+const emptyUndo = savePad.command({ do: 'undo' });
+check(!(canvasOnly & FX.BOOK) && !(emptyUndo & FX.BOOK), 'resize and empty undo are not book changes');
+save.flush();
+check(writes === 0, 'restoring and presenting a book does not rewrite it');
+
+const sheetEdit = savePad.command({ do: 'new_sheet', kind: 'paper', name: 'Autosave fixture' });
+check(sheetEdit & FX.BOOK, 'editing a sheet signals a book change');
+save.change();
+full = true;
+save.flush();
+save.flush();
+check(slot === originalBook && writes === 0 && reports.length === 1 && /full/.test(reports[0].message),
+  'quota failure retains the old copy, and repeated attempts report once');
+full = false;
+save.flush();
+check(slot === savePad.book() && writes === 1 && reports.at(-1).message === '', 'pending book retries after quota clears');
+const undo = savePad.command({ do: 'undo' });
+const redo = savePad.command({ do: 'redo' });
+check(undo & FX.BOOK && redo & FX.BOOK, 'undo and redo of an edit are book changes');
+
+const staleTab = autosave();
+staleTab.restore(load);
+slot = originalBook;
+staleTab.change();
+staleTab.flush();
+check(slot === originalBook && writes === 1 && /changed/.test(reports.at(-1).message),
+  'a stale tab leaves the newer browser copy in place');
+
+for (const unreadable of ['', '{"format":"ludwig.sketch/99"}']) {
+  slot = unreadable;
+  const recovering = autosave();
+  recovering.restore(load);
+  check(!recovering.change(), 'unreadable browser copy pauses autosave');
+  recovering.flush();
+  check(slot === unreadable && reports.at(-1).recovery === unreadable, 'the recovery download retains the raw bytes');
+}
+inaccessible = true;
+const blocked = autosave();
+blocked.restore(load);
+check(!blocked.change() && /unavailable/.test(reports.at(-1).message), 'blocked storage leaves the file workflow available');
 
 /** A client view of the scene, as the painter keeps it, without drawing. */
 const shown = { items: new Map(), orders: new Map(), layers: [], draft: null };
@@ -238,9 +312,9 @@ const proposal = dPad.call(ask([fx + 3, fy + 4]));
 check(proposal.ok && proposal.made.length === 1 && Math.abs(proposal.made[0].length - 5) < 1e-9, 'a 3-4-5 line proposed');
 check(bits(proposal.made[0].body.start) === bits(origin.body.start), "the call's line starts on the origin's, to the bit");
 check(paths().length === 1003, 'a proposal changes nothing');
-dPad.commit(proposal.base);
+dPad.commit(proposal);
 check(paths().length === 1004, 'the commit makes it');
-const stale = dPad.call(ask([fx + 6, fy + 8])).base;
+const stale = dPad.call(ask([fx + 6, fy + 8]));
 dPad.command({ do: 'undo' });
 const refusal = (f) => {
   try {
@@ -252,6 +326,65 @@ const refusal = (f) => {
 const live = () => JSON.parse(dPad.book()).sheets[0].items.filter((i) => !i.meta.deleted && i.body.kind === 'path');
 check(/stale/.test(refusal(() => dPad.commit(stale))) && live().length === 1003, 'a stale proposal is refused');
 check(/segment 0 is refused/.test(refusal(() => dPad.call(ask([fx, fy])))), 'a call that makes nothing says why');
+
+const translate = (id) => dPad.call({
+  id,
+  args: { items: [origin.meta.id], base: [fx, fy], target: [fx, fy + 5] },
+});
+const moved = translate('move');
+const copied = translate('copy');
+check(moved.base === copied.base && moved.proposal !== copied.proposal, 'same revision gives distinct candidates');
+check(/superseded/.test(refusal(() => dPad.commit(moved))), 'cannot approve the wrong candidate');
+check(moved.made.length === 0 && moved.changed[0].id === origin.meta.id
+  && moved.changed[0].body.start[1] === fy + 5, 'move reports changed geometry under its original id');
+check(copied.made.length === 1 && copied.made[0].id !== origin.meta.id, 'copy proposes a fresh id');
+dPad.commit(copied);
+check(live().length === 1004, 'copy preserves the original and adds one');
+dPad.command({ do: 'undo' });
+check(live().length === 1003, 'one undo removes the copy');
+
+const rotated = dPad.call({ id: 'rotate', args: { items: [origin.meta.id], base: [fx, fy], degrees: 90 } });
+const pathAfterTurn = rotated.changed[0].body;
+const exact = origin.body.spans[0].to;
+check(bits(pathAfterTurn.start) === bits([fx, fy]), 'the rotation keeps its pivot');
+check(bits(pathAfterTurn.spans[0].to) === bits([fx - (exact[1] - fy), fy + (exact[0] - fx)]),
+  'the proposed quarter turn uses an exact axis swap');
+dPad.commit(rotated);
+check(bits(live().find((i) => i.meta.id === origin.meta.id).body.spans[0].to) === bits(pathAfterTurn.spans[0].to),
+  'the committed quarter turn matches the proposal');
+dPad.command({ do: 'undo' });
+check(bits(live().find((i) => i.meta.id === origin.meta.id).body.spans[0].to) === bits(exact), 'one undo restores the path');
+
+const byId = (id) => live().find((i) => i.meta.id === id);
+const mirror = (copy) => dPad.call({
+  id: 'mirror',
+  args: { items: [origin.meta.id], base: [fx, fy], target: [fx + 5, fy], copy },
+});
+const mirrored = mirror(false);
+const flip = [exact[0], fy - (exact[1] - fy)];
+check(mirrored.made.length === 0 && mirrored.changed[0].id === origin.meta.id
+  && bits(mirrored.changed[0].body.spans[0].to) === bits(flip), 'mirror reflects a path in place');
+dPad.commit(mirrored);
+check(bits(byId(origin.meta.id).body.spans[0].to) === bits(flip), 'mirror replacement matches its proposal');
+dPad.command({ do: 'undo' });
+const twin = mirror(true);
+dPad.commit(twin);
+check(!twin.changed?.length && bits(byId(twin.made[0].id).body.spans[0].to) === bits(flip)
+  && bits(byId(origin.meta.id).body.spans[0].to) === bits(exact), 'mirror copy keeps the original');
+dPad.command({ do: 'undo' });
+check(!byId(twin.made[0].id), 'one undo removes the mirrored copy');
+
+const scaleArgs = { items: [origin.meta.id], base: [fx, fy], factor: 2 };
+const scaled = dPad.call({ id: 'scale', args: scaleArgs });
+const twice = [fx + (exact[0] - fx) * 2, fy + (exact[1] - fy) * 2];
+check(bits(scaled.changed[0].body.start) === bits([fx, fy])
+  && bits(scaled.changed[0].body.spans[0].to) === bits(twice), 'uniform scale keeps the pivot and doubles the vector');
+dPad.commit(scaled);
+check(bits(byId(origin.meta.id).body.spans[0].to) === bits(twice), 'scale commit matches its proposal');
+dPad.command({ do: 'undo' });
+check(bits(byId(origin.meta.id).body.spans[0].to) === bits(exact), 'one undo restores the unscaled path');
+check(/uniform scale/.test(refusal(() => dPad.call({ id: 'scale', args: { ...scaleArgs, factor_y: 3 } }))),
+  'scale refuses an axis-specific factor');
 
 const gzip = gzipSync(bytes, { level: 9 }).length;
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);

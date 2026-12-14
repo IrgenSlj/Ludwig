@@ -289,7 +289,7 @@ impl Pad {
             edit::redo(&mut self.book, &mut self.history, stamp)
         };
         if done {
-            self.revision += 1;
+            self.book_changed();
             self.scene.sync(&self.book, &mut self.cache);
             self.work_on(self.sheet.clone());
         }
@@ -305,7 +305,7 @@ impl Pad {
         let book = Book::from_json(text).map_err(|e| PadError::Format(e.to_string()))?;
         self.put_down();
         self.book = book;
-        self.revision += 1;
+        self.book_changed();
         self.history = Default::default();
         self.cache = Default::default();
         self.scene.reset();

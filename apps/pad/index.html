@@ -176,6 +176,8 @@ body:has(#column.on) #bar{visibility:hidden}
 #hint{position:fixed;display:none;align-items:center;gap:7px;padding:4px 11px;font-size:12px;color:var(--graphite);white-space:nowrap;pointer-events:none;z-index:2;
   background:var(--grain) 0 0/96px,#FDFCF8EE;border:1px solid var(--rule);border-radius:999px}
 #hint.on{display:flex}
+body:not(.full) #mirror-mode{pointer-events:auto}
+#mirror-mode{border:1px solid var(--rule);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;padding:2px 7px;cursor:pointer}
 #hint.latched::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--latch)}
 #toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:6px 14px;background:var(--ink);color:var(--paper);border-radius:999px;font-size:13px;opacity:0;transition:opacity .14s;pointer-events:none;z-index:6}
 #toast.on{opacity:1}
@@ -200,7 +202,7 @@ body:has(#column.on) #bar{visibility:hidden}
 <div id="bar" role="img"></div>
 <div id="file" class="panel" role="dialog" aria-label="File"></div>
 <div id="settings" class="panel" role="dialog" aria-label="Settings"></div>
-<div id="hint" role="status"></div>
+<div id="hint"><span role="status"></span><button id="mirror-mode" type="button" aria-pressed="false" title="Toggle with Tab" hidden>Keep originals</button></div>
 <div id="toast" role="alert"></div>
 <!-- File key: the column mark alone in red, angles and cladding (DECISIONS "The mark"). -->
 <template id="mark"><svg aria-hidden='true' xmlns='http://www.w3.org/2000/svg' viewBox='-121 -121 242 242'><g fill='#C4401F'><path d='M4.5,-4.5 L89.5,-4.5 L89.5,-12.5 A4,4 0 0 0 85.5,-16.5 L28.5,-16.5 A12,12 0 0 1 16.5,-28.5 L16.5,-85.5 A4,4 0 0 0 12.5,-89.5 L4.5,-89.5 Z'/><path d='M4.5,4.5 L4.5,89.5 L12.5,89.5 A4,4 0 0 0 16.5,85.5 L16.5,28.5 A12,12 0 0 1 28.5,16.5 L85.5,16.5 A4,4 0 0 0 89.5,12.5 L89.5,4.5 Z'/><path d='M-4.5,4.5 L-89.5,4.5 L-89.5,12.5 A4,4 0 0 0 -85.5,16.5 L-28.5,16.5 A12,12 0 0 1 -16.5,28.5 L-16.5,85.5 A4,4 0 0 0 -12.5,89.5 L-4.5,89.5 Z'/><path d='M-4.5,-4.5 L-4.5,-89.5 L-12.5,-89.5 A4,4 0 0 0 -16.5,-85.5 L-16.5,-28.5 A12,12 0 0 1 -28.5,-16.5 L-85.5,-16.5 A4,4 0 0 0 -89.5,-12.5 L-89.5,-4.5 Z'/></g><path d='M-23,-97.5 A4.5,4.5 0 0 1 -18.5,-102 L18.5,-102 A4.5,4.5 0 0 1 23,-97.5 L23,-27 A4,4 0 0 0 27,-23 L97.5,-23 A4.5,4.5 0 0 1 102,-18.5 L102,18.5 A4.5,4.5 0 0 1 97.5,23 L27,23 A4,4 0 0 0 23,27 L23,97.5 A4.5,4.5 0 0 1 18.5,102 L-18.5,102 A4.5,4.5 0 0 1 -23,97.5 L-23,27 A4,4 0 0 0 -27,23 L-97.5,23 A4.5,4.5 0 0 1 -102,18.5 L-102,-18.5 A4.5,4.5 0 0 1 -97.5,-23 L-27,-23 A4,4 0 0 0 -23,-27 Z' fill='none' stroke='#C4401F' stroke-width='6'/></svg></template>

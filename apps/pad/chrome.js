@@ -35,6 +35,8 @@ export class Chrome {
     const $ = (sel) => root.querySelector(sel);
     this.send = send;
     this.el = { rail: $('#rail'), foot: $('#foot'), hint: $('#hint'), toastBox: $('#toast'), bar: $('#bar') };
+    this.mirrorMode = $('#mirror-mode');
+    this.mirrorMode.addEventListener('click', () => send({ do: 'cycle' }));
     this.column = new Column($('#column'));
     this.tools = new Tools($('#tools'), this.column, send);
     this.values = new Values($('#values'), this.column, send);
@@ -154,15 +156,21 @@ export class Chrome {
     const st = s.status;
     const say = [];
     if (s.latched) say.push(s.lift === 'press' ? 'Pen down · tap to lift' : 'Pen down · double tap to lift');
-    if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
-    if (st.choice) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
+    if (s.tool === 'rotate') say.push('Pick a pivot, then an angle from sheet +X · Esc cancels');
+    else if (s.tool === 'mirror') say.push('Pick two points on the mirror axis');
+    else if (s.tool === 'scale') say.push('Pick a pivot, then points at the original and desired distances');
+    else if (s.tool === 'move' || s.tool === 'copy') say.push('Pick a base point, then a destination · Esc cancels');
+    else if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
+    if (st.choice && s.tool !== 'mirror') say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
+    this.mirrorMode.hidden = s.tool !== 'mirror';
+    this.mirrorMode.setAttribute('aria-pressed', String(s.tool === 'mirror' && st.choice?.[0] === 1));
     const on = say.length > 0;
     box.classList.toggle('on', on);
     box.classList.toggle('latched', s.latched);
     if (!on) return;
-    box.textContent = say.join(' · ');
+    box.firstElementChild.textContent = say.join(' · ');
     const k = this.tools.active()?.getBoundingClientRect();
     if (!k) {
       box.style.left = `${railEdge() + 12}px`;

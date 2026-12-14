@@ -165,7 +165,7 @@ pointer event ─ input.js ─▶ Pad::handle(Input)
   No code outside the catalogue switches on tool ids. Keys come from the row: the client binds
   the chord strings the chrome sends and holds no keymap of its own.
 - **No rule in the client.** No tap timers, geometry, undo or tool state in
-  JavaScript. The client may keep paint caches and DOM state only.
+  JavaScript. The client owns paint caches, DOM state and browser storage.
 - **Budgets:** input to ink within one frame; 60 fps while panning a
   10 000-stroke book; input p99 under 1 ms; wasm at most 512 KB raw and
   160 KB gzip (DECISIONS, "Ludwig Pad's module budget" and "Ludwig Pad reads
@@ -177,6 +177,19 @@ pointer event ─ input.js ─▶ Pad::handle(Input)
 - Source files stay under ~600 lines. The crate's workspace dependencies are
   `ludwig-math` and `ludwig-ops`, and it uses no platform maths, so results
   match on wasm.
+
+## Browser copy and file recovery
+
+The session distinguishes a book change from a scene redraw. The browser autosaves on committed document changes
+and flushes a pending change on page hide. Restoring the local copy, changing the viewport and painting a draft
+leave that copy alone. An unreadable copy remains downloadable in the File menu and pauses autosave for that tab.
+Save file keeps the current book. A storage error is shown in the File menu and the pending write can retry.
+The browser compares the stored copy with the one it last read or wrote before saving. A detected change pauses
+the stale tab. Simultaneous writers require an atomic storage transaction. See [U2](BACKLOG.md#u-model-drawing-and-agent).
+
+When a drawing workflow needs callouts, start with one leader anchored to a persistent item or view reference.
+Test the anchor after move, delete, undo and reopen before adding elbow routing. Keep symbols and templates as
+sketch-pack data and qualify them with a physical-scale print test. A pointer used during review is transient.
 
 ## Extension
 

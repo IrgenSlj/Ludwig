@@ -14,7 +14,7 @@
 
 use crate::curve::{Arc, Circle, Curve, Refusal, Seg};
 use crate::path::{Path, Refused, Span};
-use ludwig_math::tol::Tol;
+use ludwig_math::tol::{Tol, in_extent};
 use ludwig_math::vec::{Dir2, Point2, Vec2};
 
 /// A move, turn, uniform scale or mirror; see the module's notes for which are exact.
@@ -55,12 +55,12 @@ impl Motion {
         }
     }
 
-    /// The mirror across the line through `a` and `b`; refused when they are no farther apart than the tolerance.
+    /// The mirror across the line through `a` and `b`, two points in model space farther apart than the tolerance.
     pub fn mirrored(a: Point2, b: Point2, tol: Tol) -> Result<Motion, Refusal> {
-        let d = b - a;
-        if !(d.x.is_finite() && d.y.is_finite()) {
+        if ![a.x, a.y, b.x, b.y].into_iter().all(in_extent) {
             return Err(Refusal::OutOfSpace);
         }
+        let d = b - a;
         if d.length() <= tol.mm() {
             return Err(Refusal::Degenerate);
         }

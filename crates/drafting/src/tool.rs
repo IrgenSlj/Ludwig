@@ -46,6 +46,38 @@ struct Live {
     refs: Vec<Ref>,
 }
 
+/// Snap against the current sheet, the optional construction origin and a tool's temporary curves.
+pub(crate) fn target(at: Point2, cx: &Cx, last: Option<Point2>, own: &[Curve]) -> (Curves, Option<Snap<usize>>) {
+    let curves = cx.active().map(|s| Curves::of(s, TOL)).unwrap_or_default();
+    let guides = last.map(|p| Guide::polar(p, POLAR_DEG)).unwrap_or_default();
+    let ask = Ask {
+        cursor: at,
+        aperture: APERTURE_PX * cx.units_per_px,
+        kinds: Kinds::ALL.without(Kind::Grid),
+        last,
+        grid: None,
+        guides: &guides,
+        tol: TOL,
+    };
+    let n = curves.len();
+    let all = curves.iter().chain(own.iter().enumerate().map(|(i, c)| (n + i, c)));
+    let hit = snap::snap(&ask, all);
+    (curves, hit)
+}
+
+/// Resolve the same construction used by an authored call.
+pub(crate) fn picked(at: Point2, curves: &Curves, hit: Option<&Snap<usize>>) -> (Point2, Ref) {
+    let Some(s) = hit else { return (at, Ref::At(at)) };
+    if s.on.curves().iter().any(|&&i| i >= curves.len()) {
+        return (s.at, Ref::At(s.at));
+    }
+    let r = Ref::On(s.on.map(|&i| curves.key(i).expect("a snapped curve is the sheet's").clone()));
+    match curves.resolve(&r, TOL) {
+        Some(p) => (p, r),
+        None => (s.at, Ref::At(s.at)),
+    }
+}
+
 /// The line and polyline tool.
 #[derive(Clone, Debug)]
 pub struct Drafter {
@@ -70,37 +102,14 @@ impl Drafter {
 
     /// The target under the cursor, if any, with the sheet's curves it was found on.
     fn target(&self, at: Point2, cx: &Cx) -> (Curves, Option<Snap<usize>>) {
-        let curves = cx.active().map(|s| Curves::of(s, TOL)).unwrap_or_default();
         let last = self.live.as_ref().and_then(|l| l.points.last().copied());
-        let guides = last.map(|p| Guide::polar(p, POLAR_DEG)).unwrap_or_default();
-        let ask = Ask {
-            cursor: at,
-            aperture: APERTURE_PX * cx.units_per_px,
-            kinds: Kinds::ALL.without(Kind::Grid),
-            last,
-            grid: None,
-            guides: &guides,
-            tol: TOL,
-        };
-        let own = self.own();
-        let n = curves.len();
-        let all = curves.iter().chain(own.iter().enumerate().map(|(i, c)| (n + i, c)));
-        let hit = snap::snap(&ask, all);
-        (curves, hit)
+        target(at, cx, last, &self.own())
     }
 
     /// The pick at the cursor: the target's construction when it names only the sheet's curves, else its point.
     fn pick(&self, at: Point2, cx: &Cx) -> (Point2, Ref) {
         let (curves, hit) = self.target(at, cx);
-        let Some(s) = hit else { return (at, Ref::At(at)) };
-        if s.on.curves().iter().any(|&&i| i >= curves.len()) {
-            return (s.at, Ref::At(s.at));
-        }
-        let r = Ref::On(s.on.map(|&i| curves.key(i).expect("a snapped curve is the sheet's").clone()));
-        match curves.resolve(&r, TOL) {
-            Some(p) => (p, r),
-            None => (s.at, Ref::At(s.at)),
-        }
+        picked(at, &curves, hit.as_ref())
     }
 
     fn place(&mut self, at: Point2, cx: &mut Cx) -> Outcome {

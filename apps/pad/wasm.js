@@ -1,7 +1,7 @@
 // The pad module and its exports, wrapped. Every rule runs in the module; this file only moves bytes.
 
 /** Effect bits returned by every call (crates/sketchbook/src/pad/mod.rs, Effects::bits). */
-export const FX = { SCENE: 1, CHROME: 2, VIEW: 4, TICK: 8 };
+export const FX = { SCENE: 1, CHROME: 2, VIEW: 4, TICK: 8, BOOK: 16 };
 const REFUSED = 0x80000000;
 
 const enc = new TextEncoder();
@@ -59,9 +59,9 @@ export class Pad {
     return JSON.parse(dec.decode(this.bytes(this.send(this.x.pad_call, req))));
   }
 
-  /** The drafting module only: commits the proposal made on `base`; returns effect bits. */
-  commit(base) {
-    return this.send(this.x.pad_commit, { base });
+  /** The drafting module only: commits the identified proposal; returns effect bits. */
+  commit({ base, proposal }) {
+    return this.send(this.x.pad_commit, { base, proposal });
   }
 
   /** Scene records since the last call, as a DataView valid until the next call. */

@@ -199,15 +199,26 @@ pub fn circle_circle_2d(c1: &Circle2, c2: &Circle2, tol: Tol) -> Hits2 {
         return if (r1 - r2).abs() <= tol.mm() { Hits2::Coincident } else { Hits2::None };
     }
     let u = v * (1.0 / d);
-    // Distance from c1 along u to the chord through the hits.
-    let a = 0.5 * (d + (r1 - r2) * (r1 + r2) / d);
     let (outer, inner) = (r1 + r2, (r1 - r2).abs());
-    if (d - outer).abs() <= tol.mm() || (d - inner).abs() <= tol.mm() {
-        return Hits2::Tangent(c1.center + u * a);
+    let contact = |side1, side2| {
+        let p = c1.center + u * (side1 * r1);
+        let q = c2.center + u * (side2 * r2);
+        // The two radial endpoints are at most one tolerance apart.
+        // The crossing's chord midpoint can be far from both rims near internal tangency.
+        Hits2::Tangent(p + (q - p) * 0.5)
+    };
+    if (d - outer).abs() <= tol.mm() {
+        return contact(1.0, -1.0);
+    }
+    if (d - inner).abs() <= tol.mm() {
+        let side = if r1 >= r2 { 1.0 } else { -1.0 };
+        return contact(side, side);
     }
     if d > outer || d < inner {
         return Hits2::None;
     }
+    // Distance from c1 along u to the chord through the hits.
+    let a = 0.5 * (d + (r1 - r2) * (r1 + r2) / d);
     let h = ((r1 - a) * (r1 + a)).max(0.0).sqrt();
     let base = c1.center + u * a;
     Hits2::Two(base + u.perp() * h, base - u.perp() * h)

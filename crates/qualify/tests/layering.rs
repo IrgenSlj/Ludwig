@@ -28,6 +28,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
     (
         "cli",
         &[
+            "ludwig-drafting",
+            "ludwig-sketchbook",
             "ludwig-engine",
             "ludwig-geometry",
             "ludwig-geometry-occt",

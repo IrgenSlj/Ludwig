@@ -608,12 +608,15 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 name = "ludwig-cli"
 version = "0.0.0"
 dependencies = [
+ "ludwig-drafting",
  "ludwig-engine",
  "ludwig-geometry",
  "ludwig-geometry-occt",
  "ludwig-geometry-truck",
  "ludwig-preview",
  "ludwig-qualify",
+ "ludwig-sketchbook",
+ "serde",
  "serde_json",
 ]
 

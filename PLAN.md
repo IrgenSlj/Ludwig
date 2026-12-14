@@ -2,7 +2,7 @@
 
 Modes, module map, flows and build order: [docs/MASTERPLAN.md](docs/MASTERPLAN.md). The engineering spec, which the milestones below consume: [docs/spec/README.md](docs/spec/README.md). Every owner request for the pad, the design and the base, with its stage and state: [docs/BACKLOG.md](docs/BACKLOG.md).
 
-**Status (2026-12-13):** the base (BACKLOG, "R7 in steps") is under way, about 65 % left. Done: R7.1–R7.4 (Ludwig Pad is complete for daily drawing except the media steps S6.4–S6.7), the retrospective (findings T1–T10 in BACKLOG "T. Engineering", its rules in "How the work runs") and T6 (no file over 600 lines). The pad module is 444.4 KB raw and 158.1 KB gzip against 512 and 160 KB (`node tools/pad-check.mjs`); input p99 is under 0.5 ms. T4 (the budget checks in CI) and T11 (the web client's matrices in f64) are done. The kernel's 2D crate `plane` has its curves and hits (M1) and its snaps (M2), and Ludwig 2D's line and polyline run in the pad's session as a second module on the test site (`pad/?tools=drafting`, 180.1 KB gzip under a 192 KB ceiling); the hand and an agent's batch build the same items to the bit (D5, decided). Next (Q4, Q5): M3, the transforms, with the batch as a dry call first (3.2), then the 2D commands one by one (R7.8 with R7.6; the steps, guard rails and decisions in [docs/PLANE.md](docs/PLANE.md), research in `lab/research/kernel-2d/`), each R7.5 shared module coming in with the first command that needs it; R7.7 a clean codebase (with T1–T3 and T7) after; T5 before S6.4. Waiting on the owner: BACKLOG questions 1–12, among them the ground rule for client timers that only show and hide keys (12, T2).
+**Status (2026-12-14).** Ludwig 2D and Pad share commands, data and tests. The drafting host supports snapped Line, Polyline, Move, Copy, Rotate, Mirror and Scale by hand and through typed calls. A call previews on a copy of the book, and approval identifies a single proposal and base revision. The native `ludwig draft` CLI validates and inspects saved 2D books, with the same inspection available over a loopback server. The circle-contact tolerance regression is covered. Browser autosave follows committed edits and protects unreadable or newer browser copies. Circle construction is next in [the 2D sequence](docs/PLANE.md), with recovery and reference fixes queued in [the engineering backlog](docs/BACKLOG.md#u-model-drawing-and-agent). [The model, drawing and agent plan](docs/AGENT-MODEL.md) sets the order for shared 2D, basic 3D, then native harness and MCP. CAD, BIM and CNC modules enter through phase-specific workflows. Standalone Pad release follows Ludwig 2D.
 
 ## Where each part stands
 
@@ -12,9 +12,9 @@ Modes, module map, flows and build order: [docs/MASTERPLAN.md](docs/MASTERPLAN.m
 
 **Materials (2026-12-12):** `crates/material` M1: section hatches as line families in the common hatch-pattern text format, an exact clip with holes, a 15-material metric catalogue after DIN 1356-1 practice, pens by scale; hatch bits pinned on wasm. Next: M2 cell patterns (insulation, timber along the grain, gravel), then drawings call it.
 
-## 1. Qualify the modeling kernel
+## 1. Qualify the 3D comparison backends
 
-Run the same headless sequence on two open-source kernel candidates: sketch, extrude, cut, instance, edit one shared dimension, section and export STEP. Include a near-coincident cut and an invalid profile. Check valid topology, dimensions within a declared tolerance, failure recovery and units after reopening the export in an independent tool. Record reference hardware, build and redistribution requirements, timings and peak memory. Commit the selected backend decision and measured tradeoffs once reproducible. Machine-specific research stays local.
+Run the same headless sequence on two open-source kernel candidates: sketch, extrude, cut, instance, edit one shared dimension, section and export STEP. Include a near-coincident cut and an invalid profile. Check valid topology, dimensions within a declared tolerance, failure recovery and units after reopening the export in an independent tool. Record reference hardware, build and redistribution requirements, timings and peak memory. Record the comparison backends and measured tradeoffs once reproducible. Ludwig develops its own kernel in the order above. Machine-specific research stays local.
 
 - [x] Fixture: invented arched frame detail in `fixtures/modeling/frame-detail.md` and `.json` (`ludwig.fixture/1`). Local origin, profile 1200 × 1600 with a radius 1275 arc, depth 90, 980 × 1180 through opening edited to 1000, six occurrences at 1350 × 1750 pitch, section at z = 45, separate EPSG:28992 map conversion. Oracle values derived analytically; 0.01 mm linear, 1e-6 relative with absolute floors; six failure cases plus a nearby valid cut.
 - [x] Harness: one neutral runner that reads `frame-detail.json` and drives a candidate through the eight operations. Kernel-specific code sits behind a narrow adapter; the runner, expectations and report format are shared. The failure cases run in fresh documents and must not mutate state.
@@ -45,8 +45,8 @@ It prints a loopback URL with a session token. Open it in a browser with WebGL2.
 | 3 | Typed commands (`ludwig_engine::command`), validated before any kernel call; named errors; the document is unchanged on failure | C-06, F-08 | Built |
 | 4 | Dry-run preview while typing, commit on Enter | C-07, C-14 | Built |
 | 5 | Revisions with stale-proposal rejection; undo and redo as new revisions | C-08, C-09, C-10 | Built |
-| 6 | Exact measurement from the kernel: volume per part and per instance set, area, bounds, a verified flag | 04 | Built |
-| 7 | Versioned JSON save (`ludwig.document/1`, atomic) and reopen; stable IDs that are never reused | C-01, C-05 | Built |
+| 6 | Volume per part and per instance set, area and bounds | 04 | Built in preview. Quality and backend capability reporting tracked under U5 |
+| 7 | Versioned JSON save and reopen (`ludwig.document/1`) | C-01, C-05 | Built in preview. Save races and permanent identities tracked under U4 |
 | 8 | STEP export per part in mm or m (AP242 on OCCT) | 09 | Built |
 | 9 | Viewport: orbit, pan, zoom, fit, outlines, and a section plane on x, y or z with capped cuts | V-03, V-12 | Built (WebGL2) |
 | 10 | Exact section loops and dimensions drawn on the cut: line lengths and arc radii from the kernel, one kernel call per distinct cut | 04, D-03 | Built (OCCT; Truck reports `kernel_unsupported`) |
@@ -55,7 +55,7 @@ It prints a loopback URL with a session token. Open it in a browser with WebGL2.
 | 13 | Per-instance placement: move, rotate, and mirror for handing | 11, C-02 | Next |
 | 14 | Several parts and an outliner | 11 | Next |
 | 15 | Sketching outlines in a construction plane with snapping | D-04, D-08, D-09 | Next |
-| 16 | MCP over the same commands, with propose, approve and commit | C-13, 15 | Next |
+| 16 | MCP over the same commands, with propose, approve and commit | C-13, 15 | After basic 3D |
 | 17 | DXF profile in; DXF and dimensioned PDF out | 09, milestone 4 | Later |
 
 **What to test:**
@@ -72,9 +72,9 @@ It prints a loopback URL with a session token. Open it in a browser with WebGL2.
 
 Implement the minimum document for the fixture, typed modeling commands, expected-revision checks, preview, undo/redo and versioned save/reopen. Verify that changing a shared definition updates every instance, a failed edit preserves prior state, and a reopened document reproduces geometry and units. Build the document and scene model, the operator/tool dispatch path and the job scheduler alongside it, so UI, MCP and the AI client all submit the same commands through one validated dispatcher; the shell, scene-graph, operator and job specifications are documents 10, 11, 12 and 14.
 
-## 3. Prove interactive editing and MCP
+## 3. Prove editing, then connect MCP and the native harness
 
-Connect the browser viewport to the native engine. Draw and snap in a construction plane, orbit, section, measure and edit a solid with numeric input. Run the same edit through local MCP. Verify the proposed changes, final dimensions, rejection of a stale proposal and single-step undo from either client.
+After shared 2D and basic 3D, exercise drawing, snapping, sectioning, measuring and editing a solid in the native host. Run the same edit through local MCP and the built-in harness. Verify the proposed changes, final dimensions, rejection of a stale proposal and single-step undo from either client.
 
 Measure p95 frame time, snap latency and edit latency separately on the fixture and a larger instanced scene. Target a 16.7 ms frame budget for interactive orbit on the documented reference laptop. Establish edit and memory budgets from the first measurements.
 

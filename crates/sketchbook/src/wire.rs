@@ -394,14 +394,15 @@ impl Bridge {
         }
     }
 
-    /// Commits the proposal named by `{"base"}` in the first `len` bytes of the buffer. Returns the effects' bits,
+    /// Commits the proposal named by `{"base","proposal"}` in the first `len` bytes of the buffer. Returns the effects' bits,
     /// or [`REFUSED`] plus the length of the reason.
     pub fn commit(&mut self, len: usize) -> u32 {
-        let base =
-            self.text(len).ok().and_then(|text| json::parse(text).ok()).and_then(|v| u64::read(v.get("base")?).ok());
-        let done = base
-            .ok_or_else(|| "a commit names its `base`".to_owned())
-            .and_then(|base| self.pad.commit_proposal(base).map_err(|e| e.to_string()));
+        let ticket = self.text(len).and_then(|text| json::parse(text).map_err(|e| e.to_string()));
+        let done = ticket.and_then(|v| {
+            let base = v.get("base").and_then(|b| u64::read(b).ok()).ok_or("commit needs a base revision")?;
+            let id = v.get("proposal").and_then(|p| p.as_str()).ok_or("commit needs the proposal id")?;
+            self.pad.commit_proposal(base, id).map_err(|e| e.to_string())
+        });
         match done {
             Ok(fx) => fx.bits(),
             Err(why) => REFUSED | self.put(why.as_bytes()),
@@ -416,6 +417,6 @@ impl Bridge {
 
     /// Effects as bits, for a client that wants everything once (start, after a reload).
     pub fn all() -> u32 {
-        Effects { scene: true, chrome: true, view: true, tick: false }.bits()
+        Effects { scene: true, chrome: true, view: true, ..Effects::default() }.bits()
     }
 }
