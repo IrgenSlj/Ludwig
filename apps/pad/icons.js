@@ -109,7 +109,7 @@ const SMALL = {
 
 const svg = ([box, body], size) => `<svg ${size} viewBox="${box} ${box.split(' ')[2]}" aria-hidden="true">${body}</svg>`;
 
-/** An icon that fills a round key's face (index.html sizes `svg.fit` to the key's inner diameter); `big` takes the group key's cut. */
+/** An icon that fills the key's face (index.html sizes `svg.fit` inside the rim); `big` takes the group key's cut. */
 export function keyIcon(id, big = false) {
   const cut = (big && KEY[id]) || SMALL[id];
   return cut ? svg(cut, 'class="fit"') : '';

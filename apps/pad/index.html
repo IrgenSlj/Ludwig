@@ -6,11 +6,11 @@
 <title>Ludwig Pad</title>
 <!-- Tab icon: the column mark small, a red badge with the angles in white (DECISIONS "The mark"). -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-121 -121 242 242'%3E%3Crect x='-121' y='-121' width='242' height='242' rx='37' fill='%23C4401F'/%3E%3Cg fill='%23fff'%3E%3Cpath d='M4.5,-4.5 L89.5,-4.5 L89.5,-12.5 A4,4 0 0 0 85.5,-16.5 L28.5,-16.5 A12,12 0 0 1 16.5,-28.5 L16.5,-85.5 A4,4 0 0 0 12.5,-89.5 L4.5,-89.5 Z'/%3E%3Cpath d='M4.5,4.5 L4.5,89.5 L12.5,89.5 A4,4 0 0 0 16.5,85.5 L16.5,28.5 A12,12 0 0 1 28.5,16.5 L85.5,16.5 A4,4 0 0 0 89.5,12.5 L89.5,4.5 Z'/%3E%3Cpath d='M-4.5,4.5 L-89.5,4.5 L-89.5,12.5 A4,4 0 0 0 -85.5,16.5 L-28.5,16.5 A12,12 0 0 1 -16.5,28.5 L-16.5,85.5 A4,4 0 0 0 -12.5,89.5 L-4.5,89.5 Z'/%3E%3Cpath d='M-4.5,-4.5 L-4.5,-89.5 L-12.5,-89.5 A4,4 0 0 0 -16.5,-85.5 L-16.5,-28.5 A12,12 0 0 1 -28.5,-16.5 L-85.5,-16.5 A4,4 0 0 0 -89.5,-12.5 L-89.5,-4.5 Z'/%3E%3C/g%3E%3C/svg%3E">
-<meta name="claude:search" content="Ludwig Pad: a sketchbook for drawing by hand with a mouse, pen or touch on paper and tracing sheets. Every control is a round key in one rail on the left, like an old typewriter's: tap a key for its last tool, hold it and slide up or down for the others (select, hand, free line, polyline, pencils, pens, brush, eraser, marker, section hatch, wash, screen tone, measure, text and sticky notes). The keys under the tools show the nib, line, pattern, colour and note paper and open their choices beside the rail. Select, move, copy and delete marks, step through overlapping ones with Tab, latch the pen with a double tap, zoom and pan. Layers are sheets of paper and trace: matte, satin, gloss, blueprint, blackboard, tracing and yellow trace, endless or cut to A4–A0 or a roll, with a cut, torn or taped edge; hide, lock, veil, reorder and rename them. A page can be drawn to a standard scale, with a scale bar and lengths read in mm; the screen is calibrated against a bank card. The next sheet and the next visit start from what was used last.">
+<meta name="claude:search" content="Ludwig Pad: a sketchbook for drawing by hand with a mouse, pen or touch on paper and tracing sheets. Rounded-square keys sit in one rail on the left: tap a key for its last tool, hold it and slide up or down for the others (select, hand, free line, polyline, pencils, pens, brush, eraser, marker, section hatch, wash, screen tone, measure, text and sticky notes). The keys under the tools show the nib, line, pattern, colour and note paper and open their choices beside the rail. Select, move, copy and delete marks, step through overlapping ones with Tab, latch the pen with a double tap, zoom and pan. Layers are sheets of paper and trace: matte, satin, gloss, blueprint, blackboard, tracing and yellow trace, endless or cut to A4–A0 or a roll, with a cut, torn or taped edge; hide, lock, veil, reorder and rename them. A page can be drawn to a standard scale, with a scale bar and lengths read in mm; the screen is calibrated against a bank card. The next sheet and the next visit start from what was used last.">
 <style>
 /* The rail floats over the canvas. Rounded square keys reveal their faces on hover and selection. */
 :root{--paper:#F6F5F1;--rule:#D8D6CF;--ink:#1E2026;--graphite:#5B6068;--muted:#80848B;--focus:#3266C4;--latch:#E9A93A;
-  --k:calc(clamp(42px,7.4vh,56px)*.85);--s:calc(var(--k)*.76);--m:calc(var(--k)*1.18);--rim:1.25px;--gap:9px;
+  --k:calc(clamp(42px,7.4vh,56px)*.85);--s:calc(var(--k)*.76);--m:calc(var(--k)*1.18);--rim:1.25px;--gap:9px;--key-corner:15.3%;
   --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .12 0 0 0 0 .12 0 0 0 0 .14 .8 0 0 0 -.33'/%3E%3C/filter%3E%3Crect width='96' height='96' filter='url(%23g)'/%3E%3C/svg%3E")}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -41,7 +41,7 @@ button{font:inherit;color:inherit}
 /* Keys at rest (rest.js): a group fades slowly out of sight and out of reach, and comes back quickly. */
 body.rest-file #rail>.key.mark,body.rest-tools #tools>*,body.rest-values #values>*,body.rest-foot :is(#foot>*,#close){opacity:0;pointer-events:none;
   transition:transform .07s ease-out,box-shadow .07s ease-out,opacity .7s ease-in}
-.key{--f1:#FCFBF7;--f2:#E3E0D6;--corner:24%;position:relative;flex:none;display:grid;place-items:center;width:var(--k);height:var(--k);padding:0;border:0;border-radius:var(--corner);cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;color:var(--ink);
+.key{--f1:#FCFBF7;--f2:#E3E0D6;position:relative;flex:none;display:grid;place-items:center;width:var(--k);height:var(--k);padding:0;border:0;border-radius:var(--key-corner);cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;color:var(--ink);
   background:transparent;transition:transform .07s ease-out,box-shadow .07s ease-out,opacity .18s ease-out}
 .key.s{width:var(--s);height:var(--s)}
 .key:is(:hover,:focus-visible,:active,.hot,[aria-pressed=true]){
@@ -149,7 +149,7 @@ body.hosted #rail{bottom:calc(12px + 5*(var(--s) + var(--gap)))}
 .popup .slider input{flex:1;accent-color:var(--graphite)}
 .popup .actions{border-top:1px solid var(--rule);padding-top:8px}
 .popup .actions .danger{margin-left:auto}
-.panel .row .stock{width:26px;height:26px;padding:0;border-radius:50%;background:var(--grain) 0 0/48px 48px,var(--c);box-shadow:inset 0 0 0 1px rgba(30,32,38,.22)}
+.panel .row .stock{width:26px;height:26px;padding:0;border-radius:var(--key-corner);background:var(--grain) 0 0/48px 48px,var(--c);box-shadow:inset 0 0 0 1px rgba(30,32,38,.22)}
 .panel .row .stock[aria-pressed=true]{background:var(--grain) 0 0/48px 48px,var(--c);box-shadow:inset 0 0 0 1px rgba(30,32,38,.22),0 0 0 2px var(--paper),0 0 0 3.5px var(--ink)}
 #calibrate{max-width:calc(100vw - 100px)}
 #calibrate .card{flex:none;border:1.5px dashed var(--ink);border-radius:calc(var(--mm)*3.18);background:rgba(255,255,255,.35)}
@@ -179,7 +179,7 @@ body:has(#column.on) #bar{visibility:hidden}
 .panel .row .screen-share.sharing{background:#1E2026}
 #screen-stop{position:fixed;top:10px;right:10px;z-index:5;padding:4px 10px;border:0;border-radius:8px;
   color:#fff;background:#1E2026;font-size:12px;cursor:pointer}
-.ib{position:relative;width:28px;height:28px;padding:0!important;justify-content:center;border-radius:50%!important}
+.panel button.ib{position:relative;width:28px;height:28px;padding:0;justify-content:center;border-radius:var(--key-corner)}
 .ib[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
 .ib.off svg{opacity:.4}
 .ib.off::after{content:"";position:absolute;left:6px;right:6px;top:50%;height:1.5px;background:var(--ink);transform:rotate(-40deg)}
