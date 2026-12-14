@@ -4,8 +4,12 @@
 set -eu
 cd "$(dirname "$0")/.."
 out=target/wasm32-unknown-unknown/wasm/ludwig_sketchbook_web.wasm
-cargo build -p ludwig-sketchbook-web --target wasm32-unknown-unknown --profile wasm --locked
+# The wasm profile strips debug info, so the linker can remove padding from relocated LEB encodings.
+build() {
+  cargo rustc -p ludwig-sketchbook-web --target wasm32-unknown-unknown --profile wasm --locked "$@" -- -C link-arg=--compress-relocations
+}
+build
 cp "$out" apps/pad/pad.wasm
-cargo build -p ludwig-sketchbook-web --target wasm32-unknown-unknown --profile wasm --locked --features drafting
+build --features drafting
 cp "$out" apps/pad/drafting.wasm
 ls -l apps/pad/pad.wasm apps/pad/drafting.wasm

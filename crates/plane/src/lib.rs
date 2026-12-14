@@ -8,6 +8,7 @@
 //! - [`guide`]: tracking lines at whole degrees, from the last point and through points the cursor rested on.
 //! - [`snap`]: the exact point a pick means, by kind and priority, with the construction that finds it again.
 //! - [`path`]: segments and arcs end to end, sharing their ends bit for bit: the body a drawing keeps.
+//! - [`build`]: geometric constructions from model-space inputs and their path representation.
 //! - [`place`]: moves, turns, uniform scales and mirrors of points, curves and paths; exact at quarter turns and on
 //!   the axes.
 //!
@@ -17,6 +18,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod build;
 pub mod curve;
 pub mod guide;
 pub mod hit;

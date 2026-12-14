@@ -62,7 +62,7 @@ pub enum Curve {
     Circle(Circle),
 }
 
-fn in_space(p: Point2) -> bool {
+pub(crate) fn in_space(p: Point2) -> bool {
     p.x.abs() <= EXTENT && p.y.abs() <= EXTENT
 }
 

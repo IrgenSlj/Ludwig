@@ -2,7 +2,15 @@
 
 Modes, module map, flows and build order: [docs/MASTERPLAN.md](docs/MASTERPLAN.md). The engineering spec, which the milestones below consume: [docs/spec/README.md](docs/spec/README.md). Every owner request for the pad, the design and the base, with its stage and state: [docs/BACKLOG.md](docs/BACKLOG.md).
 
-**Status (2026-12-14).** Ludwig 2D and Pad share commands, data and tests. The drafting host supports snapped Line, Polyline, Move, Copy, Rotate, Mirror and Scale by hand and through typed calls. A call previews on a copy of the book, and approval identifies a single proposal and base revision. The native `ludwig draft` CLI validates and inspects saved 2D books, with the same inspection available over a loopback server. The circle-contact tolerance regression is covered. Browser autosave follows committed edits and protects unreadable or newer browser copies. Circle construction is next in [the 2D sequence](docs/PLANE.md), with recovery and reference fixes queued in [the engineering backlog](docs/BACKLOG.md#u-model-drawing-and-agent). [The model, drawing and agent plan](docs/AGENT-MODEL.md) sets the order for shared 2D, basic 3D, then native harness and MCP. CAD, BIM and CNC modules enter through phase-specific workflows. Standalone Pad release follows Ludwig 2D.
+**Status (2026-12-14).** Ludwig 2D and Pad share commands, data and tests. Line, Polyline, Move, Copy, Rotate,
+Mirror and Scale work by hand and through typed proposals. CLI and loopback inspection read saved books.
+Browser autosave follows committed edits and protects unreadable or newer browser copies.
+
+Circle constructors and their closed-path representation are verified. Next are circle calls and the pointer tool
+in [the 2D sequence](docs/PLANE.md). See the [engineering backlog](docs/BACKLOG.md#u-model-drawing-and-agent) for
+durability, reference, and drawing work. The [model, drawing and agent plan](docs/AGENT-MODEL.md) keeps shared
+2D first, basic 3D second, and the native harness and MCP third. CAD, BIM and CNC enter through phase-specific
+workflows. Standalone Pad release follows Ludwig 2D.
 
 ## Where each part stands
 

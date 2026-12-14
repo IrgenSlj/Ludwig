@@ -82,7 +82,13 @@ fn c3(p: Point3) -> Coord3D<f64> {
 /// `Positive` when `c` lies left of the directed line `a → b` (the three
 /// turn counter-clockwise), `Negative` when right, `Zero` when collinear.
 pub fn orient2d(a: Point2, b: Point2, c: Point2) -> Orientation {
-    Orientation::of(robust::orient2d(c2(a), c2(b), c2(c)))
+    Orientation::of(orient2d_det(a, b, c))
+}
+
+/// Estimate of twice the signed triangle area with the exact sign of [`orient2d`].
+/// A constructed point using this magnitude still needs a geometric residual check.
+pub fn orient2d_det(a: Point2, b: Point2, c: Point2) -> f64 {
+    robust::orient2d(c2(a), c2(b), c2(c))
 }
 
 /// `Positive` when `d` lies on the side of the plane through `a`, `b`, `c`
