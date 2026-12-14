@@ -26,7 +26,7 @@ pub struct Ground {
     /// The closed sheet outline in sheet units, empty for an endless sheet. The lower edge runs
     /// left to right, then the upper edge runs right to left at matching x coordinates.
     pub shape: Vec<Point2>,
-    /// Drawn over the sheet's items: tape across the corners.
+    /// Tape across the paper's corners, part of its surface.
     pub over: Vec<Part>,
 }
 

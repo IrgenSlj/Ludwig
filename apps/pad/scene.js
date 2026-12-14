@@ -111,7 +111,7 @@ export function decode(view, on) {
           for (let k = 0; k < len; k++) shape[k] = r.f32();
           const { parts: over } = r.parts();
           list.push({ sheet, trace: (flags & 1) !== 0, dark: (flags & 2) !== 0, shadow: (flags & 4) !== 0,
-            tone, grain, sheen, opacity, shift: [sx, sy], ox, oy, shape, over });
+            covers: (flags & 8) !== 0, tone, grain, sheen, opacity, shift: [sx, sy], ox, oy, shape, over });
         }
         on.layers(list);
         break;

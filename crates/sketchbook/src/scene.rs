@@ -39,9 +39,11 @@ pub struct Upsert {
 pub struct Layer {
     pub sheet: Handle,
     pub trace: bool,
+    /// Whether this paper conceals lower marks inside its outline.
+    pub covers: bool,
     /// The sheet's paper and edge.
     pub ground: Ground,
-    /// How opaque the whole sheet shows over what lies below, paper and ink together.
+    /// Opacity of paper and tape. Mark opacity is carried by each paint part.
     pub opacity: f64,
     /// The whole sheet, its draft too, shown moved by this, in sheet units.
     pub shift: Vec2,
@@ -262,6 +264,7 @@ impl Scene {
         Layer {
             sheet: handle,
             trace: sheet.head.kind == SheetKind::Trace,
+            covers: sheet.head.covers(),
             ground,
             opacity: sheet.head.opacity.within(MIN_OPACITY, 1.0),
             shift: framed.map_or(Vec2::ZERO, |f| f.shift),

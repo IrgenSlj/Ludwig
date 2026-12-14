@@ -25,10 +25,9 @@
 //! `bytes` and that many bytes of UTF-8, padded with zeros to a whole word), 7 lens (one run of its centre and a
 //! point on its rim, `width` its power, the colour its tint).
 //!
-//! A layer's `flags` are 1 trace, 2 dark paper, 4 casts a shadow; `tone` is its paper as `0xRRGGBBAA` (alpha: how
-//! opaque it lies); `opacity` is the whole sheet's over what lies below, paper and ink together; `shift` moves the
-//! whole sheet, its items and the draft over it too, in sheet units (a drag of the paper); `shape` is one run, the
-//! sheet's outline (empty: it covers the view); `over` is parts drawn over its items (tape), in the `parts` form.
+//! A layer's `flags` are 1 trace, 2 dark paper, 4 casts a shadow, 8 covers lower marks. `tone` is the paper as
+//! `0xRRGGBBAA` (alpha: the stock's veil). `opacity` applies to paper and tape. `shift` moves the entire layer in
+//! sheet units. `shape` is one run, the sheet's outline (empty: it covers the view); `over` carries the tape parts.
 //!
 //! `coats` is `n`, then per coat `look, parts`. Looks: 1 acrylic, 2 metal, 3 engraving, 4 a mark. A metal part
 //! whose first run has four points is a bar, shaded across from its first point to its last; any other metal part
@@ -180,7 +179,7 @@ pub fn encode(delta: &Delta, out: &mut Vec<u8>) {
         for l in layers {
             let g = &l.ground;
             w.u32(l.sheet);
-            w.u32(u32::from(l.trace) | u32::from(g.dark) << 1 | u32::from(g.shadow) << 2);
+            w.u32(u32::from(l.trace) | u32::from(g.dark) << 1 | u32::from(g.shadow) << 2 | u32::from(l.covers) << 3);
             w.u32(g.tone.0);
             w.f32(g.grain);
             w.f32(g.sheen);

@@ -437,6 +437,22 @@ check(/tangent_ends/.test(refusal(() => arcPad.call({
   id: 'polyline', args: { refs: [[-5, 0], [0, 0], [5, 5]], tangent_ends: [1] },
 }))), 'a tangent arc needs a previous span');
 
+const coverPad = new Pad(await instantiate(bytes), 14, 0);
+let visibleSheets;
+const readSheets = () => decode(coverPad.scene(), {
+  reset() {}, layers: list => { visibleSheets = list; }, remove() {}, upsert() {}, order() {}, draft() {},
+});
+const coverSheet = coverPad.chrome().sheet;
+readSheets();
+check(visibleSheets.length === 1 && visibleSheets[0].covers, 'full paper reports that it covers lower ink');
+coverPad.command({ do: 'sheet_state', sheet: coverSheet, opacity: 1 - 1e-10 });
+readSheets();
+check(visibleSheets[0].opacity === 1 && !visibleSheets[0].covers,
+  'cover decision remains exact when scene opacity rounds to full in f32');
+coverPad.command({ do: 'new_sheet', kind: 'trace', name: 'Clear cover fixture' });
+readSheets();
+check(visibleSheets[1].trace && !visibleSheets[1].covers, 'trace never hides lower ink');
+
 const gzip = gzipSync(bytes, { level: 9 }).length;
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);
 check(gzip <= BUDGET.gzipBytes, `wasm gzip ${gzip} B`);

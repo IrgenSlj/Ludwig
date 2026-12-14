@@ -118,7 +118,7 @@ export class Grounds {
 
   /**
    * Lays the layer's paper under its items on `g`. `m` maps sheet units to CSS px, `k` is the device pixel ratio
-   * and `w`, `h` the canvas in device px.
+   * and `w`, `h` the canvas in device px. Returns the projected outline, or null for endless paper.
    */
   under(g, layer, m, k, w, h) {
     const alpha = (layer.tone & 255) / 255;
@@ -188,5 +188,6 @@ export class Grounds {
       g.lineWidth = k;
       g.stroke(path);
     }
+    return path;
   }
 }

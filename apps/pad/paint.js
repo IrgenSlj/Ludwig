@@ -1,9 +1,7 @@
-// Draws the scene on a canvas: the desk, then per layer its paper, its items and the tape over them, then the
-// drafting instruments lying on top. Paths are built once per item version, in sheet units relative to the item's
-// origin; panning and zooming only change the transform. Items outside the screen are skipped by their bounds. A
-// paper ground shown less than opaque is drawn on a second canvas and laid on at its opacity. The ink keeps
-// its own opacity. A layer's shift moves its whole drawing without resending it. A lens on
-// an instrument shows what lies beneath it drawn again, enlarged about its centre and clipped to it (`through`).
+// Paper and tape build the surface beneath the marks. An opaque sheet covers lower marks inside its outline.
+// Visible marks keep their own alpha as translucent surfaces change. Paths are cached per item version in
+// sheet units. Panning, zooming and moving a sheet only change their transforms. The same painter composes
+// the viewport, a plot and the view through an instrument's lens.
 
 import { decode } from './scene.js';
 import { DESK, Grounds } from './ground.js';
@@ -14,7 +12,7 @@ export class Painter {
   constructor(canvas) {
     this.canvas = canvas;
     this.g = canvas.getContext('2d', { desynchronized: true });
-    this.off = document.createElement('canvas'); // a layer below full opacity
+    this.off = document.createElement('canvas'); // shared scratch for paper blending and ink
     this.og = this.off.getContext('2d');
     this.grounds = new Grounds(this.g);
     this.items = new Map(); // handle -> { sheet, ox, oy, parts, box }
@@ -148,10 +146,49 @@ export class Painter {
     this.instruments.frame(this.m, this.dpr);
   }
 
-  /** Every layer seen through view `m`, skipping what lies outside `see` (sheet units). */
+  /** Compose the paper stack first, with an independent ink pass for overlapping sheets. */
   sheets(m, see) {
+    const { g, og, canvas, layers } = this;
     const px = 1 / Math.hypot(m[0], m[1]); // one CSS px in sheet units
-    for (const layer of this.layers) this.layer(this.g, layer, m, see, px);
+    const base = layers.findLastIndex(layer => layer.covers && !layer.shape.length);
+    const shown = layers.slice(Math.max(0, base));
+    const passes = shown.map(layer => {
+      const [sx, sy] = layer.shift;
+      const [a, b, c, d, e, f] = m;
+      const view = sx || sy ? [a, b, c, d, e + a * sx + c * sy, f + b * sx + d * sy] : m;
+      const box = sx || sy ? [see[0] - sx, see[1] - sy, see[2] - sx, see[3] - sy] : see;
+      const outline = this.ground(layer, view);
+      if (layer.over.length && layer.opacity) {
+        g.globalAlpha = layer.opacity;
+        this.paint(g, view, { ox: layer.ox, oy: layer.oy, parts: layer.over }, px);
+        g.globalAlpha = 1;
+      }
+      return { layer, view, box, outline };
+    });
+    if (passes.length === 0) return;
+    if (passes.length === 1) {
+      const { layer, view, box } = passes[0];
+      this.marks(g, layer, view, box, px);
+      return;
+    }
+
+    // Ground blending has finished using the scratch canvas. Mask lower ink only under opaque paper,
+    // using the same projected outline as the paper pass, then add each sheet's own marks.
+    og.setTransform(1, 0, 0, 1, 0, 0);
+    og.clearRect(0, 0, canvas.width, canvas.height);
+    for (const { layer, view, box, outline } of passes) {
+      if (layer.covers && outline) {
+        og.save();
+        og.setTransform(1, 0, 0, 1, 0, 0);
+        og.globalCompositeOperation = 'destination-out';
+        og.fillStyle = '#000';
+        og.fill(outline);
+        og.restore();
+      }
+      this.marks(og, layer, view, box, px);
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(this.off, 0, 0);
   }
 
   ground(layer, m) {
@@ -163,13 +200,14 @@ export class Painter {
       lg.setTransform(1, 0, 0, 1, 0, 0);
       lg.clearRect(0, 0, canvas.width, canvas.height);
     }
-    this.grounds.under(lg, layer, m, dpr, canvas.width, canvas.height);
+    const outline = this.grounds.under(lg, layer, m, dpr, canvas.width, canvas.height);
     if (faded) {
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalAlpha = layer.opacity;
       g.drawImage(this.off, 0, 0);
       g.globalAlpha = 1;
     }
+    return outline;
   }
 
   /**
@@ -186,14 +224,8 @@ export class Painter {
     this.instruments.frame(m, dpr, below);
   }
 
-  /** One layer on `g` through view `view`: its paper, its items, the tape over them and the draft, moved by the
-   * layer's shift. */
-  layer(g, layer, view, see, px) {
-    const [sx, sy] = layer.shift;
-    const [a, b, c, d, e, f] = view;
-    const m = sx || sy ? [a, b, c, d, e + a * sx + c * sy, f + b * sx + d * sy] : view;
-    const box = sx || sy ? [see[0] - sx, see[1] - sy, see[2] - sx, see[3] - sy] : see;
-    this.ground(layer, m);
+  /** Committed marks and the transient draft on this sheet. */
+  marks(g, layer, m, box, px) {
     const hidden = this.draft && this.draft.sheet === layer.sheet ? this.draft.hidden : null;
     for (const h of this.orders.get(layer.sheet) || []) {
       if (hidden && hidden.has(h)) continue;
@@ -202,11 +234,6 @@ export class Painter {
       const { box: b0, ox, oy } = it;
       if (ox + b0[2] < box[0] || ox + b0[0] > box[2] || oy + b0[3] < box[1] || oy + b0[1] > box[3]) continue;
       this.paint(g, m, it, px);
-    }
-    if (layer.over.length && layer.opacity) {
-      g.globalAlpha = layer.opacity;
-      this.paint(g, m, { ox: layer.ox, oy: layer.oy, parts: layer.over }, px);
-      g.globalAlpha = 1;
     }
     if (this.draft && this.draft.sheet === layer.sheet) this.paint(g, m, this.draft, px);
   }

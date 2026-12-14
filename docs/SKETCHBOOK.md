@@ -34,9 +34,8 @@ Outside the crate:
   points as `f32` offsets from it, so far-from-zero frames keep sub-mm
   detail. A note's part carries its frame, its corners and its text as
   UTF-8. A layers record carries each sheet's ground, bottom first: flags
-  (trace, dark, shadow), the sheet's opacity and shift, tone with its
-  opacity, tooth, sheen, the outline and the parts laid over the marks
-  (tape). An instrument record carries a
+  (trace, dark, shadow, covers lower marks), the paper opacity and shift, tone
+  with its stock veil, tooth, sheen, the outline and tape parts. An instrument record carries a
   kind's body once, in its own mm, as coats; a desk record carries each
   instrument's pose (place, axis, mm per sheet unit) with every change; an
   over record carries the figures drawn above it (the compass, the quick
@@ -51,8 +50,9 @@ Outside the crate:
     inputs.
   - `paint.js` draws the scene to a canvas: one `Path2D` per item version and
     one transform per frame; note text through the note's own transform. A
-    paper ground below full opacity is drawn on an offscreen canvas and laid
-    on at its opacity before the ink. A shifted sheet uses its own transform.
+    paper ground below full opacity is drawn on a scratch canvas. After the paper
+    and tape pass, the same canvas composites ink in sheet order and masks lower
+    ink inside opaque footprints. A shifted sheet uses its own transform.
   - `ground.js` paints each sheet's ground under its marks: a tooth tile per
     tone and grain, cached, laid at the sheet's origin; sheen, shadow and
     outline from the record.
@@ -276,9 +276,10 @@ there. [AppKit `NSWindow`](https://developer.apple.com/documentation/appkit/nswi
 
 ## Sheet appearance and plot
 
-The layer slider changes the paper ground, edge and tape from transparent to full opacity. Ink has
-its own opacity. Trace veil is part of the ground, so setting a trace paper to 100% still shows its
-translucent stock. Hiding a sheet hides both ground and ink, and the session keeps drawing off it.
+The layer slider changes the paper ground, edge and tape. Marks retain their own opacity, including
+marks on sheets below a trace or translucent paper. An opaque paper conceals lower marks inside its
+outline. Trace stock has its own veil even at 100%. Hiding a sheet hides its ground and ink, and the
+session keeps drawing off it.
 
 **File → Plot view** sends the visible viewport composition to the browser's print dialog. It
 uses the same painter for paper texture, trace veil, ink, the displayed Screen frame and visible
