@@ -5,6 +5,8 @@ Each entry is name -> (drawing, colour, acting part indices, filled part indices
 
 INK, BLUE, OCHRE, CLAY, OLIVE = "#1C1B19", "#2B4C8C", "#8F661A", "#A84A2C", "#5E6A3C"
 
+ZOOM_CORNERS = '<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/>'
+
 # Colour says what kind of action a command is: look and measure, draw, make and cut, change and accept, file.
 COMMANDS = {
     "pan": (
@@ -13,7 +15,7 @@ COMMANDS = {
         BLUE, [], [1],
     ),
     "zoom fit": (
-        '<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M8 17v-6l4-3.5 4 3.5v6z"/>',
+        ZOOM_CORNERS + '<path d="M8 17v-6l4-3.5 4 3.5v6z"/>',
         BLUE, [1], [],
     ),
     "line": (

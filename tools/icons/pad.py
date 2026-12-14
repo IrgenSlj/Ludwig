@@ -18,7 +18,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import sketch  # noqa: E402
-from ludwig import BLUE, CLAY, COMMANDS, INK, OCHRE, OLIVE  # noqa: E402
+from ludwig import BLUE, CLAY, COMMANDS, INK, OCHRE, OLIVE, ZOOM_CORNERS  # noqa: E402
 
 OUT = os.path.join(HERE, "..", "..", "apps", "pad", "icons.js")
 GRAPHITE, MUTED = "#4F5358", "#66696F"
@@ -231,6 +231,15 @@ DRAWN = {
         '<path d="M7 17V11C7 8.8 8.8 7 11 7H16.4"/>'
         '<path d="M16 4.2 20.2 7 16 9.8z" fill="currentColor"/><path d="M4.2 16.6 7 20.8 9.8 16.6z" fill="currentColor"/>',
         INK,
+    ),
+    "fit": (
+        ZOOM_CORNERS + f'<path d="M12 5.8l5.5 3.2v6L12 18.2 6.5 15V9zM6.5 9l5.5 3.2L17.5 9M12 12.2v6"{ACT}/>',
+        BLUE,
+    ),
+    "arc": (
+        '<path d="M4.5 17C5.5 7 15 3.5 20 9"/>'
+        f'<circle cx="4.5" cy="17" r="1.25"{ACT} fill="currentColor"/><circle cx="20" cy="9" r="1.25"{ACT} fill="currentColor"/>',
+        BLUE,
     ),
     "zoom_in": ('<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/>' f'<path d="M7 10h6M10 7v6"{ACT}/>', BLUE),
     "zoom_out": ('<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/>' f'<path d="M7 10h6"{ACT}/>', BLUE),
@@ -466,7 +475,7 @@ def main():
         "",
         "const svg = ([box, body], size) => `<svg ${size} viewBox=\"${box} ${box.split(' ')[2]}\" aria-hidden=\"true\">${body}</svg>`;",
         "",
-        "/** An icon that fills a round key's face (index.html sizes `svg.fit` to the key's inner diameter); `big` takes the group key's cut. */",
+        "/** An icon that fills the key's face (index.html sizes `svg.fit` inside the rim); `big` takes the group key's cut. */",
         "export function keyIcon(id, big = false) {",
         "  const cut = (big && KEY[id]) || SMALL[id];",
         "  return cut ? svg(cut, 'class=\"fit\"') : '';",

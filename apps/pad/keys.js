@@ -1,4 +1,4 @@
-// Round keys after an old typing machine's, and the column of smaller keys one opens beside the rail. A key acts
+// Rounded-square keys and the column of smaller keys one opens beside the rail. A key acts
 // on a tap (a tool key picks its group's last tool; a value key opens its choices). Holding any key opens its
 // column; still holding, sliding up or down walks through its keys (or onto one), and letting go picks the key
 // the walk rests on. A column may hold a wheel instead (`wheel.js`), which the same hold turns. A mouse or pen
@@ -15,7 +15,7 @@ const PEEK_MS = 1000;
 /** A preview closes this long after the pointer has left both the key and the column. */
 const LEAVE_MS = 400;
 
-/** A round key: `big` for a group, else the small size every other key has. */
+/** A rail key: `big` for a group, else the small size every other key has. */
 export function key(big, attrs, html = '') {
   return h('button', { class: big ? 'key' : 'key s', ...attrs }, html);
 }

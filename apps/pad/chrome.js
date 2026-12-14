@@ -88,7 +88,7 @@ export class Chrome {
                 'aria-label': name,
                 disabled: id === 'fit' && !this.state?.status.selected ? '' : null,
                 onclick: act(cmd),
-              }, `${keyIcon(id === 'fit' ? 'zoom_in' : id)}<span class="name">${esc(name)}</span>`),
+              }, `${keyIcon(id)}<span class="name">${esc(name)}</span>`),
             ),
             { focus, label: 'Zoom' },
           );
