@@ -46,6 +46,8 @@ A snap's construction is the reference both use.
 9. **Tests carry the behaviour.** A closed form is checked exactly. The oracle is checked within tolerance, through
    areas, points, tangent points and membership, never topology counts. Properties are checked on random input. Every
    decided edge case has its own test.
+10. **A call is an agent's tool.** A step that adds a row's call adds its example, and a scripted task once
+    `fixtures/agent/` exists; a refusal it adds has a code ([AGENT-MODEL wiring](AGENT-MODEL.md#the-native-loop-after-basic-3d)).
 
 ## The crate
 

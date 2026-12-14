@@ -58,6 +58,17 @@ A drawing gesture first picks a mark and resolves it to an authored operation. M
 
 A small loop comes first, on the drafting rows' existing dry call and commit (BACKLOG U11). It has four tools: the callable rows with an example each, bounded inspection, a proposal with checks, and a commit naming the proposal and its base. A scripted adapter replays five synthetic tasks with no network; one adapter then streams from a model server on loopback over the standard library, with no new dependency. The provider stream and the pure loop are copied from the owner's other Rust agent project, with their tests. It is the first slice of the loop below, not a second design: 3D commands join the same four tools when basic 3D has its first qualified command.
 
+The kernel and the loop develop in parallel through eight wiring points. The kernel crates own each contract and its pinning test; the loop only lists what they offer and names no row, reference kind or check kind in its code.
+
+- **Rows:** a row with a call is a tool. Each ships with one example argument object, and a test proposes every example on a fixture book.
+- **References:** the reference kinds are a table the reader matches on and the capabilities answer prints.
+- **Checks:** tagged kinds (`length` first, the untagged form still read as it); new kinds arrive with the steps that can measure them.
+- **Proposals:** one document port (revision, inspect, propose, commit) with an adapter per kernel and one conformance test for both.
+- **Refusals:** a stable code per case (stale, superseded, failed check, unknown row, bad arguments with their path, refused geometry) beside the message.
+- **Reads:** the reader lives in the sketchbook, not the CLI; sheet rows carry units and scale, item rows bounds and length.
+- **Canvas:** the pad draws a kept proposal as an overlay, the same for a typed one and an agent's.
+- **Tasks:** scripted tasks in `fixtures/agent/` replay with no model in the kernel's tests; each new callable row adds one.
+
 Once basic 3D is qualified, start with one Rust worker and the existing document writer. A bounded message channel can join the UI, worker and writer in a native host. A scripted adapter first returns typed tool calls that the harness can replay without network or credentials. Once the contract and task suite hold, add one feature-gated streaming HTTP adapter on the worker. Use the repository JSON boundary or evaluate a small adapter-local dependency for request encoding and TLS. Measure the actual native build, transitive licences and cancellation behavior before adopting an SDK. Credentials live at the native host boundary. The WASM drawing module stays free of provider code. Introduce a Rust MCP adapter over the same contracts once there is a local external-client use case. Pin the protocol revision and test the same authorization and proposal rules over both transports.
 
 1. Capture intent, the document revision, a scoped selection, active sheet or view, working frame and unit context. Attach user annotations with explicit item/view references. The canvas can show referenced objects, open questions and a distinct before/after overlay for each proposal.
