@@ -5,6 +5,7 @@
 //! [`refs::Ref`], and a program builds the same items from a typed list of them with no picks ([`refs::lines`],
 //! [`refs::polyline`]), or calls the row with the list as JSON ([`call`]).
 
+mod arc;
 pub mod call;
 mod circle;
 pub mod mark;
@@ -30,7 +31,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 8] = [
+pub static ENTRIES: [Entry; 9] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -53,6 +54,14 @@ pub static ENTRIES: [Entry; 8] = [
         group: Group::Sketch,
         name: "Circle",
         kind: Kind::Plug(Plug { id: "exact_circle", make: circle::tool, controls: CONTROLS, call: Some(circle::call) }),
+        medium: None,
+    },
+    Entry {
+        id: "arc",
+        cmd: &ludwig::ARC,
+        group: Group::Sketch,
+        name: "Arc",
+        kind: Kind::Plug(Plug { id: "exact_arc", make: arc::tool, controls: CONTROLS, call: Some(arc::call) }),
         medium: None,
     },
     Entry {

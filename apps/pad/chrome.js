@@ -1,4 +1,4 @@
-// The chrome, drawn from the pad's chrome state: one rail of round keys on the left (the file key with the mark at
+// The chrome, drawn from the pad's chrome state: one rail of rounded-square keys on the left (the file key with the mark at
 // its head, the tools and what they draw with) over the foot (undo, redo, the layers and the zoom, one block that
 // never wraps, and the close key under it when a host opened the pad), the column and panels they open, the scale
 // bar, the hint beside the active tool, the note field and the toast; the keys rest and wake by the display
@@ -172,9 +172,15 @@ export class Chrome {
       'Pick both ends of a diameter',
       'Pick three points on the circle',
     ][st.choice?.[0] ?? 0]);
+    else if (s.tool === 'arc') say.push([
+      'Pick the start, a point on the arc, then the end',
+      'Pick the start, centre, then end direction',
+      'Pick the start, centre, then end direction',
+      'Pick both ends, then the side and height of the bow',
+    ][st.choice?.[0] ?? 0]);
     else if (s.tool === 'move' || s.tool === 'copy') say.push('Pick a base point, then a destination · Esc cancels');
     else if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
-    const hasMode = s.tool === 'mirror' || s.tool === 'circle';
+    const hasMode = s.tool === 'mirror' || s.tool === 'circle' || s.tool === 'arc';
     if (st.choice && !hasMode) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
@@ -184,6 +190,9 @@ export class Chrome {
       this.toolMode.setAttribute('aria-pressed', String(st.choice?.[0] === 1));
     } else if (s.tool === 'circle') {
       this.toolMode.textContent = ['Centre and radius', 'Diameter', 'Three points'][st.choice?.[0] ?? 0];
+      this.toolMode.removeAttribute('aria-pressed');
+    } else if (s.tool === 'arc') {
+      this.toolMode.textContent = ['Three points', 'Centre · CCW', 'Centre · CW', 'Chord and bow'][st.choice?.[0] ?? 0];
       this.toolMode.removeAttribute('aria-pressed');
     }
     const on = say.length > 0;

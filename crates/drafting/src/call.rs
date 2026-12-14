@@ -101,7 +101,7 @@ pub fn scale_items(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     transform(args, cx, Operation::Scale)
 }
 
-fn curves(cx: &Cx) -> Curves {
+pub(crate) fn curves(cx: &Cx) -> Curves {
     cx.active().map(|s| Curves::of(s, TOL)).unwrap_or_default()
 }
 

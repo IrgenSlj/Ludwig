@@ -37,6 +37,18 @@ impl Hit {
     }
 }
 
+// A pair of these curves produces only a handful of points or intervals, including endpoints brought in
+// by tolerance. Keep the order of equal parameters without linking a general stable sort for each record.
+fn order_by_parameter<T>(items: &mut [T], parameter: impl Fn(&T) -> f64) {
+    for i in 1..items.len() {
+        let mut j = i;
+        while j > 0 && parameter(&items[j]).total_cmp(&parameter(&items[j - 1])).is_lt() {
+            items.swap(j, j - 1);
+            j -= 1;
+        }
+    }
+}
+
 /// Every hit of `a` with `b`, by ascending `t1`.
 pub fn hits(a: &Curve, b: &Curve, tol: Tol) -> Vec<Hit> {
     let (ba, bb) = (a.bbox(), b.bbox());
@@ -64,7 +76,7 @@ pub fn hits(a: &Curve, b: &Curve, tol: Tol) -> Vec<Hit> {
             h => decided(a, b, h, tol),
         },
     };
-    out.sort_by(|p, q| p.t1().total_cmp(&q.t1()));
+    order_by_parameter(&mut out, Hit::t1);
     out
 }
 
@@ -104,7 +116,7 @@ pub fn line_hits(line: &Line2, c: &Curve, tol: Tol) -> Vec<Hit> {
         push_new(&mut points, e, tol);
     }
     let mut out: Vec<Hit> = points.into_iter().map(|at| point(kind, at, line.param(at), param(c, at))).collect();
-    out.sort_by(|p, q| p.t1().total_cmp(&q.t1()));
+    order_by_parameter(&mut out, Hit::t1);
     out
 }
 
@@ -202,7 +214,7 @@ fn together(a: &Curve, b: &Curve, tol: Tol) -> Vec<Hit> {
         push_new(&mut points, e, tol);
     }
     let mut cuts: Vec<(f64, Point2)> = points.iter().map(|&p| (param(a, p), p)).collect();
-    cuts.sort_by(|p, q| p.0.total_cmp(&q.0));
+    order_by_parameter(&mut cuts, |p| p.0);
     let closed = a.ends().is_none();
     if closed && cuts.is_empty() {
         // Two circles of one carrier: the whole of each.

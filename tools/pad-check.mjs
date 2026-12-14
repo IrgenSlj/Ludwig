@@ -402,6 +402,28 @@ const fromCircle = (on) => circlePad.call({ id: 'line', args: { refs: [on, [10, 
 check(fromCircle({ on: 'quadrant', curve, quarter: 0 }).made[0].length === 5, 'reopened circle provides quadrant snaps');
 check(/does not resolve/.test(refusal(() => fromCircle({ on: 'end', curve, t: 0 }))), 'circle has no seam endpoint');
 
+const arcPad = new Pad(await instantiate(dBytes), 13, 0);
+const arcArgs = [
+  { through: [[0, 0], [5, 5], [10, 0]] },
+  { start: [0, 0], center: [5, 0], end: [10, 0], ccw: false },
+  { start: [0, 0], end: [10, 0], radius: 5, side: 'left' },
+];
+const arcs = arcArgs.map(args => arcPad.call({ id: 'arc', args, checks: [{ item: 0, length: 5 * Math.PI }] }));
+check(arcs.every(p => p.ok && bits(p.made[0].body) === bits(arcs[0].made[0].body)),
+  'three arc constructions agree on an exact semicircle');
+arcPad.commit(arcs.at(-1));
+const arcBook = arcPad.book();
+const savedArc = JSON.parse(arcBook).sheets[0].items[0];
+arcPad.command({ do: 'undo' });
+check(JSON.parse(arcPad.book()).sheets[0].items.every(i => i.meta.deleted), 'arc is one undo step');
+arcPad.command({ do: 'load', book: arcBook });
+const reopenedArc = arcPad.call({
+  id: 'line', args: { refs: [{ on: 'end', curve: { item: savedArc.meta.id }, t: 1 }, [13, 4]] },
+});
+check(reopenedArc.made[0].length === 5, 'reopened arc provides its exact endpoint');
+check(/half the chord/.test(refusal(() => arcPad.call({ id: 'arc', args: { ...arcArgs[2], radius: 4 } }))),
+  'radius smaller than half the chord is refused');
+
 const gzip = gzipSync(bytes, { level: 9 }).length;
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);
 check(gzip <= BUDGET.gzipBytes, `wasm gzip ${gzip} B`);

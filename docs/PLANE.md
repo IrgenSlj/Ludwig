@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 4.2b (arc calls and pointer tool). The saved-book reader is runnable through
+**Now:** step 4.2c (tangent continuation for polyline). The saved-book reader is runnable through
 `ludwig draft` ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 The 2D hit suite covers tolerant internal circle contact in both operand orders,
 including no hit and two crossings on either side of the contact band.
@@ -271,12 +271,17 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   uses the robust orientation of the three witnesses to choose the sweep. `build::arc_radius` takes a start, an
   end, a radius and a side of the directed chord for a minor arc or semicircle. The kernel checks the witness
   and arc extent. The OCCT 7.9.3 probe agrees on ordinary, major, shallow and translated three-point arcs.
-- [ ] **4.2b Arc calls and pointer tool.** An arc from:
-  - three points;
-  - a start, a centre and an end;
-  - a start, an end and a radius, with the side taken from the pick.
-
-  Each comes as a batch and as a tool. The polyline gains an arc segment tangent to the one before.
+- [x] **4.2b Arc calls and pointer tool.** Typed arguments are
+  `{"through": [start, witness, end]}`, `{"start": ref, "center": ref, "end": ref, "ccw": bool}`,
+  or `{"start": ref, "end": ref, "radius": number, "side": "left" | "right"}`. Side is the direction
+  of the bow relative to the directed chord. The pointer cycles three points, centre CCW, centre CW,
+  and chord and bow. In centre modes the last pick sets the ray and keeps an on-circle snap exactly.
+  Chord mode uses signed bow height from the chord, up to a semicircle. Its radius can also be supplied
+  numerically through the typed call. Both paths save one analytic span with end references. Native and
+  Wasm tests verify the constructors, preview, exact hand and call results, undo and reopening.
+  Stable insertion sorting for the few intersections per curve pair reduced the drafting Wasm to
+  201,953 B gzip with arcs enabled. Both module size ceilings held.
+- [ ] **4.2c Tangent continuation.** The polyline gains an arc segment tangent to the one before.
 - [ ] **4.3 Tangent–tangent–radius** over lines and circles. The pick's side chooses among up to eight answers.
   Tangent families are refused with a reason (O9).
 - [ ] **4.4 Tangent–tangent–tangent** over lines and circles, with the picks choosing among the answers. It starts

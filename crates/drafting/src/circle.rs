@@ -1,6 +1,6 @@
 //! Circle constructions shared by the call and pointer tool.
 use crate::mark;
-use crate::refs::{Curves, Ref, TOL};
+use crate::refs::{Ref, TOL};
 use crate::tool::{add, picked, target};
 use ludwig_plane::build::{circle_diameter, circle_through};
 use ludwig_plane::curve::{Circle, Refusal};
@@ -61,7 +61,7 @@ pub fn call(args: &Value, cx: &mut Cx) -> Result<Vec<ludwig_sketchbook::edit::Ed
 fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
     let fields = Fields::of(args)?;
     let Value::Obj(keys) = args else { unreachable!("Fields requires an object") };
-    let curves = cx.active().map(|s| Curves::of(s, TOL)).unwrap_or_default();
+    let curves = crate::call::curves(cx);
     let resolve = |r: &Ref| curves.resolve(r, TOL).ok_or_else(|| Error::new("reference does not resolve"));
     let path = match keys.as_slice() {
         [(key, _)] if key == "diameter" || key == "through" => {
