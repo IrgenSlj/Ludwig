@@ -30,9 +30,18 @@ pub fn line(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 
 /// Polyline: `{"refs": [...], "closed": false}`, one path, closed back to its first point when asked.
 pub fn polyline(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
-    let read = |f: Fields| Ok::<_, Error>((f.req::<Vec<Ref>>("refs")?, f.or("closed", false)?));
-    let (refs, closed) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
-    let path = refs::polyline(&curves(cx), &refs, closed, TOL).map_err(why)?;
+    let read = |f: Fields| {
+        Ok::<_, Error>((f.req::<Vec<Ref>>("refs")?, f.or("closed", false)?, f.or("tangent_ends", Vec::<u32>::new())?))
+    };
+    let (refs, closed, tangent_ends) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
+    let path = refs::polyline_with_tangents(
+        &curves(cx),
+        &refs,
+        closed,
+        &tangent_ends.into_iter().map(|i| i as usize).collect::<Vec<_>>(),
+        TOL,
+    )
+    .map_err(why)?;
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
     Ok(vec![add(cx, id, path)])
 }
@@ -114,16 +123,21 @@ fn add(cx: &Cx, id: ItemId, path: Path) -> Edit {
 fn why(fault: Fault) -> String {
     match fault {
         Fault::Unresolved(i) => format!("reference {i} does not resolve on the sheet's curves"),
-        Fault::Refused(r) => format!(
+        Fault::Refused(r) | Fault::Tangent(r) => format!(
             "segment {} is refused: {}",
             r.span,
             match r.why {
                 Refusal::OutOfSpace => "it leaves model space",
+                Refusal::Degenerate if matches!(fault, Fault::Tangent(_)) =>
+                    "its tangent and end do not resolve an arc",
                 Refusal::Degenerate => "its ends are the same point",
                 Refusal::OffCircle => "its end is off the circle",
             }
         ),
         Fault::TooFew => "too few points".into(),
+        Fault::TangentEnds => {
+            "tangent_ends must be strictly increasing endpoint indices after the first segment".into()
+        }
         Fault::Missing(i) => format!("item {i} is not on the sheet"),
         Fault::Carried(i, r) => format!(
             "item {i} is refused: span {} {}",

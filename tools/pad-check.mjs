@@ -424,6 +424,19 @@ check(reopenedArc.made[0].length === 5, 'reopened arc provides its exact endpoin
 check(/half the chord/.test(refusal(() => arcPad.call({ id: 'arc', args: { ...arcArgs[2], radius: 4 } }))),
   'radius smaller than half the chord is refused');
 
+const tangentChain = arcPad.call({
+  id: 'polyline',
+  args: { refs: [[-5, 0], [0, 0], [5, 5], [0, 10]], tangent_ends: [2, 3] },
+  checks: [{ item: 0, length: 5 + 5 * Math.PI }],
+});
+check(tangentChain.ok && tangentChain.made[0].body.spans.length === 3,
+  'a line and two tangent arcs make one exact polyline');
+check(tangentChain.made[0].body.spans.slice(1).every(s => s.ccw && bits(s.center) === bits([0,5])),
+  'successive tangent continuations share the expected centre');
+check(/tangent_ends/.test(refusal(() => arcPad.call({
+  id: 'polyline', args: { refs: [[-5, 0], [0, 0], [5, 5]], tangent_ends: [1] },
+}))), 'a tangent arc needs a previous span');
+
 const gzip = gzipSync(bytes, { level: 9 }).length;
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);
 check(gzip <= BUDGET.gzipBytes, `wasm gzip ${gzip} B`);

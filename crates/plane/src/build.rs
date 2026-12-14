@@ -4,7 +4,7 @@ use crate::curve::{Arc, Circle, Curve, Refusal, in_space};
 use crate::path::{Path, Refused};
 use ludwig_math::predicates::orient2d_det;
 use ludwig_math::tol::Tol;
-use ludwig_math::vec::{Point2, Vec2};
+use ludwig_math::vec::{Dir2, Point2, Vec2};
 
 /// A circle whose diameter joins the two points.
 pub fn circle_diameter(a: Point2, b: Point2, tol: Tol) -> Result<Circle, Refusal> {
@@ -97,6 +97,28 @@ pub fn arc_radius(start: Point2, end: Point2, radius: f64, side: Side, tol: Tol)
     let center = start.midpoint(end) + across * height;
     let arc = Arc::new(center, start, end, ccw, tol)?;
     if (arc.radius() - radius).abs() > tol.mm() {
+        return Err(Refusal::OffCircle);
+    }
+    Ok(arc)
+}
+
+/// From start to end with the given direction of travel at start. The centre lies on the start normal.
+/// A chord within resolution of the tangent line gives no finite, resolved circle.
+pub fn arc_tangent(start: Point2, tangent: Dir2, end: Point2, tol: Tol) -> Result<Arc, Refusal> {
+    if !in_space(start) || !in_space(end) {
+        return Err(Refusal::OutOfSpace);
+    }
+    let chord = end - start;
+    let normal = tangent.perp().vec();
+    let height = chord.dot(normal);
+    if height.abs() <= tol.mm() {
+        return Err(Refusal::Degenerate);
+    }
+    // Equal squared distances from the centre to both ends solve 2r · (chord · normal) = |chord|².
+    let radius = chord.length_squared() / (2.0 * height);
+    let center = start + normal * radius;
+    let arc = Arc::new(center, start, end, radius > 0.0, tol)?;
+    if (center - start).dot(tangent.vec()).abs() > tol.mm() {
         return Err(Refusal::OffCircle);
     }
     Ok(arc)

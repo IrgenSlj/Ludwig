@@ -180,7 +180,9 @@ export class Chrome {
     ][st.choice?.[0] ?? 0]);
     else if (s.tool === 'move' || s.tool === 'copy') say.push('Pick a base point, then a destination · Esc cancels');
     else if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
-    const hasMode = s.tool === 'mirror' || s.tool === 'circle' || s.tool === 'arc';
+    const polylineMode = s.tool === 'polyline' && st.choice;
+    if (polylineMode) say.push('Pick the next vertex · Enter ends · Tab changes segment type');
+    const hasMode = s.tool === 'mirror' || s.tool === 'circle' || s.tool === 'arc' || polylineMode;
     if (st.choice && !hasMode) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
@@ -194,6 +196,9 @@ export class Chrome {
     } else if (s.tool === 'arc') {
       this.toolMode.textContent = ['Three points', 'Centre · CCW', 'Centre · CW', 'Chord and bow'][st.choice?.[0] ?? 0];
       this.toolMode.removeAttribute('aria-pressed');
+    } else if (polylineMode) {
+      this.toolMode.textContent = 'Tangent arc';
+      this.toolMode.setAttribute('aria-pressed', String(st.choice[0] === 1));
     }
     const on = say.length > 0;
     box.classList.toggle('on', on);

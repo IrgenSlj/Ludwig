@@ -16,7 +16,7 @@ The [next document work](docs/SKETCHBOOK.md#layers-references-and-recent-project
 visible sheets, placed images and PDF pages, freezing Screen into an attachment, and recent projects.
 
 Circle and arc constructions, pointer tools and saved carriers are verified.
-Next is tangent arc continuation for polylines
+Polyline tangent continuation is built. Next is tangent–tangent–radius
 in [the 2D sequence](docs/PLANE.md). See the [engineering backlog](docs/BACKLOG.md#u-model-drawing-and-agent) for
 durability, reference, and drawing work. The [model, drawing and agent plan](docs/AGENT-MODEL.md) keeps shared
 2D first, basic 3D second, and the native harness and MCP third. CAD, BIM and CNC enter through phase-specific

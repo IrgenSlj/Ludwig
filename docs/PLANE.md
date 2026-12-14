@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 4.2c (tangent continuation for polyline). The saved-book reader is runnable through
+**Now:** step 4.3 (tangent–tangent–radius). The saved-book reader is runnable through
 `ludwig draft` ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 The 2D hit suite covers tolerant internal circle contact in both operand orders,
 including no hit and two crossings on either side of the contact band.
@@ -282,7 +282,16 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   Stable insertion sorting for the few intersections per curve pair reduced the drafting Wasm to
   201,953 B gzip with arcs enabled on macOS. The Pages runner measured the Pad at 164,545 B gzip.
   The Pad ceiling became 162 KiB for the measured deployment build.
-- [ ] **4.2c Tangent continuation.** The polyline gains an arc segment tangent to the one before.
+- [x] **4.2c Tangent continuation.** Once the first polyline segment is placed, Tab or the **Tangent arc**
+  button changes the next segment from a line to an arc. The outgoing direction of the previous segment,
+  including an arc, determines the new arc's start tangent. Collinear or unresolved endpoints leave
+  the tool waiting for a valid pick. The typed call adds optional `tangent_ends`, strictly increasing
+  zero-based end-vertex indices starting at 2 or later. A closed polyline's implicit closing vertex
+  is at `refs.length`. Straight polylines retain the existing default. Open and closed analytic chains
+  use one edit, with snapped preview, named spans, and exact endpoints after reopen. OCCT 7.9.3
+  agreed on left turns and collinearity in the 2D black-box probe. Its tangent overload returned a
+  different sweep and swapped endpoint order on the tested right-turn cases. Ludwig pins endpoint
+  order, initial direction, and signed sweep to the analytic fixture for both senses.
 - [ ] **4.3 Tangent–tangent–radius** over lines and circles. The pick's side chooses among up to eight answers.
   Tangent families are refused with a reason (O9).
 - [ ] **4.4 Tangent–tangent–tangent** over lines and circles, with the picks choosing among the answers. It starts

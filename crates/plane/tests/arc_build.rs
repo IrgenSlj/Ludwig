@@ -58,3 +58,22 @@ fn a_shallow_arc_reaches_its_witness_and_impossible_arcs_are_refused() {
     assert_eq!(arc_radius(a, a, 1.0, Side::Left, TOL), Err(Refusal::Degenerate));
     assert_eq!(arc_radius(a, c, f64::INFINITY, Side::Left, TOL), Err(Refusal::OutOfSpace));
 }
+
+#[test]
+fn tangent_construction_uses_the_directed_start_and_keeps_shared_ends() {
+    use ludwig_math::vec::Dir2;
+    use ludwig_plane::build::arc_tangent;
+
+    let start = Point2::new(9_000_000.0, -9_000_000.0);
+    for sign in [-1.0, 1.0] {
+        let end = Point2::new(start.x + 5.0, start.y + sign * 5.0);
+        let arc = arc_tangent(start, Dir2::X, end, TOL).unwrap();
+        assert_eq!(arc.center(), Point2::new(start.x, end.y));
+        assert_eq!(arc.tangent(0.0), Dir2::X);
+        assert_eq!((arc.start(), arc.end()), (start, end));
+        assert_eq!(arc.sweep(), sign * PI / 2.0);
+        let behind = Point2::new(start.x - 5.0, end.y);
+        assert_eq!(arc_tangent(start, Dir2::X, behind, TOL).unwrap().sweep(), sign * 3.0 * PI / 2.0);
+    }
+    assert_eq!(arc_tangent(start, Dir2::X, Point2::new(start.x + 100.0, start.y), TOL), Err(Refusal::Degenerate));
+}

@@ -6,7 +6,8 @@
 //! through its item's place) and resolves a reference again, bit for bit as the snap made it.
 
 use ludwig_math::tol::Tol;
-use ludwig_plane::curve::Curve;
+use ludwig_plane::build::arc_tangent;
+use ludwig_plane::curve::{Curve, Refusal, Seg};
 use ludwig_plane::path::{Path, Refused, Span};
 use ludwig_plane::place::Motion;
 use ludwig_plane::snap::On;
@@ -106,6 +107,10 @@ pub enum Fault {
     Refused(Refused),
     /// Fewer than two points, or than three for a closed polyline; or no item to carry.
     TooFew,
+    /// A tangent continuation could not construct an arc.
+    Tangent(Refused),
+    /// Tangent continuations need strictly increasing indices after the first segment.
+    TangentEnds,
     /// The item at this index is not live on the sheet.
     Missing(usize),
     /// The motion breaks the item at this index: a span of its path, named, as a curve is refused.
@@ -121,13 +126,61 @@ pub fn points(curves: &Curves, refs: &[Ref], tol: Tol) -> Result<Vec<Point2>, Fa
 
 /// One path through the points, closed back to the first when asked; closed, it takes three at least.
 pub fn polyline(curves: &Curves, refs: &[Ref], closed: bool, tol: Tol) -> Result<Path, Fault> {
+    polyline_with_tangents(curves, refs, closed, &[], tol)
+}
+
+/// One path with optional tangent arcs, named by zero-based indices of their end vertices.
+/// For a closed path, the implicit closing vertex has index `refs.len()`.
+pub fn polyline_with_tangents(
+    curves: &Curves,
+    refs: &[Ref],
+    closed: bool,
+    tangent_ends: &[usize],
+    tol: Tol,
+) -> Result<Path, Fault> {
+    let count = refs.len() + usize::from(closed);
+    if tangent_ends.first().is_some_and(|&i| i < 2)
+        || tangent_ends.last().is_some_and(|&i| i >= count)
+        || tangent_ends.windows(2).any(|w| w[0] >= w[1])
+    {
+        return Err(Fault::TangentEnds);
+    }
     let points = points(curves, refs, tol)?;
     let [start, rest @ ..] = points.as_slice() else { return Err(Fault::TooFew) };
     if rest.is_empty() || closed && rest.len() < 2 {
         return Err(Fault::TooFew);
     }
-    let spans: Vec<Span> = rest.iter().chain(closed.then_some(start)).map(|&to| Span::Line { to }).collect();
+    let mut at = *start;
+    let mut spans = Vec::with_capacity(count - 1);
+    let mut previous = None;
+    let mut next = tangent_ends.iter().copied().peekable();
+    for (i, &to) in rest.iter().chain(closed.then_some(start)).enumerate() {
+        let tangent = if next.next_if_eq(&(i + 1)).is_some() { previous.as_ref() } else { None };
+        let curve = link(at, to, tangent, tol).map_err(|why| {
+            let refused = Refused { span: i, why };
+            if tangent.is_some() { Fault::Tangent(refused) } else { Fault::Refused(refused) }
+        })?;
+        spans.push(span(&curve));
+        previous = Some(curve);
+        at = to;
+    }
     Path::new(*start, &spans, tol).map_err(Fault::Refused)
+}
+
+pub(crate) fn link(from: Point2, to: Point2, tangent_to: Option<&Curve>, tol: Tol) -> Result<Curve, Refusal> {
+    match tangent_to {
+        Some(prev) => arc_tangent(from, prev.tangent(1.0), to, tol).map(Curve::Arc),
+        None => Seg::new(from, to, tol).map(Curve::Seg),
+    }
+}
+
+/// A span for a segment or arc built by `link`.
+pub(crate) fn span(c: &Curve) -> Span {
+    match c {
+        Curve::Seg(s) => Span::Line { to: s.b() },
+        Curve::Arc(a) => Span::Arc { center: a.center(), to: a.end(), ccw: a.ccw() },
+        Curve::Circle(_) => unreachable!("a polyline link has endpoints"),
+    }
 }
 
 /// A path per segment, each from the point before. A later reference may name a segment made before it, by the id
