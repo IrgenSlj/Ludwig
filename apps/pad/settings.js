@@ -46,6 +46,17 @@ export class Settings extends Panel {
     this.alignment = [['outer', 'Outer'], ['centerline', 'Centerline'], ['inner', 'Inner']].map(([value, name]) =>
       [value, h('button', { onclick: () => send({ do: 'instrument_edge', alignment: value }) }, name)]);
     align.append(...this.alignment.map(([, button]) => button));
+    this.stabilization = h('input', { type: 'range', min: '0', max: '100', 'aria-label': 'Stroke stabilization' });
+    this.stabilizationRead = h('output');
+    this.mediumResponse = h('button', { onclick: () => send({ do: 'stabilization', percent: null }) }, 'By medium');
+    this.raw = h('button', { onclick: () => send({ do: 'stabilization', percent: 0 }) }, 'Raw');
+    const smoothing = h('div', { class: 'row' });
+    smoothing.append(this.stabilization, this.stabilizationRead, this.raw, this.mediumResponse);
+    this.stabilization.addEventListener('input', () => {
+      this.stabilizationRead.value = `${this.stabilization.value}%`;
+    });
+    this.stabilization.addEventListener('change', () =>
+      send({ do: 'stabilization', percent: this.stabilization.valueAsNumber }));
     this.sizes = [['template', 'Shaper'], ['protractor', 'Protractor']].map(([kind, name]) => {
       const input = h('input', { type: 'number', step: 'any', 'aria-label': `${name} scale percent` });
       input.addEventListener('change', () => {
@@ -64,6 +75,8 @@ export class Settings extends Panel {
       rest,
       h('span', { class: 'label' }, 'Ink against instrument edges'),
       align,
+      h('span', { class: 'label' }, 'Stroke stabilization'),
+      smoothing,
       ...this.sizes.map(({ row }) => row),
       h('p', { class: 'note' }, 'Double-tap the small cross to reposition a move or rotate handle.'),
       h(
@@ -88,6 +101,13 @@ export class Settings extends Panel {
     const r = s.display.rest;
     for (const [idle, group, b] of this.rest) b.setAttribute('aria-pressed', String(r.idle_s === idle && r.group_s === group));
     for (const [value, b] of this.alignment) b.setAttribute('aria-pressed', String(s.prefs.instrument_edge === value));
+    const strength = s.prefs.stabilization;
+    this.mediumResponse.setAttribute('aria-pressed', String(strength == null));
+    this.raw.setAttribute('aria-pressed', String(strength === 0));
+    if (document.activeElement !== this.stabilization || strength == null) {
+      this.stabilization.value = String(strength ?? 0);
+    }
+    this.stabilizationRead.value = strength == null ? '' : `${this.stabilization.value}%`;
     for (const { kind, input, row } of this.sizes) {
       const tool = s.prefs.desk.find((d) => d.kind === kind && d.out);
       row.hidden = !tool;

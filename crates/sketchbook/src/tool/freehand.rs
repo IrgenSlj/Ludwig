@@ -25,10 +25,11 @@ pub(super) struct Live {
     samples: Vec<Sample>,
     tracer: Tracer,
     aligned: Option<(Guide, EdgeInk)>,
+    stabilization: Option<u32>,
 }
 
 impl Live {
-    pub(super) fn start(p: &Point, cx: &Cx) -> Self {
+    pub(super) fn start(p: &Point, cx: &Cx, stabilization: Option<u32>) -> Self {
         let pressure = if p.pointer == Pointer::Pen { Pressure::Device } else { Pressure::Simulated };
         let style = cx.style;
         let mut live = Self {
@@ -38,8 +39,10 @@ impl Live {
             t0: p.t_ms,
             samples: Vec::new(),
             tracer: Tracer::new(style.pen.medium, style.pen.size, pressure, cx.units_per_px)
-                .on_edge(cx.edge_ink.is_some()),
+                .on_edge(cx.edge_ink.is_some())
+                .stabilized(stabilization),
             aligned: cx.edge_ink.map(|ink| (cx.guide, ink)),
+            stabilization,
         };
         live.push(p);
         live
@@ -47,7 +50,7 @@ impl Live {
 
     pub(super) fn push(&mut self, p: &Point) {
         let s = Sample { at: p.at, pressure: p.pressure, tilt_deg: p.tilt_deg, t_ms: (p.t_ms - self.t0).max(0.0) };
-        if self.samples.last().is_some_and(|l| l.at == s.at) {
+        if self.stabilization.is_none() && self.samples.last().is_some_and(|l| l.at == s.at) {
             return;
         }
         self.samples.push(s);
@@ -66,8 +69,14 @@ impl Live {
     pub(super) fn into_edit(self, cx: &mut Cx, guide: Guide) -> Edit {
         let id: ItemId = cx.ids.item(cx.book.sheet(cx.sheet));
         let (guide, edge_ink) = self.aligned.map_or((guide, None), |(g, ink)| (g, Some(ink)));
-        let body =
-            Body::Stroke(Stroke { pressure: self.pressure, scale: self.scale, samples: self.samples, guide, edge_ink });
+        let body = Body::Stroke(Stroke {
+            pressure: self.pressure,
+            scale: self.scale,
+            samples: self.samples,
+            guide,
+            edge_ink,
+            stabilization: self.stabilization,
+        });
         Edit::Add { sheet: cx.sheet.clone(), id, pen: self.style.pen, body }
     }
 }
@@ -95,7 +104,7 @@ impl Tool for Freehand {
                     Some(dot) if count == 1 => vec![dot.into_edit(cx, Guide::Hand)],
                     _ => Vec::new(),
                 };
-                let live = Live::start(&p, cx);
+                let live = Live::start(&p, cx, cx.stabilization);
                 let draft = live.draft();
                 self.live = Some(live);
                 Outcome { edits: kept, draft: Some(draft), ..Outcome::default() }

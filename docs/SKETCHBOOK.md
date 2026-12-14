@@ -214,6 +214,29 @@ a percentage field while the shaper or protractor is out. Their ranges are 75–
 respectively. The knob's double tap returns to 100%. Handle positions, instrument sizes and edge
 alignment are preferences. The book keeps each stroke's own alignment.
 
+## Stroke stabilization
+
+**Settings → Stroke stabilization** sets the response of the next freehand stroke. **Raw** (0%)
+uses the recorded positions directly. Higher percentages reduce jitter while drawing. **By medium**
+uses the original response of each pen. A stroke keeps its chosen setting and original samples.
+Width still follows the medium, pressure and tilt. Instrument edges and the compass use their own
+geometry.
+
+The assist runs in Rust on timestamped samples. It filters position more at slow speeds, limits
+preview lag to six CSS pixels at 100%, and puts the committed endpoint at the final sample. On the
+synthetic 7 Hz tremor test, 100% reduced RMS jitter from 0.596 px to 0.213–0.230 px at 60–240 Hz.
+This tests the algorithm on repeatable input. Pen and touch recordings still need a lab pass.
+Krita's live modes and the 1€ paper informed the speed response and the decision to keep sensor
+response independent. [Krita freehand brush modes](https://docs.krita.org/en/reference_manual/tools/freehand_brush.html), [1€ Filter paper and data](https://gery.casiez.net/1euro/)
+
+Ludwig can use the same assist in sketch mode. Fitting an editable model curve is a separate
+command on a selected stroke or sample path. A fit would propose new geometry with a tolerance
+in model units, retain the source stroke, and report maximum deviation, the corners and endpoints
+it kept, and which joins are tangent. Try a line or circular arc first when it satisfies the
+tolerance. Keep general spline fitting with the K6 curve work. Compare piecewise cubic fits
+against exact fixtures and validate the space between samples before certifying a tolerance.
+[Rhino FitCrv](https://docs.mcneel.com/rhino/8/help/en-us/commands/fitcrv.htm), [Schneider's piecewise cubic fitting paper](https://lhf.impa.br/cursos/tmg/Schneider-1990.pdf)
+
 ## Screen layer
 
 Layers shows **Screen** below every sheet. It belongs to the host view and stays fixed to the viewport.

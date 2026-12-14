@@ -247,6 +247,7 @@ impl Pad {
             ids: &mut self.ids,
             guide: crate::model::Guide::Hand,
             edge_ink: None,
+            stabilization: None,
         };
         let out = self.tool.hand(items, &mut cx);
         self.apply(out);

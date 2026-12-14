@@ -38,6 +38,7 @@ pub struct Prefs {
     /// The instruments, out on the desk or put away where they lay.
     pub desk: Vec<DeskRecord>,
     pub instrument_edge: EdgeAlignment,
+    pub stabilization: Option<u32>,
     /// The sheet last worked on, taken back if the book still has it live.
     pub sheet: Option<String>,
     /// How the chrome is drawn, shared with Ludwig (`ludwig_ops::display`).
@@ -96,6 +97,7 @@ impl Default for Prefs {
             scale: None,
             desk: Vec::new(),
             instrument_edge: EdgeAlignment::default(),
+            stabilization: None,
             sheet: None,
             display: Display::default(),
         }
@@ -133,6 +135,7 @@ impl Pad {
             scale: self.anchor().world_per_unit(),
             desk: self.instruments.desk.records(),
             instrument_edge: self.instruments.alignment,
+            stabilization: self.stabilization,
             sheet: Some(self.sheet.0.clone()),
             display: self.display,
         }
@@ -163,6 +166,7 @@ impl Pad {
         }
         self.instruments.desk = Desk::from_records(&p.desk);
         self.instruments.alignment = p.instrument_edge;
+        self.stabilization = p.stabilization.filter(|&n| n <= 100);
         let desk = &self.instruments.desk;
         self.life
             .restore(self.catalogue.entries().iter().filter(|e| e.aid().is_some_and(|k| desk.has(k))).map(|e| e.cmd));
@@ -212,6 +216,7 @@ impl ToJson for Prefs {
             .field("scale", &self.scale)
             .field("desk", &self.desk)
             .field("instrument_edge", &self.instrument_edge)
+            .field_if(self.stabilization.is_some(), "stabilization", &self.stabilization)
             .field("sheet", &self.sheet)
             .field("display", &self.display);
     }
@@ -233,6 +238,7 @@ impl FromJson for Prefs {
             scale: f.or("scale", d.scale)?,
             desk: f.or("desk", d.desk)?,
             instrument_edge: f.or("instrument_edge", d.instrument_edge)?,
+            stabilization: f.opt("stabilization")?,
             sheet: f.or("sheet", d.sheet)?,
             display: f.or("display", d.display)?,
         })

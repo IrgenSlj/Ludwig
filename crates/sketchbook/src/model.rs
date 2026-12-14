@@ -145,6 +145,8 @@ pub struct Stroke {
     pub guide: Guide,
     /// Present on ink aligned against a physical instrument edge.
     pub edge_ink: Option<EdgeInk>,
+    /// Positional stabilization percent. Absent for the medium's original response.
+    pub stabilization: Option<u32>,
 }
 
 /// Straight segments through tapped points (line mode). The vertices are the geometry; the width is the medium's,

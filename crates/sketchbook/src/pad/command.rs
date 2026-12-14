@@ -76,6 +76,9 @@ pub enum Command {
     InstrumentEdge {
         alignment: crate::model::EdgeAlignment,
     },
+    Stabilization {
+        percent: Option<u32>,
+    },
     InstrumentSize {
         kind: crate::instrument::Kind,
         percent: f64,
@@ -254,6 +257,13 @@ impl Pad {
             }
             Command::InstrumentEdge { alignment } => {
                 self.instruments.alignment = alignment;
+                self.changed.chrome = true;
+            }
+            Command::Stabilization { percent } => {
+                if percent.is_some_and(|n| n > 100) {
+                    return Err(PadError::Invalid("stabilization is 0 to 100 percent"));
+                }
+                self.stabilization = percent;
                 self.changed.chrome = true;
             }
             Command::InstrumentSize { kind, percent } => self.instrument_size(kind, percent)?,

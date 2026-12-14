@@ -107,6 +107,7 @@ pub struct Pad {
     sheet: SheetId,
     view: Viewport,
     lift: LiftOn,
+    stabilization: Option<u32>,
     recognizer: Recognizer,
     aids: Aids,
     tool: Box<dyn Tool>,
@@ -169,6 +170,7 @@ impl Pad {
             sheet: SheetId("sheet-1".into()),
             view: Viewport::new(Point2::default(), Point2::default(), CSS_PX_PER_MM),
             lift: LiftOn::default(),
+            stabilization: None,
             recognizer: Recognizer::new(LiftOn::default()),
             aids: Aids::standard(),
             tool: entry.make().expect("the first entry is a tool"),
@@ -264,6 +266,7 @@ impl Pad {
                 ids: &mut self.ids,
                 guide: crate::model::Guide::Hand,
                 edge_ink: None,
+                stabilization: None,
             };
             if let Some(d) = self.tool.refresh(&mut cx) {
                 self.scene.draft(&self.sheet, &d);
@@ -408,6 +411,7 @@ impl Pad {
         let units_per_px = 1.0 / self.view.px_per_unit;
         let guide = self.guide();
         let edge_ink = self.edge_ink();
+        let stabilization = if self.held() { None } else { self.stabilization };
         let mut cx = Cx {
             book: &self.book,
             cache: &mut self.cache,
@@ -417,6 +421,7 @@ impl Pad {
             ids: &mut self.ids,
             guide,
             edge_ink,
+            stabilization,
         };
         match ev {
             Some(ev) => self.tool.on(ev, &mut cx),
@@ -439,6 +444,7 @@ impl Pad {
             ids: &mut self.ids,
             guide: crate::model::Guide::Hand,
             edge_ink: None,
+            stabilization: None,
         };
         let out = self.tool.act(act, &mut cx);
         self.apply(out);

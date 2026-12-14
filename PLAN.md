@@ -8,8 +8,11 @@ Browser autosave follows committed edits and protects unreadable or newer browse
 The [Screen layer](docs/SKETCHBOOK.md#screen-layer) shows a user-selected live view beneath the browser Pad's sheets.
 Pad's [instrument edges and controls](docs/SKETCHBOOK.md#drawing-against-instruments) have width-aware alignment,
 repositionable move and rotate controls, and custom shaper and protractor sizes.
+The [stroke stabilization range](docs/SKETCHBOOK.md#stroke-stabilization) keeps original samples and offers
+raw, medium-specific and adjustable assisted ink.
 
-Circle constructors, the pointer tool and the saved carrier are verified. Next are arcs
+Circle constructors, the pointer tool and the saved carrier are verified. The arc constructors are built.
+Next are arc calls and the pointer tool
 in [the 2D sequence](docs/PLANE.md). See the [engineering backlog](docs/BACKLOG.md#u-model-drawing-and-agent) for
 durability, reference, and drawing work. The [model, drawing and agent plan](docs/AGENT-MODEL.md) keeps shared
 2D first, basic 3D second, and the native harness and MCP third. CAD, BIM and CNC enter through phase-specific

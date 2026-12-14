@@ -59,6 +59,8 @@ pub struct Tracer {
     scale: f64,
     device: bool,
     held: bool,
+    stabilization: Option<u32>,
+    velocity: Vec2,
     nodes: Vec<Node>,
     /// When each node's sample came, ms.
     times: Vec<f64>,
@@ -76,6 +78,8 @@ impl Tracer {
             scale,
             device: pressure == Pressure::Device,
             held: false,
+            stabilization: None,
+            velocity: Vec2::ZERO,
             nodes: Vec::new(),
             times: Vec::new(),
             last: None,
@@ -91,13 +95,43 @@ impl Tracer {
         self
     }
 
+    pub fn stabilized(mut self, percent: Option<u32>) -> Self {
+        self.stabilization = percent;
+        self
+    }
+
+    fn position(&mut self, s: Sample, dt: f64) -> Point2 {
+        let Some(prev) = self.nodes.last() else { return s.at };
+        match self.stabilization {
+            _ if self.held => s.at,
+            None => prev.at.lerp(s.at, pull(dt, self.spec.smooth_ms)),
+            Some(0) => s.at,
+            Some(percent) => {
+                if let Some(last) = self.last
+                    && dt > 0.0
+                {
+                    let velocity = (s.at - last.at) * (1.0 / (dt * self.scale));
+                    self.velocity = self.velocity + (velocity - self.velocity) * pull(dt, 24.0);
+                }
+                // At a slow stroke the filter settles the tremor. Speed shifts its response toward the pen.
+                let strength = f64::from(percent) / 100.0;
+                let tau = 64.0 * strength / (1.0 + 4.0 * self.velocity.length());
+                let at = prev.at.lerp(s.at, pull(dt, tau));
+                let trail = s.at - at;
+                let distance = trail.length();
+                let max = 6.0 * strength * self.scale;
+                if distance > max { s.at - trail * (max / distance) } else { at }
+            }
+        }
+    }
+
     pub fn push(&mut self, s: Sample) {
         self.tip = Some(s);
         let (step, dt) = match self.last {
             Some(l) => (l.at.distance(s.at) / self.scale, (s.t_ms - l.t_ms).max(0.0)),
             None => (0.0, 0.0),
         };
-        if !self.held && self.last.is_some() && step < MIN_STEP_PX {
+        if !self.held && self.stabilization.is_none() && self.last.is_some() && step < MIN_STEP_PX {
             return;
         }
         let v = step / dt.max(1.0); // screen px per ms
@@ -111,11 +145,7 @@ impl Tracer {
         if self.spec.speed_thins {
             self.speed += ((1.2 - v * 0.2).within(0.5, 1.15) - self.speed) * pull(dt, SPEED_MS);
         }
-        let at = self
-            .nodes
-            .last()
-            .filter(|_| !self.held)
-            .map_or(s.at, |prev| prev.at.lerp(s.at, pull(dt, self.spec.smooth_ms)));
+        let at = self.position(s, dt);
         let mut w = self.spec.width * self.size * self.spec.factor(self.pressure);
         if self.spec.speed_thins {
             w *= self.speed;
@@ -137,10 +167,15 @@ impl Tracer {
         self.nodes.len().saturating_sub(2)
     }
 
-    /// The centreline so far, ending at the raw pen position.
+    /// The centreline so far. The assisted preview can trail behind the pointer.
     pub fn live(&self) -> Vec<Node> {
+        self.with_tip(self.stabilization.is_none())
+    }
+
+    fn with_tip(&self, reach: bool) -> Vec<Node> {
         let mut out = self.nodes.clone();
-        if let (Some(tip), Some(end)) = (self.tip, self.nodes.last())
+        if reach
+            && let (Some(tip), Some(end)) = (self.tip, self.nodes.last())
             && tip.at != end.at
         {
             out.push(Node { at: tip.at, r: end.r });
@@ -150,7 +185,12 @@ impl Tracer {
 
     /// The finished centreline; without real pressure the end tapers out.
     pub fn finish(self) -> Vec<Node> {
-        let mut out = self.live();
+        let mut out = self.with_tip(self.stabilization.is_none());
+        if self.stabilization.is_some()
+            && let (Some(tip), Some(end)) = (self.tip, out.last_mut())
+        {
+            end.at = tip.at;
+        }
         if !self.device {
             // The raw tip, when it was added, is the newest.
             let tip = self.tip.map(|s| s.t_ms);
@@ -170,7 +210,9 @@ impl Tracer {
 
 /// The finished centreline of a stored stroke, before its item's placement.
 pub fn trace(medium: Medium, size: Size, stroke: &Stroke) -> Vec<Node> {
-    let mut t = Tracer::new(medium, size, stroke.pressure, stroke.scale).on_edge(stroke.edge_ink.is_some());
+    let mut t = Tracer::new(medium, size, stroke.pressure, stroke.scale)
+        .on_edge(stroke.edge_ink.is_some())
+        .stabilized(stroke.stabilization);
     for s in &stroke.samples {
         t.push(*s);
     }
@@ -332,7 +374,62 @@ mod tests {
                 t_ms: i as f64 * 8.0,
             })
             .collect();
-        Stroke { pressure, scale: 1.0, samples, guide: Default::default(), edge_ink: None }
+        Stroke { pressure, scale: 1.0, samples, guide: Default::default(), edge_ink: None, stabilization: None }
+    }
+
+    #[test]
+    fn stabilization_reduces_tremor_across_event_rates_and_keeps_raw_input() {
+        for rate in [60.0, 120.0, 240.0] {
+            let samples: Vec<_> = (0..=rate as usize)
+                .map(|i| {
+                    let t = i as f64 / rate;
+                    let tremor = (std::f64::consts::TAU * 7.0 * t).sin() * 0.85;
+                    Sample { at: Point2::new(45.0 * t, tremor), pressure: 0.5, tilt_deg: 0.0, t_ms: t * 1000.0 }
+                })
+                .collect();
+            let measure = |strength| {
+                let mut tracer =
+                    Tracer::new(Medium::Pencil, Size::default(), Pressure::Device, 1.0).stabilized(Some(strength));
+                for s in &samples {
+                    tracer.push(*s);
+                }
+                let live = tracer.live();
+                let nodes = tracer.finish();
+                assert_eq!(nodes.len(), samples.len());
+                assert_eq!(nodes.first().unwrap().at, samples.first().unwrap().at);
+                assert_eq!(nodes.last().unwrap().at, samples.last().unwrap().at);
+                let mut squares = 0.0;
+                let mut count = 0;
+                for (n, s) in live.iter().zip(&samples) {
+                    assert!(n.at.distance(s.at) <= 6.0 * f64::from(strength) / 100.0 + 1e-12);
+                    if strength == 0 {
+                        assert_eq!(n.at, s.at);
+                    }
+                    if s.t_ms > 200.0 {
+                        squares += n.at.y * n.at.y;
+                        count += 1;
+                    }
+                }
+                (squares / f64::from(count)).sqrt()
+            };
+            let (raw, light, strong) = (measure(0), measure(25), measure(100));
+            assert!(light < raw && strong < 0.55 * raw && strong < light);
+            eprintln!("{rate} Hz, raw {raw:.3} px RMS, 25% {light:.3}, 100% {strong:.3}");
+        }
+    }
+
+    #[test]
+    fn fast_motion_and_a_corner_stay_within_the_assisted_lag_bound() {
+        let mut tracer = Tracer::new(Medium::Pencil, Size::default(), Pressure::Device, 1.0).stabilized(Some(100));
+        for i in 0..=16 {
+            let progress = f64::from(i) * 10.0;
+            let at = Point2::new(progress.min(80.0), (progress - 80.0).max(0.0));
+            tracer.push(Sample { at, pressure: 0.5, tilt_deg: 0.0, t_ms: f64::from(i) * 8.0 });
+            assert!(tracer.live().last().unwrap().at.distance(at) <= 6.0 + 1e-12);
+        }
+        let nodes = tracer.finish();
+        assert_eq!(nodes.last().unwrap().at, Point2::new(80.0, 80.0));
+        assert!(nodes.iter().all(|n| n.at.x <= 80.0 + 1e-12 && n.at.y >= 0.0));
     }
 
     #[test]
@@ -384,7 +481,7 @@ mod tests {
                 }
             })
             .collect();
-        Stroke { pressure, scale: 1.0, samples, guide: Default::default(), edge_ink: None }
+        Stroke { pressure, scale: 1.0, samples, guide: Default::default(), edge_ink: None, stabilization: None }
     }
 
     /// The farthest a node of `a` lies off the centreline `b`, and how far its radius is from `b`'s there.

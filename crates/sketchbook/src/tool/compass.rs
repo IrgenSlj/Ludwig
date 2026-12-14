@@ -84,7 +84,7 @@ impl Compass {
     /// Starts a swing at the pointer's direction from the needle.
     fn swing(needle: Point2, r: f64, lead: Point2, p: &Point, cx: &Cx) -> Stage {
         let start = Dir2::new(p.at - needle).or(Dir2::new(lead - needle)).unwrap_or(Dir2::X);
-        let live = Live::start(&Point { at: needle + start * r, ..*p }, cx);
+        let live = Live::start(&Point { at: needle + start * r, ..*p }, cx, None);
         let swing = Swing { start, last: start, turn: 0.0, reach: 0.0, edge: start, live, pressed: true };
         Stage::Swinging { needle, r, swing: Box::new(swing) }
     }
@@ -275,6 +275,7 @@ mod tests {
             ids: &mut ids,
             guide: Guide::Hand,
             edge_ink: None,
+            stabilization: None,
         };
         evs.iter().flat_map(|e| t.on(e, &mut cx).edits).collect()
     }

@@ -84,6 +84,7 @@ fn book() -> Book {
             samples: vec![s(0.0, -0.0, 0.5, 0.0, 0.0), s(0.1, 1e-7, 1.0, 12.5, 16.666666666666668)],
             guide,
             edge_ink: None,
+            stabilization: None,
         })
     };
     let mut items = vec![

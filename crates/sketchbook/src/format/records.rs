@@ -388,6 +388,7 @@ fn stroke<'o, 'a>(o: &'o mut Obj<'a>, s: &Stroke) -> &'o mut Obj<'a> {
         .field("samples", &s.samples)
         .field_if(!s.guide.is_hand(), "guide", &s.guide)
         .field_if(s.edge_ink.is_some(), "edge_ink", &s.edge_ink)
+        .field_if(s.stabilization.is_some(), "stabilization", &s.stabilization)
 }
 
 impl ToJson for EdgeInk {
@@ -413,6 +414,7 @@ impl FromJson for Body {
                 samples: f.req("samples")?,
                 guide: f.or("guide", Guide::Hand)?,
                 edge_ink: f.opt("edge_ink")?,
+                stabilization: f.opt("stabilization")?,
             }),
             BodyKind::Line => Body::Line(Line {
                 vertices: f.req("vertices")?,

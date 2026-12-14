@@ -44,6 +44,9 @@ fn check_scale(scale: f64) -> Result<(), EditError> {
 fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
     match body {
         Body::Stroke(s) => {
+            if s.stabilization.is_some_and(|percent| percent > 100) {
+                return Err(EditError::Invalid("stabilization is 0 to 100 percent"));
+            }
             if s.samples.is_empty() {
                 return Err(EditError::Invalid("a stroke needs a sample"));
             }

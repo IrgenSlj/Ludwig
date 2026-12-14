@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 4.2 (arcs). The saved-book reader is runnable through
+**Now:** step 4.2b (arc calls and pointer tool). The saved-book reader is runnable through
 `ludwig draft` ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 The 2D hit suite covers tolerant internal circle contact in both operand orders,
 including no hit and two crossings on either side of the contact band.
@@ -266,7 +266,11 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   for drafting and 156,378 B for Pad. The instrument update measured 202,035 B gzip for drafting and
   161,997 B for Pad. The drafting gate moves to 200 KiB for the shared instrument work. The separate
   Pad gate stays at 160 KiB. Arcs start in the kernel, with a size check before the pointer tool ships.
-- [ ] **4.2 Arcs.** An arc from:
+- [x] **4.2a Arc constructors.** `Arc::new` takes centre, start, end and sense. `build::arc_through`
+  uses the robust orientation of the three witnesses to choose the sweep. `build::arc_radius` takes a start, an
+  end, a radius and a side of the directed chord for a minor arc or semicircle. The kernel checks the witness
+  and arc extent. The OCCT 7.9.3 probe agrees on ordinary, major, shallow and translated three-point arcs.
+- [ ] **4.2b Arc calls and pointer tool.** An arc from:
   - three points;
   - a start, a centre and an end;
   - a start, an end and a radius, with the side taken from the pick.

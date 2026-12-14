@@ -1,6 +1,6 @@
 //! Constructions from model-space points. A host resolves its references before calling these functions.
 
-use crate::curve::{Circle, Refusal, in_space};
+use crate::curve::{Arc, Circle, Curve, Refusal, in_space};
 use crate::path::{Path, Refused};
 use ludwig_math::predicates::orient2d_det;
 use ludwig_math::tol::Tol;
@@ -15,7 +15,12 @@ pub fn circle_diameter(a: Point2, b: Point2, tol: Tol) -> Result<Circle, Refusal
 }
 
 /// The circumcircle of three distinct points. Validates the radius against all three witnesses.
-pub fn circle_through(mut points: [Point2; 3], tol: Tol) -> Result<Circle, Refusal> {
+pub fn circle_through(points: [Point2; 3], tol: Tol) -> Result<Circle, Refusal> {
+    let (center, radius) = circumcircle(points, tol)?;
+    Circle::new(center, radius, tol)
+}
+
+fn circumcircle(mut points: [Point2; 3], tol: Tol) -> Result<(Point2, f64), Refusal> {
     if !points.into_iter().all(in_space) {
         return Err(Refusal::OutOfSpace);
     }
@@ -39,14 +44,60 @@ pub fn circle_through(mut points: [Point2; 3], tol: Tol) -> Result<Circle, Refus
     let offset = Vec2::new((u2 * v.y - v2 * u.y) / d, (v2 * u.x - u2 * v.x) / d);
     let center = a + offset;
     let radius = center.distance(a);
-    let circle = Circle::new(center, radius, tol)?;
+    if !in_space(center) || !radius.is_finite() {
+        return Err(Refusal::OutOfSpace);
+    }
     if [b, c].into_iter().any(|p| (p.distance(center) - radius).abs() > tol.mm()) {
         return Err(Refusal::OffCircle);
     }
-    Ok(circle)
+    Ok((center, radius))
 }
 
 /// Store a circle as two counter-clockwise semicircles with shared ends (D7).
 pub fn circle_path(circle: &Circle, tol: Tol) -> Result<Path, Refused> {
     Path::from_circle(*circle, tol)
+}
+
+/// The arc from start to end through the middle point, including sweeps greater than a half turn.
+pub fn arc_through(start: Point2, through: Point2, end: Point2, tol: Tol) -> Result<Arc, Refusal> {
+    let (center, _) = circumcircle([start, through, end], tol)?;
+    let ccw = orient2d_det(start, through, end) > 0.0;
+    let arc = Arc::new(center, start, end, ccw, tol)?;
+    if Curve::Arc(arc).point_on(through, tol).is_none() {
+        return Err(Refusal::OffCircle);
+    }
+    Ok(arc)
+}
+
+/// The side of the directed chord on which an arc bows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Left,
+    Right,
+}
+
+/// A minor arc (or semicircle) from its chord, radius and side of the bow.
+pub fn arc_radius(start: Point2, end: Point2, radius: f64, side: Side, tol: Tol) -> Result<Arc, Refusal> {
+    if !in_space(start) || !in_space(end) || !radius.is_finite() {
+        return Err(Refusal::OutOfSpace);
+    }
+    let d = end - start;
+    let length = d.length();
+    if length <= tol.mm() || radius <= tol.mm() {
+        return Err(Refusal::Degenerate);
+    }
+    let half = length * 0.5;
+    if radius < half {
+        return Err(Refusal::OffCircle);
+    }
+    let ccw = side == Side::Right;
+    // Product form keeps the small difference between radius and half-chord near a semicircle.
+    let height = ((radius - half) * (radius + half)).sqrt();
+    let across = if ccw { d.perp() } else { -d.perp() } * (1.0 / length);
+    let center = start.midpoint(end) + across * height;
+    let arc = Arc::new(center, start, end, ccw, tol)?;
+    if (arc.radius() - radius).abs() > tol.mm() {
+        return Err(Refusal::OffCircle);
+    }
+    Ok(arc)
 }

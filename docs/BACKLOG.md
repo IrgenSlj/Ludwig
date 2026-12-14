@@ -247,6 +247,7 @@ traces from the S8 devices.
 | E3 | Paper tape tool, for realism; in the Notes group, yellowish | Tape strip item, torn ends, holds a sheet corner | S6.6 | planned |
 | E4 | One pencil key for every colour | Colour pencil folds into the pencil; the colour key picks graphite or a colour; old books read the colour pencil as a coloured pencil | R1 | done: red and ochre fold in too; the colour stays when the medium changes |
 | E5 | Watercolour: the colour wets the paper and spreads like spilled ink | Our own bleed, derived per item and repeatable: a wet edge that darkens, granulation in the paper's tooth (lab `sketch-media`) | S6.7 | research first |
+| E6 | A range from raw freehand to smoothed ink, with a way to turn drawn intent into a design curve | [Stroke stabilization](SKETCHBOOK.md#stroke-stabilization) keeps the raw samples and sets ink feel. Model fitting takes a selected source and a tolerance in model units | Pad, then K6 | Pad range built. Fit workflow planned. |
 
 ### F. Paper, layers, notes
 | Id | Request | How | Stage | State |

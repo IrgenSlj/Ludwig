@@ -108,6 +108,7 @@ impl Pad {
             ids: &mut self.ids,
             guide: crate::model::Guide::Hand,
             edge_ink: None,
+            stabilization: None,
         };
         let edits = call(args, &mut cx).map_err(PadError::Call)?;
         if edits.is_empty() {

@@ -163,7 +163,7 @@ pub fn cut(item: &Item, region: &dyn Convex, crumb: f64) -> Left {
     let on = |p: Point2| place.apply(p);
     let long = |pts: &[Point2]| pts.windows(2).map(|w| (on(w[1]) - on(w[0])).length()).sum::<f64>() >= crumb;
     match &item.body {
-        Body::Stroke(s) => match if s.edge_ink.is_some() {
+        Body::Stroke(s) => match if s.edge_ink.is_some() || s.stabilization.is_some() {
             let nodes = crate::outline::trace(item.medium, item.size, s);
             let positions: Vec<_> = s.samples.iter().copied().zip(nodes).collect();
             runs(
