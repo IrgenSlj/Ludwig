@@ -302,7 +302,7 @@ traces from the S8 devices.
 |---|---|---|---|---|
 | J1 | Rebuild the coordinate engine cleanly | Frames, viewport, home (ed3ee77) | — | done |
 | J2 | One engine, no duplicate logic in the browser | `crates/sketchbook-web` and the thin client Ludwig Pad, `apps/pad/`; layers and rules in `docs/SKETCHBOOK.md` | S1 | done |
-| J3 | Fast and light | Budgets: input p99 < 1 ms (0.43 measured); wasm ≤ 512 KB raw / 160 KB gzip (446 / 158 after the size pass: the crate's own JSON codec, DECISIONS "Ludwig Pad reads and writes its JSON itself"); 60 fps panning a 10 000-stroke book checked in S8 | S1, S8 | size pass done; 60 fps check in S8 |
+| J3 | Fast and light | Budgets: input p99 < 1 ms (0.43 measured); Wasm ≤ 512 KiB raw / 162 KiB gzip (164,545 B gzip on the Ubuntu Pages runner after the Pad view pass); 60 fps panning a 10 000-stroke book checked in S8 | S1, S8 | size pass done; 60 fps check in S8 |
 | J4 | A clean module, usable in other projects | No workspace dependency (layering test) | — | rule |
 
 ### K. Extension

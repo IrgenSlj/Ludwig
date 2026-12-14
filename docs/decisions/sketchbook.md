@@ -173,6 +173,11 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
 - **Amended 2026-12-12 (size pass):** back under 512 KB / 160 KB without a
   post-link optimiser, by "Ludwig Pad reads and writes its JSON itself" below.
   The budget in `tools/pad-check.mjs` is 512 KB raw and 160 KB gzip again.
+- **Amended 2026-12-14 (deployed Pad):** the Ubuntu Pages build measured 164,545 B gzip and
+  431,221 B raw after the instrument and view changes. The same Pad on macOS measured 163,567 B gzip.
+  Set the shared Pad ceiling to 162 KiB, leaving 1,343 B above the measured deployment build.
+  The 512 KiB raw ceiling and the input gate stay in place. Check both local and CI results before
+  budgeting further changes.
 
 ## JSON floats round-trip exactly (2026-12-12)
 

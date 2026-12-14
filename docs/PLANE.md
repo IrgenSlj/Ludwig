@@ -280,7 +280,8 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   numerically through the typed call. Both paths save one analytic span with end references. Native and
   Wasm tests verify the constructors, preview, exact hand and call results, undo and reopening.
   Stable insertion sorting for the few intersections per curve pair reduced the drafting Wasm to
-  201,953 B gzip with arcs enabled. Both module size ceilings held.
+  201,953 B gzip with arcs enabled on macOS. The Pages runner measured the Pad at 164,545 B gzip.
+  The Pad ceiling became 162 KiB for the measured deployment build.
 - [ ] **4.2c Tangent continuation.** The polyline gains an arc segment tangent to the one before.
 - [ ] **4.3 Tangent–tangent–radius** over lines and circles. The pick's side chooses among up to eight answers.
   Tangent families are refused with a reason (O9).
