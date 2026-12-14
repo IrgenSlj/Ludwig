@@ -9,6 +9,7 @@
 //! - [`snap`]: the exact point a pick means, by kind and priority, with the construction that finds it again.
 //! - [`path`]: segments and arcs end to end, sharing their ends bit for bit: the body a drawing keeps.
 //! - [`build`]: geometric constructions from model-space inputs and their path representation.
+//! - [`tangent`]: fixed-radius tangent circles and their contacts.
 //! - [`place`]: moves, turns, uniform scales and mirrors of points, curves and paths; exact at quarter turns and on
 //!   the axes.
 //!
@@ -25,3 +26,4 @@ pub mod hit;
 pub mod path;
 pub mod place;
 pub mod snap;
+pub mod tangent;

@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 4.3 (tangent–tangent–radius). The saved-book reader is runnable through
+**Now:** step 4.3b (tangent–tangent–radius in the drafting host). The saved-book reader is runnable through
 `ludwig draft` ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 The 2D hit suite covers tolerant internal circle contact in both operand orders,
 including no hit and two crossings on either side of the contact band.
@@ -292,8 +292,17 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   agreed on left turns and collinearity in the 2D black-box probe. Its tangent overload returned a
   different sweep and swapped endpoint order on the tested right-turn cases. Ludwig pins endpoint
   order, initial direction, and signed sweep to the analytic fixture for both senses.
-- [ ] **4.3 Tangent–tangent–radius** over lines and circles. The pick's side chooses among up to eight answers.
-  Tangent families are refused with a reason (O9).
+- [x] **4.3a Tangent–tangent–radius kernel.** `tangent::tangent_radius` intersects the left and right
+  offsets of a line or the internal and external offsets of a circle. It returns isolated circles and their
+  two contacts in input order. It drops a concentric equal-radius branch with no unique contact and reports a
+  family when two offset carriers coincide. The fixed-radius tests cover all eight solutions, enclosing circles,
+  exact tangencies, no solution, and a model boundary. The OCCT 7.9.3 black-box comparison matched all isolated
+  centres and contacts within 1e-6 mm, including a large translation. OCCT reported zero isolated answers for
+  the parallel family. Ludwig gives that case an explicit refusal.
+- [ ] **4.3b Tangent–tangent–radius in the drafting host.** Use the pick's side and contact location to choose
+  among the kernel results. Apply finite-span checks to picked edges, keep the result analytic, and test the
+  same branch through preview, numeric radius input, typed proposal, undo and reopen. Measure drafting Wasm
+  headroom before enabling the tool on the test site.
 - [ ] **4.4 Tangent–tangent–tangent** over lines and circles, with the picks choosing among the answers. It starts
   as an experiment on fixed cases, checked against the closed form and the oracle.
 - [ ] **4.5 Arcs as drawn are arcs as hit.**
