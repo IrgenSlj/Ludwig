@@ -1,0 +1,174 @@
+//! Circle constructions shared by the call and pointer tool.
+use crate::mark;
+use crate::refs::{Curves, Ref, TOL};
+use crate::tool::{add, picked, target};
+use ludwig_plane::build::{circle_diameter, circle_through};
+use ludwig_plane::curve::{Circle, Refusal};
+use ludwig_plane::path::Path;
+use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::json::{Error, Fields, Value};
+use ludwig_sketchbook::outline::path_nodes;
+use ludwig_sketchbook::paint;
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+
+#[derive(Clone, Copy, Default)]
+enum Mode {
+    #[default]
+    Center,
+    Diameter,
+    ThreePoints,
+}
+
+impl Mode {
+    fn index(self) -> usize {
+        match self {
+            Self::Center => 0,
+            Self::Diameter => 1,
+            Self::ThreePoints => 2,
+        }
+    }
+
+    fn next(self) -> Self {
+        match self {
+            Self::Center => Self::Diameter,
+            Self::Diameter => Self::ThreePoints,
+            Self::ThreePoints => Self::Center,
+        }
+    }
+
+    fn path(self, points: &[Point2]) -> Result<Path, Refusal> {
+        let circle = match (self, points) {
+            (Self::Center, [a, b]) => Circle::new(*a, a.distance(*b), TOL),
+            (Self::Diameter, [a, b]) => circle_diameter(*a, *b, TOL),
+            (Self::ThreePoints, [a, b, c]) => circle_through([*a, *b, *c], TOL),
+            _ => Err(Refusal::Degenerate),
+        }?;
+        circle_path(circle)
+    }
+}
+
+fn circle_path(circle: Circle) -> Result<Path, Refusal> {
+    Path::from_circle(circle, TOL).map_err(|r| r.why)
+}
+
+/// Propose one circle. Arguments are `{"center": ref, "radius": number}`,
+/// `{"diameter": [ref, ref]}` or `{"through": [ref, ref, ref]}`.
+pub fn call(args: &Value, cx: &mut Cx) -> Result<Vec<ludwig_sketchbook::edit::Edit>, String> {
+    let path = read(args, cx).map_err(|e| e.to_string())?;
+    Ok(vec![add(cx, cx.style.pen, cx.units_per_px, path)])
+}
+
+fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
+    let fields = Fields::of(args)?;
+    let Value::Obj(keys) = args else { unreachable!("Fields requires an object") };
+    let curves = cx.active().map(|s| Curves::of(s, TOL)).unwrap_or_default();
+    let resolve = |r: &Ref| curves.resolve(r, TOL).ok_or_else(|| Error::new("reference does not resolve"));
+    let path = match keys.as_slice() {
+        [(key, _)] if key == "diameter" || key == "through" => {
+            let refs: Vec<Ref> = fields.req(key)?;
+            let mode = if key == "diameter" { Mode::Diameter } else { Mode::ThreePoints };
+            if refs.len() != mode.count() {
+                return Err(Error::new(format!("expected {} references", mode.count())).in_field(key));
+            }
+            let points = refs.iter().enumerate().map(|(i, r)| resolve(r).map_err(|e| e.in_element(i).in_field(key)));
+            mode.path(&points.collect::<Result<Vec<_>, _>>()?)
+        }
+        [(a, _), (b, _)] if a == "center" && b == "radius" || a == "radius" && b == "center" => {
+            let center = resolve(&fields.req("center")?).map_err(|e| e.in_field("center"))?;
+            Circle::new(center, fields.req("radius")?, TOL).and_then(circle_path)
+        }
+        _ => return Err(Error::new("choose center and radius, diameter, or through")),
+    };
+    path.map_err(|why| {
+        Error::new(match why {
+            Refusal::OutOfSpace => "the circle leaves model space",
+            Refusal::Degenerate => {
+                "the circle needs a positive radius above resolution or distinct noncollinear points"
+            }
+            Refusal::OffCircle => "the circle does not meet its points within model resolution",
+        })
+    })
+}
+
+impl Mode {
+    fn count(self) -> usize {
+        if matches!(self, Self::ThreePoints) { 3 } else { 2 }
+    }
+}
+
+#[derive(Default)]
+struct CircleTool {
+    mode: Mode,
+    refs: Vec<Ref>,
+}
+
+pub(crate) fn tool() -> Box<dyn Tool> {
+    Box::<CircleTool>::default()
+}
+
+impl Tool for CircleTool {
+    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        let (p, pick) = match *ev {
+            Event::End { p, .. } => (p.at, true),
+            Event::Move { p } | Event::Hover { p } => (p.at, false),
+            _ => return Outcome::default(),
+        };
+        let (curves, hit) = target(p, cx, None, &[]);
+        let (at, reference) = picked(p, &curves, hit.as_ref());
+        let points = crate::refs::points(&curves, &self.refs, TOL).unwrap_or_default();
+        let mut draft = Draft::default();
+        if let Some(s) = &hit {
+            draft.parts.push(mark::mark(s, cx.units_per_px));
+        }
+        if pick && points.len() + 1 < self.mode.count() && points.iter().all(|p| p.distance(at) > TOL.mm()) {
+            self.refs.push(reference);
+        }
+        if points.len() + 1 == self.mode.count() {
+            let mut points = points;
+            points.push(at);
+            if let Ok(path) = self.mode.path(&points) {
+                let pen = cx.style.pen;
+                if pick {
+                    self.refs.clear();
+                    return Outcome::commit(vec![add(cx, pen, cx.units_per_px, path)]);
+                }
+                let body = ludwig_sketchbook::model::Path { path, scale: cx.units_per_px };
+                draft.parts.extend(paint::line(&path_nodes(pen.medium, pen.size, &body), pen));
+            }
+        }
+        Outcome::draft(draft)
+    }
+
+    fn act(&mut self, act: &Act, _cx: &mut Cx) -> Outcome {
+        if *act != Act::Cycle {
+            return Outcome::default();
+        }
+        self.mode = self.mode.next();
+        self.abort()
+    }
+
+    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
+        self.abort()
+    }
+
+    fn abort(&mut self) -> Outcome {
+        self.refs.clear();
+        Outcome::clear()
+    }
+
+    fn busy(&self) -> bool {
+        !self.refs.is_empty()
+    }
+
+    fn status(&self) -> Status {
+        Status { choice: Some([self.mode.index(), 3]), ..Status::default() }
+    }
+
+    fn latching(&self) -> bool {
+        false
+    }
+
+    fn aided(&self) -> bool {
+        false
+    }
+}

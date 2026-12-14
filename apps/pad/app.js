@@ -5,6 +5,7 @@ import { attach } from './input.js';
 import { Painter } from './paint.js';
 import { Chrome } from './chrome.js';
 import { BookAutosave } from './autosave.js';
+import { ScreenLayer } from './screen.js';
 
 // Ludwig's 2D drafting tools come in a second module, on a page of their own (`?tools=drafting`) that keeps its own
 // book and settings, so the pad's stay as they were.
@@ -29,6 +30,7 @@ async function main() {
   const pad = new Pad(exports, seed, Date.now());
   const canvas = document.getElementById('pad');
   const painter = new Painter(canvas);
+  const screen = new ScreenLayer(document.getElementById('screen-view'), (live) => painter.screen(live));
 
   let pending = 0;
   let scheduled = false;
@@ -72,7 +74,7 @@ async function main() {
   window.addEventListener('pagehide', store);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && store());
 
-  const chrome = new Chrome(document, send, pad, canvas);
+  const chrome = new Chrome(document, send, pad, canvas, screen);
 
   // The pad says what to keep for next time; it is written when it changes.
   let kept = stored(PREFS) || '';

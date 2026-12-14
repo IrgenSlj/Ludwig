@@ -348,6 +348,7 @@ traces from the S8 devices.
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
 | O1 | Import images and PDFs into the pad to trace them; few image commands: transform, crop, opacity, black and white, sepia, as sketch; the same module in Ludwig | Underlay core: two-point calibration, non-destructive looks as shaders, bytes by content hash, PDF raster on import | W2 | planned (PDF reader: hayro, `Apache-2.0 OR MIT`, approved 2026-12-12 if it stays unavoidable; record it in DECISIONS with its licence when W2 adds it) |
+| O1a | Live Screen layer beneath the sheets, with the option to trace over other content | [Host Screen layer](SKETCHBOOK.md#screen-layer), then same-viewport Ludwig compositing and a native transparent window trial | Pad, then desktop host | Browser capture implemented. Model and desktop overlays planned |
 | O2 | Same x,y coordinates in both programs; the pad has no vertical axis | A sheet stores the view plane (origin, u, v in model mm): sheet x,y are model x,y on that plane, z comes from the plane. `Frame` moves to the page core | W3 | answered (COMMANDS.md) |
 | O3 | An overview of the basic commands: shared, Ludwig only, pad only | `docs/COMMANDS.md`: shared, paired, Ludwig only, pad only | W1 | done; the table in code is `crates/ops` |
 | O4 | One PLOT module for both programs | Page core (sizes, stand or landscape, margins, frames, scale ladder) and plot at true scale to PDF and SVG with our own writers; the pad and produce call the same module | W3 R7 | planned |

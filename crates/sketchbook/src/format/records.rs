@@ -11,7 +11,7 @@ use crate::model::{
 use crate::pen::{Opacity, Outline, StoredMedium};
 use crate::view::Home;
 use ludwig_math::tol::Tol;
-use ludwig_plane::curve::Refusal;
+use ludwig_plane::curve::{Circle, Refusal};
 use ludwig_plane::path::{self, Span};
 
 impl ToJson for Book {
@@ -300,11 +300,16 @@ impl ToJson for Body {
                 .field("vertices", &l.vertices)
                 .field_if(l.closed, "closed", &l.closed)
                 .field("scale", &l.scale),
-            Body::Path(p) => o
-                .field("kind", &BodyKind::Path)
-                .field("start", &p.path.start())
-                .field("spans", &p.path.spans().collect::<Vec<_>>())
-                .field("scale", &p.scale),
+            Body::Path(p) => {
+                o.field("kind", &BodyKind::Path)
+                    .field("start", &p.path.start())
+                    .field("spans", &p.path.spans().collect::<Vec<_>>())
+                    .field("scale", &p.scale);
+                if let Some(circle) = p.path.circle() {
+                    o.field("circle_radius", &circle.radius());
+                }
+                &mut o
+            }
             Body::Hatch(h) => o
                 .field("kind", &BodyKind::Hatch)
                 .field("pattern", &h.pattern)
@@ -357,14 +362,24 @@ fn read_path(f: &Fields) -> Result<path::Path, Error> {
     if spans.is_empty() {
         return Err(Error::new("a path needs a span").in_field("spans"));
     }
-    path::Path::new(f.req("start")?, &spans, Tol::RESOLUTION).map_err(|r| {
+    let start = f.req("start")?;
+    let path = path::Path::new(start, &spans, Tol::RESOLUTION).map_err(|r| {
         let why = match r.why {
             Refusal::OutOfSpace => "outside model space",
             Refusal::Degenerate => "no longer than the resolution",
             Refusal::OffCircle => "its end is off its circle",
         };
         Error::new(why).in_element(r.span).in_field("spans")
-    })
+    })?;
+    let Some(radius) = f.opt("circle_radius")? else { return Ok(path) };
+    let error = || Error::new("circle radius and spans must describe the same full circle").in_field("circle_radius");
+    let [Span::Arc { center, .. }, Span::Arc { .. }] = spans.as_slice() else { return Err(error()) };
+    let circle = Circle::new(*center, radius, Tol::RESOLUTION).map_err(|_| error())?;
+    let full = path::Path::from_circle(circle, Tol::RESOLUTION).map_err(|_| error())?;
+    if full.start() != start || !full.spans().eq(spans) {
+        return Err(error());
+    }
+    Ok(full)
 }
 
 fn stroke<'o, 'a>(o: &'o mut Obj<'a>, s: &Stroke) -> &'o mut Obj<'a> {

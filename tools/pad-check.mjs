@@ -386,6 +386,22 @@ check(bits(byId(origin.meta.id).body.spans[0].to) === bits(exact), 'one undo res
 check(/uniform scale/.test(refusal(() => dPad.call({ id: 'scale', args: { ...scaleArgs, factor_y: 3 } }))),
   'scale refuses an axis-specific factor');
 
+const circlePad = new Pad(await instantiate(dBytes), 12, 0);
+const circleArgs = [{ center: [0, 0], radius: 5 }, { diameter: [[-5, 0], [5, 0]] }, { through: [[0, 5], [-5, 0], [5, 0]] }];
+const circles = circleArgs.map((args) => circlePad.call({ id: 'circle', args, checks: [{ item: 0, length: 10 * Math.PI }] }));
+check(circles.every((p) => p.ok && p.made[0].body.circle_radius === 5
+  && bits(p.made[0].body) === bits(circles[0].made[0].body)), 'all circle calls produce the same exact body');
+circlePad.commit(circles.at(-1));
+const circleBook = circlePad.book();
+circlePad.command({ do: 'undo' });
+check(JSON.parse(circlePad.book()).sheets[0].items.every((i) => i.meta.deleted), 'circle is one undo step');
+circlePad.command({ do: 'load', book: circleBook });
+const circleItem = JSON.parse(circleBook).sheets[0].items[0];
+const curve = { item: circleItem.meta.id };
+const fromCircle = (on) => circlePad.call({ id: 'line', args: { refs: [on, [10, 0]] } });
+check(fromCircle({ on: 'quadrant', curve, quarter: 0 }).made[0].length === 5, 'reopened circle provides quadrant snaps');
+check(/does not resolve/.test(refusal(() => fromCircle({ on: 'end', curve, t: 0 }))), 'circle has no seam endpoint');
+
 const gzip = gzipSync(bytes, { level: 9 }).length;
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);
 check(gzip <= BUDGET.gzipBytes, `wasm gzip ${gzip} B`);

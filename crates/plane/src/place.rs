@@ -134,6 +134,11 @@ impl Motion {
 
     /// The path moved, each span checked again with the tolerance; a refused one is named.
     pub fn path(&self, path: &Path, tol: Tol) -> Result<Path, Refused> {
+        if let Some(circle) = path.circle() {
+            let moved = Circle::new(self.point(circle.center()), circle.radius() * self.scale, tol)
+                .map_err(|why| Refused { span: 0, why })?;
+            return Path::from_circle(moved, tol);
+        }
         let spans: Vec<Span> = path
             .spans()
             .map(|s| match s {

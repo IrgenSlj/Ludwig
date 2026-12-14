@@ -73,6 +73,9 @@ fn a_closed_circle_path_preserves_shared_ends_winding_and_length() {
         assert_eq!(first.start(), second.end());
         assert!(first.ccw() && second.ccw() && path.closed());
         assert_eq!(first.length() + second.length(), TAU * c.radius());
-        assert_eq!(Path::new(path.start(), &path.spans().collect::<Vec<_>>(), TOL), Ok(path));
+        let arcs = Path::new(path.start(), &path.spans().collect::<Vec<_>>(), TOL).unwrap();
+        assert_eq!(arcs.curves(), path.curves());
+        assert_eq!(arcs.circle(), None);
+        assert_eq!(path.circle(), Some(c));
     }
 }

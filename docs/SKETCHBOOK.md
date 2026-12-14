@@ -191,6 +191,36 @@ When a drawing workflow needs callouts, start with one leader anchored to a pers
 Test the anchor after move, delete, undo and reopen before adding elbow routing. Keep symbols and templates as
 sketch-pack data and qualify them with a physical-scale print test. A pointer used during review is transient.
 
+## Screen layer
+
+Layers shows **Screen** below every sheet. It belongs to the host view and stays fixed to the viewport.
+Paper and trace keep their existing order, opacity and drawing coordinates. To trace a live view in the
+browser, choose **Share a view**, then add a trace sheet and hide or fade any opaque sheets beneath it.
+A trace moves with the drawing when you pan or zoom. Use the same framing while tracing a screen reference.
+
+A normal web page can composite a live capture selected by the user. It cannot reveal other windows
+under its own window. The browser asks for a source on each share, and offers tabs, windows or displays
+according to the browser and OS. Use another tab or window, or a second display, to avoid capturing the
+Pad itself. The Pad fits the captured frame without stretching it. Browser zoom, window resizing and
+capture scaling can change the alignment. [MDN screen capture guide](https://developer.mozilla.org/en-US/docs/Web/API/Screen_Capture_API/Using_the_Screen_Capture_API)
+
+The browser puts the video below its transparent drawing canvas. The video clock is independent of
+ink redraws. Closing the source, stopping sharing or leaving the page releases the stream. Live pixels
+and source details stay outside the book, autosave, PNG exports, CLI, server and agent read surfaces.
+Use the W2 underlay for an image or PDF that must travel with the drawing or be placed to scale.
+
+For the Ludwig model viewport, put the Pad overlay in the same viewport rectangle. The host owns the
+camera and gives the Pad the matching projection and view revision. Drawings attached to a model plane
+keep their model coordinates. A perspective sketch that is tied to a camera keeps that camera binding.
+This route needs no browser capture picker.
+
+For exact desktop tracing, prototype a transparent native overlay on macOS at the desktop host
+milestone. The OS composites it over the windows underneath. Draw mode takes pointer input and a
+pass-through mode gives it back to the desktop, with an explicit way to reclaim it. Verify scale and
+registration on displays with different pixel densities, after moving the overlay and after switching
+modes. Check the target window backend separately on Windows and Linux before offering the same mode
+there. [AppKit `NSWindow`](https://developer.apple.com/documentation/appkit/nswindow)
+
 ## Extension
 
 Sketch packs are data: media, papers, templates, stamps and hatches, loaded

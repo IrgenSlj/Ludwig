@@ -76,7 +76,7 @@ fn inspection_pages_live_items_and_discovery_lists_only_callable_rows() {
 
     let caps = json(&["capabilities"], "");
     let callable = caps["callable"].as_array().unwrap();
-    for id in ["line", "polyline", "move", "copy", "rotate", "mirror", "scale"] {
+    for id in ["line", "polyline", "circle", "move", "copy", "rotate", "mirror", "scale"] {
         assert!(callable.iter().any(|name| name == id));
     }
     assert!(callable.iter().all(|id| id != "extrude"));

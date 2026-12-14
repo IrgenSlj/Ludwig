@@ -84,7 +84,9 @@ impl Proposal {
 /// A path's exact length: the sum of its curves'.
 fn length(body: &Body) -> Option<f64> {
     match body {
-        Body::Path(p) => Some(p.path.curves().iter().map(|c| c.length()).sum()),
+        Body::Path(p) => Some(
+            p.path.circle().map_or_else(|| p.path.curves().iter().map(|c| c.length()).sum(), |circle| circle.length()),
+        ),
         _ => None,
     }
 }

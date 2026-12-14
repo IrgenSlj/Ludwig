@@ -1,7 +1,7 @@
 //! Constructions from model-space points. A host resolves its references before calling these functions.
 
 use crate::curve::{Circle, Refusal, in_space};
-use crate::path::{Path, Refused, Span};
+use crate::path::{Path, Refused};
 use ludwig_math::predicates::orient2d_det;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
@@ -48,8 +48,5 @@ pub fn circle_through(mut points: [Point2; 3], tol: Tol) -> Result<Circle, Refus
 
 /// Store a circle as two counter-clockwise semicircles with shared ends (D7).
 pub fn circle_path(circle: &Circle, tol: Tol) -> Result<Path, Refused> {
-    let center = circle.center();
-    let across = Vec2::new(circle.radius(), 0.0);
-    let (east, west) = (center + across, center - across);
-    Path::new(east, &[Span::Arc { center, to: west, ccw: true }, Span::Arc { center, to: east, ccw: true }], tol)
+    Path::from_circle(*circle, tol)
 }

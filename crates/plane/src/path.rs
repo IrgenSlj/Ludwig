@@ -5,9 +5,9 @@
 //! span's start is the stored end of the span before it. A path is closed when its last span ends at its start.
 //! Its data form, the start and the spans, is what a file keeps, and [`Path::spans`] gives it back unchanged.
 
-use crate::curve::{Arc, Curve, Refusal, Seg};
+use crate::curve::{Arc, Circle, Curve, Refusal, Seg};
 use ludwig_math::tol::Tol;
-use ludwig_math::vec::Point2;
+use ludwig_math::vec::{Point2, Vec2};
 
 /// One piece of a path, from where the path has got to.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -40,6 +40,7 @@ pub struct Refused {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Path {
     curves: Vec<Curve>,
+    circle: Option<Circle>,
 }
 
 /// A path's curve's ends: a path holds no circle.
@@ -62,7 +63,26 @@ impl Path {
             curves.push(curve.map_err(|why| Refused { span, why })?);
             at = s.to();
         }
-        Ok(Path { curves })
+        Ok(Path { curves, circle: None })
+    }
+
+    /// A full circle, with two semicircles for consumers of the path's spans.
+    pub fn from_circle(circle: Circle, tol: Tol) -> Result<Self, Refused> {
+        let center = circle.center();
+        let across = Vec2::new(circle.radius(), 0.0);
+        let (east, west) = (center + across, center - across);
+        let mut path = Self::new(
+            east,
+            &[Span::Arc { center, to: west, ccw: true }, Span::Arc { center, to: east, ccw: true }],
+            tol,
+        )?;
+        path.circle = Some(circle);
+        Ok(path)
+    }
+
+    /// The authored circle, if any. Paths authored as arcs keep their own span identities.
+    pub fn circle(&self) -> Option<Circle> {
+        self.circle
     }
 
     pub fn start(&self) -> Point2 {

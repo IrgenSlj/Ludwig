@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 4.1b (circle calls and pointer tool). The saved-book reader is runnable through
+**Now:** step 4.2 (arcs). The saved-book reader is runnable through
 `ludwig draft` ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 The 2D hit suite covers tolerant internal circle contact in both operand orders,
 including no hit and two crossings on either side of the contact band.
@@ -257,9 +257,14 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   and collinearity. An OCCT 7.9.3 black-box probe agrees to the modelling tolerance on those cases.
   `build::circle_path` writes two counter-clockwise semicircles with shared endpoints through the existing
   path and file representation.
-- [ ] **4.1b Circle calls and pointer tool.** Use the three constructions through typed and picked references.
-  Exercise one-step undo and reopen. Keep the two storage seams out of the endpoint snap vocabulary of a
-  full circle. Measure the drafting module before adding the rest of M4.
+- [x] **4.1b Circle calls and pointer tool.** The pointer takes centre and point on the circumference, diameter
+  endpoints, or three points. Tab or the mode button cycles the constructions. Typed proposals take
+  `{"center": ref, "radius": number}`, `{"diameter": [ref, ref]}`, or `{"through": [ref, ref, ref]}`.
+  The hand and call share the constructors and agree bit for bit in the snapped fixtures. One edit adds the
+  circle. Reopen, undo and transforms retain the exact carrier. A snap names it by item and span 0, with
+  no endpoints. Existing two-arc paths keep their individual spans. The Wasm check measured 196,288 B gzip
+  for drafting (320 B below the 192 KiB ceiling) and 156,378 B for Pad. The next tool needs a size pass
+  before it joins the drafting catalogue.
 - [ ] **4.2 Arcs.** An arc from:
   - three points;
   - a start, a centre and an end;
@@ -311,7 +316,7 @@ M13, plot with print.
 | D4 | A font reader for text outlines (a new dependency) | M13 | Asks the owner |
 | D5 | How an agent drives the 2D commands (Q7) | M2 review | Decided at the M2 review as proposed: the same command rows as the hand's, each input a value or a reference resolved once, never a screen point, no persistent constraint yet; a batch runs dry by default, its proposal judges the checks sent with it, and the commit is a separate call. Built: references and the batch (2.4b), the hand equal to the batch to the bit (2.4c), the dry call and its commit, the hand equal to the call (3.2) (DECISIONS "An agent drives the 2D commands by references and batches, the hand by tools") |
 | D6 | How a transform reaches a drafted path | 3.3 | Decided at 3.3 as proposed: the path's coordinates are rewritten through `place` with its place folded in, so a mirror is possible and the file holds the exact result; the pad's own drag keeps moving any item by its place (DECISIONS "A transform rewrites a drafted path's coordinates; the pad's drag moves any item by its place") |
-| D7 | How a full circle is stored | 4.1a | Built as a closed path of two counter-clockwise half arcs with axis-aligned shared endpoints. Its authored circle has no endpoint snaps. Revisit the representation when trim (M6) or arrangement (M8) needs it |
+| D7 | How a full circle is stored | 4.1b | An authored circle is one carrier with exact radius and centre. The path stores its two canonical half arcs and adds optional `circle_radius` to `ludwig.sketch/1`. The reader verifies that the two spans agree with the carrier. Older readers can draw the two spans. A path saved without the field still has two independent arc references. Revisit when trim (M6) or arrangement (M8) needs it |
 
 ## Reviews
 

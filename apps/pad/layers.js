@@ -10,17 +10,22 @@ import { SheetSettings } from './sheet.js';
 
 export class Layers extends Panel {
   /** `send(cmd)` runs a pad command and says whether the pad took it. */
-  constructor(panel, send) {
+  constructor(panel, send, screen) {
     super(panel);
     this.send = send;
     this.state = null;
     this.settings = new SheetSettings(send, () => this.close());
     this.list = h('div', { class: 'list', role: 'list' });
+    const screenRow = h('div', { class: 'screen-layer' });
+    const source = h('button', { type: 'button' });
+    const status = h('small', { role: 'status' });
+    screenRow.append(h('span', {}, 'Screen'), source, status);
+    screen.mount(source, status);
     const add = (kind, label) =>
       h('button', { onclick: () => this.add(kind) }, `${icon(kind === 'trace' ? 'trace' : 'paper', 18)}${label}`);
     const foot = h('div', { class: 'row' });
     foot.append(add('paper', 'New paper'), add('trace', 'New trace'));
-    panel.append(this.list, foot);
+    panel.append(this.list, screenRow, foot);
   }
 
   inside() {

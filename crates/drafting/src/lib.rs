@@ -6,6 +6,7 @@
 //! [`refs::polyline`]), or calls the row with the list as JSON ([`call`]).
 
 pub mod call;
+mod circle;
 pub mod mark;
 mod operator;
 pub mod refs;
@@ -29,7 +30,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 7] = [
+pub static ENTRIES: [Entry; 8] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -44,6 +45,14 @@ pub static ENTRIES: [Entry; 7] = [
         group: Group::Sketch,
         name: "Polyline",
         kind: Kind::Plug(Plug { id: "exact_polyline", make: polyline, controls: CONTROLS, call: Some(call::polyline) }),
+        medium: None,
+    },
+    Entry {
+        id: "circle",
+        cmd: &ludwig::CIRCLE,
+        group: Group::Sketch,
+        name: "Circle",
+        kind: Kind::Plug(Plug { id: "exact_circle", make: circle::tool, controls: CONTROLS, call: Some(circle::call) }),
         medium: None,
     },
     Entry {

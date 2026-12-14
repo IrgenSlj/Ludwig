@@ -31,16 +31,16 @@ export class Chrome {
    * `send(cmd)` runs a pad command and says whether the pad took it; `pad.book()` gives the book's text;
    * `canvas` is the drawn sheet.
    */
-  constructor(root, send, pad, canvas) {
+  constructor(root, send, pad, canvas, screen) {
     const $ = (sel) => root.querySelector(sel);
     this.send = send;
     this.el = { rail: $('#rail'), foot: $('#foot'), hint: $('#hint'), toastBox: $('#toast'), bar: $('#bar') };
-    this.mirrorMode = $('#mirror-mode');
-    this.mirrorMode.addEventListener('click', () => send({ do: 'cycle' }));
+    this.toolMode = $('#tool-mode');
+    this.toolMode.addEventListener('click', () => send({ do: 'cycle' }));
     this.column = new Column($('#column'));
     this.tools = new Tools($('#tools'), this.column, send);
     this.values = new Values($('#values'), this.column, send);
-    this.layers = new Layers($('#layers'), send);
+    this.layers = new Layers($('#layers'), send, screen);
     this.calibrate = new Calibrate($('#calibrate'), send);
     this.settings = new Settings($('#settings'), send, (at) => this.calibrate.toggle(at));
     const toast = (t) => this.toast(t);
@@ -68,7 +68,7 @@ export class Chrome {
     const plain = (id, title, onclick) => key(false, { title, 'aria-label': title, onclick }, keyIcon(id));
     this.undo = plain('undo', 'Undo (Ctrl Z)', () => this.send({ do: 'undo' }));
     this.redo = plain('redo', 'Redo (Ctrl Shift Z)', () => this.send({ do: 'redo' }));
-    const layers = plain('layers', 'Layers: paper and trace', () => this.layers.toggle(layers));
+    const layers = plain('layers', 'Layers: paper, trace and Screen', () => this.layers.toggle(layers));
     layers.setAttribute('aria-haspopup', 'dialog');
     this.zoom = key(false, { 'aria-haspopup': 'true', title: 'Zoom and scale · hold and slide for closer, farther, home' });
     const act = (cmd) => () => {
@@ -159,13 +159,25 @@ export class Chrome {
     if (s.tool === 'rotate') say.push('Pick a pivot, then an angle from sheet +X · Esc cancels');
     else if (s.tool === 'mirror') say.push('Pick two points on the mirror axis');
     else if (s.tool === 'scale') say.push('Pick a pivot, then points at the original and desired distances');
+    else if (s.tool === 'circle') say.push([
+      'Pick a centre, then a point on the circle',
+      'Pick both ends of a diameter',
+      'Pick three points on the circle',
+    ][st.choice?.[0] ?? 0]);
     else if (s.tool === 'move' || s.tool === 'copy') say.push('Pick a base point, then a destination · Esc cancels');
     else if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
-    if (st.choice && s.tool !== 'mirror') say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
+    const hasMode = s.tool === 'mirror' || s.tool === 'circle';
+    if (st.choice && !hasMode) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
-    this.mirrorMode.hidden = s.tool !== 'mirror';
-    this.mirrorMode.setAttribute('aria-pressed', String(s.tool === 'mirror' && st.choice?.[0] === 1));
+    this.toolMode.hidden = !hasMode;
+    if (s.tool === 'mirror') {
+      this.toolMode.textContent = 'Keep originals';
+      this.toolMode.setAttribute('aria-pressed', String(st.choice?.[0] === 1));
+    } else if (s.tool === 'circle') {
+      this.toolMode.textContent = ['Centre and radius', 'Diameter', 'Three points'][st.choice?.[0] ?? 0];
+      this.toolMode.removeAttribute('aria-pressed');
+    }
     const on = say.length > 0;
     box.classList.toggle('on', on);
     box.classList.toggle('latched', s.latched);

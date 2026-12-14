@@ -26,6 +26,7 @@ export class Painter {
     this.m = [1, 0, 0, -1, 0, 0];
     this.dpr = 1;
     this.dirty = true;
+    this.screenLive = false;
   }
 
   /** CSS size of the canvas; returns it for the pad's resize command. */
@@ -78,6 +79,22 @@ export class Painter {
     this.dirty = true;
   }
 
+  screen(live) {
+    this.screenLive = live;
+    this.dirty = true;
+    this.frame();
+  }
+
+  desk(x, y, w, h) {
+    const { g } = this;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    if (this.screenLive) g.clearRect(x, y, w, h);
+    else {
+      g.fillStyle = DESK;
+      g.fillRect(x, y, w, h);
+    }
+  }
+
   /** A screen box (CSS px, the whole screen by default) seen through view `m`, in sheet units, axis-aligned. */
   visible(m, [x0, y0, x1, y1] = [0, 0, this.canvas.width / this.dpr, this.canvas.height / this.dpr]) {
     const [a, b, c, d, e, f] = m;
@@ -95,10 +112,8 @@ export class Painter {
   frame() {
     if (!this.dirty) return;
     this.dirty = false;
-    const { g, canvas } = this;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = DESK;
-    g.fillRect(0, 0, canvas.width, canvas.height);
+    const { canvas } = this;
+    this.desk(0, 0, canvas.width, canvas.height);
     this.sheets(this.m, this.visible(this.m));
     this.instruments.frame(this.m, this.dpr);
   }
@@ -130,12 +145,10 @@ export class Painter {
    * caller has clipped to the lens.
    */
   through(cx, cy, r, power, below) {
-    const { g, dpr } = this;
+    const { dpr } = this;
     const [a, b, c, d, e, f] = this.m;
     const m = [a * power, b * power, c * power, d * power, cx + (e - cx) * power, cy + (f - cy) * power];
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = DESK;
-    g.fillRect(dpr * (cx - r), dpr * (cy - r), 2 * dpr * r, 2 * dpr * r);
+    this.desk(dpr * (cx - r), dpr * (cy - r), 2 * dpr * r, 2 * dpr * r);
     this.sheets(m, this.visible(m, [cx - r, cy - r, cx + r, cy + r]));
     this.instruments.frame(m, dpr, below);
   }

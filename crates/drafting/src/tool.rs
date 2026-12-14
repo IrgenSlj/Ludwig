@@ -177,7 +177,7 @@ impl Drafter {
 }
 
 /// The edit that keeps a path as a new item on the active sheet.
-fn add(cx: &mut Cx, pen: Pen, scale: f64, path: Path) -> Edit {
+pub(crate) fn add(cx: &mut Cx, pen: Pen, scale: f64, path: Path) -> Edit {
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
     Edit::Add { sheet: cx.sheet.clone(), id, pen, body: Body::Path(model::Path { path, scale }) }
 }

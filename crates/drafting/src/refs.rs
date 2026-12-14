@@ -6,8 +6,9 @@
 //! through its item's place) and resolves a reference again, bit for bit as the snap made it.
 
 use ludwig_math::tol::Tol;
-use ludwig_plane::curve::{Arc, Curve, Seg};
+use ludwig_plane::curve::Curve;
 use ludwig_plane::path::{Path, Refused, Span};
+use ludwig_plane::place::Motion;
 use ludwig_plane::snap::On;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::model::{Body, ItemId, Place, Sheet};
@@ -37,7 +38,7 @@ pub struct Curves {
 }
 
 impl Curves {
-    /// The spans of the sheet's live path items, each through its item's place.
+    /// The curves of the sheet's live path items, each through its item's place.
     pub fn of(sheet: &Sheet, tol: Tol) -> Self {
         let mut out = Self::default();
         for item in sheet.live() {
@@ -48,10 +49,18 @@ impl Curves {
         out
     }
 
-    /// Adds a path's spans under an item's id. A span its place shrinks below the tolerance is left out.
+    /// Adds a path's spans, or its single circle at span 0. Curves that the place invalidates are left out.
     pub fn add(&mut self, item: &ItemId, path: &Path, place: &Place, tol: Tol) {
-        for (span, c) in path.curves().iter().enumerate() {
-            if let Some(c) = placed(c, place, tol) {
+        let motion = if place.is_identity() {
+            None
+        } else {
+            let Ok(motion) = Motion::similar(place.a, place.b, place.t) else { return };
+            Some(motion)
+        };
+        let full = path.circle().map(Curve::Circle);
+        let curves = full.as_ref().map_or_else(|| path.curves(), std::slice::from_ref);
+        for (span, c) in curves.iter().enumerate() {
+            if let Some(c) = motion.map_or(Some(*c), |m| m.curve(c, tol).ok()) {
                 self.keys.push(CurveRef { item: item.clone(), span });
                 self.curves.push(c);
             }
@@ -85,20 +94,6 @@ impl Curves {
                 on.locate(|k| k.and_then(|i| self.curves.get(i)), None, tol)
             }
         }
-    }
-}
-
-/// A curve where its item's place puts it. A place turns and scales uniformly, so an arc keeps its sense.
-fn placed(c: &Curve, place: &Place, tol: Tol) -> Option<Curve> {
-    if *place == Place::IDENTITY {
-        return Some(*c);
-    }
-    let (s, e) = c.ends()?;
-    let f = |p| place.apply(p);
-    match c {
-        Curve::Seg(_) => Seg::new(f(s), f(e), tol).ok().map(Curve::Seg),
-        Curve::Arc(a) => Arc::new(f(a.center()), f(s), f(e), a.ccw(), tol).ok().map(Curve::Arc),
-        Curve::Circle(_) => None,
     }
 }
 
