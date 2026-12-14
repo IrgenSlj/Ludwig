@@ -24,12 +24,13 @@ export class ScreenLayer {
   render(message = '') {
     if (!this.button) return;
     const available = Boolean(navigator.mediaDevices?.getDisplayMedia);
-    this.button.disabled = !available || this.request !== null;
+    this.button.disabled = !available || (this.request !== null && !this.stream);
     const sharing = Boolean(this.stream);
     this.button.textContent = sharing ? 'Stop sharing' : 'Share screen';
     this.button.classList.toggle('sharing', sharing);
     this.stopButton.hidden = !sharing;
     this.row.hidden = !sharing;
+    this.visibility.disabled = this.request !== null;
     this.visibility.textContent = this.visible ? 'Hide' : 'Show';
     this.status.textContent = message || (available ? 'Choose a tab, window, or display' : 'Screen sharing is unavailable here');
   }
@@ -57,8 +58,11 @@ export class ScreenLayer {
       this.visible = true;
       const [track] = stream.getVideoTracks();
       track.addEventListener('ended', () => this.stream === stream && this.stop('Sharing ended'), { once: true });
-      track.addEventListener('mute', () => this.stream === stream && this.present(false, 'Shared view paused'));
-      track.addEventListener('unmute', () => this.stream === stream && this.present(true));
+      track.addEventListener('mute', () =>
+        this.stream === stream && !this.request && this.present(false, 'Shared view paused'));
+      track.addEventListener('unmute', () => this.stream === stream && !this.request && this.present(true));
+      // Lay out the video while waiting for its first frame. The opaque desk covers it until playback starts.
+      this.video.hidden = false;
       this.video.srcObject = stream;
       this.render('Connecting to the shared view');
       await this.video.play();

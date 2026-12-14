@@ -110,7 +110,7 @@ export class Painter {
     snapshot.off.height = canvas.height;
     const { m, dpr, layers, items, orders } = this;
     Object.assign(snapshot, { m, dpr, layers, items, orders });
-    if (!video.hidden && video.videoWidth && video.videoHeight && video.readyState >= 2) {
+    if (this.screenLive && !video.hidden && video.videoWidth && video.videoHeight && video.readyState >= 2) {
       snapshot.plotVideo = video;
     }
     if (withInstruments) {
