@@ -17,15 +17,18 @@ export class Layers extends Panel {
     this.settings = new SheetSettings(send, () => this.close());
     this.list = h('div', { class: 'list', role: 'list' });
     const screenRow = h('div', { class: 'screen-layer' });
-    const source = h('button', { type: 'button' });
-    const status = h('small', { role: 'status' });
-    screenRow.append(h('span', {}, 'Screen'), source, status);
-    screen.mount(source, status);
+    const source = h('button', { type: 'button', class: 'screen-share' });
+    const visibility = h('button', { type: 'button' });
+    const stop = h('button', { type: 'button', id: 'screen-stop', hidden: '' }, 'Stop sharing');
+    const status = h('small', { class: 'screen-status', role: 'status' });
+    screenRow.append(h('span', {}, 'Screen'), visibility);
+    document.body.append(stop);
+    screen.mount({ button: source, status, row: screenRow, visibility, stop });
     const add = (kind, label) =>
       h('button', { onclick: () => this.add(kind) }, `${icon(kind === 'trace' ? 'trace' : 'paper', 18)}${label}`);
     const foot = h('div', { class: 'row' });
-    foot.append(add('paper', 'New paper'), add('trace', 'New trace'));
-    panel.append(this.list, screenRow, foot);
+    foot.append(add('paper', 'New paper'), add('trace', 'New trace'), source);
+    panel.append(this.list, screenRow, foot, status);
   }
 
   inside() {
@@ -72,12 +75,12 @@ export class Layers extends Panel {
     const opacity = h('input', {
       class: 'fade',
       type: 'range',
-      min: '0.1',
+      min: '0',
       max: '1',
       step: '0.05',
       value: String(sh.opacity),
-      title: `Opacity ${Math.round(sh.opacity * 100)}%`,
-      'aria-label': `Opacity of ${sh.name}`,
+      title: `Paper opacity ${Math.round(sh.opacity * 100)}%`,
+      'aria-label': `Paper opacity of ${sh.name}`,
       onchange: (e) => this.send({ do: 'sheet_state', sheet: id, opacity: Number(e.target.value) }),
     });
     const edit = h('button', { class: 'edit', title: 'Paper, scale and the sheet', 'aria-haspopup': 'dialog' }, 'Edit');

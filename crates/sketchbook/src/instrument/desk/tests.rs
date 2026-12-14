@@ -63,7 +63,8 @@ fn a_stroke_near_an_edge_is_held_and_one_on_the_body_is_not() {
     let d = rule_desk();
     // The drawing edge is y = 468 from x = 300 to 700; 12 px is 6 units.
     assert_eq!(d.capture(Point2::new(400.0, 463.0), 12.0, &s), Some(Held::Edge { kind: Kind::Rule, edge: 0 }));
-    assert_eq!(d.capture(Point2::new(400.0, 470.0), 12.0, &s), None, "on the body");
+    assert_eq!(d.capture(Point2::new(400.0, 470.0), 12.0, &s), Some(Held::Edge { kind: Kind::Rule, edge: 0 }));
+    assert_eq!(d.capture(Point2::new(400.0, 480.0), 12.0, &s), None, "on the body past the drawing band");
     assert_eq!(d.capture(Point2::new(400.0, 450.0), 12.0, &s), None, "too far");
     let mut h = d.capture(Point2::new(400.0, 463.0), 12.0, &s).unwrap();
     let (_, at) = d.guide_point(&mut h, None, Point2::new(420.0, 459.0), &s);

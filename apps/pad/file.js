@@ -33,6 +33,7 @@ export class FileMenu extends Panel {
         h('button', { onclick: () => this.image() }, `${icon('image', 20)}Export image`),
       ),
       row(h('button', { onclick: () => this.copy() }, 'Copy'), h('button', { onclick: () => this.paste() }, 'Load pasted')),
+      row(h('button', { onclick: () => window.print() }, 'Plot view')),
       this.text,
       this.status,
       this.recoveryButton,

@@ -426,8 +426,8 @@ impl Desk {
         self.grab = None;
     }
 
-    /// The edge a stroke starting at `p` is held to: a centre mark first, then (unless `p` is on a body) the
-    /// nearest edge within `band_px` screen px.
+    /// The edge a stroke starting at `p` is held to: a centre mark first, then the nearest edge within the band.
+    /// The band continues halfway into the top instrument body so a finger can find an edge from either side.
     pub fn capture(&self, p: Point2, band_px: f64, scope: &Scope) -> Option<Held> {
         let px = |l: &Laid| scope.units_per_px / Self::place(l, scope).k;
         let hit = self.hit(p, scope);
@@ -455,7 +455,8 @@ impl Desk {
                 // A lens remains draggable in its middle. The clear side of its inset rim draws.
                 let open = hit.is_none()
                     || hit == Some((l.kind, On::Body))
-                        && (d < 1e-6 || matches!(*e, Edge::Arc { c, r, inset: true, .. } if local.distance(c) <= r));
+                        && (d <= band_px * 0.5
+                            || matches!(*e, Edge::Arc { c, r, inset: true, .. } if local.distance(c) <= r));
                 if open && d <= band_px && best.is_none_or(|(b, _)| d <= b) {
                     best = Some((d, Held::Edge { kind: l.kind, edge: i }));
                 }
@@ -514,13 +515,16 @@ impl Desk {
     pub fn marks(&self, scope: &Scope, held: Option<&Held>) -> Vec<Shown> {
         let mut out = Vec::new();
         for l in &self.laid {
-            let parts = Handle::ALL
+            let mut parts: Vec<_> = Handle::ALL
                 .into_iter()
                 .flat_map(|handle| {
                     let at = Self::handle_at(l, handle, scope);
                     handles::marks(handle, at, scope.units_per_px, self.placing == Some((l.kind, handle)))
                 })
                 .collect();
+            if let Some((c, h)) = l.form.knob {
+                parts.push(look::knob(c, h, &Self::place(l, scope), scope));
+            }
             out.push(Shown { code: l.kind.code(), at: l.pose.at, coats: vec![mark(parts)] });
         }
         if let (Some((e, place)), Some(Held::Edge { kind, .. })) = (held.and_then(|h| self.edge(h, scope)), held) {

@@ -468,7 +468,7 @@ pub const DEFAULT_VEIL: f64 = 0.45;
 /// The most opaque a trace sheet can be: what is below always shows.
 pub const MAX_VEIL: f64 = 0.9;
 /// The faintest a shown sheet can be: fainter, it is as good as hidden.
-pub const MIN_OPACITY: f64 = 0.1;
+pub const MIN_OPACITY: f64 = 0.0;
 
 /// A sheet without its items: the part a rename, restyle or delete changes.
 #[derive(Clone, Debug, PartialEq)]
@@ -490,8 +490,7 @@ pub struct SheetHead {
     pub hidden: bool,
     /// Drawn, but its items do not change.
     pub locked: bool,
-    /// How opaque the sheet shows, paper and ink together, [`MIN_OPACITY`] to 1. A trace sheet's veil is its paper
-    /// alone; this is the whole sheet over what lies below.
+    /// Opacity of the physical sheet over what lies below, [`MIN_OPACITY`] to 1.
     pub opacity: f64,
 }
 

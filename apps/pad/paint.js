@@ -1,8 +1,8 @@
 // Draws the scene on a canvas: the desk, then per layer its paper, its items and the tape over them, then the
 // drafting instruments lying on top. Paths are built once per item version, in sheet units relative to the item's
 // origin; panning and zooming only change the transform. Items outside the screen are skipped by their bounds. A
-// layer shown less than opaque is drawn whole on a second canvas and laid on at its opacity, so paper and ink fade
-// together; a layer's shift (its paper dragged by edit paper) moves its whole drawing without resending it. A lens on
+// paper ground shown less than opaque is drawn on a second canvas and laid on at its opacity. The ink keeps
+// its own opacity. A layer's shift moves its whole drawing without resending it. A lens on
 // an instrument shows what lies beneath it drawn again, enlarged about its centre and clipped to it (`through`).
 
 import { decode } from './scene.js';
@@ -90,9 +90,39 @@ export class Painter {
     g.setTransform(1, 0, 0, 1, 0, 0);
     if (this.screenLive) g.clearRect(x, y, w, h);
     else {
-      g.fillStyle = DESK;
+      g.fillStyle = this.plotVideo ? '#F6F5F1' : DESK;
       g.fillRect(x, y, w, h);
+      if (this.plotVideo) {
+        const { videoWidth: vw, videoHeight: vh } = this.plotVideo;
+        const cw = this.canvas.width, ch = this.canvas.height, k = Math.min(cw / vw, ch / vh);
+        g.drawImage(this.plotVideo, (cw - vw * k) * 0.5, (ch - vh * k) * 0.5, vw * k, vh * k);
+      }
     }
+  }
+
+  /** Plots the committed viewport with the same renderer into a separate canvas. */
+  plot(canvas, withInstruments, video) {
+    canvas.width = this.canvas.width;
+    canvas.height = this.canvas.height;
+    if (!canvas.width || !canvas.height) return;
+    const snapshot = new Painter(canvas);
+    snapshot.off.width = canvas.width;
+    snapshot.off.height = canvas.height;
+    const { m, dpr, layers, items, orders } = this;
+    Object.assign(snapshot, { m, dpr, layers, items, orders });
+    if (!video.hidden && video.videoWidth && video.videoHeight && video.readyState >= 2) {
+      snapshot.plotVideo = video;
+    }
+    if (withInstruments) {
+      snapshot.instruments.bodies = this.instruments.bodies;
+      snapshot.instruments.desk = this.instruments.desk;
+    }
+    snapshot.frame();
+    // Print the rendered pixels so the browser's PDF renderer preserves the canvas textures and blends.
+    const { width, height } = canvas;
+    const pixels = snapshot.g.getImageData(0, 0, width, height);
+    canvas.width = width;
+    snapshot.g.putImageData(pixels, 0, 0);
   }
 
   /** A screen box (CSS px, the whole screen by default) seen through view `m`, in sheet units, axis-aligned. */
@@ -120,22 +150,25 @@ export class Painter {
 
   /** Every layer seen through view `m`, skipping what lies outside `see` (sheet units). */
   sheets(m, see) {
-    const { g, canvas } = this;
     const px = 1 / Math.hypot(m[0], m[1]); // one CSS px in sheet units
-    for (const layer of this.layers) {
-      const faded = layer.opacity < 1;
-      const lg = faded ? this.og : g;
-      if (faded) {
-        lg.setTransform(1, 0, 0, 1, 0, 0);
-        lg.clearRect(0, 0, canvas.width, canvas.height);
-      }
-      this.layer(lg, layer, m, see, px);
-      if (faded) {
-        g.setTransform(1, 0, 0, 1, 0, 0);
-        g.globalAlpha = layer.opacity;
-        g.drawImage(this.off, 0, 0);
-        g.globalAlpha = 1;
-      }
+    for (const layer of this.layers) this.layer(this.g, layer, m, see, px);
+  }
+
+  ground(layer, m) {
+    if (!layer.opacity) return;
+    const { g, og, canvas, dpr } = this;
+    const faded = layer.opacity < 1;
+    const lg = faded ? og : g;
+    if (faded) {
+      lg.setTransform(1, 0, 0, 1, 0, 0);
+      lg.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    this.grounds.under(lg, layer, m, dpr, canvas.width, canvas.height);
+    if (faded) {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalAlpha = layer.opacity;
+      g.drawImage(this.off, 0, 0);
+      g.globalAlpha = 1;
     }
   }
 
@@ -160,7 +193,7 @@ export class Painter {
     const [a, b, c, d, e, f] = view;
     const m = sx || sy ? [a, b, c, d, e + a * sx + c * sy, f + b * sx + d * sy] : view;
     const box = sx || sy ? [see[0] - sx, see[1] - sy, see[2] - sx, see[3] - sy] : see;
-    this.grounds.under(g, layer, m, this.dpr, this.canvas.width, this.canvas.height);
+    this.ground(layer, m);
     const hidden = this.draft && this.draft.sheet === layer.sheet ? this.draft.hidden : null;
     for (const h of this.orders.get(layer.sheet) || []) {
       if (hidden && hidden.has(h)) continue;
@@ -170,7 +203,11 @@ export class Painter {
       if (ox + b0[2] < box[0] || ox + b0[0] > box[2] || oy + b0[3] < box[1] || oy + b0[1] > box[3]) continue;
       this.paint(g, m, it, px);
     }
-    if (layer.over.length) this.paint(g, m, { ox: layer.ox, oy: layer.oy, parts: layer.over }, px);
+    if (layer.over.length && layer.opacity) {
+      g.globalAlpha = layer.opacity;
+      this.paint(g, m, { ox: layer.ox, oy: layer.oy, parts: layer.over }, px);
+      g.globalAlpha = 1;
+    }
     if (this.draft && this.draft.sheet === layer.sheet) this.paint(g, m, this.draft, px);
   }
 

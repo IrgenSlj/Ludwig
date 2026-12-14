@@ -8,7 +8,7 @@
 //! (light on dark paper); marks are what the pad points out. A lens shows what lies beneath it enlarged, drawn
 //! again by the painter through it.
 
-use super::form::{Form, Label, Lens, Sizing, ring};
+use super::form::{Form, Label, Lens, Sizing};
 use super::ticks::{self, Graduation};
 use super::{Edge, Place, Scope};
 use crate::paint::{Geom, Part, Rgba, SELECT};
@@ -131,21 +131,6 @@ pub fn body(form: &Form, reading: &Reading) -> Vec<Coat> {
     for d in &form.dials {
         ticks::dial(d, &mut marks, &mut labels);
     }
-    // The grip: a shallow dish, two engraved rings (a metal hub is its own grip).
-    let (g, r) = form.grip;
-    if form.metal.is_empty() {
-        for rr in [r, r * 0.62] {
-            let ring = ring(g, rr);
-            marks.extend(ring.iter().zip(ring.iter().cycle().skip(1)).map(|(a, b)| [*a, *b]));
-        }
-    }
-    // The size knob: a square dish, two engraved squares.
-    if let Some((c, h)) = form.knob {
-        for h in [h, h * 0.55] {
-            let d = [(-h, -h), (h, -h), (h, h), (-h, h)].map(|(x, y)| c + Vec2::new(x, y));
-            marks.extend((0..4).map(|i| [d[i], d[(i + 1) % 4]]));
-        }
-    }
     let colour = if reading.dark { INK_ON_DARK } else { INK };
     let width = match form.sizing {
         Sizing::Glass => LINE,
@@ -155,6 +140,13 @@ pub fn body(form: &Form, reading: &Reading) -> Vec<Coat> {
     parts.extend(labels.iter().map(|l| label(l, &OWN, colour)));
     coats.push(Coat { look: Look::Engrave, parts });
     coats
+}
+
+/// The size knob, painted over the instrument while it is interactive.
+pub fn knob(c: Point2, h: f64, place: &Place, scope: &Scope) -> Part {
+    let [a, b, d, e] = [(-h, -h), (h, -h), (h, h), (-h, h)].map(|(x, y)| place.sheet(c + Vec2::new(x, y)));
+    let segs = vec![[a, b], [b, d], [d, e], [e, a]];
+    Part { geom: Geom::Lines { segs, width: 1.15 * scope.units_per_px }, colour: SELECT }
 }
 
 /// What the figures on a scale are: the sheet's scale where it has one, and the unit.

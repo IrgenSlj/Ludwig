@@ -162,7 +162,7 @@ fn a_sheet_under_paper_is_not_drawn_on_blind() {
     r.cmd(r#"{"do":"select","sheet":"sheet-1"}"#);
     r.drag((100.0, 350.0), (300.0, 350.0));
     assert_eq!(r.items(), 2, "drawn under a paper at half opacity");
-    assert!(refused(&mut r, &format!(r#"{{"do":"sheet_state","sheet":"{top}","opacity":0.05}}"#)));
+    assert!(refused(&mut r, &format!(r#"{{"do":"sheet_state","sheet":"{top}","opacity":-0.01}}"#)));
     assert!(refused(&mut r, &format!(r#"{{"do":"sheet_state","sheet":"{top}","opacity":1.5}}"#)));
     let text = r.pad.book().to_json();
     let back = ludwig_sketchbook::model::Book::from_json(&text).unwrap();

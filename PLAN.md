@@ -10,6 +10,10 @@ Pad's [instrument edges and controls](docs/SKETCHBOOK.md#drawing-against-instrum
 repositionable move and rotate controls, and custom shaper and protractor sizes.
 The [stroke stabilization range](docs/SKETCHBOOK.md#stroke-stabilization) keeps original samples and offers
 raw, medium-specific and adjustable assisted ink.
+Pad's view pass adds the wider touch band, paper-only opacity, the rounded-square keys, direct zoom/pan, and
+raster Plot view. Live sharing has its own button and a floating stop control.
+The [next document work](docs/SKETCHBOOK.md#layers-references-and-recent-projects) covers routing a stroke across
+visible sheets, placed images and PDF pages, freezing Screen into an attachment, and recent projects.
 
 Circle constructors, the pointer tool and the saved carrier are verified. The arc constructors are built.
 Next are arc calls and the pointer tool

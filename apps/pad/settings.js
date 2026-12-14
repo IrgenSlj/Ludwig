@@ -8,7 +8,7 @@ import { Panel } from './panel.js';
 
 export class Settings extends Panel {
   /** `send(cmd)` runs a pad command; `screen(anchor)` opens the screen size panel. */
-  constructor(panel, send, screen) {
+  constructor(panel, send, screen, plot) {
     super(panel);
     this.lift = {
       press: h('button', { onclick: () => send({ do: 'lift', on: 'press' }) }, 'one tap'),
@@ -51,12 +51,19 @@ export class Settings extends Panel {
     this.mediumResponse = h('button', { onclick: () => send({ do: 'stabilization', percent: null }) }, 'By medium');
     this.raw = h('button', { onclick: () => send({ do: 'stabilization', percent: 0 }) }, 'Raw');
     const smoothing = h('div', { class: 'row' });
-    smoothing.append(this.stabilization, this.stabilizationRead, this.raw, this.mediumResponse);
+    smoothing.append(this.stabilization, this.stabilizationRead);
+    const response = h('div', { class: 'row' });
+    response.append(this.raw, this.mediumResponse);
     this.stabilization.addEventListener('input', () => {
       this.stabilizationRead.value = `${this.stabilization.value}%`;
     });
     this.stabilization.addEventListener('change', () =>
       send({ do: 'stabilization', percent: this.stabilization.valueAsNumber }));
+    const instruments = h('input', { type: 'checkbox' });
+    instruments.checked = plot.instruments;
+    instruments.addEventListener('change', () => plot.set(instruments.checked));
+    const plotOptions = h('label', { class: 'row' });
+    plotOptions.append(instruments, 'Include instruments when plotting');
     this.sizes = [['template', 'Shaper'], ['protractor', 'Protractor']].map(([kind, name]) => {
       const input = h('input', { type: 'number', step: 'any', 'aria-label': `${name} scale percent` });
       input.addEventListener('change', () => {
@@ -77,7 +84,9 @@ export class Settings extends Panel {
       align,
       h('span', { class: 'label' }, 'Stroke stabilization'),
       smoothing,
+      response,
       ...this.sizes.map(({ row }) => row),
+      plotOptions,
       h('p', { class: 'note' }, 'Double-tap the small cross to reposition a move or rotate handle.'),
       h(
         'button',

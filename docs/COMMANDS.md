@@ -35,7 +35,8 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 |---|---|---|---|
 | select | ✓ | ✓ | the pad moves by dragging the selection: Alt copies, Shift held keeps the move level, plumb or diagonal (A9) |
 | pan (hand) | ✓ | ✓ | |
-| zoom fit / home | ✓ | ✓ | Ctrl 0 |
+| zoom fit / home | ✓ | ✓ | Ctrl 0 fits the selection in Pad or returns to home |
+| zoom to selection | ✓ | planned | subcommand on Pad's zoom key |
 | full screen | ✓ | planned | F; the sheet alone, Escape or F again brings the keys back; in the pad also a hold on the mark key (B21) |
 | zoom in, zoom out | ✓ | ✓ | one standard scale finer or coarser on pages |
 | line | ✓ | ✓ | straight segments in the pen's hand in the pad, exact lines and polylines in Ludwig |

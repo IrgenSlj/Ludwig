@@ -6,7 +6,7 @@
 
 import { esc, railEdge } from './dom.js';
 import { keyIcon } from './icons.js';
-import { key, bind, Column } from './keys.js';
+import { key, Column } from './keys.js';
 import { Tools } from './tools.js';
 import { Values } from './values.js';
 import { Layers } from './layers.js';
@@ -17,12 +17,14 @@ import { Calibrate } from './calibrate.js';
 import { Writer } from './writer.js';
 import { Rest } from './rest.js';
 import { Full } from './full.js';
+import { bindZoom } from './zoom.js';
 
 /** The zoom key's choices: on a page to scale a step is the next standard scale, else the next zoom. */
 const ZOOM = [
   ['zoom_in', 'Closer (=)', { do: 'step', by: 1 }],
   ['zoom_out', 'Farther (-)', { do: 'step', by: -1 }],
-  ['home', 'Home framing (Ctrl 0)', { do: 'home' }],
+  ['fit', 'Zoom to selection', { do: 'run', id: 'zoom_selection' }],
+  ['home', 'Home framing', { do: 'home' }],
   ['calibrate', 'Screen size', null],
 ];
 
@@ -31,7 +33,7 @@ export class Chrome {
    * `send(cmd)` runs a pad command and says whether the pad took it; `pad.book()` gives the book's text;
    * `canvas` is the drawn sheet.
    */
-  constructor(root, send, pad, canvas, screen) {
+  constructor(root, send, pad, canvas, screen, plot) {
     const $ = (sel) => root.querySelector(sel);
     this.send = send;
     this.el = { rail: $('#rail'), foot: $('#foot'), hint: $('#hint'), toastBox: $('#toast'), bar: $('#bar') };
@@ -42,7 +44,7 @@ export class Chrome {
     this.values = new Values($('#values'), this.column, send);
     this.layers = new Layers($('#layers'), send, screen);
     this.calibrate = new Calibrate($('#calibrate'), send);
-    this.settings = new Settings($('#settings'), send, (at) => this.calibrate.toggle(at));
+    this.settings = new Settings($('#settings'), send, (at) => this.calibrate.toggle(at), plot);
     const toast = (t) => this.toast(t);
     this.file = new FileMenu($('#file'), { pad, send, toast, canvas, settings: (at) => this.settings.toggle(at) });
     this.writer = new Writer($('#note'), send);
@@ -70,7 +72,7 @@ export class Chrome {
     this.redo = plain('redo', 'Redo (Ctrl Shift Z)', () => this.send({ do: 'redo' }));
     const layers = plain('layers', 'Layers: paper, trace and Screen', () => this.layers.toggle(layers));
     layers.setAttribute('aria-haspopup', 'dialog');
-    this.zoom = key(false, { 'aria-haspopup': 'true', title: 'Zoom and scale · hold and slide for closer, farther, home' });
+    this.zoom = key(false, { 'aria-haspopup': 'true', title: 'Drag up or down to zoom, left or right to pan · double-tap to fit' });
     const act = (cmd) => () => {
       if (cmd) return this.send(cmd);
       this.column.close();
@@ -82,12 +84,17 @@ export class Chrome {
         : this.column.show(
             this.zoom,
             ZOOM.map(([id, name, cmd]) =>
-              key(false, { 'aria-label': name, onclick: act(cmd) }, `${keyIcon(id)}<span class="name">${esc(name)}</span>`),
+              key(false, {
+                'aria-label': name,
+                disabled: id === 'fit' && !this.state?.status.selected ? '' : null,
+                onclick: act(cmd),
+              }, `${keyIcon(id === 'fit' ? 'zoom_in' : id)}<span class="name">${esc(name)}</span>`),
             ),
             { focus, label: 'Zoom' },
           );
-    bind(this.zoom, this.column, { tap: zoomTo, open: zoomTo });
-    this.el.foot.append(this.undo, this.redo, layers, this.zoom);
+    bindZoom(this.zoom, { tap: zoomTo, close: () => this.column.close(), send: this.send,
+      gap: () => this.state?.tap_gap_ms ?? 500 });
+    this.el.foot.append(this.redo, this.undo, layers, this.zoom);
     if (!host) return;
     // The close key keeps the very bottom, under the rail, however the rail wraps.
     const shut = plain('close', `Close: back to ${host}`, close);

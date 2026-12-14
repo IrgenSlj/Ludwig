@@ -8,16 +8,22 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-121 -121 242 242'%3E%3Crect x='-121' y='-121' width='242' height='242' rx='37' fill='%23C4401F'/%3E%3Cg fill='%23fff'%3E%3Cpath d='M4.5,-4.5 L89.5,-4.5 L89.5,-12.5 A4,4 0 0 0 85.5,-16.5 L28.5,-16.5 A12,12 0 0 1 16.5,-28.5 L16.5,-85.5 A4,4 0 0 0 12.5,-89.5 L4.5,-89.5 Z'/%3E%3Cpath d='M4.5,4.5 L4.5,89.5 L12.5,89.5 A4,4 0 0 0 16.5,85.5 L16.5,28.5 A12,12 0 0 1 28.5,16.5 L85.5,16.5 A4,4 0 0 0 89.5,12.5 L89.5,4.5 Z'/%3E%3Cpath d='M-4.5,4.5 L-89.5,4.5 L-89.5,12.5 A4,4 0 0 0 -85.5,16.5 L-28.5,16.5 A12,12 0 0 1 -16.5,28.5 L-16.5,85.5 A4,4 0 0 0 -12.5,89.5 L-4.5,89.5 Z'/%3E%3Cpath d='M-4.5,-4.5 L-4.5,-89.5 L-12.5,-89.5 A4,4 0 0 0 -16.5,-85.5 L-16.5,-28.5 A12,12 0 0 1 -28.5,-16.5 L-85.5,-16.5 A4,4 0 0 0 -89.5,-12.5 L-89.5,-4.5 Z'/%3E%3C/g%3E%3C/svg%3E">
 <meta name="claude:search" content="Ludwig Pad: a sketchbook for drawing by hand with a mouse, pen or touch on paper and tracing sheets. Every control is a round key in one rail on the left, like an old typewriter's: tap a key for its last tool, hold it and slide up or down for the others (select, hand, free line, polyline, pencils, pens, brush, eraser, marker, section hatch, wash, screen tone, measure, text and sticky notes). The keys under the tools show the nib, line, pattern, colour and note paper and open their choices beside the rail. Select, move, copy and delete marks, step through overlapping ones with Tab, latch the pen with a double tap, zoom and pan. Layers are sheets of paper and trace: matte, satin, gloss, blueprint, blackboard, tracing and yellow trace, endless or cut to A4–A0 or a roll, with a cut, torn or taped edge; hide, lock, veil, reorder and rename them. A page can be drawn to a standard scale, with a scale bar and lengths read in mm; the screen is calibrated against a bank card. The next sheet and the next visit start from what was used last.">
 <style>
-/* A matte paper page with one rail of round keys on the left: free-standing keys, a thin silver rim, a face
-   washed in its group's colour with a paper grain, a little translucent over the sheet. */
+/* The rail floats over the canvas. Rounded square keys reveal their faces on hover and selection. */
 :root{--paper:#F6F5F1;--rule:#D8D6CF;--ink:#1E2026;--graphite:#5B6068;--muted:#80848B;--focus:#3266C4;--latch:#E9A93A;
-  --k:calc(clamp(42px,7.4vh,56px)*.85);--s:calc(var(--k)*.76);--m:calc(var(--k)*1.18);--rim:2.5px;--gap:9px;
+  --k:calc(clamp(42px,7.4vh,56px)*.85);--s:calc(var(--k)*.76);--m:calc(var(--k)*1.18);--rim:1.25px;--gap:9px;
   --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .12 0 0 0 0 .12 0 0 0 0 .14 .8 0 0 0 -.33'/%3E%3C/filter%3E%3Crect width='96' height='96' filter='url(%23g)'/%3E%3C/svg%3E")}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font:14px/1.4 system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #pad{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
 #screen-view{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#plot{display:none}
+@media print{
+  @page{margin:8mm}
+  html,body{margin:0;height:auto;overflow:visible;background:#fff}
+  body>:not(#plot){display:none!important}
+  #plot{display:block;width:100vw;height:100vh;object-fit:contain;break-inside:avoid;print-color-adjust:exact}
+}
 button{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* The rail: the file key, the tools and what the tool draws with; on a short window they wrap into a second column.
@@ -35,22 +41,17 @@ button{font:inherit;color:inherit}
 /* Keys at rest (rest.js): a group fades slowly out of sight and out of reach, and comes back quickly. */
 body.rest-file #rail>.key.mark,body.rest-tools #tools>*,body.rest-values #values>*,body.rest-foot :is(#foot>*,#close){opacity:0;pointer-events:none;
   transition:transform .07s ease-out,box-shadow .07s ease-out,opacity .7s ease-in}
-/* A key. The face fills the circle; the rim is a ring drawn over its edge. */
-.key{--f1:#FCFBF7E6;--f2:#E3E0D6E6;position:relative;flex:none;display:grid;place-items:center;width:var(--k);height:var(--k);padding:0;border:0;border-radius:50%;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;color:var(--ink);
-  background:var(--grain) 0 0/96px 96px,radial-gradient(circle at 50% 30%,var(--f1) 32%,var(--f2) 100%);
-  -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
-  box-shadow:inset 0 2px 1.5px rgba(255,255,255,.75),inset 0 -2px 3px rgba(30,32,38,.13),0 1.5px 1.5px rgba(30,32,38,.2),0 6px 10px -5px rgba(30,32,38,.34);
-  transition:transform .07s ease-out,box-shadow .07s ease-out,opacity .18s ease-out}
-.key::before{content:"";position:absolute;inset:0;border-radius:50%;padding:var(--rim);pointer-events:none;
-  background:linear-gradient(155deg,#fff 0%,#d2d6dc 28%,#8f959d 50%,#eff1f4 70%,#a8aeb6 100%);
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
-  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.key{--f1:#FCFBF7;--f2:#E3E0D6;--corner:24%;position:relative;flex:none;display:grid;place-items:center;width:var(--k);height:var(--k);padding:0;border:0;border-radius:var(--corner);cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;color:var(--ink);
+  background:transparent;transition:transform .07s ease-out,box-shadow .07s ease-out,opacity .18s ease-out}
 .key.s{width:var(--s);height:var(--s)}
-.key:hover::before{filter:brightness(1.07)}
-.key:active,.key.hot,.key[aria-pressed=true]{transform:translateY(1.5px);
-  box-shadow:inset 0 2px 4px rgba(30,32,38,.24),inset 0 0 0 calc(var(--rim) + 1.5px) rgba(30,32,38,.82),0 1px 1px rgba(30,32,38,.22),0 3px 5px -3px rgba(30,32,38,.32)}
-.key.hot:not([aria-pressed=true]){box-shadow:inset 0 2px 4px rgba(30,32,38,.2),0 1px 1px rgba(30,32,38,.22)}
-.key:disabled{cursor:default;opacity:.45;transform:none}
+.key:is(:hover,:focus-visible,:active,.hot,[aria-pressed=true]){
+  background:linear-gradient(150deg,color-mix(in oklab,var(--f1) 70%,white),color-mix(in oklab,var(--f2) 70%,white));
+  box-shadow:0 0 0 1px #22242a}
+.key::before{content:"";position:absolute;inset:0;border-radius:inherit;border:var(--rim) solid #fff;pointer-events:none;opacity:0}
+.key:is(:hover,:focus-visible,:active,.hot,[aria-pressed=true])::before{opacity:1}
+.key:active,.key.hot,.key[aria-pressed=true]{
+  box-shadow:0 0 0 1px #22242a,inset 0 0 0 calc(var(--rim) + 1.65px) #22242a}
+.key:disabled{cursor:default;opacity:.45}
 .key svg{pointer-events:none}
 .key svg.fit{width:calc(var(--k) - 2*var(--rim));height:calc(var(--k) - 2*var(--rim))}
 .key.s svg.fit{width:calc(var(--s) - 2*var(--rim));height:calc(var(--s) - 2*var(--rim))}
@@ -61,12 +62,13 @@ body.rest-file #rail>.key.mark,body.rest-tools #tools>*,body.rest-values #values
 .key[data-hue=tools]{--f1:#D9F3EFE6;--f2:#8FD4CBE6}
 .key[data-hue=hatch]{--f1:#FDE2D7E6;--f2:#F0A88EE6}
 .key[data-hue=notes]{--f1:#E3F3DAE6;--f2:#A8D794E6}
-/* A colour key is all colour. The pen's own colour shows a dashed ring inside. */
+/* A colour key uses its swatch as the icon. */
 .key.swatch{--f1:color-mix(in oklab,var(--c) 78%,white);--f2:color-mix(in oklab,var(--c) 92%,black)}
-.key.swatch.own::after{content:"";position:absolute;inset:calc(var(--rim) + 5px);border-radius:50%;border:1.5px dashed rgba(255,255,255,.85);pointer-events:none}
+.key.swatch::after{content:"";position:absolute;inset:24%;border-radius:27%;background:var(--c);box-shadow:0 0 0 1px #22242a50;pointer-events:none}
+.key.swatch.own::after{outline:1.5px dashed #fff;outline-offset:-3px}
 .key.any{--f1:#FCFBF7;--f2:#E3E0D6}
 .key.any b{font:500 20px/1 system-ui;color:var(--graphite)}
-.key.any input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border-radius:50%}
+.key.any input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border-radius:inherit}
 .key .read{font:600 11px/1 ui-rounded,system-ui,sans-serif;letter-spacing:-.01em;color:var(--graphite);pointer-events:none}
 /* The opacity key: a dab of the ink at that opacity over a light check, its percent on top. */
 .key .dab{position:absolute;inset:calc(var(--rim) + 6px);border-radius:50%;pointer-events:none;background:var(--c,var(--ink))}
@@ -172,7 +174,11 @@ body:has(#column.on) #bar{visibility:hidden}
 .sheet.hidden .name{opacity:.5}
 .sheet input[type=text]{min-width:0;font:inherit;padding:3px 6px;border:1px solid var(--ink);border-radius:6px;background:#fff;-webkit-user-select:text;user-select:text}
 .screen-layer{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 6px;padding:5px 8px;border-block-start:1px solid var(--rule)}
-.screen-layer small{grid-column:1/-1;color:var(--graphite)}
+.screen-status{display:block;color:var(--graphite);padding:3px 8px 0}
+.panel .row .screen-share{background:#B63832;color:white;box-shadow:none}
+.panel .row .screen-share.sharing{background:#1E2026}
+#screen-stop{position:fixed;top:10px;right:10px;z-index:5;padding:4px 10px;border:0;border-radius:8px;
+  color:#fff;background:#1E2026;font-size:12px;cursor:pointer}
 .ib{position:relative;width:28px;height:28px;padding:0!important;justify-content:center;border-radius:50%!important}
 .ib[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
 .ib.off svg{opacity:.4}
@@ -195,6 +201,7 @@ body:not(.full) #tool-mode{pointer-events:auto}
 <body>
 <video id="screen-view" autoplay muted playsinline aria-hidden="true" hidden></video>
 <canvas id="pad" aria-label="Sketch sheet"></canvas>
+<canvas id="plot" aria-hidden="true"></canvas>
 <textarea id="note" aria-label="Note text" spellcheck="false" autocomplete="off"></textarea>
 <nav id="rail" aria-label="Sketchbook">
   <div id="tools" role="group" aria-label="Tools"></div>

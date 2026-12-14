@@ -37,6 +37,28 @@ impl Pad {
         self.changed.chrome = true;
     }
 
+    /// Fits the selected visible geometry in the active sheet while keeping the view's rotation.
+    #[inline(never)]
+    pub(super) fn zoom_selection(&mut self) -> bool {
+        let Some(sheet) = self.book.sheet(&self.sheet).filter(|s| !s.head.hidden) else { return false };
+        let selection = self.tool.selection();
+        let corners = selection
+            .iter()
+            .filter_map(|id| sheet.item(id))
+            .filter(|item| !item.meta.deleted)
+            .filter_map(|item| self.cache.get(&self.sheet, item).bounds)
+            .flat_map(|b| [b.min, b.max]);
+        let Some(b) = crate::hit::Bounds::of(corners) else { return false };
+        let extent = b.max - b.min;
+        let (c, s) = (self.view.turn.x.abs(), self.view.turn.y.abs());
+        let width = (extent.x * c + extent.y * s).max(1e-9);
+        let height = (extent.x * s + extent.y * c).max(1e-9);
+        let desired = (1.6 * self.view.at.x / width).min(1.6 * self.view.at.y / height);
+        self.view.centre = b.min.lerp(b.max, 0.5);
+        self.move_view(ViewMove::Zoom { about: self.view.at, k: desired / self.view.px_per_unit });
+        true
+    }
+
     /// N in the 1:N shown, where the sheet is to scale.
     pub(super) fn shown_scale(&self) -> Option<f64> {
         self.view.shown_scale(self.anchor(), self.px_per_mm)

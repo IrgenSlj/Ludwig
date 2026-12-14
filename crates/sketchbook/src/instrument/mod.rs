@@ -173,7 +173,7 @@ impl Scope {
 }
 
 /// Screen px a stroke may start from an edge and still be held to it: a fine pointer, then a finger.
-pub const BAND_PX: [f64; 2] = [12.0, 20.0];
+pub const BAND_PX: [f64; 2] = [12.0, 24.0];
 
 #[cfg(test)]
 mod tests {

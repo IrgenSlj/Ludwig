@@ -166,7 +166,7 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
         }
         Edit::SheetState { sheet, hidden, locked, opacity } => {
             if !(MIN_OPACITY..=1.0).contains(&opacity) {
-                return Err(EditError::Invalid("a sheet's opacity must lie within 0.1..=1"));
+                return Err(EditError::Invalid("a sheet's opacity must lie within 0..=1"));
             }
             let mut head = live_sheet(book, &sheet)?.head.clone();
             let before = Some(State::Head(head.clone()));

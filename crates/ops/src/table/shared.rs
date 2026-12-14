@@ -10,6 +10,8 @@ pub static ZOOM_FIT: C = C::new("zoom_fit", "Zoom fit", F::View, T::Look, L::Ins
     .keys(&[Key::primary("0")])
     .pad(Built)
     .ludwig(Built);
+pub static ZOOM_SELECTION: C =
+    C::new("zoom_selection", "Zoom to selection", F::View, T::Look, L::Instant).pad(Built).ludwig(Planned);
 /// The sheet alone, every key out of sight; Escape or the same command brings them back.
 pub static FULL_SCREEN: C = C::new("full_screen", "Full screen", F::View, T::Look, L::Instant)
     .keys(&[Key::canvas("f")])
@@ -72,6 +74,7 @@ pub static ROWS: &[&C] = &[
     &SELECT,
     &PAN,
     &ZOOM_FIT,
+    &ZOOM_SELECTION,
     &FULL_SCREEN,
     &ZOOM_IN,
     &ZOOM_OUT,

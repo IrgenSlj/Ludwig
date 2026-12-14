@@ -14,6 +14,7 @@ const MODULE = DRAFTING ? './drafting.wasm' : './pad.wasm';
 const STORE = DRAFTING ? 'ludwig.sketch/1:drafting' : 'ludwig.sketch/1';
 /** What was used last (tool, pen, paper, scale, screen size), handed to the next visit. */
 const PREFS = DRAFTING ? 'ludwig.prefs/1:drafting' : 'ludwig.prefs/1';
+const PLOT_INSTRUMENTS = 'ludwig.plot-instruments/1';
 
 function stored(name) {
   try {
@@ -30,7 +31,19 @@ async function main() {
   const pad = new Pad(exports, seed, Date.now());
   const canvas = document.getElementById('pad');
   const painter = new Painter(canvas);
-  const screen = new ScreenLayer(document.getElementById('screen-view'), (live) => painter.screen(live));
+  const video = document.getElementById('screen-view');
+  const screen = new ScreenLayer(video, (live) => painter.screen(live));
+  const plot = {
+    instruments: stored(PLOT_INSTRUMENTS) !== 'off',
+    set(instruments) {
+      this.instruments = instruments;
+      try {
+        localStorage.setItem(PLOT_INSTRUMENTS, instruments ? 'on' : 'off');
+      } catch {
+        // This session still uses the selected setting.
+      }
+    },
+  };
 
   let pending = 0;
   let scheduled = false;
@@ -74,7 +87,7 @@ async function main() {
   window.addEventListener('pagehide', store);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && store());
 
-  const chrome = new Chrome(document, send, pad, canvas, screen);
+  const chrome = new Chrome(document, send, pad, canvas, screen, plot);
 
   // The pad says what to keep for next time; it is written when it changes.
   let kept = stored(PREFS) || '';
@@ -114,6 +127,15 @@ async function main() {
     }
     painter.frame();
   }
+
+  window.addEventListener('beforeprint', () => {
+    if (scheduled) flush();
+    painter.plot(document.getElementById('plot'), plot.instruments, video);
+  });
+  window.addEventListener('afterprint', () => {
+    const snapshot = document.getElementById('plot');
+    snapshot.width = snapshot.height = 0;
+  });
 
   // While a tap series is open, the pad needs the time to settle it.
   function tick() {

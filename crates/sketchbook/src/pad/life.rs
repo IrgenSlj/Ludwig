@@ -16,10 +16,23 @@ use ludwig_ops::{CommandSpec, Input, Life, Step, Steps};
 type Run = Option<fn(&mut Pad, &str)>;
 
 /// The commands the pad runs at once, and what each does here. Save and open are the client's: it has the files.
-static INSTANTS: [(&CommandSpec, Run); 18] = [
+static INSTANTS: [(&CommandSpec, Run); 19] = [
     (&s::UNDO, Some(|p, _| p.undo(true))),
     (&s::REDO, Some(|p, _| p.undo(false))),
-    (&s::ZOOM_FIT, Some(|p, _| p.go_home())),
+    (
+        &s::ZOOM_FIT,
+        Some(|p, _| {
+            if !p.zoom_selection() {
+                p.go_home()
+            }
+        }),
+    ),
+    (
+        &s::ZOOM_SELECTION,
+        Some(|p, _| {
+            p.zoom_selection();
+        }),
+    ),
     (
         &s::FULL_SCREEN,
         Some(|p, _| {

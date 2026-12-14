@@ -59,7 +59,7 @@ pub struct SheetView {
     pub scale: Option<f64>,
     pub hidden: bool,
     pub locked: bool,
-    /// How opaque the whole sheet shows ([`crate::model::MIN_OPACITY`] to 1).
+    /// How opaque the sheet's ground shows ([`crate::model::MIN_OPACITY`] to 1).
     pub opacity: f64,
 }
 

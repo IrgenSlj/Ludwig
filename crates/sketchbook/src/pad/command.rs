@@ -63,6 +63,11 @@ pub enum Command {
     Zoom {
         k: f64,
     },
+    /// Drag the viewport by a screen offset.
+    PanView {
+        dx: f64,
+        dy: f64,
+    },
     /// Back to the sheet's home framing (or the origin at paper scale).
     Home,
     /// What lifts a latched pen.
@@ -241,6 +246,13 @@ impl Pad {
                     return Err(PadError::Invalid("a zoom needs a positive factor"));
                 }
                 self.move_view(crate::gesture::ViewMove::Zoom { about: self.view.at, k });
+            }
+            Command::PanView { dx, dy } => {
+                let delta = crate::Vec2::new(dx, dy);
+                if !delta.is_finite() || !self.view.pan(delta).centre.is_finite() {
+                    return Err(PadError::Invalid("a pan needs a finite screen offset"));
+                }
+                self.move_view(crate::gesture::ViewMove::Pan(delta));
             }
             Command::Home => self.go_home(),
             Command::Lift { on } => {

@@ -364,3 +364,19 @@ fn numeric_template_scale_accepts_fractional_percentages() {
     assert!(r.pad.command(cmd).is_err());
     assert_eq!(r.pad.chrome().prefs.desk[0], kept);
 }
+
+#[test]
+fn the_touch_band_extends_inside_the_instrument_and_leaves_the_middle_to_move_it() {
+    let mut r = with_rule();
+    r.pointer = Pointer::Touch;
+    let before = r.pad.chrome().prefs.desk[0].at;
+    // The top edge is at y=239.5 px. Start 9 px into the acrylic.
+    r.drag((340.0, 249.0), (490.0, 231.0));
+    let s = strokes(&r);
+    assert_eq!(s.len(), 1);
+    assert!(matches!(s[0].guide, Guide::Ruler { .. }));
+    assert_eq!(r.pad.chrome().prefs.desk[0].at, before);
+    r.drag((340.0, 300.0), (380.0, 300.0));
+    assert_ne!(r.pad.chrome().prefs.desk[0].at, before);
+    assert_eq!(r.items(), 1);
+}

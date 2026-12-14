@@ -51,9 +51,8 @@ Outside the crate:
     inputs.
   - `paint.js` draws the scene to a canvas: one `Path2D` per item version and
     one transform per frame; note text through the note's own transform. A
-    sheet below full opacity is drawn on an offscreen canvas and laid on at
-    its opacity; a shifted sheet (a paper being moved) through its own
-    transform.
+    paper ground below full opacity is drawn on an offscreen canvas and laid
+    on at its opacity before the ink. A shifted sheet uses its own transform.
   - `ground.js` paints each sheet's ground under its marks: a tooth tile per
     tone and grain, cached, laid at the sheet's origin; sheen, shadow and
     outline from the record.
@@ -214,6 +213,10 @@ a percentage field while the shaper or protractor is out. Their ranges are 75–
 respectively. The knob's double tap returns to 100%. Handle positions, instrument sizes and edge
 alignment are preferences. The book keeps each stroke's own alignment.
 
+The drawing target continues 6 CSS px inside the top instrument with mouse or pen and 12 px with
+touch. The clear side has 12 px and 24 px respectively. The middle of the instrument still moves
+it, and an explicit control takes priority. The stroke keeps the boundary caught at contact.
+
 ## Stroke stabilization
 
 **Settings → Stroke stabilization** sets the response of the next freehand stroke. **Raw** (0%)
@@ -239,7 +242,9 @@ against exact fixtures and validate the space between samples before certifying 
 
 ## Screen layer
 
-Layers shows **Screen** below every sheet. It belongs to the host view and stays fixed to the viewport.
+**Share screen** sits beside **New trace**. While sharing, Layers shows **Screen** below the sheets
+with a Hide/Show control. The Pad has a small floating **Stop sharing** button. Screen belongs to
+the host view and stays fixed to the viewport.
 Paper and trace keep their existing order, opacity and drawing coordinates. To trace a live view in the
 browser, choose **Share a view**, then add a trace sheet and hide or fade any opaque sheets beneath it.
 A trace moves with the drawing when you pan or zoom. Use the same framing while tracing a screen reference.
@@ -251,9 +256,11 @@ Pad itself. The Pad fits the captured frame without stretching it. Browser zoom,
 capture scaling can change the alignment. [MDN screen capture guide](https://developer.mozilla.org/en-US/docs/Web/API/Screen_Capture_API/Using_the_Screen_Capture_API)
 
 The browser puts the video below its transparent drawing canvas. The video clock is independent of
-ink redraws. Closing the source, stopping sharing or leaving the page releases the stream. Live pixels
-and source details stay outside the book, autosave, PNG exports, CLI, server and agent read surfaces.
-Use the W2 underlay for an image or PDF that must travel with the drawing or be placed to scale.
+ink redraws. Closing the source, stopping sharing or leaving the page releases the stream. The Pad
+requests that focus stay where it is when the browser supports Conditional Focus. The browser
+owns its capture indicator and its window layout. Live pixels and source details stay outside
+the book, autosave, PNG exports, CLI, server and agent read surfaces. Plot view uses the visible
+frame at print time. [Chrome Conditional Focus](https://developer.chrome.com/docs/web-platform/conditional-focus)
 
 For the Ludwig model viewport, put the Pad overlay in the same viewport rectangle. The host owns the
 camera and gives the Pad the matching projection and view revision. Drawings attached to a model plane
@@ -266,6 +273,52 @@ pass-through mode gives it back to the desktop, with an explicit way to reclaim 
 registration on displays with different pixel densities, after moving the overlay and after switching
 modes. Check the target window backend separately on Windows and Linux before offering the same mode
 there. [AppKit `NSWindow`](https://developer.apple.com/documentation/appkit/nswindow)
+
+## Sheet appearance and plot
+
+The layer slider changes the paper ground, edge and tape from transparent to full opacity. Ink has
+its own opacity. Trace veil is part of the ground, so setting a trace paper to 100% still shows its
+translucent stock. Hiding a sheet hides both ground and ink, and the session keeps drawing off it.
+
+**File → Plot view** sends the visible viewport composition to the browser's print dialog. It
+uses the same painter for paper texture, trace veil, ink, the displayed Screen frame and visible
+layers. Settings includes desk instruments by default. Move and rotate controls, live guides and
+selection previews stay on the drawing screen. The current snapshot is raster and the print
+dialog controls physical scale, margins and colour management. W3 covers true-scale vector sheets.
+
+## View controls
+
+The zoom key takes a vertical drag for continuous zoom or a horizontal drag for pan. It keeps the
+dominant axis chosen at the start of the drag. Double tap fits the selected drawing or returns to
+the sheet's home framing. The zoom key menu has separate **Zoom to selection** and **Home framing**
+commands. The size and ink opacity controls keep their existing hold-and-turn wheel.
+
+## Layers, references and recent projects
+
+Visible-sheet drawing needs a single Rust batch over the sheet stack. In sketch mode, intersect
+each sampled run with the actual artboard boundaries, in stack order. Route each interval to
+the top visible writable paper or trace that covers it. A clear area uses an endless ink sheet,
+created within the same edit when needed. A fully transparent sheet is still a drawing surface.
+A hidden sheet is neither drawn nor a destination. Resolve how a locked opaque sheet blocks ink
+before binding the routing rule. Use one undo step for the whole gesture, keep pressure and time
+at split points, and use the same result for preview and commit. Check nested and overlapping
+sheets, repeated crossings, edge tangencies and exact shared endpoints. Model-space drafting
+keeps explicit sheet targets for typed commands.
+
+W2 uses a common placed raster asset for imported images, rendered PDF pages and a frozen Screen
+frame. Give each a stable asset ID, dimensions, preview resolution, artboard transform and source
+metadata. Use the same stack controls for live and frozen views and keep the layer ID, artboard,
+visibility, order, lock and opacity when stopping capture. Place a new capture below the visible
+stack where possible, or immediately below the lowest suitable translucent working layer if
+opaque paper would otherwise hide it. Confirm the fully opaque case in UI tests before changing
+paper state automatically. A visible live frame is transient. Stopping capture produces the
+attachment once, and the document can load it offline. Test source ending, quota and a failed
+snapshot before switching the shared Screen row to the asset workflow.
+
+The File menu's recent projects need distinct saved project IDs and names. Store thumbnails and
+access times beside the browser's project records, with a transactional asset store and bounded
+thumbnail sizes. Import the existing single autosave slot once. Open the selected project using
+the shared book reader, preserve unreadable originals and leave file open/save available.
 
 ## Extension
 
