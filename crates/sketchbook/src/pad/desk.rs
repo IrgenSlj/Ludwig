@@ -10,8 +10,8 @@
 use super::Pad;
 use crate::gesture::{Button, Phase, Point, PointerInput};
 use crate::ground;
-use crate::instrument::{self, BAND_PX, Desk, Held, On, Reading, Scope, look};
-use crate::model::Guide;
+use crate::instrument::{self, BAND_PX, Desk, Edge, Held, On, Place, Reading, Scope, look};
+use crate::model::{EdgeAlignment, EdgeInk, Guide};
 use crate::taps::{Pointer, Taps};
 use crate::tool::Event;
 use crate::{Dir2, Point2};
@@ -20,8 +20,10 @@ use crate::{Dir2, Point2};
 #[derive(Clone, Debug, Default)]
 pub(super) struct Instruments {
     pub desk: Desk,
+    pub alignment: EdgeAlignment,
     /// What the stroke under way is held to, and its last point in sheet units.
     held: Option<Held>,
+    boundary: Option<(Edge, Place)>,
     last: Option<Point>,
     /// The edge a hovering pointer is within reach of.
     hover: Option<Held>,
@@ -48,7 +50,14 @@ impl Instruments {
     /// pressure, tilt and time in between.
     fn follow(&mut self, p: Point, scope: &Scope, out: &mut Vec<Event>) -> Point {
         let Some(held) = &mut self.held else { return p };
-        let (before, at) = self.desk.guide_point(held, self.last.map(|l| l.at), p.at, scope);
+        let (before, at) = self.boundary.map_or_else(
+            || (Vec::new(), held.ray(p.at, scope.units_per_px)),
+            |(edge, place)| {
+                let at = place.sheet(edge.project(place.local(p.at)));
+                let before = self.last.map_or_else(Vec::new, |l| instrument::edge::fill(&edge, &place, l.at, at));
+                (before, at)
+            },
+        );
         if let Some(last) = self.last {
             let n = before.len() as f64 + 1.0;
             for (i, b) in before.into_iter().enumerate() {
@@ -71,6 +80,17 @@ impl Instruments {
 }
 
 impl Pad {
+    pub(super) fn instrument_size(&mut self, kind: instrument::Kind, percent: f64) -> Result<(), super::PadError> {
+        let scope = self.scope();
+        if !self.instruments.desk.resize(kind, percent / 100.0, &scope) {
+            return Err(super::PadError::Invalid(
+                "choose an open template or protractor and a percent within its range",
+            ));
+        }
+        self.changed.chrome = true;
+        Ok(())
+    }
+
     /// What sizes the desk now: the zoom, the screen and the active sheet. A sheet with no paper sizes a template
     /// on the glass.
     pub(super) fn scope(&self) -> Scope {
@@ -106,6 +126,16 @@ impl Pad {
         }
         let (scope, at, touch) = (self.scope(), self.view.to_sheet(e.at), e.pointer == Pointer::Touch);
         let taken = self.instruments.taken.contains(&e.id);
+        if e.phase == Phase::Down && e.button == Button::Primary && self.instruments.desk.placing() {
+            let ins = &mut self.instruments;
+            ins.desk.press(e.id, at, touch, &scope);
+            ins.taken.push(e.id);
+            ins.tapped = None;
+            ins.taps = Taps::new();
+            ins.hover = None;
+            self.changed.chrome = true;
+            return true;
+        }
         if !taken && self.tool.before_desk() {
             return false;
         }
@@ -120,10 +150,7 @@ impl Pad {
             }
             Phase::Down => {
                 let mark = self.tool.guided()
-                    && matches!(
-                        self.instruments.desk.capture(at, BAND_PX[usize::from(touch)], &scope),
-                        Some(Held::Ray { .. })
-                    );
+                    && self.instruments.desk.capture(at, BAND_PX[usize::from(touch)], &scope).is_some();
                 let ins = &mut self.instruments;
                 let on = ins.desk.hit(at, &scope);
                 let take = e.button == Button::Primary
@@ -160,6 +187,10 @@ impl Pad {
                         ins.taps = Taps::new();
                         ins.desk.resize(kind, 1.0, &scope);
                     }
+                    (true, Some((kind, On::Badge(handle)))) => {
+                        ins.taps = Taps::new();
+                        ins.desk.place_handle(kind, handle);
+                    }
                     (true, Some((kind, On::Body))) => {
                         ins.taps = Taps::new();
                         self.removed(kind);
@@ -181,6 +212,7 @@ impl Pad {
         match ev {
             Event::Begin { p, count, latched } => {
                 ins.held = if guided { ins.capture(&p, &scope) } else { None };
+                ins.boundary = ins.held.and_then(|held| ins.desk.edge(&held, &scope));
                 (ins.last, ins.hover) = (None, None);
                 let p = ins.follow(p, &scope, out);
                 out.push(Event::Begin { p, count, latched });
@@ -211,12 +243,20 @@ impl Pad {
     /// What the stroke under way records.
     pub(super) fn guide(&self) -> Guide {
         let ins = &self.instruments;
-        ins.held.map_or(Guide::Hand, |h| ins.desk.guide(&h, &self.scope()))
+        ins.boundary.map_or_else(
+            || ins.held.and_then(|h| h.ray_guide()).unwrap_or_default(),
+            |(edge, place)| edge.guide(&place),
+        )
+    }
+
+    pub(super) fn edge_ink(&self) -> Option<EdgeInk> {
+        let ins = &self.instruments;
+        ins.boundary.map(|(edge, _)| EdgeInk { alignment: ins.alignment, inset: edge.inset() })
     }
 
     /// The stroke has ended or is void.
     pub(super) fn let_go(&mut self) {
-        (self.instruments.held, self.instruments.last) = (None, None);
+        (self.instruments.held, self.instruments.last, self.instruments.boundary) = (None, None, None);
     }
 
     /// Queues the desk for the painter: bodies whose reading changed, the poses, and what is pointed out.

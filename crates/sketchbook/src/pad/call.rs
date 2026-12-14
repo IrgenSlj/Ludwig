@@ -107,6 +107,7 @@ impl Pad {
             units_per_px: 1.0 / self.view.px_per_unit,
             ids: &mut self.ids,
             guide: crate::model::Guide::Hand,
+            edge_ink: None,
         };
         let edits = call(args, &mut cx).map_err(PadError::Call)?;
         if edits.is_empty() {

@@ -263,6 +263,7 @@ impl Pad {
                 units_per_px: 1.0 / self.view.px_per_unit,
                 ids: &mut self.ids,
                 guide: crate::model::Guide::Hand,
+                edge_ink: None,
             };
             if let Some(d) = self.tool.refresh(&mut cx) {
                 self.scene.draft(&self.sheet, &d);
@@ -406,6 +407,7 @@ impl Pad {
     fn run(&mut self, ev: Option<&Event>) -> Outcome {
         let units_per_px = 1.0 / self.view.px_per_unit;
         let guide = self.guide();
+        let edge_ink = self.edge_ink();
         let mut cx = Cx {
             book: &self.book,
             cache: &mut self.cache,
@@ -414,6 +416,7 @@ impl Pad {
             units_per_px,
             ids: &mut self.ids,
             guide,
+            edge_ink,
         };
         match ev {
             Some(ev) => self.tool.on(ev, &mut cx),
@@ -435,6 +438,7 @@ impl Pad {
             units_per_px,
             ids: &mut self.ids,
             guide: crate::model::Guide::Hand,
+            edge_ink: None,
         };
         let out = self.tool.act(act, &mut cx);
         self.apply(out);

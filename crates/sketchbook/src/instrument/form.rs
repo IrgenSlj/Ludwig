@@ -5,7 +5,7 @@
 //! [`super::glass`].
 
 use super::Kind;
-use super::edge::Edge;
+use super::edge::{Edge, Sector};
 use super::{glass, template};
 use crate::paint::Rgba;
 use crate::{Dir2, Point2};
@@ -174,7 +174,12 @@ fn rule() -> Form {
     let len = 200.0;
     let mut f = bare(Kind::Rule, Sizing::Glass, (v(len - 16.0, WIDTH / 2.0), 9.0), Point2::default());
     f.pieces.push(vec![rect(0.0, 0.0, len, WIDTH)]);
-    f.edges = vec![line(v(0.0, 0.0), v(len, 0.0)), line(v(0.0, WIDTH), v(len, WIDTH))];
+    f.edges = vec![
+        line(v(0.0, 0.0), v(len, 0.0)),
+        line(v(len, WIDTH), v(0.0, WIDTH)),
+        line(v(len, 0.0), v(len, WIDTH)),
+        line(v(0.0, WIDTH), v(0.0, 0.0)),
+    ];
     f.scales.push(Scale { a: v(0.0, 0.0), b: v(len - 32.0, 0.0), inward: Dir2::Y, up: Dir2::Y });
     f
 }
@@ -190,7 +195,8 @@ fn square(w: f64, h: f64, kind: Kind) -> Form {
     let grip = (v(w - 3.2 * BAND, 0.42 * BAND), 9.0);
     let mut f = bare(kind, Sizing::Glass, grip, Point2::default());
     f.pieces.push(vec![vec![v(0.0, 0.0), v(w, 0.0), v(0.0, h)], inner.to_vec()]);
-    f.edges = vec![line(v(0.0, 0.0), v(w, 0.0)), line(v(0.0, 0.0), v(0.0, h)), line(v(w, 0.0), v(0.0, h))];
+    f.edges = vec![line(v(0.0, 0.0), v(w, 0.0)), line(v(0.0, h), v(0.0, 0.0)), line(v(w, 0.0), v(0.0, h))];
+    f.edges.extend([line(inner[1], inner[0]), line(inner[0], inner[2]), line(inner[2], inner[1])]);
     f.scales.push(Scale { a: v(0.0, 0.0), b: v(w - 2.2 * BAND, 0.0), inward: Dir2::Y, up: Dir2::Y });
     f.scales.push(Scale { a: v(0.0, 0.0), b: v(0.0, h - 2.2 * BAND), inward: Dir2::X, up: Dir2::X });
     // The angles, engraved where the band is widest.
@@ -207,7 +213,17 @@ fn head() -> Form {
     let mut f = bare(Kind::Head, Sizing::Glass, (hub, 30.0), Point2::default());
     f.pieces.push(vec![rect(0.0, -WIDTH, long, 0.0)]);
     f.pieces.push(vec![rect(-WIDTH, 0.0, 0.0, short)]);
-    f.edges = vec![line(v(0.0, 0.0), v(long, 0.0)), line(v(0.0, 0.0), v(0.0, short))];
+    f.edges = vec![
+        line(v(long, 0.0), v(0.0, 0.0)),
+        line(v(0.0, 0.0), v(0.0, short)),
+        line(v(0.0, 0.0), v(0.0, -WIDTH)),
+        line(v(0.0, -WIDTH), v(long, -WIDTH)),
+        line(v(long, -WIDTH), v(long, 0.0)),
+        line(v(0.0, short), v(-WIDTH, short)),
+        line(v(-WIDTH, short), v(-WIDTH, 0.0)),
+        line(v(-WIDTH, 0.0), v(0.0, 0.0)),
+        Edge::Arc { c: hub, r: 30.0, sector: None, inset: false },
+    ];
     f.scales.push(Scale { a: v(0.0, 0.0), b: v(long - 24.0, 0.0), inward: -Dir2::Y, up: Dir2::Y });
     f.scales.push(Scale { a: v(0.0, 0.0), b: v(0.0, short - 24.0), inward: -Dir2::X, up: -Dir2::X });
     f.metal.push(Metal { rings: vec![ring(hub, 30.0), ring(hub, 7.0)], colour: STEEL });
@@ -225,7 +241,7 @@ fn protractor(r: f64) -> Form {
     f.pieces.push(vec![half]);
     f.edges = vec![
         Edge::Rays { c: Point2::default() },
-        Edge::Arc { c: Point2::default(), r, half: Some(Dir2::Y) },
+        Edge::Arc { c: Point2::default(), r, sector: Some(Sector { start: Dir2::X, quarter: false }), inset: false },
         line(v(-r, 0.0), v(r, 0.0)),
     ];
     f.dials.push(Dial { c: Point2::default(), r, from: 0, to: 180, step: 1 });

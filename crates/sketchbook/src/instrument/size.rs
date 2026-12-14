@@ -14,7 +14,7 @@ fn steps(kind: Kind) -> Option<(&'static [f64], f64)> {
     match kind {
         // 100, 150, 180, 200, 250 and 300 mm across.
         Kind::Protractor => Some((&[2.0 / 3.0, 1.0, 1.2, 4.0 / 3.0, 5.0 / 3.0, 2.0], DIAMETER)),
-        Kind::Template => Some((&[0.75, 1.0, 1.5, 2.0], 20.0)),
+        Kind::Template => Some((&[0.75, 1.0, 1.5, 2.0], 100.0)),
         _ => None,
     }
 }
@@ -66,7 +66,7 @@ mod tests {
         assert_eq!(text(p, 4.0 / 3.0), "⌀200 mm");
         assert_eq!(text(p, snap(p, 1.1, true)), "⌀165 mm");
         assert_eq!(snap(p, 5.0, true), 2.0);
-        assert_eq!(text(Kind::Template, snap(Kind::Template, 1.27, true)), "×1.25");
+        assert_eq!(text(Kind::Template, snap(Kind::Template, 1.27, true)), "×1.27");
         assert_eq!(snap(Kind::Rule, 2.0, false), 1.0, "a rule has one size");
         assert_eq!((read(p, 2.0), read(p, 2.5), read(Kind::Rule, 1.0)), (Some(2.0), None, None));
     }

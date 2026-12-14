@@ -163,7 +163,19 @@ pub fn cut(item: &Item, region: &dyn Convex, crumb: f64) -> Left {
     let on = |p: Point2| place.apply(p);
     let long = |pts: &[Point2]| pts.windows(2).map(|w| (on(w[1]) - on(w[0])).length()).sum::<f64>() >= crumb;
     match &item.body {
-        Body::Stroke(s) => match runs(&s.samples, region, |x| on(x.at), mix_sample) {
+        Body::Stroke(s) => match if s.edge_ink.is_some() {
+            let nodes = crate::outline::trace(item.medium, item.size, s);
+            let positions: Vec<_> = s.samples.iter().copied().zip(nodes).collect();
+            runs(
+                &positions,
+                region,
+                |(_, node)| on(node.at),
+                |(a, x), (b, y), t| (mix_sample(a, b, t), crate::outline::Node { at: x.at.lerp(y.at, t), r: x.r }),
+            )
+            .map(|r| r.into_iter().map(|p| p.into_iter().map(|(s, _)| s).collect()).collect())
+        } else {
+            runs(&s.samples, region, |x| on(x.at), mix_sample)
+        } {
             None => Left::Whole,
             Some(rs) => Left::Pieces(
                 rs.into_iter()

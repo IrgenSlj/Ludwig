@@ -10,8 +10,8 @@
 use super::{Cx, Draft, Event, Outcome, Style, Tool};
 use crate::edit::Edit;
 use crate::gesture::Point;
-use crate::model::{Body, Guide, ItemId, Pressure, Sample, Stroke};
-use crate::outline::Tracer;
+use crate::model::{Body, EdgeInk, Guide, ItemId, Pressure, Sample, Stroke};
+use crate::outline::{Tracer, align_edge};
 use crate::paint;
 use crate::taps::Pointer;
 
@@ -24,6 +24,7 @@ pub(super) struct Live {
     t0: f64,
     samples: Vec<Sample>,
     tracer: Tracer,
+    aligned: Option<(Guide, EdgeInk)>,
 }
 
 impl Live {
@@ -36,7 +37,9 @@ impl Live {
             scale: cx.units_per_px,
             t0: p.t_ms,
             samples: Vec::new(),
-            tracer: Tracer::new(style.pen.medium, style.pen.size, pressure, cx.units_per_px),
+            tracer: Tracer::new(style.pen.medium, style.pen.size, pressure, cx.units_per_px)
+                .on_edge(cx.edge_ink.is_some()),
+            aligned: cx.edge_ink.map(|ink| (cx.guide, ink)),
         };
         live.push(p);
         live
@@ -52,13 +55,19 @@ impl Live {
     }
 
     pub(super) fn draft(&self) -> Draft {
-        Draft { parts: paint::line(&self.tracer.live(), self.style.pen), hidden: Vec::new() }
+        let mut nodes = self.tracer.live();
+        if let Some((guide, ink)) = self.aligned {
+            align_edge(&mut nodes, guide, Some(ink));
+        }
+        Draft { parts: paint::line(&nodes, self.style.pen), hidden: Vec::new() }
     }
 
     /// The stroke as an edit, recording what guided it.
     pub(super) fn into_edit(self, cx: &mut Cx, guide: Guide) -> Edit {
         let id: ItemId = cx.ids.item(cx.book.sheet(cx.sheet));
-        let body = Body::Stroke(Stroke { pressure: self.pressure, scale: self.scale, samples: self.samples, guide });
+        let (guide, edge_ink) = self.aligned.map_or((guide, None), |(g, ink)| (g, Some(ink)));
+        let body =
+            Body::Stroke(Stroke { pressure: self.pressure, scale: self.scale, samples: self.samples, guide, edge_ink });
         Edit::Add { sheet: cx.sheet.clone(), id, pen: self.style.pen, body }
     }
 }

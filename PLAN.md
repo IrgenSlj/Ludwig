@@ -6,6 +6,8 @@ Modes, module map, flows and build order: [docs/MASTERPLAN.md](docs/MASTERPLAN.m
 Mirror, Scale and Circle work by hand and through typed proposals. CLI and loopback inspection read saved books.
 Browser autosave follows committed edits and protects unreadable or newer browser copies.
 The [Screen layer](docs/SKETCHBOOK.md#screen-layer) shows a user-selected live view beneath the browser Pad's sheets.
+Pad's [instrument edges and controls](docs/SKETCHBOOK.md#drawing-against-instruments) have width-aware alignment,
+repositionable move and rotate controls, and custom shaper and protractor sizes.
 
 Circle constructors, the pointer tool and the saved carrier are verified. Next are arcs
 in [the 2D sequence](docs/PLANE.md). See the [engineering backlog](docs/BACKLOG.md#u-model-drawing-and-agent) for

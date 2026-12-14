@@ -9,7 +9,7 @@
 //! same line from the same hand. The time constants give at 60 Hz the per-sample smoothing the pad was tuned with.
 
 use crate::media::{self, Spec};
-use crate::model::{Line, Medium, Path, Pressure, Sample, Size, Stroke};
+use crate::model::{EdgeAlignment, EdgeInk, Guide, Hole, Line, Medium, Path, Pressure, Sample, Size, Stroke};
 use crate::within::Within;
 use crate::{Point2, Vec2};
 use ludwig_math::angle;
@@ -58,6 +58,7 @@ pub struct Tracer {
     size: f64,
     scale: f64,
     device: bool,
+    held: bool,
     nodes: Vec<Node>,
     /// When each node's sample came, ms.
     times: Vec<f64>,
@@ -74,6 +75,7 @@ impl Tracer {
             size: size.factor(),
             scale,
             device: pressure == Pressure::Device,
+            held: false,
             nodes: Vec::new(),
             times: Vec::new(),
             last: None,
@@ -83,13 +85,19 @@ impl Tracer {
         }
     }
 
+    /// Samples on a physical edge already have their final positions. Pressure still follows the medium.
+    pub fn on_edge(mut self, held: bool) -> Self {
+        self.held = held;
+        self
+    }
+
     pub fn push(&mut self, s: Sample) {
         self.tip = Some(s);
         let (step, dt) = match self.last {
             Some(l) => (l.at.distance(s.at) / self.scale, (s.t_ms - l.t_ms).max(0.0)),
             None => (0.0, 0.0),
         };
-        if self.last.is_some() && step < MIN_STEP_PX {
+        if !self.held && self.last.is_some() && step < MIN_STEP_PX {
             return;
         }
         let v = step / dt.max(1.0); // screen px per ms
@@ -103,10 +111,11 @@ impl Tracer {
         if self.spec.speed_thins {
             self.speed += ((1.2 - v * 0.2).within(0.5, 1.15) - self.speed) * pull(dt, SPEED_MS);
         }
-        let at = match self.nodes.last() {
-            Some(prev) => prev.at.lerp(s.at, pull(dt, self.spec.smooth_ms)),
-            None => s.at,
-        };
+        let at = self
+            .nodes
+            .last()
+            .filter(|_| !self.held)
+            .map_or(s.at, |prev| prev.at.lerp(s.at, pull(dt, self.spec.smooth_ms)));
         let mut w = self.spec.width * self.size * self.spec.factor(self.pressure);
         if self.spec.speed_thins {
             w *= self.speed;
@@ -161,11 +170,72 @@ impl Tracer {
 
 /// The finished centreline of a stored stroke, before its item's placement.
 pub fn trace(medium: Medium, size: Size, stroke: &Stroke) -> Vec<Node> {
-    let mut t = Tracer::new(medium, size, stroke.pressure, stroke.scale);
+    let mut t = Tracer::new(medium, size, stroke.pressure, stroke.scale).on_edge(stroke.edge_ink.is_some());
     for s in &stroke.samples {
         t.push(*s);
     }
-    t.finish()
+    let mut nodes = t.finish();
+    align_edge(&mut nodes, stroke.guide, stroke.edge_ink);
+    nodes
+}
+
+/// Align the ink with the boundary after pressure, speed, tilt and taper determine its width.
+pub(crate) fn align_edge(nodes: &mut [Node], guide: Guide, ink: Option<EdgeInk>) {
+    let Some(ink) = ink else { return };
+    let side = match ink.alignment {
+        EdgeAlignment::Outer => 1.0,
+        EdgeAlignment::Inner => -1.0,
+        EdgeAlignment::Centerline => return,
+    };
+    let side = if ink.inset { -side } else { side };
+    match guide {
+        Guide::Ruler { a, b } => {
+            let Some(normal) = Dir2::new(a - b).map(Dir2::perp) else { return };
+            for n in nodes {
+                n.at = n.at + normal * (side * n.r);
+            }
+        }
+        Guide::Compass { centre, radius } if radius.is_finite() && radius > 0.0 => {
+            for n in nodes {
+                let Some(dir) = Dir2::new(n.at - centre) else { continue };
+                if side < 0.0 {
+                    n.r = n.r.min(radius);
+                }
+                n.at = centre + dir * (radius + side * n.r);
+            }
+        }
+        Guide::Template { hole, centre, axis, size } if size.x > 0.0 && size.y > 0.0 => {
+            let Some(u) = Dir2::new(axis) else { return };
+            let v = u.perp();
+            let (a, b) = (size.x / 2.0, size.y / 2.0);
+            for n in nodes {
+                let d = n.at - centre;
+                let (x, y) = (d.dot(u.vec()) / a, d.dot(v.vec()) / b);
+                match hole {
+                    Hole::Square => {
+                        if side < 0.0 {
+                            n.r = n.r.min(a.min(b));
+                        }
+                        let reach = x.abs().max(y.abs());
+                        if reach > 0.0 {
+                            n.at = centre + u * (x / reach * (a + side * n.r)) + v * (y / reach * (b + side * n.r));
+                        }
+                    }
+                    Hole::Ellipse => {
+                        if side < 0.0 {
+                            n.r = n.r.min(a.min(b).powi(2) / a.max(b));
+                        }
+                        if let (Some(radial), Some(normal)) =
+                            (Dir2::new(Vec2::new(x, y)), Dir2::new(u * (x / a) + v * (y / b)))
+                        {
+                            n.at = centre + u * (a * radial.x()) + v * (b * radial.y()) + normal * (side * n.r);
+                        }
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
 }
 
 /// Half the width of a straight line in `medium` at `size`, drawn at `scale` sheet units per px.
@@ -262,7 +332,7 @@ mod tests {
                 t_ms: i as f64 * 8.0,
             })
             .collect();
-        Stroke { pressure, scale: 1.0, samples, guide: Default::default() }
+        Stroke { pressure, scale: 1.0, samples, guide: Default::default(), edge_ink: None }
     }
 
     #[test]
@@ -314,7 +384,7 @@ mod tests {
                 }
             })
             .collect();
-        Stroke { pressure, scale: 1.0, samples, guide: Default::default() }
+        Stroke { pressure, scale: 1.0, samples, guide: Default::default(), edge_ink: None }
     }
 
     /// The farthest a node of `a` lies off the centreline `b`, and how far its radius is from `b`'s there.

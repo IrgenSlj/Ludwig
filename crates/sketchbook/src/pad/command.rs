@@ -73,6 +73,13 @@ pub enum Command {
     TapGap {
         ms: f64,
     },
+    InstrumentEdge {
+        alignment: crate::model::EdgeAlignment,
+    },
+    InstrumentSize {
+        kind: crate::instrument::Kind,
+        percent: f64,
+    },
     /// How the chrome is drawn: the whole display record, every value within its range.
     Display {
         display: ludwig_ops::Display,
@@ -245,6 +252,11 @@ impl Pad {
                 self.recognizer.gap_ms = ms;
                 self.changed.chrome = true;
             }
+            Command::InstrumentEdge { alignment } => {
+                self.instruments.alignment = alignment;
+                self.changed.chrome = true;
+            }
+            Command::InstrumentSize { kind, percent } => self.instrument_size(kind, percent)?,
             Command::Display { display } => {
                 if display.valid() != display {
                     return Err(PadError::Invalid("a display setting is out of its range"));

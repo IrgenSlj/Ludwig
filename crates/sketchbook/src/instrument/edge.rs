@@ -14,17 +14,45 @@ use ludwig_math::angle;
 /// An edge of an instrument, in its own mm.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Edge {
-    /// A straight edge from `a` to `b`.
+    /// A straight edge from `a` to `b`, with material to its left.
     Line { a: Point2, b: Point2 },
-    /// A round edge of radius `r` about `c`: the half facing `half`, or all of it.
-    Arc { c: Point2, r: f64, half: Option<Dir2> },
+    /// A round edge of radius `r` about `c`, with material outside it when inset.
+    Arc { c: Point2, r: f64, sector: Option<Sector>, inset: bool },
     /// A template hole that is not round, `size` across its own x and y, about `c`.
     Hole { hole: Hole, c: Point2, size: Vec2 },
     /// Rays from a centre mark at whole degrees of the instrument.
     Rays { c: Point2 },
 }
 
+/// A quarter or half arc starting at `start` and going counter-clockwise.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sector {
+    pub start: Dir2,
+    pub quarter: bool,
+}
+
+impl Sector {
+    fn end(self) -> Dir2 {
+        if self.quarter { self.start.perp() } else { -self.start }
+    }
+
+    fn project(self, u: Dir2) -> Dir2 {
+        let end = self.end();
+        if self.start.cross(u) >= 0.0 && u.cross(end) >= 0.0 {
+            u
+        } else if self.start.dot(u) >= end.dot(u) {
+            self.start
+        } else {
+            end
+        }
+    }
+}
+
 impl Edge {
+    pub fn inset(self) -> bool {
+        matches!(self, Self::Hole { .. } | Self::Arc { inset: true, .. })
+    }
+
     /// The point of the edge a point is moved onto. Rays are taken at the centre mark here; [`Held`] steers them.
     pub fn project(&self, l: Point2) -> Point2 {
         match *self {
@@ -33,15 +61,12 @@ impl Edge {
                 let t = ((l - a).dot(d) / d.dot(d)).within(0.0, 1.0);
                 a + d * t
             }
-            Edge::Arc { c, r, half } => {
-                let u = match (Dir2::new(l - c), half) {
-                    (Some(u), Some(h)) if u.dot(h) < 0.0 => arc_end(h, u),
-                    (Some(u), _) => u,
-                    (None, Some(h)) => arc_end(h, Dir2::X),
-                    (None, None) => return c,
-                };
-                c + u * r
-            }
+            Edge::Arc { c, r, sector, .. } => match (Dir2::new(l - c), sector) {
+                (Some(u), Some(sector)) => c + sector.project(u) * r,
+                (None, Some(sector)) => c + sector.start * r,
+                (Some(u), None) => c + u * r,
+                (None, None) => c + Dir2::X * r,
+            },
             Edge::Hole { hole, c, size } => {
                 let d = l - c;
                 let (hx, hy) = (size.x / 2.0, size.y / 2.0);
@@ -84,14 +109,13 @@ impl Edge {
     pub fn path(&self) -> Vec<Point2> {
         match *self {
             Edge::Line { a, b } => vec![a, b],
-            Edge::Arc { c, r, half } => {
+            Edge::Arc { c, r, sector, .. } => {
                 let dirs = angle::circle(2);
-                let Some(h) = half else {
+                let Some(sector) = sector else {
                     return dirs.iter().chain(dirs.first()).map(|d| c + *d * r).collect();
                 };
-                // The half from its clockwise end.
-                let start = -h.perp();
-                dirs[..=dirs.len() / 2].iter().map(|d| c + angle::turn(*d, start) * r).collect()
+                let n = if sector.quarter { dirs.len() / 4 } else { dirs.len() / 2 };
+                dirs[..=n].iter().map(|d| c + angle::turn(*d, sector.start) * r).collect()
             }
             Edge::Hole { .. } => {
                 let mut out: Vec<Point2> =
@@ -109,12 +133,6 @@ impl Edge {
             Edge::Arc { c, .. } | Edge::Hole { c, .. } | Edge::Rays { c } => c,
         }
     }
-}
-
-/// The end of a half circle facing `half` nearer to the direction `u`.
-fn arc_end(half: Dir2, u: Dir2) -> Dir2 {
-    let side = half.perp();
-    if u.dot(side) >= 0.0 { side } else { -side }
 }
 
 /// Screen px the pen goes from a ray's centre before the ray takes its direction.
@@ -165,8 +183,29 @@ impl Held {
 pub fn fill(edge: &Edge, place: &Place, a: Point2, b: Point2) -> Vec<Point2> {
     let Some(c) = edge.round() else { return Vec::new() };
     let (Some(u), Some(w)) = (Dir2::new(place.local(a) - c), Dir2::new(place.local(b) - c)) else { return Vec::new() };
-    let dirs = angle::steps(u, w, u.cross(w) >= 0.0);
-    dirs.into_iter().map(|d| place.sheet(edge.project(c + d.vec()))).collect()
+    let ccw = u.cross(w) >= 0.0;
+    let dirs = angle::steps(u, w, ccw);
+    let Edge::Hole { hole: Hole::Square, size, .. } = *edge else {
+        return dirs.into_iter().map(|d| place.sheet(edge.project(c + d.vec()))).collect();
+    };
+    // Preserve the actual corners even when they fall between two angular steps.
+    let corners = [size, Vec2::new(-size.x, size.y), -size, Vec2::new(size.x, -size.y)];
+    let corners = corners.map(|v| Dir2::new(v).expect("a template hole has positive size"));
+    let mut prev = u;
+    let mut out = Vec::new();
+    for (i, d) in dirs.iter().copied().chain([w]).enumerate() {
+        let sign = if ccw { 1.0 } else { -1.0 };
+        for corner in corners {
+            if sign * prev.cross(corner) > 0.0 && sign * corner.cross(d) > 0.0 {
+                out.push(place.sheet(edge.project(c + corner.vec())));
+            }
+        }
+        if i < dirs.len() {
+            out.push(place.sheet(edge.project(c + d.vec())));
+        }
+        prev = d;
+    }
+    out
 }
 
 #[cfg(test)]
@@ -183,7 +222,12 @@ mod tests {
 
     #[test]
     fn round_edges_and_holes_go_round_without_a_jump() {
-        let half = Edge::Arc { c: Point2::default(), r: 5.0, half: Some(Dir2::Y) };
+        let half = Edge::Arc {
+            c: Point2::default(),
+            r: 5.0,
+            sector: Some(Sector { start: Dir2::X, quarter: false }),
+            inset: false,
+        };
         assert!(half.project(Point2::new(0.0, 1.0)).distance(Point2::new(0.0, 5.0)) < 1e-12);
         assert!(half.project(Point2::new(1.0, -3.0)).distance(Point2::new(5.0, 0.0)) < 1e-12, "below: the nearer end");
         let sq = Edge::Hole { hole: Hole::Square, c: Point2::default(), size: Vec2::new(4.0, 4.0) };
@@ -210,7 +254,7 @@ mod tests {
 
     #[test]
     fn gaps_on_a_round_edge_fill_in_small_steps() {
-        let e = Edge::Arc { c: Point2::default(), r: 10.0, half: None };
+        let e = Edge::Arc { c: Point2::default(), r: 10.0, sector: None, inset: false };
         let place = Place { at: Point2::default(), dir: Dir2::X, k: 1.0 };
         let pts = fill(&e, &place, Point2::new(10.0, 0.0), Point2::new(0.0, 10.0));
         assert_eq!(pts.len(), 31, "90° in 32 steps of under 3°");

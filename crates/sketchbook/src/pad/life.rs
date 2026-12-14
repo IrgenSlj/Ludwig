@@ -162,7 +162,7 @@ impl Pad {
     /// put down and the pad rests in select.
     pub(super) fn esc(&mut self) {
         self.changed.chrome = true;
-        if self.tune_restore() || self.values_home() {
+        if self.instruments.desk.end_placement() || self.tune_restore() || self.values_home() {
             return;
         }
         if self.full && !self.tool.busy() {
@@ -246,6 +246,7 @@ impl Pad {
             units_per_px: 1.0 / self.view.px_per_unit,
             ids: &mut self.ids,
             guide: crate::model::Guide::Hand,
+            edge_ink: None,
         };
         let out = self.tool.hand(items, &mut cx);
         self.apply(out);

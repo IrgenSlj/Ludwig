@@ -251,7 +251,8 @@ fn the_knob_steps_the_protractor_through_its_sizes_about_its_centre() {
     let screen = |p: Vec2| (400.0 + p.x * PX, 300.0 - p.y * PX);
     let centre = Vec2::new(0.0, -37.5);
     let knob = centre + Vec2::new(20.0, 24.0);
-    // Out to 1.3 times as far: the nearest size is 200 mm across, and only the body is sent again.
+    // Alt detents onto the nearest standard size, 200 mm, and only the body is sent again.
+    r.mods.alt = true;
     r.drag(screen(knob), screen(centre + (knob - centre) * 1.3));
     let delta = r.pad.take_scene();
     assert_eq!(delta.instruments.iter().map(|(c, _)| *c).collect::<Vec<_>>(), [5]);
@@ -260,9 +261,9 @@ fn the_knob_steps_the_protractor_through_its_sizes_about_its_centre() {
     assert_eq!(kept.size, 4.0 / 3.0, "kept with the settings");
     assert!(json::to_string(&kept).contains(r#""size":1.33"#));
 
-    // With Alt, freely by whole mm: the knob now sits 32 mm above the base.
+    // An ordinary drag goes freely by whole mm. The knob now sits 32 mm above the base.
     let knob = centre + Vec2::new(20.0, 32.0);
-    r.mods = Mods { alt: true, ..Mods::default() };
+    r.mods.alt = false;
     r.down(screen(knob).0, screen(knob).1);
     let to = screen(centre + (knob - centre) * 1.1);
     r.mv(to.0, to.1);
@@ -279,4 +280,87 @@ fn the_knob_steps_the_protractor_through_its_sizes_about_its_centre() {
     assert_eq!(r.pad.chrome().prefs.desk[0].size, 1.0);
     assert!(!json::to_string(&r.pad.chrome().prefs.desk[0]).contains("size"), "a standard size is not written");
     assert_eq!(r.items(), 0, "and nothing drawn");
+}
+
+#[test]
+fn the_ink_edge_accounts_for_width_and_keeps_its_alignment_after_reopen() {
+    use ludwig_sketchbook::model::EdgeAlignment;
+    use ludwig_sketchbook::outline;
+    use ludwig_sketchbook::pad::Command;
+
+    let mut r = with_rule();
+    assert_eq!(r.pad.chrome().prefs.instrument_edge, EdgeAlignment::Outer);
+    for (mode, sign) in [("outer", 1.0), ("centerline", 0.0), ("inner", -1.0)] {
+        r.cmd(&format!(r#"{{"do":"instrument_edge","alignment":"{mode}"}}"#));
+        r.drag((380.0, 232.0), (520.0, 214.0));
+        let item = r.pad.book().sheet(r.pad.active_sheet()).unwrap().live().last().unwrap();
+        let Body::Stroke(s) = &item.body else { panic!("guided stroke") };
+        let nodes = outline::trace(item.medium, item.size, s);
+        assert!(nodes.windows(2).any(|p| p[0].r != p[1].r), "simulated pressure changes the width");
+        assert!(nodes.iter().all(|n| (n.at.y - (16.0 + sign * n.r)).abs() < 1e-10));
+        let saved = r.pad.book().to_json();
+        let mut next = Rig::new();
+        next.pad.command(Command::Load { book: saved }).unwrap();
+        let reopened = next.pad.book().sheet(next.pad.active_sheet()).unwrap().live().last().unwrap();
+        assert_eq!(reopened.body, item.body);
+    }
+    let saved = json::to_string(&r.pad.chrome().prefs);
+    let mut next = Rig::new();
+    next.cmd(&format!(r#"{{"do":"prefs","prefs":{saved}}}"#));
+    assert_eq!(next.pad.chrome().prefs.instrument_edge, EdgeAlignment::Inner);
+}
+
+#[test]
+fn both_controls_can_be_moved_off_the_rule_and_retain_their_actions() {
+    let mut r = with_rule();
+    let before = r.pad.chrome().prefs.desk[0];
+    let grip = (400.0 + 84.0 * PX, 300.0);
+    let move_at = (grip.0 - 44.0, grip.1);
+    let place = |r: &mut Rig, from: (f64, f64), to: (f64, f64)| {
+        r.click(from.0 + 13.0, from.1 - 13.0);
+        r.click(from.0 + 13.0, from.1 - 13.0);
+        assert!(r.pad.chrome().placing_handle);
+        r.drag(from, to);
+        assert!(r.pad.chrome().placing_handle);
+    };
+    let rotate_out = (680.0, 180.0);
+    place(&mut r, grip, rotate_out);
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert!(!r.pad.chrome().placing_handle);
+    let move_out = (610.0, 440.0);
+    place(&mut r, move_at, move_out);
+    r.click(650.0, 510.0);
+    let s = r.pad.chrome();
+    assert!(!s.placing_handle);
+    assert_eq!((s.prefs.desk[0].at, s.prefs.desk[0].dir), (before.at, before.dir));
+    assert!(s.prefs.desk[0].handles.rotate_at.is_some() && s.prefs.desk[0].handles.move_at.is_some());
+    assert_eq!(r.items(), 0, "placing controls consumed the pointing events");
+
+    let saved = json::to_string(&s.prefs);
+    let mut r = Rig::new();
+    r.cmd(&format!(r#"{{"do":"prefs","prefs":{saved}}}"#));
+    assert_eq!(r.pad.chrome().prefs.desk, s.prefs.desk);
+    r.drag(move_out, (move_out.0 + 30.0, move_out.1));
+    let moved = r.pad.chrome().prefs.desk[0];
+    assert!((moved.at.x - before.at.x - 30.0 / PX).abs() < 1e-10);
+    assert_eq!(moved.dir, before.dir);
+    r.drag((rotate_out.0 + 30.0, rotate_out.1), (600.0, 100.0));
+    let turned = r.pad.chrome().prefs.desk[0];
+    assert_ne!(turned.dir, before.dir);
+    assert_eq!(turned.at, moved.at, "the rotation kept the ruler's original pivot");
+    assert_eq!(r.items(), 0);
+}
+
+#[test]
+fn numeric_template_scale_accepts_fractional_percentages() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"template"}"#);
+    let before = r.pad.chrome().prefs.desk[0].at;
+    r.cmd(r#"{"do":"instrument_size","kind":"template","percent":127.5}"#);
+    let kept = r.pad.chrome().prefs.desk[0];
+    assert_eq!(kept.size, 1.275);
+    assert_eq!(kept.at, before);
+    let cmd = json::from_str(r#"{"do":"instrument_size","kind":"template","percent":500}"#).unwrap();
+    assert!(r.pad.command(cmd).is_err());
+    assert_eq!(r.pad.chrome().prefs.desk[0], kept);
 }

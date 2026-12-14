@@ -8,7 +8,7 @@ use super::Pad;
 use crate::edit::Edit;
 use crate::instrument::{Desk, DeskRecord};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
-use crate::model::{Anchor, DEFAULT_VEIL, Edge, MAX_VEIL, SheetId, SheetKind};
+use crate::model::{Anchor, DEFAULT_VEIL, Edge, EdgeAlignment, MAX_VEIL, SheetId, SheetKind};
 use crate::paper::{Format, Stock};
 use crate::taps::{LiftOn, TAP_GAP_MS, TAP_GAP_RANGE};
 use crate::tool::Style;
@@ -37,6 +37,7 @@ pub struct Prefs {
     pub scale: Option<f64>,
     /// The instruments, out on the desk or put away where they lay.
     pub desk: Vec<DeskRecord>,
+    pub instrument_edge: EdgeAlignment,
     /// The sheet last worked on, taken back if the book still has it live.
     pub sheet: Option<String>,
     /// How the chrome is drawn, shared with Ludwig (`ludwig_ops::display`).
@@ -94,6 +95,7 @@ impl Default for Prefs {
             trace: Blank::for_kind(SheetKind::Trace),
             scale: None,
             desk: Vec::new(),
+            instrument_edge: EdgeAlignment::default(),
             sheet: None,
             display: Display::default(),
         }
@@ -130,6 +132,7 @@ impl Pad {
             trace: self.blanks[1].clone(),
             scale: self.anchor().world_per_unit(),
             desk: self.instruments.desk.records(),
+            instrument_edge: self.instruments.alignment,
             sheet: Some(self.sheet.0.clone()),
             display: self.display,
         }
@@ -159,6 +162,7 @@ impl Pad {
             self.work_on(id);
         }
         self.instruments.desk = Desk::from_records(&p.desk);
+        self.instruments.alignment = p.instrument_edge;
         let desk = &self.instruments.desk;
         self.life
             .restore(self.catalogue.entries().iter().filter(|e| e.aid().is_some_and(|k| desk.has(k))).map(|e| e.cmd));
@@ -207,6 +211,7 @@ impl ToJson for Prefs {
             .field("trace", &self.trace)
             .field("scale", &self.scale)
             .field("desk", &self.desk)
+            .field("instrument_edge", &self.instrument_edge)
             .field("sheet", &self.sheet)
             .field("display", &self.display);
     }
@@ -227,6 +232,7 @@ impl FromJson for Prefs {
             trace: f.or("trace", d.trace)?,
             scale: f.or("scale", d.scale)?,
             desk: f.or("desk", d.desk)?,
+            instrument_edge: f.or("instrument_edge", d.instrument_edge)?,
             sheet: f.or("sheet", d.sheet)?,
             display: f.or("display", d.display)?,
         })

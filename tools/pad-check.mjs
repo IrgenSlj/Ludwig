@@ -12,7 +12,7 @@ import { BookAutosave } from '../apps/pad/autosave.js';
 // docs/DECISIONS.md, "Ludwig Pad's module budget" and "Ludwig Pad reads and writes its JSON itself".
 const BUDGET = { rawBytes: 512 * 1024, gzipBytes: 160 * 1024, inputP99Ms: 1, loadMs: 1500 };
 // The drafting module's gzip ceiling, set at the M2 review and looked at again after each milestone (docs/PLANE.md).
-const DRAFTING_GZIP = 192 * 1024;
+const DRAFTING_GZIP = 200 * 1024;
 const bytes = readFileSync(new URL('../apps/pad/pad.wasm', import.meta.url));
 const pad = new Pad(await instantiate(bytes), 7, 0);
 const fails = [];

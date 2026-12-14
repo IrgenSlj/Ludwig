@@ -4,7 +4,7 @@
 //! ([`super::size`]): the holes grow, the lettering and the margins do not, and the figures read the holes' true size.
 
 use super::Kind;
-use super::edge::Edge;
+use super::edge::{Edge, Sector};
 use super::form::{Form, Label, Scale, Sizing, ring};
 use super::ticks::decimal;
 use crate::model::Hole;
@@ -86,7 +86,8 @@ pub fn form(s: f64) -> Form {
     let height = MARGIN + ROWS.iter().map(|row| tall(row) + FIGURE).sum::<f64>() + GAP * ROWS.len() as f64 + SCALE;
     let hw = ROWS.iter().map(|row| span(row)).fold(0.0, f64::max) / 2.0 + SIDE;
     let hh = height / 2.0;
-    let mut rings = vec![rounded(hw, hh, CORNER)];
+    let rim = rounded(hw, hh, CORNER);
+    let mut rings = vec![rim.iter().flat_map(Edge::path).collect()];
     let (mut edges, mut marks, mut labels) = (Vec::new(), Vec::new(), Vec::new());
     let mut top = hh - MARGIN;
     let mut grip = Point2::default();
@@ -99,7 +100,7 @@ pub fn form(s: f64) -> Form {
             let c = Point2::new(x + size.x / 2.0, y);
             x += size.x + GAP;
             let (ring_, edge) = match cut {
-                Cut::Circle(_) => (ring(c, size.x / 2.0), Edge::Arc { c, r: size.x / 2.0, half: None }),
+                Cut::Circle(_) => (ring(c, size.x / 2.0), Edge::Arc { c, r: size.x / 2.0, sector: None, inset: true }),
                 Cut::Square(_) => (square(c, size), Edge::Hole { hole: Hole::Square, c, size }),
                 Cut::Ellipse(_) => (ellipse(c, size), Edge::Hole { hole: Hole::Ellipse, c, size }),
             };
@@ -118,9 +119,7 @@ pub fn form(s: f64) -> Form {
         }
         top -= h + FIGURE + GAP;
     }
-    let (lo, hi) = (Point2::new(-hw + CORNER, -hh), Point2::new(hw - CORNER, -hh));
-    edges.push(Edge::Line { a: lo, b: hi });
-    edges.push(Edge::Line { a: Point2::new(-hw + CORNER, hh), b: Point2::new(hw - CORNER, hh) });
+    edges.extend(rim);
     let mut f = Form {
         kind: Kind::Template,
         sizing: Sizing::Paper,
@@ -147,20 +146,21 @@ pub fn form(s: f64) -> Form {
 }
 
 /// A rectangle of half sizes `hw` × `hh` about the zero with round corners of radius `r`.
-fn rounded(hw: f64, hh: f64, r: f64) -> Vec<Point2> {
-    let quarter: Vec<Dir2> = angle::circle(1).into_iter().take(13).collect();
+fn rounded(hw: f64, hh: f64, r: f64) -> Vec<Edge> {
     let corners = [
         Point2::new(hw - r, hh - r),
         Point2::new(-hw + r, hh - r),
         Point2::new(-hw + r, -hh + r),
         Point2::new(hw - r, -hh + r),
     ];
-    let mut out = Vec::new();
-    for (q, c) in corners.iter().enumerate() {
-        for d in &quarter {
-            let d = (0..q).fold(*d, |v, _| v.perp());
-            out.push(*c + d * r);
-        }
+    let dirs = [Dir2::X, Dir2::Y, -Dir2::X, -Dir2::Y];
+    let mut out = Vec::with_capacity(8);
+    for (i, start) in dirs.into_iter().enumerate() {
+        let c = corners[i];
+        let d = start.perp();
+        let sector = Some(Sector { start, quarter: true });
+        out.push(Edge::Arc { c, r, sector, inset: false });
+        out.push(Edge::Line { a: c + d * r, b: corners[(i + 1) % 4] + d * r });
     }
     out
 }

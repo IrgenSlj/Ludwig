@@ -274,6 +274,7 @@ mod tests {
             units_per_px: 1.0,
             ids: &mut ids,
             guide: Guide::Hand,
+            edge_ink: None,
         };
         evs.iter().flat_map(|e| t.on(e, &mut cx).edits).collect()
     }

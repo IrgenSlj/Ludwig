@@ -47,8 +47,9 @@ pub fn glasses() -> Form {
         let rivet = c + Vec2::new(side * 0.924, 0.383) * 25.5;
         f.metal.push(Metal { rings: vec![ring(rivet, 1.2)], colour: STEEL });
         f.lenses.push(Lens { c, r: LENS, power: 1.6, tint: Rgba(0xee_f4_fa_14) });
-        f.edges.push(Edge::Arc { c, r: OUTER, half: None });
+        f.edges.push(Edge::Arc { c, r: OUTER, sector: None, inset: false });
     }
+    f.edges.extend([-x, x].map(|x| Edge::Arc { c: v(x, 0.0), r: LENS, sector: None, inset: true }));
     f
 }
 
@@ -69,7 +70,8 @@ pub fn cocktail() -> Form {
     f.metal.push(Metal { rings: vec![ring(b, 3.0)], colour: STEEL });
     f.metal.push(Metal { rings: vec![oval(olive, d.perp(), 12.0, 9.0)], colour: OLIVE });
     f.metal.push(Metal { rings: vec![oval(olive + d.perp() * 9.0, d.perp(), 2.6, 3.4)], colour: PIMENTO });
-    f.edges.push(Edge::Arc { c: Point2::ORIGIN, r: RIM, half: None });
+    f.edges.push(Edge::Arc { c: Point2::ORIGIN, r: RIM, sector: None, inset: false });
+    f.edges.push(Edge::Arc { c: Point2::ORIGIN, r: DRINK, sector: None, inset: true });
     f
 }
 
@@ -101,7 +103,15 @@ mod tests {
         assert_eq!(held(v(34.0, 0.0)), None, "a lens takes the press");
         assert_eq!(f.lenses.len(), 2);
         assert!(f.lenses.iter().all(|l| l.power > 1.0));
-        assert!(matches!(f.edges[..], [Edge::Arc { r: 28.0, half: None, .. }, Edge::Arc { r: 28.0, half: None, .. }]));
+        assert!(matches!(
+            f.edges[..],
+            [
+                Edge::Arc { r: 28.0, sector: None, inset: false, .. },
+                Edge::Arc { r: 28.0, sector: None, inset: false, .. },
+                Edge::Arc { r: 23.0, sector: None, inset: true, .. },
+                Edge::Arc { r: 23.0, sector: None, inset: true, .. }
+            ]
+        ));
     }
 
     #[test]
@@ -109,7 +119,10 @@ mod tests {
         let f = Form::of(Kind::Cocktail);
         let far = f.metal.iter().flat_map(|m| m.rings.iter().flatten()).map(|p| p.distance(Point2::ORIGIN));
         assert!(far.fold(0.0, f64::max) > 60.0, "the pick leans out over the rim");
-        assert!(matches!(f.edges[..], [Edge::Arc { r: 55.0, half: None, .. }]));
+        assert!(matches!(
+            f.edges[..],
+            [Edge::Arc { r: 55.0, inset: false, .. }, Edge::Arc { r: 43.0, inset: true, .. }]
+        ));
         assert!(f.lenses[0].r < 55.0 && f.lenses[0].power > 1.0);
         let sized = crate::instrument::size::sized;
         assert!(!sized(Kind::Cocktail) && !sized(Kind::Glasses), "neither resizes");

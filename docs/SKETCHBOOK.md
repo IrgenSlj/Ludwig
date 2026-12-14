@@ -191,6 +191,29 @@ When a drawing workflow needs callouts, start with one leader anchored to a pers
 Test the anchor after move, delete, undo and reopen before adding elbow routing. Keep symbols and templates as
 sketch-pack data and qualify them with a physical-scale print test. A pointer used during review is transient.
 
+## Drawing against instruments
+
+The scale rule exposes all four sides. The set squares expose their outside and window edges, and
+the shaper exposes its perimeter, rounded corners and cut-outs. The drafting head has both sides
+and ends of its rules. The protractor's centre still guides a ray. Start a freehand stroke near an
+edge to hold it for the stroke.
+
+Under **Settings → Ink against instrument edges**, **Outer** lays the ink on the clear side of the
+edge, into a template opening where applicable. **Centerline** straddles the edge. **Inner** lays
+the ink on the instrument side. The stroke records the boundary and alignment it used. Pressure,
+tilt and taper determine the width before the offset is applied to the live and saved ink. Inside
+a small radius or cut-out, the derived nib is limited to the width the offset can accommodate.
+
+The move and rotate controls have small crosses. Double-tap a cross, then drag that control on or
+off the instrument. Click elsewhere or press Esc to finish. The control follows its instrument
+after placement. Drag either main control to move or rotate as usual. The rotate control still
+levels an instrument on a double tap.
+
+The size knob drags freely in the supported range, with Alt for the standard sizes. Settings shows
+a percentage field while the shaper or protractor is out. Their ranges are 75–200% and 66⅔–200%,
+respectively. The knob's double tap returns to 100%. Handle positions, instrument sizes and edge
+alignment are preferences. The book keeps each stroke's own alignment.
+
 ## Screen layer
 
 Layers shows **Screen** below every sheet. It belongs to the host view and stays fixed to the viewport.

@@ -117,6 +117,24 @@ impl Guide {
     }
 }
 
+/// Which part of the ink touches a drafting edge.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum EdgeAlignment {
+    #[default]
+    Outer,
+    Centerline,
+    Inner,
+}
+
+names!(EdgeAlignment { Outer: "outer", Centerline: "centerline", Inner: "inner" });
+
+/// Alignment captured at the start of a guided stroke. An inset boundary faces into a hole.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EdgeInk {
+    pub alignment: EdgeAlignment,
+    pub inset: bool,
+}
+
 /// A hand-drawn stroke: the raw samples as the device gave them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stroke {
@@ -125,6 +143,8 @@ pub struct Stroke {
     pub scale: f64,
     pub samples: Vec<Sample>,
     pub guide: Guide,
+    /// Present on ink aligned against a physical instrument edge.
+    pub edge_ink: Option<EdgeInk>,
 }
 
 /// Straight segments through tapped points (line mode). The vertices are the geometry; the width is the medium's,

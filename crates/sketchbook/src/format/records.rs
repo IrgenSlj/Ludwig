@@ -5,8 +5,8 @@ use crate::Vec2;
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::model::{
-    Anchor, Body, Book, DEFAULT_VEIL, Dash, Dimension, Edge, Guide, Hatch, Item, Line, Meta, Note, Path, Place, Rect,
-    Sample, Sheet, SheetHead, Size, Stroke,
+    Anchor, Body, Book, DEFAULT_VEIL, Dash, Dimension, Edge, EdgeInk, Guide, Hatch, Item, Line, Meta, Note, Path,
+    Place, Rect, Sample, Sheet, SheetHead, Size, Stroke,
 };
 use crate::pen::{Opacity, Outline, StoredMedium};
 use crate::view::Home;
@@ -383,11 +383,24 @@ fn read_path(f: &Fields) -> Result<path::Path, Error> {
 }
 
 fn stroke<'o, 'a>(o: &'o mut Obj<'a>, s: &Stroke) -> &'o mut Obj<'a> {
-    o.field("pressure", &s.pressure).field("scale", &s.scale).field("samples", &s.samples).field_if(
-        !s.guide.is_hand(),
-        "guide",
-        &s.guide,
-    )
+    o.field("pressure", &s.pressure)
+        .field("scale", &s.scale)
+        .field("samples", &s.samples)
+        .field_if(!s.guide.is_hand(), "guide", &s.guide)
+        .field_if(s.edge_ink.is_some(), "edge_ink", &s.edge_ink)
+}
+
+impl ToJson for EdgeInk {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("alignment", &self.alignment).field_if(self.inset, "inset", &self.inset);
+    }
+}
+
+impl FromJson for EdgeInk {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { alignment: f.req("alignment")?, inset: f.or("inset", false)? })
+    }
 }
 
 impl FromJson for Body {
@@ -399,6 +412,7 @@ impl FromJson for Body {
                 scale: f.req("scale")?,
                 samples: f.req("samples")?,
                 guide: f.or("guide", Guide::Hand)?,
+                edge_ink: f.opt("edge_ink")?,
             }),
             BodyKind::Line => Body::Line(Line {
                 vertices: f.req("vertices")?,

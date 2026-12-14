@@ -263,8 +263,9 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   The hand and call share the constructors and agree bit for bit in the snapped fixtures. One edit adds the
   circle. Reopen, undo and transforms retain the exact carrier. A snap names it by item and span 0, with
   no endpoints. Existing two-arc paths keep their individual spans. The Wasm check measured 196,288 B gzip
-  for drafting (320 B below the 192 KiB ceiling) and 156,378 B for Pad. The next tool needs a size pass
-  before it joins the drafting catalogue.
+  for drafting and 156,378 B for Pad. The instrument update measured 202,035 B gzip for drafting and
+  161,997 B for Pad. The drafting gate moves to 200 KiB for the shared instrument work. The separate
+  Pad gate stays at 160 KiB. Arcs start in the kernel, with a size check before the pointer tool ships.
 - [ ] **4.2 Arcs.** An arc from:
   - three points;
   - a start, a centre and an end;

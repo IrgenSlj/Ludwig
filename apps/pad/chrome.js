@@ -155,6 +155,7 @@ export class Chrome {
   hint(s) {
     const st = s.status;
     const say = [];
+    if (s.placing_handle) say.push('Drag the handle · click elsewhere or Esc to finish');
     if (s.latched) say.push(s.lift === 'press' ? 'Pen down · tap to lift' : 'Pen down · double tap to lift');
     if (s.tool === 'rotate') say.push('Pick a pivot, then an angle from sheet +X · Esc cancels');
     else if (s.tool === 'mirror') say.push('Pick two points on the mirror axis');

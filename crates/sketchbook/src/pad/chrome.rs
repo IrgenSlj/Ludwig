@@ -137,6 +137,7 @@ pub struct Chrome {
     pub status: Status,
     pub latched: bool,
     pub lift: LiftOn,
+    pub placing_handle: bool,
     /// The double tap's gap, ms.
     pub tap_gap_ms: f64,
     /// How the chrome is drawn: the keys' look and size, when they rest and wake, motion, contrast.
@@ -259,6 +260,7 @@ impl ToJson for Chrome {
             .field("status", &self.status)
             .field("latched", &self.latched)
             .field("lift", &self.lift)
+            .field("placing_handle", &self.placing_handle)
             .field("tap_gap_ms", &self.tap_gap_ms)
             .field("display", &self.display)
             .field("full", &self.full)
@@ -406,6 +408,7 @@ impl Pad {
             status: self.status.clone(),
             latched: self.recognizer.latched(),
             lift: self.lift,
+            placing_handle: self.instruments.desk.placing(),
             tap_gap_ms: self.recognizer.gap_ms,
             display: self.display,
             full: self.full,

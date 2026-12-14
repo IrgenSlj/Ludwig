@@ -42,6 +42,19 @@ export class Settings extends Panel {
     });
     const rest = h('div', { class: 'row', role: 'group', 'aria-label': 'Keys rest out of sight' });
     rest.append(...this.rest.map(([, , b]) => b));
+    const align = h('div', { class: 'row', role: 'group', 'aria-label': 'Ink against instrument edges' });
+    this.alignment = [['outer', 'Outer'], ['centerline', 'Centerline'], ['inner', 'Inner']].map(([value, name]) =>
+      [value, h('button', { onclick: () => send({ do: 'instrument_edge', alignment: value }) }, name)]);
+    align.append(...this.alignment.map(([, button]) => button));
+    this.sizes = [['template', 'Shaper'], ['protractor', 'Protractor']].map(([kind, name]) => {
+      const input = h('input', { type: 'number', step: 'any', 'aria-label': `${name} scale percent` });
+      input.addEventListener('change', () => {
+        if (!send({ do: 'instrument_size', kind, percent: input.valueAsNumber })) input.value = input.defaultValue;
+      });
+      const row = h('label', { class: 'row instrument-size' });
+      row.append(name, input, '%');
+      return { kind, input, row };
+    });
     panel.append(
       h('span', { class: 'label' }, 'A pen latched by a double tap lifts with'),
       latch,
@@ -49,6 +62,10 @@ export class Settings extends Panel {
       gap,
       h('span', { class: 'label' }, 'Keys rest out of sight'),
       rest,
+      h('span', { class: 'label' }, 'Ink against instrument edges'),
+      align,
+      ...this.sizes.map(({ row }) => row),
+      h('p', { class: 'note' }, 'Double-tap the small cross to reposition a move or rotate handle.'),
       h(
         'button',
         {
@@ -70,5 +87,15 @@ export class Settings extends Panel {
     this.display = s.display;
     const r = s.display.rest;
     for (const [idle, group, b] of this.rest) b.setAttribute('aria-pressed', String(r.idle_s === idle && r.group_s === group));
+    for (const [value, b] of this.alignment) b.setAttribute('aria-pressed', String(s.prefs.instrument_edge === value));
+    for (const { kind, input, row } of this.sizes) {
+      const tool = s.prefs.desk.find((d) => d.kind === kind && d.out);
+      row.hidden = !tool;
+      if (!tool) continue;
+      const percent = String(Number(((tool.size ?? 1) * 100).toPrecision(12)));
+      const keep = document.activeElement === input && input.value !== input.defaultValue;
+      input.defaultValue = percent;
+      if (!keep) input.value = percent;
+    }
   }
 }

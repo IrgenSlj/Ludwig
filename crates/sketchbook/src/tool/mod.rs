@@ -171,6 +171,7 @@ pub struct Cx<'a> {
     pub ids: &'a mut Ids,
     /// What holds the current contact's points: an instrument's edge, the quick rule, or the hand.
     pub guide: Guide,
+    pub edge_ink: Option<crate::model::EdgeInk>,
 }
 
 impl Cx<'_> {
