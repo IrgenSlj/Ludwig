@@ -295,15 +295,25 @@ commands. The size and ink opacity controls keep their existing hold-and-turn wh
 
 ## Layers, references and recent projects
 
-Visible-sheet drawing needs a single Rust batch over the sheet stack. In sketch mode, intersect
-each sampled run with the actual artboard boundaries, in stack order. Route each interval to
-the top visible writable paper or trace that covers it. A clear area uses an endless ink sheet,
-created within the same edit when needed. A fully transparent sheet is still a drawing surface.
-A hidden sheet is neither drawn nor a destination. Resolve how a locked opaque sheet blocks ink
-before binding the routing rule. Use one undo step for the whole gesture, keep pressure and time
-at split points, and use the same result for preview and commit. Check nested and overlapping
-sheets, repeated crossings, edge tangencies and exact shared endpoints. Model-space drafting
-keeps explicit sheet targets for typed commands.
+An opaque paper above the active sheet blocks a press only inside its painted footprint, including
+the torn edge. The Pad uses the painter's paired paper edges for this test. Hidden paper leaves the
+surface below writable.
+
+Visible-sheet drawing needs a single Rust batch over the sheet stack. Start with a Pad line that
+crosses three irregularly nested papers. Use the same paper footprints for interval boundaries and
+send the draft per destination so the preview follows the layer stack. Route each interval to the top
+visible writable paper or trace that covers it. A clear area uses an endless ink sheet created within
+the same edit as its first marks. A fully transparent sheet is still a drawing surface. A hidden
+sheet is neither drawn nor a destination. Treat a locked opaque paper as a stop for its covered
+interval, leaving adjacent writable intervals intact. Locked translucent paper allows a lower
+writable surface to receive ink. Test one undo for the whole gesture, repeated crossings, edge
+tangencies, and exact shared endpoints. Model-space drafting keeps explicit sheet targets for typed
+commands.
+
+For freehand, qualify the boundary behavior with an instrument-guided stroke and a stabilized stroke.
+Use interpolated pressure, tilt and time at each cut. Preserve the stroke's filtering and taper at
+internal cuts so ink does not narrow or jump where it passes from one sheet to another. Keep the
+original samples auditable after reopening.
 
 W2 uses a common placed raster asset for imported images, rendered PDF pages and a frozen Screen
 frame. Give each a stable asset ID, dimensions, preview resolution, artboard transform and source

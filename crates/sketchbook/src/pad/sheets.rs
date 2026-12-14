@@ -100,16 +100,15 @@ impl Pad {
         live().find(|s| !s.head.hidden).or_else(|| live().next()).map(|s| s.id())
     }
 
-    /// The paper that hides the point `p` of the active sheet, if any: a shown, opaque paper sheet above it whose
-    /// page holds `p` (an endless one holds every point). Every sheet is drawn in the one view, so `p` is the same
-    /// point on each.
+    /// The topmost opaque paper over the active sheet at this point, using the same outline the painter shows.
     fn cover(&self, p: Point2) -> Option<&SheetHead> {
-        let at = self.book.sheets.iter().position(|s| s.id() == self.sheet)?;
+        let at = self.book.sheets.iter().position(|s| s.head.meta.id == self.sheet.0)?;
         self.book.sheets[at + 1..]
             .iter()
+            .rev()
             .map(|s| &s.head)
             .filter(|h| h.covers())
-            .find(|h| h.rect.is_none_or(|r| (r.min.x..=r.max.x).contains(&p.x) && (r.min.y..=r.max.y).contains(&p.y)))
+            .find(|h| self.scene.paper_holds(&h.meta.id, p))
     }
 
     /// Why the active tool may not begin at `p`: [`Self::blocked`], or a paper above that would hide the drawing.

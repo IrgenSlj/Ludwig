@@ -189,6 +189,27 @@ fn a_sheet_under_paper_is_not_drawn_on_blind() {
     assert_eq!(r.items(), before + 1, "beside it: drawn");
 }
 
+#[test]
+fn the_torn_edge_leaves_the_paper_below_writable_up_to_its_visible_boundary() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Torn paper"}"#);
+    let id = active(&r).id;
+    r.cmd(&format!(r#"{{"do":"look","sheet":"{id}","format":"A4","edge":"torn"}}"#));
+    r.cmd(r#"{"do":"select","sheet":"sheet-1"}"#);
+    let head = &r.pad.book().sheets[1].head;
+    let rect = head.rect.unwrap();
+    let x = rect.min.x.midpoint(rect.max.x);
+    let along_torn_edge = rect.max.y - 0.1;
+    let inside = rect.max.y - 2.0;
+    let [a, b, c, d, e, f] = r.pad.view();
+    let px = |x: f64, y: f64| (a * x + c * y + e, b * x + d * y + f);
+    r.drag(px(x, along_torn_edge), px(x + 20.0, along_torn_edge));
+    assert_eq!(r.items(), 1, "the torn strip exposes the underlying paper");
+    r.drag(px(x, inside), px(x + 20.0, inside));
+    assert_eq!(r.items(), 1, "the opaque paper still covers its interior");
+    assert_eq!(notice(&r), "Sheet 1 is under Torn paper");
+}
+
 /// After a load the pad works on the topmost sheet that shows; a stored record takes it back to the sheet last
 /// worked on if the book still has it.
 #[test]

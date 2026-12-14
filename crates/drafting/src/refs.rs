@@ -135,12 +135,12 @@ pub fn polyline_with_tangents(
     curves: &Curves,
     refs: &[Ref],
     closed: bool,
-    tangent_ends: &[usize],
+    tangent_ends: &[u32],
     tol: Tol,
 ) -> Result<Path, Fault> {
     let count = refs.len() + usize::from(closed);
     if tangent_ends.first().is_some_and(|&i| i < 2)
-        || tangent_ends.last().is_some_and(|&i| i >= count)
+        || tangent_ends.last().is_some_and(|&i| i as usize >= count)
         || tangent_ends.windows(2).any(|w| w[0] >= w[1])
     {
         return Err(Fault::TangentEnds);
@@ -153,9 +153,15 @@ pub fn polyline_with_tangents(
     let mut at = *start;
     let mut spans = Vec::with_capacity(count - 1);
     let mut previous = None;
-    let mut next = tangent_ends.iter().copied().peekable();
+    let mut next = tangent_ends;
     for (i, &to) in rest.iter().chain(closed.then_some(start)).enumerate() {
-        let tangent = if next.next_if_eq(&(i + 1)).is_some() { previous.as_ref() } else { None };
+        let tangent = match next {
+            [end, later @ ..] if *end as usize == i + 1 => {
+                next = later;
+                previous.as_ref()
+            }
+            _ => None,
+        };
         let curve = link(at, to, tangent, tol).map_err(|why| {
             let refused = Refused { span: i, why };
             if tangent.is_some() { Fault::Tangent(refused) } else { Fault::Refused(refused) }

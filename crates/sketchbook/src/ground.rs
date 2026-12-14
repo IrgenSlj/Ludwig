@@ -23,10 +23,34 @@ pub struct Ground {
     pub dark: bool,
     /// The sheet casts a soft shadow (a cut edge).
     pub shadow: bool,
-    /// The sheet's outline, closed, in sheet units; empty when it covers the whole view.
+    /// The closed sheet outline in sheet units, empty for an endless sheet. The lower edge runs
+    /// left to right, then the upper edge runs right to left at matching x coordinates.
     pub shape: Vec<Point2>,
     /// Drawn over the sheet's items: tape across the corners.
     pub over: Vec<Part>,
+}
+
+impl Ground {
+    /// Closed footprint of the painted paper. Cut and torn edges use the same paired x coordinates.
+    pub(crate) fn holds(&self, at: Point2) -> bool {
+        if self.shape.is_empty() {
+            return true;
+        }
+        let (low, high) = self.shape.split_at(self.shape.len() / 2);
+        if !(low[0].x..=low[low.len() - 1].x).contains(&at.x) {
+            return false;
+        }
+        let i = low.partition_point(|p| p.x < at.x).max(1);
+        let x0 = low[i - 1].x;
+        let x1 = low[i].x;
+        let t = if x0 == at.x { 0.0 } else { (at.x - x0) / (x1 - x0) };
+        let y = |a, b| {
+            if t == 1.0 { b } else { a + (b - a) * t }
+        };
+        let bottom = y(low[i - 1].y, low[i].y);
+        let top = y(high[high.len() - i].y, high[high.len() - 1 - i].y);
+        (bottom..=top).contains(&at.y)
+    }
 }
 
 /// Tape: a pale translucent paper.

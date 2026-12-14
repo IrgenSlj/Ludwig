@@ -28,20 +28,13 @@ pub fn line(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     Ok(made.into_iter().map(|(id, path)| add(cx, id, path)).collect())
 }
 
-/// Polyline: `{"refs": [...], "closed": false}`, one path, closed back to its first point when asked.
+/// Polyline: `{"refs": [...], "closed": false, "tangent_ends": []}`, with optional tangent continuations.
 pub fn polyline(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = |f: Fields| {
         Ok::<_, Error>((f.req::<Vec<Ref>>("refs")?, f.or("closed", false)?, f.or("tangent_ends", Vec::<u32>::new())?))
     };
     let (refs, closed, tangent_ends) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
-    let path = refs::polyline_with_tangents(
-        &curves(cx),
-        &refs,
-        closed,
-        &tangent_ends.into_iter().map(|i| i as usize).collect::<Vec<_>>(),
-        TOL,
-    )
-    .map_err(why)?;
+    let path = refs::polyline_with_tangents(&curves(cx), &refs, closed, &tangent_ends, TOL).map_err(why)?;
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
     Ok(vec![add(cx, id, path)])
 }

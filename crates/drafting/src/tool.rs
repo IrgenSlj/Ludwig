@@ -46,7 +46,7 @@ struct Live {
     last: Point2,
     refs: Vec<Ref>,
     curves: Vec<Curve>,
-    tangent_ends: Vec<usize>,
+    tangent_ends: Vec<u32>,
 }
 
 /// Snap against the current sheet, the optional construction origin and a tool's temporary curves.
@@ -133,7 +133,8 @@ impl Drafter {
         let closing = p == start && n >= 3;
         if self.shape == Shape::Polyline {
             if self.tangent {
-                live.tangent_ends.push(n);
+                let Ok(index) = u32::try_from(n) else { return Outcome::clear() };
+                live.tangent_ends.push(index);
             }
             if closing {
                 return self.end(true, cx);

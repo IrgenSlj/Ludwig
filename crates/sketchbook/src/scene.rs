@@ -13,7 +13,6 @@
 //! body in its own mm, only when its [`Reading`] changes; the desk, each instrument's pose, as it moves; and what
 //! is pointed out over it, when that changes. Never stored.
 
-use crate::Vec2;
 use crate::cache::Cache;
 use crate::ground::{self, Ground};
 use crate::instrument::{self, Coat, Posed, Reading};
@@ -22,6 +21,7 @@ use crate::model::{Book, ItemId, MIN_OPACITY, Rect, Sheet, SheetHead, SheetId, S
 use crate::paint::Part;
 use crate::tool::Draft;
 use crate::within::Within;
+use crate::{Point2, Vec2};
 
 /// A shown item or sheet.
 pub type Handle = u32;
@@ -168,6 +168,12 @@ impl Scene {
     /// The handle of a shown sheet.
     pub fn sheet(&self, id: &SheetId) -> Option<Handle> {
         self.sheets.get(&id.0).map(|s| s.handle)
+    }
+
+    /// Whether the painted paper of a visible sheet holds the point, including its boundary.
+    pub(crate) fn paper_holds(&self, id: &str, at: Point2) -> bool {
+        let Some(slot) = self.sheets.get(id) else { return false };
+        self.layers.iter().any(|layer| layer.sheet == slot.handle && layer.ground.holds(at - layer.shift))
     }
 
     /// The handle of a shown item.

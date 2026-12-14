@@ -29,28 +29,30 @@ fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
     let curves = crate::call::curves(cx);
     let resolve = |r: Ref| curves.resolve(&r, TOL).ok_or_else(|| Error::new("reference does not resolve"));
     let point = |key| resolve(fields.req(key)?).map_err(|e| e.in_field(key));
-    let arc = if keys.len() == 1 && keys[0].0 == "through" {
-        let refs: Vec<Ref> = fields.req("through")?;
-        let [a, b, c]: [Ref; 3] =
-            refs.try_into().map_err(|_| Error::new("expected three references").in_field("through"))?;
-        let witness = |i, r| resolve(r).map_err(|e| e.in_element(i).in_field("through"));
-        arc_through(witness(0, a)?, witness(1, b)?, witness(2, c)?, TOL)
-    } else if keys.len() == 4 && keys.iter().all(|(k, _)| matches!(k.as_str(), "center" | "start" | "end" | "ccw")) {
-        Arc::new(point("center")?, point("start")?, point("end")?, fields.req("ccw")?, TOL)
-    } else if keys.len() == 4 && keys.iter().all(|(k, _)| matches!(k.as_str(), "radius" | "start" | "end" | "side")) {
-        let side = match fields.req::<String>("side")?.as_str() {
-            "left" => Side::Left,
-            "right" => Side::Right,
-            _ => return Err(Error::new("expected left or right").in_field("side")),
-        };
-        let radius: f64 = fields.req("radius")?;
-        let (start, end) = (point("start")?, point("end")?);
-        if radius < start.distance(end) * 0.5 {
-            return Err(Error::new("radius is smaller than half the chord").in_field("radius"));
+    let has = |key| args.get(key).is_some();
+    let arc = match keys.len() {
+        1 if has("through") => {
+            let refs: Vec<Ref> = fields.req("through")?;
+            let [a, b, c]: [Ref; 3] =
+                refs.try_into().map_err(|_| Error::new("expected three references").in_field("through"))?;
+            let witness = |i, r| resolve(r).map_err(|e| e.in_element(i).in_field("through"));
+            arc_through(witness(0, a)?, witness(1, b)?, witness(2, c)?, TOL)
         }
-        arc_radius(start, end, radius, side, TOL)
-    } else {
-        return Err(Error::new("choose through, start/end/center/ccw or start/end/radius/side"));
+        4 if has("center") => Arc::new(point("center")?, point("start")?, point("end")?, fields.req("ccw")?, TOL),
+        4 if has("radius") => {
+            let side = match fields.req::<String>("side")?.as_str() {
+                "left" => Side::Left,
+                "right" => Side::Right,
+                _ => return Err(Error::new("expected left or right").in_field("side")),
+            };
+            let radius: f64 = fields.req("radius")?;
+            let (start, end) = (point("start")?, point("end")?);
+            if radius < start.distance(end) * 0.5 {
+                return Err(Error::new("radius is smaller than half the chord").in_field("radius"));
+            }
+            arc_radius(start, end, radius, side, TOL)
+        }
+        _ => return Err(Error::new("choose through, start/end/center/ccw or start/end/radius/side")),
     };
     arc.and_then(path).map_err(|why| {
         Error::new(match why {

@@ -87,6 +87,12 @@ body.rest-file #rail>.key.mark,body.rest-tools #tools>*,body.rest-values #values
 @keyframes latched{50%{box-shadow:inset 0 2px 4px rgba(30,32,38,.24),inset 0 0 0 calc(var(--rim) + 1.5px) rgba(30,32,38,.82),0 0 0 4px color-mix(in oklab,var(--latch) 55%,transparent)}}
 .key .name{position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-50%);padding:2px 9px;white-space:nowrap;font-size:12px;background:var(--grain) 0 0/96px,#FDFCF8F0;border:1px solid var(--rule);border-radius:999px;opacity:0;pointer-events:none;transition:opacity .1s}
 .key:hover .name,.key.hot .name,.key:focus-visible .name,.key[aria-pressed=true] .name{opacity:1}
+/* Touch browsers can leave :hover on the last tap. Keep the pressed and keyboard states on a touch-only screen. */
+@media (hover:none){
+  .key:hover:not(:is(:focus-visible,:active,.hot,[aria-pressed=true])){background:transparent;box-shadow:none}
+  .key:hover:not(:is(:focus-visible,:active,.hot,[aria-pressed=true]))::before,
+  .key:hover:not(:is(:focus-visible,:active,.hot,[aria-pressed=true])) .name{opacity:0}
+}
 /* A key's choices, beside the rail. */
 #column{position:fixed;display:none;flex-direction:column;gap:var(--gap);z-index:3}
 /* Full screen: the sheet alone. The mark key keeps its place unseen, for the hold that brings the keys back. */

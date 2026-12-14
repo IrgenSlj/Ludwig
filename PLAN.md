@@ -11,13 +11,16 @@ repositionable move and rotate controls, and custom shaper and protractor sizes.
 The [stroke stabilization range](docs/SKETCHBOOK.md#stroke-stabilization) keeps original samples and offers
 raw, medium-specific and adjustable assisted ink.
 Pad's view pass adds the wider touch band, paper-only opacity, the rounded-square keys, direct zoom/pan, and
-raster Plot view. Live sharing has its own button and a floating stop control.
+raster Plot view. Touch taps release the hover face. Paper hit tests use the painted cut or torn edge.
+Live sharing has its own button and a floating stop control.
 The [next document work](docs/SKETCHBOOK.md#layers-references-and-recent-projects) covers routing a stroke across
 visible sheets, placed images and PDF pages, freezing Screen into an attachment, and recent projects.
 
 Circle and arc constructions, pointer tools and saved carriers are verified.
 Polyline tangent continuation is built. Next is tangent–tangent–radius
-in [the 2D sequence](docs/PLANE.md). See the [engineering backlog](docs/BACKLOG.md#u-model-drawing-and-agent) for
+in [the 2D sequence](docs/PLANE.md). In Pad, qualify a three-paper straight line before freehand routing.
+Check the Linux Pages size report and the published build ID after pushing.
+See the [engineering backlog](docs/BACKLOG.md#u-model-drawing-and-agent) for
 durability, reference, and drawing work. The [model, drawing and agent plan](docs/AGENT-MODEL.md) keeps shared
 2D first, basic 3D second, and the native harness and MCP third. CAD, BIM and CNC enter through phase-specific
 workflows. Standalone Pad release follows Ludwig 2D.
