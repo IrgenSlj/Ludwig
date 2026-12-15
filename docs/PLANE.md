@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** M11, its steps set from the M8 review. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** M11.1, the face under a pick. The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -429,7 +429,24 @@ distance from the first side.
 ### M11 Boundary, area, measure, hatch
 
 The face under a pick with its islands, from the arrangement; exact area, perimeter and centroid; gaps reported by
-their ends; the hatch clip in `ludwig-material` takes arc edges. Steps are set at the M8 review.
+their ends; the hatch clip in `ludwig-material` takes arc edges. Steps set at the M8 review:
+
+- [ ] **11.1 The face under a pick.** `Graph::face_at(p)`: the face whose boundary winds round `p` and none of whose
+  holes does; `Graph::outline` gives a cycle as K0's loop (vertices and spans). A pick in no face gets the gaps:
+  the free ends (vertices of one edge) of the pieces round it, the closest pair first. Tests: the arched frame's
+  face and its opening by pick; a ring's hole; a C's two ends.
+- [ ] **11.2 Area, perimeter and centroid.** `math::area::loop_moments`, the area and first moments of a loop of
+  lines and arcs in closed form (a segment's triangle from a local origin, an arc's sector); a face's measures
+  net of its holes. Tests: the fixture's faces, a half disc's centroid at `4r/3π`, the same 8.5 km away.
+- [ ] **11.3 The hatch clip on arcs.** `math::area::loop_crossings`, where a loop of lines and arcs crosses a line,
+  half-open, with `loop_winding` on it; `material::hatch` takes rings whose edges may be arcs (D8), plain rings
+  giving the same bits as before. Tests: the hatch tests unchanged; a disc's dashes end on its circle; a ring's
+  dashes skip its hole.
+- [ ] **11.4 The commands.** Boundary (a closed path per loop of the face), area and measure (a reading that keeps
+  nothing) and Ludwig's section hatch, by pick and as calls, the hatch keeping its arcs (D8). Tests: the hand
+  equal to the call to the bit; reopen; the arched frame through MCP.
+- [ ] **11.5 Qualification.** Native and WASI; the Wasm cost measured where `graph` enters the drafting module,
+  which has 3.8 KiB under its 246 KiB ceiling: past it, the analysis tools load on first use, as M14's writer.
 
 ### M12 Dimension
 
@@ -472,6 +489,7 @@ M13, plot with M14.
 | D5 | How an agent drives the 2D commands (Q7) | M2 review | Decided at the M2 review as proposed: the same command rows as the hand's, each input a value or a reference resolved once, never a screen point, no persistent constraint yet; a batch runs dry by default, its proposal judges the checks sent with it, and the commit is a separate call. Built: references and the batch (2.4b), the hand equal to the batch to the bit (2.4c), the dry call and its commit, the hand equal to the call (3.2) (DECISIONS "An agent drives the 2D commands by references and batches, the hand by tools") |
 | D6 | How a transform reaches a drafted path | 3.3 | Decided at 3.3 as proposed: the path's coordinates are rewritten through `place` with its place folded in, so a mirror is possible and the file holds the exact result; the pad's own drag keeps moving any item by its place (DECISIONS "A transform rewrites a drafted path's coordinates; the pad's drag moves any item by its place") |
 | D7 | How a full circle is stored | 4.1b | An authored circle is one carrier with exact radius and centre. The path stores its two canonical half arcs and adds optional `circle_radius` to `ludwig.sketch/1`. The reader verifies that the two spans agree with the carrier. Older readers can draw the two spans. A path saved without the field still has two independent arc references. Trim (M6) uses span 0 as the full carrier and writes the result as an ordinary arc. Revisit for arrangement (M8) |
+| D8 | How a hatch keeps arc edges | 11.3 | Each ring keeps its vertices; an optional list of spans beside it (K0's `Span`: line, or arc with centre and turn) bends its edges, absent meaning lines. Older readers draw the chords; no approximation is stored |
 
 ## Reviews
 
