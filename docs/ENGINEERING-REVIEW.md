@@ -2,7 +2,7 @@
 
 15 December 2026 · Baseline `2a7b204` · Preparation for the next implementation session
 
-This review records the baseline and the engineering evidence used to set priorities. [The current plan](../PLAN.md#next-implementation-session) owns implementation order and follow-on milestones.
+This review records the baseline and the engineering evidence used to set priorities. [The current plan](../PLAN.md#now-and-next) owns implementation order and follow-on milestones.
 
 ## What existed at the baseline
 
@@ -48,7 +48,7 @@ Use one native harness with composable configuration. Keep provider event decodi
 
 Implement the intersection as a small typed recipe for an actual workflow. Effective access is the intersection of role, phase, host and explicit grants. Descriptions can guide the model. The dispatcher enforces access. For the first task, use one drafter recipe with a sheet scope and an exact check. Add another combination after a fixture shows what changes. Specialists, when introduced, can inspect and propose. The host approves the tied proposal. The first scripted host can supply a test approval. A live model must wait for host approval unless a future scoped workflow grants it explicitly.
 
-Turning AI off cancels its worker and invalidates unapproved agent work. The native editing session, manual commands, deterministic local rules and saved books remain usable. Offline automation should submit typed operations through the same writer. Keep provider responses, role prompts and private working context outside document files. Validate tool argument assembly, cancellation and limits before forwarding work. Budget returned bytes, tool calls and elapsed time per task. Report token usage if the provider supplies it. Evaluate speed and token use alongside final geometry, check satisfaction and unintended writes. [Native loop plan](AGENT-MODEL.md#the-native-loop)
+Turning AI off cancels its worker and invalidates unapproved agent work. The native editing session, manual commands, deterministic local rules and saved books remain usable. Offline automation should submit typed operations through the same writer. Keep provider responses, role prompts and private working context outside document files. Validate tool argument assembly, cancellation and limits before forwarding work. Budget returned bytes, tool calls and elapsed time per task. Report token usage if the provider supplies it. Evaluate speed and token use alongside final geometry, check satisfaction and unintended writes. [Native loop plan](AGENT-MODEL.md#hosts)
 
 ## Export quality and cost
 

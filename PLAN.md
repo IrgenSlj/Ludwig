@@ -3,43 +3,34 @@
 Modes, module map, flows and build order: [docs/MASTERPLAN.md](docs/MASTERPLAN.md). The engineering spec, which the milestones below consume: [docs/spec/README.md](docs/spec/README.md). Every owner request for the pad, the design and the base, with its stage and state: [docs/BACKLOG.md](docs/BACKLOG.md).
 
 **Status (2026-12-15).** Ludwig 2D and Pad share commands, data and tests. Line, Polyline, Move, Copy, Rotate,
-Mirror, Scale, Circle, Arc, Rectangle, Polygon, Trim, Extend, Fillet and Chamfer work by hand and through typed proposals. Drafting includes tangent polyline
-continuation, fixed-radius circles tangent to two picked edges and saved analytic carriers. The
-[Pad workflow](docs/SKETCHBOOK.md) covers autosave recovery, tracing and live Screen sharing, physical instruments,
-freehand stabilization, navigation and raster Plot. The [session audit](docs/BACKLOG.md#session-follow-through-2026-12-15) and
-[layer work](docs/SKETCHBOOK.md#layers-references-and-recent-projects) track the outstanding Pad requests.
+Mirror, Scale, Circle, Arc, Rectangle, Polygon, Trim, Extend, Fillet and Chamfer work by hand and through typed
+proposals, on native and WASI to the bit. The agent's document port inspects, proposes dry with checks and commits
+an approved proposal on its scope. Preview 0 runs the 3D comparison host. Next: N2, the MCP adapter.
 
-The shared 2D workflow precedes Ludwig’s basic 3D. The full native harness and MCP complete the base package after
-basic 3D. CAD, BIM and CNC enter through phase-specific workflows. Standalone Pad release follows Ludwig 2D.
+## Now and next
 
-**Precision pass.** M4 now builds and picks three-tangent circles on finite edges. Drafting previews and saved
-curves share an analytic scene record, and point selection and eraser sweeps read the curves. The dense snap
-fixture is part of the transfer and input gate. M5 adds closed rectangles and polygons through pointer or typed
-inputs. M6 adds finite-boundary trim and extend, including circle-to-arc trim and atomic path splits. M7 adds analytic fillets and chamfers on picked corners. Qualifying the arrangement is next in M8. Preview 0 has revision-bound
-sections, geometry-based mesh invalidation, signed grid intent, and a browser worker.
+This queue is the one order of work. [PLANE](docs/PLANE.md) (the 2D kernel's steps), [AGENT-MODEL](docs/AGENT-MODEL.md)
+(the agent's contracts) and [BACKLOG](docs/BACKLOG.md) (requests and their state) each keep a **Now** line that
+points here. An item is done when its exit holds, its gates are green, and its sub-plan has a review line. The
+review of 2026-12-15 that set this order is in `lab/research/plan-review-2026-12-15/`.
 
-## Checkpoint after the engineering review
+| # | Work | Exit | Plan |
+|---|---|---|---|
+| N1 | One order: this queue, fixed anchors, the agent plan trimmed, M3–M7 reviews caught up, the owner's answers recorded | One owner of order; no dead anchor | done 2026-12-15 |
+| N2 | MCP adapter for the 2D tools. N2.1 the tool table in `ludwig-agent`; N2.2 the protocol core in `ludwig-mcp`, no I/O; N2.3 `ludwig draft mcp BOOK` with saves and an approval policy; N2.4 approval asked of the person through the client | A JSON-RPC transcript replays to the byte; a spawned server draws the Line fixture into a book that reopens; stale, superseded, failed-check, changed-file and read-only refusals each tested | [Agent](docs/AGENT-MODEL.md#hosts) |
+| N3 | Agent hosts, drafted: one port and tool table under MCP, a direct model loop and the owner's agent host | The owner reviews the draft | [Agent](docs/AGENT-MODEL.md#hosts) |
+| N4 | M8 arrangement of lines and arcs | The four fixture cases; every input order and reversal equal to the bit; Euler's count; WASI; three-commit stop rule | [PLANE M8](docs/PLANE.md#m8-the-arrangement-experiment) |
+| N5 | M11 boundary, area and measure; the hatch clip on arcs | The arched frame's face and hole found by a pick, areas equal to the closed form | [PLANE M11](docs/PLANE.md#m11-boundary-area-measure-hatch) |
+| N6 | M12 dimensions in the current pen | Each kind measures exactly and follows its snaps after an edit | [PLANE M12](docs/PLANE.md#m12-dimension) |
+| N7 | M13 stroke lettering after ISO 3098 type B | Digits, signs and capitals as exact lines and arcs; the same bits on WASI | [PLANE M13](docs/PLANE.md#m13-lettering) |
+| N8 | M14 SVG page at true scale, in a module loaded on first export | An A4 at 1:50 with the sheet's curves as native arcs | [PLANE M14](docs/PLANE.md#m14-the-issued-page) |
+| N9 | M14 PDF page and the independent reader | A separate reader measures a 1,000 mm model line at 20 mm | [PLANE M14](docs/PLANE.md#m14-the-issued-page) |
+| N10 | 2D acceptance | By hand and through MCP: a closed line-and-arc profile with a hole, snapped and dimensioned, saved and reopened, issued at 1:50 | this file |
 
-The reviewed baseline was `2a7b204`. [Evidence and residual risks](docs/ENGINEERING-REVIEW.md) remain with the review.
-
-| Change | Accepted evidence |
-| --- | --- |
-| Scoped 2D document port (`3f92e99`) | The saved CLI, loopback and live agent share one reader. The offline Line fixture inspected the active sheet, proposed a checked 50 mm path, received host approval, committed, verified the reopened geometry and undid once. A hand edit, same-revision sheet switch, supersession, and a failed check each refused without an unintended write. |
-| [M4.4 case table](docs/PLANE.md#m4-circle-and-arc) (`8a81f7b`) | Eight headless cases checked on native and WASI against closed forms and an OCCT 7.9.3 capture. At a large translation OCCT returned two of eight valid branches. The fixture keeps all eight analytic branches. |
-| OCCT startup (`52d5305`) | The old bridge aborted in a fresh parallel test process. With one-time messenger initialization, 40 fresh processes opened 480 sessions and round-tripped STEP after checking sections. |
-| Preview 0 history (`99d1d7a`) | The persisted allocator retains its high-water mark across undo, redo, branch and reopen. Tests verify all 200 undo steps with 200 and 201 forward edits. Failed and exhausted allocations preserve the committed state. |
-
-Local gates passed with 555 native tests and 468 WASI tests, one timing benchmark ignored in each run, plus
-workspace Clippy, formatting and `cargo deny`. Pad, drafting and Preview 0 passed their Wasm behavior and size gates.
-The OCCT CLI emitted valid JSON and passed 139/139 frame checks. Run the focused fixture commands in
-[DEVELOPMENT.md](DEVELOPMENT.md#focused-replays) when resuming these slices.
-
-## Active development order
-
-1. **Complete the 2D kernel sequence.** M4–M7 are implemented. The four M8 cases now have closed-form and OCCT area references. Build and qualify the arrangement graph, with the three-commit stop rule. Continue through offset, arrays, regions, measurements and dimensions. For each operation, qualify model millimetres, refusal and tolerance cases, native/WASI agreement, and one save/reopen and undo replay through the drafting host where applicable. [Plane roadmap](docs/PLANE.md#steps)
-2. **Qualify a manual Ludwig 2D workflow.** Construct and edit a closed line-and-arc profile with a hole, snap and dimension it, save and reopen it, then issue a vector A4 page at 1:50. An independent reader must measure a 1,000 mm model line at 20 mm on the page. Test intent and appearance separately, including deep zoom, a large translation, a dense snap aperture and printer scale. Expose precision tools and current input guidance in Ludwig 2D. Use the completed operations to settle the shared and host-specific rows in the command table. [Commands](docs/COMMANDS.md) · [Viewport contract](docs/spec/08-preview-viewport-and-gpu.md#precision-contract-for-2d-and-3d)
-3. **Coordinate with Preview 0 in parallel.** Limit 3D implementation during the 2D sequence to corrections needed to keep the comparison host trustworthy. Protect numeric commit, signed array edits, mesh and section freshness, measurement provenance, and narrow layouts. Specify profile transfer, section projection, persistent occurrence identity and background jobs now. Build the first closed-profile → extrusion → section → STEP workflow after the 2D acceptance slice. [3D reference backlog](docs/BACKLOG.md#u-model-drawing-and-agent)
-4. **Follow with the Pad routing and native harness milestones.** Exercise one line across three painted paper footprints with one undo and reopen, then qualify freehand continuity. Carry the checked Line through the scripted host with the exact proposal, scope, approval, final read-back, and undo. Reuse the qualified editing operations for the later provider and MCP work. [Pad layer routing](docs/SKETCHBOOK.md#layers-references-and-recent-projects) · [Agent contract](docs/AGENT-MODEL.md#the-native-loop)
+After N10: M9 offset and M10 array; Pad routing (one line across three painted papers, one undo, reopen); then
+basic 3D ([MASTERPLAN](docs/MASTERPLAN.md) §6 step 2: own extrusions, OCCT kept for comparison). During the 2D
+queue Preview 0 takes only the fixes that keep it a trustworthy comparison host. Engineering evidence behind the
+baseline is in [ENGINEERING-REVIEW](docs/ENGINEERING-REVIEW.md).
 
 ## Follow-on architecture milestones
 
@@ -50,7 +41,7 @@ These milestones run in the established product order. Early tests can inform la
 | Rust runtime | Retain one synchronous writer per document behind bounded queues. Run heavy geometry and export work off the UI thread. Tag output with document revision and job inputs and publish only current results. Add async I/O at the host boundary when a provider or transport needs it. Compare in-process and restartable OCCT workers with crash, hang, restart and stale-output tests before offering hard cancellation or crash recovery. [Runtime contract](docs/ARCHITECTURE.md#threads-and-jobs) |
 | Desktop shell | Package the existing browser UI in a thin shell. Test offline installation and startup, physical pen and touch, graphics, save/reopen, and print/export scale on macOS, Windows and one Linux LTS. Use the results to decide whether specific native viewport work or a broader UI rewrite is justified. |
 | Own kernel | Qualify K2 on polygonal extrusions, cuts and sections before the K3 arched-frame workload. Keep OCCT for workflows awaiting Rust qualification. Gate each capability on valid topology, correct measurements, stable lineage, typed refusals, rollback and native/WASI conformance. Measure compressed Wasm growth, native binary size and peak edit memory before assigning budgets. [Kernel stages](docs/KERNEL.md#operations-and-queries-by-stage) |
-| Native agent and MCP | Prove the scripted native workflow first. Expose the same inspection, proposal and host approval path over local stdio MCP. Route edits to the existing writer. Compare identical fixtures, model configurations and grants. Score final-state accuracy, unintended writes, tool rounds, tokens, engine and transport latency, and model time separately. [Agent evaluation](docs/AGENT-MODEL.md#delivery-and-evidence) |
+| Native agent and MCP | The 2D tools come first over local stdio MCP (N2), then the direct loop and the owner's host over the same tool table (N3). Route edits to the existing writer. Compare identical fixtures, model configurations and grants. Score final-state accuracy, unintended writes, tool rounds, tokens, engine and transport latency, and model time separately. [Agent evaluation](docs/AGENT-MODEL.md#delivery-and-evidence) |
 | Dependencies and distribution | Prefer existing code, the Rust standard library and focused first-party implementations. Use published specifications, analytic fixtures and permitted black-box tests. Record provenance and follow the lab’s clean-room separation when reference source was studied. For each new dependency or bundled asset, including native libraries and fonts, review licences and redistribution terms before adoption, record the decision and preserve required notices. [Distribution policy](docs/MASTERPLAN.md#7-dependencies-and-licences) |
 
 ## Where each part stands
@@ -105,7 +96,7 @@ It prints a loopback URL with a session token. Open it in a browser with WebGL2.
 | 13 | Per-instance placement: move, rotate, and mirror for handing | 11, C-02 | Next |
 | 14 | Several parts and an outliner | 11 | Next |
 | 15 | Sketching outlines in a construction plane with snapping | D-04, D-08, D-09 | Next |
-| 16 | MCP over the same commands, with propose, approve and commit | C-13, 15 | After basic 3D |
+| 16 | MCP over the same commands, with propose, approve and commit | C-13, 15 | 2D tools at N2; 3D commands after basic 3D |
 | 17 | DXF profile in; DXF and dimensioned PDF out | 09, milestone 4 | Later |
 
 **What to test:**
@@ -124,7 +115,7 @@ Implement the minimum document for the fixture, typed modeling commands, expecte
 
 ## 3. Qualify the native harness and MCP
 
-During shared 2D, prove the small native harness against saved drafting tasks through the same command session. After basic 3D, exercise drawing, snapping, sectioning, measuring and editing a solid in the native host. Run the same edit through local MCP and the built-in harness. Verify the proposed changes, final dimensions, rejection of a stale proposal and single-step undo from either client.
+During shared 2D, serve the drafting tools over stdio MCP (N2) and score saved drafting tasks through the same command session. After basic 3D, exercise drawing, snapping, sectioning, measuring and editing a solid in the native host. Run the same edit through local MCP and the built-in harness. Verify the proposed changes, final dimensions, rejection of a stale proposal and single-step undo from either client.
 
 Measure p95 frame time, snap latency and edit latency separately on the fixture and a larger instanced scene. Target a 16.7 ms frame budget for interactive orbit on the documented reference laptop. Establish edit and memory budgets from the first measurements.
 

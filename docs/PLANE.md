@@ -3,11 +3,9 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** M8, the arrangement experiment. Rectangle, Polygon, Trim, Extend, Fillet and Chamfer are available by pointer and typed proposal. The
-saved-book reader is runnable through
-`ludwig draft` ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
-The 2D hit suite covers tolerant internal circle contact in both operand orders,
-including no hit and two crossings on either side of the contact band.
+**Now:** M8.2a, once the MCP adapter (PLAN N2) is in. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
+proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
 ## What we build
 
@@ -42,12 +40,12 @@ A snap's construction is the reference both use.
 7. **A review after each milestone.** Five lines under "Reviews": what was built, what grew, what was cut, the wasm
    cost, and the next milestone's steps. If a step ran more than twice its size, the plan changes before the next
    step.
-8. **No new dependency.** The one expected (a font reader for text outlines, M13) waits for the owner.
+8. **No new dependency.** Drawing text is our own stroke lettering (D4), so none is expected.
 9. **Tests carry the behaviour.** A closed form is checked exactly. The oracle is checked within tolerance, through
    areas, points, tangent points and membership, never topology counts. Properties are checked on random input. Every
    decided edge case has its own test.
 10. **A call is an agent's tool.** A step that adds a row's call adds its example, and a scripted task once
-    `fixtures/agent/` exists; a refusal it adds has a code ([AGENT-MODEL wiring](AGENT-MODEL.md#the-native-loop)).
+    `fixtures/agent/` exists; a refusal it adds has a code ([AGENT-MODEL wiring](AGENT-MODEL.md#hosts)).
 
 ## The crate
 
@@ -400,29 +398,62 @@ distance from the first side.
   and leave a single disk face. Overlapping circular arcs must contribute one shared edge. The medians
   of the triangle must meet at one vertex and make six equal faces. The arched frame must make a face
   with one hole and a separate bounded face for the opening.
-- [ ] **8.2 Build the headless graph.** Split curves at analytic hits and overlap endpoints, merge
-  coincident vertices, order outgoing half-edges by tangent with curvature as the tangency tie-break,
-  and walk the bounded faces. Keep exact arc edges throughout. Verify the fixture on native and WASI,
-  including reordered and reversed inputs.
+- [ ] **8.2 Build the headless graph** in `plane::graph`, exact arc edges throughout.
+  - [ ] 8.2a Canonical input and splits. Order the curves by kind, then by their coordinates' bits (−0.0 folded
+    to 0.0), and each curve's direction (a segment from its smaller end, an arc counter-clockwise), so nothing
+    after depends on the input's order. Split every curve at its `hit` crossings, touches and overlap ends; an
+    overlap becomes one edge that names all its sources. An edge whose two ends merge is dropped, except a
+    circle's own halves.
+  - [ ] 8.2b Vertices and their order. A point joins the first cluster whose representative lies within `tol`,
+    never by chaining; a point within `tol` of two representatives is a refusal naming both. A stored end wins
+    over a computed hit as representative. Around a vertex, outgoing half-edges sort by tangent, then by signed
+    curvature (left positive, a line 0). Two curves met by a `touch` are tangent by construction and compare by
+    curvature; any other pair compares by the sign of the tangents' cross product, and a near-zero cross with no
+    recorded touch is a refusal. Equal tangent and curvature is the same carrier, so an error.
+  - [ ] 8.2c Faces and holes. `next(e)` is the half-edge just clockwise of `twin(e)` at `e`'s head. A cycle of
+    positive area is a bounded face; a negative one is a component's outer boundary, a hole in the smallest
+    face holding its leftmost vertex. Check `V − E + F = 1 + C` per graph.
+  - Tests: the four fixture cases; every permutation and reversal of each case's inputs gives the same graph to
+    the bit; the same bits on WASI.
 - [ ] **8.3 Compare the faces.** The closed forms and the Open CASCADE 7.9.3 planar face area capture
   agree to within `1e-6 mm²` on all four cases. The capture measures preassembled expected wires
   separately from Ludwig's graph. The fixture checks Ludwig's topology directly. If the face results
   still disagree after three commits to the experiment, stop and re-plan with the cases that fail.
 
-### M9 onward
+### M11 Boundary, area, measure, hatch
+
+The face under a pick with its islands, from the arrangement; exact area, perimeter and centroid; gaps reported by
+their ends; the hatch clip in `ludwig-material` takes arc edges. Steps are set at the M8 review.
+
+### M12 Dimension
+
+Linear, aligned, angular, radius, diameter and arc length, measured exactly, laid out after ISO 129-1, drawn in the
+current pen (DECISIONS "Ludwig 2D goes the shortest way to an issued drawing"). Each dimension follows its snaps'
+constructions after an edit.
+
+### M13 Lettering
+
+Our own single-stroke lettering after ISO 3098 type B: each glyph is `plane` segments and arcs on the standard's
+grid (line width h/10), so text is an exact vector on screen, in SVG and in PDF, and needs no font file (D4).
+Digits, `. , - + ± × ° Ø R / ′ ″` and capitals first, for dimensions and the title block; the annotation (string,
+height, anchor, angle) carries it.
+
+### M14 The issued page
+
+A sheet issued at true scale: SVG first (millimetre user units, arcs as arcs), then PDF (points at 72/25.4 per
+millimetre, arcs as cubics of at most 45°, radial error 4.2e-6 of the radius). The writer lives in a module the
+client loads on first export, so the editing module's ceiling stops rising. A test reads the PDF back through an
+independent reader and measures a 1,000 mm model line at 20 mm on an A4 at 1:50.
+
+### M9 Offset and M10 Array (after the 2D acceptance)
 
 - **M9 Offset:** one side by the pick; round, miter with a limit then bevel, or bevel joins; a closed loop goes through
   the arrangement and keeps the positive winding. A collapse is one result (O2). A loop may split into several (O3).
   Sharp corners never fail (O4).
 - **M10 Array:** rectangular and polar; polar angles exact at quarter turns.
-- **M11 Boundary, area, measure, hatch:** the face under a pick with its islands; exact area, perimeter and centroid;
-  gaps reported by their ends; the hatch clip in `ludwig-material` takes arc edges.
-- **M12 Dimension:** linear, aligned, angular, radius, diameter and arc length, measured exactly; the layout after
-  ISO 129-1; each dimension follows the snaps' constructions.
-- **M13 Text:** the annotation (string, face, height, anchor, angle). Outlines wait for D4.
 
-The R7.5 shared modules come in with the first command that needs them: the key bindings with 2.4, text and fonts with
-M13, plot with print.
+The R7.5 shared modules come in with the first command that needs them: the key bindings with 2.4, lettering with
+M13, plot with M14.
 
 ## Decisions
 
@@ -431,7 +462,7 @@ M13, plot with print.
 | D1 | The crate's name and its layering edges | 1.1 | `ludwig-plane` on `ludwig-math`; `sketchbook`, `material` and the later `kernel` may depend on it |
 | D2 | Where Ludwig's 2D entities live, and which wasm module carries them | 2.3 | Decided at 2.3: the book, as exact paths (`Body::Path` over `plane::path`). The pad's module links the curve checks (+2.7 KB gzip); the snaps and Ludwig's 2D tools go into a second module (DECISIONS "Ludwig draws its 2D in the book, as exact paths; its tools are a second module") |
 | D3 | Imported ellipses and splines before K6 | M4 | Refused with a reason; no approximation stored |
-| D4 | A font reader for text outlines (a new dependency) | M13 | Asks the owner |
+| D4 | Drawing text: a font reader for outlines, or our own lettering | M13 | Decided 2026-12-15 by the owner: our own single-stroke lettering after ISO 3098 type B, no font reader (DECISIONS "Ludwig 2D goes the shortest way to an issued drawing") |
 | D5 | How an agent drives the 2D commands (Q7) | M2 review | Decided at the M2 review as proposed: the same command rows as the hand's, each input a value or a reference resolved once, never a screen point, no persistent constraint yet; a batch runs dry by default, its proposal judges the checks sent with it, and the commit is a separate call. Built: references and the batch (2.4b), the hand equal to the batch to the bit (2.4c), the dry call and its commit, the hand equal to the call (3.2) (DECISIONS "An agent drives the 2D commands by references and batches, the hand by tools") |
 | D6 | How a transform reaches a drafted path | 3.3 | Decided at 3.3 as proposed: the path's coordinates are rewritten through `place` with its place folded in, so a mirror is possible and the file holds the exact result; the pad's own drag keeps moving any item by its place (DECISIONS "A transform rewrites a drafted path's coordinates; the pad's drag moves any item by its place") |
 | D7 | How a full circle is stored | 4.1b | An authored circle is one carrier with exact radius and centre. The path stores its two canonical half arcs and adds optional `circle_radius` to `ludwig.sketch/1`. The reader verifies that the two spans agree with the carrier. Older readers can draw the two spans. A path saved without the field still has two independent arc references. Trim (M6) uses span 0 as the full carrier and writes the result as an ordinary arc. Revisit for arrangement (M8) |
@@ -439,6 +470,19 @@ M13, plot with print.
 ## Reviews
 
 (One entry per finished milestone, newest first.)
+
+**M3–M7, catch-up (2026-12-15).** These closed without their review; this entry covers them together.
+- Built: transforms with the call and its commit (M3, D5, D6); circle, arc, tangent continuation, the
+  tangent–tangent–radius and three-tangent solvers and analytic picking (M4); rectangle and polygon (M5); trim and
+  extend on finite boundaries (M6); fillet and chamfer on picked corners (M7). Each on both surfaces, native and
+  WASI, with an OCCT 7.9.3 capture where a closed form needs one.
+- Grew: M4 into six steps (4.1–4.6), against the plan's four; three commits (4c6bd1e, ef45d3d, ddac632) ran
+  1,000–1,300 lines against rail 1.
+- Cut: nothing; sketch hatch regions stay polygon rings until M11.
+- Wasm cost: the drafting ceiling rose each time, 192 → 206 → 210 → 222 → 234 → 246 KiB; on 2026-12-15 the module
+  is 247,999 B gzip, 3.8 KiB under it, and Pad 171,802 B, 2.2 KiB under 170 KiB. No single function dominates
+  (largest 11 KB of 651 KB code). M14's page writer goes to a module of its own instead of another raise.
+- Next: the MCP adapter (PLAN N2), then M8 as sharpened in 8.2a–c, then M11 and M12 planned at the M8 review.
 
 **M2, snaps and the first command end to end (2026-12-13).** Built:
 - `snap` with tracking `guide`s: nine kinds and two along guides, each keeping the construction that rebuilds its

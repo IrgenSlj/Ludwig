@@ -63,31 +63,56 @@ Persist views and sheets now as demanded by 2D drawing work. A view has a source
 
 A drawing gesture first picks a mark and resolves it to an authored operation. Moving a datum in plan can update its model-plane parameter. Editing a driving dimension changes the constraint or feature input and regenerates dependent geometry, views and schedules. A measured dimension reports a value and supports a graphics-only annotation move. A visible line may be coincident with several world edges or created by clipping. The view then offers the valid source choices or names the limitation. Track sheet-only notes independently and show orphaned references on regeneration. Version a published sheet against the model and graphic settings it used. Prototype this loop with two views of a planar model and one driving parameter before involving solids.
 
-## The native loop
+## Hosts
 
-Ludwig’s document port uses the drafting catalogue and existing sketchbook writer. The offline Line fixture in
-`fixtures/agent/` passes in the native conformance test. The next step is to carry that same task and refusal
-cases through June’s scripted host. June owns the conversation, run budget and specialist execution. Ludwig owns
-scope, preview evidence and the approved write. Manual commands and deterministic automation use the same writer
-when the AI module is disabled. [Implementation order](../PLAN.md#next-implementation-session)
+One document port, one tool table, three hosts. The order is [PLAN](../PLAN.md#now-and-next) N2 (built first),
+then N3 (drafted for the owner). Manual commands and scripts use the same writer when no agent runs.
 
-- **Discovery:** callable rows offer tested request examples. CLI and loopback discovery draw reference tags from the drafting decoder.
-- **Inspection:** saved and live reads share `sketchbook::inspect`. Live lists contain at most 64 rows. Reports over 16 KiB are refused. Inspection returns session, revision and active sheet. Item measurement reports placed line and path bounds and length in the active sheet’s units. The anchor supplies the source frame and scale.
-- **Proposals:** the native adapter checks the inspected scope before running the dry call and checks it again before commit. The host approves a specific proposal ID. The refusal code travels with the message. The conformance suite covers `stale`, `sheet_changed`, `superseded` and `check_failed`. Tagged checks and geometry-specific refusals can grow with the fixtures.
-- **Providers and transports:** the initial integration uses the owner’s local Rust agent project. Add provider I/O at the native host boundary and qualify the 3D document port once the first operation meets its contract. Keep approval with the host for both native and stdio MCP. [Transport milestones](../PLAN.md#follow-on-architecture-milestones)
+- **The port** (`ludwig_agent::port::Document`): `rows`, `inspect` (sheets, items, one item; at most 64 rows a
+  page and 16 KiB a record), `propose` (the row's call run dry on the inspected scope, with a verdict per check)
+  and `commit` (the approved proposal on its scope). `PadDocument` adapts a pad session with the drafting
+  catalogue. A refusal has a stable code: `wrong_session`, `stale`, `sheet_changed`, `superseded`,
+  `nothing_proposed`, `check_failed`, `out_of_scope`, `record_too_large`, or the call's own.
+- **The tool table** (`ludwig_agent::tools`, N2.1): `rows`, `inspect`, `propose` and `commit`, each with a JSON
+  Schema for its input and its output, and one dispatcher. A refusal is a result the model reads, never a protocol
+  error. Every host uses this table and none describes a tool again; a new drafting row reaches every host through
+  `rows`. `commit` names only the proposal: the host keeps its scope and the port refuses it once stale.
+- **MCP** (N2): `ludwig draft mcp BOOK [--approve ask|checked|never]` serves the table over stdio JSON-RPC (MCP
+  2025-11-25; 2025-06-18 and 2025-03-26 clients are answered in their version). Stdout carries protocol lines
+  only, logs go to stderr. The client owns the model, the conversation and the budget. Approval:
+  - `checked`, the default: a proposal commits only when all its checks passed; the person's yes is the client's
+    own prompt before each call, as for any MCP server;
+  - `ask`: the server asks the person through the client (elicitation) with the proposal's summary and commits on
+    accept only; a client that cannot ask gets a refusal;
+  - `never`: inspect and propose only.
 
-1. Capture intent, the document revision, a scoped selection, active sheet or view, working frame and unit context. Attach user annotations with explicit item/view references. The canvas can show referenced objects, open questions and a distinct before/after overlay for each proposal.
-2. Offer a small starter set for discovering commands, selecting and inspecting, measuring, proposing and verifying. Advertise the host's supported subset of operations and select detailed schemas on demand. Prefer typed requests such as Move with item IDs and endpoint/intersection references. Resolve coordinates in Rust. Accept explicit typed coordinates where they express the intent.
-3. Return bounded query pages carrying revision, sort order, cursor and truncation. Send selected exact evidence, compact summaries by scope and, optionally, a cropped vector view or image alongside inspectable references. Plan with a short series of typed operations and declared checks. Candidate execution runs against a pinned revision in a scratch state. It returns created, changed and removed IDs, geometry or metadata diff, failed preconditions, measurements with precision and a visual overlay when available.
-4. Approval names one proposal and the inspected document scope. A single writer validates and applies that exact batch or refuses it. An intervening human edit produces a conflict and fresh inspection. Use scoped grants and a deliberate undo boundary before allowing repeated low-risk work without a per-edit prompt. Gate export, issuance and external write separately. Persist a commit receipt with the actor, command versions, evidence, approval and resulting revision so a retry can recover the outcome without a duplicate edit.
-5. The worker stops at accepted checks, a decision needing a person, cancellation, or its configured limit. Set caps on time, tool rounds, returned bytes and candidate size. Model output, external files and notes are inputs to validate. The application owns the authoritative state, including active goals, accepted decisions and unresolved references. Provider context trimming or continuation may help latency. Save public requests, results and concise handoff summaries for evaluation and recovery.
+  The host saves the book after each commit (a temporary file, then a rename) and refuses with `file_changed`
+  when another writer changed the file since it was read.
+- **A direct model loop** (N3, draft): the app's own agent panel runs the loop in process over the same table: a
+  model stream with no I/O (`ludwig-llm`), the transport and keys at the host. A model client at that boundary is
+  either our own HTTP code or a new dependency, decided when the panel is built.
+- **The owner's agent host** (N3, draft): it spawns `ludwig draft mcp` (works now, no coupling), or links
+  `ludwig-agent` and calls the table in process. Either way it owns the conversation, the run budget and the
+  model; Ludwig owns the scope, the evidence and the approved write. The in-process form needs the table's schemas
+  versioned as a published interface.
 
-For a request such as “keep that route open and move these objects outside it,” capture the user's selection and the referenced view first. Ask the engine for a bounded spatial query and a clearance check tied to that revision. Return identities, relationships, placement and bounds by default, then exact measurements or relevant faces on demand. A highlighted plan or cropped section helps the user and model agree on what was meant. Once the engine knows the targets, discover the required edit schema and propose it with before/after evidence. Clarify through the canvas when two items fit the same words. Test against a nearby lookalike and a concurrent human change. The final state, clarification count, latency and query sizes are measurable against the same request with fixed tools and with discovery. Test whether a referenced view helps by comparing the structured query path with and without it. [Function calling and deferred tools](https://developers.openai.com/api/docs/guides/function-calling) · [MCP tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
+### Principles for every host
 
+1. Capture intent with its scope: the revision, the selection, the active sheet or view, frame and units. A note
+   refers to items and views by ID.
+2. A small starter set: discover, inspect, measure, propose, verify. Inputs are references resolved in Rust, or
+   typed values where those state the intent (D5); never screen points.
+3. Reads are bounded pages with revision and cursor. A proposal runs on a pinned revision in a scratch state and
+   returns what it makes, changes and removes, exact measures and a verdict per check.
+4. Approval names one proposal and its scope; the single writer applies that batch or refuses it. A human edit
+   in between is a conflict and a fresh read. Export and issue are gated apart from edits. A commit leaves a
+   receipt (actor, command versions, evidence, approval, revision) so a retry cannot edit twice.
+5. A run stops at its checks, a decision for a person, cancellation, or its caps (time, rounds, bytes). Model
+   output, files and notes are inputs to validate; the application owns the state.
 
-A geometry result and each requested artifact have their own outcome. If an artifact fails after a commit, return the committed revision and a per-artifact result so retries write only missing outputs. For a quantity, identify its representation and method as well as units and source revision. Watertight mesh validation and analytic measurement are independent checks.
-
-Start with in-process revision conflicts and offline saves. Remote collaborators can later use the same writer and scoped transactions before testing live concurrency policies. Keep audit and chat provenance across undo. Distinguish agent draft from agreed model state in the interface.
+Each requested artifact has its own outcome after a commit, so a retry writes only what is missing. A quantity names
+its representation, method, units and revision. Concurrency starts with in-process revision conflicts and offline
+saves; the interface tells an agent's draft from the agreed model.
 
 ## Delivery and evidence
 
@@ -96,7 +121,7 @@ Start with in-process revision conflicts and offline saves. Remote collaborators
 | 2D commands and persistence | Hand picks and typed calls yield equal results, stable identities and one-step undo. Reject superseded and failed proposals. Add bad-file/quota/two-tab recovery without overwrites, revision-safe native save and file migration fixtures. Keep Pad and drafting WASM size and input gates. |
 | Numeric foundation and coverage | Reproduce circle internal tangency at tolerance, a far-origin plane intersection that crosses the bounded work area and a small profile at large coordinates. Define deterministic residual/refusal behavior. Broaden the fixture corpus with units, branch ambiguities, topology and failure/rollback cases. Test native and WASI on clean builds. |
 | Editable 2D sheets | One authoritative planar figure regenerates twice on a sheet with two scales. A dimension edit and a datum edit update both views. Prove cancellation, constraint conflict, split-edge rebinding and orphan markers after reopen. Validate exported vectors with an independent reader. |
-| Small native 2D harness | Replay five drafting tasks without a model server and verify the final book. Exercise bounded inspection, checked dry proposals, and rejection of failed, stale and superseded proposals. Score a loopback model against the same tasks. |
+| 2D tools over MCP | A JSON-RPC transcript replays to the byte. A spawned server draws the Line fixture into a book that reopens, then five drafting tasks with their final books checked. Bounded inspection, checked dry proposals, and refusal of failed, stale, superseded, changed-file and read-only commits. Score a local model against the same tasks. |
 | First native 3D feature | Extrude qualified 2D profiles and check exact orientation, volume, sections, lineage, deterministic refusal and regeneration. Include geometry-only scene invalidation, durable occurrence IDs, section cache identity and measurement quality in Preview 0 before its use as a comparison host. Qualify exchange with an independent analyser plus a receiving application, assess round-trip loss, reproducibility, memory and supported entity subset. |
 | Semantics and native harness | Script annotate, classify, inspect, refine and approve across two stages in one useful workflow. Test missing and conflicting assertions, stable identity, lost approval, retry and stale selection. Measure at about 1,000, 10,000 and 100,000 items and 1, 100 and 1,000 scopes as benchmark inputs. Record p95 read/edit time, returned bytes, rebuild work and peak memory before setting SLA targets. |
 | Live model evaluation and external tools | Run identical held-out tasks with a scripted baseline and pinned available models. Compare native and MCP using identical schemas, document state and permissions. Include noisy annotations, changed selections, wrong units, concise clarification, repeated edits, constrained sketches and vector interpretation. Score exact final state, satisfied intent/checks, erroneous writes, human interventions, cost, retries and median/tail latency. Establish release thresholds from the local task baseline. |

@@ -62,6 +62,7 @@ change to one.
    "Round glasses" and "Cocktail glass" (D10, D11).
 2. One-letter tool keys: H, L and T are the owner's aliases. Are V (select) and E (eraser) free (A14)?
 3. A dimension drawn with a wide marker looks heavy. Should a dimension always use a fine line (G4)?
+   Answered 2026-12-15: a dimension takes the current pen (V10).
 4. Should the pad keep a quick measure that leaves nothing on the sheet, beside the dimension (G4)?
 5. Where does the close key sit on a pop-up (L18)?
 6. Full screen took F. Does zoom to fit lose F (B21)?
@@ -428,7 +429,7 @@ The [2D-first plan](AGENT-MODEL.md) describes the contracts and acceptance tests
 | U8 | Public conformance packets, pinned oracle CI, independent STEP analysis and reopen, clean second build and timing/memory profiles. Cover native and WASM smoke tests before merge. Budget hosted/packaged graphs and page transfer, improve resolved layering checks, run a differential JSON compatibility corpus, measure dense snap and avoid duplicate geometry builds when justified. | Incrementally at each host and operation gate |
 | U9 | Revision-linked vector issue, exact and qualified quantities and external IDs with map conversion. Verify a modest IFC/BCF exchange and run a human handoff pilot before expanding integrations. | After the first qualified 3D workflow |
 | U10 | Ground inspection in saved sheet frames, stable IDs and the current command catalogue. | Saved-book CLI, loopback and scoped live inspection share the reader. Placed line and path measurements pass. |
-| U11 | Small native 2D harness over the shared catalogue and writer. Use the project owner’s Rust agent host and score scripted tasks on the final book. | The scoped Line fixture and its refusal boundaries pass in Ludwig. The [next session](../PLAN.md#next-implementation-session) exercises the real scripted host, then expands the fixture set before a local model. |
+| U11 | Small native 2D harness over the shared catalogue and writer, scored by scripted tasks on the final book. | Re-planned 2026-12-15 (V6, V7): one tool table in `ludwig-agent` served over stdio MCP first (PLAN N2), the direct loop and the owner's agent host drafted over it (N3). The scoped Line fixture and its refusals pass in Ludwig. |
 
 ### Session follow-through (2026-12-15)
 
@@ -446,8 +447,27 @@ The [2D-first plan](AGENT-MODEL.md) describes the contracts and acceptance tests
 - **Product and engineering.** Q4–Q7 and [PLANE](PLANE.md) own clean-room 2D commands and oracle evidence.
   [WORKSPACE](WORKSPACE.md) keeps the shared Pad/Ludwig crate boundaries. U4–U11 and the
   [agent/model plan](AGENT-MODEL.md) own stable IDs, phase-specific labels and lineage, scoped inspection,
-  checked edits, revision-bound vector sheets and driving edits from 2D. Basic 3D precedes the full
-  harness and MCP. CAD, BIM and CNC enter as workflow modules. Pad standalone packaging follows Ludwig 2D.
+  checked edits, revision-bound vector sheets and driving edits from 2D. The 2D tools reach agents over
+  stdio MCP first (PLAN N2); basic 3D follows the 2D acceptance. CAD, BIM and CNC enter as workflow modules. Pad standalone packaging follows Ludwig 2D.
 - **Research and delivery.** The repo review, 2D oracle, agent, Sculta and Excalidraw studies live at
   `lab/research/INDEX.md`. The shipped design decisions live in the tracked plans and tests. P1 and T4
   cover the test site, checked on a fresh build ID after pushing.
+
+### V. Plan review and the long session (2026-12-15)
+
+The owner's message and answers are in `lab/research/owner-notes/verbatim.md`; the review, research and sharpening
+in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-and-next).
+
+| ID | Work | Order |
+| --- | --- | --- |
+| V1 | Critique and restructure the draft plan: one owner of order, dead anchors, missing reviews, commit size | Done 2026-12-15 (PLAN N1) |
+| V2 | Research the plan's open and weak points | Done 2026-12-15 (`plan-review-2026-12-15`) |
+| V3 | Ask the owner's questions | Done 2026-12-15: Q-A to Q-D answered (V6–V10) |
+| V4 | Sharpen the conclusions; update the plan and its files | Done 2026-12-15 (PLAN, PLANE, AGENT-MODEL, MASTERPLAN, DECISIONS) |
+| V5 | Build autonomously from the plan, compacting often, sharpening before a big task closes, researching at a new talk; own code over dependencies | Running: PLAN N2 onward |
+| V6 | Build the MCP adapter to a high standard | PLAN N2 |
+| V7 | Draft the architecture for direct API-model inference and for native control by the owner's agent host | PLAN N3 |
+| V8 | Order after M8: the shortest way to an issued drawing | M8 → M11 → M12 → M13 → M14 → acceptance, then M9, M10 |
+| V9 | Our own stroke lettering for drawing text | PLANE M13 (D4) |
+| V10 | A dimension takes the current pen | PLANE M12 |
+

@@ -19,6 +19,37 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **AI routing and approval defaults:** which models run on-device vs remote, and
   the default approval policy per risk class.
 
+## Agents reach Ludwig through one tool table, served over stdio MCP first (V6, V7, 2026-12-15)
+
+- **Status:** accepted by the owner (Q-A of the plan review). Build: PLAN N2; the two other hosts are drafted at N3.
+- **Decision:** the four agent tools (`rows`, `inspect`, `propose`, `commit`) are one table in `ludwig-agent`, with
+  their schemas and dispatcher, over the `Document` port. Hosts frame it and never describe a tool again:
+  - stdio MCP first (`ludwig draft mcp BOOK`), our own JSON-RPC over serde_json, no new dependency;
+  - a direct model loop in the app later, the transport at the host;
+  - the owner's agent host, which spawns the MCP server or links `ludwig-agent` in process.
+
+  Approval is the server's policy (`checked` by default, `ask` through the client, `never` for read-only). The host
+  saves after each commit and refuses a file another writer changed.
+- **Rejected:** copying an agent loop into Ludwig first (a model client and HTTP before any host needs it); linking
+  the owner's host by path dependency first (ties two repositories' versions and toolchains); tool schemas inside
+  the MCP crate (each later host would describe the tools again).
+- **Would reverse:** a host the owner uses that cannot spawn a process (then the same JSON-RPC over loopback HTTP),
+  or an MCP revision that drops stdio.
+
+## Ludwig 2D goes the shortest way to an issued drawing (V8–V10, 2026-12-15)
+
+- **Status:** accepted by the owner (Q-B, Q-C, Q-D of the plan review).
+- **Decision:**
+  - After the arrangement (M8) comes boundary and area (M11), dimensions (M12), lettering (M13), the issued page
+    (M14) and the 2D acceptance; offset (M9) and array (M10) follow it.
+  - Drawing text is our own single-stroke lettering after ISO 3098 type B, made of `plane` segments and arcs: an
+    exact vector on screen, in SVG and in PDF, with no font file or font reader (PLANE D4).
+  - A dimension takes the current pen, like any mark.
+- **Rejected:** keeping PLANE's numeric order (offset and array are not on the way to the acceptance); an outline
+  face through a font reader (a dependency or about 600 lines of our own, and curves to convert); a fixed fine line
+  for dimensions (the owner's choice).
+- **Would reverse:** an owner request for a typeface on drawings; a dimension style setting in the display record.
+
 ## An agent drives the 2D commands by references and batches, the hand by tools (D5, 2026-12-13)
 
 - **Status:** accepted at the M2 review (`docs/PLANE.md`). Built: `drafting::refs` (references and the batch) and
