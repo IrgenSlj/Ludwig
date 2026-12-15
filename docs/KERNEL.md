@@ -108,8 +108,10 @@ records: DECISIONS, "Kernel numeric model" and "K0 is the base maths".
 
 ## Operations and queries by stage
 
-Each stage is shipped as a `KernelAdapter` that must pass the fixture before
-the engine uses it. Each row says which process stage needs it.
+The engine uses a `KernelAdapter` capability once its fixture passes. K2 starts with polygonal extrusions,
+cuts and sections. K3 takes the arched-frame fixture after K2 qualifies. Test topology, measurement, lineage,
+refusals and rollback on native and WASI. For the backend transition and size evidence, see the
+[follow-on milestones](../PLAN.md#follow-on-architecture-milestones).
 
 | Stage | Capability | Process need |
 |---|---|---|

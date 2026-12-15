@@ -348,7 +348,7 @@ The [model, drawing and agent plan](AGENT-MODEL.md) specifies the Rust boundarie
 2. Qualify the 2D profile handoff and build basic 3D for Ludwig in order of tested need. Keep OCCT and the existing 3D preview for comparison and qualification. Start with polygonal extrusion, then analytic arcs and sections. Prove a model input driven from a 2D view and verify exchange separately.
 3. Complete the base package with the full native harness and MCP over the same documented commands. Extend the 2D baseline to the qualified 3D commands. Prove contextual inspection, reviewable proposals, user intervention and revision conflicts through both surfaces.
 4. Add CAD, BIM and CNC capabilities as phase workflows demonstrate demand. Issue revision-bound drawings and quantities. Pilot a phase-specific handoff in independent consuming software before expanding exchange or fabrication coverage.
-5. Extend desktop or hosted packaging after the local document, drawing and handoff tests pass.
+5. Qualify the [thin desktop shell](../PLAN.md#follow-on-architecture-milestones) around the existing browser UI. Use the desktop results to scope native UI work. Hosted packaging follows local document, drawing and handoff tests.
 
 ## 7. Dependencies and licences
 
@@ -384,7 +384,9 @@ newer Rust B-rep kernels (study only, through the qualification harness),
 copyleft constraint solvers (we read the published algorithms, not their
 code), and any DWG library.
 
-**Rules for adding a dependency:**
+**Rules for adding dependencies or bundled assets:**
+
+- Record provenance and the alternative using existing code. Review and record licence and redistribution terms before adoption, including for fonts and native libraries. Preserve required notices.
 - It replaces code we would otherwise have to maintain.
 - It passes `deny.toml`.
 - It has more than one active maintainer or is small enough to fork.

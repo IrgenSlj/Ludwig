@@ -4,9 +4,10 @@ Ludwig starts with exact 2D drafting in the session it shares with Pad. Pad can 
 
 ## What the repository supports
 
-The command tables have 87 rows across shared, Ludwig and Pad. A row is a language and lifecycle definition. Whether the current host can run it, whether it has a typed batch handler, and whether an actor may use that handler are separate facts. The drafting host has seven batch handlers, including Mirror and Scale. The Preview 0 modeling enum has eight variants for the fixture application. Use the existing catalogue and dispatcher to report capability. Add a public schema with an operation only when there is a callable handler, documented preconditions and an integration test.
-
-(The counts are a snapshot. The registry and running host are the sources of truth.)
+A command row defines its language and lifecycle. The running host reports which rows it runs and which have typed
+batch handlers. The host checks whether a given actor may use the handler. Use the existing catalogue and dispatcher
+to report capabilities. Add an operation to a public schema only when there is a callable handler, documented
+preconditions and an integration test.
 
 ## Geometry and document boundaries
 
@@ -64,45 +65,21 @@ A drawing gesture first picks a mark and resolves it to an authored operation. M
 
 ## The native loop
 
-The first slice uses the drafting rows' existing dry call and commit (BACKLOG U11). It has four tools: discover
-callable rows with an example each, inspect bounded drawing data, propose with checks, and commit by proposal ID
-and base revision. A scripted adapter replays five synthetic tasks offline. A second adapter then streams from a
-local model server over the Rust standard library. Reuse the provider stream, pure loop and tests from the project
-owner's other Rust agent project. Qualified 3D commands join the same four tools.
+Ludwig’s document port uses the drafting catalogue and existing sketchbook writer. The offline Line fixture in
+`fixtures/agent/` passes in the native conformance test. The next step is to carry that same task and refusal
+cases through June’s scripted host. June owns the conversation, run budget and specialist execution. Ludwig owns
+scope, preview evidence and the approved write. Manual commands and deterministic automation use the same writer
+when the AI module is disabled. [Implementation order](../PLAN.md#next-implementation-session)
 
-The drafting and sketchbook crates own the drawing contracts and their tests. The loop discovers commands,
-references and checks from the document port. The geometry kernel supplies pure constructions and measurements.
-
-- **Rows:** a row with a call is a tool. Each ships with one example argument object, and a test proposes every example on a fixture book.
-- **References:** the reference kinds are a table the reader matches on and the capabilities answer prints.
-- **Checks:** tagged kinds (`length` first, the untagged form still read as it); new kinds arrive with the steps that can measure them.
-- **Proposals:** one document port (revision, inspect, propose, commit) with an adapter per kernel and one conformance test for both. `ludwig-agent` holds the port and the pad adapter; `ludwig-llm` holds the model stream.
-- **Refusals:** proposal lifecycle codes cover `stale`, `superseded`, `nothing_proposed`,
-  `check_failed`, `row_not_callable`, `empty_proposal`, `proposal_ids_exhausted`, and `refused_by_book`.
-  The agent port exposes them beside the human-facing message. Command argument and geometry-specific
-  codes follow as their typed validation lands.
-- **Reads:** the reader lives in the sketchbook, not the CLI; sheet rows carry units and scale, item rows bounds and length.
-- **Canvas:** the pad draws a kept proposal as an overlay, the same for a typed one and an agent's.
-- **Tasks:** scripted tasks in `fixtures/agent/` replay with no model in the kernel's tests; each new callable row adds one.
-
-The 2D scaffold exposes revision, rows with tested call examples, propose and commit. The CLI and loopback
-capabilities also expose reference tags from the drafting decoder. The adapter tests verify a checked dry call,
-stale revision rejection and a blocked failed check. The next drawing slices add
-a shared bounded reader and tagged checks. The scripted loop will replay the
-same commands, check final book state and exercise stale and superseded proposals before the loopback model trial.
-
-After basic 3D is qualified, extend the native host with one Rust worker and the existing document writer. A
-bounded message channel can join the UI, worker and writer. Reuse the scripted adapter to qualify the 3D document
-port. A cloud adapter needs an owner decision on the provider and TLS. Measure the native build, transitive
-licences and cancellation behavior before adopting an SDK. Keep credentials at the native host boundary and
-provider code outside the drawing Wasm. Introduce a Rust MCP adapter over the same contracts once there is a local
-external-client use case. Pin the protocol revision and test the same authorization and proposal rules over
-both transports.
+- **Discovery:** callable rows offer tested request examples. CLI and loopback discovery draw reference tags from the drafting decoder.
+- **Inspection:** saved and live reads share `sketchbook::inspect`. Live lists contain at most 64 rows. Reports over 16 KiB are refused. Inspection returns session, revision and active sheet. Item measurement reports placed line and path bounds and length in the active sheet’s units. The anchor supplies the source frame and scale.
+- **Proposals:** the native adapter checks the inspected scope before running the dry call and checks it again before commit. The host approves a specific proposal ID. The refusal code travels with the message. The conformance suite covers `stale`, `sheet_changed`, `superseded` and `check_failed`. Tagged checks and geometry-specific refusals can grow with the fixtures.
+- **Providers and transports:** the initial integration uses the owner’s local Rust agent project. Add provider I/O at the native host boundary and qualify the 3D document port once the first operation meets its contract. Keep approval with the host for both native and stdio MCP. [Transport milestones](../PLAN.md#follow-on-architecture-milestones)
 
 1. Capture intent, the document revision, a scoped selection, active sheet or view, working frame and unit context. Attach user annotations with explicit item/view references. The canvas can show referenced objects, open questions and a distinct before/after overlay for each proposal.
 2. Offer a small starter set for discovering commands, selecting and inspecting, measuring, proposing and verifying. Advertise the host's supported subset of operations and select detailed schemas on demand. Prefer typed requests such as Move with item IDs and endpoint/intersection references. Resolve coordinates in Rust. Accept explicit typed coordinates where they express the intent.
 3. Return bounded query pages carrying revision, sort order, cursor and truncation. Send selected exact evidence, compact summaries by scope and, optionally, a cropped vector view or image alongside inspectable references. Plan with a short series of typed operations and declared checks. Candidate execution runs against a pinned revision in a scratch state. It returns created, changed and removed IDs, geometry or metadata diff, failed preconditions, measurements with precision and a visual overlay when available.
-4. Approval names one proposal and its document revision. A single writer validates and applies that exact batch or refuses it. An intervening human edit produces a conflict and fresh inspection. Use scoped grants and a deliberate undo boundary before allowing repeated low-risk work without a per-edit prompt. Gate export, issuance and external write separately. Persist a commit receipt with the actor, command versions, evidence, approval and resulting revision so a retry can recover the outcome without a duplicate edit.
+4. Approval names one proposal and the inspected document scope. A single writer validates and applies that exact batch or refuses it. An intervening human edit produces a conflict and fresh inspection. Use scoped grants and a deliberate undo boundary before allowing repeated low-risk work without a per-edit prompt. Gate export, issuance and external write separately. Persist a commit receipt with the actor, command versions, evidence, approval and resulting revision so a retry can recover the outcome without a duplicate edit.
 5. The worker stops at accepted checks, a decision needing a person, cancellation, or its configured limit. Set caps on time, tool rounds, returned bytes and candidate size. Model output, external files and notes are inputs to validate. The application owns the authoritative state, including active goals, accepted decisions and unresolved references. Provider context trimming or continuation may help latency. Save public requests, results and concise handoff summaries for evaluation and recovery.
 
 For a request such as “keep that route open and move these objects outside it,” capture the user's selection and the referenced view first. Ask the engine for a bounded spatial query and a clearance check tied to that revision. Return identities, relationships, placement and bounds by default, then exact measurements or relevant faces on demand. A highlighted plan or cropped section helps the user and model agree on what was meant. Once the engine knows the targets, discover the required edit schema and propose it with before/after evidence. Clarify through the canvas when two items fit the same words. Test against a nearby lookalike and a concurrent human change. The final state, clarification count, latency and query sizes are measurable against the same request with fixed tools and with discovery. Test whether a referenced view helps by comparing the structured query path with and without it. [Function calling and deferred tools](https://developers.openai.com/api/docs/guides/function-calling) · [MCP tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)

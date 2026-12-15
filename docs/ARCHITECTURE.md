@@ -259,18 +259,17 @@ UI thread ──link──► engine thread (Session, single writer) ──► w
      └──── revision events ◄───┴──────── results tagged with revision ◄┘
 ```
 
-- The UI thread never calls the kernel. It drains events each frame and is
-  woken by the engine.
-- The engine thread owns `Session` and its own kernel. `propose` runs there;
-  long work (large booleans, hidden-line projection, export) becomes a
-  cancellable job.
-- **Each worker owns its own kernel instance.** A kernel session is not
-  `Send`, and its shapes stay on the thread that made them. Jobs therefore
-  carry intent (`Arc<Definition>` and the revision), never `ShapeKey`s.
-- Channels are `std::sync::mpsc`, with one inbox enum per receiving thread.
-  There is no global message bus; inside a thread, calls are direct.
-- The web build has no kernel in the browser. It holds the replica and talks
-  to an engine over WebSocket, until a Rust kernel can run there (MASTERPLAN P1).
+- The native UI drains events. One synchronous writer owns document state, revision and history. Producers
+  submit work through bounded inboxes. A full command inbox rejects new work before creating a document change.
+  Derived display jobs can coalesce by request slot.
+- Workers receive immutable intent and input identifiers. Every result names its source document revision and
+  the relevant job inputs, such as a view generation. The host drops results superseded by either and rechecks
+  the base at the writer before installing document changes. Publish export files only for accepted results.
+- Each worker owns its kernel session. Shape handles stay in their originating session. Use direct Rust calls
+  within the writer and add async I/O at the native provider or transport boundary when needed.
+- Evaluate a restartable OCCT process with crash, hang and retry tests before promising hard cancellation or crash
+  recovery. The existing public preview runs its test kernel in Wasm and the shared 2D writer runs in the page.
+  [Runtime milestone](../PLAN.md#follow-on-architecture-milestones)
 
 ## Workspace rules
 

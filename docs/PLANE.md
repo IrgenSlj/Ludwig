@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 4.4 (tangent–tangent–tangent experiments). The saved-book reader is runnable through
+**Now:** step 4.4b (headless three-tangent solver). The saved-book reader is runnable through
 `ludwig draft` ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 The 2D hit suite covers tolerant internal circle contact in both operand orders,
 including no hit and two crossings on either side of the contact band.
@@ -313,8 +313,20 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   exact circle. On macOS drafting measured 208,233 B gzip (+4,749 B). Pages measured 209,210 B gzip
   with hover p99 0.123 ms. The drafting-only transfer ceiling is 206 KiB. Pages measured shared Pad at
   164,874 B gzip with input p99 0.332 ms.
-- [ ] **4.4 Tangent–tangent–tangent** over lines and circles, with the picks choosing among the answers. It starts
-  as an experiment on fixed cases, checked against the closed form and the oracle.
+- [x] **4.4a Three-tangent fixture.** [The case table](../fixtures/plane/tangent_three.json) covers all four
+  line/circle combinations, a narrow strip, no solution, a family and a large translation. Native and WASI
+  verify centre, radius, contact and perpendicularity residuals. OCCT 7.9.3 matched 22 candidates across the
+  eight cases. It returned only two of the eight branches for the three equal circles translated to
+  `(8,500,000, −7,000,000)` mm. The six remaining branches satisfy the independent equations and translate from
+  the local case. The repeated-line strip has a continuous family and no isolated solution in the capture.
+  Reproduction and derivations are in `lab/research/kernel-2d/tangent-three/`.
+- [ ] **4.4b Headless three-tangent solver.** Translate to a local origin. For each branch use signed line distance
+  equations and subtract squared circle distance equations to obtain linear constraints on centre and radius.
+  Solve the remaining quadratic on one-dimensional branches. Classify rank-deficient cases and check the
+  original unsquared distances and contacts on all supports. Use the case table to verify isolated solutions, families, permutations and translation before
+  qualifying the host.
+- [ ] **4.4c Drafting picks.** Check finite spans, rank by picks, resolve ambiguity and measure transfer headroom
+  before exposing the new Circle mode.
 - [ ] **4.5 Arcs as drawn are arcs as hit.**
   - Arcs are drawn close enough that a pick on the exact curve meets what is shown at every zoom the pad allows.
   - The pick and the eraser use the exact curves (`curve::nearest` within the aperture).

@@ -45,6 +45,9 @@ concern, exposes a narrow public API and depends only in the directions below.
 - `ops` depends on nothing. The sketchbook binds its rows, and Ludwig's
   surfaces (keys, panels, MCP, the agent) will bind them too (W2–W5): a
   surface names a command by id and never redefines one.
+- Saved-book and live 2D hosts share `sketchbook::inspect` for paging and measurement. The native agent adapter
+  pins inspections and proposals to a document connection, revision and sheet. No agent or model-stream crate is
+  in the Pad or drafting Wasm dependency graph.
 - `sketchbook-web` depends on `sketchbook`, and on `drafting` only in the
   second module's build. `apps/pad/` loads one module, paints the sheets and owns the browser's live Screen source (see
   `docs/SKETCHBOOK.md`).

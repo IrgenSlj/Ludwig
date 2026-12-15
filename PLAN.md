@@ -3,42 +3,49 @@
 Modes, module map, flows and build order: [docs/MASTERPLAN.md](docs/MASTERPLAN.md). The engineering spec, which the milestones below consume: [docs/spec/README.md](docs/spec/README.md). Every owner request for the pad, the design and the base, with its stage and state: [docs/BACKLOG.md](docs/BACKLOG.md).
 
 **Status (2026-12-15).** Ludwig 2D and Pad share commands, data and tests. Line, Polyline, Move, Copy, Rotate,
-Mirror, Scale, Circle and Arc work by hand and through typed proposals. CLI and loopback inspection read saved books.
-Browser autosave follows committed edits and protects unreadable or newer browser copies.
-The [Screen layer](docs/SKETCHBOOK.md#screen-layer) shows a user-selected live view beneath the browser Pad's sheets.
-Pad's [instrument edges and controls](docs/SKETCHBOOK.md#drawing-against-instruments) have width-aware alignment,
-repositionable move and rotate controls, and custom shaper and protractor sizes.
-The [stroke stabilization range](docs/SKETCHBOOK.md#stroke-stabilization) keeps original samples and offers
-raw, medium-specific and adjustable assisted ink.
-Pad's view pass adds the wider touch band, paper-only opacity, the rounded-square keys, direct zoom/pan, and
-raster Plot view. Selected keys use one inner outline, and Zoom to selection uses a framed object icon.
-Touch taps release the hover face. Paper hit tests use the painted cut or torn edge. Visible ink
-keeps its stored opacity through translucent overlays. The size wheel shows the full nominal
-stroke width at the top stop.
-Live sharing has its own button and a floating stop control.
-The [next document work](docs/SKETCHBOOK.md#layers-references-and-recent-projects) covers routing a stroke across
-visible sheets, placed images and PDF pages, freezing Screen into an attachment, and recent projects.
+Mirror, Scale, Circle and Arc work by hand and through typed proposals. Drafting includes tangent polyline
+continuation, fixed-radius circles tangent to two picked edges and saved analytic carriers. The
+[Pad workflow](docs/SKETCHBOOK.md) covers autosave recovery, tracing and live Screen sharing, physical instruments,
+freehand stabilization, navigation and raster Plot. The [session audit](docs/BACKLOG.md#session-follow-through-2026-12-15) and
+[layer work](docs/SKETCHBOOK.md#layers-references-and-recent-projects) track the outstanding Pad requests.
 
-Circle and arc constructions, pointer tools and saved carriers are verified. Polyline tangent continuation
-and fixed-radius circles tangent to two picked edges work through both the pointer and typed proposals.
+The shared 2D workflow precedes Ludwig’s basic 3D. The full native harness and MCP complete the base package after
+basic 3D. CAD, BIM and CNC enter through phase-specific workflows. Standalone Pad release follows Ludwig 2D.
 
-The [small native 2D harness](docs/AGENT-MODEL.md#the-native-loop) starts during shared 2D. The scaffold has model
-stream types and a document port over the Pad session's callable rows, checked dry proposals and commit by
-proposal ID and base revision. Bounded live inspection, stream decoding and a runnable loop are future slices.
-Basic 3D follows shared 2D. The full native harness and MCP complete the base package after basic 3D. CAD, BIM
-and CNC enter through phase-specific workflows. Standalone Pad release follows Ludwig 2D.
+## Checkpoint after the engineering review
 
-**Next session**
+The reviewed baseline was `2a7b204`. [Evidence and residual risks](docs/ENGINEERING-REVIEW.md) remain with the review.
 
-- **2D kernel and drafting.** Start [step 4.4](docs/PLANE.md#m4-circle-and-arc) with fixed
-  tangent–tangent–tangent cases and the oracle. Measure transfer headroom and verify the published build ID
-  when the next tool reaches the browser.
-- **2D harness.** [U11](docs/AGENT-MODEL.md#the-native-loop) exposes tested callable examples in the document port,
-  CLI and loopback endpoint. The two read hosts also list reference kinds, and proposal lifecycle refusals have
-  stable codes. Next are stream decoding and a bounded reader shared with the saved-book CLI. Qualify the loop
-  on scripted drafting tasks before running it against a local model. Keep the provider and loop outside the drawing Wasm.
-- **Pad.** Qualify a three-paper straight line before freehand routing, including undo and reopen. The
-  [engineering backlog](docs/BACKLOG.md#u-model-drawing-and-agent) tracks durability, references and drawing work.
+| Change | Accepted evidence |
+| --- | --- |
+| Scoped 2D document port (`3f92e99`) | The saved CLI, loopback and live agent share one reader. The offline Line fixture inspected the active sheet, proposed a checked 50 mm path, received host approval, committed, verified the reopened geometry and undid once. A hand edit, same-revision sheet switch, supersession, and a failed check each refused without an unintended write. |
+| [M4.4 case table](docs/PLANE.md#m4-circle-and-arc) (`8a81f7b`) | Eight headless cases checked on native and WASI against closed forms and an OCCT 7.9.3 capture. At a large translation OCCT returned two of eight valid branches. The fixture keeps all eight analytic branches. |
+| OCCT startup (`52d5305`) | The old bridge aborted in a fresh parallel test process. With one-time messenger initialization, 40 fresh processes opened 480 sessions and round-tripped STEP after checking sections. |
+| Preview 0 history (`99d1d7a`) | The persisted allocator retains its high-water mark across undo, redo, branch and reopen. Tests verify all 200 undo steps with 200 and 201 forward edits. Failed and exhausted allocations preserve the committed state. |
+
+Local gates passed with 555 native tests and 468 WASI tests, one timing benchmark ignored in each run, plus
+workspace Clippy, formatting and `cargo deny`. Pad, drafting and Preview 0 passed their Wasm behavior and size gates.
+The OCCT CLI emitted valid JSON and passed 139/139 frame checks. Run the focused fixture commands in
+[DEVELOPMENT.md](DEVELOPMENT.md#focused-replays) when resuming these slices.
+
+## Next implementation session
+
+1. **Run the checked Line through June’s native scripted host.** Use Ludwig’s scoped document port and the existing catalogue. Carry inspection, proposal evidence, approval of the exact proposal ID and scope, and commit receipt through the real loop. Verify the final book and revision after undo. Replay the same-revision switch, hand edit, supersession and failed checks across that boundary. Then extend the offline fixtures to a snapped polyline, tangent circle, transform and refusal/recovery. Run a provider only after those fixtures pass. [Agent contract](docs/AGENT-MODEL.md#the-native-loop)
+2. **Continue [M4.4](docs/PLANE.md#m4-circle-and-arc) independently.** Use local coordinates and the analytic interval/residual checks specified there. Prove carriers headlessly against the case table and exercise permutations. Keep finite-span picks and browser exposure behind the geometry and transfer gates. Advance exact arc picking in M4.5 if numerical cases hold up the solver.
+3. **Complete one Pad routing slice.** Preview and commit one line split across three painted paper footprints. Check hidden and locked sheets, the fallback sheet, one undo and reopen. Then qualify freehand continuity. [Layer, import and recent-project backlog](docs/SKETCHBOOK.md#layers-references-and-recent-projects)
+4. **Before durable 3D references**, qualify grid occurrence identity when columns or pitches change and separate mesh content invalidation from measurements. The allocator and history fixes are prerequisites. [3D reference backlog](docs/BACKLOG.md#u-model-drawing-and-agent)
+
+## Follow-on architecture milestones
+
+These milestones run in the established product order. Early tests can inform later decisions.
+
+| Milestone | Decision and acceptance |
+| --- | --- |
+| Rust runtime | Retain one synchronous writer per document behind bounded queues. Run heavy geometry and export work off the UI thread. Tag output with document revision and job inputs and publish only current results. Add async I/O at the host boundary when a provider or transport needs it. Compare in-process and restartable OCCT workers with crash, hang, restart and stale-output tests before offering hard cancellation or crash recovery. [Runtime contract](docs/ARCHITECTURE.md#threads-and-jobs) |
+| Desktop shell | Package the existing browser UI in a thin shell. Test offline installation and startup, physical pen and touch, graphics, save/reopen, and print/export scale on macOS, Windows and one Linux LTS. Use the results to decide whether specific native viewport work or a broader UI rewrite is justified. |
+| Own kernel | Qualify K2 on polygonal extrusions, cuts and sections before the K3 arched-frame workload. Keep OCCT for workflows awaiting Rust qualification. Gate each capability on valid topology, correct measurements, stable lineage, typed refusals, rollback and native/WASI conformance. Measure compressed Wasm growth, native binary size and peak edit memory before assigning budgets. [Kernel stages](docs/KERNEL.md#operations-and-queries-by-stage) |
+| Native agent and MCP | Prove the scripted native workflow first. Expose the same inspection, proposal and host approval path over local stdio MCP. Route edits to the existing writer. Compare identical fixtures, model configurations and grants. Score final-state accuracy, unintended writes, tool rounds, tokens, engine and transport latency, and model time separately. [Agent evaluation](docs/AGENT-MODEL.md#delivery-and-evidence) |
+| Dependencies and distribution | Prefer existing code, the Rust standard library and focused first-party implementations. Use published specifications, analytic fixtures and permitted black-box tests. Record provenance and follow the lab’s clean-room separation when reference source was studied. For each new dependency or bundled asset, including native libraries and fonts, review licences and redistribution terms before adoption, record the decision and preserve required notices. [Distribution policy](docs/MASTERPLAN.md#7-dependencies-and-licences) |
 
 ## Where each part stands
 
@@ -106,7 +113,7 @@ It prints a loopback URL with a session token. Open it in a browser with WebGL2.
 
 ## 2. Establish the document and commands
 
-Implement the minimum document for the fixture, typed modeling commands, expected-revision checks, preview, undo/redo and versioned save/reopen. Verify that changing a shared definition updates every instance, a failed edit preserves prior state, and a reopened document reproduces geometry and units. Build the document and scene model, the operator/tool dispatch path and the job scheduler alongside it, so UI, MCP and the AI client all submit the same commands through one validated dispatcher; the shell, scene-graph, operator and job specifications are documents 10, 11, 12 and 14.
+Implement the minimum document for the fixture, typed modeling commands, expected-revision checks, preview, undo/redo and versioned save/reopen. Verify that changing a shared definition updates every instance, a failed edit preserves prior state, and a reopened document reproduces geometry and units. UI, MCP and the AI client submit the same commands through one validated dispatcher. See [the document and job contracts](docs/ARCHITECTURE.md), [scene graph](docs/spec/11-scene-graph-and-objects.md) and [operators](docs/spec/12-operator-tool-and-input.md).
 
 ## 3. Qualify the native harness and MCP
 
@@ -114,7 +121,7 @@ During shared 2D, prove the small native harness against saved drafting tasks th
 
 Measure p95 frame time, snap latency and edit latency separately on the fixture and a larger instanced scene. Target a 16.7 ms frame budget for interactive orbit on the documented reference laptop. Establish edit and memory budgets from the first measurements.
 
-Expose the same operator and command surface to the AI client: a generated tool schema, bounded inspection and exact measurement, typed plans validated before execution, and propose/approve/commit with provenance. The AI seam must not gain any edit the UI lacks. See documents 12, 13 and 15.
+Expose the implemented operators and commands to the AI client through a generated tool schema, bounded inspection and exact measurement, typed plans validated before execution, and propose/approve/commit with provenance. See [operators](docs/spec/12-operator-tool-and-input.md) and [AI and agent integration](docs/spec/15-ai-and-agent-integration.md).
 
 ## 4. Ship the offline desktop workflow
 

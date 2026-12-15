@@ -68,3 +68,19 @@ tools/pad.sh && tools/web.sh && node tools/site.mjs && python3 -m http.server -d
 
 Machine-specific results, vendor comparisons and drafts go in the ignored
 `lab/research/` directory, e.g. `lab/research/modeling-kernel/<candidate>/<date>/`.
+
+## Focused replays
+
+```sh
+cargo test --locked -p ludwig-agent --test pad
+cargo test --locked -p ludwig-cli --test draft
+cargo test --locked -p ludwig-plane --test tangent_three
+cargo test --locked --target wasm32-wasip1 -p ludwig-plane --test tangent_three
+cargo test --locked -p ludwig-preview --test session_history
+cargo test --locked -p ludwig-geometry-occt --features native --test parallel_open
+cargo run --locked --no-default-features --features occt -p ludwig-cli -- qualify --backend occt
+```
+
+The last two commands require the pinned OCCT 7.9.3 installation for matching qualification results. Run the
+parallel-opening test as a fresh process for each startup sample. The three-tangent tests read the committed
+analytic and oracle fixture, so those tests also run on hosts without OCCT.
