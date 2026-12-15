@@ -54,6 +54,7 @@ fn a_change_after_the_proposal_makes_its_commit_stale() {
     let second = pad.propose(&line(1000.0, 1000.0)).unwrap();
     pad.commit(second.base, &second.id).unwrap();
     let refused = pad.commit(first.base, &first.id).unwrap_err();
+    assert_eq!(refused.code, "stale");
     assert!(refused.message.contains("stale"), "{refused:?}");
     assert_eq!(items(&pad), 1);
 }
@@ -65,6 +66,7 @@ fn a_failed_check_blocks_the_commit() {
     assert!(!p.ok);
     assert_eq!(p.record["checks"][0]["is"], 3000.0);
     let refused = pad.commit(p.base, &p.id).unwrap_err();
+    assert_eq!(refused.code, "check_failed");
     assert!(refused.message.contains("check failed"), "{refused:?}");
     assert_eq!(pad.revision(), p.base);
 }
@@ -76,5 +78,20 @@ fn each_refusal_names_its_kind() {
     assert_eq!(code(&mut pad, json!({"args": {}})), "bad_request");
     assert_eq!(code(&mut pad, json!({"id": "wall"})), "unknown_row");
     assert_eq!(code(&mut pad, json!({"id": "line", "args": {"refs": [[0, 0]]}})), "refused");
-    assert_eq!(pad.commit(pad.revision(), "none").unwrap_err().code, "invalid");
+    assert_eq!(code(&mut pad, json!({"id": "pencil"})), "row_not_callable");
+    assert_eq!(pad.commit(pad.revision(), "none").unwrap_err().code, "nothing_proposed");
+}
+
+#[test]
+fn a_superseded_proposal_leaves_the_new_proposal_usable() {
+    let mut pad = pad();
+    let first = pad.propose(&line(3000.0, 3000.0)).unwrap();
+    let replacement = pad.propose(&line(2000.0, 2000.0)).unwrap();
+    assert_eq!(first.base, replacement.base);
+    let refused = pad.commit(first.base, &first.id).unwrap_err();
+    assert_eq!(refused.code, "superseded");
+    assert_eq!(pad.revision(), first.base);
+    assert_eq!(items(&pad), 0);
+    assert_eq!(pad.commit(replacement.base, &replacement.id).unwrap(), first.base + 1);
+    assert_eq!(items(&pad), 1);
 }

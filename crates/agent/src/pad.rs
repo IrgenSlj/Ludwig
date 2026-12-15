@@ -42,6 +42,7 @@ fn refusal(e: PadError) -> Refusal {
         PadError::Format(_) => "bad_request",
         PadError::Edit(_) => "refused_by_book",
         PadError::Invalid(_) => "invalid",
+        PadError::Proposal(why) => why.code(),
         PadError::Call(_) => "refused",
     };
     Refusal { code, message: e.to_string() }

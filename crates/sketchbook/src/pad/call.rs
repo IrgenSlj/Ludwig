@@ -16,6 +16,44 @@ use crate::model::{Body, ItemId, Place};
 use crate::tool::Cx;
 use ludwig_math::tol::RESOLUTION;
 
+/// A refusal raised by the proposal lifecycle, with a stable code for machine callers.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProposalRefusal {
+    NotCallable,
+    Empty,
+    Exhausted,
+    Stale,
+    Missing,
+    Superseded,
+    CheckFailed,
+    BookRefused,
+}
+
+impl ProposalRefusal {
+    pub const fn code(self) -> &'static str {
+        self.detail().0
+    }
+
+    const fn detail(self) -> (&'static str, &'static str) {
+        match self {
+            Self::NotCallable => ("row_not_callable", "the row takes no call"),
+            Self::Empty => ("empty_proposal", "the call makes nothing"),
+            Self::Exhausted => ("proposal_ids_exhausted", "proposal ids exhausted"),
+            Self::Stale => ("stale", "stale: the book has changed since the proposal"),
+            Self::Missing => ("nothing_proposed", "nothing proposed"),
+            Self::Superseded => ("superseded", "proposal superseded or belongs to another session"),
+            Self::CheckFailed => ("check_failed", "required measurement check failed"),
+            Self::BookRefused => ("refused_by_book", "refused by the book"),
+        }
+    }
+}
+
+impl std::fmt::Display for ProposalRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.detail().1)
+    }
+}
+
 /// What one of the items a call makes should measure.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Check {
@@ -96,7 +134,7 @@ impl Pad {
     pub fn call(&mut self, id: &str, args: &Value, checks: Vec<Check>) -> Result<&Proposal, PadError> {
         self.proposal = None;
         let entry = self.catalogue.find(id).ok_or_else(|| PadError::UnknownTool(id.to_owned()))?;
-        let call = entry.call().ok_or(PadError::Invalid("the row takes no call"))?;
+        let call = entry.call().ok_or(PadError::Proposal(ProposalRefusal::NotCallable))?;
         let mut cx = Cx {
             book: &self.book,
             cache: &mut self.cache,
@@ -110,7 +148,7 @@ impl Pad {
         };
         let edits = (call.run)(args, &mut cx).map_err(PadError::Call)?;
         if edits.is_empty() {
-            return Err(PadError::Invalid("the call makes nothing"));
+            return Err(PadError::Proposal(ProposalRefusal::Empty));
         }
         // The same commit the proposal's will be, on a copy.
         let mut copy = self.book.clone();
@@ -123,7 +161,7 @@ impl Pad {
         let verdicts =
             checks.into_iter().map(|check| Verdict { is: made.get(check.item).copied().flatten(), check }).collect();
         self.proposal_sequence =
-            self.proposal_sequence.checked_add(1).ok_or(PadError::Invalid("proposal ids exhausted"))?;
+            self.proposal_sequence.checked_add(1).ok_or(PadError::Proposal(ProposalRefusal::Exhausted))?;
         let id = format!("{:x}-{:x}-{}", self.session_seed, self.epoch_ms.to_bits(), self.proposal_sequence);
         let mut changed = Vec::new();
         for edit in &edits {
@@ -143,18 +181,18 @@ impl Pad {
     /// Commits the identified proposal if it is current and all requested checks passed.
     pub fn commit_proposal(&mut self, base: u64, id: &str) -> Result<Effects, PadError> {
         if base != self.revision {
-            return Err(PadError::Invalid("stale: the book has changed since the proposal"));
+            return Err(PadError::Proposal(ProposalRefusal::Stale));
         }
-        let p = self.proposal().ok_or(PadError::Invalid("nothing proposed"))?;
+        let p = self.proposal().ok_or(PadError::Proposal(ProposalRefusal::Missing))?;
         if p.id != id {
-            return Err(PadError::Invalid("proposal superseded or belongs to another session"));
+            return Err(PadError::Proposal(ProposalRefusal::Superseded));
         }
         if !p.ok() {
-            return Err(PadError::Invalid("required measurement check failed"));
+            return Err(PadError::Proposal(ProposalRefusal::CheckFailed));
         }
         let p = self.proposal.take().expect("checked above");
         if !self.commit(p.edits) {
-            return Err(PadError::Invalid("refused by the book"));
+            return Err(PadError::Proposal(ProposalRefusal::BookRefused));
         }
         Ok(self.finish_call())
     }

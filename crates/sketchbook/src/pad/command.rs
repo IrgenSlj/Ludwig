@@ -3,7 +3,7 @@
 //! A command is data (`{"do": "pick", "tool": "eraser"}`), so the UI, keyboard shortcuts, tests and an agent all
 //! drive the pad the same way. Its wire form is read by [`super::envelope`].
 
-use super::{Effects, Pad, Prefs, Restyle};
+use super::{Effects, Pad, Prefs, ProposalRefusal, Restyle};
 use crate::Point2;
 use crate::edit::{self, Edit};
 use crate::hatch::Pattern;
@@ -172,6 +172,7 @@ pub enum PadError {
     Format(String),
     Edit(String),
     Invalid(&'static str),
+    Proposal(ProposalRefusal),
     /// A row's call made nothing, and why.
     Call(String),
 }
@@ -184,6 +185,7 @@ impl std::fmt::Display for PadError {
             PadError::Format(e) => write!(f, "not a sketchbook: {e}"),
             PadError::Edit(e) => write!(f, "refused: {e}"),
             PadError::Invalid(why) => f.write_str(why),
+            PadError::Proposal(why) => std::fmt::Display::fmt(why, f),
             PadError::Call(why) => write!(f, "the call makes nothing: {why}"),
         }
     }

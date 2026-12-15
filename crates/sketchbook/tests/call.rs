@@ -12,7 +12,7 @@ use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::edit::Edit;
 use ludwig_sketchbook::json::{self, Fields, Value};
 use ludwig_sketchbook::model::{self, Body};
-use ludwig_sketchbook::pad::{Check, Config, PadError};
+use ludwig_sketchbook::pad::{Check, Config, PadError, ProposalRefusal};
 use ludwig_sketchbook::tool::catalogue::{Call, Catalogue, Control, Entry, Group, Kind, Plug};
 use ludwig_sketchbook::tool::{Cx, Freehand, Tool};
 use ludwig_sketchbook::wire::{Bridge, REFUSED};
@@ -91,10 +91,7 @@ fn a_dry_call_proposes_and_the_commit_makes_exactly_that() {
     let sheet = r.pad.book().sheet(r.pad.active_sheet()).unwrap();
     let kept = sheet.item(accepted.made().next().unwrap().0).expect("the proposed id");
     assert_eq!(&kept.body, accepted.made().next().unwrap().1, "the proposed body, bit for bit");
-    assert_eq!(
-        r.pad.commit_proposal(p.base, &p.id),
-        Err(PadError::Invalid("stale: the book has changed since the proposal"))
-    );
+    assert_eq!(r.pad.commit_proposal(p.base, &p.id), Err(PadError::Proposal(ProposalRefusal::Stale)));
     assert_eq!(r.pad.proposal(), None);
 }
 
@@ -131,8 +128,9 @@ fn a_call_that_makes_nothing_is_refused_by_name() {
     let mut r = rig();
     let err = |r: &mut Rig, id: &str, a: &str| r.pad.call(id, &args(a), Vec::new()).map(|_| ()).unwrap_err();
     assert_eq!(err(&mut r, "circle", THREE_FOUR), PadError::UnknownTool("circle".into()));
-    assert_eq!(err(&mut r, "pencil", THREE_FOUR), PadError::Invalid("the row takes no call"));
-    assert_eq!(err(&mut r, "polyline", THREE_FOUR), PadError::Invalid("the row takes no call"));
+    let not_callable = PadError::Proposal(ProposalRefusal::NotCallable);
+    assert_eq!(err(&mut r, "pencil", THREE_FOUR), not_callable);
+    assert_eq!(err(&mut r, "polyline", THREE_FOUR), not_callable);
     assert_eq!(err(&mut r, "line", r#"{"from": [1, 1], "to": [1, 1]}"#), PadError::Call("no length".into()));
     assert_eq!(r.pad.proposal(), None);
 

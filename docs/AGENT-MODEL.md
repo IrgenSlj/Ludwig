@@ -77,14 +77,17 @@ references and checks from the document port. The geometry kernel supplies pure 
 - **References:** the reference kinds are a table the reader matches on and the capabilities answer prints.
 - **Checks:** tagged kinds (`length` first, the untagged form still read as it); new kinds arrive with the steps that can measure them.
 - **Proposals:** one document port (revision, inspect, propose, commit) with an adapter per kernel and one conformance test for both. `ludwig-agent` holds the port and the pad adapter; `ludwig-llm` holds the model stream.
-- **Refusals:** a stable code per case (stale, superseded, failed check, unknown row, bad arguments with their path, refused geometry) beside the message.
+- **Refusals:** proposal lifecycle codes cover `stale`, `superseded`, `nothing_proposed`,
+  `check_failed`, `row_not_callable`, `empty_proposal`, `proposal_ids_exhausted`, and `refused_by_book`.
+  The agent port exposes them beside the human-facing message. Command argument and geometry-specific
+  codes follow as their typed validation lands.
 - **Reads:** the reader lives in the sketchbook, not the CLI; sheet rows carry units and scale, item rows bounds and length.
 - **Canvas:** the pad draws a kept proposal as an overlay, the same for a typed one and an agent's.
 - **Tasks:** scripted tasks in `fixtures/agent/` replay with no model in the kernel's tests; each new callable row adds one.
 
 The 2D scaffold exposes revision, rows with tested call examples, propose and commit. The CLI and loopback
 capabilities also expose reference tags from the drafting decoder. The adapter tests verify a checked dry call,
-stale revision rejection and a blocked failed check. The next drawing slices add distinct refusal codes,
+stale revision rejection and a blocked failed check. The next drawing slices add
 a shared bounded reader and tagged checks. The scripted loop will replay the
 same commands, check final book state and exercise stale and superseded proposals before the loopback model trial.
 

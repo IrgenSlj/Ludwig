@@ -34,9 +34,9 @@ and CNC enter through phase-specific workflows. Standalone Pad release follows L
   tangent–tangent–tangent cases and the oracle. Measure transfer headroom and verify the published build ID
   when the next tool reaches the browser.
 - **2D harness.** [U11](docs/AGENT-MODEL.md#the-native-loop) exposes tested callable examples in the document port,
-  CLI and loopback endpoint. The two read hosts also list reference kinds. Add distinct refusal codes and share
-  bounded inspection with the saved-book CLI. Qualify the loop on scripted drafting tasks before running it
-  against a local model. Keep the provider and loop outside the drawing Wasm.
+  CLI and loopback endpoint. The two read hosts also list reference kinds, and proposal lifecycle refusals have
+  stable codes. Next are stream decoding and a bounded reader shared with the saved-book CLI. Qualify the loop
+  on scripted drafting tasks before running it against a local model. Keep the provider and loop outside the drawing Wasm.
 - **Pad.** Qualify a three-paper straight line before freehand routing, including undo and reopen. The
   [engineering backlog](docs/BACKLOG.md#u-model-drawing-and-agent) tracks durability, references and drawing work.
 
