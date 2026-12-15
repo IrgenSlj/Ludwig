@@ -171,8 +171,9 @@ impl Arc {
         Ok(arc)
     }
 
-    /// The arc with its radius and sweep worked out from its points, unchecked.
-    fn through(center: Point2, start: Point2, end: Point2, ccw: bool) -> Arc {
+    /// The arc with its radius and sweep worked out from its points, unchecked: for pieces between points already
+    /// known to lie on the circle within tolerance.
+    pub(crate) fn through(center: Point2, start: Point2, end: Point2, ccw: bool) -> Arc {
         let radius = start.distance(center);
         Arc { center, start, end, ccw, radius, sweep: arc_sweep(start, end, center, ccw) }
     }

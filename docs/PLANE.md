@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** M8.2a, once the MCP adapter (PLAN N2) is in. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** M8.2b, the order around each vertex, then 8.2c, the faces. The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -399,11 +399,13 @@ distance from the first side.
   of the triangle must meet at one vertex and make six equal faces. The arched frame must make a face
   with one hole and a separate bounded face for the opening.
 - [ ] **8.2 Build the headless graph** in `plane::graph`, exact arc edges throughout.
-  - [ ] 8.2a Canonical input and splits. Order the curves by kind, then by their coordinates' bits (−0.0 folded
+  - [x] 8.2a Canonical input and splits. Order the curves by kind, then by their coordinates' bits (−0.0 folded
     to 0.0), and each curve's direction (a segment from its smaller end, an arc counter-clockwise), so nothing
     after depends on the input's order. Split every curve at its `hit` crossings, touches and overlap ends; an
-    overlap becomes one edge that names all its sources. An edge whose two ends merge is dropped, except a
-    circle's own halves.
+    overlap becomes one edge that names all its sources. An edge whose two ends merge is dropped; a curve whose
+    cuts all merge into one vertex (a whole circle, or a circle touched once) is cut at its middle as well. Built
+    with the clustering of 8.2b: `arrange`, `Graph` (vertices, edges), `Edge` (exact piece, ends, sources), a
+    cell grid one tolerance wide for the points.
   - [ ] 8.2b Vertices and their order. A point joins the first cluster whose representative lies within `tol`,
     never by chaining; a point within `tol` of two representatives is a refusal naming both. A stored end wins
     over a computed hit as representative. Around a vertex, outgoing half-edges sort by tangent, then by signed

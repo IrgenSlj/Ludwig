@@ -14,6 +14,7 @@
 //! - [`tangent`]: fixed-radius tangent circles and their contacts.
 //! - [`place`]: moves, turns, uniform scales and mirrors of points, curves and paths; exact at quarter turns and on
 //!   the axes.
+//! - [`graph`]: the arrangement: curves cut at every meeting into vertices and exact edges.
 //!
 //! Points are K0's `Point2`, decisions take the caller's K0 `Tol`, and transcendentals come from `ludwig_math::num`,
 //! so the same input gives the same bits on every target, wasm included. Each 2D command becomes a pure function
@@ -25,6 +26,7 @@ pub mod build;
 pub mod corner;
 pub mod curve;
 pub mod cut;
+pub mod graph;
 pub mod guide;
 pub mod hit;
 pub mod path;
