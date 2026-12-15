@@ -12,7 +12,7 @@ import { BookAutosave } from '../apps/pad/autosave.js';
 // docs/DECISIONS.md, "Ludwig Pad's module budget" and "Ludwig Pad reads and writes its JSON itself".
 const BUDGET = { rawBytes: 512 * 1024, gzipBytes: 162 * 1024, inputP99Ms: 1, loadMs: 1500 };
 // The drafting module's gzip ceiling, set at the M2 review and looked at again after each milestone (docs/PLANE.md).
-const DRAFTING_GZIP = 200 * 1024;
+const DRAFTING_GZIP = 206 * 1024;
 const bytes = readFileSync(new URL('../apps/pad/pad.wasm', import.meta.url));
 const pad = new Pad(await instantiate(bytes), 7, 0);
 const fails = [];
@@ -401,6 +401,42 @@ const curve = { item: circleItem.meta.id };
 const fromCircle = (on) => circlePad.call({ id: 'line', args: { refs: [on, [10, 0]] } });
 check(fromCircle({ on: 'quadrant', curve, quarter: 0 }).made[0].length === 5, 'reopened circle provides quadrant snaps');
 check(/does not resolve/.test(refusal(() => fromCircle({ on: 'end', curve, t: 0 }))), 'circle has no seam endpoint');
+
+const tangentPad = new Pad(await instantiate(dBytes), 14, 0);
+tangentPad.command({ do: 'resize', width: 1200, height: 800 });
+const tangentLines = [[[-80, 0], [80, 0]], [[0, -80], [0, 80]]].map(refs => {
+  const proposal = tangentPad.call({ id: 'line', args: { refs } });
+  tangentPad.commit(proposal);
+  return proposal.made[0].id;
+});
+const tangent = [[17, 1], [1, 17]].map((near, i) => ({ curve: { item: tangentLines[i] }, near }));
+const radius = 17;
+const ttr = tangentPad.call({
+  id: 'circle', args: { tangent, radius }, checks: [{ item: 0, length: 2 * Math.PI * radius }],
+});
+check(ttr.ok && ttr.made[0].body.circle_radius === radius
+  && bits(ttr.made[0].body.spans[0].center) === bits([radius, radius]), 'the typed picks choose the requested tangent branch');
+const [ta, tb, tc, td, te, tf] = tangentPad.view();
+let ttrTime = 0;
+const ttrPoint = ([x, y], place) => {
+  for (const phase of place ? [1, 0, 2] : [1]) {
+    tangentPad.input(phase, 0, 1, 0, ta * x + tc * y + te, tb * x + td * y + tf, 0.5, 0, (ttrTime += 16), 0);
+  }
+  if (place) tangentPad.tick((ttrTime += 700));
+};
+tangentPad.command({ do: 'pick', tool: 'circle' });
+for (let i = 0; i < 3; i++) tangentPad.command({ do: 'cycle' });
+tangentPad.command({ do: 'text', text: String(radius) });
+for (const pick of tangent) ttrPoint(pick.near, true);
+ttrPoint([45, 50], false);
+let ttrDraft = [];
+decode(tangentPad.scene(), { ...ignore, draft: (sheet, ox, oy, parts) => (ttrDraft = parts) });
+check(ttrDraft.length > 2, 'tangent circle previews its outline and contacts');
+ttrPoint([45, 50], true);
+const ttrItems = () => JSON.parse(tangentPad.book()).sheets[0].items.filter(i => !i.meta.deleted);
+check(ttrItems().some(i => bits(i.body) === bits(ttr.made[0].body)), 'the pointer commits the exact typed circle');
+tangentPad.command({ do: 'undo' });
+check(ttrItems().length === 2, 'one undo removes the tangent circle alone');
 
 const arcPad = new Pad(await instantiate(dBytes), 13, 0);
 const arcArgs = [

@@ -4,7 +4,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 `lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
 when its commit is pushed.
 
-**Now:** step 4.3b (tangent–tangent–radius in the drafting host). The saved-book reader is runnable through
+**Now:** step 4.4 (tangent–tangent–tangent experiments). The saved-book reader is runnable through
 `ludwig draft` ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 The 2D hit suite covers tolerant internal circle contact in both operand orders,
 including no hit and two crossings on either side of the contact band.
@@ -302,10 +302,16 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   centres and contacts within 1e-6 mm, including a large translation. OCCT reported zero isolated answers for
   the parallel family. Ludwig gives that case an explicit refusal. The solver also accepts a bounded arc whose
   circular carrier extends outside model space. The caller still checks each contact against the arc's sweep.
-- [ ] **4.3b Tangent–tangent–radius in the drafting host.** Use the pick's side and contact location to choose
-  among the kernel results. Apply finite-span checks to picked edges, keep the result analytic, and test the
-  same branch through preview, numeric radius input, typed proposal, undo and reopen. Measure drafting Wasm
-  headroom before enabling the tool on the test site.
+- [x] **4.3b Tangent–tangent–radius in the drafting host.** Cycle Circle to **Two tangents and radius**.
+  Pick two finite edges on the desired sides near the contacts. The cursor's distance to the first carrier
+  sets the radius, or enter a radius in sheet units. Tap to place. The call accepts
+  `{"tangent":[{"curve":{"item":"a","span":0},"near":[x,y]},{"curve":{"item":"b"},"near":[x,y]}],"radius":r}`.
+  The same construction rejects contacts beyond picked spans, checks orientation at each contact and
+  refuses a tie within tolerance. The result is one analytic circle. Native and WASI tests cover four side
+  pairs, arc-endpoint contact, rejected extensions, and equality of the numeric pointer and typed paths
+  through undo and reopen. The browser check drives preview with its contact marks and commits the same
+  exact circle. On macOS drafting measured 208,233 B gzip (+4,749 B), with hover p99 0.13 ms.
+  The drafting-only transfer ceiling is 206 KiB for this measured slice, including observed runner variation.
 - [ ] **4.4 Tangent–tangent–tangent** over lines and circles, with the picks choosing among the answers. It starts
   as an experiment on fixed cases, checked against the closed form and the oracle.
 - [ ] **4.5 Arcs as drawn are arcs as hit.**

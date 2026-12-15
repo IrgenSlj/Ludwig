@@ -17,6 +17,7 @@ enum Mode {
     Center,
     Diameter,
     ThreePoints,
+    TangentRadius,
 }
 
 impl Mode {
@@ -25,6 +26,7 @@ impl Mode {
             Self::Center => 0,
             Self::Diameter => 1,
             Self::ThreePoints => 2,
+            Self::TangentRadius => 3,
         }
     }
 
@@ -32,7 +34,8 @@ impl Mode {
         match self {
             Self::Center => Self::Diameter,
             Self::Diameter => Self::ThreePoints,
-            Self::ThreePoints => Self::Center,
+            Self::ThreePoints => Self::TangentRadius,
+            Self::TangentRadius => Self::Center,
         }
     }
 
@@ -52,7 +55,8 @@ fn circle_path(circle: Circle) -> Result<Path, Refusal> {
 }
 
 /// Propose one circle. Arguments are `{"center": ref, "radius": number}`,
-/// `{"diameter": [ref, ref]}` or `{"through": [ref, ref, ref]}`.
+/// `{"diameter": [ref, ref]}`, `{"through": [ref, ref, ref]}` or
+/// `{"tangent": [pick, pick], "radius": number}`.
 pub fn call(args: &Value, cx: &mut Cx) -> Result<Vec<ludwig_sketchbook::edit::Edit>, String> {
     let path = read(args, cx).map_err(|e| e.to_string())?;
     Ok(vec![add(cx, cx.style.pen, cx.units_per_px, path)])
@@ -64,6 +68,9 @@ fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
     let curves = crate::call::curves(cx);
     let resolve = |r: &Ref| curves.resolve(r, TOL).ok_or_else(|| Error::new("reference does not resolve"));
     let path = match keys.as_slice() {
+        [_, _] if args.get("tangent").is_some() && args.get("radius").is_some() => {
+            return crate::tangent_circle::read(fields, &curves);
+        }
         [(key, _)] if key == "diameter" || key == "through" => {
             let refs: Vec<Ref> = fields.req(key)?;
             let mode = if key == "diameter" { Mode::Diameter } else { Mode::ThreePoints };
@@ -77,7 +84,7 @@ fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
             let center = resolve(&fields.req("center")?).map_err(|e| e.in_field("center"))?;
             Circle::new(center, fields.req("radius")?, TOL).and_then(circle_path)
         }
-        _ => return Err(Error::new("choose center and radius, diameter, or through")),
+        _ => return Err(Error::new("choose center and radius, diameter, through, or tangent and radius")),
     };
     path.map_err(|why| {
         Error::new(match why {
@@ -100,6 +107,7 @@ impl Mode {
 struct CircleTool {
     mode: Mode,
     refs: Vec<Ref>,
+    tangent: crate::tangent_circle::Pointer,
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
@@ -111,8 +119,12 @@ impl Tool for CircleTool {
         let (p, pick) = match *ev {
             Event::End { p, .. } => (p.at, true),
             Event::Move { p } | Event::Hover { p } => (p.at, false),
+            Event::Cancel => return self.abort(),
             _ => return Outcome::default(),
         };
+        if matches!(self.mode, Mode::TangentRadius) {
+            return self.tangent.point(p, pick, cx);
+        }
         let (curves, hit) = target(p, cx, None, &[]);
         let (at, reference) = picked(p, &curves, hit.as_ref());
         let points = crate::refs::points(&curves, &self.refs, TOL).unwrap_or_default();
@@ -139,12 +151,16 @@ impl Tool for CircleTool {
         Outcome::draft(draft)
     }
 
-    fn act(&mut self, act: &Act, _cx: &mut Cx) -> Outcome {
-        if *act != Act::Cycle {
-            return Outcome::default();
+    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+        match act {
+            Act::Cycle => {
+                self.mode = self.mode.next();
+                self.tangent = crate::tangent_circle::Pointer::default();
+                self.abort()
+            }
+            Act::Text { text, .. } if matches!(self.mode, Mode::TangentRadius) => self.tangent.radius(text, cx),
+            _ => Outcome::default(),
         }
-        self.mode = self.mode.next();
-        self.abort()
     }
 
     fn finish(&mut self, _cx: &mut Cx) -> Outcome {
@@ -153,15 +169,16 @@ impl Tool for CircleTool {
 
     fn abort(&mut self) -> Outcome {
         self.refs.clear();
+        self.tangent.clear();
         Outcome::clear()
     }
 
     fn busy(&self) -> bool {
-        !self.refs.is_empty()
+        !self.refs.is_empty() || self.tangent.busy()
     }
 
     fn status(&self) -> Status {
-        Status { choice: Some([self.mode.index(), 3]), ..Status::default() }
+        Status { choice: Some([self.mode.index(), 4]), ..Status::default() }
     }
 
     fn latching(&self) -> bool {

@@ -19,8 +19,8 @@ Live sharing has its own button and a floating stop control.
 The [next document work](docs/SKETCHBOOK.md#layers-references-and-recent-projects) covers routing a stroke across
 visible sheets, placed images and PDF pages, freezing Screen into an attachment, and recent projects.
 
-Circle and arc constructions, pointer tools and saved carriers are verified. Polyline tangent continuation and
-the fixed-radius solver for two tangent carriers are built.
+Circle and arc constructions, pointer tools and saved carriers are verified. Polyline tangent continuation
+and fixed-radius circles tangent to two picked edges work through both the pointer and typed proposals.
 
 The [small native 2D harness](docs/AGENT-MODEL.md#the-native-loop) starts during shared 2D. The scaffold has model
 stream types and a document port over the Pad session's callable rows, checked dry proposals and commit by
@@ -30,10 +30,9 @@ and CNC enter through phase-specific workflows. Standalone Pad release follows L
 
 **Next session**
 
-- **2D kernel and drafting.** Resume [step 4.3b](docs/PLANE.md#m4-circle-and-arc). Qualify branch selection on finite spans and
-  verify the same analytic circle through pointer preview, a checked call and reopen. The Linux Pages build
-  at `5ce92a3` measured 204,619 of 204,800 B gzip for drafting and 164,874 of 165,888 B for Pad. Check
-  transfer headroom before enabling the drafting tool and verify the published build ID after pushing.
+- **2D kernel and drafting.** Start [step 4.4](docs/PLANE.md#m4-circle-and-arc) with fixed
+  tangent–tangent–tangent cases and the oracle. Measure transfer headroom and verify the published build ID
+  when the next tool reaches the browser.
 - **2D harness.** Begin [U11's command contracts](docs/AGENT-MODEL.md#the-native-loop) with callable examples and
   reference discovery. Add distinct refusal codes and share bounded inspection with the saved-book CLI.
   Qualify the loop on scripted drafting tasks before running it against a local model. Keep the provider and loop

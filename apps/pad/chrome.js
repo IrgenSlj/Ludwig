@@ -39,6 +39,19 @@ export class Chrome {
     this.el = { rail: $('#rail'), foot: $('#foot'), hint: $('#hint'), toastBox: $('#toast'), bar: $('#bar') };
     this.toolMode = $('#tool-mode');
     this.toolMode.addEventListener('click', () => send({ do: 'cycle' }));
+    this.tangentRadius = $('#tangent-radius');
+    this.tangentRadius.addEventListener('input', () => {
+      const field = this.tangentRadius;
+      const text = field.validity.badInput ? '-' : field.value === '' ? '' : String(field.valueAsNumber);
+      send({ do: 'text', text });
+    });
+    this.tangentRadius.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== 'Escape') return;
+      this.tangentRadius.blur();
+      if (event.key === 'Escape') send({ do: 'cancel' });
+      event.preventDefault();
+      event.stopPropagation();
+    });
     this.column = new Column($('#column'));
     this.tools = new Tools($('#tools'), this.column, send);
     this.values = new Values($('#values'), this.column, send);
@@ -171,6 +184,7 @@ export class Chrome {
       'Pick a centre, then a point on the circle',
       'Pick both ends of a diameter',
       'Pick three points on the circle',
+      'Pick both edges on the desired sides. Move or type the radius, then tap to place.',
     ][st.choice?.[0] ?? 0]);
     else if (s.tool === 'arc') say.push([
       'Pick the start, a point on the arc, then the end',
@@ -186,12 +200,16 @@ export class Chrome {
     if (st.choice && !hasMode) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
+    const tangent = s.tool === 'circle' && st.choice?.[0] === 3;
+    box.classList.toggle('tangent-circle', tangent);
+    this.tangentRadius.hidden = !tangent;
+    if (!tangent) this.tangentRadius.value = '';
     this.toolMode.hidden = !hasMode;
     if (s.tool === 'mirror') {
       this.toolMode.textContent = 'Keep originals';
       this.toolMode.setAttribute('aria-pressed', String(st.choice?.[0] === 1));
     } else if (s.tool === 'circle') {
-      this.toolMode.textContent = ['Centre and radius', 'Diameter', 'Three points'][st.choice?.[0] ?? 0];
+      this.toolMode.textContent = ['Centre and radius', 'Diameter', 'Three points', 'Two tangents and radius'][st.choice?.[0] ?? 0];
       this.toolMode.removeAttribute('aria-pressed');
     } else if (s.tool === 'arc') {
       this.toolMode.textContent = ['Three points', 'Centre · CCW', 'Centre · CW', 'Chord and bow'][st.choice?.[0] ?? 0];

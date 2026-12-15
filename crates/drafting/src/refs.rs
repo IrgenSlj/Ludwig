@@ -85,6 +85,10 @@ impl Curves {
         self.keys.get(i)
     }
 
+    pub(crate) fn curve(&self, key: &CurveRef) -> Option<Curve> {
+        self.keys.iter().position(|k| k == key).map(|i| self.curves[i])
+    }
+
     /// The point a reference makes on the curves as they are; `None` when a curve it names is gone or no longer
     /// has such a point.
     pub fn resolve(&self, r: &Ref, tol: Tol) -> Option<Point2> {

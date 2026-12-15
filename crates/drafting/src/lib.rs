@@ -11,6 +11,7 @@ mod circle;
 pub mod mark;
 mod operator;
 pub mod refs;
+mod tangent_circle;
 pub mod tool;
 pub mod transform;
 
