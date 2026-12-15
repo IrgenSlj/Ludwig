@@ -5,6 +5,9 @@
 //! Arguments are checked against the tool's input schema before the document sees them; a bad argument, like any
 //! refusal, is an answer for the model ([`CallError::Refused`]). The table keeps what a model should not have to
 //! copy: the connection's session, and the scope of the latest proposal, so `commit` names a proposal only.
+//!
+//! A table that asks first ([`Table::asking`]) answers a `commit` with [`CallError::Approve`]: the host shows the
+//! person the proposal's summary and calls [`Table::approved`] on their yes.
 
 mod schema;
 
@@ -15,13 +18,27 @@ use serde_json::{Map, Value, json};
 
 static TOOLS: [Tool; 4] = [ROWS, INSPECT, PROPOSE, COMMIT];
 
-/// Why a call has no answer for the model.
+/// Why a call has no answer for the model yet.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum CallError {
     /// No tool of that name is served: a protocol error for the host.
     UnknownTool,
     /// The document or the table said no: an answer the model reads.
     Refused(Refusal),
+    /// The person says yes to this proposal first: ask them, then call [`Table::approved`] on a yes, or answer the
+    /// model with a refusal.
+    Approve(Pending),
+}
+
+/// The latest proposal on a connection, as the person approving it reads it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Pending {
+    /// What `commit` names.
+    pub id: String,
+    /// What it makes, changes and removes, and its checks, in one line.
+    pub summary: String,
+    ok: bool,
+    scope: Scope,
 }
 
 impl From<Refusal> for CallError {
@@ -35,19 +52,25 @@ impl From<Refusal> for CallError {
 pub struct Table {
     references: &'static str,
     commit: bool,
+    ask: bool,
     session: Option<u64>,
-    proposed: Option<Scope>,
+    proposed: Option<Pending>,
 }
 
 impl Table {
     /// All four tools. `references` tells a model how to write a row's point references; `rows` returns it.
     pub fn new(references: &'static str) -> Self {
-        Self { references, commit: true, session: None, proposed: None }
+        Self { references, commit: true, ask: false, session: None, proposed: None }
     }
 
     /// Inspect and propose only: `commit` is not served.
     pub fn read_only(self) -> Self {
         Self { commit: false, ..self }
+    }
+
+    /// `commit` asks the person first: it answers [`CallError::Approve`] for a proposal that can commit.
+    pub fn asking(self) -> Self {
+        Self { ask: true, ..self }
     }
 
     /// The tools served, in the order a model meets them.
@@ -67,6 +90,17 @@ impl Table {
             "propose" => self.propose(doc, args)?,
             _ => self.commit(doc, args)?,
         })
+    }
+
+    /// Commits `proposal`, the latest, which the person said yes to. The document still refuses it when stale.
+    pub fn approved(&mut self, doc: &mut dyn Document, proposal: &str) -> Result<Value, Refusal> {
+        if !self.commit {
+            return Err(refuse("read_only", "this connection commits nothing"));
+        }
+        let pending = self.proposed.as_ref().ok_or_else(|| refuse("nothing_proposed", "nothing proposed to commit"))?;
+        let revision = doc.commit(&pending.scope, proposal)?;
+        self.proposed = None;
+        Ok(json!({"proposal": proposal, "revision": revision}))
     }
 
     fn rows(&self, doc: &dyn Document, args: &Value) -> Result<Value, Refusal> {
@@ -121,20 +155,29 @@ impl Table {
         })?;
         let scope = Scope { session, revision, sheet: sheet.to_owned() };
         let request = json!({"id": row, "args": call_args, "checks": checks});
+        self.proposed = None;
         let p = doc.propose(&scope, &request)?;
-        self.proposed = Some(p.scope.clone());
+        self.proposed = Some(Pending { id: p.id.clone(), summary: p.summary, ok: p.ok, scope: p.scope.clone() });
         Ok(
             json!({"proposal": p.id, "ok": p.ok, "revision": p.scope.revision, "sheet": p.scope.sheet, "record": p.record}),
         )
     }
 
-    fn commit(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
+    fn commit(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, CallError> {
         let a = Args::of(args, &["proposal"])?;
         let id = a.text("proposal")?.filter(|id| !id.is_empty()).ok_or_else(|| bad("`proposal`: required"))?;
-        let scope = self.proposed.clone().ok_or_else(|| refuse("nothing_proposed", "nothing proposed to commit"))?;
-        let revision = doc.commit(&scope, id)?;
-        self.proposed = None;
-        Ok(json!({"proposal": id, "revision": revision}))
+        let pending = self.proposed.as_ref().ok_or_else(|| refuse("nothing_proposed", "nothing proposed to commit"))?;
+        if !self.ask {
+            return Ok(self.approved(doc, id)?);
+        }
+        // Ask the person only about a proposal that can commit.
+        if pending.id != id {
+            return Err(refuse("superseded", "the approval does not identify this connection's latest proposal").into());
+        }
+        if !pending.ok {
+            return Err(refuse("check_failed", "required measurement check failed").into());
+        }
+        Err(CallError::Approve(pending.clone()))
     }
 }
 

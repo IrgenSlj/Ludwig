@@ -77,3 +77,8 @@ fn versions_are_negotiated_and_framed() {
 fn a_read_only_connection_serves_no_commit() {
     replay("read-only.txt", Approval::Never);
 }
+
+#[test]
+fn an_asking_connection_commits_on_the_persons_yes() {
+    replay("ask.txt", Approval::Ask);
+}

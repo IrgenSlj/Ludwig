@@ -1,5 +1,6 @@
 //! `ludwig draft mcp BOOK` as a client meets it: a line drawn over stdio is saved and reopens, a book changed on
-//! disk is read again before anything commits, and `--approve never` writes nothing.
+//! disk is read again before anything commits, `--approve ask` saves on the person's yes only, and
+//! `--approve never` writes nothing.
 
 use ludwig_sketchbook::model::Book;
 use serde_json::{Value, json};
@@ -18,6 +19,11 @@ struct Client {
 
 impl Client {
     fn start(book: &Path, extra: &[&str]) -> Self {
+        Self::open(book, extra, json!({}))
+    }
+
+    /// With the client's capabilities.
+    fn open(book: &Path, extra: &[&str], capabilities: Value) -> Self {
         let mut child = Command::new(env!("CARGO_BIN_EXE_ludwig"))
             .args(["draft", "mcp"])
             .arg(book)
@@ -29,19 +35,27 @@ impl Client {
             .unwrap();
         let (input, output) = (child.stdin.take().unwrap(), BufReader::new(child.stdout.take().unwrap()));
         let mut client = Self { child, input, output, next: 0 };
-        let init = client.request("initialize", json!({"protocolVersion": "2025-11-25", "capabilities": {}}));
+        let init = client.request("initialize", json!({"protocolVersion": "2025-11-25", "capabilities": capabilities}));
         assert_eq!(init["result"]["protocolVersion"], "2025-11-25");
         writeln!(client.input, r#"{{"jsonrpc":"2.0","method":"notifications/initialized"}}"#).unwrap();
         client
     }
 
-    fn request(&mut self, method: &str, params: Value) -> Value {
+    fn send(&mut self, method: &str, params: Value) {
         self.next += 1;
         let line = json!({"jsonrpc": "2.0", "id": self.next, "method": method, "params": params});
         writeln!(self.input, "{line}").unwrap();
-        let mut answer = String::new();
-        self.output.read_line(&mut answer).unwrap();
-        let answer: Value = serde_json::from_str(&answer).unwrap();
+    }
+
+    fn read(&mut self) -> Value {
+        let mut line = String::new();
+        self.output.read_line(&mut line).unwrap();
+        serde_json::from_str(&line).unwrap()
+    }
+
+    fn request(&mut self, method: &str, params: Value) -> Value {
+        self.send(method, params);
+        let answer = self.read();
         assert_eq!(answer["id"], self.next);
         answer
     }
@@ -49,12 +63,23 @@ impl Client {
     /// A tool's structured answer, or its refusal's code.
     fn call(&mut self, name: &str, arguments: Value) -> Result<Value, String> {
         let answer = self.request("tools/call", json!({"name": name, "arguments": arguments}));
-        let result = &answer["result"];
-        if result["isError"] == true {
-            let refusal: Value = serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
-            return Err(refusal["code"].as_str().unwrap().to_owned());
-        }
-        Ok(result["structuredContent"].clone())
+        outcome(&answer)
+    }
+
+    /// The question a `commit` asks the person first.
+    fn commit_asking(&mut self, proposal: &Value) -> Value {
+        self.send("tools/call", json!({"name": "commit", "arguments": {"proposal": proposal}}));
+        let ask = self.read();
+        assert_eq!(ask["method"], "elicitation/create", "{ask}");
+        ask
+    }
+
+    /// The person's answer to `ask`, then the commit's own answer.
+    fn answer(&mut self, ask: &Value, result: Value) -> Result<Value, String> {
+        writeln!(self.input, "{}", json!({"jsonrpc": "2.0", "id": ask["id"], "result": result})).unwrap();
+        let answer = self.read();
+        assert_eq!(answer["id"], self.next);
+        outcome(&answer)
     }
 
     fn propose_line(&mut self, revision: &Value) -> Result<Value, String> {
@@ -73,6 +98,16 @@ impl Client {
         assert_eq!(rest, "", "stdout carries answers only");
         assert!(self.child.wait().unwrap().success());
     }
+}
+
+/// A tool's structured answer, or its refusal's code.
+fn outcome(answer: &Value) -> Result<Value, String> {
+    let result = &answer["result"];
+    if result["isError"] == true {
+        let refusal: Value = serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        return Err(refusal["code"].as_str().unwrap().to_owned());
+    }
+    Ok(result["structuredContent"].clone())
 }
 
 fn book(test: &str, text: &str) -> PathBuf {
@@ -132,6 +167,32 @@ fn a_book_changed_on_disk_is_read_again_before_anything_commits() {
     client.call("commit", json!({"proposal": proposed["proposal"]})).unwrap();
     let saved = Book::from_json(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!((saved.project.as_str(), lines_on(&path)), ("q", 1));
+    client.close();
+}
+
+#[test]
+fn approve_ask_saves_on_the_persons_yes_only() {
+    let path = book("ask", EMPTY);
+    let mut client = Client::open(&path, &["--approve", "ask"], json!({"elicitation": {"form": {}}}));
+    let read = client.call("inspect", json!({"what": "items"})).unwrap();
+    let proposed = client.propose_line(&read["revision"]).unwrap();
+    let ask = client.commit_asking(&proposed["proposal"]);
+    assert!(ask["params"]["message"].as_str().unwrap().contains("makes 1 item (length 50)"), "{ask}");
+    assert_eq!(client.answer(&ask, json!({"action": "decline"})), Err("declined".into()));
+    assert_eq!(lines_on(&path), 0);
+
+    let ask = client.commit_asking(&proposed["proposal"]);
+    client.answer(&ask, json!({"action": "accept", "content": {"commit": true}})).unwrap();
+    assert_eq!(lines_on(&path), 1);
+
+    // The book changes on disk while the person reads the question: their yes is refused, the file kept.
+    let read = client.call("inspect", json!({"what": "items"})).unwrap();
+    let proposed = client.propose_line(&read["revision"]).unwrap();
+    let ask = client.commit_asking(&proposed["proposal"]);
+    std::fs::write(&path, EMPTY).unwrap();
+    let yes = json!({"action": "accept", "content": {"commit": true}});
+    assert_eq!(client.answer(&ask, yes), Err("file_changed".into()));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), EMPTY);
     client.close();
 }
 

@@ -17,8 +17,10 @@ pub enum Message {
         method: String,
         params: Map<String, Value>,
     },
+    /// Its params when they are an object, else none: a notification is never answered, not even with an error.
     Notification {
         method: String,
+        params: Map<String, Value>,
     },
     /// The client's answer to a request of ours, by its id.
     Response {
@@ -46,6 +48,16 @@ impl Fault {
     }
 }
 
+/// A request line of ours.
+pub fn request(id: &Value, method: &str, params: Value) -> String {
+    json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}).to_string()
+}
+
+/// A notification line of ours.
+pub fn notification(method: &str, params: Value) -> String {
+    json!({"jsonrpc": "2.0", "method": method, "params": params}).to_string()
+}
+
 /// A result line for request `id`.
 pub fn result(id: &Value, result: Value) -> String {
     json!({"jsonrpc": "2.0", "id": id, "result": result}).to_string()
@@ -66,7 +78,10 @@ pub fn read(line: &str) -> Result<Message, Fault> {
         return Err(fault("`jsonrpc` must be \"2.0\""));
     }
     match (msg.get("method"), msg.get("id")) {
-        (Some(Value::String(method)), None) => Ok(Message::Notification { method: method.clone() }),
+        (Some(Value::String(method)), None) => {
+            let params = msg.get("params").and_then(Value::as_object).cloned().unwrap_or_default();
+            Ok(Message::Notification { method: method.clone(), params })
+        }
         (Some(Value::String(method)), Some(_)) => {
             let id = id.ok_or_else(|| fault("a request's `id` is a string or a number"))?.clone();
             let params = match msg.get("params") {

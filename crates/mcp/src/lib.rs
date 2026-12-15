@@ -6,9 +6,13 @@
 //! It answers `initialize` in the client's version when it knows it ([`VERSIONS`]) and in the latest otherwise,
 //! then `ping`, `tools/list` and `tools/call`. Notifications are never answered. A refusal is a tool result with
 //! `isError`, for the model to read; a malformed message, an unknown method or an unknown tool is a JSON-RPC error.
+//!
+//! With [`Approval::Ask`] a `commit` is answered later: the line returned asks the person (`elicitation/create`),
+//! and the client's response to it is the line that answers the call.
 
 #![forbid(unsafe_code)]
 
+mod ask;
 mod rpc;
 mod stdio;
 
@@ -16,6 +20,7 @@ pub use stdio::serve;
 
 pub use rpc::{INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND, NOT_INITIALIZED, PARSE_ERROR};
 
+use ask::Asking;
 use ludwig_agent::port::{Document, Refusal};
 use ludwig_agent::tools::{CallError, Table, Tool};
 use rpc::{Fault, Message};
@@ -32,6 +37,9 @@ pub const MAX_LINE: usize = 4 << 20;
 pub enum Approval {
     /// A proposal commits when all its checks passed; the person's yes is the client's own prompt.
     Checked,
+    /// The person says yes to each commit in a form the client shows them; a client that declared no forms is
+    /// refused the commit.
+    Ask,
     /// No commit is served: inspect and propose only.
     Never,
 }
@@ -41,14 +49,29 @@ pub struct Server {
     table: Table,
     approval: Approval,
     version: Option<&'static str>,
+    /// The client shows the person a form (`elicitation`, form mode).
+    forms: bool,
+    asking: Option<Asking>,
+    asked: u64,
+}
+
+/// What a request is answered with.
+enum Reply {
+    Answer(Value),
+    /// A line of ours that comes first: the call is answered when the person has.
+    Ask(String),
 }
 
 impl Server {
     /// `references` is how a model writes a point reference (see `Table::new`).
     pub fn new(references: &'static str, approval: Approval) -> Self {
         let table = Table::new(references);
-        let table = if approval == Approval::Never { table.read_only() } else { table };
-        Self { table, approval, version: None }
+        let table = match approval {
+            Approval::Checked => table,
+            Approval::Ask => table.asking(),
+            Approval::Never => table.read_only(),
+        };
+        Self { table, approval, version: None, forms: false, asking: None, asked: 0 }
     }
 
     /// The version agreed at `initialize`.
@@ -56,8 +79,8 @@ impl Server {
         self.version
     }
 
-    /// Answers one line from the client: the line to send back, or none for a notification, a response or a
-    /// blank line.
+    /// Answers one line from the client: the line to send back, or none for a blank line, a notification, or a
+    /// response that answers nothing waiting.
     pub fn handle(&mut self, doc: &mut dyn Document, line: &str) -> Option<String> {
         let line = line.trim_end_matches(['\n', '\r']);
         if line.trim().is_empty() {
@@ -68,12 +91,34 @@ impl Server {
         }
         match rpc::read(line) {
             Err(fault) => Some(fault.line()),
-            Ok(Message::Notification { .. } | Message::Response { .. }) => None,
+            Ok(Message::Notification { method, params }) => self.notified(&method, &params),
+            Ok(Message::Response { id, result }) => self.resume(doc, &id, result),
             Ok(Message::Request { id, method, params }) => Some(match self.request(doc, &id, &method, &params) {
-                Ok(result) => rpc::result(&id, result),
+                Ok(Reply::Answer(result)) => rpc::result(&id, result),
+                Ok(Reply::Ask(line)) => line,
                 Err(fault) => fault.line(),
             }),
         }
+    }
+
+    /// A cancelled call that waits on the person withdraws the question from them.
+    fn notified(&mut self, method: &str, params: &Map<String, Value>) -> Option<String> {
+        if method != "notifications/cancelled" {
+            return None;
+        }
+        let asking = self.asking.take_if(|a| params.get("requestId") == Some(&a.call))?;
+        Some(rpc::notification("notifications/cancelled", json!({"requestId": asking.ask, "reason": "call cancelled"})))
+    }
+
+    /// The person's answer completes the call that waits on it.
+    fn resume(&mut self, doc: &mut dyn Document, id: &Value, result: Result<Value, Value>) -> Option<String> {
+        let asking = self.asking.take_if(|a| a.ask == *id)?;
+        let version = self.version?;
+        let answer = match ask::answer(result).and_then(|()| self.table.approved(doc, &asking.proposal)) {
+            Ok(answer) => answered(answer, version),
+            Err(refusal) => refused(&refusal),
+        };
+        Some(rpc::result(&asking.call, answer))
     }
 
     fn request(
@@ -82,8 +127,8 @@ impl Server {
         id: &Value,
         method: &str,
         params: &Map<String, Value>,
-    ) -> Result<Value, Fault> {
-        match (method, self.version) {
+    ) -> Result<Reply, Fault> {
+        let answer = match (method, self.version) {
             ("ping", _) => Ok(json!({})),
             ("initialize", None) => self.initialize(id, params),
             ("initialize", Some(_)) => Err(Fault::new(id, INVALID_REQUEST, "already initialized")),
@@ -91,9 +136,10 @@ impl Server {
             ("tools/list", Some(version)) => {
                 Ok(json!({"tools": self.table.tools().iter().map(|t| listed(t, version)).collect::<Vec<_>>()}))
             }
-            ("tools/call", Some(version)) => self.call(doc, id, params, version),
+            ("tools/call", Some(version)) => return self.call(doc, id, params, version),
             _ => Err(Fault::new(id, METHOD_NOT_FOUND, format!("method not found: {method}"))),
-        }
+        };
+        answer.map(Reply::Answer)
     }
 
     fn initialize(&mut self, id: &Value, params: &Map<String, Value>) -> Result<Value, Fault> {
@@ -103,6 +149,7 @@ impl Server {
             .ok_or_else(|| Fault::new(id, INVALID_PARAMS, "`protocolVersion` must be a string"))?;
         let version = VERSIONS.into_iter().find(|v| *v == asked).unwrap_or(VERSIONS[0]);
         self.version = Some(version);
+        self.forms = ask::forms(version, params.get("capabilities"));
         let mut server = json!({"name": "ludwig", "version": env!("CARGO_PKG_VERSION")});
         if modern(version) {
             server["title"] = json!("Ludwig");
@@ -120,8 +167,8 @@ impl Server {
         doc: &mut dyn Document,
         id: &Value,
         params: &Map<String, Value>,
-        version: &str,
-    ) -> Result<Value, Fault> {
+        version: &'static str,
+    ) -> Result<Reply, Fault> {
         let name = params
             .get("name")
             .and_then(Value::as_str)
@@ -131,11 +178,28 @@ impl Server {
             Some(args @ Value::Object(_)) => args,
             Some(_) => return Err(Fault::new(id, INVALID_PARAMS, "`arguments` must be an object")),
         };
-        match self.table.call(doc, name, args) {
-            Ok(answer) => Ok(answered(answer, version)),
-            Err(CallError::Refused(refusal)) => Ok(refused(&refusal)),
-            Err(CallError::UnknownTool) => Err(Fault::new(id, INVALID_PARAMS, format!("Unknown tool: {name}"))),
+        if self.asking.is_some() && matches!(name, "propose" | "commit") {
+            let pending = "the person is still answering about the last proposal: wait for that call's answer";
+            return Ok(Reply::Answer(refused(&ask::refuse("approval_pending", pending))));
         }
+        let answer = match self.table.call(doc, name, args) {
+            Ok(answer) => answered(answer, version),
+            Err(CallError::Refused(refusal)) => refused(&refusal),
+            Err(CallError::UnknownTool) => return Err(Fault::new(id, INVALID_PARAMS, format!("Unknown tool: {name}"))),
+            Err(CallError::Approve(_)) if !self.forms => refused(&ask::refuse(
+                "cannot_ask",
+                "this client shows the person no forms (elicitation), so Ludwig cannot ask for their yes; \
+                 run Ludwig with --approve checked to let the client's own prompt approve commits",
+            )),
+            Err(CallError::Approve(pending)) => {
+                self.asked += 1;
+                let ask = json!(format!("ludwig-ask-{}", self.asked));
+                let line = ask::request(&ask, &pending, version);
+                self.asking = Some(Asking { call: id.clone(), ask, proposal: pending.id });
+                return Ok(Reply::Ask(line));
+            }
+        };
+        Ok(Reply::Answer(answer))
     }
 }
 
@@ -188,6 +252,13 @@ fn instructions(approval: Approval) -> &'static str {
              point. inspect reads the drawing and gives the revision and sheet to propose on. propose runs a row \
              dry, with a check on each length you intend; commit applies the proposal you name, and only when all \
              its checks passed. When a call is refused, read its code: after stale or sheet_changed, inspect again."
+        }
+        Approval::Ask => {
+            "Ludwig draws on the book's active sheet. Call rows first: the rows you can call and how to write a \
+             point. inspect reads the drawing and gives the revision and sheet to propose on. propose runs a row \
+             dry, with a check on each length you intend; commit shows the person the proposal you name and applies \
+             it only on their yes. When a call is refused, read its code: after declined, ask the person what to \
+             change; after stale or sheet_changed, inspect again."
         }
         Approval::Never => {
             "Ludwig shows what a drawing call would do on the book's active sheet; this connection commits nothing. \

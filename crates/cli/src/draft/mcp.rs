@@ -38,7 +38,11 @@ pub fn run(args: &[String]) -> Result<(), String> {
     load(&mut pad, &known).map_err(|why| format!("{path:?}: {why}"))?;
     let mut book = FileBook { doc: PadDocument::new(&mut pad), path: PathBuf::from(path), known };
     let mut server = Server::new(ludwig_drafting::call::REFERENCES, approval);
-    let commits = if approval == Approval::Never { "never commits" } else { "commits checked proposals" };
+    let commits = match approval {
+        Approval::Checked => "commits checked proposals",
+        Approval::Ask => "commits checked proposals the person says yes to",
+        Approval::Never => "never commits",
+    };
     eprintln!("ludwig: {path} over MCP on stdio, one message a line; {commits}");
     ludwig_mcp::serve(&mut server, &mut book, io::stdin().lock(), io::stdout().lock())
         .map_err(|e| format!("draft mcp: {e}"))
@@ -47,8 +51,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
 fn approval(mode: &str) -> Result<Approval, String> {
     match mode {
         "checked" => Ok(Approval::Checked),
+        "ask" => Ok(Approval::Ask),
         "never" => Ok(Approval::Never),
-        _ => Err(format!("--approve takes checked or never, got {mode:?}")),
+        _ => Err(format!("--approve takes checked, ask or never, got {mode:?}")),
     }
 }
 

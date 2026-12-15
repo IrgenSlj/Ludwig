@@ -232,3 +232,50 @@ fn a_read_only_table_and_an_unknown_name_serve_no_tool() {
     assert_eq!(table().call(&mut doc, "draw", &json!({})), Err(CallError::UnknownTool));
     assert_eq!(doc.pad().revision(), 0);
 }
+
+#[test]
+fn an_asking_table_commits_only_what_the_person_said_yes_to() {
+    let mut pad = pad();
+    let mut doc = PadDocument::new(&mut pad);
+    let mut t = table().asking();
+    let propose = |t: &mut Table, doc: &mut PadDocument<'_>, revision: u64, length: f64| {
+        let checks = json!([{"item": 0, "length": length}]);
+        let args = json!({"revision": revision, "sheet": "sheet-1", "row": "line", "args": line(), "checks": checks});
+        call(t, doc, "propose", args)["proposal"].as_str().unwrap().to_owned()
+    };
+    call(&mut t, &mut doc, "inspect", json!({"what": "sheets"}));
+    let failed = propose(&mut t, &mut doc, 0, 49.0);
+    assert_eq!(refused(&mut t, &mut doc, "commit", json!({"proposal": failed})).0, "check_failed");
+
+    let id = propose(&mut t, &mut doc, 0, 50.0);
+    assert_eq!(refused(&mut t, &mut doc, "commit", json!({"proposal": failed})).0, "superseded");
+    let Err(CallError::Approve(pending)) = t.call(&mut doc, "commit", &json!({"proposal": id})) else { panic!() };
+    assert_eq!(
+        (pending.id.as_str(), pending.summary.as_str()),
+        (id.as_str(), "line on sheet-1: makes 1 item (length 50); 1 check passed.")
+    );
+    assert_eq!(doc.pad().revision(), 0);
+    assert_eq!(t.approved(&mut doc, &id).unwrap(), json!({"proposal": id, "revision": 1}));
+    assert_eq!(t.approved(&mut doc, &id).unwrap_err().code, "nothing_proposed");
+
+    let id = propose(&mut t, &mut doc, 1, 50.0);
+    assert!(matches!(t.call(&mut doc, "commit", &json!({"proposal": id})), Err(CallError::Approve(_))));
+    doc.pad_mut().command(Command::NewSheet { name: "Overlay".into(), kind: SheetKind::Trace }).unwrap();
+    assert_eq!(t.approved(&mut doc, &id).unwrap_err().code, "stale");
+    assert_eq!(table().read_only().approved(&mut doc, &id).unwrap_err().code, "read_only");
+}
+
+#[test]
+fn a_summary_names_what_a_proposal_does_and_each_failed_check() {
+    use ludwig_agent::port::{Document, Scope};
+    let mut pad = pad();
+    let mut doc = PadDocument::new(&mut pad);
+    let session = doc.inspect(ludwig_agent::port::Query::Sheets { offset: 0 }).unwrap().scope.session;
+    let scope = Scope { session, revision: 0, sheet: "sheet-1".into() };
+    let checks = json!([{"item": 0, "length": 50.0}, {"item": 0, "length": 49.0}, {"item": 3, "length": 1.0}]);
+    let p = doc.propose(&scope, &json!({"id": "line", "args": line(), "checks": checks})).unwrap();
+    assert_eq!(
+        p.summary,
+        "line on sheet-1: makes 1 item (length 50); 2 of 3 checks failed: item 0 is 50 long, not 49; item 3 has no length."
+    );
+}

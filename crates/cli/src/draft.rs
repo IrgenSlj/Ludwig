@@ -11,7 +11,7 @@ use serde::Deserialize;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft mcp BOOK [--approve checked|never]\n  Use - for BOOK to read stdin, except with mcp.";
+pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft mcp BOOK [--approve checked|ask|never]\n  Use - for BOOK to read stdin, except with mcp.";
 
 pub fn run(args: Vec<String>) -> Result<ExitCode, (u8, String)> {
     match args.first().map(String::as_str) {

@@ -41,6 +41,8 @@ pub struct Proposed {
     pub ok: bool,
     /// The kernel's own record of what it makes and changes, and a verdict per check.
     pub record: Value,
+    /// One line for the person who approves it: what it makes, changes and removes, and its checks.
+    pub summary: String,
 }
 
 /// Why the document said no: a stable code and a message.

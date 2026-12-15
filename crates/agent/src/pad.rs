@@ -4,7 +4,7 @@ use crate::port::{Document, Inspection, Proposed, Query, Refusal, Row, Scope};
 use ludwig_sketchbook::edit::Edit;
 use ludwig_sketchbook::inspect::{self, MeasureError};
 use ludwig_sketchbook::json::{self, ToJson};
-use ludwig_sketchbook::pad::{Pad, PadError, Request};
+use ludwig_sketchbook::pad::{Pad, PadError, Proposal, Request, Verdict};
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -101,7 +101,8 @@ impl Document for PadDocument<'_> {
         record["sheet"] = json!(scope.sheet);
         check_size(&record.to_string())?;
         self.proposed = Some((scope.clone(), p.id.clone()));
-        Ok(Proposed { id: p.id.clone(), scope: scope.clone(), ok: p.ok(), record })
+        let summary = summary(&request.id, &scope.sheet, p, &record);
+        Ok(Proposed { id: p.id.clone(), scope: scope.clone(), ok: p.ok(), record, summary })
     }
 
     fn commit(&mut self, scope: &Scope, id: &str) -> Result<u64, Refusal> {
@@ -115,6 +116,51 @@ impl Document for PadDocument<'_> {
         self.proposed = None;
         Ok(self.pad.revision())
     }
+}
+
+/// `line on sheet-1: makes 1 item (length 50); 1 check passed.`
+fn summary(row: &str, sheet: &str, p: &Proposal, record: &Value) -> String {
+    let made: Vec<_> = p.made().map(|(id, _)| id).collect();
+    let changed = p.changed.iter().filter(|c| !made.contains(&&c.id)).count();
+    let mut effects: Vec<_> = [("makes", made.len()), ("changes", changed), ("removes", p.removed().count())]
+        .into_iter()
+        .filter(|&(_, n)| n > 0)
+        .map(|(verb, n)| format!("{verb} {}", count(n, "item")))
+        .collect();
+    let lengths: Vec<_> =
+        record["made"].as_array().into_iter().flatten().filter_map(|m| m["length"].as_f64()).collect();
+    if let (Some(makes), false) = (effects.first_mut().filter(|_| !made.is_empty()), lengths.is_empty()) {
+        let shown: Vec<_> = lengths.iter().take(6).map(|&l| short(l)).collect();
+        let more = if lengths.len() > 6 { ", …" } else { "" };
+        let noun = if lengths.len() == 1 { "length" } else { "lengths" };
+        makes.push_str(&format!(" ({noun} {}{more})", shown.join(", ")));
+    }
+    if effects.is_empty() {
+        effects.push("changes nothing".into());
+    }
+    let failed: Vec<_> = p.verdicts.iter().filter(|v| !v.ok()).map(failure).collect();
+    let checks = match (p.verdicts.len(), failed.len()) {
+        (0, _) => "no checks".to_owned(),
+        (n, 0) => format!("{} passed", count(n, "check")),
+        (n, f) => format!("{f} of {} failed: {}", count(n, "check"), failed.join("; ")),
+    };
+    format!("{row} on {sheet}: {}; {checks}.", effects.join(", "))
+}
+
+fn failure(v: &Verdict) -> String {
+    match v.is {
+        Some(is) => format!("item {} is {is} long, not {}", v.check.item, v.check.length),
+        None => format!("item {} has no length", v.check.item),
+    }
+}
+
+/// To a thousandth of a sheet unit, the way a person reads a length.
+fn short(length: f64) -> String {
+    format!("{}", (length * 1000.0).round() / 1000.0)
+}
+
+fn count(n: usize, noun: &str) -> String {
+    if n == 1 { format!("1 {noun}") } else { format!("{n} {noun}s") }
 }
 
 fn check_size(text: &str) -> Result<(), Refusal> {

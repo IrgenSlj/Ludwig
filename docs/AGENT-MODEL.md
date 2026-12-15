@@ -57,7 +57,7 @@ file reader and catalogue in a build with no 3D backend.
 
 `ludwig draft serve BOOK [--port PORT]` opens the same book as a snapshot and prints a loopback URL and session token. Send the fragment value as `X-Ludwig-Session` with the loopback host printed in that URL. `GET /api/draft/capabilities` lists the drafting catalogue's batch operations. `POST /api/draft/inspect` accepts `{"kind":"sheets"}`, `{"kind":"items","sheet":"p1","offset":0}` or `{"kind":"item","sheet":"p1","id":"item-id"}` and returns the CLI's read results. The server loads the book once. This slice exposes inspection and discovery. Live writes belong to a future document session with explicit revision and proposal checks.
 
-`ludwig draft mcp BOOK [--approve checked|never]` draws on the book over stdio MCP and saves each commit (see
+`ludwig draft mcp BOOK [--approve checked|ask|never]` draws on the book over stdio MCP and saves each commit (see
 [Hosts](#hosts)). A client's server entry runs that command; the book must exist, and `-` is refused, since
 standard input carries the protocol.
 
@@ -86,14 +86,18 @@ then N3 (drafted for the owner). Manual commands and scripts use the same writer
   only, logs go to stderr. The client owns the model, the conversation and the budget. Approval:
   - `checked`, the default: a proposal commits only when all its checks passed; the person's yes is the client's
     own prompt before each call, as for any MCP server;
-  - `ask`: the server asks the person through the client (elicitation) with the proposal's summary and commits on
-    accept only; a client that cannot ask gets a refusal;
+  - `ask`: a checked proposal's `commit` is answered after the person: the server sends the client a form
+    (`elicitation/create`, form mode) with the proposal's one-line summary (what it makes, changes and removes,
+    the made lengths, its checks) and one `commit` box, and commits on accept with the box ticked only. Decline
+    or an unticked box answers `declined`, a closed form `not_answered`, a client error or a client that declared
+    no forms `cannot_ask`. While the person answers, `propose` and `commit` are refused `approval_pending` and
+    reads go on; a cancelled call withdraws its form. The file is read again before the commit, as below;
   - `never`: inspect and propose only.
 
   The host saves the book after each commit (a temporary file, then a rename). Before each proposal and commit
   it compares the file with what it last read or wrote: when another writer changed it, the host reads it
   again, which moves the revision on, and refuses with `file_changed`. A commit that cannot be saved is undone
-  (`save_failed`), so the book in memory and on disk never differ. `ask` comes with N2.4.
+  (`save_failed`), so the book in memory and on disk never differ.
 - **A direct model loop** (N3, draft): the app's own agent panel runs the loop in process over the same table: a
   model stream with no I/O (`ludwig-llm`), the transport and keys at the host. A model client at that boundary is
   either our own HTTP code or a new dependency, decided when the panel is built.
