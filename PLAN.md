@@ -2,7 +2,7 @@
 
 Modes, module map, flows and build order: [docs/MASTERPLAN.md](docs/MASTERPLAN.md). The engineering spec, which the milestones below consume: [docs/spec/README.md](docs/spec/README.md). Every owner request for the pad, the design and the base, with its stage and state: [docs/BACKLOG.md](docs/BACKLOG.md).
 
-**Status (2026-12-14).** Ludwig 2D and Pad share commands, data and tests. Line, Polyline, Move, Copy, Rotate,
+**Status (2026-12-15).** Ludwig 2D and Pad share commands, data and tests. Line, Polyline, Move, Copy, Rotate,
 Mirror, Scale, Circle and Arc work by hand and through typed proposals. CLI and loopback inspection read saved books.
 Browser autosave follows committed edits and protects unreadable or newer browser copies.
 The [Screen layer](docs/SKETCHBOOK.md#screen-layer) shows a user-selected live view beneath the browser Pad's sheets.
@@ -19,14 +19,27 @@ Live sharing has its own button and a floating stop control.
 The [next document work](docs/SKETCHBOOK.md#layers-references-and-recent-projects) covers routing a stroke across
 visible sheets, placed images and PDF pages, freezing Screen into an attachment, and recent projects.
 
-Circle and arc constructions, pointer tools and saved carriers are verified.
-Polyline tangent continuation and the fixed-radius solver for two tangent carriers are built. Next is
-drafting host integration in [the 2D sequence](docs/PLANE.md), with a check on Wasm headroom. In Pad, qualify a three-paper straight line before freehand routing.
-Check the Linux Pages size report and the published build ID after pushing.
-See the [engineering backlog](docs/BACKLOG.md#u-model-drawing-and-agent) for
-durability, reference, and drawing work. The [model, drawing and agent plan](docs/AGENT-MODEL.md) keeps shared
-2D first, basic 3D second, and the native harness and MCP third. CAD, BIM and CNC enter through phase-specific
-workflows. Standalone Pad release follows Ludwig 2D.
+Circle and arc constructions, pointer tools and saved carriers are verified. Polyline tangent continuation and
+the fixed-radius solver for two tangent carriers are built.
+
+The [small native 2D harness](docs/AGENT-MODEL.md#the-native-loop) starts during shared 2D. The scaffold has model
+stream types and a document port over the Pad session's callable rows, checked dry proposals and commit by
+proposal ID and base revision. Bounded live inspection, stream decoding and a runnable loop are future slices.
+Basic 3D follows shared 2D. The full native harness and MCP complete the base package after basic 3D. CAD, BIM
+and CNC enter through phase-specific workflows. Standalone Pad release follows Ludwig 2D.
+
+**Next session**
+
+- **2D kernel and drafting.** Resume [step 4.3b](docs/PLANE.md#m4-circle-and-arc). Qualify branch selection on finite spans and
+  verify the same analytic circle through pointer preview, a checked call and reopen. The Linux Pages build
+  at `5ce92a3` measured 204,619 of 204,800 B gzip for drafting and 164,874 of 165,888 B for Pad. Check
+  transfer headroom before enabling the drafting tool and verify the published build ID after pushing.
+- **2D harness.** Begin [U11's command contracts](docs/AGENT-MODEL.md#the-native-loop) with callable examples and
+  reference discovery. Add distinct refusal codes and share bounded inspection with the saved-book CLI.
+  Qualify the loop on scripted drafting tasks before running it against a local model. Keep the provider and loop
+  outside the drawing Wasm.
+- **Pad.** Qualify a three-paper straight line before freehand routing, including undo and reopen. The
+  [engineering backlog](docs/BACKLOG.md#u-model-drawing-and-agent) tracks durability, references and drawing work.
 
 ## Where each part stands
 
@@ -96,9 +109,9 @@ It prints a loopback URL with a session token. Open it in a browser with WebGL2.
 
 Implement the minimum document for the fixture, typed modeling commands, expected-revision checks, preview, undo/redo and versioned save/reopen. Verify that changing a shared definition updates every instance, a failed edit preserves prior state, and a reopened document reproduces geometry and units. Build the document and scene model, the operator/tool dispatch path and the job scheduler alongside it, so UI, MCP and the AI client all submit the same commands through one validated dispatcher; the shell, scene-graph, operator and job specifications are documents 10, 11, 12 and 14.
 
-## 3. Prove editing, then connect MCP and the native harness
+## 3. Qualify the native harness and MCP
 
-After shared 2D and basic 3D, exercise drawing, snapping, sectioning, measuring and editing a solid in the native host. Run the same edit through local MCP and the built-in harness. Verify the proposed changes, final dimensions, rejection of a stale proposal and single-step undo from either client.
+During shared 2D, prove the small native harness against saved drafting tasks through the same command session. After basic 3D, exercise drawing, snapping, sectioning, measuring and editing a solid in the native host. Run the same edit through local MCP and the built-in harness. Verify the proposed changes, final dimensions, rejection of a stale proposal and single-step undo from either client.
 
 Measure p95 frame time, snap latency and edit latency separately on the fixture and a larger instanced scene. Target a 16.7 ms frame budget for interactive orbit on the documented reference laptop. Establish edit and memory budgets from the first measurements.
 

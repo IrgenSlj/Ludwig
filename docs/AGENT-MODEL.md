@@ -54,11 +54,16 @@ Persist views and sheets now as demanded by 2D drawing work. A view has a source
 
 A drawing gesture first picks a mark and resolves it to an authored operation. Moving a datum in plan can update its model-plane parameter. Editing a driving dimension changes the constraint or feature input and regenerates dependent geometry, views and schedules. A measured dimension reports a value and supports a graphics-only annotation move. A visible line may be coincident with several world edges or created by clipping. The view then offers the valid source choices or names the limitation. Track sheet-only notes independently and show orphaned references on regeneration. Version a published sheet against the model and graphic settings it used. Prototype this loop with two views of a planar model and one driving parameter before involving solids.
 
-## The native loop after basic 3D
+## The native loop
 
-A small loop comes first, on the drafting rows' existing dry call and commit (BACKLOG U11). It has four tools: the callable rows with an example each, bounded inspection, a proposal with checks, and a commit naming the proposal and its base. A scripted adapter replays five synthetic tasks with no network; one adapter then streams from a model server on loopback over the standard library, with no new dependency. The provider stream and the pure loop are copied from the owner's other Rust agent project, with their tests. It is the first slice of the loop below, not a second design: 3D commands join the same four tools when basic 3D has its first qualified command.
+The first slice uses the drafting rows' existing dry call and commit (BACKLOG U11). It has four tools: discover
+callable rows with an example each, inspect bounded drawing data, propose with checks, and commit by proposal ID
+and base revision. A scripted adapter replays five synthetic tasks offline. A second adapter then streams from a
+local model server over the Rust standard library. Reuse the provider stream, pure loop and tests from the project
+owner's other Rust agent project. Qualified 3D commands join the same four tools.
 
-The kernel and the loop develop in parallel through eight wiring points. The kernel crates own each contract and its pinning test; the loop only lists what they offer and names no row, reference kind or check kind in its code.
+The drafting and sketchbook crates own the drawing contracts and their tests. The loop discovers commands,
+references and checks from the document port. The geometry kernel supplies pure constructions and measurements.
 
 - **Rows:** a row with a call is a tool. Each ships with one example argument object, and a test proposes every example on a fixture book.
 - **References:** the reference kinds are a table the reader matches on and the capabilities answer prints.
@@ -69,7 +74,18 @@ The kernel and the loop develop in parallel through eight wiring points. The ker
 - **Canvas:** the pad draws a kept proposal as an overlay, the same for a typed one and an agent's.
 - **Tasks:** scripted tasks in `fixtures/agent/` replay with no model in the kernel's tests; each new callable row adds one.
 
-Once basic 3D is qualified, start with one Rust worker and the existing document writer. A bounded message channel can join the UI, worker and writer in a native host. A scripted adapter first returns typed tool calls that the harness can replay without network or credentials. Once the contract and task suite hold, add one feature-gated streaming HTTP adapter on the worker. Use the repository JSON boundary or evaluate a small adapter-local dependency for request encoding and TLS. Measure the actual native build, transitive licences and cancellation behavior before adopting an SDK. Credentials live at the native host boundary. The WASM drawing module stays free of provider code. Introduce a Rust MCP adapter over the same contracts once there is a local external-client use case. Pin the protocol revision and test the same authorization and proposal rules over both transports.
+The 2D scaffold exposes revision, rows, propose and commit. Today its adapter tests verify a checked dry call,
+stale revision rejection and a blocked failed check. The next drawing slices add callable examples and reference
+discovery, distinct refusal codes, a shared bounded reader and tagged checks. The scripted loop will replay the
+same commands, check final book state and exercise stale and superseded proposals before the loopback model trial.
+
+After basic 3D is qualified, extend the native host with one Rust worker and the existing document writer. A
+bounded message channel can join the UI, worker and writer. Reuse the scripted adapter to qualify the 3D document
+port. A cloud adapter needs an owner decision on the provider and TLS. Measure the native build, transitive
+licences and cancellation behavior before adopting an SDK. Keep credentials at the native host boundary and
+provider code outside the drawing Wasm. Introduce a Rust MCP adapter over the same contracts once there is a local
+external-client use case. Pin the protocol revision and test the same authorization and proposal rules over
+both transports.
 
 1. Capture intent, the document revision, a scoped selection, active sheet or view, working frame and unit context. Attach user annotations with explicit item/view references. The canvas can show referenced objects, open questions and a distinct before/after overlay for each proposal.
 2. Offer a small starter set for discovering commands, selecting and inspecting, measuring, proposing and verifying. Advertise the host's supported subset of operations and select detailed schemas on demand. Prefer typed requests such as Move with item IDs and endpoint/intersection references. Resolve coordinates in Rust. Accept explicit typed coordinates where they express the intent.
@@ -91,6 +107,7 @@ Start with in-process revision conflicts and offline saves. Remote collaborators
 | 2D commands and persistence | Hand picks and typed calls yield equal results, stable identities and one-step undo. Reject superseded and failed proposals. Add bad-file/quota/two-tab recovery without overwrites, revision-safe native save and file migration fixtures. Keep Pad and drafting WASM size and input gates. |
 | Numeric foundation and coverage | Reproduce circle internal tangency at tolerance, a far-origin plane intersection that crosses the bounded work area and a small profile at large coordinates. Define deterministic residual/refusal behavior. Broaden the fixture corpus with units, branch ambiguities, topology and failure/rollback cases. Test native and WASI on clean builds. |
 | Editable 2D sheets | One authoritative planar figure regenerates twice on a sheet with two scales. A dimension edit and a datum edit update both views. Prove cancellation, constraint conflict, split-edge rebinding and orphan markers after reopen. Validate exported vectors with an independent reader. |
+| Small native 2D harness | Replay five drafting tasks without a model server and verify the final book. Exercise bounded inspection, checked dry proposals, and rejection of failed, stale and superseded proposals. Score a loopback model against the same tasks. |
 | First native 3D feature | Extrude qualified 2D profiles and check exact orientation, volume, sections, lineage, deterministic refusal and regeneration. Include geometry-only scene invalidation, durable occurrence IDs, section cache identity and measurement quality in Preview 0 before its use as a comparison host. Qualify exchange with an independent analyser plus a receiving application, assess round-trip loss, reproducibility, memory and supported entity subset. |
 | Semantics and native harness | Script annotate, classify, inspect, refine and approve across two stages in one useful workflow. Test missing and conflicting assertions, stable identity, lost approval, retry and stale selection. Measure at about 1,000, 10,000 and 100,000 items and 1, 100 and 1,000 scopes as benchmark inputs. Record p95 read/edit time, returned bytes, rebuild work and peak memory before setting SLA targets. |
 | Live model evaluation and external tools | Run identical held-out tasks with a scripted baseline and pinned available models. Compare native and MCP using identical schemas, document state and permissions. Include noisy annotations, changed selections, wrong units, concise clarification, repeated edits, constrained sketches and vector interpretation. Score exact final state, satisfied intent/checks, erroneous writes, human interventions, cost, retries and median/tail latency. Establish release thresholds from the local task baseline. |

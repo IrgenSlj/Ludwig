@@ -344,9 +344,9 @@ replaced by the order below.
 
 The [model, drawing and agent plan](AGENT-MODEL.md) specifies the Rust boundaries and the passing evidence for each step.
 
-1. Complete the shared 2D commands in [PLANE](PLANE.md), with naming and recovery regressions in [BACKLOG](BACKLOG.md). Use one session and catalogue for Ludwig and Pad. Prove a headless book reader, editable planar views, print scale and independently readable vector output. Plan standalone Pad packaging after Ludwig 2D.
+1. Complete the shared 2D commands in [PLANE](PLANE.md), with naming and recovery regressions in [BACKLOG](BACKLOG.md). Use one session and catalogue for Ludwig and Pad. Prove a headless book reader, editable planar views, print scale and independently readable vector output. Develop the [small native 2D harness](AGENT-MODEL.md#the-native-loop) alongside the drafting commands, with a scripted baseline before a local model trial. Plan standalone Pad packaging after Ludwig 2D.
 2. Qualify the 2D profile handoff and build basic 3D for Ludwig in order of tested need. Keep OCCT and the existing 3D preview for comparison and qualification. Start with polygonal extrusion, then analytic arcs and sections. Prove a model input driven from a 2D view and verify exchange separately.
-3. Complete the base package with a native harness and MCP over the same documented commands. Start with a scripted adapter, then evaluate one streaming provider. Prove contextual inspection, reviewable proposals, user intervention and revision conflicts.
+3. Complete the base package with the full native harness and MCP over the same documented commands. Extend the 2D baseline to the qualified 3D commands. Prove contextual inspection, reviewable proposals, user intervention and revision conflicts through both surfaces.
 4. Add CAD, BIM and CNC capabilities as phase workflows demonstrate demand. Issue revision-bound drawings and quantities. Pilot a phase-specific handoff in independent consuming software before expanding exchange or fabrication coverage.
 5. Extend desktop or hosted packaging after the local document, drawing and handoff tests pass.
 
