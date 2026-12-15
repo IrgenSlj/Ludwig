@@ -30,7 +30,7 @@ pub use rpc::{
 
 use ask::Asking;
 use ludwig_agent::port::{Document, Refusal};
-use ludwig_agent::tools::{CallError, Pending, Table, Tool};
+use ludwig_agent::tools::{Arguments, CallError, Pending, Table, Tool};
 use rpc::{Fault, Message};
 use serde_json::{Map, Value, json};
 use stateless::Client;
@@ -87,9 +87,9 @@ struct Issued {
 }
 
 impl Server {
-    /// `references` is how a model writes a point reference (see `Table::new`).
-    pub fn new(references: &'static str, approval: Approval) -> Self {
-        let table = Table::new(references);
+    /// `arguments` is how a model writes the rows' arguments (see `Table::new`).
+    pub fn new(arguments: &'static Arguments, approval: Approval) -> Self {
+        let table = Table::new(arguments);
         let table = match approval {
             Approval::Checked => table,
             Approval::Ask => table.asking(),
@@ -295,7 +295,7 @@ impl Server {
     }
 
     fn list(&self, version: &str) -> Value {
-        json!({"tools": self.table.tools().iter().map(|t| listed(t, version)).collect::<Vec<_>>()})
+        json!({"tools": self.table.tools().iter().map(|t| listed(t, self.table.input(t), version)).collect::<Vec<_>>()})
     }
 }
 
@@ -308,7 +308,7 @@ fn schema(text: &str) -> Value {
     serde_json::from_str(text).expect("a tool's schema is JSON (tested in ludwig-agent)")
 }
 
-fn listed(tool: &Tool, version: &str) -> Value {
+fn listed(tool: &Tool, input: Value, version: &str) -> Value {
     let mut hints = json!({"title": tool.title, "readOnlyHint": tool.read_only, "openWorldHint": false});
     if !tool.read_only {
         hints["destructiveHint"] = json!(true);
@@ -317,7 +317,7 @@ fn listed(tool: &Tool, version: &str) -> Value {
     let mut listed = json!({
         "name": tool.name,
         "description": tool.description,
-        "inputSchema": schema(tool.input),
+        "inputSchema": input,
         "annotations": hints,
     });
     if modern(version) {

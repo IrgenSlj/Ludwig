@@ -81,6 +81,14 @@ then N3 (drafted for the owner). Manual commands and scripts use the same writer
   Schema for its input and its output, and one dispatcher. A refusal is a result the model reads, never a protocol
   error. Every host uses this table and none describes a tool again; a new drafting row reaches every host through
   `rows`. `commit` names only the proposal: the host keeps its scope and the port refuses it once stale.
+- **Argument schemas** (N2.6): every object is closed (`additionalProperties: false`), no root is a combinator,
+  and every keyword is in one subset (`ludwig_agent::check::KEYWORDS`), which `check::audit` keeps and
+  `check::check` checks. The catalogue writes its rows' arguments (`Arguments`: each field's schema, the parts
+  they share, each row's fields); `propose` serves `args` as one closed object of every field, each naming its
+  rows, with the parts as local `$defs` (point, reference, construction, pick, curve, guide). `rows` lists each
+  row's fields, and a call is checked against its own row's fields before the document sees it, so a misspelt or
+  foreign field is refused by name. Served, `propose` is 5.2 KB; a host that cannot read `$ref` inlines it to
+  26.5 KB, so a host should resolve local references rather than copy them.
 - **MCP** (N2): `ludwig draft mcp BOOK [--approve ask|checked|never]` serves the table over stdio JSON-RPC, in
   both kinds of MCP version, on one connection if the client likes. The stateless one (2026-07-28) needs no
   handshake: each request names its version and the client's capabilities in `_meta`, `server/discover` lists the

@@ -37,7 +37,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     pad.command(Command::Resize { width: 800.0, height: 600.0 }).map_err(|e| e.to_string())?;
     load(&mut pad, &known).map_err(|why| format!("{path:?}: {why}"))?;
     let mut book = FileBook { doc: PadDocument::new(&mut pad), path: PathBuf::from(path), known };
-    let mut server = Server::new(ludwig_drafting::call::REFERENCES, approval);
+    let mut server = Server::new(&ludwig_drafting::ARGUMENTS, approval);
     let commits = match approval {
         Approval::Checked => "commits checked proposals",
         Approval::Ask => "commits checked proposals the person says yes to",

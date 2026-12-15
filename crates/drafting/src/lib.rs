@@ -6,6 +6,7 @@
 //! [`refs::polyline`]), or calls the row with the list as JSON ([`call`]).
 
 mod arc;
+mod arguments;
 pub mod call;
 mod circle;
 mod corner;
@@ -18,6 +19,7 @@ mod tangent_circle;
 pub mod tool;
 pub mod transform;
 
+pub use arguments::ARGUMENTS;
 use ludwig_ops::table::{ludwig, shared};
 use ludwig_sketchbook::tool::Tool;
 use ludwig_sketchbook::tool::catalogue::{Call, Control, Entry, Group, Kind, Plug};

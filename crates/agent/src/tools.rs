@@ -2,8 +2,9 @@
 //! `propose` and `commit`, their schemas ([`Tool`]) and one dispatcher ([`Table::call`]). Every host serves this
 //! table: MCP, a direct model loop, or the owner's agent host in process.
 //!
-//! Arguments are checked against the tool's input schema before the document sees them; a bad argument, like any
-//! refusal, is an answer for the model ([`CallError::Refused`]). The table keeps what a model should not have to
+//! Arguments are checked against the tool's input schema before the document sees them, a row's call against the
+//! fields that row reads ([`Arguments`]); a bad argument, like any refusal, is an answer for the model
+//! ([`CallError::Refused`]). The table keeps what a model should not have to
 //! copy: the connection's session, and the scope of the latest proposal, so `commit` names a proposal only.
 //!
 //! A table that asks first ([`Table::asking`]) answers a `commit` with [`CallError::Approve`]: the host shows the
@@ -11,8 +12,10 @@
 
 mod schema;
 
+pub use ludwig_sketchbook::tool::catalogue::Arguments;
 pub use schema::{COMMIT, INSPECT, PROPOSE, ROWS, Tool};
 
+use crate::check;
 use crate::port::{Document, Query, Refusal, Scope};
 use serde_json::{Map, Value, json};
 
@@ -50,7 +53,9 @@ impl From<Refusal> for CallError {
 /// The tools served on one document connection. Hold one for as long as the connection.
 #[derive(Clone, Debug)]
 pub struct Table {
-    references: &'static str,
+    arguments: &'static Arguments,
+    /// `arguments.parts`, read once.
+    parts: Value,
     commit: bool,
     ask: bool,
     session: Option<u64>,
@@ -58,9 +63,14 @@ pub struct Table {
 }
 
 impl Table {
-    /// All four tools. `references` tells a model how to write a row's point references; `rows` returns it.
-    pub fn new(references: &'static str) -> Self {
-        Self { references, commit: true, ask: false, session: None, proposed: None }
+    /// All four tools, over the rows `arguments` describes: how a model writes their arguments.
+    ///
+    /// # Panics
+    /// When `arguments.parts` is not a JSON object: a fault of the catalogue, which its tests catch.
+    pub fn new(arguments: &'static Arguments) -> Self {
+        let parts =
+            serde_json::from_str(arguments.parts).ok().filter(Value::is_object).expect("the parts are an object");
+        Self { arguments, parts, commit: true, ask: false, session: None, proposed: None }
     }
 
     /// Inspect and propose only: `commit` is not served.
@@ -76,6 +86,29 @@ impl Table {
     /// The tools served, in the order a model meets them.
     pub fn tools(&self) -> &'static [Tool] {
         if self.commit { &TOOLS } else { &TOOLS[..3] }
+    }
+
+    /// The tool's input schema as served. `propose`'s `args` is one closed object of every field the rows read,
+    /// each naming its rows, with the parts they share as `$defs`; each call is checked against its own row's fields.
+    pub fn input(&self, tool: &Tool) -> Value {
+        let mut input: Value = serde_json::from_str(tool.input).expect("a tool's input schema is JSON (tested)");
+        if tool.name == PROPOSE.name {
+            let mut fields = Map::new();
+            for &(name, schema) in self.arguments.fields {
+                let mut field = self.field(name, schema);
+                let rows: Vec<_> =
+                    self.arguments.rows.iter().filter(|(_, f)| f.contains(&name)).map(|(r, _)| *r).collect();
+                let said =
+                    field.get("description").and_then(Value::as_str).map(|d| format!("{d} ")).unwrap_or_default();
+                field["description"] = json!(format!("{said}Rows: {}.", rows.join(", ")));
+                fields.insert(name.to_owned(), field);
+            }
+            let args = &mut input["properties"]["args"];
+            args["properties"] = Value::Object(fields);
+            args["additionalProperties"] = json!(false);
+            input["$defs"] = self.parts.clone();
+        }
+        input
     }
 
     /// Runs the tool `name` with its JSON arguments (`null` reads as none). The answer conforms to the
@@ -111,10 +144,10 @@ impl Table {
             .map(|row| {
                 let example: Value = serde_json::from_str(row.example)
                     .map_err(|e| refuse("bad_record", format!("row `{}`: example: {e}", row.id)))?;
-                Ok(json!({"id": row.id, "name": row.name, "example": example}))
+                Ok(json!({"id": row.id, "name": row.name, "example": example, "fields": self.fields_of(row.id)}))
             })
             .collect::<Result<Vec<_>, Refusal>>()?;
-        Ok(json!({"rows": rows, "references": self.references}))
+        Ok(json!({"rows": rows, "references": self.arguments.references}))
     }
 
     fn inspect(&mut self, doc: &dyn Document, args: &Value) -> Result<Value, Refusal> {
@@ -145,6 +178,11 @@ impl Table {
         let sheet = a.text("sheet")?.ok_or_else(|| bad("`sheet`: required"))?;
         let row = a.text("row")?.ok_or_else(|| bad("`row`: required"))?;
         let call_args = a.0.get("args").filter(|v| v.is_object()).ok_or_else(|| bad("`args`: required, an object"))?;
+        if let Some(&(_, names)) = self.arguments.rows.iter().find(|(id, _)| *id == row) {
+            let fields: Map<_, _> = names.iter().map(|&n| (n.to_owned(), self.field_named(n))).collect();
+            let schema = json!({"type": "object", "properties": fields, "additionalProperties": false});
+            check::check_at(Some(&self.parts), &schema, call_args, "args").map_err(bad)?;
+        }
         let checks = match a.0.get("checks") {
             None => Vec::new(),
             Some(Value::Array(checks)) => checks.iter().enumerate().map(check).collect::<Result<_, _>>()?,
@@ -178,6 +216,21 @@ impl Table {
             return Err(refuse("check_failed", "required measurement check failed").into());
         }
         Err(CallError::Approve(pending.clone()))
+    }
+}
+
+impl Table {
+    fn fields_of(&self, row: &str) -> &'static [&'static str] {
+        self.arguments.rows.iter().find(|(id, _)| *id == row).map_or(&[], |(_, fields)| fields)
+    }
+
+    fn field_named(&self, name: &str) -> Value {
+        let schema = self.arguments.fields.iter().find(|(n, _)| *n == name).map_or("{}", |(_, s)| s);
+        self.field(name, schema)
+    }
+
+    fn field(&self, name: &str, schema: &str) -> Value {
+        serde_json::from_str(schema).unwrap_or_else(|e| panic!("field `{name}`: {e} (a fault of the catalogue)"))
     }
 }
 

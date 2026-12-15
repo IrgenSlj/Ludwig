@@ -158,6 +158,20 @@ impl Call {
     }
 }
 
+/// How a program writes the arguments of a catalogue's callable rows, for an agent's tools. Only native hosts name
+/// it, so a wasm module that does not leaves it out.
+#[derive(Clone, Copy, Debug)]
+pub struct Arguments {
+    /// How a point reference is written, in words.
+    pub references: &'static str,
+    /// Each argument field a row reads, with its JSON Schema (2020-12): one meaning per name in the catalogue.
+    pub fields: &'static [(&'static str, &'static str)],
+    /// A JSON object of the shared schemas the fields name as `{"$ref": "#/$defs/<name>"}`.
+    pub parts: &'static str,
+    /// Each callable row and the fields it reads; the row itself says which combinations it takes.
+    pub rows: &'static [(&'static str, &'static [&'static str])],
+}
+
 /// Plugs are the same when their ids are: a factory has no identity to compare.
 impl PartialEq for Plug {
     fn eq(&self, other: &Self) -> bool {

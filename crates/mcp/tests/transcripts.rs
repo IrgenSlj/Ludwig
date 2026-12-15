@@ -24,7 +24,7 @@ fn replay(name: &str, approval: Approval) {
     for connection in text.split("\n---\n") {
         let mut pad = pad();
         let mut doc = PadDocument::new(&mut pad);
-        let mut server = Server::new(ludwig_drafting::call::REFERENCES, approval);
+        let mut server = Server::new(&ludwig_drafting::ARGUMENTS, approval);
         let end = start + connection.lines().count();
         for i in start..end {
             let line = lines[i];

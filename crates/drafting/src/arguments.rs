@@ -1,0 +1,99 @@
+//! How a program writes each row's arguments, as JSON Schema for an agent's tools: the fields the readers in
+//! [`crate::call`] and the rows' own modules take, and the parts they share. Only native hosts name it.
+
+use ludwig_sketchbook::tool::catalogue::Arguments;
+
+/// The drafting rows' arguments (docs/AGENT-MODEL.md "Tools").
+pub const ARGUMENTS: Arguments =
+    Arguments { references: crate::call::REFERENCES, fields: FIELDS, parts: PARTS, rows: ROWS };
+
+const ROWS: &[(&str, &[&str])] = &[
+    ("line", &["refs"]),
+    ("polyline", &["refs", "closed", "tangent_ends"]),
+    ("circle", &["center", "radius", "diameter", "through", "tangent"]),
+    ("arc", &["through", "center", "start", "end", "ccw", "radius", "side"]),
+    ("rectangle", &["corners", "side_height"]),
+    ("polygon", &["sides", "vertex", "side_midpoint"]),
+    ("trim", &["pick", "boundaries"]),
+    ("extend", &["pick", "boundaries"]),
+    ("fillet", &["picks", "radius"]),
+    ("chamfer", &["picks", "setbacks"]),
+    ("move", &["items", "base", "target"]),
+    ("copy", &["items", "base", "target"]),
+    ("rotate", &["items", "base", "degrees"]),
+    ("mirror", &["items", "base", "target", "copy"]),
+    ("scale", &["items", "base", "factor"]),
+];
+
+const FIELDS: &[(&str, &str)] = &[
+    ("refs", r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"description":"The points in order."}"##),
+    ("closed", r#"{"type":"boolean","description":"Close the path back to its first point."}"#),
+    (
+        "tangent_ends",
+        r#"{"type":"array","items":{"type":"integer","minimum":2},"description":"Ascending indices of the points reached by an arc tangent to the segment before; the closing point is refs' length."}"#,
+    ),
+    ("center", r##"{"$ref":"#/$defs/ref"}"##),
+    ("radius", r#"{"type":"number","exclusiveMinimum":0}"#),
+    (
+        "diameter",
+        r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"The diameter's two ends."}"##,
+    ),
+    (
+        "through",
+        r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":3,"maxItems":3,"description":"Three points on it, in order."}"##,
+    ),
+    (
+        "tangent",
+        r##"{"type":"array","items":{"$ref":"#/$defs/pick"},"minItems":2,"maxItems":3,"description":"Curves it touches: two with a radius, or three."}"##,
+    ),
+    ("start", r##"{"$ref":"#/$defs/ref"}"##),
+    ("end", r##"{"$ref":"#/$defs/ref"}"##),
+    ("ccw", r#"{"type":"boolean","description":"Counter-clockwise from start to end."}"#),
+    ("side", r#"{"enum":["left","right"],"description":"The side of the chord, start to end, its centre lies on."}"#),
+    (
+        "corners",
+        r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"Opposite corners."}"##,
+    ),
+    (
+        "side_height",
+        r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":3,"maxItems":3,"description":"Two ends of a side, then a point that sets the height and the side it lies on."}"##,
+    ),
+    ("sides", r#"{"type":"integer","minimum":3,"maximum":65535}"#),
+    (
+        "vertex",
+        r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"The centre, then a vertex."}"##,
+    ),
+    (
+        "side_midpoint",
+        r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"The centre, then a side's midpoint."}"##,
+    ),
+    ("pick", r##"{"$ref":"#/$defs/pick"}"##),
+    (
+        "boundaries",
+        r##"{"type":"array","items":{"$ref":"#/$defs/curve"},"description":"The curves to cut at; every other curve when left out."}"##,
+    ),
+    ("picks", r##"{"type":"array","items":{"$ref":"#/$defs/pick"},"minItems":2,"maxItems":2}"##),
+    (
+        "setbacks",
+        r#"{"type":"array","items":{"type":"number","exclusiveMinimum":0},"minItems":2,"maxItems":2,"description":"Along the first pick's curve, then the second's."}"#,
+    ),
+    (
+        "items",
+        r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"The ids of the items to change."}"#,
+    ),
+    ("base", r##"{"$ref":"#/$defs/ref"}"##),
+    ("target", r##"{"$ref":"#/$defs/ref"}"##),
+    ("degrees", r#"{"type":"number","description":"Counter-clockwise."}"#),
+    ("copy", r#"{"type":"boolean","description":"Keep the originals."}"#),
+    ("factor", r#"{"type":"number"}"#),
+];
+
+const PARTS: &str = r##"{
+"point":{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2,"description":"[x, y] in the sheet's units."},
+"curve":{"type":"object","properties":{"item":{"type":"string","minLength":1},"span":{"type":"integer","minimum":0}},"required":["item"],"additionalProperties":false},
+"guide":{"type":"object","properties":{"through":{"$ref":"#/$defs/point"},"deg":{"type":"number"}},"required":["through","deg"],"additionalProperties":false},
+"curve_or_guide":{"anyOf":[{"$ref":"#/$defs/curve"},{"$ref":"#/$defs/guide"}]},
+"construction":{"type":"object","properties":{"on":{"enum":["end","intersection","middle","centre","quadrant","perpendicular","tangent","nearest","guides","guide_curve","along"]},"curve":{"$ref":"#/$defs/curve"},"a":{"$ref":"#/$defs/curve_or_guide"},"b":{"$ref":"#/$defs/curve_or_guide"},"guide":{"$ref":"#/$defs/guide"},"t":{"type":"number"},"t1":{"type":"number"},"t2":{"type":"number"},"quarter":{"enum":[0,1,2,3]},"from":{"$ref":"#/$defs/point"},"d":{"type":"number"}},"required":["on"],"additionalProperties":false},
+"ref":{"anyOf":[{"$ref":"#/$defs/point"},{"$ref":"#/$defs/construction"}]},
+"pick":{"type":"object","properties":{"curve":{"$ref":"#/$defs/curve"},"near":{"$ref":"#/$defs/point"}},"required":["curve","near"],"additionalProperties":false}
+}"##;

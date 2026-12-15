@@ -16,7 +16,7 @@ fn pad() -> Pad {
 }
 
 fn table() -> Table {
-    Table::new(ludwig_drafting::call::REFERENCES)
+    Table::new(&ludwig_drafting::ARGUMENTS)
 }
 
 /// The answer, checked against the tool's output schema.
@@ -40,23 +40,7 @@ fn schema(text: &str) -> Value {
 
 /// The top level of `schema`: an object holding its required keys, each of its declared type.
 fn conforms(value: &Value, schema: &Value) {
-    assert!(value.is_object(), "{value}");
-    for key in schema["required"].as_array().into_iter().flatten() {
-        assert!(value.get(key.as_str().unwrap()).is_some(), "{value} lacks {key}");
-    }
-    for (key, property) in schema["properties"].as_object().into_iter().flatten() {
-        let Some(v) = value.get(key) else { continue };
-        let ok = match property["type"].as_str() {
-            Some("string") => v.is_string(),
-            Some("integer") => v.is_u64(),
-            Some("number") => v.is_number(),
-            Some("boolean") => v.is_boolean(),
-            Some("object") => v.is_object(),
-            Some("array") => v.is_array(),
-            _ => true,
-        };
-        assert!(ok, "{key} = {v} is not {}", property["type"]);
-    }
+    ludwig_agent::check::check(schema, value).unwrap_or_else(|e| panic!("{e}: {value}"));
 }
 
 fn line() -> Value {
@@ -87,7 +71,8 @@ fn rows_lists_the_callable_catalogue_and_the_reference_grammar() {
     let mut pad = pad();
     let mut doc = PadDocument::new(&mut pad);
     let answer = call(&mut table(), &mut doc, "rows", Value::Null);
-    assert_eq!(answer["rows"][0], json!({"id": "line", "name": "Line", "example": {"refs": [[0, 0], [3000, 0]]}}));
+    let line = json!({"id": "line", "name": "Line", "example": {"refs": [[0, 0], [3000, 0]]}, "fields": ["refs"]});
+    assert_eq!(answer["rows"][0], line);
     assert_eq!(answer["rows"].as_array().unwrap().len(), 15);
     assert_eq!(answer["references"], ludwig_drafting::call::REFERENCES);
     assert_eq!(refused(&mut table(), &mut doc, "rows", json!({"all": true})).0, "bad_arguments");

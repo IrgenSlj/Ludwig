@@ -1,0 +1,135 @@
+//! The drafting catalogue's arguments as the table serves them: one closed `args` of every field, each naming its
+//! rows, inside the schema subset; every example taken; a call checked against its own row's fields.
+
+use ludwig_agent::check::{audit, check};
+use ludwig_agent::pad::PadDocument;
+use ludwig_agent::tools::{CallError, PROPOSE, Table};
+use ludwig_drafting::ARGUMENTS;
+use ludwig_sketchbook::pad::{Command, Config, Pad};
+use ludwig_sketchbook::tool::catalogue::Catalogue;
+use serde_json::{Value, json};
+
+fn pad() -> Pad {
+    let catalogue = Catalogue::with(&ludwig_drafting::ENTRIES);
+    let mut pad = Pad::new(Config { project: "test".into(), seed: 7, epoch_ms: 1.0e12, catalogue });
+    pad.command(Command::Resize { width: 800.0, height: 600.0 }).unwrap();
+    pad
+}
+
+/// Every object in `s` is closed: a host that closes open objects on import changes nothing.
+fn closed(s: &Value, at: &str) {
+    if s["type"] == "object" {
+        assert_eq!(s["additionalProperties"], false, "{at}");
+    }
+    for (key, child) in s.as_object().into_iter().flatten() {
+        match child {
+            Value::Object(_) => closed(child, &format!("{at}/{key}")),
+            Value::Array(forms) => forms.iter().enumerate().for_each(|(i, f)| closed(f, &format!("{at}/{key}/{i}"))),
+            _ => {}
+        }
+    }
+}
+
+#[test]
+fn every_tool_schema_is_closed_and_inside_the_subset() {
+    let table = Table::new(&ARGUMENTS);
+    for tool in table.tools() {
+        let input = table.input(tool);
+        audit(&input).unwrap_or_else(|e| panic!("{} input: {e}", tool.name));
+        closed(&input, tool.name);
+        audit(&serde_json::from_str(tool.output).unwrap()).unwrap_or_else(|e| panic!("{} output: {e}", tool.name));
+    }
+}
+
+#[test]
+fn the_catalogue_and_its_arguments_name_the_same_rows_and_fields() {
+    let mut pad = pad();
+    let doc = PadDocument::new(&mut pad);
+    let callable: Vec<_> = ludwig_agent::port::Document::rows(&doc).iter().map(|r| r.id).collect();
+    let described: Vec<_> = ARGUMENTS.rows.iter().map(|(id, _)| *id).collect();
+    assert_eq!(callable, described);
+    let fields: Vec<_> = ARGUMENTS.fields.iter().map(|(name, _)| *name).collect();
+    for name in &fields {
+        assert!(ARGUMENTS.rows.iter().any(|(_, f)| f.contains(name)), "`{name}` is read by no row");
+        assert_eq!(fields.iter().filter(|n| *n == name).count(), 1, "`{name}` has one meaning");
+    }
+    for (row, names) in ARGUMENTS.rows {
+        assert!(names.iter().all(|n| fields.contains(n)), "{row}");
+    }
+    let parts: Value = serde_json::from_str(ARGUMENTS.parts).unwrap();
+    let kinds: Vec<_> = ludwig_drafting::call::reference_kinds().collect();
+    assert_eq!(parts["construction"]["properties"]["on"]["enum"], json!(kinds));
+}
+
+#[test]
+fn propose_serves_one_closed_args_whose_fields_name_their_rows() {
+    let input = Table::new(&ARGUMENTS).input(&PROPOSE);
+    let args = &input["properties"]["args"];
+    assert_eq!(args["properties"].as_object().unwrap().len(), ARGUMENTS.fields.len());
+    assert_eq!(args["properties"]["radius"]["description"], "Rows: circle, arc, fillet.");
+    assert_eq!(args["properties"]["refs"]["description"], "The points in order. Rows: line, polyline.");
+    assert!(input["$defs"]["ref"].is_object());
+    for (row, example) in examples() {
+        let call = json!({"revision": 0, "sheet": "sheet-1", "row": row, "args": example});
+        check(&input, &call).unwrap_or_else(|e| panic!("{row}: {e}"));
+    }
+}
+
+fn examples() -> Vec<(&'static str, Value)> {
+    let mut pad = pad();
+    let doc = PadDocument::new(&mut pad);
+    let rows = ludwig_agent::port::Document::rows(&doc);
+    rows.iter().map(|r| (r.id, serde_json::from_str(r.example).unwrap())).collect()
+}
+
+fn refusal(row: &str, args: Value) -> (&'static str, String) {
+    let mut pad = pad();
+    let mut doc = PadDocument::new(&mut pad);
+    let mut table = Table::new(&ARGUMENTS);
+    table.call(&mut doc, "inspect", &json!({"what": "sheets"})).unwrap();
+    let call = json!({"revision": 0, "sheet": "sheet-1", "row": row, "args": args});
+    match table.call(&mut doc, "propose", &call) {
+        Err(CallError::Refused(r)) => (r.code, r.message),
+        Ok(answer) => ("", answer.to_string()),
+        Err(e) => panic!("{e:?}"),
+    }
+}
+
+#[test]
+fn each_example_passes_its_own_rows_check() {
+    for (row, example) in examples() {
+        let (_, message) = refusal(row, example);
+        assert!(!message.contains("`args"), "{row}: {message}");
+    }
+}
+
+#[test]
+fn a_call_is_held_to_the_fields_its_row_reads() {
+    let cases = [
+        ("circle", json!({"center": [0, 0], "radious": 5}), "unknown argument `args.radious`"),
+        ("line", json!({"refs": [[0, 0], [1, 1]], "radius": 5}), "unknown argument `args.radius`"),
+        ("line", json!({"refs": [[0, 0]]}), "`args.refs`: at least 2 entries"),
+        ("line", json!({"refs": [[0, 0], [1, "a"]]}), "`args.refs[1][1]`: a number"),
+        (
+            "line",
+            json!({"refs": [[0, 0], {"on": "end", "curve": {"item": "a"}, "t": "x"}]}),
+            "`args.refs[1].t`: a number",
+        ),
+        ("line", json!({"refs": [[0, 0], {"on": "corner"}]}), "`args.refs[1].on`: one of \"end\""),
+        ("line", json!({"refs": [[0, 0], {"on": "end", "curve": {"id": "a"}}]}), "`args.refs[1].curve.item`: required"),
+        ("polygon", json!({"sides": 2, "vertex": [[0, 0], [1, 0]]}), "`args.sides`: at least 3"),
+        ("arc", json!({"through": [[0, 0], [1, 1]]}), "`args.through`: exactly 3 entries"),
+        ("arc", json!({"side": "up"}), "`args.side`: one of \"left\", \"right\""),
+        ("fillet", json!({"picks": [], "radius": 0}), "`args.picks`: exactly 2 entries"),
+        (
+            "move",
+            json!({"items": ["a"], "base": [0, 0], "target": [1, 0], "copy": true}),
+            "unknown argument `args.copy`",
+        ),
+    ];
+    for (row, args, message) in cases {
+        let (code, said) = refusal(row, args.clone());
+        assert_eq!(code, "bad_arguments", "{row} {args}: {said}");
+        assert!(said.starts_with(message), "{row} {args}: {said}");
+    }
+}
