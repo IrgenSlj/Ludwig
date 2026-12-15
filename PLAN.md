@@ -119,6 +119,13 @@ Implement the minimum document for the fixture, typed modeling commands, expecte
 
 During shared 2D, serve the drafting tools over stdio MCP (N2) and score saved drafting tasks through the same command session. After basic 3D, exercise drawing, snapping, sectioning, measuring and editing a solid in the native host. Run the same edit through local MCP and the built-in harness. Verify the proposed changes, final dimensions, rejection of a stale proposal and single-step undo from either client.
 
+**What to test (MCP, N2):** add `ludwig draft mcp /path/to/book.json --approve ask` as a stdio server in an MCP
+client that shows forms, and ask it to draw a line from (0,0) to (30,40) with a length check of 50. The client
+shows a form, "Commit this drawing proposal? line on sheet-1: makes 1 item (length 50); 1 check passed.": untick
+or decline it and the book stays as it was; tick it and the line is in the book when the pad opens it. A
+headless client closes the form and is refused `not_answered`, nothing saved. With `--approve checked` the same
+request commits once the client's own prompt allows the call.
+
 Measure p95 frame time, snap latency and edit latency separately on the fixture and a larger instanced scene. Target a 16.7 ms frame budget for interactive orbit on the documented reference laptop. Establish edit and memory budgets from the first measurements.
 
 Expose the implemented operators and commands to the AI client through a generated tool schema, bounded inspection and exact measurement, typed plans validated before execution, and propose/approve/commit with provenance. See [operators](docs/spec/12-operator-tool-and-input.md) and [AI and agent integration](docs/spec/15-ai-and-agent-integration.md).
