@@ -83,7 +83,23 @@ fn a_polyline_called_is_the_hand_to_the_bit() {
 
 #[test]
 fn each_advertised_example_is_a_successful_dry_call() {
+    use ludwig_sketchbook::edit::{self, Edit, History, Stamp};
+    use ludwig_sketchbook::model::{ItemId, Path};
+    use ludwig_sketchbook::pad::Command;
+
     let mut r = rig();
+    let mut book = r.pad.book().clone();
+    let stop = Edit::Add {
+        sheet: r.pad.active_sheet().clone(),
+        id: ItemId("stop".into()),
+        pen: r.pad.style().pen,
+        body: Body::Path(Path {
+            path: ludwig_drafting::refs::segment(r.at(220.0, -20.0), r.at(220.0, 20.0), TOL).unwrap(),
+            scale: 1.0,
+        }),
+    };
+    edit::commit(&mut book, &mut History::default(), vec![stop], Stamp { nonce: 1, at_ms: 2 }).unwrap();
+    r.pad.command(Command::Load { book: book.to_json() }).unwrap();
     let before = r.pad.book().to_json();
     let base = r.pad.revision();
     for (entry, call) in ENTRIES.iter().filter_map(|entry| entry.call().map(|call| (entry, call))) {

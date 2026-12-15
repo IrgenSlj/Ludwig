@@ -8,9 +8,11 @@
 mod arc;
 pub mod call;
 mod circle;
+mod cut;
 pub mod mark;
 mod operator;
 pub mod refs;
+mod straight_shapes;
 mod tangent_circle;
 pub mod tool;
 pub mod transform;
@@ -32,7 +34,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 9] = [
+pub static ENTRIES: [Entry; 13] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -82,6 +84,61 @@ pub static ENTRIES: [Entry; 9] = [
             make: arc::tool,
             controls: CONTROLS,
             call: Some(Call::new(arc::call, r#"{"through":[[0,0],[500,500],[1000,0]]}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "rectangle",
+        cmd: &ludwig::RECTANGLE,
+        group: Group::Sketch,
+        name: "Rectangle",
+        kind: Kind::Plug(Plug {
+            id: "exact_rectangle",
+            make: straight_shapes::rectangle_tool,
+            controls: CONTROLS,
+            call: Some(Call::new(straight_shapes::rectangle_call, r#"{"corners":[[0,0],[4000,3000]]}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "polygon",
+        cmd: &ludwig::POLYGON,
+        group: Group::Sketch,
+        name: "Polygon",
+        kind: Kind::Plug(Plug {
+            id: "exact_polygon",
+            make: straight_shapes::polygon_tool,
+            controls: CONTROLS,
+            call: Some(Call::new(straight_shapes::polygon_call, r#"{"sides":6,"vertex":[[0,0],[500,0]]}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "trim",
+        cmd: &ludwig::TRIM,
+        group: Group::Sketch,
+        name: "Trim",
+        kind: Kind::Plug(Plug {
+            id: "exact_trim",
+            make: cut::trim_tool,
+            controls: &[],
+            call: Some(Call::new(cut::trim_call, r#"{"pick":{"curve":{"item":"wall"},"near":[250,0]}}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "extend",
+        cmd: &ludwig::EXTEND,
+        group: Group::Sketch,
+        name: "Extend",
+        kind: Kind::Plug(Plug {
+            id: "exact_extend",
+            make: cut::extend_tool,
+            controls: &[],
+            call: Some(Call::new(
+                cut::extend_call,
+                r#"{"pick":{"curve":{"item":"wall"},"near":[250,0]},"boundaries":[{"item":"stop"}]}"#,
+            )),
         }),
         medium: None,
     },

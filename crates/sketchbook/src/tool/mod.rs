@@ -207,6 +207,8 @@ pub struct Outcome {
     pub shift: Option<Vec2>,
     /// The operator in hand has completed by itself: the tool beneath comes back.
     pub done: bool,
+    /// A refused action to report in the chrome.
+    pub refusal: Option<&'static str>,
 }
 
 impl Outcome {
@@ -222,6 +224,10 @@ impl Outcome {
     /// Commit `edits`, clear the draft and end the operator in hand.
     pub fn done(edits: Vec<Edit>) -> Self {
         Self { done: true, ..Self::commit(edits) }
+    }
+
+    pub fn refusal(message: &'static str) -> Self {
+        Self { refusal: Some(message), ..Self::clear() }
     }
 
     /// Clear the draft.

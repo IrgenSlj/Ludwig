@@ -29,10 +29,12 @@ pub static WORK_PLANE: C =
 
 pub static POLYLINE: C = draw("polyline", "Polyline", "PL");
 pub static RECTANGLE: C = draw("rectangle", "Rectangle", "REC").pair(&["template"]);
+pub static POLYGON: C = draw("polygon", "Polygon", "POL");
 pub static ARC: C = draw("arc", "Arc", "A").pair(&["compass"]);
 pub static CIRCLE: C = draw("circle", "Circle", "C").pair(&["compass"]);
 pub static OFFSET: C = op("offset", "Offset", F::Sketch, T::Draw, "OF");
 pub static TRIM: C = op("trim", "Trim", F::Sketch, T::Draw, "TR");
+pub static EXTEND: C = op("extend", "Extend", F::Sketch, T::Draw, "EXT");
 pub static FILLET: C = op("fillet", "Fillet", F::Sketch, T::Draw, "F");
 pub static MIRROR: C = on_selection("mirror", "Mirror", "MI");
 pub static ARRAY: C = on_selection("array", "Array", "AR");
@@ -76,10 +78,12 @@ pub static ROWS: &[&C] = &[
     &WORK_PLANE,
     &POLYLINE,
     &RECTANGLE,
+    &POLYGON,
     &ARC,
     &CIRCLE,
     &OFFSET,
     &TRIM,
+    &EXTEND,
     &FILLET,
     &MIRROR,
     &ARRAY,

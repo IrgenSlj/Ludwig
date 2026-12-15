@@ -478,6 +478,9 @@ impl Pad {
             self.status = status;
             self.changed.chrome = true;
         }
+        if let Some(message) = out.refusal {
+            self.refuse(message.into());
+        }
         // Only the operator whose turn it is ends itself: one put down as another starts leaves the turn as it is.
         if out.done && self.entry.cmd.life == ludwig_ops::Life::Operator && self.life.current() == self.entry.cmd {
             self.life.step(ludwig_ops::Input::Done);

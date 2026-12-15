@@ -86,7 +86,24 @@ fn the_rows_are_the_callable_catalogue() {
     let mut doc = PadDocument::new(&mut pad);
     let rows = doc.rows();
     let ids: Vec<_> = rows.iter().map(|r| r.id).collect();
-    assert_eq!(ids, ["line", "polyline", "circle", "arc", "move", "copy", "rotate", "mirror", "scale"]);
+    assert_eq!(
+        ids,
+        [
+            "line",
+            "polyline",
+            "circle",
+            "arc",
+            "rectangle",
+            "polygon",
+            "trim",
+            "extend",
+            "move",
+            "copy",
+            "rotate",
+            "mirror",
+            "scale"
+        ]
+    );
     let args: Value = serde_json::from_str(rows[0].example).unwrap();
     let p = doc.propose(&scope(&doc), &json!({"id": rows[0].id, "args": args})).unwrap();
     assert_eq!(p.record["made"][0]["length"], 3000.0);

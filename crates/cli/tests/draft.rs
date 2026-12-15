@@ -77,7 +77,21 @@ fn inspection_pages_live_items_and_discovery_lists_only_callable_rows() {
     let caps = json(&["capabilities"], "");
     assert_eq!(caps["format"], "ludwig.draft-capabilities/1");
     let callable = caps["callable"].as_array().unwrap();
-    for id in ["line", "polyline", "circle", "arc", "move", "copy", "rotate", "mirror", "scale"] {
+    for id in [
+        "line",
+        "polyline",
+        "circle",
+        "arc",
+        "rectangle",
+        "polygon",
+        "trim",
+        "extend",
+        "move",
+        "copy",
+        "rotate",
+        "mirror",
+        "scale",
+    ] {
         assert!(callable.iter().any(|name| name == id));
     }
     assert!(callable.iter().all(|id| id != "extrude"));

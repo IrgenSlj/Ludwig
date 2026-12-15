@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** M5, binding the tested rectangle and polygon constructions to typed arguments and pointer picks. The
+**Now:** M7, fillet and chamfer. Rectangle, Polygon, Trim and Extend are available by pointer and typed proposal. The
 saved-book reader is runnable through
 `ludwig draft` ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 The 2D hit suite covers tolerant internal circle contact in both operand orders,
@@ -338,17 +338,49 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   fixture keeps all 1,000 candidate lines in one aperture, with the original snap tie order. The macOS
   transfer review sets ceilings of 170 KiB for Pad and 222 KiB for drafting.
 
-### M5 onward: one line each until they come up
+### M5 Rectangle and polygon
 
-- **M5 Rectangle and polygon:** the kernel builds a rectangle from opposite corners or a side and a height
-  witness, and a regular polygon from a circumcircle vertex or incircle side midpoint. Native and WASI tests
-  exercise closure, translation, tolerances and model bounds. Next, bind typed arguments and pointer picks to
-  these constructors, with one-step undo and reopen. Keep template-guided sketching on the Pad's existing row.
-- **M6 Trim and extend:** in `cut`; the pick names a span and a side (moved here from 2.5); quick mode trims against
-  every visible curve. No hit refuses with a reason instead
-  of deleting silently. A trimmed circle becomes an arc.
-- **M7 Fillet and chamfer:** the side comes from the picks, never from argument order (O7). Radius 0 makes a corner. A
-  radius too big is refused with the largest that fits. A chamfer too long is an error (O8).
+- [x] **5.1 Kernel.** Build rectangles from opposite corners or a side and a height witness. Build regular
+  polygons from a centre and either a vertex or a side midpoint. Check closure, translation, model bounds and
+  tolerances on native and WASI.
+- [x] **5.2 Drafting.** Pointer picks and typed references use the same constructors and leave one exact path.
+  Tab switches construction mode and Polygon accepts a side count. Verify preview, typed commit, undo, redo
+  and reopen. The Pad retains its template for hand sketching.
+
+| Typed command | Arguments |
+|---|---|
+| `rectangle` | `{"corners":[a,b]}` or `{"side_height":[a,b,witness]}` |
+| `polygon` | `{"sides":6,"vertex":[centre,vertex]}` or `{"sides":6,"side_midpoint":[centre,midpoint]}` |
+
+Each point is a reference or a model-space coordinate pair. The height witness sets the signed perpendicular
+distance from the first side.
+
+### M6 Trim and extend
+
+- [x] **6.1 Kernel.** Trim removes the interval under the pick between the nearest interior hits or the span's
+  ends. A circle needs two distinct cuts and becomes one arc. Extend takes a free end to the first forward hit
+  on a finite boundary. It follows the original line or circle. A miss, overlap or ambiguous pick refuses the edit.
+- [x] **6.2 Drafting.** Quick mode uses live exact spans on the active visible sheet. For a typed call, use
+  `{"pick":{"curve":{"item":"wall","span":0},"near":[250,0]}}` with optional `boundaries` containing named item/span
+  references. Choose a witness on the portion to remove for Trim or near the open end for Extend. Hover
+  draws the retained or extended geometry. A split keeps the original item ID on the first surviving path
+  and allocates an ID for the second. Both preserve the pen and commit in one undo step. Trimming a closed
+  polyline joins the surviving spans into one open path. Scope follows the active sheet's coordinate frame.
+  A typed proposal lists the preserved item in `changed` and any new fragment in `made`.
+- [x] **6.3 Wasm gate.** Exercise the four commands after transfer, including a split and an extension after
+  reopen. The drafting transfer ceiling is 234 KiB, with Pad and input budgets unchanged.
+
+### M7 Fillet and chamfer
+
+1. Build the headless corner solver for picked line and circular-arc spans. The two picked sides determine
+   the result independent of argument order (O7). A zero-radius fillet makes a sharp corner. For an
+   oversized radius, return the largest feasible radius. Refuse a chamfer whose setbacks exceed the
+   available edges (O8).
+2. Bind both operators to typed proposals and pointer preview using the same solver. Check preservation of
+   untouched spans, exact contacts, one-step undo, reopen, and native/WASI agreement. Then move to M8.
+
+### M8 onward
+
 - **M8 The arrangement experiment:** four cases (a tangent arc on a line, overlapping arcs on one circle, three curves
   through one point, the frame's arch with its opening). It passes when the faces' areas match the closed form and the
   oracle. Stop rule: if they don't after three commits, stop and re-plan here with what failed.
@@ -375,7 +407,7 @@ M13, plot with print.
 | D4 | A font reader for text outlines (a new dependency) | M13 | Asks the owner |
 | D5 | How an agent drives the 2D commands (Q7) | M2 review | Decided at the M2 review as proposed: the same command rows as the hand's, each input a value or a reference resolved once, never a screen point, no persistent constraint yet; a batch runs dry by default, its proposal judges the checks sent with it, and the commit is a separate call. Built: references and the batch (2.4b), the hand equal to the batch to the bit (2.4c), the dry call and its commit, the hand equal to the call (3.2) (DECISIONS "An agent drives the 2D commands by references and batches, the hand by tools") |
 | D6 | How a transform reaches a drafted path | 3.3 | Decided at 3.3 as proposed: the path's coordinates are rewritten through `place` with its place folded in, so a mirror is possible and the file holds the exact result; the pad's own drag keeps moving any item by its place (DECISIONS "A transform rewrites a drafted path's coordinates; the pad's drag moves any item by its place") |
-| D7 | How a full circle is stored | 4.1b | An authored circle is one carrier with exact radius and centre. The path stores its two canonical half arcs and adds optional `circle_radius` to `ludwig.sketch/1`. The reader verifies that the two spans agree with the carrier. Older readers can draw the two spans. A path saved without the field still has two independent arc references. Revisit when trim (M6) or arrangement (M8) needs it |
+| D7 | How a full circle is stored | 4.1b | An authored circle is one carrier with exact radius and centre. The path stores its two canonical half arcs and adds optional `circle_radius` to `ludwig.sketch/1`. The reader verifies that the two spans agree with the carrier. Older readers can draw the two spans. A path saved without the field still has two independent arc references. Trim (M6) uses span 0 as the full carrier and writes the result as an ordinary arc. Revisit for arrangement (M8) |
 
 ## Reviews
 

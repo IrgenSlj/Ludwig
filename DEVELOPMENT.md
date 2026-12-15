@@ -76,6 +76,7 @@ cargo test --locked -p ludwig-agent --test pad
 cargo test --locked -p ludwig-cli --test draft
 cargo test --locked -p ludwig-plane --test tangent_three
 cargo test --locked --target wasm32-wasip1 -p ludwig-plane --test tangent_three
+cargo test --locked --target wasm32-wasip1 -p ludwig-plane -p ludwig-drafting --test cut --test straight_shapes
 cargo test --locked -p ludwig-preview --test session_history
 cargo test --locked -p ludwig-geometry-occt --features native --test parallel_open
 cargo run --locked --no-default-features --features occt -p ludwig-cli -- qualify --backend occt

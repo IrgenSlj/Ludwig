@@ -1,0 +1,239 @@
+//! Drafting picks and atomic path edits for the kernel's finite trim and extend operations.
+
+use crate::refs::{self, CurveRef, Curves, TOL};
+use crate::tool::{APERTURE_PX, add};
+use ludwig_plane::curve::{Curve, Refusal};
+use ludwig_plane::cut::{self, End, Fault};
+use ludwig_plane::path::Path;
+use ludwig_plane::place::Motion;
+use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::edit::Edit;
+use ludwig_sketchbook::json::{Fields, Value};
+use ludwig_sketchbook::model::{self, Body, Item, ItemId};
+use ludwig_sketchbook::paint;
+use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
+
+#[derive(Clone, Copy)]
+enum Operation {
+    Trim,
+    Extend,
+}
+
+pub(crate) fn trim_tool() -> Box<dyn Tool> {
+    Box::new(Operation::Trim)
+}
+
+pub(crate) fn extend_tool() -> Box<dyn Tool> {
+    Box::new(Operation::Extend)
+}
+
+pub(crate) fn trim_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    Operation::Trim.call(args, cx)
+}
+
+pub(crate) fn extend_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    Operation::Extend.call(args, cx)
+}
+
+struct Change {
+    id: ItemId,
+    pen: ludwig_sketchbook::pen::Pen,
+    scale: f64,
+    paths: Vec<Path>,
+}
+
+impl Change {
+    fn edits(self, cx: &mut Cx) -> Vec<Edit> {
+        let mut paths = self.paths.into_iter();
+        let first = paths.next().expect("a cut keeps at least one path");
+        let mut edits = vec![Edit::Reshape { sheet: cx.sheet.clone(), id: self.id, path: first }];
+        edits.extend(paths.map(|path| add(cx, self.pen, self.scale, path)));
+        edits
+    }
+
+    fn preview(self) -> Outcome {
+        let parts = self
+            .paths
+            .into_iter()
+            .map(|path| paint::path(&model::Path { path, scale: self.scale }, self.pen, model::Place::IDENTITY))
+            .collect();
+        Outcome::draft(Draft { parts, hidden: vec![self.id] })
+    }
+}
+
+impl Operation {
+    fn call(self, args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+        if let Value::Obj(keys) = args
+            && keys.iter().any(|(key, _)| !matches!(key.as_str(), "pick" | "boundaries"))
+        {
+            return Err("expected pick and optional boundaries".into());
+        }
+        let fields = Fields::of(args).map_err(|e| e.to_string())?;
+        let pick = fields.need("pick").and_then(Fields::of).map_err(|e| e.to_string())?;
+        let key = pick.req("curve").map_err(|e| e.to_string())?;
+        let near = pick.req("near").map_err(|e| e.to_string())?;
+        let explicit: Option<Vec<CurveRef>> = fields.opt("boundaries").map_err(|e| e.to_string())?;
+        let curves = crate::call::curves(cx);
+        let change = self.change(cx, &curves, &key, near, explicit.as_deref())?;
+        Ok(change.edits(cx))
+    }
+
+    fn change(
+        self,
+        cx: &Cx,
+        curves: &Curves,
+        key: &CurveRef,
+        near: Point2,
+        explicit: Option<&[CurveRef]>,
+    ) -> Result<Change, &'static str> {
+        let sheet =
+            cx.active().filter(|s| !s.head.locked && !s.head.hidden).ok_or("choose a visible, unlocked sheet")?;
+        let item = sheet.item(&key.item).filter(|i| !i.meta.deleted).ok_or("picked item is missing")?;
+        let Body::Path(body) = &item.body else { return Err("pick an exact path") };
+        let placed;
+        let path = if item.place.is_identity() {
+            &body.path
+        } else {
+            placed = placed_path(item, &body.path)?;
+            &placed
+        };
+        let boundaries = boundaries(curves, key, explicit)?;
+        let paths = match self {
+            Self::Trim => trim_path(path, key.span, near, boundaries)?,
+            Self::Extend => vec![extend_path(path, key.span, near, boundaries)?],
+        };
+        Ok(Change { id: key.item.clone(), pen: item.pen(), scale: body.scale, paths })
+    }
+}
+
+fn placed_path(item: &Item, path: &Path) -> Result<Path, &'static str> {
+    let model::Place { a, b, t } = item.place;
+    let motion = Motion::similar(a, b, t).map_err(|_| "path placement is invalid")?;
+    motion.path(path, TOL).map_err(|r| refusal(r.why))
+}
+
+fn boundaries(curves: &Curves, key: &CurveRef, explicit: Option<&[CurveRef]>) -> Result<Vec<Curve>, &'static str> {
+    match explicit {
+        Some([]) => Err("choose at least one boundary"),
+        Some(keys) => keys
+            .iter()
+            .map(|b| {
+                if b == key {
+                    Err("the picked span cannot be its own boundary")
+                } else {
+                    curves.curve(b).ok_or("boundary does not resolve")
+                }
+            })
+            .collect(),
+        None => Ok(curves.iter().filter(|(i, _)| curves.key(*i) != Some(key)).map(|(_, c)| *c).collect()),
+    }
+}
+
+fn trim_path(path: &Path, span: usize, near: Point2, boundaries: Vec<Curve>) -> Result<Vec<Path>, &'static str> {
+    if let Some(circle) = path.circle() {
+        if span != 0 {
+            return Err("an authored circle has only span 0");
+        }
+        let result = cut::trim(&circle.into(), near, boundaries, TOL).map_err(reason)?;
+        return path_from(result.after).map(|p| p.into_iter().collect());
+    }
+    let curves = path.curves();
+    let picked = curves.get(span).ok_or("picked span is missing")?;
+    let result = cut::trim(picked, near, boundaries, TOL).map_err(reason)?;
+    let left = curves[..span].iter().copied().chain(result.before);
+    let right = result.after.into_iter().chain(curves[span + 1..].iter().copied());
+    if path.closed() {
+        return path_from(right.chain(left)).map(|p| p.into_iter().collect());
+    }
+    Ok([path_from(left)?, path_from(right)?].into_iter().flatten().collect())
+}
+
+fn extend_path(path: &Path, span: usize, near: Point2, boundaries: Vec<Curve>) -> Result<Path, &'static str> {
+    if path.closed() {
+        return Err("extension needs an open path");
+    }
+    let mut curves = path.curves().to_vec();
+    let picked = curves.get_mut(span).ok_or("picked span is missing")?;
+    let end = cut::picked_end(picked, near, TOL).map_err(reason)?;
+    if (end == End::Start && span != 0) || (end == End::Finish && span + 1 != path.curves().len()) {
+        return Err("pick near a free end of the path");
+    }
+    *picked = cut::extend(picked, end, boundaries, TOL).map_err(reason)?;
+    path_from(curves)?.ok_or("extension produced an empty path")
+}
+
+fn path_from(curves: impl IntoIterator<Item = Curve>) -> Result<Option<Path>, &'static str> {
+    let mut curves = curves.into_iter().peekable();
+    let Some((from, _)) = curves.peek().and_then(Curve::ends) else { return Ok(None) };
+    let spans: Vec<_> = curves.map(|c| refs::span(&c)).collect();
+    Path::new(from, &spans, TOL).map(Some).map_err(|r| refusal(r.why))
+}
+
+fn refusal(r: Refusal) -> &'static str {
+    match r {
+        Refusal::OutOfSpace => "cut leaves model space",
+        Refusal::Degenerate => "cut leaves an edge at or below model resolution",
+        Refusal::OffCircle => "cut does not meet the arc within model resolution",
+    }
+}
+
+fn reason(fault: Fault) -> &'static str {
+    match fault {
+        Fault::InvalidPick => "pick nearer the intended end or interval",
+        Fault::PickAtCut => "pick to one side of the boundary",
+        Fault::NoBoundary => "no usable boundary in the picked direction or interval",
+        Fault::Overlap => "the picked span and a boundary overlap",
+        Fault::NoEnd => "extension needs an open path",
+        Fault::Refused(r) => refusal(r),
+    }
+}
+
+fn nearest(curves: &Curves, near: Point2, aperture: f64) -> Result<&CurveRef, &'static str> {
+    let mut best = None;
+    let mut closest = f64::INFINITY;
+    let mut next = f64::INFINITY;
+    for (i, curve) in curves.iter() {
+        let Some((_, at)) = curve.nearest(near) else { continue };
+        let distance = at.distance(near);
+        if distance < closest {
+            best = curves.key(i);
+            next = closest;
+            closest = distance;
+        } else {
+            next = next.min(distance);
+        }
+    }
+    let key = best.filter(|_| closest <= aperture).ok_or("pick an exact path within the cursor aperture")?;
+    if next - closest <= TOL.mm() {
+        return Err("pick where one span is clearly nearer");
+    }
+    Ok(key)
+}
+
+impl Tool for Operation {
+    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        let (near, pick) = match *ev {
+            Event::End { p, .. } => (p.at, true),
+            Event::Move { p } | Event::Hover { p } => (p.at, false),
+            Event::Cancel => return Outcome::clear(),
+            _ => return Outcome::default(),
+        };
+        let curves = crate::call::curves(cx);
+        let change = nearest(&curves, near, APERTURE_PX * cx.units_per_px)
+            .and_then(|key| self.change(cx, &curves, key, near, None));
+        match change {
+            Ok(change) if pick => Outcome::commit(change.edits(cx)),
+            Ok(change) => change.preview(),
+            Err(message) if pick => Outcome::refusal(message),
+            Err(_) => Outcome::clear(),
+        }
+    }
+
+    fn latching(&self) -> bool {
+        false
+    }
+
+    fn aided(&self) -> bool {
+        false
+    }
+}

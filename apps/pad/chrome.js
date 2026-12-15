@@ -43,18 +43,20 @@ export class Chrome {
     this.toolMode = $('#tool-mode');
     this.toolMode.addEventListener('click', () => send({ do: 'cycle' }));
     this.tangentRadius = $('#tangent-radius');
-    this.tangentRadius.addEventListener('input', () => {
-      const field = this.tangentRadius;
-      const text = field.validity.badInput ? '-' : field.value === '' ? '' : String(field.valueAsNumber);
-      send({ do: 'text', text });
-    });
-    this.tangentRadius.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter' && event.key !== 'Escape') return;
-      this.tangentRadius.blur();
-      if (event.key === 'Escape') send({ do: 'cancel' });
-      event.preventDefault();
-      event.stopPropagation();
-    });
+    this.polygonSides = $('#polygon-sides');
+    for (const field of [this.tangentRadius, this.polygonSides]) {
+      field.addEventListener('input', () => {
+        const text = field.validity.badInput ? '-' : field.value === '' ? '' : String(field.valueAsNumber);
+        send({ do: 'text', text });
+      });
+      field.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== 'Escape') return;
+        field.blur();
+        if (event.key === 'Escape') send({ do: 'cancel' });
+        event.preventDefault();
+        event.stopPropagation();
+      });
+    }
     this.column = new Column($('#column'));
     this.tools = new Tools($('#tools'), this.column, send);
     this.values = new Values($('#values'), this.column, send);
@@ -206,17 +208,28 @@ export class Chrome {
       'Pick the start, centre, then end direction',
       'Pick both ends, then the side and height of the bow',
     ][st.choice?.[0] ?? 0]);
+    else if (s.tool === 'rectangle') say.push(st.choice?.[0]
+      ? 'Pick a side, then its height'
+      : 'Pick opposite corners');
+    else if (s.tool === 'polygon') say.push(st.choice?.[0]
+      ? 'Pick the centre, then a side midpoint'
+      : 'Pick the centre, then a vertex');
+    else if (s.tool === 'trim') say.push('Pick the portion to remove');
+    else if (s.tool === 'extend') say.push('Pick near the end to extend');
     else if (s.tool === 'move' || s.tool === 'copy') say.push('Pick a base point, then a destination · Esc cancels');
     else if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
     const polylineMode = s.tool === 'polyline' && st.choice;
     if (s.tool === 'polyline' && !polylineMode) say.push('Pick the start, then the next vertex');
     if (polylineMode) say.push('Pick the next vertex · Enter ends · Tab changes segment type');
-    const hasMode = s.tool === 'mirror' || s.tool === 'circle' || s.tool === 'arc' || polylineMode;
+    const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon'].includes(s.tool) || polylineMode;
     if (st.choice && !hasMode) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
     const tangent = s.tool === 'circle' && st.choice?.[0] === 3;
-    box.classList.toggle('tangent-circle', tangent);
+    const polygon = s.tool === 'polygon';
+    box.classList.toggle('numeric-tool', tangent || polygon);
+    this.polygonSides.hidden = !polygon;
+    if (!polygon) this.polygonSides.value = this.polygonSides.defaultValue;
     this.tangentRadius.hidden = !tangent;
     if (!tangent) this.tangentRadius.value = '';
     this.toolMode.hidden = !hasMode;
@@ -228,6 +241,10 @@ export class Chrome {
       this.toolMode.removeAttribute('aria-pressed');
     } else if (s.tool === 'arc') {
       this.toolMode.textContent = ['Three points', 'Centre · CCW', 'Centre · CW', 'Chord and bow'][st.choice?.[0] ?? 0];
+      this.toolMode.removeAttribute('aria-pressed');
+    } else if (s.tool === 'rectangle' || polygon) {
+      const modes = polygon ? ['Vertex radius', 'Side radius'] : ['Opposite corners', 'Side and height'];
+      this.toolMode.textContent = modes[st.choice?.[0] ?? 0];
       this.toolMode.removeAttribute('aria-pressed');
     } else if (polylineMode) {
       this.toolMode.textContent = 'Tangent arc';

@@ -73,7 +73,7 @@ share a construction without sharing its result or the way it is started.
 
 **Ludwig only:**
 - **view:** orbit, view, work plane.
-- **2D construction:** offset, trim, fillet, mirror, array.
+- **2D construction:** polygon, trim, extend, offset, fillet, mirror, array. Rectangle, Polygon, Trim and Extend are available in Ludwig 2D with [typed arguments and pointer picks](PLANE.md#m5-rectangle-and-polygon).
 - **solids:** extrude, revolve, loft, sweep, shell, union, subtract, intersect.
 - **transform:** move, copy, rotate, scale, align. The pad moves by selection.
 - **site and building:** site, setback, envelope, floors, grid, level.

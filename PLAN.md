@@ -3,7 +3,7 @@
 Modes, module map, flows and build order: [docs/MASTERPLAN.md](docs/MASTERPLAN.md). The engineering spec, which the milestones below consume: [docs/spec/README.md](docs/spec/README.md). Every owner request for the pad, the design and the base, with its stage and state: [docs/BACKLOG.md](docs/BACKLOG.md).
 
 **Status (2026-12-15).** Ludwig 2D and Pad share commands, data and tests. Line, Polyline, Move, Copy, Rotate,
-Mirror, Scale, Circle and Arc work by hand and through typed proposals. Drafting includes tangent polyline
+Mirror, Scale, Circle, Arc, Rectangle, Polygon, Trim and Extend work by hand and through typed proposals. Drafting includes tangent polyline
 continuation, fixed-radius circles tangent to two picked edges and saved analytic carriers. The
 [Pad workflow](docs/SKETCHBOOK.md) covers autosave recovery, tracing and live Screen sharing, physical instruments,
 freehand stabilization, navigation and raster Plot. The [session audit](docs/BACKLOG.md#session-follow-through-2026-12-15) and
@@ -14,9 +14,10 @@ basic 3D. CAD, BIM and CNC enter through phase-specific workflows. Standalone Pa
 
 **Precision pass.** M4 now builds and picks three-tangent circles on finite edges. Drafting previews and saved
 curves share an analytic scene record, and point selection and eraser sweeps read the curves. The dense snap
-fixture is part of the transfer and input gate. M5 has headless rectangle and polygon constructions. Its
-pointer and typed host bindings are the next implementation slice, followed by trim and extend. Preview 0
-has revision-bound sections, geometry-based mesh invalidation, signed grid intent, and a browser worker.
+fixture is part of the transfer and input gate. M5 adds closed rectangles and polygons through pointer or typed
+inputs. M6 adds finite-boundary trim and extend, including circle-to-arc trim and atomic path splits. M7 is next:
+fillet and chamfer the corner selected by two picks, then qualify the arrangement in M8. Preview 0 has revision-bound
+sections, geometry-based mesh invalidation, signed grid intent, and a browser worker.
 
 ## Checkpoint after the engineering review
 
@@ -36,7 +37,7 @@ The OCCT CLI emitted valid JSON and passed 139/139 frame checks. Run the focused
 
 ## Active development order
 
-1. **Complete the 2D kernel sequence.** Finish M4's analytic display and picks and its three-tangent construction. Then take the rectangle and polygon, trim and extend, fillet and chamfer, and arrangement milestones in order. Continue through offset, arrays, regions, measurements and dimensions against the acceptance criteria in the plane roadmap. For each operation, qualify model millimetres, refusal and tolerance cases, native/WASI agreement, and one save/reopen and undo replay through the drafting host where applicable. [Plane roadmap](docs/PLANE.md#steps)
+1. **Complete the 2D kernel sequence.** M4–M6 are implemented. Start with headless fillet and chamfer in M7, then bind pointer and typed input. Qualify line and circular-arc carriers, pick-order independence, the largest feasible fillet, overlong chamfer refusal and one-step undo before starting arrangement work in M8. Continue through offset, arrays, regions, measurements and dimensions. For each operation, qualify model millimetres, refusal and tolerance cases, native/WASI agreement, and one save/reopen and undo replay through the drafting host where applicable. [Plane roadmap](docs/PLANE.md#steps)
 2. **Qualify a manual Ludwig 2D workflow.** Construct and edit a closed line-and-arc profile with a hole, snap and dimension it, save and reopen it, then issue a vector A4 page at 1:50. An independent reader must measure a 1,000 mm model line at 20 mm on the page. Test intent and appearance separately, including deep zoom, a large translation, a dense snap aperture and printer scale. Expose precision tools and current input guidance in Ludwig 2D. Use the completed operations to settle the shared and host-specific rows in the command table. [Commands](docs/COMMANDS.md) · [Viewport contract](docs/spec/08-preview-viewport-and-gpu.md#precision-contract-for-2d-and-3d)
 3. **Coordinate with Preview 0 in parallel.** Limit 3D implementation during the 2D sequence to corrections needed to keep the comparison host trustworthy. Protect numeric commit, signed array edits, mesh and section freshness, measurement provenance, and narrow layouts. Specify profile transfer, section projection, persistent occurrence identity and background jobs now. Build the first closed-profile → extrusion → section → STEP workflow after the 2D acceptance slice. [3D reference backlog](docs/BACKLOG.md#u-model-drawing-and-agent)
 4. **Follow with the Pad routing and native harness milestones.** Exercise one line across three painted paper footprints with one undo and reopen, then qualify freehand continuity. Carry the checked Line through the scripted host with the exact proposal, scope, approval, final read-back, and undo. Reuse the qualified editing operations for the later provider and MCP work. [Pad layer routing](docs/SKETCHBOOK.md#layers-references-and-recent-projects) · [Agent contract](docs/AGENT-MODEL.md#the-native-loop)

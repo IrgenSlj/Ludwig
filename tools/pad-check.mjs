@@ -12,7 +12,7 @@ import { BookAutosave } from '../apps/pad/autosave.js';
 // docs/DECISIONS.md, "Ludwig Pad's module budget" and "Ludwig Pad reads and writes its JSON itself".
 const BUDGET = { rawBytes: 512 * 1024, gzipBytes: 170 * 1024, inputP99Ms: 1, loadMs: 1500 };
 // The drafting module's gzip ceiling, set at the M2 review and looked at again after each milestone (docs/PLANE.md).
-const DRAFTING_GZIP = 222 * 1024;
+const DRAFTING_GZIP = 234 * 1024;
 const bytes = readFileSync(new URL('../apps/pad/pad.wasm', import.meta.url));
 const pad = new Pad(await instantiate(bytes), 7, 0);
 const fails = [];
@@ -516,6 +516,47 @@ check(tangentChain.made[0].body.spans.slice(1).every(s => s.ccw && bits(s.center
 check(/tangent_ends/.test(refusal(() => arcPad.call({
   id: 'polyline', args: { refs: [[-5, 0], [0, 0], [5, 5]], tangent_ends: [1] },
 }))), 'a tangent arc needs a previous span');
+
+const shapePad = new Pad(await instantiate(dBytes), 15, 0);
+for (const [id, args, start, spans] of [
+  ['rectangle', { corners: [[8530000, -6000000], [8530010, -5999993]] }, [8530000, -6000000], 4],
+  ['rectangle', { side_height: [[0, 0], [4, 3], [0, 5]] }, [0, 0], 4],
+  ['polygon', { sides: 8, vertex: [[-25, -25], [-15, -25]] }, [-15, -25], 8],
+]) {
+  const shape = shapePad.call({ id, args });
+  const body = shape.made[0].body;
+  check(bits(body.start) === bits(start) && bits(body.spans.at(-1).to) === bits(start) && body.spans.length === spans,
+    `${id} makes one closed path in model millimetres`);
+  shapePad.commit(shape);
+}
+check(/sides/.test(refusal(() => shapePad.call({
+  id: 'polygon', args: { sides: 2, side_midpoint: [[0, 0], [10, 0]] },
+}))), 'an invalid polygon count refuses');
+
+const cutPad = new Pad(await instantiate(dBytes), 16, 0);
+const fences = [[[-25, 0], [25, 0]], [[-10, -5], [-10, 5]], [[10, -5], [10, 5]], [[35, -5], [35, 5]]];
+const cutIds = fences.map(refs => {
+  const line = cutPad.call({ id: 'line', args: { refs } });
+  cutPad.commit(line);
+  return line.made[0].id;
+});
+const trim = cutPad.call({ id: 'trim', args: { pick: { curve: { item: cutIds[0] }, near: [0, 0] } } });
+check(trim.changed[0].id === cutIds[0] && bits(trim.changed[0].body.spans[0].to) === bits([-10, 0])
+  && bits(trim.made[0].body.start) === bits([10, 0]), 'trim splits the exact path and keeps the first id');
+cutPad.commit(trim);
+const savedCut = cutPad.book();
+cutPad.command({ do: 'undo' });
+const cutItems = () => JSON.parse(cutPad.book()).sheets[0].items.filter(i => !i.meta.deleted);
+check(cutItems().length === 4 && cutItems()[0].body.spans[0].to[0] === 25, 'one undo restores the entire trim');
+cutPad.command({ do: 'load', book: savedCut });
+const extension = cutPad.call({
+  id: 'extend',
+  args: { pick: { curve: { item: trim.made[0].id }, near: [22, 0] }, boundaries: [{ item: cutIds[3] }] },
+});
+check(extension.made.length === 0 && bits(extension.changed[0].body.spans[0].to) === bits([35, 0]),
+  'reopened trimmed span extends to the named finite boundary');
+cutPad.commit(extension);
+check(cutItems().find(i => i.meta.id === trim.made[0].id).body.spans[0].to[0] === 35, 'extend retains the path id');
 
 const coverPad = new Pad(await instantiate(bytes), 14, 0);
 let visibleSheets;
