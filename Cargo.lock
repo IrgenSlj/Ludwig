@@ -707,7 +707,10 @@ dependencies = [
 name = "ludwig-mcp"
 version = "0.0.0"
 dependencies = [
- "ludwig-engine",
+ "ludwig-agent",
+ "ludwig-drafting",
+ "ludwig-sketchbook",
+ "serde_json",
 ]
 
 [[package]]

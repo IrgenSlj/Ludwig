@@ -10,4 +10,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-ludwig-engine = { path = "../engine" }
+ludwig-agent = { path = "../agent" }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[dev-dependencies]
+ludwig-drafting = { path = "../drafting" }
+ludwig-sketchbook = { path = "../sketchbook" }

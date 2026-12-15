@@ -28,7 +28,9 @@ const ALLOWED: &[(&str, &[&str])] = &[
     (
         "cli",
         &[
+            "ludwig-agent",
             "ludwig-drafting",
+            "ludwig-mcp",
             "ludwig-sketchbook",
             "ludwig-engine",
             "ludwig-geometry",
@@ -38,7 +40,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "ludwig-qualify",
         ],
     ),
-    ("mcp", &["ludwig-engine"]),
+    // The agent's tool table over the Model Context Protocol; the 2D session in its transcript tests.
+    ("mcp", &["ludwig-agent", "ludwig-drafting", "ludwig-sketchbook"]),
     // The model stream: no workspace crate.
     ("llm", &[]),
     // The agent loop over a drawing: the stream, and the 2D session it drives through the drafting rows.
