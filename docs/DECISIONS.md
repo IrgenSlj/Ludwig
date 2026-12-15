@@ -23,6 +23,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 ## Both programs and the test site: [decisions/application.md](decisions/application.md)
 
 - Open: application shape
+- Proposed: the direct loop and the owner's agent host over the same table (V7, 2026-12-15)
 - Agents reach Ludwig through one tool table, served over stdio MCP first (V6, V7, 2026-12-15)
 - Ludwig 2D goes the shortest way to an issued drawing (V8–V10, 2026-12-15)
 - An agent drives the 2D commands by references and batches, the hand by tools (D5, 2026-12-13)

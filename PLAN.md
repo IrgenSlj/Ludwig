@@ -6,8 +6,9 @@ Modes, module map, flows and build order: [docs/MASTERPLAN.md](docs/MASTERPLAN.m
 Mirror, Scale, Circle, Arc, Rectangle, Polygon, Trim, Extend, Fillet and Chamfer work by hand and through typed
 proposals, on native and WASI to the bit. The agent's document port inspects, proposes dry with checks and commits
 an approved proposal on its scope; `ludwig draft mcp BOOK` serves that over stdio MCP, saves each commit, and with
-`--approve ask` commits only on the person's yes in the client. Preview 0 runs the 3D comparison host. Next: N3,
-the hosts drafted for the owner.
+`--approve ask` commits only on the person's yes in the client; its schemas are closed, so strict hosts bind them.
+The direct loop and the owner's agent host are drafted for review (N3). Preview 0 runs the 3D comparison host.
+Next: N4, the arrangement (M8).
 
 ## Now and next
 
@@ -20,7 +21,7 @@ review of 2026-12-15 that set this order is in `lab/research/plan-review-2026-12
 |---|---|---|---|
 | N1 | One order: this queue, fixed anchors, the agent plan trimmed, M3–M7 reviews caught up, the owner's answers recorded | One owner of order; no dead anchor | done 2026-12-15 |
 | N2 | MCP adapter for the 2D tools. N2.1 the tool table in `ludwig-agent`; N2.2 the protocol core in `ludwig-mcp`, no I/O; N2.3 `ludwig draft mcp BOOK` with saves and an approval policy; N2.4 approval asked of the person through the client; N2.5 the stateless version, which the owner's agent host speaks; N2.6 closed argument schemas per row, so strict hosts can bind `propose` | A JSON-RPC transcript replays to the byte; a spawned server draws the Line fixture into a book that reopens; stale, superseded, failed-check, changed-file and read-only refusals each tested | [Agent](docs/AGENT-MODEL.md#hosts) |
-| N3 | Agent hosts, drafted: one port and tool table under MCP, a direct model loop and the owner's agent host | The owner reviews the draft | [Agent](docs/AGENT-MODEL.md#hosts) |
+| N3 | Agent hosts, drafted: one port and tool table under MCP, a direct model loop and the owner's agent host. Drafted 2026-12-15; BACKLOG questions 13–15 wait on the owner | The owner reviews the draft | [Agent](docs/AGENT-MODEL.md#hosts) |
 | N4 | M8 arrangement of lines and arcs | The four fixture cases; every input order and reversal equal to the bit; Euler's count; WASI; three-commit stop rule | [PLANE M8](docs/PLANE.md#m8-the-arrangement-experiment) |
 | N5 | M11 boundary, area and measure; the hatch clip on arcs | The arched frame's face and hole found by a pick, areas equal to the closed form | [PLANE M11](docs/PLANE.md#m11-boundary-area-measure-hatch) |
 | N6 | M12 dimensions in the current pen | Each kind measures exactly and follows its snaps after an edit | [PLANE M12](docs/PLANE.md#m12-dimension) |

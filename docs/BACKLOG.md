@@ -55,7 +55,7 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 
 ## Waiting on the owner
 
-Questions parked while the work went on (2026-12-12 to 13). Ask them together; each answer becomes a row or a
+Questions parked while the work went on (2026-12-12 to 15). Ask them together; each answer becomes a row or a
 change to one.
 
 1. May the pad name the architects behind the round glasses and the cocktail glass? For now they are
@@ -76,6 +76,16 @@ change to one.
     leave timers (350, 1000 and 400 ms) and `rest.js` the order in which keys rest and wake. Should they move into
     the crate, or may the client keep timers that only show and hide keys, with their times from the display
     settings? A ground rule either way (T2).
+13. A direct loop to a hosted model needs HTTPS, which Ludwig will not write itself. Recommended: run the
+    system's own HTTP client as a process (no new crate; the system's certificates and proxies; the key passed
+    on its standard input, never on its command line). Or a TLS crate (a new dependency), or local models only
+    (V7, AGENT-MODEL "Hosts").
+14. Your agent host: spawn `ludwig draft mcp` as now, then reach the open app over loopback HTTP (recommended),
+    or link Ludwig's crates into its process (one binary, two repositories' versions tied) (V7)?
+15. When your agent host commits, who asks the person? Recommended: its own write gate, with Ludwig at
+    `--approve checked`. Or Ludwig's form (`--approve ask`), which needs the host to answer `input_required`;
+    today it refuses with -32021 (V7). Either way, its schema importer should resolve local `$defs`: copied
+    inline, `propose` grows from 5.2 KB to 26.5 KB.
 
 ## Stages
 
@@ -466,7 +476,7 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V4 | Sharpen the conclusions; update the plan and its files | Done 2026-12-15 (PLAN, PLANE, AGENT-MODEL, MASTERPLAN, DECISIONS) |
 | V5 | Build autonomously from the plan, compacting often, sharpening before a big task closes, researching at a new talk; own code over dependencies | Running: PLAN N2 onward |
 | V6 | Build the MCP adapter to a high standard | PLAN N2 |
-| V7 | Draft the architecture for direct API-model inference and for native control by the owner's agent host | PLAN N3 |
+| V7 | Draft the architecture for direct API-model inference and for native control by the owner's agent host | PLAN N3: drafted 2026-12-15 (AGENT-MODEL "Hosts", DECISIONS "Proposed: the direct loop…"); questions 13–15 |
 | V8 | Order after M8: the shortest way to an issued drawing | M8 → M11 → M12 → M13 → M14 → acceptance, then M9, M10 |
 | V9 | Our own stroke lettering for drawing text | PLANE M13 (D4) |
 | V10 | A dimension takes the current pen | PLANE M12 |

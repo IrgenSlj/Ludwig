@@ -19,6 +19,23 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **AI routing and approval defaults:** which models run on-device vs remote, and
   the default approval policy per risk class.
 
+## Proposed: the direct loop and the owner's agent host over the same table (V7, 2026-12-15)
+
+- **Status:** proposed at PLAN N3 for the owner's review; the design is in AGENT-MODEL, "Hosts". BACKLOG
+  questions 13 to 15 wait on the owner.
+- **Decision:**
+  - The direct loop is ours and sans-I/O: provider stream (`ludwig-llm`) and loop (`ludwig-agent::run`), copied
+    from the owner's agent host with their tests; the table in process; the host carries out the loop's steps.
+    Hosted models need HTTPS at the host, which Ludwig does not write: the system's own client run as a process,
+    or a TLS crate (question 13).
+  - The owner's agent host spawns the stdio server (stateless, `--approve checked`) and gives `commit` its write
+    effect; next it reaches the drawing open in the app over loopback HTTP. Linking in process is not planned.
+  - Every served schema stays closed, inside one subset, with local `$defs`; a host resolves them.
+- **Rejected:** a second tool description per host (the table is the one source); the owner's host writing
+  through anything but `commit` (one writer); keys in the book or on a command line; our own TLS.
+- **Would reverse:** a host that cannot spawn a process (then the in-process link); a provider without a
+  streaming tool-call dialect (then a non-streaming request in the same loop).
+
 ## Agents reach Ludwig through one tool table, served over stdio MCP first (V6, V7, 2026-12-15)
 
 - **Status:** accepted by the owner (Q-A of the plan review). Build: PLAN N2; the two other hosts are drafted at N3.
