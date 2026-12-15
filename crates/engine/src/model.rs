@@ -219,10 +219,13 @@ impl Document {
         }
     }
 
-    pub fn allocate(&mut self) -> EntityId {
+    pub(crate) fn allocate(&mut self) -> Result<EntityId, CommandError> {
         let id = EntityId(self.next_id);
-        self.next_id += 1;
-        id
+        self.next_id = self
+            .next_id
+            .checked_add(1)
+            .ok_or_else(|| CommandError::new("entity_ids_exhausted", "no remaining entity ids"))?;
+        Ok(id)
     }
 
     pub fn part(&self, id: EntityId) -> Result<&Part, CommandError> {

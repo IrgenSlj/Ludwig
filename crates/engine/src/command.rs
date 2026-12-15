@@ -61,7 +61,7 @@ impl Command {
         let mut d = doc.clone();
         match self {
             Self::AddPart { name, outer, depth_mm } => {
-                let id = d.allocate();
+                let id = d.allocate()?;
                 d.parts.push(Part {
                     id,
                     name: name.clone(),
@@ -80,7 +80,7 @@ impl Command {
             Self::SetDepth { part, depth_mm } => d.part_mut(*part)?.depth_mm = *depth_mm,
             Self::AddOpening { part, min, max } => {
                 d.part(*part)?;
-                let id = d.allocate();
+                let id = d.allocate()?;
                 d.part_mut(*part)?.openings.push(Opening { id, min: *min, max: *max });
             }
             Self::SetOpening { part, opening, min, max } => {
@@ -106,7 +106,10 @@ impl Command {
                 d.instances.retain(|i| i.part != *part);
                 for row in 0..*rows {
                     for col in 0..*columns {
-                        let id = reuse.pop().unwrap_or_else(|| d.allocate());
+                        let id = match reuse.pop() {
+                            Some(id) => id,
+                            None => d.allocate()?,
+                        };
                         let origin = [f64::from(col) * pitch_mm[0], f64::from(row) * pitch_mm[1], 0.0];
                         d.instances.push(Instance::translated(id, *part, origin));
                     }

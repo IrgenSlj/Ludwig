@@ -66,6 +66,12 @@ struct Built {
     names: Arc<Vec<Vec<String>>>,
 }
 
+struct Prepared {
+    built: HashMap<EntityId, Built>,
+    rebuilt: Vec<EntityId>,
+    parts: Vec<PartReport>,
+}
+
 /// Same exact geometry; the name does not matter.
 fn same_geometry(a: &Part, b: &Part) -> bool {
     a.outer == b.outer && a.depth_mm == b.depth_mm && a.openings == b.openings
@@ -135,10 +141,19 @@ impl Session {
     pub fn apply(&mut self, base: u64, command: &Command, dry_run: bool) -> Result<Outcome, CommandError> {
         self.check_base(base)?;
         let next = command.apply(&self.doc)?;
-        let outcome = self.transition(next, dry_run)?;
-        if outcome.committed {
-            self.redo.clear();
+        let prepared = self.prepare(&next)?;
+        if dry_run {
+            for id in &prepared.rebuilt {
+                self.kernel.release(prepared.built[id].shape);
+            }
+            return Ok(Outcome { revision: base, committed: false, rebuilt: prepared.rebuilt, parts: prepared.parts });
         }
+        let (previous, outcome) = self.install(next, prepared);
+        self.undo.push(previous);
+        if self.undo.len() > UNDO_LIMIT {
+            self.undo.remove(0);
+        }
+        self.redo.clear();
         Ok(outcome)
     }
 
@@ -147,10 +162,9 @@ impl Session {
         self.check_base(base)?;
         let prev =
             self.undo.last().cloned().ok_or_else(|| CommandError::new("nothing_to_undo", "undo stack is empty"))?;
-        let current = self.doc.clone();
-        let outcome = self.transition(prev, false)?;
-        self.undo.pop(); // the snapshot transition() pushed
-        self.undo.pop(); // the restored document
+        let prepared = self.prepare(&prev)?;
+        let (current, outcome) = self.install(prev, prepared);
+        self.undo.pop();
         self.redo.push(current);
         Ok(outcome)
     }
@@ -160,8 +174,10 @@ impl Session {
         self.check_base(base)?;
         let next =
             self.redo.last().cloned().ok_or_else(|| CommandError::new("nothing_to_redo", "redo stack is empty"))?;
-        let outcome = self.transition(next, false)?;
+        let prepared = self.prepare(&next)?;
+        let (current, outcome) = self.install(next, prepared);
         self.redo.pop();
+        self.undo.push(current);
         Ok(outcome)
     }
 
@@ -218,27 +234,25 @@ impl Session {
         Ok(())
     }
 
-    fn transition(&mut self, next: Document, dry_run: bool) -> Result<Outcome, CommandError> {
+    fn prepare(&mut self, next: &Document) -> Result<Prepared, CommandError> {
         next.validate()?;
-        let (built, rebuilt) = self.build_all(&next)?;
+        let (built, rebuilt) = self.build_all(next)?;
         let parts = next.parts.iter().filter_map(|p| built.get(&p.id)).map(|b| b.report.clone()).collect();
-        if dry_run {
-            for id in &rebuilt {
-                self.kernel.release(built[id].shape);
-            }
-            return Ok(Outcome { revision: self.revision, committed: false, rebuilt, parts });
-        }
+        Ok(Prepared { built, rebuilt, parts })
+    }
+
+    fn install(&mut self, mut next: Document, prepared: Prepared) -> (Document, Outcome) {
+        let Prepared { built, rebuilt, parts } = prepared;
         let keep: HashSet<ShapeKey> = built.values().map(|b| b.shape).collect();
         for old in self.built.values().filter(|b| !keep.contains(&b.shape)) {
             self.kernel.release(old.shape);
         }
-        self.undo.push(std::mem::replace(&mut self.doc, next));
-        if self.undo.len() > UNDO_LIMIT {
-            self.undo.remove(0);
-        }
+        // Even a restored snapshot inherits the committed allocator's high-water mark.
+        next.next_id = next.next_id.max(self.doc.next_id);
+        let previous = std::mem::replace(&mut self.doc, next);
         self.built = built;
         self.revision += 1;
-        Ok(Outcome { revision: self.revision, committed: true, rebuilt, parts })
+        (previous, Outcome { revision: self.revision, committed: true, rebuilt, parts })
     }
 
     /// Builds every part of `doc` whose geometry differs from the committed
