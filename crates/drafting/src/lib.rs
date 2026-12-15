@@ -8,6 +8,7 @@
 mod arc;
 pub mod call;
 mod circle;
+mod corner;
 mod cut;
 pub mod mark;
 mod operator;
@@ -34,7 +35,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 13] = [
+pub static ENTRIES: [Entry; 15] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -138,6 +139,38 @@ pub static ENTRIES: [Entry; 13] = [
             call: Some(Call::new(
                 cut::extend_call,
                 r#"{"pick":{"curve":{"item":"wall"},"near":[250,0]},"boundaries":[{"item":"stop"}]}"#,
+            )),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "fillet",
+        cmd: &ludwig::FILLET,
+        group: Group::Sketch,
+        name: "Fillet",
+        kind: Kind::Plug(Plug {
+            id: "exact_fillet",
+            make: corner::fillet_tool,
+            controls: &[],
+            call: Some(Call::new(
+                corner::fillet_call,
+                r#"{"picks":[{"curve":{"item":"wall"},"near":[15,0]},{"curve":{"item":"beam"},"near":[-13,20]}],"radius":10}"#,
+            )),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "chamfer",
+        cmd: &ludwig::CHAMFER,
+        group: Group::Sketch,
+        name: "Chamfer",
+        kind: Kind::Plug(Plug {
+            id: "exact_chamfer",
+            make: corner::chamfer_tool,
+            controls: &[],
+            call: Some(Call::new(
+                corner::chamfer_call,
+                r#"{"picks":[{"curve":{"item":"wall"},"near":[15,0]},{"curve":{"item":"beam"},"near":[-13,20]}],"setbacks":[8,12]}"#,
             )),
         }),
         medium: None,

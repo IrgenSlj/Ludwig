@@ -112,6 +112,14 @@ impl Proposal {
         })
     }
 
+    /// Items the validated edit removes, in edit order.
+    pub fn removed(&self) -> impl Iterator<Item = &ItemId> {
+        self.edits.iter().filter_map(|edit| match edit {
+            Edit::Delete { id, .. } => Some(id),
+            _ => None,
+        })
+    }
+
     /// Every check met.
     pub fn ok(&self) -> bool {
         self.verdicts.iter().all(Verdict::ok)
@@ -232,7 +240,7 @@ impl ToJson for Verdict {
     }
 }
 
-/// Includes the base, proposal ID, created items, and changed records when present.
+/// Includes the base, proposal ID, created items, and changed or removed records when present.
 impl ToJson for Proposal {
     fn write(&self, out: &mut Out) {
         struct Made<'a>(&'a ItemId, &'a Body);
@@ -247,11 +255,13 @@ impl ToJson for Proposal {
             }
         }
         let made: Vec<Made> = self.made().map(|(id, b)| Made(id, b)).collect();
+        let removed: Vec<_> = self.removed().map(|id| &id.0).collect();
         let mut o = out.obj();
         o.field("base", &self.base)
             .field("proposal", &self.id)
             .field("made", &made)
             .field_if(!self.changed.is_empty(), "changed", &self.changed)
+            .field_if(!removed.is_empty(), "removed", &removed)
             .field("checks", &self.verdicts)
             .field("ok", &self.ok());
     }

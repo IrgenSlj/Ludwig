@@ -1,0 +1,338 @@
+//! Typed and pointer corner edits over the same resolved paths.
+
+use crate::cut::{nearest, path_from, placed_path};
+use crate::refs::{CurveRef, TOL};
+use crate::tool::{APERTURE_PX, add};
+use ludwig_plane::corner::{self, Corner, Fault, Pick, Side};
+use ludwig_plane::curve::{Curve, Refusal};
+use ludwig_plane::path::Path;
+use ludwig_plane::snap::{On, Snap};
+use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::edit::Edit;
+use ludwig_sketchbook::json::{self, Fields, Value};
+use ludwig_sketchbook::model::{self, Body, ItemId, Sheet, SheetId};
+use ludwig_sketchbook::paint;
+use ludwig_sketchbook::pen::Pen;
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+use std::borrow::Cow;
+
+const DEFAULT_LENGTH: f64 = 10.0;
+
+#[derive(Clone, Copy)]
+enum Operation {
+    Fillet,
+    Chamfer,
+}
+
+#[derive(Clone)]
+struct Witness {
+    key: CurveRef,
+    near: Point2,
+}
+
+struct Target<'a> {
+    path: Cow<'a, Path>,
+    index: usize,
+    pen: Pen,
+    scale: f64,
+}
+
+impl<'a> Target<'a> {
+    fn new(sheet: &'a Sheet, key: &CurveRef) -> Result<Self, &'static str> {
+        let item = sheet.item(&key.item).filter(|i| !i.meta.deleted).ok_or("picked item is missing")?;
+        let Body::Path(body) = &item.body else { return Err("pick an exact path") };
+        if body.path.circle().is_some() {
+            return Err("pick a segment or an open arc span");
+        }
+        let path = if item.place.is_identity() {
+            Cow::Borrowed(&body.path)
+        } else {
+            Cow::Owned(placed_path(item, &body.path)?)
+        };
+        if path.curves().get(key.span).is_none() {
+            return Err("picked span is missing");
+        }
+        Ok(Self { path, index: key.span, pen: item.pen(), scale: body.scale })
+    }
+
+    fn picked(&self, near: Point2) -> Pick {
+        Pick { curve: self.path.curves()[self.index], near }
+    }
+
+    fn keep(&self, side: Side) -> Result<Option<Path>, &'static str> {
+        let curves = self.path.curves();
+        if self.path.closed() || if side.keeps_start { self.index + 1 != curves.len() } else { self.index != 0 } {
+            return Err("choose free corner ends or two adjacent spans of one path");
+        }
+        if side.keeps_start {
+            path_from(curves[..self.index].iter().copied().chain(side.kept.map(|c| c.reversed())))
+        } else {
+            path_from(side.kept.into_iter().chain(curves[self.index + 1..].iter().copied()))
+        }
+    }
+
+    fn join(&self, next: usize, a: Side, b: Side, bridge: Option<Curve>) -> Result<Path, &'static str> {
+        let curves = self.path.curves();
+        let join = a.kept.map(|c| c.reversed()).into_iter().chain(bridge).chain(b.kept);
+        let path = if self.path.closed() && self.index == curves.len() - 1 && next == 0 {
+            // At the closing seam, start at the new outgoing contact (or the next unchanged span).
+            path_from(
+                b.kept
+                    .into_iter()
+                    .chain(curves[1..self.index].iter().copied())
+                    .chain(a.kept.map(|c| c.reversed()))
+                    .chain(bridge),
+            )?
+        } else if next == self.index + 1 {
+            path_from(curves[..self.index].iter().copied().chain(join).chain(curves[next + 1..].iter().copied()))?
+        } else {
+            return Err("choose consecutive corner spans of one path");
+        };
+        path.ok_or("corner would consume the entire path")
+    }
+
+    fn replacement(&self, id: ItemId, path: Option<Path>) -> Change {
+        Change { id: Some(id), path, pen: self.pen, scale: self.scale }
+    }
+}
+
+struct CornerEdit {
+    changes: Vec<Change>,
+    limited_radius: Option<f64>,
+}
+
+struct Change {
+    id: Option<ItemId>,
+    path: Option<Path>,
+    pen: Pen,
+    scale: f64,
+}
+
+impl Change {
+    fn edit(self, cx: &mut Cx) -> Edit {
+        match (self.id, self.path) {
+            (Some(id), Some(path)) => Edit::Reshape { sheet: cx.sheet.clone(), id, path },
+            (Some(id), None) => Edit::Delete { sheet: cx.sheet.clone(), id },
+            (None, Some(path)) => add(cx, self.pen, self.scale, path),
+            (None, None) => unreachable!("a new connector has a path"),
+        }
+    }
+
+    fn preview(self, draft: &mut Draft) {
+        draft.hidden.extend(self.id);
+        if let Some(path) = self.path {
+            draft.parts.push(paint::path(&model::Path { path, scale: self.scale }, self.pen, model::Place::IDENTITY));
+        }
+    }
+}
+
+impl Operation {
+    fn changes(self, cx: &Cx, picks: [&Witness; 2], lengths: [f64; 2]) -> Result<CornerEdit, &'static str> {
+        let sheet =
+            cx.active().filter(|s| !s.head.locked && !s.head.hidden).ok_or("choose a visible, unlocked sheet")?;
+        let [first, second] = picks;
+        if first.key == second.key {
+            return Err("pick a second span");
+        }
+        let a = Target::new(sheet, &first.key)?;
+        let b = Target::new(sheet, &second.key)?;
+        let picks = [a.picked(first.near), b.picked(second.near)];
+        let Corner { sides: [left, right], bridge, radius } = match self {
+            Self::Fillet => corner::fillet(picks, lengths[0], TOL),
+            Self::Chamfer => corner::chamfer(picks, lengths, TOL),
+        }
+        .map_err(refusal)?;
+        let limited_radius = (matches!(self, Self::Fillet) && lengths[0] - radius > TOL.mm()).then_some(radius);
+        if first.key.item == second.key.item {
+            let path = match (left.keeps_start, right.keeps_start) {
+                (true, false) => a.join(b.index, left, right, bridge),
+                (false, true) => b.join(a.index, right, left, bridge.map(|c| c.reversed())),
+                _ => Err("choose opposite sides of the path corner"),
+            }?;
+            return Ok(CornerEdit { changes: vec![a.replacement(first.key.item.clone(), Some(path))], limited_radius });
+        }
+        let mut sides = [
+            a.replacement(first.key.item.clone(), a.keep(left)?),
+            b.replacement(second.key.item.clone(), b.keep(right)?),
+        ];
+        // For separate objects the connector is a new path in the current pen, in a stable direction.
+        let reverse = first.key.item.0 > second.key.item.0;
+        if reverse {
+            sides.swap(0, 1);
+        }
+        let mut changes = Vec::from(sides);
+        if let Some(curve) = bridge {
+            let curve = if reverse { curve.reversed() } else { curve };
+            changes.push(Change { id: None, path: path_from([curve])?, pen: cx.style.pen, scale: cx.units_per_px });
+        }
+        Ok(CornerEdit { changes, limited_radius })
+    }
+
+    fn call(self, args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+        let key = match self {
+            Self::Fillet => "radius",
+            Self::Chamfer => "setbacks",
+        };
+        if !matches!(args, Value::Obj(keys) if keys.len() == 2) {
+            return Err(format!("expected picks and {key}"));
+        }
+        let fields = Fields::of(args).map_err(|e| e.to_string())?;
+        let raw = fields.need("picks").map_err(|e| e.to_string())?;
+        let Value::Arr(picks) = raw else { return Err("expected two picks".into()) };
+        let [a, b] = picks.as_slice() else { return Err("expected two picks".into()) };
+        let read = |value| {
+            let f = Fields::of(value)?;
+            Ok::<_, ludwig_sketchbook::json::Error>(Witness { key: f.req("curve")?, near: f.req("near")? })
+        };
+        let a = read(a).map_err(|e| e.to_string())?;
+        let b = read(b).map_err(|e| e.to_string())?;
+        let lengths = match self {
+            Self::Fillet => [fields.req(key).map_err(|e| e.to_string())?; 2],
+            Self::Chamfer => fields.req(key).map_err(|e| e.to_string())?,
+        };
+        Ok(self.changes(cx, [&a, &b], lengths)?.changes.into_iter().map(|change| change.edit(cx)).collect())
+    }
+
+    fn tool(self) -> Box<dyn Tool> {
+        Box::new(CornerTool { op: self, first: None, hover: None, length: Some(DEFAULT_LENGTH), limited_radius: None })
+    }
+}
+
+fn refusal(fault: Fault) -> &'static str {
+    match fault {
+        Fault::InvalidValue => "enter a finite, non-negative corner length",
+        Fault::InvalidPick => "pick distinct spans on the sides to keep",
+        Fault::NoCorner => "the picked spans do not meet",
+        Fault::Ambiguous => "pick nearer the intended crossing",
+        Fault::Overlap => "the picked spans overlap",
+        Fault::SetbackTooLong => "a setback exceeds the available span",
+        Fault::NoFillet => "no resolved fillet fits this corner",
+        Fault::Refused(Refusal::OutOfSpace) => "the corner leaves model space",
+        Fault::Refused(Refusal::Degenerate) => "the connector is at or below model resolution",
+        Fault::Refused(Refusal::OffCircle) => "the corner does not resolve",
+    }
+}
+
+pub(crate) fn fillet_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    Operation::Fillet.call(args, cx)
+}
+
+pub(crate) fn chamfer_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    Operation::Chamfer.call(args, cx)
+}
+
+pub(crate) fn fillet_tool() -> Box<dyn Tool> {
+    Operation::Fillet.tool()
+}
+
+pub(crate) fn chamfer_tool() -> Box<dyn Tool> {
+    Operation::Chamfer.tool()
+}
+
+struct CornerTool {
+    op: Operation,
+    first: Option<(SheetId, Witness)>,
+    hover: Option<Point2>,
+    length: Option<f64>,
+    limited_radius: Option<f64>,
+}
+
+impl CornerTool {
+    fn choose(&mut self, near: Point2, place: bool, cx: &mut Cx) -> Outcome {
+        if self.first.as_ref().is_some_and(|(sheet, _)| sheet != cx.sheet) {
+            self.first = None;
+        }
+        self.limited_radius = None;
+        let mut draft = Draft::default();
+        let curves = crate::call::curves(cx);
+        let witness =
+            nearest(&curves, near, APERTURE_PX * cx.units_per_px).map(|key| Witness { key: key.clone(), near });
+        let result = (|| {
+            let second = witness?;
+            let Some((_, first)) = &self.first else {
+                if place {
+                    Target::new(
+                        cx.active()
+                            .filter(|s| !s.head.locked && !s.head.hidden)
+                            .ok_or("choose a visible, unlocked sheet")?,
+                        &second.key,
+                    )?;
+                    self.first = Some((cx.sheet.clone(), second.clone()));
+                }
+                mark(&mut draft, &curves, &second, cx.units_per_px);
+                return Ok(None);
+            };
+            let length = self.length.ok_or("enter a finite, non-negative corner length")?;
+            self.op.changes(cx, [first, &second], [length; 2]).map(Some)
+        })();
+        match result {
+            Ok(Some(edit)) if place => {
+                self.limited_radius = edit.limited_radius;
+                self.first = None;
+                self.hover = None;
+                Outcome::commit(edit.changes.into_iter().map(|change| change.edit(cx)).collect())
+            }
+            Ok(Some(edit)) => {
+                self.limited_radius = edit.limited_radius;
+                for change in edit.changes {
+                    change.preview(&mut draft);
+                }
+                Outcome::draft(draft)
+            }
+            Err(message) if place => Outcome::refusal(message),
+            _ => {
+                if let Some((_, first)) = &self.first {
+                    mark(&mut draft, &curves, first, cx.units_per_px);
+                }
+                Outcome::draft(draft)
+            }
+        }
+    }
+}
+
+fn mark(draft: &mut Draft, curves: &crate::refs::Curves, p: &Witness, units_per_px: f64) {
+    if let Some((t, at)) = curves.curve(&p.key).and_then(|c| c.nearest(p.near)) {
+        draft.parts.push(crate::mark::mark(&Snap { at, on: On::Nearest { curve: (), t } }, units_per_px));
+    }
+}
+
+impl Tool for CornerTool {
+    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        match *ev {
+            Event::End { p, .. } => self.choose(p.at, true, cx),
+            Event::Move { p } | Event::Hover { p } => {
+                self.hover = Some(p.at);
+                self.choose(p.at, false, cx)
+            }
+            Event::Cancel => {
+                self.first = None;
+                self.hover = None;
+                self.limited_radius = None;
+                Outcome::clear()
+            }
+            _ => Outcome::default(),
+        }
+    }
+
+    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+        if let Act::Text { text, .. } = act {
+            self.length = json::from_str::<f64>(text).ok().filter(|n| n.is_finite() && *n >= 0.0);
+            if let Some(p) = self.hover {
+                return self.choose(p, false, cx);
+            }
+        }
+        Outcome::default()
+    }
+
+    fn status(&self) -> Status {
+        Status { selected: usize::from(self.first.is_some()), limited_length: self.limited_radius, ..Status::default() }
+    }
+
+    fn latching(&self) -> bool {
+        false
+    }
+
+    fn aided(&self) -> bool {
+        false
+    }
+}

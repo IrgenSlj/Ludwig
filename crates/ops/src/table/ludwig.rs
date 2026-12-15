@@ -36,6 +36,7 @@ pub static OFFSET: C = op("offset", "Offset", F::Sketch, T::Draw, "OF");
 pub static TRIM: C = op("trim", "Trim", F::Sketch, T::Draw, "TR");
 pub static EXTEND: C = op("extend", "Extend", F::Sketch, T::Draw, "EXT");
 pub static FILLET: C = op("fillet", "Fillet", F::Sketch, T::Draw, "F");
+pub static CHAMFER: C = op("chamfer", "Chamfer", F::Sketch, T::Draw, "CHA");
 pub static MIRROR: C = on_selection("mirror", "Mirror", "MI");
 pub static ARRAY: C = on_selection("array", "Array", "AR");
 
@@ -85,6 +86,7 @@ pub static ROWS: &[&C] = &[
     &TRIM,
     &EXTEND,
     &FILLET,
+    &CHAMFER,
     &MIRROR,
     &ARRAY,
     &EXTRUDE,

@@ -106,7 +106,7 @@ impl Operation {
     }
 }
 
-fn placed_path(item: &Item, path: &Path) -> Result<Path, &'static str> {
+pub(crate) fn placed_path(item: &Item, path: &Path) -> Result<Path, &'static str> {
     let model::Place { a, b, t } = item.place;
     let motion = Motion::similar(a, b, t).map_err(|_| "path placement is invalid")?;
     motion.path(path, TOL).map_err(|r| refusal(r.why))
@@ -162,10 +162,19 @@ fn extend_path(path: &Path, span: usize, near: Point2, boundaries: Vec<Curve>) -
     path_from(curves)?.ok_or("extension produced an empty path")
 }
 
-fn path_from(curves: impl IntoIterator<Item = Curve>) -> Result<Option<Path>, &'static str> {
+pub(crate) fn path_from(curves: impl IntoIterator<Item = Curve>) -> Result<Option<Path>, &'static str> {
     let mut curves = curves.into_iter().peekable();
     let Some((from, _)) = curves.peek().and_then(Curve::ends) else { return Ok(None) };
-    let spans: Vec<_> = curves.map(|c| refs::span(&c)).collect();
+    let mut at = from;
+    let mut spans = Vec::new();
+    for curve in curves {
+        let (start, end) = curve.ends().ok_or("expected a finite span")?;
+        if start != at {
+            return Err("resulting spans do not share an endpoint");
+        }
+        spans.push(refs::span(&curve));
+        at = end;
+    }
     Path::new(from, &spans, TOL).map(Some).map_err(|r| refusal(r.why))
 }
 
@@ -188,7 +197,7 @@ fn reason(fault: Fault) -> &'static str {
     }
 }
 
-fn nearest(curves: &Curves, near: Point2, aperture: f64) -> Result<&CurveRef, &'static str> {
+pub(crate) fn nearest(curves: &Curves, near: Point2, aperture: f64) -> Result<&CurveRef, &'static str> {
     let mut best = None;
     let mut closest = f64::INFINITY;
     let mut next = f64::INFINITY;

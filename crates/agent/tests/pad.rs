@@ -97,6 +97,8 @@ fn the_rows_are_the_callable_catalogue() {
             "polygon",
             "trim",
             "extend",
+            "fillet",
+            "chamfer",
             "move",
             "copy",
             "rotate",

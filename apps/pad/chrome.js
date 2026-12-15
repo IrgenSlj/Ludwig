@@ -44,7 +44,8 @@ export class Chrome {
     this.toolMode.addEventListener('click', () => send({ do: 'cycle' }));
     this.tangentRadius = $('#tangent-radius');
     this.polygonSides = $('#polygon-sides');
-    for (const field of [this.tangentRadius, this.polygonSides]) {
+    this.cornerLength = $('#corner-length');
+    for (const field of [this.tangentRadius, this.polygonSides, this.cornerLength]) {
       field.addEventListener('input', () => {
         const text = field.validity.badInput ? '-' : field.value === '' ? '' : String(field.valueAsNumber);
         send({ do: 'text', text });
@@ -216,6 +217,9 @@ export class Chrome {
       : 'Pick the centre, then a vertex');
     else if (s.tool === 'trim') say.push('Pick the portion to remove');
     else if (s.tool === 'extend') say.push('Pick near the end to extend');
+    else if (s.tool === 'fillet' || s.tool === 'chamfer') say.push(st.selected
+      ? 'Pick the second side to keep'
+      : 'Pick the first side to keep');
     else if (s.tool === 'move' || s.tool === 'copy') say.push('Pick a base point, then a destination · Esc cancels');
     else if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
     const polylineMode = s.tool === 'polyline' && st.choice;
@@ -227,7 +231,18 @@ export class Chrome {
     const box = this.el.hint;
     const tangent = s.tool === 'circle' && st.choice?.[0] === 3;
     const polygon = s.tool === 'polygon';
-    box.classList.toggle('numeric-tool', tangent || polygon);
+    const corner = s.tool === 'fillet' || s.tool === 'chamfer';
+    box.classList.toggle('numeric-tool', tangent || polygon || corner);
+    this.cornerLength.hidden = !corner;
+    if (st.limited_length != null) say.push(`Radius limited to ${Number(st.limited_length.toPrecision(10))}`);
+    if (corner) {
+      const label = s.tool === 'fillet' ? 'Fillet radius' : 'Setback on each side';
+      this.cornerLength.title = `${label} in sheet units`;
+      this.cornerLength.setAttribute('aria-label', this.cornerLength.title);
+      this.cornerLength.placeholder = label;
+    }
+    if (!corner || this.cornerTool !== s.tool) this.cornerLength.value = this.cornerLength.defaultValue;
+    this.cornerTool = s.tool;
     this.polygonSides.hidden = !polygon;
     if (!polygon) this.polygonSides.value = this.polygonSides.defaultValue;
     this.tangentRadius.hidden = !tangent;

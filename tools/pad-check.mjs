@@ -12,7 +12,7 @@ import { BookAutosave } from '../apps/pad/autosave.js';
 // docs/DECISIONS.md, "Ludwig Pad's module budget" and "Ludwig Pad reads and writes its JSON itself".
 const BUDGET = { rawBytes: 512 * 1024, gzipBytes: 170 * 1024, inputP99Ms: 1, loadMs: 1500 };
 // The drafting module's gzip ceiling, set at the M2 review and looked at again after each milestone (docs/PLANE.md).
-const DRAFTING_GZIP = 234 * 1024;
+const DRAFTING_GZIP = 246 * 1024;
 const bytes = readFileSync(new URL('../apps/pad/pad.wasm', import.meta.url));
 const pad = new Pad(await instantiate(bytes), 7, 0);
 const fails = [];
@@ -557,6 +557,31 @@ check(extension.made.length === 0 && bits(extension.changed[0].body.spans[0].to)
   'reopened trimmed span extends to the named finite boundary');
 cutPad.commit(extension);
 check(cutItems().find(i => i.meta.id === trim.made[0].id).body.spans[0].to[0] === 35, 'extend retains the path id');
+
+const cornerPad = new Pad(await instantiate(dBytes), 17, 0);
+const square = cornerPad.call({ id: 'rectangle', args: { corners: [[0, 0], [60, 30]] } });
+cornerPad.commit(square);
+const squareId = square.made[0].id;
+const picks = [
+  { curve: { item: squareId, span: 0 }, near: [40, 0] },
+  { curve: { item: squareId, span: 1 }, near: [60, 15] },
+];
+const rounded = cornerPad.call({ id: 'fillet', args: { picks: picks.slice().reverse(), radius: 40 } });
+const roundedSpans = rounded.changed[0].body.spans;
+check(rounded.changed[0].id === squareId && roundedSpans.length === 4
+  && bits(roundedSpans[0].to) === bits([30, 0]) && bits(roundedSpans[1].center) === bits([30, 30])
+  && bits(roundedSpans[1].to) === bits([60, 30]), 'oversized fillet reaches the finite endpoint on the same closed path');
+cornerPad.commit(rounded);
+const savedCorner = cornerPad.book();
+cornerPad.command({ do: 'undo' });
+check(/setback/.test(refusal(() => cornerPad.call({ id: 'chamfer', args: { picks, setbacks: [5, 31] } }))),
+  'undo restores the original sides and chamfer refuses to exceed them');
+const bevel = cornerPad.call({ id: 'chamfer', args: { picks, setbacks: [5, 7] } });
+check(bits(bevel.changed[0].body.spans[0].to) === bits([55, 0])
+  && bits(bevel.changed[0].body.spans[1].to) === bits([60, 7]), 'chamfer uses the two setbacks in pick order');
+cornerPad.command({ do: 'load', book: savedCorner });
+const roundedSaved = JSON.parse(cornerPad.book()).sheets[0].items.find(i => i.meta.id === squareId);
+check(bits(roundedSaved.body.spans[1].center) === bits([30, 30]), 'reopened fillet retains its analytic centre');
 
 const coverPad = new Pad(await instantiate(bytes), 14, 0);
 let visibleSheets;

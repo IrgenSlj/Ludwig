@@ -114,6 +114,8 @@ pub struct Status {
     /// Which of several overlapping candidates is shown, and how many there are (Tab steps through them).
     pub choice: Option<[usize; 2]>,
     pub editing: Option<Editing>,
+    /// A preview length reduced to fit its geometry, in sheet units.
+    pub limited_length: Option<f64>,
 }
 
 /// What new marks are made with: the pen, the pattern a hatch lays, the paper a sticky note takes; and the size of
@@ -368,6 +370,10 @@ impl ToJson for Editing {
 
 impl ToJson for Status {
     fn write(&self, out: &mut Out) {
-        out.obj().field("selected", &self.selected).field("choice", &self.choice).field("editing", &self.editing);
+        let mut fields = out.obj();
+        fields.field("selected", &self.selected).field("choice", &self.choice).field("editing", &self.editing);
+        if let Some(length) = self.limited_length {
+            fields.field("limited_length", &length);
+        }
     }
 }

@@ -186,6 +186,9 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
 - **Amended 2026-12-15 (M5–M6):** the local build measures 171,680 B gzip for Pad and 235,564 B for
   drafting. Set the drafting ceiling to 234 KiB to cover the four precision commands. Keep Pad's raw
   and gzip ceilings and both input gates.
+- **Amended 2026-12-15 (M7).** The local drafting module is about 242 KiB gzip with the analytic
+  corner solver, preview and proposal bindings. Its ceiling is 246 KiB. Pad stays under its 170 KiB
+  ceiling, and the same input gates still apply.
 
 ## JSON floats round-trip exactly (2026-12-12)
 

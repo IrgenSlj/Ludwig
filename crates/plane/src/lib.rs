@@ -5,6 +5,7 @@
 //!   reversal, nearest point, split.
 //! - [`hit`]: curve against curve: crossings, touches and overlaps, with both curves' parameters; a line against a
 //!   curve.
+//! - [`corner`]: tangent fillets and chamfers on picked sides.
 //! - [`cut`]: trim and extend finite spans against finite boundaries.
 //! - [`guide`]: tracking lines at whole degrees, from the last point and through points the cursor rested on.
 //! - [`snap`]: the exact point a pick means, by kind and priority, with the construction that finds it again.
@@ -21,6 +22,7 @@
 #![forbid(unsafe_code)]
 
 pub mod build;
+pub mod corner;
 pub mod curve;
 pub mod cut;
 pub mod guide;

@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** M7, fillet and chamfer. Rectangle, Polygon, Trim and Extend are available by pointer and typed proposal. The
+**Now:** M8, the arrangement experiment. Rectangle, Polygon, Trim, Extend, Fillet and Chamfer are available by pointer and typed proposal. The
 saved-book reader is runnable through
 `ludwig draft` ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 The 2D hit suite covers tolerant internal circle contact in both operand orders,
@@ -57,7 +57,8 @@ A snap's construction is the reference both use.
 | `hit` | curve against curve: crossings, tangent touches, overlaps as intervals; on K0's closed forms, filtered by the sweep | M1 |
 | `snap` | snap targets near a cursor in priority then distance; tracking lines; each result keeps its construction | M2 |
 | `place` | rigid motions with mirror and uniform scale of curves; arcs keep their sense under a mirror | M3 |
-| `build` | constructions: circles through points and tangent to curves, tangent lines, fillet, chamfer, offset of one curve | M4, M7 |
+| `build` | constructions from points, including circles, arcs, rectangles and regular polygons | M4, M5 |
+| `corner` | tangent fillets and linear chamfers between picked finite spans | M7 |
 | `cut` | trim and extend against boundaries | M6 |
 | `graph` | the arrangement: curves split at their hits, vertices merged, edges sorted around vertices, faces with holes | M8 |
 | `region` | faces as regions: area, perimeter, centroid, booleans by overlay, offset of loops | M9, M11 |
@@ -372,12 +373,25 @@ distance from the first side.
 
 ### M7 Fillet and chamfer
 
-1. Build the headless corner solver for picked line and circular-arc spans. The two picked sides determine
-   the result independent of argument order (O7). A zero-radius fillet makes a sharp corner. For an
-   oversized radius, return the largest feasible radius. Refuse a chamfer whose setbacks exceed the
-   available edges (O8).
-2. Bind both operators to typed proposals and pointer preview using the same solver. Check preservation of
-   untouched spans, exact contacts, one-step undo, reopen, and native/WASI agreement. Then move to M8.
+- [x] **7.1 Headless corner solver.** Pick the sides to retain on two intersecting finite segments or circular
+  arc spans. Pick order gives the same geometry. The fillet follows the local analytic offset branch through
+  the sharp corner. Endpoint and offset tangency events bound the radius. A zero radius keeps a sharp
+  intersection. An oversized radius returns the largest resolved radius on the picked branch. Chamfer
+  setbacks run along the spans, including arc length, and refuse lengths beyond either kept side. Tangent
+  carriers refuse a positive-radius fillet. Use Extend first when the spans have a gap.
+- [x] **7.2 Pointer and typed input.** Pick two adjacent spans of one path, including its closing seam, or
+  the free corner ends of two paths. The preview and commit share the solver. Enter a radius or a common
+  setback in sheet units for the pointer tool. The fillet preview shows the applied radius when it is
+  reduced. Typed calls take `picks` with two `{curve:{item,span},near:[x,y]}` records plus `radius` or
+  `setbacks:[a,b]` in pick order. Dimensions are millimetres on model sheets and paper millimetres on paper
+  sheets. Both flows preserve untouched spans and pens. Separate items get a new connector in the current
+  pen. Proposals report reshaped items in `changed`, new connectors in `made`, and fully consumed items in
+  `removed`. One undo restores the entire corner edit.
+- [x] **7.3 Qualification.** Native and WASI test line–line, line–arc and arc–arc contacts,
+  pick-order independence, finite end and offset limits, the sharp case, refusal, and a translated input at
+  8.5 km. Drafting tests cover preview equality, exact closure, preserved spans and reopen. The browser
+  Wasm gate covers the typed radius limit, chamfer refusal, exact setbacks and undo/reopen. The drafting
+  transfer ceiling is 246 KiB.
 
 ### M8 onward
 
