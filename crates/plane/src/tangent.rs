@@ -1,16 +1,17 @@
 //! Circles of a fixed radius tangent to two analytic carriers.
 
-use crate::curve::{Circle, Refusal, in_space};
+use crate::curve::{Arc, Circle, Refusal, in_space};
 use ludwig_math::curve::{Circle2, Line2};
 use ludwig_math::intersect::{Hits2, LineLine2, circle_circle_2d, line_circle_2d, line_line_2d};
 use ludwig_math::tol::{EXTENT, Tol};
 use ludwig_math::vec::{Dir2, Point2, Vec2};
 
-/// A full circle or an unbounded line. A host that picks a trimmed edge checks its contact against the edge's span.
+/// The carrier of an edge. A host that picks a trimmed edge checks its contact against the edge's span.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Support {
     Line(Line2),
     Circle(Circle),
+    Arc(Arc),
 }
 
 /// The tangent circle and its points of contact, in the supplied support order.
@@ -45,28 +46,29 @@ impl Support {
                 let shift = line.dir.perp() * d;
                 Some(Offset::Parallel { line: Line2 { origin: line.origin + shift, dir: line.dir }, shift })
             }),
-            Self::Circle(support) => {
-                let center = support.center();
-                let r = support.radius();
-                let difference = r - radius;
-                [
-                    Some(Offset::Radial { circle: Circle2 { center, radius: r + radius }, contact_radius: r }),
-                    // Equal radii with coincident centres give no isolated point of contact.
-                    (difference.abs() > tol.mm()).then_some(Offset::Radial {
-                        circle: Circle2 { center, radius: difference.abs() },
-                        contact_radius: r.copysign(difference),
-                    }),
-                ]
-            }
+            Self::Circle(c) => radial_offsets(c.center(), c.radius(), radius, tol),
+            Self::Arc(a) => radial_offsets(a.center(), a.radius(), radius, tol),
         }
     }
 
     fn is_valid(self) -> bool {
         match self {
             Self::Line(line) => in_space(line.origin),
-            Self::Circle(_) => true,
+            Self::Circle(_) | Self::Arc(_) => true,
         }
     }
+}
+
+fn radial_offsets(center: Point2, r: f64, radius: f64, tol: Tol) -> [Option<Offset>; 2] {
+    let difference = r - radius;
+    [
+        Some(Offset::Radial { circle: Circle2 { center, radius: r + radius }, contact_radius: r }),
+        // Equal radii with coincident centres give no isolated point of contact.
+        (difference.abs() > tol.mm()).then_some(Offset::Radial {
+            circle: Circle2 { center, radius: difference.abs() },
+            contact_radius: r.copysign(difference),
+        }),
+    ]
 }
 
 impl Offset {
@@ -127,14 +129,14 @@ pub fn tangent_radius(a: Support, b: Support, radius: f64, tol: Tol) -> Result<V
                     return Err(TangentError::Unresolved);
                 }
                 if !out.iter().any(|s| s.circle.center().distance(at) <= tol.mm()) {
-                    out.push(TangentCircle { circle, contacts });
+                    let i = out.iter().position(|s| {
+                        let p = s.circle.center();
+                        at.x.total_cmp(&p.x).then_with(|| at.y.total_cmp(&p.y)).is_lt()
+                    });
+                    out.insert(i.unwrap_or(out.len()), TangentCircle { circle, contacts });
                 }
             }
         }
     }
-    out.sort_by(|a, b| {
-        let (p, q) = (a.circle.center(), b.circle.center());
-        p.x.total_cmp(&q.x).then_with(|| p.y.total_cmp(&q.y))
-    });
     Ok(out)
 }

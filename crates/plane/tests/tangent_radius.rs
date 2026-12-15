@@ -1,7 +1,7 @@
 use ludwig_math::curve::Line2;
 use ludwig_math::tol::{EXTENT, Tol};
 use ludwig_math::vec::{Dir2, Point2};
-use ludwig_plane::curve::Circle;
+use ludwig_plane::curve::{Arc, Circle};
 use ludwig_plane::tangent::{Support, TangentCircle, TangentError, tangent_radius};
 
 const TOL: Tol = Tol::RESOLUTION;
@@ -33,9 +33,26 @@ fn validate(solutions: &[TangentCircle], supports: [Support; 2], radius: f64) {
                     let source_normal = Dir2::new(c.center() - at).unwrap();
                     assert!(source_normal.vec().cross(s.circle.center() - at).abs() <= TOL.mm());
                 }
+                Support::Arc(a) => {
+                    assert!((a.center().distance(at) - a.radius()).abs() <= TOL.mm());
+                    let source_normal = Dir2::new(a.center() - at).unwrap();
+                    assert!(source_normal.vec().cross(s.circle.center() - at).abs() <= TOL.mm());
+                }
             }
         }
     }
+}
+
+#[test]
+fn an_arc_carrier_can_extend_beyond_model_space() {
+    let c = Point2::new(EXTENT - 20.0, 0.0);
+    let a = Support::Arc(Arc::new(c, c + Dir2::Y * -30.0, c + Dir2::X * -30.0, false, TOL).unwrap());
+    assert!(Circle::new(c, 30.0, TOL).is_err());
+    let b = line(EXTENT - 80.0, 0.0, Dir2::Y);
+    let solutions = tangent_radius(a, b, 15.0, TOL).unwrap();
+    validate(&solutions, [a, b], 15.0);
+    assert_eq!(centers(&solutions), [Point2::new(EXTENT - 65.0, 0.0)]);
+    assert_eq!(solutions[0].contacts, [Point2::new(EXTENT - 50.0, 0.0), Point2::new(EXTENT - 80.0, 0.0)]);
 }
 
 #[test]

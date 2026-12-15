@@ -300,7 +300,8 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   family when two offset carriers coincide. The fixed-radius tests cover all eight solutions, enclosing circles,
   exact tangencies, no solution, and a model boundary. The OCCT 7.9.3 black-box comparison matched all isolated
   centres and contacts within 1e-6 mm, including a large translation. OCCT reported zero isolated answers for
-  the parallel family. Ludwig gives that case an explicit refusal.
+  the parallel family. Ludwig gives that case an explicit refusal. The solver also accepts a bounded arc whose
+  circular carrier extends outside model space. The caller still checks each contact against the arc's sweep.
 - [ ] **4.3b Tangent–tangent–radius in the drafting host.** Use the pick's side and contact location to choose
   among the kernel results. Apply finite-span checks to picked edges, keep the result analytic, and test the
   same branch through preview, numeric radius input, typed proposal, undo and reopen. Measure drafting Wasm
