@@ -14,7 +14,6 @@ use crate::edit::{self, Edit, History, Stamp};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Body, ItemId, Place};
 use crate::tool::Cx;
-use crate::tool::catalogue::Kind;
 use ludwig_math::tol::RESOLUTION;
 
 /// What one of the items a call makes should measure.
@@ -97,8 +96,7 @@ impl Pad {
     pub fn call(&mut self, id: &str, args: &Value, checks: Vec<Check>) -> Result<&Proposal, PadError> {
         self.proposal = None;
         let entry = self.catalogue.find(id).ok_or_else(|| PadError::UnknownTool(id.to_owned()))?;
-        let Kind::Plug(plug) = entry.kind else { return Err(PadError::Invalid("the row takes no call")) };
-        let call = plug.call.ok_or(PadError::Invalid("the row takes no call"))?;
+        let call = entry.call().ok_or(PadError::Invalid("the row takes no call"))?;
         let mut cx = Cx {
             book: &self.book,
             cache: &mut self.cache,
@@ -110,7 +108,7 @@ impl Pad {
             edge_ink: None,
             stabilization: None,
         };
-        let edits = call(args, &mut cx).map_err(PadError::Call)?;
+        let edits = (call.run)(args, &mut cx).map_err(PadError::Call)?;
         if edits.is_empty() {
             return Err(PadError::Invalid("the call makes nothing"));
         }

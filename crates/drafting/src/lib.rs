@@ -17,7 +17,7 @@ pub mod transform;
 
 use ludwig_ops::table::{ludwig, shared};
 use ludwig_sketchbook::tool::Tool;
-use ludwig_sketchbook::tool::catalogue::{Control, Entry, Group, Kind, Plug};
+use ludwig_sketchbook::tool::catalogue::{Call, Control, Entry, Group, Kind, Plug};
 use tool::{Drafter, Shape};
 
 /// What the tools read of the style: the pen's.
@@ -38,7 +38,12 @@ pub static ENTRIES: [Entry; 9] = [
         cmd: &shared::LINE,
         group: Group::Sketch,
         name: "Line",
-        kind: Kind::Plug(Plug { id: "exact_line", make: line, controls: CONTROLS, call: Some(call::line) }),
+        kind: Kind::Plug(Plug {
+            id: "exact_line",
+            make: line,
+            controls: CONTROLS,
+            call: Some(Call::new(call::line, r#"{"refs":[[0,0],[3000,0]]}"#)),
+        }),
         medium: None,
     },
     Entry {
@@ -46,7 +51,12 @@ pub static ENTRIES: [Entry; 9] = [
         cmd: &ludwig::POLYLINE,
         group: Group::Sketch,
         name: "Polyline",
-        kind: Kind::Plug(Plug { id: "exact_polyline", make: polyline, controls: CONTROLS, call: Some(call::polyline) }),
+        kind: Kind::Plug(Plug {
+            id: "exact_polyline",
+            make: polyline,
+            controls: CONTROLS,
+            call: Some(Call::new(call::polyline, r#"{"refs":[[0,0],[4000,0],[4000,3000],[0,3000]],"closed":true}"#)),
+        }),
         medium: None,
     },
     Entry {
@@ -54,7 +64,12 @@ pub static ENTRIES: [Entry; 9] = [
         cmd: &ludwig::CIRCLE,
         group: Group::Sketch,
         name: "Circle",
-        kind: Kind::Plug(Plug { id: "exact_circle", make: circle::tool, controls: CONTROLS, call: Some(circle::call) }),
+        kind: Kind::Plug(Plug {
+            id: "exact_circle",
+            make: circle::tool,
+            controls: CONTROLS,
+            call: Some(Call::new(circle::call, r#"{"center":[0,0],"radius":500}"#)),
+        }),
         medium: None,
     },
     Entry {
@@ -62,7 +77,12 @@ pub static ENTRIES: [Entry; 9] = [
         cmd: &ludwig::ARC,
         group: Group::Sketch,
         name: "Arc",
-        kind: Kind::Plug(Plug { id: "exact_arc", make: arc::tool, controls: CONTROLS, call: Some(arc::call) }),
+        kind: Kind::Plug(Plug {
+            id: "exact_arc",
+            make: arc::tool,
+            controls: CONTROLS,
+            call: Some(Call::new(arc::call, r#"{"through":[[0,0],[500,500],[1000,0]]}"#)),
+        }),
         medium: None,
     },
     Entry {
@@ -74,7 +94,7 @@ pub static ENTRIES: [Entry; 9] = [
             id: "exact_move",
             make: operator::move_tool,
             controls: &[],
-            call: Some(call::move_items),
+            call: Some(Call::new(call::move_items, r#"{"items":["wall"],"base":[0,0],"target":[1000,0]}"#)),
         }),
         medium: None,
     },
@@ -87,7 +107,7 @@ pub static ENTRIES: [Entry; 9] = [
             id: "exact_copy",
             make: operator::copy_tool,
             controls: &[],
-            call: Some(call::copy_items),
+            call: Some(Call::new(call::copy_items, r#"{"items":["wall"],"base":[0,0],"target":[0,1000]}"#)),
         }),
         medium: None,
     },
@@ -100,7 +120,7 @@ pub static ENTRIES: [Entry; 9] = [
             id: "exact_rotate",
             make: operator::rotate_tool,
             controls: &[],
-            call: Some(call::rotate_items),
+            call: Some(Call::new(call::rotate_items, r#"{"items":["wall"],"base":[0,0],"degrees":90}"#)),
         }),
         medium: None,
     },
@@ -113,7 +133,7 @@ pub static ENTRIES: [Entry; 9] = [
             id: "exact_mirror",
             make: operator::mirror_tool,
             controls: &[],
-            call: Some(call::mirror_items),
+            call: Some(Call::new(call::mirror_items, r#"{"items":["wall"],"base":[0,0],"target":[0,1000]}"#)),
         }),
         medium: None,
     },
@@ -126,7 +146,7 @@ pub static ENTRIES: [Entry; 9] = [
             id: "exact_scale",
             make: operator::scale_tool,
             controls: &[],
-            call: Some(call::scale_items),
+            call: Some(Call::new(call::scale_items, r#"{"items":["wall"],"base":[0,0],"factor":2}"#)),
         }),
         medium: None,
     },

@@ -152,6 +152,41 @@ impl FromJson for CurveRef {
     }
 }
 
+#[derive(Clone, Copy)]
+enum ReferenceKind {
+    End,
+    Intersection,
+    Middle,
+    Centre,
+    Quadrant,
+    Perpendicular,
+    Tangent,
+    Nearest,
+    Guides,
+    GuideCurve,
+    Along,
+}
+
+use ReferenceKind::*;
+const REFERENCE_KINDS: &[(&str, ReferenceKind)] = &[
+    ("end", End),
+    ("intersection", Intersection),
+    ("middle", Middle),
+    ("centre", Centre),
+    ("quadrant", Quadrant),
+    ("perpendicular", Perpendicular),
+    ("tangent", Tangent),
+    ("nearest", Nearest),
+    ("guides", Guides),
+    ("guide_curve", GuideCurve),
+    ("along", Along),
+];
+
+/// The tags used by structured point references. A coordinate pair is also accepted as a point value.
+pub fn reference_kinds() -> impl Iterator<Item = &'static str> {
+    REFERENCE_KINDS.iter().map(|(name, _)| *name)
+}
+
 impl FromJson for Ref {
     fn read(v: &Value) -> Result<Self, Error> {
         if v.as_array().is_some() {
@@ -159,20 +194,23 @@ impl FromJson for Ref {
         }
         let f = Fields::of(v)?;
         let guide = |key: &str| f.need(key).and_then(guide).map_err(|e| e.in_field(key));
-        let kind: String = f.req("on")?;
-        Ok(Ref::On(match kind.as_str() {
-            "end" => On::End { curve: f.req("curve")?, t: f.req("t")? },
-            "intersection" => On::Intersection { a: f.req("a")?, b: f.req("b")?, t1: f.req("t1")?, t2: f.req("t2")? },
-            "middle" => On::Middle { curve: f.req("curve")? },
-            "centre" => On::Centre { curve: f.req("curve")? },
-            "quadrant" => On::Quadrant { curve: f.req("curve")?, quarter: quarter(f.req("quarter")?)? },
-            "perpendicular" => On::Perpendicular { curve: f.req("curve")?, from: f.req("from")?, t: f.req("t")? },
-            "tangent" => On::Tangent { curve: f.req("curve")?, from: f.req("from")?, t: f.req("t")? },
-            "nearest" => On::Nearest { curve: f.req("curve")?, t: f.req("t")? },
-            "guides" => On::Guides { a: guide("a")?, b: guide("b")? },
-            "guide_curve" => On::GuideCurve { guide: guide("guide")?, curve: f.req("curve")?, t: f.req("t")? },
-            "along" => On::Along { guide: guide("guide")?, d: f.req("d")? },
-            other => return Err(Error::new(format!("no construction `{other}`")).in_field("on")),
+        let tag: String = f.req("on")?;
+        let kind = REFERENCE_KINDS
+            .iter()
+            .find_map(|&(name, kind)| (name == tag).then_some(kind))
+            .ok_or_else(|| Error::new(format!("no construction `{tag}`")).in_field("on"))?;
+        Ok(Ref::On(match kind {
+            End => On::End { curve: f.req("curve")?, t: f.req("t")? },
+            Intersection => On::Intersection { a: f.req("a")?, b: f.req("b")?, t1: f.req("t1")?, t2: f.req("t2")? },
+            Middle => On::Middle { curve: f.req("curve")? },
+            Centre => On::Centre { curve: f.req("curve")? },
+            Quadrant => On::Quadrant { curve: f.req("curve")?, quarter: quarter(f.req("quarter")?)? },
+            Perpendicular => On::Perpendicular { curve: f.req("curve")?, from: f.req("from")?, t: f.req("t")? },
+            Tangent => On::Tangent { curve: f.req("curve")?, from: f.req("from")?, t: f.req("t")? },
+            Nearest => On::Nearest { curve: f.req("curve")?, t: f.req("t")? },
+            Guides => On::Guides { a: guide("a")?, b: guide("b")? },
+            GuideCurve => On::GuideCurve { guide: guide("guide")?, curve: f.req("curve")?, t: f.req("t")? },
+            Along => On::Along { guide: guide("guide")?, d: f.req("d")? },
         }))
     }
 }

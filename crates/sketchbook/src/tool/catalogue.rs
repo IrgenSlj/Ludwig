@@ -143,8 +143,20 @@ pub struct Plug {
     pub call: Option<Call>,
 }
 
-/// A row's batch: edits from arguments, read in the context a tool reads, with no picks.
-pub type Call = fn(&crate::json::Value, &mut super::Cx) -> Result<Vec<crate::edit::Edit>, String>;
+type RunCall = fn(&crate::json::Value, &mut super::Cx) -> Result<Vec<crate::edit::Edit>, String>;
+
+/// A row's batch and an example JSON argument object.
+#[derive(Clone, Copy)]
+pub struct Call {
+    pub run: RunCall,
+    pub example: &'static str,
+}
+
+impl Call {
+    pub const fn new(run: RunCall, example: &'static str) -> Self {
+        Self { run, example }
+    }
+}
 
 /// Plugs are the same when their ids are: a factory has no identity to compare.
 impl PartialEq for Plug {
@@ -228,6 +240,14 @@ pub struct Entry {
 }
 
 impl Entry {
+    /// The batch call this entry hosts.
+    pub fn call(&self) -> Option<Call> {
+        match self.kind {
+            Kind::Plug(plug) => plug.call,
+            _ => None,
+        }
+    }
+
     /// The style after picking this entry.
     pub fn preset(&self, mut style: Style) -> Style {
         if let Some(m) = self.medium {

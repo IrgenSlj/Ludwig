@@ -8,7 +8,7 @@ use ludwig_drafting::refs::{Ref, TOL};
 use ludwig_plane::guide::Guide;
 use ludwig_plane::snap::On;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::json::{self, Value};
+use ludwig_sketchbook::json::{self, FromJson, Value};
 use ludwig_sketchbook::model::{Body, Item};
 use ludwig_sketchbook::pad::{Check, PadError};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
@@ -82,6 +82,22 @@ fn a_polyline_called_is_the_hand_to_the_bit() {
 }
 
 #[test]
+fn each_advertised_example_is_a_successful_dry_call() {
+    let mut r = rig();
+    let before = r.pad.book().to_json();
+    let base = r.pad.revision();
+    for (entry, call) in ENTRIES.iter().filter_map(|entry| entry.call().map(|call| (entry, call))) {
+        let args = json::parse(call.example).unwrap();
+        assert!(matches!(args, json::Value::Obj(_)), "{}", entry.id);
+        let proposal = r.pad.call(entry.id, &args, vec![]).unwrap_or_else(|e| panic!("{}: {e}", entry.id));
+        assert!(proposal.ok());
+        assert_eq!(proposal.base, base);
+        assert_eq!(r.pad.revision(), base);
+        assert_eq!(r.pad.book().to_json(), before);
+    }
+}
+
+#[test]
 fn every_construction_reads_as_the_snap_names_it() {
     let g = |x, deg| Guide { through: Point2::new(x, 2.0), deg };
     let cases = [
@@ -113,9 +129,18 @@ fn every_construction_reads_as_the_snap_names_it() {
             Ref::On(On::Along { guide: g(3.0, 15), d: 12.5 }),
         ),
     ];
+    let mut exercised = std::collections::BTreeSet::new();
     for (text, want) in cases {
         assert_eq!(json::from_str::<Ref>(text).unwrap(), want, "{text}");
+        if let Some(tag) = json::parse(text).unwrap().get("on") {
+            exercised.insert(String::read(tag).unwrap());
+        }
     }
+    let values = json::parse(&format!("[{TYPED}]")).unwrap();
+    for v in values.as_array().unwrap() {
+        exercised.insert(String::read(v.get("on").unwrap()).unwrap());
+    }
+    assert_eq!(exercised, ludwig_drafting::call::reference_kinds().map(str::to_owned).collect());
     let typed: Vec<Ref> = json::from_str(&format!("[{TYPED}]")).unwrap();
     assert_eq!(typed, rig::typed());
     for (text, why) in [

@@ -81,10 +81,10 @@ None yet.
 
 ## The shared 2D session proves the command contract
 
-2026-12-14. Ludwig and Pad continue on one 2D development path. Build basic 3D for Ludwig after shared 2D. Then start the
-native harness with the callable operations in the current host and a
-scripted adapter. A live provider and an external MCP adapter follow the same
-document transactions. The implementation and evidence gates are in
+2026-12-15. Ludwig and Pad continue on one 2D development path. A small native
+harness qualifies the existing drafting calls with a scripted adapter during
+shared 2D. Build basic 3D for Ludwig after shared 2D, then extend the harness and
+add MCP over the same document transactions. The implementation and evidence gates are in
 [the model, drawing and agent plan](AGENT-MODEL.md).
 
 A dry proposal returns its base revision and its own ID. Commit validates both

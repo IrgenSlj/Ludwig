@@ -12,6 +12,8 @@ pub struct Row {
     /// The command's stable id.
     pub id: &'static str,
     pub name: &'static str,
+    /// An argument object in the row's own JSON format.
+    pub example: &'static str,
 }
 
 /// A dry call's answer as the agent reads it.

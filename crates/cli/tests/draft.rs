@@ -75,11 +75,35 @@ fn inspection_pages_live_items_and_discovery_lists_only_callable_rows() {
     assert!(deleted.stdout.is_empty());
 
     let caps = json(&["capabilities"], "");
+    assert_eq!(caps["format"], "ludwig.draft-capabilities/1");
     let callable = caps["callable"].as_array().unwrap();
     for id in ["line", "polyline", "circle", "arc", "move", "copy", "rotate", "mirror", "scale"] {
         assert!(callable.iter().any(|name| name == id));
     }
     assert!(callable.iter().all(|id| id != "extrude"));
+    let rows = caps["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), callable.len());
+    for (row, id) in rows.iter().zip(callable) {
+        assert_eq!(&row["id"], id);
+        assert!(row["name"].is_string());
+        assert!(row["example"].is_object());
+    }
+    assert_eq!(
+        caps["reference_kinds"],
+        serde_json::json!([
+            "end",
+            "intersection",
+            "middle",
+            "centre",
+            "quadrant",
+            "perpendicular",
+            "tangent",
+            "nearest",
+            "guides",
+            "guide_curve",
+            "along"
+        ])
+    );
 }
 
 #[test]

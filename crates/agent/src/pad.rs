@@ -4,7 +4,6 @@
 use crate::port::{Document, Proposed, Refusal, Row};
 use ludwig_sketchbook::json;
 use ludwig_sketchbook::pad::{Pad, PadError, Request};
-use ludwig_sketchbook::tool::catalogue::Kind;
 use serde_json::Value;
 
 impl Document for Pad {
@@ -16,8 +15,7 @@ impl Document for Pad {
         self.catalogue()
             .entries()
             .iter()
-            .filter(|e| matches!(e.kind, Kind::Plug(plug) if plug.call.is_some()))
-            .map(|e| Row { id: e.id, name: e.name })
+            .filter_map(|e| e.call().map(|call| Row { id: e.id, name: e.name, example: call.example }))
             .collect()
     }
 

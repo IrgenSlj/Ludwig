@@ -18,6 +18,8 @@ ready for use: it changes with each push and may break.
     before each commit, and undo and redo. Save downloads the document.
   - Limits: in the browser the engine runs on the test kernel, so measurements show as unverified, there is no exact
     section, and there is no STEP export. The installed program has all three.
+- **Ludwig 2D** runs the exact drafting tools in the shared Pad session at `/Ludwig/pad/?tools=drafting`. Circle
+  includes a two-tangent mode with a numeric radius. The standalone sketchbook preview is at `/Ludwig/pad/`.
 - **Ludwig Pad**
   - Drawing: pencil, pens, brush, marker and watercolour on paper stocks; hatches; text and sticky notes;
     sheets as layers.
@@ -33,7 +35,7 @@ ready for use: it changes with each push and may break.
 | Engine and preview (`crates/engine`, `crates/preview`, `apps/web`) | Preview 0 runs. Revisions, dry runs, rejection of stale edits, undo as new revisions, exact sections, save and reopen |
 | Kernel qualification (`crates/qualify`) | OCCT 7.9.3 passes the frame-detail fixture, 139 of 139 checks. Truck fails documented checks and is a test kernel only |
 | Own kernel (`crates/math`) | Stage K0, the base maths: exact predicates, closed-form intersections, loop areas. It gives the same bits on native and wasm |
-| Sketchbook (`crates/sketchbook`, `apps/pad`) | Complete for daily drawing (stages S1–S5, the owner's reviews to R7.4); the media (S6) are in steps. The wasm module is 155 KB gzip of a 160 KB budget, with input p99 under 1 ms |
+| Sketchbook (`crates/sketchbook`, `apps/pad`) | Browser preview with paper, pen, instruments and a live Screen underlay. Multi-sheet routing, placed references and recent projects are scheduled. Input p99 remains under 1 ms in the browser gate |
 | Commands (`crates/ops`) | One table both programs host, with the operator, tool, aid and instant lifecycle |
 | Materials (`crates/material`) | M1: section hatches with an exact clip, and a metric catalogue |
 

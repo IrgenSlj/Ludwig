@@ -310,8 +310,9 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   refuses a tie within tolerance. The result is one analytic circle. Native and WASI tests cover four side
   pairs, arc-endpoint contact, rejected extensions, and equality of the numeric pointer and typed paths
   through undo and reopen. The browser check drives preview with its contact marks and commits the same
-  exact circle. On macOS drafting measured 208,233 B gzip (+4,749 B), with hover p99 0.13 ms.
-  The drafting-only transfer ceiling is 206 KiB for this measured slice, including observed runner variation.
+  exact circle. On macOS drafting measured 208,233 B gzip (+4,749 B). Pages measured 209,210 B gzip
+  with hover p99 0.123 ms. The drafting-only transfer ceiling is 206 KiB. Pages measured shared Pad at
+  164,874 B gzip with input p99 0.332 ms.
 - [ ] **4.4 Tangent–tangent–tangent** over lines and circles, with the picks choosing among the answers. It starts
   as an experiment on fixed cases, checked against the closed form and the oracle.
 - [ ] **4.5 Arcs as drawn are arcs as hit.**

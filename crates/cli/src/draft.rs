@@ -3,7 +3,7 @@
 use ludwig_preview::{Reply, Request, serve_api};
 use ludwig_sketchbook::json::{Out, ToJson};
 use ludwig_sketchbook::model::{Body, Book, Item, ItemId, Sheet, SheetId};
-use ludwig_sketchbook::tool::catalogue::{Catalogue, Kind};
+use ludwig_sketchbook::tool::catalogue::Catalogue;
 use serde::Deserialize;
 use std::io::{self, Write};
 use std::process::ExitCode;
@@ -39,13 +39,22 @@ fn report(args: &[String]) -> Result<String, String> {
 
 fn capabilities() -> String {
     let catalogue = Catalogue::with(&ludwig_drafting::ENTRIES);
-    let callable: Vec<_> = catalogue
-        .entries()
-        .iter()
-        .filter(|e| matches!(e.kind, Kind::Plug(plug) if plug.call.is_some()))
-        .map(|e| e.id)
-        .collect();
-    serde_json::json!({"format": "ludwig.draft-capabilities/1", "callable": callable}).to_string()
+    let rows = || catalogue.entries().iter().filter_map(|e| e.call().map(|call| (e, call)));
+    let callable = rows().map(|(e, _)| e.id).collect::<Vec<_>>();
+    let details = rows()
+        .map(|(e, call)| {
+            let example: serde_json::Value = serde_json::from_str(call.example).expect("an example is a JSON object");
+            serde_json::json!({"id": e.id, "name": e.name, "example": example})
+        })
+        .collect::<Vec<_>>();
+    let references = ludwig_drafting::call::reference_kinds().collect::<Vec<_>>();
+    serde_json::json!({
+        "format": "ludwig.draft-capabilities/1",
+        "callable": callable,
+        "rows": details,
+        "reference_kinds": references,
+    })
+    .to_string()
 }
 
 #[derive(Deserialize)]

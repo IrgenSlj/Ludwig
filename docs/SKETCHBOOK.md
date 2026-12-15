@@ -246,7 +246,7 @@ against exact fixtures and validate the space between samples before certifying 
 with a Hide/Show control. The Pad has a small floating **Stop sharing** button. Screen belongs to
 the host view and stays fixed to the viewport.
 Paper and trace keep their existing order, opacity and drawing coordinates. To trace a live view in the
-browser, choose **Share a view**, then add a trace sheet and hide or fade any opaque sheets beneath it.
+browser, choose **Share screen**, then add a trace sheet and hide or fade any opaque sheets that cover it.
 A trace moves with the drawing when you pan or zoom. Use the same framing while tracing a screen reference.
 
 A normal web page can composite a live capture selected by the user. It cannot reveal other windows

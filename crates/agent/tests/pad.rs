@@ -23,8 +23,14 @@ fn items(pad: &Pad) -> usize {
 
 #[test]
 fn the_rows_are_those_with_a_call() {
-    let ids: Vec<_> = pad().rows().iter().map(|r| r.id).collect();
+    let mut pad = pad();
+    let rows = pad.rows();
+    let ids: Vec<_> = rows.iter().map(|r| r.id).collect();
     assert_eq!(ids, ["line", "polyline", "circle", "arc", "move", "copy", "rotate", "mirror", "scale"]);
+    let args: Value = serde_json::from_str(rows[0].example).unwrap();
+    let p = pad.propose(&json!({"id": rows[0].id, "args": args})).unwrap();
+    assert_eq!(p.record["made"][0]["length"], 3000.0);
+    assert_eq!(items(&pad), 0);
 }
 
 #[test]

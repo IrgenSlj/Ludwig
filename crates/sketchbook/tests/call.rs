@@ -13,7 +13,7 @@ use ludwig_sketchbook::edit::Edit;
 use ludwig_sketchbook::json::{self, Fields, Value};
 use ludwig_sketchbook::model::{self, Body};
 use ludwig_sketchbook::pad::{Check, Config, PadError};
-use ludwig_sketchbook::tool::catalogue::{Catalogue, Control, Entry, Group, Kind, Plug};
+use ludwig_sketchbook::tool::catalogue::{Call, Catalogue, Control, Entry, Group, Kind, Plug};
 use ludwig_sketchbook::tool::{Cx, Freehand, Tool};
 use ludwig_sketchbook::wire::{Bridge, REFUSED};
 use rig::Rig;
@@ -39,7 +39,12 @@ static HOST: [Entry; 2] = [
         cmd: &table::shared::LINE,
         group: Group::Sketch,
         name: "Line",
-        kind: Kind::Plug(Plug { id: "host_line", make: freehand, controls: &[Control::Size], call: Some(segment) }),
+        kind: Kind::Plug(Plug {
+            id: "host_line",
+            make: freehand,
+            controls: &[Control::Size],
+            call: Some(Call::new(segment, r#"{"from":[0,0],"to":[10,0]}"#)),
+        }),
         medium: None,
     },
     Entry {

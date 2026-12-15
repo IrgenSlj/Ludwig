@@ -44,7 +44,15 @@ For now the placeholders are contracts, existing IDs and frame fields, and test 
 
 ## Saved 2D books through the CLI
 
-`cargo run -p ludwig-cli --no-default-features -- draft capabilities` lists callable rows from the drafting catalogue. `draft normalize BOOK` validates and writes the canonical book to stdout. `draft sheets BOOK [OFFSET]` pages live sheet IDs and anchors. `draft items BOOK SHEET_ID [OFFSET]` pages live item IDs and kinds. `draft item BOOK SHEET_ID ITEM_ID` returns the exact saved body and item placement in its source sheet. Use `-` for stdin. Lists contain at most 64 rows. Reuse an offset against the same saved bytes. Invalid input goes to stderr with a failure status and the source is preserved. These commands exercise the file reader and catalogue in a build with no 3D backend.
+`cargo run -p ludwig-cli --no-default-features -- draft capabilities` lists callable IDs, their names and an
+example argument object for each. Replace example item IDs with IDs from the drawing. `reference_kinds` lists
+the accepted `on` tags for structured point references. A coordinate pair also reads as a point value.
+`draft normalize BOOK` validates and writes the canonical book to stdout. `draft sheets BOOK [OFFSET]` pages
+live sheet IDs and anchors. `draft items BOOK SHEET_ID [OFFSET]` pages live item IDs and kinds.
+`draft item BOOK SHEET_ID ITEM_ID` returns the exact saved body and item placement in its source sheet.
+Use `-` for stdin. Lists contain at most 64 rows. Reuse an offset against the same saved bytes.
+Invalid input goes to stderr with a failure status and the source is preserved. These commands exercise the
+file reader and catalogue in a build with no 3D backend.
 
 `ludwig draft serve BOOK [--port PORT]` opens the same book as a snapshot and prints a loopback URL and session token. Send the fragment value as `X-Ludwig-Session` with the loopback host printed in that URL. `GET /api/draft/capabilities` lists the drafting catalogue's batch operations. `POST /api/draft/inspect` accepts `{"kind":"sheets"}`, `{"kind":"items","sheet":"p1","offset":0}` or `{"kind":"item","sheet":"p1","id":"item-id"}` and returns the CLI's read results. The server loads the book once. This slice exposes inspection and discovery. Live writes belong to a future document session with explicit revision and proposal checks.
 
@@ -74,9 +82,10 @@ references and checks from the document port. The geometry kernel supplies pure 
 - **Canvas:** the pad draws a kept proposal as an overlay, the same for a typed one and an agent's.
 - **Tasks:** scripted tasks in `fixtures/agent/` replay with no model in the kernel's tests; each new callable row adds one.
 
-The 2D scaffold exposes revision, rows, propose and commit. Today its adapter tests verify a checked dry call,
-stale revision rejection and a blocked failed check. The next drawing slices add callable examples and reference
-discovery, distinct refusal codes, a shared bounded reader and tagged checks. The scripted loop will replay the
+The 2D scaffold exposes revision, rows with tested call examples, propose and commit. The CLI and loopback
+capabilities also expose reference tags from the drafting decoder. The adapter tests verify a checked dry call,
+stale revision rejection and a blocked failed check. The next drawing slices add distinct refusal codes,
+a shared bounded reader and tagged checks. The scripted loop will replay the
 same commands, check final book state and exercise stale and superseded proposals before the loopback model trial.
 
 After basic 3D is qualified, extend the native host with one Rust worker and the existing document writer. A
