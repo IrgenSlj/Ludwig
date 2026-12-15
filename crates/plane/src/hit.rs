@@ -148,6 +148,27 @@ pub fn line_hits(line: &Line2, c: &Curve, tol: Tol) -> Vec<Hit> {
     out
 }
 
+/// A circular carrier against a finite boundary. `None` signals coincident carriers.
+pub(crate) fn circle_hits(circle: &Circle2, boundary: &Curve, tol: Tol) -> Option<Vec<Point2>> {
+    let h = match carrier(boundary) {
+        Carrier::Line(line) => line_circle_2d(&line, circle, tol),
+        Carrier::Circle(other) => circle_circle_2d(circle, &other, tol),
+    };
+    let mut points = Vec::new();
+    match h {
+        Hits2::None => return Some(points),
+        Hits2::Coincident => return None,
+        Hits2::Tangent(p) => points.extend([p].into_iter().filter(|&p| on(boundary, p, tol))),
+        Hits2::Two(p, q) => points.extend([p, q].into_iter().filter(|&p| on(boundary, p, tol))),
+    }
+    for p in boundary.ends().into_iter().flat_map(|(a, b)| [a, b]) {
+        if (p.distance(circle.center) - circle.radius).abs() <= tol.mm() {
+            push_new(&mut points, p, tol);
+        }
+    }
+    Some(points)
+}
+
 #[derive(Clone, Copy)]
 enum Kind {
     Cross,
