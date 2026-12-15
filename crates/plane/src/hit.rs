@@ -8,7 +8,7 @@
 //! apart: the ends that lie on the other curve split the first, and a piece whose middle lies on the second is an
 //! overlap. Isolated ends are touches.
 
-use crate::curve::Curve;
+use crate::curve::{Arc, Curve};
 use ludwig_math::curve::{Circle2, Line2};
 use ludwig_math::intersect::{Hits2, LineLine2, circle_circle_2d, line_circle_2d, line_line_2d};
 use ludwig_math::tol::Tol;
@@ -34,6 +34,34 @@ impl Hit {
             Hit::Cross { t1, .. } | Hit::Touch { t1, .. } => t1,
             Hit::Overlap { t1, .. } => t1[0],
         }
+    }
+}
+
+/// Whether any point of an arc is within `aperture` of a finite segment.
+/// The closest pair occurs at an endpoint, a crossing, or an arc point whose
+/// tangent is parallel to the segment.
+pub fn arc_near_segment(arc: &Arc, a: Point2, b: Point2, aperture: f64, tol: Tol) -> bool {
+    let near_arc = |p: Point2| arc.nearest(p).map_or(arc.radius(), |(_, q)| p.distance(q)) <= aperture;
+    if near_arc(a) || near_arc(b) {
+        return true;
+    }
+    let Some(line) = Line2::through(a, b) else { return false };
+    let length = a.distance(b);
+    let near_segment = |p: Point2| p.distance(line.at(line.param(p).max(0.0).min(length))) <= aperture;
+    if near_segment(arc.start()) || near_segment(arc.end()) {
+        return true;
+    }
+    let curve = Curve::Arc(*arc);
+    let on_span = |p| curve.point_on(p, tol).is_some();
+    let normal = line.dir.perp().vec() * arc.radius();
+    if [arc.center() + normal, arc.center() - normal].into_iter().any(|p| on_span(p) && near_segment(p)) {
+        return true;
+    }
+    let between = |p| on_span(p) && (0.0..=length).contains(&line.param(p));
+    match line_circle_2d(&line, &Circle2 { center: arc.center(), radius: arc.radius() }, tol) {
+        Hits2::None | Hits2::Coincident => false,
+        Hits2::Tangent(p) => between(p) && near_segment(p),
+        Hits2::Two(p, q) => between(p) || between(q),
     }
 }
 

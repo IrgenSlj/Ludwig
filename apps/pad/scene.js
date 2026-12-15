@@ -2,7 +2,7 @@
 // No DOM here, so tools/pad-check.mjs runs it in Node.
 
 export const TAG = { UPSERT: 1, REMOVE: 2, ORDER: 3, DRAFT: 4, LAYERS: 5, RESET: 6, INSTRUMENT: 7, DESK: 8, OVER: 9 };
-export const KIND = { INK: 1, RINGS: 2, LINES: 3, DOTS: 4, FRAME: 5, TEXT: 6, LENS: 7 };
+export const KIND = { INK: 1, RINGS: 2, LINES: 3, DOTS: 4, FRAME: 5, TEXT: 6, LENS: 7, PATH: 8 };
 export const LOOK = { ACRYLIC: 1, METAL: 2, ENGRAVE: 3, MARK: 4, LENS: 5 };
 
 const utf8 = new TextDecoder();
@@ -44,6 +44,21 @@ class Reader {
     const box = [Infinity, Infinity, -Infinity, -Infinity];
     for (let i = 0; i < n; i++) {
       const kind = this.u32(), rgba = this.u32(), width = this.f32();
+      if (kind === KIND.PATH) {
+        const start = [this.f64(), this.f64()], closed = this.u32() !== 0;
+        const dash = Array.from({ length: this.u32() }, () => this.f32() * width);
+        const spans = Array.from({ length: this.u32() }, () => {
+          const arc = this.u32() !== 0, to = [this.f64(), this.f64()];
+          return arc ? { to, centre: [this.f64(), this.f64()], radius: this.f64(), sweep: this.f64() } : { to };
+        });
+        const [left, bottom, right, top] = Array.from({ length: 4 }, () => this.f64());
+        box[0] = Math.min(box[0], left);
+        box[1] = Math.min(box[1], bottom);
+        box[2] = Math.max(box[2], right);
+        box[3] = Math.max(box[3], top);
+        out.push({ kind, rgba, width, dash, start, closed, spans });
+        continue;
+      }
       const runs = [];
       for (let r = this.u32(); r > 0; r--) {
         const len = this.u32() * 2;

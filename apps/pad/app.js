@@ -87,7 +87,7 @@ async function main() {
   window.addEventListener('pagehide', store);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && store());
 
-  const chrome = new Chrome(document, send, pad, canvas, screen, plot);
+  const chrome = new Chrome(document, send, pad, canvas, screen, plot, DRAFTING);
 
   // The pad says what to keep for next time; it is written when it changes.
   let kept = stored(PREFS) || '';

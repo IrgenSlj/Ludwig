@@ -33,9 +33,12 @@ export class Chrome {
    * `send(cmd)` runs a pad command and says whether the pad took it; `pad.book()` gives the book's text;
    * `canvas` is the drawn sheet.
    */
-  constructor(root, send, pad, canvas, screen, plot) {
+  constructor(root, send, pad, canvas, screen, plot, drafting) {
     const $ = (sel) => root.querySelector(sel);
     this.send = send;
+    this.drafting = drafting;
+    this.draftTool = $('#draft-tool');
+    this.draftTool.onchange = () => send({ do: 'pick', tool: this.draftTool.value });
     this.el = { rail: $('#rail'), foot: $('#foot'), hint: $('#hint'), toastBox: $('#toast'), bar: $('#bar') };
     this.toolMode = $('#tool-mode');
     this.toolMode.addEventListener('click', () => send({ do: 'cycle' }));
@@ -127,6 +130,15 @@ export class Chrome {
     this.undo.hidden = !s.can_undo;
     this.redo.hidden = !s.can_redo;
     this.tools.render(s);
+    if (this.drafting) {
+      if (this.draftTool.options.length === 1) {
+        const entries = s.groups.find(g => g.id === 'sketch')?.entries ?? [];
+        for (const entry of entries) this.draftTool.add(new Option(entry.name, entry.id));
+      }
+      this.draftTool.value = [...this.draftTool.options].some(o => o.value === s.current) ? s.current : '';
+      this.draftTool.hidden = s.full;
+      this.draftTool.style.left = `${railEdge() + 14}px`;
+    }
     this.values.render(s);
     this.layers.render(s);
     this.settings.render(s);
@@ -180,11 +192,13 @@ export class Chrome {
     if (s.tool === 'rotate') say.push('Pick a pivot, then an angle from sheet +X · Esc cancels');
     else if (s.tool === 'mirror') say.push('Pick two points on the mirror axis');
     else if (s.tool === 'scale') say.push('Pick a pivot, then points at the original and desired distances');
+    else if (this.drafting && s.tool === 'line') say.push('Pick two points · Enter finishes the chain');
     else if (s.tool === 'circle') say.push([
       'Pick a centre, then a point on the circle',
       'Pick both ends of a diameter',
       'Pick three points on the circle',
       'Pick both edges on the desired sides. Move or type the radius, then tap to place.',
+      'Pick three edges on the desired sides near the contacts.',
     ][st.choice?.[0] ?? 0]);
     else if (s.tool === 'arc') say.push([
       'Pick the start, a point on the arc, then the end',
@@ -195,6 +209,7 @@ export class Chrome {
     else if (s.tool === 'move' || s.tool === 'copy') say.push('Pick a base point, then a destination · Esc cancels');
     else if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
     const polylineMode = s.tool === 'polyline' && st.choice;
+    if (s.tool === 'polyline' && !polylineMode) say.push('Pick the start, then the next vertex');
     if (polylineMode) say.push('Pick the next vertex · Enter ends · Tab changes segment type');
     const hasMode = s.tool === 'mirror' || s.tool === 'circle' || s.tool === 'arc' || polylineMode;
     if (st.choice && !hasMode) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
@@ -209,7 +224,7 @@ export class Chrome {
       this.toolMode.textContent = 'Keep originals';
       this.toolMode.setAttribute('aria-pressed', String(st.choice?.[0] === 1));
     } else if (s.tool === 'circle') {
-      this.toolMode.textContent = ['Centre and radius', 'Diameter', 'Three points', 'Two tangents and radius'][st.choice?.[0] ?? 0];
+      this.toolMode.textContent = ['Centre and radius', 'Diameter', 'Three points', 'Two tangents and radius', 'Three tangents'][st.choice?.[0] ?? 0];
       this.toolMode.removeAttribute('aria-pressed');
     } else if (s.tool === 'arc') {
       this.toolMode.textContent = ['Three points', 'Centre · CCW', 'Centre · CW', 'Chord and bow'][st.choice?.[0] ?? 0];

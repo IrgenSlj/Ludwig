@@ -1,4 +1,8 @@
-//! Circles of a fixed radius tangent to two analytic carriers.
+//! Circles tangent to analytic carriers.
+
+mod three;
+
+pub use three::{ThreeTangent, tangent_three};
 
 use crate::curve::{Arc, Circle, Refusal, in_space};
 use ludwig_math::curve::{Circle2, Line2};

@@ -1,4 +1,4 @@
-//! Pick a fixed-radius circle on the finite edges named by the two witnesses.
+//! Pick a circle on two edges at a given radius or on three finite edges.
 
 use crate::refs::{CurveRef, Curves, TOL};
 use crate::tool::{APERTURE_PX, add};
@@ -6,11 +6,10 @@ use ludwig_math::curve::Line2;
 use ludwig_math::tol::EXTENT;
 use ludwig_plane::curve::{Circle, Curve};
 use ludwig_plane::path::Path;
-use ludwig_plane::tangent::{Support, TangentCircle, TangentError, tangent_radius};
+use ludwig_plane::tangent::{Support, TangentError, tangent_radius, tangent_three};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::json::{self, Error, Fields, FromJson, Value};
 use ludwig_sketchbook::model;
-use ludwig_sketchbook::outline::path_nodes;
 use ludwig_sketchbook::paint::{self, Geom, Part};
 use ludwig_sketchbook::tool::{Cx, Draft, GUIDE, Outcome};
 
@@ -28,19 +27,26 @@ impl FromJson for Pick {
 
 pub(crate) fn read(fields: Fields, curves: &Curves) -> Result<Path, Error> {
     let picks: Vec<Pick> = fields.req("tangent")?;
-    let [a, b]: [Pick; 2] = picks.try_into().map_err(|_| Error::new("expected two edge picks").in_field("tangent"))?;
-    let edge = |pick: &Pick, i| {
-        curves
-            .curve(&pick.curve)
-            .ok_or_else(|| Error::new("edge does not resolve").in_field("curve").in_element(i).in_field("tangent"))
+    let circle = if let Some(radius) = fields.opt("radius")? {
+        let [a, b] = picks.as_slice() else { return Err(Error::new("expected two edge picks").in_field("tangent")) };
+        let edges = [edge(a, curves, 0)?, edge(b, curves, 1)?];
+        choose_radius(edges, [a.near, b.near], radius).map(|(circle, _)| circle)
+    } else {
+        let [a, b, c] = picks.as_slice() else {
+            return Err(Error::new("expected three edge picks").in_field("tangent"));
+        };
+        let edges = [edge(a, curves, 0)?, edge(b, curves, 1)?, edge(c, curves, 2)?];
+        choose_three(edges, [a.near, b.near, c.near]).map(|(circle, _)| circle)
     };
-    let edges = [edge(&a, 0)?, edge(&b, 1)?];
-    let near = [a.near, b.near];
-    if let Some(i) = near.iter().position(|p| !(p.x.abs() <= EXTENT && p.y.abs() <= EXTENT)) {
-        return Err(Error::new("pick leaves model space").in_field("near").in_element(i).in_field("tangent"));
+    Path::from_circle(circle.map_err(Error::new)?, TOL).map_err(|_| Error::new("the circle does not resolve as a path"))
+}
+
+fn edge(pick: &Pick, curves: &Curves, i: usize) -> Result<Curve, Error> {
+    let at = |e: Error| e.in_element(i).in_field("tangent");
+    if !(pick.near.x.abs() <= EXTENT && pick.near.y.abs() <= EXTENT) {
+        return Err(at(Error::new("pick leaves model space").in_field("near")));
     }
-    let found = choose(edges, near, fields.req("radius")?).map_err(Error::new)?;
-    Path::from_circle(found.circle, TOL).map_err(|_| Error::new("the circle does not resolve as a path"))
+    curves.curve(&pick.curve).ok_or_else(|| at(Error::new("edge does not resolve").in_field("curve")))
 }
 
 fn support(edge: Curve) -> Support {
@@ -74,29 +80,46 @@ fn on_side(edge: Support, side: f64, contact: Point2, circle: Circle) -> bool {
     side.is_sign_positive() == dot.is_sign_positive()
 }
 
-fn choose(edges: [Curve; 2], near: [Point2; 2], radius: f64) -> Result<TangentCircle, &'static str> {
-    let supports = edges.map(support);
-    let sides = [signed_distance(supports[0], near[0]), signed_distance(supports[1], near[1])];
-    let candidates = tangent_radius(supports[0], supports[1], radius, TOL).map_err(|e| match e {
+fn tangent_error(e: TangentError) -> &'static str {
+    match e {
         TangentError::Radius => "tangent circle needs a positive radius above model resolution",
         TangentError::Family => "tangent circle has a family of solutions",
         TangentError::Support | TangentError::Unresolved => "tangent circle does not resolve",
-    })?;
+    }
+}
+
+fn choose_radius(edges: [Curve; 2], near: [Point2; 2], radius: f64) -> Result<(Circle, [Point2; 2]), &'static str> {
+    let [a, b] = edges.map(support);
+    let circles = tangent_radius(a, b, radius, TOL).map_err(tangent_error)?;
+    choose(edges, near, circles.into_iter().map(|s| (s.circle, s.contacts)))
+}
+
+fn choose_three(edges: [Curve; 3], near: [Point2; 3]) -> Result<(Circle, [Point2; 3]), &'static str> {
+    let circles = tangent_three(edges.map(support), TOL).map_err(tangent_error)?;
+    choose(edges, near, circles.into_iter().map(|s| (s.circle, s.contacts)))
+}
+
+fn choose<const N: usize>(
+    edges: [Curve; N],
+    near: [Point2; N],
+    candidates: impl Iterator<Item = (Circle, [Point2; N])>,
+) -> Result<(Circle, [Point2; N]), &'static str> {
+    let supports = edges.map(support);
+    let sides: [f64; N] = std::array::from_fn(|i| signed_distance(supports[i], near[i]));
     let mut best = None;
     let mut distance = f64::INFINITY;
     let mut next = f64::INFINITY;
-    for candidate in candidates {
-        if (0..2).any(|i| {
-            let contact = candidate.contacts[i];
-            edges[i].point_on(contact, TOL).is_none() || !on_side(supports[i], sides[i], contact, candidate.circle)
+    for (circle, contacts) in candidates {
+        if (0..N).any(|i| {
+            edges[i].point_on(contacts[i], TOL).is_none() || !on_side(supports[i], sides[i], contacts[i], circle)
         }) {
             continue;
         }
-        let score = near[0].distance(candidate.contacts[0]) + near[1].distance(candidate.contacts[1]);
+        let score = near.iter().zip(contacts).map(|(&p, q)| p.distance(q)).sum::<f64>();
         if score < distance {
             next = distance;
             distance = score;
-            best = Some(candidate);
+            best = Some((circle, contacts));
         } else {
             next = next.min(score);
         }
@@ -179,16 +202,16 @@ impl Pointer {
             Radius::Invalid => 0.0,
         };
         let pen = cx.style.pen;
-        if let Ok(found) = choose([a_edge, b_edge], [a.near, b.near], radius)
-            && let Ok(path) = Path::from_circle(found.circle, TOL)
+        if let Ok((circle, contacts)) = choose_radius([a_edge, b_edge], [a.near, b.near], radius)
+            && let Ok(path) = Path::from_circle(circle, TOL)
         {
             if place {
                 self.clear();
                 return Outcome::commit(vec![add(cx, pen, cx.units_per_px, path)]);
             }
             let body = model::Path { path, scale: cx.units_per_px };
-            draft.parts.extend(paint::line(&path_nodes(pen.medium, pen.size, &body), pen));
-            for contact in found.contacts {
+            draft.parts.push(paint::path(&body, pen, model::Place::IDENTITY));
+            for contact in contacts {
                 draft.parts.push(mark(contact, cx.units_per_px));
             }
         } else {
@@ -197,6 +220,40 @@ impl Pointer {
                     draft.parts.push(mark(q, cx.units_per_px));
                 }
             }
+        }
+        Outcome::draft(draft)
+    }
+
+    pub(crate) fn three(&mut self, at: Point2, pick: bool, cx: &mut Cx) -> Outcome {
+        let curves = crate::call::curves(cx);
+        let scale = cx.units_per_px;
+        let mut draft = Draft::default();
+        for p in &self.picks {
+            if let Some((_, q)) = curves.curve(&p.curve).and_then(|c| c.nearest(p.near)) {
+                draft.parts.push(mark(q, scale));
+            }
+        }
+        let Some((curve, q)) = self.nearest(&curves, at, APERTURE_PX * scale) else {
+            return Outcome::draft(draft);
+        };
+        draft.parts.push(mark(q, scale));
+        if let [a, b] = self.picks.as_slice() {
+            if let (Some(a_edge), Some(b_edge), Some(c_edge)) =
+                (curves.curve(&a.curve), curves.curve(&b.curve), curves.curve(&curve))
+                && let Ok((circle, contacts)) = choose_three([a_edge, b_edge, c_edge], [a.near, b.near, at])
+                && let Ok(path) = Path::from_circle(circle, TOL)
+            {
+                let pen = cx.style.pen;
+                if pick {
+                    self.clear();
+                    return Outcome::commit(vec![add(cx, pen, scale, path)]);
+                }
+                let body = model::Path { path, scale };
+                draft.parts = vec![paint::path(&body, pen, model::Place::IDENTITY)];
+                draft.parts.extend(contacts.map(|p| mark(p, scale)));
+            }
+        } else if pick {
+            self.picks.push(Pick { curve, near: at });
         }
         Outcome::draft(draft)
     }

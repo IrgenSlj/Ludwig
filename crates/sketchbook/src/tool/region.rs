@@ -34,6 +34,12 @@ fn ring(shape: &Shape, tol: f64) -> Option<Vec<Point2>> {
             }
             nodes.iter().map(|n| n.at).collect()
         }
+        Shape::Path { path, place, .. } => {
+            if path.path.start().distance(path.path.end()) * place.scale() > tol {
+                return None;
+            }
+            crate::outline::path_points(path).into_iter().map(|at| place.apply(at)).collect()
+        }
         Shape::Area(rings) => rings.first()?.clone(),
         Shape::Quad(_) => return None,
     };

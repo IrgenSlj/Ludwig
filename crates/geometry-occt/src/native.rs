@@ -186,6 +186,10 @@ impl OcctKernel {
 }
 
 impl KernelAdapter for OcctKernel {
+    fn measurement_method(&self) -> ludwig_geometry::kernel::MeasurementMethod {
+        ludwig_geometry::kernel::MeasurementMethod::Brep
+    }
+
     fn info(&self) -> BackendInfo {
         BackendInfo {
             name: "occt".into(),

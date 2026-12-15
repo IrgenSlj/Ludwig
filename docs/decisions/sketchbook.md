@@ -178,6 +178,11 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   Set the shared Pad ceiling to 162 KiB, leaving 1,343 B above the measured deployment build.
   The 512 KiB raw ceiling and the input gate stay in place. Check both local and CI results before
   budgeting further changes.
+- **Amended 2026-12-15 (analytic drafting):** the local build measures about 168 KiB gzip for Pad and
+  218 KiB for drafting after analytic path strokes and picks, dense snap culling and the three-tangent
+  construction. Set the ceilings to 170 KiB and 222 KiB respectively, retaining the shared Pad's 512 KiB raw
+  ceiling. Preserve analytic paths when a drawing moves between hosts. The dense snap gate checks input
+  time separately from the transfer ceilings.
 
 ## JSON floats round-trip exactly (2026-12-12)
 

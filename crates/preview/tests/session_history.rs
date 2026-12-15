@@ -10,6 +10,22 @@ fn open(doc: Document) -> Session {
 }
 
 #[test]
+fn mesh_generation_tracks_geometry_independently_of_dry_runs_and_instance_placement() {
+    let mut s = open(persist::frame_detail());
+    let part = s.document().parts[0].id;
+    let adjust = Command::SetDepth { part, depth_mm: 100.0 };
+    assert_eq!(s.mesh_generation(part), Some(1));
+    s.apply(1, &adjust, true).unwrap();
+    assert_eq!(s.mesh_generation(part), Some(1));
+    s.apply(1, &Command::SetArray { part, columns: 3, rows: 2, pitch_mm: [-1350.0, 1750.0] }, false).unwrap();
+    assert_eq!(s.mesh_generation(part), Some(1));
+    s.apply(2, &adjust, false).unwrap();
+    assert_eq!(s.mesh_generation(part), Some(3));
+    s.undo(3).unwrap();
+    assert_eq!(s.mesh_generation(part), Some(4));
+}
+
+#[test]
 fn undo_and_redo_preserve_the_full_200_edit_window() {
     for edits in [200, 201] {
         let mut s = open(persist::frame_detail());

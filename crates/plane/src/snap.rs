@@ -302,14 +302,8 @@ pub fn snap<'a, K: Copy + 'a>(ask: &Ask, curves: impl IntoIterator<Item = (K, &'
                 }
             }
             Kind::Intersection => {
-                for (i, &(a, ca)) in near.iter().enumerate() {
-                    for &(b, cb) in &near[i + 1..] {
-                        for h in hits(ca, cb, ask.tol) {
-                            if let Hit::Cross { at, t1, t2 } | Hit::Touch { at, t1, t2 } = h {
-                                offer(at, On::Intersection { a, b, t1, t2 });
-                            }
-                        }
-                    }
+                if let Some(hit) = intersection(ask, &near) {
+                    return Some(hit);
                 }
             }
             Kind::Middle => near.iter().for_each(|&(k, c)| {
@@ -372,6 +366,36 @@ pub fn snap<'a, K: Copy + 'a>(ask: &Ask, curves: impl IntoIterator<Item = (K, &'
         }
     }
     None
+}
+
+fn intersection<K: Copy>(ask: &Ask, near: &[(K, &Curve)]) -> Option<Snap<K>> {
+    let mut bounds: Vec<_> = near.iter().enumerate().map(|(i, (_, c))| (i, c.bbox())).collect();
+    // Sweep along the axis where the candidates have shorter extents.
+    // Parallel lines close to the cursor need only a few pair checks.
+    let spread = bounds.iter().fold([0.0, 0.0], |[x, y], (_, b)| [x + (b.max.x - b.min.x), y + (b.max.y - b.min.y)]);
+    let axis = |p: Point2| if spread[0] <= spread[1] { p.x } else { p.y };
+    bounds.sort_unstable_by(|(_, a), (_, b)| axis(a.min).total_cmp(&axis(b.min)));
+    let mut best: Option<(f64, [usize; 2], Snap<K>)> = None;
+    for (pos, &(i, a)) in bounds.iter().enumerate() {
+        let last = axis(a.max) + ask.tol.mm();
+        for &(j, b) in &bounds[pos + 1..] {
+            if axis(b.min) > last {
+                break;
+            }
+            // Preserve the input pair order, both for hit parameters and for equal-distance snaps.
+            let pair = [i.min(j), i.max(j)];
+            let [(a, ca), (b, cb)] = pair.map(|k| near[k]);
+            for h in hits(ca, cb, ask.tol) {
+                if let Hit::Cross { at, t1, t2 } | Hit::Touch { at, t1, t2 } = h {
+                    let d = at.distance(ask.cursor);
+                    if d <= ask.aperture && best.as_ref().is_none_or(|s| (d, pair) < (s.0, s.1)) {
+                        best = Some((d, pair, Snap { at, on: On::Intersection { a, b, t1, t2 } }));
+                    }
+                }
+            }
+        }
+    }
+    best.map(|(_, _, hit)| hit)
 }
 
 /// Whether the curve passes within `aperture` of `p`. An arc lies on its circle, so the distance to the circle rules

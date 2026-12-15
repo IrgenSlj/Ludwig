@@ -29,6 +29,13 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 
 ## Which program uses which
 
+Treat this mapping as provisional while the 2D kernel sequence is active. Qualify an operation's model result,
+selection references, refusal and undo in Ludwig 2D before deciding which rows both hosts can give the same
+contract. File, history, navigation and selection are the first candidates for shared contracts. Pad's
+pressure-sensitive ink, paper and physical instruments have their own interaction semantics. Exact
+constructions and model-bound measurements establish Ludwig's precision contract. A paired command can
+share a construction without sharing its result or the way it is started.
+
 **Shared:** one behaviour, one icon, both programs.
 
 | Command | Ludwig | Pad | Notes |

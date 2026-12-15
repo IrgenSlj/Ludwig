@@ -106,6 +106,24 @@ pub struct MassProps {
     pub centroid: [f64; 3],
 }
 
+/// How the adapter obtains mass properties and bounds. Solid validation is separate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MeasurementMethod {
+    Brep,
+    Tessellation,
+    Unspecified,
+}
+
+impl MeasurementMethod {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Brep => "brep",
+            Self::Tessellation => "tessellation",
+            Self::Unspecified => "unspecified",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Bounds {
     pub min: [f64; 3],
@@ -255,6 +273,10 @@ impl DisplayMesh {
 /// unless they state otherwise; the engine owns IDs, edits and regeneration.
 pub trait KernelAdapter {
     fn info(&self) -> BackendInfo;
+
+    fn measurement_method(&self) -> MeasurementMethod {
+        MeasurementMethod::Unspecified
+    }
 
     /// Extrudes a validated profile in the XY plane at `base_z` along +Z.
     fn prism(&mut self, profile: &Profile, base_z: f64, depth: PositiveDepthMm) -> Result<ShapeKey, KernelError>;

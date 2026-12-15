@@ -18,8 +18,9 @@ ready for use: it changes with each push and may break.
     before each commit, and undo and redo. Save downloads the document.
   - Limits: in the browser the engine runs on the test kernel, so measurements show as unverified, there is no exact
     section, and there is no STEP export. The installed program has all three.
-- **Ludwig 2D** runs the exact drafting tools in the shared Pad session at `/Ludwig/pad/?tools=drafting`. Circle
-  includes a two-tangent mode with a numeric radius. The standalone sketchbook preview is at `/Ludwig/pad/`.
+- **Ludwig 2D** runs the exact drafting tools in the shared Pad session at `/Ludwig/pad/?tools=drafting`. The
+  Drafting tools picker exposes Line, Polyline, Circle and Arc. Circle can use two edges and a numeric radius
+  or three picked edges. The standalone sketchbook preview is at `/Ludwig/pad/`.
 - **Ludwig Pad**
   - Drawing: pencil, pens, brush, marker and watercolour on paper stocks; hatches; text and sticky notes;
     sheets as layers.

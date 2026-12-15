@@ -146,24 +146,36 @@ fn a_path_is_drawn_and_hit_along_its_arcs() {
     commit(&mut book, &mut h, vec![add(drawn(0.5))], st(2)).unwrap();
     let item = book.sheet(&SheetId("s".into())).unwrap().item(&ItemId("room".into())).unwrap();
     let derived = Derived::of(item);
-    assert!(!derived.parts.is_empty());
-    let Shape::Line(nodes) = &derived.shape else { panic!("{:?}", derived.shape) };
+    let Shape::Path { path, .. } = &derived.shape else { panic!("expected an analytic hit shape") };
+    let [part] = &derived.parts[..] else { panic!("expected one analytic stroke") };
+    let ludwig_sketchbook::paint::Geom::Path { path: drawn, .. } = &part.geom else {
+        panic!("expected an analytic stroke")
+    };
+    assert_eq!(drawn, &path.path);
     let (start, spans) = room();
-    let at: Vec<Point2> = nodes.iter().map(|n| n.at).collect();
-    // Every span's end is a node, exactly, in order; the closed path ends where it starts. (Placing a point turns
-    // -0 into 0.)
-    let mut from = 0;
-    for s in &spans {
-        from += at[from..].iter().position(|q| *q == s.to()).expect("each end is a node");
-    }
-    assert_eq!((at[0], *at.last().unwrap()), (start, start));
-    // A quarter turn of door swing in steps of at most 3°, each on its circle.
-    let Span::Arc { center, .. } = spans[2] else { unreachable!() };
-    let swing: Vec<Point2> = at.iter().copied().filter(|q| q.distance(center) > 899.0 && q.y > 3150.7).collect();
-    assert!(swing.len() >= 30, "{}", swing.len());
-    for w in swing.windows(2) {
-        let (u, v): (Vec2, Vec2) = (w[0] - center, w[1] - center);
-        assert!((w[1].distance(center) - 900.0).abs() < 1e-6);
-        assert!(u.cross(v) > 0.0 && u.cross(v).atan2(u.dot(v)) <= 3.0001f64.to_radians());
-    }
+    assert_eq!((drawn.start(), drawn.end()), (start, start));
+    assert_eq!(drawn.spans().collect::<Vec<_>>(), spans);
+    assert!(derived.shape.touches(drawn.curves()[2].at(0.37), 0.0));
+}
+
+#[test]
+fn analytic_pick_and_sweep_follow_the_arc_at_the_old_chords_maximum_error() {
+    let (mut book, mut h) = plan();
+    let circle = ludwig_plane::curve::Circle::new(p(0.0, 0.0), 25_000.0, Tol::RESOLUTION).unwrap();
+    let path = path::Path::from_circle(circle, Tol::RESOLUTION).unwrap();
+    let arc = path.curves()[0];
+    let exact = arc.at(1.0 / 128.0);
+    let chord = arc.at(0.0).lerp(arc.at(1.0 / 64.0), 0.5);
+    let Body::Path(body) = drawn(0.01) else { unreachable!() };
+    let edit = add(Body::Path(ludwig_sketchbook::model::Path { path, ..body }));
+    commit(&mut book, &mut h, vec![edit], st(2)).unwrap();
+    let mut item = book.sheet(&SheetId("s".into())).unwrap().item(&ItemId("room".into())).unwrap().clone();
+    item.place = Place::from([0.0, 2.0, 8_500_000.0, -7_000_000.0]);
+    let shape = Shape::of(&item);
+    let tangent = (exact - circle.center()).perp() * (30.0 / circle.radius());
+    assert!(shape.touches(item.place.apply(exact), 0.01));
+    assert!(!shape.touches(item.place.apply(chord), 0.01));
+    let radial = (exact - circle.center()) * (30.0 / circle.radius());
+    assert!(shape.erased_by(item.place.apply(exact - radial), item.place.apply(exact + radial), 0.01));
+    assert!(shape.erased_by(item.place.apply(exact - tangent), item.place.apply(exact + tangent), 0.01));
 }

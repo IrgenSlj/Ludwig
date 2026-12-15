@@ -1,10 +1,10 @@
-//! M4.4 case table. Closed forms constrain the future solver independently of the OCCT capture.
+//! M4.4 case table. Closed forms constrain the solver independently of the OCCT capture.
 
 use ludwig_math::curve::Line2;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Dir2, Point2, Vec2};
 use ludwig_plane::curve::Circle;
-use ludwig_plane::tangent::Support;
+use ludwig_plane::tangent::{Support, TangentError, tangent_three};
 use serde_json::Value;
 
 const FIXTURE: &str = include_str!("../../../fixtures/plane/tangent_three.json");
@@ -122,6 +122,36 @@ fn analytic_and_occt_three_tangent_case_table() {
                     _ => panic!("unqualified case {name}"),
                 };
                 assert_eq!((expected.len(), oracle.len()), (count, count), "{name}");
+            }
+        }
+    }
+}
+
+#[test]
+fn solver_matches_the_case_table_in_every_support_order() {
+    let file: Value = serde_json::from_str(FIXTURE).unwrap();
+    for case in file["cases"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let supports: [Support; 3] = std::array::from_fn(|i| support(&case["supports"][i]));
+        let expected: Vec<_> = case["expect"].as_array().unwrap().iter().map(Candidate::read).collect();
+        for order in [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]] {
+            let carriers = order.map(|i| supports[i]);
+            let got = tangent_three(carriers, TOL);
+            if case["classification"] == "family" {
+                assert_eq!(got, Err(TangentError::Family), "{name}, {order:?}");
+                continue;
+            }
+            let got = got.unwrap_or_else(|e| panic!("{name}, {order:?}: {e:?}"));
+            assert_eq!(got.len(), expected.len(), "{name}, {order:?}");
+            for answer in got {
+                let candidate = Candidate { circle: answer.circle, contacts: answer.contacts };
+                candidate.check(name, carriers);
+                assert!(
+                    expected.iter().any(
+                        |e| candidate.near(&Candidate { circle: e.circle, contacts: order.map(|i| e.contacts[i]) })
+                    ),
+                    "{name}, {order:?}: {candidate:?}"
+                );
             }
         }
     }

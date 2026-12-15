@@ -293,21 +293,19 @@ pub fn line_nodes(medium: Medium, size: Size, line: &Line) -> Vec<Node> {
     line.vertices.iter().chain(close).map(|&at| Node { at, r }).collect()
 }
 
-/// The centreline of an exact path: its start, each span's end, and points along each arc no more than 3° apart
-/// (K0's turn steps, so no sine), each at the medium's width at half pressure, before its item's placement.
-pub fn path_nodes(medium: Medium, size: Size, path: &Path) -> Vec<Node> {
-    let r = line_radius(medium, size, path.scale);
+/// Samples a path for the sketch hatch's polygon rings. Display and picking use the analytic spans.
+pub(crate) fn path_points(path: &Path) -> Vec<Point2> {
     let mut at = path.path.start();
-    let mut out = vec![Node { at, r }];
+    let mut out = vec![at];
     for span in path.path.spans() {
         if let Span::Arc { center, to, ccw } = span {
             let radius = at.distance(center);
             let radial = |p: Point2| Dir2::new(p - center).expect("an arc's ends are off its centre");
             let along = angle::steps(radial(at), radial(to), ccw);
-            out.extend(along.into_iter().map(|d| Node { at: center + d.vec() * radius, r }));
+            out.extend(along.into_iter().map(|d| center + d.vec() * radius));
         }
         at = span.to();
-        out.push(Node { at, r });
+        out.push(at);
     }
     out
 }

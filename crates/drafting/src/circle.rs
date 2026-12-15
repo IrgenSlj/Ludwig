@@ -7,7 +7,7 @@ use ludwig_plane::curve::{Circle, Refusal};
 use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::json::{Error, Fields, Value};
-use ludwig_sketchbook::outline::path_nodes;
+use ludwig_sketchbook::model;
 use ludwig_sketchbook::paint;
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
@@ -18,6 +18,7 @@ enum Mode {
     Diameter,
     ThreePoints,
     TangentRadius,
+    ThreeTangents,
 }
 
 impl Mode {
@@ -27,6 +28,7 @@ impl Mode {
             Self::Diameter => 1,
             Self::ThreePoints => 2,
             Self::TangentRadius => 3,
+            Self::ThreeTangents => 4,
         }
     }
 
@@ -35,7 +37,8 @@ impl Mode {
             Self::Center => Self::Diameter,
             Self::Diameter => Self::ThreePoints,
             Self::ThreePoints => Self::TangentRadius,
-            Self::TangentRadius => Self::Center,
+            Self::TangentRadius => Self::ThreeTangents,
+            Self::ThreeTangents => Self::Center,
         }
     }
 
@@ -56,7 +59,7 @@ fn circle_path(circle: Circle) -> Result<Path, Refusal> {
 
 /// Propose one circle. Arguments are `{"center": ref, "radius": number}`,
 /// `{"diameter": [ref, ref]}`, `{"through": [ref, ref, ref]}` or
-/// `{"tangent": [pick, pick], "radius": number}`.
+/// `{"tangent": [pick, pick], "radius": number}`, or `{"tangent": [pick, pick, pick]}`.
 pub fn call(args: &Value, cx: &mut Cx) -> Result<Vec<ludwig_sketchbook::edit::Edit>, String> {
     let path = read(args, cx).map_err(|e| e.to_string())?;
     Ok(vec![add(cx, cx.style.pen, cx.units_per_px, path)])
@@ -71,6 +74,7 @@ fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
         [_, _] if args.get("tangent").is_some() && args.get("radius").is_some() => {
             return crate::tangent_circle::read(fields, &curves);
         }
+        [(key, _)] if key == "tangent" => return crate::tangent_circle::read(fields, &curves),
         [(key, _)] if key == "diameter" || key == "through" => {
             let refs: Vec<Ref> = fields.req(key)?;
             let mode = if key == "diameter" { Mode::Diameter } else { Mode::ThreePoints };
@@ -84,7 +88,7 @@ fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
             let center = resolve(&fields.req("center")?).map_err(|e| e.in_field("center"))?;
             Circle::new(center, fields.req("radius")?, TOL).and_then(circle_path)
         }
-        _ => return Err(Error::new("choose center and radius, diameter, through, or tangent and radius")),
+        _ => return Err(Error::new("choose center and radius, diameter, through, or tangent picks")),
     };
     path.map_err(|why| {
         Error::new(match why {
@@ -125,6 +129,9 @@ impl Tool for CircleTool {
         if matches!(self.mode, Mode::TangentRadius) {
             return self.tangent.point(p, pick, cx);
         }
+        if matches!(self.mode, Mode::ThreeTangents) {
+            return self.tangent.three(p, pick, cx);
+        }
         let (curves, hit) = target(p, cx, None, &[]);
         let (at, reference) = picked(p, &curves, hit.as_ref());
         let points = crate::refs::points(&curves, &self.refs, TOL).unwrap_or_default();
@@ -145,7 +152,7 @@ impl Tool for CircleTool {
                     return Outcome::commit(vec![add(cx, pen, cx.units_per_px, path)]);
                 }
                 let body = ludwig_sketchbook::model::Path { path, scale: cx.units_per_px };
-                draft.parts.extend(paint::line(&path_nodes(pen.medium, pen.size, &body), pen));
+                draft.parts.push(paint::path(&body, pen, model::Place::IDENTITY));
             }
         }
         Outcome::draft(draft)
@@ -178,7 +185,7 @@ impl Tool for CircleTool {
     }
 
     fn status(&self) -> Status {
-        Status { choice: Some([self.mode.index(), 4]), ..Status::default() }
+        Status { choice: Some([self.mode.index(), 5]), ..Status::default() }
     }
 
     fn latching(&self) -> bool {

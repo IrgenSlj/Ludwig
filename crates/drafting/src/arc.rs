@@ -9,7 +9,7 @@ use ludwig_plane::path::{Path, Span};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::edit::Edit;
 use ludwig_sketchbook::json::{Error, Fields, Value};
-use ludwig_sketchbook::outline::path_nodes;
+use ludwig_sketchbook::model;
 use ludwig_sketchbook::paint;
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
@@ -133,7 +133,7 @@ impl Tool for ArcTool {
                     draft.parts.clear();
                 }
                 let body = ludwig_sketchbook::model::Path { path: arc, scale: cx.units_per_px };
-                draft.parts.extend(paint::line(&path_nodes(pen.medium, pen.size, &body), pen));
+                draft.parts.push(paint::path(&body, pen, model::Place::IDENTITY));
             }
         } else if pick && points.first().is_none_or(|a| a.distance(at) > TOL.mm()) {
             self.refs.push(reference);

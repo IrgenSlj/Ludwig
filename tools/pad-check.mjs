@@ -10,9 +10,9 @@ import { decode, KIND } from '../apps/pad/scene.js';
 import { BookAutosave } from '../apps/pad/autosave.js';
 
 // docs/DECISIONS.md, "Ludwig Pad's module budget" and "Ludwig Pad reads and writes its JSON itself".
-const BUDGET = { rawBytes: 512 * 1024, gzipBytes: 162 * 1024, inputP99Ms: 1, loadMs: 1500 };
+const BUDGET = { rawBytes: 512 * 1024, gzipBytes: 170 * 1024, inputP99Ms: 1, loadMs: 1500 };
 // The drafting module's gzip ceiling, set at the M2 review and looked at again after each milestone (docs/PLANE.md).
-const DRAFTING_GZIP = 206 * 1024;
+const DRAFTING_GZIP = 222 * 1024;
 const bytes = readFileSync(new URL('../apps/pad/pad.wasm', import.meta.url));
 const pad = new Pad(await instantiate(bytes), 7, 0);
 const fails = [];
@@ -297,6 +297,32 @@ const dP99 = Math.min(
 );
 check(paths().length === 1003, `drafting: ${paths().length} paths`);
 check(dP99 <= BUDGET.inputP99Ms, `drafting hover p99 ${dP99.toFixed(3)} ms`);
+// Fill one aperture with 1,000 parallel lines in scrambled order. Far ends
+// keep the endpoint snap from hiding the intersection sweep's cost.
+const dense = new Pad(await instantiate(dBytes), 12, 0);
+dense.command({ do: 'resize', width: 1200, height: 800 });
+const one = dense.call({ id: 'line', args: { refs: [[-100, 0], [100, 0]] } });
+dense.commit(one);
+const denseBook = JSON.parse(dense.book());
+const sample = denseBook.sheets[0].items[0];
+const [, , , sy] = dense.view();
+denseBook.sheets[0].items = Array.from({ length: 1000 }, (_, i) => {
+  const item = structuredClone(sample);
+  const y = ((i * 37 % 1000) * 0.018 - 9) / sy;
+  item.meta.id = `dense-${i}`;
+  item.body.start[1] = item.body.spans[0].to[1] = y;
+  return item;
+});
+dense.command({ do: 'load', book: JSON.stringify(denseBook) });
+dense.command({ do: 'pick', tool: 'line' });
+dense.scene();
+const denseTimes = Array.from({ length: 150 }, (_, i) => {
+  const start = performance.now();
+  dense.input(1, 0, 1, 0, 600 + i % 3, 400, 0, 0, i * 16, 0);
+  return performance.now() - start;
+}).slice(20).sort((a, b) => a - b);
+const denseP95 = denseTimes[Math.floor(0.95 * (denseTimes.length - 1))];
+check(denseP95 <= BUDGET.inputP99Ms, `dense drafting hover p95 ${denseP95.toFixed(3)} ms`);
 for (const m of ['unicode/printable.rs', 'num/flt2dec', 'num/dec2flt']) check(!dBytes.includes(m), `drafting links ${m}`);
 // A program's call (docs/PLANE.md 3.2): a line from the origin line's start, dry, with a check on its length, then
 // committed on the proposal's base; a commit after the book has changed is refused.
@@ -438,6 +464,24 @@ check(ttrItems().some(i => bits(i.body) === bits(ttr.made[0].body)), 'the pointe
 tangentPad.command({ do: 'undo' });
 check(ttrItems().length === 2, 'one undo removes the tangent circle alone');
 
+const diagonal = tangentPad.call({ id: 'line', args: { refs: [[60, 0], [0, 60]] } });
+tangentPad.commit(diagonal);
+const three = [...tangent, { curve: { item: diagonal.made[0].id }, near: [29, 29] }];
+const inscribed = tangentPad.call({ id: 'circle', args: { tangent: three } });
+check(Math.abs(inscribed.made[0].body.circle_radius - 60 / (2 + Math.SQRT2)) < 1e-10,
+  'the three finite edges give the triangle’s incircle');
+tangentPad.command({ do: 'cycle' });
+for (const pick of three.slice(0, 2)) ttrPoint(pick.near, true);
+ttrPoint(three[2].near, false);
+ttrDraft = [];
+decode(tangentPad.scene(), { ...ignore, draft: (sheet, ox, oy, parts) => (ttrDraft = parts) });
+check(ttrDraft.length === 4 && ttrDraft[0].kind === KIND.PATH && ttrDraft[0].spans.every(s => s.radius > 0),
+  'the three-tangent preview is an analytic circle with three contact marks');
+ttrPoint(three[2].near, true);
+check(ttrItems().some(i => bits(i.body) === bits(inscribed.made[0].body)), 'the third pick commits the typed incircle');
+tangentPad.command({ do: 'undo' });
+check(ttrItems().length === 3, 'one undo removes only the three-tangent circle');
+
 const arcPad = new Pad(await instantiate(dBytes), 13, 0);
 const arcArgs = [
   { through: [[0, 0], [5, 5], [10, 0]] },
@@ -508,7 +552,7 @@ const report = {
   wasm: { raw: bytes.length, gzip },
   input: { n: lat.length, p50: +p(0.5).toFixed(4), p99: +p(0.99).toFixed(4), max: +lat.at(-1).toFixed(3) },
   load: { strokes: STROKES, bookBytes: book.length, ms: +loadMs.toFixed(1) },
-  drafting: { raw: dBytes.length, gzip: dGzip, gzipBudget: DRAFTING_GZIP, hoverP99: +dP99.toFixed(4) },
+  drafting: { raw: dBytes.length, gzip: dGzip, gzipBudget: DRAFTING_GZIP, hoverP99: +dP99.toFixed(4), denseHoverP95: +denseP95.toFixed(4) },
   budget: BUDGET,
   fails,
 };

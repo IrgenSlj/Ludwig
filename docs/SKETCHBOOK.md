@@ -167,7 +167,7 @@ pointer event ─ input.js ─▶ Pad::handle(Input)
   JavaScript. The client owns paint caches, DOM state and browser storage.
 - **Budgets:** input to ink within one frame; 60 fps while panning a
   10 000-stroke book; input p99 under 1 ms; wasm at most 512 KB raw and
-  162 KiB gzip (DECISIONS, "Ludwig Pad's module budget" and "Ludwig Pad reads
+  170 KiB gzip (DECISIONS, "Ludwig Pad's module budget" and "Ludwig Pad reads
   and writes its JSON itself").
 - **Size:** one stable sort for the crate (`sorted::sort_by`, positions
   sorted through one non-generic function, already-sorted input left in one

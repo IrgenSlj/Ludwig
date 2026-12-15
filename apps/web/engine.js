@@ -62,9 +62,42 @@ export async function engine(source, text = '') {
         const detail = `the test kernel failed (${e.message}); the document is back as it was before this edit`;
         return reply(503, JSON.stringify({ error: { code: 'engine_restarted', detail } }));
       }
-      const edit = method === 'POST' && path !== '/api/save';
-      if (r.status === 200 && edit) last = JSON.parse(dec.decode(call('ludwig_request', 'POST /api/save\n').body)).file;
+      if (r.status === 200 && method === 'POST' && path !== '/api/save'
+        && (path !== '/api/command' || !JSON.parse(body).dry_run)) {
+        last = JSON.parse(dec.decode(call('ludwig_request', 'POST /api/save\n').body)).file;
+      }
       return reply(r.status, r.body);
     },
   };
+}
+
+/** Hosts one engine session in a dedicated worker so kernel work leaves the viewport responsive. */
+export async function browserEngine(source) {
+  const worker = new Worker(new URL('./engine-worker.js', import.meta.url), { type: 'module' });
+  const pending = new Map();
+  let next = 0, failure;
+  worker.onmessage = ({ data: { id, status, bytes, error } }) => {
+    const request = pending.get(id);
+    if (!request) return;
+    pending.delete(id);
+    if (error) request.reject(error);
+    else request.resolve(status === undefined ? undefined : new Response(bytes, {
+      status, headers: { 'Content-Type': 'application/json' },
+    }));
+  };
+  worker.onerror = (e) => {
+    failure = { code: 'engine_worker', detail: e.message || 'The engine worker stopped.' };
+    for (const { reject } of pending.values()) reject(failure);
+    pending.clear();
+    worker.terminate();
+  };
+  const request = (params) => new Promise((resolve, reject) => {
+    if (failure) { reject(failure); return; }
+    const id = ++next;
+    pending.set(id, { resolve, reject });
+    worker.postMessage({ id, ...params });
+  });
+  try { await request({ source }); }
+  catch (error) { worker.terminate(); throw error; }
+  return { fetch: (method, path, body) => request({ method, path, body }) };
 }

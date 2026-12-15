@@ -6,6 +6,34 @@ while orbiting, picking and snapping, on native and web targets. This document
 defines the GPU abstraction, draw manager, preview shading modes, uploads,
 picking, snapping overlays, gizmos, camera and performance.
 
+## Precision contract for 2D and 3D
+
+The document owns lengths in model millimetres and positions in local `f64` frames. A view carries a source
+revision, an explicit model-to-view transform and a local render origin. Sheet views add a separate view-to-paper
+transform in paper millimetres and their declared scale. Pixel aperture, model tolerance and print scale are
+independent quantities. A pick converts its screen aperture into view units and returns a model-space point with
+its analytic reference. Round only the displayed value.
+
+Ludwig 2D preserves line and circular-arc primitives through the scene boundary. Use the same geometry for
+snaps, point selection, and eraser sweeps. Where a renderer needs tessellation, qualify it to a screen-space
+deviation budget at the current zoom, using a local origin before narrowing coordinates for upload. The
+first viewport acceptance case targets at most 0.5 CSS px of deviation from the analytic centreline, including
+snapped preview and committed drawing. Measure the sparse and dense snap cases separately and time the full
+pointer-to-paint path on a reference machine. The Pad can share this curve representation and the relevant
+selection and navigation commands alongside the ink paths it already uses.
+
+The first 2D to 3D handoff supplies oriented, validated planar loops, source curve IDs, an explicit plane frame
+and model millimetres. Reject open, self-intersecting or tolerance-ambiguous boundaries before extrusion. A
+section projects back into the same planar representation with its source revision, plane, occurrence and
+curve provenance. Start with one part and one hole. Verify width, depth, arc radius and placement after
+extrusion, section, save/reopen and STEP import. Use that projection for vector sheets and their measurements.
+
+In 3D, meshes and pick buffers carry a geometry generation per part. Instances carry their own transform and
+identity. A section result is bound to the document revision and exact plane inputs. Display only results that
+match the active view. Report measurement provenance and topology verification independently, with mesh-based
+measurements labelled as estimates. The OCCT comparison host and the browser test host keep their current
+renderers while these contracts are qualified. The GPU design below is a later implementation option.
+
 ## 1. Target and constraints
 
 - Two clients share one rendering core: a native build (desktop) and a browser

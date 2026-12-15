@@ -94,6 +94,8 @@ fn part_param(req: &Request) -> Result<EntityId, Reply> {
 
 /// Everything the client shows, except meshes.
 pub fn state(session: &Session) -> Value {
+    let parts = session.reports();
+    let doc = session.document();
     json!({
         "revision": session.revision(),
         "can_undo": session.can_undo(),
@@ -101,9 +103,14 @@ pub fn state(session: &Session) -> Value {
         "backend": {
             "name": session.backend().name,
             "kernel_version": session.backend().kernel_version,
+            "measurement_method": session.measurement_method().as_str(),
         },
-        "document": session.document(),
-        "parts": session.reports(),
+        "document": doc,
+        "parts": parts,
+        "mesh_generations": doc.parts.iter().filter_map(|p| session.mesh_generation(p.id).map(|g| (p.id, g)))
+            .collect::<std::collections::BTreeMap<_, _>>(),
+        "arrays": doc.parts.iter().filter_map(|p| doc.array_spec(p.id).map(|a| (p.id, a)))
+            .collect::<std::collections::BTreeMap<_, _>>(),
     })
 }
 
@@ -162,6 +169,7 @@ fn mesh(session: &Session, req: &Request) -> Result<Reply, Reply> {
         &json!({
             "part": part,
             "revision": session.revision(),
+            "generation": session.mesh_generation(part),
             "positions": m.positions.as_flattened(),
             "normals": m.normals.as_flattened(),
             "triangles": m.triangles.as_flattened(),

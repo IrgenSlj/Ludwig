@@ -32,6 +32,7 @@ button{font:inherit;color:inherit}
 #rail{position:fixed;left:12px;top:12px;bottom:calc(12px + 4*(var(--s) + var(--gap)));display:flex;flex-flow:column wrap;align-content:flex-start;align-items:center;gap:var(--gap) 12px;z-index:2;pointer-events:none}
 #rail>*,#rail>*>*{pointer-events:auto}
 #tools{display:contents}
+#draft-tool{position:fixed;top:24px;z-index:2;max-width:45vw;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--rule);border-radius:8px;padding:4px 8px}
 /* The value keys are one block under the last tool key, always (B22); on a short window they move to the next column
    together, never one alone. */
 #values{display:flex;flex-direction:column;align-items:center;gap:var(--gap);order:1000}
@@ -218,6 +219,7 @@ body:not(.full) #tool-mode{pointer-events:auto}
   <div id="values" role="group" aria-label="Drawn with"></div>
 </nav>
 <div id="foot" role="group" aria-label="History, layers and zoom"></div>
+<select id="draft-tool" aria-label="Drafting tools" hidden><option value="" disabled>Drafting tools</option></select>
 <div id="column" role="group"></div>
 <div id="layers" class="panel" role="dialog" aria-label="Layers"></div>
 <div id="calibrate" class="panel" role="dialog" aria-label="Screen size"></div>

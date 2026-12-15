@@ -4,10 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::{CommandError, Document, EntityId, Instance, Opening, Outer, Part};
-
-/// Largest instance grid one command may create.
-pub const MAX_ARRAY: u32 = 10_000;
+pub use crate::model::MAX_ARRAY;
+use crate::model::{ArraySpec, CommandError, Document, EntityId, Instance, Opening, Outer, Part};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -45,7 +43,7 @@ pub enum Command {
         opening: EntityId,
     },
     /// Replaces the part's instances with a `columns` × `rows` grid in the XY
-    /// plane. Existing instance ids are kept in grid order; new ones are allocated.
+    /// plane. A surviving (column, row) keeps its instance id.
     SetArray {
         part: EntityId,
         columns: u32,
@@ -68,6 +66,7 @@ impl Command {
                     outer: outer.clone(),
                     depth_mm: *depth_mm,
                     openings: vec![],
+                    array: None,
                 });
             }
             Self::RenamePart { part, name } => {
@@ -94,26 +93,24 @@ impl Command {
             }
             Self::SetArray { part, columns, rows, pitch_mm } => {
                 d.part(*part)?;
-                let count = u64::from(*columns) * u64::from(*rows);
-                if count == 0 || count > u64::from(MAX_ARRAY) {
-                    return Err(CommandError::new("bad_array", format!("{columns} × {rows} must be 1..={MAX_ARRAY}")));
-                }
-                if !pitch_mm.iter().all(|p| p.is_finite()) {
-                    return Err(CommandError::new("non_finite", "array pitch is not finite"));
-                }
-                let mut reuse = d.instances.iter().filter(|i| i.part == *part).map(|i| i.id).collect::<Vec<_>>();
-                reuse.reverse();
+                let array = ArraySpec { columns: *columns, rows: *rows, pitch_mm: *pitch_mm };
+                array.validate()?;
+                let previous = d.array_spec(*part);
+                let ids = d.instances.iter().filter(|i| i.part == *part).map(|i| i.id).collect::<Vec<_>>();
                 d.instances.retain(|i| i.part != *part);
                 for row in 0..*rows {
                     for col in 0..*columns {
-                        let id = match reuse.pop() {
-                            Some(id) => id,
+                        let keep = previous
+                            .filter(|p| col < p.columns && row < p.rows)
+                            .and_then(|p| ids.get((row * p.columns + col) as usize));
+                        let id = match keep {
+                            Some(&id) => id,
                             None => d.allocate()?,
                         };
-                        let origin = [f64::from(col) * pitch_mm[0], f64::from(row) * pitch_mm[1], 0.0];
-                        d.instances.push(Instance::translated(id, *part, origin));
+                        d.instances.push(Instance::translated(id, *part, array.origin(col, row)));
                     }
                 }
+                d.part_mut(*part)?.array = Some(array);
             }
         }
         Ok(d)
@@ -169,6 +166,29 @@ mod tests {
         assert!(d.instances[2].id > first[2], "a dropped id is not reused");
         assert_eq!(d.instances[2].origin, [400.0, 0.0, 0.0]);
         d.validate().unwrap();
+    }
+
+    #[test]
+    fn signed_legacy_grid_retains_cells_when_columns_change_and_intent_reopens() {
+        let (d, part) = doc_with_part();
+        let grid = |columns, pitch_mm| Command::SetArray { part, columns, rows: 2, pitch_mm };
+        let mut d = grid(2, [-400.0, 200.0]).apply(&d).unwrap();
+        d.part_mut(part).unwrap().array = None; // a pre-array-intent document
+        let old = crate::persist::from_json(&crate::persist::to_json(&d)).unwrap();
+        assert_eq!(old.array_spec(part).unwrap().pitch_mm, [-400.0, 200.0]);
+
+        let new = grid(3, [-400.0, 250.0]).apply(&old).unwrap();
+        assert_eq!(new.instances[1].origin, [-400.0, 0.0, 0.0]);
+        assert_eq!(new.instances[4].origin, [-400.0, 250.0, 0.0]);
+        for (before, after) in [(0, 0), (1, 1), (2, 3), (3, 4)] {
+            assert_eq!(old.instances[before].id, new.instances[after].id);
+        }
+        let reopened = crate::persist::from_json(&crate::persist::to_json(&new)).unwrap();
+        assert_eq!(reopened, new);
+
+        let stacked = grid(2, [0.0, 0.0]).apply(&new).unwrap();
+        assert_eq!(stacked.array_spec(part).unwrap().columns, 2);
+        assert_eq!(crate::persist::from_json(&crate::persist::to_json(&stacked)).unwrap(), stacked);
     }
 
     #[test]

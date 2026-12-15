@@ -1,10 +1,10 @@
 # Plane: the 2D kernel and Ludwig's 2D commands
 
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
-`lab/research/kernel-2d/`. This file is the one place that says what comes next. Each step is ticked here
-when its commit is pushed.
+`lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** step 4.4b (headless three-tangent solver). The saved-book reader is runnable through
+**Now:** M5, binding the tested rectangle and polygon constructions to typed arguments and pointer picks. The
+saved-book reader is runnable through
 `ludwig draft` ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 The 2D hit suite covers tolerant internal circle contact in both operand orders,
 including no hit and two crossings on either side of the contact band.
@@ -28,8 +28,8 @@ A snap's construction is the reference both use.
 
 ## Guard rails: how we don't get lost
 
-1. **One step at a time.** Each step below is one commit: about 400 changed lines, tests and fixtures aside. It is
-   made with the gates green, pushed, and ticked here. A step that looks bigger is split here before it is written.
+1. **One step at a time.** Keep each implementation slice reviewable, aiming for about 400 changed lines per
+   commit, tests and fixtures aside. Verify the gates for each slice before ticking it here.
 2. **Only what the next command uses.** A compartment grows when a command needs it, never ahead. The spatial index
    waits until snapping over the 10,000-curve fixture takes more than 1 ms. Until then a linear scan does it.
 3. **One working slice early.** The first command runs end to end in a browser (M2) before the hard compartment (the
@@ -320,23 +320,30 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   `(8,500,000, −7,000,000)` mm. The six remaining branches satisfy the independent equations and translate from
   the local case. The repeated-line strip has a continuous family and no isolated solution in the capture.
   Reproduction and derivations are in `lab/research/kernel-2d/tangent-three/`.
-- [ ] **4.4b Headless three-tangent solver.** Translate to a local origin. For each branch use signed line distance
+- [x] **4.4b Headless three-tangent solver.** Translate to a local origin. For each branch use signed line distance
   equations and subtract squared circle distance equations to obtain linear constraints on centre and radius.
   Solve the remaining quadratic on one-dimensional branches. Classify rank-deficient cases and check the
   original unsquared distances and contacts on all supports. Use the case table to verify isolated solutions, families, permutations and translation before
   qualifying the host.
-- [ ] **4.4c Drafting picks.** Check finite spans, rank by picks, resolve ambiguity and measure transfer headroom
-  before exposing the new Circle mode.
-- [ ] **4.5 Arcs as drawn are arcs as hit.**
-  - Arcs are drawn close enough that a pick on the exact curve meets what is shown at every zoom the pad allows.
-  - The pick and the eraser use the exact curves (`curve::nearest` within the aperture).
-  - The tools turn on the centre, quadrant, tangent and perpendicular snaps.
-- [ ] **4.6 On the test site.** One of each driven by `pad-check`. Wasm cost for the M4 review.
+- [x] **4.4c Drafting picks.** Circle's **Three tangents** mode previews the circle and its three contacts before
+  the last pick commits. A typed `{"tangent": [pick, pick, pick]}` uses the same finite spans, picked sides,
+  contact ranking and ambiguity refusal as the pointer. The radius form still takes two picks.
+- [x] **4.5 Analytic drawing and picking.** The scene carries line and arc spans as f64 local offsets for both
+  preview and committed items. Point selection and eraser sweeps use analytic spans. Exact centre, quadrant,
+  tangent and perpendicular snaps remain enabled. The 25 m radius Chrome replay snaps where it paints the
+  arc, including the location where fixed sampling had put the ink about 28 px away. The exact hit fixture
+  exercises a rotated and scaled copy translated by millions of millimetres. Sketch hatch regions still use
+  polygon rings until the arrangement and analytic hatch work in M8 and M11.
+- [x] **4.6 Test-site gate.** The Wasm replay checks three-tangent preview, commit and undo. The dense input
+  fixture keeps all 1,000 candidate lines in one aperture, with the original snap tie order. The macOS
+  transfer review sets ceilings of 170 KiB for Pad and 222 KiB for drafting.
 
 ### M5 onward: one line each until they come up
 
-- **M5 Rectangle and polygon:** two corners in the plane's frame, three points for a rotated one; polygons inscribed or
-  circumscribed.
+- **M5 Rectangle and polygon:** the kernel builds a rectangle from opposite corners or a side and a height
+  witness, and a regular polygon from a circumcircle vertex or incircle side midpoint. Native and WASI tests
+  exercise closure, translation, tolerances and model bounds. Next, bind typed arguments and pointer picks to
+  these constructors, with one-step undo and reopen. Keep template-guided sketching on the Pad's existing row.
 - **M6 Trim and extend:** in `cut`; the pick names a span and a side (moved here from 2.5); quick mode trims against
   every visible curve. No hit refuses with a reason instead
   of deleting silently. A trimmed circle becomes an arc.

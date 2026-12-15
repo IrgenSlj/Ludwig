@@ -2,5 +2,10 @@
 
 `index.html` is the Preview 0 client: a hand-written WebGL2 viewport and edit panel. It has no build step and no dependencies. `crates/preview` embeds it and serves it with `ludwig serve`; see DEVELOPMENT.md.
 
-It holds only view state: the camera, the section plane and display options. Every edit is a typed command sent to the engine with the revision it was based on. Meshes are display copies fetched again for the parts the engine rebuilt. Measurements come from the kernel.
-Section loops and their dimensions come from `GET /api/section`, which the engine answers with the kernel's exact cut. The clipped mesh only shows where the plane is.
+The client owns the camera, section plane and display options. Every edit is a typed command with its
+base revision. Mesh buffers are fetched by part and geometry generation. The measurement panel reports
+the kernel's method and solid validation separately. The public test site runs its Wasm engine in a
+dedicated worker.
+
+The OCCT host supplies section loops and dimensions through `GET /api/section`. The client shows the
+overlay when its revision, axis and offset match the view. The display mesh is clipped by the current plane.

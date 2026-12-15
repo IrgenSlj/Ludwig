@@ -38,7 +38,7 @@ function app(from, to, files, attrs = '') {
 rmSync(out, { recursive: true, force: true });
 app('apps/pad', 'pad', (f) => /\.(js|html|wasm)$/.test(f));
 // Ludwig with its engine in the page, on the test kernel.
-app('apps/web', 'ludwig', (f) => /^(index\.html|engine\.js|ludwig\.wasm)$/.test(f), ` data-engine="ludwig.wasm${v}"`);
+app('apps/web', 'ludwig', (f) => /^(index\.html|engine(?:-worker)?\.js|ludwig\.wasm)$/.test(f), ` data-engine="ludwig.wasm${v}"`);
 
 // The landing page: the badge on the left with the name to its right, then one key per program.
 const icon = readFileSync(`${root}apps/pad/index.html`, 'utf8').match(/<link rel="icon"[^>]*>/)[0];

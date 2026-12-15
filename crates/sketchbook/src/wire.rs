@@ -24,6 +24,10 @@
 //! stroke), 6 text (a run of three points framing the text, see [`Geom::Text`], a run of its four corners, then
 //! `bytes` and that many bytes of UTF-8, padded with zeros to a whole word), 7 lens (one run of its centre and a
 //! point on its rim, `width` its power, the colour its tint).
+//! Kind 8 is a stroked analytic path. Its payload after `width` is a start point, a closed flag, a count and
+//! dash lengths as multiples of width (f32), a span count, and spans. Each span has a flag (0 line, 1 arc) and
+//! its end. An arc adds its centre, radius and signed sweep. Two points bound the full stroke. Path points
+//! are pairs of f64 offsets from the record origin, and radius and sweep are f64.
 //!
 //! A layer's `flags` are 1 trace, 2 dark paper, 4 casts a shadow, 8 covers lower marks. `tone` is the paper as
 //! `0xRRGGBBAA` (alpha: the stock's veil). `opacity` applies to paper and tape. `shift` moves the entire layer in
@@ -119,6 +123,7 @@ impl<'a> Writer<'a> {
                 Geom::Frame(_) => (5, 0.0),
                 Geom::Text { .. } => (6, 0.0),
                 Geom::Lens { power, .. } => (7, *power),
+                Geom::Path { width, .. } => (8, *width),
             };
             self.u32(kind);
             self.u32(part.colour.0);
@@ -131,6 +136,40 @@ impl<'a> Writer<'a> {
                 Geom::Lens { c, r, .. } => {
                     self.u32(1);
                     self.run(o, [*c, *c + Vec2::new(*r, 0.0)].into_iter());
+                }
+                Geom::Path { path, place, dash, .. } => {
+                    let relative = |p: Point2| Point2::ORIGIN + (place.apply(p) - o);
+                    self.origin(relative(path.start()));
+                    self.u32(u32::from(path.closed()));
+                    let pattern = crate::dash::sample(*dash);
+                    let period = pattern.iter().sum::<f64>() * width;
+                    let length = path.curves().iter().map(|c| c.length()).sum::<f64>() * place.scale();
+                    let pattern = if length <= period * crate::dash::MAX_PIECES { pattern.as_slice() } else { &[] };
+                    self.len(pattern.len());
+                    for &step in pattern {
+                        self.f32(step);
+                    }
+                    self.len(path.curves().len());
+                    for curve in path.curves() {
+                        use ludwig_plane::curve::Curve;
+                        match curve {
+                            Curve::Seg(s) => {
+                                self.u32(0);
+                                self.origin(relative(s.b()));
+                            }
+                            Curve::Arc(a) => {
+                                self.u32(1);
+                                self.origin(relative(a.end()));
+                                self.origin(relative(a.center()));
+                                self.f64(a.radius() * place.scale());
+                                self.f64(a.sweep());
+                            }
+                            Curve::Circle(_) => unreachable!("a path stores circles as two semicircles"),
+                        }
+                    }
+                    let b = crate::hit::Bounds::of(part.points()).expect("a path has points").grow(width * 0.5);
+                    self.origin(Point2::ORIGIN + (b.min - o));
+                    self.origin(Point2::ORIGIN + (b.max - o));
                 }
                 Geom::Rings(rings) => {
                     self.len(rings.len());

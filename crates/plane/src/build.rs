@@ -1,10 +1,73 @@
 //! Constructions from model-space points. A host resolves its references before calling these functions.
 
-use crate::curve::{Arc, Circle, Curve, Refusal, in_space};
-use crate::path::{Path, Refused};
+use crate::curve::{Arc, Circle, Curve, Refusal, Seg, in_space};
+use crate::path::{Path, Refused, Span};
+use ludwig_math::angle::{direction, rotate};
 use ludwig_math::predicates::orient2d_det;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Dir2, Point2, Vec2};
+
+/// An axis-aligned rectangle through two opposite corners.
+pub fn rectangle(a: Point2, b: Point2, tol: Tol) -> Result<Path, Refused> {
+    straight_loop(a, [Point2::new(b.x, a.y), b, Point2::new(a.x, b.y)], tol)
+}
+
+/// A rectangle whose first side is `a`–`b`. The third pick sets the
+/// perpendicular height and the side on which the rectangle lies.
+pub fn rectangle_from_side(a: Point2, b: Point2, near: Point2, tol: Tol) -> Result<Path, Refused> {
+    if !in_space(near) {
+        return Err(Refused { span: 1, why: Refusal::OutOfSpace });
+    }
+    let side = Seg::new(a, b, tol).map_err(|why| Refused { span: 0, why })?;
+    let normal = side.tangent(0.0).perp().vec();
+    let offset = normal * (near - a).dot(normal);
+    straight_loop(a, [b, b + offset, a + offset], tol)
+}
+
+/// What the radius witness means on a regular polygon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PolygonRadius {
+    /// The witness is a vertex on the circumcircle.
+    Inscribed,
+    /// The witness is the midpoint of a side tangent to the incircle.
+    Circumscribed,
+}
+
+/// A regular polygon in counter-clockwise order, closed at the original start.
+pub fn regular_polygon(
+    centre: Point2,
+    witness: Point2,
+    sides: u16,
+    kind: PolygonRadius,
+    tol: Tol,
+) -> Result<Path, Refused> {
+    if !in_space(centre) || !in_space(witness) {
+        return Err(Refused { span: 0, why: Refusal::OutOfSpace });
+    }
+    if sides < 3 || centre.distance(witness) <= tol.mm() {
+        return Err(Refused { span: 0, why: Refusal::Degenerate });
+    }
+    let step = 360.0 / f64::from(sides);
+    let (radial, phase) = match kind {
+        PolygonRadius::Inscribed => (witness - centre, 0.0),
+        PolygonRadius::Circumscribed => {
+            let half = step * 0.5;
+            let cosine = direction(half).expect("polygon angle is finite").x();
+            ((witness - centre) * (1.0 / cosine), -half)
+        }
+    };
+    let vertex = |i| {
+        let turn = direction(step * f64::from(i) + phase).expect("polygon angle is finite");
+        centre + rotate(radial, turn)
+    };
+    let start = if kind == PolygonRadius::Inscribed { witness } else { vertex(0) };
+    straight_loop(start, (1..sides).map(vertex), tol)
+}
+
+fn straight_loop(start: Point2, rest: impl IntoIterator<Item = Point2>, tol: Tol) -> Result<Path, Refused> {
+    let spans: Vec<_> = rest.into_iter().chain([start]).map(|to| Span::Line { to }).collect();
+    Path::new(start, &spans, tol)
+}
 
 /// A circle whose diameter joins the two points.
 pub fn circle_diameter(a: Point2, b: Point2, tol: Tol) -> Result<Circle, Refusal> {

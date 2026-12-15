@@ -19,13 +19,26 @@ export function css(rgba) {
 
 /** One Path2D per part, ready to fill or stroke. */
 export function build(parts) {
-  return parts.map(({ kind, rgba, width, runs, text }) => {
+  return parts.map(({ kind, rgba, width, runs, text, dash, start, closed, spans }) => {
     if (kind === KIND.TEXT) return { kind, colour: css(rgba), frame: runs[0], lines: text.split('\n') };
     if (kind === KIND.LENS) {
       const [x, y, u, v] = runs[0];
       return { kind, colour: css(rgba), power: width, c: [x, y], r: Math.hypot(u - x, v - y) };
     }
     const path = new Path2D();
+    if (kind === KIND.PATH) {
+      let at = start;
+      path.moveTo(...at);
+      for (const { to, centre, radius, sweep } of spans) {
+        if (centre) {
+          const [x, y] = centre, angle = Math.atan2(at[1] - y, at[0] - x);
+          path.arc(x, y, radius, angle, angle + sweep, sweep < 0);
+        } else path.lineTo(...to);
+        at = to;
+      }
+      if (closed) path.closePath();
+      return { kind, colour: css(rgba), width, path, dash };
+    }
     for (const pts of runs) {
       if (kind === KIND.DOTS) {
         for (let k = 0; k < pts.length; k += 2) {
@@ -80,6 +93,16 @@ export function draw(g, parts, px) {
         g.globalAlpha = alpha;
         break;
       }
+      case KIND.PATH:
+        g.save();
+        g.strokeStyle = p.colour;
+        g.lineWidth = p.width;
+        g.lineCap = 'round';
+        g.lineJoin = 'round';
+        g.setLineDash(p.dash);
+        g.stroke(p.path);
+        g.restore();
+        break;
       case KIND.FRAME:
         g.strokeStyle = p.colour;
         g.lineWidth = px;

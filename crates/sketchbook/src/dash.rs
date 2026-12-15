@@ -9,7 +9,7 @@ use crate::outline::Node;
 use crate::pen::Dash;
 
 /// More pieces than this and the line is drawn solid: the pattern would be finer than anyone could see.
-const MAX_PIECES: f64 = 20_000.0;
+pub(crate) const MAX_PIECES: f64 = 20_000.0;
 
 /// A piece of a broken line.
 #[derive(Clone, Debug, PartialEq)]

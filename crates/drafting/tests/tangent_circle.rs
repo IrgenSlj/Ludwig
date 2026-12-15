@@ -132,3 +132,41 @@ fn numeric_pointer_radius_previews_and_commits_the_typed_circle() {
     hand.cmd(r#"{"do":"undo"}"#);
     assert!(hand.drawn().is_empty());
 }
+
+#[test]
+fn three_tangents_preview_and_commit_the_same_finite_circle_by_hand_and_call() {
+    let mut hand = rig();
+    let at = |x, y| hand.at(x, y);
+    let triangle = [at(80.0, 90.0), at(180.0, 90.0), at(80.0, 190.0)];
+    let picks = [at(109.0, 91.0), at(81.0, 119.0), at(127.0, 137.0)];
+    let mut ids = Vec::new();
+    for (a, b) in [(0, 1), (0, 2), (1, 2)] {
+        let args = json::parse(&format!(r#"{{"refs":{}}}"#, json::to_string(&[triangle[a], triangle[b]]))).unwrap();
+        let proposed = hand.pad.call("line", &args, vec![]).unwrap();
+        ids.push(proposed.made().next().unwrap().0.clone());
+        let (base, id) = (proposed.base, proposed.id.clone());
+        hand.pad.commit_proposal(base, &id).unwrap();
+    }
+    let pick_offset = ludwig_sketchbook::Vec2::new(2.0, -1.5);
+    let witness = |i: usize| {
+        let near = hand.pad.viewport().to_sheet(hand.pad.viewport().to_screen(picks[i]) + pick_offset);
+        format!(r#"{{"curve":{{"item":"{}"}},"near":{}}}"#, ids[i].0, json::to_string(&near))
+    };
+    let args = json::parse(&format!(r#"{{"tangent":[{},{},{}]}}"#, witness(0), witness(1), witness(2))).unwrap();
+    let expected = hand.pad.call("circle", &args, vec![]).unwrap().made().next().unwrap().1.clone();
+    hand.cmd(r#"{"do":"pick","tool":"circle"}"#);
+    for _ in 0..4 {
+        hand.cmd(r#"{"do":"cycle"}"#);
+    }
+    hand.pick(picks[0]);
+    hand.pick(picks[1]);
+    hand.ev(Phase::Move, hand.pad.viewport().to_screen(picks[2]) + pick_offset);
+    assert!(hand.take_draft().is_some_and(|p| p.len() == 4), "circle preview with three contact marks");
+    hand.pick(picks[2]);
+    assert!(hand.drawn().iter().any(|i| i.body == expected));
+    let text = hand.pad.book().to_json();
+    hand.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(hand.drawn().len(), 3);
+    hand.pad.command(Command::Load { book: text }).unwrap();
+    assert!(hand.drawn().iter().any(|i| i.body == expected));
+}

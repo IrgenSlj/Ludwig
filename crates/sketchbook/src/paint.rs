@@ -9,7 +9,7 @@ use crate::dimension;
 use crate::hatch::{self, Mark};
 use crate::hit::{Take, Window};
 use crate::media;
-use crate::model::{Body, Dimension, Hatch, Item, Line, Note, Place, Sticky};
+use crate::model::{Body, Dimension, Hatch, Item, Line, Note, Path, Place, Sticky};
 use crate::outline::{self, Node};
 use crate::pen::{Colour, Dash, Outline, Pen, Size};
 use crate::{Point2, Vec2};
@@ -63,6 +63,8 @@ pub enum Geom {
     Rings(Vec<Vec<Point2>>),
     /// Separate segments stroked at a width in sheet units.
     Lines { segs: Vec<[Point2; 2]>, width: f64 },
+    /// An analytic centreline with a uniform nib. The painter strokes its circular arcs.
+    Path { path: ludwig_plane::path::Path, place: Place, width: f64, dash: Dash },
     /// Round dots of a radius in sheet units.
     Dots { at: Vec<Point2>, r: f64 },
     /// A closed outline stroked thin and dashed (a lasso, a selection).
@@ -102,6 +104,10 @@ impl Part {
             Geom::Ink(p) | Geom::Frame(p) | Geom::Dots { at: p, .. } => Box::new(p.iter().copied()),
             Geom::Rings(rings) => Box::new(rings.iter().flatten().copied()),
             Geom::Lines { segs, .. } => Box::new(segs.iter().flatten().copied()),
+            Geom::Path { path, place, .. } => Box::new(
+                std::iter::once(place.apply(path.start()))
+                    .chain(crate::hit::path_bounds(path, *place).into_iter().flat_map(|b| [b.min, b.max])),
+            ),
             Geom::Text { frame, corners, .. } => Box::new(frame.iter().chain(corners).copied()),
             Geom::Lens { c, r, .. } => Box::new([*c - Vec2::new(*r, *r), *c + Vec2::new(*r, *r)].into_iter()),
         }
@@ -117,6 +123,9 @@ impl Part {
             Geom::Rings(rings) => Geom::Rings(rings.iter().map(|r| all(r)).collect()),
             Geom::Lines { segs, width } => {
                 Geom::Lines { segs: segs.iter().map(|s| s.map(|p| f(&p))).collect(), width: *width }
+            }
+            Geom::Path { path, place, width, dash } => {
+                Geom::Path { path: path.clone(), place: Place::translate(d).after(place), width: *width, dash: *dash }
             }
             Geom::Dots { at, r } => Geom::Dots { at: all(at), r: *r },
             Geom::Text { frame, corners, text } => {
@@ -151,11 +160,19 @@ pub fn item(item: &Item, line: &[Node]) -> Vec<Part> {
     let place = item.place;
     let pen = item.pen();
     match &item.body {
-        Body::Stroke(_) | Body::Line(_) | Body::Path(_) => self::line(line, pen),
+        Body::Stroke(_) | Body::Line(_) => self::line(line, pen),
+        Body::Path(p) => vec![path(p, pen, place)],
         Body::Hatch(f) => hatch(f, pen, &|p| place.apply(p), place.scale()),
         Body::Note(n) => note(n, pen, &place),
         Body::Dimension(d) => dimension(d, pen, &place),
     }
+}
+
+/// One stroked path for both the drafting preview and the committed scene.
+pub fn path(body: &Path, pen: Pen, place: Place) -> Part {
+    let k = place.scale();
+    let width = 2.0 * outline::line_radius(pen.medium, pen.size, body.scale) * k;
+    Part { geom: Geom::Path { path: body.path.clone(), place, width, dash: pen.dash }, colour: colour(pen) }
 }
 
 /// What a dimension draws, in the pen's colour: its line and extension lines as wide as a line of the pen, its ticks

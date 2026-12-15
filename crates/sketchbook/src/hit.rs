@@ -4,11 +4,14 @@
 //! Tolerances are the caller's: pass them in sheet units (screen pixels × sheet units per pixel), so a hit feels the
 //! same at every zoom.
 
-use crate::model::{Body, Item, Sheet};
-use crate::outline::{Node, line_nodes, path_nodes, trace};
+use crate::model::{Body, Item, Path, Place, Sheet};
+use crate::outline::{Node, line_nodes, line_radius, trace};
 use crate::within::Within;
 use crate::{Point2, Vec2};
 use crate::{dimension, hatch};
+use ludwig_math::tol::Tol;
+use ludwig_plane::curve::Curve;
+use ludwig_plane::hit::arc_near_segment;
 
 /// An axis-aligned box.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -101,6 +104,8 @@ pub fn winding(p: Point2, poly: &[Point2]) -> i32 {
 pub enum Shape {
     /// A stroke's or straight line's centreline.
     Line(Vec<Node>),
+    /// An authored analytic path with a uniform nib in its local units.
+    Path { path: Path, place: Place, radius: f64 },
     /// A fill's rings, the outer one first (even-odd).
     Area(Vec<Vec<Point2>>),
     /// A note's or a dimension's box, as four corners in order.
@@ -115,7 +120,9 @@ impl Shape {
         match &item.body {
             Body::Stroke(s) => Shape::Line(placed(trace(item.medium, item.size, s))),
             Body::Line(l) => Shape::Line(placed(line_nodes(item.medium, item.size, l))),
-            Body::Path(p) => Shape::Line(placed(path_nodes(item.medium, item.size, p))),
+            Body::Path(p) => {
+                Shape::Path { path: p.clone(), place, radius: line_radius(item.medium, item.size, p.scale) }
+            }
             Body::Hatch(f) => {
                 Shape::Area(hatch::rings(f).map(|r| r.iter().map(|p| place.apply(*p)).collect()).collect())
             }
@@ -130,6 +137,9 @@ impl Shape {
                 let r = nodes.iter().map(|n| n.r).fold(0.0, f64::max);
                 Bounds::of(nodes.iter().map(|n| n.at)).map(|b| b.grow(r))
             }
+            Shape::Path { path, place, radius } => {
+                path_bounds(&path.path, *place).map(|b| b.grow(radius * place.scale()))
+            }
             Shape::Quad(c) => Bounds::of(c.iter().copied()),
             Shape::Area(rings) => Bounds::of(rings.first().into_iter().flatten().copied()),
         }
@@ -143,6 +153,26 @@ impl Shape {
                 [n] => point_segment(n.at, a, b) <= n.r + tol,
                 _ => nodes.windows(2).any(|w| segment_segment(w[0].at, w[1].at, a, b) <= w[0].r.max(w[1].r) + tol),
             },
+            Shape::Path { path, place, radius } => {
+                let scale = place.scale();
+                if scale == 0.0 {
+                    return point_segment(Point2::ORIGIN + place.t, a, b) <= tol;
+                }
+                let local = |p: Point2| {
+                    let p = (p.to_vec() - place.t) * (1.0 / scale);
+                    Point2::new(
+                        (place.a / scale) * p.x + (place.b / scale) * p.y,
+                        (place.a / scale) * p.y - (place.b / scale) * p.x,
+                    )
+                };
+                let (a, b) = (local(a), local(b));
+                let aperture = radius + tol / scale;
+                path.path.curves().iter().any(|c| match c {
+                    Curve::Seg(s) => segment_segment(s.a(), s.b(), a, b) <= aperture,
+                    Curve::Arc(arc) => arc_near_segment(arc, a, b, aperture, Tol::RESOLUTION),
+                    Curve::Circle(_) => unreachable!("a path stores circles as two semicircles"),
+                })
+            }
             Shape::Quad(c) => winding(a, c) != 0 || (0..4).any(|i| segment_segment(c[i], c[(i + 1) % 4], a, b) <= tol),
             Shape::Area(rings) => {
                 let inside = rings.iter().filter(|r| winding(a, r) != 0).count() % 2 == 1;
@@ -162,10 +192,20 @@ impl Shape {
     fn points(&self) -> Vec<Point2> {
         match self {
             Shape::Line(nodes) => nodes.iter().map(|n| n.at).collect(),
+            Shape::Path { path, place, .. } => std::iter::once(place.apply(path.path.start()))
+                .chain(path.path.spans().map(|s| place.apply(s.to())))
+                .collect(),
             Shape::Quad(c) => c.to_vec(),
             Shape::Area(rings) => rings.first().cloned().unwrap_or_default(),
         }
     }
+}
+
+pub(crate) fn path_bounds(path: &ludwig_plane::path::Path, place: Place) -> Option<Bounds> {
+    Bounds::of(path.curves().iter().flat_map(|c| {
+        let b = c.bbox();
+        [b.min, b.max, Point2::new(b.min.x, b.max.y), Point2::new(b.max.x, b.min.y)].map(|p| place.apply(p))
+    }))
 }
 
 /// What a loop or a window takes.
@@ -251,9 +291,20 @@ pub fn lasso<'a>(sheet: &'a Sheet, path: &[Point2], mode: Take) -> Vec<&'a Item>
                 Shape::Area(r) if !r[0].is_empty() => pts.push(r[0][0]),
                 _ => {}
             }
+            let crosses = || {
+                if matches!(shape, Shape::Path { .. }) {
+                    (0..path.len()).any(|i| shape.erased_by(path[i], path[(i + 1) % path.len()], 0.0))
+                } else {
+                    crosses(&pts)
+                }
+            };
             match mode {
-                Take::Inside => loop_box.contains(&b) && pts.iter().all(|p| winding(*p, path) != 0) && !crosses(&pts),
-                Take::Touch => loop_box.overlaps(&b) && (pts.iter().any(|p| winding(*p, path) != 0) || crosses(&pts)),
+                Take::Inside => {
+                    (matches!(shape, Shape::Path { .. }) || loop_box.contains(&b))
+                        && pts.iter().all(|p| winding(*p, path) != 0)
+                        && !crosses()
+                }
+                Take::Touch => loop_box.overlaps(&b) && (pts.iter().any(|p| winding(*p, path) != 0) || crosses()),
             }
         })
         .collect()

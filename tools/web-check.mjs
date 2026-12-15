@@ -26,9 +26,10 @@ const api = async (method, path, body) => {
 const [s0, state] = await api('GET', '/api/state');
 check(s0 === 200 && state.revision === 1, 'state of the sample');
 check(state.backend.name === 'truck', 'the test kernel');
+check(state.backend.measurement_method === 'tessellation', 'mesh measurement provenance');
 for (const p of state.parts) {
   const [s, mesh] = await api('GET', `/api/mesh?part=${p.part}`);
-  check(s === 200 && mesh.triangles.length > 0, `mesh of part ${p.part}`);
+  check(s === 200 && mesh.triangles.length > 0 && mesh.generation === state.mesh_generations[p.part], `mesh of part ${p.part}`);
 }
 // The test kernel has no plane section (crates/geometry-truck/README.md); the reply says so.
 const [s1, cut] = await api('GET', '/api/section?axis=y&offset=800');
@@ -37,11 +38,11 @@ check(s1 === 422 && cut.error.code === 'kernel_unsupported', 'section refused as
 const part = state.document.parts[0].id;
 const edit = (dry, base) => ({ base_revision: base, command: { op: 'set_depth', part, depth_mm: 120 }, dry_run: dry });
 const [s2, dry] = await api('POST', '/api/command', edit(true, 1));
-check(s2 === 200 && dry.state.revision === 1, 'a dry run changes nothing');
+check(s2 === 200 && dry.state.revision === 1 && dry.state.mesh_generations[part] === 1, 'a dry run changes nothing');
 t = performance.now();
 const [s3, done] = await api('POST', '/api/command', edit(false, 1));
 const editMs = performance.now() - t;
-check(s3 === 200 && done.state.revision === 2, 'commit');
+check(s3 === 200 && done.state.revision === 2 && done.state.mesh_generations[part] === 2, 'commit with a new mesh generation');
 check((await api('POST', '/api/command', edit(false, 1)))[0] === 409, 'stale revision');
 const [s4, undone] = await api('POST', '/api/undo', { base_revision: 2 });
 check(s4 === 200 && undone.state.document.parts[0].depth_mm === state.document.parts[0].depth_mm, 'undo');

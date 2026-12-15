@@ -12,6 +12,12 @@ freehand stabilization, navigation and raster Plot. The [session audit](docs/BAC
 The shared 2D workflow precedes Ludwig’s basic 3D. The full native harness and MCP complete the base package after
 basic 3D. CAD, BIM and CNC enter through phase-specific workflows. Standalone Pad release follows Ludwig 2D.
 
+**Precision pass.** M4 now builds and picks three-tangent circles on finite edges. Drafting previews and saved
+curves share an analytic scene record, and point selection and eraser sweeps read the curves. The dense snap
+fixture is part of the transfer and input gate. M5 has headless rectangle and polygon constructions. Its
+pointer and typed host bindings are the next implementation slice, followed by trim and extend. Preview 0
+has revision-bound sections, geometry-based mesh invalidation, signed grid intent, and a browser worker.
+
 ## Checkpoint after the engineering review
 
 The reviewed baseline was `2a7b204`. [Evidence and residual risks](docs/ENGINEERING-REVIEW.md) remain with the review.
@@ -28,12 +34,12 @@ workspace Clippy, formatting and `cargo deny`. Pad, drafting and Preview 0 passe
 The OCCT CLI emitted valid JSON and passed 139/139 frame checks. Run the focused fixture commands in
 [DEVELOPMENT.md](DEVELOPMENT.md#focused-replays) when resuming these slices.
 
-## Next implementation session
+## Active development order
 
-1. **Run the checked Line through June’s native scripted host.** Use Ludwig’s scoped document port and the existing catalogue. Carry inspection, proposal evidence, approval of the exact proposal ID and scope, and commit receipt through the real loop. Verify the final book and revision after undo. Replay the same-revision switch, hand edit, supersession and failed checks across that boundary. Then extend the offline fixtures to a snapped polyline, tangent circle, transform and refusal/recovery. Run a provider only after those fixtures pass. [Agent contract](docs/AGENT-MODEL.md#the-native-loop)
-2. **Continue [M4.4](docs/PLANE.md#m4-circle-and-arc) independently.** Use local coordinates and the analytic interval/residual checks specified there. Prove carriers headlessly against the case table and exercise permutations. Keep finite-span picks and browser exposure behind the geometry and transfer gates. Advance exact arc picking in M4.5 if numerical cases hold up the solver.
-3. **Complete one Pad routing slice.** Preview and commit one line split across three painted paper footprints. Check hidden and locked sheets, the fallback sheet, one undo and reopen. Then qualify freehand continuity. [Layer, import and recent-project backlog](docs/SKETCHBOOK.md#layers-references-and-recent-projects)
-4. **Before durable 3D references**, qualify grid occurrence identity when columns or pitches change and separate mesh content invalidation from measurements. The allocator and history fixes are prerequisites. [3D reference backlog](docs/BACKLOG.md#u-model-drawing-and-agent)
+1. **Complete the 2D kernel sequence.** Finish M4's analytic display and picks and its three-tangent construction. Then take the rectangle and polygon, trim and extend, fillet and chamfer, and arrangement milestones in order. Continue through offset, arrays, regions, measurements and dimensions against the acceptance criteria in the plane roadmap. For each operation, qualify model millimetres, refusal and tolerance cases, native/WASI agreement, and one save/reopen and undo replay through the drafting host where applicable. [Plane roadmap](docs/PLANE.md#steps)
+2. **Qualify a manual Ludwig 2D workflow.** Construct and edit a closed line-and-arc profile with a hole, snap and dimension it, save and reopen it, then issue a vector A4 page at 1:50. An independent reader must measure a 1,000 mm model line at 20 mm on the page. Test intent and appearance separately, including deep zoom, a large translation, a dense snap aperture and printer scale. Expose precision tools and current input guidance in Ludwig 2D. Use the completed operations to settle the shared and host-specific rows in the command table. [Commands](docs/COMMANDS.md) · [Viewport contract](docs/spec/08-preview-viewport-and-gpu.md#precision-contract-for-2d-and-3d)
+3. **Coordinate with Preview 0 in parallel.** Limit 3D implementation during the 2D sequence to corrections needed to keep the comparison host trustworthy. Protect numeric commit, signed array edits, mesh and section freshness, measurement provenance, and narrow layouts. Specify profile transfer, section projection, persistent occurrence identity and background jobs now. Build the first closed-profile → extrusion → section → STEP workflow after the 2D acceptance slice. [3D reference backlog](docs/BACKLOG.md#u-model-drawing-and-agent)
+4. **Follow with the Pad routing and native harness milestones.** Exercise one line across three painted paper footprints with one undo and reopen, then qualify freehand continuity. Carry the checked Line through the scripted host with the exact proposal, scope, approval, final read-back, and undo. Reuse the qualified editing operations for the later provider and MCP work. [Pad layer routing](docs/SKETCHBOOK.md#layers-references-and-recent-projects) · [Agent contract](docs/AGENT-MODEL.md#the-native-loop)
 
 ## Follow-on architecture milestones
 
@@ -63,7 +69,8 @@ Run the same headless sequence on two open-source kernel candidates: sketch, ext
 - [x] Harness: one neutral runner that reads `frame-detail.json` and drives a candidate through the eight operations. Kernel-specific code sits behind a narrow adapter; the runner, expectations and report format are shared. The failure cases run in fresh documents and must not mutate state.
 - [x] Candidate A, Open CASCADE 7.9.3 behind the owned bridge (`crates/geometry-occt`). Shapes stay in a C++ session; Rust holds transient `ShapeKey`s; OCCT exceptions become typed `KernelError`s. 139/139 checks pass on one Mac; repeated runs give identical numbers.
 - [x] Candidate B, Truck, same fixture and runner, no special-cased operations.
-- [ ] Exchange: reopen each STEP AP242 export in an independent tool. Check units, volume, bbox, circle entity for the arc, and second-round-trip losses. Publish the tested entity subset.
+- [x] First receiving-app import: FreeCAD 1.0.2 with OCCT 7.8.1 opened the millimetre and metre AP242 frame files. Both returned one valid solid, 1,200 × 1,600 × 90 mm bounds, 63,457,819.06423 mm³ volume and two R1275 circular edges.
+- [ ] Exchange: qualify second-round-trip losses through a receiving application, additional fixtures and the supported entity subset.
 - [ ] Reproduce the better run on a second machine or a clean build with the same numbers.
 - [ ] Decision record in `docs/decisions/kernel.md`: backend, license and redistribution obligations, measured tradeoffs, rejected candidate and why. No selection before the reproduced numbers exist.
 
@@ -91,7 +98,7 @@ It prints a loopback URL with a session token. Open it in a browser with WebGL2.
 | 6 | Volume per part and per instance set, area and bounds | 04 | Built in preview. Quality and backend capability reporting tracked under U5 |
 | 7 | Versioned JSON save and reopen (`ludwig.document/1`) | C-01, C-05 | Built in preview. Save races and permanent identities tracked under U4 |
 | 8 | STEP export per part in mm or m (AP242 on OCCT) | 09 | Built |
-| 9 | Viewport: orbit, pan, zoom, fit, outlines, and a section plane on x, y or z with capped cuts | V-03, V-12 | Built (WebGL2) |
+| 9 | Viewport: orbit, pan, zoom, fit, outlines, and a section plane on x, y or z | V-03, V-12 | Mesh clipping and analytic section overlay built (WebGL2). Filled cut faces follow the section projection milestone |
 | 10 | Exact section loops and dimensions drawn on the cut: line lengths and arc radii from the kernel, one kernel call per distinct cut | 04, D-03 | Built (OCCT; Truck reports `kernel_unsupported`) |
 | 11 | Picking, selection, and a measure tool snapping to exact vertices, edges and arc centres | V-08, D-08 | Naming built (OCCT): generative face and edge names in the mesh API, see DECISIONS. Next: face id-buffer picking, screen-space snapping to engine-sent targets, measure by name |
 | 12 | Openings of any profile, and blind pockets | 03, 04 | Next |

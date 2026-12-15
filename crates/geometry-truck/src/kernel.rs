@@ -156,6 +156,10 @@ impl TruckKernel {
 }
 
 impl KernelAdapter for TruckKernel {
+    fn measurement_method(&self) -> ludwig_geometry::kernel::MeasurementMethod {
+        ludwig_geometry::kernel::MeasurementMethod::Tessellation
+    }
+
     fn info(&self) -> BackendInfo {
         BackendInfo {
             name: "truck".into(),

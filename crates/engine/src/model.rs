@@ -14,6 +14,9 @@ use ludwig_geometry::units::PositiveDepthMm;
 use ludwig_geometry::{DVec2, DVec3};
 use serde::{Deserialize, Serialize};
 
+mod array;
+pub use array::{ArraySpec, MAX_ARRAY};
+
 /// Schema tag written into every saved document.
 pub const SCHEMA: &str = "ludwig.document/1";
 
@@ -162,6 +165,9 @@ pub struct Part {
     pub outer: Outer,
     pub depth_mm: f64,
     pub openings: Vec<Opening>,
+    /// Parametric grid intent. Older files may hold only the ordered occurrences.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub array: Option<ArraySpec>,
 }
 
 /// One placed occurrence of a part. Axes are the columns of a rigid basis.
@@ -174,8 +180,10 @@ pub struct Instance {
 }
 
 impl Instance {
+    const XY_AXES: [[f64; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+
     pub fn translated(id: EntityId, part: EntityId, origin: [f64; 3]) -> Self {
-        Self { id, part, axes: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], origin }
+        Self { id, part, axes: Self::XY_AXES, origin }
     }
 
     pub fn placement(&self) -> Result<Placement, CommandError> {
@@ -262,6 +270,16 @@ impl Document {
         }
         for part in &self.parts {
             self.geometry(part)?;
+            if let Some(array) = part.array {
+                array.validate()?;
+                let instances: Vec<_> = self.instances.iter().filter(|i| i.part == part.id).collect();
+                if !array.matches(&instances) {
+                    return Err(CommandError::new(
+                        "bad_array",
+                        format!("part {}: grid and occurrences disagree", part.id),
+                    ));
+                }
+            }
         }
         for inst in &self.instances {
             self.part(inst.part)?;

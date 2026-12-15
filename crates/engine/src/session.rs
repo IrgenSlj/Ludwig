@@ -12,8 +12,8 @@ use std::sync::Arc;
 
 use ludwig_geometry::DVec3;
 use ludwig_geometry::kernel::{
-    BackendInfo, Deflection, DisplayMesh, KernelAdapter, KernelError, KernelErrorCode, SectionLoop, SectionPlane,
-    ShapeKey, StepWrite,
+    BackendInfo, Deflection, DisplayMesh, KernelAdapter, KernelError, KernelErrorCode, MeasurementMethod, SectionLoop,
+    SectionPlane, ShapeKey, StepWrite,
 };
 use ludwig_geometry::units::LengthUnit;
 use serde::Serialize;
@@ -23,13 +23,13 @@ use crate::model::{CommandError, Document, EntityId, Part, PartGeometry};
 use crate::naming;
 use crate::section::{self, Axis, CutLoop, Occurrence, SectionView};
 
-/// Display tessellation bounds. Display only; measurement is exact.
+/// Display tessellation bounds, independent of the adapter's measurement method.
 pub const DISPLAY_DEFLECTION: Deflection = Deflection { linear_mm: 0.05, angular_rad: 0.25 };
 
 /// Undo depth. Documents are small; whole snapshots keep undo trivially exact.
 const UNDO_LIMIT: usize = 200;
 
-/// Exact measurements of one part definition, in mm.
+/// Measurements of one part definition, in mm.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PartReport {
     pub part: EntityId,
@@ -61,6 +61,7 @@ struct Built {
     shape: ShapeKey,
     report: PartReport,
     mesh: Arc<DisplayMesh>,
+    generation: u64,
     /// Generative names per kernel face; empty when the kernel cannot
     /// report face surfaces.
     names: Arc<Vec<Vec<String>>>,
@@ -113,6 +114,10 @@ impl Session {
         self.kernel.info()
     }
 
+    pub fn measurement_method(&self) -> MeasurementMethod {
+        self.kernel.measurement_method()
+    }
+
     pub fn can_undo(&self) -> bool {
         !self.undo.is_empty()
     }
@@ -128,6 +133,11 @@ impl Session {
 
     pub fn mesh(&self, part: EntityId) -> Option<Arc<DisplayMesh>> {
         self.built.get(&part).map(|b| Arc::clone(&b.mesh))
+    }
+
+    /// The revision at which these mesh buffers were first installed in this session.
+    pub fn mesh_generation(&self, part: EntityId) -> Option<u64> {
+        self.built.get(&part).map(|built| built.generation)
     }
 
     /// Candidate names per face of `part`, in the mesh's face order; see
@@ -267,7 +277,7 @@ impl Session {
             match build(self.kernel.as_mut(), doc, part) {
                 Ok(b) => {
                     rebuilt.push(part.id);
-                    out.insert(part.id, b);
+                    out.insert(part.id, Built { generation: self.revision + 1, ..b });
                 }
                 Err(e) => {
                     for id in &rebuilt {
@@ -352,5 +362,5 @@ fn measure(
         verified: v.valid,
         diagnostics,
     };
-    Ok(Built { def: part.clone(), shape, report, mesh: Arc::new(mesh), names: Arc::new(names) })
+    Ok(Built { def: part.clone(), shape, report, mesh: Arc::new(mesh), generation: 0, names: Arc::new(names) })
 }

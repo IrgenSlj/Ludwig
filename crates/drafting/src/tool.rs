@@ -18,7 +18,6 @@ use ludwig_plane::snap::{self, Ask, Kind, Kinds, Snap};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::edit::Edit;
 use ludwig_sketchbook::model::{self, Body};
-use ludwig_sketchbook::outline::path_nodes;
 use ludwig_sketchbook::paint;
 use ludwig_sketchbook::pen::Pen;
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
@@ -183,7 +182,7 @@ impl Drafter {
             let spans: Vec<_> = accepted.iter().chain(rubber.iter()).map(refs::span).collect();
             if let Ok(path) = Path::new(from, &spans, TOL) {
                 let body = model::Path { path, scale: l.scale };
-                parts.extend(paint::line(&path_nodes(l.pen.medium, l.pen.size, &body), l.pen));
+                parts.push(paint::path(&body, l.pen, model::Place::IDENTITY));
             }
         }
         if let Some(s) = &hit {
