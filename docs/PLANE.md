@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** M11.1, the face under a pick. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** M11.2, area, perimeter and centroid. The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -431,9 +431,9 @@ distance from the first side.
 The face under a pick with its islands, from the arrangement; exact area, perimeter and centroid; gaps reported by
 their ends; the hatch clip in `ludwig-material` takes arc edges. Steps set at the M8 review:
 
-- [ ] **11.1 The face under a pick.** `Graph::face_at(p)`: the face whose boundary winds round `p` and none of whose
+- [x] **11.1 The face under a pick.** `Graph::face_at(p)`: the face whose boundary winds round `p` and none of whose
   holes does; `Graph::outline` gives a cycle as K0's loop (vertices and spans). A pick in no face gets the gaps:
-  the free ends (vertices of one edge) of the pieces round it, the closest pair first. Tests: the arched frame's
+  `Graph::open_ends`, the free ends (vertices of one edge), nearest the pick first. Tests: the arched frame's
   face and its opening by pick; a ring's hole; a C's two ends.
 - [ ] **11.2 Area, perimeter and centroid.** `math::area::loop_moments`, the area and first moments of a loop of
   lines and arcs in closed form (a segment's triangle from a local origin, an arc's sector); a face's measures

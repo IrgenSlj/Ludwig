@@ -132,7 +132,7 @@ pub(super) fn trace(
 }
 
 /// The cycle's vertices and spans for K0's loop functions.
-fn outline(vertices: &[Point2], edges: &[Edge], cycle: &[usize]) -> (Vec<Point2>, Vec<Span>) {
+pub(super) fn outline(vertices: &[Point2], edges: &[Edge], cycle: &[usize]) -> (Vec<Point2>, Vec<Span>) {
     let points = cycle.iter().map(|&h| vertices[origin(edges, h)]).collect();
     let spans = cycle
         .iter()

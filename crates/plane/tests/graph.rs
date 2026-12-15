@@ -217,3 +217,32 @@ fn a_hole_may_sit_in_an_arcs_bulge() {
     assert!((d.area - (50.0 * PI - 1.0)).abs() < 1e-12, "{}", d.area);
     assert!(g.outside.len() == 1 && g.faces.len() == 2);
 }
+
+#[test]
+fn a_pick_finds_its_face_or_the_open_ends() {
+    let (_, curves, _) = cases().into_iter().find(|c| c.0 == "arched_frame_with_opening").unwrap();
+    let g = arrange(&curves, T).unwrap();
+    // In the arch above every vertex, and in a corner of the frame.
+    let frame = g.face_at(Point2::new(600.0, 1550.0)).unwrap();
+    assert_eq!(g.faces[frame].holes.len(), 1);
+    assert_eq!(g.face_at(Point2::new(50.0, 50.0)), Some(frame));
+    let opening = g.face_at(Point2::new(600.0, 700.0)).unwrap();
+    assert_eq!(g.faces[opening].area, 1_156_400.0);
+    assert_eq!(g.face_at(Point2::new(-5.0, 700.0)), None);
+    assert!(g.open_ends(Point2::ORIGIN).is_empty());
+    // A ring and the disc in its hole.
+    let c = Point2::new(5.0, 5.0);
+    let rims: [Curve; 2] = [Circle::new(c, 1.0, T).unwrap().into(), Circle::new(c, 2.0, T).unwrap().into()];
+    let g = arrange(&rims, T).unwrap();
+    let disc = g.face_at(c).unwrap();
+    assert!(g.faces[disc].holes.is_empty() && (g.faces[disc].area - PI).abs() < 1e-12);
+    let ring = g.face_at(Point2::new(6.5, 5.0)).unwrap();
+    assert_eq!(g.faces[ring].holes.len(), 1);
+    // A C bounds nothing: its two ends, nearest the pick first.
+    let c = [seg((10.0, 0.0), (0.0, 0.0)), seg((0.0, 0.0), (0.0, 10.0)), seg((0.0, 10.0), (10.0, 10.0))];
+    let g = arrange(&c, T).unwrap();
+    let pick = Point2::new(8.0, 2.0);
+    assert_eq!(g.face_at(pick), None);
+    let ends: Vec<Point2> = g.open_ends(pick).iter().map(|&v| g.vertices[v]).collect();
+    assert_eq!(ends, [Point2::new(10.0, 0.0), Point2::new(10.0, 10.0)]);
+}

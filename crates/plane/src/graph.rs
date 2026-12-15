@@ -14,6 +14,7 @@ mod faces;
 
 use crate::curve::{Arc, Curve, Seg};
 use crate::hit::{Hit, hits};
+use ludwig_math::area::{Span, loop_winding};
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::Point2;
 use std::cmp::Ordering;
@@ -75,6 +76,34 @@ impl Graph {
     pub fn curve(&self, h: usize) -> Curve {
         let c = self.edges[h / 2].curve;
         if h.is_multiple_of(2) { c } else { c.reversed() }
+    }
+
+    /// A cycle of half-edges as K0's loop: the vertex each leaves, and its span to the next.
+    pub fn outline(&self, cycle: &[usize]) -> (Vec<Point2>, Vec<Span>) {
+        faces::outline(&self.vertices, &self.edges, cycle)
+    }
+
+    /// The face holding `p`: its boundary winds round `p` and none of its holes does. `None` outside every face, as
+    /// in a region left open ([`Graph::open_ends`]).
+    pub fn face_at(&self, p: Point2) -> Option<usize> {
+        let round = |cycle: &[usize]| {
+            let (points, spans) = self.outline(cycle);
+            loop_winding(&points, &spans, p) != 0
+        };
+        self.faces.iter().position(|f| round(&f.boundary) && !f.holes.iter().any(|h| round(h)))
+    }
+
+    /// The free ends, vertices of one edge, nearest `p` first: where a region left open leaks.
+    pub fn open_ends(&self, p: Point2) -> Vec<usize> {
+        let mut degree = vec![0u32; self.vertices.len()];
+        for e in &self.edges {
+            degree[e.from] += 1;
+            degree[e.to] += 1;
+        }
+        let mut ends: Vec<usize> = (0..self.vertices.len()).filter(|&v| degree[v] == 1).collect();
+        let far = |v: usize| self.vertices[v].distance(p);
+        ends.sort_by(|&a, &b| far(a).total_cmp(&far(b)).then(a.cmp(&b)));
+        ends
     }
 }
 
