@@ -131,7 +131,7 @@ impl ItemRow<'_> {
             Body::Line(line) => {
                 let mut pts = line.vertices.iter().map(|&p| place.apply(p));
                 let first = pts.next().ok_or(MeasureError::InvalidGeometry)?;
-                let mut bounds = Box2::around([first]).ok_or(MeasureError::InvalidGeometry)?;
+                let mut bounds = Box2 { min: first, max: first };
                 let mut length = 0.0;
                 let mut last = first;
                 for p in pts {
