@@ -152,6 +152,66 @@ pub fn winding(vertices: &[Point2], p: Point2) -> Option<i32> {
     Some(w)
 }
 
+/// Winding number of a loop of lines and arcs around `p`: non-zero means inside. Spans are as in [`loop_area`]; a
+/// loop of the wrong shape winds 0. Counted along the ray from `p` towards +x in floating point, an arc in pieces
+/// between its circle's top and bottom, so `p` must lie farther than rounding from the loop.
+pub fn loop_winding(vertices: &[Point2], spans: &[Span], p: Point2) -> i32 {
+    let n = vertices.len();
+    if n == 0 || spans.len() != n {
+        return 0;
+    }
+    let mut w = 0;
+    for (i, span) in spans.iter().enumerate() {
+        let (a, b) = (vertices[i], vertices[(i + 1) % n]);
+        match *span {
+            Span::Line => w += crossing(a, b, p, |y| a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y)),
+            Span::Arc { center: c, ccw } => {
+                let r = 0.5 * (a.distance(c) + b.distance(c));
+                let mut from = a;
+                for to in turns(a, b, c, r, ccw).into_iter().flatten().chain([b]) {
+                    // Between turns the arc keeps to one half: the right one rising counter-clockwise or falling
+                    // clockwise.
+                    let right = (to.y > from.y) == ccw;
+                    w += crossing(from, to, p, |y| {
+                        let s = (r * r - (y - c.y) * (y - c.y)).max(0.0).sqrt();
+                        if right { c.x + s } else { c.x - s }
+                    });
+                    from = to;
+                }
+            }
+        }
+    }
+    w
+}
+
+/// +1 where a piece monotone in y from `a` to `b` crosses the ray from `p` rising, −1 falling: an end counts on the
+/// piece that leaves upwards from it or arrives downwards at it, so a vertex on the ray counts once.
+fn crossing(a: Point2, b: Point2, p: Point2, x_at: impl Fn(f64) -> f64) -> i32 {
+    if a.y <= p.y && b.y > p.y && x_at(p.y) > p.x {
+        1
+    } else if b.y <= p.y && a.y > p.y && x_at(p.y) > p.x {
+        -1
+    } else {
+        0
+    }
+}
+
+/// The circle's top and bottom that the arc from `a` to `b` passes, in the order of travel. An arc whose ends are
+/// equal is the whole circle.
+fn turns(a: Point2, b: Point2, c: Point2, r: f64, ccw: bool) -> [Option<Point2>; 2] {
+    let (top, bottom) = (Point2::new(c.x, c.y + r), Point2::new(c.x, c.y - r));
+    // A ccw arc passes the points right of its chord, a cw arc those left of it.
+    let side = if ccw { Orientation::Negative } else { Orientation::Positive };
+    // Leaving its own top or bottom, the arc passes only the other turn.
+    let start = (a.x == c.x).then_some(a.y > c.y);
+    let passes =
+        |q: Point2, is_top: bool| start != Some(is_top) && if a == b { q != a } else { orient2d(a, b, q) == side };
+    // From the right half a ccw arc rises first; from its own top or bottom it heads for the other.
+    let top_first = if a.x == c.x { a.y < c.y } else { (a.x > c.x) == ccw };
+    let (first, second) = if top_first { ((top, true), (bottom, false)) } else { ((bottom, false), (top, true)) };
+    [first, second].map(|(q, is_top)| passes(q, is_top).then_some(q))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -244,5 +304,41 @@ mod tests {
         assert_eq!(winding(&sq, Point2::new(1f64.next_down(), 0.25)), Some(1));
         let cw: Vec<_> = sq.iter().rev().copied().collect();
         assert_eq!(winding(&cw, Point2::new(0.5, 0.5)), Some(-1));
+    }
+
+    #[test]
+    fn loops_of_arcs_wind_round_what_they_hold() {
+        let (v, s) = fixture_outer();
+        // Under the arch above the walls, beside it, and on the rays through its vertices.
+        for (x, y, w) in [(600.0, 1550.0, 1), (1250.0, 1500.0, 0), (10.0, 1450.0, 1), (-5.0, 0.0, 0)] {
+            assert_eq!(loop_winding(&v, &s, Point2::new(x, y)), w, "({x}, {y})");
+        }
+        assert_eq!(loop_winding(&v, &s, Point2::new(600.0, 1599.0)), 1);
+        assert_eq!(loop_winding(&v, &s, Point2::new(600.0, 1601.0)), 0);
+        let cw: Vec<_> = [(0.0, 0.0), (0.0, 1450.0), (1200.0, 1450.0), (1200.0, 0.0)]
+            .iter()
+            .map(|&(x, y)| Point2::new(x, y))
+            .collect();
+        let arch = Span::Arc { center: Point2::new(600.0, 325.0), ccw: false };
+        assert_eq!(loop_winding(&cw, &[Span::Line, arch, Span::Line, Span::Line], Point2::new(600.0, 1550.0)), -1);
+        // A whole circle from each of its turns and from a side, the ray through its top, bottom and centre.
+        let c = Point2::new(3.0, -2.0);
+        for start in [(3.0, 3.0), (3.0, -7.0), (8.0, -2.0), (-2.0, -2.0)] {
+            let at = [Point2::new(start.0, start.1)];
+            for (ccw, w) in [(true, 1), (false, -1)] {
+                let disc = [Span::Arc { center: c, ccw }];
+                assert_eq!(loop_winding(&at, &disc, c), w, "{start:?} {ccw}");
+                for y in [3.0, -7.0, -2.0, 2.9] {
+                    assert_eq!(loop_winding(&at, &disc, Point2::new(-10.0, y)), 0, "{start:?} {ccw} {y}");
+                }
+            }
+        }
+        // Two half discs make one disc.
+        let halves = [Point2::new(8.0, -2.0), Point2::new(-2.0, -2.0)];
+        let ccw = Span::Arc { center: c, ccw: true };
+        assert_eq!(loop_winding(&halves, &[ccw, ccw], Point2::new(3.0, -6.0)), 1);
+        assert_eq!(loop_winding(&halves, &[ccw, ccw], Point2::new(3.0, 2.9)), 1);
+        assert_eq!(loop_winding(&halves, &[Span::Line, ccw], Point2::new(3.0, 2.9)), 0);
+        assert_eq!(loop_winding(&halves, &[Span::Line, ccw], Point2::new(3.0, -6.0)), 1);
     }
 }
