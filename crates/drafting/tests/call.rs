@@ -378,3 +378,10 @@ fn scale_by_picked_lengths_matches_a_numeric_factor_and_its_preview() {
     assert_eq!(batch.pad.book(), &book);
     assert!(batch.pad.proposal().is_none());
 }
+
+#[test]
+fn the_reference_guide_names_every_construction() {
+    for kind in ludwig_drafting::call::reference_kinds() {
+        assert!(ludwig_drafting::call::REFERENCES.contains(kind), "{kind}");
+    }
+}

@@ -1,0 +1,65 @@
+//! The four tools as a model reads them: a name, a title, what the tool does, and JSON Schemas (2020-12) for its
+//! arguments and its answer. Hosts frame these and never describe a tool again.
+
+/// One tool of the table.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Tool {
+    pub name: &'static str,
+    pub title: &'static str,
+    pub description: &'static str,
+    /// The arguments' JSON Schema, an object schema.
+    pub input: &'static str,
+    /// The answer's JSON Schema, an object schema.
+    pub output: &'static str,
+    /// It leaves the document as it is.
+    pub read_only: bool,
+    /// Calling it again with the same arguments changes nothing more.
+    pub idempotent: bool,
+}
+
+pub const ROWS: Tool = Tool {
+    name: "rows",
+    title: "Drawing rows",
+    description: "List the rows you can call, each with an example of its arguments, and how to write a point \
+                  reference. Call it first.",
+    input: r#"{"type":"object","additionalProperties":false}"#,
+    output: r#"{"type":"object","properties":{"rows":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"example":{"type":"object"}},"required":["id","name","example"]}},"references":{"type":"string"}},"required":["rows","references"]}"#,
+    read_only: true,
+    idempotent: true,
+};
+
+pub const INSPECT: Tool = Tool {
+    name: "inspect",
+    title: "Inspect the drawing",
+    description: "Read the sheets, the active sheet's items in pages of 64, or one item with its exact length and \
+                  bounds. Every answer gives the revision and the active sheet to propose on, and the sheet's units.",
+    input: r#"{"type":"object","properties":{"what":{"enum":["sheets","items","item"],"description":"sheets: the sheet stack; items: the active sheet's items; item: one item"},"offset":{"type":"integer","minimum":0,"description":"The first row of the page (sheets, items)."},"id":{"type":"string","minLength":1,"description":"The item's id (item)."}},"required":["what"],"additionalProperties":false}"#,
+    output: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"record":{"type":"object"}},"required":["revision","sheet","record"]}"#,
+    read_only: true,
+    idempotent: true,
+};
+
+pub const PROPOSE: Tool = Tool {
+    name: "propose",
+    title: "Propose a drawing call",
+    description: "Run a row dry on the revision and sheet you inspected; the drawing does not change. The answer \
+                  lists what the call would make and change, exact lengths, and a verdict per check. Send a check \
+                  for each length you intend: a proposal with a failed check cannot be committed. A newer proposal \
+                  replaces this one.",
+    input: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0,"description":"The revision your inspection returned."},"sheet":{"type":"string","description":"The sheet your inspection returned."},"row":{"type":"string","description":"A row id from rows."},"args":{"type":"object","description":"The row's arguments, shaped as its example."},"checks":{"type":"array","items":{"type":"object","properties":{"item":{"type":"integer","minimum":0,"description":"The made item, counted from 0."},"length":{"type":"number","description":"Its intended length in the sheet's units."}},"required":["item","length"],"additionalProperties":false}}},"required":["revision","sheet","row","args"],"additionalProperties":false}"#,
+    output: r#"{"type":"object","properties":{"proposal":{"type":"string"},"ok":{"type":"boolean"},"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"record":{"type":"object"}},"required":["proposal","ok","revision","sheet","record"]}"#,
+    read_only: true,
+    idempotent: false,
+};
+
+pub const COMMIT: Tool = Tool {
+    name: "commit",
+    title: "Commit a proposal",
+    description: "Apply your latest proposal, named by its id. It is refused if the drawing changed since you \
+                  inspected (inspect and propose again), if a newer proposal replaced it, or if a check failed. \
+                  The answer is the new revision.",
+    input: r#"{"type":"object","properties":{"proposal":{"type":"string","minLength":1,"description":"The id propose returned."}},"required":["proposal"],"additionalProperties":false}"#,
+    output: r#"{"type":"object","properties":{"proposal":{"type":"string"},"revision":{"type":"integer","minimum":0}},"required":["proposal","revision"]}"#,
+    read_only: false,
+    idempotent: true,
+};

@@ -182,6 +182,15 @@ const REFERENCE_KINDS: &[(&str, ReferenceKind)] = &[
     ("along", Along),
 ];
 
+/// How a model writes a point reference, for an agent's `rows` tool.
+pub const REFERENCES: &str = "A point is [x, y] in the sheet's units, or a construction on a curve already on the \
+sheet: {\"on\": kind, ...}. A curve is {\"item\": id, \"span\": n}, its n-th curve from 0 (0 when left out); t \
+is a place on it, 0 at its start to 1 at its end. Kinds: end (curve, t: 0 or 1); intersection (a, b, and t1, t2 \
+near the crossing on each); middle (curve); centre (curve); quadrant (curve, quarter: 0 east, 1 north, 2 west, \
+3 south); perpendicular and tangent (curve, from: [x, y], t near the foot); nearest (curve, t); guides (a, b); \
+guide_curve (guide, curve, t); along (guide, d: distance from its point). A guide is {\"through\": [x, y], \
+\"deg\": angle}.";
+
 /// The tags used by structured point references. A coordinate pair is also accepted as a point value.
 pub fn reference_kinds() -> impl Iterator<Item = &'static str> {
     REFERENCE_KINDS.iter().map(|(name, _)| *name)
