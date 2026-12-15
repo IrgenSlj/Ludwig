@@ -1,52 +1,64 @@
-//! The document as the agent sees it: the rows it can call, a dry proposal with checks, and a commit that names the
-//! proposal and its base revision. One adapter per kernel; the 2D one is [`crate::pad`].
-//!
-//! Requests and records are JSON because they come from a model and go back to it. The adapter owns their meaning:
-//! the port names no row, reference kind or check kind.
+//! The document as the agent sees it. The native host carries the read scope and approves a specific proposal.
 
 use serde_json::Value;
 
 /// A row an agent can call.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Row {
-    /// The command's stable id.
     pub id: &'static str,
     pub name: &'static str,
     /// An argument object in the row's own JSON format.
     pub example: &'static str,
 }
 
-/// A dry call's answer as the agent reads it.
+/// Where a read took place. The session identifier is local to the running host.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Scope {
+    pub session: u64,
+    pub revision: u64,
+    pub sheet: String,
+}
+
+/// Read the sheet stack or items on the active sheet. Item details are bounded geometry summaries.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Query<'a> {
+    Sheets { offset: usize },
+    Items { offset: usize },
+    Item { id: &'a str },
+}
+
 #[derive(Clone, Debug, PartialEq)]
-pub struct Proposed {
-    pub id: String,
-    /// The revision it was made on; the commit names it.
-    pub base: u64,
-    /// Every check met. Only then can it be committed.
-    pub ok: bool,
-    /// The kernel's own record of it: what it makes and changes, and a verdict per check.
+pub struct Inspection {
+    pub scope: Scope,
     pub record: Value,
 }
 
-/// Why the document said no: a code the kernel names, and its message.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Proposed {
+    pub id: String,
+    pub scope: Scope,
+    /// Every check met. Only then can it be committed.
+    pub ok: bool,
+    /// The kernel's own record of what it makes and changes, and a verdict per check.
+    pub record: Value,
+}
+
+/// Why the document said no: a stable code and a message.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Refusal {
     pub code: &'static str,
     pub message: String,
 }
 
-/// A drawing an agent can change, one writer at a time.
+/// The drawing port over a single writer.
 pub trait Document {
-    /// Moves with each change, whoever made it.
-    fn revision(&self) -> u64;
-
-    /// The rows with a call, in the catalogue's order.
     fn rows(&self) -> Vec<Row>;
 
-    /// Runs a row's call dry: `{"id": row, "args": {...}, "checks": [...]}`. The answer replaces any earlier one.
-    fn propose(&mut self, request: &Value) -> Result<Proposed, Refusal>;
+    fn inspect(&self, query: Query<'_>) -> Result<Inspection, Refusal>;
 
-    /// Commits the proposal `id` made on `base`, and gives the new revision. Refused once the document has changed
-    /// since, the proposal was replaced, or a check failed.
-    fn commit(&mut self, base: u64, id: &str) -> Result<u64, Refusal>;
+    /// Run `{"id": row, "args": {...}, "checks": [...]}` dry on the inspected scope.
+    fn propose(&mut self, scope: &Scope, request: &Value) -> Result<Proposed, Refusal>;
+
+    /// Commit the proposal approved by the host. A changed scope, supersession, or failed check refuses the edit.
+    fn commit(&mut self, scope: &Scope, id: &str) -> Result<u64, Refusal>;
 }

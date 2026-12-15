@@ -38,6 +38,7 @@ pub mod grain;
 pub mod ground;
 pub mod hatch;
 pub mod hit;
+pub mod inspect;
 pub mod instrument;
 pub mod json;
 pub mod keyed;

@@ -1,0 +1,179 @@
+//! Read-only inspection shared by the saved-book CLI and live sessions.
+
+use crate::frame::Frame;
+use crate::json::{Out, ToJson};
+use crate::model::{Anchor, Body, Book, Item, Sheet};
+use ludwig_math::interval::Box2;
+use ludwig_math::tol::Tol;
+use ludwig_plane::place::Motion;
+
+const PAGE_SIZE: usize = 64;
+
+/// One page in book order, skipping tombstones. Offsets count live rows.
+pub struct Page<T> {
+    format: &'static str,
+    pub rows: Vec<T>,
+    pub next_offset: Option<usize>,
+}
+
+impl<T: ToJson> ToJson for Page<T> {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("format", &self.format).field("rows", &self.rows).field("next_offset", &self.next_offset);
+    }
+}
+
+fn page<T>(format: &'static str, offset: usize, rows: impl Iterator<Item = T>) -> Page<T> {
+    let mut rows = rows.skip(offset).take(PAGE_SIZE + 1).collect::<Vec<_>>();
+    let next_offset = if rows.len() > PAGE_SIZE {
+        rows.pop();
+        Some(offset + PAGE_SIZE)
+    } else {
+        None
+    };
+    Page { format, rows, next_offset }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Missing {
+    Sheet,
+    Item,
+}
+
+pub fn sheet<'a>(book: &'a Book, id: &str) -> Option<SheetRow<'a>> {
+    book.sheets.iter().find(|s| !s.head.meta.deleted && s.head.meta.id == id).map(SheetRow)
+}
+
+pub fn sheets(book: &Book, offset: usize) -> Page<SheetRow<'_>> {
+    page("ludwig.draft-sheets/1", offset, book.sheets.iter().filter(|s| !s.head.meta.deleted).map(SheetRow))
+}
+
+pub struct SheetRow<'a>(pub &'a Sheet);
+
+impl SheetRow<'_> {
+    /// Units of coordinates and measurements on this sheet.
+    pub fn units(&self) -> &'static str {
+        match self.0.head.anchor {
+            Anchor::Page { .. } | Anchor::DrawingSheet { .. } => "paper_mm",
+            Anchor::View { frame: Frame::Plane { .. }, .. } => "model_mm",
+            Anchor::View { frame: Frame::Camera { .. }, .. } => "image_plane",
+            Anchor::Table { .. } => "table_layout",
+        }
+    }
+
+    pub fn items(&self, offset: usize) -> Page<ItemRow<'_>> {
+        page("ludwig.draft-items/1", offset, self.0.live().map(ItemRow))
+    }
+}
+
+impl ToJson for SheetRow<'_> {
+    fn write(&self, out: &mut Out) {
+        let s = &self.0.head;
+        out.obj()
+            .field("id", &s.meta.id)
+            .field("name", &s.name)
+            .field("anchor", &s.anchor)
+            .field("hidden", &s.hidden)
+            .field("locked", &s.locked);
+    }
+}
+
+pub struct ItemRow<'a>(pub &'a Item);
+
+impl ToJson for ItemRow<'_> {
+    fn write(&self, out: &mut Out) {
+        let kind = match self.0.body {
+            Body::Stroke(_) => "stroke",
+            Body::Line(_) => "line",
+            Body::Path(_) => "path",
+            Body::Hatch(_) => "hatch",
+            Body::Note(_) => "note",
+            Body::Dimension(_) => "dimension",
+        };
+        out.obj().field("id", &self.0.meta.id).field("kind", &kind);
+    }
+}
+
+pub struct Detail<'a> {
+    pub sheet: SheetRow<'a>,
+    pub item: ItemRow<'a>,
+}
+
+pub fn item<'a>(book: &'a Book, sheet_id: &str, item_id: &str) -> Result<Detail<'a>, Missing> {
+    let sheet = sheet(book, sheet_id).ok_or(Missing::Sheet)?;
+    let item = sheet.0.live().find(|i| i.meta.id == item_id).ok_or(Missing::Item)?;
+    Ok(Detail { sheet, item: ItemRow(item) })
+}
+
+impl ToJson for Detail<'_> {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("format", &"ludwig.draft-item/1").field("sheet", &self.sheet).field("item", self.item.0);
+    }
+}
+
+/// Centreline measurements on the sheet after item placement. Bounds are `[min_x, min_y, max_x, max_y]`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Measurement {
+    pub length: f64,
+    pub bounds: [f64; 4],
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MeasureError {
+    UnsupportedBody,
+    InvalidGeometry,
+}
+
+impl ItemRow<'_> {
+    /// Exact straight and circular geometry in sheet coordinates, using the kernel's curve bounds.
+    pub fn measure(&self) -> Result<Measurement, MeasureError> {
+        let Item { body, place, .. } = self.0;
+        let (length, bbox) = match body {
+            Body::Line(line) => {
+                let mut pts = line.vertices.iter().map(|&p| place.apply(p));
+                let first = pts.next().ok_or(MeasureError::InvalidGeometry)?;
+                let mut bounds = Box2::around([first]).ok_or(MeasureError::InvalidGeometry)?;
+                let mut length = 0.0;
+                let mut last = first;
+                for p in pts {
+                    if !p.is_finite() {
+                        return Err(MeasureError::InvalidGeometry);
+                    }
+                    length += p.distance(last);
+                    bounds = bounds.with(p);
+                    last = p;
+                }
+                if line.closed {
+                    length += last.distance(first);
+                }
+                (length, bounds)
+            }
+            Body::Path(path) => {
+                let motion = Motion::similar(place.a, place.b, place.t).map_err(|_| MeasureError::InvalidGeometry)?;
+                let path = &path.path;
+                let tol = Tol::RESOLUTION;
+                if let Some(circle) = path.circle() {
+                    use ludwig_plane::curve::Curve;
+                    let circle =
+                        motion.curve(&Curve::Circle(circle), tol).map_err(|_| MeasureError::InvalidGeometry)?;
+                    (circle.length(), circle.bbox())
+                } else {
+                    let mut bounds: Option<Box2> = None;
+                    let mut length = 0.0;
+                    for curve in path.curves() {
+                        let curve = motion.curve(curve, tol).map_err(|_| MeasureError::InvalidGeometry)?;
+                        let b = curve.bbox();
+                        bounds = Some(bounds.map_or(b, |old| old.with(b.min).with(b.max)));
+                        length += curve.length();
+                    }
+                    (length, bounds.ok_or(MeasureError::InvalidGeometry)?)
+                }
+            }
+            _ => return Err(MeasureError::UnsupportedBody),
+        };
+        let bounds = [bbox.min.x, bbox.min.y, bbox.max.x, bbox.max.y];
+        if !length.is_finite() || !bounds.iter().all(|n| n.is_finite()) {
+            return Err(MeasureError::InvalidGeometry);
+        }
+        Ok(Measurement { length, bounds })
+    }
+}

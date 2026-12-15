@@ -1,0 +1,9 @@
+{
+  "task": "Draw a 50 mm line from (10, 20) to (40, 60) on Sheet 1",
+  "request": {
+    "id": "line",
+    "args": {"refs": [[10.0, 20.0], [40.0, 60.0]]},
+    "checks": [{"item": 0, "length": 50.0}]
+  },
+  "expect": {"sheet": "sheet-1", "units": "paper_mm", "length": 50.0, "bounds": [10.0, 20.0, 40.0, 60.0]}
+}

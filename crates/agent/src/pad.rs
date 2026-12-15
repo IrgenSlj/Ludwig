@@ -1,40 +1,139 @@
-//! The port over a 2D pad session (`docs/PLANE.md` 3.2, D5): the session's own call and commit, on the rows its
-//! catalogue offers with a call.
+//! The native document port for a live Pad with Ludwig's drafting rows.
 
-use crate::port::{Document, Proposed, Refusal, Row};
-use ludwig_sketchbook::json;
+use crate::port::{Document, Inspection, Proposed, Query, Refusal, Row, Scope};
+use ludwig_sketchbook::edit::Edit;
+use ludwig_sketchbook::inspect::{self, MeasureError};
+use ludwig_sketchbook::json::{self, ToJson};
 use ludwig_sketchbook::pad::{Pad, PadError, Request};
-use serde_json::Value;
+use serde_json::{Value, json};
+use std::sync::atomic::{AtomicU64, Ordering};
 
-impl Document for Pad {
-    fn revision(&self) -> u64 {
-        Pad::revision(self)
+static NEXT_SESSION: AtomicU64 = AtomicU64::new(1);
+const MAX_RECORD_BYTES: usize = 16 * 1024;
+
+/// Hold one adapter for the lifetime of the host's document connection. A host may route human input through
+/// `pad_mut` between model turns and during approval. Both paths use the same writer.
+pub struct PadDocument<'a> {
+    pad: &'a mut Pad,
+    session: u64,
+    proposed: Option<(Scope, String)>,
+}
+
+impl<'a> PadDocument<'a> {
+    pub fn new(pad: &'a mut Pad) -> Self {
+        let session = NEXT_SESSION
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+            .expect("document connection IDs exhausted");
+        Self { pad, session, proposed: None }
     }
 
+    pub fn pad(&self) -> &Pad {
+        self.pad
+    }
+
+    pub fn pad_mut(&mut self) -> &mut Pad {
+        self.pad
+    }
+
+    fn check(&self, scope: &Scope) -> Result<(), Refusal> {
+        if scope.session != self.session {
+            return Err(refuse("wrong_session", "the scope belongs to a different document connection"));
+        }
+        if scope.revision != self.pad.revision() {
+            return Err(refuse("stale", "stale: the book has changed since inspection"));
+        }
+        if scope.sheet != self.pad.active_sheet().0 {
+            return Err(refuse("sheet_changed", "the active sheet has changed since inspection"));
+        }
+        Ok(())
+    }
+}
+
+impl Document for PadDocument<'_> {
     fn rows(&self) -> Vec<Row> {
-        self.catalogue()
+        self.pad
+            .catalogue()
             .entries()
             .iter()
             .filter_map(|e| e.call().map(|call| Row { id: e.id, name: e.name, example: call.example }))
             .collect()
     }
 
-    fn propose(&mut self, request: &Value) -> Result<Proposed, Refusal> {
-        let request: Request = json::from_str(&request.to_string())
-            .map_err(|e| Refusal { code: "bad_request", message: e.to_string() })?;
-        let proposal = self.call(&request.id, &request.args, request.checks).map_err(refusal)?;
-        let record = serde_json::from_str(&json::to_string(proposal))
-            .map_err(|e| Refusal { code: "bad_record", message: e.to_string() })?;
-        Ok(Proposed { id: proposal.id.clone(), base: proposal.base, ok: proposal.ok(), record })
+    fn inspect(&self, query: Query<'_>) -> Result<Inspection, Refusal> {
+        let book = self.pad.book();
+        let sheet = self.pad.active_sheet();
+        let active = inspect::sheet(book, &sheet.0).ok_or_else(|| refuse("no_sheet", "no live active sheet"))?;
+        let mut record = match query {
+            Query::Sheets { offset } => decode_record(&inspect::sheets(book, offset))?,
+            Query::Items { offset } => decode_record(&active.items(offset))?,
+            Query::Item { id } => {
+                let detail = inspect::item(book, &sheet.0, id)
+                    .map_err(|_| refuse("no_item", "no live item with that ID on the active sheet"))?;
+                let measurement = match detail.item.measure() {
+                    Ok(m) => json!({"length": m.length, "bounds": m.bounds}),
+                    Err(MeasureError::UnsupportedBody) => json!({"unavailable": "unsupported_body"}),
+                    Err(MeasureError::InvalidGeometry) => json!({"unavailable": "invalid_geometry"}),
+                };
+                json!({"format": "ludwig.draft-measurement/1", "item": decode_record(&detail.item)?, "geometry": measurement})
+            }
+        };
+        record["active"] = decode_record(&active)?;
+        record["active"]["units"] = json!(active.units());
+        check_size(&record.to_string())?;
+        let scope = Scope { session: self.session, revision: self.pad.revision(), sheet: sheet.0.clone() };
+        Ok(Inspection { scope, record })
     }
 
-    fn commit(&mut self, base: u64, id: &str) -> Result<u64, Refusal> {
-        self.commit_proposal(base, id).map_err(refusal)?;
-        Ok(Pad::revision(self))
+    fn propose(&mut self, scope: &Scope, request: &Value) -> Result<Proposed, Refusal> {
+        self.check(scope)?;
+        let request: Request =
+            json::from_str(&request.to_string()).map_err(|e| refuse("bad_request", e.to_string()))?;
+        self.proposed = None;
+        let p = self.pad.call(&request.id, &request.args, request.checks).map_err(refusal)?;
+        let edits_target_sheet = p.edits.iter().all(|edit| match edit {
+            Edit::Add { sheet, .. } | Edit::Place { sheet, .. } | Edit::Reshape { sheet, .. } => sheet.0 == scope.sheet,
+            _ => false,
+        });
+        if !edits_target_sheet {
+            return Err(refuse("out_of_scope", "the call attempted edits outside the scoped drafting operation"));
+        }
+        let mut record = decode_record(p)?;
+        record["sheet"] = json!(scope.sheet);
+        check_size(&record.to_string())?;
+        self.proposed = Some((scope.clone(), p.id.clone()));
+        Ok(Proposed { id: p.id.clone(), scope: scope.clone(), ok: p.ok(), record })
+    }
+
+    fn commit(&mut self, scope: &Scope, id: &str) -> Result<u64, Refusal> {
+        self.check(scope)?;
+        let (expected_scope, expected_id) =
+            self.proposed.as_ref().ok_or_else(|| refuse("nothing_proposed", "nothing proposed on this connection"))?;
+        if expected_scope != scope || expected_id != id {
+            return Err(refuse("superseded", "the approval does not identify this connection's latest proposal"));
+        }
+        self.pad.commit_proposal(scope.revision, id).map_err(refusal)?;
+        self.proposed = None;
+        Ok(self.pad.revision())
     }
 }
 
-/// The session's error as a refusal: its kind as the code.
+fn check_size(text: &str) -> Result<(), Refusal> {
+    if text.len() > MAX_RECORD_BYTES {
+        return Err(refuse("record_too_large", "the document record exceeds 16 KiB"));
+    }
+    Ok(())
+}
+
+fn decode_record(record: &impl ToJson) -> Result<Value, Refusal> {
+    let text = json::to_string(record);
+    check_size(&text)?;
+    serde_json::from_str(&text).map_err(|e| refuse("bad_record", e.to_string()))
+}
+
+fn refuse(code: &'static str, message: impl Into<String>) -> Refusal {
+    Refusal { code, message: message.into() }
+}
+
 fn refusal(e: PadError) -> Refusal {
     let code = match &e {
         PadError::UnknownTool(_) => "unknown_row",
@@ -45,5 +144,5 @@ fn refusal(e: PadError) -> Refusal {
         PadError::Proposal(why) => why.code(),
         PadError::Call(_) => "refused",
     };
-    Refusal { code, message: e.to_string() }
+    refuse(code, e.to_string())
 }
