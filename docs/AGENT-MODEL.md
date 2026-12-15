@@ -57,6 +57,10 @@ file reader and catalogue in a build with no 3D backend.
 
 `ludwig draft serve BOOK [--port PORT]` opens the same book as a snapshot and prints a loopback URL and session token. Send the fragment value as `X-Ludwig-Session` with the loopback host printed in that URL. `GET /api/draft/capabilities` lists the drafting catalogue's batch operations. `POST /api/draft/inspect` accepts `{"kind":"sheets"}`, `{"kind":"items","sheet":"p1","offset":0}` or `{"kind":"item","sheet":"p1","id":"item-id"}` and returns the CLI's read results. The server loads the book once. This slice exposes inspection and discovery. Live writes belong to a future document session with explicit revision and proposal checks.
 
+`ludwig draft mcp BOOK [--approve checked|never]` draws on the book over stdio MCP and saves each commit (see
+[Hosts](#hosts)). A client's server entry runs that command; the book must exist, and `-` is refused, since
+standard input carries the protocol.
+
 ## Drawings and edits through drawings
 
 Persist views and sheets now as demanded by 2D drawing work. A view has a source plane or camera, scope, clip, graphic policy and revision. A sheet has view placement, paper scale, annotation and styles. Derive a vector display list that records model-to-view and view-to-paper transforms. Each derived mark carries its source references and an edit policy. Free sheet marks remain editable in sheet space. Use this same projection result for display, picking and vector export. Later plan and section jobs supply cut contours, silhouette and hidden-line intervals with source and visibility. Keep arcs where the target format supports them. Tessellation policy belongs to output jobs.
@@ -86,8 +90,10 @@ then N3 (drafted for the owner). Manual commands and scripts use the same writer
     accept only; a client that cannot ask gets a refusal;
   - `never`: inspect and propose only.
 
-  The host saves the book after each commit (a temporary file, then a rename) and refuses with `file_changed`
-  when another writer changed the file since it was read.
+  The host saves the book after each commit (a temporary file, then a rename). Before each proposal and commit
+  it compares the file with what it last read or wrote: when another writer changed it, the host reads it
+  again, which moves the revision on, and refuses with `file_changed`. A commit that cannot be saved is undone
+  (`save_failed`), so the book in memory and on disk never differ. `ask` comes with N2.4.
 - **A direct model loop** (N3, draft): the app's own agent panel runs the loop in process over the same table: a
   model stream with no I/O (`ludwig-llm`), the transport and keys at the host. A model client at that boundary is
   either our own HTTP code or a new dependency, decided when the panel is built.

@@ -617,11 +617,13 @@ dependencies = [
 name = "ludwig-cli"
 version = "0.0.0"
 dependencies = [
+ "ludwig-agent",
  "ludwig-drafting",
  "ludwig-engine",
  "ludwig-geometry",
  "ludwig-geometry-occt",
  "ludwig-geometry-truck",
+ "ludwig-mcp",
  "ludwig-preview",
  "ludwig-qualify",
  "ludwig-sketchbook",

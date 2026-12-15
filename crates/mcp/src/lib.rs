@@ -1,6 +1,7 @@
-//! The agent's tools over the Model Context Protocol (docs/AGENT-MODEL.md "Hosts"), with no I/O. A host reads a
-//! line from the client and gives it to [`Server::handle`] with the document, then writes the line returned, if
-//! any. The tools are `ludwig_agent::tools`: this crate frames them for the protocol and never describes one again.
+//! The agent's tools over the Model Context Protocol (docs/AGENT-MODEL.md "Hosts"), with no I/O of its own. A host
+//! reads a line from the client and gives it to [`Server::handle`] with the document, then writes the line
+//! returned, if any; [`serve`] does that over any reader and writer, its standard input and output on stdio. The
+//! tools are `ludwig_agent::tools`: this crate frames them for the protocol and never describes one again.
 //!
 //! It answers `initialize` in the client's version when it knows it ([`VERSIONS`]) and in the latest otherwise,
 //! then `ping`, `tools/list` and `tools/call`. Notifications are never answered. A refusal is a tool result with
@@ -9,6 +10,9 @@
 #![forbid(unsafe_code)]
 
 mod rpc;
+mod stdio;
+
+pub use stdio::serve;
 
 pub use rpc::{INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND, NOT_INITIALIZED, PARSE_ERROR};
 
@@ -60,7 +64,7 @@ impl Server {
             return None;
         }
         if line.len() > MAX_LINE {
-            return Some(Fault::new(&Value::Null, INVALID_REQUEST, "the message is too long").line());
+            return Some(too_long());
         }
         match rpc::read(line) {
             Err(fault) => Some(fault.line()),
@@ -191,4 +195,8 @@ fn instructions(approval: Approval) -> &'static str {
              the revision and sheet to propose on. propose runs a row dry, with a check on each length you intend."
         }
     }
+}
+
+fn too_long() -> String {
+    Fault::new(&Value::Null, INVALID_REQUEST, "the message is too long").line()
 }

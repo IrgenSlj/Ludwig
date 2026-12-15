@@ -1,4 +1,6 @@
-//! Inspect and validate saved 2D documents through the shared Rust reader.
+//! Inspect and validate saved 2D documents through the shared Rust reader, and draw on one over MCP (`mcp`).
+
+mod mcp;
 
 use ludwig_preview::{Reply, Request, serve_api};
 use ludwig_sketchbook::inspect::{self, Missing};
@@ -9,11 +11,13 @@ use serde::Deserialize;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft serve BOOK [--port PORT]\n  Use - for BOOK to read stdin.";
+pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft mcp BOOK [--approve checked|never]\n  Use - for BOOK to read stdin, except with mcp.";
 
 pub fn run(args: Vec<String>) -> Result<ExitCode, (u8, String)> {
-    if let Some("serve") = args.first().map(String::as_str) {
-        return serve(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why));
+    match args.first().map(String::as_str) {
+        Some("serve") => return serve(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
+        Some("mcp") => return mcp::run(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
+        _ => {}
     }
     let output = report(&args).map_err(|why| (2, why))?;
     writeln!(io::stdout().lock(), "{output}").map_err(|e| (2, format!("writing draft output: {e}")))?;

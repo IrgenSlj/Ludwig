@@ -47,6 +47,7 @@ cargo test -p ludwig-cli --features occt                     # crates/cli/tests/
 cargo run -p ludwig-cli --features occt -- qualify [--out report.json] [--timeout 600]
 cargo run --release -p ludwig-cli -- qualify --backend truck
 cargo run -p ludwig-cli --features occt -- serve [DOC.json] [--port N] [--backend occt|truck]
+cargo run -p ludwig-cli -- draft mcp BOOK.json [--approve checked|never]  # the 2D tools over stdio MCP, each commit saved
 ```
 
 `qualify` prints a `ludwig.report/1` JSON report and exits 0 pass, 1 checks failed or timed out, 2 fixture/usage error, 3 backend unavailable (built without `--features occt`). `serve` prints a loopback URL with a session token. `apps/web/index.html` is embedded at build time (`include_str!` in `crates/preview/src/serve.rs`), so rebuild after editing it.

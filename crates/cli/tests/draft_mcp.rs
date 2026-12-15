@@ -1,0 +1,190 @@
+//! `ludwig draft mcp BOOK` as a client meets it: a line drawn over stdio is saved and reopens, a book changed on
+//! disk is read again before anything commits, and `--approve never` writes nothing.
+
+use ludwig_sketchbook::model::Book;
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+
+const EMPTY: &str = r#"{"format":"ludwig.sketch/1","project":"p","sheets":[]}"#;
+
+struct Client {
+    child: Child,
+    input: ChildStdin,
+    output: BufReader<ChildStdout>,
+    next: u64,
+}
+
+impl Client {
+    fn start(book: &Path, extra: &[&str]) -> Self {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_ludwig"))
+            .args(["draft", "mcp"])
+            .arg(book)
+            .args(extra)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let (input, output) = (child.stdin.take().unwrap(), BufReader::new(child.stdout.take().unwrap()));
+        let mut client = Self { child, input, output, next: 0 };
+        let init = client.request("initialize", json!({"protocolVersion": "2025-11-25", "capabilities": {}}));
+        assert_eq!(init["result"]["protocolVersion"], "2025-11-25");
+        writeln!(client.input, r#"{{"jsonrpc":"2.0","method":"notifications/initialized"}}"#).unwrap();
+        client
+    }
+
+    fn request(&mut self, method: &str, params: Value) -> Value {
+        self.next += 1;
+        let line = json!({"jsonrpc": "2.0", "id": self.next, "method": method, "params": params});
+        writeln!(self.input, "{line}").unwrap();
+        let mut answer = String::new();
+        self.output.read_line(&mut answer).unwrap();
+        let answer: Value = serde_json::from_str(&answer).unwrap();
+        assert_eq!(answer["id"], self.next);
+        answer
+    }
+
+    /// A tool's structured answer, or its refusal's code.
+    fn call(&mut self, name: &str, arguments: Value) -> Result<Value, String> {
+        let answer = self.request("tools/call", json!({"name": name, "arguments": arguments}));
+        let result = &answer["result"];
+        if result["isError"] == true {
+            let refusal: Value = serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+            return Err(refusal["code"].as_str().unwrap().to_owned());
+        }
+        Ok(result["structuredContent"].clone())
+    }
+
+    fn propose_line(&mut self, revision: &Value) -> Result<Value, String> {
+        let args = json!({"refs": [[10.0, 20.0], [40.0, 60.0]]});
+        let checks = json!([{"item": 0, "length": 50.0}]);
+        self.call(
+            "propose",
+            json!({"revision": revision, "sheet": "sheet-1", "row": "line", "args": args, "checks": checks}),
+        )
+    }
+
+    fn close(mut self) {
+        drop(self.input);
+        let mut rest = String::new();
+        std::io::Read::read_to_string(&mut self.output, &mut rest).unwrap();
+        assert_eq!(rest, "", "stdout carries answers only");
+        assert!(self.child.wait().unwrap().success());
+    }
+}
+
+fn book(test: &str, text: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(test);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("book.json");
+    std::fs::write(&path, text).unwrap();
+    path
+}
+
+fn lines_on(path: &Path) -> usize {
+    let book = Book::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+    book.sheets.iter().filter(|s| !s.head.meta.deleted).map(|s| s.live().count()).sum()
+}
+
+#[test]
+fn a_line_drawn_over_mcp_is_saved_and_reopens() {
+    let path = book("saved", EMPTY);
+    let mut client = Client::start(&path, &[]);
+    let read = client.call("inspect", json!({"what": "items"})).unwrap();
+    let proposed = client.propose_line(&read["revision"]).unwrap();
+    assert_eq!(proposed["ok"], true);
+    let committed = client.call("commit", json!({"proposal": proposed["proposal"]})).unwrap();
+    assert!(committed["revision"].as_u64() > read["revision"].as_u64());
+    assert_eq!(lines_on(&path), 1);
+    assert!(!path.with_file_name("book.json.tmp").exists());
+    assert_eq!(client.call("commit", json!({"proposal": proposed["proposal"]})), Err("nothing_proposed".into()));
+    assert_eq!(client.propose_line(&read["revision"]), Err("stale".into()));
+    client.close();
+
+    let mut again = Client::start(&path, &[]);
+    let read = again.call("inspect", json!({"what": "items"})).unwrap();
+    assert_eq!(read["record"]["rows"].as_array().unwrap().len(), 1);
+    let proposed = again.propose_line(&read["revision"]).unwrap();
+    again.call("commit", json!({"proposal": proposed["proposal"]})).unwrap();
+    assert_eq!(lines_on(&path), 2);
+    again.close();
+}
+
+#[test]
+fn a_book_changed_on_disk_is_read_again_before_anything_commits() {
+    let path = book("changed", EMPTY);
+    let mut client = Client::start(&path, &[]);
+    let read = client.call("inspect", json!({"what": "items"})).unwrap();
+    let proposed = client.propose_line(&read["revision"]).unwrap();
+    let other = EMPTY.replace(r#""p""#, r#""q""#);
+    std::fs::write(&path, &other).unwrap();
+    assert_eq!(client.call("commit", json!({"proposal": proposed["proposal"]})), Err("file_changed".into()));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), other);
+    assert_eq!(client.propose_line(&read["revision"]), Err("stale".into()));
+
+    std::fs::write(&path, "{").unwrap();
+    assert_eq!(client.propose_line(&read["revision"]), Err("file_changed".into()));
+    std::fs::write(&path, &other).unwrap();
+    let read = client.call("inspect", json!({"what": "items"})).unwrap();
+    let proposed = client.propose_line(&read["revision"]).unwrap();
+    client.call("commit", json!({"proposal": proposed["proposal"]})).unwrap();
+    let saved = Book::from_json(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!((saved.project.as_str(), lines_on(&path)), ("q", 1));
+    client.close();
+}
+
+#[test]
+fn approve_never_serves_no_commit_and_writes_nothing() {
+    let path = book("never", EMPTY);
+    let mut client = Client::start(&path, &["--approve", "never"]);
+    let listed = client.request("tools/list", json!({}));
+    let names: Vec<_> = listed["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].clone()).collect();
+    assert_eq!(names, ["rows", "inspect", "propose"]);
+    let read = client.call("inspect", json!({"what": "items"})).unwrap();
+    let proposed = client.propose_line(&read["revision"]).unwrap();
+    let refused =
+        client.request("tools/call", json!({"name": "commit", "arguments": {"proposal": proposed["proposal"]}}));
+    assert_eq!(refused["error"]["code"], -32602);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), EMPTY);
+    client.close();
+}
+
+#[test]
+fn usage_errors_exit_before_the_protocol_starts() {
+    let missing = Path::new(env!("CARGO_TARGET_TMPDIR")).join("no-such-book.json");
+    let path = book("usage", EMPTY);
+    for args in [vec!["-"], vec![missing.to_str().unwrap()], vec![path.to_str().unwrap(), "--approve", "maybe"]] {
+        let out = Command::new(env!("CARGO_BIN_EXE_ludwig")).args(["draft", "mcp"]).args(&args).output().unwrap();
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        assert!(out.stdout.is_empty());
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_commit_that_cannot_be_saved_is_undone() {
+    use std::os::unix::fs::PermissionsExt;
+    let path = book("unsaved", EMPTY);
+    let dir = path.parent().unwrap();
+    let mut client = Client::start(&path, &[]);
+    let read = client.call("inspect", json!({"what": "items"})).unwrap();
+    let proposed = client.propose_line(&read["revision"]).unwrap();
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+    if std::fs::write(dir.join("probe"), "").is_ok() {
+        // Permissions do not bind this user (root): nothing to test here.
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        return client.close();
+    }
+    let refused = client.call("commit", json!({"proposal": proposed["proposal"]}));
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(refused, Err("save_failed".into()));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), EMPTY);
+    let read = client.call("inspect", json!({"what": "items"})).unwrap();
+    assert_eq!(read["record"]["rows"], json!([]));
+    let proposed = client.propose_line(&read["revision"]).unwrap();
+    client.call("commit", json!({"proposal": proposed["proposal"]})).unwrap();
+    assert_eq!(lines_on(&path), 1);
+    client.close();
+}

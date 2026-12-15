@@ -5,7 +5,8 @@ Modes, module map, flows and build order: [docs/MASTERPLAN.md](docs/MASTERPLAN.m
 **Status (2026-12-15).** Ludwig 2D and Pad share commands, data and tests. Line, Polyline, Move, Copy, Rotate,
 Mirror, Scale, Circle, Arc, Rectangle, Polygon, Trim, Extend, Fillet and Chamfer work by hand and through typed
 proposals, on native and WASI to the bit. The agent's document port inspects, proposes dry with checks and commits
-an approved proposal on its scope. Preview 0 runs the 3D comparison host. Next: N2, the MCP adapter.
+an approved proposal on its scope; `ludwig draft mcp BOOK` serves that over stdio MCP and saves each commit.
+Preview 0 runs the 3D comparison host. Next: N2.4, approval asked of the person through the client.
 
 ## Now and next
 
