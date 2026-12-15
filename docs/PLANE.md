@@ -393,11 +393,24 @@ distance from the first side.
   Wasm gate covers the typed radius limit, chamfer refusal, exact setbacks and undo/reopen. The drafting
   transfer ceiling is 246 KiB.
 
-### M8 onward
+### M8 The arrangement experiment
 
-- **M8 The arrangement experiment:** four cases (a tangent arc on a line, overlapping arcs on one circle, three curves
-  through one point, the frame's arch with its opening). It passes when the faces' areas match the closed form and the
-  oracle. Stop rule: if they don't after three commits, stop and re-plan here with what failed.
+- [x] **8.1 Fix the acceptance cases.** [The arrangement fixture](../fixtures/plane/arrangement.json) records
+  input spans, split topology, bounded face areas and holes. The tangent line must split at the contact
+  and leave a single disk face. Overlapping circular arcs must contribute one shared edge. The medians
+  of the triangle must meet at one vertex and make six equal faces. The arched frame must make a face
+  with one hole and a separate bounded face for the opening.
+- [ ] **8.2 Build the headless graph.** Split curves at analytic hits and overlap endpoints, merge
+  coincident vertices, order outgoing half-edges by tangent with curvature as the tangency tie-break,
+  and walk the bounded faces. Keep exact arc edges throughout. Verify the fixture on native and WASI,
+  including reordered and reversed inputs.
+- [ ] **8.3 Compare the faces.** The closed forms and the Open CASCADE 7.9.3 planar face area capture
+  agree to within `1e-6 mm²` on all four cases. The capture measures preassembled expected wires
+  separately from Ludwig's graph. The fixture checks Ludwig's topology directly. If the face results
+  still disagree after three commits to the experiment, stop and re-plan with the cases that fail.
+
+### M9 onward
+
 - **M9 Offset:** one side by the pick; round, miter with a limit then bevel, or bevel joins; a closed loop goes through
   the arrangement and keeps the positive winding. A collapse is one result (O2). A loop may split into several (O3).
   Sharp corners never fail (O4).
