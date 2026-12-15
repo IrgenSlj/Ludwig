@@ -7,9 +7,11 @@
 //! - [`port`]: the document as the agent sees it. The loop and its tools see only this.
 //! - [`pad`]: the port over a 2D pad session, whatever rows its catalogue was made with.
 //! - [`tools`]: the four tools every host serves over the port, with their schemas.
+//! - [`check`]: JSON values checked against the schema subset the tools are written in.
 
 #![forbid(unsafe_code)]
 
+pub mod check;
 pub mod pad;
 pub mod port;
 pub mod tools;
