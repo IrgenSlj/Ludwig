@@ -111,8 +111,12 @@ uint32_t count(const TopoDS_Shape &s, TopAbs_ShapeEnum type) {
 
 std::unique_ptr<Session> new_session() {
   // OCCT's default printer writes translation statistics to stdout, which
-  // belongs to the caller (the report goes there).
-  Message::DefaultMessenger()->RemovePrinters(STANDARD_TYPE(Message_PrinterOStream));
+  // belongs to the caller (the report goes there). Configure the shared
+  // messenger before any Ludwig session can use it, then leave it alone.
+  static std::once_flag configure_messenger;
+  std::call_once(configure_messenger, [] {
+    Message::DefaultMessenger()->RemovePrinters(STANDARD_TYPE(Message_PrinterOStream));
+  });
   return std::make_unique<Session>();
 }
 

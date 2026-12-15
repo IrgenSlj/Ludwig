@@ -105,7 +105,7 @@ mod ffi {
 
         type Session;
 
-        fn new_session() -> UniquePtr<Session>;
+        fn new_session() -> Result<UniquePtr<Session>>;
         fn kernel_version() -> String;
 
         fn prism(self: Pin<&mut Session>, segs: &[Seg], base_z: f64, depth: f64) -> Result<u32>;
@@ -177,7 +177,7 @@ fn path_str<'a>(operation: &str, path: &'a Path) -> Result<&'a str, KernelError>
 
 impl OcctKernel {
     pub fn new() -> Result<Self, KernelError> {
-        let session = ffi::new_session();
+        let session = ffi::new_session().map_err(|e| err("open", e))?;
         if session.is_null() {
             return Err(KernelError::new(KernelErrorCode::BackendUnavailable, "open", "OCCT session not created"));
         }
