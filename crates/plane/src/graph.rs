@@ -7,19 +7,30 @@
 //! refused. An edge is an exact segment or arc ending on its vertices' points bit for bit; where curves overlap,
 //! one edge names every source. A circle, or any curve whose cuts all merged, is split at its middle so no edge
 //! ends where it starts.
+//!
+//! Faces are traced from the half-edges in order around each vertex ([`faces`]).
+
+mod faces;
 
 use crate::curve::{Arc, Curve, Seg};
 use crate::hit::{Hit, hits};
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::Point2;
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 /// Why curves have no graph.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Refusal {
     /// `at` lies within the tolerance of two vertices `near`: joining either would chain them.
     Crowded { at: Point2, near: [Point2; 2] },
+    /// Two edges leave the vertex `at` on nearly one tangent, but their curves meet there by no touch, so their order
+    /// around it is not decided.
+    MissedTouch { at: Point2 },
+    /// Two edges leave `at` on one tangent with one curvature: a carrier no overlap merged.
+    SameCarrier { at: Point2 },
+    /// The faces do not close at `at`: a connected piece with `V − E + F ≠ 2`, or a face of no positive area.
+    Faces { at: Point2 },
 }
 
 /// A piece of one or more input curves between two vertices.
@@ -33,11 +44,25 @@ pub struct Edge {
     pub sources: Vec<usize>,
 }
 
+/// A bounded face: the region left of its boundary, less its holes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Face {
+    /// Half-edges counter-clockwise around it.
+    pub boundary: Vec<usize>,
+    /// The outer boundaries of the pieces inside it, each clockwise.
+    pub holes: Vec<Vec<usize>>,
+    /// mm², net of the holes.
+    pub area: f64,
+}
+
 /// Curves cut into a planar graph. Half-edge `h` runs along edge `h / 2`, forward when `h` is even.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Graph {
     pub vertices: Vec<Point2>,
     pub edges: Vec<Edge>,
+    pub faces: Vec<Face>,
+    /// The outer boundaries of the pieces lying in no face, each clockwise.
+    pub outside: Vec<Vec<usize>>,
 }
 
 impl Graph {
@@ -68,16 +93,22 @@ pub fn arrange(curves: &[Curve], tol: Tol) -> Result<Graph, Refusal> {
             cuts[i].extend([(0.0, points.add(a)?), (1.0, points.add(b)?)]);
         }
     }
+    // Pairs of curves meeting tangentially at a vertex: there the order around it is decided by curvature.
+    let mut touches = BTreeSet::new();
     for (i, j) in pairs(&canon, tol) {
         for hit in hits(&canon[i], &canon[j], tol) {
-            let (ats, t1s, t2s) = match hit {
-                Hit::Cross { at, t1, t2 } | Hit::Touch { at, t1, t2 } => (vec![at], vec![t1], vec![t2]),
-                Hit::Overlap { at, t1, t2 } => (at.to_vec(), t1.to_vec(), t2.to_vec()),
+            let (ats, t1s, t2s, touch) = match hit {
+                Hit::Cross { at, t1, t2 } => (vec![at], vec![t1], vec![t2], false),
+                Hit::Touch { at, t1, t2 } => (vec![at], vec![t1], vec![t2], true),
+                Hit::Overlap { at, t1, t2 } => (at.to_vec(), t1.to_vec(), t2.to_vec(), true),
             };
             for k in 0..ats.len() {
                 let v = points.add(ats[k])?;
                 cuts[i].push((t1s[k], v));
                 cuts[j].push((t2s[k], v));
+                if touch {
+                    touches.insert((i, j, v));
+                }
             }
         }
     }
@@ -113,13 +144,16 @@ pub fn arrange(curves: &[Curve], tol: Tol) -> Result<Graph, Refusal> {
             *v = used[*v];
         }
     }
+    let touches: faces::Touches =
+        touches.into_iter().filter(|t| used[t.2] != usize::MAX).map(|(i, j, v)| (i, j, used[v])).collect();
+    let (faces, outside) = faces::trace(&vertices, &edges, &touches, tol)?;
     for e in &mut edges {
         for s in &mut e.sources {
             *s = input[*s];
         }
         e.sources.sort_unstable();
     }
-    Ok(Graph { vertices, edges })
+    Ok(Graph { vertices, edges, faces, outside })
 }
 
 /// The curves turned forward and sorted, with each one's index in the input.

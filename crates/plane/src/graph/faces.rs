@@ -1,0 +1,259 @@
+//! Faces from the half-edges in order around each vertex.
+//!
+//! Around a vertex the half-edges leaving it go counter-clockwise by tangent, then by signed curvature (left turns
+//! positive, a line 0): near the vertex a curve of curvature `k` lies at angle `θ + k·s/2`, so ascending `(θ, k)` is
+//! counter-clockwise. Tangents are compared by the sign of their cross product, except where the two curves meet by
+//! a recorded touch or overlap: there they are tangent by construction and only curvature tells them apart. A cross
+//! too small to sign with no touch recorded is refused, as is a tie in curvature, which only one carrier makes.
+//!
+//! Following each half-edge by the one just clockwise of its twin at its head walks around the face on its left. A
+//! cycle of positive area bounds a face; each connected piece has one cycle of least area, its outer boundary, which
+//! is a hole of the smallest face of another piece holding one of its vertices, or else lies outside.
+
+use super::{Edge, Face, Refusal, origin};
+use crate::curve::Curve;
+use ludwig_math::area::{Span, loop_area, loop_winding};
+use ludwig_math::tol::{MAX_TOL, Tol};
+use ludwig_math::vec::{Point2, Vec2};
+use std::cmp::Ordering;
+use std::collections::BTreeSet;
+
+/// Canonical curve pairs `(i, j)`, `i < j`, tangent at a vertex.
+pub(super) type Touches = BTreeSet<(usize, usize, usize)>;
+
+/// The bounded faces with their holes, and the outer boundaries that lie in no face.
+pub(super) fn trace(
+    vertices: &[Point2],
+    edges: &[Edge],
+    touches: &Touches,
+    tol: Tol,
+) -> Result<(Vec<Face>, Vec<Vec<usize>>), Refusal> {
+    let halves = 2 * edges.len();
+    let mut around: Vec<Vec<usize>> = vec![Vec::new(); vertices.len()];
+    for h in 0..halves {
+        around[origin(edges, h)].push(h);
+    }
+    for (v, leaving) in around.iter_mut().enumerate() {
+        *leaving = turn_order(v, vertices[v], leaving, edges, touches, tol)?;
+    }
+    let mut position = vec![0; halves];
+    for leaving in &around {
+        for (k, &h) in leaving.iter().enumerate() {
+            position[h] = k;
+        }
+    }
+    let next = |h: usize| {
+        let twin = h ^ 1;
+        let leaving = &around[origin(edges, twin)];
+        leaving[(position[twin] + leaving.len() - 1) % leaving.len()]
+    };
+    let mut seen = vec![false; halves];
+    let mut cycles = Vec::new();
+    for start in 0..halves {
+        let mut cycle = Vec::new();
+        let mut h = start;
+        while !seen[h] {
+            seen[h] = true;
+            cycle.push(h);
+            h = next(h);
+        }
+        if !cycle.is_empty() {
+            cycles.push(cycle);
+        }
+    }
+    // A loop's arc ends lie on its circle within the distance their vertices may have moved.
+    let loose = Tol::new((4.0 * tol.mm()).min(MAX_TOL)).expect("a tolerance widened within the maximum");
+    let first = |c: &[usize]| vertices[origin(edges, c[0])];
+    let areas = cycles
+        .iter()
+        .map(|c| {
+            let (points, spans) = outline(vertices, edges, c);
+            loop_area(&points, &spans, loose).map_err(|_| Refusal::Faces { at: first(c) })
+        })
+        .collect::<Result<Vec<f64>, Refusal>>()?;
+    let piece = pieces(vertices.len(), edges);
+    let home: Vec<usize> = cycles.iter().map(|c| piece[origin(edges, c[0])]).collect();
+    let count = piece.iter().max().map_or(0, |&p| p + 1);
+    // Per piece: vertices, edges, cycles, and the cycle of least area, its outer boundary.
+    let mut tally = vec![(0usize, 0usize, 0usize, usize::MAX); count];
+    for &p in &piece {
+        tally[p].0 += 1;
+    }
+    for e in edges {
+        tally[piece[e.from]].1 += 1;
+    }
+    for (k, &p) in home.iter().enumerate() {
+        let t = &mut tally[p];
+        t.2 += 1;
+        if t.3 == usize::MAX || areas[k] < areas[t.3] {
+            t.3 = k;
+        }
+    }
+    if let Some(p) = tally.iter().position(|&(v, e, f, _)| v + f != e + 2) {
+        return Err(Refusal::Faces { at: vertices[piece.iter().position(|&q| q == p).expect("a piece has vertices")] });
+    }
+    let outer: Vec<usize> = tally.iter().map(|t| t.3).collect();
+    let mut is_outer = vec![false; cycles.len()];
+    for &o in &outer {
+        is_outer[o] = true;
+    }
+    if let Some(k) = (0..cycles.len()).find(|&k| !is_outer[k] && areas[k] <= 0.0) {
+        return Err(Refusal::Faces { at: first(&cycles[k]) });
+    }
+    let mut faces: Vec<Face> = Vec::new();
+    let mut face_of = vec![usize::MAX; cycles.len()];
+    for (k, c) in cycles.iter().enumerate().filter(|(k, _)| !is_outer[*k]) {
+        face_of[k] = faces.len();
+        faces.push(Face { boundary: c.clone(), holes: Vec::new(), area: areas[k] });
+    }
+    let mut outside = Vec::new();
+    for (p, &o) in outer.iter().enumerate() {
+        let probe = vertices[origin(edges, cycles[o][0])];
+        let mut best: Option<usize> = None;
+        for (k, c) in cycles.iter().enumerate() {
+            if is_outer[k] || home[k] == p || best.is_some_and(|b| areas[b] <= areas[k]) {
+                continue;
+            }
+            let (points, spans) = outline(vertices, edges, c);
+            if loop_winding(&points, &spans, probe) != 0 {
+                best = Some(k);
+            }
+        }
+        match best {
+            Some(k) => {
+                let face = &mut faces[face_of[k]];
+                face.holes.push(cycles[o].clone());
+                face.area += areas[o];
+            }
+            None => outside.push(cycles[o].clone()),
+        }
+    }
+    Ok((faces, outside))
+}
+
+/// The cycle's vertices and spans for K0's loop functions.
+fn outline(vertices: &[Point2], edges: &[Edge], cycle: &[usize]) -> (Vec<Point2>, Vec<Span>) {
+    let points = cycle.iter().map(|&h| vertices[origin(edges, h)]).collect();
+    let spans = cycle
+        .iter()
+        .map(|&h| match edges[h / 2].curve {
+            Curve::Arc(a) => Span::Arc { center: a.center(), ccw: a.ccw() == (h.is_multiple_of(2)) },
+            _ => Span::Line,
+        })
+        .collect();
+    (points, spans)
+}
+
+/// Each vertex's connected piece, numbered by first vertex.
+fn pieces(count: usize, edges: &[Edge]) -> Vec<usize> {
+    let mut parent: Vec<usize> = (0..count).collect();
+    fn root(parent: &mut [usize], mut v: usize) -> usize {
+        while parent[v] != v {
+            parent[v] = parent[parent[v]];
+            v = parent[v];
+        }
+        v
+    }
+    for e in edges {
+        let (a, b) = (root(&mut parent, e.from), root(&mut parent, e.to));
+        parent[a.max(b)] = a.min(b);
+    }
+    let mut number = vec![usize::MAX; count];
+    let mut next = 0;
+    (0..count)
+        .map(|v| {
+            let r = root(&mut parent, v);
+            if number[r] == usize::MAX {
+                number[r] = next;
+                next += 1;
+            }
+            number[r]
+        })
+        .collect()
+}
+
+/// A half-edge as it leaves its vertex.
+struct Leaving {
+    h: usize,
+    dir: Vec2,
+    /// Signed curvature: left turns positive.
+    bend: f64,
+    length: f64,
+}
+
+fn leaving(edges: &[Edge], h: usize) -> Leaving {
+    let curve = edges[h / 2].curve;
+    let forward = h.is_multiple_of(2);
+    let (dir, bend) = match curve {
+        Curve::Arc(a) => {
+            let k = if a.ccw() { 1.0 / a.radius() } else { -1.0 / a.radius() };
+            if forward { (a.tangent(0.0).vec(), k) } else { (-a.tangent(1.0).vec(), -k) }
+        }
+        c => {
+            let d = c.tangent(0.0).vec();
+            (if forward { d } else { -d }, 0.0)
+        }
+    };
+    Leaving { h, dir, bend, length: curve.length() }
+}
+
+/// The half-edges leaving vertex `v` at `at`, counter-clockwise from +x.
+fn turn_order(
+    v: usize,
+    at: Point2,
+    hs: &[usize],
+    edges: &[Edge],
+    touches: &Touches,
+    tol: Tol,
+) -> Result<Vec<usize>, Refusal> {
+    let out: Vec<Leaving> = hs.iter().map(|&h| leaving(edges, h)).collect();
+    // Tangent groups: half-edges heading one way because their curves touch here.
+    let mut group: Vec<usize> = (0..out.len()).collect();
+    for a in 0..out.len() {
+        for b in a + 1..out.len() {
+            let (p, q) = (&out[a], &out[b]);
+            if p.dir.dot(q.dir) <= 0.0 {
+                continue;
+            }
+            let shorter = p.length.min(q.length);
+            if touched(edges, p.h, q.h, v, touches) {
+                let (ga, gb) = (group[a], group[b]);
+                group.iter_mut().filter(|g| **g == gb).for_each(|g| *g = ga);
+            } else if p.dir.cross(q.dir).abs() * shorter <= tol.mm() {
+                return Err(Refusal::MissedTouch { at });
+            }
+        }
+    }
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    for k in 0..out.len() {
+        match groups.iter_mut().find(|g| group[g[0]] == group[k]) {
+            Some(g) => g.push(k),
+            None => groups.push(vec![k]),
+        }
+    }
+    for g in &mut groups {
+        g.sort_by(|&a, &b| out[a].bend.total_cmp(&out[b].bend));
+        for w in g.windows(2) {
+            let (p, q) = (&out[w[0]], &out[w[1]]);
+            // Bends this close part by less than the tolerance along the shorter edge: one carrier.
+            let shorter = p.length.min(q.length);
+            if (q.bend - p.bend) * shorter * shorter <= 2.0 * tol.mm() {
+                return Err(Refusal::SameCarrier { at });
+            }
+        }
+    }
+    groups.sort_by(|a, b| counter_clockwise(out[a[0]].dir, out[b[0]].dir));
+    Ok(groups.into_iter().flatten().map(|k| out[k].h).collect())
+}
+
+/// Whether two half-edges' curves meet tangentially at vertex `v`.
+fn touched(edges: &[Edge], a: usize, b: usize, v: usize, touches: &Touches) -> bool {
+    let (sa, sb) = (&edges[a / 2].sources, &edges[b / 2].sources);
+    sa.iter().any(|&i| sb.iter().any(|&j| i != j && touches.contains(&(i.min(j), i.max(j), v))))
+}
+
+/// Directions by angle counter-clockwise from +x: the upper half first, then by the sign of their cross product.
+fn counter_clockwise(a: Vec2, b: Vec2) -> Ordering {
+    let lower = |d: Vec2| d.y < 0.0 || (d.y == 0.0 && d.x < 0.0);
+    lower(a).cmp(&lower(b)).then_with(|| 0.0.partial_cmp(&a.cross(b)).unwrap_or(Ordering::Equal))
+}

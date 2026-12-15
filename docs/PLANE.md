@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** M8.2b, the order around each vertex, then 8.2c, the faces. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** M11, its steps set from the M8 review. The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -398,7 +398,7 @@ distance from the first side.
   and leave a single disk face. Overlapping circular arcs must contribute one shared edge. The medians
   of the triangle must meet at one vertex and make six equal faces. The arched frame must make a face
   with one hole and a separate bounded face for the opening.
-- [ ] **8.2 Build the headless graph** in `plane::graph`, exact arc edges throughout.
+- [x] **8.2 Build the headless graph** in `plane::graph`, exact arc edges throughout.
   - [x] 8.2a Canonical input and splits. Order the curves by kind, then by their coordinates' bits (−0.0 folded
     to 0.0), and each curve's direction (a segment from its smaller end, an arc counter-clockwise), so nothing
     after depends on the input's order. Split every curve at its `hit` crossings, touches and overlap ends; an
@@ -406,18 +406,22 @@ distance from the first side.
     cuts all merge into one vertex (a whole circle, or a circle touched once) is cut at its middle as well. Built
     with the clustering of 8.2b: `arrange`, `Graph` (vertices, edges), `Edge` (exact piece, ends, sources), a
     cell grid one tolerance wide for the points.
-  - [ ] 8.2b Vertices and their order. A point joins the first cluster whose representative lies within `tol`,
+  - [x] 8.2b Vertices and their order. A point joins the first cluster whose representative lies within `tol`,
     never by chaining; a point within `tol` of two representatives is a refusal naming both. A stored end wins
     over a computed hit as representative. Around a vertex, outgoing half-edges sort by tangent, then by signed
     curvature (left positive, a line 0). Two curves met by a `touch` are tangent by construction and compare by
     curvature; any other pair compares by the sign of the tangents' cross product, and a near-zero cross with no
-    recorded touch is a refusal. Equal tangent and curvature is the same carrier, so an error.
-  - [ ] 8.2c Faces and holes. `next(e)` is the half-edge just clockwise of `twin(e)` at `e`'s head. A cycle of
-    positive area is a bounded face; a negative one is a component's outer boundary, a hole in the smallest
-    face holding its leftmost vertex. Check `V − E + F = 1 + C` per graph.
+    recorded touch is a refusal. Equal tangent and curvature is the same carrier, so an error. "Near zero" is
+    measured where it matters: the cross times the shorter edge's length, and the curvature gap times half its
+    square, each against `tol`.
+  - [x] 8.2c Faces and holes. `next(e)` is the half-edge just clockwise of `twin(e)` at `e`'s head. A cycle of
+    positive area is a bounded face; each component's cycle of least area is its outer boundary, a hole in the
+    smallest face of another component that winds round any of its vertices (`math::area::loop_winding`; an arc
+    can bulge past the leftmost vertex), else outside. Check `V − E + F = 2` per component, its outer cycle
+    counted.
   - Tests: the four fixture cases; every permutation and reversal of each case's inputs gives the same graph to
     the bit; the same bits on WASI.
-- [ ] **8.3 Compare the faces.** The closed forms and the Open CASCADE 7.9.3 planar face area capture
+- [x] **8.3 Compare the faces.** The closed forms and the Open CASCADE 7.9.3 planar face area capture
   agree to within `1e-6 mm²` on all four cases. The capture measures preassembled expected wires
   separately from Ludwig's graph. The fixture checks Ludwig's topology directly. If the face results
   still disagree after three commits to the experiment, stop and re-plan with the cases that fail.
@@ -472,6 +476,24 @@ M13, plot with M14.
 ## Reviews
 
 (One entry per finished milestone, newest first.)
+
+**M8, the arrangement (2026-12-15).** Built in three commits, inside the stop rule:
+- `math::area::loop_winding`, the winding number of a loop of lines and arcs, each arc cut at its top and bottom;
+- `plane::graph`: `arrange` gives a `Graph` of vertices, exact `Edge`s with their sources, `Face`s with holes and
+  net area, and the pieces outside; `Refusal` names the point (`Crowded`, `MissedTouch`, `SameCarrier`, `Faces`).
+  561 source lines (`graph.rs`, `graph/faces.rs`).
+- Tests: the four fixture cases against the closed forms and the oracle within `1e-6 mm²`; 48 shuffled and reversed
+  inputs per case equal to the bit; a golden of each case's graph, equal on WASI; circles alone, in a ring, cut by
+  a chord and a tangent; a hole in an arc's bulge; loose and dangling strokes; two refusals.
+
+Grew: the midpoint rule covers any curve whose cuts merged, not only a circle's halves; holes are found by winding,
+since the leftmost vertex is wrong for a bulging arc; the loop area is checked at four times the tolerance, as
+vertices may sit two tolerances off a carrier.
+Cut: nothing. Still open: holes are found by testing each outer boundary against every face, quadratic in the
+pieces; a box prefilter comes when a drawing needs it. `SameCarrier` and `Faces` are guards no test reaches,
+since `hit` merges what they would catch.
+Wasm cost: none; `graph` enters a module at M11.
+Next: M11 planned from this graph.
 
 **M3–M7, catch-up (2026-12-15).** These closed without their review; this entry covers them together.
 - Built: transforms with the call and its commit (M3, D5, D6); circle, arc, tangent continuation, the

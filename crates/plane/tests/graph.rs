@@ -1,13 +1,17 @@
-//! The arrangement (`docs/PLANE.md` M8): each case of `fixtures/plane/arrangement.json` against its counts; the same
-//! graph to the bit for any order and direction of the input; circles and the refusals.
+//! The arrangement (`docs/PLANE.md` M8): each case of `fixtures/plane/arrangement.json` against its counts and its
+//! face areas from the closed forms and the oracle; the same graph to the bit for any order and direction of the
+//! input; circles, nested pieces, dangling edges and the refusals.
 
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::Point2;
 use ludwig_plane::curve::{Arc, Circle, Curve, Seg};
 use ludwig_plane::graph::{Graph, Refusal, arrange};
 use serde_json::Value;
+use std::f64::consts::PI;
 
 const FIXTURE: &str = include_str!("../../../fixtures/plane/arrangement.json");
+/// Each case's graph as written on the native build; `LUDWIG_GOLDEN=write` rewrites it after a deliberate change.
+const GOLDEN: &str = include_str!("golden/arrangement.txt");
 const T: Tol = Tol::RESOLUTION;
 
 fn point(v: &Value) -> Point2 {
@@ -41,8 +45,14 @@ fn seg(a: (f64, f64), b: (f64, f64)) -> Curve {
     Seg::new(Point2::new(a.0, a.1), Point2::new(b.0, b.1), T).unwrap().into()
 }
 
+/// `V − E + F = 1 + C`, with `F` counting the unbounded face and `C` the connected pieces (one outer boundary each).
+fn euler(g: &Graph) {
+    let pieces = g.faces.iter().map(|f| f.holes.len()).sum::<usize>() + g.outside.len();
+    assert_eq!(g.vertices.len() + g.faces.len() + 1, g.edges.len() + 1 + pieces, "{g:?}");
+}
+
 #[test]
-fn fixture_cases_split_into_their_vertices_and_edges() {
+fn fixture_cases_have_their_counts_and_areas() {
     for (id, curves, case) in cases() {
         let g = arrange(&curves, T).unwrap_or_else(|e| panic!("{id}: {e:?}"));
         assert_eq!(g.vertices.len() as u64, case["vertices"].as_u64().unwrap(), "{id} vertices");
@@ -51,6 +61,28 @@ fn fixture_cases_split_into_their_vertices_and_edges() {
             let (a, b) = g.curve(2 * h).ends().unwrap();
             assert!(a == g.vertices[e.from] && b == g.vertices[e.to], "{id} edge {h} ends off its vertices");
             assert_eq!(g.origin(2 * h + 1), e.to);
+        }
+        euler(&g);
+        let mut got: Vec<(usize, f64)> = g.faces.iter().map(|f| (f.holes.len(), f.area)).collect();
+        let mut want: Vec<(usize, f64, f64)> = case["bounded_faces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| {
+                (
+                    f["holes"].as_u64().unwrap() as usize,
+                    f["area_mm2"].as_f64().unwrap(),
+                    f["oracle_mm2"].as_f64().unwrap(),
+                )
+            })
+            .collect();
+        got.sort_by(|a, b| a.1.total_cmp(&b.1));
+        want.sort_by(|a, b| a.1.total_cmp(&b.1));
+        assert_eq!(got.len(), want.len(), "{id} faces");
+        for ((holes, area), (want_holes, closed, oracle)) in got.into_iter().zip(want) {
+            assert_eq!(holes, want_holes, "{id} holes");
+            assert!((area - closed).abs() <= 1e-6, "{id}: {area} against the closed form {closed}");
+            assert!((area - oracle).abs() <= 1e-6, "{id}: {area} against the oracle {oracle}");
         }
     }
     // The overlapping arcs share one edge that names both.
@@ -66,6 +98,18 @@ fn named(g: &Graph, input: &[usize]) -> String {
         e.sources.sort_unstable();
     }
     format!("{g:?}")
+}
+
+#[test]
+fn every_build_gives_the_same_bits() {
+    let text: String =
+        cases().iter().map(|(id, curves, _)| format!("{id}: {:?}\n", arrange(curves, T).unwrap())).collect();
+    if std::env::var_os("LUDWIG_GOLDEN").is_some_and(|v| v == "write") {
+        std::fs::write(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/arrangement.txt"), &text)
+            .unwrap();
+        return;
+    }
+    assert!(text == GOLDEN, "the arrangement drifted:\n got {text}\nwant {GOLDEN}");
 }
 
 #[test]
@@ -92,15 +136,44 @@ fn any_order_and_direction_gives_the_same_bits() {
 }
 
 #[test]
-fn circles_split_in_halves() {
-    let lone: Curve = Circle::new(Point2::new(5.0, 5.0), 2.0, T).unwrap().into();
+fn circles_split_in_halves_and_nest() {
+    let c = Point2::new(5.0, 5.0);
+    let lone: Curve = Circle::new(c, 2.0, T).unwrap().into();
     let g = arrange(&[lone], T).unwrap();
-    assert_eq!((g.vertices.len(), g.edges.len()), (2, 2));
-    // A chord cuts the circle twice; a tangent line cuts it once, so the circle splits at its middle too.
+    assert_eq!((g.vertices.len(), g.edges.len(), g.faces.len()), (2, 2, 1));
+    assert!((g.faces[0].area - 4.0 * PI).abs() < 1e-12);
+    // A ring: the inner circle is a hole of the outer disc and a face of its own.
+    let inner: Curve = Circle::new(c, 1.0, T).unwrap().into();
+    let g = arrange(&[inner, lone], T).unwrap();
+    euler(&g);
+    let ring = g.faces.iter().find(|f| f.holes.len() == 1).unwrap();
+    assert!((ring.area - 3.0 * PI).abs() < 1e-12, "{}", ring.area);
+    assert_eq!(g.outside.len(), 1);
+    // A chord through the disc: two faces that make it up; a tangent line only cuts the circle where it touches.
     let g = arrange(&[lone, seg((0.0, 5.0), (10.0, 5.0))], T).unwrap();
-    assert_eq!((g.vertices.len(), g.edges.len()), (4, 5));
+    assert_eq!((g.vertices.len(), g.edges.len(), g.faces.len()), (4, 5, 2));
+    assert!((g.faces.iter().map(|f| f.area).sum::<f64>() - 4.0 * PI).abs() < 1e-12);
     let g = arrange(&[lone, seg((0.0, 3.0), (10.0, 3.0))], T).unwrap();
-    assert_eq!((g.vertices.len(), g.edges.len()), (4, 4));
+    assert_eq!((g.vertices.len(), g.edges.len(), g.faces.len()), (4, 4, 1));
+    euler(&g);
+}
+
+#[test]
+fn loose_and_dangling_edges_bound_nothing() {
+    let square = [seg((0.0, 0.0), (10.0, 0.0)), seg((10.0, 0.0), (10.0, 10.0)), seg((10.0, 10.0), (0.0, 10.0))];
+    let mut curves = square.to_vec();
+    curves.push(seg((0.0, 10.0), (0.0, 0.0)));
+    // A stroke loose inside, and one from the edge inwards.
+    curves.push(seg((2.0, 2.0), (4.0, 3.0)));
+    curves.push(seg((10.0, 5.0), (7.0, 5.0)));
+    let g = arrange(&curves, T).unwrap();
+    euler(&g);
+    assert_eq!(g.faces.len(), 1);
+    assert_eq!(g.faces[0].holes.len(), 1);
+    assert!((g.faces[0].area - 100.0).abs() < 1e-12);
+    // The open square bounds nothing: one piece, outside.
+    let g = arrange(&square, T).unwrap();
+    assert_eq!((g.faces.len(), g.outside.len()), (0, 1));
 }
 
 #[test]
@@ -115,4 +188,32 @@ fn ambiguous_points_are_refused() {
         arrange(&[a, b, arc], T),
         Err(Refusal::Crowded { at: end, near: [Point2::new(0.0, 0.0), Point2::new(1.5e-6, 0.0)] })
     );
+    // A short segment leaving an arc's start a hair off its tangent, which the hits call a crossing.
+    let (r, alpha) = (1000.0, 1e-4_f64);
+    let center = Point2::new(-r * alpha.sin(), r * alpha.cos());
+    let o = Point2::new(0.0, 0.0);
+    let arc: Curve = Arc::new(center, o, Point2::new(center.x + r * alpha.cos(), center.y + r * alpha.sin()), true, T)
+        .unwrap()
+        .into();
+    assert_eq!(arrange(&[arc, seg((0.0, 0.0), (0.005, 0.0))], T), Err(Refusal::MissedTouch { at: o }));
+}
+
+#[test]
+fn a_hole_may_sit_in_an_arcs_bulge() {
+    // A half disc bulging left past its vertices, with a square inside the bulge.
+    let (top, bottom) = (Point2::new(0.0, 10.0), Point2::new(0.0, -10.0));
+    let bulge: Curve = Arc::new(Point2::new(0.0, 0.0), top, bottom, true, T).unwrap().into();
+    let square = [
+        seg((-8.0, -0.5), (-7.0, -0.5)),
+        seg((-7.0, -0.5), (-7.0, 0.5)),
+        seg((-7.0, 0.5), (-8.0, 0.5)),
+        seg((-8.0, 0.5), (-8.0, -0.5)),
+    ];
+    let mut curves = vec![seg((0.0, -10.0), (0.0, 10.0)), bulge];
+    curves.extend(square);
+    let g = arrange(&curves, T).unwrap();
+    euler(&g);
+    let d = g.faces.iter().find(|f| f.holes.len() == 1).unwrap();
+    assert!((d.area - (50.0 * PI - 1.0)).abs() < 1e-12, "{}", d.area);
+    assert!(g.outside.len() == 1 && g.faces.len() == 2);
 }
