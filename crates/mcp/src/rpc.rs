@@ -6,8 +6,12 @@ pub const PARSE_ERROR: i64 = -32700;
 pub const INVALID_REQUEST: i64 = -32600;
 pub const METHOD_NOT_FOUND: i64 = -32601;
 pub const INVALID_PARAMS: i64 = -32602;
-/// A request before `initialize` (a server-defined code).
+/// A request before `initialize` (a server-defined code of the versions that open with it).
 pub const NOT_INITIALIZED: i64 = -32002;
+/// A stateless request the client cannot be served without a capability it did not declare.
+pub const MISSING_CAPABILITY: i64 = -32021;
+/// A stateless request in a version not served; its data lists those that are.
+pub const UNSUPPORTED_VERSION: i64 = -32022;
 
 /// One message from the client.
 #[derive(Debug, PartialEq)]
@@ -29,21 +33,29 @@ pub enum Message {
     },
 }
 
-/// An error for the client: the id it concerns (null when unknown), a code and a message.
+/// An error for the client: the id it concerns (null when unknown), a code, a message and any data.
 #[derive(Debug, PartialEq)]
 pub struct Fault {
     pub id: Value,
     pub code: i64,
     pub message: String,
+    pub data: Option<Value>,
 }
 
 impl Fault {
     pub fn new(id: &Value, code: i64, message: impl Into<String>) -> Self {
-        Self { id: id.clone(), code, message: message.into() }
+        Self { id: id.clone(), code, message: message.into(), data: None }
+    }
+
+    pub fn with(self, data: Value) -> Self {
+        Self { data: Some(data), ..self }
     }
 
     pub fn line(&self) -> String {
-        let error = json!({"code": self.code, "message": self.message});
+        let mut error = json!({"code": self.code, "message": self.message});
+        if let Some(data) = &self.data {
+            error["data"] = data.clone();
+        }
         json!({"jsonrpc": "2.0", "id": self.id, "error": error}).to_string()
     }
 }

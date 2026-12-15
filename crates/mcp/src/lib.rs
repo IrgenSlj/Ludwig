@@ -3,31 +3,40 @@
 //! returned, if any; [`serve`] does that over any reader and writer, its standard input and output on stdio. The
 //! tools are `ludwig_agent::tools`: this crate frames them for the protocol and never describes one again.
 //!
-//! It answers `initialize` in the client's version when it knows it ([`VERSIONS`]) and in the latest otherwise,
-//! then `ping`, `tools/list` and `tools/call`. Notifications are never answered. A refusal is a tool result with
-//! `isError`, for the model to read; a malformed message, an unknown method or an unknown tool is a JSON-RPC error.
+//! Both kinds of version are served, on one connection if the client likes ([`VERSIONS`]). The stateless one needs
+//! no handshake: a request that names it in `_meta` is answered at once (`server/discover`, `tools/list`,
+//! `tools/call`). The others open with `initialize`, answered in the client's version when it is one of theirs and
+//! in the latest of them otherwise, then `ping`, `tools/list` and `tools/call`. Notifications are never answered. A
+//! refusal is a tool result with `isError`, for the model to read; a malformed message, an unknown method or an
+//! unknown tool is a JSON-RPC error.
 //!
-//! With [`Approval::Ask`] a `commit` is answered later: the line returned asks the person (`elicitation/create`),
-//! and the client's response to it is the line that answers the call.
+//! With [`Approval::Ask`] a `commit` asks the person first. After `initialize` it is answered later: the line
+//! returned asks them (`elicitation/create`), and the client's response to it is the line that answers the call.
+//! Stateless, the call is answered with the question, and the client calls again with the person's answer.
 
 #![forbid(unsafe_code)]
 
 mod ask;
 mod rpc;
+mod stateless;
 mod stdio;
 
 pub use stdio::serve;
 
-pub use rpc::{INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND, NOT_INITIALIZED, PARSE_ERROR};
+pub use rpc::{
+    INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND, MISSING_CAPABILITY, NOT_INITIALIZED, PARSE_ERROR,
+    UNSUPPORTED_VERSION,
+};
 
 use ask::Asking;
 use ludwig_agent::port::{Document, Refusal};
-use ludwig_agent::tools::{CallError, Table, Tool};
+use ludwig_agent::tools::{CallError, Pending, Table, Tool};
 use rpc::{Fault, Message};
 use serde_json::{Map, Value, json};
+use stateless::Client;
 
-/// The protocol versions answered, latest first.
-pub const VERSIONS: [&str; 3] = ["2025-11-25", "2025-06-18", "2025-03-26"];
+/// The protocol versions served, latest first: the stateless one, then those that open with `initialize`.
+pub const VERSIONS: [&str; 4] = ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"];
 
 /// The longest line read, in bytes. A host stops reading a line there.
 pub const MAX_LINE: usize = 4 << 20;
@@ -52,6 +61,8 @@ pub struct Server {
     /// The client shows the person a form (`elicitation`, form mode).
     forms: bool,
     asking: Option<Asking>,
+    /// The question last given to a stateless client.
+    issued: Option<Issued>,
     asked: u64,
 }
 
@@ -60,6 +71,19 @@ enum Reply {
     Answer(Value),
     /// A line of ours that comes first: the call is answered when the person has.
     Ask(String),
+}
+
+/// What a tool call came to.
+enum Called {
+    Answer(Value),
+    /// A commit that waits on the person's yes.
+    Approve(Pending),
+}
+
+/// A stateless question: the state its answer comes back with, and the proposal it is about.
+struct Issued {
+    state: String,
+    proposal: String,
 }
 
 impl Server {
@@ -71,10 +95,10 @@ impl Server {
             Approval::Ask => table.asking(),
             Approval::Never => table.read_only(),
         };
-        Self { table, approval, version: None, forms: false, asking: None, asked: 0 }
+        Self { table, approval, version: None, forms: false, asking: None, issued: None, asked: 0 }
     }
 
-    /// The version agreed at `initialize`.
+    /// The version agreed at `initialize`, if the client sent it.
     pub fn version(&self) -> Option<&'static str> {
         self.version
     }
@@ -128,15 +152,18 @@ impl Server {
         method: &str,
         params: &Map<String, Value>,
     ) -> Result<Reply, Fault> {
+        if method != "initialize"
+            && let Some(client) = stateless::client(id, params)?
+        {
+            return self.stateless(doc, id, method, params, &client).map(Reply::Answer);
+        }
         let answer = match (method, self.version) {
             ("ping", _) => Ok(json!({})),
             ("initialize", None) => self.initialize(id, params),
             ("initialize", Some(_)) => Err(Fault::new(id, INVALID_REQUEST, "already initialized")),
             (_, None) => Err(Fault::new(id, NOT_INITIALIZED, "initialize first")),
-            ("tools/list", Some(version)) => {
-                Ok(json!({"tools": self.table.tools().iter().map(|t| listed(t, version)).collect::<Vec<_>>()}))
-            }
-            ("tools/call", Some(version)) => return self.call(doc, id, params, version),
+            ("tools/list", Some(version)) => Ok(self.list(version)),
+            ("tools/call", Some(version)) => return self.ask_now(doc, id, params, version),
             _ => Err(Fault::new(id, METHOD_NOT_FOUND, format!("method not found: {method}"))),
         };
         answer.map(Reply::Answer)
@@ -147,7 +174,7 @@ impl Server {
             .get("protocolVersion")
             .and_then(Value::as_str)
             .ok_or_else(|| Fault::new(id, INVALID_PARAMS, "`protocolVersion` must be a string"))?;
-        let version = VERSIONS.into_iter().find(|v| *v == asked).unwrap_or(VERSIONS[0]);
+        let version = VERSIONS[1..].iter().copied().find(|v| *v == asked).unwrap_or(VERSIONS[1]);
         self.version = Some(version);
         self.forms = ask::forms(version, params.get("capabilities"));
         let mut server = json!({"name": "ludwig", "version": env!("CARGO_PKG_VERSION")});
@@ -162,13 +189,90 @@ impl Server {
         }))
     }
 
-    fn call(
+    /// A request of the stateless version, answered whether or not the client sent `initialize`.
+    fn stateless(
+        &mut self,
+        doc: &mut dyn Document,
+        id: &Value,
+        method: &str,
+        params: &Map<String, Value>,
+        client: &Client,
+    ) -> Result<Value, Fault> {
+        match method {
+            "server/discover" => Ok(stateless::discover(self.approval)),
+            "tools/list" => Ok(stateless::kept(self.list(stateless::VERSION))),
+            "tools/call" => match self.call(doc, id, params, stateless::VERSION)? {
+                Called::Answer(answer) => Ok(stateless::complete(answer)),
+                Called::Approve(pending) => self.ask_back(doc, id, params, client, pending),
+            },
+            _ => Err(Fault::new(id, METHOD_NOT_FOUND, format!("method not found: {method}"))),
+        }
+    }
+
+    /// A commit after `initialize`: the person is asked while the call waits.
+    fn ask_now(
         &mut self,
         doc: &mut dyn Document,
         id: &Value,
         params: &Map<String, Value>,
         version: &'static str,
     ) -> Result<Reply, Fault> {
+        Ok(match self.call(doc, id, params, version)? {
+            Called::Answer(answer) => Reply::Answer(answer),
+            Called::Approve(_) if !self.forms => Reply::Answer(refused(&ask::refuse(
+                "cannot_ask",
+                "this client shows the person no forms (elicitation), so Ludwig cannot ask for their yes; \
+                 run Ludwig with --approve checked to let the client's own prompt approve commits",
+            ))),
+            Called::Approve(pending) => {
+                self.asked += 1;
+                let ask = json!(format!("ludwig-ask-{}", self.asked));
+                let line = ask::request(&ask, &pending, version);
+                self.asking = Some(Asking { call: id.clone(), ask, proposal: pending.id });
+                Reply::Ask(line)
+            }
+        })
+    }
+
+    /// A stateless commit: the person's answer to the last question given about this proposal commits or refuses
+    /// it once; with no such answer the call is answered with a new question.
+    fn ask_back(
+        &mut self,
+        doc: &mut dyn Document,
+        id: &Value,
+        params: &Map<String, Value>,
+        client: &Client,
+        pending: Pending,
+    ) -> Result<Value, Fault> {
+        if !client.forms {
+            let message = "commit asks the person in a form (elicitation, form mode), which this client did not \
+                           declare; or run Ludwig with --approve checked";
+            let data = json!({"requiredCapabilities": {"elicitation": {"form": {}}}});
+            return Err(Fault::new(id, MISSING_CAPABILITY, message).with(data));
+        }
+        if let Some((state, response)) = stateless::answer(params)
+            && self.issued.take_if(|i| i.state == state && i.proposal == pending.id).is_some()
+        {
+            let answer = ask::answer(Ok(response.clone())).and_then(|()| self.table.approved(doc, &pending.id));
+            return Ok(stateless::complete(match answer {
+                Ok(answer) => answered(answer, stateless::VERSION),
+                Err(refusal) => refused(&refusal),
+            }));
+        }
+        self.asked += 1;
+        let state = format!("ludwig-ask-{}", self.asked);
+        let question = stateless::ask(&pending, &state);
+        self.issued = Some(Issued { state, proposal: pending.id });
+        Ok(question)
+    }
+
+    fn call(
+        &mut self,
+        doc: &mut dyn Document,
+        id: &Value,
+        params: &Map<String, Value>,
+        version: &'static str,
+    ) -> Result<Called, Fault> {
         let name = params
             .get("name")
             .and_then(Value::as_str)
@@ -180,26 +284,18 @@ impl Server {
         };
         if self.asking.is_some() && matches!(name, "propose" | "commit") {
             let pending = "the person is still answering about the last proposal: wait for that call's answer";
-            return Ok(Reply::Answer(refused(&ask::refuse("approval_pending", pending))));
+            return Ok(Called::Answer(refused(&ask::refuse("approval_pending", pending))));
         }
-        let answer = match self.table.call(doc, name, args) {
-            Ok(answer) => answered(answer, version),
-            Err(CallError::Refused(refusal)) => refused(&refusal),
+        Ok(match self.table.call(doc, name, args) {
+            Ok(answer) => Called::Answer(answered(answer, version)),
+            Err(CallError::Refused(refusal)) => Called::Answer(refused(&refusal)),
             Err(CallError::UnknownTool) => return Err(Fault::new(id, INVALID_PARAMS, format!("Unknown tool: {name}"))),
-            Err(CallError::Approve(_)) if !self.forms => refused(&ask::refuse(
-                "cannot_ask",
-                "this client shows the person no forms (elicitation), so Ludwig cannot ask for their yes; \
-                 run Ludwig with --approve checked to let the client's own prompt approve commits",
-            )),
-            Err(CallError::Approve(pending)) => {
-                self.asked += 1;
-                let ask = json!(format!("ludwig-ask-{}", self.asked));
-                let line = ask::request(&ask, &pending, version);
-                self.asking = Some(Asking { call: id.clone(), ask, proposal: pending.id });
-                return Ok(Reply::Ask(line));
-            }
-        };
-        Ok(Reply::Answer(answer))
+            Err(CallError::Approve(pending)) => Called::Approve(pending),
+        })
+    }
+
+    fn list(&self, version: &str) -> Value {
+        json!({"tools": self.table.tools().iter().map(|t| listed(t, version)).collect::<Vec<_>>()})
     }
 }
 

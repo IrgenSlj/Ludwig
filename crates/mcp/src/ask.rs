@@ -1,8 +1,9 @@
 //! `--approve ask`: the person says yes to each commit through the client, which shows them a form
-//! (`elicitation/create`, form mode). The server asks while the client's `tools/call` waits, and answers that
-//! call when the person has answered.
+//! (`elicitation/create`, form mode). In the versions that open with `initialize` the server asks while the
+//! client's `tools/call` waits, and answers that call when the person has answered; in the stateless version the
+//! call is answered with the question, and the client calls again with the person's answer (`stateless`).
 
-use crate::{VERSIONS, rpc};
+use crate::rpc;
 use ludwig_agent::port::Refusal;
 use ludwig_agent::tools::Pending;
 use serde_json::{Value, json};
@@ -16,8 +17,8 @@ pub struct Asking {
     pub proposal: String,
 }
 
-/// Whether the client declared that it shows the person a form: 2025-06-18 has one kind of elicitation, and
-/// 2025-11-25 reads an empty declaration as forms only. 2025-03-26 has none.
+/// Whether the client declared that it shows the person a form: 2025-06-18 has one kind of elicitation, and later
+/// versions read an empty declaration as forms only. 2025-03-26 has none.
 pub fn forms(version: &str, capabilities: Option<&Value>) -> bool {
     let Some(elicitation) = capabilities.and_then(|c| c.get("elicitation")).and_then(Value::as_object) else {
         return false;
@@ -29,17 +30,22 @@ pub fn forms(version: &str, capabilities: Option<&Value>) -> bool {
     }
 }
 
-/// The question: the proposal's summary and one yes-or-no field.
-pub fn request(id: &Value, pending: &Pending, version: &str) -> String {
+/// The question: the proposal's summary and one yes-or-no field. 2025-06-18 names no mode.
+pub fn question(pending: &Pending, version: &str) -> Value {
     let commit = json!({"type": "boolean", "title": "Commit", "description": "Apply this proposal to the book"});
     let mut params = json!({
         "message": format!("Commit this drawing proposal? {}", pending.summary),
         "requestedSchema": {"type": "object", "properties": {"commit": commit}, "required": ["commit"]},
     });
-    if version == VERSIONS[0] {
+    if version != "2025-06-18" {
         params["mode"] = json!("form");
     }
-    rpc::request(id, "elicitation/create", params)
+    params
+}
+
+/// The question as a request of ours.
+pub fn request(id: &Value, pending: &Pending, version: &str) -> String {
+    rpc::request(id, "elicitation/create", question(pending, version))
 }
 
 /// Yes when the person accepted with `commit` ticked; otherwise the refusal the model reads.

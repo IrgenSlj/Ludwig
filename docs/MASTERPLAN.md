@@ -291,8 +291,9 @@ and the stopgap.**
   - User preferences.
 - **Model calls:** they go through a provider-neutral client, with the key in
   the user's settings.
-- **MCP:** exposes the same tools through rmcp (spec 2026-07-28; its stateless
-  handles map to revision ids).
+- **MCP:** exposes the same tools through our own sans-I/O server (`ludwig-mcp`),
+  stateless 2026-07-28 and the versions that open with `initialize`; a proposal
+  is named by its id and pinned to its revision.
 - **Reverses if:** on the suite of about 30 tasks, typed single calls match the
   batch on accuracy and tokens.
 

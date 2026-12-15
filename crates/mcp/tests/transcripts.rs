@@ -82,3 +82,13 @@ fn a_read_only_connection_serves_no_commit() {
 fn an_asking_connection_commits_on_the_persons_yes() {
     replay("ask.txt", Approval::Ask);
 }
+
+#[test]
+fn the_stateless_version_needs_no_handshake() {
+    replay("stateless.txt", Approval::Checked);
+}
+
+#[test]
+fn a_stateless_commit_asks_the_person_in_its_answer() {
+    replay("stateless-ask.txt", Approval::Ask);
+}

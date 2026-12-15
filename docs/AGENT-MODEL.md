@@ -81,9 +81,13 @@ then N3 (drafted for the owner). Manual commands and scripts use the same writer
   Schema for its input and its output, and one dispatcher. A refusal is a result the model reads, never a protocol
   error. Every host uses this table and none describes a tool again; a new drafting row reaches every host through
   `rows`. `commit` names only the proposal: the host keeps its scope and the port refuses it once stale.
-- **MCP** (N2): `ludwig draft mcp BOOK [--approve ask|checked|never]` serves the table over stdio JSON-RPC (MCP
-  2025-11-25; 2025-06-18 and 2025-03-26 clients are answered in their version). Stdout carries protocol lines
-  only, logs go to stderr. The client owns the model, the conversation and the budget. Approval:
+- **MCP** (N2): `ludwig draft mcp BOOK [--approve ask|checked|never]` serves the table over stdio JSON-RPC, in
+  both kinds of MCP version, on one connection if the client likes. The stateless one (2026-07-28) needs no
+  handshake: each request names its version and the client's capabilities in `_meta`, `server/discover` lists the
+  versions, results carry `resultType`, lists `ttlMs` and `cacheScope`, an unknown version is refused -32022 with
+  the versions served. The others open with `initialize` (2025-11-25, 2025-06-18, 2025-03-26, each answered in
+  its own version). Stdout carries protocol lines only, logs go to stderr. The client owns the model, the
+  conversation and the budget. Approval:
   - `checked`, the default: a proposal commits only when all its checks passed; the person's yes is the client's
     own prompt before each call, as for any MCP server;
   - `ask`: a checked proposal's `commit` is answered after the person: the server sends the client a form
@@ -91,7 +95,11 @@ then N3 (drafted for the owner). Manual commands and scripts use the same writer
     the made lengths, its checks) and one `commit` box, and commits on accept with the box ticked only. Decline
     or an unticked box answers `declined`, a closed form `not_answered`, a client error or a client that declared
     no forms `cannot_ask`. While the person answers, `propose` and `commit` are refused `approval_pending` and
-    reads go on; a cancelled call withdraws its form. The file is read again before the commit, as below;
+    reads go on; a cancelled call withdraws its form. Stateless, the `commit` is answered with the form
+    (`resultType: input_required`, one input `commit` and a `requestState`), and the client calls `commit` again
+    with the person's answer and that state. A state is spent once and names its proposal; any other state, or
+    none, gets a new form. A client that declared no forms is refused -32021 with the capability it lacks. The
+    file is read again before the commit, as below;
   - `never`: inspect and propose only.
 
   The host saves the book after each commit (a temporary file, then a rename). Before each proposal and commit

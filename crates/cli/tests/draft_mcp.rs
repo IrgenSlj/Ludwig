@@ -1,6 +1,6 @@
 //! `ludwig draft mcp BOOK` as a client meets it: a line drawn over stdio is saved and reopens, a book changed on
 //! disk is read again before anything commits, `--approve ask` saves on the person's yes only, and
-//! `--approve never` writes nothing.
+//! `--approve never` writes nothing. A stateless client draws with no `initialize`.
 
 use ludwig_sketchbook::model::Book;
 use serde_json::{Value, json};
@@ -24,6 +24,15 @@ impl Client {
 
     /// With the client's capabilities.
     fn open(book: &Path, extra: &[&str], capabilities: Value) -> Self {
+        let mut client = Self::spawn(book, extra);
+        let init = client.request("initialize", json!({"protocolVersion": "2025-11-25", "capabilities": capabilities}));
+        assert_eq!(init["result"]["protocolVersion"], "2025-11-25");
+        writeln!(client.input, r#"{{"jsonrpc":"2.0","method":"notifications/initialized"}}"#).unwrap();
+        client
+    }
+
+    /// With no `initialize`.
+    fn spawn(book: &Path, extra: &[&str]) -> Self {
         let mut child = Command::new(env!("CARGO_BIN_EXE_ludwig"))
             .args(["draft", "mcp"])
             .arg(book)
@@ -34,11 +43,7 @@ impl Client {
             .spawn()
             .unwrap();
         let (input, output) = (child.stdin.take().unwrap(), BufReader::new(child.stdout.take().unwrap()));
-        let mut client = Self { child, input, output, next: 0 };
-        let init = client.request("initialize", json!({"protocolVersion": "2025-11-25", "capabilities": capabilities}));
-        assert_eq!(init["result"]["protocolVersion"], "2025-11-25");
-        writeln!(client.input, r#"{{"jsonrpc":"2.0","method":"notifications/initialized"}}"#).unwrap();
-        client
+        Self { child, input, output, next: 0 }
     }
 
     fn send(&mut self, method: &str, params: Value) {
@@ -80,6 +85,19 @@ impl Client {
         let answer = self.read();
         assert_eq!(answer["id"], self.next);
         outcome(&answer)
+    }
+
+    /// A stateless call from a client that shows forms, with `more` params: its result.
+    fn stateless(&mut self, name: &str, arguments: Value, more: Value) -> Value {
+        let meta = json!({
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {"elicitation": {"form": {}}},
+        });
+        let mut params = json!({"name": name, "arguments": arguments, "_meta": meta});
+        for (key, value) in more.as_object().into_iter().flatten() {
+            params[key] = value.clone();
+        }
+        self.request("tools/call", params)["result"].clone()
     }
 
     fn propose_line(&mut self, revision: &Value) -> Result<Value, String> {
@@ -193,6 +211,28 @@ fn approve_ask_saves_on_the_persons_yes_only() {
     let yes = json!({"action": "accept", "content": {"commit": true}});
     assert_eq!(client.answer(&ask, yes), Err("file_changed".into()));
     assert_eq!(std::fs::read_to_string(&path).unwrap(), EMPTY);
+    client.close();
+}
+
+#[test]
+fn a_stateless_client_draws_with_no_handshake() {
+    let path = book("stateless", EMPTY);
+    let mut client = Client::spawn(&path, &["--approve", "ask"]);
+    let read = client.stateless("inspect", json!({"what": "items"}), json!({}));
+    let args = json!({"refs": [[10.0, 20.0], [40.0, 60.0]]});
+    let revision = &read["structuredContent"]["revision"];
+    let line = json!({"revision": revision, "sheet": "sheet-1", "row": "line", "args": args});
+    let proposed = client.stateless("propose", line, json!({}));
+    let commit = json!({"proposal": proposed["structuredContent"]["proposal"]});
+    let ask = client.stateless("commit", commit.clone(), json!({}));
+    assert_eq!(ask["resultType"], "input_required", "{ask}");
+    assert_eq!(lines_on(&path), 0);
+
+    let yes = json!({"action": "accept", "content": {"commit": true}});
+    let answer = json!({"inputResponses": {"commit": yes}, "requestState": ask["requestState"]});
+    let done = client.stateless("commit", commit, answer);
+    assert_eq!((&done["resultType"], &done["isError"]), (&json!("complete"), &json!(false)), "{done}");
+    assert_eq!(lines_on(&path), 1);
     client.close();
 }
 
