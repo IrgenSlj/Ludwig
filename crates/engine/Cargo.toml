@@ -1,10 +1,14 @@
 [package]
 name = "ludwig-engine"
+description = "The 3D document: persisted model, typed commands, and the single-writer session with undo, builds, save and sections."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+
+[package.metadata.agora]
+layer = 4
 
 [lints]
 workspace = true

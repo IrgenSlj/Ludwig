@@ -1,10 +1,15 @@
 [package]
 name = "ludwig-cli"
+description = "The ludwig binary: 2D books over the command line, HTTP and stdio MCP, qualification, the preview server and backend choice."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+
+[package.metadata.agora]
+layer = 6
+kind = "product"
 
 [lints]
 workspace = true

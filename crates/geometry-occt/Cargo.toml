@@ -1,5 +1,6 @@
 [package]
 name = "ludwig-geometry-occt"
+description = "The native 3D kernel adapter, the only crate with C++ and unsafe code; off by default."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -7,6 +8,9 @@ rust-version.workspace = true
 publish.workspace = true
 # OCCT 7.9 is LGPL-2.1 with the Open CASCADE exception, linked dynamically.
 # See README.md for the obligations.
+
+[package.metadata.agora]
+layer = 2
 
 [lints]
 workspace = true

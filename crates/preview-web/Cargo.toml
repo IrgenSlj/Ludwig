@@ -1,10 +1,14 @@
 [package]
 name = "ludwig-preview-web"
+description = "Ludwig's engine for the public test site as a wasm module; never shipped."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+
+[package.metadata.agora]
+layer = 6
 
 [lints]
 workspace = true

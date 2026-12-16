@@ -18,6 +18,17 @@ points here. An item is done when its exit holds, its gates are green, and its s
 that reaches a client also says what to try on the test site, checked on the published build. The
 review of 2026-12-15 that set this order is in `lab/research/plan-review-2026-12-15/`.
 
+Each step (method of 2026-12-16; the tool rhythm is in the owner's global instructions): the next step and its
+exit only; types and the test first; inner loop `cargo check`/`cargo test -p` on one crate, the full gates once at
+the end; review the diff, commit and push on green; a three-line receipt (step, exit, commit). A geometry step
+writes its exact invariants first: input order and reversal equal to the bit, Euler's count, closed-form areas.
+
+Crate labels for the studio map, done 2026-12-16 between 11.2 and 11.3: every `Cargo.toml` has a `description`
+and `[package.metadata.agora] layer` (0 primitives, 1 contracts, 2 modules and adapters, 3 engines, 4 session,
+5 control and surface, 6 hosts, 7 interface); no crate uses a higher layer. Three crates span two layers and may
+split later: `engine` (session 4, the build cache that runs the kernel 3), `sketchbook` (session 4, its
+recognizers, aids and tools 5) and `preview` (the JSON API 5, the loopback server 6).
+
 | # | Work | Exit | Plan |
 |---|---|---|---|
 | N1 | One order: this queue, fixed anchors, the agent plan trimmed, M3–M7 reviews caught up, the owner's answers recorded | One owner of order; no dead anchor | done 2026-12-15 |

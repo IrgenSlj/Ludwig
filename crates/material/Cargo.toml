@@ -1,10 +1,14 @@
 [package]
 name = "ludwig-material"
+description = "Drawing materials: section hatch patterns, their text format, the exact clip to regions and a metric catalogue."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+
+[package.metadata.agora]
+layer = 2
 
 [lints]
 workspace = true
