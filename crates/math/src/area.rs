@@ -14,7 +14,7 @@
 use crate::num::{Sum, atan2, sin};
 use crate::predicates::{Orientation, orient2d};
 use crate::tol::Tol;
-use crate::vec::{Point2, Vec2};
+use crate::vec::{Dir2, Point2, Vec2};
 use std::f64::consts::TAU;
 use std::ops::Add;
 
@@ -232,6 +232,70 @@ pub fn loop_winding(vertices: &[Point2], spans: &[Span], p: Point2) -> i32 {
         }
     }
     w
+}
+
+/// Where a loop of lines and arcs crosses the line `{p : p·n = c}` for `n = d.perp()`, as positions `p·d`, appended
+/// to `out` unsorted. Half-open as [`loop_winding`]: a piece counts where one end lies at or before `c` across the
+/// line and the other beyond, so a vertex on the line counts once and a tangent touch twice or not at all. A line's
+/// crossing is its lerp at `(c − p·n) / (q·n − p·n)`; an arc's is on its circle, between the turns across the line.
+/// A loop of the wrong shape crosses nothing.
+pub fn loop_crossings(vertices: &[Point2], spans: &[Span], d: Dir2, c: f64, out: &mut Vec<f64>) {
+    let n = vertices.len();
+    if n == 0 || spans.len() != n {
+        return;
+    }
+    let (dv, nv) = (d.vec(), d.perp().vec());
+    let frame = |p: Point2| Point2::new(p.to_vec().dot(dv), p.to_vec().dot(nv));
+    for (i, span) in spans.iter().enumerate() {
+        let (a, b) = (vertices[i], vertices[(i + 1) % n]);
+        match *span {
+            Span::Line => {
+                let (na, nb) = (a.to_vec().dot(nv), b.to_vec().dot(nv));
+                if (na <= c) != (nb <= c) {
+                    out.push(a.lerp(b, (c - na) / (nb - na)).to_vec().dot(dv));
+                }
+            }
+            Span::Arc { center, ccw } => {
+                let r = 0.5 * (a.distance(center) + b.distance(center));
+                let (fa, fb, fc) = (frame(a), frame(b), frame(center));
+                let mut from = fa;
+                for to in turns(fa, fb, fc, r, ccw).into_iter().flatten().chain([fb]) {
+                    if (from.y <= c) != (to.y <= c) {
+                        let s = (r * r - (c - fc.y) * (c - fc.y)).max(0.0).sqrt();
+                        // As in `loop_winding`: rising counter-clockwise or falling clockwise is the right half.
+                        out.push(if (to.y > from.y) == ccw { fc.x + s } else { fc.x - s });
+                    }
+                    from = to;
+                }
+            }
+        }
+    }
+}
+
+/// The least and greatest `p·n` over a loop of lines and arcs, `n = d.perp()`: its vertices and the turns its arcs
+/// pass across the line direction. `None` for a loop of the wrong shape.
+pub fn loop_extent(vertices: &[Point2], spans: &[Span], d: Dir2) -> Option<(f64, f64)> {
+    let n = vertices.len();
+    if n == 0 || spans.len() != n {
+        return None;
+    }
+    let (dv, nv) = (d.vec(), d.perp().vec());
+    let frame = |p: Point2| Point2::new(p.to_vec().dot(dv), p.to_vec().dot(nv));
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    let mut see = |v: f64| {
+        lo = lo.min(v);
+        hi = hi.max(v);
+    };
+    for (i, span) in spans.iter().enumerate() {
+        let a = vertices[i];
+        see(a.to_vec().dot(nv));
+        if let Span::Arc { center, ccw } = *span {
+            let b = vertices[(i + 1) % n];
+            let r = 0.5 * (a.distance(center) + b.distance(center));
+            turns(frame(a), frame(b), frame(center), r, ccw).into_iter().flatten().for_each(|t| see(t.y));
+        }
+    }
+    Some((lo, hi))
 }
 
 /// +1 where a piece monotone in y from `a` to `b` crosses the ray from `p` rising, −1 falling: an end counts on the

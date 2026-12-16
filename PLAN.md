@@ -2,12 +2,12 @@
 
 Modes, module map, flows and build order: [docs/MASTERPLAN.md](docs/MASTERPLAN.md). The engineering spec, which the milestones below consume: [docs/spec/README.md](docs/spec/README.md). Every owner request for the pad, the design and the base, with its stage and state: [docs/BACKLOG.md](docs/BACKLOG.md).
 
-**Status (2026-12-15).** Ludwig 2D and Pad share commands, data and tests. Line through Chamfer (15 commands)
+**Status (2026-12-16).** Ludwig 2D and Pad share commands, data and tests. Line through Chamfer (15 commands)
 work by hand and through typed proposals, on native and WASI to the bit. `ludwig draft mcp BOOK` serves them over
 stdio MCP, saves each commit and asks the person first with `--approve ask` (N2). The direct loop and the owner's
 agent host are drafted and wait on BACKLOG questions 13–15 (N3). `plane::graph` gives faces and holes from lines,
-arcs and circles (N4). N5 runs: the face under a pick (11.1) and exact area, perimeter and centroid (11.2) are
-built; next 11.3, the hatch clip on arcs. The test site shows nothing new since M7: N4 and N5 so far are
+arcs and circles (N4). N5 runs: the face under a pick (11.1) and exact area, perimeter and centroid (11.2) and the
+hatch clip on arcs (11.3) are built; next 11.4, the commands. The test site shows nothing new since M7: N4 and N5 so far are
 kernel-only, and the first visible step is 11.4. Preview 0 runs the 3D comparison host.
 
 ## Now and next

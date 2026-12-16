@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** M11.3, the hatch clip on arcs. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** M11.4, the commands: boundary, area and measure, section hatch. The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -438,8 +438,8 @@ their ends; the hatch clip in `ludwig-material` takes arc edges. Steps set at th
 - [x] **11.2 Area, perimeter and centroid.** `math::area::loop_moments`, the area and first moments of a loop of
   lines and arcs in closed form (a segment's triangle from a local origin, an arc's segment about its centre,
   `|w|² (w.y, −w.x) / 12` for the chord `w`); `Graph::measure`, a face's measures net of its holes. Tests: the fixture's faces, a half disc's centroid at `4r/3π`, the same 8.5 km away.
-- [ ] **11.3 The hatch clip on arcs.** `math::area::loop_crossings`, where a loop of lines and arcs crosses a line,
-  half-open, with `loop_winding` on it; `material::hatch` takes rings whose edges may be arcs (D8), plain rings
+- [x] **11.3 The hatch clip on arcs.** `math::area::loop_crossings`, where a loop of lines and arcs crosses a line,
+  half-open, with `loop_winding` on it, and `loop_extent` across it; `material::hatch_rings` takes rings (`Ring`) whose edges may be arcs (D8), plain rings
   giving the same bits as before. Tests: the hatch tests unchanged; a disc's dashes end on its circle; a ring's
   dashes skip its hole.
 - [ ] **11.4 The commands.** Boundary (a closed path per loop of the face), area and measure (a reading that keeps
