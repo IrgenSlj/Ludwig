@@ -119,6 +119,16 @@ body.full #rail>.key.mark{pointer-events:auto}
 #column.peek{transform:scale(.5)}
 @media (prefers-reduced-motion:reduce){#column{transition:none}}
 #column.grid.on{display:grid;grid-template-columns:repeat(2,var(--s))}
+/* The materials (N5a): one row a group, the group's name after it; a key's name shows over it, at its row's end. */
+#column.rows.on{display:grid;grid-template-columns:repeat(4,var(--s)) auto;align-items:center}
+#column .group{grid-column:5;padding-left:6px;font-size:12px;color:var(--muted);white-space:nowrap;pointer-events:none}
+#column.rows .key .name{left:calc(100% + 15px + (3 - var(--col))*(var(--s) + var(--gap)))}
+#column.rows .key:is(:hover,.hot,:focus-visible) .name{z-index:1}
+/* The key's name takes its row's group name's place; a row has at most four keys. */
+#column.rows .key:is(:hover,.hot,:focus-visible) + .group,
+#column.rows .key:is(:hover,.hot,:focus-visible) + .key + .group,
+#column.rows .key:is(:hover,.hot,:focus-visible) + .key + .key + .group,
+#column.rows .key:is(:hover,.hot,:focus-visible) + .key + .key + .key + .group{visibility:hidden}
 /* Panels: the file, the settings, the layers and the screen size. */
 .panel{position:fixed;display:none;flex-direction:column;gap:8px;padding:10px;font-size:13px;z-index:5;
   background:var(--grain) 0 0/96px 96px,#F7F6F2F2;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
@@ -170,8 +180,8 @@ body.hosted #rail{bottom:calc(12px + 5*(var(--s) + var(--gap)))}
 #bar{position:fixed;bottom:16px;display:none;align-items:center;gap:8px;padding:5px 10px;font-size:11px;color:var(--graphite);pointer-events:none;z-index:1;
   background:var(--grain) 0 0/96px,#FDFCF8D9;border:1px solid var(--rule);border-radius:999px}
 #bar.on{display:flex}
-/* A column open beside the rail would cover the bar; the zoom key still shows the scale. */
-body:has(#column.on) #bar{visibility:hidden}
+/* A column open beside the rail would cover the bar and the drafting tools; the zoom key still shows the scale. */
+body:has(#column.on) :is(#bar,#draft-tool){visibility:hidden}
 #bar rect{fill:#FDFCF8;stroke:var(--ink);stroke-width:1}
 #bar rect.dark{fill:var(--ink)}
 .sheet{display:grid;grid-template-columns:minmax(0,1fr) 60px repeat(4,28px) auto;align-items:center;gap:1px;padding:2px 3px;border-radius:10px}

@@ -44,11 +44,12 @@ use crate::edit::Edit;
 use crate::gesture::Point;
 use crate::hatch::Pattern;
 use crate::instrument::{Scope, Shown};
-use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
+use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, read_name};
 use crate::model::{Book, Guide, ItemId, Sheet, SheetId, Sticky};
 use crate::paint::Part;
 use crate::pen::{Change, Outline, Pen, Size};
 use crate::{Point2, Vec2};
+use ludwig_material::catalogue::Material;
 
 /// A contact as a tool sees it: the recognizer's gestures with points in sheet units.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -118,12 +119,13 @@ pub struct Status {
     pub limited_length: Option<f64>,
 }
 
-/// What new marks are made with: the pen, the pattern a hatch lays, the paper a sticky note takes; and the size of
-/// the circle eraser.
+/// What new marks are made with: the pen, the pattern a hatch lays, the material a section hatch lays, the paper a
+/// sticky note takes; and the size of the circle eraser.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Style {
     pub pen: Pen,
     pub pattern: Pattern,
+    pub material: Material,
     pub sticky: Sticky,
     /// The circle eraser's size, on [`CIRCLE_PX`].
     pub radius: Size,
@@ -133,7 +135,8 @@ impl Default for Style {
     fn default() -> Self {
         // A new hatch has an outline in its medium's colour (H10); every other mark drops it.
         let pen = Pen { outline: Outline::Ink(None), ..Pen::default() };
-        Self { pen, pattern: Pattern::Lines45, sticky: Sticky::default(), radius: Size::default() }
+        let material = Material::Concrete;
+        Self { pen, pattern: Pattern::Lines45, material, sticky: Sticky::default(), radius: Size::default() }
     }
 }
 
@@ -340,6 +343,7 @@ impl ToJson for Style {
         out.obj()
             .field("pen", &self.pen)
             .field("pattern", &self.pattern)
+            .field("material", &self.material)
             .field("sticky", &self.sticky)
             .field("radius", &self.radius);
     }
@@ -351,9 +355,23 @@ impl FromJson for Style {
         Ok(Self {
             pen: f.req("pen")?,
             pattern: f.req("pattern")?,
+            material: f.or("material", Material::Concrete)?,
             sticky: f.or("sticky", Sticky::default())?,
             radius: f.or("radius", Size::default())?,
         })
+    }
+}
+
+/// A material's JSON form is its catalogue name, as a section fill keeps it.
+impl ToJson for Material {
+    fn write(&self, out: &mut Out) {
+        out.str(self.name());
+    }
+}
+
+impl FromJson for Material {
+    fn read(v: &Value) -> Result<Self, Error> {
+        Ok(Material::ALL[read_name(v, &Material::ALL.map(Material::name))?])
     }
 }
 

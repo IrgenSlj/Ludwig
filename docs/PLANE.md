@@ -428,7 +428,7 @@ their ends; the hatch clip in `ludwig-material` takes arc edges. Steps set at th
   light pattern or a section (its material's families as laid and their unit), its rings may carry arcs, and its
   area and inside test take the arcs exactly (decision "A section hatch is a hatch with a section fill and arc
   edges"). Drafting binds the shared `hatch` row to it (`drafting::section`, `{"at": ref, "material": name}`, the
-  name from the catalogue's 15): a pick lays concrete until the page has a material key; the pattern is spaced on
+  name from the catalogue's 15): a pick lays the hatch key's material, concrete until one is chosen (N5a); the pattern is spaced on
   the sheet's paper, its density from the face's area there. Done: hand equal to the call to the bit, reopened;
   dashes end on the opening's arc; the arched frame over MCP keeps its arch as an arc, coarse for its area
   (`fixtures/mcp/section.txt`); an unknown material is refused.

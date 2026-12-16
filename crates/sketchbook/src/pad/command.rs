@@ -12,6 +12,7 @@ use crate::pen::{Change, Colour, Dash, Medium, Opacity, Outline, Size};
 use crate::taps::{LiftOn, TAP_GAP_RANGE};
 use crate::tool::Act;
 use crate::tool::catalogue::{self, Group};
+use ludwig_material::catalogue::Material;
 
 /// One request to the pad.
 #[derive(Clone, Debug, PartialEq)]
@@ -37,6 +38,8 @@ pub enum Command {
         opacity: Option<Opacity>,
         outline: Option<Outline>,
         pattern: Option<Pattern>,
+        /// The section hatch's material.
+        material: Option<Material>,
         sticky: Option<Sticky>,
         /// The circle eraser's size.
         radius: Option<Size>,
@@ -216,7 +219,7 @@ impl Pad {
             Command::Pick { tool } => self.pick(&tool)?,
             Command::Undo => self.undo(true),
             Command::Redo => self.undo(false),
-            Command::Style { medium, size, dash, colour, opacity, outline, pattern, sticky, radius } => {
+            Command::Style { medium, size, dash, colour, opacity, outline, pattern, material, sticky, radius } => {
                 let pen = &mut self.style.pen;
                 pen.medium = medium.unwrap_or(pen.medium);
                 pen.size = size.unwrap_or(pen.size);
@@ -227,6 +230,7 @@ impl Pad {
                     self.change(change);
                 }
                 self.style.pattern = pattern.unwrap_or(self.style.pattern);
+                self.style.material = material.unwrap_or(self.style.material);
                 self.style.sticky = sticky.unwrap_or(self.style.sticky);
                 self.style.radius = radius.unwrap_or(self.style.radius);
                 self.changed.chrome = true;

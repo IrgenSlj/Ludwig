@@ -32,7 +32,8 @@ use tool::{Drafter, Shape};
 const CONTROLS: &[Control] = &[Control::Size, Control::Opacity, Control::Dash, Control::Colour];
 
 /// What the section hatch reads of the style: the pen's, and its outline.
-const HATCH_CONTROLS: &[Control] = &[Control::Size, Control::Opacity, Control::Colour, Control::Outline];
+const HATCH_CONTROLS: &[Control] =
+    &[Control::Material, Control::Size, Control::Opacity, Control::Colour, Control::Outline];
 
 fn line() -> Box<dyn Tool> {
     Box::new(Drafter::new(Shape::Line))

@@ -372,3 +372,17 @@ drew like a primary one before; no requested gesture used it). On a short window
   edge, among nine spots in the middle half of the view, centre first; one put away comes back where it lay when
   that is in view.
 - **Would reverse:** trials showing that a desk per sheet is needed.
+
+## The section hatch's material is a value on the hatch key, its choices a grid by group (V29, 2026-12-16)
+
+- Ludwig 2D's hatch key carries a Material value first among its values, as the light hatch carries its pattern.
+  It opens one row a group (walls; concrete; joints and finishes; metal, wood and glass; ground), at most four
+  keys a row, the group's name after the row; a key's name takes that place while the key is hot. Up and down go
+  a row, round from the ends; left and right go along it. Each key shows its material's section in a square.
+- The material is a style field, kept with the preferences; the `style` command sets it, so the hand and the agent
+  share it. A pick lays the style's material, concrete until one is chosen; a style saved without it reads as
+  concrete.
+- **Why:** the owner chose B on the N5a board: the rows are short, so the hand travels less, and they follow the
+  catalogue's families.
+- **Rejected:** one column of fifteen (A: long on a laptop); a list with every name written (C: wide and tall).
+- **Would reverse:** a catalogue that outgrows five short rows.

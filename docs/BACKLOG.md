@@ -471,4 +471,5 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V26 | Raise the pad's gzip ceiling to fit the planned pad features, the estimate in "Ludwig Pad's module budget"; a size pass after the last pad feature, then the ceiling lowered to the measured size (agora, 2026-12-16) | Done 2026-12-16: 177 KiB, from the size map (`tools/wasm-size.mjs`); the size pass is PLAN P1, after N6 |
 | V27 | Critique the project, put the fixes in the plan, ask what is needed, go on with the queue | Critique done 2026-12-16 (`plan-review-2026-12-16`); fixes in PLAN (C1–C4); questions 17–19 answered |
 | V28 | Download size in kilobytes is not a goal unless it affects performance; the app's size matters only when unusually large | Done 2026-12-16: P1 dropped; the ceilings are guards (pad 256 KiB gzip and 768 KiB raw, drafting 384 KiB, analysis 64 KiB); the input and load gates bind |
+| V29 | The material key (N5a): list B, a grid by group; the icons as drawn, comments later. How many steps until 2D is done and 3D starts | Done 2026-12-16 (N5a); the count answered in chat from PLAN "Now and next" |
 

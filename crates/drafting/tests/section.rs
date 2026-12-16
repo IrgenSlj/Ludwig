@@ -13,7 +13,8 @@ use ludwig_sketchbook::json;
 use ludwig_sketchbook::model::{Body, Fill, Hatch, Item, Span};
 use ludwig_sketchbook::pad::Command;
 use ludwig_sketchbook::paint::Geom;
-use ludwig_sketchbook::tool::catalogue::Catalogue;
+use ludwig_sketchbook::tool::Style;
+use ludwig_sketchbook::tool::catalogue::{Catalogue, Control};
 use ludwig_sketchbook::{Point2, Vec2};
 use rig::Rig;
 
@@ -78,6 +79,30 @@ fn a_section_hatch_by_pick_equals_the_call_to_the_bit_and_reopens() {
     let mut reopened = rig();
     reopened.pad.command(Command::Load { book }).unwrap();
     assert_eq!(hatches(&reopened), laid);
+}
+
+#[test]
+fn a_pick_lays_the_material_on_the_hatch_key_and_the_style_keeps_it() {
+    let mut typed = rig();
+    frame(&mut typed);
+    call(&mut typed, r#"{"at":[210,-190],"material":"LW-METAL"}"#).unwrap();
+
+    let mut pointer = rig();
+    frame(&mut pointer);
+    pointer.cmd(r#"{"do":"pick","tool":"hatch"}"#);
+    let c = pointer.pad.chrome();
+    assert_eq!((c.controls.first(), c.style.material), (Some(&Control::Material), Material::Concrete));
+    pointer.cmd(r#"{"do":"style","material":"LW-METAL"}"#);
+    assert_eq!(pointer.pad.chrome().style.material, Material::Metal);
+    pointer.pick(p(210.0, -190.0));
+    assert_eq!(hatches(&pointer), hatches(&typed), "the hand lays the key's material, as the call named it");
+
+    let style = json::to_string(&pointer.pad.chrome().style);
+    assert!(style.contains(r#""material":"LW-METAL""#), "{style}");
+    let style: Style = json::from_str(&style.replace(r#","material":"LW-METAL""#, "")).unwrap();
+    assert_eq!(style.material, Material::Concrete, "a style saved before the key reads as concrete");
+    let unknown = json::from_str::<Command>(r#"{"do":"style","material":"LW-CHEESE"}"#).unwrap_err();
+    assert!(unknown.to_string().contains("LW-SAND"), "{unknown}");
 }
 
 #[test]

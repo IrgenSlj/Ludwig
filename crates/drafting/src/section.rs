@@ -1,8 +1,8 @@
 //! Ludwig's section hatch (docs/PLANE.md 11.4): a material's drafting pattern laid in the face under a point, the
 //! face's arcs kept (D8). Decision: "A section hatch is a hatch with a section fill and arc edges".
 //!
-//! A call names the material by its catalogue name, `{"at": ref, "material": "LW-CONCRETE"}`; a pick lays concrete
-//! until the page has a material key. The pattern is spaced on the paper the sheet is: a page's millimetres, or on a
+//! A call names the material by its catalogue name, `{"at": ref, "material": "LW-CONCRETE"}`; a pick lays the
+//! style's material, the hatch key's value (concrete until one is chosen). The pattern is spaced on the paper the sheet is: a page's millimetres, or on a
 //! sheet that is not paper the screen at the zoom it is laid, as the light hatch is; its density follows the face's
 //! area on that paper (`Density`). A pick and a call find the face from the point alone, so they lay the same hatch
 //! to the bit.
@@ -18,9 +18,6 @@ use ludwig_sketchbook::json::{Fields, Value};
 use ludwig_sketchbook::model::{Body, Fill, Hatch, Pen, Section, Span};
 use ludwig_sketchbook::paint::{self, Geom, Part};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
-
-/// What a pick lays until the page can choose.
-const BY_HAND: Material = Material::Concrete;
 
 /// The material a call names, or why it names none.
 fn material(name: &str) -> Result<Material, String> {
@@ -101,7 +98,7 @@ impl Tool for SectionHatch {
             _ => return Outcome::default(),
         };
         let f = match region(&crate::call::curves(cx), p) {
-            Ok(r) => lay(&r, BY_HAND, cx),
+            Ok(r) => lay(&r, cx.style.material, cx),
             Err(miss) if pick => return Outcome::refusal(miss.hand()),
             Err(_) => return Outcome::clear(),
         };

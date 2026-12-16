@@ -94,6 +94,7 @@ impl FromJson for Command {
                 opacity: f.opt("opacity")?,
                 outline: f.opt("outline")?,
                 pattern: f.opt("pattern")?,
+                material: f.opt("material")?,
                 sticky: f.opt("sticky")?,
                 radius: f.opt("radius")?,
             },
@@ -177,6 +178,7 @@ mod tests {
                 opacity: None,
                 outline: None,
                 pattern: None,
+                material: None,
                 sticky: None,
                 radius: None
             })

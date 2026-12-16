@@ -92,6 +92,8 @@ pub enum Control {
     Opacity,
     /// A hatch's outline: none or a colour; its key carries the swap with the fill (H10).
     Outline,
+    /// The section hatch's material, from the material catalogue.
+    Material,
 }
 
 names!(Control {
@@ -103,6 +105,7 @@ names!(Control {
     Radius: "radius",
     Opacity: "opacity",
     Outline: "outline",
+    Material: "material",
 });
 
 /// Which state machine an entry runs.

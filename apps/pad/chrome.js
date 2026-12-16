@@ -140,9 +140,10 @@ export class Chrome {
       }
       this.draftTool.value = [...this.draftTool.options].some(o => o.value === s.current) ? s.current : '';
       this.draftTool.hidden = s.full;
-      this.draftTool.style.left = `${railEdge() + 14}px`;
     }
     this.values.render(s);
+    // After the value keys, which may wrap the rail into a second column.
+    if (this.drafting) this.draftTool.style.left = `${railEdge() + 14}px`;
     this.layers.render(s);
     this.settings.render(s);
     this.calibrate.render(s);

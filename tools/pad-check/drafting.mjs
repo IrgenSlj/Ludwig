@@ -410,5 +410,19 @@ const hNear = hoverP99(600, 400);
 const hP99 = Math.max(hBand, hOpening, hNear);
 check(hP99 <= BUDGET.inputP99Ms, `section hatch hover p99 ${hP99.toFixed(3)} ms`);
 
+// The material key (N5a): once the style names a material, a pick in the face lays the call's hatch in it.
+const keyPad = new Pad(await instantiate(dBytes, analysis), frame.seed, 0);
+for (const c of frame.calls) keyPad.commit(keyPad.call(c));
+keyPad.command({ do: 'resize', width: 1200, height: 800 });
+const metal = keyPad.call({ id: 'hatch', args: { ...frame.hatch.args, material: 'LW-METAL' } });
+keyPad.command({ do: 'style', material: 'LW-METAL' });
+keyPad.command({ do: 'pick', tool: 'hatch' });
+const [ka, kb, kc, kd, ke, kf] = keyPad.view();
+const [kx, ky] = [ka * 50 + kc * 50 + ke, kb * 50 + kd * 50 + kf];
+for (const phase of [0, 2]) keyPad.input(phase, 0, 1, 0, kx, ky, 0.5, 0, (fT += 8), 0);
+const laid = JSON.parse(keyPad.book()).sheets[0].items.at(-1).body;
+check(laid.section?.material === 'LW-METAL' && bits(laid) === bits(metal.made[0].body),
+  "a pick after the material key lays the call's hatch in that material");
+
 
 export { dBytes, aBytes, dP99, denseP95, fP99, hP99 };

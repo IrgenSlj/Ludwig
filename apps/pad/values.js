@@ -3,6 +3,7 @@
 // A size opens a wheel instead (`wheel.js`), and the scroll wheel over its key turns it. While the pad sends
 // `values_at` (a secondary click or a two-finger tap), the keys float beside that point instead of in the rail.
 // A hatch has two colour keys, its fill and its outline, and a small key under them that trades the two (X).
+// The section hatch's material key opens its materials one row a group, each row's name after it.
 
 import { h, esc } from './dom.js';
 import { keyIcon } from './icons.js';
@@ -27,12 +28,38 @@ const CHOICES = {
   ],
   opacity: ['1', '0.8', '0.6', '0.4', '0.25', '0.1'].map((v) => [v, `${Math.round(v * 100)} %`]),
 };
+/** The section hatch's materials by their catalogue names (`material::catalogue`), in groups. */
+const MATERIALS = [
+  ['Walls', [['LW-MASONRY', 'Masonry'], ['LW-STONE', 'Natural stone']]],
+  [
+    'Concrete',
+    [
+      ['LW-CONCRETE', 'Concrete'],
+      ['LW-RC', 'Reinforced concrete'],
+      ['LW-PRECAST', 'Precast concrete'],
+      ['LW-LWC', 'Lightweight concrete'],
+    ],
+  ],
+  ['Joints and finishes', [['LW-PLASTER', 'Mortar and plaster'], ['LW-SEALANT', 'Sealant']]],
+  [
+    'Metal, wood, glass',
+    [
+      ['LW-METAL', 'Steel and metals'],
+      ['LW-TIMBER', 'Timber'],
+      ['LW-PANEL', 'Wood-based panel'],
+      ['LW-GLASS', 'Glass'],
+    ],
+  ],
+  ['Ground', [['LW-GROUND', 'Ground'], ['LW-MADEGROUND', 'Fill and made ground'], ['LW-SAND', 'Sand']]],
+];
+CHOICES.material = MATERIALS.flatMap(([, list]) => list);
 const TITLE = {
   size: 'Size',
   radius: 'Circle',
   opacity: 'Opacity',
   dash: 'Line',
   pattern: 'Pattern',
+  material: 'Material',
   colour: 'Colour',
   outline: 'Outline',
   paper: 'Note paper',
@@ -44,6 +71,7 @@ const FIELD = {
   opacity: 'opacity',
   dash: 'dash',
   pattern: 'pattern',
+  material: 'material',
   colour: 'colour',
   outline: 'outline',
   paper: 'sticky',
@@ -54,7 +82,7 @@ const SWAP = 'Swap fill and outline (X)';
 
 function current(c, s) {
   if (c === 'size' || c === 'dash') return s.style.pen[c];
-  if (c === 'pattern' || c === 'radius') return s.style[c];
+  if (c === 'pattern' || c === 'material' || c === 'radius') return s.style[c];
   if (c === 'colour') return s.style.pen.colour || 'medium';
   if (c === 'opacity') return String(s.style.pen.opacity ?? 1);
   if (c === 'outline') return s.style.pen.outline ?? 'none';
@@ -71,6 +99,7 @@ function named(c, v, s) {
 
 function iconOf(c, v) {
   if (c === 'opacity') return `<i class="dab" style="opacity:${v}"></i>`;
+  if (c === 'material') return keyIcon(`m_${v.slice(3).toLowerCase()}`);
   return keyIcon(c === 'pattern' ? `p_${v}` : v);
 }
 
@@ -193,7 +222,12 @@ export class Values {
       );
     const label = (name) => `<span class="name">${esc(name)}</span>`;
     let items;
-    if (CHOICES[c]) {
+    if (c === 'material') {
+      items = MATERIALS.flatMap(([group, list]) => [
+        ...list.map(([id, name], i) => opt(id, name, iconOf(c, id) + label(name), { style: `--col:${i}` })),
+        h('span', { class: 'group' }, esc(group)),
+      ]);
+    } else if (CHOICES[c]) {
       const ink = c === 'opacity' ? { style: `--c:${s.ink}` } : {};
       items = CHOICES[c].map(([id, name]) => opt(id, name, iconOf(c, id) + label(name), ink));
     }
@@ -202,7 +236,8 @@ export class Values {
         opt(p.id, named(c, p.id, s), label(named(c, p.id, s)), { class: 'key s swatch', style: `--c:${p.colour}` }),
       );
     } else items = this.colours(c, s, opt);
-    this.column.show(this.keys.get(c), items, { grid: c === 'colour' || c === 'outline', focus, label: TITLE[c] });
+    const grid = c === 'colour' || c === 'outline';
+    this.column.show(this.keys.get(c), items, { grid, rows: c === 'material', focus, label: TITLE[c] });
   }
 
   /** The pen's own colour, the palette, and any colour from the system picker; for an outline, none first. */

@@ -24,6 +24,7 @@ OUT = os.path.join(HERE, "..", "..", "apps", "pad", "icons.js")
 GRAPHITE, MUTED = "#4F5358", "#66696F"
 KEY, SMALL = 0.062, 0.074  # pen width as a fraction of the face: group keys, every other key and row (draft 4)
 FACE, TILE = 0.80, 0.92  # how far the ink reaches: of a round face's radius, of a square tile's half side
+SECTION = 0.74  # a material's square on its key: of the half side, so the square's own edge reads (N5a board)
 BOX = (1.2, 22.8)  # the drawing's bounds fill this span of the 24-unit grid before the fit
 ACT = ' stroke="#A84A2C"'
 TAG = re.compile(r"<(path|rect|circle|ellipse)\b([^>]*?)/?>")
@@ -271,6 +272,75 @@ DRAWN = {
     "p_dots": (SQUARE.replace("/>", ' fill="dots"/>'), INK),
 }
 
+# Section hatches, after the material catalogue (`material::catalogue`): icon units per pattern unit, then the
+# families, each (angle, pitch, offset across, dashes) or ("dots", pitch, step, stagger). The scale is the icon's
+# own, so every pattern reads at key size; the dotted ones share one, so their densities keep their order.
+MATERIALS = {
+    "masonry": (1.6, [(45, 2, 0, None)]),
+    "stone": (1.5, [(45, 2, 0, None), (135, 6, 0, None)]),
+    "concrete": (1.0, [(45, 2.5, 0, (3, 1.5))]),
+    "rc": (1.0, [(45, 5, 0, None), (45, 5, 2.5, (3, 1.5))]),
+    "precast": (1.0, [(0, 3, 0, None), (90, 3, 0, None)]),
+    "lwc": (1.6, [(45, 3, 0, None), ("dots", 1.5, 1.5, 0.75)]),
+    "plaster": (2.4, [("dots", 1, 1, 0.5)]),
+    "sealant": (2.6, [(45, 1, 0, None), (135, 1, 0, None)]),
+    "metal": (1.0, "solid"),
+    "timber": (1.75, [(45, 1.2, 0, None)]),
+    "panel": (2.2, [(90, 3, 0, None), (90, 3, 1, None)]),
+    "glass": (2.0, [(45, 2, 0, (1, 0.5, 1, 3))]),
+    "ground": (1.2, [(45, 4, 0, (3, 1)), (135, 4, 0, (3, 1))]),
+    "madeground": (2.4, [("dots", 2, 2, 1)]),
+    "sand": (2.4, [("dots", 1, 1.3, 0.37)]),
+}
+LO, HI, MID = 4.0, 20.0, 12.0  # the square the pattern fills
+
+
+def lines(angle, pitch, across):
+    """The family's lines clipped to the square, centred on it: [(start, end)]."""
+    a = math.radians(angle)
+    d, n = (math.cos(a), -math.sin(a)), (math.sin(a), math.cos(a))
+    out, reach = [], (HI - LO) * 0.75
+    k = math.floor((-reach - across) / pitch)
+    while across + k * pitch <= reach:
+        s = across + k * pitch
+        p = (MID + n[0] * s, MID + n[1] * s)
+        t0, t1 = -1e9, 1e9
+        for c, v in ((p[0], d[0]), (p[1], d[1])):
+            if abs(v) < 1e-12:
+                if not LO < c < HI:
+                    t0, t1 = 1, 0
+            else:
+                lo, hi = sorted(((LO - c) / v, (HI - c) / v))
+                t0, t1 = max(t0, lo), min(t1, hi)
+        if t1 - t0 > 0.6:
+            out.append(((p[0] + d[0] * t0, p[1] + d[1] * t0), (p[0] + d[0] * t1, p[1] + d[1] * t1)))
+        k += 1
+    return out
+
+
+def section(scale, families):
+    """A material's icon: the square, its families at the hatch's thin pen inside it."""
+    if families == "solid":
+        return SQUARE.replace("/>", ' fill="solid"/>')
+    parts = [SQUARE]
+    for f in families:
+        if f[0] == "dots":
+            _, pitch, step, stagger = (v * scale if i else v for i, v in enumerate(f))
+            y, row = MID - math.floor((MID - LO - 1.5) / pitch) * pitch, 0
+            while y < HI - 1.4:
+                x = LO + 1.5 + (row * stagger) % step
+                parts.append(f'<path d="M{x:.2f} {y:.2f}H{HI - 1.2:.2f}" data-dash="0 {step:.2f}" data-w=".65"/>')
+                y, row = y + pitch, row + 1
+            continue
+        angle, pitch, across, dashes = f
+        dash = f' data-dash="{" ".join(f"{v * scale:.2f}" for v in dashes)}"' if dashes else ""
+        for (x0, y0), (x1, y1) in lines(angle, pitch * scale, across * scale):
+            parts.append(f'<path d="M{x0:.2f} {y0:.2f}L{x1:.2f} {y1:.2f}"{dash} data-w=".47"/>')
+    return "".join(parts)
+
+
+DRAWN.update({f"m_{n}": (section(*v), INK) for n, v in MATERIALS.items()})
+
 # Pad tool id -> the Ludwig command it shares an icon with.
 SHARED = {
     "pan": "pan",
@@ -393,11 +463,12 @@ def enclosing(pts):
 
 
 def fit(name, pen, shape="round"):
-    """(viewBox (x, y, side), raw paths) of the icon fitted to a round key or a square tile. The pen is `pen` of the
-    face's width on screen, so it is drawn at pen × side units; the side depends a little on the pen, so a few
-    rounds settle both."""
+    """(viewBox (x, y, side), raw paths) of the icon fitted to a round key, a square tile or, for a material, a
+    square key (`section`). The pen is `pen` of the face's width on screen, so it is drawn at pen × side units; the
+    side depends a little on the pen, so a few rounds settle both."""
     seed, svg, colour = source(name)
-    side = 24 / (FACE if shape == "round" else TILE)
+    reach = {"round": FACE, "square": TILE, "section": SECTION}[shape]
+    side = 24 / reach
     for _ in range(4):
         raw = sketch.sketch(svg, seed, INK, colour, pen * side, BOX)
         pts = ink(raw)
@@ -407,7 +478,7 @@ def fit(name, pen, shape="round"):
         else:
             xs, ys = [x for x, _ in pts], [y for _, y in pts]
             cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
-            half = max(max(xs) - min(xs), max(ys) - min(ys)) / 2 / TILE
+            half = max(max(xs) - min(xs), max(ys) - min(ys)) / 2 / reach
         drawn, side = side, 2 * half
     # The pen was drawn for the side before the last; past 2% the weights would visibly differ between keys.
     assert abs(drawn - side) < 0.02 * side, f"{name}: the fit did not settle ({drawn:.2f} vs {side:.2f})"
@@ -426,8 +497,8 @@ def body(raw):
 
 
 def entry(name, pen):
-    """The icons.js entry: [viewBox, body] fitted to a round face."""
-    (x, y, side), raw = fit(name, pen)
+    """The icons.js entry: [viewBox, body] fitted to a round face, a material's to its square."""
+    (x, y, side), raw = fit(name, pen, "section" if name.startswith("m_") else "round")
     return [f"{num(x)} {num(y)} {num(side)}", body(raw)]
 
 
@@ -464,7 +535,8 @@ def main():
     js = [
         "// Generated by tools/icons/pad.py: do not edit. Sketched icons on a 24-unit grid, drawn with the pen of the",
         "// Ludwig command icons; a tool that matches a Ludwig command shows that command's icon. Each entry is",
-        "// [viewBox, body]: the icon fitted to a round face, its pen a fixed share of the face (draft 4).",
+        "// [viewBox, body]: the icon fitted to a round face (a material's to its square), its pen a fixed share of the",
+        "// face (draft 4).",
         "",
         "const KEY = {",
         *(f"  {n!r}: {v!r}," for n, v in key.items()),

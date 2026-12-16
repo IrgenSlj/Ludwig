@@ -3,7 +3,7 @@ their start; fills become 45-degree hatching. Seeded per icon name, so an icon i
 
 Source drawings are SVG fragments on a 24-unit grid (path, rect, circle, ellipse). Attributes read:
 stroke="#A84A2C" marks the acting part (drawn in the icon's colour), fill="currentColor" hatches the part,
-fill="wash" lays a flat tone, fill="dots" a dot screen, data-only="fill" leaves a filled part without its outline,
+fill="wash" lays a flat tone, fill="solid" fills it in, fill="dots" a dot screen, data-only="fill" leaves a filled part without its outline,
 data-dash="on off ..." breaks a path into dashes (an on-length of 0 is a dot), data-w scales the pen for a part."""
 import math, random, re, zlib
 NUM=re.compile(r"[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
@@ -194,6 +194,10 @@ class Pen:
         """A flat, slightly uneven tone, as a brush wash."""
         j=[(x+self.u(-.25,.25),y+self.u(-.25,.25)) for x,y in poly]
         self.paths.append('<path d="M'+" L".join(f"{x:.2f} {y:.2f}" for x,y in j)+f'Z" fill="{color}" fill-opacity=".34"/>')
+    def solid(self, poly, color):
+        """A part filled in with the pen, as a section through metal is."""
+        j=[(x+self.u(-.12,.12),y+self.u(-.12,.12)) for x,y in poly]
+        self.paths.append('<path d="M'+" L".join(f"{x:.2f} {y:.2f}" for x,y in j)+f'Z" fill="{color}" fill-opacity=".86"/>')
     def dots(self, poly, color, step=2.1):
         """A staggered dot screen inside poly; the pitch follows the pen, as the hatch's does."""
         step=max(step,self.w*1.15)
@@ -258,11 +262,11 @@ def sketch(svg, name, ink="#1C1B19", red="#A84A2C", w=1.4, box=None):
                 pen.steps(pts,color,steps,w if "data-w" in a else None)
             continue
         dashed="stroke-dasharray" in a; filled=a.get("fill")=="currentColor"
-        if kind in ("path","rect") and a.get("fill") in ("wash","dots"):
+        if kind in ("path","rect") and a.get("fill") in ("wash","dots","solid"):
             for segs in g:
                 poly=[]
                 for s in segs: poly+= [s[1],s[2]] if s[0]=="L" else s[1]
-                (pen.wash if a["fill"]=="wash" else pen.dots)(poly,color)
+                {"wash":pen.wash,"dots":pen.dots,"solid":pen.solid}[a["fill"]](poly,color)
             if a.get("data-only")=="fill": continue
         if kind in ("path","rect"):
             subs=g

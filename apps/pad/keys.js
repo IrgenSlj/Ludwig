@@ -39,11 +39,12 @@ export class Column {
   }
 
   /**
-   * Shows `items` beside `anchor`; `grid` lays them two across, `focus` moves the keyboard in. A `wheel` among
-   * them takes the hold that opened the column (`grab`, `drag`, `release`) instead of a walk through the keys.
-   * `preview` shows it at half size, to close again when the pointer goes.
+   * Shows `items` beside `anchor`; `grid` lays them two across, `rows` one row a group, each row's keys and then
+   * its name (a `.group`); `focus` moves the keyboard in. A `wheel` among them takes the hold that opened the
+   * column (`grab`, `drag`, `release`) instead of a walk through the keys. `preview` shows it at half size, to
+   * close again when the pointer goes.
    */
-  show(anchor, items, { grid = false, focus = false, label = '', wheel = null, preview = false } = {}) {
+  show(anchor, items, { grid = false, rows = false, focus = false, label = '', wheel = null, preview = false } = {}) {
     if (this.anchor !== anchor) this.close();
     this.anchor = anchor;
     this.wheel = wheel;
@@ -51,6 +52,7 @@ export class Column {
     this.stay();
     this.el.replaceChildren(...items);
     this.el.classList.toggle('grid', grid);
+    this.el.classList.toggle('rows', rows);
     this.el.classList.toggle('peek', preview);
     this.el.classList.add('on');
     this.el.setAttribute('aria-label', label);
@@ -84,7 +86,33 @@ export class Column {
 
   /** Marks the column's keys pressed where `on(key)` says so. */
   mark(on) {
-    for (const k of this.el.children) k.setAttribute('aria-pressed', String(on(k)));
+    for (const k of this.keys()) k.setAttribute('aria-pressed', String(on(k)));
+  }
+
+  /** The column's keys in reading order; a group's name is not one. */
+  keys() {
+    return [...this.el.querySelectorAll(':scope > .key')];
+  }
+
+  /** The keys as laid out, a row each; and `k`'s row and place in it, -1 when it is not a key here. */
+  where(k) {
+    const rows = [];
+    for (const key of this.keys()) {
+      const last = rows.at(-1);
+      if (last && last[0].offsetTop === key.offsetTop) last.push(key);
+      else rows.push([key]);
+    }
+    const r = rows.findIndex((row) => row.includes(k));
+    return { rows, r, c: r < 0 ? -1 : rows[r].indexOf(k) };
+  }
+
+  /** The key `dr` rows from `k`, wrapping round or held at the ends, at `k`'s place or its row's last. */
+  below(k, dr, wrap) {
+    const { rows, r, c } = this.where(k);
+    if (r < 0) return rows[0]?.[0];
+    const n = rows.length;
+    const to = wrap ? (((r + dr) % n) + n) % n : Math.min(Math.max(r + dr, 0), n - 1);
+    return rows[to][Math.min(c, rows[to].length - 1)];
   }
 
   /** Centred on the anchor, clear of the rail, inside the window. */
@@ -126,29 +154,26 @@ export class Column {
   /** Starts a walk from the pressed key, at the held pointer's height `y` (a hold has just opened the column). */
   grab(y) {
     if (this.wheel) return this.wheel.grab(y);
-    const i = [...this.el.children].findIndex((k) => k.getAttribute('aria-pressed') === 'true');
-    this.walk = { y, start: Math.max(i, 0), at: -1, moved: false };
+    const keys = this.keys();
+    const start = keys.find((k) => k.getAttribute('aria-pressed') === 'true') ?? keys[0];
+    this.walk = { y, start, at: null, moved: false };
   }
 
-  /** Follows the held pointer: a key under it wins; else each step of travel up or down moves one key on. */
+  /** Follows the held pointer: a key under it wins; else each step of travel up or down moves one row on. */
   drag(x, y) {
     if (this.wheel) return this.wheel.drag(x, y);
     const w = this.walk;
     if (!w) return;
-    const items = [...this.el.children];
-    const over = this.at(x, y);
-    let i;
-    if (over) i = items.indexOf(over);
-    else {
+    let hot = this.at(x, y);
+    if (!hot) {
       const dy = y - w.y;
       if (!w.moved && Math.abs(dy) < STEP_PX / 2) return;
-      const across = this.el.classList.contains('grid') ? 2 : 1;
-      i = Math.min(Math.max(w.start + Math.round(dy / STEP_PX) * across, 0), items.length - 1);
+      hot = this.below(w.start, Math.round(dy / STEP_PX), false);
     }
     w.moved = true;
-    if (i === w.at) return;
-    w.at = i;
-    items.forEach((k, n) => k.classList.toggle('hot', n === i));
+    if (hot === w.at) return;
+    w.at = hot;
+    for (const k of this.keys()) k.classList.toggle('hot', k === hot);
     navigator.vibrate?.(4);
   }
 
@@ -169,27 +194,30 @@ export class Column {
     }
     const w = this.walk;
     this.walk = null;
-    const items = [...this.el.children];
-    const hot = this.at(x, y) || (w?.moved ? items[w.at] : null);
-    for (const k of items) k.classList.remove('hot');
+    const hot = this.at(x, y) || (w?.moved ? w.at : null);
+    for (const k of this.keys()) k.classList.remove('hot');
     hot?.click();
   }
 
+  /** Up and down go a row, round from the ends; left and right along it; left from a row's first key closes. */
   keydown(e) {
-    const items = [...this.el.children];
-    const i = items.indexOf(document.activeElement);
-    const across = this.el.classList.contains('grid') ? 2 : 1;
-    if (e.key === 'Escape' || (e.key === 'ArrowLeft' && i % across === 0)) {
+    const k = document.activeElement;
+    const { rows, r, c } = this.where(k);
+    if (e.key === 'Escape' || (e.key === 'ArrowLeft' && c <= 0)) {
       e.preventDefault();
       e.stopPropagation();
       this.close();
       return;
     }
-    const step = { ArrowDown: across, ArrowUp: -across, ArrowRight: across - 1, ArrowLeft: -1 }[e.key];
-    if (!step) return;
+    const to = {
+      ArrowDown: () => this.below(k, 1, true),
+      ArrowUp: () => this.below(k, -1, true),
+      ArrowRight: () => rows[r]?.[c + 1],
+      ArrowLeft: () => rows[r][c - 1],
+    }[e.key]?.();
+    if (!to) return;
     e.preventDefault();
-    const n = items.length;
-    items[(((i + step) % n) + n) % n].focus();
+    to.focus();
   }
 }
 
