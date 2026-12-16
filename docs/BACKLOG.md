@@ -423,7 +423,7 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V29 | The material key (N5a): list B, a grid by group; the icons as drawn, comments later. How many steps until 2D is done and 3D starts | Done 2026-12-16 (N5a); the count answered in chat from PLAN "Now and next" |
 | V30 | Don't split the pad (C3: `sketchbook` into the document and the pad) until both are ready and it is clear the two have little left to evolve together | Done 2026-12-16: C3 out of the queue; decision "The sketchbook stays one crate until the document and the pad have settled" |
 | V31 | Research an open-source PDF tool the owner named (the name is in `lab/research/`), for PDF import and export | Done 2026-12-16 (lab `pdf-io`): our own writer for export, plus a measure viewport at the sheet scale (PLANE M14, N10); import stays on the reader approved for W2 (O1) |
-| V32 | Saving as SVG is not settled: research it further when the step comes | Open: N9 starts with research |
+| V32 | Saving as SVG is not settled: research it further when the step comes | Researched 2026-12-17 (`lab/research/svg-page`): yes, SVG first, sized in mm with arcs as arcs; PLANE 14.1–14.4. Owner: try one file in the laser or CAD programs you use |
 | V33 | The plan is good; go on with it (the modes board, draft 1) | Building 2026-12-16 (N6): first read as A, word keys; corrected by V34 to B |
 | V34 | The mode keys: the board's B, one switch whose inked thumb slides to the chosen mode | Built 2026-12-16 (N6); to review on the site |
 | V35 | Modify's key looks like trim: Modify gets an icon of its own | Built 2026-12-16 (N6); to review on the site |

@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** M14, the issued page: research saving as SVG first (V32), then its steps. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** 14.1, the page. The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -536,12 +536,31 @@ height, anchor, angle) carries it. Steps:
 
 ### M14 The issued page
 
-A sheet issued at true scale: SVG first (millimetre user units, arcs as arcs), then PDF (points at 72/25.4 per
-millimetre, arcs as cubics of at most 45°, radial error 4.2e-6 of the radius). Each view on the page carries a
-measurement viewport at its scale (ISO 32000-2 §12.9: `/VP`, a rectilinear `/Measure`), so a reader's measure tool
-shows model millimetres. The writer is our own: vector paths only, no fonts, the same bytes on wasm. The writer lives in a module the
-client loads on first export, so the editing module's ceiling stops rising. A test reads the PDF back through an
-independent reader and measures a 1,000 mm model line at 20 mm on an A4 at 1:50.
+A sheet issued at true scale: SVG first, then PDF (points at 72/25.4 per millimetre, arcs as cubics of at most
+45°, radial error 4.2e-6 of the radius). Each view on the PDF page carries a measurement viewport at its scale
+(ISO 32000-2 §12.9: `/VP`, a rectilinear `/Measure`), so a reader's measure tool shows model millimetres. The
+writers are our own: vector paths only, no fonts, the same bytes on wasm, in a module the client loads on first
+export. Research: `lab/research/svg-page/` (SVG, V32) and `lab/research/pdf-io/` (PDF, V31). Steps:
+
+- [ ] **14.1 The page** (`sketchbook::page`): a sheet's drawing as a page in paper mm, y down from the top left of
+  the sheet's rect: strokes (an exact path, or segments, with colour, opacity and width) and fills (rings, even-odd)
+  from the painter's parts, dimension numbers in the lettering. What a page cannot carry (a note in the hand's font,
+  an image) is left out and counted, and a sheet with no rect or no scale is refused and named. Tests: on an A4 at
+  1:50 a 1,000 mm model line is 20 mm on the page; an arc keeps its centre and radius, its turn reversed by the y
+  flip; 8.5 km out as at home.
+- [ ] **14.2 SVG** (`page::svg`): `width="Wmm" height="Hmm" viewBox="0 0 W H"`, one unit one paper mm; each stroke a
+  `<path>` with round caps and joins, arcs as `A` with their flags from the signed sweep, a full circle as
+  `<circle>`, numbers as Rust's shortest round-trip decimals with -0 as 0. Tests: a golden of the A4 page, equal on
+  WASI; our own reader takes every number back bit for bit; a counter-clockwise arc's sweep flag is 0.
+- [ ] **14.3 Read by another:** `ludwig draft svg BOOK SHEET` writes the file, and `tools/svg-check.mjs` opens it in
+  the system's Chrome over its DevTools protocol (no package): the page reads 210 × 297 mm, the line 20 mm to 1e-4
+  mm, every arc's sampled points lie on its own circle to 3e-4 of the radius, and the lettering inside its box. It
+  runs in the site job.
+- [ ] **14.4 Saved from the page:** an export key in Ludwig 2D and the pad saves the sheet as SVG, its writer in a
+  module loaded on first use; the page only hands the bytes to the browser. Tests: the bytes equal the CLI's; the
+  pad check loads the module once.
+- [ ] **14.5 PDF** (N10): the same page as PDF, with the `/VP` `/Measure` viewport; read back through poppler's
+  `pdftocairo -svg` and measured by 14.3's check.
 
 ### M9 Offset and M10 Array (after the 2D acceptance)
 
