@@ -454,6 +454,7 @@ lone.command({ do: 'mode', mode: 'sketch' });
 check(lone.chrome().groups.some((g) => g.id === 'draw'), 'Sketch is a tap away in the drafting module');
 const ludwig = await drafting(6, analysis);
 ludwig.command({ do: 'program', program: 'ludwig' });
-check(keys(ludwig) === 'design:ready* 3d:asleep pad:opens', `Ludwig 2D: ${keys(ludwig)}`);
+check(keys(ludwig) === '' && ludwig.chrome().launch?.id === 'pad',
+  `Ludwig 2D: no switch while 3D sleeps, the launch key opens the pad: ${keys(ludwig)}`);
 
 export { dBytes, aBytes, dP99, denseP95, fP99, hP99 };

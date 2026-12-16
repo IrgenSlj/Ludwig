@@ -83,15 +83,14 @@ impl Profile {
 }
 
 /// A program: the modes it offers, the first opened on a first visit, the words its keys read where they differ from
-/// the mode's name, and a key after them that opens another program (Ludwig's Sketch key opens the pad; it is no
-/// mode).
+/// the mode's name, and the row its launch key runs, bottom left: Ludwig's opens the pad, its sketch supermode, in
+/// front of it (decision "Ludwig is one program"). The launch key is no mode.
 #[derive(Debug)]
 pub struct Program {
     pub id: &'static str,
     pub modes: &'static [Mode],
     pub words: &'static [(Mode, &'static str)],
-    /// The key's word and the row it runs.
-    pub opens: Option<(&'static str, &'static C)>,
+    pub launches: Option<&'static C>,
 }
 
 impl Program {
@@ -106,13 +105,13 @@ impl Program {
     }
 }
 
-pub static PAD: Program = Program { id: "pad", modes: &[Mode::Sketch, Mode::Design], words: &[], opens: None };
+pub static PAD: Program = Program { id: "pad", modes: &[Mode::Sketch, Mode::Design], words: &[], launches: None };
 /// Ludwig's Design reads 2D, beside its 3D.
 pub static LUDWIG: Program = Program {
     id: "ludwig",
     modes: &[Mode::Design, Mode::Solid],
     words: &[(Mode::Design, "2D")],
-    opens: Some(("Sketch", &l::PAD)),
+    launches: Some(&l::PAD),
 };
 pub static PROGRAMS: [&Program; 2] = [&PAD, &LUDWIG];
 
@@ -169,7 +168,7 @@ pub static DESIGN: Profile = Profile {
             rows: &[&l::MOVE, &l::COPY, &l::ROTATE, &l::MIRROR, &l::SCALE, &l::ARRAY],
         },
         &Group { id: "annotate", name: "Annotate", rows: &[&s::DIMENSION, &s::TEXT, &s::HATCH, &l::BOUNDARY] },
-        &Group { id: "inquire", name: "Inquire", rows: &[&l::AREA] },
+        &Group { id: "area", name: "Area", rows: &[&l::AREA] },
         &Group { id: "issue", name: "Issue", rows: &[&s::EDIT_PAPER] },
     ],
     awake: true,

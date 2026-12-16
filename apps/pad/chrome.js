@@ -32,12 +32,13 @@ const ZOOM = [
 export class Chrome {
   /**
    * `send(cmd)` runs a pad command and says whether the pad took it; `pad.book()` gives the book's text;
-   * `canvas` is the drawn sheet; `mode(key)` acts on a mode key the pad sent.
+   * `canvas` is the drawn sheet; `on.mode(m)` acts on a mode the pad sent, `on.launch(key)` on the launch key.
    */
-  constructor(root, send, pad, canvas, screen, plot, mode) {
+  constructor(root, send, pad, canvas, screen, plot, on) {
     const $ = (sel) => root.querySelector(sel);
     this.send = send;
-    this.modes = new Modes($('#modes'), mode);
+    this.on = on;
+    this.modes = new Modes($('#modes'), on.mode);
     this.el = { rail: $('#rail'), foot: $('#foot'), hint: $('#hint'), toastBox: $('#toast'), bar: $('#bar') };
     this.toolMode = $('#tool-mode');
     this.toolMode.addEventListener('click', () => send({ do: 'cycle' }));
@@ -121,6 +122,15 @@ export class Chrome {
     document.body.append(shut);
   }
 
+  /** The program's launch key, at the very bottom left as a host's close key: Ludwig's opens the pad. */
+  launcher(entry) {
+    const title = `${entry.name}: opens in front`;
+    this.launchKey = key(false, { title, 'aria-label': title, onclick: () => this.on.launch(entry) }, keyIcon('free'));
+    this.launchKey.id = 'launch';
+    document.body.classList.add('hosted');
+    document.body.append(this.launchKey);
+  }
+
   /** Closes whatever is open over the sheet; says whether anything was. */
   dismiss() {
     return this.column.close() || this.layers.settings.close() || this.layers.close() || this.file.close() || this.settings.close() || this.calibrate.close();
@@ -133,6 +143,7 @@ export class Chrome {
     this.redo.hidden = !s.can_redo;
     this.tools.render(s);
     this.modes.render(s.modes);
+    if (s.launch && !this.launchKey) this.launcher(s.launch);
     this.values.render(s);
     // After the value keys, which may wrap the rail into a second column.
     this.modes.place(railEdge() + 12);

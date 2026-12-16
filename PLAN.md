@@ -17,8 +17,8 @@ dropped the size pass (V28): size is not a goal, performance is, so the size cei
 growth. M11 is qualified (11.5): a hover paints a face's hatch once, and a hatch lays at most 100,000 marks. The
 hatch key chooses the section's material (N5a, the owner's list B). N6 is under way: the groups are data, the pad
 follows its mode (the `mode` and `program` commands), the page switches modes (Design loads the drafting module
-with the book) and the Design rail has its icons. Next the owner's answer on the keys (V34–V38): one switch, no
-greyed keys, Area, a Modify icon. Then N6b and N6c: **Ludwig is one program** (V39–V46, decision "Ludwig is one
+with the book), the Design rail has its icons, and the owner's key answer is built (V34–V38): one switch, no
+greyed keys, Area, a Modify icon, Ludwig's launch key. Next N6b and N6c: **Ludwig is one program** (V39–V46, decision "Ludwig is one
 program; the pad is its sketch supermode"): one site that opens in Ludwig 2D, the pad in front of it from a key at
 the bottom left, and Share Ludwig. The test site shows Boundary, Area and the material key on `pad/?tools=drafting`.
 Preview 0 runs the 3D comparison host.
@@ -82,9 +82,9 @@ chosen mode (board "Modes", draft 1, option B, V34).
   over (the undo history and the view start afresh there), Ludwig 2D opens on `program: ludwig`; pad-check drives
   the switch.
 - [x] The Design rail's icons: rectangle, polygon, circle, trim, extend, fillet, chamfer, boundary, area, issue.
-- [ ] The owner's answer (V34–V38): one switch; a mode that does nothing yet is hidden, and no switch shows under
-  two modes; the opener leaves the modes for the launch key (N6b); Inquire is Area; Modify gets its own icon, shown
-  until a command in it is used.
+- [x] The owner's answer (V34–V38): one switch; a mode that does nothing yet is hidden, and no switch shows under
+  two modes; the opener leaves the modes for the launch key, bottom left (it opens the pad's page until N6b.3);
+  Inquire is Area; Modify gets its own icon, shown until a command in it is used.
 
 ### One Ludwig
 

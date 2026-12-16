@@ -7,22 +7,20 @@ use crate::tool::catalogue::Entry;
 use ludwig_ops::CommandSpec;
 use ludwig_ops::modes::{self, Group, Mode, Profile, Program};
 
-/// What a mode key does when pressed.
+/// What a mode's place on the switch does when pressed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ModeState {
     /// Takes the mode at once.
     Ready,
     /// The page loads the host's module first (Ludwig's 2D tools), then takes the mode.
     Load,
-    /// Waits for its work: the key shows and does nothing.
+    /// Waits for its work: not shown.
     Asleep,
-    /// Opens another program: Ludwig's Sketch key opens the pad.
-    Opens,
 }
 
-names!(ModeState { Ready: "ready", Load: "load", Asleep: "asleep", Opens: "opens" });
+names!(ModeState { Ready: "ready", Load: "load", Asleep: "asleep" });
 
-/// A mode key: a mode's id, or the row an opening key runs; its word; whether the pad is in it.
+/// A mode on the switch: its id, its word, whether the pad is in it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ModeView {
     pub id: &'static str,
@@ -79,17 +77,14 @@ impl Pad {
         }
     }
 
-    /// The mode keys: the program's opening key first, then its modes.
+    /// The mode switch: the program's modes that do something, none while fewer than two do. A key that does
+    /// nothing does not show (V37).
     pub(super) fn modes(&self) -> Vec<ModeView> {
-        let opens =
-            self.program.opens.map(|(name, row)| ModeView { id: row.id, name, on: false, state: ModeState::Opens });
-        let modes = self.program.modes.iter().map(|&m| ModeView {
-            id: m.id(),
-            name: self.program.word(m),
-            on: m == self.mode,
-            state: self.state(m),
-        });
-        modes.chain(opens).collect()
+        let modes: Vec<_> = (self.program.modes.iter())
+            .map(|&m| ModeView { id: m.id(), name: self.program.word(m), on: m == self.mode, state: self.state(m) })
+            .filter(|v| v.state != ModeState::Asleep)
+            .collect();
+        if modes.len() < 2 { Vec::new() } else { modes }
     }
 
     /// Takes a mode the program offers, if it is ready. The tool in hand stays where the mode lists it, or its id;

@@ -67,6 +67,8 @@ fn a_hosted_pad_designs_and_the_mode_says_whose_hatch_a_tap_takes() {
     assert_eq!(groups(&r), ["select", "lines", "annotate", "issue"], "a group shows when the host brings a row");
     let c = r.pad.chrome();
     assert_eq!((c.current, c.group), ("line", Some("lines")), "a hosted pad starts with Design's first line tool");
+    let used = |r: &Rig, id: &str| r.pad.chrome().groups.iter().find(|g| g.id == id).unwrap().used;
+    assert!(!used(&r, "annotate"), "a group's key shows its own icon until one of its tools is picked");
     // The host's hatch has no value keys; the pad's hand hatch has its pattern's.
     r.cmd(r#"{"do":"pick","tool":"hatch"}"#);
     let c = r.pad.chrome();
@@ -75,6 +77,7 @@ fn a_hosted_pad_designs_and_the_mode_says_whose_hatch_a_tap_takes() {
         ("hatch", Some("annotate"), true),
         "Design hatches a section"
     );
+    assert!(used(&r, "annotate"));
     r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
     let c = r.pad.chrome();
     assert_eq!((c.current, c.group, c.controls.is_empty()), ("hatch", Some("hatch"), false), "Sketch hatches by hand");
@@ -85,16 +88,14 @@ fn a_hosted_pad_designs_and_the_mode_says_whose_hatch_a_tap_takes() {
 }
 
 #[test]
-fn ludwig_opens_the_pad_for_sketching_and_keeps_3d_asleep() {
+fn ludwig_launches_the_pad_and_hides_3d_until_it_wakes() {
     let mut r = Rig::with(Catalogue::with(&HOST));
     r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    assert_eq!(
-        modes(&r),
-        [("design", true, ModeState::Ready), ("3d", false, ModeState::Asleep), ("pad", false, ModeState::Opens)]
-    );
-    let words: Vec<_> = r.pad.chrome().modes.iter().map(|m| m.name).collect();
-    assert_eq!(words, ["2D", "3D", "Sketch"], "the board's words: Ludwig's Design reads 2D");
+    let c = r.pad.chrome();
+    assert_eq!((c.groups[1].id, c.modes.len()), ("lines", 0), "in 2D, with 3D asleep and hidden: no switch");
+    assert_eq!(c.launch.map(|l| l.id), Some("pad"), "the launch key opens the pad; it is no mode");
+    assert!(Rig::new().pad.chrome().launch.is_none());
     assert!(!try_cmd(&mut r, r#"{"do":"mode","mode":"3d"}"#), "3D waits for its work");
     assert!(!try_cmd(&mut r, r#"{"do":"mode","mode":"sketch"}"#), "Ludwig sketches in the pad");
     assert!(!try_cmd(&mut r, r#"{"do":"program","program":"paint"}"#));

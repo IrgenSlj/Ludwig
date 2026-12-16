@@ -42,6 +42,8 @@ pub struct GroupView {
     /// Whether the group's key shows pressed: what has the turn is one of its entries. Resting in select, the key
     /// that shows another of its tools is not pressed.
     pub on: bool,
+    /// Whether one of its entries has been picked: until then the key shows the group's own icon, where it has one.
+    pub used: bool,
     pub entries: Vec<EntryView>,
 }
 
@@ -123,8 +125,10 @@ pub struct Chrome {
     /// The group of the mode that lists the tool in hand, if one does.
     pub group: Option<&'static str>,
     pub groups: Vec<GroupView>,
-    /// The mode keys beside the mark: the program's opening key, then its modes.
+    /// The mode switch beside the mark: the program's modes that do something, none under two.
     pub modes: Vec<ModeView>,
+    /// The program's launch key, bottom left: Ludwig's opens the pad in front of it.
+    pub launch: Option<EntryView>,
     pub style: Style,
     /// The style controls the active tool reads.
     pub controls: &'static [Control],
@@ -214,6 +218,7 @@ impl ToJson for GroupView {
             .field("name", &self.name)
             .field("last", &self.last)
             .field("on", &self.on)
+            .field("used", &self.used)
             .field("entries", &self.entries);
     }
 }
@@ -255,6 +260,7 @@ impl ToJson for Chrome {
             .field("group", &self.group)
             .field("groups", &self.groups)
             .field("modes", &self.modes)
+            .field("launch", &self.launch)
             .field("style", &self.style)
             .field("controls", &self.controls)
             .field("ink", &self.ink)
@@ -381,7 +387,8 @@ impl Pad {
                 let held = current_group.is_some_and(|c| std::ptr::eq(c, g));
                 let on = held && (current.cmd != REST || std::ptr::eq(last, current));
                 let entries = self.entries_of(g).map(|e| EntryView { id: e.id, name: e.name }).collect();
-                Some(GroupView { id: g.id, name: g.name, last: last.id, on, entries })
+                let used = self.last.contains_key(g.id);
+                Some(GroupView { id: g.id, name: g.name, last: last.id, on, used, entries })
             })
             .collect();
         let sheets = self.book.sheets.iter().filter(|s| !s.head.meta.deleted).map(|s| SheetView::of(&s.head)).collect();
@@ -405,6 +412,7 @@ impl Pad {
             group: self.group_of(self.entry).map(|g| g.id),
             groups,
             modes: self.modes(),
+            launch: self.program.launches.map(|r| EntryView { id: r.id, name: r.name }),
             style: self.style,
             controls: self.controls(),
             ink: Colour(ink.0 >> 8).to_string(),

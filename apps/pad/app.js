@@ -127,17 +127,19 @@ async function main() {
     fx((bits & ~FX.BOOK) | FX.SCENE | FX.VIEW | FX.CHROME);
     regions();
   };
-  // A mode key, as the pad sent it: take the mode, load its module first, or open the program the key names.
+  // A mode, as the pad sent it: take it, or load its module first.
   const mode = (m) => {
     if (m.state === 'ready') send({ do: 'mode', mode: m.id });
     else if (m.state === 'load' && !loading) {
       loading = design(m.id)
         .catch((e) => chrome.toast(`${m.name} did not load: ${e.message}`))
         .finally(() => (loading = null));
-    } else if (m.state === 'opens') location.assign(`./?host=${encodeURIComponent(document.title)}`);
+    }
   };
+  // Ludwig's launch key opens the pad; it comes in front of Ludwig in a frame at N6b.
+  const launch = () => location.assign(`./?host=${encodeURIComponent(document.title)}`);
 
-  const chrome = new Chrome(document, send, pad, canvas, screen, plot, mode);
+  const chrome = new Chrome(document, send, pad, canvas, screen, plot, { mode, launch });
 
   const keep = (prefs) => {
     const text = JSON.stringify(prefs);

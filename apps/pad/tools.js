@@ -31,9 +31,12 @@ export class Tools {
       k.classList.toggle('out', g.entries.some((e) => s.desk.includes(e.id)));
       k.setAttribute('aria-label', `${g.name}: ${entry.name}`);
       k.title = `${entry.name} · hold for ${g.name.toLowerCase()}`;
-      if (k.dataset.shows !== g.last) {
-        k.dataset.shows = g.last;
-        k.innerHTML = keyIcon(g.last, true) || keyIcon(g.id, true); // a group's own icon (paper, issue) where its entry has none
+      // The group's own icon (Modify, Issue) until one of its tools is picked, then the tool it gives; the group's
+      // icon also where the tool has none.
+      const shows = !g.used && keyIcon(g.id, true) ? g.id : g.last;
+      if (k.dataset.shows !== shows) {
+        k.dataset.shows = shows;
+        k.innerHTML = keyIcon(shows, true) || keyIcon(g.id, true);
       }
       if (this.column.shows(k)) this.mark();
     }

@@ -1,32 +1,39 @@
-// The mode keys beside the mark (ludwig_ops::modes; board "Modes", option A): a word key for each mode the program
-// offers, the chosen one inked. The pad says what each key does (`state`); this file only draws them and passes a
-// press on. Ludwig's Sketch key opens the pad and stands apart after a rule.
+// The mode switch beside the mark (ludwig_ops::modes; board "Modes", option B): one switch with a word for each mode
+// the program offers; the inked thumb slides to the chosen one. The pad sends only the modes that do something, and
+// none under two, so a lone mode shows no switch. This file draws them and passes a press on.
 
 import { esc } from './dom.js';
-import { keyIcon } from './icons.js';
 
 export class Modes {
-  /** `press(mode)` acts on a key the pad sent: `{id, name, on, state}`. */
+  /** `press(mode)` acts on a mode the pad sent: `{id, name, on, state}`. */
   constructor(el, press) {
     this.el = el;
     this.press = press;
-    this.shown = '';
+    this.shown = null; // so that no modes, the first time, still hides the switch
+    this.thumb = document.createElement('span');
+    this.thumb.className = 'thumb';
   }
 
   render(modes) {
-    const sig = JSON.stringify(modes);
-    if (sig === this.shown) return;
-    this.shown = sig;
-    this.el.replaceChildren(...modes.map((m) => {
-      const b = document.createElement('button');
-      b.className = m.state;
+    // Rebuilt only when the words change, so the thumb is kept and slides.
+    const sig = modes.map((m) => `${m.id}:${m.name}:${m.state}`).join();
+    if (sig !== this.shown) {
+      this.shown = sig;
+      this.el.hidden = modes.length === 0;
+      this.el.style.setProperty('--n', String(modes.length));
+      this.el.replaceChildren(this.thumb, ...modes.map((m) => {
+        const b = document.createElement('button');
+        b.title = m.name;
+        b.innerHTML = `<span>${esc(m.name)}</span>`;
+        return b;
+      }));
+    }
+    modes.forEach((m, i) => {
+      const b = this.el.children[i + 1];
       b.setAttribute('aria-pressed', String(m.on));
-      if (m.state === 'asleep') b.setAttribute('aria-disabled', 'true');
-      b.title = m.state === 'opens' ? `${m.name}: opens Ludwig Pad` : m.state === 'asleep' ? `${m.name}: not built yet` : m.name;
-      b.innerHTML = (m.state === 'opens' ? keyIcon('free') : '') + `<span>${esc(m.name)}</span>`;
-      b.onclick = () => m.on || m.state === 'asleep' || this.press(m);
-      return b;
-    }));
+      b.onclick = () => m.on || this.press(m);
+      if (m.on) this.el.style.setProperty('--i', String(i));
+    });
   }
 
   /** Beside the rail's last column, which a short window wraps into two. */

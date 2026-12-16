@@ -283,6 +283,8 @@ DRAWN = {
     "extend": ('<path d="M20 3v18"/><path d="M3 12h7"/>' f'<path d="M10 12h10M16 8.5l4 3.5-4 3.5"{ACT}/>', BLUE),
     "fillet": ('<path d="M4 3v8M13 20h8"/>' f'<path d="M4 11a9 9 0 0 0 9 9"{ACT}/>', BLUE),
     "chamfer": ('<path d="M4 3v9M12 20h9"/>' f'<path d="M4 12l8 8"{ACT}/>', BLUE),
+    # The modify group's key (V35): a line held by its grips, the grips in the accent.
+    "modify": ('<path d="M5.5 18.5 18.5 5.5"/>' f'<path d="M3 16h5v5H3zM9.5 9.5h5v5h-5zM16 3h5v5h-5z"{ACT}/>', BLUE),
     # Design's region and measure tools: a pick inside a closed outline, an area's sign.
     "boundary": ('<path d="M4 5h11l5 6-3 9H6z"/>' f'<circle cx="11" cy="12.5" r="1.5"{ACT} fill="currentColor"/>', OLIVE),
     "area": ('<path d="M4 4h9v7h7v9H4z"/>' f'<path d="M8.5 15h4M10.5 13v4"{ACT}/>', OLIVE),
@@ -378,6 +380,7 @@ TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "
 TOOLS += ["dimension", "polyline", "move", "copy", "rotate", "mirror", "scale"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
 TOOLS += ["rectangle", "polygon", "circle", "trim", "extend", "fillet", "chamfer", "boundary", "area", "paper", "issue"]
+TOOLS += ["modify"]
 
 
 def prepare(svg, act, fill, colour):

@@ -476,11 +476,11 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V31 | Research an open-source PDF tool the owner named (the name is in `lab/research/`), for PDF import and export | Done 2026-12-16 (lab `pdf-io`): our own writer for export, plus a measure viewport at the sheet scale (PLANE M14, N10); import stays on the reader approved for W2 (O1) |
 | V32 | Saving as SVG is not settled: research it further when the step comes | Open: N9 starts with research |
 | V33 | The plan is good; go on with it (the modes board, draft 1) | Building 2026-12-16 (N6): first read as A, word keys; corrected by V34 to B |
-| V34 | The mode keys: the board's B, one switch whose inked thumb slides to the chosen mode | Building 2026-12-16 (N6) |
-| V35 | Modify's key looks like trim: Modify gets an icon of its own | Building 2026-12-16 (N6) |
-| V36 | Design's Inquire group is called Area | Building 2026-12-16 (N6) |
-| V37 | A key that does nothing in a mode does not appear; nothing shows greyed out (3D's key waits for the 3D work) | Building 2026-12-16 (N6) |
-| V38 | A key shared by modes looks the same in each, and shows where it is relevant | Building 2026-12-16 (N6) |
+| V34 | The mode keys: the board's B, one switch whose inked thumb slides to the chosen mode | Built 2026-12-16 (N6); to review on the site |
+| V35 | Modify's key looks like trim: Modify gets an icon of its own | Built 2026-12-16 (N6); to review on the site |
+| V36 | Design's Inquire group is called Area | Built 2026-12-16 (N6); to review on the site |
+| V37 | A key that does nothing in a mode does not appear; nothing shows greyed out (3D's key waits for the 3D work) | Built 2026-12-16 (N6); to review on the site |
+| V38 | A key shared by modes looks the same in each, and shows where it is relevant | Built 2026-12-16 (N6); to review on the site |
 | V39 | Ludwig is one program: 2D, 3D and the pad. One codebase until the 2D and 3D kernels and views are done; no double code | Building 2026-12-16: decision "Ludwig is one program; the pad is its sketch supermode" |
 | V40 | The preview is one Ludwig site: it opens in Ludwig 2D, with the pad's launch key at the bottom left | Planned (N6b) |
 | V41 | The pad opens in front of Ludwig on a blank infinite sheet, in Sketch | Planned (N6b) |
