@@ -22,7 +22,9 @@ the shelf, and a sized instrument scales it with its form.
 
 ## Round glasses and a cocktail glass: lenses drawn again, not copied (D10, D11, 2026-12-13)
 
-Two pad instruments of character lie on the desk beside the drafting set, each one fixed size and true on the glass.
+Two pad instruments of character lie on the desk beside the drafting set, each one fixed size and true on the paper
+(amended 2026-12-16, D18: was on the glass, so a view zoom seemed to scale them; the owner wants one size beside
+an A4).
 The round glasses have black rims 5 mm thick round 46 mm lenses, an arched bridge (their grip) and hinges with steel
 rivets. The cocktail glass is seen from above, 110 mm across the rim: a clear rim round the drink, and an olive on a
 steel pick leaning out over the rim (the olive is its grip). Each rim's outer edge holds a stroke to its circle. A
@@ -332,7 +334,8 @@ drew like a primary one before; no requested gesture used it). On a short window
   desk above the sheets, never items in the book. Their places are settings (`pad/prefs.rs`), so a pad hands back
   the desk as it was left. An instrument's place and angle are in sheet units; its body is sized in glass mm
   through the calibration, so a 200 mm rule is 200 mm on the screen at any zoom, and its ticks read drawing lengths
-  at the sheet's scale. The template is the exception: its holes are paper sizes, so it is paper-sized.
+  at the sheet's scale. The template is the exception: its holes are paper sizes, so it is paper-sized. So are the
+  round glasses and the cocktail glass (D18), which lie beside an A4 at their real size.
 - The pen is captured only where a stroke starts: a press on paper within a band (12 px fine pointer, 20 px touch)
   of an edge holds the stroke to that edge until it lifts; the stroke records the guide it followed. A press on a
   body moves the instrument without turning it; its grip turns it with 15° detents (2° pull) and a level and plumb

@@ -1,6 +1,7 @@
 //! Two instruments made for the pleasure of the desk (D10, D11): round glasses with thick rims, whose lenses enlarge
 //! the sketch below and whose rims hold a stroke, and a cocktail glass seen from above with an olive on a pick,
-//! whose rim holds a stroke to a circle. Both keep one size, true on the glass like the drafting set.
+//! whose rim holds a stroke to a circle. Both keep one size, true on the paper like the template, so they lie
+//! beside an A4 as they would on a desk.
 
 use super::Kind;
 use super::edge::Edge;
@@ -32,7 +33,7 @@ pub fn glasses() -> Form {
     const OUTER: f64 = 28.0;
     const GAP: f64 = 12.0;
     let x = OUTER + GAP / 2.0;
-    let mut f = bare(Kind::Glasses, Sizing::Glass, (v(0.0, 12.0), 7.0), Point2::ORIGIN);
+    let mut f = bare(Kind::Glasses, Sizing::Paper, (v(0.0, 12.0), 7.0), Point2::ORIGIN);
     // The bridge first, so the rims lie over its ends: an arched band 22.5° to 157.5° about a point below it.
     let hub = v(0.0, 5.0);
     let band: Vec<Point2> =
@@ -61,7 +62,7 @@ pub fn cocktail() -> Form {
     const DRINK: f64 = 43.0;
     let olive = v(10.0, -8.0);
     let d = Dir2::new(Vec2::new(-0.6, 0.8)).unwrap_or(Dir2::Y);
-    let mut f = bare(Kind::Cocktail, Sizing::Glass, (olive, 10.0), Point2::ORIGIN);
+    let mut f = bare(Kind::Cocktail, Sizing::Paper, (olive, 10.0), Point2::ORIGIN);
     f.pieces.push(vec![ring(Point2::ORIGIN, RIM), ring(Point2::ORIGIN, DRINK)]);
     f.lenses.push(Lens { c: Point2::ORIGIN, r: DRINK, power: 1.1, tint: Rgba(0xe6_df_b0_30) });
     // The pick through the olive, out over the rim to a ball; then the olive over it, long across the pick.
@@ -112,6 +113,24 @@ mod tests {
                 Edge::Arc { r: 23.0, sector: None, inset: true, .. }
             ]
         ));
+    }
+
+    #[test]
+    fn the_glasses_and_the_drink_keep_their_size_on_the_paper_and_fit_beside_an_a4() {
+        let far = Scope { units_per_px: 3.0, ..scope() };
+        for (kind, lens) in [(Kind::Glasses, v(34.0, 0.0)), (Kind::Cocktail, v(-25.0, 15.0))] {
+            let f = Form::of(kind);
+            let (lo, hi) = f.bounds();
+            assert!(hi.x - lo.x < 210.0 && hi.y - lo.y < 297.0, "{kind:?} lies within an A4");
+            let mut desk = Desk::default();
+            desk.lay(kind, Point2::ORIGIN, (v(-500.0, -500.0), v(500.0, 500.0)), &scope());
+            let mid = v((lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0);
+            let (sheet, rim) = (lens - mid.to_vec(), Point2::new(lo.x - 1.0, 0.0) - mid.to_vec());
+            for s in [scope(), far] {
+                assert_eq!(desk.hit(sheet, &s).map(|(_, on)| on), Some(On::Body), "{kind:?}: the lens at any zoom");
+                assert_eq!(desk.hit(rim, &s), None, "{kind:?}: just outside at any zoom");
+            }
+        }
     }
 
     #[test]

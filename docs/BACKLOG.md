@@ -217,7 +217,7 @@ The speed term of the smoothing (1€ β) and pen prediction wait for recorded t
 | D15 | No move key on an instrument: press anywhere on it and drag | The move icon goes; a drag on the body moves it, except in the drawing strip inside its edges (D14) | R8 | built: `select_drags_the_centre_mark_and_a_double_tap_puts_it_back`, checked in a browser |
 | D16 | The rotate handle back to its size, without the plus; the size square is good | The rotate grip drawn at the size knob's weight | R8 | built: a ring arrow at 1.15 px, `the_turn_ring_and_the_mark_are_drawn_at_the_knobs_weight` |
 | D17 | Rotate and scale about a centre the person places; keep two-finger size and rotation on touch ("amazing") | A centre mark that drags; rotation and size turn about it; the two-finger gesture unchanged | R8 | built: `the_centre_mark_drags_alone_and_a_turn_keeps_it_still`, `the_knob_sizes_about_the_mark_which_keeps_its_place_on_the_dial` |
-| D18 | The cocktail glass and the round glasses keep one size, fitting beside an A4 | No size knob or two-finger size on them; their true sizes checked against an A4 sheet | R8 | planned |
+| D18 | The cocktail glass and the round glasses keep one size, fitting beside an A4 | No size knob or two-finger size on them; their true sizes checked against an A4 sheet | R8 | built: neither had a knob or a two-finger size; read as the view zoom seeming to scale them, so both are now sized on the paper; `the_glasses_and_the_drink_keep_their_size_on_the_paper_and_fit_beside_an_a4` |
 | D19 | The round glasses: the small parts should match the round rims; the lens thicker and more distorting | Bridge, hinges and pads redrawn at the rims' weight; a stronger lens with a thick glass edge | R8 | planned |
 
 ### E. Media
