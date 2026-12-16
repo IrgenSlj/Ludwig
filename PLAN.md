@@ -2,39 +2,60 @@
 
 Modes, module map, flows and build order: [docs/MASTERPLAN.md](docs/MASTERPLAN.md). The engineering spec, which the milestones below consume: [docs/spec/README.md](docs/spec/README.md). Every owner request for the pad, the design and the base, with its stage and state: [docs/BACKLOG.md](docs/BACKLOG.md).
 
-**Status (2026-12-15).** Ludwig 2D and Pad share commands, data and tests. Line, Polyline, Move, Copy, Rotate,
-Mirror, Scale, Circle, Arc, Rectangle, Polygon, Trim, Extend, Fillet and Chamfer work by hand and through typed
-proposals, on native and WASI to the bit. The agent's document port inspects, proposes dry with checks and commits
-an approved proposal on its scope; `ludwig draft mcp BOOK` serves that over stdio MCP, saves each commit, and with
-`--approve ask` commits only on the person's yes in the client; its schemas are closed, so strict hosts bind them.
-The direct loop and the owner's agent host are drafted for review (N3). `plane::graph` cuts lines, arcs and circles
-into a planar graph with faces and holes, the same bits for any input order and on WASI (N4). Preview 0 runs the 3D
-comparison host. Next: N5, boundary, area and measure (M11).
+**Status (2026-12-15).** Ludwig 2D and Pad share commands, data and tests. Line through Chamfer (15 commands)
+work by hand and through typed proposals, on native and WASI to the bit. `ludwig draft mcp BOOK` serves them over
+stdio MCP, saves each commit and asks the person first with `--approve ask` (N2). The direct loop and the owner's
+agent host are drafted and wait on BACKLOG questions 13–15 (N3). `plane::graph` gives faces and holes from lines,
+arcs and circles (N4). N5 runs: the face under a pick (11.1) and exact area, perimeter and centroid (11.2) are
+built; next 11.3, the hatch clip on arcs. The test site shows nothing new since M7: N4 and N5 so far are
+kernel-only, and the first visible step is 11.4. Preview 0 runs the 3D comparison host.
 
 ## Now and next
 
 This queue is the one order of work. [PLANE](docs/PLANE.md) (the 2D kernel's steps), [AGENT-MODEL](docs/AGENT-MODEL.md)
 (the agent's contracts) and [BACKLOG](docs/BACKLOG.md) (requests and their state) each keep a **Now** line that
-points here. An item is done when its exit holds, its gates are green, and its sub-plan has a review line. The
+points here. An item is done when its exit holds, its gates are green, and its sub-plan has a review line; an item
+that reaches a client also says what to try on the test site, checked on the published build. The
 review of 2026-12-15 that set this order is in `lab/research/plan-review-2026-12-15/`.
 
 | # | Work | Exit | Plan |
 |---|---|---|---|
 | N1 | One order: this queue, fixed anchors, the agent plan trimmed, M3–M7 reviews caught up, the owner's answers recorded | One owner of order; no dead anchor | done 2026-12-15 |
-| N2 | MCP adapter for the 2D tools. N2.1 the tool table in `ludwig-agent`; N2.2 the protocol core in `ludwig-mcp`, no I/O; N2.3 `ludwig draft mcp BOOK` with saves and an approval policy; N2.4 approval asked of the person through the client; N2.5 the stateless version, which the owner's agent host speaks; N2.6 closed argument schemas per row, so strict hosts can bind `propose` | A JSON-RPC transcript replays to the byte; a spawned server draws the Line fixture into a book that reopens; stale, superseded, failed-check, changed-file and read-only refusals each tested | [Agent](docs/AGENT-MODEL.md#hosts) |
-| N3 | Agent hosts, drafted: one port and tool table under MCP, a direct model loop and the owner's agent host. Drafted 2026-12-15; BACKLOG questions 13–15 wait on the owner | The owner reviews the draft | [Agent](docs/AGENT-MODEL.md#hosts) |
+| N2 | MCP adapter for the 2D tools. N2.1 the tool table in `ludwig-agent`; N2.2 the protocol core in `ludwig-mcp`, no I/O; N2.3 `ludwig draft mcp BOOK` with saves and an approval policy; N2.4 approval asked of the person through the client; N2.5 the stateless version, which the owner's agent host speaks; N2.6 closed argument schemas per row, so strict hosts can bind `propose` | A JSON-RPC transcript replays to the byte; a spawned server draws the Line fixture into a book that reopens; stale, superseded, failed-check, changed-file and read-only refusals each tested | done 2026-12-15, [Agent](docs/AGENT-MODEL.md#hosts) |
+| N3 | Agent hosts, drafted: one port and tool table under MCP, a direct model loop and the owner's agent host | The owner reviews the draft | drafted 2026-12-15; waits on BACKLOG questions 13–15, [Agent](docs/AGENT-MODEL.md#hosts) |
 | N4 | M8 arrangement of lines and arcs | The four fixture cases; every input order and reversal equal to the bit; Euler's count; WASI; three-commit stop rule | done 2026-12-15, [PLANE M8](docs/PLANE.md#m8-the-arrangement-experiment) |
-| N5 | M11 boundary, area and measure; the hatch clip on arcs | The arched frame's face and hole found by a pick, areas equal to the closed form | [PLANE M11](docs/PLANE.md#m11-boundary-area-measure-hatch) |
-| N6 | M12 dimensions in the current pen | Each kind measures exactly and follows its snaps after an edit | [PLANE M12](docs/PLANE.md#m12-dimension) |
-| N7 | M13 stroke lettering after ISO 3098 type B | Digits, signs and capitals as exact lines and arcs; the same bits on WASI | [PLANE M13](docs/PLANE.md#m13-lettering) |
-| N8 | M14 SVG page at true scale, in a module loaded on first export | An A4 at 1:50 with the sheet's curves as native arcs | [PLANE M14](docs/PLANE.md#m14-the-issued-page) |
-| N9 | M14 PDF page and the independent reader | A separate reader measures a 1,000 mm model line at 20 mm | [PLANE M14](docs/PLANE.md#m14-the-issued-page) |
-| N10 | 2D acceptance | By hand and through MCP: a closed line-and-arc profile with a hole, snapped and dimensioned, saved and reopened, issued at 1:50 | this file |
+| N5 | M11 boundary, area and measure; the hatch clip on arcs | The arched frame's face and hole found by a pick, areas equal to the closed form. On the site: pick a face in Ludwig 2D, read its area, hatch it | [PLANE M11](docs/PLANE.md#m11-boundary-area-measure-hatch) |
+| N6 | Modes, first version (BACKLOG V11–V15, V17, and stage D5's mark with its row of keys): mode keys beside the mark, top left. The split as data: each `ops` row names its modes, a profile is named groups of row ids. Design loads the drafting module on the first switch (fallback: reload into `?tools=drafting` with the book). One board for the owner's look first | On the site: the pad switches Sketch and Design and the sheet's items carry over; Ludwig 2D opens with the Design groups only; its 3D key shows and does nothing; each module under its ceiling | [below](#modes-first-version) |
+| N7 | M12 dimensions in the current pen | Each kind measures exactly and follows its snaps after an edit | [PLANE M12](docs/PLANE.md#m12-dimension) |
+| N8 | M13 stroke lettering after ISO 3098 type B | Digits, signs and capitals as exact lines and arcs; the same bits on WASI | [PLANE M13](docs/PLANE.md#m13-lettering) |
+| N9 | M14 SVG page at true scale, in a module loaded on first export | An A4 at 1:50 with the sheet's curves as native arcs | [PLANE M14](docs/PLANE.md#m14-the-issued-page) |
+| N10 | M14 PDF page and the independent reader | A separate reader measures a 1,000 mm model line at 20 mm | [PLANE M14](docs/PLANE.md#m14-the-issued-page) |
+| N11 | 2D acceptance | In Ludwig's 2D view and through MCP: a closed line-and-arc profile with a hole, snapped and dimensioned, saved and reopened, issued at 1:50 | this file |
 
-After N10: M9 offset and M10 array; Pad routing (one line across three painted papers, one undo, reopen); then
-basic 3D ([MASTERPLAN](docs/MASTERPLAN.md) §6 step 2: own extrusions, OCCT kept for comparison). During the 2D
-queue Preview 0 takes only the fixes that keep it a trustworthy comparison host. Engineering evidence behind the
-baseline is in [ENGINEERING-REVIEW](docs/ENGINEERING-REVIEW.md).
+After N11, in order: M9 offset and M10 array, into the Modify and Transform groups; the screen arranged once 2D is
+complete (V16): every command's place, the groups that rest, custom profiles imported and exported in the same
+format (V13); Pad routing (one line across three painted papers, one undo, reopen); then basic 3D
+([MASTERPLAN](docs/MASTERPLAN.md) §6 step 2: K1 topology in `crates/kernel`, own extrusions, OCCT kept for
+comparison), when the 3D key wakes. The pad's media and paper (BACKLOG S6.4 onward) and material M2's cell patterns
+have no slot yet. During the 2D queue Preview 0 takes only the fixes that keep it a trustworthy comparison host.
+Engineering evidence behind the baseline is in [ENGINEERING-REVIEW](docs/ENGINEERING-REVIEW.md).
+
+### Modes, first version
+
+A mode chooses which groups show, never what a command does. Each group is one key with its last-used command on
+top and a flyout for the rest (S2); a group not in use rests (V15). The pad has Sketch and Design; Ludwig has 2D
+(Design) and 3D, and reaches the sketch tools only through its PAD command over the view, never as a mode.
+
+| Mode | Groups |
+|---|---|
+| Sketch (pad) | Draw: free line and the media · Instruments: scale rule, set squares, drafting head, protractor, shape template, compass, glasses · Erase · Hatch by hand · Notes: text, sticky note, paper tape · Dimension, plain · Paper and sheets |
+| Design (pad, Ludwig 2D) | Draw: line, polyline, rectangle, polygon, circle, arc · Modify: trim, extend, fillet, chamfer, offset · Transform: move, copy, rotate, mirror, scale, array · Annotate: dimension, text, section hatch, boundary · Inquire: area, measure · Snap: its kinds and tracking, as toggles · Issue: sheets, SVG, PDF |
+| 3D (Ludwig, inactive) | View, work plane, solids; it wakes at basic 3D |
+
+In every mode: the mark, file (save, open, import, export, print), undo and redo, select, delete, pan and zoom,
+underlays, match properties, the current pen, display settings, ask. Commands not built yet hold their place in a group and stay hidden. The split moves to
+[COMMANDS](docs/COMMANDS.md) when N6 builds it. Open for the owner at the board: the keys' look, and whether
+Ludwig shows a Sketch key that opens the pad.
 
 ## Follow-on architecture milestones
 
@@ -47,14 +68,6 @@ These milestones run in the established product order. Early tests can inform la
 | Own kernel | Qualify K2 on polygonal extrusions, cuts and sections before the K3 arched-frame workload. Keep OCCT for workflows awaiting Rust qualification. Gate each capability on valid topology, correct measurements, stable lineage, typed refusals, rollback and native/WASI conformance. Measure compressed Wasm growth, native binary size and peak edit memory before assigning budgets. [Kernel stages](docs/KERNEL.md#operations-and-queries-by-stage) |
 | Native agent and MCP | The 2D tools come first over local stdio MCP (N2), then the direct loop and the owner's host over the same tool table (N3). Route edits to the existing writer. Compare identical fixtures, model configurations and grants. Score final-state accuracy, unintended writes, tool rounds, tokens, engine and transport latency, and model time separately. [Agent evaluation](docs/AGENT-MODEL.md#delivery-and-evidence) |
 | Dependencies and distribution | Prefer existing code, the Rust standard library and focused first-party implementations. Use published specifications, analytic fixtures and permitted black-box tests. Record provenance and follow the lab’s clean-room separation when reference source was studied. For each new dependency or bundled asset, including native libraries and fonts, review licences and redistribution terms before adoption, record the decision and preserve required notices. [Distribution policy](docs/MASTERPLAN.md#7-dependencies-and-licences) |
-
-## Where each part stands
-
-**Own kernel (2026-12-12):** stage K0 is the base crate `crates/math`, under material and the sketchbook (numeric model, typed values, exact predicates, rigid transforms, closed-form line/plane/circle intersections, loop areas). It reproduces the fixture's areas and arch intersections, bit-identical on native and wasm. Next: K1 topology in a new `crates/kernel`, after its data model is agreed (docs/KERNEL.md); R7.8 frames it.
-
-**Sketchbook and Ludwig Pad (2026-12-13):** `crates/sketchbook` holds every rule in layers, with the `pad` session as single writer ([docs/SKETCHBOOK.md](docs/SKETCHBOOK.md)); `crates/sketchbook-web` compiles it to wasm and `apps/pad/` only paints. Done: S1–S5, the size pass, W0–W1, S6.1–S6.3, R1–R6 and R7.1–R7.4 (each item's state in BACKLOG, the reasons in DECISIONS). After the base: S6.4 WebGL2 sheets, S6.5–S6.7, S7, S8, W2.
-
-**Materials (2026-12-12):** `crates/material` M1: section hatches as line families in the common hatch-pattern text format, an exact clip with holes, a 15-material metric catalogue after DIN 1356-1 practice, pens by scale; hatch bits pinned on wasm. Next: M2 cell patterns (insulation, timber along the grain, gravel), then drawings call it.
 
 ## 1. Qualify the 3D comparison backends
 

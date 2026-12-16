@@ -480,4 +480,17 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V8 | Order after M8: the shortest way to an issued drawing | M8 → M11 → M12 → M13 → M14 → acceptance, then M9, M10 |
 | V9 | Our own stroke lettering for drawing text | PLANE M13 (D4) |
 | V10 | A dimension takes the current pen | PLANE M12 |
+| V11 | Mode buttons beside the app logo, top left, in Ludwig and the pad: Sketch and Design, more later | PLAN N6 |
+| V12 | A first split of the commands per mode. Sketch: hand-drawn lines and compositions, the instruments drawn as themselves, few minimal buttons. Design: the advanced 2D commands with snap, Ludwig's core 2D | First version in PLAN "Modes"; built at PLAN N6 |
+| V13 | More mode profiles later; custom ones imported and exported | After PLAN N11, with V16 |
+| V14 | Ludwig's 2D view drops the pad's sketch mode, sketch tools and instruments, and looks like a 2D/3D modeller's 2D viewport | PLAN N6 |
+| V15 | Keep the minimalist language: grouped command buttons that hide when not needed | Rule for V11–V17 |
+| V16 | Arrange all on-screen commands once 2D is complete | After PLAN N11, M9 and M10 |
+| V17 | A 3D mode button, inactive until 3D is built | PLAN N6 |
+| V18 | Check the deployment: the owner saw no change in the browser preview | Done 2026-12-15: the site builds green; M8 and M11 are kernel-only, so nothing shows yet |
+| V19 | Work efficiently and methodically; ask in few words | Standing |
+| V20 | Record every idea and comment of the session | Standing: this section and `verbatim.md` |
+| V21 | Pause and stop orders | Done 2026-12-15: autonomous work stopped |
+| V22 | `/clean`: compact the docs and agent instructions | Proposed 2026-12-15; waits on the owner |
+| V23 | Push to main often | Standing |
 
