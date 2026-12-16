@@ -246,3 +246,30 @@ fn a_pick_finds_its_face_or_the_open_ends() {
     let ends: Vec<Point2> = g.open_ends(pick).iter().map(|&v| g.vertices[v]).collect();
     assert_eq!(ends, [Point2::new(10.0, 0.0), Point2::new(10.0, 10.0)]);
 }
+
+#[test]
+fn faces_measure_net_of_their_holes() {
+    let (_, curves, _) = cases().into_iter().find(|c| c.0 == "arched_frame_with_opening").unwrap();
+    let g = arrange(&curves, T).unwrap();
+    // Oracles from the closed forms: the arch's segment about its centre, the opening's rectangle.
+    let frame = g.measure(g.face_at(Point2::new(50.0, 50.0)).unwrap());
+    let c = frame.centroid().unwrap();
+    assert!((frame.area - 705_086.878_491_217).abs() < 1e-6, "{}", frame.area);
+    assert!((c.x - 600.0).abs() < 1e-9 && (c.y - 753.704_616_723_008_8).abs() < 1e-9, "{c:?}");
+    assert!((frame.length - 9_669.391_181_947_007).abs() < 1e-9, "{}", frame.length);
+    let opening = g.measure(g.face_at(Point2::new(600.0, 700.0)).unwrap());
+    assert_eq!(
+        (opening.area, opening.centroid(), opening.length),
+        (1_156_400.0, Some(Point2::new(600.0, 790.0)), 4320.0)
+    );
+    for (k, f) in g.faces.iter().enumerate() {
+        assert!((g.measure(k).area - f.area).abs() <= 1e-9 * f.area.abs(), "face {k}");
+    }
+    // A ring about its centre, its perimeter both rims.
+    let c = Point2::new(5.0, 5.0);
+    let rims: [Curve; 2] = [Circle::new(c, 1.0, T).unwrap().into(), Circle::new(c, 2.0, T).unwrap().into()];
+    let g = arrange(&rims, T).unwrap();
+    let ring = g.measure(g.face_at(Point2::new(6.5, 5.0)).unwrap());
+    assert!((ring.area - 3.0 * PI).abs() < 1e-12 && (ring.length - 6.0 * PI).abs() < 1e-12);
+    assert!((ring.centroid().unwrap() - c).length() < 1e-12);
+}

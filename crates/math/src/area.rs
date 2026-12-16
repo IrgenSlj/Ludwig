@@ -7,13 +7,16 @@
 //! counter-clockwise. Both parts are closed-form. The polygon part is summed
 //! relative to the first vertex with compensation, so a floor far from the
 //! origin keeps its digits; the segment part uses a series where `θ − sin θ`
-//! would cancel.
+//! would cancel. First moments follow the same split: a triangle's about its
+//! centroid, a segment's about its circle's centre, `|w|² (w.y, −w.x) / 12`
+//! for the chord `w`, whatever the radius or sweep.
 
 use crate::num::{Sum, atan2, sin};
 use crate::predicates::{Orientation, orient2d};
 use crate::tol::Tol;
-use crate::vec::Point2;
+use crate::vec::{Point2, Vec2};
 use std::f64::consts::TAU;
+use std::ops::Add;
 
 /// How a loop goes from one vertex to the next.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -72,6 +75,37 @@ fn theta_minus_sin(theta: f64) -> f64 {
 /// joins vertex `i` to vertex `i + 1` (the last returns to the first).
 /// Arc ends must agree in radius within `tol`.
 pub fn loop_area(vertices: &[Point2], spans: &[Span], tol: Tol) -> Result<f64, LoopError> {
+    loop_moments(vertices, spans, tol).map(|m| m.area)
+}
+
+/// A region's measures: signed area, first moment `∫ (p − origin) dA` and boundary length.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Moments {
+    pub origin: Point2,
+    pub area: f64,
+    pub moment: Vec2,
+    pub length: f64,
+}
+
+impl Moments {
+    /// The centre of the area; `None` when there is none.
+    pub fn centroid(&self) -> Option<Point2> {
+        (self.area != 0.0).then(|| self.origin + self.moment * (1.0 / self.area))
+    }
+}
+
+impl Add for Moments {
+    type Output = Moments;
+
+    /// Two regions together, about the first's origin: a face is its boundary's loop plus its holes'.
+    fn add(self, o: Moments) -> Moments {
+        let moment = self.moment + o.moment + (o.origin - self.origin) * o.area;
+        Moments { origin: self.origin, area: self.area + o.area, moment, length: self.length + o.length }
+    }
+}
+
+/// A closed loop's measures about its first vertex, signed as in [`loop_area`].
+pub fn loop_moments(vertices: &[Point2], spans: &[Span], tol: Tol) -> Result<Moments, LoopError> {
     let n = vertices.len();
     if n == 0 || spans.len() != n {
         return Err(LoopError::Shape);
@@ -80,24 +114,40 @@ pub fn loop_area(vertices: &[Point2], spans: &[Span], tol: Tol) -> Result<f64, L
         return Err(LoopError::NonFinite);
     }
     let o = vertices[0];
-    let mut polygon = Sum::default();
-    let mut segments = Sum::default();
+    let (mut polygon, mut segments, mut length) = (Sum::default(), Sum::default(), Sum::default());
+    let (mut mx, mut my) = (Sum::default(), Sum::default());
     for (i, span) in spans.iter().enumerate() {
-        let (a, b) = (vertices[i], vertices[(i + 1) % n]);
-        polygon.add((a - o).cross(b - o));
-        if let Span::Arc { center, ccw } = *span {
-            let (ra, rb) = (a.distance(center), b.distance(center));
-            if !center.x.is_finite() || !center.y.is_finite() {
-                return Err(LoopError::NonFinite);
+        let (a, b) = (vertices[i] - o, vertices[(i + 1) % n] - o);
+        // The triangle (o, a, b): twice its area, its centroid `(a + b) / 3`.
+        let twice = a.cross(b);
+        polygon.add(twice);
+        mx.add(twice * (a.x + b.x) / 6.0);
+        my.add(twice * (a.y + b.y) / 6.0);
+        match *span {
+            Span::Line => length.add((b - a).length()),
+            Span::Arc { center, ccw } => {
+                if !center.x.is_finite() || !center.y.is_finite() {
+                    return Err(LoopError::NonFinite);
+                }
+                let c = center - o;
+                let (ra, rb) = (vertices[i].distance(center), vertices[(i + 1) % n].distance(center));
+                if (ra - rb).abs() > tol.mm() {
+                    return Err(LoopError::ArcRadius { index: i });
+                }
+                let r = 0.5 * (ra + rb);
+                let theta = arc_sweep(vertices[i], vertices[(i + 1) % n], center, ccw);
+                let segment = 0.5 * r * r * theta_minus_sin(theta);
+                segments.add(segment);
+                length.add(r * theta.abs());
+                let w = b - a;
+                let about_centre = w.length_squared() / 12.0;
+                mx.add(segment * c.x + about_centre * w.y);
+                my.add(segment * c.y - about_centre * w.x);
             }
-            if (ra - rb).abs() > tol.mm() {
-                return Err(LoopError::ArcRadius { index: i });
-            }
-            let r = 0.5 * (ra + rb);
-            segments.add(0.5 * r * r * theta_minus_sin(arc_sweep(a, b, center, ccw)));
         }
     }
-    Ok(0.5 * polygon.value() + segments.value())
+    let area = 0.5 * polygon.value() + segments.value();
+    Ok(Moments { origin: o, area, moment: Vec2::new(mx.value(), my.value()), length: length.value() })
 }
 
 /// Signed area of a polygon: positive when counter-clockwise.
@@ -340,5 +390,47 @@ mod tests {
         assert_eq!(loop_winding(&halves, &[ccw, ccw], Point2::new(3.0, 2.9)), 1);
         assert_eq!(loop_winding(&halves, &[Span::Line, ccw], Point2::new(3.0, 2.9)), 0);
         assert_eq!(loop_winding(&halves, &[Span::Line, ccw], Point2::new(3.0, -6.0)), 1);
+    }
+
+    #[test]
+    fn moments_give_centroid_and_length() {
+        // The fixture's outer profile: centred on x = 600 by symmetry, y and length from the closed forms.
+        let (v, s) = fixture_outer();
+        let m = loop_moments(&v, &s, T).unwrap();
+        let c = m.centroid().unwrap();
+        assert!((c.x - 600.0).abs() < 1e-9 && (c.y - 776.252_173_574_729_5).abs() < 1e-9, "{c:?}");
+        assert!((m.length - 5_349.391_181_947_007).abs() < 1e-9, "{}", m.length);
+        // With the opening as a clockwise hole: the frame's net measures.
+        let opening =
+            [(110.0, 200.0), (110.0, 1380.0), (1090.0, 1380.0), (1090.0, 200.0)].map(|(x, y)| Point2::new(x, y));
+        let net = m + loop_moments(&opening, &[Span::Line; 4], T).unwrap();
+        let c = net.centroid().unwrap();
+        assert!((net.area - 705_086.878_491_217).abs() < 1e-6, "{}", net.area);
+        assert!((c.x - 600.0).abs() < 1e-9 && (c.y - 753.704_616_723_008_8).abs() < 1e-9, "{c:?}");
+        assert!((net.length - 9_669.391_181_947_007).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_half_disc_has_its_centroid_at_4r_over_3pi_anywhere() {
+        let r = 1000.0;
+        let below = 4.0 * r / (3.0 * std::f64::consts::PI);
+        for o in [Point2::ORIGIN, Point2::new(8.5e6, -8.5e6)] {
+            let v = [o + Vec2::new(r, 0.0), o + Vec2::new(-r, 0.0)];
+            let ccw = [Span::Arc { center: o, ccw: true }, Span::Line];
+            let m = loop_moments(&v, &ccw, T).unwrap();
+            let c = m.centroid().unwrap() - o;
+            assert!(c.x.abs() < 1e-9 && (c.y - 424.413_181_578_387_6).abs() < 1e-9, "{c:?}");
+            assert!((c.y - below).abs() < 1e-9 && (m.length - (std::f64::consts::PI + 2.0) * r).abs() < 1e-9);
+            // Run the other way: the same centre, the area negative.
+            let back = [v[1], v[0]];
+            let cw = [Span::Arc { center: o, ccw: false }, Span::Line];
+            let w = loop_moments(&back, &cw, T).unwrap();
+            assert!((w.area + m.area).abs() < 1e-6 && (w.centroid().unwrap() - o - c).length() < 1e-9);
+        }
+        // A whole circle, one vertex and one arc: centred on its centre.
+        let m = loop_moments(&[Point2::new(7.0, 3.0)], &[Span::Arc { center: Point2::new(5.0, 3.0), ccw: true }], T)
+            .unwrap();
+        assert_eq!(m.centroid(), Some(Point2::new(5.0, 3.0)));
+        assert!((m.area - 4.0 * std::f64::consts::PI).abs() < 1e-12);
     }
 }

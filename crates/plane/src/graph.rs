@@ -14,8 +14,8 @@ mod faces;
 
 use crate::curve::{Arc, Curve, Seg};
 use crate::hit::{Hit, hits};
-use ludwig_math::area::{Span, loop_winding};
-use ludwig_math::tol::Tol;
+use ludwig_math::area::{Moments, Span, loop_moments, loop_winding};
+use ludwig_math::tol::{MAX_TOL, Tol};
 use ludwig_math::vec::Point2;
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashMap};
@@ -91,6 +91,17 @@ impl Graph {
             loop_winding(&points, &spans, p) != 0
         };
         self.faces.iter().position(|f| round(&f.boundary) && !f.holes.iter().any(|h| round(h)))
+    }
+
+    /// A face's area, centroid and perimeter, net of its holes; its holes' edges count in the perimeter.
+    pub fn measure(&self, face: usize) -> Moments {
+        let f = &self.faces[face];
+        let of = |cycle: &[usize]| {
+            let (points, spans) = self.outline(cycle);
+            // Arrange has checked every arc's ends against its circle.
+            loop_moments(&points, &spans, Tol::new(MAX_TOL).expect("the widest tolerance")).expect("a traced cycle")
+        };
+        f.holes.iter().fold(of(&f.boundary), |m, h| m + of(h))
     }
 
     /// The free ends, vertices of one edge, nearest `p` first: where a region left open leaks.
