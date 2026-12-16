@@ -8,18 +8,25 @@
 //!
 //! The commit is a second call naming the proposal and its base revision. Once the book has changed it is refused as
 //! stale, and the program calls again on the book as it is.
+//!
+//! A reading's row (area) is not proposed: [`Pad::measure`] gives its exact values and keeps nothing.
 
 use super::{Effects, Pad, PadError};
 use crate::edit::{self, Edit, History, Stamp};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Body, ItemId, Place};
 use crate::tool::Cx;
+use crate::tool::catalogue::{Measure, Run};
 use ludwig_math::tol::RESOLUTION;
 
 /// A refusal raised by the proposal lifecycle, with a stable code for machine callers.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ProposalRefusal {
     NotCallable,
+    /// A reading's row was proposed.
+    Reads,
+    /// A row that makes was read.
+    NotReading,
     Empty,
     Exhausted,
     Stale,
@@ -37,6 +44,8 @@ impl ProposalRefusal {
     const fn detail(self) -> (&'static str, &'static str) {
         match self {
             Self::NotCallable => ("row_not_callable", "the row takes no call"),
+            Self::Reads => ("row_reads", "the row keeps nothing: measure it"),
+            Self::NotReading => ("row_not_reading", "the row reads nothing: propose it"),
             Self::Empty => ("empty_proposal", "the call makes nothing"),
             Self::Exhausted => ("proposal_ids_exhausted", "proposal ids exhausted"),
             Self::Stale => ("stale", "stale: the book has changed since the proposal"),
@@ -141,20 +150,8 @@ impl Pad {
     /// [`Pad::commit_proposal`], in place of any earlier one.
     pub fn call(&mut self, id: &str, args: &Value, checks: Vec<Check>) -> Result<&Proposal, PadError> {
         self.proposal = None;
-        let entry = self.catalogue.find(id).ok_or_else(|| PadError::UnknownTool(id.to_owned()))?;
-        let call = entry.call().ok_or(PadError::Proposal(ProposalRefusal::NotCallable))?;
-        let mut cx = Cx {
-            book: &self.book,
-            cache: &mut self.cache,
-            sheet: &self.sheet,
-            style: self.style,
-            units_per_px: 1.0 / self.view.px_per_unit,
-            ids: &mut self.ids,
-            guide: crate::model::Guide::Hand,
-            edge_ink: None,
-            stabilization: None,
-        };
-        let edits = (call.run)(args, &mut cx).map_err(PadError::Call)?;
+        let Run::Make(run) = self.batch(id)? else { return Err(PadError::Proposal(ProposalRefusal::Reads)) };
+        let edits = run(args, &mut self.call_cx()).map_err(PadError::Call)?;
         if edits.is_empty() {
             return Err(PadError::Proposal(ProposalRefusal::Empty));
         }
@@ -179,6 +176,34 @@ impl Pad {
             }
         }
         Ok(self.proposal.insert(Proposal { id, base: self.revision, edits, changed, verdicts }))
+    }
+
+    /// Reads the row `id` on the active sheet: its exact values in the sheet's units. The book, the revision and
+    /// any proposal stay as they are.
+    pub fn measure(&mut self, id: &str, args: &Value) -> Result<Vec<Measure>, PadError> {
+        let Run::Read(read) = self.batch(id)? else { return Err(PadError::Proposal(ProposalRefusal::NotReading)) };
+        read(args, &mut self.call_cx()).map_err(PadError::Call)
+    }
+
+    /// The row `id`'s batch.
+    fn batch(&self, id: &str) -> Result<Run, PadError> {
+        let entry = self.catalogue.find(id).ok_or_else(|| PadError::UnknownTool(id.to_owned()))?;
+        Ok(entry.call().ok_or(PadError::Proposal(ProposalRefusal::NotCallable))?.run)
+    }
+
+    /// What a program's call reads: the active sheet at this zoom, in the hand's guide.
+    fn call_cx(&mut self) -> Cx<'_> {
+        Cx {
+            book: &self.book,
+            cache: &mut self.cache,
+            sheet: &self.sheet,
+            style: self.style,
+            units_per_px: 1.0 / self.view.px_per_unit,
+            ids: &mut self.ids,
+            guide: crate::model::Guide::Hand,
+            edge_ink: None,
+            stabilization: None,
+        }
     }
 
     /// The latest dry call's answer on the current revision.

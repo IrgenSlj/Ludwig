@@ -39,7 +39,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 16] = [
+pub static ENTRIES: [Entry; 17] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -189,6 +189,19 @@ pub static ENTRIES: [Entry; 16] = [
             make: region::boundary_tool,
             controls: CONTROLS,
             call: Some(Call::new(region::boundary_call, r#"{"at":[50,50]}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "area",
+        cmd: &ludwig::AREA,
+        group: Group::Sketch,
+        name: "Area",
+        kind: Kind::Plug(Plug {
+            id: "exact_area",
+            make: region::area_tool,
+            controls: CONTROLS,
+            call: Some(Call::read(region::area_read, r#"{"at":[50,50]}"#)),
         }),
         medium: None,
     },

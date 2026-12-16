@@ -144,18 +144,49 @@ pub struct Plug {
 }
 
 type RunCall = fn(&crate::json::Value, &mut super::Cx) -> Result<Vec<crate::edit::Edit>, String>;
+type RunRead = fn(&crate::json::Value, &mut super::Cx) -> Result<Vec<Measure>, String>;
+
+/// What a row's batch does: make edits, which the session proposes, or read the sheet and keep nothing.
+#[derive(Clone, Copy)]
+pub enum Run {
+    Make(RunCall),
+    Read(RunRead),
+}
 
 /// A row's batch and an example JSON argument object.
 #[derive(Clone, Copy)]
 pub struct Call {
-    pub run: RunCall,
+    pub run: Run,
     pub example: &'static str,
 }
 
 impl Call {
     pub const fn new(run: RunCall, example: &'static str) -> Self {
-        Self { run, example }
+        Self { run: Run::Make(run), example }
     }
+
+    /// A reading's batch: exact values, nothing kept (`Pad::measure`).
+    pub const fn read(run: RunRead, example: &'static str) -> Self {
+        Self { run: Run::Read(run), example }
+    }
+
+    pub fn reads(&self) -> bool {
+        matches!(self.run, Run::Read(_))
+    }
+}
+
+/// One exact value a reading gives, in the sheet's units.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Measure {
+    pub name: &'static str,
+    pub value: Quantity,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Quantity {
+    Length(f64),
+    Area(f64),
+    Point(crate::Point2),
 }
 
 /// How a program writes the arguments of a catalogue's callable rows, for an agent's tools. Only native hosts name

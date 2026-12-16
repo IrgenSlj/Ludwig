@@ -6,6 +6,10 @@
 //! hand and the call make the same paths to the bit. A point in no face is refused with the open ends nearest it,
 //! where the region leaks.
 //!
+//! Area reads the same face and keeps nothing: by call its exact area net of its holes, the length of all its loops
+//! and the centre of its area, in sheet units; by hand a hover shows its loops and, where the sheet is to scale,
+//! its area at that scale.
+//!
 //! A native build finds the face itself. The page's drafting module is built without the feature `analysis`, so it
 //! does not link the arrangement: it asks its host, whose analysis module answers in exact bytes (11.4a), and says
 //! so until that module has loaded.
@@ -15,13 +19,15 @@ use crate::tool::add;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::graph::Refusal;
 use ludwig_plane::path::Path;
-use ludwig_plane::region::{self, Miss};
-use ludwig_sketchbook::Point2;
+use ludwig_plane::region::{self, Miss, Region};
 use ludwig_sketchbook::edit::Edit;
 use ludwig_sketchbook::json::{self, Fields, Value};
 use ludwig_sketchbook::model::{self, Place};
 use ludwig_sketchbook::paint;
+use ludwig_sketchbook::scale;
+use ludwig_sketchbook::tool::catalogue::{Measure, Quantity};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
+use ludwig_sketchbook::{Point2, Vec2};
 
 /// A host's answer to a region question, both in exact bytes (`ludwig_plane::region::serve`), or `None` while it
 /// cannot answer.
@@ -86,8 +92,8 @@ impl Lack {
     }
 }
 
-/// The loops of the face under `p`.
-fn boundary(curves: &Curves, p: Point2) -> Result<Vec<Path>, Lack> {
+/// The face under `p`: its loops and measures.
+fn region(curves: &Curves, p: Point2) -> Result<Region, Lack> {
     let all: Vec<Curve> = curves.iter().map(|(_, c)| *c).collect();
     #[cfg(feature = "analysis")]
     let found = region::find(&all, p, TOL);
@@ -97,18 +103,34 @@ fn boundary(curves: &Curves, p: Point2) -> Result<Vec<Path>, Lack> {
         let bytes = ask(&region::ask(&all, p, TOL)).ok_or(Lack::Absent)?;
         region::answer(&bytes, TOL).ok_or(Lack::Foreign)?
     };
-    found.map(|r| r.loops).map_err(Lack::Miss)
+    found.map_err(Lack::Miss)
 }
 
-/// Keep the loops of the face under a point: `{"at": ref}`.
-pub(crate) fn boundary_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+/// The face under a call's point, `{"at": ref}`.
+fn region_at(args: &Value, cx: &mut Cx) -> Result<Region, String> {
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
     let at: Ref = fields.req("at").map_err(|e| e.to_string())?;
     let curves = crate::call::curves(cx);
     let p = curves.resolve(&at, TOL).ok_or("reference at does not resolve on the sheet's curves")?;
-    let paths = boundary(&curves, p).map_err(|m| m.call())?;
+    region(&curves, p).map_err(|m| m.call())
+}
+
+/// Keep the loops of the face under a point: `{"at": ref}`.
+pub(crate) fn boundary_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let paths = region_at(args, cx)?.loops;
     let (pen, scale) = (cx.style.pen, cx.units_per_px);
     Ok(paths.into_iter().map(|path| add(cx, pen, scale, path)).collect())
+}
+
+/// Read the face under a point, `{"at": ref}`: its area, perimeter and centroid.
+pub(crate) fn area_read(args: &Value, cx: &mut Cx) -> Result<Vec<Measure>, String> {
+    let m = region_at(args, cx)?.moments;
+    let mut out = vec![
+        Measure { name: "area", value: Quantity::Area(m.area) },
+        Measure { name: "perimeter", value: Quantity::Length(m.length) },
+    ];
+    out.extend(m.centroid().map(|c| Measure { name: "centroid", value: Quantity::Point(c) }));
+    Ok(out)
 }
 
 pub(crate) fn boundary_tool() -> Box<dyn Tool> {
@@ -127,18 +149,58 @@ impl Tool for Boundary {
             _ => return Outcome::default(),
         };
         let (pen, scale) = (cx.style.pen, cx.units_per_px);
-        match boundary(&crate::call::curves(cx), p) {
-            Ok(paths) if pick => Outcome::commit(paths.into_iter().map(|path| add(cx, pen, scale, path)).collect()),
-            Ok(paths) => Outcome::draft(Draft {
-                parts: paths
-                    .into_iter()
-                    .map(|path| paint::path(&model::Path { path, scale }, pen, Place::IDENTITY))
-                    .collect(),
-                ..Draft::default()
-            }),
+        match region(&crate::call::curves(cx), p) {
+            Ok(r) if pick => Outcome::commit(r.loops.into_iter().map(|path| add(cx, pen, scale, path)).collect()),
+            Ok(r) => Outcome::draft(Draft { parts: loops(r.loops, cx), ..Draft::default() }),
             Err(miss) if pick => Outcome::refusal(miss.hand()),
             Err(_) => Outcome::clear(),
         }
+    }
+
+    fn latching(&self) -> bool {
+        false
+    }
+
+    fn aided(&self) -> bool {
+        false
+    }
+}
+
+/// A face's loops as a hover draws them, in the pen.
+fn loops(paths: Vec<Path>, cx: &Cx) -> Vec<paint::Part> {
+    let (pen, scale) = (cx.style.pen, cx.units_per_px);
+    paths.into_iter().map(|path| paint::path(&model::Path { path, scale }, pen, Place::IDENTITY)).collect()
+}
+
+pub(crate) fn area_tool() -> Box<dyn Tool> {
+    Box::new(Area)
+}
+
+/// A hover over a region shows its loops and, where the sheet is to scale, its area beside the pointer; a pick keeps
+/// nothing, and one in no region is refused.
+struct Area;
+
+impl Tool for Area {
+    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        let (p, pick) = match *ev {
+            Event::End { p, .. } => (p.at, true),
+            Event::Move { p } | Event::Hover { p } => (p.at, false),
+            Event::Cancel => return Outcome::clear(),
+            _ => return Outcome::default(),
+        };
+        let r = match region(&crate::call::curves(cx), p) {
+            Ok(r) => r,
+            Err(miss) if pick => return Outcome::refusal(miss.hand()),
+            Err(_) => return Outcome::clear(),
+        };
+        let real = cx.active().and_then(|s| s.head.anchor.world_per_unit());
+        let mut parts = loops(r.loops, cx);
+        if let Some(k) = real {
+            let em = 16.0 * cx.units_per_px;
+            let text = scale::area(r.moments.area * k * k);
+            parts.extend(paint::label(text, p + Vec2::new(em, 2.0 * em), cx.style.pen, cx.units_per_px));
+        }
+        Outcome::draft(Draft { parts, ..Draft::default() })
     }
 
     fn latching(&self) -> bool {

@@ -55,7 +55,8 @@ impl Document for PadDocument<'_> {
             .catalogue()
             .entries()
             .iter()
-            .filter_map(|e| e.call().map(|call| Row { id: e.id, name: e.name, example: call.example }))
+            // A reading keeps nothing, so it is not proposed; the agent reads it through `measure` (spec 15).
+            .filter_map(|e| e.call().filter(|c| !c.reads()).map(|c| Row { id: e.id, name: e.name, example: c.example }))
             .collect()
     }
 

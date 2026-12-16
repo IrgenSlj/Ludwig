@@ -88,6 +88,16 @@ pub fn length(mm: f64) -> String {
     }
 }
 
+/// A measured area: whole mm² below 0.01 m² (thousands set apart), else m² to two decimals.
+pub fn area(mm2: f64) -> String {
+    if mm2 < 10_000.0 {
+        let n = mm2.round() as u64;
+        if n >= 1000 { format!("{}\u{2009}{:03} mm²", n / 1000, n % 1000) } else { format!("{n} mm²") }
+    } else {
+        format!("{} m²", fixed(mm2 / 1e6, 2))
+    }
+}
+
 /// `x` to `places` decimals, rounded half away from zero. Integer arithmetic only: a float formatter would
 /// double the module's text for three labels.
 fn fixed(x: f64, places: u32) -> String {
@@ -147,5 +157,13 @@ mod tests {
         assert_eq!(length(9999.6), "10\u{2009}000 mm");
         assert_eq!(length(12_500.0), "12.50 m");
         assert_eq!((fixed(0.05, 1), fixed(-2.5, 0), fixed(-0.0004, 3)), ("0.1".into(), "-3".into(), "0.000".into()));
+    }
+
+    #[test]
+    fn areas_read_as_people_write_them() {
+        assert_eq!(area(706.86), "707 mm²");
+        assert_eq!(area(9999.6), "10\u{2009}000 mm²");
+        assert_eq!(area(10_000.0), "0.01 m²");
+        assert_eq!(area(139_725_666.1), "139.73 m²");
     }
 }

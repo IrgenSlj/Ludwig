@@ -212,6 +212,13 @@ pub fn note(n: &Note, pen: Pen, place: &Place) -> Vec<Part> {
     out
 }
 
+/// A reading's text with its top left at `at`, at the note size of the pen's size and in its colour, `units_per_px`
+/// sheet units to a screen px: a label a tool shows and never keeps.
+pub fn label(text: String, at: Point2, pen: Pen, units_per_px: f64) -> Vec<Part> {
+    let em = crate::tool::em_px(pen.size) * units_per_px;
+    note(&Note::sized(text, at, em, None, None), pen, &Place::IDENTITY)
+}
+
 /// The authored region or its hatch marks, with the pen opacity and optional boundary.
 pub fn hatch(f: &Hatch, pen: Pen, place: &dyn Fn(Point2) -> Point2, k: f64) -> Vec<Part> {
     let c = colour(pen);

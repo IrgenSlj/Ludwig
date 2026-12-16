@@ -115,9 +115,14 @@ fn each_advertised_example_is_a_successful_dry_call() {
     for (entry, call) in ENTRIES.iter().filter_map(|entry| entry.call().map(|call| (entry, call))) {
         let args = json::parse(call.example).unwrap();
         assert!(matches!(args, json::Value::Obj(_)), "{}", entry.id);
-        let proposal = r.pad.call(entry.id, &args, vec![]).unwrap_or_else(|e| panic!("{}: {e}", entry.id));
-        assert!(proposal.ok());
-        assert_eq!(proposal.base, base);
+        if call.reads() {
+            let values = r.pad.measure(entry.id, &args).unwrap_or_else(|e| panic!("{}: {e}", entry.id));
+            assert!(!values.is_empty(), "{}", entry.id);
+        } else {
+            let proposal = r.pad.call(entry.id, &args, vec![]).unwrap_or_else(|e| panic!("{}: {e}", entry.id));
+            assert!(proposal.ok());
+            assert_eq!(proposal.base, base);
+        }
         assert_eq!(r.pad.revision(), base);
         assert_eq!(r.pad.book().to_json(), before);
     }
