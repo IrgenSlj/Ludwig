@@ -209,6 +209,10 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
 - **Amended 2026-12-15 (M7).** The local drafting module is about 242 KiB gzip with the analytic
   corner solver, preview and proposal bindings. Its ceiling is 246 KiB. Pad stays under its 170 KiB
   ceiling, and the same input gates still apply.
+- **Amended 2026-12-16 (one measure):** gzip budgets are measured at level 9 with the system zlib,
+  through Python (`tools/gzip.mjs`). Node's bundled zlib on the Pages runner measured the drafting
+  module 1,585 B larger than standard zlib did on macOS, so the same build passed locally and
+  failed in CI.
 
 ## JSON floats round-trip exactly (2026-12-12)
 

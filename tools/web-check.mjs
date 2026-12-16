@@ -4,7 +4,7 @@
 // Exits 1 when a check fails, timings included (in CI too: docs/PLANE.md, step 0.2). Prints the measurements as JSON.
 
 import { readFileSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
+import { gzipSize } from './gzip.mjs';
 import { performance } from 'node:perf_hooks';
 import { engine } from '../apps/web/engine.js';
 
@@ -78,7 +78,7 @@ check((await api('GET', `/api/step?part=${part}&unit=mm`))[0] === 501, 'STEP is 
   measuredFar = { rteMm: +off(rel).toExponential(2), f32WorldMm: +off(old).toFixed(3) };
 }
 
-const measured = { gzipBytes: gzipSync(bytes, { level: 9 }).length, openMs: Math.round(openMs), editMs: Math.round(editMs) };
+const measured = { gzipBytes: gzipSize(bytes).size, openMs: Math.round(openMs), editMs: Math.round(editMs) };
 for (const [k, max] of Object.entries(BUDGET)) {
   check(measured[k] <= max, `${k} ${measured[k]} > ${max}`);
 }

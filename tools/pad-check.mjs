@@ -3,11 +3,11 @@
 // Exits 1 when a check fails, timings included (in CI too: docs/PLANE.md, step 0.2). Prints the measurements as JSON.
 
 import { readFileSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
 import { performance } from 'node:perf_hooks';
 import { instantiate, Analysis, Pad, FX } from '../apps/pad/wasm.js';
 import { decode, KIND } from '../apps/pad/scene.js';
 import { BookAutosave } from '../apps/pad/autosave.js';
+import { gzipSize } from './gzip.mjs';
 
 // docs/DECISIONS.md, "Ludwig Pad's module budget" and "Ludwig Pad reads and writes its JSON itself".
 const BUDGET = { rawBytes: 512 * 1024, gzipBytes: 170 * 1024, inputP99Ms: 1, loadMs: 1500 };
@@ -643,12 +643,12 @@ coverPad.command({ do: 'new_sheet', kind: 'trace', name: 'Clear cover fixture' }
 readSheets();
 check(visibleSheets[1].trace && !visibleSheets[1].covers, 'trace never hides lower ink');
 
-const gzip = gzipSync(bytes, { level: 9 }).length;
+const { size: gzip, zlib } = gzipSize(bytes);
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);
 check(gzip <= BUDGET.gzipBytes, `wasm gzip ${gzip} B`);
-const dGzip = gzipSync(dBytes, { level: 9 }).length;
+const dGzip = gzipSize(dBytes).size;
 check(dGzip <= DRAFTING_GZIP, `drafting gzip ${dGzip} B`);
-const aGzip = gzipSync(aBytes, { level: 9 }).length;
+const aGzip = gzipSize(aBytes).size;
 check(aGzip <= ANALYSIS_GZIP, `analysis gzip ${aGzip} B`);
 // The arrangement's panic paths mark where it is linked: in the analysis module alone.
 check(!dBytes.includes('plane/src/graph.rs') && aBytes.includes('plane/src/graph.rs'), 'the arrangement is linked once');
@@ -663,7 +663,7 @@ check(!bytes.includes('num/flt2dec'), 'the module links core float printing');
 check(!bytes.includes('num/dec2flt'), 'the module links the standard float parser');
 
 const report = {
-  wasm: { raw: bytes.length, gzip },
+  wasm: { raw: bytes.length, gzip, zlib },
   input: { n: lat.length, p50: +p(0.5).toFixed(4), p99: +p(0.99).toFixed(4), max: +lat.at(-1).toFixed(3) },
   load: { strokes: STROKES, bookBytes: book.length, ms: +loadMs.toFixed(1) },
   drafting: { raw: dBytes.length, gzip: dGzip, gzipBudget: DRAFTING_GZIP, hoverP99: +dP99.toFixed(4), denseHoverP95: +denseP95.toFixed(4) },
