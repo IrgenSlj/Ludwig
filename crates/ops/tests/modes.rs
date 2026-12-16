@@ -45,6 +45,8 @@ fn programs_offer_their_modes() {
     let (word, row) = ludwig.opens.unwrap();
     assert_eq!((word, row.id), ("Sketch", "pad"), "Ludwig's Sketch key opens the pad; it is no mode");
     assert!(Program::of("pad").unwrap().opens.is_none());
+    assert_eq!((ludwig.word(Mode::Design), ludwig.word(Mode::Solid)), ("2D", "3D"), "Ludwig's Design reads 2D");
+    assert_eq!(Program::of("pad").unwrap().word(Mode::Design), "Design");
     assert!(Mode::Sketch.profile().awake && Mode::Design.profile().awake);
     assert!(!Mode::Solid.profile().awake, "3D shows and does nothing until the 3D work");
 }

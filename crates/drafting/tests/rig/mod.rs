@@ -43,6 +43,8 @@ impl Rig {
         ];
         edit::commit(&mut book, &mut History::default(), edits, Stamp { nonce: 1, at_ms: 1 }).unwrap();
         pad.command(Command::Load { book: book.to_json() }).unwrap();
+        // Each test picks its tool from Select, so a pick never lands on the tool in hand.
+        pad.command(Command::Pick { tool: "select".into() }).unwrap();
         pad.take_scene();
         Self { pad, t: 1000.0 }
     }

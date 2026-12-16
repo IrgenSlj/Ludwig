@@ -85,11 +85,11 @@ impl Pad {
             self.program.opens.map(|(name, row)| ModeView { id: row.id, name, on: false, state: ModeState::Opens });
         let modes = self.program.modes.iter().map(|&m| ModeView {
             id: m.id(),
-            name: m.name(),
+            name: self.program.word(m),
             on: m == self.mode,
             state: self.state(m),
         });
-        opens.into_iter().chain(modes).collect()
+        modes.chain(opens).collect()
     }
 
     /// Takes a mode the program offers, if it is ready. The tool in hand stays where the mode lists it, or its id;

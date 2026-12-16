@@ -66,6 +66,15 @@ export class Pad {
     this.fx = exports.pad_new(seed >>> 0, epoch);
   }
 
+  /**
+   * Moves the pad into another module, a fresh session there: the page's first Design loads the drafting module and
+   * hands it the book and the settings. Everything holding this pad goes on calling the new module.
+   */
+  swap(exports, seed, epoch) {
+    this.x = exports;
+    this.fx = exports.pad_new(seed >>> 0, epoch);
+  }
+
   /** The exchange buffer's bytes `[0, len)`, valid until the next call into the module. */
   bytes(len) {
     return new Uint8Array(this.x.memory.buffer, this.x.io_ptr(), len);

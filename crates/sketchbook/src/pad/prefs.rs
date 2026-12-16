@@ -155,7 +155,8 @@ impl Pad {
         for kept in &p.last {
             self.take_last(kept);
         }
-        if let Some(e) = self.kept(self.mode, &p.tool) {
+        // The tool comes back where the mode's rail shows it, as the pad sketched with it before its first Design.
+        if let Some(e) = self.kept(self.mode, &p.tool).filter(|&e| self.group_of(e).is_some()) {
             self.start(e);
             self.style = e.preset(p.style);
         }

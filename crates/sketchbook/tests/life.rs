@@ -183,9 +183,8 @@ static HOST: [Entry; 1] = [Entry {
 #[test]
 fn a_host_plugs_its_own_tool() {
     let mut r = Rig::with(Catalogue::with(&HOST));
-    r.cmd(r#"{"do":"pick","tool":"line"}"#);
     let chrome = r.pad.chrome();
-    assert_eq!(chrome.current, "line");
+    assert_eq!(chrome.current, "line", "a hosted pad starts in Design with the host's line");
     assert_eq!(chrome.controls, &[Control::Size]);
     r.drag((100.0, 100.0), (300.0, 160.0));
     let sheet = r.pad.book().sheet(r.pad.active_sheet()).expect("the active sheet");

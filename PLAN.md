@@ -17,7 +17,8 @@ dropped the size pass (V28): size is not a goal, performance is, so the size cei
 growth. M11 is qualified (11.5): a hover paints a face's hatch once, and a hatch lays at most 100,000 marks. The
 hatch key chooses the section's material (N5a, the owner's list B). N6 is under way: the owner approved the modes
 board (V33), the groups are data and the pad follows its mode (Sketch or Design, the `mode` and `program`
-commands); next the page's mode keys and the drafting module loaded on the first Design. The test site shows
+commands), and the page has the mode keys: Design loads the drafting module with the book. Next the new Design
+icons. The test site shows
 Boundary, Area and the material key on `pad/?tools=drafting`.
 Preview 0 runs the 3D comparison host.
 
@@ -74,8 +75,10 @@ approved V33).
 - [x] The groups as data: `ludwig_ops::modes`, each mode a profile of the table's rows, each program its modes.
 - [x] The pad follows its mode: the rail shows the mode's groups, a row takes Sketch's entry by hand and Design's
   from the host, the keys run only the mode's rows, the prefs keep the mode and each group's last entry.
-- [ ] The page: mode keys beside the mark, Design loads the drafting module with the book carried over, Ludwig 2D
-  opens on `program: ludwig`, the new Design icons; pad-check drives the switch.
+- [x] The page: mode keys beside the mark, Design loads the drafting module with the book and the settings carried
+  over (the undo history and the view start afresh there), Ludwig 2D opens on `program: ludwig`; pad-check drives
+  the switch.
+- [ ] The new Design icons (trim, area, snap, issue, 3D, Design) and the rail's missing ones.
 
 ## Follow-on architecture milestones
 

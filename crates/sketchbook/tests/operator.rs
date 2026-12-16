@@ -70,6 +70,7 @@ static HOST: [Entry; 2] = [
 /// Two strokes, the select tool in hand.
 fn rig() -> Rig {
     let mut r = Rig::with(Catalogue::with(&HOST));
+    r.cmd(r#"{"do":"pick","tool":"pencil"}"#);
     r.drag((100.0, 200.0), (300.0, 200.0));
     r.drag((100.0, 300.0), (300.0, 300.0));
     r.settle();

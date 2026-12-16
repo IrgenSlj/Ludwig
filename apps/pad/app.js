@@ -7,13 +7,16 @@ import { Chrome } from './chrome.js';
 import { BookAutosave } from './autosave.js';
 import { ScreenLayer } from './screen.js';
 
-// Ludwig's 2D drafting tools come in a second module, on a page of their own (`?tools=drafting`) that keeps its own
-// book and settings, so the pad's stay as they were.
-const DRAFTING = new URLSearchParams(location.search).get('tools') === 'drafting';
-const MODULE = DRAFTING ? './drafting.wasm' : './pad.wasm';
-const STORE = DRAFTING ? 'ludwig.sketch/1:drafting' : 'ludwig.sketch/1';
-/** What was used last (tool, pen, paper, scale, screen size), handed to the next visit. */
-const PREFS = DRAFTING ? 'ludwig.prefs/1:drafting' : 'ludwig.prefs/1';
+// Ludwig's 2D drafting tools come in a second module. The pad starts on its own module and loads that one on the
+// first Design (or at once, when it was left in Design). Ludwig 2D is a page of its own (`?tools=drafting`): the
+// drafting module from the start, Ludwig's modes, and its own book and settings, so the pad's stay as they were.
+const LUDWIG = new URLSearchParams(location.search).get('tools') === 'drafting';
+const PAD_WASM = new URL('./pad.wasm', import.meta.url);
+const DRAFTING_WASM = new URL('./drafting.wasm', import.meta.url);
+const ANALYSIS_WASM = new URL('./analysis.wasm', import.meta.url);
+const STORE = LUDWIG ? 'ludwig.sketch/1:drafting' : 'ludwig.sketch/1';
+/** What was used last (mode, tool, pen, paper, scale, screen size), handed to the next visit. */
+const PREFS = LUDWIG ? 'ludwig.prefs/1:drafting' : 'ludwig.prefs/1';
 const PLOT_INSTRUMENTS = 'ludwig.plot-instruments/1';
 /** Ms between frames of a liquid's moving light. */
 const FLOW_MS = 66;
@@ -26,12 +29,24 @@ function stored(name) {
   }
 }
 
+/** Whether stored settings were left in this mode. */
+function leftIn(prefs, mode) {
+  try {
+    return JSON.parse(prefs).mode === mode;
+  } catch {
+    return false;
+  }
+}
+
 async function main() {
-  if (DRAFTING) document.title = 'Ludwig 2D';
-  const analysis = DRAFTING ? new Analysis() : null;
-  const exports = await instantiate(new URL(MODULE, import.meta.url), analysis);
+  if (LUDWIG) document.title = 'Ludwig 2D';
+  // The pad says what to keep for next time; it is written when it changes.
+  let kept = stored(PREFS) || '';
+  let analysis = LUDWIG || leftIn(kept, 'design') ? new Analysis() : null;
+  const exports = await instantiate(analysis ? DRAFTING_WASM : PAD_WASM, analysis);
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
   const pad = new Pad(exports, seed, Date.now());
+  if (LUDWIG) pad.command({ do: 'program', program: 'ludwig' });
   const canvas = document.getElementById('pad');
   const painter = new Painter(canvas);
   const video = document.getElementById('screen-view');
@@ -92,10 +107,38 @@ async function main() {
   window.addEventListener('pagehide', store);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && store());
 
-  const chrome = new Chrome(document, send, pad, canvas, screen, plot, DRAFTING);
+  // The region tools' module comes after first paint (docs/PLANE.md 11.4a).
+  const regions = () =>
+    requestAnimationFrame(() => setTimeout(() => analysis.load(ANALYSIS_WASM).catch(console.error)));
 
-  // The pad says what to keep for next time; it is written when it changes.
-  let kept = stored(PREFS) || '';
+  // The first Design: the drafting module takes over with the book and the settings. The undo history and the view
+  // start afresh there.
+  let loading = null;
+  const design = async (mode) => {
+    const link = new Analysis();
+    const x = await instantiate(DRAFTING_WASM, link);
+    store();
+    const book = pad.book();
+    const prefs = { ...pad.chrome().prefs, mode };
+    analysis = link;
+    pad.swap(x, seed, Date.now());
+    let bits = pad.fx | pad.command({ do: 'resize', ...painter.fit() });
+    bits |= pad.command({ do: 'load', book }) | pad.command({ do: 'prefs', prefs });
+    fx((bits & ~FX.BOOK) | FX.SCENE | FX.VIEW | FX.CHROME);
+    regions();
+  };
+  // A mode key, as the pad sent it: take the mode, load its module first, or open the program the key names.
+  const mode = (m) => {
+    if (m.state === 'ready') send({ do: 'mode', mode: m.id });
+    else if (m.state === 'load' && !loading) {
+      loading = design(m.id)
+        .catch((e) => chrome.toast(`${m.name} did not load: ${e.message}`))
+        .finally(() => (loading = null));
+    } else if (m.state === 'opens') location.assign(`./?host=${encodeURIComponent(document.title)}`);
+  };
+
+  const chrome = new Chrome(document, send, pad, canvas, screen, plot, mode);
+
   const keep = (prefs) => {
     const text = JSON.stringify(prefs);
     if (text === kept) return;
@@ -197,10 +240,7 @@ async function main() {
     e.preventDefault();
   });
   fx(pad.fx | FX.SCENE | FX.VIEW | FX.CHROME);
-  // The region tools' module comes after first paint (docs/PLANE.md 11.4a).
-  if (analysis) {
-    requestAnimationFrame(() => setTimeout(() => analysis.load(new URL('./analysis.wasm', import.meta.url)).catch(console.error)));
-  }
+  if (analysis) regions();
   window.pad = { pad, painter, send }; // for the console and checks
 }
 

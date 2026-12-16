@@ -82,12 +82,14 @@ impl Profile {
     }
 }
 
-/// A program: the modes it offers, the first opened on a first visit, and a key that opens another program beside
-/// them (Ludwig's Sketch key opens the pad; it is no mode).
+/// A program: the modes it offers, the first opened on a first visit, the words its keys read where they differ from
+/// the mode's name, and a key after them that opens another program (Ludwig's Sketch key opens the pad; it is no
+/// mode).
 #[derive(Debug)]
 pub struct Program {
     pub id: &'static str,
     pub modes: &'static [Mode],
+    pub words: &'static [(Mode, &'static str)],
     /// The key's word and the row it runs.
     pub opens: Option<(&'static str, &'static C)>,
 }
@@ -97,11 +99,21 @@ impl Program {
     pub fn of(id: &str) -> Option<&'static Program> {
         PROGRAMS.into_iter().find(|p| p.id == id)
     }
+
+    /// The word a mode's key reads in this program.
+    pub fn word(&self, mode: Mode) -> &'static str {
+        self.words.iter().find(|(m, _)| *m == mode).map_or(mode.name(), |(_, w)| w)
+    }
 }
 
-pub static PAD: Program = Program { id: "pad", modes: &[Mode::Sketch, Mode::Design], opens: None };
-pub static LUDWIG: Program =
-    Program { id: "ludwig", modes: &[Mode::Design, Mode::Solid], opens: Some(("Sketch", &l::PAD)) };
+pub static PAD: Program = Program { id: "pad", modes: &[Mode::Sketch, Mode::Design], words: &[], opens: None };
+/// Ludwig's Design reads 2D, beside its 3D.
+pub static LUDWIG: Program = Program {
+    id: "ludwig",
+    modes: &[Mode::Design, Mode::Solid],
+    words: &[(Mode::Design, "2D")],
+    opens: Some(("Sketch", &l::PAD)),
+};
 pub static PROGRAMS: [&Program; 2] = [&PAD, &LUDWIG];
 
 /// First in every mode: select, the hand and match properties.

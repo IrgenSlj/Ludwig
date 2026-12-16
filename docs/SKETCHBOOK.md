@@ -26,7 +26,8 @@ Outside the crate:
 
 - `crates/sketchbook-web` exports one `Pad` to wasm. It holds the export attributes only. Built with its feature
   `drafting`, the same exports run Ludwig's 2D drafting tools on top of the pad's: the second module, which the
-  client loads on the page `?tools=drafting`, with a book of its own; only it exports the call and its commit. It
+  pad loads on its first Design, and Ludwig 2D (the page `?tools=drafting`, with a book of its own) from the start;
+  only it exports the call and its commit. It
   finds no region itself: it asks the page through two imports (`analysis.ask`, `analysis.take`), and the page
   carries the question's bytes to a third module, `analysis.wasm` (`crates/analysis-web`), loaded after first
   paint; until then Boundary is refused as not loaded. Commands and chrome state cross as JSON. Scene changes
@@ -36,7 +37,7 @@ Outside the crate:
   drawn above the desk (the compass, the quick rule, an edge's reading). A metal part whose first run has four
   points is a bar, shaded across; any other is lit as a round.
 - `apps/pad/` is the browser client: ES modules, no build step, no third-party code.
-  - `wasm.js` loads the module and wraps the exports.
+  - `wasm.js` loads the module and wraps the exports; `Pad.swap` moves a pad into another module, a fresh session.
   - `scene.js` decodes the scene records; it touches no DOM, so Node tests use it too.
   - `input.js` turns pointer events, coalesced samples and pressure into inputs.
   - `paint.js` draws the scene to a canvas: one `Path2D` per item version and one transform per frame. A paper
@@ -50,6 +51,8 @@ Outside the crate:
     with a lit bevel and a shadow only outside the body, metal shaded across, engraving in the ink the scope gives.
   - `chrome.js` builds one rail of round keys on the left, headed by the file key (the mark), and renders the
     chrome state into it. There is no top or bottom bar. It delegates to:
+    - `modes.js`: the mode keys beside the mark, words as the program names them; a key whose mode needs its
+      module first, or that opens another program, goes back to `app.js`.
     - `keys.js`: the round key, its tap and hold binding, and the column of smaller keys a key opens beside the
       rail (a 350 ms hold, or a tap on a value key). Still holding, a drag walks the column one key per 28 px, or
       onto the key under the finger; the release picks it, by mouse, pen or touch alike.
@@ -93,6 +96,8 @@ Outside the crate:
     `--sheet OUT.svg` writes the review sheet of both fits. A tool that is also a Ludwig command (pan, polyline,
     delete, undo, zoom fit, import, export) uses that command's drawing and seed.
   - `app.js` wires them together and keeps the book and the settings record (`ludwig.prefs/1`) in browser storage.
+    The pad starts on its own module, or on the drafting module when the record was left in Design; the first
+    Design loads that module, then hands it the book and the record. The undo history and the view start afresh.
 - `tools/pad.sh` builds the module; `node tools/pad-check.mjs` runs it headless against the budgets below.
 
 ## Flow

@@ -453,13 +453,13 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V8 | Order after M8: the shortest way to an issued drawing | M8 → M11 → M12 → M13 → M14 → acceptance, then M9, M10 |
 | V9 | Our own stroke lettering for drawing text | PLANE M13 (D4) |
 | V10 | A dimension takes the current pen | PLANE M12 |
-| V11 | Mode buttons beside the app logo, top left, in Ludwig and the pad: Sketch and Design, more later | Building (N6): the pad takes `mode`; the keys next |
+| V11 | Mode buttons beside the app logo, top left, in Ludwig and the pad: Sketch and Design, more later | Built 2026-12-16 (N6): the keys beside the mark; Design loads its module on the first switch. Icons next |
 | V12 | A first split of the commands per mode. Sketch: hand-drawn lines and compositions, the instruments drawn as themselves, few minimal buttons. Design: the advanced 2D commands with snap, Ludwig's core 2D | Built in the engine 2026-12-16 (`ludwig_ops::modes`, the pad follows its mode); the page next (N6) |
 | V13 | More mode profiles later; custom ones imported and exported | After PLAN N11, with V16 |
-| V14 | Ludwig's 2D view drops the pad's sketch mode, sketch tools and instruments, and looks like a 2D/3D modeller's 2D viewport | PLAN N6 |
+| V14 | Ludwig's 2D view drops the pad's sketch mode, sketch tools and instruments, and looks like a 2D/3D modeller's 2D viewport | Built 2026-12-16 (N6): Ludwig 2D shows only the Design groups; its Sketch key opens the pad |
 | V15 | Keep the minimalist language: grouped command buttons that hide when not needed | Rule for V11–V17 |
 | V16 | Arrange all on-screen commands once 2D is complete | After PLAN N11, M9 and M10 |
-| V17 | A 3D mode button, inactive until 3D is built | PLAN N6 |
+| V17 | A 3D mode button, inactive until 3D is built | Built 2026-12-16 (N6): faint, does nothing |
 | V18 | Check the deployment: the owner saw no change in the browser preview | Done 2026-12-15: the site builds green; M8 and M11 are kernel-only, so nothing shows yet |
 | V19 | Work efficiently and methodically; ask in few words | Standing |
 | V20 | Record every idea and comment of the session | Standing: this section and `verbatim.md` |
@@ -475,5 +475,18 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V30 | Don't split the pad (C3: `sketchbook` into the document and the pad) until both are ready and it is clear the two have little left to evolve together | Done 2026-12-16: C3 out of the queue; decision "The sketchbook stays one crate until the document and the pad have settled" |
 | V31 | Research an open-source PDF tool the owner named (the name is in `lab/research/`), for PDF import and export | Done 2026-12-16 (lab `pdf-io`): our own writer for export, plus a measure viewport at the sheet scale (PLANE M14, N10); import stays on the reader approved for W2 (O1) |
 | V32 | Saving as SVG is not settled: research it further when the step comes | Open: N9 starts with research |
-| V33 | The plan is good; go on with it (the modes board, draft 1: read as A, word keys, and the new Design icons) | Building 2026-12-16 (N6) |
+| V33 | The plan is good; go on with it (the modes board, draft 1) | Building 2026-12-16 (N6): first read as A, word keys; corrected by V34 to B |
+| V34 | The mode keys: the board's B, one switch whose inked thumb slides to the chosen mode | Building 2026-12-16 (N6) |
+| V35 | Modify's key looks like trim: Modify gets an icon of its own | Building 2026-12-16 (N6) |
+| V36 | Design's Inquire group is called Area | Building 2026-12-16 (N6) |
+| V37 | A key that does nothing in a mode does not appear; nothing shows greyed out (3D's key waits for the 3D work) | Building 2026-12-16 (N6) |
+| V38 | A key shared by modes looks the same in each, and shows where it is relevant | Building 2026-12-16 (N6) |
+| V39 | Ludwig is one program: 2D, 3D and the pad. One codebase until the 2D and 3D kernels and views are done; no double code | Building 2026-12-16: decision "Ludwig is one program; the pad is its sketch supermode" |
+| V40 | The preview is one Ludwig site: it opens in Ludwig 2D, with the pad's launch key at the bottom left | Planned (N6b) |
+| V41 | The pad opens in front of Ludwig on a blank infinite sheet, in Sketch | Planned (N6b) |
+| V42 | "Share Ludwig" in the pad's layers, beside share screen: what Ludwig shows, live in the pad, to trace | Planned (N6c) |
+| V43 | Stopping either share keeps its last frame as an image on an infinite-sheet layer, to go on tracing | Planned (N6c) |
+| V44 | The one in front runs, the one behind idles: the pad is Ludwig's sketch supermode, Ludwig its own; they share the 2D section | Planned (N6b) |
+| V45 | Later: pick Ludwig's sheets and views to trace in the pad, and more such links | Deferred: after N11 |
+| V46 | The standalone pad is exported from this codebase, never forked; make the direction clear in every doc | Building 2026-12-16: AGENTS, PLAN, MASTERPLAN, SKETCHBOOK, decisions |
 

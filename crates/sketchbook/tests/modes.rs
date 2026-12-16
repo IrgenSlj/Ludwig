@@ -65,6 +65,8 @@ fn a_hosted_pad_designs_and_the_mode_says_whose_hatch_a_tap_takes() {
     let mut r = Rig::with(Catalogue::with(&HOST));
     assert_eq!(modes(&r), [("sketch", false, ModeState::Ready), ("design", true, ModeState::Ready)]);
     assert_eq!(groups(&r), ["select", "lines", "annotate", "issue"], "a group shows when the host brings a row");
+    let c = r.pad.chrome();
+    assert_eq!((c.current, c.group), ("line", Some("lines")), "a hosted pad starts with Design's first line tool");
     // The host's hatch has no value keys; the pad's hand hatch has its pattern's.
     r.cmd(r#"{"do":"pick","tool":"hatch"}"#);
     let c = r.pad.chrome();
@@ -89,8 +91,10 @@ fn ludwig_opens_the_pad_for_sketching_and_keeps_3d_asleep() {
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
     assert_eq!(
         modes(&r),
-        [("pad", false, ModeState::Opens), ("design", true, ModeState::Ready), ("3d", false, ModeState::Asleep)]
+        [("design", true, ModeState::Ready), ("3d", false, ModeState::Asleep), ("pad", false, ModeState::Opens)]
     );
+    let words: Vec<_> = r.pad.chrome().modes.iter().map(|m| m.name).collect();
+    assert_eq!(words, ["2D", "3D", "Sketch"], "the board's words: Ludwig's Design reads 2D");
     assert!(!try_cmd(&mut r, r#"{"do":"mode","mode":"3d"}"#), "3D waits for its work");
     assert!(!try_cmd(&mut r, r#"{"do":"mode","mode":"sketch"}"#), "Ludwig sketches in the pad");
     assert!(!try_cmd(&mut r, r#"{"do":"program","program":"paint"}"#));
@@ -110,4 +114,13 @@ fn the_prefs_keep_the_mode_and_each_groups_last_entry() {
     next.cmd(r#"{"do":"mode","mode":"design"}"#);
     let lines = next.pad.chrome().groups.into_iter().find(|g| g.id == "lines").unwrap();
     assert_eq!(lines.last, "polyline", "Design's draw key remembers its polyline");
+    // The page's first Design: the pad's record, its pencil in hand, comes to the drafting module in Design.
+    let pad = Rig::new();
+    let mut prefs = pad.pad.chrome().prefs;
+    assert_eq!(prefs.tool, "pencil");
+    prefs.mode = Some("design".into());
+    let mut moved = Rig::with(Catalogue::with(&HOST));
+    moved.cmd(&format!(r#"{{"do":"prefs","prefs":{}}}"#, json::to_string(&prefs)));
+    let c = moved.pad.chrome();
+    assert_eq!((c.current, c.group), ("line", Some("lines")), "no pencil off the rail in Design");
 }

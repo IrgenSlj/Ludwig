@@ -8,6 +8,7 @@ import { esc, railEdge } from './dom.js';
 import { keyIcon } from './icons.js';
 import { key, Column } from './keys.js';
 import { Tools } from './tools.js';
+import { Modes } from './modes.js';
 import { Values } from './values.js';
 import { Layers } from './layers.js';
 import { FileMenu } from './file.js';
@@ -31,12 +32,12 @@ const ZOOM = [
 export class Chrome {
   /**
    * `send(cmd)` runs a pad command and says whether the pad took it; `pad.book()` gives the book's text;
-   * `canvas` is the drawn sheet.
+   * `canvas` is the drawn sheet; `mode(key)` acts on a mode key the pad sent.
    */
-  constructor(root, send, pad, canvas, screen, plot, drafting) {
+  constructor(root, send, pad, canvas, screen, plot, mode) {
     const $ = (sel) => root.querySelector(sel);
     this.send = send;
-    this.drafting = drafting;
+    this.modes = new Modes($('#modes'), mode);
     this.el = { rail: $('#rail'), foot: $('#foot'), hint: $('#hint'), toastBox: $('#toast'), bar: $('#bar') };
     this.toolMode = $('#tool-mode');
     this.toolMode.addEventListener('click', () => send({ do: 'cycle' }));
@@ -131,7 +132,10 @@ export class Chrome {
     this.undo.hidden = !s.can_undo;
     this.redo.hidden = !s.can_redo;
     this.tools.render(s);
+    this.modes.render(s.modes);
     this.values.render(s);
+    // After the value keys, which may wrap the rail into a second column.
+    this.modes.place(railEdge() + 12);
     this.layers.render(s);
     this.settings.render(s);
     this.calibrate.render(s);
@@ -183,7 +187,7 @@ export class Chrome {
     if (s.tool === 'rotate') say.push('Pick a pivot, then an angle from sheet +X · Esc cancels');
     else if (s.tool === 'mirror') say.push('Pick two points on the mirror axis');
     else if (s.tool === 'scale') say.push('Pick a pivot, then points at the original and desired distances');
-    else if (this.drafting && s.tool === 'line') say.push('Pick two points · Enter finishes the chain');
+    else if (s.tool === 'line' && s.modes.some((m) => m.on && m.id === 'design')) say.push('Pick two points · Enter finishes the chain');
     else if (s.tool === 'circle') say.push([
       'Pick a centre, then a point on the circle',
       'Pick both ends of a diameter',

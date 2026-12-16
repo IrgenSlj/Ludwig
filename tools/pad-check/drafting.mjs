@@ -5,7 +5,7 @@ import { performance } from 'node:perf_hooks';
 import { instantiate, Analysis, Pad, FX } from '../../apps/pad/wasm.js';
 import { decode, KIND } from '../../apps/pad/scene.js';
 import { BUDGET, check } from './common.mjs';
-import { pad } from './pad.mjs';
+import { pad, bytes, book as strokes } from './pad.mjs';
 
 // The second module: the pad with Ludwig's 2D drafting tools on top (docs/PLANE.md, 2.4d). Line and polyline driven
 // as the client does; their picks snap, so a pick near an end lands on it to the bit.
@@ -14,7 +14,14 @@ const dBytes = readFileSync(new URL('../../apps/pad/drafting.wasm', import.meta.
 const aBytes = readFileSync(new URL('../../apps/pad/analysis.wasm', import.meta.url));
 const analysis = new Analysis();
 await analysis.load(aBytes);
-const dPad = new Pad(await instantiate(dBytes, analysis), 7, 0);
+// A pad on the drafting module starts in Design with its line in hand; each check picks its tool from Select, since a
+// pick of the tool in hand puts it down.
+const drafting = async (seed, link) => {
+  const made = new Pad(await instantiate(dBytes, link), seed, 0);
+  made.command({ do: 'pick', tool: 'select' });
+  return made;
+};
+const dPad = await drafting(7, analysis);
 const dLat = [];
 let dT = 0;
 let dDraft = null;
@@ -66,7 +73,7 @@ check(paths().length === 1003, `drafting: ${paths().length} paths`);
 check(dP99 <= BUDGET.inputP99Ms, `drafting hover p99 ${dP99.toFixed(3)} ms`);
 // Fill one aperture with 1,000 parallel lines in scrambled order. Far ends
 // keep the endpoint snap from hiding the intersection sweep's cost.
-const dense = new Pad(await instantiate(dBytes, analysis), 12, 0);
+const dense = await drafting(12, analysis);
 dense.command({ do: 'resize', width: 1200, height: 800 });
 const one = dense.call({ id: 'line', args: { refs: [[-100, 0], [100, 0]] } });
 dense.commit(one);
@@ -179,7 +186,7 @@ check(bits(byId(origin.meta.id).body.spans[0].to) === bits(exact), 'one undo res
 check(/uniform scale/.test(refusal(() => dPad.call({ id: 'scale', args: { ...scaleArgs, factor_y: 3 } }))),
   'scale refuses an axis-specific factor');
 
-const circlePad = new Pad(await instantiate(dBytes, analysis), 12, 0);
+const circlePad = await drafting(12, analysis);
 const circleArgs = [{ center: [0, 0], radius: 5 }, { diameter: [[-5, 0], [5, 0]] }, { through: [[0, 5], [-5, 0], [5, 0]] }];
 const circles = circleArgs.map((args) => circlePad.call({ id: 'circle', args, checks: [{ item: 0, length: 10 * Math.PI }] }));
 check(circles.every((p) => p.ok && p.made[0].body.circle_radius === 5
@@ -195,7 +202,7 @@ const fromCircle = (on) => circlePad.call({ id: 'line', args: { refs: [on, [10, 
 check(fromCircle({ on: 'quadrant', curve, quarter: 0 }).made[0].length === 5, 'reopened circle provides quadrant snaps');
 check(/does not resolve/.test(refusal(() => fromCircle({ on: 'end', curve, t: 0 }))), 'circle has no seam endpoint');
 
-const tangentPad = new Pad(await instantiate(dBytes, analysis), 14, 0);
+const tangentPad = await drafting(14, analysis);
 tangentPad.command({ do: 'resize', width: 1200, height: 800 });
 const tangentLines = [[[-80, 0], [80, 0]], [[0, -80], [0, 80]]].map(refs => {
   const proposal = tangentPad.call({ id: 'line', args: { refs } });
@@ -249,7 +256,7 @@ check(ttrItems().some(i => bits(i.body) === bits(inscribed.made[0].body)), 'the 
 tangentPad.command({ do: 'undo' });
 check(ttrItems().length === 3, 'one undo removes only the three-tangent circle');
 
-const arcPad = new Pad(await instantiate(dBytes, analysis), 13, 0);
+const arcPad = await drafting(13, analysis);
 const arcArgs = [
   { through: [[0, 0], [5, 5], [10, 0]] },
   { start: [0, 0], center: [5, 0], end: [10, 0], ccw: false },
@@ -284,7 +291,7 @@ check(/tangent_ends/.test(refusal(() => arcPad.call({
   id: 'polyline', args: { refs: [[-5, 0], [0, 0], [5, 5]], tangent_ends: [1] },
 }))), 'a tangent arc needs a previous span');
 
-const shapePad = new Pad(await instantiate(dBytes, analysis), 15, 0);
+const shapePad = await drafting(15, analysis);
 for (const [id, args, start, spans] of [
   ['rectangle', { corners: [[8530000, -6000000], [8530010, -5999993]] }, [8530000, -6000000], 4],
   ['rectangle', { side_height: [[0, 0], [4, 3], [0, 5]] }, [0, 0], 4],
@@ -300,7 +307,7 @@ check(/sides/.test(refusal(() => shapePad.call({
   id: 'polygon', args: { sides: 2, side_midpoint: [[0, 0], [10, 0]] },
 }))), 'an invalid polygon count refuses');
 
-const cutPad = new Pad(await instantiate(dBytes, analysis), 16, 0);
+const cutPad = await drafting(16, analysis);
 const fences = [[[-25, 0], [25, 0]], [[-10, -5], [-10, 5]], [[10, -5], [10, 5]], [[35, -5], [35, 5]]];
 const cutIds = fences.map(refs => {
   const line = cutPad.call({ id: 'line', args: { refs } });
@@ -325,7 +332,7 @@ check(extension.made.length === 0 && bits(extension.changed[0].body.spans[0].to)
 cutPad.commit(extension);
 check(cutItems().find(i => i.meta.id === trim.made[0].id).body.spans[0].to[0] === 35, 'extend retains the path id');
 
-const cornerPad = new Pad(await instantiate(dBytes, analysis), 17, 0);
+const cornerPad = await drafting(17, analysis);
 const square = cornerPad.call({ id: 'rectangle', args: { corners: [[0, 0], [60, 30]] } });
 cornerPad.commit(square);
 const squareId = square.made[0].id;
@@ -353,9 +360,9 @@ check(bits(roundedSaved.body.spans[1].center) === bits([30, 30]), 'reopened fill
 // Boundary and the section hatch in the page: the fixture's calls replayed give the native bridge's answers to the
 // bit; a pick gives the call's paths; a hover over the arched frame stays inside the input budget.
 const frame = JSON.parse(readFileSync(new URL('../../fixtures/plane/boundary.json', import.meta.url), 'utf8'));
-const unloaded = new Pad(await instantiate(dBytes, new Analysis()), frame.seed, 0);
+const unloaded = await drafting(frame.seed, new Analysis());
 check(/not loaded yet/.test(refusal(() => unloaded.call(frame.boundary))), 'a region before the analysis module loads');
-const framePad = new Pad(await instantiate(dBytes, analysis), frame.seed, 0);
+const framePad = await drafting(frame.seed, analysis);
 for (const c of frame.calls) framePad.commit(framePad.call(c));
 const region = framePad.call(frame.boundary);
 check(bits(region) === bits(frame.proposal), "the page's region of the arched frame is the native one to the bit");
@@ -411,7 +418,7 @@ const hP99 = Math.max(hBand, hOpening, hNear);
 check(hP99 <= BUDGET.inputP99Ms, `section hatch hover p99 ${hP99.toFixed(3)} ms`);
 
 // The material key (N5a): once the style names a material, a pick in the face lays the call's hatch in it.
-const keyPad = new Pad(await instantiate(dBytes, analysis), frame.seed, 0);
+const keyPad = await drafting(frame.seed, analysis);
 for (const c of frame.calls) keyPad.commit(keyPad.call(c));
 keyPad.command({ do: 'resize', width: 1200, height: 800 });
 const metal = keyPad.call({ id: 'hatch', args: { ...frame.hatch.args, material: 'LW-METAL' } });
@@ -424,5 +431,29 @@ const laid = JSON.parse(keyPad.book()).sheets[0].items.at(-1).body;
 check(laid.section?.material === 'LW-METAL' && bits(laid) === bits(metal.made[0].body),
   "a pick after the material key lays the call's hatch in that material");
 
+
+// The page's first Design (N6): the pad alone refuses Design; moved into the drafting module as the page moves it, with
+// its book and settings, it opens in Design with the sheet's items, and Sketch is a tap away there.
+const keys = (p) => p.chrome().modes.map((m) => `${m.id}:${m.state}${m.on ? '*' : ''}`).join(' ');
+const counts = (p) => JSON.parse(p.book()).sheets.map((s) => s.items.length).join();
+const lone = new Pad(await instantiate(bytes), 5, 0);
+lone.command({ do: 'resize', width: 1200, height: 800 });
+lone.command({ do: 'load', book: strokes });
+check(keys(lone) === 'sketch:ready* design:load', `the pad alone: ${keys(lone)}`);
+check(/not ready/.test(refusal(() => lone.command({ do: 'mode', mode: 'design' }))), 'the pad alone refuses Design');
+const before = counts(lone);
+const carried = lone.book();
+const settings = { ...lone.chrome().prefs, mode: 'design' };
+lone.swap(await instantiate(dBytes, analysis), 5, 0);
+lone.command({ do: 'resize', width: 1200, height: 800 });
+lone.command({ do: 'load', book: carried });
+lone.command({ do: 'prefs', prefs: settings });
+check(keys(lone) === 'sketch:ready design:ready*', `moved into the drafting module: ${keys(lone)}`);
+check(counts(lone) === before && before !== '0', `the sheet's items carry over: ${counts(lone)} of ${before}`);
+lone.command({ do: 'mode', mode: 'sketch' });
+check(lone.chrome().groups.some((g) => g.id === 'draw'), 'Sketch is a tap away in the drafting module');
+const ludwig = await drafting(6, analysis);
+ludwig.command({ do: 'program', program: 'ludwig' });
+check(keys(ludwig) === 'design:ready* 3d:asleep pad:opens', `Ludwig 2D: ${keys(ludwig)}`);
 
 export { dBytes, aBytes, dP99, denseP95, fP99, hP99 };

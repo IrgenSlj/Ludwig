@@ -235,7 +235,8 @@ fn the_next_session_finds_the_desk_as_it_was_left() {
 fn settings_kept_by_an_earlier_pad_still_read() {
     let mut r = Rig::new();
     r.cmd(r#"{"do":"prefs","prefs":{"tool":"polyline","straight":true}}"#);
-    assert_eq!(r.pad.chrome().tool, "line");
+    // The polyline is Design's line now, off Sketch's rail: the pad keeps its pencil.
+    assert_eq!(r.pad.chrome().tool, "pencil");
     let mut r = Rig::new();
     r.cmd(r#"{"do":"prefs","prefs":{"last":["hand"]}}"#);
     assert!(r.pad.chrome().groups.iter().any(|g| g.last == "pan"));

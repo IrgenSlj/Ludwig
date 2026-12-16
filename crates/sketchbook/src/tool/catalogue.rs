@@ -400,6 +400,13 @@ impl Catalogue {
         self.find(p::PENCIL.id).unwrap_or(&ENTRIES[0])
     }
 
+    /// The entry a session starts with in a mode: the pencil in Sketch; elsewhere the first the mode lists in its
+    /// drawing group, the one after Select.
+    pub fn first_in(&self, mode: Mode) -> &'static Entry {
+        let draws = mode.profile().groups.get(1).filter(|_| mode != Mode::Sketch);
+        draws.and_then(|g| g.rows.iter().find_map(|&r| self.of_row(mode, r).next())).unwrap_or_else(|| self.first())
+    }
+
     /// Breaks of the catalogue's rules, for a host's tests: ids unique, a tool or an aid each, an entry under its
     /// command's id unless it is a variant of its command's own entry, and the lifecycle its kind runs.
     pub fn faults(&self) -> Vec<String> {

@@ -172,8 +172,8 @@ pub struct Pad {
 impl Pad {
     pub fn new(config: Config) -> Self {
         let seed = config.seed.max(1);
-        let entry = config.catalogue.first();
         let mode = if config.catalogue.hosted() { Mode::Design } else { Mode::Sketch };
+        let entry = config.catalogue.first_in(mode);
         let mut pad = Self {
             book: Book::new(config.project),
             history: History::default(),
