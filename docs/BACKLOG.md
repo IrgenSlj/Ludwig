@@ -11,7 +11,7 @@ verbatim messages are kept locally in `lab/research/owner-notes/verbatim.md`. An
   compiled to wasm. JavaScript only draws and forwards pointer events, so the prototype cannot drift from the
   tested logic. That drift is what made the double tap feel inconsistent.
 - **Stages S1–S8 run in order.** Each ends with:
-  - the gates green: CI's four (fmt, clippy, `-D warnings` tests, `cargo deny`), and locally the wasm tests, `node
+  - the gates green: CI's five (fmt, clippy, `-D warnings` tests, the wasm tests, `cargo deny`), and locally `node
     tools/pad-check.mjs` after a pad change, `node tools/web-check.mjs` after a preview change and the OCCT tests
     after an engine or kernel change (T10);
   - commits of up to about 400 changed lines, tests and goldens aside; a bigger step splits (T8);
