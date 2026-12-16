@@ -38,13 +38,14 @@ by hand in Sketch, a section hatch in Design).
 | Mode | Groups |
 |---|---|
 | Sketch (pad) | Select: select, pan, match properties · Draw: free line and the media · Instruments: scale rule, set squares, drafting head, protractor, shape template, compass, glasses · Erase · Hatch, by hand · Notes: text, sticky note, paper tape · Dimension, plain · Paper and sheets |
-| Design (pad, Ludwig 2D) | Select · Draw: line, polyline, rectangle, polygon, circle, arc · Modify: trim, extend, fillet, chamfer, offset · Transform: move, copy, rotate, mirror, scale, array · Annotate: dimension, text, section hatch, boundary · Inquire: area · Issue: sheets (SVG at N9, PDF at N10) |
-| 3D (Ludwig, asleep) | Select · View: orbit, view, work plane · Solids; it wakes at basic 3D |
+| Design (pad, Ludwig 2D) | Select · Draw: line, polyline, rectangle, polygon, circle, arc · Modify: trim, extend, fillet, chamfer, offset · Transform: move, copy, rotate, mirror, scale, array · Annotate: dimension, text, section hatch, boundary · Area: area · Issue: sheets (SVG at N9, PDF at N10) |
+| 3D (Ludwig, asleep: hidden) | Select · View: orbit, view, work plane · Solids; it shows when it wakes, at basic 3D |
 
 Snap joins Design as a group when its kinds and tracking are rows to toggle. In every mode, on no group key: the
 mark and file (save, open, import, export, print), undo and redo, delete, zoom, underlays, the current pen, display
-settings, ask. The pad offers Sketch and Design; Ludwig offers Design and 3D, and a Sketch key that opens the pad: no
-mode (owner, 2026-12-16).
+settings, ask. The pad offers Sketch and Design; Ludwig offers Design (its 2D) and 3D. A mode that does nothing yet
+does not show, and the switch shows only with two modes or more. Ludwig opens the pad, its sketch supermode, from
+the launch key at the bottom left: no mode (owner, 2026-12-16; decision "Ludwig is one program").
 
 ## Which program uses which
 

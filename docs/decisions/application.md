@@ -18,13 +18,46 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **AI routing and approval defaults:** which models run on-device vs remote, and the default approval policy per
   risk class.
 
+## Ludwig is one program; the pad is its sketch supermode (V39–V46, 2026-12-16)
+
+- **Status:** accepted (owner, 2026-12-16: "Ludwig is one (includes 2D, 3D and the pad)"; "try to avoid double
+  code at all costs"). Building as N6b and N6c.
+- **Decision:**
+  - Ludwig is one program: 2D, 3D and the pad. The pad is Ludwig's sketch supermode and Ludwig is its own; each has
+    what the other lacks, and they share the 2D section (the pad's Design mode is Ludwig 2D's tools, one module).
+  - One codebase, no code twice, until the 2D and 3D kernels and views are done. The sketchbook stays one crate
+    meanwhile ("The sketchbook stays one crate until the document and the pad have settled").
+  - One public site. It opens in Ludwig 2D, with the pad's launch key at the bottom left. The pad opens in front of
+    Ludwig on its own blank infinite sheet, in Sketch. On the web it is the same page in a same-origin frame
+    (`?program=pad&host=Ludwig`), so each keeps its own module, book and settings. The one in front runs; the one
+    behind sleeps (no frames, no timers).
+  - The pad can trace Ludwig: Share Ludwig, in the pad's layers beside Share screen, shows Ludwig's drawing.
+    Stopping either share keeps the last frame as an image on a layer, placed where it showed, to trace on. Later
+    the pad picks Ludwig's sheets and views to trace (V45).
+  - A standalone pad, when it ships alone, is exported from this repository by a build step, never forked, so every
+    pad release comes from the maintained source.
+  - A key that does nothing in a mode does not show; nothing is greyed out. A key shared by modes looks the same in
+    each, because icons are keyed by command and entry, never by mode.
+- **Why:** the owner's direction. One page in a frame keeps one code, isolates the two documents without a
+  refactor, matches the host protocol the pad already speaks (`apps/pad/host.js`), and is the standalone pad as it
+  is. Sharpen pass: `lab/research/plan-review-2026-12-16/sharpen-one-ludwig.md`.
+- **Rejected:** two instances in one document (every id, listener and storage key scoped: a large refactor that
+  shows nothing); navigating between pages (not in front, no share); one session holding both documents (breaks the
+  standalone export and the single writer); a media stream for Share Ludwig (Ludwig sleeps while covered, so a
+  frame taken when the pad comes to the front shows the same).
+- **Would reverse it:** a device that cannot hold both modules at once, or the frame failing pen or focus on a
+  tablet (then: the pad replaces Ludwig in the page, the drawing kept).
+- **Tests:** N6c's Rust tests place the kept image; pad-check runs both programs; the site is checked by hand.
+
 ## A mode is a profile of the table's rows, and says whose gesture a shared row takes (N6, V11–V17, 2026-12-16)
 
-- **Status:** accepted (owner, 2026-12-16: "The plan is good", on board "Modes", draft 1: option A, word keys).
+- **Status:** accepted (owner, 2026-12-16: "The plan is good", on board "Modes", draft 1; the keys' look is option
+  B, one switch, V34).
 - **Decision:** a mode is data in `ludwig_ops::modes`: named groups of rows in rail order, one key per group, ids
   unique across modes so a program keeps one last used command for each. A program lists its modes (the pad:
-  Sketch, Design; Ludwig: Design, 3D asleep) and may carry a key that opens another program (Ludwig's Sketch key
-  opens the pad). The split itself is in COMMANDS "Modes".
+  Sketch, Design; Ludwig: Design, 3D asleep). An asleep mode does not show, and the switch shows only with two
+  modes or more. Ludwig opens the pad from its launch key ("Ludwig is one program"). The split itself is in
+  COMMANDS "Modes".
   - A row hosted by both programs is one command whose host decides hand mark or exact (`ops::table`). On a page
     that runs both, the mode is that host: Sketch takes the pad's entries, Design takes Ludwig's where it has one
     for the row and the pad's elsewhere. So the hatch is by hand in Sketch and a section hatch in Design.
@@ -32,7 +65,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   - The pad's page loads the drafting module on the first switch to Design and carries the book over; the mode is
     a preference, so the next visit opens where the last ended.
   - Washes follow "One key and one wash per group": select and Design's Draw sky, Sketch's Draw yellow,
-    instruments, dimension and inquire teal, erase, modify and transform rose, hatch salmon, notes and annotate
+    instruments, dimension and area teal, erase, modify and transform rose, hatch salmon, notes and annotate
     green, paper and issue cream, solids lilac.
 - **Why:** V12 splits the pad's hand from Ludwig's exact 2D; V14 gives Ludwig 2D a modeller's viewport. Data in
   `ops` lets the agent, the pad and Ludwig's client read one split.
@@ -136,7 +169,9 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 ## Proposed: Ludwig and the Pad share cores, not screens (2026-12-12)
 
 - **Status:** proposed; W0 and W1 built (see "K0 is the base maths" in [kernel.md](kernel.md) and "The command
-  table and its lifecycle are a crate" below). The owner asked for it ("even if it means that we have to go back
+  table and its lifecycle are a crate" below). On the web the pad and Ludwig are one page ("Ludwig is one
+  program"); "sharing screens" below is rejected for the native shell only. N6c builds the underlay core's first
+  slice, the kept frame. The owner asked for it ("even if it means that we have to go back
   and rewrite") and trusts the process. The parts that need a new dependency wait for the owner.
 - **Decision:** every feature both programs use is a pure Rust core: values, operations and checks; no I/O; the
   same bits on wasm. Each program hosts the core through a thin adapter: the pad through wasm and JS, Ludwig

@@ -1,7 +1,9 @@
 # Sketchbook architecture
 
 The sketchbook is one module: light, fast, and usable outside Ludwig. Its browser app is **Ludwig Pad**
-(`apps/pad/`). Every rule that must behave the same on every device lives once, in Rust, under test. The browser
+(`apps/pad/`). Ludwig is one program, and the pad is its sketch supermode: the same page serves Ludwig 2D and the
+pad, which opens in front of Ludwig in a frame of the same page, and a standalone pad is exported from this
+repository (decision "Ludwig is one program; the pad is its sketch supermode"). Every rule that must behave the same on every device lives once, in Rust, under test. The browser
 forwards input and paints. Prototype 4 kept tap timing, tools, undo and geometry in one script, so its double tap
 behaved differently from the tested recognizer. Prototype 5 is a rewrite on this plan, not an extension of P4. P4
 stays in the lab as reference only.

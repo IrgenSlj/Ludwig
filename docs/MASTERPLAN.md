@@ -26,6 +26,16 @@ headless. The only thing it needs from today's work is that the engine never
 depends on the UI and that every output is a deterministic function of a
 revision.
 
+### One program: 2D, 3D and the pad
+
+Ludwig is one program with supermodes: Ludwig (2D, and 3D when it does something) and the pad, its sketch
+supermode. The pad opens in front of Ludwig; the one in front runs and the one behind sleeps. They share the 2D
+section: the pad's Design mode is Ludwig 2D's tools, the same module. Each has what the other lacks (the pad its
+hand media and instruments, Ludwig its exact views and sheets), and the pad can trace what Ludwig shows. Until the
+2D and 3D kernels and views are done they are built as one, with no code twice. A standalone pad is exported from
+this repository when it ships alone, never forked. Decision: "Ludwig is one program; the pad is its sketch
+supermode" in [decisions/application.md](decisions/application.md).
+
 ### The process spine
 
 Modes say how a person works. The design process ([PROCESS.md](PROCESS.md))

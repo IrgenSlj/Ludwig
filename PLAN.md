@@ -15,11 +15,12 @@ material crate's one clip, arcs included. The section hatch is built (11.4): dra
 catalogue material, arcs kept, the page's module equal to native to the bit and the arched frame over MCP. The owner
 dropped the size pass (V28): size is not a goal, performance is, so the size ceilings are now guards against unusual
 growth. M11 is qualified (11.5): a hover paints a face's hatch once, and a hatch lays at most 100,000 marks. The
-hatch key chooses the section's material (N5a, the owner's list B). N6 is under way: the owner approved the modes
-board (V33), the groups are data and the pad follows its mode (Sketch or Design, the `mode` and `program`
-commands), and the page has the mode keys: Design loads the drafting module with the book. Next the new Design
-icons. The test site shows
-Boundary, Area and the material key on `pad/?tools=drafting`.
+hatch key chooses the section's material (N5a, the owner's list B). N6 is under way: the groups are data, the pad
+follows its mode (the `mode` and `program` commands), the page switches modes (Design loads the drafting module
+with the book) and the Design rail has its icons. Next the owner's answer on the keys (V34–V38): one switch, no
+greyed keys, Area, a Modify icon. Then N6b and N6c: **Ludwig is one program** (V39–V46, decision "Ludwig is one
+program; the pad is its sketch supermode"): one site that opens in Ludwig 2D, the pad in front of it from a key at
+the bottom left, and Share Ludwig. The test site shows Boundary, Area and the material key on `pad/?tools=drafting`.
 Preview 0 runs the 3D comparison host.
 
 ## Now and next
@@ -49,7 +50,9 @@ closed-form areas.
 | N5 | M11 boundary, area and measure; the hatch clip on arcs | The arched frame's face and hole found by a pick, areas equal to the closed form. On the site: pick a face in Ludwig 2D, read its area, hatch it | done 2026-12-16 (11.5 qualified); [PLANE M11](docs/PLANE.md#m11-boundary-area-measure-hatch) |
 | N5a | The section hatch's material chosen by hand: a value on Ludwig 2D's hatch key, as the light hatch's pattern is, each material's look drawn as the light patterns are (a pick lays concrete until then) | On the site: choose a material, hatch a face in it; the drafting module under its ceiling. One board for the owner's look first | done 2026-12-16: list B, a grid by group (V29); a pick after the key equals the call to the bit |
 | P1 | The size pass, before N6 (moved 2026-12-16: the one clip and the section hatch use room V26 set aside for N6), for the pad and drafting modules: the map first (`node tools/wasm-size.mjs pad`); fewer instantiations of `Vec` and iterator code, the JSON codec, first-use code into lazy modules; the release build tuned | Both modules smaller by N6's estimate (3 KiB) or more, with no behaviour changed; each ceiling lowered to the measured size plus 3 KiB for N6 plus 1 KiB | dropped 2026-12-16 (owner, V28): size is not a goal, performance is; the ceilings became guards (pad 256 KiB, drafting 384 KiB, analysis 64 KiB); findings in `lab/research/pad-size/` |
-| N6 | Modes, first version (BACKLOG V11–V15, V17, and stage D5's mark with its row of keys): mode keys beside the mark, top left. The split as data: each `ops` row names its modes, a profile is named groups of row ids. Design loads the drafting module on the first switch (fallback: reload into `?tools=drafting` with the book). One board for the owner's look first | On the site: the pad switches Sketch and Design and the sheet's items carry over; Ludwig 2D opens with the Design groups and a Sketch key that opens the pad; its 3D key shows and does nothing; each module under its ceiling | [below](#modes-first-version) |
+| N6 | Modes, first version (BACKLOG V11–V15, V17, V34–V38, and stage D5's mark with its row of keys): one mode switch beside the mark, top left. The split as data: each `ops` row names its modes, a profile is named groups of row ids. Design loads the drafting module on the first switch. One board for the owner's look first | On the site: the pad switches Sketch and Design and the sheet's items carry over; Ludwig 2D opens with the Design groups and no switch until a second mode does something (3D waits, hidden); each module under its ceiling | [below](#modes-first-version) |
+| N6b | One Ludwig (V39–V41, V44): the site opens in Ludwig 2D; a key at the bottom left opens the pad in front, the same page in a frame, on its own blank infinite sheet in Sketch; the one behind sleeps. Each program keeps its own book and settings | On the site: open the pad, sketch, close it, reopen it and find the sketch; Ludwig's drawing and settings untouched; the one behind paints no frames; the 3D test page off the public site until 3D is a mode | [below](#one-ludwig) |
+| N6c | Share Ludwig and the kept frame (V42, V43): a key beside Share screen in the pad's layers shows Ludwig's drawing to trace; stopping either share keeps its last frame on an image layer, placed where it showed. The first slice of the underlay core | Rust: the kept image registered with the strokes after a pan and a zoom, undo removes it. On the site: share Ludwig, trace, stop, pan, the frame stays under the lines; save and reopen keep it | [below](#one-ludwig) |
 | C3 | Critique fix (V27): research splitting `sketchbook` (23.8 k of 56.7 k Rust lines, two layers) into the document (book, items, codec, edits) and the pad (session, gestures, tools, desk) | A note in `lab/research/` with the cut, the moved items and the wasm size before and after; built only if it pays | deferred 2026-12-16 (owner, V30): not before the document and the pad are both ready and have little left to evolve together; see decision "The sketchbook stays one crate until the document and the pad have settled" |
 | N7 | M12 dimensions in the current pen | Each kind measures exactly and follows its snaps after an edit | [PLANE M12](docs/PLANE.md#m12-dimension) |
 | N8 | M13 stroke lettering after ISO 3098 type B | Digits, signs and capitals as exact lines and arcs; the same bits on WASI | [PLANE M13](docs/PLANE.md#m13-lettering) |
@@ -67,10 +70,10 @@ Engineering evidence behind the baseline is in [ENGINEERING-REVIEW](docs/ENGINEE
 
 ### Modes, first version
 
-The pad has Sketch and Design; Ludwig has 2D (Design) and 3D, and reaches the sketch tools only through its
-Sketch key, which opens the pad. The groups are data (`ludwig_ops::modes`); the split is in
-[COMMANDS "Modes"](docs/COMMANDS.md#modes). The keys' look: words beside the mark (board "Modes", draft 1, option A,
-approved V33).
+The pad has Sketch and Design; Ludwig has 2D (Design) and 3D, and reaches the sketch tools through the pad, which
+opens in front of it (N6b). The groups are data (`ludwig_ops::modes`); the split is in
+[COMMANDS "Modes"](docs/COMMANDS.md#modes). The keys' look: one switch beside the mark, its inked thumb on the
+chosen mode (board "Modes", draft 1, option B, V34).
 
 - [x] The groups as data: `ludwig_ops::modes`, each mode a profile of the table's rows, each program its modes.
 - [x] The pad follows its mode: the rail shows the mode's groups, a row takes Sketch's entry by hand and Design's
@@ -79,6 +82,27 @@ approved V33).
   over (the undo history and the view start afresh there), Ludwig 2D opens on `program: ludwig`; pad-check drives
   the switch.
 - [x] The Design rail's icons: rectangle, polygon, circle, trim, extend, fillet, chamfer, boundary, area, issue.
+- [ ] The owner's answer (V34–V38): one switch; a mode that does nothing yet is hidden, and no switch shows under
+  two modes; the opener leaves the modes for the launch key (N6b); Inquire is Area; Modify gets its own icon, shown
+  until a command in it is used.
+
+### One Ludwig
+
+Ludwig is one program: 2D, 3D and the pad, one codebase (decision "Ludwig is one program; the pad is its sketch
+supermode"). The pad is Ludwig's sketch supermode and Ludwig its own: the one in front runs, the one behind sleeps,
+and they share the 2D section (the pad's Design is Ludwig 2D's tools). The sharpen pass is in
+`lab/research/plan-review-2026-12-16/sharpen-one-ludwig.md`.
+
+- [ ] N6b.1 Each program keeps its own book and settings in the browser (storage keys by program), so the pad never
+  opens on Ludwig's drawing or mode.
+- [ ] N6b.2 The site's root is Ludwig 2D; the page's program is set by the build, `?program=pad` gives the pad.
+  The 3D test page leaves the public site until 3D is a mode; `tools/web-check.mjs` keeps checking it.
+- [ ] N6b.3 The launch key at the bottom left (where the hosted pad has its close key); the pad opens in front in a
+  same-origin frame, focused; close gives Ludwig back. The one behind sleeps: no frames, no timers, no resize work.
+- [ ] N6c.1 Rust: an image layer in the book and a `keep` command placing an image by the current view; undoable.
+- [ ] N6c.2 The page: image bytes in the browser's database by content hash, painted under the sheets, saved into
+  the file; Share Ludwig beside Share screen; stopping either share keeps the last frame.
+- Later (V45, after N11): pick Ludwig's sheets and views to trace, and more such links.
 
 ## Follow-on architecture milestones
 

@@ -1,8 +1,10 @@
 # AGENTS.md
 
 Ludwig is a 2D/3D precision modelling application. A native Rust engine owns the document; a browser client
-(later a desktop shell, MCP and an agent) sends it commands. Ludwig Pad, its sketchbook, also runs alone in a
-browser. Before work, read the **Status** paragraph of `PLAN.md` (the state, the next step, what waits on the
+(later a desktop shell, MCP and an agent) sends it commands. **Ludwig is one program: 2D, 3D and the pad.** The pad,
+its sketchbook, is Ludwig's sketch supermode: it opens in front of Ludwig, the one behind sleeps, and they share the
+2D section. One codebase, no code twice; a standalone pad is later exported from this repository, never forked
+(decision "Ludwig is one program; the pad is its sketch supermode"). Before work, read the **Status** paragraph of `PLAN.md` (the state, the next step, what waits on the
 owner), then `docs/WORKSPACE.md` (each crate's ownership, allowed dependencies and the workspace rules).
 
 ## Shared rules
