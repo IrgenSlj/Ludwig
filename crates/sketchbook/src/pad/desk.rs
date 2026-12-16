@@ -126,16 +126,6 @@ impl Pad {
         }
         let (scope, at, touch) = (self.scope(), self.view.to_sheet(e.at), e.pointer == Pointer::Touch);
         let taken = self.instruments.taken.contains(&e.id);
-        if e.phase == Phase::Down && e.button == Button::Primary && self.instruments.desk.placing() {
-            let ins = &mut self.instruments;
-            ins.desk.press(e.id, at, touch, &scope);
-            ins.taken.push(e.id);
-            ins.tapped = None;
-            ins.taps = Taps::new();
-            ins.hover = None;
-            self.changed.chrome = true;
-            return true;
-        }
         if !taken && self.tool.before_desk() {
             return false;
         }
@@ -187,9 +177,9 @@ impl Pad {
                         ins.taps = Taps::new();
                         ins.desk.resize(kind, 1.0, &scope);
                     }
-                    (true, Some((kind, On::Badge(handle)))) => {
+                    (true, Some((kind, On::Centre))) => {
                         ins.taps = Taps::new();
-                        ins.desk.place_handle(kind, handle);
+                        ins.desk.recentre(kind);
                     }
                     (true, Some((kind, On::Body))) => {
                         ins.taps = Taps::new();

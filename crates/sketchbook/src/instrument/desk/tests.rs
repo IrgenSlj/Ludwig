@@ -1,4 +1,5 @@
 use super::*;
+use crate::paint::Geom;
 
 fn scope() -> Scope {
     Scope { units_per_px: 0.5, px_per_mm: 4.0, real_per_unit: None, paper_per_unit: 1.0, dark: false }
@@ -100,7 +101,7 @@ fn records_round_trip_and_drop_bad_poses() {
         dir: Vec2::new(2.0, 0.0),
         out: true,
         size: 1.0,
-        handles: Handles::default(),
+        centre: None,
     });
     let back = Desk::from_records(&r);
     assert_eq!(back.kinds().collect::<Vec<_>>(), [Kind::Rule]);
@@ -126,7 +127,7 @@ fn the_rule_and_both_set_squares_capture_each_perimeter_and_window_side() {
             dir: Dir2::X.vec(),
             out: true,
             size: 1.0,
-            handles: Handles { move_at: Some(Point2::new(300.0, 300.0)), rotate_at: Some(Point2::new(340.0, 300.0)) },
+            centre: None,
         }]);
         for (i, edge) in form.edges.iter().enumerate() {
             let from = match *edge {
@@ -137,5 +138,72 @@ fn the_rule_and_both_set_squares_capture_each_perimeter_and_window_side() {
             assert_eq!(desk.capture(from, 0.5, &scope), Some(Held::Edge { kind, edge: i }), "{kind:?} {edge:?}");
         }
         desk.drop_grab();
+    }
+}
+
+/// D17's invariants: the mark moves alone; a turn, a levelling and a resize keep its sheet point still; a resize
+/// keeps its place on the instrument; a double tap's reset puts it back on the pivot.
+#[test]
+fn the_centre_mark_drags_alone_and_a_turn_keeps_it_still() {
+    let s = scope();
+    let mut d = rule_desk();
+    let zero = Point2::new(300.0, 468.0);
+    assert!(d.press(1, zero, false, &s), "the mark starts on the pivot, the zero");
+    assert!(matches!(d.grab(), Some(Grab::Centre { .. })));
+    let mark = Point2::new(500.0, 500.0);
+    assert!(d.drag(1, mark, false, &s) && d.release(1));
+    let l = d.find(Kind::Rule).unwrap();
+    assert_eq!((l.pose.at, l.pose.dir), (zero, Dir2::X), "the rule stays");
+    assert!(l.centre.unwrap().distance(Point2::new(100.0, 16.0)) < 1e-12);
+    let at = |d: &Desk| {
+        let l = d.find(Kind::Rule).unwrap();
+        Desk::place(l, &s).sheet(l.centre.unwrap())
+    };
+    let grip = zero + Vec2::new(368.0, 32.0);
+    assert!(d.press(2, grip, false, &s));
+    let to = mark + angle::turn(Dir2::new(grip - mark).unwrap(), angle::degree(44)) * (grip - mark).length();
+    assert!(d.drag(2, to, false, &s) && d.release(2));
+    assert!((d.find(Kind::Rule).unwrap().pose.dir.vec() - angle::degree(45).vec()).length() < 1e-12);
+    assert!(at(&d).distance(mark) < 1e-9, "turned about the mark");
+    assert!(d.level(Kind::Rule, &s) && at(&d).distance(mark) < 1e-9, "levelled about the mark");
+    assert!(d.recentre(Kind::Rule) && d.find(Kind::Rule).unwrap().centre.is_none());
+    assert!(!d.recentre(Kind::Protractor), "only one that is out");
+}
+
+#[test]
+fn the_knob_sizes_about_the_mark_which_keeps_its_place_on_the_dial() {
+    let s = scope();
+    let mut d = Desk::default();
+    d.lay(Kind::Protractor, Point2::new(500.0, 500.0), (Point2::default(), Point2::new(1000.0, 1000.0)), &s);
+    d.laid[0].centre = Some(Point2::new(10.0, 20.0));
+    let place = Desk::place(&d.laid[0], &s);
+    let (at, knob) = (place.sheet(Point2::new(10.0, 20.0)), place.sheet(d.laid[0].form.knob.unwrap().0));
+    assert!(d.press(1, knob, false, &s) && matches!(d.grab(), Some(Grab::Size { .. })));
+    assert!(d.drag(1, at + (knob - at) * 2.0, false, &s) && d.release(1));
+    let l = d.find(Kind::Protractor).unwrap();
+    assert_eq!(l.form.size, 2.0, "300 mm across");
+    assert!(l.centre.unwrap().distance(Point2::new(20.0, 40.0)) < 1e-12, "its place on the dial as the dial grows");
+    assert!(Desk::place(l, &s).sheet(l.centre.unwrap()).distance(at) < 1e-9, "and on the sheet");
+}
+
+#[test]
+fn the_mark_is_kept_with_the_desk_and_a_bad_one_left_out() {
+    let mut r = rule_desk().records();
+    r[0].centre = Some(Point2::new(100.0, 16.0));
+    let back: DeskRecord = crate::json::from_str(&crate::json::to_string(&r[0])).unwrap();
+    assert_eq!(back, r[0]);
+    assert_eq!(Desk::from_records(&r).records(), r);
+    r[0].centre = Some(Point2::new(f64::NAN, 0.0));
+    assert_eq!(Desk::from_records(&r).records()[0].centre, None);
+}
+
+#[test]
+fn the_turn_ring_and_the_mark_are_drawn_at_the_knobs_weight() {
+    let s = scope();
+    let shown = rule_desk().marks(&s, None);
+    let parts = &shown[0].coats[0].parts;
+    assert_eq!(parts.len(), 2, "the ring and the mark; no move key");
+    for p in parts {
+        assert!(matches!(p.geom, Geom::Lines { width, .. } if width == 1.15 * s.units_per_px), "{p:?}");
     }
 }

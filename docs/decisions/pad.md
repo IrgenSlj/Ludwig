@@ -2,6 +2,24 @@
 
 How the Pad's tools, instruments and keys behave in the hand. The index is [DECISIONS.md](../DECISIONS.md).
 
+## An instrument moves from its body and turns about a centre mark (D15, D16, D17, 2026-12-16)
+
+The owner: no move key, just press anywhere and drag; the rotate key had become small, with a plus; rotation and
+size should turn about a centre the person places; two-finger turn on touch stays. So the move key goes and a press
+on the body moves the instrument (the drawing strip inside its edges still draws, D14). The grip shows a ring arrow
+10 mm across at the size knob's line weight (1.15 px), in place of the cross. A centre mark, a cross 8 mm across with
+a small circle, starts on the pivot. Select drags it anywhere, on or off the instrument, in instrument mm, so it
+follows every move, turn and size. The grip's turn, the knob's size and the turn chip all go about it; a double tap
+on it puts it back on the pivot. A drawing tool gives way: an edge or the protractor's ray centre wins over the
+mark, so a stroke can start on the zero. The mark is kept with the desk (`centre`, written only when moved) and on
+the shelf, and a sized instrument scales it with its form.
+
+- **Replaces:** the placeable move and rotate handles (a double tap on a cross, a drag, Esc to finish), with their
+  `move_at` and `rotate_at` settings; older settings still read, the two fields ignored.
+- **Would reverse it:** a person who wants to move an instrument while a drawing tool is in hand and the body is
+  all drawing strip, as on a narrow rule.
+- **Size:** the pad 171,471 B gzip, 876 B smaller.
+
 ## Round glasses and a cocktail glass: lenses drawn again, not copied (D10, D11, 2026-12-13)
 
 Two pad instruments of character lie on the desk beside the drafting set, each one fixed size and true on the glass.
@@ -42,8 +60,8 @@ points it measures; a later step may bind it.
 ## The protractor and the template come in sizes, set by a knob (D8, 2026-12-12)
 
 The protractor and the shape template carry a size knob, a square dish beside the round grip (on the template, at
-the other end of the grip's row). A drag on it resizes the instrument about its pivot by the pointer's distance
-from the pivot, settling on the nearest size: the protractor at the common 100, 150, 180, 200, 250 and 300 mm
+the other end of the grip's row). A drag on it resizes the instrument about its centre mark (amended 2026-12-16,
+D17; was its pivot) by the pointer's distance from the mark, settling on the nearest size: the protractor at the common 100, 150, 180, 200, 250 and 300 mm
 across, the template at 0.75, 1, 1.5 and 2 times its plate. With Alt it goes freely between the smallest and the
 largest, the protractor by whole mm, the template by twentieths. A double tap on the knob brings the standard size
 back (150 mm, the plate as made), as one on the grip brings it level. The size is read beside the knob while it is

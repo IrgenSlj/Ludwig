@@ -175,7 +175,7 @@ impl Pad {
     /// put down and the pad rests in select.
     pub(super) fn esc(&mut self) {
         self.changed.chrome = true;
-        if self.instruments.desk.end_placement() || self.tune_restore() || self.values_home() {
+        if self.tune_restore() || self.values_home() {
             return;
         }
         if self.full && !self.tool.busy() {

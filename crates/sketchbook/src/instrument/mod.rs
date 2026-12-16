@@ -23,7 +23,6 @@ pub use desk::{Desk, DeskRecord, Grab, On};
 pub use edge::{Edge, Held};
 pub use figure::{Sweep, compass, straight};
 pub use form::{Dial, Form, Label, Lens, Metal, Scale, Sizing};
-pub use handles::{Handle, Handles};
 pub use look::{Coat, Look, Posed, Reading, Shown};
 
 use crate::json::names;

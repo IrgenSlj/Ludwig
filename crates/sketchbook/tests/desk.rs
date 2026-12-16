@@ -311,44 +311,27 @@ fn the_ink_edge_accounts_for_width_and_keeps_its_alignment_after_reopen() {
 }
 
 #[test]
-fn both_controls_can_be_moved_off_the_rule_and_retain_their_actions() {
+fn select_drags_the_centre_mark_and_a_double_tap_puts_it_back() {
     let mut r = with_rule();
     let before = r.pad.chrome().prefs.desk[0];
-    let grip = (400.0 + 84.0 * PX, 300.0);
-    let move_at = (grip.0 - 44.0, grip.1);
-    let place = |r: &mut Rig, from: (f64, f64), to: (f64, f64)| {
-        r.click(from.0 + 13.0, from.1 - 13.0);
-        r.click(from.0 + 13.0, from.1 - 13.0);
-        assert!(r.pad.chrome().placing_handle);
-        r.drag(from, to);
-        assert!(r.pad.chrome().placing_handle);
-    };
-    let rotate_out = (680.0, 180.0);
-    place(&mut r, grip, rotate_out);
-    r.cmd(r#"{"do":"cancel"}"#);
-    assert!(!r.pad.chrome().placing_handle);
-    let move_out = (610.0, 440.0);
-    place(&mut r, move_at, move_out);
-    r.click(650.0, 510.0);
+    // The grip is at 184 × 16 mm on the rule; the mark starts on the zero.
+    let zero = (400.0 + 84.0 * PX - 184.0 * PX, 300.0 + 16.0 * PX);
+    r.drag(zero, (zero.0 + 20.0 * PX, zero.1));
+    assert_eq!((r.items(), r.pad.chrome().prefs.desk[0].centre), (1, None), "the pencil draws from the zero");
+    r.cmd(r#"{"do":"pick","tool":"select"}"#);
+    r.drag(zero, (400.0, 300.0));
     let s = r.pad.chrome();
-    assert!(!s.placing_handle);
-    assert_eq!((s.prefs.desk[0].at, s.prefs.desk[0].dir), (before.at, before.dir));
-    assert!(s.prefs.desk[0].handles.rotate_at.is_some() && s.prefs.desk[0].handles.move_at.is_some());
-    assert_eq!(r.items(), 0, "placing controls consumed the pointing events");
+    let c = s.prefs.desk[0].centre.expect("moved");
+    assert!(c.distance(Point2::new(100.0, 16.0)) < 1e-9, "{c:?}");
+    assert_eq!((s.prefs.desk[0].at, s.prefs.desk[0].dir, r.items()), (before.at, before.dir, 1), "the rule stays");
 
     let saved = json::to_string(&s.prefs);
-    let mut r = Rig::new();
-    r.cmd(&format!(r#"{{"do":"prefs","prefs":{saved}}}"#));
-    assert_eq!(r.pad.chrome().prefs.desk, s.prefs.desk);
-    r.drag(move_out, (move_out.0 + 30.0, move_out.1));
-    let moved = r.pad.chrome().prefs.desk[0];
-    assert!((moved.at.x - before.at.x - 30.0 / PX).abs() < 1e-10);
-    assert_eq!(moved.dir, before.dir);
-    r.drag((rotate_out.0 + 30.0, rotate_out.1), (600.0, 100.0));
-    let turned = r.pad.chrome().prefs.desk[0];
-    assert_ne!(turned.dir, before.dir);
-    assert_eq!(turned.at, moved.at, "the rotation kept the ruler's original pivot");
-    assert_eq!(r.items(), 0);
+    let mut next = Rig::new();
+    next.cmd(&format!(r#"{{"do":"prefs","prefs":{saved}}}"#));
+    assert_eq!(next.pad.chrome().prefs.desk, s.prefs.desk, "kept with the settings");
+    r.click(400.0, 300.0);
+    r.click(400.0, 300.0);
+    assert_eq!(r.pad.chrome().prefs.desk[0].centre, None, "back on the zero");
 }
 
 #[test]

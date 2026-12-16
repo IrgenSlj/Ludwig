@@ -164,13 +164,14 @@ side. The stroke records the boundary and alignment it used. Pressure, tilt and 
 the offset is applied to the live and saved ink. Inside a small radius or cut-out, the derived nib is limited to
 the width the offset can accommodate.
 
-The move and rotate controls have small crosses. Double-tap a cross, then drag that control on or off the
-instrument. Click elsewhere or press Esc to finish. The control follows its instrument after placement. Drag either
-main control to move or rotate as usual. The rotate control still levels an instrument on a double tap.
+An instrument has no move key: a drag anywhere on its body moves it, outside the drawing strip inside its edges.
+The ring arrow at the grip turns it, and a double tap there levels it. Turning and sizing go about the centre mark,
+a small cross in a circle that starts on the pivot. With Select the mark drags anywhere, on or off the instrument;
+a double tap on it puts it back. A drawing tool draws over the mark. Two fingers still turn and move.
 
 The size knob drags freely in the supported range, with Alt for the standard sizes. Settings shows a percentage
 field while the shaper or protractor is out. Their ranges are 75–200% and 66⅔–200%, respectively. The knob's
-double tap returns to 100%. Handle positions, instrument sizes and edge alignment are preferences. The book keeps
+double tap returns to 100%. Centre marks, instrument sizes and edge alignment are preferences. The book keeps
 each stroke's own alignment.
 
 The drawing target continues 6 CSS px inside the top instrument with mouse or pen and 12 px with touch. The clear

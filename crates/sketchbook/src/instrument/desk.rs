@@ -1,15 +1,16 @@
 //! The desk: the instruments laid over the sheets, top last, each kind at most once.
 //!
-//! A press on an instrument's body moves it without turning it (parallel motion); a press on its grip turns it
-//! about its pivot, settling on 15° steps within 2° and on level and plumb within 8°; a second finger while one
-//! holds it turns and moves it with both. A drag on the size knob of the protractor or the template steps it through
-//! its sizes about its pivot, freely with Alt ([`super::size`]). The pressed instrument comes to the top. A stroke
-//! that starts on paper within the band of an edge is held to that edge ([`Desk::capture`]); a press inside a body
-//! never draws.
+//! A press anywhere on an instrument's body moves it without turning it (parallel motion); there is no move key. A
+//! press on its grip's ring turns it about its centre mark, settling on 15° steps within 2° and on level and plumb
+//! within 8°; a second finger while one holds it turns and moves it with both. A drag on the size knob of the
+//! protractor or the template steps it through its sizes about the centre mark, freely with Alt ([`super::size`]).
+//! The mark starts on the instrument's pivot and drags anywhere, on or off it; a double tap puts it back. The pressed
+//! instrument comes to the top. A stroke that starts on paper within the band of an edge is held to that edge
+//! ([`Desk::capture`]); a press inside a body never draws.
 
 use super::edge::{self, Edge, Held};
 use super::form::Form;
-use super::handles::{self, Handle, Handles};
+use super::handles;
 use super::look::{self, Coat, Look, Posed, Shown};
 use super::{Kind, Place, Pose, Scope, size};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
@@ -24,7 +25,8 @@ struct Laid {
     kind: Kind,
     pose: Pose,
     form: Form,
-    handles: Handles,
+    /// The centre mark in instrument mm, where the person put it; on the form's pivot until then.
+    centre: Option<Point2>,
 }
 
 fn mark(parts: Vec<crate::paint::Part>) -> Coat {
@@ -80,48 +82,18 @@ fn spots(centre: Point2, seen: (Point2, Point2)) -> impl Iterator<Item = Point2>
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Grab {
     /// The body: moves it, `last` the pointer's last sheet point.
-    Move {
-        id: u32,
-        kind: Kind,
-        last: Point2,
-        touch: bool,
-    },
-    /// The grip: turns it about its pivot; `from` the pointer's direction from the pivot at the press, `dir` the
-    /// instrument's then.
-    Turn {
-        id: u32,
-        kind: Kind,
-        from: Dir2,
-        dir: Dir2,
-    },
+    Move { id: u32, kind: Kind, last: Point2, touch: bool },
+    /// The grip: turns it about its centre mark; `from` the pointer's direction from the mark at the press, `dir`
+    /// the instrument's then.
+    Turn { id: u32, kind: Kind, from: Dir2, dir: Dir2 },
     /// Two fingers: `a` and `b` their ids and points, `pose` and `span` (b − a) at the second press, `mid` their
     /// midpoint then in instrument mm.
-    Two {
-        a: (u32, Point2),
-        b: (u32, Point2),
-        kind: Kind,
-        pose: Pose,
-        span: Vec2,
-        mid: Point2,
-    },
-    /// The size knob: resizes it about its pivot; `from` the pointer's distance from the pivot at the press, `size`
-    /// the instrument's then.
-    Size {
-        id: u32,
-        kind: Kind,
-        from: f64,
-        size: f64,
-    },
-    /// The small cross only takes taps until the handle placement mode is entered.
-    Badge {
-        id: u32,
-    },
-    Handle {
-        id: u32,
-        kind: Kind,
-        handle: Handle,
-        delta: Vec2,
-    },
+    Two { a: (u32, Point2), b: (u32, Point2), kind: Kind, pose: Pose, span: Vec2, mid: Point2 },
+    /// The size knob: resizes it about its centre mark; `from` the pointer's distance from the mark at the press,
+    /// `size` the instrument's then.
+    Size { id: u32, kind: Kind, from: f64, size: f64 },
+    /// The centre mark: drags it alone, `delta` from the pointer to the mark at the press.
+    Centre { id: u32, kind: Kind, delta: Vec2 },
 }
 
 /// The part of an instrument a point is on.
@@ -130,8 +102,7 @@ pub enum On {
     Body,
     Grip,
     Knob,
-    Move,
-    Badge(Handle),
+    Centre,
 }
 
 /// An instrument as a preference keeps it.
@@ -145,16 +116,16 @@ pub struct DeskRecord {
     pub out: bool,
     /// Its size ([`super::size`]), kept only when not 1.
     pub size: f64,
-    pub handles: Handles,
+    /// The centre mark in instrument mm, when the person moved it.
+    pub centre: Option<Point2>,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct Desk {
     laid: Vec<Laid>,
     /// Put away: where each lay, and its size.
-    shelf: Table<Kind, (Pose, f64, Handles)>,
+    shelf: Table<Kind, (Pose, f64, Option<Point2>)>,
     grab: Option<Grab>,
-    placing: Option<(Kind, Handle)>,
 }
 
 impl Desk {
@@ -175,19 +146,10 @@ impl Desk {
         self.grab
     }
 
-    pub fn placing(&self) -> bool {
-        self.placing.is_some()
-    }
-
-    pub fn place_handle(&mut self, kind: Kind, handle: Handle) {
-        self.placing = Some((kind, handle));
-    }
-
-    pub fn end_placement(&mut self) -> bool {
-        if self.placing.take().is_none() {
-            return false;
-        }
-        self.grab = None;
+    /// Puts an instrument's centre mark back on its pivot. Returns whether it is out.
+    pub fn recentre(&mut self, kind: Kind) -> bool {
+        let Some(l) = self.laid.iter_mut().find(|l| l.kind == kind) else { return false };
+        l.centre = None;
         true
     }
 
@@ -195,30 +157,38 @@ impl Desk {
         self.laid.iter().find(|l| l.kind == kind)
     }
 
-    /// Moves a laid instrument so its pivot lies on `pivot`.
-    fn pin(l: &mut Laid, pivot: Point2, scope: &Scope) {
+    /// Where a laid instrument turns and sizes about, in its mm: the centre mark.
+    fn centre(l: &Laid) -> Point2 {
+        l.centre.unwrap_or(l.form.pivot)
+    }
+
+    /// Moves a laid instrument so its centre mark lies on the sheet point `at`.
+    fn pin(l: &mut Laid, at: Point2, scope: &Scope) {
         let after = Pose { at: Point2::ORIGIN, dir: l.pose.dir }.place(scope.k(l.form.sizing));
-        l.pose.at = pivot - after.vector(l.form.pivot.to_vec());
+        l.pose.at = at - after.vector(Self::centre(l).to_vec());
     }
 
-    /// Turns a laid instrument to `dir` about its pivot, which stays where it is.
+    /// Turns a laid instrument to `dir` about its centre mark, which stays where it is.
     fn turn_to(l: &mut Laid, dir: Dir2, scope: &Scope) {
-        let pivot = Self::place(l, scope).sheet(l.form.pivot);
+        let at = Self::place(l, scope).sheet(Self::centre(l));
         l.pose.dir = dir;
-        Self::pin(l, pivot, scope);
+        Self::pin(l, at, scope);
     }
 
-    /// Remakes an instrument in a size about its pivot. Returns whether it is out.
+    /// Remakes an instrument in a size about its centre mark, which stays where it is on the sheet and, scaled with
+    /// the size, on the instrument. Returns whether it is out.
     pub fn resize(&mut self, kind: Kind, size: f64, scope: &Scope) -> bool {
         let Some(size) = size::read(kind, size) else { return false };
         let Some(l) = self.laid.iter_mut().find(|l| l.kind == kind) else { return false };
-        let pivot = Self::place(l, scope).sheet(l.form.pivot);
+        let at = Self::place(l, scope).sheet(Self::centre(l));
+        let ratio = size / l.form.size;
         l.form = Form::sized(kind, size);
-        Self::pin(l, pivot, scope);
+        l.centre = l.centre.map(|c| Point2::ORIGIN + c.to_vec() * ratio);
+        Self::pin(l, at, scope);
         true
     }
 
-    /// Turns an instrument back level, its own x along the sheet's, about its pivot. Returns whether it is out.
+    /// Turns an instrument back level, its own x along the sheet's, about its centre mark. Returns whether it is out.
     pub fn level(&mut self, kind: Kind, scope: &Scope) -> bool {
         let Some(l) = self.laid.iter_mut().find(|l| l.kind == kind) else { return false };
         Self::turn_to(l, Dir2::X, scope);
@@ -235,8 +205,7 @@ impl Desk {
     /// of the view's edge: `centre` first.
     pub fn lay(&mut self, kind: Kind, centre: Point2, seen: (Point2, Point2), scope: &Scope) {
         self.remove(kind);
-        let (last, size, handles) =
-            self.shelf.get(kind).map_or((None, 1.0, Handles::default()), |&(p, s, h)| (Some(p), s, h));
+        let (last, size, mark) = self.shelf.get(kind).map_or((None, 1.0, None), |&(p, s, c)| (Some(p), s, c));
         let form = Form::sized(kind, size);
         let inside = |p: Point2| p.x >= seen.0.x && p.x <= seen.1.x && p.y >= seen.0.y && p.y <= seen.1.y;
         let pose = match last {
@@ -259,50 +228,27 @@ impl Desk {
                 Pose { at: best.0 - mid, dir }
             }
         };
-        self.laid.push(Laid { kind, pose, form, handles });
+        self.laid.push(Laid { kind, pose, form, centre: mark });
     }
 
     /// Takes an instrument off the desk; it keeps its pose for the next time. Returns whether it was out.
     pub fn remove(&mut self, kind: Kind) -> bool {
         let Some(i) = self.laid.iter().position(|l| l.kind == kind) else { return false };
         let l = self.laid.remove(i);
-        self.shelf.insert(kind, (l.pose, l.form.size, l.handles));
-        if self.placing.is_some_and(|(k, _)| k == kind) {
-            self.end_placement();
-        }
+        self.shelf.insert(kind, (l.pose, l.form.size, l.centre));
         self.grab = None;
         true
-    }
-
-    fn handle_at(l: &Laid, handle: Handle, scope: &Scope) -> Point2 {
-        let place = Self::place(l, scope);
-        place.sheet(l.handles.at(handle, l.form.grip.0, scope.units_per_px / place.k))
-    }
-
-    fn handle_hit(l: &Laid, handle: Handle, p: Point2, scope: &Scope) -> Option<On> {
-        let at = Self::handle_at(l, handle, scope);
-        let px = scope.units_per_px;
-        if p.distance(handles::badge(at, px)) <= handles::BADGE_PX * px {
-            Some(On::Badge(handle))
-        } else if p.distance(at) <= handles::MAIN_PX * px {
-            Some(match handle {
-                Handle::Move => On::Move,
-                Handle::Rotate => On::Grip,
-            })
-        } else {
-            None
-        }
     }
 
     /// The instrument a sheet point is on, top first, and the part.
     pub fn hit(&self, p: Point2, scope: &Scope) -> Option<(Kind, On)> {
         self.laid.iter().rev().find_map(|l| {
-            if let Some(on) = Handle::ALL.into_iter().find_map(|h| Self::handle_hit(l, h, p, scope)) {
-                return Some((l.kind, on));
-            }
             let local = Self::place(l, scope).local(p);
+            if local.distance(Self::centre(l)) <= handles::CENTRE_MM {
+                return Some((l.kind, On::Centre));
+            }
             let (g, r) = l.form.grip;
-            if l.handles.rotate_at.is_none() && local.distance(g) <= r {
+            if local.distance(g) <= r {
                 return Some((l.kind, On::Grip));
             }
             if let Some((c, h)) = l.form.knob
@@ -319,17 +265,6 @@ impl Desk {
 
     /// A press at a sheet point: takes it if it is on an instrument (or is a second finger on a held one).
     pub fn press(&mut self, id: u32, p: Point2, touch: bool, scope: &Scope) -> bool {
-        if let Some((kind, handle)) = self.placing {
-            if self.grab.is_none() {
-                if let Some(l) = self.find(kind).filter(|l| Self::handle_hit(l, handle, p, scope).is_some()) {
-                    let delta = Self::handle_at(l, handle, scope) - p;
-                    self.grab = Some(Grab::Handle { id, kind, handle, delta });
-                } else {
-                    self.end_placement();
-                }
-            }
-            return true;
-        }
         if let Some(Grab::Move { id: a, kind, last, touch: true }) = self.grab
             && touch
             && id != a
@@ -347,12 +282,12 @@ impl Desk {
         let l = self.laid.remove(i);
         self.laid.push(l); // to the top
         let l = self.laid.last().expect("just pushed");
-        let pivot = Self::place(l, scope).sheet(l.form.pivot);
+        let at = Self::place(l, scope).sheet(Self::centre(l));
         self.grab = Some(match on {
-            On::Grip => Grab::Turn { id, kind, from: Dir2::new(p - pivot).unwrap_or(l.pose.dir), dir: l.pose.dir },
-            On::Knob => Grab::Size { id, kind, from: p.distance(pivot).max(1e-9), size: l.form.size },
-            On::Body | On::Move => Grab::Move { id, kind, last: p, touch },
-            On::Badge(_) => Grab::Badge { id },
+            On::Grip => Grab::Turn { id, kind, from: Dir2::new(p - at).unwrap_or(l.pose.dir), dir: l.pose.dir },
+            On::Knob => Grab::Size { id, kind, from: p.distance(at).max(1e-9), size: l.form.size },
+            On::Body => Grab::Move { id, kind, last: p, touch },
+            On::Centre => Grab::Centre { id, kind, delta: at - p },
         });
         true
     }
@@ -362,10 +297,9 @@ impl Desk {
         let Some(grab) = self.grab else { return false };
         let k = |kind: Kind, desk: &Desk| desk.find(kind).map(|l| scope.k(l.form.sizing));
         match grab {
-            Grab::Handle { id: g, kind, handle, delta } if g == id => {
+            Grab::Centre { id: g, kind, delta } if g == id => {
                 let Some(l) = self.laid.iter_mut().find(|l| l.kind == kind) else { return true };
-                let at = Self::place(l, scope).local(p + delta);
-                l.handles.set(handle, at);
+                l.centre = Some(Self::place(l, scope).local(p + delta));
             }
             Grab::Move { id: g, kind, last, touch } if g == id => {
                 if let Some(l) = self.laid.iter_mut().find(|l| l.kind == kind) {
@@ -375,14 +309,14 @@ impl Desk {
             }
             Grab::Turn { id: g, kind, from, dir } if g == id => {
                 let Some(l) = self.laid.iter_mut().find(|l| l.kind == kind) else { return true };
-                let pivot = Self::place(l, scope).sheet(l.form.pivot);
-                let Some(now) = Dir2::new(p - pivot) else { return true };
+                let at = Self::place(l, scope).sheet(Self::centre(l));
+                let Some(now) = Dir2::new(p - at) else { return true };
                 Self::turn_to(l, angle::detent(angle::turn(dir, angle::turn_between(from, now))), scope);
             }
             Grab::Size { id: g, kind, from, size } if g == id => {
                 let Some(l) = self.find(kind) else { return true };
-                let pivot = Self::place(l, scope).sheet(l.form.pivot);
-                let to = size::snap(kind, size * p.distance(pivot) / from, !free);
+                let at = Self::place(l, scope).sheet(Self::centre(l));
+                let to = size::snap(kind, size * p.distance(at) / from, !free);
                 if to != l.form.size {
                     self.resize(kind, to, scope);
                 }
@@ -409,8 +343,7 @@ impl Desk {
                 Grab::Move { id: g, .. }
                 | Grab::Turn { id: g, .. }
                 | Grab::Size { id: g, .. }
-                | Grab::Badge { id: g }
-                | Grab::Handle { id: g, .. },
+                | Grab::Centre { id: g, .. },
             ) if g == id => self.grab = None,
             Some(Grab::Two { a, b, kind, .. }) if a.0 == id || b.0 == id => {
                 let (keep, at) = if a.0 == id { b } else { a };
@@ -426,11 +359,12 @@ impl Desk {
         self.grab = None;
     }
 
-    /// The edge a stroke starting at `p` is held to: a centre mark first, then the nearest edge within the band.
-    /// The band continues halfway into the top instrument body so a finger can find an edge from either side.
+    /// The edge a stroke starting at `p` is held to: the protractor's ray centre first, then the nearest edge within
+    /// the band. The band continues halfway into the top instrument body so a finger can find an edge from either
+    /// side. The centre mark gives way to both: a drawing tool draws there, and Select drags the mark.
     pub fn capture(&self, p: Point2, band_px: f64, scope: &Scope) -> Option<Held> {
         let px = |l: &Laid| scope.units_per_px / Self::place(l, scope).k;
-        let hit = self.hit(p, scope);
+        let hit = self.hit(p, scope).map(|(k, on)| (k, if on == On::Centre { On::Body } else { on }));
         if hit.is_some_and(|(_, on)| on != On::Body) {
             return None;
         }
@@ -515,15 +449,11 @@ impl Desk {
     pub fn marks(&self, scope: &Scope, held: Option<&Held>) -> Vec<Shown> {
         let mut out = Vec::new();
         for l in &self.laid {
-            let mut parts: Vec<_> = Handle::ALL
-                .into_iter()
-                .flat_map(|handle| {
-                    let at = Self::handle_at(l, handle, scope);
-                    handles::marks(handle, at, scope.units_per_px, self.placing == Some((l.kind, handle)))
-                })
-                .collect();
+            let (place, px) = (Self::place(l, scope), scope.units_per_px);
+            let mut parts =
+                vec![handles::ring(l.form.grip.0, &place, px), handles::centre(Self::centre(l), &place, px)];
             if let Some((c, h)) = l.form.knob {
-                parts.push(look::knob(c, h, &Self::place(l, scope), scope));
+                parts.push(look::knob(c, h, &place, scope));
             }
             out.push(Shown { code: l.kind.code(), at: l.pose.at, coats: vec![mark(parts)] });
         }
@@ -535,8 +465,7 @@ impl Desk {
             && let Some(l) = self.find(kind)
         {
             let place = Self::place(l, scope);
-            let parts =
-                look::chip(Self::handle_at(l, Handle::Rotate, scope), &look::degrees(l.pose.dir), scope.units_per_px);
+            let parts = look::chip(place.sheet(l.form.grip.0), &look::degrees(l.pose.dir), scope.units_per_px);
             out.push(Shown { code: kind.code(), at: place.at, coats: vec![mark(parts)] });
         }
         if let Some(Grab::Size { kind, .. }) = self.grab
@@ -553,8 +482,8 @@ impl Desk {
     /// The desk and shelf as preferences keep them, desk bottom to top first.
     pub fn records(&self) -> Vec<DeskRecord> {
         let record =
-            |kind, p: &Pose, out, size, handles| DeskRecord { kind, at: p.at, dir: p.dir.vec(), out, size, handles };
-        let out = self.laid.iter().map(|l| record(l.kind, &l.pose, true, l.form.size, l.handles));
+            |kind, p: &Pose, out, size, centre| DeskRecord { kind, at: p.at, dir: p.dir.vec(), out, size, centre };
+        let out = self.laid.iter().map(|l| record(l.kind, &l.pose, true, l.form.size, l.centre));
         let shelf = self.shelf.iter().filter(|(k, _)| !self.has(*k));
         out.chain(shelf.map(|(kind, (p, s, h))| record(kind, p, false, *s, *h))).collect()
     }
@@ -568,11 +497,11 @@ impl Desk {
                 continue;
             }
             let size = size::read(r.kind, r.size).unwrap_or(1.0);
-            let handles = r.handles.valid();
+            let centre = r.centre.filter(|c| c.is_finite());
             if r.out {
-                desk.laid.push(Laid { kind: r.kind, pose, form: Form::sized(r.kind, size), handles });
+                desk.laid.push(Laid { kind: r.kind, pose, form: Form::sized(r.kind, size), centre });
             } else {
-                desk.shelf.insert(r.kind, (pose, size, handles));
+                desk.shelf.insert(r.kind, (pose, size, centre));
             }
         }
         desk
@@ -592,8 +521,7 @@ impl ToJson for DeskRecord {
             .field("dir", &self.dir)
             .field("out", &self.out)
             .field_if(self.size != 1.0, "size", &self.size)
-            .field_if(self.handles.move_at.is_some(), "move_at", &self.handles.move_at)
-            .field_if(self.handles.rotate_at.is_some(), "rotate_at", &self.handles.rotate_at);
+            .field_if(self.centre.is_some(), "centre", &self.centre);
     }
 }
 
@@ -601,8 +529,7 @@ impl FromJson for DeskRecord {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
         let (kind, at, dir, out) = (f.req("kind")?, f.req("at")?, f.req("dir")?, f.req("out")?);
-        let handles = Handles { move_at: f.opt("move_at")?, rotate_at: f.opt("rotate_at")? };
-        Ok(Self { kind, at, dir, out, size: f.or("size", 1.0)?, handles })
+        Ok(Self { kind, at, dir, out, size: f.or("size", 1.0)?, centre: f.opt("centre")? })
     }
 }
 

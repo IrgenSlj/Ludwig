@@ -1,77 +1,40 @@
-//! Instrument controls in local mm. The small crosses change where a control sits.
-use crate::paint::{Geom, Part, Rgba, SELECT};
+//! The controls drawn on an instrument at the size knob's weight, in its own mm: the turn ring at its grip, and the
+//! centre mark that a turn and a resize keep still, which the person drags where they need it (D16, D17).
+use super::Place;
+use crate::paint::{Geom, Part, SELECT};
 use crate::{Point2, Vec2};
+use ludwig_math::angle;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Handle {
-    Move,
-    Rotate,
+/// The turn ring's radius: the size knob's half-width, so the two read as a pair.
+pub const RING_MM: f64 = 5.0;
+/// How near the centre mark a press takes it, and the reach of its cross.
+pub const CENTRE_MM: f64 = 4.0;
+/// The knob's line, in px.
+pub const WEIGHT_PX: f64 = 1.15;
+
+fn lines(segs: Vec<[Point2; 2]>, px: f64) -> Part {
+    Part { geom: Geom::Lines { segs, width: WEIGHT_PX * px }, colour: SELECT }
 }
 
-impl Handle {
-    pub const ALL: [Self; 2] = [Self::Move, Self::Rotate];
+/// The turn ring about `c`: open on one side, with an arrowhead going round, so it reads as turning.
+pub fn ring(c: Point2, place: &Place, px: f64) -> Part {
+    let dirs = angle::circle(2);
+    let on = |i: usize| c + dirs[i] * RING_MM;
+    let mut segs: Vec<_> = (8..88).map(|i| [place.sheet(on(i)), place.sheet(on(i + 1))]).collect();
+    let (tip, d) = (on(88), dirs[88]);
+    let back = tip - d.perp() * 2.0;
+    segs.push([place.sheet(tip), place.sheet(back + d * 1.3)]);
+    segs.push([place.sheet(tip), place.sheet(back - d * 1.3)]);
+    lines(segs, px)
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Handles {
-    pub move_at: Option<Point2>,
-    pub rotate_at: Option<Point2>,
-}
-
-impl Handles {
-    pub fn at(self, handle: Handle, grip: Point2, local_px: f64) -> Point2 {
-        match handle {
-            Handle::Move => self.move_at.unwrap_or(grip - Vec2::new(44.0 * local_px, 0.0)),
-            Handle::Rotate => self.rotate_at.unwrap_or(grip),
-        }
+/// The centre mark at `c`: a cross through a small ring, as a pivot is drawn.
+pub fn centre(c: Point2, place: &Place, px: f64) -> Part {
+    let dirs = angle::circle(2);
+    let on = |i: usize| place.sheet(c + dirs[i % 96] * (0.45 * CENTRE_MM));
+    let mut segs: Vec<_> = (0..96).step_by(4).map(|i| [on(i), on(i + 4)]).collect();
+    for v in [Vec2::new(CENTRE_MM, 0.0), Vec2::new(0.0, CENTRE_MM)] {
+        segs.push([place.sheet(c - v), place.sheet(c + v)]);
     }
-
-    pub fn set(&mut self, handle: Handle, at: Point2) {
-        let field = match handle {
-            Handle::Move => &mut self.move_at,
-            Handle::Rotate => &mut self.rotate_at,
-        };
-        *field = Some(at);
-    }
-
-    pub fn valid(self) -> Self {
-        Self { move_at: self.move_at.filter(|p| p.is_finite()), rotate_at: self.rotate_at.filter(|p| p.is_finite()) }
-    }
-}
-
-pub const MAIN_PX: f64 = 10.0;
-pub const BADGE_PX: f64 = 8.0;
-
-pub fn badge(p: Point2, px: f64) -> Point2 {
-    p + Vec2::new(13.0 * px, 13.0 * px)
-}
-
-pub fn marks(handle: Handle, at: Point2, px: f64, editing: bool) -> [Part; 4] {
-    let cross = |at, w| {
-        let x = Vec2::new(w * px, 0.0);
-        let y = Vec2::new(0.0, w * px);
-        vec![[at - x, at + x], [at - y, at + y]]
-    };
-    let around = badge(at, px);
-    let dot = |at, r, colour| Part { geom: Geom::Dots { at: vec![at], r: r * px }, colour };
-    let line = |segs, colour| Part { geom: Geom::Lines { segs, width: 1.4 * px }, colour };
-    let icon = match handle {
-        Handle::Move => cross(at, 5.0),
-        Handle::Rotate => {
-            let at = |x, y| at + Vec2::new(x * px, y * px);
-            vec![
-                [at(5.0, 0.0), at(3.0, -4.0)],
-                [at(3.0, -4.0), at(-2.0, -5.0)],
-                [at(-2.0, -5.0), at(-5.0, -1.0)],
-                [at(-5.0, -1.0), at(-4.0, 3.0)],
-                [at(-4.0, 3.0), at(1.0, 5.0)],
-                [at(1.0, 5.0), at(3.0, 2.0)],
-                [at(3.0, 2.0), at(3.0, 6.0)],
-                [at(3.0, 2.0), at(-1.0, 2.0)],
-            ]
-        }
-    };
-    let paper = Rgba(0xfafc_ffeb);
-    let (main, ink) = if editing { (SELECT, paper) } else { (paper, SELECT) };
-    [dot(at, MAIN_PX, main), line(icon, ink), dot(around, BADGE_PX * 0.75, paper), line(cross(around, 3.0), SELECT)]
+    lines(segs, px)
 }
