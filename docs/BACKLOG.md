@@ -283,7 +283,7 @@ The speed term of the smoothing (1€ β) and pen prediction wait for recorded t
 |---|---|---|---|---|
 | J1 | Rebuild the coordinate engine cleanly | Frames, viewport, home (ed3ee77) | — | done |
 | J2 | One engine, no duplicate logic in the browser | `crates/sketchbook-web` and the thin client Ludwig Pad, `apps/pad/`; layers and rules in `docs/SKETCHBOOK.md` | S1 | done |
-| J3 | Fast and light | Budgets: input p99 < 1 ms (0.43 measured); Wasm ≤ 512 KiB raw / 162 KiB gzip (164,545 B gzip on the Ubuntu Pages runner after the Pad view pass); 60 fps panning a 10 000-stroke book checked in S8 | S1, S8 | size pass done; 60 fps check in S8 |
+| J3 | Fast and light | Budgets: input p99 < 1 ms (0.43 measured); Wasm ≤ 512 KiB raw / 177 KiB gzip, temporary until PLAN P1 (173,331 B on 2026-12-16); 60 fps panning a 10 000-stroke book checked in S8 | S1, S8 | size pass done; 60 fps check in S8 |
 | J4 | A clean module, usable in other projects | No workspace dependency (layering test) | — | rule |
 
 ### K. Extension
@@ -466,6 +466,6 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V23 | Push to main often | Standing |
 | V24 | One compact `AGENTS.md` for every agent tool, with the shared rules of all the owner's repositories; `CLAUDE.md` only imports it | Done 2026-12-16; second version of the shared rules the same day |
 | V25 | Ask me all the open questions | Asked 2026-12-16: "Waiting on the owner" and PLAN's open choices, in rounds |
-| V26 | Raise the pad's gzip ceiling to fit the planned pad features, the estimate in "Ludwig Pad's module budget"; a size pass after the last pad feature, then the ceiling lowered to the measured size (agora, 2026-12-16) | to do: next session, before 11.4 |
+| V26 | Raise the pad's gzip ceiling to fit the planned pad features, the estimate in "Ludwig Pad's module budget"; a size pass after the last pad feature, then the ceiling lowered to the measured size (agora, 2026-12-16) | Done 2026-12-16: 177 KiB, from the size map (`tools/wasm-size.mjs`); the size pass is PLAN P1, after N6 |
 | V27 | Critique the project, put the fixes in the plan, ask what is needed, go on with the queue | Critique done 2026-12-16 (`plan-review-2026-12-16`); fixes in PLAN (C1–C4); questions 17–19 answered |
 

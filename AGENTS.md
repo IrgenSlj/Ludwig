@@ -61,7 +61,8 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 RUSTFLAGS="-D warnings" cargo test --workspace --locked
 cargo deny check                                         # the shipped graph: OCCT, no Truck, no preview-web
 cargo test --target wasm32-wasip1 -p ludwig-math -p ludwig-plane -p ludwig-sketchbook -p ludwig-drafting -p ludwig-material
-tools/pad.sh && node tools/pad-check.mjs                 # builds the pad's two modules, drives them
+tools/pad.sh && node tools/pad-check.mjs                 # builds the pad's three modules, drives them
+node tools/wasm-size.mjs pad                             # where a module's bytes go (pad, drafting, analysis)
 tools/web.sh && node tools/web-check.mjs                 # builds the test site's engine (Truck), checks it
 cargo test -p ludwig-cli --features occt                 # OCCT 7.9.3: brew install opencascade, or OCCT_PREFIX
 cargo test -p ludwig-engine <name>                       # one test; --test <file> for one test file

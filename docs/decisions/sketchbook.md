@@ -188,6 +188,14 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   - 2026-12-16 (one measure): gzip budgets are measured at level 9 with the system zlib, through Python
     (`tools/gzip.mjs`). Node's bundled zlib on the Pages runner measured the drafting module 1,585 B larger than
     standard zlib did on macOS, so the same build passed locally and failed in CI.
+  - 2026-12-16 (V26, temporary): Pad 173,331 B gzip, 749 B under 170 KiB. The ceiling rises to 177 KiB
+    (181,248 B, 7,917 B of room) for the pad work queued before the size pass: N6's modes on the pad's side
+    (the mode in the session, groups by profile, the switch and its JSON, each `ops` row's modes) about 3 KiB;
+    two rounds of the owner's pad reviews at R8's rate (eight features, +1,651 B) about 3.3 KiB; 1 KiB for the
+    runner's zlib. The size map (`node tools/wasm-size.mjs pad`) gave the base: of 419 KB of code, 60.5 % is
+    `ludwig_sketchbook` (pad 11.9 %, tools 9.7 %, instruments 9.2 %, JSON 7.7 %), and 21.9 % is `Vec` and iterator
+    code from `alloc` and `core`, generic code built once per type it is used with. The size pass P1 starts there.
+    Pad features not in the queue (S6.4 onward, S7) get room when they are queued, from P1's measured base.
 
 ## JSON floats round-trip exactly (2026-12-12)
 

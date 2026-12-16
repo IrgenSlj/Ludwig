@@ -1,0 +1,392 @@
+// The second module, the pad with Ludwig's 2D drafting tools, and the analysis module it asks for regions.
+
+import { readFileSync } from 'node:fs';
+import { performance } from 'node:perf_hooks';
+import { instantiate, Analysis, Pad, FX } from '../../apps/pad/wasm.js';
+import { decode, KIND } from '../../apps/pad/scene.js';
+import { BUDGET, check } from './common.mjs';
+import { pad } from './pad.mjs';
+
+// The second module: the pad with Ludwig's 2D drafting tools on top (docs/PLANE.md, 2.4d). Line and polyline driven
+// as the client does; their picks snap, so a pick near an end lands on it to the bit.
+const dBytes = readFileSync(new URL('../../apps/pad/drafting.wasm', import.meta.url));
+// Its region work, which it asks of the analysis module through two imports (docs/PLANE.md 11.4a).
+const aBytes = readFileSync(new URL('../../apps/pad/analysis.wasm', import.meta.url));
+const analysis = new Analysis();
+await analysis.load(aBytes);
+const dPad = new Pad(await instantiate(dBytes, analysis), 7, 0);
+const dLat = [];
+let dT = 0;
+let dDraft = null;
+const ignore = { reset() {}, layers() {}, remove() {}, upsert() {}, order() {} };
+const dTake = () => decode(dPad.scene(), { ...ignore, draft: (sheet, ox, oy, parts) => (dDraft = parts) });
+const dAt = (phase, x, y) => {
+  const a = performance.now();
+  if (dPad.input(phase, 0, 1, 0, x, y, 0.5, 0, (dT += 8), 0) & FX.SCENE) dTake();
+  if (phase === 1) dLat.push(performance.now() - a);
+};
+const dPick = (x, y) => (dAt(1, x, y), dAt(0, x, y), dAt(2, x, y), dPad.tick((dT += 700)), dTake());
+const paths = () => JSON.parse(dPad.book()).sheets[0].items.map((i) => i.body).filter((b) => b.kind === 'path');
+const bits = (p) => JSON.stringify(p);
+dPad.command({ do: 'resize', width: 1200, height: 800 });
+dTake();
+check(pad.chrome().groups.every((g) => g.entries.every((e) => e.id !== 'polyline')), 'the pad has no exact polyline');
+check(dPad.chrome().groups.find((g) => g.id === 'sketch').entries.some((e) => e.id === 'polyline'), 'polyline on the rail');
+dPad.command({ do: 'pick', tool: 'line' });
+dPick(300, 300);
+dPick(600, 300);
+dPick(600, 500);
+dPad.command({ do: 'cancel' });
+const lines = paths();
+check(lines.length === 2 && bits(lines[1].start) === bits(lines[0].spans[0].to), 'line: two segments end to end');
+dDraft = null;
+dAt(1, 303, 302);
+check(dDraft?.length > 0, 'a target near an end is marked');
+dPad.command({ do: 'pick', tool: 'polyline' });
+dPick(603, 298);
+dPick(800, 300);
+dPick(800, 500);
+dPick(602, 301);
+const poly = paths()[2];
+check(poly && bits(poly.start) === bits(lines[0].spans[0].to), "polyline: its first pick snapped to the line's end");
+check(poly && poly.spans.length === 3 && bits(poly.spans[2].to) === bits(poly.start), 'polyline: closed on its start');
+// Hover over a sheet of a thousand exact lines: each move reads the sheet's paths and snaps over them.
+dPad.command({ do: 'pick', tool: 'line' });
+for (let i = 0; i <= 1000; i++) dPick(40 + (i % 40) * 28, 40 + Math.floor(i / 40) * 28 + (i % 2) * 9);
+// Three rounds of 300 moves, the best round's p99 kept: a stall of the machine spoils one round, a slow hover all three.
+const hover = (i) => dAt(1, 50 + ((i * 3.7) % 1100), 50 + ((i * 2.3) % 700));
+const dP99 = Math.min(
+  ...[0, 1, 2].map((r) => {
+    dLat.length = 0;
+    for (let i = 0; i < 300; i++) hover(r * 300 + i);
+    return [...dLat].sort((a, b) => a - b)[Math.floor(0.99 * (dLat.length - 1))];
+  }),
+);
+check(paths().length === 1003, `drafting: ${paths().length} paths`);
+check(dP99 <= BUDGET.inputP99Ms, `drafting hover p99 ${dP99.toFixed(3)} ms`);
+// Fill one aperture with 1,000 parallel lines in scrambled order. Far ends
+// keep the endpoint snap from hiding the intersection sweep's cost.
+const dense = new Pad(await instantiate(dBytes, analysis), 12, 0);
+dense.command({ do: 'resize', width: 1200, height: 800 });
+const one = dense.call({ id: 'line', args: { refs: [[-100, 0], [100, 0]] } });
+dense.commit(one);
+const denseBook = JSON.parse(dense.book());
+const sample = denseBook.sheets[0].items[0];
+const [, , , sy] = dense.view();
+denseBook.sheets[0].items = Array.from({ length: 1000 }, (_, i) => {
+  const item = structuredClone(sample);
+  const y = ((i * 37 % 1000) * 0.018 - 9) / sy;
+  item.meta.id = `dense-${i}`;
+  item.body.start[1] = item.body.spans[0].to[1] = y;
+  return item;
+});
+dense.command({ do: 'load', book: JSON.stringify(denseBook) });
+dense.command({ do: 'pick', tool: 'line' });
+dense.scene();
+const denseTimes = Array.from({ length: 150 }, (_, i) => {
+  const start = performance.now();
+  dense.input(1, 0, 1, 0, 600 + i % 3, 400, 0, 0, i * 16, 0);
+  return performance.now() - start;
+}).slice(20).sort((a, b) => a - b);
+const denseP95 = denseTimes[Math.floor(0.95 * (denseTimes.length - 1))];
+check(denseP95 <= BUDGET.inputP99Ms, `dense drafting hover p95 ${denseP95.toFixed(3)} ms`);
+for (const m of ['unicode/printable.rs', 'num/flt2dec', 'num/dec2flt']) check(!dBytes.includes(m), `drafting links ${m}`);
+// A program's call (docs/PLANE.md 3.2): a line from the origin line's start, dry, with a check on its length, then
+// committed on the proposal's base; a commit after the book has changed is refused.
+check(!pad.x.pad_call && !pad.x.pad_commit, "the pad's module exports no call");
+const origin = JSON.parse(dPad.book()).sheets[0].items.find((i) => i.body.kind === 'path');
+const [fx, fy] = origin.body.start;
+const ask = (to) => ({
+  id: 'line',
+  args: { refs: [{ on: 'end', curve: { item: origin.meta.id }, t: 0 }, to] },
+  checks: [{ item: 0, length: Math.hypot(to[0] - fx, to[1] - fy) }],
+});
+const proposal = dPad.call(ask([fx + 3, fy + 4]));
+check(proposal.ok && proposal.made.length === 1 && Math.abs(proposal.made[0].length - 5) < 1e-9, 'a 3-4-5 line proposed');
+check(bits(proposal.made[0].body.start) === bits(origin.body.start), "the call's line starts on the origin's, to the bit");
+check(paths().length === 1003, 'a proposal changes nothing');
+dPad.commit(proposal);
+check(paths().length === 1004, 'the commit makes it');
+const stale = dPad.call(ask([fx + 6, fy + 8]));
+dPad.command({ do: 'undo' });
+const refusal = (f) => {
+  try {
+    f();
+  } catch (e) {
+    return e.message;
+  }
+};
+const live = () => JSON.parse(dPad.book()).sheets[0].items.filter((i) => !i.meta.deleted && i.body.kind === 'path');
+check(/stale/.test(refusal(() => dPad.commit(stale))) && live().length === 1003, 'a stale proposal is refused');
+check(/segment 0 is refused/.test(refusal(() => dPad.call(ask([fx, fy])))), 'a call that makes nothing says why');
+
+const translate = (id) => dPad.call({
+  id,
+  args: { items: [origin.meta.id], base: [fx, fy], target: [fx, fy + 5] },
+});
+const moved = translate('move');
+const copied = translate('copy');
+check(moved.base === copied.base && moved.proposal !== copied.proposal, 'same revision gives distinct candidates');
+check(/superseded/.test(refusal(() => dPad.commit(moved))), 'cannot approve the wrong candidate');
+check(moved.made.length === 0 && moved.changed[0].id === origin.meta.id
+  && moved.changed[0].body.start[1] === fy + 5, 'move reports changed geometry under its original id');
+check(copied.made.length === 1 && copied.made[0].id !== origin.meta.id, 'copy proposes a fresh id');
+dPad.commit(copied);
+check(live().length === 1004, 'copy preserves the original and adds one');
+dPad.command({ do: 'undo' });
+check(live().length === 1003, 'one undo removes the copy');
+
+const rotated = dPad.call({ id: 'rotate', args: { items: [origin.meta.id], base: [fx, fy], degrees: 90 } });
+const pathAfterTurn = rotated.changed[0].body;
+const exact = origin.body.spans[0].to;
+check(bits(pathAfterTurn.start) === bits([fx, fy]), 'the rotation keeps its pivot');
+check(bits(pathAfterTurn.spans[0].to) === bits([fx - (exact[1] - fy), fy + (exact[0] - fx)]),
+  'the proposed quarter turn uses an exact axis swap');
+dPad.commit(rotated);
+check(bits(live().find((i) => i.meta.id === origin.meta.id).body.spans[0].to) === bits(pathAfterTurn.spans[0].to),
+  'the committed quarter turn matches the proposal');
+dPad.command({ do: 'undo' });
+check(bits(live().find((i) => i.meta.id === origin.meta.id).body.spans[0].to) === bits(exact), 'one undo restores the path');
+
+const byId = (id) => live().find((i) => i.meta.id === id);
+const mirror = (copy) => dPad.call({
+  id: 'mirror',
+  args: { items: [origin.meta.id], base: [fx, fy], target: [fx + 5, fy], copy },
+});
+const mirrored = mirror(false);
+const flip = [exact[0], fy - (exact[1] - fy)];
+check(mirrored.made.length === 0 && mirrored.changed[0].id === origin.meta.id
+  && bits(mirrored.changed[0].body.spans[0].to) === bits(flip), 'mirror reflects a path in place');
+dPad.commit(mirrored);
+check(bits(byId(origin.meta.id).body.spans[0].to) === bits(flip), 'mirror replacement matches its proposal');
+dPad.command({ do: 'undo' });
+const twin = mirror(true);
+dPad.commit(twin);
+check(!twin.changed?.length && bits(byId(twin.made[0].id).body.spans[0].to) === bits(flip)
+  && bits(byId(origin.meta.id).body.spans[0].to) === bits(exact), 'mirror copy keeps the original');
+dPad.command({ do: 'undo' });
+check(!byId(twin.made[0].id), 'one undo removes the mirrored copy');
+
+const scaleArgs = { items: [origin.meta.id], base: [fx, fy], factor: 2 };
+const scaled = dPad.call({ id: 'scale', args: scaleArgs });
+const twice = [fx + (exact[0] - fx) * 2, fy + (exact[1] - fy) * 2];
+check(bits(scaled.changed[0].body.start) === bits([fx, fy])
+  && bits(scaled.changed[0].body.spans[0].to) === bits(twice), 'uniform scale keeps the pivot and doubles the vector');
+dPad.commit(scaled);
+check(bits(byId(origin.meta.id).body.spans[0].to) === bits(twice), 'scale commit matches its proposal');
+dPad.command({ do: 'undo' });
+check(bits(byId(origin.meta.id).body.spans[0].to) === bits(exact), 'one undo restores the unscaled path');
+check(/uniform scale/.test(refusal(() => dPad.call({ id: 'scale', args: { ...scaleArgs, factor_y: 3 } }))),
+  'scale refuses an axis-specific factor');
+
+const circlePad = new Pad(await instantiate(dBytes, analysis), 12, 0);
+const circleArgs = [{ center: [0, 0], radius: 5 }, { diameter: [[-5, 0], [5, 0]] }, { through: [[0, 5], [-5, 0], [5, 0]] }];
+const circles = circleArgs.map((args) => circlePad.call({ id: 'circle', args, checks: [{ item: 0, length: 10 * Math.PI }] }));
+check(circles.every((p) => p.ok && p.made[0].body.circle_radius === 5
+  && bits(p.made[0].body) === bits(circles[0].made[0].body)), 'all circle calls produce the same exact body');
+circlePad.commit(circles.at(-1));
+const circleBook = circlePad.book();
+circlePad.command({ do: 'undo' });
+check(JSON.parse(circlePad.book()).sheets[0].items.every((i) => i.meta.deleted), 'circle is one undo step');
+circlePad.command({ do: 'load', book: circleBook });
+const circleItem = JSON.parse(circleBook).sheets[0].items[0];
+const curve = { item: circleItem.meta.id };
+const fromCircle = (on) => circlePad.call({ id: 'line', args: { refs: [on, [10, 0]] } });
+check(fromCircle({ on: 'quadrant', curve, quarter: 0 }).made[0].length === 5, 'reopened circle provides quadrant snaps');
+check(/does not resolve/.test(refusal(() => fromCircle({ on: 'end', curve, t: 0 }))), 'circle has no seam endpoint');
+
+const tangentPad = new Pad(await instantiate(dBytes, analysis), 14, 0);
+tangentPad.command({ do: 'resize', width: 1200, height: 800 });
+const tangentLines = [[[-80, 0], [80, 0]], [[0, -80], [0, 80]]].map(refs => {
+  const proposal = tangentPad.call({ id: 'line', args: { refs } });
+  tangentPad.commit(proposal);
+  return proposal.made[0].id;
+});
+const tangent = [[17, 1], [1, 17]].map((near, i) => ({ curve: { item: tangentLines[i] }, near }));
+const radius = 17;
+const ttr = tangentPad.call({
+  id: 'circle', args: { tangent, radius }, checks: [{ item: 0, length: 2 * Math.PI * radius }],
+});
+check(ttr.ok && ttr.made[0].body.circle_radius === radius
+  && bits(ttr.made[0].body.spans[0].center) === bits([radius, radius]), 'the typed picks choose the requested tangent branch');
+const [ta, tb, tc, td, te, tf] = tangentPad.view();
+let ttrTime = 0;
+const ttrPoint = ([x, y], place) => {
+  for (const phase of place ? [1, 0, 2] : [1]) {
+    tangentPad.input(phase, 0, 1, 0, ta * x + tc * y + te, tb * x + td * y + tf, 0.5, 0, (ttrTime += 16), 0);
+  }
+  if (place) tangentPad.tick((ttrTime += 700));
+};
+tangentPad.command({ do: 'pick', tool: 'circle' });
+for (let i = 0; i < 3; i++) tangentPad.command({ do: 'cycle' });
+tangentPad.command({ do: 'text', text: String(radius) });
+for (const pick of tangent) ttrPoint(pick.near, true);
+ttrPoint([45, 50], false);
+let ttrDraft = [];
+decode(tangentPad.scene(), { ...ignore, draft: (sheet, ox, oy, parts) => (ttrDraft = parts) });
+check(ttrDraft.length > 2, 'tangent circle previews its outline and contacts');
+ttrPoint([45, 50], true);
+const ttrItems = () => JSON.parse(tangentPad.book()).sheets[0].items.filter(i => !i.meta.deleted);
+check(ttrItems().some(i => bits(i.body) === bits(ttr.made[0].body)), 'the pointer commits the exact typed circle');
+tangentPad.command({ do: 'undo' });
+check(ttrItems().length === 2, 'one undo removes the tangent circle alone');
+
+const diagonal = tangentPad.call({ id: 'line', args: { refs: [[60, 0], [0, 60]] } });
+tangentPad.commit(diagonal);
+const three = [...tangent, { curve: { item: diagonal.made[0].id }, near: [29, 29] }];
+const inscribed = tangentPad.call({ id: 'circle', args: { tangent: three } });
+check(Math.abs(inscribed.made[0].body.circle_radius - 60 / (2 + Math.SQRT2)) < 1e-10,
+  'the three finite edges give the triangle’s incircle');
+tangentPad.command({ do: 'cycle' });
+for (const pick of three.slice(0, 2)) ttrPoint(pick.near, true);
+ttrPoint(three[2].near, false);
+ttrDraft = [];
+decode(tangentPad.scene(), { ...ignore, draft: (sheet, ox, oy, parts) => (ttrDraft = parts) });
+check(ttrDraft.length === 4 && ttrDraft[0].kind === KIND.PATH && ttrDraft[0].spans.every(s => s.radius > 0),
+  'the three-tangent preview is an analytic circle with three contact marks');
+ttrPoint(three[2].near, true);
+check(ttrItems().some(i => bits(i.body) === bits(inscribed.made[0].body)), 'the third pick commits the typed incircle');
+tangentPad.command({ do: 'undo' });
+check(ttrItems().length === 3, 'one undo removes only the three-tangent circle');
+
+const arcPad = new Pad(await instantiate(dBytes, analysis), 13, 0);
+const arcArgs = [
+  { through: [[0, 0], [5, 5], [10, 0]] },
+  { start: [0, 0], center: [5, 0], end: [10, 0], ccw: false },
+  { start: [0, 0], end: [10, 0], radius: 5, side: 'left' },
+];
+const arcs = arcArgs.map(args => arcPad.call({ id: 'arc', args, checks: [{ item: 0, length: 5 * Math.PI }] }));
+check(arcs.every(p => p.ok && bits(p.made[0].body) === bits(arcs[0].made[0].body)),
+  'three arc constructions agree on an exact semicircle');
+arcPad.commit(arcs.at(-1));
+const arcBook = arcPad.book();
+const savedArc = JSON.parse(arcBook).sheets[0].items[0];
+arcPad.command({ do: 'undo' });
+check(JSON.parse(arcPad.book()).sheets[0].items.every(i => i.meta.deleted), 'arc is one undo step');
+arcPad.command({ do: 'load', book: arcBook });
+const reopenedArc = arcPad.call({
+  id: 'line', args: { refs: [{ on: 'end', curve: { item: savedArc.meta.id }, t: 1 }, [13, 4]] },
+});
+check(reopenedArc.made[0].length === 5, 'reopened arc provides its exact endpoint');
+check(/half the chord/.test(refusal(() => arcPad.call({ id: 'arc', args: { ...arcArgs[2], radius: 4 } }))),
+  'radius smaller than half the chord is refused');
+
+const tangentChain = arcPad.call({
+  id: 'polyline',
+  args: { refs: [[-5, 0], [0, 0], [5, 5], [0, 10]], tangent_ends: [2, 3] },
+  checks: [{ item: 0, length: 5 + 5 * Math.PI }],
+});
+check(tangentChain.ok && tangentChain.made[0].body.spans.length === 3,
+  'a line and two tangent arcs make one exact polyline');
+check(tangentChain.made[0].body.spans.slice(1).every(s => s.ccw && bits(s.center) === bits([0,5])),
+  'successive tangent continuations share the expected centre');
+check(/tangent_ends/.test(refusal(() => arcPad.call({
+  id: 'polyline', args: { refs: [[-5, 0], [0, 0], [5, 5]], tangent_ends: [1] },
+}))), 'a tangent arc needs a previous span');
+
+const shapePad = new Pad(await instantiate(dBytes, analysis), 15, 0);
+for (const [id, args, start, spans] of [
+  ['rectangle', { corners: [[8530000, -6000000], [8530010, -5999993]] }, [8530000, -6000000], 4],
+  ['rectangle', { side_height: [[0, 0], [4, 3], [0, 5]] }, [0, 0], 4],
+  ['polygon', { sides: 8, vertex: [[-25, -25], [-15, -25]] }, [-15, -25], 8],
+]) {
+  const shape = shapePad.call({ id, args });
+  const body = shape.made[0].body;
+  check(bits(body.start) === bits(start) && bits(body.spans.at(-1).to) === bits(start) && body.spans.length === spans,
+    `${id} makes one closed path in model millimetres`);
+  shapePad.commit(shape);
+}
+check(/sides/.test(refusal(() => shapePad.call({
+  id: 'polygon', args: { sides: 2, side_midpoint: [[0, 0], [10, 0]] },
+}))), 'an invalid polygon count refuses');
+
+const cutPad = new Pad(await instantiate(dBytes, analysis), 16, 0);
+const fences = [[[-25, 0], [25, 0]], [[-10, -5], [-10, 5]], [[10, -5], [10, 5]], [[35, -5], [35, 5]]];
+const cutIds = fences.map(refs => {
+  const line = cutPad.call({ id: 'line', args: { refs } });
+  cutPad.commit(line);
+  return line.made[0].id;
+});
+const trim = cutPad.call({ id: 'trim', args: { pick: { curve: { item: cutIds[0] }, near: [0, 0] } } });
+check(trim.changed[0].id === cutIds[0] && bits(trim.changed[0].body.spans[0].to) === bits([-10, 0])
+  && bits(trim.made[0].body.start) === bits([10, 0]), 'trim splits the exact path and keeps the first id');
+cutPad.commit(trim);
+const savedCut = cutPad.book();
+cutPad.command({ do: 'undo' });
+const cutItems = () => JSON.parse(cutPad.book()).sheets[0].items.filter(i => !i.meta.deleted);
+check(cutItems().length === 4 && cutItems()[0].body.spans[0].to[0] === 25, 'one undo restores the entire trim');
+cutPad.command({ do: 'load', book: savedCut });
+const extension = cutPad.call({
+  id: 'extend',
+  args: { pick: { curve: { item: trim.made[0].id }, near: [22, 0] }, boundaries: [{ item: cutIds[3] }] },
+});
+check(extension.made.length === 0 && bits(extension.changed[0].body.spans[0].to) === bits([35, 0]),
+  'reopened trimmed span extends to the named finite boundary');
+cutPad.commit(extension);
+check(cutItems().find(i => i.meta.id === trim.made[0].id).body.spans[0].to[0] === 35, 'extend retains the path id');
+
+const cornerPad = new Pad(await instantiate(dBytes, analysis), 17, 0);
+const square = cornerPad.call({ id: 'rectangle', args: { corners: [[0, 0], [60, 30]] } });
+cornerPad.commit(square);
+const squareId = square.made[0].id;
+const picks = [
+  { curve: { item: squareId, span: 0 }, near: [40, 0] },
+  { curve: { item: squareId, span: 1 }, near: [60, 15] },
+];
+const rounded = cornerPad.call({ id: 'fillet', args: { picks: picks.slice().reverse(), radius: 40 } });
+const roundedSpans = rounded.changed[0].body.spans;
+check(rounded.changed[0].id === squareId && roundedSpans.length === 4
+  && bits(roundedSpans[0].to) === bits([30, 0]) && bits(roundedSpans[1].center) === bits([30, 30])
+  && bits(roundedSpans[1].to) === bits([60, 30]), 'oversized fillet reaches the finite endpoint on the same closed path');
+cornerPad.commit(rounded);
+const savedCorner = cornerPad.book();
+cornerPad.command({ do: 'undo' });
+check(/setback/.test(refusal(() => cornerPad.call({ id: 'chamfer', args: { picks, setbacks: [5, 31] } }))),
+  'undo restores the original sides and chamfer refuses to exceed them');
+const bevel = cornerPad.call({ id: 'chamfer', args: { picks, setbacks: [5, 7] } });
+check(bits(bevel.changed[0].body.spans[0].to) === bits([55, 0])
+  && bits(bevel.changed[0].body.spans[1].to) === bits([60, 7]), 'chamfer uses the two setbacks in pick order');
+cornerPad.command({ do: 'load', book: savedCorner });
+const roundedSaved = JSON.parse(cornerPad.book()).sheets[0].items.find(i => i.meta.id === squareId);
+check(bits(roundedSaved.body.spans[1].center) === bits([30, 30]), 'reopened fillet retains its analytic centre');
+
+// Boundary in the page: the fixture's calls replayed give the native bridge's answer to the bit; a pick gives the
+// call's paths; a hover over the arched frame stays inside the input budget.
+const frame = JSON.parse(readFileSync(new URL('../../fixtures/plane/boundary.json', import.meta.url), 'utf8'));
+const unloaded = new Pad(await instantiate(dBytes, new Analysis()), frame.seed, 0);
+check(/not loaded yet/.test(refusal(() => unloaded.call(frame.boundary))), 'a region before the analysis module loads');
+const framePad = new Pad(await instantiate(dBytes, analysis), frame.seed, 0);
+for (const c of frame.calls) framePad.commit(framePad.call(c));
+const region = framePad.call(frame.boundary);
+check(bits(region) === bits(frame.proposal), "the page's region of the arched frame is the native one to the bit");
+framePad.command({ do: 'resize', width: 1200, height: 800 });
+framePad.command({ do: 'pick', tool: 'boundary' });
+const [va, vb, vc, vd, ve, vf] = framePad.view();
+const [hx, hy] = [va * 50 + vc * 50 + ve, vb * 50 + vd * 50 + vf];
+let fT = 0;
+let fDraft = null;
+const fLat = [];
+const fAt = (phase, x, y) => {
+  const a = performance.now();
+  const fx = framePad.input(phase, 0, 1, 0, x, y, 0.5, 0, (fT += 8), 0);
+  if (phase === 1) fLat.push(performance.now() - a);
+  if (fx & FX.SCENE) decode(framePad.scene(), { ...ignore, draft: (sheet, ox, oy, parts) => (fDraft = parts) });
+};
+const fP99 = Math.min(
+  ...[0, 1, 2].map((r) => {
+    fLat.length = 0;
+    for (let i = 0; i < 300; i++) fAt(1, hx + ((i * 3.7 + r) % 20), hy - ((i * 2.3) % 20));
+    return [...fLat].sort((a, b) => a - b)[Math.floor(0.99 * (fLat.length - 1))];
+  }),
+);
+check(fP99 <= BUDGET.inputP99Ms, `boundary hover p99 ${fP99.toFixed(3)} ms`);
+fDraft = null;
+fAt(1, hx, hy);
+check(fDraft?.length > 0, 'a hover inside the frame shows its region');
+fAt(0, hx, hy);
+fAt(2, hx, hy);
+const kept = JSON.parse(framePad.book()).sheets[0].items.slice(-2).map((i) => i.body);
+check(bits(kept) === bits(region.made.map((m) => m.body)), 'boundary by hand in the page equals the call to the bit');
+
+
+export { dBytes, aBytes, dP99, denseP95, fP99 };
