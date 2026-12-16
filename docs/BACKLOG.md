@@ -44,8 +44,10 @@ verbatim messages are kept locally in `lab/research/owner-notes/verbatim.md`. An
 
 ## Waiting on the owner
 
-None open. Questions 17–19 (the critique V27) were answered on 2026-12-16: 17 pad features keep sharing the
-queue; 18 the agent build starts after N11; 19 the docs stay as they are.
+None open. Question 20 (P1, how the size pass wins its 3 KiB) was answered on 2026-12-16: size is not a goal,
+performance is (V28); the measurements are in `lab/research/pad-size/README.md`, "P1". Questions 17–19 (the
+critique V27) were answered on 2026-12-16: 17 pad features keep sharing the queue; 18 the agent build starts after
+N11; 19 the docs stay as they are.
 Questions 1–16 were answered on 2026-12-16 (V25; verbatim in the owner notes); each answer is in its
 row: 1 plain names (D10, D11); 2 V selects, E erases (A14); 4 no quick measure beside the dimension (G4); 5 the
 close key stays top right (L18); 6 zoom to fit keeps Ctrl 0 only (B21); 7 the value keys stay while values are set,
@@ -283,7 +285,7 @@ The speed term of the smoothing (1€ β) and pen prediction wait for recorded t
 |---|---|---|---|---|
 | J1 | Rebuild the coordinate engine cleanly | Frames, viewport, home (ed3ee77) | — | done |
 | J2 | One engine, no duplicate logic in the browser | `crates/sketchbook-web` and the thin client Ludwig Pad, `apps/pad/`; layers and rules in `docs/SKETCHBOOK.md` | S1 | done |
-| J3 | Fast and light | Budgets: input p99 < 1 ms (0.43 measured); Wasm ≤ 512 KiB raw / 177 KiB gzip, temporary until PLAN P1 (173,331 B on 2026-12-16); 60 fps panning a 10 000-stroke book checked in S8 | S1, S8 | size pass done; 60 fps check in S8 |
+| J3 | Fast and light | Budgets: input p99 < 1 ms (0.43 measured) and a book loaded within 1.5 s bind; Wasm size only guarded against unusual growth, 768 KiB raw / 256 KiB gzip (V28); 60 fps panning a 10 000-stroke book checked in S8 | S1, S8 | size guards set (V28); 60 fps check in S8 |
 | J4 | A clean module, usable in other projects | No workspace dependency (layering test) | — | rule |
 
 ### K. Extension
@@ -468,4 +470,5 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V25 | Ask me all the open questions | Asked 2026-12-16: "Waiting on the owner" and PLAN's open choices, in rounds |
 | V26 | Raise the pad's gzip ceiling to fit the planned pad features, the estimate in "Ludwig Pad's module budget"; a size pass after the last pad feature, then the ceiling lowered to the measured size (agora, 2026-12-16) | Done 2026-12-16: 177 KiB, from the size map (`tools/wasm-size.mjs`); the size pass is PLAN P1, after N6 |
 | V27 | Critique the project, put the fixes in the plan, ask what is needed, go on with the queue | Critique done 2026-12-16 (`plan-review-2026-12-16`); fixes in PLAN (C1–C4); questions 17–19 answered |
+| V28 | Download size in kilobytes is not a goal unless it affects performance; the app's size matters only when unusually large | Done 2026-12-16: P1 dropped; the ceilings are guards (pad 256 KiB gzip and 768 KiB raw, drafting 384 KiB, analysis 64 KiB); the input and load gates bind |
 

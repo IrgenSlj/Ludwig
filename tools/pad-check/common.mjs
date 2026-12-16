@@ -1,11 +1,10 @@
 // What every part of the pad check shares: the budgets and the list of failed checks.
 
-// docs/DECISIONS.md, "Ludwig Pad's module budget" (177 KiB gzip is temporary, until the size pass P1) and "Ludwig Pad reads and writes its JSON itself".
-export const BUDGET = { rawBytes: 512 * 1024, gzipBytes: 177 * 1024, inputP99Ms: 1, loadMs: 1500 };
-// The drafting module's gzip ceiling, set at the M2 review and looked at again after each milestone (docs/PLANE.md);
-// 254 KiB follows the pad's V26 raise and the section hatch's catalogue until the size pass P1.
-export const DRAFTING_GZIP = 254 * 1024;
-// The analysis module's, set when the region work left the drafting module (docs/PLANE.md 11.4a).
-export const ANALYSIS_GZIP = 52 * 1024;
+// docs/DECISIONS.md, "Ludwig Pad's module budget": the input and load times are the gates; the size ceilings only
+// catch unusual growth, such as a stray dependency (owner, 2026-12-16).
+export const BUDGET = { rawBytes: 768 * 1024, gzipBytes: 256 * 1024, inputP99Ms: 1, loadMs: 1500 };
+// The drafting module's and the analysis module's size guards (docs/PLANE.md 11.4a for the analysis module).
+export const DRAFTING_GZIP = 384 * 1024;
+export const ANALYSIS_GZIP = 64 * 1024;
 export const fails = [];
 export const check = (ok, what) => ok || fails.push(what);

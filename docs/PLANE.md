@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** M11.5, qualification, after PLAN's size pass (P1). The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** M11.5, qualification. The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -361,7 +361,7 @@ distance from the first side.
 - [x] **7.3 Qualification.** Native and WASI test line–line, line–arc and arc–arc contacts, pick-order
   independence, finite end and offset limits, the sharp case, refusal, and a translated input at 8.5 km. Drafting
   tests cover preview equality, exact closure, preserved spans and reopen; the browser Wasm gate covers the typed
-  radius limit, chamfer refusal, exact setbacks and undo/reopen. The drafting transfer ceiling is 246 KiB (254 KiB until the size pass, PLAN P1).
+  radius limit, chamfer refusal, exact setbacks and undo/reopen. The drafting module's size guard is 384 KiB since 2026-12-16 (DECISIONS "Ludwig Pad's module budget").
 
 ### M8 The arrangement experiment
 

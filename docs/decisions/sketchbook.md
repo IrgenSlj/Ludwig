@@ -37,7 +37,7 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   remainders, the same value, so no module links the float remainder's wide division (2.2 KB of code).
 - **Cost:** pad +4,115 B gzip (177,446 B), drafting +2,917 B (251,662 B): the arc crossings and the exact
   orientation they need. The drafting module's ceiling follows the pad's V26 raise ("Ludwig Pad's module budget"),
-  and the size pass P1 moves before N6.
+  and the size pass P1 moves before N6 (dropped 2026-12-16 by the owner: size is not a goal, performance is).
 - **Rejected:** keeping two clips (one to test twice, and the pad would draw a section hatch's arcs as chords);
   drawing section hatches only in the drafting module (a book must look the same in every module).
 
@@ -242,6 +242,12 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   - 2026-12-16 (section hatch, temporary): the material catalogue and the tool cost the drafting module 4,042 B
     (259,359 B, 287 B over 253 KiB); the build is already at its smallest settings, so 254 KiB (260,096 B) until
     P1, which comes next. The pad's module grew 3 B.
+  - 2026-12-16 (owner, V28): size is not a goal; performance is. Kilobytes matter only through speed or when the
+    module is unusually large. The input gate (p99 under 1 ms) and the load gate (1.5 s) bind; the size ceilings
+    become guards against unusual growth, set about half again above the modules: pad 256 KiB gzip and 768 KiB
+    raw (181,150 B and 476,598 B now), drafting 384 KiB (259,359 B), analysis 64 KiB (44,382 B). A guard is
+    raised when a feature needs it and the gates still pass, with a line here; no size pass is planned. P1 found
+    the build at its smallest settings and no lever worth its cost (`lab/research/pad-size/README.md`, "P1").
 
 ## JSON floats round-trip exactly (2026-12-12)
 
