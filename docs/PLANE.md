@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** 13.3, a line of text. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** 13.4, dimensions drawn in the lettering. The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -519,9 +519,11 @@ height, anchor, angle) carries it. Steps:
   come with the notes, later. Tests: each glyph inside its box; strokes that do not meet keep at least a line width
   apart; a golden of the table, equal on WASI. Done 2026-12-17: every point on an eighth of the grid or a 3-4-5
   point of a 2.5d circle, so exact in binary; widths 1d (I) to 9d (W), most 6d; O 7d against the figure 0's 6d.
-- [ ] **13.3 A line of text:** `letter::set` lays a string out as segments and arcs at a height, from an anchor
+- [x] **13.3 A line of text:** `letter::set` lays a string out as segments and arcs at a height, from an anchor
   (start, centre or end), along a direction, with the grid's spacing, and gives its width; a character outside the
-  table is refused and named. Tests: widths in closed form; a quarter turn exact; 8.5 km out as at home.
+  table is refused and named. Tests: widths in closed form; a quarter turn exact; 8.5 km out as at home. Done
+  2026-12-17: one similarity motion a glyph, from the anchor on the base line; a height not above zero, and a stroke
+  under the tolerance or out of space, are refused too.
 - [ ] **13.4 Drawn on the sheet:** a dimension's number (with its `R` or `Ø`) is drawn in the lettering, line width
   h/10, in its pen's colour. The box is sized by `letter::set`'s width, not today's 0.56 em a figure, so box and
   strokes are one measure. The strokes reach the scene from Rust; the page only draws them, with no glyph table in

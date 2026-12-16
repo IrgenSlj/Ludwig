@@ -1,10 +1,14 @@
-//! The lettering's glyph table (`docs/PLANE.md` 13.2): each glyph fills its box, strokes that do not meet keep a
-//! line width apart, and the table is one golden on every target.
+//! The lettering (`docs/PLANE.md` 13.2, 13.3): each glyph fills its box, strokes that do not meet keep a line width
+//! apart, and the table is one golden on every target; a line set is as wide as its glyphs, stands on its anchor,
+//! turns a quarter exactly and sets 8.5 km out as at home.
 
 use ludwig_math::tol::Tol;
-use ludwig_plane::curve::Curve;
+use ludwig_math::vec::{Dir2, Point2, Vec2};
+use ludwig_plane::curve::{Curve, Refusal};
 use ludwig_plane::hit::hits;
-use ludwig_plane::letter::{self, Glyph, HEIGHT, LINE};
+use ludwig_plane::letter::{self, Anchor, Glyph, HEIGHT, LINE, Set, Unset, set};
+use ludwig_plane::path::Path;
+use ludwig_plane::place::Motion;
 
 const GOLDEN: &str = include_str!("golden/letter.txt");
 
@@ -114,4 +118,88 @@ fn the_table_is_one_golden_on_every_target() {
         return;
     }
     assert!(text == GOLDEN, "the glyph table drifted:\n got {text}\nwant {GOLDEN}");
+}
+
+const NUMBER: &str = "Ø10\u{2009}000";
+
+#[test]
+fn a_line_is_as_wide_as_its_glyphs_and_their_spacing() {
+    // R2500: R, 2, 5, 0, 0 are 6, 6, 5.5, 6, 6 wide, with four spacings of 2 between them.
+    assert_eq!(letter::width("R2500", HEIGHT), Ok(37.5));
+    // Ø 7, 1 4, 0 6 four times, the thin space 0, and six spacings: the thin space doubles one gap.
+    assert_eq!(letter::width(NUMBER, HEIGHT), Ok(47.0));
+    assert_eq!(letter::width("W", 5.0), Ok(4.5));
+    assert_eq!(letter::width("", 3.5), Ok(0.0));
+    assert!((letter::width("R2500", 3.5).unwrap() - 37.5 * 0.35).abs() < 1e-12);
+    assert_eq!(letter::width("1a b", 3.5), Err(Unset::Char('a')), "names the first it lacks");
+    assert_eq!(
+        set(NUMBER, 3.5, Point2::ORIGIN, Dir2::X, Anchor::Start).unwrap().width,
+        letter::width(NUMBER, 3.5).unwrap()
+    );
+}
+
+/// The set's centre lines along and across its direction, from the point it was set from.
+fn reach(s: &Set, at: Point2, along: Dir2) -> [f64; 4] {
+    let up = Dir2::new(Vec2::new(-along.y(), along.x())).unwrap();
+    let mut r = [f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY];
+    for c in s.paths.iter().flat_map(|p| p.curves()) {
+        for i in 0..=64 {
+            let v = c.at(f64::from(i) / 64.0) - at;
+            let (u, w) = (v.dot(along * 1.0), v.dot(up * 1.0));
+            r = [r[0].min(u), r[1].max(u), r[2].min(w), r[3].max(w)];
+        }
+    }
+    r
+}
+
+#[test]
+fn the_anchor_puts_the_start_centre_or_end_on_the_point() {
+    let (h, at) = (5.0, Point2::new(-40.0, 12.5));
+    let (w, d) = (letter::width("R2500", h).unwrap(), h / HEIGHT);
+    for (anchor, from) in [(Anchor::Start, 0.0), (Anchor::Centre, w / 2.0), (Anchor::End, w)] {
+        let r = reach(&set("R2500", h, at, Dir2::X, anchor).unwrap(), at, Dir2::X);
+        let want = [d / 2.0 - from, w - d / 2.0 - from, d / 2.0, h - d / 2.0];
+        assert!(r.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-9), "{anchor:?}: {r:?} against {want:?}");
+    }
+}
+
+#[test]
+fn a_quarter_turn_is_exact() {
+    let flat = set(NUMBER, 3.5, Point2::ORIGIN, Dir2::X, Anchor::Centre).unwrap();
+    let up = set(NUMBER, 3.5, Point2::ORIGIN, Dir2::Y, Anchor::Centre).unwrap();
+    let turn = Motion::turned(Point2::ORIGIN, Dir2::Y);
+    let turned: Vec<Path> = flat.paths.iter().map(|p| turn.path(p, Tol::RESOLUTION).unwrap()).collect();
+    assert_eq!(up.paths, turned);
+}
+
+#[test]
+fn far_out_it_sets_as_at_home() {
+    let along = Dir2::new(Vec2::new(3.0, 4.0)).unwrap();
+    let (home, away) = (Point2::ORIGIN, Point2::new(8.5e6, -8.5e6));
+    let near = set(NUMBER, 2.5, home, along, Anchor::End).unwrap();
+    let far = set(NUMBER, 2.5, away, along, Anchor::End).unwrap();
+    let points = |s: &Set, at: Point2| -> Vec<Vec2> {
+        s.paths
+            .iter()
+            .flat_map(|p| p.curves())
+            .flat_map(|c| (0..=4).map(move |i| c.at(f64::from(i) / 4.0) - at))
+            .collect()
+    };
+    let gap = points(&near, home).iter().zip(points(&far, away)).map(|(a, b)| (*a - b).length()).fold(0.0, f64::max);
+    assert!(gap < 1e-8, "{gap} mm apart");
+}
+
+#[test]
+fn what_cannot_be_set_is_refused_and_named() {
+    let at = Point2::ORIGIN;
+    for h in [0.0, -3.5, f64::NAN, f64::INFINITY] {
+        assert_eq!(set("12", h, at, Dir2::X, Anchor::Start), Err(Unset::Height), "{h}");
+    }
+    assert_eq!(set("12x", 3.5, at, Dir2::X, Anchor::Start), Err(Unset::Char('x')));
+    assert_eq!(
+        set(".", 1e-6, at, Dir2::X, Anchor::Start),
+        Err(Unset::Stroke(Refusal::Degenerate)),
+        "the dot under the tolerance"
+    );
+    assert_eq!(set("1", 3.5, Point2::new(1e7, 0.0), Dir2::X, Anchor::Start), Err(Unset::Stroke(Refusal::OutOfSpace)));
 }
