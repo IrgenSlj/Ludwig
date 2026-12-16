@@ -9,7 +9,12 @@ gets its line here, in full, when it arises: session notes do not survive a comp
 
 ## Waiting on the owner
 
-None open. Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27, V28).
+Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27, V28).
+
+- **Q21 (needed by PLANE 13.4).** Ludwig 2D will draw a dimension's number in our own technical lettering (ISO 3098
+  type B), not a font. The pad draws its numbers in the hand's font today, and both share one layout. Should the
+  pad's dimension numbers take the lettering too (one look, one code path; notes keep the hand), or keep the hand
+  font? Default if unanswered by 13.4: the lettering in both, notes in the hand.
 
 ## Stages
 
@@ -434,4 +439,5 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V46 | The standalone pad is exported from this codebase, never forked; make the direction clear in every doc | Done 2026-12-16 (c1dc180): AGENTS, PLAN, MASTERPLAN, SKETCHBOOK, decisions |
 | V47 | The mode switch (Design / 2D) hides with the other keys, and comes back when the cursor nears it or the main key is pressed | Built 2026-12-16; to review on the site |
 | V48 | Clean the whole repo of old code, docs and text that are dead or clutter; README and every relevant doc updated, merged or rearranged so no clutter loads in every session | Done 2026-12-16: memory, AGENTS, README, DEVELOPMENT, PLAN, PLANE, BACKLOG compacted; the 2026-12-15 review moved to `lab/research/`; no dead code found |
+| V49 | Sharpen the plan, then go on building | Done 2026-12-16: M13 steps 13.1–13.4 sharpened in PLANE |
 
