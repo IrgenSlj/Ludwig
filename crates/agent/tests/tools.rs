@@ -48,10 +48,10 @@ fn line() -> Value {
 }
 
 #[test]
-fn the_table_is_four_tools_with_object_schemas() {
+fn the_table_is_five_tools_with_object_schemas() {
     let names = |t: &Table| t.tools().iter().map(|t| t.name).collect::<Vec<_>>();
-    assert_eq!(names(&table()), ["rows", "inspect", "propose", "commit"]);
-    assert_eq!(names(&table().read_only()), ["rows", "inspect", "propose"]);
+    assert_eq!(names(&table()), ["rows", "inspect", "measure", "propose", "commit"]);
+    assert_eq!(names(&table().read_only()), ["rows", "inspect", "measure", "propose"]);
     for tool in table().tools() {
         let Tool { name, input, output, .. } = *tool;
         assert!(name.bytes().all(|b| b.is_ascii_lowercase()), "{name}");
@@ -71,9 +71,12 @@ fn rows_lists_the_callable_catalogue_and_the_reference_grammar() {
     let mut pad = pad();
     let mut doc = PadDocument::new(&mut pad);
     let answer = call(&mut table(), &mut doc, "rows", Value::Null);
-    let line = json!({"id": "line", "name": "Line", "example": {"refs": [[0, 0], [3000, 0]]}, "fields": ["refs"]});
+    let example = json!({"refs": [[0, 0], [3000, 0]]});
+    let line = json!({"id": "line", "name": "Line", "example": example, "fields": ["refs"], "tool": "propose"});
     assert_eq!(answer["rows"][0], line);
-    assert_eq!(answer["rows"].as_array().unwrap().len(), 16);
+    assert_eq!(answer["rows"].as_array().unwrap().len(), 17);
+    let area = json!({"id": "area", "name": "Area", "example": {"at": [50, 50]}, "fields": ["at"], "tool": "measure"});
+    assert_eq!(answer["rows"][11], area);
     assert_eq!(answer["references"], ludwig_drafting::call::REFERENCES);
     assert_eq!(refused(&mut table(), &mut doc, "rows", json!({"all": true})).0, "bad_arguments");
 }
@@ -203,6 +206,44 @@ fn commit_refuses_a_failed_check_a_replaced_proposal_and_a_hand_edit() {
     for args in [json!({}), json!({"proposal": ""}), json!({"proposal": 3}), json!({"proposal": "a", "force": true})] {
         assert_eq!(refused(&mut t, &mut doc, "commit", args.clone()).0, "bad_arguments", "{args}");
     }
+}
+
+/// `measure` names the scope inspected, as `propose` does, and its arguments meet the row's fields first; the
+/// answer is the reading on that scope, and the drawing and the latest proposal stay.
+#[test]
+fn measure_reads_a_row_on_the_scope_inspected() {
+    let mut pad = pad();
+    let mut doc = PadDocument::new(&mut pad);
+    let mut t = table();
+    let at = json!({"at": [50, 50]});
+    let read = |row: &str, args: &Value| json!({"revision": 0, "sheet": "sheet-1", "row": row, "args": args});
+    assert_eq!(refused(&mut t, &mut doc, "measure", read("area", &at)).0, "not_inspected");
+    call(&mut t, &mut doc, "inspect", json!({"what": "sheets"}));
+    let (code, message) = refused(&mut t, &mut doc, "measure", read("area", &json!({"refs": [[0, 0], [1, 0]]})));
+    assert_eq!(code, "bad_arguments", "{message}");
+    assert_eq!(refused(&mut t, &mut doc, "measure", read("area", &at)).0, "refused", "no region yet");
+
+    let room = json!({"corners": [[0, 0], [200, 100]]});
+    let p =
+        call(&mut t, &mut doc, "propose", json!({"revision": 0, "sheet": "sheet-1", "row": "rectangle", "args": room}));
+    call(&mut t, &mut doc, "commit", json!({"proposal": p["proposal"]}));
+    call(&mut t, &mut doc, "inspect", json!({"what": "sheets"}));
+    let p =
+        call(&mut t, &mut doc, "propose", json!({"revision": 1, "sheet": "sheet-1", "row": "line", "args": line()}));
+    let answer =
+        call(&mut t, &mut doc, "measure", json!({"revision": 1, "sheet": "sheet-1", "row": "area", "args": at}));
+    assert_eq!((answer["revision"].clone(), answer["sheet"].clone()), (json!(1), json!("sheet-1")));
+    assert_eq!(
+        answer["values"][0],
+        json!({"name": "area", "value": 20000.0, "units": "paper_mm^2", "method": "exact"})
+    );
+    assert_eq!(
+        refused(&mut t, &mut doc, "measure", json!({"revision": 1, "sheet": "sheet-1", "row": "line", "args": line()}))
+            .0,
+        "row_not_reading"
+    );
+    call(&mut t, &mut doc, "commit", json!({"proposal": p["proposal"]}));
+    assert_eq!(doc.pad().revision(), 2);
 }
 
 #[test]

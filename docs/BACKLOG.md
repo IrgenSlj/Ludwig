@@ -86,6 +86,8 @@ change to one.
     `--approve checked`. Or Ludwig's form (`--approve ask`), which needs the host to answer `input_required`;
     today it refuses with -32021 (V7). Either way, its schema importer should resolve local `$defs`: copied
     inline, `propose` grows from 5.2 KB to 26.5 KB.
+16. Area by hand shows the face's area beside the pointer while you hover, and keeps nothing (11.4). Should a
+    pick instead leave an area label on the sheet, as the pad's measure became a dimension (G4, question 4)?
 
 ## Stages
 

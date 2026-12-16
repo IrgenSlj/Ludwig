@@ -77,15 +77,19 @@ then N3 (drafted for the owner). Manual commands and scripts use the same writer
   and `commit` (the approved proposal on its scope). `PadDocument` adapts a pad session with the drafting
   catalogue. A refusal has a stable code: `wrong_session`, `stale`, `sheet_changed`, `superseded`,
   `nothing_proposed`, `check_failed`, `out_of_scope`, `record_too_large`, or the call's own.
-- **The tool table** (`ludwig_agent::tools`, N2.1): `rows`, `inspect`, `propose` and `commit`, each with a JSON
-  Schema for its input and its output, and one dispatcher. A refusal is a result the model reads, never a protocol
-  error. Every host uses this table and none describes a tool again; a new drafting row reaches every host through
-  `rows`. `commit` names only the proposal: the host keeps its scope and the port refuses it once stale.
+- **The tool table** (`ludwig_agent::tools`, N2.1): `rows`, `inspect`, `measure`, `propose` and `commit`, each
+  with a JSON Schema for its input and its output, and one dispatcher. A refusal is a result the model reads, never
+  a protocol error. Every host uses this table and none describes a tool again; a new drafting row reaches every
+  host through `rows`, which names the tool that runs it. `commit` names only the proposal: the host keeps its
+  scope and the port refuses it once stale. `measure` (11.4) runs a reading row such as `area` on the scope
+  inspected and keeps nothing, not even a change to the latest proposal: each value has its name, its units (the
+  sheet's, `^2` for an area) and its method, `exact`. A reading is never proposed (`row_reads`), and a row that
+  makes is never measured (`row_not_reading`).
 - **Argument schemas** (N2.6): every object is closed (`additionalProperties: false`), no root is a combinator,
   and every keyword is in one subset (`ludwig_agent::check::KEYWORDS`), which `check::audit` keeps and
   `check::check` checks. The catalogue writes its rows' arguments (`Arguments`: each field's schema, the parts
-  they share, each row's fields); `propose` serves `args` as one closed object of every field, each naming its
-  rows, with the parts as local `$defs` (point, reference, construction, pick, curve, guide). `rows` lists each
+  they share, each row's fields); `measure` and `propose` serve `args` as one closed object of every field, each
+  naming its rows, with the parts as local `$defs` (point, reference, construction, pick, curve, guide). `rows` lists each
   row's fields, and a call is checked against its own row's fields before the document sees it, so a misspelt or
   foreign field is refused by name. Served, `propose` is 5.2 KB; a host that cannot read `$ref` inlines it to
   26.5 KB, so a host should resolve local references rather than copy them.
@@ -121,7 +125,7 @@ then N3 (drafted for the owner). Manual commands and scripts use the same writer
   2. the loop (`ludwig-agent::run`): a pure machine; inputs are the task, stream events, tool answers, the
      person's yes or no and a cancel; outputs are steps for the host (send a request, call a tool, ask the person,
      finish or fail); caps on turns, tokens, time and money;
-  3. the table, in process: the same four tools, `Table::input` as the model's schemas, approval by an asking
+  3. the table, in process: the same five tools, `Table::input` as the model's schemas, approval by an asking
      table (`CallError::Approve`, then `Table::approved`);
   4. the transport, the host's only I/O: loopback HTTP/1.1 on `std::net` for a local model and CI replays; for a
      hosted model, HTTPS, which Ludwig does not write itself (BACKLOG question 13).

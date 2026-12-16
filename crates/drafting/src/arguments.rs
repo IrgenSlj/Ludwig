@@ -19,6 +19,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("fillet", &["picks", "radius"]),
     ("chamfer", &["picks", "setbacks"]),
     ("boundary", &["at"]),
+    ("area", &["at"]),
     ("move", &["items", "base", "target"]),
     ("copy", &["items", "base", "target"]),
     ("rotate", &["items", "base", "degrees"]),

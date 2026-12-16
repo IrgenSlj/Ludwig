@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** M11.4 continued: area and measure, then section hatch. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** M11.4 continued: section hatch. The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -447,7 +447,12 @@ their ends; the hatch clip in `ludwig-material` takes arc edges. Steps set at th
   equal to the call to the bit; reopen; the arched frame through MCP. Boundary works natively (`drafting::region`,
   the row `boundary`, `{"at": ref}`): a pick or a call keeps one closed path per loop, outline first; a point in
   no face is refused with the two open ends nearest it; the arched frame's loops over MCP sum to its exact
-  perimeter. In the page since 11.4a.
+  perimeter. In the page since 11.4a. Area reads the same face and keeps nothing (the row `area`, a reading):
+  `Pad::measure` gives its area net of its holes, the length of all its loops and its centroid, the region's
+  moments to the bit; by hand a hover shows the loops and, on a sheet to scale, the area at that scale beside the
+  pointer. The agent reads it through its fifth tool, `measure`; the arched frame's area over MCP meets the closed
+  form (`fixtures/mcp/area.txt`). A distance by hand stays the pad's measure, a dimension (G4). Decision: "A
+  reading row keeps nothing; the agent measures it".
 - [x] **11.4a The analysis module (from 11.5, moved ahead).** `graph` costs the drafting module about 30 KiB gzip
   (277 KiB against 246): about 10 KiB in sorts, maps and sets that one shared sort and plain vectors would
   remove, the rest the arrangement itself. So the split comes first. `plane::region` answers the face under a
@@ -461,7 +466,7 @@ their ends; the hatch clip in `ludwig-material` takes arc edges. Steps set at th
   250,837 B gzip, `analysis.wasm` 50,271 B under 52 KiB; a boundary hover's p99 0.05 ms. Decision: "The page's
   region search is a third module, asked through the page".
 - [ ] **11.5 Qualification.** Native and WASI; the Wasm cost of each module measured against its ceiling (the
-  drafting module, 1.0 KiB under 246 KiB at 11.4a; `analysis.wasm`, 2.9 KiB under 52 KiB).
+  drafting module, 1.0 KiB under 246 KiB at 11.4a and 55 B under it with Area; `analysis.wasm`, 2.9 KiB under 52 KiB).
 
 ### M12 Dimension
 

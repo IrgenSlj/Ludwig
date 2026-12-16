@@ -1,10 +1,11 @@
 //! The native document port for a live Pad with Ludwig's drafting rows.
 
-use crate::port::{Document, Inspection, Proposed, Query, Refusal, Row, Scope};
+use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope};
 use ludwig_sketchbook::edit::Edit;
 use ludwig_sketchbook::inspect::{self, MeasureError};
 use ludwig_sketchbook::json::{self, ToJson};
 use ludwig_sketchbook::pad::{Pad, PadError, Proposal, Request, Verdict};
+use ludwig_sketchbook::tool::catalogue::{Measure, Quantity};
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -55,8 +56,7 @@ impl Document for PadDocument<'_> {
             .catalogue()
             .entries()
             .iter()
-            // A reading keeps nothing, so it is not proposed; the agent reads it through `measure` (spec 15).
-            .filter_map(|e| e.call().filter(|c| !c.reads()).map(|c| Row { id: e.id, name: e.name, example: c.example }))
+            .filter_map(|e| e.call().map(|c| Row { id: e.id, name: e.name, example: c.example, reads: c.reads() }))
             .collect()
     }
 
@@ -83,6 +83,15 @@ impl Document for PadDocument<'_> {
         check_size(&record.to_string())?;
         let scope = Scope { session: self.session, revision: self.pad.revision(), sheet: sheet.0.clone() };
         Ok(Inspection { scope, record })
+    }
+
+    fn measure(&mut self, scope: &Scope, row: &str, args: &Value) -> Result<Measured, Refusal> {
+        self.check(scope)?;
+        let units = inspect::sheet(self.pad.book(), &scope.sheet).map(|s| s.units()).unwrap_or("paper_mm");
+        let args = json::parse(&args.to_string()).map_err(|e| refuse("bad_request", e.to_string()))?;
+        let values = self.pad.measure(row, &args).map_err(refusal)?;
+        let values = values.iter().map(|m| measurement(m, units)).collect();
+        Ok(Measured { scope: scope.clone(), values: Value::Array(values) })
     }
 
     fn propose(&mut self, scope: &Scope, request: &Value) -> Result<Proposed, Refusal> {
@@ -192,4 +201,14 @@ fn refusal(e: PadError) -> Refusal {
         PadError::Call(_) => "refused",
     };
     refuse(code, e.to_string())
+}
+
+/// One exact value as the agent reads it, in the sheet's units (an area in their square).
+fn measurement(m: &Measure, units: &str) -> Value {
+    let (value, units) = match m.value {
+        Quantity::Length(x) => (json!(x), units.to_owned()),
+        Quantity::Area(a) => (json!(a), format!("{units}^2")),
+        Quantity::Point(p) => (json!([p.x, p.y]), units.to_owned()),
+    };
+    json!({"name": m.name, "value": value, "units": units, "method": "exact"})
 }

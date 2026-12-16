@@ -1,5 +1,5 @@
 //! The agent's tools as one table over the [`Document`] port (docs/AGENT-MODEL.md "Hosts"): `rows`, `inspect`,
-//! `propose` and `commit`, their schemas ([`Tool`]) and one dispatcher ([`Table::call`]). Every host serves this
+//! `measure`, `propose` and `commit`, their schemas ([`Tool`]) and one dispatcher ([`Table::call`]). Every host serves this
 //! table: MCP, a direct model loop, or the owner's agent host in process.
 //!
 //! Arguments are checked against the tool's input schema before the document sees them, a row's call against the
@@ -13,13 +13,13 @@
 mod schema;
 
 pub use ludwig_sketchbook::tool::catalogue::Arguments;
-pub use schema::{COMMIT, INSPECT, PROPOSE, ROWS, Tool};
+pub use schema::{COMMIT, INSPECT, MEASURE, PROPOSE, ROWS, Tool};
 
 use crate::check;
 use crate::port::{Document, Query, Refusal, Scope};
 use serde_json::{Map, Value, json};
 
-static TOOLS: [Tool; 4] = [ROWS, INSPECT, PROPOSE, COMMIT];
+static TOOLS: [Tool; 5] = [ROWS, INSPECT, MEASURE, PROPOSE, COMMIT];
 
 /// Why a call has no answer for the model yet.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -63,7 +63,7 @@ pub struct Table {
 }
 
 impl Table {
-    /// All four tools, over the rows `arguments` describes: how a model writes their arguments.
+    /// All five tools, over the rows `arguments` describes: how a model writes their arguments.
     ///
     /// # Panics
     /// When `arguments.parts` is not a JSON object: a fault of the catalogue, which its tests catch.
@@ -85,14 +85,15 @@ impl Table {
 
     /// The tools served, in the order a model meets them.
     pub fn tools(&self) -> &'static [Tool] {
-        if self.commit { &TOOLS } else { &TOOLS[..3] }
+        if self.commit { &TOOLS } else { &TOOLS[..4] }
     }
 
-    /// The tool's input schema as served. `propose`'s `args` is one closed object of every field the rows read,
-    /// each naming its rows, with the parts they share as `$defs`; each call is checked against its own row's fields.
+    /// The tool's input schema as served. The `args` of `measure` and `propose` is one closed object of every field
+    /// the rows read, each naming its rows, with the parts they share as `$defs`; each call is checked against its
+    /// own row's fields.
     pub fn input(&self, tool: &Tool) -> Value {
         let mut input: Value = serde_json::from_str(tool.input).expect("a tool's input schema is JSON (tested)");
-        if tool.name == PROPOSE.name {
+        if tool.name == PROPOSE.name || tool.name == MEASURE.name {
             let mut fields = Map::new();
             for &(name, schema) in self.arguments.fields {
                 let mut field = self.field(name, schema);
@@ -120,6 +121,7 @@ impl Table {
         Ok(match tool.name {
             "rows" => self.rows(doc, args)?,
             "inspect" => self.inspect(doc, args)?,
+            "measure" => self.measure(doc, args)?,
             "propose" => self.propose(doc, args)?,
             _ => self.commit(doc, args)?,
         })
@@ -144,7 +146,8 @@ impl Table {
             .map(|row| {
                 let example: Value = serde_json::from_str(row.example)
                     .map_err(|e| refuse("bad_record", format!("row `{}`: example: {e}", row.id)))?;
-                Ok(json!({"id": row.id, "name": row.name, "example": example, "fields": self.fields_of(row.id)}))
+                let tool = if row.reads { MEASURE.name } else { PROPOSE.name };
+                Ok(json!({"id": row.id, "name": row.name, "example": example, "fields": self.fields_of(row.id), "tool": tool}))
             })
             .collect::<Result<Vec<_>, Refusal>>()?;
         Ok(json!({"rows": rows, "references": self.arguments.references}))
@@ -172,26 +175,23 @@ impl Table {
         Ok(json!({"revision": revision, "sheet": sheet, "record": inspection.record}))
     }
 
+    fn measure(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
+        let a = Args::of(args, &["revision", "sheet", "row", "args"])?;
+        let (revision, sheet, row, call_args) = self.row_call(&a)?;
+        let scope = self.scope(revision, sheet, "a measure")?;
+        let m = doc.measure(&scope, row, call_args)?;
+        Ok(json!({"revision": m.scope.revision, "sheet": m.scope.sheet, "values": m.values}))
+    }
+
     fn propose(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
         let a = Args::of(args, &["revision", "sheet", "row", "args", "checks"])?;
-        let revision = a.uint("revision")?.ok_or_else(|| bad("`revision`: required"))?;
-        let sheet = a.text("sheet")?.ok_or_else(|| bad("`sheet`: required"))?;
-        let row = a.text("row")?.ok_or_else(|| bad("`row`: required"))?;
-        let call_args = a.0.get("args").filter(|v| v.is_object()).ok_or_else(|| bad("`args`: required, an object"))?;
-        if let Some(&(_, names)) = self.arguments.rows.iter().find(|(id, _)| *id == row) {
-            let fields: Map<_, _> = names.iter().map(|&n| (n.to_owned(), self.field_named(n))).collect();
-            let schema = json!({"type": "object", "properties": fields, "additionalProperties": false});
-            check::check_at(Some(&self.parts), &schema, call_args, "args").map_err(bad)?;
-        }
+        let (revision, sheet, row, call_args) = self.row_call(&a)?;
         let checks = match a.0.get("checks") {
             None => Vec::new(),
             Some(Value::Array(checks)) => checks.iter().enumerate().map(check).collect::<Result<_, _>>()?,
             Some(_) => return Err(bad("`checks`: an array")),
         };
-        let session = self.session.ok_or_else(|| {
-            refuse("not_inspected", "inspect first: a proposal names the revision and sheet you read")
-        })?;
-        let scope = Scope { session, revision, sheet: sheet.to_owned() };
+        let scope = self.scope(revision, sheet, "a proposal")?;
         let request = json!({"id": row, "args": call_args, "checks": checks});
         self.proposed = None;
         let p = doc.propose(&scope, &request)?;
@@ -220,6 +220,29 @@ impl Table {
 }
 
 impl Table {
+    /// A row's call as `measure` and `propose` name it: the revision and sheet read, the row, and its arguments,
+    /// checked against the fields that row reads.
+    fn row_call<'a>(&self, a: &Args<'a>) -> Result<(u64, &'a str, &'a str, &'a Value), Refusal> {
+        let revision = a.uint("revision")?.ok_or_else(|| bad("`revision`: required"))?;
+        let sheet = a.text("sheet")?.ok_or_else(|| bad("`sheet`: required"))?;
+        let row = a.text("row")?.ok_or_else(|| bad("`row`: required"))?;
+        let call_args = a.0.get("args").filter(|v| v.is_object()).ok_or_else(|| bad("`args`: required, an object"))?;
+        if let Some(&(_, names)) = self.arguments.rows.iter().find(|(id, _)| *id == row) {
+            let fields: Map<_, _> = names.iter().map(|&n| (n.to_owned(), self.field_named(n))).collect();
+            let schema = json!({"type": "object", "properties": fields, "additionalProperties": false});
+            check::check_at(Some(&self.parts), &schema, call_args, "args").map_err(bad)?;
+        }
+        Ok((revision, sheet, row, call_args))
+    }
+
+    /// The scope of this connection's latest inspection at `revision` and `sheet`: `what` names it once read.
+    fn scope(&self, revision: u64, sheet: &str, what: &str) -> Result<Scope, Refusal> {
+        let session = self.session.ok_or_else(|| {
+            refuse("not_inspected", format!("inspect first: {what} names the revision and sheet you read"))
+        })?;
+        Ok(Scope { session, revision, sheet: sheet.to_owned() })
+    }
+
     fn fields_of(&self, row: &str) -> &'static [&'static str] {
         self.arguments.rows.iter().find(|(id, _)| *id == row).map_or(&[], |(_, fields)| fields)
     }

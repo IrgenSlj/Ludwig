@@ -100,6 +100,7 @@ fn the_rows_are_the_callable_catalogue() {
             "fillet",
             "chamfer",
             "boundary",
+            "area",
             "move",
             "copy",
             "rotate",
@@ -107,10 +108,45 @@ fn the_rows_are_the_callable_catalogue() {
             "scale"
         ]
     );
+    let reading: Vec<_> = rows.iter().filter(|r| r.reads).map(|r| r.id).collect();
+    assert_eq!(reading, ["area"]);
     let args: Value = serde_json::from_str(rows[0].example).unwrap();
     let p = doc.propose(&scope(&doc), &json!({"id": rows[0].id, "args": args})).unwrap();
     assert_eq!(p.record["made"][0]["length"], 3000.0);
     assert_eq!(items(&doc), json!([]));
+}
+
+/// A reading gives exact values in the sheet's units on the scope read, and keeps nothing: not the book, not the
+/// revision, not the connection's proposal. It is refused on a stale scope, and a reading is never proposed.
+#[test]
+fn a_measure_reads_exact_values_and_keeps_the_proposal() {
+    let mut pad = pad();
+    let mut doc = PadDocument::new(&mut pad);
+    let room = json!({"id": "rectangle", "args": {"corners": [[0, 0], [200, 100]]}});
+    let p = doc.propose(&scope(&doc), &room).unwrap();
+    doc.commit(&p.scope, &p.id).unwrap();
+    let base = scope(&doc);
+    let pending = doc.propose(&base, &line(3000.0, 3000.0)).unwrap();
+    let book = doc.pad().book().to_json();
+
+    let m = doc.measure(&base, "area", &json!({"at": [50, 50]})).unwrap();
+    assert_eq!(m.scope, base);
+    let values = m.values.as_array().unwrap();
+    assert_eq!(values[0], json!({"name": "area", "value": 20000.0, "units": "paper_mm^2", "method": "exact"}));
+    assert_eq!(values[1], json!({"name": "perimeter", "value": 600.0, "units": "paper_mm", "method": "exact"}));
+    let c = &values[2]["value"];
+    assert!((c[0].as_f64().unwrap() - 100.0).abs() < 1e-9 && (c[1].as_f64().unwrap() - 50.0).abs() < 1e-9, "{c}");
+    assert_eq!((doc.pad().revision(), doc.pad().book().to_json()), (base.revision, book));
+
+    fn refused<T>(r: Result<T, ludwig_agent::port::Refusal>) -> &'static str {
+        r.map(drop).unwrap_err().code
+    }
+    assert_eq!(refused(doc.measure(&base, "area", &json!({"at": [500, 500]}))), "refused");
+    assert_eq!(refused(doc.measure(&base, "line", &json!({"refs": [[0, 0], [1, 0]]}))), "row_not_reading");
+    assert_eq!(doc.commit(&base, &pending.id).unwrap(), base.revision + 1, "the proposal outlives the reading");
+    let now = scope(&doc);
+    assert_eq!(refused(doc.propose(&now, &json!({"id": "area", "args": {"at": [50, 50]}}))), "row_reads");
+    assert_eq!(refused(doc.measure(&base, "area", &json!({"at": [50, 50]}))), "stale");
 }
 
 #[test]

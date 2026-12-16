@@ -9,6 +9,8 @@ pub struct Row {
     pub name: &'static str,
     /// An argument object in the row's own JSON format.
     pub example: &'static str,
+    /// It reads and keeps nothing: `measure` runs it, not `propose`.
+    pub reads: bool,
 }
 
 /// Where a read took place. The session identifier is local to the running host.
@@ -45,6 +47,13 @@ pub struct Proposed {
     pub summary: String,
 }
 
+/// A reading's exact values on the scope it read: `[{"name", "value", "units", "method"}]`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Measured {
+    pub scope: Scope,
+    pub values: Value,
+}
+
 /// Why the document said no: a stable code and a message.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Refusal {
@@ -57,6 +66,9 @@ pub trait Document {
     fn rows(&self) -> Vec<Row>;
 
     fn inspect(&self, query: Query<'_>) -> Result<Inspection, Refusal>;
+
+    /// Read the reading row `row` on the inspected scope. The document stays as it is, and so does any proposal.
+    fn measure(&mut self, scope: &Scope, row: &str, args: &Value) -> Result<Measured, Refusal>;
 
     /// Run `{"id": row, "args": {...}, "checks": [...]}` dry on the inspected scope.
     fn propose(&mut self, scope: &Scope, request: &Value) -> Result<Proposed, Refusal>;

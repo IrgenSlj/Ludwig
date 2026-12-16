@@ -64,6 +64,11 @@ fn a_line_is_drawn_over_the_protocol() {
 }
 
 #[test]
+fn a_face_is_measured_over_the_protocol() {
+    replay("area.txt", Approval::Checked);
+}
+
+#[test]
 fn malformed_messages_and_unknown_names_are_protocol_errors() {
     replay("errors.txt", Approval::Checked);
 }

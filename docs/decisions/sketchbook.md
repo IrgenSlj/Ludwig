@@ -2,6 +2,24 @@
 
 How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](../DECISIONS.md).
 
+## A reading row keeps nothing; the agent measures it (2026-12-16)
+
+- **Status:** built at `docs/PLANE.md` step 11.4: `catalogue::Run`, `Measure`, `Pad::measure`, drafting's row
+  `area`, the agent's tool `measure`.
+- **Decision:** a catalogue row's call either makes edits (`Call::new`), which the session proposes, or reads the
+  sheet (`Call::read`) and gives exact values: a name and a length, an area or a point, in the sheet's units.
+  `Pad::measure` runs a reading on the same context as a call and keeps nothing: the book, the revision and any
+  proposal stay. A reading is never proposed (`row_reads`), and a row that makes is never measured
+  (`row_not_reading`). The agent's `rows` names the tool that runs each row; `measure` takes the scope inspected,
+  as `propose` does, and answers each value with its units (`paper_mm`, `paper_mm^2`) and its method, `exact`.
+  By hand, Area shows its reading as a draft, the loops and a label at the note size, and a pick keeps nothing.
+- **Why:** spec 15's `measure` is a read, not an edit, so it must not take the proposal slot or a revision. One
+  row serves the hand and the agent, as every drawing row does, so the two read the same bits.
+- **Size:** the drafting module is 251,849 B gzip with Area, 55 B under its ceiling; the section hatch brings
+  the next size pass.
+- **Would reverse:** an owner's answer that a pick should leave an area label (BACKLOG "Waiting on the owner",
+  16): the row would then make a note as well as read.
+
 ## The page's region search is a third module, asked through the page (2026-12-16)
 
 - **Status:** built at `docs/PLANE.md` step 11.4a: `plane::region`, `crates/analysis-web`, drafting's feature

@@ -199,6 +199,27 @@ fn a_book_changed_on_disk_is_read_again_before_anything_commits() {
     client.close();
 }
 
+/// A reading over MCP writes nothing: the saved book is the same bytes after it. A book changed on disk is read
+/// again before a reading too.
+#[test]
+fn a_room_is_measured_and_the_book_is_not_written() {
+    let path = book("measure", EMPTY);
+    let mut client = Client::start(&path, &[]);
+    client.draw("rectangle", json!({"corners": [[0, 0], [200, 100]]}));
+    let saved = std::fs::read(&path).unwrap();
+    let read = client.call("inspect", json!({"what": "items"})).unwrap();
+    let area = json!({"revision": read["revision"], "sheet": "sheet-1", "row": "area", "args": {"at": [50, 50]}});
+    let answer = client.call("measure", area.clone()).unwrap();
+    assert_eq!(
+        answer["values"][0],
+        json!({"name": "area", "value": 20000.0, "units": "paper_mm^2", "method": "exact"})
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), saved);
+    std::fs::write(&path, EMPTY.replace(r#""p""#, r#""q""#)).unwrap();
+    assert_eq!(client.call("measure", area), Err("file_changed".into()));
+    client.close();
+}
+
 #[test]
 fn approve_ask_saves_on_the_persons_yes_only() {
     let path = book("ask", EMPTY);
@@ -253,7 +274,7 @@ fn approve_never_serves_no_commit_and_writes_nothing() {
     let mut client = Client::start(&path, &["--approve", "never"]);
     let listed = client.request("tools/list", json!({}));
     let names: Vec<_> = listed["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].clone()).collect();
-    assert_eq!(names, ["rows", "inspect", "propose"]);
+    assert_eq!(names, ["rows", "inspect", "measure", "propose"]);
     let read = client.call("inspect", json!({"what": "items"})).unwrap();
     let proposed = client.propose_line(&read["revision"]).unwrap();
     let refused =

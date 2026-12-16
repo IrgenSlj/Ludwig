@@ -2,7 +2,7 @@
 //! protocol lines only; what the host has to say goes to standard error.
 
 use ludwig_agent::pad::PadDocument;
-use ludwig_agent::port::{Document, Inspection, Proposed, Query, Refusal, Row, Scope};
+use ludwig_agent::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope};
 use ludwig_mcp::{Approval, Server};
 use ludwig_sketchbook::pad::{Command, Config, Pad};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
@@ -100,6 +100,13 @@ impl Document for FileBook<'_> {
 
     fn inspect(&self, query: Query<'_>) -> Result<Inspection, Refusal> {
         self.doc.inspect(query)
+    }
+
+    fn measure(&mut self, scope: &Scope, row: &str, args: &Value) -> Result<Measured, Refusal> {
+        if self.reread()? {
+            return Err(refuse("file_changed", CHANGED));
+        }
+        self.doc.measure(scope, row, args)
     }
 
     fn propose(&mut self, scope: &Scope, request: &Value) -> Result<Proposed, Refusal> {
