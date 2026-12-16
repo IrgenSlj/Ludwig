@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** 13.1, the lettering grid from the standard. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** 13.2, the glyphs. The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -504,10 +504,13 @@ grid (line width h/10), so text is an exact vector on screen, in SVG and in PDF,
 Digits, `. , - + ± × ° Ø R / ′ ″` and capitals first, for dimensions and the title block; the annotation (string,
 height, anchor, angle) carries it. Steps:
 
-- [ ] **13.1 The grid, from the standard.** Type B's proportions (line width, capital height, character, word and
-  line spacing, each glyph's width on the grid) into a note in `lab/research/lettering/`, the numbers a glyph is
-  drawn on recorded under D4. Settle the character spacing: the 2026-12-15 review read about h/10, other sources
-  2h/10. Done when each number cites the standard's sample or two sources that agree.
+- [x] **13.1 The grid, from the standard.** Read from the standard's sample pages (`lab/research/lettering/`):
+  every glyph's centre line on a grid of pitch d = h/10, a capital's from 0.5d to 9.5d above the base, small
+  letters 7d high with 3d tails; characters 2d apart between outlines (1d for pairs such as LA, TV), so a glyph of
+  width k advances k + 2d; the widest, W, is 9d; B is 6d, its bowls half circles joined by straight bars. Heights
+  1.8 to 20 mm in a √2 series; nine alignment points, decimals aligned on the sign. Ours: every other glyph's shape
+  and width, and the thousands space, a glyph of no width. Found: the review's "about h/10" spacing was wrong; word
+  and line spacing stay open for the title block (M14). Done 2026-12-16.
 - [ ] **13.2 The glyphs** (`plane::letter`, a new module): each glyph exact segments and arcs on the grid in units of
   the height, with its advance. In `plane` because the number's layout lives in `sketchbook::dimension`, which
   reaches `plane` and never `drafting`, and M14's writers reach it too. The set: digits, `. , - + ± × ° Ø R / ′ ″`,
@@ -549,7 +552,7 @@ M13, plot with M14.
 | D1 | The crate's name and its layering edges | 1.1 | `ludwig-plane` on `ludwig-math`; `sketchbook`, `material` and the later `kernel` may depend on it |
 | D2 | Where Ludwig's 2D entities live, and which wasm module carries them | 2.3 | Decided at 2.3: the book, as exact paths (`Body::Path` over `plane::path`). The pad's module links the curve checks (+2.7 KB gzip); the snaps and Ludwig's 2D tools go into a second module (DECISIONS "Ludwig draws its 2D in the book, as exact paths; its tools are a second module") |
 | D3 | Imported ellipses and splines before K6 | M4 | Refused with a reason; no approximation stored |
-| D4 | Drawing text: a font reader for outlines, or our own lettering | M13 | Decided 2026-12-15 by the owner: our own single-stroke lettering after ISO 3098 type B, no font reader (DECISIONS "Ludwig 2D goes the shortest way to an issued drawing") |
+| D4 | Drawing text: a font reader for outlines, or our own lettering | M13 | Decided 2026-12-15 by the owner: our own single-stroke lettering after ISO 3098 type B, no font reader (DECISIONS "Ludwig 2D goes the shortest way to an issued drawing"). Grid (13.1): d = h/10; centre lines 0.5d–9.5d; pitch k + 2d |
 | D5 | How an agent drives the 2D commands (Q7) | M2 review | Decided at the M2 review as proposed: the same command rows as the hand's, each input a value or a reference resolved once, never a screen point, no persistent constraint yet; a batch runs dry by default, its proposal judges the checks sent with it, and the commit is a separate call. Built: references and the batch (2.4b), the hand equal to the batch to the bit (2.4c), the dry call and its commit, the hand equal to the call (3.2) (DECISIONS "An agent drives the 2D commands by references and batches, the hand by tools") |
 | D6 | How a transform reaches a drafted path | 3.3 | Decided at 3.3 as proposed: the path's coordinates are rewritten through `place` with its place folded in, so a mirror is possible and the file holds the exact result; the pad's own drag keeps moving any item by its place (DECISIONS "A transform rewrites a drafted path's coordinates; the pad's drag moves any item by its place") |
 | D7 | How a full circle is stored | 4.1b | An authored circle is one carrier with exact radius and centre. The path stores its two canonical half arcs and adds optional `circle_radius` to `ludwig.sketch/1`. The reader verifies that the two spans agree with the carrier. Older readers can draw the two spans. A path saved without the field still has two independent arc references. Trim (M6) uses span 0 as the full carrier and writes the result as an ordinary arc. Revisit for arrangement (M8) |
