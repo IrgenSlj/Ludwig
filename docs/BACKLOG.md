@@ -491,6 +491,7 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V19 | Work efficiently and methodically; ask in few words | Standing |
 | V20 | Record every idea and comment of the session | Standing: this section and `verbatim.md` |
 | V21 | Pause and stop orders | Done 2026-12-15: autonomous work stopped |
-| V22 | `/clean`: compact the docs and agent instructions | Proposed 2026-12-15; waits on the owner |
+| V22 | `/clean`: compact the docs and agent instructions | Agent instructions done 2026-12-16 (V24); the docs wait on the owner |
 | V23 | Push to main often | Standing |
+| V24 | One compact `AGENTS.md` for every agent tool, with the shared rules of all the owner's repositories; `CLAUDE.md` only imports it | Done 2026-12-16 |
 

@@ -17,11 +17,11 @@ The Rust-only workspace needs no native package. CI (`.github/workflows/rust.yml
 Linux for every push to main and every pull request, with default features. The OCCT tests and clippy
 on the native bridge, and the wasm runs below, still run only locally.
 
-The base maths' tests (`ludwig-math`, the kernel's K0) and the 2D kernel's (`ludwig-plane`) also run on wasm, to check its results are
-bit-identical across targets (needs Node; `tools/wasi-run.mjs` is the runner):
+The tests of these crates also run on wasm, to check their results are bit-identical across
+targets (needs Node; `tools/wasi-run.mjs` is the runner):
 
 ```bash
-cargo test --target wasm32-wasip1 -p ludwig-math -p ludwig-plane
+cargo test --target wasm32-wasip1 -p ludwig-math -p ludwig-plane -p ludwig-sketchbook -p ludwig-drafting -p ludwig-material
 PROPTEST_CASES=50000 cargo test --release -p ludwig-math --test properties
 ```
 
@@ -62,6 +62,19 @@ To build the same site locally:
 
 ```bash
 tools/pad.sh && tools/web.sh && node tools/site.mjs && python3 -m http.server -d target/site
+```
+
+## The agent's tools over MCP
+
+```bash
+cargo run -p ludwig-cli -- draft mcp BOOK.json [--approve checked|ask|never]   # stdio MCP; each commit saved
+```
+
+## Icons
+
+```bash
+python3 -I tools/icons/pad.py            # regenerates apps/pad/icons.js
+python3 -I tools/icons/mark.py [--check] # both apps' tab icon, from the mark's one source
 ```
 
 ## Local research

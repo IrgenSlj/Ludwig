@@ -56,7 +56,7 @@ tools/pad.sh && python3 -m http.server -d apps/pad           # Ludwig Pad
 tools/pad.sh && tools/web.sh && node tools/site.mjs          # the test site, into target/site
 ```
 
-The checks every change passes, and how to run one crate or one test, are in [CLAUDE.md](CLAUDE.md) and
+The checks every change passes, and how to run one crate or one test, are in [AGENTS.md](AGENTS.md) and
 [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## Layout

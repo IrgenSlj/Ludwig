@@ -7,3 +7,4 @@ dist/
 apps/pad/*.wasm
 apps/web/*.wasm
 __pycache__/
+.claude/worktrees/
