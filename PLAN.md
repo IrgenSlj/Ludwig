@@ -50,8 +50,8 @@ closed-form areas.
 | C3 | Critique fix (V27): research splitting `sketchbook` (23.8 k of 56.7 k Rust lines, two layers) into the document (book, items, codec, edits) and the pad (session, gestures, tools, desk) | A note in `lab/research/` with the cut, the moved items and the wasm size before and after; built only if it pays | deferred 2026-12-16 (owner, V30): not before the document and the pad are both ready and have little left to evolve together; see decision "The sketchbook stays one crate until the document and the pad have settled" |
 | N7 | M12 dimensions in the current pen | Each kind measures exactly and follows its snaps after an edit | [PLANE M12](docs/PLANE.md#m12-dimension) |
 | N8 | M13 stroke lettering after ISO 3098 type B | Digits, signs and capitals as exact lines and arcs; the same bits on WASI | [PLANE M13](docs/PLANE.md#m13-lettering) |
-| N9 | M14 SVG page at true scale, in a module loaded on first export | An A4 at 1:50 with the sheet's curves as native arcs | [PLANE M14](docs/PLANE.md#m14-the-issued-page) |
-| N10 | M14 PDF page and the independent reader | A separate reader measures a 1,000 mm model line at 20 mm | [PLANE M14](docs/PLANE.md#m14-the-issued-page) |
+| N9 | M14 SVG page at true scale, in a module loaded on first export; starts with research, as saving as SVG is not settled (V32) | An A4 at 1:50 with the sheet's curves as native arcs | [PLANE M14](docs/PLANE.md#m14-the-issued-page) |
+| N10 | M14 PDF page and the independent reader; PDF import and export researched first (V31) | A separate reader measures a 1,000 mm model line at 20 mm, and the page's measure viewport reads 1:50 | [PLANE M14](docs/PLANE.md#m14-the-issued-page) |
 | N11 | 2D acceptance | In Ludwig's 2D view and through MCP: a closed line-and-arc profile with a hole, snapped and dimensioned, saved and reopened, issued at 1:50 | this file |
 
 After N11, in order: M9 offset and M10 array, into the Modify and Transform groups; the screen arranged once 2D is

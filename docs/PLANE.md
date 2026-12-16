@@ -468,7 +468,9 @@ height, anchor, angle) carries it.
 ### M14 The issued page
 
 A sheet issued at true scale: SVG first (millimetre user units, arcs as arcs), then PDF (points at 72/25.4 per
-millimetre, arcs as cubics of at most 45°, radial error 4.2e-6 of the radius). The writer lives in a module the
+millimetre, arcs as cubics of at most 45°, radial error 4.2e-6 of the radius). Each view on the page carries a
+measurement viewport at its scale (ISO 32000-2 §12.9: `/VP`, a rectilinear `/Measure`), so a reader's measure tool
+shows model millimetres. The writer is our own: vector paths only, no fonts, the same bytes on wasm. The writer lives in a module the
 client loads on first export, so the editing module's ceiling stops rising. A test reads the PDF back through an
 independent reader and measures a 1,000 mm model line at 20 mm on an A4 at 1:50.
 
