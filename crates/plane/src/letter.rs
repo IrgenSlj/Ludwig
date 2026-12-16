@@ -1,0 +1,113 @@
+//! Lettering: Ludwig's own single-stroke glyphs after ISO 3098 type B (`docs/PLANE.md` D4, 13.1).
+//!
+//! A glyph is the centre line of its strokes, drawn with a pen one line width d wide on a grid of pitch d, a tenth of
+//! the lettering height h. Coordinates are in d. The outline runs from x = 0 to the glyph's width `k`, and from the
+//! base y = 0 to the capital height y = 10, so a centre line stays half a line width inside: a capital's runs from
+//! 0.5 to 9.5. Outlines sit 2d apart, so a glyph advances k + 2d. Every stroke is segments and arcs through points on
+//! the half grid, or on the 3-4-5 points of a circle of radius 2.5d, so each coordinate is exact in binary.
+
+use crate::path::{Path, Span};
+use ludwig_math::tol::Tol;
+use ludwig_math::vec::Point2;
+
+/// The line width d, the grid's pitch.
+pub const LINE: f64 = 1.0;
+/// The lettering height h, the outline of a capital.
+pub const HEIGHT: f64 = 10.0;
+/// The space between two glyphs' outlines.
+pub const SPACING: f64 = 2.0;
+
+/// One pen stroke: a path from `start`.
+#[derive(Debug)]
+pub struct Stroke {
+    pub start: Point2,
+    pub spans: &'static [Span],
+}
+
+/// A character's strokes and the width `k` of its outline.
+#[derive(Debug)]
+pub struct Glyph {
+    pub ch: char,
+    pub width: f64,
+    pub strokes: &'static [Stroke],
+}
+
+impl Glyph {
+    /// From one glyph's start to the next's.
+    pub fn advance(&self) -> f64 {
+        self.width + SPACING
+    }
+
+    /// The strokes as paths, in d.
+    pub fn paths(&self) -> Vec<Path> {
+        let tol = Tol::RESOLUTION;
+        self.strokes.iter().map(|s| Path::new(s.start, s.spans, tol).expect("every stroke is tested")).collect()
+    }
+}
+
+/// The glyph for `ch`, if the table has one.
+pub fn glyph(ch: char) -> Option<&'static Glyph> {
+    TABLE.iter().find(|g| g.ch == ch)
+}
+
+/// Every glyph, in the order of their characters.
+pub fn table() -> &'static [Glyph] {
+    TABLE
+}
+
+const fn to(x: f64, y: f64) -> Span {
+    Span::Line { to: Point2::new(x, y) }
+}
+
+/// An arc about (cx, cy), counter-clockwise.
+const fn ccw(cx: f64, cy: f64, x: f64, y: f64) -> Span {
+    Span::Arc { center: Point2::new(cx, cy), to: Point2::new(x, y), ccw: true }
+}
+
+/// An arc about (cx, cy), clockwise.
+const fn cw(cx: f64, cy: f64, x: f64, y: f64) -> Span {
+    Span::Arc { center: Point2::new(cx, cy), to: Point2::new(x, y), ccw: false }
+}
+
+macro_rules! glyph {
+    ($ch:literal, $k:literal $(; ($x:literal, $y:literal) $($span:expr),+)*) => {
+        Glyph { ch: $ch, width: $k, strokes: &[$(Stroke { start: Point2::new($x, $y), spans: &[$($span),+] }),*] }
+    };
+}
+
+/// Digits are 6 wide, their bowls arcs of radius 2.5 about x = 3; the upper bowls of 3, 8 and R are 2, as the
+/// standard's B. A dot is a circle of radius 0.5, so its outline is a disc 2 across.
+static TABLE: &[Glyph] = &[
+    glyph!('+', 6.0; (0.5, 5.0) to(5.5, 5.0); (3.0, 2.5) to(3.0, 7.5)),
+    glyph!(',', 2.0; (0.5, 1.0) ccw(1.0, 1.0, 1.5, 1.0), ccw(1.0, 1.0, 0.5, 1.0); (1.5, 1.0) to(0.5, -1.5)),
+    glyph!('-', 5.0; (0.5, 5.0) to(4.5, 5.0)),
+    glyph!('.', 2.0; (0.5, 1.0) ccw(1.0, 1.0, 1.5, 1.0), ccw(1.0, 1.0, 0.5, 1.0)),
+    glyph!('/', 5.0; (0.5, 0.5) to(4.5, 9.5)),
+    glyph!('0', 6.0; (0.5, 7.0) cw(3.0, 7.0, 5.5, 7.0), to(5.5, 3.0), cw(3.0, 3.0, 0.5, 3.0), to(0.5, 7.0)),
+    glyph!('1', 4.0; (0.5, 6.5) to(3.5, 9.5), to(3.5, 0.5)),
+    glyph!('2', 6.0; (0.5, 7.0) cw(3.0, 7.0, 5.0, 5.5), to(0.5, 0.5), to(5.5, 0.5)),
+    glyph!('3', 5.5; (0.5, 7.5) cw(2.5, 7.5, 2.5, 5.5), cw(2.5, 3.0, 0.5, 1.5)),
+    glyph!('4', 6.0; (5.5, 3.0) to(0.5, 3.0), to(4.5, 9.5), to(4.5, 0.5)),
+    glyph!('5', 5.5; (5.0, 9.5) to(0.5, 9.5), to(0.5, 4.5), cw(2.5, 3.0, 0.5, 1.5)),
+    glyph!('6', 6.0;
+        (5.0, 8.5) ccw(3.0, 7.0, 0.5, 7.0), to(0.5, 3.0), ccw(3.0, 3.0, 5.5, 3.0), ccw(3.0, 3.0, 0.5, 3.0)),
+    glyph!('7', 6.0; (0.5, 9.5) to(5.5, 9.5), to(2.0, 0.5)),
+    glyph!('8', 6.0;
+        (3.0, 5.5) ccw(3.0, 7.5, 3.0, 9.5), ccw(3.0, 7.5, 3.0, 5.5);
+        (3.0, 5.5) cw(3.0, 3.0, 3.0, 0.5), cw(3.0, 3.0, 3.0, 5.5)),
+    glyph!('9', 6.0;
+        (1.0, 1.5) ccw(3.0, 3.0, 5.5, 3.0), to(5.5, 7.0), ccw(3.0, 7.0, 0.5, 7.0), ccw(3.0, 7.0, 5.5, 7.0)),
+    glyph!('R', 6.0;
+        (0.5, 0.5) to(0.5, 9.5), to(3.0, 9.5), cw(3.0, 7.5, 3.0, 5.5), to(0.5, 5.5);
+        (3.0, 5.5) to(5.5, 0.5)),
+    glyph!('°', 4.0; (0.5, 8.0) ccw(2.0, 8.0, 3.5, 8.0), ccw(2.0, 8.0, 0.5, 8.0)),
+    glyph!('±', 6.0; (0.5, 6.5) to(5.5, 6.5); (3.0, 4.0) to(3.0, 9.0); (0.5, 1.5) to(5.5, 1.5)),
+    glyph!('×', 5.0; (0.5, 3.0) to(4.5, 7.0); (0.5, 7.0) to(4.5, 3.0)),
+    glyph!('Ø', 7.0;
+        (0.5, 5.0) ccw(3.5, 5.0, 6.5, 5.0), ccw(3.5, 5.0, 0.5, 5.0);
+        (1.0, 0.5) to(6.0, 9.5)),
+    // The thin space that groups thousands: no strokes, so a group gap is 4 where a glyph gap is 2.
+    glyph!('\u{2009}', 0.0),
+    glyph!('′', 2.0; (1.5, 9.5) to(0.5, 6.5)),
+    glyph!('″', 5.0; (1.5, 9.5) to(0.5, 6.5); (4.5, 9.5) to(3.5, 6.5)),
+];

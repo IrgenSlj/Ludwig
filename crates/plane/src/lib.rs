@@ -12,6 +12,8 @@
 //! - [`path`]: segments and arcs end to end, sharing their ends bit for bit: the body a drawing keeps.
 //! - [`build`]: geometric constructions from model-space inputs and their path representation.
 //! - [`tangent`]: fixed-radius tangent circles and their contacts.
+//! - [`letter`]: Ludwig's own single-stroke lettering after ISO 3098 type B: each glyph exact segments and arcs
+//!   on a grid of a tenth of the height, with its width and advance.
 //! - [`place`]: moves, turns, uniform scales and mirrors of points, curves and paths; exact at quarter turns and on
 //!   the axes.
 //! - [`graph`]: the arrangement: curves cut at every meeting into vertices, exact edges and faces with their holes.
@@ -31,6 +33,7 @@ pub mod cut;
 pub mod graph;
 pub mod guide;
 pub mod hit;
+pub mod letter;
 pub mod path;
 pub mod place;
 pub mod region;
