@@ -106,7 +106,7 @@ pub fn ink(scope: &Scope) -> Rgba {
 /// A form's body in its own mm, engraved for `reading`.
 pub fn body(form: &Form, reading: &Reading) -> Vec<Coat> {
     let rings = |rs: &Vec<Vec<Point2>>, colour| Part { geom: Geom::Rings(rs.clone()), colour };
-    let lens = |l: &Lens| Part { geom: Geom::Lens { c: l.c, r: l.r, power: l.power }, colour: l.tint };
+    let lens = |l: &Lens| Part { geom: Geom::Lens { c: l.c, r: l.r, power: l.power, edge: l.edge }, colour: l.tint };
     let mut coats = Vec::new();
     if !form.lenses.is_empty() {
         coats.push(Coat { look: Look::Lens, parts: form.lenses.iter().map(lens).collect() });

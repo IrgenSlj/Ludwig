@@ -25,29 +25,41 @@ fn oval(c: Point2, d: Dir2, a: f64, b: f64) -> Vec<Point2> {
     angle::circle(2).into_iter().map(|u| c + d * (a * u.x()) + d.perp() * (b * u.y())).collect()
 }
 
-/// Round glasses lying lenses up, as wide as a face: lenses 46 mm across in rims 5 mm thick, 12 mm apart, a keyhole
-/// bridge between them and the hinges at the ends. The lenses enlarge by 1.6; each rim's outer edge holds a stroke
-/// to its circle. The bridge turns them.
+/// A band of half-width `h` along the straight run from `a` to `b`, rounded at both ends.
+fn capsule(a: Point2, b: Point2, h: f64) -> Vec<Point2> {
+    let d = Dir2::new(b - a).unwrap_or(Dir2::X);
+    let turn = |p: Point2, u: Dir2| p + d * (h * u.x()) + d.perp() * (h * u.y());
+    let dirs = angle::circle(2);
+    let cap = |p: Point2, from: usize| (from..=from + 48).map(|i| turn(p, dirs[i % 96])).collect::<Vec<_>>();
+    [cap(b, 72), cap(a, 24)].concat()
+}
+
+/// Round glasses lying lenses up, as wide as a face: lenses 46 mm across in rims 5 mm thick, 12 mm apart, an arched
+/// bridge between them and rounded end pieces with a rivet each, all of the rims' acetate and thickness. The lenses
+/// enlarge by 2, inside a thick glass edge 4 mm wide; each rim's outer edge holds a stroke to its circle. The bridge
+/// turns them.
 pub fn glasses() -> Form {
     const LENS: f64 = 23.0;
     const OUTER: f64 = 28.0;
     const GAP: f64 = 12.0;
+    const BAND: f64 = OUTER - LENS;
     let x = OUTER + GAP / 2.0;
-    let mut f = bare(Kind::Glasses, Sizing::Paper, (v(0.0, 12.0), 7.0), Point2::ORIGIN);
-    // The bridge first, so the rims lie over its ends: an arched band 22.5° to 157.5° about a point below it.
-    let hub = v(0.0, 5.0);
+    let mut f = bare(Kind::Glasses, Sizing::Paper, (v(0.0, 13.0), 7.0), Point2::ORIGIN);
+    // The bridge first, so the rims lie over its ends: an arched band from 45° to 135° about a point just below the
+    // rims' centres, its ends cut square under the rims.
+    let (hub, r) = (v(0.0, -1.0), 14.0);
+    let outer = arc(hub, r + BAND / 2.0, 12, 36);
     let band: Vec<Point2> =
-        arc(hub, 10.0, 6, 42).chain(arc(hub, 6.0, 6, 42).collect::<Vec<_>>().into_iter().rev()).collect();
+        outer.chain(arc(hub, r - BAND / 2.0, 12, 36).collect::<Vec<_>>().into_iter().rev()).collect();
     f.metal.push(Metal { rings: vec![band], colour: ACETATE });
     for side in [-1.0, 1.0] {
         let c = v(side * x, 0.0);
-        // A hinge block at the outer end, shaded across its width, and its rivet on the rim.
-        let (h0, h1) = (side * (x + OUTER - 3.0), side * (x + OUTER + 4.0));
-        f.metal.push(Metal { rings: vec![vec![v(h0, 9.0), v(h1, 9.0), v(h1, 15.0), v(h0, 15.0)]], colour: ACETATE });
+        // An end piece running out from under the rim, rounded at both ends, and its rivet near the tip.
+        let (e0, e1) = (v(side * (x + OUTER - 4.0), 10.0), v(side * (x + OUTER + 4.0), 10.0));
+        f.metal.push(Metal { rings: vec![capsule(e0, e1, BAND / 2.0)], colour: ACETATE });
         f.metal.push(Metal { rings: vec![ring(c, OUTER), ring(c, LENS)], colour: ACETATE });
-        let rivet = c + Vec2::new(side * 0.924, 0.383) * 25.5;
-        f.metal.push(Metal { rings: vec![ring(rivet, 1.2)], colour: STEEL });
-        f.lenses.push(Lens { c, r: LENS, power: 1.6, tint: Rgba(0xee_f4_fa_14) });
+        f.metal.push(Metal { rings: vec![ring(e1, 1.2)], colour: STEEL });
+        f.lenses.push(Lens { c, r: LENS, power: 2.0, edge: 4.0, tint: Rgba(0xee_f4_fa_14) });
         f.edges.push(Edge::Arc { c, r: OUTER, sector: None, inset: false });
     }
     f.edges.extend([-x, x].map(|x| Edge::Arc { c: v(x, 0.0), r: LENS, sector: None, inset: true }));
@@ -64,7 +76,7 @@ pub fn cocktail() -> Form {
     let d = Dir2::new(Vec2::new(-0.6, 0.8)).unwrap_or(Dir2::Y);
     let mut f = bare(Kind::Cocktail, Sizing::Paper, (olive, 10.0), Point2::ORIGIN);
     f.pieces.push(vec![ring(Point2::ORIGIN, RIM), ring(Point2::ORIGIN, DRINK)]);
-    f.lenses.push(Lens { c: Point2::ORIGIN, r: DRINK, power: 1.1, tint: Rgba(0xe6_df_b0_30) });
+    f.lenses.push(Lens { c: Point2::ORIGIN, r: DRINK, power: 1.1, edge: 0.0, tint: Rgba(0xe6_df_b0_30) });
     // The pick through the olive, out over the rim to a ball; then the olive over it, long across the pick.
     let (a, b, n) = (olive - d * 14.0, olive + d * 75.0, d.perp() * 1.2);
     f.metal.push(Metal { rings: vec![vec![a - n, b - n, b + n, a + n]], colour: STEEL });
@@ -131,6 +143,46 @@ mod tests {
                 assert_eq!(desk.hit(rim, &s), None, "{kind:?}: just outside at any zoom");
             }
         }
+    }
+
+    #[test]
+    fn the_glasses_small_parts_are_as_thick_as_the_rims_and_meet_them() {
+        let f = Form::of(Kind::Glasses);
+        let rims: Vec<Point2> = f.lenses.iter().map(|l| l.c).collect();
+        let (lens, outer) = (f.lenses[0].r, 28.0);
+        let near = |p: Point2| rims.iter().map(|c| p.distance(*c)).fold(f64::MAX, f64::min);
+        let acetate: Vec<&Metal> = f.metal.iter().filter(|m| m.colour == ACETATE && m.rings.len() == 1).collect();
+        assert_eq!(acetate.len(), 3, "the bridge and two end pieces");
+        for m in &acetate {
+            let pts = &m.rings[0];
+            assert!(pts.iter().all(|p| near(*p) > lens), "no part lies over a lens");
+            assert!(pts.iter().any(|p| near(*p) < outer - 1.0), "each part runs in under a rim");
+        }
+        // The bridge: an arched band, the rims' thickness at its crown, where the bridge turns them.
+        let crown: Vec<f64> = acetate[0].rings[0].iter().filter(|p| p.x.abs() < 1e-6).map(|p| p.y).collect();
+        assert_eq!(crown.len(), 2);
+        assert!(((crown[0] - crown[1]).abs() - (outer - lens)).abs() < 1e-9, "the bridge is as thick as the rims");
+        assert!(crown.iter().all(|y| (y - f.grip.0.y).abs() <= (outer - lens) / 2.0 + 1e-9), "the grip on the crown");
+        // The end pieces: rounded at both ends, as thick as the rims, a steel rivet on each.
+        for m in &acetate[1..] {
+            let ys = m.rings[0].iter().map(|p| p.y);
+            let (lo, hi) = ys.fold((f64::MAX, f64::MIN), |(a, b), y| (a.min(y), b.max(y)));
+            assert!((hi - lo - (outer - lens)).abs() < 1e-9, "an end piece is {} thick", hi - lo);
+            assert!(m.rings[0].len() > 8, "rounded, not a block");
+        }
+        let mid = |r: &[Point2]| {
+            Point2::ORIGIN + r.iter().map(|p| p.to_vec()).fold(Vec2::ZERO, |a, b| a + b) * (1.0 / r.len() as f64)
+        };
+        let rivets: Vec<Point2> = f.metal.iter().filter(|m| m.colour == STEEL).map(|m| mid(&m.rings[0])).collect();
+        assert_eq!(rivets.len(), 2);
+        for (r, m) in rivets.iter().zip(&acetate[1..]) {
+            let xs = m.rings[0].iter().map(|p| p.x);
+            let (lo, hi) = xs.fold((f64::MAX, f64::MIN), |(a, b), x| (a.min(x), b.max(x)));
+            assert!(r.x > lo && r.x < hi && near(*r) > outer, "the rivet sits on its end piece, clear of the rim");
+        }
+        // The lenses: strong, with a thick glass edge; the drink has none.
+        assert!(f.lenses.iter().all(|l| l.power >= 2.0 && l.edge > 0.0 && l.edge < l.r / 4.0));
+        assert!(Form::of(Kind::Cocktail).lenses.iter().all(|l| l.edge == 0.0));
     }
 
     #[test]

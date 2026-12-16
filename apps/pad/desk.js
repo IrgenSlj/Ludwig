@@ -23,7 +23,17 @@ const EDGE = [
 ];
 /** A lens in CSS px terms: where its rim starts to darken (of its radius) and how dark; its glint's place and
  * strength. The light comes from the top left of the screen, as the shadows say. */
-const LENS = { rim: 0.62, dark: 'rgba(20,30,40,.24)', glint: [-0.36, -0.4, 0.5], shine: 'rgba(255,255,255,.34)' };
+const LENS = {
+  rim: 0.62,
+  dark: 'rgba(20,30,40,.24)',
+  glint: [-0.36, -0.4, 0.5],
+  shine: 'rgba(255,255,255,.34)',
+  // A thick glass edge: what lies beneath shows this much smaller through it, under a deeper tint, with a lit lip.
+  thick: 0.7,
+  deep: 'rgba(40,62,70,.16)',
+  lip: 'rgba(255,255,255,.7)',
+  shade: 'rgba(20,30,40,.3)',
+};
 /** Metal across a bar or a round: stops and how far each goes toward black (under 1) or white (over 1). */
 const METAL = [
   [0, 0.66],
@@ -167,18 +177,34 @@ export class Instruments {
     }
   }
 
-  /** One lens under transform `t`: what lies beneath it enlarged, then its tint, its darker rim and its glint. */
-  lens({ c: [x, y], r, power, colour }, t, dpr, below) {
+  /**
+   * One lens under transform `t`: what lies beneath it enlarged (and smaller through a thick edge), then its tint,
+   * the edge's deeper tint and lit lip, its darker rim and its glint.
+   */
+  lens({ c: [x, y], r, power, edge, colour }, t, dpr, below) {
     const g = this.g;
-    const cx = t[0] * x + t[2] * y + t[4], cy = t[1] * x + t[3] * y + t[5], R = r * Math.hypot(t[0], t[1]);
+    const s = Math.hypot(t[0], t[1]);
+    const cx = t[0] * x + t[2] * y + t[4], cy = t[1] * x + t[3] * y + t[5], R = r * s;
+    const I = edge > 0 ? R - edge * s : R;
     const [gx, gy, gr] = LENS.glint;
+    const circle = (rad) => {
+      g.beginPath();
+      g.arc(cx, cy, rad, 0, 2 * Math.PI);
+    };
     g.save();
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.beginPath();
-    g.arc(cx, cy, R, 0, 2 * Math.PI);
+    circle(R);
     g.clip();
     if (below >= 0 && this.through) {
-      this.through(cx, cy, R, power, below);
+      if (I < R) {
+        this.through(cx, cy, R, LENS.thick, below);
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        g.save();
+        circle(I);
+        g.clip();
+      }
+      this.through(cx, cy, I, power, below);
+      if (I < R) g.restore();
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     const shade = (fill) => {
@@ -186,6 +212,22 @@ export class Instruments {
       g.fillRect(cx - R, cy - R, 2 * R, 2 * R);
     };
     shade(colour);
+    if (I < R) {
+      g.beginPath();
+      g.arc(cx, cy, R, 0, 2 * Math.PI);
+      g.arc(cx, cy, I, 0, 2 * Math.PI, true);
+      g.fillStyle = LENS.deep;
+      g.fill();
+      g.lineWidth = 1.2;
+      for (const [rad, style] of [
+        [I, LENS.lip],
+        [I + 1.2, LENS.shade],
+      ]) {
+        circle(rad);
+        g.strokeStyle = style;
+        g.stroke();
+      }
+    }
     const rim = g.createRadialGradient(cx, cy, LENS.rim * R, cx, cy, R);
     rim.addColorStop(0, 'rgba(20,30,40,0)');
     rim.addColorStop(1, LENS.dark);

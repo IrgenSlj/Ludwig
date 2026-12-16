@@ -22,8 +22,9 @@
 //! y: f32`. Kinds: 1 ink (one run, non-zero fill), 2 rings (one run per ring, even-odd fill together), 3 lines (one
 //! run per segment, stroked at `width`), 4 dots (one run, radius `width`), 5 frame (one closed run, thin dashed
 //! stroke), 6 text (a run of three points framing the text, see [`Geom::Text`], a run of its four corners, then
-//! `bytes` and that many bytes of UTF-8, padded with zeros to a whole word), 7 lens (one run of its centre and a
-//! point on its rim, `width` its power, the colour its tint).
+//! `bytes` and that many bytes of UTF-8, padded with zeros to a whole word), 7 lens (one run of its centre, a
+//! point on its rim and the point where its thick edge begins inside the rim, `width` its power, the colour its
+//! tint).
 //! Kind 8 is a stroked analytic path. Its payload after `width` is a start point, a closed flag, a count and
 //! dash lengths as multiples of width (f32), a span count, and spans. Each span has a flag (0 line, 1 arc) and
 //! its end. An arc adds its centre, radius and signed sweep. Two points bound the full stroke. Path points
@@ -133,9 +134,9 @@ impl<'a> Writer<'a> {
                     self.u32(1);
                     self.run(o, p.iter().copied());
                 }
-                Geom::Lens { c, r, .. } => {
+                Geom::Lens { c, r, edge, .. } => {
                     self.u32(1);
-                    self.run(o, [*c, *c + Vec2::new(*r, 0.0)].into_iter());
+                    self.run(o, [*c, *c + Vec2::new(*r, 0.0), *c + Vec2::new(*r - *edge, 0.0)].into_iter());
                 }
                 Geom::Path { path, place, dash, .. } => {
                     let relative = |p: Point2| Point2::ORIGIN + (place.apply(p) - o);

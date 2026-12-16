@@ -22,8 +22,9 @@ export function build(parts) {
   return parts.map(({ kind, rgba, width, runs, text, dash, start, closed, spans }) => {
     if (kind === KIND.TEXT) return { kind, colour: css(rgba), frame: runs[0], lines: text.split('\n') };
     if (kind === KIND.LENS) {
-      const [x, y, u, v] = runs[0];
-      return { kind, colour: css(rgba), power: width, c: [x, y], r: Math.hypot(u - x, v - y) };
+      const [x, y, u, v, p = u, q = v] = runs[0];
+      const r = Math.hypot(u - x, v - y);
+      return { kind, colour: css(rgba), power: width, c: [x, y], r, edge: r - Math.hypot(p - x, q - y) };
     }
     const path = new Path2D();
     if (kind === KIND.PATH) {

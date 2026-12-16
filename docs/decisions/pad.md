@@ -25,11 +25,15 @@ the shelf, and a sized instrument scales it with its form.
 Two pad instruments of character lie on the desk beside the drafting set, each one fixed size and true on the paper
 (amended 2026-12-16, D18: was on the glass, so a view zoom seemed to scale them; the owner wants one size beside
 an A4).
-The round glasses have black rims 5 mm thick round 46 mm lenses, an arched bridge (their grip) and hinges with steel
-rivets. The cocktail glass is seen from above, 110 mm across the rim: a clear rim round the drink, and an olive on a
+The round glasses have black rims 5 mm thick round 46 mm lenses, an arched bridge (their grip) and rounded end
+pieces with steel rivets, the bridge and end pieces as thick as the rims (amended 2026-12-16, D19: were a thinner
+bridge and square hinge blocks, which did not match the round rims). The cocktail glass is seen from above, 110 mm across the rim: a clear rim round the drink, and an olive on a
 steel pick leaning out over the rim (the olive is its grip). Each rim's outer edge holds a stroke to its circle. A
-lens is data in the instrument's form (`Lens`: centre, radius, power, tint) and a part of its own on the wire
-(`Geom::Lens`, kind 7); the glasses' lenses enlarge 1.6 times, the drink 1.1 times under a straw tint. The painter
+lens is data in the instrument's form (`Lens`: centre, radius, power, thick edge, tint) and a part of its own on
+the wire (`Geom::Lens`, kind 7); the glasses' lenses enlarge 2 times inside a thick glass edge 4 mm wide (D19: were
+1.6 times, with no edge; the owner asked for a thicker, more distorting lens), the drink 1.1 times under a straw
+tint. Through the thick edge what lies beneath shows 0.7 times, so the picture breaks at the edge's inner line as it
+does in a strong lens, under a deeper tint with a lit lip. The painter
 fills a lens by drawing again what lies beneath it (the desk, every layer and the instruments below) through the
 view scaled by the power about the lens's centre, clipped to the lens, then lays the tint, a darker rim and a glint
 lit from the screen's top left. A press on a lens takes the instrument, as on its body.
@@ -38,7 +42,7 @@ lit from the screen's top left. A press on a lens takes the instrument, as on it
   the instruments above it too); a lens you draw through (the pen would land where the sheet is, not where the lens
   shows it); a moving liquid (a frame loop for a picture); the architects' names in the UI (open).
 - **Would reverse it:** the redraw costing frames on a full sheet (the cull to the lens's box keeps it to what it
-  shows); the owner wanting to draw through the lens.
+  shows; a thick edge draws it twice); the owner wanting to draw through the lens.
 - **Size:** 155,000 B gzip, up 2.3 KB.
 
 ## Measure is a plain dimension in the pad (G4, 2026-12-12)

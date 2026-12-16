@@ -58,12 +58,14 @@ pub struct Label {
     pub text: String,
 }
 
-/// A round lens: what lies beneath it is shown `power` times larger about its centre, under its `tint`.
+/// A round lens: what lies beneath it is shown `power` times larger about its centre, under its `tint`. A thick
+/// glass edge, `edge` mm wide inside the rim (0 for none), shows it smaller there.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Lens {
     pub c: Point2,
     pub r: f64,
     pub power: f64,
+    pub edge: f64,
     pub tint: Rgba,
 }
 
