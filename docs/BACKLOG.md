@@ -44,7 +44,9 @@ verbatim messages are kept locally in `lab/research/owner-notes/verbatim.md`. An
 
 ## Waiting on the owner
 
-None open. Questions 1–16 were answered on 2026-12-16 (V25; verbatim in the owner notes); each answer is in its
+None open. Questions 17–19 (the critique V27) were answered on 2026-12-16: 17 pad features keep sharing the
+queue; 18 the agent build starts after N11; 19 the docs stay as they are.
+Questions 1–16 were answered on 2026-12-16 (V25; verbatim in the owner notes); each answer is in its
 row: 1 plain names (D10, D11); 2 V selects, E erases (A14); 4 no quick measure beside the dimension (G4); 5 the
 close key stays top right (L18); 6 zoom to fit keeps Ctrl 0 only (B21); 7 the value keys stay while values are set,
 as built (C7); 8 match properties changes items only, as built (H6); 9 the instruments' handles, centres and sizes
@@ -465,4 +467,5 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V24 | One compact `AGENTS.md` for every agent tool, with the shared rules of all the owner's repositories; `CLAUDE.md` only imports it | Done 2026-12-16; second version of the shared rules the same day |
 | V25 | Ask me all the open questions | Asked 2026-12-16: "Waiting on the owner" and PLAN's open choices, in rounds |
 | V26 | Raise the pad's gzip ceiling to fit the planned pad features, the estimate in "Ludwig Pad's module budget"; a size pass after the last pad feature, then the ceiling lowered to the measured size (agora, 2026-12-16) | to do: next session, before 11.4 |
+| V27 | Critique the project, put the fixes in the plan, ask what is needed, go on with the queue | Critique done 2026-12-16 (`plan-review-2026-12-16`); fixes in PLAN (C1–C4); questions 17–19 answered |
 

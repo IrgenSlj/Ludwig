@@ -10,7 +10,7 @@ agent host are drafted and answered (N3): HTTPS through the system's client; the
 pick (11.1) and exact area, perimeter and centroid (11.2) and the hatch clip on arcs (11.3) are built; of 11.4,
 the commands, Boundary runs natively and in the page, where the region search is a third module, `analysis.wasm`
 (11.4a); Area reads a face, and the agent's `measure` reads it exactly. The docs are compacted (V22).
-The owner's pad answers (R8) are built. Next the pad's ceiling raised (BACKLOG V26), then section hatch. The test site shows Boundary and Area on
+The owner's pad answers (R8) are built. Next the pad's ceiling raised from a size map (V26, C1), WASI in CI (C2), then section hatch. The test site shows Boundary and Area on
 `pad/?tools=drafting`, after one shared sort brought the drafting module 4.0 KiB under its ceiling.
 Preview 0 runs the 3D comparison host.
 
@@ -35,8 +35,12 @@ closed-form areas.
 | N4 | M8 arrangement of lines and arcs | The four fixture cases; every input order and reversal equal to the bit; Euler's count; WASI; three-commit stop rule | done 2026-12-15, [PLANE M8](docs/PLANE.md#m8-the-arrangement-experiment) |
 | V22 | Docs cleanup (owner, 2026-12-16: now): tracked docs shorter, duplicates merged, nothing dead | Fewer bytes, measured; no rule, decision or request lost; every link resolves | done 2026-12-16: 576,579 to 556,105 B; headings, IDs and links checked |
 | R8 | The owner's pad answers (2026-12-16): instruments drag from anywhere, a full-size rotate grip, rotation and size about a centre the person places; the glasses and the cocktail glass at one size beside an A4, the glasses redrawn, a lens that stops a stroke, the drink's light moving; V selects, E erases; on touch a press near resting keys draws | Each on the site; the pad under its ceiling | done 2026-12-16; [BACKLOG](docs/BACKLOG.md) R8 |
+| V26 | The pad's ceiling raised to fit the planned pad features (agora), from a size map (C1) | The map says what the module holds; the raise cites it, recorded in "Ludwig Pad's module budget" as temporary; a size pass after the last pad feature lowers it | |
+| C1 | Critique fix (V27): `tools/wasm-size.mjs`, own code, reads a module's name section and gives its bytes by function and by crate; `tools/pad-check.mjs` (675 lines) split by module | A table for each of the three modules; each check script under 600 lines | |
+| C2 | Critique fix (V27): the WASI tests gate CI, so bit-identity on wasm is checked on every push, not only locally | CI's Rust job runs `cargo test --target wasm32-wasip1` on the five crates | |
 | N5 | M11 boundary, area and measure; the hatch clip on arcs | The arched frame's face and hole found by a pick, areas equal to the closed form. On the site: pick a face in Ludwig 2D, read its area, hatch it | [PLANE M11](docs/PLANE.md#m11-boundary-area-measure-hatch) |
 | N6 | Modes, first version (BACKLOG V11–V15, V17, and stage D5's mark with its row of keys): mode keys beside the mark, top left. The split as data: each `ops` row names its modes, a profile is named groups of row ids. Design loads the drafting module on the first switch (fallback: reload into `?tools=drafting` with the book). One board for the owner's look first | On the site: the pad switches Sketch and Design and the sheet's items carry over; Ludwig 2D opens with the Design groups and a Sketch key that opens the pad; its 3D key shows and does nothing; each module under its ceiling | [below](#modes-first-version) |
+| C3 | Critique fix (V27): research splitting `sketchbook` (23.8 k of 56.7 k Rust lines, two layers) into the document (book, items, codec, edits) and the pad (session, gestures, tools, desk) | A note in `lab/research/` with the cut, the moved items and the wasm size before and after; built only if it pays | |
 | N7 | M12 dimensions in the current pen | Each kind measures exactly and follows its snaps after an edit | [PLANE M12](docs/PLANE.md#m12-dimension) |
 | N8 | M13 stroke lettering after ISO 3098 type B | Digits, signs and capitals as exact lines and arcs; the same bits on WASI | [PLANE M13](docs/PLANE.md#m13-lettering) |
 | N9 | M14 SVG page at true scale, in a module loaded on first export | An A4 at 1:50 with the sheet's curves as native arcs | [PLANE M14](docs/PLANE.md#m14-the-issued-page) |
@@ -48,7 +52,7 @@ complete (V16): every command's place, the groups that rest, custom profiles imp
 format (V13); Pad routing (one line across three painted papers, one undo, reopen); then basic 3D
 ([MASTERPLAN](docs/MASTERPLAN.md) §6 step 2: K1 topology in `crates/kernel`, own extrusions, OCCT kept for
 comparison), when the 3D key wakes. The pad's media and paper (BACKLOG S6.4 onward) and material M2's cell patterns
-have no slot yet. During the 2D queue Preview 0 takes only the fixes that keep it a trustworthy comparison host.
+have no slot yet. The agent build (N3's direct loop and the owner's host) starts after N11 (owner, 2026-12-16). During the 2D queue Preview 0 takes only the fixes that keep it a trustworthy comparison host.
 Engineering evidence behind the baseline is in [ENGINEERING-REVIEW](docs/ENGINEERING-REVIEW.md).
 
 ### Modes, first version
