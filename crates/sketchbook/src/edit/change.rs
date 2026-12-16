@@ -91,6 +91,14 @@ fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
                 ))
             }
         }
+        Body::Image(i) => {
+            let side = 1..=crate::model::Image::MAX;
+            if crate::model::Image::named(&i.hash) && side.contains(&i.w) && side.contains(&i.h) {
+                Ok(())
+            } else {
+                Err(EditError::Invalid("an image is named by 64 lower-case hex digits, each side 1 to 16384 pixels"))
+            }
+        }
     }
 }
 

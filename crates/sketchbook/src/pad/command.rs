@@ -7,7 +7,7 @@ use super::{Effects, Pad, Prefs, ProposalRefusal, Restyle};
 use crate::Point2;
 use crate::edit::{self, Edit};
 use crate::hatch::Pattern;
-use crate::model::{Anchor, Book, SheetId, SheetKind, Sticky};
+use crate::model::{Anchor, Book, Image, SheetId, SheetKind, Sticky};
 use crate::pen::{Change, Colour, Dash, Medium, Opacity, Outline, Size};
 use crate::taps::{LiftOn, TAP_GAP_RANGE};
 use crate::tool::Act;
@@ -109,6 +109,16 @@ pub enum Command {
     /// Add a sheet on top and make it active.
     NewSheet {
         kind: SheetKind,
+        name: String,
+    },
+    /// Keep a picture as it shows: a new endless sheet at the bottom of the stack, holding the picture `w` × `h`
+    /// pixels named by `hash`, laid where the screen shows its top left at `at` (screen px), `across` px wide.
+    Keep {
+        hash: String,
+        w: u32,
+        h: u32,
+        at: Point2,
+        across: f64,
         name: String,
     },
     /// Make a sheet active.
@@ -303,6 +313,7 @@ impl Pad {
             }
             Command::Load { book } => self.load(&book)?,
             Command::NewSheet { kind, name } => self.new_sheet(kind, name)?,
+            Command::Keep { hash, w, h, at, across, name } => self.keep(Image { hash, w, h }, at, across, name)?,
             Command::Select { sheet } => {
                 let id = SheetId(sheet);
                 if self.book.sheet(&id).is_none_or(|s| s.head.meta.deleted) {

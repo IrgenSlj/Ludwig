@@ -25,6 +25,7 @@ export class Painter {
     this.dpr = 1;
     this.dirty = true;
     this.screenLive = false;
+    this.pictures = null; // kept pictures' bitmaps (pictures.js), set by the page
   }
 
   /** CSS size of the canvas; returns it for the pad's resize command. */
@@ -252,6 +253,6 @@ export class Painter {
     const k = this.dpr;
     // The origin is added in f64 here; the paths hold small f32 offsets.
     g.setTransform(k * a, k * b, k * c, k * d, k * (a * ox + c * oy + e), k * (b * ox + d * oy + f));
-    draw(g, parts, px);
+    draw(g, parts, px, this.pictures);
   }
 }

@@ -15,7 +15,7 @@ Each layer uses only the layers above it in this table.
 | Layer | Modules | Owns | Shape |
 |---|---|---|---|
 | Values | `ludwig-math` (points, vectors, directions, angles), `within`, `frame`, `view`, `pen`, `media`, `paper`, `scale` | Tolerance comparisons; sheet frames, viewport and home; pen medium, size, dash and colour; one record per medium (width curve, smoothing, ink, opacity); paper stocks and formats; drawing scales, zoom steps, scale bar, lengths | Value types, pure functions |
-| Model | `model`, `order`, `format`, `record` | Book, sheets (paper, edge, veil, opacity, hidden, locked; a sheet covers what lies under it only when it is paper at full opacity, `SheetHead::covers`), items (strokes, lines, exact paths, hatches, notes), merge stamps, `ludwig.sketch/1` | Plain data, the only thing stored; tagged choices are read as flat records |
+| Model | `model`, `order`, `format`, `record` | Book, sheets (paper, edge, veil, opacity, hidden, locked; a sheet covers what lies under it only when it is paper at full opacity, `SheetHead::covers`), items (strokes, lines, exact paths, hatches, notes, dimensions, kept pictures), merge stamps, `ludwig.sketch/1` | Plain data, the only thing stored; tagged choices are read as flat records |
 | Derive | `outline`, `hatch`, `dimension`, `hit`, `cut`, `dash`, `paint`, `ground`, `grain` | Outlines, hatch marks, a dimension's marks and number, hit tests, windows and loops (`hit::Window`: dragged right takes what is inside, left what it touches), cuts at a convex region's edge (the eraser's circle and leftward window), dash pieces, ink colours; each sheet's ground (tone, tooth, sheen, shadow, outline, tape); the paper's height field (lattice, levels, variance per level, each sheet's place on it) | Pure functions of model data, cached by item id and version |
 | Change | `edit` | Commit, undo and redo as new edits, merge | Command: every change is an `Edit` |
 | Recognize | `taps`, `gesture` | Multi-tap, pen latch, press vs drag, pinch | State machines over timed events; no clock, no I/O |
@@ -230,6 +230,12 @@ Closing the source, stopping sharing or leaving the page releases the stream. Th
 where it is when the browser supports Conditional Focus. The browser owns its capture indicator and its window
 layout. Live pixels and source details stay outside the book, autosave, PNG exports, CLI, server and agent read
 surfaces. Plot view uses the visible frame at print time. [Chrome Conditional Focus](https://developer.chrome.com/docs/web-platform/conditional-focus)
+
+Stopping a share keeps its last frame (N6c). The page stores the frame's bytes under their SHA-256 and sends
+`keep` with the hash, the size in pixels and where the screen showed it (its top left and width in screen px).
+The pad lays it by the current view on a new endless sheet at the bottom of the stack, where the live frame
+showed, and the sheet we draw on stays active. The book holds the hash, the size and the place, never the pixels
+(`Body::Image`; the wire's part kind 9). One undo removes the sheet and the picture.
 
 For the Ludwig model viewport, put the Pad overlay in the same viewport rectangle. The host owns the camera and
 gives the Pad the matching projection and view revision. Drawings attached to a model plane keep their model

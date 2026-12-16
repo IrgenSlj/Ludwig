@@ -88,6 +88,7 @@ impl ToJson for ItemRow<'_> {
             Body::Hatch(_) => "hatch",
             Body::Note(_) => "note",
             Body::Dimension(_) => "dimension",
+            Body::Image(_) => "image",
         };
         out.obj().field("id", &self.0.meta.id).field("kind", &kind);
     }

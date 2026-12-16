@@ -75,6 +75,8 @@ pub enum Geom {
     /// A round lens of radius `r` about `c`: the painter shows what lies beneath it `power` times larger, under
     /// the part's colour as a tint, and smaller through a thick glass edge `edge` wide inside the rim (0 for none).
     Lens { c: Point2, r: f64, power: f64, edge: f64 },
+    /// A kept picture: the painter lays the bytes named by `hash` on its corners, clockwise from the top left.
+    Image { corners: [Point2; 4], hash: String },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -110,6 +112,7 @@ impl Part {
             ),
             Geom::Text { frame, corners, .. } => Box::new(frame.iter().chain(corners).copied()),
             Geom::Lens { c, r, .. } => Box::new([*c - Vec2::new(*r, *r), *c + Vec2::new(*r, *r)].into_iter()),
+            Geom::Image { corners, .. } => Box::new(corners.iter().copied()),
         }
     }
 
@@ -132,6 +135,7 @@ impl Part {
                 Geom::Text { frame: frame.map(|p| f(&p)), corners: corners.map(|p| f(&p)), text: text.clone() }
             }
             Geom::Lens { c, r, power, edge } => Geom::Lens { c: f(c), r: *r, power: *power, edge: *edge },
+            Geom::Image { corners, hash } => Geom::Image { corners: corners.map(|p| f(&p)), hash: hash.clone() },
         };
         Part { geom, colour: self.colour }
     }
@@ -165,6 +169,10 @@ pub fn item(item: &Item, line: &[Node]) -> Vec<Part> {
         Body::Hatch(f) => hatch(f, pen, &|p| place.apply(p), place.scale()),
         Body::Note(n) => note(n, pen, &place),
         Body::Dimension(d) => dimension(d, pen, &place),
+        Body::Image(i) => {
+            let geom = Geom::Image { corners: i.corners().map(|c| place.apply(c)), hash: i.hash.clone() };
+            vec![Part { geom, colour: colour(pen) }]
+        }
     }
 }
 

@@ -18,9 +18,10 @@ growth. M11 is qualified (11.5): a hover paints a face's hatch once, and a hatch
 hatch key chooses the section's material (N5a, the owner's list B). N6 is done: the groups are data, the pad
 follows its mode (the `mode` and `program` commands), the page switches modes (Design loads the drafting module
 with the book), and the owner's key answer is built (V34–V38): one switch, no greyed keys, Area, a Modify icon.
-N6b is under way, **Ludwig is one program** (V39–V46, decision "Ludwig is one program; the pad is its sketch
+N6b is done, **Ludwig is one program** (V39–V46, decision "Ludwig is one program; the pad is its sketch
 supermode"): the site's root is Ludwig 2D, `?program=pad` is the pad, and Ludwig's launch key at the bottom left
-opens it in front, in a frame; the one behind sleeps. Next Share Ludwig and the kept frame (N6c).
+opens it in front, in a frame; the one behind sleeps. The book keeps a picture where the screen showed it (N6c.1).
+Next the page side (N6c.2): Share Ludwig, and stopping either share keeps its last frame.
 Preview 0 runs the 3D comparison host.
 
 ## Now and next
@@ -99,7 +100,7 @@ and they share the 2D section (the pad's Design is Ludwig 2D's tools). The sharp
   The 3D test page leaves the public site until 3D is a mode; `tools/web-check.mjs` keeps checking it.
 - [x] N6b.3 The launch key at the bottom left (where the hosted pad has its close key); the pad opens in front in a
   same-origin frame, focused; close gives Ludwig back. The one behind sleeps: no frames, no timers, no resize work.
-- [ ] N6c.1 Rust: an image layer in the book and a `keep` command placing an image by the current view; undoable.
+- [x] N6c.1 Rust: an image layer in the book and a `keep` command placing an image by the current view; undoable.
 - [ ] N6c.2 The page: image bytes in the browser's database by content hash, painted under the sheets, saved into
   the file; Share Ludwig beside Share screen; stopping either share keeps the last frame.
 - Later (V45, after N11): pick Ludwig's sheets and views to trace, and more such links.

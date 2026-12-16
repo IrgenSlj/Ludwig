@@ -129,6 +129,7 @@ impl Shape {
             }
             Body::Note(n) => Shape::Quad(n.corners().map(|c| place.apply(c))),
             Body::Dimension(d) => Shape::Quad(dimension::quad(&d.placed(&place))),
+            Body::Image(i) => Shape::Quad(i.corners().map(|c| place.apply(c))),
         }
     }
 

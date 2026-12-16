@@ -7,7 +7,7 @@
 //!
 //! Screen pixels have y down; sheet units have y up. A rotation is a unit vector, never an angle (no trig).
 
-use crate::model::Anchor;
+use crate::model::{Anchor, Place};
 use crate::{Point2, Vec2};
 
 /// Screen px per mm for a nominal CSS pixel (96 per inch), used until a screen is calibrated.
@@ -45,6 +45,16 @@ impl Viewport {
         let (dx, dy) = ((px.x - self.at.x) / k, (self.at.y - px.y) / k);
         let (c, s) = (self.turn.x, self.turn.y);
         Point2::new(self.centre.x + dx * c + dy * s, self.centre.y - dx * s + dy * c)
+    }
+
+    /// The place that lays a picture `w` pixels wide on the sheet where this screen shows it, its top left at `at`
+    /// and `across` px wide. The picture's own units are pixels with y up from its top left, so the screen's y flip
+    /// cancels and the place stays a similarity.
+    pub fn lay(&self, at: Point2, across: f64, w: u32) -> Place {
+        let k = across / f64::from(w);
+        let o = self.to_sheet(at);
+        let x = self.to_sheet(at + Vec2::new(k, 0.0)) - o;
+        Place { a: x.x, b: x.y, t: o.to_vec() }
     }
 
     /// The map from sheet units to screen px as `[a, b, c, d, e, f]`, where `x' = a·x + c·y + e` and
@@ -116,5 +126,24 @@ impl Home {
             return Err("a home needs a finite centre, a positive zoom and a unit turn");
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_laid_picture_shows_where_it_was_on_a_turned_view() {
+        let turn = Vec2::new(0.6, 0.8);
+        let view = Viewport { centre: Point2::new(12.0, -4.0), at: Point2::new(400.0, 300.0), px_per_unit: 2.5, turn };
+        let place = view.lay(Point2::new(30.0, 20.0), 300.0, 600);
+        // Pixels y up from the top left: right and down on the screen, at half a px each.
+        for (p, (x, y)) in
+            [((0.0, 0.0), (30.0, 20.0)), ((600.0, 0.0), (330.0, 20.0)), ((600.0, -400.0), (330.0, 220.0))]
+        {
+            let got = view.to_screen(place.apply(Point2::new(p.0, p.1)));
+            assert!((got - Point2::new(x, y)).length() < 1e-9, "{got:?} is not ({x}, {y})");
+        }
     }
 }

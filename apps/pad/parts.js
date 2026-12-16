@@ -19,7 +19,13 @@ export function css(rgba) {
 
 /** One Path2D per part, ready to fill or stroke. */
 export function build(parts) {
-  return parts.map(({ kind, rgba, width, runs, text, dash, start, closed, spans }) => {
+  return parts.map(({ kind, rgba, width, runs, text, hash, dash, start, closed, spans }) => {
+    if (kind === KIND.IMAGE) {
+      const [x0, y0, x1, y1, x2, y2, x3, y3] = runs[0];
+      const path = new Path2D(); // its outline, drawn until its bytes arrive
+      path.moveTo(x0, y0), path.lineTo(x1, y1), path.lineTo(x2, y2), path.lineTo(x3, y3), path.closePath();
+      return { kind, hash, corners: runs[0], path, alpha: (rgba & 0xff) / 255 };
+    }
     if (kind === KIND.TEXT) return { kind, colour: css(rgba), frame: runs[0], lines: text.split('\n') };
     if (kind === KIND.LENS) {
       const [x, y, u, v, p = u, q = v] = runs[0];
@@ -68,8 +74,30 @@ function text(g, { colour, frame, lines }) {
   g.restore();
 }
 
-/** Draws built parts under the current transform; `px` is one CSS px in its units. */
-export function draw(g, parts, px) {
+/** A kept picture laid on its corners: pixel (u, v) of a w × h bitmap, v down, goes to TL + u·(TR − TL)/w +
+ * v·(BL − TL)/h. Its outline stands in until `pictures` has its bitmap. */
+function picture(g, { hash, corners, path, alpha }, px, pictures) {
+  const bitmap = pictures?.get(hash);
+  if (!bitmap) {
+    g.strokeStyle = '#8a8a8a';
+    g.lineWidth = px;
+    g.setLineDash([4 * px, 3 * px]);
+    g.stroke(path);
+    g.setLineDash([]);
+    return;
+  }
+  const [x0, y0, x1, y1, , , x3, y3] = corners;
+  const { width: w, height: h } = bitmap;
+  g.save();
+  g.globalAlpha *= alpha;
+  g.transform((x1 - x0) / w, (y1 - y0) / w, (x3 - x0) / h, (y3 - y0) / h, x0, y0);
+  g.drawImage(bitmap, 0, 0);
+  g.restore();
+}
+
+/** Draws built parts under the current transform; `px` is one CSS px in its units; `pictures` has the bitmaps of
+ * kept pictures (pictures.js). */
+export function draw(g, parts, px, pictures) {
   for (const p of parts) {
     switch (p.kind) {
       case KIND.INK:
@@ -113,6 +141,9 @@ export function draw(g, parts, px) {
         break;
       case KIND.TEXT:
         text(g, p);
+        break;
+      case KIND.IMAGE:
+        picture(g, p, px, pictures);
         break;
     }
   }

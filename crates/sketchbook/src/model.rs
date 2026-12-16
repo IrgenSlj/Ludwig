@@ -291,6 +291,33 @@ impl Dimension {
     }
 }
 
+/// A kept picture (N6c): pixels held by the content hash of their bytes, stored beside the book. Its own units are
+/// pixels with y up and the top left at the origin, so it covers `[0, w] × [−h, 0]` and its item's place lays it
+/// on the sheet with a similarity.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Image {
+    /// SHA-256 of the image file's bytes, 64 lower-case hex digits.
+    pub hash: String,
+    pub w: u32,
+    pub h: u32,
+}
+
+impl Image {
+    /// The largest side, in pixels.
+    pub const MAX: u32 = 16384;
+
+    /// The picture as four corners, clockwise from the top left.
+    pub fn corners(&self) -> [Point2; 4] {
+        let (w, h) = (f64::from(self.w), f64::from(self.h));
+        [Point2::new(0.0, 0.0), Point2::new(w, 0.0), Point2::new(w, -h), Point2::new(0.0, -h)]
+    }
+
+    /// Whether `hash` names bytes: 64 lower-case hex digits.
+    pub fn named(hash: &str) -> bool {
+        hash.len() == 64 && hash.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+    }
+}
+
 /// What an item is.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Body {
@@ -300,6 +327,7 @@ pub enum Body {
     Hatch(Hatch),
     Note(Note),
     Dimension(Dimension),
+    Image(Image),
 }
 
 impl Body {

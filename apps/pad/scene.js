@@ -2,7 +2,7 @@
 // No DOM here, so tools/pad-check.mjs runs it in Node.
 
 export const TAG = { UPSERT: 1, REMOVE: 2, ORDER: 3, DRAFT: 4, LAYERS: 5, RESET: 6, INSTRUMENT: 7, DESK: 8, OVER: 9 };
-export const KIND = { INK: 1, RINGS: 2, LINES: 3, DOTS: 4, FRAME: 5, TEXT: 6, LENS: 7, PATH: 8 };
+export const KIND = { INK: 1, RINGS: 2, LINES: 3, DOTS: 4, FRAME: 5, TEXT: 6, LENS: 7, PATH: 8, IMAGE: 9 };
 export const LOOK = { ACRYLIC: 1, METAL: 2, ENGRAVE: 3, MARK: 4, LENS: 5, LIQUID: 6 };
 
 const utf8 = new TextDecoder();
@@ -36,7 +36,8 @@ class Reader {
   }
   /**
    * Parts with runs as Float32Arrays of x, y offsets from the record's origin, and their offset bounds. A text
-   * part also has `text`; its first run frames it (line one's top left, one em along, one em down).
+   * part also has `text`; its first run frames it (line one's top left, one em along, one em down). An image part
+   * has `hash`, its bytes' name, and one run of its corners: top left, top right, bottom right, bottom left.
    */
   parts() {
     const n = this.u32();
@@ -78,6 +79,7 @@ class Reader {
       box[0] -= pad, box[1] -= pad, box[2] += pad, box[3] += pad;
       const part = { kind, rgba, width, runs };
       if (kind === KIND.TEXT) part.text = this.text();
+      if (kind === KIND.IMAGE) part.hash = this.text();
       out.push(part);
     }
     return { parts: out, box };

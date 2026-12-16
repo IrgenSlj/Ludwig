@@ -30,7 +30,7 @@ impl Reader<'_> {
         self.at += 8;
         v
     }
-    /// Parts back as absolute points per run, and the text of a text part.
+    /// Parts back as absolute points per run, and the text of a text part or the hash of an image.
     fn parts(&mut self, o: Point2) -> Vec<Read> {
         (0..self.u32())
             .map(|_| {
@@ -45,7 +45,7 @@ impl Reader<'_> {
                             .collect()
                     })
                     .collect();
-                let text = (kind == 6).then(|| {
+                let text = (kind == 6 || kind == 9).then(|| {
                     let n = self.u32() as usize;
                     let t = String::from_utf8(self.b[self.at..self.at + n].to_vec()).unwrap();
                     self.at += n.div_ceil(4) * 4;
@@ -89,6 +89,8 @@ fn every_record_kind_round_trips() {
     let frame = [far, far + Vec2::new(2.0, 0.0), far + Vec2::new(0.0, -2.0)];
     let corners = [far, far, far, far];
     let text = Part { geom: Geom::Text { frame, corners, text: "Süd 1:50".into() }, colour: Rgba(3) };
+    let pic = [far, far + Vec2::new(4.0, 0.0), far + Vec2::new(4.0, -3.0), far + Vec2::new(0.0, -3.0)];
+    let image = Part { geom: Geom::Image { corners: pic, hash: "ab".repeat(32) }, colour: Rgba(0xff) };
     let tape = Part { geom: Geom::Rings(vec![vec![far, far + Vec2::new(1.0, 1.0)]]), colour: Rgba(0xf1e8_cfb8) };
     let ground = |tone, shape, over| Ground {
         tone: Rgba(tone),
@@ -119,7 +121,7 @@ fn every_record_kind_round_trips() {
                 ground: ground(0xf2f5_f873, vec![far, far + Vec2::new(4.0, 0.0)], vec![tape]),
             },
         ]),
-        upserts: vec![Upsert { handle: 2, sheet: 1, parts: vec![ink, rings, lines, text] }],
+        upserts: vec![Upsert { handle: 2, sheet: 1, parts: vec![ink, rings, lines, text, image] }],
         removes: vec![9],
         orders: vec![(1, vec![2, 3])],
         draft: Some(DraftView { sheet: 1, parts: Vec::new(), hidden: vec![3] }),
@@ -140,13 +142,16 @@ fn every_record_kind_round_trips() {
     let o = Point2::new(r.f64(), r.f64());
     assert_eq!(o, far, "the origin is the first point, exact");
     let parts = r.parts(o);
-    assert_eq!(parts.len(), 4);
+    assert_eq!(parts.len(), 5);
     assert_eq!((parts[0].0, parts[0].1), (1, 0x1122_33ff));
     assert_eq!(parts[0].2[0][1], far + Vec2::new(0.125, 0.0), "sub-mm detail survives far from zero");
     assert_eq!(parts[1].2.len(), 2, "one run per ring");
     assert_eq!(parts[2].2[0].len(), 2, "one run per segment");
     assert_eq!((parts[3].0, parts[3].2.len(), parts[3].3.as_deref()), (6, 2, Some("Süd 1:50")), "frame, corners, text");
     assert_eq!(parts[3].2[0][2], far + Vec2::new(0.0, -2.0));
+    let hash = "ab".repeat(32);
+    assert_eq!((parts[4].0, parts[4].2.len(), parts[4].3.as_deref()), (9, 1, Some(hash.as_str())), "corners, hash");
+    assert_eq!(parts[4].2[0], pic, "clockwise from the top left");
 
     let (_, at, _) = recs[1];
     let mut r = Reader { b: &b, at };

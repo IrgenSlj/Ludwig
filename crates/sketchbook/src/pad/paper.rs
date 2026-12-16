@@ -7,8 +7,9 @@ use super::command::PadError;
 use super::prefs::Blank;
 use crate::Point2;
 use crate::edit::Edit;
-use crate::model::{Anchor, Edge, Rect, SheetHead, SheetId, SheetKind};
+use crate::model::{Anchor, Body, Edge, Image, Rect, SheetHead, SheetId, SheetKind};
 use crate::paper::{Format, Stock};
+use crate::pen::Pen;
 
 /// A change to a sheet's paper; absent fields stay as they are.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -97,6 +98,25 @@ impl Pad {
         self.commit_or_refuse(vec![Edit::AddSheet { id: id.clone(), name, kind, anchor }, cut])?;
         self.sheet = id;
         Ok(())
+    }
+
+    /// Keeps a picture where the screen shows it (N6c): an endless paper sheet at the bottom of the stack, where a
+    /// shared screen shows, holding the picture alone. The active sheet stays; one undo takes it all back.
+    pub(super) fn keep(&mut self, image: Image, at: Point2, across: f64, name: String) -> Result<(), PadError> {
+        if !(at.is_finite() && across.is_finite() && across > 0.0) {
+            return Err(PadError::Invalid("a kept picture lies at a finite point, some px across"));
+        }
+        self.put_down();
+        let place = self.view.lay(at, across, image.w.max(1));
+        let sheet = SheetId(format!("sheet-{}", self.ids.item(None).0));
+        let id = self.ids.item(None);
+        let anchor = self.book.sheet(&self.sheet).map_or(Anchor::PAGE, |s| s.head.anchor.clone());
+        self.commit_or_refuse(vec![
+            Edit::AddSheet { id: sheet.clone(), name, kind: SheetKind::Paper, anchor },
+            Edit::MoveSheet { sheet: sheet.clone(), above: None },
+            Edit::Add { sheet: sheet.clone(), id: id.clone(), pen: Pen::default(), body: Body::Image(image) },
+            Edit::Place { sheet, id, place },
+        ])
     }
 
     /// The edit that cuts a sheet from a blank, a paper size centred on the view.

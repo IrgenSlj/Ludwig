@@ -24,7 +24,8 @@
 //! stroke), 6 text (a run of three points framing the text, see [`Geom::Text`], a run of its four corners, then
 //! `bytes` and that many bytes of UTF-8, padded with zeros to a whole word), 7 lens (one run of its centre, a
 //! point on its rim and the point where its thick edge begins inside the rim, `width` its power, the colour its
-//! tint).
+//! tint), 9 image (a run of its four corners clockwise from the top left, then its hash as `bytes`, like text: the
+//! painter lays the stored picture of that hash on the corners, the colour's alpha its opacity).
 //! Kind 8 is a stroked analytic path. Its payload after `width` is a start point, a closed flag, a count and
 //! dash lengths as multiples of width (f32), a span count, and spans. Each span has a flag (0 line, 1 arc) and
 //! its end. An arc adds its centre, radius and signed sweep. Two points bound the full stroke. Path points
@@ -113,6 +114,12 @@ impl<'a> Writer<'a> {
         self.f32(axis.x());
         self.f32(axis.y());
     }
+    /// `bytes`, then the bytes, padded with zeros to a whole word.
+    fn bytes(&mut self, b: &[u8]) {
+        self.len(b.len());
+        self.out.extend_from_slice(b);
+        self.out.resize(self.out.len() + (4 - b.len() % 4) % 4, 0);
+    }
     fn parts(&mut self, o: Point2, parts: &[Part]) {
         self.len(parts.len());
         for part in parts {
@@ -125,6 +132,7 @@ impl<'a> Writer<'a> {
                 Geom::Text { .. } => (6, 0.0),
                 Geom::Lens { power, .. } => (7, *power),
                 Geom::Path { width, .. } => (8, *width),
+                Geom::Image { .. } => (9, 0.0),
             };
             self.u32(kind);
             self.u32(part.colour.0);
@@ -188,9 +196,12 @@ impl<'a> Writer<'a> {
                     self.u32(2);
                     self.run(o, frame.iter().copied());
                     self.run(o, corners.iter().copied());
-                    self.len(text.len());
-                    self.out.extend_from_slice(text.as_bytes());
-                    self.out.resize(self.out.len() + (4 - text.len() % 4) % 4, 0);
+                    self.bytes(text.as_bytes());
+                }
+                Geom::Image { corners, hash } => {
+                    self.u32(1);
+                    self.run(o, corners.iter().copied());
+                    self.bytes(hash.as_bytes());
                 }
             }
         }

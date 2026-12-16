@@ -5,8 +5,8 @@ use crate::Vec2;
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::model::{
-    Anchor, Body, Book, DEFAULT_VEIL, Dash, Dimension, Edge, EdgeInk, Fill, Guide, Hatch, Item, Line, Meta, Note, Path,
-    Place, Rect, Sample, Sheet, SheetHead, Size, Stroke,
+    Anchor, Body, Book, DEFAULT_VEIL, Dash, Dimension, Edge, EdgeInk, Fill, Guide, Hatch, Image, Item, Line, Meta,
+    Note, Path, Place, Rect, Sample, Sheet, SheetHead, Size, Stroke,
 };
 use crate::pen::{Opacity, Outline, StoredMedium};
 use crate::view::Home;
@@ -277,6 +277,7 @@ enum BodyKind {
     Hatch,
     Note,
     Dimension,
+    Image,
     /// A hatch as an earlier book named it: read, never written.
     Fill,
 }
@@ -287,6 +288,7 @@ names!(BodyKind {
     Hatch: "hatch",
     Note: "note",
     Dimension: "dimension",
+    Image: "image",
     Fill: "fill",
 });
 
@@ -335,6 +337,9 @@ impl ToJson for Body {
                 .field_if(!d.text.is_empty(), "text", &d.text)
                 .field("em", &d.em)
                 .field("scale", &d.scale),
+            Body::Image(i) => {
+                o.field("kind", &BodyKind::Image).field("hash", &i.hash).field("w", &i.w).field("h", &i.h)
+            }
         };
     }
 }
@@ -451,6 +456,7 @@ impl FromJson for Body {
                 em: f.req("em")?,
                 scale: f.req("scale")?,
             }),
+            BodyKind::Image => Body::Image(Image { hash: f.req("hash")?, w: f.req("w")?, h: f.req("h")? }),
         })
     }
 }
@@ -547,6 +553,7 @@ mod tests {
             extent: Vec2::new(2.0, 2.6),
             sticky: Some(Sticky::Mint),
         }));
+        again(Body::Image(crate::model::Image { hash: "0f".repeat(32), w: 1280, h: 720 }));
     }
 
     #[test]
