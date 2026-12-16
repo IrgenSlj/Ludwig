@@ -1,12 +1,10 @@
 # Sketchbook architecture
 
-The sketchbook is one module: light, fast, and usable outside Ludwig. Its
-browser app is **Ludwig Pad** (`apps/pad/`). Every rule that must behave the
-same on every device lives once, in Rust, under test. The browser forwards
-input and paints. Prototype 4 kept tap timing, tools, undo and geometry in
-one script. That is why its double tap behaved differently from the tested
-recognizer. Prototype 5 is a rewrite on this plan, not an extension of P4.
-P4 stays in the lab as reference only.
+The sketchbook is one module: light, fast, and usable outside Ludwig. Its browser app is **Ludwig Pad**
+(`apps/pad/`). Every rule that must behave the same on every device lives once, in Rust, under test. The browser
+forwards input and paints. Prototype 4 kept tap timing, tools, undo and geometry in one script, so its double tap
+behaved differently from the tested recognizer. Prototype 5 is a rewrite on this plan, not an extension of P4. P4
+stays in the lab as reference only.
 
 ## Layers
 
@@ -20,113 +18,80 @@ Each layer uses only the layers above it in this table.
 | Change | `edit` | Commit, undo and redo as new edits, merge | Command: every change is an `Edit` |
 | Recognize | `taps`, `gesture` | Multi-tap, pen latch, press vs drag, pinch | State machines over timed events; no clock, no I/O |
 | Aids | `aid`, `instrument` | Constraints chained between input and tool (angle snap, guides); the desk: rule, set squares 45° and 30/60°, drafting head, protractor, shape template, round glasses and a cocktail glass as data (body rings, edges, scales, grip, size knob, lenses), laid, moved, turned and (protractor, template) resized; a stroke that starts by an edge is held to it; the quick rule; the compass and quick-rule figures | Each aid is a `Constraint`; an instrument is a `Form`, built into coats in a look (acrylic, metal, engrave, mark, lens) the painter knows; a lens is filled by drawing again what lies beneath it, enlarged |
-| Tools | `tool`, `tool/*` | One state machine per tool (select, freehand, polyline, eraser, hatcher, writer, dimensioner, compass, edit paper); regions; tools drawn as things at the pointer (`tool/look.rs`: the eraser's rubber block); the catalogue of groups, entries and the controls each reads; each entry binds a `ludwig-ops` row (`Entry.cmd`, `docs/COMMANDS.md`) and either makes a tool or puts an aid out on the desk (`Kind::Desk`) and keeps the tool in hand; an entry with an id of its own is a variant of its command's kind (the eraser's item, circle and window), never a colour or a pattern; a session is made with a `Catalogue`, the pad's entries with a host's on top (Ludwig's 2D tools), each replacing the pad's of its id in place or joining its group, its kind a `Plug` (the host's factory) | Each implements `Tool`; returns a draft and edits, never mutates; reports a status (selection, candidate, note being typed); shows what it draws with nothing in progress through `refresh`, asked at the end of every call (edit paper's handles); may take presses before the desk (`before_desk`) and preview the paper's frame (`framing`) |
+| Tools | `tool`, `tool/*` | One state machine per tool (select, freehand, polyline, eraser, hatcher, writer, dimensioner, compass, edit paper); regions; tools drawn as things at the pointer (`tool/look.rs`: the eraser's rubber block); the catalogue of groups, entries and the controls each reads; each entry binds a `ludwig-ops` row (`Entry.cmd`, `docs/COMMANDS.md`) and either makes a tool or puts an aid out on the desk (`Kind::Desk`) and keeps the tool in hand; an entry with an id of its own is a variant of its command's kind (the eraser's item, circle and window), never a colour or a pattern; a session is made with a `Catalogue`: the pad's entries with a host's on top (Ludwig's 2D tools), each replacing the pad's of its id or joining its group, its kind a `Plug` (the host's factory) | Each implements `Tool`; returns a draft and edits, never mutates; reports a status (selection, candidate, note being typed); shows what it draws with nothing in progress through `refresh`; may take presses before the desk (`before_desk`) and preview the paper's frame (`framing`) |
 | Session | `pad` | The single writer: book, history, viewports, recognizers, latch, active tool; sheet, paper and zoom commands, the sheet worked on and what keeps a tool off a sheet that would not show its drawing (`pad/sheets.rs`, `pad/paper.rs`, `pad/zoom.rs`); the desk's input routing, capture and what it sends (`pad/desk.rs`); what you used last, the desk included (`pad/prefs.rs`); the `ludwig-ops` lifecycle carried out, and the instant commands it hosts (`pad/life.rs`); size and opacity by Alt + drag on the paper (`pad/tune.rs`); a host's row called with arguments, dry, its edits committed to a copy of the book, and the proposal committed on its base (`pad/call.rs`) | Facade; `handle(input)` and `command(cmd)` return what changed; a command arrives as one flat record (`pad/envelope.rs`) |
 | Scene | `scene` | What painters need: per-item outlines in sheet units, each sheet's ground with its opacity and the shift a paper being moved shows (`scene::Framing`), the draft, chrome state | Read model, updated from edits; never stored |
 
 Outside the crate:
 
-- `crates/sketchbook-web` exports one `Pad` to wasm. It holds the export
-  attributes only. Built with its feature `drafting`, the same exports run
-  Ludwig's 2D drafting tools on top of the pad's: the second module, which
-  the client loads on the page `?tools=drafting`, with a book of its own; only it exports the call and its commit. It
+- `crates/sketchbook-web` exports one `Pad` to wasm. It holds the export attributes only. Built with its feature
+  `drafting`, the same exports run Ludwig's 2D drafting tools on top of the pad's: the second module, which the
+  client loads on the page `?tools=drafting`, with a book of its own; only it exports the call and its commit. It
   finds no region itself: it asks the page through two imports (`analysis.ask`, `analysis.take`), and the page
-  carries the question's bytes to a third module, `analysis.wasm` (`crates/analysis-web`), loaded after first paint;
-  until then Boundary is refused as not loaded. Commands and chrome state cross as JSON. Scene changes
-  cross as little-endian records: each item carries an `f64` origin and its
-  points as `f32` offsets from it, so far-from-zero frames keep sub-mm
-  detail. A note's part carries its frame, its corners and its text as
-  UTF-8. A layers record carries each sheet's ground, bottom first: flags
-  (trace, dark, shadow, covers lower marks), the paper opacity and shift, tone
-  with its stock veil, tooth, sheen, the outline and tape parts. An instrument record carries a
-  kind's body once, in its own mm, as coats; a desk record carries each
-  instrument's pose (place, axis, mm per sheet unit) with every change; an
-  over record carries the figures drawn above it (the compass, the quick
-  rule, an edge's reading) at a sheet origin. A metal part whose first run
-  has four points is a bar, shaded across; any other is lit as a round.
-- `apps/pad/` is the browser client: ES modules, no build step, no
-  third-party code.
+  carries the question's bytes to a third module, `analysis.wasm` (`crates/analysis-web`), loaded after first
+  paint; until then Boundary is refused as not loaded. Commands and chrome state cross as JSON. Scene changes
+  cross as little-endian records: each item carries an `f64` origin and its points as `f32` offsets from it, so
+  far-from-zero frames keep sub-mm detail. Further records carry each sheet's ground (bottom first), an
+  instrument kind's body once as coats in its own mm, each instrument's pose with every change, and the figures
+  drawn above the desk (the compass, the quick rule, an edge's reading). A metal part whose first run has four
+  points is a bar, shaded across; any other is lit as a round.
+- `apps/pad/` is the browser client: ES modules, no build step, no third-party code.
   - `wasm.js` loads the module and wraps the exports.
-  - `scene.js` decodes the scene records; it touches no DOM, so Node tests
-    use it too.
-  - `input.js` turns pointer events, coalesced samples and pressure into
-    inputs.
-  - `paint.js` draws the scene to a canvas: one `Path2D` per item version and
-    one transform per frame; note text through the note's own transform. A
-    paper ground below full opacity is drawn on a scratch canvas. After the paper
-    and tape pass, the same canvas composites ink in sheet order and masks lower
-    ink inside opaque footprints. A shifted sheet uses its own transform.
-  - `ground.js` paints each sheet's ground under its marks: a tooth tile per
-    tone and grain, cached, laid at the sheet's origin; sheen, shadow and
-    outline from the record.
-  - `parts.js` builds and draws the parts both marks and instruments are
-    made of.
-  - `desk.js` paints the desk above the sheets: each body built once per
-    kind and drawn through its pose; acrylic tinted with a lit bevel and a
-    shadow that falls only outside the body, metal shaded across, engraving
-    in the ink the scope gives.
-  - `chrome.js` builds one rail of round keys on the left, headed by the file
-    key (the mark), and renders the chrome state into it. There is no top or bottom bar. It delegates to:
-    - `keys.js`: the round key, its tap and hold binding, and the column of
-      smaller keys a key opens beside the rail (a 350 ms hold, or a tap on a
-      value key). Still holding, a drag walks the column one key per 28 px,
-      or onto the key under the finger; the release picks it, by mouse, pen
-      or touch alike.
-    - `tools.js`: one key per group, washed in the group's hue and showing
-      its last tool. An aid out on the desk keeps its key lit and puts a
-      small jewel on its group's key. Only the current command's key shows
-      pressed (`chrome.current`).
-    - `values.js`: one key per control the active tool reads
-      (`chrome.controls`), showing its value: nib, line, pattern, colour,
-      note paper.
+  - `scene.js` decodes the scene records; it touches no DOM, so Node tests use it too.
+  - `input.js` turns pointer events, coalesced samples and pressure into inputs.
+  - `paint.js` draws the scene to a canvas: one `Path2D` per item version and one transform per frame. A paper
+    ground below full opacity is drawn on a scratch canvas. After the paper and tape pass, the same canvas
+    composites ink in sheet order and masks lower ink inside opaque footprints. A shifted sheet uses its own
+    transform.
+  - `ground.js` paints each sheet's ground under its marks: a cached tooth tile per tone and grain, laid at the
+    sheet's origin; sheen, shadow and outline from the record.
+  - `parts.js` builds and draws the parts both marks and instruments are made of.
+  - `desk.js` paints the desk above the sheets: each body built once per kind and drawn through its pose; acrylic
+    with a lit bevel and a shadow only outside the body, metal shaded across, engraving in the ink the scope gives.
+  - `chrome.js` builds one rail of round keys on the left, headed by the file key (the mark), and renders the
+    chrome state into it. There is no top or bottom bar. It delegates to:
+    - `keys.js`: the round key, its tap and hold binding, and the column of smaller keys a key opens beside the
+      rail (a 350 ms hold, or a tap on a value key). Still holding, a drag walks the column one key per 28 px, or
+      onto the key under the finger; the release picks it, by mouse, pen or touch alike.
+    - `tools.js`: one key per group, washed in the group's hue and showing its last tool. An aid out on the desk
+      keeps its key lit and puts a small jewel on its group's key. Only the current command's key shows pressed
+      (`chrome.current`).
+    - `values.js`: one key per control the active tool reads (`chrome.controls`), showing its value: nib, line,
+      pattern, colour, note paper.
     - `panel.js`: a panel beside the rail (toggle, place, Escape closes).
-    - `popup.js`: the one pop-up template (L18): a title, a close key, rows
-      of controls bound to commands, one spacing scale; a pop-up is described
-      as rows and drawn by this one renderer.
-    - `layers.js`: the sheets, top first, one row each: name, opacity
-      slider, eye, lock, up, down, Edit.
-    - `sheet.js`: a sheet's settings in a pop-up beside the layers: tone,
-      paper and size, stand or landscape, edge, scale, edit paper, remove.
+    - `popup.js`: the one pop-up template (L18): a title, a close key, rows of controls bound to commands, one
+      spacing scale; a pop-up is described as rows and drawn by this one renderer.
+    - `layers.js`: the sheets, top first, one row each: name, opacity slider, eye, lock, up, down, Edit.
+    - `sheet.js`: a sheet's settings in a pop-up beside the layers: tone, paper and size, stand or landscape,
+      edge, scale, edit paper, remove.
     - `calibrate.js`: screen calibration against a card held to the glass.
-    - `file.js`: the file key's panel: save, open, export an image, copy and
-      paste the book, and the way to the settings.
-    - `settings.js`: the pen latch, the double tap's gap, when the keys
-      rest, and the way to the screen size.
-    - `rest.js`: the keys at rest (B20), by the display settings the chrome
-      carries (`chrome.display.rest`). A group (tools, values, foot) fades
-      after the pointer was last within `near` key widths of it, the tools
-      `group_s` and the plain keys under them `plain_s` (B22),
-      and comes back as it nears; the file key fades `idle_s` after the last
-      input and only once the groups rest, and any input brings it back. A
-      touch or pen press near a resting group wakes it and reaches nothing
-      under it; focus wakes the group it lands on. Nothing rests while a
-      column, panel or note is open, in full screen, under reduced motion, or
-      at a time of 0. It only adds and removes `rest-<group>` classes on the
-      body.
-    - `full.js`: full screen (B21), as the pad keeps it (`chrome.full`): the
-      `full` class on the body hides every key; a hold on the mark key goes
-      full screen and, on its unseen place, leaves it; the browser's own full
+    - `file.js`: the file key's panel: save, open, export an image, copy and paste the book, and the way to the
+      settings.
+    - `settings.js`: the pen latch, the double tap's gap, when the keys rest, and the way to the screen size.
+    - `rest.js`: the keys at rest (B20), by the display settings the chrome carries (`chrome.display.rest`). A
+      group (tools, values, foot) fades after the pointer was last within `near` key widths of it, the tools
+      `group_s` and the plain keys under them `plain_s` (B22), and comes back as it nears; the file key fades
+      `idle_s` after the last input and only once the groups rest, and any input brings it back. A touch or pen
+      press near a resting group wakes it and reaches nothing under it; focus wakes the group it lands on. Nothing
+      rests while a column, panel or note is open, in full screen, under reduced motion, or at a time of 0. It
+      only adds and removes `rest-<group>` classes on the body.
+    - `full.js`: full screen (B21), as the pad keeps it (`chrome.full`): the `full` class on the body hides every
+      key; a hold on the mark key goes full screen and, on its unseen place, leaves it; the browser's own full
       screen is asked for where it allows, and leaving it leaves the pad's.
-    - `host.js`: the program that opened the pad (`?host=<name>`), and the
-      close that hands back to it: a message to the parent frame
-      (`{ludwig: 'pad', event: 'close'}`), or back in history.
-    - `writer.js`: the field a note is typed in, placed from the view; it
-      measures lines and sends the text; the pad keeps the note.
+    - `host.js`: the program that opened the pad (`?host=<name>`), and the close that hands back to it: a message
+      to the parent frame (`{ludwig: 'pad', event: 'close'}`), or back in history.
+    - `writer.js`: the field a note is typed in, placed from the view; it measures lines and sends the text; the
+      pad keeps the note.
     - `dom.js`: element helpers.
-  - `icons.js` is generated by `python3 -I tools/icons/pad.py`. Never
-    edit it by hand. The generator uses the Ludwig command-icon pen: sketched
-    filled outlines, colour by kind of action, filled arrowheads, solid dots.
-    Each icon is fitted to its face: the smallest circle round its ink reaches
-    0.80 of a round key's radius (0.92 of a square tile's half side), and the
-    pen is a fixed share of the face, so every key draws the same line.
-    `keyIcon(id)` fills a key (`svg.fit`, sized in `index.html`); `icon(id, px)`
-    is for panel rows. `--sheet OUT.svg` writes the review sheet of both fits.
-    A tool that is also a Ludwig command (pan, polyline, delete, undo,
-    zoom fit, import, export) uses that command's drawing and seed.
-  - `app.js` wires them together and keeps the book and the settings record
-    (`ludwig.prefs/1`) in browser storage.
-- `tools/pad.sh` builds the module; `node tools/pad-check.mjs`
-  runs it headless against the budgets below.
+  - `icons.js` is generated by `python3 -I tools/icons/pad.py`. Never edit it by hand. The generator uses the
+    Ludwig command-icon pen: sketched filled outlines, colour by kind of action, filled arrowheads, solid dots.
+    Each icon is fitted to its face: the smallest circle round its ink reaches 0.80 of a round key's radius (0.92
+    of a square tile's half side), and the pen is a fixed share of the face, so every key draws the same line.
+    `keyIcon(id)` fills a key (`svg.fit`, sized in `index.html`); `icon(id, px)` is for panel rows.
+    `--sheet OUT.svg` writes the review sheet of both fits. A tool that is also a Ludwig command (pan, polyline,
+    delete, undo, zoom fit, import, export) uses that command's drawing and seed.
+  - `app.js` wires them together and keeps the book and the settings record (`ludwig.prefs/1`) in browser storage.
+- `tools/pad.sh` builds the module; `node tools/pad-check.mjs` runs it headless against the budgets below.
 
 ## Flow
 
@@ -147,201 +112,180 @@ pointer event ─ input.js ─▶ Pad::handle(Input)
 
 ## Rules
 
-- **Only the pad commits.** Tools and aids read the book and return edits.
-  Nothing else changes it.
-- **Time arrives with each input,** in milliseconds. The crate has no clock,
-  so a session replays exactly from its input log. Tests record traces and
-  check the book and the scene they produce.
-- **Coordinates convert once,** in the pad, from screen px to sheet units.
-  Tools, aids and the scene work in sheet units only. The scene holds
-  geometry in sheet units, and the painter applies the view transform, so
-  panning and zooming never rebuild geometry.
+- **Only the pad commits.** Tools and aids read the book and return edits. Nothing else changes it.
+- **Time arrives with each input,** in milliseconds. The crate has no clock, so a session replays exactly from its
+  input log. Tests record traces and check the book and the scene they produce.
+- **Coordinates convert once,** in the pad, from screen px to sheet units. Tools, aids and the scene work in sheet
+  units only. The scene holds geometry in sheet units, and the painter applies the view transform, so panning and
+  zooming never rebuild geometry.
 - **Derived geometry is cached by item id and version** and never stored.
-- **Input is shaped in time and length, never in samples.** Smoothing,
-  simulated pressure and tapers use time constants, so a 240 Hz pen and a
-  60 Hz mouse draw the same line from the same hand (checked on a swept
-  curve at 60, 120 and 240 Hz).
-- **Adding a tool:** a row in `crates/ops` (or an existing one), one file
-  under `tool/`, one catalogue entry, its tests. A host's tool is a `Plug`
-  in its own crate and an entry in the catalogue it makes the session with.
-  No code outside the catalogue switches on tool ids. Keys come from the row: the client binds
-  the chord strings the chrome sends and holds no keymap of its own.
-- **No rule in the client.** No tap timers, geometry, undo or tool state in
-  JavaScript. The client owns paint caches, DOM state and browser storage.
-- **Budgets:** input to ink within one frame; 60 fps while panning a
-  10 000-stroke book; input p99 under 1 ms; wasm at most 512 KB raw and
-  170 KiB gzip (DECISIONS, "Ludwig Pad's module budget" and "Ludwig Pad reads
-  and writes its JSON itself").
-- **Size:** one stable sort for every 2D crate (`ludwig_math::sorted::sort_by`,
-  positions sorted through one non-generic function, already-sorted input left
-  in one pass; `clippy.toml` bans the standard sorts outside tests); no `{:?}` in messages and no slicing that can panic, so the module
-  carries no debug formatting or bounds panics it does not need.
-- Source files stay under ~600 lines. The crate's workspace dependencies are
-  `ludwig-math` and `ludwig-ops`, and it uses no platform maths, so results
-  match on wasm.
+- **Input is shaped in time and length, never in samples.** Smoothing, simulated pressure and tapers use time
+  constants, so a 240 Hz pen and a 60 Hz mouse draw the same line from the same hand (checked on a swept curve at
+  60, 120 and 240 Hz).
+- **Adding a tool:** a row in `crates/ops` (or an existing one), one file under `tool/`, one catalogue entry, its
+  tests. A host's tool is a `Plug` in its own crate and an entry in the catalogue it makes the session with. No
+  code outside the catalogue switches on tool ids. Keys come from the row: the client binds the chord strings the
+  chrome sends and holds no keymap of its own.
+- **No rule in the client.** No tap timers, geometry, undo or tool state in JavaScript. The client owns paint
+  caches, DOM state and browser storage.
+- **Budgets:** input to ink within one frame; 60 fps while panning a 10 000-stroke book; input p99 under 1 ms; wasm
+  at most 512 KB raw and 170 KiB gzip (DECISIONS, "Ludwig Pad's module budget" and "Ludwig Pad reads and writes
+  its JSON itself").
+- **Size:** one stable sort for every 2D crate (`ludwig_math::sorted::sort_by`, positions sorted through one
+  non-generic function, already-sorted input left in one pass; `clippy.toml` bans the standard sorts outside
+  tests); no `{:?}` in messages and no slicing that can panic, so the module carries no debug formatting or bounds
+  panics it does not need.
+- Source files stay under ~600 lines. The crate's workspace dependencies are `ludwig-math` and `ludwig-ops`, and
+  it uses no platform maths, so results match on wasm.
 
 ## Browser copy and file recovery
 
 The session distinguishes a book change from a scene redraw. The browser autosaves on committed document changes
 and flushes a pending change on page hide. Restoring the local copy, changing the viewport and painting a draft
 leave that copy alone. An unreadable copy remains downloadable in the File menu and pauses autosave for that tab.
-Save file keeps the current book. A storage error is shown in the File menu and the pending write can retry.
-The browser compares the stored copy with the one it last read or wrote before saving. A detected change pauses
-the stale tab. Simultaneous writers require an atomic storage transaction. See [U2](BACKLOG.md#u-model-drawing-and-agent).
+Save file keeps the current book. A storage error is shown in the File menu and the pending write can retry. The
+browser compares the stored copy with the one it last read or wrote before saving. A detected change pauses the
+stale tab. Simultaneous writers require an atomic storage transaction. See
+[U2](BACKLOG.md#u-model-drawing-and-agent).
 
-When a drawing workflow needs callouts, start with one leader anchored to a persistent item or view reference.
-Test the anchor after move, delete, undo and reopen before adding elbow routing. Keep symbols and templates as
+When a drawing workflow needs callouts, start with one leader anchored to a persistent item or view reference. Test
+the anchor after move, delete, undo and reopen before adding elbow routing. Keep symbols and templates as
 sketch-pack data and qualify them with a physical-scale print test. A pointer used during review is transient.
 
 ## Drawing against instruments
 
-The scale rule exposes all four sides. The set squares expose their outside and window edges, and
-the shaper exposes its perimeter, rounded corners and cut-outs. The drafting head has both sides
-and ends of its rules. The protractor's centre still guides a ray. Start a freehand stroke near an
-edge to hold it for the stroke.
+The scale rule exposes all four sides. The set squares expose their outside and window edges, and the shaper
+exposes its perimeter, rounded corners and cut-outs. The drafting head has both sides and ends of its rules. The
+protractor's centre still guides a ray. Start a freehand stroke near an edge to hold it for the stroke.
 
-Under **Settings → Ink against instrument edges**, **Outer** lays the ink on the clear side of the
-edge, into a template opening where applicable. **Centerline** straddles the edge. **Inner** lays
-the ink on the instrument side. The stroke records the boundary and alignment it used. Pressure,
-tilt and taper determine the width before the offset is applied to the live and saved ink. Inside
-a small radius or cut-out, the derived nib is limited to the width the offset can accommodate.
+Under **Settings → Ink against instrument edges**, **Outer** lays the ink on the clear side of the edge, into a
+template opening where applicable. **Centerline** straddles the edge. **Inner** lays the ink on the instrument
+side. The stroke records the boundary and alignment it used. Pressure, tilt and taper determine the width before
+the offset is applied to the live and saved ink. Inside a small radius or cut-out, the derived nib is limited to
+the width the offset can accommodate.
 
-The move and rotate controls have small crosses. Double-tap a cross, then drag that control on or
-off the instrument. Click elsewhere or press Esc to finish. The control follows its instrument
-after placement. Drag either main control to move or rotate as usual. The rotate control still
-levels an instrument on a double tap.
+The move and rotate controls have small crosses. Double-tap a cross, then drag that control on or off the
+instrument. Click elsewhere or press Esc to finish. The control follows its instrument after placement. Drag either
+main control to move or rotate as usual. The rotate control still levels an instrument on a double tap.
 
-The size knob drags freely in the supported range, with Alt for the standard sizes. Settings shows
-a percentage field while the shaper or protractor is out. Their ranges are 75–200% and 66⅔–200%,
-respectively. The knob's double tap returns to 100%. Handle positions, instrument sizes and edge
-alignment are preferences. The book keeps each stroke's own alignment.
+The size knob drags freely in the supported range, with Alt for the standard sizes. Settings shows a percentage
+field while the shaper or protractor is out. Their ranges are 75–200% and 66⅔–200%, respectively. The knob's
+double tap returns to 100%. Handle positions, instrument sizes and edge alignment are preferences. The book keeps
+each stroke's own alignment.
 
-The drawing target continues 6 CSS px inside the top instrument with mouse or pen and 12 px with
-touch. The clear side has 12 px and 24 px respectively. The middle of the instrument still moves
-it, and an explicit control takes priority. The stroke keeps the boundary caught at contact.
+The drawing target continues 6 CSS px inside the top instrument with mouse or pen and 12 px with touch. The clear
+side has 12 px and 24 px respectively. The middle of the instrument still moves it, and an explicit control takes
+priority. The stroke keeps the boundary caught at contact.
 
 ## Stroke stabilization
 
-**Settings → Stroke stabilization** sets the response of the next freehand stroke. **Raw** (0%)
-uses the recorded positions directly. Higher percentages reduce jitter while drawing. **By medium**
-uses the original response of each pen. A stroke keeps its chosen setting and original samples.
-Width still follows the medium, pressure and tilt. Instrument edges and the compass use their own
-geometry.
+**Settings → Stroke stabilization** sets the response of the next freehand stroke. **Raw** (0%) uses the recorded
+positions directly. Higher percentages reduce jitter while drawing. **By medium** uses the original response of
+each pen. A stroke keeps its chosen setting and original samples. Width still follows the medium, pressure and
+tilt. Instrument edges and the compass use their own geometry.
 
-The assist runs in Rust on timestamped samples. It filters position more at slow speeds, limits
-preview lag to six CSS pixels at 100%, and puts the committed endpoint at the final sample. On the
-synthetic 7 Hz tremor test, 100% reduced RMS jitter from 0.596 px to 0.213–0.230 px at 60–240 Hz.
-This tests the algorithm on repeatable input. Pen and touch recordings still need a lab pass.
-Krita's live modes and the 1€ paper informed the speed response and the decision to keep sensor
-response independent. [Krita freehand brush modes](https://docs.krita.org/en/reference_manual/tools/freehand_brush.html), [1€ Filter paper and data](https://gery.casiez.net/1euro/)
+The assist runs in Rust on timestamped samples. It filters position more at slow speeds, limits preview lag to six
+CSS pixels at 100%, and puts the committed endpoint at the final sample. On the synthetic 7 Hz tremor test, 100%
+reduced RMS jitter from 0.596 px to 0.213–0.230 px at 60–240 Hz. This tests the algorithm on repeatable input. Pen
+and touch recordings still need a lab pass. Krita's live modes and the 1€ paper informed the speed response and the
+decision to keep sensor response independent. [Krita freehand brush modes](https://docs.krita.org/en/reference_manual/tools/freehand_brush.html), [1€ Filter paper and data](https://gery.casiez.net/1euro/)
 
-Ludwig can use the same assist in sketch mode. Fitting an editable model curve is a separate
-command on a selected stroke or sample path. A fit would propose new geometry with a tolerance
-in model units, retain the source stroke, and report maximum deviation, the corners and endpoints
-it kept, and which joins are tangent. Try a line or circular arc first when it satisfies the
-tolerance. Keep general spline fitting with the K6 curve work. Compare piecewise cubic fits
-against exact fixtures and validate the space between samples before certifying a tolerance.
+Ludwig can use the same assist in sketch mode. Fitting an editable model curve is a separate command on a selected
+stroke or sample path. A fit would propose new geometry with a tolerance in model units, retain the source stroke,
+and report maximum deviation, the corners and endpoints it kept, and which joins are tangent. Try a line or
+circular arc first when it satisfies the tolerance. Keep general spline fitting with the K6 curve work. Compare
+piecewise cubic fits against exact fixtures and validate the space between samples before certifying a tolerance.
 [Rhino FitCrv](https://docs.mcneel.com/rhino/8/help/en-us/commands/fitcrv.htm), [Schneider's piecewise cubic fitting paper](https://lhf.impa.br/cursos/tmg/Schneider-1990.pdf)
 
 ## Screen layer
 
-**Share screen** sits beside **New trace**. While sharing, Layers shows **Screen** below the sheets
-with a Hide/Show control. The Pad has a small floating **Stop sharing** button. Screen belongs to
-the host view and stays fixed to the viewport.
-Paper and trace keep their existing order, opacity and drawing coordinates. To trace a live view in the
-browser, choose **Share screen**, then add a trace sheet and hide or fade any opaque sheets that cover it.
-A trace moves with the drawing when you pan or zoom. Use the same framing while tracing a screen reference.
+**Share screen** sits beside **New trace**. While sharing, Layers shows **Screen** below the sheets with a
+Hide/Show control. The Pad has a small floating **Stop sharing** button. Screen belongs to the host view and stays
+fixed to the viewport. Paper and trace keep their existing order, opacity and drawing coordinates. To trace a live
+view in the browser, choose **Share screen**, then add a trace sheet and hide or fade any opaque sheets that cover
+it. A trace moves with the drawing when you pan or zoom. Use the same framing while tracing a screen reference.
 
-A normal web page can composite a live capture selected by the user. It cannot reveal other windows
-under its own window. The browser asks for a source on each share, and offers tabs, windows or displays
-according to the browser and OS. Use another tab or window, or a second display, to avoid capturing the
-Pad itself. The Pad fits the captured frame without stretching it. Browser zoom, window resizing and
-capture scaling can change the alignment. [MDN screen capture guide](https://developer.mozilla.org/en-US/docs/Web/API/Screen_Capture_API/Using_the_Screen_Capture_API)
+A normal web page can composite a live capture selected by the user. It cannot reveal other windows under its own
+window. The browser asks for a source on each share, and offers tabs, windows or displays according to the browser
+and OS. Use another tab or window, or a second display, to avoid capturing the Pad itself. The Pad fits the
+captured frame without stretching it. Browser zoom, window resizing and capture scaling can change the alignment. [MDN screen capture guide](https://developer.mozilla.org/en-US/docs/Web/API/Screen_Capture_API/Using_the_Screen_Capture_API)
 
-The browser puts the video below its transparent drawing canvas. The video clock is independent of
-ink redraws. Closing the source, stopping sharing or leaving the page releases the stream. The Pad
-requests that focus stay where it is when the browser supports Conditional Focus. The browser
-owns its capture indicator and its window layout. Live pixels and source details stay outside
-the book, autosave, PNG exports, CLI, server and agent read surfaces. Plot view uses the visible
-frame at print time. [Chrome Conditional Focus](https://developer.chrome.com/docs/web-platform/conditional-focus)
+The browser puts the video below its transparent drawing canvas. The video clock is independent of ink redraws.
+Closing the source, stopping sharing or leaving the page releases the stream. The Pad requests that focus stay
+where it is when the browser supports Conditional Focus. The browser owns its capture indicator and its window
+layout. Live pixels and source details stay outside the book, autosave, PNG exports, CLI, server and agent read
+surfaces. Plot view uses the visible frame at print time. [Chrome Conditional Focus](https://developer.chrome.com/docs/web-platform/conditional-focus)
 
-For the Ludwig model viewport, put the Pad overlay in the same viewport rectangle. The host owns the
-camera and gives the Pad the matching projection and view revision. Drawings attached to a model plane
-keep their model coordinates. A perspective sketch that is tied to a camera keeps that camera binding.
-This route needs no browser capture picker.
+For the Ludwig model viewport, put the Pad overlay in the same viewport rectangle. The host owns the camera and
+gives the Pad the matching projection and view revision. Drawings attached to a model plane keep their model
+coordinates. A perspective sketch that is tied to a camera keeps that camera binding. This route needs no browser
+capture picker.
 
-For exact desktop tracing, prototype a transparent native overlay on macOS at the desktop host
-milestone. The OS composites it over the windows underneath. Draw mode takes pointer input and a
-pass-through mode gives it back to the desktop, with an explicit way to reclaim it. Verify scale and
-registration on displays with different pixel densities, after moving the overlay and after switching
-modes. Check the target window backend separately on Windows and Linux before offering the same mode
-there. [AppKit `NSWindow`](https://developer.apple.com/documentation/appkit/nswindow)
+For exact desktop tracing, prototype a transparent native overlay on macOS at the desktop host milestone. The OS
+composites it over the windows underneath. Draw mode takes pointer input and a pass-through mode gives it back to
+the desktop, with an explicit way to reclaim it. Verify scale and registration on displays with different pixel
+densities, after moving the overlay and after switching modes. Check the target window backend separately on
+Windows and Linux before offering the same mode there. [AppKit `NSWindow`](https://developer.apple.com/documentation/appkit/nswindow)
 
 ## Sheet appearance and plot
 
-The layer slider changes the paper ground, edge and tape. Marks retain their own opacity, including
-marks on sheets below a trace or translucent paper. An opaque paper conceals lower marks inside its
-outline. Trace stock has its own veil even at 100%. Hiding a sheet hides its ground and ink, and the
-session keeps drawing off it.
+The layer slider changes the paper ground, edge and tape. Marks retain their own opacity, including marks on
+sheets below a trace or translucent paper. An opaque paper conceals lower marks inside its outline. Trace stock has
+its own veil even at 100%. Hiding a sheet hides its ground and ink, and the session keeps drawing off it.
 
-The ink opacity control sets the alpha of strokes, outline strokes, text and solid fills. The
-medium controls nib behavior and its default color. A patterned hatch lays down its actual lines
-and dots at the same opacity. Saved marks use their existing opacity field.
+The ink opacity control sets the alpha of strokes, outline strokes, text and solid fills. The medium controls nib
+behavior and its default color. A patterned hatch lays down its actual lines and dots at the same opacity. Saved
+marks use their existing opacity field.
 
-**File → Plot view** sends the visible viewport composition to the browser's print dialog. It
-uses the same painter for paper texture, trace veil, ink, the displayed Screen frame and visible
-layers. Settings includes desk instruments by default. Move and rotate controls, live guides and
-selection previews stay on the drawing screen. The current snapshot is raster and the print
-dialog controls physical scale, margins and colour management. W3 covers true-scale vector sheets.
+**File → Plot view** sends the visible viewport composition to the browser's print dialog. It uses the same painter
+for paper texture, trace veil, ink, the displayed Screen frame and visible layers. Settings includes desk
+instruments by default. Move and rotate controls, live guides and selection previews stay on the drawing screen.
+The current snapshot is raster and the print dialog controls physical scale, margins and colour management. W3
+covers true-scale vector sheets.
 
 ## View controls
 
-The zoom key takes a vertical drag for continuous zoom or a horizontal drag for pan. It keeps the
-dominant axis chosen at the start of the drag. Double tap fits the selected drawing or returns to
-the sheet's home framing. The zoom key menu has separate **Zoom to selection** and **Home framing**
-commands. The size wheel fits the whole size ladder with a single scale for its wedge. The
-floating sample shows the actual nominal stroke width at every stop, including 16×, and follows
-the dash and ink opacity. The wheel's gestures and stops are shared across the browser hosts.
+The zoom key takes a vertical drag for continuous zoom or a horizontal drag for pan. It keeps the dominant axis
+chosen at the start of the drag. Double tap fits the selected drawing or returns to the sheet's home framing. The
+zoom key menu has separate **Zoom to selection** and **Home framing** commands. The size wheel fits the whole size
+ladder with a single scale for its wedge. The floating sample shows the actual nominal stroke width at every stop,
+including 16×, and follows the dash and ink opacity. The wheel's gestures and stops are shared across the browser
+hosts.
 
 ## Layers, references and recent projects
 
-An opaque paper above the active sheet blocks a press only inside its painted footprint, including
-the torn edge. The Pad uses the painter's paired paper edges for this test. Hidden paper leaves the
-surface below writable.
+An opaque paper above the active sheet blocks a press only inside its painted footprint, including the torn edge.
+The Pad uses the painter's paired paper edges for this test. Hidden paper leaves the surface below writable.
 
-Visible-sheet drawing needs a single Rust batch over the sheet stack. Start with a Pad line that
-crosses three irregularly nested papers. Use the same paper footprints for interval boundaries and
-send the draft per destination so the preview follows the layer stack. Route each interval to the top
-visible writable paper or trace that covers it. A clear area uses an endless ink sheet created within
-the same edit as its first marks. A fully transparent sheet is still a drawing surface. A hidden
-sheet is neither drawn nor a destination. Treat a locked opaque paper as a stop for its covered
-interval, leaving adjacent writable intervals intact. Locked translucent paper allows a lower
-writable surface to receive ink. Test one undo for the whole gesture, repeated crossings, edge
-tangencies, and exact shared endpoints. Model-space drafting keeps explicit sheet targets for typed
-commands.
+Visible-sheet drawing needs a single Rust batch over the sheet stack. Start with a Pad line that crosses three
+irregularly nested papers. Use the same paper footprints for interval boundaries and send the draft per destination
+so the preview follows the layer stack. Route each interval to the top visible writable paper or trace that covers
+it. A clear area uses an endless ink sheet created within the same edit as its first marks. A fully transparent
+sheet is still a drawing surface. A hidden sheet is neither drawn nor a destination. Treat a locked opaque paper as
+a stop for its covered interval, leaving adjacent writable intervals intact. Locked translucent paper allows a
+lower writable surface to receive ink. Test one undo for the whole gesture, repeated crossings, edge tangencies,
+and exact shared endpoints. Model-space drafting keeps explicit sheet targets for typed commands.
 
-For freehand, qualify the boundary behavior with an instrument-guided stroke and a stabilized stroke.
-Use interpolated pressure, tilt and time at each cut. Preserve the stroke's filtering and taper at
-internal cuts so ink does not narrow or jump where it passes from one sheet to another. Keep the
-original samples auditable after reopening.
+For freehand, qualify the boundary behavior with an instrument-guided stroke and a stabilized stroke. Use
+interpolated pressure, tilt and time at each cut. Preserve the stroke's filtering and taper at internal cuts so ink
+does not narrow or jump where it passes from one sheet to another. Keep the original samples auditable after
+reopening.
 
-W2 uses a common placed raster asset for imported images, rendered PDF pages and a frozen Screen
-frame. Give each a stable asset ID, dimensions, preview resolution, artboard transform and source
-metadata. Use the same stack controls for live and frozen views and keep the layer ID, artboard,
-visibility, order, lock and opacity when stopping capture. Place a new capture below the visible
-stack where possible, or immediately below the lowest suitable translucent working layer if
-opaque paper would otherwise hide it. Confirm the fully opaque case in UI tests before changing
-paper state automatically. A visible live frame is transient. Stopping capture produces the
-attachment once, and the document can load it offline. Test source ending, quota and a failed
-snapshot before switching the shared Screen row to the asset workflow.
+W2 uses a common placed raster asset for imported images, rendered PDF pages and a frozen Screen frame. Give each a
+stable asset ID, dimensions, preview resolution, artboard transform and source metadata. Use the same stack
+controls for live and frozen views and keep the layer ID, artboard, visibility, order, lock and opacity when
+stopping capture. Place a new capture below the visible stack where possible, or immediately below the lowest
+suitable translucent working layer if opaque paper would otherwise hide it. Confirm the fully opaque case in UI
+tests before changing paper state automatically. A visible live frame is transient. Stopping capture produces the
+attachment once, and the document can load it offline. Test source ending, quota and a failed snapshot before
+switching the shared Screen row to the asset workflow.
 
-The File menu's recent projects need distinct saved project IDs and names. Store thumbnails and
-access times beside the browser's project records, with a transactional asset store and bounded
-thumbnail sizes. Import the existing single autosave slot once. Open the selected project using
-the shared book reader, preserve unreadable originals and leave file open/save available.
+The File menu's recent projects need distinct saved project IDs and names. Store thumbnails and access times beside
+the browser's project records, with a transactional asset store and bounded thumbnail sizes. Import the existing
+single autosave slot once. Open the selected project using the shared book reader, preserve unreadable originals
+and leave file open/save available.
 
 ## Extension
 
-Sketch packs are data: media, papers, templates, stamps and hatches, loaded
-into the catalogues (`ludwig.sketch-pack/1`). A pack cannot add code.
-Loadable code tools are deferred until there is a sandbox story.
+Sketch packs are data: media, papers, templates, stamps and hatches, loaded into the catalogues
+(`ludwig.sketch-pack/1`). A pack cannot add code. Loadable code tools are deferred until there is a sandbox story.
