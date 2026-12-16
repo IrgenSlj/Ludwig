@@ -2,6 +2,19 @@
 
 How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](../DECISIONS.md).
 
+## The sketchbook stays one crate until the document and the pad have settled (V30, 2026-12-16)
+
+- **Status:** decided by the owner; C3 (research the split) leaves the queue.
+- **Decision:** `sketchbook` keeps the document (book, items, codec, edits) and the pad (session, gestures, tools,
+  desk) in one crate. The split waits until both are ready and it is clear the two have little left to evolve
+  together.
+- **Why:** the two still change together: a new pad feature often adds an item field, an edit or a codec rule in
+  the same step. A crate line now would turn each such step into a change across a public contract.
+- **Cost:** the crate stays large (23.8 k of 56.7 k Rust lines). Today the document's modules (model, edit, format,
+  json) name one pad type, `view::Home`, a sheet's saved view; keeping it that way keeps a later cut cheap.
+- **Would reverse:** a stretch of pad work that leaves the document untouched, or a second user of the document
+  (Ludwig 2D, MCP) that needs it without the pad.
+
 ## A section hatch is a hatch with a section fill and arc edges (2026-12-16)
 
 - **Status:** built for `docs/PLANE.md` 11.4 (2026-12-16): the model, file and painting, then drafting's tool and call (`drafting::section`).
