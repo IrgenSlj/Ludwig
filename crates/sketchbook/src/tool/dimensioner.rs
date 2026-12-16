@@ -37,15 +37,16 @@ impl Dimensioner {
         Self::default()
     }
 
-    /// A dimension of `kind` from `a` to `b` in the pen at this zoom, for the pad and Ludwig alike. Where the sheet
-    /// is to scale its number is measured as `number` says and stays measured (the writer measures it again when its
+    /// A dimension of `kind` from `a` to `b`, and to `c` for an angle or an arc length, in the pen at this zoom, for
+    /// the pad and Ludwig alike. Where it can be measured, an angle on any sheet and a length where the sheet is to
+    /// scale, its number is measured as `number` says and stays measured (the writer measures it again when its
     /// points or the sheet's scale change); elsewhere it is left empty, to be typed.
-    pub fn laid(kind: DimensionKind, a: Point2, b: Point2, number: Number, cx: &Cx) -> Dimension {
+    pub fn laid(kind: DimensionKind, a: Point2, b: Point2, c: Option<Point2>, number: Number, cx: &Cx) -> Dimension {
         let k = cx.units_per_px;
-        let mut d = Dimension { kind, ..Dimension::new(a, b, String::new(), em_px(cx.style.pen.size) * k, k) };
-        if let Some(anchor) = cx.active().map(|s| &s.head.anchor).filter(|a| a.world_per_unit().is_some()) {
-            d.number = number;
-            d.text = d.measured(anchor).unwrap_or_default();
+        let mut d = Dimension { kind, c, ..Dimension::new(a, b, String::new(), em_px(cx.style.pen.size) * k, k) };
+        let measured = Dimension { number, ..d.clone() };
+        if let Some(text) = cx.active().and_then(|s| measured.measured(&s.head.anchor)).filter(|t| !t.is_empty()) {
+            (d.number, d.text) = (number, text);
         }
         d
     }
@@ -57,7 +58,7 @@ impl Dimensioner {
     }
 
     fn drag(a: Point2, b: Point2, cx: &Cx) -> Outcome {
-        let d = Self::laid(DimensionKind::Aligned, a, b, Number::Readout, cx);
+        let d = Self::laid(DimensionKind::Aligned, a, b, None, Number::Readout, cx);
         Outcome::draft(Draft { parts: paint::dimension(&d, cx.style.pen, &Place::IDENTITY), hidden: Vec::new() })
     }
 
@@ -66,7 +67,7 @@ impl Dimensioner {
         if a.distance(b) < LEAST_PX * cx.units_per_px {
             return Outcome::clear();
         }
-        let dim = Self::laid(DimensionKind::Aligned, a, b, Number::Readout, cx);
+        let dim = Self::laid(DimensionKind::Aligned, a, b, None, Number::Readout, cx);
         let (pen, id, sheet) = (cx.style.pen, cx.ids.item(cx.book.sheet(cx.sheet)), cx.sheet.clone());
         let shown = if dim.text.is_empty() { self.open(id.clone(), dim.clone(), pen) } else { self.draft() };
         Outcome { edits: vec![Edit::Add { id, sheet, pen, body: Body::Dimension(dim) }], ..shown }

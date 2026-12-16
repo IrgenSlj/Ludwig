@@ -314,6 +314,14 @@ pub enum DimensionKind {
     ArcLength,
 }
 
+/// What a round dimension measures, by the name a file and a call give it; an aligned or linear one names none.
+pub const MEASURES: [(&str, DimensionKind); 4] = [
+    ("angle", DimensionKind::Angular),
+    ("radius", DimensionKind::Radius),
+    ("diameter", DimensionKind::Diameter),
+    ("arc_length", DimensionKind::ArcLength),
+];
+
 impl DimensionKind {
     /// Whether it has a third point: an angle and an arc length.
     pub fn three(self) -> bool {

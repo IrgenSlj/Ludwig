@@ -6,7 +6,7 @@ use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::model::{
     Anchor, Body, Book, DEFAULT_VEIL, Dash, Dimension, DimensionKind, Edge, EdgeInk, Fill, Guide, Hatch, Image, Item,
-    Line, Meta, Note, Number, Path, Place, Rect, Sample, Sheet, SheetHead, Size, Stroke,
+    Line, MEASURES, Meta, Note, Number, Path, Place, Rect, Sample, Sheet, SheetHead, Size, Stroke,
 };
 use crate::pen::{Opacity, Outline, StoredMedium};
 use crate::refs::{CurveRef, Ref};
@@ -491,14 +491,6 @@ impl FromJson for Body {
 }
 
 /// A dimension point's construction: a reference that is one, never a bare point.
-/// What a round dimension measures, by its record's name; an aligned or linear one names none.
-const MEASURES: [(&str, DimensionKind); 4] = [
-    ("angle", DimensionKind::Angular),
-    ("radius", DimensionKind::Radius),
-    ("diameter", DimensionKind::Diameter),
-    ("arc_length", DimensionKind::ArcLength),
-];
-
 fn construction(f: &Fields, key: &str) -> Result<Option<On<CurveRef>>, Error> {
     match f.opt(key)? {
         None => Ok(None),

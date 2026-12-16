@@ -26,7 +26,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("mirror", &["items", "base", "target", "copy"]),
     ("scale", &["items", "base", "factor"]),
     ("hatch", &["at", "material"]),
-    ("dimension", &["a", "b", "line", "along", "text"]),
+    ("dimension", &["measures", "a", "b", "c", "line", "along", "text"]),
 ];
 
 const FIELDS: &[(&str, &str)] = &[
@@ -95,9 +95,20 @@ const FIELDS: &[(&str, &str)] = &[
     ("degrees", r#"{"type":"number","description":"Counter-clockwise."}"#),
     ("copy", r#"{"type":"boolean","description":"Keep the originals."}"#),
     ("factor", r#"{"type":"number"}"#),
-    ("a", r##"{"$ref":"#/$defs/ref","description":"The first point measured."}"##),
-    ("b", r##"{"$ref":"#/$defs/ref","description":"The second point measured."}"##),
-    ("line", r##"{"$ref":"#/$defs/ref","description":"A point the dimension line passes through, off the points."}"##),
+    (
+        "measures",
+        r#"{"enum":["angle","radius","diameter","arc_length"],"description":"A round dimension, a its centre. Left out, it is straight."}"#,
+    ),
+    ("a", r##"{"$ref":"#/$defs/ref","description":"The first point measured; the centre of a round one."}"##),
+    ("b", r##"{"$ref":"#/$defs/ref","description":"The second point measured; on the curve of a round one."}"##),
+    (
+        "c",
+        r##"{"$ref":"#/$defs/ref","description":"An angle's second arm, counter-clockwise from b's; an arc length's end, counter-clockwise from b."}"##,
+    ),
+    (
+        "line",
+        r##"{"$ref":"#/$defs/ref","description":"A point the dimension line passes through, off the points; where a round one's number stands."}"##,
+    ),
     (
         "along",
         r#"{"type":"integer","description":"Measure along this direction, in whole degrees counter-clockwise from +x: a linear dimension. Left out, it is aligned with its points."}"#,

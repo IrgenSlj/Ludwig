@@ -491,7 +491,12 @@ their constructions, followed in the writer"). Steps:
   number. The file keeps the kind as `measures` and the third point as `c`, with its snap; an earlier book reads
   as before. Tests: each kind measures exactly; each layout lies in what it covers; a radius kept on its circle
   grows with it; the straight kinds draw as before to the bit.
-- [ ] **12.4b Their commands:** by pick and by call, the hand equal to the call.
+- [x] **12.4b Their commands:** the call names the kind as `measures`, `a` the centre, `b` on the curve and `c` for
+  an angle's second arm or an arc length's end, each counter-clockwise from `b`; `line` places it. By hand a pick
+  on an arc or a circle measures its radius, Tab its diameter, then an arc's length, and the next pick places it;
+  at points Tab steps linear, aligned, angle, an angle taking its vertex, a point on each arm, then its place, the
+  angle the one its place lies in. An angle is measured on any sheet. Tests: the hand equals the call to the bit
+  for each kind and both sides of an angle; the call's refusals.
 - [ ] **12.5 Qualification:** each kind measures exactly and follows its snaps; far out; page latency.
 
 ### M13 Lettering

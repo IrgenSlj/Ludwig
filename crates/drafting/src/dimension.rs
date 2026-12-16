@@ -1,31 +1,42 @@
-//! Dimension (docs/PLANE.md 12.3): Ludwig's linear and aligned dimension over the sheet's exact curves.
+//! Dimension (docs/PLANE.md 12.3, 12.4b): Ludwig's dimensions over the sheet's exact curves.
 //!
-//! A call names its two points and a point its line passes through, `{"a": ref, "b": ref, "line": ref}`, each a
-//! point reference as a line's are ([`crate::call`]). `"along": deg` makes it linear, measured along that direction
-//! in whole degrees; without it, it is aligned with its points. A point made by a snap on a curve keeps that
-//! construction, so the writer moves the point with its curve. The number is measured in whole millimetres where
-//! the sheet is to scale, as a drawing gives it; `"text"` types it instead, and a sheet not to scale needs it.
+//! A call names its points and a point its line passes through, `{"a": ref, "b": ref, "line": ref}`, each a point
+//! reference as a line's are ([`crate::call`]). Without `"measures"` it is straight: `"along": deg` makes it
+//! linear, measured along that direction in whole degrees; without it, it is aligned with its points. With it, `a`
+//! is the centre: `"radius"` and `"diameter"` measure to `b` on the curve, `"angle"` from the arm through `b`
+//! counter-clockwise to the arm through `"c"`, and `"arc_length"` the arc from `b` counter-clockwise to `c`; the
+//! number stands at `line`. A point made by a snap on a curve keeps that construction, so the writer moves the
+//! point with its curve. A length is measured in whole millimetres where the sheet is to scale, as a drawing gives
+//! it, and an angle in degrees on any sheet; `"text"` types it instead, and a length on a sheet not to scale
+//! needs it.
 //!
-//! The hand picks the same three references with the line's snaps and builds the same arguments: linear,
-//! horizontal or vertical as its line lies off the two points, or aligned after Tab. Where the sheet is not to
-//! scale, the pad's number field opens on the dimension laid, to type its number.
+//! The hand picks the same references with the line's snaps and builds the same arguments. A pick on an arc or a
+//! circle measures its radius; Tab makes it the diameter, then an arc's length; the next pick places it. At
+//! points it takes two and a third for the line: linear, horizontal or vertical as its line lies off the two
+//! points; aligned after Tab; an angle after another, its vertex, a point on each arm and then its place, the
+//! angle the one its place lies in. Where a length cannot be measured, the pad's number field opens on it.
 
 use crate::mark;
 use crate::refs::{CurveRef, Curves, Ref, TOL};
 use crate::tool::{picked, target};
-use ludwig_math::angle;
-use ludwig_plane::snap::On;
+use ludwig_math::{angle, num};
+use ludwig_plane::curve::Curve;
+use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::edit::Edit;
 use ludwig_sketchbook::json::{Error, Fields, Value};
-use ludwig_sketchbook::model::{Body, Dimension, DimensionKind, ItemId, Measure, Number, Place};
+use ludwig_sketchbook::model::{Body, Dimension, DimensionKind, ItemId, MEASURES, Measure, Number, Place};
 use ludwig_sketchbook::paint;
 use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, Status, Tool};
 
 /// What a call reads and the hand's picks build.
 struct Args {
+    /// A round kind, its `a` the centre; `None`: straight.
+    measures: Option<DimensionKind>,
     a: Ref,
     b: Ref,
+    /// An angle's second arm, an arc length's end.
+    c: Option<Ref>,
     at: Ref,
     /// Linear along this direction, in degrees; `None`: aligned.
     along: Option<i32>,
@@ -35,11 +46,22 @@ struct Args {
 
 const APART: &str = "its points are not apart along it";
 
-/// Dimension: `{"a": ref, "b": ref, "line": ref, "along": deg, "text": "..."}`, the last two optional.
+/// Dimension: `{"measures": kind, "a": ref, "b": ref, "c": ref, "line": ref, "along": deg, "text": "..."}`.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = |f: Fields| {
         let text = f.opt::<String>("text")?.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty());
-        Ok::<_, Error>(Args { a: f.req("a")?, b: f.req("b")?, at: f.req("line")?, along: f.opt("along")?, text })
+        let measures = match f.opt::<String>("measures")? {
+            Some(name) => Some(
+                MEASURES
+                    .iter()
+                    .find(|(n, _)| *n == name)
+                    .map(|(_, k)| *k)
+                    .ok_or_else(|| Error::new("one of angle, radius, diameter, arc_length").in_field("measures"))?,
+            ),
+            None => None,
+        };
+        let (a, b, c, at) = (f.req("a")?, f.req("b")?, f.opt("c")?, f.req("line")?);
+        Ok::<_, Error>(Args { measures, a, b, c, at, along: f.opt("along")?, text })
     };
     let args = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
     let d = dimension(&args, &crate::call::curves(cx), cx)?;
@@ -55,13 +77,26 @@ fn dimension(args: &Args, curves: &Curves, cx: &Cx) -> Result<Dimension, String>
         curves.resolve(r, TOL).ok_or_else(|| format!("{name} does not resolve on the sheet's curves"))
     };
     let (a, b, at) = (point(&args.a, "a")?, point(&args.b, "b")?, point(&args.at, "line")?);
-    let kind = args.along.map_or(DimensionKind::Aligned, |deg| DimensionKind::Linear(angle::degree(deg).vec()));
-    let mut d = Dimensioner::laid(kind, a, b, Number::Plain, cx);
-    if !matches!(d.measure(), Measure::Length(l) if l > TOL.mm()) {
+    let c = args.c.as_ref().map(|r| point(r, "c")).transpose()?;
+    let kind = match (args.measures, args.along) {
+        (Some(_), Some(_)) => return Err("along is for a straight dimension only".into()),
+        (Some(kind), None) => kind,
+        (None, along) => along.map_or(DimensionKind::Aligned, |deg| DimensionKind::Linear(angle::degree(deg).vec())),
+    };
+    if kind.three() != c.is_some() {
+        let why = if kind.three() { "an angle and an arc length need c" } else { "c is for an angle or an arc length" };
+        return Err(why.into());
+    }
+    let mut d = Dimensioner::laid(kind, a, b, c, Number::Plain, cx);
+    let apart = match d.measure() {
+        Measure::Length(l) => l > TOL.mm(),
+        Measure::Angle(t) => t > 0.0,
+    };
+    if !apart {
         return Err(APART.into());
     }
     d.at = Some(at);
-    *d.on = [kept(&args.a), kept(&args.b), None];
+    *d.on = [kept(&args.a), kept(&args.b), args.c.as_ref().and_then(kept)];
     if let Some(text) = &args.text {
         d.text.clone_from(text);
         d.number = Number::Typed;
@@ -93,43 +128,114 @@ fn level(a: Point2, b: Point2, at: Point2) -> i32 {
     if (dx.max(dy) <= 0.0 && wide) || dy > dx { 0 } else { 90 }
 }
 
+/// The counter-clockwise turn about `o` from `p` to `q`, in `[0, 2π)`.
+fn turn(o: Point2, p: Point2, q: Point2) -> f64 {
+    let (u, v) = (p - o, q - o);
+    num::normalize_angle(num::atan2(u.cross(v), u.dot(v)))
+}
+
+/// The arc or circle a pick on its body names, and whether it is an arc.
+fn round(curves: &Curves, hit: Option<&Snap<usize>>) -> Option<(CurveRef, bool)> {
+    let On::Nearest { curve, .. } = hit?.on else { return None };
+    let key = curves.key(curve)?;
+    match curves.curve(key)? {
+        Curve::Arc(_) => Some((key.clone(), true)),
+        Curve::Circle(_) => Some((key.clone(), false)),
+        Curve::Seg(_) => None,
+    }
+}
+
+/// What Tab steps through on an arc or a circle; a circle has no arc length.
+const ROUND: [DimensionKind; 3] = [DimensionKind::Radius, DimensionKind::Diameter, DimensionKind::ArcLength];
+/// At points: linear, aligned, an angle.
+const ANGLE: usize = 2;
+
 pub(crate) fn tool() -> Box<dyn Tool> {
     Box::new(Dimensioning::default())
 }
 
-/// Two picks for the points, a third for the line.
+/// The picks: an arc or a circle and its place; or points and the line's.
 #[derive(Clone, Debug, Default)]
 struct Dimensioning {
     /// The points picked, each with the reference it came from.
     picks: Vec<(Point2, Ref)>,
-    /// Aligned with its points, after Tab; else linear.
-    aligned: bool,
+    /// The arc or circle picked first, and whether it is an arc.
+    round: Option<(CurveRef, bool)>,
+    /// Tab's choices, kept for the next dimension: at points linear, aligned or an angle (0 to 2); on a curve its
+    /// radius, its diameter or an arc's length.
+    points: usize,
+    curve: usize,
     cursor: Option<Point2>,
-    /// The pad's number field, open on a dimension laid where the sheet is not to scale.
+    /// The pad's number field, open on a dimension laid where its length cannot be measured.
     typing: Dimensioner,
 }
 
 impl Dimensioning {
-    /// The arguments the two picks and a third build.
-    fn args(&self, at: (Point2, Ref)) -> Option<Args> {
-        let [(pa, a), (pb, b)] = self.picks.as_slice() else { return None };
-        let along = (!self.aligned).then(|| level(*pa, *pb, at.0));
-        Some(Args { a: a.clone(), b: b.clone(), at: at.1, along, text: None })
+    /// The points picked before the pick that places it.
+    fn needs(&self) -> usize {
+        if self.points == ANGLE { 3 } else { 2 }
+    }
+
+    /// The arguments the picks and one more build.
+    fn args(&self, at: (Point2, Ref), curves: &Curves) -> Option<Args> {
+        let base = |measures, a: &Ref, b: &Ref, c: Option<&Ref>| Args {
+            measures,
+            a: a.clone(),
+            b: b.clone(),
+            c: c.cloned(),
+            at: at.1.clone(),
+            along: None,
+            text: None,
+        };
+        if let Some((curve, _)) = &self.round {
+            let kind = ROUND[self.curve];
+            let on = |on: On<CurveRef>| Ref::On(on);
+            let centre = on(On::Centre { curve: curve.clone() });
+            if kind == DimensionKind::ArcLength {
+                let Curve::Arc(arc) = curves.curve(curve)? else { return None };
+                let ends = [0.0, 1.0].map(|t| on(On::End { curve: curve.clone(), t }));
+                // Counter-clockwise from `b` to `c`.
+                let [b, c] = if arc.ccw() { ends } else { [ends[1].clone(), ends[0].clone()] };
+                return Some(base(Some(kind), &centre, &b, Some(&c)));
+            }
+            let (t, _) = curves.curve(curve)?.nearest(at.0)?;
+            return Some(base(Some(kind), &centre, &on(On::Nearest { curve: curve.clone(), t }), None));
+        }
+        match self.picks.as_slice() {
+            [(pa, a), (pb, b), (pc, c)] => {
+                // The angle the place lies in: from `b`'s arm to `c`'s, or the other way round.
+                let (b, c) = if turn(*pa, *pb, at.0) <= turn(*pa, *pb, *pc) { (b, c) } else { (c, b) };
+                Some(base(Some(DimensionKind::Angular), a, b, Some(c)))
+            }
+            [(pa, a), (pb, b)] if self.points != ANGLE => {
+                let along = (self.points == 0).then(|| level(*pa, *pb, at.0));
+                Some(Args { along, ..base(None, a, b, None) })
+            }
+            _ => None,
+        }
     }
 
     fn pick(&mut self, p: Point2, cx: &mut Cx) -> Outcome {
         let (curves, hit) = target(p, cx, self.picks.last().map(|x| x.0), &[]);
         let next = picked(p, &curves, hit.as_ref());
-        if self.picks.len() < 2 {
-            if self.picks.first().is_some_and(|(a, _)| a.distance(next.0) <= TOL.mm()) {
+        if self.picks.is_empty() && self.round.is_none() {
+            self.round = round(&curves, hit.as_ref());
+            if let Some((_, arc)) = self.round {
+                self.curve = if arc { self.curve } else { self.curve.min(1) };
+                return self.hover(p, cx);
+            }
+        }
+        if self.round.is_none() && self.picks.len() < self.needs() {
+            if self.picks.iter().any(|(q, _)| q.distance(next.0) <= TOL.mm()) {
                 return Outcome::refusal(APART);
             }
             self.picks.push(next);
             return self.hover(p, cx);
         }
-        let Some(args) = self.args(next) else { return Outcome::clear() };
-        let Ok(d) = dimension(&args, &curves, cx) else { return Outcome::refusal(APART) };
-        self.picks.clear();
+        let Some(Ok(d)) = self.args(next, &curves).map(|args| dimension(&args, &curves, cx)) else {
+            return Outcome::refusal(APART);
+        };
+        self.reset();
         let pen = cx.style.pen;
         let (id, edit) = add(cx, d.clone());
         let shown = if d.text.is_empty() { self.typing.open(id, d, pen) } else { Outcome::clear() };
@@ -143,15 +249,38 @@ impl Dimensioning {
         let next = picked(p, &curves, hit.as_ref());
         let pen = cx.style.pen;
         let laid = match self.picks.as_slice() {
-            [(a, _)] if a.distance(next.0) > TOL.mm() => {
-                Some(Dimensioner::laid(DimensionKind::Aligned, *a, next.0, Number::Plain, cx))
+            _ if self.round.is_some() || self.picks.len() == self.needs() => {
+                self.args(next, &curves).and_then(|args| dimension(&args, &curves, cx).ok())
             }
-            [_, _] => self.args(next).and_then(|args| dimension(&args, &curves, cx).ok()),
+            // An angle's second arm, to the cursor, on the side its arms are nearer.
+            [(a, _), (b, _)] if turn(*a, *b, next.0) > 0.0 => {
+                let (b, c) = if turn(*a, *b, next.0) <= std::f64::consts::PI { (*b, next.0) } else { (next.0, *b) };
+                Some(Dimensioner::laid(DimensionKind::Angular, *a, b, Some(c), Number::Plain, cx))
+            }
+            [(a, _)] if self.points != ANGLE && a.distance(next.0) > TOL.mm() => {
+                Some(Dimensioner::laid(DimensionKind::Aligned, *a, next.0, None, Number::Plain, cx))
+            }
             _ => None,
         };
         let mut parts = laid.map(|d| paint::dimension(&d, pen, &Place::IDENTITY)).unwrap_or_default();
         parts.extend(hit.as_ref().map(|s| mark::mark(s, cx.units_per_px)));
         Outcome::draft(Draft { parts, hidden: Vec::new() })
+    }
+
+    fn reset(&mut self) {
+        self.picks.clear();
+        self.round = None;
+    }
+
+    /// Tab: the next kind, on the curve picked or at points.
+    fn cycle(&mut self) {
+        match self.round {
+            Some((_, arc)) => self.curve = (self.curve + 1) % if arc { 3 } else { 2 },
+            None => {
+                self.points = (self.points + 1) % 3;
+                self.picks.truncate(self.needs());
+            }
+        }
     }
 }
 
@@ -173,7 +302,7 @@ impl Tool for Dimensioning {
     }
 
     fn finish(&mut self, cx: &mut Cx) -> Outcome {
-        self.picks.clear();
+        self.reset();
         self.typing.finish(cx)
     }
 
@@ -183,7 +312,7 @@ impl Tool for Dimensioning {
         }
         match (act, self.cursor) {
             (Act::Cycle, Some(p)) => {
-                self.aligned = !self.aligned;
+                self.cycle();
                 self.hover(p, cx)
             }
             _ => Outcome::default(),
@@ -194,17 +323,20 @@ impl Tool for Dimensioning {
         if self.typing.busy() {
             return self.typing.status();
         }
-        let choice = (!self.picks.is_empty()).then_some([usize::from(self.aligned), 2]);
+        let choice = match self.round {
+            Some((_, arc)) => Some([self.curve, if arc { 3 } else { 2 }]),
+            None => (!self.picks.is_empty()).then_some([self.points, 3]),
+        };
         Status { choice, ..Status::default() }
     }
 
     fn abort(&mut self) -> Outcome {
-        self.picks.clear();
+        self.reset();
         self.typing.abort()
     }
 
     fn busy(&self) -> bool {
-        !self.picks.is_empty() || self.typing.busy()
+        !self.picks.is_empty() || self.round.is_some() || self.typing.busy()
     }
 
     fn latching(&self) -> bool {

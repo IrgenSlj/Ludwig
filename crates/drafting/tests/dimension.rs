@@ -1,15 +1,17 @@
-//! Ludwig's dimension (docs/PLANE.md 12.3): the hand's picks and the call make the same item to the bit, each point
-//! kept on the curve its snap named, so a trim or a fillet after it moves the point with its curve and measures
-//! it again in the same step.
+//! Ludwig's dimension (docs/PLANE.md 12.3, 12.4b): the hand's picks and the call make the same item to the bit,
+//! straight, round or an angle, each point kept on the curve its snap named, so a trim or a fillet after it moves
+//! the point with its curve and measures it again in the same step.
 
 mod rig;
 
 use ludwig_drafting::ENTRIES;
+use ludwig_drafting::refs::{CurveRef, Ref};
+use ludwig_math::num;
 use ludwig_plane::path::Span;
 use ludwig_plane::snap::On;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::json;
-use ludwig_sketchbook::model::{Anchor, Body, Dimension, DimensionKind, ItemId, Number};
+use ludwig_sketchbook::model::{Anchor, Body, Dimension, DimensionKind, ItemId, MEASURES, Measure, Number};
 use ludwig_sketchbook::pad::Command;
 use ludwig_sketchbook::scale::whole_mm;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
@@ -182,4 +184,105 @@ fn a_fillet_after_it_moves_the_end_to_the_round_and_measures_again() {
     assert_ne!(d.text, before.text);
     r.cmd(r#"{"do":"undo"}"#);
     assert_eq!(only(&r), before);
+}
+
+/// The call a dimension laid by hand names: its kind, its points by the constructions they keep, its place.
+fn call_of(d: &Dimension) -> String {
+    let at = |p: Point2, on: &Option<On<CurveRef>>| json::to_string(&on.clone().map_or(Ref::At(p), Ref::On));
+    let measures = MEASURES.iter().find(|(_, k)| *k == d.kind).map(|(n, _)| format!(r#""measures":"{n}","#));
+    let c = d.c.map(|c| format!(r#","c":{}"#, at(c, &d.on[2]))).unwrap_or_default();
+    let (a, b, line) = (at(d.a, &d.on[0]), at(d.b, &d.on[1]), point(d.at.unwrap()));
+    format!(r#"{{{}"a":{a},"b":{b}{c},"line":{line}}}"#, measures.unwrap_or_default())
+}
+
+/// The rig's quarter arc: its centre and radius in sheet units, and a point on it off its snaps.
+fn arc(r: &Rig) -> (Point2, f64, Point2) {
+    let (c, a) = (r.at(100.0, 60.0), -std::f64::consts::FRAC_PI_8);
+    (c, c.distance(r.at(100.0, 0.0)), r.at(100.0 + 60.0 * num::cos(a), 60.0 + 60.0 * num::sin(a)))
+}
+
+#[test]
+fn a_round_dimension_picked_is_the_call_to_the_bit() {
+    for (tabs, kind) in [(0, DimensionKind::Radius), (1, DimensionKind::Diameter), (2, DimensionKind::ArcLength)] {
+        let mut hand = rig(Some(100.0));
+        hand.cmd(r#"{"do":"pick","tool":"dimension"}"#);
+        let (centre, radius, on_arc) = arc(&hand);
+        hand.pick(on_arc);
+        for _ in 0..tabs {
+            hand.cmd(r#"{"do":"cycle"}"#);
+        }
+        hand.pick(hand.at(200.0, 20.0));
+        let d = only(&hand);
+        let mut typed_in = rig(Some(100.0));
+        call(&mut typed_in, "dimension", &call_of(&d)).unwrap();
+        assert_eq!(dimensions(&hand), dimensions(&typed_in), "{kind:?}");
+
+        assert_eq!((d.kind, d.a, d.on[0].clone()), (kind, centre, Some(On::Centre { curve: on("arc", 0) })));
+        let length = match kind {
+            DimensionKind::Radius => radius,
+            DimensionKind::Diameter => 2.0 * radius,
+            _ => radius * std::f64::consts::FRAC_PI_2,
+        };
+        let Measure::Length(measured) = d.measure() else { panic!("a length") };
+        assert!((measured - length).abs() < 1e-9, "{kind:?}: {measured} against {length}");
+        assert_eq!(d.text, at_100(measured));
+        if kind == DimensionKind::ArcLength {
+            assert_eq!(
+                d.on[1..],
+                [Some(On::End { curve: on("arc", 0), t: 0.0 }), Some(On::End { curve: on("arc", 0), t: 1.0 })]
+            );
+        } else {
+            assert!(matches!(d.on[1], Some(On::Nearest { .. })), "b on the arc, toward the number");
+        }
+    }
+}
+
+#[test]
+fn an_angle_picked_is_the_call_to_the_bit_on_the_side_its_place_lies() {
+    // The vertex where the beam crosses the wall, the wall's start to the west, the beam's top to the north.
+    for (place, text) in [((-100.0, 50.0), "90°"), ((50.0, -50.0), "270°")] {
+        let mut hand = rig(None);
+        hand.cmd(r#"{"do":"pick","tool":"dimension"}"#);
+        hand.pick(hand.at(-50.0, 0.0));
+        hand.cmd(r#"{"do":"cycle"}"#);
+        hand.cmd(r#"{"do":"cycle"}"#);
+        for (x, y) in [(-200.0, 0.0), (-50.0, 150.0), place] {
+            hand.pick(hand.at(x, y));
+        }
+        let d = only(&hand);
+        let mut typed_in = rig(None);
+        call(&mut typed_in, "dimension", &call_of(&d)).unwrap();
+        assert_eq!(dimensions(&hand), dimensions(&typed_in), "{text}");
+        assert_eq!(
+            (d.kind, d.text.as_str(), d.number),
+            (DimensionKind::Angular, text, Number::Plain),
+            "measured on a sheet not to scale"
+        );
+        assert!(matches!(d.on[0], Some(On::Intersection { .. })));
+    }
+}
+
+#[test]
+fn a_round_call_names_its_kind_and_its_points() {
+    let mut r = rig(Some(100.0));
+    let centre = r#"{"on":"centre","curve":{"item":"arc"}}"#;
+    let end = |t: u8| format!(r#"{{"on":"end","curve":{{"item":"arc"}},"t":{t}}}"#);
+    let (b, c) = (end(0), end(1));
+    let refused = [
+        (format!(r#"{{"measures":"radius","a":{centre},"b":{b},"line":[0,0],"along":0}}"#), "along is for a straight"),
+        (format!(r#"{{"measures":"angle","a":{centre},"b":{b},"line":[0,0]}}"#), "need c"),
+        (format!(r#"{{"measures":"radius","a":{centre},"b":{b},"c":{c},"line":[0,0]}}"#), "c is for an angle"),
+        (format!(r#"{{"measures":"chord","a":{centre},"b":{b},"line":[0,0]}}"#), "one of angle"),
+        (format!(r#"{{"measures":"radius","a":{centre},"b":{centre},"line":[0,0]}}"#), "not apart"),
+    ];
+    for (data, why) in refused {
+        let got = call(&mut r, "dimension", &data).unwrap_err();
+        assert!(got.contains(why), "{got}");
+    }
+    assert!(dimensions(&r).is_empty());
+    call(&mut r, "dimension", &format!(r#"{{"measures":"arc_length","a":{centre},"b":{b},"c":{c},"line":[0,0]}}"#))
+        .unwrap();
+    let (_, radius, _) = arc(&r);
+    let Measure::Length(measured) = only(&r).measure() else { panic!("a length") };
+    assert!((measured - radius * std::f64::consts::FRAC_PI_2).abs() < 1e-9);
 }

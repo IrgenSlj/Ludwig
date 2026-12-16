@@ -25,7 +25,7 @@ either keeps its last frame on a sheet under the drawing, where it showed; a sav
 (N6c). N7, the dimensions, is under way: one body for both programs, its measured number kept by the
 writer (12.1), its points kept on the curves they were snapped to (12.2), and Ludwig's dimension command, linear and
 aligned, by pick and by call (12.3); the angular, radius, diameter and arc-length kinds, measured and drawn
-(12.4a); next their commands (12.4b).
+(12.4a), by pick and by call (12.4b); next their qualification (12.5).
 Preview 0 runs the 3D comparison host.
 
 ## Now and next
