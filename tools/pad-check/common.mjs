@@ -2,8 +2,9 @@
 
 // docs/DECISIONS.md, "Ludwig Pad's module budget" (177 KiB gzip is temporary, until the size pass P1) and "Ludwig Pad reads and writes its JSON itself".
 export const BUDGET = { rawBytes: 512 * 1024, gzipBytes: 177 * 1024, inputP99Ms: 1, loadMs: 1500 };
-// The drafting module's gzip ceiling, set at the M2 review and looked at again after each milestone (docs/PLANE.md).
-export const DRAFTING_GZIP = 246 * 1024;
+// The drafting module's gzip ceiling, set at the M2 review and looked at again after each milestone (docs/PLANE.md);
+// 253 KiB follows the pad's V26 raise until the size pass P1.
+export const DRAFTING_GZIP = 253 * 1024;
 // The analysis module's, set when the region work left the drafting module (docs/PLANE.md 11.4a).
 export const ANALYSIS_GZIP = 52 * 1024;
 export const fails = [];

@@ -14,9 +14,9 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
 - The pad's hatch bits did not change: the material clip now multiplies `i · shift` in pattern units before the
   scale, one rounding fewer; the material golden moved instead. `math::angle::direction` reduces a turn with integer
   remainders, the same value, so no module links the float remainder's wide division (2.2 KB of code).
-- **Cost:** pad +4,115 B gzip (177,446 B), drafting +2,917 B (251,662 B, 242 B under its ceiling): the arc
-  crossings and the exact orientation they need. The section hatch's own bytes come from a size cut first (PLAN P1
-  moved before N5's rest), not from a ceiling.
+- **Cost:** pad +4,115 B gzip (177,446 B), drafting +2,917 B (251,662 B): the arc crossings and the exact
+  orientation they need. The drafting module's ceiling follows the pad's V26 raise ("Ludwig Pad's module budget"),
+  and the size pass P1 moves before N6.
 - **Rejected:** keeping two clips (one to test twice, and the pad would draw a section hatch's arcs as chords);
   drawing section hatches only in the drafting module (a book must look the same in every module).
 
@@ -214,6 +214,10 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
     `ludwig_sketchbook` (pad 11.9 %, tools 9.7 %, instruments 9.2 %, JSON 7.7 %), and 21.9 % is `Vec` and iterator
     code from `alloc` and `core`, generic code built once per type it is used with. The size pass P1 starts there.
     Pad features not in the queue (S6.4 onward, S7) get room when they are queued, from P1's measured base.
+  - 2026-12-16 (one hatch clip, temporary): the clip cost the pad 4,115 B (177,446 B) and the drafting module
+    2,917 B (251,662 B, 242 B under 246 KiB). The drafting module carries the pad's whole base, so V26's raise
+    applies to it too: 253 KiB (259,072 B) until P1. The section hatch takes part of the room V26 set aside for
+    N6, so P1 moves before N6.
 
 ## JSON floats round-trip exactly (2026-12-12)
 

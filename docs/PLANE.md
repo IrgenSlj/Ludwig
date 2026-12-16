@@ -361,7 +361,7 @@ distance from the first side.
 - [x] **7.3 Qualification.** Native and WASI test line–line, line–arc and arc–arc contacts, pick-order
   independence, finite end and offset limits, the sharp case, refusal, and a translated input at 8.5 km. Drafting
   tests cover preview equality, exact closure, preserved spans and reopen; the browser Wasm gate covers the typed
-  radius limit, chamfer refusal, exact setbacks and undo/reopen. The drafting transfer ceiling is 246 KiB.
+  radius limit, chamfer refusal, exact setbacks and undo/reopen. The drafting transfer ceiling is 246 KiB (253 KiB until the size pass, PLAN P1).
 
 ### M8 The arrangement experiment
 
