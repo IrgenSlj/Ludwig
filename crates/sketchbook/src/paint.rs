@@ -13,6 +13,7 @@ use crate::model::{Body, Dimension, Hatch, Item, Line, Note, Path, Place, Sticky
 use crate::outline::{self, Node};
 use crate::pen::{Colour, Dash, Outline, Pen, Size};
 use crate::{Point2, Vec2};
+use ludwig_plane::letter;
 
 /// A colour as `0xRRGGBBAA`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -210,10 +211,24 @@ pub fn dimension(d: &Dimension, pen: Pen, place: &Place) -> Vec<Part> {
         out.push(Part { geom: Geom::Rings(marks.heads.iter().map(|h| h.to_vec()).collect()), colour: c });
     }
     if !d.text.is_empty() {
-        let dimension::Slot { frame, corners } = dimension::slot(&d);
-        out.push(Part { geom: Geom::Text { frame, corners, text: dimension::shown(&d) }, colour: c });
+        out.extend(number(&d, c));
     }
     out
+}
+
+/// A dimension's number in the lettering, its line a tenth of its height; in the hand's font where the lettering
+/// cannot set it (a character it lacks, or a height under the tolerance).
+fn number(d: &Dimension, colour: Rgba) -> Vec<Part> {
+    let (s, text, h) = (dimension::slot(d), dimension::shown(d), dimension::height(d));
+    match letter::set(&text, h, s.at, s.along, letter::Anchor::Start) {
+        Ok(set) => {
+            let width = letter::LINE * h / letter::HEIGHT;
+            let stroke =
+                |path| Part { geom: Geom::Path { path, place: Place::IDENTITY, width, dash: Dash::Solid }, colour };
+            set.paths.into_iter().map(stroke).collect()
+        }
+        Err(_) => vec![Part { geom: Geom::Text { frame: s.frame, corners: s.corners, text }, colour }],
+    }
 }
 
 /// What a note draws: a sticky note's paper with a faint shadow, then its text in the pen's colour.

@@ -14,18 +14,22 @@
 //!   number, drawn, since no face carries it.
 
 use crate::model::{Dimension, DimensionKind};
-use crate::{Point2, Vec2};
+use crate::{Dir2, Point2, Vec2};
 use ludwig_math::num;
+use ludwig_plane::letter;
 use std::f64::consts::FRAC_1_SQRT_2;
 
 /// In em: how far the extension lines reach to each side of the line, the line past its points, half a tick.
 const REACH: f64 = 0.8;
 const PAST: f64 = 0.4;
 const TICK: f64 = 0.5;
-/// In em: the gap from the line to the number's baseline, and the baseline below the number's top (the painter's).
+/// In em: the gap from the line to the number's base line, and the number's lettering height, a capital as tall as
+/// one in the hand's font.
 const GAP: f64 = 0.3;
+const HEIGHT: f64 = 0.7;
+/// In em: the hand font's base line below the top of its frame (the painter's), and a character's width in it, a
+/// note's estimate, for a number the lettering cannot set.
 const BASELINE: f64 = 1.0;
-/// A character's width in em, to centre the number: a note's estimate.
 const FIGURE: f64 = 0.56;
 /// In em, with a placement: the gap between a point and its extension line, and the extension line past the line.
 const OFF: f64 = 0.3;
@@ -201,11 +205,20 @@ fn layout(d: &Dimension) -> (Reading, Marks) {
 
 /// The number as drawn: after `R` for a radius, `Ø` for a diameter.
 pub fn shown(d: &Dimension) -> String {
+    shown_as(d, &d.text)
+}
+
+fn shown_as(d: &Dimension, text: &str) -> String {
     match d.kind {
-        DimensionKind::Radius => format!("R{}", d.text),
-        DimensionKind::Diameter => format!("Ø{}", d.text),
-        _ => d.text.clone(),
+        DimensionKind::Radius => format!("R{text}"),
+        DimensionKind::Diameter => format!("Ø{text}"),
+        _ => text.to_owned(),
     }
+}
+
+/// The number's lettering height, sheet units.
+pub fn height(d: &Dimension) -> f64 {
+    HEIGHT * d.em
 }
 
 /// The room before the number for a drawn sign, in em: the arc length's.
@@ -213,29 +226,31 @@ fn sign(d: &Dimension) -> f64 {
     if d.kind == DimensionKind::ArcLength { SIGN } else { 0.0 }
 }
 
-/// The number's width with its letter, sheet units; an empty number keeps a place two figures wide, to be tapped
-/// and typed in.
+/// The number's width with its letter, sheet units, as lettered, or by the hand font's estimate when the lettering
+/// lacks one of its characters; an empty number keeps a place two figures wide, to be tapped and typed in.
 fn width(d: &Dimension) -> f64 {
-    let n = d.text.chars().count();
-    let letter = usize::from(matches!(d.kind, DimensionKind::Radius | DimensionKind::Diameter));
-    (letter + if n == 0 { 2 } else { n }) as f64 * FIGURE * d.em
+    let shown = shown_as(d, if d.text.is_empty() { "00" } else { &d.text });
+    letter::width(&shown, height(d)).unwrap_or_else(|_| shown.chars().count() as f64 * FIGURE * d.em)
 }
 
 /// The marks: the line, the extension lines and arcs, then the ticks and arrowheads, and an arc length's sign.
 pub fn marks(d: &Dimension) -> Marks {
     let (r, mut marks) = layout(d);
     if sign(d) > 0.0 {
-        // A low arc over the chord, before the number.
-        let (e, top) = (d.em, slot_at(d, r).corners[0]);
-        let at = |along: f64, down: f64| top + r.t * (along * e) - r.up * (down * e);
-        marks.arcs.push([at(0.7, 0.6), at(0.4, 0.725), at(0.1, 0.6)]);
+        // A low arc over the chord, before the number, its ends and middle in em above the base line.
+        let (e, base) = (d.em, slot_at(d, r).corners[3]);
+        let at = |along: f64, above: f64| base + r.t * (along * e) + r.up * (above * e);
+        marks.arcs.push([at(0.7, 0.4), at(0.4, 0.275), at(0.1, 0.4)]);
     }
     marks
 }
 
-/// Where the number is set: the painter's frame (its top left, one em along, one em down) and its box with any
-/// sign before it, clockwise from the top left.
+/// Where the number is set: the start of its base line after any sign, and the direction it reads; the hand font's
+/// frame on that base line (its top left, one em along, one em down), for typing and for a number the lettering
+/// cannot set; and its box with any sign before it, clockwise from the top left.
 pub struct Slot {
+    pub at: Point2,
+    pub along: Dir2,
     pub frame: [Point2; 3],
     pub corners: [Point2; 4],
 }
@@ -249,10 +264,15 @@ fn slot_at(d: &Dimension, r: Reading) -> Slot {
     let e = d.em;
     let room = sign(d) * e;
     let w = t * (width(d) + room);
-    let top = mid - w * 0.5 + up * ((GAP + BASELINE) * e);
-    let down = up * -(BASELINE * e);
-    let text = if room > 0.0 { top + t * room } else { top };
-    Slot { frame: [text, text + t * e, text + up * -e], corners: [top, top + w, top + w + down, top + down] }
+    let base = mid - w * 0.5 + up * (GAP * e);
+    let (top, at) = (base + up * (HEIGHT * e), base + t * room);
+    let hand = at + up * (BASELINE * e);
+    Slot {
+        at,
+        along: Dir2::new(t).unwrap_or(Dir2::X),
+        frame: [hand, hand + t * e, hand + up * -e],
+        corners: [top, top + w, base + w, base],
+    }
 }
 
 /// What it covers, clockwise from the top left on its reading side: the box along its number round its marks and
@@ -317,8 +337,9 @@ mod tests {
         for (a, b) in [((0.0, 0.0), (100.0, 0.0)), ((100.0, 0.0), (0.0, 0.0))] {
             let s = slot(&dim(a, b, "2.40"));
             assert!(near(s.frame[1] - s.frame[0], Vec2::new(4.0, 0.0)), "left to right");
-            assert_eq!(s.frame[0].y, (GAP + BASELINE) * 4.0, "above the line");
-            assert!((s.frame[0].x + 2.0 * 4.0 * FIGURE - 50.0).abs() < 1e-9, "centred");
+            assert_eq!((s.along, s.at.y, s.frame[0].y), (Dir2::X, GAP * 4.0, (GAP + BASELINE) * 4.0), "above the line");
+            let w = letter::width("2.40", HEIGHT * 4.0).unwrap();
+            assert!((s.at.x + 0.5 * w - 50.0).abs() < 1e-9, "centred");
         }
         for (a, b) in [((0.0, 0.0), (0.0, 100.0)), ((0.0, 100.0), (0.0, 0.0))] {
             let s = slot(&dim(a, b, "2.40"));
@@ -370,7 +391,11 @@ mod tests {
         assert_eq!(shown(&d), "R10");
         let out = Dimension { at: Some(Point2::new(20.0, 3.0)), ..d };
         let m = marks(&out);
-        assert_eq!(m.lines, vec![[Point2::new(10.0, 0.0), Point2::new(20.0 + 1.5 * FIGURE, 0.0)]], "out to its number");
+        assert_eq!(
+            m.lines,
+            vec![[Point2::new(10.0, 0.0), Point2::new(20.0 + 0.5 * letter::width("R10", HEIGHT).unwrap(), 0.0)]],
+            "out to its number"
+        );
         assert!(m.heads[0][1].x > 10.0, "from outside");
     }
 
@@ -411,7 +436,7 @@ mod tests {
         assert_eq!(m.lines[0], [Point2::new(10.0 + OFF, 0.0), Point2::new(10.0 + ROOM + OVER, 0.0)]);
         assert_eq!(m.arcs.len(), 2, "the line and the sign");
         let s = slot(&d);
-        assert!((s.frame[0].distance(s.corners[0]) - SIGN).abs() < 1e-9, "the number after its sign");
+        assert!((s.at.distance(s.corners[3]) - SIGN).abs() < 1e-9, "the number after its sign");
         let [_, sc, se] = m.arcs[1];
         assert!(s.corners[0].distance(se) < SIGN && sc.distance(se) > 0.0, "the sign in its room");
     }

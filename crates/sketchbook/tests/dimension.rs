@@ -298,3 +298,75 @@ fn a_radius_kept_on_its_circle_follows_it_and_measures_again() {
     assert_eq!((d.a, d.b, d.text.as_str()), (p(0.0, 0.0), p(15.0, 0.0), "1500"), "out with its circle");
     assert!(d.on.iter().take(2).all(Option::is_some), "still kept");
 }
+
+/// A dimension's number is drawn in the lettering, a tenth of its height wide, in its pen's colour: the strokes'
+/// centre lines lie in its box and run from half a line in at its start to half a line in at its end, whichever way
+/// the dimension reads, after a radius's R or an arc length's sign, and 8.5 km out as at home. A number the
+/// lettering cannot set keeps the hand's font.
+#[test]
+fn the_number_is_drawn_in_the_lettering_and_fills_its_box() {
+    use ludwig_plane::letter;
+    use ludwig_sketchbook::dimension::{height, shown, slot};
+    use ludwig_sketchbook::paint::{self, Geom};
+
+    let pen = Pen::default();
+    let at = |d: &Dimension| Dimension { at: Some(d.a.midpoint(d.b) + Vec2::new(0.0, 10.0)), ..d.clone() };
+    let line = |a: Point2, b: Point2, text: &str| Dimension::new(a, b, text.into(), 4.0, 0.25);
+    let round = |kind, text: &str| Dimension {
+        kind,
+        c: kind.three().then_some(p(0.0, 10.0)),
+        ..line(p(0.0, 0.0), p(10.0, 0.0), text)
+    };
+    let far = Vec2::new(8_500_000.0, -8_500_000.0);
+    let cases = [
+        line(p(0.0, 0.0), p(100.0, 0.0), "2.40"),
+        line(p(100.0, 0.0), p(0.0, 0.0), "1250"),
+        line(p(0.0, 0.0), p(-30.0, -40.0), "50"),
+        line(p(0.0, 100.0), p(0.0, 0.0), "±0.5"),
+        at(&line(p(0.0, 0.0) + far, p(30.0, 40.0) + far, "3.50")),
+        at(&round(DimensionKind::Radius, "10")),
+        round(DimensionKind::Diameter, "20"),
+        round(DimensionKind::Angular, "90°"),
+        round(DimensionKind::ArcLength, "15.71"),
+    ];
+    for d in &cases {
+        let (s, h) = (slot(d), height(d));
+        let parts = paint::dimension(d, pen, &Place::IDENTITY);
+        assert!(!parts.iter().any(|q| matches!(q.geom, Geom::Text { .. })), "{}: no font", shown(d));
+        let strokes: Vec<_> = parts
+            .iter()
+            .filter_map(|q| match &q.geom {
+                Geom::Path { path, width, .. } if *width == h / letter::HEIGHT => Some((path, q.colour)),
+                _ => None,
+            })
+            .collect();
+        let set = letter::set(&shown(d), h, s.at, s.along, letter::Anchor::Start).unwrap();
+        assert_eq!(strokes.len(), set.paths.len(), "{}", shown(d));
+        assert!(strokes.iter().all(|(_, c)| *c == paint::colour(pen)), "the pen's colour");
+
+        let (t, up, base) = (s.along.vec(), s.along.perp().vec(), s.corners[3]);
+        let (len, from) = (s.corners[2].distance(base), s.at.distance(base));
+        let (d10, eps) = (h / letter::HEIGHT, 1e-9 * (1.0 + base.to_vec().length()));
+        let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+        for (path, _) in &strokes {
+            for q in path.curves().iter().flat_map(|c| (0..=16).map(|i| c.at(f64::from(i) / 16.0))) {
+                let (x, y) = ((q - base).dot(t), (q - base).dot(up));
+                assert!(
+                    x >= from - eps && x <= len + eps && y >= -eps && y <= h + eps,
+                    "{}: {q:?} out of its box",
+                    shown(d)
+                );
+                (lo, hi) = (lo.min(x), hi.max(x));
+            }
+        }
+        assert!(
+            (lo - from - d10 / 2.0).abs() < eps && (hi - len + d10 / 2.0).abs() < eps,
+            "{}: {lo}..{hi} of {from}..{len}",
+            shown(d)
+        );
+    }
+
+    let odd = line(p(0.0, 0.0), p(100.0, 0.0), "2.4a");
+    let parts = paint::dimension(&odd, pen, &Place::IDENTITY);
+    assert!(parts.iter().any(|q| matches!(&q.geom, Geom::Text { text, .. } if text == "2.4a")), "the hand's font");
+}

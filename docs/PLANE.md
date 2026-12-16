@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** 13.4, dimensions drawn in the lettering. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** M14, the issued page: research saving as SVG first (V32), then its steps. The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -524,11 +524,15 @@ height, anchor, angle) carries it. Steps:
   table is refused and named. Tests: widths in closed form; a quarter turn exact; 8.5 km out as at home. Done
   2026-12-17: one similarity motion a glyph, from the anchor on the base line; a height not above zero, and a stroke
   under the tolerance or out of space, are refused too.
-- [ ] **13.4 Drawn on the sheet:** a dimension's number (with its `R` or `Ø`) is drawn in the lettering, line width
+- [x] **13.4 Drawn on the sheet:** a dimension's number (with its `R` or `Ø`) is drawn in the lettering, line width
   h/10, in its pen's colour. The box is sized by `letter::set`'s width, not today's 0.56 em a figure, so box and
   strokes are one measure. The strokes reach the scene from Rust; the page only draws them, with no glyph table in
   JavaScript. Tests: the strokes lie in the slot and fill its length to within one spacing; the page's hover gate
-  over a thousand dimensions. Whether the pad's numbers take the lettering too is BACKLOG Q21.
+  over a thousand dimensions. Whether the pad's numbers take the lettering too is BACKLOG Q21. Done 2026-12-17, in
+  both (Q21's default): the lettering 0.7 em high, as tall as a capital in the hand's font; the box from the set's
+  width; strokes run half a line in from each end, tested whichever way the number reads, after R, Ø or the arc
+  sign, 8.5 km out. A number the lettering cannot set keeps the hand's font; a number being typed shows in the
+  page's field.
 
 ### M14 The issued page
 
