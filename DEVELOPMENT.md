@@ -53,16 +53,16 @@ under Preview 0.
 
 ## Test site
 
-Every push to main publishes Ludwig and the pad to the repository's GitHub Pages site, under `/Ludwig/`
-(`.github/workflows/site.yml`), with Ludwig's 2D drafting tools in the pad on a page of their own
-(`pad/?tools=drafting`: the second module, `drafting.wasm`, and the region search it asks for, `analysis.wasm`,
-both built by `tools/pad.sh`).
-Ludwig there runs its engine in the page on the test kernel (`crates/preview-web`; check it with
-`node tools/web-check.mjs`).
+Every push to main publishes Ludwig to the repository's GitHub Pages site, under `/Ludwig/`
+(`.github/workflows/site.yml`). One page, `apps/pad/`, serves both programs: the site's root is Ludwig 2D (the
+build sets `data-program="ludwig"`; it loads the second module, `drafting.wasm`, and the region search it asks for,
+`analysis.wasm`, all built by `tools/pad.sh`), and `?program=pad` gives the pad. Each program keeps its own book
+and settings in the browser. The 3D test page (`apps/web`, the engine on the test kernel in `crates/preview-web`)
+is off the site until 3D is a mode; `node tools/web-check.mjs` still checks it.
 To build the same site locally:
 
 ```bash
-tools/pad.sh && tools/web.sh && node tools/site.mjs && python3 -m http.server -d target/site
+tools/pad.sh && node tools/site.mjs && python3 -m http.server -d target/site
 ```
 
 ## The agent's tools over MCP

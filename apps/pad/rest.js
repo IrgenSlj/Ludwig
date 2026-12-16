@@ -57,6 +57,13 @@ export class Rest {
     }
   }
 
+  /** The page went behind the other program, or came back: no timer while it sleeps; back, every key shows. */
+  sleep(on) {
+    clearTimeout(this.timer);
+    this.timer = 0;
+    if (!on) for (const g of Object.keys(GROUPS)) this.stay(g);
+  }
+
   /** Whether the keys rest at all. */
   rests() {
     const d = this.display;

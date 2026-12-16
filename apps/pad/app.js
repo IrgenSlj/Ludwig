@@ -6,14 +6,18 @@ import { Painter } from './paint.js';
 import { Chrome } from './chrome.js';
 import { BookAutosave } from './autosave.js';
 import { ScreenLayer } from './screen.js';
+import { front, behind } from './front.js';
 
-// Ludwig's 2D drafting tools come in a second module. The pad starts on its own module and loads that one on the
-// first Design (or at once, when it was left in Design). Ludwig 2D is a page of its own (`?tools=drafting`): the
-// drafting module from the start, Ludwig's modes, and its own book and settings, so the pad's stay as they were.
-const LUDWIG = new URLSearchParams(location.search).get('tools') === 'drafting';
+// One page serves both programs (decision "Ludwig is one program"): Ludwig 2D, where the site's build sets it on the
+// page (`data-program`) or on `?program=ludwig`, and the pad on `?program=pad` or by default. Ludwig's 2D drafting
+// tools come in a second module: Ludwig 2D loads it from the start; the pad starts on its own module and loads that
+// one on the first Design (or at once, when it was left in Design).
+const PROGRAM = new URLSearchParams(location.search).get('program') ?? document.documentElement.dataset.program;
+const LUDWIG = PROGRAM === 'ludwig';
 const PAD_WASM = new URL('./pad.wasm', import.meta.url);
 const DRAFTING_WASM = new URL('./drafting.wasm', import.meta.url);
 const ANALYSIS_WASM = new URL('./analysis.wasm', import.meta.url);
+// Each program keeps its own book and settings, so the pad never opens on Ludwig's drawing or in its mode.
 const STORE = LUDWIG ? 'ludwig.sketch/1:drafting' : 'ludwig.sketch/1';
 /** What was used last (mode, tool, pen, paper, scale, screen size), handed to the next visit. */
 const PREFS = LUDWIG ? 'ludwig.prefs/1:drafting' : 'ludwig.prefs/1';
@@ -68,6 +72,8 @@ async function main() {
   let ticking = false;
   let saveTimer = 0;
   let flowTimer = 0; // the next frame of a liquid's moving light
+  let asleep = false; // behind the other program: no frames, no timers, no resize work
+  let missed = false; // a resize came while asleep
   const autosave = new BookAutosave({
     read: () => localStorage.getItem(STORE),
     write: (book) => localStorage.setItem(STORE, book),
@@ -87,7 +93,7 @@ async function main() {
     }
     if (bits & FX.WAKE) chrome.rest.woke();
     pending |= bits & ~(FX.BOOK | FX.WAKE);
-    if (!scheduled && pending) {
+    if (!scheduled && pending && !asleep) {
       scheduled = true;
       requestAnimationFrame(flush);
     }
@@ -136,8 +142,24 @@ async function main() {
         .finally(() => (loading = null));
     }
   };
-  // Ludwig's launch key opens the pad; it comes in front of Ludwig in a frame at N6b.
-  const launch = () => location.assign(`./?host=${encodeURIComponent(document.title)}`);
+  // The one behind sleeps (decision "Ludwig is one program"); back in front, it takes the size it missed and draws.
+  const sleep = (on) => {
+    if (on === asleep) return;
+    asleep = on;
+    chrome.rest.sleep(on);
+    if (on) {
+      store();
+      clearTimeout(flowTimer);
+      flowTimer = 0;
+      return;
+    }
+    if (missed) resize();
+    missed = false;
+    fx(FX.VIEW);
+  };
+  // Ludwig's launch key opens the pad in front of it; a pad in a frame sleeps and wakes as its host says.
+  const launch = LUDWIG ? front(sleep) : null;
+  behind(sleep);
 
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, { mode, launch });
 
@@ -176,12 +198,13 @@ async function main() {
       requestAnimationFrame(tick);
     }
     painter.frame();
-    if (!flowTimer && painter.flowing()) flowTimer = setTimeout(flow, FLOW_MS);
+    if (!flowTimer && !asleep && painter.flowing()) flowTimer = setTimeout(flow, FLOW_MS);
   }
 
   // A liquid's light moves while it lies on the desk: the view is drawn again about 15 times a second.
   function flow() {
     flowTimer = 0;
+    if (asleep) return;
     painter.again();
     if (!scheduled) {
       scheduled = true;
@@ -205,7 +228,7 @@ async function main() {
     fx(bits);
   }
 
-  const resize = () => send({ do: 'resize', ...painter.fit() });
+  const resize = () => (asleep ? (missed = true) : send({ do: 'resize', ...painter.fit() }));
   new ResizeObserver(resize).observe(canvas);
   resize();
 

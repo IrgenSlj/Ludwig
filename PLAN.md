@@ -15,12 +15,12 @@ material crate's one clip, arcs included. The section hatch is built (11.4): dra
 catalogue material, arcs kept, the page's module equal to native to the bit and the arched frame over MCP. The owner
 dropped the size pass (V28): size is not a goal, performance is, so the size ceilings are now guards against unusual
 growth. M11 is qualified (11.5): a hover paints a face's hatch once, and a hatch lays at most 100,000 marks. The
-hatch key chooses the section's material (N5a, the owner's list B). N6 is under way: the groups are data, the pad
+hatch key chooses the section's material (N5a, the owner's list B). N6 is done: the groups are data, the pad
 follows its mode (the `mode` and `program` commands), the page switches modes (Design loads the drafting module
-with the book), the Design rail has its icons, and the owner's key answer is built (V34–V38): one switch, no
-greyed keys, Area, a Modify icon, Ludwig's launch key. Next N6b and N6c: **Ludwig is one program** (V39–V46, decision "Ludwig is one
-program; the pad is its sketch supermode"): one site that opens in Ludwig 2D, the pad in front of it from a key at
-the bottom left, and Share Ludwig. The test site shows Boundary, Area and the material key on `pad/?tools=drafting`.
+with the book), and the owner's key answer is built (V34–V38): one switch, no greyed keys, Area, a Modify icon.
+N6b is under way, **Ludwig is one program** (V39–V46, decision "Ludwig is one program; the pad is its sketch
+supermode"): the site's root is Ludwig 2D, `?program=pad` is the pad, and Ludwig's launch key at the bottom left
+opens it in front, in a frame; the one behind sleeps. Next Share Ludwig and the kept frame (N6c).
 Preview 0 runs the 3D comparison host.
 
 ## Now and next
@@ -83,7 +83,7 @@ chosen mode (board "Modes", draft 1, option B, V34).
   the switch.
 - [x] The Design rail's icons: rectangle, polygon, circle, trim, extend, fillet, chamfer, boundary, area, issue.
 - [x] The owner's answer (V34–V38): one switch; a mode that does nothing yet is hidden, and no switch shows under
-  two modes; the opener leaves the modes for the launch key, bottom left (it opens the pad's page until N6b.3);
+  two modes; the opener leaves the modes for the launch key, bottom left (the pad opens in front: N6b.3);
   Inquire is Area; Modify gets its own icon, shown until a command in it is used.
 
 ### One Ludwig
@@ -93,11 +93,11 @@ supermode"). The pad is Ludwig's sketch supermode and Ludwig its own: the one in
 and they share the 2D section (the pad's Design is Ludwig 2D's tools). The sharpen pass is in
 `lab/research/plan-review-2026-12-16/sharpen-one-ludwig.md`.
 
-- [ ] N6b.1 Each program keeps its own book and settings in the browser (storage keys by program), so the pad never
+- [x] N6b.1 Each program keeps its own book and settings in the browser (storage keys by program), so the pad never
   opens on Ludwig's drawing or mode.
-- [ ] N6b.2 The site's root is Ludwig 2D; the page's program is set by the build, `?program=pad` gives the pad.
+- [x] N6b.2 The site's root is Ludwig 2D; the page's program is set by the build, `?program=pad` gives the pad.
   The 3D test page leaves the public site until 3D is a mode; `tools/web-check.mjs` keeps checking it.
-- [ ] N6b.3 The launch key at the bottom left (where the hosted pad has its close key); the pad opens in front in a
+- [x] N6b.3 The launch key at the bottom left (where the hosted pad has its close key); the pad opens in front in a
   same-origin frame, focused; close gives Ludwig back. The one behind sleeps: no frames, no timers, no resize work.
 - [ ] N6c.1 Rust: an image layer in the book and a `keep` command placing an image by the current view; undoable.
 - [ ] N6c.2 The page: image bytes in the browser's database by content hash, painted under the sheets, saved into

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds Ludwig Pad's module into apps/pad/pad.wasm, the second module, the pad with Ludwig's 2D drafting tools, into
 # apps/pad/drafting.wasm, and the drafting tools' region work into apps/pad/analysis.wasm, which that page loads after
-# first paint (none committed). Serve that folder over http to run them (drafting: ?tools=drafting).
+# first paint (none committed). Serve that folder over http to run them (Ludwig 2D: ?program=ludwig).
 set -eu
 cd "$(dirname "$0")/.."
 out=target/wasm32-unknown-unknown/wasm

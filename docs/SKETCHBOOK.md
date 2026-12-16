@@ -28,7 +28,7 @@ Outside the crate:
 
 - `crates/sketchbook-web` exports one `Pad` to wasm. It holds the export attributes only. Built with its feature
   `drafting`, the same exports run Ludwig's 2D drafting tools on top of the pad's: the second module, which the
-  pad loads on its first Design, and Ludwig 2D (the page `?tools=drafting`, with a book of its own) from the start;
+  pad loads on its first Design, and Ludwig 2D (the site's root, or `?program=ludwig`, with a book of its own) from the start;
   only it exports the call and its commit. It
   finds no region itself: it asks the page through two imports (`analysis.ask`, `analysis.take`), and the page
   carries the question's bytes to a third module, `analysis.wasm` (`crates/analysis-web`), loaded after first
@@ -87,6 +87,10 @@ Outside the crate:
       screen is asked for where it allows, and leaving it leaves the pad's.
     - `host.js`: the program that opened the pad (`?host=<name>`), and the close that hands back to it: a message
       to the parent frame (`{ludwig: 'pad', event: 'close'}`), or back in history.
+    - `front.js`: the pad in front of Ludwig. Ludwig's launch key opens the pad's page in a same-origin frame over
+      the window and Ludwig sleeps; the pad's close hides the frame, which keeps the pad, asleep, for the next
+      launch. The host tells the pad `{ludwig: 'host', event: 'sleep' | 'wake'}`; the messages carry no data. A
+      program asleep draws no frames, runs no timers and leaves resizes until it wakes.
     - `writer.js`: the field a note is typed in, placed from the view; it measures lines and sends the text; the
       pad keeps the note.
     - `dom.js`: element helpers.

@@ -5,23 +5,20 @@ Rust engine owns the document and is the only thing that changes it. A browser c
 all send it the same commands. Exact B-rep geometry is the authority for every measurement and export. Meshes are
 derived for display and never saved.
 
-Ludwig Pad is its sketchbook. It handles pen, paper and drafting instruments. It runs alone in a browser or over a
-Ludwig view, and it shares Ludwig's command table.
+Ludwig is one program: 2D, 3D and the pad. Ludwig Pad is its sketchbook, the sketch supermode: pen, paper and
+drafting instruments. It opens in front of Ludwig, shares its 2D tools and its command table, and will one day also
+ship alone, exported from this repository.
 
 ## Try it
 
 Every push to main publishes a test build to this repository's GitHub Pages site, under `/Ludwig/`. It is not
 ready for use: it changes with each push and may break.
 
-- **Ludwig**
-  - What it does: models the arched frame detail. You set the outline, depth, openings and an array, with a dry run
-    before each commit, and undo and redo. Save downloads the document.
-  - Limits: in the browser the engine runs on the test kernel, so measurements show as unverified, there is no exact
-    section, and there is no STEP export. The installed program has all three.
-- **Ludwig 2D** runs the exact drafting tools in the shared Pad session at `/Ludwig/pad/?tools=drafting`. The
-  Drafting tools picker exposes Line, Polyline, Circle and Arc. Circle can use two edges and a numeric radius
-  or three picked edges. The standalone sketchbook preview is at `/Ludwig/pad/`.
-- **Ludwig Pad**
+- **Ludwig 2D**, at `/Ludwig/`: exact drafting. Lines, polylines, shapes, circles and arcs; trim, extend, fillet and
+  chamfer; move, copy, rotate, mirror and scale; dimensions, section hatches, boundaries and areas. The key at the
+  bottom left opens the pad. 3D joins as a mode when it is built; the installed program models the arched frame
+  detail today.
+- **Ludwig Pad**, at `/Ludwig/?program=pad` or from Ludwig's key
   - Drawing: pencil, pens, brush, marker and watercolour on paper stocks; hatches; text and sticky notes;
     sheets as layers.
   - Instruments: a rule, set squares, a drafting head, a protractor, a shape template and a compass; round
