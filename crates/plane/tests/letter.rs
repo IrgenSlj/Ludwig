@@ -19,8 +19,18 @@ fn curves(g: &Glyph) -> Vec<Vec<Curve>> {
 fn the_table_is_in_order_and_holds_what_dimensions_write() {
     let chars: Vec<char> = letter::table().iter().map(|g| g.ch).collect();
     assert!(chars.windows(2).all(|w| w[0] < w[1]), "one glyph each, in order: {chars:?}");
-    for text in ["ABCDEFGHIJKLMNOPQRSTUVWXYZ", "0123456789", "R2500", "Ø10\u{2009}000", "53.13°", "±0.5", "12′30″", "2×45°", "+1,5", "-3/4"]
-    {
+    for text in [
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+        "0123456789",
+        "R2500",
+        "Ø10\u{2009}000",
+        "53.13°",
+        "±0.5",
+        "12′30″",
+        "2×45°",
+        "+1,5",
+        "-3/4",
+    ] {
         for c in text.chars() {
             assert_eq!(letter::glyph(c).map(|g| g.ch), Some(c), "{c:?} in {text:?}");
         }
