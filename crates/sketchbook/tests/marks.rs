@@ -4,7 +4,7 @@ use ludwig_sketchbook::edit::{Edit, EditError, History, Stamp, commit, undo};
 use ludwig_sketchbook::hatch::{Mark, PX_PER_MM, Pattern, area, contains, marks};
 use ludwig_sketchbook::hit::{Shape, point_segment};
 use ludwig_sketchbook::model::{
-    Anchor, Body, Book, DEFAULT_VEIL, Edge, Hatch, ItemId, Line, Medium, Pen, Rect, SheetId, SheetKind, Size,
+    Anchor, Body, Book, DEFAULT_VEIL, Edge, Fill, Hatch, ItemId, Line, Medium, Pen, Rect, SheetId, SheetKind, Size,
 };
 use ludwig_sketchbook::{Point2, Vec2};
 
@@ -48,7 +48,8 @@ fn pts(p: &[[f64; 2]]) -> Vec<Point2> {
 /// An L-shaped room with a column in it; one hatch millimetre is `mm` sheet units.
 fn room(pattern: Pattern, mm: f64) -> Hatch {
     Hatch {
-        pattern,
+        fill: Fill::Pattern(pattern),
+        spans: Vec::new(),
         boundary: pts(&[[0.0, 0.0], [400.0, 0.0], [400.0, 180.0], [250.0, 180.0], [250.0, 300.0], [0.0, 300.0]]),
         holes: vec![pts(&[[100.0, 100.0], [130.0, 100.0], [130.0, 130.0], [100.0, 130.0]])],
         scale: mm / PX_PER_MM,

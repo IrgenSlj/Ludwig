@@ -124,7 +124,8 @@ impl Shape {
                 Shape::Path { path: p.clone(), place, radius: line_radius(item.medium, item.size, p.scale) }
             }
             Body::Hatch(f) => {
-                Shape::Area(hatch::rings(f).map(|r| r.iter().map(|p| place.apply(*p)).collect()).collect())
+                let rings = hatch::drawn(f, f.scale);
+                Shape::Area(rings.into_iter().map(|r| r.into_iter().map(|p| place.apply(p)).collect()).collect())
             }
             Body::Note(n) => Shape::Quad(n.corners().map(|c| place.apply(c))),
             Body::Dimension(d) => Shape::Quad(dimension::quad(&d.placed(&place))),

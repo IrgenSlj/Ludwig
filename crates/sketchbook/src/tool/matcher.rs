@@ -7,8 +7,7 @@
 use super::{Cx, Draft, Event, Outcome, Tool, under};
 use crate::Point2;
 use crate::edit::Edit;
-use crate::hatch::Pattern;
-use crate::model::{Body, Item, ItemId};
+use crate::model::{Body, Fill, Item, ItemId};
 use crate::paint::{Geom, Part, SELECT};
 use crate::pen::Pen;
 
@@ -20,7 +19,7 @@ const REACH_PX: f64 = 6.0;
 struct Taken {
     from: ItemId,
     pen: Pen,
-    pattern: Option<Pattern>,
+    fill: Option<Fill>,
     note: bool,
 }
 
@@ -62,11 +61,11 @@ impl Matcher {
 
 fn take(item: &Item) -> Taken {
     let from = ItemId(item.meta.id.clone());
-    let pattern = match &item.body {
-        Body::Hatch(h) => Some(h.pattern),
+    let fill = match &item.body {
+        Body::Hatch(h) => Some(h.fill.clone()),
         _ => None,
     };
-    Taken { from, pen: item.pen(), pattern, note: matches!(item.body, Body::Note(_)) }
+    Taken { from, pen: item.pen(), fill, note: matches!(item.body, Body::Note(_)) }
 }
 
 /// The edits that give `item` the style taken; none where it has it already.
@@ -81,10 +80,10 @@ fn give(t: &Taken, item: &Item, cx: &Cx) -> Vec<Edit> {
     if pen != item.pen() {
         edits.push(Edit::Restyle { sheet: cx.sheet.clone(), id: id.clone(), pen });
     }
-    if let (Body::Hatch(h), Some(pattern)) = (&item.body, t.pattern)
-        && h.pattern != pattern
+    if let (Body::Hatch(h), Some(fill)) = (&item.body, &t.fill)
+        && h.fill != *fill
     {
-        edits.push(Edit::Repattern { sheet: cx.sheet.clone(), id, pattern });
+        edits.push(Edit::Refill { sheet: cx.sheet.clone(), id, fill: fill.clone() });
     }
     edits
 }

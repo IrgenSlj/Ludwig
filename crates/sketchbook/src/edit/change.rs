@@ -4,8 +4,8 @@ use super::{Change, Edit, EditError, MAX_NOTE, Stamp, State, bump, fresh};
 use crate::Point2;
 use crate::hatch;
 use crate::model::{
-    Anchor, Body, Book, DEFAULT_VEIL, Dimension, Edge, Item, ItemId, MAX_VEIL, MIN_OPACITY, Note, Path, Place, Sheet,
-    SheetHead, SheetId, SheetKind,
+    Anchor, Body, Book, DEFAULT_VEIL, Dimension, Edge, Hatch, Item, ItemId, MAX_VEIL, MIN_OPACITY, Note, Path, Place,
+    Sheet, SheetHead, SheetId, SheetKind,
 };
 use crate::order::OrderKey;
 use crate::pen::{Pen, Size};
@@ -68,21 +68,7 @@ fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
         Body::Path(p) => check_scale(p.scale),
         Body::Hatch(f) => {
             check_scale(f.scale)?;
-            if hatch::rings(f).any(|r| r.len() < 3 || !finite(r)) {
-                return Err(EditError::Invalid("every hatch ring needs three finite points"));
-            }
-            if hatch::area(f).partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
-                return Err(EditError::Invalid("a hatch must enclose an area"));
-            }
-            let fine = f
-                .pattern
-                .families()
-                .iter()
-                .any(|fam| hatch::line_count(f, size, fam).is_none_or(|c| c > hatch::MAX_LINES));
-            if fine {
-                return Err(EditError::Invalid("the hatch is too fine for its size"));
-            }
-            Ok(())
+            hatch::fault(f, size).map_or(Ok(()), |why| Err(EditError::Invalid(why)))
         }
         Body::Note(n) => {
             let ok = n.at.is_finite() && n.extent.is_finite() && n.extent.x >= 0.0 && n.extent.y >= 0.0;
@@ -268,16 +254,12 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
             let order = top(live_sheet(book, &sheet)?)?;
             item_change(sheet, item, &|i| i.meta.order = order.clone())
         }
-        Edit::Repattern { sheet, id, pattern } => {
+        Edit::Refill { sheet, id, fill } => {
             let item = live_item(book, &sheet, &id)?;
-            if !matches!(item.body, Body::Hatch(_)) {
-                return Err(EditError::Invalid("only a hatch has a pattern"));
-            }
-            item_change(sheet, item, &|i| {
-                if let Body::Hatch(h) = &mut i.body {
-                    h.pattern = pattern;
-                }
-            })
+            let Body::Hatch(h) = &item.body else { return Err(EditError::Invalid("only a hatch has a fill")) };
+            let body = Body::Hatch(Hatch { fill, ..h.clone() });
+            check_body(&body, item.size)?;
+            item_change(sheet, item, &|i| i.body = body.clone())
         }
         Edit::Retext { sheet, id, text, extent } => {
             let item = live_item(book, &sheet, &id)?;

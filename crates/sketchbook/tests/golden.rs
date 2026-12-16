@@ -131,9 +131,10 @@ fn book() -> Book {
                 "h",
                 "8",
                 Body::Hatch(Hatch {
-                    pattern: Pattern::Cross,
+                    fill: Fill::Pattern(Pattern::Cross),
                     boundary: vec![p(0.0, 0.0), p(10.0, 0.0), p(10.0, 10.0)],
                     holes: vec![vec![p(1.0, 1.0), p(2.0, 1.0), p(2.0, 2.0)]],
+                    spans: vec![],
                     scale: 0.125,
                 }),
             )
@@ -144,9 +145,10 @@ fn book() -> Book {
                 "i",
                 "9",
                 Body::Hatch(Hatch {
-                    pattern: Pattern::Solid,
+                    fill: Fill::Pattern(Pattern::Solid),
                     boundary: vec![p(0.0, 0.0), p(1.0, 0.0), p(1.0, 1.0)],
                     holes: vec![],
+                    spans: vec![],
                     scale: 2.0,
                 }),
             )

@@ -424,7 +424,10 @@ their ends; the hatch clip in `ludwig-material` takes arc edges. Steps set at th
   moments to the bit; by hand a hover shows the loops and, on a sheet to scale, the area at that scale beside the
   pointer. The agent reads it through its fifth tool, `measure`; the arched frame's area over MCP meets the closed
   form (`fixtures/mcp/area.txt`). A distance by hand stays the pad's measure, a dimension (G4). Decision: "A
-  reading row keeps nothing; the agent measures it".
+  reading row keeps nothing; the agent measures it". The section hatch's sketch side is in: a hatch's fill is a
+  light pattern or a section (its material's families as laid and their unit), its rings may carry arcs, and its
+  area and inside test take the arcs exactly (decision "A section hatch is a hatch with a section fill and arc
+  edges"). Drafting's tool and call come next.
 - [x] **11.4a The analysis module (from 11.5, moved ahead).** `graph` costs the drafting module about 30 KiB gzip
   (277 KiB against 246 KiB), about 10 KiB of it in sorts, maps and sets that one shared sort and plain vectors would
   remove. So the split comes first. `plane::region` answers the face under a point (loops and moments) from curves

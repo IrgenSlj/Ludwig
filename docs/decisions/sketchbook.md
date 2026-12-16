@@ -2,6 +2,27 @@
 
 How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](../DECISIONS.md).
 
+## A section hatch is a hatch with a section fill and arc edges (2026-12-16)
+
+- **Status:** decided for `docs/PLANE.md` 11.4; the model, file and painting first, then drafting's tool and call.
+- **Decision:** one item kind, `hatch`. Its fill is either the pad's light pattern or a section: the material's
+  catalogue name, its line families as laid, and how many sheet units one pattern unit spans. Its rings keep their
+  vertices, with the spans that bend their edges beside them (D8), absent when every edge is straight. Area, the
+  inside test and the check read the arcs exactly; the clip draws the marks to the arcs; the outline, a solid fill
+  and a pick follow the arcs in short chords, which are only drawn.
+- The families are kept, not looked up: a book draws the same after the catalogue changes, and a module without the
+  catalogue (the pad) draws a section hatch with no table. The name is kept for a legend and for matching.
+- The span is set when laid, from the paper: on a page, paper mm; on a sheet that is not paper (a view plane), the
+  screen at the zoom it was laid, as the light hatch does, until a view knows its print scale. The density follows
+  the area on that paper (`material::catalogue::Density`). A section hatch takes the pen's colour, opacity and
+  outline, as the light hatch does.
+- File: `"section": {"material", "families": [{"angle", "pitch", "origin"?, "shift"?, "dashes"?}], "unit"}` in
+  place of `"pattern"`, and `"spans"`: one list per ring, outer first, `null` for a straight edge and
+  `{"center", "ccw"}` for an arc. A book without them reads as before.
+- **Rejected:** a separate item kind (every pick, move, style and match would learn a second hatch); a section
+  stored by name only (a catalogue change would redraw old drawings, and the pad would link the catalogue); arcs
+  as chords in the file (D8).
+
 ## One hatch clip: the pad's hatch goes through the material crate (2026-12-16)
 
 - **Status:** built: `sketchbook::hatch::marks` calls `material::hatch::hatch_rings`; the section hatch (PLANE

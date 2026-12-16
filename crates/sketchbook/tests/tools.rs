@@ -6,7 +6,7 @@ mod rig;
 use ludwig_sketchbook::gesture::Mods;
 use ludwig_sketchbook::hatch::Pattern;
 use ludwig_sketchbook::json;
-use ludwig_sketchbook::model::{Body, Item};
+use ludwig_sketchbook::model::{Body, Fill, Item};
 use ludwig_sketchbook::pad::Command;
 use ludwig_sketchbook::paint::Geom;
 use ludwig_sketchbook::pen::{Colour, Dash, Size};
@@ -108,7 +108,7 @@ fn a_tap_fills_the_smallest_closed_region_around_it_with_holes() {
     vertex(&mut r, 150.0, 150.0);
     let items = live(&r);
     let Body::Hatch(f) = &items[2].body else { panic!("a hatch") };
-    assert_eq!(f.pattern, Pattern::Solid, "the pattern is a value");
+    assert_eq!(f.fill, Fill::Pattern(Pattern::Solid), "the pattern is a value");
     assert_eq!(f.boundary.len(), 4);
     assert_eq!(f.holes.len(), 1, "the inner square is cut out");
     // Inside the inner square the inner one is the region.
@@ -130,7 +130,7 @@ fn a_drag_with_the_fill_tool_lays_a_lasso() {
     }
     r.up(100.0, 300.0);
     let Body::Hatch(f) = &live(&r)[0].body else { panic!("a hatch") };
-    assert_eq!(f.pattern, Pattern::Lines45);
+    assert_eq!(f.fill, Fill::Pattern(Pattern::Lines45));
     assert_eq!(f.boundary.len(), 4);
 }
 

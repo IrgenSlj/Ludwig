@@ -43,6 +43,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Sketchbook data, geometry, formats and painting: [decisions/sketchbook.md](decisions/sketchbook.md)
 
+- A section hatch is a hatch with a section fill and arc edges (2026-12-16)
 - One hatch clip: the pad's hatch goes through the material crate (2026-12-16)
 - A reading row keeps nothing; the agent measures it (2026-12-16)
 - The page's region search is a third module, asked through the page (2026-12-16)

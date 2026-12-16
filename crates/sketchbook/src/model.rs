@@ -12,6 +12,8 @@ use crate::paper::Stock;
 pub use crate::pen::{Colour, Dash, Medium, Opacity, Outline, Pen, Size};
 use crate::view::Home;
 use crate::{Point2, Vec2};
+use ludwig_material::pattern::Family;
+pub use ludwig_math::area::Span;
 use ludwig_plane::path;
 
 /// The format tag written into every book.
@@ -169,16 +171,38 @@ pub struct Path {
     pub scale: f64,
 }
 
-/// A wash or hatch inside a closed boundary. The medium gives the colour, the size the density ([`crate::hatch`]).
+/// A wash or hatch inside a closed boundary, whose edges may be arcs (D8). The medium gives the colour
+/// ([`crate::hatch`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Hatch {
-    pub pattern: Pattern,
+    pub fill: Fill,
     /// The outer ring, closed implicitly.
     pub boundary: Vec<Point2>,
     /// Rings cut out of it.
     pub holes: Vec<Vec<Point2>>,
-    /// Sheet units per screen pixel when it was laid; sets the hatch pitch.
+    /// The spans that bend the rings' edges, outer ring first: `spans[r][i]` runs from vertex `i` of ring `r` to the
+    /// next. Empty when every edge is straight.
+    pub spans: Vec<Vec<Span>>,
+    /// Sheet units per screen pixel when it was laid; sets a light pattern's pitch and the lines' width.
     pub scale: f64,
+}
+
+/// What fills a hatch.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Fill {
+    /// One of the pad's light patterns, its density set by the size.
+    Pattern(Pattern),
+    /// A section's material.
+    Section(Section),
+}
+
+/// A section's material as it was laid: its catalogue name, its line families in pattern units (none for a solid
+/// fill), and `unit`, the sheet units one pattern unit spans, set from the paper then.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Section {
+    pub material: String,
+    pub families: Vec<Family>,
+    pub unit: f64,
 }
 
 /// The paper of a sticky note.

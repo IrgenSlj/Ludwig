@@ -88,7 +88,8 @@ impl Family {
     pub fn period(&self) -> f64 {
         self.dashes.iter().map(|d| d.abs()).sum()
     }
-    fn check(&self) -> Result<(), &'static str> {
+    /// Why the family cannot be drawn: a number that is not finite, no pitch, or a dash pattern of no length.
+    pub fn check(&self) -> Result<(), &'static str> {
         let finite = [self.angle_deg, self.origin.x, self.origin.y, self.shift, self.pitch]
             .iter()
             .chain(&self.dashes)

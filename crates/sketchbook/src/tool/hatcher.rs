@@ -9,7 +9,7 @@ use super::{Act, Cx, Draft, Event, Outcome, Region, Status, Tool};
 use crate::Point2;
 use crate::edit::Edit;
 use crate::hatch::{self, Pattern};
-use crate::model::{Body, Hatch};
+use crate::model::{Body, Fill, Hatch};
 use crate::paint::{self, Geom, Part};
 
 /// The fewest lasso points that make a boundary.
@@ -32,7 +32,8 @@ impl Hatcher {
     }
 
     pub(super) fn body(pattern: Pattern, region: Region, cx: &Cx) -> Option<Body> {
-        let f = Hatch { pattern, boundary: region.boundary, holes: region.holes, scale: cx.units_per_px };
+        let (boundary, holes, scale) = (region.boundary, region.holes, cx.units_per_px);
+        let f = Hatch { fill: Fill::Pattern(pattern), boundary, holes, spans: Vec::new(), scale };
         (hatch::area(&f) > 0.0).then_some(Body::Hatch(f))
     }
 
@@ -45,14 +46,15 @@ impl Hatcher {
     /// The region previewed as it would be filled, with its outline on top.
     pub(super) fn preview(region: &Region, cx: &Cx) -> Draft {
         let f = Hatch {
-            pattern: cx.style.pattern,
+            fill: Fill::Pattern(cx.style.pattern),
             boundary: region.boundary.clone(),
             holes: region.holes.clone(),
+            spans: Vec::new(),
             scale: cx.units_per_px,
         };
         let mut parts = paint::hatch(&f, cx.style.pen, &|p| p, 1.0);
         let c = paint::colour(cx.style.pen);
-        parts.extend(hatch::rings(&f).map(|r| Part { geom: Geom::Frame(r.to_vec()), colour: c }));
+        parts.extend(hatch::loops(&f).iter().map(|r| Part { geom: Geom::Frame(r.vertices.to_vec()), colour: c }));
         Draft { parts, hidden: Vec::new() }
     }
 

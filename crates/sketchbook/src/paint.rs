@@ -223,9 +223,10 @@ pub fn label(text: String, at: Point2, pen: Pen, units_per_px: f64) -> Vec<Part>
 pub fn hatch(f: &Hatch, pen: Pen, place: &dyn Fn(Point2) -> Point2, k: f64) -> Vec<Part> {
     let c = colour(pen);
     let size: Size = pen.size;
-    let rings: Vec<Vec<Point2>> = hatch::rings(f).map(|r| r.iter().map(|p| place(*p)).collect()).collect();
+    let rings = hatch::drawn(f, f.scale);
+    let rings: Vec<Vec<Point2>> = rings.into_iter().map(|r| r.into_iter().map(place).collect()).collect();
     let mut out = boundary(&rings, pen, f.scale * k);
-    if f.pattern == hatch::Pattern::Solid {
+    if hatch::families(f).is_empty() {
         out.insert(0, Part { geom: Geom::Rings(rings), colour: c });
         return out;
     }
@@ -280,12 +281,14 @@ mod tests {
 
     #[test]
     fn a_solid_hatch_uses_the_stored_opacity_and_a_pattern_has_no_tint() {
+        use crate::model::Fill;
         use crate::pen::Opacity;
 
         let mut h = Hatch {
             boundary: vec![Point2::ORIGIN, Point2::new(10.0, 0.0), Point2::new(10.0, 10.0), Point2::new(0.0, 10.0)],
             holes: vec![],
-            pattern: hatch::Pattern::Solid,
+            spans: vec![],
+            fill: Fill::Pattern(hatch::Pattern::Solid),
             scale: 1.0,
         };
         let pen = Pen { outline: Outline::None, ..Pen::default() };
@@ -295,7 +298,7 @@ mod tests {
         let faded = hatch(&h, Pen { opacity: Opacity::new(0.4).unwrap(), ..pen }, &|p| p, 1.0);
         assert_eq!(faded[0].colour.0 & 255, 102);
 
-        h.pattern = hatch::Pattern::Lines45;
+        h.fill = Fill::Pattern(hatch::Pattern::Lines45);
         let patterned = hatch(&h, pen, &|p| p, 1.0);
         assert!(matches!(patterned.as_slice(), [Part { geom: Geom::Lines { .. }, .. }]));
     }

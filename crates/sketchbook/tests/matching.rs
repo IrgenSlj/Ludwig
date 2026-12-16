@@ -3,7 +3,7 @@
 mod rig;
 
 use ludwig_sketchbook::hatch::Pattern;
-use ludwig_sketchbook::model::{Body, Colour, Item, Outline};
+use ludwig_sketchbook::model::{Body, Colour, Fill, Item, Outline};
 use rig::Rig;
 
 const RED: Colour = Colour(0xa8_4a2c);
@@ -86,7 +86,7 @@ fn a_hatch_gives_its_pattern_to_a_hatch_and_never_its_outline_to_a_stroke() {
     tap(&mut r, 200.0, 400.0);
     let all = items(&r);
     let Body::Hatch(h) = &all[1].body else { panic!("a hatch") };
-    assert_eq!((h.pattern, all[1].outline), (Pattern::Cross, Outline::Ink(None)), "pattern and outline");
+    assert_eq!((&h.fill, all[1].outline), (&Fill::Pattern(Pattern::Cross), Outline::Ink(None)), "pattern and outline");
     assert!(matches!(all[2].body, Body::Stroke(_)));
     assert_eq!(all[2].outline, Outline::None);
     assert_eq!(all[2].size, all[0].size, "a hatch's line size goes to a stroke");

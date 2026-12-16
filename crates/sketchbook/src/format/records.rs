@@ -5,7 +5,7 @@ use crate::Vec2;
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::model::{
-    Anchor, Body, Book, DEFAULT_VEIL, Dash, Dimension, Edge, EdgeInk, Guide, Hatch, Item, Line, Meta, Note, Path,
+    Anchor, Body, Book, DEFAULT_VEIL, Dash, Dimension, Edge, EdgeInk, Fill, Guide, Hatch, Item, Line, Meta, Note, Path,
     Place, Rect, Sample, Sheet, SheetHead, Size, Stroke,
 };
 use crate::pen::{Opacity, Outline, StoredMedium};
@@ -310,12 +310,17 @@ impl ToJson for Body {
                 }
                 &mut o
             }
-            Body::Hatch(h) => o
-                .field("kind", &BodyKind::Hatch)
-                .field("pattern", &h.pattern)
-                .field("boundary", &h.boundary)
-                .field_if(!h.holes.is_empty(), "holes", &h.holes)
-                .field("scale", &h.scale),
+            Body::Hatch(h) => {
+                o.field("kind", &BodyKind::Hatch);
+                match &h.fill {
+                    Fill::Pattern(p) => o.field("pattern", p),
+                    Fill::Section(s) => o.field("section", s),
+                };
+                o.field("boundary", &h.boundary)
+                    .field_if(!h.holes.is_empty(), "holes", &h.holes)
+                    .field_if(!h.spans.is_empty(), "spans", &h.spans)
+                    .field("scale", &h.scale)
+            }
             Body::Note(n) => o
                 .field("kind", &BodyKind::Note)
                 .field("text", &n.text)
@@ -423,9 +428,13 @@ impl FromJson for Body {
             }),
             BodyKind::Path => Body::Path(Path { path: read_path(&f)?, scale: f.req("scale")? }),
             BodyKind::Hatch | BodyKind::Fill => Body::Hatch(Hatch {
-                pattern: f.req("pattern")?,
+                fill: match f.opt("section")? {
+                    Some(section) => Fill::Section(section),
+                    None => Fill::Pattern(f.req("pattern")?),
+                },
                 boundary: f.req("boundary")?,
                 holes: f.or("holes", Vec::new())?,
+                spans: f.or("spans", Vec::new())?,
                 scale: f.req("scale")?,
             }),
             BodyKind::Note => Body::Note(Note {

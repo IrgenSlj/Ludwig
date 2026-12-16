@@ -5,16 +5,19 @@
 //! drawn at, so a hatch looks the same density on screen as when it was laid. Lines are anchored to the sheet
 //! origin, not to the boundary, so neighbouring hatches of one pattern line up.
 //!
-//! The patterns are the sketch's own light hatch; drawing hatches with material tables, scales and pens are the
-//! material crate's job. Both are clipped by the material crate's one exact clip ([`ludwig_material::hatch`]),
-//! even-odd, so results match on every target.
+//! The patterns are the sketch's own light hatch. A section fill carries its material's families as drafting laid
+//! them, in pattern units with the sheet units per pattern unit fixed then, and its rings may bend into arcs (D8).
+//! Both are clipped by the material crate's one exact clip ([`ludwig_material::hatch`]), even-odd, so results match
+//! on every target; area and the inside test take the arcs exactly, drawing and picking take short chords.
 
 use crate::json::names;
-use crate::model::{Hatch, Size};
-use crate::{Dir2, Point2};
+use crate::model::{Fill, Hatch, Size, Span};
+use crate::{Dir2, Point2, Vec2};
 use ludwig_material::hatch::{self as clip, Placement, Ring};
 use ludwig_material::pattern::{self as lines, Family, Space, Units};
-use ludwig_math::area::{even_odd, polygon_area};
+use ludwig_math::area::{arc_sweep, even_odd, loop_extent, loop_moments, loop_winding, polygon_area};
+use ludwig_math::num::{cos, sin};
+use ludwig_math::tol::Tol;
 
 /// CSS pixels per millimetre: the screen unit a fill's `scale` is measured in.
 pub const PX_PER_MM: f64 = 96.0 / 25.4;
@@ -73,12 +76,6 @@ impl Pattern {
             Pattern::Dots => vec![Family { dashes: vec![0.0, -1.5], shift: 0.75, ..line(0.0, 1.5) }],
         }
     }
-
-    /// The pattern as the clip takes it: millimetres that grow with the zoom it was laid at.
-    fn lines(self) -> lines::Pattern {
-        let (name, description) = (String::new(), String::new());
-        lines::Pattern { name, description, units: Units::Mm, space: Space::Drafting, families: self.families() }
-    }
 }
 
 /// The size sets the density: a fine size hatches closer, a bold one wider, held between a quarter and four.
@@ -93,33 +90,101 @@ pub enum Mark {
     Dot(Point2),
 }
 
-/// The boundary's rings: the outer one first, then the holes.
-pub fn rings(hatch: &Hatch) -> impl Iterator<Item = &[Point2]> {
-    std::iter::once(hatch.boundary.as_slice()).chain(hatch.holes.iter().map(Vec::as_slice))
+/// The rings with the spans that bend their edges, as the clip takes them: the outer one first, then the holes.
+pub fn loops(hatch: &Hatch) -> Vec<Ring<'_>> {
+    let mut out = Vec::with_capacity(1 + hatch.holes.len());
+    for (i, vertices) in [&hatch.boundary].into_iter().chain(&hatch.holes).enumerate() {
+        out.push(Ring { vertices, spans: hatch.spans.get(i).map(Vec::as_slice) });
+    }
+    out
 }
 
-/// Sheet units per hatch millimetre for a fill drawn at `size`.
+/// Sheet units per pattern unit: a light pattern's millimetres grow with the zoom it was laid at and with the size's
+/// density; a section's span was set when it was laid.
 pub fn unit(hatch: &Hatch, size: Size) -> f64 {
-    PX_PER_MM * hatch.scale * density(size)
+    match &hatch.fill {
+        Fill::Pattern(_) => PX_PER_MM * hatch.scale * density(size),
+        Fill::Section(s) => s.unit,
+    }
+}
+
+/// The fill's line families in pattern units; none for a solid fill.
+pub fn families(hatch: &Hatch) -> Vec<Family> {
+    match &hatch.fill {
+        Fill::Pattern(p) => p.families(),
+        Fill::Section(s) => s.families.clone(),
+    }
 }
 
 /// Whether `p` is inside the fill (even-odd over all rings).
 pub fn contains(hatch: &Hatch, p: Point2) -> bool {
-    even_odd(rings(hatch), p)
+    let mut odd = false;
+    for r in loops(hatch) {
+        odd ^= match r.spans {
+            None => even_odd([r.vertices], p),
+            Some(s) => loop_winding(r.vertices, s, p) != 0,
+        };
+    }
+    odd
 }
 
-/// The fill's area (outer ring less holes; rings may wind either way).
+/// The fill's area, its arcs exact: the outer ring less the holes, which may wind either way. Not a number when the
+/// spans do not fit the rings.
 pub fn area(hatch: &Hatch) -> f64 {
-    let ring_area = |r: &[Point2]| polygon_area(r).abs();
-    let mut rs = rings(hatch);
-    let outer = rs.next().map(ring_area).unwrap_or(0.0);
-    outer - rs.map(ring_area).sum::<f64>()
+    let mut total = 0.0;
+    for (i, r) in loops(hatch).iter().enumerate() {
+        let a = match r.spans {
+            None => polygon_area(r.vertices).abs(),
+            Some(s) => loop_moments(r.vertices, s, Tol::RESOLUTION).map_or(f64::NAN, |m| m.area.abs()),
+        };
+        total += if i == 0 { a } else { -a };
+    }
+    total
+}
+
+/// Why a hatch cannot be kept at `size`, or `None`. A section's families come from a file or a call, so each is
+/// checked, and none may need more dash periods along its lines than [`MAX_LINES`].
+pub fn fault(hatch: &Hatch, size: Size) -> Option<&'static str> {
+    let bent = !hatch.spans.is_empty();
+    if bent && hatch.spans.len() != 1 + hatch.holes.len() {
+        return Some("a hatch needs one span for each edge of each ring");
+    }
+    // Two points close a ring only with arcs between them.
+    let least = if bent { 2 } else { 3 };
+    for r in loops(hatch) {
+        if r.vertices.len() < least || !r.vertices.iter().all(|p| p.is_finite()) {
+            return Some("every hatch ring needs three finite points, or two with arcs");
+        }
+        if r.spans.is_some_and(|s| s.len() != r.vertices.len()) {
+            return Some("a hatch needs one span for each edge of each ring");
+        }
+    }
+    if area(hatch).partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+        return Some("a hatch must enclose an area, each arc's ends on its circle");
+    }
+    let families = families(hatch);
+    if let Fill::Section(s) = &hatch.fill {
+        // The periods along a family's lines, counted as the lines of a family across them.
+        let along = |f: &Family| Family { angle_deg: f.angle_deg + 90.0, pitch: f.period(), ..f.clone() };
+        let long =
+            |f: &Family| !f.dashes.is_empty() && line_count(hatch, size, &along(f)).is_none_or(|c| c > MAX_LINES);
+        if !(s.unit.is_finite() && s.unit > 0.0) || families.iter().any(|f| f.check().is_err() || long(f)) {
+            return Some("a section needs a positive unit and finite families with a length");
+        }
+    }
+    if families.iter().any(|f| line_count(hatch, size, f).is_none_or(|c| c > MAX_LINES)) {
+        return Some("the hatch is too fine for its size");
+    }
+    None
 }
 
 /// How many lines a family needs across the fill's bounds; `None` for an empty boundary.
 pub fn line_count(hatch: &Hatch, size: Size, family: &Family) -> Option<f64> {
-    let n = family.dir()?.perp();
-    let (lo, hi) = span(hatch.boundary.iter().map(|p| along(*p, n)))?;
+    let d = family.dir()?;
+    let (lo, hi) = match hatch.spans.first() {
+        Some(s) => loop_extent(&hatch.boundary, s, d)?,
+        None => span(hatch.boundary.iter().map(|p| along(*p, d.perp())))?,
+    };
     Some((hi - lo) / (family.pitch * unit(hatch, size)).abs())
 }
 
@@ -135,14 +200,16 @@ fn span(values: impl Iterator<Item = f64>) -> Option<(f64, f64)> {
     })
 }
 
-/// The hatch marks inside the fill, family by family, line by line, along each line. Empty for a solid fill or one
-/// too fine for its size (see [`MAX_LINES`]); lines are anchored to the sheet origin.
+/// The hatch marks inside the fill, family by family, line by line, along each line, each dash ending on the
+/// boundary's lines and arcs. Empty for a solid fill; a family too fine for its size is left out (see
+/// [`MAX_LINES`]). Lines are anchored to the sheet origin, so neighbouring hatches of one pattern line up.
 pub fn marks(hatch: &Hatch, size: Size) -> Vec<Mark> {
     let place = Placement { mm_per_unit: unit(hatch, size), origin: Point2::ORIGIN };
-    let mut pattern = hatch.pattern.lines();
-    pattern.families.retain(|f| line_count(hatch, size, f).is_some_and(|c| c <= MAX_LINES));
-    let rings: Vec<Ring> = rings(hatch).map(Ring::lines).collect();
-    let marks = clip::hatch_rings(&pattern, &rings, &place).unwrap_or_default();
+    let mut families = families(hatch);
+    families.retain(|f| line_count(hatch, size, f).is_some_and(|c| c <= MAX_LINES));
+    let (name, description) = (String::new(), String::new());
+    let pattern = lines::Pattern { name, description, units: Units::Mm, space: Space::Drafting, families };
+    let marks = clip::hatch_rings(&pattern, &loops(hatch), &place).unwrap_or_default();
     marks
         .into_iter()
         .map(|m| match m {
@@ -152,10 +219,40 @@ pub fn marks(hatch: &Hatch, size: Size) -> Vec<Mark> {
         .collect()
 }
 
+/// The rings as they are drawn and picked: each arc in chords no farther than `tol` from it, at most one per degree.
+pub fn drawn(hatch: &Hatch, tol: f64) -> Vec<Vec<Point2>> {
+    loops(hatch)
+        .into_iter()
+        .map(|r| {
+            let Some(spans) = r.spans else { return r.vertices.to_vec() };
+            let mut out = Vec::new();
+            for (i, (&a, s)) in r.vertices.iter().zip(spans).enumerate() {
+                out.push(a);
+                let Span::Arc { center, ccw } = *s else { continue };
+                let b = r.vertices[(i + 1) % r.vertices.len()];
+                let (sweep, radius) = (arc_sweep(a, b, center, ccw), (a - center).length());
+                // A chord of angle t lies r·t²/8 from its arc at most.
+                let step = (8.0 * tol / radius).sqrt().clamp(1.0f64.to_radians(), 0.5);
+                let n = (sweep.abs() / step).ceil().min(360.0) as usize;
+                let v = a - center;
+                out.extend((1..n).map(|k| {
+                    let t = sweep * k as f64 / n as f64;
+                    center + Vec2::new(v.x * cos(t) - v.y * sin(t), v.x * sin(t) + v.y * cos(t))
+                }));
+            }
+            out
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::model::Hatch;
+
+    fn lines0() -> Fill {
+        Fill::Pattern(Pattern::Lines0)
+    }
 
     fn square(w: f64) -> Vec<Point2> {
         vec![Point2::new(0.0, 0.0), Point2::new(w, 0.0), Point2::new(w, w), Point2::new(0.0, w)]
@@ -164,8 +261,13 @@ mod tests {
     #[test]
     fn horizontal_lines_in_a_square() {
         // scale chosen so a hatch millimetre is one sheet unit.
-        let hatch =
-            Hatch { pattern: Pattern::Lines0, boundary: square(9.5), holes: Vec::new(), scale: 1.0 / PX_PER_MM };
+        let hatch = Hatch {
+            fill: lines0(),
+            boundary: square(9.5),
+            holes: Vec::new(),
+            spans: Vec::new(),
+            scale: 1.0 / PX_PER_MM,
+        };
         let marks = marks(&hatch, Size::MEDIUM);
         // Lines at y = 0, 2, 4, 6, 8.
         assert_eq!(marks.len(), 5);
@@ -186,8 +288,13 @@ mod tests {
     #[test]
     fn a_hole_splits_lines() {
         let hole = vec![Point2::new(3.0, 3.0), Point2::new(7.0, 3.0), Point2::new(7.0, 7.0), Point2::new(3.0, 7.0)];
-        let hatch =
-            Hatch { pattern: Pattern::Lines0, boundary: square(9.5), holes: vec![hole], scale: 1.0 / PX_PER_MM };
+        let hatch = Hatch {
+            fill: lines0(),
+            boundary: square(9.5),
+            holes: vec![hole],
+            spans: Vec::new(),
+            scale: 1.0 / PX_PER_MM,
+        };
         // y = 4 and 6 cross the hole and split in two.
         assert_eq!(marks(&hatch, Size::MEDIUM).len(), 7);
         assert_eq!(area(&hatch), 9.5 * 9.5 - 16.0);
