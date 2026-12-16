@@ -25,6 +25,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("rotate", &["items", "base", "degrees"]),
     ("mirror", &["items", "base", "target", "copy"]),
     ("scale", &["items", "base", "factor"]),
+    ("hatch", &["at", "material"]),
 ];
 
 const FIELDS: &[(&str, &str)] = &[
@@ -84,6 +85,10 @@ const FIELDS: &[(&str, &str)] = &[
         r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"The ids of the items to change."}"#,
     ),
     ("at", r##"{"$ref":"#/$defs/ref","description":"A point inside the region."}"##),
+    (
+        "material",
+        r#"{"enum":["LW-MASONRY","LW-STONE","LW-CONCRETE","LW-RC","LW-PRECAST","LW-LWC","LW-PLASTER","LW-SEALANT","LW-METAL","LW-TIMBER","LW-PANEL","LW-GLASS","LW-GROUND","LW-MADEGROUND","LW-SAND"],"description":"The section's material, by its catalogue name."}"#,
+    ),
     ("base", r##"{"$ref":"#/$defs/ref"}"##),
     ("target", r##"{"$ref":"#/$defs/ref"}"##),
     ("degrees", r#"{"type":"number","description":"Counter-clockwise."}"#),

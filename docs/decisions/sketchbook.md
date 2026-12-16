@@ -4,7 +4,7 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
 
 ## A section hatch is a hatch with a section fill and arc edges (2026-12-16)
 
-- **Status:** decided for `docs/PLANE.md` 11.4; the model, file and painting first, then drafting's tool and call.
+- **Status:** built for `docs/PLANE.md` 11.4 (2026-12-16): the model, file and painting, then drafting's tool and call (`drafting::section`).
 - **Decision:** one item kind, `hatch`. Its fill is either the pad's light pattern or a section: the material's
   catalogue name, its line families as laid, and how many sheet units one pattern unit spans. Its rings keep their
   vertices, with the spans that bend their edges beside them (D8), absent when every edge is straight. Area, the
@@ -239,6 +239,9 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
     2,917 B (251,662 B, 242 B under 246 KiB). The drafting module carries the pad's whole base, so V26's raise
     applies to it too: 253 KiB (259,072 B) until P1. The section hatch takes part of the room V26 set aside for
     N6, so P1 moves before N6.
+  - 2026-12-16 (section hatch, temporary): the material catalogue and the tool cost the drafting module 4,042 B
+    (259,359 B, 287 B over 253 KiB); the build is already at its smallest settings, so 254 KiB (260,096 B) until
+    P1, which comes next. The pad's module grew 3 B.
 
 ## JSON floats round-trip exactly (2026-12-12)
 

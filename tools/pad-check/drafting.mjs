@@ -350,8 +350,8 @@ cornerPad.command({ do: 'load', book: savedCorner });
 const roundedSaved = JSON.parse(cornerPad.book()).sheets[0].items.find(i => i.meta.id === squareId);
 check(bits(roundedSaved.body.spans[1].center) === bits([30, 30]), 'reopened fillet retains its analytic centre');
 
-// Boundary in the page: the fixture's calls replayed give the native bridge's answer to the bit; a pick gives the
-// call's paths; a hover over the arched frame stays inside the input budget.
+// Boundary and the section hatch in the page: the fixture's calls replayed give the native bridge's answers to the
+// bit; a pick gives the call's paths; a hover over the arched frame stays inside the input budget.
 const frame = JSON.parse(readFileSync(new URL('../../fixtures/plane/boundary.json', import.meta.url), 'utf8'));
 const unloaded = new Pad(await instantiate(dBytes, new Analysis()), frame.seed, 0);
 check(/not loaded yet/.test(refusal(() => unloaded.call(frame.boundary))), 'a region before the analysis module loads');
@@ -359,6 +359,8 @@ const framePad = new Pad(await instantiate(dBytes, analysis), frame.seed, 0);
 for (const c of frame.calls) framePad.commit(framePad.call(c));
 const region = framePad.call(frame.boundary);
 check(bits(region) === bits(frame.proposal), "the page's region of the arched frame is the native one to the bit");
+const hatched = framePad.call(frame.hatch);
+check(bits(hatched) === bits(frame.hatched), "the page's section hatch of the arched frame is the native one to the bit");
 framePad.command({ do: 'resize', width: 1200, height: 800 });
 framePad.command({ do: 'pick', tool: 'boundary' });
 const [va, vb, vc, vd, ve, vf] = framePad.view();

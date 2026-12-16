@@ -165,12 +165,14 @@ const FRAME: [&str; 3] = [
     r#"{"id":"rectangle","args":{"corners":[[110,200],[1090,1380]]}}"#,
 ];
 const BOUNDARY: &str = r#"{"id":"boundary","args":{"at":[50,50]}}"#;
+const HATCH: &str = r#"{"id":"hatch","args":{"at":[50,50],"material":"LW-RC"}}"#;
 const SEED: u32 = 18;
 const FIXTURE: &str = include_str!("../../../fixtures/plane/boundary.json");
 
-/// The page's bridge, run natively: the arched frame drawn by call, then its region's proposal as the page receives
-/// it. pad-check replays the fixture's calls in the browser's modules, where the drafting module asks the analysis
-/// module, and expects this answer to the bit (`docs/PLANE.md` 11.4a). `BLESS=1` rewrites the fixture.
+/// The page's bridge, run natively: the arched frame drawn by call, then the proposals of its region and of its
+/// section hatch as the page receives them. pad-check replays the fixture's calls in the browser's modules, where the
+/// drafting module asks the analysis module, and expects these answers to the bit (`docs/PLANE.md` 11.4a, 11.4).
+/// `BLESS=1` rewrites the fixture.
 #[test]
 fn the_pages_boundary_answer_is_the_natives_to_the_bit() {
     let config = Config { project: "sketch".into(), seed: SEED, epoch_ms: 0.0, catalogue: Catalogue::with(&ENTRIES) };
@@ -189,10 +191,12 @@ fn the_pages_boundary_answer_is_the_natives_to_the_bit() {
     }
     let answer = send(&mut b, BOUNDARY, Bridge::call);
     assert_eq!(b.pad().proposal().unwrap().made().count(), 2, "the outline and the opening");
+    let hatched = send(&mut b, HATCH, Bridge::call);
     let fixture = format!(
-        "{{\n  \"about\": \"The arched frame by call in the page's bridge, then its region: written by \
-         crates/drafting/tests/region.rs (BLESS=1), replayed by tools/pad-check.mjs (docs/PLANE.md 11.4a).\",\n  \
-         \"seed\": {SEED},\n  \"calls\": [\n    {}\n  ],\n  \"boundary\": {BOUNDARY},\n  \"proposal\": {answer}\n}}\n",
+        "{{\n  \"about\": \"The arched frame by call in the page's bridge, then its region and its section hatch: \
+         written by crates/drafting/tests/region.rs (BLESS=1), replayed by tools/pad-check.mjs (docs/PLANE.md 11.4a, \
+         11.4).\",\n  \"seed\": {SEED},\n  \"calls\": [\n    {}\n  ],\n  \"boundary\": {BOUNDARY},\n  \
+         \"proposal\": {answer},\n  \"hatch\": {HATCH},\n  \"hatched\": {hatched}\n}}\n",
         FRAME.join(",\n    ")
     );
     if std::env::var_os("BLESS").is_some() {

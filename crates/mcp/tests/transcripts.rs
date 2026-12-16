@@ -69,6 +69,11 @@ fn a_face_is_measured_over_the_protocol() {
 }
 
 #[test]
+fn a_face_is_hatched_in_a_material_over_the_protocol() {
+    replay("section.txt", Approval::Checked);
+}
+
+#[test]
 fn malformed_messages_and_unknown_names_are_protocol_errors() {
     replay("errors.txt", Approval::Checked);
 }

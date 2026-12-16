@@ -15,6 +15,7 @@ pub mod mark;
 mod operator;
 pub mod refs;
 mod region;
+mod section;
 mod straight_shapes;
 mod tangent_circle;
 pub mod tool;
@@ -30,6 +31,9 @@ use tool::{Drafter, Shape};
 /// What the tools read of the style: the pen's.
 const CONTROLS: &[Control] = &[Control::Size, Control::Opacity, Control::Dash, Control::Colour];
 
+/// What the section hatch reads of the style: the pen's, and its outline.
+const HATCH_CONTROLS: &[Control] = &[Control::Size, Control::Opacity, Control::Colour, Control::Outline];
+
 fn line() -> Box<dyn Tool> {
     Box::new(Drafter::new(Shape::Line))
 }
@@ -39,7 +43,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 17] = [
+pub static ENTRIES: [Entry; 18] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -202,6 +206,19 @@ pub static ENTRIES: [Entry; 17] = [
             make: region::area_tool,
             controls: CONTROLS,
             call: Some(Call::read(region::area_read, r#"{"at":[50,50]}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "hatch",
+        cmd: &shared::HATCH,
+        group: Group::Hatch,
+        name: "Hatch",
+        kind: Kind::Plug(Plug {
+            id: "section_hatch",
+            make: section::hatch_tool,
+            controls: HATCH_CONTROLS,
+            call: Some(Call::new(section::hatch_call, r#"{"at":[50,50],"material":"LW-CONCRETE"}"#)),
         }),
         medium: None,
     },

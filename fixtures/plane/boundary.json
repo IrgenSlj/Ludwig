@@ -1,5 +1,5 @@
 {
-  "about": "The arched frame by call in the page's bridge, then its region: written by crates/drafting/tests/region.rs (BLESS=1), replayed by tools/pad-check.mjs (docs/PLANE.md 11.4a).",
+  "about": "The arched frame by call in the page's bridge, then its region and its section hatch: written by crates/drafting/tests/region.rs (BLESS=1), replayed by tools/pad-check.mjs (docs/PLANE.md 11.4a, 11.4).",
   "seed": 18,
   "calls": [
     {"id":"polyline","args":{"refs":[[0,1450],[0,0],[1200,0],[1200,1450]]}},
@@ -7,5 +7,7 @@
     {"id":"rectangle","args":{"corners":[[110,200],[1090,1380]]}}
   ],
   "boundary": {"id":"boundary","args":{"at":[50,50]}},
-  "proposal": {"base":3,"proposal":"12-0-4","made":[{"id":"12-4","body":{"kind":"path","start":[0.0,1450.0],"spans":[{"to":[0.0,0.0]},{"to":[1200.0,0.0]},{"to":[1200.0,1450.0]},{"to":[0.0,1450.0],"center":[600.0,325.0],"ccw":true}],"scale":0.2645833333333333},"length":5349.391181947007},{"id":"12-5","body":{"kind":"path","start":[110.0,200.0],"spans":[{"to":[110.0,1380.0]},{"to":[1090.0,1380.0]},{"to":[1090.0,200.0]},{"to":[110.0,200.0]}],"scale":0.2645833333333333},"length":4320.0}],"checks":[],"ok":true}
+  "proposal": {"base":3,"proposal":"12-0-4","made":[{"id":"12-4","body":{"kind":"path","start":[0.0,1450.0],"spans":[{"to":[0.0,0.0]},{"to":[1200.0,0.0]},{"to":[1200.0,1450.0]},{"to":[0.0,1450.0],"center":[600.0,325.0],"ccw":true}],"scale":0.2645833333333333},"length":5349.391181947007},{"id":"12-5","body":{"kind":"path","start":[110.0,200.0],"spans":[{"to":[110.0,1380.0]},{"to":[1090.0,1380.0]},{"to":[1090.0,200.0]},{"to":[110.0,200.0]}],"scale":0.2645833333333333},"length":4320.0}],"checks":[],"ok":true},
+  "hatch": {"id":"hatch","args":{"at":[50,50],"material":"LW-RC"}},
+  "hatched": {"base":3,"proposal":"12-0-5","made":[{"id":"12-6","body":{"kind":"hatch","section":{"material":"LW-RC","families":[{"angle":45.0,"pitch":5.0},{"angle":45.0,"pitch":5.0,"origin":[-1.7677669529663689,1.7677669529663689],"dashes":[3.0,-1.5]}],"unit":1.5},"boundary":[[0.0,1450.0],[0.0,0.0],[1200.0,0.0],[1200.0,1450.0]],"holes":[[[110.0,200.0],[110.0,1380.0],[1090.0,1380.0],[1090.0,200.0]]],"spans":[[null,null,null,{"center":[600.0,325.0],"ccw":true}],[null,null,null,null]],"scale":0.2645833333333333}}],"checks":[],"ok":true}
 }

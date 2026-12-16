@@ -49,7 +49,7 @@ pub fn analysis(ask: Analysis) {
 
 /// Why a point gives no region.
 #[cfg_attr(feature = "analysis", allow(dead_code))]
-enum Lack {
+pub(crate) enum Lack {
     Miss(Miss),
     /// The host's analysis module has not loaded.
     Absent,
@@ -59,7 +59,7 @@ enum Lack {
 
 impl Lack {
     /// The hand's short refusal.
-    fn hand(&self) -> &'static str {
+    pub(crate) fn hand(&self) -> &'static str {
         match self {
             Lack::Miss(Miss::Arrange(_)) => "the sheet's curves meet too closely to find a region",
             Lack::Miss(Miss::Open(_)) => "pick inside a closed region",
@@ -93,7 +93,7 @@ impl Lack {
 }
 
 /// The face under `p`: its loops and measures.
-fn region(curves: &Curves, p: Point2) -> Result<Region, Lack> {
+pub(crate) fn region(curves: &Curves, p: Point2) -> Result<Region, Lack> {
     let all: Vec<Curve> = curves.iter().map(|(_, c)| *c).collect();
     #[cfg(feature = "analysis")]
     let found = region::find(&all, p, TOL);
@@ -107,7 +107,7 @@ fn region(curves: &Curves, p: Point2) -> Result<Region, Lack> {
 }
 
 /// The face under a call's point, `{"at": ref}`.
-fn region_at(args: &Value, cx: &mut Cx) -> Result<Region, String> {
+pub(crate) fn region_at(args: &Value, cx: &mut Cx) -> Result<Region, String> {
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
     let at: Ref = fields.req("at").map_err(|e| e.to_string())?;
     let curves = crate::call::curves(cx);

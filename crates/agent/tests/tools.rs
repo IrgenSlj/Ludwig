@@ -74,7 +74,7 @@ fn rows_lists_the_callable_catalogue_and_the_reference_grammar() {
     let example = json!({"refs": [[0, 0], [3000, 0]]});
     let line = json!({"id": "line", "name": "Line", "example": example, "fields": ["refs"], "tool": "propose"});
     assert_eq!(answer["rows"][0], line);
-    assert_eq!(answer["rows"].as_array().unwrap().len(), 17);
+    assert_eq!(answer["rows"].as_array().unwrap().len(), 18);
     let area = json!({"id": "area", "name": "Area", "example": {"at": [50, 50]}, "fields": ["at"], "tool": "measure"});
     assert_eq!(answer["rows"][11], area);
     assert_eq!(answer["references"], ludwig_drafting::call::REFERENCES);

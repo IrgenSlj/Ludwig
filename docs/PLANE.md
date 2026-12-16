@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** M11.4 continued: section hatch. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** M11.5, qualification, after PLAN's size pass (P1). The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -361,7 +361,7 @@ distance from the first side.
 - [x] **7.3 Qualification.** Native and WASI test line–line, line–arc and arc–arc contacts, pick-order
   independence, finite end and offset limits, the sharp case, refusal, and a translated input at 8.5 km. Drafting
   tests cover preview equality, exact closure, preserved spans and reopen; the browser Wasm gate covers the typed
-  radius limit, chamfer refusal, exact setbacks and undo/reopen. The drafting transfer ceiling is 246 KiB (253 KiB until the size pass, PLAN P1).
+  radius limit, chamfer refusal, exact setbacks and undo/reopen. The drafting transfer ceiling is 246 KiB (254 KiB until the size pass, PLAN P1).
 
 ### M8 The arrangement experiment
 
@@ -414,7 +414,7 @@ their ends; the hatch clip in `ludwig-material` takes arc edges. Steps set at th
   half-open, with `loop_winding` on it, and `loop_extent` across it; `material::hatch_rings` takes rings (`Ring`)
   whose edges may be arcs (D8), plain rings giving the same bits as before. Tests: the hatch tests unchanged; a
   disc's dashes end on its circle; a ring's dashes skip its hole.
-- [ ] **11.4 The commands.** Boundary (a closed path per loop of the face), area and measure (a reading that keeps
+- [x] **11.4 The commands.** Boundary (a closed path per loop of the face), area and measure (a reading that keeps
   nothing) and Ludwig's section hatch, by pick and as calls, the hatch keeping its arcs (D8). Tests: the hand
   equal to the call to the bit; reopen; the arched frame through MCP. Boundary works natively (`drafting::region`,
   the row `boundary`, `{"at": ref}`): a pick or a call keeps one closed path per loop, outline first; a point in
@@ -427,7 +427,11 @@ their ends; the hatch clip in `ludwig-material` takes arc edges. Steps set at th
   reading row keeps nothing; the agent measures it". The section hatch's sketch side is in: a hatch's fill is a
   light pattern or a section (its material's families as laid and their unit), its rings may carry arcs, and its
   area and inside test take the arcs exactly (decision "A section hatch is a hatch with a section fill and arc
-  edges"). Drafting's tool and call come next.
+  edges"). Drafting binds the shared `hatch` row to it (`drafting::section`, `{"at": ref, "material": name}`, the
+  name from the catalogue's 15): a pick lays concrete until the page has a material key; the pattern is spaced on
+  the sheet's paper, its density from the face's area there. Done: hand equal to the call to the bit, reopened;
+  dashes end on the opening's arc; the arched frame over MCP keeps its arch as an arc, coarse for its area
+  (`fixtures/mcp/section.txt`); an unknown material is refused.
 - [x] **11.4a The analysis module (from 11.5, moved ahead).** `graph` costs the drafting module about 30 KiB gzip
   (277 KiB against 246 KiB), about 10 KiB of it in sorts, maps and sets that one shared sort and plain vectors would
   remove. So the split comes first. `plane::region` answers the face under a point (loops and moments) from curves

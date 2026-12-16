@@ -105,7 +105,8 @@ fn the_rows_are_the_callable_catalogue() {
             "copy",
             "rotate",
             "mirror",
-            "scale"
+            "scale",
+            "hatch"
         ]
     );
     let reading: Vec<_> = rows.iter().filter(|r| r.reads).map(|r| r.id).collect();
