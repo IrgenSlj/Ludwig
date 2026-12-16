@@ -33,7 +33,7 @@ export class Tools {
       k.title = `${entry.name} · hold for ${g.name.toLowerCase()}`;
       if (k.dataset.shows !== g.last) {
         k.dataset.shows = g.last;
-        k.innerHTML = keyIcon(g.last, true);
+        k.innerHTML = keyIcon(g.last, true) || keyIcon(g.id, true); // a group's own icon (paper, issue) where its entry has none
       }
       if (this.column.shows(k)) this.mark();
     }

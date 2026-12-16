@@ -270,6 +270,24 @@ DRAWN = {
     "p_grid": (SQUARE + '<path d="M4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/>', INK),
     "p_dash45": (SQUARE + '<path d="M4 12 12 4M4 20 20 4M12 20l8-8" data-dash="2.6 1.6"/>', INK),
     "p_dots": (SQUARE.replace("/>", ' fill="dots"/>'), INK),
+    # Design's drawing tools (N6): the shape, its picks in the accent.
+    "rectangle": (
+        '<path d="M3 6h18v12H3z"/>'
+        f'<circle cx="3" cy="18" r="1.25"{ACT} fill="currentColor"/><circle cx="21" cy="6" r="1.25"{ACT} fill="currentColor"/>',
+        OCHRE,
+    ),
+    "polygon": ('<path d="M12 3l8.6 6.2-3.3 10.3H6.7L3.4 9.2z"/>' f'<path d="M12 12 12 3"{ACT}/>', OCHRE),
+    "circle": ('<circle cx="12" cy="12" r="8.5"/>' f'<path d="M12 12l6-6"{ACT}/><circle cx="12" cy="12" r="1.25"{ACT} fill="currentColor"/>', OCHRE),
+    # Design's modify tools (board "Modes"): the edge they work to, the part they change in the accent.
+    "trim": ('<path d="M15 3v18"/><path d="M3 12h12"/>' f'<path d="M18 9.5l4 5M22 9.5l-4 5"{ACT}/>', BLUE),
+    "extend": ('<path d="M20 3v18"/><path d="M3 12h7"/>' f'<path d="M10 12h10M16 8.5l4 3.5-4 3.5"{ACT}/>', BLUE),
+    "fillet": ('<path d="M4 3v8M13 20h8"/>' f'<path d="M4 11a9 9 0 0 0 9 9"{ACT}/>', BLUE),
+    "chamfer": ('<path d="M4 3v9M12 20h9"/>' f'<path d="M4 12l8 8"{ACT}/>', BLUE),
+    # Design's region and measure tools: a pick inside a closed outline, an area's sign.
+    "boundary": ('<path d="M4 5h11l5 6-3 9H6z"/>' f'<circle cx="11" cy="12.5" r="1.5"{ACT} fill="currentColor"/>', OLIVE),
+    "area": ('<path d="M4 4h9v7h7v9H4z"/>' f'<path d="M8.5 15h4M10.5 13v4"{ACT}/>', OLIVE),
+    # The issue group's key (board "Modes"): a sheet with its title block.
+    "issue": ('<path d="M4 3h16v18H4z"/><path d="M4 16h16M13 16v5"/>' f'<path d="M7 12l4-5 3 3 3-3"{ACT}/>', INK),
 }
 
 # Section hatches, after the material catalogue (`material::catalogue`): icon units per pattern unit, then the
@@ -359,6 +377,7 @@ TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brus
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension", "polyline", "move", "copy", "rotate", "mirror", "scale"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
+TOOLS += ["rectangle", "polygon", "circle", "trim", "extend", "fillet", "chamfer", "boundary", "area", "paper", "issue"]
 
 
 def prepare(svg, act, fill, colour):

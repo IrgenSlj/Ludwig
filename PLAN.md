@@ -78,7 +78,7 @@ approved V33).
 - [x] The page: mode keys beside the mark, Design loads the drafting module with the book and the settings carried
   over (the undo history and the view start afresh there), Ludwig 2D opens on `program: ludwig`; pad-check drives
   the switch.
-- [ ] The new Design icons (trim, area, snap, issue, 3D, Design) and the rail's missing ones.
+- [x] The Design rail's icons: rectangle, polygon, circle, trim, extend, fillet, chamfer, boundary, area, issue.
 
 ## Follow-on architecture milestones
 
