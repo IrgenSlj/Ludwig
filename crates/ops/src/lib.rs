@@ -7,6 +7,7 @@
 //! - [`life`]: the lifecycle as a pure state machine: operators, tools and aids; Enter, Esc, a new command, an
 //!   aid taken away by hand, a tool put down to rest in select. A host feeds it what the user did and carries out
 //!   the steps it returns.
+//! - [`modes`]: which groups of rows each mode shows (Sketch, Design, 3D), and the modes each program offers.
 //! - [`display`]: the display settings both programs read: how the keys look and how large, when they rest and
 //!   wake, motion and contrast.
 //!
@@ -16,6 +17,7 @@
 
 pub mod display;
 pub mod life;
+pub mod modes;
 pub mod spec;
 pub mod table;
 

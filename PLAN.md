@@ -64,20 +64,9 @@ Engineering evidence behind the baseline is in [ENGINEERING-REVIEW](docs/ENGINEE
 
 ### Modes, first version
 
-A mode chooses which groups show, never what a command does. Each group is one key with its last-used command on
-top and a flyout for the rest (S2); a group not in use rests (V15). The pad has Sketch and Design; Ludwig has 2D
-(Design) and 3D, and reaches the sketch tools only through its PAD command over the view, never as a mode.
-
-| Mode | Groups |
-|---|---|
-| Sketch (pad) | Draw: free line and the media · Instruments: scale rule, set squares, drafting head, protractor, shape template, compass, glasses · Erase · Hatch by hand · Notes: text, sticky note, paper tape · Dimension, plain · Paper and sheets |
-| Design (pad, Ludwig 2D) | Draw: line, polyline, rectangle, polygon, circle, arc · Modify: trim, extend, fillet, chamfer, offset · Transform: move, copy, rotate, mirror, scale, array · Annotate: dimension, text, section hatch, boundary · Inquire: area · Snap: its kinds and tracking, as toggles · Issue: sheets, SVG, PDF |
-| 3D (Ludwig, inactive) | View, work plane, solids; it wakes at basic 3D |
-
-In every mode: the mark, file (save, open, import, export, print), undo and redo, select, delete, pan and zoom,
-underlays, match properties, the current pen, display settings, ask. Commands not built yet hold their place in a group and stay hidden. The split moves to
-[COMMANDS](docs/COMMANDS.md) when N6 builds it. Ludwig shows a Sketch key that opens the pad (owner,
-2026-12-16). Open for the owner at the board: the keys' look.
+The pad has Sketch and Design; Ludwig has 2D (Design) and 3D, and reaches the sketch tools only through its
+Sketch key, which opens the pad. The groups are data (`ludwig_ops::modes`); the split is in
+[COMMANDS "Modes"](docs/COMMANDS.md#modes). The keys' look: words beside the mark (board "Modes", draft 1, option A).
 
 ## Follow-on architecture milestones
 

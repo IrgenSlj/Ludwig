@@ -27,6 +27,25 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 - **The machine:** `ludwig_ops::Lifecycle` holds the tool in hand, the current command and the aids out. A host feeds it what the user did and carries out the steps it returns (keep, drop, hand, lay, remove, run). The pad runs it now; Ludwig's client will run the same machine (W4).
 - **By id:** the pad's command `{do:"run", id}` starts any command it hosts. Its chrome lists the keys of every hosted command as chord strings (`primary+shift+z`), and the client's keymap is a lookup in that list.
 
+## Modes
+
+A mode is a profile in `ludwig_ops::modes`: named groups of rows, in rail order. Each group is one key with its last
+used command on top and the rest beside it (S2); a row a program has not built holds its place and stays hidden, and
+a group with nothing built hides (V15). A row's modes are read from the profiles. Where both programs host a row, the
+mode says whose gesture it takes, as a host does: Sketch the pad's hand mark, Design Ludwig's exact one (the hatch:
+by hand in Sketch, a section hatch in Design).
+
+| Mode | Groups |
+|---|---|
+| Sketch (pad) | Select: select, pan, match properties · Draw: free line and the media · Instruments: scale rule, set squares, drafting head, protractor, shape template, compass, glasses · Erase · Hatch, by hand · Notes: text, sticky note, paper tape · Dimension, plain · Paper and sheets |
+| Design (pad, Ludwig 2D) | Select · Draw: line, polyline, rectangle, polygon, circle, arc · Modify: trim, extend, fillet, chamfer, offset · Transform: move, copy, rotate, mirror, scale, array · Annotate: dimension, text, section hatch, boundary · Inquire: area · Issue: sheets (SVG at N9, PDF at N10) |
+| 3D (Ludwig, asleep) | Select · View: orbit, view, work plane · Solids; it wakes at basic 3D |
+
+Snap joins Design as a group when its kinds and tracking are rows to toggle. In every mode, on no group key: the
+mark and file (save, open, import, export, print), undo and redo, delete, zoom, underlays, the current pen, display
+settings, ask. The pad offers Sketch and Design; Ludwig offers Design and 3D, and a Sketch key that opens the pad: no
+mode (owner, 2026-12-16).
+
 ## Which program uses which
 
 Treat this mapping as provisional while the 2D kernel sequence is active. Qualify an operation's model result,

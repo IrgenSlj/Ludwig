@@ -1,0 +1,183 @@
+//! Modes: which groups of commands a program shows (BACKLOG V11–V17, PLAN N6). A mode is a profile: named groups
+//! of rows, in rail order. Each group is one key with its last used command on top and the rest beside it; a row
+//! the program has not built holds its place and stays hidden, and a group with nothing built hides.
+//!
+//! A row in two modes is one command. Where both programs host it, the mode says whose gesture it takes, as a host
+//! does (`table`): Sketch the pad's hand mark, Design Ludwig's exact one. A row's modes are read from the profiles
+//! ([`modes`]), so each fact is written once.
+
+use crate::spec::CommandSpec as C;
+use crate::table::{ludwig as l, pad as p, shared as s};
+
+/// A mode a program offers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Mode {
+    /// The pad's hand: the media, the instruments, hatch and notes by hand.
+    Sketch,
+    /// Exact 2D: drawing, modifying and transforming lines, annotating, issuing sheets.
+    Design,
+    /// The model in 3D. Asleep until the 3D work.
+    Solid,
+}
+
+impl Mode {
+    /// Every mode, in the order a program lists them.
+    pub const ALL: [Mode; 3] = [Mode::Sketch, Mode::Design, Mode::Solid];
+
+    /// The id commands and settings use.
+    pub const fn id(self) -> &'static str {
+        match self {
+            Mode::Sketch => "sketch",
+            Mode::Design => "design",
+            Mode::Solid => "3d",
+        }
+    }
+
+    /// The word on its key.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Mode::Sketch => "Sketch",
+            Mode::Design => "Design",
+            Mode::Solid => "3D",
+        }
+    }
+
+    /// The mode with this id.
+    pub fn of(id: &str) -> Option<Mode> {
+        Mode::ALL.into_iter().find(|m| m.id() == id)
+    }
+
+    /// Its groups.
+    pub const fn profile(self) -> &'static Profile {
+        match self {
+            Mode::Sketch => &SKETCH,
+            Mode::Design => &DESIGN,
+            Mode::Solid => &SOLID,
+        }
+    }
+}
+
+/// One key on the rail: a named group of rows, in the order its column lists them.
+#[derive(Debug)]
+pub struct Group {
+    /// Unique across every profile, so a program keeps one last used command for each.
+    pub id: &'static str,
+    pub name: &'static str,
+    pub rows: &'static [&'static C],
+}
+
+/// A mode's groups, in rail order.
+#[derive(Debug)]
+pub struct Profile {
+    pub mode: Mode,
+    pub groups: &'static [&'static Group],
+    /// False while the mode waits for its work: its key shows and does nothing.
+    pub awake: bool,
+}
+
+impl Profile {
+    /// The group holding this row, if the mode shows it.
+    pub fn group_of(&self, row: &C) -> Option<&'static Group> {
+        self.groups.iter().copied().find(|g| g.rows.iter().any(|r| r.id == row.id))
+    }
+}
+
+/// A program: the modes it offers, the first opened on a first visit, and a key that opens another program beside
+/// them (Ludwig's Sketch key opens the pad; it is no mode).
+#[derive(Debug)]
+pub struct Program {
+    pub id: &'static str,
+    pub modes: &'static [Mode],
+    /// The key's word and the row it runs.
+    pub opens: Option<(&'static str, &'static C)>,
+}
+
+impl Program {
+    /// The program with this id.
+    pub fn of(id: &str) -> Option<&'static Program> {
+        PROGRAMS.into_iter().find(|p| p.id == id)
+    }
+}
+
+pub static PAD: Program = Program { id: "pad", modes: &[Mode::Sketch, Mode::Design], opens: None };
+pub static LUDWIG: Program =
+    Program { id: "ludwig", modes: &[Mode::Design, Mode::Solid], opens: Some(("Sketch", &l::PAD)) };
+pub static PROGRAMS: [&Program; 2] = [&PAD, &LUDWIG];
+
+/// First in every mode: select, the hand and match properties.
+pub static SELECT: Group = Group { id: "select", name: "Select", rows: &[&s::SELECT, &s::PAN, &s::MATCH] };
+
+pub static SKETCH: Profile = Profile {
+    mode: Mode::Sketch,
+    groups: &[
+        &SELECT,
+        &Group {
+            id: "draw",
+            name: "Draw",
+            rows: &[&p::FREE, &p::PENCIL, &p::PEN, &p::INK, &p::BRUSH, &p::MARKER, &p::WATERCOLOUR],
+        },
+        &Group {
+            id: "instruments",
+            name: "Instruments",
+            rows: &[
+                &p::RULE,
+                &p::SQUARE45,
+                &p::SQUARE60,
+                &p::HEAD,
+                &p::PROTRACTOR,
+                &p::TEMPLATE,
+                &p::COMPASS,
+                &p::GLASSES,
+                &p::COCKTAIL,
+            ],
+        },
+        &Group { id: "erase", name: "Erase", rows: &[&p::ERASER] },
+        &Group { id: "hatch", name: "Hatch", rows: &[&s::HATCH] },
+        &Group { id: "notes", name: "Notes", rows: &[&s::TEXT, &p::STICKY, &p::TAPE] },
+        &Group { id: "dimension", name: "Dimension", rows: &[&s::DIMENSION] },
+        &Group { id: "paper", name: "Paper", rows: &[&s::EDIT_PAPER] },
+    ],
+    awake: true,
+};
+
+/// Snap's toggles join as a group when they are rows; SVG and PDF join Issue at N9 and N10.
+pub static DESIGN: Profile = Profile {
+    mode: Mode::Design,
+    groups: &[
+        &SELECT,
+        &Group {
+            id: "lines",
+            name: "Draw",
+            rows: &[&s::LINE, &l::POLYLINE, &l::RECTANGLE, &l::POLYGON, &l::CIRCLE, &l::ARC],
+        },
+        &Group { id: "modify", name: "Modify", rows: &[&l::TRIM, &l::EXTEND, &l::FILLET, &l::CHAMFER, &l::OFFSET] },
+        &Group {
+            id: "transform",
+            name: "Transform",
+            rows: &[&l::MOVE, &l::COPY, &l::ROTATE, &l::MIRROR, &l::SCALE, &l::ARRAY],
+        },
+        &Group { id: "annotate", name: "Annotate", rows: &[&s::DIMENSION, &s::TEXT, &s::HATCH, &l::BOUNDARY] },
+        &Group { id: "inquire", name: "Inquire", rows: &[&l::AREA] },
+        &Group { id: "issue", name: "Issue", rows: &[&s::EDIT_PAPER] },
+    ],
+    awake: true,
+};
+
+pub static SOLID: Profile = Profile {
+    mode: Mode::Solid,
+    groups: &[
+        &SELECT,
+        &Group { id: "view", name: "View", rows: &[&l::ORBIT, &l::VIEW, &l::WORK_PLANE] },
+        &Group {
+            id: "solids",
+            name: "Solids",
+            rows: &[&l::EXTRUDE, &l::REVOLVE, &l::LOFT, &l::SWEEP, &l::SHELL, &l::UNION, &l::SUBTRACT, &l::INTERSECT],
+        },
+    ],
+    awake: false,
+};
+
+/// The modes that show a row.
+pub fn modes(row: &C) -> impl Iterator<Item = Mode> + '_ {
+    Mode::ALL.into_iter().filter(move |m| m.profile().group_of(row).is_some())
+}

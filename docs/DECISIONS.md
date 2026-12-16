@@ -23,6 +23,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 ## Both programs and the test site: [decisions/application.md](decisions/application.md)
 
 - Open: application shape
+- A mode is a profile of the table's rows, and says whose gesture a shared row takes (N6, V11–V17, 2026-12-16)
 - The page may time showing keys; only a press on a resting key wakes it on touch (T2, B20, 2026-12-16)
 - The direct loop and the owner's agent host over the same table (V7, 2026-12-15; answered 2026-12-16)
 - Agents reach Ludwig through one tool table, served over stdio MCP first (V6, V7, 2026-12-15)

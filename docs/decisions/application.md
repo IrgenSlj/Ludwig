@@ -18,6 +18,28 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **AI routing and approval defaults:** which models run on-device vs remote, and the default approval policy per
   risk class.
 
+## A mode is a profile of the table's rows, and says whose gesture a shared row takes (N6, V11–V17, 2026-12-16)
+
+- **Status:** accepted (owner, 2026-12-16: "The plan is good", on board "Modes", draft 1: option A, word keys).
+- **Decision:** a mode is data in `ludwig_ops::modes`: named groups of rows in rail order, one key per group, ids
+  unique across modes so a program keeps one last used command for each. A program lists its modes (the pad:
+  Sketch, Design; Ludwig: Design, 3D asleep) and may carry a key that opens another program (Ludwig's Sketch key
+  opens the pad). The split itself is in COMMANDS "Modes".
+  - A row hosted by both programs is one command whose host decides hand mark or exact (`ops::table`). On a page
+    that runs both, the mode is that host: Sketch takes the pad's entries, Design takes Ludwig's where it has one
+    for the row and the pad's elsewhere. So the hatch is by hand in Sketch and a section hatch in Design.
+  - The rail and the keys follow the mode; a pick by id runs in any mode, as the agent's calls do.
+  - The pad's page loads the drafting module on the first switch to Design and carries the book over; the mode is
+    a preference, so the next visit opens where the last ended.
+  - Washes follow "One key and one wash per group": select and Design's Draw sky, Sketch's Draw yellow,
+    instruments, dimension and inquire teal, erase, modify and transform rose, hatch salmon, notes and annotate
+    green, paper and issue cream, solids lilac.
+- **Why:** V12 splits the pad's hand from Ludwig's exact 2D; V14 gives Ludwig 2D a modeller's viewport. Data in
+  `ops` lets the agent, the pad and Ludwig's client read one split.
+- **Rejected:** a section hatch row of its own (the table already says a shared row's host decides; a second row
+  would rename the agent's call); groups that list entry ids (`ops` knows rows, not a host's entries).
+- **Tests:** `crates/ops/tests/modes.rs`; the sketchbook's mode tests; `tools/pad-check` switches modes.
+
 ## The page may time showing keys; only a press on a resting key wakes it on touch (T2, B20, 2026-12-16)
 
 - **Status:** accepted (owner, 2026-12-16, BACKLOG questions 11 and 12); built 2026-12-16 (R8): the page sends
