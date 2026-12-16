@@ -8,14 +8,12 @@
 //! (guide, curve, t), `along` (guide, d). A curve's span is 0 when left out; a guide is `{"through": [x, y], "deg": d}`.
 
 use crate::operator::{Operation, carry_selection, rotation, scale};
-use crate::refs::{self, CurveRef, Curves, Fault, Ref, TOL};
+use crate::refs::{self, Curves, Fault, Ref, TOL};
 use ludwig_plane::curve::Refusal;
-use ludwig_plane::guide::Guide;
 use ludwig_plane::path::Path;
 use ludwig_plane::place::Motion;
-use ludwig_plane::snap::On;
 use ludwig_sketchbook::edit::Edit;
-use ludwig_sketchbook::json::{Error, Fields, FromJson, Value};
+use ludwig_sketchbook::json::{Error, Fields, Value};
 use ludwig_sketchbook::model::{self, Body, ItemId};
 use ludwig_sketchbook::tool::Cx;
 
@@ -145,43 +143,6 @@ fn why(fault: Fault) -> String {
     }
 }
 
-impl FromJson for CurveRef {
-    fn read(v: &Value) -> Result<Self, Error> {
-        let f = Fields::of(v)?;
-        Ok(CurveRef { item: ItemId(f.req("item")?), span: f.or("span", 0u32)? as usize })
-    }
-}
-
-#[derive(Clone, Copy)]
-enum ReferenceKind {
-    End,
-    Intersection,
-    Middle,
-    Centre,
-    Quadrant,
-    Perpendicular,
-    Tangent,
-    Nearest,
-    Guides,
-    GuideCurve,
-    Along,
-}
-
-use ReferenceKind::*;
-const REFERENCE_KINDS: &[(&str, ReferenceKind)] = &[
-    ("end", End),
-    ("intersection", Intersection),
-    ("middle", Middle),
-    ("centre", Centre),
-    ("quadrant", Quadrant),
-    ("perpendicular", Perpendicular),
-    ("tangent", Tangent),
-    ("nearest", Nearest),
-    ("guides", Guides),
-    ("guide_curve", GuideCurve),
-    ("along", Along),
-];
-
 /// How a model writes a point reference, for an agent's `rows` tool.
 pub const REFERENCES: &str = "A point is [x, y] in the sheet's units, or a construction on a curve already on the \
 sheet: {\"on\": kind, ...}. A curve is {\"item\": id, \"span\": n}, its n-th curve from 0 (0 when left out); t \
@@ -193,42 +154,5 @@ guide_curve (guide, curve, t); along (guide, d: distance from its point). A guid
 
 /// The tags used by structured point references. A coordinate pair is also accepted as a point value.
 pub fn reference_kinds() -> impl Iterator<Item = &'static str> {
-    REFERENCE_KINDS.iter().map(|(name, _)| *name)
-}
-
-impl FromJson for Ref {
-    fn read(v: &Value) -> Result<Self, Error> {
-        if v.as_array().is_some() {
-            return FromJson::read(v).map(Ref::At);
-        }
-        let f = Fields::of(v)?;
-        let guide = |key: &str| f.need(key).and_then(guide).map_err(|e| e.in_field(key));
-        let tag: String = f.req("on")?;
-        let kind = REFERENCE_KINDS
-            .iter()
-            .find_map(|&(name, kind)| (name == tag).then_some(kind))
-            .ok_or_else(|| Error::new(format!("no construction `{tag}`")).in_field("on"))?;
-        Ok(Ref::On(match kind {
-            End => On::End { curve: f.req("curve")?, t: f.req("t")? },
-            Intersection => On::Intersection { a: f.req("a")?, b: f.req("b")?, t1: f.req("t1")?, t2: f.req("t2")? },
-            Middle => On::Middle { curve: f.req("curve")? },
-            Centre => On::Centre { curve: f.req("curve")? },
-            Quadrant => On::Quadrant { curve: f.req("curve")?, quarter: quarter(f.req("quarter")?)? },
-            Perpendicular => On::Perpendicular { curve: f.req("curve")?, from: f.req("from")?, t: f.req("t")? },
-            Tangent => On::Tangent { curve: f.req("curve")?, from: f.req("from")?, t: f.req("t")? },
-            Nearest => On::Nearest { curve: f.req("curve")?, t: f.req("t")? },
-            Guides => On::Guides { a: guide("a")?, b: guide("b")? },
-            GuideCurve => On::GuideCurve { guide: guide("guide")?, curve: f.req("curve")?, t: f.req("t")? },
-            Along => On::Along { guide: guide("guide")?, d: f.req("d")? },
-        }))
-    }
-}
-
-fn guide(v: &Value) -> Result<Guide, Error> {
-    let f = Fields::of(v)?;
-    Ok(Guide { through: f.req("through")?, deg: f.req("deg")? })
-}
-
-fn quarter(q: u32) -> Result<u8, Error> {
-    u8::try_from(q).ok().filter(|&q| q < 4).ok_or_else(|| Error::new("a quarter is 0 to 3").in_field("quarter"))
+    ludwig_sketchbook::refs::KINDS.into_iter()
 }

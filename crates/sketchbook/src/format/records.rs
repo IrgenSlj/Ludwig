@@ -9,10 +9,12 @@ use crate::model::{
     Line, Meta, Note, Number, Path, Place, Rect, Sample, Sheet, SheetHead, Size, Stroke,
 };
 use crate::pen::{Opacity, Outline, StoredMedium};
+use crate::refs::{CurveRef, Ref};
 use crate::view::Home;
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::{Circle, Refusal};
 use ludwig_plane::path::{self, Span};
+use ludwig_plane::snap::On;
 
 impl ToJson for Book {
     fn write(&self, out: &mut Out) {
@@ -340,6 +342,8 @@ impl ToJson for Body {
                     .field("b", &d.b)
                     .field_if(along.is_some(), "along", &along)
                     .field_if(d.at.is_some(), "at", &d.at)
+                    .field_if(d.on[0].is_some(), "a_on", &d.on[0].clone().map(Ref::On))
+                    .field_if(d.on[1].is_some(), "b_on", &d.on[1].clone().map(Ref::On))
                     .field_if(!d.text.is_empty(), "text", &d.text)
                     .field_if(d.number != Number::Typed, "number", &d.number)
                     .field("em", &d.em)
@@ -463,6 +467,7 @@ impl FromJson for Body {
                 a: f.req("a")?,
                 b: f.req("b")?,
                 at: f.opt("at")?,
+                on: [construction(&f, "a_on")?, construction(&f, "b_on")?],
                 text: f.or("text", String::new())?,
                 number: f.or("number", Number::Typed)?,
                 em: f.req("em")?,
@@ -470,6 +475,15 @@ impl FromJson for Body {
             }),
             BodyKind::Image => Body::Image(Image { hash: f.req("hash")?, w: f.req("w")?, h: f.req("h")? }),
         })
+    }
+}
+
+/// A dimension point's construction: a reference that is one, never a bare point.
+fn construction(f: &Fields, key: &str) -> Result<Option<On<CurveRef>>, Error> {
+    match f.opt(key)? {
+        None => Ok(None),
+        Some(Ref::On(on)) => Ok(Some(on)),
+        Some(Ref::At(_)) => Err(Error::new("a construction, not a point").in_field(key)),
     }
 }
 

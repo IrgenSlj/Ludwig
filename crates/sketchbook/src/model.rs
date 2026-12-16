@@ -10,11 +10,13 @@ use crate::json::names;
 use crate::order::OrderKey;
 use crate::paper::Stock;
 pub use crate::pen::{Colour, Dash, Medium, Opacity, Outline, Pen, Size};
+use crate::refs::CurveRef;
 use crate::view::Home;
 use crate::{Point2, Vec2};
 use ludwig_material::pattern::Family;
 pub use ludwig_math::area::Span;
 use ludwig_plane::path;
+use ludwig_plane::snap::On;
 
 /// The format tag written into every book.
 pub const FORMAT: &str = "ludwig.sketch/1";
@@ -279,6 +281,9 @@ pub struct Dimension {
     /// A point the dimension line passes through, off the points it measures, with extension lines from them to
     /// it (a drawing's layout); `None`: the line runs through the points (the pad's plain dimension).
     pub at: Option<Point2>,
+    /// How each of `a` and `b` was made, when a snap made it on the sheet's curves: the writer locates it again
+    /// when those curves change, or lets it go. The point is what a reader reads; this only keeps it on its curve.
+    pub on: [Option<On<CurveRef>>; 2],
     pub text: String,
     pub number: Number,
     /// Height of the number, sheet units.
@@ -311,7 +316,17 @@ names!(Number { Typed: "typed", Readout: "readout", Plain: "plain" });
 impl Dimension {
     /// A plain dimension through `a` and `b` with a typed number (G4).
     pub fn new(a: Point2, b: Point2, text: String, em: f64, scale: f64) -> Self {
-        Dimension { kind: DimensionKind::Aligned, a, b, at: None, text, number: Number::Typed, em, scale }
+        Dimension {
+            kind: DimensionKind::Aligned,
+            a,
+            b,
+            at: None,
+            on: [None, None],
+            text,
+            number: Number::Typed,
+            em,
+            scale,
+        }
     }
 
     /// The dimension where `place` puts it, so that it is drawn and read the way it lies.
@@ -417,6 +432,12 @@ impl Place {
     }
     pub fn apply(&self, p: Point2) -> Point2 {
         Point2::new(self.a * p.x - self.b * p.y + self.t.x, self.b * p.x + self.a * p.y + self.t.y)
+    }
+    /// The point the place takes to `p`, `(p − t) / (a + ib)`; `None` for a place that collapses.
+    pub fn unapply(&self, p: Point2) -> Option<Point2> {
+        let (n, v) = (self.a * self.a + self.b * self.b, p - (Point2::ORIGIN + self.t));
+        let q = Point2::new((self.a * v.x + self.b * v.y) / n, (self.a * v.y - self.b * v.x) / n);
+        q.is_finite().then_some(q)
     }
     /// The linear scale factor.
     pub fn scale(&self) -> f64 {

@@ -41,7 +41,7 @@ fn check_scale(scale: f64) -> Result<(), EditError> {
     if scale.is_finite() && scale > 0.0 { Ok(()) } else { Err(EditError::Invalid("scale must be positive")) }
 }
 
-fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
+pub(super) fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
     match body {
         Body::Stroke(s) => {
             if s.stabilization.is_some_and(|percent| percent > 100) {
@@ -87,12 +87,13 @@ fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
                 DimensionKind::Aligned => true,
                 DimensionKind::Linear(v) => v.is_finite() && (v.length() - 1.0).abs() <= 1e-9 && d.length() > 0.0,
             };
-            if ok && along && d.at.is_none_or(|p| p.is_finite()) && d.text.len() <= MAX_NOTE {
+            let kept = d.on.iter().flatten().all(|on| !on.curves().is_empty());
+            if ok && along && kept && d.at.is_none_or(|p| p.is_finite()) && d.text.len() <= MAX_NOTE {
                 Ok(())
             } else {
                 Err(EditError::Invalid(
-                    "a dimension's points must be finite and apart along it, its direction a unit vector, its size \
-                     positive, its number at most 4000 bytes",
+                    "a dimension's points must be finite and apart along it, each kept on a curve if kept at all, its \
+                     direction a unit vector, its size positive, its number at most 4000 bytes",
                 ))
             }
         }

@@ -2,10 +2,14 @@
 //! the writer, in the same undo step, when its place or its sheet's scale changes; a typed one kept as typed; an
 //! earlier book's reads unchanged.
 
+use ludwig_math::tol::Tol;
+use ludwig_plane::path::{self, Span};
+use ludwig_plane::snap::On;
 use ludwig_sketchbook::edit::{Edit, History, Stamp, commit, undo};
 use ludwig_sketchbook::model::{
-    Anchor, Body, Book, Dimension, DimensionKind, ItemId, Number, Pen, Place, SheetId, SheetKind,
+    Anchor, Body, Book, Dimension, DimensionKind, ItemId, Number, Path, Pen, Place, SheetId, SheetKind,
 };
+use ludwig_sketchbook::refs::CurveRef;
 use ludwig_sketchbook::{Point2, Vec2};
 
 fn st(nonce: u32) -> Stamp {
@@ -36,10 +40,16 @@ fn page(number: Number) -> (Book, History) {
     (book, h)
 }
 
-fn number(book: &Book) -> String {
+fn dimension(book: &Book) -> Dimension {
     let sheet = book.sheet(&SheetId(SHEET.into())).unwrap();
-    let Some(Body::Dimension(d)) = sheet.live().map(|i| &i.body).next() else { panic!("no dimension") };
-    d.text.clone()
+    let Some(Body::Dimension(d)) = sheet.live().map(|i| &i.body).find(|b| matches!(b, Body::Dimension(_))) else {
+        panic!("no dimension")
+    };
+    d.clone()
+}
+
+fn number(book: &Book) -> String {
+    dimension(book).text
 }
 
 fn rescale(book: &mut Book, h: &mut History, n: f64, nonce: u32) {
@@ -85,4 +95,140 @@ fn a_dimension_keeps_its_kind_placement_and_number_through_the_file_and_an_earli
     let body: Body = ludwig_sketchbook::json::from_str(earlier).unwrap();
     let plain = Dimension::new(Point2::new(0.0, 0.0), Point2::new(3.0, 4.0), "5.00".into(), 2.0, 0.5);
     assert_eq!(body, Body::Dimension(plain));
+}
+
+fn p(x: f64, y: f64) -> Point2 {
+    Point2::new(x, y)
+}
+
+fn polyline(points: &[Point2]) -> path::Path {
+    let spans: Vec<Span> = points[1..].iter().map(|&to| Span::Line { to }).collect();
+    path::Path::new(points[0], &spans, Tol::RESOLUTION).unwrap()
+}
+
+fn end(item: &str, t: f64) -> On<CurveRef> {
+    On::End { curve: CurveRef { item: ItemId(item.into()), span: 0 }, t }
+}
+
+fn edit(book: &mut Book, h: &mut History, e: Edit, nonce: u32) {
+    commit(book, h, vec![e], st(nonce)).unwrap();
+}
+
+/// A wall from (0, 0) to (30, 0) on the 1:100 page, dimensioned end to end, each point kept on its end.
+fn wall() -> (Book, History) {
+    let (mut book, mut h) = page(Number::Plain);
+    let sheet = SheetId(SHEET.into());
+    edit(&mut book, &mut h, Edit::Delete { sheet: sheet.clone(), id: ItemId("d".into()) }, 2);
+    let line = Body::Path(Path { path: polyline(&[p(0.0, 0.0), p(30.0, 0.0)]), scale: 1.0 });
+    edit(
+        &mut book,
+        &mut h,
+        Edit::Add { sheet: sheet.clone(), id: ItemId("wall".into()), pen: Pen::default(), body: line },
+        3,
+    );
+    let d = Dimension {
+        kind: DimensionKind::Linear(Vec2::new(1.0, 0.0)),
+        at: Some(p(15.0, -10.0)),
+        on: [Some(end("wall", 0.0)), Some(end("wall", 1.0))],
+        number: Number::Plain,
+        ..Dimension::new(p(0.0, 0.0), p(30.0, 0.0), String::new(), 3.5, 0.25)
+    };
+    let add = Edit::Add { sheet, id: ItemId("dim".into()), pen: Pen::default(), body: Body::Dimension(d) };
+    edit(&mut book, &mut h, add, 4);
+    (book, h)
+}
+
+fn reshape(book: &mut Book, h: &mut History, id: &str, points: &[Point2], nonce: u32) {
+    let e = Edit::Reshape { sheet: SheetId(SHEET.into()), id: ItemId(id.into()), path: polyline(points) };
+    edit(book, h, e, nonce);
+}
+
+fn kept(d: &Dimension) -> [bool; 2] {
+    [d.on[0].is_some(), d.on[1].is_some()]
+}
+
+#[test]
+fn a_kept_point_follows_its_curve_in_the_same_undo_step() {
+    let (mut book, mut h) = wall();
+    assert_eq!(number(&book), "3000");
+    reshape(&mut book, &mut h, "wall", &[p(0.0, 0.0), p(42.0, 0.0)], 5);
+    let d = dimension(&book);
+    assert_eq!((d.a, d.b, d.text.as_str(), kept(&d)), (p(0.0, 0.0), p(42.0, 0.0), "4200", [true, true]));
+    assert!(undo(&mut book, &mut h, st(6)));
+    assert_eq!(
+        (dimension(&book).b, number(&book)),
+        (p(30.0, 0.0), "3000".into()),
+        "the wall and its dimension are one step"
+    );
+
+    let moved = Place::translate(Vec2::new(5.0, 7.0));
+    edit(&mut book, &mut h, Edit::Place { sheet: SheetId(SHEET.into()), id: ItemId("wall".into()), place: moved }, 7);
+    let d = dimension(&book);
+    assert_eq!((d.a, d.b, d.text.as_str()), (p(5.0, 7.0), p(35.0, 7.0), "3000"), "its ends where the wall lies");
+}
+
+#[test]
+fn a_construction_is_let_go_when_it_no_longer_makes_its_point_and_the_dimension_stays() {
+    // A fillet or a trim may change a path's span count, and its spans' indices with it: let go, not misfollow.
+    let (mut book, mut h) = wall();
+    reshape(&mut book, &mut h, "wall", &[p(0.0, 0.0), p(20.0, 0.0), p(20.0, 10.0)], 5);
+    let d = dimension(&book);
+    assert_eq!((d.a, d.b, kept(&d), d.text.as_str()), (p(0.0, 0.0), p(30.0, 0.0), [false, false], "3000"));
+
+    // Its curve deleted.
+    let (mut book, mut h) = wall();
+    edit(&mut book, &mut h, Edit::Delete { sheet: SheetId(SHEET.into()), id: ItemId("wall".into()) }, 5);
+    let d = dimension(&book);
+    assert_eq!((d.b, kept(&d)), (p(30.0, 0.0), [false, false]));
+
+    // The dimension moved alone: it keeps where it was put.
+    let (mut book, mut h) = wall();
+    let away = Place::translate(Vec2::new(0.0, 50.0));
+    edit(&mut book, &mut h, Edit::Place { sheet: SheetId(SHEET.into()), id: ItemId("dim".into()), place: away }, 5);
+    let d = dimension(&book);
+    assert_eq!((d.a, kept(&d)), (p(0.0, 0.0), [false, false]));
+
+    // Followed onto each other: it stays where it was and lets both go.
+    let (mut book, mut h) = wall();
+    let second = Body::Path(Path { path: polyline(&[p(30.0, 0.0), p(30.0, 20.0)]), scale: 1.0 });
+    let add = Edit::Add { sheet: SheetId(SHEET.into()), id: ItemId("jamb".into()), pen: Pen::default(), body: second };
+    edit(&mut book, &mut h, add, 5);
+    let mut d = dimension(&book);
+    d.on[1] = Some(end("jamb", 1.0));
+    d.b = p(30.0, 20.0);
+    let swap = Edit::Delete { sheet: SheetId(SHEET.into()), id: ItemId("dim".into()) };
+    edit(&mut book, &mut h, swap, 6);
+    let again = Edit::Add {
+        sheet: SheetId(SHEET.into()),
+        id: ItemId("dim2".into()),
+        pen: Pen::default(),
+        body: Body::Dimension(d),
+    };
+    edit(&mut book, &mut h, again, 7);
+    reshape(&mut book, &mut h, "jamb", &[p(30.0, 20.0), p(0.0, 0.0)], 8);
+    let d = dimension(&book);
+    assert_eq!((d.a, d.b, kept(&d)), (p(0.0, 0.0), p(30.0, 20.0), [false, false]));
+}
+
+#[test]
+fn a_kept_construction_goes_through_the_file_and_must_name_a_curve() {
+    let (book, _) = wall();
+    assert_eq!(Book::from_json(&book.to_json()).unwrap(), book);
+    let text = book.to_json();
+    let at = text.find("b_on").unwrap();
+    assert!(text[at..].starts_with(r#"b_on":{"on":"end","curve":{"item":"wall"},"t":1.0}"#), "{}", &text[at..at + 80]);
+
+    let mut on_no_curve = dimension(&book);
+    on_no_curve.on[0] = Some(On::Grid { i: 1, j: 2 });
+    let (mut book, mut h) = wall();
+    let add = Edit::Add {
+        sheet: SheetId(SHEET.into()),
+        id: ItemId("x".into()),
+        pen: Pen::default(),
+        body: Body::Dimension(on_no_curve),
+    };
+    assert!(commit(&mut book, &mut h, vec![add], st(9)).is_err());
+
+    let point = r#"{"kind":"dimension","a":[0,0],"b":[3,4],"a_on":[0,0],"em":2,"scale":0.5}"#;
+    assert!(ludwig_sketchbook::json::from_str::<Body>(point).is_err(), "a construction, not a point");
 }

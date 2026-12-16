@@ -23,7 +23,7 @@ supermode"): the site's root is Ludwig 2D, `?program=pad` is the pad, and Ludwig
 opens it in front, in a frame; the one behind sleeps. Share Ludwig sits beside Share screen, and stopping
 either keeps its last frame on a sheet under the drawing, where it showed; a saved file carries the pictures
 (N6c). N7, the dimensions, is under way: one body for both programs, its measured number kept by the
-writer (12.1); next their constructions (12.2).
+writer (12.1), its points kept on the curves they were snapped to (12.2); next Ludwig's dimension command (12.3).
 Preview 0 runs the 3D comparison host.
 
 ## Now and next

@@ -1,106 +1,18 @@
-//! References and the batch: a point as a value or as a snap's construction on the sheet's exact curves, and lines
-//! and polylines built from a list of them with no picks.
-//!
-//! A construction names its curves the sheet's way, an item and a span ([`CurveRef`]), so it stays meaningful
-//! after the sheet changes and can be typed by a program. [`Curves`] reads the sheet's paths where they lie (each
-//! through its item's place) and resolves a reference again, bit for bit as the snap made it.
+//! The batch: lines and polylines built from a list of references with no picks. The references themselves, a
+//! point as a value or as a snap's construction on the sheet's curves, are the sketchbook's ([`Ref`]), since a
+//! dimension keeps them in the file.
 
 use ludwig_math::tol::Tol;
 use ludwig_plane::build::arc_tangent;
 use ludwig_plane::curve::{Curve, Refusal, Seg};
 use ludwig_plane::path::{Path, Refused, Span};
-use ludwig_plane::place::Motion;
-use ludwig_plane::snap::On;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::model::{Body, ItemId, Place, Sheet};
+use ludwig_sketchbook::model::{ItemId, Place};
+
+pub use ludwig_sketchbook::refs::{CurveRef, Curves, Ref};
 
 /// The tolerance references resolve and segments are checked within: the model's resolution.
 pub const TOL: Tol = Tol::RESOLUTION;
-
-/// A span of a path item: the name a construction keeps for a curve.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CurveRef {
-    pub item: ItemId,
-    pub span: usize,
-}
-
-/// A point: typed as a value, or made from the sheet's curves the way a snap made it.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Ref {
-    At(Point2),
-    On(On<CurveRef>),
-}
-
-/// The sheet's exact curves where they lie, in sheet units, each with its name.
-#[derive(Clone, Debug, Default)]
-pub struct Curves {
-    keys: Vec<CurveRef>,
-    curves: Vec<Curve>,
-}
-
-impl Curves {
-    /// The curves of the sheet's live path items, each through its item's place.
-    pub fn of(sheet: &Sheet, tol: Tol) -> Self {
-        let mut out = Self::default();
-        for item in sheet.live() {
-            if let Body::Path(p) = &item.body {
-                out.add(&ItemId(item.meta.id.clone()), &p.path, &item.place, tol);
-            }
-        }
-        out
-    }
-
-    /// Adds a path's spans, or its single circle at span 0. Curves that the place invalidates are left out.
-    pub fn add(&mut self, item: &ItemId, path: &Path, place: &Place, tol: Tol) {
-        let motion = if place.is_identity() {
-            None
-        } else {
-            let Ok(motion) = Motion::similar(place.a, place.b, place.t) else { return };
-            Some(motion)
-        };
-        let full = path.circle().map(Curve::Circle);
-        let curves = full.as_ref().map_or_else(|| path.curves(), std::slice::from_ref);
-        for (span, c) in curves.iter().enumerate() {
-            if let Some(c) = motion.map_or(Some(*c), |m| m.curve(c, tol).ok()) {
-                self.keys.push(CurveRef { item: item.clone(), span });
-                self.curves.push(c);
-            }
-        }
-    }
-
-    pub fn len(&self) -> usize {
-        self.curves.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.curves.is_empty()
-    }
-
-    /// The curves with their indices, for [`ludwig_plane::snap::snap`].
-    pub fn iter(&self) -> impl Iterator<Item = (usize, &Curve)> {
-        self.curves.iter().enumerate()
-    }
-
-    pub fn key(&self, i: usize) -> Option<&CurveRef> {
-        self.keys.get(i)
-    }
-
-    pub(crate) fn curve(&self, key: &CurveRef) -> Option<Curve> {
-        self.keys.iter().position(|k| k == key).map(|i| self.curves[i])
-    }
-
-    /// The point a reference makes on the curves as they are; `None` when a curve it names is gone or no longer
-    /// has such a point.
-    pub fn resolve(&self, r: &Ref, tol: Tol) -> Option<Point2> {
-        match r {
-            Ref::At(p) => Some(*p),
-            Ref::On(on) => {
-                let on = on.map(|r| self.keys.iter().position(|k| k == r));
-                on.locate(|k| k.and_then(|i| self.curves.get(i)), None, tol)
-            }
-        }
-    }
-}
 
 /// Why a batch builds nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

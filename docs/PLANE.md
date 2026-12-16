@@ -466,11 +466,15 @@ their constructions, followed in the writer"). Steps:
   (`edit::follow`); Retext makes it typed. Tests: a linear dimension at 1:100 reads `3000`, then `1500` at 1:50,
   one undo back; a readout follows a turn and a scale; a typed one stays; an earlier book's record reads typed;
   the goldens unchanged.
-- [ ] **12.2 Constructions kept and followed.** A point keeps its snap construction (`On` a curve named by item
-  and span; `CurveRef` moves down from `drafting`); `commit` locates it again after an edit to that curve, in the
-  same undo step, or drops it. Tests: move, turn, scale and end-stretch followed; a trim and a fillet bound.
-- [ ] **12.3 Ludwig's command, linear and aligned,** by pick and by call; the hand equal to the call; an MCP
-  fixture.
+- [x] **12.2 Constructions kept and followed.** Each point may keep its snap construction (`On` curves named by
+  item and span); `Ref`, `CurveRef` and `Curves` moved down from `drafting` to `sketchbook::refs`, with their JSON.
+  After a batch that changes a path, `commit` locates the point again, in the same undo step. It lets the
+  construction go when the curve is gone, when the path's span count changed (a trim or a fillet may move the
+  span it names), when the dimension was moved alone, or when following would bring its points together. A kept
+  construction names a curve: a grid node is refused. Tests: a stretch and a move followed, one undo back; each
+  letting-go; the file round trip. The real trim and fillet are tested with the command in 12.3.
+- [ ] **12.3 Ludwig's command, linear and aligned,** by pick and by call, its points kept with their snaps; the
+  hand equal to the call; an MCP fixture; a trim and a fillet after it.
 - [ ] **12.4 Angular, radius, diameter and arc length:** measure, layout, command.
 - [ ] **12.5 Qualification:** each kind measures exactly and follows its snaps; far out; page latency.
 
