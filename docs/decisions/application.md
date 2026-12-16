@@ -5,19 +5,18 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 
 ## Open: application shape
 
-- **Status:** open. The application core is specified in `docs/spec/11`, `12`
-  and `15` and in MASTERPLAN, but a few choices stay open until a prototype measures them.
-- **UI framework and layout model:** retained vs immediate-style. Judge on
-  text/layout cost, native/WebGPU parity, accessibility, and the schema-driven
-  property editor.
-- **Scene and evaluation ownership:** confirm that modifiers belong to the object
-  or the data per kind, and that transform-only edits never rebuild geometry.
-- **Job pool sizing and priority policy:** measured against the fixture and a
-  large instanced scene; pick aging and per-kind caps from data.
-- **Plugin/script target:** a portable sandboxed target and API versioning scheme
-  for extensions; confirm the command dispatcher is the only core entry point.
-- **AI routing and approval defaults:** which models run on-device vs remote, and
-  the default approval policy per risk class.
+- **Status:** open. The application core is specified in `docs/spec/11`, `12` and `15` and in MASTERPLAN, but a few
+  choices stay open until a prototype measures them.
+- **UI framework and layout model:** retained vs immediate-style. Judge on text/layout cost, native/WebGPU parity,
+  accessibility, and the schema-driven property editor.
+- **Scene and evaluation ownership:** confirm that modifiers belong to the object or the data per kind, and that
+  transform-only edits never rebuild geometry.
+- **Job pool sizing and priority policy:** measured against the fixture and a large instanced scene; pick aging and
+  per-kind caps from data.
+- **Plugin/script target:** a portable sandboxed target and API versioning scheme for extensions; confirm the
+  command dispatcher is the only core entry point.
+- **AI routing and approval defaults:** which models run on-device vs remote, and the default approval policy per
+  risk class.
 
 ## The page may time showing keys; only a press on a resting key wakes it on touch (T2, B20, 2026-12-16)
 
@@ -113,16 +112,12 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 
 ## Proposed: Ludwig and the Pad share cores, not screens (2026-12-12)
 
-- **Status:** proposed; W0 and W1 built (see "K0 is the base maths" in [kernel.md](kernel.md) and "The command table and its lifecycle are a
-  crate" below). The owner asked for it ("even if it means that we have to go back and rewrite") and trusts the
-  process. The parts that need a new dependency wait for the owner.
-- **Decision:** every feature both programs use is a pure Rust core:
-  - values, operations and checks;
-  - no I/O;
-  - the same bits on wasm.
-
-  Each program hosts the core through a thin adapter: the pad through wasm and JS, Ludwig through the shell, the
-  agent through the command schema. Shared:
+- **Status:** proposed; W0 and W1 built (see "K0 is the base maths" in [kernel.md](kernel.md) and "The command
+  table and its lifecycle are a crate" below). The owner asked for it ("even if it means that we have to go back
+  and rewrite") and trusts the process. The parts that need a new dependency wait for the owner.
+- **Decision:** every feature both programs use is a pure Rust core: values, operations and checks; no I/O; the
+  same bits on wasm. Each program hosts the core through a thin adapter: the pad through wasm and JS, Ludwig
+  through the shell, the agent through the command schema. Shared:
   1. **One command table** (`ops`), with one `CommandSpec` row per command (id, name, group, icon, colour role,
      keys, parameters, lifecycle, surfaces). Surfaces bind ids and never redefine a command. The pad's catalogue
      becomes rows plus a pad binding. The overview is [COMMANDS.md](../COMMANDS.md).
@@ -132,9 +127,9 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
      - A new command keeps what was made and switches.
      - Enter at rest repeats the last command.
      - Only the current command's key shows pressed.
-  3. **One base maths** (kernel K0: vectors, exact predicates, angles, intervals) under kernel, material
-     and sketchbook. The duplicate vector types and angle modules are deleted. Done in W0 ("K0 is the base
-     maths" in [kernel.md](kernel.md)).
+  3. **One base maths** (kernel K0: vectors, exact predicates, angles, intervals) under kernel, material and
+     sketchbook. The duplicate vector types and angle modules are deleted (W0, "K0 is the base maths" in
+     [kernel.md](kernel.md)).
   4. **Underlay core:**
      - place, calibrate by two points, crop;
      - opacity and a look (none, mono, sepia, sketch);
@@ -170,8 +165,8 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   flag, sends it in the chrome and does not keep it between sessions. Escape with nothing in progress leaves full
   screen before it takes an instrument away or puts the tool down. The client hides every key and panel, asks the
   browser for its own full screen where it allows, and leaves when the browser leaves. A hold on the mark key goes
-  full screen; the key stays in its place unseen, so the same hold there leaves it, the way back on a screen with
-  no keyboard. The way back is told once a session.
+  full screen; the key stays in its place unseen, so the same hold there leaves it (the way back without a
+  keyboard, told once a session).
 - **Rejected:** a double or triple tap to leave (the owner's question): a double tap on the sheet is the pen's
   latch (A13), and a triple tap would latch the pen on its way; a visible key to leave (the owner asked for none).
 
@@ -192,9 +187,9 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
     The look, sizes and contrast are listed and not yet drawn.
   - The keys rest in a set order: a group fades `group_s` after the pointer was last near it and comes back as it
     nears; the file key fades last, `idle_s` after the last input and only once the groups rest, and is the first
-    back on any input. A press near a resting group wakes it and draws nothing (on touch only a press on a key, 2026-12-16); focus wakes the group it lands
-    on. Nothing rests while a column, a panel or a note is open, or under reduced motion. The settings offer the
-    times as four choices: soon, calm (the default), late, never.
+    back on any input. A press near a resting group wakes it and draws nothing (on touch only a press on a key,
+    2026-12-16); focus wakes the group it lands on. Nothing rests while a column, a panel or a note is open, or
+    under reduced motion. The settings offer the times as four choices: soon, calm (the default), late, never.
 - **Rejected:** the record in the sketchbook (Ludwig would depend on the pad's crate to read its own keys); a
   record per program (the keys are shared, so their settings are); fading every key at once (the file key is the
   way back, so it stays longest).
@@ -250,8 +245,9 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 
 - **Status:** accepted (owner, 2026-12-12).
 - **Decision:** a sheet that stands taller than wide is "stand", one lying wider is "landscape"; never "upright",
-  "across" or "portrait" (stand is what other programs call portrait: owner, 2026-12-12). The command that lays a pattern in a closed region is "hatch", in both programs and in
-  every id, name and notice; never "fill". Old books and settings that say fill are read as hatch.
+  "across" or "portrait" (stand is what other programs call portrait: owner, 2026-12-12). The command that lays a
+  pattern in a closed region is "hatch", in both programs and in every id, name and notice; never "fill". Old
+  books and settings that say fill are read as hatch.
 
 ## One key and one wash per group, in both programs (L14, 2026-12-12)
 
@@ -283,10 +279,10 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   changes only its transport. The site sets `data-engine` on the page; `ludwig serve` does not.
   - A host without a disk: saving hands the document's text back for the page to download; STEP export answers
     501 and its row is hidden.
-  - The module imports the JS bindings of Truck's clock and random source (STEP headers, test helpers). No route
-    reaches them; the page answers each with a stub that throws. A browser build cannot catch a panic, so the
-    adapter now skips the consistency check Truck cannot run (intersection curves) before calling it, and a
-    kernel failure that still stops the module restarts it from the last document that built: one edit lost.
+  - The module imports the JS bindings of Truck's clock and random source; no route reaches them, and the page
+    answers each with a stub that throws. A browser build cannot catch a panic, so the adapter skips the
+    consistency check Truck cannot run (intersection curves), and a kernel failure that still stops the module
+    restarts it from the last document that built: one edit lost.
   - Built for speed (`profile.web`: 1.75 MB, 527 KB gzip); opt-level z opened the sample three times slower.
     `tools/web-check.mjs` holds the budget: the sample opens within 2 s and an edit commits within 1 s.
 - **Why:** a tablet reaches a static site, not a loopback server. The shipped kernel does not build for the
@@ -372,17 +368,14 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
     instrument. Settings saved with the old ids (`hand`, `polyline`, `straight`) still read.
 - **Why:** pressed keys came from two sources (the tool and the desk), so keys stuck (B13). The pad had its own
   names for spec 12's concepts. One table and one machine fix both and give Ludwig's shell the same behaviour.
-- **Cost:** the pad's wasm grew 2.6 KB gzip, to 163,437 of the 163,840 bytes (160 KiB) allowed. To fit, the
-  order key stopped formatting a char with `{:?}` and building its string through `from_utf8(..).expect`: both
-  linked the standard library's escape and error formatting (about 0.8 KB gzip). The budget has 0.4 KB left, so
-  W2's underlay core must pay for itself or bring the next size pass.
-- **Amended 2026-12-12 (size pass 2):** the scene's and the cache's five maps were the standard ordered map,
-  whose node code is compiled once per key and value type (about 55 KB raw). They are now `keyed::Keyed`, one
-  sorted vector each: lookups binary-search, and a sheet's new items go in through one sort (`Keyed::extend`,
-  `Cache::fill`), so opening a sheet stays n log n. The module went from 163.5 KB to 151.8 KB gzip (461 KB to
-  419 KB raw); the stable sort is 2.3 KB of that and keeps "a later entry wins" defined. Measured natively, one
-  sync of a fresh sheet of 10,000 strokes takes 8 ms (was 22 ms) and a resync 3.5 ms (was 5.7 ms); at 20,000,
-  16 ms and 7.6 ms (was 24 ms and 7.5 ms).
+- **Cost:** the pad's wasm grew 2.6 KB gzip, to 163,437 of the 163,840 bytes (160 KiB) allowed; W2's underlay core
+  had to pay for itself. The size pass below brought it to 151.8 KB.
+- **Amended 2026-12-12 (size pass 2):** the scene's and the cache's five maps are `keyed::Keyed`, one sorted vector
+  each, in place of the standard ordered map (about 55 KB raw of node code per key and value type). Lookups
+  binary-search, and a sheet's new items go in through one sort (`Keyed::extend`, `Cache::fill`), so opening a
+  sheet stays n log n; the stable sort costs 2.3 KB and keeps "a later entry wins" defined. The module went from
+  163.5 KB to 151.8 KB gzip (461 KB to 419 KB raw). Measured natively, one sync of a fresh sheet of 10,000 strokes
+  takes 8 ms (was 22 ms) and a resync 3.5 ms; at 20,000, 16 ms and 7.6 ms.
 - **Tests:** `crates/ops/tests` (every row valid, ids and aliases unique, pairs resolve, the lifecycle table as
   properties); `crates/sketchbook/tests/life.rs` (Esc, Enter, a new tool, double tap, run by id, the pad hosts
   what the table says it built, the chrome sends their keys).

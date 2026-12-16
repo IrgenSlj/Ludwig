@@ -6,14 +6,13 @@ How the Pad's tools, instruments and keys behave in the hand. The index is [DECI
 
 Two pad instruments of character lie on the desk beside the drafting set, each one fixed size and true on the glass.
 The round glasses have black rims 5 mm thick round 46 mm lenses, an arched bridge (their grip) and hinges with steel
-rivets; each rim's outer edge holds a stroke to its circle. The cocktail glass is seen from above, 110 mm across the
-rim: a clear rim round the drink, and an olive with a pimento on a steel pick leaning out over the rim (the olive is
-its grip); the rim's outer edge holds a stroke to its circle. A lens is data in the instrument's form (`Lens`: centre,
-radius, power, tint) and a part of its own on the wire (`Geom::Lens`, kind 7); the glasses' lenses enlarge 1.6 times,
-the drink 1.1 times under a straw tint. The painter fills a lens by drawing again what lies beneath it (the desk,
-every layer and the instruments below) through the view scaled by the power about the lens's centre, clipped to the
-lens, then lays the tint, a darker rim and a glint lit from the screen's top left, as the shadows are. A press on a
-lens takes the instrument, as on its body.
+rivets. The cocktail glass is seen from above, 110 mm across the rim: a clear rim round the drink, and an olive on a
+steel pick leaning out over the rim (the olive is its grip). Each rim's outer edge holds a stroke to its circle. A
+lens is data in the instrument's form (`Lens`: centre, radius, power, tint) and a part of its own on the wire
+(`Geom::Lens`, kind 7); the glasses' lenses enlarge 1.6 times, the drink 1.1 times under a straw tint. The painter
+fills a lens by drawing again what lies beneath it (the desk, every layer and the instruments below) through the
+view scaled by the power about the lens's centre, clipped to the lens, then lays the tint, a darker rim and a glint
+lit from the screen's top left. A press on a lens takes the instrument, as on its body.
 
 - **Rejected:** copying the screen's pixels into the lens and scaling them (blurred at 1.6 times, and it would show
   the instruments above it too); a lens you draw through (the pen would land where the sheet is, not where the lens
@@ -24,21 +23,21 @@ lens takes the instrument, as on its body.
 
 ## Measure is a plain dimension in the pad (G4, 2026-12-12)
 
-The pad's measure became a dimension, an item that stays: a drag lays a dimension line between its two points, with
-short extension lines and slashed ends, and its number above the line, read from below or from the right whichever
-way it was drawn. The dimension is kept at once. Where the sheet is to scale its number is the length (at the scale of the page under
-a trace), shown as it is dragged; where it is not, the number is left empty and opens to be typed, which is an undo
-step of its own. A tap on a dimension opens its number again; Enter, a press elsewhere or another tool keeps it, on
-one line. The pad's length readout went with the measure (the chrome's `reading`). Its marks are in the pen
-(the ticks twice the line), its number in the pen's colour at the note size the size key gives, fixed to the paper.
-A dimension does not follow the points it measures; a later step may bind it.
+The pad's measure is a dimension, an item that stays: a drag lays a dimension line between its two points, with
+short extension lines and slashed ends, and its number above the line, read from below or from the right. It is
+kept at once. Where the sheet is to scale its number is the length (at the scale of the page under a trace), shown
+as it is dragged; where it is not, the number is left empty and opens to be typed, an undo step of its own. A tap on
+a dimension opens its number again; Enter, a press elsewhere or another tool keeps it, on one line. The pad's length
+readout (the chrome's `reading`) went with the measure. Its marks are in the pen (the ticks twice the line), its
+number in the pen's colour at the note size the size key gives, fixed to the paper. A dimension does not follow the
+points it measures; a later step may bind it.
 
 - **Rejected:** keeping a measure that leaves nothing beside it (the owner asked for the plain dimension, and two
   tools that read a length would differ only in what stays); refusing the dimension where there is no scale (a
   dimension by hand is how a sketch without a scale is given its sizes).
 - **Would reverse it:** the owner wanting a quick reading back, as its own key, beside the dimension.
-- **Size:** G4 took the pad to 164,170 B gzip, 330 B over the 160 KiB budget, after trims. The reader's own float
-  parser ("JSON floats round-trip exactly", amended) took 11.5 KB gzip off: 152,699 B.
+- **Size:** G4 took the pad to 164,170 B gzip, 330 B over the 160 KiB budget; the reader's own float parser ("JSON
+  floats round-trip exactly", amended) took 11.5 KB gzip off: 152,699 B.
 
 ## The protractor and the template come in sizes, set by a knob (D8, 2026-12-12)
 
@@ -63,7 +62,7 @@ figures read the holes' true size. The others keep one size (D12).
 The item and circle erasers show, at the pointer, a rubber block in a card sleeve leaning up and to the right
 (`tool/look.rs`), drawn in the tool's draft in screen px so it reads the same at any zoom. Its round end is centred
 on the pointer and is exactly as wide as what the eraser takes: the circle eraser's circle, or twice the item
-eraser's reach. The item eraser's reach went from 4 to 6 px, so its block (12 px across) can be seen beside the
+eraser's reach. The item eraser's reach is 6 px (was 4), so its block (12 px across) can be seen beside the
 pointer. The window eraser shows only its window. A finger that lifts leaves no block behind; a mouse or pen keeps
 it where it hovers.
 
@@ -97,8 +96,8 @@ one restyle of it. Esc puts the values back and keeps the rest of the contact fr
 (the keys give `{` `}`) steps the opacity by tenths, as the digits set it.
 
 - **Range:** the size keeps C3's ladder, an eighth to sixteen times the medium's own width (a marker 0.6–81 mm, a
-  pencil 0.07–9.5 mm on the paper at full zoom); opacity keeps C6's 10–100 %. The research's absolute 0.1–40 mm and 5 %
-  floor were written before C3 and C6 settled the stored values; widening them changes the file format for little.
+  pencil 0.07–9.5 mm on the paper at full zoom); opacity keeps C6's 10–100 %. The research's absolute 0.1–40 mm and
+  5 % floor predate C3 and C6; widening to them changes the file format for little.
 - **Rejected:** Shift + drag (Shift draws on the quick rule, D1); the size following the pointer's distance
   (a 2 px pencil passes its largest size within 20 px); Shift `[` `]` by quarters (the digits already step tens).
 - **Without a keyboard:** the size key's wheel already turns by drag; a drag off the key onto the paper waits.
@@ -115,9 +114,8 @@ with its holes; the gesture is one undo step. The circle reads the radius the ci
 
 - **Rejected:** clipping the hatch to the circle or the window (its edge would follow the gesture, not a line of
   the drawing); finding the regions again on every move (the hatches the gesture lays would become regions).
-- **Size:** H8 took the pad to 162,014 B gzip of the 163,840 B (160 KiB) budget. `Fields::or` and `Fields::req`
-  were built 75 times (about 18 KB raw), mostly moves of large results; `json::Error` is now one pointer wide (it
-  boxes its record), which shrinks every reader's result: 20 KB raw and 4.1 KB gzip less (157,904 B).
+- **Size:** H8 took the pad to 162,014 B gzip of the 163,840 B (160 KiB) budget; making `json::Error` one pointer
+  wide (it boxes its record) took 4.1 KB gzip off: 157,904 B.
 
 ## Match properties is a tool that gives a style mark by mark (H6, 2026-12-12)
 
@@ -128,9 +126,9 @@ empty paper, on the item it took from, or Esc lets the style go. It is a tool, n
 for as many taps as needed, so the lifecycle table lists it with the tools. It leaves the pen in hand alone.
 
 - **Rejected:** taking the style into the pen in hand as well (an eyedropper); asked of the owner.
-- **Size:** an `expect` on a result whose error holds text linked string escaping and its Unicode tables into the
-  pad (about 5 KB gzip); the first sheet's commit now asserts instead, and `tools/pad-check.mjs` fails when the
-  module links them.
+- **Size:** an `expect` on a result whose error holds text links string escaping and its Unicode tables into the
+  pad (about 5 KB gzip); the first sheet's commit asserts instead, and `tools/pad-check.mjs` fails when the module
+  links them.
 
 ## A hatch has an outline; pen changes are one type; the drawing values' keys follow common design editors (H10, A15, A9, 2026-12-12)
 
@@ -143,7 +141,7 @@ the pen is a `pen::Change` (colour, opacity, outline, swap, defaults) that appli
 the tool reads, and a digit sets the opacity in tens (0 is full). They are rows of the command table, so the keys
 list carries them, and `run` takes the chord that ran it. Tool letters stay out: H, L and T are the owner's hatch,
 line and text aliases. A drag on a selection moves it, Alt copies, and Shift held keeps the move level, plumb or at
-45°, as common editors do. Before, Shift copied.
+45°, as common editors do (Shift copied before).
 
 - **Rejected:** two-digit percents (two quick digits), which add a timer to the keys for a value the opacity key
   already sets; and a second colour on every mark, which would put an outline on strokes that are already lines.
@@ -156,9 +154,8 @@ medium's alpha at that share. Flow (passes that build up) cannot differ from opa
 outline that covers each pixel once, so it comes with the S6 WebGL2 strip painter. A secondary press (two-finger
 click, right button) or a two-finger tap on glass (≤ 350 ms, within the touch slop) is `Gesture::Values`: the tool's
 value keys float beside that point (`chrome.values_at`) until a press on the sheet, Esc (first), another tool or full
-screen sends them back. That press and its tap series draw nothing and never put the pen down. A secondary press drew
-like a primary one before; no requested gesture used it. On a short window the value keys wrap as one block.
-
+screen sends them back. That press and its tap series draw nothing and never put the pen down (a secondary press
+drew like a primary one before; no requested gesture used it). On a short window the value keys wrap as one block.
 
 ## A sheet has an opacity; the paper is edited by hand on the sheet; pop-ups are one template (F12, F13, L18, 2026-12-12)
 
@@ -221,9 +218,9 @@ like a primary one before; no requested gesture used it. On a short window the v
   - window erases what a rectangle dragged on the paper holds (A12, R6): dragged left, the ink inside it, cut at
     its edge; dragged right, the items wholly inside it. It does not latch: a window is always dragged.
   - No way removes ink outside the area its gesture marked.
-  - The circle and the leftward window cut strokes and lines at their edge. Each piece becomes a new item with the original's pen and
-    place, and a piece shorter than 1.5 px is dropped. Fills and notes are never cut: they go only when the
-    circle holds them whole. One gesture is one edit set, so one undo restores it.
+  - The circle and the leftward window cut strokes and lines at their edge. Each piece becomes a new item with the
+    original's pen and place, and a piece shorter than 1.5 px is dropped. Fills and notes are never cut: they go
+    only when the circle holds them whole. One gesture is one edit set, so one undo restores it.
   - `cut` finds a segment's inside span from its deepest point in the convex region (golden section), then
     bisects to the edges. Inside is strict, so a touch or a tangent cuts nothing.
 - **Catalogue rule:** an entry with an id of its own is a variant of its command, differing from the plain entry
@@ -253,8 +250,8 @@ like a primary one before; no requested gesture used it. On a short window the v
     adds it. A window smaller than the tap slop is a tap.
   - The window eraser keeps the eraser's own rule, that nothing outside the window is erased (R6): dragged right
     it takes the items wholly inside, as select would; dragged left it takes the ink inside and cuts what crosses
-    the edge. The first build took whole items dragged left too, and a leftward window across long strokes then
-    erased them entire, outside the window as well: the owner's fault report of 2026-12-12.
+    the edge. A leftward window that took whole items erased long strokes entire, outside the window as well (the
+    owner's fault report of 2026-12-12).
 - **Why:** the convention most drafters know from desktop drawing programs, and one rule across tools: a window
   never means one thing in select and another in erase.
 - **Rejected:** a freehand loop by default (the owner found it strange for a drafting tool); a leftward eraser
@@ -279,91 +276,65 @@ like a primary one before; no requested gesture used it. On a short window the v
 
 ## Interaction: grouped tools show the last used; taps are a recognizer (2026-12-12)
 
-- **Decision (all of Ludwig, not only the pad):** a group of related tools
-  shows the one used last; one press uses it, a hold or hover opens the group,
-  and the group's shortcut picks its current tool. Positions never reorder by
-  frequency; radial and group layouts are fixed or pinned by the user, so the
-  motion becomes memory. Adaptive menus measured slower than static ones and
-  users preferred ones they control.
-- Multi-tap is a pure state machine fed with timed pointer events
-  (`ludwig_sketchbook::taps`): a press counts on when it comes within the gap
-  after the last press's release (500 ms by default; a setting from 250 to
-  1200 ms) and within 24 px (mouse) or 40 px (pen, touch). A press that moves
-  past the slop is a drag, never a tap and never dropped. Actions on two taps
-  fire at the press; a single-tap action that a double tap would contradict
-  waits for the series to settle. The pen latch goes down on a double tap and
-  lifts on the next press (default, the owner's choice: a tap or click stops
-  it) or, as a setting, on a double tap; a release never lifts it. Recorded
-  traces replay in tests.
-- **A double tap that always works (A13, R7.1):** four rules, each from a
-  fault that was found. (1) The gap runs from the release, not the press, so
-  a slow hand that holds each click still pairs. (2) A press that pairs with
-  the press that lifted the pen belongs to the stop, so a double click to stop
-  never latches again or leaves a dot. (3) A timer tick settles a series 120
-  ms later than an input would, because the page's frame clock can run ahead
-  of a press still queued. (4) The client sends the system's click count with
-  each mouse press, and a count of two or more pairs a press within 2 s and the
-  radius that the rules here missed. One residue remains: if the series had
-  already settled, the first tap's dot stays under the stroke's start.
-  **Rejected:** learning the user's rhythm (hidden state; the setting and the
-  system count cover it). **Would reverse:** traces where a pair inside the
-  gap still fails.
+- **Decision (all of Ludwig, not only the pad):** a group of related tools shows the one used last; one press uses
+  it, a hold or hover opens the group, and the group's shortcut picks its current tool. Positions never reorder by
+  frequency; radial and group layouts are fixed or pinned by the user, so the motion becomes memory. Adaptive menus
+  measured slower than static ones and users preferred ones they control.
+- Multi-tap is a pure state machine fed with timed pointer events (`ludwig_sketchbook::taps`): a press counts on
+  when it comes within the gap after the last press's release (500 ms by default; a setting from 250 to 1200 ms)
+  and within 24 px (mouse) or 40 px (pen, touch). A press that moves past the slop is a drag, never a tap and never
+  dropped. Actions on two taps fire at the press; a single-tap action that a double tap would contradict waits for
+  the series to settle. The pen latch goes down on a double tap and lifts on the next press (default, the owner's
+  choice: a tap or click stops it) or, as a setting, on a double tap; a release never lifts it. Recorded traces
+  replay in tests.
+- **A double tap that always works (A13, R7.1):** four rules, each from a fault that was found. (1) The gap runs
+  from the release, not the press, so a slow hand that holds each click still pairs. (2) A press that pairs with
+  the press that lifted the pen belongs to the stop, so a double click to stop never latches again or leaves a dot.
+  (3) A timer tick settles a series 120 ms later than an input would, because the page's frame clock can run ahead
+  of a press still queued. (4) The client sends the system's click count with each mouse press, and a count of two
+  or more pairs a press within 2 s and the radius that the rules here missed. One residue remains: if the series
+  had already settled, the first tap's dot stays under the stroke's start. **Rejected:** learning the user's
+  rhythm (hidden state; the setting and the system count cover it). **Would reverse:** traces where a pair inside
+  the gap still fails.
 - **Rejected:** "most used first" reordering; per-tool timers in client code.
-- **Would reverse:** measured trials on our own users showing an adaptive
-  group beats a stable one.
+- **Would reverse:** measured trials on our own users showing an adaptive group beats a stable one.
 
 ## The pad hands you what you used last (2026-12-12)
 
-- **Decision:** the pad keeps one settings record (`pad/prefs.rs`): the tool
-  last picked in each group, the style, how a latched pen lifts, the
-  calibration, the paper last given to each kind of sheet, and the last
-  scale. The chrome carries it; the client stores it and passes it back at
-  start; the pad keeps what is still valid and drops the rest. The pad never
-  reads storage itself.
-- **Why:** the owner asked that the interface stay in the background and
-  hand over what was used last, not start from defaults every time.
-- **Rejected:** saving settings inside the book (they belong to the person and
-  the device, not the drawing).
+- **Decision:** the pad keeps one settings record (`pad/prefs.rs`): the tool last picked in each group, the style,
+  how a latched pen lifts, the calibration, the paper last given to each kind of sheet, and the last scale. The
+  chrome carries it; the client stores it and passes it back at start; the pad keeps what is still valid and drops
+  the rest. The pad never reads storage itself.
+- **Why:** the owner asked that the interface stay in the background and hand over what was used last.
+- **Rejected:** saving settings inside the book (they belong to the person and the device, not the drawing).
 
 ## Drafting instruments lie on the desk; pose on the paper, size on the glass (2026-12-12)
 
-- **Decision:** the pad's instruments (rule, set squares, drafting head,
-  protractor, shape template) are aids on a desk above the sheets, never
-  items in the book. Their places are settings (`pad/prefs.rs`), so a pad
-  hands back the desk as it was left. An instrument's place and angle are in
-  sheet units; its body is sized in glass mm through the calibration, so a
-  200 mm rule is 200 mm on the screen at any zoom, and its ticks read drawing
-  lengths at the sheet's scale. The template is the exception: its holes are
-  paper sizes, so it is paper-sized.
-- The pen is captured only where a stroke starts: a press on paper within a
-  band (12 px fine pointer, 20 px touch) of an edge holds the stroke to that
-  edge until it lifts; the stroke records the guide it followed. A press on a
-  body moves the instrument without turning it; its grip turns it with 15°
-  detents (2° pull) and a level and plumb hold (8° pull); two fingers turn
-  and move it. A window or hole is paper. The desk takes a press only when no
+- **Decision:** the pad's instruments (rule, set squares, drafting head, protractor, shape template) are aids on a
+  desk above the sheets, never items in the book. Their places are settings (`pad/prefs.rs`), so a pad hands back
+  the desk as it was left. An instrument's place and angle are in sheet units; its body is sized in glass mm
+  through the calibration, so a 200 mm rule is 200 mm on the screen at any zoom, and its ticks read drawing lengths
+  at the sheet's scale. The template is the exception: its holes are paper sizes, so it is paper-sized.
+- The pen is captured only where a stroke starts: a press on paper within a band (12 px fine pointer, 20 px touch)
+  of an edge holds the stroke to that edge until it lifts; the stroke records the guide it followed. A press on a
+  body moves the instrument without turning it; its grip turns it with 15° detents (2° pull) and a level and plumb
+  hold (8° pull); two fingers turn and move it. A window or hole is paper. The desk takes a press only when no
   contact is active, so it never steals the press that lifts a latched pen.
-- The compass is a tool that draws with the current medium (needle, open,
-  set, swing; a tap lifts), shown as a bow compass up to 140 mm radius on the
-  glass and a beam compass beyond. Shift (or straight mode) draws in 15°
-  steps with the level and plumb hold and shows a rule along the line.
-- Every instrument is data: body rings, edges, scales, a grip. One capture
-  routine, one view builder and one painter path serve them all; the painter
-  gets each coat with a look (acrylic, metal, engraving, mark) and no rules.
-  Angles are unit vectors from closed-form and literal tables; readings use
-  an own arctangent of + − × ÷ and √, so every target reads the same.
-- **Why:** the owner's direction that the instruments come back as real
-  drafting instruments that hand over what was used last; a stroke must stay
-  on the paper line it was drawn along through any pan and zoom.
-- **Rejected:** instruments as book items (they would print and merge as
-  marks); sizing instruments in paper (a rule shrinks to nothing zoomed out);
-  capture during a stroke (a line jumps between edges); summoning aids from
-  the screen border, or cycling aids by tapping a grip (both claimed in a 2011
-  patent on multi-touch drawing aids).
-- An instrument is picked from the Tools key like a tool, but it is laid on
-  the desk (picked again, put away) and the tool in hand stays. Straight
-  lines are the same kind of entry: on, every guided stroke runs on the
-  quick rule without Shift; R toggles them. A fresh instrument is laid
-  where it covers least of those out and of the view's edge, among nine
-  spots in the middle half of the view, centre first; one put away comes
-  back where it lay when that is in view.
+- The compass is a tool that draws with the current medium (needle, open, set, swing; a tap lifts), shown as a bow
+  compass up to 140 mm radius on the glass and a beam compass beyond. Shift (or straight mode) draws in 15° steps
+  with the level and plumb hold and shows a rule along the line.
+- Every instrument is data: body rings, edges, scales, a grip. One capture routine, one view builder and one
+  painter path serve them all; the painter gets each coat with a look (acrylic, metal, engraving, mark) and no
+  rules. Angles are unit vectors from closed-form and literal tables; readings use an own arctangent of + − × ÷ and
+  √, so every target reads the same.
+- **Why:** the owner's direction that the instruments come back as real drafting instruments that hand over what
+  was used last; a stroke must stay on the paper line it was drawn along through any pan and zoom.
+- **Rejected:** instruments as book items (they would print and merge as marks); sizing instruments in paper (a
+  rule shrinks to nothing zoomed out); capture during a stroke (a line jumps between edges); summoning aids from
+  the screen border, or cycling aids by tapping a grip (both claimed in a 2011 patent on multi-touch drawing aids).
+- An instrument is picked from the Tools key like a tool, but it is laid on the desk (picked again, put away) and
+  the tool in hand stays. Straight lines are the same kind of entry: on, every guided stroke runs on the quick rule
+  without Shift; R toggles them. A fresh instrument is laid where it covers least of those out and of the view's
+  edge, among nine spots in the middle half of the view, centre first; one put away comes back where it lay when
+  that is in view.
 - **Would reverse:** trials showing that a desk per sheet is needed.
