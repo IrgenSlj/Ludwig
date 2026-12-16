@@ -489,4 +489,5 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V44 | The one in front runs, the one behind idles: the pad is Ludwig's sketch supermode, Ludwig its own; they share the 2D section | Built 2026-12-16 (N6b): the one behind runs no frames, timers or resize work |
 | V45 | Later: pick Ludwig's sheets and views to trace in the pad, and more such links | Deferred: after N11 |
 | V46 | The standalone pad is exported from this codebase, never forked; make the direction clear in every doc | Done 2026-12-16 (c1dc180): AGENTS, PLAN, MASTERPLAN, SKETCHBOOK, decisions |
+| V47 | The mode switch (Design / 2D) hides with the other keys, and comes back when the cursor nears it or the main key is pressed | Built 2026-12-16; to review on the site |
 

@@ -1,7 +1,8 @@
 // The keys at rest (B20): out of sight while nothing comes near them, back as the pointer nears their place. Each
-// group (the tools, what they draw with, the foot) rests after the pointer was last within `near` key widths of it,
-// the tools `group_s` and the plain keys under them `plain_s`, and wakes as it comes that near again; a touch does
-// not, since the hand rests near the keys. The file key rests on its own, `idle_s` after the last input of any kind
+// group (the mode switch, the tools, what they draw with, the foot) rests after the pointer was last within `near`
+// key widths of it, the switch and the tools `group_s` and the plain keys under them `plain_s`, and wakes as it comes
+// that near again; a touch does not, since the hand rests near the keys. A press on the file key wakes the switch
+// beside it (V47). The file key rests on its own, `idle_s` after the last input of any kind
 // and only once the others rest, and is the first back on any input. Where a press lands among the resting keys goes
 // to the pad with it, and the pad says whether the press woke them (and draws nothing); focus wakes the group it
 // lands on. Nothing rests while a column or a panel is open, while the values float at the pointer, in full screen
@@ -10,11 +11,12 @@
 
 const GROUPS = {
   file: () => document.querySelectorAll('#rail > .key.mark'),
+  modes: () => document.querySelectorAll('#modes'), // the whole switch, its track too
   tools: () => document.querySelectorAll('#tools > *'),
   values: () => document.querySelectorAll('#values > *'),
-  foot: () => document.querySelectorAll('#foot > *, #close'),
+  foot: () => document.querySelectorAll('#foot > *, #close, #launch'),
 };
-const OTHERS = ['tools', 'values', 'foot'];
+const OTHERS = ['modes', 'tools', 'values', 'foot'];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class Rest {
@@ -89,6 +91,7 @@ export class Rest {
     );
     this.landed = { id: e.pointerId, on, near: asleep.filter((g) => this.near(g, at)) };
     this.moved(e);
+    if (e.target instanceof Element && e.target.closest('#rail > .key.mark')) this.stay('modes');
   }
 
   /** Where pointer event `e`'s press landed among the resting keys: 0 clear, 1 near, 2 on a key. */
@@ -121,7 +124,7 @@ export class Rest {
     if (!this.on) return;
     this.wake(g);
     const r = this.display.rest;
-    const s = g === 'file' ? r.idle_s : g === 'tools' ? r.group_s : r.plain_s;
+    const s = g === 'file' ? r.idle_s : g === 'tools' || g === 'modes' ? r.group_s : r.plain_s;
     this.due[g] = s > 0 ? performance.now() + s * 1000 : Infinity;
     if (!this.timer || this.due[g] < this.next) this.arm(); // else the timer set fires sooner and settles then
   }

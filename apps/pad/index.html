@@ -40,7 +40,7 @@ button{font:inherit;color:inherit}
 #foot{position:fixed;left:12px;bottom:12px;width:var(--m);display:flex;flex-direction:column;align-items:center;gap:var(--gap);z-index:2;pointer-events:none}
 #foot>*{pointer-events:auto}
 /* Keys at rest (rest.js): a group fades slowly out of sight and out of reach, and comes back quickly. */
-body.rest-file :is(#rail>.key.mark,#modes>*),body.rest-tools #tools>*,body.rest-values #values>*,body.rest-foot :is(#foot>*,#close,#launch){opacity:0;pointer-events:none;
+body.rest-file #rail>.key.mark,body.rest-modes #modes,body.rest-tools #tools>*,body.rest-values #values>*,body.rest-foot :is(#foot>*,#close,#launch){opacity:0;pointer-events:none;
   transition:transform .07s ease-out,box-shadow .07s ease-out,opacity .7s ease-in}
 .key{--f1:#FCFBF7;--f2:#E3E0D6;position:relative;flex:none;display:grid;place-items:center;width:var(--k);height:var(--k);padding:0;border:0;border-radius:var(--key-corner);cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;color:var(--ink);
   background:transparent;transition:transform .07s ease-out,box-shadow .07s ease-out,opacity .18s ease-out}
@@ -102,7 +102,8 @@ body.rest-file :is(#rail>.key.mark,#modes>*),body.rest-tools #tools>*,body.rest-
    chosen one. It shows only with two modes or more. */
 #modes{--h:calc(var(--k)*.72);--p:2.4px;position:fixed;top:calc(12px + (var(--m) - var(--h))/2);left:calc(24px + var(--m));
   display:grid;grid-auto-flow:column;grid-auto-columns:1fr;height:var(--h);padding:var(--p);box-sizing:border-box;
-  border:1.25px solid #2A2C31;border-radius:calc(var(--h)/2);background:linear-gradient(150deg,#FCFBF7,#E3E0D6);z-index:2}
+  border:1.25px solid #2A2C31;border-radius:calc(var(--h)/2);background:linear-gradient(150deg,#FCFBF7,#E3E0D6);z-index:2;
+  transition:opacity .18s ease-out}
 #modes[hidden]{display:none}
 #modes .thumb{position:absolute;top:var(--p);bottom:var(--p);left:var(--p);width:calc((100% - 2*var(--p))/var(--n));
   border-radius:calc(var(--h)/2);background:var(--ink);transform:translateX(calc(var(--i)*100%));transition:transform .18s ease-out}
