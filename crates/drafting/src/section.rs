@@ -15,7 +15,7 @@ use ludwig_plane::region::Region;
 use ludwig_sketchbook::edit::Edit;
 use ludwig_sketchbook::hatch::{self, PX_PER_MM};
 use ludwig_sketchbook::json::{Fields, Value};
-use ludwig_sketchbook::model::{Body, Fill, Hatch, Section, Span};
+use ludwig_sketchbook::model::{Body, Fill, Hatch, Pen, Section, Span};
 use ludwig_sketchbook::paint::{self, Geom, Part};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
 
@@ -82,11 +82,15 @@ pub(crate) fn hatch_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String>
 }
 
 pub(crate) fn hatch_tool() -> Box<dyn Tool> {
-    Box::new(SectionHatch)
+    Box::new(SectionHatch::default())
 }
 
 /// A pick inside a region hatches it; the hover shows the hatch it would lay.
-struct SectionHatch;
+#[derive(Default)]
+struct SectionHatch {
+    /// The hatch the hover showed last, its pen and its marks: a hover that stays in one face paints them once.
+    shown: Option<(Hatch, Pen, Vec<Part>)>,
+}
 
 impl Tool for SectionHatch {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
@@ -108,9 +112,13 @@ impl Tool for SectionHatch {
             };
         }
         let pen = cx.style.pen;
+        if let Some((_, _, parts)) = self.shown.as_ref().filter(|(g, p, _)| *g == f && *p == pen) {
+            return Outcome::draft(Draft { parts: parts.clone(), ..Draft::default() });
+        }
         let mut parts = paint::hatch(&f, pen, &|p| p, 1.0);
         let colour = paint::colour(pen);
         parts.extend(hatch::drawn(&f, f.scale).into_iter().map(|r| Part { geom: Geom::Frame(r), colour }));
+        self.shown = Some((f, pen, parts.clone()));
         Outcome::draft(Draft { parts, ..Draft::default() })
     }
 

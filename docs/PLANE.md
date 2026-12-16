@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** M11.5, qualification. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** M12, dimensions. The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -442,9 +442,15 @@ their ends; the hatch clip in `ludwig-material` takes arc edges. Steps set at th
   ceiling of its own; the drafting module back under 246 KiB with no graph code; hover within the input gate. Done:
   the page's proposal for the arched frame equals the native bridge's (`fixtures/plane/boundary.json`) by call and
   by hand; `analysis.wasm` under 52 KiB; a boundary hover's p99 0.05 ms. Decision: "The page's region search is a third module, asked through the page".
-- [ ] **11.5 Qualification.** Native and WASI; the Wasm cost of each module measured against its ceiling (the
-  drafting module, 1.0 KiB under 246 KiB at 11.4a, 11 B over it on CI with Area, 4.0 KiB under after one sort;
-  `analysis.wasm`, 2.9 KiB under 52 KiB, then 8.7 KiB under).
+- [x] **11.5 Qualification.** Native and WASI (`drafting/tests/faces.rs`): boundary, area and the section hatch give
+  the same bits for any pick in a face and either drawing order; 8.5 km out they measure within 1e-9 and hatch
+  inside the moved frame; an island in an opening is its own face; a point on an edge gets the band from every
+  command; a 2 mm face hatches fine; nine metres of concrete is refused, masonry is laid. Found: a hover in a face
+  repainted its hatch on every move (0.8–1.0 ms p99 in the page) and a large face laid millions of marks (80 ms).
+  Fixed: the hand keeps a face's marks while the pointer stays in it, the scene sends a draft only when it changes,
+  and a hatch lays at most 100,000 marks (DECISIONS "A section hatch is a hatch with a section fill and arc
+  edges"); the hover is 0.3–0.4 ms p99 in the page, under the 1 ms gate. Sizes are guards since V28. Done
+  2026-12-16.
 
 ### M12 Dimension
 

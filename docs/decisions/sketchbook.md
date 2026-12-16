@@ -19,6 +19,12 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
 - File: `"section": {"material", "families": [{"angle", "pitch", "origin"?, "shift"?, "dashes"?}], "unit"}` in
   place of `"pattern"`, and `"spans"`: one list per ring, outer first, `null` for a straight edge and
   `{"center", "ccw"}` for an arc. A book without them reads as before.
+- 2026-12-16 (11.5): a hatch of any fill lays at most 100,000 marks (`sketchbook::hatch::MAX_MARKS`), counted
+  from its area, each family's spacing and dash period before any is laid. Past it the hatch is refused as too
+  fine for its size, and one read from a file paints its outline alone. The caps on lines per family and on dash
+  periods per line allowed millions of marks together: nine metres of concrete on a page laid 3.2 million, an
+  80 ms hover. The hand's hover keeps the marks of the face under the pointer until it leaves the face, and the
+  scene sends a draft only when it changes: the hover went from 0.8–1.0 ms to 0.3–0.4 ms p99 in the page.
 - **Rejected:** a separate item kind (every pick, move, style and match would learn a second hatch); a section
   stored by name only (a catalogue change would redraw old drawings, and the pad would link the catalogue); arcs
   as chords in the file (D8).

@@ -23,6 +23,9 @@ use ludwig_math::tol::Tol;
 pub const PX_PER_MM: f64 = 96.0 / 25.4;
 /// A fill whose hatch would need more lines than this per family is refused.
 pub const MAX_LINES: f64 = 20_000.0;
+/// A fill whose hatch would lay more marks than this in all is refused, and painted as its outline alone: the
+/// pattern no longer reads at that size, and its marks would cost every frame that shows them.
+pub const MAX_MARKS: f64 = 100_000.0;
 
 /// The basic catalogue.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -143,7 +146,8 @@ pub fn area(hatch: &Hatch) -> f64 {
 }
 
 /// Why a hatch cannot be kept at `size`, or `None`. A section's families come from a file or a call, so each is
-/// checked, and none may need more dash periods along its lines than [`MAX_LINES`].
+/// checked, and none may need more dash periods along its lines than [`MAX_LINES`]; no hatch may lay more than
+/// [`MAX_MARKS`].
 pub fn fault(hatch: &Hatch, size: Size) -> Option<&'static str> {
     let bent = !hatch.spans.is_empty();
     if bent && hatch.spans.len() != 1 + hatch.holes.len() {
@@ -164,15 +168,14 @@ pub fn fault(hatch: &Hatch, size: Size) -> Option<&'static str> {
     }
     let families = families(hatch);
     if let Fill::Section(s) = &hatch.fill {
-        // The periods along a family's lines, counted as the lines of a family across them.
-        let along = |f: &Family| Family { angle_deg: f.angle_deg + 90.0, pitch: f.period(), ..f.clone() };
         let long =
-            |f: &Family| !f.dashes.is_empty() && line_count(hatch, size, &along(f)).is_none_or(|c| c > MAX_LINES);
+            |f: &Family| !f.dashes.is_empty() && line_count(hatch, size, &periods(f)).is_none_or(|c| c > MAX_LINES);
         if !(s.unit.is_finite() && s.unit > 0.0) || families.iter().any(|f| f.check().is_err() || long(f)) {
             return Some("a section needs a positive unit and finite families with a length");
         }
     }
-    if families.iter().any(|f| line_count(hatch, size, f).is_none_or(|c| c > MAX_LINES)) {
+    let fine = |f: &Family| line_count(hatch, size, f).is_none_or(|c| c > MAX_LINES);
+    if families.iter().any(fine) || mark_count(hatch, size, &families).is_none_or(|n| n > MAX_MARKS) {
         return Some("the hatch is too fine for its size");
     }
     None
@@ -186,6 +189,26 @@ pub fn line_count(hatch: &Hatch, size: Size, family: &Family) -> Option<f64> {
         None => span(hatch.boundary.iter().map(|p| along(*p, d.perp())))?,
     };
     Some((hi - lo) / (family.pitch * unit(hatch, size)).abs())
+}
+
+/// The dash periods along a family's lines, as the lines of a family across them.
+fn periods(f: &Family) -> Family {
+    Family { angle_deg: f.angle_deg + 90.0, pitch: f.period(), ..f.clone() }
+}
+
+/// About how many marks `families` lay in the fill: a solid family one per line; a dashed one the marks of a period
+/// for each period the fill's area holds, and one more period's for each line's ends. `None` for an empty boundary.
+fn mark_count(hatch: &Hatch, size: Size, families: &[Family]) -> Option<f64> {
+    let u = unit(hatch, size);
+    families.iter().try_fold(0.0, |n, f| {
+        let lines = line_count(hatch, size, f)?;
+        if f.dashes.is_empty() {
+            return Some(n + lines);
+        }
+        let per_period = f.dashes.iter().filter(|d| **d >= 0.0).count() as f64;
+        let cells = area(hatch).abs() / (f.pitch * f.period() * u * u).abs();
+        Some(n + (cells + lines) * per_period)
+    })
 }
 
 /// How far `p` lies along `d` from the sheet origin.
@@ -202,11 +225,15 @@ fn span(values: impl Iterator<Item = f64>) -> Option<(f64, f64)> {
 
 /// The hatch marks inside the fill, family by family, line by line, along each line, each dash ending on the
 /// boundary's lines and arcs. Empty for a solid fill; a family too fine for its size is left out (see
-/// [`MAX_LINES`]). Lines are anchored to the sheet origin, so neighbouring hatches of one pattern line up.
+/// [`MAX_LINES`]), and all of them past [`MAX_MARKS`]. Lines are anchored to the sheet origin, so neighbouring
+/// hatches of one pattern line up.
 pub fn marks(hatch: &Hatch, size: Size) -> Vec<Mark> {
     let place = Placement { mm_per_unit: unit(hatch, size), origin: Point2::ORIGIN };
     let mut families = families(hatch);
     families.retain(|f| line_count(hatch, size, f).is_some_and(|c| c <= MAX_LINES));
+    if mark_count(hatch, size, &families).is_none_or(|n| n > MAX_MARKS) {
+        return Vec::new();
+    }
     let (name, description) = (String::new(), String::new());
     let pattern = lines::Pattern { name, description, units: Units::Mm, space: Space::Drafting, families };
     let marks = clip::hatch_rings(&pattern, &loops(hatch), &place).unwrap_or_default();

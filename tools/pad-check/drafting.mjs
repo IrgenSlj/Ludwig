@@ -382,6 +382,8 @@ const fP99 = Math.min(
   }),
 );
 check(fP99 <= BUDGET.inputP99Ms, `boundary hover p99 ${fP99.toFixed(3)} ms`);
+// The scene sends a draft only when it changes: off the frame first, then back in.
+fAt(1, 2, 2);
 fDraft = null;
 fAt(1, hx, hy);
 check(fDraft?.length > 0, 'a hover inside the frame shows its region');
@@ -389,6 +391,24 @@ fAt(0, hx, hy);
 fAt(2, hx, hy);
 const kept = JSON.parse(framePad.book()).sheets[0].items.slice(-2).map((i) => i.body);
 check(bits(kept) === bits(region.made.map((m) => m.body)), 'boundary by hand in the page equals the call to the bit');
+// The section hatch's hover lays the whole face's hatch on each move: at the fit, in the band and in the opening, then
+// with the opening forty times the screen (docs/PLANE.md 11.5).
+framePad.command({ do: 'pick', tool: 'hatch' });
+const hoverP99 = (x, y) =>
+  Math.min(
+    ...[0, 1, 2].map((r) => {
+      fLat.length = 0;
+      for (let i = 0; i < 300; i++) fAt(1, x + ((i * 3.7 + r) % 20), y - ((i * 2.3) % 20));
+      return [...fLat].sort((a, b) => a - b)[Math.floor(0.99 * (fLat.length - 1))];
+    }),
+  );
+const hBand = hoverP99(hx, hy);
+const [ox, oy] = [va * 600 + vc * 800 + ve, vb * 600 + vd * 800 + vf];
+const hOpening = hoverP99(ox, oy);
+framePad.command({ do: 'zoom', k: 40 });
+const hNear = hoverP99(600, 400);
+const hP99 = Math.max(hBand, hOpening, hNear);
+check(hP99 <= BUDGET.inputP99Ms, `section hatch hover p99 ${hP99.toFixed(3)} ms`);
 
 
-export { dBytes, aBytes, dP99, denseP95, fP99 };
+export { dBytes, aBytes, dP99, denseP95, fP99, hP99 };

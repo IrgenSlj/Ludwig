@@ -144,6 +144,11 @@ fn lines_and_fills_are_checked_and_hit() {
         commit(&mut b, &mut h, vec![add("x", Size::FINE, Body::Hatch(room(Pattern::Lines0, 0.001)))], st(5)).is_err()
     );
     commit(&mut b, &mut h, vec![add("f", Size::MEDIUM, Body::Hatch(room(Pattern::Lines45, 1.0)))], st(6)).unwrap();
+    // Dots half a millimetre apart: few lines, but more marks than MAX_MARKS, so refused, and painted as the outline.
+    let (dots, coarse) = (room(Pattern::Dots, 0.5), room(Pattern::Dots, 1.0));
+    assert!(commit(&mut b, &mut h, vec![add("x", Size::MEDIUM, Body::Hatch(dots.clone()))], st(7)).is_err());
+    assert!(marks(&dots, Size::MEDIUM).is_empty());
+    assert!(marks(&coarse, Size::MEDIUM).len() > 20_000);
 
     let s = b.sheet(&sheet()).unwrap();
     let shape = |id: &str| Shape::of(s.item(&ItemId(id.into())).unwrap());

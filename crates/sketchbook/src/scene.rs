@@ -3,7 +3,7 @@
 //! Every live item has a numeric [`Handle`] while it is shown; every sheet has one too. After the book changes, the
 //! pad calls [`Scene::sync`], which compares the book with what was last sent and queues only the difference: new
 //! or changed items (upserts), removed ones, a sheet's paint order, the sheet stack. The draft is replaced as a
-//! whole. A client takes the queued [`Delta`] once a frame. Geometry is in sheet units; the painter applies the view
+//! whole, and only when it changes: a hover that shows the same thing again sends nothing. A client takes the queued [`Delta`] once a frame. Geometry is in sheet units; the painter applies the view
 //! transform, so panning and zooming never touch the scene. Each layer carries its sheet's paper ([`Ground`]) and
 //! how opaque the whole sheet shows; on dark paper, items and the draft are sent with their dark inks shown light
 //! ([`ground::on_dark`]). While the paper is dragged ([`Framing`]), its layer shows the paper where the drag puts it,
@@ -12,6 +12,8 @@
 //! The drafting instruments are sent the same way, in three parts that change at different rates: an instrument's
 //! body in its own mm, only when its [`Reading`] changes; the desk, each instrument's pose, as it moves; and what
 //! is pointed out over it, when that changes. Never stored.
+
+use std::borrow::Cow;
 
 use crate::cache::Cache;
 use crate::ground::{self, Ground};
@@ -148,6 +150,8 @@ pub struct Scene {
     desk: Vec<Posed>,
     over: Vec<instrument::Shown>,
     framing: Option<Framing>,
+    /// The draft queued last: a hover that shows the same thing again sends nothing.
+    drafted: Option<DraftView>,
 }
 
 impl Scene {
@@ -322,12 +326,17 @@ impl Scene {
         }
     }
 
-    /// Queue a new draft over `sheet`.
+    /// Queue a new draft over `sheet`, unless it is the draft queued last.
     pub fn draft(&mut self, sheet: &SheetId, draft: &Draft) {
-        let hidden = draft.hidden.iter().filter_map(|id| self.item(sheet, id)).collect();
+        let hidden: Vec<Handle> = draft.hidden.iter().filter_map(|id| self.item(sheet, id)).collect();
         let (sheet, dark) = self.sheets.get(&sheet.0).map_or((0, false), |s| (s.handle, s.dark));
-        let parts = if dark { ground::on_dark(&draft.parts) } else { draft.parts.clone() };
-        self.pending.draft = Some(DraftView { sheet, parts, hidden });
+        let parts = if dark { Cow::Owned(ground::on_dark(&draft.parts)) } else { Cow::Borrowed(&draft.parts[..]) };
+        if self.drafted.as_ref().is_some_and(|d| d.sheet == sheet && d.hidden == hidden && d.parts[..] == *parts) {
+            return;
+        }
+        let view = DraftView { sheet, parts: parts.into_owned(), hidden };
+        self.drafted = Some(view.clone());
+        self.pending.draft = Some(view);
     }
 
     /// Queue an instrument's body, made by `body`, unless it was sent for this reading already.
