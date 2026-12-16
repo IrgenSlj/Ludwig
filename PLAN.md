@@ -10,7 +10,8 @@ agent host are drafted and answered (N3): HTTPS through the system's client; the
 pick (11.1) and exact area, perimeter and centroid (11.2) and the hatch clip on arcs (11.3) are built; of 11.4,
 the commands, Boundary runs natively and in the page, where the region search is a third module, `analysis.wasm`
 (11.4a); Area reads a face, and the agent's `measure` reads it exactly. Next the docs cleanup (V22), then the
-owner's pad answers (R8), then section hatch. The test site shows Boundary and Area on `pad/?tools=drafting`.
+owner's pad answers (R8), then section hatch. The test site shows Boundary on `pad/?tools=drafting`; Area was
+11 B over the drafting ceiling on CI's zlib and joins it with one shared sort, 4.0 KiB under.
 Preview 0 runs the 3D comparison host.
 
 ## Now and next

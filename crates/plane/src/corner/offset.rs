@@ -4,6 +4,7 @@ use super::{Edge, Fault};
 use crate::curve::Curve;
 use ludwig_math::curve::{Circle2, Line2};
 use ludwig_math::intersect::{Hits2, LineLine2, circle_circle_2d, line_circle_2d, line_line_2d};
+use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Dir2, Point2, Vec2};
 
@@ -164,7 +165,7 @@ impl Offsets {
             _ => {}
         }
         limits.retain(|r| r.is_finite() && *r > 0.0);
-        limits.sort_unstable_by(f64::total_cmp);
+        sort_by(&mut limits, f64::total_cmp);
         limits
     }
 }

@@ -1,4 +1,5 @@
 //! The tools replayed through the pad: polyline, fill, pens with dashes and colours, Enter and Escape.
+#![allow(clippy::disallowed_methods)] // tests never reach the page modules: the standard sorts are fine here
 
 mod rig;
 

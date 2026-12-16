@@ -1,6 +1,7 @@
 //! The budget that keeps a spatial index away (`docs/PLANE.md`, guard rail 2): one snap over 10,000 curves within
 //! 1 ms at the 99th percentile. Timing needs a release build, so the test is run by hand:
 //! `cargo test --release -p ludwig-plane --test snap_time -- --ignored --nocapture` (on wasm too).
+#![allow(clippy::disallowed_methods)] // tests never reach the page modules: the standard sorts are fine here
 
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};

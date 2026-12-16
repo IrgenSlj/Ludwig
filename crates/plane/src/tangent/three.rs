@@ -4,6 +4,7 @@
 use super::{Support, TangentError};
 use crate::curve::{Circle, Refusal};
 use ludwig_math::num::{Roots, quadratic};
+use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{EXTENT, Tol};
 use ludwig_math::vec::{Dir2, Point2, Vec2, Vec3};
 
@@ -79,7 +80,7 @@ pub fn tangent_three(supports: [Support; 3], tol: Tol) -> Result<Vec<ThreeTangen
             }
         }
     }
-    out.sort_by(|a, b| {
+    sort_by(&mut out, |a, b| {
         let (p, q) = (a.circle.center(), b.circle.center());
         p.x.total_cmp(&q.x)
             .then_with(|| p.y.total_cmp(&q.y))
@@ -228,7 +229,7 @@ fn radial_family(system: &System, signed: f64, tol: Tol) -> bool {
     // The margin is piecewise linear, with kinks at these two zeroes.
     let within = |r: f64| r.max(low).min(EXTENT);
     let mut knots = [low, EXTENT, within(-signed), if nz == 0.0 { low } else { within(offset / nz) }];
-    knots.sort_by(f64::total_cmp);
+    sort_by(&mut knots, f64::total_cmp);
     knots.iter().any(|&t| margin(t) > 0.0)
         || knots.windows(2).any(|p| p[0] < p[1] && margin(f64::midpoint(p[0], p[1])) == 0.0)
 }

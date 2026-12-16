@@ -1,5 +1,6 @@
 //! Where a loop of lines and arcs crosses a line (M11.3): on the circle in closed form, even in count, the same bits
 //! either way round, alternating with the winding, and the extent reaching an arc's turn.
+#![allow(clippy::disallowed_methods)] // tests never reach the page modules: the standard sorts are fine here
 
 use ludwig_math::area::{Span, loop_crossings, loop_extent, loop_winding};
 use ludwig_math::vec::{Dir2, Point2 as P2, Vec2};

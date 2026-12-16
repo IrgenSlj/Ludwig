@@ -15,8 +15,9 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   By hand, Area shows its reading as a draft, the loops and a label at the note size, and a pick keeps nothing.
 - **Why:** spec 15's `measure` is a read, not an edit, so it must not take the proposal slot or a revision. One
   row serves the hand and the agent, as every drawing row does, so the two read the same bits.
-- **Size:** the drafting module is 251,849 B gzip with Area, 55 B under its ceiling; the section hatch brings
-  the next size pass.
+- **Size:** with Area the drafting module was 251,849 B gzip here and 251,915 B on CI's newer zlib, 11 B over
+  its ceiling, so the test site kept Boundary alone. One sort for the 2D crates brought it to 247,774 B, 4.0 KiB
+  under.
 - **Would reverse:** a room tag that follows its walls, which would make a note as well as read. The owner kept
   Area reading only (2026-12-16, BACKLOG question 16).
 
@@ -290,6 +291,9 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   that can panic. The module is 430 KB raw / 158.7 KB gzip. On 20 000
   random entries the crate sort takes 3.8 ms against the standard's 2.6 ms,
   and 0.19 ms when already sorted, the usual case for a book read back.
+- **Amendment (2026-12-16):** the sort moved to `ludwig-math` for every 2D crate. The 2D kernel's own
+  sorts had cost the drafting module 4.0 KiB gzip; the root `clippy.toml` bans the standard sorts
+  outside tests, so a new one fails the lint gate.
 - **Rejected:** a post-link optimiser (a native tool in the build, and not
   needed); another derive-based JSON crate (still a dependency and still
   per-type generated code, for a format we pin byte for byte anyway).

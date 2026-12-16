@@ -1,0 +1,11 @@
+# One sort for the page modules: each standard sort compiles once per element type and comparison, and cost the
+# drafting module 4 KiB gzip. Sort with `ludwig_math::sorted::sort_by` (stable).
+disallowed-methods = [
+  { path = "slice::sort", reason = "use ludwig_math::sorted::sort_by" },
+  { path = "slice::sort_by", reason = "use ludwig_math::sorted::sort_by" },
+  { path = "slice::sort_by_key", reason = "use ludwig_math::sorted::sort_by" },
+  { path = "slice::sort_by_cached_key", reason = "use ludwig_math::sorted::sort_by" },
+  { path = "slice::sort_unstable", reason = "use ludwig_math::sorted::sort_by" },
+  { path = "slice::sort_unstable_by", reason = "use ludwig_math::sorted::sort_by" },
+  { path = "slice::sort_unstable_by_key", reason = "use ludwig_math::sorted::sort_by" },
+]

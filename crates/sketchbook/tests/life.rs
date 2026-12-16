@@ -2,6 +2,7 @@
 //! instrument whose turn it is away, then puts the tool down; Enter keeps what is in progress, then hands the turn
 //! back to the tool, or repeats the last instrument; a new tool keeps what is in progress; a double tap on an
 //! instrument takes it away; the pressed key tapped again puts its tool down. Put down, the pad rests in select.
+#![allow(clippy::disallowed_methods)] // tests never reach the page modules: the standard sorts are fine here
 
 mod rig;
 

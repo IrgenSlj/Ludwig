@@ -466,7 +466,8 @@ their ends; the hatch clip in `ludwig-material` takes arc edges. Steps set at th
   250,837 B gzip, `analysis.wasm` 50,271 B under 52 KiB; a boundary hover's p99 0.05 ms. Decision: "The page's
   region search is a third module, asked through the page".
 - [ ] **11.5 Qualification.** Native and WASI; the Wasm cost of each module measured against its ceiling (the
-  drafting module, 1.0 KiB under 246 KiB at 11.4a and 55 B under it with Area; `analysis.wasm`, 2.9 KiB under 52 KiB).
+  drafting module, 1.0 KiB under 246 KiB at 11.4a, 11 B over it on CI with Area, 4.0 KiB under after one sort;
+  `analysis.wasm`, 2.9 KiB under 52 KiB, then 8.7 KiB under).
 
 ### M12 Dimension
 

@@ -1,6 +1,7 @@
 //! The arrangement (`docs/PLANE.md` M8): each case of `fixtures/plane/arrangement.json` against its counts and its
 //! face areas from the closed forms and the oracle; the same graph to the bit for any order and direction of the
 //! input; circles, nested pieces, dangling edges and the refusals.
+#![allow(clippy::disallowed_methods)] // tests never reach the page modules: the standard sorts are fine here
 
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::Point2;

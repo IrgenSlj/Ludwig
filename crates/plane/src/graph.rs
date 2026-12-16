@@ -15,6 +15,7 @@ mod faces;
 use crate::curve::{Arc, Curve, Seg};
 use crate::hit::{Hit, hits};
 use ludwig_math::area::{Moments, Span, loop_moments, loop_winding};
+use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{MAX_TOL, Tol};
 use ludwig_math::vec::Point2;
 use std::cmp::Ordering;
@@ -113,7 +114,7 @@ impl Graph {
         }
         let mut ends: Vec<usize> = (0..self.vertices.len()).filter(|&v| degree[v] == 1).collect();
         let far = |v: usize| self.vertices[v].distance(p);
-        ends.sort_by(|&a, &b| far(a).total_cmp(&far(b)).then(a.cmp(&b)));
+        sort_by(&mut ends, |&a, &b| far(a).total_cmp(&far(b)).then(a.cmp(&b)));
         ends
     }
 }
@@ -191,7 +192,7 @@ pub fn arrange(curves: &[Curve], tol: Tol) -> Result<Graph, Refusal> {
         for s in &mut e.sources {
             *s = input[*s];
         }
-        e.sources.sort_unstable();
+        sort_by(&mut e.sources, Ord::cmp);
     }
     Ok(Graph { vertices, edges, faces, outside })
 }
@@ -200,7 +201,7 @@ pub fn arrange(curves: &[Curve], tol: Tol) -> Result<Graph, Refusal> {
 fn canonical(curves: &[Curve]) -> (Vec<usize>, Vec<Curve>) {
     let turned: Vec<Curve> = curves.iter().map(forward).collect();
     let mut input: Vec<usize> = (0..curves.len()).collect();
-    input.sort_by(|&a, &b| rank(&turned[a]).cmp(&rank(&turned[b])).then_with(|| order(&turned[a], &turned[b])));
+    sort_by(&mut input, |&a, &b| rank(&turned[a]).cmp(&rank(&turned[b])).then_with(|| order(&turned[a], &turned[b])));
     let canon = input.iter().map(|&k| turned[k]).collect();
     (input, canon)
 }
@@ -242,7 +243,7 @@ fn lexical(a: &[f64], b: &[f64]) -> Ordering {
 fn pairs(curves: &[Curve], tol: Tol) -> Vec<(usize, usize)> {
     let boxes: Vec<_> = curves.iter().map(Curve::bbox).collect();
     let mut along: Vec<usize> = (0..curves.len()).collect();
-    along.sort_by(|&a, &b| boxes[a].min.x.total_cmp(&boxes[b].min.x).then(a.cmp(&b)));
+    sort_by(&mut along, |&a, &b| boxes[a].min.x.total_cmp(&boxes[b].min.x).then(a.cmp(&b)));
     let gap = tol.mm();
     let mut out = Vec::new();
     for (k, &i) in along.iter().enumerate() {
@@ -255,7 +256,7 @@ fn pairs(curves: &[Curve], tol: Tol) -> Vec<(usize, usize)> {
             }
         }
     }
-    out.sort_unstable();
+    sort_by(&mut out, Ord::cmp);
     out
 }
 
@@ -271,7 +272,7 @@ fn runs(curve: &Curve, mut cut: Vec<(f64, usize)>, points: &mut Points) -> Resul
             cut.push((0.0, points.add(curve.at(0.0))?));
         }
     }
-    cut.sort_by(|a, b| a.0.total_cmp(&b.0));
+    sort_by(&mut cut, |a, b| a.0.total_cmp(&b.0));
     cut.dedup_by_key(|c| c.1);
     let first = cut[0];
     if cut.iter().all(|c| c.1 == first.1) {

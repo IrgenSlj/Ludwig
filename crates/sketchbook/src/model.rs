@@ -525,7 +525,9 @@ impl Sheet {
         self.items.iter().filter(|i| !i.meta.deleted)
     }
     pub(crate) fn sort(&mut self) {
-        crate::sorted::sort_by(&mut self.items, |a, b| (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id)));
+        ludwig_math::sorted::sort_by(&mut self.items, |a, b| {
+            (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
+        });
     }
 }
 
@@ -548,7 +550,7 @@ impl Book {
         self.sheets.iter_mut().find(|s| s.head.meta.id == id.0)
     }
     pub(crate) fn sort(&mut self) {
-        crate::sorted::sort_by(&mut self.sheets, |a, b| {
+        ludwig_math::sorted::sort_by(&mut self.sheets, |a, b| {
             (&a.head.meta.order, &a.head.meta.id).cmp(&(&b.head.meta.order, &b.head.meta.id))
         });
         for s in &mut self.sheets {

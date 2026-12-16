@@ -7,6 +7,7 @@
 
 use crate::pattern::{Pattern, Space, Units};
 use ludwig_math::area::{Span, even_odd, loop_crossings, loop_extent, polygon_area};
+use ludwig_math::sorted::sort_by;
 use ludwig_math::vec::{Dir2, Point2};
 
 /// A family needing more lines than this across the region is refused as too dense.
@@ -145,7 +146,7 @@ pub fn hatch_rings(pattern: &Pattern, rings: &[Ring], place: &Placement) -> Resu
             for &(v, s) in &loops {
                 loop_crossings(v, s, d, c, &mut cuts);
             }
-            cuts.sort_by(f64::total_cmp);
+            sort_by(&mut cuts, f64::total_cmp);
             let base = Point2::ORIGIN + n * c;
             let at = |s: f64| base + d * s;
             let phase = along(o, d) + i as f64 * shift;

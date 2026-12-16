@@ -16,6 +16,7 @@
 use crate::curve::Curve;
 use crate::guide::{Guide, cross, meets};
 use crate::hit::{Hit, hits};
+use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Dir2, Point2};
 
@@ -374,7 +375,7 @@ fn intersection<K: Copy>(ask: &Ask, near: &[(K, &Curve)]) -> Option<Snap<K>> {
     // Parallel lines close to the cursor need only a few pair checks.
     let spread = bounds.iter().fold([0.0, 0.0], |[x, y], (_, b)| [x + (b.max.x - b.min.x), y + (b.max.y - b.min.y)]);
     let axis = |p: Point2| if spread[0] <= spread[1] { p.x } else { p.y };
-    bounds.sort_unstable_by(|(_, a), (_, b)| axis(a.min).total_cmp(&axis(b.min)));
+    sort_by(&mut bounds, |(_, a), (_, b)| axis(a.min).total_cmp(&axis(b.min)));
     let mut best: Option<(f64, [usize; 2], Snap<K>)> = None;
     for (pos, &(i, a)) in bounds.iter().enumerate() {
         let last = axis(a.max) + ask.tol.mm();

@@ -1,6 +1,7 @@
-//! One stable sort for the crate.
+//! One stable sort for every 2D crate.
 //!
-//! The standard sorts compile once per element type: six element types cost the pad's module about 30 KB. This sorts
+//! The standard sorts compile once per element type and comparison: six element types cost the pad's module about
+//! 30 KB, and the 2D kernel's own sorts about 12 KB more of the drafting module. This sorts
 //! positions through one comparison object, so the module carries one merge sort; per type it adds only the small
 //! step that puts the elements where the positions say. Input already in order (a book after one edit) costs one
 //! pass of comparisons and no moves.
@@ -8,7 +9,7 @@
 use std::cmp::Ordering;
 
 /// Sorts `v` by `cmp`, keeping equal elements in their order.
-pub(crate) fn sort_by<T>(v: &mut [T], cmp: impl Fn(&T, &T) -> Ordering) {
+pub fn sort_by<T>(v: &mut [T], cmp: impl Fn(&T, &T) -> Ordering) {
     let Some(mut order) = positions(v.len(), &|a, b| cmp(&v[a], &v[b])) else { return };
     // Slot `i` takes the element at `order[i]`: each cycle of the permutation is walked once, by swaps.
     for i in 0..order.len() {
@@ -77,6 +78,7 @@ mod tests {
                 .collect();
             let (mut ours, mut std) = (v.clone(), v);
             sort_by(&mut ours, |a, b| a.0.cmp(&b.0));
+            #[allow(clippy::disallowed_methods)] // the standard sort is the reference here
             std.sort_by_key(|a| a.0);
             assert_eq!(ours, std, "n = {n}");
         }

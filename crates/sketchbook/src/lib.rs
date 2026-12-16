@@ -52,7 +52,6 @@ pub mod paper;
 pub mod pen;
 pub mod scale;
 pub mod scene;
-mod sorted;
 mod table;
 pub mod taps;
 pub mod tool;

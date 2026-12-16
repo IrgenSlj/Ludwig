@@ -28,6 +28,7 @@ pub mod intersect;
 pub mod interval;
 pub mod num;
 pub mod predicates;
+pub mod sorted;
 pub mod tol;
 pub mod transform;
 pub mod vec;

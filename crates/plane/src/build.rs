@@ -4,6 +4,7 @@ use crate::curve::{Arc, Circle, Curve, Refusal, Seg, in_space};
 use crate::path::{Path, Refused, Span};
 use ludwig_math::angle::{direction, rotate};
 use ludwig_math::predicates::orient2d_det;
+use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Dir2, Point2, Vec2};
 
@@ -88,7 +89,7 @@ fn circumcircle(mut points: [Point2; 3], tol: Tol) -> Result<(Point2, f64), Refu
         return Err(Refusal::OutOfSpace);
     }
     // Choose the same local origin for every ordering of the same three points.
-    points.sort_unstable_by(|a, b| a.x.total_cmp(&b.x).then_with(|| a.y.total_cmp(&b.y)));
+    sort_by(&mut points, |a, b| a.x.total_cmp(&b.x).then_with(|| a.y.total_cmp(&b.y)));
     let [a, b, c] = points;
     let u = b - a;
     let v = c - a;

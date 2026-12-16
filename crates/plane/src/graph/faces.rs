@@ -13,6 +13,7 @@
 use super::{Edge, Face, Refusal, origin};
 use crate::curve::Curve;
 use ludwig_math::area::{Span, loop_area, loop_winding};
+use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{MAX_TOL, Tol};
 use ludwig_math::vec::{Point2, Vec2};
 use std::cmp::Ordering;
@@ -232,7 +233,7 @@ fn turn_order(
         }
     }
     for g in &mut groups {
-        g.sort_by(|&a, &b| out[a].bend.total_cmp(&out[b].bend));
+        sort_by(g, |&a, &b| out[a].bend.total_cmp(&out[b].bend));
         for w in g.windows(2) {
             let (p, q) = (&out[w[0]], &out[w[1]]);
             // Bends this close part by less than the tolerance along the shorter edge: one carrier.
@@ -242,7 +243,7 @@ fn turn_order(
             }
         }
     }
-    groups.sort_by(|a, b| counter_clockwise(out[a[0]].dir, out[b[0]].dir));
+    sort_by(&mut groups, |a, b| counter_clockwise(out[a[0]].dir, out[b[0]].dir));
     Ok(groups.into_iter().flatten().map(|k| out[k].h).collect())
 }
 

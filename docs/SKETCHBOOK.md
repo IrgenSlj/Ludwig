@@ -172,9 +172,9 @@ pointer event ─ input.js ─▶ Pad::handle(Input)
   10 000-stroke book; input p99 under 1 ms; wasm at most 512 KB raw and
   170 KiB gzip (DECISIONS, "Ludwig Pad's module budget" and "Ludwig Pad reads
   and writes its JSON itself").
-- **Size:** one stable sort for the crate (`sorted::sort_by`, positions
-  sorted through one non-generic function, already-sorted input left in one
-  pass); no `{:?}` in messages and no slicing that can panic, so the module
+- **Size:** one stable sort for every 2D crate (`ludwig_math::sorted::sort_by`,
+  positions sorted through one non-generic function, already-sorted input left
+  in one pass; `clippy.toml` bans the standard sorts outside tests); no `{:?}` in messages and no slicing that can panic, so the module
   carries no debug formatting or bounds panics it does not need.
 - Source files stay under ~600 lines. The crate's workspace dependencies are
   `ludwig-math` and `ludwig-ops`, and it uses no platform maths, so results
