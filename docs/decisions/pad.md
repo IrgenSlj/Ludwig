@@ -29,7 +29,7 @@ The round glasses have black rims 5 mm thick round 46 mm lenses, an arched bridg
 pieces with steel rivets, the bridge and end pieces as thick as the rims (amended 2026-12-16, D19: were a thinner
 bridge and square hinge blocks, which did not match the round rims). The cocktail glass is seen from above, 110 mm across the rim: a clear rim round the drink, and an olive on a
 steel pick leaning out over the rim (the olive is its grip). Each rim's outer edge holds a stroke to its circle. A
-lens is data in the instrument's form (`Lens`: centre, radius, power, thick edge, tint) and a part of its own on
+lens is data in the instrument's form (`Lens`: centre, radius, power, thick edge, tint, liquid) and a part of its own on
 the wire (`Geom::Lens`, kind 7); the glasses' lenses enlarge 2 times inside a thick glass edge 4 mm wide (D19: were
 1.6 times, with no edge; the owner asked for a thicker, more distorting lens), the drink 1.1 times under a straw
 tint. Through the thick edge what lies beneath shows 0.7 times, so the picture breaks at the edge's inner line as it
@@ -39,14 +39,19 @@ view scaled by the power about the lens's centre, clipped to the lens, then lays
 lit from the screen's top left. A press on a lens takes the instrument, as on its body. A pencil or pen stroke stops
 where it meets a lens, and one begun on a lens (the pen while a finger holds the instrument) is void; a stroke held
 to the instrument's own rim still runs inside it (amended 2026-12-16, D10: the owner chose "lens blocks"; a stroke
-used to pass under a lens).
+used to pass under a lens). The drink is a liquid lens, sent in a look of its own (`Look::Liquid`, 6): its glint
+and a warm light thrown across its far side drift on a slow figure of eight, once round in 14 s, while its rim's
+shade tilts the other way. The page draws the view again 15 times a second only while a liquid lies on the desk, and
+never under reduced motion (amended 2026-12-16, D11: the owner chose a moving light; the light was still).
 
 - **Rejected:** copying the screen's pixels into the lens and scaling them (blurred at 1.6 times, and it would show
   the instruments above it too); a lens you draw through (the pen would land where the sheet is, not where the lens
-  shows it); a moving liquid (a frame loop for a picture); the architects' names in the UI (open).
+  shows it); a liquid that moves its picture (ripples redraw what lies beneath every frame); a light timed in Rust
+  (the light only shows, so the page keeps its clock); the architects' names in the UI (open).
 - **Would reverse it:** the redraw costing frames on a full sheet (the cull to the lens's box keeps it to what it
   shows; a thick edge draws it twice); the owner wanting to draw through the lens, or a
-  stroke stopped at a lens feeling like a lost stroke.
+  stroke stopped at a lens feeling like a lost stroke; the drink's 15 redraws a second costing frames or battery on a
+  full sheet (then draw only the lens's box).
 - **Size:** 155,000 B gzip, up 2.3 KB.
 
 ## Measure is a plain dimension in the pad (G4, 2026-12-12)

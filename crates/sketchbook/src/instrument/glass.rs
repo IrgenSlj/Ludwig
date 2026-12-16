@@ -59,7 +59,7 @@ pub fn glasses() -> Form {
         f.metal.push(Metal { rings: vec![capsule(e0, e1, BAND / 2.0)], colour: ACETATE });
         f.metal.push(Metal { rings: vec![ring(c, OUTER), ring(c, LENS)], colour: ACETATE });
         f.metal.push(Metal { rings: vec![ring(e1, 1.2)], colour: STEEL });
-        f.lenses.push(Lens { c, r: LENS, power: 2.0, edge: 4.0, tint: Rgba(0xee_f4_fa_14) });
+        f.lenses.push(Lens { c, r: LENS, power: 2.0, edge: 4.0, tint: Rgba(0xee_f4_fa_14), liquid: false });
         f.edges.push(Edge::Arc { c, r: OUTER, sector: None, inset: false });
     }
     f.edges.extend([-x, x].map(|x| Edge::Arc { c: v(x, 0.0), r: LENS, sector: None, inset: true }));
@@ -76,7 +76,7 @@ pub fn cocktail() -> Form {
     let d = Dir2::new(Vec2::new(-0.6, 0.8)).unwrap_or(Dir2::Y);
     let mut f = bare(Kind::Cocktail, Sizing::Paper, (olive, 10.0), Point2::ORIGIN);
     f.pieces.push(vec![ring(Point2::ORIGIN, RIM), ring(Point2::ORIGIN, DRINK)]);
-    f.lenses.push(Lens { c: Point2::ORIGIN, r: DRINK, power: 1.1, edge: 0.0, tint: Rgba(0xe6_df_b0_30) });
+    f.lenses.push(Lens { c: Point2::ORIGIN, r: DRINK, power: 1.1, edge: 0.0, tint: Rgba(0xe6_df_b0_30), liquid: true });
     // The pick through the olive, out over the rim to a ball; then the olive over it, long across the pick.
     let (a, b, n) = (olive - d * 14.0, olive + d * 75.0, d.perp() * 1.2);
     f.metal.push(Metal { rings: vec![vec![a - n, b - n, b + n, a + n]], colour: STEEL });
@@ -95,6 +95,18 @@ mod tests {
 
     fn scope() -> Scope {
         Scope { units_per_px: 1.0, px_per_mm: 1.0, real_per_unit: None, paper_per_unit: 1.0, dark: false }
+    }
+
+    #[test]
+    fn the_drink_is_a_liquid_whose_light_moves_and_the_glasses_lenses_are_still_glass() {
+        use crate::instrument::look::{self, Look};
+        let looks = |f: &Form| -> Vec<Look> {
+            look::body(f, &crate::instrument::Reading::of(f, &scope())).iter().map(|c| c.look).collect()
+        };
+        let (drink, glasses) = (Form::of(Kind::Cocktail), Form::of(Kind::Glasses));
+        assert!(drink.lenses.iter().all(|l| l.liquid) && glasses.lenses.iter().all(|l| !l.liquid));
+        assert!(looks(&drink).contains(&Look::Liquid) && !looks(&drink).contains(&Look::Lens));
+        assert!(looks(&glasses).contains(&Look::Lens) && !looks(&glasses).contains(&Look::Liquid));
     }
 
     #[test]

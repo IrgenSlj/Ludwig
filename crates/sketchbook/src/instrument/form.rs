@@ -59,7 +59,8 @@ pub struct Label {
 }
 
 /// A round lens: what lies beneath it is shown `power` times larger about its centre, under its `tint`. A thick
-/// glass edge, `edge` mm wide inside the rim (0 for none), shows it smaller there.
+/// glass edge, `edge` mm wide inside the rim (0 for none), shows it smaller there. A liquid's light moves slowly;
+/// glass is still.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Lens {
     pub c: Point2,
@@ -67,6 +68,7 @@ pub struct Lens {
     pub power: f64,
     pub edge: f64,
     pub tint: Rgba,
+    pub liquid: bool,
 }
 
 pub const STEEL: Rgba = Rgba(0x9aa3_abff);

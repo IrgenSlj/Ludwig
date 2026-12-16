@@ -15,6 +15,8 @@ const STORE = DRAFTING ? 'ludwig.sketch/1:drafting' : 'ludwig.sketch/1';
 /** What was used last (tool, pen, paper, scale, screen size), handed to the next visit. */
 const PREFS = DRAFTING ? 'ludwig.prefs/1:drafting' : 'ludwig.prefs/1';
 const PLOT_INSTRUMENTS = 'ludwig.plot-instruments/1';
+/** Ms between frames of a liquid's moving light. */
+const FLOW_MS = 66;
 
 function stored(name) {
   try {
@@ -50,6 +52,7 @@ async function main() {
   let scheduled = false;
   let ticking = false;
   let saveTimer = 0;
+  let flowTimer = 0; // the next frame of a liquid's moving light
   const autosave = new BookAutosave({
     read: () => localStorage.getItem(STORE),
     write: (book) => localStorage.setItem(STORE, book),
@@ -127,6 +130,17 @@ async function main() {
       requestAnimationFrame(tick);
     }
     painter.frame();
+    if (!flowTimer && painter.flowing()) flowTimer = setTimeout(flow, FLOW_MS);
+  }
+
+  // A liquid's light moves while it lies on the desk: the view is drawn again about 15 times a second.
+  function flow() {
+    flowTimer = 0;
+    painter.again();
+    if (!scheduled) {
+      scheduled = true;
+      requestAnimationFrame(flush);
+    }
   }
 
   window.addEventListener('beforeprint', () => {

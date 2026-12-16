@@ -4,7 +4,8 @@
 // else: acrylic is a clear tint with a lit edge and a soft shadow on the paper; metal is shaded across each bar or
 // lit across a round; engraving and marks are drawn as they come. A lens shows what lies beneath it enlarged, drawn
 // again by the painter (`through`) inside a clip to its circle, under a tint, a darker rim and a glint. Seen through
-// another lens, a lens shows its tint only.
+// another lens, a lens shows its tint only. A liquid's light drifts slowly while it lies on the desk; with reduced
+// motion it stays in its place.
 
 import { KIND, LOOK } from './scene.js';
 import { build, draw } from './parts.js';
@@ -33,7 +34,14 @@ const LENS = {
   deep: 'rgba(40,62,70,.16)',
   lip: 'rgba(255,255,255,.7)',
   shade: 'rgba(20,30,40,.3)',
+  // A liquid's light: its glint wanders this far (of the radius) about its place, once round in `period` ms, while a
+  // warm light thrown through it crosses the far side the other way.
+  drift: 0.2,
+  period: 14000,
+  far: 'rgba(255,200,96,.36)',
 };
+/** Under reduced motion a liquid's light stays where it starts. */
+const STILL = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 /** Metal across a bar or a round: stops and how far each goes toward black (under 1) or white (over 1). */
 const METAL = [
   [0, 0.66],
@@ -57,6 +65,12 @@ export class Instruments {
     this.desk = []; // poses, bottom first
     this.over = []; // figures in sheet units
     this.through = null; // (cx, cy, r, power, below): draws what lies beneath a lens, set by the painter
+    this.now = 0; // ms, where a liquid's light is
+  }
+
+  /** Whether a liquid lies on the desk with its light moving, so the painter draws it again (about 15 times a second). */
+  flowing() {
+    return !STILL?.matches && this.desk.some((p) => this.bodies.get(p.code)?.some((c) => c.look === LOOK.LIQUID));
   }
 
   clear() {
@@ -107,6 +121,7 @@ export class Instruments {
     const [a, b, c, d, e, f] = m;
     const px = 1 / Math.hypot(a, b);
     const deep = upto !== undefined;
+    if (!deep) this.now = STILL?.matches ? 0 : performance.now();
     for (let i = 0; i < (deep ? upto : this.desk.length); i++) {
       const p = this.desk[i];
       const coats = this.bodies.get(p.code);
@@ -126,8 +141,8 @@ export class Instruments {
     const g = this.g;
     const set = (away) => g.setTransform(dpr * t[0], dpr * t[1], dpr * t[2], dpr * t[3], dpr * t[4] + away, dpr * t[5]);
     for (const { look, parts } of coats) {
-      if (look === LOOK.LENS) {
-        for (const p of parts) this.lens(p, t, dpr, below);
+      if (look === LOOK.LENS || look === LOOK.LIQUID) {
+        for (const p of parts) this.lens(p, t, dpr, below, look === LOOK.LIQUID);
         continue;
       }
       const bodies = parts.filter((p) => p.kind === KIND.RINGS);
@@ -179,9 +194,9 @@ export class Instruments {
 
   /**
    * One lens under transform `t`: what lies beneath it enlarged (and smaller through a thick edge), then its tint,
-   * the edge's deeper tint and lit lip, its darker rim and its glint.
+   * the edge's deeper tint and lit lip, its darker rim and its glint; a liquid's glint drifts, with a fainter light.
    */
-  lens({ c: [x, y], r, power, edge, colour }, t, dpr, below) {
+  lens({ c: [x, y], r, power, edge, colour }, t, dpr, below, liquid) {
     const g = this.g;
     const s = Math.hypot(t[0], t[1]);
     const cx = t[0] * x + t[2] * y + t[4], cy = t[1] * x + t[3] * y + t[5], R = r * s;
@@ -228,14 +243,21 @@ export class Instruments {
         g.stroke();
       }
     }
-    const rim = g.createRadialGradient(cx, cy, LENS.rim * R, cx, cy, R);
+    // A liquid's surface tilts slowly on a figure of eight: its light runs one way, its shade the other.
+    const a = (2 * Math.PI * this.now) / LENS.period, d = liquid ? LENS.drift : 0;
+    const [dx, dy] = [d * Math.sin(a), d * 0.6 * Math.sin(2 * a)];
+    const rim = g.createRadialGradient(cx - dx * R, cy - dy * R, LENS.rim * R, cx, cy, R);
     rim.addColorStop(0, 'rgba(20,30,40,0)');
     rim.addColorStop(1, LENS.dark);
     shade(rim);
-    const glint = g.createRadialGradient(cx + gx * R, cy + gy * R, 0, cx + gx * R, cy + gy * R, gr * R);
-    glint.addColorStop(0, LENS.shine);
-    glint.addColorStop(1, 'rgba(255,255,255,0)');
-    shade(glint);
+    const light = (lx, ly, lr, colour) => {
+      const glow = g.createRadialGradient(cx + lx * R, cy + ly * R, 0, cx + lx * R, cy + ly * R, lr * R);
+      glow.addColorStop(0, colour);
+      glow.addColorStop(1, 'rgba(255,255,255,0)');
+      shade(glow);
+    };
+    if (liquid) light(-gx * 0.8 - dx, -gy * 0.8 - dy, gr * 0.9, LENS.far);
+    light(gx + dx, gy + dy, gr, LENS.shine);
     g.restore();
   }
 }

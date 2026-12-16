@@ -136,6 +136,16 @@ export class Painter {
     return box;
   }
 
+  /** Whether the next frame differs with time alone (a liquid's light moving on the desk). */
+  flowing() {
+    return this.instruments.flowing();
+  }
+
+  /** Marks the view to be drawn again. */
+  again() {
+    this.dirty = true;
+  }
+
   /** Draws if anything changed since the last frame. */
   frame() {
     if (!this.dirty) return;

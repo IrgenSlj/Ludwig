@@ -22,6 +22,8 @@ pub enum Look {
     Engrave = 3,
     Mark = 4,
     Lens = 5,
+    /// A lens of liquid: drawn as a lens, its light moving slowly.
+    Liquid = 6,
 }
 
 /// Parts drawn in one look.
@@ -108,8 +110,11 @@ pub fn body(form: &Form, reading: &Reading) -> Vec<Coat> {
     let rings = |rs: &Vec<Vec<Point2>>, colour| Part { geom: Geom::Rings(rs.clone()), colour };
     let lens = |l: &Lens| Part { geom: Geom::Lens { c: l.c, r: l.r, power: l.power, edge: l.edge }, colour: l.tint };
     let mut coats = Vec::new();
-    if !form.lenses.is_empty() {
-        coats.push(Coat { look: Look::Lens, parts: form.lenses.iter().map(lens).collect() });
+    for (look, liquid) in [(Look::Lens, false), (Look::Liquid, true)] {
+        let parts: Vec<Part> = form.lenses.iter().filter(|l| l.liquid == liquid).map(lens).collect();
+        if !parts.is_empty() {
+            coats.push(Coat { look, parts });
+        }
     }
     if !form.pieces.is_empty() {
         coats.push(Coat { look: Look::Acrylic, parts: form.pieces.iter().map(|r| rings(r, ACRYLIC)).collect() });
