@@ -150,12 +150,10 @@ impl<'a> Writer<'a> {
                     let relative = |p: Point2| Point2::ORIGIN + (place.apply(p) - o);
                     self.origin(relative(path.start()));
                     self.u32(u32::from(path.closed()));
-                    let pattern = crate::dash::sample(*dash);
-                    let period = pattern.iter().sum::<f64>() * width;
                     let length = path.curves().iter().map(|c| c.length()).sum::<f64>() * place.scale();
-                    let pattern = if length <= period * crate::dash::MAX_PIECES { pattern.as_slice() } else { &[] };
+                    let pattern = crate::dash::stroked(*dash, width, length);
                     self.len(pattern.len());
-                    for &step in pattern {
+                    for &step in &pattern {
                         self.f32(step);
                     }
                     self.len(path.curves().len());

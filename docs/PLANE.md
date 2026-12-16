@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** 14.1, the page. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** 14.2, SVG. The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -542,12 +542,13 @@ A sheet issued at true scale: SVG first, then PDF (points at 72/25.4 per millime
 writers are our own: vector paths only, no fonts, the same bytes on wasm, in a module the client loads on first
 export. Research: `lab/research/svg-page/` (SVG, V32) and `lab/research/pdf-io/` (PDF, V31). Steps:
 
-- [ ] **14.1 The page** (`sketchbook::page`): a sheet's drawing as a page in paper mm, y down from the top left of
+- [x] **14.1 The page** (`sketchbook::page`): a sheet's drawing as a page in paper mm, y down from the top left of
   the sheet's rect: strokes (an exact path, or segments, with colour, opacity and width) and fills (rings, even-odd)
   from the painter's parts, dimension numbers in the lettering. What a page cannot carry (a note in the hand's font,
   an image) is left out and counted, and a sheet with no rect or no scale is refused and named. Tests: on an A4 at
   1:50 a 1,000 mm model line is 20 mm on the page; an arc keeps its centre and radius, its turn reversed by the y
-  flip; 8.5 km out as at home.
+  flip; 8.5 km out as at home. Done 2026-12-17: built from the painter's parts, so the page shows what the sheet
+  shows; a dash's pattern in mm by the client's rule (`dash::stroked`); a picture left out too.
 - [ ] **14.2 SVG** (`page::svg`): `width="Wmm" height="Hmm" viewBox="0 0 W H"`, one unit one paper mm; each stroke a
   `<path>` with round caps and joins, arcs as `A` with their flags from the signed sweep, a full circle as
   `<circle>`, numbers as Rust's shortest round-trip decimals with -0 as 0. Tests: a golden of the A4 page, equal on

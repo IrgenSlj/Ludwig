@@ -47,6 +47,7 @@ pub mod model;
 pub mod order;
 pub mod outline;
 pub mod pad;
+pub mod page;
 pub mod paint;
 pub mod paper;
 pub mod pen;

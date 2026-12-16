@@ -1,0 +1,125 @@
+//! The issued page (M14): a sheet's drawing laid out as paper, for the writers that save it (SVG, then PDF).
+//!
+//! A page is in paper mm, x right and y down from the top left of the sheet's rect, the way a page is read and
+//! the way SVG counts. It is built from what the painter draws, so it shows what the sheet shows: a centreline
+//! keeps its segments, arcs and circles exactly (the y flip turns each arc the other way about its own centre),
+//! the pen's ink and a wash are filled rings, a hatch is its segments, a dimension's number is the lettering's
+//! strokes. What a page cannot carry yet, a note in the hand's font or a picture, is left out and its item named.
+//! Only paper is paged: a loose page or a drawing sheet, whose units are paper mm, with a size.
+
+use crate::cache::Derived;
+use crate::dash;
+use crate::model::{ItemId, Place, Rect, Sheet};
+use crate::paint::{Geom, Rgba};
+use crate::{Point2, Vec2};
+use ludwig_math::tol::Tol;
+use ludwig_plane::curve::Circle;
+use ludwig_plane::path::{Path, Span};
+
+/// A sheet as paper.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Page {
+    /// Width and height in mm.
+    pub size: Vec2,
+    /// Real mm per paper mm (N in 1:N), where the sheet is to scale.
+    pub scale: Option<f64>,
+    /// What is drawn, in paint order.
+    pub marks: Vec<Mark>,
+    /// Items with something left out, in paint order.
+    pub left_out: Vec<ItemId>,
+}
+
+/// One thing drawn on the page, in a colour with its opacity.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mark {
+    pub ink: Ink,
+    pub colour: Rgba,
+}
+
+/// Ink on paper, in paper mm. Strokes have round ends and joins.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Ink {
+    /// A centreline `width` wide, broken by `dash`: on and off lengths in mm in turn, an on of 0 a dot; empty for
+    /// a solid line. A circle keeps [`Path::circle`].
+    Stroke { path: Path, width: f64, dash: Vec<f64> },
+    /// Separate segments `width` wide.
+    Segments { segs: Vec<[Point2; 2]>, width: f64 },
+    /// Closed rings filled together, by the even-odd rule or else the non-zero one.
+    Fill { rings: Vec<Vec<Point2>>, even_odd: bool },
+    /// Round dots of radius `r`.
+    Dots { at: Vec<Point2>, r: f64 },
+}
+
+/// Why a sheet has no page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unpaged {
+    /// Its units are not paper mm: a view plane or a table.
+    NotPaper,
+    /// It covers the whole view, so it has no size.
+    NoSize,
+}
+
+impl Page {
+    pub fn of(sheet: &Sheet) -> Result<Page, Unpaged> {
+        let anchor = &sheet.head.anchor;
+        if anchor.paper_per_unit() != Some(1.0) {
+            return Err(Unpaged::NotPaper);
+        }
+        let rect = sheet.head.rect.ok_or(Unpaged::NoSize)?;
+        let mut page =
+            Page { size: rect.max - rect.min, scale: anchor.world_per_unit(), marks: Vec::new(), left_out: Vec::new() };
+        for item in sheet.live() {
+            let mut whole = true;
+            for part in Derived::of(item).parts {
+                match ink(&part.geom, &rect) {
+                    Some(ink) => page.marks.push(Mark { ink, colour: part.colour }),
+                    None => whole = false,
+                }
+            }
+            if !whole {
+                page.left_out.push(ItemId(item.meta.id.clone()));
+            }
+        }
+        Ok(page)
+    }
+}
+
+/// From the sheet to the page: from the rect's top left, y down.
+fn flip(rect: &Rect) -> impl Fn(Point2) -> Point2 + '_ {
+    |p| Point2::new(p.x - rect.min.x, rect.max.y - p.y)
+}
+
+fn ink(geom: &Geom, rect: &Rect) -> Option<Ink> {
+    let f = flip(rect);
+    let all = |ps: &[Point2]| ps.iter().map(|&p| f(p)).collect::<Vec<_>>();
+    Some(match geom {
+        Geom::Path { path, place, width, dash } => {
+            let length = path.curves().iter().map(|c| c.length()).sum::<f64>() * place.scale();
+            let dash = dash::stroked(*dash, *width, length).into_iter().map(|l| l * width).collect();
+            Ink::Stroke { path: paged(path, place, &f)?, width: *width, dash }
+        }
+        Geom::Lines { segs, width } => Ink::Segments { segs: segs.iter().map(|s| s.map(&f)).collect(), width: *width },
+        Geom::Ink(ring) => Ink::Fill { rings: vec![all(ring)], even_odd: false },
+        Geom::Rings(rings) => Ink::Fill { rings: rings.iter().map(|r| all(r)).collect(), even_odd: true },
+        Geom::Dots { at, r } => Ink::Dots { at: all(at), r: *r },
+        Geom::Text { .. } | Geom::Image { .. } | Geom::Frame(_) | Geom::Lens { .. } => return None,
+    })
+}
+
+/// A path placed and flipped: each arc keeps its centre and radius and turns the other way.
+fn paged(path: &Path, place: &Place, flip: &impl Fn(Point2) -> Point2) -> Option<Path> {
+    let f = |p| flip(place.apply(p));
+    let tol = Tol::RESOLUTION;
+    if let Some(c) = path.circle() {
+        let circle = Circle::new(f(c.center()), c.radius() * place.scale(), tol).ok()?;
+        return Path::from_circle(circle, tol).ok();
+    }
+    let spans: Vec<Span> = path
+        .spans()
+        .map(|s| match s {
+            Span::Line { to } => Span::Line { to: f(to) },
+            Span::Arc { center, to, ccw } => Span::Arc { center: f(center), to: f(to), ccw: !ccw },
+        })
+        .collect();
+    Path::new(f(path.start()), &spans, tol).ok()
+}

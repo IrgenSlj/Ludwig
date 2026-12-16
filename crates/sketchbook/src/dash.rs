@@ -43,6 +43,14 @@ pub fn sample(dash: Dash) -> Vec<f64> {
     steps(dash).iter().map(|s| if let Step::On(l) | Step::Off(l) = s { *l } else { 0.0 }).collect()
 }
 
+/// The pattern an analytic line `length` long and `width` wide is stroked with, in line widths as [`sample`]
+/// gives it; empty where it is solid or the pattern would be too fine to see.
+pub fn stroked(dash: Dash, width: f64, length: f64) -> Vec<f64> {
+    let pattern = sample(dash);
+    let period = pattern.iter().sum::<f64>() * width;
+    if length <= period * MAX_PIECES { pattern } else { Vec::new() }
+}
+
 /// The mean width of a centreline.
 pub fn width(nodes: &[Node]) -> f64 {
     if nodes.is_empty() {
