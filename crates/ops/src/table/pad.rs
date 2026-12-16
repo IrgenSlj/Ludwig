@@ -19,7 +19,8 @@ pub static INK: C = hand("ink", "Technical pen", F::Media);
 pub static BRUSH: C = hand("brush", "Brush", F::Media);
 pub static MARKER: C = hand("marker", "Marker", F::Media);
 pub static WATERCOLOUR: C = hand("watercolour", "Watercolour", F::Media).pad(Planned);
-pub static ERASER: C = C::new("eraser", "Eraser", F::Change, T::Change, L::Tool).pad(Built).needs(Needs::WRITE);
+pub static ERASER: C =
+    C::new("eraser", "Eraser", F::Change, T::Change, L::Tool).keys(&[Key::canvas("e")]).pad(Built).needs(Needs::WRITE);
 pub static COMPASS: C = hand("compass", "Compass", F::Instrument).pair(&["circle", "arc"]);
 
 pub static RULE: C = instrument("rule", "Scale rule");

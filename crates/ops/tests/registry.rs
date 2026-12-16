@@ -56,6 +56,18 @@ fn keys_are_unique_per_program() {
     }
 }
 
+/// The owner's bindings (BACKLOG A14, 2026-12-16): no row may take them over, and they stay where they are.
+#[test]
+fn the_owners_keys_are_kept() {
+    for (chord, id) in [("v", "select"), ("e", "eraser"), ("f", "full_screen"), ("x", "swap_colours")] {
+        let rows: Vec<&str> = table::all()
+            .filter(|c| hosted(c.hosts.pad) && c.keys.iter().any(|k| k.canvas && k.chord() == chord))
+            .map(|c| c.id)
+            .collect();
+        assert_eq!(rows, [id], "the pad's {chord}");
+    }
+}
+
 /// A pair joins two rows of one intent, one in each program, and both name it.
 #[test]
 fn pairs_resolve_across_programs() {

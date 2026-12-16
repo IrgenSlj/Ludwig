@@ -2,8 +2,12 @@
 
 use crate::spec::{CommandSpec as C, Family as F, Host::*, Key, Life as L, Needs, Tone as T};
 
-pub static SELECT: C =
-    C::new("select", "Select", F::View, T::Look, L::Tool).alias("SEL").pad(Built).ludwig(Planned).needs(Needs::WRITE);
+pub static SELECT: C = C::new("select", "Select", F::View, T::Look, L::Tool)
+    .alias("SEL")
+    .keys(&[Key::canvas("v")])
+    .pad(Built)
+    .ludwig(Planned)
+    .needs(Needs::WRITE);
 pub static PAN: C = C::new("pan", "Pan", F::View, T::Look, L::Tool).alias("P").pad(Built).ludwig(Built);
 pub static ZOOM_FIT: C = C::new("zoom_fit", "Zoom fit", F::View, T::Look, L::Instant)
     .alias("ZF")
