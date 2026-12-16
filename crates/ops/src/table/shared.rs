@@ -38,7 +38,7 @@ pub static HATCH: C =
 pub static DIMENSION: C = C::new("dimension", "Dimension", F::Document, T::Draw, L::Tool)
     .alias("DIM")
     .pad(Built)
-    .ludwig(Planned)
+    .ludwig(Built)
     .needs(Needs::WRITE);
 pub static MATCH: C = C::new("match", "Match properties", F::Change, T::Change, L::Tool)
     .alias("MA")

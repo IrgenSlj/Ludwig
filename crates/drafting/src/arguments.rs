@@ -26,6 +26,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("mirror", &["items", "base", "target", "copy"]),
     ("scale", &["items", "base", "factor"]),
     ("hatch", &["at", "material"]),
+    ("dimension", &["a", "b", "line", "along", "text"]),
 ];
 
 const FIELDS: &[(&str, &str)] = &[
@@ -94,6 +95,17 @@ const FIELDS: &[(&str, &str)] = &[
     ("degrees", r#"{"type":"number","description":"Counter-clockwise."}"#),
     ("copy", r#"{"type":"boolean","description":"Keep the originals."}"#),
     ("factor", r#"{"type":"number"}"#),
+    ("a", r##"{"$ref":"#/$defs/ref","description":"The first point measured."}"##),
+    ("b", r##"{"$ref":"#/$defs/ref","description":"The second point measured."}"##),
+    ("line", r##"{"$ref":"#/$defs/ref","description":"A point the dimension line passes through, off the points."}"##),
+    (
+        "along",
+        r#"{"type":"integer","description":"Measure along this direction, in whole degrees counter-clockwise from +x: a linear dimension. Left out, it is aligned with its points."}"#,
+    ),
+    (
+        "text",
+        r#"{"type":"string","description":"The number as typed. Left out, it is measured in whole millimetres, which needs a sheet to scale."}"#,
+    ),
 ];
 
 const PARTS: &str = r##"{

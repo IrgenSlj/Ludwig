@@ -473,8 +473,14 @@ their constructions, followed in the writer"). Steps:
   span it names), when the dimension was moved alone, or when following would bring its points together. A kept
   construction names a curve: a grid node is refused. Tests: a stretch and a move followed, one undo back; each
   letting-go; the file round trip. The real trim and fillet are tested with the command in 12.3.
-- [ ] **12.3 Ludwig's command, linear and aligned,** by pick and by call, its points kept with their snaps; the
-  hand equal to the call; an MCP fixture; a trim and a fillet after it.
+- [x] **12.3 Ludwig's command, linear and aligned,** in `drafting::dimension`. The call names two points and a
+  point on the line (`a`, `b`, `line`, as references), `along` in whole degrees for a linear dimension (left out,
+  it is aligned) and `text`. A point given by a snap on a curve keeps it. The number is plain whole millimetres
+  at the sheet's scale; on a sheet not to scale the call needs `text`, and the hand opens the pad's number field
+  for it. The hand picks the two points, then the line: it is level or plumb by where the line is, as on a
+  drawing board, and Tab makes it aligned. A proposal now lists what follows its edits, so an agent sees a
+  dimension move with its wall. Tests: the hand equals the call to the bit, linear and aligned; the typed number;
+  points not apart; a trim and a fillet after it move the end and measure again, one undo back; an MCP fixture.
 - [ ] **12.4 Angular, radius, diameter and arc length:** measure, layout, command.
 - [ ] **12.5 Qualification:** each kind measures exactly and follows its snaps; far out; page latency.
 

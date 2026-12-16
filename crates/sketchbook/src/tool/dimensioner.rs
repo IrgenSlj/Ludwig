@@ -6,7 +6,7 @@
 use super::{Act, Cx, Draft, Editing, Event, Outcome, Status, Tool, em_px, under};
 use crate::dimension;
 use crate::edit::Edit;
-use crate::model::{Body, Dimension, ItemId, Number, Place};
+use crate::model::{Body, Dimension, DimensionKind, ItemId, Number, Place};
 use crate::paint::{self, Geom, Part, SELECT};
 use crate::pen::Pen;
 use crate::{Point2, Vec2};
@@ -37,20 +37,27 @@ impl Dimensioner {
         Self::default()
     }
 
-    /// The dimension from `a` to `b` in the pen at this zoom; where the sheet is to scale its number is measured,
-    /// the length, and stays the length (the writer measures it again when the sheet's scale changes).
-    fn laid(a: Point2, b: Point2, cx: &Cx) -> Dimension {
+    /// A dimension of `kind` from `a` to `b` in the pen at this zoom, for the pad and Ludwig alike. Where the sheet
+    /// is to scale its number is measured as `number` says and stays measured (the writer measures it again when its
+    /// points or the sheet's scale change); elsewhere it is left empty, to be typed.
+    pub fn laid(kind: DimensionKind, a: Point2, b: Point2, number: Number, cx: &Cx) -> Dimension {
         let k = cx.units_per_px;
-        let mut d = Dimension::new(a, b, String::new(), em_px(cx.style.pen.size) * k, k);
+        let mut d = Dimension { kind, ..Dimension::new(a, b, String::new(), em_px(cx.style.pen.size) * k, k) };
         if let Some(anchor) = cx.active().map(|s| &s.head.anchor).filter(|a| a.world_per_unit().is_some()) {
-            d.number = Number::Readout;
+            d.number = number;
             d.text = d.measured(anchor).unwrap_or_default();
         }
         d
     }
 
+    /// Opens the number of the dimension `id`, as it lies, for typing.
+    pub fn open(&mut self, id: ItemId, dim: Dimension, pen: Pen) -> Outcome {
+        self.open = Some(Open { id, was: dim.text.clone(), dim, pen });
+        self.draft()
+    }
+
     fn drag(a: Point2, b: Point2, cx: &Cx) -> Outcome {
-        let d = Self::laid(a, b, cx);
+        let d = Self::laid(DimensionKind::Aligned, a, b, Number::Readout, cx);
         Outcome::draft(Draft { parts: paint::dimension(&d, cx.style.pen, &Place::IDENTITY), hidden: Vec::new() })
     }
 
@@ -59,13 +66,10 @@ impl Dimensioner {
         if a.distance(b) < LEAST_PX * cx.units_per_px {
             return Outcome::clear();
         }
-        let dim = Self::laid(a, b, cx);
+        let dim = Self::laid(DimensionKind::Aligned, a, b, Number::Readout, cx);
         let (pen, id, sheet) = (cx.style.pen, cx.ids.item(cx.book.sheet(cx.sheet)), cx.sheet.clone());
-        if dim.text.is_empty() {
-            self.open = Some(Open { id: id.clone(), dim: dim.clone(), pen, was: String::new() });
-        }
-        let edits = vec![Edit::Add { id, sheet, pen, body: Body::Dimension(dim) }];
-        Outcome { edits, ..self.draft() }
+        let shown = if dim.text.is_empty() { self.open(id.clone(), dim.clone(), pen) } else { self.draft() };
+        Outcome { edits: vec![Edit::Add { id, sheet, pen, body: Body::Dimension(dim) }], ..shown }
     }
 
     /// Opens the number of the dimension under `p`, if there is one.

@@ -93,7 +93,8 @@ pub struct Proposal {
     /// Opaque identifier scoped to the issuing session.
     pub id: String,
     pub edits: Vec<Edit>,
-    /// Final records for geometry or placement edits. A placed copy also appears in `made`.
+    /// Final records for geometry or placement edits, then for the items that follow them, such as a dimension kept
+    /// on a curve that moved. A placed copy also appears in `made`.
     pub changed: Vec<ProposedChange>,
     pub verdicts: Vec<Verdict>,
 }
@@ -156,8 +157,8 @@ impl Pad {
             return Err(PadError::Proposal(ProposalRefusal::Empty));
         }
         // The same commit the proposal's will be, on a copy.
-        let mut copy = self.book.clone();
-        edit::commit(&mut copy, &mut History::default(), edits.clone(), Stamp { nonce: 0, at_ms: 0 })
+        let (mut copy, mut history) = (self.book.clone(), History::default());
+        edit::commit(&mut copy, &mut history, edits.clone(), Stamp { nonce: 0, at_ms: 0 })
             .map_err(|e| PadError::Edit(e.to_string()))?;
         let made: Vec<Option<f64>> = edits
             .iter()
@@ -174,6 +175,13 @@ impl Pad {
             if let Some(item) = copy.sheet(sheet).and_then(|s| s.item(id)) {
                 changed.push(ProposedChange { id: id.clone(), body: item.body.clone(), place: item.place });
             }
+        }
+        for (_, item) in history.followed(edits.len()) {
+            changed.push(ProposedChange {
+                id: ItemId(item.meta.id.clone()),
+                body: item.body.clone(),
+                place: item.place,
+            });
         }
         Ok(self.proposal.insert(Proposal { id, base: self.revision, edits, changed, verdicts }))
     }

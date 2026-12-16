@@ -11,6 +11,7 @@ pub mod call;
 mod circle;
 mod corner;
 mod cut;
+mod dimension;
 pub mod mark;
 mod operator;
 pub mod refs;
@@ -44,7 +45,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 18] = [
+pub static ENTRIES: [Entry; 19] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -267,6 +268,21 @@ pub static ENTRIES: [Entry; 18] = [
             make: section::hatch_tool,
             controls: HATCH_CONTROLS,
             call: Some(Call::new(section::hatch_call, r#"{"at":[50,50],"material":"LW-CONCRETE"}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "dimension",
+        cmd: &shared::DIMENSION,
+        name: "Dimension",
+        kind: Kind::Plug(Plug {
+            id: "exact_dimension",
+            make: dimension::tool,
+            controls: CONTROLS,
+            call: Some(Call::new(
+                dimension::call,
+                r#"{"a":{"on":"end","curve":{"item":"wall"},"t":0},"b":{"on":"end","curve":{"item":"wall"},"t":1},"line":{"on":"end","curve":{"item":"beam"},"t":0},"along":0,"text":"3000"}"#,
+            )),
         }),
         medium: None,
     },
