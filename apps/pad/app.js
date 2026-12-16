@@ -5,8 +5,9 @@ import { attach } from './input.js';
 import { Painter } from './paint.js';
 import { Chrome } from './chrome.js';
 import { BookAutosave } from './autosave.js';
-import { ScreenLayer } from './screen.js';
-import { front, behind } from './front.js';
+import { ScreenLayer, DISPLAY, view } from './screen.js';
+import { Pictures } from './pictures.js';
+import { front, behind, host } from './front.js';
 
 // One page serves both programs (decision "Ludwig is one program"): Ludwig 2D, where the site's build sets it on the
 // page (`data-program`) or on `?program=ludwig`, and the pad on `?program=pad` or by default. Ludwig's 2D drafting
@@ -54,7 +55,24 @@ async function main() {
   const canvas = document.getElementById('pad');
   const painter = new Painter(canvas);
   const video = document.getElementById('screen-view');
-  const screen = new ScreenLayer(video, (live) => painter.screen(live));
+  painter.pictures = new Pictures(() => fx(FX.VIEW));
+  // A share's last frame, kept on a sheet of its own where it showed (N6c): its bytes stored, then the pad told.
+  const keepFrame = async ({ canvas: frame, at, across }, source) => {
+    try {
+      const blob = await new Promise((ok) => frame.toBlob(ok, 'image/png'));
+      if (!blob) throw new Error('the frame could not be made');
+      const { hash, w, h } = await painter.pictures.put(blob);
+      const r = canvas.getBoundingClientRect();
+      const n = (chrome.state?.sheets ?? []).filter((s) => s.name.startsWith(source)).length + 1;
+      const name = `${source} ${n}`;
+      send({ do: 'keep', hash, w, h, at: [at[0] - r.left, at[1] - r.top], across, name });
+    } catch (e) {
+      chrome.toast(`The last frame was not kept: ${e.message}`);
+    }
+  };
+  const ludwig = host();
+  const sources = ludwig ? [DISPLAY, view(ludwig, 'Ludwig')] : [DISPLAY];
+  const screen = new ScreenLayer(video, (live) => painter.screen(live), keepFrame, sources);
   const plot = {
     instruments: stored(PLOT_INSTRUMENTS) !== 'off',
     set(instruments) {

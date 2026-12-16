@@ -111,9 +111,12 @@ impl Pad {
         let sheet = SheetId(format!("sheet-{}", self.ids.item(None).0));
         let id = self.ids.item(None);
         let anchor = self.book.sheet(&self.sheet).map_or(Anchor::PAGE, |s| s.head.anchor.clone());
+        // Directly under the sheet we draw on, so the latest picture is the one traced; older ones lie below it.
+        let live: Vec<SheetId> = self.book.sheets.iter().filter(|s| !s.head.meta.deleted).map(|s| s.id()).collect();
+        let under = live.iter().position(|s| *s == self.sheet).and_then(|i| i.checked_sub(1)).map(|i| live[i].clone());
         self.commit_or_refuse(vec![
             Edit::AddSheet { id: sheet.clone(), name, kind: SheetKind::Paper, anchor },
-            Edit::MoveSheet { sheet: sheet.clone(), above: None },
+            Edit::MoveSheet { sheet: sheet.clone(), above: under },
             Edit::Add { sheet: sheet.clone(), id: id.clone(), pen: Pen::default(), body: Body::Image(image) },
             Edit::Place { sheet, id, place },
         ])

@@ -17,17 +17,18 @@ export class Layers extends Panel {
     this.settings = new SheetSettings(send, () => this.close());
     this.list = h('div', { class: 'list', role: 'list' });
     const screenRow = h('div', { class: 'screen-layer' });
-    const source = h('button', { type: 'button', class: 'screen-share' });
+    const keys = screen.sources.map((source) => [h('button', { type: 'button', class: 'screen-share' }), source]);
+    const name = h('span', {});
     const visibility = h('button', { type: 'button' });
     const stop = h('button', { type: 'button', id: 'screen-stop', hidden: '' }, 'Stop sharing');
     const status = h('small', { class: 'screen-status', role: 'status' });
-    screenRow.append(h('span', {}, 'Screen'), visibility);
+    screenRow.append(name, visibility);
     document.body.append(stop);
-    screen.mount({ button: source, status, row: screenRow, visibility, stop });
+    screen.mount({ keys, status, row: screenRow, name, visibility, stop });
     const add = (kind, label) =>
       h('button', { onclick: () => this.add(kind) }, `${icon(kind === 'trace' ? 'trace' : 'paper', 18)}${label}`);
     const foot = h('div', { class: 'row' });
-    foot.append(add('paper', 'New paper'), add('trace', 'New trace'), source);
+    foot.append(add('paper', 'New paper'), add('trace', 'New trace'), ...keys.map(([button]) => button));
     panel.append(this.list, screenRow, foot, status);
   }
 

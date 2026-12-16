@@ -20,8 +20,9 @@ follows its mode (the `mode` and `program` commands), the page switches modes (D
 with the book), and the owner's key answer is built (V34–V38): one switch, no greyed keys, Area, a Modify icon.
 N6b is done, **Ludwig is one program** (V39–V46, decision "Ludwig is one program; the pad is its sketch
 supermode"): the site's root is Ludwig 2D, `?program=pad` is the pad, and Ludwig's launch key at the bottom left
-opens it in front, in a frame; the one behind sleeps. The book keeps a picture where the screen showed it (N6c.1).
-Next the page side (N6c.2): Share Ludwig, and stopping either share keeps its last frame.
+opens it in front, in a frame; the one behind sleeps. Share Ludwig sits beside Share screen, and stopping
+either keeps its last frame on a sheet under the drawing, where it showed (N6c.1–2). Next the saved file carries
+the pictures (N6c.3).
 Preview 0 runs the 3D comparison host.
 
 ## Now and next
@@ -101,8 +102,10 @@ and they share the 2D section (the pad's Design is Ludwig 2D's tools). The sharp
 - [x] N6b.3 The launch key at the bottom left (where the hosted pad has its close key); the pad opens in front in a
   same-origin frame, focused; close gives Ludwig back. The one behind sleeps: no frames, no timers, no resize work.
 - [x] N6c.1 Rust: an image layer in the book and a `keep` command placing an image by the current view; undoable.
-- [ ] N6c.2 The page: image bytes in the browser's database by content hash, painted under the sheets, saved into
-  the file; Share Ludwig beside Share screen; stopping either share keeps the last frame.
+- [x] N6c.2 The page: image bytes in the browser's database by content hash, painted where they were kept; Share
+  Ludwig beside Share screen; stopping either share keeps the last frame, directly under the sheet we draw on.
+- [ ] N6c.3 Saving keeps the pictures: the file carries the bytes of the pictures its book names, opening restores
+  them, and each is checked against its hash.
 - Later (V45, after N11): pick Ludwig's sheets and views to trace, and more such links.
 
 ## Follow-on architecture milestones

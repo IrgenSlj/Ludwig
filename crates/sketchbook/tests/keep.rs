@@ -1,5 +1,5 @@
-//! A kept picture (N6c): the last frame of a share, kept on its own endless sheet at the bottom of the stack, lies
-//! on the sheet exactly where the screen showed it, and one undo takes it back.
+//! A kept picture (N6c): the last frame of a share, kept on its own endless sheet directly under the sheet we draw
+//! on, lies exactly where the screen showed it, and one undo takes it back.
 
 mod rig;
 
@@ -12,8 +12,11 @@ use rig::Rig;
 const HASH: &str = "4a1f0000000000000000000000000000000000000000000000000000000000ee";
 
 fn keep(r: &mut Rig, hash: &str, w: u32, h: u32) -> bool {
-    let json =
-        format!(r#"{{"do":"keep","hash":"{hash}","w":{w},"h":{h},"at":[100,50],"across":640,"name":"Screen 1"}}"#);
+    kept(r, hash, w, h, "Screen 1")
+}
+
+fn kept(r: &mut Rig, hash: &str, w: u32, h: u32, name: &str) -> bool {
+    let json = format!(r#"{{"do":"keep","hash":"{hash}","w":{w},"h":{h},"at":[100,50],"across":640,"name":"{name}"}}"#);
     r.pad.command(json::from_str::<Command>(&json).unwrap()).is_ok()
 }
 
@@ -22,14 +25,14 @@ fn near(a: Point2, b: Point2) -> bool {
 }
 
 #[test]
-fn a_kept_frame_lies_where_the_screen_showed_it_on_an_endless_sheet_at_the_bottom() {
+fn a_kept_frame_lies_where_the_screen_showed_it_on_an_endless_sheet_under_the_drawing() {
     let mut r = Rig::new();
     r.cmd(r#"{"do":"pan_view","dx":37,"dy":-12}"#);
     r.cmd(r#"{"do":"zoom","k":1.7}"#);
     let drawing = r.pad.active_sheet().clone();
     assert!(keep(&mut r, HASH, 1280, 720));
 
-    // The sheet we drew on stays active; the kept one is at the bottom, endless, holding the picture alone.
+    // The sheet we drew on stays active; the kept one is under it, endless, holding the picture alone.
     assert_eq!(r.pad.active_sheet(), &drawing);
     let c = r.pad.chrome();
     let bottom = &c.sheets[0];
@@ -51,6 +54,21 @@ fn a_kept_frame_lies_where_the_screen_showed_it_on_an_endless_sheet_at_the_botto
     // One undo takes the sheet and the picture back.
     r.cmd(r#"{"do":"undo"}"#);
     assert!(r.pad.chrome().sheets.iter().all(|s| s.name != "Screen 1"));
+}
+
+#[test]
+fn the_latest_frame_lies_directly_under_the_sheet_we_draw_on() {
+    let mut r = Rig::new();
+    let drawing = r.pad.active_sheet().0.clone();
+    assert!(kept(&mut r, HASH, 8, 8, "Screen 1"));
+    assert!(kept(&mut r, HASH, 8, 8, "Ludwig 1"));
+    let names = |r: &Rig| r.pad.chrome().sheets.iter().map(|s| s.name.clone()).collect::<Vec<_>>();
+    let top = names(&r).last().cloned().unwrap();
+    assert_eq!(names(&r)[..2], ["Screen 1", "Ludwig 1"], "bottom first; {drawing} on top as {top}");
+    // Moved down one, the sheet we draw on has Screen 1 under it: the next frame goes between them.
+    r.cmd(&format!(r#"{{"do":"move_sheet","sheet":"{drawing}","by":-1}}"#));
+    assert!(kept(&mut r, HASH, 8, 8, "Screen 2"));
+    assert_eq!(names(&r), ["Screen 1", "Screen 2", top.as_str(), "Ludwig 1"]);
 }
 
 #[test]

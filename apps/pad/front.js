@@ -42,3 +42,13 @@ export function behind(sleep) {
     if (e.data.event === 'wake') window.focus();
   });
 }
+
+/** The drawing of the program behind, when this page is its pad in front: Ludwig's canvas, or null. */
+export function host() {
+  if (window.parent === window) return null;
+  try {
+    return window.parent.document.getElementById('pad');
+  } catch {
+    return null; // not the same origin
+  }
+}

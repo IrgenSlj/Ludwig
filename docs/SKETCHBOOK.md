@@ -234,9 +234,16 @@ surfaces. Plot view uses the visible frame at print time. [Chrome Conditional Fo
 
 Stopping a share keeps its last frame (N6c). The page stores the frame's bytes under their SHA-256 and sends
 `keep` with the hash, the size in pixels and where the screen showed it (its top left and width in screen px).
-The pad lays it by the current view on a new endless sheet at the bottom of the stack, where the live frame
-showed, and the sheet we draw on stays active. The book holds the hash, the size and the place, never the pixels
-(`Body::Image`; the wire's part kind 9). One undo removes the sheet and the picture.
+The pad lays it by the current view, where the live frame showed, on a new endless sheet directly under the sheet
+we draw on, so the latest frame is the one traced; the sheet we draw on stays active. The book holds the hash, the
+size and the place, never the pixels (`Body::Image`; the wire's part kind 9). One undo removes the sheet and the
+picture. The bytes live in the browser's database (`pictures.js`, `ludwig.pictures`), decoded once into bitmaps;
+a picture whose bytes are not here yet shows as a dashed outline. Leaving the page keeps no frame.
+
+**Share Ludwig** sits beside **Share screen** when the pad is in front of Ludwig (V42). It needs no picker: the pad
+copies Ludwig's canvas, at the shape it shows, into a stream of its own and plays it in the same video. Ludwig
+sleeps while the pad is in front, so the copy holds still; stopping it keeps the frame like any share. One share
+runs at a time: starting one stops the other, which keeps its frame.
 
 For the Ludwig model viewport, put the Pad overlay in the same viewport rectangle. The host owns the camera and
 gives the Pad the matching projection and view revision. Drawings attached to a model plane keep their model

@@ -484,8 +484,8 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V39 | Ludwig is one program: 2D, 3D and the pad. One codebase until the 2D and 3D kernels and views are done; no double code | Building 2026-12-16: decision "Ludwig is one program; the pad is its sketch supermode" |
 | V40 | The preview is one Ludwig site: it opens in Ludwig 2D, with the pad's launch key at the bottom left | Built 2026-12-16 (N6b); to review on the site |
 | V41 | The pad opens in front of Ludwig on a blank infinite sheet, in Sketch | Built 2026-12-16 (N6b); to review on the site |
-| V42 | "Share Ludwig" in the pad's layers, beside share screen: what Ludwig shows, live in the pad, to trace | Planned (N6c) |
-| V43 | Stopping either share keeps its last frame as an image on an infinite-sheet layer, to go on tracing | Planned (N6c) |
+| V42 | "Share Ludwig" in the pad's layers, beside share screen: what Ludwig shows, live in the pad, to trace | Built 2026-12-16 (N6c.2); to review on the site |
+| V43 | Stopping either share keeps its last frame as an image on an infinite-sheet layer, to go on tracing | Built 2026-12-16 (N6c.2), in the browser; the saved file carries them next (N6c.3) |
 | V44 | The one in front runs, the one behind idles: the pad is Ludwig's sketch supermode, Ludwig its own; they share the 2D section | Built 2026-12-16 (N6b): the one behind runs no frames, timers or resize work |
 | V45 | Later: pick Ludwig's sheets and views to trace in the pad, and more such links | Deferred: after N11 |
 | V46 | The standalone pad is exported from this codebase, never forked; make the direction clear in every doc | Done 2026-12-16 (c1dc180): AGENTS, PLAN, MASTERPLAN, SKETCHBOOK, decisions |
