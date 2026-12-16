@@ -34,11 +34,11 @@ pub use prefs::{Blank, Prefs};
 use crate::aid::{AidCx, Aids};
 use crate::cache::Cache;
 use crate::edit::{self, Edit, History, Stamp};
-use crate::gesture::{Gesture, Mods, Point, PointerInput, Recognizer, ViewMove};
+use crate::gesture::{Gesture, Mods, Phase, Point, PointerInput, Recognizer, Resting, ViewMove};
 use crate::model::{Anchor, Book, SheetId, SheetKind};
 use crate::scene::{Delta, Scene};
 use crate::table::Table;
-use crate::taps::LiftOn;
+use crate::taps::{LiftOn, Pointer};
 use crate::tool::catalogue::{Catalogue, Entry, Group};
 use crate::tool::{Act, Cx, Event, Ids, Outcome, Status, Style, Tool};
 use crate::view::{CSS_PX_PER_MM, Viewport};
@@ -70,16 +70,19 @@ pub struct Effects {
     pub tick: bool,
     /// The persisted book changed: schedule a save.
     pub book: bool,
+    /// A press woke the resting keys where it landed: show them.
+    pub wake: bool,
 }
 
 impl Effects {
-    /// As bits: 1 scene, 2 chrome, 4 view, 8 tick, 16 book.
+    /// As bits: 1 scene, 2 chrome, 4 view, 8 tick, 16 book, 32 wake.
     pub fn bits(self) -> u32 {
         u32::from(self.scene)
             | u32::from(self.chrome) << 1
             | u32::from(self.view) << 2
             | u32::from(self.tick) << 3
             | u32::from(self.book) << 4
+            | u32::from(self.wake) << 5
     }
 }
 
@@ -137,6 +140,8 @@ pub struct Pad {
     /// Where the current contact began, in sheet units (for aids).
     origin: Option<Point2>,
     mods: Mods,
+    /// Pointers whose press woke resting keys, until they lift.
+    waking: Vec<u32>,
     gestures: Vec<Gesture>,
     notice: Option<Notice>,
     /// Why the last press, and the contact and tap series it began, are kept from the tool.
@@ -191,6 +196,7 @@ impl Pad {
             now_ms: 0.0,
             origin: None,
             mods: Mods::default(),
+            waking: Vec::new(),
             gestures: Vec::new(),
             notice: None,
             barred: None,
@@ -292,7 +298,7 @@ impl Pad {
     pub fn handle(&mut self, input: &PointerInput) -> Effects {
         self.now_ms = self.now_ms.max(input.t_ms);
         self.mods = input.mods;
-        if self.desk_input(input) || self.tune_input(input) {
+        if self.wakes(input) || self.desk_input(input) || self.tune_input(input) {
             return self.finish_call();
         }
         // A press that sends the values home, and its series, never latches the pen.
@@ -306,6 +312,22 @@ impl Pad {
             self.changed.chrome = true;
         }
         self.finish_call()
+    }
+
+    /// A press that wakes resting keys draws nothing, nor does its pointer until it lifts: one on a key's own place,
+    /// or near a resting group but for a touch, since the hand rests near the keys (B20, T2).
+    fn wakes(&mut self, e: &PointerInput) -> bool {
+        let held = self.waking.contains(&e.id);
+        if e.phase != Phase::Move {
+            self.waking.retain(|&w| w != e.id);
+        }
+        let wake = e.phase == Phase::Down
+            && (e.resting == Resting::On || e.resting == Resting::Near && e.pointer != Pointer::Touch);
+        if wake {
+            self.waking.push(e.id);
+            self.changed.wake = true;
+        }
+        wake || held && e.phase != Phase::Down
     }
 
     /// A wheel or trackpad scroll at a screen point: Ctrl zooms about the point, otherwise the sheet pans.

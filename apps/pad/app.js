@@ -70,7 +70,8 @@ async function main() {
       clearTimeout(saveTimer);
       saveTimer = setTimeout(store, 400);
     }
-    pending |= bits & ~FX.BOOK;
+    if (bits & FX.WAKE) chrome.rest.woke();
+    pending |= bits & ~(FX.BOOK | FX.WAKE);
     if (!scheduled && pending) {
       scheduled = true;
       requestAnimationFrame(flush);
@@ -180,7 +181,7 @@ async function main() {
     }
   }
 
-  attach(canvas, pad, fx);
+  attach(canvas, pad, fx, (e) => chrome.rest.place(e));
   // Keys come from the command table (`chrome.keys`); the page runs only the commands that need its files.
   const local = { save: () => chrome.file.download(), open: () => chrome.file.pick() };
   window.addEventListener('keydown', (e) => {

@@ -3,7 +3,7 @@
 mod rig;
 
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::gesture::{Mods, Phase};
+use ludwig_sketchbook::gesture::{Mods, Phase, Resting};
 use ludwig_sketchbook::model::{Body, Medium};
 use ludwig_sketchbook::pad::Command;
 use ludwig_sketchbook::taps::{LiftOn, Pointer};
@@ -388,4 +388,35 @@ fn full_screen_hides_every_key_until_escape_or_f_and_escape_leaves_it_before_the
     assert!(!r.pad.chrome().full, "F again leaves it");
     let kept = ludwig_sketchbook::json::to_string(&r.pad.chrome().prefs);
     assert!(!kept.contains("full"), "not kept for the next session");
+}
+
+#[test]
+fn a_press_that_wakes_resting_keys_draws_nothing_and_on_touch_only_a_press_on_a_key_wakes_them() {
+    for (pointer, resting, wakes) in [
+        (Pointer::Mouse, Resting::Near, true),
+        (Pointer::Pen, Resting::Near, true),
+        (Pointer::Touch, Resting::Near, false), // the hand rests near the keys: a touch there draws
+        (Pointer::Touch, Resting::On, true),
+        (Pointer::Mouse, Resting::On, true),
+        (Pointer::Touch, Resting::Clear, false),
+    ] {
+        let mut r = Rig::new();
+        r.pointer = pointer;
+        r.resting = resting;
+        let fx = r.down(100.0, 100.0);
+        assert!(r.resting == Resting::Clear, "the rig sends where a press lands with the press only");
+        for i in 1..=10 {
+            r.mv(100.0 + 20.0 * f64::from(i), 100.0);
+        }
+        r.up(300.0, 100.0);
+        r.settle();
+        assert_eq!(fx.wake, wakes, "{pointer:?} {resting:?}: whether the press wakes the keys");
+        assert_eq!(
+            r.items(),
+            usize::from(!wakes),
+            "{pointer:?} {resting:?}: a waking press and its moves draw nothing"
+        );
+        r.drag((100.0, 200.0), (300.0, 200.0));
+        assert_eq!(r.items(), usize::from(!wakes) + 1, "{pointer:?} {resting:?}: the next press draws");
+    }
 }

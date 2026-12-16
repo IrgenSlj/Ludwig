@@ -61,6 +61,7 @@ impl Rig {
             t_ms: self.t,
             mods: Mods::default(),
             clicks,
+            resting: Default::default(),
         };
         self.pad.handle(&e);
     }

@@ -38,7 +38,8 @@ button{font:inherit;color:inherit}
 #values{display:flex;flex-direction:column;align-items:center;gap:var(--gap);order:1000}
 #rail>#values{pointer-events:none}
 #rail .gap{flex:none;height:3px;pointer-events:none;order:999}
-#foot{position:fixed;left:12px;bottom:12px;width:var(--m);display:flex;flex-direction:column;align-items:center;gap:var(--gap);z-index:2}
+#foot{position:fixed;left:12px;bottom:12px;width:var(--m);display:flex;flex-direction:column;align-items:center;gap:var(--gap);z-index:2;pointer-events:none}
+#foot>*{pointer-events:auto}
 /* Keys at rest (rest.js): a group fades slowly out of sight and out of reach, and comes back quickly. */
 body.rest-file #rail>.key.mark,body.rest-tools #tools>*,body.rest-values #values>*,body.rest-foot :is(#foot>*,#close){opacity:0;pointer-events:none;
   transition:transform .07s ease-out,box-shadow .07s ease-out,opacity .7s ease-in}

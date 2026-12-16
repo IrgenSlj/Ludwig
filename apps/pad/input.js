@@ -32,8 +32,9 @@ function capture(el, id) {
   }
 }
 
-/** Feeds `el`'s pointer and wheel events to `pad`; calls `fx(bits)` with what changed. */
-export function attach(el, pad, fx) {
+/** Feeds `el`'s pointer and wheel events to `pad`, each press with where it lands among the resting keys
+ * (`resting(e)`); calls `fx(bits)` with what changed. */
+export function attach(el, pad, fx, resting) {
   const send = (e, phase, src, clicks = 0) => {
     const r = el.getBoundingClientRect();
     const pressure = e.pointerType === 'mouse' ? (e.buttons ? 0.5 : 0) : src.pressure;
@@ -50,6 +51,7 @@ export function attach(el, pad, fx) {
         src.timeStamp || e.timeStamp,
         mods(e),
         clicks,
+        phase === 0 ? resting(e) : 0,
       ),
     );
   };

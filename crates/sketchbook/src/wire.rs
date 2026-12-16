@@ -44,7 +44,7 @@
 //! Points are sent relative to the record's origin (an f64 pair, its first point), so sheet coordinates far from
 //! zero (a plan in model mm) keep their precision in f32. The painter adds the origin in f64 to the view transform.
 
-use crate::gesture::{Button, Mods, Phase, PointerInput};
+use crate::gesture::{Button, Mods, Phase, PointerInput, Resting};
 use crate::instrument::Coat;
 use crate::json::{self, FromJson};
 use crate::pad::{Command, Config, Effects, Pad, Request};
@@ -301,6 +301,8 @@ pub struct RawInput {
     pub mods: u32,
     /// For a press, the system's click count (0 when the client has none).
     pub clicks: u32,
+    /// For a press, 0 clear of the resting keys, 1 near a resting group, 2 on a resting key.
+    pub resting: u32,
 }
 
 impl RawInput {
@@ -310,6 +312,7 @@ impl RawInput {
         let pointer = [Pointer::Mouse, Pointer::Pen, Pointer::Touch].get(self.pointer as usize).copied()?;
         let button =
             [Button::Primary, Button::Middle, Button::Secondary, Button::Eraser].get(self.button as usize).copied()?;
+        let resting = [Resting::Clear, Resting::Near, Resting::On].get(self.resting as usize).copied()?;
         let nums = [self.x, self.y, self.pressure, self.tilt_deg, self.t_ms];
         if !nums.iter().all(|v| v.is_finite()) {
             return None;
@@ -325,6 +328,7 @@ impl RawInput {
             t_ms: self.t_ms,
             mods: Mods::from_bits(self.mods),
             clicks: self.clicks,
+            resting,
         })
     }
 }

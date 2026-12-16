@@ -211,7 +211,20 @@ fn instruments_are_sent_as_bodies_poses_and_marks() {
 }
 
 fn raw(phase: u32, x: f64, y: f64, t_ms: f64) -> RawInput {
-    RawInput { phase, pointer: 0, id: 1, button: 0, x, y, pressure: 0.5, tilt_deg: 0.0, t_ms, mods: 0, clicks: 0 }
+    RawInput {
+        phase,
+        pointer: 0,
+        id: 1,
+        button: 0,
+        x,
+        y,
+        pressure: 0.5,
+        tilt_deg: 0.0,
+        t_ms,
+        mods: 0,
+        clicks: 0,
+        resting: 0,
+    }
 }
 
 fn command(b: &mut Bridge, json: &str) -> u32 {
@@ -253,4 +266,10 @@ fn the_bridge_runs_a_session_through_its_buffer() {
     assert_ne!(command(&mut b, "not json") & REFUSED, 0);
     assert_eq!(b.input(RawInput { phase: 9, ..raw(0, 0.0, 0.0, 300.0) }), 0, "malformed input is dropped");
     assert_eq!(b.input(raw(1, f64::NAN, 0.0, 300.0)), 0);
+    assert_eq!(b.input(RawInput { resting: 3, ..raw(0, 0.0, 0.0, 300.0) }), 0, "a place out of range is dropped");
+    assert_eq!(
+        b.input(RawInput { resting: 2, ..raw(0, 300.0, 300.0, 310.0) }) & 32,
+        32,
+        "a press on a resting key wakes it"
+    );
 }

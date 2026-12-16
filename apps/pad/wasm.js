@@ -1,7 +1,7 @@
 // The pad module and its exports, wrapped. Every rule runs in the module; this file only moves bytes.
 
 /** Effect bits returned by every call (crates/sketchbook/src/pad/mod.rs, Effects::bits). */
-export const FX = { SCENE: 1, CHROME: 2, VIEW: 4, TICK: 8, BOOK: 16 };
+export const FX = { SCENE: 1, CHROME: 2, VIEW: 4, TICK: 8, BOOK: 16, WAKE: 32 };
 const REFUSED = 0x80000000;
 
 const enc = new TextEncoder();
@@ -71,8 +71,8 @@ export class Pad {
     return new Uint8Array(this.x.memory.buffer, this.x.io_ptr(), len);
   }
 
-  input(phase, pointer, id, button, x, y, pressure, tilt, t, mods, clicks = 0) {
-    return this.x.pad_input(phase, pointer, id, button, x, y, pressure, tilt, t, mods, clicks);
+  input(phase, pointer, id, button, x, y, pressure, tilt, t, mods, clicks = 0, resting = 0) {
+    return this.x.pad_input(phase, pointer, id, button, x, y, pressure, tilt, t, mods, clicks, resting);
   }
   wheel(x, y, dx, dy, mods, t) {
     return this.x.pad_wheel(x, y, dx, dy, mods, t);

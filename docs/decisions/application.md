@@ -20,7 +20,8 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 
 ## The page may time showing keys; only a press on a resting key wakes it on touch (T2, B20, 2026-12-16)
 
-- **Status:** accepted (owner, 2026-12-16, BACKLOG questions 11 and 12); the touch wake is to build (R8).
+- **Status:** accepted (owner, 2026-12-16, BACKLOG questions 11 and 12); built 2026-12-16 (R8): the page sends
+  where a press lands among the resting keys, the session decides (`Pad::wakes`).
 - **Decision:**
   - "No rule in JavaScript" allows one kind of timer in a page: one that only shows and hides keys (the hold,
     peek and leave of `apps/pad/keys.js`, the rest order of `rest.js`), its times from the display settings.

@@ -20,6 +20,17 @@ use crate::{Point2, Vec2};
 /// pad after the time it carries (a busy page, a frame being drawn).
 pub const SETTLE_GRACE_MS: f64 = 120.0;
 
+/// Where a press lands among the keys at rest, as the page lays them out (B20).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Resting {
+    #[default]
+    Clear,
+    /// Near a resting group of keys.
+    Near,
+    /// On a resting key's own place.
+    On,
+}
+
 /// What a pointer event is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
@@ -75,6 +86,8 @@ pub struct PointerInput {
     pub mods: Mods,
     /// For a press, the system's click count when the client has one (0 when not): a second opinion on a series.
     pub clicks: u32,
+    /// For a press, where it lands among the resting keys.
+    pub resting: Resting,
 }
 
 /// A position with what the pen reported there. Screen px in a [`Gesture`]; sheet units once the pad converts it.

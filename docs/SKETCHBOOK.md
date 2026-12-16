@@ -70,9 +70,11 @@ Outside the crate:
     - `settings.js`: the pen latch, the double tap's gap, when the keys rest, and the way to the screen size.
     - `rest.js`: the keys at rest (B20), by the display settings the chrome carries (`chrome.display.rest`). A
       group (tools, values, foot) fades after the pointer was last within `near` key widths of it, the tools
-      `group_s` and the plain keys under them `plain_s` (B22), and comes back as it nears; the file key fades
-      `idle_s` after the last input and only once the groups rest, and any input brings it back. A touch or pen
-      press near a resting group wakes it and reaches nothing under it; focus wakes the group it lands on. Nothing
+      `group_s` and the plain keys under them `plain_s` (B22), and comes back as it nears (a touch does not); the file key fades
+      `idle_s` after the last input and only once the groups rest, and any input brings it back. A press carries
+      where it lands among the resting keys (clear, near, on a key) to the pad session, which decides: one on a key,
+      or near a group but for a touch, wakes them and draws nothing until it lifts (effect bit 32); focus wakes the
+      group it lands on. Nothing
       rests while a column, panel or note is open, in full screen, under reduced motion, or at a time of 0. It
       only adds and removes `rest-<group>` classes on the body.
     - `full.js`: full screen (B21), as the pad keeps it (`chrome.full`): the `full` class on the body hides every

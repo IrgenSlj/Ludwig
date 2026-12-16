@@ -2,7 +2,7 @@
 #![allow(dead_code)] // each test file uses part of the rig
 
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::gesture::{Button, Mods, Phase, PointerInput};
+use ludwig_sketchbook::gesture::{Button, Mods, Phase, PointerInput, Resting};
 use ludwig_sketchbook::json;
 use ludwig_sketchbook::pad::{Command, Config, Effects, Pad};
 use ludwig_sketchbook::taps::Pointer;
@@ -18,6 +18,8 @@ pub struct Rig {
     pub clicks: u32,
     /// The button the presses are made with.
     pub button: Button,
+    /// Where the next press lands among the resting keys, then cleared.
+    pub resting: Resting,
 }
 
 impl Rig {
@@ -30,7 +32,15 @@ impl Rig {
         let mut pad = Pad::new(Config { project: "test".into(), seed: 7, epoch_ms: 1.0e12, catalogue });
         pad.command(Command::Resize { width: 800.0, height: 600.0 }).unwrap();
         pad.take_scene();
-        Self { pad, t: 1000.0, pointer: Pointer::Mouse, mods: Mods::default(), clicks: 0, button: Button::Primary }
+        Self {
+            pad,
+            t: 1000.0,
+            pointer: Pointer::Mouse,
+            mods: Mods::default(),
+            clicks: 0,
+            button: Button::Primary,
+            resting: Resting::Clear,
+        }
     }
 
     pub fn ev(&mut self, phase: Phase, id: u32, x: f64, y: f64) -> Effects {
@@ -46,6 +56,7 @@ impl Rig {
             t_ms: self.t,
             mods: self.mods,
             clicks: if phase == Phase::Down { std::mem::take(&mut self.clicks) } else { 0 },
+            resting: if phase == Phase::Down { std::mem::take(&mut self.resting) } else { Resting::Clear },
         };
         self.pad.handle(&e)
     }

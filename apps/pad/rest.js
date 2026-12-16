@@ -1,11 +1,12 @@
 // The keys at rest (B20): out of sight while nothing comes near them, back as the pointer nears their place. Each
 // group (the tools, what they draw with, the foot) rests after the pointer was last within `near` key widths of it,
-// the tools `group_s` and the plain keys under them `plain_s`, and wakes as it comes that near again. The file key rests on its own, `idle_s` after the last input
-// of any kind and only once the others rest, and is the first back on any input. A touch or a pen that lands near a
-// resting group wakes it and does not draw; focus wakes the group it lands on. Nothing rests while a column or a
-// panel is open, while the values float at the pointer, in full screen (every key is out of sight), under reduced
-// motion, or at a time of 0. The times come
-// from the display settings (`ludwig_ops::display`); this file only shows and hides.
+// the tools `group_s` and the plain keys under them `plain_s`, and wakes as it comes that near again; a touch does
+// not, since the hand rests near the keys. The file key rests on its own, `idle_s` after the last input of any kind
+// and only once the others rest, and is the first back on any input. Where a press lands among the resting keys goes
+// to the pad with it, and the pad says whether the press woke them (and draws nothing); focus wakes the group it
+// lands on. Nothing rests while a column or a panel is open, while the values float at the pointer, in full screen
+// (every key is out of sight), under reduced motion, or at a time of 0. The times come from the display settings
+// (`ludwig_ops::display`); this file only shows and hides.
 
 const GROUPS = {
   file: () => document.querySelectorAll('#rail > .key.mark'),
@@ -24,14 +25,14 @@ export class Rest {
     this.due = {}; // when each awake group rests, ms
     this.at = null; // the pointer, while it is over the window
     this.boxes = null; // each group's box, until the keys change
-    this.swallowed = new Set(); // pointers whose press only woke keys
+    this.landed = null; // the last press: its pointer and the resting groups it is on and near
     this.timer = 0;
     this.next = Infinity; // when the timer fires, ms
     const opt = { capture: true, passive: true };
     addEventListener('pointermove', (e) => this.moved(e), opt);
     addEventListener('wheel', (e) => this.moved(e), opt);
-    addEventListener('pointerdown', (e) => this.pressed(e), { capture: true });
-    for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => this.lifted(e), { capture: true });
+    addEventListener('pointerdown', (e) => this.pressed(e), opt);
+    for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => this.lifted(e), opt);
     addEventListener('pointerout', (e) => e.relatedTarget || (this.at = null), opt);
     addEventListener('keydown', () => this.input(), opt);
     addEventListener('focusin', (e) => this.focused(e.target), opt);
@@ -64,26 +65,39 @@ export class Rest {
   }
 
   moved(e) {
-    if (this.swallowed.has(e.pointerId)) e.stopPropagation();
     this.at = { x: e.clientX, y: e.clientY };
     this.input();
-    for (const g of OTHERS) if (this.near(g, this.at)) this.stay(g);
+    if (e.pointerType !== 'touch') for (const g of OTHERS) if (this.near(g, this.at)) this.stay(g);
   }
 
+  /** Notes the resting groups a press is on and near, before its approach wakes any. */
   pressed(e) {
     const at = { x: e.clientX, y: e.clientY };
-    const woken = Object.keys(GROUPS).filter((g) => this.asleep.has(g) && this.near(g, at));
+    const asleep = [...this.asleep];
+    const on = asleep.filter((g) =>
+      [...GROUPS[g]()].some((k) => {
+        const r = k.getBoundingClientRect();
+        return r.width && at.x >= r.left && at.x <= r.right && at.y >= r.top && at.y <= r.bottom;
+      }),
+    );
+    this.landed = { id: e.pointerId, on, near: asleep.filter((g) => this.near(g, at)) };
     this.moved(e);
-    if (!woken.length || e.target.closest?.('.key')) return;
-    // The press only woke keys: it reaches nothing under them, and draws nothing.
-    e.stopPropagation();
-    e.preventDefault();
-    this.swallowed.add(e.pointerId);
+  }
+
+  /** Where pointer event `e`'s press landed among the resting keys: 0 clear, 1 near, 2 on a key. */
+  place(e) {
+    const l = this.landed;
+    return l?.id !== e.pointerId ? 0 : l.on.length ? 2 : l.near.length ? 1 : 0;
+  }
+
+  /** The pad took the last press as waking the keys it landed on, or near. */
+  woke() {
+    const l = this.landed;
+    if (l) for (const g of l.on.length ? l.on : l.near) this.stay(g);
   }
 
   lifted(e) {
     if (e.pointerType === 'touch') this.at = null;
-    if (this.swallowed.delete(e.pointerId)) e.stopPropagation();
   }
 
   focused(el) {
