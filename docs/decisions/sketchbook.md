@@ -2,6 +2,38 @@
 
 How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](../DECISIONS.md).
 
+## A dimension is one body: points with their constructions, followed in the writer (2026-12-16)
+
+- **Status:** decided for `docs/PLANE.md` M12; built step by step from 12.1.
+- **Decision:** Ludwig's dimensions and the pad's plain one (G4) are one body with a kind:
+  - **Kinds.** Aligned (G4 is the aligned kind with its line on its points), linear (a fixed direction),
+    angular, radius, diameter and arc length.
+  - **Points.** Each kind is defined by up to three points and a placement (where its line or arc lies).
+  - **Constructions.** A point may keep the snap construction that made it, its curves named by item and span. The
+    coordinate is what a reader, an export and the agent read; the construction is metadata (the 2D research,
+    S5).
+  - **Following.** The writer follows: after a batch changes a path, `commit` locates the points of the
+    dimensions that name it again, in the same undo step. A construction that no longer locates is dropped,
+    and the dimension stays where it was.
+  - **The number.** It is kept as text with how it was made: typed, the pad's readout ("3 000 mm") or a
+    drawing's plain whole millimetres ("3000"). The writer measures a measured number again, in the same undo
+    step, when its item or its sheet's scale changes. Typing over it makes it typed. G4's stored numbers read
+    as typed, so old books look the same.
+- **Why:**
+  - One program, no code twice: the pad and Ludwig share the 2D section, so a dimension laid in either reads
+    and follows the same way.
+  - Following in the one writer keeps the file, the export and the agent on the same points as the screen, with
+    one undo.
+  - A measured number cannot go stale after a followed edit or a new scale, and the file, the export and the agent
+    read the same text the screen paints.
+- **Rejected:**
+  - Resolving at paint, points or number: the file, the export and the agent would read stale ones.
+  - A constraint solver: dimensions that drive geometry are a different feature that nobody asked for.
+  - A dimension body for Ludwig alone: code twice.
+- **Known limit:** a construction names a span by its index; an edit that changes a path's span count (trim,
+  fillet) may move it. The M12 tests bound it; stable span ids come only if they show the need.
+- **Would reverse:** dimensions that drive geometry (parametric); the constructions then become constraints.
+
 ## The sketchbook stays one crate until the document and the pad have settled (V30, 2026-12-16)
 
 - **Status:** decided by the owner; C3 (research the split) leaves the queue.

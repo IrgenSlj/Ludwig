@@ -100,6 +100,24 @@ pub fn area(mm2: f64) -> String {
 
 /// `x` to `places` decimals, rounded half away from zero. Integer arithmetic only: a float formatter would
 /// double the module's text for three labels.
+/// A length as a drawing's dimension gives it: whole millimetres, no unit; five figures and more in groups of three
+/// split by a thin space (ISO 80000-1), four figures whole.
+pub fn whole_mm(mm: f64) -> String {
+    let n = mm.abs().round() as u64;
+    let digits = n.to_string();
+    if digits.len() < 5 {
+        return digits;
+    }
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push('\u{2009}');
+        }
+        out.push(c);
+    }
+    out
+}
+
 fn fixed(x: f64, places: u32) -> String {
     let unit = 10_u64.pow(places);
     let n = (x.abs() * unit as f64).round() as u64;
@@ -157,6 +175,14 @@ mod tests {
         assert_eq!(length(9999.6), "10\u{2009}000 mm");
         assert_eq!(length(12_500.0), "12.50 m");
         assert_eq!((fixed(0.05, 1), fixed(-2.5, 0), fixed(-0.0004, 3)), ("0.1".into(), "-3".into(), "0.000".into()));
+    }
+
+    #[test]
+    fn a_drawing_gives_whole_millimetres_with_no_unit() {
+        assert_eq!(whole_mm(2399.5), "2400");
+        assert_eq!(whole_mm(0.4), "0");
+        assert_eq!(whole_mm(12_500.0), "12\u{2009}500");
+        assert_eq!(whole_mm(1_234_567.0), "1\u{2009}234\u{2009}567");
     }
 
     #[test]

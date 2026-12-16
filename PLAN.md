@@ -22,7 +22,8 @@ N6b is done, **Ludwig is one program** (V39–V46, decision "Ludwig is one progr
 supermode"): the site's root is Ludwig 2D, `?program=pad` is the pad, and Ludwig's launch key at the bottom left
 opens it in front, in a frame; the one behind sleeps. Share Ludwig sits beside Share screen, and stopping
 either keeps its last frame on a sheet under the drawing, where it showed; a saved file carries the pictures
-(N6c). Next N7, the dimensions.
+(N6c). N7, the dimensions, is under way: one body for both programs, its measured number kept by the
+writer (12.1); next their constructions (12.2).
 Preview 0 runs the 3D comparison host.
 
 ## Now and next

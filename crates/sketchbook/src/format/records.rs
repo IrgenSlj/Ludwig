@@ -5,8 +5,8 @@ use crate::Vec2;
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::model::{
-    Anchor, Body, Book, DEFAULT_VEIL, Dash, Dimension, Edge, EdgeInk, Fill, Guide, Hatch, Image, Item, Line, Meta,
-    Note, Path, Place, Rect, Sample, Sheet, SheetHead, Size, Stroke,
+    Anchor, Body, Book, DEFAULT_VEIL, Dash, Dimension, DimensionKind, Edge, EdgeInk, Fill, Guide, Hatch, Image, Item,
+    Line, Meta, Note, Number, Path, Place, Rect, Sample, Sheet, SheetHead, Size, Stroke,
 };
 use crate::pen::{Opacity, Outline, StoredMedium};
 use crate::view::Home;
@@ -330,13 +330,21 @@ impl ToJson for Body {
                 .field("em", &n.em)
                 .field("extent", &n.extent)
                 .field_if(n.sticky.is_some(), "sticky", &n.sticky),
-            Body::Dimension(d) => o
-                .field("kind", &BodyKind::Dimension)
-                .field("a", &d.a)
-                .field("b", &d.b)
-                .field_if(!d.text.is_empty(), "text", &d.text)
-                .field("em", &d.em)
-                .field("scale", &d.scale),
+            Body::Dimension(d) => {
+                let along = match d.kind {
+                    DimensionKind::Aligned => None,
+                    DimensionKind::Linear(along) => Some(along),
+                };
+                o.field("kind", &BodyKind::Dimension)
+                    .field("a", &d.a)
+                    .field("b", &d.b)
+                    .field_if(along.is_some(), "along", &along)
+                    .field_if(d.at.is_some(), "at", &d.at)
+                    .field_if(!d.text.is_empty(), "text", &d.text)
+                    .field_if(d.number != Number::Typed, "number", &d.number)
+                    .field("em", &d.em)
+                    .field("scale", &d.scale)
+            }
             Body::Image(i) => {
                 o.field("kind", &BodyKind::Image).field("hash", &i.hash).field("w", &i.w).field("h", &i.h)
             }
@@ -450,9 +458,13 @@ impl FromJson for Body {
                 sticky: f.opt("sticky")?,
             }),
             BodyKind::Dimension => Body::Dimension(Dimension {
+                // A fixed direction makes it linear; an earlier book's (G4) is aligned, its number typed.
+                kind: f.opt("along")?.map_or(DimensionKind::Aligned, DimensionKind::Linear),
                 a: f.req("a")?,
                 b: f.req("b")?,
+                at: f.opt("at")?,
                 text: f.or("text", String::new())?,
+                number: f.or("number", Number::Typed)?,
                 em: f.req("em")?,
                 scale: f.req("scale")?,
             }),
@@ -544,8 +556,11 @@ mod tests {
         again(Anchor::DrawingSheet { sheet: "A1".into() });
         again(Anchor::Table { table: "doors".into(), cells: "B2:C4".into() });
         again(Body::Line(Line { vertices: vec![p(0.0, 0.0), p(1.0, 0.0)], closed: true, scale: 0.5 }));
-        again(Body::Dimension(Dimension { a: p(0.0, 0.0), b: p(3.0, 4.0), text: "5.00".into(), em: 2.0, scale: 0.5 }));
-        again(Body::Dimension(Dimension { a: p(0.0, 0.0), b: p(3.0, 4.0), text: String::new(), em: 2.0, scale: 0.5 }));
+        let plain = Dimension::new(p(0.0, 0.0), p(3.0, 4.0), "5.00".into(), 2.0, 0.5);
+        again(Body::Dimension(plain.clone()));
+        again(Body::Dimension(Dimension { text: String::new(), ..plain.clone() }));
+        let kind = DimensionKind::Linear(Vec2::new(0.6, 0.8));
+        again(Body::Dimension(Dimension { kind, at: Some(p(9.0, -1.0)), number: Number::Plain, ..plain }));
         again(Body::Note(Note {
             text: "a\nb".into(),
             at: p(1.0, 1.0),

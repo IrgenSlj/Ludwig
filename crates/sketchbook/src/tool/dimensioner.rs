@@ -6,10 +6,9 @@
 use super::{Act, Cx, Draft, Editing, Event, Outcome, Status, Tool, em_px, under};
 use crate::dimension;
 use crate::edit::Edit;
-use crate::model::{Body, Dimension, ItemId, Place};
+use crate::model::{Body, Dimension, ItemId, Number, Place};
 use crate::paint::{self, Geom, Part, SELECT};
 use crate::pen::Pen;
-use crate::scale;
 use crate::{Point2, Vec2};
 
 /// Screen px: how far past a dimension a tap still opens it, and the shortest drag that lays one.
@@ -38,12 +37,16 @@ impl Dimensioner {
         Self::default()
     }
 
-    /// The dimension from `a` to `b` in the pen at this zoom; its number is the length where the sheet is to scale.
+    /// The dimension from `a` to `b` in the pen at this zoom; where the sheet is to scale its number is measured,
+    /// the length, and stays the length (the writer measures it again when the sheet's scale changes).
     fn laid(a: Point2, b: Point2, cx: &Cx) -> Dimension {
-        let length = cx.active().and_then(|s| s.head.anchor.measure(a, b));
         let k = cx.units_per_px;
-        let text = length.map(scale::length).unwrap_or_default();
-        Dimension { a, b, text, em: em_px(cx.style.pen.size) * k, scale: k }
+        let mut d = Dimension::new(a, b, String::new(), em_px(cx.style.pen.size) * k, k);
+        if let Some(anchor) = cx.active().map(|s| &s.head.anchor).filter(|a| a.world_per_unit().is_some()) {
+            d.number = Number::Readout;
+            d.text = d.measured(anchor).unwrap_or_default();
+        }
+        d
     }
 
     fn drag(a: Point2, b: Point2, cx: &Cx) -> Outcome {

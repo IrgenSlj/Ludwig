@@ -6,6 +6,7 @@
 //! to the same item since. [`merge`] joins a copy from a peer and never touches local history.
 
 mod change;
+mod follow;
 
 use crate::Vec2;
 use crate::json::{self, ToJson};
@@ -274,6 +275,10 @@ pub fn commit(book: &mut Book, history: &mut History, edits: Vec<Edit>, stamp: S
                 return Err(e);
             }
         }
+    }
+    for c in follow::follow(book, &done, stamp) {
+        put(book, c.after.clone());
+        done.push(c);
     }
     if !done.is_empty() {
         history.undo.push(done);

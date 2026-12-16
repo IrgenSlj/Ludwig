@@ -45,6 +45,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Sketchbook data, geometry, formats and painting: [decisions/sketchbook.md](decisions/sketchbook.md)
 
+- A dimension is one body: points with their constructions, followed in the writer (2026-12-16)
 - The sketchbook stays one crate until the document and the pad have settled (V30, 2026-12-16)
 - A section hatch is a hatch with a section fill and arc edges (2026-12-16)
 - One hatch clip: the pad's hatch goes through the material crate (2026-12-16)

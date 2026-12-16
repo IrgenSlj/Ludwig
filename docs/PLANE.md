@@ -456,7 +456,23 @@ their ends; the hatch clip in `ludwig-material` takes arc edges. Steps set at th
 
 Linear, aligned, angular, radius, diameter and arc length, measured exactly, laid out after ISO 129-1, drawn in the
 current pen (DECISIONS "Ludwig 2D goes the shortest way to an issued drawing"). Each dimension follows its snaps'
-constructions after an edit.
+constructions after an edit. One body for Ludwig and the pad (DECISIONS "A dimension is one body: points with
+their constructions, followed in the writer"). Steps:
+
+- [x] **12.1 One body with kinds.** `Dimension` gains a kind (aligned, the pad's G4; linear along a unit
+  direction), a placement `at` and how its number was made (`Number`: typed, readout, plain). With `at`, the
+  layout follows ISO 129-1: extension lines from a gap of 0.3 em off each point to 0.6 em past the line. The
+  writer measures a measured number again in the same undo step when its item or its sheet's scale changes
+  (`edit::follow`); Retext makes it typed. Tests: a linear dimension at 1:100 reads `3000`, then `1500` at 1:50,
+  one undo back; a readout follows a turn and a scale; a typed one stays; an earlier book's record reads typed;
+  the goldens unchanged.
+- [ ] **12.2 Constructions kept and followed.** A point keeps its snap construction (`On` a curve named by item
+  and span; `CurveRef` moves down from `drafting`); `commit` locates it again after an edit to that curve, in the
+  same undo step, or drops it. Tests: move, turn, scale and end-stretch followed; a trim and a fillet bound.
+- [ ] **12.3 Ludwig's command, linear and aligned,** by pick and by call; the hand equal to the call; an MCP
+  fixture.
+- [ ] **12.4 Angular, radius, diameter and arc length:** measure, layout, command.
+- [ ] **12.5 Qualification:** each kind measures exactly and follows its snaps; far out; page latency.
 
 ### M13 Lettering
 

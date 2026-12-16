@@ -4,8 +4,8 @@ use super::{Change, Edit, EditError, MAX_NOTE, Stamp, State, bump, fresh};
 use crate::Point2;
 use crate::hatch;
 use crate::model::{
-    Anchor, Body, Book, DEFAULT_VEIL, Dimension, Edge, Hatch, Item, ItemId, MAX_VEIL, MIN_OPACITY, Note, Path, Place,
-    Sheet, SheetHead, SheetId, SheetKind,
+    Anchor, Body, Book, DEFAULT_VEIL, Dimension, DimensionKind, Edge, Hatch, Item, ItemId, MAX_VEIL, MIN_OPACITY, Note,
+    Number, Path, Place, Sheet, SheetHead, SheetId, SheetKind,
 };
 use crate::order::OrderKey;
 use crate::pen::{Pen, Size};
@@ -83,11 +83,16 @@ fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
         Body::Dimension(d) => {
             check_scale(d.scale)?;
             let ok = d.a.is_finite() && d.b.is_finite() && d.a != d.b && d.em.is_finite() && d.em > 0.0;
-            if ok && d.text.len() <= MAX_NOTE {
+            let along = match d.kind {
+                DimensionKind::Aligned => true,
+                DimensionKind::Linear(v) => v.is_finite() && (v.length() - 1.0).abs() <= 1e-9 && d.length() > 0.0,
+            };
+            if ok && along && d.at.is_none_or(|p| p.is_finite()) && d.text.len() <= MAX_NOTE {
                 Ok(())
             } else {
                 Err(EditError::Invalid(
-                    "a dimension's points must be finite and apart, its size positive, its number at most 4000 bytes",
+                    "a dimension's points must be finite and apart along it, its direction a unit vector, its size \
+                     positive, its number at most 4000 bytes",
                 ))
             }
         }
@@ -273,7 +278,8 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
             let item = live_item(book, &sheet, &id)?;
             let body = match item.body.clone() {
                 Body::Note(n) => Body::Note(Note { text, extent, ..n }),
-                Body::Dimension(d) => Body::Dimension(Dimension { text, ..d }),
+                // Typed over, a measured number is kept as typed.
+                Body::Dimension(d) => Body::Dimension(Dimension { text, number: Number::Typed, ..d }),
                 _ => return Err(EditError::Invalid("only a note or a dimension has text")),
             };
             check_body(&body, item.size)?;

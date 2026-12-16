@@ -268,26 +268,82 @@ impl Note {
     }
 }
 
-/// A plain dimension (G4): the line between two points, extension lines and ticks across its ends, and its number
-/// on the reading side. The number is the length where the sheet is to scale, or typed; it may be left empty.
-/// Its drawing is derived ([`crate::dimension`]).
+/// A dimension (G4, M12): what it measures between its points, its line, extension lines and ticks, and its number
+/// on the reading side. Its drawing is derived ([`crate::dimension`]); its number is kept as text with how it was
+/// made, and the writer measures a measured one again whenever its points or its sheet's scale change.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Dimension {
+    pub kind: DimensionKind,
     pub a: Point2,
     pub b: Point2,
+    /// A point the dimension line passes through, off the points it measures, with extension lines from them to
+    /// it (a drawing's layout); `None`: the line runs through the points (the pad's plain dimension).
+    pub at: Option<Point2>,
     pub text: String,
+    pub number: Number,
     /// Height of the number, sheet units.
     pub em: f64,
     /// Sheet units per screen pixel when it was drawn.
     pub scale: f64,
 }
 
+/// What a dimension measures between its two points.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum DimensionKind {
+    /// The distance between them, its line parallel to them.
+    Aligned,
+    /// The distance between them along a fixed direction (a unit vector), its line along it.
+    Linear(Vec2),
+}
+
+/// How a dimension's number is made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Number {
+    /// Typed by hand, or left empty to be typed: kept as it is.
+    Typed,
+    /// Measured where the sheet is to scale, read the way the pad reads a length: mm or m, with the unit.
+    Readout,
+    /// Measured, in whole millimetres with no unit, as a drawing gives it (the drawing states its unit).
+    Plain,
+}
+names!(Number { Typed: "typed", Readout: "readout", Plain: "plain" });
+
 impl Dimension {
+    /// A plain dimension through `a` and `b` with a typed number (G4).
+    pub fn new(a: Point2, b: Point2, text: String, em: f64, scale: f64) -> Self {
+        Dimension { kind: DimensionKind::Aligned, a, b, at: None, text, number: Number::Typed, em, scale }
+    }
+
     /// The dimension where `place` puts it, so that it is drawn and read the way it lies.
     pub fn placed(&self, place: &Place) -> Dimension {
         let k = place.scale();
-        let (a, b) = (place.apply(self.a), place.apply(self.b));
-        Dimension { a, b, text: self.text.clone(), em: self.em * k, scale: self.scale * k }
+        let kind = match self.kind {
+            DimensionKind::Aligned => DimensionKind::Aligned,
+            DimensionKind::Linear(d) => DimensionKind::Linear(
+                Vec2::new(place.a * d.x - place.b * d.y, place.b * d.x + place.a * d.y) * (1.0 / k),
+            ),
+        };
+        let (a, b, at) = (place.apply(self.a), place.apply(self.b), self.at.map(|p| place.apply(p)));
+        Dimension { kind, a, b, at, em: self.em * k, scale: self.scale * k, ..self.clone() }
+    }
+
+    /// The distance it measures, in sheet units.
+    pub fn length(&self) -> f64 {
+        match self.kind {
+            DimensionKind::Aligned => self.a.distance(self.b),
+            DimensionKind::Linear(d) => (self.b - self.a).dot(d).abs(),
+        }
+    }
+
+    /// Its number measured on a sheet anchored by `anchor`, as it lies; `None` when it is typed. Empty where nothing
+    /// is to scale.
+    pub fn measured(&self, anchor: &Anchor) -> Option<String> {
+        let mm = anchor.world_per_unit().map(|k| self.length() * k);
+        match self.number {
+            Number::Typed => None,
+            Number::Readout => Some(mm.map(crate::scale::length).unwrap_or_default()),
+            Number::Plain => Some(mm.map(crate::scale::whole_mm).unwrap_or_default()),
+        }
     }
 }
 
