@@ -77,10 +77,9 @@ Representation (decided at 1.1):
 ### M0: hygiene before the kernel
 
 - [x] **0.1 T4: the budget checks in CI.** `site.yml` runs `node tools/pad-check.mjs` and `node tools/web-check.mjs`
-  after the builds, so a module over its size budget or a broken behaviour stops the publish. With `CI=true` the
-  timing budgets were reported, not enforced, until two runs were read (0.2). The two runs: input p99 0.41 and
-  0.33 ms of 1, load 150 and 130 ms of 1500, open 462 and 368 ms of 2000, edit 337 and 278 ms of 1000. Every timing
-  sat under half its budget, so CI now enforces them as the local run does.
+  after the builds, so a module over its size budget or a broken behaviour stops the publish. Two `CI=true` runs
+  (input p99 0.41 and 0.33 ms of 1, load 150 and 130 ms of 1500, open 462 and 368 ms of 2000, edit 337 and 278 ms of
+  1000) sat every timing under half its budget, so CI enforces the timing budgets as the local run does.
 - [x] **0.2 T11: the web client's matrices in f64.** The page's view maths (`apps/web/index.html`, between its "view
   maths" markers) composes in JavaScript numbers; the view keeps the eye at the origin, each model matrix holds its
   origin minus the eye, the clip plane and the section's points are moved the same way, and only then are f32 copies
@@ -92,94 +91,88 @@ Representation (decided at 1.1):
 - [x] **1.1 The crate and `curve`, part one.** `crates/plane` on `ludwig-math`, the layering table and
   `docs/WORKSPACE.md`, the decision "The 2D kernel is a crate on K0". `Seg`, `Arc`, `Circle`, `Curve`: construction
   with its refusals, `at`, `tangent`, `length`, `bbox` (ends plus the quadrant points inside the sweep), `reversed`.
-  Tests: closed-form values, ends returned exactly, bbox on all four quadrant crossings, wasm bits. Built as
-  planned; settled on the way: `t` outside `[0, 1]` is clamped, an arc's inner points turn the start's radius (so
-  they lie on its circle exactly to rounding), and a circle reverses to itself (it has no ends).
+  Tests: closed-form values, ends returned exactly, bbox on all four quadrant crossings, wasm bits. Settled: `t`
+  outside `[0, 1]` is clamped; an arc's inner points turn the start's radius (on its circle exactly to rounding); a
+  circle reverses to itself (it has no ends).
 - [x] **1.2 `curve`, part two.** `nearest(p) → (t, point)` (a segment's foot clamped to its ends; an arc's radial
   projection if inside the sweep, else the nearer end; the centre of a circle has no nearest point and says so, unlike
   the oracle's empty answer, O12), `split(t)` with the split point shared exactly by both pieces, `point_on(p, tol)`.
-  Property tests: `at(nearest(p).t)` is the nearest point, and split pieces join and keep their length. Built as
-  planned; settled on the way: `nearest` answers `None` from the centre of an arc as well as a circle; in an arc's gap
-  a tie goes to the start; `split` refuses a piece no longer than the tolerance; a circle has no ends, so it opens
-  with `Circle::arc(from, to)` at two places instead of `split(t)`; `t` is never −0.
+  Property tests: `at(nearest(p).t)` is the nearest point, and split pieces join and keep their length. Settled:
+  `nearest` answers `None` from an arc's centre too; in an arc's gap a tie goes to the start; `split` refuses a piece
+  no longer than the tolerance; a circle opens with `Circle::arc(from, to)` at two places, not `split(t)`; `t` is
+  never −0.
 - [x] **1.3 `hit`.** Segment–segment, segment–arc and arc–arc, with circles. The result is a list of `Cross { at, t1,
   t2 }`, `Touch { at, t1, t2 }` and `Overlap { at, t1: [a, b], t2: [c, d] }`. Lines and circles are decided by K0, and
   the hits are kept by their parameters inside each sweep (inside within the tolerance, so an end that lands on the
-  other curve counts). `fixtures/plane/hit.json` holds the closed form and the oracle's values from the probe (33
-  cases). The oracle's tolerance zones (O10) become points here. Built as planned; settled on the way: an overlap
-  carries its two points as well; two segments are on one line when either one's ends lie within the tolerance of
-  the other's line (decided along the segments, not over the whole model); a hit within the tolerance of an end that
-  lies on both curves is that end, bit for bit; isolated shared ends of curves on one carrier are touches; a circle's
-  overlap may pass `t` = 1 and keeps the other curve's `t2` continuous; the oracle throws on arcs of one circle that
-  meet end to end (O13) and splits overlaps at its seam (O14), and a touch comes back as two zones that meet at it
-  (O10, corrected), so the test reads a zone as one that holds our point.
+  other curve counts). `fixtures/plane/hit.json` holds the closed form and the oracle's values (33 cases); the
+  oracle's tolerance zones (O10) become points. Settled: an overlap carries its two points too; two segments are on
+  one line when either one's ends lie within the tolerance of the other's line (decided along the segments); a hit
+  within the tolerance of an end that lies on both curves is that end, bit for bit; isolated shared ends of curves on
+  one carrier are touches; a circle's overlap may pass `t` = 1 and keeps the other curve's `t2` continuous. The
+  oracle throws on arcs of one circle that meet end to end (O13), splits overlaps at its seam (O14), and returns a
+  touch as two zones that meet at it (O10, corrected), so the test reads a zone as one that holds our point.
 
 ### M2: snaps, and the first command end to end
 
 - [x] **2.1 `snap`, the targets.** Given the cursor, an aperture in mm (the host converts pixels), the curves with
   their keys and the kinds turned on, it returns the best target. Kinds in priority order: end, intersection, middle,
   centre, quadrant, perpendicular, tangent (from the last point), nearest; grid last. The highest kind with a target
-  inside the aperture wins, and then the nearest. The result is `Snap { at, kind, on: keys and parameters }`, enough to
+  inside the aperture wins, then the nearest. The result is `Snap { at, kind, on: keys and parameters }`, enough to
   rebuild the point later (dimensions follow it). That construction is also how an agent names a point: a click on an
-  intersection and an agent's "where A meets B" store the same thing. Built as planned; settled on the way: the kind
-  is read from `on` (`Snap::kind`), and `On::locate` rebuilds the point from the curves, bit for bit while they are
-  unchanged, following them when they move, `None` once they no longer make it; where a construction has several
-  points (two crossings, two feet on a circle, two tangents) its parameter picks the one meant; a tie within a kind
-  goes to the curve given first; a foot on a segment lies inside it (extensions: see 2.2); no tangent
-  from a point on or inside the circle; the grid is square, an origin and a step. Speed: the centre kind asks every
-  curve, the others only curves within the aperture, and the distance to an arc's circle rules most out before the
-  exact test. Over 10,000 curves a snap takes 0.18 ms (p99 0.55 ms) natively and 0.21 ms (p99 0.25 ms) on wasm
-  (`tests/snap_time.rs`, run by hand), so the spatial index waits.
+  intersection and an agent's "where A meets B" store the same thing. Settled: the kind is read from `on`
+  (`Snap::kind`); `On::locate` rebuilds the point from the curves, bit for bit while they are unchanged, following
+  them when they move, `None` once they no longer make it; where a construction has several points (two crossings,
+  two feet on a circle, two tangents) its parameter picks the one meant; a tie within a kind goes to the curve given
+  first; a foot on a segment lies inside it (extensions: see 2.2); no tangent from a point on or inside the circle;
+  the grid is square, an origin and a step. Speed: the centre kind asks every curve, the others only curves within
+  the aperture, and the distance to an arc's circle rules most out before the exact test. Over 10,000 curves a snap
+  takes 0.18 ms (p99 0.55 ms) natively and 0.21 ms (p99 0.25 ms) on wasm (`tests/snap_time.rs`, run by hand), so the
+  spatial index waits.
 - [x] **2.2 `snap`, tracking.** Ortho and polar rays from the last point (angle steps from `ludwig_math::angle`, exact
   at the 15° directions), horizontal and vertical lines through points the cursor rested on, and the crossings of those
-  lines with each other and with curves. A one-shot kind overrides the set for one pick. Built as planned in a module
-  `guide`; settled on the way: a guide is an unbounded line through a point at whole degrees (`Guide::polar` from the
-  last point, a step that divides 180; `Guide::ortho` through a rested point), and the host passes the guides in
-  `Ask`, so an agent can name any guide too. Two kinds join the order: `Track` (guides crossing each other or a curve)
-  after tangent, `Along` (the foot on a guide) after nearest, so targets on curves come first. A point on a horizontal
-  guide keeps the guide's y exactly, on a vertical one its x: the crossing of the last point's horizontal with a
-  rested point's vertical is the pair of coordinates, to the bit. Guides through one point do not snap to it. A
-  one-shot kind is `Kinds::only`; with no target the host refuses the pick. Ortho as a mode is the host asking
-  `Along` alone over the 90° set. The extension of a segment beyond a rested end waits for trim and extend (M6): its
-  angle is not a whole degree. `hit::line_hits` gives an unbounded line's hits with a curve. Speed with 18 guides is
-  unchanged (0.18 ms natively, 0.22 ms on wasm).
-- [x] **2.3 Decision D2 and the host.** Read the pad session's tool catalogue, then decide where Ludwig's 2D entities
-  live and which module carries them (see D2). Record the decision. Add the exact body and its codec with a round-trip
-  test. Settled: the book holds Ludwig's 2D as
-  `Body::Path`, segments and arcs end to end (`plane::path`: `Span`, `Path::new` naming a refused span, `spans`
-  giving the data back unchanged). Its record keeps every bit, and a refused span is named when read. The pad
-  paints a path in steps of at most 3° without sine, hits it, and never cuts it. The pad's module grew 2.7 KB gzip
-  (6.1 KB left); the snaps and Ludwig's tools go into a second module, as the snaps alone would overrun the pad's
-  budget (DECISIONS "Ludwig draws its 2D in the book, as exact paths; its tools are a second module").
+  lines with each other and with curves. A one-shot kind (`Kinds::only`) overrides the set for one pick; with no target
+  the host refuses the pick. Module `guide`: a guide is an unbounded line through a point at whole degrees
+  (`Guide::polar` from the last point, a step that divides 180; `Guide::ortho` through a rested point); the host
+  passes the guides in `Ask`, so an agent can name any guide too. Two kinds join the order: `Track` (guides crossing
+  each other or a curve) after tangent, `Along` (the foot on a guide) after nearest, so targets on curves come first.
+  A point on a horizontal guide keeps the guide's y exactly, on a vertical one its x: the crossing of the last
+  point's horizontal with a rested point's vertical is the pair of coordinates, to the bit. Guides through one point
+  do not snap to it. Ortho as a mode is the host asking `Along` alone over the 90° set. The extension of a segment
+  beyond a rested end waits for trim and extend (M6): its angle is not a whole degree. `hit::line_hits` gives an
+  unbounded line's hits with a curve. Speed with 18 guides is unchanged (0.18 ms natively, 0.22 ms on wasm).
+- [x] **2.3 Decision D2 and the host.** The book holds Ludwig's 2D as `Body::Path`, segments and arcs end to end
+  (`plane::path`: `Span`, `Path::new` naming a refused span, `spans` giving the data back unchanged), with an exact
+  codec: its record keeps every bit, and a refused span is named when read. The pad paints a path in steps of at most
+  3° without sine, hits it, and never cuts it. The pad's module grew 2.7 KB gzip (6.1 KB left of its budget); the
+  snaps would overrun it, so they and Ludwig's tools go into a second module (DECISIONS "Ludwig draws its 2D in the
+  book, as exact paths; its tools are a second module").
 - [x] **2.4 Line and polyline in the host, with snaps**, in four commits:
-  - [x] **2.4a The session takes plugged tools.** The catalogue becomes a value the pad's session is made with: the
-    pad's entries, and a host's entries, each replacing the pad's of its id or joining its group. A plugged kind is
-    an id, a factory and the controls it reads. The pad behaves as before; a test plugs a tool and picks it.
-    Built: `Catalogue` (resolved once into a list, `faults` for a host's tests), `Kind::Plug`, `Config.catalogue`.
-    The pad's module grew 458 B gzip, to 158,150 B (5.6 KB under).
+  - [x] **2.4a The session takes plugged tools.** The catalogue is a value the pad's session is made with: the pad's
+    entries, and a host's entries, each replacing the pad's of its id or joining its group. A plugged kind is an id,
+    a factory and the controls it reads. The pad behaves as before; a test plugs a tool and picks it. `Catalogue`
+    (resolved once; `faults` for a host's tests), `Kind::Plug`, `Config.catalogue`.
   - [x] **2.4b References and the batch** (`crates/drafting`, over `sketchbook` and `plane`). A point is a value or
     a snap's construction naming the sheet's curves by item and span (`On::map` carries a construction to those
     names). The sheet's paths are read where their places put them and resolve a reference bit for bit. A list of
     references builds lines (a path per segment; a later reference may name a segment made before it) or a
     polyline (one path, closed on request); a zero-length segment and a reference to a curve gone are refused.
-  - [x] **2.4c Line and polyline tools.** The tools take their picks from `snap` over the sheet's paths and their
-    own segments, with polar guides every 15° from the last point, and mark the target's kind (a shape per kind,
-    5 px, with its guides). A pick keeps its construction when it names only the sheet's curves, its point when it
-    names the line's own. Line keeps a path per segment as it goes; polyline one path at a double tap, closed by a
-    pick on the start or a triple tap. A zero-length pick is not taken. The D5 experiment holds: four picks by hand
-    and the typed batch of the same references build the same items, bit for bit, for line and closed polyline.
-  - [x] **2.4d The second module on the test site.** The web crate's feature `drafting` builds the second
-    module, `drafting.wasm`, which the pad's client loads on the page `?tools=drafting` with a book and settings of
-    its own; the landing page links it. `pad-check` drives it: a line end to end, a polyline whose first pick snaps
-    to the line's end to the bit and that closes on its start, the target's mark, and hover over 1003 paths at a p99
-    of 0.15 ms. Wasm cost for the M2 review: 504,671 B raw and 180,132 B gzip, +60.3 KB and +22.0 KB gzip over the
-    pad's module, which is unchanged. The size is recorded, not budgeted.
-- [x] **2.5 The pad's own tools on drafted paths.** Planned as erase and select over exact curves, and re-scoped at
-  the M2 review. A path is hit along the centreline the pad paints, which is exact on segments and follows 3° chords
-  on arcs. The eraser takes a path whole. Ludwig's tools draw only segments so far, so an exact pick would change
-  nothing yet. It moves to M6, where trim first needs a span and a side, and exact hits with arcs drawn to match
-  move to M4. Built instead: tests that a drafted path is selected by a window, moved in one step, erased whole and
-  brought back by one undo, and that a snap and a reference find it where it was moved.
+  - [x] **2.4c Line and polyline tools.** Picks come from `snap` over the sheet's paths and the tool's own segments,
+    with polar guides every 15° from the last point, and mark the target's kind (a shape per kind, 5 px, with its
+    guides). A pick keeps its construction when it names only the sheet's curves, its point when it names the line's
+    own. Line keeps a path per segment as it goes; polyline one path at a double tap, closed by a pick on the start
+    or a triple tap. A zero-length pick is not taken. The D5 experiment holds: four picks by hand and the typed batch
+    of the same references build the same items, bit for bit, for line and closed polyline.
+  - [x] **2.4d The second module on the test site.** The web crate's feature `drafting` builds `drafting.wasm`, which
+    the pad's client loads on the page `?tools=drafting` with a book and settings of its own; the landing page links
+    it. `pad-check` drives it: a line end to end, a polyline whose first pick snaps to the line's end to the bit and
+    closes on its start, the target's mark, and hover over 1003 paths at a p99 of 0.15 ms. The size is recorded in
+    the M2 review, not budgeted.
+- [x] **2.5 The pad's own tools on drafted paths.** Re-scoped at the M2 review from erase and select over exact
+  curves. A path is hit along the centreline the pad paints (exact on segments, 3° chords on arcs); the eraser takes
+  a path whole. Ludwig's tools draw only segments so far, so an exact pick would change nothing yet; it moves to M6,
+  where trim first needs a span and a side, and exact hits with arcs drawn to match move to M4. Built instead: tests
+  that a drafted path is selected by a window, moved in one step, erased whole and brought back by one undo, and that
+  a snap and a reference find it where it was moved.
 
 ### M3: transforms
 
@@ -189,7 +182,7 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   `L` stored as numbers, never as an angle. It is made by a move, by a turn about a point (a `Dir2` from
   `ludwig_math::angle`, so quarter turns are exact), by a uniform scale above zero, or by a mirror across the line
   through two points, whose entries come as ratios (exact on the axes and at 45°). It applies to points, curves and
-  paths, and a mirror turns arcs round. Settled on the way:
+  paths, and a mirror turns arcs round. Settled:
   - a row that keeps its own coordinate keeps it to the bit, so the fixed point, every point on an axis mirror's
     line, and each coordinate a quarter turn or an axis mirror leaves alone stay exact;
   - about the origin, a quarter turn only swaps and negates;
@@ -201,20 +194,18 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
 - [x] **3.2 The batch as a call (D5).** The session takes a host's batch as one call. The call is dry by default and
   answers with a proposal: the new or changed items' names, their paths, exact lengths, and a verdict on each check
   sent with it. The commit is a second call on the proposal's base version. Line and polyline go through it first.
-  If the session needs a plug for it, as 2.4a was for tools, that plug is its own commit first.
   - [x] 3.2a The plug. A plug's row takes a `Call`, its edits from JSON arguments. The session runs it dry: the edits
     are committed to a copy of the book, so a locked sheet or a refused edit shows in the proposal and not at the
     commit. The proposal names its base, the book's revision; any change to the book makes it stale. A check is an
     item's exact length, judged within the resolution. Only the drafting module exports the call and its commit, so
-    the pad's module stays at 158,214 B gzip (+64 B). pad-check keeps the best of three rounds for the drafting
-    hover's p99: on a loaded machine one round can stall, while a slow hover is slow in all three.
+    the pad's module is unchanged. pad-check keeps the best of three rounds for the drafting hover's
+    p99: on a loaded machine one round can stall, while a slow hover is slow in all three.
   - [x] 3.2b Line and polyline answer the call: their references as JSON, the proposal and commit equal to the
     hand's picks to the bit, ids, pens and scale included. A reference is `[x, y]` or `{"on": kind, ...}` with the
     snap's kinds and fields; a span left out is 0; no grid, as references resolve without one. A closed polyline
-    takes three points in the batch too, as by hand. The revision now moves only where the book changed, so an undo
+    takes three points in the batch too, as by hand. The revision moves only where the book changed, so an undo
     with nothing to undo leaves a proposal live. The client's `wasm.js` gains `call` and `commit`, and pad-check
-    calls a line on the drafting module, commits it, and has a stale commit refused. The drafting module is
-    187,649 B gzip (+3.2 KB), 8.9 KB under its ceiling.
+    calls a line on the drafting module, commits it, and has a stale commit refused.
 - [x] **3.3 Move and copy, and decision D6.** Each takes a base point and a target, both references or values. Copy
   keeps the originals and gives the copies new names. The tool works on the selection: two picks with snaps, with
   the items shown moved under the pointer.
@@ -230,7 +221,7 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   - [x] 3.3c Move and copy on both surfaces: their rows as plugs with the operator (two picks with snaps, the
     selection shown moved under the pointer, `carry` with `Motion::moved`, then done) and the call
     (`{"items", "base", "target"}`). The proposal reports added items and any changed item records. Approval
-    carries `{"base", "proposal"}`. Length checks currently index created paths in `made`. Failed checks block commit.
+    carries `{"base", "proposal"}`. Length checks index created paths in `made`. Failed checks block commit.
 - [x] **3.4 Rotate.** Pick the pivot, then a counter-clockwise bearing from the sheet's positive x-axis with snaps
   and polar guides. The typed call takes `{"items", "base", "degrees"}`. Both use the same motion and path
   validation. A snapped quarter turn matches the typed quarter turn to the bit. Escape cancels the draft.
@@ -245,97 +236,80 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
     refused as a no-op. Drafted paths keep their drawing pen and item ID. Other marks scale through their placement.
     Axis-specific factors are refused until K6. Preview geometry uses the same item transform as the edit.
 - [x] **3.6 Test-site build.** `pad-check` drives all five transforms in the drafting Wasm module and checks commit
-  and undo. CLI and loopback capability tests cover the same catalogue. The M3 drafting build was 196,266 B gzip.
-  Removing relocation padding in the stripped Wasm build at M4 reduced the current drafting module to
-  191,702 B gzip, 4,906 B below the unchanged ceiling. The shared Pad module was 155,495 B gzip.
+  and undo. CLI and loopback capability tests cover the same catalogue.
 
 ### M4: circle and arc
 
-- [x] **4.1a Circle constructors and D7.** `Circle::new` takes centre and radius. `build::circle_diameter`
-  and `build::circle_through` take diameter endpoints or three points. The circumcentre is solved in local
-  coordinates with the exact orientation sign, then checked against the three witnesses. The constructors
-  refuse unresolved geometry and model-space overflow. Closed-form cases cover far origins, shallow arcs
-  and collinearity. An OCCT 7.9.3 black-box probe agrees to the modelling tolerance on those cases.
-  `build::circle_path` writes two counter-clockwise semicircles with shared endpoints through the existing
-  path and file representation.
+- [x] **4.1a Circle constructors and D7.** `Circle::new` takes centre and radius. `build::circle_diameter` and
+  `build::circle_through` take diameter endpoints or three points. The circumcentre is solved in local coordinates
+  with the exact orientation sign, then checked against the three witnesses. The constructors refuse unresolved
+  geometry and model-space overflow. Closed-form cases cover far origins, shallow arcs and collinearity; an OCCT
+  7.9.3 probe agrees to the modelling tolerance. `build::circle_path` writes two counter-clockwise
+  semicircles with shared endpoints through the existing path and file representation.
 - [x] **4.1b Circle calls and pointer tool.** The pointer takes centre and point on the circumference, diameter
-  endpoints, or three points. Tab or the mode button cycles the constructions. Typed proposals take
-  `{"center": ref, "radius": number}`, `{"diameter": [ref, ref]}`, or `{"through": [ref, ref, ref]}`.
-  The hand and call share the constructors and agree bit for bit in the snapped fixtures. One edit adds the
-  circle. Reopen, undo and transforms retain the exact carrier. A snap names it by item and span 0, with
-  no endpoints. Existing two-arc paths keep their individual spans. The Wasm check measured 196,288 B gzip
-  for drafting and 156,378 B for Pad. The instrument update measured 202,035 B gzip for drafting and
-  161,997 B for Pad. The drafting gate moves to 200 KiB for the shared instrument work. The separate
-  Pad gate stays at 160 KiB. The subsequent view pass measured 203,099 B for drafting and 163,567 B
-  for Pad. Budget review precedes the next drafting tool.
-- [x] **4.2a Arc constructors.** `Arc::new` takes centre, start, end and sense. `build::arc_through`
-  uses the robust orientation of the three witnesses to choose the sweep. `build::arc_radius` takes a start, an
-  end, a radius and a side of the directed chord for a minor arc or semicircle. The kernel checks the witness
-  and arc extent. The OCCT 7.9.3 probe agrees on ordinary, major, shallow and translated three-point arcs.
-- [x] **4.2b Arc calls and pointer tool.** Typed arguments are
-  `{"through": [start, witness, end]}`, `{"start": ref, "center": ref, "end": ref, "ccw": bool}`,
-  or `{"start": ref, "end": ref, "radius": number, "side": "left" | "right"}`. Side is the direction
-  of the bow relative to the directed chord. The pointer cycles three points, centre CCW, centre CW,
-  and chord and bow. In centre modes the last pick sets the ray and keeps an on-circle snap exactly.
-  Chord mode uses signed bow height from the chord, up to a semicircle. Its radius can also be supplied
-  numerically through the typed call. Both paths save one analytic span with end references. Native and
-  Wasm tests verify the constructors, preview, exact hand and call results, undo and reopening.
-  Stable insertion sorting for the few intersections per curve pair reduced the drafting Wasm to
-  201,953 B gzip with arcs enabled on macOS. The Pages runner measured the Pad at 164,545 B gzip.
-  The Pad ceiling became 162 KiB for the measured deployment build.
-- [x] **4.2c Tangent continuation.** Once the first polyline segment is placed, Tab or the **Tangent arc**
-  button changes the next segment from a line to an arc. The outgoing direction of the previous segment,
-  including an arc, determines the new arc's start tangent. Collinear or unresolved endpoints leave
-  the tool waiting for a valid pick. The typed call adds optional `tangent_ends`, strictly increasing
-  zero-based end-vertex indices starting at 2 or later. A closed polyline's implicit closing vertex
-  is at `refs.length`. Straight polylines retain the existing default. Open and closed analytic chains
-  use one edit, with snapped preview, named spans, and exact endpoints after reopen. OCCT 7.9.3
-  agreed on left turns and collinearity in the 2D black-box probe. Its tangent overload returned a
-  different sweep and swapped endpoint order on the tested right-turn cases. Ludwig pins endpoint
-  order, initial direction, and signed sweep to the analytic fixture for both senses.
-- [x] **4.3a Tangent–tangent–radius kernel.** `tangent::tangent_radius` intersects the left and right
-  offsets of a line or the internal and external offsets of a circle. It returns isolated circles and their
-  two contacts in input order. It drops a concentric equal-radius branch with no unique contact and reports a
-  family when two offset carriers coincide. The fixed-radius tests cover all eight solutions, enclosing circles,
-  exact tangencies, no solution, and a model boundary. The OCCT 7.9.3 black-box comparison matched all isolated
-  centres and contacts within 1e-6 mm, including a large translation. OCCT reported zero isolated answers for
-  the parallel family. Ludwig gives that case an explicit refusal. The solver also accepts a bounded arc whose
-  circular carrier extends outside model space. The caller still checks each contact against the arc's sweep.
-- [x] **4.3b Tangent–tangent–radius in the drafting host.** Cycle Circle to **Two tangents and radius**.
-  Pick two finite edges on the desired sides near the contacts. The cursor's distance to the first carrier
-  sets the radius, or enter a radius in sheet units. Tap to place. The call accepts
+  endpoints, or three points; Tab or the mode button cycles them. Typed proposals take
+  `{"center": ref, "radius": number}`, `{"diameter": [ref, ref]}`, or `{"through": [ref, ref, ref]}`. The hand and
+  call share the constructors and agree bit for bit in the snapped fixtures. One edit adds the circle. Reopen, undo
+  and transforms retain the exact carrier. A snap names it by item and span 0, with no endpoints. Existing two-arc
+  paths keep their individual spans. The drafting gate moves to 200 KiB for the shared instrument work (budget
+  review precedes the next drafting tool); the separate Pad gate stays at 160 KiB.
+- [x] **4.2a Arc constructors.** `Arc::new` takes centre, start, end and sense. `build::arc_through` uses the robust
+  orientation of the three witnesses to choose the sweep. `build::arc_radius` takes a start, an end, a radius and a
+  side of the directed chord for a minor arc or semicircle. The kernel checks the witness and arc extent. The OCCT
+  7.9.3 probe agrees on ordinary, major, shallow and translated three-point arcs.
+- [x] **4.2b Arc calls and pointer tool.** Typed arguments are `{"through": [start, witness, end]}`,
+  `{"start": ref, "center": ref, "end": ref, "ccw": bool}`, or
+  `{"start": ref, "end": ref, "radius": number, "side": "left" | "right"}`. Side is the direction of the bow
+  relative to the directed chord. The pointer cycles three points, centre CCW, centre CW, and chord and bow. In
+  centre modes the last pick sets the ray and keeps an on-circle snap exactly. Chord mode uses signed bow height from
+  the chord, up to a semicircle; its radius can also be typed. Both paths save one analytic span with end
+  references. The Pad ceiling is 162 KiB for the measured deployment build.
+- [x] **4.2c Tangent continuation.** Once the first polyline segment is placed, Tab or the **Tangent arc** button
+  changes the next segment from a line to an arc. The outgoing direction of the previous segment, including an arc,
+  is the new arc's start tangent. Collinear or unresolved endpoints leave the tool waiting for a valid pick. The
+  typed call adds optional `tangent_ends`, strictly increasing zero-based end-vertex indices starting at 2 or later;
+  a closed polyline's implicit closing vertex is at `refs.length`. Straight polylines keep the default. Open and
+  closed analytic chains use one edit, with snapped preview, named spans, and exact endpoints after reopen. OCCT
+  7.9.3 agreed on left turns and collinearity; its tangent overload returned a different sweep and swapped endpoint
+  order on right turns. Ludwig pins endpoint order, initial direction and signed sweep to the analytic fixture for
+  both senses.
+- [x] **4.3a Tangent–tangent–radius kernel.** `tangent::tangent_radius` intersects the left and right offsets of a
+  line or the internal and external offsets of a circle. It returns isolated circles and their two contacts in input
+  order. It drops a concentric equal-radius branch with no unique contact and reports a family when two offset
+  carriers coincide (OCCT reported zero isolated answers for the parallel family; Ludwig refuses it explicitly). The
+  fixed-radius tests cover all eight solutions, enclosing circles, exact tangencies, no solution, and a model
+  boundary; OCCT matched all isolated centres and contacts within 1e-6 mm, including a large translation. The solver
+  accepts a bounded arc whose circular carrier extends outside model space; the caller still checks each contact
+  against the arc's sweep.
+- [x] **4.3b Tangent–tangent–radius in the drafting host.** Cycle Circle to **Two tangents and radius**. Pick two
+  finite edges on the desired sides near the contacts. The cursor's distance to the first carrier sets the radius,
+  or enter a radius in sheet units. Tap to place. The call accepts
   `{"tangent":[{"curve":{"item":"a","span":0},"near":[x,y]},{"curve":{"item":"b"},"near":[x,y]}],"radius":r}`.
-  The same construction rejects contacts beyond picked spans, checks orientation at each contact and
-  refuses a tie within tolerance. The result is one analytic circle. Native and WASI tests cover four side
-  pairs, arc-endpoint contact, rejected extensions, and equality of the numeric pointer and typed paths
-  through undo and reopen. The browser check drives preview with its contact marks and commits the same
-  exact circle. On macOS drafting measured 208,233 B gzip (+4,749 B). Pages measured 209,210 B gzip
-  with hover p99 0.123 ms. The drafting-only transfer ceiling is 206 KiB. Pages measured shared Pad at
-  164,874 B gzip with input p99 0.332 ms.
+  The construction rejects contacts beyond picked spans, checks orientation at each contact and refuses a tie within
+  tolerance. The result is one analytic circle. Tests cover four side pairs, arc-endpoint contact, rejected
+  extensions, and equality of the pointer and typed paths through undo and reopen. The drafting-only transfer ceiling is 206 KiB.
 - [x] **4.4a Three-tangent fixture.** [The case table](../fixtures/plane/tangent_three.json) covers all four
-  line/circle combinations, a narrow strip, no solution, a family and a large translation. Native and WASI
-  verify centre, radius, contact and perpendicularity residuals. OCCT 7.9.3 matched 22 candidates across the
-  eight cases. It returned only two of the eight branches for the three equal circles translated to
-  `(8,500,000, −7,000,000)` mm. The six remaining branches satisfy the independent equations and translate from
-  the local case. The repeated-line strip has a continuous family and no isolated solution in the capture.
-  Reproduction and derivations are in `lab/research/kernel-2d/tangent-three/`.
+  line/circle combinations, a narrow strip, no solution, a family and a large translation. Native and WASI verify
+  centre, radius, contact and perpendicularity residuals. OCCT 7.9.3 matched 22 candidates across the eight cases,
+  but returned only two of the eight branches for three equal circles translated to `(8,500,000, −7,000,000)` mm; the
+  six others satisfy the independent equations and translate from the local case. The repeated-line strip has a
+  continuous family and no isolated solution. Derivations are in `lab/research/kernel-2d/tangent-three/`.
 - [x] **4.4b Headless three-tangent solver.** Translate to a local origin. For each branch use signed line distance
-  equations and subtract squared circle distance equations to obtain linear constraints on centre and radius.
-  Solve the remaining quadratic on one-dimensional branches. Classify rank-deficient cases and check the
-  original unsquared distances and contacts on all supports. Use the case table to verify isolated solutions, families, permutations and translation before
-  qualifying the host.
+  equations and subtract squared circle distance equations to get linear constraints on centre and radius. Solve the
+  remaining quadratic on one-dimensional branches. Classify rank-deficient cases and check the original unsquared
+  distances and contacts on all supports. The case table verifies isolated solutions, families, permutations and
+  translation before the host is qualified.
 - [x] **4.4c Drafting picks.** Circle's **Three tangents** mode previews the circle and its three contacts before
-  the last pick commits. A typed `{"tangent": [pick, pick, pick]}` uses the same finite spans, picked sides,
-  contact ranking and ambiguity refusal as the pointer. The radius form still takes two picks.
+  the last pick commits. A typed `{"tangent": [pick, pick, pick]}` uses the same finite spans, picked sides, contact
+  ranking and ambiguity refusal as the pointer. The radius form still takes two picks.
 - [x] **4.5 Analytic drawing and picking.** The scene carries line and arc spans as f64 local offsets for both
-  preview and committed items. Point selection and eraser sweeps use analytic spans. Exact centre, quadrant,
-  tangent and perpendicular snaps remain enabled. The 25 m radius Chrome replay snaps where it paints the
-  arc, including the location where fixed sampling had put the ink about 28 px away. The exact hit fixture
-  exercises a rotated and scaled copy translated by millions of millimetres. Sketch hatch regions still use
-  polygon rings until the arrangement and analytic hatch work in M8 and M11.
+  preview and committed items. Point selection and eraser sweeps use analytic spans. Exact centre, quadrant, tangent
+  and perpendicular snaps remain enabled. The 25 m radius Chrome replay snaps where it paints the arc. The exact hit fixture exercises a rotated and scaled copy translated by millions
+  of millimetres. Sketch hatch regions still use polygon rings until the arrangement and analytic hatch work in M8
+  and M11.
 - [x] **4.6 Test-site gate.** The Wasm replay checks three-tangent preview, commit and undo. The dense input
-  fixture keeps all 1,000 candidate lines in one aperture, with the original snap tie order. The macOS
-  transfer review sets ceilings of 170 KiB for Pad and 222 KiB for drafting.
+  fixture keeps all 1,000 candidate lines in one aperture, with the original snap tie order. The transfer ceilings
+  are 170 KiB for Pad and 222 KiB for drafting.
 
 ### M5 Rectangle and polygon
 
@@ -359,45 +333,42 @@ distance from the first side.
 - [x] **6.1 Kernel.** Trim removes the interval under the pick between the nearest interior hits or the span's
   ends. A circle needs two distinct cuts and becomes one arc. Extend takes a free end to the first forward hit
   on a finite boundary. It follows the original line or circle. A miss, overlap or ambiguous pick refuses the edit.
-- [x] **6.2 Drafting.** Quick mode uses live exact spans on the active visible sheet. For a typed call, use
-  `{"pick":{"curve":{"item":"wall","span":0},"near":[250,0]}}` with optional `boundaries` containing named item/span
-  references. Choose a witness on the portion to remove for Trim or near the open end for Extend. Hover
-  draws the retained or extended geometry. A split keeps the original item ID on the first surviving path
-  and allocates an ID for the second. Both preserve the pen and commit in one undo step. Trimming a closed
-  polyline joins the surviving spans into one open path. Scope follows the active sheet's coordinate frame.
-  A typed proposal lists the preserved item in `changed` and any new fragment in `made`.
-- [x] **6.3 Wasm gate.** Exercise the four commands after transfer, including a split and an extension after
-  reopen. The drafting transfer ceiling is 234 KiB, with Pad and input budgets unchanged.
+- [x] **6.2 Drafting.** Quick mode uses live exact spans on the active visible sheet. A typed call takes
+  `{"pick":{"curve":{"item":"wall","span":0},"near":[250,0]}}` with optional `boundaries` (named item/span
+  references). The witness is on the portion to remove for Trim, near the open end for Extend. Hover draws the
+  retained or extended geometry. A split keeps the original item ID on the first surviving path and allocates an ID
+  for the second; both keep the pen and commit in one undo step. Trimming a closed polyline joins the surviving
+  spans into one open path. Scope follows the active sheet's coordinate frame. A typed proposal lists the preserved
+  item in `changed` and any new fragment in `made`.
+- [x] **6.3 Wasm gate.** The four commands run after transfer, including a split and an extension after reopen.
+  The drafting transfer ceiling is 234 KiB; Pad and input budgets are unchanged.
 
 ### M7 Fillet and chamfer
 
-- [x] **7.1 Headless corner solver.** Pick the sides to retain on two intersecting finite segments or circular
-  arc spans. Pick order gives the same geometry. The fillet follows the local analytic offset branch through
-  the sharp corner. Endpoint and offset tangency events bound the radius. A zero radius keeps a sharp
-  intersection. An oversized radius returns the largest resolved radius on the picked branch. Chamfer
-  setbacks run along the spans, including arc length, and refuse lengths beyond either kept side. Tangent
-  carriers refuse a positive-radius fillet. Use Extend first when the spans have a gap.
-- [x] **7.2 Pointer and typed input.** Pick two adjacent spans of one path, including its closing seam, or
-  the free corner ends of two paths. The preview and commit share the solver. Enter a radius or a common
-  setback in sheet units for the pointer tool. The fillet preview shows the applied radius when it is
-  reduced. Typed calls take `picks` with two `{curve:{item,span},near:[x,y]}` records plus `radius` or
-  `setbacks:[a,b]` in pick order. Dimensions are millimetres on model sheets and paper millimetres on paper
-  sheets. Both flows preserve untouched spans and pens. Separate items get a new connector in the current
-  pen. Proposals report reshaped items in `changed`, new connectors in `made`, and fully consumed items in
-  `removed`. One undo restores the entire corner edit.
-- [x] **7.3 Qualification.** Native and WASI test line–line, line–arc and arc–arc contacts,
-  pick-order independence, finite end and offset limits, the sharp case, refusal, and a translated input at
-  8.5 km. Drafting tests cover preview equality, exact closure, preserved spans and reopen. The browser
-  Wasm gate covers the typed radius limit, chamfer refusal, exact setbacks and undo/reopen. The drafting
-  transfer ceiling is 246 KiB.
+- [x] **7.1 Headless corner solver.** Pick the sides to retain on two intersecting finite segments or circular arc
+  spans; pick order gives the same geometry. The fillet follows the local analytic offset branch through the sharp
+  corner, and endpoint and offset tangency events bound the radius. A zero radius keeps a sharp intersection. An
+  oversized radius returns the largest resolved radius on the picked branch. Chamfer setbacks run along the spans
+  (arc length for arcs) and refuse lengths beyond either kept side. Tangent carriers refuse a positive-radius
+  fillet. Use Extend first when the spans have a gap.
+- [x] **7.2 Pointer and typed input.** Pick two adjacent spans of one path, including its closing seam, or the free
+  corner ends of two paths. Preview and commit share the solver. The pointer tool takes a radius or a common setback
+  in sheet units; the fillet preview shows the applied radius when it is reduced. Typed calls take `picks` (two
+  `{curve:{item,span},near:[x,y]}` records) plus `radius` or `setbacks:[a,b]` in pick order. Units are millimetres
+  on model sheets and paper millimetres on paper sheets. Untouched spans and pens are kept. Separate items get a new
+  connector in the current pen. Proposals report reshaped items in `changed`, new connectors in `made`, and fully
+  consumed items in `removed`. One undo restores the whole corner edit.
+- [x] **7.3 Qualification.** Native and WASI test line–line, line–arc and arc–arc contacts, pick-order
+  independence, finite end and offset limits, the sharp case, refusal, and a translated input at 8.5 km. Drafting
+  tests cover preview equality, exact closure, preserved spans and reopen; the browser Wasm gate covers the typed
+  radius limit, chamfer refusal, exact setbacks and undo/reopen. The drafting transfer ceiling is 246 KiB.
 
 ### M8 The arrangement experiment
 
-- [x] **8.1 Fix the acceptance cases.** [The arrangement fixture](../fixtures/plane/arrangement.json) records
-  input spans, split topology, bounded face areas and holes. The tangent line must split at the contact
-  and leave a single disk face. Overlapping circular arcs must contribute one shared edge. The medians
-  of the triangle must meet at one vertex and make six equal faces. The arched frame must make a face
-  with one hole and a separate bounded face for the opening.
+- [x] **8.1 Fix the acceptance cases.** [The arrangement fixture](../fixtures/plane/arrangement.json) records input
+  spans, split topology, bounded face areas and holes. A tangent line splits at the contact and leaves a single disk
+  face. Overlapping circular arcs contribute one shared edge. The medians of a triangle meet at one vertex and make
+  six equal faces. The arched frame makes a face with one hole and a separate bounded face for the opening.
 - [x] **8.2 Build the headless graph** in `plane::graph`, exact arc edges throughout.
   - [x] 8.2a Canonical input and splits. Order the curves by kind, then by their coordinates' bits (−0.0 folded
     to 0.0), and each curve's direction (a segment from its smaller end, an arc counter-clockwise), so nothing
@@ -421,10 +392,10 @@ distance from the first side.
     counted.
   - Tests: the four fixture cases; every permutation and reversal of each case's inputs gives the same graph to
     the bit; the same bits on WASI.
-- [x] **8.3 Compare the faces.** The closed forms and the Open CASCADE 7.9.3 planar face area capture
-  agree to within `1e-6 mm²` on all four cases. The capture measures preassembled expected wires
-  separately from Ludwig's graph. The fixture checks Ludwig's topology directly. If the face results
-  still disagree after three commits to the experiment, stop and re-plan with the cases that fail.
+- [x] **8.3 Compare the faces.** The closed forms and the Open CASCADE 7.9.3 planar face area capture agree to
+  within `1e-6 mm²` on all four cases. The capture measures preassembled expected wires separately from Ludwig's
+  graph; the fixture checks Ludwig's topology directly. Stop rule: if the face results still disagreed after three
+  commits to the experiment, stop and re-plan with the cases that fail.
 
 ### M11 Boundary, area, measure, hatch
 
@@ -437,11 +408,12 @@ their ends; the hatch clip in `ludwig-material` takes arc edges. Steps set at th
   face and its opening by pick; a ring's hole; a C's two ends.
 - [x] **11.2 Area, perimeter and centroid.** `math::area::loop_moments`, the area and first moments of a loop of
   lines and arcs in closed form (a segment's triangle from a local origin, an arc's segment about its centre,
-  `|w|² (w.y, −w.x) / 12` for the chord `w`); `Graph::measure`, a face's measures net of its holes. Tests: the fixture's faces, a half disc's centroid at `4r/3π`, the same 8.5 km away.
+  `|w|² (w.y, −w.x) / 12` for the chord `w`); `Graph::measure`, a face's measures net of its holes. Tests: the
+  fixture's faces, a half disc's centroid at `4r/3π`, the same 8.5 km away.
 - [x] **11.3 The hatch clip on arcs.** `math::area::loop_crossings`, where a loop of lines and arcs crosses a line,
-  half-open, with `loop_winding` on it, and `loop_extent` across it; `material::hatch_rings` takes rings (`Ring`) whose edges may be arcs (D8), plain rings
-  giving the same bits as before. Tests: the hatch tests unchanged; a disc's dashes end on its circle; a ring's
-  dashes skip its hole.
+  half-open, with `loop_winding` on it, and `loop_extent` across it; `material::hatch_rings` takes rings (`Ring`)
+  whose edges may be arcs (D8), plain rings giving the same bits as before. Tests: the hatch tests unchanged; a
+  disc's dashes end on its circle; a ring's dashes skip its hole.
 - [ ] **11.4 The commands.** Boundary (a closed path per loop of the face), area and measure (a reading that keeps
   nothing) and Ludwig's section hatch, by pick and as calls, the hatch keeping its arcs (D8). Tests: the hand
   equal to the call to the bit; reopen; the arched frame through MCP. Boundary works natively (`drafting::region`,
@@ -454,17 +426,15 @@ their ends; the hatch clip in `ludwig-material` takes arc edges. Steps set at th
   form (`fixtures/mcp/area.txt`). A distance by hand stays the pad's measure, a dimension (G4). Decision: "A
   reading row keeps nothing; the agent measures it".
 - [x] **11.4a The analysis module (from 11.5, moved ahead).** `graph` costs the drafting module about 30 KiB gzip
-  (277 KiB against 246): about 10 KiB in sorts, maps and sets that one shared sort and plain vectors would
-  remove, the rest the arrangement itself. So the split comes first. `plane::region` answers the face under a
-  point (loops and moments) from curves and writes the question and the answer as exact bytes. A third
-  module, `analysis.wasm` (its own exports-only crate), runs it. The drafting module, built without drafting's
-  `analysis` feature, asks through one import that the page fills when that module has loaded, after first
-  paint; before then the tool says it is loading. Native hosts link the code directly. Tests: the page's
-  boundary equals the native one to the bit; `analysis.wasm` under a ceiling of its own; the drafting module
-  back under 246 KiB with no graph code; hover within the input gate. Done: the page's proposal for the arched
-  frame equals the native bridge's (`fixtures/plane/boundary.json`) by call and by hand; the drafting module
-  250,837 B gzip, `analysis.wasm` 50,271 B under 52 KiB; a boundary hover's p99 0.05 ms. Decision: "The page's
-  region search is a third module, asked through the page".
+  (277 KiB against 246 KiB), about 10 KiB of it in sorts, maps and sets that one shared sort and plain vectors would
+  remove. So the split comes first. `plane::region` answers the face under a point (loops and moments) from curves
+  and writes the question and the answer as exact bytes. A third module, `analysis.wasm` (its own exports-only
+  crate), runs it. The drafting module, built without drafting's `analysis` feature, asks through one import that
+  the page fills when that module has loaded, after first paint; before then the tool says it is loading. Native
+  hosts link the code directly. Tests: the page's boundary equals the native one to the bit; `analysis.wasm` under a
+  ceiling of its own; the drafting module back under 246 KiB with no graph code; hover within the input gate. Done:
+  the page's proposal for the arched frame equals the native bridge's (`fixtures/plane/boundary.json`) by call and
+  by hand; `analysis.wasm` under 52 KiB; a boundary hover's p99 0.05 ms. Decision: "The page's region search is a third module, asked through the page".
 - [ ] **11.5 Qualification.** Native and WASI; the Wasm cost of each module measured against its ceiling (the
   drafting module, 1.0 KiB under 246 KiB at 11.4a, 11 B over it on CI with Area, 4.0 KiB under after one sort;
   `analysis.wasm`, 2.9 KiB under 52 KiB, then 8.7 KiB under).
@@ -516,66 +486,45 @@ M13, plot with M14.
 
 (One entry per finished milestone, newest first.)
 
-**M8, the arrangement (2026-12-15).** Built in three commits, inside the stop rule:
-- `math::area::loop_winding`, the winding number of a loop of lines and arcs, each arc cut at its top and bottom;
-- `plane::graph`: `arrange` gives a `Graph` of vertices, exact `Edge`s with their sources, `Face`s with holes and
-  net area, and the pieces outside; `Refusal` names the point (`Crowded`, `MissedTouch`, `SameCarrier`, `Faces`).
-  561 source lines (`graph.rs`, `graph/faces.rs`).
-- Tests: the four fixture cases against the closed forms and the oracle within `1e-6 mm²`; 48 shuffled and reversed
-  inputs per case equal to the bit; a golden of each case's graph, equal on WASI; circles alone, in a ring, cut by
-  a chord and a tangent; a hole in an arc's bulge; loose and dangling strokes; two refusals.
+**M8, the arrangement (2026-12-15).** Built in three commits, inside the stop rule: `math::area::loop_winding`
+(the winding number of a loop of lines and arcs, each arc cut at its top and bottom) and `plane::graph` (`arrange`
+gives a `Graph` of vertices, exact `Edge`s with their sources, `Face`s with holes and net area, and the pieces
+outside; `Refusal` names the point: `Crowded`, `MissedTouch`, `SameCarrier`, `Faces`), 561 source lines. Tests: the
+four fixture cases against the closed forms and the oracle within `1e-6 mm²`; 48 shuffled and reversed inputs per
+case equal to the bit; a golden of each graph, equal on WASI; circles alone, in a ring, cut by a chord and a
+tangent; a hole in an arc's bulge; loose and dangling strokes; two refusals.
+- Grew: the midpoint rule covers any curve whose cuts merged, not only a circle's halves; holes are found by
+  winding, since the leftmost vertex is wrong for a bulging arc; the loop area is checked at four times the
+  tolerance, as vertices may sit two tolerances off a carrier.
+- Cut: nothing. Still open: holes are found by testing each outer boundary against every face, quadratic in the
+  pieces; a box prefilter comes when a drawing needs it. `SameCarrier` and `Faces` are guards no test reaches, since
+  `hit` merges what they would catch.
+- Wasm cost: none; `graph` enters a module at M11. Next: M11 planned from this graph.
 
-Grew: the midpoint rule covers any curve whose cuts merged, not only a circle's halves; holes are found by winding,
-since the leftmost vertex is wrong for a bulging arc; the loop area is checked at four times the tolerance, as
-vertices may sit two tolerances off a carrier.
-Cut: nothing. Still open: holes are found by testing each outer boundary against every face, quadratic in the
-pieces; a box prefilter comes when a drawing needs it. `SameCarrier` and `Faces` are guards no test reaches,
-since `hit` merges what they would catch.
-Wasm cost: none; `graph` enters a module at M11.
-Next: M11 planned from this graph.
-
-**M3–M7, catch-up (2026-12-15).** These closed without their review; this entry covers them together.
-- Built: transforms with the call and its commit (M3, D5, D6); circle, arc, tangent continuation, the
-  tangent–tangent–radius and three-tangent solvers and analytic picking (M4); rectangle and polygon (M5); trim and
-  extend on finite boundaries (M6); fillet and chamfer on picked corners (M7). Each on both surfaces, native and
-  WASI, with an OCCT 7.9.3 capture where a closed form needs one.
+**M3–M7, catch-up (2026-12-15).** These closed without their review. Built: the steps above, each on both surfaces,
+native and WASI, with an OCCT 7.9.3 capture where a closed form needs one.
 - Grew: M4 into six steps (4.1–4.6), against the plan's four; three commits (4c6bd1e, ef45d3d, ddac632) ran
   1,000–1,300 lines against rail 1.
 - Cut: nothing; sketch hatch regions stay polygon rings until M11.
-- Wasm cost: the drafting ceiling rose each time, 192 → 206 → 210 → 222 → 234 → 246 KiB; on 2026-12-15 the module
-  is 247,999 B gzip, 3.8 KiB under it, and Pad 171,802 B, 2.2 KiB under 170 KiB. No single function dominates
-  (largest 11 KB of 651 KB code). M14's page writer goes to a module of its own instead of another raise.
+- Wasm cost: the drafting ceiling rose 192 → 206 → 210 → 222 → 234 → 246 KiB; on 2026-12-15 the module is
+  247,999 B gzip, 3.8 KiB under it, and Pad 171,802 B, 2.2 KiB under 170 KiB. No single function dominates (largest
+  11 KB of 651 KB code). M14's page writer goes to a module of its own instead of another raise.
 - Next: the MCP adapter (PLAN N2), then M8 as sharpened in 8.2a–c, then M11 and M12 planned at the M8 review.
 
-**M2, snaps and the first command end to end (2026-12-13).** Built:
-- `snap` with tracking `guide`s: nine kinds and two along guides, each keeping the construction that rebuilds its
-  point;
-- `path` and `Body::Path` in the book (D2);
-- the session's plugged catalogue;
-- the `drafting` crate: references, the batch, line and polyline tools and the target's mark;
-- its module on the test site.
+**M2, snaps and the first command end to end (2026-12-13).** Built: `snap` with tracking `guide`s, `path` and
+`Body::Path` in the book (D2), the session's plugged catalogue, the `drafting` crate and its module on the test
+site: 647 source lines in `plane` and 464 in `drafting`; the hand and the batch meet to the bit (D5).
+- Grew: 2.4 looked past twice its size and was split into four commits before it was written; `On::map`,
+  `On::curves`, `Kinds::only`, and the `Track` and `Along` kinds.
+- Cut: 2.5's exact pick and hits, moved to M4 and M6 (see 2.5).
+- Wasm cost: the pad's module grew 3.2 KB gzip, to 158,150 B, 5.6 KB under its 160 KB. The drafting module is
+  180,132 B gzip, 22.0 KB over the pad; `pad-check` holds it under 192 KB, a ceiling looked at again after each
+  milestone.
+- Next: D5 decided as proposed; M3 and M4 planned to the step. The batch becomes a call at 3.2, so each later
+  command has both surfaces from the start.
 
-That is 647 source lines in `plane` and 464 in `drafting`, and the hand and the batch meet to the bit (D5).
-
-Grew:
-- 2.4 looked past twice its size and was split into four commits before it was written.
-- `On::map` and `On::curves` carry a construction to the sheet's names.
-- `Kinds::only`, and the `Track` and `Along` kinds.
-
-Cut: 2.5's exact pick and hits, moved to M4 and M6 (see 2.5).
-
-Wasm cost:
-- The pad's module grew 3.2 KB gzip, to 158,150 B, 5.6 KB under its 160 KB.
-- The drafting module is 180,132 B gzip, 22.0 KB over the pad. `pad-check` now holds it under 192 KB, a ceiling
-  looked at again after each milestone.
-
-Next: D5 is decided as proposed. M3 and M4 are planned to the step above. The batch becomes a call at 3.2, so each
-later command has both surfaces from the start.
-
-**M1, curves and their hits (2026-12-13).** Built: `curve` (construction with its refusals, point, tangent, length,
-tight box, reversal, nearest point, point on, split, a circle opened by `Circle::arc`) and `hit` (crossings, touches,
-overlaps with both curves' parameters); 640 source lines, 28 tests with properties, the 33 fixture cases against the
-closed form and the oracle, 18 values pinned to the bit and equal on wasm. Grew: `Overlap.at`, `Curve::ends`, the
-plane fixture format, `serde_json` as a test-only dependency (the workspace already ships it). Cut: nothing; each step
-stayed near its size. Wasm cost: none yet, as `plane` is in no module; it is measured when it enters one at 2.4. Next,
-M2 as planned (2.1–2.5), with the D5 research in `lab/research/agent-access/` before 2.4.
+**M1, curves and their hits (2026-12-13).** Built: `curve` and `hit`; 640 source lines, 28 tests with properties, the
+33 fixture cases against the closed form and the oracle, 18 values pinned to the bit and equal on wasm. Grew:
+`Overlap.at`, `Curve::ends`, the plane fixture format, `serde_json` as a test-only dependency (the workspace already
+ships it). Cut: nothing. Wasm cost: none yet, as `plane` is in no module; it is measured when it enters one at 2.4.
+Next, M2 as planned (2.1–2.5), with the D5 research in `lab/research/agent-access/` before 2.4.
