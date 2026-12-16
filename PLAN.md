@@ -22,16 +22,10 @@ points here. An item is done when its exit holds, its gates are green, and its s
 that reaches a client also says what to try on the test site, checked on the published build. The
 review of 2026-12-15 that set this order is in `lab/research/plan-review-2026-12-15/`.
 
-Each step (method of 2026-12-16; the tool rhythm is in the owner's global instructions): the next step and its
-exit only; types and the test first; inner loop `cargo check`/`cargo test -p` on one crate, the full gates once at
-the end; review the diff, commit and push on green; a three-line receipt (step, exit, commit). A geometry step
-writes its exact invariants first: input order and reversal equal to the bit, Euler's count, closed-form areas.
-
-Crate labels for the studio map, done 2026-12-16 between 11.2 and 11.3: every `Cargo.toml` has a `description`
-and `[package.metadata.agora] layer` (0 primitives, 1 contracts, 2 modules and adapters, 3 engines, 4 session,
-5 control and surface, 6 hosts, 7 interface); no crate uses a higher layer. Three crates span two layers and may
-split later: `engine` (session 4, the build cache that runs the kernel 3), `sketchbook` (session 4, its
-recognizers, aids and tools 5) and `preview` (the JSON API 5, the loopback server 6).
+Each step: its exit only; types and the test first; `cargo check` and `cargo test -p` on one crate, the full
+gates once at the end; review the diff, commit and push on green; a three-line receipt (step, exit, commit). A
+geometry step writes its exact invariants first: input order and reversal equal to the bit, Euler's count,
+closed-form areas.
 
 | # | Work | Exit | Plan |
 |---|---|---|---|
@@ -94,12 +88,12 @@ Run the same headless sequence on two open-source kernel candidates: sketch, ext
 - [x] Harness: one neutral runner that reads `frame-detail.json` and drives a candidate through the eight operations. Kernel-specific code sits behind a narrow adapter; the runner, expectations and report format are shared. The failure cases run in fresh documents and must not mutate state.
 - [x] Candidate A, Open CASCADE 7.9.3 behind the owned bridge (`crates/geometry-occt`). Shapes stay in a C++ session; Rust holds transient `ShapeKey`s; OCCT exceptions become typed `KernelError`s. 139/139 checks pass on one Mac; repeated runs give identical numbers.
 - [x] Candidate B, Truck, same fixture and runner, no special-cased operations.
-- [x] First receiving-app import: FreeCAD 1.0.2 with OCCT 7.8.1 opened the millimetre and metre AP242 frame files. Both returned one valid solid, 1,200 × 1,600 × 90 mm bounds, 63,457,819.06423 mm³ volume and two R1275 circular edges.
+- [x] First receiving-app import: an open-source CAD application on OCCT 7.8.1 opened the millimetre and metre AP242 frame files. Both returned one valid solid, 1,200 × 1,600 × 90 mm bounds, 63,457,819.06423 mm³ volume and two R1275 circular edges.
 - [ ] Exchange: qualify second-round-trip losses through a receiving application, additional fixtures and the supported entity subset.
 - [ ] Reproduce the better run on a second machine or a clean build with the same numbers.
 - [ ] Decision record in `docs/decisions/kernel.md`: backend, license and redistribution obligations, measured tradeoffs, rejected candidate and why. No selection before the reproduced numbers exist.
 
-**Qualification (2026-12-09):** Preview 0 is runnable (see below). `ludwig qualify` runs the fixture end to end on OCCT 7.9.3 (Homebrew, Apple Silicon): profile, prism, through-cut, validation, measurement, six occurrences, width edit with a stale-revision rejection, section with an analytic R1275 edge, AP242 STEP in mm and m with a second round trip, six failure cases with the state unchanged, the nearby valid cut and the georeference check. Verdict `pass`, 139/139 checks, volume deltas below 1e-6 mm³ (2e-5 mm³ via the metre file). Without `--features occt` it exits 3. Truck 0.6 (`--backend truck`) runs in 1.1 s and fails 22 of 88 checks plus 5 steps: no exact volume, no boolean verification, no analytic circle or plane section, STEP AP214 in mm only (`crates/geometry-truck/README.md`). `ludwig qualify` runs the kernel on a worker thread and writes a partial report with a failing `watchdog` step if nothing completes within `--timeout` seconds. Next: an independent STEP analyser and a receiving application on the exported files; a clean second build reproducing the numbers; then the decision record. Timings are recorded per step; peak memory is not yet.
+**Qualification (2026-12-09):** Preview 0 is runnable (see below). `ludwig qualify` runs the fixture end to end on OCCT 7.9.3: `pass`, 139/139 checks, volume deltas below 1e-6 mm³ (2e-5 mm³ via the metre file); without `--features occt` it exits 3. Truck 0.6 fails 22 of 88 checks plus 5 steps (`crates/geometry-truck/README.md`). The kernel runs on a worker thread; past `--timeout` seconds the report ends with a failing `watchdog` step. Timings are recorded per step; peak memory is not yet.
 
 **Acceptance:** operations 1 to 6 and the exchange check hold within tolerance, every failure case is a typed error with the document unchanged, and the run repeats with identical numbers. Timings and peak memory are recorded per step but not yet gated; the reference budgets come from the selected candidate's reproducible run.
 
