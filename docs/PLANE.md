@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** 13.2, the capitals. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** 13.3, a line of text. The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -512,13 +512,13 @@ height, anchor, angle) carries it. Steps:
   1.8 to 20 mm in a √2 series; nine alignment points, decimals aligned on the sign. Ours: every other glyph's shape
   and width, and the thousands space, a glyph of no width. Found: the review's "about h/10" spacing was wrong; word
   and line spacing stay open for the title block (M14). Done 2026-12-16.
-- [ ] **13.2 The glyphs** (`plane::letter`, a new module): each glyph exact segments and arcs on the grid, in units
+- [x] **13.2 The glyphs** (`plane::letter`, a new module): each glyph exact segments and arcs on the grid, in units
   of d (the height is 10), with its width and advance. In `plane` because the number's layout lives in `sketchbook::dimension`, which
   reaches `plane` and never `drafting`, and M14's writers reach it too. The set: digits, `. , - + ± × ° Ø R / ′ ″`,
   the thin space that groups thousands (an advance, no strokes), and capitals for the title block; small letters
   come with the notes, later. Tests: each glyph inside its box; strokes that do not meet keep at least a line width
-  apart; a golden of the table, equal on WASI. Built 2026-12-16: the digits, the signs, R and the thin space, every
-  point on the half grid or a 3-4-5 point of a 2.5d circle, so exact in binary; the capitals are next.
+  apart; a golden of the table, equal on WASI. Done 2026-12-17: every point on an eighth of the grid or a 3-4-5
+  point of a 2.5d circle, so exact in binary; widths 1d (I) to 9d (W), most 6d; O 7d against the figure 0's 6d.
 - [ ] **13.3 A line of text:** `letter::set` lays a string out as segments and arcs at a height, from an anchor
   (start, centre or end), along a direction, with the grid's spacing, and gives its width; a character outside the
   table is refused and named. Tests: widths in closed form; a quarter turn exact; 8.5 km out as at home.
