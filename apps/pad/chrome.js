@@ -32,7 +32,8 @@ const ZOOM = [
 export class Chrome {
   /**
    * `send(cmd)` runs a pad command and says whether the pad took it; `pad.book()` gives the book's text;
-   * `canvas` is the drawn sheet; `on.mode(m)` acts on a mode the pad sent, `on.launch(key)` on the launch key.
+   * `canvas` is the drawn sheet; `on.mode(m)` acts on a mode the pad sent, `on.launch(key)` on the launch key;
+   * `on.pictures` holds the kept pictures' bytes, which a saved file carries.
    */
   constructor(root, send, pad, canvas, screen, plot, on) {
     const $ = (sel) => root.querySelector(sel);
@@ -65,7 +66,10 @@ export class Chrome {
     this.calibrate = new Calibrate($('#calibrate'), send);
     this.settings = new Settings($('#settings'), send, (at) => this.calibrate.toggle(at), plot);
     const toast = (t) => this.toast(t);
-    this.file = new FileMenu($('#file'), { pad, send, toast, canvas, settings: (at) => this.settings.toggle(at) });
+    this.file = new FileMenu($('#file'), {
+      pad, send, toast, canvas, settings: (at) => this.settings.toggle(at),
+      pictures: on.pictures, named: () => this.state?.pictures ?? [],
+    });
     this.writer = new Writer($('#note'), send);
     this.rest = new Rest();
     this.state = null;

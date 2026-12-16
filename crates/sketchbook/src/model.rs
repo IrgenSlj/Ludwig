@@ -598,6 +598,18 @@ impl Book {
     pub fn sheet(&self, id: &SheetId) -> Option<&Sheet> {
         self.sheets.iter().find(|s| s.head.meta.id == id.0)
     }
+    /// The kept pictures its live sheets name, by hash, each once and in order: the bytes a saved file carries.
+    pub fn pictures(&self) -> Vec<&str> {
+        let mut out: Vec<&str> = (self.sheets.iter().filter(|s| !s.head.meta.deleted).flat_map(Sheet::live))
+            .filter_map(|i| match &i.body {
+                Body::Image(p) => Some(p.hash.as_str()),
+                _ => None,
+            })
+            .collect();
+        ludwig_math::sorted::sort_by(&mut out, |a, b| a.cmp(b));
+        out.dedup();
+        out
+    }
     pub(crate) fn sheet_mut(&mut self, id: &SheetId) -> Option<&mut Sheet> {
         self.sheets.iter_mut().find(|s| s.head.meta.id == id.0)
     }

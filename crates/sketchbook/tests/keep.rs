@@ -51,9 +51,11 @@ fn a_kept_frame_lies_where_the_screen_showed_it_on_an_endless_sheet_under_the_dr
         assert!(near(*got, Point2::new(x, y)), "{got:?} is not ({x}, {y})");
     }
 
-    // One undo takes the sheet and the picture back.
+    // The page saves its bytes with the book; one undo takes the sheet and the picture back.
+    assert_eq!(r.pad.chrome().pictures, [HASH]);
     r.cmd(r#"{"do":"undo"}"#);
     assert!(r.pad.chrome().sheets.iter().all(|s| s.name != "Screen 1"));
+    assert!(r.pad.chrome().pictures.is_empty());
 }
 
 #[test]
@@ -69,6 +71,7 @@ fn the_latest_frame_lies_directly_under_the_sheet_we_draw_on() {
     r.cmd(&format!(r#"{{"do":"move_sheet","sheet":"{drawing}","by":-1}}"#));
     assert!(kept(&mut r, HASH, 8, 8, "Screen 2"));
     assert_eq!(names(&r), ["Screen 1", "Screen 2", top.as_str(), "Ludwig 1"]);
+    assert_eq!(r.pad.chrome().pictures, [HASH], "named once");
 }
 
 #[test]

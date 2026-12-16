@@ -69,3 +69,56 @@ export class Pictures {
     return within('readonly', (s) => s.get(name));
   }
 }
+
+// A saved file with pictures (N6c.3): the book's text exactly, and the bytes of each picture it names, by hash. A
+// book that names none is saved as it is.
+const FILE = 'ludwig.sketch-file/1';
+
+const dataUrl = (blob) =>
+  new Promise((ok, no) => {
+    const r = new FileReader();
+    r.onload = () => ok(r.result);
+    r.onerror = () => no(r.error);
+    r.readAsDataURL(blob);
+  });
+
+function bytesOf(url) {
+  const comma = url.indexOf(',');
+  const head = url.slice(0, comma);
+  if (!/^data:image\/[a-z+.-]+;base64$/.test(head)) throw new Error('a picture in the file is not an image');
+  const type = head.slice(5, head.indexOf(';'));
+  return new Blob([Uint8Array.from(atob(url.slice(comma + 1)), (c) => c.charCodeAt(0))], { type });
+}
+
+/** The file for `book`, which names the pictures `names`; `missing` counts those this browser does not have. */
+export async function pack(book, names, pictures) {
+  if (!names.length) return { blob: new Blob([book], { type: 'application/json' }), missing: 0 };
+  const kept = {};
+  let missing = 0;
+  for (const name of names) {
+    const blob = await pictures.blob(name);
+    if (blob) kept[name] = await dataUrl(blob);
+    else missing++;
+  }
+  const text = JSON.stringify({ format: FILE, book, pictures: kept });
+  return { blob: new Blob([text], { type: 'application/json' }), missing };
+}
+
+/** The book's text in a file's text. A file with pictures stores them first, each checked against its name. */
+export async function unpack(text, pictures) {
+  let file;
+  try {
+    file = JSON.parse(text);
+  } catch {
+    return text; // the pad says what is wrong with it
+  }
+  if (file?.format !== FILE) return text;
+  for (const [name, url] of Object.entries(file.pictures ?? {})) {
+    const blob = bytesOf(url);
+    const named = await hash(await blob.arrayBuffer());
+    if (named !== name) throw new Error('a picture in the file does not match its name');
+    await pictures.put(blob);
+  }
+  if (typeof file.book !== 'string') throw new Error('the file holds no book');
+  return file.book;
+}

@@ -5,15 +5,17 @@
 import { h } from './dom.js';
 import { icon } from './icons.js';
 import { Panel } from './panel.js';
+import { pack, unpack } from './pictures.js';
 
 export class FileMenu extends Panel {
   /**
    * `pad.book()` gives the book's text; `send(cmd)` runs a pad command; `toast(text)` tells the user;
-   * `canvas` is the drawn sheet; `settings(anchor)` opens the settings beside the file key.
+   * `canvas` is the drawn sheet; `settings(anchor)` opens the settings beside the file key; `pictures` holds the
+   * kept pictures' bytes and `named()` the hashes of those the book names, which a saved file carries.
    */
-  constructor(panel, { pad, send, toast, canvas, settings }) {
+  constructor(panel, { pad, send, toast, canvas, settings, pictures, named }) {
     super(panel);
-    Object.assign(this, { pad, send, toast, canvas });
+    Object.assign(this, { pad, send, toast, canvas, pictures, named });
     this.text = h('textarea', { rows: '4', spellcheck: 'false', placeholder: 'Paste a sketch book here' });
     const row = (...keys) => {
       const r = h('div', { class: 'row' });
@@ -61,8 +63,15 @@ export class FileMenu extends Panel {
     if (message) this.toast(message);
   }
 
-  download() {
-    this.save(new Blob([this.pad.book()], { type: 'application/json' }), 'sketch.json');
+  async download() {
+    try {
+      const { blob, missing } = await pack(this.pad.book(), this.named(), this.pictures);
+      this.save(blob, 'sketch.json');
+      const are = missing > 1 ? 's are' : ' is';
+      if (missing) this.toast(`${missing} kept picture${are} not in this browser: saved without`);
+    } catch (e) {
+      this.toast(`The file was not saved: ${e.message}`);
+    }
   }
 
   /** The view as drawn, at the screen's own resolution, without the keys. */
@@ -104,7 +113,14 @@ export class FileMenu extends Panel {
     if (text) this.load(text);
   }
 
-  load(book) {
+  async load(text) {
+    let book;
+    try {
+      book = await unpack(text, this.pictures);
+    } catch (e) {
+      this.toast(`The file did not open: ${e.message}`);
+      return;
+    }
     if (this.send({ do: 'load', book })) {
       this.text.value = '';
       this.close();

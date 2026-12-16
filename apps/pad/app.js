@@ -179,7 +179,7 @@ async function main() {
   const launch = LUDWIG ? front(sleep) : null;
   behind(sleep);
 
-  const chrome = new Chrome(document, send, pad, canvas, screen, plot, { mode, launch });
+  const chrome = new Chrome(document, send, pad, canvas, screen, plot, { mode, launch, pictures: painter.pictures });
 
   const keep = (prefs) => {
     const text = JSON.stringify(prefs);

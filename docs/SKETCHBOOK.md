@@ -238,7 +238,11 @@ The pad lays it by the current view, where the live frame showed, on a new endle
 we draw on, so the latest frame is the one traced; the sheet we draw on stays active. The book holds the hash, the
 size and the place, never the pixels (`Body::Image`; the wire's part kind 9). One undo removes the sheet and the
 picture. The bytes live in the browser's database (`pictures.js`, `ludwig.pictures`), decoded once into bitmaps;
-a picture whose bytes are not here yet shows as a dashed outline. Leaving the page keeps no frame.
+a picture whose bytes are not here yet shows as a dashed outline. Leaving the page keeps no frame. Save file
+carries them (N6c.3): a book that names pictures (the chrome's `pictures`, from `Book::pictures`) is saved as
+`{"format": "ludwig.sketch-file/1", "book": <the book's text>, "pictures": {<hash>: <data URL>}}`, and opening one
+stores each picture after checking it against its hash, then loads the book. A book that names none is saved as
+it is; the autosave and Copy carry the book alone.
 
 **Share Ludwig** sits beside **Share screen** when the pad is in front of Ludwig (V42). It needs no picker: the pad
 copies Ludwig's canvas, at the shape it shows, into a stream of its own and plays it in the same video. Ludwig

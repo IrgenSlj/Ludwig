@@ -162,6 +162,8 @@ pub struct Chrome {
     pub can_redo: bool,
     pub sheet: String,
     pub sheets: Vec<SheetView>,
+    /// The kept pictures the book names, by hash: the page saves their bytes with the book.
+    pub pictures: Vec<String>,
     /// Screen zoom: px per sheet unit.
     pub px_per_unit: f64,
     /// Paper shown at this fraction of its size; 1 is actual size on a calibrated screen.
@@ -281,6 +283,7 @@ impl ToJson for Chrome {
             .field("can_redo", &self.can_redo)
             .field("sheet", &self.sheet)
             .field("sheets", &self.sheets)
+            .field("pictures", &self.pictures)
             .field("px_per_unit", &self.px_per_unit)
             .field("zoom", &self.zoom)
             .field("scale", &self.scale)
@@ -439,6 +442,7 @@ impl Pad {
             can_redo: self.history.can_redo(),
             sheet: self.sheet.0.clone(),
             sheets,
+            pictures: self.book.pictures().into_iter().map(str::to_owned).collect(),
             px_per_unit: self.view.px_per_unit,
             zoom: self.zoom(),
             scale: self.shown_scale(),
