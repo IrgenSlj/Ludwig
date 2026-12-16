@@ -4,7 +4,8 @@
 //! takes it away. A pen or mouse still draws while a finger holds an
 //! instrument. A stroke of a guided tool that starts within reach of an edge is held to that edge to its end; one
 //! started with Shift is held to the quick rule. Points between two events on a round edge are filled in, so an
-//! arc never cuts a corner. The desk goes to the painter as bodies, poses and what is pointed out over them
+//! arc never cuts a corner. A stroke stops where it meets a lens, unless it is held to the lens's own instrument;
+//! one begun on a lens is void (D10). The desk goes to the painter as bodies, poses and what is pointed out over them
 //! ([`Pad::sync_desk`]).
 
 use super::Pad;
@@ -32,6 +33,15 @@ pub(super) struct Instruments {
     /// Presses on instruments, counted into taps, and the instrument and part the series is on.
     taps: Taps,
     tapped: Option<(instrument::Kind, On)>,
+    /// Where the stroke under way met a lens: it ends there, and its moves after are dropped.
+    stop: Option<Stop>,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Stop {
+    At(Point),
+    /// Begun on a lens: nothing of it reaches the tool.
+    Void,
 }
 
 fn lerp(a: f64, b: f64, t: f64) -> f64 {
@@ -46,10 +56,37 @@ impl Instruments {
         self.desk.capture(p.at, band, scope).or(p.mods.shift.then_some(quick))
     }
 
-    /// `p` held to the stroke's edge, after the points a round edge needs before it, as moves with the pen's
-    /// pressure, tilt and time in between.
-    fn follow(&mut self, p: Point, scope: &Scope, out: &mut Vec<Event>) -> Point {
-        let Some(held) = &mut self.held else { return p };
+    /// The stroke's next points, held to its edge and cut where they first meet a lens.
+    fn next(&mut self, p: Point, guided: bool, scope: &Scope) -> Vec<Point> {
+        let from = self.last.map(|l| l.at);
+        let mut path = self.follow(p, scope);
+        if !guided {
+            return path;
+        }
+        let own = match self.held {
+            Some(Held::Edge { kind, .. }) => Some(kind),
+            _ => None,
+        };
+        let mut a = from.unwrap_or(p.at);
+        let cut = path.iter().enumerate().find_map(|(i, b)| {
+            let from = std::mem::replace(&mut a, b.at);
+            let t = self.desk.lens_cut(from, b.at, own, scope)?;
+            Some((i, Point { at: from.lerp(b.at, t), ..*b }))
+        });
+        if let Some((i, at)) = cut {
+            self.stop = Some(if from.is_none() { Stop::Void } else { Stop::At(at) });
+            path.truncate(i);
+        }
+        path
+    }
+
+    /// `p` held to the stroke's edge, after the points a round edge needs before it, with the pen's pressure, tilt
+    /// and time in between.
+    fn follow(&mut self, p: Point, scope: &Scope) -> Vec<Point> {
+        let Some(held) = &mut self.held else {
+            self.last = Some(p);
+            return vec![p];
+        };
         let (before, at) = self.boundary.map_or_else(
             || (Vec::new(), held.ray(p.at, scope.units_per_px)),
             |(edge, place)| {
@@ -58,24 +95,24 @@ impl Instruments {
                 (before, at)
             },
         );
+        let mut path = Vec::new();
         if let Some(last) = self.last {
             let n = before.len() as f64 + 1.0;
             for (i, b) in before.into_iter().enumerate() {
                 let t = (i as f64 + 1.0) / n;
-                out.push(Event::Move {
-                    p: Point {
-                        at: b,
-                        pressure: lerp(last.pressure, p.pressure, t),
-                        tilt_deg: lerp(last.tilt_deg, p.tilt_deg, t),
-                        t_ms: lerp(last.t_ms, p.t_ms, t),
-                        ..p
-                    },
+                path.push(Point {
+                    at: b,
+                    pressure: lerp(last.pressure, p.pressure, t),
+                    tilt_deg: lerp(last.tilt_deg, p.tilt_deg, t),
+                    t_ms: lerp(last.t_ms, p.t_ms, t),
+                    ..p
                 });
             }
         }
         let p = Point { at, ..p };
         self.last = Some(p);
-        p
+        path.push(p);
+        path
     }
 }
 
@@ -203,17 +240,30 @@ impl Pad {
             Event::Begin { p, count, latched } => {
                 ins.held = if guided { ins.capture(&p, &scope) } else { None };
                 ins.boundary = ins.held.and_then(|held| ins.desk.edge(&held, &scope));
-                (ins.last, ins.hover) = (None, None);
-                let p = ins.follow(p, &scope, out);
-                out.push(Event::Begin { p, count, latched });
+                (ins.last, ins.hover, ins.stop) = (None, None, None);
+                match ins.next(p, guided, &scope).pop() {
+                    Some(p) => out.push(Event::Begin { p, count, latched }),
+                    None => (ins.held, ins.boundary, ins.last) = (None, None, None),
+                }
             }
-            Event::Move { p } => {
-                let p = ins.follow(p, &scope, out);
-                out.push(Event::Move { p });
+            Event::Move { p } if ins.stop.is_none() => {
+                out.extend(ins.next(p, guided, &scope).into_iter().map(|p| Event::Move { p }));
             }
+            Event::Move { .. } => {}
             Event::End { p, tap } => {
-                let p = ins.follow(p, &scope, out);
-                out.push(Event::End { p, tap });
+                let (mut path, stopped) = match ins.stop {
+                    None => (ins.next(p, guided, &scope), ins.stop.is_some()),
+                    Some(_) => (Vec::new(), true),
+                };
+                let end = match ins.stop.take() {
+                    Some(Stop::At(p)) => Some(p),
+                    Some(Stop::Void) => None,
+                    None => path.pop(),
+                };
+                out.extend(path.into_iter().map(|p| Event::Move { p }));
+                if let Some(p) = end {
+                    out.push(Event::End { p, tap: if stopped { None } else { tap } });
+                }
             }
             Event::Hover { p } => {
                 let band = BAND_PX[usize::from(p.pointer == Pointer::Touch)];
@@ -246,7 +296,8 @@ impl Pad {
 
     /// The stroke has ended or is void.
     pub(super) fn let_go(&mut self) {
-        (self.instruments.held, self.instruments.last, self.instruments.boundary) = (None, None, None);
+        let ins = &mut self.instruments;
+        (ins.held, ins.last, ins.boundary, ins.stop) = (None, None, None, None);
     }
 
     /// Queues the desk for the painter: bodies whose reading changed, the poses, and what is pointed out.

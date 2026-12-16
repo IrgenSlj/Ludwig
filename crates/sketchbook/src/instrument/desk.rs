@@ -399,6 +399,21 @@ impl Desk {
         best.map(|(_, h)| h)
     }
 
+    /// Where a stroke from `a` to `b` first meets a lens, as its share of the way (0 when `a` is on one), the lenses
+    /// of `own`, the instrument the stroke is held to, left out. A lens stops the pen: drawn through, the pen would
+    /// land where the sheet is, not where the lens shows it (D10).
+    pub fn lens_cut(&self, a: Point2, b: Point2, own: Option<Kind>, scope: &Scope) -> Option<f64> {
+        let mut first: Option<f64> = None;
+        for l in self.laid.iter().filter(|l| Some(l.kind) != own) {
+            let place = Self::place(l, scope);
+            let (a, b) = (place.local(a), place.local(b));
+            for t in l.form.lenses.iter().filter_map(|g| meets(a, b, g.c, g.r)) {
+                first = Some(first.map_or(t, |f| f.min(t)));
+            }
+        }
+        first
+    }
+
     pub(crate) fn edge(&self, held: &Held, scope: &Scope) -> Option<(Edge, Place)> {
         let Held::Edge { kind, edge } = *held else { return None };
         let l = self.find(kind)?;
@@ -506,6 +521,24 @@ impl Desk {
         }
         desk
     }
+}
+
+/// The share of the way from `a` to `b` where it first enters the open disc of radius `r` about `c`: 0 when `a` is
+/// inside, none when it only grazes the circle or leaves it. The nearer root is taken in the form that does not
+/// cancel, so a point just outside the circle keeps its digits.
+fn meets(a: Point2, b: Point2, c: Point2, r: f64) -> Option<f64> {
+    let (d, f) = (b - a, a - c);
+    let k = f.dot(f) - r * r;
+    if k < 0.0 {
+        return Some(0.0);
+    }
+    let (dd, fd) = (d.dot(d), f.dot(d));
+    let disc = fd * fd - dd * k;
+    if fd >= 0.0 || disc <= 0.0 {
+        return None;
+    }
+    let t = k / (disc.sqrt() - fd);
+    (t <= 1.0).then_some(t)
 }
 
 /// Whether a point is inside rings filled even-odd.

@@ -207,3 +207,41 @@ fn the_turn_ring_and_the_mark_are_drawn_at_the_knobs_weight() {
         assert!(matches!(p.geom, Geom::Lines { width, .. } if width == 1.15 * s.units_per_px), "{p:?}");
     }
 }
+
+#[test]
+fn a_stroke_meets_a_lens_where_it_first_enters_its_disc() {
+    let (c, r) = (Point2::new(3.0, -2.0), 23.0);
+    let at = |a: Point2, b: Point2, t: f64| a + (b - a) * t;
+    // From each of 96 directions, from outside towards the centre and on past it.
+    for u in angle::circle(2) {
+        let (a, b) = (c + u.vec() * 40.0, c - u.vec() * 10.0);
+        let t = meets(a, b, c, r).unwrap();
+        assert!((at(a, b, t).distance(c) - r).abs() < 1e-12 * r, "on the circle");
+        assert!((0..100).all(|i| at(a, b, t * f64::from(i) / 100.0).distance(c) >= r), "nothing before it inside");
+        // Straight across the disc in one step: stopped where it enters.
+        assert!((meets(a, c - u.vec() * 40.0, c, r).unwrap() - 17.0 / 80.0).abs() < 1e-12);
+        // Begun inside: at once. Short of it, leaving it, or grazing it: never.
+        assert_eq!(meets(c + u.vec() * 22.0, a, c, r), Some(0.0));
+        assert_eq!(meets(a, c + u.vec() * 24.0, c, r), None);
+        assert_eq!(meets(c - u.vec() * 30.0, c - u.vec() * 40.0, c, r), None);
+        let side = c + u.perp().vec() * (r + 1e-9);
+        assert_eq!(meets(side - u.vec() * 30.0, side + u.vec() * 30.0, c, r), None);
+    }
+    assert_eq!(meets(c, c, c, r), Some(0.0));
+    assert_eq!(meets(c + Vec2::new(30.0, 0.0), c + Vec2::new(30.0, 0.0), c, r), None);
+}
+
+#[test]
+fn a_lens_cuts_a_stroke_unless_the_stroke_is_held_to_its_own_instrument() {
+    let s = scope();
+    let mut d = Desk::default();
+    d.lay(Kind::Glasses, Point2::new(500.0, 500.0), (Point2::default(), Point2::new(1000.0, 1000.0)), &s);
+    let l = d.find(Kind::Glasses).unwrap();
+    let place = Desk::place(l, &s);
+    let (c, r) = (place.sheet(l.form.lenses[0].c), l.form.lenses[0].r * place.k);
+    let (a, b) = (c - place.dir.vec() * (2.0 * r), c);
+    let t = d.lens_cut(a, b, None, &s).unwrap();
+    assert!(((a + (b - a) * t).distance(c) - r).abs() < 1e-9, "on the lens's circle in sheet units");
+    assert_eq!(d.lens_cut(a, b, Some(Kind::Glasses), &s), None, "held to the glasses' own edge");
+    assert_eq!(d.lens_cut(a, a, None, &s), None, "off the lenses");
+}

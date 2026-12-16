@@ -363,3 +363,53 @@ fn the_touch_band_extends_inside_the_instrument_and_leaves_the_middle_to_move_it
     assert_ne!(r.pad.chrome().prefs.desk[0].at, before);
     assert_eq!(r.items(), 1);
 }
+
+/// The glasses laid in the middle of the view: the rig, their lenses' centres and radius in sheet units.
+fn with_glasses() -> (Rig, [Point2; 2], f64) {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"run","id":"glasses"}"#);
+    let g = r.pad.take_scene().desk.unwrap()[0];
+    let c = [-34.0, 34.0].map(|x| g.at + g.axis.vec() * (x * g.k));
+    (r, c, 23.0 * g.k)
+}
+
+fn screen(p: Point2) -> (f64, f64) {
+    (400.0 + p.x * PX, 300.0 - p.y * PX)
+}
+
+#[test]
+fn a_stroke_stops_where_it_meets_a_lens_and_one_begun_on_a_lens_is_void() {
+    let (mut r, c, lens) = with_glasses();
+    let outside = |s: &Stroke| s.samples.iter().all(|p| c.iter().all(|&c| p.at.distance(c) >= lens - 1e-9));
+    // Towards a lens's centre, from well clear of its rim: the stroke ends on the lens's circle.
+    let from = c[0] - Vec2::new(60.0, 0.0);
+    r.drag(screen(from), screen(c[0]));
+    let s = &strokes(&r)[0];
+    assert!((s.samples.last().unwrap().at.distance(c[0]) - lens).abs() < 1e-9, "ends on the lens's circle");
+    assert!(outside(s), "nothing inside a lens");
+    // In one move across the lens and on: stopped where it enters.
+    r.down(screen(from).0, screen(from).1);
+    let past = screen(c[0] + Vec2::new(30.0, 0.0));
+    r.mv(past.0, past.1);
+    r.up(past.0, past.1);
+    let s = &strokes(&r)[1];
+    assert!(s.samples.last().unwrap().at.distance(c[0] - Vec2::new(lens, 0.0)) < 1e-9, "where it enters");
+    assert!(outside(s));
+    // A finger holds the glasses by one lens while the pen presses on the other: nothing is drawn, nothing moves.
+    let hold = screen(c[1]);
+    let laid = r.pad.chrome().prefs.desk[0].at;
+    r.pointer = Pointer::Touch;
+    r.ev(ludwig_sketchbook::gesture::Phase::Down, 9, hold.0, hold.1);
+    r.pointer = Pointer::Pen;
+    r.drag(screen(c[0] + Vec2::new(5.0, 5.0)), screen(c[0] - Vec2::new(60.0, 5.0)));
+    r.pointer = Pointer::Touch;
+    r.ev(ludwig_sketchbook::gesture::Phase::Up, 9, hold.0, hold.1);
+    r.settle();
+    assert_eq!(strokes(&r).len(), 2, "begun on a lens: void");
+    assert_eq!(r.pad.chrome().prefs.desk[0].at, laid);
+    // Held to a lens's own rim, the stroke runs inside it.
+    r.pointer = Pointer::Mouse;
+    r.drag(screen(c[1] + Vec2::new(lens - 1.0, 0.0)), screen(c[1] + Vec2::new(0.0, lens - 1.0)));
+    let s = &strokes(&r)[2];
+    assert!(s.samples.len() > 5 && s.samples.iter().all(|p| (p.at.distance(c[1]) - lens).abs() < 1e-9));
+}

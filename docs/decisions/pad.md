@@ -36,13 +36,17 @@ tint. Through the thick edge what lies beneath shows 0.7 times, so the picture b
 does in a strong lens, under a deeper tint with a lit lip. The painter
 fills a lens by drawing again what lies beneath it (the desk, every layer and the instruments below) through the
 view scaled by the power about the lens's centre, clipped to the lens, then lays the tint, a darker rim and a glint
-lit from the screen's top left. A press on a lens takes the instrument, as on its body.
+lit from the screen's top left. A press on a lens takes the instrument, as on its body. A pencil or pen stroke stops
+where it meets a lens, and one begun on a lens (the pen while a finger holds the instrument) is void; a stroke held
+to the instrument's own rim still runs inside it (amended 2026-12-16, D10: the owner chose "lens blocks"; a stroke
+used to pass under a lens).
 
 - **Rejected:** copying the screen's pixels into the lens and scaling them (blurred at 1.6 times, and it would show
   the instruments above it too); a lens you draw through (the pen would land where the sheet is, not where the lens
   shows it); a moving liquid (a frame loop for a picture); the architects' names in the UI (open).
 - **Would reverse it:** the redraw costing frames on a full sheet (the cull to the lens's box keeps it to what it
-  shows; a thick edge draws it twice); the owner wanting to draw through the lens.
+  shows; a thick edge draws it twice); the owner wanting to draw through the lens, or a
+  stroke stopped at a lens feeling like a lost stroke.
 - **Size:** 155,000 B gzip, up 2.3 KB.
 
 ## Measure is a plain dimension in the pad (G4, 2026-12-12)
