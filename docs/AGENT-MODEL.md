@@ -155,6 +155,9 @@ then N3 (drafted for the owner). Manual commands and scripts use the same writer
 
 ### Principles for every host
 
+When the agent build starts, read the role, phase and grant recipes the review of 2026-12-15 suggested
+(`lab/research/engineering-review-2026-12-15.md`, "The optional AI module").
+
 1. Capture intent with its scope: the revision, the selection, the active sheet or view, frame and units. A note
    refers to items and views by ID.
 2. A small starter set: discover, inspect, measure, propose, verify. Inputs are references resolved in Rust, or

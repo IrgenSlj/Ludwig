@@ -76,10 +76,8 @@ Representation (decided at 1.1):
 
 ### M0: hygiene before the kernel
 
-- [x] **0.1 T4: the budget checks in CI.** `site.yml` runs `node tools/pad-check.mjs` and `node tools/web-check.mjs`
-  after the builds, so a module over its size budget or a broken behaviour stops the publish. Two `CI=true` runs
-  (input p99 0.41 and 0.33 ms of 1, load 150 and 130 ms of 1500, open 462 and 368 ms of 2000, edit 337 and 278 ms of
-  1000) sat every timing under half its budget, so CI enforces the timing budgets as the local run does.
+- [x] **0.1 T4: the checks in CI.** `site.yml` runs `node tools/pad-check.mjs` and `node tools/web-check.mjs`
+  after the builds, so a broken behaviour, a slow input or a module past its guard stops the publish.
 - [x] **0.2 T11: the web client's matrices in f64.** The page's view maths (`apps/web/index.html`, between its "view
   maths" markers) composes in JavaScript numbers; the view keeps the eye at the origin, each model matrix holds its
   origin minus the eye, the clip plane and the section's points are moved the same way, and only then are f32 copies
@@ -143,10 +141,9 @@ Representation (decided at 1.1):
 - [x] **2.3 Decision D2 and the host.** The book holds Ludwig's 2D as `Body::Path`, segments and arcs end to end
   (`plane::path`: `Span`, `Path::new` naming a refused span, `spans` giving the data back unchanged), with an exact
   codec: its record keeps every bit, and a refused span is named when read. The pad paints a path in steps of at most
-  3° without sine, hits it, and never cuts it. The pad's module grew 2.7 KB gzip (6.1 KB left of its budget); the
-  snaps would overrun it, so they and Ludwig's tools go into a second module (DECISIONS "Ludwig draws its 2D in the
+  3° without sine, hits it, and never cuts it. The snaps and Ludwig's tools go into a second module (DECISIONS "Ludwig draws its 2D in the
   book, as exact paths; its tools are a second module").
-- [x] **2.4 Line and polyline in the host, with snaps**, in four commits:
+- [x] **2.4 Line and polyline in the host, with snaps:**
   - [x] **2.4a The session takes plugged tools.** The catalogue is a value the pad's session is made with: the pad's
     entries, and a host's entries, each replacing the pad's of its id or joining its group. A plugged kind is an id,
     a factory and the controls it reads. The pad behaves as before; a test plugs a tool and picks it. `Catalogue`
@@ -165,10 +162,8 @@ Representation (decided at 1.1):
   - [x] **2.4d The second module on the test site.** The web crate's feature `drafting` builds `drafting.wasm`, which
     the pad's client loads on the page `?tools=drafting` with a book and settings of its own; the landing page links
     it. `pad-check` drives it: a line end to end, a polyline whose first pick snaps to the line's end to the bit and
-    closes on its start, the target's mark, and hover over 1003 paths at a p99 of 0.15 ms. The size is recorded in
-    the M2 review, not budgeted.
-- [x] **2.5 The pad's own tools on drafted paths.** Re-scoped at the M2 review from erase and select over exact
-  curves. A path is hit along the centreline the pad paints (exact on segments, 3° chords on arcs); the eraser takes
+    closes on its start, the target's mark, and hover over 1003 paths at a p99 of 0.15 ms.
+- [x] **2.5 The pad's own tools on drafted paths.** A path is hit along the centreline the pad paints (exact on segments, 3° chords on arcs); the eraser takes
   a path whole. Ludwig's tools draw only segments so far, so an exact pick would change nothing yet; it moves to M6,
   where trim first needs a span and a side, and exact hits with arcs drawn to match move to M4. Built instead: tests
   that a drafted path is selected by a window, moved in one step, erased whole and brought back by one undo, and that
@@ -251,8 +246,7 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   `{"center": ref, "radius": number}`, `{"diameter": [ref, ref]}`, or `{"through": [ref, ref, ref]}`. The hand and
   call share the constructors and agree bit for bit in the snapped fixtures. One edit adds the circle. Reopen, undo
   and transforms retain the exact carrier. A snap names it by item and span 0, with no endpoints. Existing two-arc
-  paths keep their individual spans. The drafting gate moves to 200 KiB for the shared instrument work (budget
-  review precedes the next drafting tool); the separate Pad gate stays at 160 KiB.
+  paths keep their individual spans.
 - [x] **4.2a Arc constructors.** `Arc::new` takes centre, start, end and sense. `build::arc_through` uses the robust
   orientation of the three witnesses to choose the sweep. `build::arc_radius` takes a start, an end, a radius and a
   side of the directed chord for a minor arc or semicircle. The kernel checks the witness and arc extent. The OCCT
@@ -263,7 +257,7 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   relative to the directed chord. The pointer cycles three points, centre CCW, centre CW, and chord and bow. In
   centre modes the last pick sets the ray and keeps an on-circle snap exactly. Chord mode uses signed bow height from
   the chord, up to a semicircle; its radius can also be typed. Both paths save one analytic span with end
-  references. The Pad ceiling is 162 KiB for the measured deployment build.
+  references.
 - [x] **4.2c Tangent continuation.** Once the first polyline segment is placed, Tab or the **Tangent arc** button
   changes the next segment from a line to an arc. The outgoing direction of the previous segment, including an arc,
   is the new arc's start tangent. Collinear or unresolved endpoints leave the tool waiting for a valid pick. The
@@ -287,7 +281,7 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   `{"tangent":[{"curve":{"item":"a","span":0},"near":[x,y]},{"curve":{"item":"b"},"near":[x,y]}],"radius":r}`.
   The construction rejects contacts beyond picked spans, checks orientation at each contact and refuses a tie within
   tolerance. The result is one analytic circle. Tests cover four side pairs, arc-endpoint contact, rejected
-  extensions, and equality of the pointer and typed paths through undo and reopen. The drafting-only transfer ceiling is 206 KiB.
+  extensions, and equality of the pointer and typed paths through undo and reopen.
 - [x] **4.4a Three-tangent fixture.** [The case table](../fixtures/plane/tangent_three.json) covers all four
   line/circle combinations, a narrow strip, no solution, a family and a large translation. Native and WASI verify
   centre, radius, contact and perpendicularity residuals. OCCT 7.9.3 matched 22 candidates across the eight cases,
@@ -308,8 +302,7 @@ Each command has both surfaces from its first commit (D5): a pure function in `p
   of millimetres. Sketch hatch regions still use polygon rings until the arrangement and analytic hatch work in M8
   and M11.
 - [x] **4.6 Test-site gate.** The Wasm replay checks three-tangent preview, commit and undo. The dense input
-  fixture keeps all 1,000 candidate lines in one aperture, with the original snap tie order. The transfer ceilings
-  are 170 KiB for Pad and 222 KiB for drafting.
+  fixture keeps all 1,000 candidate lines in one aperture, with the original snap tie order.
 
 ### M5 Rectangle and polygon
 
@@ -341,7 +334,6 @@ distance from the first side.
   spans into one open path. Scope follows the active sheet's coordinate frame. A typed proposal lists the preserved
   item in `changed` and any new fragment in `made`.
 - [x] **6.3 Wasm gate.** The four commands run after transfer, including a split and an extension after reopen.
-  The drafting transfer ceiling is 234 KiB; Pad and input budgets are unchanged.
 
 ### M7 Fillet and chamfer
 
@@ -361,7 +353,7 @@ distance from the first side.
 - [x] **7.3 Qualification.** Native and WASI test line–line, line–arc and arc–arc contacts, pick-order
   independence, finite end and offset limits, the sharp case, refusal, and a translated input at 8.5 km. Drafting
   tests cover preview equality, exact closure, preserved spans and reopen; the browser Wasm gate covers the typed
-  radius limit, chamfer refusal, exact setbacks and undo/reopen. The drafting module's size guard is 384 KiB since 2026-12-16 (DECISIONS "Ludwig Pad's module budget").
+  radius limit, chamfer refusal, exact setbacks and undo/reopen.
 
 ### M8 The arrangement experiment
 
@@ -540,47 +532,18 @@ M13, plot with M14.
 
 ## Reviews
 
-(One entry per finished milestone, newest first.)
+One entry per finished milestone, newest first; the longer entries (sizes, commits, what grew) are in git history.
 
-**M8, the arrangement (2026-12-15).** Built in three commits, inside the stop rule: `math::area::loop_winding`
-(the winding number of a loop of lines and arcs, each arc cut at its top and bottom) and `plane::graph` (`arrange`
-gives a `Graph` of vertices, exact `Edge`s with their sources, `Face`s with holes and net area, and the pieces
-outside; `Refusal` names the point: `Crowded`, `MissedTouch`, `SameCarrier`, `Faces`), 561 source lines. Tests: the
-four fixture cases against the closed forms and the oracle within `1e-6 mm²`; 48 shuffled and reversed inputs per
-case equal to the bit; a golden of each graph, equal on WASI; circles alone, in a ring, cut by a chord and a
-tangent; a hole in an arc's bulge; loose and dangling strokes; two refusals.
-- Grew: the midpoint rule covers any curve whose cuts merged, not only a circle's halves; holes are found by
-  winding, since the leftmost vertex is wrong for a bulging arc; the loop area is checked at four times the
-  tolerance, as vertices may sit two tolerances off a carrier.
-- Cut: nothing. Still open: holes are found by testing each outer boundary against every face, quadratic in the
-  pieces; a box prefilter comes when a drawing needs it. `SameCarrier` and `Faces` are guards no test reaches, since
-  `hit` merges what they would catch.
-- Wasm cost: none; `graph` enters a module at M11. Next: M11 planned from this graph.
+- **M8, the arrangement (2026-12-15).** `math::area::loop_winding` and `plane::graph`: the four fixture cases against
+  the closed forms and the oracle within `1e-6 mm²`, 48 shuffled and reversed inputs per case equal to the bit, a
+  golden of each graph equal on WASI. Holes are found by winding, as the leftmost vertex is wrong for a bulging arc.
+  Open: holes are found by testing each outer boundary against every face, quadratic in the pieces, so a box
+  prefilter comes when a drawing needs it; `SameCarrier` and `Faces` are guards no test reaches, as `hit` merges
+  what they would catch.
+- **M3–M7 (2026-12-15, caught up).** Each command on both surfaces, native and WASI, with an OCCT 7.9.3 capture
+  where a closed form needs one. M4 grew to six steps, and three commits of 1,000–1,300 lines set the 400-line rule.
+- **M2, snaps and the first command (2026-12-13).** The hand and the batch meet to the bit (D5); 2.5's exact pick
+  moved to M4 and M6.
+- **M1, curves and their hits (2026-12-13).** `curve` and `hit`: the 33 fixture cases against the closed form and the
+  oracle, 18 values pinned to the bit and equal on wasm; `serde_json` a test-only dependency.
 
-**M3–M7, catch-up (2026-12-15).** These closed without their review. Built: the steps above, each on both surfaces,
-native and WASI, with an OCCT 7.9.3 capture where a closed form needs one.
-- Grew: M4 into six steps (4.1–4.6), against the plan's four; three commits (4c6bd1e, ef45d3d, ddac632) ran
-  1,000–1,300 lines against rail 1.
-- Cut: nothing; sketch hatch regions stay polygon rings until M11.
-- Wasm cost: the drafting ceiling rose 192 → 206 → 210 → 222 → 234 → 246 KiB; on 2026-12-15 the module is
-  247,999 B gzip, 3.8 KiB under it, and Pad 171,802 B, 2.2 KiB under 170 KiB. No single function dominates (largest
-  11 KB of 651 KB code). M14's page writer goes to a module of its own instead of another raise.
-- Next: the MCP adapter (PLAN N2), then M8 as sharpened in 8.2a–c, then M11 and M12 planned at the M8 review.
-
-**M2, snaps and the first command end to end (2026-12-13).** Built: `snap` with tracking `guide`s, `path` and
-`Body::Path` in the book (D2), the session's plugged catalogue, the `drafting` crate and its module on the test
-site: 647 source lines in `plane` and 464 in `drafting`; the hand and the batch meet to the bit (D5).
-- Grew: 2.4 looked past twice its size and was split into four commits before it was written; `On::map`,
-  `On::curves`, `Kinds::only`, and the `Track` and `Along` kinds.
-- Cut: 2.5's exact pick and hits, moved to M4 and M6 (see 2.5).
-- Wasm cost: the pad's module grew 3.2 KB gzip, to 158,150 B, 5.6 KB under its 160 KB. The drafting module is
-  180,132 B gzip, 22.0 KB over the pad; `pad-check` holds it under 192 KB, a ceiling looked at again after each
-  milestone.
-- Next: D5 decided as proposed; M3 and M4 planned to the step. The batch becomes a call at 3.2, so each later
-  command has both surfaces from the start.
-
-**M1, curves and their hits (2026-12-13).** Built: `curve` and `hit`; 640 source lines, 28 tests with properties, the
-33 fixture cases against the closed form and the oracle, 18 values pinned to the bit and equal on wasm. Grew:
-`Overlap.at`, `Curve::ends`, the plane fixture format, `serde_json` as a test-only dependency (the workspace already
-ships it). Cut: nothing. Wasm cost: none yet, as `plane` is in no module; it is measured when it enters one at 2.4.
-Next, M2 as planned (2.1–2.5), with the D5 research in `lab/research/agent-access/` before 2.4.

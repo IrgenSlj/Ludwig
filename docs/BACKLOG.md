@@ -4,57 +4,12 @@ Every request the project owner has made since 2026-12-11, in our words, so none
 verbatim messages are kept locally in `lab/research/owner-notes/verbatim.md`. An item leaves this list only as
 **done** (with the commit or artifact), **dropped** (by the owner) or **deferred** (with the reason).
 
-## How the work runs
-
-- **Rust holds everything that must be exact:** taps and the pen latch, sheet frames and the viewport, outlines,
-  hit tests, fills, moves, arrows, measuring. It lives in `crates/sketchbook`. The browser calls the same crate
-  compiled to wasm. JavaScript only draws and forwards pointer events, so the prototype cannot drift from the
-  tested logic. That drift is what made the double tap feel inconsistent.
-- **Stages S1–S8 run in order.** Each ends with:
-  - the gates green: CI's five (fmt, clippy, `-D warnings` tests, the wasm tests, `cargo deny`), and locally `node
-    tools/pad-check.mjs` after a pad change, `node tools/web-check.mjs` after a preview change and the OCCT tests
-    after an engine or kernel change (T10);
-  - commits of up to about 400 changed lines, tests and goldens aside; a bigger step splits (T8);
-  - a commit to main, pushed;
-  - for UI stages, a published prototype. A test that drives the module pins the behaviour; screenshots check only
-    the look (T3).
-- **Every owner message is recorded before work on it starts:** verbatim in `lab/research/owner-notes/verbatim.md`,
-  and each request in it as a row here, with a review stage. A message that arrives mid-turn is recorded first,
-  then the work goes on.
-- **A question for the owner gets its line, in full, under "Waiting on the owner" when it arises,** before the work
-  goes on. Session notes do not survive a compressed context (T9).
-- **Research comes first** for each new tool family: notes in `lab/research/`, decisions in `docs/DECISIONS.md`.
-- **Work stops for the owner** only on:
-  - a look or brand choice with no clear winner (options are shown, other stages go on);
-  - a new dependency;
-  - a change to a ground rule;
-  - a gate that cannot be made green.
-
-## Agreed with the owner (2026-12-12)
-
-- Order: the design canvas draft 3 (D1–D4) first, then S1–S8.
-- The run does not stop between stages: each stage is pushed and published as it finishes, and the owner reviews
-  when they choose.
-- A single tap or click stops the latched pen (default); stopping on a double tap is a setting.
-- The wasm exports live in a new small crate, `crates/sketchbook-web`: export attributes only, no other unsafe
-  code, no new dependency.
-- Ludwig Pad is rewritten, not extended (owner, 2026-12-12): a clean modular architecture as part of the overall
-  infrastructure, with methodical code and named design patterns. The plan is `docs/SKETCHBOOK.md`. P4 is reference
-  only, and no P4 code is carried over unreviewed.
+How the work runs, the gates and when work stops for the owner: [AGENTS.md](../AGENTS.md). A question for the owner
+gets its line here, in full, when it arises: session notes do not survive a compressed context (T9).
 
 ## Waiting on the owner
 
-None open. Question 20 (P1, how the size pass wins its 3 KiB) was answered on 2026-12-16: size is not a goal,
-performance is (V28); the measurements are in `lab/research/pad-size/README.md`, "P1". Questions 17–19 (the
-critique V27) were answered on 2026-12-16: 17 pad features keep sharing the queue; 18 the agent build starts after
-N11; 19 the docs stay as they are.
-Questions 1–16 were answered on 2026-12-16 (V25; verbatim in the owner notes); each answer is in its
-row: 1 plain names (D10, D11); 2 V selects, E erases (A14); 4 no quick measure beside the dimension (G4); 5 the
-close key stays top right (L18); 6 zoom to fit keeps Ctrl 0 only (B21); 7 the value keys stay while values are set,
-as built (C7); 8 match properties changes items only, as built (H6); 9 the instruments' handles, centres and sizes
-(D15–D19); 10 the drink's light moves, a lens stops a stroke (D10, D11); 11 on touch only a press on a key wakes it
-(B20); 12 the page may time showing keys (T2); 13–15 the agent hosts (N3, AGENT-MODEL "Hosts"); 16 Area keeps
-nothing (DECISIONS "A reading row keeps nothing; the agent measures it").
+None open. Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27, V28).
 
 ## Stages
 
@@ -97,26 +52,14 @@ The size pass ran before S6 and is done: 446 / 158 KB (the module had hit its 64
 
 ### R7 in steps: the base
 
-The owner's order (2026-12-12): complete the pad and consolidate the modules Ludwig will share, then a first Ludwig
-in 2D on the pad's UI, then a clean codebase and the base marked complete, then the kernel's compartments, so the
-2D and 3D commands are built on the right parts. Each step ends with the gates green, a push to main and the test
-site updated. What the owner misses in daily use goes first.
+The owner's order (2026-12-12), changed by Q4 (2026-12-13): complete the pad, then Ludwig in 2D and the kernel's 2D
+compartments command by command, then a clean codebase and the base marked complete.
 
-Changed by Q4 (2026-12-13, the owner: "Command order as fits you best"): the kernel's 2D compartments (R7.8) and
-Ludwig in 2D (R7.6) come next, command by command. Each shared module of R7.5 comes in with the first command that
-needs it (key bindings with the first commands, text with text, plot with print). T4 and T11 go first.
-
-| Step | Content | Items | State |
-|---|---|---|---|
-| R7.1 | Daily faults: the double tap that always works, the paper texture that scales, hatch never called fill, stand and landscape, the cross never black, the test drawings cleared | A13 F10 F11 F14 H9 L17 | done |
-| R7.2 | The rail at rest and the mark: keys rest and wake in order with the times as settings, the zoom key under layers, the bigger file key, value keys only while their command runs, the wheel; the design canvas cleared; the provisional list of display settings both programs share | B16 B19 B20 C4 C5 L15 L16 L19 | done |
-| R7.3 | Pop-ups: one template; Layers with an opacity slider and one EDIT key per sheet; the sheet's settings in a pop-up and the paper's edit mode (edges, corners, move) | F12 F13 L18 | done |
-| R7.4 | Drawing: line opacity and flow as a value key, the value keys at the pointer on a two-finger click (first, asked 2026-12-12; done 1e76e20 but flow); then (asked after) the tool's keys under its key while it runs (B15), the hatch's outline with a fill and a stroke colour and a swap on X (H10), Shift and Alt on a drag decided (A9), the common design editors' shortcuts for the drawing values (A15); hatch by circle and by window, the round glasses and the cocktail glass, smaller instruments; the R1 remainder (the tool's keys under its group key, the eraser drawn as a thing, scaling instruments, measure as a dimension, match properties) | ~~C6 C7 B15 H10 A9 A15 H8 C2 D10 D11 D12 D7 D8 G4 H6~~ | done (flow waits for S6) |
-| Retro | A retrospective and a critique of the work since 2026-12-11 (S6.1–S6.3, R1–R7.4; R7 most) in a fresh session, before any new work (owner, 2026-12-13); its findings become rows here | Q3 | done (T1–T10) |
-| R7.5 | Shared modules: key bindings, text and fonts, plot, the `.mies` format; the rule that a program carries every module it uses | A14 O9 O4 O11 O10 K2 | each with the first command that needs it (Q4) |
-| R7.6 | Ludwig in 2D on the pad's UI, sharing x and y and the data with the pad | N5 | next, with R7.8 (Q4) |
-| R7.7 | Clean codebase; the base marked complete | Q1 | planned |
-| R7.8 | The kernel's 2D compartments and the 2D commands one by one (Q4), then the 3D compartments for discussion (Q2); the steps are in `docs/PLANE.md` (Q6) | Q4 Q2 Q5 Q6 | started: M1 built (`crates/plane`, curves and their hits); M2 under way (snap targets, tracking, and D2: exact paths in the book), next the D5 research and 2.4 |
+- Done: R7.1 daily faults (A13 F10 F11 F14 H9 L17), R7.2 the rail at rest and the mark, R7.3 pop-ups (F12 F13
+  L18), R7.4 drawing, and the retrospective (Q3, findings T1–T10).
+- R7.6 Ludwig in 2D (N5) and R7.8 the 2D compartments (Q4 Q2 Q5 Q6) became PLAN's queue and `docs/PLANE.md`.
+- R7.5 the shared modules (A14 O9 O4 O11 O10 K2) each come with the first command that needs it (Q4).
+- Open: R7.7 a clean codebase and the base marked complete (Q1).
 
 After the base: S6.4–S6.7 (the WebGL2 sheets, papers at true size, the swatch bench, tape, watercolour), S7
 (diagrams and annotation), S8 (devices), W2 (underlays), W4–W5 (the chat, trace to model).
@@ -490,4 +433,5 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V45 | Later: pick Ludwig's sheets and views to trace in the pad, and more such links | Deferred: after N11 |
 | V46 | The standalone pad is exported from this codebase, never forked; make the direction clear in every doc | Done 2026-12-16 (c1dc180): AGENTS, PLAN, MASTERPLAN, SKETCHBOOK, decisions |
 | V47 | The mode switch (Design / 2D) hides with the other keys, and comes back when the cursor nears it or the main key is pressed | Built 2026-12-16; to review on the site |
+| V48 | Clean the whole repo of old code, docs and text that are dead or clutter; README and every relevant doc updated, merged or rearranged so no clutter loads in every session | Done 2026-12-16: memory, AGENTS, README, DEVELOPMENT, PLAN, PLANE, BACKLOG compacted; the 2026-12-15 review moved to `lab/research/`; no dead code found |
 
