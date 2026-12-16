@@ -12,17 +12,20 @@ use crate::model::{Anchor, DEFAULT_VEIL, Edge, EdgeAlignment, MAX_VEIL, SheetId,
 use crate::paper::{Format, Stock};
 use crate::taps::{LiftOn, TAP_GAP_MS, TAP_GAP_RANGE};
 use crate::tool::Style;
-use crate::tool::catalogue::Catalogue;
+use crate::tool::catalogue::{Catalogue, Entry};
 use crate::view::CSS_PX_PER_MM;
 use ludwig_ops::Display;
+use ludwig_ops::modes::Mode;
 
 /// The settings a session leaves behind. Read back, an absent field takes its default.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Prefs {
     /// The active tool's entry id.
     pub tool: String,
-    /// The entry last picked in each group.
+    /// The entry last picked in each group, as `group/entry` (an earlier pad kept the entry alone).
     pub last: Vec<String>,
+    /// The mode last in (`ludwig_ops::modes`); the page loads what it needs before it passes the record back.
+    pub mode: Option<String>,
     pub style: Style,
     pub lift: LiftOn,
     /// The longest gap from a release to the next press of a double tap, ms.
@@ -88,6 +91,7 @@ impl Default for Prefs {
         Self {
             tool: first.id.to_owned(),
             last: Vec::new(),
+            mode: None,
             style: first.preset(Style::default()),
             lift: LiftOn::default(),
             tap_gap_ms: TAP_GAP_MS,
@@ -125,7 +129,8 @@ impl Pad {
     pub(super) fn prefs(&self) -> Prefs {
         Prefs {
             tool: self.entry.id.to_owned(),
-            last: self.last.iter().map(|(_, id)| (*id).to_owned()).collect(),
+            last: self.last.iter().map(|(g, id)| format!("{g}/{id}")).collect(),
+            mode: Some(self.mode.id().to_owned()),
             style: self.style,
             lift: self.lift,
             tap_gap_ms: self.recognizer.gap_ms,
@@ -144,10 +149,13 @@ impl Pad {
     /// Takes a stored record: what is valid in it applies, the rest stays. A fresh book's first sheet is cut as
     /// paper was last cut, at the scale last drawn at, and the view goes home at the screen's calibration.
     pub(super) fn take_prefs(&mut self, p: Prefs) {
-        for e in p.last.iter().filter_map(|id| self.catalogue.find(renamed(id))) {
-            self.last.insert(e.group, e.id);
+        if let Some(mode) = &p.mode {
+            let _ = self.set_mode(mode);
         }
-        if let Some(e) = self.catalogue.find(renamed(&p.tool)) {
+        for kept in &p.last {
+            self.take_last(kept);
+        }
+        if let Some(e) = self.kept(self.mode, &p.tool) {
             self.start(e);
             self.style = e.preset(p.style);
         }
@@ -196,6 +204,28 @@ impl Pad {
         &self.blanks[usize::from(kind == SheetKind::Trace)]
     }
 
+    /// Takes back one group's last used entry, `group/entry`, into any mode of the program; an entry alone is put
+    /// back into the group of the mode in that lists it.
+    /// A kept entry: the one of that id, else the one an older id now names.
+    fn kept(&self, mode: Mode, id: &str) -> Option<&'static Entry> {
+        self.catalogue.find_in(mode, id).or_else(|| self.catalogue.find_in(mode, renamed(id)))
+    }
+
+    fn take_last(&mut self, kept: &str) {
+        let (group, id) = match kept.split_once('/') {
+            Some((g, id)) => (Some(g), id),
+            None => (None, kept),
+        };
+        for &mode in self.program.modes {
+            let Some(e) = self.kept(mode, id) else { continue };
+            let Some(g) = mode.profile().group_of(e.cmd) else { continue };
+            let ours = group.map_or(mode == self.mode, |name| name == g.id);
+            if ours && self.catalogue.of_row(mode, e.cmd).any(|x| std::ptr::eq(x, e)) {
+                self.last.insert(g.id, e.id);
+            }
+        }
+    }
+
     /// Remembers how a sheet of `kind` was last cut.
     pub(super) fn keep_blank(&mut self, kind: SheetKind, blank: Blank) {
         self.blanks[usize::from(kind == SheetKind::Trace)] = blank;
@@ -207,6 +237,7 @@ impl ToJson for Prefs {
         out.obj()
             .field("tool", &self.tool)
             .field("last", &self.last)
+            .field("mode", &self.mode)
             .field("style", &self.style)
             .field("lift", &self.lift)
             .field("tap_gap_ms", &self.tap_gap_ms)
@@ -229,6 +260,7 @@ impl FromJson for Prefs {
         Ok(Self {
             tool: f.or("tool", d.tool)?,
             last: f.or("last", d.last)?,
+            mode: f.opt("mode")?,
             style: f.or("style", d.style)?,
             lift: f.or("lift", d.lift)?,
             tap_gap_ms: f.or("tap_gap_ms", d.tap_gap_ms)?,

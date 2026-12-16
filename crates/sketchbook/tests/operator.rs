@@ -8,7 +8,7 @@ use ludwig_ops::table;
 use ludwig_sketchbook::Vec2;
 use ludwig_sketchbook::edit::Edit;
 use ludwig_sketchbook::model::{ItemId, Place};
-use ludwig_sketchbook::tool::catalogue::{Catalogue, Entry, Group, Kind, Plug};
+use ludwig_sketchbook::tool::catalogue::{Catalogue, Entry, Kind, Plug};
 use ludwig_sketchbook::tool::{Cx, Event, Outcome, Status, Tool};
 use rig::Rig;
 
@@ -54,7 +54,6 @@ static HOST: [Entry; 2] = [
     Entry {
         id: "move",
         cmd: &table::ludwig::MOVE,
-        group: Group::Sketch,
         name: "Move",
         kind: Kind::Plug(Plug { id: "host_move", make: nudge, controls: &[], call: None }),
         medium: None,
@@ -62,7 +61,6 @@ static HOST: [Entry; 2] = [
     Entry {
         id: "copy",
         cmd: &table::ludwig::COPY,
-        group: Group::Sketch,
         name: "Copy",
         kind: Kind::Plug(Plug { id: "host_copy", make: nudge, controls: &[], call: None }),
         medium: None,

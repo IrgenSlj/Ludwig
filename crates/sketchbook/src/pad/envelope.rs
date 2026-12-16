@@ -11,6 +11,8 @@ use crate::pen::Colour;
 enum Verb {
     Run,
     Pick,
+    Mode,
+    Program,
     Undo,
     Redo,
     Style,
@@ -46,6 +48,8 @@ enum Verb {
 names!(Verb {
     Run: "run",
     Pick: "pick",
+    Mode: "mode",
+    Program: "program",
     Undo: "undo",
     Redo: "redo",
     Style: "style",
@@ -84,6 +88,8 @@ impl FromJson for Command {
         Ok(match f.req("do")? {
             Verb::Run => Command::Run { id: f.req("id")?, key: f.opt("key")? },
             Verb::Pick => Command::Pick { tool: f.req("tool")? },
+            Verb::Mode => Command::Mode { mode: f.req("mode")? },
+            Verb::Program => Command::Program { program: f.req("program")? },
             Verb::Undo => Command::Undo,
             Verb::Redo => Command::Redo,
             Verb::Style => Command::Style {

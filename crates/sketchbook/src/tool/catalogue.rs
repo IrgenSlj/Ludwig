@@ -1,17 +1,17 @@
 //! The tool catalogue: the pad's binding of the command table (`ludwig_ops::table`) to its rail.
 //!
-//! An entry binds one command row to a group, a state machine and maybe a medium; the row says what the command
-//! is (id, name, lifecycle, keys, what it needs), the entry how the pad offers it. The catalogue is data plus one
-//! factory ([`Entry::make`]); nothing else switches on tool ids. A variant is an entry bound to its command under an
-//! id of its own: "circle_eraser" is the erase command cutting what a circle covers. Colours and hatch patterns are
-//! values on the rail, not entries: one pencil draws in every colour (E4), one hatch key lays every pattern (H5).
-//! Group buttons show the group's last used entry; positions inside a group never change with use. Each kind names
-//! the style controls it reads ([`Kind::controls`]), and the client shows only those. An instrument's entry is an
-//! aid, not a tool: picking it lays the instrument on the desk, and the tool in hand stays.
+//! An entry binds one command row to a state machine and maybe a medium; the row says what the command is (id,
+//! name, lifecycle, keys, what it needs), the entry how the pad offers it. The catalogue is data plus one factory
+//! ([`Entry::make`]); nothing else switches on tool ids. A variant is an entry bound to its command under an id of its
+//! own: "circle_eraser" is the erase command cutting what a circle covers. Colours and hatch patterns are values on
+//! the rail, not entries: one pencil draws in every colour (E4), one hatch key lays every pattern (H5). The rail's
+//! groups are the mode's (`ludwig_ops::modes`): a group lists its rows' entries, a row's variants after its own. Each
+//! kind names the style controls it reads ([`Kind::controls`]), and the client shows only those. An instrument's
+//! entry is an aid, not a tool: picking it lays the instrument on the desk, and the tool in hand stays.
 //!
-//! A session offers a [`Catalogue`]: the pad's entries, and a host's own on top (Ludwig's 2D tools). A host's entry
-//! replaces the pad's entry of its id in its place, or joins its group after the pad's. Its kind is a [`Plug`]: the
-//! host's factory, so this crate never names the host's tools, and maybe the row's batch as a [`Call`].
+//! A session offers a [`Catalogue`]: the pad's entries, and a host's beside them (Ludwig's 2D tools). The mode says
+//! whose entries a row takes ([`Catalogue::of`]): Sketch the pad's, Design the host's. A host's entry is a [`Plug`]:
+//! the host's factory, so this crate never names the host's tools, and maybe the row's batch as a [`Call`].
 
 use super::{
     CIRCLE_PX, Compass, Dimensioner, Erase, Eraser, Framer, Freehand, Hand, Hatcher, Matcher, Polyline, Select, Style,
@@ -24,58 +24,8 @@ use crate::paint::HATCH_PX;
 use crate::pen::Medium;
 use core::fmt;
 use ludwig_ops::CommandSpec;
+use ludwig_ops::modes::Mode;
 use ludwig_ops::table::{pad as p, shared as s};
-
-/// The group buttons, in the order they are shown.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Group {
-    /// Select and arrange, the hand, the free line.
-    Sketch,
-    /// Drawing media.
-    Draw,
-    /// The ways of erasing.
-    Erase,
-    /// Instruments and measures.
-    Tools,
-    /// Section liners, washes, screen tones.
-    Hatch,
-    /// Text and sticky notes.
-    Notes,
-    /// The sheet's own: its paper by hand. Not on the rail; its keys sit in the sheet's settings.
-    Sheet,
-}
-
-names!(Group {
-    Sketch: "sketch",
-    Draw: "draw",
-    Erase: "erase",
-    Tools: "tools",
-    Hatch: "hatch",
-    Notes: "notes",
-    Sheet: "sheet",
-});
-
-impl Group {
-    /// The groups the rail shows, in its order.
-    pub const RAIL: [Group; 6] = [Group::Sketch, Group::Draw, Group::Erase, Group::Tools, Group::Hatch, Group::Notes];
-
-    /// The name the client shows.
-    pub fn label(self) -> &'static str {
-        match self {
-            Group::Sketch => "Sketch",
-            Group::Draw => "Draw",
-            Group::Erase => "Erase",
-            Group::Tools => "Tools",
-            Group::Hatch => "Hatch",
-            Group::Notes => "Notes",
-            Group::Sheet => "Sheet",
-        }
-    }
-
-    /// Every group, in the order entries are listed.
-    pub const ALL: [Group; 7] =
-        [Group::Sketch, Group::Draw, Group::Erase, Group::Tools, Group::Hatch, Group::Notes, Group::Sheet];
-}
 
 /// A style control the client shows beside the tools.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -279,7 +229,6 @@ pub struct Entry {
     pub id: &'static str,
     /// The command this entry offers.
     pub cmd: &'static CommandSpec,
-    pub group: Group,
     /// The command's name, or the variant's.
     pub name: &'static str,
     pub kind: Kind,
@@ -334,41 +283,41 @@ impl Entry {
     }
 }
 
-const fn tool(cmd: &'static CommandSpec, group: Group, kind: Kind) -> Entry {
-    Entry { id: cmd.id, cmd, group, name: cmd.name, kind, medium: None }
+const fn tool(cmd: &'static CommandSpec, kind: Kind) -> Entry {
+    Entry { id: cmd.id, cmd, name: cmd.name, kind, medium: None }
 }
 
 const fn medium(cmd: &'static CommandSpec, m: Medium) -> Entry {
-    Entry { medium: Some(m), ..tool(cmd, Group::Draw, Kind::Freehand) }
+    Entry { medium: Some(m), ..tool(cmd, Kind::Freehand) }
 }
 
 /// A way of erasing on the erase command, under an id of its own.
 const fn erase(id: &'static str, name: &'static str, way: Erase) -> Entry {
-    Entry { id, name, ..tool(&p::ERASER, Group::Erase, Kind::Erase(way)) }
+    Entry { id, name, ..tool(&p::ERASER, Kind::Erase(way)) }
 }
 
 /// A way of hatching on the hatch command, under an id of its own.
 const fn sweep(id: &'static str, name: &'static str, way: Sweep) -> Entry {
-    Entry { id, name, ..tool(&s::HATCH, Group::Hatch, Kind::Sweep(way)) }
+    Entry { id, name, ..tool(&s::HATCH, Kind::Sweep(way)) }
 }
 
 const fn lay(cmd: &'static CommandSpec, k: instrument::Kind) -> Entry {
-    tool(cmd, Group::Tools, Kind::Desk(k))
+    tool(cmd, Kind::Desk(k))
 }
 
-/// Every entry, grouped, in display order.
+/// Every entry, a command's variants after its own entry.
 pub static ENTRIES: [Entry; 29] = [
-    tool(&p::FREE, Group::Sketch, Kind::Freehand),
-    tool(&s::LINE, Group::Sketch, Kind::Polyline),
-    tool(&s::PAN, Group::Sketch, Kind::Hand),
-    tool(&s::SELECT, Group::Sketch, Kind::Select),
-    tool(&s::MATCH, Group::Sketch, Kind::Match),
+    tool(&p::FREE, Kind::Freehand),
+    tool(&s::LINE, Kind::Polyline),
+    tool(&s::PAN, Kind::Hand),
+    tool(&s::SELECT, Kind::Select),
+    tool(&s::MATCH, Kind::Match),
     medium(&p::PENCIL, Medium::Pencil),
     medium(&p::PEN, Medium::Pen),
     medium(&p::INK, Medium::TechnicalPen),
     medium(&p::BRUSH, Medium::Brush),
     medium(&p::MARKER, Medium::Marker),
-    tool(&p::ERASER, Group::Erase, Kind::Erase(Erase::Item)),
+    tool(&p::ERASER, Kind::Erase(Erase::Item)),
     erase("circle_eraser", "Circle eraser", Erase::Circle),
     erase("window_eraser", "Window eraser", Erase::Window),
     lay(&p::RULE, instrument::Kind::Rule),
@@ -379,54 +328,66 @@ pub static ENTRIES: [Entry; 29] = [
     lay(&p::TEMPLATE, instrument::Kind::Template),
     lay(&p::GLASSES, instrument::Kind::Glasses),
     lay(&p::COCKTAIL, instrument::Kind::Cocktail),
-    tool(&p::COMPASS, Group::Tools, Kind::Compass),
-    tool(&s::DIMENSION, Group::Tools, Kind::Dimension),
-    tool(&s::HATCH, Group::Hatch, Kind::Hatch),
+    tool(&p::COMPASS, Kind::Compass),
+    tool(&s::DIMENSION, Kind::Dimension),
+    tool(&s::HATCH, Kind::Hatch),
     sweep("circle_hatch", "Circle hatch", Sweep::Circle),
     sweep("window_hatch", "Window hatch", Sweep::Window),
-    tool(&s::TEXT, Group::Notes, Kind::Text),
-    tool(&p::STICKY, Group::Notes, Kind::Sticky),
-    tool(&s::EDIT_PAPER, Group::Sheet, Kind::Paper),
+    tool(&s::TEXT, Kind::Text),
+    tool(&p::STICKY, Kind::Sticky),
+    tool(&s::EDIT_PAPER, Kind::Paper),
 ];
 
-/// The entries a session offers: the pad's, with a host's on top, resolved once into display order.
+/// The entries a session offers: the pad's, and a host's beside them.
 #[derive(Clone, Debug)]
 pub struct Catalogue {
     entries: Vec<&'static Entry>,
+    host: &'static [Entry],
 }
 
 impl Catalogue {
     /// The pad's own.
     pub fn pad() -> Self {
-        Self { entries: ENTRIES.iter().collect() }
+        Self::with(&[])
     }
 
-    /// The pad's, with `host`'s on top: each replaces the pad's entry of its id in its place, or joins its group
-    /// after the pad's.
+    /// The pad's, with `host`'s beside them.
     pub fn with(host: &'static [Entry]) -> Self {
-        let mut entries = Vec::with_capacity(ENTRIES.len() + host.len());
-        for g in Group::ALL {
-            for e in ENTRIES.iter().filter(|e| e.group == g) {
-                entries.push(host.iter().find(|h| h.id == e.id).unwrap_or(e));
-            }
-            entries.extend(host.iter().filter(|h| h.group == g && !ENTRIES.iter().any(|e| e.id == h.id)));
-        }
-        Self { entries }
+        let pad = ENTRIES.iter().filter(|e| !host.iter().any(|h| h.id == e.id));
+        Self { entries: host.iter().chain(pad).collect(), host }
     }
 
-    /// Every entry, group by group, in display order.
+    /// Every entry: the host's, then the pad's under ids the host does not take.
     pub fn entries(&self) -> &[&'static Entry] {
         &self.entries
     }
 
-    /// The entries of a group, in their fixed order.
-    pub fn group(&self, g: Group) -> impl Iterator<Item = &'static Entry> + '_ {
-        self.entries.iter().filter(move |e| e.group == g).copied()
+    /// Whether a host brings entries: a mode other than Sketch has them to offer.
+    pub fn hosted(&self) -> bool {
+        !self.host.is_empty()
     }
 
-    /// The entry with this id.
+    /// The entries a mode takes: Sketch the pad's own, another mode the host's, each with the other side's for the
+    /// rows its own side lacks. So the hatch is the hand's in Sketch and the section hatch in Design.
+    pub fn of(&self, mode: Mode) -> impl Iterator<Item = &'static Entry> + '_ {
+        let (own, other): (&'static [Entry], &'static [Entry]) =
+            if mode == Mode::Sketch { (&ENTRIES, self.host) } else { (self.host, &ENTRIES) };
+        own.iter().chain(other.iter().filter(move |e| !own.iter().any(|o| o.cmd == e.cmd)))
+    }
+
+    /// The entries a mode takes for one row, its own first and then its variants.
+    pub fn of_row(&self, mode: Mode, row: &'static CommandSpec) -> impl Iterator<Item = &'static Entry> + '_ {
+        self.of(mode).filter(move |e| e.cmd == row)
+    }
+
+    /// The entry with this id, the host's first.
     pub fn find(&self, id: &str) -> Option<&'static Entry> {
         self.entries.iter().find(|e| e.id == id).copied()
+    }
+
+    /// The entry with this id as a mode takes it, else as any mode does.
+    pub fn find_in(&self, mode: Mode, id: &str) -> Option<&'static Entry> {
+        self.of(mode).find(|e| e.id == id).or_else(|| self.find(id))
     }
 
     /// The entry that lays this instrument command.
@@ -453,7 +414,7 @@ impl Catalogue {
                 faults.push(format!("{} is neither a tool nor an aid alone", e.id));
             }
             let own = all.iter().find(|o| o.id == e.cmd.id);
-            let variant = own.is_some_and(|o| o.kind != e.kind && o.group == e.group);
+            let variant = own.is_some_and(|o| o.kind != e.kind);
             if e.id != e.cmd.id && !variant {
                 faults.push(format!("{} is bound to {} but is no variant", e.id, e.cmd.id));
             }
@@ -489,27 +450,31 @@ mod tests {
     }
 
     static PLUG: Plug = Plug { id: "plugged", make: plugged, controls: &[Control::Size], call: None };
-    static HOST: [Entry; 2] = [
-        Entry { kind: Kind::Plug(PLUG), ..tool(&s::LINE, Group::Sketch, Kind::Polyline) },
-        Entry {
-            id: "plugged_line",
-            name: "Plugged line",
-            kind: Kind::Plug(PLUG),
-            ..tool(&p::FREE, Group::Sketch, Kind::Freehand)
-        },
+    static HOST: [Entry; 3] = [
+        Entry { kind: Kind::Plug(PLUG), ..tool(&s::LINE, Kind::Polyline) },
+        Entry { id: "plugged_line", name: "Plugged line", kind: Kind::Plug(PLUG), ..tool(&p::FREE, Kind::Freehand) },
+        Entry { kind: Kind::Plug(PLUG), ..tool(&s::HATCH, Kind::Hatch) },
     ];
 
     #[test]
-    fn a_host_replaces_in_place_and_joins_its_group() {
+    fn a_host_comes_first_and_the_mode_says_whose_entries_a_row_takes() {
         let host = Catalogue::with(&HOST);
-        let ids: Vec<&str> = host.group(Group::Sketch).map(|e| e.id).collect();
-        assert_eq!(ids, ["free", "line", "pan", "select", "match", "plugged_line"]);
+        assert!(host.hosted() && !Catalogue::pad().hosted());
+        let ids: Vec<&str> = host.entries().iter().take(4).map(|e| e.id).collect();
+        assert_eq!(ids, ["line", "plugged_line", "hatch", "free"]);
         assert!(std::ptr::eq(host.find("line").unwrap(), &HOST[0]));
         assert_eq!(host.entries().len(), ENTRIES.len() + 1);
-        assert!(host.find("line").unwrap().make().is_some());
         assert_eq!(host.find("line").unwrap().kind.controls(), &[Control::Size]);
         assert_eq!(host.faults(), Vec::<String>::new());
-        let groups: Vec<Group> = host.entries().iter().map(|e| e.group).collect();
-        assert!(groups.windows(2).all(|w| w[0] <= w[1]), "entries are listed group by group");
+
+        let hatches = |mode| host.of_row(mode, &s::HATCH).map(|e| e.id).collect::<Vec<_>>();
+        assert_eq!(hatches(Mode::Sketch), ["hatch", "circle_hatch", "window_hatch"]);
+        assert_eq!(hatches(Mode::Design), ["hatch"], "the host's hatch alone: its sweeps drop");
+        assert!(std::ptr::eq(host.find_in(Mode::Sketch, "hatch").unwrap(), &ENTRIES[23]));
+        assert!(std::ptr::eq(host.find_in(Mode::Design, "hatch").unwrap(), &HOST[2]));
+        assert!(std::ptr::eq(host.find_in(Mode::Sketch, "plugged_line").unwrap(), &HOST[1]), "any mode's by id");
+        let free: Vec<&str> = host.of_row(Mode::Design, &p::FREE).map(|e| e.id).collect();
+        assert_eq!(free, ["plugged_line"]);
+        assert!(host.of_row(Mode::Design, &p::PENCIL).next().is_some(), "a row the host lacks keeps the pad's");
     }
 }

@@ -17,6 +17,7 @@ mod desk;
 mod display;
 mod envelope;
 mod life;
+mod mode;
 mod near;
 mod paper;
 mod prefs;
@@ -28,6 +29,7 @@ pub use call::{Check, Proposal, ProposalRefusal, ProposedChange, Request, Verdic
 pub use chrome::{Chrome, KeyView, Notice, SheetView, StockView, WheelView};
 pub use command::{Command, PadError, Tint};
 pub use life::hosted;
+pub use mode::{ModeState, ModeView};
 pub use paper::{CUSTOM, ENDLESS, Restyle};
 pub use prefs::{Blank, Prefs};
 
@@ -37,13 +39,13 @@ use crate::edit::{self, Edit, History, Stamp};
 use crate::gesture::{Gesture, Mods, Phase, Point, PointerInput, Recognizer, Resting, ViewMove};
 use crate::model::{Anchor, Book, SheetId, SheetKind};
 use crate::scene::{Delta, Scene};
-use crate::table::Table;
 use crate::taps::{LiftOn, Pointer};
-use crate::tool::catalogue::{Catalogue, Entry, Group};
+use crate::tool::catalogue::{Catalogue, Entry};
 use crate::tool::{Act, Cx, Event, Ids, Outcome, Status, Style, Tool};
 use crate::view::{CSS_PX_PER_MM, Viewport};
 use crate::within::Within;
 use crate::{Point2, Vec2};
+use ludwig_ops::modes::{Mode, Program};
 
 /// How a pad starts.
 #[derive(Clone, Debug)]
@@ -123,7 +125,11 @@ pub struct Pad {
     life: ludwig_ops::Lifecycle,
     /// The drafting instruments and what the current stroke has to do with them.
     instruments: desk::Instruments,
-    last: Table<Group, &'static str>,
+    /// The entry last used from each group, by the group's id (`ludwig_ops::modes`).
+    last: std::collections::BTreeMap<&'static str, &'static str>,
+    /// The mode the rail shows; the program says which modes there are.
+    mode: Mode,
+    program: &'static Program,
     style: Style,
     /// Screen px per mm: nominal until the screen is calibrated.
     px_per_mm: f64,
@@ -167,6 +173,7 @@ impl Pad {
     pub fn new(config: Config) -> Self {
         let seed = config.seed.max(1);
         let entry = config.catalogue.first();
+        let mode = if config.catalogue.hosted() { Mode::Design } else { Mode::Sketch };
         let mut pad = Self {
             book: Book::new(config.project),
             history: History::default(),
@@ -184,7 +191,9 @@ impl Pad {
             catalogue: config.catalogue,
             life: ludwig_ops::Lifecycle::new(entry.cmd),
             instruments: desk::Instruments::default(),
-            last: Table::default(),
+            last: Default::default(),
+            mode,
+            program: &ludwig_ops::modes::PAD,
             style: entry.preset(Style::default()),
             px_per_mm: CSS_PX_PER_MM,
             blanks: [Blank::for_kind(SheetKind::Paper), Blank::for_kind(SheetKind::Trace)],
@@ -222,6 +231,9 @@ impl Pad {
         assert!(made.is_ok(), "a new book takes its first sheet");
         pad.history = History::default();
         pad.scene.sync(&pad.book, &mut pad.cache);
+        if let Some(g) = pad.group_of(entry) {
+            pad.last.insert(g.id, entry.id);
+        }
         pad
     }
 

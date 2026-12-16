@@ -31,7 +31,7 @@ const bits = (p) => JSON.stringify(p);
 dPad.command({ do: 'resize', width: 1200, height: 800 });
 dTake();
 check(pad.chrome().groups.every((g) => g.entries.every((e) => e.id !== 'polyline')), 'the pad has no exact polyline');
-check(dPad.chrome().groups.find((g) => g.id === 'sketch').entries.some((e) => e.id === 'polyline'), 'polyline on the rail');
+check(dPad.chrome().groups.find((g) => g.id === 'lines').entries.some((e) => e.id === 'polyline'), 'polyline on the rail');
 dPad.command({ do: 'pick', tool: 'line' });
 dPick(300, 300);
 dPick(600, 300);

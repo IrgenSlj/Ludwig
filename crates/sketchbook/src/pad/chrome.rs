@@ -1,5 +1,6 @@
 //! The chrome: what the client's buttons and bars show, as one view of the pad written as JSON.
 
+use super::mode::ModeView;
 use super::paper::{cut_of, size_name};
 use super::{Pad, Prefs};
 use crate::dash;
@@ -12,7 +13,7 @@ use crate::paper::{FORMATS, Stock};
 use crate::pen::{Colour, Size};
 use crate::scale::{Bar, STOPS};
 use crate::taps::LiftOn;
-use crate::tool::catalogue::{Control, Group};
+use crate::tool::catalogue::Control;
 
 use crate::tool::{Status, Style};
 use ludwig_ops::{Display, REST};
@@ -33,7 +34,8 @@ pub struct KeyView {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct GroupView {
-    pub id: Group,
+    /// The group's id in the mode (`ludwig_ops::modes`), which also names its wash.
+    pub id: &'static str,
     pub name: &'static str,
     /// The entry the group button shows and picks.
     pub last: &'static str,
@@ -118,8 +120,11 @@ pub struct StockView {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Chrome {
     pub tool: &'static str,
-    pub group: Group,
+    /// The group of the mode that lists the tool in hand, if one does.
+    pub group: Option<&'static str>,
     pub groups: Vec<GroupView>,
+    /// The mode keys beside the mark: the program's opening key, then its modes.
+    pub modes: Vec<ModeView>,
     pub style: Style,
     /// The style controls the active tool reads.
     pub controls: &'static [Control],
@@ -249,6 +254,7 @@ impl ToJson for Chrome {
             .field("tool", &self.tool)
             .field("group", &self.group)
             .field("groups", &self.groups)
+            .field("modes", &self.modes)
             .field("style", &self.style)
             .field("controls", &self.controls)
             .field("ink", &self.ink)
@@ -288,7 +294,7 @@ impl Pad {
     /// The keys of the commands the pad hosts.
     fn keys(&self) -> Vec<KeyView> {
         let mut keys = Vec::new();
-        for c in super::life::hosted(&self.catalogue) {
+        for c in super::life::hosted(&self.catalogue).filter(|c| self.keyed(c)) {
             for k in c.keys {
                 keys.push(KeyView { chord: k.chord(), id: c.id, canvas: k.canvas });
             }
@@ -367,13 +373,15 @@ impl Pad {
 
     pub fn chrome(&self) -> Chrome {
         let current = self.current();
-        let groups = Group::RAIL
-            .iter()
-            .filter_map(|&g| {
+        let current_group = self.group_of(current);
+        let groups = self
+            .rail()
+            .filter_map(|g| {
                 let last = self.last_in(g)?;
-                let on = current.group == g && (current.cmd != REST || std::ptr::eq(last, current));
-                let entries = self.catalogue.group(g).map(|e| EntryView { id: e.id, name: e.name }).collect();
-                Some(GroupView { id: g, name: g.label(), last: last.id, on, entries })
+                let held = current_group.is_some_and(|c| std::ptr::eq(c, g));
+                let on = held && (current.cmd != REST || std::ptr::eq(last, current));
+                let entries = self.entries_of(g).map(|e| EntryView { id: e.id, name: e.name }).collect();
+                Some(GroupView { id: g.id, name: g.name, last: last.id, on, entries })
             })
             .collect();
         let sheets = self.book.sheets.iter().filter(|s| !s.head.meta.deleted).map(|s| SheetView::of(&s.head)).collect();
@@ -394,8 +402,9 @@ impl Pad {
             .collect();
         Chrome {
             tool: self.entry.id,
-            group: self.entry.group,
+            group: self.group_of(self.entry).map(|g| g.id),
             groups,
+            modes: self.modes(),
             style: self.style,
             controls: self.controls(),
             ink: Colour(ink.0 >> 8).to_string(),

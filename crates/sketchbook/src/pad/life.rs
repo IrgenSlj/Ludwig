@@ -3,10 +3,9 @@
 //! an instrument or take it away, run a command at once. The rail, the keys and the agent all come in here.
 
 use super::{Pad, PadError};
-use crate::json::Named;
 use crate::model::ItemId;
 use crate::pen::{Change, Opacity, Outline};
-use crate::tool::catalogue::{Catalogue, Control, Entry, Group};
+use crate::tool::catalogue::{Catalogue, Control, Entry};
 use crate::tool::{Act, Cx, Outcome, Tool};
 use ludwig_ops::table::{pad as p, shared as s};
 use ludwig_ops::{CommandSpec, Input, Life, Step, Steps};
@@ -69,14 +68,14 @@ pub fn hosted(catalogue: &Catalogue) -> impl Iterator<Item = &'static CommandSpe
 }
 
 impl Pad {
-    /// Picks a rail entry, or a group's last used one. The key of the tool in hand, tapped again, puts it down:
-    /// the pad rests in select.
+    /// Picks an entry by id as the mode takes it, or a group of the mode by id: its last used entry. The key of the
+    /// tool in hand, tapped again, puts it down: the pad rests in select.
     pub(super) fn pick(&mut self, name: &str) -> Result<(), PadError> {
-        let entry = match Group::RAIL.iter().find(|g| g.name().eq_ignore_ascii_case(name)) {
-            Some(&g) => self.last_in(g),
-            None => self.catalogue.find(name),
-        }
-        .ok_or_else(|| PadError::UnknownTool(name.to_owned()))?;
+        let entry = self
+            .catalogue
+            .find_in(self.mode, name)
+            .or_else(|| self.rail().find(|g| g.id == name).and_then(|g| self.last_in(g)))
+            .ok_or_else(|| PadError::UnknownTool(name.to_owned()))?;
         if entry.aid().is_none() && std::ptr::eq(entry, self.current()) {
             let steps = self.life.step(Input::Again(entry.cmd));
             if !steps.is_empty() {
@@ -91,12 +90,13 @@ impl Pad {
     /// Runs a command of the table by id, or a rail entry by its own. A command the rail offers in variants (the
     /// eraser's ways) runs as the variant last picked.
     pub(super) fn run_id(&mut self, id: &str, key: &str) -> Result<(), PadError> {
-        if let Some(&e) = self.catalogue.entries().iter().find(|e| e.cmd.id == id) {
-            let last = self.last_in(e.group).filter(|l| l.cmd == e.cmd);
-            self.start(last.or_else(|| self.catalogue.find(id)).unwrap_or(e));
+        let row = self.catalogue.of(self.mode).find(|e| e.cmd.id == id);
+        if let Some(e) = row {
+            let last = self.group_of(e).and_then(|g| self.last_in(g)).filter(|l| l.cmd == e.cmd);
+            self.start(last.or_else(|| self.catalogue.find_in(self.mode, id)).unwrap_or(e));
             return Ok(());
         }
-        if let Some(e) = self.catalogue.find(id) {
+        if let Some(e) = self.catalogue.find_in(self.mode, id) {
             self.start(e);
             return Ok(());
         }
@@ -110,7 +110,9 @@ impl Pad {
         if entry.cmd.needs.selection && self.tool.selection().is_empty() {
             return self.refuse("nothing is selected".into());
         }
-        self.last.insert(entry.group, entry.id);
+        if let Some(g) = self.group_of(entry) {
+            self.last.insert(g.id, entry.id);
+        }
         self.changed.chrome = true;
         let steps = self.life.step(Input::Start(entry.cmd));
         let tool = entry.aid().is_none();

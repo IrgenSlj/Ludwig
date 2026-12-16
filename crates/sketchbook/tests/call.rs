@@ -13,7 +13,7 @@ use ludwig_sketchbook::edit::Edit;
 use ludwig_sketchbook::json::{self, Fields, Value};
 use ludwig_sketchbook::model::{self, Body};
 use ludwig_sketchbook::pad::{Check, Config, PadError, ProposalRefusal};
-use ludwig_sketchbook::tool::catalogue::{Call, Catalogue, Control, Entry, Group, Kind, Plug};
+use ludwig_sketchbook::tool::catalogue::{Call, Catalogue, Control, Entry, Kind, Plug};
 use ludwig_sketchbook::tool::{Cx, Freehand, Tool};
 use ludwig_sketchbook::wire::{Bridge, REFUSED};
 use rig::Rig;
@@ -37,7 +37,6 @@ static HOST: [Entry; 2] = [
     Entry {
         id: "line",
         cmd: &table::shared::LINE,
-        group: Group::Sketch,
         name: "Line",
         kind: Kind::Plug(Plug {
             id: "host_line",
@@ -50,7 +49,6 @@ static HOST: [Entry; 2] = [
     Entry {
         id: "polyline",
         cmd: &table::ludwig::POLYLINE,
-        group: Group::Sketch,
         name: "Polyline",
         kind: Kind::Plug(Plug { id: "host_polyline", make: freehand, controls: &[Control::Size], call: None }),
         medium: None,

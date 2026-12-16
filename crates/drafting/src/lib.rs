@@ -24,7 +24,7 @@ pub mod transform;
 pub use arguments::ARGUMENTS;
 use ludwig_ops::table::{ludwig, shared};
 use ludwig_sketchbook::tool::Tool;
-use ludwig_sketchbook::tool::catalogue::{Call, Control, Entry, Group, Kind, Plug};
+use ludwig_sketchbook::tool::catalogue::{Call, Control, Entry, Kind, Plug};
 pub use region::{Analysis, analysis};
 use tool::{Drafter, Shape};
 
@@ -48,7 +48,6 @@ pub static ENTRIES: [Entry; 18] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
-        group: Group::Sketch,
         name: "Line",
         kind: Kind::Plug(Plug {
             id: "exact_line",
@@ -61,7 +60,6 @@ pub static ENTRIES: [Entry; 18] = [
     Entry {
         id: "polyline",
         cmd: &ludwig::POLYLINE,
-        group: Group::Sketch,
         name: "Polyline",
         kind: Kind::Plug(Plug {
             id: "exact_polyline",
@@ -74,7 +72,6 @@ pub static ENTRIES: [Entry; 18] = [
     Entry {
         id: "circle",
         cmd: &ludwig::CIRCLE,
-        group: Group::Sketch,
         name: "Circle",
         kind: Kind::Plug(Plug {
             id: "exact_circle",
@@ -87,7 +84,6 @@ pub static ENTRIES: [Entry; 18] = [
     Entry {
         id: "arc",
         cmd: &ludwig::ARC,
-        group: Group::Sketch,
         name: "Arc",
         kind: Kind::Plug(Plug {
             id: "exact_arc",
@@ -100,7 +96,6 @@ pub static ENTRIES: [Entry; 18] = [
     Entry {
         id: "rectangle",
         cmd: &ludwig::RECTANGLE,
-        group: Group::Sketch,
         name: "Rectangle",
         kind: Kind::Plug(Plug {
             id: "exact_rectangle",
@@ -113,7 +108,6 @@ pub static ENTRIES: [Entry; 18] = [
     Entry {
         id: "polygon",
         cmd: &ludwig::POLYGON,
-        group: Group::Sketch,
         name: "Polygon",
         kind: Kind::Plug(Plug {
             id: "exact_polygon",
@@ -126,7 +120,6 @@ pub static ENTRIES: [Entry; 18] = [
     Entry {
         id: "trim",
         cmd: &ludwig::TRIM,
-        group: Group::Sketch,
         name: "Trim",
         kind: Kind::Plug(Plug {
             id: "exact_trim",
@@ -139,7 +132,6 @@ pub static ENTRIES: [Entry; 18] = [
     Entry {
         id: "extend",
         cmd: &ludwig::EXTEND,
-        group: Group::Sketch,
         name: "Extend",
         kind: Kind::Plug(Plug {
             id: "exact_extend",
@@ -155,7 +147,6 @@ pub static ENTRIES: [Entry; 18] = [
     Entry {
         id: "fillet",
         cmd: &ludwig::FILLET,
-        group: Group::Sketch,
         name: "Fillet",
         kind: Kind::Plug(Plug {
             id: "exact_fillet",
@@ -171,7 +162,6 @@ pub static ENTRIES: [Entry; 18] = [
     Entry {
         id: "chamfer",
         cmd: &ludwig::CHAMFER,
-        group: Group::Sketch,
         name: "Chamfer",
         kind: Kind::Plug(Plug {
             id: "exact_chamfer",
@@ -187,7 +177,6 @@ pub static ENTRIES: [Entry; 18] = [
     Entry {
         id: "boundary",
         cmd: &ludwig::BOUNDARY,
-        group: Group::Sketch,
         name: "Boundary",
         kind: Kind::Plug(Plug {
             id: "exact_boundary",
@@ -200,7 +189,6 @@ pub static ENTRIES: [Entry; 18] = [
     Entry {
         id: "area",
         cmd: &ludwig::AREA,
-        group: Group::Sketch,
         name: "Area",
         kind: Kind::Plug(Plug {
             id: "exact_area",
@@ -211,22 +199,8 @@ pub static ENTRIES: [Entry; 18] = [
         medium: None,
     },
     Entry {
-        id: "hatch",
-        cmd: &shared::HATCH,
-        group: Group::Hatch,
-        name: "Hatch",
-        kind: Kind::Plug(Plug {
-            id: "section_hatch",
-            make: section::hatch_tool,
-            controls: HATCH_CONTROLS,
-            call: Some(Call::new(section::hatch_call, r#"{"at":[50,50],"material":"LW-CONCRETE"}"#)),
-        }),
-        medium: None,
-    },
-    Entry {
         id: "move",
         cmd: &ludwig::MOVE,
-        group: Group::Sketch,
         name: "Move",
         kind: Kind::Plug(Plug {
             id: "exact_move",
@@ -239,7 +213,6 @@ pub static ENTRIES: [Entry; 18] = [
     Entry {
         id: "copy",
         cmd: &ludwig::COPY,
-        group: Group::Sketch,
         name: "Copy",
         kind: Kind::Plug(Plug {
             id: "exact_copy",
@@ -252,7 +225,6 @@ pub static ENTRIES: [Entry; 18] = [
     Entry {
         id: "rotate",
         cmd: &ludwig::ROTATE,
-        group: Group::Sketch,
         name: "Rotate",
         kind: Kind::Plug(Plug {
             id: "exact_rotate",
@@ -265,7 +237,6 @@ pub static ENTRIES: [Entry; 18] = [
     Entry {
         id: "mirror",
         cmd: &ludwig::MIRROR,
-        group: Group::Sketch,
         name: "Mirror",
         kind: Kind::Plug(Plug {
             id: "exact_mirror",
@@ -278,13 +249,24 @@ pub static ENTRIES: [Entry; 18] = [
     Entry {
         id: "scale",
         cmd: &ludwig::SCALE,
-        group: Group::Sketch,
         name: "Scale",
         kind: Kind::Plug(Plug {
             id: "exact_scale",
             make: operator::scale_tool,
             controls: &[],
             call: Some(Call::new(call::scale_items, r#"{"items":["wall"],"base":[0,0],"factor":2}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "hatch",
+        cmd: &shared::HATCH,
+        name: "Hatch",
+        kind: Kind::Plug(Plug {
+            id: "section_hatch",
+            make: section::hatch_tool,
+            controls: HATCH_CONTROLS,
+            call: Some(Call::new(section::hatch_call, r#"{"at":[50,50],"material":"LW-CONCRETE"}"#)),
         }),
         medium: None,
     },

@@ -453,8 +453,8 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V8 | Order after M8: the shortest way to an issued drawing | M8 → M11 → M12 → M13 → M14 → acceptance, then M9, M10 |
 | V9 | Our own stroke lettering for drawing text | PLANE M13 (D4) |
 | V10 | A dimension takes the current pen | PLANE M12 |
-| V11 | Mode buttons beside the app logo, top left, in Ludwig and the pad: Sketch and Design, more later | PLAN N6 |
-| V12 | A first split of the commands per mode. Sketch: hand-drawn lines and compositions, the instruments drawn as themselves, few minimal buttons. Design: the advanced 2D commands with snap, Ludwig's core 2D | First version in PLAN "Modes"; built at PLAN N6 |
+| V11 | Mode buttons beside the app logo, top left, in Ludwig and the pad: Sketch and Design, more later | Building (N6): the pad takes `mode`; the keys next |
+| V12 | A first split of the commands per mode. Sketch: hand-drawn lines and compositions, the instruments drawn as themselves, few minimal buttons. Design: the advanced 2D commands with snap, Ludwig's core 2D | Built in the engine 2026-12-16 (`ludwig_ops::modes`, the pad follows its mode); the page next (N6) |
 | V13 | More mode profiles later; custom ones imported and exported | After PLAN N11, with V16 |
 | V14 | Ludwig's 2D view drops the pad's sketch mode, sketch tools and instruments, and looks like a 2D/3D modeller's 2D viewport | PLAN N6 |
 | V15 | Keep the minimalist language: grouped command buttons that hide when not needed | Rule for V11–V17 |

@@ -11,7 +11,6 @@ use crate::model::{Anchor, Book, SheetId, SheetKind, Sticky};
 use crate::pen::{Change, Colour, Dash, Medium, Opacity, Outline, Size};
 use crate::taps::{LiftOn, TAP_GAP_RANGE};
 use crate::tool::Act;
-use crate::tool::catalogue::{self, Group};
 use ludwig_material::catalogue::Material;
 
 /// One request to the pad.
@@ -23,9 +22,17 @@ pub enum Command {
         id: String,
         key: Option<String>,
     },
-    /// Pick a rail entry by id (a command or a preset of one), or a group by name (its last used entry).
+    /// Pick an entry by id (a command or a preset of one), or a group of the mode by id (its last used entry).
     Pick {
         tool: String,
+    },
+    /// Take a mode the program offers (`ludwig_ops::modes`): `"sketch"`, `"design"`.
+    Mode {
+        mode: String,
+    },
+    /// Say which program the pad serves: `"pad"`, or `"ludwig"` for Ludwig 2D.
+    Program {
+        program: String,
     },
     Undo,
     Redo,
@@ -217,6 +224,8 @@ impl Pad {
         match cmd {
             Command::Run { id, key } => self.run_id(&id, key.as_deref().unwrap_or_default())?,
             Command::Pick { tool } => self.pick(&tool)?,
+            Command::Mode { mode } => self.set_mode(&mode)?,
+            Command::Program { program } => self.set_program(&program)?,
             Command::Undo => self.undo(true),
             Command::Redo => self.undo(false),
             Command::Style { medium, size, dash, colour, opacity, outline, pattern, material, sticky, radius } => {
@@ -334,11 +343,6 @@ impl Pad {
             self.work_on(self.sheet.clone());
         }
         self.changed.chrome = true;
-    }
-
-    /// A group's last used entry, or its first.
-    pub(super) fn last_in(&self, g: Group) -> Option<&'static catalogue::Entry> {
-        self.last.get(g).and_then(|id| self.catalogue.find(id)).or_else(|| self.catalogue.group(g).next())
     }
 
     fn load(&mut self, text: &str) -> Result<(), PadError> {

@@ -32,7 +32,6 @@ button{font:inherit;color:inherit}
 #rail{position:fixed;left:12px;top:12px;bottom:calc(12px + 4*(var(--s) + var(--gap)));display:flex;flex-flow:column wrap;align-content:flex-start;align-items:center;gap:var(--gap) 12px;z-index:2;pointer-events:none}
 #rail>*,#rail>*>*{pointer-events:auto}
 #tools{display:contents}
-#draft-tool{position:fixed;top:24px;z-index:2;max-width:45vw;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--rule);border-radius:8px;padding:4px 8px}
 /* The value keys are one block under the last tool key, always (B22); on a short window they move to the next column
    together, never one alone. */
 #values{display:flex;flex-direction:column;align-items:center;gap:var(--gap);order:1000}
@@ -57,13 +56,15 @@ body.rest-file #rail>.key.mark,body.rest-tools #tools>*,body.rest-values #values
 .key svg{pointer-events:none}
 .key svg.fit{width:calc(var(--k) - 2*var(--rim));height:calc(var(--k) - 2*var(--rim))}
 .key.s svg.fit{width:calc(var(--s) - 2*var(--rim));height:calc(var(--s) - 2*var(--rim))}
-/* Group washes: bright but soft, one hue per group. */
-.key[data-hue=sketch]{--f1:#E1EAFBE6;--f2:#A9C2F0E6}
+/* Group washes: bright but soft, one hue per kind of work; a group's id is its mode's (ludwig_ops::modes).
+   Paper and Issue keep the cream of the values. */
+.key:is([data-hue=select],[data-hue=lines],[data-hue=view]){--f1:#E1EAFBE6;--f2:#A9C2F0E6}
 .key[data-hue=draw]{--f1:#FDEFCCE6;--f2:#F2C673E6}
-.key[data-hue=erase]{--f1:#FBE2EEE6;--f2:#E8A3C4E6}
-.key[data-hue=tools]{--f1:#D9F3EFE6;--f2:#8FD4CBE6}
+.key:is([data-hue=erase],[data-hue=modify],[data-hue=transform]){--f1:#FBE2EEE6;--f2:#E8A3C4E6}
+.key:is([data-hue=instruments],[data-hue=dimension],[data-hue=inquire]){--f1:#D9F3EFE6;--f2:#8FD4CBE6}
 .key[data-hue=hatch]{--f1:#FDE2D7E6;--f2:#F0A88EE6}
-.key[data-hue=notes]{--f1:#E3F3DAE6;--f2:#A8D794E6}
+.key:is([data-hue=notes],[data-hue=annotate]){--f1:#E3F3DAE6;--f2:#A8D794E6}
+.key[data-hue=solids]{--f1:#E9E3FBE6;--f2:#BBA9EDE6}
 /* A colour key uses its swatch as the icon. */
 .key.swatch{--f1:color-mix(in oklab,var(--c) 78%,white);--f2:color-mix(in oklab,var(--c) 92%,black)}
 .key.swatch::after{content:"";position:absolute;inset:24%;border-radius:27%;background:var(--c);box-shadow:0 0 0 1px #22242a50;pointer-events:none}
@@ -180,8 +181,8 @@ body.hosted #rail{bottom:calc(12px + 5*(var(--s) + var(--gap)))}
 #bar{position:fixed;bottom:16px;display:none;align-items:center;gap:8px;padding:5px 10px;font-size:11px;color:var(--graphite);pointer-events:none;z-index:1;
   background:var(--grain) 0 0/96px,#FDFCF8D9;border:1px solid var(--rule);border-radius:999px}
 #bar.on{display:flex}
-/* A column open beside the rail would cover the bar and the drafting tools; the zoom key still shows the scale. */
-body:has(#column.on) :is(#bar,#draft-tool){visibility:hidden}
+/* A column open beside the rail would cover the bar; the zoom key still shows the scale. */
+body:has(#column.on) #bar{visibility:hidden}
 #bar rect{fill:#FDFCF8;stroke:var(--ink);stroke-width:1}
 #bar rect.dark{fill:var(--ink)}
 .sheet{display:grid;grid-template-columns:minmax(0,1fr) 60px repeat(4,28px) auto;align-items:center;gap:1px;padding:2px 3px;border-radius:10px}
@@ -232,7 +233,6 @@ body:not(.full) #tool-mode{pointer-events:auto}
   <div id="values" role="group" aria-label="Drawn with"></div>
 </nav>
 <div id="foot" role="group" aria-label="History, layers and zoom"></div>
-<select id="draft-tool" aria-label="Drafting tools" hidden><option value="" disabled>Drafting tools</option></select>
 <div id="column" role="group"></div>
 <div id="layers" class="panel" role="dialog" aria-label="Layers"></div>
 <div id="calibrate" class="panel" role="dialog" aria-label="Screen size"></div>

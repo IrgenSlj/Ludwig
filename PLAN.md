@@ -15,8 +15,10 @@ material crate's one clip, arcs included. The section hatch is built (11.4): dra
 catalogue material, arcs kept, the page's module equal to native to the bit and the arched frame over MCP. The owner
 dropped the size pass (V28): size is not a goal, performance is, so the size ceilings are now guards against unusual
 growth. M11 is qualified (11.5): a hover paints a face's hatch once, and a hatch lays at most 100,000 marks. The
-hatch key chooses the section's material (N5a, the owner's list B). Next N6's look board, then its modes. The test
-site shows Boundary, Area and the material key on `pad/?tools=drafting`.
+hatch key chooses the section's material (N5a, the owner's list B). N6 is under way: the owner approved the modes
+board (V33), the groups are data and the pad follows its mode (Sketch or Design, the `mode` and `program`
+commands); next the page's mode keys and the drafting module loaded on the first Design. The test site shows
+Boundary, Area and the material key on `pad/?tools=drafting`.
 Preview 0 runs the 3D comparison host.
 
 ## Now and next
@@ -66,7 +68,14 @@ Engineering evidence behind the baseline is in [ENGINEERING-REVIEW](docs/ENGINEE
 
 The pad has Sketch and Design; Ludwig has 2D (Design) and 3D, and reaches the sketch tools only through its
 Sketch key, which opens the pad. The groups are data (`ludwig_ops::modes`); the split is in
-[COMMANDS "Modes"](docs/COMMANDS.md#modes). The keys' look: words beside the mark (board "Modes", draft 1, option A).
+[COMMANDS "Modes"](docs/COMMANDS.md#modes). The keys' look: words beside the mark (board "Modes", draft 1, option A,
+approved V33).
+
+- [x] The groups as data: `ludwig_ops::modes`, each mode a profile of the table's rows, each program its modes.
+- [x] The pad follows its mode: the rail shows the mode's groups, a row takes Sketch's entry by hand and Design's
+  from the host, the keys run only the mode's rows, the prefs keep the mode and each group's last entry.
+- [ ] The page: mode keys beside the mark, Design loads the drafting module with the book carried over, Ludwig 2D
+  opens on `program: ludwig`, the new Design icons; pad-check drives the switch.
 
 ## Follow-on architecture milestones
 

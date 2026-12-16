@@ -47,7 +47,7 @@ export class Tools {
         const k = key(true, { 'data-hue': g.id, 'aria-haspopup': 'true', 'aria-expanded': 'false' });
         k.style.order = String(2 * i + 2);
         bind(k, this.column, {
-          tap: () => this.pick(g.id),
+          tap: () => this.pick(this.state.groups.find((x) => x.id === g.id)?.last ?? g.id),
           open: (focus) => this.open(g.id, focus),
           preview: () => this.open(g.id, false, true),
         });

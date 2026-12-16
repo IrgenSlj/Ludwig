@@ -8,7 +8,7 @@ mod rig;
 
 use ludwig_ops::{Host, table};
 use ludwig_sketchbook::model::Body;
-use ludwig_sketchbook::tool::catalogue::{Catalogue, Control, Entry, Group, Kind, Plug};
+use ludwig_sketchbook::tool::catalogue::{Catalogue, Control, Entry, Kind, Plug};
 use ludwig_sketchbook::tool::{Freehand, Tool};
 use rig::Rig;
 
@@ -53,7 +53,7 @@ fn a_tool_put_down_rests_in_select_and_the_rail_shows_no_values() {
     r.cmd(r#"{"do":"pick","tool":"draw"}"#);
     assert_eq!(turn(&r).0, "select", "the pressed key tapped again puts the pencil down");
     let c = r.pad.chrome();
-    assert!(pressed(&r).is_empty() && c.controls.is_empty(), "no key pressed, no value keys");
+    assert!(pressed(&r) == ["select"] && c.controls.is_empty(), "only Select's key pressed, no value keys");
     assert_eq!(c.groups.iter().find(|g| g.last == "pencil").map(|g| g.on), Some(false));
     r.cmd(r#"{"do":"pick","tool":"draw"}"#);
     assert_eq!(turn(&r).0, "pencil", "and the group's key picks it up again");
@@ -173,7 +173,6 @@ fn freehand() -> Box<dyn Tool> {
 static HOST: [Entry; 1] = [Entry {
     id: "line",
     cmd: &table::shared::LINE,
-    group: Group::Sketch,
     name: "Line",
     kind: Kind::Plug(Plug { id: "host_line", make: freehand, controls: &[Control::Size], call: None }),
     medium: None,

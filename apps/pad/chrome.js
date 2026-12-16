@@ -37,8 +37,6 @@ export class Chrome {
     const $ = (sel) => root.querySelector(sel);
     this.send = send;
     this.drafting = drafting;
-    this.draftTool = $('#draft-tool');
-    this.draftTool.onchange = () => send({ do: 'pick', tool: this.draftTool.value });
     this.el = { rail: $('#rail'), foot: $('#foot'), hint: $('#hint'), toastBox: $('#toast'), bar: $('#bar') };
     this.toolMode = $('#tool-mode');
     this.toolMode.addEventListener('click', () => send({ do: 'cycle' }));
@@ -133,17 +131,7 @@ export class Chrome {
     this.undo.hidden = !s.can_undo;
     this.redo.hidden = !s.can_redo;
     this.tools.render(s);
-    if (this.drafting) {
-      if (this.draftTool.options.length === 1) {
-        const entries = s.groups.find(g => g.id === 'sketch')?.entries ?? [];
-        for (const entry of entries) this.draftTool.add(new Option(entry.name, entry.id));
-      }
-      this.draftTool.value = [...this.draftTool.options].some(o => o.value === s.current) ? s.current : '';
-      this.draftTool.hidden = s.full;
-    }
     this.values.render(s);
-    // After the value keys, which may wrap the rail into a second column.
-    if (this.drafting) this.draftTool.style.left = `${railEdge() + 14}px`;
     this.layers.render(s);
     this.settings.render(s);
     this.calibrate.render(s);
