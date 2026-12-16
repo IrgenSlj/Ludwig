@@ -2,6 +2,24 @@
 
 How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](../DECISIONS.md).
 
+## One hatch clip: the pad's hatch goes through the material crate (2026-12-16)
+
+- **Status:** built: `sketchbook::hatch::marks` calls `material::hatch::hatch_rings`; the section hatch (PLANE
+  11.4) builds on it.
+- **Decision:** the sketchbook depends on `ludwig-material` and clips its light hatch with the material crate's
+  clip, the one that keeps arc edges exact (D8). The seven pad patterns stay the sketch's own catalogue, written as
+  material families in millimetres that grow with the zoom they were laid at. This is the reversal the light-hatch
+  decision named: a book now holds section hatches, which the plain pad must draw with their arcs, so two clips
+  would be one too many.
+- The pad's hatch bits did not change: the material clip now multiplies `i · shift` in pattern units before the
+  scale, one rounding fewer; the material golden moved instead. `math::angle::direction` reduces a turn with integer
+  remainders, the same value, so no module links the float remainder's wide division (2.2 KB of code).
+- **Cost:** pad +4,115 B gzip (177,446 B), drafting +2,917 B (251,662 B, 242 B under its ceiling): the arc
+  crossings and the exact orientation they need. The section hatch's own bytes come from a size cut first (PLAN P1
+  moved before N5's rest), not from a ceiling.
+- **Rejected:** keeping two clips (one to test twice, and the pad would draw a section hatch's arcs as chords);
+  drawing section hatches only in the drafting module (a book must look the same in every module).
+
 ## A reading row keeps nothing; the agent measures it (2026-12-16)
 
 - **Status:** built at `docs/PLANE.md` step 11.4: `catalogue::Run`, `Measure`, `Pad::measure`, drafting's row
@@ -119,7 +137,7 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   grey 220 from 400% to 43%, where it had fallen to 135. Dot tones still darken slightly below 20% (226 to 206);
   exact cover for dots comes with the WebGL2 sheets (S6.4).
 - The sketchbook clips its own hatch (even-odd, holes, dashes, dots) and keeps no workspace dependency but the base
-  maths, so it can be lifted into another project. Drawing hatches with material tables, scales, pens and pattern
+  maths, so it can be lifted into another project (reversed 2026-12-16: "One hatch clip"). Drawing hatches with material tables, scales, pens and pattern
   files belong to a separate materials crate; the sketch catalogue is not a material table.
 - Trace sheets carry an opacity (0 to 0.9), an edge (cut, torn, taped) and an extent that grows as one draws past
   it. Screen surface tones are tested in the lab and kept apart from the brand palette.

@@ -73,7 +73,7 @@ fn hatch_covers_the_area_and_ends_on_the_boundary() {
         let marks = dashes(&marks(&f, Size::MEDIUM));
         let length: f64 = marks.iter().map(|(a, b)| a.distance(*b)).sum();
         // Each family's lines, times its pitch, sweep the area once.
-        let swept: f64 = fams.iter().map(|fam| fam.pitch_mm).sum::<f64>() / fams.len() as f64 * length;
+        let swept: f64 = fams.iter().map(|fam| fam.pitch).sum::<f64>() / fams.len() as f64 * length;
         let expected = area(&f) * fams.len() as f64;
         assert!((swept - expected).abs() / expected < 0.01, "{pattern:?}: {swept} vs {expected}");
         for (a, b) in marks {
@@ -103,7 +103,7 @@ fn hatch_scales_exactly_and_neighbours_line_up() {
     for p in right.boundary.iter_mut().chain(right.holes.iter_mut().flatten()) {
         *p = *p + Vec2::new(400.0, 37.0);
     }
-    let n = Pattern::Lines45.families()[0].dir.perp();
+    let n = Pattern::Lines45.families()[0].dir().unwrap().perp();
     for (a, _) in dashes(&marks(&left, Size::MEDIUM)).into_iter().chain(dashes(&marks(&right, Size::MEDIUM))) {
         let k = a.to_vec().dot(n.vec()) / 2.0;
         assert!((k - k.round()).abs() < 1e-9, "line off the grid: {k}");

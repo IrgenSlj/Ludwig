@@ -5,14 +5,15 @@
 //! drawn at, so a hatch looks the same density on screen as when it was laid. Lines are anchored to the sheet
 //! origin, not to the boundary, so neighbouring hatches of one pattern line up.
 //!
-//! [`marks`] clips the families to the boundary with the even-odd rule. It is the sketch's own light hatch; drawing
-//! hatches with material tables, scales and pens are the material crate's job. Directions are fixed unit vectors
-//! (0°, 45°, 90°, 135°), so results match on every target.
+//! The patterns are the sketch's own light hatch; drawing hatches with material tables, scales and pens are the
+//! material crate's job. Both are clipped by the material crate's one exact clip ([`ludwig_material::hatch`]),
+//! even-odd, so results match on every target.
 
 use crate::json::names;
 use crate::model::{Hatch, Size};
 use crate::{Dir2, Point2};
-use ludwig_math::angle;
+use ludwig_material::hatch::{self as clip, Placement, Ring};
+use ludwig_material::pattern::{self as lines, Family, Space, Units};
 use ludwig_math::area::{even_odd, polygon_area};
 
 /// CSS pixels per millimetre: the screen unit a fill's `scale` is measured in.
@@ -59,30 +60,25 @@ impl Pattern {
         Pattern::Dots,
     ];
 
-    /// The pattern's line families; empty for a solid fill.
+    /// The pattern's line families, in hatch millimetres; empty for a solid fill.
     pub fn families(self) -> Vec<Family> {
-        let line = |deg, pitch| Family { dir: angle::degree(deg), pitch_mm: pitch, dash_mm: Vec::new(), shift_mm: 0.0 };
+        let line = Family::line;
         match self {
             Pattern::Solid => Vec::new(),
-            Pattern::Lines45 => vec![line(45, 2.0)],
-            Pattern::Cross => vec![line(45, 2.0), line(135, 2.0)],
-            Pattern::Lines0 => vec![line(0, 2.0)],
-            Pattern::Grid => vec![line(0, 3.0), line(90, 3.0)],
-            Pattern::Dash45 => vec![Family { dash_mm: vec![2.0, -1.0], ..line(45, 2.0) }],
-            Pattern::Dots => vec![Family { dash_mm: vec![0.0, -1.5], shift_mm: 0.75, ..line(0, 1.5) }],
+            Pattern::Lines45 => vec![line(45.0, 2.0)],
+            Pattern::Cross => vec![line(45.0, 2.0), line(135.0, 2.0)],
+            Pattern::Lines0 => vec![line(0.0, 2.0)],
+            Pattern::Grid => vec![line(0.0, 3.0), line(90.0, 3.0)],
+            Pattern::Dash45 => vec![Family { dashes: vec![2.0, -1.0], ..line(45.0, 2.0) }],
+            Pattern::Dots => vec![Family { dashes: vec![0.0, -1.5], shift: 0.75, ..line(0.0, 1.5) }],
         }
     }
-}
 
-/// Parallel lines `pitch_mm` apart along `dir` (counter-clockwise from +x with y up).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Family {
-    pub dir: Dir2,
-    pub pitch_mm: f64,
-    /// Repeating dash pattern: positive draws, negative skips, zero is a dot. Empty draws solid lines.
-    pub dash_mm: Vec<f64>,
-    /// How far the dash pattern moves along the line from one line to the next.
-    pub shift_mm: f64,
+    /// The pattern as the clip takes it: millimetres that grow with the zoom it was laid at.
+    fn lines(self) -> lines::Pattern {
+        let (name, description) = (String::new(), String::new());
+        lines::Pattern { name, description, units: Units::Mm, space: Space::Drafting, families: self.families() }
+    }
 }
 
 /// The size sets the density: a fine size hatches closer, a bold one wider, held between a quarter and four.
@@ -122,9 +118,9 @@ pub fn area(hatch: &Hatch) -> f64 {
 
 /// How many lines a family needs across the fill's bounds; `None` for an empty boundary.
 pub fn line_count(hatch: &Hatch, size: Size, family: &Family) -> Option<f64> {
-    let n = family.dir.perp();
+    let n = family.dir()?.perp();
     let (lo, hi) = span(hatch.boundary.iter().map(|p| along(*p, n)))?;
-    Some((hi - lo) / (family.pitch_mm * unit(hatch, size)))
+    Some((hi - lo) / (family.pitch * unit(hatch, size)).abs())
 }
 
 /// How far `p` lies along `d` from the sheet origin.
@@ -140,76 +136,20 @@ fn span(values: impl Iterator<Item = f64>) -> Option<(f64, f64)> {
 }
 
 /// The hatch marks inside the fill, family by family, line by line, along each line. Empty for a solid fill or one
-/// too fine for its size (see [`MAX_LINES`]).
+/// too fine for its size (see [`MAX_LINES`]); lines are anchored to the sheet origin.
 pub fn marks(hatch: &Hatch, size: Size) -> Vec<Mark> {
-    let u = unit(hatch, size);
-    let mut out = Vec::new();
-    for f in hatch.pattern.families() {
-        match line_count(hatch, size, &f) {
-            Some(c) if c <= MAX_LINES => family_marks(hatch, &f, u, &mut out),
-            _ => {}
-        }
-    }
-    out
-}
-
-fn family_marks(hatch: &Hatch, f: &Family, u: f64, out: &mut Vec<Mark>) {
-    let (d, n) = (f.dir, f.dir.perp());
-    let pitch = f.pitch_mm * u;
-    let Some((lo, hi)) = span(hatch.boundary.iter().map(|p| along(*p, n))) else { return };
-    let period: f64 = f.dash_mm.iter().map(|x| x.abs()).sum::<f64>() * u;
-    // Marks shorter than this are rounding slivers where a dash meets the boundary.
-    let sliver = pitch * 1e-9;
-    let mut cuts: Vec<f64> = Vec::new();
-    for i in (lo / pitch).ceil() as i64..=(hi / pitch).floor() as i64 {
-        let c = i as f64 * pitch;
-        // Where the line n·p = c crosses each edge, as a distance along d. Half-open in n so a vertex on the line
-        // counts once.
-        cuts.clear();
-        for ring in rings(hatch) {
-            for (j, a) in ring.iter().enumerate() {
-                let b = ring[(j + 1) % ring.len()];
-                let (na, nb) = (along(*a, n), along(b, n));
-                if (na <= c) != (nb <= c) {
-                    let t = (c - na) / (nb - na);
-                    cuts.push(along(a.lerp(b, t), d));
-                }
-            }
-        }
-        ludwig_math::sorted::sort_by(&mut cuts, f64::total_cmp);
-        let origin = Point2::ORIGIN + n * c;
-        let at = |s: f64| origin + d * s;
-        for pair in cuts.chunks_exact(2) {
-            let (s0, s1) = (pair[0], pair[1]);
-            if s1 - s0 <= sliver {
-                continue;
-            }
-            if f.dash_mm.is_empty() || period <= 0.0 {
-                out.push(Mark::Dash(at(s0), at(s1)));
-                continue;
-            }
-            // The dash pattern is anchored at the sheet origin, moved by the shift on each line.
-            let phase = i as f64 * f.shift_mm * u;
-            let mut s = ((s0 - phase) / period).floor() * period + phase;
-            'line: while s < s1 {
-                for &x in &f.dash_mm {
-                    let len = x.abs() * u;
-                    if s >= s1 {
-                        break 'line;
-                    }
-                    if x > 0.0 {
-                        let (a, b) = (s.max(s0), (s + len).min(s1));
-                        if b - a > sliver {
-                            out.push(Mark::Dash(at(a), at(b)));
-                        }
-                    } else if x == 0.0 && s >= s0 {
-                        out.push(Mark::Dot(at(s)));
-                    }
-                    s += len;
-                }
-            }
-        }
-    }
+    let place = Placement { mm_per_unit: unit(hatch, size), origin: Point2::ORIGIN };
+    let mut pattern = hatch.pattern.lines();
+    pattern.families.retain(|f| line_count(hatch, size, f).is_some_and(|c| c <= MAX_LINES));
+    let rings: Vec<Ring> = rings(hatch).map(Ring::lines).collect();
+    let marks = clip::hatch_rings(&pattern, &rings, &place).unwrap_or_default();
+    marks
+        .into_iter()
+        .map(|m| match m {
+            clip::Mark::Dash { a, b, .. } => Mark::Dash(a, b),
+            clip::Mark::Dot { at, .. } => Mark::Dot(at),
+        })
+        .collect()
 }
 
 #[cfg(test)]

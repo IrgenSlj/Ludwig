@@ -233,4 +233,4 @@ fn hatch_is_deterministic() {
     assert_eq!(h, HATCH_BITS, "hatch bits changed: {h:#x}");
 }
 
-const HATCH_BITS: u64 = 0xba61_8cf2_1640_0335;
+const HATCH_BITS: u64 = 0x814d_b417_b723_4f46;

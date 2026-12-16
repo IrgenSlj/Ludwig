@@ -10,8 +10,9 @@ agent host are drafted and answered (N3): HTTPS through the system's client; the
 pick (11.1) and exact area, perimeter and centroid (11.2) and the hatch clip on arcs (11.3) are built; of 11.4,
 the commands, Boundary runs natively and in the page, where the region search is a third module, `analysis.wasm`
 (11.4a); Area reads a face, and the agent's `measure` reads it exactly. The docs are compacted (V22).
-The owner's pad answers (R8) are built. Next the pad's ceiling raised from a size map (V26, C1), WASI in CI (C2), then section hatch. The test site shows Boundary and Area on
-`pad/?tools=drafting`, after one shared sort brought the drafting module 4.0 KiB under its ceiling.
+The owner's pad answers (R8), the size map (C1) and WASI in CI (C2) are built; the pad's hatch now uses the
+material crate's one clip, arcs included. Next a size cut (P0), then the section hatch. The test site shows
+Boundary and Area on `pad/?tools=drafting`.
 Preview 0 runs the 3D comparison host.
 
 ## Now and next
@@ -38,6 +39,7 @@ closed-form areas.
 | V26 | The pad's ceiling raised to fit the planned pad features (agora), from a size map (C1) | The map says what the module holds; the raise cites it, recorded in "Ludwig Pad's module budget" as temporary; a size pass after the last pad feature lowers it | done 2026-12-16: 170 to 177 KiB for N6 and two review rounds; P1 after N6 |
 | C1 | Critique fix (V27): `tools/wasm-size.mjs`, own code, reads a module's name section and gives its bytes by function and by crate; `tools/pad-check.mjs` (675 lines) split by module | A table for each of the three modules; each check script under 600 lines | done 2026-12-16: the code bytes equal the shipped module's; the check in `tools/pad-check/`, 124 checks as before |
 | C2 | Critique fix (V27): the WASI tests gate CI, so bit-identity on wasm is checked on every push, not only locally | CI's Rust job runs `cargo test --target wasm32-wasip1` on the five crates | done 2026-12-16: 544 tests, about 50 s |
+| P0 | A size cut before the section hatch: the one clip (2026-12-16) left the drafting module 242 B under its ceiling. Cuts in the shared sketchbook code, from the map; no behaviour changes | Drafting 5 KiB and the pad 6 KiB under their ceilings; goldens and the pad check unchanged | |
 | N5 | M11 boundary, area and measure; the hatch clip on arcs | The arched frame's face and hole found by a pick, areas equal to the closed form. On the site: pick a face in Ludwig 2D, read its area, hatch it | [PLANE M11](docs/PLANE.md#m11-boundary-area-measure-hatch) |
 | N6 | Modes, first version (BACKLOG V11–V15, V17, and stage D5's mark with its row of keys): mode keys beside the mark, top left. The split as data: each `ops` row names its modes, a profile is named groups of row ids. Design loads the drafting module on the first switch (fallback: reload into `?tools=drafting` with the book). One board for the owner's look first | On the site: the pad switches Sketch and Design and the sheet's items carry over; Ludwig 2D opens with the Design groups and a Sketch key that opens the pad; its 3D key shows and does nothing; each module under its ceiling | [below](#modes-first-version) |
 | P1 | The pad's size pass, after N6, the last pad work queued (V26): the map first (`node tools/wasm-size.mjs pad`); fewer instantiations of `Vec` and iterator code, the JSON codec, first-use code into lazy modules; the release build tuned | The ceiling lowered to the measured size plus 1 KiB | |

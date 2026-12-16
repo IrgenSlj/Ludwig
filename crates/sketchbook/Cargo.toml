@@ -14,6 +14,7 @@ layer = 4
 workspace = true
 
 [dependencies]
+ludwig-material = { path = "../material" }
 ludwig-math = { path = "../math" }
 ludwig-ops = { path = "../ops" }
 ludwig-plane = { path = "../plane" }

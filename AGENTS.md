@@ -52,8 +52,8 @@ leads; their word beats these rules and any tool default.
 
 - `PLAN.md` "Now and next" is the one order of work; `docs/PLANE.md`'s **Now** line names the next 2D step.
 - A commit changes up to about 400 lines, tests and goldens aside; split a bigger step.
-- A step is green when CI's five gates pass (the first five commands below) and, locally, the pad check after a pad change,
-  the web check after a preview change and the OCCT tests after an engine or kernel change.
+- A step is green when CI's five gates pass (the first five commands below) and, locally, the pad check after a pad
+  change, the web check after a preview change and the OCCT tests after an engine or kernel change.
 
 ```bash
 cargo fmt --all --check                                  # CI: Linux, default features (no OCCT)

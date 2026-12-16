@@ -7,7 +7,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("math", &[]),
     // The command table both programs host; it names no workspace crate.
     ("ops", &[]),
-    ("sketchbook", &["ludwig-math", "ludwig-ops", "ludwig-plane"]),
+    ("sketchbook", &["ludwig-material", "ludwig-math", "ludwig-ops", "ludwig-plane"]),
     // Export attributes only; every rule stays in the sketchbook.
     // The pad's export attributes; the drafting tools only in the second module's build (feature `drafting`).
     ("sketchbook-web", &["ludwig-drafting", "ludwig-sketchbook"]),

@@ -129,7 +129,7 @@ pub fn hatch_rings(pattern: &Pattern, rings: &[Ring], place: &Placement) -> Resu
         // Line i is { o + i·(shift·d + pitch·n) + s·d }: across the lines at c = o·n + i·pitch, its dash pattern
         // starting at s = o·d + i·shift.
         let o = place.origin + f.origin * u;
-        let (pitch, shift, period) = (f.pitch * u, f.shift * u, f.period() * u);
+        let (pitch, period) = (f.pitch * u, f.period() * u);
         let extents = loops.iter().filter_map(|&(v, s)| loop_extent(v, s, d));
         let Some((lo, hi)) = extents.reduce(|(a, b), (c, e)| (a.min(c), b.max(e))) else { continue };
         let (a, b) = ((lo - along(o, n)) / pitch, (hi - along(o, n)) / pitch);
@@ -149,7 +149,8 @@ pub fn hatch_rings(pattern: &Pattern, rings: &[Ring], place: &Placement) -> Resu
             sort_by(&mut cuts, f64::total_cmp);
             let base = Point2::ORIGIN + n * c;
             let at = |s: f64| base + d * s;
-            let phase = along(o, d) + i as f64 * shift;
+            // i·shift in pattern units first: exact for a short shift, so one rounding fewer.
+            let phase = along(o, d) + i as f64 * f.shift * u;
             for pair in cuts.chunks_exact(2) {
                 let (s0, s1) = (pair[0], pair[1]);
                 if s1 - s0 <= sliver {

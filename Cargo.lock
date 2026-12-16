@@ -775,6 +775,7 @@ dependencies = [
 name = "ludwig-sketchbook"
 version = "0.0.0"
 dependencies = [
+ "ludwig-material",
  "ludwig-math",
  "ludwig-ops",
  "ludwig-plane",

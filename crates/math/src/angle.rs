@@ -93,19 +93,37 @@ pub fn direction(deg: f64) -> Option<Dir2> {
     if !deg.is_finite() {
         return None;
     }
-    let r = deg % 360.0; // exact
+    let r = rem_turn(deg);
     if r.fract() == 0.0 {
         return Some(degree(r as i32));
     }
     let quarters = (r / 90.0).round();
     let x = (r - quarters * 90.0).to_radians();
     let (s, c) = (sin(x), cos(x));
-    Some(match quarters.rem_euclid(4.0) as u8 {
+    Some(match (quarters as i64).rem_euclid(4) {
         0 => Dir2::unit(c, s),
         1 => Dir2::unit(-s, c),
         2 => Dir2::unit(-c, -s),
         _ => Dir2::unit(s, -c),
     })
+}
+
+/// `deg % 360.0`: the same value, exact, from integer remainders. A float remainder would link a wide division into
+/// every wasm module that turns a pattern.
+fn rem_turn(deg: f64) -> f64 {
+    let whole = deg.trunc();
+    let w = if whole.abs() < 9.0e18 {
+        whole as i64 % 360
+    } else {
+        // Every float this large is m·2^e with whole m and e: the remainders of the two factors, multiplied.
+        let bits = deg.to_bits();
+        let e = ((bits >> 52) & 0x7ff) - 1075;
+        let m = (bits & ((1 << 52) - 1)) | (1 << 52);
+        let r = (0..e).fold(m % 360, |r, _| r * 2 % 360) as i64;
+        if deg < 0.0 { -r } else { r }
+    };
+    // A whole number under 360 and the fraction, of the same sign: the sum is exact.
+    w as f64 + (deg - whole)
 }
 
 /// The unit direction halfway between `u` and `v`, turning counter-clockwise from `u` to `v`.
@@ -229,6 +247,9 @@ mod tests {
         assert_eq!(direction(90.0), Some(Dir2::Y));
         assert_eq!(direction(-270.0), Some(Dir2::Y));
         assert_eq!(direction(1e20), Some(degree((1e20 % 360.0) as i32)));
+        for deg in [1e20, -1e20, 1e300, 9.3e18, -4.4e18, 5e15 + 0.5, -720.25, 359.999, 1e-300, -0.0, 7.5] {
+            assert_eq!(rem_turn(deg), deg % 360.0, "{deg}");
+        }
         assert_eq!(direction(f64::NAN), None);
         for deg in [0.5, 10.25, 22.5, 37.25, 44.9, 45.1, 89.5, 100.75, 200.125, 359.5, -12.5] {
             let d = direction(deg).unwrap();
