@@ -19,22 +19,38 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **AI routing and approval defaults:** which models run on-device vs remote, and
   the default approval policy per risk class.
 
-## Proposed: the direct loop and the owner's agent host over the same table (V7, 2026-12-15)
+## The page may time showing keys; only a press on a resting key wakes it on touch (T2, B20, 2026-12-16)
 
-- **Status:** proposed at PLAN N3 for the owner's review; the design is in AGENT-MODEL, "Hosts". BACKLOG
-  questions 13 to 15 wait on the owner.
+- **Status:** accepted (owner, 2026-12-16, BACKLOG questions 11 and 12); the touch wake is to build (R8).
+- **Decision:**
+  - "No rule in JavaScript" allows one kind of timer in a page: one that only shows and hides keys (the hold,
+    peek and leave of `apps/pad/keys.js`, the rest order of `rest.js`), its times from the display settings.
+    What decides input stays in Rust: the press that wakes keys and draws nothing moves into the pad session.
+  - On touch a resting group wakes only on a press on a key's own place; a press near it draws, since the hand
+    rests near the rail. The mouse keeps the wake on a near press.
+- **Rejected:** every timer in Rust (the page would send the time each frame for no exact result).
+- **Would reverse:** a timer whose outcome changes the document.
+
+## The direct loop and the owner's agent host over the same table (V7, 2026-12-15; answered 2026-12-16)
+
+- **Status:** accepted (owner, 2026-12-16, BACKLOG questions 13–15); drafted at PLAN N3, the design in
+  AGENT-MODEL, "Hosts".
 - **Decision:**
   - The direct loop is ours and sans-I/O: provider stream (`ludwig-llm`) and loop (`ludwig-agent::run`), copied
     from the owner's agent host with their tests; the table in process; the host carries out the loop's steps.
-    Hosted models need HTTPS at the host, which Ludwig does not write: the system's own client run as a process,
-    or a TLS crate (question 13).
-  - The owner's agent host spawns the stdio server (stateless, `--approve checked`) and gives `commit` its write
-    effect; next it reaches the drawing open in the app over loopback HTTP. Linking in process is not planned.
+    Hosted models reach the host through HTTPS run by the system's own HTTP client as a process: no new crate,
+    the system's certificates and proxies, the key on its standard input.
+  - The owner's agent host links `ludwig-agent` into its process (the owner's choice, over a process boundary):
+    one program, the two repositories' versions tied. That needs the tool table as a versioned interface, the file
+    host moved from `cli` into `ludwig-agent`, and the host pinned to a Ludwig revision. Until then it spawns the
+    stdio server (stateless, `--approve checked`), which works today.
+  - The host asks the person through its own write gate; Ludwig only checks the proposal (`checked`).
   - Every served schema stays closed, inside one subset, with local `$defs`; a host resolves them.
 - **Rejected:** a second tool description per host (the table is the one source); the owner's host writing
-  through anything but `commit` (one writer); keys in the book or on a command line; our own TLS.
-- **Would reverse:** a host that cannot spawn a process (then the in-process link); a provider without a
-  streaming tool-call dialect (then a non-streaming request in the same loop).
+  through anything but `commit` (one writer); keys in the book or on a command line; our own TLS; a TLS crate (a
+  new dependency); local models only.
+- **Would reverse:** a provider without a streaming tool-call dialect (then a non-streaming request in the same
+  loop); a version tie that costs more than the process boundary saved.
 
 ## Agents reach Ludwig through one tool table, served over stdio MCP first (V6, V7, 2026-12-15)
 
@@ -176,7 +192,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
     The look, sizes and contrast are listed and not yet drawn.
   - The keys rest in a set order: a group fades `group_s` after the pointer was last near it and comes back as it
     nears; the file key fades last, `idle_s` after the last input and only once the groups rest, and is the first
-    back on any input. A press near a resting group wakes it and draws nothing; focus wakes the group it lands
+    back on any input. A press near a resting group wakes it and draws nothing (on touch only a press on a key, 2026-12-16); focus wakes the group it lands
     on. Nothing rests while a column, a panel or a note is open, or under reduced motion. The settings offer the
     times as four choices: soon, calm (the default), late, never.
 - **Rejected:** the record in the sketchbook (Ludwig would depend on the pad's crate to read its own keys); a

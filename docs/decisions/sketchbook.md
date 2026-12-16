@@ -17,8 +17,8 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   row serves the hand and the agent, as every drawing row does, so the two read the same bits.
 - **Size:** the drafting module is 251,849 B gzip with Area, 55 B under its ceiling; the section hatch brings
   the next size pass.
-- **Would reverse:** an owner's answer that a pick should leave an area label (BACKLOG "Waiting on the owner",
-  16): the row would then make a note as well as read.
+- **Would reverse:** a room tag that follows its walls, which would make a note as well as read. The owner kept
+  Area reading only (2026-12-16, BACKLOG question 16).
 
 ## The page's region search is a third module, asked through the page (2026-12-16)
 

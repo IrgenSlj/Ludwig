@@ -5,11 +5,13 @@ Modes, module map, flows and build order: [docs/MASTERPLAN.md](docs/MASTERPLAN.m
 **Status (2026-12-16).** Ludwig 2D and Pad share commands, data and tests. Line through Chamfer (15 commands)
 work by hand and through typed proposals, on native and WASI to the bit. `ludwig draft mcp BOOK` serves them over
 stdio MCP, saves each commit and asks the person first with `--approve ask` (N2). The direct loop and the owner's
-agent host are drafted and wait on BACKLOG questions 13–15 (N3). `plane::graph` gives faces and holes from lines,
-arcs and circles (N4). N5 runs: the face under a pick (11.1) and exact area, perimeter and centroid (11.2) and the
-hatch clip on arcs (11.3) are built; of 11.4, the commands, Boundary runs natively and in the page, where the
-region search is a third module, `analysis.wasm` (11.4a); next area and measure, then section hatch. The test site
-shows Boundary on `pad/?tools=drafting`. Preview 0 runs the 3D comparison host.
+agent host are drafted and answered (N3): HTTPS through the system's client; the owner's host links
+`ludwig-agent`. `plane::graph` gives faces and holes from lines, arcs and circles (N4). N5 runs: the face under a
+pick (11.1) and exact area, perimeter and centroid (11.2) and the hatch clip on arcs (11.3) are built; of 11.4,
+the commands, Boundary runs natively and in the page, where the region search is a third module, `analysis.wasm`
+(11.4a); Area reads a face, and the agent's `measure` reads it exactly. Next the docs cleanup (V22), then the
+owner's pad answers (R8), then section hatch. The test site shows Boundary and Area on `pad/?tools=drafting`.
+Preview 0 runs the 3D comparison host.
 
 ## Now and next
 
@@ -34,10 +36,12 @@ recognizers, aids and tools 5) and `preview` (the JSON API 5, the loopback serve
 |---|---|---|---|
 | N1 | One order: this queue, fixed anchors, the agent plan trimmed, M3–M7 reviews caught up, the owner's answers recorded | One owner of order; no dead anchor | done 2026-12-15 |
 | N2 | MCP adapter for the 2D tools. N2.1 the tool table in `ludwig-agent`; N2.2 the protocol core in `ludwig-mcp`, no I/O; N2.3 `ludwig draft mcp BOOK` with saves and an approval policy; N2.4 approval asked of the person through the client; N2.5 the stateless version, which the owner's agent host speaks; N2.6 closed argument schemas per row, so strict hosts can bind `propose` | A JSON-RPC transcript replays to the byte; a spawned server draws the Line fixture into a book that reopens; stale, superseded, failed-check, changed-file and read-only refusals each tested | done 2026-12-15, [Agent](docs/AGENT-MODEL.md#hosts) |
-| N3 | Agent hosts, drafted: one port and tool table under MCP, a direct model loop and the owner's agent host | The owner reviews the draft | drafted 2026-12-15; waits on BACKLOG questions 13–15, [Agent](docs/AGENT-MODEL.md#hosts) |
+| N3 | Agent hosts, drafted: one port and tool table under MCP, a direct model loop and the owner's agent host | The owner reviews the draft | done 2026-12-16: answered (BACKLOG 13–15); the build is not yet queued, [Agent](docs/AGENT-MODEL.md#hosts) |
 | N4 | M8 arrangement of lines and arcs | The four fixture cases; every input order and reversal equal to the bit; Euler's count; WASI; three-commit stop rule | done 2026-12-15, [PLANE M8](docs/PLANE.md#m8-the-arrangement-experiment) |
+| V22 | Docs cleanup (owner, 2026-12-16: now): tracked docs shorter, duplicates merged, nothing dead | Fewer bytes, measured; no rule, decision or request lost; every link resolves | `/clean` |
+| R8 | The owner's pad answers (2026-12-16): instruments drag from anywhere, a full-size rotate grip, rotation and size about a centre the person places; the glasses and the cocktail glass at one size beside an A4, the glasses redrawn, a lens that stops a stroke, the drink's light moving; V selects, E erases; on touch a press near resting keys draws | Each on the site; the pad under its ceiling | [BACKLOG](docs/BACKLOG.md) R8 |
 | N5 | M11 boundary, area and measure; the hatch clip on arcs | The arched frame's face and hole found by a pick, areas equal to the closed form. On the site: pick a face in Ludwig 2D, read its area, hatch it | [PLANE M11](docs/PLANE.md#m11-boundary-area-measure-hatch) |
-| N6 | Modes, first version (BACKLOG V11–V15, V17, and stage D5's mark with its row of keys): mode keys beside the mark, top left. The split as data: each `ops` row names its modes, a profile is named groups of row ids. Design loads the drafting module on the first switch (fallback: reload into `?tools=drafting` with the book). One board for the owner's look first | On the site: the pad switches Sketch and Design and the sheet's items carry over; Ludwig 2D opens with the Design groups only; its 3D key shows and does nothing; each module under its ceiling | [below](#modes-first-version) |
+| N6 | Modes, first version (BACKLOG V11–V15, V17, and stage D5's mark with its row of keys): mode keys beside the mark, top left. The split as data: each `ops` row names its modes, a profile is named groups of row ids. Design loads the drafting module on the first switch (fallback: reload into `?tools=drafting` with the book). One board for the owner's look first | On the site: the pad switches Sketch and Design and the sheet's items carry over; Ludwig 2D opens with the Design groups and a Sketch key that opens the pad; its 3D key shows and does nothing; each module under its ceiling | [below](#modes-first-version) |
 | N7 | M12 dimensions in the current pen | Each kind measures exactly and follows its snaps after an edit | [PLANE M12](docs/PLANE.md#m12-dimension) |
 | N8 | M13 stroke lettering after ISO 3098 type B | Digits, signs and capitals as exact lines and arcs; the same bits on WASI | [PLANE M13](docs/PLANE.md#m13-lettering) |
 | N9 | M14 SVG page at true scale, in a module loaded on first export | An A4 at 1:50 with the sheet's curves as native arcs | [PLANE M14](docs/PLANE.md#m14-the-issued-page) |
@@ -61,13 +65,13 @@ top and a flyout for the rest (S2); a group not in use rests (V15). The pad has 
 | Mode | Groups |
 |---|---|
 | Sketch (pad) | Draw: free line and the media · Instruments: scale rule, set squares, drafting head, protractor, shape template, compass, glasses · Erase · Hatch by hand · Notes: text, sticky note, paper tape · Dimension, plain · Paper and sheets |
-| Design (pad, Ludwig 2D) | Draw: line, polyline, rectangle, polygon, circle, arc · Modify: trim, extend, fillet, chamfer, offset · Transform: move, copy, rotate, mirror, scale, array · Annotate: dimension, text, section hatch, boundary · Inquire: area, measure · Snap: its kinds and tracking, as toggles · Issue: sheets, SVG, PDF |
+| Design (pad, Ludwig 2D) | Draw: line, polyline, rectangle, polygon, circle, arc · Modify: trim, extend, fillet, chamfer, offset · Transform: move, copy, rotate, mirror, scale, array · Annotate: dimension, text, section hatch, boundary · Inquire: area · Snap: its kinds and tracking, as toggles · Issue: sheets, SVG, PDF |
 | 3D (Ludwig, inactive) | View, work plane, solids; it wakes at basic 3D |
 
 In every mode: the mark, file (save, open, import, export, print), undo and redo, select, delete, pan and zoom,
 underlays, match properties, the current pen, display settings, ask. Commands not built yet hold their place in a group and stay hidden. The split moves to
-[COMMANDS](docs/COMMANDS.md) when N6 builds it. Open for the owner at the board: the keys' look, and whether
-Ludwig shows a Sketch key that opens the pad.
+[COMMANDS](docs/COMMANDS.md) when N6 builds it. Ludwig shows a Sketch key that opens the pad (owner,
+2026-12-16). Open for the owner at the board: the keys' look.
 
 ## Follow-on architecture milestones
 

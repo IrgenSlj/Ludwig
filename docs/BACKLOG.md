@@ -55,39 +55,13 @@ leaves this list only as **done** (with the commit or artifact), **dropped**
 
 ## Waiting on the owner
 
-Questions parked while the work went on (2026-12-12 to 15). Ask them together; each answer becomes a row or a
-change to one.
-
-1. May the pad name the architects behind the round glasses and the cocktail glass? For now they are
-   "Round glasses" and "Cocktail glass" (D10, D11).
-2. One-letter tool keys: H, L and T are the owner's aliases. Are V (select) and E (eraser) free (A14)?
-3. A dimension drawn with a wide marker looks heavy. Should a dimension always use a fine line (G4)?
-   Answered 2026-12-15: a dimension takes the current pen (V10).
-4. Should the pad keep a quick measure that leaves nothing on the sheet, beside the dimension (G4)?
-5. Where does the close key sit on a pop-up (L18)?
-6. Full screen took F. Does zoom to fit lose F (B21)?
-7. Do the value keys at the pointer stay there after a pick (C7)?
-8. Does match properties also set the current drawing style (H6)?
-9. Is a 200 mm 45° set square right? Are the template's sizes (0.75× to 2×) and its knob easy to see (D12, D8)?
-10. Should the drink move (a slow light on the liquid), and may a stroke draw through a lens (D10, D11)?
-11. A press near a resting group wakes it and draws nothing (DECISIONS, "Display settings"). Is that right on
-    touch, where the hand rests near the rail (B20)?
-12. "No rule in the client" forbids tap timers in JavaScript, yet `apps/pad/keys.js` holds the hold, peek and
-    leave timers (350, 1000 and 400 ms) and `rest.js` the order in which keys rest and wake. Should they move into
-    the crate, or may the client keep timers that only show and hide keys, with their times from the display
-    settings? A ground rule either way (T2).
-13. A direct loop to a hosted model needs HTTPS, which Ludwig will not write itself. Recommended: run the
-    system's own HTTP client as a process (no new crate; the system's certificates and proxies; the key passed
-    on its standard input, never on its command line). Or a TLS crate (a new dependency), or local models only
-    (V7, AGENT-MODEL "Hosts").
-14. Your agent host: spawn `ludwig draft mcp` as now, then reach the open app over loopback HTTP (recommended),
-    or link Ludwig's crates into its process (one binary, two repositories' versions tied) (V7)?
-15. When your agent host commits, who asks the person? Recommended: its own write gate, with Ludwig at
-    `--approve checked`. Or Ludwig's form (`--approve ask`), which needs the host to answer `input_required`;
-    today it refuses with -32021 (V7). Either way, its schema importer should resolve local `$defs`: copied
-    inline, `propose` grows from 5.2 KB to 26.5 KB.
-16. Area by hand shows the face's area beside the pointer while you hover, and keeps nothing (11.4). Should a
-    pick instead leave an area label on the sheet, as the pad's measure became a dimension (G4, question 4)?
+None open. Questions 1–16 were answered on 2026-12-16 (V25; verbatim in the owner notes); each answer is now in
+its row: 1 plain names (D10, D11); 2 V selects, E erases (A14); 4 no quick measure beside the dimension (G4);
+5 the close key stays top right (L18); 6 zoom to fit keeps Ctrl 0 only (B21); 7 the value keys stay while values
+are set, as built (C7); 8 match properties changes items only, as built (H6); 9 the instruments' handles, centres
+and sizes (D15–D19); 10 the drink's light moves, a lens stops a stroke (D10, D11); 11 on touch only a press on a
+key wakes it (B20); 12 the page may time showing keys (T2); 13–15 the agent hosts (N3, AGENT-MODEL "Hosts");
+16 Area keeps nothing (DECISIONS "A reading row keeps nothing; the agent measures it").
 
 ## Stages
 
@@ -107,6 +81,7 @@ change to one.
 | R5 | Fifth review (owner, 2026-12-12): the zoom key back under the layers key; a more detailed cross on the file key; keys that rest and wake in a set order (the file key last to rest and first back, the others back as the pointer nears them), with the times as settings and a calm default | B19 B20 L16 |
 | R6 | Fault report (owner, 2026-12-12): nothing draws, or the eraser takes everything; check the wiring | F9 A12 |
 | R7 | Seventh review (owner, 2026-12-12): complete the pad and consolidate the shared modules (text and fonts, plot, pop-ups, key bindings, the `.mies` format), then Ludwig in 2D, then a clean codebase and the base marked, then the kernel's compartments; a double tap that always works; hatch never called fill | A13 A14 B16 B19 B20 C2 C4 C5 C6 D10 D11 D12 F10–F14 H8 H9 L15–L19 N5 O4 O9–O11 K2 Q1 Q2 |
+| R8 | Eighth review (owner, 2026-12-16): the open questions answered; instruments that drag anywhere, a full-size rotate grip, a centre the person places, the glasses at one size beside an A4 and their look; V and E; the wake on touch; the glass light and the lens | A14 B20 D10 D11 D15–D19 |
 | S6 | Media: colour pencil, marker, chalk, pastel, watercolour, paper tape; media as data; paper grain renderer | E1–E3 |
 | W2 | Underlay core and the pad host: import images and PDFs, place, calibrate by two points, crop, opacity, looks (mono, sepia, sketch); a PDF reader loaded only on import | O1 |
 | W3 | Page core (formats, scale ladder, frames) and print at true scale, shared with produce | O2 O4 |
@@ -196,7 +171,7 @@ traces from the S8 devices.
 | A12 | A window drawn with the pointer is a rectangle; with Shift it is a freehand loop. Dragged to the left it takes everything it touches; dragged to the right, only what lies wholly inside | One rule for every window (select, the window eraser, window fill), read from the drag's direction on the screen; a window that takes what it touches is drawn dashed, one that takes what is inside solid (`hit::Window`). The eraser never removes ink outside the window: dragged left it cuts at the edge, dragged right it takes the items wholly inside (R6) | R4 R6 | done: `hit::Window`, select, the window eraser and window hatch |
 | A13 | The double tap that starts drawing always works, slow or quick; it is still not consistent | The gap runs from the first release to the second press (500 ms, a setting from 250 to 1200 ms); timer ticks settle 120 ms late, so a queued press still pairs; a click that pairs with the stop click is part of the stop; the system's click count pairs what the rules miss. Replayed tests cover slow, quick, trackpad-tap, late-press and double-click-to-stop cases. Rhythm learning was rejected (DECISIONS) | R7.1 | done |
 | A15 | The shortcuts users know from the common design editors, for consistency (2026-12-12) | X swaps the fill and stroke colours, D sets them to the defaults, `[` `]` step the size, the digits set the opacity (1 = 10 %, 0 = 100 %, two quick digits = that percent); never over a kept binding of the owner (A14). Then: the keys are rows of the one command table, run with their chord (`{do:"run", id, key}`); `/` takes the outline off. Two quick digits for an exact percent are not built: a digit sets tens. Tool letters are left out, since H, L and T are already the owner's aliases for hatch, line and text | R7.4 | done |
-| A14 | Keys, gestures, trackpad and mouse do what people expect from drawing programs; the owner's own gestures and aliases are never overridden; the bindings carry to Ludwig, some stay the pad's own | One binding table per program over the `ops` rows: shared defaults, program-only rows, the owner's set marked as kept; a test refuses a clash or an override of a kept binding | R7 | planned |
+| A14 | Keys, gestures, trackpad and mouse do what people expect from drawing programs; the owner's own gestures and aliases are never overridden; the bindings carry to Ludwig, some stay the pad's own | One binding table per program over the `ops` rows: shared defaults, program-only rows, the owner's set marked as kept; a test refuses a clash or an override of a kept binding | R7 | planned; V selects and E erases (owner, 2026-12-16) |
 
 ### B. Group buttons
 | Id | Request | How | Stage | State |
@@ -220,7 +195,7 @@ traces from the S8 devices.
 | B17 | Straight lines key is not needed beside the rule | Removed; Shift draws on the quick rule as before | R1 | done (W1) |
 | B18 | The eraser gets its own group key with its ways of erasing: the whole item (as now), what the cursor circle covers (its radius set like a stroke's size), and a window drawn on the paper that takes everything inside | Group `erase` with three entries on the one erase command; the circle and the window cut strokes and lines at their edge, a cut item splitting into pieces, one edit per gesture | R1 | done: `tool/eraser.rs`, `cut.rs` |
 | B19 | The zoom key (the percentage or the scale) back under the layers key | The foot keys (undo, redo, layers, zoom) stay one block at the foot of the rail's first column; when the window is short the tool and value keys wrap, never the foot | R5 | done: `#foot` in `apps/pad/index.html`, outside the wrapping rail |
-| B20 | Keys rest and wake in a set order, the times adjustable, the default a balanced clean screen: the file key rests last, 10 s after the last input, and is the first back on any input; the other keys come back when the pointer nears their place; a group of keys rests 6 s after the pointer last came near it (owner, 2026-12-12: "6 seconds for groups to hide") | One record of chrome timings among the settings (rest after idle, group rest, approach distance), defaults 10 s, 6 s and a key's width; the rail's keys fade by group, the file key on its own; touch, pen and keyboard wake the file key, focus wakes what it lands on; nothing fades under reduced motion. Refines B16 | R5 | done |
+| B20 | Keys rest and wake in a set order, the times adjustable, the default a balanced clean screen: the file key rests last, 10 s after the last input, and is the first back on any input; the other keys come back when the pointer nears their place; a group of keys rests 6 s after the pointer last came near it (owner, 2026-12-12: "6 seconds for groups to hide") | One record of chrome timings among the settings (rest after idle, group rest, approach distance), defaults 10 s, 6 s and a key's width; the rail's keys fade by group, the file key on its own; touch, pen and keyboard wake the file key, focus wakes what it lands on; nothing fades under reduced motion. Refines B16 | R5 | done; on touch only a press on a key wakes it, a press near it draws (owner, 2026-12-16; to build) |
 | B21 | Holding the mark key (the file key) goes full screen, F too; Escape or F leaves it, no key in sight while it lasts (owner asked whether a double or triple click could leave it too) | `full_screen`, a shared instant on F (zoom fit keeps Ctrl 0); the pad keeps the flag, unkept between sessions; Escape leaves full screen before it puts the tool down; the client follows with the browser's full screen where allowed and leaves when the browser does; holding the mark key's place leaves it again on a screen with no keyboard. Double and triple taps stay the pen's (A13), so they do not leave | R7 | done |
 | B22 | (2026-12-13) "make buttons on the pad 15% smaller and put all the white buttons under the colourful ones permanently (they should auto hide after 5 seconds) and only appear if they are needed in the scene" | Every key 15% smaller (`--k` in `apps/pad/index.html`). The value keys sit under the last tool key always, no longer under the running tool's (B15; `Chrome::values_under` removed); the keys a secondary click brings to the pointer (C7) stay. The plain keys (values, foot) rest 5 s after the pointer was last near them (`Rest::plain_s`, a display setting; the tool keys keep `group_s`, 6 s). Needed only: the value keys show only for a tool that reads values or a selection (as before), undo and redo only when there is something to take back or bring back; layers and zoom stay. To review: whether the foot should rise to sit right under the value keys | R7.2 | done |
 | B23 | Floating icons, rounded-square keys, thinner white rings, lighter group colours and redo above undo | Idle faces clear. Hover reveals the lighter face and thin outline. Selected tools show one inner dark outline. Redo sits above undo. | Pad | built |
@@ -249,11 +224,16 @@ traces from the S8 devices.
 | D7 | Tools drawn as things, the eraser first | The eraser shows a rubber block under the pointer at its true width | R1 | eraser done: `tool/look.rs`, a rose rubber in a slate sleeve leaning up and right, its round end as wide as what the item eraser (12 px) or the circle eraser (its circle) takes; none for the window eraser, none left where a finger lifts; the pens next |
 | D8 | Controlled scaling: the protractor's radius, the shape template's size | A scale handle beside the rotate handle; steps of the standard sizes, free with Alt | R1 | done: a square size knob beside the grip (`instrument/size.rs`); the protractor at 100–300 mm across, the template at 0.75–2 times, Alt free, a double tap back to standard; remade, not magnified, so lettering keeps its height and the template's figures read true |
 | D9 | A double tap or click on a tool's rotation handle brings it back to its default | A double tap on an instrument's grip turns it back level about its pivot (`Desk::level`); a double tap on the size wheel brings the default size back (`chrome.wheel.default`); a double tap on the body still takes the instrument away | R2 | done |
-| D10 | Round glasses after a famous architect's, as real as the other instruments: they magnify the sketch below and their outline can be drawn | A desk instrument of fixed size: two round lenses that enlarge what lies under them, rims whose edges hold a stroke; not scalable | R2 | done: black rims round 46 mm lenses at 1.6 times, the arched bridge as grip, each rim's outer edge holds a stroke (`instrument/glass.rs`); the painter draws what lies beneath again through the lens (`Geom::Lens`) |
-| D11 | A cocktail glass seen from above with an olive on a pick, after a famous architect's favourite drink, with a simple liquid effect; its rim draws circles | A desk instrument of fixed size: a round glass whose rim holds a stroke to a circle, the liquid shown with a slow light; not scalable | R2 | done: 110 mm rim, the drink a lens at 1.1 times under a straw tint with a darker rim and a glint (still, no motion), the olive on its pick as grip |
+| D10 | Round glasses after a famous architect's, as real as the other instruments: they magnify the sketch below and their outline can be drawn | A desk instrument of fixed size: two round lenses that enlarge what lies under them, rims whose edges hold a stroke; not scalable | R2 | done: black rims round 46 mm lenses at 1.6 times, the arched bridge as grip, each rim's outer edge holds a stroke (`instrument/glass.rs`); the painter draws what lies beneath again through the lens (`Geom::Lens`); a stroke stops at a lens (owner, 2026-12-16; to build) |
+| D11 | A cocktail glass seen from above with an olive on a pick, after a famous architect's favourite drink, with a simple liquid effect; its rim draws circles | A desk instrument of fixed size: a round glass whose rim holds a stroke to a circle, the liquid shown with a slow light; not scalable | R2 | done: 110 mm rim, the drink a lens at 1.1 times under a straw tint with a darker rim and a glint (still, no motion), the olive on its pick as grip; the light moves slowly (owner, 2026-12-16; to build) |
 | D12 | The rule a bit smaller, and some of the other instruments | The next standard size down for the rule and the larger instruments, still true size through the calibration | R4 | done: rule 200 mm, 45° square 200 mm, 30/60° square 250 mm, head 200 and 150 mm; the rule and squares lie whole on a 13-inch laptop's drawing area (`instrument/form.rs`, DECISIONS) |
 | D13 | Draw on the inner and outer instrument edges with stroke-width alignment. Reposition the move and rotate controls. Enter custom instrument sizes | [Drawing against instruments](SKETCHBOOK.md#drawing-against-instruments). Revisit the Outer, Centre and Inner alignment choices when a 3D tool first draws against a supported edge and can define its side in a working plane. | Pad, then 3D tooling | Pad built |
 | D14 | A forgiving touch target inside instrument edges | [Drawing against instruments](SKETCHBOOK.md#drawing-against-instruments) reserves a strip inside the body for guided drawing | Pad | built |
+| D15 | No move key on an instrument: press anywhere on it and drag | The move icon goes; a drag on the body moves it, except in the drawing strip inside its edges (D14) | R8 | planned |
+| D16 | The rotate handle back to its size, without the plus; the size square is good | The rotate grip drawn at the size knob's weight | R8 | planned |
+| D17 | Rotate and scale about a centre the person places; keep two-finger size and rotation on touch ("amazing") | A centre mark that drags; rotation and size turn about it; the two-finger gesture unchanged | R8 | planned |
+| D18 | The cocktail glass and the round glasses keep one size, fitting beside an A4 | No size knob or two-finger size on them; their true sizes checked against an A4 sheet | R8 | planned |
+| D19 | The round glasses: the small parts should match the round rims; the lens thicker and more distorting | Bridge, hinges and pads redrawn at the rims' weight; a stronger lens with a thick glass edge | R8 | planned |
 
 ### E. Media
 | Id | Request | How | Stage | State |
@@ -402,7 +382,7 @@ S1–S5); undo as new edits; the own JSON reader and float parser (the module we
 | Id | Finding | Change | Stage | State |
 |---|---|---|---|---|
 | T1 | The sketchbook's inner layers are a rule with no test, and have drifted: 9 imports run against the table in `docs/SKETCHBOOK.md` (`model` uses `dimension` and `hatch`; `pen` uses `model` and `paint`; `view` uses `model`; `paper` uses `ground`; `pad`, `tool` and `tool/framer` use `scene`), and 6 modules sit in no layer (`cache`, `json`, `keyed`, `sorted`, `table`, `wire`) | Give each module its layer; move the types that sit a layer too low, or correct the table where its order is wrong; then a test in the crate checks every `crate::` use against the table, as `crates/qualify/tests/layering.rs` does for crates | R7.7 | planned |
-| T2 | Rules in the client: `keys.js` holds the hold, peek and leave timers and `full.js` reuses the hold; `rest.js` decides which keys rest, in what order, and that a press near resting keys wakes them and draws nothing | The press that wakes keys and draws nothing moves into the pad session, since it decides input; the timers wait on the owner (question 12) | R7.7 | waiting |
+| T2 | Rules in the client: `keys.js` holds the hold, peek and leave timers and `full.js` reuses the hold; `rest.js` decides which keys rest, in what order, and that a press near resting keys wakes them and draws nothing | The press that wakes keys and draws nothing moves into the pad session, since it decides input; the timers wait on the owner (question 12) | R7.7 | decided 2026-12-16: the page may keep timers that only show and hide keys, their times from the display settings; the press that wakes keys moves into the session |
 | T3 | Behaviour in the browser was checked by screenshots. The client's 3,259 lines of JavaScript have no test, and a scripted mouse drag cannot draw without the pen latch, so some behaviour (a stroke held to the glasses' rim) is pinned only by a Rust test | Replay scripted pen sessions (press, drag, latch, wake, rim) through the wasm bridge in Node, as `tools/pad-check.mjs` already drives it, and check the scene | R7.7 | planned |
 | T4 | The budget checks run nowhere in CI: `site.yml` builds both modules but never runs `node tools/pad-check.mjs` or `node tools/web-check.mjs`, so a module over budget can be published | Run both in `site.yml` after the builds, so a broken budget stops the publish; measure the timing limits on the runner first | first | done: both run in `site.yml` and stop the publish, timings included: two runs sat under half of every timing budget (`docs/PLANE.md` 0.1) |
 | T5 | 5 KB of headroom (155.0 of 160 KB gzip). Five commits bought bytes back, two of them inside features (17fb29a, e46fcbf). S6.4 paints sheets with WebGL2 in the client, which adds JavaScript that no budget counts | Before S6.4: the budget check also counts the client's JavaScript (gzip); what does not fit loads on first use (a second module, such as the desk's instruments), chosen by measurement, not trimmed inside feature commits | before S6.4 | planned |
@@ -493,7 +473,8 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V19 | Work efficiently and methodically; ask in few words | Standing |
 | V20 | Record every idea and comment of the session | Standing: this section and `verbatim.md` |
 | V21 | Pause and stop orders | Done 2026-12-15: autonomous work stopped |
-| V22 | `/clean`: compact the docs and agent instructions | Agent instructions done 2026-12-16 (V24); the docs wait on the owner |
+| V22 | `/clean`: compact the docs and agent instructions | Agent instructions done 2026-12-16 (V24); the docs approved 2026-12-16, next |
 | V23 | Push to main often | Standing |
 | V24 | One compact `AGENTS.md` for every agent tool, with the shared rules of all the owner's repositories; `CLAUDE.md` only imports it | Done 2026-12-16; second version of the shared rules the same day |
+| V25 | Ask me all the open questions | Asked 2026-12-16: "Waiting on the owner" and PLAN's open choices, in rounds |
 

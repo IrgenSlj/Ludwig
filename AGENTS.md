@@ -82,8 +82,8 @@ crate or edge updates both. A crate's public items are its contract; change them
   interface) and no crate uses a higher one. `math` is under every 2D and 3D crate; 3D runs `geometry` →
   kernel adapters → `engine`/`qualify` → `preview` → `cli`, 2D `sketchbook`/`drafting` → `agent` → `mcp` → `cli`.
 - **Exact in Rust.** What must be exact lives in Rust; `apps/pad/` and `apps/web/` only paint, hold view
-  state and forward input: no rule in JavaScript. Results are bit-identical on wasm: no platform maths,
-  transcendentals only through `ludwig-math`.
+  state and forward input: no rule in JavaScript, save timers that only show and hide keys. Results are
+  bit-identical on wasm: no platform maths, transcendentals only through `ludwig-math`.
 - **One writer, one table.** A session is the single writer (`engine::session::Session`, the pad session); a
   command is the only way to change a document, and undo is a new revision. UI, MCP and the agent share the
   command table (`crates/ops`): a surface binds ids and never redefines a command, and the AI seam never gains

@@ -118,7 +118,7 @@ then N3 (drafted for the owner). Manual commands and scripts use the same writer
   it compares the file with what it last read or wrote: when another writer changed it, the host reads it
   again, which moves the revision on, and refuses with `file_changed`. A commit that cannot be saved is undone
   (`save_failed`), so the book in memory and on disk never differ.
-- **A direct model loop** (N3, draft for the owner): Ludwig runs the model itself, in four layers, each sans-I/O
+- **A direct model loop** (N3, drafted; accepted 2026-12-16): Ludwig runs the model itself, in four layers, each sans-I/O
   but the last:
   1. the provider stream (`ludwig-llm`): a request encoder and a stream decoder per provider dialect, an assembler
      from stream events to a message with tool calls, a scripted model for tests;
@@ -128,28 +128,30 @@ then N3 (drafted for the owner). Manual commands and scripts use the same writer
   3. the table, in process: the same five tools, `Table::input` as the model's schemas, approval by an asking
      table (`CallError::Approve`, then `Table::approved`);
   4. the transport, the host's only I/O: loopback HTTP/1.1 on `std::net` for a local model and CI replays; for a
-     hosted model, HTTPS, which Ludwig does not write itself (BACKLOG question 13).
+     hosted model, HTTPS through the system's own HTTP client, run as a process with the key on its standard
+     input (owner, 2026-12-16).
 
   Its hosts: `ludwig draft agent BOOK --script TASK` (CI, no model) and `--model NAME --url URL`; later the app's
   agent panel, whose loop runs in the native process that holds the key, while the page shows the turns and the
   proposal and sends the person's yes. Keys come from the environment or the system's key store, never from a
   book, a log or a command line. The stream and the loop are copied from the owner's agent host, whose code the
   owner allows us to copy, and keep their tests.
-- **The owner's agent host** (N3, draft for the owner): it owns the conversation, the model, the budget and the
-  person's yes to a write; Ludwig owns the scope, the evidence and the approved write. Three forms, in order:
+- **The owner's agent host** (N3, drafted; accepted 2026-12-16): it owns the conversation, the model, the budget
+  and the person's yes to a write; Ludwig owns the scope, the evidence and the approved write. Three forms:
   1. now: it spawns `ludwig draft mcp BOOK --approve checked` and speaks the stateless version; its own write
      gate (the effect it gives `commit`) is the person's yes, so nobody is asked twice. Tested against its
      client: all four tools bind and a line commits, provided its importer resolves the local `$defs` (copying
      them inline gives 26.5 KB);
   2. next, the drawing open in the app: the same JSON-RPC over loopback HTTP with the session token, so the
      agent's commits and the hand's edits meet in the app's one writer, and a stale proposal is refused as now;
-  3. not planned: linking `ludwig-agent` into its process. The process boundary costs under a millisecond
-     against seconds of model time and keeps two repositories' versions apart. It would need the table published
-     as a versioned interface and the file host moved into `ludwig-agent`; a host that cannot spawn a process
-     (a phone) would justify it.
+  3. chosen (owner, 2026-12-16): linking `ludwig-agent` into its process, one program with the two
+     repositories' versions tied. It needs the table published as a versioned interface, the file host moved
+     into `ludwig-agent` and the host pinned to a Ludwig revision; it gives up a process boundary that cost under
+     a millisecond against seconds of model time. Form 1 serves until then; form 2 stays the way to a drawing
+     open in the app.
 
   Approval by host: an MCP client asks before each call or answers Ludwig's form (`checked` or `ask`); the owner's
-  host asks through its write gate (`checked`); the app's panel asks itself (an asking table).
+  host asks through its write gate (`checked`, owner, 2026-12-16); the app's panel asks itself (an asking table).
 
 ### Principles for every host
 
