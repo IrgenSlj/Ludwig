@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Ludwig is a 2D/3D precision modelling application. A native Rust engine owns the document; a browser client
-(later a desktop shell, MCP and an agent) sends it commands. **Ludwig is one program: 2D, 3D and the pad.** The pad,
+Ludwig is a 2D/3D precision modelling application. A native Rust engine owns the document; the browser client and
+MCP (later a desktop shell and an agent) send it commands. **Ludwig is one program: 2D, 3D and the pad.** The pad,
 its sketchbook, is Ludwig's sketch supermode: it opens in front of Ludwig, the one behind sleeps, and they share the
 2D section. One codebase, no code twice; a standalone pad is later exported from this repository, never forked
 (decision "Ludwig is one program; the pad is its sketch supermode"). Before work, read the **Status** paragraph of `PLAN.md` (the state, the next step, what waits on the
@@ -101,14 +101,6 @@ crate or edge updates both. A crate's public items are its contract; change them
 
 ## Docs map
 
-- `PLAN.md`: status, "Now and next", milestones, the Preview 0 features and what to test.
-- `docs/BACKLOG.md`: every owner request and its stage, findings T1–T10, the owner's open questions.
-- `docs/WORKSPACE.md`: the crates, their ownership and dependency edges, the workspace rules.
-- `docs/PLANE.md`: the 2D kernel's steps. `docs/KERNEL.md`: the own B-rep kernel, stages K0–K6.
-- `docs/SKETCHBOOK.md`: the Pad's layers, wasm bridge and thin client. `docs/COMMANDS.md`: the command table
-  and the operator/tool/aid lifecycle. `docs/AGENT-MODEL.md`: the agent's contracts.
-- `docs/ARCHITECTURE.md`: foundation contracts. `docs/MASTERPLAN.md`: the modes (Assist, Pro, Studio), planned
-  modules, build order, and in §5 the active spec documents. `docs/PROCESS.md`: the design stages each
-  module serves.
-- `docs/spec/` (01–16, active only), `docs/DECISIONS.md`, `DEVELOPMENT.md` (the commands for people);
-  `apps/fonts/` holds the OFL outline faces both programs load.
+Every document, one line each: README "Documents". Start with `PLAN.md` (Status, "Now and next"), then the sub-plan
+it names: `docs/PLANE.md` (2D), `docs/KERNEL.md` (3D kernel), `docs/AGENT-MODEL.md` (agent); requests and owner
+questions in `docs/BACKLOG.md`; decisions in `docs/DECISIONS.md`.

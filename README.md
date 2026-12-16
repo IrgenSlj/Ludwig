@@ -30,52 +30,55 @@ ready for use: it changes with each push and may break.
 
 | Part | State |
 |---|---|
-| Engine and preview (`crates/engine`, `crates/preview`, `apps/web`) | Preview 0 runs. Revisions, dry runs, rejection of stale edits, undo as new revisions, exact sections, save and reopen |
-| Kernel qualification (`crates/qualify`) | OCCT 7.9.3 passes the frame-detail fixture, 139 of 139 checks. Truck fails documented checks and is a test kernel only |
-| Own kernel (`crates/math`) | Stage K0, the base maths: exact predicates, closed-form intersections, loop areas. It gives the same bits on native and wasm |
-| Sketchbook (`crates/sketchbook`, `apps/pad`) | Browser preview with paper, pen, instruments and a live Screen underlay. Multi-sheet routing, placed references and recent projects are scheduled. Input p99 remains under 1 ms in the browser gate |
-| Commands (`crates/ops`) | One table both programs host, with the operator, tool, aid and instant lifecycle |
-| Materials (`crates/material`) | M1: section hatches with an exact clip, and a metric catalogue |
+| 2D kernel (`crates/plane`) | Exact lines, arcs and circles, snaps, transforms, tangents, trim, fillet, faces and holes from an arrangement, exact areas; the same bits on native and wasm |
+| Ludwig 2D (`crates/drafting`) | Line through Chamfer, Boundary, Area, the section hatch and dimensions (linear, aligned, angle, radius, diameter, arc length), each by hand and by typed call, equal to the bit |
+| Agent seam (`crates/agent`, `crates/mcp`) | The 2D commands over stdio MCP (`ludwig draft mcp BOOK`); each commit saved, the person asked first if set |
+| Pad (`crates/sketchbook`, `apps/pad`) | Paper, pens, instruments, Share screen and Share Ludwig, a stopped share kept as a picture to trace; input p99 under 1 ms in the browser gate |
+| Commands (`crates/ops`) | One table both programs host, its rows grouped into modes |
+| Materials (`crates/material`) | Section hatches with an exact clip on lines and arcs, and a metric catalogue |
+| 3D engine and preview (`crates/engine`, `crates/preview`, `apps/web`) | Preview 0: revisions, dry runs, stale edits refused, undo as new revisions, exact sections, save and reopen |
+| Kernel qualification (`crates/qualify`) | OCCT 7.9.3 passes the frame-detail fixture, 139 of 139 checks; Truck fails documented checks and is a test kernel only |
+| Own 3D kernel (`crates/math`) | Stage K0, the base maths: exact predicates, closed-form intersections, loop areas |
 
-The current milestone and next steps are in the **Status** paragraph of [PLAN.md](PLAN.md). Every owner request
-for the sketchbook and the design is in [docs/BACKLOG.md](docs/BACKLOG.md), with its stage and state.
+The current step and what comes next are in the **Status** paragraph of [PLAN.md](PLAN.md).
 
 ## Build and run
 
 Rust 1.95.0 (`rust-toolchain.toml`), edition 2024.
 
 ```bash
-cargo test --workspace --locked                              # Rust only; Truck stands in for the native kernel
-cargo run -p ludwig-cli -- serve                             # Ludwig in a browser on loopback (prints the URL)
-brew install opencascade                                     # the native kernel, OCCT 7.9.3
-cargo run -p ludwig-cli --features occt -- qualify           # the fixture on OCCT, as a JSON report
-tools/pad.sh && python3 -m http.server -d apps/pad           # Ludwig Pad
-tools/pad.sh && tools/web.sh && node tools/site.mjs          # the test site, into target/site
+cargo test --workspace --locked                                     # Rust only; Truck stands in for OCCT
+tools/pad.sh && node tools/site.mjs && python3 -m http.server -d target/site   # Ludwig 2D and the pad
+cargo run -p ludwig-cli -- serve                                    # the 3D preview on loopback
 ```
 
-The checks every change passes, and how to run one crate or one test, are in [AGENTS.md](AGENTS.md) and
+The gates every change passes are in [AGENTS.md](AGENTS.md); OCCT, the MCP server, icons and focused replays in
 [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## Layout
 
-`geometry` → kernel adapters (`geometry-occt`, `geometry-truck`) → `engine`, `qualify` → `preview`, `mcp` →
-`cli`. `math` sits under all of these, with `ops`, `sketchbook` and `material` beside them. A test enforces these
-dependency directions. [docs/WORKSPACE.md](docs/WORKSPACE.md) lists what each crate owns and may depend on. All
-C++ and `unsafe` code stays in `crates/geometry-occt`. The only exceptions are the export attributes of the two
-wasm crates.
+2D: `math` → `plane` → `sketchbook` → `drafting` → `agent` → `mcp` → `cli`, with `ops` and `material` beside.
+3D: `math` → `geometry` → kernel adapters (`geometry-occt`, `geometry-truck`) → `engine`, `qualify` → `preview` →
+`cli`. A test enforces these directions; [docs/WORKSPACE.md](docs/WORKSPACE.md) lists what each crate owns and may
+depend on. All C++ and `unsafe` code stays in `crates/geometry-occt`, save the exports of the three wasm crates.
 
 ## Documents
 
+- [PLAN.md](PLAN.md): the status, the one order of work ("Now and next") and the milestones.
+- [docs/BACKLOG.md](docs/BACKLOG.md): every owner request and its stage, the findings, the owner's open questions.
+- [docs/DECISIONS.md](docs/DECISIONS.md): accepted decisions and open questions, an index into `docs/decisions/`.
+- [docs/WORKSPACE.md](docs/WORKSPACE.md): the crates, what each owns and may depend on, the workspace rules.
+- [docs/PLANE.md](docs/PLANE.md): the 2D kernel and Ludwig's 2D commands, step by step.
+- [docs/KERNEL.md](docs/KERNEL.md): the own 3D kernel's stages, K0 to K6.
+- [docs/SKETCHBOOK.md](docs/SKETCHBOOK.md): the pad's layers, its wasm bridge and its thin client.
+- [docs/COMMANDS.md](docs/COMMANDS.md): the one command table and the operator, tool and aid lifecycle.
+- [docs/AGENT-MODEL.md](docs/AGENT-MODEL.md): the agent's contracts and hosts.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the foundation contracts (invariants, document model, proposals).
+- [docs/MASTERPLAN.md](docs/MASTERPLAN.md): the modes (Assist, Pro, Studio), the module map and the build order.
 - [docs/PROCESS.md](docs/PROCESS.md): the design process, from brief to use, that every module serves.
-- [docs/MASTERPLAN.md](docs/MASTERPLAN.md): the three modes (Assist, Pro, Studio), the module map and the build
-  order.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the foundation contracts (invariants, document model, proposals,
-  command registry).
-- [docs/KERNEL.md](docs/KERNEL.md): the own kernel's stages, K0 to K6.
-- [docs/SKETCHBOOK.md](docs/SKETCHBOOK.md): the pad's layers and its thin client.
-- [docs/COMMANDS.md](docs/COMMANDS.md): the one command table and its lifecycle.
-- [docs/spec/README.md](docs/spec/README.md): the engineering specification, documents 01 to 16.
-- [docs/DECISIONS.md](docs/DECISIONS.md): accepted decisions and open questions, an index into `docs/decisions/` by area.
+- [docs/spec/README.md](docs/spec/README.md): the engineering specification, the active documents of 01 to 16.
+- [DEVELOPMENT.md](DEVELOPMENT.md): the commands for people; [AGENTS.md](AGENTS.md): the rules for every agent.
+- [apps/fonts/](apps/fonts/README.md): the OFL outline faces both programs load.
 
 The specification names no external product or upstream source: it describes the engineering, and the code is
 written against it. Comparisons with other products and working research stay in the ignored `lab/` directory.

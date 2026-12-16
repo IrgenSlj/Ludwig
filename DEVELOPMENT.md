@@ -1,27 +1,16 @@
 # Development
 
-Rust 1.95.0, Edition 2024. The crate map and dependency rules are in
-[docs/WORKSPACE.md](docs/WORKSPACE.md); the milestones in [PLAN.md](PLAN.md).
+Rust 1.95.0, edition 2024. The crate map and dependency rules are in [docs/WORKSPACE.md](docs/WORKSPACE.md); the
+order of work in [PLAN.md](PLAN.md).
 
 ## Build and test
 
-```bash
-cargo test --workspace --locked
-RUSTFLAGS="-D warnings" cargo test --workspace --locked   # the CI gate
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo fmt --all --check
-cargo deny check
-```
-
-The Rust-only workspace needs no native package. CI (`.github/workflows/rust.yml`) runs these four on
-Linux for every push to main and every pull request, with default features. The OCCT tests and clippy
-on the native bridge, and the wasm runs below, still run only locally.
-
-The tests of these crates also run on wasm, to check their results are bit-identical across
-targets (needs Node; `tools/wasi-run.mjs` is the runner):
+The gates every change passes are in [AGENTS.md "Steps and gates"](AGENTS.md#steps-and-gates). CI
+(`.github/workflows/rust.yml`) runs the first five on Linux, default features, for every push to main and every
+pull request; the WASI runs use `tools/wasi-run.mjs` under Node. The OCCT tests, the pad check and the web check
+run locally. The base maths' properties, harder:
 
 ```bash
-cargo test --target wasm32-wasip1 -p ludwig-math -p ludwig-plane -p ludwig-sketchbook -p ludwig-drafting -p ludwig-material
 PROPTEST_CASES=50000 cargo test --release -p ludwig-math --test properties
 ```
 
@@ -77,11 +66,6 @@ cargo run -p ludwig-cli -- draft mcp BOOK.json [--approve checked|ask|never]   #
 python3 -I tools/icons/pad.py            # regenerates apps/pad/icons.js
 python3 -I tools/icons/mark.py [--check] # both apps' tab icon, from the mark's one source
 ```
-
-## Local research
-
-Machine-specific results, vendor comparisons and drafts go in the ignored
-`lab/research/` directory, e.g. `lab/research/modeling-kernel/<candidate>/<date>/`.
 
 ## Focused replays
 
