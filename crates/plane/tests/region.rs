@@ -1,0 +1,86 @@
+//! The region under a point (`docs/PLANE.md` 11.4, 11.4a): the face's loops and moments, and the same answer read
+//! back from the bytes that carry it between the page's two modules, to the bit.
+
+use ludwig_math::tol::Tol;
+use ludwig_math::vec::Point2;
+use ludwig_plane::curve::{Arc, Circle, Curve, Seg};
+use ludwig_plane::graph::Refusal;
+use ludwig_plane::region::{Miss, Region, answer, ask, find, serve};
+
+const T: Tol = Tol::RESOLUTION;
+
+fn p(x: f64, y: f64) -> Point2 {
+    Point2::new(x, y)
+}
+
+fn seg(a: (f64, f64), b: (f64, f64)) -> Curve {
+    Seg::new(p(a.0, a.1), p(b.0, b.1), T).unwrap().into()
+}
+
+/// The invented arched frame: three sides open at the top, the arch over them, and the opening as a rectangle.
+fn frame() -> Vec<Curve> {
+    let corners = [(0.0, 1450.0), (0.0, 0.0), (1200.0, 0.0), (1200.0, 1450.0)];
+    let opening = [(110.0, 200.0), (1090.0, 200.0), (1090.0, 1380.0), (110.0, 1380.0), (110.0, 200.0)];
+    let arch = Arc::new(p(600.0, 325.0), p(1200.0, 1450.0), p(0.0, 1450.0), true, T).unwrap();
+    let sides = corners.windows(2).chain(opening.windows(2)).map(|w| seg(w[0], w[1]));
+    sides.chain([arch.into()]).collect()
+}
+
+/// The answer as the other module reads it.
+fn across(curves: &[Curve], at: Point2) -> Result<Region, Miss> {
+    answer(&serve(&ask(curves, at, T)), T).expect("an answer from this build")
+}
+
+/// Debug text tells every pair of distinct finite numbers apart, signed zeros included.
+fn bits<T: std::fmt::Debug>(x: &T) -> String {
+    format!("{x:?}")
+}
+
+#[test]
+fn the_arched_frames_region_crosses_the_bytes_to_the_bit() {
+    let curves = frame();
+    let region = find(&curves, p(50.0, 50.0), T).expect("the frame closes around the point");
+    assert_eq!(region.loops.len(), 2, "the outline and the opening");
+    assert!(region.loops.iter().all(|l| l.closed()));
+    assert_eq!(region.loops[1].curves().len(), 4);
+    assert!((region.moments.length - 9_669.391_181_947_007).abs() < 1e-9, "{}", region.moments.length);
+    assert_eq!(bits(&across(&curves, p(50.0, 50.0))), bits(&Ok::<_, Miss>(region)));
+
+    // Inside the opening the face is the rectangle alone; a reversed arch and a circle cross as they are stored.
+    let mut more = frame();
+    let Curve::Arc(arch) = more.pop().unwrap() else { unreachable!() };
+    more.push(arch.reversed().into());
+    more.push(Circle::new(p(600.0, 800.0), 100.0, T).unwrap().into());
+    let inner = find(&more, p(200.0, 300.0), T).unwrap();
+    assert_eq!(inner.loops.len(), 2, "the opening and the circle in it");
+    assert_eq!(bits(&across(&more, p(200.0, 300.0))), bits(&Ok::<_, Miss>(inner)));
+}
+
+#[test]
+fn misses_cross_with_their_open_ends_and_refusals() {
+    let u: Vec<Curve> =
+        [(0.0, 100.0), (0.0, 0.0), (100.0, 0.0), (100.0, 100.0)].windows(2).map(|w| seg(w[0], w[1])).collect();
+    let open = find(&u, p(50.0, 50.0), T).unwrap_err();
+    assert_eq!(open, Miss::Open(vec![p(0.0, 100.0), p(100.0, 100.0)]));
+    assert_eq!(across(&u, p(50.0, 50.0)).unwrap_err(), open);
+
+    let end = p(7.5e-7, 0.0);
+    let arc = Arc::new(p(7.5e-7, -5.0), end, p(-5.0 + 7.5e-7, -5.0), true, T).unwrap();
+    let crowded = [seg((0.0, 0.0), (0.0, 10.0)), seg((1.5e-6, 0.0), (10.0, -3.0)), arc.into()];
+    let refused = Miss::Arrange(Refusal::Crowded { at: end, near: [p(0.0, 0.0), p(1.5e-6, 0.0)] });
+    assert_eq!(find(&crowded, p(1.0, 1.0), T).unwrap_err(), refused);
+    assert_eq!(across(&crowded, p(1.0, 1.0)).unwrap_err(), refused);
+}
+
+#[test]
+fn bytes_from_another_build_get_no_answer() {
+    let question = ask(&frame(), p(50.0, 50.0), T);
+    let mut other = question.clone();
+    other[0] += 1;
+    assert!(serve(&other).is_empty(), "another version");
+    assert!(serve(&question[..question.len() - 1]).is_empty(), "cut short");
+    let reply = serve(&question);
+    assert!(answer(&[], T).is_none());
+    assert!(answer(&reply[..reply.len() - 1], T).is_none(), "cut short");
+    assert!(answer(&[reply.as_slice(), &[0]].concat(), T).is_none(), "a byte too many");
+}

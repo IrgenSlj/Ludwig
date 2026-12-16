@@ -43,9 +43,9 @@ leads; their word beats these rules and any tool default.
   `docs/DECISIONS.md` index; DECISIONS "Title" names an entry there.
 - Record each owner message before working on it: verbatim in `lab/research/owner-notes/verbatim.md`, and each
   request in it as a `docs/BACKLOG.md` row with a review stage.
-- Stop for the owner only on a look or brand choice with no clear winner, a change to a ground rule, or a
-  gate that cannot be made green. Write any other question in full under BACKLOG "Waiting on the owner",
-  then go on.
+- When a talk with the owner would serve better than a guess, for example a look or brand choice with no clear
+  winner, a ground-rule change, or a gate that can't be made green, stop. Write any other question in full
+  under BACKLOG "Waiting on the owner", then go on.
 
 ## Steps and gates
 

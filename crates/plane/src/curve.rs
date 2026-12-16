@@ -92,6 +92,11 @@ fn travel(radial: Vec2, ccw: bool) -> Dir2 {
 }
 
 impl Seg {
+    /// A segment as it was stored, unchecked: for one read back from its exact bytes (`region`).
+    pub(crate) fn stored(a: Point2, b: Point2) -> Seg {
+        Seg { a, b }
+    }
+
     pub fn new(a: Point2, b: Point2, tol: Tol) -> Result<Seg, Refusal> {
         if !in_space(a) || !in_space(b) {
             return Err(Refusal::OutOfSpace);
@@ -169,6 +174,12 @@ impl Arc {
             return Err(Refusal::OutOfSpace);
         }
         Ok(arc)
+    }
+
+    /// An arc as it was stored, radius and sweep included, unchecked: for one read back from its exact bytes
+    /// (`region`), since a reversed or cut arc keeps a radius its new start may not give to the bit.
+    pub(crate) fn stored(center: Point2, start: Point2, end: Point2, ccw: bool, radius: f64, sweep: f64) -> Arc {
+        Arc { center, start, end, ccw, radius, sweep }
     }
 
     /// The arc with its radius and sweep worked out from its points, unchecked: for pieces between points already
@@ -276,6 +287,11 @@ impl Arc {
 }
 
 impl Circle {
+    /// A circle as it was stored, unchecked: for one read back from its exact bytes (`region`).
+    pub(crate) fn stored(center: Point2, radius: f64) -> Circle {
+        Circle { center, radius }
+    }
+
     pub fn new(center: Point2, radius: f64, tol: Tol) -> Result<Circle, Refusal> {
         if !radius.is_finite() || !in_space(center) {
             return Err(Refusal::OutOfSpace);
