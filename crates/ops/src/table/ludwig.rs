@@ -37,6 +37,8 @@ pub static TRIM: C = op("trim", "Trim", F::Sketch, T::Draw, "TR");
 pub static EXTEND: C = op("extend", "Extend", F::Sketch, T::Draw, "EXT");
 pub static FILLET: C = op("fillet", "Fillet", F::Sketch, T::Draw, "F");
 pub static CHAMFER: C = op("chamfer", "Chamfer", F::Sketch, T::Draw, "CHA");
+/// Keeps the loops of the region under a point as closed paths.
+pub static BOUNDARY: C = op("boundary", "Boundary", F::Sketch, T::Draw, "BO");
 pub static MIRROR: C = on_selection("mirror", "Mirror", "MI");
 pub static ARRAY: C = on_selection("array", "Array", "AR");
 
@@ -87,6 +89,7 @@ pub static ROWS: &[&C] = &[
     &EXTEND,
     &FILLET,
     &CHAMFER,
+    &BOUNDARY,
     &MIRROR,
     &ARRAY,
     &EXTRUDE,

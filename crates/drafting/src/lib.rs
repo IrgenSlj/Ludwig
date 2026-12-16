@@ -14,6 +14,7 @@ mod cut;
 pub mod mark;
 mod operator;
 pub mod refs;
+mod region;
 mod straight_shapes;
 mod tangent_circle;
 pub mod tool;
@@ -23,6 +24,7 @@ pub use arguments::ARGUMENTS;
 use ludwig_ops::table::{ludwig, shared};
 use ludwig_sketchbook::tool::Tool;
 use ludwig_sketchbook::tool::catalogue::{Call, Control, Entry, Group, Kind, Plug};
+pub use region::{Analysis, analysis};
 use tool::{Drafter, Shape};
 
 /// What the tools read of the style: the pen's.
@@ -37,7 +39,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 15] = [
+pub static ENTRIES: [Entry; 16] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -174,6 +176,19 @@ pub static ENTRIES: [Entry; 15] = [
                 corner::chamfer_call,
                 r#"{"picks":[{"curve":{"item":"wall"},"near":[15,0]},{"curve":{"item":"beam"},"near":[-13,20]}],"setbacks":[8,12]}"#,
             )),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "boundary",
+        cmd: &ludwig::BOUNDARY,
+        group: Group::Sketch,
+        name: "Boundary",
+        kind: Kind::Plug(Plug {
+            id: "exact_boundary",
+            make: region::boundary_tool,
+            controls: CONTROLS,
+            call: Some(Call::new(region::boundary_call, r#"{"at":[50,50]}"#)),
         }),
         medium: None,
     },

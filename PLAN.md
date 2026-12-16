@@ -7,8 +7,9 @@ work by hand and through typed proposals, on native and WASI to the bit. `ludwig
 stdio MCP, saves each commit and asks the person first with `--approve ask` (N2). The direct loop and the owner's
 agent host are drafted and wait on BACKLOG questions 13–15 (N3). `plane::graph` gives faces and holes from lines,
 arcs and circles (N4). N5 runs: the face under a pick (11.1) and exact area, perimeter and centroid (11.2) and the
-hatch clip on arcs (11.3) are built; next 11.4, the commands. The test site shows nothing new since M7: N4 and N5 so far are
-kernel-only, and the first visible step is 11.4. Preview 0 runs the 3D comparison host.
+hatch clip on arcs (11.3) are built; of 11.4, the commands, Boundary runs natively and in the page, where the
+region search is a third module, `analysis.wasm` (11.4a); next area and measure, then section hatch. The test site
+shows Boundary on `pad/?tools=drafting`. Preview 0 runs the 3D comparison host.
 
 ## Now and next
 

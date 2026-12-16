@@ -2,6 +2,26 @@
 
 How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](../DECISIONS.md).
 
+## The page's region search is a third module, asked through the page (2026-12-16)
+
+- **Status:** built at `docs/PLANE.md` step 11.4a: `plane::region`, `crates/analysis-web`, drafting's feature
+  `analysis`, sketchbook-web's imports, `apps/pad/wasm.js`'s `Analysis`.
+- **Decision:** the arrangement (`plane::graph`) and the region search over it live in `analysis.wasm`, a module
+  with one buffer and one export, loaded after the drafting module's first paint. The drafting module, built
+  without drafting's default feature `analysis`, asks through two imports: `analysis.ask(question, len)` returns
+  the answer's length, or -1 while the module is not loaded; `analysis.take(at)` copies the answer in. Two calls,
+  so neither module calls back into the other. The question carries the sheet's curves as stored and the answer
+  the loops and moments, both as versioned little-endian bytes (`plane::region::ask`, `serve`, `answer`), so the
+  page's answer equals the native one to the bit; a version or shape it cannot read is refused as "reload the
+  page". Native hosts link the search directly.
+- **Ceilings:** the drafting module stays at 246 KiB gzip (250,837 B with Boundary); `analysis.wasm` gets 52 KiB
+  (50,271 B). The page holds only bytes in transit: no rule in JavaScript.
+- **Why:** the arrangement cost the drafting module about 30 KiB gzip, 277 KiB against its 246 KiB ceiling, and
+  the next 2D analyses (area, measure, section hatch) need the same code. A separate module keeps first paint
+  where it was and gives later analyses a home without another raise.
+- **Would reverse:** a drafting module that fits the arrangement under its ceiling, or wasm component linking in
+  every browser the pad supports.
+
 ## A transform rewrites a drafted path's coordinates; the pad's drag moves any item by its place (D6, 2026-12-13)
 
 - **Status:** accepted at `docs/PLANE.md` step 3.3 as proposed. Built: `drafting::transform::carry`, `Edit::Reshape`,

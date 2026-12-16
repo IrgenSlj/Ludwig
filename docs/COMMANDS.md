@@ -73,7 +73,7 @@ share a construction without sharing its result or the way it is started.
 
 **Ludwig only:**
 - **view:** orbit, view, work plane.
-- **2D construction:** polygon, trim, extend, fillet, chamfer, offset, mirror, array. Rectangle, Polygon, Trim and Extend are available in Ludwig 2D with [typed arguments and pointer picks](PLANE.md#m5-rectangle-and-polygon). Fillet and Chamfer use the [two picks and numeric corner lengths](PLANE.md#m7-fillet-and-chamfer).
+- **2D construction:** polygon, trim, extend, fillet, chamfer, boundary, offset, mirror, array. Rectangle, Polygon, Trim and Extend are available in Ludwig 2D with [typed arguments and pointer picks](PLANE.md#m5-rectangle-and-polygon). Fillet and Chamfer use the [two picks and numeric corner lengths](PLANE.md#m7-fillet-and-chamfer).
 - **solids:** extrude, revolve, loft, sweep, shell, union, subtract, intersect.
 - **transform:** move, copy, rotate, scale, align. The pad moves by selection.
 - **site and building:** site, setback, envelope, floors, grid, level.

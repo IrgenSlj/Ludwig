@@ -18,3 +18,8 @@ ludwig-math = { path = "../math" }
 ludwig-ops = { path = "../ops" }
 ludwig-plane = { path = "../plane" }
 ludwig-sketchbook = { path = "../sketchbook" }
+
+[features]
+default = ["analysis"]
+# Finds regions here. The page's drafting module goes without it and asks its host's analysis module (11.4a).
+analysis = []

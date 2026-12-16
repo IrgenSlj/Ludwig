@@ -42,6 +42,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Sketchbook data, geometry, formats and painting: [decisions/sketchbook.md](decisions/sketchbook.md)
 
+- The page's region search is a third module, asked through the page (2026-12-16)
 - A transform rewrites a drafted path's coordinates; the pad's drag moves any item by its place (D6, 2026-12-13)
 - Ludwig draws its 2D in the book, as exact paths; its tools are a second module (D2, 2026-12-13)
 - Sketchbook: raw samples, whole-item versions, undo as new edits (2026-12-12)

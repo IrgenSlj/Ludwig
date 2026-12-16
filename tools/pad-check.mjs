@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { performance } from 'node:perf_hooks';
-import { instantiate, Pad, FX } from '../apps/pad/wasm.js';
+import { instantiate, Analysis, Pad, FX } from '../apps/pad/wasm.js';
 import { decode, KIND } from '../apps/pad/scene.js';
 import { BookAutosave } from '../apps/pad/autosave.js';
 
@@ -13,6 +13,8 @@ import { BookAutosave } from '../apps/pad/autosave.js';
 const BUDGET = { rawBytes: 512 * 1024, gzipBytes: 170 * 1024, inputP99Ms: 1, loadMs: 1500 };
 // The drafting module's gzip ceiling, set at the M2 review and looked at again after each milestone (docs/PLANE.md).
 const DRAFTING_GZIP = 246 * 1024;
+// The analysis module's, set when the region work left the drafting module (docs/PLANE.md 11.4a).
+const ANALYSIS_GZIP = 52 * 1024;
 const bytes = readFileSync(new URL('../apps/pad/pad.wasm', import.meta.url));
 const pad = new Pad(await instantiate(bytes), 7, 0);
 const fails = [];
@@ -247,7 +249,11 @@ check(pad.book() === looked, 'instruments leave the book as it was');
 // The second module: the pad with Ludwig's 2D drafting tools on top (docs/PLANE.md, 2.4d). Line and polyline driven
 // as the client does; their picks snap, so a pick near an end lands on it to the bit.
 const dBytes = readFileSync(new URL('../apps/pad/drafting.wasm', import.meta.url));
-const dPad = new Pad(await instantiate(dBytes), 7, 0);
+// Its region work, which it asks of the analysis module through two imports (docs/PLANE.md 11.4a).
+const aBytes = readFileSync(new URL('../apps/pad/analysis.wasm', import.meta.url));
+const analysis = new Analysis();
+await analysis.load(aBytes);
+const dPad = new Pad(await instantiate(dBytes, analysis), 7, 0);
 const dLat = [];
 let dT = 0;
 let dDraft = null;
@@ -299,7 +305,7 @@ check(paths().length === 1003, `drafting: ${paths().length} paths`);
 check(dP99 <= BUDGET.inputP99Ms, `drafting hover p99 ${dP99.toFixed(3)} ms`);
 // Fill one aperture with 1,000 parallel lines in scrambled order. Far ends
 // keep the endpoint snap from hiding the intersection sweep's cost.
-const dense = new Pad(await instantiate(dBytes), 12, 0);
+const dense = new Pad(await instantiate(dBytes, analysis), 12, 0);
 dense.command({ do: 'resize', width: 1200, height: 800 });
 const one = dense.call({ id: 'line', args: { refs: [[-100, 0], [100, 0]] } });
 dense.commit(one);
@@ -412,7 +418,7 @@ check(bits(byId(origin.meta.id).body.spans[0].to) === bits(exact), 'one undo res
 check(/uniform scale/.test(refusal(() => dPad.call({ id: 'scale', args: { ...scaleArgs, factor_y: 3 } }))),
   'scale refuses an axis-specific factor');
 
-const circlePad = new Pad(await instantiate(dBytes), 12, 0);
+const circlePad = new Pad(await instantiate(dBytes, analysis), 12, 0);
 const circleArgs = [{ center: [0, 0], radius: 5 }, { diameter: [[-5, 0], [5, 0]] }, { through: [[0, 5], [-5, 0], [5, 0]] }];
 const circles = circleArgs.map((args) => circlePad.call({ id: 'circle', args, checks: [{ item: 0, length: 10 * Math.PI }] }));
 check(circles.every((p) => p.ok && p.made[0].body.circle_radius === 5
@@ -428,7 +434,7 @@ const fromCircle = (on) => circlePad.call({ id: 'line', args: { refs: [on, [10, 
 check(fromCircle({ on: 'quadrant', curve, quarter: 0 }).made[0].length === 5, 'reopened circle provides quadrant snaps');
 check(/does not resolve/.test(refusal(() => fromCircle({ on: 'end', curve, t: 0 }))), 'circle has no seam endpoint');
 
-const tangentPad = new Pad(await instantiate(dBytes), 14, 0);
+const tangentPad = new Pad(await instantiate(dBytes, analysis), 14, 0);
 tangentPad.command({ do: 'resize', width: 1200, height: 800 });
 const tangentLines = [[[-80, 0], [80, 0]], [[0, -80], [0, 80]]].map(refs => {
   const proposal = tangentPad.call({ id: 'line', args: { refs } });
@@ -482,7 +488,7 @@ check(ttrItems().some(i => bits(i.body) === bits(inscribed.made[0].body)), 'the 
 tangentPad.command({ do: 'undo' });
 check(ttrItems().length === 3, 'one undo removes only the three-tangent circle');
 
-const arcPad = new Pad(await instantiate(dBytes), 13, 0);
+const arcPad = new Pad(await instantiate(dBytes, analysis), 13, 0);
 const arcArgs = [
   { through: [[0, 0], [5, 5], [10, 0]] },
   { start: [0, 0], center: [5, 0], end: [10, 0], ccw: false },
@@ -517,7 +523,7 @@ check(/tangent_ends/.test(refusal(() => arcPad.call({
   id: 'polyline', args: { refs: [[-5, 0], [0, 0], [5, 5]], tangent_ends: [1] },
 }))), 'a tangent arc needs a previous span');
 
-const shapePad = new Pad(await instantiate(dBytes), 15, 0);
+const shapePad = new Pad(await instantiate(dBytes, analysis), 15, 0);
 for (const [id, args, start, spans] of [
   ['rectangle', { corners: [[8530000, -6000000], [8530010, -5999993]] }, [8530000, -6000000], 4],
   ['rectangle', { side_height: [[0, 0], [4, 3], [0, 5]] }, [0, 0], 4],
@@ -533,7 +539,7 @@ check(/sides/.test(refusal(() => shapePad.call({
   id: 'polygon', args: { sides: 2, side_midpoint: [[0, 0], [10, 0]] },
 }))), 'an invalid polygon count refuses');
 
-const cutPad = new Pad(await instantiate(dBytes), 16, 0);
+const cutPad = new Pad(await instantiate(dBytes, analysis), 16, 0);
 const fences = [[[-25, 0], [25, 0]], [[-10, -5], [-10, 5]], [[10, -5], [10, 5]], [[35, -5], [35, 5]]];
 const cutIds = fences.map(refs => {
   const line = cutPad.call({ id: 'line', args: { refs } });
@@ -558,7 +564,7 @@ check(extension.made.length === 0 && bits(extension.changed[0].body.spans[0].to)
 cutPad.commit(extension);
 check(cutItems().find(i => i.meta.id === trim.made[0].id).body.spans[0].to[0] === 35, 'extend retains the path id');
 
-const cornerPad = new Pad(await instantiate(dBytes), 17, 0);
+const cornerPad = new Pad(await instantiate(dBytes, analysis), 17, 0);
 const square = cornerPad.call({ id: 'rectangle', args: { corners: [[0, 0], [60, 30]] } });
 cornerPad.commit(square);
 const squareId = square.made[0].id;
@@ -583,6 +589,44 @@ cornerPad.command({ do: 'load', book: savedCorner });
 const roundedSaved = JSON.parse(cornerPad.book()).sheets[0].items.find(i => i.meta.id === squareId);
 check(bits(roundedSaved.body.spans[1].center) === bits([30, 30]), 'reopened fillet retains its analytic centre');
 
+// Boundary in the page: the fixture's calls replayed give the native bridge's answer to the bit; a pick gives the
+// call's paths; a hover over the arched frame stays inside the input budget.
+const frame = JSON.parse(readFileSync(new URL('../fixtures/plane/boundary.json', import.meta.url), 'utf8'));
+const unloaded = new Pad(await instantiate(dBytes, new Analysis()), frame.seed, 0);
+check(/not loaded yet/.test(refusal(() => unloaded.call(frame.boundary))), 'a region before the analysis module loads');
+const framePad = new Pad(await instantiate(dBytes, analysis), frame.seed, 0);
+for (const c of frame.calls) framePad.commit(framePad.call(c));
+const region = framePad.call(frame.boundary);
+check(bits(region) === bits(frame.proposal), "the page's region of the arched frame is the native one to the bit");
+framePad.command({ do: 'resize', width: 1200, height: 800 });
+framePad.command({ do: 'pick', tool: 'boundary' });
+const [va, vb, vc, vd, ve, vf] = framePad.view();
+const [hx, hy] = [va * 50 + vc * 50 + ve, vb * 50 + vd * 50 + vf];
+let fT = 0;
+let fDraft = null;
+const fLat = [];
+const fAt = (phase, x, y) => {
+  const a = performance.now();
+  const fx = framePad.input(phase, 0, 1, 0, x, y, 0.5, 0, (fT += 8), 0);
+  if (phase === 1) fLat.push(performance.now() - a);
+  if (fx & FX.SCENE) decode(framePad.scene(), { ...ignore, draft: (sheet, ox, oy, parts) => (fDraft = parts) });
+};
+const fP99 = Math.min(
+  ...[0, 1, 2].map((r) => {
+    fLat.length = 0;
+    for (let i = 0; i < 300; i++) fAt(1, hx + ((i * 3.7 + r) % 20), hy - ((i * 2.3) % 20));
+    return [...fLat].sort((a, b) => a - b)[Math.floor(0.99 * (fLat.length - 1))];
+  }),
+);
+check(fP99 <= BUDGET.inputP99Ms, `boundary hover p99 ${fP99.toFixed(3)} ms`);
+fDraft = null;
+fAt(1, hx, hy);
+check(fDraft?.length > 0, 'a hover inside the frame shows its region');
+fAt(0, hx, hy);
+fAt(2, hx, hy);
+const kept = JSON.parse(framePad.book()).sheets[0].items.slice(-2).map((i) => i.body);
+check(bits(kept) === bits(region.made.map((m) => m.body)), 'boundary by hand in the page equals the call to the bit');
+
 const coverPad = new Pad(await instantiate(bytes), 14, 0);
 let visibleSheets;
 const readSheets = () => decode(coverPad.scene(), {
@@ -604,6 +648,10 @@ check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);
 check(gzip <= BUDGET.gzipBytes, `wasm gzip ${gzip} B`);
 const dGzip = gzipSync(dBytes, { level: 9 }).length;
 check(dGzip <= DRAFTING_GZIP, `drafting gzip ${dGzip} B`);
+const aGzip = gzipSync(aBytes, { level: 9 }).length;
+check(aGzip <= ANALYSIS_GZIP, `analysis gzip ${aGzip} B`);
+// The arrangement's panic paths mark where it is linked: in the analysis module alone.
+check(!dBytes.includes('plane/src/graph.rs') && aBytes.includes('plane/src/graph.rs'), 'the arrangement is linked once');
 // Debug formatting of a string (an `expect` on an error that holds text, a `{:?}`) links the Unicode escape tables:
 // about 5 KB gzip. Their panic path is the marker.
 check(!bytes.includes('unicode/printable.rs'), 'the module links string escaping');
@@ -619,6 +667,7 @@ const report = {
   input: { n: lat.length, p50: +p(0.5).toFixed(4), p99: +p(0.99).toFixed(4), max: +lat.at(-1).toFixed(3) },
   load: { strokes: STROKES, bookBytes: book.length, ms: +loadMs.toFixed(1) },
   drafting: { raw: dBytes.length, gzip: dGzip, gzipBudget: DRAFTING_GZIP, hoverP99: +dP99.toFixed(4), denseHoverP95: +denseP95.toFixed(4) },
+  analysis: { raw: aBytes.length, gzip: aGzip, gzipBudget: ANALYSIS_GZIP, boundaryHoverP99: +fP99.toFixed(4) },
   budget: BUDGET,
   fails,
 };

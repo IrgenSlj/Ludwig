@@ -11,6 +11,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
     // Export attributes only; every rule stays in the sketchbook.
     // The pad's export attributes; the drafting tools only in the second module's build (feature `drafting`).
     ("sketchbook-web", &["ludwig-drafting", "ludwig-sketchbook"]),
+    // The page's analysis module: region work for the drafting module, export attributes only.
+    ("analysis-web", &["ludwig-math", "ludwig-plane"]),
     ("material", &["ludwig-math"]),
     // The 2D kernel: curves, hits, snaps and constructions on K0 alone.
     ("plane", &["ludwig-math"]),

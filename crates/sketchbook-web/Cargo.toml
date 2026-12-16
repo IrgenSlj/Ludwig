@@ -18,7 +18,8 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 ludwig-sketchbook = { path = "../sketchbook" }
-ludwig-drafting = { path = "../drafting", optional = true }
+# Without its region search: the page's analysis module answers through two imports.
+ludwig-drafting = { path = "../drafting", optional = true, default-features = false }
 
 [features]
 # The second module: the pad with Ludwig's 2D drafting tools on top (tools/pad.sh writes it as drafting.wasm).

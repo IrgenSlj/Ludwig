@@ -55,7 +55,8 @@ under Preview 0.
 
 Every push to main publishes Ludwig and the pad to the repository's GitHub Pages site, under `/Ludwig/`
 (`.github/workflows/site.yml`), with Ludwig's 2D drafting tools in the pad on a page of their own
-(`pad/?tools=drafting`: the second module, `drafting.wasm`, built by `tools/pad.sh`).
+(`pad/?tools=drafting`: the second module, `drafting.wasm`, and the region search it asks for, `analysis.wasm`,
+both built by `tools/pad.sh`).
 Ludwig there runs its engine in the page on the test kernel (`crates/preview-web`; check it with
 `node tools/web-check.mjs`).
 To build the same site locally:

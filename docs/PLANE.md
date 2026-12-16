@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** M11.4, the commands: boundary, area and measure, section hatch. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** M11.4 continued: area and measure, then section hatch. The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -444,9 +444,24 @@ their ends; the hatch clip in `ludwig-material` takes arc edges. Steps set at th
   dashes skip its hole.
 - [ ] **11.4 The commands.** Boundary (a closed path per loop of the face), area and measure (a reading that keeps
   nothing) and Ludwig's section hatch, by pick and as calls, the hatch keeping its arcs (D8). Tests: the hand
-  equal to the call to the bit; reopen; the arched frame through MCP.
-- [ ] **11.5 Qualification.** Native and WASI; the Wasm cost measured where `graph` enters the drafting module,
-  which has 3.8 KiB under its 246 KiB ceiling: past it, the analysis tools load on first use, as M14's writer.
+  equal to the call to the bit; reopen; the arched frame through MCP. Boundary works natively (`drafting::region`,
+  the row `boundary`, `{"at": ref}`): a pick or a call keeps one closed path per loop, outline first; a point in
+  no face is refused with the two open ends nearest it; the arched frame's loops over MCP sum to its exact
+  perimeter. In the page since 11.4a.
+- [x] **11.4a The analysis module (from 11.5, moved ahead).** `graph` costs the drafting module about 30 KiB gzip
+  (277 KiB against 246): about 10 KiB in sorts, maps and sets that one shared sort and plain vectors would
+  remove, the rest the arrangement itself. So the split comes first. `plane::region` answers the face under a
+  point (loops and moments) from curves and writes the question and the answer as exact bytes. A third
+  module, `analysis.wasm` (its own exports-only crate), runs it. The drafting module, built without drafting's
+  `analysis` feature, asks through one import that the page fills when that module has loaded, after first
+  paint; before then the tool says it is loading. Native hosts link the code directly. Tests: the page's
+  boundary equals the native one to the bit; `analysis.wasm` under a ceiling of its own; the drafting module
+  back under 246 KiB with no graph code; hover within the input gate. Done: the page's proposal for the arched
+  frame equals the native bridge's (`fixtures/plane/boundary.json`) by call and by hand; the drafting module
+  250,837 B gzip, `analysis.wasm` 50,271 B under 52 KiB; a boundary hover's p99 0.05 ms. Decision: "The page's
+  region search is a third module, asked through the page".
+- [ ] **11.5 Qualification.** Native and WASI; the Wasm cost of each module measured against its ceiling (the
+  drafting module, 1.0 KiB under 246 KiB at 11.4a; `analysis.wasm`, 2.9 KiB under 52 KiB).
 
 ### M12 Dimension
 

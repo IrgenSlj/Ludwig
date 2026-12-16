@@ -7,7 +7,8 @@
 //!
 //! Build: `cargo build -p ludwig-sketchbook-web --target wasm32-unknown-unknown --profile wasm`. With the feature
 //! `drafting` the same exports run a session with Ludwig's 2D drafting tools on top of the pad's: the second module,
-//! which the pad's client loads on a page of its own.
+//! which the pad's client loads on a page of its own. That module finds regions through two imports, `analysis.ask`
+//! and `analysis.take`, which the page fills from its third module, `ludwig-analysis-web` (`docs/PLANE.md` 11.4a).
 
 use std::cell::RefCell;
 
@@ -39,7 +40,35 @@ fn with(f: impl FnOnce(&mut Bridge) -> u32) -> u32 {
 pub extern "C" fn pad_new(seed: u32, epoch_ms: f64) -> u32 {
     let bridge = Bridge::new(Config { project: "sketch".into(), seed, epoch_ms, catalogue: catalogue() });
     PAD.with(|p| *p.borrow_mut() = Some(bridge));
+    #[cfg(all(feature = "drafting", target_arch = "wasm32"))]
+    ludwig_drafting::analysis(analysis::ask);
     Bridge::all()
+}
+
+/// The drafting tools' region questions, sent to the page's analysis module as bytes.
+#[cfg(all(feature = "drafting", target_arch = "wasm32"))]
+#[allow(unsafe_code)]
+mod analysis {
+    #[link(wasm_import_module = "analysis")]
+    unsafe extern "C" {
+        /// Hands the analysis module `len` bytes at `question`; returns its answer's length, or -1 until it has
+        /// loaded.
+        #[link_name = "ask"]
+        fn page_ask(question: *const u8, len: u32) -> i32;
+        /// Copies the answer just measured to `answer`.
+        #[link_name = "take"]
+        fn page_take(answer: *mut u8);
+    }
+
+    /// The analysis module's answer; `None` until it has loaded.
+    pub(crate) fn ask(question: &[u8]) -> Option<Vec<u8>> {
+        // SAFETY: the page reads `len` bytes at `question` during the call and keeps no pointer to them.
+        let n = unsafe { page_ask(question.as_ptr(), question.len() as u32) };
+        let mut answer = vec![0; usize::try_from(n).ok()?];
+        // SAFETY: the page writes the answer it just measured, `answer.len()` bytes, and keeps no pointer to it.
+        unsafe { page_take(answer.as_mut_ptr()) };
+        Some(answer)
+    }
 }
 
 /// The exchange buffer's address in linear memory.

@@ -1,6 +1,6 @@
 // Wires the pad module to the canvas, the input and the chrome. The pad says what changed; this file redraws it.
 
-import { instantiate, Pad, FX } from './wasm.js';
+import { instantiate, Analysis, Pad, FX } from './wasm.js';
 import { attach } from './input.js';
 import { Painter } from './paint.js';
 import { Chrome } from './chrome.js';
@@ -26,7 +26,8 @@ function stored(name) {
 
 async function main() {
   if (DRAFTING) document.title = 'Ludwig 2D';
-  const exports = await instantiate(new URL(MODULE, import.meta.url));
+  const analysis = DRAFTING ? new Analysis() : null;
+  const exports = await instantiate(new URL(MODULE, import.meta.url), analysis);
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
   const pad = new Pad(exports, seed, Date.now());
   const canvas = document.getElementById('pad');
@@ -181,6 +182,10 @@ async function main() {
     e.preventDefault();
   });
   fx(pad.fx | FX.SCENE | FX.VIEW | FX.CHROME);
+  // The region tools' module comes after first paint (docs/PLANE.md 11.4a).
+  if (analysis) {
+    requestAnimationFrame(() => setTimeout(() => analysis.load(new URL('./analysis.wasm', import.meta.url)).catch(console.error)));
+  }
   window.pad = { pad, painter, send }; // for the console and checks
 }
 

@@ -7,14 +7,56 @@ const REFUSED = 0x80000000;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
-/** Instantiates the module from bytes or a URL. */
-export async function instantiate(source) {
-  if (source instanceof ArrayBuffer || ArrayBuffer.isView(source)) {
-    return (await WebAssembly.instantiate(source, {})).instance.exports;
+/** Instantiates a module from bytes or a URL. The drafting module takes `analysis`, the link to its region work. */
+export async function instantiate(source, analysis = null) {
+  let exports;
+  const imports = analysis ? { analysis: analysis.link(() => exports.memory) } : {};
+  let bytes = source;
+  if (!(source instanceof ArrayBuffer || ArrayBuffer.isView(source))) {
+    const res = await fetch(source);
+    if (!res.ok) throw new Error(`${source}: ${res.status}`);
+    bytes = await res.arrayBuffer();
   }
-  const res = await fetch(source);
-  if (!res.ok) throw new Error(`${source}: ${res.status}`);
-  return (await WebAssembly.instantiate(await res.arrayBuffer(), {})).instance.exports;
+  exports = (await WebAssembly.instantiate(bytes, imports)).instance.exports;
+  return exports;
+}
+
+/**
+ * The analysis module (docs/PLANE.md 11.4a): the region work the drafting module does not link. That module asks
+ * through two imports; this class copies the question in and the answer out. Until `load` has finished a question
+ * gets -1, and the tool says the region tools have not loaded yet.
+ */
+export class Analysis {
+  x = null;
+  answer = null;
+
+  /** Loads the module from bytes or a URL. */
+  async load(source) {
+    this.x = await instantiate(source);
+  }
+
+  /** The drafting module's `analysis` imports; `memory()` is its memory once it exists. */
+  link(memory) {
+    return {
+      ask: (ptr, len) => {
+        const x = this.x;
+        if (!x) return -1;
+        try {
+          const at = x.io_reserve(len);
+          new Uint8Array(x.memory.buffer, at, len).set(new Uint8Array(memory().buffer, ptr, len));
+          const n = x.analysis_serve(len);
+          this.answer = new Uint8Array(x.memory.buffer, x.io_ptr(), n).slice();
+          return n;
+        } catch (e) {
+          // A trap leaves the module unusable: drop it, so the tools refuse rather than the page stopping.
+          this.x = null;
+          console.error(e);
+          return -1;
+        }
+      },
+      take: (ptr) => new Uint8Array(memory().buffer, ptr, this.answer.length).set(this.answer),
+    };
+  }
 }
 
 export class Pad {

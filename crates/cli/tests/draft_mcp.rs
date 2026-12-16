@@ -1,6 +1,7 @@
 //! `ludwig draft mcp BOOK` as a client meets it: a line drawn over stdio is saved and reopens, a book changed on
 //! disk is read again before anything commits, `--approve ask` saves on the person's yes only, and
-//! `--approve never` writes nothing. A stateless client draws with no `initialize`.
+//! `--approve never` writes nothing. A stateless client draws with no `initialize`. The arched frame's region is
+//! kept over MCP to its exact perimeter.
 
 use ludwig_sketchbook::model::Book;
 use serde_json::{Value, json};
@@ -107,6 +108,16 @@ impl Client {
             "propose",
             json!({"revision": revision, "sheet": "sheet-1", "row": "line", "args": args, "checks": checks}),
         )
+    }
+
+    /// Proposes a row on the current revision and commits it; the proposal's record.
+    fn draw(&mut self, row: &str, args: Value) -> Value {
+        let revision = self.call("inspect", json!({"what": "items"})).unwrap()["revision"].clone();
+        let scope = json!({"revision": revision, "sheet": "sheet-1", "row": row, "args": args});
+        let proposed = self.call("propose", scope).unwrap();
+        assert_eq!(proposed["ok"], true, "{proposed}");
+        self.call("commit", json!({"proposal": proposed["proposal"]})).unwrap();
+        proposed["record"].clone()
     }
 
     fn close(mut self) {
@@ -288,4 +299,21 @@ fn a_commit_that_cannot_be_saved_is_undone() {
     client.call("commit", json!({"proposal": proposed["proposal"]})).unwrap();
     assert_eq!(lines_on(&path), 1);
     client.close();
+}
+
+#[test]
+fn the_arched_frames_region_is_kept_over_mcp_to_its_exact_perimeter() {
+    let path = book("arched", EMPTY);
+    let mut client = Client::start(&path, &[]);
+    client.draw("polyline", json!({"refs": [[0, 1450], [0, 0], [1200, 0], [1200, 1450]]}));
+    client.draw("arc", json!({"center": [600, 325], "start": [1200, 1450], "end": [0, 1450], "ccw": true}));
+    client.draw("rectangle", json!({"corners": [[110, 200], [1090, 1380]]}));
+    let record = client.draw("boundary", json!({"at": [50, 50]}));
+    let lengths: Vec<f64> = record["made"].as_array().unwrap().iter().map(|m| m["length"].as_f64().unwrap()).collect();
+    assert_eq!(lengths.len(), 2, "the outline and the opening");
+    assert_eq!(lengths[1], 2.0 * (980.0 + 1180.0));
+    // The plane's own measure of this face (crates/plane/tests/graph.rs): both rims.
+    assert!((lengths[0] + lengths[1] - 9_669.391_181_947_007).abs() < 1e-9, "{lengths:?}");
+    client.close();
+    assert_eq!(lines_on(&path), 5);
 }

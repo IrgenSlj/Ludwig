@@ -73,7 +73,7 @@ fn rows_lists_the_callable_catalogue_and_the_reference_grammar() {
     let answer = call(&mut table(), &mut doc, "rows", Value::Null);
     let line = json!({"id": "line", "name": "Line", "example": {"refs": [[0, 0], [3000, 0]]}, "fields": ["refs"]});
     assert_eq!(answer["rows"][0], line);
-    assert_eq!(answer["rows"].as_array().unwrap().len(), 15);
+    assert_eq!(answer["rows"].as_array().unwrap().len(), 16);
     assert_eq!(answer["references"], ludwig_drafting::call::REFERENCES);
     assert_eq!(refused(&mut table(), &mut doc, "rows", json!({"all": true})).0, "bad_arguments");
 }

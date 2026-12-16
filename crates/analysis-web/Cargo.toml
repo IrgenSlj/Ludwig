@@ -1,0 +1,23 @@
+[package]
+name = "ludwig-analysis-web"
+description = "The analysis module of Ludwig 2D's page: exact region work that the drafting module asks for, loaded after first paint."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.agora]
+layer = 6
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ludwig-plane = { path = "../plane" }
+
+[dev-dependencies]
+ludwig-math = { path = "../math" }
