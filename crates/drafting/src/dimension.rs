@@ -18,7 +18,7 @@ use ludwig_plane::snap::On;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::edit::Edit;
 use ludwig_sketchbook::json::{Error, Fields, Value};
-use ludwig_sketchbook::model::{Body, Dimension, DimensionKind, ItemId, Number, Place};
+use ludwig_sketchbook::model::{Body, Dimension, DimensionKind, ItemId, Measure, Number, Place};
 use ludwig_sketchbook::paint;
 use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, Status, Tool};
 
@@ -57,11 +57,11 @@ fn dimension(args: &Args, curves: &Curves, cx: &Cx) -> Result<Dimension, String>
     let (a, b, at) = (point(&args.a, "a")?, point(&args.b, "b")?, point(&args.at, "line")?);
     let kind = args.along.map_or(DimensionKind::Aligned, |deg| DimensionKind::Linear(angle::degree(deg).vec()));
     let mut d = Dimensioner::laid(kind, a, b, Number::Plain, cx);
-    if d.length() <= TOL.mm() {
+    if !matches!(d.measure(), Measure::Length(l) if l > TOL.mm()) {
         return Err(APART.into());
     }
     d.at = Some(at);
-    d.on = [kept(&args.a), kept(&args.b)];
+    *d.on = [kept(&args.a), kept(&args.b), None];
     if let Some(text) = &args.text {
         d.text.clone_from(text);
         d.number = Number::Typed;

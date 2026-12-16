@@ -270,20 +270,24 @@ impl Note {
     }
 }
 
-/// A dimension (G4, M12): what it measures between its points, its line, extension lines and ticks, and its number
+/// A dimension (G4, M12): what it measures between its points, its line, extension lines and ends, and its number
 /// on the reading side. Its drawing is derived ([`crate::dimension`]); its number is kept as text with how it was
 /// made, and the writer measures a measured one again whenever its points or its sheet's scale change.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Dimension {
     pub kind: DimensionKind,
+    /// The first point; for a round kind, the centre it turns about (an angle's vertex).
     pub a: Point2,
     pub b: Point2,
+    /// The third point, only for an angle (on its second arm) and an arc length (where the arc ends).
+    pub c: Option<Point2>,
     /// A point the dimension line passes through, off the points it measures, with extension lines from them to
     /// it (a drawing's layout); `None`: the line runs through the points (the pad's plain dimension).
     pub at: Option<Point2>,
-    /// How each of `a` and `b` was made, when a snap made it on the sheet's curves: the writer locates it again
+    /// How each of `a`, `b` and `c` was made, when a snap made it on the sheet's curves: the writer locates it again
     /// when those curves change, or lets it go. The point is what a reader reads; this only keeps it on its curve.
-    pub on: [Option<On<CurveRef>>; 2],
+    /// Boxed, so that a dimension is no larger than the other bodies.
+    pub on: Box<[Option<On<CurveRef>>; 3]>,
     pub text: String,
     pub number: Number,
     /// Height of the number, sheet units.
@@ -292,13 +296,36 @@ pub struct Dimension {
     pub scale: f64,
 }
 
-/// What a dimension measures between its two points.
+/// What a dimension measures between its points.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum DimensionKind {
-    /// The distance between them, its line parallel to them.
+    /// The distance between `a` and `b`, its line parallel to them.
     Aligned,
-    /// The distance between them along a fixed direction (a unit vector), its line along it.
+    /// The distance between `a` and `b` along a fixed direction (a unit vector), its line along it.
     Linear(Vec2),
+    /// The angle at `a` from `b` to `c`, counter-clockwise; its line an arc about `a`.
+    Angular,
+    /// The distance from the centre `a` to `b` on the curve, its line along the radius through `b`.
+    Radius,
+    /// Twice the distance from the centre `a` to `b` on the curve, its line across the circle through `b`.
+    Diameter,
+    /// The length of the arc about the centre `a` from `b` to `c`, counter-clockwise, at the radius of `b`; its line
+    /// an arc about `a`.
+    ArcLength,
+}
+
+impl DimensionKind {
+    /// Whether it has a third point: an angle and an arc length.
+    pub fn three(self) -> bool {
+        matches!(self, DimensionKind::Angular | DimensionKind::ArcLength)
+    }
+}
+
+/// What a dimension measures: a length in sheet units, or an angle in radians.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Measure {
+    Length(f64),
+    Angle(f64),
 }
 
 /// How a dimension's number is made.
@@ -320,8 +347,9 @@ impl Dimension {
             kind: DimensionKind::Aligned,
             a,
             b,
+            c: None,
             at: None,
-            on: [None, None],
+            on: Box::new([None, None, None]),
             text,
             number: Number::Typed,
             em,
@@ -337,28 +365,46 @@ impl Dimension {
             DimensionKind::Linear(d) => DimensionKind::Linear(
                 Vec2::new(place.a * d.x - place.b * d.y, place.b * d.x + place.a * d.y) * (1.0 / k),
             ),
+            round => round,
         };
-        let (a, b, at) = (place.apply(self.a), place.apply(self.b), self.at.map(|p| place.apply(p)));
-        Dimension { kind, a, b, at, em: self.em * k, scale: self.scale * k, ..self.clone() }
+        let (a, b) = (place.apply(self.a), place.apply(self.b));
+        let (c, at) = (self.c.map(|p| place.apply(p)), self.at.map(|p| place.apply(p)));
+        Dimension { kind, a, b, c, at, em: self.em * k, scale: self.scale * k, ..self.clone() }
     }
 
-    /// The distance it measures, in sheet units.
-    pub fn length(&self) -> f64 {
+    /// What it measures, as it lies.
+    pub fn measure(&self) -> Measure {
+        let r = self.a.distance(self.b);
         match self.kind {
-            DimensionKind::Aligned => self.a.distance(self.b),
-            DimensionKind::Linear(d) => (self.b - self.a).dot(d).abs(),
+            DimensionKind::Aligned | DimensionKind::Radius => Measure::Length(r),
+            DimensionKind::Linear(d) => Measure::Length((self.b - self.a).dot(d).abs()),
+            DimensionKind::Diameter => Measure::Length(2.0 * r),
+            DimensionKind::Angular => Measure::Angle(self.sweep()),
+            DimensionKind::ArcLength => Measure::Length(r * self.sweep()),
         }
     }
 
-    /// Its number measured on a sheet anchored by `anchor`, as it lies; `None` when it is typed. Empty where nothing
-    /// is to scale.
+    /// The counter-clockwise turn about `a` from `b` to `c`, in `[0, 2π)`; 0 without `c`.
+    pub fn sweep(&self) -> f64 {
+        let Some(c) = self.c else { return 0.0 };
+        let (u, v) = (self.b - self.a, c - self.a);
+        ludwig_math::num::normalize_angle(ludwig_math::num::atan2(u.cross(v), u.dot(v)))
+    }
+
+    /// Its number measured on a sheet anchored by `anchor`, as it lies; `None` when it is typed. A length is empty
+    /// where nothing is to scale; an angle needs no scale.
     pub fn measured(&self, anchor: &Anchor) -> Option<String> {
-        let mm = anchor.world_per_unit().map(|k| self.length() * k);
-        match self.number {
-            Number::Typed => None,
-            Number::Readout => Some(mm.map(crate::scale::length).unwrap_or_default()),
-            Number::Plain => Some(mm.map(crate::scale::whole_mm).unwrap_or_default()),
+        if self.number == Number::Typed {
+            return None;
         }
+        let length = match self.measure() {
+            Measure::Angle(t) => return Some(crate::scale::degrees(t)),
+            Measure::Length(l) => l,
+        };
+        let mm = anchor.world_per_unit().map(|k| length * k);
+        let text =
+            if self.number == Number::Readout { mm.map(crate::scale::length) } else { mm.map(crate::scale::whole_mm) };
+        Some(text.unwrap_or_default())
     }
 }
 

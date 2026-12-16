@@ -183,20 +183,35 @@ pub fn path(body: &Path, pen: Pen, place: Place) -> Part {
     Part { geom: Geom::Path { path: body.path.clone(), place, width, dash: pen.dash }, colour: colour(pen) }
 }
 
-/// What a dimension draws, in the pen's colour: its line and extension lines as wide as a line of the pen, its ticks
-/// twice as wide, then its number.
+/// What a dimension draws, in the pen's colour: its lines and arcs as wide as a line of the pen, its ticks twice as
+/// wide, its arrowheads filled, then its number.
 pub fn dimension(d: &Dimension, pen: Pen, place: &Place) -> Vec<Part> {
     let d = d.placed(place);
     let c = colour(pen);
     let w = 2.0 * outline::line_radius(pen.medium, pen.size, d.scale);
-    let (lines, ticks) = dimension::marks(&d);
-    let mut out = vec![
-        Part { geom: Geom::Lines { segs: lines.to_vec(), width: w }, colour: c },
-        Part { geom: Geom::Lines { segs: ticks.to_vec(), width: 2.0 * w }, colour: c },
-    ];
+    let marks = dimension::marks(&d);
+    let mut out = Vec::new();
+    if !marks.lines.is_empty() {
+        out.push(Part { geom: Geom::Lines { segs: marks.lines, width: w }, colour: c });
+    }
+    for [start, center, to] in marks.arcs {
+        let arc = ludwig_plane::path::Span::Arc { center, to, ccw: true };
+        if let Ok(path) = ludwig_plane::path::Path::new(start, &[arc], ludwig_math::tol::Tol::RESOLUTION) {
+            out.push(Part {
+                geom: Geom::Path { path, place: Place::IDENTITY, width: w, dash: Dash::Solid },
+                colour: c,
+            });
+        }
+    }
+    if !marks.ticks.is_empty() {
+        out.push(Part { geom: Geom::Lines { segs: marks.ticks, width: 2.0 * w }, colour: c });
+    }
+    if !marks.heads.is_empty() {
+        out.push(Part { geom: Geom::Rings(marks.heads.iter().map(|h| h.to_vec()).collect()), colour: c });
+    }
     if !d.text.is_empty() {
         let dimension::Slot { frame, corners } = dimension::slot(&d);
-        out.push(Part { geom: Geom::Text { frame, corners, text: d.text }, colour: c });
+        out.push(Part { geom: Geom::Text { frame, corners, text: dimension::shown(&d) }, colour: c });
     }
     out
 }

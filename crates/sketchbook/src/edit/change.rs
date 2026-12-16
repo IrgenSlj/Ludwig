@@ -4,8 +4,8 @@ use super::{Change, Edit, EditError, MAX_NOTE, Stamp, State, bump, fresh};
 use crate::Point2;
 use crate::hatch;
 use crate::model::{
-    Anchor, Body, Book, DEFAULT_VEIL, Dimension, DimensionKind, Edge, Hatch, Item, ItemId, MAX_VEIL, MIN_OPACITY, Note,
-    Number, Path, Place, Sheet, SheetHead, SheetId, SheetKind,
+    Anchor, Body, Book, DEFAULT_VEIL, Dimension, DimensionKind, Edge, Hatch, Item, ItemId, MAX_VEIL, MIN_OPACITY,
+    Measure, Note, Number, Path, Place, Sheet, SheetHead, SheetId, SheetKind,
 };
 use crate::order::OrderKey;
 use crate::pen::{Pen, Size};
@@ -83,17 +83,29 @@ pub(super) fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
         Body::Dimension(d) => {
             check_scale(d.scale)?;
             let ok = d.a.is_finite() && d.b.is_finite() && d.a != d.b && d.em.is_finite() && d.em > 0.0;
+            let third = d.c.is_some() == d.kind.three() && d.c.is_none_or(|c| c.is_finite() && c != d.a);
             let along = match d.kind {
-                DimensionKind::Aligned => true,
-                DimensionKind::Linear(v) => v.is_finite() && (v.length() - 1.0).abs() <= 1e-9 && d.length() > 0.0,
+                DimensionKind::Linear(v) => v.is_finite() && (v.length() - 1.0).abs() <= 1e-9,
+                _ => true,
             };
-            let kept = d.on.iter().flatten().all(|on| !on.curves().is_empty());
-            if ok && along && kept && d.at.is_none_or(|p| p.is_finite()) && d.text.len() <= MAX_NOTE {
+            let measures = match d.measure() {
+                Measure::Length(x) | Measure::Angle(x) => x > 0.0,
+            };
+            let kept = d.on.iter().flatten().all(|on| !on.curves().is_empty()) && (d.c.is_some() || d.on[2].is_none());
+            if ok
+                && third
+                && along
+                && measures
+                && kept
+                && d.at.is_none_or(|p| p.is_finite())
+                && d.text.len() <= MAX_NOTE
+            {
                 Ok(())
             } else {
                 Err(EditError::Invalid(
-                    "a dimension's points must be finite and apart along it, each kept on a curve if kept at all, its \
-                     direction a unit vector, its size positive, its number at most 4000 bytes",
+                    "a dimension's points must be finite and apart along it, a third only for an angle or an arc \
+                     length, each kept on a curve if kept at all, its direction a unit vector, its size positive, its \
+                     number at most 4000 bytes",
                 ))
             }
         }

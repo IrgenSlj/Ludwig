@@ -129,7 +129,7 @@ fn wall() -> (Book, History) {
     let d = Dimension {
         kind: DimensionKind::Linear(Vec2::new(1.0, 0.0)),
         at: Some(p(15.0, -10.0)),
-        on: [Some(end("wall", 0.0)), Some(end("wall", 1.0))],
+        on: Box::new([Some(end("wall", 0.0)), Some(end("wall", 1.0)), None]),
         number: Number::Plain,
         ..Dimension::new(p(0.0, 0.0), p(30.0, 0.0), String::new(), 3.5, 0.25)
     };
@@ -231,4 +231,70 @@ fn a_kept_construction_goes_through_the_file_and_must_name_a_curve() {
 
     let point = r#"{"kind":"dimension","a":[0,0],"b":[3,4],"a_on":[0,0],"em":2,"scale":0.5}"#;
     assert!(ludwig_sketchbook::json::from_str::<Body>(point).is_err(), "a construction, not a point");
+}
+
+/// A dimension of `kind` about (0, 0) through (10, 0), its third point (0, 10), laid on the 1:100 page.
+fn round(kind: DimensionKind) -> String {
+    let (mut book, mut h) = page(Number::Plain);
+    let sheet = SheetId(SHEET.into());
+    let d = Dimension {
+        kind,
+        c: kind.three().then_some(p(0.0, 10.0)),
+        number: Number::Plain,
+        ..Dimension::new(p(0.0, 0.0), p(10.0, 0.0), String::new(), 3.5, 0.25)
+    };
+    let add = Edit::Add { sheet, id: ItemId("round".into()), pen: Pen::default(), body: Body::Dimension(d) };
+    edit(&mut book, &mut h, add, 2);
+    let sheet = book.sheet(&SheetId(SHEET.into())).unwrap();
+    let Some(Body::Dimension(d)) = sheet.live().find(|i| i.meta.id == "round").map(|i| &i.body) else { panic!() };
+    d.text.clone()
+}
+
+#[test]
+fn the_writer_measures_an_angle_in_degrees_and_a_radius_a_diameter_and_an_arc_length_at_the_sheets_scale() {
+    assert_eq!(round(DimensionKind::Angular), "90°");
+    assert_eq!(round(DimensionKind::Radius), "1000");
+    assert_eq!(round(DimensionKind::Diameter), "2000");
+    assert_eq!(round(DimensionKind::ArcLength), "1571");
+}
+
+#[test]
+fn a_radius_kept_on_its_circle_follows_it_and_measures_again() {
+    let (mut book, mut h) = page(Number::Plain);
+    let sheet = SheetId(SHEET.into());
+    let circle = |r: f64| {
+        let c = ludwig_plane::curve::Circle::new(p(0.0, 0.0), r, Tol::RESOLUTION).unwrap();
+        path::Path::from_circle(c, Tol::RESOLUTION).unwrap()
+    };
+    let ring = Body::Path(Path { path: circle(10.0), scale: 1.0 });
+    edit(
+        &mut book,
+        &mut h,
+        Edit::Add { sheet: sheet.clone(), id: ItemId("ring".into()), pen: Pen::default(), body: ring },
+        2,
+    );
+    let on = |item: &str| CurveRef { item: ItemId(item.into()), span: 0 };
+    let d = Dimension {
+        kind: DimensionKind::Radius,
+        on: Box::new([
+            Some(On::Centre { curve: on("ring") }),
+            Some(On::Quadrant { curve: on("ring"), quarter: 0 }),
+            None,
+        ]),
+        number: Number::Plain,
+        ..Dimension::new(p(0.0, 0.0), p(10.0, 0.0), String::new(), 3.5, 0.25)
+    };
+    let add = Edit::Add { sheet: sheet.clone(), id: ItemId("r".into()), pen: Pen::default(), body: Body::Dimension(d) };
+    edit(&mut book, &mut h, add, 3);
+    let radius = |book: &Book| {
+        let s = book.sheet(&SheetId(SHEET.into())).unwrap();
+        let Some(Body::Dimension(d)) = s.live().find(|i| i.meta.id == "r").map(|i| &i.body) else { panic!() };
+        d.clone()
+    };
+    assert_eq!(radius(&book).text, "1000");
+    let grown = Edit::Reshape { sheet, id: ItemId("ring".into()), path: circle(15.0) };
+    edit(&mut book, &mut h, grown, 4);
+    let d = radius(&book);
+    assert_eq!((d.a, d.b, d.text.as_str()), (p(0.0, 0.0), p(15.0, 0.0), "1500"), "out with its circle");
+    assert!(d.on.iter().take(2).all(Option::is_some), "still kept");
 }

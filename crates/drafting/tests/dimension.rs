@@ -84,8 +84,8 @@ fn a_dimension_picked_is_the_call_to_the_bit() {
         let d = only(&hand);
         let (a, b) = (hand.at(-200.0, 0.0), hand.at(-50.0, 150.0));
         assert_eq!(
-            d.on,
-            [Some(On::End { curve: on("wall", 0), t: 0.0 }), Some(On::End { curve: on("beam", 0), t: 1.0 })]
+            *d.on,
+            [Some(On::End { curve: on("wall", 0), t: 0.0 }), Some(On::End { curve: on("beam", 0), t: 1.0 }), None]
         );
         assert_eq!((d.a, d.b, d.at), (a, b, Some(hand.at(-50.0, -150.0))));
         assert_eq!(d.number, Number::Plain);

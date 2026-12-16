@@ -98,8 +98,6 @@ pub fn area(mm2: f64) -> String {
     }
 }
 
-/// `x` to `places` decimals, rounded half away from zero. Integer arithmetic only: a float formatter would
-/// double the module's text for three labels.
 /// A length as a drawing's dimension gives it: whole millimetres, no unit; five figures and more in groups of three
 /// split by a thin space (ISO 80000-1), four figures whole.
 pub fn whole_mm(mm: f64) -> String {
@@ -118,6 +116,16 @@ pub fn whole_mm(mm: f64) -> String {
     out
 }
 
+/// An angle in radians as a drawing's dimension gives it: degrees to two decimals at most, trailing zeros dropped,
+/// with the degree sign.
+pub fn degrees(rad: f64) -> String {
+    let d = fixed(rad.to_degrees(), 2);
+    let d = if d.contains('.') { d.trim_end_matches('0').trim_end_matches('.') } else { &d };
+    format!("{d}°")
+}
+
+/// `x` to `places` decimals, rounded half away from zero. Integer arithmetic only: a float formatter would
+/// double the module's text for three labels.
 fn fixed(x: f64, places: u32) -> String {
     let unit = 10_u64.pow(places);
     let n = (x.abs() * unit as f64).round() as u64;
@@ -183,6 +191,15 @@ mod tests {
         assert_eq!(whole_mm(0.4), "0");
         assert_eq!(whole_mm(12_500.0), "12\u{2009}500");
         assert_eq!(whole_mm(1_234_567.0), "1\u{2009}234\u{2009}567");
+    }
+
+    #[test]
+    fn a_drawing_gives_degrees_to_two_decimals_at_most() {
+        use std::f64::consts::{FRAC_PI_2, FRAC_PI_8};
+        assert_eq!(degrees(FRAC_PI_2), "90°");
+        assert_eq!(degrees(FRAC_PI_8), "22.5°");
+        assert_eq!(degrees(0.588_002_603_547_568), "33.69°", "atan(2/3)");
+        assert_eq!(degrees(1e-9), "0°");
     }
 
     #[test]

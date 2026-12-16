@@ -108,7 +108,14 @@ fn followed(sheet: &Sheet, item: &Item, curves: &Curves, moved: &[&Moved]) -> Op
             *slot = None;
             continue;
         }
-        let point = if i == 0 { &mut next.a } else { &mut next.b };
+        let point = match i {
+            0 => &mut next.a,
+            1 => &mut next.b,
+            _ => match next.c.as_mut() {
+                Some(c) => c,
+                None => continue,
+            },
+        };
         match curves.locate(on, TOL).and_then(|p| item.place.unapply(p)) {
             Some(p) if changed(true) => *point = p,
             Some(p) if (*point - p).length() <= TOL.mm() => {}
@@ -118,7 +125,7 @@ fn followed(sheet: &Sheet, item: &Item, curves: &Curves, moved: &[&Moved]) -> Op
     if check_body(&Body::Dimension(next.clone()), item.size).is_err() {
         // Followed onto each other or off to nowhere: it stays where it was, let go of its curves.
         next = d.clone();
-        next.on = [None, None];
+        *next.on = [None, None, None];
     }
     if let Some(text) = next.placed(&item.place).measured(&sheet.head.anchor) {
         next.text = text;

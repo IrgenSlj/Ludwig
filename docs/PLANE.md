@@ -481,7 +481,17 @@ their constructions, followed in the writer"). Steps:
   drawing board, and Tab makes it aligned. A proposal now lists what follows its edits, so an agent sees a
   dimension move with its wall. Tests: the hand equals the call to the bit, linear and aligned; the typed number;
   points not apart; a trim and a fillet after it move the end and measure again, one undo back; an MCP fixture.
-- [ ] **12.4 Angular, radius, diameter and arc length:** measure, layout, command.
+- [x] **12.4a Angular, radius, diameter and arc length, the body:** each kind measures from its points: a radius
+  and a diameter from the centre `a` to a point `b` on the curve, an angle and an arc length from the centre over
+  `b` and a third point `c`, counter-clockwise. An angle reads in degrees, two decimals at most, on any sheet; the
+  rest in whole millimetres at the sheet's scale. The layout: a radius's line from its centre to an arrowhead on
+  the curve, or out to its number past it, with `R` before the number; a diameter's across with a head at each
+  end and `Ø`; an angle's and an arc length's an arc about the centre through the placement, a head at each end,
+  an extension line along a radius where the arc does not reach its point, the arc length's sign drawn before its
+  number. The file keeps the kind as `measures` and the third point as `c`, with its snap; an earlier book reads
+  as before. Tests: each kind measures exactly; each layout lies in what it covers; a radius kept on its circle
+  grows with it; the straight kinds draw as before to the bit.
+- [ ] **12.4b Their commands:** by pick and by call, the hand equal to the call.
 - [ ] **12.5 Qualification:** each kind measures exactly and follows its snaps; far out; page latency.
 
 ### M13 Lettering

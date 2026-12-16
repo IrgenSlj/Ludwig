@@ -334,16 +334,20 @@ impl ToJson for Body {
                 .field_if(n.sticky.is_some(), "sticky", &n.sticky),
             Body::Dimension(d) => {
                 let along = match d.kind {
-                    DimensionKind::Aligned => None,
                     DimensionKind::Linear(along) => Some(along),
+                    _ => None,
                 };
+                let measures = MEASURES.iter().find(|(_, k)| *k == d.kind).map(|(name, _)| *name);
                 o.field("kind", &BodyKind::Dimension)
+                    .field_if(measures.is_some(), "measures", &measures)
                     .field("a", &d.a)
                     .field("b", &d.b)
+                    .field_if(d.c.is_some(), "c", &d.c)
                     .field_if(along.is_some(), "along", &along)
                     .field_if(d.at.is_some(), "at", &d.at)
                     .field_if(d.on[0].is_some(), "a_on", &d.on[0].clone().map(Ref::On))
                     .field_if(d.on[1].is_some(), "b_on", &d.on[1].clone().map(Ref::On))
+                    .field_if(d.on[2].is_some(), "c_on", &d.on[2].clone().map(Ref::On))
                     .field_if(!d.text.is_empty(), "text", &d.text)
                     .field_if(d.number != Number::Typed, "number", &d.number)
                     .field("em", &d.em)
@@ -461,24 +465,40 @@ impl FromJson for Body {
                 extent: f.req("extent")?,
                 sticky: f.opt("sticky")?,
             }),
-            BodyKind::Dimension => Body::Dimension(Dimension {
-                // A fixed direction makes it linear; an earlier book's (G4) is aligned, its number typed.
-                kind: f.opt("along")?.map_or(DimensionKind::Aligned, DimensionKind::Linear),
-                a: f.req("a")?,
-                b: f.req("b")?,
-                at: f.opt("at")?,
-                on: [construction(&f, "a_on")?, construction(&f, "b_on")?],
-                text: f.or("text", String::new())?,
-                number: f.or("number", Number::Typed)?,
-                em: f.req("em")?,
-                scale: f.req("scale")?,
-            }),
+            BodyKind::Dimension => {
+                Body::Dimension(Dimension {
+                    // A fixed direction makes it linear; an earlier book's (G4) is aligned, its number typed.
+                    kind: match f.opt::<String>("measures")? {
+                        None => f.opt("along")?.map_or(DimensionKind::Aligned, DimensionKind::Linear),
+                        Some(m) => MEASURES.iter().find(|(name, _)| *name == m).map(|(_, k)| *k).ok_or_else(|| {
+                            Error::new("one of angle, radius, diameter, arc_length").in_field("measures")
+                        })?,
+                    },
+                    a: f.req("a")?,
+                    b: f.req("b")?,
+                    c: f.opt("c")?,
+                    at: f.opt("at")?,
+                    on: Box::new([construction(&f, "a_on")?, construction(&f, "b_on")?, construction(&f, "c_on")?]),
+                    text: f.or("text", String::new())?,
+                    number: f.or("number", Number::Typed)?,
+                    em: f.req("em")?,
+                    scale: f.req("scale")?,
+                })
+            }
             BodyKind::Image => Body::Image(Image { hash: f.req("hash")?, w: f.req("w")?, h: f.req("h")? }),
         })
     }
 }
 
 /// A dimension point's construction: a reference that is one, never a bare point.
+/// What a round dimension measures, by its record's name; an aligned or linear one names none.
+const MEASURES: [(&str, DimensionKind); 4] = [
+    ("angle", DimensionKind::Angular),
+    ("radius", DimensionKind::Radius),
+    ("diameter", DimensionKind::Diameter),
+    ("arc_length", DimensionKind::ArcLength),
+];
+
 fn construction(f: &Fields, key: &str) -> Result<Option<On<CurveRef>>, Error> {
     match f.opt(key)? {
         None => Ok(None),
@@ -574,7 +594,17 @@ mod tests {
         again(Body::Dimension(plain.clone()));
         again(Body::Dimension(Dimension { text: String::new(), ..plain.clone() }));
         let kind = DimensionKind::Linear(Vec2::new(0.6, 0.8));
-        again(Body::Dimension(Dimension { kind, at: Some(p(9.0, -1.0)), number: Number::Plain, ..plain }));
+        again(Body::Dimension(Dimension { kind, at: Some(p(9.0, -1.0)), number: Number::Plain, ..plain.clone() }));
+        for kind in MEASURES.map(|(_, k)| k) {
+            let c = kind.three().then(|| p(-4.0, 3.0));
+            again(Body::Dimension(Dimension {
+                kind,
+                c,
+                at: Some(p(1.0, 9.0)),
+                number: Number::Plain,
+                ..plain.clone()
+            }));
+        }
         again(Body::Note(Note {
             text: "a\nb".into(),
             at: p(1.0, 1.0),

@@ -1,11 +1,21 @@
-//! A dimension's drawing (G4, M12), derived from its points, its placement, its number and the number's height: the
-//! line running a little past its ends, an extension line and a tick at each end, and the number centred on the
-//! reading side, upright: left to right, or bottom to top when plumb. Without a placement the line runs through the
-//! points and the extension lines reach across it to both sides (the pad's); with one, the line passes through it
-//! and each extension line runs from a small gap off its point to a little past the line (after ISO 129-1).
+//! A dimension's drawing (G4, M12), derived from its points, its placement, its number and the number's height,
+//! with the number centred on the reading side, upright: left to right, or bottom to top when plumb.
+//!
+//! - Aligned and linear: the line runs a little past its ends, with an extension line and a tick at each. Without
+//!   a placement the line runs through the points and the extension lines reach across it to both sides (the
+//!   pad's); with one, the line passes through it and each extension line runs from a small gap off its point to a
+//!   little past the line (after ISO 129-1).
+//! - Radius: the line along the radius through its point, an arrowhead on the curve, `R` before the number; out to
+//!   the number where the placement lies outside.
+//! - Diameter: the line across the circle through its point, an arrowhead on the curve at each end, `Ø` before the
+//!   number.
+//! - Angle and arc length: the line an arc about the centre through the placement, an arrowhead at each end, an
+//!   extension line along each radius where the arc does not reach its point; the arc length's sign before its
+//!   number, drawn, since no face carries it.
 
 use crate::model::{Dimension, DimensionKind};
 use crate::{Point2, Vec2};
+use ludwig_math::num;
 use std::f64::consts::FRAC_1_SQRT_2;
 
 /// In em: how far the extension lines reach to each side of the line, the line past its points, half a tick.
@@ -20,21 +30,84 @@ const FIGURE: f64 = 0.56;
 /// In em, with a placement: the gap between a point and its extension line, and the extension line past the line.
 const OFF: f64 = 0.3;
 const OVER: f64 = 0.6;
+/// An arrowhead's length in em, and its half-width over its length: tan 15°, a closed head of 30°.
+const HEAD: f64 = 0.8;
+const SPREAD: f64 = 0.267_949_192_431_122_7;
+/// In em: the room the arc-length sign takes before its number, and how far its line lies outside the arc when no
+/// placement says.
+const SIGN: f64 = 0.8;
+const ROOM: f64 = 2.0;
 
-/// How a dimension reads: along `t`, its number on the `up` side, its line from `from` to `to`, the feet of the
-/// points `of[0]` and `of[1]` it measures.
-struct Axes {
-    t: Vec2,
-    up: Vec2,
-    from: Point2,
-    to: Point2,
-    of: [Point2; 2],
+/// A dimension's marks, in sheet units: thin lines and arcs, ticks drawn bolder, and filled arrowheads.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Marks {
+    pub lines: Vec<[Point2; 2]>,
+    /// Each from its start about its centre to its end, counter-clockwise.
+    pub arcs: Vec<[Point2; 3]>,
+    pub ticks: Vec<[Point2; 2]>,
+    /// Each its tip, then the two corners of its base.
+    pub heads: Vec<[Point2; 3]>,
 }
 
-fn axes(d: &Dimension) -> Axes {
+/// How a dimension's number reads: along `t`, on the `up` side, centred over `mid`; `origin` is where its box is
+/// measured from.
+#[derive(Clone, Copy)]
+struct Reading {
+    t: Vec2,
+    up: Vec2,
+    mid: Point2,
+    origin: Point2,
+}
+
+/// Whether a direction reads right to left or downwards, so that its text turns round.
+fn turned(t: Vec2) -> bool {
+    t.x < 0.0 || (t.x == 0.0 && t.y < 0.0)
+}
+
+/// Along `t` or against it, whichever reads from below or from the right, centred over `mid`.
+fn read(t: Vec2, mid: Point2) -> Reading {
+    let t = if turned(t) { t * -1.0 } else { t };
+    Reading { t, up: t.perp(), mid, origin: mid }
+}
+
+/// The unit vector from `a` towards `p`; +x where they meet.
+fn toward(a: Point2, p: Point2) -> Vec2 {
+    let v = p - a;
+    let len = v.length();
+    if len > 0.0 { v * (1.0 / len) } else { Vec2::new(1.0, 0.0) }
+}
+
+/// `u` turned counter-clockwise by `angle` radians.
+fn turn(u: Vec2, angle: f64) -> Vec2 {
+    let (s, c) = (num::sin(angle), num::cos(angle));
+    Vec2::new(u.x * c - u.y * s, u.x * s + u.y * c)
+}
+
+/// The counter-clockwise turn from `u` to `v`, in `[0, 2π)`.
+fn between(u: Vec2, v: Vec2) -> f64 {
+    num::normalize_angle(num::atan2(u.cross(v), u.dot(v)))
+}
+
+/// An arrowhead with its tip at `tip` and its base back along the unit vector `back`.
+fn head(tip: Point2, back: Vec2, e: f64) -> [Point2; 3] {
+    let base = tip + back * (HEAD * e);
+    let side = back.perp() * (HEAD * SPREAD * e);
+    [tip, base + side, base - side]
+}
+
+/// An extension line from a gap off `p` to a little past `foot`, along the way from one to the other.
+fn extension(p: Point2, foot: Point2, e: f64) -> Option<[Point2; 2]> {
+    let v = foot - p;
+    let gap = v.length();
+    let n = (gap > 0.0).then(|| v * (1.0 / gap))?;
+    Some([p + n * (OFF * e).min(gap), foot + n * (OVER * e)])
+}
+
+/// The marks an aligned or linear dimension draws, and how it reads.
+fn straight(d: &Dimension) -> (Reading, Marks) {
     let v = match d.kind {
-        DimensionKind::Aligned => d.b - d.a,
         DimensionKind::Linear(along) => along,
+        _ => d.b - d.a,
     };
     let len = v.length();
     let t = if len > 0.0 { v * (1.0 / len) } else { Vec2::new(1.0, 0.0) };
@@ -47,23 +120,9 @@ fn axes(d: &Dimension) -> Axes {
             (foot(d.a), foot(d.b))
         }
     };
-    // Read from below or from the right: never right to left, never downwards.
-    if t.x < 0.0 || (t.x == 0.0 && t.y < 0.0) {
-        Axes { t: t * -1.0, up: (t * -1.0).perp(), from: b, to: a, of: [d.b, d.a] }
-    } else {
-        Axes { t, up: t.perp(), from: a, to: b, of: [d.a, d.b] }
-    }
-}
-
-/// The number's width, sheet units; an empty number keeps a place two figures wide, to be tapped and typed in.
-fn width(d: &Dimension) -> f64 {
-    let n = d.text.chars().count();
-    (if n == 0 { 2 } else { n }) as f64 * FIGURE * d.em
-}
-
-/// The marks as segments: the line and the two extension lines, then the two ticks (drawn bolder).
-pub fn marks(d: &Dimension) -> ([[Point2; 2]; 3], [[Point2; 2]; 2]) {
-    let Axes { t, up, from, to, of } = axes(d);
+    let (from, to, of) = if turned(t) { (b, a, [d.b, d.a]) } else { (a, b, [d.a, d.b]) };
+    let Reading { t, up, .. } = read(t, from);
+    let reading = Reading { t, up, mid: from.midpoint(to), origin: from };
     let e = d.em;
     let ext = |foot: Point2, p: Point2| match d.at {
         None => [foot - up * (REACH * e), foot + up * (REACH * e)],
@@ -76,37 +135,147 @@ pub fn marks(d: &Dimension) -> ([[Point2; 2]; 3], [[Point2; 2]; 2]) {
     };
     let slash = (t + up) * (TICK * FRAC_1_SQRT_2 * e);
     let tick = |p: Point2| [p - slash, p + slash];
-    ([[from - t * (PAST * e), to + t * (PAST * e)], ext(from, of[0]), ext(to, of[1])], [tick(from), tick(to)])
+    let lines = vec![[from - t * (PAST * e), to + t * (PAST * e)], ext(from, of[0]), ext(to, of[1])];
+    (reading, Marks { lines, ticks: vec![tick(from), tick(to)], ..Marks::default() })
 }
 
-/// Where the number is set: the painter's frame (its top left, one em along, one em down) and its box, clockwise
-/// from the top left.
+/// The marks a radius or a diameter draws, and how it reads: the number where the placement's foot lies on the
+/// line, at the middle of a radius or the centre of a diameter without one.
+fn radial(d: &Dimension) -> (Reading, Marks) {
+    let (c, u, r, e) = (d.a, toward(d.a, d.b), d.a.distance(d.b), d.em);
+    let across = d.kind == DimensionKind::Diameter;
+    let near = if across { -r } else { 0.0 };
+    let s = d.at.map_or(if across { 0.0 } else { 0.5 * r }, |p| (p - c).dot(u)).max(near);
+    let half = 0.5 * width(d);
+    let at = |s: f64| c + u * s;
+    let mut marks = Marks::default();
+    if s > r && !across {
+        // Out from the curve to the number, the head on the curve from outside.
+        marks.lines.push([d.b, at(s + half)]);
+        marks.heads.push(head(d.b, u, e));
+    } else {
+        marks.lines.push([at(near.min(s - half)), at(r.max(s + half))]);
+        marks.heads.push(head(d.b, u * -1.0, e));
+        if across {
+            marks.heads.push(head(at(-r), u, e));
+        }
+    }
+    (read(u, at(s)), marks)
+}
+
+/// The marks an angle or an arc length draws, and how it reads: its line an arc about `a` through the placement,
+/// through the nearer arm's point for an angle without one, or a little outside the arc for an arc length.
+fn round(d: &Dimension) -> (Reading, Marks) {
+    let (c, e, sweep) = (d.a, d.em, d.sweep());
+    let end = d.c.unwrap_or(d.b);
+    let (ub, uc) = (toward(c, d.b), toward(c, end));
+    let arc = d.kind == DimensionKind::ArcLength;
+    let r = c.distance(d.b);
+    let fallback = if arc { r + ROOM * e } else { r.min(c.distance(end)) };
+    let big = d.at.map(|p| c.distance(p)).filter(|x| *x > 0.0).unwrap_or(fallback);
+    let (p, q) = (c + ub * big, c + uc * big);
+    let mut marks = Marks { arcs: vec![[p, c, q]], ..Marks::default() };
+    // The points the arc's ends stand for: an angle's arm points, which the arc meets itself when it lies inside
+    // them; an arc length's ends on its arc.
+    let feet = if arc { [c + ub * r, c + uc * r] } else { [d.b, end] };
+    for (point, foot) in feet.into_iter().zip([p, q]) {
+        if arc || c.distance(point) < big {
+            marks.lines.extend(extension(point, foot, e));
+        }
+    }
+    let step = (HEAD * e / big).min(0.5 * sweep);
+    marks.heads.push(head(p, toward(p, c + turn(ub, step) * big), e));
+    marks.heads.push(head(q, toward(q, c + turn(uc, -step) * big), e));
+    let m = turn(ub, 0.5 * sweep);
+    // Along the arc clockwise, so that its number stands outside it where that reads upright.
+    (read(Vec2::new(m.y, -m.x), c + m * big), marks)
+}
+
+fn layout(d: &Dimension) -> (Reading, Marks) {
+    match d.kind {
+        DimensionKind::Aligned | DimensionKind::Linear(_) => straight(d),
+        DimensionKind::Radius | DimensionKind::Diameter => radial(d),
+        DimensionKind::Angular | DimensionKind::ArcLength => round(d),
+    }
+}
+
+/// The number as drawn: after `R` for a radius, `Ø` for a diameter.
+pub fn shown(d: &Dimension) -> String {
+    match d.kind {
+        DimensionKind::Radius => format!("R{}", d.text),
+        DimensionKind::Diameter => format!("Ø{}", d.text),
+        _ => d.text.clone(),
+    }
+}
+
+/// The room before the number for a drawn sign, in em: the arc length's.
+fn sign(d: &Dimension) -> f64 {
+    if d.kind == DimensionKind::ArcLength { SIGN } else { 0.0 }
+}
+
+/// The number's width with its letter, sheet units; an empty number keeps a place two figures wide, to be tapped
+/// and typed in.
+fn width(d: &Dimension) -> f64 {
+    let n = d.text.chars().count();
+    let letter = usize::from(matches!(d.kind, DimensionKind::Radius | DimensionKind::Diameter));
+    (letter + if n == 0 { 2 } else { n }) as f64 * FIGURE * d.em
+}
+
+/// The marks: the line, the extension lines and arcs, then the ticks and arrowheads, and an arc length's sign.
+pub fn marks(d: &Dimension) -> Marks {
+    let (r, mut marks) = layout(d);
+    if sign(d) > 0.0 {
+        // A low arc over the chord, before the number.
+        let (e, top) = (d.em, slot_at(d, r).corners[0]);
+        let at = |along: f64, down: f64| top + r.t * (along * e) - r.up * (down * e);
+        marks.arcs.push([at(0.7, 0.6), at(0.4, 0.725), at(0.1, 0.6)]);
+    }
+    marks
+}
+
+/// Where the number is set: the painter's frame (its top left, one em along, one em down) and its box with any
+/// sign before it, clockwise from the top left.
 pub struct Slot {
     pub frame: [Point2; 3],
     pub corners: [Point2; 4],
 }
 
 pub fn slot(d: &Dimension) -> Slot {
-    let Axes { t, up, from, to, .. } = axes(d);
-    let e = d.em;
-    let w = t * width(d);
-    let top = from.midpoint(to) - w * 0.5 + up * ((GAP + BASELINE) * e);
-    let down = up * -(BASELINE * e);
-    Slot { frame: [top, top + t * e, top + up * -e], corners: [top, top + w, top + w + down, top + down] }
+    slot_at(d, layout(d).0)
 }
 
-/// What it covers, clockwise from the top left on its reading side: the box along its line round its marks and its
-/// number.
+fn slot_at(d: &Dimension, r: Reading) -> Slot {
+    let Reading { t, up, mid, .. } = r;
+    let e = d.em;
+    let room = sign(d) * e;
+    let w = t * (width(d) + room);
+    let top = mid - w * 0.5 + up * ((GAP + BASELINE) * e);
+    let down = up * -(BASELINE * e);
+    let text = if room > 0.0 { top + t * room } else { top };
+    Slot { frame: [text, text + t * e, text + up * -e], corners: [top, top + w, top + w + down, top + down] }
+}
+
+/// What it covers, clockwise from the top left on its reading side: the box along its number round its marks and
+/// its number.
 pub fn quad(d: &Dimension) -> [Point2; 4] {
-    let Axes { t, up, from, .. } = axes(d);
-    let ((lines, ticks), corners) = (marks(d), slot(d).corners);
-    let points = lines.iter().chain(&ticks).flatten().chain(&corners);
+    let (r, _) = layout(d);
+    let Reading { t, up, origin, .. } = r;
+    let (marks, corners) = (marks(d), slot_at(d, r).corners);
+    let mut points: Vec<Point2> = marks.lines.iter().chain(&marks.ticks).flatten().copied().collect();
+    points.extend(marks.heads.iter().flatten().chain(&corners));
+    for &[s, c, e] in &marks.arcs {
+        // The ends, and wherever the arc reaches furthest along the box's sides.
+        let (start, radius) = (toward(c, s), c.distance(s));
+        let span = between(start, toward(c, e));
+        let reach = [t, t * -1.0, up, up * -1.0].into_iter().filter(|u| between(start, *u) <= span);
+        points.extend([s, e].into_iter().chain(reach.map(|u| c + u * radius)));
+    }
     let (mut s, mut h) = ([f64::INFINITY, f64::NEG_INFINITY], [f64::INFINITY, f64::NEG_INFINITY]);
     for p in points {
-        let (u, v) = ((*p - from).dot(t), (*p - from).dot(up));
+        let (u, v) = ((p - origin).dot(t), (p - origin).dot(up));
         (s[0], s[1], h[0], h[1]) = (s[0].min(u), s[1].max(u), h[0].min(v), h[1].max(v));
     }
-    let at = |s: f64, h: f64| from + t * s + up * h;
+    let at = |s: f64, h: f64| origin + t * s + up * h;
     [at(s[0], h[1]), at(s[1], h[1]), at(s[1], h[0]), at(s[0], h[0])]
 }
 
@@ -129,8 +298,8 @@ mod tests {
     #[test]
     fn a_placed_dimension_runs_its_line_through_the_placement_and_its_extension_lines_off_its_points() {
         let d = placed();
-        assert_eq!(d.length(), 100.0);
-        let ([line, ea, eb], _) = marks(&d);
+        assert_eq!(d.measure(), crate::model::Measure::Length(100.0));
+        let [line, ea, eb] = marks(&d).lines[..] else { panic!("three lines") };
         assert_eq!((line[0], line[1]), (Point2::new(-1.6, -20.0), Point2::new(101.6, -20.0)), "past its ends");
         // From a gap off each point to a little past the line, downwards to it.
         assert_eq!((ea[0], ea[1]), (Point2::new(0.0, -1.2), Point2::new(0.0, -22.4)));
@@ -161,17 +330,89 @@ mod tests {
     #[test]
     fn it_covers_its_marks_and_its_number_even_when_wider_than_the_line() {
         let cases = [((0.0, 0.0), (100.0, 30.0), "104.40"), ((5.0, 5.0), (3.0, 9.0), "1 250")];
-        for d in cases.map(|(a, b, text)| dim(a, b, text)).into_iter().chain([placed()]) {
-            let text = d.text.clone();
+        let round = [
+            round(DimensionKind::Radius, None, Some((30.0, 4.0))),
+            round(DimensionKind::Diameter, None, None),
+            round(DimensionKind::Angular, Some((-6.0, 8.0)), Some((-3.0, 14.0))),
+            round(DimensionKind::ArcLength, Some((0.0, -10.0)), None),
+        ];
+        for d in cases.map(|(a, b, text)| dim(a, b, text)).into_iter().chain([placed()]).chain(round) {
             let q = quad(&d);
-            let (lines, ticks) = marks(&d);
             let inside = |p: Point2| {
                 // Grown a hair so points on the edge count.
                 let c = q[0].midpoint(q[2]);
                 winding(p + (c - p) * 1e-9, &q) != 0
             };
-            let points = lines.iter().chain(&ticks).flatten().chain(&slot(&d).corners).copied().collect::<Vec<_>>();
-            assert!(points.into_iter().all(inside), "{text}");
+            let m = marks(&d);
+            let mut points: Vec<Point2> = m.lines.iter().chain(&m.ticks).flatten().copied().collect();
+            points.extend(m.heads.iter().flatten().chain(&slot(&d).corners));
+            for &[s, c, e] in &m.arcs {
+                let (start, span) = (toward(c, s), between(toward(c, s), toward(c, e)));
+                points.extend((0..=64).map(|i| c + turn(start, span * f64::from(i) / 64.0) * c.distance(s)));
+            }
+            assert!(points.into_iter().all(inside), "{:?}", d.kind);
         }
+    }
+
+    /// About the centre (0, 0) through (10, 0), at a size of 1, its third point and its placement as given.
+    fn round(kind: DimensionKind, c: Option<(f64, f64)>, at: Option<(f64, f64)>) -> Dimension {
+        let p = |(x, y): (f64, f64)| Point2::new(x, y);
+        Dimension { kind, c: c.map(p), at: at.map(p), em: 1.0, ..dim((0.0, 0.0), (10.0, 0.0), "10") }
+    }
+
+    #[test]
+    fn a_radius_runs_from_its_centre_to_the_curve_or_out_to_its_number() {
+        let d = round(DimensionKind::Radius, None, None);
+        let m = marks(&d);
+        assert_eq!(m.lines, vec![[Point2::new(0.0, 0.0), Point2::new(10.0, 0.0)]]);
+        assert_eq!(m.heads[0][0], d.b, "the head on the curve");
+        assert!(m.heads[0][1].x < 10.0, "from inside");
+        assert_eq!(shown(&d), "R10");
+        let out = Dimension { at: Some(Point2::new(20.0, 3.0)), ..d };
+        let m = marks(&out);
+        assert_eq!(m.lines, vec![[Point2::new(10.0, 0.0), Point2::new(20.0 + 1.5 * FIGURE, 0.0)]], "out to its number");
+        assert!(m.heads[0][1].x > 10.0, "from outside");
+    }
+
+    #[test]
+    fn a_diameter_crosses_its_circle_with_a_head_on_the_curve_at_each_end() {
+        let d = round(DimensionKind::Diameter, None, None);
+        let m = marks(&d);
+        assert_eq!(m.lines, vec![[Point2::new(-10.0, 0.0), Point2::new(10.0, 0.0)]]);
+        let tips: Vec<Point2> = m.heads.iter().map(|h| h[0]).collect();
+        assert_eq!(tips, vec![Point2::new(10.0, 0.0), Point2::new(-10.0, 0.0)]);
+        assert!(m.heads.iter().all(|h| h[1].x.abs() < 10.0), "from inside");
+        assert_eq!(shown(&d), "Ø10");
+    }
+
+    #[test]
+    fn an_angle_runs_its_arc_through_the_placement_with_its_number_outside() {
+        let d = round(DimensionKind::Angular, Some((0.0, 10.0)), Some((3.0, 4.0)));
+        let m = marks(&d);
+        assert_eq!(m.arcs, vec![[Point2::new(5.0, 0.0), Point2::new(0.0, 0.0), Point2::new(0.0, 5.0)]]);
+        assert!(m.lines.is_empty(), "the arc meets its arms inside their points");
+        assert_eq!(
+            m.heads.iter().map(|h| h[0]).collect::<Vec<_>>(),
+            vec![Point2::new(5.0, 0.0), Point2::new(0.0, 5.0)]
+        );
+        let s = slot(&d);
+        assert!(s.frame[0].distance(d.a) > 5.0, "outside the arc");
+        let far = Dimension { at: Some(Point2::new(0.0, 15.0)), ..d };
+        let m = marks(&far);
+        assert_eq!(m.lines.len(), 2, "out from its arms' points to the arc");
+        assert_eq!(m.lines[0], [Point2::new(10.0 + OFF, 0.0), Point2::new(15.0 + OVER, 0.0)]);
+    }
+
+    #[test]
+    fn an_arc_length_lies_outside_its_arc_with_its_sign_before_the_number() {
+        let d = round(DimensionKind::ArcLength, Some((0.0, 10.0)), None);
+        let m = marks(&d);
+        assert_eq!(m.arcs[0][0], Point2::new(10.0 + ROOM, 0.0));
+        assert_eq!(m.lines[0], [Point2::new(10.0 + OFF, 0.0), Point2::new(10.0 + ROOM + OVER, 0.0)]);
+        assert_eq!(m.arcs.len(), 2, "the line and the sign");
+        let s = slot(&d);
+        assert!((s.frame[0].distance(s.corners[0]) - SIGN).abs() < 1e-9, "the number after its sign");
+        let [_, sc, se] = m.arcs[1];
+        assert!(s.corners[0].distance(se) < SIGN && sc.distance(se) > 0.0, "the sign in its room");
     }
 }
