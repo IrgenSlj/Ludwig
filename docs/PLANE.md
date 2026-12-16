@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** M12, dimensions. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** M13, lettering, to be planned to the step. The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -489,14 +489,33 @@ their constructions, followed in the writer"). Steps:
   at points Tab steps linear, aligned, angle, an angle taking its vertex, a point on each arm, then its place, the
   angle the one its place lies in. An angle is measured on any sheet. Tests: the hand equals the call to the bit
   for each kind and both sides of an angle; the call's refusals.
-- [ ] **12.5 Qualification:** each kind measures exactly and follows its snaps; far out; page latency.
+- [x] **12.5 Qualification.** Native and WASI (`drafting/tests/dimension_kinds.rs`): each kind called on snapped
+  points measures its closed form within 1e-12 and reads it at 1:100 (5000, 3000, 4000, 53.13°, 2500, 5000, 3142);
+  it follows its curves through a scale, a turn and a move, and five undos bring all seven back; 8.5 km out each
+  measures within 1e-9, reads the same, and its marks and number lie where the home ones lie, moved, within 1e-6.
+  In the page, placing a linear dimension and an angle over a thousand lines takes 0.08 ms p99, under the 1 ms gate.
+  Found: a plumb linear dimension kept its direction as (−0, 1), written `-0.0` in the file; the command now keeps
+  0. Done 2026-12-16.
 
 ### M13 Lettering
 
 Our own single-stroke lettering after ISO 3098 type B: each glyph is `plane` segments and arcs on the standard's
 grid (line width h/10), so text is an exact vector on screen, in SVG and in PDF, and needs no font file (D4).
 Digits, `. , - + ± × ° Ø R / ′ ″` and capitals first, for dimensions and the title block; the annotation (string,
-height, anchor, angle) carries it.
+height, anchor, angle) carries it. Steps:
+
+- [ ] **13.1 The grid, from the standard.** Type B's proportions read from the standard's own sample (line width,
+  capital height, character, word and line spacing, the stroke grid) into a note in `lab/research/lettering/`; the
+  numbers a glyph is drawn on recorded under D4. Done when each number cites the sample or two sources.
+- [ ] **13.2 The glyphs** (`plane::letter`): each glyph exact segments and arcs on the grid in units of the height,
+  with its advance. Tests: each glyph inside its box; strokes that do not meet keep at least a line width apart; a
+  golden of the table, equal on WASI.
+- [ ] **13.3 A line of text:** `letter::set` lays a string out as paths at a height, from an anchor (start, centre
+  or end), along a direction, with the grid's spacing; a character outside the table is refused and named. Tests:
+  widths in closed form; a quarter turn exact; 8.5 km out as at home.
+- [ ] **13.4 Drawn on the sheet:** a Ludwig dimension's number is drawn in the lettering in its pen, inside the box
+  its layout gives; the scene carries the strokes as lines and arcs. How the pad shows a lettered number is decided
+  here. Tests: the strokes lie in the dimension's box; the page's hover gate over a thousand dimensions.
 
 ### M14 The issued page
 
@@ -534,6 +553,9 @@ M13, plot with M14.
 
 One entry per finished milestone, newest first; the longer entries (sizes, commits, what grew) are in git history.
 
+- **M12, dimensions (2026-12-16).** One body of six kinds for Ludwig and the pad, each point kept on the curve its
+  snap named and followed by the writer in the same undo step; by pick and by call, equal to the bit. 12.4 split
+  into the body and the commands. Cut: nothing. Next: M13 planned to the step.
 - **M8, the arrangement (2026-12-15).** `math::area::loop_winding` and `plane::graph`: the four fixture cases against
   the closed forms and the oracle within `1e-6 mm²`, 48 shuffled and reversed inputs per case equal to the bit, a
   golden of each graph equal on WASI. Holes are found by winding, as the leftmost vertex is wrong for a bulging arc.

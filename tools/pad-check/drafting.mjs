@@ -71,6 +71,31 @@ const dP99 = Math.min(
 );
 check(paths().length === 1003, `drafting: ${paths().length} paths`);
 check(dP99 <= BUDGET.inputP99Ms, `drafting hover p99 ${dP99.toFixed(3)} ms`);
+// A dimension placed over the same sheet: each move snaps and lays the dimension out at the pointer, a linear one
+// between two line ends, then an angle at the end two lines share (docs/PLANE.md 12.5). Escape drops each.
+const placing = (picks, tabs) => {
+  dPad.command({ do: 'pick', tool: 'dimension' });
+  dPick(...picks[0]);
+  for (let i = 0; i < tabs; i++) dPad.command({ do: 'cycle' });
+  for (const p of picks.slice(1)) dPick(...p);
+  const p99 = Math.min(
+    ...[0, 1, 2].map((r) => {
+      dLat.length = 0;
+      for (let i = 0; i < 300; i++) hover(r * 300 + i);
+      return [...dLat].sort((a, b) => a - b)[Math.floor(0.99 * (dLat.length - 1))];
+    }),
+  );
+  const drawn = dDraft?.length > 0;
+  dPad.command({ do: 'cancel' });
+  return [p99, drawn];
+};
+const [linearP99, linearDrawn] = placing([[40, 40], [96, 40]], 0);
+const [angleP99, angleDrawn] = placing([[68, 49], [40, 40], [96, 40]], 2);
+check(linearDrawn && angleDrawn, 'a dimension being placed is drawn at the pointer');
+const dimP99 = Math.max(linearP99, angleP99);
+check(dimP99 <= BUDGET.inputP99Ms, `dimension placing hover p99 ${dimP99.toFixed(3)} ms`);
+check(paths().length === 1003 && !JSON.parse(dPad.book()).sheets[0].items.some((i) => i.body.kind === 'dimension'),
+  'Escape leaves no dimension');
 // Fill one aperture with 1,000 parallel lines in scrambled order. Far ends
 // keep the endpoint snap from hiding the intersection sweep's cost.
 const dense = await drafting(12, analysis);
@@ -457,4 +482,4 @@ ludwig.command({ do: 'program', program: 'ludwig' });
 check(keys(ludwig) === '' && ludwig.chrome().launch?.id === 'pad',
   `Ludwig 2D: no switch while 3D sleeps, the launch key opens the pad: ${keys(ludwig)}`);
 
-export { dBytes, aBytes, dP99, denseP95, fP99, hP99 };
+export { dBytes, aBytes, dP99, dimP99, denseP95, fP99, hP99 };

@@ -6,9 +6,9 @@ Modes, module map, flows and build order: [docs/MASTERPLAN.md](docs/MASTERPLAN.m
 opens the pad in front while Ludwig sleeps (decision "Ludwig is one program; the pad is its sketch supermode").
 Ludwig 2D's commands (Line through Chamfer, Boundary, Area, the section hatch, dimensions) run by hand and by typed
 call, equal to the bit on native and WASI, and over stdio MCP (`ludwig draft mcp BOOK`). The pad traces what
-Ludwig shows and keeps a stopped share's last frame; a saved file carries its pictures. N7: every dimension kind is
-measured, drawn and placed by pick and by call (12.1–12.4); next its qualification (12.5), then N8–N11. The agent
-build waits until after N11. Preview 0 runs the 3D comparison host.
+Ludwig shows and keeps a stopped share's last frame; a saved file carries its pictures. Every dimension kind is
+measured, drawn and placed by pick and by call, and qualified far out and in the page (N7). Next: N8, lettering,
+then N9–N11. The agent build waits until after N11. Preview 0 runs the 3D comparison host.
 
 ## Now and next
 
@@ -23,14 +23,13 @@ gates once at the end; review the diff, commit and push on green; a three-line r
 geometry step writes its exact invariants first: input order and reversal equal to the bit, Euler's count,
 closed-form areas.
 
-Done 2026-12-15/16: N1–N6c, V22, R8, V26, C1, C2, N5 and N5a (exits and receipts in git and BACKLOG). Dropped:
+Done 2026-12-15/16: N1–N7, V22, R8, V26, C1, C2, N5 and N5a (exits and receipts in git and BACKLOG). Dropped:
 P1, the size pass (V28). Deferred: C3, splitting `sketchbook` (V30, decision "The sketchbook stays one crate until
 the document and the pad have settled"). The modes are data (`ludwig_ops::modes`, COMMANDS "Modes"); the one Ludwig
 plan's sharpen pass is in `lab/research/plan-review-2026-12-16/sharpen-one-ludwig.md`.
 
 | # | Work | Exit | Plan |
 |---|---|---|---|
-| N7 | M12 dimensions in the current pen | Each kind measures exactly and follows its snaps after an edit | [PLANE M12](docs/PLANE.md#m12-dimension) |
 | N8 | M13 stroke lettering after ISO 3098 type B | Digits, signs and capitals as exact lines and arcs; the same bits on WASI | [PLANE M13](docs/PLANE.md#m13-lettering) |
 | N9 | M14 SVG page at true scale, in a module loaded on first export; starts with research, as saving as SVG is not settled (V32) | An A4 at 1:50 with the sheet's curves as native arcs | [PLANE M14](docs/PLANE.md#m14-the-issued-page) |
 | N10 | M14 PDF page and the independent reader; PDF import and export researched first (V31) | A separate reader measures a 1,000 mm model line at 20 mm, and the page's measure viewport reads 1:50 | [PLANE M14](docs/PLANE.md#m14-the-issued-page) |

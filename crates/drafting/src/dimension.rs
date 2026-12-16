@@ -22,12 +22,12 @@ use crate::tool::{picked, target};
 use ludwig_math::{angle, num};
 use ludwig_plane::curve::Curve;
 use ludwig_plane::snap::{On, Snap};
-use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::edit::Edit;
 use ludwig_sketchbook::json::{Error, Fields, Value};
 use ludwig_sketchbook::model::{Body, Dimension, DimensionKind, ItemId, MEASURES, Measure, Number, Place};
 use ludwig_sketchbook::paint;
 use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::{Point2, Vec2};
 
 /// What a call reads and the hand's picks build.
 struct Args {
@@ -81,7 +81,7 @@ fn dimension(args: &Args, curves: &Curves, cx: &Cx) -> Result<Dimension, String>
     let kind = match (args.measures, args.along) {
         (Some(_), Some(_)) => return Err("along is for a straight dimension only".into()),
         (Some(kind), None) => kind,
-        (None, along) => along.map_or(DimensionKind::Aligned, |deg| DimensionKind::Linear(angle::degree(deg).vec())),
+        (None, along) => along.map_or(DimensionKind::Aligned, |deg| DimensionKind::Linear(unsigned(deg))),
     };
     if kind.three() != c.is_some() {
         let why = if kind.three() { "an angle and an arc length need c" } else { "c is for an angle or an arc length" };
@@ -121,6 +121,12 @@ fn add(cx: &mut Cx, d: Dimension) -> (ItemId, Edit) {
 
 /// A linear dimension's direction by where its line lies: horizontal (0°) when `at` lies further above or below
 /// the points than beside them, vertical (90°) when further beside; between them, as the points lie widest.
+/// The direction `deg` degrees from +x, a zero in it unsigned: a quarter turn leaves a −0 that the file would keep.
+fn unsigned(deg: i32) -> Vec2 {
+    let v = angle::degree(deg).vec();
+    Vec2::new(v.x + 0.0, v.y + 0.0)
+}
+
 fn level(a: Point2, b: Point2, at: Point2) -> i32 {
     let off = |v: f64, p: f64, q: f64| (v - p.max(q)).max(p.min(q) - v).max(0.0);
     let (dx, dy) = (off(at.x, a.x, b.x), off(at.y, a.y, b.y));
