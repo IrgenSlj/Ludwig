@@ -12,6 +12,7 @@ use ludwig_sketchbook::model::{
     Anchor, Body, Book, Dimension, DimensionKind, Edge, ItemId, Line, Note, Number, Path, Pen, Place, Rect, SheetId,
     SheetKind,
 };
+use ludwig_sketchbook::page::pdf::{self, PT, pdf};
 use ludwig_sketchbook::page::svg::{num, pieces, svg};
 use ludwig_sketchbook::page::{Ink, Page, Unpaged};
 use ludwig_sketchbook::paint;
@@ -318,7 +319,7 @@ fn our_own_reader_takes_every_stroke_back_bit_for_bit() {
     assert!(paths >= 9 && arcs >= 6, "{paths} paths, {arcs} arcs read");
 }
 
-/// What the page draws, for the reader we did not write (`tools/svg-check.mjs`): the page's size and scale, the
+/// What the page draws, for the reader we did not write (`tools/page-check.mjs`): the page's size and scale, the
 /// 1,000 mm line's element, and each stroke's element with its curves, each curve's middle last.
 fn drawn(page: &Page) -> String {
     let pt = |p: Point2| format!("{},{}", num(p.x), num(p.y));
@@ -356,4 +357,140 @@ fn what_the_page_draws_is_kept_beside_it_for_another_reader() {
     let (line, s) = (&page.marks[0].ink, strokes(&page)[0].0);
     assert!(matches!(line, Ink::Stroke { .. }) && s.curves()[0].length() * page.scale.unwrap() == 1_000.0);
     golden("page-a4.json", include_str!("golden/page-a4.json"), &drawn(&page));
+}
+
+/// The bytes of each object, found where the cross-reference table says they start.
+fn objects(file: &str) -> Vec<&str> {
+    let start: usize = file.rsplit("startxref\n").next().unwrap().lines().next().unwrap().parse().unwrap();
+    let table = &file[start..];
+    assert!(table.starts_with("xref\n0 "), "startxref points at the table");
+    let entries: Vec<&str> = table.lines().skip(3).take_while(|l| !l.starts_with("trailer")).collect();
+    let mut out = Vec::new();
+    for (n, entry) in entries.iter().enumerate() {
+        assert!(entry.len() == 19 && entry.ends_with(" 00000 n "), "20 bytes with the line end: {entry:?}");
+        let at: usize = entry[..10].parse().unwrap();
+        let object = &file[at..];
+        assert!(object.starts_with(&format!("{} 0 obj\n", n + 1)), "object {} at {at}", n + 1);
+        out.push(&object[..object.find("\nendobj\n").unwrap()]);
+    }
+    out
+}
+
+/// A dictionary entry's number: the first token after `key`.
+fn entry(text: &str, key: &str) -> f64 {
+    let at = text.find(&format!("{key} ")).unwrap_or_else(|| panic!("{key} in {text}")) + key.len() + 1;
+    text[at..].split([' ', ']', '>']).next().unwrap().parse().unwrap()
+}
+
+#[test]
+fn the_pdf_is_one_a4_page_in_points_and_the_same_bytes_everywhere() {
+    let bytes = pdf(&a4());
+    let file = std::str::from_utf8(&bytes).expect("every byte is ASCII");
+    assert!(file.starts_with("%PDF-1.7\n") && file.ends_with("%%EOF\n"));
+    let objects = objects(file);
+    assert_eq!(objects.len(), 4);
+    let page = objects[2];
+    let a4 = format!("[0 0 {} {}]", num(210.0 * PT), num(297.0 * PT));
+    assert!(page.contains(&format!("/MediaBox {a4}")), "{page}");
+    let stream = objects[3];
+    let length = entry(stream, "/Length") as usize;
+    let body = &stream[stream.find("stream\n").unwrap() + 7..];
+    assert_eq!(&body[length..], "\nendstream", "the length counts the content and no more");
+    golden("page-a4.pdf", include_str!("golden/page-a4.pdf"), file);
+}
+
+#[test]
+fn a_reader_s_measuring_tool_reads_the_1000_mm_line_as_1000_mm() {
+    let bytes = pdf(&a4());
+    let page = objects(std::str::from_utf8(&bytes).unwrap())[2];
+    let vp = &page[page.find("/VP [").unwrap()..];
+    let bbox = vp[vp.find("/BBox [").unwrap() + 7..].split(']').next().unwrap();
+    let bbox: Vec<f64> = bbox.split(' ').map(|n| n.parse().unwrap()).collect();
+    assert_eq!(bbox, [0.0, 0.0, 210.0 * PT, 297.0 * PT], "the viewport covers the page");
+    assert!(vp.contains("/Subtype /RL /R (1 mm = 50 mm)"));
+    let x = entry(&vp[vp.find("/X [").unwrap()..], "/C");
+    assert!((x * 20.0 * PT - 1000.0).abs() < 1e-9, "20 paper mm in points read {} mm", x * 20.0 * PT);
+    assert_eq!(
+        (entry(&vp[vp.find("/D [").unwrap()..], "/C"), entry(&vp[vp.find("/A [").unwrap()..], "/C")),
+        (1.0, 1.0)
+    );
+}
+
+/// A cubic's point at `u`.
+fn bezier(p: [Point2; 4], u: f64) -> Point2 {
+    let v = 1.0 - u;
+    let w = [v * v * v, 3.0 * u * v * v, 3.0 * u * u * v, u * u * u];
+    Point2::ORIGIN + (0..4).fold(Vec2::new(0.0, 0.0), |s, k| s + (p[k] - Point2::ORIGIN) * w[k])
+}
+
+#[test]
+fn our_own_reader_replays_each_mark_onto_its_curves() {
+    let page = a4();
+    let bytes = pdf(&page);
+    let stream = objects(std::str::from_utf8(&bytes).unwrap())[3];
+    let content = stream[stream.find("stream\n").unwrap() + 7..].split("\nendstream").next().unwrap();
+    let (first, marks) = content.split_once('\n').unwrap();
+    assert_eq!(first, format!("{} 0 0 {} 0 {} cm 1 J 1 j", num(PT), num(-PT), num(297.0 * PT)), "mm, y down");
+    let marks: Vec<&str> = marks.lines().collect();
+    assert_eq!(marks.len(), page.marks.len());
+    let (mut cubics, mut worst) = (0, 0.0_f64);
+    for (m, line) in page.marks.iter().zip(&marks) {
+        assert!(line.starts_with("q ") && line.ends_with(" Q"), "{line}");
+        let Ink::Stroke { path, width, .. } = &m.ink else { continue };
+        assert_eq!(entry(line, "RG"), *width, "the pen's width in mm: {line}");
+        // The path's operators in turn, each with its numbers.
+        let mut ops: Vec<(&str, Vec<f64>)> = Vec::new();
+        let mut args = Vec::new();
+        for token in line[line.find(" d ").unwrap() + 3..].split(' ') {
+            match token.parse::<f64>() {
+                Ok(n) => args.push(n),
+                Err(_) => ops.push((token, std::mem::take(&mut args))),
+            }
+        }
+        let xy = |n: &[f64], k: usize| Point2::new(n[2 * k], n[2 * k + 1]);
+        let mut ops = ops.into_iter();
+        let mut on = |c: Point2, r: f64, at: Point2, from: Point2, (op, n): (&str, Vec<f64>)| {
+            assert_eq!((op, xy(&n, 2)), ("c", at), "{line}");
+            let curve = [from, xy(&n, 0), xy(&n, 1), at];
+            for k in 0..=16 {
+                worst = worst.max(((bezier(curve, k as f64 / 16.0) - c).length() - r).abs() / r);
+            }
+            cubics += 1;
+        };
+        let (op, n) = ops.next().unwrap();
+        if let Some(c) = path.circle() {
+            let (at, r) = (c.center(), c.radius());
+            assert_eq!((op, xy(&n, 0)), ("m", at + Vec2::new(r, 0.0)));
+            let mut from = at + Vec2::new(r, 0.0);
+            for k in 1..=16 {
+                let t = k as f64 * std::f64::consts::FRAC_PI_8;
+                let next = ops.next().unwrap();
+                let to = xy(&next.1, 2);
+                assert!((to - (at + Vec2::new(t.cos(), t.sin()) * r)).length() < 1e-12 * r, "{line}");
+                on(at, r, to, from, next);
+                from = to;
+            }
+        } else {
+            assert_eq!((op, xy(&n, 0)), ("m", path.start()), "{line}");
+            for curve in path.curves() {
+                match curve {
+                    Curve::Seg(s) => assert_eq!(ops.next().map(|(o, n)| (o, xy(&n, 0))), Some(("l", s.b()))),
+                    Curve::Arc(a) => {
+                        let n = pdf::pieces(a);
+                        assert!(a.sweep().abs() / n as f64 <= std::f64::consts::FRAC_PI_8 + 1e-12);
+                        for k in 1..=n {
+                            let (from, to) = (a.at((k - 1) as f64 / n as f64), a.at(k as f64 / n as f64));
+                            on(a.center(), a.radius(), to, from, ops.next().unwrap());
+                        }
+                    }
+                    Curve::Circle(_) => unreachable!(),
+                }
+            }
+        }
+        let rest: Vec<&str> = ops.map(|(o, _)| o).collect();
+        let closed = path.closed() || path.circle().is_some();
+        assert_eq!(rest, if closed { vec!["h", "S", "Q"] } else { vec!["S", "Q"] }, "{line}");
+    }
+    assert!(cubics >= 60, "{cubics} cubics read");
+    assert!(worst < 6.7e-8, "the cubics keep within {worst} of the radius");
 }

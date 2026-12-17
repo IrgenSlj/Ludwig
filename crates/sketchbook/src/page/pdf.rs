@@ -1,0 +1,198 @@
+//! A page saved as PDF (M14, 14.5). One page whose media box is the paper in points; its content draws in paper mm
+//! under one transform that also turns y down, so its numbers are the SVG's. PDF has no arc: an arc is cubics of at
+//! most a sixteenth of a turn, a circle sixteen, each within 6.7e-8 of its radius (40 nm on a 600 mm circle). The
+//! lettering is strokes, so no font is needed. A measure viewport over the page carries the sheet's scale, so a reader's measuring tool reads model
+//! mm. Numbers are the shortest decimals that read back (`svg::num`), so the bytes are the same on every platform.
+
+use super::svg::{num, opacity};
+use super::{Ink, Mark, Page};
+use crate::paint::Rgba;
+use crate::{Point2, Vec2};
+use ludwig_math::num::{cos, sin};
+use ludwig_plane::curve::{Arc, Curve};
+use ludwig_plane::path::Path;
+use std::f64::consts::FRAC_PI_8;
+use std::fmt::Write;
+
+/// Points in a mm: a point is 1/72 inch.
+pub const PT: f64 = 72.0 / 25.4;
+
+/// The page as a PDF file.
+pub fn pdf(page: &Page) -> Vec<u8> {
+    let (w, h) = (page.size.x * PT, page.size.y * PT);
+    let mut alphas = Vec::new();
+    let body = content(page, &mut alphas);
+    let mut resources = String::new();
+    if !alphas.is_empty() {
+        resources.push_str("/ExtGState <<");
+        for a in &alphas {
+            let _ = write!(resources, " /a{a} << /CA {o} /ca {o} >>", o = num(opacity(*a)));
+        }
+        resources.push_str(" >> ");
+    }
+    let measure = page.scale.map(|s| viewport(w, h, s)).unwrap_or_default();
+    let objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_owned(),
+        format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Resources << {resources}>> /Contents 4 0 R{measure} >>",
+            num(w),
+            num(h)
+        ),
+        format!("<< /Length {} >>\nstream\n{body}\nendstream", body.len()),
+    ];
+    // Every byte is ASCII, so the header needs no binary comment and the file reads as text.
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut at = Vec::new();
+    for (i, o) in objects.iter().enumerate() {
+        at.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref = out.len();
+    let mut tail = format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
+    for a in at {
+        let _ = writeln!(tail, "{a:010} 00000 n ");
+    }
+    let _ = write!(tail, "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objects.len() + 1);
+    out.extend_from_slice(tail.as_bytes());
+    out
+}
+
+/// A viewport over the whole page whose measure is the sheet's scale: a point of paper is `25.4 / 72 × N` model mm.
+fn viewport(w: f64, h: f64, scale: f64) -> String {
+    let format = |unit: &str, c: f64| format!("[<< /Type /NumberFormat /U ({unit}) /C {} >>]", num(c));
+    format!(
+        " /VP [<< /Type /Viewport /BBox [0 0 {} {}] /Measure << /Type /Measure /Subtype /RL /R (1 mm = {} mm) /X {} /D {} /A {} >> >>]",
+        num(w),
+        num(h),
+        num(scale),
+        format("mm", scale / PT),
+        format("mm", 1.0),
+        format("sq mm", 1.0),
+    )
+}
+
+/// The content stream: paper mm from the top left, y down, round caps and joins; each mark in its own state.
+fn content(page: &Page, alphas: &mut Vec<u32>) -> String {
+    let mut out = format!("{} 0 0 {} 0 {} cm 1 J 1 j\n", num(PT), num(-PT), num(page.size.y * PT));
+    for m in &page.marks {
+        mark(&mut out, m, alphas);
+    }
+    out
+}
+
+fn mark(out: &mut String, m: &Mark, alphas: &mut Vec<u32>) {
+    out.push_str("q ");
+    let alpha = m.colour.0 & 0xff;
+    if alpha != 0xff {
+        if !alphas.contains(&alpha) {
+            alphas.push(alpha);
+        }
+        let _ = write!(out, "/a{alpha} gs ");
+    }
+    match &m.ink {
+        Ink::Stroke { path, width, dash } => {
+            pen(out, m.colour, *width, dash);
+            shape(out, path);
+            out.push('S');
+        }
+        Ink::Segments { segs, width } => {
+            pen(out, m.colour, *width, &[]);
+            for [a, b] in segs {
+                let _ = write!(out, "{} m {} l ", pt(*a), pt(*b));
+            }
+            out.push('S');
+        }
+        Ink::Fill { rings, even_odd } => {
+            let _ = write!(out, "{} rg ", rgb(m.colour));
+            for ring in rings.iter().filter(|r| r.len() > 1) {
+                let _ = write!(out, "{} m ", pt(ring[0]));
+                ring[1..].iter().for_each(|p| {
+                    let _ = write!(out, "{} l ", pt(*p));
+                });
+                out.push_str("h ");
+            }
+            out.push_str(if *even_odd { "f*" } else { "f" });
+        }
+        Ink::Dots { at, r } => {
+            let _ = write!(out, "{} rg ", rgb(m.colour));
+            at.iter().for_each(|c| circle(out, *c, *r));
+            out.push('f');
+        }
+    }
+    out.push_str(" Q\n");
+}
+
+fn pen(out: &mut String, colour: Rgba, width: f64, dash: &[f64]) {
+    let dash: Vec<String> = dash.iter().map(|d| num(*d)).collect();
+    let _ = write!(out, "{} RG {} w [{}] 0 d ", rgb(colour), num(width), dash.join(" "));
+}
+
+fn rgb(c: Rgba) -> String {
+    let part = |shift: u32| num(f64::from((c.0 >> shift) & 0xff) / 255.0);
+    format!("{} {} {}", part(24), part(16), part(8))
+}
+
+fn pt(p: Point2) -> String {
+    format!("{} {}", num(p.x), num(p.y))
+}
+
+/// A path's operators: segments as lines, arcs as cubics, a full circle as sixteen; closed by `h`.
+fn shape(out: &mut String, path: &Path) {
+    if let Some(c) = path.circle() {
+        circle(out, c.center(), c.radius());
+        return;
+    }
+    let _ = write!(out, "{} m ", pt(path.start()));
+    for c in path.curves() {
+        match c {
+            Curve::Arc(a) => cubics(out, a),
+            Curve::Seg(s) => {
+                let _ = write!(out, "{} l ", pt(s.b()));
+            }
+            Curve::Circle(_) => {}
+        }
+    }
+    if path.closed() {
+        out.push_str("h ");
+    }
+}
+
+/// How many cubics an arc is drawn with: each at most a sixteenth of a turn.
+pub fn pieces(a: &Arc) -> usize {
+    (a.sweep().abs() / FRAC_PI_8 - 1e-9).ceil().max(1.0) as usize
+}
+
+/// The handle length of a cubic for a turn of `angle` on a unit circle: 4/3 tan(angle / 4).
+fn handle(angle: f64) -> f64 {
+    4.0 / 3.0 * sin(angle / 4.0) / cos(angle / 4.0)
+}
+
+fn cubics(out: &mut String, a: &Arc) {
+    let n = pieces(a);
+    let k = handle(a.sweep().abs() / n as f64) * a.radius();
+    for i in 0..n {
+        let (t0, t1) = (i as f64 / n as f64, (i + 1) as f64 / n as f64);
+        let (p0, p3) = (a.at(t0), a.at(t1));
+        let (c1, c2) = (p0 + a.tangent(t0).vec() * k, p3 - a.tangent(t1).vec() * k);
+        let _ = write!(out, "{} {} {} c ", pt(c1), pt(c2), pt(p3));
+    }
+}
+
+/// A full circle from its rightmost point, angle growing, in sixteen cubics, closed.
+fn circle(out: &mut String, c: Point2, r: f64) {
+    let on = |i: usize| match i % 16 {
+        0 => (Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0)),
+        i => {
+            let t = i as f64 * FRAC_PI_8;
+            (Vec2::new(cos(t), sin(t)), Vec2::new(-sin(t), cos(t)))
+        }
+    };
+    let k = handle(FRAC_PI_8) * r;
+    let _ = write!(out, "{} m ", pt(c + Vec2::new(r, 0.0)));
+    for i in 0..16 {
+        let ((u0, d0), (u1, d1)) = (on(i), on(i + 1));
+        let _ = write!(out, "{} {} {} c ", pt(c + u0 * r + d0 * k), pt(c + u1 * r - d1 * k), pt(c + u1 * r));
+    }
+    out.push_str("h ");
+}

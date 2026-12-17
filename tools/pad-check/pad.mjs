@@ -252,21 +252,23 @@ coverPad.command({ do: 'new_sheet', kind: 'trace', name: 'Clear cover fixture' }
 readSheets();
 check(visibleSheets[1].trace && !visibleSheets[1].covers, 'trace never hides lower ink');
 
-// The issued page (docs/PLANE.md 14.4): the module's SVG of a paper sheet is the CLI's, byte for byte; a sheet with no
-// paper size has none, and says why.
+// The issued page (docs/PLANE.md 14.4, 14.5): the module's SVG and PDF of a paper sheet are the CLI's, byte for byte;
+// a sheet with no paper size has neither, and says why.
 const golden = (name) => readFileSync(new URL(`../../crates/sketchbook/tests/golden/${name}`, import.meta.url), 'utf8');
-export const svgCheck = (made) => {
+export const pageCheck = (made) => {
   made.command({ do: 'load', book: golden('page-a4-book.json') });
-  check(made.svg() === golden('page-a4.svg'), 'the module writes the A4 as the CLI does');
+  for (const kind of ['svg', 'pdf']) {
+    check(new TextDecoder().decode(made.page(kind)) === golden(`page-a4.${kind}`), `the module writes the A4's ${kind} as the CLI does`);
+  }
   made.command({ do: 'new_sheet', kind: 'trace', name: 'No page' });
   let why = '';
   try {
-    made.svg();
+    made.page('pdf');
   } catch (e) {
     why = e.message;
   }
   check(/no paper size/.test(why), `an endless sheet is no page: ${why}`);
 };
-svgCheck(new Pad(await instantiate(bytes), 9, 0));
+pageCheck(new Pad(await instantiate(bytes), 9, 0));
 
 export { lat, p, STROKES, book, loadMs };

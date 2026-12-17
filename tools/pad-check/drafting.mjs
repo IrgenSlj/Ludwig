@@ -5,7 +5,7 @@ import { performance } from 'node:perf_hooks';
 import { instantiate, Analysis, Pad, FX } from '../../apps/pad/wasm.js';
 import { decode, KIND } from '../../apps/pad/scene.js';
 import { BUDGET, check } from './common.mjs';
-import { pad, bytes, book as strokes, svgCheck } from './pad.mjs';
+import { pad, bytes, book as strokes, pageCheck } from './pad.mjs';
 
 // The second module: the pad with Ludwig's 2D drafting tools on top (docs/PLANE.md, 2.4d). Line and polyline driven
 // as the client does; their picks snap, so a pick near an end lands on it to the bit.
@@ -481,6 +481,6 @@ const ludwig = await drafting(6, analysis);
 ludwig.command({ do: 'program', program: 'ludwig' });
 check(keys(ludwig) === '' && ludwig.chrome().launch?.id === 'pad',
   `Ludwig 2D: no switch while 3D sleeps, the launch key opens the pad: ${keys(ludwig)}`);
-svgCheck(await drafting(4, analysis));
+pageCheck(await drafting(4, analysis));
 
 export { dBytes, aBytes, dP99, dimP99, denseP95, fP99, hP99 };

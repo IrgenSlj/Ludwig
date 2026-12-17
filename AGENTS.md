@@ -55,7 +55,7 @@ leads; their word beats these rules and any tool default.
 - `PLAN.md` "Now and next" is the one order of work; `docs/PLANE.md`'s **Now** line names the next 2D step.
 - A commit changes up to about 400 lines, tests and goldens aside; split a bigger step.
 - A step is green when CI's five gates pass (the first five commands below) and, locally, the pad check after a pad
-  change, the SVG check after a page change, the web check after a preview change and the OCCT tests after an engine or kernel change.
+  change, the page check after a page change, the web check after a preview change and the OCCT tests after an engine or kernel change.
 
 ```bash
 cargo fmt --all --check                                  # CI: Linux, default features (no OCCT)
@@ -66,7 +66,7 @@ cargo test --target wasm32-wasip1 -p ludwig-math -p ludwig-plane -p ludwig-sketc
 tools/pad.sh && node tools/pad-check.mjs                 # builds the pad's three modules, drives them
 node tools/wasm-size.mjs pad                             # where a module's bytes go (pad, drafting, analysis)
 tools/web.sh && node tools/web-check.mjs                 # builds the test site's engine (Truck), checks it
-node tools/svg-check.mjs                                 # the issued page's SVG read back by the system's browser
+node tools/page-check.mjs                                # the issued page's SVG and PDF read back by other readers
 cargo test -p ludwig-cli --features occt                 # OCCT 7.9.3: brew install opencascade, or OCCT_PREFIX
 cargo test -p ludwig-engine <name>                       # one test; --test <file> for one test file
 ```

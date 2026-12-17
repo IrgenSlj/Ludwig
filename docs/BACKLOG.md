@@ -16,6 +16,10 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
   pad's dimension numbers take the lettering too (one look, one code path; notes keep the hand), or keep the hand
   font? Default if unanswered by 13.4: the lettering in both, notes in the hand. Taken at 13.4 (2026-12-17); say
   if the pad should keep the hand.
+- **Q22 (PLANE 14.5).** The PDF page is checked by a PDF reader we did not write: it turns the PDF into SVG, and the
+  browser measures that like the SVG page. A free reader is on this machine, but the CI runner lacks it. May the
+  site job install it (one `apt-get` line, test only, never shipped)? Until you say, the PDF check runs locally only,
+  like the OCCT tests.
 
 ## Stages
 
@@ -422,7 +426,7 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V28 | Download size in kilobytes is not a goal unless it affects performance; the app's size matters only when unusually large | Done 2026-12-16: P1 dropped; the ceilings are guards (pad 256 KiB gzip and 768 KiB raw, drafting 384 KiB, analysis 64 KiB); the input and load gates bind |
 | V29 | The material key (N5a): list B, a grid by group; the icons as drawn, comments later. How many steps until 2D is done and 3D starts | Done 2026-12-16 (N5a); the count answered in chat from PLAN "Now and next" |
 | V30 | Don't split the pad (C3: `sketchbook` into the document and the pad) until both are ready and it is clear the two have little left to evolve together | Done 2026-12-16: C3 out of the queue; decision "The sketchbook stays one crate until the document and the pad have settled" |
-| V31 | Research an open-source PDF tool the owner named (the name is in `lab/research/`), for PDF import and export | Done 2026-12-16 (lab `pdf-io`): our own writer for export, plus a measure viewport at the sheet scale (PLANE M14, N10); import stays on the reader approved for W2 (O1) |
+| V31 | Research an open-source PDF tool the owner named (the name is in `lab/research/`), for PDF import and export | Done 2026-12-16 (lab `pdf-io`): our own writer for export, plus a measure viewport at the sheet scale; built 2026-12-17 (PLANE 14.5): Export PDF and `ludwig draft pdf`. Import stays on the reader approved for W2 (O1) |
 | V32 | Saving as SVG is not settled: research it further when the step comes | Done 2026-12-17 (`lab/research/svg-page`): SVG first, sized in mm with arcs as arcs; Export SVG in the file panel and `ludwig draft svg` (PLANE 14.1–14.4). Owner: try one file in the laser or CAD programs you use |
 | V33 | The plan is good; go on with it (the modes board, draft 1) | Building 2026-12-16 (N6): first read as A, word keys; corrected by V34 to B |
 | V34 | The mode keys: the board's B, one switch whose inked thumb slides to the chosen mode | Built 2026-12-16 (N6); to review on the site |
@@ -441,4 +445,5 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V47 | The mode switch (Design / 2D) hides with the other keys, and comes back when the cursor nears it or the main key is pressed | Built 2026-12-16; to review on the site |
 | V48 | Clean the whole repo of old code, docs and text that are dead or clutter; README and every relevant doc updated, merged or rearranged so no clutter loads in every session | Done 2026-12-16: memory, AGENTS, README, DEVELOPMENT, PLAN, PLANE, BACKLOG compacted; the 2026-12-15 review moved to `lab/research/`; no dead code found |
 | V49 | Sharpen the plan, then go on building | Done 2026-12-16: M13 steps 13.1–13.4 sharpened in PLANE |
+| V50 | Wrap up the session; leave the repo clean and ready for the next | Done 2026-12-17: 14.5 committed, the tree clean, the next step N11 in PLAN Status |
 

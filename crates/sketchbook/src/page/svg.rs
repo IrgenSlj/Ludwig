@@ -151,9 +151,14 @@ fn paint(what: &str, c: Rgba) -> String {
     let (rgb, alpha) = (c.0 >> 8, c.0 & 0xff);
     let mut s = format!("{what}=\"#{rgb:06x}\"");
     if alpha != 0xff {
-        let _ = write!(s, " {what}-opacity=\"{}\"", num((f64::from(alpha) / 255.0 * 1000.0).round() / 1000.0));
+        let _ = write!(s, " {what}-opacity=\"{}\"", num(opacity(alpha)));
     }
     s
+}
+
+/// An alpha of 0 to 255 as an opacity, to a thousandth: finer than its steps, so it reads back to the same alpha.
+pub(super) fn opacity(alpha: u32) -> f64 {
+    (f64::from(alpha) / 255.0 * 1000.0).round() / 1000.0
 }
 
 #[cfg(test)]

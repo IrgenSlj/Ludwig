@@ -16,6 +16,7 @@ use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Circle;
 use ludwig_plane::path::{Path, Span};
 
+pub mod pdf;
 pub mod svg;
 
 /// A sheet as paper.

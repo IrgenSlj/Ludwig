@@ -435,12 +435,13 @@ impl Bridge {
         self.put(json.as_bytes())
     }
 
-    /// Writes the active sheet's issued page as SVG (`page::svg`) and returns its length, or [`REFUSED`] plus the
-    /// length of the reason it has none: a view, or a sheet with no paper size.
-    pub fn svg(&mut self) -> u32 {
+    /// Writes the active sheet's issued page as SVG (`page::svg`), or as PDF (`page::pdf`) when `pdf`, and returns
+    /// its length, or [`REFUSED`] plus the length of the reason it has none: a view, or a sheet with no paper size.
+    pub fn page(&mut self, pdf: bool) -> u32 {
         let pad = &self.pad;
         let sheet = pad.book().sheet(pad.active_sheet()).filter(|s| !s.head.meta.deleted);
         match sheet.ok_or_else(|| "no sheet is open".to_owned()).and_then(|s| Page::of(s).map_err(|e| e.to_string())) {
+            Ok(page) if pdf => self.put(&page::pdf::pdf(&page)),
             Ok(page) => self.put(page::svg::svg(&page).as_bytes()),
             Err(why) => REFUSED | self.put(why.as_bytes()),
         }

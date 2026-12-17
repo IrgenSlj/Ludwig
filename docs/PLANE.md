@@ -3,9 +3,12 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** 14.5, the page as PDF. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** the 2D acceptance (PLAN N11). The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
-proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
+proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)). For N11:
+one MCP run in `crates/cli/tests/draft_mcp.rs` (snapped refs, a boundary with a hole, a dimension, commit, reopen,
+`ludwig draft pdf` at 1:50) and one hand run in `tools/pad-check/drafting.mjs`. First settle how a call gives a sheet
+its paper and scale: `Edit::ScaleSheet` exists, but `edit_paper` is still Planned for Ludwig in `crates/ops`.
 
 ## What we build
 
@@ -537,7 +540,7 @@ height, anchor, angle) carries it. Steps:
 ### M14 The issued page
 
 A sheet issued at true scale: SVG first, then PDF (points at 72/25.4 per millimetre, arcs as cubics of at most
-45°, radial error 4.2e-6 of the radius). Each view on the PDF page carries a measurement viewport at its scale
+22.5°, radial error 6.6e-8 of the radius). Each view on the PDF page carries a measurement viewport at its scale
 (ISO 32000-2 §12.9: `/VP`, a rectilinear `/Measure`), so a reader's measure tool shows model millimetres. The
 writers are our own: vector paths only, no fonts, the same bytes on wasm, in a module the client loads on first
 export. Research: `lab/research/svg-page/` (SVG, V32) and `lab/research/pdf-io/` (PDF, V31). Steps:
@@ -554,7 +557,7 @@ export. Research: `lab/research/svg-page/` (SVG, V32) and `lab/research/pdf-io/`
   `<circle>`, numbers as Rust's shortest round-trip decimals with -0 as 0. Tests: a golden of the A4 page, equal on
   WASI; our own reader takes every number back bit for bit; a counter-clockwise arc's sweep flag is 0. Done
   2026-12-17: dots as one group of circles, an opacity to a thousandth, a closed path ended by `Z`.
-- [x] **14.3 Read by another:** `ludwig draft svg BOOK SHEET` writes the file, and `tools/svg-check.mjs` opens it in
+- [x] **14.3 Read by another:** `ludwig draft svg BOOK SHEET` writes the file, and `tools/page-check.mjs` opens it in
   the system's browser over its remote debugging protocol (no package): the page reads 210 × 297 mm, the line 20 mm
   to 1e-4 mm, and every stroke, the lettering's included, runs through each of its curves' middles and nowhere more
   than 1e-4 mm off them. It runs in the site job. Done 2026-12-17: the browser moved a 0.6 mm semicircle's centre
@@ -566,8 +569,14 @@ export. Research: `lab/research/svg-page/` (SVG, V32) and `lab/research/pdf-io/`
   lives in the modules, not one of its own: numbers take the JSON writer's shortest digits, laid out with no
   exponent, so no float printer is linked (3.8 KB gzip each); both programs, in the browser, saved the golden's
   bytes.
-- [ ] **14.5 PDF** (N10): the same page as PDF, with the `/VP` `/Measure` viewport; turned back into SVG by
-  an independent PDF reader and measured by 14.3's check.
+- [x] **14.5 PDF** (N10): the same page as PDF, with the `/VP` `/Measure` viewport; turned back into SVG by
+  an independent PDF reader and measured by 14.3's check. Done 2026-12-17: `page::pdf` writes one page in points
+  whose content draws in paper mm under one transform, so its numbers are the SVG's; an arc is cubics of at most a
+  sixteenth of a turn (within 6.7e-8 of the radius); the viewport's measure is 1 mm = 50 mm, so 20 paper mm read
+  1,000 mm. Our reader finds each object where the table says and replays each stroke onto its curves; Export PDF
+  and `ludwig draft pdf` give the golden's bytes. `tools/page-check.mjs` reads both files: the PDF reader keeps
+  points on a 1/256 pt grid, so the PDF's slack is 2 µm; it reads the line at 20.0009 mm, and a page 0.1% too large
+  or one bent control point fails. The reader is on this machine, not yet in CI (BACKLOG Q22).
 
 ### M9 Offset and M10 Array (after the 2D acceptance)
 

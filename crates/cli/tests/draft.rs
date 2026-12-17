@@ -186,7 +186,7 @@ fn the_loopback_server_shares_cli_results_and_requires_session_access() {
 }
 
 #[test]
-fn the_cli_writes_a_paper_sheet_as_its_svg_byte_for_byte() {
+fn the_cli_writes_a_paper_sheet_as_its_svg_and_its_pdf_byte_for_byte() {
     let golden = |name: &str| {
         std::fs::read_to_string(format!("{}/../sketchbook/tests/golden/{name}", env!("CARGO_MANIFEST_DIR")))
     };
@@ -194,6 +194,9 @@ fn the_cli_writes_a_paper_sheet_as_its_svg_byte_for_byte() {
     let out = run(&["svg", "-", "s"], &book);
     assert!(out.status.success() && out.stderr.is_empty(), "{}", String::from_utf8_lossy(&out.stderr));
     assert!(out.stdout == want.as_bytes(), "the CLI's SVG is not the page's");
+    let pdf = run(&["pdf", "-", "s"], &book);
+    assert!(pdf.status.success() && pdf.stderr.is_empty(), "{}", String::from_utf8_lossy(&pdf.stderr));
+    assert!(pdf.stdout == golden("page-a4.pdf").unwrap().as_bytes(), "the CLI's PDF is not the page's");
 
     let missing = run(&["svg", "-", "gone"], &book);
     assert_eq!(missing.status.code(), Some(2));
@@ -206,4 +209,6 @@ fn the_cli_writes_a_paper_sheet_as_its_svg_byte_for_byte() {
     assert_eq!(say(&paper), "left out (no ink on paper yet): j k\n", "a note and a picture named");
     assert!(view.status.code() == Some(2) && view.stdout.is_empty() && say(&view).contains("not paper"));
     assert!(no_size.status.code() == Some(2) && say(&no_size).contains("no paper size"));
+    let pdf = run(&["pdf", "-", &sheets[1].head.meta.id], BOOK);
+    assert!(pdf.status.code() == Some(2) && pdf.stdout.is_empty() && say(&pdf).contains("not paper"));
 }

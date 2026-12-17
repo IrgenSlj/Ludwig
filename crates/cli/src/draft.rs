@@ -12,13 +12,15 @@ use serde::Deserialize;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft svg BOOK SHEET_ID\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft mcp BOOK [--approve checked|ask|never]\n  Use - for BOOK to read stdin, except with mcp.";
+pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft svg BOOK SHEET_ID\n  ludwig draft pdf BOOK SHEET_ID\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft mcp BOOK [--approve checked|ask|never]\n  Use - for BOOK to read stdin, except with mcp.";
 
 pub fn run(args: Vec<String>) -> Result<ExitCode, (u8, String)> {
     match args.first().map(String::as_str) {
         Some("serve") => return serve(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
         Some("mcp") => return mcp::run(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
-        Some("svg") => return svg(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
+        Some(kind @ ("svg" | "pdf")) => {
+            return issued(&args[1..], kind == "pdf").map(|()| ExitCode::SUCCESS).map_err(|why| (2, why));
+        }
         _ => {}
     }
     let output = report(&args).map_err(|why| (2, why))?;
@@ -127,14 +129,16 @@ fn route(book: &Book, req: &Request) -> Reply {
     Reply { status: 200, headers: vec![("Content-Type", "application/json".into())], body: body.into_bytes() }
 }
 
-/// A paper sheet's issued page as SVG on stdout, byte for byte; what the page leaves out is named on stderr.
-fn svg(args: &[String]) -> Result<(), String> {
+/// A paper sheet's issued page as SVG, or PDF when `pdf`, on stdout byte for byte; what the page leaves out is named
+/// on stderr.
+fn issued(args: &[String], pdf: bool) -> Result<(), String> {
     let [path, sheet] = args else { return Err(USAGE.to_owned()) };
     let book = open(path)?;
     let sheet = book.sheet(&SheetId(sheet.clone())).filter(|s| !s.head.meta.deleted);
     let sheet = sheet.ok_or_else(|| format!("no live sheet {:?}", args[1]))?;
     let page = Page::of(sheet).map_err(|why| why.to_string())?;
-    io::stdout().lock().write_all(page::svg::svg(&page).as_bytes()).map_err(|e| format!("writing the page: {e}"))?;
+    let bytes = if pdf { page::pdf::pdf(&page) } else { page::svg::svg(&page).into_bytes() };
+    io::stdout().lock().write_all(&bytes).map_err(|e| format!("writing the page: {e}"))?;
     let left: Vec<_> = page.left_out.iter().map(|id| id.0.as_str()).collect();
     if !left.is_empty() {
         eprintln!("left out (no ink on paper yet): {}", left.join(" "));
