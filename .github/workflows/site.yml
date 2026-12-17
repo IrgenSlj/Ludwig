@@ -26,6 +26,8 @@ jobs:
       - run: node tools/pad-check.mjs
       - run: node tools/web-check.mjs
       - run: node tools/site.mjs
+      # The issued page's SVG read back by the system's browser (docs/PLANE.md 14.3).
+      - run: node tools/svg-check.mjs
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

@@ -184,3 +184,26 @@ fn the_loopback_server_shares_cli_results_and_requires_session_access() {
     assert_eq!(request("POST", inspect, address, token, r#"{"kind":"items","sheet":"missing"}"#).0, 404);
     assert_eq!(request("POST", "/api/draft/commit", address, token, "{}").0, 404);
 }
+
+#[test]
+fn the_cli_writes_a_paper_sheet_as_its_svg_byte_for_byte() {
+    let golden = |name: &str| {
+        std::fs::read_to_string(format!("{}/../sketchbook/tests/golden/{name}", env!("CARGO_MANIFEST_DIR")))
+    };
+    let (book, want) = (golden("page-a4-book.json").unwrap(), golden("page-a4.svg").unwrap());
+    let out = run(&["svg", "-", "s"], &book);
+    assert!(out.status.success() && out.stderr.is_empty(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(out.stdout == want.as_bytes(), "the CLI's SVG is not the page's");
+
+    let missing = run(&["svg", "-", "gone"], &book);
+    assert_eq!(missing.status.code(), Some(2));
+    assert!(missing.stdout.is_empty() && String::from_utf8(missing.stderr).unwrap().contains("no live sheet \"gone\""));
+    let sheets = Book::from_json(BOOK).unwrap().sheets;
+    let svg = |i: usize| run(&["svg", "-", &sheets[i].head.meta.id], BOOK);
+    let (paper, view, no_size) = (svg(0), svg(1), svg(5));
+    let say = |o: &Output| String::from_utf8_lossy(&o.stderr).into_owned();
+    assert!(paper.status.success() && paper.stdout.starts_with(b"<?xml"));
+    assert_eq!(say(&paper), "left out (no ink on paper yet): j k\n", "a note and a picture named");
+    assert!(view.status.code() == Some(2) && view.stdout.is_empty() && say(&view).contains("not paper"));
+    assert!(no_size.status.code() == Some(2) && say(&no_size).contains("no size"));
+}

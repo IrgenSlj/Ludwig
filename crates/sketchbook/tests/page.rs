@@ -12,7 +12,7 @@ use ludwig_sketchbook::model::{
     Anchor, Body, Book, Dimension, DimensionKind, Edge, ItemId, Line, Note, Number, Path, Pen, Place, Rect, SheetId,
     SheetKind,
 };
-use ludwig_sketchbook::page::svg::svg;
+use ludwig_sketchbook::page::svg::{num, pieces, svg};
 use ludwig_sketchbook::page::{Ink, Page, Unpaged};
 use ludwig_sketchbook::paint;
 use ludwig_sketchbook::pen::Dash;
@@ -185,7 +185,7 @@ fn only_paper_with_a_size_is_paged() {
 
 /// The A4 at 1:50 the SVG golden is written from: the 1,000 mm line, a quarter turned counter-clockwise, three
 /// quarters turned clockwise, a circle, a dashed line, a closed box, a line by hand and a dimension.
-fn a4() -> Page {
+fn a4_book() -> Book {
     let line = |a: Point2, to: &[Point2]| path(a, &to.iter().map(|&to| Span::Line { to }).collect::<Vec<_>>());
     let d = Dimension {
         kind: DimensionKind::Linear(Vec2::new(1.0, 0.0)),
@@ -217,7 +217,11 @@ fn a4() -> Page {
         ),
         ("d", Pen::default(), Body::Dimension(d), at),
     ];
-    page(&book(Anchor::Page { scale: Some(50.0) }, rect(p(0.0, 0.0), A4), items)).unwrap()
+    book(Anchor::Page { scale: Some(50.0) }, rect(p(0.0, 0.0), A4), items)
+}
+
+fn a4() -> Page {
+    page(&a4_book()).unwrap()
 }
 
 fn golden(name: &str, want: &str, text: &str) {
@@ -233,13 +237,17 @@ fn the_svg_is_sized_in_mm_one_unit_to_the_mm_and_the_same_bytes_everywhere() {
     let text = svg(&a4());
     assert!(text.contains(r#"width="210mm" height="297mm" viewBox="0 0 210 297""#));
     golden("page-a4.svg", include_str!("golden/page-a4.svg"), &text);
+    golden("page-a4-book.json", include_str!("golden/page-a4-book.json"), &a4_book().to_json());
 }
 
 #[test]
-fn a_counter_clockwise_arc_on_the_sheet_sweeps_0_and_one_past_a_half_turn_is_large() {
+fn a_counter_clockwise_arc_on_the_sheet_sweeps_0_and_one_past_a_quarter_turn_is_written_in_quarters() {
     let text = svg(&a4());
     assert!(text.contains(r#"<path d="M130 97 A30 30 0 0 0 100 67" "#), "a quarter, counter-clockwise on paper");
-    assert!(text.contains(r#"<path d="M170 197 A20 20 0 1 1 150 177" "#), "three quarters, clockwise on paper");
+    assert!(
+        text.contains(r#"<path d="M170 197 A20 20 0 0 1 150 217 A20 20 0 0 1 130 197 A20 20 0 0 1 150 177" "#),
+        "three quarters, clockwise on paper"
+    );
     assert!(text.contains(r#"<circle cx="50" cy="247" r="10" "#));
     assert!(text.contains(r#"<path d="M20 17 L60 17 L60 7 L20 7 L20 17 Z" "#), "a closed outline joins at its start");
 }
@@ -283,22 +291,69 @@ fn our_own_reader_takes_every_stroke_back_bit_for_bit() {
         paths += 1;
         let read = commands(line);
         assert_eq!((read[0].0, Point2::new(read[0].1[0], read[0].1[1])), ('M', path.start()), "{line}");
-        for (curve, (c, n)) in path.curves().iter().zip(&read[1..]) {
-            let end = Point2::new(n[n.len() - 2], n[n.len() - 1]);
+        let mut next = read[1..].iter();
+        for curve in path.curves() {
+            let end = |n: &[f64]| Point2::new(n[n.len() - 2], n[n.len() - 1]);
             match curve {
-                Curve::Seg(s) => assert_eq!((*c, end), ('L', s.b())),
+                Curve::Seg(s) => assert_eq!(next.next().map(|(c, n)| (*c, end(n))), Some(('L', s.b()))),
                 Curve::Arc(a) => {
                     arcs += 1;
-                    let flags =
-                        (f64::from(u8::from(a.sweep().abs() > std::f64::consts::PI)), f64::from(u8::from(a.ccw())));
-                    assert_eq!(
-                        (*c, n[0], n[1], n[2], (n[3], n[4]), end),
-                        ('A', a.radius(), a.radius(), 0.0, flags, a.end())
-                    );
+                    let n = pieces(a);
+                    assert!(n == 1 || a.sweep().abs() > std::f64::consts::FRAC_PI_2, "a quarter or less is one piece");
+                    for k in 1..=n {
+                        let (c, read) = next.next().unwrap();
+                        let flags = (0.0, f64::from(u8::from(a.ccw())));
+                        assert_eq!(
+                            (*c, read[0], read[1], read[2], (read[3], read[4])),
+                            ('A', a.radius(), a.radius(), 0.0, flags)
+                        );
+                        assert_eq!(end(read), a.at(k as f64 / n as f64), "{line}");
+                    }
                 }
                 Curve::Circle(_) => unreachable!(),
             }
         }
+        assert!(next.next().is_none_or(|(c, _)| *c == 'Z'));
     }
     assert!(paths >= 9 && arcs >= 6, "{paths} paths, {arcs} arcs read");
+}
+
+/// What the page draws, for the reader we did not write (`tools/svg-check.mjs`): the page's size and scale, the
+/// 1,000 mm line's element, and each stroke's element with its curves, each curve's middle last.
+fn drawn(page: &Page) -> String {
+    let pt = |p: Point2| format!("{},{}", num(p.x), num(p.y));
+    let seg = |a: Point2, b: Point2| format!("[\"L\",{},{},{}]", pt(a), pt(b), pt(a.lerp(b, 0.5)));
+    let mut strokes = Vec::new();
+    for (i, m) in page.marks.iter().enumerate() {
+        let curves: Vec<String> = match &m.ink {
+            Ink::Stroke { path, .. } => match path.circle() {
+                Some(c) => {
+                    let (at, r) = (c.center(), c.radius());
+                    vec![format!("[\"C\",{},{},{}]", pt(at), num(r), pt(at + Vec2::new(r, 0.0)))]
+                }
+                None => path
+                    .curves()
+                    .iter()
+                    .map(|c| match c {
+                        Curve::Arc(a) => format!("[\"A\",{},{},{}]", pt(a.center()), num(a.radius()), pt(a.at(0.5))),
+                        c => seg(c.at(0.0), c.at(1.0)),
+                    })
+                    .collect(),
+            },
+            Ink::Segments { segs, .. } => segs.iter().map(|[a, b]| seg(*a, *b)).collect(),
+            Ink::Fill { .. } | Ink::Dots { .. } => continue,
+        };
+        strokes.push(format!("[{i},[{}]]", curves.join(",")));
+    }
+    let scale = page.scale.map_or("null".into(), num);
+    let size = pt(Point2::ORIGIN + page.size);
+    format!("{{\"size\":[{size}],\"scale\":{scale},\"line\":0,\"strokes\":[\n{}\n]}}\n", strokes.join(",\n"))
+}
+
+#[test]
+fn what_the_page_draws_is_kept_beside_it_for_another_reader() {
+    let page = a4();
+    let (line, s) = (&page.marks[0].ink, strokes(&page)[0].0);
+    assert!(matches!(line, Ink::Stroke { .. }) && s.curves()[0].length() * page.scale.unwrap() == 1_000.0);
+    golden("page-a4.json", include_str!("golden/page-a4.json"), &drawn(&page));
 }

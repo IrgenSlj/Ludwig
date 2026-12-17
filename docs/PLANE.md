@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** 14.3, the SVG read by another. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** 14.4, the SVG saved from the page. The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -554,15 +554,17 @@ export. Research: `lab/research/svg-page/` (SVG, V32) and `lab/research/pdf-io/`
   `<circle>`, numbers as Rust's shortest round-trip decimals with -0 as 0. Tests: a golden of the A4 page, equal on
   WASI; our own reader takes every number back bit for bit; a counter-clockwise arc's sweep flag is 0. Done
   2026-12-17: dots as one group of circles, an opacity to a thousandth, a closed path ended by `Z`.
-- [ ] **14.3 Read by another:** `ludwig draft svg BOOK SHEET` writes the file, and `tools/svg-check.mjs` opens it in
-  the system's Chrome over its DevTools protocol (no package): the page reads 210 × 297 mm, the line 20 mm to 1e-4
-  mm, every arc's sampled points lie on its own circle to 3e-4 of the radius, and the lettering inside its box. It
-  runs in the site job.
+- [x] **14.3 Read by another:** `ludwig draft svg BOOK SHEET` writes the file, and `tools/svg-check.mjs` opens it in
+  the system's browser over its remote debugging protocol (no package): the page reads 210 × 297 mm, the line 20 mm
+  to 1e-4 mm, and every stroke, the lettering's included, runs through each of its curves' middles and nowhere more
+  than 1e-4 mm off them. It runs in the site job. Done 2026-12-17: the browser moved a 0.6 mm semicircle's centre
+  1.5 µm, so an arc is written in pieces of at most a quarter turn; the CLI's bytes equal the golden; a flipped flag,
+  a page in px and a line 1 µm long each fail it.
 - [ ] **14.4 Saved from the page:** an export key in Ludwig 2D and the pad saves the sheet as SVG, its writer in a
   module loaded on first use; the page only hands the bytes to the browser. Tests: the bytes equal the CLI's; the
   pad check loads the module once.
-- [ ] **14.5 PDF** (N10): the same page as PDF, with the `/VP` `/Measure` viewport; read back through poppler's
-  `pdftocairo -svg` and measured by 14.3's check.
+- [ ] **14.5 PDF** (N10): the same page as PDF, with the `/VP` `/Measure` viewport; turned back into SVG by
+  an independent PDF reader and measured by 14.3's check.
 
 ### M9 Offset and M10 Array (after the 2D acceptance)
 

@@ -1,15 +1,16 @@
 //! A page saved as SVG (M14, 14.2). The root is sized in mm and its view box counts the same mm, so one user unit
 //! is one paper mm: a reader that knows millimetres draws the page at true size, and none has to guess a pixel's.
-//! An arc is an arc, its flags from its own sweep; a circle is a circle. Numbers are the shortest decimals that read
+//! An arc is arcs about its own centre, its turn in the flags; a circle is a circle. Numbers are the shortest decimals that read
 //! back to the same bits, with no exponent and no -0, so the bytes are the same on every platform. The lettering is
 //! strokes, so no font is needed. Each mark is one element on one line, in paint order.
 
 use super::{Ink, Mark, Page};
 use crate::Point2;
 use crate::paint::Rgba;
+use ludwig_plane::curve::Arc;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::path::Path;
-use std::f64::consts::PI;
+use std::f64::consts::FRAC_PI_2;
 use std::fmt::Write;
 
 /// The page as an SVG document.
@@ -76,14 +77,14 @@ fn mark(out: &mut String, m: &Mark) {
 }
 
 /// A path's data: segments as lines, arcs as arcs. In page numbers y runs down, so an arc whose angle grows in them
-/// (`ccw`) is SVG's positive sweep.
+/// (`ccw`) is SVG's positive sweep; no piece passes a quarter turn, so none is the large one.
 fn d(path: &Path) -> String {
     let mut d = format!("M{}", pt(path.start()));
     for c in path.curves() {
         let _ = match c {
             Curve::Arc(a) => {
-                let (r, large, sweep) = (num(a.radius()), u8::from(a.sweep().abs() > PI), u8::from(a.ccw()));
-                write!(d, " A{r} {r} 0 {large} {sweep} {}", pt(a.end()))
+                let (r, sweep, n) = (num(a.radius()), u8::from(a.ccw()), pieces(a));
+                (1..=n).try_for_each(|k| write!(d, " A{r} {r} 0 0 {sweep} {}", pt(a.at(k as f64 / n as f64))))
             }
             Curve::Seg(s) => write!(d, " L{}", pt(s.b())),
             Curve::Circle(_) => Ok(()),
@@ -93,6 +94,13 @@ fn d(path: &Path) -> String {
         d.push_str(" Z");
     }
     d
+}
+
+/// How many equal pieces an arc is written in: each at most a quarter turn. A reader finds an arc's centre again from
+/// its chord and radius, which goes badly near a half turn: a browser, reading in single precision, moved a 0.6 mm
+/// semicircle's centre 1.5 µm off. Within a quarter turn the centre moves no more than half as far as the ends.
+pub fn pieces(a: &Arc) -> usize {
+    (a.sweep().abs() / FRAC_PI_2 - 1e-9).ceil().max(1.0) as usize
 }
 
 /// A stroke's attributes: unfilled, round ends and joins, dashed when it has a pattern.
