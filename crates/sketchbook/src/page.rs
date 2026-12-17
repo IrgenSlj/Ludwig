@@ -61,6 +61,15 @@ pub enum Unpaged {
     NoSize,
 }
 
+impl std::fmt::Display for Unpaged {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Unpaged::NotPaper => "this sheet is not paper: its units are not mm",
+            Unpaged::NoSize => "this sheet has no paper size",
+        })
+    }
+}
+
 impl Page {
     pub fn of(sheet: &Sheet) -> Result<Page, Unpaged> {
         let anchor = &sheet.head.anchor;

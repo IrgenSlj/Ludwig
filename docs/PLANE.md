@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** 14.4, the SVG saved from the page. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** 14.5, the page as PDF. The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -560,9 +560,12 @@ export. Research: `lab/research/svg-page/` (SVG, V32) and `lab/research/pdf-io/`
   than 1e-4 mm off them. It runs in the site job. Done 2026-12-17: the browser moved a 0.6 mm semicircle's centre
   1.5 µm, so an arc is written in pieces of at most a quarter turn; the CLI's bytes equal the golden; a flipped flag,
   a page in px and a line 1 µm long each fail it.
-- [ ] **14.4 Saved from the page:** an export key in Ludwig 2D and the pad saves the sheet as SVG, its writer in a
-  module loaded on first use; the page only hands the bytes to the browser. Tests: the bytes equal the CLI's; the
-  pad check loads the module once.
+- [x] **14.4 Saved from the page:** Export SVG in the file panel, in Ludwig 2D and the pad, saves the open sheet;
+  the module writes it (`Bridge::svg`, the export `pad_svg`) and the page only hands the bytes on. Tests: the pad
+  check gets the CLI's bytes from both modules and the reason from an endless sheet. Done 2026-12-17: the writer
+  lives in the modules, not one of its own: numbers take the JSON writer's shortest digits, laid out with no
+  exponent, so no float printer is linked (3.8 KB gzip each); both programs, in the browser, saved the golden's
+  bytes.
 - [ ] **14.5 PDF** (N10): the same page as PDF, with the `/VP` `/Measure` viewport; turned back into SVG by
   an independent PDF reader and measured by 14.3's check.
 

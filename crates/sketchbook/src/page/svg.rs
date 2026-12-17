@@ -1,8 +1,8 @@
 //! A page saved as SVG (M14, 14.2). The root is sized in mm and its view box counts the same mm, so one user unit
 //! is one paper mm: a reader that knows millimetres draws the page at true size, and none has to guess a pixel's.
-//! An arc is arcs about its own centre, its turn in the flags; a circle is a circle. Numbers are the shortest decimals that read
-//! back to the same bits, with no exponent and no -0, so the bytes are the same on every platform. The lettering is
-//! strokes, so no font is needed. Each mark is one element on one line, in paint order.
+//! An arc is arcs about its own centre, its turn in the flags; a circle is a circle. Numbers are the shortest
+//! decimals that read back to the same bits, with no exponent and no -0, so the bytes are the same on every platform.
+//! The lettering is strokes, so no font is needed. Each mark is one element on one line, in paint order.
 
 use super::{Ink, Mark, Page};
 use crate::Point2;
@@ -28,9 +28,41 @@ pub fn svg(page: &Page) -> String {
     out
 }
 
-/// The shortest decimal that reads back to `x`, without an exponent; 0 for -0.
+/// The shortest decimal that reads back to `x`, without an exponent; 0 for -0. The digits are the book's own (the
+/// JSON writer's), laid out here in full, so the pad's module links no second float printer.
 pub fn num(x: f64) -> String {
-    if x == 0.0 { "0".into() } else { format!("{x}") }
+    if x == 0.0 || !x.is_finite() {
+        return "0".into();
+    }
+    let mut buffer = zmij::Buffer::new();
+    let text = buffer.format_finite(x.abs());
+    let (mantissa, exp) = text.split_once(['e', 'E']).unwrap_or((text, "0"));
+    let exp: i32 = exp.trim_start_matches('+').parse().unwrap_or(0);
+    let (whole, part) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let digits = format!("{whole}{part}");
+    // `point`: how many of the digits stand before the decimal point, once leading zeros are gone.
+    let lead = digits.len() - digits.trim_start_matches('0').len();
+    let digits = digits.trim_matches('0');
+    let point = whole.len() as i32 + exp - lead as i32;
+    let mut out = String::from(if x < 0.0 { "-" } else { "" });
+    match usize::try_from(point) {
+        Err(_) | Ok(0) => {
+            out.push_str("0.");
+            (0..-point).for_each(|_| out.push('0'));
+            out.push_str(digits);
+        }
+        Ok(n) if n >= digits.len() => {
+            out.push_str(digits);
+            (digits.len()..n).for_each(|_| out.push('0'));
+        }
+        Ok(n) => {
+            // By bytes, not a slice: a slice's panic path would link the Unicode tables into the pad's module.
+            out.extend(digits.bytes().take(n).map(char::from));
+            out.push('.');
+            out.extend(digits.bytes().skip(n).map(char::from));
+        }
+    }
+    out
 }
 
 fn pt(p: Point2) -> String {
@@ -139,6 +171,33 @@ mod tests {
         ] {
             assert_eq!(num(x), text);
             assert_eq!(text.parse::<f64>().map(f64::to_bits), Ok((x + 0.0).to_bits()), "{text} reads back");
+        }
+    }
+
+    /// Rust's own printer gives the shortest round-trip decimal in full, never with an exponent: ours is as short,
+    /// reads back to the same bits and has no exponent, from the smallest subnormal to the largest number. On an exact
+    /// tie the two may round the last digit differently (1658206780088562.25: .2 or .3); both read back.
+    #[test]
+    fn numbers_are_as_short_as_the_standard_printer_across_the_whole_range() {
+        let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let edges =
+            [5e-324, f64::MIN_POSITIVE, f64::MAX, f64::EPSILON, 1.0, 10.0, 0.1, 123_456.789, 1e15, 1e16, 9.5e-5];
+        let tens = (-323..=308).map(|e| format!("1e{e}").parse::<f64>().unwrap());
+        let bits: Vec<u64> = (0..150_000).map(|_| next()).collect();
+        let random = bits[..100_000].iter().map(|&b| f64::from_bits(b)).filter(|x| x.is_finite() && *x != 0.0);
+        let near = bits[100_000..].iter().map(|&b| (b % 4_000_000) as f64 / 64.0 - 31_250.0).filter(|x| *x != 0.0);
+        for x in edges.into_iter().chain(tens).chain(random).chain(near) {
+            for x in [x, -x] {
+                let (ours, std) = (num(x), format!("{x}"));
+                assert_eq!(ours.parse::<f64>().map(f64::to_bits), Ok(x.to_bits()), "{ours} reads back");
+                assert!(ours.len() == std.len() && !ours.contains('e'), "{ours} against {std}");
+            }
         }
     }
 }

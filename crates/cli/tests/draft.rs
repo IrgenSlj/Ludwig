@@ -205,5 +205,5 @@ fn the_cli_writes_a_paper_sheet_as_its_svg_byte_for_byte() {
     assert!(paper.status.success() && paper.stdout.starts_with(b"<?xml"));
     assert_eq!(say(&paper), "left out (no ink on paper yet): j k\n", "a note and a picture named");
     assert!(view.status.code() == Some(2) && view.stdout.is_empty() && say(&view).contains("not paper"));
-    assert!(no_size.status.code() == Some(2) && say(&no_size).contains("no size"));
+    assert!(no_size.status.code() == Some(2) && say(&no_size).contains("no paper size"));
 }

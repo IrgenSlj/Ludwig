@@ -1,5 +1,5 @@
 // The file panel, opened by the file key top left (the mark): take the sketch book out as a file or text, bring
-// one in, export the view as an image, and reach the settings. Works where downloads or the file picker are
+// one in, export the view as an image or the paper sheet as SVG, and reach the settings. Works where downloads or the file picker are
 // blocked (an embedded frame): copy and paste carry the same text.
 
 import { h } from './dom.js';
@@ -35,7 +35,10 @@ export class FileMenu extends Panel {
         h('button', { onclick: () => this.image() }, `${icon('image', 20)}Export image`),
       ),
       row(h('button', { onclick: () => this.copy() }, 'Copy'), h('button', { onclick: () => this.paste() }, 'Load pasted')),
-      row(h('button', { onclick: () => window.print() }, 'Plot view')),
+      row(
+        h('button', { onclick: () => this.page() }, 'Export SVG'),
+        h('button', { onclick: () => window.print() }, 'Plot view'),
+      ),
       this.text,
       this.status,
       this.recoveryButton,
@@ -77,6 +80,15 @@ export class FileMenu extends Panel {
   /** The view as drawn, at the screen's own resolution, without the keys. */
   image() {
     this.canvas.toBlob((blob) => (blob ? this.save(blob, 'sketch.png') : this.toast('The image could not be made')));
+  }
+
+  /** The open paper sheet as SVG at true size, written by the module; the page only hands the bytes on. */
+  page() {
+    try {
+      this.save(new Blob([this.pad.svg()], { type: 'image/svg+xml' }), 'sheet.svg');
+    } catch (e) {
+      this.toast(`No SVG: ${e.message}`);
+    }
   }
 
   save(blob, name) {

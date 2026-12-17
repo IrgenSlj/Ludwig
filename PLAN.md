@@ -2,13 +2,14 @@
 
 Modes, module map, flows and build order: [docs/MASTERPLAN.md](docs/MASTERPLAN.md). The engineering spec, which the milestones below consume: [docs/spec/README.md](docs/spec/README.md). Every owner request for the pad, the design and the base, with its stage and state: [docs/BACKLOG.md](docs/BACKLOG.md).
 
-**Status (2026-12-16).** Ludwig is one program on one site: the root is Ludwig 2D, and the key at the bottom left
+**Status (2026-12-17).** Ludwig is one program on one site: the root is Ludwig 2D, and the key at the bottom left
 opens the pad in front while Ludwig sleeps (decision "Ludwig is one program; the pad is its sketch supermode").
 Ludwig 2D's commands (Line through Chamfer, Boundary, Area, the section hatch, dimensions) run by hand and by typed
 call, equal to the bit on native and WASI, and over stdio MCP (`ludwig draft mcp BOOK`). The pad traces what
 Ludwig shows and keeps a stopped share's last frame; a saved file carries its pictures. Every dimension kind is
 measured, drawn and placed by pick and by call, and qualified far out and in the page (N7); its number is drawn in
-our own lettering (N8). Next: N9–N11. The agent build waits until after N11. Preview 0 runs the 3D comparison host.
+our own lettering (N8). A paper sheet saves as SVG at true size, from the file panel and `ludwig draft svg`,
+read back by the system's browser in CI (N9). Next: N10–N11. The agent build waits until after N11. Preview 0 runs the 3D comparison host.
 
 ## Now and next
 
@@ -23,14 +24,13 @@ gates once at the end; review the diff, commit and push on green; a three-line r
 geometry step writes its exact invariants first: input order and reversal equal to the bit, Euler's count,
 closed-form areas.
 
-Done 2026-12-15/17: N1–N8, V22, R8, V26, C1, C2, N5 and N5a (exits and receipts in git and BACKLOG). Dropped:
+Done 2026-12-15/17: N1–N9, V22, R8, V26, C1, C2, N5 and N5a (exits and receipts in git and BACKLOG). Dropped:
 P1, the size pass (V28). Deferred: C3, splitting `sketchbook` (V30, decision "The sketchbook stays one crate until
 the document and the pad have settled"). The modes are data (`ludwig_ops::modes`, COMMANDS "Modes"); the one Ludwig
 plan's sharpen pass is in `lab/research/plan-review-2026-12-16/sharpen-one-ludwig.md`.
 
 | # | Work | Exit | Plan |
 |---|---|---|---|
-| N9 | M14 SVG page at true scale, in a module loaded on first export (14.1–14.4; research: SVG first, V32) | An A4 at 1:50 with the sheet's curves as native arcs | [PLANE M14](docs/PLANE.md#m14-the-issued-page) |
 | N10 | M14 PDF page and the independent reader; PDF import and export researched first (V31) | A separate reader measures a 1,000 mm model line at 20 mm, and the page's measure viewport reads 1:50 | [PLANE M14](docs/PLANE.md#m14-the-issued-page) |
 | N11 | 2D acceptance | In Ludwig's 2D view and through MCP: a closed line-and-arc profile with a hole, snapped and dimensioned, saved and reopened, issued at 1:50 | this file |
 

@@ -49,6 +49,7 @@ use crate::gesture::{Button, Mods, Phase, PointerInput, Resting};
 use crate::instrument::Coat;
 use crate::json::{self, FromJson};
 use crate::pad::{Command, Config, Effects, Pad, Request};
+use crate::page::{self, Page};
 use crate::paint::{Geom, Part};
 use crate::scene::Delta;
 use crate::taps::Pointer;
@@ -432,6 +433,17 @@ impl Bridge {
     pub fn book(&mut self) -> u32 {
         let json = self.pad.book().to_json();
         self.put(json.as_bytes())
+    }
+
+    /// Writes the active sheet's issued page as SVG (`page::svg`) and returns its length, or [`REFUSED`] plus the
+    /// length of the reason it has none: a view, or a sheet with no paper size.
+    pub fn svg(&mut self) -> u32 {
+        let pad = &self.pad;
+        let sheet = pad.book().sheet(pad.active_sheet()).filter(|s| !s.head.meta.deleted);
+        match sheet.ok_or_else(|| "no sheet is open".to_owned()).and_then(|s| Page::of(s).map_err(|e| e.to_string())) {
+            Ok(page) => self.put(page::svg::svg(&page).as_bytes()),
+            Err(why) => REFUSED | self.put(why.as_bytes()),
+        }
     }
 
     /// Runs the call `{"id", "args", "checks"}` in the first `len` bytes of the buffer, dry (`Pad::call`). Writes

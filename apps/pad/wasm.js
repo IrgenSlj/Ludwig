@@ -105,6 +105,13 @@ export class Pad {
     return this.send(this.x.pad_command, cmd);
   }
 
+  /** The open sheet's page as SVG text; throws with the reason when the sheet is a view or has no paper size. */
+  svg() {
+    const out = this.x.pad_svg();
+    if (out & REFUSED) throw new Error(dec.decode(this.bytes(out & ~REFUSED & 0x7fffffff)));
+    return dec.decode(this.bytes(out));
+  }
+
   /** The drafting module only: a row called dry with `{id, args, checks}`; returns its proposal. */
   call(req) {
     return JSON.parse(dec.decode(this.bytes(this.send(this.x.pad_call, req))));

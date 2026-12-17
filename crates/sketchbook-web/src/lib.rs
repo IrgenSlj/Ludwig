@@ -148,6 +148,13 @@ pub extern "C" fn pad_view() -> u32 {
     with(Bridge::view)
 }
 
+/// The active sheet's page as SVG (`Bridge::svg`), or [`REFUSED`](ludwig_sketchbook::wire::REFUSED) and the reason.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_svg() -> u32 {
+    with(Bridge::svg)
+}
+
 /// A row's batch, dry (`Bridge::call`): Ludwig's module only, as the pad's own rows take no call.
 #[cfg(feature = "drafting")]
 #[allow(unsafe_code)]

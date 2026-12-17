@@ -6,7 +6,7 @@ use ludwig_preview::{Reply, Request, serve_api};
 use ludwig_sketchbook::inspect::{self, Missing};
 use ludwig_sketchbook::json;
 use ludwig_sketchbook::model::{Book, SheetId};
-use ludwig_sketchbook::page::{self, Page, Unpaged};
+use ludwig_sketchbook::page::{self, Page};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 use serde::Deserialize;
 use std::io::{self, Write};
@@ -133,10 +133,7 @@ fn svg(args: &[String]) -> Result<(), String> {
     let book = open(path)?;
     let sheet = book.sheet(&SheetId(sheet.clone())).filter(|s| !s.head.meta.deleted);
     let sheet = sheet.ok_or_else(|| format!("no live sheet {:?}", args[1]))?;
-    let page = Page::of(sheet).map_err(|why| match why {
-        Unpaged::NotPaper => "the sheet is not paper: its units are not mm".to_owned(),
-        Unpaged::NoSize => "the sheet has no size".to_owned(),
-    })?;
+    let page = Page::of(sheet).map_err(|why| why.to_string())?;
     io::stdout().lock().write_all(page::svg::svg(&page).as_bytes()).map_err(|e| format!("writing the page: {e}"))?;
     let left: Vec<_> = page.left_out.iter().map(|id| id.0.as_str()).collect();
     if !left.is_empty() {
