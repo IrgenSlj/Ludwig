@@ -16,25 +16,38 @@ const expect = JSON.parse(readFileSync(process.argv[3] ?? svg.replace(/\.svg$/, 
 const CANDIDATES = [
   process.env.BROWSER,
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  'google-browser',
-  'google-browser-stable',
+  'google-chrome',
+  'google-chrome-stable',
   'chromium',
   'chromium-browser',
 ];
 const browserPath = CANDIDATES.find((c) => c && spawnSync(c, ['--version']).status === 0);
 if (!browserPath) throw new Error('no browser found: set BROWSER');
 
+// A CI runner's kernel may refuse the browser's sandbox; it opens only our own file there, so it runs without one.
 const profile = mkdtempSync(join(tmpdir(), 'svg-check-'));
-const browser = spawn(
-  browserPath,
-  ['--headless=new', '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check', '--user-data-dir=' + profile, 'about:blank'],
-  { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] },
-);
+const flags = ['--headless=new', '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check'];
+if (process.env.CI) flags.push('--no-sandbox');
+const browser = spawn(browserPath, [...flags, '--user-data-dir=' + profile, 'about:blank'], {
+  stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
+});
+let said = '';
+browser.stderr.on('data', (chunk) => (said = (said + chunk).slice(-2000)));
 
 // The protocol on the pipe: JSON messages, each ended by a NUL.
 let id = 0;
 let buffered = '';
 const pending = new Map();
+// If the browser dies, every question still open fails with what it last said.
+let dead = '';
+const died = (why) => {
+  dead ||= `the browser ${why}: ${said.trim() || 'it said nothing'}`;
+  for (const [, fail] of pending.values()) fail(new Error(dead));
+  pending.clear();
+};
+browser.once('exit', (code, signal) => died(`exited (${code ?? signal})`));
+browser.stdio[3].on('error', (e) => died(`closed its pipe (${e.code})`));
+browser.stdio[4].on('error', (e) => died(`closed its pipe (${e.code})`));
 browser.stdio[4].on('data', (chunk) => {
   buffered += chunk.toString('utf8');
   for (let end; (end = buffered.indexOf('\0')) >= 0; buffered = buffered.slice(end + 1)) {
@@ -48,6 +61,7 @@ browser.stdio[4].on('data', (chunk) => {
 });
 const send = (method, params = {}, sessionId) =>
   new Promise((ok, fail) => {
+    if (dead) return fail(new Error(dead));
     pending.set(++id, [ok, fail]);
     browser.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
   });
@@ -103,9 +117,11 @@ try {
   }
   console.log(JSON.stringify({ browser: browserPath, page: page.size, line: line.length, strokes: page.strokes.length, fails }, null, 2));
 } finally {
-  const gone = new Promise((r) => browser.once('exit', r));
-  browser.kill();
-  await gone;
+  if (browser.exitCode === null && browser.signalCode === null) {
+    const gone = new Promise((r) => browser.once('exit', r));
+    browser.kill();
+    await gone;
+  }
   rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
 }
 process.exit(fails.length ? 1 : 0);
