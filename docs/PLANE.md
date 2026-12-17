@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** 14.2, SVG. The order is M8, M11, M12, M13, M14, the 2D acceptance,
+**Now:** 14.3, the SVG read by another. The order is M8, M11, M12, M13, M14, the 2D acceptance,
 then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)).
 
@@ -549,10 +549,11 @@ export. Research: `lab/research/svg-page/` (SVG, V32) and `lab/research/pdf-io/`
   1:50 a 1,000 mm model line is 20 mm on the page; an arc keeps its centre and radius, its turn reversed by the y
   flip; 8.5 km out as at home. Done 2026-12-17: built from the painter's parts, so the page shows what the sheet
   shows; a dash's pattern in mm by the client's rule (`dash::stroked`); a picture left out too.
-- [ ] **14.2 SVG** (`page::svg`): `width="Wmm" height="Hmm" viewBox="0 0 W H"`, one unit one paper mm; each stroke a
+- [x] **14.2 SVG** (`page::svg`): `width="Wmm" height="Hmm" viewBox="0 0 W H"`, one unit one paper mm; each stroke a
   `<path>` with round caps and joins, arcs as `A` with their flags from the signed sweep, a full circle as
   `<circle>`, numbers as Rust's shortest round-trip decimals with -0 as 0. Tests: a golden of the A4 page, equal on
-  WASI; our own reader takes every number back bit for bit; a counter-clockwise arc's sweep flag is 0.
+  WASI; our own reader takes every number back bit for bit; a counter-clockwise arc's sweep flag is 0. Done
+  2026-12-17: dots as one group of circles, an opacity to a thousandth, a closed path ended by `Z`.
 - [ ] **14.3 Read by another:** `ludwig draft svg BOOK SHEET` writes the file, and `tools/svg-check.mjs` opens it in
   the system's Chrome over its DevTools protocol (no package): the page reads 210 × 297 mm, the line 20 mm to 1e-4
   mm, every arc's sampled points lie on its own circle to 3e-4 of the radius, and the lettering inside its box. It

@@ -1,5 +1,6 @@
-//! The issued page (M14, 14.1): a sheet of paper laid out in mm from its top left, y down, with every line, arc
-//! and circle kept exact, a dimension's number in the lettering, and what a page cannot carry named.
+//! The issued page (M14, 14.1–14.2): a sheet of paper laid out in mm from its top left, y down, with every line,
+//! arc and circle kept exact, a dimension's number in the lettering, and what a page cannot carry named; then
+//! saved as SVG one user unit to the mm, read back bit for bit.
 
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::{Circle, Curve};
@@ -8,9 +9,10 @@ use ludwig_plane::path::{self, Span};
 use ludwig_sketchbook::edit::{Edit, History, Stamp, commit};
 use ludwig_sketchbook::frame::Frame;
 use ludwig_sketchbook::model::{
-    Anchor, Body, Book, Dimension, DimensionKind, Edge, ItemId, Note, Number, Path, Pen, Place, Rect, SheetId,
+    Anchor, Body, Book, Dimension, DimensionKind, Edge, ItemId, Line, Note, Number, Path, Pen, Place, Rect, SheetId,
     SheetKind,
 };
+use ludwig_sketchbook::page::svg::svg;
 use ludwig_sketchbook::page::{Ink, Page, Unpaged};
 use ludwig_sketchbook::paint;
 use ludwig_sketchbook::pen::Dash;
@@ -179,4 +181,124 @@ fn only_paper_with_a_size_is_paged() {
     let view = Anchor::View { view: "plan".into(), frame: Frame::plan(Point3::new(0.0, 0.0, 0.0)) };
     assert_eq!(page(&book(view, rect(p(0.0, 0.0), A4), vec![])), Err(Unpaged::NotPaper));
     assert_eq!(page(&book(Anchor::PAGE, None, vec![])), Err(Unpaged::NoSize));
+}
+
+/// The A4 at 1:50 the SVG golden is written from: the 1,000 mm line, a quarter turned counter-clockwise, three
+/// quarters turned clockwise, a circle, a dashed line, a closed box, a line by hand and a dimension.
+fn a4() -> Page {
+    let line = |a: Point2, to: &[Point2]| path(a, &to.iter().map(|&to| Span::Line { to }).collect::<Vec<_>>());
+    let d = Dimension {
+        kind: DimensionKind::Linear(Vec2::new(1.0, 0.0)),
+        at: Some(p(30.0, 140.0)),
+        number: Number::Plain,
+        ..Dimension::new(p(20.0, 150.0), p(60.0, 150.0), "?".into(), 3.5, 0.25)
+    };
+    let quarter = Span::Arc { center: p(100.0, 200.0), to: p(100.0, 230.0), ccw: true };
+    let three = Span::Arc { center: p(150.0, 100.0), to: p(150.0, 120.0), ccw: false };
+    let dashed = Pen { dash: Dash::Dashed, ..Pen::default() };
+    let at = Place::IDENTITY;
+    let items = vec![
+        ("line", Pen::default(), line(p(20.0, 250.0), &[p(40.0, 250.0)]), at),
+        ("quarter", Pen::default(), path(p(130.0, 200.0), &[quarter]), at),
+        ("three", Pen::default(), path(p(170.0, 100.0), &[three]), at),
+        ("circle", Pen::default(), circle(p(50.0, 50.0), 10.0), at),
+        ("dashed", dashed, line(p(20.0, 20.0), &[p(120.0, 20.0)]), at),
+        (
+            "box",
+            Pen::default(),
+            line(p(20.0, 280.0), &[p(60.0, 280.0), p(60.0, 290.0), p(20.0, 290.0), p(20.0, 280.0)]),
+            at,
+        ),
+        (
+            "hand",
+            Pen::default(),
+            Body::Line(Line { vertices: vec![p(150.0, 250.0), p(180.0, 260.0)], closed: false, scale: 0.25 }),
+            at,
+        ),
+        ("d", Pen::default(), Body::Dimension(d), at),
+    ];
+    page(&book(Anchor::Page { scale: Some(50.0) }, rect(p(0.0, 0.0), A4), items)).unwrap()
+}
+
+fn golden(name: &str, want: &str, text: &str) {
+    if std::env::var_os("LUDWIG_GOLDEN").is_some_and(|v| v == "write") {
+        std::fs::write(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(name), text).unwrap();
+        return;
+    }
+    assert!(text == want, "{name} drifted:\n got {text}\nwant {want}");
+}
+
+#[test]
+fn the_svg_is_sized_in_mm_one_unit_to_the_mm_and_the_same_bytes_everywhere() {
+    let text = svg(&a4());
+    assert!(text.contains(r#"width="210mm" height="297mm" viewBox="0 0 210 297""#));
+    golden("page-a4.svg", include_str!("golden/page-a4.svg"), &text);
+}
+
+#[test]
+fn a_counter_clockwise_arc_on_the_sheet_sweeps_0_and_one_past_a_half_turn_is_large() {
+    let text = svg(&a4());
+    assert!(text.contains(r#"<path d="M130 97 A30 30 0 0 0 100 67" "#), "a quarter, counter-clockwise on paper");
+    assert!(text.contains(r#"<path d="M170 197 A20 20 0 1 1 150 177" "#), "three quarters, clockwise on paper");
+    assert!(text.contains(r#"<circle cx="50" cy="247" r="10" "#));
+    assert!(text.contains(r#"<path d="M20 17 L60 17 L60 7 L20 7 L20 17 Z" "#), "a closed outline joins at its start");
+}
+
+/// A value of an attribute on an element's line.
+fn attr(line: &str, name: &str) -> f64 {
+    let at = line.find(&format!(" {name}=\"")).unwrap_or_else(|| panic!("{name} in {line}")) + name.len() + 3;
+    line[at..].split('"').next().unwrap().parse().unwrap()
+}
+
+/// A path's data as commands and their numbers.
+fn commands(line: &str) -> Vec<(char, Vec<f64>)> {
+    let d = line.split("d=\"").nth(1).unwrap().split('"').next().unwrap();
+    let mut out: Vec<(char, Vec<f64>)> = Vec::new();
+    for token in d.split(' ') {
+        assert!(token.trim_start_matches(char::is_alphabetic) != "-0" && !token.contains('e'), "{token}");
+        let mut chars = token.chars();
+        match chars.next() {
+            Some(c) if c.is_ascii_alphabetic() => out.push((c, chars.as_str().parse().into_iter().collect())),
+            _ => out.last_mut().unwrap().1.push(token.parse().unwrap()),
+        }
+    }
+    out
+}
+
+#[test]
+fn our_own_reader_takes_every_stroke_back_bit_for_bit() {
+    let page = a4();
+    assert!(page.marks.iter().any(|m| matches!(m.ink, Ink::Fill { even_odd: false, .. })), "the hand's ink is filled");
+    let text = svg(&page);
+    let lines: Vec<&str> = text.lines().skip(2).collect();
+    assert_eq!(lines.len(), page.marks.len() + 1, "one line a mark, then the close");
+    let (mut paths, mut arcs) = (0, 0);
+    for (m, line) in page.marks.iter().zip(&lines) {
+        let Ink::Stroke { path, width, .. } = &m.ink else { continue };
+        assert_eq!(attr(line, "stroke-width"), *width);
+        if let Some(c) = path.circle() {
+            assert_eq!((attr(line, "cx"), attr(line, "cy"), attr(line, "r")), (c.center().x, c.center().y, c.radius()));
+            continue;
+        }
+        paths += 1;
+        let read = commands(line);
+        assert_eq!((read[0].0, Point2::new(read[0].1[0], read[0].1[1])), ('M', path.start()), "{line}");
+        for (curve, (c, n)) in path.curves().iter().zip(&read[1..]) {
+            let end = Point2::new(n[n.len() - 2], n[n.len() - 1]);
+            match curve {
+                Curve::Seg(s) => assert_eq!((*c, end), ('L', s.b())),
+                Curve::Arc(a) => {
+                    arcs += 1;
+                    let flags =
+                        (f64::from(u8::from(a.sweep().abs() > std::f64::consts::PI)), f64::from(u8::from(a.ccw())));
+                    assert_eq!(
+                        (*c, n[0], n[1], n[2], (n[3], n[4]), end),
+                        ('A', a.radius(), a.radius(), 0.0, flags, a.end())
+                    );
+                }
+                Curve::Circle(_) => unreachable!(),
+            }
+        }
+    }
+    assert!(paths >= 9 && arcs >= 6, "{paths} paths, {arcs} arcs read");
 }
