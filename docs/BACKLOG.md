@@ -7,9 +7,14 @@ verbatim messages are kept locally in `lab/research/owner-notes/verbatim.md`. An
 How the work runs, the gates and when work stops for the owner: [AGENTS.md](../AGENTS.md). A question for the owner
 gets its line here, in full, when it arises: session notes do not survive a compressed context (T9).
 
+**Now:** [architecture discussion and review fixes](../PLAN.md#now-and-next), V52–V54.
+
 ## Waiting on the owner
 
 Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27, V28).
+
+- **Q23 (V53).** Should the target core use only our Rust and the standard library, or may it retain
+  individually approved Rust primitives? Which host bindings are acceptable for the browser and desktop?
 
 - **Q21 (needed by PLANE 13.4).** Ludwig 2D will draw a dimension's number in our own technical lettering (ISO 3098
   type B), not a font. The pad draws its numbers in the hand's font today, and both share one layout. Should the
@@ -447,4 +452,7 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V49 | Sharpen the plan, then go on building | Done 2026-12-16: M13 steps 13.1–13.4 sharpened in PLANE |
 | V50 | Wrap up the session; leave the repo clean and ready for the next | Done 2026-12-17: 14.5 committed, the tree clean, the next step N11 in PLAN Status |
 | V51 | Review the 2D and 3D geometry and Rust engineering, identify defects and gaps, and propose fixes | Reviewed 2026-12-18 in `lab/research/engineering-review-2026-12-18/`; proposed fixes for owner review before N11 |
+| V52 | Schedule the ten review findings and implement them after the architecture discussion | PLAN, before N11 and basic 3D |
+| V53 | Propose the Rust project structure for people and agents, with our own 2D and 3D kernel and temporary comparison backends | Architecture discussion before implementation |
+| V54 | Use local research and original implementations of the features we need | Architecture review and each kernel stage |
 

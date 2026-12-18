@@ -3,8 +3,8 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** the 2D acceptance (PLAN N11). The order is M8, M11, M12, M13, M14, the 2D acceptance,
-then M9 and M10 ([PLAN, Now and next](../PLAN.md#now-and-next)). Line through Chamfer work by pointer and typed
+**Now:** architecture discussion, then V51.4 saved-book transactions and the 2D review fixes before N11.
+See [PLAN, Now and next](../PLAN.md#now-and-next). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)). For N11:
 one MCP run in `crates/cli/tests/draft_mcp.rs` (snapped refs, a boundary with a hole, a dimension, commit, reopen,
 `ludwig draft pdf` at 1:50) and one hand run in `tools/pad-check/drafting.mjs`. First settle how a call gives a sheet

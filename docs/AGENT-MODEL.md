@@ -1,6 +1,9 @@
 # The model, drawings and agent
 
-Ludwig starts with exact 2D drafting in the session it shares with Pad. Pad can eventually run on its own. Its release follows Ludwig 2D and the two share command definitions, geometry, document work and tests now. After shared 2D, build and qualify basic 3D for Ludwig. The 3D preview remains a comparison host. A small native harness starts on the 2D kernel's call and commit now ([BACKLOG U11](BACKLOG.md#u-model-drawing-and-agent)); the full harness and MCP follow basic 3D to complete the base package. CAD, BIM and CNC extensions follow the workflows they serve. [PLANE](PLANE.md) is the runnable 2D sequence, [KERNEL](KERNEL.md) the geometry contract, and [the build order](MASTERPLAN.md#6-build-order) sets the gates.
+**Now:** architecture discussion, then saved-book integrity (V51.4). The native agent loop follows N11.
+[PLAN](../PLAN.md#now-and-next) owns the queue. The [project proposal](ARCHITECTURE.md#project-architecture-proposal)
+shows how the existing 2D tools can reach a linked model. [PLANE](PLANE.md) and [KERNEL](KERNEL.md) own
+geometry qualification.
 
 ## What the repository supports
 

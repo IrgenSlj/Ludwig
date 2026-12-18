@@ -2,14 +2,17 @@
 
 Modes, module map, flows and build order: [docs/MASTERPLAN.md](docs/MASTERPLAN.md). The engineering spec, which the milestones below consume: [docs/spec/README.md](docs/spec/README.md). Every owner request for the pad, the design and the base, with its stage and state: [docs/BACKLOG.md](docs/BACKLOG.md).
 
-**Status (2026-12-17).** Ludwig is one program on one site: the root is Ludwig 2D, and the key at the bottom left
+**Status (2026-12-18).** The owner is reviewing the [Rust architecture proposal](docs/ARCHITECTURE.md#project-architecture-proposal).
+Implementation waits for that discussion to finish. First afterwards is V51.4, saved-book integrity.
+Ludwig is one program on one site: the root is Ludwig 2D, and the key at the bottom left
 opens the pad in front while Ludwig sleeps (decision "Ludwig is one program; the pad is its sketch supermode").
 Ludwig 2D's commands (Line through Chamfer, Boundary, Area, the section hatch, dimensions) run by hand and by typed
 call, equal to the bit on native and WASI, and over stdio MCP (`ludwig draft mcp BOOK`). The pad traces what
 Ludwig shows and keeps a stopped share's last frame; a saved file carries its pictures. Every dimension kind is
 measured, drawn and placed by pick and by call, and qualified far out and in the page (N7); its number is drawn in
 our own lettering (N8). A paper sheet saves as SVG and PDF at true size, from the file panel and `ludwig draft
-svg|pdf`; the browser reads the SVG back in CI, and a PDF reader the PDF on this machine (N9, N10). Next: N11. The agent build waits until after N11. Preview 0 runs the 3D comparison host.
+svg|pdf`; the browser reads the SVG back in CI, and a PDF reader the PDF on this machine (N9, N10).
+N11 is the next product acceptance. The agent build waits until after N11. Preview 0 runs the 3D comparison host.
 
 ## Now and next
 
@@ -29,22 +32,39 @@ P1, the size pass (V28). Deferred: C3, splitting `sketchbook` (V30, decision "Th
 the document and the pad have settled"). The modes are data (`ludwig_ops::modes`, COMMANDS "Modes"); the one Ludwig
 plan's sharpen pass is in `lab/research/plan-review-2026-12-16/sharpen-one-ludwig.md`.
 
-| # | Work | Exit | Plan |
-|---|---|---|---|
-| N11 | 2D acceptance | In Ludwig's 2D view and through MCP: a closed line-and-arc profile with a hole, snapped and dimensioned, saved and reopened, issued at 1:50 | this file |
+V51 numbers match the engineering review in `lab/research/engineering-review-2026-12-18/`. Read the rows in order.
+Each fix starts with a failing regression in the owning crate. The rows below carry the cases for a clean checkout.
 
-After N11, in order: M9 offset and M10 array, into the Modify and Transform groups; the screen arranged once 2D is
+| Step | Work | Done when |
+|---|---|---|
+| V53 | Architecture discussion, in progress | The owner closes the discussion on project ownership, reference identity and the Rust dependency boundary. Record the conclusions in DECISIONS. |
+| V51.4 | Saved-book transactions (U4) | Two processes propose different lines from one base. The acknowledged line alone survives reopen, the loser sees a conflict, and a fresh inspection sees the winner. Test interruption and retry around replacement. Cover the native model save under the same rules. |
+| V51.1 | Region construction | Close a radius 10 mm semicircle with its diameter shifted along itself by 0.0000008 mm. Both orders and directions give a valid loop or a named refusal through Rust, Wasm and MCP. The session remains usable. |
+| V51.2 | True region boundaries | In a 10 mm square add a 3 mm inward spur and a loose stroke with displacement (2,1) mm. Boundary gives one outline, Area gives 100 mm² and 40 mm, and hatch agrees. Also test a real divider and a bridge to a hole. |
+| V51.3 | Dimension references (U6) | Trim the right edge of a rectangle while keeping four spans. The dimension on the bottom midpoint stays there through undo, redo and reopen. Split or lost targets with no unique successor are visibly unresolved. Cover old books. |
+| V51.9 | Placed vectors on paper | A 1 mm path scaled by 0.0000005 survives page conversion or returns a specific printable-geometry refusal. Verify omissions in the browser and CLI. |
+| V51.8 | Issue calibration | An independent check reads the PDF viewport and converts 20 paper mm to 1,000 model mm. Changing only the conversion factor tenfold fails it. Retain the rendered page checks and track reader availability under Q22. |
+| N11 | 2D acceptance | From a fresh sheet, set A4 and 1:50 by hand and through MCP. Snap and dimension a closed line-and-arc profile with a hole, edit a different edge, save, reopen and issue. Check references, lengths, holes and actual PDF calibration in both runs. |
+| V51.10 | Interactive regions | Benchmark 64, 256 and 1,024 separate circles in the optimized analysis module. Repeated picks reuse unchanged geometry, agree with a clean build after edits and undo, and meet the existing hover gate. Record cold and warm work and peak memory separately. |
+
+After V51.10, in order: M9 offset and M10 array, into the Modify and Transform groups; the screen arranged once 2D is
 complete (V16): every command's place, the groups that rest, custom profiles imported and exported in the same
-format (V13); Pad routing (one line across three painted papers, one undo, reopen); then basic 3D
-([MASTERPLAN](docs/MASTERPLAN.md) §6 step 2: K1 topology in `crates/kernel`, own extrusions, OCCT kept for
-comparison), when the 3D key wakes. The pad's media and paper (BACKLOG S6.4 onward) and material M2's cell patterns
+format (V13); Pad routing (one line across three painted papers, one undo, reopen). Then qualify the comparison
+host and the 2D handoff in this order before basic 3D ([MASTERPLAN](docs/MASTERPLAN.md) §6 step 2).
+
+| Step | Work | Done when |
+|---|---|---|
+| V51.6 | Profile and section integration (U3) | Use the shared local-origin maths. Squares of side 0.05 and 0.1 mm at 8.5 km retain orientation and area within the stored-coordinate budget. Include shallow arcs, holes and reversal. Update workspace edges and their checks together. |
+| V51.5 | Section cache | Compare cached and individual cuts at Z = 45 mm. Include a second occurrence offset by 0.0005 mm and a 1,200 mm part tilted by 0.00004 rad. Check plane residuals, closure, dimensions and quality, also under mirror and reordered instances. |
+| V51.7 | Generated face identity | Two openings with aligned heads and sills resolve to four distinct faces through edits, undo and reopen. Use generating spans and bounded support. Genuine ambiguity blocks dependent writes. Carry the fixture into our extrusion and cut stages. |
+
+Then K1 topology and the checker, followed by our own K2 extrusion and section. The 3D key wakes with a
+qualified workflow. The pad's media and paper (BACKLOG S6.4 onward) and material M2's cell patterns
 have no slot yet, nor V45 (the pad picks Ludwig's sheets and views to trace). The agent build (N3's direct loop and the owner's host) starts after N11 (owner, 2026-12-16). During the 2D queue Preview 0 takes only the fixes that keep it a trustworthy comparison host.
 
 ## Follow-on architecture milestones
 
-These milestones run in the established product order. Early tests can inform later decisions.
-
-| --- | --- |
+These milestones record scope and evidence. The queue above owns the order.
 
 ## 1. Qualify the 3D comparison backends
 
@@ -57,7 +77,7 @@ Run the same headless sequence on two open-source kernel candidates: sketch, ext
 - [x] First receiving-app import: an open-source CAD application on OCCT 7.8.1 opened the millimetre and metre AP242 frame files. Both returned one valid solid, 1,200 × 1,600 × 90 mm bounds, 63,457,819.06423 mm³ volume and two R1275 circular edges.
 - [ ] Exchange: qualify second-round-trip losses through a receiving application, additional fixtures and the supported entity subset.
 - [ ] Reproduce the better run on a second machine or a clean build with the same numbers.
-- [ ] Decision record in `docs/decisions/kernel.md`: backend, license and redistribution obligations, measured tradeoffs, rejected candidate and why. No selection before the reproduced numbers exist.
+- [ ] Record the reproducible baseline and retire comparison code from the product build as our own capabilities qualify. Retain independent fixtures and a separate test runner until the comparison work ends.
 
 **Qualification (2026-12-09):** Preview 0 is runnable (see below). `ludwig qualify` runs the fixture end to end on OCCT 7.9.3: `pass`, 139/139 checks, volume deltas below 1e-6 mm³ (2e-5 mm³ via the metre file); without `--features occt` it exits 3. Truck 0.6 fails 22 of 88 checks plus 5 steps (`crates/geometry-truck/README.md`). The kernel runs on a worker thread; past `--timeout` seconds the report ends with a failing `watchdog` step. Timings are recorded per step; peak memory is not yet.
 

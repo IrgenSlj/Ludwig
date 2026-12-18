@@ -33,8 +33,36 @@ live in the ignored `lab/kernel/`.
 7. **Deterministic.** The same input gives the same output and the same
    entity order on every platform, wasm included. No hash-map iteration
    reaches a decision.
-8. **Oracle-gated.** An operation is done when it matches the reference
-   kernel's exact numbers on the shared fixtures (`ludwig-qualify`).
+8. **Independent checks.** Qualify each operation against analytic results, topology invariants and
+   adversarial cases. Compare shared fixtures through `ludwig-qualify` while the reference is available.
+   Record discrepancies and resolve them against the stated geometry contract.
+
+## Retiring the comparison backends
+
+The product kernel is our Rust implementation. The temporary backends provide measurements for qualification.
+Keep a capability table at the host. A failing or unsupported operation gives a typed diagnostic. The same
+input must have the same meaning on every product host.
+
+1. **Before K1**, record fixtures with inputs, units, tolerance, expected topology and measures, rejection
+   cases and derivations. Keep version-specific observations in the ignored lab. For each feature we study,
+   write the algorithm and failure cases in our own words in `lab/kernel/`, cite the paper, close the
+   reference and implement from the note and paper. See DECISIONS "Accepted: kernel provenance".
+2. **K1 experiment, proposed.** Compare storing rounded vertex positions with deriving planar corners from
+   their supporting planes. Rotate a prism and slice it at 40 levels. Check closure, incidence, winding,
+   tolerance growth and area against analytic results. Test three near vertices where the two extremes
+   disagree. Require an admissible common point for the whole group or report ambiguity. Permute allocation
+   order. Keep the decision independent of arena indices. Test curved joins before generalizing the rule.
+3. **K2 handoff, proposed.** Accept a certified planar region with a local frame, oriented loops, holes and
+   source spans. A prism with a through opening can sweep the inner loop directly. Qualify Boolean cuts
+   separately. Return the checked body and the correspondence of its faces and edges to the inputs. Compare
+   closed-form volume, section loops, names and rollback. K3 adds the arched fixture.
+4. **Product switch.** Gate each advertised capability on its own fixtures. A clean product build and its
+   supported workflows must pass without comparison libraries installed or linked. Test native and Wasm
+   feature graphs separately. Move comparison adapters out of product composition, build defaults and
+   release checks together. Verify independent readers for issued files.
+5. **Removal.** Once the remaining comparisons have reproducible independent tests, remove the temporary
+   adapters and native bridge, keeping the neutral fixture runner. Check that the product opens earlier
+   documents and reports any unsupported feature before editing or saving.
 
 ## Data model
 

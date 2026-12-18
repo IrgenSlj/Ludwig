@@ -18,10 +18,9 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
 
 ## Accepted direction: modeling kernel
 
-- **Status:** our own Rust kernel, built in stages (`docs/KERNEL.md`,
-  MASTERPLAN P1). OCCT, behind the owned bridge, is the test oracle and the
-  stopgap backend. Each stage passes the fixture checklist below before the
-  engine uses it.
+- **Status:** our own Rust kernel, built in stages ([KERNEL](../KERNEL.md), MASTERPLAN P1).
+  The owner confirmed on 2026-12-18 that comparison backends are temporary. Each capability earns its
+  place in the product through independent tests. Follow the [retirement criteria](../KERNEL.md#retiring-the-comparison-backends).
 - **Fixture:** `fixtures/modeling/frame-detail.md`.
 - **Evidence required:** the plan's kernel checklist in PLAN.md section 1,
   run twice with identical numbers.

@@ -18,6 +18,18 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **AI routing and approval defaults:** which models run on-device vs remote, and the default approval policy per
   risk class.
 
+## Proposed: one transaction for a linked project (V53, 2026-12-18)
+
+- **Proposal.** Keep independent books and the comparison preview working. When a planar feature first
+  drives a solid and two placed views, let one project session own their common revision, references and undo.
+  Leave the Pad book independent. [Design and acceptance case](../ARCHITECTURE.md#project-architecture-proposal).
+- **Evidence.** V51 reproduced a dimension jumping to a different span, ambiguous names on aligned openings
+  and a save acknowledging another writer's geometry. All three need identity checks at the point of change.
+- **Alternatives.** Synchronizing separate commits would require recovery from partially applied edits.
+  Moving every book and tool into a shared model immediately would couple the standalone Pad to 3D work.
+- **Review.** Prove the shared opening edit, retry, undo, old-file migration and clean rebuild. Revisit
+  the boundary if an independent project link needs its own revision or the shared model pulls 3D into Pad.
+
 ## Ludwig is one program; the pad is its sketch supermode (V39–V46, 2026-12-16)
 
 - **Status:** accepted (owner, 2026-12-16: "Ludwig is one (includes 2D, 3D and the pad)"; "try to avoid double

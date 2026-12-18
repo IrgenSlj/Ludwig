@@ -1,12 +1,147 @@
 # Architecture: foundation contracts
 
-See [the 2D-first model, drawing and agent plan](AGENT-MODEL.md) for current delivery order, host capabilities and tests.
+[PLAN](../PLAN.md#now-and-next) owns the queue. [WORKSPACE](WORKSPACE.md) describes the crates that exist.
+[AGENT-MODEL](AGENT-MODEL.md) lists host capabilities and tests. The Rust examples below are design sketches.
+Changes to accepted contracts go through [DECISIONS](DECISIONS.md).
 
-The types and rules every later feature builds on. [MASTERPLAN.md](MASTERPLAN.md)
-says what gets built and in what order; this file fixes the contracts so that
-Assist, Pro and Studio can all sit on them unchanged. The Rust below is a design
-sketch, not compiled code. Field names may change; the rules may not without an
-entry in [DECISIONS.md](DECISIONS.md).
+## Project architecture proposal
+
+**For owner discussion, V53, 2026-12-18.** Build Ludwig as one local Rust application with separately testable
+libraries. A project can begin with a single planar figure. Keep the same authored figure when it drives a solid,
+appears on two sheets and acquires a construction role. A person and an agent can take turns editing that figure.
+The project owns the edit, its consequences and its place in history.
+
+### The first linked project
+
+Draw a rectangular frame with a 980 × 1,180 mm through opening. Extrude it 90 mm, place six occurrences
+and show it at 1:50 and 1:10. Pick a jamb in either view or identify the opening by a typed reference.
+Widen the opening to 1,000 mm about its centre. Before accepting, show the two moving jambs, the six affected
+occurrences and the sheets that will change. Both routes must produce the following results.
+
+- One definition rebuilds. The opening widens by 20 mm. Each solid loses 2,124,000 mm³. Its placements stay fixed.
+- The new width measures 20 mm and 100 mm on the two sheets. Both report 1,000 model mm. A paper note stays put.
+- The chosen jamb remains identifiable. A reference with two plausible successors prompts for a choice.
+- A concurrent hand edit invalidates the prepared change. Retrying an acknowledged request returns its receipt.
+  One undo restores every affected representation. Reopening and rebuilding from scratch gives the same geometry.
+
+This is the proposed proof for basic 3D. N11 independently qualifies issued 2D drawings. A polygonal opening
+tests the full path at K2. The arched reference fixture adds curved geometry at K3.
+
+### What owns a value
+
+| Question | Authority | What can be rebuilt |
+|---|---|---|
+| What did the designer specify? | Versioned project data. Named parameters, work planes, 2D paths, ordered features, definitions, occurrences, views, annotations and typed properties | Dependency order, search indexes and selection sets |
+| What is the shape? | Evaluated analytic curves and checked boundary representation at a stated revision | Regions, bodies, exact sections, measures and generated names |
+| What is printed? | Authored view placement, paper size, annotation and issue settings, pinned to a project revision | Visible curves, hatches, page marks and output bytes |
+| What was issued? | A frozen deliverable and receipt identifying the revision, settings, evaluator version and checks | A later regeneration is a new issue when the result changes |
+| What is being tried? | A session holds a proposal. Each editor owns its camera, selection, tool gesture and overlays | Ghost geometry, previews, meshes and graphics buffers |
+
+Keep three kinds of 2D content explicit. **Model geometry** lives in a work plane in model millimetres.
+**Projected geometry** comes from a named view and can lead a pick back to a model input. **Paper ink** lives
+in paper millimetres. A scale change resizes a placed view. Changing a legacy scaled page retains its existing
+measurement semantics. Turning paper ink into model geometry is an explicit operation with a preview of the frame,
+scale and resulting size. Perspective traces need an explicit calibration or reconstruction step.
+
+The Pad keeps its own book, undo and settings. It can trace a revision of Ludwig and propose a transfer with
+source IDs. Acceptance creates project entities in one project transaction. A later change to the Pad book
+requires another explicit transfer. The standalone Pad uses the same book and tools.
+
+### Rust boundaries and migration
+
+Use the existing workspace. Start with modules and concrete types. Extract a crate when it enforces a real
+dependency boundary or a second host needs it. Keep changes to the layer table and workspace map in the same step.
+
+| Area | First change to existing Rust | Boundary to introduce when needed |
+|---|---|---|
+| Numeric and planar geometry | Share local-frame integration through `math`. Keep analytic paths, intersections, arrangements and snap constructions in `plane`. | One validated planar profile with oriented outer and inner loops, frame, units and source span intervals for drafting and extrusion. |
+| Solids | Keep `geometry` as the contract and `engine` as the consumer. Add `kernel` at K1 with the first checked body. | The kernel uses `math` and reuses `plane` for planar operations. Implement the adapter at K2. Pass loop sets directly for prism holes. Make unsupported exchange explicit. |
+| Authored data | Retain `sketchbook` for books and `engine::model` for the preview. Introduce typed IDs at the first persistent reference. | Extract pure project data and migrations into `model` when a figure first drives both a model feature and a view. Keep Pad tools and kernel handles outside it. |
+| Transactions | Reuse the two existing writers in their respective documents. Have each prepare checked changes from an immutable base. | For a linked project, one `engine::Session` owns the root and publishes one revision. Reuse pure preparation from the domains. Remove independent commits and undo stacks from the linked path. |
+| Commands | `ops` owns IDs and lifecycle. Domain crates own typed arguments, validation, execution, checks and examples. | Assemble the available handlers once per host. Derive command help, forms and agent schemas from each handler's descriptor. Require an executable fixture for each advertised capability. |
+| Views and issue | Reuse the existing page and lettering pipeline. Bind each derived mark to its source, view transform and editing policy. | Extract a shared vector output module when model views supply marks. Keep display tessellation outside measurement and issue. |
+| Hosts | Keep CLI, browser bridges, file I/O, model providers and MCP at the edges. | A desktop host wires the same Rust libraries in process. A headless host can inspect, evaluate and issue without a window or model provider. |
+
+The proposed direction of **Rust imports** is from left to right. Each box here can start as a module.
+
+```text
+host → application commands → project session → authored model → plane → math
+                                        └──→ evaluation → geometry → plane
+host → kernel implementation → geometry, plane, math
+host → drafting → sketchbook → plane, material, ops
+host → MCP → agent → document port
+```
+
+Keep product algorithms in our Rust sources. For each existing external primitive, record its purpose,
+replacement cost and independent tests. Use the existing approval rule while the owner reviews the final
+dependency boundary. Keep browser input, graphics, native storage and provider I/O behind narrow host bindings.
+Build and test the headless core offline from a prepared toolchain and pinned inputs.
+
+The host supplies the kernel to evaluation and implements the document port over the active session.
+Use enums for closed domain choices and traits at replaceable boundaries. Keep provider messages and transport
+JSON in adapters. A command handler receives typed inputs and returns a checked change or a structured error.
+Keep the current book codec readable. Move shared semantics first and retire old implementations only after
+the same fixture passes through their replacement.
+
+### Identity across edits
+
+An entity has a durable, document-scoped ID. A path has durable span IDs. A generated face has a feature ID,
+an output role and generating references. An occurrence selects a particular placement. A view adds presentation
+context. A kernel arena index lasts for one evaluation. A wire ordinal lasts for one response.
+
+For each edit, record how old references correspond to new ones, including changes in orientation and parameter
+interval. A split can preserve an anchored point on one child. A midpoint of an entire span may need a decision.
+A merge retains all contributing sources. Coplanar faces need their bounded source intervals. Use geometry to
+check a proposed match. Return a unique target, candidates, a removed target or insufficient evidence.
+Show the last known point and reason on unresolved annotations. Block dependent writes and flag affected issues.
+On old files, resolve an ordinal against the original path before allocating stable IDs. Preserve uncertainty if
+an earlier edit already destroyed the evidence.
+
+### One operation from either surface
+
+1. **Read.** Inspect a bounded page at a project ID, revision and target scope. Carry units, frame, occurrence
+   and source IDs. A human pick resolves against exact geometry. A typed request can supply the same reference.
+2. **Prepare.** Resolve inputs and permissions against that scope. Apply a domain command to a private candidate.
+   Check affected references, geometry and requested outcomes. Return a visual overlay and a structured change set
+   from the same result. Include indirect changes, omissions, unresolved references and checks that could not run.
+3. **Decide.** Bind approval to the specific proposal, scope and checks. A hand gesture can accept on release.
+   Agent grants can limit the actor to inspection or proposals. Issuing files has a separate grant.
+4. **Commit.** The writer rechecks the base and authorization. Publish a single validated root and history entry.
+   A retry key identifies one request and its recorded result. Reusing the key with a different payload is an error.
+   Undo publishes a new revision and keeps the allocation high-water mark.
+5. **Observe.** Return the receipt and changed IDs. Each client can fetch the exact values, preview and reasons
+   for that revision. A stale proposal must be prepared and reviewed again. The agent can resume from the receipt
+   after a lost response. The person can inspect its actions, interrupt it and undo the accepted batch.
+
+Start with direct, synchronous Rust calls. Let a gesture update a disposable preview locally. Send expensive
+work to bounded workers with immutable inputs. The writer installs only results matching the project,
+revision and request generation. Each worker owns any transient kernel handles it uses.
+
+### Evaluation, recovery and growth
+
+Keep an explicit, acyclic list of dependencies per feature. Validate cycles before accepting a definition.
+If constraints become necessary, put coupled equations inside one solver operation with diagnostics. A measured
+dimension reads its source. A driving dimension proposes a change to an identified parameter. An approved view
+edit follows that link back to its source and regenerates downstream views.
+
+Key a cached result by the inputs that affect it, including tolerance policy, evaluator version and geometric
+frame. Use a normalized local plane and body generation for a section. A camera move touches display work.
+A placement change updates the occurrence and affected views. A style change invalidates presentation. A
+geometry change invalidates dependent geometry. Compare cached and clean results after every fixture edit.
+Keep correctness checks for analytic outputs independent of frame time and mesh quality.
+
+Distinguish an in-memory revision, a durable save and a published issue. For saved-book commands, stage
+the candidate before publishing success. Serialize cooperating writers per document with a stable lock across
+replacement. Check the disk base under the lock, create an exclusive sibling temporary file, sync and replace,
+then complete the platform's durability steps. Persist the receipt with the saved revision. After an uncertain
+replacement read back the revision and request ID before retrying. Browser storage needs its own atomic
+transaction and two-tab test. Route live clients to the active writer.
+
+Prefer a versioned snapshot of authored data with explicit migrations and recoverable saved revisions.
+Prove both existing file families reopen, preserve IDs and units, and survive interrupted upgrades. Keep a
+bounded local history. Add journaling or chunked storage when measured save cost or crash recovery requires it.
+Keep classifications, issue states and workflow rules as typed properties and commands above the kernel.
+An architecture, exchange or fabrication workflow earns its first module with a real consuming deliverable.
 
 ## Invariants
 
@@ -20,9 +155,8 @@ entry in [DECISIONS.md](DECISIONS.md).
    caller asks for a fresh proposal. Nothing is merged silently.
 4. **One gesture, one undo step.** A drag, a modal tool or an agent batch
    commits once. Cancelling leaves no step.
-5. **Exact truth flows down, pictures flow up.** Measurements, sections,
-   snap targets and drawing dimensions come from the exact B-rep. Meshes and
-   GPU buffers are derived, disposable and never persisted.
+5. **Exact geometry.** Measurements, sections, snap targets and drawing dimensions come from
+   analytic 2D geometry or the checked solid. Meshes and GPU buffers are disposable.
 6. **Outputs are functions of a revision.** A mesh, view, sheet or export is
    keyed by `(revision, inputs)` and may be cached, recomputed or done
    headless.
@@ -267,27 +401,19 @@ UI thread ──link──► engine thread (Session, single writer) ──► w
   the base at the writer before installing document changes. Publish export files only for accepted results.
 - Each worker owns its kernel session. Shape handles stay in their originating session. Use direct Rust calls
   within the writer and add async I/O at the native provider or transport boundary when needed.
-- Evaluate a restartable OCCT process with crash, hang and retry tests before promising hard cancellation or crash
-  recovery. The existing public preview runs its test kernel in Wasm and the shared 2D writer runs in the page.
+- Keep comparison jobs isolated. Test crashes, hangs and retries before relying on process recovery.
   [Runtime milestone](../PLAN.md#follow-on-architecture-milestones)
 
 ## Workspace rules
 
-- **Layout:** `crates/*` are libraries, and the `cli` binary is the only
-  native entry point (`qualify`, `serve`, `ctl`, `chat`, `gui`). `shell` is a
-  library with a wasm entry point. It depends on `model`, `ops`, `link` and
-  `render`, never on `engine`; `cli gui` wires the two together in-process.
-- **Pure crates** (`geometry`, `model`, `ops`, `link`, `sketch`, `produce`) do
-  no file, network, thread or process I/O and build for
-  `wasm32-unknown-unknown`. `render` does GPU work and no other I/O.
-- **A crate is created when real code moves into it**, never as an empty
-  placeholder: `model` from `engine::model`; `ops` started from the pad's
-  catalogue (W1), and `engine::command` moves in next.
+- [WORKSPACE](WORKSPACE.md#rules) owns the allowed dependencies and host boundaries.
+  Keep file, network and process I/O in hosts. Create a crate when real code moves into it.
+  Test resolved dependencies for native, browser, comparison and development builds, including renamed
+  and optional dependencies. Keep model providers out of drafting and solid kernels out of standalone Pad.
 - **Toolchain** pinned in `rust-toolchain.toml`. Release builds use LTO and
   one codegen unit.
-- **Unsafe:** every crate has `#![forbid(unsafe_code)]` except
-  `geometry-occt`, whose only unsafe item is the `cxx` bridge declaration.
-  New unsafe code needs a `SAFETY:` comment and a reason in review.
+- **Unsafe:** the workspace denies unsafe code by default. Review the narrow bridge exceptions in
+  the workspace map. Require a safety explanation for each new exception.
 - **Licence gate:** `deny.toml` permits only the licences listed in
   [MASTERPLAN.md](MASTERPLAN.md) §7. `cargo deny check` fails
   on anything else, including transitive crates.

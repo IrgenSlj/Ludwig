@@ -1,13 +1,9 @@
 # Masterplan
 
-How the three ways of using Ludwig share one engine, which modules exist and
-how information moves between them, and the order to build them in. It sits
-above [PLAN.md](../PLAN.md) (milestones) and [spec/](spec/README.md) (module
-engineering). The contracts every module builds on (document model, edits and
-proposals, the command registry, the session protocol) are in
-[ARCHITECTURE.md](ARCHITECTURE.md). Decisions marked **Proposed** become entries in
-[DECISIONS.md](DECISIONS.md) once their spike passes. The evidence and
-comparisons behind them are in the local `lab/research/masterplan/`.
+This is the product direction. [PLAN](../PLAN.md#now-and-next) owns the build order.
+[WORKSPACE](WORKSPACE.md) describes the actual crates. [ARCHITECTURE](ARCHITECTURE.md) holds the contracts
+and the proposed path from separate documents to a linked project. [DECISIONS](DECISIONS.md) distinguishes
+accepted choices from experiments. Original comparisons live in the local `lab/research/masterplan/`.
 
 ## 1. Three modes, one engine
 
@@ -113,44 +109,15 @@ dry-run, propose and commit contract (spec/07, spec/15) made visible.
 
 ## 2. Modules
 
-```
-                    ┌──────────── clients ─────────────┐
-   shell (egui) ── viewport ── input bar ── panels      agent runtime      mcp      cli      produce (later)
-        │              │                                     │              │        │          │
-        └──────── render (wgpu) ◄── display meshes           └──────┬───────┴────────┘          │
-                                                                    ▼                           │
-                              ops: command registry (params schema, prompts, bindings, ai docs) │
-                                                                    │                           │
-                                         link: in-process or WebSocket, same messages ◄─────────┘
-                                                                    │
-            engine: document · session (single writer) · evaluation · query · naming · persist
-                                                                    │
-                     sketch (2D + constraint solver)     geometry (units, tolerances, profiles, KernelAdapter)
-                                                                    │
-                                                      geometry-occt (the only C++ and unsafe code)
-```
+The [workspace map](WORKSPACE.md#crates) is the inventory. The [project proposal](ARCHITECTURE.md#project-architecture-proposal)
+describes which Rust boundaries grow out of it. Follow the path of a design change through the current modules.
 
-| Module | Owns | State |
-|---|---|---|
-| `geometry` | f64 math, units, tolerance budgets, profiles, placements, the `KernelAdapter` trait | Built |
-| `geometry-occt` | Exact solids, booleans, sections, STEP, hidden-line projection | Built (OCCT 7.9.3) |
-| `sketch` | 2D entities, snapping maths, constraint solver | New |
-| `sketchbook` | Hand sketches and notes on sheets over views, drawing sheets, tables or blank pages; pen geometry, eraser, lasso, undo, merge, `ludwig.sketch/1`. Never edits the model: a sketch reaches the agent as strokes plus what they lie on, and the answer is a proposal | Started |
-| `model` | Document types, ids, `Edit`, `ChangeSet`, pure `apply`, schema migrations. Pure, builds for wasm | New (split from `engine::model`) |
-| `engine` | `Session` (single writer), propose/commit, evaluation, exact queries, generative names, save, engine thread and kernel workers. Native | Built (Preview 0 scope) |
-| `ops` | The command registry: typed parameters, prompt sequences, bindings per keymap preset, preconditions, AI descriptions and examples; the canonical command-language parser and printer. Pure | New (split from `engine::command` and the client code) |
-| `link` | The session protocol: commands, proposals, change sets, mesh deltas, queries. Runs in-process on desktop and over WebSocket for the web and hosted sessions | New (grows out of `preview`'s JSON API) |
-| `render` | wgpu renderer: meshes, edges, picking, sections, overlays. Works offscreen too, so the agent can request views | New |
-| `shell` | egui application: viewport host, input bar, panels, modal tool runtime, keymaps | New; replaces `apps/web` after the spike |
-| `agent` | Model loop, tool set, context assembly, project memory, evaluation suite | New |
-| `mcp` | Exposes the same tool set to external agents (rmcp) | Scaffold |
-| `produce` | Views, hidden-line linework, annotations, sheets, PDF, SVG and DXF | Later (Studio's core, built locally first) |
-| `cli` | `ludwig` binary: qualify, serve, run scripts, headless jobs | Built |
-
-Dependency direction stays as in [WORKSPACE.md](WORKSPACE.md): geometry, then
-engine, then ops and link, then clients. `render` depends only on mesh types,
-not on the engine. The agent, MCP and the shell are peers: none can do
-anything the others cannot.
+- `ops` gives every command an identity. The drafting handlers use `plane` and the sketchbook writer. The 3D
+  preview has typed commands in `engine`. Its comparison adapters sit behind `geometry`.
+- `math` supplies the common numerical model. The future solid kernel builds on it and reuses planar geometry.
+- `sketchbook` owns the current book, dimensions, display records and vector page. `material` supplies hatching.
+- `agent` exposes the document tools and `mcp` serves them. The optional model loop consumes the same tools.
+  Browser bridges and the native CLI compose their hosts. A headless document operation needs no renderer.
 
 ## 3. Information flows
 
@@ -194,36 +161,10 @@ stale result is dropped.
 Each entry gives the reason, the evidence summary, the spike that confirms it
 and what would reverse it.
 
-**P1. Kernel: our own Rust kernel is the product kernel; OCCT is the oracle
-and the stopgap.**
-- **Reason:** the kernel is the core of a precision tool. Owning it gives
-  the web build, determinism, provenance that feeds generative names, and
-  features no general kernel offers (building elements, drawings from
-  sections). OCCT is 3.1 M lines, and Ludwig needs an estimated 5–10 % of the
-  relevant parts.
-- **Evidence:** OCCT passed the fixture 139/139 and Truck failed it. A
-  single-author Rust kernel built with agents reached analytic booleans,
-  fillets and STEP in about three months (unverified until it runs our
-  fixture). The main earlier pure-Rust effort was shut down after six years,
-  so scope discipline is the risk.
-- **Consequences:** a `kernel` crate is built in the stages of
-  [KERNEL.md](KERNEL.md):
-  - K0: math and predicates (built 2026-12-11; since W0 the base crate `crates/math`, `ludwig-math`);
-  - K1: half-edge topology and the checker;
-  - K2: prismatic booleans and sections;
-  - K3: cylinders;
-  - K4: hidden-line drawings;
-  - K5: layers, fillets, clash and STEP write;
-  - K6: freeform and fabrication.
-
-  Each stage is driven by the process stage that needs it. Each stage is a second `KernelAdapter` that must match OCCT on the same
-  fixture before the engine uses it. OCCT stays an optional backend and the
-  test oracle. It is never extended with features our kernel cannot plan
-  for. It is clean room by rule: reference code is read, never translated
-  (DECISIONS, "Kernel provenance").
-- **Reverses if:** a stage overruns its budget twice. Then we fall back to
-  OCCT for that stage, or adopt a permissive Rust kernel that passes the
-  fixture.
+**P1. Ludwig owns its Rust kernel.** The [kernel stages](KERNEL.md#operations-and-queries-by-stage)
+advance by qualified operation. Keep the comparison harness while it provides independent evidence. If a
+stage proves too broad, narrow the supported geometry, return a named refusal and add the missing fixture.
+The [retirement criteria](KERNEL.md#retiring-the-comparison-backends) govern removal from the build.
 
 **P2. UI: egui + eframe + wgpu, on native and web from one codebase.**
 - **Evidence:** a shipped open-source viewer uses this exact stack on desktop
@@ -271,7 +212,13 @@ and the stopgap.**
   muscle memory and suits the input bar.
 - **Starter set:** about 40 commands, listed in `lab/research/masterplan/commands-ux.md`.
 
-**P5. Agent interface: a few coarse tools, with a command batch at the centre.**
+**P5. People and agents share commands.** Today the tool table exposes discovery, inspection, measurement,
+proposal and controlled commit. The [agent plan](AGENT-MODEL.md#hosts) owns the surface and its evaluation.
+Qualify a batch on one base revision with named intermediate results when a real workflow needs it. Compare
+the resulting document and evidence across hosts. A model provider is optional.
+
+The following batch experiment would need a separate evaluation before extending that surface.
+
 - **Tools:**
   - `run`: a batch in the canonical command language, with named results.
     It is dry-run by default and returns the diff. Code-shaped actions beat
@@ -307,17 +254,9 @@ and the stopgap.**
 - **Reverses if:** on the suite of about 30 tasks, typed single calls match the
   batch on accuracy and tokens.
 
-**P6. Drawings: exact projection in the kernel, everything else in Rust.**
-- **In the kernel:** hidden-line projection, run as a supervised job with a
-  polygonal fallback.
-- **Rust-owned:** sheets, line styles and annotations.
-- **Output formats:**
-  - PDF with krilla.
-  - SVG.
-  - DXF with dxf-rs.
-  - No DWG writer unless customers require one (only commercial libraries
-    write current versions).
-- **Dimensions:** always from exact queries.
+**P6. Drawings.** Derive sections and visible curves from exact geometry. Keep page layout, annotations,
+lettering, SVG and PDF in our Rust pipeline. Reuse that pipeline for model views. Qualify each exchange format
+against a defined subset and an independent receiving tool.
 
 **P7. Constraint solver: our own, in Rust.**
 - **Method:** Levenberg–Marquardt or dog-leg on the Jacobian, with
@@ -355,7 +294,7 @@ replaced by the order below.
 
 The [model, drawing and agent plan](AGENT-MODEL.md) specifies the Rust boundaries and the passing evidence for each step.
 
-1. Complete the shared 2D commands in [PLANE](PLANE.md), with naming and recovery regressions in [BACKLOG](BACKLOG.md). Use one session and catalogue for Ludwig and Pad. Prove a headless book reader, editable planar views, print scale and independently readable vector output. Serve the drafting tools over stdio MCP first ([hosts](AGENT-MODEL.md#hosts)), with scripted transcripts before a local model trial; the order is [PLAN](../PLAN.md#now-and-next). Plan standalone Pad packaging after Ludwig 2D.
+1. Complete the shared 2D commands in [PLANE](PLANE.md), with naming and recovery regressions in [BACKLOG](BACKLOG.md). Reuse one session implementation and catalogue for the separate Ludwig and Pad books. Prove a headless book reader, editable planar views, print scale and independently readable vector output. Serve the drafting tools over stdio MCP first ([hosts](AGENT-MODEL.md#hosts)), with scripted transcripts before a local model trial; the order is [PLAN](../PLAN.md#now-and-next). Plan standalone Pad packaging after Ludwig 2D.
 2. Qualify the 2D profile handoff and build basic 3D for Ludwig in order of tested need. Keep OCCT and the existing 3D preview for comparison and qualification. Start with polygonal extrusion, then analytic arcs and sections. Prove a model input driven from a 2D view and verify exchange separately.
 3. Complete the base package with the direct model loop and the owner's agent host over the same tool table, and MCP for the 3D commands. Extend the 2D baseline to the qualified 3D commands. Prove contextual inspection, reviewable proposals, user intervention and revision conflicts through both surfaces.
 4. Add CAD, BIM and CNC capabilities as phase workflows demonstrate demand. Issue revision-bound drawings and quantities. Pilot a phase-specific handoff in independent consuming software before expanding exchange or fabrication coverage.
@@ -367,15 +306,19 @@ Ludwig's repository is open source under MIT or Apache-2.0. Its dependency
 policy also supports commercial distribution and hosting.
 `deny.toml` enforces the dependency policy on every crate in the shipped build, transitive
 ones included: `cargo deny check` runs licences, known vulnerabilities and
-unsound code, banned crates, and sources (crates.io only). The shipped build
-is `--no-default-features --features occt`. The Truck adapter is a
-development-only feature and never ships: it pulls a C library and crates
-with open security advisories.
+unsound code, banned crates, and sources (crates.io only). The current native check uses
+`--no-default-features --features occt` during comparison. The target product build uses our Rust kernel.
+Move the check to that graph when it becomes the product entry point.
 
 **Allowed:** MIT, Apache-2.0 (with or without the LLVM exception), BSD-2/3,
 ISC, Zlib, Unicode-3.0, BSL-1.0, CC0. **Not allowed:** GPL, AGPL, SSPL,
 BUSL, "non-commercial" or field-of-use terms, and dual licences where the
 permissive side is missing.
+
+The workspace manifests and lockfile identify current dependencies. Library and framework ideas in §4
+are research candidates. Each new dependency requires owner approval under the shared rules.
+
+The following is the historical dependency assessment. Current policy and build selection take precedence.
 
 | Component | Licence (checked 2026-12-11) | Use |
 |---|---|---|
