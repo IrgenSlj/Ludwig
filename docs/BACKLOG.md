@@ -446,4 +446,5 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V48 | Clean the whole repo of old code, docs and text that are dead or clutter; README and every relevant doc updated, merged or rearranged so no clutter loads in every session | Done 2026-12-16: memory, AGENTS, README, DEVELOPMENT, PLAN, PLANE, BACKLOG compacted; the 2026-12-15 review moved to `lab/research/`; no dead code found |
 | V49 | Sharpen the plan, then go on building | Done 2026-12-16: M13 steps 13.1–13.4 sharpened in PLANE |
 | V50 | Wrap up the session; leave the repo clean and ready for the next | Done 2026-12-17: 14.5 committed, the tree clean, the next step N11 in PLAN Status |
+| V51 | Review the 2D and 3D geometry and Rust engineering, identify defects and gaps, and propose fixes | Reviewed 2026-12-18 in `lab/research/engineering-review-2026-12-18/`; proposed fixes for owner review before N11 |
 
