@@ -433,3 +433,51 @@ fn the_arched_frames_region_is_kept_over_mcp_to_its_exact_perimeter() {
     client.close();
     assert_eq!(lines_on(&path), 5);
 }
+
+#[test]
+fn an_unwritable_region_reports_its_arc_error_and_leaves_the_session_usable() {
+    for order in 0..8 {
+        let path = book(&format!("shifted-diameter-{order}"), EMPTY);
+        let mut client = Client::start(&path, &[]);
+        let mut ends = [[10.0, 0.0], [-10.0, 0.0]];
+        let mut diameter = [[10.0 - 0.8e-6, 0.0], [-10.0 - 0.8e-6, 0.0]];
+        if order & 1 != 0 {
+            ends.reverse();
+        }
+        if order & 2 != 0 {
+            diameter.reverse();
+        }
+        let mut calls = [
+            ("arc", json!({"center": [0, 0], "start": ends[0], "end": ends[1], "ccw": order & 1 == 0})),
+            ("line", json!({"refs": diameter})),
+        ];
+        if order & 4 != 0 {
+            calls.reverse();
+        }
+        for (row, args) in calls {
+            client.draw(row, args);
+        }
+
+        let bytes = std::fs::read(&path).unwrap();
+        let read = client.call("inspect", json!({"what": "items"})).unwrap();
+        for (tool, row) in [("propose", "boundary"), ("measure", "area")] {
+            let reply = client.request(
+                "tools/call",
+                json!({"name": tool, "arguments": {
+                    "revision": read["revision"], "sheet": read["sheet"], "row": row, "args": {"at": [0, 5]}
+                }}),
+            );
+            assert_eq!(outcome(&reply), Err("refused".into()));
+            let error: Value = serde_json::from_str(reply["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+            let message = error["message"].as_str().unwrap();
+            assert!(
+                message.ends_with("the region loop fails at (-10.0000008, 0.0) because an arc end is off its circle"),
+                "{message}"
+            );
+        }
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        client.draw("line", json!({"refs": [[40, 0], [42, 0]]}));
+        client.close();
+        assert_eq!(lines_on(&path), 3);
+    }
+}

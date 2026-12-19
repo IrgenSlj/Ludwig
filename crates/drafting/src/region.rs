@@ -16,7 +16,7 @@
 
 use crate::refs::{Curves, Ref, TOL};
 use crate::tool::add;
-use ludwig_plane::curve::Curve;
+use ludwig_plane::curve::{Curve, Refusal as CurveRefusal};
 use ludwig_plane::graph::Refusal;
 use ludwig_plane::path::Path;
 use ludwig_plane::region::{self, Miss, Region};
@@ -62,6 +62,11 @@ impl Lack {
     pub(crate) fn hand(&self) -> &'static str {
         match self {
             Lack::Miss(Miss::Arrange(_)) => "the sheet's curves meet too closely to find a region",
+            Lack::Miss(Miss::InvalidLoop { why, .. }) => match why {
+                CurveRefusal::OutOfSpace => "a curve goes outside model space",
+                CurveRefusal::Degenerate => "a curve is too short",
+                CurveRefusal::OffCircle => "an arc end is off its circle",
+            },
             Lack::Miss(Miss::Open(_)) => "pick inside a closed region",
             Lack::Absent => "the region tools have not loaded yet",
             Lack::Foreign => "the region tools are from another version: reload the page",
@@ -79,6 +84,9 @@ impl Lack {
                 format!("curves leave {} on one tangent", at(p))
             }
             Lack::Miss(Miss::Arrange(Refusal::Faces { at: p })) => format!("the faces do not close at {}", at(p)),
+            Lack::Miss(Miss::InvalidLoop { at: p, .. }) => {
+                format!("the region loop fails at {} because {}", at(p), self.hand())
+            }
             Lack::Miss(Miss::Open(ends)) => {
                 let mut text = String::from("the point is in no closed region");
                 for (i, p) in ends.iter().enumerate() {

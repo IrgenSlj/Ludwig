@@ -6,7 +6,7 @@
 //! answers it with [`serve`]; the drafting module reads the answer with [`answer`]. Every number crosses as its bits
 //! and every loop is rebuilt from the same start and spans, so the page's region is the native one to the bit.
 
-use crate::curve::{Arc, Circle, Curve, Seg};
+use crate::curve::{Arc, Circle, Curve, Refusal as CurveRefusal, Seg};
 use crate::graph::{Graph, Refusal, arrange};
 use crate::path::{Path, Span};
 use ludwig_math::area::Moments;
@@ -14,7 +14,7 @@ use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
 
 /// The bytes' version. Both modules come from one build; a page holding one from another build gets no answer.
-const VERSION: u8 = 1;
+const VERSION: u8 = 2;
 
 /// How many open ends a miss names.
 const ENDS: usize = 2;
@@ -33,6 +33,8 @@ pub struct Region {
 pub enum Miss {
     /// The curves have no arrangement.
     Arrange(Refusal),
+    /// An edge ending at `at` fails the path's curve check after the graph joins its vertices.
+    InvalidLoop { at: Point2, why: CurveRefusal },
     /// The point is in no face; the open ends nearest it, where a region leaks.
     Open(Vec<Point2>),
 }
@@ -44,11 +46,12 @@ pub fn find(curves: &[Curve], p: Point2, tol: Tol) -> Result<Region, Miss> {
         return Err(Miss::Open(g.open_ends(p).into_iter().take(ENDS).map(|v| g.vertices[v]).collect()));
     };
     let f = &g.faces[face];
-    let loops = std::iter::once(&f.boundary).chain(&f.holes).map(|cycle| closed(&g, cycle, tol)).collect();
+    let loops =
+        std::iter::once(&f.boundary).chain(&f.holes).map(|cycle| closed(&g, cycle, tol)).collect::<Result<_, _>>()?;
     Ok(Region { loops, moments: g.measure(face) })
 }
 
-fn closed(g: &Graph, cycle: &[usize], tol: Tol) -> Path {
+fn closed(g: &Graph, cycle: &[usize], tol: Tol) -> Result<Path, Miss> {
     let start = g.vertices[g.origin(cycle[0])];
     let spans: Vec<Span> = cycle
         .iter()
@@ -57,8 +60,9 @@ fn closed(g: &Graph, cycle: &[usize], tol: Tol) -> Path {
             c => Span::Line { to: c.ends().expect("an edge has ends").1 },
         })
         .collect();
-    // Each edge was checked as a curve and ends on its vertices bit for bit.
-    Path::new(start, &spans, tol).expect("a traced cycle is a path")
+    // Both ends can move during arrangement. Recheck the writable curve at the original tolerance.
+    Path::new(start, &spans, tol)
+        .map_err(|e| Miss::InvalidLoop { at: spans.get(e.span).map_or(start, Span::to), why: e.why })
 }
 
 /// The question for [`serve`]: the face of `curves` under `p`.
@@ -143,6 +147,15 @@ pub fn serve(question: &[u8]) -> Vec<u8> {
             count(&mut w, ends.len());
             ends.iter().for_each(|&q| point(&mut w, q));
         }
+        Err(Miss::InvalidLoop { at, why }) => {
+            w.push(3);
+            point(&mut w, at);
+            w.push(match why {
+                CurveRefusal::OutOfSpace => 0,
+                CurveRefusal::Degenerate => 1,
+                CurveRefusal::OffCircle => 2,
+            });
+        }
     }
     w
 }
@@ -174,6 +187,15 @@ pub fn answer(bytes: &[u8], tol: Tol) -> Option<Result<Region, Miss>> {
             _ => return None,
         })),
         2 => Err(Miss::Open(r.list(Reader::point)?)),
+        3 => Err(Miss::InvalidLoop {
+            at: r.point()?,
+            why: match r.byte()? {
+                0 => CurveRefusal::OutOfSpace,
+                1 => CurveRefusal::Degenerate,
+                2 => CurveRefusal::OffCircle,
+                _ => return None,
+            },
+        }),
         _ => return None,
     };
     r.0.is_empty().then_some(out)

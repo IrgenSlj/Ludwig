@@ -382,6 +382,27 @@ cornerPad.command({ do: 'load', book: savedCorner });
 const roundedSaved = JSON.parse(cornerPad.book()).sheets[0].items.find(i => i.meta.id === squareId);
 check(bits(roundedSaved.body.spans[1].center) === bits([30, 30]), 'reopened fillet retains its analytic centre');
 
+for (let order = 0; order < 8; order++) {
+  const near = await drafting(18, analysis);
+  const ends = [[10, 0], [-10, 0]];
+  const diameter = [[10 - 0.8e-6, 0], [-10 - 0.8e-6, 0]];
+  if (order & 1) ends.reverse();
+  if (order & 2) diameter.reverse();
+  const calls = [
+    { id: 'arc', args: { center: [0, 0], start: ends[0], end: ends[1], ccw: !(order & 1) } },
+    { id: 'line', args: { refs: diameter } },
+  ];
+  if (order & 4) calls.reverse();
+  for (const call of calls) near.commit(near.call(call));
+  const before = near.book();
+  const why = refusal(() => near.call({ id: 'boundary', args: { at: [0, 5] } }));
+  check(why?.endsWith('the region loop fails at (-10.0000008, 0.0) because an arc end is off its circle'),
+    `the analysis module reports the arc error in order ${order}: ${why}`);
+  check(near.book() === before, 'a refused region keeps the book');
+  near.commit(near.call({ id: 'line', args: { refs: [[40, 0], [42, 0]] } }));
+  check(JSON.parse(near.book()).sheets[0].items.length === 3, 'the drafting module can still commit');
+}
+
 // Boundary and the section hatch in the page: the fixture's calls replayed give the native bridge's answers to the
 // bit; a pick gives the call's paths; a hover over the arched frame stays inside the input budget.
 const frame = JSON.parse(readFileSync(new URL('../../fixtures/plane/boundary.json', import.meta.url), 'utf8'));

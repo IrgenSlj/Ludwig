@@ -3,8 +3,8 @@
 
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::Point2;
-use ludwig_plane::curve::{Arc, Circle, Curve, Seg};
-use ludwig_plane::graph::Refusal;
+use ludwig_plane::curve::{Arc, Circle, Curve, Refusal as CurveRefusal, Seg};
+use ludwig_plane::graph::{Refusal, arrange};
 use ludwig_plane::region::{Miss, Region, answer, ask, find, serve};
 
 const T: Tol = Tol::RESOLUTION;
@@ -70,6 +70,35 @@ fn misses_cross_with_their_open_ends_and_refusals() {
     let refused = Miss::Arrange(Refusal::Crowded { at: end, near: [p(0.0, 0.0), p(1.5e-6, 0.0)] });
     assert_eq!(find(&crowded, p(1.0, 1.0), T).unwrap_err(), refused);
     assert_eq!(across(&crowded, p(1.0, 1.0)).unwrap_err(), refused);
+}
+
+#[test]
+fn a_shifted_semicircle_diameter_reports_an_unwritable_loop() {
+    let arc: Curve = Arc::new(p(0.0, 0.0), p(10.0, 0.0), p(-10.0, 0.0), true, T).unwrap().into();
+    let at = p(0.0, 5.0);
+    let diameter = seg((10.0, 0.0), (-10.0, 0.0));
+    let graph = arrange(&[arc, diameter], T).unwrap();
+    assert_eq!(graph.vertices.len() + graph.faces.len() + graph.outside.len(), graph.edges.len() + 2);
+    let exact = find(&[arc, diameter], at, T).unwrap();
+    assert_eq!(exact.loops.len(), 1);
+    assert!(exact.loops[0].closed());
+    let pi = std::f64::consts::PI;
+    assert!((exact.moments.area - 50.0 * pi).abs() < 1e-12);
+    assert!((exact.moments.length - (20.0 + 10.0 * pi)).abs() < 1e-12);
+
+    let offset = 0.8e-6;
+    let shifted = seg((10.0 - offset, 0.0), (-10.0 - offset, 0.0));
+    let expected = Miss::InvalidLoop { at: p(-10.0 - offset, 0.0), why: CurveRefusal::OffCircle };
+    for arc in [arc, arc.reversed()] {
+        for line in [shifted, shifted.reversed()] {
+            for curves in [[arc, line], [line, arc]] {
+                assert_eq!(bits(&find(&curves, at, T).unwrap_err()), bits(&expected));
+                assert_eq!(bits(&across(&curves, at).unwrap_err()), bits(&expected));
+            }
+        }
+    }
+    let open = seg((10.0 - 1.2e-6, 0.0), (-10.0 - 1.2e-6, 0.0));
+    assert!(matches!(find(&[arc, open], at, T), Err(Miss::Open(_))));
 }
 
 #[test]
