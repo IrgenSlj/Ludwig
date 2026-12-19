@@ -14,7 +14,7 @@ concern, exposes a narrow public API and depends only in the directions below.
 | `crates/sketchbook-web` (`ludwig-sketchbook-web`) | The wasm modules for `apps/pad/`: `extern "C"` exports over one `wire::Bridge`; with the feature `drafting`, the second module, `drafting.wasm` (Ludwig 2D, `?program=ludwig`), and only there the call and its commit and the imports `analysis.ask` and `analysis.take` to the analysis module | `ludwig-sketchbook`; `ludwig-drafting` without its default features, only under the feature `drafting`. Its export attributes, its two imports and the exports of `analysis-web` and `preview-web` are the only `unsafe` outside `geometry-occt` | Started |
 | `crates/analysis-web` (`ludwig-analysis-web`) | The pad's third module, `analysis.wasm`: the region search the drafting module asks for, loaded after first paint; one buffer and one export, `analysis_serve`, over `plane::region::serve` | `ludwig-plane` | Started |
 | `crates/geometry` (`ludwig-geometry`) | Units, acceptance budgets, validated profiles (lines, arcs, persistent segment IDs), placement, map conversion, the `KernelAdapter` trait | `glam`, `robust` only. No native code, no serde, no engine | Built |
-| `crates/geometry-occt` (`ludwig-geometry-occt`) | The only place OCCT, C++ and `unsafe` exist: `cxx` bridge (`src/native.rs`, `cpp/`) behind the off-by-default `native` feature; without it `open()` returns `BackendUnavailable` | `ludwig-geometry`, `cxx` | Built, passes the fixture on OCCT 7.9.3 |
+| `crates/geometry-occt` (`ludwig-geometry-occt`) | The native comparison bridge, containing all C++ and native `unsafe`: `cxx` bridge (`src/native.rs`, `cpp/`) behind the off-by-default `native` feature; without it `open()` returns `BackendUnavailable` | `ludwig-geometry`, `cxx` | Built, passes the fixture on OCCT 7.9.3 |
 | `crates/geometry-truck` (`ludwig-geometry-truck`) | Truck 0.6 adapter (candidate B), pure Rust, no `unsafe`; occurrences share their base solid; mass from a cached mesh | `ludwig-geometry`, Truck crates, `serde` | Built, fails the fixture (see its README) |
 | `crates/engine` (`ludwig-engine`) | Document model (`model`), typed commands (`command`), the single-writer `Session` (revisions, dry runs, undo/redo, per-part build cache, display mesh generations), signed instance grid intent, save/reopen (`persist`), exact sections (`section`), generative names (`naming`) | `ludwig-geometry`, `serde` | Built (Preview 0) |
 | `crates/qualify` (`ludwig-qualify`) | Typed fixture schema, harness revision state (`part.rs`), the single runner, JSON report. Kernel-neutral | `ludwig-geometry`, `serde`; Truck as a dev-dependency | Built |
@@ -27,6 +27,24 @@ concern, exposes a narrow public API and depends only in the directions below.
 | `crates/mcp` (`ludwig-mcp`) | The agent's tool table over the Model Context Protocol, sans-I/O: `Server::handle` answers one JSON-RPC line, `serve` frames lines from a reader with a bound; the stateless version and those that open with `initialize`; `tools/list`, `tools/call` and the approval mode (`never`, `ask`); replayed transcripts in `fixtures/mcp/` | `ludwig-agent`, `serde_json`; `ludwig-drafting` and `ludwig-sketchbook` in its tests | Started (N2.6) |
 | `crates/llm` (`ludwig-llm`) | The model stream, sans-I/O: reply events, the whole message, the request | `serde_json` for tool arguments and schemas | Scaffold |
 | `crates/agent` (`ludwig-agent`) | The agent over a drawing: the `Document` port (rows, a dry proposal with checks and a one-line summary, commit on a base), its 2D adapter over the pad session, the tool table every host serves (`tools`: `Tool`, `Table`, the approval path) and the JSON Schema subset it checks (`check`) | `ludwig-sketchbook`, `serde_json` for the agent-facing port, `ludwig-drafting` in tests. `ludwig-llm` when the loop lands | Started (N2.6) |
+
+## Migration boundaries
+
+These moves are approved. The table above stays a map of the build that passes today. Introduce each
+boundary with its first test. The [queue](../PLAN.md#now-and-next) determines when.
+
+| Trigger | Rust ownership and allowed imports | Test that permits the move |
+|---|---|---|
+| Saved documents | Host owns locking and replacement. `engine::persist` and the book codec own validation and bytes. Share the file operation across native callers. | Competing writers, interruption, recovery and reopen for each file family |
+| Profile handoff | `geometry` gains `math` for profile integrals. At K2 add `plane` for checked loop sets. Keep coordinate conversion at the boundary. | The same holes, orientation, area and source intervals survive drafting and extrusion |
+| K1 → K2 | Add `kernel` at layer 2 on `math`. At K2 import `geometry` and `plane`. Implement the adapter inside `kernel`. A host injects it into `engine`. | Checker rejects damaged bodies. The engine runs the prism fixture without importing an implementation |
+| First linked figure | Extract `engine::model` data, durable IDs and migrations into `model` at layer 2 on `math` and `plane`. Separate legacy decoding from project types. | An old file reopens. Two views share one driving parameter before adding the solid |
+| First linked edit | In `engine`, separate evaluation from the session. Both use `model`. Evaluation uses `geometry`. Domain commands prepare changes and the session alone publishes. | One history entry covers the figure, feature and sheets. Cancellation and stale work publish nothing |
+| Model views | Move reusable drawing preparation and vector page operations below both sessions when consumed. Keep gestures, instruments and media in `sketchbook`. | Same vectors and references at two scales. Pad builds without project, solid or agent crates |
+| Native jobs | Compose document ports in the host. A job calls the same commands and output code. Separate CLI options for preview and qualification when building the first worker. | Inspect and issue without window, server, comparison backend or model provider. Check the resolved release graph |
+
+Keep the current crate names through these moves. A new stage preset, agent role or output format starts
+as data or a module in its owner. Extract only a tested dependency boundary. See [architecture](ARCHITECTURE.md#rust-boundaries-and-migration).
 
 ## Rules
 
@@ -42,7 +60,7 @@ concern, exposes a narrow public API and depends only in the directions below.
 - `drafting` holds Ludwig's 2D tools over `sketchbook` and `plane`. The
   sketchbook never depends on it: a session takes its tools as plugs in the
   catalogue it is made with.
-  `geometry` and `engine` move from `glam` to `math` at K2.
+  `geometry` and `engine` complete the move to `math` at K2.
 - `ops` depends on nothing. The sketchbook binds its rows, and Ludwig's
   surfaces (keys, panels, MCP, the agent) will bind them too (W2–W5): a
   surface names a command by id and never redefines one.
@@ -73,9 +91,9 @@ concern, exposes a narrow public API and depends only in the directions below.
 - A crate's public items are its contract. Change them deliberately and update
   this table when ownership or dependencies change.
 - Every crate passes `RUSTFLAGS="-D warnings" cargo test -p <crate>` on its own.
-- `crates/qualify/tests/layering.rs` enforces the dependency table: a new
-  crate or dependency edge fails it until both the test table and this file
-  are updated.
+- `crates/qualify/tests/layering.rs` checks declared workspace imports and layers using offline Cargo metadata.
+  It checks aliases and optional imports even when disabled and separates fixture-only imports. Update its
+  table and this file together. Inspect resolved feature graphs separately for each shipped host.
 - One formatter: `cargo fmt --all` with the root `rustfmt.toml`.
 - Each `Cargo.toml` names its layer (`[package.metadata.agora] layer`: 0 primitives, 1 contracts, 2 modules and
   adapters, 3 engines, 4 session, 5 control and surface, 6 hosts, 7 interface). Three crates span two and may

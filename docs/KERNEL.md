@@ -47,12 +47,12 @@ input must have the same meaning on every product host.
    cases and derivations. Keep version-specific observations in the ignored lab. For each feature we study,
    write the algorithm and failure cases in our own words in `lab/kernel/`, cite the paper, close the
    reference and implement from the note and paper. See DECISIONS "Accepted: kernel provenance".
-2. **K1 experiment, proposed.** Compare storing rounded vertex positions with deriving planar corners from
+2. **K1 experiment.** Compare storing rounded vertex positions with deriving planar corners from
    their supporting planes. Rotate a prism and slice it at 40 levels. Check closure, incidence, winding,
    tolerance growth and area against analytic results. Test three near vertices where the two extremes
    disagree. Require an admissible common point for the whole group or report ambiguity. Permute allocation
    order. Keep the decision independent of arena indices. Test curved joins before generalizing the rule.
-3. **K2 handoff, proposed.** Accept a certified planar region with a local frame, oriented loops, holes and
+3. **K2 handoff.** Accept a certified planar region with a local frame, oriented loops, holes and
    source spans. A prism with a through opening can sweep the inner loop directly. Qualify Boolean cuts
    separately. Return the checked body and the correspondence of its faces and edges to the inputs. Compare
    closed-form volume, section loops, names and rollback. K3 adds the arched fixture.
@@ -76,7 +76,7 @@ Body ─► Shell* ─► Face ─► Loop* ─► Coedge ─► Edge ─► Ver
 
 | Layer | Stage K2 (prismatic) | Stage K3 (round) | Later (K6) |
 |---|---|---|---|
-| Curves | line segment, circle, arc | ellipse (plane ∩ cylinder) | NURBS |
+| Curves | line segment | circle, arc, ellipse (plane ∩ cylinder) | NURBS |
 | Surfaces | plane | cylinder | cone, sphere, torus, NURBS |
 
 - **Storage:** arenas with typed indices inside one body. Indices never
@@ -86,6 +86,27 @@ Body ─► Shell* ─► Face ─► Loop* ─► Coedge ─► Edge ─► Ver
   layer, a material slot). Operations carry tags through by provenance, so
   that labels given to geometry come back out of later operations.
 - **Units:** millimetres, `f64`.
+
+### K1 topology and validity
+
+In `kernel`, separate the topology store, surface and curve evaluation, construction, validity checks and
+queries. Topology records incidence and orientation. Geometry answers where points lie. A coedge is one
+directed use of a shared edge in a face loop. It stores the sense and the curve in the surface's coordinates.
+A builder owns a private candidate. Only a checked body can enter evaluation. References to authored spans
+and generated roles leave through the adapter as provenance. Internal indices die with the candidate.
+
+Start with closed, orientable polygonal solids. Check each shell for connected faces, closed ordered loops,
+opposite paired edge uses, one connected fan per vertex, oriented outer and hole loops, plane residuals,
+self-intersection and outward orientation. Test topology independently of mass. For a connected shell of
+genus g with planar faces, count V − E + Σ(1 − holes per face) = 2 − 2g. A box gives 8 − 12 + 6 = 2.
+A rectangular prism with one through hole gives 16 − 24 + (10 − 2) = 0. Check signed volume independently.
+Inject a reversed use, missing twin, pinched vertex, crossing loop and off-plane corner. Each must name the
+fault and affected inputs without changing the prior body. Repeat with shuffled allocation and reversed
+profile input. Keep the vertex representation open until the [K1 experiment](#retiring-the-comparison-backends).
+
+At K2 extend the single-loop prism contract with a region sweep and source correspondence. Give adapters
+an explicit unsupported result where needed. A hole swept with the outer loop proves no Boolean operation.
+Test cut, union and intersection independently, including coincident and near-touching failures.
 
 ## Numeric model (K0, built)
 

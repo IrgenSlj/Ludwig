@@ -1,7 +1,7 @@
 # The model, drawings and agent
 
-**Now:** architecture discussion, then saved-book integrity (V51.4). The native agent loop follows N11.
-[PLAN](../PLAN.md#now-and-next) owns the queue. The [project proposal](ARCHITECTURE.md#project-architecture-proposal)
+**Now:** saved-book integrity (V51.4). The native agent loop follows N11.
+[PLAN](../PLAN.md#now-and-next) owns the queue. The [project architecture](ARCHITECTURE.md#project-architecture)
 shows how the existing 2D tools can reach a linked model. [PLANE](PLANE.md) and [KERNEL](KERNEL.md) own
 geometry qualification.
 
@@ -73,7 +73,7 @@ A drawing gesture first picks a mark and resolves it to an authored operation. M
 ## Hosts
 
 One document port, one tool table, three hosts. The order is [PLAN](../PLAN.md#now-and-next) N2 (built first),
-then N3 (drafted for the owner). Manual commands and scripts use the same writer when no agent runs.
+then N3 (approved design, implementation after N11). Manual commands and scripts use the same writer when no agent runs.
 
 - **The port** (`ludwig_agent::port::Document`): `rows`, `inspect` (sheets, items, one item; at most 64 rows a
   page and 16 KiB a record), `propose` (the row's call run dry on the inspected scope, with a verdict per check)
@@ -120,7 +120,8 @@ then N3 (drafted for the owner). Manual commands and scripts use the same writer
   The host saves the book after each commit (a temporary file, then a rename). Before each proposal and commit
   it compares the file with what it last read or wrote: when another writer changed it, the host reads it
   again, which moves the revision on, and refuses with `file_changed`. A commit that cannot be saved is undone
-  (`save_failed`), so the book in memory and on disk never differ.
+  (`save_failed`). Inspection reads a snapshot. Concurrent saves still race between the comparison and rename.
+  Use one writer per file until V51.4 passes.
 - **A direct model loop** (N3, drafted; accepted 2026-12-16): Ludwig runs the model itself, in four layers, each sans-I/O
   but the last:
   1. the provider stream (`ludwig-llm`): a request encoder and a stream decoder per provider dialect, an assembler
@@ -138,12 +139,12 @@ then N3 (drafted for the owner). Manual commands and scripts use the same writer
   agent panel, whose loop runs in the native process that holds the key, while the page shows the turns and the
   proposal and sends the person's yes. Keys come from the environment or the system's key store, never from a
   book, a log or a command line. The stream and the loop are copied from the owner's agent host, whose code the
-  owner allows us to copy, and keep their tests.
+  owner allows us to copy, and keep their tests. This approval covers only that owner-supplied code.
 - **The owner's agent host** (N3, drafted; accepted 2026-12-16): it owns the conversation, the model, the budget
   and the person's yes to a write; Ludwig owns the scope, the evidence and the approved write. Three forms:
   1. now: it spawns `ludwig draft mcp BOOK --approve checked` and speaks the stateless version; its own write
      gate (the effect it gives `commit`) is the person's yes, so nobody is asked twice. Tested against its
-     client: all four tools bind and a line commits, provided its importer resolves the local `$defs` (copying
+     client at the four-tool stage: all four bind and a line commits, provided its importer resolves the local `$defs` (copying
      them inline gives 26.5 KB);
   2. next, the drawing open in the app: the same JSON-RPC over loopback HTTP with the session token, so the
      agent's commits and the hand's edits meet in the app's one writer, and a stale proposal is refused as now;

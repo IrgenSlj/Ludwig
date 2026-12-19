@@ -1,11 +1,13 @@
 # AGENTS.md
 
-Ludwig is a 2D/3D precision modelling application. A native Rust engine owns the document; the browser client and
-MCP (later a desktop shell and an agent) send it commands. **Ludwig is one program: 2D, 3D and the pad.** The pad,
+Ludwig is a 2D/3D precision modelling application. One Rust session owns each document. The Pad book stays
+independent. Linked figures, solids and sheets share one project revision. **Ludwig is one program: 2D, 3D and the pad.** The pad,
 its sketchbook, is Ludwig's sketch supermode: it opens in front of Ludwig, the one behind sleeps, and they share the
 2D section. One codebase, no code twice; a standalone pad is later exported from this repository, never forked
 (decision "Ludwig is one program; the pad is its sketch supermode"). Before work, read the **Status** paragraph of `PLAN.md` (the state, the next step, what waits on the
 owner), then `docs/WORKSPACE.md` (each crate's ownership, allowed dependencies and the workspace rules).
+Read the active queue row, its linked contract and the relevant code and tests. The migration table describes
+future imports. Add a crate when its first fixture moves real code. Keep one next step in PLAN and link to it.
 
 ## Shared rules
 
@@ -61,7 +63,7 @@ leads; their word beats these rules and any tool default.
 cargo fmt --all --check                                  # CI: Linux, default features (no OCCT)
 cargo clippy --workspace --all-targets --locked -- -D warnings
 RUSTFLAGS="-D warnings" cargo test --workspace --locked
-cargo deny check                                         # the shipped graph: OCCT, no Truck, no preview-web
+cargo deny check                                         # current comparison graph: OCCT, no Truck, no preview-web
 cargo test --target wasm32-wasip1 -p ludwig-math -p ludwig-plane -p ludwig-sketchbook -p ludwig-drafting -p ludwig-material
 tools/pad.sh && node tools/pad-check.mjs                 # builds the pad's three modules, drives them
 node tools/wasm-size.mjs pad                             # where a module's bytes go (pad, drafting, analysis)
@@ -97,8 +99,8 @@ crate or edge updates both. A crate's public items are its contract; change them
   `crates/geometry-occt`; the only other `unsafe` is the wasm exports of `sketchbook-web`, `analysis-web` and
   `preview-web`, and `sketchbook-web`'s two imports from the page.
   Only the adapters, `cli`'s backend selection and `preview-web` name a kernel; tests may use Truck.
-- **Exact authority.** Exact B-rep is the only authority for measurement and export; meshes and GPU buffers
-  are derived and never persisted.
+- **Exact authority.** Measure and issue from analytic 2D geometry or checked solid boundaries. Keep loose design
+  input and label estimates. Display meshes and GPU buffers are derived and never persisted.
 
 ## Docs map
 

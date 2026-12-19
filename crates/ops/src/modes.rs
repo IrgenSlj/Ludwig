@@ -5,6 +5,9 @@
 //! A row in two modes is one command. Where both programs host it, the mode says whose gesture it takes, as a host
 //! does (`table`): Sketch the pad's hand mark, Design Ludwig's exact one. A row's modes are read from the profiles
 //! ([`modes`]), so each fact is written once.
+//!
+//! A project stage, a studio role and a subscription are never drawing modes. Rank existing commands for
+//! frequent workflows here. The host checks access separately. See docs/COMMANDS.md.
 
 use crate::spec::CommandSpec as C;
 use crate::table::{ludwig as l, pad as p, shared as s};

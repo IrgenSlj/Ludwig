@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** architecture discussion, then V51.4 saved-book transactions and the 2D review fixes before N11.
+**Now:** V51.4 saved-book transactions and the 2D review fixes before N11.
 See [PLAN, Now and next](../PLAN.md#now-and-next). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)). For N11:
 one MCP run in `crates/cli/tests/draft_mcp.rs` (snapped refs, a boundary with a hole, a dimension, commit, reopen,
@@ -13,8 +13,8 @@ its paper and scale: `Edit::ScaleSheet` exists, but `edit_paper` is still Planne
 ## What we build
 
 `crates/plane` (`ludwig-plane`) is the 2D kernel, built on `ludwig-math` alone. It holds exact lines and circular arcs
-in model millimetres, their intersections and nearest points, and snaps. Later it also holds the arrangement of
-overlapping curves into regions, and the constructions (offset, fillet, chamfer, tangents). Each 2D command is a pure
+in model millimetres, their intersections and nearest points, and snaps. It also holds the arrangement of
+overlapping curves into regions and constructions including fillet, chamfer and tangents. Offset follows at M9. Each 2D command is a pure
 function there, tested against closed forms and the oracle. A host (Ludwig 2D, then the pad) only collects picks and
 calls it.
 

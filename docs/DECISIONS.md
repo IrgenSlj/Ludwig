@@ -23,7 +23,8 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 ## Both programs and the test site: [decisions/application.md](decisions/application.md)
 
 - Open: application shape
-- Proposed: one transaction for a linked project (V53, 2026-12-18)
+- One transaction for a linked project (V53, V65, 2026-12-19)
+- The open engine runs locally and headlessly (V55–V63, 2026-12-19)
 - Ludwig is one program; the pad is its sketch supermode (V39–V46, 2026-12-16)
 - A mode is a profile of the table's rows, and says whose gesture a shared row takes (N6, V11–V17, 2026-12-16)
 - The page may time showing keys; only a press on a resting key wakes it on touch (T2, B20, 2026-12-16)
@@ -31,7 +32,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - Agents reach Ludwig through one tool table, served over stdio MCP first (V6, V7, 2026-12-15)
 - Ludwig 2D goes the shortest way to an issued drawing (V8–V10, 2026-12-15)
 - An agent drives the 2D commands by references and batches, the hand by tools (D5, 2026-12-13)
-- Proposed: Ludwig and the Pad share cores, not screens (2026-12-12)
+- Ludwig and the Pad share Rust cores (2026-12-12, confirmed 2026-12-19)
 - Full screen is a view command on F; Escape leaves it first (B21, 2026-12-12)
 - Display settings are one record in `ops`; the keys rest and wake by it (L19, B20, 2026-12-12)
 - A design stage is a preset of the project, chosen in its settings (L13, 2026-12-12)

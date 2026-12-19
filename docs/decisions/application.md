@@ -18,17 +18,27 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **AI routing and approval defaults:** which models run on-device vs remote, and the default approval policy per
   risk class.
 
-## Proposed: one transaction for a linked project (V53, 2026-12-18)
+## One transaction for a linked project (V53, V65, 2026-12-19)
 
-- **Proposal.** Keep independent books and the comparison preview working. When a planar feature first
+- **Accepted by the owner.** Keep independent books and the comparison preview working. When a planar feature first
   drives a solid and two placed views, let one project session own their common revision, references and undo.
-  Leave the Pad book independent. [Design and acceptance case](../ARCHITECTURE.md#project-architecture-proposal).
+  Leave the Pad book independent. [Design and acceptance case](../ARCHITECTURE.md#project-architecture).
 - **Evidence.** V51 reproduced a dimension jumping to a different span, ambiguous names on aligned openings
   and a save acknowledging another writer's geometry. All three need identity checks at the point of change.
 - **Alternatives.** Synchronizing separate commits would require recovery from partially applied edits.
   Moving every book and tool into a shared model immediately would couple the standalone Pad to 3D work.
 - **Review.** Prove the shared opening edit, retry, undo, old-file migration and clean rebuild. Revisit
   the boundary if an independent project link needs its own revision or the shared model pulls 3D into Pad.
+
+## The open engine runs locally and headlessly (V55–V63, 2026-12-19)
+
+- **Decision.** Own the product logic in Rust and retire dependencies by measured replacement. Keep Pad
+  and exact drafting independent of 3D and network access. Studio coordinates local work. Hosted subscriptions
+  use the same headless commands behind a separate service. Keep design intent editable before classification.
+- **Evidence.** The current book issues vector pages without a viewport. Hand and MCP tools already share
+  checked drawing operations. Duplicating project logic in a service would need a second qualification suite.
+- **Review.** Compare an offline and hosted run against the same pinned revision. If a large job requires
+  different scheduling or storage, change the host and repeat the parity and isolation tests.
 
 ## Ludwig is one program; the pad is its sketch supermode (V39–V46, 2026-12-16)
 
@@ -122,7 +132,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 ## Agents reach Ludwig through one tool table, served over stdio MCP first (V6, V7, 2026-12-15)
 
 - **Status:** accepted by the owner (Q-A of the plan review). Build: PLAN N2; the two other hosts are drafted at N3.
-- **Decision:** the four agent tools (`rows`, `inspect`, `propose`, `commit`) are one table in `ludwig-agent`, with
+- **Decision:** the agent tools (`rows`, `inspect`, `measure`, `propose`, `commit`) are one table in `ludwig-agent`, with
   their schemas and dispatcher, over the `Document` port. Hosts frame it and never describe a tool again:
   - stdio MCP first (`ludwig draft mcp BOOK`), our own JSON-RPC over serde_json, no new dependency;
   - a direct model loop in the app later, the transport at the host;
@@ -178,13 +188,10 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   - an agent that fails more often with references than with another input, measured on the same tasks;
   - constraints that must hold across edits (dimensions that follow their constructions, M12, are the first case).
 
-## Proposed: Ludwig and the Pad share cores, not screens (2026-12-12)
+## Ludwig and the Pad share Rust cores (2026-12-12, confirmed 2026-12-19)
 
-- **Status:** proposed; W0 and W1 built (see "K0 is the base maths" in [kernel.md](kernel.md) and "The command
-  table and its lifecycle are a crate" below). On the web the pad and Ludwig are one page ("Ludwig is one
-  program"); "sharing screens" below is rejected for the native shell only. N6c builds the underlay core's first
-  slice, the kept frame. The owner asked for it ("even if it means that we have to go back
-  and rewrite") and trusts the process. The parts that need a new dependency wait for the owner.
+- **Status.** The base maths, command table, shared 2D and kept frame are in use. The Pad retains
+  its book, media and gestures. The following capabilities grow as the host needs them.
 - **Decision:** every feature both programs use is a pure Rust core: values, operations and checks; no I/O; the
   same bits on wasm. Each program hosts the core through a thin adapter: the pad through wasm and JS, Ludwig
   through the shell, the agent through the command schema. Shared:
@@ -285,8 +292,8 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - A project whose parts are in different stages (a phased site) sets the preset per building or per option
   branch. Information level stays a property of each element (`PROCESS.md`); the preset says what is expected,
   it does not rewrite elements.
-- Stage and mode are separate: the mode (Assist, Pro, Studio) is how a person works and belongs to the user; the
-  stage preset is what the model must be and belongs to the project.
+- Drawing modes choose tools. A person chooses how much assistance to show. Studio coordinates work.
+  The stage preset belongs to the project.
 - **Why:** the owner's rule (2026-12-12), and it matches `PROCESS.md`: "a stage is a set of expectations, not a
   separate mode of the application".
 - **Rejected:** a stage switch in the main bar (backlog L5 option C showed one; dropped); stages hard-coded in the
@@ -425,7 +432,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 ## The command table and its lifecycle are a crate (W1, 2026-12-12)
 
 - **Decision:** `crates/ops` (`ludwig-ops`, no dependencies) holds the command table and the lifecycle from
-  "Ludwig and the Pad share cores, not screens", items 1, 2 and the key half of 6.
+  "Ludwig and the Pad share Rust cores", items 1, 2 and the key half of 6.
   - A row is a named static `CommandSpec` built by `const` functions, so a host links only the rows it binds. The
     pad's wasm carries no Ludwig-only row; pairs name the other program's row by id, not by reference.
   - A row is a command, never a preset: a colour or a pattern is a value on the host's entry.

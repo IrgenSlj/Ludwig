@@ -1,9 +1,9 @@
 # Development plan
 
-Modes, module map, flows and build order: [docs/MASTERPLAN.md](docs/MASTERPLAN.md). The engineering spec, which the milestones below consume: [docs/spec/README.md](docs/spec/README.md). Every owner request for the pad, the design and the base, with its stage and state: [docs/BACKLOG.md](docs/BACKLOG.md).
+[Product map](docs/MASTERPLAN.md) · [Rust boundaries](docs/WORKSPACE.md#migration-boundaries) · [Contracts](docs/ARCHITECTURE.md#project-architecture) · [Requests](docs/BACKLOG.md)
 
-**Status (2026-12-18).** The owner is reviewing the [Rust architecture proposal](docs/ARCHITECTURE.md#project-architecture-proposal).
-Implementation waits for that discussion to finish. First afterwards is V51.4, saved-book integrity.
+**Status (2026-12-19).** Architecture approved. Start V51.4 with the two-writer regression below.
+The approved structure guides incremental changes. Keep both existing file readers and the Pad working.
 Ludwig is one program on one site: the root is Ludwig 2D, and the key at the bottom left
 opens the pad in front while Ludwig sleeps (decision "Ludwig is one program; the pad is its sketch supermode").
 Ludwig 2D's commands (Line through Chamfer, Boundary, Area, the section hatch, dimensions) run by hand and by typed
@@ -33,11 +33,17 @@ the document and the pad have settled"). The modes are data (`ludwig_ops::modes`
 plan's sharpen pass is in `lab/research/plan-review-2026-12-16/sharpen-one-ludwig.md`.
 
 V51 numbers match the engineering review in `lab/research/engineering-review-2026-12-18/`. Read the rows in order.
-Each fix starts with a failing regression in the owning crate. The rows below carry the cases for a clean checkout.
+Each fix starts with a failing regression in the owning crate. The rows carry the cases for a clean checkout.
+
+**First session, V51.4.** Start in `crates/cli/tests/draft_mcp.rs` and `crates/cli/src/draft/mcp.rs`.
+Use two stdio clients, distinct endpoints and a barrier after both proposals. Force contention at the file
+transaction boundary. Assert the winner's actual coordinates on disk, then inspect again from the loser.
+Test the [save protocol](docs/ARCHITECTURE.md#evaluation-recovery-and-growth) before and after replacement.
+Finish with the native model path in `crates/engine/src/persist.rs` and its host. Split commits at green tests.
+Run `cargo test --locked -p ludwig-cli --test draft_mcp` first. The full gates are in [AGENTS](AGENTS.md#steps-and-gates).
 
 | Step | Work | Done when |
 |---|---|---|
-| V53 | Architecture discussion, in progress | The owner closes the discussion on project ownership, reference identity and the Rust dependency boundary. Record the conclusions in DECISIONS. |
 | V51.4 | Saved-book transactions (U4) | Two processes propose different lines from one base. The acknowledged line alone survives reopen, the loser sees a conflict, and a fresh inspection sees the winner. Test interruption and retry around replacement. Cover the native model save under the same rules. |
 | V51.1 | Region construction | Close a radius 10 mm semicircle with its diameter shifted along itself by 0.0000008 mm. Both orders and directions give a valid loop or a named refusal through Rust, Wasm and MCP. The session remains usable. |
 | V51.2 | True region boundaries | In a 10 mm square add a 3 mm inward spur and a loose stroke with displacement (2,1) mm. Boundary gives one outline, Area gives 100 mm² and 40 mm, and hatch agrees. Also test a real divider and a bridge to a hole. |
@@ -47,10 +53,18 @@ Each fix starts with a failing regression in the owning crate. The rows below ca
 | N11 | 2D acceptance | From a fresh sheet, set A4 and 1:50 by hand and through MCP. Snap and dimension a closed line-and-arc profile with a hole, edit a different edge, save, reopen and issue. Check references, lengths, holes and actual PDF calibration in both runs. |
 | V51.10 | Interactive regions | Benchmark 64, 256 and 1,024 separate circles in the optimized analysis module. Repeated picks reuse unchanged geometry, agree with a clean build after edits and undo, and meet the existing hover gate. Record cold and warm work and peak memory separately. |
 
-After V51.10, in order: M9 offset and M10 array, into the Modify and Transform groups; the screen arranged once 2D is
-complete (V16): every command's place, the groups that rest, custom profiles imported and exported in the same
-format (V13); Pad routing (one line across three painted papers, one undo, reopen). Then qualify the comparison
-host and the 2D handoff in this order before basic 3D ([MASTERPLAN](docs/MASTERPLAN.md) §6 step 2).
+Continue in order. The screen review waits for the owner's workflow discussion (V64). Leave the layout
+in place until then. Other work can proceed.
+
+| Step | Work | Done when |
+|---|---|---|
+| N3 | Direct loop and owner's host after N11 | Replay the five drawing tasks through the [agent table](docs/AGENT-MODEL.md#hosts). Check the saved book, cancellation, stale input and budget stops. Keep live provider trials separate. |
+| M9, M10 | Offset, then array | Each passes [PLANE](docs/PLANE.md#m9-offset-and-m10-array-after-the-2d-acceptance) by hand and by call. |
+| V16, V13 | Screen and profiles | Review the owner's frequent commands. Round-trip a custom profile without changing command semantics. |
+| Pad routing | Draw through painted papers | One line across three papers, one undo, reopen. Keep the existing pen, instrument, tracing and sleep checks. |
+| U4, U5 | Prepare the comparison host | Preserve occurrence IDs through grid changes. Check mesh invalidation, reported measurement quality and browser reopen before relying on Preview 0. |
+
+Then qualify the handoff from 2D and the comparison host.
 
 | Step | Work | Done when |
 |---|---|---|
@@ -58,9 +72,20 @@ host and the 2D handoff in this order before basic 3D ([MASTERPLAN](docs/MASTERP
 | V51.5 | Section cache | Compare cached and individual cuts at Z = 45 mm. Include a second occurrence offset by 0.0005 mm and a 1,200 mm part tilted by 0.00004 rad. Check plane residuals, closure, dimensions and quality, also under mirror and reordered instances. |
 | V51.7 | Generated face identity | Two openings with aligned heads and sills resolve to four distinct faces through edits, undo and reopen. Use generating spans and bounded support. Genuine ambiguity blocks dependent writes. Carry the fixture into our extrusion and cut stages. |
 
-Then K1 topology and the checker, followed by our own K2 extrusion and section. The 3D key wakes with a
-qualified workflow. The pad's media and paper (BACKLOG S6.4 onward) and material M2's cell patterns
-have no slot yet, nor V45 (the pad picks Ludwig's sheets and views to trace). The agent build (N3's direct loop and the owner's host) starts after N11 (owner, 2026-12-16). During the 2D queue Preview 0 takes only the fixes that keep it a trustworthy comparison host.
+### From profiles to a linked project
+
+| Step | Work | Done when |
+|---|---|---|
+| K1 | [Topology and checker](docs/KERNEL.md#k1-topology-and-validity) | Compare corner representations before fixing storage. Both box and opening pass. Deliberately damaged bodies fail for the right reason. |
+| Linked 2D | Extract authored data at the first shared figure | Two scaled views share one editable figure. Old files open, paper annotations stay fixed and ambiguous dimensions are unresolved. |
+| K2 | Region sweep and section, then separate Boolean tests | Check the polygonal prism and holes against analytic volume and cuts. Pass [the linked opening](docs/ARCHITECTURE.md#the-first-linked-project) by hand and through the same command port. Wake 3D only for qualified tools. |
+| U7 | Optional cleanup and meaning | Preserve rough intent. Review a proposed repair independently of classification. Reopen, undo and replay with the agent disabled. |
+| K3, K4 | Arches, then drawing sets | Reproduce the curved fixture, then issue pinned plans and sections. Verify a revision across the set and a repeatable offline job. |
+| K5, K6 | Detail, exchange and later geometry | Qualify by consuming use and independent checks under [KERNEL](docs/KERNEL.md#operations-and-queries-by-stage). Retire comparison code by capability. |
+
+Keep Pad media and paper (S6.4 onward), cell patterns (material M2), tracing chosen views (V45) and standalone
+export in the backlog. Review their next slice at Pad routing and again when linked views exist. Product
+workflow selection stays with the owner. The milestones below give scope and evidence.
 
 ## Follow-on architecture milestones
 
@@ -90,11 +115,6 @@ cargo run -p ludwig-cli --features occt -- serve [DOCUMENT.json]   # Truck witho
 ```
 
 It prints a loopback URL with a session token. Open it in a browser with WebGL2. It runs the section 2 engine path on whichever kernel the binary was built with. OCCT is the default when built in, because it is the only candidate that passes milestone 1.
-
-**Base features, in build order.** IDs refer to [docs/spec/FEATURES.md](docs/spec/FEATURES.md).
-
-| # | Feature | IDs | State |
-|---|---|---|---|
 
 **What to test:**
 1. Change the width, side height, rise, depth, an opening, or the grid. All instances update, and the measured volume changes.

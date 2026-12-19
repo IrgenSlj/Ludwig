@@ -2,7 +2,7 @@
 
 This is the product direction. [PLAN](../PLAN.md#now-and-next) owns the build order.
 [WORKSPACE](WORKSPACE.md) describes the actual crates. [ARCHITECTURE](ARCHITECTURE.md) holds the contracts
-and the proposed path from separate documents to a linked project. [DECISIONS](DECISIONS.md) distinguishes
+and the accepted path from separate documents to a linked project. [DECISIONS](DECISIONS.md) distinguishes
 accepted choices from experiments. Original comparisons live in the local `lab/research/masterplan/`.
 
 ## 1. Three modes, one engine
@@ -109,7 +109,7 @@ dry-run, propose and commit contract (spec/07, spec/15) made visible.
 
 ## 2. Modules
 
-The [workspace map](WORKSPACE.md#crates) is the inventory. The [project proposal](ARCHITECTURE.md#project-architecture-proposal)
+The [workspace map](WORKSPACE.md#crates) is the inventory. The [project architecture](ARCHITECTURE.md#project-architecture)
 describes which Rust boundaries grow out of it. Follow the path of a design change through the current modules.
 
 - `ops` gives every command an identity. The drafting handlers use `plane` and the sketchbook writer. The 3D

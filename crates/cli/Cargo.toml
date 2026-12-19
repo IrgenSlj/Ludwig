@@ -18,7 +18,7 @@ workspace = true
 # Links the native OCCT backend. Off by default: the Rust-only build needs no native package.
 occt = ["ludwig-geometry-occt/native"]
 # The pure-Rust qualification backend, for builds without OCCT. Never shipped:
-# release builds use `--no-default-features --features occt` (deny.toml checks that graph).
+# the dependency gate checks the native comparison graph until our own kernel qualifies.
 truck = ["dep:ludwig-geometry-truck"]
 default = ["truck"]
 

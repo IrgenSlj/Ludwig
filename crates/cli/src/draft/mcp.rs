@@ -57,9 +57,9 @@ fn approval(mode: &str) -> Result<Approval, String> {
     }
 }
 
-/// The pad's document on a saved book. Each commit is saved at once, through a temporary file renamed over the
-/// book. The file must still hold what was last read or written: when another writer changed it, nothing is
-/// proposed or committed, and the book is read again, which moves the revision on.
+/// A pad session backed by one saved book. Inspection reads the session snapshot. Measure, propose and
+/// commit check the file for intervening edits. Concurrent writers can still race between that check and
+/// replacement and share a temporary path. PLAN V51.4 covers the transaction and fresh inspection.
 struct FileBook<'a> {
     doc: PadDocument<'a>,
     path: PathBuf,

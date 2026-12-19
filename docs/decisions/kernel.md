@@ -132,16 +132,14 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
 - **Decision:** selections, measurements and dimensions refer to a face by
   what generated it (`outer.<segment>`, `opening<id>.<side>`, `cap.start`,
   `cap.end`), an edge by its two faces, never by kernel enumeration order.
-  The engine matches kernel faces to names by their exact carrier surface
-  (`ludwig_engine::naming`), so the scheme is kernel-neutral.
+  **Amended 2026-12-19 (V51.7).** An adjacent face pair or a carrier surface alone can match several
+  outputs. Require generating spans, bounded intervals and orientation where necessary. Preserve recorded
+  splits and merges. [Identity contract](../ARCHITECTURE.md#identity-across-edits).
 - **Evidence:** generic naming for sweeps (Capoyleas, Chen, Hoffmann 1994/96);
   production systems treat entity IDs as transient. `crates/cli/tests/engine_occt.rs`
   `generative_names_survive_edits`: all 10 faces and 24 edges of the fixture
   get unique names, which follow the faces through a width edit, an opening
   edit and undo. Notes: `lab/research/picking-and-naming/`.
-- **Rejected for now:** kernel history (OCCT `BRepTools_History`, and the
-  open-source modellers that build on it), because it is OCCT-only behind the trait and not needed while
-  every face has a closed-form carrier.
-- **Reverses if:** fillets, chamfers or imported solids arrive; those parts
-  need history-based names from the adapter. A name that stops resolving
-  marks its measurement unresolved rather than rebinding it.
+- **Counterexample.** Two openings sharing heads and sills defeat the preview's carrier match. Repeat
+  this fixture at each kernel switch. Return unresolved when provenance cannot uniquely identify a target.
+  Revisit the naming scheme when a new operation cannot express its history through the adapter.

@@ -3,7 +3,7 @@
 # Ludwig can ship closed-source binaries and a hosted service.
 
 [graph]
-# The shipped graph: OCCT, no Truck. Truck (`ludwig-cli/truck`, on by default for
+# Current comparison graph pending the Rust kernel switch. Truck (`ludwig-cli/truck`, on by default for
 # Rust-only development) is a qualification candidate and never ships; it pulls
 # a C xz library and crates with open advisories.
 no-default-features = true
@@ -34,7 +34,7 @@ ignore = []                               # each entry needs `reason` and `expir
 [licenses]
 # Permissive only. No copyleft (GPL, AGPL, LGPL in Rust crates), no source-
 # available (SSPL, BUSL), no field-of-use terms. OCCT is C++ outside this
-# graph; its LGPL terms are handled by dynamic linking (MASTERPLAN §7).
+# graph. Native comparison libraries need separate review (MASTERPLAN §7).
 allow = [
     "MIT",
     "MIT-0",

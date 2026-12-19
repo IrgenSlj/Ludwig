@@ -1,4 +1,4 @@
-# Commands: one table, two programs
+# Commands shared by Ludwig and the Pad
 
 Ludwig and Ludwig Pad share one command table. A command is declared once:
 
@@ -8,7 +8,7 @@ Ludwig and Ludwig Pad share one command table. A command is declared once:
 - parameters and lifecycle;
 - the surfaces that host it.
 
-The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, in three sections (shared, Ludwig only, pad only). Each program hosts a subset, and a surface binds ids and never redefines a command. A row declares a command, never a preset: a pencil colour or a hatch pattern is a value the host's entry carries, so a medium has one key and one command, whatever colour it draws. The values an operator asks for (extrude's distance) join the row when the engine's commands move in (ARCHITECTURE "Command registry"). The agent reads the same table ([spec 12](spec/12-operator-tool-and-input.md), [spec 15](spec/15-ai-and-agent-integration.md) §2). Decision: DECISIONS "Ludwig and the Pad share cores, not screens".
+The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, in three sections (shared, Ludwig only, pad only). Each program hosts a subset, and a surface binds ids and never redefines a command. A row declares a command, never a preset: a pencil colour or a hatch pattern is a value the host's entry carries, so a medium has one key and one command, whatever colour it draws. A domain handler describes typed parameters, checks and examples for its command ID. The host builds forms and agent schemas from the commands it can execute. See [the registry](ARCHITECTURE.md#command-registry-ops) and DECISIONS "Ludwig and the Pad share Rust cores".
 
 ## Lifecycle
 

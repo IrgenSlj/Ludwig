@@ -7,14 +7,11 @@ verbatim messages are kept locally in `lab/research/owner-notes/verbatim.md`. An
 How the work runs, the gates and when work stops for the owner: [AGENTS.md](../AGENTS.md). A question for the owner
 gets its line here, in full, when it arises: session notes do not survive a compressed context (T9).
 
-**Now:** [architecture discussion and review fixes](../PLAN.md#now-and-next), V52–V54.
+**Now:** [V51.4 saved-book transactions](../PLAN.md#now-and-next). V53 approved 2026-12-19. Q23 answered in V63.
 
 ## Waiting on the owner
 
 Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27, V28).
-
-- **Q23 (V53).** Should the target core use only our Rust and the standard library, or may it retain
-  individually approved Rust primitives? Which host bindings are acceptable for the browser and desktop?
 
 - **Q21 (needed by PLANE 13.4).** Ludwig 2D will draw a dimension's number in our own technical lettering (ISO 3098
   type B), not a font. The pad draws its numbers in the hand's font today, and both share one layout. Should the
@@ -61,7 +58,7 @@ its rows (DECISIONS "The command table and its lifecycle are a crate"); A11, B11
 and W1 run before R1 (owner, 2026-12-12: the shared rewrite is accepted, "this is the process i trust"). A11 and
 B13 are the lifecycle W1 defines, and E4 and H5 change rows of the table W1 creates. They follow the kernel's
 method: seam first, then stages, each with a fixture both hosts pass (`lab/research/shared-modules`, DECISIONS
-"Ludwig and the Pad share cores, not screens"). W2 runs after S6.4. W3–W5 run with produce and the agent.
+"Ludwig and the Pad share Rust cores"). W2 runs after S6.4. W3–W5 run with produce and the agent.
 
 The size pass ran before S6 and is done: 446 / 158 KB (the module had hit its 640/200 KB budget after S5).
 
@@ -451,8 +448,19 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V48 | Clean the whole repo of old code, docs and text that are dead or clutter; README and every relevant doc updated, merged or rearranged so no clutter loads in every session | Done 2026-12-16: memory, AGENTS, README, DEVELOPMENT, PLAN, PLANE, BACKLOG compacted; the 2026-12-15 review moved to `lab/research/`; no dead code found |
 | V49 | Sharpen the plan, then go on building | Done 2026-12-16: M13 steps 13.1–13.4 sharpened in PLANE |
 | V50 | Wrap up the session; leave the repo clean and ready for the next | Done 2026-12-17: 14.5 committed, the tree clean, the next step N11 in PLAN Status |
-| V51 | Review the 2D and 3D geometry and Rust engineering, identify defects and gaps, and propose fixes | Reviewed 2026-12-18 in `lab/research/engineering-review-2026-12-18/`; proposed fixes for owner review before N11 |
+| V51 | Review the 2D and 3D geometry and Rust engineering, identify defects and gaps, and propose fixes | Reviewed 2026-12-18 in `lab/research/engineering-review-2026-12-18/`; fixes queued in PLAN |
 | V52 | Schedule the ten review findings and implement them after the architecture discussion | PLAN, before N11 and basic 3D |
-| V53 | Propose the Rust project structure for people and agents, with our own 2D and 3D kernel and temporary comparison backends | Architecture discussion before implementation |
+| V53 | Propose the Rust project structure for people and agents, with our own 2D and 3D kernel and temporary comparison backends | Approved 2026-12-19, ARCHITECTURE and WORKSPACE |
 | V54 | Use local research and original implementations of the features we need | Architecture review and each kernel stage |
+| V55 | Adopt the approved architecture and give future sessions one consistent plan. Leave implementation for later | Approved plan recorded 2026-12-19 |
+| V56 | Preserve and improve the Pad and the 2D engine as first-class ways to work | N11, Pad routing and each linked workflow |
+| V57 | Keep loose 3D modelling playful. Let an assistant offer cleanup and object definitions | First linked project and agent review |
+| V58 | Organise studio work, people, agents, milestones and deliverables | First drawing set and studio review |
+| V59 | Run the open engine headlessly for subscribers with a separate hosted product | Offline job proof, then service pilot |
+| V60 | Map core modules and reusable workflows across design, building information, drawing sets, fabrication and animation | Masterplan and each workflow proof |
+| V61 | Give the architect's most frequent 30% of work priority in commands, tools and interaction | Owner workflow review from N11 |
+| V62 | Keep research and working context small with clear hand-offs | Planning review and every step |
+| V63 | Own the Rust system and reduce dependencies gradually | Q23 answered 2026-12-19. Gradual replacement, existing primitives reviewed at each boundary and kernel retirement |
+| V64 | Discuss the everyday workflows and their ranking later | Deferred by owner, 2026-12-19. Keep the current layout pending owner review |
+| V65 | Restructure the whole application as approved, including topology and module boundaries | Architecture and workspace migration plan now, executable moves at their gates |
 
