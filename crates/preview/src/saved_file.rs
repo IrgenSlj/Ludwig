@@ -1,0 +1,109 @@
+//! Native file transactions shared by the preview and the saved-book CLI.
+
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
+
+/// A local save path. Resolve aliases before opening the stable sibling lock.
+#[derive(Debug)]
+pub struct SavedFile(PathBuf);
+
+impl SavedFile {
+    pub fn new(path: &Path) -> io::Result<Self> {
+        let target = match path.canonicalize() {
+            Ok(path) => path,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                // A dangling symlink is an error. Replacing it would replace the link itself.
+                match path.symlink_metadata() {
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => (),
+                    Err(e) => return Err(e),
+                    Ok(_) => return Err(e),
+                }
+                let name = path.file_name().ok_or(e)?;
+                let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+                parent.canonicalize()?.join(name)
+            }
+            Err(e) => return Err(e),
+        };
+        if target.file_name().is_none() {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "expected a document file name"));
+        }
+        Ok(Self(target))
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+
+    pub fn read(&self) -> io::Result<Option<Vec<u8>>> {
+        match fs::read(&self.0) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Hold through the base check, replacement and directory sync. The lock file stays in place
+    /// across replaces and process exits so waiters always lock the same file.
+    pub fn lock(&self) -> io::Result<SaveLock> {
+        let mut name = self.0.file_name().expect("checked at open").to_owned();
+        name.push(".ludwig-lock");
+        let lock = OpenOptions::new().create(true).truncate(false).write(true).open(self.0.with_file_name(name))?;
+        lock.lock()?;
+        Ok(SaveLock { path: self.0.clone(), _lock: lock })
+    }
+}
+
+pub struct SaveLock {
+    path: PathBuf,
+    _lock: File,
+}
+
+pub enum ReplaceError {
+    Before(io::Error),
+    After(io::Error),
+}
+
+impl SaveLock {
+    pub fn replace(&self, bytes: &[u8]) -> Result<(), ReplaceError> {
+        let staged = TempFile::stage(&self.path, bytes).map_err(ReplaceError::Before)?;
+        fs::rename(&staged.0, &self.path).map_err(ReplaceError::Before)?;
+        self.sync_directory().map_err(ReplaceError::After)
+    }
+
+    pub fn sync_directory(&self) -> io::Result<()> {
+        #[cfg(unix)]
+        File::open(self.path.parent().expect("absolute file path"))?.sync_all()?;
+        Ok(())
+    }
+}
+
+struct TempFile(PathBuf);
+
+impl TempFile {
+    fn stage(path: &Path, bytes: &[u8]) -> io::Result<Self> {
+        loop {
+            let sequence = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
+            let name = format!(".ludwig-save-{}-{sequence}", std::process::id());
+            let path = path.with_file_name(name);
+            let mut file = match File::create_new(&path) {
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+                other => other?,
+            };
+            let staged = Self(path);
+            let written = file.write_all(bytes).and_then(|()| file.sync_all());
+            drop(file);
+            written?;
+            return Ok(staged);
+        }
+    }
+}
+
+impl Drop for TempFile {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
+}

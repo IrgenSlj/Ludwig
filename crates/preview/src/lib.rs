@@ -17,3 +17,6 @@ pub use serve::{INDEX_HTML, MAX_BODY_BYTES, Preview, serve_api};
 
 #[cfg(feature = "serve")]
 mod serve;
+
+#[cfg(feature = "serve")]
+pub mod saved_file;

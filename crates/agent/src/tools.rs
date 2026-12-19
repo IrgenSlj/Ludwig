@@ -153,7 +153,7 @@ impl Table {
         Ok(json!({"rows": rows, "references": self.arguments.references}))
     }
 
-    fn inspect(&mut self, doc: &dyn Document, args: &Value) -> Result<Value, Refusal> {
+    fn inspect(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
         let a = Args::of(args, &["what", "offset", "id"])?;
         let query = match a.text("what")? {
             Some(what @ ("sheets" | "items")) => {

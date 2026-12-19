@@ -65,7 +65,7 @@ pub struct Refusal {
 pub trait Document {
     fn rows(&self) -> Vec<Row>;
 
-    fn inspect(&self, query: Query<'_>) -> Result<Inspection, Refusal>;
+    fn inspect(&mut self, query: Query<'_>) -> Result<Inspection, Refusal>;
 
     /// Read the reading row `row` on the inspected scope. The document stays as it is, and so does any proposal.
     fn measure(&mut self, scope: &Scope, row: &str, args: &Value) -> Result<Measured, Refusal>;

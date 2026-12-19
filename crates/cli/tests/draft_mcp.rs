@@ -3,7 +3,7 @@
 //! `--approve never` writes nothing. A stateless client draws with no `initialize`. The arched frame's region is
 //! kept over MCP to its exact perimeter.
 
-use ludwig_sketchbook::model::Book;
+use ludwig_sketchbook::model::{Body, Book};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
@@ -197,6 +197,66 @@ fn a_book_changed_on_disk_is_read_again_before_anything_commits() {
     let saved = Book::from_json(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!((saved.project.as_str(), lines_on(&path)), ("q", 1));
     client.close();
+}
+
+#[test]
+fn competing_commits_save_the_acknowledged_line_and_refresh_idle_inspection() {
+    let path = book("competing", EMPTY);
+    let mut clients = [Client::start(&path, &[]), Client::start(&path, &[])];
+    let mut idle = Client::start(&path, &[]);
+    let inspect = json!({"what": "items"});
+    let base = idle.call("inspect", inspect.clone()).unwrap();
+    assert_eq!(base["record"]["rows"], json!([]));
+
+    let lines = [[[10, 20], [40, 60]], [[-8, 4], [16, 11]]];
+    let proposals = std::array::from_fn::<_, 2, _>(|i| {
+        let read = clients[i].call("inspect", inspect.clone()).unwrap();
+        assert_eq!(read["revision"], base["revision"]);
+        clients[i]
+            .call(
+                "propose",
+                json!({
+                    "revision": read["revision"], "sheet": "sheet-1", "row": "line", "args": {"refs": lines[i]}
+                }),
+            )
+            .unwrap()["proposal"]
+            .clone()
+    });
+    // Both proposals exist before either process can enter its commit.
+    // Hold the document lock while sending both requests so they contend at the save boundary.
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(path.with_file_name("book.json.ludwig-lock"))
+        .unwrap();
+    lock.lock().unwrap();
+    for (client, proposal) in clients.iter_mut().zip(proposals) {
+        client.send("tools/call", json!({"name": "commit", "arguments": {"proposal": proposal}}));
+    }
+    lock.unlock().unwrap();
+    let answers = clients.each_mut().map(|client| outcome(&client.read()));
+    let winner = match &answers {
+        [Ok(_), Err(loser)] if loser == "file_changed" => 0,
+        [Err(loser), Ok(_)] if loser == "file_changed" => 1,
+        _ => panic!("expected one successful commit and one conflict, got {answers:?}"),
+    };
+
+    let saved = Book::from_json(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let items = saved.sheets[0].live().collect::<Vec<_>>();
+    let [item] = items.as_slice() else { panic!("expected one saved item") };
+    let Body::Path(line) = &item.body else { panic!("expected the saved line") };
+    let (a, b) = line.path.curves()[0].ends().unwrap();
+    assert_eq!([[a.x, a.y], [b.x, b.y]], lines[winner].map(|p| p.map(f64::from)));
+
+    assert_eq!(idle.call("inspect", json!({"what": "items", "offset": 1})), Err("file_changed".into()));
+    let fresh = idle.call("inspect", inspect).unwrap();
+    assert_ne!(fresh["revision"], base["revision"]);
+    assert_eq!(fresh["record"]["rows"][0]["id"], item.meta.id);
+    for client in clients {
+        client.close();
+    }
+    idle.close();
 }
 
 /// A reading over MCP writes nothing: the saved book is the same bytes after it. A book changed on disk is read

@@ -464,4 +464,7 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V64 | Discuss the everyday workflows and their ranking later | Deferred by owner, 2026-12-19. Keep the current layout pending owner review |
 | V65 | Restructure the whole application as approved, including topology and module boundaries | Architecture and workspace migration plan now, executable moves at their gates |
 | V66 | Give the approved restructuring and next session hand-off a final review | Reviewed 2026-12-19. Verified workspace imports and flat frame values. Start V51.4 in PLAN |
+| V67 | Review the updated direction, develop the implementation with engineering suggestions and raise questions for the owner | In progress with V51.4 |
+| V68 | Support direct project-file saves on local disks first | Approved for V51.4 |
+| V69 | Keep Rust development and CI fast as the application grows | In progress. Measure the current gates and reduce repeated build work |
 

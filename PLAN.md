@@ -2,7 +2,7 @@
 
 [Product map](docs/MASTERPLAN.md) · [Rust boundaries](docs/WORKSPACE.md#migration-boundaries) · [Contracts](docs/ARCHITECTURE.md#project-architecture) · [Requests](docs/BACKLOG.md)
 
-**Status (2026-12-19).** Architecture approved. Start V51.4 with the two-writer regression below.
+**Status (2026-12-19).** Architecture approved. V51.4 starts with local-disk saves.
 The approved structure guides incremental changes. Keep both existing file readers and the Pad working.
 Ludwig is one program on one site: the root is Ludwig 2D, and the key at the bottom left
 opens the pad in front while Ludwig sleeps (decision "Ludwig is one program; the pad is its sketch supermode").
@@ -35,13 +35,11 @@ plan's sharpen pass is in `lab/research/plan-review-2026-12-16/sharpen-one-ludwi
 V51 numbers match the engineering review in `lab/research/engineering-review-2026-12-18/`. Read the rows in order.
 Each fix starts with a failing regression in the owning crate. The rows carry the cases for a clean checkout.
 
-**First session, V51.4.** Start in `crates/cli/tests/draft_mcp.rs` and `crates/cli/src/draft/mcp.rs`.
-Use two stdio clients, distinct endpoints and a barrier after both proposals. Force contention at the file
-transaction boundary. Assert the winner's actual coordinates on disk. Also inspect from an idle client
-before it attempts a write. Today `Document::inspect` in `crates/agent/src/port.rs` borrows a snapshot.
-Test the [save protocol](docs/ARCHITECTURE.md#evaluation-recovery-and-growth) across interruption and retry.
-Then trace native open in `crates/cli/src/serve.rs` and save in `crates/preview/src/api.rs` through
-`crates/engine/src/persist.rs`. Test competing first saves to a missing path. Split commits at green tests.
+**V51.4.** The two-writer MCP test checks the acknowledged line's coordinates on disk, the other
+writer's conflict, and a fresh inspection from an idle client. The shared native file operation lives in
+`crates/preview/src/saved_file.rs`. Next, test the [save protocol](docs/ARCHITECTURE.md#evaluation-recovery-and-growth)
+across interruption and retry. Then route native preview open and save through the same file operation.
+Test competing first saves to a missing path. Split commits at green tests.
 Run `cargo test --locked -p ludwig-cli --test draft_mcp` first. The full gates are in [AGENTS](AGENTS.md#steps-and-gates).
 
 | Step | Work | Done when |

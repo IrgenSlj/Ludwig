@@ -22,7 +22,7 @@ fn items(doc: &PadDocument<'_>) -> Value {
     doc.inspect(Query::Items { offset: 0 }).unwrap().record["rows"].clone()
 }
 
-fn scope(doc: &impl Document) -> Scope {
+fn scope(doc: &PadDocument<'_>) -> Scope {
     doc.inspect(Query::Sheets { offset: 0 }).unwrap().scope
 }
 

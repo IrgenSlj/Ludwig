@@ -36,6 +36,32 @@ impl<'a> PadDocument<'a> {
         self.pad
     }
 
+    /// Reads the current in-memory document.
+    pub fn inspect(&self, query: Query<'_>) -> Result<Inspection, Refusal> {
+        let book = self.pad.book();
+        let sheet = self.pad.active_sheet();
+        let active = inspect::sheet(book, &sheet.0).ok_or_else(|| refuse("no_sheet", "no live active sheet"))?;
+        let mut record = match query {
+            Query::Sheets { offset } => decode_record(&inspect::sheets(book, offset))?,
+            Query::Items { offset } => decode_record(&active.items(offset))?,
+            Query::Item { id } => {
+                let detail = inspect::item(book, &sheet.0, id)
+                    .map_err(|_| refuse("no_item", "no live item with that ID on the active sheet"))?;
+                let measurement = match detail.item.measure() {
+                    Ok(m) => json!({"length": m.length, "bounds": m.bounds}),
+                    Err(MeasureError::UnsupportedBody) => json!({"unavailable": "unsupported_body"}),
+                    Err(MeasureError::InvalidGeometry) => json!({"unavailable": "invalid_geometry"}),
+                };
+                json!({"format": "ludwig.draft-measurement/1", "item": decode_record(&detail.item)?, "geometry": measurement})
+            }
+        };
+        record["active"] = decode_record(&active)?;
+        record["active"]["units"] = json!(active.units());
+        check_size(&record.to_string())?;
+        let scope = Scope { session: self.session, revision: self.pad.revision(), sheet: sheet.0.clone() };
+        Ok(Inspection { scope, record })
+    }
+
     fn check(&self, scope: &Scope) -> Result<(), Refusal> {
         if scope.session != self.session {
             return Err(refuse("wrong_session", "the scope belongs to a different document connection"));
@@ -60,29 +86,8 @@ impl Document for PadDocument<'_> {
             .collect()
     }
 
-    fn inspect(&self, query: Query<'_>) -> Result<Inspection, Refusal> {
-        let book = self.pad.book();
-        let sheet = self.pad.active_sheet();
-        let active = inspect::sheet(book, &sheet.0).ok_or_else(|| refuse("no_sheet", "no live active sheet"))?;
-        let mut record = match query {
-            Query::Sheets { offset } => decode_record(&inspect::sheets(book, offset))?,
-            Query::Items { offset } => decode_record(&active.items(offset))?,
-            Query::Item { id } => {
-                let detail = inspect::item(book, &sheet.0, id)
-                    .map_err(|_| refuse("no_item", "no live item with that ID on the active sheet"))?;
-                let measurement = match detail.item.measure() {
-                    Ok(m) => json!({"length": m.length, "bounds": m.bounds}),
-                    Err(MeasureError::UnsupportedBody) => json!({"unavailable": "unsupported_body"}),
-                    Err(MeasureError::InvalidGeometry) => json!({"unavailable": "invalid_geometry"}),
-                };
-                json!({"format": "ludwig.draft-measurement/1", "item": decode_record(&detail.item)?, "geometry": measurement})
-            }
-        };
-        record["active"] = decode_record(&active)?;
-        record["active"]["units"] = json!(active.units());
-        check_size(&record.to_string())?;
-        let scope = Scope { session: self.session, revision: self.pad.revision(), sheet: sheet.0.clone() };
-        Ok(Inspection { scope, record })
+    fn inspect(&mut self, query: Query<'_>) -> Result<Inspection, Refusal> {
+        Self::inspect(self, query)
     }
 
     fn measure(&mut self, scope: &Scope, row: &str, args: &Value) -> Result<Measured, Refusal> {
