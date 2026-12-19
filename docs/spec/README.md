@@ -13,7 +13,8 @@ desktop client, and geometry that another tool can consume. It deliberately
 stops before final photorealistic rendering; only interactive preview is in
 scope.
 
-Which documents are active for the first two modes, and which stay reference until a mode needs them, is set in [MASTERPLAN.md](../MASTERPLAN.md) §5.
+Start with [PLAN](../../PLAN.md#now-and-next) and [WORKSPACE](../WORKSPACE.md). Read only the
+relevant section below. Rust examples here illustrate contracts. Use current public types at each boundary.
 
 ## What this specification covers
 
@@ -28,7 +29,7 @@ Which documents are active for the first two modes, and which stay reference unt
 | Scene graph | Scenes, collections, object/data separation, transforms and parenting, visibility, linked data and overrides, instancing, outliner | [11-scene-graph-and-objects](11-scene-graph-and-objects.md) |
 | Operators and tools | Operator contract, context resolution, modal lifecycle, tools, keymap, repeat/redo panel, macros, command palette | [12-operator-tool-and-input](12-operator-tool-and-input.md) |
 | AI and agents | Agent as a command client, generated tool surface, inspection/measurement, typed plans, propose/approve/commit, provenance, guardrails, local-first privacy, evaluation harness | [15-ai-and-agent-integration](15-ai-and-agent-integration.md) |
-| Feature catalogue | Every feature, its owning document, phase and acceptance check | [FEATURES](FEATURES.md) |
+| Feature catalogue | Checks by subject and owning document | [FEATURES](FEATURES.md) |
 
 Out of scope for this specification: final offline rendering (path tracing,
 global illumination bake), animation, rigging, simulation, sculpting brushes,
@@ -37,39 +38,12 @@ milestones).
 
 ## Representations
 
-Exact geometry is authoritative; everything else is derived and disposable.
+Authored intent can include open sketches, annotations and provisional forms. Exact 2D queries use
+analytic curves. Exact solid queries use the evaluated boundary representation. Derived meshes and GPU
+buffers are disposable. Follow the [authority table](../ARCHITECTURE.md#what-owns-a-value).
 
-```
-document (exact intent) ──evaluate──► exact B-rep ──tessellate (deflection-bounded)──► display mesh ──upload──► GPU buffers
-```
-
-Measurement, sections, snapping targets and export read the exact B-rep only.
-A saved part must regenerate its exact geometry and a bounded tessellation.
-Editable meshes and per-domain attribute layers are out of scope until a mode
-needs them ([MASTERPLAN](../MASTERPLAN.md) §5).
-
-## Adaptation to Ludwig's direction
-
-This specification adopts the reference engineering patterns but bends them to
-Ludwig's precision-first, command-driven product:
-
-- **Boundary-representation-first, mesh-derived.** Exact geometry is the source
-  of truth; meshes are evaluated derivatives. A pure mesh modeller would invert
-  this and lose analytic arcs, exact sections and STEP fidelity.
-- **Exact intent persists, derived state never does.** Saved documents store
-  curves, surfaces, parameters and stable IDs; tessellations, caches and GPU
-  buffers regenerate.
-- **Commands, revisions, undo and MCP are first-class**, not bolted on: one
-  dispatcher serves the browser, desktop shell, CLI and MCP; a transaction is one
-  revision and one undo entry.
-- **Two precision tiers with tested boundaries.** `f64` exact for authority and
-  measurement; `f32` preview for interaction; one conversion module.
-- **Preview is not rendering.** The viewport is a rasterised approximation with
-  picking and snapping; final offline rendering is out of scope.
-- **Browser and native parity.** One rendering core and one shader source target
-  both a desktop build and a WebGPU browser build.
-- **Construction workflows attach at the document edge** (later milestones), not
-  inside the geometry kernel.
+Test the same authored result on native and Wasm. Keep viewport conversions explicit. Presentation,
+manufacturing and exchange consume checked results through [workflow blocks](../MASTERPLAN.md#3-workflow-blocks).
 
 ## Vocabulary
 
@@ -79,7 +53,7 @@ project names.
 | Term | Meaning |
 |---|---|
 | **Document** | The persisted project: entities, settings, units, tolerance, revision. |
-| **Entity** | A typed, identity-bearing record (part definition, instance, profile, mesh data, material, construction plane, group). |
+| **Entity** | A typed, identity-bearing record (part definition, instance, profile, sheet, material, construction plane, group). |
 | **Stable ID** | A document-scoped identity that survives regeneration, editing and save/reopen. |
 | **Handle** | A runtime generational index into an arena; not persisted. |
 | **Command** | A typed, unit-bearing request that names targets, a base revision, an operation and parameters. |
@@ -87,7 +61,6 @@ project names.
 | **Transaction** | One undoable commit of one or more commands that produces exactly one new revision. |
 | **Revision** | A monotonic document version. Commands carry an expected base revision. |
 | **XGeo** | Exact geometry: boundary representation with analytic curves and surfaces, kernel-backed. |
-| **TopoMesh** | Connectivity edit mesh: vertices, edges, loops, faces with radial/disk/cycle links. |
 | **AttrMesh** | Evaluated attribute mesh: split arrays plus per-domain attribute layers. |
 | **Domain** | Vertex, Edge, Face, Corner, or CurvePoint — the element class an attribute lives on. |
 | **Layer** | A named, typed attribute array over a domain (position, normal, uv, material index, colour, any custom name). |
@@ -100,11 +73,11 @@ project names.
 | **Scene** | A tree of collections containing objects, with its own settings and camera. |
 | **Collection** | A named, nestable grouping node controlling organisation and visibility; may link objects defined elsewhere. |
 | **Object** | A placed instance of data: transform, parent, visibility, modifier ownership and material slots. |
-| **Mode** | An explicit editing state (object, mesh, curve, sketch, material, preview) that fixes what tools and selection mean. |
+| **Mode** | A profile of command groups and gestures in [COMMANDS](../COMMANDS.md#modes). |
 | **Context** | The derived answer to "what is the operator acting on, in which mode and editor". |
 | **Operator** | The unit that turns an intent into a validated command and transaction; has a poll, exec and optional modal loop. |
 | **Tool** | A persistent, mode-like operator that stays active across gestures (select, draw, measure). |
-| **Material** | An entity describing surface appearance through a typed shader graph; referenced by slot index. |
+| **Material** | A reusable appearance or drawing pattern referenced by the document. |
 | **Job** | A pure, cancellable unit of background work with immutable inputs and outputs; never touches the document. |
 | **Plan** | A typed, validated sequence of operator steps an agent proposes; executes atomically as one transaction. |
 | **Provenance** | Recorded authorship of a transaction (person, agent with model/plan, or import) that survives undo. |
@@ -130,28 +103,8 @@ project names.
 8. **Test by analytics.** Every geometric operation has hand-derivable expected
    values from the existing fixture, not snapshots taken from the implementation.
 
-## Reading order for an implementation session
-
-1. [FEATURES](FEATURES.md) — the checklist you will be held to.
-2. [01-foundations](01-foundations.md) — build Base first; everything depends on it.
-3. [03-profile-and-2d-drafting](03-profile-and-2d-drafting.md) and
-   [04-exact-solids-and-booleans](04-exact-solids-and-booleans.md) — precision path.
-4. [07-document-commands-undo](07-document-commands-undo.md) — the contract the UI, MCP and AI share.
-5. [08-preview-viewport-and-gpu](08-preview-viewport-and-gpu.md) — interactive viewport.
-6. [09-io-testing-and-roadmap](09-io-testing-and-roadmap.md) — exchange, tests, sequencing.
-7. [11-scene-graph-and-objects](11-scene-graph-and-objects.md) — scenes, objects, transforms, instancing.
-8. [12-operator-tool-and-input](12-operator-tool-and-input.md) — how input becomes a validated command.
-9. [15-ai-and-agent-integration](15-ai-and-agent-integration.md) — the AI seam built on the command surface.
-
-## Traceability to the development plan
-
-The build order and which documents each step uses are in [MASTERPLAN](../MASTERPLAN.md) §5–6.
-
 ## Definition of done
 
-A phase is done when: the owning [FEATURES](FEATURES.md) rows pass their
-acceptance checks; the fixture in `fixtures/modeling/` reproduces its analytic
-expectations within tolerance; failure cases return typed errors with an
-unchanged document; the evaluated output is deterministic; and the checks run
-in the workspace verification command. Decisions that cannot be reversed are
-recorded in [docs/DECISIONS.md](../DECISIONS.md).
+Follow [the active queue](../../PLAN.md#now-and-next) and [repository gates](../../AGENTS.md#steps-and-gates).
+Verify relevant [FEATURES](FEATURES.md) rows. For geometry, check analytic fixtures, deterministic
+results and typed failures with the document unchanged. Record durable [decisions](../DECISIONS.md).

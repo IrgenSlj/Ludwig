@@ -1,8 +1,8 @@
 # 09 — Interchange, testing and roadmap
 
 This document closes the specification: how geometry leaves and enters the
-document, how the work is tested, how performance is measured, and the phased
-plan that maps to [PLAN.md](../../PLAN.md). Nothing here gates on performance
+document, how the work is tested, how performance is measured, and how the checks
+support [PLAN.md](../../PLAN.md). Nothing here gates on performance
 before a reproducible baseline exists.
 
 ## 1. Interchange boundary
@@ -67,12 +67,12 @@ subsystem and an analytic expectation.
 | Sketch profile with arc | profiles, analytic curves, validation | 03 |
 | Extrude +Z | exact builder, tessellation | 04 |
 | Cut opening | robust boolean | 04 |
-| Instance ×6 | shared definition, evaluation, instancing | 06, 07 |
+| Instance ×6 | shared definition, evaluation, instancing | 07, 11 |
 | Edit shared dimension | stable naming, overrides, command | 04, 07 |
 | Section | plane section, loops | 04 |
 | Export/reopen | STEP adapter, units, provenance | 09 |
 | Undo | transactions, undo stack | 07 |
-| Failure cases | typed errors, no mutation | 01–07 |
+| Failure cases | typed errors, no mutation | 01, 03, 04, 07 |
 
 Rules:
 
@@ -128,84 +128,15 @@ Rules:
 
 - Timings and memory are recorded, not gated, until a reproducible baseline
   exists on the reference laptop.
-- Reference budgets come from the fastest reproducible run of the selected
-  candidate.
+- Record reproducible baselines per operation and host. Include cold and warm runs and peak memory.
 - Machine-specific measurements stay in the ignored `lab/research/` directory.
 
 ## 5. Roadmap
 
-Phases are cumulative and map to the plan milestones. Each phase has a
-definition of done tied to [FEATURES](FEATURES.md) rows and the fixture.
-
-### Phase A — Precision path (plan milestone 1)
-
-- Base layer: math, units, tolerance, handles, containers, spatial trees,
-  errors (F-01…F-08).
-- Attribute model + `AttrMesh` (G-01…G-09).
-- Profiles with analytic curves + validation (D-01…D-03).
-- Exact builders: extrude, boolean cut, section, measurement (S-01…S-09,
-  S-11, S-12).
-- Kernel adapter; run the fixture on both candidate backends; record the
-  decision in `docs/DECISIONS.md` (S-02, I-01, I-05).
-- Headless tessellated snapshot and STEP round-trip.
-- **Done when:** checks 1–6 and the exchange check pass within tolerance, all
-  failure cases return typed errors with the document unchanged, and the run
-  reproduces identical numbers.
-
-### Phase B — Document, mesh editing, evaluation (plan milestone 2)
-
-- Document, entities, property schema, versioned persistence, atomic save
-  (C-01…C-05).
-- Commands, preflight/proposal/commit, revisions, undo/redo, references,
-  shared definitions and overrides (C-06…C-12).
-- Application shell, workspaces, property editor, modes, preferences, history UI
-  (SH-01, SH-04…SH-10).
-- Scene graph: collections, object/data separation, transforms, overrides,
-  instancing (SG-01…SG-07).
-- Operator/tool framework, context, modal lifecycle, keymap, repeat, macros
-  (OP-01…OP-07).
-- Job scheduler, cancellation, backpressure, result integration, autosave
-  (JB-01…JB-07).
-- `TopoMesh`, operators, validation/repair (M-01…M-12).
-- Modifiers, evaluation graph, caching, COW, fields, instancing (E-01…E-10).
-- Stable topological naming verified on the shared-dimension edit (S-10).
-- **Done when:** changing a shared definition updates every instance; a failed
-  edit preserves prior state; a reopened document reproduces geometry and units;
-  UI, MCP and the AI client submit through one validated dispatcher.
-
-### Phase C — Interactive preview, materials and MCP (plan milestone 3)
-
-- GPU abstraction, draw manager, preview modes, uploads (V-01…V-08).
-- Picking (id-buffer + exact), selection, snapping overlays, gizmos, camera,
-  sections, device loss (V-08…V-14).
-- Materials, typed shader graph, images, UV mapping, thumbnail previews
-  (MA-01…MA-08).
-- Shell completion: platform services, layouts, outliner, palette, gizmos
-  (SH-02, SH-03, SH-11, SG-08, SG-09, OP-08…OP-10, JB-08).
-- MCP adapter over the dispatcher (C-13), shared diagnostics (C-14).
-- AI seam: generated tools, inspection/measurement, typed plans,
-  propose/approve/commit, provenance, guardrails, local-first routing
-  (AI-01…AI-10).
-- **Done when:** the browser connects to the engine; draw/snap/orbit/section/
-  measure/edit with numeric input works; the same edit via MCP and the AI client
-  matches the UI; p95 frame time meets 16.7 ms on the reference laptop; stale
-  proposals rejected; single-step undo works from any client.
-
-### Phase D — Offline desktop and breadth (plan milestone 4)
-
-- Native/WebGPU parity, desktop packaging, clean-machine validation.
-- DXF import, STEP/DXF/PDF export breadth, glTF presentation export
-  (I-02…I-04, I-11).
-- Extension registries, sandboxed plugins, protocol parity, settings
-  (EX-01…EX-06).
-- AI scenario evaluation harness with a regression gate (AI-11).
-- Performance and memory budgets established (I-10).
-- **Done when:** a clean machine opens a DXF profile, models a part, saves and
-  reopens offline, and issues a STEP solid and a dimensioned vector PDF; units,
-  placement and curves verified in independent tools; extensions load sandboxed.
-
-Phases 5–6 in [PLAN.md](../../PLAN.md) (construction workflows, paid service)
-attach at the document edge; this specification only fixes the boundary.
+[PLAN](../../PLAN.md#now-and-next) owns sequencing. [FEATURES](FEATURES.md) indexes checks for
+the subject in hand. A new stage adds acceptance cases for the capabilities it changes. Retain the
+analytic fixture, typed refusals, previous file versions and hand/agent parity as regression tests.
+Use [KERNEL](../KERNEL.md) for supported operations and [WORKSPACE](../WORKSPACE.md) for boundaries.
 
 ## 6. Risk register
 
@@ -225,31 +156,10 @@ attach at the document edge; this specification only fixes the boundary.
 | Plugin escapes its capability boundary | Corruption or exfiltration | Sandboxed portable target, capability grants, no direct document/GPU/FS |
 | Shell and native/web drift | Broken offline build | One shell, one editor set; platform differences confined to `PlatformServices` |
 
-## 7. Open decisions to record in DECISIONS.md
+## 7. Decisions
 
-Only after reproducible evidence exists:
-
-1. **Kernel backend**: established external kernel vs native candidate, judged on
-   the fixture, license/redistribution, tolerance, memory, incremental meshing,
-   packaging.
-2. **Near-coincident policy**: heal vs reject for sub-tolerance overlaps; record
-   the chosen behaviour for the fixture sliver case.
-3. **Undo revision semantics**: increment on undo vs restore counter; pick one,
-   document, test.
-4. **Persistence codec**: container format and schema evolution approach.
-5. **Preview shading defaults**: IBL vs simple sky; shadows on/off in phase C.
-6. **GPU buffer layout**: interleaved vs separate, measured on reference
-   hardware.
-7. **Index width and element limits**: `i32` in-memory limit and web memory cap.
-8. **UI framework and layout model**: retained vs immediate-style; pick after a
-   prototype measures text/layout cost and native/web parity.
-9. **Plugin/script target**: portable sandboxed target and API versioning.
-10. **AI provider defaults and routing**: which models are on-device vs remote,
-    and the default approval policy per risk class.
-11. **Job pool sizing and priorities**: measured against the fixture and a large
-    instanced scene.
-
-Each entry: what was decided, evidence, what was rejected, what would reverse it.
+Use [DECISIONS](../DECISIONS.md) before reopening an engineering choice. The kernel direction and
+undo semantics are settled. Record new choices with evidence and conditions for revisiting them.
 
 ## 8. Acceptance for this document
 
@@ -260,5 +170,5 @@ Each entry: what was decided, evidence, what was rejected, what would reverse it
 - [ ] Property, fuzz and determinism suites pass; no panics on user input.
 - [ ] Benchmarks recorded with hardware/build metadata; budgets set from a
       reproducible run.
-- [ ] Each phase meets its definition of done and its FEATURES rows.
+- [ ] The active step meets its exit and relevant FEATURES rows.
 - [ ] Every irreversible decision is recorded with evidence and reversal criteria.
