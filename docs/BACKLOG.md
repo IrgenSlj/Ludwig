@@ -458,7 +458,7 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V58 | Organise studio work, people, agents, milestones and deliverables | First drawing set and studio review |
 | V59 | Run the open engine headlessly for subscribers with a separate hosted product | Offline job proof, then service pilot |
 | V60 | Map core modules and reusable workflows across design, building information, drawing sets, fabrication and animation | Masterplan and each workflow proof |
-| V61 | Give the architect's most frequent 30% of work priority in commands, tools and interaction | Owner workflow review from N11 |
+| V61 | Give the architect's most frequent 30% of work priority in commands, tools and interaction | Owner workflow review deferred under V64 |
 | V62 | Keep research and working context small with clear hand-offs | Planning review and every step |
 | V63 | Own the Rust system and reduce dependencies gradually | Q23 answered 2026-12-19. Gradual replacement, existing primitives reviewed at each boundary and kernel retirement |
 | V64 | Discuss the everyday workflows and their ranking later | Deferred by owner, 2026-12-19. Keep the current layout pending owner review |

@@ -1,37 +1,10 @@
 # 01 — Foundations
 
-The Base layer is dependency-light and underpins every other crate. Build it
-first; nothing above it may reach around it for math, units, tolerance, handles,
-containers or errors. This document defines the contracts.
-
 ## 1. Crate layout
 
-The workspace currently holds `crates/geometry`, `crates/engine` and
-`crates/mcp`. Split geometry into focused crates so dependencies stay
-one-directional and testable. Recommended graph:
-
-```
-base  ──► geometry ──► mesh ──► eval ──► preview
-                 └────► geometry-exact (feature-gated kernel adapters)
-engine ──► geometry, mesh, eval, io
-mcp    ──► engine
-apps/* ──► engine (command client), preview (if native)
-```
-
-| Crate | Owns | Depends on |
-|---|---|---|
-| `base` | math, units, tolerance, handles/arenas, containers, spatial trees, parallelism, errors, IDs | std, `glam`, `rayon`, optional exact predicates |
-| `geometry` | public geometry facade: `XGeo` types, profiles, builders, tessellation, `KernelAdapter` trait | `base` |
-| `geometry-exact` | concrete kernel adapters (external or native); feature-gated; handles private | `geometry` |
-| `mesh` | `AttrMesh`, `TopoMesh`, attribute layers, mesh operators, mesh-side modifiers | `base`, `geometry` |
-| `eval` | `EvalGraph`, modifiers, fields, copy-on-write evaluation, contexts | `base`, `geometry`, `mesh` |
-| `preview` | GPU abstraction, draw manager, preview renderer, picking, overlays | `base`, `mesh`, `eval` |
-| `io` | format adapters (STEP, DXF, glTF, OBJ, STL), provenance reports | `base`, `geometry`, `mesh` |
-| `engine` | document, entities, property schema, commands, transactions, undo, revisions | all of the above |
-| `mcp` | protocol adapter over the engine dispatcher | `engine` |
-
-If you keep fewer crates, keep these module boundaries identical. The public
-facade remains `geometry` so [PLAN.md](../../PLAN.md) stays valid.
+[WORKSPACE](../WORKSPACE.md) owns the dependency map. [K0](../KERNEL.md#numeric-model-k0-built)
+owns numerical types, predicates and tolerances. The container examples below are techniques to use
+when measured work needs them. Keep storage private to the domain that owns its lifetime.
 
 ## 2. Numeric model: two precisions, one boundary
 
@@ -42,31 +15,17 @@ Two precisions, never mixed silently:
 - **Preview** (`f32`): `AttrMesh` positions/normals/uvs, GPU buffers, snapping
   markers after projection, viewport.
 
-Type aliases in `base::math`:
-
-```rust
-pub type Scalar = f64;              // exact
-pub type Vec2 = glam::DVec2;        // exact 2D
-pub type Vec3 = glam::DVec3;        // exact 3D
-pub type Mat4 = glam::DMat4;        // exact transform (column-major)
-pub type Quat = glam::DQuat;
-
-pub type PVec2 = glam::Vec2;        // preview 2D
-pub type PVec3 = glam::Vec3;        // preview 3D
-pub type PMat4 = glam::Mat4;        // preview transform
-```
-
-`glam` provides both `f64` (`DVec*`, `DMat*`, `DQuat`) and `f32` variants; use it
-rather than a hand-rolled linalg layer. Apply these rules:
+Use the typed points, vectors, transforms and quantities in `math`. The current 3D conversion moves
+at K2. Display types belong to the renderer.
 
 1. Exact types never contain `f32`. The preview boundary is a single explicit
-   conversion module, `base::convert`, with `to_preview`/`to_exact`.
+   conversion at display extraction. Resolve picks against the original geometry.
 2. Determinism: avoid `fast-math`; use stable summation for reductions; compute
    normals from exact positions, not from preview positions.
 3. Robustness: geometric predicates that decide topology (point-in-polygon,
    orientation, segment intersection, in-circle) must be exact or filtered-
    exact. Use adaptive precision predicates (`orient2d`, `orient3d`,
-   `incircle`) as generic `base::predicates`; never rely on an `f64` sign for a
+   `incircle`) in `math`; never rely on an `f64` sign for a
    boolean decision.
 4. Matrices are column-major and affine; store a `Transform { basis: Mat3,
    translation: Vec3 }` for exact placement plus a cached `Mat4` for preview.
@@ -87,7 +46,7 @@ pub struct Units { pub length: LengthUnit }
 
 #[derive(Clone, Copy)]
 pub struct Tolerance {
-    pub linear: Length,       // absolute, default 0.01 mm
+    pub linear: Length,       // operation-specific, distinct from acceptance budgets
     pub relative: f64,        // default 1e-6
     pub angular: Angle,       // default ~1e-6 rad
 }
@@ -107,10 +66,9 @@ Rules:
 
 Two identity systems with different lifetimes:
 
-- **Stable ID** (`EntityId`, `FaceId`, `EdgeId`): document-scoped, persisted,
-  survives regeneration and save/reopen. Represented as a 128-bit value
-  (UUIDv7 or a 64-bit counter plus document salt). Used in commands, references,
-  dimensions, overrides and interchange provenance.
+- **Stable ID.** A persisted document-scoped identity survives edits and reopen. Preserve the allocator
+  high-water mark across undo. Use [lineage](../ARCHITECTURE.md#identity-across-edits) for generated
+  references. Never infer identity from array order.
 - **Handle** (`Handle<T>`): runtime generational index into an arena. Ephemeral;
   never persisted; invalidated on removal; cheap to copy.
 
@@ -118,7 +76,7 @@ Two identity systems with different lifetimes:
 pub struct Handle<T> { index: u32, generation: u32, _marker: PhantomData<T> }
 
 pub struct Arena<T> { slots: Vec<Slot<T>>, free: Vec<u32>, len: usize }
-enum Slot<T> { Occupied { generation: u32, value: T }, Vacant { next_free: Option<u32> } }
+enum Slot<T> { Occupied { generation: u32, value: T }, Vacant { generation: u32, next_free: Option<u32> } }
 
 impl<T> Arena<T> {
     pub fn insert(&mut self, value: T) -> Handle<T>;
@@ -131,7 +89,7 @@ impl<T> Arena<T> {
 
 Choose per structure:
 
-- `Arena` + `Handle` for `TopoMesh` elements during editing (stable across many
+- `Arena` + `Handle` for internal topology during editing (stable across many
   structural changes within an operation).
 - Dense `Vec` + free-list for the final `AttrMesh` element arrays (contiguous,
   upload-friendly).
@@ -143,8 +101,7 @@ handles or copy-on-write views.
 
 ## 5. Containers
 
-Implement or wrap these primitives in `base::containers`. They are the
-vocabulary the higher layers use; do not invent ad-hoc alternatives.
+Prefer slices and dense arrays. Prove a new structure against the simple implementation first.
 
 ### 5.1 Spans
 
@@ -213,9 +170,8 @@ impl BitSpan { pub fn get(&self, i: usize) -> bool; pub fn set(&mut self, i: usi
 
 ### 5.6 Pool / arena
 
-A typed free-list allocator for `TopoMesh` elements. It must keep elements
-stable in memory while an operation runs and support O(1) insert/remove and
-O(n) iteration. Back it with `Vec` + free-list, not `Box` per element.
+A typed arena may use a dense vector with a free list. Keep handles stable across reallocation.
+Advance the generation on reuse and retire an exhausted slot. An index alone cannot detect stale access.
 
 ### 5.7 Disjoint set, heap, chunked vector
 
@@ -244,13 +200,12 @@ impl Bvh {
 }
 ```
 
-Caches live next to the geometry they describe (see doc 02), not in a global
+Caches live next to the geometry they describe, not in a global
 registry.
 
 ## 7. Parallelism and determinism
 
-Use `rayon` data parallelism behind a small `base::parallel` facade with grain
-thresholds so tiny inputs stay single-threaded.
+Use bounded workers for measured expensive operations. Keep small operations synchronous.
 
 ```rust
 pub fn for_each_mut<T: Send>(data: &mut [T], grain: usize, f: impl Fn(usize, &mut T) + Sync + Send);
@@ -262,7 +217,7 @@ Rules:
 
 - Deterministic reductions: fixed-order combination (e.g., chunk reduction then
   ordered merge), never floating-point atomic accumulation.
-- No nested parallel loops that oversubscribe; check `rayon` thread pool depth.
+- Share one host concurrency budget across jobs and nested work.
 - Cancellation is cooperative: operations poll an `AtomicBool` at grain
   boundaries and return `Error::Cancelled` without partial mutation.
 - The same input must produce identical output regardless of thread count.
@@ -288,8 +243,7 @@ holder owns the sole copy after an operation.
 
 ## 9. Errors
 
-One error taxonomy in `base::error`; higher layers add variants but never
-panic for user-caused conditions.
+Return typed domain errors. Map them to stable codes at the command boundary.
 
 ```rust
 pub enum Error {
@@ -319,19 +273,12 @@ Rules:
 
 ## 10. Build and dependency policy
 
-- Dependencies: `glam` (math), `rayon` (parallelism), `thiserror` (errors),
-  `serde` + a compact codec for persistence (doc 07). Exact predicates may use a
-  small proven crate or a hand-written adaptive implementation.
-- No dependency with a copyleft license incompatible with the project's
-  `MIT OR Apache-2.0` distribution. Run a license check in CI.
-- `#![forbid(unsafe_code)]` in `base` unless a proven predicate/FFI module needs
-  it; isolate and document any `unsafe`.
-- Feature-gate external kernel adapters and GPU backends so headless builds stay
-  lean.
+Follow [workspace rules](../WORKSPACE.md#rules) and [ownership policy](../MASTERPLAN.md#7-dependencies-and-licences).
+Keep numeric code safe and independent of hosts. Check the actual feature graph of each host.
 
 ## 11. Acceptance for this document
 
-- [ ] `base` compiles with the stated public API and no geometry dependency.
+- [ ] `math` compiles alone with no workspace dependency.
 - [ ] Unit, tolerance and conversion tests pass, including the mixed-unit case.
 - [ ] Stale-handle access returns `Error`, never UB.
 - [ ] BVH/k-d nearest and raycast match brute force on randomized fixtures.

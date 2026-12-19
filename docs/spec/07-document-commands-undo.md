@@ -16,21 +16,20 @@ pub struct Document {
     pub revision: u64,
     pub entities: EntityStore,
     pub roots: Vec<EntityId>,           // top-level scene/collection ordering
-    pub undo: UndoStack,
     pub next_ids: IdAllocator,
 }
 
 pub struct EntityStore {
-    by_id: HashMap<EntityId, Entity>,
+    by_id: BTreeMap<EntityId, Entity>,
     // typed indices for fast iteration
     parts: Vec<EntityId>, instances: Vec<EntityId>, profiles: Vec<EntityId>,
-    materials: Vec<EntityId>, planes: Vec<EntityId>, meshes: Vec<EntityId>,
+    materials: Vec<EntityId>, planes: Vec<EntityId>,
 }
 ```
 
 Rules:
 
-- One external mutation path: `apply(Command) -> Result<Outcome>` on the engine.
+- One writer owns history and commits approved proposals against the inspected base.
 - `revision` increments by exactly one per committed transaction.
 - Units and tolerance live at the document root and are inherited unless an
   entity overrides them explicitly.
@@ -43,7 +42,6 @@ pub enum Entity {
     PartDefinition(PartDefinition),
     Instance(Instance),
     Profile(Profile),
-    MeshData(MeshData),          // direct mesh / imported mesh
     Material(Material),
     ConstructionPlane(ConstructionPlane),
     Group(Group),
@@ -54,8 +52,7 @@ pub struct PartDefinition {
     pub id: EntityId,
     pub name: String,
     pub profile: Option<EntityId>,     // 2D source, if profile-driven
-    pub mesh: Option<EntityId>,        // direct mesh source, if mesh-driven
-    pub stack: ModifierStack,
+    pub features: Vec<Feature>,
     pub materials: Vec<EntityId>,
 }
 pub struct Instance {
@@ -69,7 +66,7 @@ pub struct Instance {
 
 - `PartDefinition` is the shared intent; `Instance` places it. Six instances
   reference one definition and one parameter.
-- `Profile` and `MeshData` are reusable sources referenced by definitions.
+- A `Profile` is reusable authored geometry.
 - `Material` is referenced by slot index; `ConstructionPlane` is referenced by
   profiles/sketches.
 - Deleting an entity must resolve or surface references; no dangling IDs.
@@ -124,6 +121,8 @@ pub enum Outcome {
 }
 
 pub struct Proposal {
+    pub id: ProposalId,
+    pub scope: Scope,
     pub affected: Vec<EntityId>,
     pub changes: Vec<ChangeSummary>,   // per entity: geometry delta, dimension delta
     pub diagnostics: Vec<Diagnostic>,  // warnings, unresolved references
@@ -135,22 +134,21 @@ Lifecycle:
 
 1. **Validate**: schema + units + targets exist + `base_revision == doc.revision`.
    Stale → `Error::StaleRevision`, no change.
-2. **Preview** (optional, side-effect free): compute the proposal without
-   mutating the document. Returns affected entities and diagnostics.
-3. **Commit**: apply to a working copy, validate invariants, swap, increment
-   revision by one, push one undo entry.
-4. **Report**: structured outcome; diagnostics attached.
+2. **Prepare** the proposal on a private candidate. Return the affected entities and diagnostics.
+3. **Commit** the approved candidate after checking the base, scope and invariants. Increment the revision
+   once and record one history entry.
+4. **Report** a receipt with the outcome and diagnostics.
 
 Rules:
 
 - UI and MCP share this dispatcher and validation exactly.
-- A preview is advisory; commit revalidates the base revision.
+- Commit revalidates the proposal identity, approval scope, checks and base revision.
 - A failed commit leaves the document and revision untouched.
 - Preview and commit use the same code path for geometry, so preview cannot
   disagree with commit.
 
 Command kinds (minimum): create/edit/delete entity; set parameter; add/remove/
-reorder modifier; sketch edit; move/transform instance; boolean; section;
+reorder feature; sketch edit; move/transform instance; boolean; section;
 measure; import/export; undo/redo.
 
 ## 5. Versioned persistence
@@ -180,9 +178,8 @@ Rules:
 - Persist exact geometry (curves, surfaces, parameters), stable IDs, units,
   tolerance, survey transform and overrides. Do not persist GPU buffers,
   tessellations or caches.
-- Atomic write: write to a temp file in the same directory, fsync, rename over
-  the target. Keep the previous version for recovery.
-- Crash recovery: an autosave journal can be replayed; a corrupt temp is ignored.
+- Follow the [save protocol](../ARCHITECTURE.md#evaluation-recovery-and-growth). Check the base under
+  the document lock. Test interruption, lost acknowledgement and retries. Keep both legacy readers.
 
 ## 6. Revisions, conflicts and staleness
 
@@ -194,13 +191,8 @@ Rules:
 
 ## 7. Undo and redo
 
-Two levels:
-
-- **Document undo**: one transaction = one undo entry. Store a compact inverse
-  or a copy-on-write snapshot of the entities touched by the transaction.
-- **Edit-mode undo**: while editing a `TopoMesh`, keep a bounded stack of mesh
-  states (copy-on-write blocks) so structural edits are individually reversible;
-  commit folds a completed edit into one document transaction.
+One published transaction makes one history entry. Retain bounded snapshots of authored data with
+shared unchanged definitions. A gesture can revise or discard its private candidate before commit.
 
 ```rust
 pub struct UndoStack { entries: Vec<UndoEntry>, cursor: usize, limit: usize }
@@ -214,10 +206,8 @@ pub struct UndoEntry {
 
 Rules:
 
-- Undo restores exactly the prior state and increments the revision (or restores
-  the prior revision counter per a recorded policy; choose one and document it).
-  The fixture requires: undoing step 5 restores volume on all six instances and
-  the revision increments once for step 5 only.
+- Undo and redo each publish a fresh revision. Undoing the opening edit restores all six volumes.
+  Allocated IDs remain reserved even if their objects disappear.
 - Redo re-applies the redo branch; a new command after undo truncates redo.
 - Undo is deterministic and bounded; document the memory budget.
 - Sharing: unchanged entities are not snapshotted (CoW), so undo stays cheap on
@@ -245,26 +235,9 @@ Rules:
 
 ## 10. MCP adapter mapping
 
-The MCP adapter is a thin protocol layer over the same dispatcher.
-
-```rust
-pub trait CommandClient {
-    fn inspect(&self, target: EntityId) -> Result<InspectReport>;
-    fn measure(&self, target: EntityId, query: MeasureQuery) -> Result<MeasureReport>;
-    fn propose(&self, cmd: &Command) -> Result<Proposal>;
-    fn apply(&self, cmd: &Command) -> Result<Outcome>;
-}
-```
-
-Rules:
-
-- Expose inspect, measure, propose and apply; start with local stdio, add
-  authenticated streamable HTTP for hosted use.
-- Tool schemas are generated from the property schema so they cannot drift.
-- Applying a user-approved proposal checks its base revision and records one undo
-  transaction.
-- The session owns project access; the adapter never bypasses validation.
-- Same edit via UI and MCP must produce identical results (acceptance C-13).
+MCP frames the [shared tool table](../AGENT-MODEL.md#hosts). Discover with `rows`, then `inspect`,
+`measure`, `propose` and `commit`. Approval names the exact held proposal. An edit through MCP and
+the same edit by hand must produce the same result and undo boundary (C-13).
 
 ## 11. Diagnostics and errors
 

@@ -1,6 +1,6 @@
 # 12 — Operators, tools and input
 
-The shell (10) and the engine
+The shell and the engine
 ([07](07-document-commands-undo.md)) meet at the operator: the unit that turns an
 intent ("extrude this face by 50 mm") into a validated command and a transaction.
 This document defines the operator model, context resolution, the modal event
@@ -49,7 +49,7 @@ editor".
 
 ```rust
 pub struct Context {
-    pub mode: Mode,                    // doc 10 §7
+    pub mode: Mode,                    // see COMMANDS, Modes
     pub scene: EntityId,
     pub active_object: Option<EntityId>,
     pub selected_objects: Vec<EntityId>,
@@ -93,7 +93,7 @@ Rules:
   running one (what it made is kept, as on Enter), then starts; only Esc discards.
 - Modal operators honour the cancel token and never block the frame loop.
 - Numeric entry during a modal overrides the pointer-derived value and must
-  reproduce the exact transform (05 §7.13).
+  reproduce the exact transform.
 
 ## 4. Tools versus operators
 

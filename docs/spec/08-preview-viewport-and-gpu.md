@@ -40,7 +40,7 @@ renderers while these contracts are qualified. The GPU design below is a later i
   build (WebGPU). Both speak the same shader language and the same draw model.
 - Inputs are evaluated `AttrMesh` buffers plus a scene of instances/transforms.
 - Never block the UI thread on geometry evaluation; stream evaluated buffers and
-  upload incrementally (doc 06 tags → doc 08 uploads).
+  upload incrementally using the evaluated change set.
 - The viewport owns camera, selection state, construction plane and transient
   drag previews; it submits unit-bearing commands on commit (doc 07).
 
@@ -69,7 +69,7 @@ impl Gpu {
 
 Rules:
 
-- Use the platform API directly (`wgpu` on native and web) behind these types;
+- Keep the platform graphics API behind these types and
   avoid leaking API-specific types above the module.
 - Handle device loss: catch, recreate resources from evaluated data, restore the
   view; never lose document state.
@@ -127,7 +127,7 @@ Rules:
 
 ## 5. Attribute-to-GPU upload
 
-Map `AttrMesh` changes to minimal buffer updates using the same tags as doc 02.
+Map `AttrMesh` changes to minimal buffer updates using changed attribute ranges.
 
 | Tag / change | Upload |
 |---|---|
@@ -192,7 +192,7 @@ Rules:
 
 - Encode ids without collisions under the id-buffer bit budget; document the
   limit and fall back to exact raycast when exceeded.
-- Selection modes: vertex, edge, face; convert/grow/shrink (doc 05).
+- Selection modes: vertex, edge, face; convert/grow/shrink.
 - Respect occlusion (depth) and visibility flags.
 - Deterministic tie-breaking (nearest, then lowest stable id).
 

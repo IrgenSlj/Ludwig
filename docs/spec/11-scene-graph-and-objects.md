@@ -52,18 +52,18 @@ Separate placement (object) from payload (data). One data block can be shared by
 many objects.
 
 ```rust
-pub enum ObjectKind { Mesh, Curve, Empty, Camera, Light, Instance }
+pub enum ObjectKind { Part, Curve, Empty, Camera, Light, Instance }
 
 pub struct Object {
     pub id: EntityId,
     pub name: String,
     pub kind: ObjectKind,
-    pub data: Option<EntityId>,       // MeshData, CurveData, CameraData, LightData
+    pub data: Option<EntityId>,       // shared definition, curve, camera or light
     pub transform: LocalTransform,    // section 3
     pub parent: Option<EntityId>,
     pub parent_inverse: Mat4,
     pub visibility: ObjectVisibility,
-    pub modifiers: ModifierStack,     // doc 06; may be on data instead
+    pub modifiers: ModifierStack,     // optional extension with explicit ownership
     pub material_slots: Vec<EntityId>,
     pub overrides: OverrideSet,       // per-object overrides of shared data
 }
@@ -72,8 +72,7 @@ pub struct Object {
 Rules:
 
 - Object transforms placement; data is the geometric/material payload. Editing
-  shared data is visible through every object that uses it
-  (06 §7).
+  shared data is visible through every object that uses it.
 - A modifier stack belongs to exactly one owner (object or data) and says which;
   never duplicate it in both.
 - `Empty` is a transform-only node (parent, hook, axis reference).
@@ -143,23 +142,20 @@ Rules:
 - Collection instances never copy source data; edits to the source show in every
   instance.
 - Per-instance override of a collection instance is explicit and reported.
-- Instance evaluation reuses copy-on-write sharing
-  (02 §7); do not flatten until export
-  or a modifier requires it.
+- Share evaluated definitions. Flatten instances only for a consumer that requires it.
 - Recursion is rejected (an instance cannot contain itself).
 
 ## 7. Groups, collections and naming
 
 - Collections are the organisational and visibility unit; they are not a
   geometric merge.
-- Join (merge meshes into one object) and separate (split one object into many)
-  are explicit operators that move data, not hierarchy operations.
+- Join and separate explicitly move data and record source lineage. Grouping preserves the parts.
 - Names are labels, not identity. Identity is `EntityId`. Rename is a normal
   command and never rewrites references.
 
 ## 8. Scene evaluation inputs
 
-The evaluation graph (06) reads:
+The evaluation graph reads the following inputs.
 
 - object placements and hierarchy (transform nodes),
 - data blocks and their modifier stacks,

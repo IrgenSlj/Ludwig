@@ -1,19 +1,13 @@
 # Feature catalogue
 
-Every feature Ludwig adopts for 2D/3D modelling and interactive preview, with
-its owning document, implementation phase, and acceptance check. This is the
-checklist an implementation session is held to. A row is done only when its
-acceptance check passes in the workspace verification run and the owning
-document's invariants hold.
-
-Phases map to [PLAN.md](../../PLAN.md): **A** = kernel qualification + precision
-path; **B** = document, commands, scene graph, operators, jobs, mesh editing,
-evaluation; **C** = interactive preview, materials, MCP and the AI seam;
-**D** = desktop packaging, extensions and breadth. Phases are cumulative.
+Use the rows relevant to the active [PLAN step](../../PLAN.md#now-and-next). Letters group evidence
+by subject. A covers geometry, B documents and commands, C interactive tools and agents, D delivery.
+Qualification of one row never implies the whole group is implemented. Use the
+[frame fixture](../../fixtures/modeling/frame-detail.md) for all arched-frame values.
 
 ## Foundations
 
-| # | Feature | Doc | Phase | Acceptance check |
+| # | Feature | Doc | Group | Acceptance check |
 |---|---|---|---|---|
 | F-01 | Dual-precision math (`f64` exact, `f32` preview) with explicit boundary conversion | 01 | A | Round-trip `f32→f64→f32` within 1 ulp at preview boundary; no `f32` in exact types |
 | F-02 | Unit-bearing scalar newtypes (`Length`, `Angle`, `Count`) and unit conversion | 01 | A | Mixed-unit fixture case is rejected or converted and reported |
@@ -26,14 +20,9 @@ evaluation; **C** = interactive preview, materials, MCP and the AI seam;
 | F-09 | Deterministic parallel primitives with grain thresholds | 01 | B | Same input → identical output across thread counts |
 | F-10 | Implicit sharing / copy-on-write reference-counted buffers | 01/02 | B | Shared definition edited in one instance copies only on write |
 
-## Geometry representations
-
-| # | Feature | Doc | Phase | Acceptance check |
-|---|---|---|---|---|
-
 ## 2D drafting
 
-| # | Feature | Doc | Phase | Acceptance check |
+| # | Feature | Doc | Group | Acceptance check |
 |---|---|---|---|---|
 | D-01 | Profiles from ordered segments: line, circular arc, circle, ellipse, Bézier/spline | 03 | A | Fixture profile has 4 edges (3 line, 1 arc), area 1861486.878 mm² |
 | D-02 | Profile orientation, closedness and self-intersection validation | 03 | A | Bowtie rejected; open-boundary names the gap; degenerate slit rejected |
@@ -44,57 +33,47 @@ evaluation; **C** = interactive preview, materials, MCP and the AI seam;
 | D-07 | 2D editing operators: move/add/delete, fillet, chamfer, offset, trim, extend, split, join, mirror, array | 03 | B | Each preserves closure and validity or returns typed error |
 | D-08 | 2D snapping targets: endpoint, midpoint, center, intersection, tangent, perpendicular, on-curve, grid | 03/08 | C | Snap resolves to exact analytic point before pixel rounding |
 | D-09 | Construction plane and local coordinate frame | 03 | B | Sketch in a tilted plane produces correct world geometry |
-| D-10 | Profile → exact wire/face and → `TopoMesh` conversion | 03 | A | Extrude consumes the exact wire; preview mesh matches |
+| D-10 | Profile → exact wire/face and bounded preview | 03 | A | Extrude consumes the exact wire; preview mesh matches |
 
 ## Exact solids
 
-| # | Feature | Doc | Phase | Acceptance check |
+| # | Feature | Doc | Group | Acceptance check |
 |---|---|---|---|---|
 | S-01 | Boundary representation: vertices, analytic edges, analytic faces, shells, solids | 04 | A | Fixture solid: 1 closed shell, watertight |
 | S-02 | Kernel adapter trait with private opaque handles | 04 | A | No kernel handle escapes the adapter module |
-| S-03 | Extrude profile along direction with caps | 04 | A | Volume 212209504.148 mm³; bbox 1200×1600×114 |
+| S-03 | Extrude profile along direction with caps | 04 | A | Volume 167533819.064210 mm³, bounds 1200×1600×90 |
 | S-04 | Revolve, loft, sweep | 04 | B | Analytic checks per builder |
 | S-05 | Shell / offset / solidify | 04 | B | Wall thickness within tolerance; watertight |
-| S-06 | Robust boolean union/difference/intersect | 04 | A | Through-cut yields volume 80379904.148 mm³ |
+| S-06 | Robust boolean union/difference/intersect | 04 | A | Through-cut yields volume 63457819.064210 mm³ |
 | S-07 | Near-coincident / sliver handling policy (heal or typed rejection) | 04 | A | Fixture sliver case yields documented valid result or named rejection |
-| S-08 | Plane–solid section returning exact loops | 04 | A | Section area 47880.000 mm²; 2 loops; outer height 1600 |
+| S-08 | Plane–solid section returning exact loops | 04 | A | Base section at z = 45 mm gives 705086.878491 mm², 2 loops, outer height 1600 |
 | S-09 | Measurement: volume, area, bbox, mass properties within tolerance | 04 | A | Matches analytic values at declared tolerance |
 | S-10 | Stable topological naming for faces/edges across regeneration | 04/07 | B | Editing shared dimension updates all instances; dimensions resolve or surface unresolved |
 | S-11 | Failure recovery: invalid operations leave prior state intact | 04/07 | A | Every failure case returns typed error, no revision bump |
 | S-12 | Deflection-bounded tessellation to preview mesh | 04 | A | Chordal deviation ≤ declared limit |
 
-## Mesh editing (TopoMesh)
-
-| # | Feature | Doc | Phase | Acceptance check |
-|---|---|---|---|---|
-
-## Procedural evaluation
-
-| # | Feature | Doc | Phase | Acceptance check |
-|---|---|---|---|---|
-
 ## Document and commands
 
-| # | Feature | Doc | Phase | Acceptance check |
+| # | Feature | Doc | Group | Acceptance check |
 |---|---|---|---|---|
 | C-01 | Document with stable IDs, schema version, units, tolerance, revision | 07 | B | Save/reopen reproduces IDs and units |
-| C-02 | Entity kinds: part definition, instance, profile, mesh data, material, construction plane, group | 07 | B | Each creates, edits, deletes and round-trips |
+| C-02 | Entity kinds: part definition, instance, profile, view, sheet, material, construction plane, group | 07 | B | Each creates, edits, deletes and round-trips |
 | C-03 | Property schema (runtime type/property metadata) for UI, commands, serialization, introspection | 07 | B | Schema drives generated forms and MCP tool schema |
 | C-04 | Versioned persistence with upcasters and defaults | 07 | B | Old snapshot opens; unknown fields preserved or dropped per policy |
-| C-05 | Atomic save (temp + rename) and crash recovery | 07 | B | Interrupted write never corrupts the last good document |
+| C-05 | Serialized save, base check, replacement and recovery | 07 | B | Interrupted write never corrupts the last good document |
 | C-06 | Command envelope: targets, base revision, operation, unit-bearing params | 07 | B | Schema validates; wrong units rejected |
 | C-07 | Preview/proposal without mutation | 07 | B | Preview leaves revision and entities unchanged |
 | C-08 | Commit as one transaction with one revision increment | 07 | B | Fixture undo step restores volume; revision bumps once |
 | C-09 | Stale base-revision rejection | 07 | B | Stale command rejected, no change |
-| C-10 | Undo/redo at document and edit-mode levels | 07 | B | Fixture step 8 undo restores prior volumes on all instances |
+| C-10 | Undo/redo as new revisions | 07 | B | Undo restores prior volumes on all six instances without reusing IDs |
 | C-11 | Shared definition propagation across instances | 07 | B | Editing one parameter updates all six instances |
 | C-12 | Persistent dimension/constraint references with unresolved state | 07 | B | Missing face/edge surfaces unresolved, not silent |
-| C-13 | MCP adapter over the same dispatcher (inspect/measure/propose/apply) | 07 | C | Same edit via UI and MCP gives identical result |
+| C-13 | MCP adapter over the same dispatcher (rows/inspect/measure/propose/commit) | 07 | C | Same edit via UI and MCP gives identical result |
 | C-14 | Structured diagnostics and warnings attached to proposals | 07 | B | Every warning surfaced to both clients |
 
 ## Preview viewport
 
-| # | Feature | Doc | Phase | Acceptance check |
+| # | Feature | Doc | Group | Acceptance check |
 |---|---|---|---|---|
 | V-01 | Thin GPU abstraction over the platform graphics API (native + WebGPU) | 08 | C | Same scene renders on native and web targets |
 | V-02 | Shader module system with variants/specialisation | 08 | C | One source compiles to all preview modes |
@@ -113,7 +92,7 @@ evaluation; **C** = interactive preview, materials, MCP and the AI seam;
 
 ## Interchange, testing, delivery
 
-| # | Feature | Doc | Phase | Acceptance check |
+| # | Feature | Doc | Group | Acceptance check |
 |---|---|---|---|---|
 | I-01 | STEP AP242 exact solid export/import | 09 | A | Reopens in independent tool; arc is a circle entity; units mm |
 | I-02 | DXF profile import/export | 09 | B | Profile round-trips with arcs preserved |
@@ -126,16 +105,11 @@ evaluation; **C** = interactive preview, materials, MCP and the AI seam;
 | I-09 | Golden render and pick tests (headless offscreen) | 09 | C | Stable within declared pixel tolerance |
 | I-10 | Benchmarks: per-step time, p95 frame time, peak memory | 09 | A–D | Recorded; budgets set from reproducible runs |
 | I-11 | Desktop packaging with broad validation | 09 | D | Clean machine opens DXF, models, saves, exports STEP + PDF |
-| I-12 | Phased roadmap and risk register | 09 | A–D | Each phase has a definition of done |
-
-## Application shell and modes
-
-| # | Feature | Doc | Phase | Acceptance check |
-|---|---|---|---|---|
+| I-12 | Roadmap and risk register | 09 | A–D | Active steps have testable exits |
 
 ## Scene graph and objects
 
-| # | Feature | Doc | Phase | Acceptance check |
+| # | Feature | Doc | Group | Acceptance check |
 |---|---|---|---|---|
 | SG-01 | Scenes, nested collections, object leaves | 11 | B | Outliner structure round-trips with stable IDs |
 | SG-02 | Object/data separation with shared data blocks | 11 | B | Linked objects share one data block |
@@ -149,7 +123,7 @@ evaluation; **C** = interactive preview, materials, MCP and the AI seam;
 
 ## Operators, tools and input
 
-| # | Feature | Doc | Phase | Acceptance check |
+| # | Feature | Doc | Group | Acceptance check |
 |---|---|---|---|---|
 | OP-01 | Operator descriptor with poll/exec/invoke and schema properties | 12 | B | Every UI action maps to an operator |
 | OP-02 | Context resolution (mode, target, selection, area, cursor) | 12 | B | `poll` gates UI, palette and planner with a reason |
@@ -162,33 +136,18 @@ evaluation; **C** = interactive preview, materials, MCP and the AI seam;
 | OP-09 | Gizmo drag as a modal operator producing one transform command | 12 | C | Numeric input overrides pointer |
 | OP-10 | Headless-safe flag and external invocation parity | 12 | C | Click, palette and AI produce identical results |
 
-## Materials and appearance
-
-| # | Feature | Doc | Phase | Acceptance check |
-|---|---|---|---|---|
-
-## Jobs and concurrency
-
-| # | Feature | Doc | Phase | Acceptance check |
-|---|---|---|---|---|
-
 ## AI and agents
 
-| # | Feature | Doc | Phase | Acceptance check |
+| # | Feature | Doc | Group | Acceptance check |
 |---|---|---|---|---|
-| AI-01 | Agent as a command client over inspect/measure/propose/apply | 15 | C | No private mutation path; UI parity |
+| AI-01 | Agent as a command client over rows/inspect/measure/propose/commit | 15 | C | No private mutation path; UI parity |
 | AI-02 | Tool surface generated from operators and property schema | 15 | C | Tool schema and UI schema cannot drift |
 | AI-03 | Bounded inspection and exact measurement reports with revision | 15 | C | Reports size-bounded; stale revision detectable |
 | AI-04 | Typed plan validated before execution | 15 | C | Invalid step reported for repair, not executed |
-| AI-05 | Propose/approve/commit with stale-revision recheck | 15 | C | Stale plan rejected at propose and apply |
+| AI-05 | Propose/approve/commit with stale-revision recheck | 15 | C | Stale plan rejected at propose and commit |
 | AI-06 | Approval policy for destructive/wide-scope steps | 15 | C | Agent cannot self-approve `requires_approval` |
 | AI-07 | Provenance (model, plan id) persisted and shown in history | 15 | C | Agent edits are undoable with author |
 | AI-08 | Context assembly with retrieval and citations | 15 | C | Context bounded by token budget; citations point at docs |
 | AI-09 | Guardrails: units, scope, loops, prompt-injection, exfiltration | 15 | C | Guardrails tested, not just documented |
 | AI-10 | Local-first routing, opt-in remote, redaction, offline mode | 15 | C | Offline disables remote calls entirely |
 | AI-11 | Scenario evaluation harness with regression gate | 15 | D | Fixture suite gates model/prompt changes |
-
-## Extensibility and integration
-
-| # | Feature | Doc | Phase | Acceptance check |
-|---|---|---|---|---|

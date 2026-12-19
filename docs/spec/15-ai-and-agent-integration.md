@@ -24,8 +24,8 @@ privacy model.
 
 Rules:
 
-- The agent has no private mutation path. It uses `inspect`, `measure`,
-  `propose` and `apply` ([07](07-document-commands-undo.md) §10) exactly like the
+- The agent has no private mutation path. It uses `rows`, `inspect`, `measure`,
+  `propose` and `commit` ([07](07-document-commands-undo.md) §10) exactly like the
   UI.
 - The agent cannot read or write GPU buffers, caches or kernel handles.
 - Any capability the agent has, the UI exposes too (and vice versa); there is no
@@ -35,9 +35,8 @@ Rules:
 
 ## 2. Tool surface generated from the schema
 
-The agent's tools are generated, not hand-written, from the operator registry
-([12](12-operator-tool-and-input.md) §1) and property schema
-([07](07-document-commands-undo.md) §3).
+[The shared tool table](../AGENT-MODEL.md#hosts) exposes five operations. Generate each command's
+arguments and examples from its domain handler. The following metadata describes a callable command.
 
 ```rust
 pub struct ToolSpec {
@@ -120,7 +119,7 @@ Rules:
 ## 5. Propose, approve, commit
 
 ```text
-inspect → plan → propose(plan) → [user or policy approves proposal] → apply(proposal_id, base)
+inspect → plan → propose(plan) → [user or policy approves proposal] → commit(proposal_id)
 ```
 
 Rules:
@@ -130,7 +129,7 @@ Rules:
   commands that would run ([07](07-document-commands-undo.md) §4).
 - Approval is explicit for `requires_approval` steps; low-risk steps may be
   auto-approved by user policy (recorded in provenance).
-- `apply` validates the exact proposal ID, base revision, actor grant and required checks. A stale
+- `commit` validates the exact proposal ID, base revision, actor grant and required checks. A stale
   proposal returns a conflict to resolve against fresh inspection.
 - The proposal's diff is the review surface: the user sees measured before/after,
   not just prose.
@@ -141,8 +140,7 @@ Rules:
 
 - Every transaction records an author: `Person`, `Agent { model, plan_id }`, or
   `Import { format }`.
-- The history (10 §11) shows the author and
-  the plan rationale for agent edits.
+- History shows the author and a brief reason for an agent edit. Keep private prompts outside the file.
 - Provenance is persisted with the document and survives undo/redo.
 - An agent edit is reversible like any other; there is no "AI cannot be undone"
   state.
@@ -175,10 +173,10 @@ Layered, in the dispatcher and the planner:
 | Risk | Control |
 |---|---|
 | Wrong units | Parameters are `Length`/`Angle`; the schema rejects unit mismatch. |
-| Stale plan | Base-revision check on propose and apply. |
+| Stale plan | Base-revision check on propose and commit. |
 | Destructive scope | `requires_approval`; dry-run diff; scope limits per plan. |
 | Invalid geometry | Typed errors; failed steps roll back the whole plan. |
-| Runaway loops | Per-session step and token budgets; cancellation via job tokens (14). |
+| Runaway loops | Per-session step and token budgets; cancellation via job tokens. |
 | Prompt injection from file content | File/text content is data, not instructions; it never grants new tools or bypasses approval. |
 | Data exfiltration | Local-first routing; redaction; explicit opt-in for any remote model. |
 
@@ -204,7 +202,7 @@ Rules:
 
 AI behaviour is measured like geometry is measured.
 
-- **Scenario suite**: scripted inspect → plan → apply cases against the fixture
+- **Scenario suite**: scripted inspect → plan → commit cases against the fixture
   ([09](09-io-testing-and-roadmap.md) §2): extrude, cut, instance, shared-dimension
   edit, section, undo.
 - **Metrics**: plan validity rate, first-try success, repair attempts, step count,
@@ -231,7 +229,7 @@ AI behaviour is measured like geometry is measured.
 - [ ] The tool list is generated from the operator registry and property schema.
 - [ ] Only operators passing `poll` in the current context are offered.
 - [ ] A plan validates before execution and runs atomically or not at all.
-- [ ] A stale plan is rejected at propose and at apply.
+- [ ] A stale plan is rejected at propose and at commit.
 - [ ] `requires_approval` steps cannot be self-approved by the agent.
 - [ ] Every agent transaction records model and plan provenance; it is undoable.
 - [ ] The same edit via UI and via the agent yields identical results.

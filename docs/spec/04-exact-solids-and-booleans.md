@@ -3,8 +3,7 @@
 Exact geometry (`XGeo`) is the authority for precise parts. This document
 defines the boundary representation, the kernel adapter boundary, the solid
 builders (extrude/revolve/loft/sweep/shell), robust booleans, sections, stable
-topological naming, tessellation to preview and measurement. The kernel itself is
-interchangeable; the adapter is the only place kernel handles exist.
+topological naming, tessellation to preview and measurement. [KERNEL](../KERNEL.md) defines the supported subset by stage. Types below sketch internal data.
 
 ## 1. Boundary representation
 
@@ -41,80 +40,40 @@ pub struct XEdge {
     pub adjacent_faces: Vec<FaceId>,
 }
 
-pub struct XVertex { pub id: VertexId, pub point: Vec3 }
+pub struct XVertex { pub id: VertexId, pub position: VertexGeometry } // K1 checks support and residuals
 ```
 
 Rules:
 
 - Curves and surfaces stay analytic. A cylinder is a cylinder, not a mesh.
-- Every topological element carries an identity (`FaceId`, `EdgeId`,
-  `VertexId`) and provenance (`FeatureId`) for stable naming (section 5).
-- Loops are ordered, oriented boundary cycles; a face has one outer loop and
-  zero or more hole loops.
-- Tolerance travels with the body; predicates and sewing use it explicitly.
-- Watertightness is a validated property, not an assumption: `validate_body`
-  checks that every edge is shared by exactly two faces (manifold solid) or
-  reports the open boundary.
+- Use private topology indices. Each face loop orders directed edge uses with orientation, trimmed
+  bounds and a parameter-space curve. Test shell validity and per-entity tolerances with the
+  [K1 checker](../KERNEL.md#k1-topology-and-validity). A closed edge count alone cannot certify a body.
 
 ## 2. Kernel adapter boundary
 
-The exact kernel is hidden behind one trait. Kernel handles never escape.
+[`KernelAdapter`](../../crates/geometry/src/kernel.rs) is the Rust contract. One worker owns the
+adapter and its transient keys. Callers receive typed failures, checked measures and source correspondence.
+Keep internal arenas and native handles private. The host chooses the implementation. Temporary adapters
+supply comparison evidence under [the retirement plan](../KERNEL.md#retiring-the-comparison-backends).
 
-```rust
-pub trait KernelAdapter: Send + Sync {
-    fn create_prism(&self, wire: &XWire, dir: Vec3, caps: bool) -> Result<KernelShape>;
-    fn create_revolve(&self, wire: &XWire, axis: Axis, angle: Angle, caps: bool) -> Result<KernelShape>;
-    fn create_loft(&self, sections: &[XWire], ruled: bool) -> Result<KernelShape>;
-    fn create_sweep(&self, profile: &XWire, path: &XWire, opts: SweepOptions) -> Result<KernelShape>;
-    fn boolean(&self, op: BoolOp, a: &KernelShape, b: &KernelShape) -> Result<KernelShape>;
-    fn shell(&self, s: &KernelShape, thickness: f64, faces: &[FaceId]) -> Result<KernelShape>;
-    fn fillet(&self, s: &KernelShape, edges: &[EdgeId], radius: f64) -> Result<KernelShape>;
-    fn chamfer(&self, s: &KernelShape, edges: &[EdgeId], dist: f64) -> Result<KernelShape>;
-    fn section(&self, s: &KernelShape, plane: Plane) -> Result<Vec<XWire>>;
-    fn tessellate(&self, s: &KernelShape, deflection: f64) -> Result<TessResult>;
-    fn measure(&self, s: &KernelShape) -> Result<MassProperties>;
-    fn export(&self, s: &KernelShape, fmt: ExchangeFormat) -> Result<Vec<u8>>;
-    fn import(&self, bytes: &[u8], fmt: ExchangeFormat) -> Result<KernelShape>;
-    fn validate(&self, s: &KernelShape) -> Result<Validation>;
-}
-```
-
-Contracts:
-
-- `KernelShape` is an opaque owned handle; no other crate names it. Convert to
-  and from the public `XGeo` at the adapter edge, or keep `XGeo` as the public
-  form and `KernelShape` as an internal cache.
-- Every method maps kernel failures to `Error::Kernel`/`Error::BooleanFailed`
-  with detail; never abort or unwind.
-- The adapter is the only place `unsafe` FFI lives; validate pointers and
-  lengths, and wrap calls to catch native exceptions where the kernel throws.
-- Two adapters may exist (an established external kernel and a native
-  candidate); the fixture (doc 09) chooses between them. The public `XGeo` and
-  the command vocabulary must not change with the adapter.
-- Recommended public shape: `geometry` defines `XGeo` and the trait; each
-  adapter lives in a feature-gated crate (`geometry-exact-*`).
-
-### 2.1 Native-form vs cached-form
-
-Keep the authoritative document geometry as `XGeo` (serializable), and a
-kernel-form cache in the evaluated object for the active backend. Regeneration
-rebuilds the kernel cache from `XGeo`; the document never depends on kernel
-serialization.
+Store authored profiles, placements and feature parameters. Rebuild exact bodies and display data.
+Use the same validated planar loops for drafting and extrusion. Add unsupported operations only as their
+fixtures qualify. A portable command never silently selects a different kernel.
 
 ## 3. Solid builders
 
 ### 3.1 Prism (extrude)
 
-Input: closed planar wire (outer + holes), direction, optional taper. Output:
-solid with cap faces on the start and end loops and side faces swept from each
-wire edge.
+Sweep an oriented region with an outer loop and optional holes along its normal. Cap the start and
+end and create one side per input edge.
 
 ```rust
-pub struct PrismParams { pub direction: Vec3, pub length: Length, pub taper: f64, pub caps: bool }
+pub struct PrismParams { pub region: PlanarRegion, pub depth: PositiveDepthMm }
 ```
 
-- Side face from a line edge → planar/cylindrical ruled face; from an arc edge →
-  cylindrical face. Keep analytic.
+- Start with perpendicular, untapered extrusion. A straight side sweeps a plane at K2.
+  Circular arcs sweep cylinders at K3. A tapered sweep needs its own surface tests.
 - Caps are planar faces bounded by the wire loops.
 - Fixture: profile extruded +Z by 90.000 mm → volume 167533819.064210 mm³,
   bbox (0,0,0)–(1200,1600,90).
@@ -165,8 +124,8 @@ Contract and procedure:
    zero-area faces beyond tolerance.
 5. **Recover on failure**: discard the working result; the prior body is intact.
 
-Fixture: through-opening cut of rectangle X∈[-490,490], Y∈[130,1310] through all
-→ volume 80379904.148 mm³, opening perimeter 4320.000, still one solid.
+For the [frame](../../fixtures/modeling/frame-detail.md), cut x = 110…1090 and y = 200…1380 through
+90 mm. Expect one solid of 63,457,819.064210 mm³ and an opening perimeter of 4,320 mm.
 
 Rules:
 
@@ -181,23 +140,9 @@ Rules:
 Dimensions, constraints and references must survive regeneration. This is the
 hardest identity problem in exact modelling.
 
-Goals: after an edit (e.g. changing one opening width), the faces/edges that did
-not change conceptually keep the same `FaceId`/`EdgeId`; a reference that no
-longer has a successor becomes explicitly unresolved.
-
-Design (pragmatic, layered):
-
-1. **Feature provenance**: every face/edge records the `FeatureId` and a local
-   sub-identifier assigned at creation (e.g. "prism side of profile segment 3",
-   "cap", "boolean tool face 2"). Stable across parameter changes of the same
-   feature.
-2. **Kernel history**: if the kernel reports which input faces map to output
-   faces (boolean/fillet history), use it to propagate ids.
-3. **Geometric signature**: for elements without history, compute a signature
-   (surface type, adjacency pattern, relative position, normal direction) and
-   match against the previous revision within tolerance.
-4. **Unresolved state**: if no unique successor exists, mark the reference
-   `Unresolved` and surface it to the user; never rebind to a different element.
+Use [source correspondence](../ARCHITECTURE.md#identity-across-edits) through generation, split,
+merge and removal. Surface and adjacency tests can reject candidates. They cannot establish provenance
+on their own. Test aligned openings before relying on a generated name for an edit.
 
 ```rust
 pub struct TopoId { pub feature: FeatureId, pub local: LocalId, pub kind: ElemKind }
@@ -210,7 +155,7 @@ Rules:
 - The fixture requires: editing the shared opening width updates every instance
   and moves no other face; dimensions resolve. Record the naming scheme's tested
   success rate in the decision record.
-- Mesh/`AttrMesh` provenance back-maps (doc 02) carry these ids to picking.
+- Display meshes carry source references for picking.
 
 ## 6. Sections
 
@@ -224,7 +169,7 @@ Rules:
 
 - Loops are exact wires; compute area/perimeter analytically where possible.
 - Tessellation for preview is separate and deflection-bounded.
-- Fixture: plane X=0 → area 47880.000 mm², 2 loops, outer loop height 1600.
+- At z = 45 mm the base frame has two loops, height 1,600 mm and net area 705,086.878491 mm².
 
 ## 7. Measurement
 

@@ -127,8 +127,8 @@ Checks, in order:
    `Error::SelfIntersection`. (Fixture: bowtie.)
 4. **Tangent continuity where declared**: optional; report breaks, don't fail
    unless the profile requires it.
-5. **Area sign and magnitude**: compute exactly where possible; reject
-   `|area| < tol`.
+5. **Area sign and magnitude.** Integrate in a local frame, including arc contributions. Check orientation
+   and degeneracy against an area budget in mm². Exercise the far-origin regression in PLAN V51.6.
 
 Arc handling for the fixture: radius 1275.000, centre (600, 325) in the local frame, sagitta 150.000,
 chord at Y=1500 = 989.949 mm, perimeter 5349.391 mm, area 1861486.878 mm². These
@@ -261,8 +261,7 @@ Rules:
   become shared vertices; the wire is closed. Arcs remain circular edges.
 - **Profile → exact face**: a closed planar profile becomes a planar face with a
   wire outer boundary and optional hole wires; handed to the kernel (doc 04).
-- **Profile → TopoMesh**: tessellate arcs within deflection; weld; produce an
-  `AttrMesh` for preview and, if needed, a `TopoMesh` for direct editing.
+- **Profile → preview.** Tessellate within declared deflection and keep the source intervals.
 
 ```rust
 pub trait ProfileExtrude {
@@ -277,7 +276,7 @@ Rules:
 - Exact conversion never tessellates; preview conversion always declares its
   deflection.
 - Vertex/point identity flows into exact edges so dimensions can reference them.
-- Tessellation is deterministic and reversible via the provenance map (doc 02).
+- Tessellation is deterministic. A pick returns to the analytic source through the provenance map.
 
 ## 10. Dimension and identity persistence
 
@@ -294,8 +293,8 @@ indices. When a profile is edited:
       perimeter 5349.391 mm, chord at Y=1500 = 989.949 mm.
 - [ ] Bowtie rejected as self-intersection; open boundary names the gap;
       zero-width slit rejected as degenerate; document unchanged in all three.
-- [ ] Fillet/chamfer/offset produce tangent geometry within tolerance and keep
-      arcs circular.
+- [ ] Fillets meet both carriers tangentially. Chamfers preserve the specified setbacks.
+      Check offset distance and keep circular arcs analytic.
 - [ ] Constraint solver solves the tangent/parallel/perpendicular set; reports
       DOF and conflicts; failed solve leaves prior sketch intact.
 - [ ] Snapping resolves endpoints, centers, intersections and tangents to exact
