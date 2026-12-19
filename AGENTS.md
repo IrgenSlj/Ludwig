@@ -84,9 +84,10 @@ replays: `DEVELOPMENT.md`.
 Crate ownership and edges are in `docs/WORKSPACE.md`, enforced by `crates/qualify/tests/layering.rs`: a new
 crate or edge updates both. A crate's public items are its contract; change them deliberately. Across crates:
 
-- **One direction.** Each `Cargo.toml` names its layer (`[package.metadata.agora] layer`, 0 primitives to 7
-  interface) and no crate uses a higher one. `math` is under every 2D and 3D crate; 3D runs `geometry` →
-  kernel adapters → `engine`/`qualify` → `preview` → `cli`, 2D `sketchbook`/`drafting` → `agent` → `mcp` → `cli`.
+- **One direction.** Each `Cargo.toml` declares its layer (`[package.metadata.agora] layer`).
+  Import only allowed crates at the same or a lower layer. Hosts supply a kernel through `geometry`
+  to `engine` and `qualify`. The 2D kernel depends on `math` alone. See [current imports](docs/WORKSPACE.md#crates)
+  and [migration boundaries](docs/WORKSPACE.md#migration-boundaries) before moving code.
 - **Exact in Rust.** What must be exact lives in Rust; `apps/pad/` and `apps/web/` only paint, hold view
   state and forward input: no rule in JavaScript, save timers that only show and hide keys. Results are
   bit-identical on wasm: no platform maths, transcendentals only through `ludwig-math`.

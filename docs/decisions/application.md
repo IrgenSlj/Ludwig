@@ -3,18 +3,18 @@
 What Ludwig and the Pad share (cores, the command table, display settings, keys, the mark, words,
 symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 
-## Open: application shape
+## Open: implementation choices within the approved architecture
 
-- **Status:** open. The application core is specified in `docs/spec/11`, `12` and `15` and in MASTERPLAN, but a few
-  choices stay open until a prototype measures them.
+- [Project ownership](../ARCHITECTURE.md#project-architecture) is settled. Prototype the following details
+  when a feature needs them. Workflow priorities remain with the owner (V64).
 - **UI framework and layout model:** retained vs immediate-style. Judge on text/layout cost, native/WebGPU parity,
   accessibility, and the schema-driven property editor.
-- **Scene and evaluation ownership:** confirm that modifiers belong to the object or the data per kind, and that
-  transform-only edits never rebuild geometry.
+- **Scene and evaluation.** Decide which modifiers apply to a definition or to an occurrence. Verify
+  that a placement change reuses the base body and refreshes affected views.
 - **Job pool sizing and priority policy:** measured against the fixture and a large instanced scene; pick aging and
   per-kind caps from data.
-- **Plugin/script target:** a portable sandboxed target and API versioning scheme for extensions; confirm the
-  command dispatcher is the only core entry point.
+- **Extensions.** Keep packs declarative. Revisit executable extensions only if a concrete need arises.
+  Any extension must use the same validated commands.
 - **AI routing and approval defaults:** which models run on-device vs remote, and the default approval policy per
   risk class.
 

@@ -87,6 +87,23 @@ Body ─► Shell* ─► Face ─► Loop* ─► Coedge ─► Edge ─► Ver
   that labels given to geometry come back out of later operations.
 - **Units:** millimetres, `f64`.
 
+### Flat frame
+
+For K1 and K2 use the dimensions and placements of the [arched fixture](../fixtures/modeling/frame-detail.json).
+Replace the crown with a line from (1200, 1450) to (0, 1450) mm. Keep the 90 mm depth, section at
+z = 45 mm and opening from (110, 200) to (1090, 1380) mm. The edit moves the jambs to x = 100 and
+1100 mm. Both section loops are rectangles. Their area difference gives the following expectations.
+
+| Opening width | Net section area | Volume per occurrence | Section loops |
+|---|---|---|---|
+| 980 mm | 583,600 mm² | 52,524,000 mm³ | 2 |
+| 1,000 mm | 560,000 mm² | 50,400,000 mm³ | 2 |
+
+At K1 construct the body directly to test incidence and mass without needing extrusion. At K2 generate
+it from a region with a hole, then independently by cutting a box. Compare the table, winding and
+coverage of every boundary. The [linked edit](ARCHITECTURE.md#the-first-linked-project) uses the sweep.
+At K3 restore the arc and use the original fixture's expected values.
+
 ### K1 topology and validity
 
 In `kernel`, separate the topology store, surface and curve evaluation, construction, validity checks and

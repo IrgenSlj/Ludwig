@@ -14,8 +14,8 @@ The project owns the edit, its consequences and its place in history.
 
 ### The first linked project
 
-Draw a rectangular frame with a 980 × 1,180 mm through opening. Extrude it 90 mm, place six occurrences
-and show it at 1:50 and 1:10. Pick a jamb in either view or identify the opening by a typed reference.
+Use the [flat frame](KERNEL.md#flat-frame) with a 980 × 1,180 mm through opening. Extrude it 90 mm,
+place six occurrences and show it at 1:50 and 1:10. Pick a jamb in either view or identify the opening by a typed reference.
 Widen the opening to 1,000 mm about its centre. Before accepting, show the two moving jambs, the six affected
 occurrences and the sheets that will change. Both routes must produce the following results.
 
@@ -57,7 +57,7 @@ dependency boundary or a second host needs it. Keep changes to the layer table a
 |---|---|---|
 | Numeric and planar geometry | Share local-frame integration through `math`. Keep analytic paths, intersections, arrangements and snap constructions in `plane`. | One validated planar profile with oriented outer and inner loops, frame, units and source span intervals for drafting and extrusion. |
 | Solids | Keep `geometry` as the contract and `engine` as the consumer. Add `kernel` at K1 with the first checked body. | The kernel uses `math` and reuses `plane` for planar operations. Implement the adapter at K2. Pass loop sets directly for prism holes. Make unsupported exchange explicit. |
-| Authored data | Retain `sketchbook` for books and `engine::model` for the preview. Introduce typed IDs at the first persistent reference. | Extract pure project data and migrations into `model` when a figure first drives both a model feature and a view. Keep Pad tools and kernel handles outside it. |
+| Authored data | Retain `sketchbook` for books and `engine::model` for the preview. Preserve existing typed IDs. | Extract pure project data and migrations into `model` when two placed views first share a figure. Add the solid at K2. Keep Pad tools and kernel handles outside it. |
 | Transactions | Reuse the two existing writers in their respective documents. Have each prepare checked changes from an immutable base. | For a linked project, one `engine::Session` owns the root and publishes one revision. Reuse pure preparation from the domains. Remove independent commits and undo stacks from the linked path. |
 | Commands | `ops` owns IDs and lifecycle. Domain crates own typed arguments, validation, execution, checks and examples. | Assemble the available handlers once per host. Derive command help, forms and agent schemas from each handler's descriptor. Require an executable fixture for each advertised capability. |
 | Views and issue | Reuse the existing page and lettering pipeline. Bind each derived mark to its source, view transform and editing policy. | Extract a shared vector output module when model views supply marks. Keep display tessellation outside measurement and issue. |
@@ -141,6 +141,12 @@ replacement. Check the disk base under the lock, create an exclusive sibling tem
 then complete the platform's durability steps. Persist the receipt with the saved revision. After an uncertain
 replacement read back the revision and request ID before retrying. Browser storage needs its own atomic
 transaction and two-tab test. Route live clients to the active writer.
+
+A saved-book inspection starts from the latest complete save. Keep subsequent pages pinned to that base
+or report a conflict. For a native editor, retain the disk base from open or the last successful save, including
+an explicit absent state for a new path. A conflict preserves the editor's unsaved work. A saved-book
+command that fails before replacement leaves the prior book intact. After replacement, a lost reply
+must be recoverable without applying the command twice. Test these cases separately.
 
 Prefer a versioned snapshot of authored data with explicit migrations and recoverable saved revisions.
 Prove both existing file families reopen, preserve IDs and units, and survive interrupted upgrades. Keep a

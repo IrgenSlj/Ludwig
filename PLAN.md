@@ -37,9 +37,11 @@ Each fix starts with a failing regression in the owning crate. The rows carry th
 
 **First session, V51.4.** Start in `crates/cli/tests/draft_mcp.rs` and `crates/cli/src/draft/mcp.rs`.
 Use two stdio clients, distinct endpoints and a barrier after both proposals. Force contention at the file
-transaction boundary. Assert the winner's actual coordinates on disk, then inspect again from the loser.
-Test the [save protocol](docs/ARCHITECTURE.md#evaluation-recovery-and-growth) before and after replacement.
-Finish with the native model path in `crates/engine/src/persist.rs` and its host. Split commits at green tests.
+transaction boundary. Assert the winner's actual coordinates on disk. Also inspect from an idle client
+before it attempts a write. Today `Document::inspect` in `crates/agent/src/port.rs` borrows a snapshot.
+Test the [save protocol](docs/ARCHITECTURE.md#evaluation-recovery-and-growth) across interruption and retry.
+Then trace native open in `crates/cli/src/serve.rs` and save in `crates/preview/src/api.rs` through
+`crates/engine/src/persist.rs`. Test competing first saves to a missing path. Split commits at green tests.
 Run `cargo test --locked -p ludwig-cli --test draft_mcp` first. The full gates are in [AGENTS](AGENTS.md#steps-and-gates).
 
 | Step | Work | Done when |
