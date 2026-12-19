@@ -5,10 +5,18 @@ order of work in [PLAN.md](PLAN.md).
 
 ## Build and test
 
-The gates every change passes are in [AGENTS.md "Steps and gates"](AGENTS.md#steps-and-gates). CI
-(`.github/workflows/rust.yml`) runs the first five on Linux, default features, for every push to main and every
-pull request; the WASI runs use `tools/wasi-run.mjs` under Node. The OCCT tests, the pad check and the web check
-run locally. The base maths' properties, harder:
+The gates every change passes are in [AGENTS.md "Steps and gates"](AGENTS.md#steps-and-gates). On every push to
+main and every pull request, Linux CI runs the native checks with default features and runs the WASI suite in
+parallel using `tools/wasi-run.mjs` under Node. The OCCT tests, the pad check and the web check run locally.
+Use the owning crate's tests while editing a core library. For saved 2D books, the real CLI and stdio tests run
+without the comparison backend. Set the same `RUSTFLAGS` for focused and full test runs so Cargo can reuse
+artifacts with matching features.
+
+```bash
+RUSTFLAGS="-D warnings" cargo test --locked --no-default-features -p ludwig-cli --test draft --test draft_mcp
+```
+
+Run the base maths' properties with more cases:
 
 ```bash
 PROPTEST_CASES=50000 cargo test --release -p ludwig-math --test properties

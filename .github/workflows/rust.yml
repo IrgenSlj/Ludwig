@@ -14,6 +14,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
   DENY_VERSION: 0.22.3
   DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
 
@@ -25,16 +26,10 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: rustup toolchain install # reads rust-toolchain.toml
+      - run: rustup toolchain install --profile minimal # reads rust-toolchain.toml
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
-        env:
-          RUSTFLAGS: -D warnings
-      # Results must be the same bits on wasm: the 2D crates' tests again on WASI, under Node (tools/wasi-run.mjs).
-      - run: cargo test --target wasm32-wasip1 --locked -p ludwig-math -p ludwig-plane -p ludwig-sketchbook -p ludwig-drafting -p ludwig-material
-        env:
-          RUSTFLAGS: -D warnings
       - name: cargo deny check
         run: |
           name="cargo-deny-$DENY_VERSION-x86_64-unknown-linux-musl"
@@ -42,3 +37,14 @@ jobs:
           echo "$DENY_SHA256  $RUNNER_TEMP/deny.tar.gz" | sha256sum --check --strict
           tar xzf "$RUNNER_TEMP/deny.tar.gz" -C "$RUNNER_TEMP" "$name/cargo-deny"
           "$RUNNER_TEMP/$name/cargo-deny" --locked check
+
+  wasi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install --profile minimal # reads rust-toolchain.toml
+      # The same 2D tests and exact output under Node (tools/wasi-run.mjs).
+      - run: cargo test --target wasm32-wasip1 --locked -p ludwig-math -p ludwig-plane -p ludwig-sketchbook -p ludwig-drafting -p ludwig-material
