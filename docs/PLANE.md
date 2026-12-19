@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** V51.2 true region boundaries and the 2D review fixes before N11.
+**Now:** V51.3 dimension references and the 2D review fixes before N11.
 See [PLAN, Now and next](../PLAN.md#now-and-next). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)). For N11:
 one MCP run in `crates/cli/tests/draft_mcp.rs` (snapped refs, a boundary with a hole, a dimension, commit, reopen,
@@ -382,10 +382,10 @@ distance from the first side.
     measured where it matters: the cross times the shorter edge's length, and the curvature gap times half its
     square, each against `tol`.
   - [x] 8.2c Faces and holes. `next(e)` is the half-edge just clockwise of `twin(e)` at `e`'s head. A cycle of
-    positive area is a bounded face; each component's cycle of least area is its outer boundary, a hole in the
-    smallest face of another component that winds round any of its vertices (`math::area::loop_winding`; an arc
-    can bulge past the leftmost vertex), else outside. Check `V − E + F = 2` per component, its outer cycle
-    counted.
+    positive area is a bounded face. The least-area walk of each component belongs to the smallest face of
+    another component that winds around any of its vertices (`math::area::loop_winding`). A walk with no enclosing
+    face lies outside. Check `V − E + F = 2` per component, counting its outer walk. A bounded face's final rims keep
+    edges whose two sides belong to different face walks. The graph retains every edge for picks and open ends.
   - Tests: the four fixture cases; every permutation and reversal of each case's inputs gives the same graph to
     the bit; the same bits on WASI.
 - [x] **8.3 Compare the faces.** The closed forms and the Open CASCADE 7.9.3 planar face area capture agree to
@@ -605,11 +605,15 @@ M13, plot with M14.
 
 One entry per finished milestone, newest first; the longer entries (sizes, commits, what grew) are in git history.
 
+- **V51.2, true region boundaries (2026-12-19).** A 10 mm square with a 3 mm spur and a loose stroke measuring
+  √5 mm gives one outline, area 100 mm² and perimeter 40 mm. Its hatch dashes match the square alone. A divider
+  gives two faces of 50 mm² and perimeter 30 mm each. A bridge to a 4 mm square hole leaves the band's real
+  rims, area 84 mm² and perimeter 56 mm. On the test site, repeat the square case and check the outline and hatch.
 - **V51.1, region construction (2026-12-19).** Arrangement can move both ends of a curve within its join
   tolerance. The region rechecks each output path at drawing resolution. With a 10 mm semicircle and a diameter
   shifted along itself by 0.0000008 mm, Boundary names the off-circle end in either order and direction. An exact
-  diameter gives area `50π` and perimeter `20 + 10π`. Native, WASI and MCP agree. On the test site, use the
-  drafting and analysis modules to repeat the two typed calls and check that another line can be committed.
+  diameter gives area `50π` and perimeter `20 + 10π`. Native, WASI and MCP agree. Test site build `47483a6`
+  reports the same endpoint and can commit another line after the refusal.
 - **V51.4, saved-book transactions (2026-12-19).** Two MCP clients propose from the same base. The acknowledged
   line alone survives reopen, and idle inspection sees it. A lost reply can be recovered by proposal ID. A
   competing first save in the native preview reports a conflict and leaves the other editor's work open.

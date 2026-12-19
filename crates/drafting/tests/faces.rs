@@ -82,6 +82,30 @@ const PI: f64 = std::f64::consts::PI;
 const BAND: f64 = 120.0 * 140.0 - PI * 900.0;
 
 #[test]
+fn boundary_area_and_hatch_share_the_rim_without_loose_curves() {
+    let mut plain = rig();
+    let square = r#"{"corners":[[200,-200],[210,-190]]}"#;
+    let inside = p(201.0, -199.0);
+    run(&mut plain, "rectangle", square);
+    let expected = hatch_of(&mut plain, inside, "LW-RC").unwrap();
+
+    let mut drawn = rig();
+    run(&mut drawn, "rectangle", square);
+    run(&mut drawn, "line", r#"{"refs":[[210,-195],[207,-195]]}"#);
+    run(&mut drawn, "line", r#"{"refs":[[202,-198],[204,-197]]}"#);
+    assert_eq!(measures(&mut drawn, inside), (100.0, 40.0, p(205.0, -195.0)));
+    let paths = boundary(&mut drawn, inside);
+    let [Body::Path(rim)] = paths.as_slice() else { panic!("one rim, got {paths:?}") };
+    assert!(rim.path.closed());
+    assert_eq!(rim.path.curves().len(), 5);
+    let hatch = hatch_of(&mut drawn, inside, "LW-RC").unwrap();
+    assert!(hatch.holes.is_empty());
+    let dashes = ends(&plain, &expected);
+    assert!(!dashes.is_empty());
+    assert_eq!(ends(&drawn, &hatch), dashes);
+}
+
+#[test]
 fn any_pick_in_a_face_and_any_drawing_order_give_the_same_bits() {
     let mut a = rig();
     frame(&mut a, Vec2::new(0.0, 0.0));

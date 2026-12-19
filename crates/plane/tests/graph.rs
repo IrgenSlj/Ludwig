@@ -46,10 +46,30 @@ fn seg(a: (f64, f64), b: (f64, f64)) -> Curve {
     Seg::new(Point2::new(a.0, a.1), Point2::new(b.0, b.1), T).unwrap().into()
 }
 
-/// `V − E + F = 1 + C`, with `F` counting the unbounded face and `C` the connected pieces (one outer boundary each).
+/// `V − E + F = 1 + C`, counting components directly from the complete graph, wires included.
 fn euler(g: &Graph) {
-    let pieces = g.faces.iter().map(|f| f.holes.len()).sum::<usize>() + g.outside.len();
-    assert_eq!(g.vertices.len() + g.faces.len() + 1, g.edges.len() + 1 + pieces, "{g:?}");
+    let mut seen = vec![false; g.vertices.len()];
+    let mut pieces = 0;
+    for seed in 0..seen.len() {
+        if seen[seed] {
+            continue;
+        }
+        pieces += 1;
+        let mut frontier = vec![seed];
+        while let Some(v) = frontier.pop() {
+            if std::mem::replace(&mut seen[v], true) {
+                continue;
+            }
+            for e in &g.edges {
+                if e.from == v {
+                    frontier.push(e.to);
+                } else if e.to == v {
+                    frontier.push(e.from);
+                }
+            }
+        }
+    }
+    assert_eq!(g.vertices.len() + g.faces.len(), g.edges.len() + pieces, "{g:?}");
 }
 
 #[test]
@@ -170,11 +190,61 @@ fn loose_and_dangling_edges_bound_nothing() {
     let g = arrange(&curves, T).unwrap();
     euler(&g);
     assert_eq!(g.faces.len(), 1);
-    assert_eq!(g.faces[0].holes.len(), 1);
-    assert!((g.faces[0].area - 100.0).abs() < 1e-12);
+    assert!(g.faces[0].holes.is_empty());
+    assert_eq!(g.faces[0].area, 100.0);
+    assert_eq!(g.measure(0).length, 40.0);
+    assert_eq!(g.faces[0].boundary.len(), 5, "the point where the spur joined still splits the side");
+    assert_eq!(g.open_ends(Point2::new(1.0, 1.0)).len(), 3);
     // The open square bounds nothing: one piece, outside.
     let g = arrange(&square, T).unwrap();
     assert_eq!((g.faces.len(), g.outside.len()), (0, 1));
+}
+
+#[test]
+fn a_bridge_to_a_hole_is_removed_and_a_divider_between_faces_stays() {
+    let square = [
+        seg((0.0, 0.0), (10.0, 0.0)),
+        seg((10.0, 0.0), (10.0, 10.0)),
+        seg((10.0, 10.0), (0.0, 10.0)),
+        seg((0.0, 10.0), (0.0, 0.0)),
+    ];
+    let divider = seg((5.0, 0.0), (5.0, 10.0));
+    let mut bisected = square.to_vec();
+    bisected.push(divider);
+    let g = arrange(&bisected, T).unwrap();
+    euler(&g);
+    let left = g.face_at(Point2::new(1.0, 1.0)).unwrap();
+    let right = g.face_at(Point2::new(9.0, 1.0)).unwrap();
+    assert_ne!(left, right);
+    for face in [left, right] {
+        assert_eq!((g.faces[face].area, g.measure(face).length), (50.0, 30.0));
+        assert_eq!(g.faces[face].boundary.len(), 4);
+    }
+
+    let mut bridged = square.to_vec();
+    bridged.extend([
+        seg((3.0, 3.0), (7.0, 3.0)),
+        seg((7.0, 3.0), (7.0, 7.0)),
+        seg((7.0, 7.0), (3.0, 7.0)),
+        seg((3.0, 7.0), (3.0, 3.0)),
+        seg((0.0, 5.0), (3.0, 5.0)),
+    ]);
+    let graph = arrange(&bridged, T).unwrap();
+    euler(&graph);
+    assert_eq!(graph.faces.len(), 2);
+    assert!(graph.open_ends(Point2::new(1.0, 1.0)).is_empty());
+    let band = graph.face_at(Point2::new(1.0, 1.0)).unwrap();
+    let inside = graph.face_at(Point2::new(5.0, 5.0)).unwrap();
+    assert_ne!(band, inside);
+    assert_eq!((graph.faces[band].area, graph.measure(band).length), (84.0, 56.0));
+    assert_eq!(graph.faces[band].holes.len(), 1);
+    assert_eq!(graph.faces[band].boundary.len(), 5);
+    assert_eq!(graph.faces[band].holes[0].len(), 5);
+    assert_eq!((graph.faces[inside].area, graph.measure(inside).length), (16.0, 16.0));
+
+    let reversed = bridged.iter().rev().map(Curve::reversed).collect::<Vec<_>>();
+    let sources = (0..reversed.len()).rev().collect::<Vec<_>>();
+    assert_eq!(named(&arrange(&reversed, T).unwrap(), &sources), format!("{graph:?}"));
 }
 
 #[test]

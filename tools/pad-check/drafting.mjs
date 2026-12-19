@@ -403,6 +403,17 @@ for (let order = 0; order < 8; order++) {
   check(JSON.parse(near.book()).sheets[0].items.length === 3, 'the drafting module can still commit');
 }
 
+const wired = await drafting(19, analysis);
+for (const call of [
+  { id: 'rectangle', args: { corners: [[0, 0], [10, 10]] } },
+  { id: 'line', args: { refs: [[10, 5], [7, 5]] } },
+  { id: 'line', args: { refs: [[2, 2], [4, 3]] } },
+]) wired.commit(wired.call(call));
+const wiredRim = wired.call({ id: 'boundary', args: { at: [1, 1] } });
+check(wiredRim.made.length === 1 && wiredRim.made[0].length === 40, 'only the square contributes to its boundary length');
+const wiredHatch = wired.call({ id: 'hatch', args: { at: [1, 1], material: 'LW-RC' } });
+check(wiredHatch.made.length === 1 && !wiredHatch.made[0].body.holes?.length, 'loose strokes create no hatch hole');
+
 // Boundary and the section hatch in the page: the fixture's calls replayed give the native bridge's answers to the
 // bit; a pick gives the call's paths; a hover over the arched frame stays inside the input budget.
 const frame = JSON.parse(readFileSync(new URL('../../fixtures/plane/boundary.json', import.meta.url), 'utf8'));

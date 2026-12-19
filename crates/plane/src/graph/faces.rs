@@ -8,7 +8,8 @@
 //!
 //! Following each half-edge by the one just clockwise of its twin at its head walks around the face on its left. A
 //! cycle of positive area bounds a face; each connected piece has one cycle of least area, its outer boundary, which
-//! is a hole of the smallest face of another piece holding one of its vertices, or else lies outside.
+//! belongs to the smallest face of another piece holding one of its vertices, or else lies outside. An edge walked
+//! in both directions along one face is a wire. Skip it when extracting that face's closed rims.
 
 use super::{Edge, Face, Refusal, origin};
 use crate::curve::Curve;
@@ -48,30 +49,29 @@ pub(super) fn trace(
         let leaving = &around[origin(edges, twin)];
         leaving[(position[twin] + leaving.len() - 1) % leaving.len()]
     };
-    let mut seen = vec![false; halves];
+    let mut walk = vec![usize::MAX; halves];
     let mut cycles = Vec::new();
     for start in 0..halves {
+        if walk[start] != usize::MAX {
+            continue;
+        }
         let mut cycle = Vec::new();
         let mut h = start;
-        while !seen[h] {
-            seen[h] = true;
+        while walk[h] == usize::MAX {
+            walk[h] = cycles.len();
             cycle.push(h);
             h = next(h);
         }
-        if !cycle.is_empty() {
-            cycles.push(cycle);
-        }
+        cycles.push(cycle);
     }
     // A loop's arc ends lie on its circle within the distance their vertices may have moved.
     let loose = Tol::new((4.0 * tol.mm()).min(MAX_TOL)).expect("a tolerance widened within the maximum");
     let first = |c: &[usize]| vertices[origin(edges, c[0])];
-    let areas = cycles
-        .iter()
-        .map(|c| {
-            let (points, spans) = outline(vertices, edges, c);
-            loop_area(&points, &spans, loose).map_err(|_| Refusal::Faces { at: first(c) })
-        })
-        .collect::<Result<Vec<f64>, Refusal>>()?;
+    let area_of = |c: &[usize]| {
+        let (points, spans) = outline(vertices, edges, c);
+        loop_area(&points, &spans, loose).map_err(|_| Refusal::Faces { at: first(c) })
+    };
+    let areas = cycles.iter().map(|c| area_of(c)).collect::<Result<Vec<_>, _>>()?;
     let piece = pieces(vertices.len(), edges);
     let home: Vec<usize> = cycles.iter().map(|c| piece[origin(edges, c[0])]).collect();
     let count = piece.iter().max().map_or(0, |&p| p + 1);
@@ -101,11 +101,56 @@ pub(super) fn trace(
     if let Some(k) = (0..cycles.len()).find(|&k| !is_outer[k] && areas[k] <= 0.0) {
         return Err(Refusal::Faces { at: first(&cycles[k]) });
     }
+
+    let separates_faces = |h: usize| walk[h] != walk[h ^ 1];
+    let mut seen = vec![false; halves];
+    let mut rims = |c: &[usize], area: f64| -> Result<Vec<(Vec<usize>, f64)>, Refusal> {
+        if c.iter().all(|&h| separates_faces(h)) {
+            return Ok(vec![(c.to_vec(), area)]);
+        }
+        let mut rims = Vec::new();
+        for &start in c {
+            if seen[start] || !separates_faces(start) {
+                continue;
+            }
+            let mut rim = Vec::new();
+            let mut h = start;
+            while !seen[h] {
+                seen[h] = true;
+                rim.push(h);
+                h = next(h);
+                while !separates_faces(h) {
+                    // Skip a wire by continuing clockwise at the same vertex. The incoming edge's twin survives.
+                    h = next(h ^ 1);
+                }
+            }
+            if h != start {
+                return Err(Refusal::Faces { at: first(&rim) });
+            }
+            let area = area_of(&rim)?;
+            rims.push((rim, area));
+        }
+        Ok(rims)
+    };
     let mut faces: Vec<Face> = Vec::new();
     let mut face_of = vec![usize::MAX; cycles.len()];
     for (k, c) in cycles.iter().enumerate().filter(|(k, _)| !is_outer[*k]) {
+        let mut face = Face { boundary: Vec::new(), holes: Vec::new(), area: 0.0 };
+        for (rim, area) in rims(c, areas[k])? {
+            if area > 0.0 && face.boundary.is_empty() {
+                face.boundary = rim;
+            } else if area < 0.0 {
+                face.holes.push(rim);
+            } else {
+                return Err(Refusal::Faces { at: first(&rim) });
+            }
+            face.area += area;
+        }
+        if face.boundary.is_empty() {
+            return Err(Refusal::Faces { at: first(c) });
+        }
         face_of[k] = faces.len();
-        faces.push(Face { boundary: c.clone(), holes: Vec::new(), area: areas[k] });
+        faces.push(face);
     }
     let mut outside = Vec::new();
     for (p, &o) in outer.iter().enumerate() {
@@ -123,8 +168,13 @@ pub(super) fn trace(
         match best {
             Some(k) => {
                 let face = &mut faces[face_of[k]];
-                face.holes.push(cycles[o].clone());
-                face.area += areas[o];
+                for (rim, area) in rims(&cycles[o], areas[o])? {
+                    if area >= 0.0 {
+                        return Err(Refusal::Faces { at: first(&rim) });
+                    }
+                    face.holes.push(rim);
+                    face.area += area;
+                }
             }
             None => outside.push(cycles[o].clone()),
         }

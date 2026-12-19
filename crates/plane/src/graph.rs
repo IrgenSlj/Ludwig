@@ -31,7 +31,7 @@ pub enum Refusal {
     MissedTouch { at: Point2 },
     /// Two edges leave `at` on one tangent with one curvature: a carrier no overlap merged.
     SameCarrier { at: Point2 },
-    /// The faces do not close at `at`: a connected piece with `V − E + F ≠ 2`, or a face of no positive area.
+    /// The face walks or their boundary loops do not close consistently at `at`.
     Faces { at: Point2 },
 }
 
@@ -49,9 +49,9 @@ pub struct Edge {
 /// A bounded face: the region left of its boundary, less its holes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Face {
-    /// Half-edges counter-clockwise around it.
+    /// The counter-clockwise boundary. Its edges separate different faces.
     pub boundary: Vec<usize>,
-    /// The outer boundaries of the pieces inside it, each clockwise.
+    /// Its clockwise hole boundaries, including holes reached by a bridge in the graph.
     pub holes: Vec<Vec<usize>>,
     /// mm², net of the holes.
     pub area: f64,
@@ -63,7 +63,7 @@ pub struct Graph {
     pub vertices: Vec<Point2>,
     pub edges: Vec<Edge>,
     pub faces: Vec<Face>,
-    /// The outer boundaries of the pieces lying in no face, each clockwise.
+    /// The unbounded walks of pieces lying in no face. They may include wires.
     pub outside: Vec<Vec<usize>>,
 }
 
