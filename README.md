@@ -1,9 +1,10 @@
 # Ludwig
 
-Ludwig is a 2D and 3D precision modelling application for architects, engineers, designers and makers. One native
-Rust engine owns the document and is the only thing that changes it. A browser client, a desktop shell and an agent
-all send it the same commands. Exact B-rep geometry is the authority for every measurement and export. Meshes are
-derived for display and never saved.
+Ludwig is a 2D and 3D precision modelling application for architects, engineers, designers and makers. A Rust session
+owns each document. People and agents work through checked commands. Exact measurements use analytic 2D
+geometry or checked solid boundaries. Display meshes are derived. The [approved architecture](docs/ARCHITECTURE.md)
+extends today's separate books and 3D preview into linked figures, solids and drawing sets. Studio coordination
+and hosted jobs are planned.
 
 Ludwig is one program: 2D, 3D and the pad. Ludwig Pad is its sketchbook, the sketch supermode: pen, paper and
 drafting instruments. It opens in front of Ludwig, shares its 2D tools and its command table, and will one day also
@@ -74,7 +75,7 @@ depend on. All C++ and `unsafe` code stays in `crates/geometry-occt`, save the e
 - [docs/COMMANDS.md](docs/COMMANDS.md): the one command table and the operator, tool and aid lifecycle.
 - [docs/AGENT-MODEL.md](docs/AGENT-MODEL.md): the agent's contracts and hosts.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the foundation contracts (invariants, document model, proposals).
-- [docs/MASTERPLAN.md](docs/MASTERPLAN.md): the modes (Assist, Pro, Studio), the module map and the build order.
+- [docs/MASTERPLAN.md](docs/MASTERPLAN.md): core modules, workflow blocks, Studio and hosting.
 - [docs/PROCESS.md](docs/PROCESS.md): the design process, from brief to use, that every module serves.
 - [docs/spec/README.md](docs/spec/README.md): the engineering specification, the active documents of 01 to 16.
 - [DEVELOPMENT.md](DEVELOPMENT.md): the commands for people; [AGENTS.md](AGENTS.md): the rules for every agent.

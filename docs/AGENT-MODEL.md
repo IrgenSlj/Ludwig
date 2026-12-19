@@ -33,6 +33,22 @@ Keep the project's current workflow stage, an item's approval or issue state and
 
 An early option might label a few regions with “public route” or “clear zone,” an intended width and a note linked to the brief. If a region gets a simple volume later, the intent and discussion stay with the design item. When one region is replaced by three developed items, record explicit `derived_from` relations and review which earlier assertions still apply. The model can ask for candidates to classify, submit proposed labels with evidence, and display uncertain or missing fields on the drawing. Acceptance of a classification and approval of geometry can happen independently. A later handoff can require navigable access, confirmed construction roles or measured quantities without burdening the concept sketch with the same fields.
 
+## Optional cleanup and object definitions
+
+A rough study is valid authored work. Keep open lines, groups, uneven corners and provisional masses
+editable. Save an unfinished outline as an outline. Only promote it to a solid after the profile and
+body checks pass. Preserve the source and proposed mapping. A refusal highlights the gap or ambiguity.
+
+For the U7 acceptance test, use a study with a duplicated stroke, a small gap and a deliberate skew. Rust reports candidates,
+distances, affected references and evidence within the chosen selection. The assistant may suggest grouping,
+a reusable definition or a construction role. A person can do each operation directly. Review each
+geometric repair separately from labels and definition sharing. Show all affected occurrences before linking
+copies. Recompute the checked proposal after a partial selection. Never straighten or delete by proximity alone.
+
+Accept a label, decline a repair and preserve the original coordinates and loose marks on reopen. Then undo.
+Test cancellation, conflicting suggestions, a changed selection and a missing provider. An approximate study
+can be shared as a study. A production check requiring a closed solid must report exactly what is missing.
+
 ## Placeholders with a current use
 
 | Kind | Contract to preserve | First proof |

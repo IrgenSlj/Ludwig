@@ -2,8 +2,8 @@
 
 Ludwig's own boundary-representation kernel, in pure Rust. It is built in
 stages, and each stage is driven by what the design process needs
-([PROCESS.md](PROCESS.md)). Decision and gate: MASTERPLAN P1. Provenance
-rule: DECISIONS, "Kernel provenance". Engineering notes and reference maps
+([PROCESS.md](PROCESS.md)). See [the retirement gates](#retiring-the-comparison-backends) and the
+[provenance decision](decisions/kernel.md). Engineering notes and reference maps
 live in the ignored `lab/kernel/`.
 
 ## Principles

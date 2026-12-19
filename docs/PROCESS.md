@@ -167,6 +167,26 @@ typical deliverables, and the measures that drive decisions.
 | Changes | Free before a freeze. After a freeze, a recorded, costed change with a reason |
 | Packages | Every stage issues a set: what was issued, from which revision, to whom |
 
+## Studio records
+
+Start with a local register. A studio lists projects by stable ID and location, milestones, participants,
+assigned tasks, decisions and deliverables. Index these records across projects for the studio view.
+The project owns design changes. The register references project revisions and cannot write geometry.
+
+- A task names its brief, project and option, base revision, target IDs, responsible person, reviewer,
+  due date, dependencies and expected evidence. A person or scoped agent can prepare work. Effective
+  access is the intersection of role, stage policy, host capabilities and explicit grants.
+- Route work from assigned to in progress, review and accepted or returned. Record a blocker without
+  losing progress. Recheck affected tasks and approvals when their inputs change. An agent cannot
+  approve its own restricted work. Keep client comments pinned to the issue they saw.
+- A package lists sheets, schedules or other artifacts with revision, checks, reviewer, recipients and
+  issue history. Preparing, approving, publishing and delivering are distinct actions. A superseding issue
+  retains its predecessor. Delivery failures can be retried without rebuilding or editing the project.
+
+**First proof.** Assign a drawing check and a schedule check on one opening. Change the opening while
+one review is pending. Flag the stale result, keep the old issue accessible, and let the reviewer issue
+the corrected pair together. Recover the register after restart and show outstanding work across two projects.
+
 ## What this means for Ludwig
 
 - **One model grows through every stage.** No re-modelling between tools: a
@@ -182,11 +202,10 @@ typical deliverables, and the measures that drive decisions.
   only as a recorded change proposal with a reason, and optionally a cost.
 - **Options are branches of the document** that can be compared side by side
   on the same measures.
-- **Every measure is exact** and comes from the exact geometry: areas,
-  volumes, facade areas, travel distances, quantities.
-- **Packages are a function of a revision:** drawing sets, schedules and
-  bills of quantities are regenerated from the model, never drawn
-  separately.
+- **Every quantity names its basis.** Show units, method and source revision. Keep design estimates
+  distinct from measured quantities. Each deliverable specifies which evidence is acceptable.
+- **Packages pin inputs.** Preserve authored notes and layouts alongside generated views and schedules.
+  Store a receipt for what was actually issued.
 - **Many authors:** each discipline owns its elements, and the others see
   them in context. People and agents propose against revisions, with the
   same rules.

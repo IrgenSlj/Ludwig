@@ -399,6 +399,30 @@ UI thread ──link──► engine thread (Session, single writer) ──► w
 - Keep comparison jobs isolated. Test crashes, hangs and retries before relying on process recovery.
   [Runtime milestone](../PLAN.md#follow-on-architecture-milestones)
 
+## Headless jobs and publication
+
+Use a typed Rust request and result, with a CLI adapter first. A job reads an immutable snapshot. The
+local runner and a hosted worker execute the same checks and issue code. A design change returns a
+proposal to the active writer. No job mutates a live project from a snapshot.
+
+1. Pin project, revision, input content, linked assets, units, command and evaluator versions, settings,
+   expected outputs and limits. Resolve prerequisites before starting. Never substitute the latest revision.
+2. Stage outputs privately. Return a manifest of inputs, artifact digests, diagnostics, checks and losses.
+   Compare local and worker bytes for deterministic files. For variable metadata or images, define a
+   normalized comparison or visual tolerance before the test.
+3. Keep a durable request key per tenant and project. A repeated key with different inputs fails. An
+   interrupted attempt can resume missing artifacts. Publish a complete manifest only once after rechecking
+   the issue grant and approval for that exact result. Cancellation keeps partial work private.
+4. The service authenticates and meters requests outside the engine. Bind each job to its own allowed
+   inputs, output location, time and memory limits. Isolate tenant storage, caches, logs and credentials.
+   No ambient access to the studio, other clients or model providers. Scope client downloads to named issues.
+
+Prove the offline route first with a saved drawing and an independent page check. For a service pilot,
+compare a hosted replay, interrupt before publication, retry after a lost response and revoke access.
+Two customers using identical project and request IDs must see only their own results. Test recovery
+of the manifest, a single usage record and delivery after restart. A subscription change never changes
+the file format or the ability to open local work.
+
 ## Workspace rules
 
 - [WORKSPACE](WORKSPACE.md#rules) owns the allowed dependencies and host boundaries.

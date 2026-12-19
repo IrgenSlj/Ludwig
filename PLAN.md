@@ -155,4 +155,7 @@ Link IFC models, preserve source identities across revisions and issue BCF findi
 
 ## 6. Pilot the paid service
 
-Use the same engine in a hosted worker for repeatable checks, batch fabrication packages and revision-linked client presentations. Start with one repeated handoff from a pilot firm. Expand when a customer pays to continue and the outputs can be reproduced from the project revision and workflow settings.
+First run a pinned drawing job twice offline with no server or model provider. Compare it with the same
+job in an isolated worker. Pass [publication and recovery](docs/ARCHITECTURE.md#headless-jobs-and-publication)
+and the [Studio review](docs/PROCESS.md#studio-records). Pilot one repeated client handoff through a
+separate subscription host. Require repeat use and reproducible delivery before expanding the service.

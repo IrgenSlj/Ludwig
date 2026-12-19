@@ -18,7 +18,7 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
 
 ## Accepted direction: modeling kernel
 
-- **Status:** our own Rust kernel, built in stages ([KERNEL](../KERNEL.md), MASTERPLAN P1).
+- **Status:** our own Rust kernel, built in stages ([KERNEL](../KERNEL.md)).
   The owner confirmed on 2026-12-18 that comparison backends are temporary. Each capability earns its
   place in the product through independent tests. Follow the [retirement criteria](../KERNEL.md#retiring-the-comparison-backends).
 - **Fixture:** `fixtures/modeling/frame-detail.md`.
