@@ -1,12 +1,17 @@
 //! The preview API end to end on the pure-Rust kernel: revisions, dry runs,
 //! stale rejection, undo/redo, meshes, save/reopen and the access checks.
 
-use ludwig_engine::persist;
 use ludwig_engine::session::Session;
+use ludwig_engine::{model::Document, persist};
+use ludwig_preview::saved_file::OpenedFile;
 use ludwig_preview::{Preview, Request};
 use serde_json::{Value, json};
 
 const PORT: u16 = 4567;
+
+fn reopen(path: &std::path::Path) -> Document {
+    persist::from_json(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
 
 fn request(p: &Preview, method: &str, path: &str, body: Value) -> Request {
     let (path, query) = path.split_once('?').unwrap_or((path, ""));
@@ -26,7 +31,7 @@ fn edit_preview_undo_save_and_reopen() {
     std::fs::create_dir_all(&dir).unwrap();
     let doc_path = dir.join("doc.ludwig.json");
     let session = Session::open(persist::frame_detail(), ludwig_geometry_truck::open().unwrap()).unwrap();
-    let mut p = Preview::new(session, doc_path.clone(), PORT);
+    let mut p = Preview::new(session, OpenedFile::open(&doc_path).unwrap(), PORT);
     let mut call = |method: &str, path: &str, body: Value| {
         let req = request(&p, method, path, body);
         let r = p.handle(&req);
@@ -85,7 +90,7 @@ fn edit_preview_undo_save_and_reopen() {
 
     let (status, _) = call("POST", "/api/save", Value::Null);
     assert_eq!(status, 200);
-    let reopened = persist::load(&doc_path).unwrap();
+    let reopened = reopen(&doc_path);
     assert_eq!(reopened.instances.len(), 2);
 
     let _ = std::fs::remove_dir_all(&dir);
@@ -95,11 +100,56 @@ fn edit_preview_undo_save_and_reopen() {
 fn api_needs_the_token_and_a_loopback_host() {
     let session =
         Session::open(ludwig_engine::model::Document::empty(), ludwig_geometry_truck::open().unwrap()).unwrap();
-    let mut p = Preview::new(session, "unused.json".into(), PORT);
+    let mut p = Preview::new(session, OpenedFile::open("unused.json".as_ref()).unwrap(), PORT);
     let good = request(&p, "GET", "/api/state", Value::Null);
     assert_eq!(p.handle(&good).status, 200);
     assert_eq!(p.handle(&Request { token: Some("nope".into()), ..good.clone() }).status, 403);
     assert_eq!(p.handle(&Request { host: Some(format!("evil.example:{PORT}")), ..good.clone() }).status, 403);
     // The page itself carries no data and needs no token.
     assert_eq!(p.handle(&Request { token: None, path: "/".into(), ..good }).status, 200);
+}
+
+#[test]
+fn competing_first_saves_keep_the_winner_and_the_losers_edit() {
+    let dir = std::env::temp_dir().join(format!("ludwig-preview-first-save-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("doc.ludwig.json");
+    let new_preview = || {
+        let session = Session::open(persist::frame_detail(), ludwig_geometry_truck::open().unwrap()).unwrap();
+        Preview::new(session, OpenedFile::open(&path).unwrap(), PORT)
+    };
+    let resize = |p: &mut Preview, columns| {
+        let state = p.handle(&request(p, "GET", "/api/state", Value::Null)).value();
+        let body = json!({"base_revision": state["revision"], "command": {
+            "op": "set_array", "part": state["document"]["parts"][0]["id"],
+            "columns": columns, "rows": 1, "pitch_mm": [1300, 0]
+        }});
+        assert_eq!(p.handle(&request(p, "POST", "/api/command", body)).status, 200);
+    };
+    let start = std::sync::Barrier::new(2);
+    let attempt = |columns| {
+        let mut preview = new_preview();
+        resize(&mut preview, columns);
+        start.wait();
+        let reply = preview.handle(&request(&preview, "POST", "/api/save", Value::Null));
+        if reply.status == 200 {
+            assert_eq!(preview.handle(&request(&preview, "POST", "/api/save", Value::Null)).status, 200);
+        }
+        let state = preview.handle(&request(&preview, "GET", "/api/state", Value::Null)).value();
+        (reply, state)
+    };
+    let ((a, first), (b, second)) = std::thread::scope(|scope| {
+        let other = scope.spawn(|| attempt(3));
+        (attempt(2), other.join().unwrap())
+    });
+    let (saved, unsaved, conflict, state) = match (a.status, b.status) {
+        (200, 409) => (2, 3, b, second),
+        (409, 200) => (3, 2, a, first),
+        statuses => panic!("expected one success and one conflict, got {statuses:?}"),
+    };
+    assert_eq!(conflict.value()["error"]["code"], "file_changed");
+    assert_eq!(reopen(&path).instances.len(), saved);
+    assert_eq!(state["document"]["instances"].as_array().unwrap().len(), unsaved);
+    assert_eq!(state["can_undo"], true);
+    let _ = std::fs::remove_dir_all(&dir);
 }

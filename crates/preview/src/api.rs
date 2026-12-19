@@ -114,11 +114,9 @@ pub fn state(session: &Session) -> Value {
     })
 }
 
-/// Where a host keeps files. A host without a disk (the browser) gives neither: saving then returns the document's
-/// text for the client to keep, and STEP export is not offered.
+/// Where a native host puts STEP exports. The browser has no scratch directory.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Files<'a> {
-    pub document: Option<&'a Path>,
     pub scratch: Option<&'a Path>,
 }
 
@@ -139,7 +137,12 @@ pub fn route(session: &mut Session, files: Files, req: &Request) -> Reply {
                 Err(e) => rejected(&e),
             }
         }),
-        ("POST", "/api/save") => Ok(save(session, files.document)),
+        ("POST", "/api/save") => Ok(Reply::json(
+            200,
+            &json!({
+                "file": persist::to_json(session.document()), "revision": session.revision()
+            }),
+        )),
         ("GET", "/api/step") => match files.scratch {
             Some(scratch) => step(session, scratch, req),
             None => Err(Reply::error(501, "unavailable", "STEP export runs in the installed program")),
@@ -148,17 +151,6 @@ pub fn route(session: &mut Session, files: Files, req: &Request) -> Reply {
         _ => Err(Reply::error(404, "not_found", &format!("{} {}", req.method, req.path))),
     };
     result.unwrap_or_else(|reply| reply)
-}
-
-fn save(session: &Session, path: Option<&Path>) -> Reply {
-    let revision = session.revision();
-    let Some(path) = path else {
-        return Reply::json(200, &json!({ "file": persist::to_json(session.document()), "revision": revision }));
-    };
-    match persist::save(session.document(), path) {
-        Ok(()) => Reply::json(200, &json!({ "path": path.display().to_string(), "revision": revision })),
-        Err(e) => Reply::error(500, "io", &format!("{}: {e}", path.display())),
-    }
 }
 
 fn mesh(session: &Session, req: &Request) -> Result<Reply, Reply> {

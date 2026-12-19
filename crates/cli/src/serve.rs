@@ -7,6 +7,7 @@ use std::process::ExitCode;
 use ludwig_engine::persist;
 use ludwig_engine::session::Session;
 use ludwig_preview::Preview;
+use ludwig_preview::saved_file::OpenedFile;
 
 use crate::{DEFAULT_BACKEND, open_backend};
 
@@ -34,8 +35,10 @@ pub fn run(args: Vec<String>) -> Result<ExitCode, (u8, String)> {
         }
     }
     let doc_path = doc_path.unwrap_or_else(|| PathBuf::from(DEFAULT_DOCUMENT));
-    let doc = if doc_path.exists() {
-        persist::load(&doc_path).map_err(|e| (2, format!("{}: {e}", doc_path.display())))?
+    let file = OpenedFile::open(&doc_path).map_err(|e| (2, format!("{}: {e}", doc_path.display())))?;
+    let doc = if let Some(bytes) = file.bytes() {
+        let text = std::str::from_utf8(bytes).map_err(|e| (2, format!("{}: {e}", doc_path.display())))?;
+        persist::from_json(text).map_err(|e| (2, format!("{}: {e}", doc_path.display())))?
     } else {
         eprintln!("{} does not exist; starting from the frame detail (Save creates it)", doc_path.display());
         persist::frame_detail()
@@ -43,7 +46,7 @@ pub fn run(args: Vec<String>) -> Result<ExitCode, (u8, String)> {
     let kernel = open_backend(&backend)?;
     let session = Session::open(doc, kernel).map_err(|e| (2, format!("document does not build: {e}")))?;
     eprintln!("{} {}, revision {}", session.backend().name, session.backend().kernel_version, session.revision());
-    Preview::new(session, doc_path, port)
+    Preview::new(session, file, port)
         .serve(|url| eprintln!("open {url}\n(Ctrl-C stops the session; unsaved changes are lost)"))
         .map_err(|e| (2, format!("serve: {e}")))?;
     Ok(ExitCode::SUCCESS)

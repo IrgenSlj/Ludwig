@@ -1,9 +1,6 @@
 //! Versioned save and reopen. The file holds only the [`Document`]: exact
 //! intent in millimetres. Everything derived is rebuilt on open.
 
-use std::io;
-use std::path::Path;
-
 use crate::command::Command;
 use crate::model::{CommandError, Document, Outer};
 
@@ -16,19 +13,6 @@ pub fn from_json(text: &str) -> Result<Document, CommandError> {
 
 pub fn to_json(doc: &Document) -> String {
     serde_json::to_string_pretty(doc).expect("a document always serialises") + "\n"
-}
-
-pub fn load(path: &Path) -> Result<Document, CommandError> {
-    let text =
-        std::fs::read_to_string(path).map_err(|e| CommandError::new("io", format!("{}: {e}", path.display())))?;
-    from_json(&text)
-}
-
-/// Writes atomically: a crash leaves either the old file or the new one.
-pub fn save(doc: &Document, path: &Path) -> io::Result<()> {
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, to_json(doc))?;
-    std::fs::rename(&tmp, path)
 }
 
 /// The arched frame detail from `fixtures/modeling/frame-detail.json`: one

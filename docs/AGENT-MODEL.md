@@ -1,6 +1,6 @@
 # The model, drawings and agent
 
-**Now:** saved-book integrity (V51.4). The native agent loop follows N11.
+**Now:** [the 2D queue](../PLAN.md#now-and-next). The native agent loop follows N11.
 [PLAN](../PLAN.md#now-and-next) owns the queue. The [project architecture](ARCHITECTURE.md#project-architecture)
 shows how the existing 2D tools can reach a linked model. [PLANE](PLANE.md) and [KERNEL](KERNEL.md) own
 geometry qualification.
@@ -133,11 +133,12 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
     file is read again before the commit, as below;
   - `never`: inspect and propose only.
 
-  The host saves the book after each commit (a temporary file, then a rename). Before each proposal and commit
-  it compares the file with what it last read or wrote: when another writer changed it, the host reads it
-  again, which moves the revision on, and refuses with `file_changed`. A commit that cannot be saved is undone
-  (`save_failed`). Inspection reads a snapshot. Concurrent saves still race between the comparison and rename.
-  Use one writer per file until V51.4 passes.
+  The first inspection page reads the latest complete save. Further pages require the same revision.
+  A saved-book commit checks its disk base under the local file lock. A changed base gives `file_changed`.
+  A failure before replacement gives `save_failed`. A failure to sync the directory after replacement gives
+  `save_uncertain`. The file includes the last 64 commit receipts. Calling `commit` with a retained proposal ID
+  returns its original revision after reopening. Plain book readers can open the same file. A later export
+  made by a plain book reader carries the drawing alone.
 - **A direct model loop** (N3, drafted; accepted 2026-12-16): Ludwig runs the model itself, in four layers, each sans-I/O
   but the last:
   1. the provider stream (`ludwig-llm`): a request encoder and a stream decoder per provider dialect, an assembler

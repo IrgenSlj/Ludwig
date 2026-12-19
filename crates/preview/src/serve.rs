@@ -6,10 +6,13 @@ use std::io::{self, Read};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
+use ludwig_engine::persist;
 use ludwig_engine::session::Session;
+use serde_json::json;
 use tiny_http::{Header, Server};
 
 use crate::api::{self, Files, Reply, Request};
+use crate::saved_file::{OpenedFile, SaveError};
 
 /// The browser client, built into the binary.
 pub const INDEX_HTML: &str = include_str!("../../../apps/web/index.html");
@@ -20,7 +23,7 @@ pub const MAX_BODY_BYTES: u64 = 1 << 20;
 /// A running preview: the session plus where it saves and exports.
 pub struct Preview {
     session: Session,
-    doc_path: PathBuf,
+    document: OpenedFile,
     scratch: PathBuf,
     token: String,
     port: u16,
@@ -33,9 +36,9 @@ fn new_token() -> String {
 }
 
 impl Preview {
-    pub fn new(session: Session, doc_path: PathBuf, port: u16) -> Self {
+    pub fn new(session: Session, document: OpenedFile, port: u16) -> Self {
         let scratch = std::env::temp_dir().join(format!("ludwig-preview-{}", std::process::id()));
-        Self { session, doc_path, scratch, token: new_token(), port }
+        Self { session, document, scratch, token: new_token(), port }
     }
 
     pub fn token(&self) -> &str {
@@ -53,8 +56,29 @@ impl Preview {
         if !authorized(req, self.port, &self.token) {
             return forbidden();
         }
-        let files = Files { document: Some(&self.doc_path), scratch: Some(&self.scratch) };
+        if req.method == "POST" && req.path == "/api/save" {
+            return self.save();
+        }
+        let files = Files { scratch: Some(&self.scratch) };
         api::route(&mut self.session, files, req)
+    }
+
+    fn save(&mut self) -> Reply {
+        let text = persist::to_json(self.session.document());
+        let saved = self.document.save(text.into_bytes());
+        let path = self.document.path().display();
+        match saved {
+            Ok(()) => Reply::json(200, &json!({"path": path.to_string(), "revision": self.session.revision()})),
+            Err(SaveError::Changed) => {
+                Reply::error(409, "file_changed", "the saved model changed on disk; your edits are still open")
+            }
+            Err(SaveError::Io(e)) => Reply::error(500, "io", &format!("{path}: {e}")),
+            Err(SaveError::Uncertain(e)) => Reply::error(
+                500,
+                "save_uncertain",
+                &format!("replacing {path} succeeded but syncing its directory failed: {e}"),
+            ),
+        }
     }
 
     /// Binds `127.0.0.1:port` (0 picks a free port), reports the URL through

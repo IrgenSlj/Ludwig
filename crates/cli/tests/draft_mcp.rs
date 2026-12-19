@@ -162,8 +162,12 @@ fn a_line_drawn_over_mcp_is_saved_and_reopens() {
     let committed = client.call("commit", json!({"proposal": proposed["proposal"]})).unwrap();
     assert!(committed["revision"].as_u64() > read["revision"].as_u64());
     assert_eq!(lines_on(&path), 1);
-    assert!(!path.with_file_name("book.json.tmp").exists());
-    assert_eq!(client.call("commit", json!({"proposal": proposed["proposal"]})), Err("nothing_proposed".into()));
+    assert!(
+        std::fs::read_dir(path.parent().unwrap())
+            .unwrap()
+            .all(|entry| { !entry.unwrap().file_name().to_string_lossy().starts_with(".ludwig-save-") })
+    );
+    assert_eq!(client.call("commit", json!({"proposal": proposed["proposal"]})).unwrap(), committed);
     assert_eq!(client.propose_line(&read["revision"]), Err("stale".into()));
     client.close();
 
@@ -197,6 +201,34 @@ fn a_book_changed_on_disk_is_read_again_before_anything_commits() {
     let saved = Book::from_json(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!((saved.project.as_str(), lines_on(&path)), ("q", 1));
     client.close();
+}
+
+#[test]
+fn a_commit_whose_reply_was_lost_can_be_retried_after_reopen() {
+    let path = book("lost-reply", EMPTY);
+    let mut client = Client::start(&path, &[]);
+    let base = client.call("inspect", json!({"what": "items"})).unwrap();
+    let proposal = client.propose_line(&base["revision"]).unwrap();
+    let commit = json!({"proposal": proposal["proposal"]});
+    client.send("tools/call", json!({"name": "commit", "arguments": commit}));
+    // Let the process finish the request, then drop its response without processing it.
+    drop(client.input);
+    assert!(client.child.wait().unwrap().success());
+    let old = std::fs::read(&path).unwrap();
+    assert_eq!(lines_on(&path), 1);
+
+    let mut reopened = Client::start(&path, &["--approve", "ask"]);
+    let receipt = reopened.call("commit", commit.clone()).unwrap();
+    assert_eq!(receipt["proposal"], proposal["proposal"]);
+    assert!(receipt["revision"].as_u64() > base["revision"].as_u64());
+    assert_eq!(std::fs::read(&path).unwrap(), old);
+    reopened.close();
+
+    let mut next = Client::start(&path, &[]);
+    next.draw("line", json!({"refs": [[1, 0], [8, 0]]}));
+    assert_eq!(next.call("commit", commit).unwrap(), receipt);
+    assert_eq!(lines_on(&path), 2);
+    next.close();
 }
 
 #[test]
@@ -249,6 +281,7 @@ fn competing_commits_save_the_acknowledged_line_and_refresh_idle_inspection() {
     let (a, b) = line.path.curves()[0].ends().unwrap();
     assert_eq!([[a.x, a.y], [b.x, b.y]], lines[winner].map(|p| p.map(f64::from)));
 
+    idle.call("inspect", json!({"what": "sheets"})).unwrap();
     assert_eq!(idle.call("inspect", json!({"what": "items", "offset": 1})), Err("file_changed".into()));
     let fresh = idle.call("inspect", inspect).unwrap();
     assert_ne!(fresh["revision"], base["revision"]);
@@ -361,6 +394,8 @@ fn a_commit_that_cannot_be_saved_is_undone() {
     use std::os::unix::fs::PermissionsExt;
     let path = book("unsaved", EMPTY);
     let dir = path.parent().unwrap();
+    // Let the host acquire the lock, so the failure is at staging the candidate.
+    std::fs::File::create(path.with_file_name("book.json.ludwig-lock")).unwrap();
     let mut client = Client::start(&path, &[]);
     let read = client.call("inspect", json!({"what": "items"})).unwrap();
     let proposed = client.propose_line(&read["revision"]).unwrap();

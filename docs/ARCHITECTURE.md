@@ -135,8 +135,9 @@ A placement change updates the occurrence and affected views. A style change inv
 geometry change invalidates dependent geometry. Compare cached and clean results after every fixture edit.
 Keep correctness checks for analytic outputs independent of frame time and mesh quality.
 
-Distinguish an in-memory revision, a durable save and a published issue. For saved-book commands, stage
-the candidate before publishing success. Serialize cooperating writers per document with a stable lock across
+Distinguish an in-memory revision, a durable save and a published issue. Direct native saves first support
+local disks. For saved-book commands, stage the candidate before publishing success. Serialize cooperating
+writers per document with a stable lock across
 replacement. Check the disk base under the lock, create an exclusive sibling temporary file, sync and replace,
 then complete the platform's durability steps. Persist the receipt with the saved revision. After an uncertain
 replacement read back the revision and request ID before retrying. Browser storage needs its own atomic

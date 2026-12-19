@@ -11,6 +11,51 @@ static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 #[derive(Debug)]
 pub struct SavedFile(PathBuf);
 
+/// A native editor's disk base, read before decoding and opening its session.
+pub struct OpenedFile {
+    file: SavedFile,
+    base: Option<Vec<u8>>,
+}
+
+pub enum SaveError {
+    Changed,
+    Io(io::Error),
+    Uncertain(io::Error),
+}
+
+impl OpenedFile {
+    pub fn open(path: &Path) -> io::Result<Self> {
+        let file = SavedFile::new(path)?;
+        let base = file.read()?;
+        Ok(Self { file, base })
+    }
+
+    pub fn path(&self) -> &Path {
+        self.file.path()
+    }
+
+    pub fn bytes(&self) -> Option<&[u8]> {
+        self.base.as_deref()
+    }
+
+    pub fn save(&mut self, candidate: Vec<u8>) -> Result<(), SaveError> {
+        let lock = self.file.lock().map_err(SaveError::Io)?;
+        if self.file.read().map_err(SaveError::Io)? != self.base {
+            return Err(SaveError::Changed);
+        }
+        if self.bytes() == Some(candidate.as_slice()) {
+            return lock.sync_directory().map_err(SaveError::Uncertain);
+        }
+        let synced = match lock.replace(&candidate) {
+            Ok(()) => Ok(()),
+            Err(ReplaceError::After(e)) => Err(SaveError::Uncertain(e)),
+            Err(ReplaceError::Before(e)) => return Err(SaveError::Io(e)),
+        };
+        self.base = Some(candidate);
+        synced
+    }
+}
+
 impl SavedFile {
     pub fn new(path: &Path) -> io::Result<Self> {
         let target = match path.canonicalize() {
@@ -105,5 +150,32 @@ impl TempFile {
 impl Drop for TempFile {
     fn drop(&mut self) {
         let _ = fs::remove_file(&self.0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn interrupted_before_replacement_keeps_the_old_bytes_and_allows_a_retry() {
+        let dir = std::env::temp_dir().join(format!("ludwig-staged-save-test-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("book.json");
+        fs::write(&path, b"old book").unwrap();
+        let file = SavedFile::new(&path).unwrap();
+
+        let lock = file.lock().unwrap();
+        let abandoned = TempFile::stage(file.path(), b"interrupted candidate").unwrap();
+        drop(lock);
+        assert_eq!(file.read().unwrap().unwrap(), b"old book");
+
+        let lock = file.lock().unwrap();
+        assert!(lock.replace(b"retried book").is_ok());
+        drop(lock);
+        assert_eq!(file.read().unwrap().unwrap(), b"retried book");
+        assert_eq!(fs::read(&abandoned.0).unwrap(), b"interrupted candidate");
+        drop(abandoned);
+        fs::remove_dir_all(dir).unwrap();
     }
 }

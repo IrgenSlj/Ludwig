@@ -2,7 +2,8 @@
 
 [Product map](docs/MASTERPLAN.md) · [Rust boundaries](docs/WORKSPACE.md#migration-boundaries) · [Contracts](docs/ARCHITECTURE.md#project-architecture) · [Requests](docs/BACKLOG.md)
 
-**Status (2026-12-19).** Architecture approved. V51.4 starts with local-disk saves.
+**Status (2026-12-19).** Local saved-book and native model transactions are in place (V51.4).
+Start V51.1 with the semicircle and shifted diameter regression below.
 The approved structure guides incremental changes. Keep both existing file readers and the Pad working.
 Ludwig is one program on one site: the root is Ludwig 2D, and the key at the bottom left
 opens the pad in front while Ludwig sleeps (decision "Ludwig is one program; the pad is its sketch supermode").
@@ -35,16 +36,11 @@ plan's sharpen pass is in `lab/research/plan-review-2026-12-16/sharpen-one-ludwi
 V51 numbers match the engineering review in `lab/research/engineering-review-2026-12-18/`. Read the rows in order.
 Each fix starts with a failing regression in the owning crate. The rows carry the cases for a clean checkout.
 
-**V51.4.** The two-writer MCP test checks the acknowledged line's coordinates on disk, the other
-writer's conflict, and a fresh inspection from an idle client. The shared native file operation lives in
-`crates/preview/src/saved_file.rs`. Next, test the [save protocol](docs/ARCHITECTURE.md#evaluation-recovery-and-growth)
-across interruption and retry. Then route native preview open and save through the same file operation.
-Test competing first saves to a missing path. Split commits at green tests.
-Run `cargo test --locked -p ludwig-cli --test draft_mcp` first. The full gates are in [AGENTS](AGENTS.md#steps-and-gates).
+V51.4 passed the two-writer, interruption and retry checks. The native [save protocol](docs/ARCHITECTURE.md#evaluation-recovery-and-growth)
+is shared by the saved-book CLI and preview. See [PLANE](docs/PLANE.md#reviews) for the receipt.
 
 | Step | Work | Done when |
 |---|---|---|
-| V51.4 | Saved-book transactions (U4) | Two processes propose different lines from one base. The acknowledged line alone survives reopen, the loser sees a conflict, and a fresh inspection sees the winner. Test interruption and retry around replacement. Cover the native model save under the same rules. |
 | V51.1 | Region construction | Close a radius 10 mm semicircle with its diameter shifted along itself by 0.0000008 mm. Both orders and directions give a valid loop or a named refusal through Rust, Wasm and MCP. The session remains usable. |
 | V51.2 | True region boundaries | In a 10 mm square add a 3 mm inward spur and a loose stroke with displacement (2,1) mm. Boundary gives one outline, Area gives 100 mm² and 40 mm, and hatch agrees. Also test a real divider and a bridge to a hole. |
 | V51.3 | Dimension references (U6) | Trim the right edge of a rectangle while keeping four spans. The dimension on the bottom midpoint stays there through undo, redo and reopen. Split or lost targets with no unique successor are visibly unresolved. Cover old books. |

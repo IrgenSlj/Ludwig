@@ -7,7 +7,7 @@ verbatim messages are kept locally in `lab/research/owner-notes/verbatim.md`. An
 How the work runs, the gates and when work stops for the owner: [AGENTS.md](../AGENTS.md). A question for the owner
 gets its line here, in full, when it arises: session notes do not survive a compressed context (T9).
 
-**Now:** [V51.4 saved-book transactions](../PLAN.md#now-and-next). V53 approved 2026-12-19. Q23 answered in V63.
+**Now:** [V51.1 region construction](../PLAN.md#now-and-next). V53 approved 2026-12-19. Q23 answered in V63.
 
 ## Waiting on the owner
 
@@ -464,7 +464,9 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../PLAN.md#now-an
 | V64 | Discuss the everyday workflows and their ranking later | Deferred by owner, 2026-12-19. Keep the current layout pending owner review |
 | V65 | Restructure the whole application as approved, including topology and module boundaries | Architecture and workspace migration plan now, executable moves at their gates |
 | V66 | Give the approved restructuring and next session hand-off a final review | Reviewed 2026-12-19. Verified workspace imports and flat frame values. Start V51.4 in PLAN |
-| V67 | Review the updated direction, develop the implementation with engineering suggestions and raise questions for the owner | In progress with V51.4 |
-| V68 | Support direct project-file saves on local disks first | Approved for V51.4 |
-| V69 | Keep Rust development and CI fast as the application grows | In progress. Measure the current gates and reduce repeated build work |
+| V67 | Review the updated direction, develop the implementation with engineering suggestions and raise questions for the owner | Reviewed and implemented the first step, V51.4. See PLANE "Reviews" |
+| V68 | Support direct project-file saves on local disks first | Done in V51.4 |
+| V69 | Keep Rust development and CI fast as the application grows | WASI runs alongside native CI. The focused drafting CLI tests pass without the comparison backend. See DEVELOPMENT "Build and test" |
+| V70 | Assess the CLI and whether Ludwig needs an SDK | Reviewed. The first native job is the proposed proof for an in-process Rust API |
+| V71 | Wrap up the session and leave the repository up to date | Changes and checks recorded on `main`. Next step in PLAN |
 

@@ -204,6 +204,12 @@ impl Table {
     fn commit(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, CallError> {
         let a = Args::of(args, &["proposal"])?;
         let id = a.text("proposal")?.filter(|id| !id.is_empty()).ok_or_else(|| bad("`proposal`: required"))?;
+        if let Some(revision) = doc.receipt(id)? {
+            if self.proposed.as_ref().is_some_and(|pending| pending.id == id) {
+                self.proposed = None;
+            }
+            return Ok(json!({"proposal": id, "revision": revision}));
+        }
         let pending = self.proposed.as_ref().ok_or_else(|| refuse("nothing_proposed", "nothing proposed to commit"))?;
         if !self.ask {
             return Ok(self.approved(doc, id)?);

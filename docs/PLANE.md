@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** V51.4 saved-book transactions and the 2D review fixes before N11.
+**Now:** V51.1 region construction and the 2D review fixes before N11.
 See [PLAN, Now and next](../PLAN.md#now-and-next). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)). For N11:
 one MCP run in `crates/cli/tests/draft_mcp.rs` (snapped refs, a boundary with a hole, a dimension, commit, reopen,
@@ -605,6 +605,9 @@ M13, plot with M14.
 
 One entry per finished milestone, newest first; the longer entries (sizes, commits, what grew) are in git history.
 
+- **V51.4, saved-book transactions (2026-12-19).** Two MCP clients propose from the same base. The acknowledged
+  line alone survives reopen, and idle inspection sees it. A lost reply can be recovered by proposal ID. A
+  competing first save in the native preview reports a conflict and leaves the other editor's work open.
 - **M12, dimensions (2026-12-16).** One body of six kinds for Ludwig and the pad, each point kept on the curve its
   snap named and followed by the writer in the same undo step; by pick and by call, equal to the bit. 12.4 split
   into the body and the commands. Cut: nothing. Next: M13 planned to the step.

@@ -73,6 +73,11 @@ pub trait Document {
     /// Run `{"id": row, "args": {...}, "checks": [...]}` dry on the inspected scope.
     fn propose(&mut self, scope: &Scope, request: &Value) -> Result<Proposed, Refusal>;
 
+    /// Returns an already-published receipt when the host retains one for this proposal.
+    fn receipt(&mut self, _id: &str) -> Result<Option<u64>, Refusal> {
+        Ok(None)
+    }
+
     /// Commit the proposal approved by the host. A changed scope, supersession, or failed check refuses the edit.
     fn commit(&mut self, scope: &Scope, id: &str) -> Result<u64, Refusal>;
 }

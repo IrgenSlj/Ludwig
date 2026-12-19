@@ -41,7 +41,7 @@ boundary with its first test. The [queue](../PLAN.md#now-and-next) determines wh
 
 | Trigger | Rust ownership and allowed imports | Test that permits the move |
 |---|---|---|
-| Saved documents | Host owns locking and replacement. `engine::persist` and the book codec own validation and bytes. Share the file operation across native callers. | Competing writers, interruption, recovery and reopen for each file family |
+| Saved documents | Native hosts use `preview::saved_file` for local locking and replacement. `engine::persist` and the book codec own validation and bytes. | Competing writers, interruption, recovery and reopen for each file family |
 | Profile handoff | `geometry` gains `math` for profile integrals. At K2 add `plane` for checked loop sets. Keep coordinate conversion at the boundary. | The same holes, orientation, area and source intervals survive drafting and extrusion |
 | K1 → K2 | Add `kernel` at layer 2 on `math`. At K2 import `geometry` and `plane`. Implement the adapter inside `kernel`. A host injects it into `engine`. | Checker rejects damaged bodies. The engine runs the prism fixture without importing an implementation |
 | First linked figure | Extract authored data, durable IDs and migrations into `model` at layer 2 on `math` and `plane`. Leave legacy decoding and conversion to `geometry` types in `engine`. | An old file reopens. Two views share one driving parameter before adding the solid |
