@@ -168,4 +168,4 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../../PLAN.md#now
 | V70 | Assess the CLI and whether Ludwig needs an SDK | Reviewed. The first native job is the proposed proof for an in-process Rust API |
 | V71 | Wrap up the session and leave the repository up to date | Changes and checks recorded on `main`. Next step in PLAN |
 | V72 | Resume the development queue | V51.1 and V51.2 implemented and qualified. See PLANE "Reviews" |
-| V73 | Continue the scheduled work and carry recent performance, engineering, UI and agent improvements through it | In progress. Follow PLAN from V51.3, using the focused gates and the shared drawing command path |
+| V73 | Continue the scheduled work and carry recent performance, engineering, UI and agent improvements through it | V51.3, V51.8, V51.9 and N11 qualified. See PLANE "Reviews". Continue with the V51.10 hover budget |

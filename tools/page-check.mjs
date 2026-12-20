@@ -13,10 +13,10 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { calibration, mmPerPoint } from './pdf-calibration.mjs';
 
 const name = resolve(process.argv[2] ?? 'crates/sketchbook/tests/golden/page-a4');
 const expect = JSON.parse(readFileSync(name + '.json', 'utf8'));
-const mmPerPoint = 25.4 / 72;
 
 const CANDIDATES = [
   process.env.BROWSER,
@@ -142,21 +142,6 @@ const judge = (what, page, slack, unit) => {
     check(s.middles.every(Boolean), `${what}: stroke ${s.i} (${s.tag}) misses the middle of curve ${s.middles.indexOf(false)}`);
   }
   return { page: page.size, line: line.length, strokes: page.strokes.length };
-};
-
-// Read the page dictionary of the issued single-page PDF. The viewport and its number formats are inline.
-const calibration = (source) => {
-  const page = [...source.matchAll(/^\d+ \d+ obj\r?\n([\s\S]*?)^endobj\b/gm)]
-    .map(match => match[1]).find(body => /\/Type\s+\/Page\b/.test(body.split(/\bstream\r?\n/, 1)[0]));
-  const viewport = page?.match(/\/VP\s*\[\s*<<([\s\S]*)>>\s*\]\s*>>\s*$/)?.[1];
-  if (!viewport || !/\/Type\s+\/Viewport\b/.test(viewport)) return null;
-  const bbox = viewport.match(/\/BBox\s*\[([^\]]+)\]/)?.[1].trim().split(/\s+/).map(Number);
-  const measure = viewport.match(/\/Measure\s*<<([\s\S]*)>>\s*$/)?.[1];
-  if (bbox?.length !== 4 || !bbox.every(Number.isFinite) || !/\/Subtype\s+\/RL\b/.test(measure ?? '')) return null;
-  const format = key => measure.match(new RegExp(String.raw`/${key}\s*\[\s*<<\s*/Type\s+/NumberFormat\s+/U\s*\(mm\)\s+/C\s+([\d.]+)\s*>>\s*\]`));
-  const x = format('X'), d = format('D');
-  if (!x || !d || !(Number(x[1]) > 0) || !(Number(d[1]) > 0)) return null;
-  return { bbox, modelMmPerPaperMm: Number(x[1]) * Number(d[1]) / mmPerPoint, x };
 };
 
 const scaleMatches = reading => Math.abs(20 * reading?.modelMmPerPaperMm - 1000) < 1e-9;

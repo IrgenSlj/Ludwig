@@ -3,8 +3,8 @@
 [Product map](docs/MASTERPLAN.md) · [Rust boundaries](docs/WORKSPACE.md#migration-boundaries) · [Contracts](docs/ARCHITECTURE.md#project-architecture) · [Requests](docs/BACKLOG.md)
 
 **Status (2026-12-20).** Local saves, checked region boundaries, dimension references and issue checks
-are in place (V51.4, V51.1–V51.3, V51.8–V51.9). N11 has typed paper setup. Next replay the drawing and issue
-workflow through the browser and MCP.
+are in place (V51.4, V51.1–V51.3, V51.8–V51.9). N11 passed through the browser and MCP.
+Start V51.10 with the cold and repeated region-pick timings below.
 The approved structure guides incremental changes. Keep both existing file readers and the Pad working.
 Ludwig is one program on one site: the root is Ludwig 2D, and the key at the bottom left
 opens the pad in front while Ludwig sleeps (decision "Ludwig is one program; the pad is its sketch supermode").
@@ -14,7 +14,7 @@ Ludwig shows and keeps a stopped share's last frame; a saved file carries its pi
 measured, drawn and placed by pick and by call, and qualified far out and in the page (N7); its number is drawn in
 our own lettering (N8). A paper sheet saves as SVG and PDF at true size, from the file panel and `ludwig draft
 svg|pdf`; the browser reads the SVG back in CI, and a PDF reader the PDF on this machine (N9, N10).
-N11 is the next product acceptance. The agent build waits until after N11. Preview 0 runs the 3D comparison host.
+N11 qualifies the first 2D workflow. The agent's direct loop follows V51.10. Preview 0 runs the 3D comparison host.
 
 ## Now and next
 
@@ -42,7 +42,6 @@ is shared by the saved-book CLI and preview. See [PLANE](docs/PLANE.md#reviews) 
 
 | Step | Work | Done when |
 |---|---|---|
-| N11 | 2D acceptance | From a fresh sheet, set A4 and 1:50 by hand and through MCP. Snap and dimension a closed line-and-arc profile with a hole, edit a different edge, save, reopen and issue. Check references, lengths, holes and actual PDF calibration in both runs. |
 | V51.10 | Interactive regions | Benchmark 64, 256 and 1,024 separate circles in the optimized analysis module. Repeated picks reuse unchanged geometry, agree with a clean build after edits and undo, and meet the existing hover gate. Record cold and warm work and peak memory separately. |
 
 Continue in order. The screen review waits for the owner's workflow discussion (V64). Leave the layout

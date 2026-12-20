@@ -499,6 +499,68 @@ fn mcp_sets_a4_and_the_drawing_scale_in_one_reviewed_edit() {
 }
 
 #[test]
+fn an_a4_arch_is_drawn_trimmed_reopened_and_issued_over_the_cli() {
+    let path = book("a4-acceptance", EMPTY);
+    let mut client = Client::start(&path, &[]);
+    let mut draw = |row, args| client.draw(row, args)["made"][0]["id"].clone();
+    draw("edit_paper", json!({"format":"A4","scale":50}));
+    let base = draw("polyline", json!({"refs":[[-10,10],[-10,-10],[10,-10]]}));
+    let right = draw("line", json!({"refs":[[10,10],[10,-16]]}));
+    let base_edge = json!({"item":base,"span":1});
+    let end = |curve: Value, t| json!({"on":"end","curve":curve,"t":t});
+    draw("arc", json!({"through":[end(json!({"item":right}),0),[0,20],end(json!({"item":base}),0)]}));
+    draw("circle", json!({"center":[0,0],"radius":4}));
+    let dim = draw(
+        "dimension",
+        json!({
+            "a":{"on":"middle","curve":base_edge},"b":end(json!({"item":base}),1),"along":0,"line":[0,-20]
+        }),
+    );
+    client.draw("trim", json!({"pick":{"curve":{"item":right},"near":[10,-14]},"boundaries":[base_edge]}));
+    client.close();
+
+    let mut reopened = Client::start(&path, &[]);
+    let current = reopened.call("inspect", json!({"what":"item","id":right})).unwrap();
+    assert_eq!(current["record"]["geometry"]["length"], 20.0);
+    let detail = Command::new(env!("CARGO_BIN_EXE_ludwig"))
+        .args(["draft", "item"])
+        .arg(&path)
+        .args(["sheet-1", dim.as_str().unwrap()])
+        .output()
+        .unwrap();
+    assert!(detail.status.success(), "{}", String::from_utf8_lossy(&detail.stderr));
+    let detail: Value = serde_json::from_slice(&detail.stdout).unwrap();
+    let dimension = &detail["item"]["body"];
+    assert_eq!(dimension["a"], json!([0.0, -10.0]));
+    assert_eq!(dimension["a_on"]["curve"], base_edge);
+    assert_eq!(dimension["text"], "500");
+    let region = reopened
+        .call(
+            "measure",
+            json!({
+                "revision":current["revision"],"sheet":"sheet-1","row":"area","args":{"at":[7,0]}
+            }),
+        )
+        .unwrap();
+    let values = region["values"].as_array().unwrap();
+    let measure = |name| values.iter().find(|row| row["name"] == name).unwrap()["value"].as_f64().unwrap();
+    assert!((measure("area") - (400.0 + 34.0 * std::f64::consts::PI)).abs() < 1e-8);
+    assert!((measure("perimeter") - (60.0 + 18.0 * std::f64::consts::PI)).abs() < 1e-8);
+    reopened.close();
+
+    for kind in ["svg", "pdf"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_ludwig"))
+            .args(["draft", kind])
+            .arg(&path)
+            .arg("sheet-1")
+            .output()
+            .unwrap();
+        assert!(output.status.success() && output.stderr.is_empty(), "{}", String::from_utf8_lossy(&output.stderr));
+        std::fs::write(path.with_extension(kind), output.stdout).unwrap();
+    }
+}
+
+#[test]
 fn an_unwritable_region_reports_its_arc_error_and_leaves_the_session_usable() {
     for order in 0..8 {
         let path = book(&format!("shifted-diameter-{order}"), EMPTY);

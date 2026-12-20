@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { instantiate, Analysis, Pad, FX } from '../../apps/pad/wasm.js';
 import { decode, KIND } from '../../apps/pad/scene.js';
+import { calibration, mmPerPoint } from '../pdf-calibration.mjs';
 import { BUDGET, check } from './common.mjs';
 import { pad, bytes, book as strokes, pageCheck } from './pad.mjs';
 
@@ -540,5 +541,49 @@ ludwig.command({ do: 'program', program: 'ludwig' });
 check(keys(ludwig) === '' && ludwig.chrome().launch?.id === 'pad',
   `Ludwig 2D: no switch while 3D sleeps, the launch key opens the pad: ${keys(ludwig)}`);
 pageCheck(await drafting(4, analysis));
+
+// N11. Use the sheet controls and pointer for the arched A4, then reopen its saved book before issue.
+const acceptance = await drafting(59, analysis);
+acceptance.command({ do: 'program', program: 'ludwig' });
+acceptance.command({ do: 'resize', width: 900, height: 700 });
+acceptance.command({ do: 'calibrate', px_per_mm: 4 });
+acceptance.command({ do: 'home' });
+acceptance.command({ do: 'look', sheet: 'sheet-1', format: 'A4' });
+acceptance.command({ do: 'scale', sheet: 'sheet-1', n: 50 });
+let acceptanceTime = 0;
+const gesture = (tool, points) => {
+  acceptance.command({ do: 'pick', tool });
+  for (const [x, y] of points) {
+    const [a, b, c, d, e, f] = acceptance.view();
+    for (const phase of [1, 0, 2]) {
+      acceptance.input(phase, 0, 1, 0, a*x + c*y + e, b*x + d*y + f, 0.5, 0, acceptanceTime += 8, 0);
+    }
+    acceptance.tick(acceptanceTime += 700);
+  }
+};
+gesture('polyline', [[-10, 10], [-10, -10], [10, -10]]);
+gesture('line', [[10, 10], [10, -16]]);
+acceptance.command({ do: 'cancel' });
+gesture('arc', [[10, 10], [0, 20], [-10, 10]]);
+gesture('circle', [[0, 0], [4, 0]]);
+gesture('dimension', [[0, -10], [-10, -10], [0, -20]]);
+gesture('trim', [[10, -14]]);
+
+const reopenedArch = await drafting(60, analysis);
+reopenedArch.command({ do: 'load', book: acceptance.book() });
+const archItems = JSON.parse(reopenedArch.book()).sheets[0].items.filter(i => !i.meta.deleted);
+const archDimension = archItems.find(i => i.body.kind === 'dimension')?.body;
+check(archItems.length === 5 && bits(archItems[1].body.spans[0].to) === bits([10, -10]),
+  'N11: one trim closes the right edge');
+check(bits(archDimension?.a) === bits([0, -10]) && archDimension?.a_on?.curve.item === archItems[0].meta.id
+  && archDimension?.a_on?.curve.span === 1 && archDimension.text === '500', 'N11: the saved bottom midpoint still measures 500 mm');
+const rims = reopenedArch.call({ id: 'boundary', args: { at: [7, 0] } }).made;
+check(rims.length === 2 && Math.abs(rims[0].length - (60 + 10 * Math.PI)) < 1e-8
+  && Math.abs(rims[1].length - 8 * Math.PI) < 1e-8, 'N11: the reopened arch and hole have exact perimeters');
+const issue = new TextDecoder().decode(reopenedArch.page('pdf'));
+const viewport = calibration(issue);
+check(viewport && Math.abs(20 * viewport.modelMmPerPaperMm - 1000) < 1e-9
+  && Math.abs(viewport.bbox[2] * mmPerPoint - 210) < 1e-9
+  && Math.abs(viewport.bbox[3] * mmPerPoint - 297) < 1e-9, 'N11: the issued A4 PDF measures 20 paper mm as 1,000 model mm');
 
 export { dBytes, aBytes, dP99, dimP99, denseP95, fP99, hP99 };
