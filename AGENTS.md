@@ -28,6 +28,9 @@ leads; their word beats these rules and any tool default.
 - **Tests.** Tests are the contract. A new test fails before its fix. A test you did not write
   changes only when the task says so, and the report names it. A golden-file update shows its
   diff.
+- **CI.** Until a product ships, a red run means broken: format, build or tests failed. Lints,
+  supply-chain checks and slow suites (mutation, model checking, browsers, phones, release builds)
+  run as advice or nightly; fix what they find when you next touch that code.
 - **Speed.** Measure before you tune; the numbers before and after go in the commit. Edit and
   test one crate; the full check runs once per step.
 - **Effort.** High. One level up only to retry a verified failure, best after a compaction or
@@ -50,9 +53,10 @@ leads; their word beats these rules and any tool default.
 - Code, specs and tracked docs name no external product or upstream source; write original code against the
   described engineering. Vendor comparisons, timings and drafts go in the ignored `lab/research/` (index
   `lab/research/INDEX.md`).
-- `lab/sources/` is reference code: read only, never built, run or imported. The provenance rule in
-  `lab/README.md` binds: read, write a note in our own words in `lab/kernel/`, implement from the note and the
-  paper, never translate. OCCT serves only as a black-box oracle in tests.
+- `lab/sources/README.md` lists reference code by address: fetch one when needed, delete it after the note.
+  Read only, never built, run or imported. The provenance rule in `lab/README.md` binds: read, write a note
+  in our own words in `lab/kernel/`, implement from the note and the paper, never translate. OCCT serves only
+  as a black-box oracle in tests.
 - Decisions go in `docs/decisions/<area>.md` (kernel, application, sketchbook, pad), each with its line in the
   `docs/DECISIONS.md` index; DECISIONS "Title" names an entry there.
 - Record each owner message before working on it: verbatim in `lab/research/owner-notes/verbatim.md`, and each
