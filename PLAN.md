@@ -2,8 +2,8 @@
 
 [Product map](docs/MASTERPLAN.md) · [Rust boundaries](docs/WORKSPACE.md#migration-boundaries) · [Contracts](docs/ARCHITECTURE.md#project-architecture) · [Requests](docs/BACKLOG.md)
 
-**Status (2026-12-20).** Local saves, checked region boundaries, dimension references and placed-vector refusals
-are in place (V51.4, V51.1–V51.3, V51.9). Start V51.8 with the PDF viewport check below.
+**Status (2026-12-20).** Local saves, checked region boundaries, dimension references and issue checks
+are in place (V51.4, V51.1–V51.3, V51.8–V51.9). Start N11 with paper and scale through the typed command path.
 The approved structure guides incremental changes. Keep both existing file readers and the Pad working.
 Ludwig is one program on one site: the root is Ludwig 2D, and the key at the bottom left
 opens the pad in front while Ludwig sleeps (decision "Ludwig is one program; the pad is its sketch supermode").
@@ -41,7 +41,6 @@ is shared by the saved-book CLI and preview. See [PLANE](docs/PLANE.md#reviews) 
 
 | Step | Work | Done when |
 |---|---|---|
-| V51.8 | Issue calibration | An independent check reads the PDF viewport and converts 20 paper mm to 1,000 model mm. Changing only the conversion factor tenfold fails it. Retain the rendered page checks and track reader availability under Q22. |
 | N11 | 2D acceptance | From a fresh sheet, set A4 and 1:50 by hand and through MCP. Snap and dimension a closed line-and-arc profile with a hole, edit a different edge, save, reopen and issue. Check references, lengths, holes and actual PDF calibration in both runs. |
 | V51.10 | Interactive regions | Benchmark 64, 256 and 1,024 separate circles in the optimized analysis module. Repeated picks reuse unchanged geometry, agree with a clean build after edits and undo, and meet the existing hover gate. Record cold and warm work and peak memory separately. |
 

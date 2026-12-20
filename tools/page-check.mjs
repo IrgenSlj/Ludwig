@@ -5,6 +5,7 @@
 // and every stroke runs through the middle of each of its own curves and nowhere off them: a flipped arc or a wrong
 // number moves a stroke off its curve. The browser draws in single precision and an arc as cubics; the PDF reader
 // keeps its points on a grid of 1/256 pt (1.4 um), hence the slack.
+// The PDF viewport is also checked directly, since vector readback does not use the measurement scale.
 //
 //   node tools/page-check.mjs [PAGE]   reads PAGE.svg, PAGE.pdf and PAGE.json; BROWSER=path and PDF_READER=path
 //                                      override where each is looked for.
@@ -15,6 +16,7 @@ import { join, resolve } from 'node:path';
 
 const name = resolve(process.argv[2] ?? 'crates/sketchbook/tests/golden/page-a4');
 const expect = JSON.parse(readFileSync(name + '.json', 'utf8'));
+const mmPerPoint = 25.4 / 72;
 
 const CANDIDATES = [
   process.env.BROWSER,
@@ -132,8 +134,7 @@ const judge = (what, page, slack, unit) => {
   check(page.size.every((s, k) => Math.abs(s - expect.size[k]) < slack), `${what}: page ${page.size} mm`);
   check(Math.abs(page.unit - unit) <= 1e-6 * unit, `${what}: ${page.unit} mm a unit, not ${unit}`);
   const line = page.strokes.find((s) => s.i === expect.line);
-  const ok = Math.abs(line.length - 20) < slack && Math.abs(line.length * expect.scale - 1000) < slack * expect.scale;
-  check(ok, `${what}: the 1,000 mm line reads ${line.length} mm at 1:${expect.scale}`);
+  check(Math.abs(line.length - 20) < slack, `${what}: the line reads ${line.length} paper mm`);
   for (const [s, [, curves]] of page.strokes.map((s, k) => [s, expect.strokes[k]])) {
     const worst = Math.max(...s.samples.map((p) => Math.min(...curves.map((c) => off(c, p)))));
     check(s.uniform, `${what}: stroke ${s.i} (${s.tag}) is stretched`);
@@ -143,18 +144,57 @@ const judge = (what, page, slack, unit) => {
   return { page: page.size, line: line.length, strokes: page.strokes.length };
 };
 
+// Read the page dictionary of the issued single-page PDF. The viewport and its number formats are inline.
+const calibration = (source) => {
+  const page = [...source.matchAll(/^\d+ \d+ obj\r?\n([\s\S]*?)^endobj\b/gm)]
+    .map(match => match[1]).find(body => /\/Type\s+\/Page\b/.test(body.split(/\bstream\r?\n/, 1)[0]));
+  const viewport = page?.match(/\/VP\s*\[\s*<<([\s\S]*)>>\s*\]\s*>>\s*$/)?.[1];
+  if (!viewport || !/\/Type\s+\/Viewport\b/.test(viewport)) return null;
+  const bbox = viewport.match(/\/BBox\s*\[([^\]]+)\]/)?.[1].trim().split(/\s+/).map(Number);
+  const measure = viewport.match(/\/Measure\s*<<([\s\S]*)>>\s*$/)?.[1];
+  if (bbox?.length !== 4 || !bbox.every(Number.isFinite) || !/\/Subtype\s+\/RL\b/.test(measure ?? '')) return null;
+  const format = key => measure.match(new RegExp(String.raw`/${key}\s*\[\s*<<\s*/Type\s+/NumberFormat\s+/U\s*\(mm\)\s+/C\s+([\d.]+)\s*>>\s*\]`));
+  const x = format('X'), d = format('D');
+  if (!x || !d || !(Number(x[1]) > 0) || !(Number(d[1]) > 0)) return null;
+  return { bbox, modelMmPerPaperMm: Number(x[1]) * Number(d[1]) / mmPerPoint, x };
+};
+
+const scaleMatches = reading => Math.abs(20 * reading?.modelMmPerPaperMm - 1000) < 1e-9;
+
+const checkCalibration = (source) => {
+  const reading = calibration(source);
+  if (!reading) {
+    check(false, 'pdf viewport: no readable distance calibration');
+    return null;
+  }
+  const modelMm = 20 * reading.modelMmPerPaperMm;
+  check(scaleMatches(reading), `pdf viewport: 20 paper mm read ${modelMm} model mm`);
+  const [x0, y0, x1, y1] = reading.bbox.map(p => p * mmPerPoint);
+  check(Math.abs(x0) < 1e-9 && Math.abs(y0) < 1e-9 && [x1, y1].every((n, k) => Math.abs(n - expect.size[k]) < 1e-9),
+    `pdf viewport: paper bounds ${[x0, y0, x1, y1]}`);
+  const [format, factor] = reading.x;
+  const altered = source.replace(format, format.replace(factor, String(Number(factor) * 10)));
+  const wrong = calibration(altered);
+  check(wrong && Math.abs(wrong.modelMmPerPaperMm / reading.modelMmPerPaperMm - 10) < 1e-9 && !scaleMatches(wrong),
+    'pdf viewport: tenfold conversion change must fail the calibration check');
+  return { paperMm: 20, modelMm };
+};
+
 const work = mkdtempSync(join(tmpdir(), 'page-check-pdf-'));
 try {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   ({ sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }));
   const report = { browser: browserPath, svg: judge('svg', await open(name + '.svg'), 1e-4, 1) };
-  if (!readerPath) report.pdf = 'skipped: no PDF reader found (BACKLOG Q22)';
-  else if (!existsSync(name + '.pdf')) check(false, `pdf: no ${name}.pdf`);
+  if (!existsSync(name + '.pdf')) check(false, `pdf: no ${name}.pdf`);
   else {
-    const out = join(work, 'page.svg');
-    const made = spawnSync(readerPath, [...READER_FLAGS, name + '.pdf', out]);
-    if (made.status !== 0) check(false, `pdf: the reader failed: ${made.stderr}`);
-    else report.pdf = { reader: readerPath, ...judge('pdf', await open(out), 2e-3, 25.4 / 72) };
+    report.calibration = checkCalibration(readFileSync(name + '.pdf', 'latin1'));
+    if (!readerPath) report.pdf = 'skipped: no PDF reader found (BACKLOG Q22)';
+    else {
+      const out = join(work, 'page.svg');
+      const made = spawnSync(readerPath, [...READER_FLAGS, name + '.pdf', out]);
+      if (made.status !== 0) check(false, `pdf: the reader failed: ${made.stderr}`);
+      else report.pdf = { reader: readerPath, ...judge('pdf', await open(out), 2e-3, mmPerPoint) };
+    }
   }
   console.log(JSON.stringify({ ...report, fails }, null, 2));
 } finally {

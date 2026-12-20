@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** V51.8 PDF issue calibration, then N11 acceptance.
+**Now:** N11 acceptance, starting with paper and scale through the typed command path.
 See [PLAN, Now and next](../PLAN.md#now-and-next). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)). For N11:
 one MCP run in `crates/cli/tests/draft_mcp.rs` (snapped refs, a boundary with a hole, a dimension, commit, reopen,
@@ -605,9 +605,14 @@ M13, plot with M14.
 
 One entry per finished milestone, newest first; the longer entries (sizes, commits, what grew) are in git history.
 
+- **V51.8, PDF issue calibration (2026-12-20).** The page check reads the PDF viewport's bounds and conversion
+  factors. On the A4, 20 paper mm measure 1,000 model mm. Changing the conversion factor tenfold leaves the shape
+  and rendered page size intact and fails calibration at 10,000 mm. The viewport check runs in CI with the
+  existing browser check. External PDF rendering still depends on the reader in BACKLOG Q22.
 - **V51.9, placed vectors on paper (2026-12-20).** A 1 mm path at an A4 edge issues at placement scale
   0.000002. At 0.0000005, both SVG and PDF name the path and its span and refuse before writing any file.
-  The File panel shows the same paper-resolution message as the CLI. The A4 SVG and PDF goldens remain exact.
+  Published build `d95af90` returns the same paper-resolution message to the File panel as the CLI.
+  The A4 SVG and PDF goldens remain exact.
 - **V51.3, dimension references (2026-12-20).** Trim the right edge of a rectangle from (20, 20) to (40, 40).
   The bottom midpoint stays at (30, 20) through undo, redo and reopen, though its span moves from 0 to 3. Trim the
   middle out of an open path to see the old midpoint marked UNRESOLVED. Its untouched spans keep their dimensions
