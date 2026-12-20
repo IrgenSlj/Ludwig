@@ -161,7 +161,7 @@ leave that copy alone. An unreadable copy remains downloadable in the File menu 
 Save file keeps the current book. A storage error is shown in the File menu and the pending write can retry. The
 browser compares the stored copy with the one it last read or wrote before saving. A detected change pauses the
 stale tab. Simultaneous writers require an atomic storage transaction. See
-[U2](BACKLOG.md#u-model-drawing-and-agent).
+[U2](backlog/engineering.md#u-model-drawing-and-agent).
 
 When a drawing workflow needs callouts, start with one leader anchored to a persistent item or view reference. Test
 the anchor after move, delete, undo and reopen before adding elbow routing. Keep symbols and templates as

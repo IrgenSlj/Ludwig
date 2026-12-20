@@ -20,7 +20,16 @@ leads; their word beats these rules and any tool default.
   never wait on it. No versions, tags or releases unless the owner asks. Work on through the plan
   alone; stop when a talk with the owner would serve better than a guess.
 - **Context.** Compact or clear between steps, with the next step as the hand-off; split a step
-  that outgrows that. Read by address (search, then the range); keep reads and output small.
+  that outgrows that. Read by address (search, then the range). Keep output small: quiet checks
+  (`-q`), counts before lists, several reads in one command.
+- **Files.** A hand-written file stays under 1,000 lines and 40 KB (about 10k tokens), so an agent
+  reads it whole in one go. Split one that has grown past that, by responsibility, when you next
+  change it; data and generated files are exempt.
+- **Tests.** Tests are the contract. A new test fails before its fix. A test you did not write
+  changes only when the task says so, and the report names it. A golden-file update shows its
+  diff.
+- **Speed.** Measure before you tune; the numbers before and after go in the commit. Edit and
+  test one crate; the full check runs once per step.
 - **Effort.** High. One level up only to retry a verified failure, best after a compaction or
   clear: a change mid-session voids the prompt cache.
 - **Thinking.** Research before a choice that is costly to reverse, reusing local notes first. A
@@ -47,7 +56,7 @@ leads; their word beats these rules and any tool default.
 - Decisions go in `docs/decisions/<area>.md` (kernel, application, sketchbook, pad), each with its line in the
   `docs/DECISIONS.md` index; DECISIONS "Title" names an entry there.
 - Record each owner message before working on it: verbatim in `lab/research/owner-notes/verbatim.md`, and each
-  request in it as a `docs/BACKLOG.md` row with a review stage.
+  request in it as a row with a review stage in the ledger `docs/BACKLOG.md` lists.
 - When a talk with the owner would serve better than a guess, for example a look or brand choice with no clear
   winner, a ground-rule change, or a gate that can't be made green, stop. Write any other question in full
   under BACKLOG "Waiting on the owner", then go on.
@@ -62,7 +71,7 @@ leads; their word beats these rules and any tool default.
 ```bash
 cargo fmt --all --check                                  # CI: Linux, default features (no OCCT)
 cargo clippy --workspace --all-targets --locked -- -D warnings
-RUSTFLAGS="-D warnings" cargo test --workspace --locked
+RUSTFLAGS="-D warnings" cargo test --workspace --locked -q
 cargo deny check                                         # current comparison graph: OCCT, no Truck, no preview-web
 cargo test --target wasm32-wasip1 -p ludwig-math -p ludwig-plane -p ludwig-sketchbook -p ludwig-drafting -p ludwig-material
 tools/pad.sh && node tools/pad-check.mjs                 # builds the pad's three modules, drives them
