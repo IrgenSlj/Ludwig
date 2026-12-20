@@ -13,8 +13,8 @@ use crate::model::{ItemId, Place, Rect, Sheet};
 use crate::paint::{Geom, Rgba};
 use crate::{Point2, Vec2};
 use ludwig_math::tol::Tol;
-use ludwig_plane::curve::Circle;
-use ludwig_plane::path::{Path, Span};
+use ludwig_plane::curve::{Circle, Refusal};
+use ludwig_plane::path::{Path, Refused, Span};
 
 pub mod pdf;
 pub mod svg;
@@ -54,20 +54,30 @@ pub enum Ink {
 }
 
 /// Why a sheet has no page.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unpaged {
     /// Its units are not paper mm: a view plane or a table.
     NotPaper,
     /// It covers the whole view, so it has no size.
     NoSize,
+    /// An exact stroke cannot be represented after placement on the paper.
+    Path { item: ItemId, fault: Refused },
 }
 
 impl std::fmt::Display for Unpaged {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Unpaged::NotPaper => "this sheet is not paper: its units are not mm",
-            Unpaged::NoSize => "this sheet has no paper size",
-        })
+        match self {
+            Unpaged::NotPaper => f.write_str("this sheet is not paper: its units are not mm"),
+            Unpaged::NoSize => f.write_str("this sheet has no paper size"),
+            Unpaged::Path { item, fault } => {
+                let why = match fault.why {
+                    Refusal::Degenerate => "at or below paper resolution",
+                    Refusal::OutOfSpace => "outside the supported paper coordinates",
+                    Refusal::OffCircle => "off its circle after placement",
+                };
+                write!(f, "cannot print item {}: span {} is {why}", item.0, fault.span + 1)
+            }
+        }
     }
 }
 
@@ -83,7 +93,9 @@ impl Page {
         for item in sheet.live() {
             let mut whole = true;
             for part in Derived::of(item).parts {
-                match ink(&part.geom, &rect) {
+                match ink(&part.geom, &rect)
+                    .map_err(|fault| Unpaged::Path { item: ItemId(item.meta.id.clone()), fault })?
+                {
                     Some(ink) => page.marks.push(Mark { ink, colour: part.colour }),
                     None => whole = false,
                 }
@@ -101,10 +113,10 @@ fn flip(rect: &Rect) -> impl Fn(Point2) -> Point2 + '_ {
     |p| Point2::new(p.x - rect.min.x, rect.max.y - p.y)
 }
 
-fn ink(geom: &Geom, rect: &Rect) -> Option<Ink> {
+fn ink(geom: &Geom, rect: &Rect) -> Result<Option<Ink>, Refused> {
     let f = flip(rect);
     let all = |ps: &[Point2]| ps.iter().map(|&p| f(p)).collect::<Vec<_>>();
-    Some(match geom {
+    Ok(Some(match geom {
         Geom::Path { path, place, width, dash } => {
             let length = path.curves().iter().map(|c| c.length()).sum::<f64>() * place.scale();
             let dash = dash::stroked(*dash, *width, length).into_iter().map(|l| l * width).collect();
@@ -114,17 +126,18 @@ fn ink(geom: &Geom, rect: &Rect) -> Option<Ink> {
         Geom::Ink(ring) => Ink::Fill { rings: vec![all(ring)], even_odd: false },
         Geom::Rings(rings) => Ink::Fill { rings: rings.iter().map(|r| all(r)).collect(), even_odd: true },
         Geom::Dots { at, r } => Ink::Dots { at: all(at), r: *r },
-        Geom::Text { .. } | Geom::Image { .. } | Geom::Frame(_) | Geom::Lens { .. } => return None,
-    })
+        Geom::Text { .. } | Geom::Image { .. } | Geom::Frame(_) | Geom::Lens { .. } => return Ok(None),
+    }))
 }
 
 /// A path placed and flipped: each arc keeps its centre and radius and turns the other way.
-fn paged(path: &Path, place: &Place, flip: &impl Fn(Point2) -> Point2) -> Option<Path> {
+fn paged(path: &Path, place: &Place, flip: &impl Fn(Point2) -> Point2) -> Result<Path, Refused> {
     let f = |p| flip(place.apply(p));
     let tol = Tol::RESOLUTION;
     if let Some(c) = path.circle() {
-        let circle = Circle::new(f(c.center()), c.radius() * place.scale(), tol).ok()?;
-        return Path::from_circle(circle, tol).ok();
+        let circle =
+            Circle::new(f(c.center()), c.radius() * place.scale(), tol).map_err(|why| Refused { span: 0, why })?;
+        return Path::from_circle(circle, tol);
     }
     let spans: Vec<Span> = path
         .spans()
@@ -133,5 +146,5 @@ fn paged(path: &Path, place: &Place, flip: &impl Fn(Point2) -> Point2) -> Option
             Span::Arc { center, to, ccw } => Span::Arc { center: f(center), to: f(to), ccw: !ccw },
         })
         .collect();
-    Path::new(f(path.start()), &spans, tol).ok()
+    Path::new(f(path.start()), &spans, tol)
 }

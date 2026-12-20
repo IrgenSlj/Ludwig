@@ -48,6 +48,25 @@ fn the_cli_reads_native_books_and_reports_the_source_frame() {
 }
 
 #[test]
+fn issued_files_refuse_a_placed_vector_that_would_disappear() {
+    let mut book: Value =
+        serde_json::from_str(include_str!("../../sketchbook/tests/golden/page-a4-book.json")).unwrap();
+    let sheet = &mut book["sheets"][0];
+    let id = sheet["head"]["meta"]["id"].as_str().unwrap().to_owned();
+    let line = &mut sheet["items"][0];
+    line["body"]["start"] = serde_json::json!([0, 0]);
+    line["body"]["spans"][0]["to"] = serde_json::json!([1, 0]);
+    line["place"] = serde_json::json!([0.0000005, 0.0, 209.999998, 297.0]);
+    for kind in ["svg", "pdf"] {
+        let issued = run(&[kind, "-", &id], &book.to_string());
+        assert_eq!(issued.status.code(), Some(2));
+        assert!(issued.stdout.is_empty());
+        let why = String::from_utf8_lossy(&issued.stderr);
+        assert!(why.contains("line") && why.contains("paper resolution"), "{why}");
+    }
+}
+
+#[test]
 fn inspection_pages_live_items_and_discovery_lists_only_callable_rows() {
     let mut book = Book::from_json(BOOK).unwrap();
     let sheet = book.sheets.iter_mut().find(|s| !s.head.meta.deleted && s.live().next().is_some()).unwrap();

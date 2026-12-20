@@ -436,7 +436,7 @@ impl Bridge {
     }
 
     /// Writes the active sheet's issued page as SVG (`page::svg`), or as PDF (`page::pdf`) when `pdf`, and returns
-    /// its length, or [`REFUSED`] plus the length of the reason it has none: a view, or a sheet with no paper size.
+    /// its length, or [`REFUSED`] plus the length of the page refusal.
     pub fn page(&mut self, pdf: bool) -> u32 {
         let pad = &self.pad;
         let sheet = pad.book().sheet(pad.active_sheet()).filter(|s| !s.head.meta.deleted);

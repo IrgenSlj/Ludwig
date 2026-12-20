@@ -260,6 +260,21 @@ export const pageCheck = (made) => {
   for (const kind of ['svg', 'pdf']) {
     check(new TextDecoder().decode(made.page(kind)) === golden(`page-a4.${kind}`), `the module writes the A4's ${kind} as the CLI does`);
   }
+  const scaled = JSON.parse(made.book());
+  const line = scaled.sheets[0].items.find(i => i.meta.id === 'line');
+  line.body.start = [0, 0];
+  line.body.spans[0].to = [1, 0];
+  line.place = [0.0000005, 0, 209.999998, 297];
+  made.command({ do: 'load', book: JSON.stringify(scaled) });
+  for (const kind of ['svg', 'pdf']) {
+    let why = '';
+    try {
+      made.page(kind);
+    } catch (e) {
+      why = e.message;
+    }
+    check(/line.*paper resolution/.test(why), `the module refuses the tiny placed line in ${kind}: ${why}`);
+  }
   made.command({ do: 'new_sheet', kind: 'trace', name: 'No page' });
   let why = '';
   try {

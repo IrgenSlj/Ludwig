@@ -184,6 +184,23 @@ fn only_paper_with_a_size_is_paged() {
     assert_eq!(page(&book(Anchor::PAGE, None, vec![])), Err(Unpaged::NoSize));
 }
 
+#[test]
+fn issuing_refuses_a_placed_path_below_paper_resolution() {
+    let line = path(p(0.0, 0.0), &[Span::Line { to: p(1.0, 0.0) }]);
+    let paper = rect(p(0.0, 0.0), A4);
+    for (scale, issue) in [(0.000002, true), (0.0000005, false)] {
+        let placed = Place::from([scale, 0.0, 209.999_998, 297.0]);
+        let source = book(Anchor::PAGE, paper, vec![("edge", Pen::default(), line.clone(), placed)]);
+        let result = page(&source);
+        if issue {
+            assert_eq!(strokes(&result.unwrap()).len(), 1);
+        } else {
+            let why = result.unwrap_err().to_string();
+            assert!(why.contains("edge") && why.contains("paper resolution"), "{why}");
+        }
+    }
+}
+
 /// The A4 at 1:50 the SVG golden is written from: the 1,000 mm line, a quarter turned counter-clockwise, three
 /// quarters turned clockwise, a circle, a dashed line, a closed box, a line by hand and a dimension.
 fn a4_book() -> Book {
