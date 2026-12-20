@@ -171,7 +171,11 @@ impl Pad {
         let id = format!("{:x}-{:x}-{}", self.session_seed, self.epoch_ms.to_bits(), self.proposal_sequence);
         let mut changed = Vec::new();
         for edit in &edits {
-            let (Edit::Reshape { sheet, id, .. } | Edit::Place { sheet, id, .. }) = edit else { continue };
+            let (Edit::Reshape { sheet, id, .. } | Edit::RebuildPath { sheet, id, .. } | Edit::Place { sheet, id, .. }) =
+                edit
+            else {
+                continue;
+            };
             if let Some(item) = copy.sheet(sheet).and_then(|s| s.item(id)) {
                 changed.push(ProposedChange { id: id.clone(), body: item.body.clone(), place: item.place });
             }

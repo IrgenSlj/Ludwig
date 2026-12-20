@@ -253,7 +253,7 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
             let item = live_item(book, &sheet, &id)?;
             item_change(sheet, item, &|i| i.place = place)
         }
-        Edit::Reshape { sheet, id, path } => {
+        Edit::Reshape { sheet, id, path } | Edit::RebuildPath { sheet, id, path, .. } => {
             let item = live_item(book, &sheet, &id)?;
             let Body::Path(p) = &item.body else { return Err(EditError::Invalid("only a drafted path is reshaped")) };
             let body = Body::Path(Path { path, ..p.clone() });

@@ -288,6 +288,8 @@ pub struct Dimension {
     /// when those curves change, or lets it go. The point is what a reader reads; this only keeps it on its curve.
     /// Boxed, so that a dimension is no larger than the other bodies.
     pub on: Box<[Option<On<CurveRef>>; 3]>,
+    /// An edit lost a source construction. The points retain their last known locations.
+    pub unresolved: bool,
     pub text: String,
     pub number: Number,
     /// Height of the number, sheet units.
@@ -358,6 +360,7 @@ impl Dimension {
             c: None,
             at: None,
             on: Box::new([None, None, None]),
+            unresolved: false,
             text,
             number: Number::Typed,
             em,
@@ -402,7 +405,7 @@ impl Dimension {
     /// Its number measured on a sheet anchored by `anchor`, as it lies; `None` when it is typed. A length is empty
     /// where nothing is to scale; an angle needs no scale.
     pub fn measured(&self, anchor: &Anchor) -> Option<String> {
-        if self.number == Number::Typed {
+        if self.number == Number::Typed || self.unresolved {
             return None;
         }
         let length = match self.measure() {

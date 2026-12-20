@@ -357,6 +357,32 @@ check(extension.made.length === 0 && bits(extension.changed[0].body.spans[0].to)
 cutPad.commit(extension);
 check(cutItems().find(i => i.meta.id === trim.made[0].id).body.spans[0].to[0] === 35, 'extend retains the path id');
 
+const dimensionPad = await drafting(33, analysis);
+const draw = (id, args) => {
+  const proposal = dimensionPad.call({ id, args });
+  dimensionPad.commit(proposal);
+  return proposal.made[0].id;
+};
+const rectangle = draw('rectangle', { corners: [[20, 20], [40, 40]] });
+const across = draw('line', { refs: [[30, 30], [50, 30]] });
+const midpoint = span => ({ on: 'middle', curve: { item: rectangle, span } });
+const keptDimension = draw('dimension', { a: midpoint(0), b: [35, 10], line: [30, 5], text: '11' });
+const lost = draw('dimension', { a: midpoint(1), b: [50, 25], line: [35, 10], text: '11' });
+const split = draw('line', { refs: [[30, 25], [50, 25]] });
+const right = dimensionPad.call({
+  id: 'trim', args: { pick: { curve: { item: rectangle, span: 1 }, near: [40, 27] },
+    boundaries: [{ item: across }, { item: split }] },
+});
+const change = id => right.changed.find(c => c.id === id)?.body;
+check(bits(change(keptDimension)?.a) === bits([30, 20]) && change(keptDimension)?.a_on.curve.span === 3,
+  'trim keeps the dimension on the untouched edge');
+check(bits(change(lost)?.a) === bits([40, 30]) && change(lost)?.unresolved === true,
+  'trim reports the split dimension at its last point');
+dimensionPad.commit(right);
+dimensionPad.command({ do: 'load', book: dimensionPad.book() });
+const reopened = JSON.parse(dimensionPad.book()).sheets[0].items.find(i => i.meta.id === lost);
+check(reopened?.body.unresolved === true && !reopened.body.a_on, 'an unresolved dimension survives reopen');
+
 const cornerPad = await drafting(17, analysis);
 const square = cornerPad.call({ id: 'rectangle', args: { corners: [[0, 0], [60, 30]] } });
 cornerPad.commit(square);

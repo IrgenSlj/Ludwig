@@ -5,7 +5,9 @@ mod fill;
 mod records;
 
 use crate::json;
-use crate::model::{Book, FORMAT};
+use crate::model::{Body, Book, FORMAT};
+use crate::refs::Curves;
+use ludwig_math::tol::Tol;
 
 /// Why a file was refused.
 #[derive(Debug)]
@@ -45,7 +47,32 @@ impl Book {
             return Err(FormatError::DuplicateId(id.to_owned()));
         }
         book.sort();
+        check_constructions(&mut book);
         Ok(book)
+    }
+}
+
+/// Old books keep the point as a witness to the span named by its ordinal.
+fn check_constructions(book: &mut Book) {
+    let tol = Tol::RESOLUTION;
+    for sheet in &mut book.sheets {
+        if !sheet.live().any(|i| matches!(&i.body, Body::Dimension(d) if d.on.iter().any(Option::is_some))) {
+            continue;
+        }
+        let curves = Curves::of(sheet, tol);
+        for item in sheet.items.iter_mut().filter(|i| !i.meta.deleted) {
+            let Body::Dimension(d) = &mut item.body else { continue };
+            for (slot, point) in d.on.iter_mut().zip([Some(d.a), Some(d.b), d.c]) {
+                if let Some(on) = slot
+                    && !point
+                        .zip(curves.locate(on, tol))
+                        .is_some_and(|(saved, resolved)| item.place.apply(saved).distance(resolved) <= tol.mm())
+                {
+                    *slot = None;
+                    d.unresolved = true;
+                }
+            }
+        }
     }
 }
 

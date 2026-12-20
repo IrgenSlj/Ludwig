@@ -209,6 +209,9 @@ pub fn shown(d: &Dimension) -> String {
 }
 
 fn shown_as(d: &Dimension, text: &str) -> String {
+    if d.unresolved {
+        return "UNRESOLVED".to_owned();
+    }
     match d.kind {
         DimensionKind::Radius => format!("R{text}"),
         DimensionKind::Diameter => format!("Ø{text}"),

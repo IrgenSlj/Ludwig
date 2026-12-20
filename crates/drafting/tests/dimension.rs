@@ -167,6 +167,91 @@ fn a_trim_after_it_moves_the_end_with_the_wall_and_measures_again() {
 }
 
 #[test]
+fn trimming_a_rectangle_keeps_a_dimension_on_its_untouched_edge() {
+    let mut r = rig(Some(50.0));
+    call(&mut r, "rectangle", r#"{"corners":[[20,20],[40,40]]}"#).unwrap();
+    let rect = r.drawn()[0].meta.id.clone();
+    let rail = r#"{"refs":[[30,30],[50,30]]}"#;
+    call(&mut r, "line", rail).unwrap();
+    let rail = r.drawn()[1].meta.id.clone();
+    call(
+        &mut r,
+        "dimension",
+        &format!(r#"{{"a":{{"on":"middle","curve":{{"item":"{rect}"}}}},"b":[35,10],"line":[30,5]}}"#),
+    )
+    .unwrap();
+    let before = only(&r);
+    assert_eq!(before.a, Point2::new(30.0, 20.0));
+    call(
+        &mut r,
+        "trim",
+        &format!(
+            r#"{{"pick":{{"curve":{{"item":"{rect}","span":1}},"near":[40,25]}},"boundaries":[{{"item":"{rail}"}}]}}"#
+        ),
+    )
+    .unwrap();
+    assert_eq!(path(r.sheet().item(&ItemId(rect.clone())).unwrap()).curves().len(), 4);
+    let after = only(&r);
+    assert_eq!((after.a, &after.text), (before.a, &before.text));
+    assert_eq!(after.on[0], Some(On::Middle { curve: on(&rect, 3) }));
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(only(&r), before);
+    r.cmd(r#"{"do":"redo"}"#);
+    assert_eq!(only(&r), after);
+    r.pad.command(Command::Load { book: r.pad.book().to_json() }).unwrap();
+    assert_eq!(only(&r), after);
+}
+
+#[test]
+fn a_split_marks_the_old_midpoint_unresolved_and_moves_the_untouched_reference() {
+    let mut r = rig(Some(50.0));
+    call(&mut r, "polyline", r#"{"refs":[[20,20],[50,20],[50,40]]}"#).unwrap();
+    call(&mut r, "line", r#"{"refs":[[30,10],[30,25]]}"#).unwrap();
+    call(&mut r, "line", r#"{"refs":[[40,10],[40,25]]}"#).unwrap();
+    let [path, left, right]: [String; 3] =
+        r.drawn().into_iter().map(|item| item.meta.id).collect::<Vec<_>>().try_into().unwrap();
+    let args = format!(
+        r#"{{"a":{{"on":"middle","curve":{{"item":"{path}"}}}},"b":{{"on":"middle","curve":{{"item":"{path}","span":1}}}},"line":[35,5]}}"#
+    );
+    call(&mut r, "dimension", &args).unwrap();
+    let before = only(&r);
+    let args = format!(
+        r#"{{"pick":{{"curve":{{"item":"{path}"}},"near":[35,20]}},"boundaries":[{{"item":"{left}"}},{{"item":"{right}"}}]}}"#
+    );
+    let proposal = r.pad.call("trim", &json::parse(&args).unwrap(), vec![]).unwrap();
+    let child = proposal.made().next().unwrap().0.clone();
+    let (base, id) = (proposal.base, proposal.id.clone());
+    r.pad.commit_proposal(base, &id).unwrap();
+    let after = only(&r);
+    assert_eq!((after.a, after.b), (before.a, before.b));
+    assert_eq!(*after.on, [None, Some(On::Middle { curve: CurveRef { item: child, span: 1 } }), None]);
+    assert_eq!(ludwig_sketchbook::dimension::shown(&after), "UNRESOLVED");
+    assert!(after.measured(&r.sheet().head.anchor).is_none());
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(only(&r), before);
+    r.cmd(r#"{"do":"redo"}"#);
+    r.pad.command(Command::Load { book: r.pad.book().to_json() }).unwrap();
+    assert_eq!(only(&r), after);
+}
+
+#[test]
+fn an_old_book_with_a_stale_ordinal_keeps_its_saved_point() {
+    let mut r = wall_dimensioned();
+    let old = r.pad.book().to_json();
+    assert!(!old.contains("unresolved"));
+    r.pad.command(Command::Load { book: old.clone() }).unwrap();
+    assert!(only(&r).on[1].is_some());
+    let broken =
+        old.replace(r#""b_on":{"on":"end","curve":{"item":"wall""#, r#""b_on":{"on":"end","curve":{"item":"beam""#);
+    assert_ne!(broken, old);
+    let b = only(&r).b;
+    r.pad.command(Command::Load { book: broken }).unwrap();
+    let d = only(&r);
+    assert_eq!(d.b, b);
+    assert!(d.on[1].is_none() && d.on[0].is_some() && d.unresolved);
+}
+
+#[test]
 fn a_fillet_after_it_moves_the_end_to_the_round_and_measures_again() {
     let mut r = wall_dimensioned();
     let before = only(&r);

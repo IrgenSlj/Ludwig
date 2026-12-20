@@ -1,6 +1,6 @@
 //! Typed and pointer corner edits over the same resolved paths.
 
-use crate::cut::{nearest, path_from, placed_path};
+use crate::cut::{Piece, nearest, placed_path};
 use crate::refs::{CurveRef, TOL};
 use crate::tool::{APERTURE_PX, add};
 use ludwig_plane::corner::{self, Corner, Fault, Pick, Side};
@@ -59,40 +59,43 @@ impl<'a> Target<'a> {
         Pick { curve: self.path.curves()[self.index], near }
     }
 
-    fn keep(&self, side: Side) -> Result<Option<Path>, &'static str> {
-        let curves = self.path.curves();
-        if self.path.closed() || if side.keeps_start { self.index + 1 != curves.len() } else { self.index != 0 } {
+    fn parts(&self, range: std::ops::Range<usize>) -> impl Iterator<Item = (Curve, Option<usize>)> {
+        range.map(|i| (self.path.curves()[i], Some(i)))
+    }
+
+    fn keep(&self, side: Side) -> Result<Option<Piece>, &'static str> {
+        let len = self.path.curves().len();
+        if self.path.closed() || if side.keeps_start { self.index + 1 != len } else { self.index != 0 } {
             return Err("choose free corner ends or two adjacent spans of one path");
         }
+        let kept = side.kept.map(|c| (if side.keeps_start { c.reversed() } else { c }, Some(self.index)));
         if side.keeps_start {
-            path_from(curves[..self.index].iter().copied().chain(side.kept.map(|c| c.reversed())))
+            Piece::from_parts(self.parts(0..self.index).chain(kept))
         } else {
-            path_from(side.kept.into_iter().chain(curves[self.index + 1..].iter().copied()))
+            Piece::from_parts(kept.into_iter().chain(self.parts(self.index + 1..len)))
         }
     }
 
-    fn join(&self, next: usize, a: Side, b: Side, bridge: Option<Curve>) -> Result<Path, &'static str> {
-        let curves = self.path.curves();
-        let join = a.kept.map(|c| c.reversed()).into_iter().chain(bridge).chain(b.kept);
-        let path = if self.path.closed() && self.index == curves.len() - 1 && next == 0 {
+    fn join(&self, next: usize, a: Side, b: Side, bridge: Option<Curve>) -> Result<Piece, &'static str> {
+        let len = self.path.curves().len();
+        let a = a.kept.map(|c| (c.reversed(), Some(self.index)));
+        let b = b.kept.map(|c| (c, Some(next)));
+        let bridge = bridge.map(|c| (c, None));
+        let path = if self.path.closed() && self.index == len - 1 && next == 0 {
             // At the closing seam, start at the new outgoing contact (or the next unchanged span).
-            path_from(
-                b.kept
-                    .into_iter()
-                    .chain(curves[1..self.index].iter().copied())
-                    .chain(a.kept.map(|c| c.reversed()))
-                    .chain(bridge),
-            )?
+            Piece::from_parts(b.into_iter().chain(self.parts(1..self.index)).chain(a).chain(bridge))?
         } else if next == self.index + 1 {
-            path_from(curves[..self.index].iter().copied().chain(join).chain(curves[next + 1..].iter().copied()))?
+            Piece::from_parts(
+                self.parts(0..self.index).chain(a).chain(bridge).chain(b).chain(self.parts(next + 1..len)),
+            )?
         } else {
             return Err("choose consecutive corner spans of one path");
         };
         path.ok_or("corner would consume the entire path")
     }
 
-    fn replacement(&self, id: ItemId, path: Option<Path>) -> Change {
-        Change { id: Some(id), path, pen: self.pen, scale: self.scale }
+    fn replacement(&self, id: ItemId, piece: Option<Piece>) -> Change {
+        Change { id: Some(id), piece, old_spans: self.path.curves().len(), pen: self.pen, scale: self.scale }
     }
 }
 
@@ -103,25 +106,30 @@ struct CornerEdit {
 
 struct Change {
     id: Option<ItemId>,
-    path: Option<Path>,
+    piece: Option<Piece>,
+    old_spans: usize,
     pen: Pen,
     scale: f64,
 }
 
 impl Change {
     fn edit(self, cx: &mut Cx) -> Edit {
-        match (self.id, self.path) {
-            (Some(id), Some(path)) => Edit::Reshape { sheet: cx.sheet.clone(), id, path },
+        match (self.id, self.piece) {
+            (Some(id), Some(piece)) => piece.edit(cx.sheet.clone(), id, self.old_spans),
             (Some(id), None) => Edit::Delete { sheet: cx.sheet.clone(), id },
-            (None, Some(path)) => add(cx, self.pen, self.scale, path),
+            (None, Some(piece)) => add(cx, self.pen, self.scale, piece.path),
             (None, None) => unreachable!("a new connector has a path"),
         }
     }
 
     fn preview(self, draft: &mut Draft) {
         draft.hidden.extend(self.id);
-        if let Some(path) = self.path {
-            draft.parts.push(paint::path(&model::Path { path, scale: self.scale }, self.pen, model::Place::IDENTITY));
+        if let Some(piece) = self.piece {
+            draft.parts.push(paint::path(
+                &model::Path { path: piece.path, scale: self.scale },
+                self.pen,
+                model::Place::IDENTITY,
+            ));
         }
     }
 }
@@ -163,7 +171,8 @@ impl Operation {
         let mut changes = Vec::from(sides);
         if let Some(curve) = bridge {
             let curve = if reverse { curve.reversed() } else { curve };
-            changes.push(Change { id: None, path: path_from([curve])?, pen: cx.style.pen, scale: cx.units_per_px });
+            let piece = Piece::from_parts([(curve, None)])?;
+            changes.push(Change { id: None, piece, old_spans: 0, pen: cx.style.pen, scale: cx.units_per_px });
         }
         Ok(CornerEdit { changes, limited_radius })
     }

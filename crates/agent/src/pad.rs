@@ -4,6 +4,7 @@ use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row,
 use ludwig_sketchbook::edit::Edit;
 use ludwig_sketchbook::inspect::{self, MeasureError};
 use ludwig_sketchbook::json::{self, ToJson};
+use ludwig_sketchbook::model::Body;
 use ludwig_sketchbook::pad::{Pad, PadError, Proposal, Request, Verdict};
 use ludwig_sketchbook::tool::catalogue::{Measure, Quantity};
 use serde_json::{Value, json};
@@ -106,7 +107,10 @@ impl Document for PadDocument<'_> {
         self.proposed = None;
         let p = self.pad.call(&request.id, &request.args, request.checks).map_err(refusal)?;
         let edits_target_sheet = p.edits.iter().all(|edit| match edit {
-            Edit::Add { sheet, .. } | Edit::Place { sheet, .. } | Edit::Reshape { sheet, .. } => sheet.0 == scope.sheet,
+            Edit::Add { sheet, .. }
+            | Edit::Place { sheet, .. }
+            | Edit::Reshape { sheet, .. }
+            | Edit::RebuildPath { sheet, .. } => sheet.0 == scope.sheet,
             _ => false,
         });
         if !edits_target_sheet {
@@ -152,6 +156,10 @@ fn summary(row: &str, sheet: &str, p: &Proposal, record: &Value) -> String {
     }
     if effects.is_empty() {
         effects.push("changes nothing".into());
+    }
+    let unresolved = p.changed.iter().filter(|c| matches!(&c.body, Body::Dimension(d) if d.unresolved)).count();
+    if unresolved > 0 {
+        effects.push(format!("leaves {} unresolved", count(unresolved, "dimension")));
     }
     let failed: Vec<_> = p.verdicts.iter().filter(|v| !v.ok()).map(failure).collect();
     let checks = match (p.verdicts.len(), failed.len()) {

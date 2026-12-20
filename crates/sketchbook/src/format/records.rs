@@ -348,6 +348,7 @@ impl ToJson for Body {
                     .field_if(d.on[0].is_some(), "a_on", &d.on[0].clone().map(Ref::On))
                     .field_if(d.on[1].is_some(), "b_on", &d.on[1].clone().map(Ref::On))
                     .field_if(d.on[2].is_some(), "c_on", &d.on[2].clone().map(Ref::On))
+                    .field_if(d.unresolved, "unresolved", &d.unresolved)
                     .field_if(!d.text.is_empty(), "text", &d.text)
                     .field_if(d.number != Number::Typed, "number", &d.number)
                     .field("em", &d.em)
@@ -479,6 +480,7 @@ impl FromJson for Body {
                     c: f.opt("c")?,
                     at: f.opt("at")?,
                     on: Box::new([construction(&f, "a_on")?, construction(&f, "b_on")?, construction(&f, "c_on")?]),
+                    unresolved: f.or("unresolved", false)?,
                     text: f.or("text", String::new())?,
                     number: f.or("number", Number::Typed)?,
                     em: f.req("em")?,

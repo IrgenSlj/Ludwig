@@ -210,7 +210,7 @@ pub fn dimension(d: &Dimension, pen: Pen, place: &Place) -> Vec<Part> {
     if !marks.heads.is_empty() {
         out.push(Part { geom: Geom::Rings(marks.heads.iter().map(|h| h.to_vec()).collect()), colour: c });
     }
-    if !d.text.is_empty() {
+    if d.unresolved || !d.text.is_empty() {
         out.extend(number(&d, c));
     }
     out

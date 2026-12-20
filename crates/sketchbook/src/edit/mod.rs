@@ -97,11 +97,19 @@ pub enum Edit {
         place: Place,
     },
     /// Lay a drafted path on other exact coordinates, which now hold where it is: its place goes back to identity
-    /// (D6 in docs/PLANE.md). Only a path item takes it.
+    /// (D6 in docs/PLANE.md). The caller keeps span order when the span count stays the same.
     Reshape {
         sheet: SheetId,
         id: ItemId,
         path: ludwig_plane::path::Path,
+    },
+    /// Replace a path after a topology edit. Each old span names its unique successor, if known.
+    /// Successors are in the same sheet and keep their orientation. A split can add more paths in this batch.
+    RebuildPath {
+        sheet: SheetId,
+        id: ItemId,
+        path: ludwig_plane::path::Path,
+        successors: Vec<Option<crate::refs::CurveRef>>,
     },
     /// Draw the item with another pen.
     Restyle {
@@ -268,7 +276,11 @@ fn bump(meta: &mut Meta, stamp: Stamp) {
 /// Applies a batch as one undo step; on any refusal nothing changes.
 pub fn commit(book: &mut Book, history: &mut History, edits: Vec<Edit>, stamp: Stamp) -> Result<(), EditError> {
     let mut done: Vec<Change> = Vec::new();
-    for edit in edits {
+    let mut successors = Vec::new();
+    for (index, mut edit) in edits.into_iter().enumerate() {
+        if let Edit::RebuildPath { successors: declared, .. } = &mut edit {
+            successors.push((index, std::mem::take(declared)));
+        }
         match change_for(book, edit, stamp) {
             Ok(c) => {
                 put(book, c.after.clone());
@@ -285,7 +297,7 @@ pub fn commit(book: &mut Book, history: &mut History, edits: Vec<Edit>, stamp: S
             }
         }
     }
-    for c in follow::follow(book, &done, stamp) {
+    for c in follow::follow(book, &done, &successors, stamp) {
         put(book, c.after.clone());
         done.push(c);
     }

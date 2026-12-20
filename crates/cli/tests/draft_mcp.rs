@@ -435,6 +435,42 @@ fn the_arched_frames_region_is_kept_over_mcp_to_its_exact_perimeter() {
 }
 
 #[test]
+fn a_trim_proposal_reports_a_lost_dimension_before_saving_it() {
+    let path = book("unresolved-dimension", EMPTY);
+    let mut client = Client::start(&path, &[]);
+    let circle = client.draw("circle", json!({"center": [40, 40], "radius": 10}))["made"][0]["id"].clone();
+    let boundary = client.draw("line", json!({"refs": [[46, 25], [46, 55]]}))["made"][0]["id"].clone();
+    let dimension = client
+        .draw("dimension", json!({"a":{"on":"centre","curve":{"item":circle}},"b":[60,40],"line":[40,20],"text":"20"}))
+        ["made"][0]["id"]
+        .clone();
+    client.close();
+    let mut client = Client::open(&path, &["--approve", "ask"], json!({"elicitation": {"form": {}}}));
+    let revision = client.call("inspect", json!({"what": "items"})).unwrap()["revision"].clone();
+    let proposed = client
+        .call(
+            "propose",
+            json!({
+                "revision":revision, "sheet":"sheet-1", "row":"trim",
+                "args":{"pick":{"curve":{"item":circle},"near":[50,40]},"boundaries":[{"item":boundary}]}
+            }),
+        )
+        .unwrap();
+    let changed = &proposed["record"]["changed"][1];
+    assert_eq!(changed["id"], dimension);
+    assert_eq!(changed["body"]["unresolved"], true);
+    assert_eq!(changed["body"]["a"], json!([40.0, 40.0]));
+    assert!(!std::fs::read_to_string(&path).unwrap().contains(r#""unresolved":true"#));
+    let ask = client.commit_asking(&proposed["proposal"]);
+    assert!(ask["params"]["message"].as_str().unwrap().contains("1 dimension unresolved"), "{ask}");
+    client.answer(&ask, json!({"action": "accept", "content": {"commit": true}})).unwrap();
+    client.close();
+    let saved = Book::from_json(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let item = saved.sheets[0].live().find(|i| i.meta.id == dimension.as_str().unwrap()).unwrap();
+    assert!(matches!(&item.body, Body::Dimension(d) if d.unresolved && d.on[0].is_none()));
+}
+
+#[test]
 fn an_unwritable_region_reports_its_arc_error_and_leaves_the_session_usable() {
     for order in 0..8 {
         let path = book(&format!("shifted-diameter-{order}"), EMPTY);

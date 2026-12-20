@@ -2,8 +2,8 @@
 
 [Product map](docs/MASTERPLAN.md) · [Rust boundaries](docs/WORKSPACE.md#migration-boundaries) · [Contracts](docs/ARCHITECTURE.md#project-architecture) · [Requests](docs/BACKLOG.md)
 
-**Status (2026-12-19).** Local saves, region refusals and true region boundaries are in place (V51.4, V51.1, V51.2).
-Start V51.3 with the dimension on an untouched rectangle edge below.
+**Status (2026-12-20).** Local saves, checked region boundaries and dimension references are in place (V51.4,
+V51.1–V51.3). Start V51.9 with the 1 mm scaled path below.
 The approved structure guides incremental changes. Keep both existing file readers and the Pad working.
 Ludwig is one program on one site: the root is Ludwig 2D, and the key at the bottom left
 opens the pad in front while Ludwig sleeps (decision "Ludwig is one program; the pad is its sketch supermode").
@@ -41,7 +41,6 @@ is shared by the saved-book CLI and preview. See [PLANE](docs/PLANE.md#reviews) 
 
 | Step | Work | Done when |
 |---|---|---|
-| V51.3 | [Dimension references](docs/ARCHITECTURE.md#identity-across-edits) (U6) | Trim the right edge of a rectangle while keeping four spans. The dimension on the bottom midpoint stays there through undo, redo and reopen. Split or lost targets with no unique successor are visibly unresolved. Cover old books. |
 | V51.9 | Placed vectors on paper | A 1 mm path scaled by 0.0000005 survives page conversion or returns a specific printable-geometry refusal. Verify omissions in the browser and CLI. |
 | V51.8 | Issue calibration | An independent check reads the PDF viewport and converts 20 paper mm to 1,000 model mm. Changing only the conversion factor tenfold fails it. Retain the rendered page checks and track reader availability under Q22. |
 | N11 | 2D acceptance | From a fresh sheet, set A4 and 1:50 by hand and through MCP. Snap and dimension a closed line-and-arc profile with a hole, edit a different edge, save, reopen and issue. Check references, lengths, holes and actual PDF calibration in both runs. |
