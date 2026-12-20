@@ -107,7 +107,8 @@ fn the_rows_are_the_callable_catalogue() {
             "mirror",
             "scale",
             "hatch",
-            "dimension"
+            "dimension",
+            "edit_paper"
         ]
     );
     let reading: Vec<_> = rows.iter().filter(|r| r.reads).map(|r| r.id).collect();

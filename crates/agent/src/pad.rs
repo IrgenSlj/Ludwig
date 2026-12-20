@@ -110,7 +110,9 @@ impl Document for PadDocument<'_> {
             Edit::Add { sheet, .. }
             | Edit::Place { sheet, .. }
             | Edit::Reshape { sheet, .. }
-            | Edit::RebuildPath { sheet, .. } => sheet.0 == scope.sheet,
+            | Edit::RebuildPath { sheet, .. }
+            | Edit::StyleSheet { sheet, .. }
+            | Edit::ScaleSheet { sheet, .. } => sheet.0 == scope.sheet,
             _ => false,
         });
         if !edits_target_sheet {
@@ -153,6 +155,18 @@ fn summary(row: &str, sheet: &str, p: &Proposal, record: &Value) -> String {
         let more = if lengths.len() > 6 { ", …" } else { "" };
         let noun = if lengths.len() == 1 { "length" } else { "lengths" };
         makes.push_str(&format!(" ({noun} {}{more})", shown.join(", ")));
+    }
+    if let Some(paper) = &p.paper {
+        let size = paper.rect.map_or_else(
+            || "endless paper".to_owned(),
+            |r| {
+                let size = r.max - r.min;
+                format!("{} × {} mm", short(size.x), short(size.y))
+            },
+        );
+        let scale =
+            paper.anchor.world_per_unit().map_or_else(|| " without a model scale".into(), |n| format!(" at 1:{n}"));
+        effects.push(format!("sets {size}{scale}"));
     }
     if effects.is_empty() {
         effects.push("changes nothing".into());

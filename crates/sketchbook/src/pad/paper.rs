@@ -7,9 +7,11 @@ use super::command::PadError;
 use super::prefs::Blank;
 use crate::Point2;
 use crate::edit::Edit;
+use crate::json::{Fields, Value};
 use crate::model::{Anchor, Body, Edge, Image, Rect, SheetHead, SheetId, SheetKind};
 use crate::paper::{Format, Stock};
 use crate::pen::Pen;
+use crate::tool::Cx;
 
 /// A change to a sheet's paper; absent fields stay as they are.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -48,36 +50,59 @@ fn sized(anchor: &Anchor, centre: Point2, f: Format, landscape: bool) -> Option<
     Some(Rect { min: centre - half, max: centre + half })
 }
 
+fn restyle_edit(head: &SheetHead, fallback_centre: Point2, r: Restyle) -> Result<Edit, PadError> {
+    let (now, lies) = cut_of(head);
+    let centre = head.rect.map_or(fallback_centre, |r| r.min.lerp(r.max, 0.5));
+    let landscape = r.landscape.unwrap_or(lies);
+    let size =
+        |f: Format| sized(&head.anchor, centre, f, landscape).ok_or(PadError::Invalid("only paper has a paper size"));
+    let rect = match r.format.as_deref() {
+        Some(ENDLESS) => None,
+        Some(name) => Some(size(Format::find(name).ok_or(PadError::Invalid("no such paper size"))?)?),
+        None => match now {
+            Some(f) if landscape != lies => Some(size(f)?),
+            _ => head.rect,
+        },
+    };
+    Ok(Edit::StyleSheet {
+        sheet: SheetId(head.meta.id.clone()),
+        paper: r.paper.or(head.paper),
+        veil: r.veil.unwrap_or(head.veil),
+        edge: r.edge.unwrap_or(head.edge),
+        rect,
+    })
+}
+
+/// Set the active page's paper and scale in one batch, independently of the current view.
+pub(crate) fn setup_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    if matches!(args, Value::Obj(keys) if keys.iter().any(|(key, _)| !matches!(key.as_str(), "format" | "landscape" | "scale")))
+    {
+        return Err("expected format, scale and optional landscape".into());
+    }
+    let fields = Fields::of(args).map_err(|e| e.to_string())?;
+    let format = fields.req("format").map_err(|e| e.to_string())?;
+    let landscape = fields.opt("landscape").map_err(|e| e.to_string())?;
+    let scale = fields.req("scale").map_err(|e| e.to_string())?;
+    let sheet = cx.active().ok_or("no sheet is open")?;
+    let look = Restyle { format: Some(format), landscape, ..Restyle::default() };
+    let size = restyle_edit(&sheet.head, Point2::new(0.0, 0.0), look).map_err(|e| e.to_string())?;
+    Ok(vec![size, Edit::ScaleSheet { sheet: sheet.id(), scale }])
+}
+
 impl Pad {
     /// Restyles a sheet's paper, and remembers it as how the next sheet of its kind is cut.
     pub(super) fn restyle(&mut self, sheet: &str, r: Restyle) -> Result<(), PadError> {
         let head = self.live_sheet(sheet)?.head.clone();
-        let (now, lies) = cut_of(&head);
-        let centre = head.rect.map_or(self.view.centre, |r| r.min.lerp(r.max, 0.5));
-        let landscape = r.landscape.unwrap_or(lies);
-        let size = |f: Format| {
-            sized(&head.anchor, centre, f, landscape).ok_or(PadError::Invalid("only paper has a paper size"))
-        };
-        let rect = match r.format.as_deref() {
-            Some(ENDLESS) => None,
-            Some(name) => Some(size(Format::find(name).ok_or(PadError::Invalid("no such paper size"))?)?),
-            None => match now {
-                Some(f) if landscape != lies => Some(size(f)?),
-                _ => head.rect,
-            },
-        };
-        let paper = r.paper.or(head.paper);
-        let (veil, edge) = (r.veil.unwrap_or(head.veil), r.edge.unwrap_or(head.edge));
-        self.commit_or_refuse(vec![Edit::StyleSheet {
-            sheet: SheetId(head.meta.id.clone()),
-            paper,
-            veil,
-            edge,
-            rect,
-        }])?;
+        self.commit_or_refuse(vec![restyle_edit(&head, self.view.centre, r)?])?;
         let after = &self.live_sheet(sheet)?.head;
         let (format, landscape) = cut_of(after);
-        let blank = Blank { stock: after.stock(), format: format.map(|f| f.name.to_owned()), landscape, edge, veil };
+        let blank = Blank {
+            stock: after.stock(),
+            format: format.map(|f| f.name.to_owned()),
+            landscape,
+            edge: after.edge,
+            veil: after.veil,
+        };
         self.keep_blank(head.kind, blank);
         Ok(())
     }

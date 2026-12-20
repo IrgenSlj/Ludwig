@@ -25,11 +25,12 @@ mod sheets;
 mod tune;
 mod zoom;
 
-pub use call::{Check, Proposal, ProposalRefusal, ProposedChange, Request, Verdict};
+pub use call::{Check, Proposal, ProposalRefusal, ProposedChange, ProposedPaper, Request, Verdict};
 pub use chrome::{Chrome, KeyView, Notice, SheetView, StockView, WheelView};
 pub use command::{Command, PadError, Tint};
 pub use life::hosted;
 pub use mode::{ModeState, ModeView};
+pub(crate) use paper::setup_call;
 pub use paper::{CUSTOM, ENDLESS, Restyle};
 pub use prefs::{Blank, Prefs};
 

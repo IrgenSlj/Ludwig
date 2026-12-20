@@ -241,6 +241,7 @@ impl Entry {
     pub fn call(&self) -> Option<Call> {
         match self.kind {
             Kind::Plug(plug) => plug.call,
+            Kind::Paper => Some(Call::new(crate::pad::setup_call, r#"{"format":"A4","scale":50}"#)),
             _ => None,
         }
     }

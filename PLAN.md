@@ -3,7 +3,8 @@
 [Product map](docs/MASTERPLAN.md) · [Rust boundaries](docs/WORKSPACE.md#migration-boundaries) · [Contracts](docs/ARCHITECTURE.md#project-architecture) · [Requests](docs/BACKLOG.md)
 
 **Status (2026-12-20).** Local saves, checked region boundaries, dimension references and issue checks
-are in place (V51.4, V51.1–V51.3, V51.8–V51.9). Start N11 with paper and scale through the typed command path.
+are in place (V51.4, V51.1–V51.3, V51.8–V51.9). N11 has typed paper setup. Next replay the drawing and issue
+workflow through the browser and MCP.
 The approved structure guides incremental changes. Keep both existing file readers and the Pad working.
 Ludwig is one program on one site: the root is Ludwig 2D, and the key at the bottom left
 opens the pad in front while Ludwig sleeps (decision "Ludwig is one program; the pad is its sketch supermode").

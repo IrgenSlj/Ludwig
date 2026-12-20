@@ -27,9 +27,19 @@ const ROWS: &[(&str, &[&str])] = &[
     ("scale", &["items", "base", "factor"]),
     ("hatch", &["at", "material"]),
     ("dimension", &["measures", "a", "b", "c", "line", "along", "text"]),
+    ("edit_paper", &["format", "landscape", "scale"]),
 ];
 
 const FIELDS: &[(&str, &str)] = &[
+    ("format", r#"{"type":"string","description":"An existing paper format by name, or endless."}"#),
+    (
+        "landscape",
+        r#"{"type":"boolean","description":"Set landscape orientation. Omit to keep the current orientation."}"#,
+    ),
+    (
+        "scale",
+        r#"{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}],"description":"N in 1:N, or null for a page without a model scale."}"#,
+    ),
     ("refs", r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"description":"The points in order."}"##),
     ("closed", r#"{"type":"boolean","description":"Close the path back to its first point."}"#),
     (

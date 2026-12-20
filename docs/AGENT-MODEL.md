@@ -80,6 +80,10 @@ file reader and catalogue in a build with no 3D backend.
 [Hosts](#hosts)). A client's server entry runs that command; the book must exist, and `-` is refused, since
 standard input carries the protocol.
 
+The `edit_paper` row takes `{"format":"A4","scale":50}` to prepare a sheet for issue. The format is a paper
+name or `endless`, `scale` is N in 1:N or `null`, and `landscape` is optional. The proposal's `paper` field
+reports the resulting rectangle and anchor. Approval saves size and scale in one revision.
+
 ## Drawings and edits through drawings
 
 Persist views and sheets now as demanded by 2D drawing work. A view has a source plane or camera, scope, clip, graphic policy and revision. A sheet has view placement, paper scale, annotation and styles. Derive a vector display list that records model-to-view and view-to-paper transforms. Each derived mark carries its source references and an edit policy. Free sheet marks remain editable in sheet space. Use this same projection result for display, picking and vector export. Later plan and section jobs supply cut contours, silhouette and hidden-line intervals with source and visibility. Keep arcs where the target format supports them. Tessellation policy belongs to output jobs.

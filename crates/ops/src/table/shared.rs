@@ -68,9 +68,9 @@ pub static IMPORT: C =
     C::new("import", "Import", F::Document, T::File, L::Operator).alias("IM").pad(Planned).ludwig(Planned);
 pub static EXPORT: C =
     C::new("export", "Export", F::Document, T::File, L::Instant).alias("EX").pad(Planned).ludwig(Planned);
-/// A sheet's paper by hand: its edges, its corners, the whole sheet moved. Ludwig's sheets get it with plot (O4).
+/// A sheet's paper: resize or move it by hand, or set a format and scale by call.
 pub static EDIT_PAPER: C =
-    C::new("edit_paper", "Edit paper", F::Sheet, T::Change, L::Tool).pad(Built).ludwig(Planned).needs(Needs::WRITE);
+    C::new("edit_paper", "Edit paper", F::Sheet, T::Change, L::Tool).pad(Built).ludwig(Built).needs(Needs::WRITE);
 pub static PRINT: C = C::new("print", "Print", F::Document, T::File, L::Operator).pad(Planned).ludwig(Planned);
 pub static ASK: C = C::new("ask", "Ask", F::Document, T::File, L::Instant).pad(Planned).ludwig(Planned);
 

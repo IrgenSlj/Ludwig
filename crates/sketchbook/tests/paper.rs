@@ -54,6 +54,31 @@ fn a_look_cuts_the_next_sheet_of_its_kind_the_same_way() {
 }
 
 #[test]
+fn a_paper_setup_matches_the_sheet_panel_and_is_one_undo_step() {
+    let mut hand = Rig::new();
+    hand.cmd(r#"{"do":"look","sheet":"sheet-1","format":"A4","landscape":true}"#);
+    hand.cmd(r#"{"do":"scale","sheet":"sheet-1","n":50}"#);
+
+    let mut typed = Rig::new();
+    let before = typed.pad.book().to_json();
+    let bad = json::parse(r#"{"format":"A4","scale":-50}"#).unwrap();
+    assert!(typed.pad.call("edit_paper", &bad, vec![]).is_err());
+    assert_eq!(typed.pad.book().to_json(), before);
+    let args = json::parse(r#"{"format":"A4","landscape":true,"scale":50}"#).unwrap();
+    let proposed = typed.pad.call("edit_paper", &args, vec![]).unwrap();
+    let (base, id) = (proposed.base, proposed.id.clone());
+    assert_eq!(typed.pad.book().to_json(), before);
+    typed.pad.commit_proposal(base, &id).unwrap();
+    let head = &typed.pad.book().sheets[0].head;
+    let expected = &hand.pad.book().sheets[0].head;
+    assert_eq!((&head.rect, &head.anchor), (&expected.rect, &expected.anchor));
+    typed.cmd(r#"{"do":"undo"}"#);
+    assert_eq!((active(&typed).format, active(&typed).scale), ("endless", None));
+    typed.cmd(r#"{"do":"redo"}"#);
+    assert_eq!((active(&typed).format, active(&typed).scale), ("A4", Some(50.0)));
+}
+
+#[test]
 fn a_dimension_is_typed_where_there_is_no_scale_and_takes_its_length_where_there_is() {
     let mut r = Rig::new();
     r.cmd(r#"{"do":"pick","tool":"dimension"}"#);

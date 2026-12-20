@@ -471,6 +471,34 @@ fn a_trim_proposal_reports_a_lost_dimension_before_saving_it() {
 }
 
 #[test]
+fn mcp_sets_a4_and_the_drawing_scale_in_one_reviewed_edit() {
+    let path = book("paper-setup", EMPTY);
+    let mut client = Client::open(&path, &["--approve", "ask"], json!({"elicitation": {"form": {}}}));
+    let revision = client.call("inspect", json!({"what": "items"})).unwrap()["revision"].clone();
+    let proposed = client
+        .call(
+            "propose",
+            json!({
+                "revision":revision, "sheet":"sheet-1", "row":"edit_paper",
+                "args":{"format":"A4","scale":50}
+            }),
+        )
+        .unwrap();
+    let paper = &proposed["record"]["paper"];
+    assert_eq!(paper["rect"], json!([-105.0, -148.5, 105.0, 148.5]));
+    assert_eq!(paper["anchor"]["scale"], 50.0);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), EMPTY);
+    let ask = client.commit_asking(&proposed["proposal"]);
+    assert!(ask["params"]["message"].as_str().unwrap().contains("210 × 297 mm at 1:50"), "{ask}");
+    client.answer(&ask, json!({"action": "accept", "content": {"commit": true}})).unwrap();
+    client.close();
+    let saved = Book::from_json(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(saved.sheets[0].head.anchor.world_per_unit(), Some(50.0));
+    let rect = saved.sheets[0].head.rect.unwrap();
+    assert_eq!((rect.max.x - rect.min.x, rect.max.y - rect.min.y), (210.0, 297.0));
+}
+
+#[test]
 fn an_unwritable_region_reports_its_arc_error_and_leaves_the_session_usable() {
     for order in 0..8 {
         let path = book(&format!("shifted-diameter-{order}"), EMPTY);

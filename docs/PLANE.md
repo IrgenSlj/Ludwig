@@ -3,12 +3,12 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** N11 acceptance, starting with paper and scale through the typed command path.
+**Now:** N11 drawing and issue replay on both surfaces.
 See [PLAN, Now and next](../PLAN.md#now-and-next). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)). For N11:
 one MCP run in `crates/cli/tests/draft_mcp.rs` (snapped refs, a boundary with a hole, a dimension, commit, reopen,
-`ludwig draft pdf` at 1:50) and one hand run in `tools/pad-check/drafting.mjs`. First settle how a call gives a sheet
-its paper and scale: `Edit::ScaleSheet` exists, but `edit_paper` is still Planned for Ludwig in `crates/ops`.
+`ludwig draft pdf` at 1:50) and one hand run in `tools/pad-check/drafting.mjs`. Use `edit_paper` to set the
+format and scale in a single typed proposal, or the sheet panel to set them by hand.
 
 ## What we build
 
@@ -605,6 +605,9 @@ M13, plot with M14.
 
 One entry per finished milestone, newest first; the longer entries (sizes, commits, what grew) are in git history.
 
+- **N11, paper setup (2026-12-20).** A4 at 1:50 can be set from the sheet panel or in one `edit_paper` proposal.
+  The proposal shows the new paper rectangle and scale before approval, and one undo restores both. A new
+  paper extent is centred on the drawing origin for a typed call. An existing extent keeps its centre.
 - **V51.8, PDF issue calibration (2026-12-20).** The page check reads the PDF viewport's bounds and conversion
   factors. On the A4, 20 paper mm measure 1,000 model mm. Changing the conversion factor tenfold leaves the shape
   and rendered page size intact and fails calibration at 10,000 mm. The viewport check runs in CI with the

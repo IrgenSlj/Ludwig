@@ -14,7 +14,7 @@
 use super::{Effects, Pad, PadError};
 use crate::edit::{self, Edit, History, Stamp};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
-use crate::model::{Body, ItemId, Place};
+use crate::model::{Anchor, Body, ItemId, Place, Rect};
 use crate::tool::Cx;
 use crate::tool::catalogue::{Measure, Run};
 use ludwig_math::tol::RESOLUTION;
@@ -96,7 +96,21 @@ pub struct Proposal {
     /// Final records for geometry or placement edits, then for the items that follow them, such as a dimension kept
     /// on a curve that moved. A placed copy also appears in `made`.
     pub changed: Vec<ProposedChange>,
+    /// The active page's setup after applying paper edits to the candidate.
+    pub paper: Option<ProposedPaper>,
     pub verdicts: Vec<Verdict>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProposedPaper {
+    pub rect: Option<Rect>,
+    pub anchor: Anchor,
+}
+
+impl ToJson for ProposedPaper {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("rect", &self.rect).field("anchor", &self.anchor);
+    }
 }
 
 /// Geometry and placement of an affected item after validating the dry edit.
@@ -187,7 +201,14 @@ impl Pad {
                 place: item.place,
             });
         }
-        Ok(self.proposal.insert(Proposal { id, base: self.revision, edits, changed, verdicts }))
+        let paper = edits
+            .iter()
+            .find_map(|e| match e {
+                Edit::StyleSheet { sheet, .. } | Edit::ScaleSheet { sheet, .. } => copy.sheet(sheet),
+                _ => None,
+            })
+            .map(|s| ProposedPaper { rect: s.head.rect, anchor: s.head.anchor.clone() });
+        Ok(self.proposal.insert(Proposal { id, base: self.revision, edits, changed, paper, verdicts }))
     }
 
     /// Reads the row `id` on the active sheet: its exact values in the sheet's units. The book, the revision and
@@ -299,6 +320,7 @@ impl ToJson for Proposal {
             .field("made", &made)
             .field_if(!self.changed.is_empty(), "changed", &self.changed)
             .field_if(!removed.is_empty(), "removed", &removed)
+            .field_if(self.paper.is_some(), "paper", &self.paper)
             .field("checks", &self.verdicts)
             .field("ok", &self.ok());
     }
