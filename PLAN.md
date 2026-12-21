@@ -10,7 +10,7 @@ stale base and each budget stop leave the file byte for byte (N3.1 to N3.3). A l
 five books right with no wrong save (N3.4). Offset and Array work by pick and by call (M9, M10).
 Our own solid kernel has its first code (K1): it checks a body of flat faces, names what is wrong with a damaged one
 and measures a sound one. The agent also reaches a hosted model over HTTPS (N3.6),
-replayed but not yet tried on a real server. Next is N3.7, the agent panel. Waiting on the owner: the trial's fixes (N3.5), V64 (workflow ranking, holds V16 and V13)
+replayed but not yet tried on a real server. Next is Pad routing. Waiting on the owner: how N3.7's agent panel is built, the trial's fixes (N3.5), V64 (workflow ranking, holds V16 and V13)
 and a look at the ten changes built 2026-12-16 (V34–V38, V40–V43, V47). Ludwig is one program on
 one site: the root is Ludwig 2D, and the key at the bottom left opens the pad in front while Ludwig sleeps
 (decision "Ludwig is one program; the pad is its sketch supermode").
@@ -32,7 +32,12 @@ Done steps keep their exits and receipts in git, BACKLOG and [PLANE "Reviews"](d
 comes from the reviews in `lab/research/plan-review-2026-12-15/` and `engineering-review-2026-12-18/` (the V51
 rows); each V51 fix starts with a failing regression in the owning crate. On 2026-12-21 the owner left the order
 to us: K1 came straight after offset, because our own solid kernel is the largest unknown on the way to a linked
-project; array (done) and Pad routing, which nothing else needs, follow it. Deferred: C3, splitting `sketchbook` (V30).
+project; array (done) and Pad routing, which nothing else needs, follow it. Later that day the order changed again, to
+build nothing twice and meet the largest unknown sooner. V51.7 joined K2a: our sweep knows which segment made a face,
+while the comparison kernels can only guess it back; until then they go on reporting such faces as ambiguous. The
+linked opening comes before Booleans, because the sweep alone makes it. U4 and U5 are partly built; what is left moved
+to the step that needs it. A step that waits on the owner never holds the next one. Deferred: C3, splitting
+`sketchbook` (V30).
 
 Measured 2026-12-21: the workspace tests take 22 s warm, CI's Rust gates 3 min and the site 2 min. Since then each
 crate's integration tests are one binary (`tests/<crate>/main.rs`): the five gates side by side went from 84 to 59 s.
@@ -42,7 +47,6 @@ crate's integration tests are one binary (`tests/<crate>/main.rs`): the five gat
 | N3.5 | What the first trial showed | Proposed, waiting on the owner (BACKLOG "Waiting on the owner"). |
 | N3.7 | The agent beside the hand | The app's agent panel and the owner's host form 2 over one loopback JSON-RPC with the session token ([hosts](docs/AGENT-MODEL.md#hosts)): an agent's commit and a hand edit meet in one writer, a stale proposal is refused, and the panel's yes saves. Form 3, linking the crate, follows when the table has a versioned interface. Steps, proposed (BACKLOG "Waiting on the owner"): **a** a document port that asks an open page, passing the same tests as the port over a book; **b** the page's side: it answers, and says what the hand changed; **c** MCP by HTTP POST on the local server, a foreign `Origin` refused with 403; **d** the proposal shown on the drawing, and the panel, after the owner has seen a draft. |
 | Pad routing | Draw through painted papers | One line across three papers, one undo, reopen. Keep the existing pen, instrument, tracing and sleep checks. |
-| U4, U5 | Prepare the comparison host | Preserve occurrence IDs through grid changes. Check mesh invalidation, reported measurement quality and browser reopen before relying on Preview 0. |
 
 V16 and V13 (arrange the screen, custom profiles) wait for the owner's workflow review (V64); the layout stays
 until then.
@@ -51,16 +55,17 @@ Then qualify the handoff from 2D and the comparison host.
 
 | Step | Work | Done when |
 |---|---|---|
-| V51.6 | Profile and section integration (U3) | Use the shared local-origin maths. Squares of side 0.05 and 0.1 mm at 8.5 km retain orientation and area within the stored-coordinate budget. Include shallow arcs, holes and reversal. Update workspace edges and their checks together. |
 | V51.5 | Section cache | Compare cached and individual cuts at Z = 45 mm. Include a second occurrence offset by 0.0005 mm and a 1,200 mm part tilted by 0.00004 rad. Check plane residuals, closure, dimensions and quality, also under mirror and reordered instances. |
-| V51.7 | Generated face identity | Two openings with aligned heads and sills resolve to four distinct faces through edits, undo and reopen. Use generating spans and bounded support. Genuine ambiguity blocks dependent writes. Carry the fixture into our extrusion and cut stages. |
+| V51.6 | Profile and section integration (U3) | Use the shared local-origin maths. Squares of side 0.05 and 0.1 mm at 8.5 km retain orientation and area within the stored-coordinate budget. Include shallow arcs, holes and reversal. Update workspace edges and their checks together. |
 
 ### From profiles to a linked project
 
 | Step | Work | Done when |
 |---|---|---|
-| Linked 2D | Extract authored data at the first shared figure | Two scaled views share one editable figure. Old files open, paper annotations stay fixed and ambiguous dimensions are unresolved. |
-| K2 | Region sweep and section, then separate Boolean tests | Check the polygonal prism and holes against analytic volume and cuts. Pass [the linked opening](docs/ARCHITECTURE.md#the-first-linked-project) by hand and through the same command port. Wake 3D only for qualified tools. |
+| K2a | Sweep a region with holes, and cut a section, in our own kernel | The flat frame's volume and section match their closed forms. The body returns which profile segment made each face, so two openings with aligned heads and sills give four distinct faces (V51.7's fixture), through edits, undo and reopen. Genuine ambiguity blocks dependent writes. |
+| Linked 2D | Extract authored data at the first shared figure | Two scaled views share one editable figure. Old files open, paper annotations stay fixed and ambiguous dimensions are unresolved. Occurrence IDs survive a grid change (the open part of U4). |
+| Linked opening | The first linked project | Pass [the linked opening](docs/ARCHITECTURE.md#the-first-linked-project) by hand and through the same command port. The page wakes 3D only for qualified tools; first check in a browser what U5 still lacks: measurement quality shown apart from validity, and reopen. |
+| K2b | Union, cut and common of flat-faced bodies | The flat frame cut from a box equals the swept one in volume, faces, winding and names. Near-coincident and touching cases give a checked body or a named refusal. |
 | U7 | Optional cleanup and meaning | Preserve rough intent. Review a proposed repair independently of classification. Reopen, undo and replay with the agent disabled. |
 | K3, K4 | Arches, then drawing sets | Reproduce the curved fixture, then issue pinned plans and sections. Verify a revision across the set and a repeatable offline job. |
 | K5, K6 | Detail, exchange and later geometry | Qualify by consuming use and independent checks under [KERNEL](docs/KERNEL.md#operations-and-queries-by-stage). Retire comparison code by capability. |
