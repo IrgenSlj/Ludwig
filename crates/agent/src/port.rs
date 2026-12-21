@@ -61,6 +61,13 @@ pub struct Refusal {
     pub message: String,
 }
 
+impl Refusal {
+    /// A commit named another proposal. A model can misspell a long id, so the answer spells the right one.
+    pub(crate) fn superseded(latest: &str) -> Self {
+        Self { code: "superseded", message: format!("this connection's latest proposal is `{latest}`") }
+    }
+}
+
 /// The drawing port over a single writer.
 pub trait Document {
     fn rows(&self) -> Vec<Row>;

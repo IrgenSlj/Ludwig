@@ -310,3 +310,19 @@ fn a_summary_names_what_a_proposal_does_and_each_failed_check() {
         "line on sheet-1: makes 1 item (length 50); 2 of 3 checks failed: item 0 is 50 long, not 49; item 3 has no length."
     );
 }
+
+#[test]
+fn a_commit_that_misspells_its_proposal_is_told_the_latest_one() {
+    for ask in [true, false] {
+        let mut pad = pad();
+        let mut doc = PadDocument::new(&mut pad);
+        let mut t = if ask { table().asking() } else { table() };
+        call(&mut t, &mut doc, "inspect", json!({"what": "items"}));
+        let args = json!({"revision": 0, "sheet": "sheet-1", "row": "line", "args": line(), "checks": []});
+        let id = call(&mut t, &mut doc, "propose", args)["proposal"].as_str().unwrap().to_owned();
+        let (code, message) = refused(&mut t, &mut doc, "commit", json!({"proposal": id.replacen('4', "", 1)}));
+        assert_eq!(code, "superseded");
+        assert!(message.contains(&id), "{message}");
+        assert_eq!(doc.pad().revision(), 0);
+    }
+}

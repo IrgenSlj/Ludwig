@@ -1,5 +1,9 @@
+use ludwig_agent::pad::PadDocument;
 use ludwig_agent::run::{Budget, Effect, Input, Limits, Meter, Outcome, Run};
+use ludwig_agent::tools::Table;
 use ludwig_llm::{Event, Failure, Message, Part, Request, Script, ScriptedModel, StopReason, Usage};
+use ludwig_sketchbook::pad::{Config, Pad};
+use ludwig_sketchbook::tool::catalogue::Catalogue;
 use serde_json::json;
 
 fn calls(stop: StopReason) -> Script {
@@ -113,14 +117,8 @@ fn a_transport_error_finishes_without_forwarding_a_partial_call() {
     );
 }
 
-#[test]
-fn a_completed_approval_keeps_its_receipt_when_the_clock_expires() {
-    use ludwig_agent::{pad::PadDocument, tools::Table};
-    use ludwig_sketchbook::{
-        pad::{Config, Pad},
-        tool::catalogue::Catalogue,
-    };
-
+/// A run at its approval of a checked line, `spent` ms after its start, with the table and drawing it asks for.
+fn at_approval(limits: Limits, spent: u64, then: impl FnOnce(Run, Table, PadDocument<'_>, u32, String)) {
     let mut pad = Pad::new(Config {
         project: "test".into(),
         seed: 7,
@@ -144,24 +142,48 @@ fn a_completed_approval_keeps_its_receipt_when_the_clock_expires() {
     let mut script = calls(StopReason::ToolUse);
     let Part::ToolCall { arguments, .. } = &mut script.parts[0] else { panic!() };
     *arguments = json!({"proposal":id});
-    let mut run = Run::new(Request::default(), Limits { elapsed_ms: 10, ..Limits::default() });
+    let mut run = Run::new(Request::default(), limits);
     let request = step(&mut run, Input::Start("Approve the line".into()));
-    let effects = step(&mut run, reply(&request, &mut ScriptedModel::new([script])));
+    let meter = Meter { elapsed_ms: spent, cost_micros: 0 };
+    let effects = run.step(reply(&request, &mut ScriptedModel::new([script])), meter);
     let [Effect::Call { sequence, call }] = effects.as_slice() else { panic!() };
     let result = table.call(&mut doc, &call.name, &call.arguments);
-    let ask = step(&mut run, Input::ToolDone { sequence: *sequence, result });
+    let ask = run.step(Input::ToolDone { sequence: *sequence, result }, meter);
     assert!(
         matches!(ask.as_slice(), [Effect::Ask { sequence: active, pending }] if active == sequence && pending.id == id)
     );
     assert_eq!(doc.pad().revision(), 0);
-    assert!(step(&mut run, Input::Decision { sequence: *sequence, proposal: "another".into(), yes: true }).is_empty());
-    let apply = step(&mut run, Input::Decision { sequence: *sequence, proposal: id.clone(), yes: true });
-    assert_eq!(apply, [Effect::Apply { sequence: *sequence, proposal: id.clone() }]);
-    let result = table.approved(&mut doc, &id);
-    assert_eq!(doc.pad().revision(), 1);
-    let ended = run.step(Input::Applied { sequence: *sequence, result }, Meter { elapsed_ms: 10, cost_micros: 0 });
-    assert_eq!(ended, [Effect::Done(Outcome::Budget(Budget::Time))]);
-    assert!(
-        matches!(run.messages().last(), Some(ludwig_llm::Input::ToolResult { is_error:false, content, .. }) if content.contains("\"revision\":1"))
-    );
+    then(run, table, doc, *sequence, id);
+}
+
+#[test]
+fn a_completed_approval_keeps_its_receipt_when_the_clock_expires() {
+    at_approval(Limits { elapsed_ms: 10, ..Limits::default() }, 0, |mut run, mut table, mut doc, sequence, id| {
+        assert!(step(&mut run, Input::Decision { sequence, proposal: "another".into(), yes: true }).is_empty());
+        let apply = step(&mut run, Input::Decision { sequence, proposal: id.clone(), yes: true });
+        assert_eq!(apply, [Effect::Apply { sequence, proposal: id.clone() }]);
+        let result = table.approved(&mut doc, &id);
+        assert_eq!(doc.pad().revision(), 1);
+        let ended = run.step(Input::Applied { sequence, result }, Meter { elapsed_ms: 10, cost_micros: 0 });
+        assert_eq!(ended, [Effect::Done(Outcome::Budget(Budget::Time))]);
+        assert!(
+            matches!(run.messages().last(), Some(ludwig_llm::Input::ToolResult { is_error:false, content, .. }) if content.contains("\"revision\":1"))
+        );
+    });
+}
+
+#[test]
+fn the_time_the_person_takes_to_answer_is_not_the_runs() {
+    const HOUR: u64 = 3_600_000;
+    for (then_ms, ends) in [(5, false), (6, true)] {
+        at_approval(Limits { elapsed_ms: 10, ..Limits::default() }, 4, |mut run, _, _, sequence, proposal| {
+            let mut at = |input, elapsed_ms| run.step(input, Meter { elapsed_ms, cost_micros: 0 });
+            assert!(at(Input::Tick, HOUR).is_empty());
+            let decision = Input::Decision { sequence, proposal: proposal.clone(), yes: false };
+            assert!(matches!(at(decision, 2 * HOUR).as_slice(), [Effect::Request { turn: 2, .. }]));
+            let ended = at(Input::Tick, 2 * HOUR + then_ms);
+            assert_eq!(ended.last() == Some(&Effect::Done(Outcome::Budget(Budget::Time))), ends, "{ended:?}");
+            assert_eq!(run.time_left_ms(), 6 - then_ms);
+        });
+    }
 }

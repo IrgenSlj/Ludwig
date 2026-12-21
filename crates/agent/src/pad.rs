@@ -131,7 +131,7 @@ impl Document for PadDocument<'_> {
         let (expected_scope, expected_id) =
             self.proposed.as_ref().ok_or_else(|| refuse("nothing_proposed", "nothing proposed on this connection"))?;
         if expected_scope != scope || expected_id != id {
-            return Err(refuse("superseded", "the approval does not identify this connection's latest proposal"));
+            return Err(Refusal::superseded(expected_id));
         }
         self.pad.commit_proposal(scope.revision, id).map_err(refusal)?;
         self.proposed = None;

@@ -8,8 +8,10 @@ mod race;
 use super::book::with_book;
 use ludwig_agent::port::Document;
 use ludwig_agent::run::{Budget, Effect, Input, Limits, Meter, Outcome, Run};
-use ludwig_agent::tools::Table;
-use ludwig_llm::{Event, Failure, Input as MessageInput, Message, Part, Request, Script, ScriptedModel, StopReason};
+use ludwig_agent::tools::{GUIDE, Table};
+use ludwig_llm::{
+    Event, Failure, Input as MessageInput, Message, Part, Request, Script, ScriptedModel, StopReason, Usage,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::VecDeque;
@@ -19,6 +21,8 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 const MAX_SCRIPT_BYTES: u64 = 1024 * 1024;
+/// A call takes a few hundred tokens; a reply this long has lost its way.
+const MAX_REPLY_TOKENS: u32 = 4096;
 
 pub(super) fn run(args: &[String]) -> Result<ExitCode, String> {
     match args {
@@ -152,12 +156,16 @@ fn resolve(value: &mut Value, messages: &[MessageInput]) -> Result<(), String> {
 
 fn drive(book: &mut dyn Document, mut host: impl Host, mut out: impl Write) -> Result<ExitCode, String> {
     let mut table = Table::new(&ludwig_drafting::ARGUMENTS).asking();
-    let request = Request { model: host.model().into(), tools: table.model_tools(), ..Request::default() };
-    let limits = Limits::default();
-    let mut run = Run::new(request, limits);
+    let request = Request {
+        model: host.model().into(),
+        system: Some(GUIDE.into()),
+        tools: table.model_tools(),
+        max_tokens: Some(MAX_REPLY_TOKENS),
+        ..Request::default()
+    };
+    let mut run = Run::new(request, Limits::default());
     let mut next = Input::Start(host.task().into());
     let start = Instant::now();
-    let deadline = start + Duration::from_millis(limits.elapsed_ms);
     let mut reported = 0;
     loop {
         let elapsed_ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
@@ -174,7 +182,11 @@ fn drive(book: &mut dyn Document, mut host: impl Host, mut out: impl Write) -> R
         reported = run.messages().len();
         let Some(effect) = effects.into_iter().last() else { return Err("the agent has no next step".into()) };
         next = match effect {
-            Effect::Request { turn, request } => Input::ModelDone { turn, message: host.reply(&request, deadline) },
+            Effect::Request { turn, request } => {
+                let message = host.reply(&request, Instant::now() + Duration::from_millis(run.time_left_ms()));
+                record(&mut out, said(turn, &message))?;
+                Input::ModelDone { turn, message }
+            }
             Effect::Call { sequence, call } => {
                 Input::ToolDone { sequence, result: table.call(book, &call.name, &call.arguments) }
             }
@@ -212,6 +224,22 @@ fn reply(turn: Option<Turn>, request: &Request) -> Message {
         unreachable!("every scripted reply ends with one message")
     };
     message
+}
+
+/// One reply as the record keeps it: what the model said, the calls it asked for and what it cost.
+fn said(turn: u32, message: &Message) -> Value {
+    let calls: Vec<_> = message
+        .calls()
+        .filter_map(|part| match part {
+            Part::ToolCall { id, name, arguments, malformed } => {
+                Some(json!({"id":id,"name":name,"args":arguments,"malformed":malformed}))
+            }
+            _ => None,
+        })
+        .collect();
+    let Usage { input_tokens, output_tokens, .. } = message.usage;
+    json!({"event":"reply","turn":turn,"text":message.text(),"calls":calls,"cut":message.stop == StopReason::Length,
+        "input_tokens":input_tokens,"output_tokens":output_tokens})
 }
 
 fn record(out: &mut impl Write, value: Value) -> Result<(), String> {

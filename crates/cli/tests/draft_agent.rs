@@ -162,6 +162,9 @@ fn a_loopback_chat_stream_saves_only_after_terminal_approval() {
             assert_eq!(body["model"], "fixture");
             assert_eq!(body["stream"], true);
             assert_eq!(body["tools"].as_array().unwrap().len(), 5);
+            assert_eq!(body["max_tokens"], 4096);
+            assert_eq!(body["messages"][0]["role"], "system");
+            assert_eq!(body["messages"][1]["content"], "Draw a 3000 mm line");
             let answer: Value = if turn == 0 {
                 Value::Null
             } else {

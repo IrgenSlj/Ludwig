@@ -1,6 +1,6 @@
 # The model, drawings and agent
 
-**Now:** [N3 in PLAN](../PLAN.md#now-and-next). The five saved-book scripts pass and the loopback transport is connected. Fit the limits to a live model next.
+**Now:** [N3 in PLAN](../PLAN.md#now-and-next). The five saved-book scripts pass and the loopback transport is connected, within limits measured on a live model. Replay the five tasks over it next.
 [PLAN](../PLAN.md#now-and-next) owns the queue. The [project architecture](ARCHITECTURE.md#project-architecture)
 shows how the existing 2D tools can reach a linked model. [PLANE](PLANE.md) and [KERNEL](KERNEL.md) own
 geometry qualification.
@@ -177,6 +177,10 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   connection open costs no wait; a body cut before its framing ends gives no tool call. A refused request shows the
   server's message, at most 1 KiB. Each proposal is asked on stderr: only the whole word `yes` saves, and the end
   of the input cancels the run.
+  The system text (`ludwig_agent::tools::GUIDE`) states the units, the order of the calls and what to do after a
+  refusal. A run has 12 rounds, 131,072 tokens, 32 calls and 120 s, and the time the person takes to answer is not
+  counted; one reply has 4,096 tokens. The first round reads 5,400 tokens, nearly all of it the tools, and every
+  round reads the conversation again. The record on stdout has one line for each reply, with its calls and tokens.
 
   Later comes the app's
   agent panel, whose loop runs in the native process that holds the key, while the page shows the turns and the

@@ -53,7 +53,7 @@
 -> {"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"commit","arguments":{"proposal":"7-426d1a94a2000000-3"}}}
 <- {"id":15,"jsonrpc":"2.0","result":{"content":[{"text":"{\"code\":\"check_failed\",\"message\":\"required measurement check failed\"}","type":"text"}],"isError":true}}
 -> {"jsonrpc":"2.0","id":16,"method":"tools/call","params":{"name":"commit","arguments":{"proposal":"7-426d1a94a2000000-2"}}}
-<- {"id":16,"jsonrpc":"2.0","result":{"content":[{"text":"{\"code\":\"superseded\",\"message\":\"the approval does not identify this connection's latest proposal\"}","type":"text"}],"isError":true}}
+<- {"id":16,"jsonrpc":"2.0","result":{"content":[{"text":"{\"code\":\"superseded\",\"message\":\"this connection's latest proposal is `7-426d1a94a2000000-3`\"}","type":"text"}],"isError":true}}
 ---
 # 2025-06-18 asks with no mode.
 -> {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{"elicitation":{}},"clientInfo":{"name":"test","version":"1"}}}

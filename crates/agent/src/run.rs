@@ -8,6 +8,7 @@ use std::collections::{BTreeSet, VecDeque};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Meter {
+    /// Time since the run started. The run leaves out what the person takes to answer an approval.
     pub elapsed_ms: u64,
     /// Total cost reported by the host, in millionths of its chosen currency unit.
     pub cost_micros: u64,
@@ -16,15 +17,19 @@ pub struct Meter {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Limits {
     pub rounds: u32,
+    /// Input and output of every round: a round's input counts the whole conversation again.
     pub tokens: u64,
     pub tool_calls: u32,
+    /// The run's own time, without the person's.
     pub elapsed_ms: u64,
     pub cost_micros: Option<u64>,
 }
 
 impl Default for Limits {
     fn default() -> Self {
-        Self { rounds: 12, tokens: 32_768, tool_calls: 32, elapsed_ms: 120_000, cost_micros: None }
+        // Measured 2026-12-21 on a local 9B model: the first round reads 5,400 tokens, nearly all of it the tools,
+        // and each later one up to 1,200 more. Twelve such rounds come to about 100,000.
+        Self { rounds: 12, tokens: 131_072, tool_calls: 32, elapsed_ms: 120_000, cost_micros: None }
     }
 }
 
@@ -93,6 +98,8 @@ pub struct Run {
     request: Request,
     limits: Limits,
     meter: Meter,
+    /// The part of the elapsed time the person took to answer.
+    asking_ms: u64,
     state: State,
     rounds: u32,
     tokens: u64,
@@ -106,6 +113,7 @@ impl Run {
             request,
             limits,
             meter: Meter::default(),
+            asking_ms: 0,
             state: State::Idle,
             rounds: 0,
             tokens: 0,
@@ -122,6 +130,11 @@ impl Run {
         &self.request.messages
     }
 
+    /// What is left of the run's own time: how long the host may wait for the next answer.
+    pub fn time_left_ms(&self) -> u64 {
+        self.limits.elapsed_ms.saturating_sub(self.meter.elapsed_ms - self.asking_ms)
+    }
+
     /// Advance one effect or update the time and cost while the host is waiting.
     pub fn step(&mut self, input: Input, meter: Meter) -> Vec<Effect> {
         if self.is_done() {
@@ -130,7 +143,11 @@ impl Run {
         if input == Input::Cancel {
             return self.interrupt(Outcome::Cancelled);
         }
-        self.meter.elapsed_ms = self.meter.elapsed_ms.max(meter.elapsed_ms);
+        let elapsed_ms = self.meter.elapsed_ms.max(meter.elapsed_ms);
+        if matches!(self.state, State::Approval(..)) {
+            self.asking_ms += elapsed_ms - self.meter.elapsed_ms;
+        }
+        self.meter.elapsed_ms = elapsed_ms;
         self.meter.cost_micros = self.meter.cost_micros.max(meter.cost_micros);
         if let Some(budget) = self.budget() {
             // A completed apply can already have published a revision. Keep its receipt.
@@ -175,7 +192,7 @@ impl Run {
     }
 
     fn budget(&self) -> Option<Budget> {
-        if self.meter.elapsed_ms >= self.limits.elapsed_ms {
+        if self.time_left_ms() == 0 {
             Some(Budget::Time)
         } else if self.limits.cost_micros.is_some_and(|max| self.meter.cost_micros >= max) {
             Some(Budget::Cost)
