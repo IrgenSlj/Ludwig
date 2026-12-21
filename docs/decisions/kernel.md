@@ -127,6 +127,24 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
 - **Reverses if:** a project needs more than ±10 km in one model; that is a
   second model with its own map conversion, not a larger extent.
 
+## A corner is stored, a face keeps its plane (K1, 2026-12-21)
+
+- **Decision:** a body stores each vertex's position once, with its tolerance, and each face's plane as its maker gave
+  it. A motion moves both. Whether a vertex lies on a plane compares its distance with its tolerance. The faces round
+  a vertex are its support; nothing else records it. Vertices nearer than their joined tolerance are a fault that names
+  both. An operation that must merge several needs one point within every tolerance, or it refuses.
+- **Evidence** (tolerance 1e-6 mm). After 100 motions at 8.5 km a stored corner is 2.5e-8 mm off its planes. All 10,520
+  sections of a turned 40-floor tower and of the frame, many exactly at a floor, sill or head, close with the right
+  area. In 3,000 cuts one after another, half within three tolerances of a corner, 11 are refused by name and no
+  corner leaves its tolerance.
+- **Rejected:** corners derived from three planes, with exact signs. Turned planes round to different values, so a cut
+  along a cap went wrong in 759 of 10,520 sections until a tolerance merged the planes. Where more than three faces
+  meet, as at the peak of a hipped roof, the planes share no point after a turn: two choices of three gave opposite
+  sides in 169 of 300 turns. Between nearly parallel faces the derived corner lay up to 50 mm away. Merging corners in
+  storage order: the number left depended on the order.
+- **Would reverse:** an operation whose decisions on stored corners contradict each other inside the tolerance and
+  cannot be refused; then that operation decides on planes, and storage stays.
+
 ## Topology references are generative names (2026-12-09)
 
 - **Decision:** selections, measurements and dimensions refer to a face by
