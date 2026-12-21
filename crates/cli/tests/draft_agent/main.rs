@@ -8,14 +8,18 @@ use serde_json::{Value, json};
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const EMPTY: &str = r#"{"format":"ludwig.sketch/1","project":"p","sheets":[]}"#;
 const DRAW_LINE: &str = include_str!("../../../../fixtures/agent/draw-line.json");
 
+/// A new directory. The count tells apart tests that start within one tick of the clock.
 fn fixture_dir() -> PathBuf {
+    static COUNT: AtomicU32 = AtomicU32::new(0);
+    let count = COUNT.fetch_add(1, Ordering::Relaxed);
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("ludwig-draft-agent-{}-{now}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("ludwig-draft-agent-{}-{now}-{count}", std::process::id()));
     fs::create_dir(&dir).unwrap();
     dir
 }
