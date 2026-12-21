@@ -7,6 +7,7 @@ import { gzipSize } from './gzip.mjs';
 import { ANALYSIS_GZIP, BUDGET, DRAFTING_GZIP, check, fails } from './pad-check/common.mjs';
 import { bytes, lat, p, STROKES, book, loadMs } from './pad-check/pad.mjs';
 import { dBytes, aBytes, dP99, dimP99, denseP95, fP99, hP99 } from './pad-check/drafting.mjs';
+import { regionBench } from './pad-check/regions.mjs';
 
 const { size: gzip, zlib } = gzipSize(bytes);
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);
@@ -32,7 +33,7 @@ const report = {
   input: { n: lat.length, p50: +p(0.5).toFixed(4), p99: +p(0.99).toFixed(4), max: +lat.at(-1).toFixed(3) },
   load: { strokes: STROKES, bookBytes: book.length, ms: +loadMs.toFixed(1) },
   drafting: { raw: dBytes.length, gzip: dGzip, gzipBudget: DRAFTING_GZIP, hoverP99: +dP99.toFixed(4), dimensionHoverP99: +dimP99.toFixed(4), denseHoverP95: +denseP95.toFixed(4), hatchHoverP99: +hP99.toFixed(4) },
-  analysis: { raw: aBytes.length, gzip: aGzip, gzipBudget: ANALYSIS_GZIP, boundaryHoverP99: +fP99.toFixed(4) },
+  analysis: { raw: aBytes.length, gzip: aGzip, gzipBudget: ANALYSIS_GZIP, boundaryHoverP99: +fP99.toFixed(4), regions: await regionBench(aBytes) },
   budget: BUDGET,
   fails,
 };

@@ -15,6 +15,7 @@ mod faces;
 use crate::curve::{Arc, Curve, Seg};
 use crate::hit::{Hit, hits};
 use ludwig_math::area::{Moments, Span, loop_moments, loop_winding};
+use ludwig_math::interval::Box2;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{MAX_TOL, Tol};
 use ludwig_math::vec::Point2;
@@ -87,11 +88,22 @@ impl Graph {
     /// The face holding `p`: its boundary winds round `p` and none of its holes does. `None` outside every face, as
     /// in a region left open ([`Graph::open_ends`]).
     pub fn face_at(&self, p: Point2) -> Option<usize> {
+        self.face_at_where(p, |_| true)
+    }
+
+    pub(crate) fn face_at_where(&self, p: Point2, mut candidate: impl FnMut(usize) -> bool) -> Option<usize> {
         let round = |cycle: &[usize]| {
             let (points, spans) = self.outline(cycle);
             loop_winding(&points, &spans, p) != 0
         };
-        self.faces.iter().position(|f| round(&f.boundary) && !f.holes.iter().any(|h| round(h)))
+        self.faces
+            .iter()
+            .enumerate()
+            .find_map(|(i, f)| (candidate(i) && round(&f.boundary) && !f.holes.iter().any(|h| round(h))).then_some(i))
+    }
+
+    pub(crate) fn face_bounds(&self) -> impl Iterator<Item = Box2> {
+        self.faces.iter().map(|f| faces::bounds(&self.vertices, &self.edges, &f.boundary))
     }
 
     /// A face's area, centroid and perimeter, net of its holes; its holes' edges count in the perimeter.

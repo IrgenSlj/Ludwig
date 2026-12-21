@@ -10,6 +10,7 @@ use crate::curve::{Arc, Circle, Curve, Refusal as CurveRefusal, Seg};
 use crate::graph::{Graph, Refusal, arrange};
 use crate::path::{Path, Span};
 use ludwig_math::area::Moments;
+use ludwig_math::interval::Box2;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
 
@@ -42,12 +43,16 @@ pub enum Miss {
 /// The face of `curves`' arrangement that holds `p`.
 pub fn find(curves: &[Curve], p: Point2, tol: Tol) -> Result<Region, Miss> {
     let g = arrange(curves, tol).map_err(Miss::Arrange)?;
-    let Some(face) = g.face_at(p) else {
+    locate(&g, g.face_at(p), p, tol)
+}
+
+fn locate(g: &Graph, face: Option<usize>, p: Point2, tol: Tol) -> Result<Region, Miss> {
+    let Some(face) = face else {
         return Err(Miss::Open(g.open_ends(p).into_iter().take(ENDS).map(|v| g.vertices[v]).collect()));
     };
     let f = &g.faces[face];
     let loops =
-        std::iter::once(&f.boundary).chain(&f.holes).map(|cycle| closed(&g, cycle, tol)).collect::<Result<_, _>>()?;
+        std::iter::once(&f.boundary).chain(&f.holes).map(|cycle| closed(g, cycle, tol)).collect::<Result<_, _>>()?;
     Ok(Region { loops, moments: g.measure(face) })
 }
 
@@ -99,9 +104,48 @@ pub fn ask(curves: &[Curve], p: Point2, tol: Tol) -> Vec<u8> {
 
 /// Answers a question from [`ask`]: the analysis module's whole work. A question it cannot read gets no bytes.
 pub fn serve(question: &[u8]) -> Vec<u8> {
-    let Some((curves, p, tol)) = question_of(question) else { return Vec::new() };
+    let Some((tol, p, geometry)) = question_of(question) else { return Vec::new() };
+    let Some(curves) = curves_of(geometry) else { return Vec::new() };
+    reply(find(&curves, p, tol))
+}
+
+/// One arrangement for the latest question's exact geometry and tolerance. The cursor is read on every call.
+#[derive(Default)]
+pub struct Cache {
+    current: Option<Cached>,
+}
+
+struct Cached {
+    tol: Tol,
+    geometry: Vec<u8>,
+    arrangement: Result<(Graph, Vec<Box2>), Refusal>,
+}
+
+impl Cache {
+    pub fn serve(&mut self, question: &[u8]) -> Vec<u8> {
+        let Some((tol, p, geometry)) = question_of(question) else { return Vec::new() };
+        let cached = match &mut self.current {
+            Some(cached) if cached.tol == tol && cached.geometry == geometry => cached,
+            slot => {
+                let Some(curves) = curves_of(geometry) else { return Vec::new() };
+                *slot = None;
+                let arrangement = arrange(&curves, tol).map(|graph| {
+                    let bounds = graph.face_bounds().collect();
+                    (graph, bounds)
+                });
+                slot.insert(Cached { tol, geometry: geometry.to_vec(), arrangement })
+            }
+        };
+        reply(match &cached.arrangement {
+            Ok((g, bounds)) => locate(g, g.face_at_where(p, |i| bounds[i].contains(p, tol)), p, tol),
+            Err(refusal) => Err(Miss::Arrange(*refusal)),
+        })
+    }
+}
+
+fn reply(found: Result<Region, Miss>) -> Vec<u8> {
     let mut w = vec![VERSION];
-    match find(&curves, p, tol) {
+    match found {
         Ok(r) => {
             w.push(0);
             let m = r.moments;
@@ -201,11 +245,16 @@ pub fn answer(bytes: &[u8], tol: Tol) -> Option<Result<Region, Miss>> {
     r.0.is_empty().then_some(out)
 }
 
-fn question_of(bytes: &[u8]) -> Option<(Vec<Curve>, Point2, Tol)> {
+fn question_of(bytes: &[u8]) -> Option<(Tol, Point2, &[u8])> {
     let mut r = Reader(bytes);
     (r.byte()? == VERSION).then_some(())?;
     let tol = Tol::new(r.num()?)?;
     let p = r.point()?;
+    Some((tol, p, r.0))
+}
+
+fn curves_of(bytes: &[u8]) -> Option<Vec<Curve>> {
+    let mut r = Reader(bytes);
     // The curves were checked where they were made; they cross as they are stored.
     let curves = r.list(|r| match r.byte()? {
         0 => Some(Curve::Seg(Seg::stored(r.point()?, r.point()?))),
@@ -213,7 +262,7 @@ fn question_of(bytes: &[u8]) -> Option<(Vec<Curve>, Point2, Tol)> {
         2 => Some(Curve::Circle(Circle::stored(r.point()?, r.num()?))),
         _ => None,
     })?;
-    r.0.is_empty().then_some((curves, p, tol))
+    r.0.is_empty().then_some(curves)
 }
 
 fn num(w: &mut Vec<u8>, x: f64) {

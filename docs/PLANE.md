@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** V51.10 interactive regions after N11.
+**Now:** [N3 in PLAN](../PLAN.md#now-and-next). M9 is the next 2D kernel step.
 See [PLAN, Now and next](../PLAN.md#now-and-next). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)). N11 has
 one MCP run in `crates/cli/tests/draft_mcp.rs` (snapped refs, a boundary with a hole, a dimension, commit, reopen,
@@ -605,6 +605,12 @@ M13, plot with M14.
 
 One entry per finished milestone, newest first; the longer entries (sizes, commits, what grew) are in git history.
 
+- **V51.10, interactive regions (2026-12-21).** The analysis module keeps one arrangement for identical
+  curve bytes and tolerance. Winding still decides the face. The 64, 256 and 1,024-circle warm pick p99s are
+  0.0062, 0.0104 and 0.0246 ms. At 1,024 circles the cold median is 15.58 ms and peak Wasm linear memory is
+  2,293,760 bytes. The dense test changes a radius and restores it, comparing replies with clean instances.
+  To try it on the test site, use Boundary on a rectangle, add a circle inside it, and undo. The preview
+  shows the added hole and then the original rectangle.
 - **N11, 2D acceptance (2026-12-20).** Set a fresh page to A4 at 1:50. Draw a 20 mm wide arch with a round
   4 mm radius opening. Dimension the bottom midpoint to the left corner and trim the right side. Reopen to
   find the original midpoint reference, a 500 mm dimension, a 20 mm right side and both closed rims. The

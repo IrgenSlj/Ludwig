@@ -440,6 +440,14 @@ const wiredRim = wired.call({ id: 'boundary', args: { at: [1, 1] } });
 check(wiredRim.made.length === 1 && wiredRim.made[0].length === 40, 'only the square contributes to its boundary length');
 const wiredHatch = wired.call({ id: 'hatch', args: { at: [1, 1], material: 'LW-RC' } });
 check(wiredHatch.made.length === 1 && !wiredHatch.made[0].body.holes?.length, 'loose strokes create no hatch hole');
+const wiredCircle = wired.call({ id: 'circle', args: { center: [7, 7], radius: 1 } });
+wired.commit(wiredCircle);
+const wiredWithHole = wired.call({ id: 'boundary', args: { at: [1, 1] } });
+check(wiredWithHole.made.length === 2, 'the boundary sees a new hole after a drawing edit');
+wired.command({ do: 'undo' });
+const wiredUndone = wired.call({ id: 'boundary', args: { at: [1, 1] } });
+check(wiredUndone.made.length === 1 && bits(wiredUndone.made[0].body) === bits(wiredRim.made[0].body),
+  'the boundary sees the exact original loop after undo');
 
 // Boundary and the section hatch in the page: the fixture's calls replayed give the native bridge's answers to the
 // bit; a pick gives the call's paths; a hover over the arched frame stays inside the input budget.

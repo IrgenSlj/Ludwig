@@ -11,6 +11,7 @@ use std::cell::RefCell;
 
 thread_local! {
     static IO: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    static REGIONS: RefCell<ludwig_plane::region::Cache> = RefCell::default();
 }
 
 /// The exchange buffer's address in linear memory; it moves when the buffer grows.
@@ -38,7 +39,9 @@ pub extern "C" fn io_reserve(n: u32) -> u32 {
 pub extern "C" fn analysis_serve(n: u32) -> u32 {
     IO.with(|io| {
         let mut io = io.borrow_mut();
-        let answer = io.get(..n as usize).map_or_else(Vec::new, ludwig_plane::region::serve);
+        let answer = io
+            .get(..n as usize)
+            .map_or_else(Vec::new, |question| REGIONS.with(|regions| regions.borrow_mut().serve(question)));
         *io = answer;
         io.len() as u32
     })

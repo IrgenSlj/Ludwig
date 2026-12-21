@@ -7,7 +7,7 @@ verbatim messages are kept locally in `lab/research/owner-notes/verbatim.md`. An
 How the work runs, the gates and when work stops for the owner: [AGENTS.md](../AGENTS.md). A question for the owner
 gets its line here, in full, when it arises: session notes do not survive a compressed context (T9).
 
-**Now:** [V51.10 interactive regions](../PLAN.md#now-and-next). V53 approved 2026-12-19. Q23 answered in V63.
+**Now:** [N3 direct loop and owner's host](../PLAN.md#now-and-next). V53 approved 2026-12-19. Q23 answered in V63.
 
 ## Waiting on the owner
 

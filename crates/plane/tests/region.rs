@@ -5,7 +5,7 @@ use ludwig_math::tol::Tol;
 use ludwig_math::vec::Point2;
 use ludwig_plane::curve::{Arc, Circle, Curve, Refusal as CurveRefusal, Seg};
 use ludwig_plane::graph::{Refusal, arrange};
-use ludwig_plane::region::{Miss, Region, answer, ask, find, serve};
+use ludwig_plane::region::{Cache, Miss, Region, answer, ask, find, serve};
 
 const T: Tol = Tol::RESOLUTION;
 
@@ -112,4 +112,25 @@ fn bytes_from_another_build_get_no_answer() {
     assert!(answer(&[], T).is_none());
     assert!(answer(&reply[..reply.len() - 1], T).is_none(), "cut short");
     assert!(answer(&[reply.as_slice(), &[0]].concat(), T).is_none(), "a byte too many");
+}
+
+#[test]
+fn cached_picks_agree_with_fresh_arrangements_after_edits_and_undo() {
+    let original = frame();
+    let mut edited = original.clone();
+    edited.push(Circle::new(p(600.0, 800.0), 100.0, T).unwrap().into());
+    let inside_opening = p(600.0, 800.0);
+    let outside = p(-50.0, 800.0);
+    let arch = p(600.0, 1530.0);
+    let mut cache = Cache::default();
+    let original_reply = serve(&ask(&original, inside_opening, T));
+    let edited_reply = serve(&ask(&edited, inside_opening, T));
+    assert_ne!(original_reply, edited_reply);
+    for curves in [&original, &edited, &original] {
+        for at in [inside_opening, arch, outside, p(600.0, 900.0), p(0.0, 0.0)] {
+            let question = ask(curves, at, T);
+            assert_eq!(cache.serve(&question), serve(&question), "{at:?}");
+            assert!(cache.serve(&question[..question.len() - 1]).is_empty());
+        }
+    }
 }

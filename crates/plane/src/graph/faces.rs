@@ -14,6 +14,7 @@
 use super::{Edge, Face, Refusal, origin};
 use crate::curve::Curve;
 use ludwig_math::area::{Span, loop_area, loop_winding};
+use ludwig_math::interval::Box2;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{MAX_TOL, Tol};
 use ludwig_math::vec::{Point2, Vec2};
@@ -152,12 +153,17 @@ pub(super) fn trace(
         face_of[k] = faces.len();
         faces.push(face);
     }
+    let cycle_bounds: Vec<_> = cycles.iter().map(|cycle| bounds(vertices, edges, cycle)).collect();
     let mut outside = Vec::new();
     for (p, &o) in outer.iter().enumerate() {
         let probe = vertices[origin(edges, cycles[o][0])];
         let mut best: Option<usize> = None;
         for (k, c) in cycles.iter().enumerate() {
-            if is_outer[k] || home[k] == p || best.is_some_and(|b| areas[b] <= areas[k]) {
+            if is_outer[k]
+                || home[k] == p
+                || best.is_some_and(|b| areas[b] <= areas[k])
+                || !cycle_bounds[k].contains(probe, tol)
+            {
                 continue;
             }
             let (points, spans) = outline(vertices, edges, c);
@@ -180,6 +186,23 @@ pub(super) fn trace(
         }
     }
     Ok((faces, outside))
+}
+
+/// A conservative box for the winding test. An arc can reach beyond its two joined vertices.
+pub(super) fn bounds(vertices: &[Point2], edges: &[Edge], cycle: &[usize]) -> Box2 {
+    let points = cycle.iter().flat_map(|&h| {
+        let edge = &edges[h / 2];
+        let (a, b) = (vertices[edge.from], vertices[edge.to]);
+        if let Curve::Arc(arc) = edge.curve {
+            let c = arc.center();
+            let r = 0.5 * (a.distance(c) + b.distance(c));
+            let radius = Vec2::new(r, r);
+            [a, b, c - radius, c + radius]
+        } else {
+            [a, b, a, b]
+        }
+    });
+    Box2::around(points).expect("a traced boundary has vertices")
 }
 
 /// The cycle's vertices and spans for K0's loop functions.
