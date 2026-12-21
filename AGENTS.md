@@ -75,14 +75,14 @@ leads; their word beats these rules and any tool default.
 ```bash
 cargo fmt --all --check                                  # CI: Linux, default features (no OCCT)
 cargo clippy --workspace --all-targets --locked -- -D warnings
-RUSTFLAGS="-D warnings" cargo test --workspace --locked -q
+RUSTFLAGS="-D warnings" cargo test --workspace --locked -q --no-fail-fast
 cargo deny check                                         # current comparison graph: OCCT, no Truck, no preview-web
-cargo test --target wasm32-wasip1 -p ludwig-math -p ludwig-plane -p ludwig-sketchbook -p ludwig-drafting -p ludwig-material
+cargo test --target wasm32-wasip1 --no-fail-fast -p ludwig-math -p ludwig-plane -p ludwig-sketchbook -p ludwig-drafting -p ludwig-material
 tools/pad.sh && node tools/pad-check.mjs                 # builds the pad's three modules, drives them
 node tools/wasm-size.mjs pad                             # where a module's bytes go (pad, drafting, analysis)
 tools/web.sh && node tools/web-check.mjs                 # builds the test site's engine (Truck), checks it
 node tools/page-check.mjs                                # the issued page's SVG and PDF read back by other readers
-cargo test -p ludwig-cli --features occt                 # OCCT 7.9.3: brew install opencascade, or OCCT_PREFIX
+cargo test -p ludwig-cli --features occt --no-fail-fast  # OCCT 7.9.3: brew install opencascade, or OCCT_PREFIX
 cargo test -p ludwig-engine <name>                       # one test; --test <file> for one test file
 ```
 
