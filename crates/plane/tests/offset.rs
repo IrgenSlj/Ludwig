@@ -2,12 +2,17 @@
 //! an arc's inner side only. Then the raw offset of a path: each join by its closed form, on both sides of a corner.
 
 use ludwig_math::angle::degree;
+use ludwig_math::area;
+use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{EXTENT, Tol};
 use ludwig_math::vec::Point2;
 use ludwig_plane::curve::{Arc, Circle, Curve, Refusal, Seg};
-use ludwig_plane::offset::{Fault, Join, curve, raw};
+use ludwig_plane::offset::{Fault, Join, closed, curve, raw};
 use ludwig_plane::path::{Path, Span};
 use proptest::prelude::*;
+use proptest::strategy::ValueTree;
+use proptest::test_runner::TestRunner;
+use serde_json::Value;
 
 const TOL: Tol = Tol::RESOLUTION;
 
@@ -125,12 +130,44 @@ fn a_corner_is_joined_round_mitred_or_bevelled_on_its_outer_side() {
     assert_eq!(raw(&corner(), 0.0, Join::Round, TOL), Ok(corner()));
 }
 
+/// On the inner side every join is the same: the neighbours are cut where they cross, or the path goes through the
+/// corner when that would take more than a quarter of one.
 #[test]
-fn on_a_corners_inner_side_every_join_is_a_segment_between_the_crossing_ends() {
-    let want = path(p(0.0, 10.0), &[line(100.0, 10.0), line(90.0, 0.0), line(90.0, 100.0)]);
+fn on_a_corners_inner_side_neighbours_are_cut_or_go_through_the_corner() {
     for join in JOINS {
-        assert_eq!(raw(&corner(), 10.0, join, TOL).as_ref(), Ok(&want), "{join:?}");
+        let cut = path(p(0.0, 25.0), &[line(75.0, 25.0), line(75.0, 100.0)]);
+        assert_eq!(raw(&corner(), 25.0, join, TOL), Ok(cut), "{join:?}");
+        let through = path(p(0.0, 30.0), &[line(100.0, 30.0), line(100.0, 0.0), line(70.0, 0.0), line(70.0, 100.0)]);
+        assert_eq!(raw(&corner(), 30.0, join, TOL), Ok(through), "{join:?}");
     }
+}
+
+/// A joint a little off tangent, as drawings have: a line, then an arc or a line. With the distance.
+fn nearly_tangent() -> impl Strategy<Value = (Path, f64)> {
+    let off = (-9.0..-1.0f64, any::<bool>()).prop_map(|(e, up)| 10f64.powf(e) * if up { 1.0 } else { -1.0 });
+    (off, 1.0..200.0f64, any::<bool>(), -90.0..90.0f64).prop_filter_map("a path", |(off, r, arc, d)| {
+        let c = p(100.0 - r * off.sin(), r * off.cos());
+        let (x, mut spans) = (if arc { c.x + r } else { 300.0 }, vec![line(100.0, 0.0)]);
+        spans.push(if arc { turn(c, x, c.y, true) } else { line(x, 200.0 * off.tan()) });
+        spans.extend([line(x, 500.0), line(0.0, 500.0), line(0.0, 0.0)]);
+        Path::new(p(0.0, 0.0), &spans, TOL).ok().map(|path| (path, d))
+    })
+}
+
+/// The arrangement may refuse what it cannot tell apart, by name. The samples are the same on every run.
+#[test]
+fn loops_are_seldom_refused() {
+    let mut runner = TestRunner::deterministic();
+    let mut refused = |loops: BoxedStrategy<(Path, f64)>| {
+        (0..500)
+            .filter(|_| {
+                let (path, d) = loops.new_tree(&mut runner).unwrap().current();
+                matches!(closed(&path, d, Join::Round, TOL), Err(Fault::Arranged(_)))
+            })
+            .count()
+    };
+    assert_eq!(refused(nearly_tangent().boxed()), 0);
+    assert_eq!(refused((prop_oneof![blobs(), rooflines()], -100.0..100.0).boxed()), 0);
 }
 
 /// O4: a corner of any sharpness has an offset on both sides, and turning straight back is a corner too.
@@ -172,11 +209,11 @@ fn tangent_spans_stay_tangent_and_share_one_point() {
 }
 
 #[test]
-fn a_fillet_vanishes_at_its_radius_and_a_segment_stands_for_it_past_that() {
+fn a_fillet_vanishes_at_its_radius_and_goes_through_its_centre_past_that() {
     for join in JOINS {
         let at = path(p(0.0, 50.0), &[line(100.0, 50.0), line(100.0, 200.0)]);
         assert_eq!(raw(&filleted(), 50.0, join, TOL), Ok(at), "{join:?}");
-        let past = path(p(0.0, 60.0), &[line(100.0, 60.0), line(90.0, 50.0), line(90.0, 200.0)]);
+        let past = path(p(0.0, 60.0), &[line(100.0, 60.0), line(100.0, 50.0), line(90.0, 50.0), line(90.0, 200.0)]);
         assert_eq!(raw(&filleted(), 60.0, join, TOL), Ok(past), "{join:?}");
     }
     let half = path(p(100.0, 0.0), &[turn(p(0.0, 0.0), -100.0, 0.0, true)]);
@@ -202,13 +239,232 @@ fn a_closed_path_is_joined_round_its_start() {
     assert!(round.closed());
     assert_eq!(round.curves().len(), 8);
     assert_eq!(round.start(), p(0.0, -10.0));
-    let inner = raw(&square, 10.0, Join::Round, TOL).unwrap();
-    assert!(inner.closed());
-    assert_eq!(inner.curves().len(), 8, "each inner corner has its segment");
+    let small = path(p(10.0, 10.0), &[line(90.0, 10.0), line(90.0, 90.0), line(10.0, 90.0), line(10.0, 10.0)]);
+    assert_eq!(raw(&square, 10.0, Join::Round, TOL), Ok(small));
     let circle = Path::from_circle(Circle::new(p(5.0, 5.0), 40.0, TOL).unwrap(), TOL).unwrap();
     let grown = raw(&circle, -10.0, Join::Round, TOL).unwrap();
     assert_eq!(grown.circle().map(|c| c.radius()), Some(50.0));
     assert_eq!(raw(&circle, 40.0, Join::Round, TOL), Err(Fault::Collapsed));
+}
+
+fn polygon(points: &[(f64, f64)]) -> Path {
+    let spans: Vec<_> = points[1..].iter().chain(&points[..1]).map(|&(x, y)| line(x, y)).collect();
+    path(p(points[0].0, points[0].1), &spans)
+}
+
+/// The points turned about the origin by an angle that no axis shares.
+fn turned(points: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    points.iter().map(|&(x, y)| (0.8 * x - 0.6 * y, 0.6 * x + 0.8 * y)).collect()
+}
+
+fn outline(path: &Path) -> (Vec<Point2>, Vec<area::Span>) {
+    let spans = path.curves().iter().map(|c| match c {
+        Curve::Arc(a) => area::Span::Arc { center: a.center(), ccw: a.ccw() },
+        _ => area::Span::Line,
+    });
+    (path.curves().iter().map(|c| c.ends().unwrap().0).collect(), spans.collect())
+}
+
+/// Signed areas, the greatest first.
+fn areas(loops: &[Path]) -> Vec<f64> {
+    let of = |path: &Path| {
+        assert!(path.closed());
+        let (points, spans) = outline(path);
+        area::loop_area(&points, &spans, TOL).unwrap()
+    };
+    let mut areas: Vec<f64> = loops.iter().map(of).collect();
+    sort_by(&mut areas, |a, b| b.total_cmp(a));
+    areas
+}
+
+fn winds(path: &Path, at: Point2) -> i32 {
+    let (points, spans) = outline(path);
+    area::loop_winding(&points, &spans, at)
+}
+
+fn far(path: &Path, at: Point2) -> f64 {
+    path.curves().iter().filter_map(|c| c.nearest(at)).map(|(_, n)| n.distance(at)).fold(f64::MAX, f64::min)
+}
+
+/// Every loop of `fixtures/plane/offset.json`, run either way, against its closed form and the oracle.
+#[test]
+fn closed_offsets_match_the_closed_forms_and_the_oracle() {
+    let fixture: Value = serde_json::from_str(include_str!("../../../fixtures/plane/offset.json")).unwrap();
+    let within = fixture["area_absolute_tolerance_mm2"].as_f64().unwrap();
+    for case in fixture["cases"].as_array().unwrap() {
+        let id = case["id"].as_str().unwrap();
+        let number = |v: &Value| v.as_f64().unwrap();
+        let points: Vec<_> = case["loop"].as_array().unwrap().iter().map(|p| (number(&p[0]), number(&p[1]))).collect();
+        let join = if case["join"] == "miter" { Join::Miter { limit: 4.0 } } else { Join::Round };
+        let want = case["loops"].as_array().unwrap();
+        // The outside is right of a counter-clockwise loop.
+        let (ccw, d) = (polygon(&points), -number(&case["outward_mm"]));
+        for (path, d, way) in [(reversed(&ccw), -d, -1.0), (ccw, d, 1.0)] {
+            let got = closed(&path, d, join, TOL);
+            if want.is_empty() {
+                assert_eq!(got, Err(Fault::Collapsed), "{id}");
+                continue;
+            }
+            let got = areas(&got.unwrap());
+            assert_eq!(got.len(), want.len(), "{id}");
+            for (area, want) in got.iter().map(|a| a * way).zip(want) {
+                assert!((area - number(&want["area_mm2"])).abs() <= within, "{id}: {area}");
+                assert!((area - number(&want["oracle_mm2"])).abs() <= within, "{id}: {area} against the oracle");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_side_stays_one_span_and_a_circle_one_circle() {
+    let rect = polygon(&[(0.0, 0.0), (100.0, 0.0), (100.0, 60.0), (0.0, 60.0)]);
+    for join in JOINS {
+        let inner = closed(&rect, 10.0, join, TOL).unwrap();
+        assert_eq!(inner.iter().map(|l| l.curves().len()).collect::<Vec<_>>(), [4], "{join:?}");
+    }
+    let circle = Path::from_circle(Circle::new(p(5.0, 5.0), 40.0, TOL).unwrap(), TOL).unwrap();
+    let inner = closed(&circle, 10.0, Join::Round, TOL).unwrap();
+    assert_eq!(inner.iter().map(|l| l.circle().map(|c| c.radius())).collect::<Vec<_>>(), [Some(30.0)]);
+    assert_eq!(closed(&circle, 40.0, Join::Round, TOL), Err(Fault::Collapsed));
+}
+
+/// O2 and O3: opposite sides that fall on each other cancel, on the axes and off them.
+#[test]
+fn a_width_of_twice_the_distance_leaves_nothing() {
+    let rect = [(0.0, 0.0), (100.0, 0.0), (100.0, 60.0), (0.0, 60.0)];
+    let neck = [
+        (0.0, 0.0),
+        (40.0, 0.0),
+        (40.0, 15.0),
+        (80.0, 15.0),
+        (80.0, 0.0),
+        (120.0, 0.0),
+        (120.0, 40.0),
+        (80.0, 40.0),
+        (80.0, 25.0),
+        (40.0, 25.0),
+        (40.0, 40.0),
+        (0.0, 40.0),
+    ];
+    for join in JOINS {
+        for points in [rect.to_vec(), turned(&rect)] {
+            for d in [30.0, 35.0, 60.0, 500.0] {
+                assert_eq!(closed(&polygon(&points), d, join, TOL), Err(Fault::Collapsed), "{join:?} {d}");
+            }
+        }
+        for points in [neck.to_vec(), turned(&neck)] {
+            // The neck is 10 mm wide.
+            assert_eq!(closed(&polygon(&points), 5.0, join, TOL).unwrap().len(), 2, "{join:?}");
+        }
+    }
+}
+
+/// The bevels at the two corners of a 1 mm step lie on one line and overlap.
+#[test]
+fn bevels_that_overlap_make_one_span_either_way() {
+    let step = polygon(&[(0.0, 0.0), (2.0, 0.0), (2.0, 9.0), (1.0, 9.0), (1.0, 10.0), (0.0, 10.0)]);
+    for (path, d) in [(reversed(&step), 4.0), (step, -4.0)] {
+        let got = closed(&path, d, Join::Bevel, TOL).unwrap();
+        assert_eq!(got.iter().map(|l| l.curves().len()).collect::<Vec<_>>(), [8]);
+    }
+}
+
+#[test]
+fn an_offset_outwards_that_closes_round_a_pocket_has_the_pocket_too() {
+    // A square ring, open 10 mm wide on its left side.
+    let ring = [
+        (0.0, 0.0),
+        (100.0, 0.0),
+        (100.0, 100.0),
+        (0.0, 100.0),
+        (0.0, 55.0),
+        (20.0, 55.0),
+        (20.0, 80.0),
+        (80.0, 80.0),
+        (80.0, 20.0),
+        (20.0, 20.0),
+        (20.0, 45.0),
+        (0.0, 45.0),
+    ];
+    let got = areas(&closed(&polygon(&ring), -6.0, Join::Miter { limit: 2.0 }, TOL).unwrap());
+    assert_eq!(got.len(), 2);
+    assert!((got[0] - 112.0 * 112.0).abs() < 1e-6 && (got[1] + 48.0 * 48.0).abs() < 1e-6, "{got:?}");
+}
+
+/// A crescent between two circles that touch at (100, 0): its tip is a cusp, which only the bends tell the side of.
+#[test]
+fn a_cusp_is_capped_on_its_outer_side() {
+    let crescent = path(
+        p(100.0, 0.0),
+        &[turn(p(0.0, 0.0), -100.0, 0.0, true), line(-60.0, 0.0), turn(p(20.0, 0.0), 100.0, 0.0, false)],
+    );
+    let got = closed(&crescent, -10.0, Join::Round, TOL).unwrap();
+    assert_eq!(got.len(), 1);
+    assert_eq!(winds(&got[0], p(105.0, 0.0)), 1);
+    assert_eq!(winds(&got[0], p(111.0, 0.0)), 0);
+}
+
+#[test]
+fn a_closed_path_that_meets_itself_is_refused_by_name() {
+    let bow = [(0.0, 0.0), (100.0, 100.0), (100.0, 0.0), (0.0, 100.0)];
+    let touching = [(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (50.0, 0.0), (0.0, 100.0)];
+    let spur = [(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (150.0, 150.0), (100.0, 100.0), (0.0, 100.0)];
+    for (points, at) in [(&bow[..], Some(p(50.0, 50.0))), (&touching, Some(p(50.0, 0.0))), (&spur, None)] {
+        for d in [5.0, -5.0] {
+            let got = closed(&polygon(points), d, Join::Round, TOL);
+            let Err(Fault::MeetsItself { at: got }) = got else { panic!("{got:?}") };
+            assert!(at.is_none_or(|at| got.distance(at) < 1e-9), "{got:?}");
+        }
+    }
+}
+
+/// Closed paths that do not meet themselves: corners at rising angles round a centre, sides straight or bent.
+fn blobs() -> impl Strategy<Value = Path> {
+    let corner = (0.15..1.0f64, 100.0..1.0e3f64, prop::option::of((0.6..3.0f64, any::<bool>(), any::<bool>())));
+    prop::collection::vec(corner, 3..10).prop_filter_map("a simple loop", |corners| {
+        let whole: f64 = corners.iter().map(|c| c.0).sum();
+        let mut angle = 0.0f64;
+        let points: Vec<_> = corners
+            .iter()
+            .map(|&(step, r, _)| {
+                angle += step / whole * std::f64::consts::TAU;
+                p(r * angle.cos(), r * angle.sin())
+            })
+            .collect();
+        let spans: Vec<_> = corners
+            .iter()
+            .enumerate()
+            .map(|(i, &(_, _, bend))| {
+                let (from, to) = (points[i], points[(i + 1) % points.len()]);
+                match bend {
+                    Some((off, side, ccw)) => {
+                        let off = if side { off } else { -off };
+                        Span::Arc { center: from.midpoint(to) + (to - from).perp() * off, to, ccw }
+                    }
+                    None => Span::Line { to },
+                }
+            })
+            .collect();
+        let path = Path::new(points[0], &spans, TOL).ok()?;
+        (!matches!(closed(&path, 0.0, Join::Round, TOL), Err(Fault::MeetsItself { .. }))).then_some(path)
+    })
+}
+
+/// Roofline loops on whole millimetres: steps, slots and equal widths, where offsets fall on each other.
+fn rooflines() -> impl Strategy<Value = Path> {
+    prop::collection::vec((1..5i32, 1..12i32), 1..9).prop_filter_map("a simple loop", |bars| {
+        let mut points = vec![(0.0, 0.0)];
+        let whole: i32 = bars.iter().map(|b| b.0).sum();
+        points.push((f64::from(whole), 0.0));
+        let mut x = whole;
+        for &(width, height) in bars.iter().rev() {
+            points.push((f64::from(x), f64::from(height)));
+            x -= width;
+            points.push((f64::from(x), f64::from(height)));
+        }
+        points.dedup();
+        Some(polygon(&points))
+    })
 }
 
 /// Paths of up to six segments and arcs, corners of every angle.
@@ -294,9 +550,66 @@ proptest! {
         let got = raw(&path, d, join, TOL).unwrap();
         let reach = if let Join::Miter { limit } = join { limit } else { 1.0 };
         for c in got.curves() {
-            let q = c.at(t);
-            let near = path.curves().iter().filter_map(|c| c.nearest(q)).map(|(_, n)| n.distance(q)).fold(f64::MAX, f64::min);
+            let near = far(&path, c.at(t));
             prop_assert!(near <= d.abs() * reach + 1e-6, "{} from the path for {}", near, d);
         }
+    }
+
+    /// The whole contract without a winding: a point lies in the offset where the path has it inside and farther off
+    /// than the distance, or outside and nearer.
+    #[test]
+    fn a_closed_offset_holds_exactly_the_points_at_the_distance(
+        path in prop_oneof![blobs(), rooflines(), nearly_tangent().prop_map(|(path, _)| path)], share in -0.6..0.6, half in 1..12i32, grid in any::<bool>(),
+        at in prop::collection::vec((0.0..1.0, 0.0..1.0), 40),
+    ) {
+        let (min, max) = path.curves().iter().map(Curve::bbox).fold((p(1e9, 1e9), p(-1e9, -1e9)), |(a, b), c| {
+            (p(a.x.min(c.min.x), a.y.min(c.min.y)), p(b.x.max(c.max.x), b.y.max(c.max.y)))
+        });
+        let size = (max.x - min.x).min(max.y - min.y);
+        // Half millimetres land on the roofline's own grid.
+        let d = if grid { f64::from(half) * 0.5f64.copysign(share) } else { share * size };
+        prop_assume!(d.abs() > 1e-3);
+        let loops = match closed(&path, d, Join::Round, TOL) {
+            Ok(loops) => loops,
+            Err(Fault::Collapsed) => Vec::new(),
+            // Counted by `loops_are_seldom_refused`.
+            Err(Fault::Arranged(_)) => return Err(TestCaseError::reject("refused by name")),
+            Err(why) => return Err(TestCaseError::fail(format!("{why:?}"))),
+        };
+        let reach = d.abs() * 1.2;
+        for (x, y) in at {
+            let q = p(min.x - reach + x * (max.x - min.x + 2.0 * reach), min.y - reach + y * (max.y - min.y + 2.0 * reach));
+            let near = far(&path, q);
+            if (near - d.abs()).abs() < 1e-4 || near < 1e-4 {
+                continue;
+            }
+            let way: i32 = winds(&path, q);
+            let sense = area::loop_area(&outline(&path).0, &outline(&path).1, TOL).unwrap().signum();
+            let inner = d * sense > 0.0;
+            let want = if inner { way != 0 && near > d.abs() } else { way != 0 || near < d.abs() };
+            let got: i32 = loops.iter().map(|l| winds(l, q)).sum();
+            prop_assert_eq!(got, if want { sense as i32 } else { 0 }, "{:?}, {} from the path, d {}", q, near, d);
+        }
+    }
+
+    #[test]
+    fn a_loop_run_backwards_on_the_other_side_has_the_same_offset_to_the_bit(
+        path in prop_oneof![blobs(), rooflines()], d in -8.0..8.0, join in prop::sample::select(JOINS.to_vec()),
+    ) {
+        // The same loops, whichever span each starts on.
+        let ends = |loops: Vec<Path>| {
+            let mut ends: Vec<Vec<_>> = loops
+                .iter()
+                .map(|l| {
+                    let mut at: Vec<_> = outline(l).0.iter().map(|p| (p.x.to_bits(), p.y.to_bits())).collect();
+                    sort_by(&mut at, Ord::cmp);
+                    at
+                })
+                .collect();
+            sort_by(&mut ends, Ord::cmp);
+            ends
+        };
+        let (there, back) = (closed(&path, d, join, TOL), closed(&reversed(&path), -d, join, TOL));
+        prop_assert_eq!(there.map(ends), back.map(ends));
     }
 }

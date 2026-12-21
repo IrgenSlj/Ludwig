@@ -1,0 +1,18 @@
+{
+  "length_unit": "mm",
+  "area_absolute_tolerance_mm2": 1e-6,
+  "oracle": "Open CASCADE 7.9.3 planar wires, BRepOffsetAPI_MakeOffset with arc and intersection joins, BRepGProp::SurfaceProperties; captured to six decimals",
+  "cases": [
+    {"id": "rect_out_round", "loop": [[0, 0], [100, 0], [100, 60], [0, 60]], "outward_mm": 10, "join": "round", "loops": [{"closed_form": "9200 + 100*pi", "area_mm2": 9514.15926535898, "oracle_mm2": 9514.159265}]},
+    {"id": "rect_out_miter", "loop": [[0, 0], [100, 0], [100, 60], [0, 60]], "outward_mm": 10, "join": "miter", "loops": [{"closed_form": "9600", "area_mm2": 9600, "oracle_mm2": 9600}]},
+    {"id": "rect_in", "loop": [[0, 0], [100, 0], [100, 60], [0, 60]], "outward_mm": -10, "join": "round", "loops": [{"closed_form": "3200", "area_mm2": 3200, "oracle_mm2": 3200}]},
+    {"id": "rect_in_nearly_half", "loop": [[0, 0], [100, 0], [100, 60], [0, 60]], "outward_mm": -29.9, "join": "round", "loops": [{"closed_form": "8.04", "area_mm2": 8.04, "oracle_mm2": 8.04}]},
+    {"id": "rect_in_past_half", "loop": [[0, 0], [100, 0], [100, 60], [0, 60]], "outward_mm": -35, "join": "round", "loops": []},
+    {"id": "ell_in_round", "loop": [[0, 0], [100, 0], [100, 40], [40, 40], [40, 100], [0, 100]], "outward_mm": -10, "join": "round", "loops": [{"closed_form": "2900 - 25*pi", "area_mm2": 2821.460183660255, "oracle_mm2": 2821.460184}]},
+    {"id": "ell_out_round", "loop": [[0, 0], [100, 0], [100, 40], [40, 40], [40, 100], [0, 100]], "outward_mm": 10, "join": "round", "loops": [{"closed_form": "10300 + 125*pi", "area_mm2": 10692.699081698724, "oracle_mm2": 10692.699082}]},
+    {"id": "ell_out_miter", "loop": [[0, 0], [100, 0], [100, 40], [40, 40], [40, 100], [0, 100]], "outward_mm": 10, "join": "miter", "loops": [{"closed_form": "10800", "area_mm2": 10800, "oracle_mm2": 10800}]},
+    {"id": "dumbbell_in", "loop": [[0, 0], [40, 0], [40, 15], [80, 15], [80, 0], [120, 0], [120, 40], [80, 40], [80, 25], [40, 25], [40, 40], [0, 40]], "outward_mm": -4, "join": "round", "loops": [{"closed_form": "2208 - 16*pi", "area_mm2": 2157.7345175425635, "oracle_mm2": 2157.734518}]},
+    {"id": "dumbbell_splits", "loop": [[0, 0], [40, 0], [40, 15], [80, 15], [80, 0], [120, 0], [120, 40], [80, 40], [80, 25], [40, 25], [40, 40], [0, 40]], "outward_mm": -6, "join": "round", "loops": [{"closed_form": "844 - 5*sqrt(11) - 36*asin(5/6)", "area_mm2": 791.9528878480642, "oracle_mm2": 791.952888}, {"closed_form": "844 - 5*sqrt(11) - 36*asin(5/6)", "area_mm2": 791.9528878480642, "oracle_mm2": 791.952888}]},
+    {"id": "spike_out_round", "loop": [[0, 0], [100, 0], [50, 5]], "outward_mm": 2, "join": "round", "loops": [{"closed_form": "450 + 4*sqrt(2525) + 4*pi", "area_mm2": 663.5638830367769, "oracle_mm2": 663.563883}]}
+  ]
+}

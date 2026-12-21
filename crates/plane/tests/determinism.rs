@@ -7,7 +7,8 @@ use ludwig_math::vec::Point2;
 use ludwig_plane::curve::{Arc, Circle, Curve, Seg};
 use ludwig_plane::guide::{Guide, meets};
 use ludwig_plane::hit::{Hit, hits};
-use ludwig_plane::offset;
+use ludwig_plane::offset::{self, Join};
+use ludwig_plane::path::{Path, Span};
 
 fn sample() -> Vec<f64> {
     let c = Point2::new(1234.5, -678.25);
@@ -31,6 +32,13 @@ fn sample() -> Vec<f64> {
     let Ok(Curve::Arc(inner)) = offset::curve(&Curve::from(arc), -123.4, Tol::RESOLUTION) else {
         panic!("the arc has an inner offset")
     };
+    // The arc and its chord as a loop: a round join at each corner outside, two crossings inside.
+    let spans = [Span::Arc { center: c, to: end, ccw: false }, Span::Line { to: start }];
+    let bow = Path::new(start, &spans, Tol::RESOLUTION).unwrap();
+    let [outer, inner_bow] =
+        [77.7, -77.7].map(|d| offset::closed(&bow, d, Join::Round, Tol::RESOLUTION).unwrap().remove(0));
+    let round: f64 = outer.curves().iter().map(Curve::length).sum();
+    let tip = inner_bow.start();
     vec![
         arc.sweep(),
         arc.length(),
@@ -56,6 +64,9 @@ fn sample() -> Vec<f64> {
         inner.start().x,
         inner.end().y,
         inner.length(),
+        round,
+        tip.x,
+        tip.y,
     ]
 }
 
@@ -69,7 +80,7 @@ fn transcendental_results_are_pinned() {
 }
 
 /// Recorded on aarch64-apple-darwin, Rust 1.95.0.
-const PINNED: [u64; 24] = [
+const PINNED: [u64; 27] = [
     0xc001504c6d400850, // sweep, clockwise 124°
     0x40a00ffee75ae7b5, // length
     0x40a09c23019aed4e, // point at 0.3, x
@@ -94,4 +105,7 @@ const PINNED: [u64; 24] = [
     0x409fa3ed114af09d, // the arc 123.4 mm to its inner side, start x
     0xc096f2ed114af09e, // its end y
     0x409bf3bcfcc77a35, // its length
+    0x40b07dcd41b17781, // the length round the outer offset of the arc and its chord
+    0x40a0642d9b4e9abf, // a corner of the inner one, x
+    0xc0815a40f4d1179a, // that corner, y
 ];

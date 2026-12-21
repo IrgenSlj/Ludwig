@@ -11,6 +11,7 @@
 //! Faces are traced from the half-edges in order around each vertex ([`faces`]).
 
 mod faces;
+mod wind;
 
 use crate::curve::{Arc, Curve, Seg};
 use crate::hit::{Hit, hits};

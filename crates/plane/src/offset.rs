@@ -5,23 +5,34 @@
 //! normal, never from a neighbour.
 
 use crate::curve::{Arc, Circle, Curve, Refusal, Seg};
+use crate::graph::{self, Graph, arrange};
 use crate::path::{Path, Refused, Span};
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Dir2, Point2};
 use std::f64::consts::PI;
 
 /// Why there is no offset at a distance.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Fault {
     /// Nothing is left: on an arc's or a circle's inner side, at or past its radius or shorter than the tolerance.
     Collapsed,
     /// The offset is not a curve the plane keeps.
     Refused(Refusal),
+    /// The closed path crosses, touches or runs along itself, at `at` among other places.
+    MeetsItself { at: Point2 },
+    /// The path or its raw offset has no arrangement.
+    Arranged(graph::Refusal),
 }
 
 impl From<Refusal> for Fault {
     fn from(why: Refusal) -> Self {
         Self::Refused(why)
+    }
+}
+
+impl From<graph::Refusal> for Fault {
+    fn from(why: graph::Refusal) -> Self {
+        Self::Arranged(why)
     }
 }
 
@@ -80,9 +91,11 @@ pub fn curve(c: &Curve, d: f64, tol: Tol) -> Result<Curve, Fault> {
 /// The raw offset of a path `d` mm to its left: every span's own offset, joined into one connected path. A closed path
 /// is joined round its start as well.
 ///
-/// It is not trimmed: where neighbours cross, on a corner's inner side, a segment joins their ends, and a segment
-/// stands for an arc past its radius. Both stay within `d` of the path, so they never bound what lies `d` away from
-/// it, and the winding round the raw offset still tells that apart (Chen and McMains 2005).
+/// Where neighbours cross on a corner's inner side they are cut there, if the crossing is plain to see; if not, the
+/// path goes through the corner between them. Nothing else is trimmed. Past an arc's radius the path goes through the
+/// arc's centre. So it differs from the path by the outline of each span's
+/// strip, each vanished arc's sector and each join, all run round one way, and the winding round it counts how many of
+/// them cover a point.
 pub fn raw(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Path, Fault> {
     if !d.is_finite() {
         return Err(Refusal::OutOfSpace.into());
@@ -97,15 +110,97 @@ pub fn raw(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Path, Fault> {
     let mut chain = Chain::new(moved(&path.curves()[0], d)[0]);
     let mut spans = path.curves().iter().peekable();
     while let Some(c) = spans.next() {
-        chain.span(c, d, tol)?;
+        chain.span(c, d, tol);
         if let Some(next) = spans.peek() {
-            chain.corner(c, next, d, join);
+            chain.corner(c, next, d, join, tol);
         } else if path.closed() {
-            chain.corner(c, &path.curves()[0], d, join);
+            chain.corner(c, &path.curves()[0], d, join, tol);
             chain.close();
         }
     }
     chain.path(path.closed(), tol)
+}
+
+/// The loops `d` mm to the left of a closed path: one, or several where it splits or closes round a pocket. Those
+/// that bound the offset from outside run the path's way, a pocket's the other.
+///
+/// The raw offset winds round a point as often as the path does, less once on the left for every strip and join that
+/// covers it. What is left inside the path, or what is added outside it, is where that is still positive (the winding
+/// rule of Chen and McMains 2005).
+pub fn closed(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Vec<Path>, Fault> {
+    debug_assert!(path.closed());
+    let way = winds(path, tol)?;
+    let raw = raw(path, d, join, tol)?;
+    if d == 0.0 || raw.circle().is_some() {
+        return Ok(vec![raw]);
+    }
+    let g = arrange(raw.curves(), tol)?;
+    let winding = g.windings(raw.curves());
+    let loops = g.outline_of(|f| winding[f] * way > 0);
+    if loops.is_empty() {
+        return Err(Fault::Collapsed);
+    }
+    loops
+        .into_iter()
+        .map(|mut cycle| {
+            if way < 0 {
+                cycle.reverse();
+                cycle.iter_mut().for_each(|h| *h ^= 1);
+            }
+            whole(&g, &cycle, tol)
+        })
+        .collect()
+}
+
+/// 1 for a closed path that runs counter-clockwise, −1 for a clockwise one; refused where it meets itself.
+fn winds(path: &Path, tol: Tol) -> Result<i32, Fault> {
+    let g = arrange(path.curves(), tol)?;
+    let mut degree = vec![0; g.vertices.len()];
+    for e in &g.edges {
+        degree[e.from] += 1;
+        degree[e.to] += 1;
+    }
+    if let Some(v) = degree.iter().position(|&n| n != 2) {
+        return Err(Fault::MeetsItself { at: g.vertices[v] });
+    }
+    match g.windings(path.curves())[..] {
+        [way @ (1 | -1)] => Ok(way),
+        _ => Err(Fault::MeetsItself { at: path.start() }),
+    }
+}
+
+/// A cycle of the graph as a path. Pieces that follow each other on one source, or on sources that overlap, are made
+/// one span again where that span still passes their ends.
+fn whole(g: &Graph, cycle: &[usize], tol: Tol) -> Result<Path, Fault> {
+    let n = cycle.len();
+    let half = |k: usize| cycle[k % n];
+    let head = |k: usize| g.vertices[g.origin(half(k + 1))];
+    let runs_on = |k: usize| {
+        let [a, b] = [k, k + 1].map(|k| &g.edges[half(k) / 2].sources);
+        a.iter().any(|s| b.contains(s))
+    };
+    let span = |h: usize, to: Point2| match g.curve(h) {
+        Curve::Arc(a) => Span::Arc { center: a.center(), to, ccw: a.ccw() },
+        _ => Span::Line { to },
+    };
+    let first = (0..n).find(|&k| !runs_on(k + n - 1)).unwrap_or(0);
+    let start = g.vertices[g.origin(half(first))];
+    let mut spans: Vec<Span> = Vec::with_capacity(n);
+    let mut k = first;
+    while k < first + n {
+        let last = (k..first + n - 1).find(|&k| !runs_on(k)).unwrap_or(first + n - 1);
+        let from = spans.last().map_or(start, Span::to);
+        // The graph numbers its edges alike whichever way the path runs, so its first one speaks for the run.
+        let one = span((k..=last).map(half).min().expect("a run has a piece"), head(last));
+        let passes = |made: Path| (k..last).all(|k| made.curves()[0].point_on(head(k), tol).is_some());
+        if last > k && Path::new(from, &[one], tol).is_ok_and(passes) {
+            spans.push(one);
+        } else {
+            spans.extend((k..=last).map(|k| span(half(k), head(k))));
+        }
+        k = last + 1;
+    }
+    Ok(Path::new(start, &spans, tol)?)
 }
 
 /// The left normal at a span's start and at its end.
@@ -125,6 +220,38 @@ fn moved(c: &Curve, d: f64) -> [Point2; 2] {
     let (start, end) = c.ends().expect("a circle has no ends");
     let [n, m] = normals(c);
     [start + n * d, end + m * d]
+}
+
+/// Whether a span's offset can end at `tip` and not at `end`: the point is on it, and cuts off a quarter at most, so
+/// that both its ends can be cut.
+fn cut_by(c: &Curve, end: Point2, tip: Point2, d: f64, tol: Tol) -> bool {
+    let (length, off) = match c {
+        Curve::Arc(a) if vanishes(a, d, tol) => return false,
+        Curve::Arc(a) => {
+            let radius = end.distance(a.center());
+            (radius * a.sweep().abs(), (tip.distance(a.center()) - radius).abs())
+        }
+        c => (c.length(), 0.0),
+    };
+    4.0 * tip.distance(end) <= length && 2.0 * off <= tol.mm()
+}
+
+/// The sine of the turn between two spans, positive to the left. At a cusp, where the second leaves back along the
+/// first, the tangents do not tell the side and the bends do; it is 0 where those agree as well.
+fn turn(c: &Curve, next: &Curve, tol: Tol) -> f64 {
+    let ([_, n], [m, _]) = (normals(c), normals(next));
+    let shorter = c.length().min(next.length());
+    let turn = n.cross(m);
+    if n.dot(m) > 0.0 || turn.abs() * shorter > tol.mm() {
+        return turn;
+    }
+    let bend = |c: &Curve| match c {
+        Curve::Arc(a) if a.ccw() => 1.0 / a.radius(),
+        Curve::Arc(a) => -1.0 / a.radius(),
+        _ => 0.0,
+    };
+    let part = -(bend(c) + bend(next));
+    if part.abs() * shorter * shorter > 2.0 * tol.mm() { part.signum() } else { 0.0 }
 }
 
 /// Whether an arc's offset is at or past its centre.
@@ -161,29 +288,40 @@ impl Chain {
     }
 
     /// The span's own offset, from the chain's last point.
-    fn span(&mut self, c: &Curve, d: f64, tol: Tol) -> Result<(), Fault> {
-        let way = match c {
-            Curve::Arc(a) if !vanishes(a, d, tol) => {
-                Way::Arc { center: a.center(), ccw: a.ccw(), long: a.sweep().abs() > PI }
+    fn span(&mut self, c: &Curve, d: f64, tol: Tol) {
+        let end = moved(c, d)[1];
+        match c {
+            Curve::Arc(a) if vanishes(a, d, tol) => {
+                self.to(Way::Line, a.center());
+                self.to(Way::Line, end);
             }
-            _ => Way::Line,
-        };
-        self.to(way, moved(c, d)[1]);
-        Ok(())
+            Curve::Arc(a) => {
+                self.to(Way::Arc { center: a.center(), ccw: a.ccw(), long: a.sweep().abs() > PI }, end);
+            }
+            _ => self.to(Way::Line, end),
+        }
     }
 
     /// The way round the corner between two spans, to where the second one's offset starts.
-    fn corner(&mut self, c: &Curve, next: &Curve, d: f64, join: Join) {
+    fn corner(&mut self, c: &Curve, next: &Curve, d: f64, join: Join, tol: Tol) {
         let (at, [_, n], [m, _]) = (next.ends().expect("a span has ends").0, normals(c), normals(next));
         let to = at + m * d;
         // Turning to the other side opens a gap. So does turning straight back, to either side.
-        let (turn, along) = (n.cross(m), n.dot(m));
+        let (turn, along) = (turn(c, next, tol), n.dot(m));
         let gap = turn * d < 0.0 || (turn == 0.0 && along < 0.0);
+        // Where the neighbours' offsets meet if both run on straight: 1 / cos(half the turn) times the distance off.
+        let tip = at + (n.vec() + m.vec()) * (d / (1.0 + along));
+        let last = self.points.last_mut().expect("a chain has a start");
+        if !gap && last.distance(to) > tol.mm() {
+            if cut_by(c, *last, tip, d, tol) && cut_by(next, to, tip, d, tol) {
+                *last = tip;
+                return;
+            }
+            self.to(Way::Line, at);
+        }
         match join {
             Join::Round if gap => self.to(Way::Arc { center: at, ccw: d < 0.0, long: false }, to),
-            // The miter point is 1 / cos(half the turn) times the distance from the corner.
             Join::Miter { limit } if gap && (1.0 + along) * limit * limit >= 2.0 => {
-                let tip = at + (n.vec() + m.vec()) * (d / (1.0 + along));
                 // A segment runs on to the point itself; an arc goes on along its tangent.
                 if let (Curve::Seg(_), Some(last)) = (c, self.points.last_mut()) {
                     *last = tip;

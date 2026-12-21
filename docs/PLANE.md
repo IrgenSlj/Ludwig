@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** M9, step 9.3.
+**Now:** M9, step 9.3b.
 See [PLAN, Now and next](../PLAN.md#now-and-next). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)). N11 has
 one MCP run in `crates/cli/tests/draft_mcp.rs` (snapped refs, a boundary with a hole, a dimension, commit, reopen,
@@ -101,15 +101,21 @@ Steps (proposed at the 2026-12-21 sharpen; the owner confirmed them the same day
 - [x] **9.2 An open path with joins.** Round, miter up to its limit and then bevel, or bevel, between neighbouring
   spans, tangent joins kept exact; a sharp corner (O4) and a span that vanishes test their own cases. The raw
   offset stays connected: inner corners are joined too, not trimmed first, because 9.3 needs its winding.
-  Done 2026-12-21: `offset::raw`, for closed paths too. Crossing neighbours and an arc past its radius are joined by
-  a segment, which stays within the distance of the path and so changes no winding that matters. 200,000 random
+  Done 2026-12-21: `offset::raw`, for closed paths too. Neighbours that cross are cut at the crossing where it is plain,
+  or else the path goes through the corner, and an arc past its radius goes through its centre (corrected at 9.3: a
+  segment there left a false loop past a square's half width). 200,000 random
   paths are bit for bit the same run backwards, and none strays farther than its join allows.
-- [ ] **9.3 A closed loop.** The raw offset goes through the arrangement (`graph`); the faces of positive winding are
+- [x] **9.3 A closed loop.** The raw offset goes through the arrangement (`graph`); the faces of positive winding are
   the result: none is a collapse (O2), several a split (O3). Checked against the closed-form area and the oracle.
   `Graph` turns its input curves to one direction and keeps no winding, so first give each face its winding: from 0
   outside, each edge crossed adds the signed count of its sources. Tests: clockwise input, overlapping edges that
   cancel (a rectangle at half its width), a circle that stays one circle (D7), and a near-collapse, where `arrange`
   may answer `Crowded`: a named refusal, never a panic. An input that crosses itself is refused by name.
+  Done 2026-12-21: `offset::closed`, on `Graph::windings` and `Graph::outline_of`. Eleven oracle cases, both ways
+  round, match their closed forms within 1e-6 mm² (`fixtures/plane/offset.json`). A point is in the offset exactly
+  when its own distance says so, over 60,000 random loops of 40 points each. An offset outwards that closes round a
+  pocket returns the pocket too. Refused by name: 2 random loops in 30,000, whose own corner folds back on itself
+  within the tolerance, and 14 nearly tangent joints in 60,000, in one narrow band of angles.
 - [ ] **9.3b An open path that meets itself.** Its raw offset is cut at its crossings, and the pieces nearer the
   path than the distance are dropped (`lab/research/kernel-2d`). Test: a U narrower than twice the distance.
 - [ ] **9.4 The command.** One row in the command table, by pick (the side from the cursor) and by call (side and
@@ -184,8 +190,8 @@ One entry per finished milestone, newest first; the longer entries (sizes, commi
   the closed forms and the oracle within `1e-6 mm²`, 48 shuffled and reversed inputs per case equal to the bit, a
   golden of each graph equal on WASI. Holes are found by winding, as the leftmost vertex is wrong for a bulging arc.
   Open: holes are found by testing each outer boundary against every face, quadratic in the pieces, so a box
-  prefilter comes when a drawing needs it; `SameCarrier` and `Faces` are guards no test reaches, as `hit` merges
-  what they would catch.
+  prefilter comes when a drawing needs it; `Faces` is a guard no test reaches. `SameCarrier` was
+  thought to be one until 9.3: raw offsets of nearly tangent joints reached it.
 - **M3–M7 (2026-12-15, caught up).** Each command on both surfaces, native and WASI, with an OCCT 7.9.3 capture
   where a closed form needs one. M4 grew to six steps, and three commits of 1,000–1,300 lines set the 400-line rule.
 - **M2, snaps and the first command (2026-12-13).** The hand and the batch meet to the bit (D5); 2.5's exact pick
