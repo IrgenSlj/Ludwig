@@ -21,21 +21,33 @@ pub fn replay(script: &str) -> Ran {
 
 /// Runs the script's task against a server that streams its turns. `asked` sees the book at each approval, before
 /// the script's answer is typed.
-fn draw(script: &str, mut asked: impl FnMut(&Path)) -> (Ran, Requests) {
+fn draw(script: &str, asked: impl FnMut(&Path)) -> (Ran, Requests) {
     let script: Value = serde_json::from_str(script).unwrap();
     let (url, requests) = serve(script["turns"].as_array().unwrap().clone());
+    (attend(&script, &url, |_| (), asked).0, requests)
+}
+
+/// Runs the script's task on a model server, answers each approval, and returns what the terminal showed too. `set`
+/// prepares the program.
+pub fn attend(
+    script: &Value,
+    url: &str,
+    set: impl FnOnce(&mut Command),
+    mut asked: impl FnMut(&Path),
+) -> (Ran, String) {
     let dir = fixture_dir();
     let book = dir.join("book.json");
     fs::write(&book, EMPTY).unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_ludwig"))
+    let mut program = Command::new(env!("CARGO_BIN_EXE_ludwig"));
+    program
         .args(["draft", "agent"])
         .arg(&book)
-        .args(["--model", "fixture", "--url", &url, "--task", script["task"].as_str().unwrap()])
+        .args(["--model", "fixture", "--url", url, "--task", script["task"].as_str().unwrap()])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
+        .stderr(Stdio::piped());
+    set(&mut program);
+    let mut child = program.spawn().unwrap();
     let mut answers = script["approvals"].as_array().unwrap().iter();
     let mut typed = child.stdin.take().unwrap();
     let mut events = Vec::new();
@@ -53,7 +65,7 @@ fn draw(script: &str, mut asked: impl FnMut(&Path)) -> (Ran, Requests) {
     let terminal = String::from_utf8(output.stderr).unwrap();
     let approvals = events.iter().filter(|event| event["event"] == "approval").count();
     assert_eq!(terminal.matches("Save it? yes, no or cancel: ").count(), approvals, "{terminal}");
-    ((saved, events, output.status.success()), requests)
+    ((saved, events, output.status.success()), terminal)
 }
 
 /// Answers one request for each turn, and keeps the requests.
@@ -102,7 +114,7 @@ fn request(socket: &mut TcpStream) -> Value {
 }
 
 /// One turn as the server's event stream.
-fn stream(mut turn: Value, messages: &[Value]) -> String {
+pub fn stream(mut turn: Value, messages: &[Value]) -> String {
     resolve(&mut turn["args"], messages);
     let (delta, stop) = match turn["tool"].as_str() {
         None => (json!({"content":turn["text"]}), "stop"),
@@ -162,13 +174,27 @@ fn a_loopback_chat_stream_saves_only_after_terminal_approval() {
 
 #[test]
 fn a_stale_approval_over_loopback_keeps_both_lines() {
+    both_lines(draw(RETRY, writes_once()).0);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_stale_approval_with_a_hosted_model_keeps_both_lines() {
+    both_lines(super::hosted::draw(RETRY, writes_once()).ran);
+}
+
+/// Another program saves a line at the first approval only.
+fn writes_once() -> impl FnMut(&Path) {
     let mut asked = 0;
-    let ((saved, events, ok), _) = draw(RETRY, |book| {
+    move |book| {
         if asked == 0 {
             another_writer(book);
         }
         asked += 1;
-    });
+    }
+}
+
+fn both_lines((saved, events, ok): Ran) {
     assert!(ok, "{events:#?}");
     let commits: Vec<_> = events.iter().filter(|event| event["name"] == "commit").collect();
     assert_eq!(commits[0]["answer"]["refused"]["code"], "file_changed");

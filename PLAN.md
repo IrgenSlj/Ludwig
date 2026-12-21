@@ -9,7 +9,8 @@ tasks replay from a script and over loopback, saving only on the person's yes at
 stale base and each budget stop leave the file byte for byte (N3.1 to N3.3). A local 9B model got four of the
 five books right with no wrong save (N3.4). Offset and Array work by pick and by call (M9, M10).
 Our own solid kernel has its first code (K1): it checks a body of flat faces, names what is wrong with a damaged one
-and measures a sound one. Next is N3.6, a hosted model. Waiting on the owner: the trial's fixes (N3.5), V64 (workflow ranking, holds V16 and V13)
+and measures a sound one. The agent also reaches a hosted model over HTTPS (N3.6),
+replayed but not yet tried on a real server. Next is N3.7, the agent panel. Waiting on the owner: the trial's fixes (N3.5), V64 (workflow ranking, holds V16 and V13)
 and a look at the ten changes built 2026-12-16 (V34–V38, V40–V43, V47). Ludwig is one program on
 one site: the root is Ludwig 2D, and the key at the bottom left opens the pad in front while Ludwig sleeps
 (decision "Ludwig is one program; the pad is its sketch supermode").
@@ -39,7 +40,6 @@ crate's integration tests are one binary (`tests/<crate>/main.rs`): the five gat
 | Step | Work | Done when |
 |---|---|---|
 | N3.5 | What the first trial showed | Proposed, waiting on the owner (BACKLOG "Waiting on the owner"). |
-| N3.6 | A hosted model | The direct loop reaches a hosted chat server over HTTPS through the system's own HTTP client, run as a process with the key on its standard input. The five tasks replay against a scripted client process; the key never reaches a command line, a log, the record or an error. |
 | N3.7 | The agent beside the hand | The app's agent panel and the owner's host form 2 over one loopback JSON-RPC with the session token ([hosts](docs/AGENT-MODEL.md#hosts)): an agent's commit and a hand edit meet in one writer, a stale proposal is refused, and the panel's yes saves. Form 3, linking the crate, follows when the table has a versioned interface. |
 | Pad routing | Draw through painted papers | One line across three papers, one undo, reopen. Keep the existing pen, instrument, tracing and sleep checks. |
 | U4, U5 | Prepare the comparison host | Preserve occurrence IDs through grid changes. Check mesh invalidation, reported measurement quality and browser reopen before relying on Preview 0. |

@@ -1,0 +1,9 @@
+#!/bin/sh
+# Stands in for the system's HTTP client in the hosted-model tests: keeps its command line, environment and standard
+# input in $LUDWIG_TEST_CLIENT, then prints the reply the test leaves there. Files appear whole: written, then renamed.
+cd "$LUDWIG_TEST_CLIENT" || exit 1
+n=1; while [ -e "seen.$n" ]; do n=$((n + 1)); done
+{ printf '%s\n' "$@"; env; } > "seen.$n"
+cat > sending && mv sending "request.$n"
+while [ ! -e "reply.$n" ]; do [ -e over ] && exit 1; sleep 0.01; done
+cat "reply.$n"

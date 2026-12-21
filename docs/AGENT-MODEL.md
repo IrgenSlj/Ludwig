@@ -1,6 +1,6 @@
 # The model, drawings and agent
 
-**Now:** [N3 in PLAN](../PLAN.md#now-and-next). The five tasks replay from a script and over loopback, and one local model has run them (4 of 5 books right). The hosted model and the panel follow K1 (N3.6, N3.7).
+**Now:** [N3 in PLAN](../PLAN.md#now-and-next). The five tasks replay from a script and over loopback, and one local model has run them (4 of 5 books right). A hosted model runs through the same loop (N3.6); the panel is next (N3.7).
 [PLAN](../PLAN.md#now-and-next) owns the queue. The [project architecture](ARCHITECTURE.md#project-architecture)
 shows how the existing 2D tools can reach a linked model. [PLANE](PLANE.md) and [KERNEL](KERNEL.md) own
 geometry qualification.
@@ -177,6 +177,14 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   connection open costs no wait; a body cut before its framing ends gives no tool call. A refused request shows the
   server's message, at most 1 KiB. Each proposal is asked on stderr: only the whole word `yes` saves, and the end
   of the input cancels the run.
+  An `https://` URL reaches a hosted chat server, with its key in `LUDWIG_MODEL_KEY` (N3.6, 2026-12-21). The
+  system's HTTP client runs once for each reply. Its command line holds fixed flags; the address, the key and the
+  request go through its standard input, and the key is taken out of its environment and out of every error. It
+  opens HTTPS only, follows no redirect, reads no settings file of the person's and has the run's deadline. The five
+  tasks replay against a scripted client, and one test sends a 300 KB request through the real one to the byte. No
+  hosted server has been tried yet. The request caps a reply with `max_tokens`; some servers refuse that field for
+  their reasoning models, and the run then ends with the server's own message. The first hosted trial decides
+  whether a second field is needed.
   The system text (`ludwig_agent::tools::GUIDE`) states the units, the order of the calls and what to do after a
   refusal. A run has 12 rounds, 131,072 tokens, 32 calls and 120 s, and the time the person takes to answer is not
   counted; one reply has 4,096 tokens. The first round reads 5,400 tokens, nearly all of it the tools, and every

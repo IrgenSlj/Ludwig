@@ -1,5 +1,6 @@
-//! A model on this machine, and the person at the terminal who approves what it draws.
+//! A model on this machine or a hosted one, and the person at the terminal who approves what it draws.
 
+use super::hosted::Hosted;
 use super::http::Endpoint;
 use super::{Decision, Host};
 use ludwig_llm::{Message, Request};
@@ -9,7 +10,12 @@ use std::time::Instant;
 pub(super) struct Live {
     model: String,
     task: String,
-    endpoint: Endpoint,
+    server: Server,
+}
+
+enum Server {
+    Local(Endpoint),
+    Hosted(Hosted),
 }
 
 impl Live {
@@ -27,7 +33,12 @@ impl Live {
         let ([Some(model), Some(url), Some(task)], []) = (values, rest) else {
             return Err(super::super::USAGE.into());
         };
-        Ok(Self { model: model.clone(), task: task.clone(), endpoint: Endpoint::local(url)? })
+        let server = if url.starts_with("https://") {
+            Server::Hosted(Hosted::from_environment(url)?)
+        } else {
+            Server::Local(Endpoint::local(url)?)
+        };
+        Ok(Self { model: model.clone(), task: task.clone(), server })
     }
 }
 
@@ -41,7 +52,10 @@ impl Host for Live {
     }
 
     fn reply(&mut self, request: &Request, deadline: Instant) -> Message {
-        self.endpoint.request(request, deadline)
+        match &self.server {
+            Server::Local(endpoint) => endpoint.request(request, deadline),
+            Server::Hosted(hosted) => hosted.request(request, deadline),
+        }
     }
 
     fn decide(&mut self, summary: &str) -> Result<Decision, String> {

@@ -1,5 +1,6 @@
 //! Runs the direct drawing agent on a local book.
 
+mod hosted;
 mod http;
 mod live;
 #[cfg(test)]

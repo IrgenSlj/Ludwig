@@ -1,4 +1,4 @@
-//! The native loopback transport for one streaming model request.
+//! The native loopback transport for one streaming model request, and the reading of its response.
 
 use ludwig_llm::{CHAT_PATH, ChatDecoder, Event, Failure, Message, Request, StopReason, chat_error, encode_chat};
 use std::io::{self, BufRead, BufReader, ErrorKind, Read, Write};
@@ -25,25 +25,12 @@ impl Endpoint {
         let socket = socket
             .filter(|addr| addr.ip().is_loopback() && addr.port() != 0)
             .ok_or("the model URL must name localhost or a loopback address and a usable port")?;
-        if !base.bytes().all(|b| b.is_ascii_graphic() && !matches!(b, b'?' | b'#' | b'\\')) {
-            return Err("the model base URL has an invalid path".into());
-        }
-        let base = format!("/{base}");
-        let base = base.trim_end_matches('/');
-        let target = if base.ends_with(CHAT_PATH) { base.into() } else { format!("{base}{CHAT_PATH}") };
-        Ok(Self { socket, host: host.into(), target })
+        Ok(Self { socket, host: host.into(), target: target(base)? })
     }
 
     /// Sends the request and reads the reply to its end marker. Every failure is a reply that says so.
     pub(super) fn request(&self, request: &Request, deadline: Instant) -> Message {
-        self.exchange(request, deadline).unwrap_or_else(|error| {
-            let failure = match error.kind() {
-                ErrorKind::UnexpectedEof => Failure::Incomplete,
-                ErrorKind::InvalidData => Failure::Malformed(error.to_string()),
-                _ => Failure::Server(error.to_string()),
-            };
-            Message { parts: Vec::new(), stop: StopReason::Error, usage: Default::default(), failure: Some(failure) }
-        })
+        settled(self.exchange(request, deadline))
     }
 
     fn exchange(&self, request: &Request, deadline: Instant) -> io::Result<Message> {
@@ -63,6 +50,28 @@ impl Endpoint {
         stream.write_all(&payload)?;
         response(BufReader::new(stream))
     }
+}
+
+/// The chat path under a base URL's own path.
+pub(super) fn target(base: &str) -> Result<String, String> {
+    if !base.bytes().all(|b| b.is_ascii_graphic() && !matches!(b, b'?' | b'#' | b'\\')) {
+        return Err("the model base URL has an invalid path".into());
+    }
+    let base = format!("/{base}");
+    let base = base.trim_end_matches('/');
+    Ok(if base.ends_with(CHAT_PATH) { base.into() } else { format!("{base}{CHAT_PATH}") })
+}
+
+/// The reply, or a reply that says what went wrong.
+pub(super) fn settled(reply: io::Result<Message>) -> Message {
+    reply.unwrap_or_else(|error| {
+        let failure = match error.kind() {
+            ErrorKind::UnexpectedEof => Failure::Incomplete,
+            ErrorKind::InvalidData => Failure::Malformed(error.to_string()),
+            _ => Failure::Server(error.to_string()),
+        };
+        Message { parts: Vec::new(), stop: StopReason::Error, usage: Default::default(), failure: Some(failure) }
+    })
 }
 
 fn local_default(host: &str) -> Option<SocketAddr> {
@@ -116,7 +125,7 @@ impl Write for TimedStream {
     }
 }
 
-fn remaining(deadline: Instant) -> io::Result<Duration> {
+pub(super) fn remaining(deadline: Instant) -> io::Result<Duration> {
     let left = deadline.saturating_duration_since(Instant::now());
     if left.is_zero() {
         return Err(io::Error::new(ErrorKind::TimedOut, "the model request reached its deadline"));
@@ -124,7 +133,8 @@ fn remaining(deadline: Instant) -> io::Result<Duration> {
     Ok(left)
 }
 
-fn response(mut reader: impl BufRead) -> io::Result<Message> {
+/// Reads one response from its status line to the stream's end marker.
+pub(super) fn response(mut reader: impl BufRead) -> io::Result<Message> {
     let (code, framing) = head(&mut reader)?;
     let mut body = Body { reader, framing };
     if code != "200" {

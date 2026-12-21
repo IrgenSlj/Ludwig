@@ -1,6 +1,9 @@
-//! The native agent uses the same book, proposal and retained receipt as the MCP host. Each drawing task runs twice:
-//! its script read by the program, and the same turns streamed by a chat server on this machine.
+//! The native agent uses the same book, proposal and retained receipt as the MCP host. Each drawing task runs three times:
+//! its script read by the program, the same turns streamed by a chat server on this machine, and again by a scripted
+//! HTTPS client in place of the system's.
 
+#[cfg(unix)]
+mod hosted;
 mod loopback;
 
 use ludwig_sketchbook::model::{Body, Book};
@@ -28,7 +31,12 @@ fn fixture_dir() -> PathBuf {
 type Ran = (String, Vec<Value>, bool);
 
 /// Each way to run a script on an empty book.
-const ROUTES: [fn(&str) -> Ran; 2] = [replay, loopback::replay];
+const ROUTES: &[fn(&str) -> Ran] = &[
+    replay,
+    loopback::replay,
+    #[cfg(unix)]
+    hosted::replay,
+];
 
 fn replay(script: &str) -> Ran {
     let dir = fixture_dir();
@@ -53,7 +61,7 @@ fn replay(script: &str) -> Ran {
 
 #[test]
 fn a_script_draws_a_checked_line_and_reopens_the_saved_book() {
-    for replay in ROUTES {
+    for &replay in ROUTES {
         let (saved, events, ok) = replay(DRAW_LINE);
         assert!(ok);
         let approval = events.iter().find(|event| event["event"] == "approval").unwrap();
@@ -82,7 +90,7 @@ fn a_script_draws_a_checked_line_and_reopens_the_saved_book() {
 fn cancelling_the_approval_leaves_the_original_file_bytes() {
     let mut script: Value = serde_json::from_str(DRAW_LINE).unwrap();
     script["approvals"] = json!(["cancel"]);
-    for replay in ROUTES {
+    for &replay in ROUTES {
         let (saved, events, ok) = replay(&script.to_string());
         assert!(!ok);
         assert_eq!(saved, EMPTY);
@@ -106,7 +114,7 @@ fn reopened(replay: fn(&str) -> Ran, script: &str, writes: usize) -> Book {
 
 #[test]
 fn a_rectangle_reopens_as_one_closed_polyline() {
-    for replay in ROUTES {
+    for &replay in ROUTES {
         let book = reopened(replay, include_str!("../../../../../fixtures/agent/draw-rectangle.json"), 1);
         let items = &book.sheets[0].items;
         assert_eq!(items.len(), 1);
@@ -127,7 +135,7 @@ fn a_rectangle_reopens_as_one_closed_polyline() {
 
 #[test]
 fn a_circle_reopens_at_the_line_endpoint_with_the_exact_radius() {
-    for replay in ROUTES {
+    for &replay in ROUTES {
         let book = reopened(replay, include_str!("../../../../../fixtures/agent/draw-snapped-circle.json"), 2);
         let items = &book.sheets[0].items;
         assert_eq!(items.len(), 2);
@@ -143,7 +151,7 @@ fn a_circle_reopens_at_the_line_endpoint_with_the_exact_radius() {
 
 #[test]
 fn a_copy_reopens_one_metre_up_from_the_original() {
-    for replay in ROUTES {
+    for &replay in ROUTES {
         let book = reopened(replay, include_str!("../../../../../fixtures/agent/copy-line.json"), 2);
         let items = &book.sheets[0].items;
         assert_eq!(items.len(), 2);
@@ -159,7 +167,7 @@ fn a_copy_reopens_one_metre_up_from_the_original() {
 fn a_declined_proposal_leaves_the_original_file_bytes_and_the_model_hears_no() {
     let mut script: Value = serde_json::from_str(DRAW_LINE).unwrap();
     script["approvals"] = json!(["no"]);
-    for replay in ROUTES {
+    for &replay in ROUTES {
         let (saved, events, ok) = replay(&script.to_string());
         assert!(ok);
         assert_eq!(saved, EMPTY);
