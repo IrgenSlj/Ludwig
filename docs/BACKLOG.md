@@ -7,7 +7,7 @@ verbatim messages are kept locally in `lab/research/owner-notes/verbatim.md`. An
 How the work runs, the gates and when work stops for the owner: [AGENTS.md](../AGENTS.md). A question for the owner
 gets its line here, in full, when it arises: session notes do not survive a compressed context (T9).
 
-**Now:** [N3.7 the agent beside the hand](../PLAN.md#now-and-next). V53 approved 2026-12-19. Q23 answered in V63.
+**Now:** [Pad routing](../PLAN.md#now-and-next). V53 approved 2026-12-19. Q23 answered in V63.
 
 ## Waiting on the owner
 
@@ -16,17 +16,7 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **Review on the test site.** Ten changes built 2026-12-16 wait for the owner's look: V34–V38, V40–V43, V47.
   Since 2026-12-21 also Offset: its icon, and sharp corners as the first choice (Tab gives round, then bevelled);
   and Array: its icon, and three columns by two rows, or six places round a centre, as the first numbers.
-- **N3.7, where the one writer lives (2026-12-21).** Proposed after research: the writer lives where the hand draws.
-  In the browser that is the open page, so a pen stroke never waits; the program on the computer only passes the
-  agent's calls to it. A later desktop version keeps the same rule inside its own process. The other way, the program
-  writes and the page only shows, would send every stroke through a second process. Consequence: the agent can draw
-  only while the page is open; the saved-file way stays for the rest. Shall N3.7 be built this way?
 - **V64.** Ranking the everyday workflows; it holds V16 and V13.
-- **N3.5, fixes from the first model trial (2026-12-21).** Shall these three go in? (a) A reply with no text and no
-  call is reported as a failure; today it counts as answered, and one task ended "answered" with nothing drawn.
-  (b) The system text says that a passed check in a proposal is the measurement; one model spent eight rounds
-  measuring a line it had already checked. (c) The `checks` description says that `item` counts the items the call
-  makes, not the sides of one; one rectangle was refused for that and then saved without checks.
 - **Q21 (needed by PLANE 13.4).** Ludwig 2D will draw a dimension's number in our own technical lettering (ISO 3098
   type B), not a font. The pad draws its numbers in the hand's font today, and both share one layout. Should the
   pad's dimension numbers take the lettering too (one look, one code path; notes keep the hand), or keep the hand

@@ -250,6 +250,9 @@ impl Run {
             let end = match message.stop {
                 StopReason::Length => Outcome::Truncated(message.text()),
                 StopReason::ToolUse => Outcome::Failed(Failure::Malformed("tool stop without calls".into())),
+                _ if message.text().trim().is_empty() => {
+                    Outcome::Failed(Failure::Malformed("the reply had no text and no tool call".into()))
+                }
                 _ => Outcome::Answered(message.text()),
             };
             self.request.messages.push(MessageInput::Assistant(message.parts));

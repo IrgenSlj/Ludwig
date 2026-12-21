@@ -26,7 +26,8 @@ pub const GUIDE: &str = "You draw in Ludwig, a precise 2D drawing program, on th
 coordinates are millimetres, x to the right and y up; angles are degrees counter-clockwise. Work with the tools:\n\
 1. rows lists the rows you can draw with, an example of each, and how to write a point.\n\
 2. inspect with what=items gives the items already drawn, and the revision and sheet the next call needs.\n\
-3. propose runs one row dry. Add a check for each length the task states.\n\
+3. propose runs one row dry. Add a check for each length the task states. A passed check is the measurement: do \
+not measure that length again.\n\
 4. commit with the proposal's id asks the person, and only their yes saves it.\n\
 A saved commit changes the revision, so inspect again before the next proposal. When a call is refused, read its \
 code and message and correct that call; after stale or file_changed, inspect again; after declined, stop. Say \

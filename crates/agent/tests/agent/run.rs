@@ -43,6 +43,18 @@ fn a_reply_cut_at_the_output_limit_cannot_emit_a_commit() {
     assert!(matches!(step(&mut run, answer).as_slice(), [Effect::Done(Outcome::Answered(_))]));
 }
 
+/// A model that ends its turn with nothing has not answered: a person would read "answered" as done.
+#[test]
+fn a_reply_with_no_text_and_no_call_is_a_failure() {
+    let empty = |parts| Script { parts, stop: StopReason::Stop, usage: Usage::default(), cut: false };
+    for parts in [vec![], vec![Part::Text(" \n".into())], vec![Part::Thinking("A circle, then.".into())]] {
+        let mut run = Run::new(Request::default(), Limits::default());
+        let request = step(&mut run, Input::Start("Draw a circle".into()));
+        let done = step(&mut run, reply(&request, &mut ScriptedModel::new([empty(parts)])));
+        assert!(matches!(done.as_slice(), [Effect::Done(Outcome::Failed(Failure::Malformed(_)))]), "{done:?}");
+    }
+}
+
 #[test]
 fn cancellation_stops_a_model_and_ignores_its_late_tool_call() {
     let mut run = Run::new(Request::default(), Limits::default());

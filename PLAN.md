@@ -10,7 +10,7 @@ stale base and each budget stop leave the file byte for byte (N3.1 to N3.3). A l
 five books right with no wrong save (N3.4). Offset and Array work by pick and by call (M9, M10).
 Our own solid kernel has its first code (K1): it checks a body of flat faces, names what is wrong with a damaged one
 and measures a sound one. The agent also reaches a hosted model over HTTPS (N3.6),
-replayed but not yet tried on a real server. Next is Pad routing. Waiting on the owner: how N3.7's agent panel is built, the trial's fixes (N3.5), V64 (workflow ranking, holds V16 and V13)
+replayed but not yet tried on a real server. The fixes from that trial are in (N3.5). Next is Pad routing, then N3.7. Waiting on the owner: V64 (workflow ranking, holds V16 and V13)
 and a look at the ten changes built 2026-12-16 (V34–V38, V40–V43, V47). Ludwig is one program on
 one site: the root is Ludwig 2D, and the key at the bottom left opens the pad in front while Ludwig sleeps
 (decision "Ludwig is one program; the pad is its sketch supermode").
@@ -44,8 +44,7 @@ crate's integration tests are one binary (`tests/<crate>/main.rs`): the five gat
 
 | Step | Work | Done when |
 |---|---|---|
-| N3.5 | What the first trial showed | Proposed, waiting on the owner (BACKLOG "Waiting on the owner"). |
-| N3.7 | The agent beside the hand | The app's agent panel and the owner's host form 2 over one loopback JSON-RPC with the session token ([hosts](docs/AGENT-MODEL.md#hosts)): an agent's commit and a hand edit meet in one writer, a stale proposal is refused, and the panel's yes saves. Form 3, linking the crate, follows when the table has a versioned interface. Steps, proposed (BACKLOG "Waiting on the owner"): **a** a document port that asks an open page, passing the same tests as the port over a book; **b** the page's side: it answers, and says what the hand changed; **c** MCP by HTTP POST on the local server, a foreign `Origin` refused with 403; **d** the proposal shown on the drawing, and the panel, after the owner has seen a draft. |
+| N3.7 | The agent beside the hand | The app's agent panel and the owner's host form 2 over one loopback JSON-RPC with the session token ([hosts](docs/AGENT-MODEL.md#hosts)): an agent's commit and a hand edit meet in one writer, a stale proposal is refused, and the panel's yes saves. Form 3, linking the crate, follows when the table has a versioned interface. The writer lives where the hand draws: the open page makes every change, the program on the computer passes the agent's calls to it (owner, 2026-12-22). Steps: **a** a document port that asks an open page, passing the same tests as the port over a book; **b** the page's side: it answers, and says what the hand changed; **c** MCP by HTTP POST on the local server, a foreign `Origin` refused with 403; **d** the proposal shown on the drawing, and the panel, after the owner has seen a draft. |
 | Pad routing | Draw through painted papers | Built: the cuts, as a pure function at the painted outlines (`route`). Next: the pad's line draws and previews by it. One line across three papers, one undo, reopen. Keep the existing pen, instrument, tracing and sleep checks. |
 
 V16 and V13 (arrange the screen, custom profiles) wait for the owner's workflow review (V64); the layout stays
