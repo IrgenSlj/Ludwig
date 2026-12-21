@@ -4,9 +4,10 @@
 
 **Status (2026-12-21).** Ludwig 2D is qualified through N11: Line through Chamfer, regions, the section hatch,
 every dimension kind and the issued page (SVG and PDF at true size), by hand, by typed call and over stdio MCP
-(`ludwig draft mcp BOOK`). Saves, region boundaries and hover meet the V51 rows done so far. N3's five scripted
-replays pass and a model on this machine can draw over loopback, saving only on the person's yes at the terminal
-(N3.1), within limits measured on one (N3.2); next is N3.3, the five drawing tasks over loopback. Waiting on the owner: V64 (workflow ranking, holds V16 and V13)
+(`ludwig draft mcp BOOK`). Saves, region boundaries and hover meet the V51 rows done so far. N3's five
+tasks replay from a script and over loopback, saving only on the person's yes at the terminal, and no, cancel, a
+stale base and each budget stop leave the file byte for byte (N3.1 to N3.3); next is N3.4, the first local model
+trial. Waiting on the owner: V64 (workflow ranking, holds V16 and V13)
 and a look at the ten changes built 2026-12-16 (V34–V38, V40–V43, V47). Ludwig is one program on
 one site: the root is Ludwig 2D, and the key at the bottom left opens the pad in front while Ludwig sleeps
 (decision "Ludwig is one program; the pad is its sketch supermode").
@@ -35,7 +36,6 @@ the bottleneck, so no speed work is queued; folding the 93 test files would save
 
 | Step | Work | Done when |
 |---|---|---|
-| N3.3 | The five drawing tasks over loopback | All five replay through the [agent table](docs/AGENT-MODEL.md#hosts); no, cancel, stale input and each budget stop leave the file byte for byte. |
 | N3.4 | First local model trial | One installed local model runs the five tasks on copies of the books; final book state, wrong commits, rounds and tokens go in `lab/research/agent-harness/`. Check the 120 s run time on an idle machine: on a busy one a 9B model saved its line in round 4 and ran out of time in round 11, trying to dimension it. A low score does not block; it orders the fixes. Then N3's review plans the hosted model (HTTPS), the app's agent panel and the owner's host forms 2 and 3 as rows. |
 | PDF check reader | hayro-svg in place of poppler | Owner's yes if it passes (2026-12-21): hayro-svg (Apache-2.0, pure Rust) in a small tool crate under `tools/`, outside the workspace, so the shipped lockfile never holds it. `tools/page-check.mjs` passes with it at the same 2 µm slack and still fails a page 0.1% too large and one bent control point; then the `apt-get` line goes. If not, poppler stays and the numbers go in BACKLOG Q22. |
 | M9 | Offset | Steps 9.1 to 9.4 in [PLANE](docs/PLANE.md#m9-offset-and-m10-array-after-the-2d-acceptance) pass by hand and by call. |

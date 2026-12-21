@@ -4,6 +4,8 @@ mod http;
 mod live;
 #[cfg(test)]
 mod race;
+#[cfg(test)]
+mod stops;
 
 use super::book::with_book;
 use ludwig_agent::port::Document;
@@ -29,11 +31,11 @@ pub(super) fn run(args: &[String]) -> Result<ExitCode, String> {
         [path, ..] if path == "-" => Err(super::USAGE.into()),
         [path, flag, script] if flag == "--script" => {
             let script = Task::read(script)?;
-            with_book(path, |book| drive(book, script, io::stdout().lock()))
+            with_book(path, |book| drive(book, script, Limits::default(), io::stdout().lock()))
         }
         [path, options @ ..] => {
             let live = live::Live::new(options)?;
-            with_book(path, |book| drive(book, live, io::stdout().lock()))
+            with_book(path, |book| drive(book, live, Limits::default(), io::stdout().lock()))
         }
         [] => Err(super::USAGE.into()),
     }
@@ -154,7 +156,12 @@ fn resolve(value: &mut Value, messages: &[MessageInput]) -> Result<(), String> {
     Ok(())
 }
 
-fn drive(book: &mut dyn Document, mut host: impl Host, mut out: impl Write) -> Result<ExitCode, String> {
+fn drive(
+    book: &mut dyn Document,
+    mut host: impl Host,
+    limits: Limits,
+    mut out: impl Write,
+) -> Result<ExitCode, String> {
     let mut table = Table::new(&ludwig_drafting::ARGUMENTS).asking();
     let request = Request {
         model: host.model().into(),
@@ -163,7 +170,7 @@ fn drive(book: &mut dyn Document, mut host: impl Host, mut out: impl Write) -> R
         max_tokens: Some(MAX_REPLY_TOKENS),
         ..Request::default()
     };
-    let mut run = Run::new(request, Limits::default());
+    let mut run = Run::new(request, limits);
     let mut next = Input::Start(host.task().into());
     let start = Instant::now();
     let mut reported = 0;

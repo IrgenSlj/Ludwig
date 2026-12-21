@@ -1,6 +1,6 @@
 # The model, drawings and agent
 
-**Now:** [N3 in PLAN](../PLAN.md#now-and-next). The five saved-book scripts pass and the loopback transport is connected, within limits measured on a live model. Replay the five tasks over it next.
+**Now:** [N3 in PLAN](../PLAN.md#now-and-next). The five tasks replay from a script and over loopback. The first local model trial is next.
 [PLAN](../PLAN.md#now-and-next) owns the queue. The [project architecture](ARCHITECTURE.md#project-architecture)
 shows how the existing 2D tools can reach a linked model. [PLANE](PLANE.md) and [KERNEL](KERNEL.md) own
 geometry qualification.
@@ -181,6 +181,8 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   refusal. A run has 12 rounds, 131,072 tokens, 32 calls and 120 s, and the time the person takes to answer is not
   counted; one reply has 4,096 tokens. The first round reads 5,400 tokens, nearly all of it the tools, and every
   round reads the conversation again. The record on stdout has one line for each reply, with its calls and tokens.
+  The five tasks run on both routes against the same final books. A no, a cancel, a base another program saved over
+  and a spent budget of rounds, tokens, calls or time leave the file byte for byte.
 
   Later comes the app's
   agent panel, whose loop runs in the native process that holds the key, while the page shows the turns and the

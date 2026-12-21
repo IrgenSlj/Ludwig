@@ -26,7 +26,8 @@ impl Write for SaveAtApproval<'_> {
             let event: Value = serde_json::from_slice(last).unwrap();
             if event["event"] == "approval" {
                 let other: Task = serde_json::from_str(DRAW_LINE).unwrap();
-                let code = with_book(self.path, |book| drive(book, other, io::sink())).map_err(io::Error::other)?;
+                let code = with_book(self.path, |book| drive(book, other, Limits::default(), io::sink()))
+                    .map_err(io::Error::other)?;
                 assert_eq!(code, ExitCode::SUCCESS);
                 self.saved = true;
             }
@@ -44,7 +45,7 @@ fn a_stale_approval_reinspects_before_committing_beside_the_other_writer() {
     fs::write(&book, r#"{"format":"ludwig.sketch/1","project":"p","sheets":[]}"#).unwrap();
     let mut out = SaveAtApproval { path: book.to_str().unwrap(), lines: Vec::new(), saved: false };
     let task: Task = serde_json::from_str(RETRY).unwrap();
-    let code = with_book(out.path, |book| drive(book, task, &mut out)).unwrap();
+    let code = with_book(out.path, |book| drive(book, task, Limits::default(), &mut out)).unwrap();
     let text = fs::read_to_string(&book).unwrap();
     fs::remove_dir_all(dir).unwrap();
     assert!(out.saved);
