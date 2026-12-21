@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** [N3 in PLAN](../PLAN.md#now-and-next). M9 is the next 2D kernel step.
+**Now:** M9, step 9.2.
 See [PLAN, Now and next](../PLAN.md#now-and-next). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)). N11 has
 one MCP run in `crates/cli/tests/draft_mcp.rs` (snapped refs, a boundary with a hole, a dimension, commit, reopen,

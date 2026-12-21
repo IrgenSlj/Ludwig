@@ -6,8 +6,8 @@
 every dimension kind and the issued page (SVG and PDF at true size), by hand, by typed call and over stdio MCP
 (`ludwig draft mcp BOOK`). Saves, region boundaries and hover meet the V51 rows done so far. N3's five
 tasks replay from a script and over loopback, saving only on the person's yes at the terminal, and no, cancel, a
-stale base and each budget stop leave the file byte for byte (N3.1 to N3.3); next is N3.4, the first local model
-trial. Waiting on the owner: V64 (workflow ranking, holds V16 and V13)
+stale base and each budget stop leave the file byte for byte (N3.1 to N3.3). A local 9B model got four of the
+five books right with no wrong save (N3.4); next is M9, the offset. Waiting on the owner: the trial's fixes (N3.5), V64 (workflow ranking, holds V16 and V13)
 and a look at the ten changes built 2026-12-16 (V34–V38, V40–V43, V47). Ludwig is one program on
 one site: the root is Ludwig 2D, and the key at the bottom left opens the pad in front while Ludwig sleeps
 (decision "Ludwig is one program; the pad is its sketch supermode").
@@ -36,10 +36,12 @@ the bottleneck, so no speed work is queued; folding the 93 test files would save
 
 | Step | Work | Done when |
 |---|---|---|
-| N3.4 | First local model trial | One installed local model runs the five tasks on copies of the books; final book state, wrong commits, rounds and tokens go in `lab/research/agent-harness/`. Check the 120 s run time on an idle machine: on a busy one a 9B model saved its line in round 4 and ran out of time in round 11, trying to dimension it. A low score does not block; it orders the fixes. Then N3's review plans the hosted model (HTTPS), the app's agent panel and the owner's host forms 2 and 3 as rows. |
+| N3.5 | What the first trial showed | Proposed, waiting on the owner (BACKLOG "Waiting on the owner"). |
 | M9 | Offset | Steps 9.1 to 9.4 in [PLANE](docs/PLANE.md#m9-offset-and-m10-array-after-the-2d-acceptance) pass by hand and by call. |
 | K1 | [Topology and checker](docs/KERNEL.md#k1-topology-and-validity) | Compare corner representations before fixing storage. Both box and opening pass. Deliberately damaged bodies fail for the right reason. |
 | M10 | Array | Steps 10.1 to 10.3 in the same place pass by hand and by call. |
+| N3.6 | A hosted model | The direct loop reaches a hosted chat server over HTTPS through the system's own HTTP client, run as a process with the key on its standard input. The five tasks replay against a scripted client process; the key never reaches a command line, a log, the record or an error. |
+| N3.7 | The agent beside the hand | The app's agent panel and the owner's host form 2 over one loopback JSON-RPC with the session token ([hosts](docs/AGENT-MODEL.md#hosts)): an agent's commit and a hand edit meet in one writer, a stale proposal is refused, and the panel's yes saves. Form 3, linking the crate, follows when the table has a versioned interface. |
 | Pad routing | Draw through painted papers | One line across three papers, one undo, reopen. Keep the existing pen, instrument, tracing and sleep checks. |
 | U4, U5 | Prepare the comparison host | Preserve occurrence IDs through grid changes. Check mesh invalidation, reported measurement quality and browser reopen before relying on Preview 0. |
 

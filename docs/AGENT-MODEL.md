@@ -1,6 +1,6 @@
 # The model, drawings and agent
 
-**Now:** [N3 in PLAN](../PLAN.md#now-and-next). The five tasks replay from a script and over loopback. The first local model trial is next.
+**Now:** [N3 in PLAN](../PLAN.md#now-and-next). The five tasks replay from a script and over loopback, and one local model has run them (4 of 5 books right). The hosted model and the panel follow K1 (N3.6, N3.7).
 [PLAN](../PLAN.md#now-and-next) owns the queue. The [project architecture](ARCHITECTURE.md#project-architecture)
 shows how the existing 2D tools can reach a linked model. [PLANE](PLANE.md) and [KERNEL](KERNEL.md) own
 geometry qualification.
