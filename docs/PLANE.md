@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** M9, step 9.2.
+**Now:** M9, step 9.3.
 See [PLAN, Now and next](../PLAN.md#now-and-next). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)). N11 has
 one MCP run in `crates/cli/tests/draft_mcp.rs` (snapped refs, a boundary with a hole, a dimension, commit, reopen,
@@ -98,9 +98,12 @@ Steps (proposed at the 2026-12-21 sharpen; the owner confirmed them the same day
   radius on its inner side is a collapse (O2). Closed forms, reversal and sign of the side, equal to the bit on WASI.
   Done 2026-12-21: `offset::curve`, the distance to the left of travel. Each end moves along its own normal, so the
   arc is the same from both ends. A nearly whole arc whose ends meet is refused, not collapsed.
-- [ ] **9.2 An open path with joins.** Round, miter up to its limit and then bevel, or bevel, between neighbouring
+- [x] **9.2 An open path with joins.** Round, miter up to its limit and then bevel, or bevel, between neighbouring
   spans, tangent joins kept exact; a sharp corner (O4) and a span that vanishes test their own cases. The raw
   offset stays connected: inner corners are joined too, not trimmed first, because 9.3 needs its winding.
+  Done 2026-12-21: `offset::raw`, for closed paths too. Crossing neighbours and an arc past its radius are joined by
+  a segment, which stays within the distance of the path and so changes no winding that matters. 200,000 random
+  paths are bit for bit the same run backwards, and none strays farther than its join allows.
 - [ ] **9.3 A closed loop.** The raw offset goes through the arrangement (`graph`); the faces of positive winding are
   the result: none is a collapse (O2), several a split (O3). Checked against the closed-form area and the oracle.
   `Graph` turns its input curves to one direction and keeps no winding, so first give each face its winding: from 0
