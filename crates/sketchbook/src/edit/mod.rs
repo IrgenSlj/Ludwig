@@ -66,6 +66,11 @@ pub enum Edit {
         sheet: SheetId,
         above: Option<SheetId>,
     },
+    /// Make the sheet paper or a trace, of that kind's default stock; all else of it stays.
+    TurnSheet {
+        sheet: SheetId,
+        kind: SheetKind,
+    },
     /// The sheet's paper (`None`: its kind's default), a trace sheet's opacity, the edge and the extent.
     StyleSheet {
         sheet: SheetId,

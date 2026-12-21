@@ -16,6 +16,9 @@ use crate::tool::Cx;
 /// A change to a sheet's paper; absent fields stay as they are.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Restyle {
+    /// Turns the sheet into paper or into a trace. The two take their stock from different lists, so it gets the
+    /// one last given to that kind.
+    pub kind: Option<SheetKind>,
     pub paper: Option<Stock>,
     pub veil: Option<f64>,
     pub edge: Option<Edge>,
@@ -90,10 +93,26 @@ pub(crate) fn setup_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String>
 }
 
 impl Pad {
-    /// Restyles a sheet's paper, and remembers it as how the next sheet of its kind is cut.
+    /// Restyles a sheet's paper, and remembers it as how the next sheet of its kind is cut; not when the sheet
+    /// turns into the other kind.
     pub(super) fn restyle(&mut self, sheet: &str, r: Restyle) -> Result<(), PadError> {
-        let head = self.live_sheet(sheet)?.head.clone();
-        self.commit_or_refuse(vec![restyle_edit(&head, self.view.centre, r)?])?;
+        let mut head = self.live_sheet(sheet)?.head.clone();
+        let mut edits = Vec::new();
+        if let Some(kind) = r.kind {
+            if kind == head.kind && r == (Restyle { kind: r.kind, ..Restyle::default() }) {
+                return Ok(());
+            }
+            if kind != head.kind {
+                (head.kind, head.paper) = (kind, Some(self.blank(kind).stock));
+                edits.push(Edit::TurnSheet { sheet: SheetId(head.meta.id.clone()), kind });
+            }
+        }
+        let turned = !edits.is_empty();
+        edits.push(restyle_edit(&head, self.view.centre, r)?);
+        self.commit_or_refuse(edits)?;
+        if turned {
+            return Ok(());
+        }
         let after = &self.live_sheet(sheet)?.head;
         let (format, landscape) = cut_of(after);
         let blank = Blank {

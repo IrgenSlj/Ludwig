@@ -140,6 +140,7 @@ impl FromJson for Command {
             Verb::Look => Command::Look {
                 sheet: f.req("sheet")?,
                 restyle: Restyle {
+                    kind: f.opt("kind")?,
                     paper: f.opt("paper")?,
                     veil: f.opt("veil")?,
                     edge: f.opt("edge")?,

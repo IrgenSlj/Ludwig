@@ -4,7 +4,7 @@
 
 use crate::rig::Rig;
 use ludwig_sketchbook::json;
-use ludwig_sketchbook::model::{Body, Edge};
+use ludwig_sketchbook::model::{Body, Edge, SheetHead, SheetKind};
 use ludwig_sketchbook::pad::{Command, Prefs};
 use ludwig_sketchbook::paper::Stock;
 use ludwig_sketchbook::scale;
@@ -231,6 +231,60 @@ fn the_torn_edge_leaves_the_paper_below_writable_up_to_its_visible_boundary() {
     r.drag(px(x, inside), px(x + 20.0, inside));
     assert_eq!(r.items(), 1, "the opaque paper still covers its interior");
     assert_eq!(notice(&r), "Sheet 1 is under Torn paper");
+}
+
+/// A sheet turned into a trace is the same sheet with its drawing, but what lies under it shows; the trace's own
+/// opacity touches nothing drawn. Turned back, and undone, it is as it was.
+#[test]
+fn a_sheet_turns_into_a_trace_and_back_with_its_drawing() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Plan"}"#);
+    let id = active(&r).id;
+    r.cmd(&format!(r#"{{"do":"look","sheet":"{id}","paper":"satin","format":"A3","landscape":true,"edge":"torn"}}"#));
+    r.drag((380.0, 300.0), (420.0, 300.0));
+    let head = |r: &Rig| r.pad.book().sheets[1].head.clone();
+    let items = |r: &Rig| r.pad.book().sheets[1].items.clone();
+    let (paper, drawn) = (head(&r), items(&r));
+    assert_eq!(drawn.len(), 1);
+    r.pad.take_scene();
+
+    let turn = |r: &mut Rig, kind: &str| r.cmd(&format!(r#"{{"do":"look","sheet":"{id}","kind":"{kind}"}}"#));
+    turn(&mut r, "trace");
+    let trace = head(&r);
+    assert_eq!((trace.kind, trace.stock()), (SheetKind::Trace, Stock::Tracing));
+    let same = |a: &SheetHead, b: &SheetHead| {
+        (a.rect, a.edge, a.veil, a.opacity) == (b.rect, b.edge, b.veil, b.opacity)
+            && (&a.name, &a.anchor, &a.meta.order) == (&b.name, &b.anchor, &b.meta.order)
+    };
+    assert!(same(&trace, &paper), "{trace:?}");
+    assert_eq!(items(&r), drawn, "the drawing is untouched");
+    assert!(r.pad.take_scene().upserts.is_empty(), "nor is it painted anew");
+
+    // Its opacity is the trace's alone, and the sheet below is drawn on through it.
+    r.cmd(&format!(r#"{{"do":"look","sheet":"{id}","veil":0.8}}"#));
+    let sent = r.pad.take_scene();
+    assert!(sent.upserts.is_empty() && sent.layers.is_some_and(|l| l[1].ground.tone.0 & 0xff == 204));
+    r.cmd(r#"{"do":"select","sheet":"sheet-1"}"#);
+    r.drag((380.0, 320.0), (420.0, 320.0));
+    assert_eq!((r.items(), notice(&r)), (1, String::new()));
+
+    // Back to paper, which hides what lies below again; each turn is one undo step.
+    turn(&mut r, "paper");
+    assert_eq!((head(&r).kind, head(&r).covers()), (SheetKind::Paper, true));
+    turn(&mut r, "paper");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(head(&r).kind, SheetKind::Trace, "turning paper into paper was no step");
+    for _ in 0..3 {
+        r.cmd(r#"{"do":"undo"}"#);
+    }
+    assert!(same(&head(&r), &paper) && head(&r).stock() == Stock::Satin && head(&r).kind == SheetKind::Paper);
+
+    // A turn alone says nothing of how the next sheet of either kind is cut.
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"look","sheet":"sheet-1","format":"A3","edge":"torn"}"#);
+    r.cmd(r#"{"do":"look","sheet":"sheet-1","kind":"trace"}"#);
+    r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Trace 1"}"#);
+    assert_eq!((active(&r).format, active(&r).edge), ("endless", Edge::Cut));
 }
 
 /// After a load the pad works on the topmost sheet that shows; a stored record takes it back to the sheet last

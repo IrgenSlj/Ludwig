@@ -1,6 +1,7 @@
-// A sheet's settings, opened by EDIT on its row in the layers: its paper (stock, size and how it lies, edge), the
-// veil of a trace, the scale of a page, and the keys to edit the paper by hand and to remove the sheet. Every
-// change is a pad command, undone like a stroke; the window follows the book as the pad answers.
+// A sheet's settings, opened by EDIT on its row in the layers: its paper (stock, size and how it lies, edge), a
+// trace's own opacity, the scale of a page, and the keys to turn it into a trace or back into paper, to edit the
+// paper by hand and to remove the sheet. Every change is a pad command, undone like a stroke; the window follows the
+// book as the pad answers.
 
 import { Popup, keys, choose, slider, actions, note } from './popup.js';
 
@@ -71,9 +72,12 @@ export class SheetSettings {
       keys('', stocks, (paper) => look({ paper })),
       lies,
       keys('Edge', edges, (edge) => look({ edge })),
-      trace ? slider('Veil', { min: 0, max: 0.9, step: 0.05, value: sh.veil }, (veil) => look({ veil })) : null,
+      trace ? slider('Opacity', { min: 0, max: 0.9, step: 0.05, value: sh.veil }, (veil) => look({ veil })) : null,
       sh.page ? this.scale(sh) : sh.scale ? note(`Over the model at 1:${round(sh.scale)}`) : null,
       actions([
+        trace
+          ? { text: 'Make paper', icon: 'paper', title: 'Turn this trace into paper: it hides what lies below', run: () => look({ kind: 'paper' }) }
+          : { text: 'Make trace', icon: 'trace', title: 'Turn this sheet into a trace: what lies below shows through', run: () => look({ kind: 'trace' }) },
         { text: 'Edit paper', title: hand ?? 'Drag a corner, an edge, or the sheet', disabled: hand !== null, run: () => this.edit(sh) },
         { text: 'Remove', icon: 'remove', danger: true, disabled: top === 0, run: () => this.send({ do: 'delete_sheet', sheet: sh.id }) },
       ]),

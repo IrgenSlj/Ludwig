@@ -204,6 +204,13 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
             bump(&mut head.meta, stamp);
             Change { before, after: State::Head(head) }
         }
+        Edit::TurnSheet { sheet, kind } => {
+            let mut head = live_sheet(book, &sheet)?.head.clone();
+            let before = Some(State::Head(head.clone()));
+            (head.kind, head.paper) = (kind, None);
+            bump(&mut head.meta, stamp);
+            Change { before, after: State::Head(head) }
+        }
         Edit::StyleSheet { sheet, paper, veil, edge, rect } => {
             if !(0.0..=MAX_VEIL).contains(&veil) {
                 return Err(EditError::Invalid("veil must lie within 0..=0.9"));
