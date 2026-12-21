@@ -6,6 +6,7 @@
 //! answers it with [`serve`]; the drafting module reads the answer with [`answer`]. Every number crosses as its bits
 //! and every loop is rebuilt from the same start and spans, so the page's region is the native one to the bit.
 
+use crate::bytes::{Reader, arrangement, count, num, point, refusal, spans};
 use crate::curve::{Arc, Circle, Curve, Refusal as CurveRefusal, Seg};
 use crate::graph::{Graph, Refusal, arrange};
 use crate::path::{Path, Span};
@@ -14,7 +15,8 @@ use ludwig_math::interval::Box2;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
 
-/// The bytes' version. Both modules come from one build; a page holding one from another build gets no answer.
+/// The bytes' version, and the mark of a region question ([`crate::offset`] has its own). Both modules come from one
+/// build; a page holding one from another build gets no answer.
 const VERSION: u8 = 2;
 
 /// How many open ends a miss names.
@@ -153,38 +155,11 @@ fn reply(found: Result<Region, Miss>) -> Vec<u8> {
                 num(&mut w, x);
             }
             count(&mut w, r.loops.len());
-            for path in &r.loops {
-                point(&mut w, path.start());
-                count(&mut w, path.curves().len());
-                for span in path.spans() {
-                    match span {
-                        Span::Line { to } => {
-                            w.push(0);
-                            point(&mut w, to);
-                        }
-                        Span::Arc { center, to, ccw } => {
-                            w.push(1);
-                            point(&mut w, center);
-                            point(&mut w, to);
-                            w.push(u8::from(ccw));
-                        }
-                    }
-                }
-            }
+            r.loops.iter().for_each(|path| spans(&mut w, path));
         }
         Err(Miss::Arrange(refusal)) => {
             w.push(1);
-            let (tag, at) = match refusal {
-                Refusal::Crowded { at, .. } => (0, at),
-                Refusal::MissedTouch { at } => (1, at),
-                Refusal::SameCarrier { at } => (2, at),
-                Refusal::Faces { at } => (3, at),
-            };
-            w.push(tag);
-            point(&mut w, at);
-            if let Refusal::Crowded { near, .. } = refusal {
-                near.iter().for_each(|&q| point(&mut w, q));
-            }
+            arrangement(&mut w, refusal);
         }
         Err(Miss::Open(ends)) => {
             w.push(2);
@@ -194,11 +169,7 @@ fn reply(found: Result<Region, Miss>) -> Vec<u8> {
         Err(Miss::InvalidLoop { at, why }) => {
             w.push(3);
             point(&mut w, at);
-            w.push(match why {
-                CurveRefusal::OutOfSpace => 0,
-                CurveRefusal::Degenerate => 1,
-                CurveRefusal::OffCircle => 2,
-            });
+            refusal(&mut w, why);
         }
     }
     w
@@ -206,55 +177,33 @@ fn reply(found: Result<Region, Miss>) -> Vec<u8> {
 
 /// Reads [`serve`]'s answer to a question asked with `tol`; `None` when the bytes are not from this build.
 pub fn answer(bytes: &[u8], tol: Tol) -> Option<Result<Region, Miss>> {
-    let mut r = Reader(bytes);
+    let mut r = Reader::new(bytes);
     (r.byte()? == VERSION).then_some(())?;
     let out = match r.byte()? {
         0 => {
             let (origin, area) = (r.point()?, r.num()?);
             let moments = Moments { origin, area, moment: Vec2::new(r.num()?, r.num()?), length: r.num()? };
-            let loops = r.list(|r| {
-                let start = r.point()?;
-                let spans = r.list(|r| match r.byte()? {
-                    0 => Some(Span::Line { to: r.point()? }),
-                    1 => Some(Span::Arc { center: r.point()?, to: r.point()?, ccw: r.flag()? }),
-                    _ => None,
-                })?;
-                Path::new(start, &spans, tol).ok()
-            })?;
+            let loops = r.list(|r| r.spans(tol))?;
             Ok(Region { loops, moments })
         }
-        1 => Err(Miss::Arrange(match r.byte()? {
-            0 => Refusal::Crowded { at: r.point()?, near: [r.point()?, r.point()?] },
-            1 => Refusal::MissedTouch { at: r.point()? },
-            2 => Refusal::SameCarrier { at: r.point()? },
-            3 => Refusal::Faces { at: r.point()? },
-            _ => return None,
-        })),
+        1 => Err(Miss::Arrange(r.arrangement()?)),
         2 => Err(Miss::Open(r.list(Reader::point)?)),
-        3 => Err(Miss::InvalidLoop {
-            at: r.point()?,
-            why: match r.byte()? {
-                0 => CurveRefusal::OutOfSpace,
-                1 => CurveRefusal::Degenerate,
-                2 => CurveRefusal::OffCircle,
-                _ => return None,
-            },
-        }),
+        3 => Err(Miss::InvalidLoop { at: r.point()?, why: r.refusal()? }),
         _ => return None,
     };
-    r.0.is_empty().then_some(out)
+    r.done(out)
 }
 
 fn question_of(bytes: &[u8]) -> Option<(Tol, Point2, &[u8])> {
-    let mut r = Reader(bytes);
+    let mut r = Reader::new(bytes);
     (r.byte()? == VERSION).then_some(())?;
     let tol = Tol::new(r.num()?)?;
     let p = r.point()?;
-    Some((tol, p, r.0))
+    Some((tol, p, r.rest()))
 }
 
 fn curves_of(bytes: &[u8]) -> Option<Vec<Curve>> {
-    let mut r = Reader(bytes);
+    let mut r = Reader::new(bytes);
     // The curves were checked where they were made; they cross as they are stored.
     let curves = r.list(|r| match r.byte()? {
         0 => Some(Curve::Seg(Seg::stored(r.point()?, r.point()?))),
@@ -262,59 +211,5 @@ fn curves_of(bytes: &[u8]) -> Option<Vec<Curve>> {
         2 => Some(Curve::Circle(Circle::stored(r.point()?, r.num()?))),
         _ => None,
     })?;
-    r.0.is_empty().then_some(curves)
-}
-
-fn num(w: &mut Vec<u8>, x: f64) {
-    w.extend_from_slice(&x.to_le_bytes());
-}
-
-fn point(w: &mut Vec<u8>, p: Point2) {
-    num(w, p.x);
-    num(w, p.y);
-}
-
-fn count(w: &mut Vec<u8>, n: usize) {
-    w.extend_from_slice(&u32::try_from(n).expect("fewer than 2^32 items").to_le_bytes());
-}
-
-/// The unread rest of an answer or a question.
-struct Reader<'a>(&'a [u8]);
-
-impl Reader<'_> {
-    fn take<const N: usize>(&mut self) -> Option<[u8; N]> {
-        let (head, rest) = self.0.split_first_chunk::<N>()?;
-        self.0 = rest;
-        Some(*head)
-    }
-
-    fn byte(&mut self) -> Option<u8> {
-        self.take::<1>().map(|[b]| b)
-    }
-
-    fn flag(&mut self) -> Option<bool> {
-        match self.byte()? {
-            0 => Some(false),
-            1 => Some(true),
-            _ => None,
-        }
-    }
-
-    fn num(&mut self) -> Option<f64> {
-        self.take::<8>().map(f64::from_le_bytes)
-    }
-
-    fn point(&mut self) -> Option<Point2> {
-        Some(Point2::new(self.num()?, self.num()?))
-    }
-
-    /// A count, then that many items.
-    fn list<T>(&mut self, mut item: impl FnMut(&mut Self) -> Option<T>) -> Option<Vec<T>> {
-        let n = u32::from_le_bytes(self.take::<4>()?);
-        let mut items = Vec::new();
-        for _ in 0..n {
-            items.push(item(self)?);
-        }
-        Some(items)
-    }
+    r.done(curves)
 }

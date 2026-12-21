@@ -1,12 +1,13 @@
-//! The analysis module of Ludwig 2D's page (`docs/PLANE.md` 11.4a): `ludwig_plane::region` behind plain exported
-//! functions, so the drafting module need not link the arrangement.
+//! The analysis module of Ludwig 2D's page (`docs/PLANE.md` 11.4a): `ludwig_plane::region` and `offset::path` behind
+//! plain exported functions, so the drafting module need not link the arrangement.
 //!
-//! The page loads it after first paint. When a drafting tool asks for a region, the page copies the question's bytes
+//! The page loads it after first paint. When a drafting tool asks for a region or an offset, the page copies the question's bytes
 //! into this module's exchange buffer ([`io_reserve`]), calls [`analysis_serve`] and copies the answer from
 //! [`io_ptr`] back. This crate holds only the export attributes; every rule lives in `ludwig-plane`.
 //!
 //! Build: `cargo build -p ludwig-analysis-web --target wasm32-unknown-unknown --profile wasm`.
 
+use ludwig_plane::offset;
 use std::cell::RefCell;
 
 thread_local! {
@@ -39,9 +40,9 @@ pub extern "C" fn io_reserve(n: u32) -> u32 {
 pub extern "C" fn analysis_serve(n: u32) -> u32 {
     IO.with(|io| {
         let mut io = io.borrow_mut();
-        let answer = io
-            .get(..n as usize)
-            .map_or_else(Vec::new, |question| REGIONS.with(|regions| regions.borrow_mut().serve(question)));
+        let answer = io.get(..n as usize).map_or_else(Vec::new, |question| {
+            offset::serve(question).unwrap_or_else(|| REGIONS.with(|regions| regions.borrow_mut().serve(question)))
+        });
         *io = answer;
         io.len() as u32
     })

@@ -443,6 +443,47 @@ fn an_open_paths_offset_ends_where_the_path_comes_nearer() {
     }
 }
 
+#[test]
+fn a_points_side_is_read_at_the_paths_nearest_point() {
+    let bend = corner();
+    for (at, side) in [
+        (p(50.0, 1.0), 1.0),
+        (p(50.0, -1.0), -1.0),
+        // Past the corner on its outer side, past both ends, and on the path.
+        (p(101.0, -1.0), -1.0),
+        (p(130.0, -1.0), -1.0),
+        (p(-10.0, 1.0), 1.0),
+        (p(-10.0, -1.0), -1.0),
+        (p(99.0, 200.0), 1.0),
+        (p(50.0, 0.0), 0.0),
+    ] {
+        assert_eq!(offset::side(&bend, at), side, "{at:?}");
+        assert_eq!(offset::side(&reversed(&bend), at), -side, "{at:?} backwards");
+    }
+    let circle = Path::from_circle(Circle::new(p(5.0, 5.0), 40.0, TOL).unwrap(), TOL).unwrap();
+    for (at, side) in [(p(44.9, 5.0), 1.0), (p(45.1, 5.0), -1.0), (p(5.0, -34.0), 1.0), (p(5.0, 46.0), -1.0)] {
+        assert_eq!(offset::side(&circle, at), side, "{at:?}");
+    }
+}
+
+#[test]
+fn a_circle_and_every_refusal_cross_the_bytes() {
+    let ask = |path: &Path, d| offset::answer(&offset::serve(&offset::ask(path, d, JOINS[1], TOL)).unwrap(), TOL);
+    let circle = Path::from_circle(Circle::new(p(5.0, 5.0), 40.0, TOL).unwrap(), TOL).unwrap();
+    assert_eq!(ask(&circle, 10.0).unwrap().unwrap()[0].circle().unwrap().radius(), 30.0);
+    assert_eq!(ask(&circle, 50.0), Some(Err(Fault::Collapsed)));
+    assert_eq!(ask(&corner(), 1e300), Some(Err(Fault::Refused(Refusal::OutOfSpace))));
+    let bow = polygon(&[(0.0, 0.0), (100.0, 100.0), (100.0, 0.0), (0.0, 100.0)]);
+    assert_eq!(ask(&bow, 5.0), Some(offset::path(&bow, 5.0, JOINS[1], TOL)));
+    // Two sides a tolerance and a half apart.
+    let slit = path(p(0.0, 0.0), &[line(100.0, 0.0), line(100.0, 1.5e-6), line(0.0, 1.5e-6), line(0.0, 0.0)]);
+    let refused = offset::path(&slit, 5.0, JOINS[1], TOL);
+    assert_eq!(ask(&slit, 5.0), Some(refused));
+    let other = [2, 0, 0];
+    assert_eq!(offset::serve(&other), None, "a region question");
+    assert_eq!(offset::answer(&[], TOL), None);
+}
+
 /// Closed paths that do not meet themselves: corners at rising angles round a centre, sides straight or bent.
 fn blobs() -> impl Strategy<Value = Path> {
     let corner = (0.15..1.0f64, 100.0..1.0e3f64, prop::option::of((0.6..3.0f64, any::<bool>(), any::<bool>())));
@@ -683,5 +724,25 @@ proptest! {
         };
         let there = there.map(|parts| sorted(parts.iter().map(reversed).collect()));
         prop_assert_eq!(there, back.map(sorted));
+    }
+
+    #[test]
+    fn a_closed_paths_sides_are_its_inside_and_outside(path in blobs(), x in -1.2e3..1.2e3, y in -1.2e3..1.2e3) {
+        let q = p(x, y);
+        prop_assume!(far(&path, q) > 1e-3);
+        // Counter-clockwise, or not: by a point far outside, always on the path's outer side.
+        let outer = offset::side(&path, p(9e3, 0.0));
+        prop_assert_eq!(offset::side(&path, q), if winds(&path, q) == 0 { outer } else { -outer });
+    }
+
+    /// The page's drafting module asks its analysis module, in bytes: the native offset to the bit.
+    #[test]
+    fn an_offset_crosses_the_bytes_to_the_bit(
+        path in prop_oneof![paths(), blobs()], d in -300.0..300.0, join in prop::sample::select(JOINS.to_vec()),
+    ) {
+        let question = offset::ask(&path, d, join, TOL);
+        let got = offset::answer(&offset::serve(&question).unwrap(), TOL);
+        prop_assert_eq!(got, Some(offset::path(&path, d, join, TOL)));
+        prop_assert_eq!(offset::serve(&question[..question.len() - 1]), Some(Vec::new()));
     }
 }

@@ -4,12 +4,15 @@
 //! the other side a curve or an open path has the same offset, to the bit: each point is worked out from its own
 //! normal, never from a neighbour.
 
+mod page;
+
 use crate::curve::{Arc, Circle, Curve, Refusal, Seg};
 use crate::graph::{self, Graph, arrange};
 use crate::path::{Path, Refused, Span};
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
-use ludwig_math::vec::{Dir2, Point2};
+use ludwig_math::vec::{Dir2, Point2, Vec2};
+pub use page::{answer, ask, serve};
 use std::f64::consts::PI;
 
 /// Why there is no offset at a distance.
@@ -87,6 +90,31 @@ pub fn curve(c: &Curve, d: f64, tol: Tol) -> Result<Curve, Fault> {
             Ok(Circle::new(c.center(), radius, tol)?.into())
         }
     }
+}
+
+/// Which side of a path a point lies on, by the path's nearest point: 1 for the left, −1 for the right, 0 on it.
+pub fn side(path: &Path, p: Point2) -> f64 {
+    let far = |c: &Curve| c.nearest(p).map_or(f64::MAX, |(_, q)| q.distance(p));
+    let curves = path.curves();
+    let mut near = 0;
+    for i in 1..curves.len() {
+        if far(&curves[i]) < far(&curves[near]) {
+            near = i;
+        }
+    }
+    let Some((t, q)) = curves[near].nearest(p) else { return 0.0 };
+    // At a corner both spans have a say: the point lies between their normals.
+    let other = if t <= 0.0 {
+        near.checked_sub(1).or(path.closed().then_some(curves.len() - 1)).map(|i| curves[i].tangent(1.0))
+    } else if t >= 1.0 {
+        let next = if path.closed() { Some((near + 1) % curves.len()) } else { Some(near + 1) };
+        next.and_then(|i| curves.get(i)).map(|c| c.tangent(0.0))
+    } else {
+        None
+    };
+    let along = curves[near].tangent(t).vec() + other.map_or(Vec2::ZERO, |d| d.vec());
+    let side = along.cross(p - q);
+    if side == 0.0 { 0.0 } else { side.signum() }
 }
 
 /// The raw offset of a path `d` mm to its left: every span's own offset, joined into one connected path. A closed path
