@@ -2,12 +2,13 @@
 
 [Product map](docs/MASTERPLAN.md) · [Rust boundaries](docs/WORKSPACE.md#migration-boundaries) · [Contracts](docs/ARCHITECTURE.md#project-architecture) · [Requests](docs/BACKLOG.md)
 
-**Status (2026-12-21).** Ludwig 2D is qualified through N11: Line through Chamfer, regions, the section hatch,
+**Status (2026-12-21).** Ludwig 2D is qualified through N11: Line through Offset, regions, the section hatch,
 every dimension kind and the issued page (SVG and PDF at true size), by hand, by typed call and over stdio MCP
 (`ludwig draft mcp BOOK`). Saves, region boundaries and hover meet the V51 rows done so far. N3's five
 tasks replay from a script and over loopback, saving only on the person's yes at the terminal, and no, cancel, a
 stale base and each budget stop leave the file byte for byte (N3.1 to N3.3). A local 9B model got four of the
-five books right with no wrong save (N3.4); next is M9, the offset. Waiting on the owner: the trial's fixes (N3.5), V64 (workflow ranking, holds V16 and V13)
+five books right with no wrong save (N3.4). Offset works by pick and by call (M9);
+next is K1, our own solid kernel. Waiting on the owner: the trial's fixes (N3.5), V64 (workflow ranking, holds V16 and V13)
 and a look at the ten changes built 2026-12-16 (V34–V38, V40–V43, V47). Ludwig is one program on
 one site: the root is Ludwig 2D, and the key at the bottom left opens the pad in front while Ludwig sleeps
 (decision "Ludwig is one program; the pad is its sketch supermode").
@@ -37,7 +38,6 @@ the bottleneck, so no speed work is queued; folding the 93 test files would save
 | Step | Work | Done when |
 |---|---|---|
 | N3.5 | What the first trial showed | Proposed, waiting on the owner (BACKLOG "Waiting on the owner"). |
-| M9 | Offset | Steps 9.1 to 9.4 in [PLANE](docs/PLANE.md#m9-offset-and-m10-array-after-the-2d-acceptance) pass by hand and by call. |
 | K1 | [Topology and checker](docs/KERNEL.md#k1-topology-and-validity) | Compare corner representations before fixing storage. Both box and opening pass. Deliberately damaged bodies fail for the right reason. |
 | M10 | Array | Steps 10.1 to 10.3 in the same place pass by hand and by call. |
 | N3.6 | A hosted model | The direct loop reaches a hosted chat server over HTTPS through the system's own HTTP client, run as a process with the key on its standard input. The five tasks replay against a scripted client process; the key never reaches a command line, a log, the record or an error. |
