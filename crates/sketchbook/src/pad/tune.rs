@@ -128,7 +128,7 @@ impl Pad {
                 self.change(Change::Opacity(end.pen.opacity));
             }
         }
-        self.scene.draft(&self.sheet, &Draft::default());
+        self.scene.draft(&self.sheet, &Draft::default(), &[]);
         self.changed.chrome = true;
     }
 
@@ -145,7 +145,7 @@ impl Pad {
         }
         parts.push(circle_guide(c, r + units_per_px, units_per_px));
         parts.push(self.readout(at, px));
-        self.scene.draft(&self.sheet, &Draft { parts, hidden: Vec::new() });
+        self.scene.draft(&self.sheet, &Draft { parts, hidden: Vec::new() }, &[]);
     }
 
     /// The size as it lands on the paper and, where the tool reads one, the opacity: text below right of `at`.

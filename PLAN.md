@@ -45,7 +45,7 @@ crate's integration tests are one binary (`tests/<crate>/main.rs`): the five gat
 | Step | Work | Done when |
 |---|---|---|
 | N3.7 | The agent beside the hand | The app's agent panel and the owner's host form 2 over one loopback JSON-RPC with the session token ([hosts](docs/AGENT-MODEL.md#hosts)): an agent's commit and a hand edit meet in one writer, a stale proposal is refused, and the panel's yes saves. Form 3, linking the crate, follows when the table has a versioned interface. The writer lives where the hand draws: the open page makes every change, the program on the computer passes the agent's calls to it (owner, 2026-12-22). Steps: **a** a document port that asks an open page, passing the same tests as the port over a book; **b** the page's side: it answers, and says what the hand changed; **c** MCP by HTTP POST on the local server, a foreign `Origin` refused with 403; **d** the proposal shown on the drawing, and the panel, after the owner has seen a draft. |
-| Pad routing | Draw through painted papers | Built: the cuts, as a pure function at the painted outlines (`route`). Next: the pad's line draws and previews by it. One line across three papers, one undo, reopen. Keep the existing pen, instrument, tracing and sleep checks. |
+| Pad routing | Draw through painted papers | Built: the pad's line across three papers, one undo, reopen (`route`). Next: the pen's strokes, along a rule and stabilized, with no jump or thinning at a cut. Keep the existing pen, instrument, tracing and sleep checks. |
 
 V16 and V13 (arrange the screen, custom profiles) wait for the owner's workflow review (V64); the layout stays
 until then.

@@ -19,6 +19,8 @@ export class Painter {
     this.orders = new Map(); // sheet -> [handle]
     this.layers = [];
     this.draft = null;
+    /** More of the draft, on other sheets. */
+    this.aside = [];
     this.instruments = new Instruments(this.g);
     this.instruments.through = (cx, cy, r, power, below) => this.through(cx, cy, r, power, below);
     this.m = [1, 0, 0, -1, 0, 0];
@@ -48,6 +50,7 @@ export class Painter {
         self.items.clear();
         self.orders.clear();
         self.draft = null;
+        self.aside = [];
         self.instruments.clear();
       },
       layers(list) {
@@ -65,6 +68,10 @@ export class Painter {
       },
       draft(sheet, ox, oy, parts, hidden) {
         self.draft = parts.length || hidden.size ? { sheet, ox, oy, parts: build(parts), hidden } : null;
+        self.aside = [];
+      },
+      aside(sheet, ox, oy, parts) {
+        self.aside.push({ sheet, ox, oy, parts: build(parts) });
       },
       instrument: (code, coats) => self.instruments.body(code, coats),
       desk: (poses) => self.instruments.place(poses),
@@ -247,6 +254,7 @@ export class Painter {
       this.paint(g, m, it, px);
     }
     if (this.draft && this.draft.sheet === layer.sheet) this.paint(g, m, this.draft, px);
+    for (const more of this.aside) if (more.sheet === layer.sheet) this.paint(g, m, more, px);
   }
 
   paint(g, [a, b, c, d, e, f], { ox, oy, parts }, px) {

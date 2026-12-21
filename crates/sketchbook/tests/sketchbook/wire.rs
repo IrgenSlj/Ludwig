@@ -73,6 +73,26 @@ fn records(b: &[u8]) -> Vec<(u32, usize, usize)> {
     out
 }
 
+/// The draft's parts on another sheet follow the draft, each with its own origin.
+#[test]
+fn a_draft_over_two_sheets_is_two_records() {
+    let far = Point2::new(4.0e6, 7.0);
+    let dot = |at| Part { geom: Geom::Dots { at: vec![at], r: 1.0 }, colour: Rgba(0x1122_33ff) };
+    let delta = Delta {
+        draft: Some(DraftView { sheet: 1, parts: vec![dot(Point2::default())], hidden: Vec::new() }),
+        aside: vec![(4, vec![dot(far)])],
+        ..Delta::default()
+    };
+    let mut b = Vec::new();
+    wire::encode(&delta, &mut b);
+    let recs = records(&b);
+    assert_eq!(recs.iter().map(|r| r.0).collect::<Vec<_>>(), [wire::TAG_DRAFT, wire::TAG_ASIDE]);
+    let mut r = Reader { b: &b, at: recs[1].1 };
+    assert_eq!(r.u32(), 4);
+    let o = Point2::new(r.f64(), r.f64());
+    assert_eq!((o, r.parts(o)[0].2[0][0]), (far, far));
+}
+
 #[test]
 fn every_record_kind_round_trips() {
     let far = Point2::new(1.0e6, -2.5e5); // a plan in model mm, far from the origin

@@ -1,7 +1,9 @@
 // Reads the pad's scene records (format in crates/sketchbook/src/wire.rs) into plain objects.
 // No DOM here, so tools/pad-check.mjs runs it in Node.
 
-export const TAG = { UPSERT: 1, REMOVE: 2, ORDER: 3, DRAFT: 4, LAYERS: 5, RESET: 6, INSTRUMENT: 7, DESK: 8, OVER: 9 };
+export const TAG = {
+  UPSERT: 1, REMOVE: 2, ORDER: 3, DRAFT: 4, LAYERS: 5, RESET: 6, INSTRUMENT: 7, DESK: 8, OVER: 9, ASIDE: 10,
+};
 export const KIND = { INK: 1, RINGS: 2, LINES: 3, DOTS: 4, FRAME: 5, TEXT: 6, LENS: 7, PATH: 8, IMAGE: 9 };
 export const LOOK = { ACRYLIC: 1, METAL: 2, ENGRAVE: 3, MARK: 4, LENS: 5, LIQUID: 6 };
 
@@ -102,8 +104,9 @@ class Reader {
  * over its items (tape).
  *
  * reset(), layers(list), remove(handle), upsert(handle, sheet, ox, oy, parts, box), order(sheet, handles),
- * draft(sheet, ox, oy, parts, hidden), and for the drafting instruments instrument(code, coats) with the body in
- * its own mm, desk(poses) with `{code, x, y, ax, ay, k}` bottom first, over(figures) with `{code, ox, oy, coats}`.
+ * draft(sheet, ox, oy, parts, hidden), aside(sheet, ox, oy, parts) for more of that draft on another sheet, and for
+ * the drafting instruments instrument(code, coats) with the body in its own mm, desk(poses) with
+ * `{code, x, y, ax, ay, k}` bottom first, over(figures) with `{code, ox, oy, coats}`.
  * Unknown tags, and instrument records without a handler, are skipped.
  */
 export function decode(view, on) {
@@ -155,6 +158,11 @@ export function decode(view, on) {
         const hidden = new Set();
         for (let n = r.u32(); n > 0; n--) hidden.add(r.u32());
         on.draft(sheet, ox, oy, parts, hidden);
+        break;
+      }
+      case TAG.ASIDE: {
+        const sheet = r.u32(), ox = r.f64(), oy = r.f64();
+        if (on.aside) on.aside(sheet, ox, oy, r.parts().parts);
         break;
       }
       case TAG.INSTRUMENT:

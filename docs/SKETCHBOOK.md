@@ -264,7 +264,8 @@ Windows and Linux before offering the same mode there. [AppKit `NSWindow`](https
 
 The layer slider changes the paper ground, edge and tape. Marks retain their own opacity, including marks on
 sheets below a trace or translucent paper. An opaque paper conceals lower marks inside its outline. Trace stock has
-its own veil even at 100%. Hiding a sheet hides its ground and ink, and the session keeps drawing off it.
+its own veil even at 100%: **Opacity** in its Edit window sets it, beside the key that turns a trace into paper and a
+paper into a trace. Hiding a sheet hides its ground and ink, and the session keeps drawing off it.
 
 The ink opacity control sets the alpha of strokes, outline strokes, text and solid fills. The medium controls nib
 behavior and its default color. A patterned hatch lays down its actual lines and dots at the same opacity. Saved
@@ -290,14 +291,15 @@ hosts.
 An opaque paper above the active sheet blocks a press only inside its painted footprint, including the torn edge.
 The Pad uses the painter's paired paper edges for this test. Hidden paper leaves the surface below writable.
 
-Visible-sheet drawing needs a single Rust batch over the sheet stack. Start with a Pad line that crosses three
-irregularly nested papers. Use the same paper footprints for interval boundaries and send the draft per destination
-so the preview follows the layer stack. Route each interval to the top visible writable paper or trace that covers
-it. A clear area uses an endless ink sheet created within the same edit as its first marks. A fully transparent
-sheet is still a drawing surface. A hidden sheet is neither drawn nor a destination. Treat a locked opaque paper as
-a stop for its covered interval, leaving adjacent writable intervals intact. Locked translucent paper allows a
-lower writable surface to receive ink. Test one undo for the whole gesture, repeated crossings, edge tangencies,
-and exact shared endpoints. Model-space drafting keeps explicit sheet targets for typed commands.
+Ink goes to the selected sheet, also under a trace (owner, 2026-12-22). `route` holds the rule, for each stretch of a
+line in this order: an opaque paper above the selected sheet takes what falls on it, or stops it when locked; the
+selected sheet takes what lies on its own paper; past its edge the topmost sheet there that takes ink does, and a
+locked trace lets the ink through; on the bare desk the ink stays with the selected sheet. A line is cut at the
+painted outlines, torn edges included, and both sides of a cut share one point. All its pieces are one edit, so one
+undo, and while it is drawn each paper shows its own piece. A hidden or deleted sheet takes nothing. A drawing begins
+where the selected sheet shows; once begun it may go on over any paper that is not locked. Built for the
+pad's line (command `line`; Sketch has no key for it). Next: the pen. The exact lines of Design and typed commands
+stay whole on their sheet.
 
 For freehand, qualify the boundary behavior with an instrument-guided stroke and a stabilized stroke. Use
 interpolated pressure, tilt and time at each cut. Preserve the stroke's filtering and taper at internal cuts so ink

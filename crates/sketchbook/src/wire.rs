@@ -14,6 +14,7 @@
 //! | 1 | upsert | `handle, sheet, origin x: f64, origin y: f64, parts` |
 //! | 3 | order | `sheet, n, handles…` |
 //! | 4 | draft | `sheet, origin x: f64, origin y: f64, parts, n hidden, handles…` |
+//! | 10 | aside | `sheet, origin x: f64, origin y: f64, parts`: more of the draft before it, on another sheet |
 //! | 7 | instrument | `code, coats`: a drafting instrument's body in its own mm, to keep until sent again |
 //! | 8 | desk | `n`, then per instrument bottom first `code, at x: f64, at y: f64, axis x: f32, axis y: f32, k: f32` |
 //! | 9 | over | `n`, then per figure `code, at x: f64, at y: f64, coats` |
@@ -65,6 +66,7 @@ pub const TAG_RESET: u32 = 6;
 pub const TAG_INSTRUMENT: u32 = 7;
 pub const TAG_DESK: u32 = 8;
 pub const TAG_OVER: u32 = 9;
+pub const TAG_ASIDE: u32 = 10;
 
 /// Writes one record at a time into a byte buffer.
 struct Writer<'a> {
@@ -267,6 +269,13 @@ pub fn encode(delta: &Delta, out: &mut Vec<u8>) {
         w.parts(o, &d.parts);
         w.len(d.hidden.len());
         d.hidden.iter().for_each(|&h| w.u32(h));
+    }
+    for (sheet, parts) in &delta.aside {
+        let o = origin_of(parts);
+        let mut w = Writer::record(out, TAG_ASIDE);
+        w.u32(*sheet);
+        w.origin(o);
+        w.parts(o, parts);
     }
     for (code, coats) in &delta.instruments {
         let mut w = Writer::record(out, TAG_INSTRUMENT);

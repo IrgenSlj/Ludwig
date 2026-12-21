@@ -298,7 +298,7 @@ impl Pad {
                 stabilization: None,
             };
             if let Some(d) = self.tool.refresh(&mut cx) {
-                self.scene.draft(&self.sheet, &d);
+                self.scene.draft(&self.sheet, &d, &[]);
             }
         }
         let mut fx = std::mem::take(&mut self.changed);
@@ -502,7 +502,7 @@ impl Pad {
             self.commit(out.edits);
         }
         if let Some(d) = out.draft {
-            self.scene.draft(&self.sheet, &d);
+            self.scene.draft(&self.sheet, &d, &out.aside);
         }
         if let Some(s) = out.shift {
             self.view.centre = self.view.centre + s;

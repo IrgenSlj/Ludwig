@@ -208,6 +208,8 @@ pub struct Outcome {
     pub edits: Vec<Edit>,
     /// The new draft; `None` leaves the shown draft as it is.
     pub draft: Option<Draft>,
+    /// The draft's parts on sheets other than the active one.
+    pub aside: Vec<(SheetId, Vec<Part>)>,
     /// Move the view so the sheet shifts by this, in sheet units.
     pub shift: Option<Vec2>,
     /// The operator in hand has completed by itself: the tool beneath comes back.
@@ -285,6 +287,11 @@ pub trait Tool {
     /// Where the aids measure from, if not from where the contact began (the last vertex of a polyline).
     fn anchor(&self) -> Option<Point2> {
         None
+    }
+
+    /// What the tool draws is cut at the papers' edges ([`crate::route`]), so once begun it may cross another paper.
+    fn crosses_papers(&self) -> bool {
+        false
     }
 
     /// The tool takes a press before the instruments on the desk do: edit paper's handles may lie under a rule.

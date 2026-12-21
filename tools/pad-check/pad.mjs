@@ -252,6 +252,33 @@ coverPad.command({ do: 'new_sheet', kind: 'trace', name: 'Clear cover fixture' }
 readSheets();
 check(visibleSheets[1].trace && !visibleSheets[1].covers, 'trace never hides lower ink');
 
+// A line over two papers: while it is drawn the page hears of the draft on each, and the next draft replaces both.
+const crossPad = new Pad(await instantiate(bytes), 15, 0);
+crossPad.command({ do: 'resize', width: 800, height: 600 });
+const under = crossPad.chrome().sheet;
+crossPad.command({ do: 'new_sheet', kind: 'paper', name: 'Crossed fixture' });
+crossPad.command({ do: 'look', sheet: crossPad.chrome().sheet, format: 'A4' });
+crossPad.command({ do: 'home' });
+crossPad.command({ do: 'zoom', k: 0.5 });
+crossPad.command({ do: 'select', sheet: under });
+crossPad.command({ do: 'pick', tool: 'line' });
+let drafts = [];
+const readDraft = () => decode(crossPad.scene(), {
+  reset() {}, layers() {}, remove() {}, upsert() {}, order() {},
+  draft: (sheet, ox, oy, parts) => { drafts = [[sheet, parts.length]]; },
+  aside: (sheet, ox, oy, parts) => drafts.push([sheet, parts.length]),
+});
+const press = (phase, x, at) => crossPad.input(phase, 1, 1, 0, x, 300, 0.5, 0, at, 0);
+press(0, 5, 10);
+press(2, 5, 20);
+crossPad.tick(1000);
+press(1, 400, 1010);
+readDraft();
+check(drafts.length === 2 && drafts[0][0] !== drafts[1][0] && drafts.every(([, n]) => n > 0), `a line's draft lies on both papers: ${JSON.stringify(drafts)}`);
+crossPad.command({ do: 'cancel' });
+readDraft();
+check(drafts.length === 1 && drafts[0][1] === 0, 'dropping the line clears both papers');
+
 // The issued page (docs/PLANE.md 14.4, 14.5): the module's SVG and PDF of a paper sheet are the CLI's, byte for byte;
 // a sheet with no paper size has neither, and says why.
 const golden = (name) => readFileSync(new URL(`../../crates/sketchbook/tests/golden/${name}`, import.meta.url), 'utf8');

@@ -61,6 +61,9 @@ pub struct Framing {
     pub shift: Vec2,
 }
 
+/// The draft's parts on other sheets, by sheet.
+pub type Aside = Vec<(Handle, Vec<Part>)>;
+
 /// The draft over the active sheet.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DraftView {
@@ -82,6 +85,8 @@ pub struct Delta {
     /// A sheet's items in paint order, for each sheet whose order changed.
     pub orders: Vec<(Handle, Vec<Handle>)>,
     pub draft: Option<DraftView>,
+    /// They come and go with `draft`.
+    pub aside: Aside,
     /// Instrument bodies to cache, by code, in the instrument's own mm.
     pub instruments: Vec<(u32, Vec<Coat>)>,
     /// The instruments on the desk, bottom first, when any moved.
@@ -151,7 +156,7 @@ pub struct Scene {
     over: Vec<instrument::Shown>,
     framing: Option<Framing>,
     /// The draft queued last: a hover that shows the same thing again sends nothing.
-    drafted: Option<DraftView>,
+    drafted: Option<(DraftView, Aside)>,
 }
 
 impl Scene {
@@ -326,17 +331,26 @@ impl Scene {
         }
     }
 
-    /// Queue a new draft over `sheet`, unless it is the draft queued last.
-    pub fn draft(&mut self, sheet: &SheetId, draft: &Draft) {
+    /// Queue a new draft over `sheet`, with its parts on other sheets `aside`, unless it is the draft queued last.
+    pub fn draft(&mut self, sheet: &SheetId, draft: &Draft, aside: &[(SheetId, Vec<Part>)]) {
         let hidden: Vec<Handle> = draft.hidden.iter().filter_map(|id| self.item(sheet, id)).collect();
-        let (sheet, dark) = self.sheets.get(&sheet.0).map_or((0, false), |s| (s.handle, s.dark));
-        let parts = if dark { Cow::Owned(ground::on_dark(&draft.parts)) } else { Cow::Borrowed(&draft.parts[..]) };
-        if self.drafted.as_ref().is_some_and(|d| d.sheet == sheet && d.hidden == hidden && d.parts[..] == *parts) {
+        fn laid<'a>(sheets: &Keyed<String, SheetSlot>, id: &SheetId, parts: &'a [Part]) -> (Handle, Cow<'a, [Part]>) {
+            let (handle, dark) = sheets.get(&id.0).map_or((0, false), |s| (s.handle, s.dark));
+            (handle, if dark { Cow::Owned(ground::on_dark(parts)) } else { Cow::Borrowed(parts) })
+        }
+        let (sheet, parts) = laid(&self.sheets, sheet, &draft.parts);
+        let aside: Vec<_> = aside.iter().map(|(id, parts)| laid(&self.sheets, id, parts)).collect();
+        let same = |(d, a): &(DraftView, Aside)| {
+            (d.sheet, &d.hidden, &d.parts[..]) == (sheet, &hidden, &*parts)
+                && a.iter().map(|(h, p)| (*h, &p[..])).eq(aside.iter().map(|(h, p)| (*h, &**p)))
+        };
+        if self.drafted.as_ref().is_some_and(same) {
             return;
         }
         let view = DraftView { sheet, parts: parts.into_owned(), hidden };
-        self.drafted = Some(view.clone());
-        self.pending.draft = Some(view);
+        let aside: Vec<_> = aside.into_iter().map(|(h, p)| (h, p.into_owned())).collect();
+        self.drafted = Some((view.clone(), aside.clone()));
+        (self.pending.draft, self.pending.aside) = (Some(view), aside);
     }
 
     /// Queue an instrument's body, made by `body`, unless it was sent for this reading already.

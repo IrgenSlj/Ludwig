@@ -111,10 +111,12 @@ impl Pad {
             .find(|h| self.scene.paper_holds(&h.meta.id, p))
     }
 
-    /// Why the active tool may not begin at `p`: [`Self::blocked`], or a paper above that would hide the drawing.
+    /// Why the active tool may not begin at `p`: [`Self::blocked`], or a paper above that would hide the drawing. A
+    /// line begun where the active sheet shows goes on over any paper that is not locked.
     pub(super) fn barred_at(&self, p: Point2) -> Option<String> {
         self.blocked().or_else(|| {
-            let cover = self.cover(p).filter(|_| self.entry.cmd.needs.writable)?;
+            let on = |c: &&SheetHead| self.tool.crosses_papers() && self.tool.busy() && !c.locked;
+            let cover = self.cover(p).filter(|c| self.entry.cmd.needs.writable && !on(c))?;
             let name = &self.book.sheet(&self.sheet)?.head.name;
             Some(format!("{name} is under {}", cover.name))
         })
