@@ -7,6 +7,7 @@
 use crate::curve::{Arc, Circle, Curve, Refusal, Seg};
 use crate::graph::{self, Graph, arrange};
 use crate::path::{Path, Refused, Span};
+use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Dir2, Point2};
 use std::f64::consts::PI;
@@ -121,14 +122,19 @@ pub fn raw(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Path, Fault> {
     chain.path(path.closed(), tol)
 }
 
-/// The loops `d` mm to the left of a closed path: one, or several where it splits or closes round a pocket. Those
-/// that bound the offset from outside run the path's way, a pocket's the other.
+/// The offset of a path `d` mm to its left, in one piece or several.
 ///
+/// A closed path has loops: more than one where it splits or closes round a pocket. Those that bound the offset from
+/// outside run the path's way, a pocket's the other. An open path has the parts of its raw offset that no other part
+/// of the path comes nearer to, in the order they start along it.
+pub fn path(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Vec<Path>, Fault> {
+    if path.closed() { closed(path, d, join, tol) } else { open(path, d, join, tol) }
+}
+
 /// The raw offset winds round a point as often as the path does, less once on the left for every strip and join that
 /// covers it. What is left inside the path, or what is added outside it, is where that is still positive (the winding
 /// rule of Chen and McMains 2005).
-pub fn closed(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Vec<Path>, Fault> {
-    debug_assert!(path.closed());
+fn closed(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Vec<Path>, Fault> {
     let way = winds(path, tol)?;
     let raw = raw(path, d, join, tol)?;
     if d == 0.0 || raw.circle().is_some() {
@@ -147,9 +153,54 @@ pub fn closed(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Vec<Path>, Fa
                 cycle.reverse();
                 cycle.iter_mut().for_each(|h| *h ^= 1);
             }
-            whole(&g, &cycle, tol)
+            whole(&g, &cycle, true, tol)
         })
         .collect()
+}
+
+/// The raw offset together with the rest of the way round the path, about its ends and along its other side, runs
+/// round everything nearer to it than `d`, a bevel's corner left out. What the raw offset has on that outline stays.
+fn open(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Vec<Path>, Fault> {
+    let raw = raw(path, d, join, tol)?;
+    if d == 0.0 {
+        return Ok(vec![raw]);
+    }
+    let (spans, mine) = (path.curves(), raw.curves().len());
+    let mut before = spans[spans.len() - 1];
+    let mut chain = Chain::new(raw.end());
+    for back in spans.iter().rev().map(Curve::reversed) {
+        chain.corner(&before, &back, d, Join::Round, tol);
+        chain.span(&back, d, tol);
+        before = back;
+    }
+    chain.corner(&before, &spans[0], d, Join::Round, tol);
+    let curves = [raw.curves(), chain.path(false, tol)?.curves()].concat();
+    let g = arrange(&curves, tol)?;
+    let winding = g.windings(&curves);
+    let mut parts = Vec::new();
+    for mut cycle in g.outline_of(|f| winding[f] != 0) {
+        if d > 0.0 {
+            cycle.reverse();
+            cycle.iter_mut().for_each(|h| *h ^= 1);
+        }
+        let source = |h: usize| g.edges[h / 2].sources[0];
+        let Some(first) = cycle.iter().position(|&h| source(h) >= mine) else {
+            parts.push((0, 0.0, whole(&g, &cycle, true, tol)?));
+            continue;
+        };
+        cycle.rotate_left(first);
+        for part in cycle.split(|&h| source(h) >= mine).filter(|part| !part.is_empty()) {
+            let made = whole(&g, part, false, tol)?;
+            let from = source(part[0]);
+            let along = curves[from].nearest(made.start()).map_or(0.0, |(t, _)| t);
+            parts.push((from, along, made));
+        }
+    }
+    if parts.is_empty() {
+        return Err(Fault::Collapsed);
+    }
+    sort_by(&mut parts, |a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    Ok(parts.into_iter().map(|part| part.2).collect())
 }
 
 /// 1 for a closed path that runs counter-clockwise, −1 for a clockwise one; refused where it meets itself.
@@ -169,12 +220,12 @@ fn winds(path: &Path, tol: Tol) -> Result<i32, Fault> {
     }
 }
 
-/// A cycle of the graph as a path. Pieces that follow each other on one source, or on sources that overlap, are made
+/// Half-edges of the graph that follow each other, as a path; `closed` when the last leads to the first. Pieces that follow each other on one source, or on sources that overlap, are made
 /// one span again where that span still passes their ends.
-fn whole(g: &Graph, cycle: &[usize], tol: Tol) -> Result<Path, Fault> {
+fn whole(g: &Graph, cycle: &[usize], closed: bool, tol: Tol) -> Result<Path, Fault> {
     let n = cycle.len();
     let half = |k: usize| cycle[k % n];
-    let head = |k: usize| g.vertices[g.origin(half(k + 1))];
+    let head = |k: usize| g.vertices[g.origin(half(k) ^ 1)];
     let runs_on = |k: usize| {
         let [a, b] = [k, k + 1].map(|k| &g.edges[half(k) / 2].sources);
         a.iter().any(|s| b.contains(s))
@@ -183,7 +234,7 @@ fn whole(g: &Graph, cycle: &[usize], tol: Tol) -> Result<Path, Fault> {
         Curve::Arc(a) => Span::Arc { center: a.center(), to, ccw: a.ccw() },
         _ => Span::Line { to },
     };
-    let first = (0..n).find(|&k| !runs_on(k + n - 1)).unwrap_or(0);
+    let first = if closed { (0..n).find(|&k| !runs_on(k + n - 1)).unwrap_or(0) } else { 0 };
     let start = g.vertices[g.origin(half(first))];
     let mut spans: Vec<Span> = Vec::with_capacity(n);
     let mut k = first;

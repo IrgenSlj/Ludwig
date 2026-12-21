@@ -36,7 +36,7 @@ fn sample() -> Vec<f64> {
     let spans = [Span::Arc { center: c, to: end, ccw: false }, Span::Line { to: start }];
     let bow = Path::new(start, &spans, Tol::RESOLUTION).unwrap();
     let [outer, inner_bow] =
-        [77.7, -77.7].map(|d| offset::closed(&bow, d, Join::Round, Tol::RESOLUTION).unwrap().remove(0));
+        [77.7, -77.7].map(|d| offset::path(&bow, d, Join::Round, Tol::RESOLUTION).unwrap().remove(0));
     let round: f64 = outer.curves().iter().map(Curve::length).sum();
     let tip = inner_bow.start();
     vec![

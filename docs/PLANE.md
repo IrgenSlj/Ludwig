@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** M9, step 9.3b.
+**Now:** M9, step 9.4.
 See [PLAN, Now and next](../PLAN.md#now-and-next). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)). N11 has
 one MCP run in `crates/cli/tests/draft_mcp.rs` (snapped refs, a boundary with a hole, a dimension, commit, reopen,
@@ -116,8 +116,11 @@ Steps (proposed at the 2026-12-21 sharpen; the owner confirmed them the same day
   when its own distance says so, over 60,000 random loops of 40 points each. An offset outwards that closes round a
   pocket returns the pocket too. Refused by name: 2 random loops in 30,000, whose own corner folds back on itself
   within the tolerance, and 14 nearly tangent joints in 60,000, in one narrow band of angles.
-- [ ] **9.3b An open path that meets itself.** Its raw offset is cut at its crossings, and the pieces nearer the
+- [x] **9.3b An open path that meets itself.** Its raw offset is cut at its crossings, and the pieces nearer the
   path than the distance are dropped (`lab/research/kernel-2d`). Test: a U narrower than twice the distance.
+  Done 2026-12-21: `offset::path` takes both kinds. The raw offset and the way back round the path's other side make
+  one closed run; what the raw offset has on its outline is kept, so a bevel, always nearer than the distance, stays.
+  Over 60,000 random paths the parts are all of the raw offset that is far enough, and nothing else.
 - [ ] **9.4 The command.** One row in the command table, by pick (the side from the cursor) and by call (side and
   distance as values), one undo, reopen; its call example and refusal codes (guard rail 10); the pad check.
 - [ ] **10.1 Rectangular array** of a batch: rows, columns and spacings as values; copies under new names (D6).

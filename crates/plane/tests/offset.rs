@@ -7,7 +7,7 @@ use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{EXTENT, Tol};
 use ludwig_math::vec::Point2;
 use ludwig_plane::curve::{Arc, Circle, Curve, Refusal, Seg};
-use ludwig_plane::offset::{Fault, Join, closed, curve, raw};
+use ludwig_plane::offset::{self, Fault, Join, curve, raw};
 use ludwig_plane::path::{Path, Span};
 use proptest::prelude::*;
 use proptest::strategy::ValueTree;
@@ -156,18 +156,19 @@ fn nearly_tangent() -> impl Strategy<Value = (Path, f64)> {
 
 /// The arrangement may refuse what it cannot tell apart, by name. The samples are the same on every run.
 #[test]
-fn loops_are_seldom_refused() {
+fn paths_are_seldom_refused() {
     let mut runner = TestRunner::deterministic();
     let mut refused = |loops: BoxedStrategy<(Path, f64)>| {
         (0..500)
             .filter(|_| {
                 let (path, d) = loops.new_tree(&mut runner).unwrap().current();
-                matches!(closed(&path, d, Join::Round, TOL), Err(Fault::Arranged(_)))
+                matches!(offset::path(&path, d, Join::Round, TOL), Err(Fault::Arranged(_)))
             })
             .count()
     };
     assert_eq!(refused(nearly_tangent().boxed()), 0);
     assert_eq!(refused((prop_oneof![blobs(), rooflines()], -100.0..100.0).boxed()), 0);
+    assert_eq!(refused((paths(), -300.0..300.0).boxed()), 0);
 }
 
 /// O4: a corner of any sharpness has an offset on both sides, and turning straight back is a corner too.
@@ -300,7 +301,7 @@ fn closed_offsets_match_the_closed_forms_and_the_oracle() {
         // The outside is right of a counter-clockwise loop.
         let (ccw, d) = (polygon(&points), -number(&case["outward_mm"]));
         for (path, d, way) in [(reversed(&ccw), -d, -1.0), (ccw, d, 1.0)] {
-            let got = closed(&path, d, join, TOL);
+            let got = offset::path(&path, d, join, TOL);
             if want.is_empty() {
                 assert_eq!(got, Err(Fault::Collapsed), "{id}");
                 continue;
@@ -319,13 +320,13 @@ fn closed_offsets_match_the_closed_forms_and_the_oracle() {
 fn a_side_stays_one_span_and_a_circle_one_circle() {
     let rect = polygon(&[(0.0, 0.0), (100.0, 0.0), (100.0, 60.0), (0.0, 60.0)]);
     for join in JOINS {
-        let inner = closed(&rect, 10.0, join, TOL).unwrap();
+        let inner = offset::path(&rect, 10.0, join, TOL).unwrap();
         assert_eq!(inner.iter().map(|l| l.curves().len()).collect::<Vec<_>>(), [4], "{join:?}");
     }
     let circle = Path::from_circle(Circle::new(p(5.0, 5.0), 40.0, TOL).unwrap(), TOL).unwrap();
-    let inner = closed(&circle, 10.0, Join::Round, TOL).unwrap();
+    let inner = offset::path(&circle, 10.0, Join::Round, TOL).unwrap();
     assert_eq!(inner.iter().map(|l| l.circle().map(|c| c.radius())).collect::<Vec<_>>(), [Some(30.0)]);
-    assert_eq!(closed(&circle, 40.0, Join::Round, TOL), Err(Fault::Collapsed));
+    assert_eq!(offset::path(&circle, 40.0, Join::Round, TOL), Err(Fault::Collapsed));
 }
 
 /// O2 and O3: opposite sides that fall on each other cancel, on the axes and off them.
@@ -349,12 +350,12 @@ fn a_width_of_twice_the_distance_leaves_nothing() {
     for join in JOINS {
         for points in [rect.to_vec(), turned(&rect)] {
             for d in [30.0, 35.0, 60.0, 500.0] {
-                assert_eq!(closed(&polygon(&points), d, join, TOL), Err(Fault::Collapsed), "{join:?} {d}");
+                assert_eq!(offset::path(&polygon(&points), d, join, TOL), Err(Fault::Collapsed), "{join:?} {d}");
             }
         }
         for points in [neck.to_vec(), turned(&neck)] {
             // The neck is 10 mm wide.
-            assert_eq!(closed(&polygon(&points), 5.0, join, TOL).unwrap().len(), 2, "{join:?}");
+            assert_eq!(offset::path(&polygon(&points), 5.0, join, TOL).unwrap().len(), 2, "{join:?}");
         }
     }
 }
@@ -364,7 +365,7 @@ fn a_width_of_twice_the_distance_leaves_nothing() {
 fn bevels_that_overlap_make_one_span_either_way() {
     let step = polygon(&[(0.0, 0.0), (2.0, 0.0), (2.0, 9.0), (1.0, 9.0), (1.0, 10.0), (0.0, 10.0)]);
     for (path, d) in [(reversed(&step), 4.0), (step, -4.0)] {
-        let got = closed(&path, d, Join::Bevel, TOL).unwrap();
+        let got = offset::path(&path, d, Join::Bevel, TOL).unwrap();
         assert_eq!(got.iter().map(|l| l.curves().len()).collect::<Vec<_>>(), [8]);
     }
 }
@@ -386,7 +387,7 @@ fn an_offset_outwards_that_closes_round_a_pocket_has_the_pocket_too() {
         (20.0, 45.0),
         (0.0, 45.0),
     ];
-    let got = areas(&closed(&polygon(&ring), -6.0, Join::Miter { limit: 2.0 }, TOL).unwrap());
+    let got = areas(&offset::path(&polygon(&ring), -6.0, Join::Miter { limit: 2.0 }, TOL).unwrap());
     assert_eq!(got.len(), 2);
     assert!((got[0] - 112.0 * 112.0).abs() < 1e-6 && (got[1] + 48.0 * 48.0).abs() < 1e-6, "{got:?}");
 }
@@ -398,7 +399,7 @@ fn a_cusp_is_capped_on_its_outer_side() {
         p(100.0, 0.0),
         &[turn(p(0.0, 0.0), -100.0, 0.0, true), line(-60.0, 0.0), turn(p(20.0, 0.0), 100.0, 0.0, false)],
     );
-    let got = closed(&crescent, -10.0, Join::Round, TOL).unwrap();
+    let got = offset::path(&crescent, -10.0, Join::Round, TOL).unwrap();
     assert_eq!(got.len(), 1);
     assert_eq!(winds(&got[0], p(105.0, 0.0)), 1);
     assert_eq!(winds(&got[0], p(111.0, 0.0)), 0);
@@ -411,10 +412,34 @@ fn a_closed_path_that_meets_itself_is_refused_by_name() {
     let spur = [(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (150.0, 150.0), (100.0, 100.0), (0.0, 100.0)];
     for (points, at) in [(&bow[..], Some(p(50.0, 50.0))), (&touching, Some(p(50.0, 0.0))), (&spur, None)] {
         for d in [5.0, -5.0] {
-            let got = closed(&polygon(points), d, Join::Round, TOL);
+            let got = offset::path(&polygon(points), d, Join::Round, TOL);
             let Err(Fault::MeetsItself { at: got }) = got else { panic!("{got:?}") };
             assert!(at.is_none_or(|at| got.distance(at) < 1e-9), "{got:?}");
         }
+    }
+}
+
+/// Going down one side, along the bottom and up the other: the left side is the inside.
+#[test]
+fn an_open_paths_offset_ends_where_the_path_comes_nearer() {
+    // Upright sides 30 mm apart: nothing inside is 20 mm from both.
+    let narrow = path(p(0.0, 100.0), &[line(0.0, 0.0), line(30.0, 0.0), line(30.0, 100.0)]);
+    assert_eq!(offset::path(&narrow, 20.0, Join::Round, TOL), Err(Fault::Collapsed));
+    assert_eq!(offset::path(&narrow, 40.0, Join::Round, TOL), Err(Fault::Collapsed));
+    assert_eq!(
+        offset::path(&narrow, -20.0, Join::Round, TOL),
+        Ok(vec![raw(&narrow, -20.0, Join::Round, TOL).unwrap()])
+    );
+    // A funnel, 3-4-5 sides over a 10 mm bottom: 20 mm from both sides the offsets meet on its axis.
+    let funnel = path(p(-75.0, 100.0), &[line(0.0, 0.0), line(10.0, 0.0), line(85.0, 100.0)]);
+    for join in JOINS {
+        let got = offset::path(&funnel, 20.0, join, TOL).unwrap();
+        assert_eq!(got.len(), 1);
+        let ends: Vec<_> = got[0].curves().iter().map(|c| c.ends().unwrap().1).collect();
+        assert_eq!(ends.len(), 2, "{join:?}");
+        // 4 + 0.6 y = 20 on the axis.
+        assert!(ends[0].distance(p(5.0, 80.0 / 3.0)) < 1e-9, "{ends:?}");
+        assert!(got[0].start().distance(p(-75.0 + 16.0, 112.0)) < 1e-9, "{:?}", got[0].start());
     }
 }
 
@@ -446,7 +471,7 @@ fn blobs() -> impl Strategy<Value = Path> {
             })
             .collect();
         let path = Path::new(points[0], &spans, TOL).ok()?;
-        (!matches!(closed(&path, 0.0, Join::Round, TOL), Err(Fault::MeetsItself { .. }))).then_some(path)
+        (!matches!(offset::path(&path, 0.0, Join::Round, TOL), Err(Fault::MeetsItself { .. }))).then_some(path)
     })
 }
 
@@ -569,10 +594,10 @@ proptest! {
         // Half millimetres land on the roofline's own grid.
         let d = if grid { f64::from(half) * 0.5f64.copysign(share) } else { share * size };
         prop_assume!(d.abs() > 1e-3);
-        let loops = match closed(&path, d, Join::Round, TOL) {
+        let loops = match offset::path(&path, d, Join::Round, TOL) {
             Ok(loops) => loops,
             Err(Fault::Collapsed) => Vec::new(),
-            // Counted by `loops_are_seldom_refused`.
+            // Counted by `paths_are_seldom_refused`.
             Err(Fault::Arranged(_)) => return Err(TestCaseError::reject("refused by name")),
             Err(why) => return Err(TestCaseError::fail(format!("{why:?}"))),
         };
@@ -609,7 +634,54 @@ proptest! {
             sort_by(&mut ends, Ord::cmp);
             ends
         };
-        let (there, back) = (closed(&path, d, join, TOL), closed(&reversed(&path), -d, join, TOL));
+        let (there, back) = (offset::path(&path, d, join, TOL), offset::path(&reversed(&path), -d, join, TOL));
         prop_assert_eq!(there.map(ends), back.map(ends));
+    }
+
+    /// The parts of an open path's offset are the points of its raw offset that no part of the path comes nearer to:
+    /// those and all of those.
+    #[test]
+    fn an_open_offset_is_all_of_the_raw_one_that_is_far_enough(
+        path in paths(), d in -300.0..300.0f64, at in prop::collection::vec((any::<prop::sample::Index>(), 0.0..1.0), 20),
+    ) {
+        prop_assume!(!path.closed() && d.abs() > 1e-3);
+        let parts = match offset::path(&path, d, Join::Round, TOL) {
+            Ok(parts) => parts,
+            Err(Fault::Collapsed) => Vec::new(),
+            Err(Fault::Arranged(_)) => return Err(TestCaseError::reject("refused by name")),
+            Err(why) => return Err(TestCaseError::fail(format!("{why:?}"))),
+        };
+        let raw = raw(&path, d, Join::Round, TOL);
+        let raw = raw.iter();
+        let any = |paths: &[&Path], q| paths.iter().map(|path| far(path, q)).fold(f64::MAX, f64::min);
+        let (raw, parts): (Vec<_>, Vec<_>) = (raw.collect(), parts.iter().collect());
+        for (i, t) in &at {
+            for part in &parts {
+                let q = part.curves()[i.index(part.curves().len())].at(*t);
+                prop_assert!(far(&path, q) >= d.abs() - 1e-6, "{:?} is {} from the path, d {}", q, far(&path, q), d);
+                prop_assert!(any(&raw, q) <= 1e-6, "{:?} is not on the raw offset, d {}", q, d);
+            }
+            for raw in &raw {
+                let q = raw.curves()[i.index(raw.curves().len())].at(*t);
+                if far(&path, q) >= d.abs() - 1e-10 {
+                    prop_assert!(any(&parts, q) <= 1e-3, "{:?} is left out, d {}", q, d);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn an_open_path_run_backwards_on_the_other_side_has_the_same_parts_to_the_bit(
+        path in paths(), d in -300.0..300.0, join in prop::sample::select(JOINS.to_vec()),
+    ) {
+        prop_assume!(!path.closed());
+        let (there, back) = (offset::path(&path, d, join, TOL), offset::path(&reversed(&path), -d, join, TOL));
+        // One part can span another, so which starts first depends on the way.
+        let sorted = |mut parts: Vec<Path>| {
+            sort_by(&mut parts, |a, b| a.start().x.total_cmp(&b.start().x).then(a.start().y.total_cmp(&b.start().y)));
+            parts
+        };
+        let there = there.map(|parts| sorted(parts.iter().map(reversed).collect()));
+        prop_assert_eq!(there, back.map(sorted));
     }
 }
