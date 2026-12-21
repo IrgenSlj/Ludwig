@@ -20,6 +20,11 @@ undocumented_unsafe_blocks = "warn"
 [profile.dev]
 debug = "line-tables-only"
 
+# Outside libraries only: the comparison kernel is most of the test time. Our own crates stay unoptimised, and overflow
+# and debug checks stay on everywhere.
+[profile.dev.package."*"]
+opt-level = 2
+
 [profile.release]
 lto = true
 codegen-units = 1
