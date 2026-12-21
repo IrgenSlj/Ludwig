@@ -15,7 +15,7 @@
 //! error-free sums keep every intermediate value on the grid of its degree,
 //! and the highest degree (five, in-sphere) lands on 2⁻⁷⁶⁰, far above the
 //! subnormal step 2⁻¹⁰⁷⁴, so no operation loses bits and the error bounds of
-//! the floating-point filters hold. `tests/exact_predicates.rs` checks every
+//! the floating-point filters hold. `tests/math/exact_predicates.rs` checks every
 //! predicate against exact big-integer evaluation.
 
 use crate::vec::{Point2, Point3};

@@ -33,7 +33,8 @@ to us: K1 comes straight after offset, because our own solid kernel is the large
 project, and array and Pad routing, which nothing else needs, follow it. Deferred: C3, splitting `sketchbook` (V30).
 
 Measured 2026-12-21: the workspace tests take 22 s warm, CI's Rust gates 3 min and the site 2 min. The gates are not
-the bottleneck, so no speed work is queued; folding the 93 test files would save about 4 s a crate.
+the bottleneck, so no speed work is queued; each crate's integration
+tests are one binary (`tests/<crate>/main.rs`), because linking and first starts were the slow part.
 
 | Step | Work | Done when |
 |---|---|---|
@@ -107,7 +108,7 @@ It prints a loopback URL with a session token. Open it in a browser with WebGL2.
 5. Save, stop the server, then start it again on the same file.
 6. Export STEP and open it in another tool.
 
-`crates/cli/tests/engine_occt.rs` asserts the fixture volumes through this path (63457819.06421 mm³, and 61333819.06421 mm³ after the opening edit) to within 1e-6 relative. It also asserts the exact sections at z = 45 (R1275; 980, 1180, 1200, 1450) and x = 600 (90, 200, 220). `crates/preview/tests/session_api.rs` covers the API on Truck.
+`crates/cli/tests/cli/engine_occt.rs` asserts the fixture volumes through this path (63457819.06421 mm³, and 61333819.06421 mm³ after the opening edit) to within 1e-6 relative. It also asserts the exact sections at z = 45 (R1275; 980, 1180, 1200, 1450) and x = 600 (90, 200, 220). `crates/preview/tests/preview/session_api.rs` covers the API on Truck.
 
 ## 2. Establish the document and commands
 

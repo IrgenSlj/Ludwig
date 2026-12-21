@@ -1,0 +1,125 @@
+//! The pad's modes (`ludwig_ops::modes`): which keys show, whose entry a row takes, and what the prefs keep.
+
+use crate::rig::Rig;
+use ludwig_ops::table;
+use ludwig_sketchbook::json;
+use ludwig_sketchbook::pad::ModeState;
+use ludwig_sketchbook::tool::catalogue::{Catalogue, Control, Entry, Kind, Plug};
+use ludwig_sketchbook::tool::{Freehand, Tool};
+
+fn freehand() -> Box<dyn Tool> {
+    Box::new(Freehand::new())
+}
+
+/// A host that brings its own line, polyline and (section) hatch.
+static HOST: [Entry; 3] = [
+    Entry {
+        id: "line",
+        cmd: &table::shared::LINE,
+        name: "Line",
+        kind: Kind::Plug(Plug { id: "host_line", make: freehand, controls: &[Control::Size], call: None }),
+        medium: None,
+    },
+    Entry {
+        id: "polyline",
+        cmd: &table::ludwig::POLYLINE,
+        name: "Polyline",
+        kind: Kind::Plug(Plug { id: "host_polyline", make: freehand, controls: &[Control::Size], call: None }),
+        medium: None,
+    },
+    Entry {
+        id: "hatch",
+        cmd: &table::shared::HATCH,
+        name: "Hatch",
+        kind: Kind::Plug(Plug { id: "host_hatch", make: freehand, controls: &[], call: None }),
+        medium: None,
+    },
+];
+
+fn modes(r: &Rig) -> Vec<(&'static str, bool, ModeState)> {
+    r.pad.chrome().modes.iter().map(|m| (m.id, m.on, m.state)).collect()
+}
+
+fn groups(r: &Rig) -> Vec<&'static str> {
+    r.pad.chrome().groups.iter().map(|g| g.id).collect()
+}
+
+fn try_cmd(r: &mut Rig, line: &str) -> bool {
+    r.pad.command(json::from_str(line).unwrap()).is_ok()
+}
+
+#[test]
+fn the_pad_alone_sketches_and_design_waits_for_its_module() {
+    let mut r = Rig::new();
+    assert_eq!(modes(&r), [("sketch", true, ModeState::Ready), ("design", false, ModeState::Load)]);
+    assert_eq!(groups(&r), ["select", "draw", "instruments", "erase", "hatch", "notes", "dimension", "paper"]);
+    assert!(!try_cmd(&mut r, r#"{"do":"mode","mode":"design"}"#), "Design needs the drafting module");
+    assert!(!try_cmd(&mut r, r#"{"do":"mode","mode":"3d"}"#), "the pad offers no 3D");
+    assert!(r.pad.chrome().modes[0].on, "the pad stays in Sketch");
+}
+
+#[test]
+fn a_hosted_pad_designs_and_the_mode_says_whose_hatch_a_tap_takes() {
+    let mut r = Rig::with(Catalogue::with(&HOST));
+    assert_eq!(modes(&r), [("sketch", false, ModeState::Ready), ("design", true, ModeState::Ready)]);
+    assert_eq!(groups(&r), ["select", "lines", "annotate", "issue"], "a group shows when the host brings a row");
+    let c = r.pad.chrome();
+    assert_eq!((c.current, c.group), ("line", Some("lines")), "a hosted pad starts with Design's first line tool");
+    let used = |r: &Rig, id: &str| r.pad.chrome().groups.iter().find(|g| g.id == id).unwrap().used;
+    assert!(!used(&r, "annotate"), "a group's key shows its own icon until one of its tools is picked");
+    // The host's hatch has no value keys; the pad's hand hatch has its pattern's.
+    r.cmd(r#"{"do":"pick","tool":"hatch"}"#);
+    let c = r.pad.chrome();
+    assert_eq!(
+        (c.current, c.group, c.controls.is_empty()),
+        ("hatch", Some("annotate"), true),
+        "Design hatches a section"
+    );
+    assert!(used(&r, "annotate"));
+    r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
+    let c = r.pad.chrome();
+    assert_eq!((c.current, c.group, c.controls.is_empty()), ("hatch", Some("hatch"), false), "Sketch hatches by hand");
+    assert!(c.groups.iter().any(|g| g.id == "draw") && !c.groups.iter().any(|g| g.id == "lines"));
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.cmd(r#"{"do":"pick","tool":"marker"}"#);
+    assert_eq!(r.pad.chrome().current, "marker", "a pick by name still finds a tool the rail doesn't show");
+}
+
+#[test]
+fn ludwig_launches_the_pad_and_hides_3d_until_it_wakes() {
+    let mut r = Rig::with(Catalogue::with(&HOST));
+    r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    let c = r.pad.chrome();
+    assert_eq!((c.groups[1].id, c.modes.len()), ("lines", 0), "in 2D, with 3D asleep and hidden: no switch");
+    assert_eq!(c.launch.map(|l| l.id), Some("pad"), "the launch key opens the pad; it is no mode");
+    assert!(Rig::new().pad.chrome().launch.is_none());
+    assert!(!try_cmd(&mut r, r#"{"do":"mode","mode":"3d"}"#), "3D waits for its work");
+    assert!(!try_cmd(&mut r, r#"{"do":"mode","mode":"sketch"}"#), "Ludwig sketches in the pad");
+    assert!(!try_cmd(&mut r, r#"{"do":"program","program":"paint"}"#));
+}
+
+#[test]
+fn the_prefs_keep_the_mode_and_each_groups_last_entry() {
+    let mut r = Rig::with(Catalogue::with(&HOST));
+    r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
+    r.cmd(r#"{"do":"pick","tool":"marker"}"#);
+    let saved = json::to_string(&r.pad.chrome().prefs);
+    let mut next = Rig::with(Catalogue::with(&HOST));
+    next.cmd(&format!(r#"{{"do":"prefs","prefs":{saved}}}"#));
+    let c = next.pad.chrome();
+    assert_eq!((c.modes[0].on, c.current), (true, "marker"));
+    next.cmd(r#"{"do":"mode","mode":"design"}"#);
+    let lines = next.pad.chrome().groups.into_iter().find(|g| g.id == "lines").unwrap();
+    assert_eq!(lines.last, "polyline", "Design's draw key remembers its polyline");
+    // The page's first Design: the pad's record, its pencil in hand, comes to the drafting module in Design.
+    let pad = Rig::new();
+    let mut prefs = pad.pad.chrome().prefs;
+    assert_eq!(prefs.tool, "pencil");
+    prefs.mode = Some("design".into());
+    let mut moved = Rig::with(Catalogue::with(&HOST));
+    moved.cmd(&format!(r#"{{"do":"prefs","prefs":{}}}"#, json::to_string(&prefs)));
+    let c = moved.pad.chrome();
+    assert_eq!((c.current, c.group), ("line", Some("lines")), "no pencil off the rail in Design");
+}

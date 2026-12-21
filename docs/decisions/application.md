@@ -93,7 +93,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   `ops` lets the agent, the pad and Ludwig's client read one split.
 - **Rejected:** a section hatch row of its own (the table already says a shared row's host decides; a second row
   would rename the agent's call); groups that list entry ids (`ops` knows rows, not a host's entries).
-- **Tests:** `crates/ops/tests/modes.rs`; the sketchbook's mode tests; `tools/pad-check` switches modes.
+- **Tests:** `crates/ops/tests/ops/modes.rs`; the sketchbook's mode tests; `tools/pad-check` switches modes.
 
 ## The page may time showing keys; only a press on a resting key wakes it on touch (T2, B20, 2026-12-16)
 
@@ -454,5 +454,5 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   163.5 KB to 151.8 KB gzip (461 KB to 419 KB raw). Measured natively, one sync of a fresh sheet of 10,000 strokes
   takes 8 ms (was 22 ms) and a resync 3.5 ms; at 20,000, 16 ms and 7.6 ms.
 - **Tests:** `crates/ops/tests` (every row valid, ids and aliases unique, pairs resolve, the lifecycle table as
-  properties); `crates/sketchbook/tests/life.rs` (Esc, Enter, a new tool, double tap, run by id, the pad hosts
+  properties); `crates/sketchbook/tests/sketchbook/life.rs` (Esc, Enter, a new tool, double tap, run by id, the pad hosts
   what the table says it built, the chrome sends their keys).

@@ -1,0 +1,22 @@
+//! The crate's integration tests as one binary, one module a subject: each binary more is one more link.
+
+mod arc_build;
+mod build;
+mod common;
+mod corner;
+mod curve;
+mod cut;
+mod determinism;
+mod graph;
+mod hit;
+mod letter;
+mod nearest;
+mod offset;
+mod path;
+mod place;
+mod region;
+mod snap;
+mod straight_shapes;
+mod tangent_radius;
+mod tangent_three;
+mod track;

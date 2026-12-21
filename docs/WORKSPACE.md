@@ -9,7 +9,7 @@ concern, exposes a narrow public API and depends only in the directions below.
 Read a row from left to right. Under `crates/`, directory `plane` builds package `ludwig-plane`.
 The last two columns list direct workspace imports in the manifests. A dash means none. An asterisk
 marks an optional import. External dependencies and feature selections live in each manifest.
-The [layer test](../crates/qualify/tests/layering.rs) limits these edges.
+The [layer test](../crates/qualify/tests/qualify/layering.rs) limits these edges.
 The live graph for a host depends on its selected features.
 
 | Crate | Layer | Owns today | Normal | Test only |
@@ -90,7 +90,7 @@ as data or a module in its owner. Extract only a tested dependency boundary. See
 - A crate's public items are its contract. Change them deliberately and update
   this table when ownership or dependencies change.
 - Every crate passes `RUSTFLAGS="-D warnings" cargo test -p <crate>` on its own.
-- `crates/qualify/tests/layering.rs` checks declared workspace imports and layers using offline Cargo metadata.
+- `crates/qualify/tests/qualify/layering.rs` checks declared workspace imports and layers using offline Cargo metadata.
   It checks aliases and optional imports even when disabled and separates fixture-only imports. Update its
   table and this file together. Inspect resolved feature graphs separately for each shipped host.
 - One formatter: `cargo fmt --all` with the root `rustfmt.toml`.

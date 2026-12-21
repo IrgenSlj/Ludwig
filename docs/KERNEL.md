@@ -151,7 +151,7 @@ records: DECISIONS, "Kernel numeric model" and "K0 is the base maths".
   only while no product underflows, so the predicates read coordinates below
   2⁻¹⁰⁰ mm (about 8e-31 mm) as zero and take nothing beyond 2¹⁰⁰ mm. On
   that domain every intermediate value stays on a grid coarser than the
-  subnormal step, so the sign is exact; `tests/exact_predicates.rs` checks
+  subnormal step, so the sign is exact; `tests/math/exact_predicates.rs` checks
   it against big-integer determinants on random, nearly and exactly
   degenerate, and tiny-scale inputs.
 - **Corners decided pairwise.** Three planes meet in a point only if the
@@ -162,7 +162,7 @@ records: DECISIONS, "Kernel numeric model" and "K0 is the base maths".
 - **Determinism.** Basic operations and square roots are correctly rounded.
   Transcendentals come from one pure-Rust implementation on every target.
   Angles given in degrees are reduced exactly, so multiples of 90° are exact
-  and 30°, 45° and 60° are correctly rounded. `tests/determinism.rs` pins
+  and 30°, 45° and 60° are correctly rounded. `tests/math/determinism.rs` pins
   the bits; `cargo test --target wasm32-wasip1 -p ludwig-math` checks them
   on wasm.
 - **Affine types.** Points and vectors are distinct types; directions are

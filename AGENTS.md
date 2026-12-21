@@ -83,7 +83,7 @@ node tools/wasm-size.mjs pad                             # where a module's byte
 tools/web.sh && node tools/web-check.mjs                 # builds the test site's engine (Truck), checks it
 node tools/page-check.mjs                                # the issued page's SVG and PDF read back by other readers
 cargo test -p ludwig-cli --features occt --no-fail-fast  # OCCT 7.9.3: brew install opencascade, or OCCT_PREFIX
-cargo test -p ludwig-engine <name>                       # one test; --test <file> for one test file
+cargo test -p ludwig-engine <name>                       # one test; <file>:: for one test file
 ```
 
 Rust 1.95.0, edition 2024, with the wasm32 targets (`rust-toolchain.toml`); the wasm tests run under Node.
@@ -94,7 +94,7 @@ replays: `DEVELOPMENT.md`.
 
 ## Invariants
 
-Crate ownership and edges are in `docs/WORKSPACE.md`, enforced by `crates/qualify/tests/layering.rs`: a new
+Crate ownership and edges are in `docs/WORKSPACE.md`, enforced by `crates/qualify/tests/qualify/layering.rs`: a new
 crate or edge updates both. A crate's public items are its contract; change them deliberately. Across crates:
 
 - **One direction.** Each `Cargo.toml` declares its layer (`[package.metadata.agora] layer`).

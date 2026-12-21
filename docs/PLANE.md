@@ -6,7 +6,7 @@ The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it i
 **Now:** [K1 in PLAN](../PLAN.md#now-and-next); M10 follows it.
 See [PLAN, Now and next](../PLAN.md#now-and-next). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)). N11 has
-one MCP run in `crates/cli/tests/draft_mcp.rs` (snapped refs, a boundary with a hole, a dimension, commit, reopen,
+one MCP run in `crates/cli/tests/cli/draft_mcp.rs` (snapped refs, a boundary with a hole, a dimension, commit, reopen,
 `ludwig draft pdf` at 1:50) and one hand run in `tools/pad-check/drafting.mjs`. Use `edit_paper` to set the
 format and scale in a single typed proposal, or the sheet panel to set them by hand.
 

@@ -27,7 +27,3 @@ serve = ["dep:tiny_http"]
 
 [dev-dependencies]
 ludwig-geometry-truck = { path = "../geometry-truck" }
-
-[[test]]
-name = "session_api"
-required-features = ["serve"]

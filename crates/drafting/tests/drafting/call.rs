@@ -1,0 +1,400 @@
+//! Line and polyline called with their references as JSON (docs/PLANE.md 3.2b, D5): a proposal, then its commit,
+//! makes what the hand's picks make, to the bit, ids and pens included.
+
+use crate::rig::{Rig, bits, on, path, typed};
+use ludwig_drafting::ENTRIES;
+use ludwig_drafting::refs::{Ref, TOL};
+use ludwig_plane::guide::Guide;
+use ludwig_plane::snap::On;
+use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::json::{self, FromJson, Value};
+use ludwig_sketchbook::model::{Body, Item};
+use ludwig_sketchbook::pad::{Check, PadError};
+use ludwig_sketchbook::tool::catalogue::Catalogue;
+
+fn rig() -> Rig {
+    Rig::new(Catalogue::with(&ENTRIES))
+}
+
+/// [`crate::rig::typed`] as a program writes it.
+const TYPED: &str = r#"{"on":"end","curve":{"item":"wall"},"t":0},
+    {"on":"intersection","a":{"item":"wall"},"b":{"item":"beam","span":0},"t1":0.5,"t2":0.5},
+    {"on":"centre","curve":{"item":"arc"}},
+    {"on":"end","curve":{"item":"beam"},"t":1}"#;
+
+fn args(text: &str) -> Value {
+    json::parse(text).unwrap()
+}
+
+/// Calls a row and commits its proposal.
+fn call(r: &mut Rig, id: &str, text: &str, checks: Vec<Check>) -> bool {
+    let p = r.pad.call(id, &args(text), checks).unwrap();
+    let (base, id, ok) = (p.base, p.id.clone(), p.ok());
+    r.pad.commit_proposal(base, &id).unwrap();
+    ok
+}
+
+fn same(hand: &[Item], called: &[Item]) {
+    assert_eq!(hand.len(), called.len());
+    for (h, c) in hand.iter().zip(called) {
+        assert_eq!(h.meta.id, c.meta.id);
+        assert_eq!(h.pen(), c.pen());
+        assert_eq!(bits(path(h)), bits(path(c)), "{}", h.meta.id);
+        let scale = |i: &Item| match &i.body {
+            Body::Path(p) => p.scale.to_bits(),
+            _ => unreachable!(),
+        };
+        assert_eq!(scale(h), scale(c));
+    }
+}
+
+#[test]
+fn a_line_called_is_the_hand_to_the_bit() {
+    let mut hand = rig();
+    let points = ludwig_drafting::refs::points(&hand.curves(), &typed(), TOL).unwrap();
+    hand.cmd(r#"{"do":"pick","tool":"line"}"#);
+    for &p in points.iter().chain([&points[0]]) {
+        hand.pick(p);
+    }
+    let first = hand.drawn()[0].meta.id.clone();
+    let mut called = rig();
+    let close = format!(r#",{{"on":"end","curve":{{"item":"{first}"}},"t":0}}"#);
+    let wall = points[0].distance(points[1]);
+    let checks = vec![Check { item: 0, length: wall }, Check { item: 3, length: points[3].distance(points[0]) }];
+    assert!(call(&mut called, "line", &format!(r#"{{"refs":[{TYPED}{close}]}}"#), checks));
+    same(&hand.drawn(), &called.drawn());
+}
+
+#[test]
+fn a_polyline_called_is_the_hand_to_the_bit() {
+    let mut hand = rig();
+    let points = ludwig_drafting::refs::points(&hand.curves(), &typed(), TOL).unwrap();
+    hand.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    for &p in points.iter().chain([&points[0]]) {
+        hand.pick(p);
+    }
+    let mut called = rig();
+    call(&mut called, "polyline", &format!(r#"{{"refs":[{TYPED}],"closed":true}}"#), Vec::new());
+    same(&hand.drawn(), &called.drawn());
+    assert!(path(&called.drawn()[0]).closed());
+}
+
+#[test]
+fn each_advertised_example_is_a_successful_dry_call() {
+    use ludwig_plane::path::{Path as PlanePath, Span};
+    use ludwig_sketchbook::edit::{self, Edit, History, Stamp};
+    use ludwig_sketchbook::model::{ItemId, Path};
+    use ludwig_sketchbook::pad::Command;
+
+    let mut r = rig();
+    let mut book = r.pad.book().clone();
+    let stop = Edit::Add {
+        sheet: r.pad.active_sheet().clone(),
+        id: ItemId("stop".into()),
+        pen: r.pad.style().pen,
+        body: Body::Path(Path {
+            path: ludwig_drafting::refs::segment(r.at(220.0, -20.0), r.at(220.0, 20.0), TOL).unwrap(),
+            scale: 1.0,
+        }),
+    };
+    // A closed room about the boundary example's point.
+    let corners = [(40.0, 40.0), (60.0, 40.0), (60.0, 60.0), (40.0, 60.0), (40.0, 40.0)];
+    let spans: Vec<_> = corners[1..].iter().map(|&(x, y)| Span::Line { to: Point2::new(x, y) }).collect();
+    let room = Edit::Add {
+        sheet: r.pad.active_sheet().clone(),
+        id: ItemId("room".into()),
+        pen: r.pad.style().pen,
+        body: Body::Path(Path { path: PlanePath::new(Point2::new(40.0, 40.0), &spans, TOL).unwrap(), scale: 1.0 }),
+    };
+    edit::commit(&mut book, &mut History::default(), vec![stop, room], Stamp { nonce: 1, at_ms: 2 }).unwrap();
+    r.pad.command(Command::Load { book: book.to_json() }).unwrap();
+    let before = r.pad.book().to_json();
+    let base = r.pad.revision();
+    for (entry, call) in ENTRIES.iter().filter_map(|entry| entry.call().map(|call| (entry, call))) {
+        let args = json::parse(call.example).unwrap();
+        assert!(matches!(args, json::Value::Obj(_)), "{}", entry.id);
+        if call.reads() {
+            let values = r.pad.measure(entry.id, &args).unwrap_or_else(|e| panic!("{}: {e}", entry.id));
+            assert!(!values.is_empty(), "{}", entry.id);
+        } else {
+            let proposal = r.pad.call(entry.id, &args, vec![]).unwrap_or_else(|e| panic!("{}: {e}", entry.id));
+            assert!(proposal.ok());
+            assert_eq!(proposal.base, base);
+        }
+        assert_eq!(r.pad.revision(), base);
+        assert_eq!(r.pad.book().to_json(), before);
+    }
+}
+
+#[test]
+fn every_construction_reads_as_the_snap_names_it() {
+    let g = |x, deg| Guide { through: Point2::new(x, 2.0), deg };
+    let cases = [
+        (r#"[1.5,-2]"#, Ref::At(Point2::new(1.5, -2.0))),
+        (r#"{"on":"middle","curve":{"item":"wall","span":2}}"#, Ref::On(On::Middle { curve: on("wall", 2) })),
+        (
+            r#"{"on":"quadrant","curve":{"item":"arc"},"quarter":3}"#,
+            Ref::On(On::Quadrant { curve: on("arc", 0), quarter: 3 }),
+        ),
+        (
+            r#"{"on":"perpendicular","curve":{"item":"wall"},"from":[1,2],"t":0.25}"#,
+            Ref::On(On::Perpendicular { curve: on("wall", 0), from: Point2::new(1.0, 2.0), t: 0.25 }),
+        ),
+        (
+            r#"{"on":"tangent","curve":{"item":"arc"},"from":[1,2],"t":0.75}"#,
+            Ref::On(On::Tangent { curve: on("arc", 0), from: Point2::new(1.0, 2.0), t: 0.75 }),
+        ),
+        (r#"{"on":"nearest","curve":{"item":"beam"},"t":0.5}"#, Ref::On(On::Nearest { curve: on("beam", 0), t: 0.5 })),
+        (
+            r#"{"on":"guides","a":{"through":[0,2],"deg":0},"b":{"through":[5,2],"deg":90}}"#,
+            Ref::On(On::Guides { a: g(0.0, 0), b: g(5.0, 90) }),
+        ),
+        (
+            r#"{"on":"guide_curve","guide":{"through":[0,2],"deg":45},"curve":{"item":"arc"},"t":0.5}"#,
+            Ref::On(On::GuideCurve { guide: g(0.0, 45), curve: on("arc", 0), t: 0.5 }),
+        ),
+        (
+            r#"{"on":"along","guide":{"through":[3,2],"deg":15},"d":12.5}"#,
+            Ref::On(On::Along { guide: g(3.0, 15), d: 12.5 }),
+        ),
+    ];
+    let mut exercised = std::collections::BTreeSet::new();
+    for (text, want) in cases {
+        assert_eq!(json::from_str::<Ref>(text).unwrap(), want, "{text}");
+        if let Some(tag) = json::parse(text).unwrap().get("on") {
+            exercised.insert(String::read(tag).unwrap());
+        }
+    }
+    let values = json::parse(&format!("[{TYPED}]")).unwrap();
+    for v in values.as_array().unwrap() {
+        exercised.insert(String::read(v.get("on").unwrap()).unwrap());
+    }
+    assert_eq!(exercised, ludwig_drafting::call::reference_kinds().map(str::to_owned).collect());
+    let typed: Vec<Ref> = json::from_str(&format!("[{TYPED}]")).unwrap();
+    assert_eq!(typed, crate::rig::typed());
+    for (text, why) in [
+        (r#"{"on":"apex","curve":{"item":"arc"}}"#, "no construction `apex`"),
+        (r#"{"on":"quadrant","curve":{"item":"arc"},"quarter":4}"#, "a quarter is 0 to 3"),
+        (r#"{"on":"end","curve":{"item":"wall"}}"#, "`t`"),
+        (r#"{"on":"along","guide":{"through":[3,2]},"d":1}"#, "guide"),
+    ] {
+        let e = json::from_str::<Ref>(text).unwrap_err().to_string();
+        assert!(e.contains(why), "{text}: {e}");
+    }
+}
+
+#[test]
+fn a_call_that_makes_nothing_says_why() {
+    let mut r = rig();
+    let refused = |r: &mut Rig, id: &str, text: &str| match r.pad.call(id, &args(text), Vec::new()) {
+        Err(PadError::Call(why)) => why,
+        other => panic!("{text}: {other:?}"),
+    };
+    let gone = r#"{"refs":[[0,0],{"on":"middle","curve":{"item":"door"}}]}"#;
+    assert_eq!(refused(&mut r, "line", gone), "reference 1 does not resolve on the sheet's curves");
+    let twice = r#"{"refs":[[1,1],[2,2],[2,2]]}"#;
+    assert_eq!(refused(&mut r, "line", twice), "segment 1 is refused: its ends are the same point");
+    let two = r#"{"refs":[[1,1],[2,2]],"closed":true}"#;
+    assert_eq!(refused(&mut r, "polyline", two), "too few points");
+    assert!(refused(&mut r, "line", r#"{"refs":[[1,1],{"on":"end"}]}"#).contains("refs"));
+    assert!(refused(&mut r, "polyline", r#"{"points":[]}"#).contains("refs"));
+    assert!(r.drawn().is_empty() && r.pad.proposal().is_none());
+}
+
+#[test]
+fn move_and_copy_by_hand_match_snapped_calls_and_undo_as_one_edit() {
+    for command in ["move", "copy"] {
+        let mut hand = rig();
+        let mut called = rig();
+        let wall = ludwig_sketchbook::model::ItemId("wall".into());
+        let points = ludwig_drafting::refs::points(&hand.curves(), &typed(), TOL).unwrap();
+        let original = hand.pad.book().clone();
+        hand.cmd(r#"{"do":"pick","tool":"select"}"#);
+        hand.pick(hand.at(-130.0, 0.0));
+        assert_eq!(hand.pad.chrome().status.selected, 1);
+        hand.cmd(&format!(r#"{{"do":"pick","tool":"{command}"}}"#));
+        hand.pick(points[0]);
+        hand.ev(ludwig_sketchbook::gesture::Phase::Move, hand.pad.viewport().to_screen(points[3]));
+        assert!(hand.take_draft().is_some_and(|p| p.iter().any(|part| part.colour != ludwig_sketchbook::tool::GUIDE)));
+        assert_eq!(hand.pad.book(), &original);
+        hand.cmd(r#"{"do":"cancel"}"#);
+        assert_eq!(hand.pad.book(), &original);
+        assert_eq!(hand.pad.chrome().tool, "select");
+        hand.cmd(&format!(r#"{{"do":"pick","tool":"{command}"}}"#));
+        hand.pick(points[0]);
+        hand.pick(points[3]);
+
+        let args = r#"{"items":["wall"],"base":{"on":"end","curve":{"item":"wall"},"t":0},
+                      "target":{"on":"end","curve":{"item":"beam"},"t":1}}"#;
+        assert!(call(&mut called, command, args, Vec::new()));
+        same(&hand.drawn(), &called.drawn());
+        let first = |r: &Rig| path(r.sheet().item(&wall).unwrap()).start();
+        same(&[hand.sheet().item(&wall).unwrap().clone()], &[called.sheet().item(&wall).unwrap().clone()]);
+        if command == "move" {
+            assert!(first(&hand).distance(points[3]) < ludwig_math::tol::RESOLUTION);
+            assert!(hand.drawn().is_empty());
+        } else {
+            assert_eq!(first(&hand), points[0]);
+            assert!(path(&hand.drawn()[0]).start().distance(points[3]) < ludwig_math::tol::RESOLUTION);
+        }
+        hand.cmd(r#"{"do":"undo"}"#);
+        assert!(hand.drawn().is_empty());
+        assert_eq!(first(&hand), points[0]);
+    }
+}
+
+#[test]
+fn a_snapped_quarter_turn_matches_the_numeric_call_and_undoes_in_one_step() {
+    let mut hand = rig();
+    let mut batch = rig();
+    let pivot = hand.at(-50.0, 0.0);
+    let north = hand.at(-50.0, 150.0);
+    let wall = ludwig_sketchbook::model::ItemId("wall".into());
+    let original = hand.sheet().item(&wall).unwrap().clone();
+    hand.cmd(r#"{"do":"pick","tool":"select"}"#);
+    hand.pick(hand.at(-130.0, 0.0));
+    hand.cmd(r#"{"do":"pick","tool":"rotate"}"#);
+    hand.pick(pivot);
+    hand.ev(ludwig_sketchbook::gesture::Phase::Move, hand.pad.viewport().to_screen(north));
+    assert!(hand.take_draft().is_some_and(|p| p.iter().any(|part| part.colour != ludwig_sketchbook::tool::GUIDE)));
+    assert_eq!(hand.sheet().item(&wall), Some(&original));
+    hand.pick(north);
+
+    let args = r#"{"items":["wall"],"base":{"on":"intersection","a":{"item":"wall"},"b":{"item":"beam"},"t1":0.5,"t2":0.5},"degrees":90}"#;
+    let request = json::parse(args).unwrap();
+    let p = batch.pad.call("rotate", &request, Vec::new()).unwrap().clone();
+    assert_eq!(p.changed.len(), 1);
+    assert_eq!(p.changed[0].id, wall);
+    assert_eq!(batch.sheet().item(&wall), Some(&original));
+    batch.pad.commit_proposal(p.base, &p.id).unwrap();
+
+    let moved = hand.sheet().item(&wall).unwrap();
+    assert_ne!(path(moved), path(&original));
+    assert_eq!(path(moved).start().x, path(moved).end().x);
+    assert_eq!(bits(path(moved)), bits(path(batch.sheet().item(&wall).unwrap())));
+    assert_eq!(moved.body, p.changed[0].body);
+    hand.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(path(hand.sheet().item(&wall).unwrap()), path(&original));
+    let zero = args.replace("90", "360");
+    assert!(batch.pad.call("rotate", &json::parse(&zero).unwrap(), Vec::new()).is_err());
+}
+
+#[test]
+fn mirror_replaces_or_copies_on_the_same_axis_by_hand_and_call() {
+    for copy in [false, true] {
+        let mut hand = rig();
+        let mut batch = rig();
+        let id = on("wall", 0).item;
+        let original = hand.sheet().item(&id).unwrap().clone();
+        hand.cmd(r#"{"do":"pick","tool":"select"}"#);
+        hand.pick(hand.at(-130.0, 0.0));
+        hand.cmd(r#"{"do":"pick","tool":"mirror"}"#);
+        if copy {
+            hand.cmd(r#"{"do":"cycle"}"#);
+        }
+        let base = hand.at(-50.0, -150.0);
+        let target = hand.at(-50.0, 150.0);
+        hand.pick(base);
+        hand.ev(ludwig_sketchbook::gesture::Phase::Move, hand.pad.viewport().to_screen(target));
+        let scene = hand.pad.take_scene().draft.unwrap();
+        assert_eq!(scene.hidden.is_empty(), copy);
+        assert_eq!(hand.sheet().item(&id), Some(&original));
+        hand.pick(target);
+
+        let json = format!(
+            r#"{{"items":["wall"],"base":{{"on":"end","curve":{{"item":"beam"}},"t":0}},
+                "target":{{"on":"end","curve":{{"item":"beam"}},"t":1}},"copy":{copy}}}"#
+        );
+        let p = batch.pad.call("mirror", &args(&json), Vec::new()).unwrap().clone();
+        assert_eq!((p.made().count(), p.changed.len()), if copy { (1, 0) } else { (0, 1) });
+        batch.pad.commit_proposal(p.base, &p.id).unwrap();
+
+        let result_id = if copy { p.made().next().unwrap().0 } else { &id };
+        let result = hand.sheet().item(result_id).unwrap();
+        same(std::slice::from_ref(result), std::slice::from_ref(batch.sheet().item(result_id).unwrap()));
+        assert!(path(result).start().distance(path(&original).end()) < TOL.mm());
+        assert!(path(result).end().distance(path(&original).start()) < TOL.mm());
+        hand.cmd(r#"{"do":"undo"}"#);
+        assert_eq!(path(hand.sheet().item(&id).unwrap()), path(&original));
+        assert!(hand.drawn().is_empty());
+    }
+}
+
+#[test]
+fn mirror_reverses_arc_winding_and_refuses_a_mixed_batch_atomically() {
+    let mut r = rig();
+    let arc = on("arc", 0).item;
+    let original = r.sheet().item(&arc).unwrap().clone();
+    let request = r#"{"items":["arc"],"base":[0,0],"target":[10,0]}"#;
+    call(&mut r, "mirror", request, Vec::new());
+    let reflected = path(r.sheet().item(&arc).unwrap());
+    assert_eq!(reflected.start(), path(&original).start());
+    let span = reflected.spans().next().unwrap();
+    assert!(matches!(span, ludwig_plane::path::Span::Arc { ccw: false, .. }));
+
+    r.cmd(r#"{"do":"pick","tool":"free"}"#);
+    r.drag(r.at(-250.0, -180.0), r.at(-220.0, -120.0));
+    let ink = r.drawn().pop().unwrap();
+    assert!(matches!(ink.body, Body::Stroke(_)));
+    let book = r.pad.book().clone();
+    let mixed = request.replace(r#""arc""#, &format!(r#""arc","{}""#, ink.meta.id));
+    assert!(matches!(
+        r.pad.call("mirror", &args(&mixed), Vec::new()),
+        Err(PadError::Call(why)) if why.contains("item 1")
+    ));
+    for invalid in [request.replace("[10,0]", "[0,0]"), request.replace("[10,0]", "[1e200,0]")] {
+        assert!(matches!(
+            r.pad.call("mirror", &args(&invalid), Vec::new()),
+            Err(PadError::Call(why)) if why.contains("mirror axis")
+        ));
+    }
+    assert_eq!(r.pad.book(), &book);
+    assert!(r.pad.proposal().is_none());
+}
+
+#[test]
+fn scale_by_picked_lengths_matches_a_numeric_factor_and_its_preview() {
+    let mut hand = rig();
+    let mut batch = rig();
+    let id = on("wall", 0).item;
+    let original = hand.sheet().item(&id).unwrap().clone();
+    let pivot = path(&original).start();
+    let last = path(&original).end();
+    hand.cmd(r#"{"do":"pick","tool":"select"}"#);
+    hand.pick(hand.at(-130.0, 0.0));
+    hand.cmd(r#"{"do":"pick","tool":"scale"}"#);
+    hand.pick(pivot);
+    hand.pick(hand.at(-50.0, 0.0));
+    hand.ev(ludwig_sketchbook::gesture::Phase::Move, hand.pad.viewport().to_screen(last));
+    let draft = hand.pad.take_scene().draft.unwrap();
+    assert_eq!(draft.hidden.len(), 1);
+    assert_eq!(hand.sheet().item(&id), Some(&original));
+    hand.pick(last);
+
+    let json = r#"{"items":["wall"],"base":{"on":"end","curve":{"item":"wall"},"t":0},"factor":2}"#;
+    call(&mut batch, "scale", json, Vec::new());
+    let scaled = hand.sheet().item(&id).unwrap();
+    same(std::slice::from_ref(scaled), std::slice::from_ref(batch.sheet().item(&id).unwrap()));
+    assert_eq!(path(scaled).start(), pivot);
+    assert_eq!(path(scaled).end(), pivot + (last - pivot) * 2.0);
+    let mut parts = draft.parts;
+    parts.retain(|p| p.colour != ludwig_sketchbook::tool::GUIDE);
+    assert_eq!(parts, ludwig_sketchbook::cache::Derived::of(scaled).parts);
+    hand.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(path(hand.sheet().item(&id).unwrap()), path(&original));
+
+    let book = batch.pad.book().clone();
+    for bad in ["0", "-2", "1", "[1,2]", r#"2,"factor_y":3"#, "1e-12", "1e12"] {
+        let request = args(&json.replace(r#""factor":2"#, &format!(r#""factor":{bad}"#)));
+        assert!(batch.pad.call("scale", &request, Vec::new()).is_err(), "{bad}");
+    }
+    assert_eq!(batch.pad.book(), &book);
+    assert!(batch.pad.proposal().is_none());
+}
+
+#[test]
+fn the_reference_guide_names_every_construction() {
+    for kind in ludwig_drafting::call::reference_kinds() {
+        assert!(ludwig_drafting::call::REFERENCES.contains(kind), "{kind}");
+    }
+}

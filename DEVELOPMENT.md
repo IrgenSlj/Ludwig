@@ -13,13 +13,13 @@ without the comparison backend. Set the same `RUSTFLAGS` for focused and full te
 artifacts with matching features.
 
 ```bash
-RUSTFLAGS="-D warnings" cargo test --locked --no-default-features -p ludwig-cli --test draft --test draft_mcp
+RUSTFLAGS="-D warnings" cargo test --locked --no-default-features -p ludwig-cli --test cli draft
 ```
 
 Run the base maths' properties with more cases:
 
 ```bash
-PROPTEST_CASES=50000 cargo test --release -p ludwig-math --test properties
+PROPTEST_CASES=50000 cargo test --release -p ludwig-math --test math properties::
 ```
 
 ## Kernel qualification
@@ -86,14 +86,14 @@ python3 -I tools/icons/mark.py [--check] # both apps' tab icon, from the mark's 
 ## Focused replays
 
 ```sh
-cargo test --locked -p ludwig-agent --test pad
-cargo test --locked -p ludwig-cli --test draft
-cargo test --locked -p ludwig-plane --test tangent_three
-cargo test --locked --target wasm32-wasip1 -p ludwig-plane --test tangent_three
-cargo test --locked --target wasm32-wasip1 -p ludwig-plane -p ludwig-drafting --test cut --test straight_shapes
-cargo test --locked -p ludwig-plane -p ludwig-drafting --test corner
-cargo test --locked --target wasm32-wasip1 -p ludwig-plane -p ludwig-drafting --test corner
-cargo test --locked -p ludwig-preview --test session_history
+cargo test --locked -p ludwig-agent --test agent pad::
+cargo test --locked -p ludwig-cli --test cli draft::
+cargo test --locked -p ludwig-plane --test plane tangent_three::
+cargo test --locked --target wasm32-wasip1 -p ludwig-plane --test plane tangent_three::
+cargo test --locked --target wasm32-wasip1 -p ludwig-plane -p ludwig-drafting -- cut:: straight_shapes::
+cargo test --locked -p ludwig-plane -p ludwig-drafting corner::
+cargo test --locked --target wasm32-wasip1 -p ludwig-plane -p ludwig-drafting corner::
+cargo test --locked -p ludwig-preview --test preview session_history::
 cargo test --locked -p ludwig-geometry-occt --features native --test parallel_open
 cargo run --locked --no-default-features --features occt -p ludwig-cli -- qualify --backend occt
 ```

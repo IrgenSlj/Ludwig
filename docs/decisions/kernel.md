@@ -42,7 +42,7 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   - each function takes the caller's `Tol`; curves store none until the arrangement needs per-entity tolerances.
 - **Criteria:** the same bits on native and wasm; no new dependency; the pad can link it without the B-rep kernel;
   each command testable alone against closed forms and the oracle.
-- **Evidence:** `crates/plane/tests/determinism.rs` pins an arc's sweep, length, points, tangent and box and a
+- **Evidence:** `crates/plane/tests/plane/determinism.rs` pins an arc's sweep, length, points, tangent and box and a
   circle's points; the bits are equal on aarch64-apple-darwin and wasm32-wasip1, debug and release. Research:
   `lab/research/kernel-2d/`.
 - **Rejected:** the 2D work inside the sketchbook (Ludwig's 2D needs it without the pad's tools and model); inside
@@ -117,7 +117,7 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   exactly, so right angles are exact and every target gives the same bits.
   Details: `docs/KERNEL.md`, "Numeric model".
 - **Evidence:** at 10 km one ulp is 1.9e-9 mm, so the resolution is more
-  than 500 ulps above rounding. `crates/math/tests/determinism.rs` pins
+  than 500 ulps above rounding. `crates/math/tests/math/determinism.rs` pins
   the bits of results through sin, cos, atan2 and acos; they are equal on
   aarch64-apple-darwin and wasm32-wasip1, debug and release. The fixture's
   outer area and arch intersections come out of K0 to 1e-6 mm² and exactly.
@@ -154,7 +154,7 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   outputs. Require generating spans, bounded intervals and orientation where necessary. Preserve recorded
   splits and merges. [Identity contract](../ARCHITECTURE.md#identity-across-edits).
 - **Evidence:** generic naming for sweeps (Capoyleas, Chen, Hoffmann 1994/96);
-  production systems treat entity IDs as transient. `crates/cli/tests/engine_occt.rs`
+  production systems treat entity IDs as transient. `crates/cli/tests/cli/engine_occt.rs`
   `generative_names_survive_edits`: all 10 faces and 24 edges of the fixture
   get unique names, which follow the faces through a width edit, an opening
   edit and undo. Notes: `lab/research/picking-and-naming/`.

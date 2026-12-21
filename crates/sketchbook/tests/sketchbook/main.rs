@@ -1,0 +1,31 @@
+//! The crate's integration tests as one binary, one module a subject: each binary more is one more link.
+
+mod arrange;
+mod call;
+mod desk;
+mod dimension;
+mod frames;
+mod golden;
+mod hatching;
+mod inspect;
+mod keep;
+mod life;
+mod marks;
+mod matching;
+mod modes;
+mod near;
+mod operator;
+mod pad;
+mod page;
+mod paper;
+mod paths;
+mod rig;
+mod section;
+mod shortcuts;
+mod sketchbook;
+mod stabilization;
+mod taps;
+mod tools;
+mod tuning;
+mod view_commands;
+mod wire;
