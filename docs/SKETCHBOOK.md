@@ -298,13 +298,20 @@ locked trace lets the ink through; on the bare desk the ink stays with the selec
 painted outlines, torn edges included, and both sides of a cut share one point. All its pieces are one edit, so one
 undo, and while it is drawn each paper shows its own piece. A hidden or deleted sheet takes nothing. A drawing begins
 where the selected sheet shows; once begun it may go on over any paper that is not locked. Built for the
-pad's line (command `line`; Sketch has no key for it). Next: the pen. The exact lines of Design and typed commands
-stay whole on their sheet.
+pens, the compass and the pad's line (command `line`; Sketch has no key for it). The exact lines of Design and typed
+commands stay whole on their sheet.
 
-For freehand, qualify the boundary behavior with an instrument-guided stroke and a stabilized stroke. Use
-interpolated pressure, tilt and time at each cut. Preserve the stroke's filtering and taper at internal cuts so ink
-does not narrow or jump where it passes from one sheet to another. Keep the original samples auditable after
-reopening.
+A stroke that crosses papers is one item on each sheet it reaches. Each keeps the whole hand movement, its samples
+untouched, and the stretches of it that lie there (`Stroke::kept`, places along the finished centreline). So
+stabilization, pressure, taper and an instrument's edge are worked out once for the whole stroke, and place and width
+are equal to the bit on both sides of a cut. A dash goes on over the cut in the rhythm of the whole stroke. The
+stretches on one sheet are one fill: see-through ink is no darker where they cross. Ink stops at the painted edge of
+its own paper, unless part of the stroke lies on the desk beside it. The eraser shortens or splits stretches and
+moves nothing. A stroke in stretches bounds no region for a fill.
+
+Known limits: a stretch ends round under the edge that cuts it, so a wide marker that crosses an edge at a slant
+leaves a small notch on the outside of the slant. A dot of a dotted line belongs whole to the paper its centre is on.
+A line's pieces are lines of their own, so its dashes start again at each cut.
 
 W2 uses a common placed raster asset for imported images, rendered PDF pages and a frozen Screen frame. Give each a
 stable asset ID, dimensions, preview resolution, artboard transform and source metadata. Use the same stack

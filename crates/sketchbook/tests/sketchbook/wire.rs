@@ -73,6 +73,26 @@ fn records(b: &[u8]) -> Vec<(u32, usize, usize)> {
     out
 }
 
+/// The stretches of a stroke are sent ring by ring, with whether the paper's edge cuts them.
+#[test]
+fn the_stretches_of_a_stroke_are_sent_with_their_cut() {
+    let ring = |x: f64| vec![Point2::new(x, 0.0), Point2::new(x + 1.0, 0.0), Point2::new(x, 1.0)];
+    for cut in [true, false] {
+        let rings = vec![ring(0.0), ring(5.0)];
+        let part = Part { geom: Geom::Stretches { rings: rings.clone(), cut }, colour: Rgba(0x1122_33ff) };
+        let up = Upsert { handle: 2, sheet: 1, parts: vec![part] };
+        let mut b = Vec::new();
+        wire::encode(&Delta { upserts: vec![up], ..Delta::default() }, &mut b);
+        let mut r = Reader { b: &b, at: records(&b)[0].1 };
+        assert_eq!((r.u32(), r.u32()), (2, 1));
+        let o = Point2::new(r.f64(), r.f64());
+        let parts = r.at;
+        assert_eq!(r.parts(o), [(10, 0x1122_33ff, rings, None)]);
+        r.at = parts + 12;
+        assert_eq!(r.f32(), if cut { 1.0 } else { 0.0 });
+    }
+}
+
 /// The draft's parts on another sheet follow the draft, each with its own origin.
 #[test]
 fn a_draft_over_two_sheets_is_two_records() {

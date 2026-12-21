@@ -5,7 +5,7 @@
 //! arrive). Enter ends it, Escape drops it. The aids measure from the last vertex, so the next segment snaps to it.
 //! A line over several papers is kept as one piece a paper, all in one undo step ([`crate::route`]).
 
-use super::{Cx, Draft, Event, Outcome, Tool};
+use super::{Cx, Event, Outcome, Tool};
 use crate::Point2;
 use crate::edit::Edit;
 use crate::model::{Body, Line, SheetId};
@@ -44,16 +44,8 @@ impl Live {
 
     fn draft(&self, rubber: Option<Point2>, cx: &Cx) -> Outcome {
         let vertices = self.vertices.iter().copied().chain(rubber).collect();
-        let (mut here, mut aside) = (Vec::new(), Vec::new());
-        for (sheet, line) in self.pieces(vertices, false, cx) {
-            let parts = paint::line(&line_nodes(self.pen.medium, self.pen.size, &line), self.pen);
-            if sheet == *cx.sheet {
-                here.extend(parts);
-            } else {
-                aside.push((sheet, parts));
-            }
-        }
-        Outcome { aside, ..Outcome::draft(Draft { parts: here, hidden: Vec::new() }) }
+        let ink = |line| paint::line(&line_nodes(self.pen.medium, self.pen.size, &line), self.pen);
+        Outcome::laid(cx.sheet, self.pieces(vertices, false, cx).into_iter().map(|(sheet, line)| (sheet, ink(line))))
     }
 
     /// The edits that keep the line, none if it has too few vertices.
@@ -146,7 +138,7 @@ impl Tool for Polyline {
     }
 
     fn crosses_papers(&self) -> bool {
-        true
+        self.live.is_some()
     }
 
     fn anchor(&self) -> Option<Point2> {

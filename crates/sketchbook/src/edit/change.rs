@@ -50,6 +50,11 @@ pub(super) fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
             if s.samples.is_empty() {
                 return Err(EditError::Invalid("a stroke needs a sample"));
             }
+            // Each place no earlier than the one before it.
+            let mut at = 0.0;
+            if !s.kept.iter().flatten().all(|&to| to.is_finite() && std::mem::replace(&mut at, to) <= to) {
+                return Err(EditError::Invalid("the stretches of a stroke follow each other along it"));
+            }
             check_scale(s.scale)?;
             let ok = s.samples.iter().all(|x| {
                 x.at.is_finite() && (0.0..=1.0).contains(&x.pressure) && x.tilt_deg.is_finite() && x.t_ms.is_finite()

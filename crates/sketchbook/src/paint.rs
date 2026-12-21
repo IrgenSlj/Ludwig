@@ -10,7 +10,7 @@ use crate::hatch::{self, Mark};
 use crate::hit::{Take, Window};
 use crate::media;
 use crate::model::{Body, Dimension, Hatch, Item, Line, Note, Path, Place, Sticky};
-use crate::outline::{self, Node};
+use crate::outline::{self, Kept, Node};
 use crate::pen::{Colour, Dash, Outline, Pen, Size};
 use crate::{Point2, Vec2};
 use ludwig_plane::letter;
@@ -60,6 +60,9 @@ pub(crate) const HATCH_PX: f64 = 0.9;
 pub enum Geom {
     /// A closed outline, filled with the non-zero rule.
     Ink(Vec<Point2>),
+    /// The stretches of one stroke that crossed papers: closed outlines filled together with the non-zero rule, so
+    /// its ink stays even where they cross. `cut`: the painter shows only what lies on the sheet's paper.
+    Stretches { rings: Vec<Vec<Point2>>, cut: bool },
     /// Closed rings, filled together with the even-odd rule.
     Rings(Vec<Vec<Point2>>),
     /// Separate segments stroked at a width in sheet units.
@@ -105,7 +108,7 @@ impl Part {
     pub fn points(&self) -> Box<dyn Iterator<Item = Point2> + '_> {
         match &self.geom {
             Geom::Ink(p) | Geom::Frame(p) | Geom::Dots { at: p, .. } => Box::new(p.iter().copied()),
-            Geom::Rings(rings) => Box::new(rings.iter().flatten().copied()),
+            Geom::Rings(rings) | Geom::Stretches { rings, .. } => Box::new(rings.iter().flatten().copied()),
             Geom::Lines { segs, .. } => Box::new(segs.iter().flatten().copied()),
             Geom::Path { path, place, .. } => Box::new(
                 std::iter::once(place.apply(path.start()))
@@ -125,6 +128,9 @@ impl Part {
             Geom::Ink(p) => Geom::Ink(all(p)),
             Geom::Frame(p) => Geom::Frame(all(p)),
             Geom::Rings(rings) => Geom::Rings(rings.iter().map(|r| all(r)).collect()),
+            Geom::Stretches { rings, cut } => {
+                Geom::Stretches { rings: rings.iter().map(|r| all(r)).collect(), cut: *cut }
+            }
             Geom::Lines { segs, width } => {
                 Geom::Lines { segs: segs.iter().map(|s| s.map(|p| f(&p))).collect(), width: *width }
             }
@@ -158,6 +164,34 @@ pub fn line(nodes: &[Node], pen: Pen) -> Vec<Part> {
         out.push(Part { geom: Geom::Dots { at: dots, r: dash::width(nodes) / 2.0 }, colour });
     }
     out
+}
+
+/// The ink of a stroke's stretches on one sheet, broken by the pen's dash as the whole stroke is.
+pub fn stretches(all: &[Kept], pen: Pen) -> Vec<Part> {
+    let colour = colour(pen);
+    let (mut rings, mut dots) = (Vec::new(), Vec::new());
+    for s in all {
+        for piece in dash::split_from(&s.nodes, pen.dash, s.before, s.whole) {
+            match piece {
+                Piece::Run(run) => rings.push(outline::outline(&run)),
+                Piece::Dot(at) => dots.push(at),
+            }
+        }
+    }
+    let r = all.first().map_or(0.0, |s| s.whole.width / 2.0);
+    let ink = (!rings.is_empty()).then_some(Geom::Stretches { rings, cut: false });
+    let dots = (!dots.is_empty()).then_some(Geom::Dots { at: dots, r });
+    ink.into_iter().chain(dots).map(|geom| Part { geom, colour }).collect()
+}
+
+/// A stroke's stretches as they are shown on a paper whose edge cuts them.
+pub(crate) fn cut(mut parts: Vec<Part>) -> Vec<Part> {
+    for p in &mut parts {
+        if let Geom::Stretches { cut, .. } = &mut p.geom {
+            *cut = true;
+        }
+    }
+    parts
 }
 
 /// What to draw for an item, with its placement applied.

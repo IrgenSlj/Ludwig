@@ -185,8 +185,8 @@ export class Painter {
     });
     if (passes.length === 0) return;
     if (passes.length === 1) {
-      const { layer, view, box } = passes[0];
-      this.marks(g, layer, view, box, px);
+      const { layer, view, box, outline } = passes[0];
+      this.marks(g, layer, view, box, px, outline);
       return;
     }
 
@@ -203,7 +203,7 @@ export class Painter {
         og.fill(outline);
         og.restore();
       }
-      this.marks(og, layer, view, box, px);
+      this.marks(og, layer, view, box, px, outline);
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(this.off, 0, 0);
@@ -242,8 +242,8 @@ export class Painter {
     this.instruments.frame(m, dpr, below);
   }
 
-  /** Committed marks and the transient draft on this sheet. */
-  marks(g, layer, m, box, px) {
+  /** Committed marks and the transient draft on this sheet, its cut ink inside the paper's `outline`. */
+  marks(g, layer, m, box, px, outline) {
     const hidden = this.draft && this.draft.sheet === layer.sheet ? this.draft.hidden : null;
     for (const h of this.orders.get(layer.sheet) || []) {
       if (hidden && hidden.has(h)) continue;
@@ -251,16 +251,16 @@ export class Painter {
       if (!it) continue;
       const { box: b0, ox, oy } = it;
       if (ox + b0[2] < box[0] || ox + b0[0] > box[2] || oy + b0[3] < box[1] || oy + b0[1] > box[3]) continue;
-      this.paint(g, m, it, px);
+      this.paint(g, m, it, px, outline);
     }
-    if (this.draft && this.draft.sheet === layer.sheet) this.paint(g, m, this.draft, px);
-    for (const more of this.aside) if (more.sheet === layer.sheet) this.paint(g, m, more, px);
+    if (this.draft && this.draft.sheet === layer.sheet) this.paint(g, m, this.draft, px, outline);
+    for (const more of this.aside) if (more.sheet === layer.sheet) this.paint(g, m, more, px, outline);
   }
 
-  paint(g, [a, b, c, d, e, f], { ox, oy, parts }, px) {
+  paint(g, [a, b, c, d, e, f], { ox, oy, parts }, px, outline) {
     const k = this.dpr;
     // The origin is added in f64 here; the paths hold small f32 offsets.
     g.setTransform(k * a, k * b, k * c, k * d, k * (a * ox + c * oy + e), k * (b * ox + d * oy + f));
-    draw(g, parts, px, this.pictures);
+    draw(g, parts, px, this.pictures, outline);
   }
 }

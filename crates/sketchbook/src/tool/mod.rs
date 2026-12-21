@@ -223,6 +223,15 @@ impl Outcome {
         Self { draft: Some(draft), ..Self::default() }
     }
 
+    /// A draft of ink on several sheets, `active` the one in hand.
+    pub fn laid(active: &SheetId, ink: impl Iterator<Item = (SheetId, Vec<Part>)>) -> Self {
+        let (mut parts, mut aside) = (Vec::new(), Vec::new());
+        for (sheet, more) in ink {
+            if sheet == *active { parts.extend(more) } else { aside.push((sheet, more)) }
+        }
+        Self { aside, ..Self::draft(Draft { parts, hidden: Vec::new() }) }
+    }
+
     /// Commit `edits` and clear the draft.
     pub fn commit(edits: Vec<Edit>) -> Self {
         Self { edits, draft: Some(Draft::default()), ..Self::default() }
@@ -289,7 +298,7 @@ pub trait Tool {
         None
     }
 
-    /// What the tool draws is cut at the papers' edges ([`crate::route`]), so once begun it may cross another paper.
+    /// A line is under way that is cut at the papers' edges ([`crate::route`]): it may go on over another paper.
     fn crosses_papers(&self) -> bool {
         false
     }

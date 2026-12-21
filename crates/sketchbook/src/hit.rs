@@ -5,7 +5,7 @@
 //! same at every zoom.
 
 use crate::model::{Body, Item, Path, Place, Sheet};
-use crate::outline::{Node, line_nodes, line_radius, trace};
+use crate::outline::{Kept, Node, line_nodes, line_radius, stretches, trace};
 use crate::within::Within;
 use crate::{Point2, Vec2};
 use crate::{dimension, hatch};
@@ -104,6 +104,8 @@ pub fn winding(p: Point2, poly: &[Point2]) -> i32 {
 pub enum Shape {
     /// A stroke's or straight line's centreline.
     Line(Vec<Node>),
+    /// The stretches of a stroke that crossed papers.
+    Stretches(Vec<Kept>),
     /// An authored analytic path with a uniform nib in its local units.
     Path { path: Path, place: Place, radius: f64 },
     /// A fill's rings, the outer one first (even-odd).
@@ -116,8 +118,13 @@ impl Shape {
     pub fn of(item: &Item) -> Shape {
         let place = item.place;
         let k = place.scale();
-        let placed = |nodes: Vec<Node>| nodes.into_iter().map(|n| Node { at: place.apply(n.at), r: n.r * k }).collect();
+        let placed = |nodes: Vec<Node>| -> Vec<Node> {
+            nodes.into_iter().map(|n| Node { at: place.apply(n.at), r: n.r * k }).collect()
+        };
         match &item.body {
+            Body::Stroke(s) if !s.kept.is_empty() => {
+                Shape::Stretches(stretches(&placed(trace(item.medium, item.size, s)), &s.kept))
+            }
             Body::Stroke(s) => Shape::Line(placed(trace(item.medium, item.size, s))),
             Body::Line(l) => Shape::Line(placed(line_nodes(item.medium, item.size, l))),
             Body::Path(p) => {
@@ -135,10 +142,8 @@ impl Shape {
 
     pub fn bounds(&self) -> Option<Bounds> {
         match self {
-            Shape::Line(nodes) => {
-                let r = nodes.iter().map(|n| n.r).fold(0.0, f64::max);
-                Bounds::of(nodes.iter().map(|n| n.at)).map(|b| b.grow(r))
-            }
+            Shape::Line(nodes) => line_bounds(nodes.iter()),
+            Shape::Stretches(all) => line_bounds(all.iter().flat_map(|s| &s.nodes)),
             Shape::Path { path, place, radius } => {
                 path_bounds(&path.path, *place).map(|b| b.grow(radius * place.scale()))
             }
@@ -150,11 +155,8 @@ impl Shape {
     /// Whether the eraser's latest move `a`–`b` touches the shape, within `tol` beyond its ink.
     pub fn erased_by(&self, a: Point2, b: Point2, tol: f64) -> bool {
         match self {
-            Shape::Line(nodes) => match nodes.as_slice() {
-                [] => false,
-                [n] => point_segment(n.at, a, b) <= n.r + tol,
-                _ => nodes.windows(2).any(|w| segment_segment(w[0].at, w[1].at, a, b) <= w[0].r.max(w[1].r) + tol),
-            },
+            Shape::Line(nodes) => line_near(nodes, a, b, tol),
+            Shape::Stretches(all) => all.iter().any(|s| line_near(&s.nodes, a, b, tol)),
             Shape::Path { path, place, radius } => {
                 let scale = place.scale();
                 if scale == 0.0 {
@@ -194,12 +196,27 @@ impl Shape {
     fn points(&self) -> Vec<Point2> {
         match self {
             Shape::Line(nodes) => nodes.iter().map(|n| n.at).collect(),
+            Shape::Stretches(all) => all.iter().flat_map(|s| &s.nodes).map(|n| n.at).collect(),
             Shape::Path { path, place, .. } => std::iter::once(place.apply(path.path.start()))
                 .chain(path.path.spans().map(|s| place.apply(s.to())))
                 .collect(),
             Shape::Quad(c) => c.to_vec(),
             Shape::Area(rings) => rings.first().cloned().unwrap_or_default(),
         }
+    }
+}
+
+fn line_bounds<'a>(nodes: impl Iterator<Item = &'a Node> + Clone) -> Option<Bounds> {
+    let r = nodes.clone().map(|n| n.r).fold(0.0, f64::max);
+    Bounds::of(nodes.map(|n| n.at)).map(|b| b.grow(r))
+}
+
+/// Whether the segment `a`–`b` comes within `tol` of a centreline's ink.
+fn line_near(nodes: &[Node], a: Point2, b: Point2, tol: f64) -> bool {
+    match nodes {
+        [] => false,
+        [n] => point_segment(n.at, a, b) <= n.r + tol,
+        _ => nodes.windows(2).any(|w| segment_segment(w[0].at, w[1].at, a, b) <= w[0].r.max(w[1].r) + tol),
     }
 }
 
@@ -294,7 +311,8 @@ pub fn lasso<'a>(sheet: &'a Sheet, path: &[Point2], mode: Take) -> Vec<&'a Item>
                 _ => {}
             }
             let crosses = || {
-                if matches!(shape, Shape::Path { .. }) {
+                // Not across the gaps between stretches.
+                if matches!(shape, Shape::Path { .. } | Shape::Stretches(_)) {
                     (0..path.len()).any(|i| shape.erased_by(path[i], path[(i + 1) % path.len()], 0.0))
                 } else {
                     crosses(&pts)

@@ -7,7 +7,6 @@
 use crate::hit::{Bounds, Shape};
 use crate::keyed::Keyed;
 use crate::model::{Item, SheetId};
-use crate::outline::Node;
 use crate::paint::{self, Part};
 
 /// What is derived from one state of an item.
@@ -25,11 +24,11 @@ impl Derived {
     pub fn of(item: &Item) -> Self {
         let shape = Shape::of(item);
         let bounds = shape.bounds();
-        let line: &[Node] = match &shape {
-            Shape::Line(nodes) => nodes,
-            _ => &[],
+        let parts = match &shape {
+            Shape::Line(nodes) => paint::item(item, nodes),
+            Shape::Stretches(all) => paint::stretches(all, item.pen()),
+            _ => paint::item(item, &[]),
         };
-        let parts = paint::item(item, line);
         Self { version: item.meta.version, nonce: item.meta.nonce, shape, bounds, parts }
     }
 

@@ -85,6 +85,7 @@ fn book() -> Book {
             guide,
             edge_ink: None,
             stabilization: None,
+            kept: Vec::new(),
         })
     };
     let mut items = vec![

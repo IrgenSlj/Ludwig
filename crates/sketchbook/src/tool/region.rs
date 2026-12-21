@@ -41,7 +41,8 @@ fn ring(shape: &Shape, tol: f64) -> Option<Vec<Point2>> {
             crate::outline::path_points(path).into_iter().map(|at| place.apply(at)).collect()
         }
         Shape::Area(rings) => rings.first()?.clone(),
-        Shape::Quad(_) => return None,
+        // A stroke that went on over another paper closes nothing on this one.
+        Shape::Quad(_) | Shape::Stretches(_) => return None,
     };
     if ring.len() > 1 && ring[0] == ring[ring.len() - 1] {
         ring.pop();

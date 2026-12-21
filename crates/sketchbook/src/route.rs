@@ -10,6 +10,7 @@
 use crate::Point2;
 use crate::ground::{self, Ground};
 use crate::model::{Book, SheetId};
+use crate::outline::{Kept, Node};
 use ludwig_math::predicates::{Orientation, orient2d, orient2d_det};
 use ludwig_math::tol::Tol;
 
@@ -47,6 +48,17 @@ pub struct Piece {
     pub closed: bool,
 }
 
+/// A stretch of a centreline that falls on one sheet, from one place on it to another ([`crate::outline::stretch`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Reach {
+    pub on: Lands,
+    pub from: f64,
+    pub to: f64,
+}
+
+/// A book's shown sheets and their ids, in the same order.
+pub type Shown = (Papers, Vec<SheetId>);
+
 /// The shown sheets, bottom first, and which of them is selected.
 #[derive(Clone, Debug)]
 pub struct Papers {
@@ -60,8 +72,9 @@ impl Papers {
         (picked < stack.len()).then_some(Self { stack, picked })
     }
 
-    /// The book's shown sheets and their ids, as the painter lays them; `None` when the selected one is not shown.
-    pub fn of(book: &Book, selected: &SheetId) -> Option<(Self, Vec<SheetId>)> {
+    /// The book's shown sheets as the painter lays them; `None` when the selected one is not shown, or is the only one
+    /// and takes everything.
+    pub fn of(book: &Book, selected: &SheetId) -> Option<Shown> {
         let shown: Vec<_> = book.sheets.iter().filter(|s| !s.head.meta.deleted && !s.head.hidden).collect();
         let ids: Vec<SheetId> = shown.iter().map(|s| s.id()).collect();
         let surface = |s: &&crate::model::Sheet| Surface {
@@ -69,7 +82,7 @@ impl Papers {
             covers: s.head.covers(),
             locked: s.head.locked,
         };
-        let picked = ids.iter().position(|id| id == selected)?;
+        let picked = ids.iter().position(|id| id == selected).filter(|_| ids.len() > 1)?;
         Some((Self::new(shown.iter().map(surface).collect(), picked)?, ids))
     }
 
@@ -107,6 +120,53 @@ impl Papers {
             }
         }
         out
+    }
+
+    /// The selected sheet's place in the stack.
+    pub fn picked(&self) -> usize {
+        self.picked
+    }
+
+    /// Whether the edge of the sheet at `i` cuts these stretches ([`Ground::cuts`]).
+    pub(crate) fn cuts(&self, i: usize, all: &[Kept]) -> bool {
+        self.stack[i].ground.cuts(all)
+    }
+
+    /// Carries `out`, the stretches of a growing centreline, on to the last of `nodes`. Neighbours differ in where they
+    /// fall and share the place between them. Nodes `out` already reaches are not looked at again.
+    pub fn follow(&self, nodes: &[Node], out: &mut Vec<Reach>) {
+        let Some(first) = nodes.first() else { return };
+        if out.is_empty() {
+            out.push(Reach { on: self.lands(first.at), from: 0.0, to: 0.0 });
+        }
+        let done = out.last().map_or(0, |r| r.to as usize);
+        for (i, w) in nodes.windows(2).enumerate().skip(done) {
+            let (a, b, i) = (w[0].at, w[1].at, i as f64);
+            // Away from every edge the ink stays where it is.
+            let stretches = if a != b && self.meets_an_edge(a, b) { self.route(a, b) } else { Vec::new() };
+            for s in stretches {
+                let place = |p: Point2| i + if p == b { 1.0 } else { (p - a).dot(b - a) / (b - a).dot(b - a) };
+                match out.last_mut() {
+                    Some(last) if last.on == s.on => last.to = place(s.to),
+                    // The first node lay on an edge: the line itself says where it goes.
+                    Some(last) if last.from == last.to => *last = Reach { on: s.on, to: place(s.to), ..*last },
+                    _ => out.push(Reach { on: s.on, from: place(s.from), to: place(s.to) }),
+                }
+            }
+            if let Some(last) = out.last_mut() {
+                last.to = i + 1.0;
+            }
+        }
+    }
+
+    /// Whether the box round `a`–`b` touches the box round any edge of a sheet: if not, nothing is crossed there.
+    fn meets_an_edge(&self, a: Point2, b: Point2) -> bool {
+        let apart = |a: f64, b: f64, e: f64, f: f64| a.max(b) < e.min(f) || e.max(f) < a.min(b);
+        self.stack.iter().any(|s| {
+            let ring = &s.ground.shape;
+            let edges = ring.iter().zip(ring.iter().cycle().skip(1));
+            edges.into_iter().any(|(e, f)| !apart(a.x, b.x, e.x, f.x) && !apart(a.y, b.y, e.y, f.y))
+        })
     }
 
     /// A line through `vertices` as the pieces that fall on each sheet, in drawing order. A closed line that lies on

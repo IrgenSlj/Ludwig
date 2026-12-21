@@ -151,6 +151,10 @@ pub struct Stroke {
     pub edge_ink: Option<EdgeInk>,
     /// Positional stabilization percent. Absent for the medium's original response.
     pub stabilization: Option<u32>,
+    /// The stretches of the stroke on this sheet, where it crossed papers: each from one place on its centreline to
+    /// another ([`crate::outline::stretch`]), in order. The samples are the whole stroke's, so the ink does not thin or
+    /// jump at a cut. Empty for a stroke that is all here.
+    pub kept: Vec<[f64; 2]>,
 }
 
 /// Straight segments through tapped points (line mode). The vertices are the geometry; the width is the medium's,

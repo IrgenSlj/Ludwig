@@ -6,6 +6,7 @@
 //! way on every screen. Ink on dark paper is shown light ([`on_dark`]); the book keeps the ink as drawn.
 
 use crate::model::{Edge, SheetHead, SheetKind};
+use crate::outline::Kept;
 use crate::paint::{Geom, Part, Rgba};
 use crate::within::Within;
 use crate::{Point2, Vec2};
@@ -50,6 +51,13 @@ impl Ground {
         let bottom = y(low[i - 1].y, low[i].y);
         let top = y(high[high.len() - i].y, high[high.len() - 1 - i].y);
         (bottom..=top).contains(&at.y)
+    }
+
+    /// Whether stretches of ink all lie on this paper, their ends on its edge or inside: then the edge cuts them.
+    /// Never on a sheet without an edge.
+    pub(crate) fn cuts(&self, all: &[Kept]) -> bool {
+        let on = |s: &Kept| s.nodes.windows(2).all(|w| self.holds(w[0].at.midpoint(w[1].at)));
+        !self.shape.is_empty() && all.iter().all(on)
     }
 }
 

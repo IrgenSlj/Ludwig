@@ -17,10 +17,11 @@ use std::borrow::Cow;
 
 use crate::cache::Cache;
 use crate::ground::{self, Ground};
+use crate::hit::Shape;
 use crate::instrument::{self, Coat, Posed, Reading};
 use crate::keyed::Keyed;
 use crate::model::{Book, ItemId, MIN_OPACITY, Rect, Sheet, SheetHead, SheetId, SheetKind};
-use crate::paint::Part;
+use crate::paint::{self, Part};
 use crate::tool::Draft;
 use crate::within::Within;
 use crate::{Point2, Vec2};
@@ -116,6 +117,8 @@ struct Look {
     nonce: u32,
     /// Shown on dark paper.
     dark: bool,
+    /// A stroke whose stretches all lie on the paper, so its ink stops at the paper's edge.
+    cut: bool,
 }
 
 /// An item as sent, and the sync pass that last found it in the book.
@@ -205,13 +208,21 @@ impl Scene {
             };
             let ground = ground::of(&sheet.head);
             (slot.dark, slot.pass) = (ground.dark, pass);
+            let same_ground = self.layers.iter().any(|l| l.sheet == slot.handle && l.ground == ground);
             let mut order = Vec::new();
             let mut fresh = Vec::new();
             // Geometry for the whole sheet first, so new items are sorted into the cache once; the loop then reads it
             // only for what it sends.
             cache.fill(&sid, sheet.live());
             for item in sheet.live() {
-                let look = Look { version: item.meta.version, nonce: item.meta.nonce, dark: slot.dark };
+                let (version, nonce) = (item.meta.version, item.meta.nonce);
+                // Asked again only when the stroke or its paper changed.
+                let known = slot.items.get(&item.meta.id).map(|s| s.look);
+                let cut = match known.filter(|l| same_ground && (l.version, l.nonce) == (version, nonce)) {
+                    Some(look) => look.cut,
+                    None => matches!(&cache.get(&sid, item).shape, Shape::Stretches(all) if ground.cuts(all)),
+                };
+                let look = Look { version, nonce, dark: slot.dark, cut };
                 let (handle, send) = match slot.items.get_mut(&item.meta.id) {
                     Some(s) => {
                         let send = s.look != look;
@@ -227,6 +238,7 @@ impl Scene {
                 if send {
                     let d = cache.get(&sid, item);
                     let parts = if slot.dark { ground::on_dark(&d.parts) } else { d.parts.clone() };
+                    let parts = if cut { paint::cut(parts) } else { parts };
                     self.queue(Upsert { handle, sheet: slot.handle, parts });
                 }
                 order.push(handle);

@@ -26,7 +26,9 @@
 //! `bytes` and that many bytes of UTF-8, padded with zeros to a whole word), 7 lens (one run of its centre, a
 //! point on its rim and the point where its thick edge begins inside the rim, `width` its power, the colour its
 //! tint), 9 image (a run of its four corners clockwise from the top left, then its hash as `bytes`, like text: the
-//! painter lays the stored picture of that hash on the corners, the colour's alpha its opacity).
+//! painter lays the stored picture of that hash on the corners, the colour's alpha its opacity), 10 the
+//! stretches of one stroke (rings filled together by the non-zero rule, `width` 1 where only what lies on the
+//! sheet's paper is shown, else 0).
 //! Kind 8 is a stroked analytic path. Its payload after `width` is a start point, a closed flag, a count and
 //! dash lengths as multiples of width (f32), a span count, and spans. Each span has a flag (0 line, 1 arc) and
 //! its end. An arc adds its centre, radius and signed sweep. Two points bound the full stroke. Path points
@@ -128,6 +130,7 @@ impl<'a> Writer<'a> {
         for part in parts {
             let (kind, width) = match &part.geom {
                 Geom::Ink(_) => (1, 0.0),
+                Geom::Stretches { cut, .. } => (10, f64::from(u8::from(*cut))),
                 Geom::Rings(_) => (2, 0.0),
                 Geom::Lines { width, .. } => (3, *width),
                 Geom::Dots { r, .. } => (4, *r),
@@ -181,7 +184,7 @@ impl<'a> Writer<'a> {
                     self.origin(Point2::ORIGIN + (b.min - o));
                     self.origin(Point2::ORIGIN + (b.max - o));
                 }
-                Geom::Rings(rings) => {
+                Geom::Rings(rings) | Geom::Stretches { rings, .. } => {
                     self.len(rings.len());
                     for r in rings {
                         self.run(o, r.iter().copied());

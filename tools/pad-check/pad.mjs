@@ -279,6 +279,26 @@ crossPad.command({ do: 'cancel' });
 readDraft();
 check(drafts.length === 1 && drafts[0][1] === 0, 'dropping the line clears both papers');
 
+// The pen across the same two papers, the upper one torn: a long scribble over its edges stays inside the input budget,
+// and each paper keeps its stretches.
+crossPad.command({ do: 'look', sheet: crossPad.chrome().sheets.at(-1).id, edge: 'torn' });
+crossPad.command({ do: 'pick', tool: 'pencil' });
+const crossMs = [];
+let crossT = 2000;
+const cross = (phase, x, y) => {
+  const a = performance.now();
+  if (crossPad.input(phase, 2, 1, 0, x, y, 0.5, 0, crossT += 4, 0) & FX.SCENE) readDraft();
+  crossMs.push(performance.now() - a);
+};
+cross(0, 60, 300);
+for (let i = 1; i <= 2000; i++) cross(1, 400 - 340 * Math.cos(i / 40), 300 + 200 * Math.sin(i / 170));
+const shownOn = new Set(drafts.map(([sheet]) => sheet));
+cross(2, 60, 300);
+export const crossP99 = crossMs.toSorted((a, b) => a - b)[Math.floor(crossMs.length * 0.99)];
+export const crossKeep = crossMs.at(-1);
+check(shownOn.size === 2 && drafts.length === 1 && drafts[0][1] === 0, 'a stroke is shown on both papers, then kept');
+check(crossP99 < BUDGET.inputP99Ms, `a stroke across papers: input p99 ${crossP99} ms`);
+
 // The issued page (docs/PLANE.md 14.4, 14.5): the module's SVG and PDF of a paper sheet are the CLI's, byte for byte;
 // a sheet with no paper size has neither, and says why.
 const golden = (name) => readFileSync(new URL(`../../crates/sketchbook/tests/golden/${name}`, import.meta.url), 'utf8');

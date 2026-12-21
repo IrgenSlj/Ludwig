@@ -11,7 +11,7 @@
 use std::f64::consts::PI;
 
 use super::freehand::Live;
-use super::{Cx, Draft, Event, Outcome, Tool};
+use super::{Cx, Event, Outcome, Tool};
 use crate::gesture::Point;
 use crate::instrument::{self, Scope, Shown, Sweep};
 use crate::model::Guide;
@@ -90,7 +90,7 @@ impl Compass {
     }
 
     /// The swing follows the pointer at `p`; returns the arc's draft when it grew.
-    fn follow(needle: Point2, r: f64, s: &mut Swing, p: &Point) -> Option<Draft> {
+    fn follow(needle: Point2, r: f64, s: &mut Swing, p: &Point) -> Option<Outcome> {
         let u = Dir2::new(p.at - needle)?;
         s.turn = (s.turn + angle::between(s.last, u)).within(-TURN, TURN);
         s.last = u;
@@ -118,8 +118,8 @@ impl Compass {
         if swing.reach.abs() * r < ARC_PX * cx.units_per_px {
             return (stage, Outcome::clear());
         }
-        let edit = swing.live.into_edit(cx, Guide::Compass { centre: needle, radius: r });
-        (stage, Outcome::commit(vec![edit]))
+        let edits = swing.live.into_edits(cx, Guide::Compass { centre: needle, radius: r });
+        (stage, Outcome::commit(edits))
     }
 }
 
@@ -160,12 +160,12 @@ impl Tool for Compass {
                 (Stage::Moving { needle, lead, grab: needle - p.at }, Outcome::default())
             }
             (Stage::Set { needle, lead }, Event::Begin { p, .. }) => {
-                let stage = Self::swing(needle, lead.distance(needle), lead, &p, cx);
-                let draft = match &stage {
+                let mut stage = Self::swing(needle, lead.distance(needle), lead, &p, cx);
+                let draft = match &mut stage {
                     Stage::Swinging { swing, .. } => swing.live.draft(),
-                    _ => Draft::default(),
+                    _ => Outcome::clear(),
                 };
-                (stage, Outcome::draft(draft))
+                (stage, draft)
             }
             (Stage::Moving { needle, lead, grab }, Event::Move { p }) => {
                 let to = p.at + grab;
@@ -175,7 +175,7 @@ impl Tool for Compass {
                 (Stage::Set { needle, lead }, Outcome::default())
             }
             (Stage::Swinging { needle, r, mut swing }, Event::Move { p } | Event::Hover { p }) => {
-                let out = Self::follow(needle, r, &mut swing, &p).map(Outcome::draft).unwrap_or_default();
+                let out = Self::follow(needle, r, &mut swing, &p).unwrap_or_default();
                 (Stage::Swinging { needle, r, swing }, out)
             }
             (Stage::Swinging { needle, r, mut swing }, Event::End { tap: Some(_), .. }) if swing.reach == 0.0 => {
@@ -202,6 +202,10 @@ impl Tool for Compass {
 
     fn busy(&self) -> bool {
         !matches!(self.stage, Stage::Idle)
+    }
+
+    fn crosses_papers(&self) -> bool {
+        matches!(self.stage, Stage::Swinging { .. })
     }
 
     fn finish(&mut self, cx: &mut Cx) -> Outcome {

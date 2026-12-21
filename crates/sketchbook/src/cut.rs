@@ -5,12 +5,15 @@
 //! stays convex, so a segment meets the region in one interval of its parameter: a golden-section search finds the
 //! deepest point and bisection the two edges, with plain arithmetic only, so a cut is the same on every platform.
 //! A stroke keeps its runs of samples outside the region, each run ending on the region's edge with a sample
-//! interpolated there; a line keeps its runs of vertices the same way. Items the region cannot cut (fills, notes)
+//! interpolated there; a line keeps its runs of vertices the same way, and a stroke kept in stretches
+//! ([`Stroke::kept`]) stays one item with what is left of them. Items the region cannot cut (fills, notes)
 //! go when the region holds them whole. Positions are tested where the item is placed on the sheet; the pieces keep
 //! the item's own coordinates, since a placement keeps the parameter along a segment.
 
+use crate::dash::lerp;
 use crate::hit::{Bounds, point_segment};
 use crate::model::{Body, Item, Line, Sample, Stroke};
+use crate::outline::{self, Node};
 use crate::{Point2, Vec2};
 
 /// A convex region of the sheet.
@@ -163,14 +166,35 @@ pub fn cut(item: &Item, region: &dyn Convex, crumb: f64) -> Left {
     let on = |p: Point2| place.apply(p);
     let long = |pts: &[Point2]| pts.windows(2).map(|w| (on(w[1]) - on(w[0])).length()).sum::<f64>() >= crumb;
     match &item.body {
+        // A stroke kept in stretches: what is left of them.
+        Body::Stroke(s) if !s.kept.is_empty() => {
+            let nodes = outline::trace(item.medium, item.size, s);
+            let mix = |(i, a): &(f64, Node), (j, b): &(f64, Node), t: f64| (i + (j - i) * t, lerp(a, b, t));
+            let mut kept = Vec::new();
+            let mut hit = false;
+            for &k in &s.kept {
+                let Some(rs) = runs(&outline::stretch(&nodes, k), region, |(_, n)| on(n.at), mix) else {
+                    kept.push(k);
+                    continue;
+                };
+                hit = true;
+                let rs = rs.into_iter().filter(|r| long(&r.iter().map(|(_, n)| n.at).collect::<Vec<_>>()));
+                kept.extend(rs.map(|r| [r[0].0, r[r.len() - 1].0]));
+            }
+            if !hit {
+                return Left::Whole;
+            }
+            let some = (!kept.is_empty()).then(|| Body::Stroke(Stroke { kept, ..s.clone() }));
+            Left::Pieces(some.into_iter().collect())
+        }
         Body::Stroke(s) => match if s.edge_ink.is_some() || s.stabilization.is_some() {
-            let nodes = crate::outline::trace(item.medium, item.size, s);
+            let nodes = outline::trace(item.medium, item.size, s);
             let positions: Vec<_> = s.samples.iter().copied().zip(nodes).collect();
             runs(
                 &positions,
                 region,
                 |(_, node)| on(node.at),
-                |(a, x), (b, y), t| (mix_sample(a, b, t), crate::outline::Node { at: x.at.lerp(y.at, t), r: x.r }),
+                |(a, x), (b, y), t| (mix_sample(a, b, t), Node { at: x.at.lerp(y.at, t), r: x.r }),
             )
             .map(|r| r.into_iter().map(|p| p.into_iter().map(|(s, _)| s).collect()).collect())
         } else {

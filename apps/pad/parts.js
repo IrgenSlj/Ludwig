@@ -96,8 +96,8 @@ function picture(g, { hash, corners, path, alpha }, px, pictures) {
 }
 
 /** Draws built parts under the current transform; `px` is one CSS px in its units; `pictures` has the bitmaps of
- * kept pictures (pictures.js). */
-export function draw(g, parts, px, pictures) {
+ * kept pictures (pictures.js); `outline` is the sheet's paper in canvas px, which cut ink stays inside. */
+export function draw(g, parts, px, pictures, outline) {
   for (const p of parts) {
     switch (p.kind) {
       case KIND.INK:
@@ -105,6 +105,17 @@ export function draw(g, parts, px, pictures) {
         g.fillStyle = p.colour;
         g.fill(p.path, 'nonzero');
         break;
+      case KIND.STRETCHES: {
+        const view = g.getTransform();
+        g.save();
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        if (p.width && outline) g.clip(outline); // `width` 1: cut at the paper's edge
+        g.setTransform(view);
+        g.fillStyle = p.colour;
+        g.fill(p.path, 'nonzero');
+        g.restore();
+        break;
+      }
       case KIND.RINGS:
         g.fillStyle = p.colour;
         g.fill(p.path, 'evenodd');

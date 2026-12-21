@@ -8,6 +8,7 @@
 //! Everything is measured in time or length, never in samples, so a pen at 240 Hz and a mouse at 60 Hz draw the
 //! same line from the same hand. The time constants give at 60 Hz the per-sample smoothing the pad was tuned with.
 
+use crate::dash::{self, Measure};
 use crate::media::{self, Spec};
 use crate::model::{EdgeAlignment, EdgeInk, Guide, Hole, Line, Medium, Path, Pressure, Sample, Size, Stroke};
 use crate::within::Within;
@@ -208,7 +209,48 @@ impl Tracer {
     }
 }
 
-/// The finished centreline of a stored stroke, before its item's placement.
+/// A stretch of a longer centreline, with what its dashes need to go on where the stretch before it ends.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Kept {
+    pub nodes: Vec<Node>,
+    /// How much of the line comes before it.
+    pub before: f64,
+    pub whole: Measure,
+}
+
+/// The stretches `kept` of a centreline, in their order along it ([`Stroke::kept`]).
+pub fn stretches(nodes: &[Node], kept: &[[f64; 2]]) -> Vec<Kept> {
+    let whole = Measure::of(nodes);
+    let (mut node, mut length) = (0, 0.0);
+    let each = kept.iter().map(|&k| {
+        let own: Vec<Node> = stretch(nodes, k).into_iter().map(|(_, n)| n).collect();
+        while node < (k[0] as usize).min(nodes.len().saturating_sub(1)) {
+            length += nodes[node].at.distance(nodes[node + 1].at);
+            node += 1;
+        }
+        let before = own.first().map_or(0.0, |n| length + nodes[node].at.distance(n.at));
+        Kept { nodes: own, before, whole }
+    });
+    each.collect()
+}
+
+/// A centreline from one place on it to another, each node with its place. Places are counted in nodes: 2.5 is halfway
+/// from the third to the fourth. Two stretches that share a place have the same node there, to the bit.
+pub fn stretch(nodes: &[Node], [from, to]: [f64; 2]) -> Vec<(f64, Node)> {
+    let Some(last) = nodes.len().checked_sub(1) else { return Vec::new() };
+    let to = to.min(last as f64);
+    let from = from.min(to);
+    let at = |place: f64| {
+        let i = place as usize;
+        let t = place - i as f64;
+        (place, if t > 0.0 { dash::lerp(&nodes[i], &nodes[i + 1], t) } else { nodes[i] })
+    };
+    let inner = (from as usize + 1..=last).map(|i| i as f64).take_while(|&i| i < to);
+    let end = (to > from).then_some(to);
+    std::iter::once(from).chain(inner).chain(end).map(at).collect()
+}
+
+/// The finished centreline of a stored stroke, all of it, before its item's placement.
 pub fn trace(medium: Medium, size: Size, stroke: &Stroke) -> Vec<Node> {
     let mut t = Tracer::new(medium, size, stroke.pressure, stroke.scale)
         .on_edge(stroke.edge_ink.is_some())
@@ -372,7 +414,15 @@ mod tests {
                 t_ms: i as f64 * 8.0,
             })
             .collect();
-        Stroke { pressure, scale: 1.0, samples, guide: Default::default(), edge_ink: None, stabilization: None }
+        Stroke {
+            pressure,
+            scale: 1.0,
+            samples,
+            guide: Default::default(),
+            edge_ink: None,
+            stabilization: None,
+            kept: Vec::new(),
+        }
     }
 
     #[test]
@@ -479,7 +529,15 @@ mod tests {
                 }
             })
             .collect();
-        Stroke { pressure, scale: 1.0, samples, guide: Default::default(), edge_ink: None, stabilization: None }
+        Stroke {
+            pressure,
+            scale: 1.0,
+            samples,
+            guide: Default::default(),
+            edge_ink: None,
+            stabilization: None,
+            kept: Vec::new(),
+        }
     }
 
     /// The farthest a node of `a` lies off the centreline `b`, and how far its radius is from `b`'s there.

@@ -6,13 +6,17 @@
 //! A drag is a stroke when it ends, never dropped. A latched contact (double tap) draws until the press that
 //! lifts the pen. A single tap is a dot, but only once its series settles: if the tap turns out to be the first
 //! half of a double tap, the dot is thrown away and the latch takes over.
+//!
+//! A stroke that crosses papers is kept as one item a sheet, with the stretches that fall on it ([`crate::route`]), all in
+//! one undo step.
 
 use super::{Cx, Draft, Event, Outcome, Style, Tool};
 use crate::edit::Edit;
 use crate::gesture::Point;
-use crate::model::{Body, EdgeInk, Guide, ItemId, Pressure, Sample, Stroke};
-use crate::outline::{Tracer, align_edge};
+use crate::model::{Body, EdgeInk, Guide, Pressure, Sample, SheetId, Stroke};
+use crate::outline::{Node, Tracer, align_edge, stretches, trace};
 use crate::paint;
+use crate::route::{Lands, Papers, Reach, Shown};
 use crate::taps::Pointer;
 
 /// A stroke in progress (the compass builds its arcs with one too).
@@ -26,6 +30,9 @@ pub(super) struct Live {
     tracer: Tracer,
     aligned: Option<(Guide, EdgeInk)>,
     stabilization: Option<u32>,
+    /// The sheets as the stroke began, if there are others to cross, and where what no longer changes of it falls.
+    papers: Option<Shown>,
+    reaches: Vec<Reach>,
 }
 
 impl Live {
@@ -43,6 +50,8 @@ impl Live {
                 .stabilized(stabilization),
             aligned: cx.edge_ink.map(|ink| (cx.guide, ink)),
             stabilization,
+            papers: Papers::of(cx.book, cx.sheet),
+            reaches: Vec::new(),
         };
         live.push(p);
         live
@@ -57,28 +66,64 @@ impl Live {
         self.tracer.push(s);
     }
 
-    pub(super) fn draft(&self) -> Draft {
+    /// The stroke so far, each stretch on the sheet it falls on.
+    pub(super) fn draft(&mut self) -> Outcome {
         let mut nodes = self.tracer.live();
         if let Some((guide, ink)) = self.aligned {
             align_edge(&mut nodes, guide, Some(ink));
         }
-        Draft { parts: paint::line(&nodes, self.style.pen), hidden: Vec::new() }
+        let ink = |nodes: &[Node]| paint::line(nodes, self.style.pen);
+        let Some((papers, ids)) = &self.papers else {
+            return Outcome::draft(Draft { parts: ink(&nodes), hidden: Vec::new() });
+        };
+        // What no longer changes is followed once.
+        papers.follow(&nodes[..self.tracer.frozen()], &mut self.reaches);
+        let mut reaches = self.reaches.clone();
+        papers.follow(&nodes, &mut reaches);
+        let here = &ids[papers.picked()];
+        if let [Reach { on: Lands::On(i), .. }] = reaches[..] {
+            return Outcome::laid(here, std::iter::once((ids[i].clone(), ink(&nodes))));
+        }
+        let laid = ids.iter().enumerate().filter_map(|(i, id)| {
+            let all = stretches(&nodes, &kept(&reaches, i));
+            let ink = paint::stretches(&all, self.style.pen);
+            (!all.is_empty()).then(|| (id.clone(), if papers.cuts(i, &all) { paint::cut(ink) } else { ink }))
+        });
+        Outcome::laid(here, laid)
     }
 
-    /// The stroke as an edit, recording what guided it.
-    pub(super) fn into_edit(self, cx: &mut Cx, guide: Guide) -> Edit {
-        let id: ItemId = cx.ids.item(cx.book.sheet(cx.sheet));
+    /// The stroke as edits, recording what guided it: one for each sheet it falls on.
+    pub(super) fn into_edits(self, cx: &mut Cx, guide: Guide) -> Vec<Edit> {
         let (guide, edge_ink) = self.aligned.map_or((guide, None), |(g, ink)| (g, Some(ink)));
-        let body = Body::Stroke(Stroke {
+        let pen = self.style.pen;
+        let stroke = Stroke {
             pressure: self.pressure,
             scale: self.scale,
             samples: self.samples,
             guide,
             edge_ink,
             stabilization: self.stabilization,
-        });
-        Edit::Add { sheet: cx.sheet.clone(), id, pen: self.style.pen, body }
+            kept: Vec::new(),
+        };
+        let mut add = |sheet: &SheetId, stroke: Stroke| {
+            let id = cx.ids.item(cx.book.sheet(sheet));
+            Edit::Add { sheet: sheet.clone(), id, pen, body: Body::Stroke(stroke) }
+        };
+        // The sheets as they are now: one may have been hidden or moved while the pen was down.
+        let Some((papers, ids)) = Papers::of(cx.book, cx.sheet) else { return vec![add(cx.sheet, stroke)] };
+        let mut reaches = Vec::new();
+        papers.follow(&trace(pen.medium, pen.size, &stroke), &mut reaches);
+        if let [Reach { on: Lands::On(i), .. }] = reaches[..] {
+            return vec![add(&ids[i], stroke)];
+        }
+        let sheets = ids.iter().enumerate().map(|(i, id)| (id, kept(&reaches, i))).filter(|(_, kept)| !kept.is_empty());
+        sheets.map(|(id, kept)| add(id, Stroke { kept, ..stroke.clone() })).collect()
     }
+}
+
+/// The stretches that fall on the sheet at `i`, as [`Stroke::kept`] has them.
+fn kept(reaches: &[Reach], i: usize) -> Vec<[f64; 2]> {
+    reaches.iter().filter(|r| r.on == Lands::On(i)).map(|r| [r.from, r.to]).collect()
 }
 
 /// The freehand tool.
@@ -101,18 +146,18 @@ impl Tool for Freehand {
             Event::Begin { p, count, .. } => {
                 // A second press in a series voids the pending dot; a press outside it keeps the dot.
                 let kept = match self.dot.take() {
-                    Some(dot) if count == 1 => vec![dot.into_edit(cx, Guide::Hand)],
+                    Some(dot) if count == 1 => dot.into_edits(cx, Guide::Hand),
                     _ => Vec::new(),
                 };
-                let live = Live::start(&p, cx, cx.stabilization);
+                let mut live = Live::start(&p, cx, cx.stabilization);
                 let draft = live.draft();
                 self.live = Some(live);
-                Outcome { edits: kept, draft: Some(draft), ..Outcome::default() }
+                Outcome { edits: kept, ..draft }
             }
             Event::Move { p } => match &mut self.live {
                 Some(live) => {
                     live.push(&p);
-                    Outcome::draft(live.draft())
+                    live.draft()
                 }
                 None => Outcome::default(),
             },
@@ -122,17 +167,17 @@ impl Tool for Freehand {
                 if tap.is_some() {
                     let draft = live.draft();
                     self.dot = Some(live);
-                    return Outcome::draft(draft);
+                    return draft;
                 }
                 let guide = cx.guide;
-                Outcome::commit(vec![live.into_edit(cx, guide)])
+                Outcome::commit(live.into_edits(cx, guide))
             }
             Event::Cancel => {
                 self.live = None;
                 Outcome::clear()
             }
             Event::Settled { count, .. } => match self.dot.take() {
-                Some(dot) if count == 1 => Outcome::commit(vec![dot.into_edit(cx, Guide::Hand)]),
+                Some(dot) if count == 1 => Outcome::commit(dot.into_edits(cx, Guide::Hand)),
                 Some(_) => Outcome::clear(),
                 None => Outcome::default(),
             },
@@ -154,10 +199,14 @@ impl Tool for Freehand {
         true
     }
 
+    fn crosses_papers(&self) -> bool {
+        self.live.is_some()
+    }
+
     fn finish(&mut self, cx: &mut Cx) -> Outcome {
         self.live = None;
         match self.dot.take() {
-            Some(dot) => Outcome::commit(vec![dot.into_edit(cx, Guide::Hand)]),
+            Some(dot) => Outcome::commit(dot.into_edits(cx, Guide::Hand)),
             None => Outcome::clear(),
         }
     }

@@ -115,7 +115,7 @@ impl Pad {
     /// line begun where the active sheet shows goes on over any paper that is not locked.
     pub(super) fn barred_at(&self, p: Point2) -> Option<String> {
         self.blocked().or_else(|| {
-            let on = |c: &&SheetHead| self.tool.crosses_papers() && self.tool.busy() && !c.locked;
+            let on = |c: &&SheetHead| self.tool.crosses_papers() && !c.locked;
             let cover = self.cover(p).filter(|c| self.entry.cmd.needs.writable && !on(c))?;
             let name = &self.book.sheet(&self.sheet)?.head.name;
             Some(format!("{name} is under {}", cover.name))

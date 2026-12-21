@@ -59,25 +59,40 @@ pub fn width(nodes: &[Node]) -> f64 {
     2.0 * nodes.iter().map(|n| n.r).sum::<f64>() / nodes.len() as f64
 }
 
+/// What a pattern is fitted to: a line's mean width and its length.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Measure {
+    pub width: f64,
+    pub length: f64,
+}
+
+impl Measure {
+    pub fn of(nodes: &[Node]) -> Self {
+        Self { width: width(nodes), length: length(nodes) }
+    }
+}
+
 fn length(nodes: &[Node]) -> f64 {
     nodes.windows(2).map(|w| w[0].at.distance(w[1].at)).sum()
 }
 
-fn lerp(a: &Node, b: &Node, t: f64) -> Node {
+pub(crate) fn lerp(a: &Node, b: &Node, t: f64) -> Node {
     Node { at: a.at.lerp(b.at, t), r: a.r + (b.r - a.r) * t }
 }
 
 /// Cuts a centreline into pieces. A solid dash, a single node or a pattern too fine to see gives the whole line
 /// as one run.
 pub fn split(nodes: &[Node], dash: Dash) -> Vec<Piece> {
+    split_from(nodes, dash, 0.0, Measure::of(nodes))
+}
+
+/// [`split`] for a stretch that begins `before` along a line of the measure `whole`: the pattern goes on over a cut.
+pub(crate) fn split_from(nodes: &[Node], dash: Dash, before: f64, whole: Measure) -> Vec<Piece> {
     let steps = steps(dash);
-    let w = width(nodes);
-    let period: f64 = steps.iter().map(|s| if let Step::On(l) | Step::Off(l) = s { *l } else { 0.0 }).sum::<f64>() * w;
-    if steps.is_empty()
-        || nodes.len() < 2
-        || !period.is_finite()
-        || period <= 0.0
-        || length(nodes) / period > MAX_PIECES
+    let w = whole.width;
+    let long = |s: Step| if let Step::On(l) | Step::Off(l) = s { l * w } else { 0.0 };
+    let period: f64 = steps.iter().map(|&s| long(s)).sum();
+    if steps.is_empty() || nodes.len() < 2 || !period.is_finite() || period <= 0.0 || whole.length / period > MAX_PIECES
     {
         return vec![Piece::Run(nodes.to_vec())];
     }
@@ -103,7 +118,18 @@ pub fn split(nodes: &[Node], dash: Dash) -> Vec<Piece> {
             }
         }
     };
-    enter(&mut i, &mut left, &mut run, &mut out, nodes[0]);
+    if before > 0.0 {
+        // The step the line is in there; a dot just passed is the stretch before's.
+        let mut past = before % period;
+        while past >= long(steps[i]) {
+            past -= long(steps[i]);
+            i = (i + 1) % steps.len();
+        }
+        left = long(steps[i]) - past;
+        run = matches!(steps[i], Step::On(_)).then(|| vec![nodes[0]]);
+    } else {
+        enter(&mut i, &mut left, &mut run, &mut out, nodes[0]);
+    }
     for pair in nodes.windows(2) {
         let (a, b) = (&pair[0], &pair[1]);
         let len = a.at.distance(b.at);
@@ -165,6 +191,42 @@ mod tests {
             let (a, b) = span(p);
             assert!((a - 10.0 * k as f64).abs() < 1e-9 && (b - a - 6.0).abs() < 1e-9, "{k}: {a} {b}");
         }
+    }
+
+    /// Cut anywhere, a line of any width keeps its pattern: the dashes on both sides of a cut are one dash.
+    #[test]
+    fn the_pattern_goes_on_over_a_cut() {
+        let nodes: Vec<Node> =
+            (0..=40).map(|i| Node { at: Point2::new(2.5 * i as f64, 0.0), r: 0.2 + 0.02 * i as f64 }).collect();
+        for dash in [Dash::Dashed, Dash::Dotted, Dash::DashDot] {
+            let whole: Vec<_> = split(&nodes, dash).iter().map(span).collect();
+            for places in [vec![13.7], vec![0.4, 8.0, 8.1, 31.25], (1..80).map(|i| 0.5 * i as f64).collect()] {
+                let ends: Vec<f64> = std::iter::once(0.0).chain(places).chain([40.0]).collect();
+                let kept: Vec<[f64; 2]> = ends.windows(2).map(|w| [w[0], w[1]]).collect();
+                let mut joined: Vec<(f64, f64)> = Vec::new();
+                for s in crate::outline::stretches(&nodes, &kept) {
+                    let start = s.nodes[0].at.x;
+                    for (a, b) in split_from(&s.nodes, dash, s.before, s.whole).iter().map(span) {
+                        match joined.last_mut() {
+                            Some(last) if a == start && b > a && (last.1 - a).abs() < 1e-9 && last.1 > last.0 => {
+                                last.1 = b
+                            }
+                            _ => joined.push((a, b)),
+                        }
+                    }
+                }
+                let near = |(p, q): (&(f64, f64), &(f64, f64))| (p.0 - q.0).abs() < 1e-9 && (p.1 - q.1).abs() < 1e-9;
+                assert!(joined.len() == whole.len() && joined.iter().zip(&whole).all(near), "{joined:?}\n{whole:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_cut_at_the_end_of_a_dash_leaves_no_ink_after_it() {
+        // Width 1: the first dash ends at 6, just where the line is cut.
+        let after = crate::outline::stretches(&straight(100.0, 0.5), &[[0.0, 0.6], [0.6, 10.0]]).remove(1);
+        let pieces = split_from(&after.nodes, Dash::Dashed, after.before, after.whole);
+        assert_eq!((after.before, span(&pieces[0])), (6.0, (10.0, 16.0)));
     }
 
     #[test]
