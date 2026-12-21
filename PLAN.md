@@ -4,7 +4,7 @@
 
 **Status (2026-12-21).** Ludwig 2D is qualified through N11: Line through Offset and Array, regions, the section hatch,
 every dimension kind and the issued page (SVG and PDF at true size), by hand, by typed call and over stdio MCP
-(`ludwig draft mcp BOOK`). Saves, region boundaries and hover meet the V51 rows done so far. N3's five
+(`ludwig draft mcp BOOK`). Saves, region boundaries, hover and the section cache meet the V51 rows done so far. N3's five
 tasks replay from a script and over loopback, saving only on the person's yes at the terminal, and no, cancel, a
 stale base and each budget stop leave the file byte for byte (N3.1 to N3.3). A local 9B model got four of the
 five books right with no wrong save (N3.4). Offset and Array work by pick and by call (M9, M10).
@@ -55,7 +55,6 @@ Then qualify the handoff from 2D and the comparison host.
 
 | Step | Work | Done when |
 |---|---|---|
-| V51.5 | Section cache | Compare cached and individual cuts at Z = 45 mm. Include a second occurrence offset by 0.0005 mm and a 1,200 mm part tilted by 0.00004 rad. Check plane residuals, closure, dimensions and quality, also under mirror and reordered instances. |
 | V51.6 | Profile and section integration (U3) | Use the shared local-origin maths. Squares of side 0.05 and 0.1 mm at 8.5 km retain orientation and area within the stored-coordinate budget. Include shallow arcs, holes and reversal. Update workspace edges and their checks together. |
 
 ### From profiles to a linked project

@@ -217,7 +217,7 @@ impl Session {
                 continue;
             }
             let local = section::local_plane(&occ.placement, &world);
-            let seen = cuts.iter().position(|(p, pl, _)| *p == inst.part && section::same_plane(pl, &local, tol));
+            let seen = cuts.iter().position(|(p, pl, _)| *p == inst.part && section::same_plane(pl, &local));
             let placed: Vec<CutLoop> = match seen {
                 Some(i) => section::place_loops(&occ, &local, &cuts[i].2),
                 None => {
@@ -230,7 +230,7 @@ impl Session {
             };
             loops.extend(placed);
         }
-        let exact = loops.iter().flat_map(|l| &l.edges).all(|e| e.kind != section::EdgeKind::Other);
+        let exact = section::is_exact(&loops, &world);
         Ok(SectionView { axis, offset_mm, loops, dimensions, exact })
     }
 

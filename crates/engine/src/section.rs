@@ -3,8 +3,10 @@
 //!
 //! Each instance shares its part's solid. The world plane is carried into the
 //! part's own frame, the shared solid is sectioned there, and the result is
-//! carried back. Instances whose local plane coincides get one kernel call, and
-//! only the first of them is dimensioned: the others are the same cut.
+//! carried back. Instances whose local plane is the very same get one kernel
+//! call, and only the first of them is dimensioned: the others are the same
+//! cut. A plane that is only near another is cut again: a small tilt moves the
+//! far end of a long part well off the plane.
 
 use ludwig_geometry::DVec3;
 use ludwig_geometry::kernel::{CurveKind, EdgeInfo, SectionLoop, SectionPlane};
@@ -20,6 +22,9 @@ const ARC_MAX_SEGMENTS: usize = 1024;
 /// Equal-length and parallel tests for skipping a repeated dimension.
 const SAME_LENGTH_REL: f64 = 1e-9;
 const PARALLEL_COS: f64 = 1.0 - 1e-9;
+/// Most distance of an exact cut's points from the section plane, mm: rounding
+/// of the placement, far below any tolerance of the model.
+const ON_PLANE_MM: f64 = 1e-6;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -99,7 +104,8 @@ pub struct SectionView {
     pub offset_mm: f64,
     pub loops: Vec<CutLoop>,
     pub dimensions: Vec<Dimension>,
-    /// Every edge is a line or an arc, so every value is analytic.
+    /// Every edge is a line or an arc, every loop closes and every point lies
+    /// on the plane, so every value is analytic.
     pub exact: bool,
 }
 
@@ -119,10 +125,20 @@ pub(crate) fn local_plane(placement: &Placement, world: &SectionPlane) -> Sectio
     SectionPlane { origin: o.to_array(), normal: n.to_array() }
 }
 
-/// Same plane: equal normals and each origin on the other plane.
-pub(crate) fn same_plane(a: &SectionPlane, b: &SectionPlane, tol: f64) -> bool {
-    let (na, nb) = (DVec3::from_array(a.normal), DVec3::from_array(b.normal));
-    na.dot(nb) >= PARALLEL_COS && na.dot(DVec3::from_array(b.origin) - DVec3::from_array(a.origin)).abs() <= tol
+/// The very same plane: equal normals at an equal distance from the part's
+/// origin, wherever on the plane each origin lies. No tolerance: a copy moved
+/// along the plane passes, and any other is cut for itself.
+pub(crate) fn same_plane(a: &SectionPlane, b: &SectionPlane) -> bool {
+    let along = |p: &SectionPlane| DVec3::from_array(p.normal).dot(DVec3::from_array(p.origin));
+    a.normal == b.normal && along(a) == along(b)
+}
+
+/// Whether the loops are what a cut by `world` must be: closed, of lines and
+/// arcs, with every point on the plane.
+pub(crate) fn is_exact(loops: &[CutLoop], world: &SectionPlane) -> bool {
+    let (n, o) = (DVec3::from_array(world.normal), DVec3::from_array(world.origin));
+    let on = |p: &[f64; 3]| n.dot(DVec3::from_array(*p) - o).abs() <= ON_PLANE_MM;
+    loops.iter().all(|l| l.closed && l.edges.iter().all(|e| e.kind != EdgeKind::Other && e.points.iter().all(on)))
 }
 
 /// Carries kernel loops cut by `local` from the occurrence's frame into
@@ -285,7 +301,38 @@ mod tests {
         assert_eq!(local.normal, [-1.0, 0.0, 0.0]);
         assert_eq!(local.origin[0], 100.0);
         let back = SectionPlane { origin: [100.0, 7.0, 3.0], normal: [-1.0, 0.0, 0.0] };
-        assert!(same_plane(&local, &back, 1e-9));
-        assert!(!same_plane(&local, &SectionPlane { origin: [100.1, 0.0, 0.0], normal: [-1.0, 0.0, 0.0] }, 1e-9));
+        assert!(same_plane(&local, &back));
+        assert!(!same_plane(&local, &SectionPlane { origin: [100.1, 0.0, 0.0], normal: [-1.0, 0.0, 0.0] }));
+    }
+
+    #[test]
+    fn a_plane_only_near_another_is_not_the_same() {
+        let plane = |origin, normal| SectionPlane { origin, normal };
+        let a = plane([0.0, 0.0, 45.0], [0.0, 0.0, 1.0]);
+        assert!(same_plane(&a, &plane([1350.0, -1750.0, 45.0], [0.0, 0.0, 1.0])), "moved along the plane");
+        assert!(!same_plane(&a, &plane([0.0, 0.0, 45.0005], [0.0, 0.0, 1.0])));
+        let (sin, cos) = 0.000_04_f64.sin_cos();
+        assert!(!same_plane(&a, &plane([0.0, 0.0, 45.0], [sin, 0.0, cos])));
+        assert!(!same_plane(&a, &plane([0.0, 0.0, -45.0], [0.0, 0.0, -1.0])), "seen from the other side");
+    }
+
+    #[test]
+    fn a_cut_is_exact_only_when_closed_analytic_and_on_its_plane() {
+        let world = SectionPlane { origin: [0.0, 0.0, 45.0], normal: [0.0, 0.0, 1.0] };
+        let (a, b, c) = ([0.0, 0.0, 45.0], [90.0, 0.0, 45.0], [90.0, 40.0, 45.0]);
+        let good = CutLoop {
+            instance: EntityId(2),
+            part: EntityId(1),
+            closed: true,
+            edges: vec![line(a, b), line(b, c), line(c, a)],
+        };
+        assert!(is_exact(std::slice::from_ref(&good), &world));
+        assert!(!is_exact(&[CutLoop { closed: false, ..good.clone() }], &world));
+        let mut free = good.clone();
+        free.edges[1].kind = EdgeKind::Other;
+        assert!(!is_exact(&[good.clone(), free], &world));
+        let mut off = good.clone();
+        off.edges[2].points[0][2] = 45.0005;
+        assert!(!is_exact(&[off], &world));
     }
 }

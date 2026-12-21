@@ -146,7 +146,7 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../../PLAN.md#now
 | V48 | Clean the whole repo of old code, docs and text that are dead or clutter; README and every relevant doc updated, merged or rearranged so no clutter loads in every session | Done 2026-12-16: memory, AGENTS, README, DEVELOPMENT, PLAN, PLANE, BACKLOG compacted; the 2026-12-15 review moved to `lab/research/`; no dead code found |
 | V49 | Sharpen the plan, then go on building | Done 2026-12-16: M13 steps 13.1–13.4 sharpened in PLANE |
 | V50 | Wrap up the session; leave the repo clean and ready for the next | Done 2026-12-17: 14.5 committed, the tree clean, the next step N11 in PLAN Status |
-| V51 | Review the 2D and 3D geometry and Rust engineering, identify defects and gaps, and propose fixes | Reviewed 2026-12-18 in `lab/research/engineering-review-2026-12-18/`; fixes queued in PLAN |
+| V51 | Review the 2D and 3D geometry and Rust engineering, identify defects and gaps, and propose fixes | Reviewed 2026-12-18 in `lab/research/engineering-review-2026-12-18/`; fixes queued in PLAN. Section cache done 2026-12-21 (V51.5): a copy only near another is cut for itself, and "exact" also means closed and on the plane |
 | V52 | Schedule the ten review findings and implement them after the architecture discussion | PLAN, before N11 and basic 3D |
 | V53 | Propose the Rust project structure for people and agents, with our own 2D and 3D kernel and temporary comparison backends | Approved 2026-12-19, ARCHITECTURE and WORKSPACE |
 | V54 | Use local research and original implementations of the features we need | Architecture review and each kernel stage |

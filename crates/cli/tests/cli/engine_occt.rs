@@ -143,3 +143,58 @@ fn generative_names_survive_edits() {
     check_unique(&s);
     assert!(all_x(&side(&s, "outer.right"), 1200.0));
 }
+
+/// A copy's cut is its own, whatever was cut before it. Each copy here is close to another: moved off the plane by half
+/// a thousandth, tilted by 0.00004 rad (0.048 mm across its width), mirrored, or moved along the plane. Cut together, in
+/// either order, each must equal its cut alone and lie on the plane.
+#[test]
+fn a_copy_near_another_is_cut_on_the_plane_and_not_borrowed() {
+    use ludwig_engine::model::Instance;
+    use ludwig_engine::section::{Axis, CutLoop, SectionView};
+    let doc = persist::frame_detail();
+    let (part, id) = (doc.instances[0].part, doc.instances[0].id);
+    let flat = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    let (sin, cos) = 0.000_04_f64.sin_cos();
+    let placed = [
+        (flat, [0.0, 0.0, 0.0]),
+        (flat, [0.0, 0.0, 0.0005]),
+        ([[cos, 0.0, sin], [0.0, 1.0, 0.0], [-sin, 0.0, cos]], [0.0, 0.0, 0.0]),
+        ([[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], [-50.0, 0.0, 0.0]),
+        (flat, [1350.0, 1750.0, 0.0]),
+    ];
+    let cut = |which: &[usize]| -> SectionView {
+        let mut d = doc.clone();
+        d.parts[0].array = None;
+        d.instances = which.iter().map(|&i| Instance { id, part, axes: placed[i].0, origin: placed[i].1 }).collect();
+        for (n, inst) in d.instances.iter_mut().enumerate() {
+            inst.id = doc.instances[n].id;
+        }
+        Session::open(d, ludwig_geometry_occt::open().unwrap()).unwrap().section(Axis::Z, 45.0).unwrap()
+    };
+    let points = |l: &CutLoop| -> Vec<[f64; 3]> { l.edges.iter().flat_map(|e| e.points.clone()).collect() };
+    for order in [[0, 1, 2, 3, 4], [4, 3, 2, 1, 0], [2, 0, 1, 4, 3]] {
+        let all = cut(&order);
+        // The tilted plane cuts the arch in an ellipse, which has no radius to report: that view is not exact.
+        assert!(!all.exact, "{order:?}");
+        assert_eq!(all.loops.len(), 2 * order.len());
+        for (n, &i) in order.iter().enumerate() {
+            let alone = cut(&[i]);
+            let own: Vec<&CutLoop> = all.loops.iter().filter(|l| l.instance == doc.instances[n].id).collect();
+            assert_eq!(own.len(), alone.loops.len());
+            for (a, b) in own.iter().zip(&alone.loops) {
+                assert!(a.closed && b.closed);
+                let (a, b) = (points(a), points(b));
+                assert_eq!(a.len(), b.len());
+                for (p, q) in a.iter().zip(&b) {
+                    assert!((p[2] - 45.0).abs() <= 1e-6, "copy {i} in {order:?} is off the plane: {p:?}");
+                    assert!((0..3).all(|k| (p[k] - q[k]).abs() <= 1e-6), "copy {i} in {order:?}: {p:?}, alone {q:?}");
+                }
+            }
+        }
+        // The copy moved along the plane and the one mirrored sideways meet the part on the very same plane as the
+        // first: they share its cut and go without dimensions of their own.
+        let own_dimensions: usize = (0..3).map(|i| cut(&[i]).dimensions.len()).sum();
+        assert_eq!(all.dimensions.len(), own_dimensions, "{order:?}");
+    }
+    assert!(cut(&[0, 1, 3, 4]).exact, "without the tilted copy every edge is a line or an arc");
+}
