@@ -70,6 +70,7 @@ depend on. All C++ and `unsafe` code stays in `crates/geometry-occt`, save the e
 - [docs/DECISIONS.md](docs/DECISIONS.md): accepted decisions and open questions, an index into `docs/decisions/`.
 - [docs/WORKSPACE.md](docs/WORKSPACE.md): the crates, what each owns and may depend on, the workspace rules.
 - [docs/PLANE.md](docs/PLANE.md): the 2D kernel and Ludwig's 2D commands, step by step.
+  Finished steps: `docs/plane/`.
 - [docs/KERNEL.md](docs/KERNEL.md): the own 3D kernel's stages, K0 to K6.
 - [docs/SKETCHBOOK.md](docs/SKETCHBOOK.md): the pad's layers, its wasm bridge and its thin client.
 - [docs/COMMANDS.md](docs/COMMANDS.md): the one command table and the operator, tool and aid lifecycle.
