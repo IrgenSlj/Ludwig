@@ -18,6 +18,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("extend", &["pick", "boundaries"]),
     ("fillet", &["picks", "radius"]),
     ("chamfer", &["picks", "setbacks"]),
+    ("offset", &["item", "side", "distance", "join"]),
     ("boundary", &["at"]),
     ("area", &["at"]),
     ("move", &["items", "base", "target"]),
@@ -63,7 +64,10 @@ const FIELDS: &[(&str, &str)] = &[
     ("start", r##"{"$ref":"#/$defs/ref"}"##),
     ("end", r##"{"$ref":"#/$defs/ref"}"##),
     ("ccw", r#"{"type":"boolean","description":"Counter-clockwise from start to end."}"#),
-    ("side", r#"{"enum":["left","right"],"description":"The side of the chord, start to end, its centre lies on."}"#),
+    (
+        "side",
+        r#"{"enum":["left","right"],"description":"Seen from the start to the end. For an arc by its radius, the side of the chord its centre lies on; for an offset, the side of the path to put it."}"#,
+    ),
     (
         "corners",
         r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"Opposite corners."}"##,
@@ -90,6 +94,12 @@ const FIELDS: &[(&str, &str)] = &[
     (
         "setbacks",
         r#"{"type":"array","items":{"type":"number","exclusiveMinimum":0},"minItems":2,"maxItems":2,"description":"Along the first pick's curve, then the second's."}"#,
+    ),
+    ("item", r#"{"type":"string","minLength":1,"description":"The id of the path to offset."}"#),
+    ("distance", r#"{"type":"number","exclusiveMinimum":0,"description":"In the sheet's units."}"#),
+    (
+        "join",
+        r#"{"enum":["miter","round","bevel"],"description":"How the outer side of a corner is filled; miter, sharp, when left out."}"#,
     ),
     (
         "items",

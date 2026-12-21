@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** M9, step 9.4.
+**Now:** [K1 in PLAN](../PLAN.md#now-and-next); M10 follows it.
 See [PLAN, Now and next](../PLAN.md#now-and-next). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)). N11 has
 one MCP run in `crates/cli/tests/draft_mcp.rs` (snapped refs, a boundary with a hole, a dimension, commit, reopen,
@@ -121,8 +121,13 @@ Steps (proposed at the 2026-12-21 sharpen; the owner confirmed them the same day
   Done 2026-12-21: `offset::path` takes both kinds. The raw offset and the way back round the path's other side make
   one closed run; what the raw offset has on its outline is kept, so a bevel, always nearer than the distance, stays.
   Over 60,000 random paths the parts are all of the raw offset that is far enough, and nothing else.
-- [ ] **9.4 The command.** One row in the command table, by pick (the side from the cursor) and by call (side and
+- [x] **9.4 The command.** One row in the command table, by pick (the side from the cursor) and by call (side and
   distance as values), one undo, reopen; its call example and refusal codes (guard rail 10); the pad check.
+  Done 2026-12-21: pick the path, then the side; the preview follows the pointer. Tab goes through sharp, round and
+  bevelled corners; sharp comes first, and a corner under 29° is bevelled (a miter limit of 4). The call takes `item`, `side`
+  (left or right along the path), `distance` and `join`. Each part becomes an item in the source's pen.
+  In the page the analysis module answers it, as it does a region (11.4a), so the arrangement stays linked once: it
+  is 57 KB gzip of its 64 KB, and the drafting module 304 KB of 384.
 - [ ] **10.1 Rectangular array** of a batch: rows, columns and spacings as values; copies under new names (D6).
 - [ ] **10.2 Polar array:** count and angle about a referenced centre; quarter turns exact to the bit.
 - [ ] **10.3 The command**, by pick and by call, as 9.4; then the M9–M10 review line.

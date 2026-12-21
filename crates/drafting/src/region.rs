@@ -29,8 +29,8 @@ use ludwig_sketchbook::tool::catalogue::{Measure, Quantity};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
-/// A host's answer to a region question, both in exact bytes (`ludwig_plane::region::serve`), or `None` while it
-/// cannot answer.
+/// A host's answer to a region or offset question, all in exact bytes (`ludwig_plane::region` and `offset`), or `None`
+/// while it cannot answer.
 pub type Analysis = fn(&[u8]) -> Option<Vec<u8>>;
 
 #[cfg(not(feature = "analysis"))]
@@ -38,7 +38,7 @@ thread_local! {
     static ANALYSIS: std::cell::Cell<Option<Analysis>> = const { std::cell::Cell::new(None) };
 }
 
-/// Sends region questions to `ask` in a build without the feature `analysis`, as the page's drafting module. A
+/// Sends region and offset questions to `ask` in a build without the feature `analysis`, as the page's drafting module. A
 /// native build answers them itself and never asks.
 pub fn analysis(ask: Analysis) {
     #[cfg(not(feature = "analysis"))]
@@ -68,8 +68,8 @@ impl Lack {
                 CurveRefusal::OffCircle => "an arc end is off its circle",
             },
             Lack::Miss(Miss::Open(_)) => "pick inside a closed region",
-            Lack::Absent => "the region tools have not loaded yet",
-            Lack::Foreign => "the region tools are from another version: reload the page",
+            Lack::Absent => "the analysis tools have not loaded yet",
+            Lack::Foreign => "the analysis tools are from another version: reload the page",
         }
     }
 
@@ -100,17 +100,19 @@ impl Lack {
     }
 }
 
+/// The host's answer to a question in exact bytes.
+#[cfg(not(feature = "analysis"))]
+pub(crate) fn asked(question: &[u8]) -> Result<Vec<u8>, Lack> {
+    ANALYSIS.get().and_then(|ask| ask(question)).ok_or(Lack::Absent)
+}
+
 /// The face under `p`: its loops and measures.
 pub(crate) fn region(curves: &Curves, p: Point2) -> Result<Region, Lack> {
     let all: Vec<Curve> = curves.iter().map(|(_, c)| *c).collect();
     #[cfg(feature = "analysis")]
     let found = region::find(&all, p, TOL);
     #[cfg(not(feature = "analysis"))]
-    let found = {
-        let ask = ANALYSIS.get().ok_or(Lack::Absent)?;
-        let bytes = ask(&region::ask(&all, p, TOL)).ok_or(Lack::Absent)?;
-        region::answer(&bytes, TOL).ok_or(Lack::Foreign)?
-    };
+    let found = region::answer(&asked(&region::ask(&all, p, TOL))?, TOL).ok_or(Lack::Foreign)?;
     found.map_err(Lack::Miss)
 }
 

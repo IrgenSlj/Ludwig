@@ -24,7 +24,7 @@ export async function instantiate(source, analysis = null) {
 /**
  * The analysis module (docs/PLANE.md 11.4a): the region work the drafting module does not link. That module asks
  * through two imports; this class copies the question in and the answer out. Until `load` has finished a question
- * gets -1, and the tool says the region tools have not loaded yet.
+ * gets -1, and the tool says the analysis tools have not loaded yet.
  */
 export class Analysis {
   x = null;

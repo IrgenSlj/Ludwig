@@ -99,6 +99,7 @@ fn the_rows_are_the_callable_catalogue() {
             "extend",
             "fillet",
             "chamfer",
+            "offset",
             "boundary",
             "area",
             "move",

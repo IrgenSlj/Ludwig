@@ -409,6 +409,24 @@ cornerPad.command({ do: 'load', book: savedCorner });
 const roundedSaved = JSON.parse(cornerPad.book()).sheets[0].items.find(i => i.meta.id === squareId);
 check(bits(roundedSaved.body.spans[1].center) === bits([30, 30]), 'reopened fillet retains its analytic centre');
 
+const offsetPad = await drafting(19, analysis);
+const slab = offsetPad.call({ id: 'rectangle', args: { corners: [[0, 0], [60, 30]] } });
+offsetPad.commit(slab);
+const slabId = slab.made[0].id;
+const offset = (side, distance, join) => offsetPad.call({ id: 'offset', args: { item: slabId, side, distance, join } });
+const [grown, shrunk] = ['left', 'right'].map(side => offset(side, 5, 'round').made).sort((a, b) => b[0].length - a[0].length);
+check(grown.length === 1 && Math.abs(grown[0].length - (180 + 10 * Math.PI)) < 1e-9
+  && shrunk.length === 1 && Math.abs(shrunk[0].length - 140) < 1e-9, 'offset rounds the outer corners and keeps the inner ones sharp');
+const inward = Math.abs(offset('left', 5, 'miter').made[0].length - 140) < 1e-9 ? 'left' : 'right';
+check(/nothing is left/.test(refusal(() => offset(inward, 15, 'miter'))), 'an offset by half the width is refused as a collapse');
+offsetPad.commit(offset(inward, 5, 'miter'));
+const offsetBook = offsetPad.book();
+const offsetItems = () => JSON.parse(offsetPad.book()).sheets[0].items.filter(i => !i.meta.deleted).length;
+offsetPad.command({ do: 'undo' });
+const undone = offsetItems();
+offsetPad.command({ do: 'load', book: offsetBook });
+check(undone === 1 && offsetItems() === 2, 'one undo takes the offset back, and it reopens');
+
 for (let order = 0; order < 8; order++) {
   const near = await drafting(18, analysis);
   const ends = [[10, 0], [-10, 0]];
@@ -454,6 +472,10 @@ check(wiredUndone.made.length === 1 && bits(wiredUndone.made[0].body) === bits(w
 const frame = JSON.parse(readFileSync(new URL('../../fixtures/plane/boundary.json', import.meta.url), 'utf8'));
 const unloaded = await drafting(frame.seed, new Analysis());
 check(/not loaded yet/.test(refusal(() => unloaded.call(frame.boundary))), 'a region before the analysis module loads');
+const early = unloaded.call({ id: 'line', args: { refs: [[0, 0], [10, 0]] } });
+unloaded.commit(early);
+check(/not loaded yet/.test(refusal(() => unloaded.call({ id: 'offset', args: { item: early.made[0].id, side: 'left', distance: 5 } }))),
+  'an offset before the analysis module loads');
 const framePad = await drafting(frame.seed, analysis);
 for (const c of frame.calls) framePad.commit(framePad.call(c));
 const region = framePad.call(frame.boundary);

@@ -227,23 +227,24 @@ export class Chrome {
     else if (s.tool === 'fillet' || s.tool === 'chamfer') say.push(st.selected
       ? 'Pick the second side to keep'
       : 'Pick the first side to keep');
+    else if (s.tool === 'offset') say.push(st.selected ? 'Pick the side to offset to' : 'Pick the path to offset');
     else if (s.tool === 'move' || s.tool === 'copy') say.push('Pick a base point, then a destination · Esc cancels');
     else if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
     const polylineMode = s.tool === 'polyline' && st.choice;
     if (s.tool === 'polyline' && !polylineMode) say.push('Pick the start, then the next vertex');
     if (polylineMode) say.push('Pick the next vertex · Enter ends · Tab changes segment type');
-    const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon'].includes(s.tool) || polylineMode;
+    const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon', 'offset'].includes(s.tool) || polylineMode;
     if (st.choice && !hasMode) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
     const tangent = s.tool === 'circle' && st.choice?.[0] === 3;
     const polygon = s.tool === 'polygon';
-    const corner = s.tool === 'fillet' || s.tool === 'chamfer';
+    const corner = ['fillet', 'chamfer', 'offset'].includes(s.tool);
     box.classList.toggle('numeric-tool', tangent || polygon || corner);
     this.cornerLength.hidden = !corner;
     if (st.limited_length != null) say.push(`Radius limited to ${Number(st.limited_length.toPrecision(10))}`);
     if (corner) {
-      const label = s.tool === 'fillet' ? 'Fillet radius' : 'Setback on each side';
+      const label = { fillet: 'Fillet radius', chamfer: 'Setback on each side', offset: 'Offset distance' }[s.tool];
       this.cornerLength.title = `${label} in sheet units`;
       this.cornerLength.setAttribute('aria-label', this.cornerLength.title);
       this.cornerLength.placeholder = label;
@@ -267,6 +268,9 @@ export class Chrome {
     } else if (s.tool === 'rectangle' || polygon) {
       const modes = polygon ? ['Vertex radius', 'Side radius'] : ['Opposite corners', 'Side and height'];
       this.toolMode.textContent = modes[st.choice?.[0] ?? 0];
+      this.toolMode.removeAttribute('aria-pressed');
+    } else if (s.tool === 'offset') {
+      this.toolMode.textContent = ['Sharp corners', 'Round corners', 'Bevelled corners'][st.choice?.[0] ?? 0];
       this.toolMode.removeAttribute('aria-pressed');
     } else if (polylineMode) {
       this.toolMode.textContent = 'Tangent arc';

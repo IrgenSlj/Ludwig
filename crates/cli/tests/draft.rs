@@ -107,6 +107,7 @@ fn inspection_pages_live_items_and_discovery_lists_only_callable_rows() {
         "extend",
         "fillet",
         "chamfer",
+        "offset",
         "move",
         "copy",
         "rotate",

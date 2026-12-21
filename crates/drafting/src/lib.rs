@@ -13,6 +13,7 @@ mod corner;
 mod cut;
 mod dimension;
 pub mod mark;
+mod offset;
 mod operator;
 pub mod refs;
 mod region;
@@ -45,7 +46,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 19] = [
+pub static ENTRIES: [Entry; 20] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -172,6 +173,18 @@ pub static ENTRIES: [Entry; 19] = [
                 corner::chamfer_call,
                 r#"{"picks":[{"curve":{"item":"wall"},"near":[15,0]},{"curve":{"item":"beam"},"near":[-13,20]}],"setbacks":[8,12]}"#,
             )),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "offset",
+        cmd: &ludwig::OFFSET,
+        name: "Offset",
+        kind: Kind::Plug(Plug {
+            id: "exact_offset",
+            make: offset::tool,
+            controls: &[],
+            call: Some(Call::new(offset::call, r#"{"item":"wall","side":"left","distance":100}"#)),
         }),
         medium: None,
     },
