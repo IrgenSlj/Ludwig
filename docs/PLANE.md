@@ -29,8 +29,8 @@ A snap's construction is the reference both use.
 
 ## Guard rails: how we don't get lost
 
-1. **One step at a time.** Keep each implementation slice reviewable, aiming for about 400 changed lines per
-   commit, tests and fixtures aside. Verify the gates for each slice before ticking it here.
+1. **One step at a time.** About 400 changed lines a commit (AGENTS.md "Steps and gates"), gates green before
+   ticking it here.
 2. **Only what the next command uses.** A compartment grows when a command needs it, never ahead. The spatial index
    waits until snapping over the 10,000-curve fixture takes more than 1 ms. Until then a linear scan does it.
 3. **One working slice early.** The first command runs end to end in a browser (M2) before the hard compartment (the
@@ -91,6 +91,20 @@ Finished steps, one file per group; code cites a step as `docs/PLANE.md 3.2`.
   the arrangement and keeps the positive winding. A collapse is one result (O2). A loop may split into several (O3).
   Sharp corners never fail (O4).
 - **M10 Array:** rectangular and polar; polar angles exact at quarter turns.
+
+Steps (proposed at the 2026-12-21 sharpen; confirm or change them in one line before 9.1 starts):
+
+- [ ] **9.1 One span.** A segment offsets parallel, an arc to the concentric arc; a distance at or past an arc's
+  radius on its inner side is a collapse (O2). Closed forms, reversal and sign of the side, equal to the bit on WASI.
+- [ ] **9.2 An open path with joins.** Round, miter up to its limit and then bevel, or bevel, between neighbouring
+  spans, tangent joins kept exact; a sharp corner (O4) and a span that vanishes test their own cases.
+- [ ] **9.3 A closed loop.** The raw offset goes through the arrangement (`graph`); the faces of positive winding are
+  the result: none is a collapse (O2), several a split (O3). Checked against the closed-form area and the oracle.
+- [ ] **9.4 The command.** One row in the command table, by pick (the side from the cursor) and by call (side and
+  distance as values), one undo, reopen; its call example and refusal codes (guard rail 10); the pad check.
+- [ ] **10.1 Rectangular array** of a batch: rows, columns and spacings as values; copies under new names (D6).
+- [ ] **10.2 Polar array:** count and angle about a referenced centre; quarter turns exact to the bit.
+- [ ] **10.3 The command**, by pick and by call, as 9.4; then the M9–M10 review line.
 
 The R7.5 shared modules come in with the first command that needs them: the key bindings with 2.4, lettering with
 M13, plot with M14.

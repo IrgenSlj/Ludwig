@@ -61,9 +61,9 @@ leads; their word beats these rules and any tool default.
   `docs/DECISIONS.md` index; DECISIONS "Title" names an entry there.
 - Record each owner message before working on it: verbatim in `lab/research/owner-notes/verbatim.md`, and each
   request in it as a row with a review stage in the ledger `docs/BACKLOG.md` lists.
-- When a talk with the owner would serve better than a guess, for example a look or brand choice with no clear
-  winner, a ground-rule change, or a gate that can't be made green, stop. Write any other question in full
-  under BACKLOG "Waiting on the owner", then go on.
+- Stop for the owner (shared rule "Work") on a look or brand choice with no clear winner, a ground-rule change
+  or a gate that can't be made green. Write any other question in full under BACKLOG "Waiting on the owner",
+  then go on.
 
 ## Steps and gates
 
@@ -119,5 +119,5 @@ crate or edge updates both. A crate's public items are its contract; change them
 ## Docs map
 
 Every document, one line each: README "Documents". Start with `PLAN.md` (Status, "Now and next"), then the sub-plan
-it names: `docs/PLANE.md` (2D), `docs/KERNEL.md` (3D kernel), `docs/AGENT-MODEL.md` (agent); requests and owner
+it names: `docs/PLANE.md` (2D; finished steps in `docs/plane/`), `docs/KERNEL.md` (3D kernel), `docs/AGENT-MODEL.md` (agent); requests and owner
 questions in `docs/BACKLOG.md`; decisions in `docs/DECISIONS.md`.

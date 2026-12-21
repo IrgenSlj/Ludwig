@@ -172,3 +172,4 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../../PLAN.md#now
 | V74 | Pause temporarily and leave a handoff for the next session | Paused at V51.10. Local checkpoint in `lab/research/region-hover-2026-12-20/README.md` |
 | V75 | Resume the development queue | V51.10 passed. N3 follows in PLAN |
 | V76 | Continue the development queue | N3 native script replays passed. The loopback transport follows in PLAN |
+| V77 | Bring Ludwig up to the latest instructions, ready for a long session; sharpen its plan | Done 2026-12-21: PLANE split (`docs/plane/`), PLAN queue sharpened, M9–M10 steps proposed |

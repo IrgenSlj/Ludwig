@@ -2,58 +2,42 @@
 
 [Product map](docs/MASTERPLAN.md) · [Rust boundaries](docs/WORKSPACE.md#migration-boundaries) · [Contracts](docs/ARCHITECTURE.md#project-architecture) · [Requests](docs/BACKLOG.md)
 
-**Status (2026-12-21).** Local saves, checked region boundaries, dimension references and issue checks
-are in place (V51.4, V51.1–V51.3, V51.8–V51.9). N11 passed through the browser and MCP.
-V51.10 meets the region hover budget. All five [N3](docs/AGENT-MODEL.md#hosts) saved-book replays pass.
-Next, run the direct host against a loopback chat stream with terminal approval.
-The approved structure guides incremental changes. Keep both existing file readers and the Pad working.
-Ludwig is one program on one site: the root is Ludwig 2D, and the key at the bottom left
+**Status (2026-12-21).** Ludwig 2D is qualified through N11: Line through Chamfer, regions, the section hatch,
+every dimension kind and the issued page (SVG and PDF at true size), by hand, by typed call and over stdio MCP
+(`ludwig draft mcp BOOK`). Saves, region boundaries and hover meet the V51 rows done so far. N3's five scripted
+replays pass; next is the loopback transport. Waiting on the owner: V64 (workflow ranking, holds V16 and V13) and
+Q22 (a PDF reader in CI). Ludwig is one program on one site: the root is Ludwig 2D, and the key at the bottom left
 opens the pad in front while Ludwig sleeps (decision "Ludwig is one program; the pad is its sketch supermode").
-Ludwig 2D's commands (Line through Chamfer, Boundary, Area, the section hatch, dimensions) run by hand and by typed
-call, equal to the bit on native and WASI, and over stdio MCP (`ludwig draft mcp BOOK`). The pad traces what
-Ludwig shows and keeps a stopped share's last frame; a saved file carries its pictures. Every dimension kind is
-measured, drawn and placed by pick and by call, and qualified far out and in the page (N7); its number is drawn in
-our own lettering (N8). A paper sheet saves as SVG and PDF at true size, from the file panel and `ludwig draft
-svg|pdf`; the browser reads the SVG back in CI, and a PDF reader the PDF on this machine (N9, N10).
-N11 qualifies the first 2D workflow. Preview 0 runs the 3D comparison host.
+Preview 0 runs the 3D comparison host.
 
 ## Now and next
 
 This queue is the one order of work. [PLANE](docs/PLANE.md) (the 2D kernel's steps), [AGENT-MODEL](docs/AGENT-MODEL.md)
 (the agent's contracts) and [BACKLOG](docs/BACKLOG.md) (requests and their state) each keep a **Now** line that
 points here. An item is done when its exit holds, its gates are green, and its sub-plan has a review line; an item
-that reaches a client also says what to try on the test site, checked on the published build. The
-review of 2026-12-15 that set this order is in `lab/research/plan-review-2026-12-15/`.
+that reaches a client also says what to try on the test site, checked on the published build.
 
 Each step: its exit only; types and the test first; `cargo check` and `cargo test -p` on one crate, the full
 gates once at the end; review the diff, commit and push on green; a three-line receipt (step, exit, commit). A
 geometry step writes its exact invariants first: input order and reversal equal to the bit, Euler's count,
 closed-form areas.
 
-Done 2026-12-15/17: N1–N10, V22, R8, V26, C1, C2, N5 and N5a (exits and receipts in git and BACKLOG). Dropped:
-P1, the size pass (V28). Deferred: C3, splitting `sketchbook` (V30, decision "The sketchbook stays one crate until
-the document and the pad have settled"). The modes are data (`ludwig_ops::modes`, COMMANDS "Modes"); the one Ludwig
-plan's sharpen pass is in `lab/research/plan-review-2026-12-16/sharpen-one-ludwig.md`.
+Done steps keep their exits and receipts in git, BACKLOG and [PLANE "Reviews"](docs/PLANE.md#reviews). The order
+comes from the reviews in `lab/research/plan-review-2026-12-15/` and `engineering-review-2026-12-18/` (the V51
+rows); each V51 fix starts with a failing regression in the owning crate. Deferred: C3, splitting `sketchbook` (V30).
 
-V51 numbers match the engineering review in `lab/research/engineering-review-2026-12-18/`. Read the rows in order.
-Each fix starts with a failing regression in the owning crate. The rows carry the cases for a clean checkout.
-
-V51.4 passed the two-writer, interruption and retry checks. The native [save protocol](docs/ARCHITECTURE.md#evaluation-recovery-and-growth)
-is shared by the saved-book CLI and preview. See [PLANE](docs/PLANE.md#reviews) for the receipt.
-
-V51.10 passed at 64, 256 and 1,024 separate circles. Repeated picks reuse an arrangement and agree with
-a clean build after edits and undo. See [PLANE](docs/PLANE.md#reviews) for the timings and memory.
-
-Continue in order. The screen review waits for the owner's workflow discussion (V64). Leave the layout
-in place until then. Other work can proceed.
+Measured 2026-12-21: the workspace tests take 22 s warm, CI's Rust gates 3 min and the site 2 min. The gates are not
+the bottleneck, so no speed work is queued; folding the 93 test files would save about 4 s a crate.
 
 | Step | Work | Done when |
 |---|---|---|
-| N3 | Direct loop and owner's host after N11 | Replay the five drawing tasks through the [agent table](docs/AGENT-MODEL.md#hosts). Check the saved book, cancellation, stale input and budget stops. Keep live provider trials separate. |
-| M9, M10 | Offset, then array | Each passes [PLANE](docs/PLANE.md#m9-offset-and-m10-array-after-the-2d-acceptance) by hand and by call. |
-| V16, V13 | Screen and profiles | Review the owner's frequent commands. Round-trip a custom profile without changing command semantics. |
+| N3 | A model run over loopback | `ludwig draft agent BOOK --model NAME --url URL` against a loopback chat stream replays the five drawing tasks through the [agent table](docs/AGENT-MODEL.md#hosts). The person's yes in the terminal saves; cancel, stale input and budget stops leave the file byte for byte. Live provider trials stay separate. At N3's review, plan the hosted model (HTTPS), the app's agent panel and the owner's host forms 2 and 3 as rows. |
+| M9, M10 | Offset, then array | The steps in [PLANE](docs/PLANE.md#m9-offset-and-m10-array-after-the-2d-acceptance) pass by hand and by call. |
 | Pad routing | Draw through painted papers | One line across three papers, one undo, reopen. Keep the existing pen, instrument, tracing and sleep checks. |
 | U4, U5 | Prepare the comparison host | Preserve occurrence IDs through grid changes. Check mesh invalidation, reported measurement quality and browser reopen before relying on Preview 0. |
+
+V16 and V13 (arrange the screen, custom profiles) wait for the owner's workflow review (V64); the layout stays
+until then.
 
 Then qualify the handoff from 2D and the comparison host.
 
