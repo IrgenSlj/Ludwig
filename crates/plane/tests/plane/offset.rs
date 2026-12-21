@@ -730,8 +730,9 @@ proptest! {
     fn a_closed_paths_sides_are_its_inside_and_outside(path in blobs(), x in -1.2e3..1.2e3, y in -1.2e3..1.2e3) {
         let q = p(x, y);
         prop_assume!(far(&path, q) > 1e-3);
-        // Counter-clockwise, or not: by a point far outside, always on the path's outer side.
-        let outer = offset::side(&path, p(9e3, 0.0));
+        // Counter-clockwise, or not: by a point past the path's right edge, always on its outer side.
+        let right = path.curves().iter().map(|c| c.bbox().max.x).fold(f64::MIN, f64::max);
+        let outer = offset::side(&path, p(right + 1e3, 0.0));
         prop_assert_eq!(offset::side(&path, q), if winds(&path, q) == 0 { outer } else { -outer });
     }
 
