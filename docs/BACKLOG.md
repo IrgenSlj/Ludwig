@@ -42,7 +42,7 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 | R7 | Seventh review (owner, 2026-12-12): complete the pad and consolidate the shared modules (text and fonts, plot, pop-ups, key bindings, the `.mies` format), then Ludwig in 2D, then a clean codebase and the base marked, then the kernel's compartments; a double tap that always works; hatch never called fill | A13 A14 B16 B19 B20 C2 C4 C5 C6 D10 D11 D12 F10–F14 H8 H9 L15–L19 N5 O4 O9–O11 K2 Q1 Q2 |
 | R8 | Eighth review (owner, 2026-12-16): the open questions answered; instruments that drag anywhere, a full-size rotate grip, a centre the person places, the glasses at one size beside an A4 and their look; V and E; the wake on touch; the glass light and the lens | A14 B20 D10 D11 D15–D19 |
 | S6 | Media: colour pencil, marker, chalk, pastel, watercolour, paper tape; media as data; paper grain renderer | E1–E3 |
-| W2 | Underlay core and the pad host: import images and PDFs, place, calibrate by two points, crop, opacity, looks (mono, sepia, sketch); a PDF reader loaded only on import | O1 |
+| W2 | Underlay core and the pad host: import images and PDFs, place, calibrate by two points, crop, opacity, looks (mono, sepia, sketch); a PDF reader loaded only on import: our own, reading vector paths first, proposed 2026-12-21 to confirm at W2 (the check's outside reader stays separate) | O1 |
 | W3 | Page core (formats, scale ladder, frames) and print at true scale, shared with produce | O2 O4 |
 | W4 | The chat as a client of the command table, in both programs | O6 |
 | W5 | Trace to model: paired commands turn a calibrated trace into a model proposal | O3 |
