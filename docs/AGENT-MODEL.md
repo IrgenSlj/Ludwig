@@ -1,6 +1,6 @@
 # The model, drawings and agent
 
-**Now:** [N3 in PLAN](../PLAN.md#now-and-next). The first saved-book script passes. Qualify the other drawing replays next.
+**Now:** [N3 in PLAN](../PLAN.md#now-and-next). The five saved-book scripts pass. Connect the loopback transport next.
 [PLAN](../PLAN.md#now-and-next) owns the queue. The [project architecture](ARCHITECTURE.md#project-architecture)
 shows how the existing 2D tools can reach a linked model. [PLANE](PLANE.md) and [KERNEL](KERNEL.md) own
 geometry qualification.
@@ -167,6 +167,10 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   The scripted host, `ludwig draft agent BOOK --script TASK.json`, runs through the same file-backed document
   as MCP. The checked line reopens at exactly 3,000 mm and its saved receipt matches the run record.
   Cancelling at approval leaves the file byte for byte as it was.
+  The remaining replays reopen a closed 4,000 × 3,000 mm polyline, an exact 500 mm radius circle at a line end,
+  and a copy translated 1,000 mm. When a second session saves while the first is asking for approval, the
+  first commit returns `file_changed`. A fresh inspection and approval save the new line beside the other
+  session's line. The file retains one receipt per actual write.
 
   Next is `--model NAME --url URL`; later the app's
   agent panel, whose loop runs in the native process that holds the key, while the page shows the turns and the

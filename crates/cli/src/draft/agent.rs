@@ -1,5 +1,8 @@
 //! Runs the direct drawing agent on a local book.
 
+#[cfg(test)]
+mod race;
+
 use super::book::with_book;
 use ludwig_agent::port::Document;
 use ludwig_agent::run::{Budget, Effect, Input, Limits, Meter, Outcome, Run};

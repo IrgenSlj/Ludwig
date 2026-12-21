@@ -1,0 +1,21 @@
+{
+  "task": "Draw a horizontal line and copy it 1000 mm up.",
+  "turns": [
+    {"id":"scope", "tool":"inspect", "args":{"what":"items"}},
+    {"id":"line", "tool":"propose", "args":{
+      "revision":{"$result":["scope","/revision"]}, "sheet":{"$result":["scope","/sheet"]},
+      "row":"line", "args":{"refs":[[0,0],[3000,0]]}, "checks":[{"item":0,"length":3000}]
+    }},
+    {"id":"keep-line", "tool":"commit", "args":{"proposal":{"$result":["line","/proposal"]}}},
+    {"id":"copy-scope", "tool":"inspect", "args":{"what":"items"}},
+    {"id":"copy", "tool":"propose", "args":{
+      "revision":{"$result":["copy-scope","/revision"]}, "sheet":{"$result":["copy-scope","/sheet"]},
+      "row":"copy", "args":{
+        "items":[{"$result":["line","/record/made/0/id"]}], "base":[0,0], "target":[0,1000]
+      }, "checks":[{"item":0,"length":3000}]
+    }},
+    {"id":"keep-copy", "tool":"commit", "args":{"proposal":{"$result":["copy","/proposal"]}}},
+    {"text":"The original and translated copy were saved."}
+  ],
+  "approvals": ["yes", "yes"]
+}

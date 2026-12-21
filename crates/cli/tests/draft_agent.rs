@@ -17,14 +17,12 @@ fn fixture_dir() -> PathBuf {
     dir
 }
 
-fn replay(approval: &str) -> (String, Vec<Value>, bool) {
+fn replay(script: &str) -> (String, Vec<Value>, bool) {
     let dir = fixture_dir();
     let book = dir.join("book.json");
     let script_path = dir.join("task.json");
-    let mut script: Value = serde_json::from_str(DRAW_LINE).unwrap();
-    script["approvals"] = json!([approval]);
     fs::write(&book, EMPTY).unwrap();
-    fs::write(&script_path, script.to_string()).unwrap();
+    fs::write(&script_path, script).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_ludwig"))
         .args(["draft", "agent"])
         .arg(&book)
@@ -42,7 +40,7 @@ fn replay(approval: &str) -> (String, Vec<Value>, bool) {
 
 #[test]
 fn a_script_draws_a_checked_line_and_reopens_the_saved_book() {
-    let (saved, events, ok) = replay("yes");
+    let (saved, events, ok) = replay(DRAW_LINE);
     assert!(ok);
     let approval = events.iter().find(|event| event["event"] == "approval").unwrap();
     assert!(approval["summary"].as_str().unwrap().contains("3000"));
@@ -64,10 +62,67 @@ fn a_script_draws_a_checked_line_and_reopens_the_saved_book() {
 
 #[test]
 fn cancelling_the_approval_leaves_the_original_file_bytes() {
-    let (saved, events, ok) = replay("cancel");
+    let mut script: Value = serde_json::from_str(DRAW_LINE).unwrap();
+    script["approvals"] = json!(["cancel"]);
+    let (saved, events, ok) = replay(&script.to_string());
     assert!(!ok);
     assert_eq!(saved, EMPTY);
     assert!(events.iter().any(|event| event["event"] == "approval"));
     assert!(!events.iter().any(|event| event["name"] == "commit"));
     assert_eq!(events.last().unwrap()["outcome"], "cancelled");
+}
+
+fn reopened(script: &str, writes: usize) -> Book {
+    let (saved, events, ok) = replay(script);
+    assert!(ok, "{events:#?}");
+    let commits: Vec<_> = events.iter().filter(|event| event["name"] == "commit").collect();
+    assert_eq!(commits.len(), writes);
+    assert!(commits.iter().all(|commit| commit["error"] == false), "{commits:#?}");
+    let disk: Value = serde_json::from_str(&saved).unwrap();
+    let receipts = disk["ludwig_saved_commits"].as_array().unwrap();
+    assert!(receipts.iter().eq(commits.into_iter().map(|commit| &commit["answer"])));
+    Book::from_json(&saved).unwrap()
+}
+
+#[test]
+fn a_rectangle_reopens_as_one_closed_polyline() {
+    let book = reopened(include_str!("../../../fixtures/agent/draw-rectangle.json"), 1);
+    let items = &book.sheets[0].items;
+    assert_eq!(items.len(), 1);
+    let Body::Path(body) = &items[0].body else { panic!("expected an analytic path") };
+    assert!(body.path.closed());
+    let ends: Vec<_> = body
+        .path
+        .curves()
+        .iter()
+        .map(|curve| {
+            let (_, end) = curve.ends().unwrap();
+            [end.x, end.y]
+        })
+        .collect();
+    assert_eq!(ends, [[4000.0, 0.0], [4000.0, 3000.0], [0.0, 3000.0], [0.0, 0.0]]);
+}
+
+#[test]
+fn a_circle_reopens_at_the_line_endpoint_with_the_exact_radius() {
+    let book = reopened(include_str!("../../../fixtures/agent/draw-snapped-circle.json"), 2);
+    let items = &book.sheets[0].items;
+    assert_eq!(items.len(), 2);
+    let (Body::Path(line), Body::Path(ring)) = (&items[0].body, &items[1].body) else { panic!("expected two paths") };
+    let circle = ring.path.circle().expect("the circle stays analytic");
+    assert_eq!(circle.center(), line.path.end());
+    assert_eq!(circle.center().x, 3000.0);
+    assert_eq!(circle.radius(), 500.0);
+}
+
+#[test]
+fn a_copy_reopens_one_metre_up_from_the_original() {
+    let book = reopened(include_str!("../../../fixtures/agent/copy-line.json"), 2);
+    let items = &book.sheets[0].items;
+    assert_eq!(items.len(), 2);
+    for (item, y) in items.iter().zip([0.0, 1000.0]) {
+        let Body::Path(line) = &item.body else { panic!("expected an analytic line") };
+        assert_eq!([line.path.start().x, line.path.start().y], [0.0, y]);
+        assert_eq!([line.path.end().x, line.path.end().y], [3000.0, y]);
+    }
 }
