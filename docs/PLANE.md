@@ -610,7 +610,7 @@ One entry per finished milestone, newest first; the longer entries (sizes, commi
   0.0062, 0.0104 and 0.0246 ms. At 1,024 circles the cold median is 15.58 ms and peak Wasm linear memory is
   2,293,760 bytes. The dense test changes a radius and restores it, comparing replies with clean instances.
   To try it on the test site, use Boundary on a rectangle, add a circle inside it, and undo. The preview
-  shows the added hole and then the original rectangle.
+  shows the added hole and then the original rectangle. This replay passed on published build `294feaa`.
 - **N11, 2D acceptance (2026-12-20).** Set a fresh page to A4 at 1:50. Draw a 20 mm wide arch with a round
   4 mm radius opening. Dimension the bottom midpoint to the left corner and trim the right side. Reopen to
   find the original midpoint reference, a 500 mm dimension, a 20 mm right side and both closed rims. The

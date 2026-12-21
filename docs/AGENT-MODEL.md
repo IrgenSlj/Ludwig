@@ -1,6 +1,6 @@
 # The model, drawings and agent
 
-**Now:** [the 2D queue](../PLAN.md#now-and-next). The native agent loop follows N11.
+**Now:** [N3 in PLAN](../PLAN.md#now-and-next). The scripted model and reply assembler pass offline.
 [PLAN](../PLAN.md#now-and-next) owns the queue. The [project architecture](ARCHITECTURE.md#project-architecture)
 shows how the existing 2D tools can reach a linked model. [PLANE](PLANE.md) and [KERNEL](KERNEL.md) own
 geometry qualification.
@@ -155,6 +155,9 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   4. the transport, the host's only I/O: loopback HTTP/1.1 on `std::net` for a local model and CI replays; for a
      hosted model, HTTPS through the system's own HTTP client, run as a process with the key on its standard
      input (owner, 2026-12-16).
+
+  The scripted model runs one reply through the assembler at different character chunk sizes. Split text
+  and arguments rejoin exactly. A cut reply reports failure and keeps the raw malformed arguments for inspection.
 
   Its hosts: `ludwig draft agent BOOK --script TASK` (CI, no model) and `--model NAME --url URL`; later the app's
   agent panel, whose loop runs in the native process that holds the key, while the page shows the turns and the

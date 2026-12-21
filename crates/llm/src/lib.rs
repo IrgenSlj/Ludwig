@@ -5,6 +5,9 @@
 
 #![forbid(unsafe_code)]
 
+mod assembler;
+mod scripted;
 mod types;
 
+pub use scripted::{Script, ScriptedModel};
 pub use types::{Event, Failure, Input, Message, Part, Request, StopReason, ToolSpec, Usage};
