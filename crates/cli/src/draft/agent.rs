@@ -1,0 +1,204 @@
+//! Runs the direct drawing agent on a local book.
+
+use super::book::with_book;
+use ludwig_agent::port::Document;
+use ludwig_agent::run::{Budget, Effect, Input, Limits, Meter, Outcome, Run};
+use ludwig_agent::tools::Table;
+use ludwig_llm::{Event, Failure, Input as MessageInput, Message, Part, Request, Script, ScriptedModel, StopReason};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::fs::File;
+use std::io::{self, Read, Write};
+use std::process::ExitCode;
+use std::time::Instant;
+
+const MAX_SCRIPT_BYTES: u64 = 1024 * 1024;
+
+pub(super) fn run(args: &[String]) -> Result<ExitCode, String> {
+    let [path, flag, script] = args else { return Err(super::USAGE.into()) };
+    if flag != "--script" || path == "-" {
+        return Err(super::USAGE.into());
+    }
+    let script = Task::read(script)?;
+    with_book(path, |book| drive(book, script, io::stdout().lock()))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Task {
+    task: String,
+    turns: Vec<Turn>,
+    #[serde(default)]
+    approvals: Vec<Decision>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+enum Turn {
+    Call { id: String, tool: String, args: Value },
+    Text { text: String },
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Decision {
+    Yes,
+    No,
+    Cancel,
+}
+
+impl Task {
+    fn read(path: &str) -> Result<Self, String> {
+        let file = File::open(path).map_err(|e| format!("opening script {path:?}: {e}"))?;
+        let mut bytes = Vec::new();
+        file.take(MAX_SCRIPT_BYTES + 1).read_to_end(&mut bytes).map_err(|e| format!("reading script {path:?}: {e}"))?;
+        if bytes.len() as u64 > MAX_SCRIPT_BYTES {
+            return Err("a drawing script must fit in 1 MiB".into());
+        }
+        serde_json::from_slice(&bytes).map_err(|e| format!("reading script {path:?}: {e}"))
+    }
+}
+
+impl Turn {
+    fn script(self, request: &Request) -> Result<Script, String> {
+        Ok(match self {
+            Self::Text { text } => Script::text(text),
+            Self::Call { id, tool, mut args } => {
+                resolve(&mut args, &request.messages)?;
+                Script {
+                    parts: vec![Part::ToolCall { id, name: tool, arguments: args, malformed: None }],
+                    stop: StopReason::ToolUse,
+                    usage: Default::default(),
+                    cut: false,
+                }
+            }
+        })
+    }
+}
+
+/// Resolve explicit references against the JSON answer of an earlier successful call.
+fn resolve(value: &mut Value, messages: &[MessageInput]) -> Result<(), String> {
+    match value {
+        Value::Object(object) if object.contains_key("$result") => {
+            let reference = object["$result"]
+                .as_array()
+                .filter(|r| object.len() == 1 && r.len() == 2)
+                .ok_or("$result takes a call id and a JSON pointer")?;
+            let id = reference[0].as_str().ok_or("$result call id must be text")?;
+            let pointer = reference[1].as_str().ok_or("$result pointer must be text")?;
+            let answer = messages.iter().rev().find_map(|message| match message {
+                MessageInput::ToolResult { call_id, content, is_error, .. } if call_id == id => {
+                    Some((content, *is_error))
+                }
+                _ => None,
+            });
+            let Some((answer, false)) = answer else { return Err(format!("no successful reply for {id:?}")) };
+            let answer: Value = serde_json::from_str(answer).map_err(|e| format!("reading reply {id:?}: {e}"))?;
+            *value =
+                answer.pointer(pointer).cloned().ok_or_else(|| format!("reply {id:?} has no value at {pointer:?}"))?;
+        }
+        Value::Object(object) => {
+            for field in object.values_mut() {
+                resolve(field, messages)?;
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                resolve(item, messages)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn drive(book: &mut dyn Document, task: Task, mut out: impl Write) -> Result<ExitCode, String> {
+    let mut table = Table::new(&ludwig_drafting::ARGUMENTS).asking();
+    let request = Request { model: "scripted".into(), tools: table.model_tools(), ..Request::default() };
+    let mut run = Run::new(request, Limits::default());
+    let mut turns = task.turns.into_iter();
+    let mut decisions = task.approvals.into_iter();
+    let mut next = Input::Start(task.task);
+    let start = Instant::now();
+    let mut reported = 0;
+    loop {
+        let elapsed_ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let effects = run.step(next, Meter { elapsed_ms, cost_micros: 0 });
+        for message in &run.messages()[reported..] {
+            if let MessageInput::ToolResult { call_id, name, content, is_error } = message {
+                let answer: Value = serde_json::from_str(content).map_err(|e| format!("reading tool result: {e}"))?;
+                record(
+                    &mut out,
+                    json!({"event":"tool_result","id":call_id,"name":name,"answer":answer,"error":is_error}),
+                )?;
+            }
+        }
+        reported = run.messages().len();
+        let Some(effect) = effects.into_iter().last() else { return Err("the agent has no next step".into()) };
+        next = match effect {
+            Effect::Request { turn, request } => Input::ModelDone { turn, message: reply(turns.next(), &request) },
+            Effect::Call { sequence, call } => {
+                Input::ToolDone { sequence, result: table.call(book, &call.name, &call.arguments) }
+            }
+            Effect::Ask { sequence, pending } => {
+                record(&mut out, json!({"event":"approval","proposal":pending.id,"summary":pending.summary}))?;
+                match decisions.next().unwrap_or(Decision::No) {
+                    Decision::Cancel => Input::Cancel,
+                    decision => {
+                        Input::Decision { sequence, proposal: pending.id, yes: matches!(decision, Decision::Yes) }
+                    }
+                }
+            }
+            Effect::Apply { sequence, proposal } => {
+                Input::Applied { sequence, result: table.approved(book, &proposal) }
+            }
+            Effect::Done(outcome) => return finish(outcome, &mut out),
+            _ => return Err("the scripted host was interrupted without a terminal result".into()),
+        };
+    }
+}
+
+fn reply(turn: Option<Turn>, request: &Request) -> Message {
+    let scripts = match turn.map(|turn| turn.script(request)).transpose() {
+        Ok(script) => script,
+        Err(why) => {
+            return Message {
+                parts: Vec::new(),
+                stop: StopReason::Error,
+                usage: Default::default(),
+                failure: Some(Failure::Malformed(why)),
+            };
+        }
+    };
+    let Some(Event::Done(message)) = ScriptedModel::new(scripts).respond(request).pop() else {
+        unreachable!("every scripted reply ends with one message")
+    };
+    message
+}
+
+fn record(out: &mut impl Write, value: Value) -> Result<(), String> {
+    writeln!(out, "{value}").and_then(|()| out.flush()).map_err(|e| format!("writing the agent record: {e}"))
+}
+
+fn finish(outcome: Outcome, out: &mut impl Write) -> Result<ExitCode, String> {
+    let (status, text) = match outcome {
+        Outcome::Answered(text) => ("answered", text),
+        Outcome::Truncated(text) => ("truncated", text),
+        Outcome::Refused(text) => ("refused", text),
+        Outcome::Cancelled => ("cancelled", String::new()),
+        Outcome::Budget(limit) => ("budget", budget_name(limit).to_owned()),
+        Outcome::Failed(failure) => ("failed", failure.to_string()),
+    };
+    record(out, json!({"event":"done","outcome":status,"text":text}))?;
+    Ok(if status == "answered" { ExitCode::SUCCESS } else { ExitCode::from(1) })
+}
+
+fn budget_name(limit: Budget) -> &'static str {
+    match limit {
+        Budget::Rounds => "rounds",
+        Budget::Tokens => "tokens",
+        Budget::ToolCalls => "tool_calls",
+        Budget::Time => "time",
+        Budget::Cost => "cost",
+    }
+}

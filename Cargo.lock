@@ -632,6 +632,7 @@ dependencies = [
  "ludwig-geometry",
  "ludwig-geometry-occt",
  "ludwig-geometry-truck",
+ "ludwig-llm",
  "ludwig-mcp",
  "ludwig-preview",
  "ludwig-qualify",

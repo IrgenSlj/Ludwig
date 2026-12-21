@@ -1,0 +1,13 @@
+{
+  "task": "Draw a 3000 mm horizontal line and check its length.",
+  "turns": [
+    {"id":"scope", "tool":"inspect", "args":{"what":"items"}},
+    {"id":"line", "tool":"propose", "args":{
+      "revision":{"$result":["scope","/revision"]}, "sheet":{"$result":["scope","/sheet"]},
+      "row":"line", "args":{"refs":[[0,0],[3000,0]]}, "checks":[{"item":0,"length":3000}]
+    }},
+    {"id":"commit", "tool":"commit", "args":{"proposal":{"$result":["line","/proposal"]}}},
+    {"text":"The checked line was saved."}
+  ],
+  "approvals": ["yes"]
+}

@@ -88,6 +88,18 @@ impl Table {
         if self.commit { &TOOLS } else { &TOOLS[..4] }
     }
 
+    /// The same table's input schemas for an in-process model request.
+    pub fn model_tools(&self) -> Vec<ludwig_llm::ToolSpec> {
+        self.tools()
+            .iter()
+            .map(|tool| ludwig_llm::ToolSpec {
+                name: tool.name.into(),
+                description: tool.description.into(),
+                parameters: self.input(tool),
+            })
+            .collect()
+    }
+
     /// The tool's input schema as served. The `args` of `measure` and `propose` is one closed object of every field
     /// the rows read, each naming its rows, with the parts they share as `$defs`; each call is checked against its
     /// own row's fields.

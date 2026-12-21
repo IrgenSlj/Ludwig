@@ -1,5 +1,7 @@
-//! Inspect and validate saved 2D documents through the shared Rust reader, and draw on one over MCP (`mcp`).
+//! Inspect, issue and edit saved 2D documents.
 
+mod agent;
+mod book;
 mod mcp;
 
 use ludwig_preview::{Reply, Request, serve_api};
@@ -12,12 +14,13 @@ use serde::Deserialize;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft svg BOOK SHEET_ID\n  ludwig draft pdf BOOK SHEET_ID\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft mcp BOOK [--approve checked|ask|never]\n  Use - for BOOK to read stdin, except with mcp.";
+pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft svg BOOK SHEET_ID\n  ludwig draft pdf BOOK SHEET_ID\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft mcp BOOK [--approve checked|ask|never]\n  ludwig draft agent BOOK --script TASK.json\n  Use - for BOOK to read stdin with the read commands.";
 
 pub fn run(args: Vec<String>) -> Result<ExitCode, (u8, String)> {
     match args.first().map(String::as_str) {
         Some("serve") => return serve(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
         Some("mcp") => return mcp::run(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
+        Some("agent") => return agent::run(&args[1..]).map_err(|why| (2, why)),
         Some(kind @ ("svg" | "pdf")) => {
             return issued(&args[1..], kind == "pdf").map(|()| ExitCode::SUCCESS).map_err(|why| (2, why));
         }

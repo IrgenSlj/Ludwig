@@ -62,11 +62,16 @@ To build the same site locally:
 tools/pad.sh && node tools/site.mjs && python3 -m http.server -d target/site
 ```
 
-## The agent's tools over MCP
+## Native agent hosts
 
 ```bash
 cargo run -p ludwig-cli -- draft mcp BOOK.json [--approve checked|ask|never]   # stdio MCP; each commit saved
+cargo run -p ludwig-cli -- draft agent BOOK.json --script fixtures/agent/draw-line.json
 ```
+
+The script writes a JSON line for each tool result, approval and terminal outcome. A turn can read an earlier
+successful tool result with `"$result": ["call-id", "/json/pointer"]`. The script's `approvals` supply
+`yes`, `no` or `cancel` in order. A checked commit saves through the same local transaction as MCP.
 
 ## Icons
 

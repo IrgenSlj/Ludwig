@@ -31,6 +31,7 @@ ludwig-engine = { path = "../engine" }
 ludwig-geometry = { path = "../geometry" }
 ludwig-geometry-occt = { path = "../geometry-occt" }
 ludwig-geometry-truck = { path = "../geometry-truck", optional = true }
+ludwig-llm = { path = "../llm" }
 ludwig-preview = { path = "../preview" }
 ludwig-qualify = { path = "../qualify" }
 serde = { version = "1", features = ["derive"] }

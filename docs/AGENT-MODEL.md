@@ -1,6 +1,6 @@
 # The model, drawings and agent
 
-**Now:** [N3 in PLAN](../PLAN.md#now-and-next). The agent loop passes offline. Bind its saved-book CLI host next.
+**Now:** [N3 in PLAN](../PLAN.md#now-and-next). The first saved-book script passes. Qualify the other drawing replays next.
 [PLAN](../PLAN.md#now-and-next) owns the queue. The [project architecture](ARCHITECTURE.md#project-architecture)
 shows how the existing 2D tools can reach a linked model. [PLANE](PLANE.md) and [KERNEL](KERNEL.md) own
 geometry qualification.
@@ -164,7 +164,11 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   run keeps a receipt already returned by the writer. Tests check late replies, complete tool arguments in a
   truncated model turn, and stops for rounds, tokens, tool calls, time and host-reported cost.
 
-  Its hosts: `ludwig draft agent BOOK --script TASK` (CI, no model) and `--model NAME --url URL`; later the app's
+  The scripted host, `ludwig draft agent BOOK --script TASK.json`, runs through the same file-backed document
+  as MCP. The checked line reopens at exactly 3,000 mm and its saved receipt matches the run record.
+  Cancelling at approval leaves the file byte for byte as it was.
+
+  Next is `--model NAME --url URL`; later the app's
   agent panel, whose loop runs in the native process that holds the key, while the page shows the turns and the
   proposal and sends the person's yes. Keys come from the environment or the system's key store, never from a
   book, a log or a command line. The stream and the loop are copied from the owner's agent host, whose code the

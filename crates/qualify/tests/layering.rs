@@ -39,6 +39,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "ludwig-geometry",
             "ludwig-geometry-occt",
             "ludwig-geometry-truck",
+            "ludwig-llm",
             "ludwig-preview",
             "ludwig-qualify",
         ],

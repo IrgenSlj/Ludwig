@@ -29,7 +29,7 @@ The live graph for a host depends on its selected features.
 | agent | 5 | [Drawing port and tools](AGENT-MODEL.md), session adapter, checks, proposals, approval and direct loop | llm, sketchbook | drafting |
 | preview | 5 | Routes over one engine session, file access, embedded browser client and optional loopback server | engine, geometry | geometry-truck |
 | mcp | 6 | Protocol discovery, bounded framing, tool dispatch, approval modes and transcript replay | agent | drafting, sketchbook |
-| cli | 6 | Native entry point, saved books, stdio and HTTP hosts, comparison runner and backend selection | agent, drafting, engine, geometry, geometry-occt, geometry-truck*, mcp, preview, qualify, sketchbook | — |
+| cli | 6 | Native entry point, saved books, direct agent, stdio and HTTP hosts, comparison runner and backend selection | agent, drafting, engine, geometry, geometry-occt, geometry-truck*, llm, mcp, preview, qualify, sketchbook | — |
 | sketchbook-web | 6 | Pad and drafting Wasm exports, drafting imports for deferred analysis | drafting*, sketchbook | — |
 | analysis-web | 6 | Wasm export for region queries after first paint | plane | math |
 | preview-web | 6 | Test site worker bridge over a browser session | engine, geometry-truck, preview | — |
