@@ -13,6 +13,8 @@ gets its line here, in full, when it arises: session notes do not survive a comp
 
 Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27, V28).
 
+- **Review on the test site.** Ten changes built 2026-12-16 wait for the owner's look: V34–V38, V40–V43, V47.
+- **V64.** Ranking the everyday workflows; it holds V16 and V13.
 - **Q21 (needed by PLANE 13.4).** Ludwig 2D will draw a dimension's number in our own technical lettering (ISO 3098
   type B), not a font. The pad draws its numbers in the hand's font today, and both share one layout. Should the
   pad's dimension numbers take the lettering too (one look, one code path; notes keep the hand), or keep the hand

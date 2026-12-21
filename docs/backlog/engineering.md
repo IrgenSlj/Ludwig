@@ -174,3 +174,4 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../../PLAN.md#now
 | V76 | Continue the development queue | N3 native script replays passed. The loopback transport follows in PLAN |
 | V77 | Bring Ludwig up to the latest instructions, ready for a long session; sharpen its plan | Done 2026-12-21: PLANE split (`docs/plane/`), PLAN queue sharpened, M9–M10 steps proposed |
 | V78 | Free PDF reader in CI, if it never limits commercial use (Q22) | Done 2026-12-21: site.yml installs poppler-utils; page-check fails in CI without it |
+| V79 | Critically review the project and prepare a long session for the next step | Done 2026-12-21: N3 split into N3.1–N3.4 with the faults found in it, M9 given its missing winding and open-path steps, the owner's review list in Status |

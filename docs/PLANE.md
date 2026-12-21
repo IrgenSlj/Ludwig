@@ -97,9 +97,16 @@ Steps (proposed at the 2026-12-21 sharpen; the owner confirmed them the same day
 - [ ] **9.1 One span.** A segment offsets parallel, an arc to the concentric arc; a distance at or past an arc's
   radius on its inner side is a collapse (O2). Closed forms, reversal and sign of the side, equal to the bit on WASI.
 - [ ] **9.2 An open path with joins.** Round, miter up to its limit and then bevel, or bevel, between neighbouring
-  spans, tangent joins kept exact; a sharp corner (O4) and a span that vanishes test their own cases.
+  spans, tangent joins kept exact; a sharp corner (O4) and a span that vanishes test their own cases. The raw
+  offset stays connected: inner corners are joined too, not trimmed first, because 9.3 needs its winding.
 - [ ] **9.3 A closed loop.** The raw offset goes through the arrangement (`graph`); the faces of positive winding are
   the result: none is a collapse (O2), several a split (O3). Checked against the closed-form area and the oracle.
+  `Graph` turns its input curves to one direction and keeps no winding, so first give each face its winding: from 0
+  outside, each edge crossed adds the signed count of its sources. Tests: clockwise input, overlapping edges that
+  cancel (a rectangle at half its width), a circle that stays one circle (D7), and a near-collapse, where `arrange`
+  may answer `Crowded`: a named refusal, never a panic. An input that crosses itself is refused by name.
+- [ ] **9.3b An open path that meets itself.** Its raw offset is cut at its crossings, and the pieces nearer the
+  path than the distance are dropped (`lab/research/kernel-2d`). Test: a U narrower than twice the distance.
 - [ ] **9.4 The command.** One row in the command table, by pick (the side from the cursor) and by call (side and
   distance as values), one undo, reopen; its call example and refusal codes (guard rail 10); the pad check.
 - [ ] **10.1 Rectangular array** of a batch: rows, columns and spacings as values; copies under new names (D6).
