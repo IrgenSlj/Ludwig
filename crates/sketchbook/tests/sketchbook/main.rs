@@ -20,6 +20,7 @@ mod page;
 mod paper;
 mod paths;
 mod rig;
+mod route;
 mod section;
 mod shortcuts;
 mod sketchbook;
