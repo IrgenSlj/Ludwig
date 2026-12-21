@@ -9,8 +9,8 @@ concern, exposes a narrow public API and depends only in the directions below.
 Read a row from left to right. Under `crates/`, directory `plane` builds package `ludwig-plane`.
 The last two columns list direct workspace imports in the manifests. A dash means none. An asterisk
 marks an optional import. External dependencies and feature selections live in each manifest.
-The [layer test](../crates/qualify/tests/layering.rs) limits these edges. It also reserves
-`agent` → `llm` for the direct loop. The live graph for a host depends on its selected features.
+The [layer test](../crates/qualify/tests/layering.rs) limits these edges.
+The live graph for a host depends on its selected features.
 
 | Crate | Layer | Owns today | Normal | Test only |
 |---|---|---|---|---|
@@ -26,7 +26,7 @@ The [layer test](../crates/qualify/tests/layering.rs) limits these edges. It als
 | engine | 4 | Preview model, typed commands, session, undo, build cache, mesh generations, grids, persistence, sections and generated names | geometry | — |
 | sketchbook | 4 | [Book and Pad](SKETCHBOOK.md#layers). Codec, merge, sheets, items, snap references, history, tools and instruments, session, scene, wire records and vector page | material, math, ops, plane | — |
 | drafting | 5 | 2D tools plugged into the book session, typed calls, reference resolution, transforms, hatches and dimensions. Local analysis by default | material, math, ops, plane, sketchbook | — |
-| agent | 5 | [Drawing port and tools](AGENT-MODEL.md), session adapter, checks, proposals and approval | sketchbook | drafting |
+| agent | 5 | [Drawing port and tools](AGENT-MODEL.md), session adapter, checks, proposals, approval and direct loop | llm, sketchbook | drafting |
 | preview | 5 | Routes over one engine session, file access, embedded browser client and optional loopback server | engine, geometry | geometry-truck |
 | mcp | 6 | Protocol discovery, bounded framing, tool dispatch, approval modes and transcript replay | agent | drafting, sketchbook |
 | cli | 6 | Native entry point, saved books, stdio and HTTP hosts, comparison runner and backend selection | agent, drafting, engine, geometry, geometry-occt, geometry-truck*, mcp, preview, qualify, sketchbook | — |
