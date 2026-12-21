@@ -9,6 +9,7 @@
 //! - [`cut`]: trim and extend finite spans against finite boundaries.
 //! - [`guide`]: tracking lines at whole degrees, from the last point and through points the cursor rested on.
 //! - [`snap`]: the exact point a pick means, by kind and priority, with the construction that finds it again.
+//! - [`offset`]: the curve at a distance to one side of another.
 //! - [`path`]: segments and arcs end to end, sharing their ends bit for bit: the body a drawing keeps.
 //! - [`build`]: geometric constructions from model-space inputs and their path representation.
 //! - [`tangent`]: fixed-radius tangent circles and their contacts.
@@ -34,6 +35,7 @@ pub mod graph;
 pub mod guide;
 pub mod hit;
 pub mod letter;
+pub mod offset;
 pub mod path;
 pub mod place;
 pub mod region;

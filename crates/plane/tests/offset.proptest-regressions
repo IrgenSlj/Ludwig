@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 17cd1dbd17711702b0e35b2f82af4e58253c57fbfbac86e4ac2a9519abb3fb22 # shrinks to c = Arc(Arc { center: Point2 { x: 23334.19818127726, y: 0.0 }, start: Point2 { x: 23335.1907274289, y: 0.12186934340514748 }, end: Point2 { x: 23335.188449346002, y: 0.13917310096006544 }, ccw: true, radius: 0.9999999999982355, sweep: 0.01745329251980766 }), d = -14827.394373078932

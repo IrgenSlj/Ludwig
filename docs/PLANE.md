@@ -94,8 +94,10 @@ Finished steps, one file per group; code cites a step as `docs/PLANE.md 3.2`.
 
 Steps (proposed at the 2026-12-21 sharpen; the owner confirmed them the same day):
 
-- [ ] **9.1 One span.** A segment offsets parallel, an arc to the concentric arc; a distance at or past an arc's
+- [x] **9.1 One span.** A segment offsets parallel, an arc to the concentric arc; a distance at or past an arc's
   radius on its inner side is a collapse (O2). Closed forms, reversal and sign of the side, equal to the bit on WASI.
+  Done 2026-12-21: `offset::curve`, the distance to the left of travel. Each end moves along its own normal, so the
+  arc is the same from both ends. A nearly whole arc whose ends meet is refused, not collapsed.
 - [ ] **9.2 An open path with joins.** Round, miter up to its limit and then bevel, or bevel, between neighbouring
   spans, tangent joins kept exact; a sharp corner (O4) and a span that vanishes test their own cases. The raw
   offset stays connected: inner corners are joined too, not trimmed first, because 9.3 needs its winding.
