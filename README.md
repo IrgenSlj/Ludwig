@@ -39,7 +39,7 @@ ready for use: it changes with each push and may break.
 | Materials (`crates/material`) | Section hatches with an exact clip on lines and arcs, and a metric catalogue |
 | 3D engine and preview (`crates/engine`, `crates/preview`, `apps/web`) | Preview 0: revisions, dry runs, stale edits refused, undo as new revisions, exact sections, save and reopen |
 | Kernel qualification (`crates/qualify`) | OCCT 7.9.3 passes the frame-detail fixture, 139 of 139 checks; Truck fails documented checks and is a test kernel only |
-| Own 3D kernel (`crates/math`) | Stage K0, the base maths: exact predicates, closed-form intersections, loop areas |
+| Own 3D kernel (`crates/math`, `crates/kernel`) | Stages K0 and K1: exact predicates, closed-form intersections, loop areas; bodies of flat faces that are checked before use, with exact volume, area and centroid. Nothing uses it yet |
 
 The current step and what comes next are in the **Status** paragraph of [PLAN.md](PLAN.md).
 

@@ -7,8 +7,9 @@ every dimension kind and the issued page (SVG and PDF at true size), by hand, by
 (`ludwig draft mcp BOOK`). Saves, region boundaries and hover meet the V51 rows done so far. N3's five
 tasks replay from a script and over loopback, saving only on the person's yes at the terminal, and no, cancel, a
 stale base and each budget stop leave the file byte for byte (N3.1 to N3.3). A local 9B model got four of the
-five books right with no wrong save (N3.4). Offset works by pick and by call (M9);
-next is K1, our own solid kernel. Waiting on the owner: the trial's fixes (N3.5), V64 (workflow ranking, holds V16 and V13)
+five books right with no wrong save (N3.4). Offset works by pick and by call (M9).
+Our own solid kernel has its first code (K1): it checks a body of flat faces, names what is wrong with a damaged one
+and measures a sound one. Next is M10, the array. Waiting on the owner: the trial's fixes (N3.5), V64 (workflow ranking, holds V16 and V13)
 and a look at the ten changes built 2026-12-16 (V34–V38, V40–V43, V47). Ludwig is one program on
 one site: the root is Ludwig 2D, and the key at the bottom left opens the pad in front while Ludwig sleeps
 (decision "Ludwig is one program; the pad is its sketch supermode").
@@ -29,17 +30,15 @@ closed-form areas.
 Done steps keep their exits and receipts in git, BACKLOG and [PLANE "Reviews"](docs/PLANE.md#reviews). The order
 comes from the reviews in `lab/research/plan-review-2026-12-15/` and `engineering-review-2026-12-18/` (the V51
 rows); each V51 fix starts with a failing regression in the owning crate. On 2026-12-21 the owner left the order
-to us: K1 comes straight after offset, because our own solid kernel is the largest unknown on the way to a linked
-project, and array and Pad routing, which nothing else needs, follow it. Deferred: C3, splitting `sketchbook` (V30).
+to us: K1 came straight after offset, because our own solid kernel is the largest unknown on the way to a linked
+project; array and Pad routing, which nothing else needs, follow it. Deferred: C3, splitting `sketchbook` (V30).
 
-Measured 2026-12-21: the workspace tests take 22 s warm, CI's Rust gates 3 min and the site 2 min. The gates are not
-the bottleneck, so no speed work is queued; each crate's integration
-tests are one binary (`tests/<crate>/main.rs`), because linking and first starts were the slow part.
+Measured 2026-12-21: the workspace tests take 22 s warm, CI's Rust gates 3 min and the site 2 min. Since then each
+crate's integration tests are one binary (`tests/<crate>/main.rs`): the five gates side by side went from 84 to 59 s.
 
 | Step | Work | Done when |
 |---|---|---|
 | N3.5 | What the first trial showed | Proposed, waiting on the owner (BACKLOG "Waiting on the owner"). |
-| K1 | [Topology and checker](docs/KERNEL.md#k1-topology-and-validity) | Compare corner representations before fixing storage. Both box and opening pass. Deliberately damaged bodies fail for the right reason. |
 | M10 | Array | Steps 10.1 to 10.3 in the same place pass by hand and by call. |
 | N3.6 | A hosted model | The direct loop reaches a hosted chat server over HTTPS through the system's own HTTP client, run as a process with the key on its standard input. The five tasks replay against a scripted client process; the key never reaches a command line, a log, the record or an error. |
 | N3.7 | The agent beside the hand | The app's agent panel and the owner's host form 2 over one loopback JSON-RPC with the session token ([hosts](docs/AGENT-MODEL.md#hosts)): an agent's commit and a hand edit meet in one writer, a stale proposal is refused, and the panel's yes saves. Form 3, linking the crate, follows when the table has a versioned interface. |

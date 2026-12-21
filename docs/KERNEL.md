@@ -47,11 +47,9 @@ input must have the same meaning on every product host.
    cases and derivations. Keep version-specific observations in the ignored lab. For each feature we study,
    write the algorithm and failure cases in our own words in `lab/kernel/`, cite the paper, close the
    reference and implement from the note and paper. See DECISIONS "Accepted: kernel provenance".
-2. **K1 experiment.** Compare storing rounded vertex positions with deriving planar corners from
-   their supporting planes. Rotate a prism and slice it at 40 levels. Check closure, incidence, winding,
-   tolerance growth and area against analytic results. Test three near vertices where the two extremes
-   disagree. Require an admissible common point for the whole group or report ambiguity. Permute allocation
-   order. Keep the decision independent of arena indices. Test curved joins before generalizing the rule.
+2. **K1 experiment (done 2026-12-21).** Stored corners were compared with corners derived from their planes, on turned
+   prisms, 40 levels, near vertices and peaks of many faces. Corners are stored: decision "A corner is stored, a face
+   keeps its plane". Test curved joins before generalizing the rule (K3).
 3. **K2 handoff.** Accept a certified planar region with a local frame, oriented loops, holes and
    source spans. A prism with a through opening can sweep the inner loop directly. Qualify Boolean cuts
    separately. Return the checked body and the correspondence of its faces and edges to the inputs. Compare
@@ -106,20 +104,30 @@ At K3 restore the arc and use the original fixture's expected values.
 
 ### K1 topology and validity
 
-In `kernel`, separate the topology store, surface and curve evaluation, construction, validity checks and
-queries. Topology records incidence and orientation. Geometry answers where points lie. A coedge is one
-directed use of a shared edge in a face loop. It stores the sense and the curve in the surface's coordinates.
-A builder owns a private candidate. Only a checked body can enter evaluation. References to authored spans
-and generated roles leave through the adapter as provenance. Internal indices die with the candidate.
+**Built 2026-12-21** in `crates/kernel`. `Draft` is a body as its maker lists it, `Body::new` checks it, and only a
+`Body` measures. It gives the parts' counts, the genus, each edge with its two faces, volume, area and centroid. A
+`Fault` names parts by the draft's numbers; internal indices never leave. A coedge is one directed use of an edge in a
+loop; the two uses of an edge point at each other, so no edge record exists yet. A straight edge's curve in a face's
+coordinates follows from its vertices and the plane, so none is stored before K3. Operators that edit a body in place
+(make or kill a vertex, edge, face or loop) come with the first operation that needs them, at K2.
 
-Start with closed, orientable polygonal solids. Check each shell for connected faces, closed ordered loops,
-opposite paired edge uses, one connected fan per vertex, oriented outer and hole loops, plane residuals,
-self-intersection and outward orientation. Test topology independently of mass. For a connected shell of
-genus g with planar faces, count V − E + Σ(1 − holes per face) = 2 − 2g. A box gives 8 − 12 + 6 = 2.
-A rectangular prism with one through hole gives 16 − 24 + (10 − 2) = 0. Check signed volume independently.
-Inject a reversed use, missing twin, pinched vertex, crossing loop and off-plane corner. Each must name the
-fault and affected inputs without changing the prior body. Repeat with shuffled allocation and reversed
-profile input. Keep the vertex representation open until the [K1 experiment](#retiring-the-comparison-backends).
+The checks run in stages, each relying on the ones before, so one damage gives one reason:
+
+1. **Joins.** Every edge has two opposite uses, and the faces round a vertex make one fan.
+2. **Planes.** Each vertex lies on its faces' planes within its own tolerance.
+3. **Clearances.** Parts that do not join are farther apart than their tolerances together: vertex, edge and face
+   against each other, and two faces sharing two vertices do not cross between them. Only the smallest parts that
+   meet are named. This is enough: where two faces meet, the meeting line ends on an edge of one of them.
+4. **Loops.** An outline runs counter-clockwise, a hole clockwise, inside the outline and outside other holes.
+5. **Shells.** From the outside in, solid and void take turns. Which shell lies in which comes from the solid angle it
+   covers, not from a ray.
+
+Evidence: breaking the checker in 26 places, one at a time, fails a test each time. 200,000 pairs of boxes meet exactly when no axis separates
+them, and 40,000 turned prisms with an opening measure their closed form. A wall of 900 openings (3,606 faces) is
+checked in 46 to 64 ms. The number of pairs grows a little under the square of the parts; measure again at K2.
+
+For a connected shell of genus g with flat faces, V − E + Σ(1 − holes per face) = 2 − 2g. A box gives 8 − 12 + 6 = 2,
+and a rectangular prism with one through hole 16 − 24 + (10 − 2) = 0.
 
 At K2 extend the single-loop prism contract with a region sweep and source correspondence. Give adapters
 an explicit unsupported result where needed. A hole swept with the outer loop proves no Boolean operation.
@@ -182,8 +190,8 @@ refusals and rollback on native and WASI. For the backend transition and size ev
 | Stage | Capability | Process need |
 |---|---|---|
 | **K0 math** (built) | Vectors and transforms; exact orientation and in-circle predicates; interval bounds; root finding; plane, line and circle intersection in closed form; areas of line and arc loops | everything |
-| **K1 topology** | Half-edge body; Euler operators (make or kill vertex, edge, face, loop); the validity checker; mass properties of a polyhedral body | everything |
-| **K2 prismatic** | Extrude a polygon with holes; box. Booleans on planar bodies: union, cut, common, split by plane. Exact planar section → loops and areas. Point-in-solid. Bounding box. Area by face filter (orientation, tag). Tessellation of planar faces | massing options, envelope intersection (zoning), floors by slicing, floor and facade areas, volumes; walls, slabs, openings |
+| **K1 topology** (built) | Half-edge body; the validity checker; mass properties of a polyhedral body | everything |
+| **K2 prismatic** | Operators that edit a body in place (make or kill vertex, edge, face, loop), where an operation needs them. Extrude a polygon with holes; box. Booleans on planar bodies: union, cut, common, split by plane. Exact planar section → loops and areas. Point-in-solid. Bounding box. Area by face filter (orientation, tag). Tessellation of planar faces | massing options, envelope intersection (zoning), floors by slicing, floor and facade areas, volumes; walls, slabs, openings |
 | **K3 round** | Cylinders and arcs in profiles; plane–cylinder booleans and sections (lines, circles, ellipses); tessellation by chord tolerance | round columns, curved walls, pipes, rounded corners |
 | **K4 drawings** | Exact hidden-line projection of bodies to a view plane, with visible and hidden edges, silhouettes of cylinders and section cuts with their face tags (for hatching); 2D offsets of loops | plans, sections, elevations, details; drawing sets as a function of a revision |
 | **K5 detail and exchange** | Offset faces and shell (wall layers, linings); constant-radius fillets and chamfers between planes and cylinders; distance and interference (clash) between bodies; STEP write | layered types, quantities per layer, clash checks, technical design, export to consultants |

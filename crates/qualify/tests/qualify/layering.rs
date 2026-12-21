@@ -18,6 +18,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("material", &["ludwig-math"]),
     // The 2D kernel: curves, hits, snaps and constructions on K0 alone.
     ("plane", &["ludwig-math"]),
+    ("kernel", &["ludwig-math"]),
     // Ludwig's 2D drafting in the sketchbook's session: references, the batch, the plugged tools.
     ("drafting", &["ludwig-material", "ludwig-math", "ludwig-ops", "ludwig-plane", "ludwig-sketchbook"]),
     ("geometry", &[]),

@@ -693,6 +693,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ludwig-kernel"
+version = "0.0.0"
+dependencies = [
+ "ludwig-math",
+ "proptest",
+]
+
+[[package]]
 name = "ludwig-llm"
 version = "0.0.0"
 dependencies = [
