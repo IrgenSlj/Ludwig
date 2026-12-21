@@ -40,7 +40,7 @@ crate's integration tests are one binary (`tests/<crate>/main.rs`): the five gat
 | Step | Work | Done when |
 |---|---|---|
 | N3.5 | What the first trial showed | Proposed, waiting on the owner (BACKLOG "Waiting on the owner"). |
-| N3.7 | The agent beside the hand | The app's agent panel and the owner's host form 2 over one loopback JSON-RPC with the session token ([hosts](docs/AGENT-MODEL.md#hosts)): an agent's commit and a hand edit meet in one writer, a stale proposal is refused, and the panel's yes saves. Form 3, linking the crate, follows when the table has a versioned interface. |
+| N3.7 | The agent beside the hand | The app's agent panel and the owner's host form 2 over one loopback JSON-RPC with the session token ([hosts](docs/AGENT-MODEL.md#hosts)): an agent's commit and a hand edit meet in one writer, a stale proposal is refused, and the panel's yes saves. Form 3, linking the crate, follows when the table has a versioned interface. Steps, proposed (BACKLOG "Waiting on the owner"): **a** a document port that asks an open page, passing the same tests as the port over a book; **b** the page's side: it answers, and says what the hand changed; **c** MCP by HTTP POST on the local server, a foreign `Origin` refused with 403; **d** the proposal shown on the drawing, and the panel, after the owner has seen a draft. |
 | Pad routing | Draw through painted papers | One line across three papers, one undo, reopen. Keep the existing pen, instrument, tracing and sleep checks. |
 | U4, U5 | Prepare the comparison host | Preserve occurrence IDs through grid changes. Check mesh invalidation, reported measurement quality and browser reopen before relying on Preview 0. |
 

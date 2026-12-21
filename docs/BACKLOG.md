@@ -16,6 +16,11 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **Review on the test site.** Ten changes built 2026-12-16 wait for the owner's look: V34–V38, V40–V43, V47.
   Since 2026-12-21 also Offset: its icon, and sharp corners as the first choice (Tab gives round, then bevelled);
   and Array: its icon, and three columns by two rows, or six places round a centre, as the first numbers.
+- **N3.7, where the one writer lives (2026-12-21).** Proposed after research: the writer lives where the hand draws.
+  In the browser that is the open page, so a pen stroke never waits; the program on the computer only passes the
+  agent's calls to it. A later desktop version keeps the same rule inside its own process. The other way, the program
+  writes and the page only shows, would send every stroke through a second process. Consequence: the agent can draw
+  only while the page is open; the saved-file way stays for the rest. Shall N3.7 be built this way?
 - **V64.** Ranking the everyday workflows; it holds V16 and V13.
 - **N3.5, fixes from the first model trial (2026-12-21).** Shall these three go in? (a) A reply with no text and no
   call is reported as a failure; today it counts as answered, and one task ended "answered" with nothing drawn.
