@@ -69,11 +69,13 @@ leads; their word beats these rules and any tool default.
 
 - `PLAN.md` "Now and next" is the one order of work; `docs/PLANE.md`'s **Now** line names the next 2D step.
 - A commit changes up to about 400 lines, tests and goldens aside; split a bigger step.
-- A step is green when CI's five gates pass (the first five commands below) and, locally, the pad check after a pad
-  change, the page check after a page change, the web check after a preview change and the OCCT tests after an engine or kernel change.
+- A step is green when the five gates pass here, before the push (the first five commands below), and with them the
+  pad check after a pad change, the page check after a page change, the web check after a preview change and the OCCT
+  tests after an engine or kernel change. On CI the Rust run must be green; what the advice run finds is fixed when
+  that code is next touched.
 
 ```bash
-cargo fmt --all --check                                  # CI: Linux, default features (no OCCT)
+cargo fmt --all --check                                  # these five: default features (no OCCT); CI runs them on Linux
 cargo clippy --workspace --all-targets --locked -- -D warnings
 RUSTFLAGS="-D warnings" cargo test --workspace --locked -q --no-fail-fast
 cargo deny check                                         # current comparison graph: OCCT, no Truck, no preview-web
