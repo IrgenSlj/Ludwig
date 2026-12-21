@@ -92,7 +92,7 @@ Finished steps, one file per group; code cites a step as `docs/PLANE.md 3.2`.
   Sharp corners never fail (O4).
 - **M10 Array:** rectangular and polar; polar angles exact at quarter turns.
 
-Steps (proposed at the 2026-12-21 sharpen; confirm or change them in one line before 9.1 starts):
+Steps (proposed at the 2026-12-21 sharpen; the owner confirmed them the same day):
 
 - [ ] **9.1 One span.** A segment offsets parallel, an arc to the concentric arc; a distance at or past an arc's
   radius on its inner side is a collapse (O2). Closed forms, reversal and sign of the side, equal to the bit on WASI.
