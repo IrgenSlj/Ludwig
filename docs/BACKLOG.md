@@ -18,10 +18,9 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
   pad's dimension numbers take the lettering too (one look, one code path; notes keep the hand), or keep the hand
   font? Default if unanswered by 13.4: the lettering in both, notes in the hand. Taken at 13.4 (2026-12-17); say
   if the pad should keep the hand.
-- **Q22 (PLANE 14.5).** The PDF page is checked by a PDF reader we did not write: it turns the PDF into SVG, and the
-  browser measures that like the SVG page. A free reader is on this machine, but the CI runner lacks it. May the
-  site job install it (one `apt-get` line, test only, never shipped)? Until you say, the PDF check runs locally only,
-  like the OCCT tests.
+- **Q22 (PLANE 14.5), answered 2026-12-21.** Yes, as long as it never limits selling Ludwig. The site job installs
+  poppler (GPL) and runs it as a separate program in CI only; it is never linked in or shipped, so the licence
+  places nothing on Ludwig's code. CI now fails if the reader is missing.
 
 ## Stages
 

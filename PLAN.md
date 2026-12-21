@@ -5,8 +5,7 @@
 **Status (2026-12-21).** Ludwig 2D is qualified through N11: Line through Chamfer, regions, the section hatch,
 every dimension kind and the issued page (SVG and PDF at true size), by hand, by typed call and over stdio MCP
 (`ludwig draft mcp BOOK`). Saves, region boundaries and hover meet the V51 rows done so far. N3's five scripted
-replays pass; next is the loopback transport. Waiting on the owner: V64 (workflow ranking, holds V16 and V13) and
-Q22 (a PDF reader in CI). Ludwig is one program on one site: the root is Ludwig 2D, and the key at the bottom left
+replays pass; next is the loopback transport. Waiting on the owner: V64 (workflow ranking, holds V16 and V13). Ludwig is one program on one site: the root is Ludwig 2D, and the key at the bottom left
 opens the pad in front while Ludwig sleeps (decision "Ludwig is one program; the pad is its sketch supermode").
 Preview 0 runs the 3D comparison host.
 

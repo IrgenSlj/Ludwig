@@ -173,7 +173,9 @@ try {
   if (!existsSync(name + '.pdf')) check(false, `pdf: no ${name}.pdf`);
   else {
     report.calibration = checkCalibration(readFileSync(name + '.pdf', 'latin1'));
-    if (!readerPath) report.pdf = 'skipped: no PDF reader found (BACKLOG Q22)';
+    // CI installs the reader (site.yml), so there a missing one fails; elsewhere the check is skipped.
+    if (!readerPath && process.env.CI) check(false, 'pdf: no PDF reader in CI (site.yml installs poppler-utils)');
+    else if (!readerPath) report.pdf = 'skipped: no PDF reader found (install poppler)';
     else {
       const out = join(work, 'page.svg');
       const made = spawnSync(readerPath, [...READER_FLAGS, name + '.pdf', out]);

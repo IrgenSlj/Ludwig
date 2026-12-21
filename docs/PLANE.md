@@ -142,7 +142,7 @@ One entry per finished milestone, newest first; the longer entries (sizes, commi
 - **V51.8, PDF issue calibration (2026-12-20).** The page check reads the PDF viewport's bounds and conversion
   factors. On the A4, 20 paper mm measure 1,000 model mm. Changing the conversion factor tenfold leaves the shape
   and rendered page size intact and fails calibration at 10,000 mm. The viewport check runs in CI with the
-  existing browser check. External PDF rendering still depends on the reader in BACKLOG Q22.
+  existing browser check. The PDF reader runs in CI too (Q22, answered 2026-12-21).
 - **V51.9, placed vectors on paper (2026-12-20).** A 1 mm path at an A4 edge issues at placement scale
   0.000002. At 0.0000005, both SVG and PDF name the path and its span and refuse before writing any file.
   Published build `d95af90` returns the same paper-resolution message to the File panel as the CLI.
