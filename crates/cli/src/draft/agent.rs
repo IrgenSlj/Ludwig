@@ -1,5 +1,7 @@
 //! Runs the direct drawing agent on a local book.
 
+mod http;
+mod live;
 #[cfg(test)]
 mod race;
 
@@ -10,29 +12,44 @@ use ludwig_agent::tools::Table;
 use ludwig_llm::{Event, Failure, Input as MessageInput, Message, Part, Request, Script, ScriptedModel, StopReason};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::collections::VecDeque;
 use std::fs::File;
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 const MAX_SCRIPT_BYTES: u64 = 1024 * 1024;
 
 pub(super) fn run(args: &[String]) -> Result<ExitCode, String> {
-    let [path, flag, script] = args else { return Err(super::USAGE.into()) };
-    if flag != "--script" || path == "-" {
-        return Err(super::USAGE.into());
+    match args {
+        [path, ..] if path == "-" => Err(super::USAGE.into()),
+        [path, flag, script] if flag == "--script" => {
+            let script = Task::read(script)?;
+            with_book(path, |book| drive(book, script, io::stdout().lock()))
+        }
+        [path, options @ ..] => {
+            let live = live::Live::new(options)?;
+            with_book(path, |book| drive(book, live, io::stdout().lock()))
+        }
+        [] => Err(super::USAGE.into()),
     }
-    let script = Task::read(script)?;
-    with_book(path, |book| drive(book, script, io::stdout().lock()))
+}
+
+/// Who answers the run: a script, or a model and the person at the terminal.
+trait Host {
+    fn model(&self) -> &str;
+    fn task(&self) -> &str;
+    fn reply(&mut self, request: &Request, deadline: Instant) -> Message;
+    fn decide(&mut self, summary: &str) -> Result<Decision, String>;
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Task {
     task: String,
-    turns: Vec<Turn>,
+    turns: VecDeque<Turn>,
     #[serde(default)]
-    approvals: Vec<Decision>,
+    approvals: VecDeque<Decision>,
 }
 
 #[derive(Deserialize)]
@@ -42,7 +59,7 @@ enum Turn {
     Text { text: String },
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "snake_case")]
 enum Decision {
     Yes,
@@ -59,6 +76,24 @@ impl Task {
             return Err("a drawing script must fit in 1 MiB".into());
         }
         serde_json::from_slice(&bytes).map_err(|e| format!("reading script {path:?}: {e}"))
+    }
+}
+
+impl Host for Task {
+    fn model(&self) -> &str {
+        "scripted"
+    }
+
+    fn task(&self) -> &str {
+        &self.task
+    }
+
+    fn reply(&mut self, request: &Request, _: Instant) -> Message {
+        reply(self.turns.pop_front(), request)
+    }
+
+    fn decide(&mut self, _: &str) -> Result<Decision, String> {
+        Ok(self.approvals.pop_front().unwrap_or(Decision::No))
     }
 }
 
@@ -115,14 +150,14 @@ fn resolve(value: &mut Value, messages: &[MessageInput]) -> Result<(), String> {
     Ok(())
 }
 
-fn drive(book: &mut dyn Document, task: Task, mut out: impl Write) -> Result<ExitCode, String> {
+fn drive(book: &mut dyn Document, mut host: impl Host, mut out: impl Write) -> Result<ExitCode, String> {
     let mut table = Table::new(&ludwig_drafting::ARGUMENTS).asking();
-    let request = Request { model: "scripted".into(), tools: table.model_tools(), ..Request::default() };
-    let mut run = Run::new(request, Limits::default());
-    let mut turns = task.turns.into_iter();
-    let mut decisions = task.approvals.into_iter();
-    let mut next = Input::Start(task.task);
+    let request = Request { model: host.model().into(), tools: table.model_tools(), ..Request::default() };
+    let limits = Limits::default();
+    let mut run = Run::new(request, limits);
+    let mut next = Input::Start(host.task().into());
     let start = Instant::now();
+    let deadline = start + Duration::from_millis(limits.elapsed_ms);
     let mut reported = 0;
     loop {
         let elapsed_ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
@@ -139,13 +174,13 @@ fn drive(book: &mut dyn Document, task: Task, mut out: impl Write) -> Result<Exi
         reported = run.messages().len();
         let Some(effect) = effects.into_iter().last() else { return Err("the agent has no next step".into()) };
         next = match effect {
-            Effect::Request { turn, request } => Input::ModelDone { turn, message: reply(turns.next(), &request) },
+            Effect::Request { turn, request } => Input::ModelDone { turn, message: host.reply(&request, deadline) },
             Effect::Call { sequence, call } => {
                 Input::ToolDone { sequence, result: table.call(book, &call.name, &call.arguments) }
             }
             Effect::Ask { sequence, pending } => {
                 record(&mut out, json!({"event":"approval","proposal":pending.id,"summary":pending.summary}))?;
-                match decisions.next().unwrap_or(Decision::No) {
+                match host.decide(&pending.summary)? {
                     Decision::Cancel => Input::Cancel,
                     decision => {
                         Input::Decision { sequence, proposal: pending.id, yes: matches!(decision, Decision::Yes) }
@@ -156,7 +191,7 @@ fn drive(book: &mut dyn Document, task: Task, mut out: impl Write) -> Result<Exi
                 Input::Applied { sequence, result: table.approved(book, &proposal) }
             }
             Effect::Done(outcome) => return finish(outcome, &mut out),
-            _ => return Err("the scripted host was interrupted without a terminal result".into()),
+            _ => return Err("the agent host was interrupted without a terminal result".into()),
         };
     }
 }

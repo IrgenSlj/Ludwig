@@ -11,6 +11,6 @@ mod scripted;
 mod sse;
 mod types;
 
-pub use chat::{CHAT_PATH, ChatDecoder, encode_chat};
+pub use chat::{CHAT_PATH, ChatDecoder, chat_error, encode_chat};
 pub use scripted::{Script, ScriptedModel};
 pub use types::{Event, Failure, Input, Message, Part, Request, StopReason, ToolSpec, Usage};

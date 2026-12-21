@@ -1,5 +1,6 @@
 use ludwig_llm::{
-    CHAT_PATH, ChatDecoder, Event, Failure, Input, Message, Part, Request, StopReason, ToolSpec, Usage, encode_chat,
+    CHAT_PATH, ChatDecoder, Event, Failure, Input, Message, Part, Request, StopReason, ToolSpec, Usage, chat_error,
+    encode_chat,
 };
 use serde_json::{Value, json};
 
@@ -144,4 +145,19 @@ fn a_length_stop_preserves_two_calls_and_usage_for_the_loop_to_review() {
             Part::ToolCall { id: "b".into(), name: "inspect".into(), arguments: json!({"b":2}), malformed: None },
         ]
     );
+}
+
+#[test]
+fn a_servers_message_is_repeated_up_to_a_kibibyte() {
+    assert_eq!(chat_error(br#"{"error":{"message":"no such model","code":404}}"#), "no such model");
+    assert_eq!(chat_error(br#"{"error":"no such model"}"#), "no such model");
+    assert_eq!(chat_error(b" out of memory\n"), "out of memory");
+    assert_eq!(chat_error(b""), "");
+    let long = "é".repeat(700) + "!";
+    let whole = "é".repeat(512);
+    assert_eq!(chat_error(json!({ "error": long }).to_string().as_bytes()), whole);
+    assert_eq!(chat_error(&long.as_bytes()[..1399]).len(), 1024);
+    let events = decode(&[format!("data: {}\n\n", json!({ "error": { "message": long } })).as_bytes()]);
+    let Some(Event::Done(done)) = events.last() else { panic!("a single terminal event") };
+    assert_eq!(done.failure, Some(Failure::Server(whole)));
 }

@@ -5,7 +5,8 @@
 **Status (2026-12-21).** Ludwig 2D is qualified through N11: Line through Chamfer, regions, the section hatch,
 every dimension kind and the issued page (SVG and PDF at true size), by hand, by typed call and over stdio MCP
 (`ludwig draft mcp BOOK`). Saves, region boundaries and hover meet the V51 rows done so far. N3's five scripted
-replays pass; next is N3.1, the loopback transport. Waiting on the owner: V64 (workflow ranking, holds V16 and V13)
+replays pass and a model on this machine can draw over loopback, saving only on the person's yes at the terminal
+(N3.1); next is N3.2, limits that fit a live model. Waiting on the owner: V64 (workflow ranking, holds V16 and V13)
 and a look at the ten changes built 2026-12-16 (V34–V38, V40–V43, V47). Ludwig is one program on
 one site: the root is Ludwig 2D, and the key at the bottom left opens the pad in front while Ludwig sleeps
 (decision "Ludwig is one program; the pad is its sketch supermode").
@@ -25,19 +26,22 @@ closed-form areas.
 
 Done steps keep their exits and receipts in git, BACKLOG and [PLANE "Reviews"](docs/PLANE.md#reviews). The order
 comes from the reviews in `lab/research/plan-review-2026-12-15/` and `engineering-review-2026-12-18/` (the V51
-rows); each V51 fix starts with a failing regression in the owning crate. Deferred: C3, splitting `sketchbook` (V30).
+rows); each V51 fix starts with a failing regression in the owning crate. On 2026-12-21 the owner left the order
+to us: K1 comes straight after offset, because our own solid kernel is the largest unknown on the way to a linked
+project, and array and Pad routing, which nothing else needs, follow it. Deferred: C3, splitting `sketchbook` (V30).
 
 Measured 2026-12-21: the workspace tests take 22 s warm, CI's Rust gates 3 min and the site 2 min. The gates are not
 the bottleneck, so no speed work is queued; folding the 93 test files would save about 4 s a crate.
 
 | Step | Work | Done when |
 |---|---|---|
-| N3.1 | The loopback transport | `ludwig draft agent BOOK --model NAME --url URL --task TEXT` passes `a_loopback_chat_stream_saves_only_after_terminal_approval`; the person's yes in the terminal saves. The reply ends at the stream's own end marker, so a server that keeps the connection open costs no wait; an HTTP error shows the server's message (at most 1 KiB). |
 | N3.2 | Limits that fit a live model | Waiting for the person's yes spends none of the 120 s run time. The token cap is set from a measured run: the tool schemas alone are 16 KB in every request and the cap counts them again each round. A short system text states units, inspect first, then propose with checks. |
 | N3.3 | The five drawing tasks over loopback | All five replay through the [agent table](docs/AGENT-MODEL.md#hosts); no, cancel, stale input and each budget stop leave the file byte for byte. |
 | N3.4 | First local model trial | One installed local model runs the five tasks on copies of the books; final book state, wrong commits, rounds and tokens go in `lab/research/agent-harness/`. A low score does not block; it orders the fixes. Then N3's review plans the hosted model (HTTPS), the app's agent panel and the owner's host forms 2 and 3 as rows. |
 | PDF check reader | hayro-svg in place of poppler | Owner's yes if it passes (2026-12-21): hayro-svg (Apache-2.0, pure Rust) in a small tool crate under `tools/`, outside the workspace, so the shipped lockfile never holds it. `tools/page-check.mjs` passes with it at the same 2 µm slack and still fails a page 0.1% too large and one bent control point; then the `apt-get` line goes. If not, poppler stays and the numbers go in BACKLOG Q22. |
-| M9, M10 | Offset, then array | The steps in [PLANE](docs/PLANE.md#m9-offset-and-m10-array-after-the-2d-acceptance) pass by hand and by call. |
+| M9 | Offset | Steps 9.1 to 9.4 in [PLANE](docs/PLANE.md#m9-offset-and-m10-array-after-the-2d-acceptance) pass by hand and by call. |
+| K1 | [Topology and checker](docs/KERNEL.md#k1-topology-and-validity) | Compare corner representations before fixing storage. Both box and opening pass. Deliberately damaged bodies fail for the right reason. |
+| M10 | Array | Steps 10.1 to 10.3 in the same place pass by hand and by call. |
 | Pad routing | Draw through painted papers | One line across three papers, one undo, reopen. Keep the existing pen, instrument, tracing and sleep checks. |
 | U4, U5 | Prepare the comparison host | Preserve occurrence IDs through grid changes. Check mesh invalidation, reported measurement quality and browser reopen before relying on Preview 0. |
 
@@ -56,7 +60,6 @@ Then qualify the handoff from 2D and the comparison host.
 
 | Step | Work | Done when |
 |---|---|---|
-| K1 | [Topology and checker](docs/KERNEL.md#k1-topology-and-validity) | Compare corner representations before fixing storage. Both box and opening pass. Deliberately damaged bodies fail for the right reason. |
 | Linked 2D | Extract authored data at the first shared figure | Two scaled views share one editable figure. Old files open, paper annotations stay fixed and ambiguous dimensions are unresolved. |
 | K2 | Region sweep and section, then separate Boolean tests | Check the polygonal prism and holes against analytic volume and cuts. Pass [the linked opening](docs/ARCHITECTURE.md#the-first-linked-project) by hand and through the same command port. Wake 3D only for qualified tools. |
 | U7 | Optional cleanup and meaning | Preserve rough intent. Review a proposed repair independently of classification. Reopen, undo and replay with the agent disabled. |

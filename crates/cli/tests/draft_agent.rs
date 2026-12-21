@@ -126,3 +126,107 @@ fn a_copy_reopens_one_metre_up_from_the_original() {
         assert_eq!([line.path.end().x, line.path.end().y], [3000.0, y]);
     }
 }
+
+#[test]
+fn a_loopback_chat_stream_saves_only_after_terminal_approval() {
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::net::TcpListener;
+    use std::process::Stdio;
+    use std::thread;
+    use std::time::Duration;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/v1", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        for turn in 0..4 {
+            let (mut socket, _) = listener.accept().unwrap();
+            socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            let mut reader = BufReader::new(&mut socket);
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            assert_eq!(line, "POST /v1/chat/completions HTTP/1.1\r\n");
+            let mut length = 0;
+            loop {
+                line.clear();
+                assert_ne!(reader.read_line(&mut line).unwrap(), 0);
+                if line == "\r\n" {
+                    break;
+                }
+                if let Some(value) = line.strip_prefix("Content-Length: ") {
+                    length = value.trim().parse().unwrap();
+                }
+            }
+            let mut body = vec![0; length];
+            reader.read_exact(&mut body).unwrap();
+            let body: Value = serde_json::from_slice(&body).unwrap();
+            assert_eq!(body["model"], "fixture");
+            assert_eq!(body["stream"], true);
+            assert_eq!(body["tools"].as_array().unwrap().len(), 5);
+            let answer: Value = if turn == 0 {
+                Value::Null
+            } else {
+                let content = body["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap();
+                serde_json::from_str(content).unwrap()
+            };
+            let (delta, stop) = if turn == 3 {
+                assert!(answer["revision"].as_u64().unwrap() > 0);
+                (json!({"content":"The line was saved."}), "stop")
+            } else {
+                let (name, args) = match turn {
+                    0 => ("inspect", json!({"what":"items"})),
+                    1 => (
+                        "propose",
+                        json!({"revision":answer["revision"],"sheet":answer["sheet"],"row":"line",
+                        "args":{"refs":[[0,0],[3000,0]]},"checks":[{"item":0,"length":3000}]}),
+                    ),
+                    _ => ("commit", json!({"proposal":answer["proposal"]})),
+                };
+                (
+                    json!({"tool_calls":[{"index":0,"id":format!("turn-{turn}"),"function":{"name":name,"arguments":args.to_string()}}]}),
+                    "tool_calls",
+                )
+            };
+            let event = json!({"choices":[{"index":0,"delta":delta,"finish_reason":stop}]});
+            let stream = format!("data: {event}\r\n\r\ndata: [DONE]\r\n\r\n");
+            write!(socket, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Type: text/event-stream\r\n\r\n")
+                .unwrap();
+            for block in stream.as_bytes().chunks(17) {
+                write!(socket, "{:X};step=test\r\n", block.len()).unwrap();
+                socket.write_all(block).unwrap();
+                socket.write_all(b"\r\n").unwrap();
+            }
+            socket.write_all(b"0\r\nX-Test: done\r\n\r\n").unwrap();
+        }
+    });
+    let dir = fixture_dir();
+    let book = dir.join("book.json");
+    fs::write(&book, EMPTY).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ludwig"))
+        .args(["draft", "agent"])
+        .arg(&book)
+        .args(["--model", "fixture", "--url", &url, "--task", "Draw a 3000 mm line"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(b"yes\n").unwrap();
+    let output = child.wait_with_output().unwrap();
+    let saved = fs::read_to_string(&book).unwrap();
+    fs::remove_dir_all(dir).unwrap();
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    server.join().unwrap();
+    let reopened = Book::from_json(&saved).unwrap();
+    let items = &reopened.sheets[0].items;
+    assert_eq!(items.len(), 1);
+    let Body::Path(body) = &items[0].body else { panic!("expected a line") };
+    assert_eq!(body.path.end().x, 3000.0);
+    let log = String::from_utf8(output.stdout).unwrap();
+    assert!(log.contains("\"event\":\"approval\""));
+    assert!(log.contains("The line was saved."));
+}

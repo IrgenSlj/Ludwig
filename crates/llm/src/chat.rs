@@ -7,6 +7,23 @@ use serde_json::{Value, json};
 
 pub const CHAT_PATH: &str = "/chat/completions";
 
+/// The most of a server's own error message a failure repeats.
+const MAX_ERROR: usize = 1024;
+
+/// The server's message in the body of a refused request: the dialect's `error`, or else the text as it came.
+pub fn chat_error(body: &[u8]) -> String {
+    let payload = serde_json::from_slice::<Value>(body).unwrap_or_default();
+    error_message(&payload["error"]).unwrap_or_else(|| clip(String::from_utf8_lossy(body).trim()))
+}
+
+fn error_message(error: &Value) -> Option<String> {
+    error["message"].as_str().or_else(|| error.as_str()).map(clip)
+}
+
+fn clip(text: &str) -> String {
+    text[..text.floor_char_boundary(MAX_ERROR)].to_owned()
+}
+
 /// Encodes the JSON body for a streaming request.
 pub fn encode_chat(request: &Request) -> Vec<u8> {
     let mut messages = Vec::new();
@@ -141,8 +158,8 @@ impl ChatDecoder {
             _ => return self.fail(Failure::Malformed("invalid JSON in a chat event".into()), out),
         };
         if let Some(error) = payload.get("error").filter(|error| !error.is_null()) {
-            let message = error["message"].as_str().or_else(|| error.as_str()).unwrap_or("model server error");
-            self.fail(Failure::Server(message.to_owned()), out);
+            let message = error_message(error).unwrap_or_else(|| "model server error".into());
+            self.fail(Failure::Server(message), out);
             return;
         }
         self.asm.start(out);

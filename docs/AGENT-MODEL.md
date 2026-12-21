@@ -1,6 +1,6 @@
 # The model, drawings and agent
 
-**Now:** [N3 in PLAN](../PLAN.md#now-and-next). The five saved-book scripts pass. Connect the loopback transport next.
+**Now:** [N3 in PLAN](../PLAN.md#now-and-next). The five saved-book scripts pass and the loopback transport is connected. Fit the limits to a live model next.
 [PLAN](../PLAN.md#now-and-next) owns the queue. The [project architecture](ARCHITECTURE.md#project-architecture)
 shows how the existing 2D tools can reach a linked model. [PLANE](PLANE.md) and [KERNEL](KERNEL.md) own
 geometry qualification.
@@ -172,7 +172,13 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   first commit returns `file_changed`. A fresh inspection and approval save the new line beside the other
   session's line. The file retains one receipt per actual write.
 
-  Next is `--model NAME --url URL`; later the app's
+  `ludwig draft agent BOOK --model NAME --url URL --task TEXT` runs a chat server on this machine through the same
+  loop. Only a loopback address is opened. The stream's own end marker ends the reply, so a server that keeps the
+  connection open costs no wait; a body cut before its framing ends gives no tool call. A refused request shows the
+  server's message, at most 1 KiB. Each proposal is asked on stderr: only the whole word `yes` saves, and the end
+  of the input cancels the run.
+
+  Later comes the app's
   agent panel, whose loop runs in the native process that holds the key, while the page shows the turns and the
   proposal and sends the person's yes. Keys come from the environment or the system's key store, never from a
   book, a log or a command line. The stream and the loop are copied from the owner's agent host, whose code the

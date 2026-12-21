@@ -1,0 +1,386 @@
+//! The native loopback transport for one streaming model request.
+
+use ludwig_llm::{CHAT_PATH, ChatDecoder, Event, Failure, Message, Request, StopReason, chat_error, encode_chat};
+use std::io::{self, BufRead, BufReader, ErrorKind, Read, Write};
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream};
+use std::time::{Duration, Instant};
+
+const MAX_HEADERS: u64 = 16 * 1024;
+const MAX_REPLY: usize = 8 * 1024 * 1024;
+const MAX_REFUSAL: u64 = 64 * 1024;
+
+/// A chat server on this machine.
+#[derive(Debug)]
+pub(super) struct Endpoint {
+    socket: SocketAddr,
+    host: String,
+    target: String,
+}
+
+impl Endpoint {
+    pub(super) fn local(url: &str) -> Result<Self, String> {
+        let address = url.strip_prefix("http://").ok_or("the loopback model URL starts with http://")?;
+        let (host, base) = address.split_once('/').unwrap_or((address, ""));
+        let socket = host.parse::<SocketAddr>().ok().or_else(|| local_default(host));
+        let socket = socket
+            .filter(|addr| addr.ip().is_loopback() && addr.port() != 0)
+            .ok_or("the model URL must name localhost or a loopback address and a usable port")?;
+        if !base.bytes().all(|b| b.is_ascii_graphic() && !matches!(b, b'?' | b'#' | b'\\')) {
+            return Err("the model base URL has an invalid path".into());
+        }
+        let base = format!("/{base}");
+        let base = base.trim_end_matches('/');
+        let target = if base.ends_with(CHAT_PATH) { base.into() } else { format!("{base}{CHAT_PATH}") };
+        Ok(Self { socket, host: host.into(), target })
+    }
+
+    /// Sends the request and reads the reply to its end marker. Every failure is a reply that says so.
+    pub(super) fn request(&self, request: &Request, deadline: Instant) -> Message {
+        self.exchange(request, deadline).unwrap_or_else(|error| {
+            let failure = match error.kind() {
+                ErrorKind::UnexpectedEof => Failure::Incomplete,
+                ErrorKind::InvalidData => Failure::Malformed(error.to_string()),
+                _ => Failure::Server(error.to_string()),
+            };
+            Message { parts: Vec::new(), stop: StopReason::Error, usage: Default::default(), failure: Some(failure) }
+        })
+    }
+
+    fn exchange(&self, request: &Request, deadline: Instant) -> io::Result<Message> {
+        let socket = TcpStream::connect_timeout(&self.socket, remaining(deadline)?).map_err(|error| {
+            io::Error::new(error.kind(), format!("connecting to the model server at {}: {error}", self.host))
+        })?;
+        let mut stream = TimedStream { socket, deadline };
+        let payload = encode_chat(request);
+        let head = format!(
+            "POST {} HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\nAccept: text/event-stream\r\n\
+             Content-Length: {}\r\nConnection: close\r\n\r\n",
+            self.target,
+            self.host,
+            payload.len()
+        );
+        stream.write_all(head.as_bytes())?;
+        stream.write_all(&payload)?;
+        response(BufReader::new(stream))
+    }
+}
+
+fn local_default(host: &str) -> Option<SocketAddr> {
+    if host == "[::1]" {
+        return Some((Ipv6Addr::LOCALHOST, 80).into());
+    }
+    let (name, port) = host.split_once(':').unwrap_or((host, "80"));
+    if name.eq_ignore_ascii_case("localhost") && port.bytes().all(|b| b.is_ascii_digit()) {
+        return Some((Ipv4Addr::LOCALHOST, port.parse().ok()?).into());
+    }
+    Some((host.parse::<Ipv4Addr>().ok()?, 80).into())
+}
+
+/// A socket whose every read and write ends at one deadline.
+struct TimedStream {
+    socket: TcpStream,
+    deadline: Instant,
+}
+
+impl TimedStream {
+    /// A wait the system ends early goes on until the deadline itself has passed.
+    fn wait(&mut self, mut io: impl FnMut(&mut TcpStream, Duration) -> io::Result<usize>) -> io::Result<usize> {
+        loop {
+            match io(&mut self.socket, remaining(self.deadline)?) {
+                Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted) => {}
+                done => return done,
+            }
+        }
+    }
+}
+
+impl Read for TimedStream {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.wait(|socket, left| {
+            socket.set_read_timeout(Some(left))?;
+            socket.read(buf)
+        })
+    }
+}
+
+impl Write for TimedStream {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.wait(|socket, left| {
+            socket.set_write_timeout(Some(left))?;
+            socket.write(buf)
+        })
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.socket.flush()
+    }
+}
+
+fn remaining(deadline: Instant) -> io::Result<Duration> {
+    let left = deadline.saturating_duration_since(Instant::now());
+    if left.is_zero() {
+        return Err(io::Error::new(ErrorKind::TimedOut, "the model request reached its deadline"));
+    }
+    Ok(left)
+}
+
+fn response(mut reader: impl BufRead) -> io::Result<Message> {
+    let (code, framing) = head(&mut reader)?;
+    let mut body = Body { reader, framing };
+    if code != "200" {
+        let mut text = Vec::new();
+        // A refusal cut short still shows what arrived.
+        let _ = body.take(MAX_REFUSAL).read_to_end(&mut text);
+        let why = chat_error(&text);
+        let colon = if why.is_empty() { "" } else { ": " };
+        return Err(io::Error::other(format!("the model server returned HTTP {code}{colon}{why}")));
+    }
+    let mut decoder = ChatDecoder::new();
+    let mut events = Vec::new();
+    let mut buffer = [0; 8192];
+    let mut total = 0;
+    // The stream's own end marker ends the reply, so a connection left open costs no wait.
+    while !decoder.is_done() {
+        events.clear();
+        match body.read(&mut buffer)? {
+            0 => decoder.finish(&mut events),
+            n => {
+                total += n;
+                if total > MAX_REPLY {
+                    return Err(invalid("model response is too large"));
+                }
+                decoder.push(&buffer[..n], &mut events);
+            }
+        }
+    }
+    match events.pop() {
+        Some(Event::Done(message)) => Ok(message),
+        _ => Err(invalid("the chat decoder returned no reply")),
+    }
+}
+
+fn head(reader: &mut impl BufRead) -> io::Result<(String, Framing)> {
+    let mut budget = MAX_HEADERS;
+    let status = line(reader, &mut budget)?;
+    let mut words = status.split_whitespace();
+    let (Some("HTTP/1.1" | "HTTP/1.0"), Some(code)) = (words.next(), words.next()) else {
+        return Err(invalid("invalid model response status"));
+    };
+    if code.len() != 3 || !code.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(invalid("invalid model response status"));
+    }
+    let mut length = None;
+    let mut chunked = false;
+    loop {
+        let field = line(reader, &mut budget)?;
+        if field.is_empty() {
+            break;
+        }
+        let (name, value) = field.split_once(':').ok_or_else(|| invalid("invalid model response header"))?;
+        let value = value.trim();
+        if name.eq_ignore_ascii_case("content-length") {
+            let n = value.parse::<usize>().ok().filter(|_| value.bytes().all(|b| b.is_ascii_digit()));
+            if n.is_none() || length.is_some_and(|known| Some(known) != n) {
+                return Err(invalid("invalid model response length"));
+            }
+            length = n;
+        } else if name.eq_ignore_ascii_case("transfer-encoding") {
+            if chunked || !value.eq_ignore_ascii_case("chunked") {
+                return Err(invalid("unsupported model response transfer coding"));
+            }
+            chunked = true;
+        }
+    }
+    let framing = match (chunked, length) {
+        (true, Some(_)) => return Err(invalid("model response has two body length declarations")),
+        (true, None) => Framing::Chunked { left: 0, first: true },
+        (false, Some(left)) => Framing::Length(left),
+        (false, None) => Framing::Close,
+    };
+    Ok((code.to_owned(), framing))
+}
+
+/// How a response body ends.
+enum Framing {
+    /// After this many more bytes.
+    Length(usize),
+    /// After a chunk of no bytes; `left` counts the current chunk.
+    Chunked { left: usize, first: bool },
+    /// When the server closes.
+    Close,
+}
+
+/// A response body without its framing. A body that ends before its framing says so is an error.
+struct Body<R> {
+    reader: R,
+    framing: Framing,
+}
+
+impl<R: BufRead> Read for Body<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if let Framing::Chunked { left: 0, first } = self.framing {
+            if !first && !line(&mut self.reader, &mut 2)?.is_empty() {
+                return Err(invalid("missing model response chunk terminator"));
+            }
+            self.framing = match chunk_size(&line(&mut self.reader, &mut 1024)?)? {
+                0 => {
+                    let mut trailers = MAX_HEADERS;
+                    while !line(&mut self.reader, &mut trailers)?.is_empty() {}
+                    Framing::Length(0)
+                }
+                left => Framing::Chunked { left, first: false },
+            };
+        }
+        let left = match &mut self.framing {
+            Framing::Close => return self.reader.read(buf),
+            Framing::Length(left) | Framing::Chunked { left, .. } => left,
+        };
+        let cap = buf.len().min(*left);
+        if cap == 0 {
+            return Ok(0);
+        }
+        let n = self.reader.read(&mut buf[..cap])?;
+        if n == 0 {
+            return Err(io::Error::new(ErrorKind::UnexpectedEof, "the model response body ended early"));
+        }
+        *left -= n;
+        Ok(n)
+    }
+}
+
+fn chunk_size(line: &str) -> io::Result<usize> {
+    let size = line.split(';').next().unwrap_or_default().trim();
+    let digits = size.bytes().all(|b| b.is_ascii_hexdigit());
+    usize::from_str_radix(size, 16)
+        .ok()
+        .filter(|_| digits)
+        .ok_or_else(|| invalid("invalid model response chunk length"))
+}
+
+fn line(reader: &mut impl BufRead, budget: &mut u64) -> io::Result<String> {
+    let mut bytes = Vec::new();
+    let n = reader.take(*budget + 1).read_until(b'\n', &mut bytes)? as u64;
+    *budget = budget.checked_sub(n).ok_or_else(|| invalid("model framing is too large"))?;
+    if n == 0 {
+        return Err(io::Error::new(ErrorKind::UnexpectedEof, "the model response ended in its framing"));
+    }
+    if !bytes.ends_with(b"\r\n") {
+        return Err(invalid("invalid model framing line"));
+    }
+    bytes.truncate(bytes.len() - 2);
+    String::from_utf8(bytes).map_err(|_| invalid("invalid model framing text"))
+}
+
+fn invalid(why: &str) -> io::Error {
+    io::Error::new(ErrorKind::InvalidData, why)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+    use std::sync::mpsc;
+    use std::thread;
+
+    const TEXT: &str = "data: {\"choices\":[{\"delta\":{\"content\":\"é\"},\"finish_reason\":\"stop\"}]}\n\n";
+
+    #[test]
+    fn a_cut_or_conflicting_body_has_no_reply() {
+        let chunk = format!("{:x}\r\n{TEXT}", TEXT.len());
+        for body in [
+            format!("Content-Length: {}\r\n\r\n{TEXT}", TEXT.len() + 1),
+            "Content-Length: 0\r\nTransfer-Encoding: chunked\r\n\r\n".into(),
+            format!("Transfer-Encoding: chunked\r\n\r\n{chunk}"),
+            format!("Transfer-Encoding: chunked\r\n\r\n{chunk}0\r\n\r\n"),
+            format!("Transfer-Encoding: chunked\r\n\r\n{chunk}\r\n0\r\n"),
+            format!("Transfer-Encoding: chunked\r\n\r\n+{chunk}\r\n0\r\n\r\n"),
+        ] {
+            assert!(response(format!("HTTP/1.1 200 OK\r\n{body}").as_bytes()).is_err(), "{body}");
+        }
+    }
+
+    #[test]
+    fn a_whole_body_ends_the_reply_under_each_framing() {
+        let half = TEXT.len() / 2;
+        for body in [
+            format!("\r\n{TEXT}"),
+            format!("Content-Length: {}\r\n\r\n{TEXT}", TEXT.len()),
+            format!(
+                "Transfer-Encoding: chunked\r\n\r\n{half:x}\r\n{}\r\n{:X};a=b\r\n{}\r\n0\r\nX: y\r\n\r\n",
+                &TEXT[..half],
+                TEXT.len() - half,
+                &TEXT[half..]
+            ),
+        ] {
+            assert_eq!(response(format!("HTTP/1.1 200 OK\r\n{body}").as_bytes()).unwrap().text(), "é", "{body}");
+        }
+    }
+
+    #[test]
+    fn a_refused_request_shows_the_servers_own_message() {
+        let body = r#"{"error":{"message":"model \"x\" not found","type":"api_error"}}"#;
+        let reply = format!("HTTP/1.1 404 Not Found\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+        let error = response(reply.as_bytes()).unwrap_err().to_string();
+        assert_eq!(error, "the model server returned HTTP 404: model \"x\" not found");
+        let cut = response(b"HTTP/1.1 500 Oops\r\nContent-Length: 99\r\n\r\nout of memory".as_slice()).unwrap_err();
+        assert_eq!(cut.to_string(), "the model server returned HTTP 500: out of memory");
+        let bare = response(b"HTTP/1.1 503 Busy\r\nContent-Length: 0\r\n\r\n".as_slice()).unwrap_err();
+        assert_eq!(bare.to_string(), "the model server returned HTTP 503");
+    }
+
+    /// A server that answers one request with `reply`, then holds the connection open until the client is done.
+    fn held(reply: &'static str, wait: Duration) -> Message {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = Endpoint::local(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
+        let (done, finished) = mpsc::channel::<()>();
+        let server = thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            socket.write_all(reply.as_bytes()).unwrap();
+            let _ = finished.recv();
+        });
+        let message = endpoint.request(&Request::default(), Instant::now() + wait);
+        drop(done);
+        server.join().unwrap();
+        message
+    }
+
+    #[test]
+    fn the_end_marker_ends_the_reply_while_the_connection_stays_open() {
+        let reply =
+            "HTTP/1.1 200 OK\r\n\r\ndata: {\"choices\":[{\"delta\":{\"content\":\"done\"}}]}\n\ndata: [DONE]\n\n";
+        let message = held(reply, Duration::from_secs(60));
+        assert_eq!((message.text().as_str(), message.failure), ("done", None));
+    }
+
+    #[test]
+    fn a_silent_server_ends_at_the_deadline() {
+        let message = held("HTTP/1.1 200 OK\r\n\r\n", Duration::from_millis(50));
+        assert_eq!(message.failure, Some(Failure::Server("the model request reached its deadline".into())));
+    }
+
+    #[test]
+    fn only_a_loopback_authority_can_be_opened() {
+        for url in [
+            "https://localhost/v1",
+            "http://192.0.2.1/v1",
+            "http://other.invalid",
+            "http://localhost@other.invalid",
+            "http://localhost:0",
+            "http://localhost:+80",
+            "http://[::2]:80/v1",
+            "http://localhost/v1?key=x",
+            "http://localhost/v1 HTTP/1.1\r\nX: y",
+        ] {
+            assert!(Endpoint::local(url).is_err(), "{url}");
+        }
+        for (url, socket, target) in [
+            ("http://[::1]:3000/v1/", "[::1]:3000", "/v1/chat/completions"),
+            ("http://LOCALHOST:11434/v1", "127.0.0.1:11434", "/v1/chat/completions"),
+            ("http://127.0.0.1", "127.0.0.1:80", "/chat/completions"),
+            ("http://localhost:1/v1/chat/completions", "127.0.0.1:1", "/v1/chat/completions"),
+        ] {
+            let endpoint = Endpoint::local(url).unwrap();
+            assert_eq!((endpoint.socket.to_string().as_str(), endpoint.target.as_str()), (socket, target));
+        }
+    }
+}
