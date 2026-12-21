@@ -2,6 +2,7 @@
 
 mod arc;
 mod arrange;
+mod array;
 mod call;
 mod circle;
 mod corner;

@@ -17,6 +17,7 @@
 //!   on a grid of a tenth of the height, with its width and advance.
 //! - [`place`]: moves, turns, uniform scales and mirrors of points, curves and paths; exact at quarter turns and on
 //!   the axes.
+//! - [`array`]: copies in rows and columns or round a centre, each from the original.
 //! - [`graph`]: the arrangement: curves cut at every meeting into vertices, exact edges and faces with their holes.
 //! - [`region`]: the face under a point as closed paths with its moments, and its question and answer as exact bytes
 //!   for the page's analysis module.
@@ -27,6 +28,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod array;
 pub mod build;
 mod bytes;
 pub mod corner;

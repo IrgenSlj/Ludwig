@@ -3,7 +3,7 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** [K1 in PLAN](../PLAN.md#now-and-next); M10 follows it.
+**Now:** every step here is done (M10 was the last); [PLAN](../PLAN.md#now-and-next) names the next work.
 See [PLAN, Now and next](../PLAN.md#now-and-next). Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)). N11 has
 one MCP run in `crates/cli/tests/cli/draft_mcp.rs` (snapped refs, a boundary with a hole, a dimension, commit, reopen,
@@ -128,9 +128,16 @@ Steps (proposed at the 2026-12-21 sharpen; the owner confirmed them the same day
   (left or right along the path), `distance` and `join`. Each part becomes an item in the source's pen.
   In the page the analysis module answers it, as it does a region (11.4a), so the arrangement stays linked once: it
   is 57 KB gzip of its 64 KB, and the drafting module 304 KB of 384.
-- [ ] **10.1 Rectangular array** of a batch: rows, columns and spacings as values; copies under new names (D6).
-- [ ] **10.2 Polar array:** count and angle about a referenced centre; quarter turns exact to the bit.
-- [ ] **10.3 The command**, by pick and by call, as 9.4; then the M9–M10 review line.
+- [x] **10.1 Rectangular array** of a batch: rows, columns and spacings as values; copies under new names (D6).
+  Done 2026-12-21: `array::grid` gives the motion from the original to each copy, so a spacing is multiplied, never
+  added up. One row or one column alone follows a slanted spacing.
+- [x] **10.2 Polar array:** count and angle about a referenced centre; quarter turns exact to the bit.
+  Done 2026-12-21: `array::ring`. A full turn is shared evenly; a smaller one ends at its angle.
+- [x] **10.3 The command**, by pick and by call, as 9.4; then the M9–M10 review line.
+  Done 2026-12-21: by hand, a base point and the place of the next copy across and up, or the centre; Tab changes
+  between the two, and two number fields hold the counts. The call takes `columns`, `rows` and `spacing`, or `base`,
+  `count` and `degrees`. The original counts as one place, and an array makes at most 10,000 items. The copies are
+  plain items: nothing ties them to the original afterwards.
 
 The R7.5 shared modules come in with the first command that needs them: the key bindings with 2.4, lettering with
 M13, plot with M14.
@@ -152,6 +159,13 @@ M13, plot with M14.
 
 One entry per finished milestone, newest first; the longer entries (sizes, commits, what grew) are in git history.
 
+- **M9 and M10, offset and array (2026-12-21).** Offset of a line, arc, open or closed path, with sharp, round or
+  bevelled corners, and an array in rows and columns or round a centre; each is one row, by pick and by call, with
+  one undo. What grew: a closed offset needed the winding of every face, and an open path that meets itself needed
+  its own step (9.3b). What was cut: arrays that stay linked to their original. The drafting module is 307 KB gzip of
+  its 384 and the analysis module 57 of 64. To try it on the test site: select a line, hold the Transform key and
+  choose Array, pick the line's end, then a point up and to the right; Tab turns it into a ring. This finishes the 2D
+  steps.
 - **V51.10, interactive regions (2026-12-21).** The analysis module keeps one arrangement for identical
   curve bytes and tolerance. Winding still decides the face. The 64, 256 and 1,024-circle warm pick p99s are
   0.0062, 0.0104 and 0.0246 ms. At 1,024 circles the cold median is 15.58 ms and peak Wasm linear memory is

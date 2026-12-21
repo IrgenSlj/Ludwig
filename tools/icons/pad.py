@@ -72,6 +72,7 @@ DRAWN = {
     "scale": ('<path d="M3 13h8v8H3z"/>' + f'<path d="M3 10V3h18v18h-7M13 11l5-5M14 6h4v4"{ACT}/>', BLUE),
     "rotate": ('<path d="M5 10a8 8 0 1 1 3 9"/>' + f'<path d="M3 5l2 5 5-2"{ACT}/>', BLUE),
     "move": ('<path d="M4 13h7v7H4z"/>' + f'<path d="M12 12 20 4M14.5 4H20v5.5"{ACT}/>', BLUE),
+    "array": ('<path d="M3 13h8v8H3z"/>' + f'<path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7z"{ACT}/>', BLUE),
     "copy": ('<path d="M3 9h11v12H3z"/>' + f'<path d="M9 6V3h12v12h-4"{ACT}/>', BLUE),
     "free": (
         '<path d="M3 19C5 11 8 6 10 8C12 10 7 17 10 18C13 19 15 8 18 8C20 8 19.5 12 21 12.5"/>'
@@ -378,7 +379,7 @@ SHARED = {
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
 TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker"]
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
-TOOLS += ["dimension", "polyline", "move", "copy", "rotate", "mirror", "scale"]
+TOOLS += ["dimension", "polyline", "move", "copy", "rotate", "mirror", "scale", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
 TOOLS += ["rectangle", "polygon", "circle", "trim", "extend", "fillet", "chamfer", "offset", "boundary", "area", "paper", "issue"]
 TOOLS += ["modify"]

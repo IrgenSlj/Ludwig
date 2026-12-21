@@ -472,6 +472,27 @@ check(wiredUndone.made.length === 1 && bits(wiredUndone.made[0].body) === bits(w
 const frame = JSON.parse(readFileSync(new URL('../../fixtures/plane/boundary.json', import.meta.url), 'utf8'));
 const unloaded = await drafting(frame.seed, new Analysis());
 check(/not loaded yet/.test(refusal(() => unloaded.call(frame.boundary))), 'a region before the analysis module loads');
+// Array: every copy from the original, by rows and columns and round a centre, one undo, reopened.
+const arrayPad = await drafting(21, analysis);
+const tile = arrayPad.call({ id: 'rectangle', args: { corners: [[0, 0], [30, 20]] } });
+arrayPad.commit(tile);
+const tileId = tile.made[0].id;
+const array = args => arrayPad.call({ id: 'array', args: { items: [tileId], ...args } });
+const arrayGrid = array({ columns: 4, rows: 3, spacing: [40, -25] });
+check(/lie on each other/.test(refusal(() => array({ columns: 2, rows: 2, spacing: [40, 0] }))), 'rows without a spacing are refused');
+const arrayRing = array({ base: [100, 0], count: 4 });
+check(arrayGrid.made.length === 11 && arrayGrid.made.every(m => m.length === 100), 'an array of four columns by three rows makes eleven copies');
+check(arrayRing.made.length === 3, 'an array of four places round a centre makes three copies');
+arrayPad.commit(arrayRing);
+const arrayItems = () => JSON.parse(arrayPad.book()).sheets[0].items.filter(i => !i.meta.deleted);
+const arrayStarts = arrayItems().slice(1).map(i => i.body.start.join());
+check(arrayStarts.join(' ') === '100,-100 200,0 100,100', 'copies on quarter turns are exact');
+const arrayBook = arrayPad.book();
+arrayPad.command({ do: 'undo' });
+const arrayUndone = arrayItems().length;
+arrayPad.command({ do: 'load', book: arrayBook });
+check(arrayUndone === 1 && arrayItems().length === 4, 'one undo takes the array back, and it reopens');
+
 const early = unloaded.call({ id: 'line', args: { refs: [[0, 0], [10, 0]] } });
 unloaded.commit(early);
 check(/not loaded yet/.test(refusal(() => unloaded.call({ id: 'offset', args: { item: early.made[0].id, side: 'left', distance: 5 } }))),

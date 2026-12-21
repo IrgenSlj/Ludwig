@@ -107,6 +107,7 @@ fn the_rows_are_the_callable_catalogue() {
             "rotate",
             "mirror",
             "scale",
+            "array",
             "hatch",
             "dimension",
             "edit_paper"

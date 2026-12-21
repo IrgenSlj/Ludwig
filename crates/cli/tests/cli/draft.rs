@@ -113,6 +113,7 @@ fn inspection_pages_live_items_and_discovery_lists_only_callable_rows() {
         "rotate",
         "mirror",
         "scale",
+        "array",
         "hatch",
     ] {
         assert!(callable.iter().any(|name| name == id));

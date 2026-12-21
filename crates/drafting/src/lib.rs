@@ -7,6 +7,7 @@
 
 mod arc;
 mod arguments;
+mod array;
 pub mod call;
 mod circle;
 mod corner;
@@ -46,7 +47,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 20] = [
+pub static ENTRIES: [Entry; 21] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -269,6 +270,18 @@ pub static ENTRIES: [Entry; 20] = [
             make: operator::scale_tool,
             controls: &[],
             call: Some(Call::new(call::scale_items, r#"{"items":["wall"],"base":[0,0],"factor":2}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "array",
+        cmd: &ludwig::ARRAY,
+        name: "Array",
+        kind: Kind::Plug(Plug {
+            id: "exact_array",
+            make: array::tool,
+            controls: &[],
+            call: Some(Call::new(array::call, r#"{"items":["wall"],"columns":4,"rows":3,"spacing":[1200,900]}"#)),
         }),
         medium: None,
     },

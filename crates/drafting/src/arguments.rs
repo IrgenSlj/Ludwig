@@ -26,6 +26,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("rotate", &["items", "base", "degrees"]),
     ("mirror", &["items", "base", "target", "copy"]),
     ("scale", &["items", "base", "factor"]),
+    ("array", &["items", "columns", "rows", "spacing", "base", "count", "degrees"]),
     ("hatch", &["at", "material"]),
     ("dimension", &["measures", "a", "b", "c", "line", "along", "text"]),
     ("edit_paper", &["format", "landscape", "scale"]),
@@ -112,7 +113,20 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     ("base", r##"{"$ref":"#/$defs/ref"}"##),
     ("target", r##"{"$ref":"#/$defs/ref"}"##),
-    ("degrees", r#"{"type":"number","description":"Counter-clockwise."}"#),
+    (
+        "degrees",
+        r#"{"type":"number","description":"Counter-clockwise. For an array round base, from the original to the last copy, at most 360; a full turn, shared evenly, when left out."}"#,
+    ),
+    ("columns", r#"{"type":"integer","minimum":1,"description":"Places along x, the original's included."}"#),
+    ("rows", r#"{"type":"integer","minimum":1,"description":"Places along y, the original's included."}"#),
+    (
+        "spacing",
+        r#"{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2,"description":"From one column to the next along x, then from one row to the next along y, in the sheet's units. One row or one column alone follows both as a slanted line."}"#,
+    ),
+    (
+        "count",
+        r#"{"type":"integer","minimum":2,"description":"Places round base, the original's included; give base and count in place of columns, rows and spacing."}"#,
+    ),
     ("copy", r#"{"type":"boolean","description":"Keep the originals."}"#),
     ("factor", r#"{"type":"number"}"#),
     (

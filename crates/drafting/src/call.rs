@@ -111,7 +111,7 @@ fn add(cx: &Cx, id: ItemId, path: Path) -> Edit {
     Edit::Add { sheet: cx.sheet.clone(), id, pen: cx.style.pen, body }
 }
 
-fn why(fault: Fault) -> String {
+pub(crate) fn why(fault: Fault) -> String {
     match fault {
         Fault::Unresolved(i) => format!("reference {i} does not resolve on the sheet's curves"),
         Fault::Refused(r) | Fault::Tangent(r) => format!(

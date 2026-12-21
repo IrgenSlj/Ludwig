@@ -29,6 +29,19 @@ const ZOOM = [
   ['calibrate', 'Screen size', null],
 ];
 
+/** The array's two ways, in the tool's order: what the mode key says, its two fields and the numbers they start at. */
+const ARRAYS = [
+  {
+    name: 'Columns × rows', hint: 'Pick a base point, then the place of the next copy across and up',
+    labels: ['Columns, the original included', 'Rows, the original included'], least: [1, 1], numbers: [3, 2],
+  },
+  {
+    name: 'Round a centre · places, degrees', hint: 'Pick the centre',
+    labels: ['Places, the original included', 'Degrees from the original to the last copy; 360 shares a full turn'],
+    least: [2, -360], numbers: [6, 360],
+  },
+];
+
 export class Chrome {
   /**
    * `send(cmd)` runs a pad command and says whether the pad took it; `pad.book()` gives the book's text;
@@ -46,8 +59,17 @@ export class Chrome {
     this.tangentRadius = $('#tangent-radius');
     this.polygonSides = $('#polygon-sides');
     this.cornerLength = $('#corner-length');
-    for (const field of [this.tangentRadius, this.polygonSides, this.cornerLength]) {
+    this.arrayFields = [$('#array-first'), $('#array-second')];
+    this.arrayNumbers = ARRAYS.map((a) => [...a.numbers]);
+    for (const field of [this.tangentRadius, this.polygonSides, this.cornerLength, ...this.arrayFields]) {
       field.addEventListener('input', () => {
+        const place = this.arrayFields.indexOf(field);
+        if (place >= 0) {
+          const numbers = this.arrayNumbers[this.arrayMode];
+          numbers[place] = field.value === '' ? null : field.valueAsNumber;
+          send({ do: 'text', text: JSON.stringify(numbers) });
+          return;
+        }
         const text = field.validity.badInput ? '-' : field.value === '' ? '' : String(field.valueAsNumber);
         send({ do: 'text', text });
       });
@@ -228,19 +250,33 @@ export class Chrome {
       ? 'Pick the second side to keep'
       : 'Pick the first side to keep');
     else if (s.tool === 'offset') say.push(st.selected ? 'Pick the side to offset to' : 'Pick the path to offset');
+    else if (s.tool === 'array') say.push(ARRAYS[st.choice?.[0] ?? 0].hint);
     else if (s.tool === 'move' || s.tool === 'copy') say.push('Pick a base point, then a destination · Esc cancels');
     else if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
     const polylineMode = s.tool === 'polyline' && st.choice;
     if (s.tool === 'polyline' && !polylineMode) say.push('Pick the start, then the next vertex');
     if (polylineMode) say.push('Pick the next vertex · Enter ends · Tab changes segment type');
-    const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon', 'offset'].includes(s.tool) || polylineMode;
+    const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon', 'offset', 'array'].includes(s.tool) || polylineMode;
     if (st.choice && !hasMode) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
     const tangent = s.tool === 'circle' && st.choice?.[0] === 3;
     const polygon = s.tool === 'polygon';
     const corner = ['fillet', 'chamfer', 'offset'].includes(s.tool);
-    box.classList.toggle('numeric-tool', tangent || polygon || corner);
+    const array = s.tool === 'array';
+    box.classList.toggle('numeric-tool', tangent || polygon || corner || array);
+    this.arrayMode = st.choice?.[0] ?? 0;
+    // The tool in hand keeps both ways' numbers; a new one starts from the usual ones, and so do the fields.
+    if (!array) this.arrayNumbers = ARRAYS.map((a) => [...a.numbers]);
+    this.arrayFields.forEach((field, i) => {
+      field.hidden = !array;
+      if (!array) return;
+      const { labels, least } = ARRAYS[this.arrayMode];
+      field.title = labels[i];
+      field.setAttribute('aria-label', labels[i]);
+      field.min = least[i];
+      if (field !== document.activeElement) field.value = this.arrayNumbers[this.arrayMode][i] ?? '';
+    });
     this.cornerLength.hidden = !corner;
     if (st.limited_length != null) say.push(`Radius limited to ${Number(st.limited_length.toPrecision(10))}`);
     if (corner) {
@@ -271,6 +307,9 @@ export class Chrome {
       this.toolMode.removeAttribute('aria-pressed');
     } else if (s.tool === 'offset') {
       this.toolMode.textContent = ['Sharp corners', 'Round corners', 'Bevelled corners'][st.choice?.[0] ?? 0];
+      this.toolMode.removeAttribute('aria-pressed');
+    } else if (array) {
+      this.toolMode.textContent = ARRAYS[this.arrayMode].name;
       this.toolMode.removeAttribute('aria-pressed');
     } else if (polylineMode) {
       this.toolMode.textContent = 'Tangent arc';
