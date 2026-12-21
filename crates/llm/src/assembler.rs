@@ -97,6 +97,14 @@ impl Assembler {
         }
     }
 
+    pub fn fill_tool_name(&mut self, index: usize, new_name: &str) {
+        if let Some(Kind::Tool { name, .. }) = self.open_slot(index)
+            && name.is_empty()
+        {
+            *name = new_name.to_owned();
+        }
+    }
+
     pub fn close(&mut self, index: usize, out: &mut Vec<Event>) {
         if let Some(slot) = self.slots.get_mut(index)
             && !slot.closed

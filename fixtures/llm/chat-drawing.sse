@@ -1,0 +1,17 @@
+: drawing reply
+
+data: {"choices":[{"index":0,"delta":{"reasoning_content":"Use millimetres."}}]}
+
+data: {"choices":[{"index":0,"delta":{"content":"Tracé "}}]}
+
+data: {"choices":[{"index":0,"delta":{"content":"en cours."}}]}
+
+data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call-1","function":{"name":"propose","arguments":"{\"id\":\"line\","}}]}}]}
+
+data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"args\":{\"refs\":[[0,0],[3000,0]]}}"}}]}}]}
+
+data: {"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}
+
+data: {"choices":[],"usage":{"prompt_tokens":20,"completion_tokens":12,"prompt_tokens_details":{"cached_tokens":5}}}
+
+data: [DONE]

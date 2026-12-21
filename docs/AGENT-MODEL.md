@@ -1,6 +1,6 @@
 # The model, drawings and agent
 
-**Now:** [N3 in PLAN](../PLAN.md#now-and-next). The scripted model and reply assembler pass offline.
+**Now:** [N3 in PLAN](../PLAN.md#now-and-next). The scripted model and chat stream pass offline.
 [PLAN](../PLAN.md#now-and-next) owns the queue. The [project architecture](ARCHITECTURE.md#project-architecture)
 shows how the existing 2D tools can reach a linked model. [PLANE](PLANE.md) and [KERNEL](KERNEL.md) own
 geometry qualification.
@@ -158,6 +158,8 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
 
   The scripted model runs one reply through the assembler at different character chunk sizes. Split text
   and arguments rejoin exactly. A cut reply reports failure and keeps the raw malformed arguments for inspection.
+  The chat codec uses the same assembler. The tests split the drawing stream at every byte and check the tool
+  arguments, trailing usage and terminal reply. A cut, oversized frame or abort yields one terminal event.
 
   Its hosts: `ludwig draft agent BOOK --script TASK` (CI, no model) and `--model NAME --url URL`; later the app's
   agent panel, whose loop runs in the native process that holds the key, while the page shows the turns and the
