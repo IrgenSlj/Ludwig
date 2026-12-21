@@ -1,0 +1,14 @@
+# The page check's PDF reader (tools/page-check.mjs): someone else's reader, so that our PDF is read by code that
+# did not write it (owner, 2026-12-21). Its own workspace and lockfile: nothing Ludwig ships ever holds it.
+[package]
+name = "pdf-svg"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace]
+
+[dependencies]
+# Our page draws its own lettering as strokes: no embedded fonts or character maps are needed.
+hayro-svg = { version = "=0.10.0", default-features = false }

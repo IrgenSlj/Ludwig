@@ -1,14 +1,14 @@
 // The issued page read by readers we did not write (docs/PLANE.md 14.3, 14.5). The system's browser opens the saved
 // SVG, headless, over its remote debugging protocol on a pipe (no package, no port), and measures it against what the
-// Rust side says it drew. The saved PDF is turned into SVG by a PDF reader, where one is installed, and measured the
+// Rust side says it drew. The saved PDF is turned into SVG by a PDF reader (tools/pdf-svg, built here) and measured the
 // same way. Each passes when the page reads at its size in mm, the 1,000 mm model line reads 20 mm on the A4 at 1:50,
 // and every stroke runs through the middle of each of its own curves and nowhere off them: a flipped arc or a wrong
-// number moves a stroke off its curve. The browser draws in single precision and an arc as cubics; the PDF reader
-// keeps its points on a grid of 1/256 pt (1.4 um), hence the slack.
+// number moves a stroke off its curve. The browser and the PDF reader work in single precision and draw an arc as
+// cubics, hence the slack.
 // The PDF viewport is also checked directly, since vector readback does not use the measurement scale.
 //
-//   node tools/page-check.mjs [PAGE]   reads PAGE.svg, PAGE.pdf and PAGE.json; BROWSER=path and PDF_READER=path
-//                                      override where each is looked for.
+//   node tools/page-check.mjs [PAGE]   reads PAGE.svg, PAGE.pdf and PAGE.json; BROWSER=path overrides where the
+//                                      browser is looked for.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,9 +29,10 @@ const CANDIDATES = [
 const runs = (c, flag) => c && spawnSync(c, [flag]).status === 0;
 const browserPath = CANDIDATES.find((c) => runs(c, '--version'));
 if (!browserPath) throw new Error('no browser found: set BROWSER');
-// The PDF reader, told to keep the page's own size: by default it fits a page to whole points of paper.
-const readerPath = [process.env.PDF_READER, 'pdftocairo'].find((c) => runs(c, '-v'));
-const READER_FLAGS = ['-svg', '-noshrink', '-nocenter'];
+// The PDF reader, built outside the workspace so that no lockfile we ship holds it.
+const root = resolve(import.meta.dirname, '..');
+const READER = ['run', '-q', '--locked', '--manifest-path', join(root, 'tools/pdf-svg/Cargo.toml')];
+READER.push('--target-dir', join(root, 'target/tools'), '--');
 
 // A CI runner's kernel may refuse the browser's sandbox; it opens only our own file there, so it runs without one.
 const profile = mkdtempSync(join(tmpdir(), 'page-check-'));
@@ -173,15 +174,10 @@ try {
   if (!existsSync(name + '.pdf')) check(false, `pdf: no ${name}.pdf`);
   else {
     report.calibration = checkCalibration(readFileSync(name + '.pdf', 'latin1'));
-    // CI installs the reader (site.yml), so there a missing one fails; elsewhere the check is skipped.
-    if (!readerPath && process.env.CI) check(false, 'pdf: no PDF reader in CI (site.yml installs poppler-utils)');
-    else if (!readerPath) report.pdf = 'skipped: no PDF reader found (install poppler)';
-    else {
-      const out = join(work, 'page.svg');
-      const made = spawnSync(readerPath, [...READER_FLAGS, name + '.pdf', out]);
-      if (made.status !== 0) check(false, `pdf: the reader failed: ${made.stderr}`);
-      else report.pdf = { reader: readerPath, ...judge('pdf', await open(out), 2e-3, mmPerPoint) };
-    }
+    const out = join(work, 'page.svg');
+    const made = spawnSync('cargo', [...READER, name + '.pdf', out]);
+    if (made.status !== 0) check(false, `pdf: the reader failed: ${made.error ?? made.stderr}`);
+    else report.pdf = judge('pdf', await open(out), 2e-3, mmPerPoint);
   }
   console.log(JSON.stringify({ ...report, fails }, null, 2));
 } finally {

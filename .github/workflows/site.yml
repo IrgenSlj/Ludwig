@@ -27,9 +27,7 @@ jobs:
       - run: node tools/pad-check.mjs
       - run: node tools/web-check.mjs
       - run: node tools/site.mjs
-      # The issued page read back by the system's browser, and its PDF through a free PDF reader (docs/PLANE.md 14.3, 14.5).
-      # The reader (poppler, GPL) runs as its own program in CI only: never linked in or shipped (owner, 2026-12-21, Q22).
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
+      # The issued page read back by the system's browser, and its PDF through tools/pdf-svg (docs/PLANE.md 14.3, 14.5).
       - run: node tools/page-check.mjs
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

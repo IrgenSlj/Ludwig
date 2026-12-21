@@ -37,7 +37,6 @@ the bottleneck, so no speed work is queued; folding the 93 test files would save
 | Step | Work | Done when |
 |---|---|---|
 | N3.4 | First local model trial | One installed local model runs the five tasks on copies of the books; final book state, wrong commits, rounds and tokens go in `lab/research/agent-harness/`. Check the 120 s run time on an idle machine: on a busy one a 9B model saved its line in round 4 and ran out of time in round 11, trying to dimension it. A low score does not block; it orders the fixes. Then N3's review plans the hosted model (HTTPS), the app's agent panel and the owner's host forms 2 and 3 as rows. |
-| PDF check reader | hayro-svg in place of poppler | Owner's yes if it passes (2026-12-21): hayro-svg (Apache-2.0, pure Rust) in a small tool crate under `tools/`, outside the workspace, so the shipped lockfile never holds it. `tools/page-check.mjs` passes with it at the same 2 µm slack and still fails a page 0.1% too large and one bent control point; then the `apt-get` line goes. If not, poppler stays and the numbers go in BACKLOG Q22. |
 | M9 | Offset | Steps 9.1 to 9.4 in [PLANE](docs/PLANE.md#m9-offset-and-m10-array-after-the-2d-acceptance) pass by hand and by call. |
 | K1 | [Topology and checker](docs/KERNEL.md#k1-topology-and-validity) | Compare corner representations before fixing storage. Both box and opening pass. Deliberately damaged bodies fail for the right reason. |
 | M10 | Array | Steps 10.1 to 10.3 in the same place pass by hand and by call. |

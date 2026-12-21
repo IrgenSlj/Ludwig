@@ -20,9 +20,10 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
   pad's dimension numbers take the lettering too (one look, one code path; notes keep the hand), or keep the hand
   font? Default if unanswered by 13.4: the lettering in both, notes in the hand. Taken at 13.4 (2026-12-17); say
   if the pad should keep the hand.
-- **Q22 (PLANE 14.5), answered 2026-12-21.** Yes, as long as it never limits selling Ludwig. The site job installs
-  poppler (GPL) and runs it as a separate program in CI only; it is never linked in or shipped, so the licence
-  places nothing on Ludwig's code. CI now fails if the reader is missing.
+- **Q22 (PLANE 14.5), answered 2026-12-21.** Yes, as long as it never limits selling Ludwig. The reader is now
+  hayro-svg (Apache-2.0 or MIT) in `tools/pdf-svg`, a tool with its own lockfile outside the workspace, so nothing
+  we ship holds it. It passes at the same 2 µm slack and fails the same damaged pages as poppler did, which is gone.
+
 
 ## Stages
 
