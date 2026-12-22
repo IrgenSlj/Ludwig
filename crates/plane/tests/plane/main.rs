@@ -8,6 +8,7 @@ mod corner;
 mod curve;
 mod cut;
 mod determinism;
+mod edge;
 mod graph;
 mod hit;
 mod letter;
