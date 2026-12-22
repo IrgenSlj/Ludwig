@@ -8,7 +8,7 @@ Ludwig and Ludwig Pad share one command table. A command is declared once:
 - parameters and lifecycle;
 - the surfaces that host it.
 
-The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, in three sections (shared, Ludwig only, pad only). Each program hosts a subset, and a surface binds ids and never redefines a command. A row declares a command, never a preset: a pencil colour or a hatch pattern is a value the host's entry carries, so a medium has one key and one command, whatever colour it draws. A domain handler describes typed parameters, checks and examples for its command ID. The host builds forms and agent schemas from the commands it can execute. See [the registry](ARCHITECTURE.md#command-registry-ops) and DECISIONS "Ludwig and the Pad share Rust cores".
+The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, in three sections (shared, Ludwig only, pad only). Each program hosts a subset, and a surface binds ids and never redefines a command. A row declares a command, never a preset: a pencil colour or a hatch pattern is a value the host's entry carries, so a medium has one key and one command, whatever colour it draws. A domain handler describes typed parameters, checks and examples for its command ID. The host builds forms and agent schemas from the commands it can execute. The table is an explicit static list, so it is the same on native and wasm. See DECISIONS "Ludwig and the Pad share Rust cores".
 
 ## Lifecycle
 
@@ -22,6 +22,8 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 - **At rest:** a tool runs until Esc with nothing in progress, a tap on its pressed key, or another command; put down, the program rests in select (`ludwig_ops::REST`), and a key that shows another tool of select's group is not pressed. At rest Enter repeats the last command.
 - **Values follow the command:** a value key shows only while a command that reads it runs. Select reads none; a selection brings the colour, and a pick recolours the selection as one undo step.
 - **Keys:** only the current command's key shows pressed. An aid on the desk has a quiet mark of its own, not a pressed key.
+- **Cannot start:** a command that cannot start gives its reason to the hand, the search and the agent alike (`ludwig_ops::Needs`). It never does nothing in silence.
+- **A typed number wins (not built yet):** a value typed during a drag will replace the pointer's and give that exact result.
 - **Removing an aid:** a double tap on its body. The key of an aid already out brings it into view and does not toggle it off.
 - **Esc in turn:** with a line in progress and an aid current, the first Esc drops the line, the second puts the aid away, the third puts the tool down.
 - **The machine:** `ludwig_ops::Lifecycle` holds the tool in hand, the current command and the aids out. A host feeds it what the user did and carries out the steps it returns (keep, drop, hand, lay, remove, run). The pad runs it now; Ludwig's client will run the same machine (W4).

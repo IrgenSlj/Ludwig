@@ -206,7 +206,7 @@ Rules:
   tolerance; record the value.
 - Deterministic ordering.
 - Keep edge segments for edge display and snapping; analytic snapping still uses
-  exact targets (doc 08).
+  exact targets.
 - Rebuild from `XGeo` whenever the part changes; never treat the tessellation as
   authority.
 

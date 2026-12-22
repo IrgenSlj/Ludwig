@@ -1,7 +1,7 @@
 # Architecture: foundation contracts
 
 [PLAN](../PLAN.md#now-and-next) owns the queue. [WORKSPACE](WORKSPACE.md) describes the crates that exist.
-[AGENT-MODEL](AGENT-MODEL.md) lists host capabilities and tests. The Rust examples below are design sketches.
+[AGENT-MODEL](AGENT-MODEL.md) lists host capabilities and tests.
 Changes to accepted contracts go through [DECISIONS](DECISIONS.md).
 
 ## Project architecture
@@ -161,6 +161,29 @@ bounded local history. Add journaling or chunked storage when measured save cost
 Keep classifications, issue states and workflow rules as typed properties and commands above the kernel.
 An architecture, exchange or fabrication workflow earns its first module with a real consuming deliverable.
 
+### Precision, from the model to the screen and the page
+
+The book holds lengths in model millimetres and positions in local `f64` frames. A placed view adds its transform from model to
+paper and its scale. Pixel aperture, model tolerance and print scale are three separate quantities. A pick turns its aperture
+on the screen into model units and returns a model point with the curve it lies on. Only a displayed value is rounded.
+
+Lines and arcs stay lines and arcs up to the scene's edge, and snaps, picks and eraser sweeps read the same curves. Where a
+painter needs short segments, they stay within 0.5 CSS px of the exact curve at the current zoom. Coordinates are narrowed to
+`f32` only after a local origin is subtracted.
+
+A drawing hands the 3D side closed, oriented loops with their source curve IDs, a plane frame and millimetres. An open,
+self-crossing or ambiguous boundary is refused before any solid is made. In 3D a mesh names the build of its part, an
+occurrence its own transform and identity, and a section the revision and plane it was cut with. Show only results that match
+the active view, and label a measure taken from a mesh as an estimate.
+
+### Exchange with other programs
+
+Translate at the edge, one adapter a format, never wired into the document. State the units on both sides. Report a placement
+that was applied, never bake it in silently. Keep IDs where the format can carry them. Each import or export returns a report of
+what was kept, changed, approximated and lost. Publish the subset of each format that is tested, and reopen every export in an
+independent reader. Arcs and circles leave a 2D drawing or a solid as arcs and circles. A mesh format carries no units or
+topology, so its report says which unit was assumed.
+
 ## Invariants
 
 1. **One writer.** Only `Session` changes the document, and only by committing
@@ -184,219 +207,10 @@ An architecture, exchange or fabrication workflow earns its first module with a 
    edges are referenced by generative names; a name that no longer resolves
    is reported as unresolved, not guessed.
 
-## Document model
-
-Persisted intent only. The schema is versioned (`ludwig.document/N`), and
-older versions are upgraded by pure migration functions on read, each with a
-fixture test. A file is never written in an old version.
-
-```rust
-pub struct Document {
-    pub schema: Schema,                       // ludwig.document/2
-    pub units: Units,                         // display units; storage is always mm and radians
-    pub policy: Policy,                       // tolerances, reject bands
-    pub params: Map<ParamId, Param>,          // named values with units, used by features
-    pub defs: Map<DefId, Arc<Definition>>,    // shared geometry definitions
-    pub instances: Map<InstId, Instance>,     // placements of definitions
-    pub groups: Map<GroupId, Group>,          // levels, layers, collections: one generic tree
-    pub views: Map<ViewId, View>,             // camera + cut + scope + style (drawings, renders, agent views)
-    pub sheets: Map<SheetId, Sheet>,          // later: views placed on paper with annotations
-    pub next_id: u64,
-}
-
-pub struct Definition {                       // "part" in the UI
-    pub name: String,
-    pub features: Vec<Feature>,               // ordered history; evaluated top to bottom
-    pub sketches: Map<SketchId, Sketch>,      // work planes and paths from plane, constraints when needed
-}
-
-pub enum Feature {                            // each one is exact intent, never a mesh
-    Extrude { sketch: SketchId, depth: Expr, dir: Side },
-    Revolve { sketch: SketchId, axis: AxisRef, angle: Expr },
-    Cut     { sketch: SketchId, depth: Depth },
-    Fillet  { edges: Vec<TopoRef>, radius: Expr },
-    Pattern { feature: FeatureId, kind: PatternKind },
-    // added one at a time, each with a fixture
-}
-
-pub struct Instance { pub def: DefId, pub placement: Placement, pub group: Option<GroupId> }
-pub enum Expr { Value(Length), Param(ParamId), Formula(String) }   // Formula only once needed
-// TopoRef names a feature output, bounded sources and occurrence context.
-```
-
-- **Today → target.** Preview 0's `Part` (outer profile, depth, openings) is
-  one `Definition` with a `Sketch`, an `Extrude` and `Cut`s. The migration
-  `/1 → /2` is the first one written.
-- **Architecture objects are definitions plus features**, not a second model:
-  a wall is a definition with a wall feature (a path, a thickness and a
-  height), and an opening is a hosted `Cut`. Levels and grids are `groups`
-  and reference geometry. Studio adds metadata, not new geometry types.
-- **`Arc<Definition>`** makes a document snapshot cheap: cloning shares every
-  definition that did not change, and pointer equality can skip unchanged inputs within one process.
-  Recheck dependent inputs and use durable identities across rebuilds.
-
-## Edits, proposals and history
-
-The engine has a small set of primitive edits. Every user-level command is
-lowered to them, so the diff, the undo record, the `link` message and what
-the agent sees are the same data.
-
-```rust
-pub enum Edit {
-    Insert { id: Id, value: Entity },
-    Set    { id: Id, field: FieldPath, value: Value },   // whole-field assignment
-    Remove { id: Id },
-}
-
-pub struct Proposal {
-    pub id: ProposalId,
-    pub scope: Scope,                 // project, actor, targets and grants
-    pub base: Revision,
-    pub edits: Vec<Edit>,
-    pub diff: ChangeSet,              // for people and the agent
-    pub diagnostics: Vec<Diagnostic>, // typed, with codes
-    pub preview: PreviewKey,          // ghost meshes, fetched on demand
-}
-
-pub struct ChangeSet {
-    pub created: Vec<(Id, String)>,
-    pub changed: Vec<(Id, String, Vec<FieldPath>)>,
-    pub removed: Vec<(Id, String)>,
-    pub metrics: Vec<Metric>,         // volume, area, key dimensions: before → after, exact
-}
-
-impl Session {
-    pub fn propose(&mut self, scope: Scope, base: Revision, batch: &Batch) -> Result<Proposal, OpError>;
-    pub fn commit(&mut self, id: ProposalId, approval: Approval, key: RequestId) -> Result<Receipt, OpError>;
-    pub fn undo(&mut self, base: Revision) -> Result<Revision, OpError>;
-    pub fn redo(&mut self, base: Revision) -> Result<Revision, OpError>;
-}
-```
-
-A change set describes the committed revision for clients. Persist authored snapshots and receipts.
-Introduce replayable deltas only when a consumer proves recovery and version compatibility.
-
-**History stores document snapshots, not inverse commands.** With
-`Arc<Definition>` a snapshot costs one map clone and shares every unchanged
-definition. That removes a whole class of bugs (hand-written or captured
-inverses that drift from `apply`), and undo restores the authored state. Reuse matching builds only.
-The cost is memory per step, bounded by a history limit. Undo and redo are
-new revisions, as today. Revisit this only if a measured document makes
-snapshots too large.
-
-A **gesture** (drag, modal tool) proposes on every pointer move and commits
-once on release. Only the commit enters history.
-
-## Command registry (`ops`)
-
-One declaration per command is the single source of truth. The input bar,
-prompts, keymaps, the properties panel, the agent's tool docs and the MCP
-schema are all generated from it.
-
-Built so far (W1): `crates/ops` holds `CommandSpec` (id, name, family, tone,
-lifecycle, alias, keys, hosts, pair, needs), one static row per command, and
-the lifecycle machine; the pad binds its rows (`docs/COMMANDS.md`). The
-domain handler supplies parameters, examples and checks for its row at host composition.
-The following sketches the assembled descriptor outside the dependency-free registry.
-
-```rust
-pub struct OpSpec {
-    pub id: &'static str,                  // "extrude"
-    pub title: &'static str,
-    pub doc: &'static str,                 // one paragraph, written for people and models
-    pub aliases: &'static [&'static str],  // launch namespace: "EXT", "E"
-    pub kind: OpKind,                      // Edit | Query | View
-    pub params: &'static [ParamSpec],
-    pub examples: &'static [Example],      // checked by tests: each must propose cleanly
-}
-
-pub struct ParamSpec {
-    pub name: &'static str,
-    pub ty: ParamType,
-    pub prompt: &'static str,              // "Specify depth"
-    pub options: &'static [(char, &'static str)], // in-command namespace: option letters
-    pub default: Option<Default>,
-}
-
-pub enum ParamType {
-    Length, Angle, Count, Bool, Text, Choice(&'static [&'static str]),
-    Point2, Point3, Vector3,
-    Entity(EntityFilter), Face, Edge, Sketch,
-}
-
-pub trait Op {
-    const SPEC: OpSpec;
-    type Params;
-    /// Validate against the document and lower to primitive edits.
-    /// Pure: no kernel call, no I/O. Geometry validity is checked by `propose`.
-    fn lower(p: &Self::Params, doc: &Document) -> Result<Vec<Edit>, OpError>;
-}
-```
-
-- A **batch** is a list of `(op id, params)` whose steps may name their
-  results and refer to them later. It proposes and commits as one step. Test named results before exposing this extension.
-- **The registry is an explicit static list** (`pub static OPS: &[&OpEntry]`).
-  Nothing is registered before `main` and nothing is collected by the linker,
-  so it behaves the same on native and wasm.
-- **Keymap presets** map keys and aliases to op ids. A preset never changes
-  what an op does.
-- A test walks the registry: every op has docs, at least one example, and
-  every example proposes without error on its fixture.
-
-## Command language
-
-Experiment for keyboard history and reusable batches. Existing typed commands and MCP remain usable independently.
-
-```
-w = wall(path=[(0,0), (6000,0), (6000,4000)], thickness=200, height=2700)
-opening(host=w, offset=1200, width=900, height=2100)
-```
-
-- **Canonical form:** call syntax with keyword arguments, `;` or newline between statements,
-  `name = op(...)` to name a result and `a.top` for named outputs.
-- Test canonical text as a readable history and replay format. Re-resolve references and grants on replay.
-  Keep publication outside the edit batch. A replay may request an export but cannot confer approval.
-- **The drafting-style front end:** `EXT 100`, prompts with `[Option]` letters,
-  `@dx,dy` and `@d<angle` fill the same parameter record and are echoed in
-  canonical form. Aliases and prompt replays are never stored, because they
-  change with keymaps and releases.
-- **One parser and one printer,** in `ops`, with no dependencies.
-  `print(parse(text)) == text` for canonical text, and
-  `parse(print(batch)) == batch`, are property tests. `link` carries the
-  parsed `Batch`, so there is one grammar and one wire form.
-- **Setup is data:** aliases, keymap presets, harness settings and skill
-  manifests are TOML. Nothing in them executes, and startup files may hold
-  settings commands only, never document edits.
-- **Not in the language:** files, network, processes, clocks and `while`.
-  System access comes from outside, through `ludwig ctl` in a real shell.
-- Consider scripting only after fixtures show that typed commands, arrays and named batches fall short.
-
-## Session protocol (`link`)
-
-Start with direct typed calls. If a live remote client needs a shared protocol, evaluate the following
-messages against the existing preview and MCP transports. Keep storage and network policy in the host.
-
-- **Framing:** UTF-8 JSON, one message per line. Requests are at most 1 MiB.
-  Meshes travel as binary frames referenced by `(revision, key)`.
-- **Requests:** `propose`, `commit`, `undo`, `redo`, `query`, `subscribe`,
-  `cancel`. Each carries a request id and, for edits, a base revision.
-- **Events:** `revision { n, edits, change_set, mesh_keys }`,
-  `job { id, state }`. A client keeps a read-only replica of the document by
-  applying `edits` with `model::apply`, and replaces only the listed meshes.
-- **Commit by id:** `commit { proposal }` names a proposal the engine holds,
-  so preview meshes never travel back.
-- **Errors:** a stable `code`, a human `detail`, and the failing parameter
-  when there is one.
-- **Grants:** a connection has a scope (read, propose, commit). The agent
-  can be limited to propose, so a person commits.
-
-The current `preview` HTTP API is the first transport. It becomes a thin
-adapter over these messages.
-
 ## Threads and jobs
 
 ```
-UI thread ──link──► engine thread (Session, single writer) ──► worker pool (kernel jobs)
+UI thread ──calls─► engine thread (Session, single writer) ──► worker pool (kernel jobs)
      ▲                         │                                       │
      └──── revision events ◄───┴──────── results tagged with revision ◄┘
 ```

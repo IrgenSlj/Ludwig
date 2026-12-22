@@ -109,7 +109,7 @@ crate or edge updates both. A crate's public items are its contract; change them
 - **One writer, one table.** A session is the single writer (`engine::session::Session`, the pad session); a
   command is the only way to change a document, and undo is a new revision. UI, MCP and the agent share the
   command table (`crates/ops`): a surface binds ids and never redefines a command, and the AI seam never gains
-  an edit the UI lacks (`docs/spec/12`, `docs/spec/15`).
+  an edit the UI lacks (`docs/COMMANDS.md`, `docs/spec/15`).
 - **Kernel seam.** `ludwig_geometry::kernel::KernelAdapter` is the only interface to a 3D kernel; its handles,
   C++ types and arena indices never cross a crate boundary or reach a file. All C++ and `unsafe` live in
   `crates/geometry-occt`; the only other `unsafe` is the wasm exports of `sketchbook-web`, `analysis-web` and

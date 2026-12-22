@@ -44,7 +44,8 @@ A preset can change prominence. It cannot change command meaning, grant access o
 
 Keep the input bar experiment. Resolve a running prompt first, then a command or alias. Offer an explicit
 agent route for plain language. An unmatched command stays local. Test docked history, completion, option
-letters, typed coordinates, repeat and keymap profiles over the [command language](ARCHITECTURE.md#command-language).
+letters, typed coordinates, repeat and keymap profiles over one written form of a command, `name = op(key=value)`, with one
+parser and one printer in `ops`. The form reaches no file, network or process.
 A terminal client can submit the same typed requests. The in-app bar never executes system commands.
 
 ## 2. Core blocks

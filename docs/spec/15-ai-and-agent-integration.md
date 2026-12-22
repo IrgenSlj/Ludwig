@@ -109,8 +109,7 @@ Rules:
 
 - A plan is validated against the schema and `poll` **before** anything runs;
   invalid steps are reported back to the model to repair, not executed.
-- A plan is a macro ([12](12-operator-tool-and-input.md) §7): it executes as one
-  transaction or not at all.
+- A plan is a batch: it executes as one transaction or not at all.
 - Steps reference stable IDs from the inspected revision; if the document moved,
   the plan is stale and must be re-planned.
 - The plan is data, so it can be shown, diffed, edited by the user, saved and
@@ -203,14 +202,14 @@ Rules:
 AI behaviour is measured like geometry is measured.
 
 - **Scenario suite**: scripted inspect → plan → commit cases against the fixture
-  ([09](09-io-testing-and-roadmap.md) §2): extrude, cut, instance, shared-dimension
+  ([frame](../../fixtures/modeling/frame-detail.md)): extrude, cut, instance, shared-dimension
   edit, section, undo.
 - **Metrics**: plan validity rate, first-try success, repair attempts, step count,
   tool-call latency, tokens, and whether the final measured result matches the
   analytic expectation within tolerance.
 - **Regression gate**: a prompt/model change must not reduce fixture success or
   break the "same edit through UI and agent is identical" invariant
-  ([07](07-document-commands-undo.md) C-13).
+  ([07](07-document-commands-undo.md) §10).
 - Runs are recorded with model id, prompt version, schema version and results;
   machine-specific runs stay in the ignored `lab/research/` directory, only summaries
   are committed.

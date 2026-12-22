@@ -159,7 +159,7 @@ Points carry identity so constraints and dimensions reference them stably. When
 the sketch is closed into a profile, entity order is derived; point identities
 persist into `Profile.segments`.
 
-## 6. Constraints and the solver (optional phase, doc FEATURES D-05/D-06)
+## 6. Constraints and the solver (optional phase)
 
 A small numeric solver handles parametric intent. It is optional for the first
 milestone (the fixture uses fixed coordinates) but specified now so it is
@@ -230,7 +230,7 @@ Contract:
 ## 8. Snapping targets
 
 Snapping resolves in exact plane space before projection; the preview only
-displays the marker (doc 08).
+displays the marker.
 
 ```rust
 pub enum SnapKind {
@@ -252,7 +252,7 @@ Rules:
 - Enumerate candidates within the screen/plane tolerance, choose by priority,
   then by distance. Intersection/tangent use exact analytic solutions.
 - Grid snap uses the plane grid spacing; axis snap uses plane axes.
-- ON/OFF per kind is a tool setting, carried in the tool state (doc 08), not the
+- ON/OFF per kind is a tool setting, carried in the tool state, not the
   document.
 
 ## 9. Profile → geometry conversion

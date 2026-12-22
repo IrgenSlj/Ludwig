@@ -78,7 +78,7 @@ depend on. All C++ and `unsafe` code stays in `crates/geometry-occt`, save the e
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the foundation contracts (invariants, document model, proposals).
 - [docs/MASTERPLAN.md](docs/MASTERPLAN.md): core modules, workflow blocks, Studio and hosting.
 - [docs/PROCESS.md](docs/PROCESS.md): the design process, from brief to use, that every module serves.
-- [docs/spec/README.md](docs/spec/README.md): the engineering specification, the active documents of 01 to 16.
+- [docs/spec/README.md](docs/spec/README.md): the engineering specification, foundations, 2D drafting, exact solids, commands and the agent (01, 03, 04, 07, 15).
 - [DEVELOPMENT.md](DEVELOPMENT.md): the commands for people; [AGENTS.md](AGENTS.md): the rules for every agent.
 - [apps/fonts/](apps/fonts/README.md): the OFL outline faces both programs load.
 

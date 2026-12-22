@@ -1,108 +1,9 @@
 # 07 — Document, commands, revisions and undo
 
-The engine owns document state; the browser, desktop shell, CLI and MCP adapter
-are clients of one command interface. This document defines the document model,
-entities, the property schema, versioned persistence, the command lifecycle,
-revisions, undo/redo, references and the MCP mapping.
-
-## 1. Document model
-
-```rust
-pub struct Document {
-    pub id: DocId,
-    pub schema_version: u32,
-    pub units: Units,
-    pub tolerance: Tolerance,
-    pub revision: u64,
-    pub entities: EntityStore,
-    pub roots: Vec<EntityId>,           // top-level scene/collection ordering
-    pub next_ids: IdAllocator,
-}
-
-pub struct EntityStore {
-    by_id: BTreeMap<EntityId, Entity>,
-    // typed indices for fast iteration
-    parts: Vec<EntityId>, instances: Vec<EntityId>, profiles: Vec<EntityId>,
-    materials: Vec<EntityId>, planes: Vec<EntityId>,
-}
-```
-
-Rules:
-
-- One writer owns history and commits approved proposals against the inspected base.
-- `revision` increments by exactly one per committed transaction.
-- Units and tolerance live at the document root and are inherited unless an
-  entity overrides them explicitly.
-- IDs are stable across regeneration and save/reopen; never reuse a deleted ID.
-
-## 2. Entity kinds
-
-```rust
-pub enum Entity {
-    PartDefinition(PartDefinition),
-    Instance(Instance),
-    Profile(Profile),
-    Material(Material),
-    ConstructionPlane(ConstructionPlane),
-    Group(Group),
-    Settings(Settings),
-}
-
-pub struct PartDefinition {
-    pub id: EntityId,
-    pub name: String,
-    pub profile: Option<EntityId>,     // 2D source, if profile-driven
-    pub features: Vec<Feature>,
-    pub materials: Vec<EntityId>,
-}
-pub struct Instance {
-    pub id: EntityId,
-    pub name: String,
-    pub def: EntityId,
-    pub transform: Transform,
-    pub overrides: OverrideSet,
-}
-```
-
-- `PartDefinition` is the shared intent; `Instance` places it. Six instances
-  reference one definition and one parameter.
-- A `Profile` is reusable authored geometry.
-- `Material` is referenced by slot index; `ConstructionPlane` is referenced by
-  profiles/sketches.
-- Deleting an entity must resolve or surface references; no dangling IDs.
-
-## 3. Property schema (runtime reflection)
-
-A lightweight runtime type/property registry describes entity fields so the UI,
-command validation, serialization and MCP introspection share one definition.
-
-```rust
-pub struct PropertyDef {
-    pub name: &'static str,
-    pub ty: PropType,                 // Float, Int, Bool, String, Enum, Vec3, Length, Angle, Ref(EntityKind), ...
-    pub unit: Option<UnitKind>,
-    pub default: Value,
-    pub min: Option<f64>, pub max: Option<f64>,
-    pub flags: PropFlags,             // ReadOnly | Animatable | Hidden | ...
-}
-
-pub trait PropertyGroup {
-    fn group() -> &'static [PropertyDef];
-    fn get(&self, path: &str) -> Option<Value>;
-    fn set(&mut self, path: &str, v: Value) -> Result<()>;
-}
-```
-
-Why: one source of truth drives generated UI forms, command parameter schemas,
-persistence field ordering and MCP tool schemas. Without it, each consumer
-re-implements field metadata and drifts.
-
-Rules:
-
-- The schema is declarative and exhaustive for persisted/editable fields.
-- `Value` is a typed enum; conversion to/from `Length`/`Angle` validates units.
-- Every command parameter maps to a schema property or a typed command struct.
-- Schema changes are versioned with the document (section 5).
+This document defines how a change is proposed, checked, committed, undone and reported. The project document itself is the
+drawing book (decision "The project is a book, and a page shows a figure through a placed view"): its form is the crate `book`,
+its layers are in [SKETCHBOOK](../SKETCHBOOK.md#layers), and parts join it as plain records at PLAN L4. The numbering keeps
+its gaps so older references still hold.
 
 ## 4. Commands, proposals and commit
 
@@ -153,33 +54,11 @@ measure; import/export; undo/redo.
 
 ## 5. Versioned persistence
 
-Persist exact intent in a self-describing, versioned container. Do not depend on
-in-memory struct layout.
-
-```rust
-pub struct DocFile {
-    pub magic: [u8; 8],
-    pub schema_version: u32,
-    pub app_version: String,
-    pub payload: Vec<u8>,             // encoded entity graph
-    pub checksum: u64,
-}
-```
-
-Rules:
-
-- Encode with an explicit schema (field names/types per version), not a raw
-  struct dump. `serde` is acceptable if every persisted type has a stable schema
-  and a version gate.
-- **Upcasters**: a chain `vN → vN+1`; opening an old file runs the chain. New
-  fields get defaults.
-- **Forward compatibility**: unknown fields are preserved when re-saving where
-  safe, or dropped with a recorded warning; never silently reinterpret.
-- Persist exact geometry (curves, surfaces, parameters), stable IDs, units,
-  tolerance, survey transform and overrides. Do not persist GPU buffers,
-  tessellations or caches.
-- Follow the [save protocol](../ARCHITECTURE.md#evaluation-recovery-and-growth). Check the base under
-  the document lock. Test interruption, lost acknowledgement and retries. Keep both legacy readers.
+- The file names its schema version. An older file is upgraded on read and gets defaults for new fields.
+- An unknown field is kept or dropped with a recorded warning, never read as something else.
+- Exact geometry, stable IDs, units and tolerance are stored. GPU buffers, tessellations and caches are not.
+- Follow the [save protocol](../ARCHITECTURE.md#evaluation-recovery-and-growth): check the base under the document's lock, and
+  test interruption, lost acknowledgement and retries.
 
 ## 6. Revisions, conflicts and staleness
 
@@ -237,7 +116,7 @@ Rules:
 
 MCP frames the [shared tool table](../AGENT-MODEL.md#hosts). Discover with `rows`, then `inspect`,
 `measure`, `propose` and `commit`. Approval names the exact held proposal. An edit through MCP and
-the same edit by hand must produce the same result and undo boundary (C-13).
+the same edit by hand must produce the same result and undo boundary.
 
 ## 11. Diagnostics and errors
 
@@ -277,4 +156,3 @@ A ticked box names the test that proves it, as `crate: test`. An open one says n
 - [ ] Editing a shared parameter updates all non-overriding instances.
 - [ ] Missing face/edge reference becomes unresolved and is reported.
 - [ ] UI and MCP produce identical results for the same command.
-- [ ] Property schema drives form generation and MCP tool schema without drift.

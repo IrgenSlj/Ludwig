@@ -11,7 +11,7 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D engine for parts with straight outlines (K2a). Preview 0 runs the 3D comparison host.
-- **Next: the ground under the linked opening**, step G3, then L1. The drawing book is the one project document (V93).
+- **Next: the linked opening**, step L1, a placed view. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -32,12 +32,9 @@ on full checks took 95 minutes of 4.9 active hours. Measure again after the link
 
 ### The ground first (V95 to V97)
 
-Done 2026-12-22: G1, a book in the browser is kept in its database; G2, the document is a crate of its own (`book`), so the 3D engine
-can read a book without the pad.
-
-| Step | Work | Done when |
-|---|---|---|
-| G3 | The general specs go (08, 09, 11, 12, FEATURES), and ARCHITECTURE's second document; rules still in force move to the documents in use | No link is dead, and no document describes a second project format. |
+Done 2026-12-22. G1: a book in the browser is kept in its database. G2: the document is a crate of its own (`book`), so the 3D
+engine can read a book without the pad; the pad's module grew 3 % gzipped, over the 1 % aimed for. G3: the general specs are
+gone, and the drawing book is the only project document described.
 
 ### The linked opening (Linked 2D, Linked opening and U5 in one)
 
@@ -127,7 +124,7 @@ It prints a loopback URL with a session token. Open it in a browser with WebGL2.
 
 ## 2. Establish the document and commands
 
-Implement the minimum document for the fixture, typed modeling commands, expected-revision checks, preview, undo/redo and versioned save/reopen. Verify that changing a shared definition updates every instance, a failed edit preserves prior state, and a reopened document reproduces geometry and units. UI, MCP and the AI client submit the same commands through one validated dispatcher. See [the document and job contracts](docs/ARCHITECTURE.md), [scene graph](docs/spec/11-scene-graph-and-objects.md) and [operators](docs/spec/12-operator-tool-and-input.md).
+Implement the minimum document for the fixture, typed modeling commands, expected-revision checks, preview, undo/redo and versioned save/reopen. Verify that changing a shared definition updates every instance, a failed edit preserves prior state, and a reopened document reproduces geometry and units. UI, MCP and the AI client submit the same commands through one validated dispatcher. See [the document and job contracts](docs/ARCHITECTURE.md) and [commands](docs/COMMANDS.md).
 
 ## 3. Qualify the native harness and MCP
 
@@ -142,7 +139,7 @@ request commits once the client's own prompt allows the call.
 
 Measure p95 frame time, snap latency and edit latency separately on the fixture and a larger instanced scene. Target a 16.7 ms frame budget for interactive orbit on the documented reference laptop. Establish edit and memory budgets from the first measurements.
 
-Expose the implemented operators and commands to the AI client through a generated tool schema, bounded inspection and exact measurement, typed plans validated before execution, and propose/approve/commit with provenance. See [operators](docs/spec/12-operator-tool-and-input.md) and [AI and agent integration](docs/spec/15-ai-and-agent-integration.md).
+Expose the implemented operators and commands to the AI client through a generated tool schema, bounded inspection and exact measurement, typed plans validated before execution, and propose/approve/commit with provenance. See [commands](docs/COMMANDS.md) and [AI and agent integration](docs/spec/15-ai-and-agent-integration.md).
 
 ## 4. Ship the offline desktop workflow
 

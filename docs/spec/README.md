@@ -23,13 +23,8 @@ relevant section below. Rust examples here illustrate contracts. Use current pub
 | Numeric, container and handle foundations | `f64` exact / `f32` preview split, units, tolerance, arenas, index masks, offset tables, spatial trees, parallelism | [01-foundations](01-foundations.md) |
 | 2D drafting | Profiles with analytic curves, sketch entities, optional constraint solver, 2D editing operators, snapping, validation | [03-profile-and-2d-drafting](03-profile-and-2d-drafting.md) |
 | Exact solids | Boundary representation, kernel adapter boundary, extrude/revolve/loft/sweep/shell, robust booleans, sections, stable topological naming, tessellation | [04-exact-solids-and-booleans](04-exact-solids-and-booleans.md) |
-| Document and commands | Entities, stable IDs, property schema, versioned persistence, commands, preview/commit, revisions, undo/redo, overrides | [07-document-commands-undo](07-document-commands-undo.md) |
-| Preview viewport | GPU abstraction, draw manager, preview shading modes, attribute-to-GPU upload, picking, snapping overlays, gizmos, sections, frame budget | [08-preview-viewport-and-gpu](08-preview-viewport-and-gpu.md) |
-| Interchange, tests, plan | Format adapters, fixtures, test strategy, benchmarks, phased roadmap mapped to milestones | [09-io-testing-and-roadmap](09-io-testing-and-roadmap.md) |
-| Scene graph | Scenes, collections, object/data separation, transforms and parenting, visibility, linked data and overrides, instancing, outliner | [11-scene-graph-and-objects](11-scene-graph-and-objects.md) |
-| Operators and tools | Operator contract, context resolution, modal lifecycle, tools, keymap, repeat/redo panel, macros, command palette | [12-operator-tool-and-input](12-operator-tool-and-input.md) |
+| Document and commands | Commands, preview and commit, versioned persistence, revisions, undo and redo, references, diagnostics | [07-document-commands-undo](07-document-commands-undo.md) |
 | AI and agents | Agent as a command client, generated tool surface, inspection/measurement, typed plans, propose/approve/commit, provenance, guardrails, local-first privacy, evaluation harness | [15-ai-and-agent-integration](15-ai-and-agent-integration.md) |
-| Feature catalogue | Checks by subject and owning document | [FEATURES](FEATURES.md) |
 
 Out of scope for this specification: final offline rendering (path tracing,
 global illumination bake), animation, rigging, simulation, sculpting brushes,
@@ -52,7 +47,7 @@ project names.
 
 | Term | Meaning |
 |---|---|
-| **Document** | The persisted project: entities, settings, units, tolerance, revision. |
+| **Document** | The persisted project: the drawing book, with its sheets, items, views and parts (V93). |
 | **Entity** | A typed, identity-bearing record (part definition, instance, profile, sheet, material, construction plane, group). |
 | **Stable ID** | A document-scoped identity that survives regeneration, editing and save/reopen. |
 | **Handle** | A runtime generational index into an arena; not persisted. |
@@ -62,17 +57,9 @@ project names.
 | **Revision** | A monotonic document version. Commands carry an expected base revision. |
 | **XGeo** | Exact geometry: boundary representation with analytic curves and surfaces, kernel-backed. |
 | **AttrMesh** | Evaluated attribute mesh: split arrays plus per-domain attribute layers. |
-| **Domain** | Vertex, Edge, Face, Corner, or CurvePoint — the element class an attribute lives on. |
-| **Layer** | A named, typed attribute array over a domain (position, normal, uv, material index, colour, any custom name). |
-| **Modifier** | A procedural geometry operation in an ordered stack that consumes and produces evaluated geometry. |
-| **EvalGraph** | The dependency graph that derives evaluated outputs from document inputs under dirty tags and caching. |
-| **Field** | A lazily evaluated per-element expression over a geometry context, materialised to a dense array on demand. |
 | **Kernel Adapter** | The narrow owned boundary to a boundary-representation kernel; kernel handles never escape. |
 | **Preview Renderer** | The interactive rasterised viewport renderer. Not a final offline renderer. |
 | **Base** | The utility layer: math, units, tolerance, containers, spatial structures, parallelism, errors. |
-| **Scene** | A tree of collections containing objects, with its own settings and camera. |
-| **Collection** | A named, nestable grouping node controlling organisation and visibility; may link objects defined elsewhere. |
-| **Object** | A placed instance of data: transform, parent, visibility, modifier ownership and material slots. |
 | **Mode** | A profile of command groups and gestures in [COMMANDS](../COMMANDS.md#modes). |
 | **Context** | The derived answer to "what is the operator acting on, in which mode and editor". |
 | **Operator** | The unit that turns an intent into a validated command and transaction; has a poll, exec and optional modal loop. |
@@ -106,5 +93,5 @@ project names.
 ## Definition of done
 
 Follow [the active queue](../../PLAN.md#now-and-next) and [repository gates](../../AGENTS.md#steps-and-gates).
-Verify relevant [FEATURES](FEATURES.md) rows. For geometry, check analytic fixtures, deterministic
+Pass the step's own done-when. For geometry, check analytic fixtures, deterministic
 results and typed failures with the document unchanged. Record durable [decisions](../DECISIONS.md).
