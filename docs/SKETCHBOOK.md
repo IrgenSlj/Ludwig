@@ -32,7 +32,7 @@ Outside the two crates:
   `drafting`, the same exports run Ludwig's 2D drafting tools on top of the pad's: the second module, which the
   pad loads on its first Design, and Ludwig 2D (the site's root, or `?program=ludwig`, with a book of its own) from the start;
   only it exports the call and its commit. It
-  finds no region itself: it asks the page through two imports (`analysis.ask`, `analysis.take`), and the page
+  finds no region itself: it asks the page through two imports (`modules.ask`, `modules.take`), and the page
   carries the question's bytes to a third module, `analysis.wasm` (`crates/analysis-web`), loaded after first
   paint; until then Boundary is refused as not loaded. Commands and chrome state cross as JSON. Scene changes
   cross as little-endian records: each item carries an `f64` origin and its points as `f32` offsets from it, so

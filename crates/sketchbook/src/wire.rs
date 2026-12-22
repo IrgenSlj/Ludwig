@@ -55,6 +55,7 @@ use crate::pad::{Command, Config, Effects, Pad, Request};
 use crate::scene::Delta;
 use crate::taps::Pointer;
 use crate::{Dir2, Point2, Vec2};
+use ludwig_book::edit;
 use ludwig_book::json::{self, FromJson};
 use ludwig_book::paint::{Geom, Part};
 use ludwig_book::within::Within;
@@ -452,6 +453,21 @@ impl Bridge {
     pub fn parts(&mut self) -> u32 {
         let json = self.pad.book().of_parts().to_json();
         self.put(json.as_bytes())
+    }
+
+    /// Has the sections cut by `ask`: the least of the book in, the cuts out ([`ludwig_book::section::Cut`]), both as JSON;
+    /// `None` while nobody can answer.
+    pub fn cut_by(mut self, ask: fn(&[u8]) -> Option<Vec<u8>>) -> Self {
+        self.pad.follow_with(edit::follower(move |book| {
+            let answer = ask(book.of_parts().to_json().as_bytes())?;
+            json::from_str(std::str::from_utf8(&answer).ok()?).ok()
+        }));
+        self
+    }
+
+    /// Cuts the sections again ([`Pad::follow`]); returns the effects' bits.
+    pub fn follow(&mut self) -> u32 {
+        self.pad.follow().bits()
     }
 
     /// Runs the call `{"id", "args", "checks"}` in the first `len` bytes of the buffer, dry (`Pad::call`). Writes

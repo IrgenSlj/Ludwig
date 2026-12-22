@@ -7,8 +7,9 @@
 //!
 //! Build: `cargo build -p ludwig-sketchbook-web --target wasm32-unknown-unknown --profile wasm`. With the feature
 //! `drafting` the same exports run a session with Ludwig's 2D drafting tools on top of the pad's: the second module,
-//! which the pad's client loads on a page of its own. That module finds regions through two imports, `analysis.ask`
-//! and `analysis.take`, which the page fills from its third module, `ludwig-analysis-web` (`docs/PLANE.md` 11.4a).
+//! which the pad's client loads on a page of its own. That module asks others through two imports, `modules.ask` and
+//! `modules.take`: the page passes a question about regions to `ludwig-analysis-web` (`docs/PLANE.md` 11.4a), and one for
+//! the sections of the book to `ludwig-solid-web`.
 
 use std::cell::RefCell;
 
@@ -39,31 +40,37 @@ fn with(f: impl FnOnce(&mut Bridge) -> u32) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_new(seed: u32, epoch_ms: f64) -> u32 {
     let bridge = Bridge::new(Config { project: "sketch".into(), seed, epoch_ms, catalogue: catalogue() });
-    PAD.with(|p| *p.borrow_mut() = Some(bridge));
     #[cfg(all(feature = "drafting", target_arch = "wasm32"))]
-    ludwig_drafting::analysis(analysis::ask);
+    let bridge = {
+        ludwig_drafting::analysis(|question| modules::ask(modules::ANALYSIS, question));
+        bridge.cut_by(|book| modules::ask(modules::SOLID, book))
+    };
+    PAD.with(|p| *p.borrow_mut() = Some(bridge));
     Bridge::all()
 }
 
-/// The drafting tools' region questions, sent to the page's analysis module as bytes.
+/// Questions to the page's other modules, sent as bytes.
 #[cfg(all(feature = "drafting", target_arch = "wasm32"))]
 #[allow(unsafe_code)]
-mod analysis {
-    #[link(wasm_import_module = "analysis")]
+mod modules {
+    /// Which module is asked, by the number the page knows it by (`apps/pad/wasm.js`, `Modules`).
+    pub(crate) const ANALYSIS: u32 = 0;
+    pub(crate) const SOLID: u32 = 1;
+
+    #[link(wasm_import_module = "modules")]
     unsafe extern "C" {
-        /// Hands the analysis module `len` bytes at `question`; returns its answer's length, or -1 until it has
-        /// loaded.
+        /// Hands the module `of` `len` bytes at `question`; returns its answer's length, or -1 until it has loaded.
         #[link_name = "ask"]
-        fn page_ask(question: *const u8, len: u32) -> i32;
+        fn page_ask(of: u32, question: *const u8, len: u32) -> i32;
         /// Copies the answer just measured to `answer`.
         #[link_name = "take"]
         fn page_take(answer: *mut u8);
     }
 
-    /// The analysis module's answer; `None` until it has loaded.
-    pub(crate) fn ask(question: &[u8]) -> Option<Vec<u8>> {
+    /// The module's answer; `None` until it has loaded.
+    pub(crate) fn ask(of: u32, question: &[u8]) -> Option<Vec<u8>> {
         // SAFETY: the page reads `len` bytes at `question` during the call and keeps no pointer to them.
-        let n = unsafe { page_ask(question.as_ptr(), question.len() as u32) };
+        let n = unsafe { page_ask(of, question.as_ptr(), question.len() as u32) };
         let mut answer = vec![0; usize::try_from(n).ok()?];
         // SAFETY: the page writes the answer it just measured, `answer.len()` bytes, and keeps no pointer to it.
         unsafe { page_take(answer.as_mut_ptr()) };
@@ -162,6 +169,14 @@ pub extern "C" fn pad_call(len: u32) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_parts() -> u32 {
     with(|b| b.parts())
+}
+
+/// Cuts the sections again (`Bridge::follow`): the 3D module has come.
+#[cfg(feature = "drafting")]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_follow() -> u32 {
+    with(Bridge::follow)
 }
 
 /// Commits the proposal (`Bridge::commit`).

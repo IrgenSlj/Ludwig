@@ -28,6 +28,7 @@ mod refs;
 mod region;
 mod rig;
 mod section;
+mod section_line;
 mod straight_shapes;
 mod tangent_circle;
 mod tangent_polyline;

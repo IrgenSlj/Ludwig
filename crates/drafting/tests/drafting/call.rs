@@ -3,7 +3,7 @@
 
 use crate::rig::{Rig, bits, on, path, typed};
 use ludwig_book::json::{self, FromJson, Value};
-use ludwig_book::model::{Body, Edge, Item, Rect};
+use ludwig_book::model::{Body, Definition, Edge, Item, PartId, Rect};
 use ludwig_drafting::ENTRIES;
 use ludwig_drafting::refs::{Ref, TOL};
 use ludwig_plane::guide::Guide;
@@ -143,10 +143,20 @@ fn each_advertised_example_is_a_successful_dry_call() {
     };
     let below = Edit::MoveSheet { sheet: of.clone(), above: None };
     let leaf = Edit::Add { sheet: of, id: id.clone(), pen: *pen, layer: None, body: body.clone() };
+    // What the section example cuts.
+    let def = Definition {
+        name: "Room".into(),
+        of: SheetId("plan".into()),
+        outline: id.clone(),
+        holes: vec![],
+        depth: 90.0,
+        places: vec![Frame::plan(Default::default())],
+    };
+    let part = Edit::AddPart { id: PartId("part".into()), def };
     edit::commit(
         &mut book,
         &mut History::default(),
-        vec![stop, room, plan, floor, under, cut, drawn("frame"), drawn("glass"), door, below, leaf, laid],
+        vec![stop, room, plan, floor, under, cut, drawn("frame"), drawn("glass"), door, below, leaf, laid, part],
         Stamp { nonce: 1, at_ms: 2 },
     )
     .unwrap();
@@ -157,7 +167,7 @@ fn each_advertised_example_is_a_successful_dry_call() {
     for (entry, call) in ENTRIES.iter().filter_map(|entry| entry.call().map(|call| (entry, call))) {
         let args = json::parse(call.example).unwrap();
         assert!(matches!(args, json::Value::Obj(_)), "{}", entry.id);
-        let figure = ["extrude", "make_block", "place_block", "take_apart"].contains(&entry.id);
+        let figure = ["extrude", "make_block", "place_block", "take_apart", "section"].contains(&entry.id);
         let on = if figure { "plan" } else { &*page.0 };
         r.pad.command(Command::Select { sheet: on.into() }).unwrap();
         if call.reads() {

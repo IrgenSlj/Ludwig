@@ -1,6 +1,6 @@
 // Wires the pad module to the canvas, the input and the chrome. The pad says what changed; this file redraws it.
 
-import { instantiate, Analysis, Files, Pad, FX } from './wasm.js';
+import { instantiate, Analysis, Files, Modules, Pad, FX } from './wasm.js';
 import { attach } from './input.js';
 import { Painter } from './paint.js';
 import { Chrome } from './chrome.js';
@@ -66,7 +66,10 @@ async function main() {
   // The pad says what to keep for next time; it is written when it changes.
   let kept = stored(PREFS) || '';
   let analysis = LUDWIG || leftIn(kept, 'design') ? new Analysis() : null;
-  const exports = await instantiate(analysis ? DRAFTING_WASM : PAD_WASM, analysis);
+  let solids = null;
+  /** What the drafting module may ask: regions, and the sections of the book. */
+  const modules = (regions) => new Modules(regions.serve, (book) => solids && solids.cut(book));
+  const exports = await instantiate(analysis ? DRAFTING_WASM : PAD_WASM, analysis && modules(analysis));
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
   const pad = new Pad(exports, seed, Date.now());
   if (LUDWIG) pad.command({ do: 'program', program: 'ludwig' });
@@ -183,7 +186,7 @@ async function main() {
   let loading = null;
   const design = async (mode) => {
     const link = new Analysis();
-    const x = await instantiate(DRAFTING_WASM, link);
+    const x = await instantiate(DRAFTING_WASM, modules(link));
     store();
     const book = pad.book();
     const prefs = { ...pad.chrome().prefs, mode };
@@ -234,7 +237,7 @@ async function main() {
     ludwig: LUDWIG, mode, launch, files, fx, drafting, pictures: painter.pictures, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
   });
 
-  const solids = new Solids(document, () => pad.parts(), (text) => chrome.toast(text));
+  solids = new Solids(document, () => pad.parts(), (text) => chrome.toast(text), () => fx(pad.follow()));
 
   const keep = (prefs) => {
     const text = JSON.stringify(prefs);

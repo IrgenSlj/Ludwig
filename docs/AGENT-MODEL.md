@@ -133,6 +133,8 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   block's sheet and draw there.
 - **Groups** (R4): `group` ties items so that the hand picks and moves them as one, `ungroup` dissolves the groups of the items named. An
   item's reading names its `group`. A call still carries what it names and no more; the proposal says when it leaves part of a group.
+- **Sections** (S1b): `section` cuts the parts upright along the line `from` … `to` of a figure, seen from the right of the line, and makes a
+  figure of its own. `place_view` shows it on a page. Its lines follow the parts after every call and cannot be moved or deleted.
 - **A new figure** (L5): over a saved book the row `new_figure` makes one, and the proposal names its id to open it by. In an
   open window the row is not offered: the sheets are the person's to add to (`other_sheet`).
 - **A file's blocks** come in with `import_dxf` as blocks on sheets of their own, each named in the proposal (R3).

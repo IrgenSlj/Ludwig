@@ -61,6 +61,8 @@ pub static LAYER: C =
     C::new("layer", "Layer", F::Sheet, T::Make, L::Instant).alias("LA").ludwig(Planned).needs(Needs::WRITE);
 /// Shows a figure, a sheet drawn in model mm, on the page at 1:N.
 pub static PLACE_VIEW: C = op("place_view", "Place view", F::Sheet, T::Draw, "PV");
+/// Cuts the parts along a line of a figure: a figure of its own, which follows them and a page can show.
+pub static SECTION: C = op("section", "Section", F::Sheet, T::Draw, "SEC");
 /// Makes a block of the selected items: a figure of its own, and a copy of it where they lay.
 pub static MAKE_BLOCK: C = on_selection("make_block", "Make block", "BL");
 /// Places a copy of a block, which follows it.
@@ -96,7 +98,6 @@ pub static LEVEL: C = op("level", "Level", F::Building, T::Make, "LV");
 pub static AREA: C = look("area", "Area", L::Operator, "AA");
 /// A reading that keeps nothing; the pad lays a plain dimension instead (G4).
 pub static MEASURE: C = look("measure", "Measure", L::Tool, "ME").needs(Needs::SCALE);
-pub static SECTION: C = C::new("section", "Section", F::Check, T::Look, L::Tool).alias("SEC").ludwig(Built);
 pub static CHECK: C = look("check", "Check", L::Instant, "CHK");
 pub static COMPARE: C = look("compare", "Compare", L::Operator, "CMP");
 pub static OPTION: C = C::new("option", "Option", F::Document, T::File, L::Instant).alias("OPT").ludwig(Planned);

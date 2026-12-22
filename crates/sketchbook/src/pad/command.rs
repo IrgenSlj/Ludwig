@@ -426,6 +426,7 @@ impl Pad {
             edit::redo(&mut self.book, &mut self.history, stamp)
         };
         if done {
+            self.cut_again(stamp);
             self.book_changed();
             self.scene.sync(&self.book, &self.sheet, &mut self.cache);
             self.work_on(self.sheet.clone());
@@ -439,6 +440,8 @@ impl Pad {
         self.book = book;
         self.book_changed();
         self.history = Default::default();
+        let stamp = self.stamp();
+        self.cut_again(stamp);
         self.cache = Default::default();
         self.scene.reset();
         self.away.clear();

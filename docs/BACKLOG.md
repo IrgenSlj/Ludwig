@@ -30,6 +30,9 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **Groups (R4).** On the test site: select some items, then hold the key Select for Group and Ungroup, or press Ctrl G and Ctrl Shift G. To
   look at: the two icons, their place under Select, and that a second tap at the same spot picks the one item under it. Until
   you say otherwise they stay.
+- **Sections (S1b).** On the test site: with a part made, the key Section on a figure. To look at: its icon; three picks, the line's two ends and
+  then the side to look at, with an arrow at each end; the cut in 0.50 mm lines without a hatch; "Section 1" in the list Model, and Place view
+  to put it on a page. Until you say otherwise it stays.
 - **The legend and the looks to start from (P3).** On the test site: Layers, a sheet's Edit, Prints and Legend. To look at: a thin frame over
   the title block, a sample and the layer's name in 2.5 mm letters, no heading; the colours of Permit, Fire and Planting; the words
   they find layers by. Until you say otherwise they stay.

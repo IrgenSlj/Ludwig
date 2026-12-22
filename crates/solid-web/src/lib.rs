@@ -1,8 +1,8 @@
 //! The 3D module of Ludwig's page (PLAN L5): the parts of the open book as solids on Ludwig's own kernel, and the
 //! view they are seen and picked in, behind plain exported functions.
 //!
-//! The page loads it when 3D is first opened and hands it the parts of the book after each change. It never changes a
-//! book: an edit goes to the pad's session, and this follows. The page writes into the exchange buffer ([`io_reserve`])
+//! The page loads it when 3D is first opened, or when a book has a section to cut, and hands it the parts of the book after
+//! each change. It never changes a book: an edit goes to the pad's session, and this follows. The page writes into the exchange buffer ([`io_reserve`])
 //! and reads each answer from [`io_ptr`]; [`Host`] has the rules, and this file only the export attributes.
 //!
 //! Build: `cargo build -p ludwig-solid-web --target wasm32-unknown-unknown --profile wasm`.
@@ -57,6 +57,19 @@ pub extern "C" fn solid_follow(n: u32) -> u32 {
         Ok(parts) => put(parts),
         Err(why) => REFUSED | put(why),
     }
+}
+
+/// Cuts the sections of the book in the buffer's first `n` bytes ([`Host::cut`]); the length of the cuts' JSON, or
+/// [`REFUSED`] plus the length of the reason.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_cut(n: u32) -> u32 {
+    let mut book = IO.with(|io| std::mem::take(&mut *io.borrow_mut()));
+    book.truncate(n as usize);
+    HOST.with(|h| match h.borrow_mut().cut(&book) {
+        Ok(cuts) => put(cuts),
+        Err(why) => REFUSED | put(why),
+    })
 }
 
 /// The mesh of the part at `i` ([`Host::mesh`]); its length, 0 for a part with no solid.

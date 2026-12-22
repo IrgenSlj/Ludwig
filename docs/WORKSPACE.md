@@ -30,7 +30,7 @@ The live graph for a host depends on its selected features.
 | drafting | 5 | 2D tools plugged into the book session, typed calls, reference resolution, transforms, hatches and dimensions. Local analysis by default | book, material, math, ops, plane, sketchbook | — |
 | agent | 5 | [Drawing port and tools](AGENT-MODEL.md), session adapter, checks, proposals, approval and direct loop | book, llm, sketchbook | drafting |
 | mcp | 6 | Protocol discovery, bounded framing, tool dispatch, approval modes and transcript replay | agent | drafting, sketchbook |
-| cli | 6 | Native entry point, saved books, direct agent, stdio and HTTP hosts, comparison runner and backend selection | agent, book, drafting, geometry, geometry-occt, kernel, llm, local, mcp, qualify, sketchbook | engine, math, plane |
+| cli | 6 | Native entry point, saved books, direct agent, stdio and HTTP hosts, comparison runner and backend selection | agent, book, drafting, engine, geometry, geometry-occt, kernel, llm, local, mcp, qualify, sketchbook | math, plane |
 | sketchbook-web | 6 | Pad and drafting Wasm exports, drafting imports for deferred analysis | drafting*, sketchbook | — |
 | analysis-web | 6 | Wasm export for region queries after first paint | plane | math |
 | files-web | 6 | The files module of the page: a sheet as SVG, PDF or DXF from the book's text, and what was left out; a DXF file as a drawing to import; loaded after first paint | book | — |

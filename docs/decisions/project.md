@@ -172,18 +172,20 @@ The index is [DECISIONS.md](../DECISIONS.md).
 
 ## A section is a figure the engine fills (S1b, 2026-12-22)
 
-- **Status:** the record and the engine built 2026-12-22; the page and the call next.
+- **Status:** built 2026-12-22, by hand and by call, in the page and over a saved book.
 - **Decision.** A section is a figure whose plane is the cutting plane. It is as wide as the model: a view's part (`within`) shows
   less of it. The engine cuts the parts by that plane exactly, and the lines are kept in the book as ordinary paths. So a page at
   1:N, a dimension, the PDF and the DXF read them as any other line, and a reader without an engine still has them.
-- **It follows the drawing.** After a change of the parts the engine cuts again, and what it finds is added to the same step: one undo
-  takes the drawing and its section back. A line that is still there keeps its look, its layer, its group and the names of its spans,
+- **It follows the drawing.** A host with an engine gives its session a follower. After each change the engine cuts again, in the same
+  step and the same revision, so one undo takes the drawing and its section back. The page's 3D module comes for this when a
+  book has a section, with 3D closed or open; while it is on its way the old cut stays, and it is brought up when the module is there. A line that is still there keeps its look, its layer, its group and the names of its spans,
   so what is measured on it goes on.
 - **Not by hand.** No edit moves, reshapes or deletes a cut line, and no edit makes one: only the host hands in what the engine cut.
   What a person draws beside the lines is theirs.
 - **The side.** The line runs from its first point to its second, and the section is seen from the right of it, x along the line and y up. It
   shows what lies on the plane and to the left of it.
 - **No stale line.** Where the engine can't cut exactly (a slant through a round face, until S3), the section is empty and says why.
+- **Not yet:** the line of the section is not marked on the figure it was cut from, and a cut has no hatch, as a part has no material yet.
 - **Rejected:** the cut made when a page is painted (the pad, the CLI and the files would each need the engine, and a dimension would have
   nothing to stand on); a view that holds the plane (two views of one section would be two sections).
 - **Would reverse:** a model whose cuts are too large to keep in the book.

@@ -7,10 +7,10 @@ const REFUSED = 0x80000000;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
-/** Instantiates a module from bytes or a URL. The drafting module takes `analysis`, the link to its region work. */
-export async function instantiate(source, analysis = null) {
+/** Instantiates a module from bytes or a URL. The drafting module takes `modules`, the link to those it asks. */
+export async function instantiate(source, modules = null) {
   let exports;
-  const imports = analysis ? { analysis: analysis.link(() => exports.memory) } : {};
+  const imports = modules ? { modules: modules.link(() => exports.memory) } : {};
   let bytes = source;
   if (!(source instanceof ArrayBuffer || ArrayBuffer.isView(source))) {
     const res = await fetch(source);
@@ -21,42 +21,60 @@ export async function instantiate(source, analysis = null) {
   return exports;
 }
 
+/** Hands a module `bytes` through its buffer and copies the answer out; `run` is the export that answers. */
+export function served(x, run, bytes) {
+  const at = x.io_reserve(bytes.length);
+  new Uint8Array(x.memory.buffer, at, bytes.length).set(bytes);
+  const n = x[run](bytes.length);
+  const answer = new Uint8Array(x.memory.buffer, x.io_ptr(), n & 0x7fffffff).slice();
+  if (n & REFUSED) throw new Error(dec.decode(answer));
+  return answer;
+}
+
 /**
- * The analysis module (docs/PLANE.md 11.4a): the region work the drafting module does not link. That module asks
- * through two imports; this class copies the question in and the answer out. Until `load` has finished a question
- * gets -1, and the tool says the analysis tools have not loaded yet.
+ * The modules the drafting module asks through its two imports: the region work it does not link (docs/PLANE.md 11.4a)
+ * and the cut of the solids. Each is a function from a question's bytes to the answer's, or to null while its module has
+ * not loaded; its place is the number it is asked by. This class only copies the bytes.
  */
+export class Modules {
+  answer = null;
+
+  constructor(...serve) {
+    this.serve = serve;
+  }
+
+  /** The imports; `memory()` is the asking module's memory once it exists. */
+  link(memory) {
+    return {
+      ask: (of, ptr, len) => {
+        this.answer = this.serve[of]?.(new Uint8Array(memory().buffer, ptr, len)) ?? null;
+        return this.answer ? this.answer.length : -1;
+      },
+      take: (ptr) => new Uint8Array(memory().buffer, ptr, this.answer.length).set(this.answer),
+    };
+  }
+}
+
+/** The analysis module: regions and offsets. Until `load` has finished the tools say it has not loaded yet. */
 export class Analysis {
   x = null;
-  answer = null;
 
   /** Loads the module from bytes or a URL. */
   async load(source) {
     this.x = await instantiate(source);
   }
 
-  /** The drafting module's `analysis` imports; `memory()` is its memory once it exists. */
-  link(memory) {
-    return {
-      ask: (ptr, len) => {
-        const x = this.x;
-        if (!x) return -1;
-        try {
-          const at = x.io_reserve(len);
-          new Uint8Array(x.memory.buffer, at, len).set(new Uint8Array(memory().buffer, ptr, len));
-          const n = x.analysis_serve(len);
-          this.answer = new Uint8Array(x.memory.buffer, x.io_ptr(), n).slice();
-          return n;
-        } catch (e) {
-          // A trap leaves the module unusable: drop it, so the tools refuse rather than the page stopping.
-          this.x = null;
-          console.error(e);
-          return -1;
-        }
-      },
-      take: (ptr) => new Uint8Array(memory().buffer, ptr, this.answer.length).set(this.answer),
-    };
-  }
+  serve = (question) => {
+    if (!this.x) return null;
+    try {
+      return served(this.x, 'analysis_serve', question);
+    } catch (e) {
+      // A trap leaves the module unusable: drop it, so the tools refuse rather than the page stopping.
+      this.x = null;
+      console.error(e);
+      return null;
+    }
+  };
 }
 
 /**
@@ -167,6 +185,11 @@ export class Pad {
   /** The drafting module only: the parts and the paths they are made from, as the 3D module takes them. */
   parts() {
     return this.bytes(this.x.pad_parts()).slice();
+  }
+
+  /** The drafting module only: cuts the sections again, now that the 3D module has come; returns effect bits. */
+  follow() {
+    return this.x.pad_follow();
   }
 
   /** The drafting module only: commits the identified proposal; returns effect bits. */

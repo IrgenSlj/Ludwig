@@ -72,6 +72,18 @@ fn again(
     edits
 }
 
+/// The name asked for, when no sheet has it; else the first free one of its kind: `Block 1`.
+pub(crate) fn named(cx: &Cx, kind: &str, name: Option<String>) -> Result<String, String> {
+    let taken = |name: &str| cx.book.sheets.iter().any(|s| !s.head.meta.deleted && s.head.name == name);
+    match name.map(|n| n.trim().to_owned()) {
+        Some(name) if name.is_empty() || taken(&name) => {
+            Err(format!("a {} needs a name no sheet has", kind.to_ascii_lowercase()))
+        }
+        Some(name) => Ok(name),
+        None => Ok((1..).map(|n| format!("{kind} {n}")).find(|n| !taken(n)).unwrap_or_default()),
+    }
+}
+
 /// A block of the items, its origin at `base`, and a copy of it where they lay.
 fn make(cx: &mut Cx, items: &[ItemId], base: Point2, name: Option<String>) -> Result<Vec<Edit>, String> {
     let sheet = figure(cx)?;
@@ -85,12 +97,7 @@ fn make(cx: &mut Cx, items: &[ItemId], base: Point2, name: Option<String>) -> Re
     if goes.is_empty() {
         return Err(NOTHING.into());
     }
-    let taken = |name: &str| cx.book.sheets.iter().any(|s| !s.head.meta.deleted && s.head.name == name);
-    let name = match name.map(|n| n.trim().to_owned()) {
-        Some(name) if name.is_empty() || taken(&name) => return Err("a block needs a name no sheet has".into()),
-        Some(name) => name,
-        None => (1..).map(|n| format!("Block {n}")).find(|n| !taken(n)).unwrap_or_default(),
-    };
+    let name = named(cx, "Block", name)?;
     let (block, copy) = (SheetId(format!("sheet-{}", cx.ids.item(None).0)), cx.ids.item(Some(sheet)));
     let anchor = placed::block_anchor(&block, frame);
     let mut edits = vec![Edit::AddSheet { id: block.clone(), name, kind: SheetKind::Paper, anchor }];
@@ -215,8 +222,8 @@ pub(crate) fn apart_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String>
 }
 
 /// Where a pick goes: on the target by the pointer, or there.
-fn pick(at: Point2, cx: &mut Cx) -> (Point2, Draft) {
-    let (curves, hit) = target(at, cx, None, &[]);
+pub(crate) fn pick(at: Point2, last: Option<Point2>, cx: &mut Cx) -> (Point2, Draft) {
+    let (curves, hit) = target(at, cx, last, &[]);
     let parts = hit.iter().map(|s| crate::mark::mark(s, cx.units_per_px)).collect();
     (picked(at, &curves, hit.as_ref()).0, Draft { parts, hidden: Vec::new() })
 }
@@ -231,9 +238,9 @@ pub(crate) fn make_tool() -> Box<dyn Tool> {
 impl Tool for Make {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
         match *ev {
-            Event::Hover { p } | Event::Move { p } => Outcome::draft(pick(p.at, cx).1),
+            Event::Hover { p } | Event::Move { p } => Outcome::draft(pick(p.at, None, cx).1),
             Event::End { p, .. } => {
-                let base = pick(p.at, cx).0;
+                let base = pick(p.at, None, cx).0;
                 match figure(cx).map(|_| make(cx, &self.0, base, None)) {
                     Ok(Ok(edits)) => Outcome::done(edits),
                     Ok(Err(_)) => Outcome::refusal(NOTHING),
@@ -292,7 +299,7 @@ impl Placer {
             Err(why) if place => return Outcome::refusal(why),
             Err(_) => return Outcome::clear(),
         };
-        let (at, mut draft) = pick(at, cx);
+        let (at, mut draft) = pick(at, None, cx);
         let laid = Laid { at, turn: self.turn, size: 1.0, mirrored: false };
         if place {
             let id = cx.ids.item(cx.book.sheet(cx.sheet));

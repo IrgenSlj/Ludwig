@@ -112,7 +112,12 @@ impl Client {
 
     /// Proposes a row on the current revision and commits it; the proposal's record.
     fn draw(&mut self, row: &str, args: Value) -> Value {
-        let read = self.call("inspect", json!({"what": "items"})).unwrap();
+        self.draw_on(json!({"what": "items"}), row, args)
+    }
+
+    /// The same on the sheet the query opens.
+    fn draw_on(&mut self, query: Value, row: &str, args: Value) -> Value {
+        let read = self.call("inspect", query).unwrap();
         let scope = json!({"revision": read["revision"], "sheet": read["sheet"], "row": row, "args": args});
         let proposed = self.call("propose", scope).unwrap();
         assert_eq!(proposed["ok"], true, "{proposed}");
@@ -178,6 +183,35 @@ fn a_line_drawn_over_mcp_is_saved_and_reopens() {
     again.call("commit", json!({"proposal": proposed["proposal"]})).unwrap();
     assert_eq!(lines_on(&path), 2);
     again.close();
+}
+
+/// The lines of the book's one section, each as long as it is wide.
+fn cut_on(path: &Path) -> Vec<f64> {
+    let book = Book::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let (sheet, _) = ludwig_book::section::sections(&book).next().unwrap();
+    let wide = |i: &ludwig_book::model::Item| {
+        let Body::Path(line) = &i.body else { panic!() };
+        let x = || line.path.spans().map(|s| s.to().x);
+        x().fold(f64::MIN, f64::max) - x().fold(f64::MAX, f64::min)
+    };
+    sheet.live().map(wide).collect()
+}
+
+#[test]
+fn a_section_drawn_over_mcp_is_cut_and_follows_in_the_saved_book() {
+    let path = book("section", EMPTY);
+    let mut client = Client::start(&path, &[]);
+    let made = client.draw("new_figure", json!({"name": "Plan"}));
+    let on = json!({"what": "items", "sheet": made["figures"][0]["id"]});
+    let mut draw = |row: &str, args: Value| client.draw_on(on.clone(), row, args);
+    let made = draw("rectangle", json!({"corners": [[0.0, 0.0], [1200.0, 1450.0]]}));
+    let outline = &made["made"][0]["id"];
+    draw("extrude", json!({"outline": outline, "depth": 90.0}));
+    draw("section", json!({"from": [0.0, 700.0], "to": [1200.0, 700.0], "name": "Section A"}));
+    assert_eq!(cut_on(&path), [1200.0]);
+    draw("move_edge", json!({"edges": [{"item": outline, "span": 1}], "by": 300.0}));
+    assert_eq!(cut_on(&path), [1500.0], "cut again in the save of the change");
+    client.close();
 }
 
 #[test]

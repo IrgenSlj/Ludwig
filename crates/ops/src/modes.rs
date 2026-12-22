@@ -178,7 +178,7 @@ pub static DESIGN: Profile = Profile {
         &Group { id: "blocks", name: "Blocks", rows: &[&l::PLACE_BLOCK, &l::MAKE_BLOCK, &l::TAKE_APART] },
         &Group { id: "annotate", name: "Annotate", rows: &[&s::DIMENSION, &s::TEXT, &s::HATCH, &l::BOUNDARY] },
         &Group { id: "area", name: "Area", rows: &[&l::AREA] },
-        &Group { id: "issue", name: "Issue", rows: &[&s::EDIT_PAPER, &l::PLACE_VIEW] },
+        &Group { id: "issue", name: "Issue", rows: &[&s::EDIT_PAPER, &l::PLACE_VIEW, &l::SECTION] },
     ],
     awake: true,
 };
@@ -195,6 +195,7 @@ pub static SOLID: Profile = Profile {
         },
         // The figure's edge moves and every solid made from it follows, side by side on the screen.
         &Group { id: "edges", name: "Edges", rows: &[&l::MOVE_EDGE] },
+        &Group { id: "section", name: "Section", rows: &[&l::SECTION] },
     ],
     awake: true,
 };

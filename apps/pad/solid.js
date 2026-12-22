@@ -1,9 +1,9 @@
 // The solids beside the sheet (PLAN L5): the parts of the open book, painted from what the 3D module gives
 // (crates/solid-web). The module has every rule: it builds the solids on Ludwig's own kernel, holds the view and says
-// which face lies under the pointer. This file fetches it when 3D is first opened, fills the graphics buffers and
-// passes the pointer on.
+// which face lies under the pointer; it also cuts the book's sections, with 3D open or not. This file fetches it when 3D
+// is first opened or a section is to be cut, fills the graphics buffers and passes the pointer on.
 
-import { instantiate } from './wasm.js';
+import { instantiate, served } from './wasm.js';
 import { esc } from './dom.js';
 
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
@@ -62,16 +62,21 @@ const PICKED = [[0.663, 0.761, 0.941, 1], [0.361, 0.51, 0.78, 1]];
 const INK = [[0.118, 0.125, 0.149, 1], [0.118, 0.125, 0.149, 1]];
 
 export class Solids {
-  /** `parts()` gives the book's parts as the module takes them; `say(text)` tells the person something. */
-  constructor(doc, parts, say) {
+  /**
+   * `parts()` gives the book's parts as the module takes them; `say(text)` tells the person something; `came()` is called
+   * when the module has come and a section waits to be cut.
+   */
+  constructor(doc, parts, say, came) {
     this.canvas = doc.getElementById('solid');
     this.facts = doc.getElementById('solid-facts');
     this.body = doc.body;
     this.parts = parts;
     this.say = say;
+    this.came = came;
     this.on = false;
-    this.x = null; // the module's exports, once 3D was opened
+    this.x = null; // the module's exports, once it was needed
     this.loading = null;
+    this.opening = null; // the first opening of 3D, until its painter stands
     this.stale = true; // the book changed since the module read it
     this.rows = [];
     this.meshes = new Map(); // part id -> its buffers
@@ -89,21 +94,46 @@ export class Solids {
     this.body.classList.toggle('solid', on);
     this.canvas.hidden = this.facts.hidden = !on;
     if (!on) return;
-    if (this.x) return this.again();
+    if (this.gl) return this.again();
     this.facts.textContent = 'Opening 3D…';
-    this.loading ??= instantiate(SOLID_WASM)
-      .then((x) => {
+    this.opening ??= this.load()
+      .then(() => {
         this.paint(); // where the browser cannot, 3D stays closed and says why
-        this.x = x;
         this.size();
         this.again();
       })
       .catch((e) => {
-        this.loading = null; // the next opening tries again
+        this.gl = null;
         this.facts.textContent = '3D did not open.';
         this.say(`3D did not open: ${e.message}`);
-      });
+      })
+      .finally(() => (this.opening = null)); // the next opening tries again
   }
+
+  /** Loads the module, once; after a failure the next call tries again. */
+  load() {
+    this.loading ??= instantiate(SOLID_WASM)
+      .then((x) => (this.x = x))
+      .catch((e) => {
+        this.loading = null;
+        throw e;
+      });
+    return this.loading;
+  }
+
+  /** The sections of the book in `question` (`Pad.parts`), cut; null while the module is on its way (`came`). */
+  cut = (question) => {
+    if (this.x) {
+      try {
+        return served(this.x, 'solid_cut', question);
+      } catch (e) {
+        console.error(e);
+        return null;
+      }
+    }
+    this.load().then(this.came, (e) => this.say(`The sections are not cut: ${e.message}`));
+    return null;
+  };
 
   /** The book changed. */
   changed() {
@@ -113,7 +143,7 @@ export class Solids {
 
   /** Draws at the next frame, following the book first where it changed. */
   again() {
-    if (this.due || !this.on || !this.x) return;
+    if (this.due || !this.on || !this.gl) return;
     this.due = requestAnimationFrame(() => {
       this.due = 0;
       if (!this.on) return;

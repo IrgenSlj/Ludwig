@@ -152,6 +152,7 @@ fn the_rows_are_the_callable_catalogue() {
                 "make_block",
                 "place_block",
                 "take_apart",
+                "section",
                 "extrude",
                 "edit_paper",
                 "group",

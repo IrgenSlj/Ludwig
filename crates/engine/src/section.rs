@@ -10,7 +10,6 @@ use ludwig_geometry::DVec3;
 use ludwig_geometry::kernel::{CurveKind, EdgeInfo, KernelAdapter, SectionLoop, SectionPlane, ShapeKey};
 use ludwig_geometry::placement::Placement;
 
-use crate::build::kernel_error;
 use crate::region::Refusal;
 use crate::solids::{Measures, Placed};
 
@@ -106,7 +105,7 @@ pub(crate) fn cut<'a>(
                 loops.extend(lay(raw));
                 continue;
             }
-            let raw = kernel.section(shape, &local).map_err(kernel_error)?;
+            let raw = kernel.section(shape, &local).map_err(|e| Refusal::new(e.code.as_str(), e.detail))?;
             let laid = lay(&raw);
             dimensions.extend(self::dimensions(&laid));
             loops.extend(laid);

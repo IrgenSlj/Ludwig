@@ -7,7 +7,7 @@
 #![forbid(unsafe_code)]
 
 mod build;
-mod cut;
+pub mod cut;
 mod naming;
 mod region;
 pub mod section;

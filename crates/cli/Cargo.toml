@@ -23,6 +23,7 @@ ludwig-agent = { path = "../agent" }
 ludwig-mcp = { path = "../mcp" }
 ludwig-drafting = { path = "../drafting" }
 ludwig-book = { path = "../book" }
+ludwig-engine = { path = "../engine" }
 ludwig-sketchbook = { path = "../sketchbook" }
 ludwig-geometry = { path = "../geometry" }
 ludwig-geometry-occt = { path = "../geometry-occt" }
@@ -38,6 +39,5 @@ name = "ludwig"
 path = "src/main.rs"
 
 [dev-dependencies]
-ludwig-engine = { path = "../engine" }
 ludwig-math = { path = "../math" }
 ludwig-plane = { path = "../plane" }

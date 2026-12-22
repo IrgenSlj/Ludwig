@@ -11,8 +11,8 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
-- **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: group 3
-  of [the six groups](#the-order-six-groups-v123-owner-2026-12-22), a section of the model on a page (S1b). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+- **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: group 4
+  of [the six groups](#the-order-six-groups-v123-owner-2026-12-22), families (R5). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -54,11 +54,8 @@ made, placed, carried, changed in one place and taken apart, by hand and by call
 are in their pages' DXF files, as large as in the PDF. R4 is done too: items of several layers are tied, picked and moved as one, until
 the group is dissolved; a copy of a group is a group of its own.
 
-**3. A section of the model on a page** (what group 2 has for a thing drawn elsewhere)
-
-| Step | Work | Done when |
-|---|---|---|
-| S1b | A section of the model on a page | The engine's exact cut of the parts is a figure a page can show at 1:N, and it follows the drawing it came from. |
+**3. A section of the model on a page.** S1b is done 2026-12-22: a line on a figure cuts the parts exactly, by hand and by call. The cut is a
+figure that a page shows at 1:N and a dimension reads. It follows the drawing in the step of each change, in the page and in a saved book.
 
 **4. Families, then the size pass**
 

@@ -2,7 +2,7 @@
 
 import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
-import { instantiate, Analysis, Files, Pad, FX } from '../../apps/pad/wasm.js';
+import { instantiate, Analysis, Files, Modules, Pad, FX } from '../../apps/pad/wasm.js';
 import { decode, KIND } from '../../apps/pad/scene.js';
 import { calibration, mmPerPoint } from '../pdf-calibration.mjs';
 import { BUDGET, check } from './common.mjs';
@@ -18,7 +18,7 @@ await analysis.load(aBytes);
 // A pad on the drafting module starts in Design with its line in hand; each check picks its tool from Select, since a
 // pick of the tool in hand puts it down.
 const drafting = async (seed, link) => {
-  const made = new Pad(await instantiate(dBytes, link), seed, 0);
+  const made = new Pad(await instantiate(dBytes, new Modules(link.serve)), seed, 0);
   made.command({ do: 'pick', tool: 'select' });
   return made;
 };
@@ -628,7 +628,7 @@ check(/not ready/.test(refusal(() => lone.command({ do: 'mode', mode: 'design' }
 const before = counts(lone);
 const carried = lone.book();
 const settings = { ...lone.chrome().prefs, mode: 'design' };
-lone.swap(await instantiate(dBytes, analysis), 5, 0);
+lone.swap(await instantiate(dBytes, new Modules(analysis.serve)), 5, 0);
 lone.command({ do: 'resize', width: 1200, height: 800 });
 lone.command({ do: 'load', book: carried });
 lone.command({ do: 'prefs', prefs: settings });

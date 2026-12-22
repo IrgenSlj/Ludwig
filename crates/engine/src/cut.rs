@@ -1,10 +1,11 @@
 //! The sections of the book, cut: each loop an exact path in the section's own x and y, as the book keeps it.
 
 use ludwig_book::Point2;
+use ludwig_book::edit::{self, Follower};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::Book;
 use ludwig_book::section::{Cut, Loop, sections};
-use ludwig_geometry::kernel::SectionPlane;
+use ludwig_geometry::kernel::{KernelAdapter, SectionPlane};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Circle;
 use ludwig_plane::path::{Path, Span};
@@ -14,6 +15,15 @@ use crate::section::{CutEdge, CutLoop, EdgeKind};
 use crate::solids::Solids;
 
 const TOL: Tol = Tol::RESOLUTION;
+
+/// What a session's book is brought up with after each change (`ludwig_book::edit::Follower`), on `kernel`.
+pub fn follower(kernel: Box<dyn KernelAdapter>) -> Follower {
+    let mut solids = Solids::new(kernel);
+    edit::follower(move |book| {
+        solids.follow(book);
+        Some(solids.cuts(book))
+    })
+}
 
 impl Solids {
     /// Every live section of `book`, cut from the solids as of the last [`Solids::follow`].

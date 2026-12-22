@@ -1,0 +1,214 @@
+//! Section (S1b): a line on a figure becomes a figure of its own, the parts cut along it, by hand and by call alike, in the
+//! step of each change.
+
+use crate::rig::Rig;
+use crate::rig::framed::{commit, framed, sid};
+use ludwig_book::Point3;
+use ludwig_book::edit::{Edit, follower};
+use ludwig_book::frame::Frame;
+use ludwig_book::json;
+use ludwig_book::model::{Anchor, Body, Book, Definition, ItemId, PartId, Sheet};
+use ludwig_book::section::{self, Cut, Loop, is_section, sections};
+use ludwig_drafting::refs::TOL;
+use ludwig_plane::path::{Path, Span};
+use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::gesture::Phase;
+use std::cell::RefCell;
+use std::rc::Rc;
+
+fn p(x: f64, y: f64) -> Point2 {
+    Point2::new(x, y)
+}
+
+/// The flat frame's figure in hand, and the frame as a part.
+fn rig() -> Rig {
+    let mut r = framed();
+    r.cmd(r#"{"do":"sheet_state","sheet":"sill","hidden":true}"#);
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    let def = Definition {
+        name: "Frame".into(),
+        of: sid("frame"),
+        outline: ItemId("outline".into()),
+        holes: vec![],
+        depth: 90.0,
+        places: vec![Frame::plan(Point3::default())],
+    };
+    commit(&mut r, vec![Edit::AddPart { id: PartId("frame".into()), def }]);
+    r
+}
+
+fn call(r: &mut Rig, args: &str) -> Result<(), String> {
+    run(r, "section", args)
+}
+
+fn run(r: &mut Rig, row: &str, args: &str) -> Result<(), String> {
+    let made = r.pad.call(row, &json::parse(args).unwrap(), vec![]).map_err(|e| e.to_string())?;
+    let (base, id) = (made.base, made.id.clone());
+    r.pad.commit_proposal(base, &id).map(drop).map_err(|e| e.to_string())
+}
+
+fn made(r: &Rig) -> Vec<(String, Frame)> {
+    sections(r.pad.book()).map(|(s, frame)| (s.head.name.clone(), *frame)).collect()
+}
+
+fn notice(r: &Rig) -> String {
+    r.pad.chrome().notice.map(|n| n.text).unwrap_or_default()
+}
+
+#[test]
+fn three_picks_and_a_call_make_the_same_section_in_one_step() {
+    let mut r = rig();
+    let (from, to) = (p(110.0, 200.0), p(110.0, 1380.0));
+    r.cmd(r#"{"do":"pick","tool":"section"}"#);
+    // Along the left side of the opening, drawn downwards, and looked at to the left of the line as it runs up.
+    r.pick(to);
+    r.pick(from);
+    r.ev(Phase::Move, r.pad.viewport().to_screen(p(50.0, 800.0)));
+    let arrows = r.pad.take_scene().draft.unwrap();
+    assert!(made(&r).is_empty() && arrows.parts.len() == 1, "the side is asked for");
+    r.pick(p(50.0, 800.0));
+    let up = section::upright(&Frame::plan(Point3::default()), from, to).unwrap();
+    assert_eq!(made(&r), [("Section 1".into(), up)], "{}", notice(&r));
+    assert_eq!(r.pad.active_sheet(), &sid("frame"), "the figure stays in hand");
+    let first = &r.pad.book().sheets.iter().filter(|s| !s.head.meta.deleted).min_by_key(|s| s.head.meta.order.clone());
+    assert!(is_section(first.unwrap()), "under all others");
+
+    let mut typed = rig();
+    call(&mut typed, r#"{"from":[110,200],"to":[110,1380]}"#).unwrap();
+    assert_eq!(made(&typed), made(&r));
+    r.cmd(r#"{"do":"undo"}"#);
+    assert!(made(&r).is_empty(), "one undo");
+
+    // From the other side.
+    r.cmd(r#"{"do":"pick","tool":"section"}"#);
+    for at in [to, from, p(900.0, 700.0)] {
+        r.pick(at);
+    }
+    let down = section::upright(&Frame::plan(Point3::default()), to, from).unwrap();
+    assert_eq!(made(&r), [("Section 1".into(), down)]);
+    call(&mut r, r#"{"from":[0,700],"to":[1200,700],"name":"Section A"}"#).unwrap();
+    call(&mut r, r#"{"from":[0,700],"to":[1200,700]}"#).unwrap();
+    let names: Vec<_> = made(&r).into_iter().map(|(name, _)| name).collect();
+    assert!(names.contains(&"Section A".into()) && names.contains(&"Section 2".into()), "{names:?}");
+}
+
+#[test]
+fn what_gives_no_section_is_refused_by_reason() {
+    let mut r = rig();
+    let refused = |r: &mut Rig, args: &str| call(r, args).unwrap_err();
+    assert!(refused(&mut r, r#"{"from":[600,0],"to":[600,0]}"#).contains("two points apart"));
+    assert!(refused(&mut r, r#"{"from":[600,0],"to":[600,9],"name":"frame"}"#).contains("a name no sheet has"));
+    commit(&mut r, vec![Edit::DeletePart { id: PartId("frame".into()) }]);
+    assert!(refused(&mut r, r#"{"from":[600,0],"to":[600,9]}"#).contains("no part to cut"));
+    r.cmd(r#"{"do":"pick","tool":"section"}"#);
+    r.pick(p(600.0, -100.0));
+    assert!(notice(&r).contains("no part to cut"), "told at the first pick: {}", notice(&r));
+
+    let mut r = rig();
+    r.cmd(r#"{"do":"pick","tool":"section"}"#);
+    r.pick(p(700.0, -100.0));
+    r.pick(p(700.0, -100.0));
+    assert!(notice(&r).contains("two points apart"), "{}", notice(&r));
+    let paper =
+        r.pad.book().sheets.iter().find(|s| matches!(s.head.anchor, Anchor::DrawingSheet { .. } | Anchor::Page { .. }));
+    if let Some(id) = paper.map(Sheet::id) {
+        r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, id.0));
+        assert!(refused(&mut r, r#"{"from":[0,0],"to":[9,9]}"#).contains("line of a figure"));
+    }
+}
+
+/// An engine that cuts a bar as long as the outline is wide, or says why it cannot.
+fn cut(book: &Book) -> Vec<Cut> {
+    let wide = wide(book);
+    let bar = [p(wide, 0.0), p(wide, 90.0), p(0.0, 90.0), p(0.0, 0.0)].map(|to| Span::Line { to });
+    let path = Path::new(p(0.0, 0.0), &bar, TOL).unwrap();
+    let of = |sheet: &Sheet| match wide > 2000.0 {
+        true => Cut { sheet: sheet.id(), loops: vec![], why: Some("too wide".into()) },
+        false => Cut {
+            sheet: sheet.id(),
+            loops: vec![Loop { part: PartId("frame".into()), place: 0, path: path.clone() }],
+            why: None,
+        },
+    };
+    sections(book).map(|(sheet, _)| of(sheet)).collect()
+}
+
+fn wide(book: &Book) -> f64 {
+    let outline = book.sheet(&sid("frame")).unwrap().item(&ItemId("outline".into())).unwrap();
+    let Body::Path(drawn) = &outline.body else { panic!() };
+    drawn.path.spans().map(|s| s.to().x).fold(0.0, f64::max)
+}
+
+/// Moves the outline's right side, in a step of its own.
+fn widen(r: &mut Rig, to: f64) {
+    let by = to - wide(r.pad.book());
+    run(r, "move_edge", &format!(r#"{{"edges":[{{"item":"outline","span":1}}],"by":{by}}}"#)).unwrap();
+}
+
+/// How long the bar in the one section is; none when it is empty.
+fn bar(r: &Rig) -> Option<f64> {
+    let (sheet, _) = sections(r.pad.book()).next().unwrap();
+    let item = sheet.live().next()?;
+    let Body::Path(path) = &item.body else { panic!() };
+    Some(path.path.spans().map(|s| s.to().x).fold(0.0, f64::max))
+}
+
+#[test]
+fn a_change_and_what_is_cut_anew_are_one_step_and_one_revision() {
+    let mut r = rig();
+    let asked = Rc::new(RefCell::new((true, 0)));
+    let host = asked.clone();
+    r.pad.follow_with(follower(move |book| {
+        host.borrow_mut().1 += 1;
+        host.borrow().0.then(|| cut(book))
+    }));
+    widen(&mut r, 1100.0);
+    assert_eq!(asked.borrow().1, 0, "no section, no question");
+    call(&mut r, r#"{"from":[0,700],"to":[1200,700]}"#).unwrap();
+    assert_eq!(bar(&r), Some(1100.0), "filled as it is made");
+
+    let before = r.pad.revision();
+    widen(&mut r, 1300.0);
+    assert_eq!((bar(&r), r.pad.revision()), (Some(1300.0), before + 1));
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(bar(&r), Some(1100.0));
+    r.cmd(r#"{"do":"redo"}"#);
+    assert_eq!(bar(&r), Some(1300.0));
+
+    // Where it cannot be cut it is empty, and the person is told once.
+    widen(&mut r, 2500.0);
+    assert_eq!((bar(&r), notice(&r)), (None, "Section 1 is empty: too wide".into()));
+    let told = r.pad.chrome().notice.unwrap().seq;
+    widen(&mut r, 2600.0);
+    assert_eq!(r.pad.chrome().notice.unwrap().seq, told);
+    widen(&mut r, 1000.0);
+    assert_eq!(bar(&r), Some(1000.0));
+
+    // An engine that comes late: what it finds joins the step that is last, whatever undo does then.
+    asked.borrow_mut().0 = false;
+    widen(&mut r, 900.0);
+    assert_eq!(bar(&r), Some(1000.0), "nobody could cut it");
+    asked.borrow_mut().0 = true;
+    let book = r.pad.follow().bits() & 16;
+    assert_eq!((bar(&r), book), (Some(900.0), 16));
+    assert_eq!(r.pad.follow().bits() & 16, 0, "nothing more to do");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(bar(&r), Some(1000.0));
+
+    // It may join a step that has nothing to do with it: with that undone, the section is still right.
+    asked.borrow_mut().0 = false;
+    widen(&mut r, 900.0);
+    run(&mut r, "line", r#"{"refs":[[0,-500],[900,-500]]}"#).unwrap();
+    asked.borrow_mut().0 = true;
+    r.pad.follow();
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(bar(&r), Some(900.0));
+
+    // A saved book whose section is behind is brought up as it opens.
+    asked.borrow_mut().0 = false;
+    widen(&mut r, 800.0);
+    asked.borrow_mut().0 = true;
+    let saved = json::to_string(&r.pad.book().to_json());
+    r.cmd(&format!(r#"{{"do":"load","book":{saved}}}"#));
+    assert_eq!(bar(&r), Some(800.0));
+}

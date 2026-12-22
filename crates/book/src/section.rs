@@ -3,11 +3,11 @@
 //! [`crate::edit::recut`] writes the lines it gives. They are ordinary drafted paths, so a page, a dimension and a file read
 //! them as any other, whether an engine is at hand or not. No hand changes where they lie: the drawing of the parts does.
 
-use crate::Point2;
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{self, Anchor, Body, Book, Item, ItemId, PartId, Sheet, SheetId};
 use crate::placed;
+use crate::{Point2, Vec2};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::Path;
 
@@ -48,7 +48,7 @@ pub fn upright(on: &Frame, a: Point2, b: Point2) -> Option<Frame> {
     if !(along.length().is_finite() && along.length() > Tol::RESOLUTION.mm()) {
         return None;
     }
-    let along = along * (1.0 / along.length());
+    let along = Vec2::new(along.x / along.length(), along.y / along.length());
     let frame = Frame::Plane { origin: on.to_world(a)?, u: u * along.x + v * along.y, v: u.cross(v) };
     frame.check().is_ok().then_some(frame)
 }

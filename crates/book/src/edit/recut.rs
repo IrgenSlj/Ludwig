@@ -3,7 +3,7 @@
 
 use super::{Change, EditError, History, Stamp, State, bump, change, follow, fresh, index::Index, put};
 use crate::layer::LayerDef;
-use crate::model::{Body, Book, Item, Path, Pen, Place, Sheet};
+use crate::model::{Body, Book, Item, Path, Pen, Place, Sheet, SheetId};
 use crate::pen::Medium;
 use crate::section::{self, Cut};
 use ludwig_plane::path;
@@ -44,6 +44,36 @@ pub fn recut(book: &mut Book, history: &mut History, cuts: &[Cut], stamp: Stamp)
         step.extend(done);
     }
     true
+}
+
+/// Brings a book's sections up to its parts after a change. A host with an engine gives a session one, so the change and
+/// what follows from it are one step and one revision.
+pub type Follower = Box<dyn FnMut(&mut Book, &mut History, Stamp) -> Followed>;
+
+/// What a [`Follower`] did.
+#[derive(Default)]
+pub struct Followed {
+    pub changed: bool,
+    /// A section that has no cut since this change, and why, for the person.
+    pub notice: Option<String>,
+}
+
+/// The follower that has the sections cut by `cut`, which gives nothing while it cannot answer; it is asked only when the
+/// book has a section.
+pub fn follower(mut cut: impl FnMut(&Book) -> Option<Vec<Cut>> + 'static) -> Follower {
+    let mut uncut: Vec<(SheetId, String)> = Vec::new();
+    Box::new(move |book, history, stamp| {
+        if section::sections(book).next().is_none() {
+            return Followed::default();
+        }
+        let Some(cuts) = cut(book) else { return Followed::default() };
+        let changed = recut(book, history, &cuts, stamp);
+        let was = std::mem::take(&mut uncut);
+        uncut.extend(cuts.into_iter().filter_map(|c| Some((c.sheet, c.why?))));
+        let new = uncut.iter().find(|now| !was.contains(now));
+        let name = |id: &SheetId| book.sheet(id).map_or("", |s| &s.head.name).to_owned();
+        Followed { changed, notice: new.map(|(id, why)| format!("{} is empty: {why}", name(id))) }
+    })
 }
 
 fn changes(sheet: &Sheet, cut: &Cut, stamp: Stamp) -> Vec<Change> {

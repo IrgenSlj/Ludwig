@@ -11,13 +11,17 @@ pub struct Host {
     solids: Solids,
     /// What the parts are called, in the solids' order.
     names: Vec<String>,
+    /// The parts built anew that no report has told of yet: a cut follows the book too.
+    anew: Vec<PartId>,
+    /// The last question [`Host::cut`] was asked, and its answer.
+    cut: (Vec<u8>, String),
     view: View,
 }
 
 impl Default for Host {
     fn default() -> Self {
         let solids = Solids::new(Box::new(SolidKernel::default()));
-        Self { solids, names: Vec::new(), view: View::new(1.0, 1.0) }
+        Self { solids, names: Vec::new(), anew: Vec::new(), cut: Default::default(), view: View::new(1.0, 1.0) }
     }
 }
 
@@ -49,11 +53,31 @@ impl Host {
     /// Follows the book in `text` (`Book::of_parts` is enough of it): the parts as JSON, and which were built anew. A
     /// book that does not read leaves the solids as they were.
     pub fn follow(&mut self, text: &[u8]) -> Result<String, String> {
+        self.read(text)?;
+        let anew = std::mem::take(&mut self.anew);
+        Ok(json::to_string(&Report { host: self, anew }))
+    }
+
+    /// The sections of the book in `text`, cut, as JSON (`ludwig_book::section::Cut`). The same book again gives the same
+    /// answer at once.
+    pub fn cut(&mut self, text: &[u8]) -> Result<&str, String> {
+        if self.cut.0 != text {
+            let book = self.read(text)?;
+            self.cut = (text.to_vec(), json::to_string(&self.solids.cuts(&book)));
+        }
+        Ok(&self.cut.1)
+    }
+
+    fn read(&mut self, text: &[u8]) -> Result<Book, String> {
         let text = std::str::from_utf8(text).map_err(|_| "the book is not UTF-8 text".to_owned())?;
         let book = Book::from_json(text).map_err(|e| e.to_string())?;
-        let anew = self.solids.follow(&book);
+        for part in self.solids.follow(&book) {
+            if !self.anew.contains(&part) {
+                self.anew.push(part);
+            }
+        }
         self.names = book.parts.iter().filter(|p| !p.meta.deleted).map(|p| p.def.name.clone()).collect();
-        Ok(json::to_string(&Report { host: self, anew }))
+        Ok(book)
     }
 
     /// The mesh of the part at `i`, little endian: how many corners, triangle indices and line ends it has, each a

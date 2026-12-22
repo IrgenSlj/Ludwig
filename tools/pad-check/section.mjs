@@ -1,0 +1,108 @@
+// A section in the page, in a real browser (PLAN S1b): the 3D module comes for it though 3D stays closed; three picks cut
+// the part; a page shows it to scale; it follows a change of the drawing in the same step, and a reload brings it back.
+
+import { check } from './common.mjs';
+import { on, ready, served, until } from './page.mjs';
+
+const { url, browser, asked, close } = await served();
+const send = (cmd) => window.pad.send(cmd);
+const call = (id, args) => {
+  const { pad } = window.pad;
+  return pad.commit(pad.call({ id, args }));
+};
+/** Each cut line's box, as `least x, least y, most x, most y`, in the order of the section. */
+const cut = () => {
+  const { sheets } = JSON.parse(window.pad.pad.book());
+  const section = sheets.find((s) => s.head.name === 'Section 1' && !s.head.meta.deleted);
+  return (section?.items ?? [])
+    .filter((i) => !i.meta.deleted)
+    .map(({ body: { start, spans } }) => {
+      const [xs, ys] = [0, 1].map((k) => [start[k], ...spans.map((s) => s.to[k])]);
+      return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].join();
+    })
+    .join(' ');
+};
+const hint = () => document.querySelector('#hint span').textContent;
+/** A point of the figure, in model mm, on the screen. */
+const place = (x, y) => {
+  const m = window.pad.pad.view();
+  const r = document.getElementById('pad').getBoundingClientRect();
+  return [r.left + m[0] * x + m[2] * y + m[4], r.top + m[1] * x + m[3] * y + m[5]];
+};
+
+export let sectionReport;
+try {
+  const tab = await browser.tab();
+  await tab.size(1200, 900);
+  await tab.open(url('ludwig'));
+  await ready(tab);
+  await on(tab, send, { do: 'new_figure', name: 'Frame' });
+  await on(tab, call, 'rectangle', { corners: [[0, 0], [1200, 1450]] });
+  await on(tab, call, 'rectangle', { corners: [[110, 200], [1090, 1380]] });
+  const outline = await on(tab, () => {
+    const figure = JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Frame');
+    return figure.items.map((i) => i.meta.id);
+  });
+  await on(tab, call, 'extrude', { outline: outline[0], depth: 90 });
+  await on(tab, send, { do: 'home' });
+  check(!asked.includes('solid.wasm'), 'section: a part alone does not bring the 3D module');
+
+  // Along the opening's left side, from its lower corner to its upper one, and looked at to the left.
+  await on(tab, send, { do: 'pick', tool: 'section' });
+  await until(tab, hint, (t) => t.includes('where the section line starts'), 'the hint asks for the start');
+  await tab.click(...(await on(tab, place, 110, 200)));
+  await until(tab, hint, (t) => t.includes('where it ends'), 'then for the end');
+  await tab.click(...(await on(tab, place, 110, 1380)));
+  await until(tab, hint, (t) => t.includes('the side to look at'), 'then for the side');
+  if (process.env.SHOT) {
+    (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
+  }
+  await tab.click(...(await on(tab, place, 50, 700)));
+  await until(tab, cut, (c) => c === '-200,0,1250,90', 'the stile is cut over its whole length');
+  check(asked.includes('solid.wasm'), 'section: the 3D module came for it');
+  check(await on(tab, () => document.getElementById('solid').hidden), 'section: and 3D stays closed');
+
+  // With the opening's side moved out, the plane meets the rails alone; one undo takes the drawing and its section back.
+  await on(tab, call, 'move_edge', { edges: [{ item: outline[1], span: 3 }], by: 30 });
+  check((await on(tab, cut)) === '-200,0,0,90 1180,0,1250,90', `section: it follows in the same call: ${await on(tab, cut)}`);
+  await on(tab, send, { do: 'undo' });
+  check((await on(tab, cut)) === '-200,0,1250,90', 'section: one undo takes both back');
+  await on(tab, send, { do: 'redo' });
+
+  // On a page at 1:10 the cut is 145 mm wide.
+  const id = await on(tab, () => window.pad.pad.chrome().sheets.find((s) => s.name === 'Section 1').id);
+  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
+  const middle = await on(tab, () => {
+    const [x0, y0, x1, y1] = JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Sheet 1').head.rect;
+    return [(x0 + x1) / 2, (y0 + y1) / 2];
+  });
+  await on(tab, call, 'place_view', { figure: id, scale: 10, middle });
+  // A call made past the page is painted with the page's next own change.
+  for (const step of ['undo', 'redo', 'home']) await on(tab, send, { do: step });
+  await on(tab, () => new Promise((r) => setTimeout(r, 200)));
+  if (process.env.SHOT2) (await import('node:fs')).writeFileSync(process.env.SHOT2, Buffer.from(await tab.shot(), 'base64'));
+
+  // How long a change takes with a section to cut in it.
+  const ms = await on(tab, (item) => {
+    const { pad } = window.pad;
+    window.pad.send({ do: 'select', sheet: pad.chrome().sheets.find((s) => s.name === 'Frame').id });
+    const took = [];
+    for (let i = 0; i < 60; i++) {
+      const p = pad.call({ id: 'move_edge', args: { edges: [{ item, span: 1 }], by: i % 2 ? -1 : 1 } });
+      const t = performance.now();
+      pad.commit(p);
+      took.push(performance.now() - t);
+    }
+    return took.sort((a, b) => a - b)[30];
+  }, outline[0]);
+  check(ms < 8, `section: a change and its cut take ${ms.toFixed(2)} ms`);
+
+  const before = await on(tab, cut);
+  await new Promise((r) => setTimeout(r, 900)); // the book is kept 400 ms after a change
+  await tab.open(url('ludwig'));
+  await ready(tab);
+  check((await on(tab, cut)) === before && before.length > 0, 'section: a reload has it');
+  sectionReport = { change_ms: Number(ms.toFixed(2)) };
+} finally {
+  await close();
+}

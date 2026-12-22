@@ -40,6 +40,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "ludwig-agent",
             "ludwig-book",
             "ludwig-drafting",
+            "ludwig-engine",
             "ludwig-mcp",
             "ludwig-sketchbook",
             "ludwig-geometry",
@@ -62,7 +63,6 @@ const ALLOWED: &[(&str, &[&str])] = &[
 const TEST_ONLY: &[(&str, &str)] = &[
     ("analysis-web", "ludwig-math"),
     ("engine", "ludwig-kernel"),
-    ("cli", "ludwig-engine"),
     ("cli", "ludwig-math"),
     ("cli", "ludwig-plane"),
     ("solid-web", "ludwig-math"),

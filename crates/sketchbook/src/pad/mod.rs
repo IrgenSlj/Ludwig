@@ -50,7 +50,7 @@ use crate::tool::catalogue::{Catalogue, Entry};
 use crate::tool::{Act, Cx, Event, Ids, Outcome, Status, Style, Tool};
 use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
-use ludwig_book::edit::{self, Edit, History, Stamp};
+use ludwig_book::edit::{self, Edit, Follower, History, Stamp};
 use ludwig_book::layer::{LayerId, Own};
 use ludwig_book::model::{Anchor, Book, SheetId, SheetKind};
 use ludwig_book::view::{CSS_PX_PER_MM, Viewport};
@@ -188,6 +188,8 @@ pub struct Pad {
     /// The proposals committed last and the revisions they made.
     committed: Vec<(String, u64)>,
     session_seed: u32,
+    /// Brings the sections up to the parts, where the host has an engine ([`Pad::follow_with`]).
+    follower: Option<Follower>,
 }
 
 impl Pad {
@@ -244,6 +246,7 @@ impl Pad {
             proposal_sequence: 0,
             committed: Vec::new(),
             session_seed: seed,
+            follower: None,
         };
         pad.first_sheet();
         pad.scene.sync(&pad.book, &pad.sheet, &mut pad.cache);
@@ -558,11 +561,37 @@ impl Pad {
         self.changed.book = true;
     }
 
+    /// Has the sections cut by the host from now on, in the step of each change (S1b).
+    pub fn follow_with(&mut self, follower: Follower) {
+        self.follower = Some(follower);
+    }
+
+    /// Cuts the sections again without a change of the book: the host's engine has just come.
+    pub fn follow(&mut self) -> Effects {
+        let stamp = self.stamp();
+        if self.cut_again(stamp) {
+            self.book_changed();
+            self.scene.sync(&self.book, &self.sheet, &mut self.cache);
+            self.changed.chrome = true;
+        }
+        self.finish_call()
+    }
+
+    fn cut_again(&mut self, stamp: Stamp) -> bool {
+        let Some(follow) = &mut self.follower else { return false };
+        let done = follow(&mut self.book, &mut self.history, stamp);
+        if let Some(why) = done.notice {
+            self.refuse(why);
+        }
+        done.changed
+    }
+
     /// Commit an edit batch and publish the resulting book and scene changes.
     fn commit(&mut self, edits: Vec<Edit>) -> bool {
         let stamp = self.stamp();
         match edit::commit(&mut self.book, &mut self.history, edits, stamp) {
             Ok(()) => {
+                self.cut_again(stamp);
                 self.book_changed();
                 self.scene.sync(&self.book, &self.sheet, &mut self.cache);
                 self.changed.chrome = true;

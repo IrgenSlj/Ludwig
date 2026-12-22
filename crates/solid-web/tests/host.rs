@@ -4,6 +4,7 @@
 use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{Anchor, Body, Book, Definition, ItemId, PartId, Path, Pen, SheetId, SheetKind};
+use ludwig_book::section::{self, Cut};
 use ludwig_book::{Point2, Point3};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Circle;
@@ -211,4 +212,28 @@ fn the_page_hands_over_no_more_of_the_book_than_the_parts_need() {
     let read: Value = serde_json::from_str(&all.follow(book.to_json().as_bytes()).unwrap()).unwrap();
     assert_eq!((read["parts"].as_array().unwrap().len(), &read["parts"][0]["name"]), (1, &json!("Sill")));
     assert_eq!(follow(&mut few, &book), read);
+}
+
+#[test]
+fn it_cuts_the_sections_and_the_view_still_hears_what_is_new() {
+    let (mut host, mut book) = (Host::default(), book());
+    let id = SheetId("section".into());
+    let level = Frame::plan(Point3::new(0.0, 0.0, 40.0));
+    let anchor = section::anchor(&id, level);
+    edit(&mut book, vec![Edit::AddSheet { id: id.clone(), name: "Section 1".into(), kind: SheetKind::Paper, anchor }]);
+    let cut = |host: &mut Host, book: &Book| {
+        let text = host.cut(book.of_parts().to_json().as_bytes()).unwrap().to_owned();
+        ludwig_book::json::from_str::<Vec<Cut>>(&text).unwrap()
+    };
+    let first = cut(&mut host, &book);
+    assert_eq!((first.len(), &first[0].sheet, first[0].loops.len()), (1, &id, 4), "two rings in two places");
+    assert_eq!(first[0].loops[1].path.spans().map(|s| s.to().x).fold(0.0, f64::max), 1090.0);
+    assert_eq!(cut(&mut host, &book), first);
+    assert_eq!(follow(&mut host, &book)["parts"][0]["anew"], true, "built for the cut, and not told of before");
+    assert_eq!(follow(&mut host, &book)["parts"][0]["anew"], false);
+    let path = rectangle([100.0, 200.0], [1100.0, 1380.0]);
+    edit(&mut book, vec![Edit::Reshape { sheet: plan(), id: ItemId("opening".into()), path }]);
+    assert_eq!(cut(&mut host, &book)[0].loops[1].path.spans().map(|s| s.to().x).fold(0.0, f64::max), 1100.0);
+    assert_eq!(follow(&mut host, &book)["parts"][0]["anew"], true);
+    assert!(host.cut(b"{").is_err());
 }

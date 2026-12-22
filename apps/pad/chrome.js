@@ -265,6 +265,11 @@ export class Chrome {
       ? 'Pick where the base of the block goes · the number turns it, in degrees'
       : 'No block yet: select some lines, then Make block');
     else if (s.tool === 'take_apart') say.push('Pick a copy of a block: its lines become the sheet’s own');
+    else if (s.tool === 'section') say.push([
+      'Pick where the section line starts',
+      'Pick where it ends',
+      'Pick the side to look at',
+    ][st.choice?.[0] ?? 0]);
     else if (s.tool === 'extrude') say.push(s.sheets.some((sh) => sh.id === s.sheet && sh.figure)
       ? 'Type the depth, then pick the outline'
       : 'A part is made from a figure: open one in the sheets, or make one there with New figure');
@@ -275,7 +280,7 @@ export class Chrome {
     if (s.tool === 'polyline' && !polylineMode) say.push('Pick the start, then the next vertex');
     if (polylineMode) say.push('Pick the next vertex · Enter ends · Tab changes segment type');
     const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon', 'offset', 'move_edge', 'array'].includes(s.tool) || polylineMode || figure || block;
-    if (st.choice && !hasMode && !['place_view', 'place_block'].includes(s.tool)) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
+    if (st.choice && !hasMode && !['place_view', 'place_block', 'section'].includes(s.tool)) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
     const tangent = s.tool === 'circle' && st.choice?.[0] === 3;

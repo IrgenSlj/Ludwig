@@ -120,11 +120,11 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
 ## The page's region search is a third module, asked through the page (2026-12-16)
 
 - **Status:** built at `docs/PLANE.md` step 11.4a: `plane::region`, `crates/analysis-web`, drafting's feature
-  `analysis`, sketchbook-web's imports, `apps/pad/wasm.js`'s `Analysis`.
+  `analysis`, sketchbook-web's imports, `apps/pad/wasm.js`'s `Analysis` and `Modules` (since S1b the solids' module is asked the same way, for the sections).
 - **Decision:** the arrangement (`plane::graph`) and the region search over it live in `analysis.wasm`, a module
   with one buffer and one export, loaded after the drafting module's first paint. The drafting module, built
-  without drafting's default feature `analysis`, asks through two imports: `analysis.ask(question, len)` returns
-  the answer's length, or -1 while the module is not loaded; `analysis.take(at)` copies the answer in. Two calls,
+  without drafting's default feature `analysis`, asks through two imports: `modules.ask(module, question, len)` returns
+  the answer's length, or -1 while the module is not loaded; `modules.take(at)` copies the answer in. Two calls,
   so neither module calls back into the other. The question carries the sheet's curves as stored and the answer
   the loops and moments, both as versioned little-endian bytes (`plane::region::ask`, `serve`, `answer`), so the
   page's answer equals the native one to the bit; a version or shape it cannot read is refused as "reload the

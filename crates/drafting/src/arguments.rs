@@ -40,6 +40,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("make_block", &["items", "base", "name"]),
     ("place_block", &["block", "at", "degrees", "size", "mirrored"]),
     ("take_apart", &["item"]),
+    ("section", &["from", "to", "name"]),
     ("extrude", &["outline", "depth", "holes", "name", "origins"]),
     ("edit_paper", &["format", "landscape", "scale"]),
     ("group", &["items"]),
@@ -147,7 +148,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "name",
-        r#"{"type":"string","minLength":1,"description":"What the part, the block or the figure is called; another name for the layer or the print look."}"#,
+        r#"{"type":"string","minLength":1,"description":"What the part, the block, the section or the figure is called; another name for the layer or the print look."}"#,
     ),
     (
         "origins",
@@ -230,6 +231,14 @@ const FIELDS: &[(&str, &str)] = &[
     (
         "items",
         r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"The ids of the items to change, or to lay on the layer."}"#,
+    ),
+    (
+        "from",
+        r##"{"$ref":"#/$defs/ref","description":"Where the line starts that the parts are cut along, upright on this figure. The section is seen from its right as it runs, and shows what lies to its left."}"##,
+    ),
+    (
+        "to",
+        r##"{"$ref":"#/$defs/ref","description":"Where it ends. It only sets the direction: the cut goes through every part it meets."}"##,
     ),
     (
         "at",

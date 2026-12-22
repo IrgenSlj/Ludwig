@@ -17,7 +17,7 @@ import './pad-check/beside.mjs';
 // The parts that open a browser come after the timed ones above: parts imported together run together, and six browsers
 // starting beside the pen once made its slowest inputs three times slower (2026-12-22).
 const page = (part) => import(`./pad-check/${part}.mjs`);
-const [{ storeReport }, { sBytes, solidReport }] = await Promise.all(['store', 'solid', 'label', 'title', 'import', 'model', 'strata', 'blocks'].map(page));
+const [{ storeReport }, { sBytes, solidReport }, { sectionReport }] = await Promise.all(['store', 'solid', 'section', 'label', 'title', 'import', 'model', 'strata', 'blocks'].map(page));
 
 const { size: gzip, zlib } = gzipSize(bytes);
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);
@@ -50,7 +50,7 @@ const report = {
   drafting: { raw: dBytes.length, gzip: dGzip, gzipBudget: DRAFTING_GZIP, hoverP99: +dP99.toFixed(4), dimensionHoverP99: +dimP99.toFixed(4), denseHoverP95: +denseP95.toFixed(4), hatchHoverP99: +hP99.toFixed(4) },
   analysis: { raw: aBytes.length, gzip: aGzip, gzipBudget: ANALYSIS_GZIP, boundaryHoverP99: +fP99.toFixed(4), regions: await regionBench(aBytes) },
   files: { raw: fBytes.length, gzip: fGzip, gzipBudget: FILES_GZIP },
-  solid: { raw: sBytes.length, gzip: sGzip, gzipBudget: SOLID_GZIP, ...solidReport },
+  solid: { raw: sBytes.length, gzip: sGzip, gzipBudget: SOLID_GZIP, ...solidReport, ...sectionReport },
   store: storeReport,
   budget: BUDGET,
   fails,
