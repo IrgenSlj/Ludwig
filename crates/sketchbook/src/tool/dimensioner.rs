@@ -10,7 +10,6 @@ use ludwig_book::edit::Edit;
 use ludwig_book::model::{Body, Dimension, DimensionKind, ItemId, Number, Place};
 use ludwig_book::paint::{self, Geom, Part, SELECT};
 use ludwig_book::pen::Pen;
-use ludwig_book::pen::em_px;
 
 /// Screen px: how far past a dimension a tap still opens it, and the shortest drag that lays one.
 const REACH_PX: f64 = 4.0;
@@ -44,7 +43,7 @@ impl Dimensioner {
     /// points or the sheet's scale change); elsewhere it is left empty, to be typed.
     pub fn laid(kind: DimensionKind, a: Point2, b: Point2, c: Option<Point2>, number: Number, cx: &Cx) -> Dimension {
         let k = cx.units_per_px;
-        let mut d = Dimension { kind, c, ..Dimension::new(a, b, String::new(), em_px(cx.style.pen.size) * k, k) };
+        let mut d = Dimension { kind, c, ..Dimension::new(a, b, String::new(), cx.em(), k) };
         let measured = Dimension { number, ..d.clone() };
         if let Some(text) = cx.active().and_then(|s| measured.measured(&s.head.anchor)).filter(|t| !t.is_empty()) {
             (d.number, d.text) = (number, text);

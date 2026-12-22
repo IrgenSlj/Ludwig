@@ -46,9 +46,10 @@ use ludwig_book::edit::Edit;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::{Ink, LayerId};
-use ludwig_book::model::{Book, Guide, ItemId, PartId, Sheet, SheetId, Sticky};
+use ludwig_book::model::{Book, CAPITAL, Guide, ItemId, PartId, Sheet, SheetId, Sticky};
 use ludwig_book::paint::Part;
-use ludwig_book::pen::{Change, Outline, Pen, Size};
+use ludwig_book::paper;
+use ludwig_book::pen::{Change, Outline, Pen, Size, em_px};
 use ludwig_book::prints::{Print, PrintId};
 use ludwig_material::catalogue::Material;
 
@@ -214,6 +215,14 @@ impl Cx<'_> {
     /// The look the active sheet prints in, and is shown in.
     pub fn print(&self) -> Option<&Print> {
         self.book.print_on(self.sheet)
+    }
+
+    /// The em of new lettering: as high on the screen as the pen's size says, but on a page of Ludwig's the nearest height
+    /// that drawings are lettered in (V103).
+    pub fn em(&self) -> f64 {
+        let em = em_px(self.style.pen.size) * self.units_per_px;
+        let page = self.active().filter(|_| self.layered).and_then(|s| s.head.anchor.paper_per_unit());
+        page.map_or(em, |k| paper::lettering(em * CAPITAL * k) / (CAPITAL * k))
     }
 
     /// What a new mark is drawn with, and the layer it goes on.

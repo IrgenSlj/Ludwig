@@ -73,7 +73,7 @@ impl Writer {
     /// Opens a new note whose first line starts at `p`.
     fn open_new(&mut self, p: Point2, cx: &Cx) {
         let sticky = (self.writes == Writes::Sticky).then_some(cx.style.sticky);
-        let em = em_px(cx.style.pen.size) * cx.units_per_px;
+        let em = if self.writes == Writes::Label { cx.em() } else { em_px(cx.style.pen.size) * cx.units_per_px };
         let m = Note::margin(sticky) * em;
         let note = Note {
             lettered: self.writes == Writes::Label,

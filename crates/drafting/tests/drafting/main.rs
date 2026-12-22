@@ -17,6 +17,7 @@ mod import;
 mod label;
 mod layers;
 mod move_edge;
+mod new_page;
 mod offset;
 mod place_view;
 mod print_look;

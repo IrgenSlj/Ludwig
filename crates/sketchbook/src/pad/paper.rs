@@ -124,14 +124,15 @@ impl Pad {
             return Ok(());
         }
         let after = &self.live_sheet(sheet)?.head;
-        let (format, landscape) = cut_of(after);
-        let blank = Blank {
-            stock: after.stock(),
-            format: format.map(|f| f.name.to_owned()),
-            landscape,
-            edge: after.edge,
-            veil: after.veil,
+        // A figure has no paper size, so it says nothing of the next page's.
+        let (format, landscape) = if after.anchor.paper_per_unit().is_some() {
+            let (format, landscape) = cut_of(after);
+            (format.map(|f| f.name.to_owned()), landscape)
+        } else {
+            let was = self.blank(head.kind);
+            (was.format.clone(), was.landscape)
         };
+        let blank = Blank { stock: after.stock(), format, landscape, edge: after.edge, veil: after.veil };
         self.keep_blank(head.kind, blank);
         Ok(())
     }
@@ -177,10 +178,15 @@ impl Pad {
     fn add_sheet(&mut self, kind: SheetKind, name: String, anchor: Anchor) -> Result<(), PadError> {
         self.put_down();
         let id = SheetId(format!("sheet-{}", self.ids.item(None).0));
-        let cut = self.cut(id.clone(), &anchor, self.blank(kind));
-        // A page of Ludwig's prints in black until it is told otherwise (V121).
-        let page = std::ptr::eq(self.program, &LUDWIG) && kind == SheetKind::Paper && anchor == Anchor::PAGE;
+        let page = std::ptr::eq(self.program, &LUDWIG) && kind == SheetKind::Paper && anchor.paper_per_unit().is_some();
+        let mut blank = self.blank(kind).clone();
+        // A page of Ludwig's is to be issued, so it has a size from the start (V114d).
+        if page && blank.format.is_none() {
+            (blank.format, blank.landscape) = (Some("A3".into()), true);
+        }
+        let cut = self.cut(id.clone(), &anchor, &blank);
         let mut edits = vec![Edit::AddSheet { id: id.clone(), name, kind, anchor }, cut];
+        // It prints in black until it is told otherwise (V121).
         if page {
             let black = self.book.print_named(BLACK, None).map(Print::id);
             let print = black.unwrap_or_else(|| {

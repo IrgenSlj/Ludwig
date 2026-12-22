@@ -10,6 +10,15 @@ use crate::Vec2;
 use crate::json::names;
 use crate::pen::Colour;
 
+/// The heights drawings are lettered in, a capital's, in paper mm (V103).
+pub const LETTERING: [f64; 6] = [1.8, 2.5, 3.5, 5.0, 7.0, 10.0];
+
+/// The one of [`LETTERING`] nearest a height.
+pub fn lettering(height: f64) -> f64 {
+    let nearer = |a: f64, b: f64| if (b - height).abs() < (a - height).abs() { b } else { a };
+    LETTERING.into_iter().fold(LETTERING[0], nearer)
+}
+
 /// A paper stock.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Stock {

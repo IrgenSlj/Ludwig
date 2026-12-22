@@ -98,10 +98,13 @@ impl SheetRow<'_> {
 impl ToJson for SheetRow<'_> {
     fn write(&self, out: &mut Out) {
         let s = &self.0.head;
+        // Where a page lies: its 0,0 is wherever it was made, so a view is placed by its corners (V114e).
+        let paper = s.rect.filter(|_| s.anchor.paper_per_unit().is_some());
         out.obj()
             .field("id", &s.meta.id)
             .field("name", &s.name)
             .field("anchor", &s.anchor)
+            .field_if(paper.is_some(), "paper", &paper)
             .field("hidden", &s.hidden)
             .field("locked", &s.locked)
             .field_if(s.title.is_some(), "title", &s.title);

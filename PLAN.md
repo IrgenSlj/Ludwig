@@ -39,14 +39,18 @@ grows, a small house with a door and a window, drawn, placed, printed, and sent 
 breaks; one full check for each batch pushed. When only the timed check fails on a busy Mac, that check alone runs again, with the same limit.
 At the end of group 4 the owner gets one list of what to try, with the looks that wait in BACKLOG; the answers are one round of work.
 
-**1. Pages, finished** (the sheet's settings, a page's files)
+**Checked again for speed (V124, 2026-12-22).** The order holds: no step moves earlier without waiting on another. What is quicker is the
+work round it. The full check starts warm in every session, lints and tests build side by side, and a timed check that fails runs
+once more alone. Steps that share a file go in one commit, and one full check covers the commits of a group's part, while the next is
+written. In groups 2 to 4 a thing drawn once and shown elsewhere is one mechanism, the placed view's, not three.
+
+**1. Pages, finished** (the sheet's settings, a page's files). Done 2026-12-22: D1e, what is lettered or measured on a page stands in a
+standard height (V103); V114d, a new page in Ludwig is A3, lying, until another size is chosen, and can be issued at once; V114e, an
+agent reads a page's two corners with the sheets.
 
 | Step | Work | Done when |
 |---|---|---|
 | P3 | The look's small helps | A legend drawn from the exceptions; a warning where layers told apart by colour alone print the same; permit, fire and planting to start from. |
-| D1e | Text on a page in standard heights (V103) | A label or dimension set by hand on a page takes the nearest of 1.8, 2.5, 3.5, 5, 7 and 10 mm at the paper's scale. The pad's sketches and an agent's typed heights stay as given. |
-| V114d | A new sheet in Ludwig has a paper size | It is A3, lying, until another is chosen, and can be issued at once. |
-| V114e | An agent knows where the page lies | The answers about a page give its corners, and a view is placed by them without a guess. |
 
 **2. Blocks and groups, with DXF** (the placed view's code, picking, the DXF writer opened once)
 

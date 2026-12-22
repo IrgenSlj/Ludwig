@@ -91,6 +91,25 @@ Every crate passes `RUSTFLAGS="-D warnings" cargo test -p <crate>` on its own. O
 default build runs our own kernel. Qualify, the MCP server, the test
 site, icons and focused replays: `DEVELOPMENT.md`.
 
+## How a feature runs through the crates
+
+A command touches these in order; most steps are a slice of this path, and each stop has its own tests:
+
+1. **Record** (`crates/book`): the item, sheet or project record with its JSON (`format/`, or beside the type), the `Edit` that
+   changes it (`edit/mod.rs`, checked and applied in `edit/change.rs`), and what is derived from it for every painter and file
+   (`cache.rs`, `placed.rs`, `paint.rs`, then `page.rs` for SVG and PDF, `dxf.rs` for DXF).
+2. **Row** (`crates/ops/src/table/`): the command's one id, name and key.
+3. **Tool and call** (`crates/drafting`, or `sketchbook/src/tool` for the pad's own): the hand's `Tool` and the typed `call` build
+   the same edits. Bound in `ENTRIES` (`lib.rs`), with the call's fields in `arguments.rs`. The proposal's line for the person
+   is `sketchbook/src/pad/summary.rs`.
+4. **Page** (`apps/pad/`): what is no tool, such as a setting, is a `Command` of the session (`pad/command.rs`, read in
+   `pad/envelope.rs`), and what the page shows comes back in `pad/chrome.rs`.
+5. **Agents** read the same rows through `crates/agent` and `crates/mcp`: a new row or field changes the transcripts in
+   `fixtures/mcp`. `BLESS=1 cargo test -p ludwig-mcp transcripts` writes them again; read the diff.
+
+In the page, `drafting.wasm` serves Ludwig and `pad.wasm` the pad; the files, the region search and the solids are modules of
+their own that load later. `tools/pad-check.mjs` fails when one outgrows its limit.
+
 ## Invariants
 
 Crate ownership and edges are in `docs/WORKSPACE.md`, enforced by `crates/qualify/tests/qualify/layering.rs`: a new

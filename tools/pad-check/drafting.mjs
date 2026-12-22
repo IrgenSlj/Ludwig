@@ -649,7 +649,7 @@ acceptance.command({ do: 'calibrate', px_per_mm: 4 });
 acceptance.command({ do: 'home' });
 // Ludwig opens in the modelling space (M1); this sheet is a page to scale.
 acceptance.command({ do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
-acceptance.command({ do: 'look', sheet: acceptance.chrome().sheet, format: 'A4' });
+acceptance.command({ do: 'look', sheet: acceptance.chrome().sheet, format: 'A4', landscape: false });
 acceptance.command({ do: 'scale', sheet: acceptance.chrome().sheet, n: 50 });
 let acceptanceTime = 0;
 const gesture = (tool, points) => {
