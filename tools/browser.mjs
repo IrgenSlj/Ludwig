@@ -14,8 +14,9 @@ const CANDIDATES = [
   'chromium',
   'chromium-browser',
 ];
-/** Ms a browser may take over one answer: a page that hangs fails by name instead of holding the check. */
-const PATIENCE = 20_000;
+/** Ms a browser may take over one answer: a page that hangs fails by name instead of holding the check. It is no speed
+ * limit: on a Mac with a busy disk a saved book of 8 MB once took 19 s. */
+const PATIENCE = 60_000;
 const runs = (c, flag) => c && spawnSync(c, [flag]).status === 0;
 
 /** Starts a browser with a profile of its own: `path`, `tab(url)` and `close()`. */
