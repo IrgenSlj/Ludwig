@@ -6,3 +6,4 @@ mod rig;
 mod sections;
 mod solids;
 mod sweeps;
+mod triangles;

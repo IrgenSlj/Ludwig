@@ -19,6 +19,7 @@ mod measure;
 mod near;
 mod section;
 mod sweep;
+mod triangles;
 
 pub use body::{Body, Counts, Joint};
 pub use draft::{Draft, DraftFace, Vertex};
