@@ -209,10 +209,10 @@ fn text_stands_where_the_file_has_it_and_its_codes_are_read() {
                    0 TEXT 10 1 20 1 40 7 1 HALL 72 2 73 3 11 100 21 50 \
                    0 TEXT 10 1 20 1 40 7 1 HALL 72 0 73 2 11 100 21 50 50 180 \
                    0 TEXT 10 1 20 1 40 7 1 HALL 73 1 11 100 21 50 \
-                   0 TEXT 10 0 20 0 40 7 1 \\U+03A9_%%uDOOR%%u_100%");
+                   0 TEXT 10 0 20 0 40 7 1 \\U+0416_%%uDOOR%%u_100%");
     let notes = notes(&read);
     let texts: Vec<_> = notes.iter().map(|n| n.0.text.as_str()).collect();
-    assert_eq!(texts, ["Ø20 ±0.5 90°", "HALL", "HALL", "HALL", "HALL", "Ω DOOR 100%"]);
+    assert_eq!(texts, ["Ø20 ±0.5 90°", "HALL", "HALL", "HALL", "HALL", "Ж DOOR 100%"]);
     assert!(notes.iter().all(|n| (n.0.em - 10.0).abs() < 1e-9), "7 high, so 10 to the em");
     let wide = ludwig_plane::letter::width("HALL", 7.0).unwrap();
     let want = [

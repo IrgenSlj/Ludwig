@@ -4,10 +4,11 @@
 use crate::dxf::{all, p, real, records, sid};
 use ludwig_book::cache::Cache;
 use ludwig_book::dxf::dxf;
+use ludwig_book::dxf::read::{read, text};
 use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, undo};
 use ludwig_book::frame::Frame;
 use ludwig_book::hit::{Bounds, Shape};
-use ludwig_book::model::{Anchor, Body, Book, Edge, Item, ItemId, Path, Rect, Sheet, SheetId, SheetKind, View};
+use ludwig_book::model::{Anchor, Body, Book, Edge, Item, ItemId, Note, Path, Rect, Sheet, SheetId, SheetKind, View};
 use ludwig_book::page::{Page, svg::svg};
 use ludwig_book::pen::Pen;
 use ludwig_book::title::{FIELDS, Title, items, said};
@@ -212,6 +213,27 @@ fn every_file_has_the_strip() {
         let at = [real(number, 10), real(number, 20)];
         assert!((at[0] - 151.2).abs() < 1e-9 && (at[1] - 22.8).abs() < 1e-9, "{at:?}");
         assert!((real(number, 40) - 5.0).abs() < 1e-9);
+    }
+}
+
+/// Greek, German, French, Italian and Spanish: a page leaves nothing out, and a DXF file's text reads back as typed.
+#[test]
+fn words_of_five_languages_are_in_every_file() {
+    for words in
+        ["Κάτοψη ισογείου, όψη Α", "Außenwände Öl größer", "Façade à l’œil", "Città, perché così", "¿Qué baño?"]
+    {
+        let mut d = Drawn::new();
+        d.page("s", 210.0, 297.0).edit(vec![typed("s", &[("project", words)])]);
+        let page = Page::of(&d.book, d.sheet("s")).unwrap();
+        assert!(page.left_out.is_empty(), "{words}");
+        d.views("s", &[50.0]);
+        let label = Body::Note(Note::label(words.into(), p(100.0, 100.0), 250.0));
+        d.edit(vec![add("figure", "label", label)]);
+        let file = dxf(&d.book, d.sheet("figure")).unwrap();
+        let read = read(std::str::from_utf8(&file.bytes).unwrap_or(&text(&file.bytes)), None).unwrap();
+        let back = read.items.iter().find_map(|i| if let Body::Note(n) = &i.body { Some(n) } else { None }).unwrap();
+        assert!(back.text == words && back.lettered, "{words}: {}", back.text);
+        assert!(read.changed.is_empty());
     }
 }
 

@@ -248,6 +248,10 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   the call `text` make labels; Sketch keeps the hand's font. By hand a character the lettering lacks keeps the whole
   label in the hand's font, and the person is told, since losing typed text is worse; a call is refused. A figure's label
   stays on the figure, as text has one height and a figure shows at several scales.
+- **Five languages (D1c, 2026-12-22):** the lettering writes Greek, German, French, Italian and Spanish, with their quotes, dashes
+  and signs. An accent is a mark set on the letter's own strokes, in the 4d that the standard keeps for it above a small letter or
+  a capital; a Greek capital that looks like a Latin one is that one. The shapes are ours. The pad grew by 2,810 B gzip
+  to 260,513 of 262,144: a stroke keeps its points in whole sixteenths of the grid, which made room for them.
 
 ## A drawing goes to other programs as DXF of the year 2000, in millimetres (D2, 2026-12-22)
 

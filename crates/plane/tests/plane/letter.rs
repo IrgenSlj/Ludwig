@@ -6,7 +6,7 @@ use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Dir2, Point2, Vec2};
 use ludwig_plane::curve::{Curve, Refusal};
 use ludwig_plane::hit::hits;
-use ludwig_plane::letter::{self, Anchor, Glyph, HEIGHT, LINE, Set, Unset, set};
+use ludwig_plane::letter::{self, Anchor, HEIGHT, LINE, Letter, Set, Unset, set};
 use ludwig_plane::path::Path;
 use ludwig_plane::place::Motion;
 
@@ -15,14 +15,15 @@ const GOLDEN: &str = include_str!("../golden/letter.txt");
 /// A centre line keeps half a line width inside the outline.
 const IN: f64 = LINE / 2.0;
 
-fn curves(g: &Glyph) -> Vec<Vec<Curve>> {
+fn curves(g: &Letter) -> Vec<Vec<Curve>> {
     g.paths().iter().map(|p| p.curves().to_vec()).collect()
 }
 
 #[test]
 fn the_table_is_in_order_and_holds_what_dimensions_and_labels_write() {
-    let chars: Vec<char> = letter::table().iter().map(|g| g.ch).collect();
-    assert!(chars.windows(2).all(|w| w[0] < w[1]), "one glyph each, in order: {chars:?}");
+    let chars: Vec<char> = letter::table().map(|g| g.ch).collect();
+    let twice: Vec<_> = chars.iter().enumerate().filter(|(i, c)| chars[..*i].contains(c)).collect();
+    assert!(twice.is_empty(), "each character is drawn one way: {twice:?}");
     for text in [
         "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
         "0123456789",
@@ -37,20 +38,45 @@ fn the_table_is_in_order_and_holds_what_dimensions_and_labels_write() {
         "abcdefghijklmnopqrstuvwxyz",
         "Living room (24.5 m²): 60 % glass & oak; \"as built\"?",
         "Door #3 = 2.1 m³, don't scale!",
+        "Grundriß Außenwände Öl größer ÄÖÜ äöüß ẞ „Küche“ – 1. OG",
+        "Façade à l’œil : « élévation », forêt, naïve, Où ÀÂÇÉÈÊËÎÏÔŒÙÛÜŸÆ àâçéèêëîïôœùûüÿæ",
+        "Città, perché, più, così, però ÀÈÉÌÒÙ íóú 1º 2ª",
+        "Baño ¿qué? ¡Señal! ÁÉÍÑÓÚÜ áéíñóúü 25 €…",
+        "Κάτοψη ισογείου, όψη Α, τομή Β-Β· ΆΈΉΊΌΎΏ ΪΫ άέήίόύώ ϊϋ ΐΰ",
+        "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ αβγδεζηθικλμνξοπρσςτυφχψω",
+        "info@studio.example [A] <B> C:\\plans\\a_b* ~5 $ | — “x” ‘y’",
     ] {
         for c in text.chars() {
             assert_eq!(letter::glyph(c).map(|g| g.ch), Some(c), "{c:?} in {text:?}");
         }
     }
-    assert!(letter::glyph('é').is_none() && letter::glyph('\n').is_none(), "nothing for what the table lacks");
+    assert!(letter::glyph('ж').is_none() && letter::glyph('\n').is_none(), "nothing for what the table lacks");
 }
+
+/// How low and how high the letters beyond the plain ones stand: a mark has the 4 above a small letter or a capital.
+const STAND: [(&str, f64, f64); 12] = [
+    ("ÆŒẞßΓΔΘΛΞΠΣΦΨΩΆΈΉΊΌΎΏΑΒΕΖΗΙΚΜΝΟΡΤΥΧ", 0.0, 10.0),
+    ("ÀÈÌÒÙÁÉÍÓÚÂÊÎÔÛÑ", 0.0, 14.0),
+    ("ÄËÏÖÜŸΪΫ", 0.0, 13.0),
+    ("Ç", -3.0, 10.0),
+    ("æœıαεικνοπστυω", 0.0, 7.0),
+    ("àèìòùáéíóúâêîôûñάέίόύώΐΰ", 0.0, 11.0),
+    ("äëïöüϊϋ", 0.0, 10.0),
+    ("ÿ", -3.0, 10.0),
+    ("çγημρςχψµ", -3.0, 7.0),
+    ("ή", -3.0, 11.0),
+    ("βζξφ", -3.0, 10.0),
+    ("δθλ", 0.0, 10.0),
+];
 
 #[test]
 fn each_glyph_fills_its_width_and_stays_in_its_box() {
-    for g in letter::table() {
+    for g in letter::table().collect::<Vec<_>>() {
         assert_eq!(g.advance(), g.width + 2.0 * LINE, "{:?}", g.ch);
-        let all: Vec<Curve> = curves(g).concat();
-        if let Some(gap) = [('\u{2009}', 0.0), (' ', 2.0)].iter().find(|(c, _)| *c == g.ch) {
+        let all: Vec<Curve> = curves(&g).concat();
+        if let Some(gap) =
+            [('\u{2009}', 0.0), ('\u{202f}', 0.0), (' ', 2.0), ('\u{a0}', 2.0)].iter().find(|(c, _)| *c == g.ch)
+        {
             assert!(all.is_empty() && g.width == gap.1, "{:?} is a gap", g.ch);
             continue;
         }
@@ -61,7 +87,7 @@ fn each_glyph_fills_its_width_and_stays_in_its_box() {
         }
         // The width is the outline's: the centre lines reach half a line width from either side.
         assert_eq!((lo.x, hi.x), (IN, g.width - IN), "{:?} width", g.ch);
-        assert!(lo.y >= -3.0 + IN && hi.y <= HEIGHT - IN, "{:?} between the tail and the capital height", g.ch);
+        assert!(lo.y >= -3.0 + IN && hi.y <= HEIGHT + 4.0 - IN, "{:?} between the tail and a capital's mark", g.ch);
         // A small letter is 7 high; some rise to a capital's height, some hang 3 below the base.
         let (low, high) = match g.ch {
             'g' | 'p' | 'q' | 'y' => (-3.0, 7.0),
@@ -69,7 +95,10 @@ fn each_glyph_fills_its_width_and_stays_in_its_box() {
             'b' | 'd' | 'f' | 'h' | 'i' | 'k' | 'l' | 't' => (0.0, HEIGHT),
             'a'..='z' => (0.0, 7.0),
             'A'..='Z' | '0'..='9' => (0.0, HEIGHT),
-            _ => continue,
+            c => match STAND.iter().find(|s| s.0.contains(c)) {
+                Some(&(_, low, high)) => (low, high),
+                None => continue,
+            },
         };
         assert_eq!((lo.y, hi.y), (low + IN, high - IN), "{:?} stands its height", g.ch);
     }
@@ -99,9 +128,9 @@ fn joined(a: &Curve, b: &Curve, pieces: &[(usize, usize, &Curve)]) -> bool {
 
 #[test]
 fn strokes_that_do_not_meet_keep_a_line_width_between_their_outlines() {
-    let tol = Tol::RESOLUTION;
-    for g in letter::table() {
-        let strokes = curves(g);
+    let (tol, mut near) = (Tol::RESOLUTION, Vec::new());
+    for g in letter::table().collect::<Vec<_>>() {
+        let strokes = curves(&g);
         // Each piece with its stroke and place: pieces next to each other in a stroke meet at their shared end.
         let pieces: Vec<(usize, usize, &Curve)> =
             strokes.iter().enumerate().flat_map(|(s, cs)| cs.iter().enumerate().map(move |(i, c)| (s, i, c))).collect();
@@ -114,23 +143,25 @@ fn strokes_that_do_not_meet_keep_a_line_width_between_their_outlines() {
                     continue;
                 }
                 let gap = apart(a, b).min(apart(b, a));
-                assert!(gap >= 2.0 * LINE - 1e-3, "{:?}: pieces {s}.{i} and {t}.{j} only {gap} apart", g.ch);
+                if gap < 2.0 * LINE - 1e-3 {
+                    near.push(format!("{:?}: pieces {s}.{i} and {t}.{j} only {gap} apart", g.ch));
+                }
             }
         }
     }
+    assert!(near.is_empty(), "{near:#?}");
 }
 
 #[test]
 fn the_table_is_one_golden_on_every_target() {
     let text: String = letter::table()
-        .iter()
         .map(|g| {
             format!(
                 "{:?} {} {}\n{}",
                 g.ch,
                 g.width,
                 g.advance(),
-                curves(g).iter().map(|s| format!("  {s:?}\n")).collect::<String>()
+                curves(&g).iter().map(|s| format!("  {s:?}\n")).collect::<String>()
             )
         })
         .collect();
@@ -155,7 +186,7 @@ fn a_line_is_as_wide_as_its_glyphs_and_their_spacing() {
     assert!((letter::width("R2500", 3.5).unwrap() - 37.5 * 0.35).abs() < 1e-12);
     // Words stand 6 apart, six tenths of the height: the space and a spacing on either side of it.
     assert_eq!(letter::width("m m", HEIGHT), Ok(9.0 + 6.0 + 9.0));
-    assert_eq!(letter::width("1é ü", 3.5), Err(Unset::Char('é')), "names the first it lacks");
+    assert_eq!(letter::width("1ж я", 3.5), Err(Unset::Char('ж')), "names the first it lacks");
     assert_eq!(
         set(NUMBER, 3.5, Point2::ORIGIN, Dir2::X, Anchor::Start).unwrap().width,
         letter::width(NUMBER, 3.5).unwrap()
@@ -219,7 +250,7 @@ fn what_cannot_be_set_is_refused_and_named() {
     for h in [0.0, -3.5, f64::NAN, f64::INFINITY] {
         assert_eq!(set("12", h, at, Dir2::X, Anchor::Start), Err(Unset::Height), "{h}");
     }
-    assert_eq!(set("12é", 3.5, at, Dir2::X, Anchor::Start), Err(Unset::Char('é')));
+    assert_eq!(set("12ж", 3.5, at, Dir2::X, Anchor::Start), Err(Unset::Char('ж')));
     assert_eq!(
         set(".", 1e-6, at, Dir2::X, Anchor::Start),
         Err(Unset::Stroke(Refusal::Degenerate)),

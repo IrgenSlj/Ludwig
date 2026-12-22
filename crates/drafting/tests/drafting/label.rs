@@ -31,7 +31,7 @@ fn note(item: &Item) -> &Note {
 }
 
 fn strokes_of(text: &str) -> usize {
-    text.chars().map(|c| letter::glyph(c).unwrap().strokes.len()).sum()
+    text.chars().map(|c| letter::glyph(c).unwrap().paths().len()).sum()
 }
 
 /// The active sheet as an A4 page, and the box round the centre lines of its strokes `width` wide, y up from the foot.
@@ -167,7 +167,7 @@ fn what_cannot_be_lettered_is_refused_by_call_and_kept_and_said_by_hand() {
     let mut r = rig();
     let before = r.pad.book().to_json();
     for (args, why) in [
-        (r#"{"text":"Café","middle":[0,0],"height":5}"#, "the lettering has no 'é'"),
+        (r#"{"text":"Кафе","middle":[0,0],"height":5}"#, "the lettering has no 'К'"),
         (r#"{"text":" \n","middle":[0,0],"height":5}"#, "needs some text"),
         (r#"{"text":"A","middle":[0,0]}"#, "height above zero"),
         (r#"{"text":"A","middle":[0,0],"height":-1}"#, "height above zero"),
@@ -186,11 +186,11 @@ fn what_cannot_be_lettered_is_refused_by_call_and_kept_and_said_by_hand() {
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
     r.cmd(r#"{"do":"pick","tool":"text"}"#);
     r.pick(p(40.0, -60.0));
-    r.cmd(r#"{"do":"text","text":"Café","width":2}"#);
+    r.cmd(r#"{"do":"text","text":"Кафе","width":2}"#);
     r.ev(Phase::Move, p(10.0, 10.0));
     r.cmd(r#"{"do":"finish"}"#);
     let kept = notes(&r);
-    assert_eq!(note(&kept[0]).text, "Café", "nothing typed is lost");
+    assert_eq!(note(&kept[0]).text, "Кафе", "nothing typed is lost");
     assert!(r.pad.chrome().notice.unwrap().text.contains("the lettering lacks a character"));
     let (page, ..) = issued(&mut r, 0.35);
     assert_eq!(page.left_out, [kept[0].meta.id.clone()].map(ludwig_book::model::ItemId));
