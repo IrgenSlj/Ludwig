@@ -1,0 +1,41 @@
+// The page itself in the system's browser, for the checks that need more than its modules.
+
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname } from 'node:path';
+import { launch } from '../browser.mjs';
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
+const files = new URL('../../apps/pad/', import.meta.url);
+
+/** Serves the page's own files and starts a browser: `url(program)`, `browser`, `asked` (every file so far), `close()`. */
+export async function served() {
+  const asked = [];
+  const server = createServer(async (q, a) => {
+    const name = new URL(q.url, 'http://x').pathname.slice(1) || 'index.html';
+    asked.push(name);
+    try {
+      if (!/^[\w-]+\.\w+$/.test(name)) throw new Error('not a file of the page');
+      const body = await readFile(new URL(name, files));
+      a.writeHead(200, { 'Content-Type': TYPES[extname(name)] ?? 'application/octet-stream' }).end(body);
+    } catch {
+      a.writeHead(404).end();
+    }
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const browser = launch();
+  const close = async () => {
+    await browser.close();
+    server.close();
+  };
+  return { url: (program) => `http://127.0.0.1:${server.address().port}/?program=${program}`, browser, asked, close };
+}
+
+/** Runs `f` in the page, with the values it is given. */
+export const on = (tab, f, ...args) => tab.run(`(${f})(...${JSON.stringify(args)})`);
+/** The page has started: until then `window.pad` is the canvas of that name. */
+export const ready = (tab) =>
+  on(tab, async () => {
+    while (!window.pad?.send) await new Promise((r) => setTimeout(r, 20));
+  });
+export const wait = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -1,16 +1,12 @@
 // The browser's database in a real browser: a book larger than the settings' store may hold, a reload, the copy an
 // earlier build left, and two tabs on one book.
 
-import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { extname } from 'node:path';
-import { launch } from '../browser.mjs';
 import { check } from './common.mjs';
 import { book } from './pad.mjs';
+import { on, ready, served, wait } from './page.mjs';
 
 /** What one site may keep in `localStorage`, in characters (measured 2026-12-22). */
 const FORMER_LIMIT = 5_242_308;
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
 
 /** The check's strokes, each many times over under names of their own, until the book is too large for the old place. */
 function large() {
@@ -23,28 +19,9 @@ function large() {
   return JSON.stringify(b);
 }
 
-const files = new URL('../../apps/pad/', import.meta.url);
-const server = createServer(async (q, a) => {
-  const name = new URL(q.url, 'http://x').pathname.slice(1) || 'index.html';
-  try {
-    if (!/^[\w-]+\.\w+$/.test(name)) throw new Error('not a file of the page');
-    const body = await readFile(new URL(name, files));
-    a.writeHead(200, { 'Content-Type': TYPES[extname(name)] ?? 'application/octet-stream' }).end(body);
-  } catch {
-    a.writeHead(404).end();
-  }
-});
-await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-const url = `http://127.0.0.1:${server.address().port}/?program=pad`;
-const browser = launch();
+const { url: address, browser, close } = await served();
+const url = address('pad');
 
-/** Runs `f` in the page, with the values it is given. */
-const on = (tab, f, ...args) => tab.run(`(${f})(...${JSON.stringify(args)})`);
-/** The page has started: until then `window.pad` is the canvas of that name. */
-const ready = (tab) =>
-  on(tab, async () => {
-    while (!window.pad?.send) await new Promise((r) => setTimeout(r, 20));
-  });
 const versions = () =>
   new Promise((ok, no) => {
     const r = indexedDB.open('ludwig.books');
@@ -55,7 +32,6 @@ const versions = () =>
     };
   });
 const items = () => JSON.parse(window.pad.pad.book()).sheets.reduce((n, s) => n + s.items.length, 0);
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Waits until the newest version kept is `n`; the page saves 400 ms after a change. */
 const saved = async (tab, n) => {
   for (let i = 0; i < 100; i++) {
@@ -121,6 +97,5 @@ try {
   check(names.includes('last') && !names.includes('from two'), `store: sheets ${names}`);
   storeReport = { bookChars: big.length, items: back };
 } finally {
-  await browser.close();
-  server.close();
+  await close();
 }

@@ -73,7 +73,8 @@ export function launch() {
 
   return {
     path,
-    /** A tab: `open(url)` waits for the page, `run(expression)` answers with its value, a promise's too. */
+    /** A tab: `open(url)` waits for the page, `run(expression)` answers with its value, a promise's too; `size` is the
+     * window's in px, `click(x, y)` a press of the mouse there, `type(text)` goes to the field that has the caret. */
     async tab() {
       const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
@@ -93,7 +94,17 @@ export function launch() {
           await new Promise((r) => setTimeout(r, 50));
         }
       };
-      return { open, run, close: () => send('Target.closeTarget', { targetId }) };
+      const size = (width, height) =>
+        send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
+      const mouse = (type, x, y, more) => send('Input.dispatchMouseEvent', { type, x, y, ...more }, sessionId);
+      const click = async (x, y) => {
+        const left = { button: 'left', clickCount: 1 };
+        await mouse('mouseMoved', x, y);
+        await mouse('mousePressed', x, y, { ...left, buttons: 1 });
+        await mouse('mouseReleased', x, y, left);
+      };
+      const type = (text) => send('Input.insertText', { text }, sessionId);
+      return { open, run, size, click, type, close: () => send('Target.closeTarget', { targetId }) };
     },
     async close() {
       if (browser.exitCode === null && browser.signalCode === null) {
