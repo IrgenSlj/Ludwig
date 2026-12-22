@@ -48,12 +48,12 @@ fn page(book: &Book) -> Result<Page, Unpaged> {
 }
 
 fn path(start: Point2, spans: &[Span]) -> Body {
-    Body::Path(Path { path: path::Path::new(start, spans, Tol::RESOLUTION).unwrap(), scale: 0.25 })
+    Body::Path(Path::new(path::Path::new(start, spans, Tol::RESOLUTION).unwrap(), 0.25))
 }
 
 fn circle(c: Point2, r: f64) -> Body {
     let circle = Circle::new(c, r, Tol::RESOLUTION).unwrap();
-    Body::Path(Path { path: path::Path::from_circle(circle, Tol::RESOLUTION).unwrap(), scale: 0.25 })
+    Body::Path(Path::new(path::Path::from_circle(circle, Tol::RESOLUTION).unwrap(), 0.25))
 }
 
 fn rect(min: Point2, size: Vec2) -> Option<Rect> {
@@ -90,7 +90,7 @@ fn on_an_a4_at_1_50_a_1000_mm_model_line_is_20_mm_on_the_page() {
     assert_eq!((s[0].0.start(), s[0].0.end()), (p(20.0, 47.0), p(40.0, 47.0)), "from the top left, y down");
     assert_eq!(s[0].0.curves()[0].length(), 20.0);
     assert_eq!((s[1].0.start(), s[1].0.end()), (p(25.0, 57.0), p(45.0, 57.0)), "placed, then laid out");
-    let pen = paint::path(&Path { path: s[0].0.clone(), scale: 0.25 }, Pen::default(), Place::IDENTITY);
+    let pen = paint::path(&Path::new(s[0].0.clone(), 0.25), Pen::default(), Place::IDENTITY);
     let ludwig_book::paint::Geom::Path { width, .. } = pen.geom else { unreachable!() };
     assert_eq!((s[0].1, s[0].2, page.marks[0].colour), (width, &[][..], pen.colour), "the pen as the sheet shows it");
 }

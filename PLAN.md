@@ -11,7 +11,7 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D engine for parts with straight outlines (K2a). Preview 0 runs the 3D comparison host.
-- **Next: the linked opening**, step L2, dimensions through a view. The drawing book is the one project document (V93).
+- **Next: the linked opening**, step L3, placing and picking a view, and Move edge. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -42,12 +42,14 @@ One figure, one test scene that grows with the steps: the [flat frame](docs/KERN
 copies in 3D, its opening widened to 1,000 mm. Rules: decision "The project is a book, and a page shows a figure through a
 placed view". Done when [the acceptance test](docs/ARCHITECTURE.md#the-first-linked-project) passes by hand and by typed call.
 
-Done 2026-12-22: L1, a placed view in the book, on screen and on the issued page, at the same line widths at every scale. No key
-or command lays one yet (L3). A view of 10,000 paths takes 4.5 ms to build again after an edit and 0.03 ms to press on.
+Done 2026-12-22:
+- L1, a placed view in the book, on screen and on the issued page, at the same line widths at every scale. No key or
+  command lays one yet (L3). A view of 10,000 paths takes 4.5 ms to build again after an edit and 0.03 ms to press on.
+- L2, a dimension through a view reads model millimetres, follows the figure and moves with its view. A span keeps its name
+  through a cut. One edit on 10,000 paths with 1,000 dimensions takes 0.2 ms (80 before).
 
 | Step | Work | Done when |
 |---|---|---|
-| L2 | A span keeps its name through a trim, then dimensions through a view | A trimmed or split path keeps its spans' names, and old files keep their bytes. One edit on 10,000 paths with 1,000 dimensions takes under 2 ms (79 before). Both views read 1,000 after the edit, 20 mm and 100 mm on paper. The dimension moves with its view and a paper note stays put. A lost curve or figure leaves it unresolved, undo restores it, and points through two views are refused. |
 | L3 | Placing a view, picking through it, and **Move edge** (V96): one side of a path moves by a distance and its neighbours follow | An opening goes from 980 to 1,000 mm about its centre in one undo, and an edge that would fold the shape is refused by name. For both commands one row serves the hand, the typed call and MCP, equal to the bit. A pick in either view names the same jamb. |
 | L4 | Parts in the book, evaluated by the engine | Each of the six solids is 52,524,000 mm³ and loses 2,124,000 mm³. One undo restores drawing and solids. Reopening and rebuilding give the same geometry. The pad builds without 3D. |
 | L5 | The edit as a proposal, and the browser | The proposal names the two jambs, six occurrences and the sheets it changes; a hand edit makes it stale. A missing or ambiguous face name blocks the write that needs it. The page wakes 3D only when asked, shows measurement quality apart from validity, and reopens. The separate 3D page goes, with `preview-web`, its check and the engine's own session and file; the local server and the file lock stay. |

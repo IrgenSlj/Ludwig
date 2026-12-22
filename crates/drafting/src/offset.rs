@@ -130,7 +130,7 @@ impl OffsetTool {
                 Outcome::commit(made.into_iter().map(|path| add(cx, pen, scale, path)).collect())
             }
             Ok((made, pen, scale)) => {
-                let part = |path| paint::path(&model::Path { path, scale }, pen, model::Place::IDENTITY);
+                let part = |path| paint::path(&model::Path::new(path, scale), pen, model::Place::IDENTITY);
                 Outcome::draft(Draft { parts: made.into_iter().map(part).collect(), ..Draft::default() })
             }
             Err(message) if place => Outcome::refusal(message),

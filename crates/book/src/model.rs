@@ -11,6 +11,7 @@ use crate::order::OrderKey;
 use crate::paper::Stock;
 pub use crate::pen::{Colour, Dash, Medium, Opacity, Outline, Pen, Size};
 use crate::refs::CurveRef;
+use crate::spans::{self, SpanNames};
 use crate::view::Home;
 use crate::{Point2, Vec2};
 use ludwig_material::pattern::Family;
@@ -175,6 +176,32 @@ pub struct Path {
     pub path: path::Path,
     /// Sheet units per screen pixel when it was drawn.
     pub scale: f64,
+    /// What each span is called, which a cut leaves alone.
+    pub names: SpanNames,
+}
+
+impl Path {
+    /// A path as drawn, its spans named in order.
+    pub fn new(path: path::Path, scale: f64) -> Self {
+        Path { path, scale, names: SpanNames::default() }
+    }
+
+    /// How many spans it has ([`spans::count`]).
+    pub fn count(&self) -> usize {
+        spans::count(&self.path)
+    }
+
+    /// Where the span called `name` lies in the path's order.
+    pub fn index(&self, name: usize) -> Option<usize> {
+        self.names.index(name, self.count())
+    }
+
+    /// This path on other curves, where `kept` says which old span, by its index, each new one continues. `None` when
+    /// `kept` does not say it for every span, or says one twice.
+    pub fn rebuilt(&self, path: path::Path, kept: &[Option<usize>]) -> Option<Self> {
+        let next = Path { path, scale: self.scale, names: self.names.rebuilt(self.count(), kept)? };
+        (next.count() == kept.len()).then_some(next)
+    }
 }
 
 /// A wash or hatch inside a closed boundary, whose edges may be arcs (D8). The medium gives the colour

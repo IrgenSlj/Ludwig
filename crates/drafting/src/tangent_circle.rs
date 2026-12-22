@@ -209,7 +209,7 @@ impl Pointer {
                 self.clear();
                 return Outcome::commit(vec![add(cx, pen, cx.units_per_px, path)]);
             }
-            let body = model::Path { path, scale: cx.units_per_px };
+            let body = model::Path::new(path, cx.units_per_px);
             draft.parts.push(paint::path(&body, pen, model::Place::IDENTITY));
             for contact in contacts {
                 draft.parts.push(mark(contact, cx.units_per_px));
@@ -248,7 +248,7 @@ impl Pointer {
                     self.clear();
                     return Outcome::commit(vec![add(cx, pen, scale, path)]);
                 }
-                let body = model::Path { path, scale };
+                let body = model::Path::new(path, scale);
                 draft.parts = vec![paint::path(&body, pen, model::Place::IDENTITY)];
                 draft.parts.extend(contacts.map(|p| mark(p, scale)));
             }

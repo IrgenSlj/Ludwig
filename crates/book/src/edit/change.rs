@@ -10,6 +10,7 @@ use crate::model::{
 use crate::order::OrderKey;
 use crate::pen::{Pen, Size};
 use crate::placed;
+use crate::spans;
 
 /// How far from 1 the scale of a view's place may lie: turns are composed in floating point.
 const RIGID: f64 = 1e-9;
@@ -22,6 +23,11 @@ pub(super) fn live_sheet<'a>(book: &'a Book, id: &SheetId) -> Result<&'a Sheet, 
 fn open_sheet<'a>(book: &'a Book, id: &SheetId) -> Result<&'a Sheet, EditError> {
     let s = live_sheet(book, id)?;
     if s.head.locked { Err(EditError::Locked(s.head.name.clone())) } else { Ok(s) }
+}
+
+fn drafted(item: &Item) -> Result<&Path, EditError> {
+    let Body::Path(p) = &item.body else { return Err(EditError::Invalid("only a drafted path is reshaped")) };
+    Ok(p)
 }
 
 fn live_item(book: &Book, sheet: &SheetId, id: &ItemId) -> Result<Item, EditError> {
@@ -302,10 +308,16 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
             }
             item_change(sheet, item, &|i| i.place = place)
         }
-        Edit::Reshape { sheet, id, path } | Edit::RebuildPath { sheet, id, path, .. } => {
+        Edit::Reshape { sheet, id, path } => {
+            let count = spans::count(&path);
+            let same = drafted(&live_item(book, &sheet, &id)?)?.count() == count;
+            let kept = (0..count).map(|i| same.then_some(i)).collect();
+            return change_for(book, Edit::RebuildPath { sheet, id, path, kept, moved: Vec::new() }, stamp);
+        }
+        Edit::RebuildPath { sheet, id, path, kept, .. } => {
             let item = live_item(book, &sheet, &id)?;
-            let Body::Path(p) = &item.body else { return Err(EditError::Invalid("only a drafted path is reshaped")) };
-            let body = Body::Path(Path { path, ..p.clone() });
+            let rebuilt = drafted(&item)?.rebuilt(path, &kept);
+            let body = Body::Path(rebuilt.ok_or(EditError::Invalid("a rebuilt path says which span each continues"))?);
             item_change(sheet, item, &|i| {
                 i.body = body.clone();
                 i.place = Place::IDENTITY;

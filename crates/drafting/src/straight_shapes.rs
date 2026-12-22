@@ -155,7 +155,7 @@ impl Tool for Shapes {
                     self.refs.clear();
                     return Outcome::commit(vec![add(cx, pen, scale, path)]);
                 }
-                Ok(path) => draft.parts.push(paint::path(&model::Path { path, scale }, pen, model::Place::IDENTITY)),
+                Ok(path) => draft.parts.push(paint::path(&model::Path::new(path, scale), pen, model::Place::IDENTITY)),
                 Err(r) if pick => return Outcome::refusal(refusal(r.why)),
                 Err(_) => {}
             }
@@ -163,7 +163,7 @@ impl Tool for Shapes {
             if let [a, b] = points.as_slice() {
                 match crate::refs::segment(*a, *b, TOL) {
                     Ok(path) => {
-                        draft.parts.push(paint::path(&model::Path { path, scale }, pen, model::Place::IDENTITY))
+                        draft.parts.push(paint::path(&model::Path::new(path, scale), pen, model::Place::IDENTITY))
                     }
                     Err(r) if pick => return Outcome::refusal(refusal(r.why)),
                     Err(_) => return Outcome::draft(draft),

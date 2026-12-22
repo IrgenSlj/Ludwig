@@ -375,13 +375,17 @@ const right = dimensionPad.call({
     boundaries: [{ item: across }, { item: split }] },
 });
 const change = id => right.changed.find(c => c.id === id)?.body;
-check(bits(change(keptDimension)?.a) === bits([30, 20]) && change(keptDimension)?.a_on.curve.span === 3,
-  'trim keeps the dimension on the untouched edge');
+check(change(rectangle)?.names?.join() === '4,2,3,0,5' && !change(keptDimension),
+  'trim keeps the names of the untouched edges, so their dimension does not change');
 check(bits(change(lost)?.a) === bits([40, 30]) && change(lost)?.unresolved === true,
   'trim reports the split dimension at its last point');
 dimensionPad.commit(right);
 dimensionPad.command({ do: 'load', book: dimensionPad.book() });
-const reopened = JSON.parse(dimensionPad.book()).sheets[0].items.find(i => i.meta.id === lost);
+const held = id => JSON.parse(dimensionPad.book()).sheets[0].items.find(i => i.meta.id === id);
+const still = held(keptDimension)?.body;
+check(bits(still?.a) === bits([30, 20]) && still.a_on.curve.item === rectangle && !still.a_on.curve.span && !still.unresolved,
+  'after a reopen the dimension is still on the untouched edge');
+const reopened = held(lost);
 check(reopened?.body.unresolved === true && !reopened.body.a_on, 'an unresolved dimension survives reopen');
 
 const cornerPad = await drafting(17, analysis);

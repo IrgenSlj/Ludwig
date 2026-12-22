@@ -92,10 +92,10 @@ fn each_advertised_example_is_a_successful_dry_call() {
         sheet: r.pad.active_sheet().clone(),
         id: ItemId("stop".into()),
         pen: r.pad.style().pen,
-        body: Body::Path(Path {
-            path: ludwig_drafting::refs::segment(r.at(220.0, -20.0), r.at(220.0, 20.0), TOL).unwrap(),
-            scale: 1.0,
-        }),
+        body: Body::Path(Path::new(
+            ludwig_drafting::refs::segment(r.at(220.0, -20.0), r.at(220.0, 20.0), TOL).unwrap(),
+            1.0,
+        )),
     };
     // A closed room about the boundary example's point.
     let corners = [(40.0, 40.0), (60.0, 40.0), (60.0, 60.0), (40.0, 60.0), (40.0, 40.0)];
@@ -104,7 +104,7 @@ fn each_advertised_example_is_a_successful_dry_call() {
         sheet: r.pad.active_sheet().clone(),
         id: ItemId("room".into()),
         pen: r.pad.style().pen,
-        body: Body::Path(Path { path: PlanePath::new(Point2::new(40.0, 40.0), &spans, TOL).unwrap(), scale: 1.0 }),
+        body: Body::Path(Path::new(PlanePath::new(Point2::new(40.0, 40.0), &spans, TOL).unwrap(), 1.0)),
     };
     edit::commit(&mut book, &mut History::default(), vec![stop, room], Stamp { nonce: 1, at_ms: 2 }).unwrap();
     r.pad.command(Command::Load { book: book.to_json() }).unwrap();

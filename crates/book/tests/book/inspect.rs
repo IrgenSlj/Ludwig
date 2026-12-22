@@ -32,13 +32,13 @@ fn placed_line_arc_and_authored_circle_measure_in_sheet_units() {
     let tol = Tol::RESOLUTION;
     let arc = Span::Arc { center: Point2::ORIGIN, to: point(-3.0, 4.0), ccw: true };
     let path = ExactPath::new(point(3.0, 4.0), &[arc], tol).unwrap();
-    item.body = Body::Path(Path { path, scale: 1.0 });
+    item.body = Body::Path(Path::new(path, 1.0));
     let measure = ItemRow(&item).measure().unwrap();
     assert!((measure.length - 20.0 * 0.75_f64.atan()).abs() <= 1e-12);
     assert_eq!(measure.bounds, [0.0, 14.0, 2.0, 26.0]);
 
     let circle = Circle::new(Point2::ORIGIN, 5.0, tol).unwrap();
-    item.body = Body::Path(Path { path: ExactPath::from_circle(circle, tol).unwrap(), scale: 1.0 });
+    item.body = Body::Path(Path::new(ExactPath::from_circle(circle, tol).unwrap(), 1.0));
     let measure = ItemRow(&item).measure().unwrap();
     assert_eq!(measure.length, 10.0 * std::f64::consts::TAU);
     assert_eq!(measure.bounds, [0.0, 10.0, 20.0, 30.0]);

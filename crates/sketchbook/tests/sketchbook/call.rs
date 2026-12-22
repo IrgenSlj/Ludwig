@@ -27,7 +27,7 @@ fn segment(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         (f.req("from").map_err(|e| e.to_string())?, f.req("to").map_err(|e| e.to_string())?);
     let path = Path::new(from, &[Span::Line { to }], Tol::RESOLUTION).map_err(|_| "no length".to_owned())?;
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
-    let body = Body::Path(model::Path { path, scale: cx.units_per_px });
+    let body = Body::Path(model::Path::new(path, cx.units_per_px));
     Ok(vec![Edit::Add { sheet: cx.sheet.clone(), id, pen: cx.style.pen, body }])
 }
 

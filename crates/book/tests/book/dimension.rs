@@ -119,7 +119,7 @@ fn wall() -> (Book, History) {
     let (mut book, mut h) = page(Number::Plain);
     let sheet = SheetId(SHEET.into());
     edit(&mut book, &mut h, Edit::Delete { sheet: sheet.clone(), id: ItemId("d".into()) }, 2);
-    let line = Body::Path(Path { path: polyline(&[p(0.0, 0.0), p(30.0, 0.0)]), scale: 1.0 });
+    let line = Body::Path(Path::new(polyline(&[p(0.0, 0.0), p(30.0, 0.0)]), 1.0));
     edit(
         &mut book,
         &mut h,
@@ -190,7 +190,7 @@ fn a_construction_is_let_go_when_it_no_longer_makes_its_point_and_the_dimension_
 
     // Followed onto each other: it stays where it was and lets both go.
     let (mut book, mut h) = wall();
-    let second = Body::Path(Path { path: polyline(&[p(30.0, 0.0), p(30.0, 20.0)]), scale: 1.0 });
+    let second = Body::Path(Path::new(polyline(&[p(30.0, 0.0), p(30.0, 20.0)]), 1.0));
     let add = Edit::Add { sheet: SheetId(SHEET.into()), id: ItemId("jamb".into()), pen: Pen::default(), body: second };
     edit(&mut book, &mut h, add, 5);
     let mut d = dimension(&book);
@@ -266,7 +266,7 @@ fn a_radius_kept_on_its_circle_follows_it_and_measures_again() {
         let c = ludwig_plane::curve::Circle::new(p(0.0, 0.0), r, Tol::RESOLUTION).unwrap();
         path::Path::from_circle(c, Tol::RESOLUTION).unwrap()
     };
-    let ring = Body::Path(Path { path: circle(10.0), scale: 1.0 });
+    let ring = Body::Path(Path::new(circle(10.0), 1.0));
     edit(
         &mut book,
         &mut h,
@@ -383,7 +383,7 @@ fn a_kept_point_follows_through_two_changes_of_one_batch_and_the_rest_stay() {
         number: Number::Plain,
         ..Dimension::new(apart[0], apart[1], String::new(), 3.5, 1.0)
     };
-    edit(&mut book, &mut h, add("apart", Body::Path(Path { path: polyline(&apart), scale: 1.0 })), 20);
+    edit(&mut book, &mut h, add("apart", Body::Path(Path::new(polyline(&apart), 1.0))), 20);
     edit(&mut book, &mut h, add("other", Body::Dimension(other)), 21);
     let was = book.sheet(&sheet).unwrap().item(&ItemId("other".into())).unwrap().clone();
     let before = dimension(&book);
@@ -392,12 +392,13 @@ fn a_kept_point_follows_through_two_changes_of_one_batch_and_the_rest_stay() {
     let named = |id: &str| CurveRef { item: ItemId(id.into()), span: 0 };
     let (heir, last) = (named("heir"), named("last"));
     let up = Vec2::new(0.0, 50.0);
-    let line = |a, b| Body::Path(Path { path: polyline(&[a, b]), scale: 1.0 });
+    let line = |a, b| Body::Path(Path::new(polyline(&[a, b]), 1.0));
     let hand = |from: &CurveRef, to: &CurveRef| Edit::RebuildPath {
         sheet: sheet.clone(),
         id: from.item.clone(),
         path: polyline(&[a + up * 9.0, b + up * 9.0]),
-        successors: vec![Some(to.clone())],
+        kept: vec![None],
+        moved: vec![(0, to.clone())],
     };
     let batch =
         vec![add("heir", line(a, b)), add("last", line(a + up, b + up * 2.0)), hand(&curve, &heir), hand(&heir, &last)];

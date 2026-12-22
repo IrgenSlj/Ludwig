@@ -151,7 +151,7 @@ impl Tool for CircleTool {
                     self.refs.clear();
                     return Outcome::commit(vec![add(cx, pen, cx.units_per_px, path)]);
                 }
-                let body = ludwig_book::model::Path { path, scale: cx.units_per_px };
+                let body = ludwig_book::model::Path::new(path, cx.units_per_px);
                 draft.parts.push(paint::path(&body, pen, model::Place::IDENTITY));
             }
         }

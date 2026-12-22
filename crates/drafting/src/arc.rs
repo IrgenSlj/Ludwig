@@ -132,7 +132,7 @@ impl Tool for ArcTool {
                 if matches!(self.mode, 1 | 2) && arc.end() != at {
                     draft.parts.clear();
                 }
-                let body = ludwig_book::model::Path { path: arc, scale: cx.units_per_px };
+                let body = ludwig_book::model::Path::new(arc, cx.units_per_px);
                 draft.parts.push(paint::path(&body, pen, model::Place::IDENTITY));
             }
         } else if pick && points.first().is_none_or(|a| a.distance(at) > TOL.mm()) {

@@ -11,7 +11,7 @@
 use super::change::check_body;
 use super::{Change, Stamp, State, bump};
 use crate::Point2;
-use crate::model::{Body, Book, Dimension, Item, Place};
+use crate::model::{Body, Book, Dimension, Item, Path, Place};
 use crate::placed::{self, Source};
 use crate::refs::{CurveRef, Curves};
 use ludwig_math::sorted::sort_by;
@@ -20,14 +20,17 @@ use ludwig_plane::snap::On;
 
 const TOL: Tol = Tol::RESOLUTION;
 
-/// A path the batch changed. Ordered reshapes and placements keep their span names.
+/// A path the batch changed.
 struct Moved<'a> {
     sheet: &'a str,
     item: &'a str,
     /// Which of the batch's edits changed it.
     at: usize,
-    same_spans: bool,
-    successors: Option<&'a [Option<CurveRef>]>,
+    was: &'a Path,
+    /// `None` when it was deleted.
+    now: Option<&'a Path>,
+    /// The spans that went on in other paths.
+    handed: &'a [(usize, CurveRef)],
 }
 
 /// The paths a batch changed, by sheet, item and then edit, so a dimension finds its own without reading the rest.
@@ -56,13 +59,11 @@ impl<'a> Moves<'a> {
         let (mut key, mut changed, mut from) = (key.clone(), false, 0);
         while let Some(m) = self.next(sheet, &key.item.0, from) {
             (changed, from) = (true, m.at + 1);
-            match m.successors {
-                Some(successors) => match successors.get(key.span) {
-                    Some(Some(next)) => key = next.clone(),
-                    _ => return (None, true),
-                },
-                None if m.same_spans => {}
-                None => return (None, true),
+            let index = m.was.index(key.span);
+            if let Some((_, next)) = m.handed.iter().find(|(from, _)| Some(*from) == index) {
+                key = next.clone();
+            } else if m.now.and_then(|now| now.index(key.span)).is_none() {
+                return (None, true);
             }
         }
         (Some(key), changed)
@@ -84,15 +85,15 @@ struct Reached<'a> {
 pub(super) fn follow(
     book: &Book,
     done: &[Change],
-    successors: &[(usize, Vec<Option<CurveRef>>)],
+    handed: &[(usize, Vec<(usize, CurveRef)>)],
     stamp: Stamp,
 ) -> Vec<Change> {
     // The sheets whose scale the batch changed, the dimensions it changed itself, the views it changed with
     // where each lay before, and the paths it changed.
     let (mut rescaled, mut laid, mut views, mut moved) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    let mut declarations = successors.iter().peekable();
+    let mut declared = handed.iter().peekable();
     for (at, c) in done.iter().enumerate() {
-        let declared = declarations.next_if(|(i, _)| *i == at).map(|(_, spans)| spans.as_slice());
+        let handed = declared.next_if(|(i, _)| *i == at).map_or(&[][..], |(_, spans)| spans);
         match (&c.before, &c.after) {
             (before, State::Item(sheet, item)) => {
                 if matches!(item.body, Body::Dimension(_)) {
@@ -102,15 +103,20 @@ pub(super) fn follow(
                 if matches!(b.body, Body::View(_)) {
                     views.push((sheet.0.as_str(), b));
                 }
-                if let Some(was) = spans(b)
-                    && (b.body != item.body || b.place != item.place || item.meta.deleted || declared.is_some())
+                if let Body::Path(was) = &b.body
+                    && (b.body != item.body || b.place != item.place || item.meta.deleted)
                 {
                     moved.push(Moved {
                         sheet: &sheet.0,
                         item: &item.meta.id,
                         at,
-                        same_spans: !item.meta.deleted && Some(was) == spans(item),
-                        successors: declared,
+                        was,
+                        now: if let (false, Body::Path(now)) = (item.meta.deleted, &item.body) {
+                            Some(now)
+                        } else {
+                            None
+                        },
+                        handed,
                     });
                 }
             }
@@ -176,12 +182,6 @@ pub(super) fn follow(
         }
     }
     out
-}
-
-/// A path item's span count, as [`Curves`] names its spans; `None` for any other body.
-fn spans(item: &Item) -> Option<usize> {
-    let Body::Path(p) = &item.body else { return None };
-    Some(if p.path.circle().is_some() { 1 } else { p.path.curves().len() })
 }
 
 /// The constructions of a dimension's points after the batch: each, unless a curve it names is gone, and whether any

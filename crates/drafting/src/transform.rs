@@ -55,7 +55,7 @@ pub(crate) fn carried_item(item: &Item, motion: &Motion, index: usize, tol: Tol)
     let mut placed = item.clone();
     if let Body::Path(p) = &item.body {
         let path = carried(&p.path, &item.place, motion, tol).map_err(|why| Fault::Carried(index, why))?;
-        placed.body = Body::Path(model::Path { path, scale: p.scale });
+        placed.body = Body::Path(model::Path::new(path, p.scale));
         placed.place = Place::IDENTITY;
     } else {
         let (a, b, t) = motion.as_similar().ok_or(Fault::Mirrored(index))?;

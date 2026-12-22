@@ -188,7 +188,7 @@ One entry per finished milestone, newest first; the longer entries (sizes, commi
   Published build `d95af90` returns the same paper-resolution message to the File panel as the CLI.
   The A4 SVG and PDF goldens remain exact.
 - **V51.3, dimension references (2026-12-20).** Trim the right edge of a rectangle from (20, 20) to (40, 40).
-  The bottom midpoint stays at (30, 20) through undo, redo and reopen, though its span moves from 0 to 3. Trim the
+  The bottom midpoint stays at (30, 20) through undo, redo and reopen, though its span now lies last in the path. Trim the
   middle out of an open path to see the old midpoint marked UNRESOLVED. Its untouched spans keep their dimensions
   even on the new item. MCP identifies the unresolved dimension at approval. Old books check each stored ordinal
   against its saved point. The rectangle replay passed against published build `e61dec9`.

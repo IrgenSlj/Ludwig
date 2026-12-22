@@ -30,9 +30,11 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   - Resolving at paint, points or number: the file, the export and the agent would read stale ones.
   - A constraint solver: dimensions that drive geometry are a different feature that nobody asked for.
   - A dimension body for Ludwig alone: code twice.
-- **Known limit:** a construction names a span by its index, and an edit that changes a path's span count (a trim,
-  a fillet) may move it. Bound (12.2): such an edit lets that path's constructions go, so a point is never pulled
-  onto the wrong span. Stable span ids come only if dimensions keep losing their curves in use.
+- **Span names (2026-12-22, PLAN L2).** A construction named a span by its index, and an edit that changed the count let it
+  go, or handed it on inside the same batch. That could not reach a dimension laid in another copy of the book: after a
+  merge with a trimmed path it stood on the wrong wall. Now each span keeps its name through a cut. The path holds the
+  names and the next one to give, so a lost name never comes back for another span. A span left in two fragments loses its
+  name, and its constructions are unresolved. A path whose names are its order writes none, so old files keep their bytes.
 - **Would reverse:** dimensions that drive geometry (parametric); the constructions then become constraints.
 
 ## The document is a crate of its own (V95, V30, 2026-12-22)

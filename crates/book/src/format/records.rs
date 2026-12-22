@@ -11,6 +11,7 @@ use crate::model::{
 };
 use crate::pen::{Opacity, Outline, StoredMedium};
 use crate::refs::{CurveRef, Ref};
+use crate::spans::SpanNames;
 use crate::view::Home;
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::{Circle, Refusal};
@@ -315,6 +316,9 @@ impl ToJson for Body {
                 if let Some(circle) = p.path.circle() {
                     o.field("circle_radius", &circle.radius());
                 }
+                if let Some((names, next)) = p.names.written() {
+                    o.field("names", &names.to_vec()).field("next_name", &next);
+                }
                 &mut o
             }
             Body::Hatch(h) => {
@@ -455,7 +459,14 @@ impl FromJson for Body {
                 closed: f.or("closed", false)?,
                 scale: f.req("scale")?,
             }),
-            BodyKind::Path => Body::Path(Path { path: read_path(&f)?, scale: f.req("scale")? }),
+            BodyKind::Path => {
+                let mut p = Path::new(read_path(&f)?, f.req("scale")?);
+                if let Some(names) = f.opt("names")? {
+                    let own = SpanNames::read(names, f.req("next_name")?, p.count());
+                    p.names = own.ok_or_else(|| Error::new("each span needs a name of its own").in_field("names"))?;
+                }
+                Body::Path(p)
+            }
             BodyKind::Hatch | BodyKind::Fill => Body::Hatch(Hatch {
                 fill: match f.opt("section")? {
                     Some(section) => Fill::Section(section),

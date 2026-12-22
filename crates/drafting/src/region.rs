@@ -179,7 +179,7 @@ impl Tool for Boundary {
 /// A face's loops as a hover draws them, in the pen.
 fn loops(paths: Vec<Path>, cx: &Cx) -> Vec<paint::Part> {
     let (pen, scale) = (cx.style.pen, cx.units_per_px);
-    paths.into_iter().map(|path| paint::path(&model::Path { path, scale }, pen, Place::IDENTITY)).collect()
+    paths.into_iter().map(|path| paint::path(&model::Path::new(path, scale), pen, Place::IDENTITY)).collect()
 }
 
 pub(crate) fn area_tool() -> Box<dyn Tool> {

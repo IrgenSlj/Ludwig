@@ -11,6 +11,7 @@
 use crate::Point2;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Body, ItemId, Place, Sheet};
+use crate::spans::SpanNames;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Curve;
@@ -23,6 +24,7 @@ use ludwig_plane::snap::On;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CurveRef {
     pub item: ItemId,
+    /// The span's name ([`SpanNames`]): its index in the path as drawn, whatever was cut since.
     pub span: usize,
 }
 
@@ -52,7 +54,7 @@ impl Curves {
         let mut out = Self::default();
         for item in sheet.live() {
             if let Body::Path(p) = &item.body {
-                out.add(&ItemId(item.meta.id.clone()), &p.path, &item.place, tol);
+                out.add(&ItemId(item.meta.id.clone()), &p.path, &p.names, &item.place, tol);
             }
         }
         out
@@ -69,7 +71,7 @@ impl Curves {
             if let Body::Path(p) = &item.body
                 && names.binary_search(&item.meta.id.as_str()).is_ok()
             {
-                out.add(&ItemId(item.meta.id.clone()), &p.path, &item.place, tol);
+                out.add(&ItemId(item.meta.id.clone()), &p.path, &p.names, &item.place, tol);
             }
         }
         out.sorted = (0..out.keys.len()).collect();
@@ -86,8 +88,8 @@ impl Curves {
         self.sorted.binary_search_by(|&i| name(&self.keys[i]).cmp(&name(key))).ok().map(|at| self.sorted[at])
     }
 
-    /// Adds a path's spans, or its single circle at span 0. Curves that the place invalidates are left out.
-    pub fn add(&mut self, item: &ItemId, path: &Path, place: &Place, tol: Tol) {
+    /// Adds a path's spans, or its single circle, by the names they have. Curves that the place invalidates are left out.
+    pub fn add(&mut self, item: &ItemId, path: &Path, names: &SpanNames, place: &Place, tol: Tol) {
         let motion = if place.is_identity() {
             None
         } else {
@@ -96,9 +98,9 @@ impl Curves {
         };
         let full = path.circle().map(Curve::Circle);
         let curves = full.as_ref().map_or_else(|| path.curves(), std::slice::from_ref);
-        for (span, c) in curves.iter().enumerate() {
+        for (i, c) in curves.iter().enumerate() {
             if let Some(c) = motion.map_or(Some(*c), |m| m.curve(c, tol).ok()) {
-                self.keys.push(CurveRef { item: item.clone(), span });
+                self.keys.push(CurveRef { item: item.clone(), span: names.name(i) });
                 self.curves.push(c);
             }
         }

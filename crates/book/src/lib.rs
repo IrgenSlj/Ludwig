@@ -6,7 +6,8 @@
 //! - Values: [`frame`] (what a sheet's units are in the world), [`view`] (a sheet on one screen, and its stored home),
 //!   [`pen`] (medium, size, dash, colour), [`paper`] (stocks and formats), [`scale`] (drawing scales, the scale bar,
 //!   lengths), [`json`] (the text form every type reads and writes).
-//! - Model: [`model`] (book, sheets, items, merge state), [`refs`] (points made from curves), [`order`] (order keys),
+//! - Model: [`model`] (book, sheets, items, merge state), [`spans`] (what a path's spans are called), [`refs`] (points
+//!   made from curves), [`order`] (order keys),
 //!   [`format`] (`ludwig.sketch/1`), [`inspect`] (a book read in pages and measured, for a program).
 //! - Derive: [`outline`] (centrelines and ink outlines), [`hatch`] (hatch marks), [`hit`] (eraser tests, windows and
 //!   loops), [`dash`] (broken lines), [`cut`] (marks cut by an eraser), [`dimension`] (a dimension's marks and number),
@@ -47,6 +48,7 @@ pub mod placed;
 pub mod refs;
 pub mod route;
 pub mod scale;
+pub mod spans;
 pub mod view;
 pub mod within;
 

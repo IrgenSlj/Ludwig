@@ -191,7 +191,16 @@ fn trimming_a_rectangle_keeps_a_dimension_on_its_untouched_edge() {
     assert_eq!(path(r.sheet().item(&ItemId(rect.clone())).unwrap()).curves().len(), 4);
     let after = only(&r);
     assert_eq!((after.a, &after.text), (before.a, &before.text));
-    assert_eq!(after.on[0], Some(On::Middle { curve: on(&rect, 3) }));
+    assert_eq!(after.on, before.on, "the edge now lies last in the path and is still called 0");
+    // What the trim left is picked by the names from before it: the edges called 3 and 0 still meet at a corner.
+    let fillet = format!(
+        r#"{{"picks":[{{"curve":{{"item":"{rect}","span":3}},"near":[20,25]}},{{"curve":{{"item":"{rect}"}},"near":[25,20]}}],"radius":2}}"#
+    );
+    let args = json::parse(&fillet).unwrap();
+    let made = r.pad.call("fillet", &args, vec![]).unwrap();
+    let Body::Path(filleted) = &made.changed[0].body else { panic!("a path") };
+    let names: Vec<usize> = (0..filleted.count()).map(|i| filleted.names.name(i)).collect();
+    assert_eq!(names, [1, 2, 3, 4, 0], "the arc takes a name no span has had");
     r.cmd(r#"{"do":"undo"}"#);
     assert_eq!(only(&r), before);
     r.cmd(r#"{"do":"redo"}"#);

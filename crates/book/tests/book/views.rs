@@ -47,7 +47,7 @@ fn corners(min: Point2, max: Point2) -> Vec<Point2> {
 fn rectangle(min: Point2, max: Point2, scale: f64) -> Path {
     let c = corners(min, max);
     let spans = [c[1], c[2], c[3], c[0]].map(|to| Span::Line { to });
-    Path { path: path::Path::new(c[0], &spans, Tol::RESOLUTION).unwrap(), scale }
+    Path::new(path::Path::new(c[0], &spans, Tol::RESOLUTION).unwrap(), scale)
 }
 
 fn add(sheet: &str, id: &str, body: Body) -> Edit {
@@ -440,7 +440,8 @@ fn a_dimension_moved_alone_lets_go_of_the_curve_and_still_reads_the_view_s_scale
 #[test]
 fn a_lost_curve_figure_or_view_leaves_a_dimension_unresolved_until_undone() {
     let bare = rectangle(p(0.0, 0.0), p(9.0, 9.0), 1.0).path;
-    let trim = Edit::RebuildPath { sheet: sid("plan"), id: iid("opening"), path: bare, successors: vec![None; 4] };
+    let trim =
+        Edit::RebuildPath { sheet: sid("plan"), id: iid("opening"), path: bare, kept: vec![None; 4], moved: vec![] };
     let gone = [
         ("the curve", trim, [true, true]),
         ("the path", Edit::Delete { sheet: sid("plan"), id: iid("opening") }, [true, true]),

@@ -3,6 +3,7 @@
 //! dimension keeps them in the file.
 
 use ludwig_book::model::{ItemId, Place};
+use ludwig_book::spans::SpanNames;
 use ludwig_math::tol::Tol;
 use ludwig_plane::build::arc_tangent;
 use ludwig_plane::curve::{Curve, Refusal, Seg};
@@ -120,7 +121,7 @@ pub fn lines(
         if let Some(from) = last {
             let path = segment(from, to, tol).map_err(|why| Fault::Refused(Refused { span: out.len(), ..why }))?;
             let id = id();
-            curves.add(&id, &path, &Place::IDENTITY, tol);
+            curves.add(&id, &path, &SpanNames::default(), &Place::IDENTITY, tol);
             out.push((id, path));
         }
         last = Some(to);

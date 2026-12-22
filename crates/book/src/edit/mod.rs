@@ -16,6 +16,7 @@ use crate::model::{
 use crate::order::{OrderError, OrderKey};
 use crate::paper::Stock;
 use crate::pen::Pen;
+use crate::refs::CurveRef;
 use crate::view::Home;
 
 use change::change_for;
@@ -102,19 +103,21 @@ pub enum Edit {
         place: Place,
     },
     /// Lay a drafted path on other exact coordinates, which now hold where it is: its place goes back to identity
-    /// (D6 in docs/PLANE.md). The caller keeps span order when the span count stays the same.
+    /// (D6 in docs/PLANE.md). The caller keeps span order when the span count stays the same; else every span is new.
     Reshape {
         sheet: SheetId,
         id: ItemId,
         path: ludwig_plane::path::Path,
     },
-    /// Replace a path after a topology edit. Each old span names its unique successor, if known.
-    /// Successors are in the same sheet and keep their orientation. A split can add more paths in this batch.
+    /// Replace a path after a topology edit. Spans are given by their index in the old path and keep their orientation.
     RebuildPath {
         sheet: SheetId,
         id: ItemId,
         path: ludwig_plane::path::Path,
-        successors: Vec<Option<crate::refs::CurveRef>>,
+        /// The old span each new one continues, and with it its name; `None` for a new one.
+        kept: Vec<Option<usize>>,
+        /// The old spans that went on in other paths of the sheet, such as one this batch adds for a split.
+        moved: Vec<(usize, CurveRef)>,
     },
     /// Draw the item with another pen.
     Restyle {
@@ -299,10 +302,10 @@ fn bump(meta: &mut Meta, stamp: Stamp) {
 /// Applies a batch as one undo step; on any refusal nothing changes.
 pub fn commit(book: &mut Book, history: &mut History, edits: Vec<Edit>, stamp: Stamp) -> Result<(), EditError> {
     let mut done: Vec<Change> = Vec::new();
-    let mut successors = Vec::new();
+    let mut handed = Vec::new();
     for (index, mut edit) in edits.into_iter().enumerate() {
-        if let Edit::RebuildPath { successors: declared, .. } = &mut edit {
-            successors.push((index, std::mem::take(declared)));
+        if let Edit::RebuildPath { moved, .. } = &mut edit {
+            handed.push((index, std::mem::take(moved)));
         }
         match change_for(book, edit, stamp) {
             Ok(c) => {
@@ -320,7 +323,7 @@ pub fn commit(book: &mut Book, history: &mut History, edits: Vec<Edit>, stamp: S
             }
         }
     }
-    for c in follow::follow(book, &done, &successors, stamp) {
+    for c in follow::follow(book, &done, &handed, stamp) {
         put(book, c.after.clone());
         done.push(c);
     }

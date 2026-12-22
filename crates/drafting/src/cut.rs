@@ -40,11 +40,11 @@ struct Change {
     pen: ludwig_book::pen::Pen,
     scale: f64,
     paths: Vec<Piece>,
-    old_spans: usize,
 }
 
 pub(crate) struct Piece {
     pub(crate) path: Path,
+    /// The span of the cut path that each span continues.
     sources: Vec<Option<usize>>,
 }
 
@@ -60,18 +60,8 @@ impl Piece {
         Ok(path.map(|path| Self { path, sources }))
     }
 
-    fn record(&self, id: &ItemId, successors: &mut [Option<CurveRef>]) {
-        for (span, source) in self.sources.iter().enumerate() {
-            if let Some(source) = source {
-                successors[*source] = Some(CurveRef { item: id.clone(), span });
-            }
-        }
-    }
-
-    pub(crate) fn edit(self, sheet: model::SheetId, id: ItemId, old_spans: usize) -> Edit {
-        let mut successors = vec![None; old_spans];
-        self.record(&id, &mut successors);
-        Edit::RebuildPath { sheet, id, path: self.path, successors }
+    pub(crate) fn edit(self, sheet: model::SheetId, id: ItemId) -> Edit {
+        Edit::RebuildPath { sheet, id, path: self.path, kept: self.sources, moved: Vec::new() }
     }
 }
 
@@ -79,16 +69,16 @@ impl Change {
     fn edits(self, cx: &mut Cx) -> Vec<Edit> {
         let mut paths = self.paths.into_iter();
         let first = paths.next().expect("a cut keeps at least one path");
-        let mut successors = vec![None; self.old_spans];
-        first.record(&self.id, &mut successors);
-        let mut edits = Vec::new();
+        let (mut moved, mut edits) = (Vec::new(), Vec::new());
         for piece in paths {
             let id = cx.ids.item(cx.book.sheet(cx.sheet));
-            piece.record(&id, &mut successors);
-            let body = Body::Path(model::Path { path: piece.path, scale: self.scale });
+            let of = |(span, source): (usize, &Option<usize>)| Some(((*source)?, CurveRef { item: id.clone(), span }));
+            moved.extend(piece.sources.iter().enumerate().filter_map(of));
+            let body = Body::Path(model::Path::new(piece.path, self.scale));
             edits.push(Edit::Add { sheet: cx.sheet.clone(), id, pen: self.pen, body });
         }
-        edits.insert(0, Edit::RebuildPath { sheet: cx.sheet.clone(), id: self.id, path: first.path, successors });
+        let (sheet, id) = (cx.sheet.clone(), self.id);
+        edits.insert(0, Edit::RebuildPath { sheet, id, path: first.path, kept: first.sources, moved });
         edits
     }
 
@@ -96,9 +86,7 @@ impl Change {
         let parts = self
             .paths
             .into_iter()
-            .map(|piece| {
-                paint::path(&model::Path { path: piece.path, scale: self.scale }, self.pen, model::Place::IDENTITY)
-            })
+            .map(|piece| paint::path(&model::Path::new(piece.path, self.scale), self.pen, model::Place::IDENTITY))
             .collect();
         Outcome::draft(Draft { parts, hidden: vec![self.id] })
     }
@@ -141,15 +129,15 @@ impl Operation {
             &placed
         };
         let boundaries = boundaries(curves, key, explicit)?;
-        let old_spans = if path.circle().is_some() { 1 } else { path.curves().len() };
+        let span = body.index(key.span).ok_or("picked span is missing")?;
         let paths = match self {
-            Self::Trim => trim_path(path, key.span, near, boundaries)?,
+            Self::Trim => trim_path(path, span, near, boundaries)?,
             Self::Extend => vec![Piece {
-                path: extend_path(path, key.span, near, boundaries)?,
-                sources: (0..old_spans).map(Some).collect(),
+                path: extend_path(path, span, near, boundaries)?,
+                sources: (0..body.count()).map(Some).collect(),
             }],
         };
-        Ok(Change { id: key.item.clone(), pen: item.pen(), scale: body.scale, paths, old_spans })
+        Ok(Change { id: key.item.clone(), pen: item.pen(), scale: body.scale, paths })
     }
 }
 
@@ -178,9 +166,6 @@ fn boundaries(curves: &Curves, key: &CurveRef, explicit: Option<&[CurveRef]>) ->
 
 fn trim_path(path: &Path, span: usize, near: Point2, boundaries: Vec<Curve>) -> Result<Vec<Piece>, &'static str> {
     if let Some(circle) = path.circle() {
-        if span != 0 {
-            return Err("an authored circle has only span 0");
-        }
         let result = cut::trim(&circle.into(), near, boundaries, TOL).map_err(reason)?;
         return Piece::from_parts(result.after.into_iter().map(|curve| (curve, None))).map(|p| p.into_iter().collect());
     }

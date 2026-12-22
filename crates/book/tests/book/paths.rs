@@ -2,12 +2,14 @@
 //! bit for bit, names a refused span, and is drawn and hit along its arcs.
 
 use ludwig_book::cache::Derived;
-use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, undo};
+use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, merge, undo};
 use ludwig_book::hit::Shape;
-use ludwig_book::model::{Anchor, Body, Book, ItemId, Note, Path, Pen, Place, SheetId, SheetKind};
+use ludwig_book::model::{Anchor, Body, Book, Dimension, ItemId, Note, Number, Path, Pen, Place, SheetId, SheetKind};
+use ludwig_book::refs::{CurveRef, Curves};
 use ludwig_book::{Point2, Vec2};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
+use ludwig_plane::snap::On;
 
 fn st(nonce: u32) -> Stamp {
     Stamp { nonce, at_ms: 1_797_000_000_000 + nonce as u64 }
@@ -36,7 +38,7 @@ fn room() -> (Point2, Vec<Span>) {
 
 fn drawn(scale: f64) -> Body {
     let (start, spans) = room();
-    Body::Path(Path { path: path::Path::new(start, &spans, Tol::RESOLUTION).unwrap(), scale })
+    Body::Path(Path::new(path::Path::new(start, &spans, Tol::RESOLUTION).unwrap(), scale))
 }
 
 fn plan() -> (Book, History) {
@@ -112,7 +114,9 @@ fn a_reshaped_path_holds_its_place_in_its_coordinates_and_undo_brings_both_back(
     let reshape = Edit::Reshape { sheet: sheet.clone(), id: id.clone(), path: moved.clone() };
     commit(&mut book, &mut h, vec![reshape], st(3)).unwrap();
     let item = book.sheet(&sheet).unwrap().item(&id).unwrap().clone();
-    assert_eq!(item.body, Body::Path(Path { path: moved, scale: 0.5 }), "the scale it was drawn at stays");
+    let Body::Path(now) = &item.body else { panic!("a path") };
+    assert_eq!((&now.path, now.scale), (&moved, 0.5), "the scale it was drawn at stays");
+    assert_eq!(now.names.name(0), 4, "one span for four continues none of them");
     assert!(item.place.is_identity());
     assert!(undo(&mut book, &mut h, st(4)));
     let back = book.sheet(&sheet).unwrap().item(&id).unwrap();
@@ -173,4 +177,95 @@ fn analytic_pick_and_sweep_follow_the_arc_at_the_old_chords_maximum_error() {
     let radial = (exact - circle.center()) * (30.0 / circle.radius());
     assert!(shape.erased_by(item.place.apply(exact - radial), item.place.apply(exact + radial), 0.01));
     assert!(shape.erased_by(item.place.apply(exact - tangent), item.place.apply(exact + tangent), 0.01));
+}
+
+/// The room with its second wall cut out: what is left goes from the third span round to the first.
+fn cut() -> Edit {
+    let (start, spans) = room();
+    let path = path::Path::new(p(4200.3, 3150.7), &[spans[2], spans[3], spans[0]], Tol::RESOLUTION).unwrap();
+    assert_eq!(start, p(0.1 + 0.2, -0.0));
+    Edit::RebuildPath {
+        sheet: SheetId("s".into()),
+        id: ItemId("room".into()),
+        path,
+        kept: vec![Some(2), Some(3), Some(0)],
+        moved: vec![],
+    }
+}
+
+/// A dimension along the span called `name`, from its start to its end.
+fn along(book: &Book, name: usize) -> Edit {
+    let curve = CurveRef { item: ItemId("room".into()), span: name };
+    let sheet = book.sheet(&SheetId("s".into())).unwrap();
+    let ends = Curves::of(sheet, Tol::RESOLUTION).curve(&curve).unwrap().ends().unwrap();
+    let on = [0.0, 1.0].map(|t| Some(On::End { curve: curve.clone(), t }));
+    let [a, b] = on;
+    let d = Dimension {
+        on: Box::new([a, b, None]),
+        number: Number::Plain,
+        ..Dimension::new(ends.0, ends.1, String::new(), 100.0, 1.0)
+    };
+    Edit::Add { sheet: sheet.id(), id: ItemId("d".into()), pen: Pen::default(), body: Body::Dimension(d) }
+}
+
+fn dimension(book: &Book) -> Dimension {
+    let Body::Dimension(d) = &book.sheet(&SheetId("s".into())).unwrap().item(&ItemId("d".into())).unwrap().body else {
+        panic!("a dimension")
+    };
+    d.clone()
+}
+
+/// One copy of the book cuts the room, the other dimensions its last wall. Joined, the dimension is still on that
+/// wall, which now lies second: a wall found by its place in the order would be the first one.
+#[test]
+fn a_dimension_holds_its_span_when_another_copy_cut_the_path() {
+    let (mut book, mut h) = plan();
+    commit(&mut book, &mut h, vec![add(drawn(1.0))], st(2)).unwrap();
+    let (mut here, mut there) = (book.clone(), book);
+    let laid = along(&here, 3);
+    commit(&mut here, &mut History::default(), vec![laid], st(3)).unwrap();
+    commit(&mut there, &mut History::default(), vec![cut()], st(4)).unwrap();
+    let was = dimension(&here);
+    merge(&mut here, &there);
+    let mut read = Book::from_json(&here.to_json()).unwrap();
+    assert_eq!(read, here);
+    assert_eq!(dimension(&read), was, "the check on opening finds the wall where the dimension says");
+    // And it follows that wall when the path is laid elsewhere.
+    let place = Place::translate(Vec2::new(10.0, 20.0));
+    let moved = Edit::Place { sheet: SheetId("s".into()), id: ItemId("room".into()), place };
+    commit(&mut read, &mut h, vec![moved], st(5)).unwrap();
+    let now = dimension(&read);
+    assert_eq!((now.a, now.b, now.unresolved), (place.apply(was.a), place.apply(was.b), false));
+}
+
+#[test]
+fn a_cut_path_writes_its_names_and_an_uncut_one_writes_none() {
+    let (mut book, mut h) = plan();
+    commit(&mut book, &mut h, vec![add(drawn(1.0))], st(2)).unwrap();
+    let before = book.clone();
+    assert!(!book.to_json().contains("name\":[") && !book.to_json().contains("next_name"));
+    commit(&mut book, &mut h, vec![cut()], st(3)).unwrap();
+    let text = book.to_json();
+    assert!(text.contains(r#""names":[2,3,0],"next_name":4"#), "{text}");
+    assert_eq!(Book::from_json(&text).unwrap(), book);
+    for (names, why) in [("[2,3]", "too few"), ("[2,2,0]", "one name twice"), ("[2,4,0]", "one not given yet")] {
+        let bad = text.replace("\"names\":[2,3,0]", &format!("\"names\":{names}"));
+        assert!(Book::from_json(&bad).unwrap_err().to_string().contains("name of its own"), "{why}");
+    }
+    assert!(undo(&mut book, &mut h, st(4)));
+    let room = |b: &Book| b.sheet(&SheetId("s".into())).unwrap().item(&ItemId("room".into())).unwrap().body.clone();
+    assert_eq!(room(&book), room(&before));
+}
+
+#[test]
+fn a_rebuild_that_does_not_say_what_each_span_continues_is_refused() {
+    let (mut book, mut h) = plan();
+    commit(&mut book, &mut h, vec![add(drawn(1.0))], st(2)).unwrap();
+    for wrong in [vec![Some(2), Some(3)], vec![Some(2), Some(2), None], vec![Some(4), None, None]] {
+        let Edit::RebuildPath { sheet, id, path, moved, .. } = cut() else { unreachable!() };
+        let edit = Edit::RebuildPath { sheet, id, path, kept: wrong, moved };
+        let was = book.clone();
+        let why = commit(&mut book, &mut h, vec![edit], st(3)).unwrap_err();
+        assert_eq!((why, &book), (EditError::Invalid("a rebuilt path says which span each continues"), &was));
+    }
 }

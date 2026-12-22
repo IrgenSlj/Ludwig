@@ -107,7 +107,7 @@ pub(crate) fn curves(cx: &Cx) -> Curves {
 
 /// The edit the hand's pick makes: the path on the active sheet, in the style's pen at the view's scale.
 fn add(cx: &Cx, id: ItemId, path: Path) -> Edit {
-    let body = Body::Path(model::Path { path, scale: cx.units_per_px });
+    let body = Body::Path(model::Path::new(path, cx.units_per_px));
     Edit::Add { sheet: cx.sheet.clone(), id, pen: cx.style.pen, body }
 }
 

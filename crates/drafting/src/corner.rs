@@ -49,10 +49,8 @@ impl<'a> Target<'a> {
         } else {
             Cow::Owned(placed_path(item, &body.path)?)
         };
-        if path.curves().get(key.span).is_none() {
-            return Err("picked span is missing");
-        }
-        Ok(Self { path, index: key.span, pen: item.pen(), scale: body.scale })
+        let index = body.index(key.span).ok_or("picked span is missing")?;
+        Ok(Self { path, index, pen: item.pen(), scale: body.scale })
     }
 
     fn picked(&self, near: Point2) -> Pick {
@@ -95,7 +93,7 @@ impl<'a> Target<'a> {
     }
 
     fn replacement(&self, id: ItemId, piece: Option<Piece>) -> Change {
-        Change { id: Some(id), piece, old_spans: self.path.curves().len(), pen: self.pen, scale: self.scale }
+        Change { id: Some(id), piece, pen: self.pen, scale: self.scale }
     }
 }
 
@@ -107,7 +105,6 @@ struct CornerEdit {
 struct Change {
     id: Option<ItemId>,
     piece: Option<Piece>,
-    old_spans: usize,
     pen: Pen,
     scale: f64,
 }
@@ -115,7 +112,7 @@ struct Change {
 impl Change {
     fn edit(self, cx: &mut Cx) -> Edit {
         match (self.id, self.piece) {
-            (Some(id), Some(piece)) => piece.edit(cx.sheet.clone(), id, self.old_spans),
+            (Some(id), Some(piece)) => piece.edit(cx.sheet.clone(), id),
             (Some(id), None) => Edit::Delete { sheet: cx.sheet.clone(), id },
             (None, Some(piece)) => add(cx, self.pen, self.scale, piece.path),
             (None, None) => unreachable!("a new connector has a path"),
@@ -125,11 +122,7 @@ impl Change {
     fn preview(self, draft: &mut Draft) {
         draft.hidden.extend(self.id);
         if let Some(piece) = self.piece {
-            draft.parts.push(paint::path(
-                &model::Path { path: piece.path, scale: self.scale },
-                self.pen,
-                model::Place::IDENTITY,
-            ));
+            draft.parts.push(paint::path(&model::Path::new(piece.path, self.scale), self.pen, model::Place::IDENTITY));
         }
     }
 }
@@ -172,7 +165,7 @@ impl Operation {
         if let Some(curve) = bridge {
             let curve = if reverse { curve.reversed() } else { curve };
             let piece = Piece::from_parts([(curve, None)])?;
-            changes.push(Change { id: None, piece, old_spans: 0, pen: cx.style.pen, scale: cx.units_per_px });
+            changes.push(Change { id: None, piece, pen: cx.style.pen, scale: cx.units_per_px });
         }
         Ok(CornerEdit { changes, limited_radius })
     }

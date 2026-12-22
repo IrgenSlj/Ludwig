@@ -181,7 +181,7 @@ impl Drafter {
             let accepted = if self.shape == Shape::Polyline { l.curves.as_slice() } else { &[] };
             let spans: Vec<_> = accepted.iter().chain(rubber.iter()).map(refs::span).collect();
             if let Ok(path) = Path::new(from, &spans, TOL) {
-                let body = model::Path { path, scale: l.scale };
+                let body = model::Path::new(path, l.scale);
                 parts.push(paint::path(&body, l.pen, model::Place::IDENTITY));
             }
         }
@@ -200,7 +200,7 @@ fn extension(live: &Live, to: Point2, tangent: bool) -> Option<Curve> {
 /// The edit that keeps a path as a new item on the active sheet.
 pub(crate) fn add(cx: &mut Cx, pen: Pen, scale: f64, path: Path) -> Edit {
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
-    Edit::Add { sheet: cx.sheet.clone(), id, pen, body: Body::Path(model::Path { path, scale }) }
+    Edit::Add { sheet: cx.sheet.clone(), id, pen, body: Body::Path(model::Path::new(path, scale)) }
 }
 
 impl Tool for Drafter {

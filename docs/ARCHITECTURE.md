@@ -102,11 +102,12 @@ Show the last known point and reason on unresolved annotations. Block dependent 
 On old files, resolve an ordinal against the original path before allocating stable IDs. Preserve uncertainty if
 an earlier edit already destroyed the evidence.
 
-The sketchbook writes the successor item and span in the same edit as Trim, Extend, Fillet and Chamfer. A
-construction on a span with two surviving fragments keeps its last point and is marked unresolved. The drawing
-shows UNRESOLVED in the number's place, and the MCP proposal includes the flag in the changed dimension.
-The reader checks older books' ordinals against their stored points. A matching point alone cannot recover
-lineage already lost in an older save. Durable span IDs belong to the linked project model.
+In the book a path's span keeps its name through Trim, Extend, Fillet and Chamfer, and no name is given twice on one path.
+Spans are named 0, 1, 2 as drawn; a file writes the names only once a cut has made them differ from the order. The same
+edit says which spans went on in another path, as a split does. A construction on a span with two surviving fragments
+keeps its last point and is marked unresolved. The drawing shows UNRESOLVED in the number's place, and the MCP proposal
+includes the flag in the changed dimension. The reader checks each stored construction against its point. A matching
+point alone cannot recover lineage already lost in an older save.
 
 ### One operation from either surface
 

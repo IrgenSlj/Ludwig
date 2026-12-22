@@ -41,7 +41,7 @@ fn the_scene_shows_a_figure_at_two_scales_and_follows_it() {
     let edits = vec![
         sheet("p", Anchor::PAGE),
         sheet("plan", plan),
-        add("plan", "outline", Body::Path(Path { path: frame(1200.0), scale: 7.0 })),
+        add("plan", "outline", Body::Path(Path::new(frame(1200.0), 7.0))),
         add("p", "ink", Body::Line(ink)),
         add("p", "far", view(50.0)),
         add("p", "near", view(10.0)),
