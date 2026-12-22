@@ -186,3 +186,4 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../../PLAN.md#now
 | V88 | Helper agents may work on separate parts, each use approved by the owner first | Standing from 2026-12-22 |
 | V89 | The gates line in `AGENTS.md` says what counts on CI; tell the agora session | Done 2026-12-22 |
 | V90 | A prompt for the next design round: what exists, what changed, which parts need options, the constraints | Relayed 2026-12-22. Written and handed over 2026-12-22, after N3.7c; N3.7d waits on the look that comes back |
+| V91 | A fresh critical review of progress (quality and speed), then sharpen the plan: merge similar tasks and tests to save time; then resume | Relayed 2026-12-22. Open: the first work of the next session, before K2b |
