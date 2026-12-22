@@ -66,8 +66,8 @@ export class Solids {
     this.facts.textContent = 'Opening 3D…';
     this.loading ??= instantiate(SOLID_WASM)
       .then((x) => {
+        this.paint(); // where the browser cannot, 3D stays closed and says why
         this.x = x;
-        this.paint();
         this.size();
         this.again();
       })

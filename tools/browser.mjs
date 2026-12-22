@@ -24,7 +24,9 @@ export function launch() {
   if (!path) throw new Error('no browser found: set BROWSER');
   // A CI runner's kernel may refuse the browser's sandbox; it opens only our own files there, so it runs without one.
   const profile = mkdtempSync(join(tmpdir(), 'ludwig-browser-'));
+  // A CI runner has no graphics card: the 3D view is then drawn in software, which the browser wants said.
   const flags = ['--headless=new', '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check'];
+  flags.push('--enable-unsafe-swiftshader');
   if (process.env.CI) flags.push('--no-sandbox');
   const browser = spawn(path, [...flags, '--user-data-dir=' + profile, 'about:blank'], {
     stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],

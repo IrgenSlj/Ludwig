@@ -20,6 +20,11 @@ const says = async (tab, what) => {
   }
   return text;
 };
+/** Waits until the switch of 2D and 3D is drawn. */
+const opened = (tab) =>
+  on(tab, async () => {
+    while (!document.querySelector('#modes button')) await new Promise((r) => setTimeout(r, 20));
+  });
 const middle = (selector) => {
   const b = document.querySelector(selector).getBoundingClientRect();
   return [b.x + b.width / 2, b.y + b.height / 2];
@@ -59,6 +64,7 @@ try {
   await on(tab, send, { do: 'home' });
   check(!asked.includes('solid.wasm'), '3D: its module waits until 3D is opened');
 
+  await opened(tab);
   await tab.click(...(await on(tab, middle, '#modes button:last-of-type')));
   check(/No solids yet/.test(await says(tab, /No solids/)), '3D: with no part the view says what to do');
   check((await on(tab, () => document.getElementById('pad').clientWidth)) === 600, '3D: the sheet keeps half the window');
@@ -111,6 +117,26 @@ try {
   for (let i = 0; i < 100 && !(alone = await on(tab, whole)); i++) await wait(20);
   check(alone, '3D: 2D has the whole window again');
   solidReport = { painted: +any.toFixed(3) };
+
+  // A browser that cannot paint 3D says so, and the drawing goes on beside it.
+  const plain = await browser.tab();
+  await plain.open(url('ludwig'));
+  await ready(plain);
+  await on(plain, () => {
+    window.faults = [];
+    addEventListener('error', (e) => window.faults.push(e.message));
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+      return kind === 'webgl2' ? null : real.call(this, kind, ...rest);
+    };
+  });
+  await on(plain, send, { do: 'mode', mode: '3d' });
+  const said = await says(plain, /did not open/);
+  check(/3D did not open/.test(said), `3D: without WebGL2 the page says so: ${said}`);
+  await on(plain, send, { do: 'new_figure', name: 'Still drawing' });
+  await wait(200);
+  const faults = await on(plain, () => window.faults);
+  check(!faults.length, `3D: without WebGL2 nothing else breaks: ${faults[0]}`);
 } finally {
   await close();
 }
