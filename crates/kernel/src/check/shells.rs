@@ -4,7 +4,7 @@ use crate::body::Body;
 use crate::fault::Fault;
 use crate::measure::volume;
 use ludwig_math::num::atan2;
-use ludwig_math::vec::Point3;
+use ludwig_math::vec::{Point2, Point3};
 use std::f64::consts::PI;
 
 /// Marks each face with its shell, then checks that solid and void take turns from the outside in: a shell inside an
@@ -46,26 +46,26 @@ pub(super) fn sides(body: &mut Body) -> Vec<Fault> {
 fn encloses(body: &Body, shell: usize, p: Point3) -> bool {
     let mut angle = 0.0;
     for f in body.faces.iter().filter(|f| f.shell == shell) {
-        // Seen from its own plane, a face the point is not on covers nothing.
-        if f.plane.signed_distance(p) == 0.0 {
-            continue;
-        }
+        let off = f.plane.signed_distance(p);
         for l in &f.loops {
             let at: Vec<Point3> = body.ring(l).map(|v| body.vertices[v].at).collect();
+            let flat: Vec<Point2> = at.iter().map(|p| f.plane.to_uv(*p)).collect();
             for i in 1..at.len() - 1 {
-                angle += solid_angle(p, [at[0], at[i], at[i + 1]]);
+                // The triangles of a fan reach outside a bent outline and cancel there. Seen edge-on their own corners
+                // would give each a sign by rounding, so all take it from the one plane.
+                let twice = (flat[i] - flat[0]).cross(flat[i + 1] - flat[0]);
+                angle += solid_angle(p, [at[0], at[i], at[i + 1]], -off * twice);
             }
         }
     }
     angle.abs() > 2.0 * PI
 }
 
-/// The signed solid angle of a triangle seen from a point (Van Oosterom and Strackee 1983): positive when the point is
-/// behind it.
-fn solid_angle(p: Point3, t: [Point3; 3]) -> f64 {
+/// The signed solid angle of a triangle seen from a point (Van Oosterom and Strackee 1983), given six times the volume
+/// between them: positive when the point is behind it.
+fn solid_angle(p: Point3, t: [Point3; 3], volume: f64) -> f64 {
     let [a, b, c] = t.map(|q| q - p);
     let (la, lb, lc) = (a.length(), b.length(), c.length());
-    let over = a.dot(b.cross(c));
     let under = la * lb * lc + a.dot(b) * lc + b.dot(c) * la + c.dot(a) * lb;
-    2.0 * atan2(over, under)
+    2.0 * atan2(volume, under)
 }

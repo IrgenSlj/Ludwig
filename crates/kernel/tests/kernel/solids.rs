@@ -62,3 +62,35 @@ proptest! {
         prop_assert!((body.measures().volume / want - 1.0).abs() < 1e-9, "{} for {want}", body.measures().volume);
     }
 }
+
+/// Which shell lies in which must not hang on rounding: seen from the box, the U's caps lie edge-on, a rounding off its
+/// tops, and reach round it on three sides.
+#[test]
+fn a_box_in_the_notch_of_a_u_is_beside_it_however_they_are_turned() {
+    let u = vec![
+        (0.0, 0.0),
+        (90.0, 0.0),
+        (90.0, 80.0),
+        (60.0, 80.0),
+        (60.0, 20.0),
+        (30.0, 20.0),
+        (30.0, 80.0),
+        (0.0, 80.0),
+    ];
+    // Level with the U, a hair lower, and with its corner on a line that splits the U's cap into triangles.
+    let boxes = [(35.0, 30.0, 0.0), (35.0, 30.0, 0.001), (40.0, 40.0, 0.0), (40.0, 40.0, 0.001)];
+    let pairs = boxes.map(|(x, y, in_by)| {
+        let small = prism(&rect(x, y, 55.0, 70.0), &[], in_by, 40.0 - 2.0 * in_by);
+        with(prism(&u, &[], 0.0, 40.0), small)
+    });
+    for i in 0..400 {
+        let t = f64::from(i);
+        let axis = Dir3::new(Vec3::new((t * 1.7).sin(), (t * 2.3).cos(), (t * 0.9).sin() + 0.1)).unwrap();
+        let far = Vec3::new((t * 3.1).sin() * 6e6, (t * 5.3).cos() * 6e6, (t * 7.7).sin() * 6e6);
+        let by = Transform::rotation(Point3::ORIGIN, axis, t * 13.7).then(&Transform::translation(far));
+        for (n, pair) in pairs.iter().enumerate() {
+            let made = Body::new(moved(pair.clone(), &by)).map(|b| b.counts().shells);
+            assert_eq!(made, Ok(2), "box {n}, turn {i}");
+        }
+    }
+}
