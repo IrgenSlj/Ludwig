@@ -3,7 +3,7 @@
 
 use ludwig_math::angle::direction;
 use ludwig_math::area::{Span, loop_area, polygon_area, winding};
-use ludwig_math::curve::{Circle2, Circle3, Line2, Plane};
+use ludwig_math::curve::{Arc3, Circle2, Circle3, Line2, Plane};
 use ludwig_math::intersect::*;
 use ludwig_math::interval::Interval;
 use ludwig_math::num::{Roots, quadratic, two_product, two_sum};
@@ -38,6 +38,29 @@ fn plane() -> impl Strategy<Value = Plane> {
 }
 
 proptest! {
+    /// Against 2,000 points of the arc: none is nearer or farther out than it says, and one is as good.
+    #[test]
+    fn an_arc_s_distance_and_reach_are_the_best_of_its_points(
+        o in p3(), z in dir3(), radius in 1.0..1e4f64, sweep in 0.01..6.2f64, p in p3(), near in 0.0..1.0f64, n in dir3(),
+    ) {
+        let arc = Arc3 { circle: Circle3 { frame: Frame::new(o, z, None), radius }, sweep };
+        let points: Vec<Point3> = (0..=2000).map(|i| arc.at(sweep * f64::from(i) / 2000.0)).collect();
+        // Half the points far off, half within reach of the arc.
+        let p = if near < 0.5 { p } else { o + (p - o) * (near * 2.0 * radius / o.distance(p).max(1.0)) };
+        let step = radius * sweep / 2000.0;
+        let best = points.iter().map(|q| q.distance(p)).fold(f64::INFINITY, f64::min);
+        let d = arc.distance(p);
+        prop_assert!(d <= best + 1e-6 && best <= d + step, "{d} {best}");
+        let (low, high) = arc.reach(n.vec());
+        let along = points.iter().map(|q| n.vec().dot(*q - o));
+        let (least, most) = along.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), x| (a.min(x), b.max(x)));
+        prop_assert!(low <= least + 1e-6 && least <= low + step && high >= most - 1e-6 && most >= high - step);
+        let [a, b] = arc.ends();
+        prop_assert!((arc.bow(sweep) - arc.middle().distance(a.lerp(b, 0.5))).abs() < 1e-6);
+        let again = Arc3::between(o, z, a, b).unwrap();
+        prop_assert!((again.sweep - sweep).abs() < 1e-9 && (again.circle.radius - radius).abs() < 1e-6);
+    }
+
     #[test]
     fn orient2d_is_antisymmetric_and_cyclic(a in p2(), b in p2(), c in p2()) {
         let o = orient2d(a, b, c);

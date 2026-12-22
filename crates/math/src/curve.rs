@@ -5,11 +5,13 @@
 //! keep their curve in that space as well as in 3D (`docs/KERNEL.md`,
 //! principle 3); for these primitives both are closed-form.
 
-use crate::num::{atan2, cos, sin};
+use crate::interval::Box3;
+use crate::num::{atan2, cos, normalize_angle, sin};
 use crate::predicates::{Orientation, orient3d};
 use crate::tol::{Side, Tol};
 use crate::transform::Frame;
-use crate::vec::{Dir2, Dir3, Point2, Point3};
+use crate::vec::{Dir2, Dir3, Point2, Point3, Vec2, Vec3};
+use std::f64::consts::{PI, TAU};
 
 /// An unbounded line in the plane: `origin + t · dir`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -177,6 +179,81 @@ impl Circle3 {
     }
 }
 
+/// A part of a circle in space, less than the whole of it: from `frame.x()` counter-clockwise about `frame.z()` by
+/// `sweep` radians. Its centre is the frame's origin.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Arc3 {
+    pub circle: Circle3,
+    /// Between 0 and 2π, neither included.
+    pub sweep: f64,
+}
+
+impl Arc3 {
+    /// The arc about `center`, counter-clockwise seen against `axis`, that starts at `from` and ends in the direction of
+    /// `to`. `None` when either end lies on the axis or both lie in one direction from it.
+    pub fn between(center: Point3, axis: Dir3, from: Point3, to: Point3) -> Option<Arc3> {
+        let start = from - center;
+        let start = start - axis.vec() * start.dot(axis.vec());
+        let frame = Frame::new(center, axis, Some(Dir3::new(start)?));
+        let sweep = Circle2 { center: Point2::ORIGIN, radius: 1.0 }.angle_of(frame.to_uv(to));
+        let sweep = if sweep < 0.0 { sweep + TAU } else { sweep };
+        (sweep > 0.0 && sweep < TAU).then_some(Arc3 { circle: Circle3 { frame, radius: start.length() }, sweep })
+    }
+
+    /// The point at an angle from the start, in radians.
+    pub fn at(&self, angle: f64) -> Point3 {
+        self.circle.at(angle)
+    }
+
+    pub fn ends(&self) -> [Point3; 2] {
+        [self.at(0.0), self.at(self.sweep)]
+    }
+
+    pub fn middle(&self) -> Point3 {
+        self.at(0.5 * self.sweep)
+    }
+
+    /// How far a part `angle` wide bows out from its chord.
+    pub fn bow(&self, angle: f64) -> f64 {
+        // 1 − cos, without the loss it has at small angles.
+        let s = sin(0.25 * angle);
+        2.0 * self.circle.radius * s * s
+    }
+
+    /// Whether the arc passes this direction from its centre, an angle from its start.
+    pub fn spans(&self, angle: f64) -> bool {
+        normalize_angle(angle) <= self.sweep
+    }
+
+    pub fn distance(&self, p: Point3) -> f64 {
+        let l = self.circle.frame.to_local(p);
+        if self.spans(atan2(l.y, l.x)) {
+            return Vec2::new(Vec2::new(l.x, l.y).length() - self.circle.radius, l.z).length();
+        }
+        let [a, b] = self.ends();
+        p.distance(a).min(p.distance(b))
+    }
+
+    /// The least and the greatest of `n · (p − centre)` over the arc.
+    pub fn reach(&self, n: Vec3) -> (f64, f64) {
+        let f = &self.circle.frame;
+        let (a, b) = (n.dot(f.x().vec()), n.dot(f.y().vec()));
+        let along = |angle: f64| self.circle.radius * (a * cos(angle) + b * sin(angle));
+        let (from, to) = (along(0.0), along(self.sweep));
+        let (top, most) = (atan2(b, a), self.circle.radius * Vec2::new(a, b).length());
+        let low = if self.spans(top + PI) { -most } else { from.min(to) };
+        let high = if self.spans(top) { most } else { from.max(to) };
+        (low, high)
+    }
+
+    /// The smallest box along the axes that holds the arc.
+    pub fn bounds(&self) -> Box3 {
+        let c = self.circle.frame.origin;
+        let [x, y, z] = [Dir3::X, Dir3::Y, Dir3::Z].map(|n| self.reach(n.vec()));
+        Box3 { min: Point3::new(c.x + x.0, c.y + y.0, c.z + z.0), max: Point3::new(c.x + x.1, c.y + y.1, c.z + z.1) }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -206,6 +283,31 @@ mod tests {
         assert!(c.at(FRAC_PI_2).distance(Point3::new(600.0, 1600.0, 45.0)) < 1e-9);
         let c2 = Circle2 { center: Point2::new(600.0, 325.0), radius: 1275.0 };
         assert_eq!(c2.angle_of(Point2::new(600.0, 1600.0)), FRAC_PI_2);
+    }
+
+    #[test]
+    fn an_arc_runs_counter_clockwise_about_its_axis() {
+        // The crown of the arched frame: 1200 wide, 150 high.
+        let (from, to) = (Point3::new(1200.0, 1450.0, 90.0), Point3::new(0.0, 1450.0, 90.0));
+        let center = Point3::new(600.0, 325.0, 90.0);
+        let crown = Arc3::between(center, Dir3::Z, from, to).unwrap();
+        assert!(crown.middle().distance(Point3::new(600.0, 1600.0, 90.0)) < 1e-9);
+        assert!((crown.bow(crown.sweep) - 150.0).abs() < 1e-9);
+        assert_eq!(crown.distance(Point3::new(600.0, 1600.0, 97.0)), 7.0);
+        // Below its ends an end is nearest; about the other axis it is the rest of the circle.
+        assert!((crown.distance(Point3::new(1200.0, 1440.0, 90.0)) - 10.0).abs() < 1e-9);
+        let rest = Arc3::between(center, -Dir3::Z, from, to).unwrap();
+        assert!((rest.sweep + crown.sweep - TAU).abs() < 1e-12);
+        assert!((rest.bounds().min.y + 950.0).abs() < 1e-9 && (rest.bounds().max.x - 1875.0).abs() < 1e-9);
+        // Neither end need be level with the centre, and the second may lie at any distance.
+        let far = Arc3::between(center, Dir3::Z, from + Dir3::Z * 800.0, Point3::new(-600.0, 2575.0, 5.0)).unwrap();
+        assert!((far.sweep - crown.sweep).abs() < 1e-12 && (far.circle.radius - 1275.0).abs() < 1e-9);
+        for (a, b) in [(from, from), (center, to), (from, center + Dir3::Z * 4.0)] {
+            assert_eq!(Arc3::between(center, Dir3::Z, a, b), None);
+        }
+        // A tenth of a millimetre of a circle ten kilometres wide still bows, by 2.5e-10 mm.
+        let wide = Arc3 { circle: Circle3 { frame: Frame::WORLD, radius: 5e6 }, sweep: 2e-8 };
+        assert!((wide.bow(wide.sweep) / 2.5e-10 - 1.0).abs() < 1e-9);
     }
 
     #[test]

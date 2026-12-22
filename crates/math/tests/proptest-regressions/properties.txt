@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 218fed1deec160d14e3e6f4fafd46e831f2fd6e7359d59d16bd323a693834de6 # shrinks to o = Point3 { x: 0.0, y: 0.0, z: 0.0 }, z = Dir3(Vec3 { x: 0.0, y: 0.0, z: 1.0 }), radius = 1.0, sweep = 0.01, p = Point3 { x: 0.0, y: -57551.63476524626, z: 0.0 }, near = 0.0, n = Dir3(Vec3 { x: 0.0, y: 0.0, z: 1.0 })
