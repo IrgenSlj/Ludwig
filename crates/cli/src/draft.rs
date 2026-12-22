@@ -2,6 +2,7 @@
 
 mod agent;
 mod book;
+mod import;
 mod mcp;
 mod open;
 mod relay;
@@ -18,7 +19,7 @@ use std::collections::BTreeMap;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft parts BOOK [OFFSET]\n  ludwig draft svg BOOK SHEET_ID\n  ludwig draft pdf BOOK SHEET_ID\n  ludwig draft dxf BOOK SHEET_ID\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft open BOOK [--port PORT] [--approve checked|ask|never] [--page FOLDER] [--until stdin-closes]\n  ludwig draft mcp BOOK [--approve checked|ask|never]\n  ludwig draft agent BOOK --script TASK.json\n  ludwig draft agent BOOK --model NAME --url URL --task TEXT\n  Use - for BOOK to read stdin with the read commands.";
+pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft parts BOOK [OFFSET]\n  ludwig draft svg BOOK SHEET_ID\n  ludwig draft pdf BOOK SHEET_ID\n  ludwig draft dxf BOOK SHEET_ID\n  ludwig draft import BOOK FILE.dxf [--unit mm|cm|m|in|ft] [--name NAME]\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft open BOOK [--port PORT] [--approve checked|ask|never] [--page FOLDER] [--until stdin-closes]\n  ludwig draft mcp BOOK [--approve checked|ask|never]\n  ludwig draft agent BOOK --script TASK.json\n  ludwig draft agent BOOK --model NAME --url URL --task TEXT\n  Use - for BOOK to read stdin with the read commands.";
 
 pub fn run(args: Vec<String>) -> Result<ExitCode, (u8, String)> {
     match args.first().map(String::as_str) {
@@ -32,6 +33,7 @@ pub fn run(args: Vec<String>) -> Result<ExitCode, (u8, String)> {
         Some("dxf") => {
             return exchanged(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why));
         }
+        Some("import") => return import::run(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
         _ => {}
     }
     let output = report(&args).map_err(|why| (2, why))?;

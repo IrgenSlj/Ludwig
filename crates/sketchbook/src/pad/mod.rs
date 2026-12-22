@@ -304,6 +304,7 @@ impl Pad {
                 guide: ludwig_book::model::Guide::Hand,
                 edge_ink: None,
                 stabilization: None,
+                notes: Vec::new(),
             };
             if let Some(d) = self.tool.refresh(&mut cx) {
                 self.scene.draft(&self.sheet, &d, &[]);
@@ -475,6 +476,7 @@ impl Pad {
             guide,
             edge_ink,
             stabilization,
+            notes: Vec::new(),
         };
         match ev {
             Some(ev) => self.tool.on(ev, &mut cx),
@@ -498,6 +500,7 @@ impl Pad {
             guide: ludwig_book::model::Guide::Hand,
             edge_ink: None,
             stabilization: None,
+            notes: Vec::new(),
         };
         let out = self.tool.act(act, &mut cx);
         self.apply(out);

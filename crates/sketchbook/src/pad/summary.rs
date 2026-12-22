@@ -25,7 +25,10 @@ impl Proposal {
             let noun = if lengths.len() == 1 { "length" } else { "lengths" };
             makes.push_str(&format!(" ({noun} {}{more})", shown.join(", ")));
         }
-        effects.extend(self.figures().map(|(_, name)| format!("makes the figure {name}")));
+        effects.extend(self.figures().map(|(id, name)| match self.items_on(id) {
+            0 => format!("makes the figure {name}"),
+            n => format!("makes the figure {name} with {}", count(n, "item")),
+        }));
         for (_, part) in self.parts() {
             let holes = if part.holes.is_empty() {
                 String::new()
@@ -74,7 +77,8 @@ impl Proposal {
             (n, 0) => format!("{} passed", count(n, "check")),
             (n, f) => format!("{f} of {} failed: {}", count(n, "check"), failed.join("; ")),
         };
-        format!("{row} on {sheet}: {}; {checks}.", effects.join(", "))
+        let notes: String = self.notes.iter().map(|note| format!("{note}; ")).collect();
+        format!("{row} on {sheet}: {}; {notes}{checks}.", effects.join(", "))
     }
 }
 

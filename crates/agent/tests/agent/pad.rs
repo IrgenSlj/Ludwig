@@ -117,8 +117,8 @@ fn a_scripted_line_is_inspected_proposed_approved_committed_and_undone() {
 fn the_rows_are_the_callable_catalogue() {
     on_both(|doc| {
         let rows = doc.rows();
-        // New figure is offered over a saved book alone: page.rs and tools.rs hold that.
-        let ids: Vec<_> = rows.iter().map(|r| r.id).filter(|id| *id != "new_figure").collect();
+        // A row that adds a sheet is offered over a saved book alone: page.rs and tools.rs hold that.
+        let ids: Vec<_> = rows.iter().map(|r| r.id).filter(|id| !["new_figure", "import_dxf"].contains(id)).collect();
         assert_eq!(
             ids,
             [

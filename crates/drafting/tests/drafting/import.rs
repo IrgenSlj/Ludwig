@@ -1,0 +1,130 @@
+//! A DXF file as a figure by call (D2d): its items at true size on a sheet of their own, in one undo, with what is not
+//! read named and a proposal that stays short however much the file holds.
+
+use crate::rig::Rig;
+use crate::rig::framed::framed;
+use ludwig_book::json;
+use ludwig_book::model::{Anchor, Body};
+use ludwig_book::pen::Dash;
+use ludwig_sketchbook::pad::Request;
+
+/// Groups of a code and its value in turn, as a file has them line by line.
+fn lines(groups: &str) -> String {
+    groups.split(' ').map(|g| format!("{g}\n")).collect()
+}
+
+fn file(header: &str, entities: &str) -> String {
+    let all = format!("0 SECTION 2 HEADER {header}0 ENDSEC 0 SECTION 2 ENTITIES {entities}0 ENDSEC 0 EOF");
+    lines(&all)
+}
+
+fn ask(dxf: &str, name: &str, unit: Option<&str>) -> Request {
+    let text = |s: &str| json::to_string(&s.to_owned());
+    let unit = unit.map_or(String::new(), |u| format!(r#","unit":{}"#, text(u)));
+    let args = format!(r#"{{"dxf":{},"name":{}{unit}}}"#, text(dxf), text(name));
+    Request { id: "import_dxf".into(), args: json::parse(&args).unwrap(), checks: vec![] }
+}
+
+fn commit(r: &mut Rig) {
+    let id = r.pad.proposal().unwrap().id.clone();
+    r.pad.commit_proposal(r.pad.revision(), &id).unwrap();
+}
+
+const WALL: &str = "0 LINE 8 walls 10 0 20 0 11 3 21 0 0 INSERT 8 doors 2 DOOR 10 1 20 0 0 INSERT 8 doors 2 DOOR 10 2 20 0 0 TEXT 8 notes 10 1 20 1 40 0.2 50 90 1 WALL ";
+
+#[test]
+fn a_file_becomes_a_figure_at_true_size_in_one_undo() {
+    let mut r = framed();
+    let (sheets, on) = (r.pad.book().sheets.len(), r.pad.active_sheet().clone());
+    let before = r.pad.book().sheets.clone();
+    // Three metres, as the file states its unit.
+    let p = r.pad.propose(ask(&file("9 $INSUNITS 70 6 ", WALL), "Site", None)).unwrap();
+    assert_eq!(
+        p.summary("import_dxf", "sheet-1"),
+        "import_dxf on sheet-1: makes the figure Site with 2 items; not read: INSERT (2); no checks."
+    );
+    let record = json::to_string(p);
+    assert!(record.contains(r#""notes":["not read: INSERT (2)"]"#), "{record}");
+    assert!(record.contains(r#""made":[]"#) && record.contains(r#""items":2"#), "{record}");
+    assert_eq!(r.pad.book().sheets, before, "a proposal changes nothing");
+    commit(&mut r);
+    assert_eq!((r.pad.book().sheets.len(), r.pad.active_sheet()), (sheets + 1, &on));
+    let made = r.pad.book().sheets.last().unwrap();
+    assert_eq!(made.head.name, "Site");
+    assert!(matches!(made.head.anchor, Anchor::View { .. }));
+    let [wall, note] = &made.items[..] else { panic!("two items") };
+    let Body::Path(path) = &wall.body else { panic!("a path") };
+    assert_eq!((path.path.end().x, path.path.end().y), (3000.0, 0.0));
+    assert!(matches!(&note.body, Body::Note(n) if n.text == "WALL"));
+    assert!(note.place != ludwig_book::model::Place::IDENTITY, "the text stands upright");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert!(r.pad.book().sheets.last().unwrap().head.meta.deleted, "one undo takes it all away");
+}
+
+#[test]
+fn a_file_without_its_unit_waits_for_one() {
+    let mut r = framed();
+    let text = file("", WALL);
+    let why = r.pad.propose(ask(&text, "Site", None)).unwrap_err().to_string();
+    assert!(why.contains("does not state its unit") && why.contains("mm, cm, m, in or ft"), "{why}");
+    let why = r.pad.propose(ask(&text, "Site", Some("yard"))).unwrap_err().to_string();
+    assert!(why.contains("mm, cm, m, in or ft"), "{why}");
+    r.pad.propose(ask(&text, "Site", Some("cm"))).unwrap();
+    commit(&mut r);
+    let made = r.pad.book().sheets.last().unwrap();
+    assert!(matches!(&made.items[0].body, Body::Path(p) if p.path.end().x == 30.0));
+}
+
+#[test]
+fn what_cannot_make_a_figure_is_refused_in_words() {
+    let mut r = framed();
+    let stated = "9 $INSUNITS 70 4 ";
+    let mut why = |dxf: &str, name: &str| r.pad.propose(ask(dxf, name, None)).unwrap_err().to_string();
+    assert!(why(&file(stated, WALL), " ").contains("needs a name"));
+    assert!(why("hello", "Site").contains("not a DXF file"));
+    let blocks = why(&file(stated, "0 INSERT 8 a 2 DOOR 10 0 20 0 "), "Site");
+    assert!(blocks.contains("nothing") && blocks.contains("INSERT (1)"), "{blocks}");
+}
+
+/// The pen is the hand's, with the file's own line type; what was changed on the way in is told.
+#[test]
+fn the_line_type_is_kept_and_a_change_is_told() {
+    let mut r = framed();
+    let all = "0 SECTION 2 HEADER 9 $INSUNITS 70 4 0 ENDSEC 0 SECTION 2 TABLES \
+               0 LTYPE 2 HIDDEN 49 6 49 -3 0 ENDSEC 0 SECTION 2 ENTITIES \
+               0 LINE 8 a 6 HIDDEN 10 0 20 0 11 30 21 0 0 CIRCLE 8 a 10 0 20 0 30 5 40 9 0 ENDSEC 0 EOF";
+    let p = r.pad.propose(ask(&lines(all), "Site", None)).unwrap();
+    assert_eq!(p.notes, ["changed: CIRCLE above the plane, laid on it (1)"]);
+    commit(&mut r);
+    let medium = r.pad.style().pen.medium;
+    let pens = r.pad.book().sheets.last().unwrap().items.iter().map(|i| (i.pen().medium, i.pen().dash));
+    assert_eq!(pens.collect::<Vec<_>>(), [(medium, Dash::Dashed), (medium, Dash::Solid)]);
+}
+
+/// Site coordinates: the drawing comes near the origin, and the note says how far it was moved.
+#[test]
+fn a_drawing_far_out_is_moved_and_the_note_says_so() {
+    let mut r = framed();
+    let far = "0 LINE 8 a 10 480000 20 4200000 11 480003 21 4200000 ";
+    let p = r.pad.propose(ask(&file("9 $INSUNITS 70 6 ", far), "Site", None)).unwrap();
+    assert_eq!(p.notes, ["moved by -480000, -4200000 m, as site coordinates lie outside model space"]);
+}
+
+/// The record an agent reads stays under its 16 KiB, and the work grows with the file, not with its square.
+#[test]
+fn a_big_file_makes_a_short_proposal() {
+    let mut r = framed();
+    let all: String = (0..10_000)
+        .map(|n| {
+            format!("0 LINE 8 a 10 {n} 20 0 11 {n} 21 9 0 TEXT 8 a 10 {n} 20 9 40 2 50 90 1 A 0 KIND{} 8 a ", n % 300)
+        })
+        .collect();
+    let start = std::time::Instant::now();
+    let p = r.pad.propose(ask(&file("9 $INSUNITS 70 4 ", &all), "Site", None)).unwrap();
+    assert!(p.summary("import_dxf", "sheet-1").contains("makes the figure Site with 20000 items; not read: "));
+    assert!(p.notes[0].ends_with("and 280 more kinds"), "{:?}", p.notes);
+    let out = json::to_string(p);
+    assert!(out.len() < 4096, "{}", out.len());
+    commit(&mut r);
+    assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
+}

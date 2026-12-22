@@ -8,7 +8,7 @@
 use std::borrow::Borrow;
 
 /// Entries sorted by key, each key once.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Keyed<K, V> {
     entries: Vec<(K, V)>,
 }

@@ -40,7 +40,7 @@ fn base((n, place): (&Note, Place)) -> Point2 {
     place.apply(n.text_at() - Vec2::new(0.0, n.em))
 }
 
-fn counted(all: &std::collections::BTreeMap<String, usize>) -> Vec<(&str, usize)> {
+fn counted(all: &ludwig_book::keyed::Keyed<String, usize>) -> Vec<(&str, usize)> {
     all.iter().map(|(k, n)| (k.as_str(), *n)).collect()
 }
 
@@ -89,8 +89,9 @@ fn every_entity_of_a_page_s_file_is_drawn_or_counted() {
     let all = records(&written);
     let start = all.iter().position(|r| r.0 == "SECTION" && r.1 == [(2, "ENTITIES")]).unwrap();
     let entities = all[start + 1..].iter().take_while(|r| r.0 != "ENDSEC").count();
-    assert_eq!(read.items.len() + read.unread.values().sum::<usize>(), entities);
-    let want = [("LINE on the paper", 13), ("TEXT on the paper", 2), ("VIEWPORT on the paper", 4)];
+    // All but the window that stands for the paper itself.
+    assert_eq!(read.items.len() + read.unread.values().sum::<usize>(), entities - 1);
+    let want = [("LINE on the paper", 13), ("TEXT on the paper", 2), ("VIEWPORT on the paper", 3)];
     assert_eq!((read.items.len(), counted(&read.unread)), (3, want.to_vec()));
 }
 
@@ -256,7 +257,10 @@ fn a_file_that_is_none_is_refused_in_words() {
     let greek =
         file("9 $ACADVER 1 AC1015 9 $DWGCODEPAGE 3 ANSI_1253 9 $INSUNITS 70 4", "", "0 TEXT 10 0 20 0 40 5 1 Ê");
     let changed = read(&greek.replace("ANSI 1253", "ANSI_1253"), None).unwrap().changed;
-    assert!(changed.keys().any(|k| k == "TEXT in an older character set, whose letters may be wrong"), "{changed:?}");
+    assert!(
+        changed.iter().any(|(k, _)| k == "TEXT in an older character set, whose letters may be wrong"),
+        "{changed:?}"
+    );
 }
 
 /// Items made of what is read are ones a book takes, as they are.

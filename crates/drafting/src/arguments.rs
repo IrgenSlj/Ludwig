@@ -32,6 +32,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("dimension", &["view", "measures", "a", "b", "c", "line", "along", "text"]),
     ("text", &["text", "height", "start", "middle", "item"]),
     ("new_figure", &["name"]),
+    ("import_dxf", &["dxf", "name", "unit"]),
     ("place_view", &["figure", "scale", "middle"]),
     ("extrude", &["outline", "depth", "holes", "name", "origins"]),
     ("edit_paper", &["format", "landscape", "scale"]),
@@ -70,6 +71,11 @@ const FIELDS: &[(&str, &str)] = &[
     (
         "holes",
         r#"{"type":"array","items":{"type":"string","minLength":1},"description":"The ids of closed paths that go right through. Omit for every closed path that lies in the outline; [] for none."}"#,
+    ),
+    ("dxf", r#"{"type":"string","minLength":1,"description":"A DXF file's whole text, in its ASCII form."}"#),
+    (
+        "unit",
+        r#"{"enum":["mm","cm","m","in","ft"],"description":"What one unit of the file is. Omit it when the file states its own; never guess it: ask the person."}"#,
     ),
     ("name", r#"{"type":"string","minLength":1,"description":"What the part or the figure is called."}"#),
     (

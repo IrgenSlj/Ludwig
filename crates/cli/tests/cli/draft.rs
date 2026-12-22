@@ -128,6 +128,7 @@ fn inspection_pages_live_items_and_discovery_lists_only_callable_rows() {
         "hatch",
         "text",
         "new_figure",
+        "import_dxf",
         "place_view",
         "extrude",
     ] {
@@ -275,4 +276,44 @@ fn the_cli_writes_a_figure_and_a_page_as_dxf_and_names_what_is_lost() {
     let refused = run(&["dxf", "-", &no_size], &book.to_string());
     assert!(refused.status.code() == Some(2) && refused.stdout.is_empty());
     assert!(String::from_utf8(refused.stderr).unwrap().contains("no paper size"));
+}
+
+/// Out as DXF and in again: the same curves at true size, on a figure of the saved book, with its losses told.
+#[test]
+fn the_cli_reads_a_dxf_file_into_a_saved_book() {
+    let dir = std::env::temp_dir().join(format!("ludwig-import-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let at = |name: &str| dir.join(name).to_str().unwrap().to_owned();
+    let (book, file, bare) = (at("book.json"), at("Site plan.dxf"), at("bare.dxf"));
+    std::fs::write(&book, BOOK).unwrap();
+    let bytes = include_bytes!("../../../book/tests/golden/figure.dxf");
+    let golden = &ludwig_book::dxf::read::text(bytes);
+    std::fs::write(&file, bytes).unwrap();
+    std::fs::write(&bare, golden.replace("$INSUNITS", "$NOTUNITS")).unwrap();
+
+    let refused = run(&["import", &book, &bare], "");
+    let why = String::from_utf8(refused.stderr).unwrap();
+    assert!(refused.status.code() == Some(2) && refused.stdout.is_empty(), "{why}");
+    assert!(why.contains("does not state its unit") && why.contains("--unit"), "{why}");
+    assert_eq!(std::fs::read_to_string(&book).unwrap(), BOOK, "a refusal leaves the book as it was");
+
+    let made = run(&["import", &book, &file], "");
+    let said = String::from_utf8(made.stderr).unwrap();
+    assert!(made.status.success(), "{said}");
+    assert!(said.contains("makes the figure Site plan with "), "{said}");
+    let id = String::from_utf8(made.stdout).unwrap().trim().to_owned();
+    let again = run(&["dxf", &book, &id], "");
+    assert!(again.status.success());
+    let curves = |text: &str| {
+        let of = |kind: &str| text.matches(&format!("\n0\n{kind}\n")).count();
+        [of("LINE") + of("LWPOLYLINE"), of("CIRCLE"), of("TEXT")]
+    };
+    let again = ludwig_book::dxf::read::text(&again.stdout);
+    assert!(curves(golden).iter().all(|&n| n > 0), "{:?}", curves(golden));
+    assert!(!said.contains("not read"), "what we write, we read: {said}");
+    assert_eq!(curves(&again), curves(golden));
+
+    let named = run(&["import", &book, &bare, "--unit", "m", "--name", "Big"], "");
+    assert!(String::from_utf8(named.stderr).unwrap().contains("makes the figure Big with "));
+    std::fs::remove_dir_all(&dir).unwrap();
 }

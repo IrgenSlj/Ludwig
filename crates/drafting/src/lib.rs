@@ -15,6 +15,7 @@ mod cut;
 mod dimension;
 mod extrude;
 mod figure;
+mod import;
 mod label;
 mod look;
 pub mod mark;
@@ -53,7 +54,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 26] = [
+pub static ENTRIES: [Entry; 27] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -345,6 +346,16 @@ pub static ENTRIES: [Entry; 26] = [
         cmd: &ludwig::NEW_FIGURE,
         name: "New figure",
         kind: Kind::Instant(Call::new(figure::call, r#"{"name":"Frame"}"#)),
+        medium: None,
+    },
+    Entry {
+        id: "import_dxf",
+        cmd: &ludwig::IMPORT_DXF,
+        name: "Import DXF",
+        kind: Kind::Instant(Call::new(
+            import::call,
+            r#"{"name":"Site","unit":"m","dxf":"0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n11\n3\n21\n0\n0\nENDSEC\n0\nEOF\n"}"#,
+        )),
         medium: None,
     },
     Entry {

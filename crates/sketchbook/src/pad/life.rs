@@ -266,6 +266,7 @@ impl Pad {
             guide: ludwig_book::model::Guide::Hand,
             edge_ink: None,
             stabilization: None,
+            notes: Vec::new(),
         };
         let out = self.tool.hand(items, &mut cx);
         self.apply(out);

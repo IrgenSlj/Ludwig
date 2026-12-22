@@ -113,6 +113,8 @@ pub struct Proposal {
     pub verdicts: Vec<Verdict>,
     /// The edges it moves, and the parts and other sheets that follow.
     pub reach: Reach,
+    /// What the row says beside its edits: what of a file it could not read.
+    pub notes: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -142,10 +144,12 @@ impl ToJson for ProposedChange {
 }
 
 impl Proposal {
-    /// The items it makes, in order, with their bodies.
+    /// The items it makes on the sheets there are, in order, with their bodies. Those on a figure of its own are only
+    /// counted ([`Proposal::items_on`]): a file read in may hold any number.
     pub fn made(&self) -> impl Iterator<Item = (&ItemId, &Body)> {
-        self.edits.iter().filter_map(|e| match e {
-            Edit::Add { id, body, .. } => Some((id, body)),
+        let new: Vec<_> = self.figures().map(|(id, _)| id).collect();
+        self.edits.iter().filter_map(move |e| match e {
+            Edit::Add { sheet, id, body, .. } if !new.contains(&sheet) => Some((id, body)),
             _ => None,
         })
     }
@@ -164,6 +168,11 @@ impl Proposal {
             Edit::AddSheet { id, name, .. } => Some((id, name.as_str())),
             _ => None,
         })
+    }
+
+    /// How many items it makes on `on`.
+    pub fn items_on(&self, on: &SheetId) -> usize {
+        self.edits.iter().filter(|e| matches!(e, Edit::Add { sheet, .. } if sheet == on)).count()
     }
 
     /// Items the validated edit removes, in edit order.
@@ -196,7 +205,9 @@ impl Pad {
     pub fn call(&mut self, id: &str, args: &Value, checks: Vec<Check>) -> Result<&Proposal, PadError> {
         self.proposal = None;
         let Run::Make(run) = self.batch(id)? else { return Err(PadError::Proposal(ProposalRefusal::Reads)) };
-        let edits = run(args, &mut self.call_cx()).map_err(PadError::Call)?;
+        let mut cx = self.call_cx();
+        let edits = run(args, &mut cx).map_err(PadError::Call)?;
+        let notes = cx.notes;
         if edits.is_empty() {
             return Err(PadError::Proposal(ProposalRefusal::Empty));
         }
@@ -220,6 +231,10 @@ impl Pad {
             else {
                 continue;
             };
+            // What lies on a sheet of its own making is told by its count.
+            if self.book.sheet(sheet).is_none() {
+                continue;
+            }
             if let Some(item) = copy.sheet(sheet).and_then(|s| s.item(id)) {
                 changed.push(ProposedChange { id: id.clone(), body: item.body.clone(), place: item.place });
             }
@@ -239,14 +254,18 @@ impl Pad {
             })
             .map(|s| ProposedPaper { rect: s.head.rect, anchor: s.head.anchor.clone() });
         let reach = Reach::between(&self.book, &copy, &self.sheet);
-        Ok(self.proposal.insert(Proposal { id, base: self.revision, edits, changed, paper, verdicts, reach }))
+        Ok(self.proposal.insert(Proposal { id, base: self.revision, edits, changed, paper, verdicts, reach, notes }))
     }
 
     /// [`Pad::call`] for a program that works beside the hand: refused when it would edit more than the active sheet.
     pub fn propose(&mut self, request: Request) -> Result<&Proposal, PadError> {
         let sheet = self.sheet.clone();
         self.call(&request.id, &request.args, request.checks)?;
-        if self.proposal.as_ref().is_some_and(|p| p.edits.iter().all(|e| drafts_on(e, &sheet))) {
+        let within = |p: &Proposal| {
+            let new: Vec<_> = p.figures().map(|(id, _)| id).collect();
+            p.edits.iter().all(|e| drafts_on(e, &sheet) || new.iter().any(|id| drafts_on(e, id)))
+        };
+        if self.proposal.as_ref().is_some_and(within) {
             return Ok(self.proposal.as_ref().expect("the call just answered"));
         }
         self.proposal = None;
@@ -290,6 +309,7 @@ impl Pad {
             guide: ludwig_book::model::Guide::Hand,
             edge_ink: None,
             stabilization: None,
+            notes: Vec::new(),
         }
     }
 
@@ -398,13 +418,13 @@ impl ToJson for Proposal {
                 self.1.fields(out.obj().field("id", &self.0.0));
             }
         }
-        struct Figure<'a>(&'a SheetId, &'a str);
+        struct Figure<'a>(&'a SheetId, &'a str, usize);
         impl ToJson for Figure<'_> {
             fn write(&self, out: &mut Out) {
-                out.obj().field("id", &self.0.0).field("name", &self.1);
+                out.obj().field("id", &self.0.0).field("name", &self.1).field_if(self.2 > 0, "items", &self.2);
             }
         }
-        let figures: Vec<Figure> = self.figures().map(|(id, name)| Figure(id, name)).collect();
+        let figures: Vec<Figure> = self.figures().map(|(id, name)| Figure(id, name, self.items_on(id))).collect();
         let made: Vec<Made> = self.made().map(|(id, b)| Made(id, b)).collect();
         let parts: Vec<Solid> = self.parts().map(|(id, def)| Solid(id, def)).collect();
         let removed: Vec<_> = self.removed().map(|id| &id.0).collect();
@@ -418,6 +438,7 @@ impl ToJson for Proposal {
             .field_if(!removed.is_empty(), "removed", &removed)
             .field_if(self.paper.is_some(), "paper", &self.paper)
             .field_if(!self.reach.is_empty(), "reach", &self.reach)
+            .field_if(!self.notes.is_empty(), "notes", &self.notes)
             .field("checks", &self.verdicts)
             .field("ok", &self.ok());
     }

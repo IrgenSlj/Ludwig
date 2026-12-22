@@ -285,6 +285,7 @@ mod tests {
             guide: Guide::Hand,
             edge_ink: None,
             stabilization: None,
+            notes: Vec::new(),
         };
         evs.iter().flat_map(|e| t.on(e, &mut cx).edits).collect()
     }

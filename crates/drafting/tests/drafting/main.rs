@@ -13,6 +13,7 @@ mod dimension_kinds;
 mod extrude;
 mod faces;
 mod figure;
+mod import;
 mod label;
 mod move_edge;
 mod offset;

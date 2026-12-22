@@ -7,6 +7,7 @@
 //! moved near the origin by whole metres, and the move is told.
 
 use crate::json::decimal;
+use crate::keyed::Keyed;
 use crate::model::{BASELINE, Body, CAPITAL, Note, Path, Place};
 use crate::pen::Dash;
 use crate::{Point2, Vec2, placed, scale};
@@ -16,7 +17,6 @@ use ludwig_math::tol::{EXTENT, RESOLUTION, Tol};
 use ludwig_plane::curve::{Circle, Refusal};
 use ludwig_plane::letter;
 use ludwig_plane::path::{self, Refused, Span};
-use std::collections::BTreeMap;
 
 /// What a file's model holds that a figure can.
 #[derive(Clone, Debug, PartialEq)]
@@ -24,9 +24,9 @@ pub struct Drawing {
     /// In the file's order.
     pub items: Vec<Drawn>,
     /// What is not read, by its kind and why, and how many.
-    pub unread: BTreeMap<String, usize>,
+    pub unread: Keyed<String, usize>,
     /// What is read and changed, the same way.
-    pub changed: BTreeMap<String, usize>,
+    pub changed: Keyed<String, usize>,
     /// Millimetres to a unit of the file.
     pub unit: f64,
     /// Taken off every coordinate, in mm.
@@ -120,28 +120,30 @@ pub fn read(text: &str, unit: Option<f64>) -> Result<Drawing, Unread> {
     let unit = unit.or_else(|| set("$INSUNITS").and_then(stated)).ok_or(Unread::NoUnit)?;
 
     let tables = section("TABLES");
-    let types: BTreeMap<&str, Dash> =
-        tables.iter().filter(|r| r.kind() == "LTYPE").filter_map(|r| Some((r.text(2)?, dash(r)))).collect();
+    let mut types: Keyed<&str, Dash> = Keyed::new();
+    types.extend(tables.iter().filter(|r| r.kind() == "LTYPE").filter_map(|r| Some((r.text(2)?, dash(r)))));
     let layer = |r: &Record| {
         let hidden = r.int(70) & 1 != 0 || r.int(62) < 0;
         let dash = r.text(6).and_then(|t| types.get(t)).copied().unwrap_or_default();
         (hidden, dash)
     };
-    let layers: BTreeMap<&str, (bool, Dash)> =
-        tables.iter().filter(|r| r.kind() == "LAYER").filter_map(|r| Some((r.text(2)?, layer(r)))).collect();
+    let mut layers: Keyed<&str, (bool, Dash)> = Keyed::new();
+    layers.extend(tables.iter().filter(|r| r.kind() == "LAYER").filter_map(|r| Some((r.text(2)?, layer(r)))));
     let old_set = set("$DWGCODEPAGE").filter(|s| !s.eq_ignore_ascii_case("ANSI_1252")).is_some()
         && set("$ACADVER").is_some_and(|v| v < "AC1021");
 
     let entities = section("ENTITIES").get(1..).unwrap_or_default();
     let moved = away(entities, unit);
-    let mut out = Drawing { items: Vec::new(), unread: BTreeMap::new(), changed: BTreeMap::new(), unit, moved };
+    let mut out = Drawing { items: Vec::new(), unread: Keyed::new(), changed: Keyed::new(), unit, moved };
     let mut rest = entities.iter().peekable();
     while let Some(r) = rest.next() {
         let mut parts = Vec::new();
         while let Some(part) = rest.next_if(|r| r.kind() == "VERTEX") {
             parts.push(part);
         }
-        if r.kind() == "SEQEND" {
+        // The end of a polyline's vertices, and the window that stands for a paper itself: every file of the last
+        // twenty-five years has one.
+        if r.kind() == "SEQEND" || r.kind() == "VIEWPORT" && r.int(69) == 1 {
             continue;
         }
         let (hidden, by_layer) = r.text(8).and_then(|l| layers.get(l)).copied().unwrap_or_default();
@@ -179,9 +181,10 @@ pub fn read(text: &str, unit: Option<f64>) -> Result<Drawing, Unread> {
 }
 
 /// One more of a kind. The kind is the file's word, so it is kept short and plain.
-fn count(all: &mut BTreeMap<String, usize>, r: &Record, why: &str) {
+fn count(all: &mut Keyed<String, usize>, r: &Record, why: &str) {
     let kind: String = r.kind().chars().filter(char::is_ascii_graphic).take(32).collect();
-    *all.entry(kind + why).or_default() += 1;
+    let kind = kind + why;
+    *all.get_or_insert_with(kind.as_str(), || (kind.clone(), 0)) += 1;
 }
 
 /// How far to move the drawing: nothing, or its middle thing to the origin by whole metres when that lies in the outer
@@ -508,7 +511,7 @@ fn decoded(text: &str) -> String {
             c => (Some(c), c.len_utf8()),
         };
         out.extend(kept);
-        rest = &rest[taken..];
+        rest = rest.get(taken..).unwrap_or_default();
     }
     out
 }

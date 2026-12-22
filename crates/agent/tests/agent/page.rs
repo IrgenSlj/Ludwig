@@ -81,6 +81,9 @@ fn a_new_figure_beside_a_person_is_theirs_to_make() {
     let refused = doc.propose(&base, &json!({"id": "new_figure", "args": {"name": "Frame"}})).unwrap_err();
     assert_eq!(refused.code, "other_sheet");
     assert!(refused.message.contains("ask the person"), "{}", refused.message);
+    assert!(doc.rows().iter().all(|r| r.id != "import_dxf"));
+    let file = json!({"id": "import_dxf", "args": {"name": "Site", "dxf": "0\nEOF\n"}});
+    assert_eq!(doc.propose(&base, &file).unwrap_err().code, "other_sheet");
     assert_eq!(live(&mut doc).book().sheets.len(), 1);
 }
 

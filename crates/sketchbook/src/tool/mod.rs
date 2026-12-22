@@ -186,6 +186,8 @@ pub struct Cx<'a> {
     pub guide: Guide,
     pub edge_ink: Option<ludwig_book::model::EdgeInk>,
     pub stabilization: Option<u32>,
+    /// What a call has to say beside its edits, for whoever approves them.
+    pub notes: Vec<String>,
 }
 
 impl Cx<'_> {
