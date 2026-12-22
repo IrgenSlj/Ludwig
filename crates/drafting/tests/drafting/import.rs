@@ -186,3 +186,15 @@ fn an_imported_area_has_its_own_colour_and_no_outline() {
     assert_eq!((made.colour, made.opacity), (Some(Colour(0xff_0000)), Opacity::new(127.0 / 255.0).unwrap()));
     assert_eq!(made.outline, Outline::None);
 }
+
+/// What the file fills in no colour of its own is drawn in the hand's, as its lines are.
+#[test]
+fn an_imported_area_without_a_colour_takes_the_pen_s() {
+    let area = "0 SOLID 62 7 10 0 20 0 11 3 21 0 12 0 22 3 0 LINE 10 0 20 0 11 3 21 0 ";
+    let mut r = framed();
+    r.cmd(r##"{"do":"style","colour":"#a84a2c"}"##);
+    r.pad.propose(ask(&file("9 $INSUNITS 70 6 ", area), "Site", None)).unwrap();
+    commit(&mut r);
+    let made = &r.pad.book().sheets.last().unwrap().items;
+    assert_eq!([made[0].colour, made[1].colour], [Some(Colour(0xa8_4a2c)); 2]);
+}

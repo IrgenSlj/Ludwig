@@ -283,6 +283,9 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   fills whole floors, and our black would bury what lies under them. Lines keep our pen. A pattern keeps the file's own lines, so it
   stays where and as large as it was. Each area with its holes is a hatch of its own. Edges in any order are put end to end, and
   ends up to 1 mm apart are joined; an outline more open than that is left out, and told. A blend of colours becomes one, and told.
+- **Dimensions** (D2h) come in as the picture the file keeps of them: lines, arrows and a number, all in our pen. Made ours, one would
+  need the same points, style and rounding to say the same number, and a drawing that says another than its author's is worse than one
+  that cannot follow. So it is told. Whoever needs a live dimension draws it on the points, which come in exact.
 - **Rejected:** refusing free curves, as we first did, since a real plan is full of them; many short lines in their place, which would take
   far more pieces and have no tangent; guessing a missing unit from the drawing's size; the older format of 1992, which every program reads but which cannot say it is in millimetres; writing the
   page alone, at paper size, since whoever measures it would read 24 mm for a frame of 1200.

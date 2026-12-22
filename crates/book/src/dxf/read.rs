@@ -136,15 +136,16 @@ pub fn read(text: &str, unit: Option<f64>) -> Result<Drawing, Unread> {
 
     let mut layout = Layout::new(section("BLOCKS"), layers, types);
     layout.model(section("ENTITIES").get(1..).unwrap_or_default(), unit)?;
-    let Layout { things, unread, .. } = layout;
+    let Layout { things, unread, changed, .. } = layout;
     let moved = away(&things);
-    let mut out = Drawing { items: Vec::new(), unread, changed: Keyed::new(), unit, moved };
+    let mut out = Drawing { items: Vec::new(), unread, changed, unit, moved };
     for Thing { r, parts, mut map, dash, colour } in things {
         map.to = map.to - moved;
         let entity = Entity { r, parts, map };
         let read = match r.kind() {
             "MTEXT" => entity.paragraph(&mut out.changed),
             "HATCH" => entity.hatch(&mut out.changed),
+            "SOLID" | "TRACE" => entity.solid().map(|one| vec![one]),
             _ => entity.read(&mut out.changed).map(|one| vec![one]),
         };
         let read = match read {
@@ -174,7 +175,7 @@ pub fn read(text: &str, unit: Option<f64>) -> Result<Drawing, Unread> {
             count(&mut out.changed, r, " above the plane, laid on it");
         }
         // Only what fills an area keeps its colour: in our own ink it would hide what lies under it.
-        let tone = r.kind() == "HATCH" && r.int(70) & 1 != 0;
+        let tone = matches!(r.kind(), "SOLID" | "TRACE") || r.kind() == "HATCH" && r.int(70) & 1 != 0;
         let (colour, opacity) = if tone { (colour, colours::opacity(r)) } else { (None, Opacity::FULL) };
         out.items.extend(read.into_iter().map(|(body, place)| Drawn { body, place, dash, colour, opacity }));
     }

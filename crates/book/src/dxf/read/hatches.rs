@@ -103,7 +103,7 @@ impl Entity<'_> {
             let mut all: Vec<&Ring> = vec![ring];
             all.extend(holes.map(|j| &rings[j]));
             let straight = all.iter().all(|r| r.edges.iter().all(|e| *e == Edge::Line));
-            let hatch = Hatch {
+            out.push(drawable(Hatch {
                 fill: match &fill {
                     None => Fill::Pattern(Pattern::Solid),
                     Some(families) => Fill::Section(Section {
@@ -116,11 +116,7 @@ impl Entity<'_> {
                 holes: all[1..].iter().map(|r| r.corners.clone()).collect(),
                 spans: if straight { Vec::new() } else { all.iter().map(|r| r.edges.clone()).collect() },
                 scale: placed::PAPER * scale::USUAL,
-            };
-            if hatch::fault(&hatch, Size::MEDIUM).is_some() {
-                return Err(" too small or too fine to draw");
-            }
-            out.push((Body::Hatch(hatch), Place::IDENTITY));
+            })?);
         }
         if out.is_empty() {
             return Err(DAMAGED);
@@ -132,6 +128,31 @@ impl Entity<'_> {
             super::count(changed, r, " that runs from one colour to another, filled in one");
         }
         Ok(out)
+    }
+
+    /// Three or four corners filled, as an arrow's head is; the last two are given crosswise.
+    pub(super) fn solid(&self) -> Result<(Body, Place), Why> {
+        let map = self.plane()?;
+        let corner = |code| placed_at(self.r.at(code).ok_or(DAMAGED)?, &map);
+        let mut boundary = vec![corner(10)?, corner(11)?, corner(12)?];
+        if self.r.at(13).is_some() {
+            boundary.insert(2, corner(13)?);
+        }
+        boundary.dedup();
+        drawable(Hatch {
+            fill: Fill::Pattern(Pattern::Solid),
+            boundary,
+            holes: Vec::new(),
+            spans: Vec::new(),
+            scale: placed::PAPER * scale::USUAL,
+        })
+    }
+}
+
+fn drawable(hatch: Hatch) -> Result<(Body, Place), Why> {
+    match hatch::fault(&hatch, Size::MEDIUM) {
+        Some(_) => Err(" too small or too fine to draw"),
+        None => Ok((Body::Hatch(hatch), Place::IDENTITY)),
     }
 }
 

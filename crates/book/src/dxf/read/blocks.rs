@@ -1,5 +1,6 @@
 //! What a file's model draws, its blocks laid out (PLAN D2e): a block is a drawing kept under a name, and an INSERT is
-//! a copy of it, moved, turned, scaled or mirrored, once or in rows and columns. Blocks hold copies of other blocks.
+//! a copy of it, moved, turned, scaled or mirrored, once or in rows and columns. Blocks hold copies of other blocks. A
+//! dimension names a block too, with its lines and its number as they were last drawn.
 //!
 //! Each thing comes out with the [`Map`] that lays it in the model, so [`super`] reads a curve in a block as it reads
 //! one outside, and an arc in a mirrored copy is still an exact arc.
@@ -104,6 +105,8 @@ struct Copy<'a> {
     layer: &'a str,
     dash: Dash,
     colour: Option<Colour>,
+    /// A dimension's picture: its arrows are drawn as its lines are, and the points it was taken from never print.
+    measure: bool,
 }
 
 pub(super) struct Layout<'a> {
@@ -113,6 +116,7 @@ pub(super) struct Layout<'a> {
     types: Keyed<&'a str, Dash>,
     pub things: Vec<Thing<'a>>,
     pub unread: Keyed<String, usize>,
+    pub changed: Keyed<String, usize>,
     /// Things and copies so far.
     seen: usize,
     /// The blocks being laid out, each in the one before.
@@ -132,12 +136,21 @@ impl<'a> Layout<'a> {
             let end = b.iter().position(|r| r.kind() == "ENDBLK").unwrap_or(b.len());
             Some((name(b[0].text(2)?), b.get(..end)?))
         }));
-        Layout { blocks: all, layers, types, things: vec![], unread: Keyed::new(), seen: 0, within: vec![] }
+        Layout {
+            blocks: all,
+            layers,
+            types,
+            things: vec![],
+            unread: Keyed::new(),
+            changed: Keyed::new(),
+            seen: 0,
+            within: vec![],
+        }
     }
 
     /// Lays out the model's own things.
     pub fn model(&mut self, entities: &'a [Record<'a>], unit: f64) -> Result<(), Unread> {
-        self.lay(entities, Copy { map: Map::of(unit), layer: "0", dash: Dash::Solid, colour: None })
+        self.lay(entities, Copy { map: Map::of(unit), layer: "0", dash: Dash::Solid, colour: None, measure: false })
     }
 
     fn lay(&mut self, entities: &'a [Record<'a>], on: Copy<'a>) -> Result<(), Unread> {
@@ -150,7 +163,8 @@ impl<'a> Layout<'a> {
             // The end of a run of vertices, and the window that stands for a paper itself: every file of the last
             // twenty-five years has one. A block's ATTDEF is a blank to fill in; the words are its copies' ATTRIBs.
             let blank = r.kind() == "ATTDEF" && !self.within.is_empty() && r.int(70) & 2 == 0;
-            if r.kind() == "SEQEND" || r.kind() == "VIEWPORT" && r.int(69) == 1 || blank {
+            let taken = r.kind() == "POINT" && on.measure;
+            if r.kind() == "SEQEND" || r.kind() == "VIEWPORT" && r.int(69) == 1 || blank || taken {
                 continue;
             }
             self.one_more()?;
@@ -186,16 +200,18 @@ impl<'a> Layout<'a> {
             " on a hidden layer"
         } else if matches!(r.kind(), "ATTRIB" | "ATTDEF") && r.int(70) & 1 != 0 {
             " that is hidden"
-        } else if copy {
+        } else if copy || r.kind() == "DIMENSION" {
             for words in parts {
                 self.one_more()?;
                 self.thing(words, Vec::new(), on)?;
             }
-            match self.insert(r, Copy { map: on.map, layer, dash, colour })? {
+            let on = Copy { map: on.map, layer, dash, colour, measure: on.measure || !copy };
+            match if copy { self.insert(r, on) } else { self.dimension(r, on) }? {
                 Ok(()) => return Ok(()),
                 Err(why) => why,
             }
         } else {
+            let colour = if on.measure { None } else { colour };
             self.things.push(Thing { r, parts, map: on.map, dash, colour });
             return Ok(());
         };
@@ -203,24 +219,42 @@ impl<'a> Layout<'a> {
         Ok(())
     }
 
-    /// Lays out a block's things once for each of its copies.
-    fn insert(&mut self, r: &'a Record<'a>, on: Copy<'a>) -> Result<Result<(), Why>, Unread> {
-        let Some(name) = r.text(2).map(name) else { return Ok(Err(DAMAGED)) };
-        let Some(&block) = self.blocks.get(&name) else { return Ok(Err(" whose block is missing")) };
+    /// The block that `r` names, and how the plane it lies in lies in the model.
+    fn named(&self, r: &Record, map: Map) -> Result<(String, &'a [Record<'a>], Map), Why> {
+        let name = r.text(2).map(name).ok_or(DAMAGED)?;
+        let &block = self.blocks.get(&name).ok_or(" whose block is missing")?;
         if block[0].int(70) & (4 | 8) != 0 {
-            return Ok(Err(" of another file"));
+            return Err(" of another file");
         }
         if self.within.contains(&name) || self.within.len() == DEEPEST {
-            return Ok(Err(" of a block in itself"));
+            return Err(" of a block in itself");
         }
-        let mirrored = match r.mirrored() {
-            Ok(mirrored) => mirrored,
+        Ok((name, block, map.over(r.mirrored()?)))
+    }
+
+    /// Lays out a dimension's picture, which lies where it was drawn unless the dimension was copied.
+    fn dimension(&mut self, r: &'a Record<'a>, on: Copy<'a>) -> Result<Result<(), Why>, Unread> {
+        let (name, block, map) = match self.named(r, on.map) {
+            Ok(found) => found,
+            Err(why) => return Ok(Err(why)),
+        };
+        let map = map.copy(Point2::ORIGIN, r.at(12).unwrap_or(Point2::ORIGIN), (1.0, 1.0), Vec2::new(1.0, 0.0));
+        self.within.push(name);
+        self.lay(&block[1..], Copy { map, ..on })?;
+        self.within.pop();
+        count(&mut self.changed, r, " as its lines and number, which no longer follow what it measures");
+        Ok(Ok(()))
+    }
+
+    /// Lays out a block's things once for each of its copies.
+    fn insert(&mut self, r: &'a Record<'a>, on: Copy<'a>) -> Result<Result<(), Why>, Unread> {
+        let (name, block, map) = match self.named(r, on.map) {
+            Ok(found) => found,
             Err(why) => return Ok(Err(why)),
         };
         let [sx, sy] = [41, 42].map(|code| r.real(code).unwrap_or(1.0));
         let Some(at) = r.at(10).filter(|_| sx != 0.0 && sy != 0.0) else { return Ok(Err(DAMAGED)) };
         let base = block[0].at(10).unwrap_or(Point2::ORIGIN);
-        let map = on.map.over(mirrored);
         let along = turned(r.real(50).unwrap_or(0.0));
         let [across, up] = [44, 45].map(|code| r.real(code).unwrap_or(0.0));
         self.within.push(name);

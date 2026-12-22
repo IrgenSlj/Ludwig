@@ -11,7 +11,7 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode for parts with straight outlines (K2a).
-- **The linked opening** is done but for L6, which waits for its first caller. Next: the rest of DXF in (D2h), then any language by a person's own fonts (D1d). 3D is a mode of Ludwig's page, on our own
+- **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: any language by a person's own fonts (D1d), research and a design first. 3D is a mode of Ludwig's page, on our own
   kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
@@ -107,6 +107,8 @@ Done 2026-12-22:
 - D2h, third part, **hatches in**: a DXF file's filled areas with their holes and islands, a pattern with its lines where the file has
   them, and a solid area in its own colour. In the same two drawings 20 areas are
   read, each as large as an independent reader has it; one hatch, open by up to 172 mm in the file itself, is left out and told.
+- D2h, last part, **dimensions in**: a DXF file's dimension is the lines, arrows and number the file keeps for it, in one pen, and that is
+  told, as they no longer follow what was measured. Areas filled by their corners come in with it. Leaders are still left out and counted.
 
 | Step | Work | Done when |
 |---|---|---|
@@ -116,7 +118,6 @@ Done 2026-12-22:
 
 | Step | Work | Done when |
 |---|---|---|
-| D2h | Dimensions in | A DXF file's dimension comes in as the lines and number the file keeps for it. |
 | D1d | Any language: a person's own fonts | The owner's idea (V102). Research and a design first: reading a font file in our own code, what a PDF and a DXF may carry of it, and where a book names it. Then a small list to add and remove fonts. |
 
 ### Solids with arcs, then cuts (K2b and K3 in one)
