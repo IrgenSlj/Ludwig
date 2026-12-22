@@ -94,6 +94,14 @@ impl Layer {
 }
 
 impl LayerDef {
+    /// The line weights of drawing practice, in hundredths of a mm.
+    pub const WEIGHTS: [u32; 8] = [13, 18, 25, 35, 50, 70, 100, 140];
+
+    /// A layer that says nothing of itself yet: a fine solid line in the medium's colour.
+    pub fn new(name: String) -> Self {
+        Self { name, kind: None, weight: 25, dash: Dash::Solid, colour: None, hidden: false, locked: false }
+    }
+
     /// The heaviest line a layer gives, in hundredths of a mm: the heaviest an exchanged drawing can say.
     pub const HEAVIEST: u32 = 211;
 
@@ -116,13 +124,13 @@ impl LayerDef {
 
     /// What of `pen` is an item's own on this layer: what the layer would draw otherwise.
     pub(crate) fn own(&self, body: &Body, pen: Pen) -> Own {
-        let look = self.onto(pen, body, Own::default());
+        let look = self.onto(pen, ruled(body), Own::default());
         Own { weight: look.size != pen.size, dash: look.dash != pen.dash, colour: look.colour != pen.colour }
     }
 
-    /// `pen` with this look, but for what is the item's `own`. A weight and a dash are a line's alone.
-    fn onto(&self, mut pen: Pen, body: &Body, own: Own) -> Pen {
-        if matches!(body, Body::Path(_) | Body::Line(_)) {
+    /// `pen` with this look, but for what is an item's `own`. A weight and a dash are a `ruled` line's alone.
+    pub fn onto(&self, mut pen: Pen, ruled: bool, own: Own) -> Pen {
+        if ruled {
             if !own.weight {
                 pen.size = self.size(pen.medium);
             }
@@ -137,7 +145,17 @@ impl LayerDef {
     }
 }
 
+/// Whether an item is a line that a layer gives its weight and dash: ink has the hand's, a hatch and letters their own.
+fn ruled(body: &Body) -> bool {
+    matches!(body, Body::Path(_) | Body::Line(_))
+}
+
 impl Book {
+    /// The live layers, in the order they were made.
+    pub fn live_layers(&self) -> impl Iterator<Item = &Layer> {
+        self.layers.iter().filter(|l| !l.meta.deleted)
+    }
+
     pub fn layer(&self, id: &LayerId) -> Option<&Layer> {
         self.layers.iter().find(|l| l.meta.id == id.0)
     }
@@ -155,7 +173,7 @@ impl Book {
     /// How an item is drawn: with its layer's look, but for what is its own.
     pub fn pen(&self, item: &Item) -> Pen {
         match (self.under(item), &item.on) {
-            (Some(layer), Some(on)) => layer.def.onto(item.pen(), &item.body, on.own),
+            (Some(layer), Some(on)) => layer.def.onto(item.pen(), ruled(&item.body), on.own),
             _ => item.pen(),
         }
     }

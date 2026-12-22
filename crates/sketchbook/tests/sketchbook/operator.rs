@@ -53,14 +53,14 @@ static HOST: [Entry; 2] = [
         id: "move",
         cmd: &table::ludwig::MOVE,
         name: "Move",
-        kind: Kind::Plug(Plug { id: "host_move", make: nudge, controls: &[], call: None }),
+        kind: Kind::Plug(Plug { id: "host_move", make: nudge, controls: &[], makes: None, call: None }),
         medium: None,
     },
     Entry {
         id: "copy",
         cmd: &table::ludwig::COPY,
         name: "Copy",
-        kind: Kind::Plug(Plug { id: "host_copy", make: nudge, controls: &[], call: None }),
+        kind: Kind::Plug(Plug { id: "host_copy", make: nudge, controls: &[], makes: None, call: None }),
         medium: None,
     },
 ];

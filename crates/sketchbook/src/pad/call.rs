@@ -13,13 +13,12 @@
 
 use super::{Effects, Pad, PadError};
 use crate::tool::Cx;
-use crate::tool::catalogue::{Measure, Run};
+use crate::tool::catalogue::{Entry, Measure, Run};
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::model::{Anchor, Body, Definition, ItemId, PartId, Place, Rect, SheetId};
 use ludwig_book::reach::Reach;
 use ludwig_math::tol::RESOLUTION;
-use ludwig_ops::modes::Mode;
 
 /// How many commits a session remembers by their proposal, for a program that lost the answer.
 const RECEIPTS: usize = 64;
@@ -205,8 +204,8 @@ impl Pad {
     /// [`Pad::commit_proposal`], in place of any earlier one.
     pub fn call(&mut self, id: &str, args: &Value, checks: Vec<Check>) -> Result<&Proposal, PadError> {
         self.proposal = None;
-        let Run::Make(run) = self.batch(id)? else { return Err(PadError::Proposal(ProposalRefusal::Reads)) };
-        let mut cx = self.call_cx();
+        let (entry, Run::Make(run)) = self.batch(id)? else { return Err(PadError::Proposal(ProposalRefusal::Reads)) };
+        let mut cx = self.call_cx(entry);
         let edits = run(args, &mut cx).map_err(PadError::Call)?;
         let notes = cx.notes;
         if edits.is_empty() {
@@ -288,31 +287,34 @@ impl Pad {
     /// Reads the row `id` on the active sheet: its exact values in the sheet's units. The book, the revision and
     /// any proposal stay as they are.
     pub fn measure(&mut self, id: &str, args: &Value) -> Result<Vec<Measure>, PadError> {
-        let Run::Read(read) = self.batch(id)? else { return Err(PadError::Proposal(ProposalRefusal::NotReading)) };
-        read(args, &mut self.call_cx()).map_err(PadError::Call)
+        let (entry, Run::Read(read)) = self.batch(id)? else {
+            return Err(PadError::Proposal(ProposalRefusal::NotReading));
+        };
+        read(args, &mut self.call_cx(entry)).map_err(PadError::Call)
     }
 
-    /// The row `id`'s batch.
-    fn batch(&self, id: &str) -> Result<Run, PadError> {
+    /// The row `id`'s entry and batch.
+    fn batch(&self, id: &str) -> Result<(&'static Entry, Run), PadError> {
         let entry = self.catalogue.find(id).ok_or_else(|| PadError::UnknownTool(id.to_owned()))?;
-        Ok(entry.call().ok_or(PadError::Proposal(ProposalRefusal::NotCallable))?.run)
+        Ok((entry, entry.call().ok_or(PadError::Proposal(ProposalRefusal::NotCallable))?.run))
     }
 
     /// What a program's call reads: the active sheet at this zoom, in the hand's guide.
-    fn call_cx(&mut self) -> Cx<'_> {
+    fn call_cx(&mut self, entry: &Entry) -> Cx<'_> {
+        let (style, layer, layered) = self.on_hand(entry);
         Cx {
             book: &self.book,
             cache: &mut self.cache,
             sheet: &self.sheet,
-            style: self.style,
+            style,
             units_per_px: 1.0 / self.view.px_per_unit,
             ids: &mut self.ids,
             guide: ludwig_book::model::Guide::Hand,
             edge_ink: None,
             stabilization: None,
             notes: Vec::new(),
-            layer: None,
-            layered: self.mode != Mode::Sketch,
+            layer,
+            layered,
         }
     }
 

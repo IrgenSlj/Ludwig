@@ -3,10 +3,10 @@
 //! A command is data (`{"do": "pick", "tool": "eraser"}`), so the UI, keyboard shortcuts, tests and an agent all
 //! drive the pad the same way. Its wire form is read by [`super::envelope`].
 
-use super::{Effects, Pad, Prefs, ProposalRefusal, Restyle};
+use super::{Effects, Pad, Prefs, ProposalRefusal, Relayer, Restyle};
 use crate::Point2;
 use crate::taps::{LiftOn, TAP_GAP_RANGE};
-use crate::tool::Act;
+use crate::tool::{Act, Style};
 use ludwig_book::edit;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::model::{Book, Image, SheetId, SheetKind, Sticky};
@@ -176,6 +176,23 @@ pub enum Command {
     DeleteSheet {
         sheet: String,
     },
+    /// Add a layer and pick it.
+    NewLayer {
+        name: String,
+    },
+    /// Give a layer another name, kind or look; show, hide, lock or unlock it.
+    SetLayer {
+        layer: String,
+        change: Relayer,
+    },
+    /// Its items stay as they look.
+    DeleteLayer {
+        layer: String,
+    },
+    /// The layer what is drawn goes on, and what is selected with it; `None` for none.
+    PickLayer {
+        layer: Option<String>,
+    },
 }
 
 /// A pen colour as a command gives it: `"medium"` for the medium's own, or `"#rrggbb"`.
@@ -186,7 +203,7 @@ pub enum Tint {
 }
 
 impl Tint {
-    fn colour(self) -> Option<Colour> {
+    pub(super) fn colour(self) -> Option<Colour> {
         match self {
             Tint::Medium => None,
             Tint::Colour(c) => Some(c),
@@ -199,6 +216,7 @@ impl Tint {
 pub enum PadError {
     UnknownTool(String),
     NoSheet(String),
+    NoLayer(String),
     Format(String),
     Edit(String),
     Invalid(&'static str),
@@ -214,6 +232,7 @@ impl std::fmt::Display for PadError {
         match self {
             PadError::UnknownTool(t) => write!(f, "no tool `{t}`"),
             PadError::NoSheet(s) => write!(f, "no sheet `{s}`"),
+            PadError::NoLayer(l) => write!(f, "no layer `{l}`"),
             PadError::Format(e) => write!(f, "not a sketchbook: {e}"),
             PadError::Edit(e) => write!(f, "refused: {e}"),
             PadError::Invalid(why) => f.write_str(why),
@@ -232,6 +251,7 @@ impl PadError {
         match self {
             Self::UnknownTool(_) => "unknown_row",
             Self::NoSheet(_) => "no_sheet",
+            Self::NoLayer(_) => "no_layer",
             Self::Format(_) | Self::Question(_) => "bad_request",
             Self::Edit(_) => "refused_by_book",
             Self::Invalid(_) => "invalid",
@@ -244,7 +264,8 @@ impl PadError {
 impl Pad {
     /// A pen value set, by a key or a shortcut: new marks take it, and so does the selection, as one edit.
     pub(super) fn change(&mut self, change: Change) {
-        self.style.pen = change.apply(self.style.pen);
+        let style = self.style();
+        self.wear(Style { pen: change.apply(style.pen), ..style });
         if self.status.selected > 0 {
             self.act(&Act::Restyle(change));
         }
@@ -267,10 +288,11 @@ impl Pad {
             Command::Undo => self.undo(true),
             Command::Redo => self.undo(false),
             Command::Style { medium, size, dash, colour, opacity, outline, pattern, material, sticky, radius } => {
-                let pen = &mut self.style.pen;
-                pen.medium = medium.unwrap_or(pen.medium);
-                pen.size = size.unwrap_or(pen.size);
-                pen.dash = dash.unwrap_or(pen.dash);
+                self.style.pen.medium = medium.unwrap_or(self.style.pen.medium);
+                let mut style = self.style();
+                style.pen.size = size.unwrap_or(style.pen.size);
+                style.pen.dash = dash.unwrap_or(style.pen.dash);
+                self.wear(style);
                 let colour = colour.map(|t| Change::Colour(t.colour()));
                 for change in [colour, opacity.map(Change::Opacity), outline.map(Change::Outline)].into_iter().flatten()
                 {
@@ -365,6 +387,10 @@ impl Pad {
             Command::Prefs { prefs } => self.take_prefs(*prefs),
             Command::MoveSheet { sheet, by } => self.move_sheet(&sheet, by)?,
             Command::DeleteSheet { sheet } => self.delete_sheet(&sheet)?,
+            Command::NewLayer { name } => self.new_layer(name)?,
+            Command::SetLayer { layer, change } => self.set_layer(&layer, change)?,
+            Command::DeleteLayer { layer } => self.delete_layer(&layer)?,
+            Command::PickLayer { layer } => self.pick_layer(layer)?,
         }
         Ok(())
     }

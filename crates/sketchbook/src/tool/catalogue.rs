@@ -20,6 +20,7 @@ use super::{
 use crate::instrument;
 use core::fmt;
 use ludwig_book::json::names;
+use ludwig_book::layer;
 use ludwig_book::media;
 use ludwig_book::paint::HATCH_PX;
 use ludwig_book::pen::Medium;
@@ -96,6 +97,8 @@ pub struct Plug {
     pub id: &'static str,
     pub make: fn() -> Box<dyn Tool>,
     pub controls: &'static [Control],
+    /// What it makes, where that is no line: a layer may be kept for it.
+    pub makes: Option<layer::Kind>,
     /// The same command as a batch, for a program: the edits it makes from its JSON arguments on the active sheet,
     /// or why it makes none. The session runs it dry first (`Pad::call`).
     pub call: Option<Call>,
@@ -230,6 +233,26 @@ impl Kind {
             _ => return None,
         };
         Some((Control::Size, px))
+    }
+
+    /// Whether it draws lines that take a layer's weight and dash.
+    pub fn rules(self) -> bool {
+        match self {
+            Kind::Polyline => true,
+            Kind::Plug(plug) => plug.makes.is_none() && plug.controls.contains(&Control::Dash),
+            _ => false,
+        }
+    }
+
+    /// What it makes, where a layer may be kept for that.
+    pub fn makes(self) -> Option<layer::Kind> {
+        match self {
+            Kind::Dimension => Some(layer::Kind::Dimension),
+            Kind::Text | Kind::Label(_) | Kind::Sticky => Some(layer::Kind::Text),
+            Kind::Hatch | Kind::Sweep(_) => Some(layer::Kind::Hatch),
+            Kind::Plug(plug) => plug.makes,
+            _ => None,
+        }
     }
 
     /// What a sample of the kind's size shows: a line (`Some`, and whether it takes the pen's dash), or a spot.
@@ -484,7 +507,7 @@ mod tests {
         Box::new(Hand::new())
     }
 
-    static PLUG: Plug = Plug { id: "plugged", make: plugged, controls: &[Control::Size], call: None };
+    static PLUG: Plug = Plug { id: "plugged", make: plugged, controls: &[Control::Size], makes: None, call: None };
     static HOST: [Entry; 3] = [
         Entry { kind: Kind::Plug(PLUG), ..tool(&s::LINE, Kind::Polyline) },
         Entry { id: "plugged_line", name: "Plugged line", kind: Kind::Plug(PLUG), ..tool(&p::FREE, Kind::Freehand) },

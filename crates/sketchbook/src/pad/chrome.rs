@@ -2,7 +2,7 @@
 
 use super::mode::ModeView;
 use super::paper::{cut_of, size_name};
-use super::{Pad, Prefs};
+use super::{LayersView, Pad, Prefs};
 use crate::taps::LiftOn;
 use crate::tool::catalogue::Control;
 use ludwig_book::dash;
@@ -172,6 +172,8 @@ pub struct Chrome {
     pub can_redo: bool,
     pub sheet: String,
     pub sheets: Vec<SheetView>,
+    /// The project's layers; none in the pad.
+    pub layers: Option<LayersView>,
     /// The kept pictures the book names, by hash: the page saves their bytes with the book.
     pub pictures: Vec<String>,
     /// Screen zoom: px per sheet unit.
@@ -295,6 +297,7 @@ impl ToJson for Chrome {
             .field("can_redo", &self.can_redo)
             .field("sheet", &self.sheet)
             .field("sheets", &self.sheets)
+            .field_if(self.layers.is_some(), "layers", &self.layers)
             .field("pictures", &self.pictures)
             .field("px_per_unit", &self.px_per_unit)
             .field("zoom", &self.zoom)
@@ -339,14 +342,15 @@ impl ToJson for WheelView {
 
 impl Pad {
     fn wheel_view(&self) -> Option<WheelView> {
-        let (control, px) = self.entry.kind.sized(&self.style)?;
+        let now = self.style();
+        let (control, px) = self.entry.kind.sized(&now)?;
         let scope = self.scope();
         let mm = px * scope.paper_per_unit * scope.units_per_px;
         let kind = self.entry.kind;
         let widths = Size::LADDER
             .iter()
             .map(|&size| {
-                let mut style = self.style;
+                let mut style = now;
                 match control {
                     Control::Radius => style.radius = size,
                     _ => style.pen.size = size,
@@ -354,7 +358,7 @@ impl Pad {
                 kind.sized(&style).map_or(0.0, |(_, px)| px)
             })
             .collect();
-        let line = kind.sample_line().map(|dashed| if dashed { dash::sample(self.style.pen.dash) } else { Vec::new() });
+        let line = kind.sample_line().map(|dashed| if dashed { dash::sample(now.pen.dash) } else { Vec::new() });
         Some(WheelView { control, stops: &Size::LADDER, default: Size::default(), px, mm, widths, line })
     }
 }
@@ -408,7 +412,8 @@ impl Pad {
             .collect();
         let sheets =
             self.book.sheets.iter().filter(|s| !s.head.meta.deleted).map(|s| SheetView::of(&self.book, s)).collect();
-        let ink = paint::colour(self.style.pen);
+        let style = self.style();
+        let ink = paint::colour(style.pen);
         let dark = self.book.sheet(&self.sheet).is_some_and(|s| s.head.stock().look().dark);
         let shown = if dark {
             let mark = Part { geom: paint::Geom::Ink(Vec::new()), colour: Rgba(ink.0 | 0xff) };
@@ -429,11 +434,11 @@ impl Pad {
             groups,
             modes: self.modes(),
             launch: self.program.launches.map(|r| EntryView { id: r.id, name: r.name }),
-            style: self.style,
+            style,
             controls: self.controls(),
             ink: Colour(ink.0 >> 8).to_string(),
             ink_shown: Colour(shown.0 >> 8).to_string(),
-            own: media::of(self.style.pen.medium).ink.to_string(),
+            own: media::of(style.pen.medium).ink.to_string(),
             palette: PALETTE.iter().map(|&(name, c)| Swatch { name, colour: c.to_string() }).collect(),
             papers: Sticky::ALL.iter().map(|&id| Paper { id, colour: paint::sticky(id).to_string() }).collect(),
             status: self.status.clone(),
@@ -455,6 +460,7 @@ impl Pad {
             can_redo: self.history.can_redo(),
             sheet: self.sheet.0.clone(),
             sheets,
+            layers: self.layers_view(),
             pictures: self.book.pictures().into_iter().map(str::to_owned).collect(),
             px_per_unit: self.view.px_per_unit,
             zoom: self.zoom(),

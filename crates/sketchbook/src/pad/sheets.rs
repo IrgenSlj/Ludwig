@@ -176,7 +176,7 @@ impl Pad {
         } else if head.locked {
             Some(format!("{} is locked", head.name))
         } else {
-            None
+            self.shut()
         }
     }
 }

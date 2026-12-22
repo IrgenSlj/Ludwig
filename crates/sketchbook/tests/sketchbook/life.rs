@@ -172,7 +172,7 @@ static HOST: [Entry; 1] = [Entry {
     id: "line",
     cmd: &table::shared::LINE,
     name: "Line",
-    kind: Kind::Plug(Plug { id: "host_line", make: freehand, controls: &[Control::Size], call: None }),
+    kind: Kind::Plug(Plug { id: "host_line", make: freehand, controls: &[Control::Size], makes: None, call: None }),
     medium: None,
 }];
 

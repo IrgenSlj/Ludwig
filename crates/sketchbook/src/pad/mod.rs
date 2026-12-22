@@ -17,6 +17,7 @@ mod command;
 mod desk;
 mod display;
 mod envelope;
+mod layers;
 mod life;
 mod mode;
 mod near;
@@ -30,6 +31,7 @@ mod zoom;
 pub use call::{Check, Proposal, ProposalRefusal, ProposedChange, ProposedPaper, Request, Verdict};
 pub use chrome::{Chrome, KeyView, Notice, SheetView, StockView, WheelView};
 pub use command::{Command, PadError, Tint};
+pub use layers::{Filed, LayerView, LayersView, Relayer};
 pub use life::hosted;
 pub use mode::{ModeState, ModeView};
 pub(crate) use paper::setup_call;
@@ -45,6 +47,7 @@ use crate::tool::{Act, Cx, Event, Ids, Outcome, Status, Style, Tool};
 use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
 use ludwig_book::edit::{self, Edit, History, Stamp};
+use ludwig_book::layer::{LayerId, Own};
 use ludwig_book::model::{Anchor, Book, SheetId, SheetKind};
 use ludwig_book::view::{CSS_PX_PER_MM, Viewport};
 use ludwig_book::within::Within;
@@ -133,7 +136,12 @@ pub struct Pad {
     /// The mode the rail shows; the program says which modes there are.
     mode: Mode,
     program: &'static Program,
+    /// What new marks are made with where no layer says otherwise ([`Pad::style`]).
     style: Style,
+    /// The layer picked for what is drawn.
+    layer: Option<LayerId>,
+    /// What the pen in hand has of its own on a layer, until another one takes its marks.
+    own: (Option<LayerId>, Own),
     /// Where the view was on the sheets of other units, by what those lie on.
     away: Vec<(Anchor, Viewport)>,
     /// Screen px per mm: nominal until the screen is calibrated.
@@ -202,6 +210,8 @@ impl Pad {
             mode,
             program: &ludwig_ops::modes::PAD,
             style: entry.preset(Style::default()),
+            layer: None,
+            own: Default::default(),
             px_per_mm: CSS_PX_PER_MM,
             blanks: [Blank::for_kind(SheetKind::Paper), Blank::for_kind(SheetKind::Trace)],
             display: ludwig_ops::Display::default(),
@@ -258,10 +268,6 @@ impl Pad {
         &self.sheet
     }
 
-    pub fn style(&self) -> Style {
-        self.style
-    }
-
     pub fn aids_mut(&mut self) -> &mut Aids {
         &mut self.aids
     }
@@ -284,19 +290,20 @@ impl Pad {
     fn finish_call(&mut self) -> Effects {
         self.sync_desk();
         if !self.tool.busy() && self.tune.is_none() {
+            let (style, layer, layered) = self.on_hand(self.entry);
             let mut cx = Cx {
                 book: &self.book,
                 cache: &mut self.cache,
                 sheet: &self.sheet,
-                style: self.style,
+                style,
                 units_per_px: 1.0 / self.view.px_per_unit,
                 ids: &mut self.ids,
                 guide: ludwig_book::model::Guide::Hand,
                 edge_ink: None,
                 stabilization: None,
                 notes: Vec::new(),
-                layer: None,
-                layered: self.mode != Mode::Sketch,
+                layer,
+                layered,
             };
             if let Some(d) = self.tool.refresh(&mut cx) {
                 self.scene.draft(&self.sheet, &d, &[]);
@@ -458,19 +465,20 @@ impl Pad {
         let guide = self.guide();
         let edge_ink = self.edge_ink();
         let stabilization = if self.held() { None } else { self.stabilization };
+        let (style, layer, layered) = self.on_hand(self.entry);
         let mut cx = Cx {
             book: &self.book,
             cache: &mut self.cache,
             sheet: &self.sheet,
-            style: self.style,
+            style,
             units_per_px,
             ids: &mut self.ids,
             guide,
             edge_ink,
             stabilization,
             notes: Vec::new(),
-            layer: None,
-            layered: self.mode != Mode::Sketch,
+            layer,
+            layered,
         };
         match ev {
             Some(ev) => self.tool.on(ev, &mut cx),
@@ -484,19 +492,20 @@ impl Pad {
             return self.refuse(why);
         }
         let units_per_px = 1.0 / self.view.px_per_unit;
+        let (style, layer, layered) = self.on_hand(self.entry);
         let mut cx = Cx {
             book: &self.book,
             cache: &mut self.cache,
             sheet: &self.sheet,
-            style: self.style,
+            style,
             units_per_px,
             ids: &mut self.ids,
             guide: ludwig_book::model::Guide::Hand,
             edge_ink: None,
             stabilization: None,
             notes: Vec::new(),
-            layer: None,
-            layered: self.mode != Mode::Sketch,
+            layer,
+            layered,
         };
         let out = self.tool.act(act, &mut cx);
         self.apply(out);

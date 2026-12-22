@@ -2,9 +2,9 @@
 //! field a verb does not take is ignored, a field it needs must be there, and an optional one may be absent or
 //! null.
 
-use super::Restyle;
 use super::command::{Command, Tint};
 use super::display::Stored;
+use super::{Relayer, Restyle};
 use ludwig_book::json::{Error, Fields, FromJson, Value, names};
 use ludwig_book::pen::Colour;
 
@@ -47,6 +47,10 @@ enum Verb {
     Prefs,
     MoveSheet,
     DeleteSheet,
+    NewLayer,
+    SetLayer,
+    DeleteLayer,
+    PickLayer,
 }
 
 names!(Verb {
@@ -87,6 +91,10 @@ names!(Verb {
     Prefs: "prefs",
     MoveSheet: "move_sheet",
     DeleteSheet: "delete_sheet",
+    NewLayer: "new_layer",
+    SetLayer: "set_layer",
+    DeleteLayer: "delete_layer",
+    PickLayer: "pick_layer",
 });
 
 impl FromJson for Command {
@@ -161,6 +169,21 @@ impl FromJson for Command {
             Verb::Prefs => Command::Prefs { prefs: f.req("prefs")? },
             Verb::MoveSheet => Command::MoveSheet { sheet: f.req("sheet")?, by: f.req("by")? },
             Verb::DeleteSheet => Command::DeleteSheet { sheet: f.req("sheet")? },
+            Verb::NewLayer => Command::NewLayer { name: f.req("name")? },
+            Verb::SetLayer => Command::SetLayer {
+                layer: f.req("layer")?,
+                change: Relayer {
+                    name: f.opt("name")?,
+                    kind: f.opt("kind")?,
+                    weight: f.opt("weight")?,
+                    dash: f.opt("dash")?,
+                    colour: f.opt("colour")?,
+                    hidden: f.opt("hidden")?,
+                    locked: f.opt("locked")?,
+                },
+            },
+            Verb::DeleteLayer => Command::DeleteLayer { layer: f.req("layer")? },
+            Verb::PickLayer => Command::PickLayer { layer: f.opt("layer")? },
         })
     }
 }

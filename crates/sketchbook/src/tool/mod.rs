@@ -162,6 +162,11 @@ impl Ids {
         PartId(self.free(|id| book.part(&PartId(id.into())).is_none()))
     }
 
+    /// A fresh id for a layer of `book`.
+    pub fn layer(&mut self, book: &Book) -> LayerId {
+        LayerId(self.free(|id| book.layer(&LayerId(id.into())).is_none()))
+    }
+
     fn free(&mut self, free: impl Fn(&str) -> bool) -> String {
         loop {
             let id = format!("{}-{}", self.prefix, self.next);

@@ -12,6 +12,7 @@ use crate::tool::Style;
 use crate::tool::catalogue::{Catalogue, Entry};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
+use ludwig_book::layer::LayerId;
 use ludwig_book::model::{Anchor, DEFAULT_VEIL, Edge, EdgeAlignment, MAX_VEIL, SheetId, SheetKind};
 use ludwig_book::paper::{Format, Stock};
 use ludwig_book::view::CSS_PX_PER_MM;
@@ -45,6 +46,8 @@ pub struct Prefs {
     pub stabilization: Option<u32>,
     /// The sheet last worked on, taken back if the book still has it live.
     pub sheet: Option<String>,
+    /// The layer picked then, the same way.
+    pub layer: Option<String>,
     /// How the chrome is drawn, shared with Ludwig (`ludwig_ops::display`).
     pub display: Display,
 }
@@ -104,6 +107,7 @@ impl Default for Prefs {
             instrument_edge: EdgeAlignment::default(),
             stabilization: None,
             sheet: None,
+            layer: None,
             display: Display::default(),
         }
     }
@@ -143,6 +147,7 @@ impl Pad {
             instrument_edge: self.instruments.alignment,
             stabilization: self.stabilization,
             sheet: Some(self.sheet.0.clone()),
+            layer: self.layer.as_ref().map(|l| l.0.clone()),
             display: self.display,
         }
     }
@@ -174,6 +179,7 @@ impl Pad {
         if let Some(id) = p.sheet.map(SheetId) {
             self.work_on(id);
         }
+        self.layer = p.layer.map(LayerId);
         self.instruments.desk = Desk::from_records(&p.desk);
         self.instruments.alignment = p.instrument_edge;
         self.stabilization = p.stabilization.filter(|&n| n <= 100);
@@ -251,6 +257,7 @@ impl ToJson for Prefs {
             .field("instrument_edge", &self.instrument_edge)
             .field_if(self.stabilization.is_some(), "stabilization", &self.stabilization)
             .field("sheet", &self.sheet)
+            .field_if(self.layer.is_some(), "layer", &self.layer)
             .field("display", &Stored(self.display));
     }
 }
@@ -274,6 +281,7 @@ impl FromJson for Prefs {
             instrument_edge: f.or("instrument_edge", d.instrument_edge)?,
             stabilization: f.opt("stabilization")?,
             sheet: f.or("sheet", d.sheet)?,
+            layer: f.opt("layer")?,
             display: f.or("display", Stored(d.display))?.0,
         })
     }

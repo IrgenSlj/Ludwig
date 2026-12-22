@@ -7,7 +7,6 @@ use crate::tool::catalogue::{Catalogue, Control, Entry, Kind};
 use crate::tool::{Act, Cx, Outcome, Tool};
 use ludwig_book::model::ItemId;
 use ludwig_book::pen::{Change, Opacity, Outline};
-use ludwig_ops::modes::Mode;
 use ludwig_ops::table::{pad as p, shared as s};
 use ludwig_ops::{CommandSpec, Input, Life, Step, Steps};
 
@@ -134,11 +133,13 @@ impl Pad {
 
     /// `[` or `]`: the size the tool in hand reads (the pen's, the circle eraser's) a ladder stop down or up.
     fn resize(&mut self, up: bool) {
-        let Some((control, _)) = self.entry.kind.sized(&self.style) else { return };
+        let mut style = self.style();
+        let Some((control, _)) = self.entry.kind.sized(&style) else { return };
         match control {
-            Control::Radius => self.style.radius = self.style.radius.step(up),
-            _ => self.style.pen.size = self.style.pen.size.step(up),
+            Control::Radius => style.radius = style.radius.step(up),
+            _ => style.pen.size = style.pen.size.step(up),
         }
+        self.wear(style);
         self.changed.chrome = true;
     }
 
@@ -252,19 +253,20 @@ impl Pad {
         self.values_home();
         self.entry = entry;
         let old = std::mem::replace(&mut self.tool, tool);
+        let (style, layer, layered) = self.on_hand(self.entry);
         let mut cx = Cx {
             book: &self.book,
             cache: &mut self.cache,
             sheet: &self.sheet,
-            style: self.style,
+            style,
             units_per_px: 1.0 / self.view.px_per_unit,
             ids: &mut self.ids,
             guide: ludwig_book::model::Guide::Hand,
             edge_ink: None,
             stabilization: None,
             notes: Vec::new(),
-            layer: None,
-            layered: self.mode != Mode::Sketch,
+            layer,
+            layered,
         };
         let out = self.tool.hand(items, &mut cx);
         self.apply(out);

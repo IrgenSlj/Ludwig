@@ -1,0 +1,270 @@
+//! Layers in the session (V113, R2b): the one picked for what is drawn, the pen as it draws there, and the commands of
+//! the list. A mark goes on the layer kept for what its tool makes, where there is one; else on the picked one. The
+//! pad's Sketch has no layers.
+
+use super::Pad;
+use super::command::{PadError, Tint};
+use crate::tool::Style;
+use crate::tool::catalogue::{Control, Entry};
+use ludwig_book::edit::Edit;
+use ludwig_book::json::{Error, FromJson, Named, Out, ToJson, Value};
+use ludwig_book::layer::{Kind, Layer, LayerDef, LayerId, Own};
+use ludwig_book::model::ItemId;
+use ludwig_book::pen::Dash;
+use ludwig_ops::modes::Mode;
+
+/// A layer as the list shows it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LayerView {
+    pub id: String,
+    pub def: LayerDef,
+    /// Whether something selected lies on it.
+    pub holds: bool,
+}
+
+/// The layers as the page lists them, with the kinds and line weights on offer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LayersView {
+    /// In the order they were made.
+    pub list: Vec<LayerView>,
+    /// The one picked for what is drawn.
+    pub picked: Option<String>,
+    /// What the pen in hand has of its own on the layer its marks go on.
+    pub own: Own,
+}
+
+/// What a command changes of a layer; what is absent stays as it is.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Relayer {
+    pub name: Option<String>,
+    pub kind: Option<Filed>,
+    pub weight: Option<u32>,
+    pub dash: Option<Dash>,
+    pub colour: Option<Tint>,
+    pub hidden: Option<bool>,
+    pub locked: Option<bool>,
+}
+
+/// What lies on a layer as a command gives it: a kind, or `"none"`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Filed(pub Option<Kind>);
+
+impl Relayer {
+    pub fn onto(self, was: &LayerDef) -> LayerDef {
+        LayerDef {
+            name: self.name.map_or_else(|| was.name.clone(), |n| n.trim().to_owned()),
+            kind: self.kind.map_or(was.kind, |k| k.0),
+            weight: self.weight.unwrap_or(was.weight),
+            dash: self.dash.unwrap_or(was.dash),
+            colour: self.colour.map_or(was.colour, Tint::colour),
+            hidden: self.hidden.unwrap_or(was.hidden),
+            locked: self.locked.unwrap_or(was.locked),
+        }
+    }
+}
+
+impl Pad {
+    /// What a tool of `entry` has in hand: its style, the layer its marks go on, and whether there are layers.
+    pub(super) fn on_hand(&self, entry: &Entry) -> (Style, Option<LayerId>, bool) {
+        (self.styled(entry), self.under(entry).map(Layer::id), self.mode != Mode::Sketch)
+    }
+
+    /// The picked layer, while it is there.
+    pub(super) fn picked(&self) -> Option<&Layer> {
+        let id = self.layer.as_ref().filter(|_| self.mode != Mode::Sketch)?;
+        self.book.layer(id).filter(|l| !l.meta.deleted)
+    }
+
+    /// The layer the marks of `entry` go on.
+    pub(super) fn under(&self, entry: &Entry) -> Option<&Layer> {
+        let picked = self.picked();
+        let Some(kind) = entry.kind.makes().filter(|_| self.mode != Mode::Sketch) else { return picked };
+        let kept = |l: &&Layer| l.def.kind == Some(kind);
+        picked.filter(kept).or_else(|| self.book.live_layers().find(kept)).or(picked)
+    }
+
+    /// The style as `entry` draws with it: the pen has the look of its layer, but for what was set by hand since.
+    fn styled(&self, entry: &Entry) -> Style {
+        let mut style = self.style;
+        if let Some(layer) = self.under(entry) {
+            style.pen = layer.def.onto(style.pen, entry.kind.rules(), self.own_on(&layer.id()));
+        }
+        style
+    }
+
+    /// What new marks are made with.
+    pub fn style(&self) -> Style {
+        self.styled(self.entry)
+    }
+
+    fn own_on(&self, layer: &LayerId) -> Own {
+        if self.own.0.as_ref() == Some(layer) { self.own.1 } else { Own::default() }
+    }
+
+    /// Sets the style by hand. On a layer, a value that was set becomes the pen's own, or the layer's again when it is
+    /// the same.
+    pub(super) fn wear(&mut self, style: Style) {
+        let was = self.style();
+        if let Some(layer) = self.under(self.entry) {
+            let id = layer.id();
+            let (ruled, mut own) = (self.entry.kind.rules(), self.own_on(&id));
+            let look = layer.def.onto(style.pen, ruled, Own::default());
+            if style.pen.size != was.pen.size {
+                own.weight = ruled && style.pen.size != look.size;
+            }
+            if style.pen.dash != was.pen.dash {
+                own.dash = ruled && style.pen.dash != look.dash;
+            }
+            if style.pen.colour != was.pen.colour {
+                own.colour = style.pen.colour != look.colour;
+            }
+            self.own = (Some(id), own);
+        }
+        // Only what was set: the rest shows the layer's look, and the pen's own waits for where there is none.
+        let mut kept = style;
+        if style.pen.size == was.pen.size {
+            kept.pen.size = self.style.pen.size;
+        }
+        if style.pen.dash == was.pen.dash {
+            kept.pen.dash = self.style.pen.dash;
+        }
+        if style.pen.colour == was.pen.colour {
+            kept.pen.colour = self.style.pen.colour;
+        }
+        self.style = kept;
+        self.changed.chrome = true;
+    }
+
+    /// Why nothing is drawn on the layer of the tool in hand, if so.
+    pub(super) fn shut(&self) -> Option<String> {
+        if !self.entry.kind.controls().contains(&Control::Colour) {
+            return None;
+        }
+        let def = &self.under(self.entry)?.def;
+        match (def.hidden, def.locked) {
+            (true, _) => Some(format!("{} is hidden", def.name)),
+            (_, true) => Some(format!("{} is locked", def.name)),
+            _ => None,
+        }
+    }
+
+    fn live_layer(&self, id: &str) -> Result<&Layer, PadError> {
+        let id = LayerId(id.to_owned());
+        self.book.layer(&id).filter(|l| !l.meta.deleted).ok_or(PadError::NoLayer(id.0))
+    }
+
+    /// A name that no other layer has: a drawing's file names its layers, and so does a call.
+    fn free_name(&self, name: &str, but: Option<&LayerId>) -> Result<(), PadError> {
+        let other = |l: &Layer| Some(&l.id()) != but && l.def.name.eq_ignore_ascii_case(name);
+        if self.book.live_layers().any(other) {
+            return Err(PadError::Invalid("another layer has that name"));
+        }
+        Ok(())
+    }
+
+    /// Makes a layer and picks it.
+    pub(super) fn new_layer(&mut self, name: String) -> Result<(), PadError> {
+        let def = LayerDef::new(name.trim().to_owned());
+        self.free_name(&def.name, None)?;
+        let id = self.ids.layer(&self.book);
+        self.commit_or_refuse(vec![Edit::AddLayer { id: id.clone(), def }])?;
+        self.layer = Some(id);
+        Ok(())
+    }
+
+    pub(super) fn set_layer(&mut self, layer: &str, change: Relayer) -> Result<(), PadError> {
+        let was = self.live_layer(layer)?;
+        let (id, def) = (was.id(), change.onto(&was.def));
+        if def == was.def {
+            return Ok(());
+        }
+        self.free_name(&def.name, Some(&id))?;
+        self.put_down();
+        self.commit_or_refuse(vec![Edit::SetLayer { id, def }])
+    }
+
+    pub(super) fn delete_layer(&mut self, layer: &str) -> Result<(), PadError> {
+        let id = self.live_layer(layer)?.id();
+        self.put_down();
+        self.commit_or_refuse(vec![Edit::DeleteLayer { id }])
+    }
+
+    /// Picks the layer for what is drawn next, or none, and lays what is selected on it: all of its look is the
+    /// layer's again.
+    pub(super) fn pick_layer(&mut self, layer: Option<String>) -> Result<(), PadError> {
+        let layer = layer.map(|id| self.live_layer(&id).map(Layer::id)).transpose()?;
+        let edits: Vec<Edit> = self
+            .laid()
+            .into_iter()
+            .map(|id| Edit::Lay { sheet: self.sheet.clone(), id, layer: layer.clone(), own: Own::default() })
+            .collect();
+        if !edits.is_empty() {
+            self.commit_or_refuse(edits)?;
+        }
+        self.layer = layer;
+        self.own = Default::default();
+        self.changed.chrome = true;
+        Ok(())
+    }
+
+    /// The items selected on the sheet.
+    fn laid(&self) -> Vec<ItemId> {
+        if self.status.selected > 0 { self.tool.selection() } else { Vec::new() }
+    }
+
+    /// What the list shows; `None` in the pad.
+    pub(super) fn layers_view(&self) -> Option<LayersView> {
+        if self.mode == Mode::Sketch {
+            return None;
+        }
+        let (sheet, laid) = (self.book.sheet(&self.sheet), self.laid());
+        let on: Vec<&LayerId> = laid.iter().filter_map(|id| Some(&sheet?.item(id)?.on.as_ref()?.layer)).collect();
+        let view = |l: &Layer| {
+            let id = l.id();
+            LayerView { holds: on.contains(&&id), id: id.0, def: l.def.clone() }
+        };
+        Some(LayersView {
+            list: self.book.live_layers().map(view).collect(),
+            picked: self.picked().map(|l| l.id().0),
+            own: self.own_in_hand(),
+        })
+    }
+
+    /// What the pen in hand has of its own on its layer.
+    pub(super) fn own_in_hand(&self) -> Own {
+        self.under(self.entry).map(|l| self.own_on(&l.id())).unwrap_or_default()
+    }
+}
+
+impl ToJson for LayersView {
+    fn write(&self, out: &mut Out) {
+        out.obj()
+            .field("list", &self.list)
+            .field("picked", &self.picked)
+            .field("own", &self.own)
+            .field("kinds", &Kind::ALL)
+            .field("weights", &LayerDef::WEIGHTS.as_slice());
+    }
+}
+
+impl ToJson for LayerView {
+    fn write(&self, out: &mut Out) {
+        let d = &self.def;
+        out.obj()
+            .field("id", &self.id)
+            .field("name", &d.name)
+            .field("kind", &d.kind)
+            .field("weight", &d.weight)
+            .field("dash", &d.dash)
+            .field("colour", &d.colour)
+            .field("hidden", &d.hidden)
+            .field("locked", &d.locked)
+            .field("holds", &self.holds);
+    }
+}
+
+impl FromJson for Filed {
+    fn read(v: &Value) -> Result<Self, Error> {
+        if String::read(v)? == "none" { Ok(Self(None)) } else { Kind::read(v).map(|k| Self(Some(k))) }
+    }
+}

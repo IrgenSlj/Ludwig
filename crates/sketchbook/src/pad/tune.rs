@@ -10,6 +10,7 @@ use crate::gesture::{Button, Phase, PointerInput};
 use crate::tool::catalogue::Control;
 use crate::tool::{Draft, Style, circle_guide};
 use crate::{Point2, Vec2};
+use ludwig_book::layer::{Layer, Own};
 use ludwig_book::paint::{self, Geom, Part};
 use ludwig_book::pen::{Change, Opacity, Size};
 
@@ -35,8 +36,9 @@ pub(super) struct Tune {
     id: u32,
     /// The press, screen px.
     from: Point2,
-    /// The style at the press, which Esc puts back.
+    /// The style at the press, and as it was kept, which Esc puts back.
     start: Style,
+    kept: (Style, Own),
     axis: Option<Axis>,
     /// Esc ended it: the rest of the contact is kept from the tool and changes nothing.
     spent: bool,
@@ -54,7 +56,14 @@ impl Pad {
                 && !self.tool.busy()
                 && self.entry.kind.sized(&self.style).is_some();
             if take {
-                self.tune = Some(Tune { id: e.id, from: e.at, start: self.style, axis: None, spent: false });
+                self.tune = Some(Tune {
+                    id: e.id,
+                    from: e.at,
+                    start: self.style(),
+                    kept: (self.style, self.own_in_hand()),
+                    axis: None,
+                    spent: false,
+                });
                 self.show_tune(e.at);
             }
             return take;
@@ -109,9 +118,8 @@ impl Pad {
             None => {}
         }
         self.tune = Some(t);
-        if style != self.style {
-            self.style = style;
-            self.changed.chrome = true;
+        if style != self.style() {
+            self.wear(style);
         }
         self.show_tune(at);
     }
@@ -119,11 +127,13 @@ impl Pad {
     /// Ends the drag: `keep`, its values as one change; otherwise those it began with.
     fn tune_end(&mut self, keep: bool) {
         let Some(t) = self.tune.take() else { return };
-        let end = self.style;
-        self.style = t.start;
+        let end = self.style();
+        self.style = t.kept.0;
+        self.own = (self.under(self.entry).map(Layer::id), t.kept.1);
         if keep {
-            self.style.pen.size = end.pen.size;
-            self.style.radius = end.radius;
+            let mut style = t.start;
+            (style.pen.size, style.radius) = (end.pen.size, end.radius);
+            self.wear(style);
             if end.pen.opacity != t.start.pen.opacity {
                 self.change(Change::Opacity(end.pen.opacity));
             }
@@ -135,13 +145,13 @@ impl Pad {
     /// The draft of a drag: what the tool draws at its size where the press was, ringed so it shows on any paper,
     /// and the values beside the pointer.
     fn show_tune(&mut self, at: Point2) {
-        let (Some(t), Some((control, px))) = (self.tune, self.entry.kind.sized(&self.style)) else { return };
+        let (Some(t), Some((control, px))) = (self.tune, self.entry.kind.sized(&self.style())) else { return };
         let units_per_px = 1.0 / self.view.px_per_unit;
         let c = self.view.to_sheet(t.from);
         let r = px * units_per_px / 2.0;
         let mut parts = Vec::new();
         if control == Control::Size && self.entry.kind.sample_line().is_some() {
-            parts.push(Part { geom: Geom::Dots { at: vec![c], r }, colour: paint::colour(self.style.pen) });
+            parts.push(Part { geom: Geom::Dots { at: vec![c], r }, colour: paint::colour(self.style().pen) });
         }
         parts.push(circle_guide(c, r + units_per_px, units_per_px));
         parts.push(self.readout(at, px));
