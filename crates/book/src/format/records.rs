@@ -12,6 +12,7 @@ use crate::model::{
 use crate::pen::{Opacity, Outline, StoredMedium};
 use crate::refs::{CurveRef, Ref};
 use crate::spans::SpanNames;
+use crate::title::{FIELDS, Title};
 use crate::view::Home;
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::{Circle, Refusal};
@@ -93,7 +94,8 @@ impl ToJson for SheetHead {
             .field_if(self.home.is_some(), "home", &self.home)
             .field_if(self.hidden, "hidden", &self.hidden)
             .field_if(self.locked, "locked", &self.locked)
-            .field_if(self.opacity != 1.0, "opacity", &self.opacity);
+            .field_if(self.opacity != 1.0, "opacity", &self.opacity)
+            .field_if(self.title.is_some(), "title", &self.title);
     }
 }
 
@@ -113,7 +115,28 @@ impl FromJson for SheetHead {
             hidden: f.or("hidden", false)?,
             locked: f.or("locked", false)?,
             opacity: f.or("opacity", 1.0)?,
+            title: f.opt("title")?,
         })
+    }
+}
+
+/// The words by name, without the empty ones.
+impl ToJson for Title {
+    fn write(&self, out: &mut Out) {
+        let mut out = out.obj();
+        for (name, word) in FIELDS.iter().zip(&self.0) {
+            out.field_if(!word.is_empty(), name, word);
+        }
+    }
+}
+
+impl FromJson for Title {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let (f, mut title) = (Fields::of(v)?, Self::default());
+        for (name, word) in FIELDS.iter().zip(&mut title.0) {
+            *word = f.or(name, String::new())?;
+        }
+        Ok(title)
     }
 }
 

@@ -3,12 +3,22 @@
 // paper by hand and to remove the sheet. Every change is a pad command, undone like a stroke; the window follows the
 // book as the pad answers.
 
-import { Popup, keys, choose, slider, actions, note } from './popup.js';
+import { Popup, keys, choose, slider, field, actions, note } from './popup.js';
 
 const EDGES = [
   ['cut', 'Cut'],
   ['torn', 'Torn'],
   ['taped', 'Taped'],
+];
+
+/** The title block's words in the order they are asked for, by the names the pad gives them. */
+const WORDS = [
+  ['studio', 'Studio'],
+  ['project', 'Project'],
+  ['number', 'Number'],
+  ['revision', 'Revision'],
+  ['date', 'Date'],
+  ['drawn_by', 'Drawn by'],
 ];
 
 export class SheetSettings {
@@ -33,7 +43,12 @@ export class SheetSettings {
 
   render(s) {
     this.state = s;
-    this.popup.fill();
+    this.fill();
+  }
+
+  /** Builds the rows again, but not under a field being typed in: they wait until it is left. */
+  fill() {
+    if (!document.activeElement?.matches('.field input')) this.popup.fill();
   }
 
   close() {
@@ -74,6 +89,7 @@ export class SheetSettings {
       keys('Edge', edges, (edge) => look({ edge })),
       trace ? slider('Opacity', { min: 0, max: 0.9, step: 0.05, value: sh.veil }, (veil) => look({ veil })) : null,
       sh.page ? this.scale(sh) : sh.figure ? note('Drawn in model mm') : sh.scale ? note(`Over the model at 1:${round(sh.scale)}`) : null,
+      ...(sized && sh.page ? this.title(sh) : []),
       actions([
         trace
           ? { text: 'Make paper', icon: 'paper', title: 'Turn this trace into paper: it hides what lies below', run: () => look({ kind: 'paper' }) }
@@ -92,6 +108,25 @@ export class SheetSettings {
     const set = (v) => this.send({ do: 'scale', sheet: sh.id, n: v ? Number(v) : null });
     row.append(choose('Scale', [['', 'Not to scale'], ...stops], sh.scale ? String(sh.scale) : '', set));
     return row;
+  }
+
+  /** The strip at the page's bottom right: on or off, and its words. The title is the sheet's name. */
+  title(sh) {
+    const send = (title) => this.send({ do: 'title', sheet: sh.id, title });
+    const on = sh.title !== null;
+    const shown = [{ value: false, text: 'None', pressed: !on }, { value: true, text: 'Bottom right', pressed: on }];
+    const rows = [keys('Title block', shown, (want) => want !== on && send(want ? {} : null))];
+    if (!on) return rows;
+    const [own, full] = sh.title;
+    // One set of words for all the fields: a second may be left before the rows are built from the first one's answer.
+    const words = { ...own };
+    const word = ([name, label]) =>
+      field(label, { name, value: own[name] ?? '', hint: full[name] ?? '' }, (text) => {
+        if (text === (words[name] ?? '')) return this.fill();
+        words[name] = text;
+        send(words);
+      });
+    return [...rows, ...WORDS.map(word), note('The drawing\'s title is the sheet\'s name. The scale and the paper are the sheet\'s own.')];
   }
 
   /** Edit paper on this sheet: it becomes the one drawn on, and the windows make way. */

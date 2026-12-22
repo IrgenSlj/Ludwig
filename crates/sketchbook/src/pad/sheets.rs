@@ -5,9 +5,12 @@
 use super::Pad;
 use super::command::PadError;
 use crate::Point2;
+use crate::tool::writer::NOT_LETTERED;
 use ludwig_book::edit::Edit;
 use ludwig_book::model::{Sheet, SheetHead, SheetId};
+use ludwig_book::title::{self, Title};
 use ludwig_book::view::Viewport;
+use ludwig_plane::letter;
 
 impl Pad {
     pub(super) fn live_sheet(&self, id: &str) -> Result<&Sheet, PadError> {
@@ -35,7 +38,24 @@ impl Pad {
             return Err(PadError::Invalid("a sheet needs a name"));
         }
         let sheet = self.live_sheet(sheet)?.id();
-        self.sheet_edit(Edit::RenameSheet { sheet, name })
+        self.sheet_edit(Edit::RenameSheet { sheet: sheet.clone(), name })?;
+        self.tell_unlettered(&sheet);
+        Ok(())
+    }
+
+    pub(super) fn title_sheet(&mut self, sheet: &str, title: Option<Title>) -> Result<(), PadError> {
+        let sheet = self.live_sheet(sheet)?.id();
+        self.sheet_edit(Edit::TitleSheet { sheet: sheet.clone(), title })?;
+        self.tell_unlettered(&sheet);
+        Ok(())
+    }
+
+    /// Says so when the title block of `sheet` holds words the lettering cannot set; they are kept.
+    fn tell_unlettered(&mut self, sheet: &SheetId) {
+        let said = self.book.sheet(sheet).and_then(|s| title::said(&self.book, s));
+        if said.into_iter().flatten().any(|(_, words)| letter::width(&words, 1.0).is_err()) {
+            self.refuse(NOT_LETTERED.into());
+        }
     }
 
     pub(super) fn sheet_state(

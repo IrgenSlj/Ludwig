@@ -553,6 +553,17 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Also new:** the file panel exports DXF, and says what a file lacks: pictures, text in the hand's font, a dimension kept as lines.
 - **Sizes, gzip:** pad 261,023 B to 253,302; drafting 382,889 to 375,650; files 123,753, its guard 160 KiB.
 
+## A title block is words on the sheet, and its strip is drawn from them (2026-12-22)
+
+- **Decision:** a sheet of paper keeps six words (studio, project, drawn by, number, revision, date), and `book::title` makes
+  the strip from them each time as plain lines and labels. The screen, SVG, PDF and DXF draw those like any other.
+- **Typed once:** studio, project and drawn by, left empty, are those of the book's first sheet that has them. The drawing's
+  title is the sheet's name. Scale (the page's own, or its views', up to three) and paper are read, so they cannot be wrong.
+- **Rejected:** a strip of ordinary items. It would be rubbed out by accident, stay behind when the paper changes size, and
+  say an old scale. A strip as a block a person draws: later, if one asks; the words stay the same.
+- **By hand and by call:** the sheet's settings, and the row `title_block`, whose answer says all the strip then says.
+- **Cost, gzip:** pad 253,302 B to 257,703 of 262,144; drafting 375,650 to 383,040 of 393,216.
+
 ## The command table and its lifecycle are a crate (W1, 2026-12-12)
 
 - **Decision:** `crates/ops` (`ludwig-ops`, no dependencies) holds the command table and the lifecycle from

@@ -13,6 +13,7 @@ pub use crate::part::{Definition, Part, PartId};
 pub use crate::pen::{Colour, Dash, Medium, Opacity, Outline, Pen, Size};
 use crate::refs::CurveRef;
 use crate::spans::{self, SpanNames};
+use crate::title::Title;
 use crate::view::Home;
 use crate::{Point2, Vec2};
 use ludwig_material::pattern::Family;
@@ -291,6 +292,14 @@ impl Note {
         let wider = |w: f64, line| letter::width(line, CAPITAL).ok().map(|l| w.max(l));
         let width = text.split('\n').try_fold(0.0, wider);
         Note { lettered: true, ..Self::sized(text, at, em, width, None) }
+    }
+
+    /// A label one line high whose capitals are `height` high, its text starting at `base` on its base line.
+    pub fn standing(text: String, base: Point2, height: f64) -> Note {
+        let em = height / CAPITAL;
+        let note = Self::label(text, base, em);
+        let to_base = note.text_at() - base - Vec2::new(0.0, BASELINE * em);
+        Note { at: base - to_base, ..note }
     }
 
     /// The same note with another text, `width` its widest line in em as the client measured it; a label measures
@@ -777,6 +786,8 @@ pub struct SheetHead {
     pub locked: bool,
     /// Opacity of the physical sheet over what lies below, [`MIN_OPACITY`] to 1.
     pub opacity: f64,
+    /// What its title block says; `None` for a sheet without one.
+    pub title: Option<Title>,
 }
 
 impl SheetHead {

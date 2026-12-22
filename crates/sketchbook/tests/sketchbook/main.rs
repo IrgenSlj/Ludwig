@@ -20,6 +20,7 @@ mod route;
 mod shortcuts;
 mod stabilization;
 mod taps;
+mod title;
 mod tools;
 mod tuning;
 mod view_commands;

@@ -28,6 +28,7 @@ mod region;
 mod section;
 mod straight_shapes;
 mod tangent_circle;
+mod title_block;
 pub mod tool;
 pub mod transform;
 
@@ -54,7 +55,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 27] = [
+pub static ENTRIES: [Entry; 28] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -356,6 +357,13 @@ pub static ENTRIES: [Entry; 27] = [
             import::call,
             r#"{"name":"Site","unit":"m","dxf":"0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n11\n3\n21\n0\n0\nENDSEC\n0\nEOF\n"}"#,
         )),
+        medium: None,
+    },
+    Entry {
+        id: "title_block",
+        cmd: &ludwig::TITLE_BLOCK,
+        name: "Title block",
+        kind: Kind::Instant(Call::new(title_block::call, r#"{"project":"House","number":"A-101","revision":"B"}"#)),
         medium: None,
     },
     Entry {

@@ -19,6 +19,9 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **3D's look (L5).** On the test site since 2026-12-22, to look at: the window split in halves; a parallel view, seen
   from the front left; faces in paper tones with ink edges, and blue for the face you tapped; the Extrude icon. Until
   you say otherwise they stay.
+- **The title block's look (D1b).** On the test site: Layers, Edit, Title block. To look at: a strip of 180 × 34 mm, 10 mm from
+  the paper's edges; three rows (studio, project; drawing, number; scale, paper, date, drawn by, revision); the drawing's
+  title is the sheet's name; no "approved by" and no "sheet 1 of 5". Until you say otherwise it stays.
 - **A label's height by hand (D1).** It follows the size key at the zoom you work at, as a dimension's number does, so on
   paper it comes out as 3.33 mm, say. Should labels and dimensions on a page take the nearest standard height instead
   (1.8, 2.5, 3.5, 5, 7, 10 mm)? Until answered: as now. An agent always gives the height in mm.

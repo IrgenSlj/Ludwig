@@ -356,7 +356,9 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::Reshape { sheet, .. }
         | Edit::RebuildPath { sheet, .. }
         | Edit::StyleSheet { sheet, .. }
-        | Edit::ScaleSheet { sheet, .. } => sheet == on,
+        | Edit::ScaleSheet { sheet, .. }
+        | Edit::RenameSheet { sheet, .. }
+        | Edit::TitleSheet { sheet, .. } => sheet == on,
         // A new part leaves every sheet as it is, and so does a new figure.
         Edit::AddPart { def, .. } => def.of == *on,
         Edit::AddSheet { anchor, .. } => matches!(anchor, Anchor::View { .. }),

@@ -207,6 +207,7 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
                     hidden: false,
                     locked: false,
                     opacity: 1.0,
+                    title: None,
                 }),
             }
         }
@@ -299,6 +300,16 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             }
             let before = Some(State::Head(head.clone()));
             head.anchor = anchor;
+            bump(&mut head.meta, stamp);
+            Change { before, after: State::Head(head) }
+        }
+        Edit::TitleSheet { sheet, title } => {
+            let mut head = live_sheet(book, &sheet)?.head.clone();
+            if title.is_some() && head.anchor.paper_per_unit() != Some(1.0) {
+                return Err(EditError::Invalid("a title block stands on paper"));
+            }
+            let before = Some(State::Head(head.clone()));
+            head.title = title;
             bump(&mut head.meta, stamp);
             Change { before, after: State::Head(head) }
         }

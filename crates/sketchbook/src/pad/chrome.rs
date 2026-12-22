@@ -9,12 +9,13 @@ use ludwig_book::dash;
 use ludwig_book::ground;
 use ludwig_book::json::{Out, ToJson};
 use ludwig_book::media;
-use ludwig_book::model::{Anchor, Edge, Sheet, SheetKind, Sticky};
+use ludwig_book::model::{Anchor, Book, Edge, Sheet, SheetKind, Sticky};
 use ludwig_book::paint::{self, PALETTE, Part, Rgba};
 use ludwig_book::paper::{FORMATS, Stock};
 use ludwig_book::pen::{Colour, Size};
 use ludwig_book::placed::is_figure;
 use ludwig_book::scale::{Bar, STOPS};
+use ludwig_book::title::{self, Title};
 
 use super::display::Stored;
 use crate::tool::{Status, Style};
@@ -69,10 +70,12 @@ pub struct SheetView {
     pub locked: bool,
     /// How opaque the sheet's ground shows ([`ludwig_book::model::MIN_OPACITY`] to 1).
     pub opacity: f64,
+    /// What was typed for its title block, and that with what it takes from another sheet; none without one.
+    pub title: Option<[Title; 2]>,
 }
 
 impl SheetView {
-    fn of(sheet: &Sheet) -> Self {
+    fn of(book: &Book, sheet: &Sheet) -> Self {
         let h = &sheet.head;
         let (page, scale) = match h.anchor {
             Anchor::Page { scale } => (true, scale),
@@ -93,6 +96,7 @@ impl SheetView {
             hidden: h.hidden,
             locked: h.locked,
             opacity: h.opacity,
+            title: h.title.clone().zip(title::shown(book, sheet)).map(<[Title; 2]>::from),
         }
     }
 }
@@ -247,7 +251,8 @@ impl ToJson for SheetView {
             .field("figure", &self.figure)
             .field("hidden", &self.hidden)
             .field("locked", &self.locked)
-            .field("opacity", &self.opacity);
+            .field("opacity", &self.opacity)
+            .field("title", &self.title);
     }
 }
 
@@ -401,7 +406,8 @@ impl Pad {
                 Some(GroupView { id: g.id, name: g.name, last: last.id, on, used, entries })
             })
             .collect();
-        let sheets = self.book.sheets.iter().filter(|s| !s.head.meta.deleted).map(SheetView::of).collect();
+        let sheets =
+            self.book.sheets.iter().filter(|s| !s.head.meta.deleted).map(|s| SheetView::of(&self.book, s)).collect();
         let ink = paint::colour(self.style.pen);
         let dark = self.book.sheet(&self.sheet).is_some_and(|s| s.head.stock().look().dark);
         let shown = if dark {

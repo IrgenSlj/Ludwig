@@ -118,6 +118,8 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
 - **A label** (D1): the row `text` letters a text at a height, its first base line starting at a point or its box centred on
   one; with an `item` that label says something else. A character the lettering lacks is refused by name. A figure's
   label goes on the page that shows it, since a view shows no text.
+- **A title block** (D1b): the row `title_block` fills in the strip at a page's bottom right, a word at a time; what is left out
+  stays. Its proposal tells all the strip then says, with what it takes from another page. `remove` takes it off.
 - **A new figure** (L5): over a saved book the row `new_figure` makes one, and the proposal names its id to open it by. In an
   open window the row is not offered: the sheets are the person's to add to (`other_sheet`).
 - **A file read in** (D2d): over a saved book the row `import_dxf` makes a figure of a DXF file's text. The proposal counts the

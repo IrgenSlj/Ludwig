@@ -42,7 +42,7 @@ pub enum Writes {
     Label,
 }
 
-const NOT_LETTERED: &str =
+pub(crate) const NOT_LETTERED: &str =
     "the lettering lacks a character here: the label stays in the hand's font, and a page leaves it out";
 
 #[derive(Clone, Debug)]

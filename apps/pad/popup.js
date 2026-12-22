@@ -94,6 +94,26 @@ export function choose(label, options, value, set) {
   return pick;
 }
 
+/**
+ * A field for a line of text: `set` gets it each time the field is left, by Enter too; Escape puts back what it was.
+ * `hint` shows while it is empty.
+ */
+export function field(label, { value, hint, name }, set) {
+  const box = h('label', { class: 'field' }, `<span>${esc(label)}</span>`);
+  const input = h('input', {
+    type: 'text', value, placeholder: hint, name, maxlength: '80', autocomplete: 'off',
+    // Once the next field has the focus, or the answer would build the rows anew under it.
+    onblur: (e) => setTimeout(() => document.activeElement !== e.target && set(e.target.value.trim())),
+    onfocus: (e) => (value = e.target.value),
+    onkeydown: (e) => {
+      if (e.key === 'Escape') e.target.value = value;
+      if (e.key === 'Enter') e.target.blur();
+    },
+  });
+  box.append(input);
+  return box;
+}
+
 /** A slider that sends once, where it is let go: one change, one undo step. */
 export function slider(label, { min, max, step, value }, set) {
   const box = h('label', { class: 'slider' }, `<span>${esc(label)}</span>`);

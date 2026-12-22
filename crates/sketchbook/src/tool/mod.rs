@@ -20,7 +20,7 @@ mod polyline;
 mod region;
 mod select;
 mod sweeper;
-mod writer;
+pub(crate) mod writer;
 
 pub use compass::Compass;
 pub use dimensioner::Dimensioner;

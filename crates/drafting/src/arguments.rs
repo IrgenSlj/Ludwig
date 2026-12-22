@@ -33,6 +33,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("text", &["text", "height", "start", "middle", "item"]),
     ("new_figure", &["name"]),
     ("import_dxf", &["dxf", "name", "unit"]),
+    ("title_block", &["studio", "project", "drawn_by", "number", "revision", "date", "title", "remove"]),
     ("place_view", &["figure", "scale", "middle"]),
     ("extrude", &["outline", "depth", "holes", "name", "origins"]),
     ("edit_paper", &["format", "landscape", "scale"]),
@@ -72,6 +73,20 @@ const FIELDS: &[(&str, &str)] = &[
         "holes",
         r#"{"type":"array","items":{"type":"string","minLength":1},"description":"The ids of closed paths that go right through. Omit for every closed path that lies in the outline; [] for none."}"#,
     ),
+    (
+        "studio",
+        r#"{"type":"string","description":"Whose drawing it is. Studio, project and drawn_by are typed on one page: left empty, a page shows those of the book's first page that has them. The scale and the paper's size are read from the page."}"#,
+    ),
+    ("project", r#"{"type":"string"}"#),
+    ("drawn_by", r#"{"type":"string"}"#),
+    ("number", r#"{"type":"string","description":"The drawing's number, such as A-101."}"#),
+    ("revision", r#"{"type":"string"}"#),
+    (
+        "date",
+        r#"{"type":"string","description":"As it is to be read, such as 2026-12-22. Ask the person rather than guess it."}"#,
+    ),
+    ("title", r#"{"type":"string","minLength":1,"description":"What the drawing shows. It is the sheet's name."}"#),
+    ("remove", r#"{"type":"boolean","description":"Take the title block off this page; nothing else is then read."}"#),
     ("dxf", r#"{"type":"string","minLength":1,"description":"A DXF file's whole text, in its ASCII form."}"#),
     (
         "unit",

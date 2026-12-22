@@ -11,6 +11,7 @@ use crate::cache::Derived;
 use crate::dash;
 use crate::model::{Book, ItemId, Place, Rect, Sheet};
 use crate::paint::{Geom, Rgba};
+use crate::title;
 use crate::{Point2, Vec2};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::{Circle, Refusal};
@@ -91,7 +92,8 @@ impl Page {
         let rect = sheet.head.rect.ok_or(Unpaged::NoSize)?;
         let mut page =
             Page { size: rect.max - rect.min, scale: anchor.world_per_unit(), marks: Vec::new(), left_out: Vec::new() };
-        for item in sheet.live() {
+        let strip = title::items(book, sheet);
+        for item in sheet.live().chain(&strip) {
             let mut whole = true;
             for part in Derived::of(book, item).parts {
                 match ink(&part.geom, &rect)

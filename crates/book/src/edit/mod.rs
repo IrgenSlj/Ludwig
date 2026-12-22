@@ -19,6 +19,7 @@ use crate::paper::Stock;
 use crate::part::{Definition, Part, PartId};
 use crate::pen::Pen;
 use crate::refs::CurveRef;
+use crate::title::Title;
 use crate::view::Home;
 
 use change::change_for;
@@ -87,6 +88,11 @@ pub enum Edit {
     ScaleSheet {
         sheet: SheetId,
         scale: Option<f64>,
+    },
+    /// The words of a sheet's title block, or `None` for a sheet without one.
+    TitleSheet {
+        sheet: SheetId,
+        title: Option<Title>,
     },
     /// A new stroke, line, fill or note, painted above everything on the sheet.
     Add {

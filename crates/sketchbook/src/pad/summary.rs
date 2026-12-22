@@ -2,6 +2,7 @@
 
 use super::call::length;
 use super::{Proposal, Verdict};
+use ludwig_book::edit::Edit;
 use ludwig_book::json;
 use ludwig_book::model::Body;
 
@@ -52,6 +53,14 @@ impl Proposal {
                 .world_per_unit()
                 .map_or_else(|| " without a model scale".into(), |n| format!(" at 1:{}", number(n)));
             effects.push(format!("sets {size}{scale}"));
+        }
+        for edit in &self.edits {
+            match edit {
+                Edit::RenameSheet { name, .. } => effects.push(format!("names the sheet {name}")),
+                Edit::TitleSheet { title: Some(_), .. } => effects.push("sets the title block".into()),
+                Edit::TitleSheet { title: None, .. } => effects.push("takes off the title block".into()),
+                _ => {}
+            }
         }
         let reach = &self.reach;
         if !reach.edges.is_empty() {

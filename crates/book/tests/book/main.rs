@@ -16,4 +16,5 @@ mod paths;
 mod properties;
 mod reach;
 mod section;
+mod title;
 mod views;

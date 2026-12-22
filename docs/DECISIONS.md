@@ -49,6 +49,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A public test site, rebuilt from main (P1, 2026-12-12)
 - A symbol is drawn once and rendered hand or plain (L11, 2026-12-12)
 - The page's files are written by a module of their own (2026-12-22)
+- A title block is words on the sheet, and its strip is drawn from them (2026-12-22)
 - The command table and its lifecycle are a crate (W1, 2026-12-12)
 
 ## Sketchbook data, geometry, formats and painting: [decisions/sketchbook.md](decisions/sketchbook.md)

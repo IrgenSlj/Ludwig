@@ -25,6 +25,7 @@ use ludwig_book::keyed::Keyed;
 use ludwig_book::model::{Book, ItemId, MIN_OPACITY, Rect, Sheet, SheetHead, SheetId, SheetKind};
 use ludwig_book::paint::{self, Part};
 use ludwig_book::placed;
+use ludwig_book::title;
 use ludwig_book::within::Within;
 
 /// A shown item or sheet.
@@ -216,8 +217,9 @@ impl Scene {
             let mut fresh = Vec::new();
             // Geometry for the whole sheet first, so new items are sorted into the cache once; the loop then reads it
             // only for what it sends.
-            cache.fill(book, &sid, sheet.live());
-            for item in sheet.live() {
+            let strip = title::items(book, sheet);
+            cache.fill(book, &sid, sheet.live().chain(&strip));
+            for item in sheet.live().chain(&strip) {
                 let (version, nonce) = (item.meta.version, item.meta.nonce);
                 // Asked again only when the stroke or its paper changed.
                 let known = slot.items.get(&item.meta.id).map(|s| s.look);

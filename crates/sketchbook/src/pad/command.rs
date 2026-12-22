@@ -11,6 +11,7 @@ use ludwig_book::edit::{self, Edit};
 use ludwig_book::hatch::Pattern;
 use ludwig_book::model::{Anchor, Book, Image, SheetId, SheetKind, Sticky};
 use ludwig_book::pen::{Change, Colour, Dash, Medium, Opacity, Outline, Size};
+use ludwig_book::title::Title;
 use ludwig_material::catalogue::Material;
 
 /// One request to the pad.
@@ -144,6 +145,11 @@ pub enum Command {
     Look {
         sheet: String,
         restyle: Restyle,
+    },
+    /// The words of a sheet's title block; `None` takes it off.
+    Title {
+        sheet: String,
+        title: Option<Title>,
     },
     /// A page's scale, N in 1:N; `None` for not to scale.
     Scale {
@@ -350,6 +356,9 @@ impl Pad {
                 self.sheet_state(&sheet, hidden, locked, opacity)?
             }
             Command::Look { sheet, restyle } => self.restyle(&sheet, restyle)?,
+            Command::Title { sheet, title } => {
+                self.title_sheet(&sheet, title)?;
+            }
             Command::Scale { sheet, n } => self.rescale(&sheet, n)?,
             Command::Step { by } => self.step(by > 0),
             Command::Calibrate { px_per_mm } => self.calibrate(px_per_mm)?,

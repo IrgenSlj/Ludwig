@@ -27,5 +27,6 @@ mod straight_shapes;
 mod tangent_circle;
 mod tangent_polyline;
 mod through;
+mod title_block;
 mod tools;
 mod transform;

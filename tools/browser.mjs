@@ -77,7 +77,8 @@ export function launch() {
   return {
     path,
     /** A tab: `open(url)` waits for the page, `run(expression)` answers with its value, a promise's too; `size` is the
-     * window's in px, `click(x, y)` a press of the mouse there, `type(text)` goes to the field that has the caret. */
+     * window's in px, `click(x, y)` a press of the mouse there, `type(text)` goes to the field that has the caret,
+     * `tabKey()` presses Tab and `shot()` is the window as a PNG in base64. */
     async tab() {
       const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
@@ -107,7 +108,13 @@ export function launch() {
         await mouse('mouseReleased', x, y, left);
       };
       const type = (text) => send('Input.insertText', { text }, sessionId);
-      return { open, run, size, click, type, close: () => send('Target.closeTarget', { targetId }) };
+      const tabKey = async () => {
+        const key = { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 };
+        await send('Input.dispatchKeyEvent', { type: 'keyDown', ...key }, sessionId);
+        await send('Input.dispatchKeyEvent', { type: 'keyUp', ...key }, sessionId);
+      };
+      const shot = async () => (await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data;
+      return { open, run, size, click, type, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
     },
     async close() {
       if (browser.exitCode === null && browser.signalCode === null) {

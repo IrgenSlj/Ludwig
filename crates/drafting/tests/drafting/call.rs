@@ -3,7 +3,7 @@
 
 use crate::rig::{Rig, bits, on, path, typed};
 use ludwig_book::json::{self, FromJson, Value};
-use ludwig_book::model::{Body, Item};
+use ludwig_book::model::{Body, Edge, Item, Rect};
 use ludwig_drafting::ENTRIES;
 use ludwig_drafting::refs::{Ref, TOL};
 use ludwig_plane::guide::Guide;
@@ -118,10 +118,13 @@ fn each_advertised_example_is_a_successful_dry_call() {
     let Edit::Add { id, pen, body, .. } = &room else { unreachable!() };
     let floor = Edit::Add { sheet: SheetId("plan".into()), id: id.clone(), pen: *pen, body: body.clone() };
     let under = Edit::MoveSheet { sheet: SheetId("plan".into()), above: None };
+    // The page is a cut sheet, as a title block needs.
+    let rect = Some(Rect { min: Point2::new(-200.0, -150.0), max: Point2::new(220.0, 147.0) });
+    let cut = Edit::StyleSheet { sheet: page.clone(), paper: None, veil: 0.4, edge: Edge::default(), rect };
     edit::commit(
         &mut book,
         &mut History::default(),
-        vec![stop, room, plan, floor, under],
+        vec![stop, room, plan, floor, under, cut],
         Stamp { nonce: 1, at_ms: 2 },
     )
     .unwrap();

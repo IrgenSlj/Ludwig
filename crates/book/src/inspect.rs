@@ -87,7 +87,8 @@ impl ToJson for SheetRow<'_> {
             .field("name", &s.name)
             .field("anchor", &s.anchor)
             .field("hidden", &s.hidden)
-            .field("locked", &s.locked);
+            .field("locked", &s.locked)
+            .field_if(s.title.is_some(), "title", &s.title);
     }
 }
 

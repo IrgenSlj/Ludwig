@@ -70,7 +70,7 @@ Outside the two crates:
       spacing scale; a pop-up is described as rows and drawn by this one renderer.
     - `layers.js`: the sheets, top first, one row each: name, opacity slider, eye, lock, up, down, Edit.
     - `sheet.js`: a sheet's settings in a pop-up beside the layers: tone, paper and size, stand or landscape,
-      edge, scale, edit paper, remove.
+      edge, scale, the title block's words, edit paper, remove.
     - `calibrate.js`: screen calibration against a card held to the glass.
     - `file.js`: the file key's panel: save, open, export an image or the open sheet as SVG, PDF or DXF, copy and
       paste the book, and the way to the settings. The files module (`files.wasm`, `crates/files-web`) writes the
