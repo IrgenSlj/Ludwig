@@ -266,38 +266,58 @@ pub(super) fn ellipse(r: &Record, map: &Map) -> Result<Drawn, Why> {
     turned_part(center, map.far(long), map.far(short), from, to)
 }
 
-/// A spline by its control points: each stretch between two knots is one Bézier piece.
 pub(super) fn spline(r: &Record, map: &Map) -> Result<Drawn, Why> {
     let all = |code| -> Result<Vec<f64>, Why> {
         r.0.iter().filter(|g| g.0 == code).map(|g| super::number(g.1).ok_or(DAMAGED)).collect()
     };
-    let (xs, ys, zs, knots, weights) = (all(10)?, all(20)?, all(30)?, all(40)?, all(41)?);
+    let (xs, ys, zs) = (all(10)?, all(20)?, all(30)?);
     if xs.is_empty() && r.text(11).is_some() {
         return Err(" given only by the points it runs through");
     }
     if zs.iter().any(|z| (z - zs[0]).abs() > 1e-9) {
         return Err(TILTED);
     }
-    let degree = usize::try_from(r.int(71)).ok().filter(|d| (1..=25).contains(d)).ok_or(DAMAGED)?;
-    let whole = xs.len() > degree
-        && ys.len() == xs.len()
-        && knots.len() == xs.len() + degree + 1
-        && knots.windows(2).all(|w| w[0] <= w[1])
-        && (weights.is_empty() || weights.len() == xs.len() && weights.iter().all(|w| (1e-9..1e9).contains(w)));
-    if !whole {
+    if xs.len() != ys.len() {
         return Err(DAMAGED);
     }
-    let control = |i: usize| -> Result<Held, Why> {
-        let p = placed_at(Point2::new(xs[i], ys[i]), map)?;
-        let w = weights.get(i).copied().unwrap_or(1.0);
-        Ok([p.x * w, p.y * w, w])
-    };
-    let controls = (0..xs.len()).map(control).collect::<Result<Vec<_>, _>>()?;
-    let pieces: Vec<Piece> = (degree..xs.len())
-        .filter(|&k| knots[k] < knots[k + 1])
-        .map(|k| (0..=degree).map(|j| blossom(&controls, &knots, degree, k, j)).collect())
-        .collect();
-    if pieces.is_empty() { Err(DAMAGED) } else { drawn(&pieces) }
+    let points = xs.into_iter().zip(ys).map(|(x, y)| Point2::new(x, y)).collect();
+    let degree = usize::try_from(r.int(71)).map_err(|_| DAMAGED)?;
+    Spline { degree, knots: all(40)?, points, weights: all(41)? }.drawn(map)
+}
+
+/// A spline by its control points, with a weight each or none.
+#[derive(Default)]
+pub(super) struct Spline {
+    pub degree: usize,
+    pub knots: Vec<f64>,
+    pub points: Vec<Point2>,
+    pub weights: Vec<f64>,
+}
+
+impl Spline {
+    /// Each stretch between two knots is one Bézier piece.
+    pub fn drawn(&self, map: &Map) -> Result<Drawn, Why> {
+        let Spline { degree, knots, points, weights } = self;
+        let degree = *degree;
+        let whole = (1..=25).contains(&degree)
+            && points.len() > degree
+            && knots.len() == points.len() + degree + 1
+            && knots.windows(2).all(|w| w[0] <= w[1])
+            && (weights.is_empty() || weights.len() == points.len() && weights.iter().all(|w| (1e-9..1e9).contains(w)));
+        if !whole {
+            return Err(DAMAGED);
+        }
+        let control = |(i, p): (usize, &Point2)| -> Result<Held, Why> {
+            let (p, w) = (placed_at(*p, map)?, weights.get(i).copied().unwrap_or(1.0));
+            Ok([p.x * w, p.y * w, w])
+        };
+        let controls = points.iter().enumerate().map(control).collect::<Result<Vec<_>, _>>()?;
+        let pieces: Vec<Piece> = (degree..points.len())
+            .filter(|&k| knots[k] < knots[k + 1])
+            .map(|k| (0..=degree).map(|j| blossom(&controls, knots, degree, k, j)).collect())
+            .collect();
+        if pieces.is_empty() { Err(DAMAGED) } else { drawn(&pieces) }
+    }
 }
 
 /// Control point `j` of the piece between knots `k` and `k` + 1: the spline's own interpolation with the later knot

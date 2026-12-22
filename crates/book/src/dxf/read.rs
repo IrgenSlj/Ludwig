@@ -1,5 +1,6 @@
-//! DXF read in (D2c): the lines, arcs, circles, polylines, free curves ([`curves`], D2h) and text of a file's model as items of a figure, in mm at
-//! true size, with its blocks laid out ([`blocks`], D2e) and its paragraphs line by line ([`words`], D2h).
+//! DXF read in (D2c): the lines, arcs, circles, polylines and text of a file's model as items of a figure, in mm at true
+//! size, with its blocks laid out ([`blocks`], D2e), its paragraphs line by line ([`words`], D2h) and its free curves as
+//! arcs ([`curves`]).
 //!
 //! A drawing program's file holds much more than that, so nothing is passed over in silence: every kind of thing that
 //! is not read is counted with its reason, and so is everything that is kept but changed. The unit is the one the file
@@ -138,10 +139,9 @@ pub fn read(text: &str, unit: Option<f64>) -> Result<Drawing, Unread> {
     for Thing { r, parts, mut map, dash } in things {
         map.to = map.to - moved;
         let entity = Entity { r, parts, map };
-        let read = if r.kind() == "MTEXT" {
-            entity.paragraph(&mut out.changed)
-        } else {
-            entity.read(&mut out.changed).map(|one| vec![one])
+        let read = match r.kind() {
+            "MTEXT" => entity.paragraph(&mut out.changed),
+            _ => entity.read(&mut out.changed).map(|one| vec![one]),
         };
         let read = match read {
             Ok(read) => read,
@@ -297,49 +297,34 @@ struct Entity<'a> {
 impl Entity<'_> {
     fn read(&self, changed: &mut Keyed<String, usize>) -> Result<(Body, Place), Why> {
         let r = self.r;
-        let mut free = false;
-        let mut arcs = |curve: curves::Drawn| {
-            free = curve.spans.iter().any(|s| matches!(s, Span::Arc { .. }));
-            path::Path::new(curve.start, &curve.spans, Tol::RESOLUTION)
-        };
-        let path = match r.kind() {
+        let exact = |path| Ok(Outline { path: sound(path)?, free: false });
+        let line = match r.kind() {
             // A line's ends are the world's; the others lie in a plane of their own, which may face down.
             "LINE" => {
                 let (a, b) = (point(r, 10, &self.map)?, point(r, 11, &self.map)?);
                 if r.real(30).unwrap_or(0.0) != r.real(31).unwrap_or(0.0) {
                     return Err(TILTED);
                 }
-                polyline(&[(a, 0.0), (b, 0.0)], false)
+                exact(polyline(&[(a, 0.0), (b, 0.0)], false))
             }
-            "LWPOLYLINE" | "POLYLINE" => {
-                let old = r.kind() == "POLYLINE";
-                let map = if old && r.int(70) & 8 != 0 { self.map } else { self.plane()? };
-                let vertices = if old { self.old_vertices()? } else { self.vertices()? };
-                let closed = r.int(70) & 1 != 0;
-                if map.even || vertices.iter().all(|v| v.1 == 0.0) {
-                    polyline(&laid(vertices, &map)?, closed)
-                } else {
-                    arcs(curves::polyline(&vertices, closed, &map)?)
-                }
+            "LWPOLYLINE" => polyline_in(self.vertices()?, r.int(70) & 1 != 0, &self.plane()?),
+            "POLYLINE" => {
+                let map = if r.int(70) & 8 != 0 { self.map } else { self.plane()? };
+                polyline_in(self.old_vertices()?, r.int(70) & 1 != 0, &map)
             }
-            "CIRCLE" | "ARC" if !self.map.even => arcs(self.stretched()?),
-            "CIRCLE" => circle(point(r, 10, &self.plane()?)?, self.radius()?),
-            "ARC" => self.arc()?,
-            "ELLIPSE" => arcs(curves::ellipse(r, &self.map)?),
-            "SPLINE" => arcs(curves::spline(r, &self.map)?),
+            "CIRCLE" | "ARC" if !self.map.even => Outline::free(self.stretched()?),
+            "CIRCLE" => exact(circle(point(r, 10, &self.plane()?)?, self.radius()?)),
+            "ARC" => exact(self.arc()?),
+            "ELLIPSE" => Outline::free(curves::ellipse(r, &self.map)?),
+            "SPLINE" => Outline::free(curves::spline(r, &self.map)?),
             "TEXT" | "ATTRIB" | "ATTDEF" => return self.label(),
-            _ => return Err(""),
-        };
-        let path = path.map_err(|fault| match fault.why {
-            Refusal::Degenerate => " too small to draw",
-            Refusal::OutOfSpace => FAR,
-            Refusal::OffCircle => " whose ends are off its circle",
-        })?;
-        if free {
-            count(changed, r, " drawn as arcs that lie within 0.01 mm of it");
+            _ => Err(""),
+        }?;
+        if line.free {
+            drawn_as_arcs(changed, r);
         }
         // As wide on the figure's own sheet as on paper at the usual scale.
-        Ok((Body::Path(Path::new(path, placed::PAPER * scale::USUAL)), Place::IDENTITY))
+        Ok((Body::Path(Path::new(line.path, placed::PAPER * scale::USUAL)), Place::IDENTITY))
     }
 
     /// How things of its own plane lie in the model.
@@ -407,6 +392,40 @@ impl Entity<'_> {
         let (from, to) = (angle(50).ok_or(DAMAGED)?, angle(51).ok_or(DAMAGED)?);
         let center = point(self.r, 10, &map)?;
         curves::turned_part(center, map.far(Vec2::new(r, 0.0)), map.far(Vec2::new(0.0, r)), from, to)
+    }
+}
+
+/// A path read, and whether it follows a free curve.
+struct Outline {
+    path: path::Path,
+    free: bool,
+}
+
+impl Outline {
+    fn free(curve: curves::Drawn) -> Result<Outline, Why> {
+        let free = curve.spans.iter().any(|s| matches!(s, Span::Arc { .. }));
+        Ok(Outline { path: sound(path::Path::new(curve.start, &curve.spans, Tol::RESOLUTION))?, free })
+    }
+}
+
+fn sound(path: Result<path::Path, Refused>) -> Result<path::Path, Why> {
+    path.map_err(|fault| match fault.why {
+        Refusal::Degenerate => " too small to draw",
+        Refusal::OutOfSpace => FAR,
+        Refusal::OffCircle => " whose ends are off its circle",
+    })
+}
+
+fn drawn_as_arcs(changed: &mut Keyed<String, usize>, r: &Record) {
+    count(changed, r, " drawn as arcs that lie within 0.01 mm of it");
+}
+
+/// A polyline's vertices as `map` lays them.
+fn polyline_in(vertices: Vec<(Point2, f64)>, closed: bool, map: &Map) -> Result<Outline, Why> {
+    if map.even || vertices.iter().all(|v| v.1 == 0.0) {
+        Ok(Outline { path: sound(polyline(&laid(vertices, map)?, closed))?, free: false })
+    } else {
+        Outline::free(curves::polyline(&vertices, closed, map)?)
     }
 }
 
