@@ -103,7 +103,7 @@ crate or edge updates both. A crate's public items are its contract; change them
 - **Exact in Rust.** What must be exact lives in Rust; `apps/pad/` only paints, holds view
   state and forwards input: no rule in JavaScript, save timers that only show and hide keys. Results are
   bit-identical on wasm: no platform maths, transcendentals only through `ludwig-math`.
-- **One writer, one table.** A session is the single writer (`engine::session::Session`, the pad session); a
+- **One writer, one table.** The pad session is a book's single writer, and the engine only follows the book; a
   command is the only way to change a document, and undo is a new revision. UI, MCP and the agent share the
   command table (`crates/ops`): a surface binds ids and never redefines a command, and the AI seam never gains
   an edit the UI lacks (`docs/COMMANDS.md`, `docs/spec/15`).

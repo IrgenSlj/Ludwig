@@ -630,7 +630,9 @@ dependencies = [
  "ludwig-kernel",
  "ludwig-llm",
  "ludwig-local",
+ "ludwig-math",
  "ludwig-mcp",
+ "ludwig-plane",
  "ludwig-qualify",
  "ludwig-sketchbook",
  "serde",
@@ -658,8 +660,6 @@ dependencies = [
  "ludwig-kernel",
  "ludwig-math",
  "ludwig-plane",
- "serde",
- "serde_json",
 ]
 
 [[package]]

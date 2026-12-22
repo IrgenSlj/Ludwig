@@ -26,7 +26,7 @@ pub fn p(x: f64, y: f64) -> Point2 {
     Point2::new(x, y)
 }
 
-fn sid(id: &str) -> SheetId {
+pub fn sid(id: &str) -> SheetId {
     SheetId(id.into())
 }
 
@@ -105,7 +105,7 @@ impl Rig {
         self.follow()
     }
 
-    fn undo(&mut self) -> Vec<String> {
+    pub fn undo(&mut self) -> Vec<String> {
         let stamp = self.stamp();
         assert!(undo(&mut self.book, &mut self.history, stamp));
         self.follow()
@@ -137,7 +137,7 @@ impl Rig {
     }
 }
 
-fn widen() -> Edit {
+pub fn widen() -> Edit {
     Edit::Reshape { sheet: sid("plan"), id: iid("opening"), path: rectangle(p(100.0, 200.0), p(1100.0, 1380.0)) }
 }
 
@@ -203,6 +203,31 @@ fn a_face_goes_by_the_curve_that_swept_it() {
     assert_eq!(r.across(&side("opening", 1)), (1110.0, 1110.0));
 }
 
+/// V51.7: sills and heads of two openings lie on the same planes, so their surfaces cannot tell them apart.
+#[test]
+fn openings_in_line_keep_names_of_their_own() {
+    let mut r = Rig::new();
+    let holes = vec![iid("opening"), iid("second")];
+    r.edit(vec![
+        Edit::Reshape { sheet: sid("plan"), id: iid("outline"), path: rectangle(p(0.0, 0.0), p(3000.0, 1450.0)) },
+        add("second", rectangle(p(1910.0, 200.0), p(2890.0, 1380.0))),
+        Edit::SetPart { id: pid("frame"), def: Definition { holes, ..frame() } },
+    ]);
+    let faces = &r.shape("frame").faces;
+    assert!(faces.len() == 14 && faces.iter().all(|f| f.len() == 1), "{faces:?}");
+    let sills = |r: &Rig| (r.across(&side("opening", 0)), r.across(&side("second", 0)));
+    assert_eq!(sills(&r), ((110.0, 1090.0), (1910.0, 2890.0)));
+    r.edit(vec![widen()]);
+    assert_eq!(sills(&r), ((100.0, 1100.0), (1910.0, 2890.0)), "an edit moves the face its name stands for");
+    r.undo();
+    assert_eq!(sills(&r), ((110.0, 1090.0), (1910.0, 2890.0)));
+    // Without the first opening, the second keeps its name.
+    let holes = vec![iid("second")];
+    r.edit(vec![Edit::SetPart { id: pid("frame"), def: Definition { holes, ..frame() } }]);
+    assert_eq!(r.across(&side("second", 0)), (1910.0, 2890.0));
+    assert_eq!(r.shape("frame").named(&side("opening", 0)).count(), 0);
+}
+
 #[test]
 fn only_a_change_of_shape_builds_a_part_again() {
     let mut r = Rig::new();
@@ -250,6 +275,19 @@ fn a_part_without_a_shape_says_why_and_the_rest_stand() {
         ),
         (shape("opening", rectangle(p(0.05, 200.0), p(500.0, 300.0))), "near_coincident_cut", "hole opening is 0.05"),
         (shape("opening", round), "kernel_unsupported", "arc"),
+        (
+            shape("opening", polyline(&[p(200.0, 500.0), p(900.0, 500.0), p(500.0, 500.0), p(200.0, 500.0)])),
+            "self_intersection",
+            "path opening",
+        ),
+        (
+            shape(
+                "opening",
+                polyline(&[p(110.0, 200.0), p(1090.0, 1380.0), p(1090.0, 200.0), p(110.0, 1380.0), p(110.0, 200.0)]),
+            ),
+            "self_intersection",
+            "path opening",
+        ),
     ] {
         r.edit(edits);
         let (found, detail) = r.fault("frame");

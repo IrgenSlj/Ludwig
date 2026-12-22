@@ -11,7 +11,7 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode for parts with straight outlines (K2a).
-- **Next: the linked opening**, step L5, last part: the engine's own document goes. 3D is a mode of Ludwig's page, on our own
+- **Next: the linked opening**, step L5, last part: a program makes a figure as a hand does. 3D is a mode of Ludwig's page, on our own
   kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
@@ -65,11 +65,12 @@ Done 2026-12-22:
   its opening with no window at all. Beside a person it stays on their sheet.
 - L5, third to fifth parts, **3D in the page**: the 3D mode shows the parts beside the sheet, on our own kernel (136 KB
   gzip, fetched when 3D is first opened). In a real browser: 90 typed and a pick make the frame, Move edge widens its
-  opening and the solid follows, undo brings it back, a tap names a face, and a reload opens 3D again. The old 3D page, its bridge and `ludwig serve` are gone.
+  opening and the solid follows, undo brings it back, a tap names a face, and a reload opens 3D again. The old 3D page, its bridge, `ludwig serve` and the
+  engine's own document are gone; the exact section and the arched frame's checks run on a book's parts.
 
 | Step | Work | Done when |
 |---|---|---|
-| L5 | The edit as a proposal, and the browser (last part) | The engine's own document, session and file go, after the exact section and the arched frame's checks run on a book's parts. A program makes a figure as a hand does (New figure is a key of the page alone today). A missing or ambiguous face name blocks the write that needs it, with the first tool that writes from a pick in 3D. |
+| L5 | The edit as a proposal, and the browser (last part) | A program makes a figure as a hand does (New figure is a key of the page alone today). A missing or ambiguous face name blocks the write that needs it, with the first tool that writes from a pick in 3D. |
 
 ### Drawings that can leave (V98)
 

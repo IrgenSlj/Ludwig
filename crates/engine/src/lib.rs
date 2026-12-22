@@ -1,21 +1,16 @@
-//! Headless document model, typed commands and revisioned transactions.
+//! The parts of a drawing book as solids, on any [`ludwig_geometry::kernel::KernelAdapter`].
 //!
-//! [`model`] is the persisted intent, [`command`] the only way to change it,
-//! [`session`] the single writer that validates, builds through a
-//! [`ludwig_geometry::kernel::KernelAdapter`] and keeps undo, and [`persist`]
-//! saves and reopens it; [`section`] cuts the placed document exactly.
-//! [`solids`] follows the parts of a drawing book, the document that takes
-//! over from [`model`] at step L5 of PLAN.md, and [`view`] is where they are
-//! seen from.
+//! The book is the one document and its session the one writer; nothing here is saved or edited. [`solids`] follows the
+//! book and keeps one checked shape for each part, [`section`] cuts them exactly where they stand, and [`view`] is
+//! where they are seen and picked from. A part that cannot be built says why in a [`Refusal`].
 
 #![forbid(unsafe_code)]
 
 mod build;
-pub mod command;
-pub mod model;
-pub mod naming;
-pub mod persist;
+mod naming;
+mod region;
 pub mod section;
-pub mod session;
 pub mod solids;
 pub mod view;
+
+pub use region::Refusal;

@@ -11,7 +11,7 @@ use ludwig_geometry::DVec3;
 use ludwig_geometry::placement::Placement;
 use ludwig_math::angle::direction;
 
-use crate::model::CommandError;
+use crate::region::Refusal;
 use crate::solids::{Placed, Shape};
 
 /// Px per mm, from a town to a hair.
@@ -21,7 +21,7 @@ const FILL: f64 = 0.86;
 /// Degrees the view turns for each px dragged.
 const TURN: f64 = 0.4;
 
-type Parts = [(PartId, Result<Placed, CommandError>)];
+type Parts = [(PartId, Result<Placed, Refusal>)];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct View {

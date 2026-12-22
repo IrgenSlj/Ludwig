@@ -232,7 +232,7 @@ and the boxes wait for K3.
 - [ ] Through-cut yields the exact volume and perimeter, one solid.
 - [x] Near-coincident cut yields a documented valid result or a named `Sliver`
       rejection, never a crash.
-      `engine: every_refusal_is_named_and_leaves_the_document`
+      `engine: a_part_without_a_shape_says_why_and_the_rest_stand`
 - [ ] Section returns the exact area, loop count and height.
 - [ ] Editing the shared opening width updates every instance and moves no other
       face; dimensions resolve or surface unresolved.
@@ -240,4 +240,4 @@ and the boxes wait for K3.
 - [x] No kernel handle type is visible outside the adapter crate.
       `qualify: workspace_crates_depend_only_downward`
 - [x] Every failure case returns a typed error with the document unchanged.
-      `engine: every_refusal_is_named_and_leaves_the_document`
+      `engine: a_part_without_a_shape_says_why_and_the_rest_stand`

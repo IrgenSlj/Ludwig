@@ -141,18 +141,18 @@ pub struct Diagnostic {
 A ticked box names the test that proves it, as `crate: test`. An open one says nothing about the code.
 
 - [x] Save/reopen reproduces stable IDs, units, tolerance and exact geometry.
-      `engine: round_trip_is_exact`, `openings_in_line_keep_names_of_their_own`
+      `book: a_path_reads_back_from_the_file_bit_for_bit`; `engine: six_frames_follow_the_drawing_and_one_undo_takes_both_back`
 - [ ] Old schema opens via upcasters; new fields default; unknown fields handled
       per policy.
 - [x] Interrupted atomic write never corrupts the last good document.
       `local: interrupted_before_replacement_keeps_the_old_bytes_and_allows_a_retry`
 - [x] Preview leaves revision and entities unchanged; commit bumps revision once.
-      `preview: edit_preview_undo_save_and_reopen`; `engine: every_refusal_is_named_and_leaves_the_document`
+      `agent: a_line_is_proposed_dry_then_committed_by_its_id_alone`; `book: a_refused_batch_changes_nothing`
 - [x] Stale base revision is rejected with no change.
-      `preview: edit_preview_undo_save_and_reopen`; `engine: every_refusal_is_named_and_leaves_the_document`
+      `agent: an_intervening_hand_edit_refuses_propose_and_commit`
 - [x] Undo step restores prior volumes on all six instances; revision behaves as
       specified.
-      `engine: the_flat_frame_measures_and_cuts_exactly`
+      `engine: six_frames_follow_the_drawing_and_one_undo_takes_both_back`
 - [ ] Editing a shared parameter updates all non-overriding instances.
 - [ ] Missing face/edge reference becomes unresolved and is reported.
 - [ ] UI and MCP produce identical results for the same command.

@@ -129,7 +129,7 @@ struct Row<'a> {
     name: String,
     anew: bool,
     method: &'static str,
-    made: &'a Result<Placed, ludwig_engine::model::CommandError>,
+    made: &'a Result<Placed, ludwig_engine::Refusal>,
 }
 
 impl ToJson for Row<'_> {

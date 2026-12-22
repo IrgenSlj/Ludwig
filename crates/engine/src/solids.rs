@@ -13,7 +13,7 @@ use ludwig_book::Point2;
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{Body, Book, Definition, Item, ItemId, PartId, Path, Place};
 use ludwig_book::refs::CurveRef;
-use ludwig_geometry::kernel::{DisplayMesh, FaceSource, KernelAdapter, ShapeKey};
+use ludwig_geometry::kernel::{DisplayMesh, FaceSource, KernelAdapter, SectionPlane, ShapeKey};
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile, Segment, SegmentId};
 use ludwig_geometry::units::PositiveDepthMm;
@@ -23,7 +23,8 @@ use ludwig_plane::path::Span;
 use ludwig_plane::place::Motion;
 
 use crate::build;
-use crate::model::{CommandError, PartGeometry, Policy, check_region};
+use crate::region::{PartGeometry, Policy, Refusal, check_region};
+use crate::section::{self, Section};
 
 /// What a face of a part is: the figure's region at either end, or the side one of its curves swept.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,7 +88,7 @@ enum Input {
 
 struct Built {
     from: Inputs,
-    made: Result<(ShapeKey, Arc<Shape>), CommandError>,
+    made: Result<(ShapeKey, Arc<Shape>), Refusal>,
 }
 
 /// The solids of one book, kept up with it.
@@ -96,7 +97,7 @@ pub struct Solids {
     policy: Policy,
     built: HashMap<PartId, Built>,
     /// Every live part, in the book's order.
-    parts: Vec<(PartId, Result<Placed, CommandError>)>,
+    parts: Vec<(PartId, Result<Placed, Refusal>)>,
 }
 
 impl Solids {
@@ -105,7 +106,7 @@ impl Solids {
     }
 
     /// Every live part as of the last [`Solids::follow`], in the book's order: its solid, or why it has none.
-    pub fn parts(&self) -> &[(PartId, Result<Placed, CommandError>)] {
+    pub fn parts(&self) -> &[(PartId, Result<Placed, Refusal>)] {
         &self.parts
     }
 
@@ -114,7 +115,7 @@ impl Solids {
         self.kernel.measurement_method().as_str()
     }
 
-    pub fn part(&self, id: &PartId) -> Option<&Result<Placed, CommandError>> {
+    pub fn part(&self, id: &PartId) -> Option<&Result<Placed, Refusal>> {
         self.parts.iter().find(|(p, _)| p == id).map(|(_, r)| r)
     }
 
@@ -135,11 +136,11 @@ impl Solids {
                     Built { made: make(self.kernel.as_mut(), &from, self.policy), from }
                 }
             };
-            let placed = built.made.as_ref().map_err(CommandError::clone).and_then(|(_, shape)| {
+            let placed = built.made.as_ref().map_err(Refusal::clone).and_then(|(_, shape)| {
                 let places = def.places.iter().map(stand).collect::<Result<_, _>>()?;
                 Ok(Placed { shape: Arc::clone(shape), places })
             });
-            let named = |e: CommandError| CommandError::new(e.code, format!("{}: {}", def.name, e.detail));
+            let named = |e: Refusal| Refusal::new(e.code, format!("{}: {}", def.name, e.detail));
             parts.push((id.clone(), placed.map_err(named)));
             kept.insert(id, built);
         }
@@ -149,6 +150,13 @@ impl Solids {
         }
         (self.built, self.parts) = (kept, parts);
         anew
+    }
+
+    /// The exact cut of every part that has a solid, where it stands, by a plane of the world.
+    pub fn section(&mut self, plane: &SectionPlane) -> Result<Section, Refusal> {
+        let shape = |id| self.built.get(id).and_then(|b| b.made.as_ref().ok()).map(|(shape, _)| *shape);
+        let parts = self.parts.iter().filter_map(|(id, placed)| Some((id, shape(id)?, placed.as_ref().ok()?)));
+        section::cut(self.kernel.as_mut(), parts, plane, self.policy.coincidence_tol_mm)
     }
 
     fn release(&mut self, old: Option<Built>) {
@@ -176,8 +184,8 @@ fn inputs(figure: Option<&Items>, def: &Definition) -> Inputs {
     Inputs { depth: def.depth, figure: figure.is_some(), paths }
 }
 
-fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Result<(ShapeKey, Arc<Shape>), CommandError> {
-    let refused = |code, detail: String| CommandError::new(code, detail);
+fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Result<(ShapeKey, Arc<Shape>), Refusal> {
+    let refused = |code, detail: String| Refusal::new(code, detail);
     if !from.figure {
         return Err(refused("figure_gone", "its figure is gone".into()));
     }
@@ -215,8 +223,8 @@ fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Result
 }
 
 /// A path of the figure where it lies, as a checked outline, with the name of the curve behind each segment.
-fn read(id: &ItemId, input: &Input, policy: Policy) -> Result<(Profile, Vec<CurveRef>), CommandError> {
-    let bad = |code, why: &str| CommandError::new(code, format!("path {} {why}", id.0));
+fn read(id: &ItemId, input: &Input, policy: Policy) -> Result<(Profile, Vec<CurveRef>), Refusal> {
+    let bad = |code, why: &str| Refusal::new(code, format!("path {} {why}", id.0));
     let (drafted, place) = match input {
         Input::Gone => return Err(bad("path_gone", "is gone")),
         Input::NotAPath => return Err(bad("not_a_path", "is not a drafted path")),
@@ -245,17 +253,17 @@ fn read(id: &ItemId, input: &Input, policy: Policy) -> Result<(Profile, Vec<Curv
         from = to;
     }
     let profile = Profile::new(segments, policy.coincidence_tol_mm)
-        .map_err(|e| CommandError::new(e.code(), format!("path {}: {e}", id.0)))?;
+        .map_err(|e| Refusal::new(e.code(), format!("path {}: {e}", id.0)))?;
     Ok((profile, keys))
 }
 
 /// Where an occurrence stands: the figure's x, y and the way it is seen from, on the plane of the world it lies on.
-fn stand(frame: &Frame) -> Result<Placement, CommandError> {
+fn stand(frame: &Frame) -> Result<Placement, Refusal> {
     let Frame::Plane { origin, u, v } = *frame else {
-        return Err(CommandError::new("not_a_plane", "it stands on a view that is not a plane"));
+        return Err(Refusal::new("not_a_plane", "it stands on a view that is not a plane"));
     };
     let [origin, x, y] = [[origin.x, origin.y, origin.z], [u.x, u.y, u.z], [v.x, v.y, v.z]].map(DVec3::from_array);
-    Placement::from_axes(x, y, x.cross(y), origin).map_err(|e| CommandError::new(e.code(), e.to_string()))
+    Placement::from_axes(x, y, x.cross(y), origin).map_err(|e| Refusal::new(e.code(), e.to_string()))
 }
 
 #[cfg(test)]

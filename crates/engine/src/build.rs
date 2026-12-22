@@ -8,8 +8,8 @@ use ludwig_geometry::kernel::{
     Validity,
 };
 
-use crate::model::{CommandError, PartGeometry};
 use crate::naming;
+use crate::region::{PartGeometry, Refusal};
 
 /// Display tessellation bounds, independent of the adapter's measurement method.
 pub const DISPLAY_DEFLECTION: Deflection = Deflection { linear_mm: 0.05, angular_rad: 0.25 };
@@ -27,8 +27,8 @@ pub(crate) struct Solid {
     pub diagnostics: Vec<String>,
 }
 
-pub(crate) fn kernel_error(e: KernelError) -> CommandError {
-    CommandError::new(e.code.as_str(), e.to_string())
+pub(crate) fn kernel_error(e: KernelError) -> Refusal {
+    Refusal::new(e.code.as_str(), e.to_string())
 }
 
 /// Extrudes the outline round its openings and measures the result. `called` names the part in a refusal.
@@ -37,7 +37,7 @@ pub(crate) fn solid(
     g: &PartGeometry,
     called: &dyn std::fmt::Display,
     tol: f64,
-) -> Result<Solid, CommandError> {
+) -> Result<Solid, Refusal> {
     let shape = kernel.extrude(&g.outer, &g.openings, 0.0, g.depth).map_err(kernel_error)?;
     measure(kernel, shape, g, called, tol).inspect_err(|_| kernel.release(shape))
 }
@@ -48,13 +48,10 @@ fn measure(
     g: &PartGeometry,
     called: &dyn std::fmt::Display,
     tol: f64,
-) -> Result<Solid, CommandError> {
+) -> Result<Solid, Refusal> {
     let v = kernel.validate(shape).map_err(kernel_error)?;
     if v.solids != 1 || v.closed_shells != v.shells || v.shells == 0 {
-        return Err(CommandError::new(
-            "kernel_invalid_result",
-            format!("part {called} is not one closed solid: {v:?}"),
-        ));
+        return Err(Refusal::new("kernel_invalid_result", format!("part {called} is not one closed solid: {v:?}")));
     }
     let mut diagnostics = Vec::new();
     if !v.valid {

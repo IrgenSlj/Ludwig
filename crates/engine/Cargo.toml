@@ -1,6 +1,6 @@
 [package]
 name = "ludwig-engine"
-description = "The 3D document: persisted model, typed commands, and the single-writer session with undo, builds, save and sections."
+description = "The parts of a drawing book as checked solids: kept up with the book, cut exactly where they stand, seen and picked."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -18,8 +18,6 @@ ludwig-book = { path = "../book" }
 ludwig-geometry = { path = "../geometry" }
 ludwig-math = { path = "../math" }
 ludwig-plane = { path = "../plane" }
-serde = { version = "1.0.230", features = ["derive"] }
-serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 
 [dev-dependencies]
 ludwig-kernel = { path = "../kernel" }

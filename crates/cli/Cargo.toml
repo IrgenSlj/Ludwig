@@ -44,3 +44,5 @@ path = "src/main.rs"
 
 [dev-dependencies]
 ludwig-engine = { path = "../engine" }
+ludwig-math = { path = "../math" }
+ludwig-plane = { path = "../plane" }

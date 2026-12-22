@@ -63,6 +63,8 @@ const TEST_ONLY: &[(&str, &str)] = &[
     ("analysis-web", "ludwig-math"),
     ("engine", "ludwig-kernel"),
     ("cli", "ludwig-engine"),
+    ("cli", "ludwig-math"),
+    ("cli", "ludwig-plane"),
     ("solid-web", "ludwig-math"),
     ("solid-web", "ludwig-plane"),
     ("qualify", "ludwig-geometry-truck"),

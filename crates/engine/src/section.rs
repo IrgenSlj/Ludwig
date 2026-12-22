@@ -1,19 +1,18 @@
-//! Exact plane sections of the placed document, with the dimensions a maker
-//! reads off a cut.
+//! Exact plane sections of the parts where they stand, with the dimensions a maker reads off a cut.
 //!
-//! Each instance shares its part's solid. The world plane is carried into the
-//! part's own frame, the shared solid is sectioned there, and the result is
-//! carried back. Instances whose local plane is the very same get one kernel
-//! call, and only the first of them is dimensioned: the others are the same
-//! cut. A plane that is only near another is cut again: a small tilt moves the
-//! far end of a long part well off the plane.
+//! Every place of a part shares its solid. The world plane is carried into the part's own frame, the shared solid is
+//! cut there, and the result is carried back. Places whose local plane is the very same get one kernel call, and only
+//! the first of them is dimensioned: the others are the same cut. A plane that is only near another is cut again: a
+//! small tilt moves the far end of a long part well off the plane.
 
+use ludwig_book::model::PartId;
 use ludwig_geometry::DVec3;
-use ludwig_geometry::kernel::{CurveKind, EdgeInfo, SectionLoop, SectionPlane};
+use ludwig_geometry::kernel::{CurveKind, EdgeInfo, KernelAdapter, SectionLoop, SectionPlane, ShapeKey};
 use ludwig_geometry::placement::Placement;
-use serde::{Deserialize, Serialize};
 
-use crate::model::EntityId;
+use crate::build::kernel_error;
+use crate::region::Refusal;
+use crate::solids::{Measures, Placed};
 
 /// Most chord-to-arc distance of a display polyline, mm.
 const ARC_CHORD_MM: f64 = 0.05;
@@ -26,35 +25,7 @@ const PARALLEL_COS: f64 = 1.0 - 1e-9;
 /// of the placement, far below any tolerance of the model.
 const ON_PLANE_MM: f64 = 1e-6;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Axis {
-    X,
-    Y,
-    Z,
-}
-
-impl Axis {
-    pub fn parse(s: &str) -> Option<Self> {
-        match s {
-            "x" => Some(Self::X),
-            "y" => Some(Self::Y),
-            "z" => Some(Self::Z),
-            _ => None,
-        }
-    }
-
-    pub fn unit(self) -> DVec3 {
-        match self {
-            Self::X => DVec3::X,
-            Self::Y => DVec3::Y,
-            Self::Z => DVec3::Z,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EdgeKind {
     Line,
     Arc,
@@ -64,7 +35,7 @@ pub enum EdgeKind {
 }
 
 /// One section edge in world coordinates.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CutEdge {
     pub kind: EdgeKind,
     pub length_mm: f64,
@@ -74,23 +45,23 @@ pub struct CutEdge {
     pub points: Vec<[f64; 3]>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CutLoop {
-    pub instance: EntityId,
-    pub part: EntityId,
+    pub part: PartId,
+    /// Which of the part's places, from 0.
+    pub place: usize,
     pub closed: bool,
     pub edges: Vec<CutEdge>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DimensionKind {
     Length,
     Radius,
 }
 
 /// An exact value placed on the cut: a line's length or an arc's radius.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Dimension {
     pub kind: DimensionKind,
     pub value_mm: f64,
@@ -98,27 +69,66 @@ pub struct Dimension {
     pub at: [f64; 3],
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct SectionView {
-    pub axis: Axis,
-    pub offset_mm: f64,
+/// The parts cut by one plane.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Section {
     pub loops: Vec<CutLoop>,
     pub dimensions: Vec<Dimension>,
-    /// Every edge is a line or an arc, every loop closes and every point lies
-    /// on the plane, so every value is analytic.
+    /// Every edge is a line or an arc, every loop closes and every point lies on the plane, so every value is analytic.
     pub exact: bool,
 }
 
-/// One placed occurrence that may cross the plane.
-pub(crate) struct Occurrence {
-    pub instance: EntityId,
-    pub part: EntityId,
-    pub placement: Placement,
+/// Cuts every part where it stands by a plane of the world. `tol` is how far outside a part's bounds a plane still
+/// counts as touching it, in mm.
+pub(crate) fn cut<'a>(
+    kernel: &mut dyn KernelAdapter,
+    parts: impl Iterator<Item = (&'a PartId, ShapeKey, &'a Placed)>,
+    plane: &SectionPlane,
+    tol: f64,
+) -> Result<Section, Refusal> {
+    let (origin, normal) = (DVec3::from_array(plane.origin), DVec3::from_array(plane.normal));
+    let normal = normal.try_normalize().filter(|n| n.is_finite() && origin.is_finite());
+    let n = normal.ok_or_else(|| Refusal::new("not_a_plane", "a cut needs a finite point and a direction"))?;
+    let world = SectionPlane { origin: plane.origin, normal: n.to_array() };
+    let offset = origin.dot(n);
+    let (mut loops, mut dimensions) = (Vec::new(), Vec::new());
+    for (part, shape, placed) in parts {
+        // The part's own plane, and the loops there, of each distinct cut.
+        let mut cuts: Vec<(SectionPlane, Vec<SectionLoop>)> = Vec::new();
+        for (place, placement) in placed.places.iter().enumerate() {
+            let (lo, hi) = span(placement, &placed.shape.measures, n);
+            if offset < lo - tol || offset > hi + tol {
+                continue;
+            }
+            let local = local_plane(placement, &world);
+            let lay = |raw: &[SectionLoop]| place_loops((part, place, placement), &local, raw);
+            if let Some((_, raw)) = cuts.iter().find(|(seen, _)| same_plane(seen, &local)) {
+                loops.extend(lay(raw));
+                continue;
+            }
+            let raw = kernel.section(shape, &local).map_err(kernel_error)?;
+            let laid = lay(&raw);
+            dimensions.extend(self::dimensions(&laid));
+            loops.extend(laid);
+            cuts.push((local, raw));
+        }
+    }
+    let exact = is_exact(&loops, &world);
+    Ok(Section { loops, dimensions, exact })
 }
 
-/// The world plane in the occurrence's own frame. The basis is orthonormal,
+/// How far a part reaches along `n` where it stands, from its exact bounds.
+fn span(placement: &Placement, of: &Measures, n: DVec3) -> (f64, f64) {
+    (0..8).fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), c| {
+        let corner = DVec3::from_array(std::array::from_fn(|k| if c >> k & 1 == 1 { of.max[k] } else { of.min[k] }));
+        let d = placement.transform_point(corner).dot(n);
+        (lo.min(d), hi.max(d))
+    })
+}
+
+/// The world plane in a part's own frame. The basis is orthonormal,
 /// so its inverse is its transpose.
-pub(crate) fn local_plane(placement: &Placement, world: &SectionPlane) -> SectionPlane {
+fn local_plane(placement: &Placement, world: &SectionPlane) -> SectionPlane {
     let bt = placement.basis().transpose();
     let o = bt * (DVec3::from_array(world.origin) - placement.origin());
     let n = bt * DVec3::from_array(world.normal);
@@ -128,29 +138,29 @@ pub(crate) fn local_plane(placement: &Placement, world: &SectionPlane) -> Sectio
 /// The very same plane: equal normals at an equal distance from the part's
 /// origin, wherever on the plane each origin lies. No tolerance: a copy moved
 /// along the plane passes, and any other is cut for itself.
-pub(crate) fn same_plane(a: &SectionPlane, b: &SectionPlane) -> bool {
+fn same_plane(a: &SectionPlane, b: &SectionPlane) -> bool {
     let along = |p: &SectionPlane| DVec3::from_array(p.normal).dot(DVec3::from_array(p.origin));
     a.normal == b.normal && along(a) == along(b)
 }
 
 /// Whether the loops are what a cut by `world` must be: closed, of lines and
 /// arcs, with every point on the plane.
-pub(crate) fn is_exact(loops: &[CutLoop], world: &SectionPlane) -> bool {
+fn is_exact(loops: &[CutLoop], world: &SectionPlane) -> bool {
     let (n, o) = (DVec3::from_array(world.normal), DVec3::from_array(world.origin));
     let on = |p: &[f64; 3]| n.dot(DVec3::from_array(*p) - o).abs() <= ON_PLANE_MM;
     loops.iter().all(|l| l.closed && l.edges.iter().all(|e| e.kind != EdgeKind::Other && e.points.iter().all(on)))
 }
 
-/// Carries kernel loops cut by `local` from the occurrence's frame into
-/// world coordinates.
-pub(crate) fn place_loops(occ: &Occurrence, local: &SectionPlane, loops: &[SectionLoop]) -> Vec<CutLoop> {
+/// Carries kernel loops cut by `local` from the part's frame to where it stands.
+fn place_loops(at: (&PartId, usize, &Placement), local: &SectionPlane, loops: &[SectionLoop]) -> Vec<CutLoop> {
+    let (part, place, placement) = at;
     let normal = DVec3::from_array(local.normal);
-    let p = |a: [f64; 3]| occ.placement.transform_point(DVec3::from_array(a)).to_array();
+    let p = |a: [f64; 3]| placement.transform_point(DVec3::from_array(a)).to_array();
     loops
         .iter()
         .map(|l| CutLoop {
-            instance: occ.instance,
-            part: occ.part,
+            part: part.clone(),
+            place,
             closed: l.closed,
             edges: l.edges.iter().map(|e| world_edge(e, normal, &p)).collect(),
         })
@@ -186,13 +196,7 @@ fn world_edge(e: &EdgeInfo, normal: DVec3, p: &impl Fn([f64; 3]) -> [f64; 3]) ->
 /// Samples the arc from `start` through `mid` in the plane with `normal`.
 /// `mid` is at the parameter midpoint, so the sweep is twice the signed
 /// start-to-mid angle; a full circle (mid opposite start) sweeps 2π.
-pub(crate) fn arc_points(
-    center: [f64; 3],
-    start: [f64; 3],
-    mid: [f64; 3],
-    radius: f64,
-    normal: DVec3,
-) -> Vec<[f64; 3]> {
+fn arc_points(center: [f64; 3], start: [f64; 3], mid: [f64; 3], radius: f64, normal: DVec3) -> Vec<[f64; 3]> {
     let c = DVec3::from_array(center);
     let (s, m) = (DVec3::from_array(start) - c, DVec3::from_array(mid) - c);
     let u = s.normalize();
@@ -208,10 +212,10 @@ pub(crate) fn arc_points(
         .collect()
 }
 
-/// Dimensions for one occurrence's loops: each arc's radius, and each line's
+/// Dimensions for one place's loops: each arc's radius, and each line's
 /// length unless the same loop already shows a parallel line of equal length
 /// (the far side of a rectangle repeats its near side).
-pub(crate) fn dimensions(loops: &[CutLoop]) -> Vec<Dimension> {
+fn dimensions(loops: &[CutLoop]) -> Vec<Dimension> {
     let mut out = Vec::new();
     for l in loops {
         let mut shown: Vec<(f64, DVec3)> = Vec::new();
@@ -282,8 +286,8 @@ mod tests {
     fn rectangle_gets_one_dimension_per_side_pair() {
         let (a, b, c, d) = ([0.0, 0.0, 0.0], [0.0, 90.0, 0.0], [0.0, 90.0, 40.0], [0.0, 0.0, 40.0]);
         let l = CutLoop {
-            instance: EntityId(2),
-            part: EntityId(1),
+            part: PartId("frame".into()),
+            place: 0,
             closed: true,
             edges: vec![line(a, b), line(b, c), line(c, d), line(d, a)],
         };
@@ -321,8 +325,8 @@ mod tests {
         let world = SectionPlane { origin: [0.0, 0.0, 45.0], normal: [0.0, 0.0, 1.0] };
         let (a, b, c) = ([0.0, 0.0, 45.0], [90.0, 0.0, 45.0], [90.0, 40.0, 45.0]);
         let good = CutLoop {
-            instance: EntityId(2),
-            part: EntityId(1),
+            part: PartId("frame".into()),
+            place: 0,
             closed: true,
             edges: vec![line(a, b), line(b, c), line(c, a)],
         };

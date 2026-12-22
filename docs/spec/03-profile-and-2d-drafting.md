@@ -296,7 +296,7 @@ A ticked box names the test that proves it, as `crate: test`. An open one says n
       `geometry: fixture_outer_area_matches_closed_form`, `arc_crossing_a_line_is_found`; `math: moments_give_centroid_and_length`
 - [x] Bowtie rejected as self-intersection; open boundary names the gap;
       zero-width slit rejected as degenerate; document unchanged in all three.
-      `geometry: open_loop_names_the_gap`; `engine: every_refusal_is_named_and_leaves_the_document`
+      `geometry: open_loop_names_the_gap`; `engine: a_part_without_a_shape_says_why_and_the_rest_stand`
 - [ ] Fillets meet both carriers tangentially. Chamfers preserve the specified setbacks.
       Check offset distance and keep circular arcs analytic.
 - [ ] Constraint solver solves the tangent/parallel/perpendicular set; reports
