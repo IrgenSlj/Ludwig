@@ -12,8 +12,8 @@ bottom left.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
 - **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: the
-  last part of arcs in solids (S1, the default build on our kernel). Then standard text heights (D1e), an agent's lasting
-  address (N3.7e) and a person's own fonts (D1d). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+  last part of arcs in solids (S1, the default build on our kernel). Then one real drawing from file to issued page
+  (R1 to R3). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -115,13 +115,23 @@ Done 2026-12-22:
 |---|---|---|
 | L6 | A name that is needed is there | With the first tool that writes from a pick in 3D: a missing or ambiguous face name blocks the write and says which. No step before S1 writes from such a pick, so it waits for one. |
 
+### One real drawing, start to finish (V106)
+
+After S1. Two drawings of a real project, read on the owner's Mac only, showed three faults at the first try.
+
+| Step | Work | Done when |
+|---|---|---|
+| R1 | An imported drawing is seen | After Import the whole drawing is in the window, and a key shows all of a sheet at any time. A size no building or detail has (a house 39 mm wide) is doubted before Import, with the unit that would fit. |
+| R2 | From a file to an issued page | Layers come in as line weights and colours that can be set together. Each of the two drawings goes on a page at 1:50 or 1:100 with dimensions, labels and a title block, and leaves as PDF and DXF. Each thing that is missing or awkward is a row in BACKLOG. |
+| D1e | Text on a page in standard heights (V103) | A label or dimension set by hand on a page takes the nearest of 1.8, 2.5, 3.5, 5, 7 and 10 mm at the paper's scale. The pad's sketches and an agent's typed heights stay as given. |
+| R3 | Symbols: drawn once, placed many times | Waits for the owner's word (BACKLOG). |
+
 ### Drawings that can leave (V98)
 
 | Step | Work | Done when |
 |---|---|---|
-| D1d | Any language: a person's own fonts | The owner's idea (V102). Researched and designed; a font only fills in labels our lettering can't write (owner, 2026-12-22). A font file read in our own code, the outlines of the letters used kept in the book, and a small list to add and remove fonts. A label our lettering can write stays in it; one it can't goes, whole, to the first font with all its letters. A font that forbids embedding is refused by name. |
-| D1e | Text on a page in standard heights (V103) | A label or dimension set by hand on a page takes the nearest of 1.8, 2.5, 3.5, 5, 7 and 10 mm at the paper's scale. The pad's sketches and an agent's typed heights stay as given. |
 | N3.7e | An agent's address that stays (V105) | A second `ludwig draft open` of a drawing gives the same address and token, kept in the person's settings that only they can read. A taken port is said, and a flag makes a new token. |
+| D1d | Any language: a person's own fonts | The owner's idea (V102). Researched and designed; a font only fills in labels our lettering can't write (owner, 2026-12-22). A font file read in our own code, the outlines of the letters used kept in the book, and a small list to add and remove fonts. A label our lettering can write stays in it; one it can't goes, whole, to the first font with all its letters. A font that forbids embedding is refused by name. |
 
 ### Solids with arcs, then cuts (K2b and K3 in one)
 
@@ -130,6 +140,7 @@ Arcs come first: they change what a body stores, and a cut reads it. Nothing in 
 | Step | Work | Done when |
 |---|---|---|
 | S1 | Curved edges and cylinder faces: sweep, section, measures, body check, display | The arched frame runs through the engine on our kernel with the fixture's values. A pair of faces the check can't judge is refused by name. The default build then uses our kernel, and Truck goes with its five libraries. OCCT stays as the independent check. |
+| S1b | A section of the model on a page | The engine's exact cut of the parts is a figure a page can show at 1:N, and it follows the drawing it came from. S2 and S3 come after it: no part needs a cut yet, as its holes come from the drawing. |
 | S2 | Union, cut and common of flat faces, on bodies that may have curved ones elsewhere | The arched-frame qualification passes on our kernel, STEP aside (K5). The flat frame cut from a box equals the swept one in volume, faces, winding and names. Near-coincident and touching cases give a checked body or a named refusal. First test: a box standing in the notch of a U-shaped prism is two shells. |
 | S3 | Cuts through curved faces | A round column and a curved wall with an opening match closed forms and OCCT. |
 

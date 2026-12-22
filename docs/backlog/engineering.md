@@ -201,3 +201,4 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../../PLAN.md#now
 | V103 | Text on a page takes the nearest standard height: 1.8, 2.5, 3.5, 5, 7 or 10 mm; the pad's sketches keep theirs (owner, 2026-12-22) | In PLAN, D1e |
 | V104 | An agent beside the hand may propose a change on another sheet, if the proposal names the sheet and the person's yes decides (owner, 2026-12-22) | In PLAN, with the agent's panel |
 | V105 | A drawing keeps its address and token for an agent between runs, in the person's own settings, never in the book (owner, 2026-12-22) | In PLAN, N3.7e |
+| V106 | Sharpen the progress so far and the plan (owner, 2026-12-22) | Done 2026-12-22: `lab/research/plan-review-2026-12-22b`; a real drawing comes before cuts and own fonts (PLAN, R1 to R3); symbols wait for the owner |

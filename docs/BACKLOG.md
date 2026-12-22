@@ -24,6 +24,9 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
   title is the sheet's name; no "approved by" and no "sheet 1 of 5". Until you say otherwise it stays.
 - **The new letters (D1c).** Greek, and the accents of German, French, Italian and Spanish, drawn by us. Type a few words with the text key
   and say which shapes you would change. Until then they stay.
+- **Symbols (R3).** In one of your drawings 15 symbols (doors, windows, furniture) stand 126 times. Ludwig can't do that yet: each
+  copy is loose lines. Proposed: a symbol is a small figure, drawn once and placed many times, turned, mirrored or scaled; change it and
+  all copies follow; blocks in a DXF file come in and go out as symbols. It adds to the book's format, so it waits for your yes.
 - **The agent's look (N3.7d).** The design prompt is written (V90). Two parts hold the build: how a proposal shows on the
   drawing, and where the agent and the yes and no sit.
 - **V64.** Ranking the everyday workflows; it holds V16 and V13.
