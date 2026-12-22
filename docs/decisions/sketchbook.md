@@ -269,6 +269,8 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   64 KiB. Raise a guard when a feature needs it and the gates still pass, with a line here; no size pass is planned
   (`lab/research/pad-size/README.md`, "P1"). Sizes are measured at gzip level 9 with the system zlib (`tools/gzip.mjs`),
   because Node's own gave 1.6 KB more on CI than on a Mac for the same build.
+- **Raised (V117, 2026-12-22):** the pad's gzip guard goes from 256 to 288 KiB, for layers in the book (265,822 B, 4.3 KB more), then
+  blocks and families. After families a size pass, and the guard comes down to what is measured.
 
 ## Ludwig Pad reads and writes its JSON itself, and floats round-trip exactly (2026-12-12)
 

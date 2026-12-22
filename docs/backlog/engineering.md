@@ -211,3 +211,5 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../../PLAN.md#now
 | V113 | Layers in Ludwig, under the key where the pad has its sheets, each with kind, look and visibility as options inside it (owner, 2026-12-22) | Decided 2026-12-22; in PLAN, R2a to R2c |
 | V114 | Yes to taking the two real drawings to issued pages (owner, 2026-12-22) | In PLAN, R2d |
 | V115 | Work alone through all decided tasks; no careless or uninformed work; research where it helps and sharpen often (owner, 2026-12-22) | Standing rule for the steps in PLAN |
+| V116 | Stop when it makes sense (owner, 2026-12-22) | Standing rule beside V115 |
+| V117 | Yes to a size limit of 288 KiB for the pad, brought down to the measured size after families; go on (owner, 2026-12-22) | Done 2026-12-22; the size pass is in PLAN, R5 |

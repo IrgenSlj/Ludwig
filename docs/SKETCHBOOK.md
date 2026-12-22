@@ -155,7 +155,7 @@ pointer event ─ input.js ─▶ Pad::handle(Input)
 - **No rule in the client.** No tap timers, geometry, undo or tool state in JavaScript. The client owns paint
   caches, DOM state and browser storage.
 - **Budgets:** input to ink within one frame; 60 fps while panning a 10 000-stroke book; input p99 under 1 ms; a book
-  loaded within 1.5 s. The wasm size only has guards against unusual growth, 768 KiB raw and 256 KiB gzip (owner,
+  loaded within 1.5 s. The wasm size only has guards against unusual growth, 768 KiB raw and 288 KiB gzip (owner,
   2026-12-16: size is not a goal, performance is; DECISIONS, "Ludwig Pad's module budget" and "Ludwig Pad reads
   and writes its JSON itself").
 - **Size:** one stable sort for every 2D crate (`ludwig_math::sorted::sort_by`, positions sorted through one

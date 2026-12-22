@@ -132,7 +132,7 @@ Done: M2, the space looks grounded (V110, 2026-12-22). A small cross at 0,0,0 in
 | D1e | Text on a page in standard heights (V103) | A label or dimension set by hand on a page takes the nearest of 1.8, 2.5, 3.5, 5, 7 and 10 mm at the paper's scale. The pad's sketches and an agent's typed heights stay as given. |
 | R3 | Blocks: drawn once, placed many times (V109) | A block is made from picked items and placed at a point, turned, mirrored or scaled. A change to it shows in every copy, on pages too, as one undo step. Blocks in a DXF file come in and go out as blocks. By hand and by call. |
 | R4 | Groups (V109) | Items of several layers are picked and moved as one until the group is dissolved. A copy of a group follows nothing. |
-| R5 | Families: a block with named values (V109, V111) | A door and a window, made from blocks, change by typed values. Rules run one way, from values to the block's own named lines. Each type is drawn and checked before a rule is kept, and what breaks is named. By hand and by call; the agent's guess from examples comes last. |
+| R5 | Families: a block with named values (V109, V111) | A door and a window, made from blocks, change by typed values. Rules run one way, from values to the block's own named lines. Each type is drawn and checked before a rule is kept, and what breaks is named. By hand and by call; the agent's guess from examples comes last. Then a size pass on the pad, and its limit set down to what is measured (V117). |
 
 ### Drawings that can leave (V98)
 
