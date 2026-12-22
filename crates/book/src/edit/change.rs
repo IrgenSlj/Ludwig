@@ -1,5 +1,6 @@
 //! One edit as the change it makes: the checks it must pass and the whole sheet head or item it writes.
 
+use super::index::Index;
 use super::{Change, Edit, EditError, MAX_NOTE, Stamp, State, bump, fresh};
 use crate::Point2;
 use crate::hatch;
@@ -31,8 +32,10 @@ fn drafted(item: &Item) -> Result<&Path, EditError> {
     Ok(p)
 }
 
-fn live_item(book: &Book, sheet: &SheetId, id: &ItemId) -> Result<Item, EditError> {
-    open_sheet(book, sheet)?.item(id).filter(|i| !i.meta.deleted).cloned().ok_or_else(|| EditError::NoItem(id.clone()))
+fn live_item(book: &Book, index: &mut Index, sheet: &SheetId, id: &ItemId) -> Result<Item, EditError> {
+    let s = open_sheet(book, sheet)?;
+    let item = index.find(s, &id.0).map(|at| &s.items[at]);
+    item.filter(|i| !i.meta.deleted).cloned().ok_or_else(|| EditError::NoItem(id.clone()))
 }
 
 pub(super) fn top(sheet: &Sheet) -> Result<OrderKey, EditError> {
@@ -153,7 +156,7 @@ pub(super) fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
     }
 }
 
-pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change, EditError> {
+pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stamp) -> Result<Change, EditError> {
     let item_change = |sheet: SheetId, mut item: Item, f: &dyn Fn(&mut Item)| {
         let before = Some(State::Item(sheet.clone(), item.clone()));
         f(&mut item);
@@ -301,7 +304,7 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
         }
         Edit::Add { sheet, id, pen, body } => {
             let s = open_sheet(book, &sheet)?;
-            if s.item(&id).is_some() {
+            if index.find(s, &id.0).is_some() {
                 return Err(EditError::Exists(id.0));
             }
             check_body(&body, pen.size)?;
@@ -320,12 +323,12 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
             Change { before: None, after: State::Item(sheet, item) }
         }
         Edit::Delete { sheet, id } => {
-            let item = live_item(book, &sheet, &id)?;
+            let item = live_item(book, index, &sheet, &id)?;
             item_change(sheet, item, &|i| i.meta.deleted = true)
         }
         Edit::Place { sheet, id, place } => {
             check_place(&place)?;
-            let item = live_item(book, &sheet, &id)?;
+            let item = live_item(book, index, &sheet, &id)?;
             if matches!(item.body, Body::View(_)) && (place.scale() - 1.0).abs() > RIGID {
                 return Err(EditError::Invalid("a view turns and moves; its size is its scale, the N of 1:N"));
             }
@@ -333,12 +336,12 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
         }
         Edit::Reshape { sheet, id, path } => {
             let count = spans::count(&path);
-            let same = drafted(&live_item(book, &sheet, &id)?)?.count() == count;
+            let same = drafted(&live_item(book, index, &sheet, &id)?)?.count() == count;
             let kept = (0..count).map(|i| same.then_some(i)).collect();
-            return change_for(book, Edit::RebuildPath { sheet, id, path, kept, moved: Vec::new() }, stamp);
+            return change_for(book, index, Edit::RebuildPath { sheet, id, path, kept, moved: Vec::new() }, stamp);
         }
         Edit::RebuildPath { sheet, id, path, kept, .. } => {
-            let item = live_item(book, &sheet, &id)?;
+            let item = live_item(book, index, &sheet, &id)?;
             let rebuilt = drafted(&item)?.rebuilt(path, &kept);
             let body = Body::Path(rebuilt.ok_or(EditError::Invalid("a rebuilt path says which span each continues"))?);
             item_change(sheet, item, &|i| {
@@ -347,7 +350,7 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
             })
         }
         Edit::Restyle { sheet, id, pen } => {
-            let item = live_item(book, &sheet, &id)?;
+            let item = live_item(book, index, &sheet, &id)?;
             check_body(&item.body, pen.size)?;
             let pen = item.body.keeps(pen);
             item_change(sheet, item, &|i| {
@@ -360,19 +363,19 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
             })
         }
         Edit::Raise { sheet, id } => {
-            let item = live_item(book, &sheet, &id)?;
+            let item = live_item(book, index, &sheet, &id)?;
             let order = top(live_sheet(book, &sheet)?)?;
             item_change(sheet, item, &|i| i.meta.order = order.clone())
         }
         Edit::Refill { sheet, id, fill } => {
-            let item = live_item(book, &sheet, &id)?;
+            let item = live_item(book, index, &sheet, &id)?;
             let Body::Hatch(h) = &item.body else { return Err(EditError::Invalid("only a hatch has a fill")) };
             let body = Body::Hatch(Hatch { fill, ..h.clone() });
             check_body(&body, item.size)?;
             item_change(sheet, item, &|i| i.body = body.clone())
         }
         Edit::Retext { sheet, id, text, extent } => {
-            let item = live_item(book, &sheet, &id)?;
+            let item = live_item(book, index, &sheet, &id)?;
             let body = match item.body.clone() {
                 // A label's box is its lettering's, whoever asks.
                 Body::Note(n) if n.lettered => Body::Note(n.saying(text, None)),

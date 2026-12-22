@@ -7,6 +7,7 @@ mod dxf_read;
 mod frames;
 mod golden;
 mod inspect;
+mod many;
 mod marks;
 mod page;
 mod parts;

@@ -7,6 +7,7 @@
 
 mod change;
 mod follow;
+mod index;
 
 use crate::Vec2;
 use crate::json::{self, ToJson};
@@ -21,6 +22,7 @@ use crate::refs::CurveRef;
 use crate::view::Home;
 
 use change::change_for;
+use index::Index;
 
 /// Steps kept for undo.
 const HISTORY_LIMIT: usize = 200;
@@ -251,54 +253,49 @@ impl History {
     }
 }
 
-fn find(book: &Book, like: &State) -> Option<State> {
+fn find(book: &Book, index: &mut Index, like: &State) -> Option<State> {
     match like {
         State::Head(h) => book.sheet(&SheetId(h.meta.id.clone())).map(|s| State::Head(s.head.clone())),
-        State::Item(sheet, i) => book
-            .sheet(sheet)
-            .and_then(|s| s.item(&ItemId(i.meta.id.clone())))
-            .map(|i| State::Item(sheet.clone(), i.clone())),
+        State::Item(sheet, i) => {
+            let s = book.sheet(sheet)?;
+            index.find(s, &i.meta.id).map(|at| State::Item(sheet.clone(), s.items[at].clone()))
+        }
         State::Part(p) => book.part(&p.id()).map(|p| State::Part(p.clone())),
     }
 }
 
-/// Puts a thing in its place in the book, which stays in paint order: sorted again only when the thing is new or its
-/// order changed.
-fn put(book: &mut Book, state: State) {
-    let placed = match state {
-        State::Head(head) => match book.sheet_mut(&SheetId(head.meta.id.clone())) {
-            Some(s) => {
-                let same = s.head.meta.order == head.meta.order;
-                s.head = head;
-                same
+/// Puts a thing in its place in the book, which stays in paint order: sorted again only when the thing's order changed.
+/// A new item's order is the top one, so it goes last.
+fn put(book: &mut Book, index: &mut Index, state: State) {
+    match state {
+        State::Head(head) => {
+            match book.sheet_mut(&SheetId(head.meta.id.clone())) {
+                Some(s) if s.head.meta.order == head.meta.order => return s.head = head,
+                Some(s) => s.head = head,
+                None => book.sheets.push(Sheet { head, items: Vec::new() }),
             }
-            None => {
-                book.sheets.push(Sheet { head, items: Vec::new() });
-                false
-            }
-        },
+            book.sort();
+        }
         State::Item(sheet, item) => {
             let s = book.sheet_mut(&sheet).expect("items are put only on existing sheets");
-            put_in(&mut s.items, item, |i| &i.meta)
+            let Some(at) = index.find(s, &item.meta.id) else {
+                debug_assert!(s.items.last().is_none_or(|top| top.meta.order < item.meta.order));
+                return s.items.push(item);
+            };
+            let same = s.items[at].meta.order == item.meta.order;
+            s.items[at] = item;
+            if !same {
+                s.sort();
+                index.forget();
+            }
         }
-        State::Part(part) => put_in(&mut book.parts, part, |p| &p.meta),
-    };
-    if !placed {
-        book.sort();
-    }
-}
-
-/// Puts a thing in the place of the one with its id, or last; whether the list is still in order.
-fn put_in<T>(list: &mut Vec<T>, thing: T, meta: fn(&T) -> &Meta) -> bool {
-    match list.iter_mut().find(|t| meta(t).id == meta(&thing).id) {
-        Some(slot) => {
-            let same = meta(slot).order == meta(&thing).order;
-            *slot = thing;
-            same
-        }
-        None => {
-            list.push(thing);
-            false
+        State::Part(part) => {
+            match book.parts.iter_mut().find(|p| p.meta.id == part.meta.id) {
+                Some(p) if p.meta.order == part.meta.order => return *p = part,
+                Some(p) => *p = part,
+                None => book.parts.push(part),
+            }
+            book.sort();
         }
     }
 }
@@ -309,7 +306,8 @@ fn remove(book: &mut Book, state: &State) {
         State::Head(h) => book.sheets.retain(|s| s.head.meta.id != h.meta.id),
         State::Item(sheet, item) => {
             if let Some(s) = book.sheet_mut(sheet) {
-                s.items.retain(|i| i.meta.id != item.meta.id);
+                let top = s.items.pop();
+                debug_assert!(top.is_some_and(|top| top.meta.id == item.meta.id));
             }
         }
         State::Part(part) => book.parts.retain(|p| p.meta.id != part.meta.id),
@@ -330,28 +328,30 @@ fn bump(meta: &mut Meta, stamp: Stamp) {
 pub fn commit(book: &mut Book, history: &mut History, edits: Vec<Edit>, stamp: Stamp) -> Result<(), EditError> {
     let mut done: Vec<Change> = Vec::new();
     let mut handed = Vec::new();
-    for (index, mut edit) in edits.into_iter().enumerate() {
+    let mut index = Index::default();
+    for (at, mut edit) in edits.into_iter().enumerate() {
         if let Edit::RebuildPath { moved, .. } = &mut edit {
-            handed.push((index, std::mem::take(moved)));
+            handed.push((at, std::mem::take(moved)));
         }
-        match change_for(book, edit, stamp) {
+        match change_for(book, &mut index, edit, stamp) {
             Ok(c) => {
-                put(book, c.after.clone());
+                put(book, &mut index, c.after.clone());
                 done.push(c);
             }
             Err(e) => {
-                for c in done.iter().rev() {
-                    match &c.before {
-                        Some(b) => put(book, b.clone()),
-                        None => remove(book, &c.after),
-                    }
+                // What it changed goes back first, so what it made lies on top again, the last one highest.
+                for before in done.iter().rev().filter_map(|c| c.before.as_ref()) {
+                    put(book, &mut index, before.clone());
+                }
+                for made in done.iter().rev().filter(|c| c.before.is_none()) {
+                    remove(book, &made.after);
                 }
                 return Err(e);
             }
         }
     }
     for c in follow::follow(book, &done, &handed, stamp) {
-        put(book, c.after.clone());
+        put(book, &mut index, c.after.clone());
         done.push(c);
     }
     if !done.is_empty() {
@@ -366,9 +366,9 @@ pub fn commit(book: &mut Book, history: &mut History, edits: Vec<Edit>, stamp: S
 
 /// Writes each change's earlier state back as a new version; returns the step for the opposite stack.
 fn rewind(book: &mut Book, step: Vec<Change>, stamp: Stamp) -> Vec<Change> {
-    let mut back = Vec::new();
+    let (mut back, mut index) = (Vec::new(), Index::default());
     for c in step.into_iter().rev() {
-        let Some(current) = find(book, &c.after) else { continue };
+        let Some(current) = find(book, &mut index, &c.after) else { continue };
         let mut target = match c.before {
             Some(b) => b,
             None => {
@@ -381,7 +381,7 @@ fn rewind(book: &mut Book, step: Vec<Change>, stamp: Stamp) -> Vec<Change> {
         let m = target.meta_mut();
         m.version = version;
         bump(m, stamp);
-        put(book, target.clone());
+        put(book, &mut index, target.clone());
         back.push(Change { before: Some(current), after: target });
     }
     back
