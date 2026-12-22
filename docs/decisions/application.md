@@ -555,8 +555,12 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   The pad's and the drafting modules no longer hold those writers. It loads after first paint, so an export works where the
   network has gone since; one that did not come is asked for again at the next export.
 - **Why:** the pad's module had 1.1 KB gzip left of its ceiling, and the title block and more letters need room in it. Drawing needs
-  no file writer. DXF import by hand (D2f) will read its file here too.
+  no file writer. DXF import by hand reads its file here too (D2j).
 - **Also new:** the file panel exports DXF, and says what a file lacks: pictures, text in the hand's font, a dimension kept as lines.
+- **Reading** (D2j): the row `import_dxf` takes a file's text, or the drawing already read from it (`dxf::drawing`, as text). The page's
+  drafting module is built without the reader (feature `dxf`), as it is without the analysis. Paragraphs and free curves had taken it
+  to 399,194 B gzip, over its ceiling of 393,216; now it is 374,070 and the files module 150,833. The price: a 5.5 MB file shows
+  in 0.86 s, not 0.54.
 - **Sizes, gzip:** pad 261,023 B to 253,302; drafting 382,889 to 375,650; files 123,753, its guard 160 KiB.
 
 ## A title block is words on the sheet, and its strip is drawn from them (2026-12-22)

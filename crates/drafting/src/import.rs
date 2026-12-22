@@ -1,32 +1,31 @@
 //! A DXF file as a figure, by call (PLAN D2d): what the file's model holds, at true size, on a sheet of its own. What
 //! the reader ([`ludwig_book::dxf::read`]) passes over, changes or moves is named in the proposal's notes.
+//!
+//! A native build reads the file's text itself. The page's drafting module is built without the feature `dxf`, so it
+//! does not hold the reader: the files module reads there, and the call takes the drawing it read.
 
 use crate::figure;
-use ludwig_book::dxf::read::{self, Drawing, Unread};
+use ludwig_book::dxf::drawing::Drawing;
 use ludwig_book::edit::Edit;
-use ludwig_book::json::{Error, Fields, Value};
+use ludwig_book::json::{Error, Fields, FromJson, Value};
 use ludwig_book::keyed::Keyed;
 use ludwig_book::model::Place;
 use ludwig_sketchbook::tool::Cx;
 
-const UNITS: &str = "mm, cm, m, in or ft";
 /// Kinds a note spells out: a file may name any number.
 const KINDS: usize = 20;
 
-/// `{"dxf": text, "name": text}`, with `"unit"` for a file that does not state its own or states it wrong.
+/// `{"dxf": text, "name": text}`, with `"unit"` for a file that does not state its own or states it wrong; or as `dxf` the
+/// drawing already read from it in that unit.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
     let said = |e: Error| e.to_string();
-    let text: String = fields.req("dxf").map_err(said)?;
-    let unit = match fields.opt::<String>("unit").map_err(said)? {
-        Some(name) => Some(read::unit(&name).ok_or_else(|| format!("the unit is {UNITS}"))?),
-        None => None,
+    let unit = fields.opt::<String>("unit").map_err(said)?;
+    let drawing = match fields.need("dxf").map_err(said)? {
+        Value::Str(text) => read(text, unit.as_deref())?,
+        read => Drawing::read(read).map_err(|e| said(e.in_field("dxf")))?,
     };
     let (sheet, new) = figure::new(fields.req("name").map_err(said)?, cx)?;
-    let drawing = read::read(&text, unit).map_err(|why| match why {
-        Unread::NoUnit => format!("{why}: {UNITS}"),
-        _ => why.to_string(),
-    })?;
     // First, as a file may state one unit and be drawn in another: the size shows it.
     if let Some(size) = drawing.size() {
         let (wide, high, one) = (tenths(size.x), tenths(size.y), tenths(drawing.unit));
@@ -62,6 +61,16 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         }
     }
     Ok(edits)
+}
+
+#[cfg(feature = "dxf")]
+fn read(text: &str, unit: Option<&str>) -> Result<Drawing, String> {
+    ludwig_book::dxf::read::asked(text, unit)
+}
+
+#[cfg(not(feature = "dxf"))]
+fn read(_: &str, _: Option<&str>) -> Result<Drawing, String> {
+    Err("this module takes a drawing already read, not a file's text".into())
 }
 
 /// A length to a tenth, without the standard float printer, which the page's module has no room for.

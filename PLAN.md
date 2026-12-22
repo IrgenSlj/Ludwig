@@ -95,7 +95,9 @@ Done 2026-12-22:
 - D1b, **a title block**: a strip at a page's bottom right. Six words are typed in the sheet's settings, three of them once for the
   whole book; the drawing's name, the scale and the paper are read from the sheet. It is in every file the page is issued as.
 - D2f, **DXF in by hand**: a file picked with Open file, or dropped on the page, first shows its size, its unit and what is not
-  read; Import makes the figure in one undo. A 5 MB file shows in 0.5 s and is in after 0.8 s more, on this Mac.
+  read; Import makes the figure in one undo. A 5 MB file shows in 0.9 s and is in after 0.7 s more, on this Mac.
+- D2j, **the page reads a DXF file in the files module**, which hands the drafting module a drawing already read. That module
+  has 19 KB of room again, for more of the format and more tools.
 - D1c, **letters of Greek, German, French, Italian and Spanish**, with their marks and signs, in our own strokes: on the sheet, in SVG and
   PDF, and as text in a DXF file, which reads back as typed.
 - D2h, first part, **paragraphs in**: a DXF file's MTEXT is one label to a line, each where the file has it: on the left, in the middle

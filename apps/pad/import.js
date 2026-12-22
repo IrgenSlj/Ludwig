@@ -1,5 +1,6 @@
 // A DXF file drawn into the book as a figure (PLAN D2f). The pad calls the row `import_dxf` dry, as for an agent: this
-// pop-up shows what it says the file would make, takes a name and a unit, and commits on Import. No rule is here.
+// pop-up shows what it says the file would make, takes a name and a unit, and commits on Import. The files module reads
+// the file, again for each unit. No rule is here.
 
 import { Popup, actions, field, keys, note } from './popup.js';
 
@@ -7,7 +8,7 @@ const UNITS = ['mm', 'cm', 'm', 'in', 'ft'];
 
 export class Import {
   /**
-   * `files` reads the file's text; `fx` takes a commit's effect bits; `anchor()` is the key the pop-up stands beside;
+   * `files` reads the file; `fx` takes a commit's effect bits; `anchor()` is the key the pop-up stands beside;
    * `drafting()` loads the module that draws exactly, and answers whether it is there.
    */
   constructor({ pad, files, fx, send, toast, anchor, drafting }) {
@@ -18,12 +19,13 @@ export class Import {
   async open(file) {
     try {
       if (!(await this.drafting())) return; // told already
-      const dxf = await this.files.text(new Uint8Array(await file.arrayBuffer()));
-      this.args = { dxf, name: file.name.replace(/\.[^.]*$/, '') || file.name };
+      this.bytes = new Uint8Array(await file.arrayBuffer());
+      this.args = { name: file.name.replace(/\.[^.]*$/, '') || file.name };
+      await this.files.load();
     } catch (e) {
       return void this.toast(`${file.name} did not open: ${e.message}`);
     }
-    this.call();
+    await this.read();
     this.popup.show(this.anchor(), () => file.name, () => this.rows());
   }
 
@@ -31,8 +33,21 @@ export class Import {
     return this.popup.close();
   }
 
+  /** Reads the file in the unit chosen; until that is done there is nothing to import. */
+  async read() {
+    this.made = null;
+    try {
+      this.args.dxf = await this.files.read(this.bytes, this.args.unit);
+    } catch (e) {
+      this.args.dxf = null;
+      this.lines = [e.message];
+    }
+    this.call();
+  }
+
   /** What the pad says these arguments would make; a call that makes nothing says why. */
   call() {
+    if (!this.args.dxf) return;
     try {
       this.made = this.pad.call({ id: 'import_dxf', args: this.args, checks: [] });
       this.lines = this.made.notes ?? [];
@@ -43,9 +58,10 @@ export class Import {
   }
 
   rows() {
-    const set = (change) => {
+    const set = async (change) => {
       Object.assign(this.args, change);
-      this.call();
+      if ('unit' in change) await this.read();
+      else this.call();
       setTimeout(() => this.popup.fill());
     };
     const { name, unit } = this.args;

@@ -76,7 +76,7 @@ Outside the two crates:
     - `calibrate.js`: screen calibration against a card held to the glass.
     - `file.js`: the file key's panel: save, open, export an image or the open sheet as SVG, PDF or DXF, copy and
       paste the book, and the way to the settings. The files module (`files.wasm`, `crates/files-web`) writes the
-      sheet's file from the book's text and says what it left out, and reads a DXF file's bytes as text; it loads after first paint.
+      sheet's file from the book's text and says what it left out, and reads a DXF file into a drawing to import; it loads after first paint.
     - `settings.js`: the pen latch, the double tap's gap, when the keys rest, and the way to the screen size.
     - `rest.js`: the keys at rest (B20), by the display settings the chrome carries (`chrome.display.rest`). A
       group (the mode switch, tools, values, foot) fades after the pointer was last within `near` key widths of it,

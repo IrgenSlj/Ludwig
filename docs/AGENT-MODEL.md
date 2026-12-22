@@ -122,7 +122,7 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   stays. Its proposal tells all the strip then says, with what it takes from another page. `remove` takes it off.
 - **A new figure** (L5): over a saved book the row `new_figure` makes one, and the proposal names its id to open it by. In an
   open window the row is not offered: the sheets are the person's to add to (`other_sheet`).
-- **A file read in** (D2d): over a saved book the row `import_dxf` makes a figure of a DXF file's text. The proposal counts the
+- **A file read in** (D2d): over a saved book the row `import_dxf` makes a figure of a DXF file's text (the page hands it the drawing its files module read). The proposal counts the
   figure's items in place of listing them, and its `notes` tell the size and unit first, as a file may state the wrong one, then what was not read, changed or moved. A file that states no
   unit is refused until the call gives one. A big file goes in by the terminal, or by hand in the page: a model
   would have to write out its text.

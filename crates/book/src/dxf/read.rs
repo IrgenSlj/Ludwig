@@ -9,7 +9,8 @@
 mod blocks;
 mod words;
 
-use crate::hit::{Bounds, path_bounds};
+pub use super::drawing::{Drawing, Drawn};
+
 use crate::json::decimal;
 use crate::keyed::Keyed;
 use crate::model::{Body, Path, Place};
@@ -21,38 +22,6 @@ use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{EXTENT, RESOLUTION, Tol};
 use ludwig_plane::curve::{Circle, Refusal};
 use ludwig_plane::path::{self, Refused, Span};
-
-/// What a file's model holds that a figure can.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Drawing {
-    /// In the file's order.
-    pub items: Vec<Drawn>,
-    /// What is not read, by its kind and why, and how many.
-    pub unread: Keyed<String, usize>,
-    /// What is read and changed, the same way.
-    pub changed: Keyed<String, usize>,
-    /// Millimetres to a unit of the file.
-    pub unit: f64,
-    /// Taken off every coordinate, in mm.
-    pub moved: Vec2,
-}
-
-impl Drawing {
-    /// How wide and high its lines are, in mm; `None` when it has none.
-    pub fn size(&self) -> Option<Vec2> {
-        let bounds =
-            |item: &Drawn| if let Body::Path(p) = &item.body { path_bounds(&p.path, item.place) } else { None };
-        Bounds::of(self.items.iter().filter_map(bounds).flat_map(|b| [b.min, b.max])).map(|b| b.max - b.min)
-    }
-}
-
-/// One thing read.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Drawn {
-    pub body: Body,
-    pub place: Place,
-    pub dash: Dash,
-}
 
 /// Why a file is not read at all.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,7 +44,7 @@ impl std::fmt::Display for Unread {
             Unread::Binary => f.write_str("this is a binary DXF: save it as text (ASCII) DXF"),
             Unread::Broken { line } => write!(f, "this is not a DXF file: line {line} is no group code"),
             Unread::Cut => f.write_str("this DXF file is cut short: its end mark is missing"),
-            Unread::NoUnit => f.write_str("this file does not state its unit: say which one it is drawn in"),
+            Unread::NoUnit => write!(f, "this file does not state its unit: say which one it is drawn in: {UNITS}"),
             Unread::TooMuch => f.write_str("the blocks of this file draw more than a million things"),
         }
     }
@@ -90,6 +59,9 @@ pub fn text(bytes: &[u8]) -> String {
     let one = |b: &u8| if (0x80..0xa0).contains(b) { HIGH[usize::from(b - 0x80)] } else { char::from(*b) };
     std::str::from_utf8(bytes).map_or_else(|_| bytes.iter().map(one).collect(), str::to_owned)
 }
+
+/// The units [`unit`] knows.
+const UNITS: &str = "mm, cm, m, in or ft";
 
 /// The unit a person or a program names, in mm.
 pub fn unit(name: &str) -> Option<f64> {
@@ -116,6 +88,15 @@ fn stated(code: &str) -> Option<f64> {
         "14" => 100.0,
         _ => return None,
     })
+}
+
+/// Reads the model of a file as a call asks for it, its unit by name; a refusal is in words.
+pub fn asked(text: &str, unit: Option<&str>) -> Result<Drawing, String> {
+    let unit = match unit {
+        Some(name) => Some(self::unit(name).ok_or_else(|| format!("the unit is {UNITS}"))?),
+        None => None,
+    };
+    read(text, unit).map_err(|why| why.to_string())
 }
 
 /// Reads the model of a file; `unit`, in mm, stands before the one the file states.

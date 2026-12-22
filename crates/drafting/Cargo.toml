@@ -26,6 +26,8 @@ ludwig-book = { path = "../book" }
 ludwig-sketchbook = { path = "../sketchbook" }
 
 [features]
-default = ["analysis"]
+default = ["analysis", "dxf"]
 # Finds regions here. The page's drafting module goes without it and asks its host's analysis module (11.4a).
 analysis = []
+# Reads a DXF file here. The page goes without it, as its files module reads the file.
+dxf = []

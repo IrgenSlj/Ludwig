@@ -71,6 +71,12 @@ try {
   await on(tab, press, 'cm');
   got = await until(tab, shown, (s) => s?.can);
   check(got.pressed === 'cm' && /30 by 20 mm/.test(got.lines[0]), `and shows its size in it: ${JSON.stringify(got)}`);
+  // Back to the file's own word, which it does not have: what was read in centimetres is not kept.
+  await on(tab, press, 'As the file says');
+  got = await until(tab, shown, (s) => s?.pressed === 'As the file says');
+  check(!got?.can && /does not state its unit/.test(got?.lines[0]), `and asks again without it: ${JSON.stringify(got)}`);
+  await on(tab, press, 'cm');
+  await until(tab, shown, (s) => s?.can);
   // A name being typed is kept by the press of the mouse that ends it, and that press counts.
   const at = (what) => on(tab, (what) => {
     const all = [...document.querySelectorAll('#import.on input, #import.on button')];

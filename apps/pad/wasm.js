@@ -61,7 +61,7 @@ export class Analysis {
 
 /**
  * The files module (crates/files-web): a sheet as a file for another program, written from the book's text, and the
- * text of a file to read in.
+ * drawing in a file to import.
  */
 export class Files {
   /** `source` is the module's bytes or URL. */
@@ -88,10 +88,17 @@ export class Files {
     return { bytes: read(out), told: dec.decode(read(x.files_told())) };
   }
 
-  /** The text of a DXF file from its bytes. */
-  async text(bytes) {
-    const { x, read } = await this.give(bytes);
-    return dec.decode(read(x.files_text(bytes.length)));
+  /** The drawing a DXF file's bytes hold, in the unit named or in its own, for a call of `import_dxf`; throws as `write`. */
+  async read(bytes, unit = '') {
+    const head = enc.encode(`${unit}\n`);
+    const request = new Uint8Array(head.length + bytes.length);
+    request.set(head);
+    request.set(bytes, head.length);
+    const { x, read } = await this.give(request);
+    const out = x.files_read(request.length);
+    const answer = dec.decode(read(out & 0x7fffffff));
+    if (out & REFUSED) throw new Error(answer);
+    return JSON.parse(answer);
   }
 
   /** Puts a request into the module's buffer; the module, and what reads an answer of `len` bytes out of it. */

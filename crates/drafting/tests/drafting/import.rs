@@ -146,3 +146,28 @@ fn a_big_file_makes_a_short_proposal() {
     commit(&mut r);
     assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
 }
+
+/// The page reads the file in another module and hands over what it read (D2j): the same figure, in the same words.
+#[test]
+fn a_drawing_already_read_makes_the_same_figure() {
+    let text = file("9 $INSUNITS 70 6 ", WALL);
+    for unit in [None, Some("cm")] {
+        let made = |request: &Request| {
+            let mut r = framed();
+            r.pad.propose(request.clone()).unwrap();
+            let words = r.pad.proposal().unwrap().summary("import_dxf", "sheet-1");
+            commit(&mut r);
+            (words, r.pad.book().to_json())
+        };
+        let from_text = ask(&text, "Site", unit);
+        let mut from_read = from_text.clone();
+        let read = ludwig_book::dxf::read::asked(&text, unit).unwrap();
+        let json::Value::Obj(args) = &mut from_read.args else { panic!("arguments") };
+        args.iter_mut().find(|(k, _)| k == "dxf").unwrap().1 = json::parse(&json::to_string(&read)).unwrap();
+        assert_eq!(made(&from_text), made(&from_read));
+    }
+    let mut r = framed();
+    let args = json::parse(r#"{"name":"Site","dxf":{"unit":1}}"#).unwrap();
+    let why = r.pad.propose(Request { id: "import_dxf".into(), args, checks: vec![] }).unwrap_err().to_string();
+    assert!(why.contains("dxf") && why.contains("moved"), "{why}");
+}

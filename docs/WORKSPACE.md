@@ -34,7 +34,7 @@ The live graph for a host depends on its selected features.
 | cli | 6 | Native entry point, saved books, direct agent, stdio and HTTP hosts, comparison runner and backend selection | agent, book, drafting, geometry, geometry-occt, geometry-truck*, kernel, llm, local, mcp, qualify, sketchbook | engine, math, plane |
 | sketchbook-web | 6 | Pad and drafting Wasm exports, drafting imports for deferred analysis | drafting*, sketchbook | — |
 | analysis-web | 6 | Wasm export for region queries after first paint | plane | math |
-| files-web | 6 | The files module of the page: a sheet as SVG, PDF or DXF from the book's text, and what was left out, loaded after first paint | book | — |
+| files-web | 6 | The files module of the page: a sheet as SVG, PDF or DXF from the book's text, and what was left out; a DXF file as a drawing to import; loaded after first paint | book | — |
 | solid-web | 6 | The 3D module of the page: the open book's parts as solids on the own kernel, and the view they are seen and picked in, loaded when 3D is first opened | book, engine, kernel | math, plane |
 
 ## Migration boundaries

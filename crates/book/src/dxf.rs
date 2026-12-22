@@ -26,6 +26,7 @@ use ludwig_plane::curve::Curve;
 use ludwig_plane::path::Path;
 use std::fmt::Write;
 
+pub mod drawing;
 mod file;
 pub mod read;
 
