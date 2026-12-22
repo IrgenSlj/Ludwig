@@ -11,8 +11,8 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
-- **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: group 4
-  of [the six groups](#the-order-six-groups-v123-owner-2026-12-22), families (R5). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+- **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Families are built (R5). Next: the
+  size pass, the end of group 4 of [the six groups](#the-order-six-groups-v123-owner-2026-12-22). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -57,11 +57,12 @@ the group is dissolved; a copy of a group is a group of its own.
 **3. A section of the model on a page.** S1b is done 2026-12-22: a line on a figure cuts the parts exactly, by hand and by call. The cut is a
 figure that a page shows at 1:N and a dimension reads. It follows the drawing in the step of each change, in the page and in a saved book.
 
-**4. Families, then the size pass**
+**4. Families, then the size pass.** R5 is done 2026-12-22: a door and a window made from blocks change by typed values, by hand and by call. Rules go
+one way, from a value to the block's own edges; each type is drawn and checked before it is kept, and what breaks is named.
 
 | Step | Work | Done when |
 |---|---|---|
-| R5 | Families: a block with named values (V109, V111) | A door and a window, made from blocks, change by typed values. Rules run one way, from values to the block's own named lines. Each type is drawn and checked before a rule is kept, and what breaks is named. By hand and by call; the agent's guess from examples comes last. Then a size pass on the pad and the drafting module, and both limits set down to what is measured (V117, V122). |
+| Size | The size pass on the pad and the drafting module (V117, V122) | Both modules are measured by function, what is wasteful goes, and both limits are set down to what is measured. |
 
 **5. Solid cuts, flat and curved in one** (one design, one set of bodies, one comparison with OCCT; the flat cases pass before a curved one starts)
 
@@ -75,6 +76,7 @@ figure that a page shows at 1:N and a dimension reads. It follows the drawing in
 | Step | Work | Done when |
 |---|---|---|
 | N3.7e | An agent's address that stays (V105) | A second `ludwig draft open` of a drawing gives the same address and token, kept in the person's settings that only they can read. A taken port is said, and a flag makes a new token. |
+| R5b | The agent guesses a family from examples (V111) | From two or three drawn sizes of one door an agent makes one block with values and types, checked as any family. Last. |
 | D1d | Any language: a person's own fonts | The owner's idea (V102). Researched and designed; a font only fills in labels our lettering can't write (owner, 2026-12-22). A font file read in our own code, the outlines of the letters used kept in the book, and a small list to add and remove fonts. A label our lettering can write stays in it; one it can't goes, whole, to the first font with all its letters. A font that forbids embedding is refused by name. |
 
 ### The ground first (V95 to V97)

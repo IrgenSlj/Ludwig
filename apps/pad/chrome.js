@@ -5,6 +5,7 @@
 // settings, and full screen hides them all. Every key sends a command; nothing here decides.
 
 import { esc, railEdge } from './dom.js';
+import { CopyFields } from './family.js';
 import { keyIcon } from './icons.js';
 import { key, Column } from './keys.js';
 import { Tools } from './tools.js';
@@ -60,6 +61,7 @@ export class Chrome {
     this.tangentRadius = $('#tangent-radius');
     this.polygonSides = $('#polygon-sides');
     this.cornerLength = $('#corner-length');
+    this.copyFields = new CopyFields($('#copy-fields'), send);
     this.arrayFields = [$('#array-first'), $('#array-second')];
     this.arrayNumbers = ARRAYS.map((a) => [...a.numbers]);
     for (const field of [this.tangentRadius, this.polygonSides, this.cornerLength, ...this.arrayFields]) {
@@ -264,6 +266,9 @@ export class Chrome {
     else if (s.tool === 'place_block') say.push(block
       ? 'Pick where the base of the block goes · the number turns it, in degrees'
       : 'No block yet: select some lines, then Make block');
+    else if (s.tool === 'named_value') say.push(st.selected
+      ? 'Pick the edge that goes, parallel to it'
+      : 'Pick the edge that stays, or an arc for its radius');
     else if (s.tool === 'take_apart') say.push('Pick a copy of a block: its lines become the sheet’s own');
     else if (s.tool === 'section') say.push([
       'Pick where the section line starts',
@@ -279,7 +284,7 @@ export class Chrome {
     const polylineMode = s.tool === 'polyline' && st.choice;
     if (s.tool === 'polyline' && !polylineMode) say.push('Pick the start, then the next vertex');
     if (polylineMode) say.push('Pick the next vertex · Enter ends · Tab changes segment type');
-    const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon', 'offset', 'move_edge', 'array'].includes(s.tool) || polylineMode || figure || block;
+    const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon', 'offset', 'move_edge', 'named_value', 'array'].includes(s.tool) || polylineMode || figure || block;
     if (st.choice && !hasMode && !['place_view', 'place_block', 'section'].includes(s.tool)) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
@@ -287,7 +292,8 @@ export class Chrome {
     const polygon = s.tool === 'polygon';
     const corner = ['fillet', 'chamfer', 'offset', 'move_edge', 'place_view', 'place_block', 'extrude'].includes(s.tool);
     const array = s.tool === 'array';
-    box.classList.toggle('numeric-tool', tangent || polygon || corner || array);
+    const copies = this.copyFields.render(s);
+    box.classList.toggle('numeric-tool', tangent || polygon || corner || array || copies);
     this.arrayMode = st.choice?.[0] ?? 0;
     // The tool in hand keeps both ways' numbers; a new one starts from the usual ones, and so do the fields.
     if (!array) this.arrayNumbers = ARRAYS.map((a) => [...a.numbers]);
@@ -339,6 +345,9 @@ export class Chrome {
       this.toolMode.removeAttribute('aria-pressed');
     } else if (s.tool === 'move_edge') {
       this.toolMode.textContent = 'Opposite edge too';
+      this.toolMode.setAttribute('aria-pressed', String(st.choice?.[0] === 1));
+    } else if (s.tool === 'named_value') {
+      this.toolMode.textContent = 'About the middle';
       this.toolMode.setAttribute('aria-pressed', String(st.choice?.[0] === 1));
     } else if (array) {
       this.toolMode.textContent = ARRAYS[this.arrayMode].name;

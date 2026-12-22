@@ -74,6 +74,7 @@ Outside the two crates:
       its Edit the kind, weight, line and colour. A tap picks the layer for what is drawn and lays the selection on it.
     - `sheet.js`: a sheet's settings in a pop-up beside the layers: tone, paper and size, stand or landscape,
       edge, scale, the title block's words, edit paper, remove.
+    - `family.js`: a block's named values and types as a table in those settings, and the type and numbers beside a picked copy.
     - `import.js`: a DXF file, picked with Open file or dropped, in a pop-up: what the row `import_dxf` says it would make, a
       name, a unit, a line weight for each colour the file gives none, Import.
     - `calibrate.js`: screen calibration against a card held to the glass.

@@ -267,6 +267,13 @@ body:not(.full) #tool-mode{pointer-events:auto}
 #tangent-radius,#polygon-sides,#corner-length,#array-first,#array-second{pointer-events:auto;font:inherit;width:7em;padding:2px 6px;border:1px solid var(--rule);border-radius:6px;color:var(--ink);background:var(--paper);user-select:text}
 #polygon-sides,#array-first,#array-second{width:4em}
 #polygon-sides:invalid,#corner-length:invalid,#array-first:invalid,#array-second:invalid{border-color:var(--latch)}
+#copy-fields{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;pointer-events:auto}
+#copy-fields[hidden]{display:none}
+#copy-fields :is(input,select){font:inherit;padding:2px 6px;border:1px solid var(--rule);border-radius:6px;color:var(--ink);background:var(--paper);user-select:text}
+#copy-fields input{width:5em;margin-left:5px}
+.family{border-collapse:collapse;font-size:12px;color:var(--muted)}
+.family td{padding:1px 6px 1px 0}
+.family input{width:5.5em;font:inherit;color:var(--ink);padding:3px 6px;border:1px solid var(--rule);border-radius:6px;background:#fff}
 #hint.latched::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--latch)}
 #toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:6px 14px;background:var(--ink);color:var(--paper);border-radius:999px;font-size:13px;opacity:0;transition:opacity .14s;pointer-events:none;z-index:6}
 #toast.on{opacity:1}
@@ -297,7 +304,7 @@ body:not(.full) #tool-mode{pointer-events:auto}
 <div id="modes" role="toolbar" aria-label="Modes"></div>
 <div id="file" class="panel" role="dialog" aria-label="File"></div>
 <div id="settings" class="panel" role="dialog" aria-label="Settings"></div>
-<div id="hint"><span role="status"></span><button id="tool-mode" type="button" title="Change mode (Tab)" hidden></button><input id="tangent-radius" type="number" step="any" min="0" inputmode="decimal" aria-label="Circle radius in sheet units" placeholder="Radius" hidden><input id="polygon-sides" type="number" step="1" min="3" max="65535" value="6" required inputmode="numeric" aria-label="Polygon sides" title="Polygon sides" hidden><input id="corner-length" type="number" step="any" min="0" value="10" required inputmode="decimal" hidden><input id="array-first" type="number" step="1" inputmode="numeric" value="3" hidden><input id="array-second" type="number" step="any" inputmode="decimal" value="2" hidden></div>
+<div id="hint"><span role="status"></span><button id="tool-mode" type="button" title="Change mode (Tab)" hidden></button><input id="tangent-radius" type="number" step="any" min="0" inputmode="decimal" aria-label="Circle radius in sheet units" placeholder="Radius" hidden><input id="polygon-sides" type="number" step="1" min="3" max="65535" value="6" required inputmode="numeric" aria-label="Polygon sides" title="Polygon sides" hidden><input id="corner-length" type="number" step="any" min="0" value="10" required inputmode="decimal" hidden><input id="array-first" type="number" step="1" inputmode="numeric" value="3" hidden><input id="array-second" type="number" step="any" inputmode="decimal" value="2" hidden><div id="copy-fields" role="group" aria-label="Type and values of the copy" hidden></div></div>
 <div id="toast" role="alert"></div>
 <!-- File key: the column mark alone in red, angles and cladding (DECISIONS "The mark"). -->
 <template id="mark"><svg aria-hidden='true' xmlns='http://www.w3.org/2000/svg' viewBox='-121 -121 242 242'><g fill='#C4401F'><path d='M4.5,-4.5 L89.5,-4.5 L89.5,-12.5 A4,4 0 0 0 85.5,-16.5 L28.5,-16.5 A12,12 0 0 1 16.5,-28.5 L16.5,-85.5 A4,4 0 0 0 12.5,-89.5 L4.5,-89.5 Z'/><path d='M4.5,4.5 L4.5,89.5 L12.5,89.5 A4,4 0 0 0 16.5,85.5 L16.5,28.5 A12,12 0 0 1 28.5,16.5 L85.5,16.5 A4,4 0 0 0 89.5,12.5 L89.5,4.5 Z'/><path d='M-4.5,4.5 L-89.5,4.5 L-89.5,12.5 A4,4 0 0 0 -85.5,16.5 L-28.5,16.5 A12,12 0 0 1 -16.5,28.5 L-16.5,85.5 A4,4 0 0 0 -12.5,89.5 L-4.5,89.5 Z'/><path d='M-4.5,-4.5 L-4.5,-89.5 L-12.5,-89.5 A4,4 0 0 0 -16.5,-85.5 L-16.5,-28.5 A12,12 0 0 1 -28.5,-16.5 L-85.5,-16.5 A4,4 0 0 0 -89.5,-12.5 L-89.5,-4.5 Z'/></g><path d='M-23,-97.5 A4.5,4.5 0 0 1 -18.5,-102 L18.5,-102 A4.5,4.5 0 0 1 23,-97.5 L23,-27 A4,4 0 0 0 27,-23 L97.5,-23 A4.5,4.5 0 0 1 102,-18.5 L102,18.5 A4.5,4.5 0 0 1 97.5,23 L27,23 A4,4 0 0 0 23,27 L23,97.5 A4.5,4.5 0 0 1 18.5,102 L-18.5,102 A4.5,4.5 0 0 1 -23,97.5 L-23,27 A4,4 0 0 0 -27,23 L-97.5,23 A4.5,4.5 0 0 1 -102,18.5 L-102,-18.5 A4.5,4.5 0 0 1 -97.5,-23 L-27,-23 A4,4 0 0 0 -23,-27 Z' fill='none' stroke='#C4401F' stroke-width='6'/></svg></template>

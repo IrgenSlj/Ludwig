@@ -4,6 +4,7 @@
 // book as the pad answers.
 
 import { h } from './dom.js';
+import { familyRows } from './family.js';
 import { Popup, keys, choose, slider, field, actions, note } from './popup.js';
 
 const EDGES = [
@@ -56,7 +57,7 @@ export class SheetSettings {
 
   /** Builds the rows again, but not under a field being typed in: they wait until it is left. */
   fill() {
-    if (!document.activeElement?.matches('.field input')) this.popup.fill();
+    if (!document.activeElement?.matches('.field input, .family input')) this.popup.fill();
   }
 
   close() {
@@ -99,6 +100,7 @@ export class SheetSettings {
       trace ? slider('Opacity', { min: 0, max: 0.9, step: 0.05, value: sh.veil }, (veil) => look({ veil })) : null,
       sh.page ? this.scale(sh) : sh.figure ? note('Drawn in model mm') : sh.scale ? note(`Over the model at 1:${round(sh.scale)}`) : null,
       ...(sh.page && s.prints ? this.prints(sh) : []),
+      ...(s.layers ? familyRows(sh, (cmd) => this.block(sh, cmd)) : []),
       ...(sized && sh.page ? this.title(sh) : []),
       actions([
         trace
@@ -108,6 +110,14 @@ export class SheetSettings {
         { text: 'Remove', icon: 'remove', danger: true, disabled: top === 0, run: () => this.send({ do: 'delete_sheet', sheet: sh.id }) },
       ]),
     ];
+  }
+
+  /** A change of a block's values. The tool that names one works in the block, so that is opened and the windows close. */
+  block(sh, cmd) {
+    if (cmd.do !== 'run') return this.send(cmd);
+    if (sh.id !== this.state.sheet && !this.send({ do: 'select', sheet: sh.id })) return false;
+    if (this.send(cmd)) this.done();
+    return true;
   }
 
   /** A page's scale: one of the standard scales, or not to scale. */
