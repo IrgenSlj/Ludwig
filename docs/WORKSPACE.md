@@ -17,7 +17,7 @@ The live graph for a host depends on its selected features.
 | math | 0 | K0 numbers, tolerances, transforms, predicates, intervals, roots, intersections, loop integrals, angles and stable sort | — | — |
 | plane | 0 | [2D kernel](PLANE.md). Analytic paths, intersections, guides, snaps, constructions, arrangements, regions, analysis protocol and lettering | math | — |
 | ops | 1 | [Command table](COMMANDS.md), lifecycle, default keys, modes and display settings | — | — |
-| geometry | 1 | 3D units, budgets, validated profiles and segment IDs, placement, map conversion and `KernelAdapter` | — | — |
+| geometry | 1 | 3D units, budgets, validated profiles and segment IDs, placement, map conversion and `KernelAdapter` | math | — |
 | material | 2 | Section hatch catalogue, patterns, exact clipping to regions with holes, density and pens by scale | math | — |
 | kernel | 2 | [Solid kernel](KERNEL.md), stage K1. Closed bodies of flat faces, the checks a draft must pass and exact measures. Nothing uses it yet | math | — |
 | geometry-occt | 2 | Native comparison bridge. The default stub reports `BackendUnavailable` until the native feature is enabled | geometry | — |
@@ -43,7 +43,7 @@ boundary with its first test. The [queue](../PLAN.md#now-and-next) determines wh
 | Trigger | Rust ownership and allowed imports | Test that permits the move |
 |---|---|---|
 | Saved documents | Native hosts use `preview::saved_file` for local locking and replacement. `engine::persist` and the book codec own validation and bytes. | Competing writers, interruption, recovery and reopen for each file family |
-| Profile handoff | `geometry` gains `math` for profile integrals. At K2 add `plane` for checked loop sets. Keep coordinate conversion at the boundary. | The same holes, orientation, area and source intervals survive drafting and extrusion |
+| Profile handoff | `geometry` measures profiles and sections with `math` (V51.6). At K2 add `plane` for checked loop sets. Keep coordinate conversion at the boundary. | The same holes, orientation, area and source intervals survive drafting and extrusion |
 | K2 | `kernel` stands at layer 2 on `math` (K1). At K2 import `geometry` and `plane`. Implement the adapter inside `kernel`. A host injects it into `engine`. | Checker rejects damaged bodies. The engine runs the prism fixture without importing an implementation |
 | First linked figure | Extract authored data, durable IDs and migrations into `model` at layer 2 on `math` and `plane`. Leave legacy decoding and conversion to `geometry` types in `engine`. | An old file reopens. Two views share one driving parameter before adding the solid |
 | First linked edit | In `engine`, separate evaluation from the session. Both use `model`. Evaluation uses `geometry`. Domain commands prepare changes and the session alone publishes. | One history entry covers the figure, feature and sheets. Cancellation and stale work publish nothing |

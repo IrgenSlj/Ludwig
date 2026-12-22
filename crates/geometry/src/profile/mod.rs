@@ -5,9 +5,11 @@
 //! `orient2d` predicate for line pairs and an explicit, declared coincidence
 //! tolerance for curved pairs.
 //!
-//! The curves are in `curve`, the predicates and intersections in `intersect`;
-//! this file validates and measures whole profiles.
+//! The curves are in `curve`, the predicates and intersections in `intersect`,
+//! the areas of boundaries and sections in `area`; this file validates and
+//! measures whole profiles.
 
+mod area;
 mod curve;
 mod intersect;
 
@@ -16,11 +18,11 @@ use std::f64::consts::TAU;
 use std::fmt;
 
 use glam::DVec2;
+use ludwig_math::area::LoopError;
 
+pub use area::{SectionEdge, loop_signed_area, section_area};
 pub use curve::Curve2;
 pub use intersect::segments_intersect_exact;
-
-use intersect::orient;
 
 /// Persistent identity of an authored segment. Survives regeneration and save.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -194,7 +196,14 @@ impl Profile {
                 }
             }
         }
-        let signed_area: f64 = segments.iter().map(|s| s.curve.signed_area_term()).sum();
+        let curves: Vec<_> = segments.iter().map(|s| s.curve).collect();
+        let signed_area = area::signed_area(&curves, tol_mm).map_err(|e| match e {
+            LoopError::ArcRadius { index } => ProfileError::ArcRadiusMismatch {
+                segment: segments[index].id.clone(),
+                deviation_mm: curves[index].distance_to_point(curves[(index + 1) % n].start()),
+            },
+            LoopError::Shape | LoopError::NonFinite => ProfileError::NonFinite { segment: segments[0].id.clone() },
+        })?;
         if signed_area.abs() <= tol_mm * tol_mm {
             return Err(ProfileError::ZeroArea { area_mm2: signed_area });
         }
@@ -270,35 +279,6 @@ pub struct Clearance {
     pub distance_mm: f64,
     pub segment: SegmentId,
     pub other_segment: SegmentId,
-}
-
-/// Signed area of a closed loop given as ordered edges with start, mid and end
-/// points; circular edges add their circular segment. Used to measure section
-/// loops reported by a kernel. Returns `None` for a curve kind it cannot
-/// integrate exactly.
-pub fn loop_signed_area(edges: &[(bool, DVec2, DVec2, DVec2, Option<f64>)]) -> Option<f64> {
-    let mut area = 0.0;
-    for &(is_circle, s, m, e, radius) in edges {
-        area += 0.5 * s.perp_dot(e);
-        if is_circle {
-            let r = radius?;
-            let turn = orient(s, m, e);
-            if turn == 0.0 {
-                return None;
-            }
-            // Central angle subtended by the chord, on the side of the mid point.
-            let half_chord = (s.distance(e) / (2.0 * r)).clamp(0.0, 1.0);
-            let small = 2.0 * half_chord.asin();
-            // The mid point is on the far side of the centre for a major arc.
-            let chord_mid = (s + e) * 0.5;
-            let sagitta = m.distance(chord_mid);
-            let theta = if sagitta > r { TAU - small } else { small };
-            // Mid point to the right of travel (turn < 0) means a clockwise arc.
-            let theta = if turn > 0.0 { theta } else { -theta };
-            area += 0.5 * r * r * (theta - theta.sin());
-        }
-    }
-    Some(area)
 }
 
 #[cfg(test)]

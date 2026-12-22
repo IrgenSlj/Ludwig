@@ -648,6 +648,7 @@ name = "ludwig-geometry"
 version = "0.0.0"
 dependencies = [
  "glam",
+ "ludwig-math",
  "robust",
 ]
 

@@ -1,5 +1,5 @@
-//! Exact planar curves: lines and circular arcs, with their length, area term,
-//! distances and winding.
+//! Exact planar curves: lines and circular arcs, with their length, distances
+//! and winding.
 
 use std::f64::consts::TAU;
 
@@ -81,20 +81,6 @@ impl Curve2 {
                 let a0 = (from - center).to_angle();
                 let a = a0 + self.sweep().unwrap_or(0.0) * t;
                 center + DVec2::from_angle(a) * radius
-            }
-        }
-    }
-
-    /// Contribution of this segment to the signed area of a closed boundary:
-    /// the chord's shoelace term plus, for an arc, the circular segment between
-    /// chord and arc. Exact for lines and circular arcs.
-    pub fn signed_area_term(&self) -> f64 {
-        let chord = 0.5 * self.start().perp_dot(self.end());
-        match *self {
-            Self::Line { .. } => chord,
-            Self::Arc { radius, .. } => {
-                let theta = self.sweep().unwrap_or(0.0);
-                chord + 0.5 * radius * radius * (theta - theta.sin())
             }
         }
     }

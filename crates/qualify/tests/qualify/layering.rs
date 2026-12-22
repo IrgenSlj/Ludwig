@@ -21,7 +21,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("kernel", &["ludwig-math"]),
     // Ludwig's 2D drafting in the sketchbook's session: references, the batch, the plugged tools.
     ("drafting", &["ludwig-material", "ludwig-math", "ludwig-ops", "ludwig-plane", "ludwig-sketchbook"]),
-    ("geometry", &[]),
+    // The 3D contract measures boundaries with the shared integrals.
+    ("geometry", &["ludwig-math"]),
     ("geometry-occt", &["ludwig-geometry"]),
     ("geometry-truck", &["ludwig-geometry"]),
     ("engine", &["ludwig-geometry"]),

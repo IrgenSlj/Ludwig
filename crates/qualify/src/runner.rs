@@ -6,8 +6,8 @@ use std::path::Path;
 use std::time::Instant;
 
 use ludwig_geometry::budget::Quantity;
-use ludwig_geometry::kernel::{Bounds, CurveKind, KernelAdapter, SectionPlane, ShapeKey};
-use ludwig_geometry::profile::loop_signed_area;
+use ludwig_geometry::kernel::{Bounds, CurveKind, EdgeInfo, KernelAdapter, SectionPlane, ShapeKey};
+use ludwig_geometry::profile::section_area;
 use ludwig_geometry::units::LengthUnit;
 use ludwig_geometry::{DVec2, DVec3};
 use serde_json::json;
@@ -230,33 +230,21 @@ impl Run<'_> {
         self.check(Check::equal(format!("{label}.section.loops"), spec.loops, loops.len()));
         self.check(Check::equal(format!("{label}.section.all_closed"), true, loops.iter().all(|l| l.closed)));
         let xy = |p: [f64; 3]| DVec2::new(p[0], p[1]);
-        let areas: Vec<Option<f64>> = loops
-            .iter()
-            .map(|l| {
-                let edges: Vec<_> = l
-                    .edges
-                    .iter()
-                    .map(|e| (e.kind == CurveKind::Circle, xy(e.start), xy(e.mid), xy(e.end), e.radius))
-                    .collect();
-                loop_signed_area(&edges)
-            })
-            .collect();
-        if areas.iter().any(Option::is_none) || areas.is_empty() {
+        let edge = |e: &EdgeInfo| (e.kind == CurveKind::Circle, xy(e.start), xy(e.mid), xy(e.end), e.radius);
+        let planar: Vec<Vec<_>> = loops.iter().map(|l| l.edges.iter().map(edge).collect()).collect();
+        let Some(net) = section_area(&planar) else {
             self.check(Check::flag(
                 format!("{label}.section.integrable"),
                 false,
                 json!("loop with a curve that cannot be integrated"),
             ));
             return;
-        }
-        let abs: Vec<f64> = areas.iter().map(|a| a.unwrap().abs()).collect();
-        let outer = (0..abs.len()).max_by(|&a, &b| abs[a].total_cmp(&abs[b])).unwrap();
-        let net = abs[outer] - abs.iter().enumerate().filter(|&(i, _)| i != outer).map(|(_, a)| a).sum::<f64>();
+        };
         self.num(format!("{label}.section.net_area"), Quantity::Area, net_area, net);
         let tol = self.f.budget.linear_mm();
-        let arcs = loops[outer]
-            .edges
+        let arcs = loops
             .iter()
+            .flat_map(|l| &l.edges)
             .filter(|e| {
                 e.kind == CurveKind::Circle && e.radius.is_some_and(|r| (r - spec.outer_arc_radius_mm).abs() <= tol)
             })
