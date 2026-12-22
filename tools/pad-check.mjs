@@ -13,13 +13,11 @@ import { fBytes } from './pad-check/files.mjs';
 import { regionBench } from './pad-check/regions.mjs';
 import './pad-check/autosave.mjs';
 import './pad-check/beside.mjs';
-import './pad-check/label.mjs';
-import './pad-check/title.mjs';
-import './pad-check/import.mjs';
-import './pad-check/model.mjs';
-import './pad-check/strata.mjs';
-import { storeReport } from './pad-check/store.mjs';
-import { sBytes, solidReport } from './pad-check/solid.mjs';
+
+// The parts that open a browser come after the timed ones above: parts imported together run together, and six browsers
+// starting beside the pen once made its slowest inputs three times slower (2026-12-22).
+const page = (part) => import(`./pad-check/${part}.mjs`);
+const [{ storeReport }, { sBytes, solidReport }] = await Promise.all(['store', 'solid', 'label', 'title', 'import', 'model', 'strata'].map(page));
 
 const { size: gzip, zlib } = gzipSize(bytes);
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);
