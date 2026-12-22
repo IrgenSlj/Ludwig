@@ -12,7 +12,7 @@ bottom left.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
 - **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: one
-  real drawing from file to issued page (R2, R3). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+  real drawing from file to issued page (M1, M2, R2, R3). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -122,6 +122,8 @@ time; a house that comes out 39 mm wide is doubted before Import, with its size 
 
 | Step | Work | Done when |
 |---|---|---|
+| M1 | One modelling space, and the sheets apart (V107) | Ludwig opens in the modelling space. The figures on the plan show there together, at their true places from 0,0,0, and 3D shows the same space. Pages are listed in a section of their own, Sheets. The pad keeps its sheets and traces. |
+| M2 | The space looks grounded (V107) | The owner has chosen from a picture. 2D and 3D show the same quiet ground and a small mark at 0,0,0, without a grid or coloured axes. |
 | R2 | From a file to an issued page | Layers come in as line weights and colours that can be set together. Each of the two drawings goes on a page at 1:50 or 1:100 with dimensions, labels and a title block, and leaves as PDF and DXF. Each thing that is missing or awkward is a row in BACKLOG. |
 | D1e | Text on a page in standard heights (V103) | A label or dimension set by hand on a page takes the nearest of 1.8, 2.5, 3.5, 5, 7 and 10 mm at the paper's scale. The pad's sketches and an agent's typed heights stay as given. |
 | R3 | Symbols: drawn once, placed many times | Waits for the owner's word (BACKLOG). |
