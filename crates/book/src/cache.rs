@@ -29,7 +29,7 @@ impl Derived {
         let shape = Shape::of(book, item);
         let bounds = shape.bounds();
         let parts = match (&item.body, &shape) {
-            (Body::View(view), _) => placed::parts(book, view, item),
+            (Body::View(view), _) => placed::parts(book, view, item.place, item.pen()),
             (_, Shape::Line(nodes)) => paint::item(item, nodes),
             (_, Shape::Stretches(all)) => paint::stretches(all, item.pen()),
             _ => paint::item(item, &[]),

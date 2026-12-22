@@ -176,7 +176,7 @@ pub static DESIGN: Profile = Profile {
         },
         &Group { id: "annotate", name: "Annotate", rows: &[&s::DIMENSION, &s::TEXT, &s::HATCH, &l::BOUNDARY] },
         &Group { id: "area", name: "Area", rows: &[&l::AREA] },
-        &Group { id: "issue", name: "Issue", rows: &[&s::EDIT_PAPER] },
+        &Group { id: "issue", name: "Issue", rows: &[&s::EDIT_PAPER, &l::PLACE_VIEW] },
     ],
     awake: true,
 };

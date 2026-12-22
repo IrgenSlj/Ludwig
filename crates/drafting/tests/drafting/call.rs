@@ -82,7 +82,8 @@ fn a_polyline_called_is_the_hand_to_the_bit() {
 #[test]
 fn each_advertised_example_is_a_successful_dry_call() {
     use ludwig_book::edit::{self, Edit, History, Stamp};
-    use ludwig_book::model::{ItemId, Path};
+    use ludwig_book::frame::Frame;
+    use ludwig_book::model::{Anchor, ItemId, Path, SheetId, SheetKind};
     use ludwig_plane::path::{Path as PlanePath, Span};
     use ludwig_sketchbook::pad::Command;
 
@@ -106,8 +107,19 @@ fn each_advertised_example_is_a_successful_dry_call() {
         pen: r.pad.style().pen,
         body: Body::Path(Path::new(PlanePath::new(Point2::new(40.0, 40.0), &spans, TOL).unwrap(), 1.0)),
     };
-    edit::commit(&mut book, &mut History::default(), vec![stop, room], Stamp { nonce: 1, at_ms: 2 }).unwrap();
+    // The figure the view example shows, under the page.
+    let page = r.pad.active_sheet().clone();
+    let plan = Edit::AddSheet {
+        id: SheetId("plan".into()),
+        name: "Plan".into(),
+        kind: SheetKind::Paper,
+        anchor: Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) },
+    };
+    let under = Edit::MoveSheet { sheet: SheetId("plan".into()), above: None };
+    edit::commit(&mut book, &mut History::default(), vec![stop, room, plan, under], Stamp { nonce: 1, at_ms: 2 })
+        .unwrap();
     r.pad.command(Command::Load { book: book.to_json() }).unwrap();
+    assert_eq!(r.pad.active_sheet(), &page);
     let before = r.pad.book().to_json();
     let base = r.pad.revision();
     for (entry, call) in ENTRIES.iter().filter_map(|entry| entry.call().map(|call| (entry, call))) {

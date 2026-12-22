@@ -9,8 +9,8 @@ use crate::Point2;
 use crate::Vec2;
 use crate::frame::Frame;
 use crate::hatch;
-use crate::hit::{Bounds, Shape};
-use crate::model::{Anchor, Body, Book, Dimension, Fill, Item, Place, Sheet, View};
+use crate::hit::{Bounds, Shape, path_bounds};
+use crate::model::{Anchor, Body, Book, Dimension, Fill, Item, Pen, Place, Sheet, View};
 use crate::outline::line_radius;
 use crate::paint::{self, Geom, Part};
 use crate::view::CSS_PX_PER_MM;
@@ -29,6 +29,24 @@ pub fn is_figure(sheet: &Sheet) -> bool {
 /// Whether a sheet can hold a view: paper with no scale of its own, as the scale is the view's.
 pub fn holds_views(anchor: &Anchor) -> bool {
     matches!(anchor, Anchor::Page { scale: None } | Anchor::DrawingSheet { .. })
+}
+
+/// The live figures a view can show, in the order of the stack.
+pub fn figures(book: &Book) -> impl Iterator<Item = &Sheet> {
+    book.sheets.iter().filter(|s| !s.head.meta.deleted && is_figure(s))
+}
+
+/// Where a view of `figure` at 1:`scale` lies when the middle of what it shows is at `at`. The middle is of the lines'
+/// and areas' own geometry, whatever pens drew them; an empty figure has its origin there.
+pub fn centred(figure: &Sheet, scale: f64, at: Point2) -> Place {
+    let extent = |item: &Item| match &item.body {
+        Body::Path(p) => path_bounds(&p.path, item.place),
+        Body::Hatch(h) => Bounds::of(h.boundary.iter().map(|&p| item.place.apply(p))),
+        _ => None,
+    };
+    let all = Bounds::of(figure.live().filter_map(extent).flat_map(|b| [b.min, b.max]));
+    let middle = all.map_or(Point2::ORIGIN, |b| b.min.lerp(b.max, 0.5));
+    Place::translate(at - Point2::ORIGIN - middle.to_vec() * (1.0 / scale))
 }
 
 /// The figure a view shows; `None` when it is deleted or not on a plane.
@@ -125,15 +143,15 @@ pub(crate) fn shape(book: &Book, view: &View, place: Place) -> Shape {
 
 /// What a view draws on its page. A frame stands for what it cannot show: nothing at all, or a hatch too fine at
 /// this scale. A page prints no frame and names the item instead.
-pub(crate) fn parts(book: &Book, view: &View, at: &Item) -> Vec<Part> {
+pub fn parts(book: &Book, view: &View, place: Place, pen: Pen) -> Vec<Part> {
     let frame = |ring: Vec<Point2>, colour| Part { geom: Geom::Frame(ring), colour };
     let mut out = Vec::new();
-    for item in laid(book, view, at.place) {
-        let pen = item.pen();
+    for item in laid(book, view, place) {
+        let line = item.pen();
         if let Body::Hatch(h) = &item.body
             && hatch::fault(h, item.size).is_some()
         {
-            out.push(frame(h.boundary.iter().map(|&p| item.place.apply(p)).collect(), paint::colour(pen)));
+            out.push(frame(h.boundary.iter().map(|&p| item.place.apply(p)).collect(), paint::colour(line)));
             continue;
         }
         let from = out.len();
@@ -142,11 +160,11 @@ pub(crate) fn parts(book: &Book, view: &View, at: &Item) -> Vec<Part> {
         if let Body::Path(_) = item.body
             && let Some(Part { geom: Geom::Path { width, .. }, .. }) = out.get_mut(from)
         {
-            *width = 2.0 * line_radius(pen.medium, pen.size, PAPER);
+            *width = 2.0 * line_radius(line.medium, line.size, PAPER);
         }
     }
     if out.is_empty() {
-        out.push(frame(empty(at.place).to_vec(), paint::colour(at.pen())));
+        out.push(frame(empty(place).to_vec(), paint::colour(pen)));
     }
     out
 }

@@ -115,6 +115,7 @@ fn inspection_pages_live_items_and_discovery_lists_only_callable_rows() {
         "scale",
         "array",
         "hatch",
+        "place_view",
     ] {
         assert!(callable.iter().any(|name| name == id));
     }

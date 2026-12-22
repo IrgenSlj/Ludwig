@@ -143,6 +143,7 @@ fn the_rows_are_the_callable_catalogue() {
                 "array",
                 "hatch",
                 "dimension",
+                "place_view",
                 "edit_paper"
             ]
         );

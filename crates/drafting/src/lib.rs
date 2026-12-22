@@ -17,6 +17,7 @@ pub mod mark;
 mod move_edge;
 mod offset;
 mod operator;
+mod place_view;
 pub mod refs;
 mod region;
 mod section;
@@ -48,7 +49,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 22] = [
+pub static ENTRIES: [Entry; 23] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -325,6 +326,18 @@ pub static ENTRIES: [Entry; 22] = [
                 dimension::call,
                 r#"{"a":{"on":"end","curve":{"item":"wall"},"t":0},"b":{"on":"end","curve":{"item":"wall"},"t":1},"line":{"on":"end","curve":{"item":"beam"},"t":0},"along":0,"text":"3000"}"#,
             )),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "place_view",
+        cmd: &ludwig::PLACE_VIEW,
+        name: "Place view",
+        kind: Kind::Plug(Plug {
+            id: "exact_place_view",
+            make: place_view::tool,
+            controls: &[],
+            call: Some(Call::new(place_view::call, r#"{"figure":"plan","scale":50,"middle":[105,150]}"#)),
         }),
         medium: None,
     },

@@ -30,6 +30,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("array", &["items", "columns", "rows", "spacing", "base", "count", "degrees"]),
     ("hatch", &["at", "material"]),
     ("dimension", &["measures", "a", "b", "c", "line", "along", "text"]),
+    ("place_view", &["figure", "scale", "middle"]),
     ("edit_paper", &["format", "landscape", "scale"]),
 ];
 
@@ -42,6 +43,14 @@ const FIELDS: &[(&str, &str)] = &[
     (
         "scale",
         r#"{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}],"description":"N in 1:N, or null for a page without a model scale."}"#,
+    ),
+    (
+        "figure",
+        r#"{"type":"string","minLength":1,"description":"The id of a sheet whose units are model_mm. The view shows it and follows its changes."}"#,
+    ),
+    (
+        "middle",
+        r##"{"$ref":"#/$defs/ref","description":"Where on the page the middle of what the figure shows goes, in paper mm."}"##,
     ),
     ("refs", r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"description":"The points in order."}"##),
     ("closed", r#"{"type":"boolean","description":"Close the path back to its first point."}"#),

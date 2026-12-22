@@ -41,6 +41,8 @@ pub static CHAMFER: C = op("chamfer", "Chamfer", F::Sketch, T::Draw, "CHA");
 pub static MOVE_EDGE: C = op("move_edge", "Move edge", F::Sketch, T::Draw, "EDG");
 /// Keeps the loops of the region under a point as closed paths.
 pub static BOUNDARY: C = op("boundary", "Boundary", F::Sketch, T::Draw, "BO");
+/// Shows a figure, a sheet drawn in model mm, on the page at 1:N.
+pub static PLACE_VIEW: C = op("place_view", "Place view", F::Sheet, T::Draw, "PV");
 pub static MIRROR: C = on_selection("mirror", "Mirror", "MI");
 pub static ARRAY: C = on_selection("array", "Array", "AR");
 
@@ -93,6 +95,7 @@ pub static ROWS: &[&C] = &[
     &FILLET,
     &CHAMFER,
     &BOUNDARY,
+    &PLACE_VIEW,
     &MIRROR,
     &ARRAY,
     &EXTRUDE,
