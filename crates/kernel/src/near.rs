@@ -1,6 +1,11 @@
-//! Distances between points and straight pieces in space.
+//! Distances between points and edges in space.
 
-use ludwig_math::vec::{Point3, Vec3};
+use crate::body::Course;
+use ludwig_math::curve::{Arc3, Circle2, Line2};
+use ludwig_math::intersect::{Hits2, PlaneCircle, circle_circle_2d, line_circle_2d, plane_circle};
+use ludwig_math::interval::Box3;
+use ludwig_math::tol::Tol;
+use ludwig_math::vec::{Point2, Point3, Vec3};
 
 /// Where along `a → b` the nearest point to `p` lies, from 0 to 1.
 fn along(p: Point3, a: Point3, b: Point3) -> f64 {
@@ -27,6 +32,114 @@ pub(crate) fn segment_segment(s: [Point3; 2], t: [Point3; 2]) -> f64 {
     // Where the two carriers pass each other, as fractions of each segment.
     let (i, j) = (v.cross(w).dot(n) / n2, u.cross(w).dot(n) / n2);
     if (0.0..=1.0).contains(&i) && (0.0..=1.0).contains(&j) { ends.min(w.dot(n).abs() / n.length()) } else { ends }
+}
+
+impl Course {
+    pub fn distance(&self, p: Point3) -> f64 {
+        match self {
+            Course::Straight(s) => point_segment(p, *s),
+            Course::Round(a) => a.distance(p),
+        }
+    }
+
+    pub fn middle(&self) -> Point3 {
+        match self {
+            Course::Straight([a, b]) => a.lerp(*b, 0.5),
+            Course::Round(a) => a.middle(),
+        }
+    }
+
+    pub fn bounds(&self) -> Box3 {
+        match self {
+            Course::Straight(s) => Box3::around(*s).expect("two points"),
+            Course::Round(a) => a.bounds(),
+        }
+    }
+
+    /// The angles of the whole of it; a straight edge has none.
+    fn whole(&self) -> [f64; 2] {
+        if let Course::Round(a) = self { [0.0, a.sweep] } else { [0.0; 2] }
+    }
+
+    /// The chord of the part between two angles, and how far the edge bows out from it.
+    fn chord(&self, [from, to]: [f64; 2]) -> ([Point3; 2], f64) {
+        match self {
+            Course::Straight(s) => (*s, 0.0),
+            Course::Round(a) => ([a.at(from), a.at(to)], a.bow(to - from)),
+        }
+    }
+}
+
+/// Whether two edges come within `limit` of each other. Curved ones are halved until their chords decide; it errs on the
+/// side of yes, by a hundredth of the limit.
+pub(crate) fn nears(a: &Course, b: &Course, limit: f64) -> bool {
+    let mut open = vec![(a.whole(), b.whole())];
+    while let Some((i, j)) = open.pop() {
+        let ((s, bow_a), (t, bow_b)) = (a.chord(i), b.chord(j));
+        let gap = segment_segment(s, t);
+        if gap > limit + bow_a + bow_b {
+            continue;
+        }
+        if bow_a + bow_b <= 0.01 * limit {
+            return true;
+        }
+        let halves = |[from, to]: [f64; 2]| [[from, 0.5 * (from + to)], [0.5 * (from + to), to]];
+        if bow_a > bow_b {
+            open.extend(halves(i).map(|h| (h, j)));
+        } else {
+            open.extend(halves(j).map(|h| (i, h)));
+        }
+    }
+    false
+}
+
+/// Whether two edges that share the vertex at `from`, one of them an arc, come together again after they have parted,
+/// other than at their other ends if they share those too.
+pub(crate) fn again(arc: &Arc3, other: &Course, from: Point3, both: bool, limit: f64) -> bool {
+    let round = Course::Round(*arc);
+    // Two arcs of one circle, or an arc and a chord that hardly part.
+    if round.distance(other.middle()) <= limit || other.distance(round.middle()) <= limit {
+        return true;
+    }
+    // An arc and a straight edge, or two arcs, meet twice at most.
+    if both {
+        return false;
+    }
+    let frame = &arc.circle.frame;
+    let to_uv = |p: Point3| frame.to_uv(p);
+    let level = |p: Point2, z: f64| frame.to_world(Point3::new(p.x, p.y, z));
+    let circle = arc.circle.local();
+    let two = |hits: Hits2| if let Hits2::Two(a, b) = hits { vec![a, b] } else { vec![] };
+    let places: Vec<Point3> = match other {
+        Course::Straight([a, b]) => {
+            let line = Line2::through(to_uv(*a), to_uv(*b));
+            let hits = line.map_or(vec![], |l| two(line_circle_2d(&l, &circle, Tol::RESOLUTION)));
+            hits.into_iter().map(|p| level(p, 0.0)).collect()
+        }
+        Course::Round(b) => match plane_circle(&arc.circle.plane(), &b.circle, Tol::RESOLUTION) {
+            PlaneCircle::Two { at: (p, q), .. } => vec![p, q],
+            PlaneCircle::Contained => {
+                let c = Circle2 { center: to_uv(b.circle.frame.origin), radius: b.circle.radius };
+                two(circle_circle_2d(&circle, &c, Tol::RESOLUTION)).into_iter().map(|p| level(p, 0.0)).collect()
+            }
+            _ => vec![],
+        },
+    };
+    places.into_iter().any(|p| {
+        let on = arc.distance(p) <= limit && other.distance(p) <= limit;
+        on && parted(arc, from, p, |q| other.distance(q) > limit)
+    })
+}
+
+/// Whether an arc leaves something between two of its points: half way along it, by `off`.
+pub(crate) fn parted(arc: &Arc3, a: Point3, b: Point3, off: impl Fn(Point3) -> bool) -> bool {
+    let angle = |p: Point3| Circle2 { center: Point2::ORIGIN, radius: 1.0 }.angle_of(arc.circle.frame.to_uv(p));
+    // An end may lie a rounding before the start.
+    let within = |x: f64| {
+        let x = ludwig_math::num::normalize_angle(x);
+        if x > arc.sweep { if x - arc.sweep < std::f64::consts::TAU - x { arc.sweep } else { 0.0 } } else { x }
+    };
+    off(arc.at(0.5 * (within(angle(a)) + within(angle(b)))))
 }
 
 #[cfg(test)]

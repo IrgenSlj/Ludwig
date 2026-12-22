@@ -32,7 +32,7 @@ fn the_flat_frame_sweeps_to_the_contract() {
         assert_eq!(s.body.counts(), Counts { vertices: 16, edges: 24, faces: 10, holes: 2, shells: 1 });
         assert_eq!((s.body.genus(), s.body.measures().volume), (1, volume));
         assert_eq!(s.body.face_area(face(&s, Source::End)), Some(net));
-        let caps = [Source::Start, Source::End].map(|c| s.body.face_plane(face(&s, c)).unwrap());
+        let caps = [Source::Start, Source::End].map(|c| s.body.face_surface(face(&s, c)).unwrap().plane().unwrap());
         assert_eq!(caps.map(|p| (p.origin().z, p.normal())), [(0.0, -Dir3::Z), (90.0, Dir3::Z)]);
         assert_eq!(s.body.face_area(face(&s, side(0, 1))), Some(1450.0 * 90.0), "the outline's right side");
         assert_eq!(s.body.face_area(face(&s, side(1, 0))), Some((right - left) * 90.0), "the sill");
@@ -111,7 +111,7 @@ proptest! {
         for (f, source) in s.sources.iter().enumerate() {
             let &Source::Side { ring, span } = source else { continue };
             let (a, b) = (rings[ring][span], rings[ring][(span + 1) % rings[ring].len()]);
-            let plane = s.body.face_plane(f).unwrap();
+            let plane = s.body.face_surface(f).unwrap().plane().unwrap();
             for p in [a, b] {
                 prop_assert!(plane.signed_distance(frame.at_uv(p)).abs() < 1e-6);
             }

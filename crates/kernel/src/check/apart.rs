@@ -6,23 +6,32 @@
 //! [`Meetings::faces`] looks at. Faces overlapping in one plane bound the overlap with edges, found the same way, or
 //! are the same face twice.
 //!
+//! A plane and a cylinder's face meet in such lines too: straight ones, or a curve that would have to go right round to
+//! close, and no face does. So do two cylinders whose axes are parallel. Two others may meet in a loop inside both faces
+//! that no edge finds, so those are refused by name when they come near.
+//!
 //! Where two vertices meet, their edges and faces do too. Only the meetings of the smallest parts are reported.
 
-use super::shape::{covers, members};
-use crate::body::{Body, Joint};
+use super::shape::members;
+use super::through::{Way, leaves, meets};
+use crate::body::{Body, Course, Joint};
+use crate::draft::{Cylinder, Surface};
 use crate::fault::{Fault, Part};
-use crate::near::{point_segment, segment_segment};
+use crate::near::{again, nears};
+use crate::surface::{Flat, covers, rolled};
 use ludwig_math::interval::Box3;
 use ludwig_math::sorted::sort_by;
-use ludwig_math::tol::Tol;
+use ludwig_math::tol::{REACH, RESOLUTION, Tol};
 use ludwig_math::vec::{Point2, Point3};
+use std::f64::consts::PI;
 
 struct Meetings<'a> {
     body: &'a Body,
     joints: Vec<Joint>,
-    /// Of each face, its loops in its plane and its vertices in order.
-    flat: Vec<Vec<Vec<Point2>>>,
+    /// Of each face, its loops in its own coordinates, its vertices in order and its tolerance.
+    flat: Vec<Vec<Flat>>,
     members: Vec<Vec<usize>>,
+    loose: Vec<f64>,
     faults: Vec<Fault>,
 }
 
@@ -37,27 +46,33 @@ enum Item {
 pub(super) fn meetings(body: &Body) -> Vec<Fault> {
     let mut joints: Vec<Joint> = body.joints().collect();
     sort_by(&mut joints, |a, b| a.cmp(b));
-    let m = Meetings {
+    let mut m = Meetings {
         body,
         flat: body.faces.iter().map(|f| body.flat(f)).collect(),
         members: body.faces.iter().map(|f| members(body, f)).collect(),
+        loose: vec![],
         joints,
         faults: vec![],
     };
+    m.loose = m.members.iter().map(|vs| m.tol(vs)).collect();
     m.sweep()
 }
 
 impl Meetings<'_> {
     /// Every pair of parts whose boxes meet, found by going along x.
     fn sweep(mut self) -> Vec<Fault> {
-        let reach = |vs: &[usize]| {
-            let around = Box3::around(vs.iter().map(|v| self.body.vertices[*v].at)).expect("a part has a vertex");
-            around.expand(self.tol(vs))
-        };
+        let edge = |j: &Joint| self.body.run(j.ends, j.arc).bounds().expand(self.tol(&j.ends));
         let mut items: Vec<(Item, Box3)> = vec![];
-        items.extend((0..self.body.vertices.len()).map(|v| (Item::Vertex(v), reach(&[v]))));
-        items.extend(self.joints.iter().enumerate().map(|(e, j)| (Item::Edge(e), reach(&j.ends))));
-        items.extend(self.members.iter().enumerate().map(|(f, m)| (Item::Face(f), reach(m))));
+        items.extend(
+            (0..self.body.vertices.len())
+                .map(|v| (Item::Vertex(v), Box3::around([self.at(v)]).expect("a point").expand(self.tol(&[v])))),
+        );
+        items.extend(self.joints.iter().enumerate().map(|(e, j)| (Item::Edge(e), edge(j))));
+        // A face lies within the box of its edges: every point of a cylinder is on an upright line between two of them.
+        items.extend(self.body.faces.iter().enumerate().map(|(i, f)| {
+            let edges = f.loops.iter().cloned().flatten().map(|c| self.body.course(c).bounds());
+            (Item::Face(i), edges.reduce(Box3::union).expect("a face has edges").expand(self.loose[i]))
+        }));
         sort_by(&mut items, |a, b| a.1.min.x.total_cmp(&b.1.min.x));
         for (i, (a, near)) in items.iter().enumerate() {
             for (b, _) in items[i + 1..]
@@ -70,11 +85,11 @@ impl Meetings<'_> {
         }
         // By the dimensions of the two parts together: 0 for two vertices, 4 for two faces.
         let size = |f: &Fault| match f {
-            Fault::Meet { a, b } => [a, b]
+            Fault::Meet { a, b } | Fault::Unjudged { a, b } => [a, b]
                 .iter()
                 .map(|p| match p {
                     Part::Vertex(_) => 0,
-                    Part::Edge(_) => 1,
+                    Part::Edge(_) | Part::Arc(_) => 1,
                     Part::Face(_) => 2,
                 })
                 .sum(),
@@ -89,8 +104,8 @@ impl Meetings<'_> {
         use Item::{Edge, Face, Vertex};
         match (a, b) {
             (Vertex(v), Vertex(w)) => self.vertices(v.min(w), v.max(w)),
-            (Vertex(v), Edge(e)) | (Edge(e), Vertex(v)) => self.vertex_edge(v, self.joints[e].ends),
-            (Edge(e), Edge(g)) => self.edges(self.joints[e.min(g)].ends, self.joints[e.max(g)].ends),
+            (Vertex(v), Edge(e)) | (Edge(e), Vertex(v)) => self.vertex_edge(v, self.joints[e]),
+            (Edge(e), Edge(g)) => self.edges(self.joints[e.min(g)], self.joints[e.max(g)]),
             (Vertex(v), Face(f)) | (Face(f), Vertex(v)) => self.vertex_face(v, f),
             (Edge(e), Face(f)) | (Face(f), Edge(e)) => self.edge_face(self.joints[e], f),
             (Face(f), Face(g)) => self.faces(f.min(g), f.max(g)),
@@ -101,8 +116,8 @@ impl Meetings<'_> {
         self.body.vertices[v].at
     }
 
-    fn ends(&self, e: [usize; 2]) -> [Point3; 2] {
-        e.map(|v| self.at(v))
+    fn course(&self, j: Joint) -> Course {
+        self.body.run(j.ends, j.arc)
     }
 
     /// How far a part may be from its true place, mm: as far as its loosest vertex.
@@ -115,7 +130,7 @@ impl Meetings<'_> {
     }
 
     fn covers(&self, face: usize, p: Point3) -> bool {
-        covers(&self.flat[face], self.body.faces[face].plane.to_uv(p))
+        covers(&self.body.faces[face].surface, &self.flat[face], p)
     }
 
     fn meet(&mut self, a: Part, b: Part) {
@@ -128,58 +143,121 @@ impl Meetings<'_> {
         }
     }
 
-    fn vertex_edge(&mut self, v: usize, e: [usize; 2]) {
-        if !e.contains(&v) && point_segment(self.at(v), self.ends(e)) <= self.tol(&[v]) + self.tol(&e) {
-            self.meet(Part::Vertex(v), Part::Edge(e));
+    fn vertex_edge(&mut self, v: usize, j: Joint) {
+        if !j.ends.contains(&v) && self.course(j).distance(self.at(v)) <= self.tol(&[v]) + self.tol(&j.ends) {
+            self.meet(Part::Vertex(v), part(j));
         }
     }
 
-    fn edges(&mut self, e: [usize; 2], g: [usize; 2]) {
-        let joined = e.iter().any(|v| g.contains(v));
-        if !joined && segment_segment(self.ends(e), self.ends(g)) <= self.tol(&e) + self.tol(&g) {
-            self.meet(Part::Edge(e), Part::Edge(g));
+    fn edges(&mut self, j: Joint, k: Joint) {
+        let limit = self.tol(&j.ends) + self.tol(&k.ends);
+        let shared: Vec<usize> = j.ends.into_iter().filter(|v| k.ends.contains(v)).collect();
+        let (a, b) = (self.course(j), self.course(k));
+        let meets = match (shared.first(), a, b) {
+            (None, ..) => nears(&a, &b, limit),
+            // Two straight edges part for good where they join.
+            (Some(_), Course::Straight(_), Course::Straight(_)) => false,
+            (Some(&v), Course::Round(arc), other) | (Some(&v), other, Course::Round(arc)) => {
+                again(&arc, &other, self.at(v), shared.len() == 2, limit)
+            }
+        };
+        if meets {
+            self.meet(part(j), part(k));
         }
     }
 
     fn vertex_face(&mut self, v: usize, f: usize) {
-        let off = self.body.faces[f].plane.signed_distance(self.at(v)).abs();
-        if !self.has(f, v) && off <= self.tol(&[v]) + self.tol(&self.members[f]) && self.covers(f, self.at(v)) {
+        let off = self.body.faces[f].surface.off(self.at(v));
+        if !self.has(f, v) && off <= self.tol(&[v]) + self.loose[f] && self.covers(f, self.at(v)) {
             self.meet(Part::Vertex(v), Part::Face(f));
         }
     }
 
     /// An edge through a face, or lying across one between two of its vertices.
     fn edge_face(&mut self, j: Joint, f: usize) {
-        let [a, b] = self.ends(j.ends);
-        let through = match j.ends.map(|v| self.has(f, v)) {
-            [true, true] => !j.faces.contains(&f) && self.covers(f, a.lerp(b, 0.5)),
-            [false, false] => {
-                let [da, db] = [a, b].map(|p| self.body.faces[f].plane.signed_distance(p));
-                da * db < 0.0 && self.covers(f, a.lerp(b, da / (da - db)))
+        if j.faces.contains(&f) {
+            return;
+        }
+        let (edge, surface) = (self.course(j), &self.body.faces[f].surface);
+        let own = j.ends.map(|v| self.has(f, v));
+        let limit = self.tol(&j.ends) + self.loose[f];
+        let through = match meets(&edge, surface, limit) {
+            Way::Unjudged => {
+                self.faults.push(Fault::Unjudged { a: part(j), b: Part::Face(f) });
+                return;
             }
-            // It leaves the plane at the vertex they share, or lies in it and leaves the face over an edge.
-            _ => false,
+            Way::On => self.covers(f, edge.middle()),
+            Way::At(places) => places.into_iter().flatten().any(|p| {
+                // Where it joins the face at an end it has not met it again.
+                let fresh = |(v, on): (usize, bool)| !on || leaves(&edge, surface, self.at(v), p, limit);
+                j.ends.into_iter().zip(own).all(fresh) && self.covers(f, p)
+            }),
         };
         if through {
-            self.meet(Part::Edge(j.ends), Part::Face(f));
+            self.meet(part(j), Part::Face(f));
         }
     }
 
     /// Two faces that cross between two vertices they share, where neither has an edge; or one face twice.
     fn faces(&mut self, f: usize, g: usize) {
         let shared: Vec<usize> = self.members[f].iter().copied().filter(|v| self.has(g, *v)).collect();
-        if shared.len() == self.members[f].len() && shared.len() == self.members[g].len() {
+        let (one, two) = (self.body.faces[f].surface, self.body.faces[g].surface);
+        if self.all_joined(f, g) && self.all_joined(g, f) {
             self.faults.push(Fault::Folded { faces: [f, g] });
             return;
         }
+        if let (Surface::Cylinder(c), Surface::Cylinder(d)) = (one, two)
+            && !parallel(&c, &d)
+        {
+            self.faults.push(Fault::Unjudged { a: Part::Face(f), b: Part::Face(g) });
+            return;
+        }
+        let limit = self.loose[f] + self.loose[g];
         for (i, &v) in shared.iter().enumerate() {
             for &w in &shared[i + 1..] {
-                let middle = self.at(v).lerp(self.at(w), 0.5);
-                let edge = self.joints.binary_search_by(|j| j.ends.cmp(&[v, w])).is_ok();
-                if !edge && self.covers(f, middle) && self.covers(g, middle) {
+                let between = middles(&one, &two, self.at(v), self.at(w)).into_iter();
+                let met = between.filter(|p| one.off(*p) <= limit && two.off(*p) <= limit);
+                // Not on an edge between the two.
+                let first = self.joints.partition_point(|j| j.ends < [v, w]);
+                let joined: Vec<Course> =
+                    self.joints[first..].iter().take_while(|j| j.ends == [v, w]).map(|j| self.course(*j)).collect();
+                let mut open = met.filter(|p| joined.iter().all(|e| e.distance(*p) > limit));
+                if open.any(|p| self.covers(f, p) && self.covers(g, p)) {
                     self.meet(Part::Face(f), Part::Face(g));
                 }
             }
         }
     }
+
+    /// Whether every edge of one face is the other's too.
+    fn all_joined(&self, f: usize, g: usize) -> bool {
+        let coedges = &self.body.coedges;
+        self.body.faces[f].loops.iter().cloned().flatten().all(|c| coedges[coedges[c].twin].face == g)
+    }
+}
+
+fn part(j: Joint) -> Part {
+    j.arc.map_or(Part::Edge(j.ends), Part::Arc)
+}
+
+/// Whether two axes keep their distance all across model space.
+fn parallel(c: &Cylinder, d: &Cylinder) -> bool {
+    c.axis.z().vec().cross(d.axis.z().vec()).length() * REACH <= RESOLUTION * 1e3
+}
+
+/// The points half way between two points on both surfaces, on the lines the surfaces may meet in: the straight one, and
+/// on a cylinder either way round.
+fn middles(one: &Surface, two: &Surface, a: Point3, b: Point3) -> Vec<Point3> {
+    let mut all = vec![a.lerp(b, 0.5)];
+    if let (Surface::Plane(p), Surface::Cylinder(c)) | (Surface::Cylinder(c), Surface::Plane(p)) = (one, two) {
+        let slope = p.normal().dot(c.axis.z());
+        let half = 0.5 * (c.angle(a) + c.angle(b));
+        for angle in [half, half + PI] {
+            let level = rolled(c, Point2::new(angle * c.radius * c.way(), 0.0));
+            if slope != 0.0 {
+                all.push(level + c.axis.z() * (-p.signed_distance(level) / slope));
+            }
+        }
+    }
+    all
 }

@@ -160,7 +160,8 @@ impl KernelAdapter for SolidKernel {
         // Each face has corners of its own, since each has its own normal.
         let mut place = vec![0; body.vertices.len()];
         for (i, f) in body.faces.iter().enumerate() {
-            let n = f.plane.normal().vec();
+            let Some(plane) = f.surface.plane() else { return unsupported("tessellate", "a round face") };
+            let n = plane.normal().vec();
             for v in f.loops.iter().flat_map(|l| body.ring(l)) {
                 place[v] = mesh.positions.len() as u32;
                 mesh.positions.push(single(xyz(body.vertices[v].at)));
@@ -180,10 +181,18 @@ impl KernelAdapter for SolidKernel {
     fn faces(&mut self, shape: ShapeKey) -> Result<Vec<FaceInfo>, KernelError> {
         let s = self.get(shape, "faces")?;
         let info = |(i, source): (usize, &Source)| {
-            let plane = s.body.faces[i].plane;
-            let n = plane.normal().vec();
+            let surface = match s.body.faces[i].surface {
+                crate::draft::Surface::Plane(p) => {
+                    let n = p.normal().vec();
+                    Surface::Plane { origin: xyz(p.origin()), normal: [n.x, n.y, n.z] }
+                }
+                crate::draft::Surface::Cylinder(c) => {
+                    let n = c.axis.z().vec();
+                    Surface::Cylinder { origin: xyz(c.axis.origin), axis: [n.x, n.y, n.z], radius: c.radius }
+                }
+            };
             FaceInfo {
-                surface: Surface::Plane { origin: xyz(plane.origin()), normal: [n.x, n.y, n.z] },
+                surface,
                 area_mm2: s.body.face_area(i).unwrap_or_default(),
                 source: Some(match *source {
                     Source::Start => FaceSource::Start,

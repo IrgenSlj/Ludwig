@@ -1,6 +1,6 @@
 //! Faces as triangles: every corner used, every triangle the right way round, and their areas the face's.
 
-use crate::rig::{Ring, cuboid, frame, moved, prism, rect, shuffled, star};
+use crate::rig::{Ring, cuboid, frame, moved, plane, prism, rect, shuffled, star};
 use ludwig_kernel::{Body, Draft};
 use ludwig_math::transform::Transform;
 use ludwig_math::vec::{Dir3, Point3, Vec3};
@@ -15,7 +15,7 @@ fn check(d: &Draft) -> Result<Vec<usize>, TestCaseError> {
         let t = b.triangles(face);
         let corners: usize = f.loops.iter().map(Vec::len).sum();
         prop_assert_eq!(t.len(), corners + 2 * f.loops.len() - 4, "face {}", face);
-        let normal = f.plane.normal().vec();
+        let normal = plane(f).normal().vec();
         let area = |t: &[usize; 3]| {
             let [p, q, r] = t.map(|v| d.vertices[v].at);
             (q - p).cross(r - p).dot(normal) / 2.0
@@ -25,7 +25,7 @@ fn check(d: &Draft) -> Result<Vec<usize>, TestCaseError> {
         prop_assert!((sum / must - 1.0).abs() < 1e-9, "face {}: {} for {}", face, sum, must);
         prop_assert!(t.iter().all(|t| area(t) > -1e-9 * must), "face {}: one looks inwards", face);
         for v in f.loops.iter().flatten() {
-            prop_assert!(t.iter().flatten().any(|x| x == v), "face {} leaves out corner {}", face, v);
+            prop_assert!(t.iter().flatten().any(|x| *x == v.from), "face {} leaves out corner {}", face, v.from);
         }
         counts.push(t.len());
     }

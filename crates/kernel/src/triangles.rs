@@ -13,7 +13,10 @@ impl Body {
     pub fn triangles(&self, face: usize) -> Vec<[usize; 3]> {
         let Some(f) = self.faces.get(face) else { return vec![] };
         let ids: Vec<usize> = f.loops.iter().flat_map(|l| self.ring(l)).collect();
-        split(&self.flat(f)).into_iter().map(|t| t.map(|i| ids[i])).collect()
+        split(&self.flat(f).into_iter().map(|l| l.points).collect::<Vec<_>>())
+            .into_iter()
+            .map(|t| t.map(|i| ids[i]))
+            .collect()
     }
 }
 

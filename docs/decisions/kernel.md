@@ -160,6 +160,22 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   little, which measures another section than the one asked for.
 - **Would reverse:** a drawing rule that needs both sides of the plane at once. Then the caller takes both cuts.
 
+## An edge may be an arc, and no face goes right round (S1, 2026-12-22)
+
+- **Decision:** a body keeps each arc once: its centre, axis and two end vertices, counter-clockwise about the axis. An
+  edge is known by its two vertices and its arc, so a chord and its arc, or the two halves of a circle, are two edges.
+  A face lies on a plane or on a cylinder, and a loop never goes right round a cylinder: a pin or a hole has two sides.
+- **Why:** then every edge has two ends and every face an outline, as flat bodies have. A cylinder face is checked and
+  measured unrolled, where its level arcs and upright edges are straight lines.
+- **Evidence:** the arched frame measures as its fixture. 20,000 random cases each: turned prisms of lines and arcs
+  measure as their profiles; a pin and a box, two upright bodies, and the sides of a wild profile meet exactly where an
+  independent search says so.
+- **Refused by name:** two cylinders at an angle whose boxes meet, and an arc in the box of a cylinder that lies another
+  way (`Unjudged`). They could meet in a loop on their sides that no edge passes. S3 judges them.
+- **Rejected:** a seam, one face whose edge it uses twice: every walk round a loop needs a special case. A closed edge
+  without a vertex: the same. Polygons for arcs: every measure is then an estimate.
+- **Would reverse:** a face that must stay whole all the way round. The two halves already share their source's ring.
+
 ## Topology references are generative names (2026-12-09)
 
 - **Decision:** selections, measurements and dimensions refer to a face by

@@ -39,7 +39,7 @@ fn the_flat_frame_cuts_as_the_contract_says() {
         for l in &s.loops {
             assert!(l.faces.iter().all(|f| *f < 4) || l.faces.iter().all(|f| (4..8).contains(f)));
             for (i, f) in l.faces.iter().enumerate() {
-                let plane = b.face_plane(*f).unwrap();
+                let plane = b.face_surface(*f).unwrap().plane().unwrap();
                 assert_eq!(plane.signed_distance(l.points[i]), 0.0);
                 assert_eq!(plane.signed_distance(l.points[(i + 1) % l.points.len()]), 0.0);
             }

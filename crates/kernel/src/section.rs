@@ -75,6 +75,7 @@ impl Body {
         // Each cut edge starts the piece in one of its faces and ends the piece in the other.
         let mut pieces: Vec<Option<Piece>> = vec![None; self.coedges.len()];
         for (face, f) in self.faces.iter().enumerate() {
+            let Some(plane) = f.surface.plane() else { return Err(Unclear { face }) };
             let mut hits = vec![];
             for i in f.loops.iter().cloned().flatten() {
                 let c = &self.coedges[i];
@@ -87,7 +88,7 @@ impl Body {
                 }
             }
             let Some(&Hit { at: o, .. }) = hits.first() else { continue };
-            let along = cut.normal().vec().cross(f.plane.normal().vec());
+            let along = cut.normal().vec().cross(plane.normal().vec());
             // Cuts at one corner part as the plane rises.
             let key = |h: &Hit| ((h.at - o).dot(along), h.drift.dot(along));
             sort_by(&mut hits, |a, b| {

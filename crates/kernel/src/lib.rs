@@ -1,6 +1,7 @@
-//! Ludwig's solid kernel (`docs/KERNEL.md`), stages K1 and K2: closed bodies of flat faces and straight edges.
+//! Ludwig's solid kernel (`docs/KERNEL.md`), stages K1 and K2: closed bodies of flat and cylindrical faces, with
+//! straight edges and arcs.
 //!
-//! - [`Draft`]: a body as its maker describes it: vertices, and faces as loops of them. Anything may stand in it.
+//! - [`Draft`]: a body as its maker describes it: vertices, arcs, and faces as loops of them. Anything may stand in it.
 //! - [`Body`]: the same after every check, and the only thing an operation or a measure takes.
 //! - [`Fault`]: why a draft is no body, naming the parts in the draft's own numbers.
 //! - [`sweep()`]: a flat region with holes drawn up to a body, with what made each face.
@@ -21,12 +22,13 @@ mod fault;
 mod measure;
 mod near;
 mod section;
+mod surface;
 mod sweep;
 mod triangles;
 
 pub use adapter::SolidKernel;
 pub use body::{Body, Counts, Joint};
-pub use draft::{Draft, DraftFace, Vertex};
+pub use draft::{Cylinder, Draft, DraftArc, DraftFace, Step, Surface, Vertex};
 pub use fault::{Fault, Part};
 pub use measure::Measures;
 pub use section::{CutLoop, Section, Unclear};

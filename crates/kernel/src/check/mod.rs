@@ -5,6 +5,7 @@ mod apart;
 mod joins;
 mod shape;
 mod shells;
+mod through;
 
 use crate::body::Body;
 use crate::draft::Draft;
@@ -22,7 +23,7 @@ pub(crate) fn run(draft: Draft) -> Result<Body, Vec<Fault>> {
     settled(joins::lists(&draft))?;
     let mut body = joins::link(draft)?;
     settled(joins::fans(&body))?;
-    settled(shape::planes(&body))?;
+    settled(shape::surfaces(&body))?;
     settled(apart::meetings(&body))?;
     settled(shape::loops(&body))?;
     settled(shells::sides(&mut body))?;

@@ -1,7 +1,9 @@
 //! Drafts that are no solids. Each damage is made and named by place, so it runs on a body listed in any order.
 
-use crate::rig::{at, cuboid, edge, faces, facing, frame, inside_out, moved, prism, rect, shuffled, vertex, with};
-use ludwig_kernel::{Body, Draft, DraftFace, Fault, Part, Vertex};
+use crate::rig::{
+    at, cuboid, edge, faces, facing, frame, inside_out, moved, origin, plane, prism, rect, shuffled, vertex, with,
+};
+use ludwig_kernel::{Body, Draft, DraftFace, Fault, Part, Surface, Vertex};
 use ludwig_math::curve::Plane;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
@@ -72,9 +74,9 @@ fn lists_that_make_no_sense_are_named() {
     assert_eq!(Body::new(Draft::default()), Err(vec![Fault::Empty]));
     refused("a loop of two, one of unknown vertices, one with a repeat, a face without any", &cuboid(), |d| {
         let n = d.faces.len();
-        let plane = d.faces[0].plane;
+        let plane = plane(&d.faces[0]);
         for loops in [vec![vec![0, 1]], vec![vec![0, 1, 99]], vec![vec![0, 1, 2, 1]], vec![]] {
-            d.faces.push(DraftFace { plane, loops });
+            d.faces.push(DraftFace::flat(plane, loops));
         }
         let ring = |face| Fault::Loop { face, ring: 0 };
         vec![ring(n), ring(n + 1), Fault::Twice { face: n + 2, vertex: 1 }, ring(n + 3)]
@@ -99,8 +101,8 @@ fn bodies_that_touch_in_a_point_or_an_edge_alone_are_pinched_or_crowded() {
         let (n, more) = (d.vertices.len(), faces(&mirrored, &back));
         d.vertices.extend(&more.vertices[1..]);
         for f in more.faces {
-            let loops = vec![f.loops[0].iter().map(|v| if *v == 0 { tip } else { n + v - 1 }).collect()];
-            d.faces.push(DraftFace { plane: f.plane, loops });
+            let loops = vec![f.loops[0].iter().map(|s| if s.from == 0 { tip } else { n + s.from - 1 }).collect()];
+            d.faces.push(DraftFace::flat(plane(&f), loops));
         }
         vec![Fault::Pinched { vertex: tip, fans: 2 }]
     });
@@ -115,7 +117,7 @@ fn a_vertex_off_its_plane_is_named_unless_its_tolerance_covers_it() {
     };
     refused("off-plane corner", &cuboid(), |d| {
         let vertex = lift(d, 1e-6);
-        vec![Fault::OffPlane { vertex, face: facing(d, 0.0, 0.0, 1.0), by: 0.0625 }]
+        vec![Fault::Off { part: Part::Vertex(vertex), face: facing(d, 0.0, 0.0, 1.0), by: 0.0625 }]
     });
     let mut loose = cuboid();
     lift(&mut loose, 0.07);
@@ -123,12 +125,12 @@ fn a_vertex_off_its_plane_is_named_unless_its_tolerance_covers_it() {
     // A plane that is not a number holds nothing.
     refused("no plane", &cuboid(), |d| {
         let face = facing(d, 1.0, 0.0, 0.0);
-        d.faces[face].plane.frame.origin = Point3::new(f64::NAN, 0.0, 0.0);
+        *origin(&mut d.faces[face]) = Point3::new(f64::NAN, 0.0, 0.0);
         let got = Body::new(d.clone()).unwrap_err();
-        assert!(got.len() == 4 && got.iter().all(|f| matches!(f, Fault::OffPlane { face: g, .. } if *g == face)));
-        d.faces[face].plane = Plane::new(Point3::new(4.5, 0.0, 0.0), Dir3::X);
+        assert!(got.len() == 4 && got.iter().all(|f| matches!(f, Fault::Off { face: g, .. } if *g == face)));
+        d.faces[face].surface = Surface::Plane(Plane::new(Point3::new(4.5, 0.0, 0.0), Dir3::X));
         let on = [(4.0, 0.0, 0.0), (4.0, 3.0, 0.0), (4.0, 3.0, 2.0), (4.0, 0.0, 2.0)];
-        on.map(|p| Fault::OffPlane { vertex: at(d, p.0, p.1, p.2), face, by: 0.5 }).to_vec()
+        on.map(|p| Fault::Off { part: Part::Vertex(at(d, p.0, p.1, p.2)), face, by: 0.5 }).to_vec()
     });
 }
 
@@ -163,8 +165,8 @@ fn parts_that_run_into_each_other_are_named() {
         for v in d.vertices.iter_mut().filter(|v| v.at.x > 9.0) {
             v.at.x -= 9.0;
         }
-        for f in d.faces.iter_mut().filter(|f| f.plane.origin().x > 9.0) {
-            f.plane.frame.origin.x -= 9.0;
+        for f in d.faces.iter_mut().filter(|f| plane(f).origin().x > 9.0) {
+            origin(f).x -= 9.0;
         }
         let top = facing(&cuboid_only(d), 0.0, 0.0, 1.0);
         let upright = |x, y| meet(Part::Edge(edge(d, (x, y, 1.0), (x, y, 3.5))), Part::Face(top));
@@ -178,8 +180,9 @@ fn parts_nearer_than_their_tolerances_are_named_by_the_smallest_that_meet() {
     let tower = with(prism(&rect(0.0, 0.0, 9.0, 9.0), &[], 0.0, 2.0), prism(&rect(3.0, 3.0, 5.0, 5.0), &[], 2.0, 7.0));
     for seed in 0..40 {
         let d = shuffled(&tower, seed);
-        let top = (0..d.faces.len())
-            .find(|f| d.faces[*f].loops[0].contains(&at(&d, 9.0, 9.0, 2.0)) && d.faces[*f].plane.normal() == Dir3::Z);
+        let top = (0..d.faces.len()).find(|f| {
+            d.faces[*f].loops[0].contains(&at(&d, 9.0, 9.0, 2.0).into()) && plane(&d.faces[*f]).normal() == Dir3::Z
+        });
         let mut feet = [(3.0, 3.0), (5.0, 3.0), (5.0, 5.0), (3.0, 5.0)].map(|(x, y)| at(&d, x, y, 2.0));
         sort_by(&mut feet, |a, b| a.cmp(b));
         assert_eq!(
@@ -204,9 +207,9 @@ fn parts_nearer_than_their_tolerances_are_named_by_the_smallest_that_meet() {
 fn cuboid_only(d: &Draft) -> Draft {
     let mut d = d.clone();
     for f in &mut d.faces {
-        let of_box = f.loops[0].iter().all(|v| [0.0, 4.0].contains(&d.vertices[*v].at.x));
+        let of_box = f.loops[0].iter().all(|s| [0.0, 4.0].contains(&d.vertices[s.from].at.x));
         if !of_box {
-            f.plane = Plane::new(Point3::new(0.0, 0.0, -1e3), f.plane.normal());
+            f.surface = Surface::Plane(Plane::new(Point3::new(0.0, 0.0, -1e3), plane(f).normal()));
         }
     }
     d
@@ -236,15 +239,15 @@ fn loops_the_wrong_way_round_and_holes_outside_are_named() {
             for v in d.vertices.iter_mut().filter(|v| (0.5..2.5).contains(&v.at.x)) {
                 v.at.x += 9.0;
             }
-            for f in d.faces.iter_mut().filter(|f| (0.5..2.5).contains(&f.plane.origin().x)) {
-                f.plane.frame.origin.x += 9.0;
+            for f in d.faces.iter_mut().filter(|f| (0.5..2.5).contains(&plane(f).origin().x)) {
+                origin(f).x += 9.0;
             }
             vec![ring(facing(d, 0.0, 0.0, 1.0)), ring(facing(d, 0.0, 0.0, -1.0))]
         },
     );
     refused("planes that face inwards", &frame(110.0, 1090.0), |d| {
         let face = facing(d, 0.0, 0.0, 1.0);
-        d.faces[face].plane = d.faces[face].plane.reversed();
+        d.faces[face].surface = Surface::Plane(plane(&d.faces[face]).reversed());
         vec![Fault::Turned { face, ring: 0 }, Fault::Turned { face, ring: 1 }]
     });
 }
@@ -270,7 +273,7 @@ fn a_fault_reads_as_a_sentence() {
 /// How far apart two convex drafts are along the axes that can separate them (faces' normals, and edges across edges):
 /// the widest gap, negative by the smallest overlap when none separates them.
 fn gap(a: &Draft, b: &Draft) -> f64 {
-    let normals = |d: &Draft| -> Vec<Vec3> { d.faces.iter().map(|f| f.plane.normal().vec()).collect() };
+    let normals = |d: &Draft| -> Vec<Vec3> { d.faces.iter().map(|f| plane(f).normal().vec()).collect() };
     let (na, nb) = (normals(a), normals(b));
     // A box's edges run along its normals.
     let across = na.iter().flat_map(|u| nb.iter().map(|v| u.cross(*v)));
@@ -300,7 +303,7 @@ proptest! {
         let place = turn.then(&Transform::translation(Vec3::new(to.0, to.1, to.2)));
         let loose = moved(prism(&rect(0.0, 0.0, size.0, size.1), &[], 0.0, size.2), &place);
         let inside = |d: &Draft, o: &Draft| {
-            d.vertices.iter().all(|v| o.faces.iter().all(|f| f.plane.signed_distance(v.at) < 0.0))
+            d.vertices.iter().all(|v| o.faces.iter().all(|f| plane(f).signed_distance(v.at) < 0.0))
         };
         let nested = inside(&loose, &fixed) || inside(&fixed, &loose);
         let apart = gap(&fixed, &loose);

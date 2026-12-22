@@ -1,10 +1,15 @@
 //! Which faces hang together, and on which side of each closed shell the solid lies.
 
 use crate::body::Body;
-use crate::fault::Fault;
+use crate::draft::Surface;
+use crate::fault::{Fault, Part};
 use crate::measure::volume;
-use ludwig_math::num::atan2;
-use ludwig_math::vec::{Point2, Point3};
+use crate::surface::covers;
+use ludwig_math::curve::{Circle2, Line2};
+use ludwig_math::intersect::{Hits2, line_circle_2d};
+use ludwig_math::num::{atan2, cos, sin};
+use ludwig_math::tol::Tol;
+use ludwig_math::vec::{Point2, Point3, Vec3};
 use std::f64::consts::PI;
 
 /// Marks each face with its shell, then checks that solid and void take turns from the outside in: a shell inside an
@@ -33,12 +38,76 @@ pub(super) fn sides(body: &mut Body) -> Vec<Fault> {
         f.shell = s;
     }
     body.shells = first.len();
-    let wrong = |&(s, &face): &(usize, &usize)| {
-        let p = body.vertices[body.coedges[body.faces[face].loops[0].start].from].at;
-        let depth = (0..first.len()).filter(|t| *t != s && encloses(body, *t, p)).count();
-        (volume(body, Some(s)) > 0.0) != (depth % 2 == 0)
+    let mut faults = vec![];
+    for (s, &face) in first.iter().enumerate() {
+        let vertex = body.coedges[body.faces[face].loops[0].start].from;
+        let p = body.vertices[vertex].at;
+        let round = |t: usize| {
+            let own = body.faces.iter().filter(|f| f.shell == t);
+            if own.flat_map(|f| f.loops.iter().cloned().flatten()).all(|c| body.coedges[c].arc.is_none()) {
+                return Ok(encloses(body, t, p));
+            }
+            pierces(body, t, p).ok_or(Fault::Unjudged { a: Part::Vertex(vertex), b: Part::Face(first[t]) })
+        };
+        match (0..first.len()).filter(|t| *t != s).map(round).collect::<Result<Vec<_>, _>>() {
+            Err(fault) => faults.push(fault),
+            Ok(outer) => {
+                let depth = outer.iter().filter(|o| **o).count();
+                if (volume(body, s) > 0.0) != (depth % 2 == 0) {
+                    faults.push(Fault::InsideOut { face });
+                }
+            }
+        }
+    }
+    faults
+}
+
+/// Whether a ray from a point goes through a shell an odd number of times. The solid angle of a round face has no closed
+/// form. A ray that grazes a face or comes near an edge tells nothing, so another is cast; `None` if none is clear.
+fn pierces(body: &Body, shell: usize, p: Point3) -> Option<bool> {
+    let clear = |n: u32| {
+        // Directions spread evenly and in no pattern a building has.
+        let (h, turn) = (1.0 - (2.0 * f64::from(n) + 1.0) / 40.0, 2.399_963_229_728_653 * f64::from(n) + 0.3);
+        let flat = (1.0 - h * h).sqrt();
+        let along = Vec3::new(flat * cos(turn), flat * sin(turn), h);
+        let mut times = 0;
+        for f in body.faces.iter().filter(|f| f.shell == shell) {
+            for q in struck(&f.surface, p, along)? {
+                let near = |c: usize| body.course(c).distance(q) <= 1e-3;
+                if f.loops.iter().cloned().flatten().any(near) {
+                    return None;
+                }
+                times += usize::from(covers(&f.surface, &body.flat(f), q));
+            }
+        }
+        Some(times % 2 == 1)
     };
-    first.iter().enumerate().filter(wrong).map(|(_, &face)| Fault::InsideOut { face }).collect()
+    (0..20).find_map(clear)
+}
+
+/// Where a ray strikes a surface; `None` when it grazes it.
+fn struck(surface: &Surface, p: Point3, along: Vec3) -> Option<Vec<Point3>> {
+    let ways = match surface {
+        Surface::Plane(plane) => {
+            let steep = along.dot(plane.normal().vec());
+            if steep.abs() < 1e-3 {
+                return None;
+            }
+            vec![-plane.signed_distance(p) / steep]
+        }
+        Surface::Cylinder(c) => {
+            let (q, tip) = (c.axis.to_uv(p), c.axis.to_uv(p + along));
+            let line = Line2::through(q, tip)?;
+            let (speed, circle) = (q.distance(tip), Circle2 { center: Point2::ORIGIN, radius: c.radius });
+            let grazes = (line.signed_distance(circle.center).abs() - c.radius).abs() < 1e-3 * c.radius;
+            match line_circle_2d(&line, &circle, Tol::RESOLUTION) {
+                Hits2::None if !grazes => vec![],
+                Hits2::Two(a, b) if !grazes => vec![line.param(a) / speed, line.param(b) / speed],
+                _ => return None,
+            }
+        }
+    };
+    Some(ways.into_iter().filter(|t| *t > 0.0).map(|t| p + along * t).collect())
 }
 
 /// Whether a shell goes round a point that is not on it: seen from there it covers the whole sphere of directions, or
@@ -46,10 +115,11 @@ pub(super) fn sides(body: &mut Body) -> Vec<Fault> {
 fn encloses(body: &Body, shell: usize, p: Point3) -> bool {
     let mut angle = 0.0;
     for f in body.faces.iter().filter(|f| f.shell == shell) {
-        let off = f.plane.signed_distance(p);
+        let Some(plane) = f.surface.plane() else { continue };
+        let off = plane.signed_distance(p);
         for l in &f.loops {
             let at: Vec<Point3> = body.ring(l).map(|v| body.vertices[v].at).collect();
-            let flat: Vec<Point2> = at.iter().map(|p| f.plane.to_uv(*p)).collect();
+            let flat: Vec<Point2> = at.iter().map(|p| plane.to_uv(*p)).collect();
             for i in 1..at.len() - 1 {
                 // The triangles of a fan reach outside a bent outline and cancel there. Seen edge-on their own corners
                 // would give each a sign by rounding, so all take it from the one plane.

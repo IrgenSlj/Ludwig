@@ -47,7 +47,7 @@ pub fn sweep(rings: &[Vec<Point2>], frame: &Frame, depth: f64, tol: Tol) -> Resu
             // A span of no length has no side; any plane serves until the checks name its two vertices.
             let normal = Dir3::new(along.cross(frame.z().vec())).unwrap_or(frame.x());
             let plane = Plane::new(draft.vertices[o + a].at, normal);
-            draft.faces.push(DraftFace { plane, loops: vec![vec![o + a, o + b, o + n + b, o + n + a]] });
+            draft.faces.push(DraftFace::flat(plane, vec![vec![o + a, o + b, o + n + b, o + n + a]]));
             sources.push(Source::Side { ring, span });
         }
         let round = |level: usize, up: bool| {
@@ -58,8 +58,8 @@ pub fn sweep(rings: &[Vec<Point2>], frame: &Frame, depth: f64, tol: Tol) -> Resu
         end.push(round(n, forward));
     }
     let o = frame.at_uv(Point2::ORIGIN);
-    draft.faces.push(DraftFace { plane: Plane::new(o, -frame.z()), loops: start });
-    draft.faces.push(DraftFace { plane: Plane::new(o + rise, frame.z()), loops: end });
+    draft.faces.push(DraftFace::flat(Plane::new(o, -frame.z()), start));
+    draft.faces.push(DraftFace::flat(Plane::new(o + rise, frame.z()), end));
     sources.extend([Source::Start, Source::End]);
     Ok(Sweep { body: Body::new(draft)?, sources })
 }

@@ -1,56 +1,86 @@
-//! Each face by itself: its vertices on its plane, its loops the right way round and its holes in its outline.
+//! Each face by itself: its edges on its surface, its loops the right way round and its holes in its outline.
 
-use crate::body::{Body, Face};
-use crate::fault::Fault;
-use ludwig_math::area::{polygon_area, winding};
-use ludwig_math::vec::Point2;
+use crate::body::{Body, Course, Face};
+use crate::draft::{Cylinder, Surface};
+use crate::fault::{Fault, Part};
+use crate::surface::{across, holds};
+use ludwig_math::area::loop_area;
+use ludwig_math::curve::Arc3;
+use ludwig_math::tol::{MAX_TOL, Tol};
 
-pub(super) fn planes(body: &Body) -> Vec<Fault> {
+/// The vertices and the edges between them lie on the surface, and no loop goes right round a cylinder.
+pub(super) fn surfaces(body: &Body) -> Vec<Fault> {
     let mut faults = vec![];
     for (face, f) in body.faces.iter().enumerate() {
-        for vertex in f.loops.iter().flat_map(|l| body.ring(l)) {
-            let v = &body.vertices[vertex];
-            let by = f.plane.signed_distance(v.at).abs();
-            // A plane that is not a number holds no vertex.
+        for i in f.loops.iter().cloned().flatten() {
+            let c = &body.coedges[i];
+            let (v, w) = (&body.vertices[c.from], &body.vertices[body.coedges[c.next].from]);
+            let by = f.surface.off(v.at);
+            // A surface that is not a number holds no vertex.
             if by.is_nan() || by > v.tol.mm() {
-                faults.push(Fault::OffPlane { vertex, face, by });
+                faults.push(Fault::Off { part: Part::Vertex(c.from), face, by });
+                continue;
+            }
+            let part = c.arc.map_or(
+                Part::Edge([c.from.min(body.coedges[c.next].from), c.from.max(body.coedges[c.next].from)]),
+                Part::Arc,
+            );
+            let by = strays(&f.surface, &body.course(i));
+            if by.is_nan() || by > v.tol.mm().max(w.tol.mm()) {
+                faults.push(Fault::Off { part, face, by });
+            }
+        }
+        if let Surface::Cylinder(c) = &f.surface {
+            for (ring, l) in body.flat(f).iter().enumerate() {
+                let wide = across(l).map_or(0.0, |(a, b)| b - a);
+                if !l.closed || wide >= c.round() {
+                    faults.push(Fault::Round { face, ring });
+                }
             }
         }
     }
     faults
 }
 
+/// The farthest an edge gets from a surface that its ends lie on.
+fn strays(surface: &Surface, edge: &Course) -> f64 {
+    match (surface, edge) {
+        (Surface::Plane(_), Course::Straight(_)) => 0.0,
+        (Surface::Plane(p), Course::Round(a)) => {
+            let (low, high) = a.reach(p.normal().vec());
+            let center = p.signed_distance(a.circle.frame.origin);
+            (center + low).abs().max((center + high).abs())
+        }
+        (Surface::Cylinder(_), Course::Straight([a, b])) => surface.off(a.lerp(*b, 0.5)),
+        (Surface::Cylinder(c), Course::Round(a)) => level(c, a),
+    }
+}
+
+/// How far an arc is from lying level on a cylinder: out of its axis, of another radius, or slanting.
+fn level(c: &Cylinder, a: &Arc3) -> f64 {
+    let (low, high) = a.reach(c.axis.z().vec());
+    (c.out(a.circle.frame.origin) + (a.circle.radius - c.radius).abs()).max(high - low)
+}
+
 /// Needs loops that neither cross nor touch.
 pub(super) fn loops(body: &Body) -> Vec<Fault> {
+    let loose = Tol::new(MAX_TOL).expect("the widest tolerance there is");
     let mut faults = vec![];
     for (face, f) in body.faces.iter().enumerate() {
         let flat = body.flat(f);
         for (ring, l) in flat.iter().enumerate() {
-            let area = polygon_area(l);
+            let area = loop_area(&l.points, &l.spans, loose).unwrap_or(0.0);
             if if ring == 0 { area <= 0.0 } else { area >= 0.0 } {
                 faults.push(Fault::Turned { face, ring });
             }
             // One point speaks for the whole hole, since no loop meets another.
-            let within = |o: &[Point2]| winding(o, l[0]).is_some_and(|w| w != 0);
-            let astray = |(k, o): (usize, &Vec<Point2>)| k != ring && within(o) != (k == 0);
-            if ring > 0 && flat.iter().enumerate().any(astray) {
+            let astray = |k: usize| k != ring && holds(&flat[k..=k], l.points[0]) != (k == 0);
+            if ring > 0 && (0..flat.len()).any(astray) {
                 faults.push(Fault::Astray { face, ring });
             }
         }
     }
     faults
-}
-
-/// Whether a point of a face's plane lies within its outline and in no hole, by its flat loops.
-pub(super) fn covers(flat: &[Vec<Point2>], p: Point2) -> bool {
-    let mut w = 0;
-    for l in flat {
-        match winding(l, p) {
-            Some(k) => w += k,
-            None => return false,
-        }
-    }
-    w != 0
 }
 
 /// A face's vertices in ascending order.

@@ -1,0 +1,86 @@
+//! Where an edge goes through a surface: every place it reaches it, for the faces' check to ask whether the face is there.
+
+use crate::body::Course;
+use crate::draft::{Cylinder, Surface};
+use crate::near::parted;
+use ludwig_math::curve::{Circle2, Line2};
+use ludwig_math::intersect::{Hits2, PlaneCircle, circle_circle_2d, line_circle_2d, plane_circle};
+use ludwig_math::tol::Tol;
+use ludwig_math::vec::{Point2, Point3};
+
+/// How an edge meets a surface.
+pub(super) enum Way {
+    /// It keeps to the surface, all along.
+    On,
+    /// It reaches it in these places alone, if any.
+    At([Option<Point3>; 2]),
+    /// A cylinder and an arc about another direction.
+    Unjudged,
+}
+
+fn hits(h: Hits2) -> Option<[Option<Point2>; 2]> {
+    match h {
+        Hits2::Coincident => None,
+        Hits2::None => Some([None, None]),
+        Hits2::Tangent(p) => Some([Some(p), None]),
+        Hits2::Two(p, q) => Some([Some(p), Some(q)]),
+    }
+}
+
+/// Where the edge meets the surface within `limit`.
+pub(super) fn meets(edge: &Course, surface: &Surface, limit: f64) -> Way {
+    // Twice the finest tolerance at the least, one at the most: always one.
+    let tol = Tol::new(limit.min(1.0)).unwrap_or(Tol::RESOLUTION);
+    let all = match (edge, surface) {
+        (Course::Straight([a, b]), Surface::Plane(p)) => {
+            let [da, db] = [a, b].map(|q| p.signed_distance(*q));
+            if da.abs() <= limit && db.abs() <= limit {
+                return Way::On;
+            }
+            [(da * db < 0.0).then(|| a.lerp(*b, da / (da - db))), None]
+        }
+        (Course::Round(arc), Surface::Plane(p)) => match plane_circle(p, &arc.circle, tol) {
+            PlaneCircle::Contained => return Way::On,
+            PlaneCircle::None => [None, None],
+            PlaneCircle::Tangent { at, .. } => [Some(at), None],
+            PlaneCircle::Two { at: (a, b), .. } => [Some(a), Some(b)],
+        },
+        (Course::Straight([a, b]), Surface::Cylinder(c)) => match along(c, *a, *b, tol) {
+            Some(places) => places,
+            None => return Way::On,
+        },
+        (Course::Round(arc), Surface::Cylinder(c)) => {
+            let (low, high) = arc.reach(c.axis.z().vec());
+            if high - low > limit {
+                return Way::Unjudged;
+            }
+            let center = c.axis.to_local(arc.circle.frame.origin);
+            let of_arc = Circle2 { center: Point2::new(center.x, center.y), radius: arc.circle.radius };
+            let own = Circle2 { center: Point2::ORIGIN, radius: c.radius };
+            let Some(flat) = hits(circle_circle_2d(&own, &of_arc, tol)) else { return Way::On };
+            flat.map(|q| q.map(|q| c.axis.to_world(Point3::new(q.x, q.y, center.z))))
+        }
+    };
+    Way::At(all.map(|p| p.filter(|p| edge.distance(*p) <= limit)))
+}
+
+/// Where a straight edge meets a cylinder; `None` when it runs along it.
+fn along(c: &Cylinder, a: Point3, b: Point3, tol: Tol) -> Option<[Option<Point3>; 2]> {
+    let (p, q) = (c.axis.to_uv(a), c.axis.to_uv(b));
+    let wide = p.distance(q);
+    if wide <= tol.mm() {
+        return if (c.out(a) - c.radius).abs() <= tol.mm() { None } else { Some([None, None]) };
+    }
+    let line = Line2::through(p, q)?;
+    let flat = hits(line_circle_2d(&line, &Circle2 { center: Point2::ORIGIN, radius: c.radius }, tol))?;
+    Some(flat.map(|h| h.map(|h| a.lerp(b, line.param(h) / wide))))
+}
+
+/// Whether an edge leaves the surface between one of its ends and a place where it meets it again.
+pub(super) fn leaves(edge: &Course, surface: &Surface, end: Point3, place: Point3, limit: f64) -> bool {
+    let off = |p: Point3| surface.off(p) > limit;
+    match edge {
+        Course::Straight(_) => off(end.lerp(place, 0.5)),
+        Course::Round(arc) => parted(arc, end, place, off),
+    }
+}

@@ -108,23 +108,27 @@ At K3 restore the arc and use the original fixture's expected values.
 `Body` measures. It gives the parts' counts, the genus, each edge with its two faces, volume, area and centroid. A
 `Fault` names parts by the draft's numbers; internal indices never leave. A coedge is one directed use of an edge in a
 loop; the two uses of an edge point at each other, so no edge record exists yet. A straight edge's curve in a face's
-coordinates follows from its vertices and the plane, so none is stored before K3. Operators that edit a body in place
+coordinates follows from its vertices and the plane, so none is stored. Operators that edit a body in place
 (make or kill a vertex, edge, face or loop) come with the first operation that needs them, at K2.
 
 The checks run in stages, each relying on the ones before, so one damage gives one reason:
 
 1. **Joins.** Every edge has two opposite uses, and the faces round a vertex make one fan.
-2. **Planes.** Each vertex lies on its faces' planes within its own tolerance.
+2. **Surfaces.** Each vertex and edge lies on its faces' planes or cylinders within its tolerance.
 3. **Clearances.** Parts that do not join are farther apart than their tolerances together: vertex, edge and face
    against each other, and two faces sharing two vertices do not cross between them. Only the smallest parts that
    meet are named. This is enough: where two faces meet, the meeting line ends on an edge of one of them.
 4. **Loops.** An outline runs counter-clockwise, a hole clockwise, inside the outline and outside other holes.
 5. **Shells.** From the outside in, solid and void take turns. Which shell lies in which comes from the solid angle it
-   covers, not from a ray.
+   covers, not from a ray; round a shell with arcs, whose solid angle has no closed form, from a ray clear of its edges.
+
+**Arcs and cylinders came with S1** (2026-12-22, decision "An edge may be an arc, and no face goes right round"). An arc
+that shares a vertex with another edge is looked at in the arc's own plane; other pairs of edges are halved until their
+chords decide. Two cylinders near each other at an angle are refused by name.
 
 Evidence: breaking the checker in 26 places, one at a time, fails a test each time. 200,000 pairs of boxes meet exactly when no axis separates
 them, and 40,000 turned prisms with an opening measure their closed form. A wall of 900 openings (3,606 faces) is
-checked in 46 to 64 ms. The number of pairs grows a little under the square of the parts; measure again at K2.
+checked in 27 ms (49 before S1). The number of pairs grows a little under the square of the parts; measure again at K2.
 
 For a connected shell of genus g with flat faces, V − E + Σ(1 − holes per face) = 2 − 2g. A box gives 8 − 12 + 6 = 2,
 and a rectangular prism with one through hole 16 − 24 + (10 − 2) = 0.
