@@ -12,10 +12,10 @@ const step = (name, title) => {
   const row = [...document.querySelectorAll('#layers .sheet')].find((r) => r.querySelector('.name').textContent === name);
   row.querySelector(`[title="${title}"]`).click();
 };
-/** Each list of the open panel with its heading, top row first. */
+/** Each list of sheets of the open panel with its heading, top row first; the layers are in `strata.mjs`. */
 const lists = () => {
   if (!document.querySelector('#layers.on')) document.querySelector('#foot [title^=Layers]').click();
-  return [...document.querySelectorAll('#layers .list')].map((l) => [l.ariaLabel, [...l.querySelectorAll('.name')].map((n) => n.textContent)]);
+  return [...document.querySelectorAll('#layers .list:not(.strata)')].map((l) => [l.ariaLabel, [...l.querySelectorAll('.name')].map((n) => n.textContent)]);
 };
 /** Asks until the lists are `want`, for the page answers at its next frame; then checks the last answer. */
 const expect = async (tab, want, what) => {

@@ -10,7 +10,7 @@ import { keyIcon } from './icons.js';
 import { key, bind } from './keys.js';
 import { Wheel, isWheel, mm } from './wheel.js';
 
-const CHOICES = {
+export const CHOICES = {
   dash: [
     ['solid', 'Solid'],
     ['dashed', 'Dashed'],

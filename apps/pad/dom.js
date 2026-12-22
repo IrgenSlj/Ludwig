@@ -17,6 +17,31 @@ export function esc(s) {
 }
 
 /** Calls `close()` on a press outside every element in `inside`. Returns the remover. */
+/** Puts a field in place of a row's name: `set` gets another name when it is kept, `done` runs after either way. */
+export function rename(button, was, label, set, done) {
+  const input = h('input', { type: 'text', value: was, 'aria-label': label, maxlength: '60' });
+  let over = false;
+  const end = (keep) => {
+    if (over) return;
+    over = true;
+    const name = input.value.trim();
+    if (keep && name && name !== was) set(name);
+    input.remove();
+    done();
+  };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      end(e.key === 'Enter');
+    }
+  });
+  input.addEventListener('blur', () => end(true));
+  button.replaceWith(input);
+  input.focus();
+  input.select();
+}
+
 export function onPressOutside(inside, close) {
   const f = (e) => inside.some((el) => el && el.contains(e.target)) || close();
   document.addEventListener('pointerdown', f, true);

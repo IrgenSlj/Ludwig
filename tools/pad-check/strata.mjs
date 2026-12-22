@@ -1,0 +1,78 @@
+// The project's layers in Ludwig's list, in a real browser (PLAN R2b): made, picked, given a look, renamed, hidden and
+// removed with the keys of the list; the pad's list has none.
+
+import { check } from './common.mjs';
+import { on, ready, served, wait } from './page.mjs';
+
+const { url, browser, close } = await served();
+const open = () => document.querySelector('#layers.on') || document.querySelector('#foot [title^=Layers]').click();
+const press = (text, within = '#layers') => [...document.querySelectorAll(`${within} button`)].find((b) => b.textContent === text).click();
+const title = (name, title) => {
+  const row = [...document.querySelectorAll('.strata .layer')].find((r) => r.querySelector('.name').textContent === name);
+  row.querySelector(`[title^="${title}"]`).click();
+};
+const pick = (label, value) => {
+  const el = document.querySelector(`#layer-settings select[aria-label=${label}]`);
+  el.value = value;
+  el.dispatchEvent(new Event('change'));
+};
+const shown = () => ({
+  rows: [...document.querySelectorAll('.strata .layer')].map((r) => r.querySelector('.name, input').textContent),
+  on: document.querySelector('.strata .on .name')?.textContent,
+  line: document.querySelector('.strata .on .look path')?.outerHTML ?? null,
+});
+const list = () => window.pad.pad.chrome().layers;
+/** Asks until `f` answers what `is` takes, for the page answers at its next frame; then checks the last answer. */
+const until = async (tab, f, is, what) => {
+  let got = await on(tab, f);
+  for (let i = 0; i < 100 && !is(got); i++) {
+    await wait(20);
+    got = await on(tab, f);
+  }
+  check(is(got), `${what}: ${JSON.stringify(got)}`);
+  return got;
+};
+
+try {
+  const tab = await browser.tab();
+  await tab.size(1200, 900);
+  await tab.open(url('ludwig'));
+  await ready(tab);
+  await on(tab, open);
+  await until(tab, shown, (s) => s.rows.join() === 'No layer' && s.on === 'No layer', 'a new Ludwig draws on no layer');
+  await on(tab, press, 'New layer');
+  await until(tab, shown, (s) => s.rows.join() === 'No layer,Layer 1' && s.on === 'Layer 1', 'a new layer is picked');
+  await on(tab, title, 'Layer 1', 'Kind and look');
+  await on(tab, pick, 'Weight', '50');
+  await until(tab, list, (l) => l.list[0].weight === 50, 'its weight');
+  await on(tab, pick, 'Kind', 'wall');
+  await until(tab, list, (l) => l.list[0].kind === 'wall', 'its kind');
+  await on(tab, () => document.querySelector('#layer-settings [title=Dashed]').click());
+  await until(tab, list, (l) => l.list[0].dash === 'dashed', 'its line');
+  await on(tab, () => document.querySelectorAll('#layer-settings .stock')[2].click());
+  const colour = (await until(tab, list, (l) => l.list[0].colour !== null, 'its colour')).list[0].colour;
+  await until(tab, shown, (s) => s.line?.includes('stroke-dasharray') && s.line.includes(colour), 'the row shows a line in that look');
+  await on(tab, title, 'Layer 1', 'Drawing on it');
+  await on(tab, () => {
+    const input = document.querySelector('.strata input');
+    input.value = 'Walls';
+    input.blur();
+  });
+  await until(tab, shown, (s) => s.on === 'Walls', 'a tap on the picked one renames it');
+  await on(tab, title, 'Walls', 'Hide');
+  await until(tab, list, (l) => l.list[0].hidden, 'hidden');
+  await on(tab, title, 'No layer', 'Draw on');
+  await until(tab, shown, (s) => s.on === 'No layer', 'and let go');
+  await on(tab, title, 'Walls', 'Kind and look');
+  await on(tab, press, 'Remove', '#layer-settings');
+  await until(tab, shown, (s) => s.rows.join() === 'No layer', 'removed');
+  await until(tab, () => document.querySelector('#layer-settings').classList.contains('on'), (o) => !o, 'and its window closes');
+
+  const pad = await browser.tab();
+  await pad.open(url('pad'));
+  await ready(pad);
+  await on(pad, open);
+  await until(pad, () => [document.querySelectorAll('#layers .strata, #layers .section').length, document.querySelectorAll('#layers .sheet').length], (n) => n.join() === '0,1', 'the pad lists its paper alone');
+} finally {
+  await close();
+}

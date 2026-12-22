@@ -70,6 +70,8 @@ Outside the two crates:
       spacing scale; a pop-up is described as rows and drawn by this one renderer.
     - `layers.js`: the sheets, top first, one row each: name, opacity slider, eye, lock, up, down, Edit. Ludwig
       lists them in two sections: Model, what lies in the modelling space, and Sheets, the pages it is shown on.
+    - `strata.js`: the project's layers, between those two in Ludwig alone: a line in the layer's look, eye, lock, and in
+      its Edit the kind, weight, line and colour. A tap picks the layer for what is drawn and lays the selection on it.
     - `sheet.js`: a sheet's settings in a pop-up beside the layers: tone, paper and size, stand or landscape,
       edge, scale, the title block's words, edit paper, remove.
     - `import.js`: a DXF file, picked with Open file or dropped, in a pop-up: what the row `import_dxf` says it would make, a

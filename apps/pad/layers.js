@@ -1,13 +1,15 @@
 // The layers: the book's sheets of paper and trace, top of the stack first. Ludwig lists them in two sections, what lies
-// in the modelling space and the pages it is shown on (PLAN M1); the pad has paper and traces alone. A row picks the sheet to draw on (tap
+// in the modelling space and the pages it is shown on (PLAN M1), and between them the project's layers (R2b), whose rows
+// are in `strata.js`; the pad has paper and traces alone. A row picks the sheet to draw on (tap
 // the active one to rename it), sets how opaque it shows, shows or hides it, locks it, moves it up or down the stack,
 // and opens its settings (EDIT): the paper, the veil, the scale, edit paper by hand, remove. One line a sheet, so
 // many show at once. Every change is a pad command, undone like a stroke, and a new sheet is cut like the last.
 
-import { h, esc } from './dom.js';
+import { h, esc, rename } from './dom.js';
 import { icon } from './icons.js';
 import { Panel } from './panel.js';
 import { SheetSettings } from './sheet.js';
+import { Strata } from './strata.js';
 
 export class Layers extends Panel {
   /** `send(cmd)` runs a pad command and says whether the pad took it; `ludwig` lists the sheets in two sections. */
@@ -41,8 +43,10 @@ export class Layers extends Panel {
       paper.title = 'A page to show the model on, at 1:N';
       this.pages = h('div', { class: 'list', role: 'list', 'aria-label': 'Sheets' });
       this.list.setAttribute('aria-label', 'Model');
+      this.strata = new Strata(send, panel);
       const head = (text) => h('div', { class: 'section', 'aria-hidden': 'true' }, text);
-      panel.append(head('Model'), this.list, row(this.newFigure), head('Sheets'), this.pages, row(paper));
+      panel.append(head('Model'), this.list, row(this.newFigure), head('Layers'), this.strata.list, row(this.strata.key));
+      panel.append(head('Sheets'), this.pages, row(paper));
       panel.append(h('hr', {}), screenRow, row(trace, ...share), status);
     } else {
       panel.append(this.list, screenRow, row(paper, trace, this.newFigure, ...share), status);
@@ -50,17 +54,19 @@ export class Layers extends Panel {
   }
 
   inside() {
-    return [this.settings.el];
+    return [this.settings.el, ...(this.strata ? [this.strata.popup.el] : [])];
   }
 
   close() {
     this.settings.close();
+    this.strata?.popup.close();
     return super.close();
   }
 
   render(s) {
     this.state = s;
     this.settings.render(s);
+    this.strata?.render(s);
     this.newFigure.hidden = !s.groups.some((g) => g.entries.some((e) => e.id === 'place_view'));
     // A name being typed keeps the rows as they are until it is done.
     if (this.open && !this.panel.querySelector('input[type=text]')) this.fill();
@@ -71,6 +77,7 @@ export class Layers extends Panel {
     if (!s) return;
     const all = s.sheets.map((sh, at) => ({ sh, at }));
     const show = (list, held) => list.replaceChildren(...held.map((_, i) => this.row(held, i)).reverse());
+    this.strata?.fill();
     if (this.pages) show(this.pages, all.filter(({ sh }) => sh.page));
     show(this.list, this.pages ? all.filter(({ sh }) => !sh.page) : all);
     this.place();
@@ -123,27 +130,7 @@ export class Layers extends Panel {
   }
 
   rename(sh, button) {
-    const input = h('input', { type: 'text', value: sh.name, 'aria-label': 'Sheet name', maxlength: '60' });
-    let done = false;
-    const end = (keep) => {
-      if (done) return;
-      done = true;
-      const name = input.value.trim();
-      if (keep && name && name !== sh.name) this.send({ do: 'rename_sheet', sheet: sh.id, name });
-      input.remove();
-      this.fill();
-    };
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        end(e.key === 'Enter');
-      }
-    });
-    input.addEventListener('blur', () => end(true));
-    button.replaceWith(input);
-    input.focus();
-    input.select();
+    rename(button, sh.name, 'Sheet name', (name) => this.send({ do: 'rename_sheet', sheet: sh.id, name }), () => this.fill());
   }
 
   add(kind) {

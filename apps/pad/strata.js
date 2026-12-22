@@ -1,0 +1,125 @@
+// The project's layers in Ludwig's list (R2b), in the order they were made. A tap on a row draws on that layer and lays
+// what is selected on it; a tap on the picked one renames it. The row shows a line in the layer's look, shows or hides
+// it and locks it; EDIT opens its kind, weight, line and colour. Every change is a pad command, undone like a stroke.
+
+import { h, esc, rename } from './dom.js';
+import { icon, keyIcon } from './icons.js';
+import { Popup, keys, choose, actions, note } from './popup.js';
+import { CHOICES } from './values.js';
+
+/** A line of the layer's weight on screen, CSS px, thick enough to see and to tell apart. */
+const px = (weight) => Math.max(1, (weight / 100) * 5);
+const DASH = { solid: '', dashed: '7 4', dotted: '1.5 3.5', dash_dot: '8 3 1.5 3' };
+const mm = (weight) => `${(weight / 100).toFixed(2)} mm`;
+const word = (kind) => kind.charAt(0).toUpperCase() + kind.slice(1);
+
+export class Strata {
+  /** `send(cmd)` runs a pad command; `panel` is the window the rows are in. */
+  constructor(send, panel) {
+    this.send = send;
+    this.panel = panel;
+    this.state = null;
+    this.list = h('div', { class: 'list strata', role: 'list', 'aria-label': 'Layers' });
+    this.popup = new Popup('layer-settings', 'Layer settings');
+    this.key = h('button', { onclick: () => this.add() }, `${icon('layers', 18)}New layer`);
+    this.id = null;
+  }
+
+  render(s) {
+    this.state = s;
+    this.popup.fill();
+  }
+
+  fill() {
+    const all = this.state?.layers;
+    if (!all) return this.list.replaceChildren();
+    const none = { id: null, name: 'No layer', holds: false };
+    this.list.replaceChildren(...[none, ...all.list].map((l) => this.row(l, l.id === (all.picked ?? null))));
+  }
+
+  row(l, on) {
+    const row = h('div', { class: `sheet layer${on ? ' on' : ''}${l.hidden ? ' hidden' : ''}`, role: 'listitem' });
+    const name = h(
+      'button',
+      {
+        class: 'name',
+        title: !on ? 'Draw on this layer, and lay what is selected on it' : l.id ? 'Drawing on it · tap to rename' : 'Drawing on no layer',
+        'aria-current': on ? 'true' : null,
+        onclick: () => (!on ? this.send({ do: 'pick_layer', layer: l.id }) : l.id && this.rename(l, name)),
+      },
+      `<span>${esc(l.name)}</span>${l.holds ? '<i class="holds" title="Something selected lies on it"></i>' : ''}`,
+    );
+    row.append(name);
+    if (!l.id) return row;
+    const own = Object.keys(on ? this.state.layers.own : {});
+    const look = h('span', { class: 'look', title: own.length ? `The pen has its own ${own.join(' and ')}` : null });
+    look.innerHTML = line(l, this.state) + (own.length ? '<b>*</b>' : '');
+    const ib = (id, title, attrs, change) => {
+      const run = () => this.send({ do: 'set_layer', layer: l.id, ...change });
+      return h('button', { class: 'ib', title, 'aria-label': `${title} ${l.name}`, onclick: run, ...attrs }, icon(id, 18));
+    };
+    const edit = h('button', { class: 'edit', title: 'Kind and look', 'aria-haspopup': 'dialog' }, 'Edit');
+    edit.addEventListener('click', () => this.open(edit, l.id));
+    row.append(
+      look,
+      ib('eye', l.hidden ? 'Show' : 'Hide', { class: l.hidden ? 'ib off' : 'ib' }, { hidden: !l.hidden }),
+      ib('lock', l.locked ? 'Unlock' : 'Lock', { 'aria-pressed': String(l.locked) }, { locked: !l.locked }),
+      edit,
+    );
+    return row;
+  }
+
+  rename(l, button) {
+    rename(button, l.name, 'Layer name', (name) => this.send({ do: 'set_layer', layer: l.id, name }), () => this.fill());
+  }
+
+  /** A new layer under the first free number. */
+  add() {
+    const names = this.state.layers.list.map((l) => l.name.toLowerCase());
+    let n = 1;
+    while (names.includes(`layer ${n}`)) n++;
+    this.send({ do: 'new_layer', name: `Layer ${n}` });
+  }
+
+  open(anchor, id) {
+    this.id = id;
+    const layer = () => this.state.layers?.list.find((l) => l.id === this.id);
+    this.popup.show(anchor, () => layer()?.name ?? '', () => layer() && this.rows(layer()), [this.panel]);
+  }
+
+  rows(l) {
+    const { kinds, weights } = this.state.layers;
+    const set = (change) => this.send({ do: 'set_layer', layer: l.id, ...change });
+    const kind = keys('Kind', [], () => {});
+    kind.append(choose('Kind', [['none', 'None'], ...kinds.map((k) => [k, word(k)])], l.kind ?? 'none', (k) => set({ kind: k })));
+    const all = weights.includes(l.weight) ? weights : [...weights, l.weight].sort((a, b) => a - b);
+    const weight = keys('Weight', [], () => {});
+    weight.append(choose('Weight', all.map((w) => [String(w), mm(w)]), String(l.weight), (w) => set({ weight: Number(w) })));
+    const dash = keys('Line', CHOICES.dash.map(([value, title]) => ({ value, title, pressed: l.dash === value, cls: 'line' })), (d) => set({ dash: d }));
+    dash.querySelectorAll('button').forEach((b, i) => (b.innerHTML = keyIcon(CHOICES.dash[i][0])));
+    const swatch = (value, title, tone, cls = '') => ({ value, title, pressed: (l.colour ?? 'medium') === value, cls: `stock ${cls}`, style: `--c:${tone}` });
+    const colours = [swatch('medium', 'The instrument’s own colour', this.state.own, 'own'), ...this.state.palette.map((p) => swatch(p.colour, p.name, p.colour))];
+    if (l.colour && !this.state.palette.some((p) => p.colour === l.colour)) colours.push(swatch(l.colour, l.colour, l.colour));
+    const colour = keys('Colour', colours, (c) => set({ colour: c }));
+    colour.classList.add('wrap');
+    return [
+      kind,
+      KEPT[l.kind] ? note(`New ${KEPT[l.kind]} goes here by itself.`) : null,
+      weight,
+      dash,
+      colour,
+      actions([{ text: 'Remove', icon: 'remove', danger: true, title: 'What lies on it stays as it looks', run: () => this.send({ do: 'delete_layer', layer: l.id }) }]),
+    ];
+  }
+}
+
+/** What finds its layer by itself, by the layer's kind. */
+const KEPT = { dimension: 'dimensioning', text: 'text', hatch: 'hatching' };
+
+/** A sample of the layer's line. */
+function line(l, s) {
+  const tone = l.colour ?? s.own;
+  const w = px(l.weight);
+  const dash = DASH[l.dash] ? ` stroke-dasharray="${DASH[l.dash]}"` : '';
+  return `<svg width="44" height="10" aria-hidden="true"><path d="M2 5h40" stroke="${esc(tone)}" stroke-width="${w}"${dash}/></svg>`;
+}
