@@ -5,8 +5,9 @@ import { attach } from './input.js';
 import { Painter } from './paint.js';
 import { Chrome } from './chrome.js';
 import { BookAutosave } from './autosave.js';
+import { FileBook } from './filebook.js';
 import { ScreenLayer, DISPLAY, view } from './screen.js';
-import { Pictures } from './pictures.js';
+import { Pictures, pack, unpack } from './pictures.js';
 import { front, behind, host } from './front.js';
 import { Beside, token } from './beside.js';
 
@@ -30,7 +31,7 @@ const FLOW_MS = 66;
 /** What the person is told when the link to the program that opened the page changes. */
 const LINK = {
   lost: 'The program that opened this drawing does not answer. You can go on drawing.',
-  taken: 'Another window already has this drawing.',
+  taken: 'This drawing is now open in another window.',
   refused: 'The program that opened this drawing no longer knows this window.',
 };
 
@@ -100,12 +101,25 @@ async function main() {
   let flowTimer = 0; // the next frame of a liquid's moving light
   let asleep = false; // behind the other program: no frames, no timers, no resize work
   let missed = false; // a resize came while asleep
-  const autosave = new BookAutosave({
-    read: () => localStorage.getItem(STORE),
-    write: (book) => localStorage.setItem(STORE, book),
-    snapshot: () => pad.book(),
-    report: (message, recovery) => chrome.file.autosaveStatus(message, recovery),
-  });
+  const report = (message, recovery) => chrome.file.autosaveStatus(message, recovery);
+  // The program on this computer that opened the page, if one did: it has the book's file, and asks the pad for an
+  // agent. Only Ludwig's module can answer it.
+  const program = LUDWIG ? token() : null;
+  const page = program && crypto.randomUUID();
+  const autosave = program
+    ? new FileBook({
+        call: (method, body) =>
+          fetch(`/page/book?page=${page}`, { method, body, headers: { 'X-Ludwig-Session': program } }),
+        pack: async () => (await pack(pad.book(), chrome.file.named(), painter.pictures)).blob,
+        unpack: (text) => unpack(text, painter.pictures),
+        report,
+      })
+    : new BookAutosave({
+        read: () => localStorage.getItem(STORE),
+        write: (book) => localStorage.setItem(STORE, book),
+        snapshot: () => pad.book(),
+        report,
+      });
   const store = () => {
     clearTimeout(saveTimer);
     autosave.flush();
@@ -137,6 +151,11 @@ async function main() {
   };
 
   window.addEventListener('pagehide', store);
+  // A file is written in its own time: the browser asks before it drops what is not there yet.
+  window.addEventListener('beforeunload', (e) => {
+    store();
+    if (autosave.unsaved) e.preventDefault();
+  });
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && store());
 
   // The region tools' module comes after first paint (docs/PLANE.md 11.4a).
@@ -187,7 +206,9 @@ async function main() {
   const launch = LUDWIG ? front(sleep) : null;
   behind(sleep);
 
-  const chrome = new Chrome(document, send, pad, canvas, screen, plot, { mode, launch, pictures: painter.pictures });
+  const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
+    mode, launch, pictures: painter.pictures, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
+  });
 
   const keep = (prefs) => {
     const text = JSON.stringify(prefs);
@@ -258,8 +279,8 @@ async function main() {
   new ResizeObserver(resize).observe(canvas);
   resize();
 
-  // Loading the browser copy and applying startup preferences do not schedule a write back.
-  autosave.restore((book) => {
+  // Loading the browser copy or the file and applying startup preferences do not schedule a write back.
+  const restored = await autosave.restore((book) => {
     try {
       fx(pad.command({ do: 'load', book }) & ~FX.BOOK);
       return true;
@@ -292,15 +313,13 @@ async function main() {
   });
   fx(pad.fx | FX.SCENE | FX.VIEW | FX.CHROME);
   if (analysis) regions();
-  // The program that opened this page asks the pad for an agent; Ludwig's module alone can answer.
-  const program = LUDWIG && token();
-  if (program) {
+  if (program && restored) {
     const answer = (question) => {
       const { text, bits } = pad.answer(question);
       fx(bits);
       return text;
     };
-    new Beside({ token: program, answer, say: (state) => LINK[state] && chrome.toast(LINK[state]) }).run();
+    new Beside({ token: program, page, answer, say: (state) => LINK[state] && chrome.toast(LINK[state]) }).run();
   }
   window.pad = { pad, painter, send }; // for the console and checks
 }

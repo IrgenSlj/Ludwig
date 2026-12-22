@@ -33,7 +33,7 @@ ready for use: it changes with each push and may break.
 |---|---|
 | 2D kernel (`crates/plane`) | Exact lines, arcs and circles, snaps, transforms, tangents, trim, fillet, faces and holes from an arrangement, exact areas; the same bits on native and wasm |
 | Ludwig 2D (`crates/drafting`) | Line through Chamfer, Boundary, Area, the section hatch and dimensions (linear, aligned, angle, radius, diameter, arc length), each by hand and by typed call, equal to the bit |
-| Agent seam (`crates/agent`, `crates/mcp`) | The 2D commands over stdio MCP (`ludwig draft mcp BOOK`); each commit saved, the person asked first if set |
+| Agent seam (`crates/agent`, `crates/mcp`) | The 2D commands over stdio MCP (`ludwig draft mcp BOOK`); each commit saved, the person asked first if set; or over HTTP on a drawing open in a window (`ludwig draft open BOOK`), beside the hand |
 | Pad (`crates/sketchbook`, `apps/pad`) | Paper, pens, instruments, Share screen and Share Ludwig, a stopped share kept as a picture to trace; input p99 under 1 ms in the browser gate |
 | Commands (`crates/ops`) | One table both programs host, its rows grouped into modes |
 | Materials (`crates/material`) | Section hatches with an exact clip on lines and arcs, and a metric catalogue |

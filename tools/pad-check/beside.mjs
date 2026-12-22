@@ -1,6 +1,7 @@
 // The page beside a program that asks for an agent: what the pad answers on the real module, and the carrying.
 
 import { Beside, token } from '../../apps/pad/beside.js';
+import { FileBook } from '../../apps/pad/filebook.js';
 import { FX } from '../../apps/pad/wasm.js';
 import { check } from './common.mjs';
 import { analysis, drafting } from './drafting.mjs';
@@ -34,6 +35,7 @@ async function run(replies) {
   const [sent, states, waits] = [[], [], []];
   await new Beside({
     token: key,
+    page: 'p1',
     answer: (q) => `said ${q}`,
     say: (s) => states.push(s),
     wait: async (ms) => waits.push(ms),
@@ -52,7 +54,70 @@ const { sent, states, waits } = await run([
 const carried = sent.map((s) => s.answer ?? '-').join(',');
 check(carried === '-,-,said a,said a,said a,said a,said a,said b,-,-', `an answer is sent until it is taken: ${carried}`);
 check(sent.every((s) => s.path === '/page/next' && s.method === 'POST' && s.token === key), 'each request has the token');
-check(new Set(sent.map((s) => s.page)).size === 1 && sent[2].id === 7, 'the page and the question are named');
+check(sent.every((s) => s.page === 'p1') && sent[2].id === 7, 'the page and the question are named');
 check(states.join() === 'open,lost,open,lost,taken', `the person hears each change once: ${states}`);
 check(waits.join() === '250,1000,4000,4000,250', `it waits longer each time, and short again after an answer: ${waits}`);
 check((await run([[403]])).states.join() === 'refused', 'a token no longer known ends it');
+
+/** A file-backed book against a program that gives these replies in turn. */
+function filed(replies) {
+  const log = { calls: [], notes: [], waits: 0 };
+  let drawn = 'one';
+  const book = new FileBook({
+    call: async (method, body) => {
+      log.calls.push(body ?? method);
+      const [status, reply] = await replies.shift();
+      if (!status) throw new TypeError('no connection');
+      return { ok: status < 300, text: async () => reply, json: async () => reply };
+    },
+    pack: async () => `packed ${drawn}`,
+    unpack: async (text) => text.replace('packed ', ''),
+    report: (note) => log.notes.push(note),
+    wait: async () => log.waits++,
+  });
+  return { book, log, draw: (text) => ((drawn = text), book.change()) };
+}
+const no = (code, detail = '') => ({ error: { code, detail } });
+{
+  let first;
+  const { book, log, draw } = filed([
+    [200, 'packed file'], new Promise((r) => (first = r)), [200, {}], [500, no('io', 'disk full')], [0], [200, {}],
+  ]);
+  let loaded = null;
+  check((await book.restore((text) => ((loaded = text), true))) && loaded === 'file', 'the file opens unpacked');
+  await book.flush();
+  check(log.calls.length === 1 && !book.unsaved, 'nothing drawn, nothing written');
+  check(draw('one') === true && book.unsaved, 'a change is to be written');
+  const writing = book.flush();
+  await null;
+  draw('two');
+  draw('three');
+  book.flush();
+  check(book.unsaved, 'a write on its way is not saved yet');
+  first([200, {}]);
+  await writing;
+  check(log.calls.slice(1).join() === 'packed one,packed three', `one write at a time, the last state last: ${log.calls}`);
+  check(!book.unsaved && log.notes.length === 0, 'saved, and nothing to say');
+  draw('four');
+  await book.flush();
+  check(log.calls.slice(3).join() === 'packed four,packed four,packed four' && log.waits === 2, 'a failed write is tried again');
+  check(!book.unsaved && log.notes.length === 2 && log.notes[1] === '', 'the person hears it once, and that it is over');
+}
+for (const [code, words] of [['taken', /Another window/], ['file_changed', /changed outside/], ['forbidden', /no longer knows/]]) {
+  const { book, log, draw } = filed([[200, 'packed file'], [409, no(code)]]);
+  await book.restore(() => true);
+  draw('one');
+  await book.flush();
+  check(words.test(log.notes[0]) && book.unsaved && draw('two') === false, `${code}: said, and no more writes`);
+  await book.flush();
+  check(log.calls.length === 2, `${code}: the file is left alone`);
+}
+for (const [replies, takes, why] of [
+  [[[500, no('unreadable', 'not a book')]], true, /not a book/],
+  [[[200, 'packed file']], false, /does not read/],
+  [[[0]], true, /no connection/],
+]) {
+  const { book, log, draw } = filed(replies);
+  check((await book.restore(() => takes)) === false && why.test(log.notes[0]), `an unopened file is named: ${log.notes}`);
+  check(draw('one') === false && (await book.flush(), log.calls.length === 1), 'and never written over');
+}

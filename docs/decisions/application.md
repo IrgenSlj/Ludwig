@@ -146,6 +146,21 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Would reverse:** a host the owner uses that cannot spawn a process (then the same JSON-RPC over loopback HTTP),
   or an MCP revision that drops stdio.
 
+## The open page holds the drawing; the program beside it only relays (V87, 2026-12-22)
+
+- **Status:** accepted by the owner (N3.7 as recommended). Built: N3.7a to c.
+- **Decision:** when a person and an agent work on one open drawing, the writer is the session the hand draws in. The
+  native program gives the page its file, takes the book back, and asks the page on the agent's behalf over
+  same-origin HTTP on 127.0.0.1; the page keeps one request waiting there. The last window opened has the drawing.
+- **Why:** a stroke never waits on another process, there is one command table and one undo history, and a stale
+  proposal is refused where the drawing is. A call costs a few milliseconds against seconds of model time.
+- **Our own HTTP reader** replaces the server library: its queue could leave a new connection waiting behind a held
+  one (12 s seen in a browser), and it read a refused body to its end on the one thread. We need one request a
+  connection, read and answered on threads of their own. Five packages fewer.
+- **Rejected:** the program as the writer with the page showing it (every stroke crosses a process, or the page
+  predicts and reconciles); a web socket (a protocol of our own to write, for no gain at this rate).
+- **Would reverse:** several people on one drawing at once.
+
 ## Ludwig 2D goes the shortest way to an issued drawing (V8–V10, 2026-12-15)
 
 - **Status:** accepted by the owner (Q-B, Q-C, Q-D of the plan review).

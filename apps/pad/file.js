@@ -11,11 +11,15 @@ export class FileMenu extends Panel {
   /**
    * `pad.book()` gives the book's text; `send(cmd)` runs a pad command; `toast(text)` tells the user;
    * `canvas` is the drawn sheet; `settings(anchor)` opens the settings beside the file key; `pictures` holds the
-   * kept pictures' bytes and `named()` the hashes of those the book names, which a saved file carries.
+   * kept pictures' bytes and `named()` the hashes of those the book names, which a saved file carries; `saved` says
+   * where the book is kept without asking.
    */
-  constructor(panel, { pad, send, toast, canvas, settings, pictures, named }) {
+  constructor(panel, {
+    pad, send, toast, canvas, settings, pictures, named,
+    saved = 'This browser keeps an autosave. Use Save file for a separate copy.',
+  }) {
     super(panel);
-    Object.assign(this, { pad, send, toast, canvas, pictures, named });
+    Object.assign(this, { pad, send, toast, canvas, pictures, named, saved });
     this.text = h('textarea', { rows: '4', spellcheck: 'false', placeholder: 'Paste a sketch book here' });
     const row = (...keys) => {
       const r = h('div', { class: 'row' });
@@ -61,7 +65,7 @@ export class FileMenu extends Panel {
   }
 
   autosaveStatus(message, recovery) {
-    this.status.textContent = message || 'This browser keeps an autosave. Use Save file for a separate copy.';
+    this.status.textContent = message || this.saved;
     this.recovery = recovery;
     this.recoveryButton.hidden = recovery === null;
     if (message) this.toast(message);

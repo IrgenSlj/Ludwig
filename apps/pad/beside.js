@@ -13,12 +13,12 @@ export function token({ hostname, hash } = location) {
 
 export class Beside {
   /**
-   * `answer` gives a question to the pad and returns its words. `say` hears how the link stands when that changes:
-   * `open`, `lost` (tried again), `taken` (another page holds the drawing) or `refused`; after the last two it is over.
+   * `page` names this window, which has loaded the drawing. `answer` gives a question to the pad and returns its
+   * words. `say` hears how the link stands when that changes: `open`, `lost` (tried again), `taken` (another window
+   * has the drawing) or `refused`; after the last two it is over.
    */
-  constructor({ token, answer, say, ask = (...a) => fetch(...a), wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
-    Object.assign(this, { token, answer, say, ask, wait });
-    this.page = crypto.randomUUID();
+  constructor({ token, page, answer, say, ask = (...a) => fetch(...a), wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+    Object.assign(this, { token, page, answer, say, ask, wait });
     this.state = null;
   }
 

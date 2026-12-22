@@ -88,6 +88,8 @@ Outside the crate:
       screen is asked for where it allows, and leaving it leaves the pad's.
     - `beside.js`: the program on this computer that opened the page: it carries that program's questions to the pad
       and the pad's answers back ([the page's side](AGENT-MODEL.md#hosts)).
+    - `filebook.js`: the book in that program's file, in place of the browser's autosave: one write at a time, tried
+      again when it fails, stopped when the file or the drawing is another's.
     - `host.js`: the program that opened the pad (`?host=<name>`), and the close that hands back to it: a message
       to the parent frame (`{ludwig: 'pad', event: 'close'}`), or back in history.
     - `front.js`: the pad in front of Ludwig. Ludwig's launch key opens the pad's page in a same-origin frame over

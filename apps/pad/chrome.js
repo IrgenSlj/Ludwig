@@ -90,7 +90,7 @@ export class Chrome {
     const toast = (t) => this.toast(t);
     this.file = new FileMenu($('#file'), {
       pad, send, toast, canvas, settings: (at) => this.settings.toggle(at),
-      pictures: on.pictures, named: () => this.state?.pictures ?? [],
+      pictures: on.pictures, named: () => this.state?.pictures ?? [], saved: on.saved,
     });
     this.writer = new Writer($('#note'), send);
     this.rest = new Rest();

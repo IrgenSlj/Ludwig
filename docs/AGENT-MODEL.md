@@ -80,6 +80,11 @@ file reader and catalogue in a build with no 3D backend.
 [Hosts](#hosts)). A client's server entry runs that command; the book must exist, and `-` is refused, since
 standard input carries the protocol.
 
+`ludwig draft open BOOK [--port PORT] [--approve checked|ask|never] [--page FOLDER]` opens the book in a window of
+this computer's browser, with an agent beside the hand. It prints the window's address, and the address and header
+an agent uses (MCP over HTTP POST). The page's files come from `apps/pad`, built by `tools/pad.sh`, or from
+`--page`. A fixed `--port` keeps the window's own settings from one run to the next.
+
 The `edit_paper` row takes `{"format":"A4","scale":50}` to prepare a sheet for issue. The format is a paper
 name or `endless`, `scale` is N in 1:N or `null`, and `landscape` is optional. The proposal's `paper` field
 reports the resulting rectangle and anchor. Approval saves size and scale in one revision.
@@ -111,6 +116,23 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   again), 409 (another window holds the drawing) or 403 (token not known), and the last two end it. An answer whose
   request failed is sent again, so the program tells a repeat by its `id`. A commit may land while the hand is in the
   middle of a line, a stroke or a drag: the hand goes on, and each undo takes back one of the two.
+- **The open drawing** (N3.7c, `ludwig draft open`, `crates/cli/src/draft/{open,relay}.rs`): the program never holds a
+  second drawing that can be edited.
+  - *The file.* `GET /page/book?page=ID` gives a window the file as it is now, and that window has the drawing from
+    then on; the one before is told 409 `taken`. The window sends the book back (`POST`) after each change, pictures
+    included (`apps/pad/filebook.js`). The program checks that it reads as a book and replaces the file under the
+    lock, unless the file is no longer the one the window read or wrote: then 409 `file_changed`, and the window
+    stops saving and says so. A write that fails is tried again, and the browser asks before it leaves what is unsaved.
+  - *The relay.* One question at a time waits up to 15 s for the window. `no_page` says that none had it, so nothing
+    was done; `no_answer` that one had it and may have met it.
+  - *The agent.* `POST /mcp`, one message a request, answered in plain JSON with no event stream
+    (`ludwig_mcp::http`). A version that opens with `initialize` gets an `Mcp-Session-Id`; the next `initialize` ends
+    it (404: start again), so one agent works at a time, and a new one is told nothing of the last one's reads. The
+    stateless version's headers must say what its body says (400, -32020). A person's yes in a form (`ask`) needs
+    the stateless version here; the panel (N3.7d) will ask in the window.
+  - *Who is let in.* Everything but the page's own files needs the run's token (`X-Ludwig-Session`, or
+    `Authorization: Bearer`), a loopback `Host` and, from a browser, this server's own `Origin`; else 403, before the
+    body is read. The server is our own, one request a connection (`crates/preview/src/http.rs`).
 - **The tool table** (`ludwig_agent::tools`, N2.1): `rows`, `inspect`, `measure`, `propose` and `commit`, each
   with a JSON Schema for its input and its output, and one dispatcher. A refusal is a result the model reads, never
   a protocol error. Every host uses this table and none describes a tool again; a new drafting row reaches every
@@ -214,7 +236,7 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
      gate (the effect it gives `commit`) is the person's yes, so nobody is asked twice. Tested against its
      client at the four-tool stage: all four bind and a line commits, provided its importer resolves the local `$defs` (copying
      them inline gives 26.5 KB);
-  2. next, the drawing open in the app: the same JSON-RPC over loopback HTTP with the session token, so the
+  2. built (N3.7c), the drawing open in the app: the same JSON-RPC over loopback HTTP with the session token, so the
      agent's commits and the hand's edits meet in the app's one writer, and a stale proposal is refused as now;
   3. chosen (owner, 2026-12-16): linking `ludwig-agent` into its process, one program with the two
      repositories' versions tied. It needs the table published as a versioned interface, the file host moved

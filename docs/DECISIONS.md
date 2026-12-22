@@ -31,6 +31,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - The page may time showing keys; only a press on a resting key wakes it on touch (T2, B20, 2026-12-16)
 - The direct loop and the owner's agent host over the same table (V7, 2026-12-15; answered 2026-12-16)
 - Agents reach Ludwig through one tool table, served over stdio MCP first (V6, V7, 2026-12-15)
+- The open page holds the drawing; the program beside it only relays (V87, 2026-12-22)
 - Ludwig 2D goes the shortest way to an issued drawing (V8–V10, 2026-12-15)
 - An agent drives the 2D commands by references and batches, the hand by tools (D5, 2026-12-13)
 - Ludwig and the Pad share Rust cores (2026-12-12, confirmed 2026-12-19)
