@@ -30,10 +30,10 @@ What leaves Ludwig and what comes in: sheets, DXF, SVG and PDF, and the module t
   knows lines and arcs, so such a curve can be trimmed, offset, measured and sent on at once. A metre-long ellipse takes about
   120 arcs; ten times finer would take about twice as many. The curve itself is not kept: that waits for a curve of our own (K6).
 - **Hatches** (D2h) come in as ours. A solid area keeps its colour and how much shows through it, its own or its layer's: a real plan
-  fills whole floors, and our black would bury what lies under them. Lines keep our pen. A pattern keeps the file's own lines, so it
+  fills whole floors, and our black would bury what lies under them. A pattern keeps the file's own lines, so it
   stays where and as large as it was. Each area with its holes is a hatch of its own. Edges in any order are put end to end, and
   ends up to 1 mm apart are joined; an outline more open than that is left out, and told. A blend of colours becomes one, and told.
-- **Dimensions** (D2h) come in as the picture the file keeps of them: lines, arrows and a number, all in our pen. Made ours, one would
+- **Dimensions** (D2h) come in as the picture the file keeps of them: lines, arrows and a number. Made ours, one would
   need the same points, style and rounding to say the same number, and a drawing that says another than its author's is worse than one
   that cannot follow. So it is told. Whoever needs a live dimension draws it on the points, which come in exact.
 - **Rejected:** refusing free curves, as we first did, since a real plan is full of them; many short lines in their place, which would take

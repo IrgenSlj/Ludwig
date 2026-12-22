@@ -25,6 +25,11 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **The list of layers (R2b).** On the test site: the layers key, between Model and Sheets. To look at: a line in the layer's look on
   its row, an eye and a lock; Edit with kind, weight, line and colour; a star when the pen has something of its own; the
   heading that names the view while one is selected. Until you say otherwise it stays.
+- **A view of part of a figure (V114a).** One file often holds several plans and sections. Proposed: a placed view can have a frame,
+  drawn as a rectangle over the figure; the page shows only what is inside, at the view's scale, and dimensions still find their points.
+  The other way is to split such a file into several figures at import.
+- **Printing in black (V114b).** Proposed: a page has a choice, in colour or in black, for the PDF, the SVG and the screen alike. Weights and
+  dashes stay, solid areas become greys. The layers keep their colours, so nothing in the drawing changes. Which should a new page start with?
 - **The new letters (D1c).** Greek, and the accents of German, French, Italian and Spanish, drawn by us. Type a few words with the text key
   and say which shapes you would change. Until then they stay.
 - **The agent's look (N3.7d).** The design prompt is written (V90). Two parts hold the build: how a proposal shows on the

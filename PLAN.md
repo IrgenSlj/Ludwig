@@ -12,7 +12,7 @@ bottom left.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
 - **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: one
-  real drawing from file to issued page (R2d, D1e, R3). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+  real drawing from file to issued page (D1e, R3; R2d is done and named what is missing). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -125,10 +125,11 @@ Done: M2, the space looks grounded (V110, 2026-12-22). A small cross at 0,0,0 in
 Done: R2a to R2c, layers (V113, 2026-12-22). The book keeps them, and Ludwig lists them between the model and the sheets, each with
 kind, look and visibility inside. What is drawn goes on the picked one; a page's view leaves out the ones you say. By hand and by call.
 A DXF file's layers come in and go out with their look, and the import asks once, by colour, for the weights a file does not give.
+Done: R2d, from a file to an issued page (V114, 2026-12-22). Both drawings are on pages at 1:100 with dimensions, a label and a title
+block, and left as PDF and DXF. An independent reader finds no error in the DXF. What was missing is V114a to V114e in the ledger.
 
 | Step | Work | Done when |
 |---|---|---|
-| R2d | From a file to an issued page (V114) | Each of the two drawings goes on a page at 1:50 or 1:100 with dimensions, labels and a title block, and leaves as PDF and DXF. Each thing that is missing or awkward is a row in BACKLOG. |
 | D1e | Text on a page in standard heights (V103) | A label or dimension set by hand on a page takes the nearest of 1.8, 2.5, 3.5, 5, 7 and 10 mm at the paper's scale. The pad's sketches and an agent's typed heights stay as given. |
 | R3 | Blocks: drawn once, placed many times (V109) | A block is made from picked items and placed at a point, turned, mirrored or scaled. A change to it shows in every copy, on pages too, as one undo step. Blocks in a DXF file come in and go out as blocks. By hand and by call. |
 | R4 | Groups (V109) | Items of several layers are picked and moved as one until the group is dissolved. A copy of a group follows nothing. |

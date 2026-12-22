@@ -209,7 +209,12 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../../PLAN.md#now
 | V111 | Families are blocks with named values; research them before they are built (owner, 2026-12-22) | Yes; researched 2026-12-22 (`lab/research/blocks-and-families`); in PLAN, R5 |
 | V112 | Research the layering system for Ludwig: it is hard to make one that is not what they always are (owner, 2026-12-22) | Researched 2026-12-22 (`lab/research/layers`); decided in V113 |
 | V113 | Layers in Ludwig, under the key where the pad has its sheets, each with kind, look and visibility as options inside it (owner, 2026-12-22) | Done 2026-12-22: R2a, R2b and, for DXF, R2c |
-| V114 | Yes to taking the two real drawings to issued pages (owner, 2026-12-22) | In PLAN, R2d |
+| V114 | Yes to taking the two real drawings to issued pages (owner, 2026-12-22) | Done 2026-12-22, R2d: both left as PDF and DXF at 1:100; what was missing is V114a to V114e |
+| V114a | A view shows part of a figure (found in R2d) | Both files hold plans, sections and a roof in one model, and a view shows all of it, so they cannot be placed apart, each with its own name and scale. Waits for the owner (BACKLOG) |
+| V114b | A page prints in black (found in R2d) | Both files use colour to tell pens apart, and the page prints the colours. Waits for the owner (BACKLOG) |
+| V114c | Solid areas leave in a DXF file (found in R2d) | All 20 solid areas, cut walls among them, are in the PDF and missing in the page's DXF, which says so in one line. To plan |
+| V114d | A new sheet in Ludwig has a paper size from the start (found in R2d) | It is endless until one is chosen, and cannot be issued before that. To plan |
+| V114e | An agent can place a view without guessing (found in R2d) | A page's 0,0 is where the window's middle was when it got its size. The call should say so, or give the paper's corners. To plan |
 | V115 | Work alone through all decided tasks; no careless or uninformed work; research where it helps and sharpen often (owner, 2026-12-22) | Standing rule for the steps in PLAN |
 | V116 | Stop when it makes sense (owner, 2026-12-22) | Standing rule beside V115 |
 | V117 | Yes to a size limit of 288 KiB for the pad, brought down to the measured size after families; go on (owner, 2026-12-22) | Done 2026-12-22; the size pass is in PLAN, R5 |
