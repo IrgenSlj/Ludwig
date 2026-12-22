@@ -29,7 +29,6 @@ const ALLOWED: &[(&str, &[&str])] = &[
     // The 3D contract measures boundaries with the shared integrals.
     ("geometry", &["ludwig-math"]),
     ("geometry-occt", &["ludwig-geometry"]),
-    ("geometry-truck", &["ludwig-geometry"]),
     // It reads the book's parts and the paths they name; it never writes a book.
     ("engine", &["ludwig-book", "ludwig-geometry", "ludwig-math", "ludwig-plane"]),
     ("qualify", &["ludwig-geometry"]),
@@ -45,7 +44,6 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "ludwig-sketchbook",
             "ludwig-geometry",
             "ludwig-geometry-occt",
-            "ludwig-geometry-truck",
             "ludwig-kernel",
             "ludwig-llm",
             "ludwig-local",
@@ -69,7 +67,7 @@ const TEST_ONLY: &[(&str, &str)] = &[
     ("cli", "ludwig-plane"),
     ("solid-web", "ludwig-math"),
     ("solid-web", "ludwig-plane"),
-    ("qualify", "ludwig-geometry-truck"),
+    ("qualify", "ludwig-kernel"),
     ("agent", "ludwig-drafting"),
     ("mcp", "ludwig-drafting"),
     ("mcp", "ludwig-sketchbook"),

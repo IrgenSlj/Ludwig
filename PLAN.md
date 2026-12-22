@@ -11,9 +11,8 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
-- **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: the
-  last part of arcs in solids (S1, the default build on our kernel). Then one real drawing from file to issued page
-  (R1 to R3). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+- **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: one
+  real drawing from file to issued page (R1 to R3). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -117,7 +116,7 @@ Done 2026-12-22:
 
 ### One real drawing, start to finish (V106)
 
-After S1. Two drawings of a real project, read on the owner's Mac only, showed three faults at the first try.
+Two drawings of a real project, read on the owner's Mac only, showed three faults at the first try.
 
 | Step | Work | Done when |
 |---|---|---|
@@ -135,11 +134,12 @@ After S1. Two drawings of a real project, read on the owner's Mac only, showed t
 
 ### Solids with arcs, then cuts (K2b and K3 in one)
 
-Arcs come first: they change what a body stores, and a cut reads it. Nothing in the 3D engine cuts bodies yet, so no step waits.
+Done: S1, arcs in solids (2026-12-22). Outlines may have arcs and openings may be round; the arched frame gives its fixture's values
+through the engine; what the check can't judge is refused by name. The default build runs our own kernel. The first comparison kernel
+is gone with 113 packages of 191; OCCT stays as the independent check.
 
 | Step | Work | Done when |
 |---|---|---|
-| S1 | Curved edges and cylinder faces: sweep, section, measures, body check, display | The arched frame runs through the engine on our kernel with the fixture's values. A pair of faces the check can't judge is refused by name. The default build then uses our kernel, and Truck goes with its five libraries. OCCT stays as the independent check. |
 | S1b | A section of the model on a page | The engine's exact cut of the parts is a figure a page can show at 1:N, and it follows the drawing it came from. S2 and S3 come after it: no part needs a cut yet, as its holes come from the drawing. |
 | S2 | Union, cut and common of flat faces, on bodies that may have curved ones elsewhere | The arched-frame qualification passes on our kernel, STEP aside (K5). The flat frame cut from a box equals the swept one in volume, faces, winding and names. Near-coincident and touching cases give a checked body or a named refusal. First test: a box standing in the notch of a U-shaped prism is two shells. |
 | S3 | Cuts through curved faces | A round column and a curved wall with an opening match closed forms and OCCT. |
@@ -170,7 +170,7 @@ extrude, cut, instance, edit a shared dimension, section, STEP out and back. The
 - **OCCT 7.9.3 passes** 139 of 139 checks on one Mac (2026-12-09), volumes within 1e-6 mm³ (2e-5 through the metre file),
   with identical numbers on repeated runs. Without `--features occt` the command exits 3. Another program built on OCCT
   7.8.1 read both STEP files with the same bounds, volume and two R1275 edges.
-- **Truck 0.6 fails** 22 of 88 checks and 5 steps (`crates/geometry-truck/README.md`). It goes at step S1.
+- **Truck 0.6 failed** 22 of 88 checks and 5 steps, and went with step S1 (2026-12-22); its findings are in git, `crates/geometry-truck/README.md` at `2db1b58`.
 - **Ours** gives both fixtures' values, the arched one too, through the engine; the full run of steps waits for S2.
 - The kernel runs on a worker thread; past `--timeout` seconds the report ends with a failing `watchdog` step.
 

@@ -3,15 +3,9 @@
 # Ludwig can ship closed-source binaries and a hosted service.
 
 [graph]
-# Current comparison graph pending the Rust kernel switch. Truck (`ludwig-cli/truck`, on by default for
-# Rust-only development) is a qualification candidate and never ships; it pulls
-# a C xz library and crates with open advisories.
-no-default-features = true
+# The widest graph: OCCT, the independent kernel our own is compared with, is a feature and never ships.
 features = ["occt"]
 exclude-dev = true                        # test-only crates never ship
-exclude = [
-    "ludwig-geometry-truck",              # the qualification-only crate itself is a workspace member
-]
 # Only the platforms we ship, so dependencies for other OSes add no noise.
 targets = [
     "aarch64-apple-darwin",

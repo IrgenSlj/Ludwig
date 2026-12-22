@@ -19,7 +19,7 @@ pub struct ShapeKey(pub u32);
 /// What is linked and what it may be used for.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BackendInfo {
-    /// Adapter name used on the command line (`occt`, `truck`, ...).
+    /// Adapter name used on the command line (`ludwig`, `occt`).
     pub name: String,
     /// Kernel product and version as reported by the linked library.
     pub kernel_version: String,

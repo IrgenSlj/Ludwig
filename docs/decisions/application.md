@@ -355,7 +355,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Why:** a tablet reaches a static site, not a loopback server. The shipped kernel does not build for the
   browser, and the test kernel already passes every route but the plane section, which the client shows as a
   clip with a note.
-- **Limits:** Truck never ships; this crate is excluded from `cargo deny`'s shipped graph like the adapter. The
+- **Limits:** Truck never ships (it left the repository on 2026-12-22); this crate is excluded from `cargo deny`'s shipped graph like the adapter. The
   test site is no evidence for the shipped kernel's results.
 - **Rejected:** a hosted server per visitor (accounts and hosting, out of scope now); the wasm-bindgen tool chain
   (a generator to install and pin for two imports no route calls).

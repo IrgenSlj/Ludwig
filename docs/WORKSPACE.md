@@ -19,19 +19,18 @@ The live graph for a host depends on its selected features.
 | ops | 1 | [Command table](COMMANDS.md), lifecycle, default keys, modes and display settings | — | — |
 | geometry | 1 | 3D units, budgets, validated profiles and segment IDs, placement, map conversion and `KernelAdapter`, with what made each face | math | — |
 | material | 2 | Section hatch catalogue, patterns, exact clipping to regions with holes, density and pens by scale | math | — |
-| kernel | 2 | [Solid kernel](KERNEL.md), stages K1 and K2a. Closed bodies of flat faces, the checks a draft must pass, exact measures, the sweep of a region with holes, sections, and its own adapter | geometry, math | — |
+| kernel | 2 | [Solid kernel](KERNEL.md), stages K1 and K2a, with arcs. Closed bodies of flat and round faces, the checks a draft must pass, exact measures, the sweep of a region with holes, sections, and its own adapter | geometry, math | — |
 | geometry-occt | 2 | Native comparison bridge. The default stub reports `BackendUnavailable` until the native feature is enabled | geometry | — |
-| geometry-truck | 2 | Test adapter with shared base solids and mesh mass estimates. Fails the reference fixture | geometry | — |
 | local | 2 | What a host on this computer needs beside a document: the loopback server with its token, host and origin rules, and the file one writer at a time replaces | — | — |
 | llm | 2 | Model stream request, reply events and assembled message. No transport | — | — |
 | book | 3 | [The document](SKETCHBOOK.md#layers). Codec, merge, sheets, items, parts as records, snap references, edits with history, geometry derived from a book, inspection, the issued page and DXF | material, math, plane | — |
-| qualify | 3 | Fixture schema, harness revisions, comparison runner and report | geometry | geometry-truck |
+| qualify | 3 | Fixture schema, harness revisions, comparison runner and report | geometry | kernel |
 | engine | 4 | The solids of a book's parts, kept up with the book, each face named by the curve that swept it, and the view they are seen and picked in. Exact sections of the parts where they stand. It holds no document and saves nothing | book, geometry, math, plane | kernel |
 | sketchbook | 4 | [The Pad](SKETCHBOOK.md#layers). The session that is a book's one writer, tools and instruments, scene and wire records | book, material, math, ops, plane | — |
 | drafting | 5 | 2D tools plugged into the book session, typed calls, reference resolution, transforms, hatches and dimensions. Local analysis by default | book, material, math, ops, plane, sketchbook | — |
 | agent | 5 | [Drawing port and tools](AGENT-MODEL.md), session adapter, checks, proposals, approval and direct loop | book, llm, sketchbook | drafting |
 | mcp | 6 | Protocol discovery, bounded framing, tool dispatch, approval modes and transcript replay | agent | drafting, sketchbook |
-| cli | 6 | Native entry point, saved books, direct agent, stdio and HTTP hosts, comparison runner and backend selection | agent, book, drafting, geometry, geometry-occt, geometry-truck*, kernel, llm, local, mcp, qualify, sketchbook | engine, math, plane |
+| cli | 6 | Native entry point, saved books, direct agent, stdio and HTTP hosts, comparison runner and backend selection | agent, book, drafting, geometry, geometry-occt, kernel, llm, local, mcp, qualify, sketchbook | engine, math, plane |
 | sketchbook-web | 6 | Pad and drafting Wasm exports, drafting imports for deferred analysis | drafting*, sketchbook | — |
 | analysis-web | 6 | Wasm export for region queries after first paint | plane | math |
 | files-web | 6 | The files module of the page: a sheet as SVG, PDF or DXF from the book's text, and what was left out; a DXF file as a drawing to import; loaded after first paint | book | — |

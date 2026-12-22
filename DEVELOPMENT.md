@@ -28,7 +28,7 @@ PROPTEST_CASES=50000 cargo test --release -p ludwig-math --test math properties:
 ```bash
 brew install opencascade                        # OCCT 7.9.3 on Apple Silicon
 cargo run -p ludwig-cli --features occt -- qualify [--out report.json]
-cargo run --release -p ludwig-cli -- qualify --backend truck   # pure Rust, always built
+cargo run -p ludwig-cli -- qualify                           # our own kernel: stops at the first cut until S2
 ```
 
 Prints a `ludwig.report/1` JSON report (stdout or `--out`); steps and failures stream to stderr. If none

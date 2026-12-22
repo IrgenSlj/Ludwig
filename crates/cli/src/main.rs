@@ -1,7 +1,7 @@
 //! `ludwig`: the command-line client.
 //!
 //! ```text
-//! ludwig qualify [--backend ludwig|occt|truck] [--fixture PATH] [--out PATH] [--timeout SECS]
+//! ludwig qualify [--backend ludwig|occt] [--fixture PATH] [--out PATH] [--timeout SECS]
 //! ludwig draft ...
 //! ```
 //!
@@ -20,8 +20,8 @@ use ludwig_geometry::kernel::{KernelAdapter, KernelErrorCode};
 
 const USAGE: &str = "usage:\n  {QUALIFY}\n  {DRAFT}";
 
-/// The backend used when none is named: OCCT when it is built in.
-pub const DEFAULT_BACKEND: &str = if cfg!(feature = "occt") { "occt" } else { "truck" };
+/// The backend used when none is named: ours, or the independent one it is compared with when that is built in.
+pub const DEFAULT_BACKEND: &str = if cfg!(feature = "occt") { "occt" } else { "ludwig" };
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
@@ -41,11 +41,7 @@ pub fn open_backend(backend: &str) -> Result<Box<dyn KernelAdapter>, (u8, String
     let result = match backend {
         "ludwig" => Ok(Box::new(ludwig_kernel::SolidKernel::default()) as Box<dyn KernelAdapter>),
         "occt" => ludwig_geometry_occt::open(),
-        #[cfg(feature = "truck")]
-        "truck" => ludwig_geometry_truck::open(),
-        #[cfg(not(feature = "truck"))]
-        "truck" => return Err((3, "built without the `truck` feature".into())),
-        other => return Err((2, format!("unknown backend {other:?}; available: ludwig, occt, truck"))),
+        other => return Err((2, format!("unknown backend {other:?}; available: ludwig, occt"))),
     };
     result.map_err(|e| (if e.code == KernelErrorCode::BackendUnavailable { 3 } else { 2 }, e.to_string()))
 }

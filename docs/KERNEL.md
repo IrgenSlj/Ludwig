@@ -62,6 +62,9 @@ input must have the same meaning on every product host.
    adapters and native bridge, keeping the neutral fixture runner. Check that the product opens earlier
    documents and reports any unsupported feature before editing or saving.
 
+**Where it stands (2026-12-22).** The default build and the page run our kernel. The pure-Rust comparison kernel is removed. OCCT is
+a feature of the command line alone and compares the arched frame; it goes when S2 and S3 have independent tests of their own.
+
 ## Data model
 
 ```
