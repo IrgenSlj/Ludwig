@@ -94,8 +94,8 @@ What leaves Ludwig and what comes in: sheets, DXF, SVG and PDF, and the module t
 
 ## A page prints in a look: a ground rule and exceptions by layer or kind (V114b, V121, 2026-12-22)
 
-- **Status:** decided by the owner, 2026-12-22, after research (`lab/research/print-looks`). The record and the call are built (P1); by hand and
-  the small helps are PLAN, P2 and P3.
+- **Status:** decided by the owner, 2026-12-22, after research (`lab/research/print-looks`). The record, the call and the settings are built (P1,
+  P2); the small helps are PLAN, P3.
 - **Decision.** The project keeps print looks, and a page names the one it uses. A look has a ground rule, black, grey or as drawn, and
   exceptions, one line each: a layer or a kind of layer, and its own colour or a given one. A layer's line beats its kind's, and a kind's beats
   the ground rule. A new page prints in black.
@@ -103,7 +103,7 @@ What leaves Ludwig and what comes in: sheets, DXF, SVG and PDF, and the module t
 - **A page's DXF** has the colours drawn, as a window has no look in that format; the export says so for each item it touches.
 - **An item's own colour** follows the ground rule too, so nothing prints in colour by accident. Weights and dashes stay the layers'.
 - **For a person** the page on screen is what prints. One picks a look in the sheet's settings, and touches a thing on the page to say how its
-  layer prints. **For an agent** one command changes a look, as a proposal. It never recolours the drawing.
+  layer prints: the press goes through a view to the line it shows, and the settings say what decides. A new look begins as the page's own. **For an agent** one command changes a look, as a proposal. It never recolours the drawing.
 - **Small helps,** each told and undone in one step: a legend drawn from the exceptions; a warning where two layers told apart by colour alone
   now print the same; looks to start from (permit, fire, planting), which a person can change.
 - **Why:** where a colour stands for a pen, it cannot also say what a thing is, and the table that explains it lies outside the file. Rules

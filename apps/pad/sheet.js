@@ -3,12 +3,20 @@
 // paper by hand and to remove the sheet. Every change is a pad command, undone like a stroke; the window follows the
 // book as the pad answers.
 
+import { h } from './dom.js';
 import { Popup, keys, choose, slider, field, actions, note } from './popup.js';
 
 const EDGES = [
   ['cut', 'Cut'],
   ['torn', 'Torn'],
   ['taped', 'Taped'],
+];
+
+/** How a print look prints all that it does not name. */
+const REST = [
+  ['black', 'Black'],
+  ['grey', 'Grey'],
+  ['drawn', 'As drawn'],
 ];
 
 /** The title block's words in the order they are asked for, by the names the pad gives them. */
@@ -52,6 +60,7 @@ export class SheetSettings {
   }
 
   close() {
+    this.touching?.();
     return this.popup.close();
   }
 
@@ -89,6 +98,7 @@ export class SheetSettings {
       keys('Edge', edges, (edge) => look({ edge })),
       trace ? slider('Opacity', { min: 0, max: 0.9, step: 0.05, value: sh.veil }, (veil) => look({ veil })) : null,
       sh.page ? this.scale(sh) : sh.figure ? note('Drawn in model mm') : sh.scale ? note(`Over the model at 1:${round(sh.scale)}`) : null,
+      ...(sh.page && s.prints ? this.prints(sh) : []),
       ...(sized && sh.page ? this.title(sh) : []),
       actions([
         trace
@@ -108,6 +118,83 @@ export class SheetSettings {
     const set = (v) => this.send({ do: 'scale', sheet: sh.id, n: v ? Number(v) : null });
     row.append(choose('Scale', [['', 'Not to scale'], ...stops], sh.scale ? String(sh.scale) : '', set));
     return row;
+  }
+
+  /** The look the page prints in: how the rest prints, a line for each layer or kind that prints otherwise, and a key to
+   * touch a thing on the page, whose layer then has a line here. The page shows what it prints. */
+  prints(sh) {
+    const { list, touched } = this.state.prints;
+    const own = list.find((l) => l.id === sh.print);
+    const named = [...new Set(['Black', 'Grey', ...list.map((l) => l.name)])];
+    let n = 1;
+    while (named.includes(`Look ${n}`)) n++;
+    const looks = [['', 'As drawn'], ...named.map((name) => [name, name]), [`Look ${n}`, 'New look']];
+    const row = keys('Prints', [], () => {});
+    row.append(choose('Prints', looks, own?.name ?? '', (name) => this.send({ do: 'print_in', sheet: sh.id, look: name || null })));
+    if (!own) return [row];
+    const set = (change) => this.send({ do: 'set_print', look: own.id, ...change });
+    const rest = REST.map(([value, text]) => ({ value, text, pressed: own.rest === value }));
+    const lines = own.but.map((b) => this.line(b, set));
+    const seen = sh.id === this.state.sheet ? touched : null;
+    const layers = this.state.layers.list;
+    if (seen && !own.but.some((b) => b.layer === seen.layer)) {
+      const layer = layers.find((l) => l.id === seen.layer);
+      if (layer) lines.push(this.line({ layer: layer.id, name: layer.name, colour: null }, set));
+    }
+    const free = [
+      ...layers.filter((l) => !own.but.some((b) => b.layer === l.id)).map((l) => [`layer ${l.id}`, l.name]),
+      ...this.state.layers.kinds.filter((k) => !own.but.some((b) => b.kind === k)).map((k) => [`kind ${k}`, `Every ${k}`]),
+    ];
+    const add = keys('', [{ value: null, text: 'Touch a thing', title: 'Then touch something on the page, to say how its layer prints' }], () => this.touch(sh));
+    add.append(choose('Another line', [['', 'Another line'], ...free], '', (v) => {
+      const at = v.indexOf(' ');
+      set({ [v.slice(0, at)]: v.slice(at + 1), colour: 'drawn' });
+    }));
+    return [
+      row,
+      named.indexOf(own.name) > 1 ? field('Name', { name: 'look', value: own.name, hint: '' }, (name) => name && set({ name })) : null,
+      keys('The rest', rest, (value) => set({ rest: value })),
+      ...lines,
+      seen ? note(`${seen.said}.`) : null,
+      add,
+    ];
+  }
+
+  /** How one layer or kind prints. */
+  line(b, set) {
+    const row = keys(b.name, [], () => {});
+    const inks = this.state.palette.map((p) => [p.colour, p.name]);
+    if (b.colour && b.colour !== 'drawn' && !inks.some(([c]) => c === b.colour)) inks.push([b.colour, b.colour]);
+    const about = b.layer ? { layer: b.layer } : { kind: b.kind };
+    row.append(choose(b.name, [['', 'As the rest'], ['drawn', 'As drawn'], ...inks], b.colour ?? '', (c) => set({ ...about, colour: c || null })));
+    if (b.colour) row.append(h('i', { class: 'ink', style: b.colour === 'drawn' ? null : `--c:${b.colour}` }));
+    return row;
+  }
+
+  /** The next press on the page asks how what lies there prints; Escape and the key again leave it. */
+  touch(sh) {
+    if (this.touching) return this.touching();
+    if (sh.id !== this.state.sheet && !this.send({ do: 'select', sheet: sh.id })) return;
+    const veil = h('div', { id: 'touch' });
+    // Before the windows hear of the press, which they would take as one outside them.
+    const press = (e) => {
+      if (e.target !== veil) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const r = document.querySelector('#pad').getBoundingClientRect();
+      this.send({ do: 'touch_print', x: e.clientX - r.left, y: e.clientY - r.top });
+      window.addEventListener('pointerup', () => this.touching?.(), { once: true });
+    };
+    const leave = (e) => e.key === 'Escape' && (e.stopPropagation(), this.touching?.());
+    this.touching = () => {
+      window.removeEventListener('pointerdown', press, true);
+      window.removeEventListener('keydown', leave, true);
+      veil.remove();
+      this.touching = null;
+    };
+    window.addEventListener('pointerdown', press, true);
+    window.addEventListener('keydown', leave, true);
+    document.body.append(veil);
   }
 
   /** The strip at the page's bottom right: on or off, and its words. The title is the sheet's name. */

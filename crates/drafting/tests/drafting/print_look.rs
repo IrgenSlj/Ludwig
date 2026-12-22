@@ -1,4 +1,4 @@
-//! The look a page prints in by call (P1): made, given lines, kept for other pages and taken back, and its proposal
+//! The look a page prints in by call (P1) and by hand (P2): made, given lines, kept for other pages and taken back, and its proposal
 //! says all of it. The drawing is never recoloured.
 
 use crate::rig::Rig;
@@ -114,4 +114,77 @@ fn a_call_is_refused_with_what_would_help() {
     print(&mut r, r#"{"look":null}"#);
     let why = propose(&mut r, "print_look", r#"{"rest":"grey"}"#).unwrap_err();
     assert!(why.contains("the name of the look"), "{why}");
+}
+
+/// The first look and what a touch says, as the sheet's settings read them.
+fn prints(r: &Rig) -> (String, String) {
+    let view = r.pad.chrome().prints.unwrap();
+    let list = json::to_string(&view);
+    (list, view.touched.map(|t| t.said).unwrap_or_default())
+}
+
+#[test]
+fn the_settings_give_a_page_a_look_and_its_lines() {
+    let mut r = page();
+    r.cmd(r#"{"do":"print_in","sheet":"sheet-1","look":"Grey"}"#);
+    assert_eq!(look(&r).unwrap().base, Base::Grey);
+    r.cmd(r#"{"do":"print_in","sheet":"sheet-1","look":"Black"}"#);
+    assert_eq!(look(&r).unwrap().base, Base::Black);
+    let id = r.pad.chrome().sheets.iter().find(|s| s.id == "sheet-1").unwrap().print.clone().unwrap();
+    r.cmd(&format!(r##"{{"do":"set_print","look":"{id}","kind":"window","colour":"#00a0c0"}}"##));
+    assert!(
+        prints(&r).0.contains(r##"{"kind":"window","colour":"#00a0c0","name":"Every window"}"##),
+        "{:?}",
+        prints(&r)
+    );
+    // A new look begins as the page's own is; the Black that others print in stays.
+    r.cmd(r#"{"do":"print_in","sheet":"sheet-1","look":"Look 1"}"#);
+    let own = look(&r).unwrap();
+    assert_eq!((own.name.as_str(), own.but.len(), r.pad.book().live_prints().count()), ("Look 1", 1, 3));
+    r.cmd(r#"{"do":"print_in","sheet":"sheet-1","look":null}"#);
+    assert_eq!(look(&r), None);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(look(&r), Some(own));
+}
+
+/// A press goes through a view to the line it shows, and what is said names the line of the look that decides.
+#[test]
+fn a_touch_says_how_a_thing_prints_and_why() {
+    let mut r = framed();
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.cmd(r#"{"do":"select","sheet":"sill"}"#);
+    let figure = r.pad.active_sheet().0.clone();
+    call(&mut r, "layer", r##"{"layer":"Glass","kind":"window","colour":"#00a0c0"}"##);
+    call(&mut r, "line", r#"{"refs":[[0,0],[2000,0]]}"#);
+    call(&mut r, "line", r#"{"refs":[[0,1000],[2000,1000]]}"#);
+    let glass = r.pad.book().sheet(&ludwig_book::model::SheetId(figure.clone())).unwrap().items[0].meta.id.clone();
+    call(&mut r, "layer", &format!(r#"{{"layer":"Glass","items":["{glass}"]}}"#));
+    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Page"}"#);
+    let page = r.pad.active_sheet().0.clone();
+    call(&mut r, "place_view", &format!(r#"{{"figure":"{figure}","scale":50,"middle":[0,0]}}"#));
+    // The view's middle is (0, 0) on the page, so the glass lies 10 mm below it.
+    let touch = |r: &mut Rig, y: f64| {
+        let [k, _, _, down, x, top] = r.pad.view();
+        r.cmd(&format!(r#"{{"do":"touch_print","x":{:?},"y":{:?}}}"#, x + 5.0 * k, top + y * down));
+        prints(r).1
+    };
+    assert_eq!(touch(&mut r, -10.0), "Glass prints in black, as the rest does");
+    print(&mut r, r#"{"but":[{"kind":"window","colour":"drawn"}]}"#);
+    assert_eq!(prints(&r).1, "Glass prints as drawn, by the line Every window");
+    print(&mut r, r##"{"but":[{"layer":"Glass","colour":"#112233"}]}"##);
+    assert_eq!(prints(&r).1, "Glass prints in a colour of its own, by its own line");
+    print(&mut r, r#"{"look":null}"#);
+    assert_eq!(prints(&r).1, "Glass prints as drawn, as all of the page does");
+    r.cmd(r#"{"do":"select","sheet":"sheet-1"}"#);
+    assert_eq!(prints(&r).1, "", "it was asked on another page");
+    r.cmd(&format!(r#"{{"do":"select","sheet":"{page}"}}"#));
+    let said = |r: &Rig| r.pad.chrome().notice.map(|n| n.text).unwrap_or_default();
+    assert_eq!(touch(&mut r, 10.0), "", "a line on no layer");
+    assert!(said(&r).contains("on no layer"), "{}", said(&r));
+    assert_eq!(touch(&mut r, 0.0), "");
+    assert!(said(&r).contains("nothing lies there"), "{}", said(&r));
+    // A view of the right end alone: the glass goes on past its edge, where nothing is there to touch.
+    let view = r.pad.book().sheet(r.pad.active_sheet()).unwrap().items[0].meta.id.clone();
+    call(&mut r, "place_view", &format!(r#"{{"view":"{view}","within":[1500,-500,2000,1500]}}"#));
+    assert_eq!(touch(&mut r, -10.0), "");
 }

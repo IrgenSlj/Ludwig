@@ -23,6 +23,7 @@ mod mode;
 mod near;
 mod paper;
 mod prefs;
+mod prints;
 mod sheets;
 mod summary;
 mod tune;
@@ -37,6 +38,7 @@ pub use mode::{ModeState, ModeView};
 pub(crate) use paper::setup_call;
 pub use paper::{CUSTOM, ENDLESS, Restyle};
 pub use prefs::{Blank, Prefs};
+pub use prints::{PrintsView, Reprint, Touched};
 
 use crate::aid::{AidCx, Aids};
 use crate::gesture::{Gesture, Mods, Phase, Point, PointerInput, Recognizer, Resting, ViewMove};
@@ -140,6 +142,8 @@ pub struct Pad {
     style: Style,
     /// The layer picked for what is drawn.
     layer: Option<LayerId>,
+    /// The layer last touched to ask how it prints, and the page.
+    touched: Option<(SheetId, LayerId)>,
     /// What the pen in hand has of its own on a layer, until another one takes its marks.
     own: (Option<LayerId>, Own),
     /// Where the view was on the sheets of other units, by what those lie on.
@@ -211,6 +215,7 @@ impl Pad {
             program: &ludwig_ops::modes::PAD,
             style: entry.preset(Style::default()),
             layer: None,
+            touched: None,
             own: Default::default(),
             px_per_mm: CSS_PX_PER_MM,
             blanks: [Blank::for_kind(SheetKind::Paper), Blank::for_kind(SheetKind::Trace)],

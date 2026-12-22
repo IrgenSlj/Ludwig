@@ -9,7 +9,7 @@ use crate::Point2;
 use crate::Vec2;
 use crate::frame::Frame;
 use crate::hatch;
-use crate::hit::{Bounds, Shape, path_bounds};
+use crate::hit::{Bounds, Shape, path_bounds, winding};
 use crate::layer::LayerId;
 use crate::model::{Anchor, Body, Book, Dimension, Fill, Item, ItemId, Meta, Path, Pen, Place, Rect, Sheet, View};
 use crate::outline::line_radius;
@@ -214,6 +214,20 @@ fn laid<'a>(
         }
         item
     })
+}
+
+/// The topmost thing `sheet` shows within `reach` of `p`, itself or, through a view, on the figure it shows.
+pub fn at<'a>(book: &'a Book, sheet: &'a Sheet, p: Point2, reach: f64) -> Option<&'a Item> {
+    let under = |item: &Item| Shape::of(book, item).touches(p, reach);
+    let shown = |item: &'a Item| {
+        let Body::View(view) = &item.body else { return under(&book.dressed(item, None)).then_some(item) };
+        if window(view, item.place).is_some_and(|ring| winding(p, &ring) == 0) {
+            return None;
+        }
+        let top = laid(book, None, view, item.place, None).filter(under).last()?;
+        shown_by(book, view)?.item(&ItemId(top.meta.id))
+    };
+    sheet.live().filter(|i| !book.hides(i)).filter_map(shown).next_back()
 }
 
 /// What a view covers on its page: the lines and areas it shows, so a press between them misses it.

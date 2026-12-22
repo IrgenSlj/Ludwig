@@ -4,7 +4,7 @@
 
 use crate::edit::EditError;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
-use crate::layer::{Kind, LayerId};
+use crate::layer::{Kind, Layer, LayerId};
 use crate::media;
 use crate::model::{Body, Book, Item, Meta, SheetId};
 use crate::pen::{Colour, Outline};
@@ -62,9 +62,8 @@ impl Print {
         PrintId(self.meta.id.clone())
     }
 
-    /// The line that says how `item` prints; `None` where the base does.
-    pub fn line(&self, book: &Book, item: &Item) -> Option<&But> {
-        let layer = book.layer_of(item)?;
+    /// The line that says how what lies on `layer` prints; `None` where the base does.
+    pub fn line(&self, layer: &Layer) -> Option<&But> {
         let but = |of: &dyn Fn(&Of) -> bool| self.def.but.iter().find(|b| of(&b.of));
         but(&|of| matches!(of, Of::Layer(l) if l.0 == layer.meta.id))
             .or_else(|| but(&|of| matches!(of, Of::Kind(k) if Some(*k) == layer.def.kind)))
@@ -72,7 +71,7 @@ impl Print {
 
     /// `item`, drawn as its layer has it, in the colours it prints in.
     pub(crate) fn dress(&self, book: &Book, item: &mut Item) {
-        let line = self.line(book, item);
+        let line = book.layer_of(item).and_then(|l| self.line(l));
         let as_drawn = self.def.base == Base::Drawn;
         if line.map_or(as_drawn, |l| l.colour.is_none()) {
             return;
@@ -99,7 +98,22 @@ fn grey(colour: Colour, area: bool) -> Colour {
     Colour(light.min(if area { 255 } else { LIGHTEST }) * 0x01_0101)
 }
 
+/// How a line prints as a command gives it: `"#rrggbb"`, `"drawn"`, or null to print as the rest.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct How(pub Option<Option<Colour>>);
+
 impl PrintDef {
+    /// Says how a layer or a kind prints. A line takes the place of the one that was there, so a list reads the same after.
+    pub fn say(&mut self, of: Of, how: How) {
+        let at = self.but.iter().position(|b| b.of == of);
+        match (how.0, at) {
+            (Some(colour), Some(at)) => self.but[at].colour = colour,
+            (Some(colour), None) => self.but.push(But { of, colour }),
+            (None, Some(at)) => drop(self.but.remove(at)),
+            (None, None) => {}
+        }
+    }
+
     pub(crate) fn check(&self, book: &Book, before: Option<&PrintDef>) -> Result<(), EditError> {
         if self.name.trim().is_empty() {
             return Err(EditError::Invalid("a print look needs a name"));
@@ -139,6 +153,28 @@ impl Book {
     /// The look a sheet prints in; `None` for one that prints as drawn.
     pub fn print_on(&self, sheet: &SheetId) -> Option<&Print> {
         self.print(self.sheet(sheet)?.head.print.as_ref()?).filter(|p| !p.meta.deleted)
+    }
+}
+
+impl ToJson for How {
+    fn write(&self, out: &mut Out) {
+        match self.0 {
+            None => out.null(),
+            Some(None) => out.str("drawn"),
+            Some(Some(colour)) => colour.write(out),
+        }
+    }
+}
+
+impl FromJson for How {
+    fn read(v: &Value) -> Result<Self, Error> {
+        Ok(How(match Option::<String>::read(v)? {
+            None => None,
+            Some(drawn) if drawn == "drawn" => Some(None),
+            Some(hex) => {
+                Some(Some(Colour::parse(&hex).ok_or_else(|| Error::new("how it prints: #rrggbb, drawn, or null"))?))
+            }
+        }))
     }
 }
 

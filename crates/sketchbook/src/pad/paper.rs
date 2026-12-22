@@ -5,6 +5,7 @@
 use super::Pad;
 use super::command::PadError;
 use super::prefs::Blank;
+use super::prints::BLACK;
 use crate::Point2;
 use crate::tool::Cx;
 use ludwig_book::edit::{self, Edit};
@@ -16,9 +17,6 @@ use ludwig_book::pen::Pen;
 use ludwig_book::placed::is_figure;
 use ludwig_book::prints::{Base, Print, PrintDef};
 use ludwig_ops::modes::LUDWIG;
-
-/// The print look a new page has.
-const BLACK: &str = "Black";
 
 /// A change to a sheet's paper; absent fields stay as they are.
 #[derive(Clone, Debug, Default, PartialEq)]

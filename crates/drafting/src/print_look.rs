@@ -5,29 +5,21 @@ use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Value};
 use ludwig_book::layer::{Kind, LayerId};
 use ludwig_book::model::Book;
-use ludwig_book::pen::Colour;
-use ludwig_book::prints::{Base, But, Of, PrintDef};
+use ludwig_book::prints::{Base, How, Of, PrintDef};
 use ludwig_sketchbook::tool::Cx;
 
-/// A line as a call gives it: what it is about, and how that prints. `None` is as the rest does.
+/// A line as a call gives it: what it is about, and how that prints.
 struct Line {
     layer: Option<String>,
     kind: Option<Kind>,
-    colour: Option<Option<Colour>>,
+    how: How,
 }
 
 /// `{"layer": "Fire", "colour": "#c02020"}`, `{"kind": "window", "colour": "drawn"}`, `{"kind": "wall", "colour": null}`.
 impl FromJson for Line {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        let colour = match f.req::<Option<String>>("colour")? {
-            None => None,
-            Some(drawn) if drawn == "drawn" => Some(None),
-            Some(hex) => {
-                Some(Some(Colour::parse(&hex).ok_or_else(|| Error::new("`colour`: #rrggbb, drawn, or null"))?))
-            }
-        };
-        Ok(Line { layer: f.opt("layer")?, kind: f.opt("kind")?, colour })
+        Ok(Line { layer: f.opt("layer")?, kind: f.opt("kind")?, how: f.req("colour")? })
     }
 }
 
@@ -80,14 +72,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
             (None, Some(kind)) => Of::Kind(kind),
             _ => return Err("a line of `but` names a `layer` or a `kind`".into()),
         };
-        // It takes the place of the line that was there, so a list of them reads the same after.
-        let at = def.but.iter().position(|b| b.of == of);
-        match (line.colour, at) {
-            (Some(colour), Some(at)) => def.but[at].colour = colour,
-            (Some(colour), None) => def.but.push(But { of, colour }),
-            (None, Some(at)) => drop(def.but.remove(at)),
-            (None, None) => {}
-        }
+        def.say(of, line.how);
     }
     let id = found.as_ref().ok().map(|p| p.id());
     if cx.book.print_named(&def.name, id.as_ref()).is_some() {

@@ -2,7 +2,7 @@
 
 use super::mode::ModeView;
 use super::paper::{cut_of, size_name};
-use super::{LayersView, Pad, Prefs};
+use super::{LayersView, Pad, Prefs, PrintsView};
 use crate::taps::LiftOn;
 use crate::tool::catalogue::Control;
 use ludwig_book::dash;
@@ -72,6 +72,8 @@ pub struct SheetView {
     pub opacity: f64,
     /// What was typed for its title block, and that with what it takes from another sheet; none without one.
     pub title: Option<[Title; 2]>,
+    /// The id of the look it prints in; none as drawn.
+    pub print: Option<String>,
 }
 
 impl SheetView {
@@ -97,6 +99,7 @@ impl SheetView {
             locked: h.locked,
             opacity: h.opacity,
             title: h.title.clone().zip(title::shown(book, sheet)).map(<[Title; 2]>::from),
+            print: book.print_on(&sheet.id()).map(|p| p.id().0),
         }
     }
 }
@@ -174,6 +177,8 @@ pub struct Chrome {
     pub sheets: Vec<SheetView>,
     /// The project's layers; none in the pad.
     pub layers: Option<LayersView>,
+    /// How its pages print; none in the pad.
+    pub prints: Option<PrintsView>,
     /// The kept pictures the book names, by hash: the page saves their bytes with the book.
     pub pictures: Vec<String>,
     /// Screen zoom: px per sheet unit.
@@ -254,7 +259,8 @@ impl ToJson for SheetView {
             .field("hidden", &self.hidden)
             .field("locked", &self.locked)
             .field("opacity", &self.opacity)
-            .field("title", &self.title);
+            .field("title", &self.title)
+            .field("print", &self.print);
     }
 }
 
@@ -298,6 +304,7 @@ impl ToJson for Chrome {
             .field("sheet", &self.sheet)
             .field("sheets", &self.sheets)
             .field_if(self.layers.is_some(), "layers", &self.layers)
+            .field_if(self.prints.is_some(), "prints", &self.prints)
             .field("pictures", &self.pictures)
             .field("px_per_unit", &self.px_per_unit)
             .field("zoom", &self.zoom)
@@ -461,6 +468,7 @@ impl Pad {
             sheet: self.sheet.0.clone(),
             sheets,
             layers: self.layers_view(),
+            prints: self.prints_view(),
             pictures: self.book.pictures().into_iter().map(str::to_owned).collect(),
             px_per_unit: self.view.px_per_unit,
             zoom: self.zoom(),

@@ -3,7 +3,7 @@
 //! A command is data (`{"do": "pick", "tool": "eraser"}`), so the UI, keyboard shortcuts, tests and an agent all
 //! drive the pad the same way. Its wire form is read by [`super::envelope`].
 
-use super::{Effects, Pad, Prefs, ProposalRefusal, Relayer, Restyle};
+use super::{Effects, Pad, Prefs, ProposalRefusal, Relayer, Reprint, Restyle};
 use crate::Point2;
 use crate::taps::{LiftOn, TAP_GAP_RANGE};
 use crate::tool::{Act, Style};
@@ -193,6 +193,21 @@ pub enum Command {
     LeaveOut {
         layer: String,
         out: bool,
+    },
+    /// The look a page prints in, by its name, made if there is none; `None` prints it as drawn.
+    PrintIn {
+        sheet: String,
+        look: Option<String>,
+    },
+    /// Give a print look another name, another rule for the rest, or a line.
+    SetPrint {
+        look: String,
+        change: Reprint,
+    },
+    /// Ask how what lies at a point of the screen prints, and why.
+    TouchPrint {
+        x: f64,
+        y: f64,
     },
     /// The layer what is drawn goes on, and what is selected with it; `None` for none.
     PickLayer {
@@ -397,6 +412,9 @@ impl Pad {
             Command::DeleteLayer { layer } => self.delete_layer(&layer)?,
             Command::LeaveOut { layer, out } => self.leave_out(&layer, out)?,
             Command::PickLayer { layer } => self.pick_layer(layer)?,
+            Command::PrintIn { sheet, look } => self.print_in(&sheet, look)?,
+            Command::SetPrint { look, change } => self.set_print(&look, change)?,
+            Command::TouchPrint { x, y } => self.touch_print(Point2::new(x, y)),
         }
         Ok(())
     }

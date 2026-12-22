@@ -123,6 +123,34 @@ try {
   await on(tab, call, 'print_look', { look: 'Black' });
   await until(tab, red, (r) => !r, 'and black again');
 
+  // By hand: the key in the sheet's settings, a press on the line in the view, and its layer has a line to print by.
+  const settings = () => [...document.querySelectorAll('#sheet-settings .row')].map((r) => r.getAttribute('aria-label'));
+  const choose = (label, value) => {
+    const el = document.querySelector(`#sheet-settings select[aria-label="${label}"]`);
+    el.value = value;
+    el.dispatchEvent(new Event('change'));
+  };
+  await on(tab, open);
+  await until(tab, () => document.querySelector('.sheet.on .edit') !== null, (x) => x, 'the page is listed');
+  await on(tab, () => document.querySelector('.sheet:not(.layer).on .edit').click());
+  await until(tab, settings, (rows) => rows.includes('Prints') && rows.includes('The rest'), 'the settings say how it prints');
+  await on(tab, press, 'Touch a thing', '#sheet-settings');
+  const [lineX, lineY] = await on(tab, () => {
+    const r = document.querySelector('#pad').getBoundingClientRect(), v = window.pad.pad.view();
+    return [r.left + v[4] + 20, r.top + v[5]];
+  });
+  await tab.click(lineX, lineY);
+  const said = () => [...document.querySelectorAll('#sheet-settings .note')].map((n) => n.textContent).join(' ');
+  await until(tab, said, (t) => t.includes(`${layer} prints in black, as the rest does`), 'the press says why it prints so');
+  check(await on(tab, () => document.querySelector('#touch') === null), 'and one press is asked for, not more');
+  await on(tab, choose, layer, 'drawn');
+  await until(tab, red, (r) => r, 'its line prints it as drawn');
+  await on(tab, choose, 'Prints', 'Grey');
+  await until(tab, red, (r) => !r, 'and another look has no such line');
+  await on(tab, () => window.pad.send({ do: 'undo' }));
+  await on(tab, () => window.pad.send({ do: 'undo' }));
+  await on(tab, () => document.querySelector('#foot [title^=Layers]').click());
+
   const [, , , , x, y] = await on(tab, () => [...window.pad.pad.view()]);
   await tab.click(x, y);
   await on(tab, open);
