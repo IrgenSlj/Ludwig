@@ -19,6 +19,11 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **3D's look (L5).** On the test site since 2026-12-22, to look at: the window split in halves; a parallel view, seen
   from the front left; faces in paper tones with ink edges, and blue for the face you tapped; the Extrude icon. Until
   you say otherwise they stay.
+- **The title block (D1b).** What should it hold, and where does it sit? A suggestion to change: studio, project, drawing
+  title, drawing number, revision, date and drawn by, all typed once; scale and paper size read from the sheet, so they
+  can't be wrong. A strip along the bottom right, in our lettering. Does your studio have one to follow?
+- **Letters with accents (D1).** The lettering writes English, digits and signs such as m². Which other languages do your
+  drawings need (ä ö ü ß, é è ç, others)? Until answered: English, and another letter is refused by name.
 - **The agent's look (N3.7d).** The design prompt is written (V90). Two parts hold the build: how a proposal shows on the
   drawing, and where the agent and the yes and no sit.
 - **An agent's address (N3.7c).** Each run of `ludwig draft open` makes a new token, and without `--port` a new port, so an

@@ -69,6 +69,8 @@ Done 2026-12-22:
   engine's own document are gone; the exact section and the arched frame's checks run on a book's parts.
 - L5, last, **a program makes a figure**: over a saved book with one empty page it makes the figure, draws the frame,
   extrudes it and places the view, with no window and no hand.
+- D1, first part, **small letters**: the lettering has a to z, a word space, ² and ³ and the marks of plain writing, on the
+  standard's grid (7 high, tails 3).
 
 | Step | Work | Done when |
 |---|---|---|
@@ -78,7 +80,8 @@ Done 2026-12-22:
 
 | Step | Work | Done when |
 |---|---|---|
-| D1 | Text on Ludwig's drawings, and a title block | A label and a title block are placed by hand and by call, and issue as SVG and PDF in our lettering. The owner says what the block holds. |
+| D1 | A label on Ludwig's drawings | Text in our lettering is placed and changed by hand and by call, on a page and in a figure, and issues as SVG and PDF. A character the lettering lacks is refused by name. |
+| D1b | A title block | Placed by hand and by call, and issued as SVG and PDF. Waits on the owner: what the block holds ([BACKLOG](docs/BACKLOG.md#waiting-on-the-owner)). |
 | D2 | DXF out, then in, for a stated subset | The linked opening's sheets open in an independent reader with true sizes and arcs kept as arcs. Each loss is listed. Research the subset first. |
 
 ### Solids with arcs, then cuts (K2b and K3 in one)

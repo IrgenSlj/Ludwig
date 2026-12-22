@@ -1,3 +1,27 @@
+' ' 2 4
+'!' 2 4
+  [Seg(Seg { a: Point2 { x: 1.0, y: 9.5 }, b: Point2 { x: 1.0, y: 4.0 } })]
+  [Arc(Arc { center: Point2 { x: 1.0, y: 1.0 }, start: Point2 { x: 0.5, y: 1.0 }, end: Point2 { x: 1.5, y: 1.0 }, ccw: true, radius: 0.5, sweep: 3.141592653589793 }), Arc(Arc { center: Point2 { x: 1.0, y: 1.0 }, start: Point2 { x: 1.5, y: 1.0 }, end: Point2 { x: 0.5, y: 1.0 }, ccw: true, radius: 0.5, sweep: 3.141592653589793 })]
+'"' 3 5
+  [Seg(Seg { a: Point2 { x: 0.5, y: 9.5 }, b: Point2 { x: 0.5, y: 6.5 } })]
+  [Seg(Seg { a: Point2 { x: 2.5, y: 9.5 }, b: Point2 { x: 2.5, y: 6.5 } })]
+'#' 7 9
+  [Seg(Seg { a: Point2 { x: 2.0, y: 1.5 }, b: Point2 { x: 2.0, y: 8.5 } })]
+  [Seg(Seg { a: Point2 { x: 5.0, y: 1.5 }, b: Point2 { x: 5.0, y: 8.5 } })]
+  [Seg(Seg { a: Point2 { x: 0.5, y: 3.5 }, b: Point2 { x: 6.5, y: 3.5 } })]
+  [Seg(Seg { a: Point2 { x: 0.5, y: 6.5 }, b: Point2 { x: 6.5, y: 6.5 } })]
+'%' 8 10
+  [Seg(Seg { a: Point2 { x: 1.0, y: 0.5 }, b: Point2 { x: 7.0, y: 9.5 } })]
+  [Arc(Arc { center: Point2 { x: 1.75, y: 8.25 }, start: Point2 { x: 0.5, y: 8.25 }, end: Point2 { x: 3.0, y: 8.25 }, ccw: true, radius: 1.25, sweep: 3.141592653589793 }), Arc(Arc { center: Point2 { x: 1.75, y: 8.25 }, start: Point2 { x: 3.0, y: 8.25 }, end: Point2 { x: 0.5, y: 8.25 }, ccw: true, radius: 1.25, sweep: 3.141592653589793 })]
+  [Arc(Arc { center: Point2 { x: 6.25, y: 1.75 }, start: Point2 { x: 5.0, y: 1.75 }, end: Point2 { x: 7.5, y: 1.75 }, ccw: true, radius: 1.25, sweep: 3.141592653589793 }), Arc(Arc { center: Point2 { x: 6.25, y: 1.75 }, start: Point2 { x: 7.5, y: 1.75 }, end: Point2 { x: 5.0, y: 1.75 }, ccw: true, radius: 1.25, sweep: 3.141592653589793 })]
+'&' 7 9
+  [Seg(Seg { a: Point2 { x: 6.5, y: 0.5 }, b: Point2 { x: 1.0, y: 7.5 } }), Arc(Arc { center: Point2 { x: 3.0, y: 7.5 }, start: Point2 { x: 1.0, y: 7.5 }, end: Point2 { x: 5.0, y: 7.5 }, ccw: false, radius: 2.0, sweep: -3.141592653589793 }), Seg(Seg { a: Point2 { x: 5.0, y: 7.5 }, b: Point2 { x: 1.0, y: 4.5 } }), Arc(Arc { center: Point2 { x: 3.0, y: 3.0 }, start: Point2 { x: 1.0, y: 4.5 }, end: Point2 { x: 5.5, y: 3.0 }, ccw: true, radius: 2.5, sweep: 3.7850937623830774 }), Seg(Seg { a: Point2 { x: 5.5, y: 3.0 }, b: Point2 { x: 6.0, y: 4.5 } })]
+'\'' 1 3
+  [Seg(Seg { a: Point2 { x: 0.5, y: 9.5 }, b: Point2 { x: 0.5, y: 6.5 } })]
+'(' 3 5
+  [Arc(Arc { center: Point2 { x: 6.5625, y: 5.0 }, start: Point2 { x: 2.5, y: 9.5 }, end: Point2 { x: 2.5, y: 0.5 }, ccw: true, radius: 6.0625, sweep: 1.6728973183169165 })]
+')' 3 5
+  [Arc(Arc { center: Point2 { x: -3.5625, y: 5.0 }, start: Point2 { x: 0.5, y: 9.5 }, end: Point2 { x: 0.5, y: 0.5 }, ccw: false, radius: 6.0625, sweep: -1.6728973183169165 })]
 '+' 6 8
   [Seg(Seg { a: Point2 { x: 0.5, y: 5.0 }, b: Point2 { x: 5.5, y: 5.0 } })]
   [Seg(Seg { a: Point2 { x: 3.0, y: 2.5 }, b: Point2 { x: 3.0, y: 7.5 } })]
@@ -31,6 +55,19 @@
   [Arc(Arc { center: Point2 { x: 3.0, y: 3.0 }, start: Point2 { x: 3.0, y: 5.5 }, end: Point2 { x: 3.0, y: 0.5 }, ccw: false, radius: 2.5, sweep: -3.141592653589793 }), Arc(Arc { center: Point2 { x: 3.0, y: 3.0 }, start: Point2 { x: 3.0, y: 0.5 }, end: Point2 { x: 3.0, y: 5.5 }, ccw: false, radius: 2.5, sweep: -3.141592653589793 })]
 '9' 6 8
   [Arc(Arc { center: Point2 { x: 3.0, y: 3.0 }, start: Point2 { x: 1.0, y: 1.5 }, end: Point2 { x: 5.5, y: 3.0 }, ccw: true, radius: 2.5, sweep: 2.498091544796509 }), Seg(Seg { a: Point2 { x: 5.5, y: 3.0 }, b: Point2 { x: 5.5, y: 7.0 } }), Arc(Arc { center: Point2 { x: 3.0, y: 7.0 }, start: Point2 { x: 5.5, y: 7.0 }, end: Point2 { x: 0.5, y: 7.0 }, ccw: true, radius: 2.5, sweep: 3.141592653589793 }), Arc(Arc { center: Point2 { x: 3.0, y: 7.0 }, start: Point2 { x: 0.5, y: 7.0 }, end: Point2 { x: 5.5, y: 7.0 }, ccw: true, radius: 2.5, sweep: 3.141592653589793 })]
+':' 2 4
+  [Arc(Arc { center: Point2 { x: 1.0, y: 1.0 }, start: Point2 { x: 0.5, y: 1.0 }, end: Point2 { x: 1.5, y: 1.0 }, ccw: true, radius: 0.5, sweep: 3.141592653589793 }), Arc(Arc { center: Point2 { x: 1.0, y: 1.0 }, start: Point2 { x: 1.5, y: 1.0 }, end: Point2 { x: 0.5, y: 1.0 }, ccw: true, radius: 0.5, sweep: 3.141592653589793 })]
+  [Arc(Arc { center: Point2 { x: 1.0, y: 5.5 }, start: Point2 { x: 0.5, y: 5.5 }, end: Point2 { x: 1.5, y: 5.5 }, ccw: true, radius: 0.5, sweep: 3.141592653589793 }), Arc(Arc { center: Point2 { x: 1.0, y: 5.5 }, start: Point2 { x: 1.5, y: 5.5 }, end: Point2 { x: 0.5, y: 5.5 }, ccw: true, radius: 0.5, sweep: 3.141592653589793 })]
+';' 2 4
+  [Arc(Arc { center: Point2 { x: 1.0, y: 1.0 }, start: Point2 { x: 0.5, y: 1.0 }, end: Point2 { x: 1.5, y: 1.0 }, ccw: true, radius: 0.5, sweep: 3.141592653589793 }), Arc(Arc { center: Point2 { x: 1.0, y: 1.0 }, start: Point2 { x: 1.5, y: 1.0 }, end: Point2 { x: 0.5, y: 1.0 }, ccw: true, radius: 0.5, sweep: 3.141592653589793 })]
+  [Seg(Seg { a: Point2 { x: 1.5, y: 1.0 }, b: Point2 { x: 0.5, y: -1.5 } })]
+  [Arc(Arc { center: Point2 { x: 1.0, y: 5.5 }, start: Point2 { x: 0.5, y: 5.5 }, end: Point2 { x: 1.5, y: 5.5 }, ccw: true, radius: 0.5, sweep: 3.141592653589793 }), Arc(Arc { center: Point2 { x: 1.0, y: 5.5 }, start: Point2 { x: 1.5, y: 5.5 }, end: Point2 { x: 0.5, y: 5.5 }, ccw: true, radius: 0.5, sweep: 3.141592653589793 })]
+'=' 6 8
+  [Seg(Seg { a: Point2 { x: 0.5, y: 3.5 }, b: Point2 { x: 5.5, y: 3.5 } })]
+  [Seg(Seg { a: Point2 { x: 0.5, y: 6.5 }, b: Point2 { x: 5.5, y: 6.5 } })]
+'?' 5 7
+  [Arc(Arc { center: Point2 { x: 2.5, y: 7.5 }, start: Point2 { x: 0.5, y: 7.5 }, end: Point2 { x: 2.5, y: 5.5 }, ccw: false, radius: 2.0, sweep: -4.71238898038469 }), Seg(Seg { a: Point2 { x: 2.5, y: 5.5 }, b: Point2 { x: 2.5, y: 4.0 } })]
+  [Arc(Arc { center: Point2 { x: 2.5, y: 1.0 }, start: Point2 { x: 2.0, y: 1.0 }, end: Point2 { x: 3.0, y: 1.0 }, ccw: true, radius: 0.5, sweep: 3.141592653589793 }), Arc(Arc { center: Point2 { x: 2.5, y: 1.0 }, start: Point2 { x: 3.0, y: 1.0 }, end: Point2 { x: 2.0, y: 1.0 }, ccw: true, radius: 0.5, sweep: 3.141592653589793 })]
 'A' 6 8
   [Seg(Seg { a: Point2 { x: 0.5, y: 0.5 }, b: Point2 { x: 3.0, y: 9.5 } }), Seg(Seg { a: Point2 { x: 3.0, y: 9.5 }, b: Point2 { x: 5.5, y: 0.5 } })]
   [Seg(Seg { a: Point2 { x: 1.125, y: 2.75 }, b: Point2 { x: 4.875, y: 2.75 } })]
@@ -96,12 +133,88 @@
   [Seg(Seg { a: Point2 { x: 3.0, y: 5.0 }, b: Point2 { x: 3.0, y: 0.5 } })]
 'Z' 6 8
   [Seg(Seg { a: Point2 { x: 0.5, y: 9.5 }, b: Point2 { x: 5.5, y: 9.5 } }), Seg(Seg { a: Point2 { x: 5.5, y: 9.5 }, b: Point2 { x: 0.5, y: 0.5 } }), Seg(Seg { a: Point2 { x: 0.5, y: 0.5 }, b: Point2 { x: 5.5, y: 0.5 } })]
+'a' 6 8
+  [Seg(Seg { a: Point2 { x: 5.5, y: 6.5 }, b: Point2 { x: 5.5, y: 0.5 } })]
+  [Arc(Arc { center: Point2 { x: 3.0, y: 4.0 }, start: Point2 { x: 5.5, y: 4.0 }, end: Point2 { x: 0.5, y: 4.0 }, ccw: true, radius: 2.5, sweep: 3.141592653589793 }), Seg(Seg { a: Point2 { x: 0.5, y: 4.0 }, b: Point2 { x: 0.5, y: 3.0 } }), Arc(Arc { center: Point2 { x: 3.0, y: 3.0 }, start: Point2 { x: 0.5, y: 3.0 }, end: Point2 { x: 5.5, y: 3.0 }, ccw: true, radius: 2.5, sweep: 3.141592653589793 })]
+'b' 6 8
+  [Seg(Seg { a: Point2 { x: 0.5, y: 9.5 }, b: Point2 { x: 0.5, y: 0.5 } })]
+  [Arc(Arc { center: Point2 { x: 3.0, y: 4.0 }, start: Point2 { x: 0.5, y: 4.0 }, end: Point2 { x: 5.5, y: 4.0 }, ccw: false, radius: 2.5, sweep: -3.141592653589793 }), Seg(Seg { a: Point2 { x: 5.5, y: 4.0 }, b: Point2 { x: 5.5, y: 3.0 } }), Arc(Arc { center: Point2 { x: 3.0, y: 3.0 }, start: Point2 { x: 5.5, y: 3.0 }, end: Point2 { x: 0.5, y: 3.0 }, ccw: false, radius: 2.5, sweep: -3.141592653589793 })]
+'c' 5.5 7.5
+  [Arc(Arc { center: Point2 { x: 3.0, y: 4.0 }, start: Point2 { x: 5.0, y: 5.5 }, end: Point2 { x: 0.5, y: 4.0 }, ccw: true, radius: 2.5, sweep: 2.498091544796509 }), Seg(Seg { a: Point2 { x: 0.5, y: 4.0 }, b: Point2 { x: 0.5, y: 3.0 } }), Arc(Arc { center: Point2 { x: 3.0, y: 3.0 }, start: Point2 { x: 0.5, y: 3.0 }, end: Point2 { x: 5.0, y: 1.5 }, ccw: true, radius: 2.5, sweep: 2.498091544796509 })]
+'d' 6 8
+  [Seg(Seg { a: Point2 { x: 5.5, y: 9.5 }, b: Point2 { x: 5.5, y: 0.5 } })]
+  [Arc(Arc { center: Point2 { x: 3.0, y: 4.0 }, start: Point2 { x: 5.5, y: 4.0 }, end: Point2 { x: 0.5, y: 4.0 }, ccw: true, radius: 2.5, sweep: 3.141592653589793 }), Seg(Seg { a: Point2 { x: 0.5, y: 4.0 }, b: Point2 { x: 0.5, y: 3.0 } }), Arc(Arc { center: Point2 { x: 3.0, y: 3.0 }, start: Point2 { x: 0.5, y: 3.0 }, end: Point2 { x: 5.5, y: 3.0 }, ccw: true, radius: 2.5, sweep: 3.141592653589793 })]
+'e' 6 8
+  [Seg(Seg { a: Point2 { x: 0.5, y: 4.0 }, b: Point2 { x: 5.5, y: 4.0 } }), Arc(Arc { center: Point2 { x: 3.0, y: 4.0 }, start: Point2 { x: 5.5, y: 4.0 }, end: Point2 { x: 0.5, y: 4.0 }, ccw: true, radius: 2.5, sweep: 3.141592653589793 }), Seg(Seg { a: Point2 { x: 0.5, y: 4.0 }, b: Point2 { x: 0.5, y: 3.0 } }), Arc(Arc { center: Point2 { x: 3.0, y: 3.0 }, start: Point2 { x: 0.5, y: 3.0 }, end: Point2 { x: 5.0, y: 1.5 }, ccw: true, radius: 2.5, sweep: 2.498091544796509 })]
+'f' 4 6
+  [Arc(Arc { center: Point2 { x: 3.5, y: 7.5 }, start: Point2 { x: 3.5, y: 9.5 }, end: Point2 { x: 1.5, y: 7.5 }, ccw: true, radius: 2.0, sweep: 1.5707963267948966 }), Seg(Seg { a: Point2 { x: 1.5, y: 7.5 }, b: Point2 { x: 1.5, y: 0.5 } })]
+  [Seg(Seg { a: Point2 { x: 0.5, y: 6.5 }, b: Point2 { x: 3.5, y: 6.5 } })]
+'g' 6 8
+  [Seg(Seg { a: Point2 { x: 5.5, y: 6.5 }, b: Point2 { x: 5.5, y: -1.0 } }), Arc(Arc { center: Point2 { x: 4.0, y: -1.0 }, start: Point2 { x: 5.5, y: -1.0 }, end: Point2 { x: 4.0, y: -2.5 }, ccw: false, radius: 1.5, sweep: -1.5707963267948966 }), Seg(Seg { a: Point2 { x: 4.0, y: -2.5 }, b: Point2 { x: 1.0, y: -2.5 } })]
+  [Arc(Arc { center: Point2 { x: 3.0, y: 4.0 }, start: Point2 { x: 5.5, y: 4.0 }, end: Point2 { x: 0.5, y: 4.0 }, ccw: true, radius: 2.5, sweep: 3.141592653589793 }), Seg(Seg { a: Point2 { x: 0.5, y: 4.0 }, b: Point2 { x: 0.5, y: 3.0 } }), Arc(Arc { center: Point2 { x: 3.0, y: 3.0 }, start: Point2 { x: 0.5, y: 3.0 }, end: Point2 { x: 5.5, y: 3.0 }, ccw: true, radius: 2.5, sweep: 3.141592653589793 })]
+'h' 6 8
+  [Seg(Seg { a: Point2 { x: 0.5, y: 9.5 }, b: Point2 { x: 0.5, y: 0.5 } })]
+  [Arc(Arc { center: Point2 { x: 3.0, y: 4.0 }, start: Point2 { x: 0.5, y: 4.0 }, end: Point2 { x: 5.5, y: 4.0 }, ccw: false, radius: 2.5, sweep: -3.141592653589793 }), Seg(Seg { a: Point2 { x: 5.5, y: 4.0 }, b: Point2 { x: 5.5, y: 0.5 } })]
+'i' 2 4
+  [Seg(Seg { a: Point2 { x: 1.0, y: 6.5 }, b: Point2 { x: 1.0, y: 0.5 } })]
+  [Arc(Arc { center: Point2 { x: 1.0, y: 9.0 }, start: Point2 { x: 0.5, y: 9.0 }, end: Point2 { x: 1.5, y: 9.0 }, ccw: true, radius: 0.5, sweep: 3.141592653589793 }), Arc(Arc { center: Point2 { x: 1.0, y: 9.0 }, start: Point2 { x: 1.5, y: 9.0 }, end: Point2 { x: 0.5, y: 9.0 }, ccw: true, radius: 0.5, sweep: 3.141592653589793 })]
+'j' 3.5 5.5
+  [Seg(Seg { a: Point2 { x: 2.5, y: 6.5 }, b: Point2 { x: 2.5, y: -1.0 } }), Arc(Arc { center: Point2 { x: 1.0, y: -1.0 }, start: Point2 { x: 2.5, y: -1.0 }, end: Point2 { x: 1.0, y: -2.5 }, ccw: false, radius: 1.5, sweep: -1.5707963267948966 }), Seg(Seg { a: Point2 { x: 1.0, y: -2.5 }, b: Point2 { x: 0.5, y: -2.5 } })]
+  [Arc(Arc { center: Point2 { x: 2.5, y: 9.0 }, start: Point2 { x: 2.0, y: 9.0 }, end: Point2 { x: 3.0, y: 9.0 }, ccw: true, radius: 0.5, sweep: 3.141592653589793 }), Arc(Arc { center: Point2 { x: 2.5, y: 9.0 }, start: Point2 { x: 3.0, y: 9.0 }, end: Point2 { x: 2.0, y: 9.0 }, ccw: true, radius: 0.5, sweep: 3.141592653589793 })]
+'k' 5.5 7.5
+  [Seg(Seg { a: Point2 { x: 0.5, y: 9.5 }, b: Point2 { x: 0.5, y: 0.5 } })]
+  [Seg(Seg { a: Point2 { x: 4.5, y: 6.5 }, b: Point2 { x: 0.5, y: 2.5 } })]
+  [Seg(Seg { a: Point2 { x: 2.5, y: 4.5 }, b: Point2 { x: 5.0, y: 0.5 } })]
+'l' 2.5 4.5
+  [Seg(Seg { a: Point2 { x: 0.5, y: 9.5 }, b: Point2 { x: 0.5, y: 2.0 } }), Arc(Arc { center: Point2 { x: 2.0, y: 2.0 }, start: Point2 { x: 0.5, y: 2.0 }, end: Point2 { x: 2.0, y: 0.5 }, ccw: true, radius: 1.5, sweep: 1.5707963267948966 })]
+'m' 9 11
+  [Seg(Seg { a: Point2 { x: 0.5, y: 6.5 }, b: Point2 { x: 0.5, y: 0.5 } })]
+  [Arc(Arc { center: Point2 { x: 2.5, y: 4.5 }, start: Point2 { x: 0.5, y: 4.5 }, end: Point2 { x: 4.5, y: 4.5 }, ccw: false, radius: 2.0, sweep: -3.141592653589793 }), Seg(Seg { a: Point2 { x: 4.5, y: 4.5 }, b: Point2 { x: 4.5, y: 0.5 } })]
+  [Arc(Arc { center: Point2 { x: 6.5, y: 4.5 }, start: Point2 { x: 4.5, y: 4.5 }, end: Point2 { x: 8.5, y: 4.5 }, ccw: false, radius: 2.0, sweep: -3.141592653589793 }), Seg(Seg { a: Point2 { x: 8.5, y: 4.5 }, b: Point2 { x: 8.5, y: 0.5 } })]
+'n' 6 8
+  [Seg(Seg { a: Point2 { x: 0.5, y: 6.5 }, b: Point2 { x: 0.5, y: 0.5 } })]
+  [Arc(Arc { center: Point2 { x: 3.0, y: 4.0 }, start: Point2 { x: 0.5, y: 4.0 }, end: Point2 { x: 5.5, y: 4.0 }, ccw: false, radius: 2.5, sweep: -3.141592653589793 }), Seg(Seg { a: Point2 { x: 5.5, y: 4.0 }, b: Point2 { x: 5.5, y: 0.5 } })]
+'o' 6 8
+  [Arc(Arc { center: Point2 { x: 3.0, y: 4.0 }, start: Point2 { x: 0.5, y: 4.0 }, end: Point2 { x: 5.5, y: 4.0 }, ccw: false, radius: 2.5, sweep: -3.141592653589793 }), Seg(Seg { a: Point2 { x: 5.5, y: 4.0 }, b: Point2 { x: 5.5, y: 3.0 } }), Arc(Arc { center: Point2 { x: 3.0, y: 3.0 }, start: Point2 { x: 5.5, y: 3.0 }, end: Point2 { x: 0.5, y: 3.0 }, ccw: false, radius: 2.5, sweep: -3.141592653589793 }), Seg(Seg { a: Point2 { x: 0.5, y: 3.0 }, b: Point2 { x: 0.5, y: 4.0 } })]
+'p' 6 8
+  [Seg(Seg { a: Point2 { x: 0.5, y: 6.5 }, b: Point2 { x: 0.5, y: -2.5 } })]
+  [Arc(Arc { center: Point2 { x: 3.0, y: 4.0 }, start: Point2 { x: 0.5, y: 4.0 }, end: Point2 { x: 5.5, y: 4.0 }, ccw: false, radius: 2.5, sweep: -3.141592653589793 }), Seg(Seg { a: Point2 { x: 5.5, y: 4.0 }, b: Point2 { x: 5.5, y: 3.0 } }), Arc(Arc { center: Point2 { x: 3.0, y: 3.0 }, start: Point2 { x: 5.5, y: 3.0 }, end: Point2 { x: 0.5, y: 3.0 }, ccw: false, radius: 2.5, sweep: -3.141592653589793 })]
+'q' 6 8
+  [Seg(Seg { a: Point2 { x: 5.5, y: 6.5 }, b: Point2 { x: 5.5, y: -2.5 } })]
+  [Arc(Arc { center: Point2 { x: 3.0, y: 4.0 }, start: Point2 { x: 5.5, y: 4.0 }, end: Point2 { x: 0.5, y: 4.0 }, ccw: true, radius: 2.5, sweep: 3.141592653589793 }), Seg(Seg { a: Point2 { x: 0.5, y: 4.0 }, b: Point2 { x: 0.5, y: 3.0 } }), Arc(Arc { center: Point2 { x: 3.0, y: 3.0 }, start: Point2 { x: 0.5, y: 3.0 }, end: Point2 { x: 5.5, y: 3.0 }, ccw: true, radius: 2.5, sweep: 3.141592653589793 })]
+'r' 4 6
+  [Seg(Seg { a: Point2 { x: 0.5, y: 6.5 }, b: Point2 { x: 0.5, y: 0.5 } })]
+  [Arc(Arc { center: Point2 { x: 2.5, y: 4.5 }, start: Point2 { x: 0.5, y: 4.5 }, end: Point2 { x: 2.5, y: 6.5 }, ccw: false, radius: 2.0, sweep: -1.5707963267948966 }), Seg(Seg { a: Point2 { x: 2.5, y: 6.5 }, b: Point2 { x: 3.5, y: 6.5 } })]
+'s' 5 7
+  [Seg(Seg { a: Point2 { x: 4.5, y: 6.5 }, b: Point2 { x: 2.0, y: 6.5 } }), Arc(Arc { center: Point2 { x: 2.0, y: 5.0 }, start: Point2 { x: 2.0, y: 6.5 }, end: Point2 { x: 2.0, y: 3.5 }, ccw: true, radius: 1.5, sweep: 3.141592653589793 }), Seg(Seg { a: Point2 { x: 2.0, y: 3.5 }, b: Point2 { x: 3.0, y: 3.5 } }), Arc(Arc { center: Point2 { x: 3.0, y: 2.0 }, start: Point2 { x: 3.0, y: 3.5 }, end: Point2 { x: 3.0, y: 0.5 }, ccw: false, radius: 1.5, sweep: -3.141592653589793 }), Seg(Seg { a: Point2 { x: 3.0, y: 0.5 }, b: Point2 { x: 0.5, y: 0.5 } })]
+'t' 4 6
+  [Seg(Seg { a: Point2 { x: 1.5, y: 9.5 }, b: Point2 { x: 1.5, y: 2.0 } }), Arc(Arc { center: Point2 { x: 3.0, y: 2.0 }, start: Point2 { x: 1.5, y: 2.0 }, end: Point2 { x: 3.0, y: 0.5 }, ccw: true, radius: 1.5, sweep: 1.5707963267948966 }), Seg(Seg { a: Point2 { x: 3.0, y: 0.5 }, b: Point2 { x: 3.5, y: 0.5 } })]
+  [Seg(Seg { a: Point2 { x: 0.5, y: 6.5 }, b: Point2 { x: 3.5, y: 6.5 } })]
+'u' 6 8
+  [Seg(Seg { a: Point2 { x: 0.5, y: 6.5 }, b: Point2 { x: 0.5, y: 3.0 } }), Arc(Arc { center: Point2 { x: 3.0, y: 3.0 }, start: Point2 { x: 0.5, y: 3.0 }, end: Point2 { x: 5.5, y: 3.0 }, ccw: true, radius: 2.5, sweep: 3.141592653589793 })]
+  [Seg(Seg { a: Point2 { x: 5.5, y: 6.5 }, b: Point2 { x: 5.5, y: 0.5 } })]
+'v' 6 8
+  [Seg(Seg { a: Point2 { x: 0.5, y: 6.5 }, b: Point2 { x: 3.0, y: 0.5 } }), Seg(Seg { a: Point2 { x: 3.0, y: 0.5 }, b: Point2 { x: 5.5, y: 6.5 } })]
+'w' 9 11
+  [Seg(Seg { a: Point2 { x: 0.5, y: 6.5 }, b: Point2 { x: 2.5, y: 0.5 } }), Seg(Seg { a: Point2 { x: 2.5, y: 0.5 }, b: Point2 { x: 4.5, y: 4.5 } }), Seg(Seg { a: Point2 { x: 4.5, y: 4.5 }, b: Point2 { x: 6.5, y: 0.5 } }), Seg(Seg { a: Point2 { x: 6.5, y: 0.5 }, b: Point2 { x: 8.5, y: 6.5 } })]
+'x' 6 8
+  [Seg(Seg { a: Point2 { x: 0.5, y: 0.5 }, b: Point2 { x: 5.5, y: 6.5 } })]
+  [Seg(Seg { a: Point2 { x: 0.5, y: 6.5 }, b: Point2 { x: 5.5, y: 0.5 } })]
+'y' 6 8
+  [Seg(Seg { a: Point2 { x: 0.5, y: 6.5 }, b: Point2 { x: 0.5, y: 3.0 } }), Arc(Arc { center: Point2 { x: 3.0, y: 3.0 }, start: Point2 { x: 0.5, y: 3.0 }, end: Point2 { x: 5.5, y: 3.0 }, ccw: true, radius: 2.5, sweep: 3.141592653589793 })]
+  [Seg(Seg { a: Point2 { x: 5.5, y: 6.5 }, b: Point2 { x: 5.5, y: -1.0 } }), Arc(Arc { center: Point2 { x: 4.0, y: -1.0 }, start: Point2 { x: 5.5, y: -1.0 }, end: Point2 { x: 4.0, y: -2.5 }, ccw: false, radius: 1.5, sweep: -1.5707963267948966 }), Seg(Seg { a: Point2 { x: 4.0, y: -2.5 }, b: Point2 { x: 1.0, y: -2.5 } })]
+'z' 5.5 7.5
+  [Seg(Seg { a: Point2 { x: 0.5, y: 6.5 }, b: Point2 { x: 5.0, y: 6.5 } }), Seg(Seg { a: Point2 { x: 5.0, y: 6.5 }, b: Point2 { x: 0.5, y: 0.5 } }), Seg(Seg { a: Point2 { x: 0.5, y: 0.5 }, b: Point2 { x: 5.0, y: 0.5 } })]
 '°' 4 6
   [Arc(Arc { center: Point2 { x: 2.0, y: 8.0 }, start: Point2 { x: 0.5, y: 8.0 }, end: Point2 { x: 3.5, y: 8.0 }, ccw: true, radius: 1.5, sweep: 3.141592653589793 }), Arc(Arc { center: Point2 { x: 2.0, y: 8.0 }, start: Point2 { x: 3.5, y: 8.0 }, end: Point2 { x: 0.5, y: 8.0 }, ccw: true, radius: 1.5, sweep: 3.141592653589793 })]
 '±' 6 8
   [Seg(Seg { a: Point2 { x: 0.5, y: 6.5 }, b: Point2 { x: 5.5, y: 6.5 } })]
   [Seg(Seg { a: Point2 { x: 3.0, y: 4.0 }, b: Point2 { x: 3.0, y: 9.0 } })]
   [Seg(Seg { a: Point2 { x: 0.5, y: 1.5 }, b: Point2 { x: 5.5, y: 1.5 } })]
+'²' 4 6
+  [Arc(Arc { center: Point2 { x: 2.0, y: 8.0 }, start: Point2 { x: 0.5, y: 8.0 }, end: Point2 { x: 3.5, y: 8.0 }, ccw: false, radius: 1.5, sweep: -3.141592653589793 }), Seg(Seg { a: Point2 { x: 3.5, y: 8.0 }, b: Point2 { x: 0.5, y: 5.0 } }), Seg(Seg { a: Point2 { x: 0.5, y: 5.0 }, b: Point2 { x: 3.5, y: 5.0 } })]
+'³' 3.75 5.75
+  [Seg(Seg { a: Point2 { x: 0.5, y: 9.5 }, b: Point2 { x: 2.0, y: 9.5 } }), Arc(Arc { center: Point2 { x: 2.0, y: 8.25 }, start: Point2 { x: 2.0, y: 9.5 }, end: Point2 { x: 2.0, y: 7.0 }, ccw: false, radius: 1.25, sweep: -3.141592653589793 }), Arc(Arc { center: Point2 { x: 2.0, y: 5.75 }, start: Point2 { x: 2.0, y: 7.0 }, end: Point2 { x: 2.0, y: 4.5 }, ccw: false, radius: 1.25, sweep: -3.141592653589793 }), Seg(Seg { a: Point2 { x: 2.0, y: 4.5 }, b: Point2 { x: 0.5, y: 4.5 } })]
 '×' 5 7
   [Seg(Seg { a: Point2 { x: 0.5, y: 3.0 }, b: Point2 { x: 4.5, y: 7.0 } })]
   [Seg(Seg { a: Point2 { x: 0.5, y: 7.0 }, b: Point2 { x: 4.5, y: 3.0 } })]

@@ -366,9 +366,9 @@ fn the_number_is_drawn_in_the_lettering_and_fills_its_box() {
         );
     }
 
-    let odd = line(p(0.0, 0.0), p(100.0, 0.0), "2.4a");
+    let odd = line(p(0.0, 0.0), p(100.0, 0.0), "2.4é");
     let parts = paint::dimension(&odd, pen, &Place::IDENTITY);
-    assert!(parts.iter().any(|q| matches!(&q.geom, Geom::Text { text, .. } if text == "2.4a")), "the hand's font");
+    assert!(parts.iter().any(|q| matches!(&q.geom, Geom::Text { text, .. } if text == "2.4é")), "the hand's font");
 }
 
 /// One batch hands the wall's side to a new path, and that path's to another: the dimension ends on the last.
