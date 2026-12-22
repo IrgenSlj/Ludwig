@@ -46,6 +46,10 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   An item lies on one layer or on none.
 - **Look.** An item on a layer is drawn with the layer's weight, dash and colour. Any of the three can be the item's own instead,
   and the panel shows that it is. A change to a layer is one step of undo and changes no item.
+- **Own or the layer's.** A restyled item keeps as its own only what differs from its layer; set back to the same, it follows the
+  layer again. There is no switch to remember.
+- **Deleted and locked.** The items of a deleted layer keep its look and count as on none, so nothing on the drawing jumps. The
+  book itself refuses a change to an item on a locked layer, by hand and by call.
 - **Visibility.** A layer hidden in the model is hidden while one draws. Each placed view keeps which layers it leaves out, so
   furniture hidden on one page still shows on another. The model's own choice does not change a page.
 - **Where they are.** Under the same key as the pad's sheets and traces. In Ludwig the Model section lists the layers, each with its

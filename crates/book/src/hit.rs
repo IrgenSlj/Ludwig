@@ -312,8 +312,9 @@ pub fn lasso<'a>(book: &Book, sheet: &'a Sheet, path: &[Point2], mode: Take) -> 
     };
     sheet
         .live()
+        .filter(|item| !book.hides(item))
         .filter(|item| {
-            let shape = Shape::of(book, item);
+            let shape = Shape::of(book, &book.dressed(item));
             let Some(b) = shape.bounds() else { return false };
             let mut pts = shape.points();
             match &shape {

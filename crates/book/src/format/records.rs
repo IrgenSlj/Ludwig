@@ -4,6 +4,7 @@
 use crate::Vec2;
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
+use crate::layer::{LayerId, Layered, Own};
 use crate::model::{
     Anchor, Body, Book, DEFAULT_VEIL, Dash, Dimension, DimensionKind, Edge, EdgeInk, Fill, Guide, Hatch, Image, Item,
     ItemId, Line, MEASURES, Meta, Note, Number, Path, Place, Rect, Sample, Sheet, SheetHead, SheetId, Size, Stroke,
@@ -21,11 +22,12 @@ use ludwig_plane::snap::On;
 
 impl ToJson for Book {
     fn write(&self, out: &mut Out) {
-        out.obj().field("format", &self.format).field("project", &self.project).field("sheets", &self.sheets).field_if(
-            !self.parts.is_empty(),
-            "parts",
-            &self.parts,
-        );
+        out.obj()
+            .field("format", &self.format)
+            .field("project", &self.project)
+            .field("sheets", &self.sheets)
+            .field_if(!self.parts.is_empty(), "parts", &self.parts)
+            .field_if(!self.layers.is_empty(), "layers", &self.layers);
     }
 }
 
@@ -37,6 +39,7 @@ impl FromJson for Book {
             project: f.req("project")?,
             sheets: f.req("sheets")?,
             parts: f.or("parts", Vec::new())?,
+            layers: f.or("layers", Vec::new())?,
         })
     }
 }
@@ -248,6 +251,7 @@ impl FromJson for Frame {
 
 impl ToJson for Item {
     fn write(&self, out: &mut Out) {
+        let own = self.on.as_ref().map_or(Own::default(), |on| on.own);
         out.obj()
             .field("meta", &self.meta)
             .field("medium", &self.medium)
@@ -256,6 +260,8 @@ impl ToJson for Item {
             .field_if(self.colour.is_some(), "colour", &self.colour)
             .field_if(self.opacity != Opacity::FULL, "opacity", &self.opacity)
             .field_if(self.outline != Outline::None, "outline", &self.outline)
+            .field_if(self.on.is_some(), "layer", &self.on.as_ref().map(|on| &on.layer.0))
+            .field_if(own != Own::default(), "own", &own)
             .field_if(!self.place.is_identity(), "place", &self.place)
             .field("body", &self.body);
     }
@@ -265,6 +271,7 @@ impl FromJson for Item {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
         let (medium, colour) = f.req::<StoredMedium>("medium")?.with(f.opt("colour")?);
+        let own = f.or("own", Own::default())?;
         Ok(Self {
             meta: f.req("meta")?,
             medium,
@@ -273,6 +280,7 @@ impl FromJson for Item {
             colour,
             opacity: f.or("opacity", Opacity::FULL)?,
             outline: f.or("outline", Outline::None)?,
+            on: f.opt("layer")?.map(|id| Layered { layer: LayerId(id), own }),
             place: f.or("place", Place::IDENTITY)?,
             body: f.req("body")?,
         })
@@ -398,7 +406,14 @@ impl ToJson for Body {
             Body::Image(i) => {
                 o.field("kind", &BodyKind::Image).field("hash", &i.hash).field("w", &i.w).field("h", &i.h)
             }
-            Body::View(v) => o.field("kind", &BodyKind::View).field("of", &v.of.0).field("scale", &v.scale),
+            Body::View(v) => {
+                let without: Vec<&String> = v.without.iter().map(|l| &l.0).collect();
+                o.field("kind", &BodyKind::View).field("of", &v.of.0).field("scale", &v.scale).field_if(
+                    !without.is_empty(),
+                    "without",
+                    &without,
+                )
+            }
         };
     }
 }
@@ -542,7 +557,8 @@ impl FromJson for Body {
             }
             BodyKind::Image => Body::Image(Image { hash: f.req("hash")?, w: f.req("w")?, h: f.req("h")? }),
             BodyKind::View => {
-                let view = View { of: SheetId(f.req("of")?), scale: f.req("scale")? };
+                let without = f.or("without", Vec::new())?.into_iter().map(LayerId).collect();
+                let view = View { of: SheetId(f.req("of")?), scale: f.req("scale")?, without };
                 if view.scale <= 0.0 {
                     return Err(Error::new("N of 1:N, above zero").in_field("scale"));
                 }
@@ -669,7 +685,7 @@ mod tests {
         }));
         again(Body::Note(Note::label("Hall\n12.5 m²".into(), p(1.0, 1.0), 5.0)));
         again(Body::Image(crate::model::Image { hash: "0f".repeat(32), w: 1280, h: 720 }));
-        again(Body::View(View { of: SheetId("plan".into()), scale: 50.0 }));
+        again(Body::View(View { of: SheetId("plan".into()), scale: 50.0, without: vec![] }));
     }
 
     #[test]

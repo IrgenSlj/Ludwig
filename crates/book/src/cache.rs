@@ -16,7 +16,7 @@ use crate::placed;
 pub struct Derived {
     pub version: u32,
     pub nonce: u32,
-    /// The state of the figure a view was built from ([`placed::seen`]).
+    /// The state of the layer, and of the figure a view was built from ([`placed::seen`]).
     pub seen: u64,
     pub shape: Shape,
     /// The shape's box, grown by its ink; `None` for an empty item.
@@ -26,13 +26,15 @@ pub struct Derived {
 
 impl Derived {
     pub fn of(book: &Book, item: &Item) -> Self {
-        let shape = Shape::of(book, item);
+        let drawn = book.dressed(item);
+        let shape = if book.hides(item) { Shape::Seen(Vec::new()) } else { Shape::of(book, &drawn) };
         let bounds = shape.bounds();
         let parts = match (&item.body, &shape) {
-            (Body::View(view), _) => placed::parts(book, view, item.place, item.pen(), None),
-            (_, Shape::Line(nodes)) => paint::item(item, nodes),
-            (_, Shape::Stretches(all)) => paint::stretches(all, item.pen()),
-            _ => paint::item(item, &[]),
+            _ if book.hides(item) => Vec::new(),
+            (Body::View(view), _) => placed::parts(book, view, item.place, drawn.pen(), None),
+            (_, Shape::Line(nodes)) => paint::item(&drawn, nodes),
+            (_, Shape::Stretches(all)) => paint::stretches(all, drawn.pen()),
+            _ => paint::item(&drawn, &[]),
         };
         Self {
             version: item.meta.version,

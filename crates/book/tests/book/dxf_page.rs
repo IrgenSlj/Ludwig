@@ -44,7 +44,7 @@ fn add(sheet: &str, id: &str, pen: Pen, body: Body) -> Edit {
 fn view(id: &str, of: &str, scale: f64, (turn, x, y): (f64, f64, f64)) -> [Edit; 2] {
     let turn = turn.to_radians();
     let place = Place { a: turn.cos(), b: turn.sin(), t: Vec2::new(x, y) };
-    let body = Body::View(View { of: sid(of), scale });
+    let body = Body::View(View { of: sid(of), scale, without: vec![] });
     [add("page", id, Pen::default(), body), Edit::Place { sheet: sid("page"), id: ItemId(id.into()), place }]
 }
 

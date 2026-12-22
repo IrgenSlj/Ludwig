@@ -138,6 +138,7 @@ pub fn items(book: &Book, sheet: &Sheet) -> Vec<Item> {
             colour: None,
             opacity: Opacity::FULL,
             outline: Outline::None,
+            on: None,
             place: Place::IDENTITY,
             body,
         });

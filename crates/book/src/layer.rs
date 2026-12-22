@@ -1,0 +1,219 @@
+//! Layers (V113): one table for the project. A layer says what lies on it, how that is drawn and whether it shows. An
+//! item names its layer and is drawn with the layer's look, but for what is its own ([`Book::pen`]).
+
+use crate::edit::EditError;
+use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
+use crate::media;
+use crate::model::{Body, Book, Item, Meta};
+use crate::pen::{Colour, Dash, Medium, Pen, Size};
+use crate::placed::PAPER;
+use std::borrow::Cow;
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct LayerId(pub String);
+
+/// What lies on a layer, for the tools and calls that look for one by it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Wall,
+    Door,
+    Window,
+    Stair,
+    Structure,
+    Furniture,
+    Site,
+    Axis,
+    Dimension,
+    Text,
+    Hatch,
+}
+
+names!(Kind {
+    Wall: "wall",
+    Door: "door",
+    Window: "window",
+    Stair: "stair",
+    Structure: "structure",
+    Furniture: "furniture",
+    Site: "site",
+    Axis: "axis",
+    Dimension: "dimension",
+    Text: "text",
+    Hatch: "hatch",
+});
+
+/// What of its look an item has of its own, not its layer's.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Own {
+    pub weight: bool,
+    pub dash: bool,
+    pub colour: bool,
+}
+
+/// What a layer is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LayerDef {
+    pub name: String,
+    pub kind: Option<Kind>,
+    /// How wide its lines are on paper, in hundredths of a mm.
+    pub weight: u32,
+    pub dash: Dash,
+    /// `None` is each medium's own.
+    pub colour: Option<Colour>,
+    /// Not shown where it is drawn. A placed view keeps its own list of what it leaves out.
+    pub hidden: bool,
+    /// Shown, but its items do not change.
+    pub locked: bool,
+}
+
+/// A layer, versioned as a sheet or an item is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Layer {
+    pub meta: Meta,
+    pub def: LayerDef,
+}
+
+/// The layer an item lies on, and what of its look is the item's own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Layered {
+    pub layer: LayerId,
+    pub own: Own,
+}
+
+impl Layer {
+    pub fn id(&self) -> LayerId {
+        LayerId(self.meta.id.clone())
+    }
+}
+
+impl LayerDef {
+    /// The heaviest line a layer gives, in hundredths of a mm: the heaviest an exchanged drawing can say.
+    pub const HEAVIEST: u32 = 211;
+
+    pub(crate) fn check(&self) -> Result<(), EditError> {
+        if self.name.trim().is_empty() {
+            return Err(EditError::Invalid("a layer needs a name"));
+        }
+        if !(1..=Self::HEAVIEST).contains(&self.weight) {
+            return Err(EditError::Invalid("a layer's line weight is from 0.01 to 2.11 mm"));
+        }
+        Ok(())
+    }
+
+    /// The size of a nib of `medium` that draws a line of this weight, as near as a nib goes.
+    fn size(&self, medium: Medium) -> Size {
+        let factor = f64::from(self.weight) / 100.0 / (media::of(medium).nib_px() * PAPER);
+        let [least, .., most] = Size::LADDER;
+        Size::new(factor).unwrap_or(if factor < 1.0 { least } else { most })
+    }
+
+    /// `pen` with this look, but for what is the item's `own`. A weight and a dash are a line's alone.
+    fn onto(&self, mut pen: Pen, body: &Body, own: Own) -> Pen {
+        if matches!(body, Body::Path(_) | Body::Line(_)) {
+            if !own.weight {
+                pen.size = self.size(pen.medium);
+            }
+            if !own.dash {
+                pen.dash = self.dash;
+            }
+        }
+        if !own.colour {
+            pen.colour = self.colour;
+        }
+        pen
+    }
+}
+
+impl Book {
+    pub fn layer(&self, id: &LayerId) -> Option<&Layer> {
+        self.layers.iter().find(|l| l.meta.id == id.0)
+    }
+
+    /// The record of the layer an item lies on, a deleted one's too: its items keep the look it had.
+    pub(crate) fn under(&self, item: &Item) -> Option<&Layer> {
+        self.layer(&item.on.as_ref()?.layer)
+    }
+
+    /// The live layer an item lies on.
+    pub fn layer_of(&self, item: &Item) -> Option<&Layer> {
+        self.under(item).filter(|l| !l.meta.deleted)
+    }
+
+    /// How an item is drawn: with its layer's look, but for what is its own.
+    pub fn pen(&self, item: &Item) -> Pen {
+        match (self.under(item), &item.on) {
+            (Some(layer), Some(on)) => layer.def.onto(item.pen(), &item.body, on.own),
+            _ => item.pen(),
+        }
+    }
+
+    /// The item as it is drawn, its pen the one [`Book::pen`] gives.
+    pub(crate) fn dressed<'a>(&self, item: &'a Item) -> Cow<'a, Item> {
+        if self.under(item).is_none() {
+            return Cow::Borrowed(item);
+        }
+        let mut item = item.clone();
+        item.draw_with(self.pen(&item));
+        Cow::Owned(item)
+    }
+
+    /// Whether an item's layer hides it where it is drawn.
+    pub fn hides(&self, item: &Item) -> bool {
+        self.layer_of(item).is_some_and(|l| l.def.hidden)
+    }
+
+    /// What of `pen` is an item's own when it is drawn with it: what its layer would draw otherwise.
+    pub(crate) fn own(&self, item: &Item, pen: Pen) -> Own {
+        let look = self.under(item).map_or(pen, |l| l.def.onto(pen, &item.body, Own::default()));
+        Own { weight: look.size != pen.size, dash: look.dash != pen.dash, colour: look.colour != pen.colour }
+    }
+}
+
+/// `{"weight": true}`: what is not its own is left out.
+impl ToJson for Own {
+    fn write(&self, out: &mut Out) {
+        out.obj().field_if(self.weight, "weight", &self.weight).field_if(self.dash, "dash", &self.dash).field_if(
+            self.colour,
+            "colour",
+            &self.colour,
+        );
+    }
+}
+
+impl FromJson for Own {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { weight: f.or("weight", false)?, dash: f.or("dash", false)?, colour: f.or("colour", false)? })
+    }
+}
+
+impl ToJson for Layer {
+    fn write(&self, out: &mut Out) {
+        let d = &self.def;
+        out.obj()
+            .field("meta", &self.meta)
+            .field("name", &d.name)
+            .field_if(d.kind.is_some(), "kind", &d.kind)
+            .field("weight", &d.weight)
+            .field_if(!d.dash.is_solid(), "dash", &d.dash)
+            .field_if(d.colour.is_some(), "colour", &d.colour)
+            .field_if(d.hidden, "hidden", &d.hidden)
+            .field_if(d.locked, "locked", &d.locked);
+    }
+}
+
+impl FromJson for Layer {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        let def = LayerDef {
+            name: f.req("name")?,
+            kind: f.opt("kind")?,
+            weight: f.req("weight")?,
+            dash: f.or("dash", Dash::Solid)?,
+            colour: f.opt("colour")?,
+            hidden: f.or("hidden", false)?,
+            locked: f.or("locked", false)?,
+        };
+        Ok(Self { meta: f.req("meta")?, def })
+    }
+}

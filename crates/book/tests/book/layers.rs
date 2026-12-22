@@ -1,0 +1,209 @@
+//! Layers (R2a): one table in the book, with a look its items follow and what each view leaves out.
+
+use ludwig_book::Point2;
+use ludwig_book::cache::Derived;
+use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, merge, undo};
+use ludwig_book::frame::Frame;
+use ludwig_book::hit::{Take, lasso};
+use ludwig_book::layer::{Kind, LayerDef, LayerId, Own};
+use ludwig_book::model::{Anchor, Body, Book, Item, ItemId, Path, Pen, SheetId, SheetKind, View};
+use ludwig_book::pen::{Colour, Dash};
+use ludwig_math::tol::Tol;
+use ludwig_plane::path::{self, Span};
+
+const RED: Colour = Colour(0xc0_2020);
+
+fn st(nonce: u32) -> Stamp {
+    Stamp { nonce, at_ms: 1_797_000_000_000 }
+}
+
+fn plan() -> SheetId {
+    SheetId("plan".into())
+}
+
+fn iid(id: &str) -> ItemId {
+    ItemId(id.into())
+}
+
+fn lid(id: &str) -> LayerId {
+    LayerId(id.into())
+}
+
+fn walls() -> LayerDef {
+    LayerDef {
+        name: "Walls".into(),
+        kind: Some(Kind::Wall),
+        weight: 50,
+        dash: Dash::Dashed,
+        colour: Some(RED),
+        hidden: false,
+        locked: false,
+    }
+}
+
+fn line(y: f64) -> Body {
+    let to = Point2::new(1000.0, y);
+    Body::Path(Path::new(path::Path::new(Point2::new(0.0, y), &[Span::Line { to }], Tol::RESOLUTION).unwrap(), 1.0))
+}
+
+fn lay(id: &str, layer: Option<&str>) -> Edit {
+    Edit::Lay { sheet: plan(), id: iid(id), layer: layer.map(lid), own: Own::default() }
+}
+
+fn set(def: LayerDef) -> Edit {
+    Edit::SetLayer { id: lid("walls"), def }
+}
+
+/// Two lines on the plan, the first on Walls, and a page with a view of both.
+fn scene() -> (Book, History) {
+    let (mut book, mut h) = (Book::new("Layers"), History::default());
+    let sheet =
+        |id: &str, anchor| Edit::AddSheet { id: SheetId(id.into()), name: id.into(), kind: SheetKind::Paper, anchor };
+    let add = |sheet: &str, id: &str, body| Edit::Add {
+        sheet: SheetId(sheet.into()),
+        id: iid(id),
+        pen: Pen::default(),
+        body,
+    };
+    let edits = vec![
+        sheet("plan", Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) }),
+        add("plan", "a", line(0.0)),
+        add("plan", "b", line(500.0)),
+        Edit::AddLayer { id: lid("walls"), def: walls() },
+        lay("a", Some("walls")),
+        sheet("page", Anchor::PAGE),
+        add("page", "view", Body::View(View { of: plan(), scale: 50.0, without: vec![] })),
+    ];
+    commit(&mut book, &mut h, edits, st(1)).unwrap();
+    (book, h)
+}
+
+fn item<'a>(book: &'a Book, sheet: &str, id: &str) -> &'a Item {
+    book.sheet(&SheetId(sheet.into())).unwrap().item(&iid(id)).unwrap()
+}
+
+fn pen(book: &Book, id: &str) -> Pen {
+    book.pen(item(book, "plan", id))
+}
+
+/// How many lines the view shows.
+fn seen(book: &Book) -> usize {
+    Derived::of(book, item(book, "page", "view")).parts.len()
+}
+
+#[test]
+fn an_item_is_drawn_with_its_layers_look_and_a_change_to_the_layer_is_one_step() {
+    let (mut book, mut h) = scene();
+    assert_eq!((pen(&book, "a").dash, pen(&book, "a").colour), (Dash::Dashed, Some(RED)));
+    assert_eq!(pen(&book, "b"), Pen::default());
+    let before = item(&book, "plan", "a").clone();
+    commit(&mut book, &mut h, vec![set(LayerDef { colour: None, ..walls() })], st(2)).unwrap();
+    assert_eq!(pen(&book, "a").colour, None);
+    assert_eq!(*item(&book, "plan", "a"), before, "the item itself did not change");
+    assert!(undo(&mut book, &mut h, st(3)));
+    assert_eq!(pen(&book, "a").colour, Some(RED));
+}
+
+#[test]
+fn a_weight_is_a_width_on_paper_whatever_medium_draws_it() {
+    let (book, _) = scene();
+    let view = Derived::of(&book, item(&book, "page", "view"));
+    let ludwig_book::paint::Geom::Path { width, .. } = &view.parts[0].geom else { panic!() };
+    assert!((width - 0.5).abs() < 1e-3, "{width}");
+}
+
+#[test]
+fn only_what_differs_from_the_layer_is_the_items_own() {
+    let (mut book, mut h) = scene();
+    let layers = pen(&book, "a");
+    let restyle = |pen| vec![Edit::Restyle { sheet: plan(), id: iid("a"), pen }];
+    commit(&mut book, &mut h, restyle(Pen { dash: Dash::Solid, ..layers }), st(2)).unwrap();
+    assert_eq!(item(&book, "plan", "a").on.as_ref().unwrap().own, Own { dash: true, ..Own::default() });
+    commit(&mut book, &mut h, vec![set(LayerDef { colour: None, dash: Dash::Dotted, ..walls() })], st(3)).unwrap();
+    assert_eq!((pen(&book, "a").dash, pen(&book, "a").colour), (Dash::Solid, None));
+    let same = Pen { dash: Dash::Dotted, ..pen(&book, "a") };
+    commit(&mut book, &mut h, restyle(same), st(4)).unwrap();
+    assert_eq!(
+        item(&book, "plan", "a").on.as_ref().unwrap().own,
+        Own::default(),
+        "the same again, it follows the layer"
+    );
+}
+
+#[test]
+fn leaving_a_layer_or_losing_it_changes_nothing_on_the_drawing() {
+    let (mut book, mut h) = scene();
+    let was = pen(&book, "a");
+    commit(&mut book, &mut h, vec![Edit::DeleteLayer { id: lid("walls") }], st(2)).unwrap();
+    assert_eq!(pen(&book, "a"), was);
+    assert!(book.layer_of(item(&book, "plan", "a")).is_none());
+    assert!(undo(&mut book, &mut h, st(3)));
+    commit(&mut book, &mut h, vec![lay("a", None)], st(4)).unwrap();
+    assert_eq!((item(&book, "plan", "a").on.clone(), pen(&book, "a")), (None, was));
+}
+
+#[test]
+fn a_hidden_layer_is_neither_seen_nor_picked_and_its_views_still_show_it() {
+    let (mut book, mut h) = scene();
+    let around = [(-10.0, -10.0), (1010.0, -10.0), (1010.0, 510.0), (-10.0, 510.0)].map(|(x, y)| Point2::new(x, y));
+    let taken = |book: &Book| lasso(book, book.sheet(&plan()).unwrap(), &around, Take::Inside).len();
+    assert_eq!((taken(&book), seen(&book)), (2, 2));
+    commit(&mut book, &mut h, vec![set(LayerDef { hidden: true, ..walls() })], st(2)).unwrap();
+    let hidden = Derived::of(&book, item(&book, "plan", "a"));
+    assert!(hidden.parts.is_empty() && hidden.bounds.is_none());
+    assert_eq!((taken(&book), seen(&book)), (1, 2));
+}
+
+#[test]
+fn a_view_leaves_out_the_layers_it_names() {
+    let (mut book, mut h) = scene();
+    let leave = |without| Edit::LeaveOut { sheet: SheetId("page".into()), id: iid("view"), without };
+    commit(&mut book, &mut h, vec![leave(vec![lid("walls")])], st(2)).unwrap();
+    assert_eq!(seen(&book), 1);
+    let gone = commit(&mut book, &mut h, vec![leave(vec![lid("none")])], st(3));
+    assert_eq!(gone, Err(EditError::NoLayer(lid("none"))));
+}
+
+#[test]
+fn a_locked_layer_keeps_its_items_and_can_be_unlocked() {
+    let (mut book, mut h) = scene();
+    commit(&mut book, &mut h, vec![set(LayerDef { locked: true, ..walls() })], st(2)).unwrap();
+    let delete = || vec![Edit::Delete { sheet: plan(), id: iid("a") }];
+    assert_eq!(commit(&mut book, &mut h, delete(), st(3)), Err(EditError::Locked("Walls".into())));
+    let onto = commit(&mut book, &mut h, vec![lay("b", Some("walls"))], st(3));
+    assert_eq!(onto, Err(EditError::Locked("Walls".into())));
+    commit(&mut book, &mut h, vec![set(walls())], st(4)).unwrap();
+    commit(&mut book, &mut h, delete(), st(5)).unwrap();
+}
+
+#[test]
+fn a_view_and_a_cached_line_follow_a_change_to_the_layer() {
+    let (mut book, mut h) = scene();
+    let mut cache = ludwig_book::cache::Cache::default();
+    let line = item(&book, "plan", "a").clone();
+    let view = item(&book, "page", "view").clone();
+    let page = SheetId("page".into());
+    let colours = |book: &Book, cache: &mut ludwig_book::cache::Cache| {
+        [cache.get(book, &plan(), &line).parts[0].colour, cache.get(book, &page, &view).parts[0].colour]
+    };
+    let before = colours(&book, &mut cache);
+    commit(&mut book, &mut h, vec![set(LayerDef { colour: Some(Colour(0x20_20c0)), ..walls() })], st(2)).unwrap();
+    let after = colours(&book, &mut cache);
+    assert!(before[0] != after[0] && before[1] != after[1]);
+}
+
+#[test]
+fn layers_are_saved_and_merged_and_a_book_without_them_is_written_as_before() {
+    let (book, _) = scene();
+    let again = Book::from_json(&book.to_json()).unwrap();
+    assert_eq!(again, book);
+    let mut other = Book::new("Layers");
+    merge(&mut other, &book);
+    assert_eq!(other.layers, book.layers);
+    assert!(!Book::new("Plain").to_json().contains("layers"));
+    let refused = |def| {
+        let (mut book, mut h) = scene();
+        commit(&mut book, &mut h, vec![set(def)], st(2)).is_err()
+    };
+    assert!(refused(LayerDef { name: " ".into(), ..walls() }) && refused(LayerDef { weight: 0, ..walls() }));
+}

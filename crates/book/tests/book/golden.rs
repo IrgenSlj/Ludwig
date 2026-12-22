@@ -42,6 +42,7 @@ fn item(id: &str, order: &str, body: Body) -> Item {
         colour: None,
         opacity: Opacity::FULL,
         outline: Outline::None,
+        on: None,
         place: Place::IDENTITY,
         body,
     }
@@ -226,7 +227,7 @@ fn book() -> Book {
         },
         Sheet { head: head("p6", "6", SheetKind::Paper, Anchor::PAGE), items: vec![] },
     ];
-    Book { format: FORMAT.into(), project: "golden ✓".into(), sheets, parts: Vec::new() }
+    Book { format: FORMAT.into(), project: "golden ✓".into(), sheets, parts: Vec::new(), layers: Vec::new() }
 }
 
 #[test]

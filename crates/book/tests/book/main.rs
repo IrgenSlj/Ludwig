@@ -12,6 +12,7 @@ mod dxf_words;
 mod frames;
 mod golden;
 mod inspect;
+mod layers;
 mod many;
 mod marks;
 mod page;

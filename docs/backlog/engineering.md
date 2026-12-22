@@ -210,3 +210,4 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../../PLAN.md#now
 | V112 | Research the layering system for Ludwig: it is hard to make one that is not what they always are (owner, 2026-12-22) | Researched 2026-12-22 (`lab/research/layers`); decided in V113 |
 | V113 | Layers in Ludwig, under the key where the pad has its sheets, each with kind, look and visibility as options inside it (owner, 2026-12-22) | Decided 2026-12-22; in PLAN, R2a to R2c |
 | V114 | Yes to taking the two real drawings to issued pages (owner, 2026-12-22) | In PLAN, R2d |
+| V115 | Work alone through all decided tasks; no careless or uninformed work; research where it helps and sharpen often (owner, 2026-12-22) | Standing rule for the steps in PLAN |

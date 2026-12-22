@@ -38,6 +38,7 @@ pub mod hit;
 pub mod inspect;
 pub mod json;
 pub mod keyed;
+pub mod layer;
 pub mod media;
 pub mod model;
 pub mod order;

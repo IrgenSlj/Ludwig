@@ -4,6 +4,7 @@ use super::index::Index;
 use super::{Change, Edit, EditError, MAX_NOTE, Stamp, State, bump, fresh};
 use crate::Point2;
 use crate::hatch;
+use crate::layer::{Layer, LayerId, Layered};
 use crate::model::{
     Anchor, Body, Book, DEFAULT_VEIL, Dimension, DimensionKind, Edge, Hatch, Item, ItemId, MAX_VEIL, MIN_OPACITY,
     Measure, Note, Number, Path, Place, Sheet, SheetHead, SheetId, SheetKind, View,
@@ -35,7 +36,18 @@ fn drafted(item: &Item) -> Result<&Path, EditError> {
 fn live_item(book: &Book, index: &mut Index, sheet: &SheetId, id: &ItemId) -> Result<Item, EditError> {
     let s = open_sheet(book, sheet)?;
     let item = index.find(s, &id.0).map(|at| &s.items[at]);
-    item.filter(|i| !i.meta.deleted).cloned().ok_or_else(|| EditError::NoItem(id.clone()))
+    let item = item.filter(|i| !i.meta.deleted).ok_or_else(|| EditError::NoItem(id.clone()))?;
+    book.layer_of(item).map_or(Ok(()), open_layer)?;
+    Ok(item.clone())
+}
+
+fn live_layer<'a>(book: &'a Book, id: &LayerId) -> Result<&'a Layer, EditError> {
+    book.layer(id).filter(|l| !l.meta.deleted).ok_or_else(|| EditError::NoLayer(id.clone()))
+}
+
+/// A layer whose items may change.
+fn open_layer(layer: &Layer) -> Result<(), EditError> {
+    if layer.def.locked { Err(EditError::Locked(layer.def.name.clone())) } else { Ok(()) }
 }
 
 pub(super) fn top(sheet: &Sheet) -> Result<OrderKey, EditError> {
@@ -171,6 +183,12 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
         bump(&mut part.meta, stamp);
         Change { before, after: State::Part(part) }
     };
+    let layer_change = |mut layer: Layer, f: &dyn Fn(&mut Layer)| {
+        let before = Some(State::Layer(layer.clone()));
+        f(&mut layer);
+        bump(&mut layer.meta, stamp);
+        Change { before, after: State::Layer(layer) }
+    };
     Ok(match edit {
         Edit::AddPart { id, def } => {
             if book.part(&id).is_some() {
@@ -184,6 +202,41 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             let part = live_part(&id)?;
             def.check(book)?;
             part_change(part, &|p| p.def = def.clone())
+        }
+        Edit::AddLayer { id, def } => {
+            if book.layer(&id).is_some() {
+                return Err(EditError::Exists(id.0));
+            }
+            def.check()?;
+            let order = OrderKey::between(book.layers.last().map(|l| &l.meta.order), None)?;
+            Change { before: None, after: State::Layer(Layer { meta: fresh(&id.0, order, stamp), def }) }
+        }
+        Edit::SetLayer { id, def } => {
+            def.check()?;
+            layer_change(live_layer(book, &id)?.clone(), &|l| l.def = def.clone())
+        }
+        Edit::DeleteLayer { id } => layer_change(live_layer(book, &id)?.clone(), &|l| l.meta.deleted = true),
+        Edit::Lay { sheet, id, layer, own } => {
+            let item = live_item(book, index, &sheet, &id)?;
+            if let Some(layer) = &layer {
+                open_layer(live_layer(book, layer)?)?;
+            }
+            let pen = book.pen(&item);
+            let on = layer.map(|layer| Layered { layer, own });
+            item_change(sheet, item, &|i| {
+                i.draw_with(pen);
+                i.on = on.clone();
+            })
+        }
+        Edit::LeaveOut { sheet, id, without } => {
+            let item = live_item(book, index, &sheet, &id)?;
+            let Body::View(view) = &item.body else { return Err(EditError::Invalid("only a view leaves layers out")) };
+            // One it left out before may be gone since.
+            for layer in without.iter().filter(|l| !view.without.contains(l)) {
+                live_layer(book, layer)?;
+            }
+            let body = Body::View(View { without, ..view.clone() });
+            item_change(sheet, item, &|i| i.body = body.clone())
         }
         Edit::DeletePart { id } => part_change(live_part(&id)?, &|p| p.meta.deleted = true),
         Edit::AddSheet { id, name, kind, anchor } => {
@@ -330,7 +383,8 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             }
             let Pen { medium, size, dash, colour, opacity, outline } = body.keeps(pen);
             let meta = fresh(&id.0, top(s)?, stamp);
-            let item = Item { meta, medium, size, dash, colour, opacity, outline, place: Place::IDENTITY, body };
+            let item =
+                Item { meta, medium, size, dash, colour, opacity, outline, on: None, place: Place::IDENTITY, body };
             Change { before: None, after: State::Item(sheet, item) }
         }
         Edit::Delete { sheet, id } => {
@@ -364,13 +418,12 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             let item = live_item(book, index, &sheet, &id)?;
             check_body(&item.body, pen.size)?;
             let pen = item.body.keeps(pen);
+            let own = book.own(&item, pen);
             item_change(sheet, item, &|i| {
-                i.medium = pen.medium;
-                i.size = pen.size;
-                i.dash = pen.dash;
-                i.colour = pen.colour;
-                i.opacity = pen.opacity;
-                i.outline = pen.outline;
+                i.draw_with(pen);
+                if let Some(on) = &mut i.on {
+                    on.own = own;
+                }
             })
         }
         Edit::Raise { sheet, id } => {

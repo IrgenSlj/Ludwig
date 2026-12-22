@@ -126,7 +126,7 @@ Done: M2, the space looks grounded (V110, 2026-12-22). A small cross at 0,0,0 in
 | Step | Work | Done when |
 |---|---|---|
 | R2a | The book keeps layers (V113) | A layer has a name, a kind, a look and visibility. An item on it is drawn with its look, but for what is the item's own. A placed view leaves out the layers it names. Undo, merge and a saved file keep all of it, and a book without layers is written as before. |
-| R2b | Layers in Ludwig's list | The key that lists the pad's sheets lists the model's layers in Ludwig, each with its options inside. What is drawn goes on the picked layer. The same by hand and by call. |
+| R2b | Layers in Ludwig's list | The key that lists the pad's sheets lists the model's layers in Ludwig, each with its options inside. What is drawn goes on the picked layer, and what a tool copies, cuts or offsets stays on its own. Snapping passes over what a layer hides. An agent's summary says which sheets a changed layer reaches. The same by hand and by call. |
 | R2c | Layers in and out of DXF | A file's layers come in with name, weight, dash and colour, and go out again. The import asks once for the weights a file does not give. |
 | R2d | From a file to an issued page (V114) | Each of the two drawings goes on a page at 1:50 or 1:100 with dimensions, labels and a title block, and leaves as PDF and DXF. Each thing that is missing or awkward is a row in BACKLOG. |
 | D1e | Text on a page in standard heights (V103) | A label or dimension set by hand on a page takes the nearest of 1.8, 2.5, 3.5, 5, 7 and 10 mm at the paper's scale. The pad's sketches and an agent's typed heights stay as given. |

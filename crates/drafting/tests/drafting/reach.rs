@@ -26,7 +26,7 @@ fn rig() -> Rig {
         edits.push(Edit::AddSheet { id: sid(id), name: id.into(), kind: SheetKind::Paper, anchor: anchor.clone() });
     }
     for (sheet, scale) in [(&page, 50.0), (&sid("details"), 10.0)] {
-        let body = Body::View(View { of: sid("frame"), scale });
+        let body = Body::View(View { of: sid("frame"), scale, without: vec![] });
         edits.push(Edit::Add { sheet: sheet.clone(), id: iid(&format!("view-{}", sheet.0)), pen, body });
     }
     commit(&mut r, edits);

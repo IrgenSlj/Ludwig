@@ -11,6 +11,7 @@ mod index;
 
 use crate::Vec2;
 use crate::json::{self, ToJson};
+use crate::layer::{Layer, LayerDef, LayerId, Own};
 use crate::model::{
     Anchor, Body, Book, Edge, Fill, Item, ItemId, Meta, Place, Rect, Sheet, SheetHead, SheetId, SheetKind,
 };
@@ -165,6 +166,32 @@ pub enum Edit {
     DeletePart {
         id: PartId,
     },
+    AddLayer {
+        id: LayerId,
+        def: LayerDef,
+    },
+    /// Give a layer another name, kind or look; show or hide it; lock or unlock its items.
+    SetLayer {
+        id: LayerId,
+        def: LayerDef,
+    },
+    /// Its items stay as they look and lie on none.
+    DeleteLayer {
+        id: LayerId,
+    },
+    /// Put an item on a layer, or on none, where it keeps the look it had. `own` is what it does not take from the layer.
+    Lay {
+        sheet: SheetId,
+        id: ItemId,
+        layer: Option<LayerId>,
+        own: Own,
+    },
+    /// The layers a placed view leaves out.
+    LeaveOut {
+        sheet: SheetId,
+        id: ItemId,
+        without: Vec<LayerId>,
+    },
 }
 
 /// Why an edit was refused. A refused batch changes nothing.
@@ -173,7 +200,8 @@ pub enum EditError {
     NoSheet(SheetId),
     NoItem(ItemId),
     NoPart(PartId),
-    /// The sheet is locked: its items do not change.
+    NoLayer(LayerId),
+    /// The sheet or the layer is locked: its items do not change.
     Locked(String),
     /// The id is taken (deleted things keep their ids).
     Exists(String),
@@ -187,6 +215,7 @@ impl std::fmt::Display for EditError {
             EditError::NoSheet(s) => write!(f, "no sheet `{}`", s.0),
             EditError::NoItem(i) => write!(f, "no item `{}`", i.0),
             EditError::NoPart(p) => write!(f, "no part `{}`", p.0),
+            EditError::NoLayer(l) => write!(f, "no layer `{}`", l.0),
             EditError::Locked(name) => write!(f, "{name} is locked"),
             EditError::Exists(id) => write!(f, "id `{id}` is taken"),
             EditError::Invalid(why) => write!(f, "invalid edit: {why}"),
@@ -203,12 +232,13 @@ impl From<OrderError> for EditError {
     }
 }
 
-/// A whole versioned thing: a sheet head, an item on a sheet, or a part.
+/// A whole versioned thing: a sheet head, an item on a sheet, a part or a layer.
 #[derive(Clone, Debug, PartialEq)]
 enum State {
     Head(SheetHead),
     Item(SheetId, Item),
     Part(Part),
+    Layer(Layer),
 }
 
 impl State {
@@ -217,6 +247,7 @@ impl State {
             State::Head(h) => &h.meta,
             State::Item(_, i) => &i.meta,
             State::Part(p) => &p.meta,
+            State::Layer(l) => &l.meta,
         }
     }
     fn meta_mut(&mut self) -> &mut Meta {
@@ -224,6 +255,7 @@ impl State {
             State::Head(h) => &mut h.meta,
             State::Item(_, i) => &mut i.meta,
             State::Part(p) => &mut p.meta,
+            State::Layer(l) => &mut l.meta,
         }
     }
 }
@@ -254,7 +286,7 @@ impl History {
         let after = self.undo.last().map_or(&[][..], |step| step.get(edits..).unwrap_or_default());
         after.iter().filter_map(|c| match &c.after {
             State::Item(sheet, item) => Some((sheet, item)),
-            State::Head(_) | State::Part(_) => None,
+            State::Head(_) | State::Part(_) | State::Layer(_) => None,
         })
     }
 }
@@ -267,6 +299,7 @@ fn find(book: &Book, index: &mut Index, like: &State) -> Option<State> {
             index.find(s, &i.meta.id).map(|at| State::Item(sheet.clone(), s.items[at].clone()))
         }
         State::Part(p) => book.part(&p.id()).map(|p| State::Part(p.clone())),
+        State::Layer(l) => book.layer(&l.id()).map(|l| State::Layer(l.clone())),
     }
 }
 
@@ -303,6 +336,11 @@ fn put(book: &mut Book, index: &mut Index, state: State) {
             }
             book.sort();
         }
+        // A layer keeps its order, and a new one goes last.
+        State::Layer(layer) => match book.layers.iter_mut().find(|l| l.meta.id == layer.meta.id) {
+            Some(l) => *l = layer,
+            None => book.layers.push(layer),
+        },
     }
 }
 
@@ -317,6 +355,7 @@ fn remove(book: &mut Book, state: &State) {
             }
         }
         State::Part(part) => book.parts.retain(|p| p.meta.id != part.meta.id),
+        State::Layer(layer) => book.layers.retain(|l| l.meta.id != layer.meta.id),
     }
 }
 
@@ -434,7 +473,7 @@ fn join<T: ToJson + PartialEq + Clone>(local: &mut Vec<T>, remote: &[T], meta: f
 }
 
 /// Joins a peer's copy into `local`, thing by thing. Commutative, associative and idempotent over the book's
-/// contents. Returns how many sheet heads, items and parts were taken from `remote`.
+/// contents. Returns how many sheet heads, items, parts and layers were taken from `remote`.
 pub fn merge(local: &mut Book, remote: &Book) -> usize {
     let mut taken = 0;
     for rs in &remote.sheets {
@@ -450,6 +489,7 @@ pub fn merge(local: &mut Book, remote: &Book) -> usize {
         taken += join(&mut ls.items, &rs.items, |i| &i.meta);
     }
     taken += join(&mut local.parts, &remote.parts, |p| &p.meta);
+    taken += join(&mut local.layers, &remote.layers, |l| &l.meta);
     local.sort();
     taken
 }

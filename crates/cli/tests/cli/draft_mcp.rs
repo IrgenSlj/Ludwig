@@ -213,7 +213,7 @@ fn figure() -> String {
         let (id, name) = (SheetId(id.into()), id.into());
         Edit::AddSheet { id, name, kind: SheetKind::Paper, anchor }
     };
-    let view = Body::View(View { of: SheetId("frame".into()), scale: 50.0 });
+    let view = Body::View(View { of: SheetId("frame".into()), scale: 50.0, without: vec![] });
     let edits = vec![
         sheet("frame", Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) }),
         sheet("page", Anchor::PAGE),

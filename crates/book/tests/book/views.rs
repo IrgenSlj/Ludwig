@@ -63,7 +63,7 @@ fn sheet(id: &str, anchor: Anchor) -> Edit {
 }
 
 fn view(of: &str, scale: f64) -> Body {
-    Body::View(View { of: sid(of), scale })
+    Body::View(View { of: sid(of), scale, without: vec![] })
 }
 
 fn plan() -> Anchor {

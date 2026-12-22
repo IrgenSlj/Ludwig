@@ -19,7 +19,7 @@ const NO_SCALE: &str = "type the scale: the N of 1:N, above zero";
 /// The view and its place, on one undo step.
 fn edits(cx: &mut Cx, figure: &Sheet, scale: f64, at: Point2) -> Vec<Edit> {
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
-    let body = Body::View(View { of: figure.id(), scale });
+    let body = Body::View(View { of: figure.id(), scale, without: vec![] });
     let place = placed::centred(figure, scale, at);
     vec![
         Edit::Add { sheet: cx.sheet.clone(), id: id.clone(), pen: cx.style.pen, body },
@@ -81,7 +81,7 @@ impl PlaceView {
         if place {
             return Outcome::commit(edits(cx, figure, scale, at));
         }
-        let view = View { of: figure.id(), scale };
+        let view = View { of: figure.id(), scale, without: vec![] };
         let mut parts = placed::parts(book, &view, placed::centred(figure, scale, at), cx.style.pen, None);
         parts.extend(hit.map(|s| crate::mark::mark(&s, cx.units_per_px)));
         Outcome::draft(Draft { parts, hidden: Vec::new() })

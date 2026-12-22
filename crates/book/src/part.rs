@@ -88,7 +88,7 @@ impl Book {
             (used && !sheet.head.meta.deleted).then(|| Sheet { head: sheet.head.clone(), items: items() })
         };
         let sheets = self.sheets.iter().filter_map(least).collect();
-        Book { format: self.format.clone(), project: self.project.clone(), sheets, parts }
+        Book { format: self.format.clone(), project: self.project.clone(), sheets, parts, layers: Vec::new() }
     }
 }
 

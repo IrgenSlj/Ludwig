@@ -10,7 +10,7 @@ use crate::Vec2;
 use crate::frame::Frame;
 use crate::hatch;
 use crate::hit::{Bounds, Shape, path_bounds};
-use crate::model::{Anchor, Body, Book, Dimension, Fill, Item, ItemId, Path, Pen, Place, Sheet, View};
+use crate::model::{Anchor, Body, Book, Dimension, Fill, Item, ItemId, Meta, Path, Pen, Place, Sheet, View};
 use crate::outline::line_radius;
 use crate::paint::{self, Geom, Part};
 use crate::view::CSS_PX_PER_MM;
@@ -116,19 +116,24 @@ pub fn views(sheet: &Sheet) -> Vec<&Item> {
     sheet.live().filter(|i| matches!(i.body, Body::View(_))).collect()
 }
 
-/// The figure's paths and hatches, in paint order.
+/// The figure's paths and hatches, in paint order, but for the layers the view leaves out.
 fn drawn<'a>(book: &'a Book, view: &View) -> impl Iterator<Item = &'a Item> {
-    shown_by(book, view).into_iter().flat_map(Sheet::live).filter(|i| matches!(i.body, Body::Path(_) | Body::Hatch(_)))
+    let left_out = |i: &Item| book.layer_of(i).is_some_and(|l| view.without.iter().any(|w| w.0 == l.meta.id));
+    let shown = shown_by(book, view).into_iter().flat_map(Sheet::live);
+    shown.filter(move |i| matches!(i.body, Body::Path(_) | Body::Hatch(_)) && !left_out(i))
 }
 
-/// A number that differs when what `item` shows from another sheet differs: the versions of a view's figure in paint
-/// order, folded. Always 0 for an item that shows only itself.
+/// A number that differs when what `item` shows from elsewhere differs: the version of its layer, and those of a view's
+/// figure in paint order with their layers, folded. Always 0 for an item on no layer that shows only itself.
 pub fn seen(book: &Book, item: &Item) -> u64 {
-    let Body::View(view) = &item.body else { return 0 };
-    drawn(book, view).fold(1, |mark: u64, i| {
-        let state = u64::from(i.meta.version) << 32 | u64::from(i.meta.nonce);
+    let fold = |mark: u64, meta: &Meta| {
+        let state = u64::from(meta.version) << 32 | u64::from(meta.nonce);
         (mark ^ state).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29)
-    })
+    };
+    let layer = |mark, i: &Item| book.under(i).map_or(mark, |l| fold(mark, &l.meta));
+    let mark = layer(0, item);
+    let Body::View(view) = &item.body else { return mark };
+    drawn(book, view).fold(mark ^ 1, |mark, i| layer(fold(mark, &i.meta), i))
 }
 
 /// A path of the figure as a tool would leave it, by its item's id, to show in the view before it is kept.
@@ -138,7 +143,7 @@ pub type Swap<'a> = Option<(&'a ItemId, &'a Path)>;
 fn laid(book: &Book, view: &View, place: Place, swap: Swap) -> impl Iterator<Item = Item> {
     let onto = at_scale(view, place);
     drawn(book, view).map(move |item| {
-        let mut item = item.clone();
+        let mut item = book.dressed(item).into_owned();
         if let Some((id, path)) = swap
             && id.0 == item.meta.id
         {

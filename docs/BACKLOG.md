@@ -24,6 +24,10 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
   title is the sheet's name; no "approved by" and no "sheet 1 of 5". Until you say otherwise it stays.
 - **The new letters (D1c).** Greek, and the accents of German, French, Italian and Spanish, drawn by us. Type a few words with the text key
   and say which shapes you would change. Until then they stay.
+- **The pad module's size limit (R2a).** Layers in the book take `pad.wasm` to 265,822 bytes gzip; the limit is 262,144. The pad has no
+  layers of its own, but it must read, show and keep those of a Ludwig book. A smaller record saved about 430 bytes; the rest is the
+  reading, the look and the edits. Blocks (R3) and families (R5) will ask for the same kind of room. Proposed: 288 KiB
+  (294,912), then a size pass after R5 and the limit set down to what is measured. R2a is not pushed until this is answered.
 - **The agent's look (N3.7d).** The design prompt is written (V90). Two parts hold the build: how a proposal shows on the
   drawing, and where the agent and the yes and no sit.
 - **V64.** Ranking the everyday workflows; it holds V16 and V13.

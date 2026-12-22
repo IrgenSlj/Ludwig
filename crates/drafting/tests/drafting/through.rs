@@ -35,7 +35,7 @@ fn rig() -> Rig {
     let mut edits =
         vec![Edit::Add { sheet: sid("frame"), id: iid("hole"), pen, body: Body::Path(Path::new(hole, 1.0)) }];
     for (id, scale, at) in [("far", 50.0, FAR), ("near", 10.0, NEAR)] {
-        let body = Body::View(View { of: sid("frame"), scale });
+        let body = Body::View(View { of: sid("frame"), scale, without: vec![] });
         edits.push(Edit::Add { sheet: page.clone(), id: iid(id), pen, body });
         edits.push(Edit::Place { sheet: page.clone(), id: iid(id), place: Place::translate(at) });
     }

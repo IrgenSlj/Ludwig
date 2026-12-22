@@ -7,6 +7,7 @@
 use crate::frame::Frame;
 use crate::hatch::Pattern;
 use crate::json::names;
+pub use crate::layer::{Layer, LayerId, Layered};
 use crate::order::OrderKey;
 use crate::paper::Stock;
 pub use crate::part::{Definition, Part, PartId};
@@ -547,6 +548,8 @@ pub struct View {
     pub of: SheetId,
     /// N in 1:N.
     pub scale: f64,
+    /// The layers it leaves out.
+    pub without: Vec<LayerId>,
 }
 
 impl Body {
@@ -642,15 +645,23 @@ pub struct Item {
     pub opacity: Opacity,
     /// A hatch's outline (H10); none on every other item.
     pub outline: Outline,
+    /// The layer it lies on, whose look it takes ([`Book::pen`]).
+    pub on: Option<Layered>,
     pub place: Place,
     pub body: Body,
 }
 
 impl Item {
-    /// How the item is drawn.
+    /// The item's own pen; [`Book::pen`] is how it is drawn, on a layer or off.
     pub fn pen(&self) -> Pen {
         let (medium, size, dash, colour, opacity) = (self.medium, self.size, self.dash, self.colour, self.opacity);
         Pen { medium, size, dash, colour, opacity, outline: self.outline }
+    }
+
+    pub(crate) fn draw_with(&mut self, pen: Pen) {
+        let Pen { medium, size, dash, colour, opacity, outline } = pen;
+        (self.medium, self.size, self.dash) = (medium, size, dash);
+        (self.colour, self.opacity, self.outline) = (colour, opacity, outline);
     }
 }
 
@@ -835,11 +846,14 @@ pub struct Book {
     pub sheets: Vec<Sheet>,
     /// Solids made from its figures.
     pub parts: Vec<Part>,
+    /// The layers its items lie on, one table for all of its sheets.
+    pub layers: Vec<Layer>,
 }
 
 impl Book {
     pub fn new(project: impl Into<String>) -> Self {
-        Self { format: FORMAT.to_owned(), project: project.into(), sheets: Vec::new(), parts: Vec::new() }
+        let (sheets, parts, layers) = (Vec::new(), Vec::new(), Vec::new());
+        Self { format: FORMAT.to_owned(), project: project.into(), sheets, parts, layers }
     }
     pub fn sheet(&self, id: &SheetId) -> Option<&Sheet> {
         self.sheets.iter().find(|s| s.head.meta.id == id.0)
@@ -878,6 +892,9 @@ impl Book {
             s.sort();
         }
         ludwig_math::sorted::sort_by(&mut self.parts, |a, b| {
+            (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
+        });
+        ludwig_math::sorted::sort_by(&mut self.layers, |a, b| {
             (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
         });
     }
