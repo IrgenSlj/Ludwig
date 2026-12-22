@@ -30,7 +30,7 @@ fn commit(r: &mut Rig) {
     r.pad.commit_proposal(r.pad.revision(), &id).unwrap();
 }
 
-const WALL: &str = "0 LINE 8 walls 10 0 20 0 11 3 21 0 0 INSERT 8 doors 2 DOOR 10 1 20 0 0 INSERT 8 doors 2 DOOR 10 2 20 0 0 TEXT 8 notes 10 1 20 1 40 0.2 50 90 1 WALL ";
+const WALL: &str = "0 LINE 8 walls 10 0 20 0 11 3 21 0 0 MTEXT 8 doors 10 1 20 0 0 MTEXT 8 doors 10 2 20 0 0 TEXT 8 notes 10 1 20 1 40 0.2 50 90 1 WALL ";
 
 #[test]
 fn a_file_becomes_a_figure_at_true_size_in_one_undo() {
@@ -41,10 +41,10 @@ fn a_file_becomes_a_figure_at_true_size_in_one_undo() {
     let p = r.pad.propose(ask(&file("9 $INSUNITS 70 6 ", WALL), "Site", None)).unwrap();
     assert_eq!(
         p.summary("import_dxf", "sheet-1"),
-        "import_dxf on sheet-1: makes the figure Site with 2 items; not read: INSERT (2); no checks."
+        "import_dxf on sheet-1: makes the figure Site with 2 items; not read: MTEXT (2); no checks."
     );
     let record = json::to_string(p);
-    assert!(record.contains(r#""notes":["not read: INSERT (2)"]"#), "{record}");
+    assert!(record.contains(r#""notes":["not read: MTEXT (2)"]"#), "{record}");
     assert!(record.contains(r#""made":[]"#) && record.contains(r#""items":2"#), "{record}");
     assert_eq!(r.pad.book().sheets, before, "a proposal changes nothing");
     commit(&mut r);
@@ -82,8 +82,8 @@ fn what_cannot_make_a_figure_is_refused_in_words() {
     let mut why = |dxf: &str, name: &str| r.pad.propose(ask(dxf, name, None)).unwrap_err().to_string();
     assert!(why(&file(stated, WALL), " ").contains("needs a name"));
     assert!(why("hello", "Site").contains("not a DXF file"));
-    let blocks = why(&file(stated, "0 INSERT 8 a 2 DOOR 10 0 20 0 "), "Site");
-    assert!(blocks.contains("nothing") && blocks.contains("INSERT (1)"), "{blocks}");
+    let words = why(&file(stated, "0 MTEXT 8 a 10 0 20 0 "), "Site");
+    assert!(words.contains("nothing") && words.contains("MTEXT (1)"), "{words}");
 }
 
 /// The pen is the hand's, with the file's own line type; what was changed on the way in is told.

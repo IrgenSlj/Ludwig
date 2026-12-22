@@ -1,16 +1,19 @@
 //! DXF read in (D2c): the lines, arcs, circles, polylines and text of a file's model as items of a figure, in mm at
-//! true size.
+//! true size, with its blocks laid out ([`blocks`], D2e).
 //!
 //! A drawing program's file holds much more than that, so nothing is passed over in silence: every kind of thing that
 //! is not read is counted with its reason, and so is everything that is kept but changed. The unit is the one the file
 //! states or the caller's word for it, never a guess. Site coordinates lie outside model space, so such a drawing is
 //! moved near the origin by whole metres, and the move is told.
 
+mod blocks;
+
 use crate::json::decimal;
 use crate::keyed::Keyed;
 use crate::model::{BASELINE, Body, CAPITAL, Note, Path, Place};
 use crate::pen::Dash;
 use crate::{Point2, Vec2, placed, scale};
+use blocks::{Layer, Layout, Map, Thing};
 use ludwig_math::num as maths;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{EXTENT, RESOLUTION, Tol};
@@ -52,6 +55,8 @@ pub enum Unread {
     Cut,
     /// It does not say what its unit is.
     NoUnit,
+    /// Its blocks draw more things than a drawing can hold.
+    TooMuch,
 }
 
 impl std::fmt::Display for Unread {
@@ -61,6 +66,7 @@ impl std::fmt::Display for Unread {
             Unread::Broken { line } => write!(f, "this is not a DXF file: line {line} is no group code"),
             Unread::Cut => f.write_str("this DXF file is cut short: its end mark is missing"),
             Unread::NoUnit => f.write_str("this file does not state its unit: say which one it is drawn in"),
+            Unread::TooMuch => f.write_str("the blocks of this file draw more than a million things"),
         }
     }
 }
@@ -122,60 +128,49 @@ pub fn read(text: &str, unit: Option<f64>) -> Result<Drawing, Unread> {
     let tables = section("TABLES");
     let mut types: Keyed<&str, Dash> = Keyed::new();
     types.extend(tables.iter().filter(|r| r.kind() == "LTYPE").filter_map(|r| Some((r.text(2)?, dash(r)))));
-    let layer = |r: &Record| {
-        let hidden = r.int(70) & 1 != 0 || r.int(62) < 0;
-        let dash = r.text(6).and_then(|t| types.get(t)).copied().unwrap_or_default();
-        (hidden, dash)
+    let layer = |r: &Record| Layer {
+        frozen: r.int(70) & 1 != 0,
+        off: r.int(62) < 0,
+        dash: r.text(6).and_then(|t| types.get(t)).copied().unwrap_or_default(),
     };
-    let mut layers: Keyed<&str, (bool, Dash)> = Keyed::new();
+    let mut layers: Keyed<&str, Layer> = Keyed::new();
     layers.extend(tables.iter().filter(|r| r.kind() == "LAYER").filter_map(|r| Some((r.text(2)?, layer(r)))));
     let old_set = set("$DWGCODEPAGE").filter(|s| !s.eq_ignore_ascii_case("ANSI_1252")).is_some()
         && set("$ACADVER").is_some_and(|v| v < "AC1021");
 
-    let entities = section("ENTITIES").get(1..).unwrap_or_default();
-    let moved = away(entities, unit);
-    let mut out = Drawing { items: Vec::new(), unread: Keyed::new(), changed: Keyed::new(), unit, moved };
-    let mut rest = entities.iter().peekable();
-    while let Some(r) = rest.next() {
-        let mut parts = Vec::new();
-        while let Some(part) = rest.next_if(|r| r.kind() == "VERTEX") {
-            parts.push(part);
-        }
-        // The end of a polyline's vertices, and the window that stands for a paper itself: every file of the last
-        // twenty-five years has one.
-        if r.kind() == "SEQEND" || r.kind() == "VIEWPORT" && r.int(69) == 1 {
-            continue;
-        }
-        let (hidden, by_layer) = r.text(8).and_then(|l| layers.get(l)).copied().unwrap_or_default();
-        let read = if r.int(67) == 1 {
-            Err(" on the paper")
-        } else if hidden || r.int(60) == 1 {
-            Err(" on a hidden layer")
-        } else {
-            (Entity { r, parts, unit, moved }).read()
-        };
-        match read {
-            Ok((body, place)) => {
-                let dash = r.text(6).and_then(|t| types.get(t)).copied();
-                if let Body::Note(n) = &body {
-                    if r.int(71) != 0 || r.real(230).is_some_and(|z| z < 0.0) {
-                        count(&mut out.changed, r, " written backwards or upside down, set straight");
-                    }
-                    if !n.lettered {
-                        count(&mut out.changed, r, " with letters our lettering lacks, kept as a note");
-                    }
-                    if old_set && !n.text.is_ascii() {
-                        count(&mut out.changed, r, " in an older character set, whose letters may be wrong");
-                    }
-                }
-                if [30, 38].iter().any(|&code| r.real(code).is_some_and(|z| z != 0.0)) {
-                    count(&mut out.changed, r, " above the plane, laid on it");
-                }
-                let by_name = r.text(6).is_none_or(|t| t.eq_ignore_ascii_case("BYLAYER"));
-                out.items.push(Drawn { body, place, dash: if by_name { by_layer } else { dash.unwrap_or_default() } });
+    let mut layout = Layout::new(section("BLOCKS"), layers, types);
+    layout.model(section("ENTITIES").get(1..).unwrap_or_default(), unit)?;
+    let Layout { things, unread, .. } = layout;
+    let moved = away(&things);
+    let mut out = Drawing { items: Vec::new(), unread, changed: Keyed::new(), unit, moved };
+    for Thing { r, parts, mut map, dash } in things {
+        map.to = map.to - moved;
+        let entity = Entity { r, parts, map };
+        let (body, place) = match entity.read() {
+            Ok(read) => read,
+            Err(why) => {
+                count(&mut out.unread, r, why);
+                continue;
             }
-            Err(why) => count(&mut out.unread, r, why),
+        };
+        if let Body::Note(n) = &body {
+            if r.int(71) != 0 || entity.plane().is_ok_and(|map| map.mirrors()) {
+                count(&mut out.changed, r, " written backwards or upside down, set straight");
+            }
+            if !map.even {
+                count(&mut out.changed, r, " stretched, set in plain letters");
+            }
+            if !n.lettered {
+                count(&mut out.changed, r, " with letters our lettering lacks, kept as a note");
+            }
+            if old_set && !n.text.is_ascii() {
+                count(&mut out.changed, r, " in an older character set, whose letters may be wrong");
+            }
         }
+        if [30, 38].iter().any(|&code| r.real(code).is_some_and(|z| z != 0.0)) {
+            count(&mut out.changed, r, " above the plane, laid on it");
+        }
+        out.items.push(Drawn { body, place, dash });
     }
     Ok(out)
 }
@@ -189,8 +184,8 @@ fn count(all: &mut Keyed<String, usize>, r: &Record, why: &str) {
 
 /// How far to move the drawing: nothing, or its middle thing to the origin by whole metres when that lies in the outer
 /// half of model space or beyond.
-fn away(entities: &[Record], unit: f64) -> Vec2 {
-    let points: Vec<Point2> = entities.iter().filter(|r| r.int(67) != 1).filter_map(|r| r.at(10, unit)).collect();
+fn away(things: &[Thing]) -> Vec2 {
+    let points: Vec<Point2> = things.iter().filter_map(|t| t.r.at(10).map(|p| t.map.point(p))).collect();
     let middle = |of: fn(&Point2) -> f64| {
         let mut all: Vec<f64> = points.iter().map(of).collect();
         sort_by(&mut all, f64::total_cmp);
@@ -270,9 +265,19 @@ impl<'a> Record<'a> {
         self.text(code).and_then(number)
     }
 
-    /// The point in groups `code` and `code` + 10, in mm.
-    fn at(&self, code: i32, unit: f64) -> Option<Point2> {
-        Some(Point2::new(self.real(code)? * unit, self.real(code + 10)? * unit))
+    /// The point in groups `code` and `code` + 10, in the file's units.
+    fn at(&self, code: i32) -> Option<Point2> {
+        Some(Point2::new(self.real(code)?, self.real(code + 10)?))
+    }
+
+    /// Whether its plane is the drawing's own turned over, which mirrors it left to right.
+    fn mirrored(&self) -> Result<bool, Why> {
+        let [x, y, z] = [210, 220, 230].map(|code| self.real(code));
+        let small = |v: Option<f64>| v.unwrap_or(0.0).abs() < 1e-9;
+        match z.unwrap_or(1.0) {
+            z if small(x) && small(y) && z != 0.0 => Ok(z < 0.0),
+            _ => Err(TILTED),
+        }
     }
 }
 
@@ -280,13 +285,14 @@ impl<'a> Record<'a> {
 type Why = &'static str;
 const DAMAGED: Why = " with a value missing";
 const TILTED: Why = " that does not lie flat";
+const STRETCHED: Why = " stretched into an ellipse";
+const FAR: Why = " too far away or too wide";
 
 /// An entity, a polyline of the old form with its vertices.
 struct Entity<'a> {
     r: &'a Record<'a>,
     parts: Vec<&'a Record<'a>>,
-    unit: f64,
-    moved: Vec2,
+    map: Map,
 }
 
 impl Entity<'_> {
@@ -295,52 +301,42 @@ impl Entity<'_> {
         let path = match r.kind() {
             // A line's ends are the world's; the others lie in a plane of their own, which may face down.
             "LINE" => {
-                let (a, b) = (self.point(r, 10, false)?, self.point(r, 11, false)?);
+                let (a, b) = (point(r, 10, &self.map)?, point(r, 11, &self.map)?);
                 if r.real(30).unwrap_or(0.0) != r.real(31).unwrap_or(0.0) {
                     return Err(TILTED);
                 }
                 polyline(&[(a, 0.0), (b, 0.0)], false)
             }
-            "LWPOLYLINE" => polyline(&self.vertices(self.mirrored()?)?, r.int(70) & 1 != 0),
+            "LWPOLYLINE" => polyline(&self.vertices()?, r.int(70) & 1 != 0),
             "POLYLINE" => polyline(&self.old_vertices()?, r.int(70) & 1 != 0),
-            "CIRCLE" => circle(self.point(r, 10, self.mirrored()?)?, self.radius()?),
-            "ARC" => self.arc(self.mirrored()?)?,
-            "TEXT" => return self.label(),
+            "CIRCLE" => circle(point(r, 10, &self.plane()?)?, self.radius()?),
+            "ARC" => self.arc()?,
+            "TEXT" | "ATTRIB" | "ATTDEF" => return self.label(),
             _ => return Err(""),
         };
         let path = path.map_err(|fault| match fault.why {
             Refusal::Degenerate => " too small to draw",
-            Refusal::OutOfSpace => " too far away or too wide",
+            Refusal::OutOfSpace => FAR,
             Refusal::OffCircle => " whose ends are off its circle",
         })?;
         // As wide on the figure's own sheet as on paper at the usual scale.
         Ok((Body::Path(Path::new(path, placed::PAPER * scale::USUAL)), Place::IDENTITY))
     }
 
-    /// Whether its plane is the drawing's own turned over, which mirrors it left to right.
-    fn mirrored(&self) -> Result<bool, Why> {
-        let [x, y, z] = [210, 220, 230].map(|code| self.r.real(code));
-        let small = |v: Option<f64>| v.unwrap_or(0.0).abs() < 1e-9;
-        match z.unwrap_or(1.0) {
-            z if small(x) && small(y) && z != 0.0 => Ok(z < 0.0),
-            _ => Err(TILTED),
-        }
-    }
-
-    fn point(&self, r: &Record, code: i32, mirrored: bool) -> Result<Point2, Why> {
-        r.at(code, self.unit).map(|p| self.lay(p, mirrored)).ok_or(DAMAGED)
-    }
-
-    fn lay(&self, p: Point2, mirrored: bool) -> Point2 {
-        Point2::new(if mirrored { -p.x } else { p.x }, p.y) - self.moved
+    /// How things of its own plane lie in the model.
+    fn plane(&self) -> Result<Map, Why> {
+        Ok(self.map.over(self.r.mirrored()?))
     }
 
     fn radius(&self) -> Result<f64, Why> {
-        self.r.real(40).map(|r| r * self.unit).ok_or(DAMAGED)
+        if !self.map.even {
+            return Err(STRETCHED);
+        }
+        self.r.real(40).map(|r| r * self.map.scale).ok_or(DAMAGED)
     }
 
     /// The vertices of a polyline, each with the bulge of the edge after it.
-    fn vertices(&self, mirrored: bool) -> Result<Vec<(Point2, f64)>, Why> {
+    fn vertices(&self) -> Result<Vec<(Point2, f64)>, Why> {
         let mut out: Vec<(Point2, f64)> = Vec::new();
         for &(code, value) in self.r.0 {
             if !matches!(code, 10 | 20 | 42) {
@@ -348,13 +344,13 @@ impl Entity<'_> {
             }
             let value = number(value).ok_or(DAMAGED)?;
             match (code, out.last_mut()) {
-                (10, _) => out.push((Point2::new(value * self.unit, 0.0), 0.0)),
-                (20, Some(v)) => v.0.y = value * self.unit,
+                (10, _) => out.push((Point2::new(value, 0.0), 0.0)),
+                (20, Some(v)) => v.0.y = value,
                 (_, Some(v)) => v.1 = value,
                 _ => return Err(DAMAGED),
             }
         }
-        Ok(out.into_iter().map(|(p, bulge)| (self.lay(p, mirrored), if mirrored { -bulge } else { bulge })).collect())
+        laid(out, &self.plane()?)
     }
 
     /// The same of the old form, whose vertices are entities of their own.
@@ -364,36 +360,34 @@ impl Entity<'_> {
             return Err(" that is a mesh");
         }
         let solid = flags & 8 != 0;
-        let mirrored = !solid && self.mirrored()?;
         // A spline's frame is not on the curve.
         let on_it: Vec<_> = self.parts.iter().filter(|v| v.int(70) & 16 == 0).collect();
         let height = |v: &Record| v.real(30).unwrap_or(0.0);
         if solid && on_it.windows(2).any(|w| height(w[0]) != height(w[1])) {
             return Err(TILTED);
         }
-        let bulge = |v: &Record| v.real(42).unwrap_or(0.0) * if mirrored { -1.0 } else { 1.0 };
-        on_it.into_iter().map(|v| Ok((self.point(v, 10, mirrored)?, bulge(v)))).collect()
+        let bulge = |v: &Record| v.real(42).unwrap_or(0.0);
+        let read = on_it.into_iter().map(|v| Ok((v.at(10).ok_or(DAMAGED)?, bulge(v)))).collect::<Result<_, _>>()?;
+        laid(read, &if solid { self.map } else { self.plane()? })
     }
 
     /// Counter-clockwise from one angle to the other in its own plane; a whole turn is a circle.
-    fn arc(&self, mirrored: bool) -> Result<Result<path::Path, Refused>, Why> {
-        let (center, radius) = (self.point(self.r, 10, mirrored)?, self.radius()?);
+    fn arc(&self) -> Result<Result<path::Path, Refused>, Why> {
+        let map = self.plane()?;
+        let (center, radius) = (point(self.r, 10, &map)?, self.radius()?);
         let (from, to) = (self.r.real(50).ok_or(DAMAGED)?, self.r.real(51).ok_or(DAMAGED)?);
         if (to - from) % 360.0 == 0.0 {
             return Ok(circle(center, radius));
         }
-        let end = |degrees| {
-            let d = turned(degrees) * radius;
-            center + Vec2::new(if mirrored { -d.x } else { d.x }, d.y)
-        };
-        let span = Span::Arc { center, to: end(to), ccw: !mirrored };
+        let end = |degrees| center + map.dir(turned(degrees)) * radius;
+        let span = Span::Arc { center, to: end(to), ccw: !map.mirrors() };
         Ok(path::Path::new(end(from), &[span], Tol::RESOLUTION))
     }
 
     /// A line of text as a label, its base line where the file has it.
     fn label(&self) -> Result<(Body, Place), Why> {
         let r = self.r;
-        let mirrored = self.mirrored()?;
+        let map = self.plane()?;
         let text = decoded(r.text(1).unwrap_or_default());
         let text = text.trim_end();
         if text.trim_start().is_empty() {
@@ -402,12 +396,13 @@ impl Entity<'_> {
         if text.len() > crate::edit::MAX_NOTE {
             return Err(" that is too long");
         }
-        let height = r.real(40).map(|h| h * self.unit).filter(|h| *h > RESOLUTION).ok_or(DAMAGED)?;
+        let height = r.real(40).map(|h| h * map.height()).filter(|h| *h > RESOLUTION).ok_or(DAMAGED)?;
         let em = height / CAPITAL;
         // Where it stands: by its left end on the base line, or as it says, by its second point.
-        let (across, up) = (r.int(72), r.int(73));
+        // An attribute has its height above the line elsewhere than a text.
+        let (across, up) = (r.int(72), r.int(if r.kind() == "TEXT" { 73 } else { 74 }));
         let placed = (across, up) != (0, 0) && !matches!(across, 3 | 5) && r.text(11).is_some();
-        let at = self.point(r, if placed { 11 } else { 10 }, mirrored)?;
+        let at = point(r, if placed { 11 } else { 10 }, &map)?;
         let width = letter::width(text, height);
         let wide = width.unwrap_or(text.chars().count() as f64 * 0.56 * em);
         let back = match across {
@@ -415,6 +410,13 @@ impl Entity<'_> {
             2 if placed => wide,
             _ => 0.0,
         };
+        // In a mirror the letters would run backwards from the other end: they fill the same place, the right way round.
+        let mut along = map.dir(turned(r.real(50).unwrap_or(0.0)));
+        along = along * (1.0 / along.length());
+        let back = if map.mirrors() { wide - back } else { back };
+        if map.mirrors() {
+            along = along * -1.0;
+        }
         let rise = match up {
             _ if placed && across == 4 => -height / 2.0,
             1 if placed => em - height,
@@ -428,13 +430,36 @@ impl Entity<'_> {
             Ok(_) => Note::label(text.to_owned(), at, em),
             Err(_) => Note::sized(text.to_owned(), at, em, None, None),
         };
-        let along = turned(r.real(50).unwrap_or(0.0));
         if along == Vec2::new(1.0, 0.0) {
             return Ok((Body::Note(note(at + from_base)), Place::IDENTITY));
         }
         let place = Place { a: along.x, b: along.y, t: at.to_vec() };
         Ok((Body::Note(note(Point2::ORIGIN + from_base)), place))
     }
+}
+
+/// The point in groups `code` and `code` + 10 of `r`, in the model.
+fn point(r: &Record, code: i32, map: &Map) -> Result<Point2, Why> {
+    placed_at(r.at(code).ok_or(DAMAGED)?, map)
+}
+
+fn placed_at(p: Point2, map: &Map) -> Result<Point2, Why> {
+    let p = map.point(p);
+    if p.x.is_finite() && p.y.is_finite() { Ok(p) } else { Err(FAR) }
+}
+
+/// Vertices with their bulges in the model: a mirror turns every arc the other way.
+fn laid(mut vertices: Vec<(Point2, f64)>, map: &Map) -> Result<Vec<(Point2, f64)>, Why> {
+    if !map.even && vertices.iter().any(|v| v.1 != 0.0) {
+        return Err(STRETCHED);
+    }
+    for (p, bulge) in &mut vertices {
+        *p = placed_at(*p, map)?;
+        if map.mirrors() {
+            *bulge = -*bulge;
+        }
+    }
+    Ok(vertices)
 }
 
 /// The direction `degrees` counter-clockwise from x, exact at every quarter turn.

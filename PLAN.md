@@ -11,7 +11,7 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode for parts with straight outlines (K2a).
-- **The linked opening** is done but for L6, which waits for its first caller. Next: D2e (blocks), then the title block (D1b), import by hand (D2f) and more letters (D1c). 3D is a mode of Ludwig's page, on our own
+- **The linked opening** is done but for L6, which waits for its first caller. Next: an import tells its size (D2g), then the title block (D1b), import by hand (D2f) and more letters (D1c). 3D is a mode of Ludwig's page, on our own
   kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
@@ -85,6 +85,9 @@ Done 2026-12-22:
   proposal's notes name what was not read, changed or moved. A file written by a modelling program on this Mac came in exact.
 - D2b, its open check, **a page read by an independent reader** (2026-12-22): no errors, and its windows lie where the page prints them.
   It had put a turned window 10 mm off, as it takes no target beside a turn; windows are now aimed by their middle alone.
+- D2e, **blocks**: a copy's lines, arcs and words lie where the format puts them, mirrored ones too, in copies of copies and in
+  rows. A circle stretched into an ellipse is counted. In two drawings of a real project all 163 copies are drawn, and every point
+  lies within 0.0000001 mm of where an independent reader has it.
 
 | Step | Work | Done when |
 |---|---|---|
@@ -94,8 +97,9 @@ Done 2026-12-22:
 
 | Step | Work | Done when |
 |---|---|---|
-| D2e | Blocks (INSERT) | A block's lines are drawn where each copy stands, turned and scaled as it is. Most consultants' files hold doors, trees and furniture this way. |
+| D2g | An import tells its size | A real file states millimetres and is drawn in metres, so its house came in 37 mm wide without a word. The proposal says how wide and high the drawing is and what its unit was taken to be. |
 | D2f | DXF in by hand | A file picked or dropped on the page becomes a figure as the call makes it, asks for its unit when it states none, and shows what was not read. Until then only a program over a saved book and the terminal import. |
+| D2h | Paragraphs, hatches, dimensions and free curves in | A DXF file's MTEXT is read as labels and its hatches as ours, a dimension as the lines and number the file keeps for it, and an ellipse or a spline as arcs within a tolerance that is told. |
 | D1b | A title block | A strip at the bottom right in our lettering: studio, project, drawing title, number, revision, date and drawn by, each typed once; scale and paper size read from the sheet. Placed by hand and by call, issued as SVG, PDF and DXF. |
 | D1c | Letters of more languages | The lettering writes Greek, German, French, Italian and Spanish, on the sheet and in every file it is issued as. |
 | D1d | Any language: a person's own fonts | The owner's idea (V102). Research and a design first: reading a font file in our own code, what a PDF and a DXF may carry of it, and where a book names it. Then a small list to add and remove fonts. |

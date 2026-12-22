@@ -266,6 +266,9 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   labels. What is not read is counted by kind and reason, and so is what is read and changed. A file without a unit is
   refused until someone names it. A site in national coordinates is moved near the origin by whole metres, and told. Things
   on a layer that is off or frozen stay out, as whoever drew the file does not see them. Layers and colours are not kept.
+- **Blocks** (D2e) are laid out as plain items when the file is read: Ludwig has no block of its own, and a consultant's plan is
+  there to be measured and traced. Changing one copy changes that one alone. A file whose blocks draw more than a million
+  things is refused.
 - **Rejected:** guessing a missing unit from the drawing's size; the older format of 1992, which every program reads but which cannot say it is in millimetres; writing the
   page alone, at paper size, since whoever measures it would read 24 mm for a frame of 1200.
 - **Would reverse:** a consultant's program that refuses the file, or needs true colours (a format of 2004).

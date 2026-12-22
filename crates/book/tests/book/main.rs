@@ -2,6 +2,7 @@
 
 mod dimension;
 mod dxf;
+mod dxf_blocks;
 mod dxf_page;
 mod dxf_read;
 mod frames;

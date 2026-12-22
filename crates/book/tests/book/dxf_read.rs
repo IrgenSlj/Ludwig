@@ -27,20 +27,20 @@ fn mm(entities: &str) -> Drawing {
     in_unit(4, entities)
 }
 
-fn paths(d: &Drawing) -> Vec<&Path> {
+pub fn paths(d: &Drawing) -> Vec<&Path> {
     d.items.iter().filter_map(|i| if let Body::Path(p) = &i.body { Some(&p.path) } else { None }).collect()
 }
 
-fn notes(d: &Drawing) -> Vec<(&Note, Place)> {
+pub fn notes(d: &Drawing) -> Vec<(&Note, Place)> {
     d.items.iter().filter_map(|i| if let Body::Note(n) = &i.body { Some((n, i.place)) } else { None }).collect()
 }
 
 /// Where a note's first base line starts.
-fn base((n, place): (&Note, Place)) -> Point2 {
+pub fn base((n, place): (&Note, Place)) -> Point2 {
     place.apply(n.text_at() - Vec2::new(0.0, n.em))
 }
 
-fn counted(all: &ludwig_book::keyed::Keyed<String, usize>) -> Vec<(&str, usize)> {
+pub fn counted(all: &ludwig_book::keyed::Keyed<String, usize>) -> Vec<(&str, usize)> {
     all.iter().map(|(k, n)| (k.as_str(), *n)).collect()
 }
 
@@ -173,7 +173,7 @@ fn what_is_not_read_is_counted_by_kind_and_reason() {
         ("CIRCLE that does not lie flat", 1),
         ("CIRCLE too small to draw", 1),
         ("HATCH", 1),
-        ("INSERT", 2),
+        ("INSERT whose block is missing", 2),
         ("LINE on a hidden layer", 3),
         ("LINE on the paper", 1),
         ("LINE that does not lie flat", 1),
