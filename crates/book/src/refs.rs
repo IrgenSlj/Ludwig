@@ -11,6 +11,7 @@
 use crate::Point2;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Body, ItemId, Place, Sheet};
+use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::guide::Guide;
@@ -32,11 +33,17 @@ pub enum Ref {
     On(On<CurveRef>),
 }
 
+fn name(key: &CurveRef) -> (&str, usize) {
+    (&key.item.0, key.span)
+}
+
 /// The sheet's exact curves where they lie, in sheet units, each with its name.
 #[derive(Clone, Debug, Default)]
 pub struct Curves {
     keys: Vec<CurveRef>,
     curves: Vec<Curve>,
+    /// The keys' indices in the order of their names, where many names are asked for ([`Curves::named`]).
+    sorted: Vec<usize>,
 }
 
 impl Curves {
@@ -49,6 +56,34 @@ impl Curves {
             }
         }
         out
+    }
+
+    /// The curves of the live path items `names` name, for finding many by name.
+    pub(crate) fn named(sheet: &Sheet, mut names: Vec<&str>, tol: Tol) -> Self {
+        let mut out = Self::default();
+        if names.is_empty() {
+            return out;
+        }
+        sort_by(&mut names, |a, b| a.cmp(b));
+        for item in sheet.live() {
+            if let Body::Path(p) = &item.body
+                && names.binary_search(&item.meta.id.as_str()).is_ok()
+            {
+                out.add(&ItemId(item.meta.id.clone()), &p.path, &item.place, tol);
+            }
+        }
+        out.sorted = (0..out.keys.len()).collect();
+        let keys = &out.keys;
+        sort_by(&mut out.sorted, |&a, &b| name(&keys[a]).cmp(&name(&keys[b])));
+        out
+    }
+
+    /// Where the curve a name names is kept.
+    fn find(&self, key: &CurveRef) -> Option<usize> {
+        if self.sorted.is_empty() {
+            return self.keys.iter().position(|k| k == key);
+        }
+        self.sorted.binary_search_by(|&i| name(&self.keys[i]).cmp(&name(key))).ok().map(|at| self.sorted[at])
     }
 
     /// Adds a path's spans, or its single circle at span 0. Curves that the place invalidates are left out.
@@ -88,13 +123,13 @@ impl Curves {
 
     /// The curve a name names, where it lies now.
     pub fn curve(&self, key: &CurveRef) -> Option<Curve> {
-        self.keys.iter().position(|k| k == key).map(|i| self.curves[i])
+        self.find(key).map(|i| self.curves[i])
     }
 
     /// The point a construction makes on the curves as they are; `None` when a curve it names is gone or no
     /// longer has such a point.
     pub fn locate(&self, on: &On<CurveRef>, tol: Tol) -> Option<Point2> {
-        let on = on.map(|r| self.keys.iter().position(|k| k == r));
+        let on = on.map(|key| self.find(key));
         on.locate(|k| k.and_then(|i| self.curves.get(i)), None, tol)
     }
 

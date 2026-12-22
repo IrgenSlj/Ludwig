@@ -8,18 +8,61 @@
 
 use super::change::check_body;
 use super::{Change, Stamp, State, bump};
-use crate::model::{Body, Book, Item, Sheet, SheetId};
+use crate::model::{Body, Book, Dimension, Item, Sheet};
 use crate::refs::{CurveRef, Curves};
+use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
+use ludwig_plane::snap::On;
 
 const TOL: Tol = Tol::RESOLUTION;
 
 /// A path the batch changed. Ordered reshapes and placements keep their span names.
 struct Moved<'a> {
-    sheet: SheetId,
-    item: String,
+    sheet: &'a str,
+    item: &'a str,
+    /// Which of the batch's edits changed it.
+    at: usize,
     same_spans: bool,
     successors: Option<&'a [Option<CurveRef>]>,
+}
+
+/// The paths a batch changed, by sheet, item and then edit, so a dimension finds its own without reading the rest.
+struct Moves<'a>(Vec<Moved<'a>>);
+
+impl<'a> Moves<'a> {
+    fn new(mut all: Vec<Moved<'a>>) -> Self {
+        sort_by(&mut all, |a, b| (a.sheet, a.item, a.at).cmp(&(b.sheet, b.item, b.at)));
+        Self(all)
+    }
+
+    /// The first change of `item` from the batch's edit `from` on.
+    fn next(&self, sheet: &str, item: &str, from: usize) -> Option<&Moved<'a>> {
+        let i = self.0.partition_point(|m| (m.sheet, m.item, m.at) < (sheet, item, from));
+        self.0.get(i).filter(|m| (m.sheet, m.item) == (sheet, item))
+    }
+
+    /// Whether a construction names a path that changed.
+    fn reach(&self, sheet: &str, on: &On<CurveRef>) -> bool {
+        on.curves().iter().any(|key| self.next(sheet, &key.item.0, 0).is_some())
+    }
+
+    /// The curve `key` names after the batch, and whether it is another or lies elsewhere; `None` when it has no
+    /// unique successor.
+    fn carry(&self, sheet: &str, key: &CurveRef) -> (Option<CurveRef>, bool) {
+        let (mut key, mut changed, mut from) = (key.clone(), false, 0);
+        while let Some(m) = self.next(sheet, &key.item.0, from) {
+            (changed, from) = (true, m.at + 1);
+            match m.successors {
+                Some(successors) => match successors.get(key.span) {
+                    Some(Some(next)) => key = next.clone(),
+                    _ => return (None, true),
+                },
+                None if m.same_spans => {}
+                None => return (None, true),
+            }
+        }
+        (Some(key), changed)
+    }
 }
 
 /// The changes that follow from `done`, against the book as `done` left it.
@@ -29,72 +72,61 @@ pub(super) fn follow(
     successors: &[(usize, Vec<Option<CurveRef>>)],
     stamp: Stamp,
 ) -> Vec<Change> {
-    // Each item at most once: those the batch changed, every item of a sheet whose scale it changed, and every
-    // dimension with a construction on a sheet where a path changed.
-    let mut touched: Vec<(SheetId, String)> = Vec::new();
-    let mut touch = |sheet: &SheetId, id: &str| {
-        if !touched.iter().any(|(s, i)| s == sheet && i == id) {
-            touched.push((sheet.clone(), id.to_owned()));
-        }
-    };
-    let mut moved = Vec::new();
+    // The sheets whose scale the batch changed, the dimensions it changed itself and the paths it changed.
+    let (mut rescaled, mut laid, mut moved) = (Vec::new(), Vec::new(), Vec::new());
     let mut declarations = successors.iter().peekable();
-    for (index, c) in done.iter().enumerate() {
-        let declared = declarations.next_if(|(at, _)| *at == index).map(|(_, spans)| spans.as_slice());
+    for (at, c) in done.iter().enumerate() {
+        let declared = declarations.next_if(|(i, _)| *i == at).map(|(_, spans)| spans.as_slice());
         match (&c.before, &c.after) {
             (before, State::Item(sheet, item)) => {
-                touch(sheet, &item.meta.id);
+                if matches!(item.body, Body::Dimension(_)) {
+                    laid.push((sheet.0.as_str(), item.meta.id.as_str()));
+                }
                 if let Some(State::Item(_, b)) = before
                     && let Some(was) = spans(b)
                     && (b.body != item.body || b.place != item.place || item.meta.deleted || declared.is_some())
                 {
                     moved.push(Moved {
-                        sheet: sheet.clone(),
-                        item: item.meta.id.clone(),
+                        sheet: &sheet.0,
+                        item: &item.meta.id,
+                        at,
                         same_spans: !item.meta.deleted && Some(was) == spans(item),
                         successors: declared,
                     });
                 }
             }
             (Some(State::Head(was)), State::Head(head)) if was.anchor != head.anchor => {
-                let sheet = SheetId(head.meta.id.clone());
-                for item in book.sheet(&sheet).map(Sheet::live).into_iter().flatten() {
-                    touch(&sheet, &item.meta.id);
-                }
+                rescaled.push(head.meta.id.as_str());
             }
             _ => {}
         }
     }
-    for m in &moved {
-        for item in book.sheet(&m.sheet).map(Sheet::live).into_iter().flatten() {
-            if matches!(&item.body, Body::Dimension(d) if d.on.iter().any(Option::is_some)) {
-                touch(&m.sheet, &item.meta.id);
-            }
-        }
-    }
+    let moves = Moves::new(moved);
+    sort_by(&mut laid, |a, b| a.cmp(b));
 
-    let mut curves: Vec<(SheetId, Curves)> = Vec::new();
     let mut out = Vec::new();
-    for (sheet_id, id) in touched {
-        let Some(sheet) = book.sheet(&sheet_id) else { continue };
-        let Some(item) = sheet.items.iter().find(|i| i.meta.id == id && !i.meta.deleted) else { continue };
-        let Body::Dimension(d) = &item.body else { continue };
-        // The sheet's curves are read once, and only for a dimension that keeps a construction.
-        let here = d.on.iter().any(Option::is_some).then(|| {
-            curves.iter().position(|(s, _)| *s == sheet_id).unwrap_or_else(|| {
-                curves.push((sheet_id.clone(), Curves::of(sheet, TOL)));
-                curves.len() - 1
+    for sheet in &book.sheets {
+        let id = sheet.head.meta.id.as_str();
+        let all = rescaled.contains(&id);
+        let touched = |item: &Item, d: &Dimension| {
+            all || laid.binary_search(&(id, item.meta.id.as_str())).is_ok()
+                || d.on.iter().flatten().any(|on| moves.reach(id, on))
+        };
+        let dimensions: Vec<(&Item, &Dimension, Carried)> = (sheet.live())
+            .filter_map(|item| match &item.body {
+                Body::Dimension(d) if touched(item, d) => Some((item, d, carried(d, |key| moves.carry(id, key)))),
+                _ => None,
             })
-        });
-        let moved: Vec<&Moved> = moved.iter().filter(|m| m.sheet == sheet_id).collect();
-        let none = Curves::default();
-        let on = here.map_or(&none, |i| &curves[i].1);
-        if let Some(mut after) = followed(sheet, item, on, &moved) {
-            bump(&mut after.meta, stamp);
-            out.push(Change {
-                before: Some(State::Item(sheet_id.clone(), item.clone())),
-                after: State::Item(sheet_id, after),
-            });
+            .collect();
+        // Only the curves these name are read, once a batch.
+        let names = dimensions.iter().flat_map(|(_, _, on)| on.iter().flatten().filter_map(|(on, _)| on.as_ref()));
+        let curves = Curves::named(sheet, names.flat_map(On::curves).map(|key| key.item.0.as_str()).collect(), TOL);
+        for (item, d, on) in dimensions {
+            if let Some(mut after) = followed(sheet, item, d, on, &curves) {
+                bump(&mut after.meta, stamp);
+                let state = |item| State::Item(sheet.id(), item);
+                out.push(Change { before: Some(state(item.clone())), after: state(after) });
+            }
         }
     }
     out
@@ -106,34 +138,34 @@ fn spans(item: &Item) -> Option<usize> {
     Some(if p.path.circle().is_some() { 1 } else { p.path.curves().len() })
 }
 
-/// The dimension `item` with its points followed and its number measured again, if that changes it.
-fn followed(sheet: &Sheet, item: &Item, curves: &Curves, moved: &[&Moved<'_>]) -> Option<Item> {
-    let Body::Dimension(d) = &item.body else { return None };
-    let mut next = d.clone();
-    for (i, slot) in next.on.iter_mut().enumerate() {
-        let Some(on) = slot else { continue };
+/// The constructions of a dimension's points after the batch: each, unless a curve it names is gone, and whether any
+/// of its curves changed.
+type Carried = [Option<(Option<On<CurveRef>>, bool)>; 3];
+
+fn carried(d: &Dimension, carry: impl Fn(&CurveRef) -> (Option<CurveRef>, bool)) -> Carried {
+    [0, 1, 2].map(|i| {
+        let on = d.on[i].as_ref()?;
         let mut changed = false;
-        let mapped = on.map(|key| {
-            let mut key = key.clone();
-            for m in moved {
-                if m.item != key.item.0 {
-                    continue;
-                }
-                changed = true;
-                if let Some(successors) = m.successors {
-                    key = successors.get(key.span)?.clone()?;
-                } else if !m.same_spans {
-                    return None;
-                }
-            }
-            Some(key)
+        let next = on.map(|key| {
+            let (next, moved) = carry(key);
+            changed |= moved;
+            next
         });
-        if mapped.curves().iter().any(|key| key.is_none()) {
-            *slot = None;
+        let whole = next.curves().iter().all(|key| key.is_some());
+        Some((whole.then(|| next.map(|key| key.clone().expect("each key has a successor"))), changed))
+    })
+}
+
+/// The dimension `item` with its points followed and its number measured again, if that changes it.
+fn followed(sheet: &Sheet, item: &Item, d: &Dimension, on: Carried, curves: &Curves) -> Option<Item> {
+    let mut next = d.clone();
+    for (i, slot) in on.into_iter().enumerate() {
+        let Some((on, changed)) = slot else { continue };
+        let Some(on) = on else {
+            next.on[i] = None;
             next.unresolved = true;
             continue;
-        }
-        let on = mapped.map(|key| key.clone().expect("each key has a successor"));
+        };
         let point = match i {
             0 => &mut next.a,
             1 => &mut next.b,
@@ -145,12 +177,12 @@ fn followed(sheet: &Sheet, item: &Item, curves: &Curves, moved: &[&Moved<'_>]) -
         match curves.locate(&on, TOL).and_then(|p| item.place.unapply(p)) {
             Some(p) if changed => {
                 *point = p;
-                *slot = Some(on);
+                next.on[i] = Some(on);
             }
             Some(p) if (*point - p).length() <= TOL.mm() => {}
             p => {
                 next.unresolved |= p.is_none();
-                *slot = None;
+                next.on[i] = None;
             }
         }
     }

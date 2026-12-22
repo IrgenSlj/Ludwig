@@ -370,3 +370,40 @@ fn the_number_is_drawn_in_the_lettering_and_fills_its_box() {
     let parts = paint::dimension(&odd, pen, &Place::IDENTITY);
     assert!(parts.iter().any(|q| matches!(&q.geom, Geom::Text { text, .. } if text == "2.4a")), "the hand's font");
 }
+
+/// One batch hands the wall's side to a new path, and that path's to another: the dimension ends on the last.
+#[test]
+fn a_kept_point_follows_through_two_changes_of_one_batch_and_the_rest_stay() {
+    let (mut book, mut h) = wall();
+    let sheet = SheetId("s".into());
+    let apart = [p(0.0, 900.0), p(400.0, 900.0)];
+    let add = |id: &str, body| Edit::Add { sheet: sheet.clone(), id: ItemId(id.into()), pen: Pen::default(), body };
+    let other = Dimension {
+        on: Box::new([Some(end("apart", 0.0)), Some(end("apart", 1.0)), None]),
+        number: Number::Plain,
+        ..Dimension::new(apart[0], apart[1], String::new(), 3.5, 1.0)
+    };
+    edit(&mut book, &mut h, add("apart", Body::Path(Path { path: polyline(&apart), scale: 1.0 })), 20);
+    edit(&mut book, &mut h, add("other", Body::Dimension(other)), 21);
+    let was = book.sheet(&sheet).unwrap().item(&ItemId("other".into())).unwrap().clone();
+    let before = dimension(&book);
+    let Some(On::End { curve, .. }) = before.on[0].clone() else { panic!("kept on an end") };
+    let (a, b) = (before.a, before.b);
+    let named = |id: &str| CurveRef { item: ItemId(id.into()), span: 0 };
+    let (heir, last) = (named("heir"), named("last"));
+    let up = Vec2::new(0.0, 50.0);
+    let line = |a, b| Body::Path(Path { path: polyline(&[a, b]), scale: 1.0 });
+    let hand = |from: &CurveRef, to: &CurveRef| Edit::RebuildPath {
+        sheet: sheet.clone(),
+        id: from.item.clone(),
+        path: polyline(&[a + up * 9.0, b + up * 9.0]),
+        successors: vec![Some(to.clone())],
+    };
+    let batch =
+        vec![add("heir", line(a, b)), add("last", line(a + up, b + up * 2.0)), hand(&curve, &heir), hand(&heir, &last)];
+    commit(&mut book, &mut h, batch, st(22)).unwrap();
+    let after = dimension(&book);
+    assert_eq!((after.a, after.b, after.unresolved), (a + up, b + up * 2.0, false));
+    assert!(after.on.iter().flatten().all(|on| on.curves() == [&last]));
+    assert_eq!(book.sheet(&sheet).unwrap().item(&ItemId("other".into())), Some(&was), "it names nothing that moved");
+}

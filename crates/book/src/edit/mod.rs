@@ -239,21 +239,39 @@ fn find(book: &Book, like: &State) -> Option<State> {
     }
 }
 
+/// Puts a thing in its place in the book, which stays in paint order: sorted again only when the thing is new or its
+/// order changed.
 fn put(book: &mut Book, state: State) {
-    match state {
+    let placed = match state {
         State::Head(head) => match book.sheet_mut(&SheetId(head.meta.id.clone())) {
-            Some(s) => s.head = head,
-            None => book.sheets.push(Sheet { head, items: Vec::new() }),
+            Some(s) => {
+                let same = s.head.meta.order == head.meta.order;
+                s.head = head;
+                same
+            }
+            None => {
+                book.sheets.push(Sheet { head, items: Vec::new() });
+                false
+            }
         },
         State::Item(sheet, item) => {
             let s = book.sheet_mut(&sheet).expect("items are put only on existing sheets");
             match s.items.iter_mut().find(|i| i.meta.id == item.meta.id) {
-                Some(slot) => *slot = item,
-                None => s.items.push(item),
+                Some(slot) => {
+                    let same = slot.meta.order == item.meta.order;
+                    *slot = item;
+                    same
+                }
+                None => {
+                    s.items.push(item);
+                    false
+                }
             }
         }
+    };
+    if !placed {
+        book.sort();
     }
-    book.sort();
 }
 
 /// Takes a thing out again; only for rolling back a refused batch.
