@@ -22,7 +22,7 @@ fn edits(cx: &mut Cx, figure: &Sheet, scale: f64, at: Point2) -> Vec<Edit> {
     let body = Body::View(View { of: figure.id(), scale, without: vec![] });
     let place = placed::centred(figure, scale, at);
     vec![
-        Edit::Add { sheet: cx.sheet.clone(), id: id.clone(), pen: cx.style.pen, body },
+        Edit::Add { sheet: cx.sheet.clone(), id: id.clone(), pen: cx.style.pen, layer: cx.layer.clone(), body },
         Edit::Place { sheet: cx.sheet.clone(), id, place },
     ]
 }

@@ -34,7 +34,7 @@ fn draw(r: &mut Rig, id: &str, points: &[Point2]) {
     let spans: Vec<Span> = points[1..].iter().map(|&to| Span::Line { to }).collect();
     let body = Body::Path(Path::new(PlanePath::new(points[0], &spans, TOL).unwrap(), 1.0));
     let pen = r.pad.style().pen;
-    commit(r, vec![Edit::Add { sheet: sid("frame"), id: iid(id), pen, body }]);
+    commit(r, vec![Edit::Add { sheet: sid("frame"), id: iid(id), pen, layer: None, body }]);
 }
 
 fn square(x: f64, y: f64, side: f64) -> [Point2; 5] {

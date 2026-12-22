@@ -4,6 +4,7 @@ use crate::refs::{self, CurveRef, Curves, TOL};
 use crate::tool::APERTURE_PX;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
+use ludwig_book::layer::Ink;
 use ludwig_book::model::{self, Body, Item, ItemId};
 use ludwig_book::paint;
 use ludwig_plane::curve::{Curve, Refusal};
@@ -37,7 +38,7 @@ pub(crate) fn extend_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String
 
 struct Change {
     id: ItemId,
-    pen: ludwig_book::pen::Pen,
+    ink: Ink,
     scale: f64,
     paths: Vec<Piece>,
 }
@@ -75,7 +76,8 @@ impl Change {
             let of = |(span, source): (usize, &Option<usize>)| Some(((*source)?, CurveRef { item: id.clone(), span }));
             moved.extend(piece.sources.iter().enumerate().filter_map(of));
             let body = Body::Path(model::Path::new(piece.path, self.scale));
-            edits.push(Edit::Add { sheet: cx.sheet.clone(), id, pen: self.pen, body });
+            let Ink { pen, layer } = self.ink.clone();
+            edits.push(Edit::Add { sheet: cx.sheet.clone(), id, pen, layer, body });
         }
         let (sheet, id) = (cx.sheet.clone(), self.id);
         edits.insert(0, Edit::RebuildPath { sheet, id, path: first.path, kept: first.sources, moved });
@@ -86,7 +88,7 @@ impl Change {
         let parts = self
             .paths
             .into_iter()
-            .map(|piece| paint::path(&model::Path::new(piece.path, self.scale), self.pen, model::Place::IDENTITY))
+            .map(|piece| paint::path(&model::Path::new(piece.path, self.scale), self.ink.pen, model::Place::IDENTITY))
             .collect();
         Outcome::draft(Draft { parts, hidden: vec![self.id] })
     }
@@ -137,7 +139,7 @@ impl Operation {
                 sources: (0..body.count()).map(Some).collect(),
             }],
         };
-        Ok(Change { id: key.item.clone(), pen: item.pen(), scale: body.scale, paths })
+        Ok(Change { id: key.item.clone(), ink: cx.book.ink(item), scale: body.scale, paths })
     }
 }
 

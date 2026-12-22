@@ -7,7 +7,8 @@
 
 use crate::refs::Fault;
 use ludwig_book::edit::Edit;
-use ludwig_book::model::{self, Body, Item, ItemId, Place, Sheet};
+use ludwig_book::layer::Ink;
+use ludwig_book::model::{self, Body, Book, Item, ItemId, Place, Sheet};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{Path, Refused};
 use ludwig_plane::place::Motion;
@@ -16,6 +17,7 @@ use ludwig_plane::place::Motion;
 /// named by `fresh`, and leave the originals. An item is carried once however often it is named, in the sheet's
 /// order. Nothing is carried when an item is not live on the sheet or would be refused.
 pub fn carry(
+    book: &Book,
     sheet: &Sheet,
     items: &[ItemId],
     motion: &Motion,
@@ -36,7 +38,8 @@ pub fn carry(
         let placed = carried_item(item, motion, i, tol)?;
         let id = if copy { fresh() } else { ItemId(item.meta.id.clone()) };
         if copy {
-            edits.push(Edit::Add { sheet: on.clone(), id: id.clone(), pen: item.pen(), body: placed.body });
+            let Ink { pen, layer } = book.ink(item);
+            edits.push(Edit::Add { sheet: on.clone(), id: id.clone(), pen, layer, body: placed.body });
             if !placed.place.is_identity() {
                 edits.push(Edit::Place { sheet: on.clone(), id, place: placed.place });
             }

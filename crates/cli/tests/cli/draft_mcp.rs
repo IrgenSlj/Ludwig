@@ -217,7 +217,13 @@ fn figure() -> String {
     let edits = vec![
         sheet("frame", Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) }),
         sheet("page", Anchor::PAGE),
-        Edit::Add { sheet: SheetId("page".into()), id: ItemId("shown".into()), pen: Pen::default(), body: view },
+        Edit::Add {
+            sheet: SheetId("page".into()),
+            id: ItemId("shown".into()),
+            pen: Pen::default(),
+            layer: None,
+            body: view,
+        },
     ];
     let mut book = Book::new("Frame");
     commit(&mut book, &mut History::default(), edits, Stamp { nonce: 1, at_ms: 0 }).unwrap();

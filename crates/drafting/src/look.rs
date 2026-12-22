@@ -4,7 +4,7 @@
 
 use crate::refs::{CurveRef, Curves, TOL};
 use crate::tool::{APERTURE_PX, snapped};
-use ludwig_book::model::{ItemId, Place, Sheet, SheetId};
+use ludwig_book::model::{Body, ItemId, Place, Sheet, SheetId};
 use ludwig_book::placed;
 use ludwig_plane::snap::{Kind, Snap};
 use ludwig_sketchbook::Point2;
@@ -42,11 +42,13 @@ impl Look {
     pub fn at(cx: &Cx, id: Option<&ItemId>) -> Result<Self, &'static str> {
         let Some(id) = id else { return Ok(Self::own(cx)) };
         let item = cx.active().and_then(|s| s.item(id)).filter(|i| !i.meta.deleted).ok_or(NO_VIEW)?;
+        let Body::View(view) = &item.body else { return Err(NO_VIEW) };
         let onto = placed::onto(item).ok_or(NO_VIEW)?;
         let figure = placed::figure(cx.book, item).ok_or(NO_FIGURE)?;
         // The place turns and moves, so its scale is 1 / N alone; N itself is kept in the view.
         let scale = placed::scale(item).ok_or(NO_VIEW)?;
-        Ok(Self { curves: Curves::of(figure, TOL), seen: Some(Seen { id: id.clone(), of: figure.id(), scale, onto }) })
+        let curves = Curves::through(cx.book, view, figure, TOL);
+        Ok(Self { curves, seen: Some(Seen { id: id.clone(), of: figure.id(), scale, onto }) })
     }
 
     /// The sheet's own curves, then each view's that shows something by the pointer.

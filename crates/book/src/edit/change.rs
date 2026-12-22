@@ -366,7 +366,7 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             bump(&mut head.meta, stamp);
             Change { before, after: State::Head(head) }
         }
-        Edit::Add { sheet, id, pen, body } => {
+        Edit::Add { sheet, id, pen, layer, body } => {
             let s = open_sheet(book, &sheet)?;
             if index.find(s, &id.0).is_some() {
                 return Err(EditError::Exists(id.0));
@@ -381,10 +381,19 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
                     return Err(EditError::Invalid("a dimension is read through a view, and this is another item"));
                 }
             }
-            let Pen { medium, size, dash, colour, opacity, outline } = body.keeps(pen);
+            let pen = body.keeps(pen);
+            let on = match layer {
+                Some(layer) => {
+                    let on = live_layer(book, &layer)?;
+                    open_layer(on)?;
+                    let own = on.def.own(&body, pen);
+                    Some(Layered { layer, own })
+                }
+                None => None,
+            };
+            let Pen { medium, size, dash, colour, opacity, outline } = pen;
             let meta = fresh(&id.0, top(s)?, stamp);
-            let item =
-                Item { meta, medium, size, dash, colour, opacity, outline, on: None, place: Place::IDENTITY, body };
+            let item = Item { meta, medium, size, dash, colour, opacity, outline, on, place: Place::IDENTITY, body };
             Change { before: None, after: State::Item(sheet, item) }
         }
         Edit::Delete { sheet, id } => {

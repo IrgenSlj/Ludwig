@@ -198,7 +198,13 @@ impl Pad {
         self.commit_or_refuse(vec![
             Edit::AddSheet { id: sheet.clone(), name, kind: SheetKind::Paper, anchor },
             Edit::MoveSheet { sheet: sheet.clone(), above: under },
-            Edit::Add { sheet: sheet.clone(), id: id.clone(), pen: Pen::default(), body: Body::Image(image) },
+            Edit::Add {
+                sheet: sheet.clone(),
+                id: id.clone(),
+                pen: Pen::default(),
+                layer: None,
+                body: Body::Image(image),
+            },
             Edit::Place { sheet, id, place },
         ])
     }

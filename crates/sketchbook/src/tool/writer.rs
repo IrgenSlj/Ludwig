@@ -65,7 +65,7 @@ impl Writer {
             _ => None,
         });
         let Some((item, note)) = found else { return false };
-        let (id, place, pen) = (Some(ItemId(item.meta.id.clone())), item.place, item.pen());
+        let (id, place, pen) = (Some(ItemId(item.meta.id.clone())), item.place, cx.book.pen(item));
         self.open = Some(Open { id, place, was: note.text.clone(), note, width: None, pen });
         true
     }
@@ -103,7 +103,13 @@ impl Writer {
             None if text.trim().is_empty() => Vec::new(),
             None => {
                 let body = Body::Note(note);
-                vec![Edit::Add { id: cx.ids.item(cx.book.sheet(cx.sheet)), sheet, pen: open.pen, body }]
+                vec![Edit::Add {
+                    id: cx.ids.item(cx.book.sheet(cx.sheet)),
+                    sheet,
+                    pen: open.pen,
+                    layer: cx.layer.clone(),
+                    body,
+                }]
             }
         };
         let refusal = (lacking && !edits.is_empty()).then_some(NOT_LETTERED);

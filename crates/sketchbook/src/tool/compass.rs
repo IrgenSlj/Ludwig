@@ -286,6 +286,8 @@ mod tests {
             edge_ink: None,
             stabilization: None,
             notes: Vec::new(),
+            layered: false,
+            layer: None,
         };
         evs.iter().flat_map(|e| t.on(e, &mut cx).edits).collect()
     }
@@ -307,7 +309,7 @@ mod tests {
         assert!(edits.is_empty(), "opening draws nothing");
         assert!(matches!(t.stage, Stage::Set { lead, .. } if lead == Point2::new(50.0, 0.0)));
         let edits = run(&mut t, &[down(80.0, 1.0), mv(60.0, 60.0), mv(0.0, 90.0), up(0.0, 90.0, false)]);
-        let [Edit::Add { body: Body::Stroke(s), .. }] = edits.as_slice() else { panic!("{edits:?}") };
+        let [Edit::Add { layer: None, body: Body::Stroke(s), .. }] = edits.as_slice() else { panic!("{edits:?}") };
         assert_eq!(s.guide, Guide::Compass { centre: Point2::default(), radius: 50.0 });
         assert!(
             s.samples.iter().all(|x| (x.at.distance(Point2::ORIGIN) - 50.0).abs() < 1e-9),
@@ -329,7 +331,7 @@ mod tests {
         evs.push(mv(20.0, -5.0)); // back below the start: drawn already
         evs.push(up(20.0, -5.0, false));
         let edits = run(&mut t, &evs);
-        let [Edit::Add { body: Body::Stroke(s), .. }] = edits.as_slice() else { panic!() };
+        let [Edit::Add { layer: None, body: Body::Stroke(s), .. }] = edits.as_slice() else { panic!() };
         let first = s.samples.first().unwrap().at;
         let last = s.samples.last().unwrap().at;
         assert!(first.distance(Point2::new(10.0, 0.0)) < 1e-9 && last.distance(first) < 1e-9, "a closed circle, once");

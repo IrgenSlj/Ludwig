@@ -38,7 +38,7 @@ fn rectangle(a: Point2, b: Point2) -> Body {
 }
 
 fn add(id: &str, body: Body) -> Edit {
-    Edit::Add { sheet: sid("plan"), id: iid(id), pen: Pen::default(), body }
+    Edit::Add { sheet: sid("plan"), id: iid(id), pen: Pen::default(), layer: None, body }
 }
 
 /// Six places, three across and two up.

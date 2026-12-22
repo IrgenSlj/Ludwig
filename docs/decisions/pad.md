@@ -157,6 +157,8 @@ A tap on an item takes its pen (and a hatch's pattern); each later tap on anothe
 marks, since a note's size is its lettering; `Body::keeps` drops the outline from anything but a hatch. A tap on
 empty paper, on the item it took from, or Esc lets the style go. It is a tool, not an operator: it stays in hand
 for as many taps as needed, so the lifecycle table lists it with the tools. It leaves the pen in hand alone.
+In Ludwig the item also goes on the layer the style came from; in the pad it does not, as the pad has no layers (V119,
+2026-12-22).
 
 - **Rejected:** taking the style into the pen in hand as well (an eyedropper); asked of the owner.
 - **Size:** an `expect` on a result whose error holds text links string escaping and its Unicode tables into the

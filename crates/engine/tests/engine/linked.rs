@@ -54,7 +54,13 @@ fn rectangle(a: Point2, b: Point2) -> path::Path {
 }
 
 pub fn add(id: &str, path: path::Path) -> Edit {
-    Edit::Add { sheet: sid("plan"), id: iid(id), pen: Pen::default(), body: Body::Path(Path::new(path, 1.0)) }
+    Edit::Add {
+        sheet: sid("plan"),
+        id: iid(id),
+        pen: Pen::default(),
+        layer: None,
+        body: Body::Path(Path::new(path, 1.0)),
+    }
 }
 
 fn places() -> Vec<Frame> {

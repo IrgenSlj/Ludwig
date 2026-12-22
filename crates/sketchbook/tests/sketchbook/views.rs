@@ -35,7 +35,13 @@ fn the_scene_shows_a_figure_at_two_scales_and_follows_it() {
     let (mut book, mut history) = (Book::new("Frame"), History::default());
     let plan = Anchor::View { view: "plan".into(), frame: Frame::plan(Point3::new(0.0, 0.0, 0.0)) };
     let sheet = |id: &str, anchor| Edit::AddSheet { id: sid(id), name: id.into(), kind: SheetKind::Paper, anchor };
-    let add = |on: &str, id: &str, body| Edit::Add { sheet: sid(on), id: ItemId(id.into()), pen: Pen::default(), body };
+    let add = |on: &str, id: &str, body| Edit::Add {
+        sheet: sid(on),
+        id: ItemId(id.into()),
+        pen: Pen::default(),
+        layer: None,
+        body,
+    };
     let view = |n: f64| Body::View(View { of: sid("plan"), scale: n, without: vec![] });
     let ink = Line { vertices: vec![Point2::new(0.0, 0.0), Point2::new(9.0, 9.0)], closed: false, scale: 1.0 };
     let edits = vec![

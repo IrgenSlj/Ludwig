@@ -42,7 +42,7 @@ fn stroke(a: Point2, b: Point2) -> Body {
 }
 
 fn add(i: &str, body: Body) -> Edit {
-    Edit::Add { sheet: sheet(), id: id(i), pen: Pen::default(), body }
+    Edit::Add { sheet: sheet(), id: id(i), pen: Pen::default(), layer: None, body }
 }
 
 fn base() -> (Book, History) {

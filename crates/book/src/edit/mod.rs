@@ -95,11 +95,13 @@ pub enum Edit {
         sheet: SheetId,
         title: Option<Title>,
     },
-    /// A new stroke, line, fill or note, painted above everything on the sheet.
+    /// A new stroke, line, fill or note, painted above everything on the sheet. On a layer, it keeps as its own what
+    /// its pen has other than the layer's look.
     Add {
         sheet: SheetId,
         id: ItemId,
         pen: Pen,
+        layer: Option<LayerId>,
         body: Body,
     },
     Delete {

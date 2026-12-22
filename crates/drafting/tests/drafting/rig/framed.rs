@@ -49,7 +49,7 @@ pub fn framed() -> Rig {
         ("outline", rectangle(p(0.0, 0.0), p(1200.0, 1450.0))),
         ("opening", rectangle(p(110.0, 200.0), p(1090.0, 1380.0))),
     ] {
-        edits.push(Edit::Add { sheet: sid("frame"), id: ItemId(id.into()), pen, body });
+        edits.push(Edit::Add { sheet: sid("frame"), id: ItemId(id.into()), pen, layer: None, body });
     }
     commit(&mut r, edits);
     r

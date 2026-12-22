@@ -105,9 +105,10 @@ impl Live {
             stabilization: self.stabilization,
             kept: Vec::new(),
         };
+        let layer = cx.layer.clone();
         let mut add = |sheet: &SheetId, stroke: Stroke| {
             let id = cx.ids.item(cx.book.sheet(sheet));
-            Edit::Add { sheet: sheet.clone(), id, pen, body: Body::Stroke(stroke) }
+            Edit::Add { sheet: sheet.clone(), id, pen, layer: layer.clone(), body: Body::Stroke(stroke) }
         };
         // The sheets as they are now: one may have been hidden or moved while the pen was down.
         let Some((papers, ids)) = Papers::of(cx.book, cx.sheet) else { return vec![add(cx.sheet, stroke)] };

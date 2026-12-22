@@ -102,13 +102,13 @@ pub fn scale_items(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn curves(cx: &Cx) -> Curves {
-    cx.active().map(|s| Curves::of(s, TOL)).unwrap_or_default()
+    cx.active().map(|s| Curves::shown(cx.book, s, TOL)).unwrap_or_default()
 }
 
 /// The edit the hand's pick makes: the path on the active sheet, in the style's pen at the view's scale.
 fn add(cx: &Cx, id: ItemId, path: Path) -> Edit {
     let body = Body::Path(model::Path::new(path, cx.units_per_px));
-    Edit::Add { sheet: cx.sheet.clone(), id, pen: cx.style.pen, body }
+    Edit::Add { sheet: cx.sheet.clone(), id, pen: cx.style.pen, layer: cx.layer.clone(), body }
 }
 
 pub(crate) fn why(fault: Fault) -> String {

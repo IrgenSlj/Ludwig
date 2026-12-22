@@ -31,6 +31,7 @@ impl Rig {
             sheet: sheet.clone(),
             id: ItemId(id.into()),
             pen: pad.style().pen,
+            layer: None,
             body: Body::Path(ludwig_book::model::Path::new(Path::new(start, &[span], TOL).unwrap(), 1.0)),
         };
         let (c, r) = (s(100.0, 60.0), s(100.0, 60.0).distance(s(100.0, 0.0)));

@@ -55,7 +55,7 @@ fn plan() -> (Book, History) {
 }
 
 fn add(body: Body) -> Edit {
-    Edit::Add { sheet: SheetId("s".into()), id: ItemId("room".into()), pen: Pen::default(), body }
+    Edit::Add { sheet: SheetId("s".into()), id: ItemId("room".into()), pen: Pen::default(), layer: None, body }
 }
 
 #[test]
@@ -126,6 +126,7 @@ fn a_reshaped_path_holds_its_place_in_its_coordinates_and_undo_brings_both_back(
         sheet: sheet.clone(),
         id: ItemId("n".into()),
         pen: Pen::default(),
+        layer: None,
         body: Body::Note(Note {
             text: "door".into(),
             at: p(0.0, 0.0),
@@ -212,7 +213,7 @@ fn along(book: &Book, name: usize) -> Edit {
         number: Number::Plain,
         ..Dimension::new(ends.0, ends.1, String::new(), 100.0, 1.0)
     };
-    Edit::Add { sheet: sheet.id(), id: ItemId("d".into()), pen: Pen::default(), body: Body::Dimension(d) }
+    Edit::Add { sheet: sheet.id(), id: ItemId("d".into()), pen: Pen::default(), layer: None, body: Body::Dimension(d) }
 }
 
 fn dimension(book: &Book) -> Dimension {

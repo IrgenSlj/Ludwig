@@ -272,7 +272,7 @@ fn what_is_read_can_be_kept_in_a_book() {
     for (n, item) in read.items.into_iter().enumerate() {
         let (sheet, id) = (sid("frame"), ItemId(format!("in-{n}")));
         let pen = Pen { dash: item.dash, ..Pen::default() };
-        edits.push(Edit::Add { sheet: sheet.clone(), id: id.clone(), pen, body: item.body });
+        edits.push(Edit::Add { sheet: sheet.clone(), id: id.clone(), pen, layer: None, body: item.body });
         if !item.place.is_identity() {
             edits.push(Edit::Place { sheet, id, place: item.place });
         }
@@ -299,6 +299,7 @@ fn big_file() {
         sheet: sid("s"),
         id: ItemId(format!("in-{n}")),
         pen: Pen::default(),
+        layer: None,
         body: item.body,
     }));
     let start = std::time::Instant::now();

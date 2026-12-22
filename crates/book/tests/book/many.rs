@@ -24,7 +24,7 @@ fn id(n: usize) -> ItemId {
 
 fn add(sheet: &str, n: usize) -> Edit {
     let body = path(p(n as f64, 0.0), &[Span::Line { to: Point2::new(n as f64, 5.0) }]);
-    Edit::Add { sheet: sid(sheet), id: id(n), pen: Pen::default(), body }
+    Edit::Add { sheet: sid(sheet), id: id(n), pen: Pen::default(), layer: None, body }
 }
 
 fn place(sheet: &str, n: usize) -> Edit {

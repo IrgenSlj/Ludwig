@@ -1,15 +1,16 @@
 //! Match properties (H6): a tap on an item takes its style, and each tap on another item gives it that style, one
 //! edit each. The pen goes over whole, except that a size goes over only between notes or between marks (a note's
-//! size is its lettering), and only a hatch keeps an outline; a hatch given to a hatch takes its pattern too. A tap
+//! size is its lettering), and only a hatch keeps an outline; a hatch given to a hatch takes its pattern too. In
+//! Ludwig the item goes on the layer the style came from; the pad has no layers and leaves it where it is (V119). A tap
 //! on empty paper or on the item it took from, or Escape, lets the style go, and the next tap takes again. The item
 //! it took from is outlined while it holds the style.
 
 use super::{Cx, Draft, Event, Outcome, Tool, under};
 use crate::Point2;
 use ludwig_book::edit::Edit;
-use ludwig_book::model::{Body, Fill, Item, ItemId};
+use ludwig_book::layer::{Ink, Own};
+use ludwig_book::model::{Body, Book, Fill, Item, ItemId};
 use ludwig_book::paint::{Geom, Part, SELECT};
-use ludwig_book::pen::Pen;
 
 /// How far past an item's ink a tap still takes it, screen px.
 const REACH_PX: f64 = 6.0;
@@ -18,7 +19,7 @@ const REACH_PX: f64 = 6.0;
 #[derive(Clone, Debug, PartialEq)]
 struct Taken {
     from: ItemId,
-    pen: Pen,
+    ink: Ink,
     fill: Option<Fill>,
     note: bool,
 }
@@ -52,32 +53,42 @@ impl Matcher {
         let book = cx.book;
         match (top.and_then(|id| book.sheet(cx.sheet)?.item(&id)), &self.taken) {
             (Some(item), Some(t)) if t.from.0 != item.meta.id => return give(t, item, cx),
-            (Some(item), None) => self.taken = Some(take(item)),
+            (Some(item), None) => self.taken = Some(take(item, book)),
             _ => self.taken = None,
         }
         Vec::new()
     }
 }
 
-fn take(item: &Item) -> Taken {
+fn take(item: &Item, book: &Book) -> Taken {
     let from = ItemId(item.meta.id.clone());
     let fill = match &item.body {
         Body::Hatch(h) => Some(h.fill.clone()),
         _ => None,
     };
-    Taken { from, pen: item.pen(), fill, note: matches!(item.body, Body::Note(_)) }
+    Taken { from, ink: book.ink(item), fill, note: matches!(item.body, Body::Note(_)) }
 }
 
 /// The edits that give `item` the style taken; none where it has it already.
 fn give(t: &Taken, item: &Item, cx: &Cx) -> Vec<Edit> {
     let id = ItemId(item.meta.id.clone());
-    let mut pen = t.pen;
+    let mut pen = t.ink.pen;
     if t.note != matches!(item.body, Body::Note(_)) {
-        pen.size = item.size;
+        pen.size = cx.book.pen(item).size;
     }
     let pen = item.body.keeps(pen);
     let mut edits = Vec::new();
-    if pen != item.pen() {
+    let Ink { pen: was, layer } = cx.book.ink(item);
+    let moves = cx.layered && layer != t.ink.layer;
+    if moves {
+        edits.push(Edit::Lay {
+            sheet: cx.sheet.clone(),
+            id: id.clone(),
+            layer: t.ink.layer.clone(),
+            own: Own::default(),
+        });
+    }
+    if moves || pen != was {
         edits.push(Edit::Restyle { sheet: cx.sheet.clone(), id: id.clone(), pen });
     }
     if let (Body::Hatch(h), Some(fill)) = (&item.body, &t.fill)

@@ -61,7 +61,7 @@ impl Live {
         let pieces = self.pieces(vertices, closed, cx);
         let add = |(sheet, line): (SheetId, Line)| {
             let id = cx.ids.item(cx.book.sheet(&sheet));
-            Edit::Add { sheet, id, pen: self.pen, body: Body::Line(line) }
+            Edit::Add { sheet, id, pen: self.pen, layer: cx.layer.clone(), body: Body::Line(line) }
         };
         pieces.into_iter().map(add).collect()
     }

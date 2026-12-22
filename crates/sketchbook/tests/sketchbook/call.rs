@@ -28,7 +28,7 @@ fn segment(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let path = Path::new(from, &[Span::Line { to }], Tol::RESOLUTION).map_err(|_| "no length".to_owned())?;
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
     let body = Body::Path(model::Path::new(path, cx.units_per_px));
-    Ok(vec![Edit::Add { sheet: cx.sheet.clone(), id, pen: cx.style.pen, body }])
+    Ok(vec![Edit::Add { sheet: cx.sheet.clone(), id, pen: cx.style.pen, layer: None, body }])
 }
 
 /// A row that would reach past the active sheet.

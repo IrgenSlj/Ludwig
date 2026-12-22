@@ -56,7 +56,8 @@ fn a_move_rewrites_a_drafted_path_to_the_bit_and_snaps_find_it_there() {
     let r = Rig::new(Catalogue::with(&ENTRIES));
     let sheet = r.sheet().clone();
     let d = Vec2::new(0.1 + 0.2, -1.0 / 3.0);
-    let edits = carry(&sheet, &ids(&["wall", "arc", "wall"]), &Motion::moved(d), false, names(), TOL).unwrap();
+    let edits =
+        carry(r.pad.book(), &sheet, &ids(&["wall", "arc", "wall"]), &Motion::moved(d), false, names(), TOL).unwrap();
     assert_eq!(edits.len(), 2, "the wall named twice is carried once");
     let book = committed(r.pad.book(), edits);
     for id in ["wall", "arc"] {
@@ -80,7 +81,8 @@ fn a_place_is_folded_in_and_goes_back_to_identity() {
     let book = committed(r.pad.book(), vec![placed]);
     let dragged = book.sheet(&sheet.id()).unwrap().clone();
     let d = Vec2::new(-2.0, 0.5);
-    let book = committed(&book, carry(&dragged, &ids(&["wall"]), &Motion::moved(d), false, names(), TOL).unwrap());
+    let book =
+        committed(&book, carry(&book, &dragged, &ids(&["wall"]), &Motion::moved(d), false, names(), TOL).unwrap());
     let now = item(&book, &sheet, "wall");
     let was = shifted(path(item(r.pad.book(), &sheet, "wall")), t);
     assert_eq!(bits(path(now)), plus(was, d), "where the drag left it, then moved");
@@ -100,11 +102,11 @@ fn a_copy_leaves_the_original_and_other_items_move_by_their_place() {
         lettered: false,
     });
     let pen = item(r.pad.book(), &sheet, "wall").pen();
-    let add = Edit::Add { sheet: sheet.id(), id: ItemId("n".into()), pen, body: note.clone() };
+    let add = Edit::Add { sheet: sheet.id(), id: ItemId("n".into()), pen, layer: None, body: note.clone() };
     let book = committed(r.pad.book(), vec![add]);
     let with_note = book.sheet(&sheet.id()).unwrap().clone();
     let d = Vec2::new(4.0, 8.0);
-    let edits = carry(&with_note, &ids(&["n", "beam"]), &Motion::moved(d), true, names(), TOL).unwrap();
+    let edits = carry(&book, &with_note, &ids(&["n", "beam"]), &Motion::moved(d), true, names(), TOL).unwrap();
     let book = committed(&book, edits);
     let beam = item(&book, &sheet, "beam");
     assert_eq!(beam, item(r.pad.book(), &sheet, "beam"), "the original stays");
@@ -118,7 +120,8 @@ fn a_copy_leaves_the_original_and_other_items_move_by_their_place() {
 
     let pivot = Point2::new(1.0, -2.0);
     let motion = Motion::scaled(pivot, 2.0).unwrap();
-    let scale = carry(book.sheet(&sheet.id()).unwrap(), &ids(&["copy-1"]), &motion, false, names(), TOL).unwrap();
+    let scale =
+        carry(&book, book.sheet(&sheet.id()).unwrap(), &ids(&["copy-1"]), &motion, false, names(), TOL).unwrap();
     let scaled = committed(&book, scale);
     let scaled_note = item(&scaled, &sheet, "copy-1");
     assert_eq!(scaled_note.body, note);
@@ -130,7 +133,7 @@ fn a_copy_leaves_the_original_and_other_items_move_by_their_place() {
 fn a_batch_that_would_break_or_miss_an_item_carries_nothing() {
     let r = Rig::new(Catalogue::with(&ENTRIES));
     let sheet = r.sheet().clone();
-    let by = |m: &Motion, items: &[&str]| carry(&sheet, &ids(items), m, false, names(), TOL);
+    let by = |m: &Motion, items: &[&str]| carry(r.pad.book(), &sheet, &ids(items), m, false, names(), TOL);
     let step = Motion::moved(Vec2::new(1.0, 0.0));
     assert_eq!(by(&step, &[]), Err(Fault::TooFew));
     assert_eq!(by(&step, &["wall", "door"]), Err(Fault::Missing(1)));
@@ -150,7 +153,10 @@ fn a_batch_that_would_break_or_miss_an_item_carries_nothing() {
         lettered: false,
     });
     let pen = item(r.pad.book(), &sheet, "wall").pen();
-    let book = committed(r.pad.book(), vec![Edit::Add { sheet: sheet.id(), id: ItemId("n".into()), pen, body: note }]);
+    let book = committed(
+        r.pad.book(),
+        vec![Edit::Add { sheet: sheet.id(), id: ItemId("n".into()), pen, layer: None, body: note }],
+    );
     let with_note = book.sheet(&sheet.id()).unwrap();
-    assert_eq!(carry(with_note, &ids(&["wall", "n"]), &flip, false, names(), TOL), Err(Fault::Mirrored(1)));
+    assert_eq!(carry(&book, with_note, &ids(&["wall", "n"]), &flip, false, names(), TOL), Err(Fault::Mirrored(1)));
 }

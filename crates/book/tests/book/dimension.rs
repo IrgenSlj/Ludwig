@@ -35,7 +35,7 @@ fn page(number: Number) -> (Book, History) {
         number,
         ..Dimension::new(Point2::new(0.0, 0.0), Point2::new(30.0, 40.0), "?".into(), 3.5, 0.25)
     };
-    let add = Edit::Add { sheet, id: ItemId("d".into()), pen: Pen::default(), body: Body::Dimension(d) };
+    let add = Edit::Add { sheet, id: ItemId("d".into()), pen: Pen::default(), layer: None, body: Body::Dimension(d) };
     commit(&mut book, &mut h, vec![add_sheet, add], st(1)).unwrap();
     (book, h)
 }
@@ -123,7 +123,7 @@ fn wall() -> (Book, History) {
     edit(
         &mut book,
         &mut h,
-        Edit::Add { sheet: sheet.clone(), id: ItemId("wall".into()), pen: Pen::default(), body: line },
+        Edit::Add { sheet: sheet.clone(), id: ItemId("wall".into()), pen: Pen::default(), layer: None, body: line },
         3,
     );
     let d = Dimension {
@@ -133,7 +133,7 @@ fn wall() -> (Book, History) {
         number: Number::Plain,
         ..Dimension::new(p(0.0, 0.0), p(30.0, 0.0), String::new(), 3.5, 0.25)
     };
-    let add = Edit::Add { sheet, id: ItemId("dim".into()), pen: Pen::default(), body: Body::Dimension(d) };
+    let add = Edit::Add { sheet, id: ItemId("dim".into()), pen: Pen::default(), layer: None, body: Body::Dimension(d) };
     edit(&mut book, &mut h, add, 4);
     (book, h)
 }
@@ -191,7 +191,13 @@ fn a_construction_is_let_go_when_it_no_longer_makes_its_point_and_the_dimension_
     // Followed onto each other: it stays where it was and lets both go.
     let (mut book, mut h) = wall();
     let second = Body::Path(Path::new(polyline(&[p(30.0, 0.0), p(30.0, 20.0)]), 1.0));
-    let add = Edit::Add { sheet: SheetId(SHEET.into()), id: ItemId("jamb".into()), pen: Pen::default(), body: second };
+    let add = Edit::Add {
+        sheet: SheetId(SHEET.into()),
+        id: ItemId("jamb".into()),
+        pen: Pen::default(),
+        layer: None,
+        body: second,
+    };
     edit(&mut book, &mut h, add, 5);
     let mut d = dimension(&book);
     d.on[1] = Some(end("jamb", 1.0));
@@ -202,6 +208,7 @@ fn a_construction_is_let_go_when_it_no_longer_makes_its_point_and_the_dimension_
         sheet: SheetId(SHEET.into()),
         id: ItemId("dim2".into()),
         pen: Pen::default(),
+        layer: None,
         body: Body::Dimension(d),
     };
     edit(&mut book, &mut h, again, 7);
@@ -225,6 +232,7 @@ fn a_kept_construction_goes_through_the_file_and_must_name_a_curve() {
         sheet: SheetId(SHEET.into()),
         id: ItemId("x".into()),
         pen: Pen::default(),
+        layer: None,
         body: Body::Dimension(on_no_curve),
     };
     assert!(commit(&mut book, &mut h, vec![add], st(9)).is_err());
@@ -243,7 +251,8 @@ fn round(kind: DimensionKind) -> String {
         number: Number::Plain,
         ..Dimension::new(p(0.0, 0.0), p(10.0, 0.0), String::new(), 3.5, 0.25)
     };
-    let add = Edit::Add { sheet, id: ItemId("round".into()), pen: Pen::default(), body: Body::Dimension(d) };
+    let add =
+        Edit::Add { sheet, id: ItemId("round".into()), pen: Pen::default(), layer: None, body: Body::Dimension(d) };
     edit(&mut book, &mut h, add, 2);
     let sheet = book.sheet(&SheetId(SHEET.into())).unwrap();
     let Some(Body::Dimension(d)) = sheet.live().find(|i| i.meta.id == "round").map(|i| &i.body) else { panic!() };
@@ -270,7 +279,7 @@ fn a_radius_kept_on_its_circle_follows_it_and_measures_again() {
     edit(
         &mut book,
         &mut h,
-        Edit::Add { sheet: sheet.clone(), id: ItemId("ring".into()), pen: Pen::default(), body: ring },
+        Edit::Add { sheet: sheet.clone(), id: ItemId("ring".into()), pen: Pen::default(), layer: None, body: ring },
         2,
     );
     let on = |item: &str| CurveRef { item: ItemId(item.into()), span: 0 };
@@ -284,7 +293,13 @@ fn a_radius_kept_on_its_circle_follows_it_and_measures_again() {
         number: Number::Plain,
         ..Dimension::new(p(0.0, 0.0), p(10.0, 0.0), String::new(), 3.5, 0.25)
     };
-    let add = Edit::Add { sheet: sheet.clone(), id: ItemId("r".into()), pen: Pen::default(), body: Body::Dimension(d) };
+    let add = Edit::Add {
+        sheet: sheet.clone(),
+        id: ItemId("r".into()),
+        pen: Pen::default(),
+        layer: None,
+        body: Body::Dimension(d),
+    };
     edit(&mut book, &mut h, add, 3);
     let radius = |book: &Book| {
         let s = book.sheet(&SheetId(SHEET.into())).unwrap();
@@ -377,7 +392,13 @@ fn a_kept_point_follows_through_two_changes_of_one_batch_and_the_rest_stay() {
     let (mut book, mut h) = wall();
     let sheet = SheetId("s".into());
     let apart = [p(0.0, 900.0), p(400.0, 900.0)];
-    let add = |id: &str, body| Edit::Add { sheet: sheet.clone(), id: ItemId(id.into()), pen: Pen::default(), body };
+    let add = |id: &str, body| Edit::Add {
+        sheet: sheet.clone(),
+        id: ItemId(id.into()),
+        pen: Pen::default(),
+        layer: None,
+        body,
+    };
     let other = Dimension {
         on: Box::new([Some(end("apart", 0.0)), Some(end("apart", 1.0)), None]),
         number: Number::Plain,

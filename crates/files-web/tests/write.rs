@@ -35,7 +35,13 @@ fn what_is_left_out_is_told() {
     let rect = Some(Rect { min: Point2::ORIGIN, max: Point2::new(210.0, 297.0) });
     let picture = || Body::Image(Image { hash: "0f".repeat(32), w: 100, h: 100 });
     let sticky = Note::sized("Hello".into(), Point2::new(20.0, 90.0), 5.0, None, Some(Sticky::Butter));
-    let add = |id: &str, body| Edit::Add { sheet: sheet.clone(), id: ItemId(id.into()), pen: Pen::default(), body };
+    let add = |id: &str, body| Edit::Add {
+        sheet: sheet.clone(),
+        id: ItemId(id.into()),
+        pen: Pen::default(),
+        layer: None,
+        body,
+    };
     let edits = vec![
         Edit::AddSheet { id: sheet.clone(), name: "Page".into(), kind: SheetKind::Paper, anchor: Anchor::PAGE },
         Edit::StyleSheet { sheet: sheet.clone(), paper: None, veil: 0.4, edge: Edge::Cut, rect },

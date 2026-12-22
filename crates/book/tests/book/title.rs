@@ -67,7 +67,7 @@ impl Drawn {
 }
 
 fn add(sheet: &str, id: &str, body: Body) -> Edit {
-    Edit::Add { sheet: sid(sheet), id: ItemId(id.into()), pen: Pen::default(), body }
+    Edit::Add { sheet: sid(sheet), id: ItemId(id.into()), pen: Pen::default(), layer: None, body }
 }
 
 /// The corner off the origin, so that nothing rests on it.

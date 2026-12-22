@@ -32,11 +32,16 @@ fn rig() -> Rig {
     let hole = PlanePath::new(p(800.0, 1000.0), &[half(p(400.0, 1000.0)), half(p(800.0, 1000.0))], TOL).unwrap();
     let pen = r.pad.style().pen;
     let page = r.pad.active_sheet().clone();
-    let mut edits =
-        vec![Edit::Add { sheet: sid("frame"), id: iid("hole"), pen, body: Body::Path(Path::new(hole, 1.0)) }];
+    let mut edits = vec![Edit::Add {
+        sheet: sid("frame"),
+        id: iid("hole"),
+        pen,
+        layer: None,
+        body: Body::Path(Path::new(hole, 1.0)),
+    }];
     for (id, scale, at) in [("far", 50.0, FAR), ("near", 10.0, NEAR)] {
         let body = Body::View(View { of: sid("frame"), scale, without: vec![] });
-        edits.push(Edit::Add { sheet: page.clone(), id: iid(id), pen, body });
+        edits.push(Edit::Add { sheet: page.clone(), id: iid(id), pen, layer: None, body });
         edits.push(Edit::Place { sheet: page.clone(), id: iid(id), place: Place::translate(at) });
     }
     commit(&mut r, edits);
@@ -125,7 +130,7 @@ fn a_line_on_the_page_close_to_a_view_does_not_take_its_picks() {
     let (foot, head) = (near(1090.0, 200.0) - Vec2::new(1.0, 0.0), near(1090.0, 1380.0) - Vec2::new(1.0, 0.0));
     let beside = Body::Path(Path::new(PlanePath::new(foot, &[Span::Line { to: head }], TOL).unwrap(), 1.0));
     let (pen, page) = (r.pad.style().pen, r.pad.active_sheet().clone());
-    commit(&mut r, vec![Edit::Add { sheet: page, id: iid("beside"), pen, body: beside }]);
+    commit(&mut r, vec![Edit::Add { sheet: page, id: iid("beside"), pen, layer: None, body: beside }]);
     r.cmd(r#"{"do":"pick","tool":"dimension"}"#);
     for at in [near(1090.0, 200.0), near(110.0, 200.0), near(600.0, -50.0)] {
         r.pick(at);

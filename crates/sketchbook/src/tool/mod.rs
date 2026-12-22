@@ -45,6 +45,7 @@ use ludwig_book::cache::Cache;
 use ludwig_book::edit::Edit;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
+use ludwig_book::layer::{Ink, LayerId};
 use ludwig_book::model::{Book, Guide, ItemId, PartId, Sheet, SheetId, Sticky};
 use ludwig_book::paint::Part;
 use ludwig_book::pen::{Change, Outline, Pen, Size};
@@ -179,6 +180,10 @@ pub struct Cx<'a> {
     /// The active sheet; it exists in `book`.
     pub sheet: &'a SheetId,
     pub style: Style,
+    /// The layer new marks go on.
+    pub layer: Option<LayerId>,
+    /// Whether the mode has layers: the pad's Sketch has none, though it keeps those of a book of Ludwig's.
+    pub layered: bool,
     /// Sheet units per screen px at the current zoom.
     pub units_per_px: f64,
     pub ids: &'a mut Ids,
@@ -193,6 +198,11 @@ pub struct Cx<'a> {
 impl Cx<'_> {
     pub fn active(&self) -> Option<&Sheet> {
         self.book.sheet(self.sheet)
+    }
+
+    /// What a new mark is drawn with, and the layer it goes on.
+    pub fn ink(&self) -> Ink {
+        Ink { pen: self.style.pen, layer: self.layer.clone() }
     }
 }
 

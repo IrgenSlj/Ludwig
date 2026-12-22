@@ -95,7 +95,13 @@ fn a_section_is_kept_refilled_and_reopened() {
     };
     commit(&mut b, &mut h, vec![add_sheet], st(1)).unwrap();
     let id = ItemId("f".into());
-    let add = |f: Hatch| Edit::Add { sheet: sheet.clone(), id: id.clone(), pen: Pen::default(), body: Body::Hatch(f) };
+    let add = |f: Hatch| Edit::Add {
+        sheet: sheet.clone(),
+        id: id.clone(),
+        pen: Pen::default(),
+        layer: None,
+        body: Body::Hatch(f),
+    };
     let fam = Family {
         origin: Vec2::new(0.5, 0.0),
         shift: 0.25,
@@ -158,6 +164,12 @@ fn bad_sections_and_spans_are_refused() {
         anchor: Anchor::Page { scale: None },
     };
     commit(&mut b, &mut h, vec![add_sheet], st(1)).unwrap();
-    let add = Edit::Add { sheet, id: ItemId("f".into()), pen: Pen::default(), body: Body::Hatch(bad[0].clone()) };
+    let add = Edit::Add {
+        sheet,
+        id: ItemId("f".into()),
+        pen: Pen::default(),
+        layer: None,
+        body: Body::Hatch(bad[0].clone()),
+    };
     assert!(matches!(commit(&mut b, &mut h, vec![add], st(2)), Err(EditError::Invalid(_))));
 }

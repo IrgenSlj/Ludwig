@@ -8,6 +8,8 @@ use ludwig_book::hit::{Take, lasso};
 use ludwig_book::layer::{Kind, LayerDef, LayerId, Own};
 use ludwig_book::model::{Anchor, Body, Book, Item, ItemId, Path, Pen, SheetId, SheetKind, View};
 use ludwig_book::pen::{Colour, Dash};
+use ludwig_book::reach::Reach;
+use ludwig_book::refs::Curves;
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
 
@@ -63,6 +65,7 @@ fn scene() -> (Book, History) {
         sheet: SheetId(sheet.into()),
         id: iid(id),
         pen: Pen::default(),
+        layer: None,
         body,
     };
     let edits = vec![
@@ -206,4 +209,71 @@ fn layers_are_saved_and_merged_and_a_book_without_them_is_written_as_before() {
         commit(&mut book, &mut h, vec![set(def)], st(2)).is_err()
     };
     assert!(refused(LayerDef { name: " ".into(), ..walls() }) && refused(LayerDef { weight: 0, ..walls() }));
+}
+
+#[test]
+fn a_new_item_on_a_layer_keeps_as_its_own_only_what_its_pen_has_other() {
+    let (mut book, mut h) = scene();
+    let add = |id: &str, pen, body| Edit::Add { sheet: plan(), id: iid(id), pen, layer: Some(lid("walls")), body };
+    let layers = pen(&book, "a");
+    let edits = vec![add("c", layers, line(20.0)), add("d", Pen { colour: None, ..layers }, line(30.0))];
+    commit(&mut book, &mut h, edits, st(2)).unwrap();
+    let own = |id| item(&book, "plan", id).on.as_ref().unwrap().own;
+    assert_eq!((own("c"), own("d")), (Own::default(), Own { colour: true, ..Own::default() }));
+    assert_eq!((pen(&book, "c"), pen(&book, "d").colour), (layers, None));
+    commit(&mut book, &mut h, vec![set(LayerDef { locked: true, ..walls() })], st(3)).unwrap();
+    let onto = commit(&mut book, &mut h, vec![add("e", layers, line(40.0))], st(4));
+    assert_eq!(onto, Err(EditError::Locked("Walls".into())));
+}
+
+#[test]
+fn what_a_mark_is_made_from_gives_its_drawn_pen_and_its_live_layer() {
+    let (mut book, mut h) = scene();
+    let ink = book.ink(item(&book, "plan", "a"));
+    assert_eq!((ink.pen, ink.layer), (pen(&book, "a"), Some(lid("walls"))));
+    commit(&mut book, &mut h, vec![Edit::DeleteLayer { id: lid("walls") }], st(2)).unwrap();
+    let after = book.ink(item(&book, "plan", "a"));
+    assert_eq!((after.pen, after.layer), (ink.pen, None));
+}
+
+#[test]
+fn the_curves_to_pick_are_those_that_show_there() {
+    let (mut book, mut h) = scene();
+    let count = |book: &Book| {
+        let figure = book.sheet(&plan()).unwrap();
+        let Body::View(view) = &item(book, "page", "view").body else { panic!() };
+        [Curves::shown(book, figure, Tol::RESOLUTION), Curves::through(book, view, figure, Tol::RESOLUTION)]
+            .map(|c| c.len())
+    };
+    assert_eq!(count(&book), [2, 2]);
+    commit(&mut book, &mut h, vec![set(LayerDef { hidden: true, ..walls() })], st(2)).unwrap();
+    assert_eq!(count(&book), [1, 2], "hidden in the model, still on the page");
+    let leave = Edit::LeaveOut { sheet: SheetId("page".into()), id: iid("view"), without: vec![lid("walls")] };
+    commit(&mut book, &mut h, vec![set(walls()), leave], st(3)).unwrap();
+    assert_eq!(count(&book), [2, 1]);
+}
+
+#[test]
+fn a_changed_layer_reaches_the_sheets_that_look_different() {
+    let (book, _) = scene();
+    let page = SheetId("page".into());
+    let reached = |book: &Book, edit, on: &SheetId| {
+        let mut after = book.clone();
+        commit(&mut after, &mut History::default(), vec![edit], st(9)).unwrap();
+        Reach::between(book, &after, on).sheets
+    };
+    assert_eq!(reached(&book, set(LayerDef { colour: None, ..walls() }), &plan()), std::slice::from_ref(&page));
+    assert_eq!(reached(&book, set(LayerDef { colour: None, ..walls() }), &page), [plan()]);
+    assert_eq!(reached(&book, set(LayerDef { hidden: true, ..walls() }), &plan()), [], "a page keeps its own choice");
+    assert_eq!(reached(&book, set(LayerDef { hidden: true, ..walls() }), &page), [plan()]);
+    assert_eq!(reached(&book, set(LayerDef { name: "Outer walls".into(), ..walls() }), &page), []);
+    let (mut book, mut h) = scene();
+    let leave = Edit::LeaveOut { sheet: page.clone(), id: iid("view"), without: vec![lid("walls")] };
+    commit(&mut book, &mut h, vec![leave], st(2)).unwrap();
+    assert_eq!(reached(&book, set(LayerDef { colour: None, ..walls() }), &plan()), [], "left out there");
+    assert_eq!(
+        reached(&book, Edit::DeleteLayer { id: lid("walls") }, &plan()),
+        [page],
+        "a deleted one is left out no more"
+    );
 }

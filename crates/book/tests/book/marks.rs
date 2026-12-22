@@ -34,6 +34,7 @@ fn add(id: &str, size: Size, body: Body) -> Edit {
         sheet: sheet(),
         id: ItemId(id.into()),
         pen: Pen { medium: Medium::TechnicalPen, size, ..Pen::default() },
+        layer: None,
         body,
     }
 }

@@ -52,5 +52,5 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         _ => return Err("say where the label goes: start or middle".into()),
     };
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
-    Ok(vec![Edit::Add { sheet, id, pen: cx.style.pen, body: Body::Note(Note { at, ..note }) }])
+    Ok(vec![Edit::Add { sheet, id, pen: cx.style.pen, layer: cx.layer.clone(), body: Body::Note(Note { at, ..note }) }])
 }

@@ -19,6 +19,7 @@ use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::model::{Anchor, Body, Definition, ItemId, PartId, Place, Rect, SheetId};
 use ludwig_book::reach::Reach;
 use ludwig_math::tol::RESOLUTION;
+use ludwig_ops::modes::Mode;
 
 /// How many commits a session remembers by their proposal, for a program that lost the answer.
 const RECEIPTS: usize = 64;
@@ -310,6 +311,8 @@ impl Pad {
             edge_ink: None,
             stabilization: None,
             notes: Vec::new(),
+            layer: None,
+            layered: self.mode != Mode::Sketch,
         }
     }
 

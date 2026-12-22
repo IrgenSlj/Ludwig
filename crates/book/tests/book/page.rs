@@ -36,7 +36,7 @@ fn book(anchor: Anchor, rect: Option<Rect>, items: Vec<(&str, Pen, Body, Place)>
     ];
     for (id, pen, body, place) in items {
         let id = ItemId(id.into());
-        edits.push(Edit::Add { sheet: sheet.clone(), id: id.clone(), pen, body });
+        edits.push(Edit::Add { sheet: sheet.clone(), id: id.clone(), pen, layer: None, body });
         edits.push(Edit::Place { sheet: sheet.clone(), id, place });
     }
     commit(&mut book, &mut h, edits, Stamp { nonce: 1, at_ms: 1_797_000_000_000 }).unwrap();

@@ -213,3 +213,5 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../../PLAN.md#now
 | V115 | Work alone through all decided tasks; no careless or uninformed work; research where it helps and sharpen often (owner, 2026-12-22) | Standing rule for the steps in PLAN |
 | V116 | Stop when it makes sense (owner, 2026-12-22) | Standing rule beside V115 |
 | V117 | Yes to a size limit of 288 KiB for the pad, brought down to the measured size after families; go on (owner, 2026-12-22) | Done 2026-12-22; the size pass is in PLAN, R5 |
+| V118 | How much work is left in the 3D kernel (owner, 2026-12-22) | Answered 2026-12-22 by stage, S1b to K6; the order in PLAN stays unless the owner changes it |
+| V119 | Match properties passes the layer in Ludwig, not in the pad (owner, 2026-12-22) | Done 2026-12-22, R2b |

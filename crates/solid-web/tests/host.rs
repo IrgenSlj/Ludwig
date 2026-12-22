@@ -26,7 +26,7 @@ fn plan() -> SheetId {
 
 fn add(sheet: &str, id: &str, path: path::Path) -> Edit {
     let body = Body::Path(Path::new(path, 1.0));
-    Edit::Add { sheet: SheetId(sheet.into()), id: ItemId(id.into()), pen: Pen::default(), body }
+    Edit::Add { sheet: SheetId(sheet.into()), id: ItemId(id.into()), pen: Pen::default(), layer: None, body }
 }
 
 fn frame(holes: &[&str], places: Vec<Frame>) -> Definition {

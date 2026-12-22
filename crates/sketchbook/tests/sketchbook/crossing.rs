@@ -378,6 +378,7 @@ fn stretches_out_of_order_are_refused() {
             sheet,
             id: ItemId("x".into()),
             pen: Pen::default(),
+            layer: None,
             body: Body::Stroke(Stroke { kept, ..stroke.clone() }),
         };
         let mut book = r.pad.book().clone();

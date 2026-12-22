@@ -2,12 +2,12 @@
 
 use crate::cut::{Piece, nearest, placed_path};
 use crate::refs::{CurveRef, TOL};
-use crate::tool::{APERTURE_PX, add};
+use crate::tool::{APERTURE_PX, add_in};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Fields, Value};
+use ludwig_book::layer::Ink;
 use ludwig_book::model::{self, Body, ItemId, Sheet, SheetId};
 use ludwig_book::paint;
-use ludwig_book::pen::Pen;
 use ludwig_plane::corner::{self, Corner, Fault, Pick, Side};
 use ludwig_plane::curve::{Curve, Refusal};
 use ludwig_plane::path::Path;
@@ -33,12 +33,12 @@ struct Witness {
 struct Target<'a> {
     path: Cow<'a, Path>,
     index: usize,
-    pen: Pen,
+    ink: Ink,
     scale: f64,
 }
 
 impl<'a> Target<'a> {
-    fn new(sheet: &'a Sheet, key: &CurveRef) -> Result<Self, &'static str> {
+    fn new(cx: &Cx, sheet: &'a Sheet, key: &CurveRef) -> Result<Self, &'static str> {
         let item = sheet.item(&key.item).filter(|i| !i.meta.deleted).ok_or("picked item is missing")?;
         let Body::Path(body) = &item.body else { return Err("pick an exact path") };
         if body.path.circle().is_some() {
@@ -50,7 +50,7 @@ impl<'a> Target<'a> {
             Cow::Owned(placed_path(item, &body.path)?)
         };
         let index = body.index(key.span).ok_or("picked span is missing")?;
-        Ok(Self { path, index, pen: item.pen(), scale: body.scale })
+        Ok(Self { path, index, ink: cx.book.ink(item), scale: body.scale })
     }
 
     fn picked(&self, near: Point2) -> Pick {
@@ -93,7 +93,7 @@ impl<'a> Target<'a> {
     }
 
     fn replacement(&self, id: ItemId, piece: Option<Piece>) -> Change {
-        Change { id: Some(id), piece, pen: self.pen, scale: self.scale }
+        Change { id: Some(id), piece, ink: self.ink.clone(), scale: self.scale }
     }
 }
 
@@ -105,7 +105,7 @@ struct CornerEdit {
 struct Change {
     id: Option<ItemId>,
     piece: Option<Piece>,
-    pen: Pen,
+    ink: Ink,
     scale: f64,
 }
 
@@ -114,7 +114,7 @@ impl Change {
         match (self.id, self.piece) {
             (Some(id), Some(piece)) => piece.edit(cx.sheet.clone(), id),
             (Some(id), None) => Edit::Delete { sheet: cx.sheet.clone(), id },
-            (None, Some(piece)) => add(cx, self.pen, self.scale, piece.path),
+            (None, Some(piece)) => add_in(cx, self.ink, self.scale, piece.path),
             (None, None) => unreachable!("a new connector has a path"),
         }
     }
@@ -122,7 +122,11 @@ impl Change {
     fn preview(self, draft: &mut Draft) {
         draft.hidden.extend(self.id);
         if let Some(piece) = self.piece {
-            draft.parts.push(paint::path(&model::Path::new(piece.path, self.scale), self.pen, model::Place::IDENTITY));
+            draft.parts.push(paint::path(
+                &model::Path::new(piece.path, self.scale),
+                self.ink.pen,
+                model::Place::IDENTITY,
+            ));
         }
     }
 }
@@ -135,8 +139,8 @@ impl Operation {
         if first.key == second.key {
             return Err("pick a second span");
         }
-        let a = Target::new(sheet, &first.key)?;
-        let b = Target::new(sheet, &second.key)?;
+        let a = Target::new(cx, sheet, &first.key)?;
+        let b = Target::new(cx, sheet, &second.key)?;
         let picks = [a.picked(first.near), b.picked(second.near)];
         let Corner { sides: [left, right], bridge, radius } = match self {
             Self::Fillet => corner::fillet(picks, lengths[0], TOL),
@@ -165,7 +169,7 @@ impl Operation {
         if let Some(curve) = bridge {
             let curve = if reverse { curve.reversed() } else { curve };
             let piece = Piece::from_parts([(curve, None)])?;
-            changes.push(Change { id: None, piece, pen: cx.style.pen, scale: cx.units_per_px });
+            changes.push(Change { id: None, piece, ink: cx.ink(), scale: cx.units_per_px });
         }
         Ok(CornerEdit { changes, limited_radius })
     }
@@ -254,6 +258,7 @@ impl CornerTool {
             let Some((_, first)) = &self.first else {
                 if place {
                     Target::new(
+                        cx,
                         cx.active()
                             .filter(|s| !s.head.locked && !s.head.hidden)
                             .ok_or("choose a visible, unlocked sheet")?,

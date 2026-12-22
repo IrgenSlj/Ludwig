@@ -52,6 +52,7 @@ fn scene() -> Book {
         sheet: plan(),
         id: iid(id),
         pen: Pen::default(),
+        layer: None,
         body: Body::Path(Path::new(path, 1.0)),
     };
     let edits = vec![

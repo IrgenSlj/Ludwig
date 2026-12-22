@@ -135,7 +135,13 @@ fn kept(r: &Ref) -> Option<On<CurveRef>> {
 /// The edit that keeps a dimension as a new item on the active sheet, in the pen, and its id.
 fn add(cx: &mut Cx, d: Dimension) -> (ItemId, Edit) {
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
-    let edit = Edit::Add { sheet: cx.sheet.clone(), id: id.clone(), pen: cx.style.pen, body: Body::Dimension(d) };
+    let edit = Edit::Add {
+        sheet: cx.sheet.clone(),
+        id: id.clone(),
+        pen: cx.style.pen,
+        layer: cx.layer.clone(),
+        body: Body::Dimension(d),
+    };
     (id, edit)
 }
 

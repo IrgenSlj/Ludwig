@@ -65,7 +65,7 @@ fn keep(f: Hatch, cx: &mut Cx) -> Result<Edit, &'static str> {
         return Err(why);
     }
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
-    Ok(Edit::Add { sheet: cx.sheet.clone(), id, pen: cx.style.pen, body: Body::Hatch(f) })
+    Ok(Edit::Add { sheet: cx.sheet.clone(), id, pen: cx.style.pen, layer: cx.layer.clone(), body: Body::Hatch(f) })
 }
 
 /// Hatch the face under a point in a material: `{"at": ref, "material": name}`.

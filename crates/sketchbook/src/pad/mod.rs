@@ -295,6 +295,8 @@ impl Pad {
                 edge_ink: None,
                 stabilization: None,
                 notes: Vec::new(),
+                layer: None,
+                layered: self.mode != Mode::Sketch,
             };
             if let Some(d) = self.tool.refresh(&mut cx) {
                 self.scene.draft(&self.sheet, &d, &[]);
@@ -467,6 +469,8 @@ impl Pad {
             edge_ink,
             stabilization,
             notes: Vec::new(),
+            layer: None,
+            layered: self.mode != Mode::Sketch,
         };
         match ev {
             Some(ev) => self.tool.on(ev, &mut cx),
@@ -491,6 +495,8 @@ impl Pad {
             edge_ink: None,
             stabilization: None,
             notes: Vec::new(),
+            layer: None,
+            layered: self.mode != Mode::Sketch,
         };
         let out = self.tool.act(act, &mut cx);
         self.apply(out);

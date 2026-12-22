@@ -4,12 +4,12 @@ use crate::cut::{nearest, placed_path};
 use crate::refs::TOL;
 #[cfg(not(feature = "analysis"))]
 use crate::region::{Lack, asked};
-use crate::tool::{APERTURE_PX, add};
+use crate::tool::{APERTURE_PX, add_in};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Error, Fields, Value};
-use ludwig_book::model::{self, Body, ItemId, Sheet, SheetId};
+use ludwig_book::layer::Ink;
+use ludwig_book::model::{self, Body, ItemId, SheetId};
 use ludwig_book::paint;
-use ludwig_book::pen::Pen;
 use ludwig_plane::curve::Refusal;
 use ludwig_plane::offset::{self, Fault, Join};
 use ludwig_plane::path::Path;
@@ -30,13 +30,17 @@ const DISTANCE: &str = "enter a distance above zero";
 /// The path to offset, with the pen its offsets take.
 struct Source<'a> {
     path: Cow<'a, Path>,
-    pen: Pen,
+    ink: Ink,
     scale: f64,
 }
 
 impl<'a> Source<'a> {
-    fn new(sheet: Option<&'a Sheet>, id: &ItemId) -> Result<Self, &'static str> {
-        let sheet = sheet.filter(|s| !s.head.locked && !s.head.hidden).ok_or("choose a visible, unlocked sheet")?;
+    fn new(cx: &Cx<'a>, id: &ItemId) -> Result<Self, &'static str> {
+        let sheet = cx
+            .book
+            .sheet(cx.sheet)
+            .filter(|s| !s.head.locked && !s.head.hidden)
+            .ok_or("choose a visible, unlocked sheet")?;
         let item = sheet.item(id).filter(|i| !i.meta.deleted).ok_or("the item is not on the sheet")?;
         let Body::Path(body) = &item.body else { return Err("pick an exact path") };
         let path = if item.place.is_identity() {
@@ -44,7 +48,7 @@ impl<'a> Source<'a> {
         } else {
             Cow::Owned(placed_path(item, &body.path)?)
         };
-        Ok(Self { path, pen: item.pen(), scale: body.scale })
+        Ok(Self { path, ink: cx.book.ink(item), scale: body.scale })
     }
 
     /// The offsets `side` times the distance to the path's left.
@@ -88,10 +92,10 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         Ok::<_, Error>((ItemId(f.req("item")?), side, f.req("distance")?, join))
     };
     let (id, side, distance, join) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
-    let source = Source::new(cx.active(), &id)?;
+    let source = Source::new(cx, &id)?;
     let made = source.offsets(side, distance, join)?;
-    let (pen, scale) = (source.pen, source.scale);
-    Ok(made.into_iter().map(|path| add(cx, pen, scale, path)).collect())
+    let Source { ink, scale, .. } = source;
+    Ok(made.into_iter().map(|path| add_in(cx, ink.clone(), scale, path)).collect())
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
@@ -112,7 +116,7 @@ impl OffsetTool {
             self.source = None;
         }
         let Some((_, id)) = &self.source else { return self.pick(at, place, cx) };
-        let made = Source::new(cx.active(), id).and_then(|source| {
+        let made = Source::new(cx, id).and_then(|source| {
             let side = offset::side(&source.path, at);
             // On the path itself there is no side yet.
             let made = if side == 0.0 {
@@ -120,17 +124,17 @@ impl OffsetTool {
             } else {
                 source.offsets(side, self.distance.ok_or(DISTANCE)?, JOINS[self.join].1)?
             };
-            Ok((made, source.pen, source.scale))
+            Ok((made, source.ink, source.scale))
         });
         match made {
             Ok((made, ..)) if place && made.is_empty() => Outcome::refusal("pick to one side of the path"),
-            Ok((made, pen, scale)) if place => {
+            Ok((made, ink, scale)) if place => {
                 self.source = None;
                 self.hover = None;
-                Outcome::commit(made.into_iter().map(|path| add(cx, pen, scale, path)).collect())
+                Outcome::commit(made.into_iter().map(|path| add_in(cx, ink.clone(), scale, path)).collect())
             }
-            Ok((made, pen, scale)) => {
-                let part = |path| paint::path(&model::Path::new(path, scale), pen, model::Place::IDENTITY);
+            Ok((made, ink, scale)) => {
+                let part = |path| paint::path(&model::Path::new(path, scale), ink.pen, model::Place::IDENTITY);
                 Outcome::draft(Draft { parts: made.into_iter().map(part).collect(), ..Draft::default() })
             }
             Err(message) if place => Outcome::refusal(message),
@@ -147,7 +151,7 @@ impl OffsetTool {
             Err(_) => return Outcome::clear(),
         };
         if place {
-            if let Err(message) = Source::new(cx.active(), &key.item) {
+            if let Err(message) = Source::new(cx, &key.item) {
                 return Outcome::refusal(message);
             }
             self.source = Some((cx.sheet.clone(), key.item.clone()));

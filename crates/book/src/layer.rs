@@ -80,6 +80,13 @@ pub struct Layered {
     pub own: Own,
 }
 
+/// A pen and the layer its marks go on.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ink {
+    pub pen: Pen,
+    pub layer: Option<LayerId>,
+}
+
 impl Layer {
     pub fn id(&self) -> LayerId {
         LayerId(self.meta.id.clone())
@@ -105,6 +112,12 @@ impl LayerDef {
         let factor = f64::from(self.weight) / 100.0 / (media::of(medium).nib_px() * PAPER);
         let [least, .., most] = Size::LADDER;
         Size::new(factor).unwrap_or(if factor < 1.0 { least } else { most })
+    }
+
+    /// What of `pen` is an item's own on this layer: what the layer would draw otherwise.
+    pub(crate) fn own(&self, body: &Body, pen: Pen) -> Own {
+        let look = self.onto(pen, body, Own::default());
+        Own { weight: look.size != pen.size, dash: look.dash != pen.dash, colour: look.colour != pen.colour }
     }
 
     /// `pen` with this look, but for what is the item's `own`. A weight and a dash are a line's alone.
@@ -147,6 +160,11 @@ impl Book {
         }
     }
 
+    /// What a mark made from `item` is drawn with, and the layer it goes on.
+    pub fn ink(&self, item: &Item) -> Ink {
+        Ink { pen: self.pen(item), layer: self.layer_of(item).map(Layer::id) }
+    }
+
     /// The item as it is drawn, its pen the one [`Book::pen`] gives.
     pub(crate) fn dressed<'a>(&self, item: &'a Item) -> Cow<'a, Item> {
         if self.under(item).is_none() {
@@ -164,8 +182,7 @@ impl Book {
 
     /// What of `pen` is an item's own when it is drawn with it: what its layer would draw otherwise.
     pub(crate) fn own(&self, item: &Item, pen: Pen) -> Own {
-        let look = self.under(item).map_or(pen, |l| l.def.onto(pen, &item.body, Own::default()));
-        Own { weight: look.size != pen.size, dash: look.dash != pen.dash, colour: look.colour != pen.colour }
+        self.under(item).map_or_else(Own::default, |l| l.def.own(&item.body, pen))
     }
 }
 

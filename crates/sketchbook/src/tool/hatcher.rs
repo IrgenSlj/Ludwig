@@ -40,7 +40,13 @@ impl Hatcher {
     fn commit(body: Option<Body>, cx: &mut Cx) -> Outcome {
         let Some(body) = body else { return Outcome::clear() };
         let id = cx.ids.item(cx.book.sheet(cx.sheet));
-        Outcome::commit(vec![Edit::Add { sheet: cx.sheet.clone(), id, pen: cx.style.pen, body }])
+        Outcome::commit(vec![Edit::Add {
+            sheet: cx.sheet.clone(),
+            id,
+            pen: cx.style.pen,
+            layer: cx.layer.clone(),
+            body,
+        }])
     }
 
     /// The region previewed as it would be filled, with its outline on top.

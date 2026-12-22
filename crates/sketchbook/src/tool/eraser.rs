@@ -17,6 +17,7 @@ use ludwig_book::cache::Derived;
 use ludwig_book::cut::{self, Capsule, Convex, Left, Rect};
 use ludwig_book::edit::Edit;
 use ludwig_book::hit::{Bounds, Take, Window};
+use ludwig_book::layer::Ink;
 use ludwig_book::model::{Body, Item, ItemId};
 use ludwig_book::paint::{self, Geom, Part, Rgba};
 use ludwig_math::angle;
@@ -187,10 +188,12 @@ impl Eraser {
     fn commit(&mut self, cx: &mut Cx) -> Outcome {
         let mut edits = Vec::new();
         for t in self.taken.drain(..) {
+            let ink = cx.book.ink(&t.item);
             edits.push(Edit::Delete { sheet: cx.sheet.clone(), id: ItemId(t.item.meta.id.clone()) });
             for body in t.left {
                 let id = cx.ids.item(cx.book.sheet(cx.sheet));
-                edits.push(Edit::Add { sheet: cx.sheet.clone(), id: id.clone(), pen: t.item.pen(), body });
+                let Ink { pen, layer } = ink.clone();
+                edits.push(Edit::Add { sheet: cx.sheet.clone(), id: id.clone(), pen, layer, body });
                 edits.push(Edit::Place { sheet: cx.sheet.clone(), id, place: t.item.place });
             }
         }

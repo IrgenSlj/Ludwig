@@ -93,6 +93,7 @@ fn each_advertised_example_is_a_successful_dry_call() {
         sheet: r.pad.active_sheet().clone(),
         id: ItemId("stop".into()),
         pen: r.pad.style().pen,
+        layer: None,
         body: Body::Path(Path::new(
             ludwig_drafting::refs::segment(r.at(220.0, -20.0), r.at(220.0, 20.0), TOL).unwrap(),
             1.0,
@@ -105,6 +106,7 @@ fn each_advertised_example_is_a_successful_dry_call() {
         sheet: r.pad.active_sheet().clone(),
         id: ItemId("room".into()),
         pen: r.pad.style().pen,
+        layer: None,
         body: Body::Path(Path::new(PlanePath::new(Point2::new(40.0, 40.0), &spans, TOL).unwrap(), 1.0)),
     };
     // The figure the view example shows, under the page, with a room of its own to extrude.
@@ -115,8 +117,8 @@ fn each_advertised_example_is_a_successful_dry_call() {
         kind: SheetKind::Paper,
         anchor: Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) },
     };
-    let Edit::Add { id, pen, body, .. } = &room else { unreachable!() };
-    let floor = Edit::Add { sheet: SheetId("plan".into()), id: id.clone(), pen: *pen, body: body.clone() };
+    let Edit::Add { id, pen, layer: None, body, .. } = &room else { unreachable!() };
+    let floor = Edit::Add { sheet: SheetId("plan".into()), id: id.clone(), pen: *pen, layer: None, body: body.clone() };
     let under = Edit::MoveSheet { sheet: SheetId("plan".into()), above: None };
     // The page is a cut sheet, as a title block needs.
     let rect = Some(Rect { min: Point2::new(-200.0, -150.0), max: Point2::new(220.0, 147.0) });

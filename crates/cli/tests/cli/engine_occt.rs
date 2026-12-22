@@ -69,7 +69,7 @@ impl Rig {
         let anchor = Anchor::View { view: "plan".into(), frame: flat(Point3::default()) };
         let add = |id: &str, path| {
             let body = Body::Path(Path::new(path, 1.0));
-            Edit::Add { sheet: plan(), id: item(id), pen: Pen::default(), body }
+            Edit::Add { sheet: plan(), id: item(id), pen: Pen::default(), layer: None, body }
         };
         let (name, holes) = ("Frame".to_owned(), vec![item("opening")]);
         rig.edit(vec![

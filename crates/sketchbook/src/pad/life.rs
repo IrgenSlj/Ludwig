@@ -7,6 +7,7 @@ use crate::tool::catalogue::{Catalogue, Control, Entry, Kind};
 use crate::tool::{Act, Cx, Outcome, Tool};
 use ludwig_book::model::ItemId;
 use ludwig_book::pen::{Change, Opacity, Outline};
+use ludwig_ops::modes::Mode;
 use ludwig_ops::table::{pad as p, shared as s};
 use ludwig_ops::{CommandSpec, Input, Life, Step, Steps};
 
@@ -262,6 +263,8 @@ impl Pad {
             edge_ink: None,
             stabilization: None,
             notes: Vec::new(),
+            layer: None,
+            layered: self.mode != Mode::Sketch,
         };
         let out = self.tool.hand(items, &mut cx);
         self.apply(out);

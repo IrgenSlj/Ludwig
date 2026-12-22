@@ -71,7 +71,10 @@ impl Dimensioner {
         let dim = Self::laid(DimensionKind::Aligned, a, b, None, Number::Readout, cx);
         let (pen, id, sheet) = (cx.style.pen, cx.ids.item(cx.book.sheet(cx.sheet)), cx.sheet.clone());
         let shown = if dim.text.is_empty() { self.open(id.clone(), dim.clone(), pen) } else { self.draft() };
-        Outcome { edits: vec![Edit::Add { id, sheet, pen, body: Body::Dimension(dim) }], ..shown }
+        Outcome {
+            edits: vec![Edit::Add { id, sheet, pen, layer: cx.layer.clone(), body: Body::Dimension(dim) }],
+            ..shown
+        }
     }
 
     /// Opens the number of the dimension under `p`, if there is one.
@@ -82,7 +85,7 @@ impl Dimensioner {
             Body::Dimension(d) => Some(Open {
                 id: ItemId(item.meta.id.clone()),
                 dim: d.placed(&item.place),
-                pen: item.pen(),
+                pen: cx.book.pen(item),
                 was: d.text.clone(),
             }),
             _ => None,

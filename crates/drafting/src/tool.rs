@@ -12,6 +12,7 @@
 use crate::mark;
 use crate::refs::{self, Curves, Ref, TOL};
 use ludwig_book::edit::Edit;
+use ludwig_book::layer::Ink;
 use ludwig_book::model::{self, Body};
 use ludwig_book::paint;
 use ludwig_book::pen::Pen;
@@ -173,7 +174,7 @@ impl Drafter {
         if self.shape == Shape::Line {
             return Outcome::clear();
         }
-        let curves = cx.active().map(|s| Curves::of(s, TOL)).unwrap_or_default();
+        let curves = cx.active().map(|s| Curves::shown(cx.book, s, TOL)).unwrap_or_default();
         let closed = closed && live.refs.len() >= 3;
         match refs::polyline_with_tangents(&curves, &live.refs, closed, &live.tangent_ends, TOL) {
             Ok(path) => Outcome::commit(vec![add(cx, live.pen, live.scale, path)]),
@@ -208,10 +209,16 @@ fn extension(live: &Live, to: Point2, tangent: bool) -> Option<Curve> {
     refs::link(live.last, to, previous, TOL).ok()
 }
 
-/// The edit that keeps a path as a new item on the active sheet.
+/// The edit that keeps a path as a new item on the active sheet, on the layer in hand.
 pub(crate) fn add(cx: &mut Cx, pen: Pen, scale: f64, path: Path) -> Edit {
+    let layer = cx.layer.clone();
+    add_in(cx, Ink { pen, layer }, scale, path)
+}
+
+/// The same, in the ink of what it is made from.
+pub(crate) fn add_in(cx: &mut Cx, Ink { pen, layer }: Ink, scale: f64, path: Path) -> Edit {
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
-    Edit::Add { sheet: cx.sheet.clone(), id, pen, body: Body::Path(model::Path::new(path, scale)) }
+    Edit::Add { sheet: cx.sheet.clone(), id, pen, layer, body: Body::Path(model::Path::new(path, scale)) }
 }
 
 impl Tool for Drafter {

@@ -85,7 +85,7 @@ impl Sweeper {
         let mut edits = Vec::new();
         for body in bodies {
             let id = cx.ids.item(cx.book.sheet(cx.sheet));
-            edits.push(Edit::Add { sheet: cx.sheet.clone(), id, pen: cx.style.pen, body });
+            edits.push(Edit::Add { sheet: cx.sheet.clone(), id, pen: cx.style.pen, layer: cx.layer.clone(), body });
         }
         self.reset();
         Outcome { edits, ..Outcome::draft(self.draft(cx)) }

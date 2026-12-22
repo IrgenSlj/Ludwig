@@ -49,8 +49,13 @@ pub fn book() -> Book {
     let (page, figure) = (sid("page"), sid("frame"));
     let view = Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) };
     let dashed = Pen { dash: Dash::Dashed, ..Pen::default() };
-    let add =
-        |sheet: &SheetId, id: &str, pen, body| Edit::Add { sheet: sheet.clone(), id: ItemId(id.into()), pen, body };
+    let add = |sheet: &SheetId, id: &str, pen, body| Edit::Add {
+        sheet: sheet.clone(),
+        id: ItemId(id.into()),
+        pen,
+        layer: None,
+        body,
+    };
     let hole = PlanePath::from_circle(Circle::new(p(600.0, 1300.0), 80.0, TOL).unwrap(), TOL).unwrap();
     let width = Dimension {
         kind: DimensionKind::Linear(Vec2::new(1.0, 0.0)),
@@ -226,6 +231,7 @@ fn an_arc_comes_back_from_its_bulge() {
                 sheet: sid("frame"),
                 id: ItemId("arc".into()),
                 pen: Pen::default(),
+                layer: None,
                 body: path(from, &[Span::Arc { center: c, to, ccw }]),
             };
             commit(&mut book, &mut History::default(), vec![add], Stamp { nonce: 2, at_ms: 2 }).unwrap();
@@ -283,7 +289,8 @@ fn a_sign_outside_the_file_s_set_is_written_by_its_number_or_as_its_plain_mark()
     ] {
         let mut book = book();
         let note = Body::Note(Note::label(typed.into(), Point2::ORIGIN, 50.0));
-        let add = Edit::Add { sheet: sid("frame"), id: ItemId("sign".into()), pen: Pen::default(), body: note };
+        let add =
+            Edit::Add { sheet: sid("frame"), id: ItemId("sign".into()), pen: Pen::default(), layer: None, body: note };
         commit(&mut book, &mut History::default(), vec![add], Stamp { nonce: 2, at_ms: 2 }).unwrap();
         let text = text_of(&book);
         assert_eq!(all(records(&text).iter().rfind(|r| r.0 == "TEXT").unwrap(), 1), [kept]);

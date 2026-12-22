@@ -14,7 +14,7 @@ use ludwig_sketchbook::{Point2, Vec2};
 
 pub(crate) fn carry_selection(cx: &mut Cx, items: &[ItemId], motion: &Motion, copy: bool) -> Result<Vec<Edit>, Fault> {
     let sheet = cx.book.sheet(cx.sheet).ok_or(Fault::Missing(0))?;
-    carry(sheet, items, motion, copy, || cx.ids.item(Some(sheet)), TOL)
+    carry(cx.book, sheet, items, motion, copy, || cx.ids.item(Some(sheet)), TOL)
 }
 
 /// Build the same rigid rotation from a numeric argument or a picked bearing.

@@ -116,11 +116,17 @@ pub fn views(sheet: &Sheet) -> Vec<&Item> {
     sheet.live().filter(|i| matches!(i.body, Body::View(_))).collect()
 }
 
+impl View {
+    /// Whether the view leaves out the layer an item of its figure lies on.
+    pub(crate) fn leaves_out(&self, book: &Book, item: &Item) -> bool {
+        !self.without.is_empty() && book.layer_of(item).is_some_and(|l| self.without.iter().any(|w| w.0 == l.meta.id))
+    }
+}
+
 /// The figure's paths and hatches, in paint order, but for the layers the view leaves out.
-fn drawn<'a>(book: &'a Book, view: &View) -> impl Iterator<Item = &'a Item> {
-    let left_out = |i: &Item| book.layer_of(i).is_some_and(|l| view.without.iter().any(|w| w.0 == l.meta.id));
+fn drawn<'a>(book: &'a Book, view: &'a View) -> impl Iterator<Item = &'a Item> {
     let shown = shown_by(book, view).into_iter().flat_map(Sheet::live);
-    shown.filter(move |i| matches!(i.body, Body::Path(_) | Body::Hatch(_)) && !left_out(i))
+    shown.filter(move |i| matches!(i.body, Body::Path(_) | Body::Hatch(_)) && !view.leaves_out(book, i))
 }
 
 /// A number that differs when what `item` shows from elsewhere differs: the version of its layer, and those of a view's
@@ -140,7 +146,7 @@ pub fn seen(book: &Book, item: &Item) -> u64 {
 pub type Swap<'a> = Option<(&'a ItemId, &'a Path)>;
 
 /// The figure's items as they lie on the page, each at the widths and spacing it has on paper.
-fn laid(book: &Book, view: &View, place: Place, swap: Swap) -> impl Iterator<Item = Item> {
+fn laid<'a>(book: &'a Book, view: &'a View, place: Place, swap: Swap<'a>) -> impl Iterator<Item = Item> + 'a {
     let onto = at_scale(view, place);
     drawn(book, view).map(move |item| {
         let mut item = book.dressed(item).into_owned();

@@ -51,7 +51,7 @@ fn rectangle(min: Point2, max: Point2, scale: f64) -> Path {
 }
 
 fn add(sheet: &str, id: &str, body: Body) -> Edit {
-    Edit::Add { sheet: sid(sheet), id: iid(id), pen: Pen::default(), body }
+    Edit::Add { sheet: sid(sheet), id: iid(id), pen: Pen::default(), layer: None, body }
 }
 
 fn place(sheet: &str, id: &str, place: Place) -> Edit {

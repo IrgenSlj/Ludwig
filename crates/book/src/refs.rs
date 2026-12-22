@@ -10,7 +10,7 @@
 
 use crate::Point2;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
-use crate::model::{Body, ItemId, Place, Sheet};
+use crate::model::{Body, Book, Item, ItemId, Place, Sheet, View};
 use crate::spans::SpanNames;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
@@ -51,8 +51,22 @@ pub struct Curves {
 impl Curves {
     /// The curves of the sheet's live path items, each through its item's place.
     pub fn of(sheet: &Sheet, tol: Tol) -> Self {
+        Self::those(sheet, tol, |_| true)
+    }
+
+    /// Those that show on their own sheet: a layer that is hidden has none to pick or snap to.
+    pub fn shown(book: &Book, sheet: &Sheet, tol: Tol) -> Self {
+        Self::those(sheet, tol, |item| !book.hides(item))
+    }
+
+    /// Those of the figure that `view` shows.
+    pub fn through(book: &Book, view: &View, figure: &Sheet, tol: Tol) -> Self {
+        Self::those(figure, tol, |item| !view.leaves_out(book, item))
+    }
+
+    fn those(sheet: &Sheet, tol: Tol, shows: impl Fn(&Item) -> bool) -> Self {
         let mut out = Self::default();
-        for item in sheet.live() {
+        for item in sheet.live().filter(|i| shows(i)) {
             if let Body::Path(p) = &item.body {
                 out.add(&ItemId(item.meta.id.clone()), &p.path, &p.names, &item.place, tol);
             }

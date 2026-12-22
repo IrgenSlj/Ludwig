@@ -12,6 +12,7 @@ use super::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
 use crate::{Dir2, Point2, Vec2};
 use ludwig_book::edit::Edit;
 use ludwig_book::hit::{self, Take, Window};
+use ludwig_book::layer::Ink;
 use ludwig_book::model::{ItemId, Place};
 use ludwig_book::paint::{self, Geom, Part, SELECT};
 use ludwig_book::pen::Pen;
@@ -152,12 +153,9 @@ impl Select {
             let place = shift.after(&item.place);
             let id = if copy {
                 let id = cx.ids.item(Some(sheet));
-                edits.push(Edit::Add {
-                    sheet: cx.sheet.clone(),
-                    id: id.clone(),
-                    pen: item.pen(),
-                    body: item.body.clone(),
-                });
+                let Ink { pen, layer } = cx.book.ink(item);
+                let body = item.body.clone();
+                edits.push(Edit::Add { sheet: cx.sheet.clone(), id: id.clone(), pen, layer, body });
                 copies.push(id.clone());
                 id
             } else {
@@ -178,8 +176,9 @@ impl Select {
             .live()
             .filter(|i| self.selected.iter().any(|s| s.0 == i.meta.id))
             .filter_map(|i| {
-                let pen = i.body.keeps(f(i.pen()));
-                (pen != i.pen()).then(|| Edit::Restyle { sheet: cx.sheet.clone(), id: ItemId(i.meta.id.clone()), pen })
+                let was = cx.book.pen(i);
+                let pen = i.body.keeps(f(was));
+                (pen != was).then(|| Edit::Restyle { sheet: cx.sheet.clone(), id: ItemId(i.meta.id.clone()), pen })
             })
             .collect();
         Outcome { edits, ..self.show(cx) }

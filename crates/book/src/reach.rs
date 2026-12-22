@@ -3,7 +3,8 @@
 //! goes to.
 
 use crate::json::{Out, ToJson};
-use crate::model::{Body, Book, Item, ItemId, Part, PartId, Sheet, SheetId};
+use crate::layer::{Layer, LayerId};
+use crate::model::{Body, Book, Item, ItemId, Part, PartId, Sheet, SheetId, View};
 use crate::refs::{CurveRef, Curves};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Curve;
@@ -58,9 +59,15 @@ impl Reach {
         let parts = before.parts.iter().filter(|p| !p.meta.deleted).filter(reached);
         out.parts =
             parts.map(|p| ReachedPart { id: p.id(), name: p.def.name.clone(), places: p.def.places.len() }).collect();
+        let layers = Relaid::between(before, after);
         let shows = |sheet: &Sheet| {
-            let seen = |i: &Item| matches!(&i.body, Body::View(v) if touched.iter().any(|(t, _)| *t == v.of));
-            touched.iter().any(|(t, _)| *t == sheet.id()) || sheet.live().any(seen)
+            let seen = |i: &Item| match &i.body {
+                Body::View(v) => touched.iter().any(|(t, _)| *t == v.of) || layers.shows(after, v),
+                _ => false,
+            };
+            touched.iter().any(|(t, _)| *t == sheet.id())
+                || !layers.layers.is_empty() && sheet.live().any(|i| layers.on(i).is_some())
+                || sheet.live().any(seen)
         };
         out.sheets = live(after).filter(|s| s.id() != *on && shows(s)).map(Sheet::id).collect();
         out
@@ -68,6 +75,41 @@ impl Reach {
 
     pub fn is_empty(&self) -> bool {
         *self == Self::default()
+    }
+}
+
+/// The layers that draw their items another way.
+struct Relaid<'a> {
+    before: &'a Book,
+    /// Each, and whether only by showing or hiding them, which no view follows.
+    layers: Vec<(LayerId, bool)>,
+}
+
+impl<'a> Relaid<'a> {
+    fn between(before: &'a Book, after: &Book) -> Self {
+        let changed = |was: &Layer| {
+            let now = after.layer(&was.id()).filter(|now| !now.meta.same(&was.meta))?;
+            let look = |l: &Layer| (l.def.weight, l.def.dash, l.def.colour);
+            let shown = |l: &Layer| !l.def.hidden || l.meta.deleted;
+            let (looks, shows) = (look(was) != look(now), shown(was) != shown(now));
+            (looks || shows || was.meta.deleted != now.meta.deleted).then(|| (was.id(), !looks))
+        };
+        Self { before, layers: before.layers.iter().filter_map(changed).collect() }
+    }
+
+    /// Whether `item` lies on one of them, and whether that one has another look.
+    fn on(&self, item: &Item) -> Option<bool> {
+        let on = item.on.as_ref()?;
+        self.layers.iter().find(|(id, _)| *id == on.layer).map(|(_, same)| !same)
+    }
+
+    /// Whether a view shows an item on one of them another way.
+    fn shows(&self, after: &Book, view: &View) -> bool {
+        let differs = |i: &Item| {
+            let (was, now) = (view.leaves_out(self.before, i), view.leaves_out(after, i));
+            self.on(i).is_some_and(|looks| was != now || looks && !now)
+        };
+        !self.layers.is_empty() && after.sheet(&view.of).is_some_and(|s| s.live().any(differs))
     }
 }
 

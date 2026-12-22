@@ -38,7 +38,7 @@ fn sized(id: &str) -> Edit {
 }
 
 fn add(sheet: &str, id: &str, pen: Pen, body: Body) -> Edit {
-    Edit::Add { sheet: sid(sheet), id: ItemId(id.into()), pen, body }
+    Edit::Add { sheet: sid(sheet), id: ItemId(id.into()), pen, layer: None, body }
 }
 
 fn view(id: &str, of: &str, scale: f64, (turn, x, y): (f64, f64, f64)) -> [Edit; 2] {

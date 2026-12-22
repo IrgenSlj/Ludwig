@@ -68,7 +68,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
             }
             pen.colour = item.colour.or(pen.colour);
         }
-        edits.push(Edit::Add { sheet: sheet.clone(), id: id.clone(), pen, body: item.body });
+        edits.push(Edit::Add { sheet: sheet.clone(), id: id.clone(), pen, layer: None, body: item.body });
         if item.place != Place::IDENTITY {
             edits.push(Edit::Place { sheet: sheet.clone(), id, place: item.place });
         }
