@@ -1,8 +1,10 @@
-//! Ludwig's solid kernel (`docs/KERNEL.md`), stage K1: closed bodies of flat faces and straight edges.
+//! Ludwig's solid kernel (`docs/KERNEL.md`), stages K1 and K2: closed bodies of flat faces and straight edges.
 //!
 //! - [`Draft`]: a body as its maker describes it: vertices, and faces as loops of them. Anything may stand in it.
 //! - [`Body`]: the same after every check, and the only thing an operation or a measure takes.
 //! - [`Fault`]: why a draft is no body, naming the parts in the draft's own numbers.
+//! - [`sweep()`]: a flat region with holes drawn up to a body, with what made each face.
+//! - [`Body::section`]: the closed loops a plane cuts from a body, each piece with its face.
 //!
 //! A vertex's position is stored once, with its tolerance, and a face keeps the plane its maker gave it (decision "A
 //! corner is stored, a face keeps its plane"). The arenas' indices stay inside this crate.
@@ -15,8 +17,12 @@ mod draft;
 mod fault;
 mod measure;
 mod near;
+mod section;
+mod sweep;
 
 pub use body::{Body, Counts, Joint};
 pub use draft::{Draft, DraftFace, Vertex};
 pub use fault::{Fault, Part};
 pub use measure::Measures;
+pub use section::{CutLoop, Section, Unclear};
+pub use sweep::{Source, Sweep, sweep};

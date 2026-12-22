@@ -17,6 +17,16 @@ pub fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> Ring {
     vec![(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 }
 
+/// A ring round the origin: one radius a direction, so it never crosses itself.
+pub fn star(radii: &[f64]) -> Ring {
+    let turn = std::f64::consts::TAU / radii.len() as f64;
+    radii.iter().enumerate().map(|(i, r)| (r * (i as f64 * turn).cos(), r * (i as f64 * turn).sin())).collect()
+}
+
+pub fn points(ring: &Ring) -> Vec<Point2> {
+    ring.iter().map(|p| Point2::new(p.0, p.1)).collect()
+}
+
 /// The upright prism on an outline with holes, from `z0` up by `height`. Rings may run either way.
 pub fn prism(outline: &Ring, holes: &[Ring], z0: f64, height: f64) -> Draft {
     let mut d = Draft::default();

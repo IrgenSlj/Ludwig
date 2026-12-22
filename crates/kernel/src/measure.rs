@@ -2,6 +2,7 @@
 
 use crate::body::{Body, Face};
 use ludwig_math::area::{Moments, Span, loop_moments};
+use ludwig_math::curve::Plane;
 use ludwig_math::num::Sum;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point3, Vec3};
@@ -32,6 +33,11 @@ impl Body {
         let volume = volume.value();
         let [x, y, z] = moment.map(|m| m.value() / volume);
         Measures { volume, area: area.value(), centroid: o + Vec3::new(x, y, z) }
+    }
+
+    /// The plane of one face, looking out of the solid.
+    pub fn face_plane(&self, face: usize) -> Option<Plane> {
+        self.faces.get(face).map(|f| f.plane)
     }
 
     /// The area of one face in mm², by its number in the draft; `None` when there is no such face.

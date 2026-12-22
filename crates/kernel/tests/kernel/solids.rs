@@ -1,6 +1,6 @@
 //! Bodies that are solids, and how their parts join.
 
-use crate::rig::{Ring, cuboid, frame, inside_out, moved, prism, rect, shuffled, with};
+use crate::rig::{Ring, cuboid, frame, inside_out, moved, prism, rect, shuffled, star, with};
 use ludwig_kernel::{Body, Counts};
 use ludwig_math::transform::Transform;
 use ludwig_math::vec::{Dir3, Point3, Vec3};
@@ -33,12 +33,6 @@ fn a_cavity_and_two_parts_side_by_side_are_solids_too() {
     assert_eq!(Body::new(inner).unwrap().counts().shells, 3);
     let apart = with(cuboid(), prism(&rect(4.1, 0.0, 6.0, 3.0), &[], 0.0, 2.0));
     assert_eq!(Body::new(apart).unwrap().counts().shells, 2);
-}
-
-/// A ring round the origin: one radius a direction, so it never crosses itself.
-fn star(radii: &[f64]) -> Ring {
-    let turn = std::f64::consts::TAU / radii.len() as f64;
-    radii.iter().enumerate().map(|(i, r)| (r * (i as f64 * turn).cos(), r * (i as f64 * turn).sin())).collect()
 }
 
 fn area(r: &Ring) -> f64 {
