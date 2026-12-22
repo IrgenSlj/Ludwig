@@ -37,6 +37,10 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   others as holes, a depth, and one plane for each place it stands. It is versioned, undone and merged as an item is.
   The book checks a part when it is written and never works out its shape. A path opened or deleted later leaves the
   part as written, and the engine says why it has no shape. A book without parts keeps its bytes.
+- **Built (L4, second part, 2026-12-22):** the engine follows the book and keeps no history of its own, so an edit, its
+  undo, a merge and a reopened file are one case. It compares what a part is made from, not versions: a part is built
+  again only when its paths or its depth change. A face is named by the figure's curve that swept it, the same name a
+  dimension or a pick uses, so no second set of names is kept. A part that cannot be built says why; the rest stand.
 - **Built (L3, last part, 2026-12-22):** a pick through a view is made in the figure, in model mm: the pointer is taken
   back through the view, so the 1:50 and the 1:10 view name the same curve and a target is as near on screen in both. A
   dimension begun in one view is finished in it, and its line lies on the page. Move edge changes the figure, so every

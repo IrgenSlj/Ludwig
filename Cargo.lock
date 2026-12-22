@@ -653,8 +653,11 @@ dependencies = [
 name = "ludwig-engine"
 version = "0.0.0"
 dependencies = [
+ "ludwig-book",
  "ludwig-geometry",
  "ludwig-kernel",
+ "ludwig-math",
+ "ludwig-plane",
  "serde",
  "serde_json",
 ]

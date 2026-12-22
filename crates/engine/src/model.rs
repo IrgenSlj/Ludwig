@@ -293,44 +293,73 @@ impl Document {
 
     fn part_geometry(&self, part: &Part) -> Result<PartGeometry, CommandError> {
         let tol = self.policy.coincidence_tol_mm;
-        let band = self.policy.near_coincident_reject_band_mm;
         let outer =
             Profile::new(part.outer.segments()?, tol).map_err(|e| CommandError::new(e.code(), e.to_string()))?;
         let depth = PositiveDepthMm::from_mm(part.depth_mm).map_err(|e| CommandError::new(e.code(), e.to_string()))?;
         let mut openings = Vec::with_capacity(part.openings.len());
-        let mut placed: Vec<(Profile, (DVec2, DVec2))> = Vec::new();
         for o in &part.openings {
-            let (lo, hi) = (v2(o.min), v2(o.max));
-            let rect = Profile::rectangle(&format!("opening{}", o.id.0), lo, hi, tol)
+            let rect = Profile::rectangle(&format!("opening{}", o.id.0), v2(o.min), v2(o.max), tol)
                 .map_err(|e| CommandError::new(e.code(), format!("opening {}: {e}", o.id)))?;
-            let corners = [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)];
-            if !corners.iter().all(|&c| outer.contains_point(c)) {
-                return Err(CommandError::new("cut_not_inside", format!("opening {} is not inside the outline", o.id)));
-            }
-            let c = outer.clearance_to(&rect, tol);
-            if c.distance_mm < band {
-                return Err(CommandError::new(
-                    "near_coincident_cut",
-                    format!(
-                        "opening {} is {:.4} mm from the outline, inside the {band} mm reject band",
-                        o.id, c.distance_mm
-                    ),
-                ));
-            }
-            for (other, (olo, ohi)) in &placed {
-                let overlap = lo.x <= ohi.x && olo.x <= hi.x && lo.y <= ohi.y && olo.y <= hi.y;
-                if overlap || rect.clearance_to(other, tol).distance_mm < band {
-                    return Err(CommandError::new(
-                        "openings_too_close",
-                        format!("opening {} overlaps or is within {band} mm of another opening", o.id),
-                    ));
-                }
-            }
-            placed.push((rect.clone(), (lo, hi)));
             openings.push(rect);
         }
+        check_region(&outer, &openings, |i| format!("opening {}", part.openings[i].id), self.policy)?;
         Ok(PartGeometry { outer, depth, openings })
     }
+}
+
+/// Checks that each hole lies inside the outline and clear of the others, `called` giving a hole's name in a refusal.
+/// Boundaries a band apart do not cross, so one point of each settles which side of the other it lies on.
+pub(crate) fn check_region(
+    outer: &Profile,
+    holes: &[Profile],
+    called: impl Fn(usize) -> String,
+    policy: Policy,
+) -> Result<(), CommandError> {
+    let (tol, band) = (policy.coincidence_tol_mm, policy.near_coincident_reject_band_mm);
+    let starts = |p: &Profile| p.segments().iter().map(|s| s.curve.start()).collect::<Vec<_>>();
+    // Most pairs of holes are settled by their boxes; only near ones are compared curve by curve.
+    let reach: Vec<_> = holes.iter().map(reach).collect();
+    let apart = |a: &(DVec2, DVec2), b: &(DVec2, DVec2), by: f64| {
+        (a.0 - b.1).max_element() > by || (b.0 - a.1).max_element() > by
+    };
+    for (i, hole) in holes.iter().enumerate() {
+        if !starts(hole).iter().all(|&c| outer.contains_point(c)) {
+            return Err(CommandError::new("cut_not_inside", format!("{} is not inside the outline", called(i))));
+        }
+        let c = outer.clearance_to(hole, tol);
+        if c.distance_mm < band {
+            return Err(CommandError::new(
+                "near_coincident_cut",
+                format!("{} is {:.4} mm from the outline, inside the {band} mm reject band", called(i), c.distance_mm),
+            ));
+        }
+        for (other, far) in holes[..i].iter().zip(&reach) {
+            if apart(&reach[i], far, band) {
+                continue;
+            }
+            let within = |a: &Profile, b: &Profile| a.contains_point(starts(b)[0]);
+            if hole.clearance_to(other, tol).distance_mm < band || within(hole, other) || within(other, hole) {
+                return Err(CommandError::new(
+                    "openings_too_close",
+                    format!("{} overlaps or is within {band} mm of another opening", called(i)),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A box that holds the whole boundary; an arc counts as its full circle.
+fn reach(p: &Profile) -> (DVec2, DVec2) {
+    let (mut lo, mut hi) = (DVec2::INFINITY, DVec2::NEG_INFINITY);
+    for s in p.segments() {
+        let (a, b) = match s.curve {
+            Curve2::Line { from, to } => (from.min(to), from.max(to)),
+            Curve2::Arc { center, radius, .. } => (center - radius, center + radius),
+        };
+        (lo, hi) = (lo.min(a), hi.max(b));
+    }
+    (lo, hi)
 }
 
 #[cfg(test)]

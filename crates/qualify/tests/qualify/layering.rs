@@ -26,7 +26,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("geometry", &["ludwig-math"]),
     ("geometry-occt", &["ludwig-geometry"]),
     ("geometry-truck", &["ludwig-geometry"]),
-    ("engine", &["ludwig-geometry"]),
+    // It reads the book's parts and the paths they name; it never writes a book.
+    ("engine", &["ludwig-book", "ludwig-geometry", "ludwig-math", "ludwig-plane"]),
     ("qualify", &["ludwig-geometry"]),
     ("preview", &["ludwig-engine", "ludwig-geometry"]),
     // Export attributes over the preview's routes, on the test kernel, for the test site only.

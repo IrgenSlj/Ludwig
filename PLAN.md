@@ -11,7 +11,7 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D engine for parts with straight outlines (K2a). Preview 0 runs the 3D comparison host.
-- **Next: the linked opening**, step L4, parts in the book. The drawing book is the one project document (V93).
+- **Next: the linked opening**, step L4, last part, making a part. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -53,10 +53,13 @@ Done 2026-12-22:
   hand and by call. Pages and figures show apart, each with its own place on the screen.
 - L3, last part, **picking through a view**: a dimension on the page and Move edge take the figure's own curve, the same
   one from the 1:50 and the 1:10 view, by hand and by call. Widened in one view, the opening measures 1,000 in both.
+- L4, first two parts, **parts in the book**: a solid is a record that names a figure's paths, a depth and its places,
+  and the engine follows it. Each of six frames is 52,524,000 mm³, loses 2,124,000 mm³ when the opening is widened, and
+  comes back with the drawing in one undo. An edit beside a wall of 900 openings costs it 0.6 ms (229 before).
 
 | Step | Work | Done when |
 |---|---|---|
-| L4 | Parts in the book, evaluated by the engine | Each of the six solids is 52,524,000 mm³ and loses 2,124,000 mm³. One undo restores drawing and solids. Reopening and rebuilding give the same geometry. The pad builds without 3D. |
+| L4 | Make a part, by hand and by call | The frame's outline is picked in the figure and 90 mm typed: the opening inside is its hole, and the call gives the same record. One undo takes it back. The parts of a book are listed for a program. |
 | L5 | The edit as a proposal, and the browser | The proposal names the two jambs, six occurrences and the sheets it changes; a hand edit makes it stale. A missing or ambiguous face name blocks the write that needs it. The page wakes 3D only when asked, shows measurement quality apart from validity, and reopens. The separate 3D page goes, with `preview-web`, its check and the engine's own session and file; the local server and the file lock stay. |
 
 ### Drawings that can leave (V98)

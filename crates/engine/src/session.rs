@@ -12,19 +12,16 @@ use std::sync::Arc;
 
 use ludwig_geometry::DVec3;
 use ludwig_geometry::kernel::{
-    BackendInfo, Deflection, DisplayMesh, KernelAdapter, KernelError, KernelErrorCode, MeasurementMethod, SectionLoop,
-    SectionPlane, ShapeKey, StepWrite,
+    BackendInfo, DisplayMesh, KernelAdapter, MeasurementMethod, SectionLoop, SectionPlane, ShapeKey, StepWrite,
 };
 use ludwig_geometry::units::LengthUnit;
 use serde::Serialize;
 
+use crate::build::{self, kernel_error};
 use crate::command::Command;
-use crate::model::{CommandError, Document, EntityId, Part, PartGeometry};
+use crate::model::{CommandError, Document, EntityId, Part};
 use crate::naming;
 use crate::section::{self, Axis, CutLoop, Occurrence, SectionView};
-
-/// Display tessellation bounds, independent of the adapter's measurement method.
-pub const DISPLAY_DEFLECTION: Deflection = Deflection { linear_mm: 0.05, angular_rad: 0.25 };
 
 /// Undo depth. Documents are small; whole snapshots keep undo trivially exact.
 const UNDO_LIMIT: usize = 200;
@@ -76,10 +73,6 @@ struct Prepared {
 /// Same exact geometry; the name does not matter.
 fn same_geometry(a: &Part, b: &Part) -> bool {
     a.outer == b.outer && a.depth_mm == b.depth_mm && a.openings == b.openings
-}
-
-fn kernel_error(e: KernelError) -> CommandError {
-    CommandError::new(e.code.as_str(), e.to_string())
 }
 
 pub struct Session {
@@ -302,56 +295,21 @@ fn world_span(occ: &Occurrence, report: &PartReport, n: DVec3) -> (f64, f64) {
     })
 }
 
-/// Extrudes the outline round its openings and measures the result.
+/// Builds a part of the document from its checked geometry.
 fn build(kernel: &mut dyn KernelAdapter, doc: &Document, part: &Part) -> Result<Built, CommandError> {
     let g = doc.geometry(part)?;
-    let shape = kernel.extrude(&g.outer, &g.openings, 0.0, g.depth).map_err(kernel_error)?;
-    measure(kernel, shape, part, &g, doc.policy.coincidence_tol_mm).inspect_err(|_| kernel.release(shape))
-}
-
-fn measure(
-    kernel: &mut dyn KernelAdapter,
-    shape: ShapeKey,
-    part: &Part,
-    g: &PartGeometry,
-    tol: f64,
-) -> Result<Built, CommandError> {
-    let v = kernel.validate(shape).map_err(kernel_error)?;
-    if v.solids != 1 || v.closed_shells != v.shells || v.shells == 0 {
-        return Err(CommandError::new(
-            "kernel_invalid_result",
-            format!("part {} is not one closed solid: {v:?}", part.id),
-        ));
-    }
-    let mut diagnostics = Vec::new();
-    if !v.valid {
-        diagnostics.push("the kernel could not verify this solid's geometry".to_owned());
-    }
-    let mass = kernel.mass(shape).map_err(kernel_error)?;
-    let bounds = kernel.bounds(shape).map_err(kernel_error)?;
-    let mesh = kernel.tessellate(shape, DISPLAY_DEFLECTION).map_err(kernel_error)?;
-    let names = match kernel.faces(shape) {
-        Ok(faces) => naming::name_faces(g, &faces, tol),
-        Err(e) if e.code == KernelErrorCode::Unsupported => Vec::new(),
-        Err(e) => return Err(kernel_error(e)),
-    };
-    if names.iter().any(|n| n.len() != 1) {
-        diagnostics.push(format!(
-            "{} of {} faces have no single generative name",
-            names.iter().filter(|n| n.len() != 1).count(),
-            names.len()
-        ));
-    }
+    let made = build::solid(kernel, &g, &part.id, doc.policy.coincidence_tol_mm)?;
     let report = PartReport {
         part: part.id,
-        volume_mm3: mass.volume_mm3,
-        area_mm2: mass.surface_area_mm2,
-        bounds_min: bounds.min,
-        bounds_max: bounds.max,
-        faces: v.faces,
-        edges: v.edges,
-        verified: v.valid,
-        diagnostics,
+        volume_mm3: made.mass.volume_mm3,
+        area_mm2: made.mass.surface_area_mm2,
+        bounds_min: made.bounds.min,
+        bounds_max: made.bounds.max,
+        faces: made.validity.faces,
+        edges: made.validity.edges,
+        verified: made.validity.valid,
+        diagnostics: made.diagnostics,
     };
-    Ok(Built { def: part.clone(), shape, report, mesh: Arc::new(mesh), generation: 0, names: Arc::new(names) })
+    let names = Arc::new(naming::names(&g, &made.faces));
+    Ok(Built { def: part.clone(), shape: made.shape, report, mesh: made.mesh, generation: 0, names })
 }

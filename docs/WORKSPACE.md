@@ -25,7 +25,7 @@ The live graph for a host depends on its selected features.
 | llm | 2 | Model stream request, reply events and assembled message. No transport | — | — |
 | book | 3 | [The document](SKETCHBOOK.md#layers). Codec, merge, sheets, items, parts as records, snap references, edits with history, geometry derived from a book, inspection and the issued page | material, math, plane | — |
 | qualify | 3 | Fixture schema, harness revisions, comparison runner and report | geometry | geometry-truck |
-| engine | 4 | Preview model, typed commands, session, undo, build cache, mesh generations, grids, persistence, sections and generated names | geometry | kernel |
+| engine | 4 | The solids of a book's parts, kept up with the book, each face named by the curve that swept it. Preview model, typed commands, session, undo, build cache, mesh generations, grids, persistence, sections and generated names | book, geometry, math, plane | kernel |
 | sketchbook | 4 | [The Pad](SKETCHBOOK.md#layers). The session that is a book's one writer, tools and instruments, scene and wire records | book, material, math, ops, plane | — |
 | drafting | 5 | 2D tools plugged into the book session, typed calls, reference resolution, transforms, hatches and dimensions. Local analysis by default | book, material, math, ops, plane, sketchbook | — |
 | agent | 5 | [Drawing port and tools](AGENT-MODEL.md), session adapter, checks, proposals, approval and direct loop | book, llm, sketchbook | drafting |
@@ -47,7 +47,7 @@ boundary with its first test. The [queue](../PLAN.md#now-and-next) determines wh
 | Profile handoff | `geometry` measures profiles and sections with `math` (V51.6). At Linked 2D, when a drawing first hands over a region, add `plane` for checked loop sets. Keep coordinate conversion at the boundary. | The same holes, orientation, area and source intervals survive drafting and extrusion |
 | K2 | Done at K2a: `kernel` implements the adapter on `geometry` and `math`, and a host injects it into `engine`. Import `plane` when planar work first needs it. | Checker rejects damaged bodies. The engine runs the prism fixture without importing an implementation |
 | First linked figure | A placed view is an item in `book`, a part a plain record beside the sheets (V93). No new crate. | An old file reopens with the same bytes. Two views share one figure before adding the solid |
-| First linked edit | In `engine`, separate evaluation from the preview's session. Evaluation reads parts from the document (a new import of `book`) and uses `geometry`. Domain commands prepare changes and the book's session alone publishes. | One history entry covers the figure, feature and sheets. Cancellation and stale work publish nothing |
+| First linked edit | Evaluation is apart from the preview's session: `engine::solids` reads parts from the document and uses `geometry`. Domain commands prepare changes and the book's session alone publishes. | One history entry covers the figure, feature and sheets. Cancellation and stale work publish nothing |
 | Native jobs | Compose document ports in the host. A job calls the same commands and output code. Separate CLI options for preview and qualification when building the first worker. | Inspect and issue without window, server, comparison backend or model provider. Check the resolved release graph |
 
 Keep the current crate names through these moves. A new stage preset, agent role or output format starts
