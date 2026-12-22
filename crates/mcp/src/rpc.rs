@@ -8,6 +8,8 @@ pub const METHOD_NOT_FOUND: i64 = -32601;
 pub const INVALID_PARAMS: i64 = -32602;
 /// A request before `initialize` (a server-defined code of the versions that open with it).
 pub const NOT_INITIALIZED: i64 = -32002;
+/// Over HTTP, a stateless request whose headers do not say what its body says.
+pub const HEADER_MISMATCH: i64 = -32020;
 /// A stateless request the client cannot be served without a capability it did not declare.
 pub const MISSING_CAPABILITY: i64 = -32021;
 /// A stateless request in a version not served; its data lists those that are.

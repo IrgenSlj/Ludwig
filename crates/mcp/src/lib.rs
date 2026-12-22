@@ -1,6 +1,7 @@
 //! The agent's tools over the Model Context Protocol (docs/AGENT-MODEL.md "Hosts"), with no I/O of its own. A host
 //! reads a line from the client and gives it to [`Server::handle`] with the document, then writes the line
-//! returned, if any; [`serve`] does that over any reader and writer, its standard input and output on stdio. The
+//! returned, if any; [`serve`] does that over any reader and writer, its standard input and output on stdio, and
+//! [`http`] has the rules for a host that takes each message as an HTTP POST. The
 //! tools are `ludwig_agent::tools`: this crate frames them for the protocol and never describes one again.
 //!
 //! Both kinds of version are served, on one connection if the client likes ([`VERSIONS`]). The stateless one needs
@@ -17,6 +18,7 @@
 #![forbid(unsafe_code)]
 
 mod ask;
+pub mod http;
 mod rpc;
 mod stateless;
 mod stdio;
@@ -24,8 +26,8 @@ mod stdio;
 pub use stdio::serve;
 
 pub use rpc::{
-    INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND, MISSING_CAPABILITY, NOT_INITIALIZED, PARSE_ERROR,
-    UNSUPPORTED_VERSION,
+    HEADER_MISMATCH, INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND, MISSING_CAPABILITY, NOT_INITIALIZED,
+    PARSE_ERROR, UNSUPPORTED_VERSION,
 };
 
 use ask::Asking;
@@ -115,13 +117,21 @@ impl Server {
         }
         match rpc::read(line) {
             Err(fault) => Some(fault.line()),
-            Ok(Message::Notification { method, params }) => self.notified(&method, &params),
-            Ok(Message::Response { id, result }) => self.resume(doc, &id, result),
-            Ok(Message::Request { id, method, params }) => Some(match self.request(doc, &id, &method, &params) {
-                Ok(Reply::Answer(result)) => rpc::result(&id, result),
-                Ok(Reply::Ask(line)) => line,
-                Err(fault) => fault.line(),
-            }),
+            Ok(message) => self.take(doc, message).map(|answer| answer.unwrap_or_else(|fault| fault.line())),
+        }
+    }
+
+    /// Answers one message read: the line to send back, or the error.
+    fn take(&mut self, doc: &mut dyn Document, message: Message) -> Option<Result<String, Fault>> {
+        match message {
+            Message::Notification { method, params } => self.notified(&method, &params).map(Ok),
+            Message::Response { id, result } => self.resume(doc, &id, result).map(Ok),
+            Message::Request { id, method, params } => {
+                Some(self.request(doc, &id, &method, &params).map(|reply| match reply {
+                    Reply::Answer(result) => rpc::result(&id, result),
+                    Reply::Ask(line) => line,
+                }))
+            }
         }
     }
 

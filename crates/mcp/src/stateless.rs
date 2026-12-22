@@ -12,7 +12,7 @@ use serde_json::{Map, Value, json};
 /// The stateless version.
 pub const VERSION: &str = VERSIONS[0];
 
-const META_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
+pub const META_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
 const META_CAPABILITIES: &str = "io.modelcontextprotocol/clientCapabilities";
 
 /// How long a list keeps, in milliseconds: the tools never change while the server runs.
