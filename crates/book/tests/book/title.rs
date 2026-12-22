@@ -61,6 +61,7 @@ impl Drawn {
                     within: None,
                     copy: false,
                     mirrored: false,
+                    fit: Default::default(),
                 }),
             )
         };

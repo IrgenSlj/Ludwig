@@ -55,8 +55,15 @@ fn scene(within: Option<Rect>) -> (Book, History) {
         scale: 100.0 / CSS_PX_PER_MM,
     };
     let a4 = Some(Rect { min: p(0.0, 0.0), max: p(210.0, 297.0) });
-    let view =
-        Body::View(View { of: sid("plan"), scale: 100.0, without: vec![], within, copy: false, mirrored: false });
+    let view = Body::View(View {
+        of: sid("plan"),
+        scale: 100.0,
+        without: vec![],
+        within,
+        copy: false,
+        mirrored: false,
+        fit: Default::default(),
+    });
     let edits = vec![
         sheet("plan", plan),
         add("plan", "first", line(p(0.0, 0.0), p(4000.0, 0.0))),
@@ -176,7 +183,15 @@ fn its_part_changes_in_one_step_and_what_it_shows_stays_where_it_lies() {
 fn a_view_is_placed_by_the_middle_of_its_part_and_an_empty_part_leaves_its_mark_there() {
     let (mut book, mut h) = scene(None);
     let plan = book.sheet(&sid("plan")).unwrap();
-    let v = View { of: sid("plan"), scale: 100.0, without: vec![], within: Some(PART), copy: false, mirrored: false };
+    let v = View {
+        of: sid("plan"),
+        scale: 100.0,
+        without: vec![],
+        within: Some(PART),
+        copy: false,
+        mirrored: false,
+        fit: Default::default(),
+    };
     assert_eq!(
         placed::centred(&book, plan, &v, p(105.0, 148.0)).t,
         Vec2::new(85.0, 128.0),

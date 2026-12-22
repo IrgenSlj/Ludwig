@@ -254,6 +254,7 @@ fn figure() -> String {
         within: None,
         copy: false,
         mirrored: false,
+        fit: Default::default(),
     });
     let edits = vec![
         sheet("frame", Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) }),

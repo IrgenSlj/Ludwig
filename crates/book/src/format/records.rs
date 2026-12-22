@@ -2,6 +2,7 @@
 //! […]}`); a field at its default is left out when written and taken as the default when absent.
 
 use crate::Vec2;
+use crate::family::{Fit, Values};
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::layer::{LayerId, Layered, Own};
@@ -102,7 +103,8 @@ impl ToJson for SheetHead {
             .field_if(self.opacity != 1.0, "opacity", &self.opacity)
             .field_if(self.title.is_some(), "title", &self.title)
             .field_if(self.print.is_some(), "print", &self.print)
-            .field_if(self.legend, "legend", &self.legend);
+            .field_if(self.legend, "legend", &self.legend)
+            .field_if(self.family.is_some(), "family", &self.family);
     }
 }
 
@@ -125,6 +127,7 @@ impl FromJson for SheetHead {
             title: f.opt("title")?,
             print: f.opt("print")?,
             legend: f.or("legend", false)?,
+            family: f.opt("family")?,
         })
     }
 }
@@ -423,6 +426,8 @@ impl ToJson for Body {
                     .field_if(v.within.is_some(), "within", &v.within)
                     .field_if(v.copy, "copy", &v.copy)
                     .field_if(v.mirrored, "mirrored", &v.mirrored)
+                    .field_if(v.fit.kind.is_some(), "type", &v.fit.kind)
+                    .field_if(!v.fit.values.0.is_empty(), "values", &v.fit.values)
             }
         };
     }
@@ -575,6 +580,7 @@ impl FromJson for Body {
                     within: f.opt("within")?,
                     copy: f.or("copy", false)?,
                     mirrored: f.or("mirrored", false)?,
+                    fit: Fit { kind: f.opt("type")?, values: f.or("values", Values::default())? },
                 };
                 if view.scale <= 0.0 {
                     return Err(Error::new("N of 1:N, above zero").in_field("scale"));
@@ -712,6 +718,7 @@ mod tests {
             within: None,
             copy: false,
             mirrored: false,
+            fit: Fit { kind: Some("800".into()), values: Values(vec![("width".into(), 820.5)]) },
         }));
     }
 

@@ -15,6 +15,7 @@ use crate::beside;
 use crate::cache::Derived;
 use crate::cut;
 use crate::dimension;
+use crate::family::{self, Values};
 use crate::hatch;
 use crate::hit::Bounds;
 use crate::layer::LayerDef;
@@ -190,7 +191,7 @@ fn behind<'a>(book: &'a Book, page: &Sheet) -> Vec<Behind<'a>> {
         let (Some(figure), Some(scale)) = (placed::figure(book, item), placed::scale(item)) else { continue };
         if let Some(b) = all.iter_mut().find(|b| b.figure.id() == figure.id()) {
             b.scale = b.scale.max(scale);
-        } else if let Some(extent) = placed::extent(book, figure) {
+        } else if let Some(extent) = placed::extent(book, figure, &Default::default()) {
             all.push(Behind { figure, extent, scale, shift: Vec2::ZERO });
         }
     }
@@ -273,12 +274,16 @@ fn plain(text: &str) -> String {
     out
 }
 
+/// A block as a copy has it. The format has no named values that other programs read, so each set of them that is used is a
+/// plain block of its own.
+type Cast = (SheetId, Values);
+
 /// What is drawn, as it is written, and what is lost.
 struct Draw<'a> {
     book: &'a Book,
     out: Out,
-    /// The name in the file of each block that is in it, or is being drawn into it.
-    named: Vec<(SheetId, String)>,
+    /// The name in the file of each block that is in it, or is being drawn into it, at each set of values.
+    named: Vec<(Cast, String)>,
     /// Whether it lies in the model behind a page, whose hatches are lines on the paper.
     behind: bool,
     lost: Vec<(ItemId, &'static str)>,
@@ -397,14 +402,28 @@ impl<'a> Draw<'a> {
         let Some(block) = placed::figure(self.book, item) else {
             return self.lose(item, "a copy whose block is gone");
         };
-        let known = self.named.iter().find(|(id, _)| *id == view.of).map(|(_, name)| name.clone());
+        let shift = family::shift(block, &view.fit);
+        let cast = (view.of.clone(), family::given(&shift, block));
+        let known = self.named.iter().find(|(of, _)| *of == cast).map(|(_, name)| name.clone());
         // Two books merged can hold a block in itself, which no edit makes.
         if known.as_ref().is_some_and(|name| self.out.blocks.iter().all(|b| b.name != *name)) {
             return self.lose(item, "a copy of a block in itself");
         }
         let name = known.unwrap_or_else(|| {
-            let kept = kept_name(&block.head.name);
-            let kept = if kept.is_empty() { "Block".to_owned() } else { kept };
+            let mut kept = kept_name(&block.head.name);
+            if kept.is_empty() {
+                kept.push_str("Block");
+            }
+            // As its type is called, or by the values it has.
+            match &view.fit.kind {
+                _ if shift.is_empty() => {}
+                Some(kind) if view.fit.values.0.is_empty() => kept = format!("{kept} {}", kept_name(kind)),
+                _ => cast
+                    .1
+                    .0
+                    .iter()
+                    .for_each(|(name, is)| kept = format!("{kept} {} {}", kept_name(name), family::mm(*is))),
+            }
             let taken = |name: &str| self.named.iter().any(|(_, n)| n.eq_ignore_ascii_case(name));
             let mut name = kept.clone();
             let mut n = 1;
@@ -412,7 +431,7 @@ impl<'a> Draw<'a> {
                 n += 1;
                 name = format!("{kept}-{n}");
             }
-            self.named.push((view.of.clone(), name.clone()));
+            self.named.push((cast, name.clone()));
             Out::block(
                 self,
                 |d| &mut d.out,
@@ -420,7 +439,7 @@ impl<'a> Draw<'a> {
                 |d| {
                     let behind = d.behind;
                     for item in block.live().filter(placed::drawn).filter(|i| !behind || in_model(i)) {
-                        d.item(item, &Place::IDENTITY, true);
+                        d.item(&family::seen(item, &shift), &Place::IDENTITY, true);
                     }
                 },
             );

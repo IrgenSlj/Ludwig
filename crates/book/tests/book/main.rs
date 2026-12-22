@@ -13,6 +13,7 @@ mod dxf_layers;
 mod dxf_page;
 mod dxf_read;
 mod dxf_words;
+mod families;
 mod frames;
 mod golden;
 mod inspect;

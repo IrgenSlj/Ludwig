@@ -78,6 +78,7 @@ pub fn book() -> Book {
                 within: None,
                 copy: false,
                 mirrored: false,
+                fit: Default::default(),
             }),
         ),
         add(&figure, "arch", Pen::default(), arch()),

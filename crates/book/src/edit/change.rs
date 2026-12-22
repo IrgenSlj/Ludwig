@@ -3,6 +3,7 @@
 use super::index::Index;
 use super::{Change, Edit, EditError, MAX_NOTE, Stamp, State, bump, fresh};
 use crate::Point2;
+use crate::family::{Family, Fit};
 use crate::hatch;
 use crate::layer::{Layer, LayerId, Layered};
 use crate::model::{
@@ -82,6 +83,7 @@ fn check_view(book: &Book, page: &Sheet, view: &View) -> Result<(), EditError> {
     if !placed::is_figure(figure) {
         return Err(EditError::Invalid("a view shows a sheet on a plane, drawn in model mm"));
     }
+    check_fit(figure, figure.head.family.as_ref(), &view.fit)?;
     match view.copy {
         false if placed::holds_views(&page.head.anchor) => Ok(()),
         false => Err(NOT_ITS_PAPER),
@@ -90,6 +92,17 @@ fn check_view(book: &Book, page: &Sheet, view: &View) -> Result<(), EditError> {
             Err(EditError::Invalid("that block holds this figure, which would be in itself"))
         }
         true => Ok(()),
+    }
+}
+
+const NO_TYPE: &str = "only a copy has a type or values of its own; a view on paper shows the block as drawn";
+
+/// Whether a block can be drawn at what a copy asks of it.
+fn check_fit(block: &Sheet, family: Option<&Family>, fit: &Fit) -> Result<(), EditError> {
+    match family {
+        _ if fit.is_drawn() => Ok(()),
+        Some(family) => family.fits(block, fit, fit.kind.as_deref().unwrap_or("")).map_err(EditError::Breaks),
+        None => Err(EditError::Breaks(format!("{} has no named values", block.head.name))),
     }
 }
 
@@ -168,6 +181,7 @@ pub(super) fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
         }
         Body::View(v) => match v.within {
             Some(r) if !r.is_open() || v.copy => Err(EditError::Invalid(NO_PART)),
+            _ if !v.copy && !v.fit.is_drawn() => Err(EditError::Invalid(NO_TYPE)),
             _ if v.mirrored && !v.copy => Err(EditError::Invalid("a view on paper is not mirrored")),
             _ => check_scale(v.scale),
         },
@@ -345,6 +359,7 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
                     title: None,
                     print: None,
                     legend: false,
+                    family: None,
                 }),
             }
         }
@@ -459,6 +474,36 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             head.legend = legend;
             bump(&mut head.meta, stamp);
             Change { before, after: State::Head(head) }
+        }
+        Edit::SetFamily { sheet, family } => {
+            let block = open_sheet(book, &sheet)?;
+            if !placed::is_block(block) {
+                return Err(EditError::Invalid("named values are a block's"));
+            }
+            if let Some(family) = &family {
+                family.check(block).map_err(EditError::Breaks)?;
+            }
+            for item in book.sheets.iter().filter(|s| !s.head.meta.deleted).flat_map(Sheet::live) {
+                if let Body::View(view) = &item.body
+                    && view.of == sheet
+                {
+                    check_fit(block, family.as_ref(), &view.fit)?;
+                }
+            }
+            let mut head = block.head.clone();
+            let before = Some(State::Head(head.clone()));
+            head.family = family;
+            bump(&mut head.meta, stamp);
+            Change { before, after: State::Head(head) }
+        }
+        Edit::FitView { sheet, id, fit } => {
+            let item = live_item(book, index, &sheet, &id)?;
+            let Body::View(view) = &item.body else { return Err(EditError::Invalid(NO_TYPE)) };
+            let block = live_sheet(book, &view.of)?;
+            check_fit(block, block.head.family.as_ref(), &fit)?;
+            let body = Body::View(View { fit, ..view.clone() });
+            check_body(&body, item.size)?;
+            item_change(sheet, item, &|i| i.body = body.clone())
         }
         Edit::Add { sheet, id, pen, layer, body } => {
             let s = open_sheet(book, &sheet)?;

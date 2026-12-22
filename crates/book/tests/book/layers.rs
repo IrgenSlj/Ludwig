@@ -78,7 +78,15 @@ fn scene() -> (Book, History) {
         add(
             "page",
             "view",
-            Body::View(View { of: plan(), scale: 50.0, without: vec![], within: None, copy: false, mirrored: false }),
+            Body::View(View {
+                of: plan(),
+                scale: 50.0,
+                without: vec![],
+                within: None,
+                copy: false,
+                mirrored: false,
+                fit: Default::default(),
+            }),
         ),
     ];
     commit(&mut book, &mut h, edits, st(1)).unwrap();

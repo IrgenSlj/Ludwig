@@ -11,6 +11,7 @@ mod index;
 mod recut;
 
 use crate::Vec2;
+use crate::family::{Family, Fit};
 use crate::json::{self, ToJson};
 use crate::layer::{Layer, LayerDef, LayerId, Own};
 use crate::model::{
@@ -97,6 +98,18 @@ pub enum Edit {
     TitleSheet {
         sheet: SheetId,
         title: Option<Title>,
+    },
+    /// A block's named values and types, or `None` for a plain block. Each type and each end of a range is drawn first, and
+    /// a copy's type is not taken away.
+    SetFamily {
+        sheet: SheetId,
+        family: Option<Family>,
+    },
+    /// The type a copy is of its block, and the values it has of its own.
+    FitView {
+        sheet: SheetId,
+        id: ItemId,
+        fit: Fit,
     },
     /// A new stroke, line, fill or note, painted above everything on the sheet. On a layer, it keeps as its own what
     /// its pen has other than the layer's look.
@@ -255,6 +268,8 @@ pub enum EditError {
     /// The id is taken (deleted things keep their ids).
     Exists(String),
     Invalid(&'static str),
+    /// What a block's rules would break, by name.
+    Breaks(String),
     Order(OrderError),
 }
 
@@ -269,6 +284,7 @@ impl std::fmt::Display for EditError {
             EditError::Locked(name) => write!(f, "{name} is locked"),
             EditError::Exists(id) => write!(f, "id `{id}` is taken"),
             EditError::Invalid(why) => write!(f, "invalid edit: {why}"),
+            EditError::Breaks(why) => f.write_str(why),
             EditError::Order(e) => e.fmt(f),
         }
     }

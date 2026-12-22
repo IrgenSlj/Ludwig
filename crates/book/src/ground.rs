@@ -222,6 +222,7 @@ mod tests {
             title: None,
             print: None,
             legend: false,
+            family: None,
         }
     }
 

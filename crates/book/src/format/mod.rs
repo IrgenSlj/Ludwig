@@ -4,10 +4,11 @@
 mod fill;
 mod records;
 
+use crate::Point2;
 use crate::json;
 use crate::model::{Body, Book, FORMAT, Item};
+use crate::placed::{self, Source};
 use crate::refs::Curves;
-use crate::{Point2, placed};
 use ludwig_math::tol::Tol;
 
 /// Why a file was refused.
@@ -61,7 +62,7 @@ impl Book {
 fn check_constructions(book: &mut Book) {
     let tol = Tol::RESOLUTION;
     let kept = |item: &Item| matches!(&item.body, Body::Dimension(d) if d.on.iter().any(Option::is_some));
-    let mut curves: Vec<(&str, Curves)> = Vec::new();
+    let mut curves: Vec<(Source, Curves)> = Vec::new();
     let mut lost: Vec<(usize, usize, usize)> = Vec::new();
     for (s, sheet) in book.sheets.iter().enumerate() {
         if !sheet.live().any(kept) {
@@ -72,9 +73,8 @@ fn check_constructions(book: &mut Book) {
             let Body::Dimension(d) = &item.body else { continue };
             let from = placed::source(book, sheet, &views, d);
             let read = from.map(|from| {
-                let id = from.sheet.head.meta.id.as_str();
-                let at = curves.iter().position(|(s, _)| *s == id).unwrap_or_else(|| {
-                    curves.push((id, Curves::of(from.sheet, tol)));
+                let at = curves.iter().position(|(s, _)| s.reads(&from)).unwrap_or_else(|| {
+                    curves.push((from, Curves::read(&from, tol)));
                     curves.len() - 1
                 });
                 (from, at)

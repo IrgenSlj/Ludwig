@@ -91,6 +91,8 @@ pub(super) fn follow(
     // The sheets whose scale the batch changed, the dimensions it changed itself, the views it changed with
     // where each lay before, and the paths it changed.
     let (mut rescaled, mut laid, mut views, mut moved) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    // The blocks whose copies may show other edges in other places: their values changed, or what they are measured on.
+    let mut refitted: Vec<&str> = Vec::new();
     let mut declared = handed.iter().peekable();
     for (at, c) in done.iter().enumerate() {
         let handed = declared.next_if(|(i, _)| *i == at).map_or(&[][..], |(_, spans)| spans);
@@ -106,6 +108,7 @@ pub(super) fn follow(
                 if let Body::Path(was) = &b.body
                     && (b.body != item.body || b.place != item.place || item.meta.deleted)
                 {
+                    refitted.push(&sheet.0);
                     moved.push(Moved {
                         sheet: &sheet.0,
                         item: &item.meta.id,
@@ -120,8 +123,13 @@ pub(super) fn follow(
                     });
                 }
             }
-            (Some(State::Head(was)), State::Head(head)) if was.anchor != head.anchor => {
-                rescaled.push(head.meta.id.as_str());
+            (Some(State::Head(was)), State::Head(head)) => {
+                if was.anchor != head.anchor {
+                    rescaled.push(head.meta.id.as_str());
+                }
+                if was.family != head.family {
+                    refitted.push(&head.meta.id);
+                }
             }
             _ => {}
         }
@@ -140,9 +148,13 @@ pub(super) fn follow(
                 let own = laid.binary_search(&(id, item.meta.id.as_str())).is_ok();
                 // The first change of its view in the batch holds where the view lay before all of them.
                 let view = d.through.as_ref().and_then(|v| views.iter().find(|(s, b)| *s == id && b.meta.id == v.0));
+                let refit = |from: Source| {
+                    let fitted = from.view.is_some_and(|v| !v.fit.is_drawn());
+                    fitted && refitted.contains(&from.sheet.head.meta.id.as_str())
+                };
                 let reach = |from: Source| {
                     let made = from.sheet.head.meta.id.as_str();
-                    d.on.iter().flatten().any(|on| moves.reach(made, on))
+                    refit(from) || d.on.iter().flatten().any(|on| moves.reach(made, on))
                 };
                 if !(own || view.is_some() || rescaled.contains(&id) || from.is_none_or(reach)) {
                     return None;
@@ -150,9 +162,13 @@ pub(super) fn follow(
                 let made = from.map_or(id, |from| from.sheet.head.meta.id.as_str());
                 let mut on = carried(d, |key| moves.carry(made, key));
                 let now = here.iter().find(|i| d.through.as_ref().is_some_and(|v| v.0 == i.meta.id));
-                // Another size or turned over: each point is found again, as a move alone does not take it there.
-                let sized = |i: &Item| if let Body::View(v) = &i.body { Some((v.scale, v.mirrored)) } else { None };
-                if view.zip(now).is_some_and(|((_, b), now)| sized(b) != sized(now)) {
+                // Another size, turned over or fitted otherwise: each point is found again, as a move alone does not take it
+                // there.
+                let sized = |a: &Item, b: &Item| match (&a.body, &b.body) {
+                    (Body::View(a), Body::View(b)) => (a.scale, a.mirrored) != (b.scale, b.mirrored) || a.fit != b.fit,
+                    _ => false,
+                };
+                if view.zip(now).is_some_and(|((_, b), now)| sized(b, now)) || from.is_some_and(refit) {
                     on.iter_mut().flatten().for_each(|(_, changed)| *changed = true);
                 }
                 let carry = view.zip(now).filter(|((_, b), now)| !own && b.place != now.place);
@@ -161,22 +177,21 @@ pub(super) fn follow(
             })
             .collect();
         // Only the curves these name are read, once a batch and a sheet they are made on.
-        let mut curves: Vec<(&str, Curves)> = Vec::new();
+        let mut curves: Vec<(Source, Curves)> = Vec::new();
         for from in reached.iter().filter_map(|r| r.from) {
-            let made = from.sheet.head.meta.id.as_str();
-            if curves.iter().any(|(s, _)| *s == made) {
+            if curves.iter().any(|(s, _)| s.reads(&from)) {
                 continue;
             }
-            let there = reached.iter().filter(|r| r.from.is_some_and(|f| f.sheet.head.meta.id == made));
+            let there = reached.iter().filter(|r| r.from.is_some_and(|f| f.reads(&from)));
             let names =
                 there.flat_map(|r| r.on.iter().flatten().filter_map(|(on, _)| on.as_ref())).flat_map(On::curves);
-            curves.push((made, Curves::named(from.sheet, names.map(|key| key.item.0.as_str()).collect(), TOL)));
+            curves.push((from, Curves::named(&from, names.map(|key| key.item.0.as_str()).collect(), TOL)));
         }
         for r in reached {
             let item = r.item;
             let find = |on: &On<CurveRef>| {
                 let from = r.from?;
-                let (_, curves) = curves.iter().find(|(s, _)| *s == from.sheet.head.meta.id)?;
+                let (_, curves) = curves.iter().find(|(s, _)| s.reads(&from))?;
                 curves.locate(on, TOL).map(|p| from.place(p))
             };
             if let Some(mut after) = followed(&r, find) {

@@ -7,7 +7,7 @@
 //!   [`pen`] (medium, size, dash, colour), [`paper`] (stocks and formats), [`scale`] (drawing scales, the scale bar,
 //!   lengths), [`json`] (the text form every type reads and writes).
 //! - Model: [`model`] (book, sheets, items, merge state), [`spans`] (what a path's spans are called), [`refs`] (points
-//!   made from curves), [`part`] (solids as records), [`order`] (order keys),
+//!   made from curves), [`part`] (solids as records), [`family`] (a block's named values), [`order`] (order keys),
 //!   [`format`] (`ludwig.sketch/1`), [`inspect`] (a book read in pages and measured, for a program).
 //! - Derive: [`outline`] (centrelines and ink outlines), [`hatch`] (hatch marks), [`hit`] (eraser tests, windows and
 //!   loops), [`dash`] (broken lines), [`cut`] (marks cut by an eraser), [`dimension`] (a dimension's marks and number),
@@ -30,6 +30,7 @@ pub mod dash;
 pub mod dimension;
 pub mod dxf;
 pub mod edit;
+pub mod family;
 pub mod format;
 pub mod frame;
 pub mod grain;

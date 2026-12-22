@@ -40,8 +40,15 @@ fn rig() -> Rig {
         body: Body::Path(Path::new(hole, 1.0)),
     }];
     for (id, scale, at) in [("far", 50.0, FAR), ("near", 10.0, NEAR)] {
-        let body =
-            Body::View(View { of: sid("frame"), scale, without: vec![], within: None, copy: false, mirrored: false });
+        let body = Body::View(View {
+            of: sid("frame"),
+            scale,
+            without: vec![],
+            within: None,
+            copy: false,
+            mirrored: false,
+            fit: Default::default(),
+        });
         edits.push(Edit::Add { sheet: page.clone(), id: iid(id), pen, layer: None, body });
         edits.push(Edit::Place { sheet: page.clone(), id: iid(id), place: Place::translate(at) });
     }

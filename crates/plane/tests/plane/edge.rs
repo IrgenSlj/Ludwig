@@ -1,9 +1,9 @@
 //! Moving edges: closed-form corners, the same bits whichever way the path runs, and each refusal by the span's name.
 
 use ludwig_math::tol::Tol;
-use ludwig_math::vec::Point2;
+use ludwig_math::vec::{Point2, Vec2};
 use ludwig_plane::curve::{Circle, Curve, Refusal};
-use ludwig_plane::edge::{Fault, moved, opposite, outside};
+use ludwig_plane::edge::{Fault, moved, opposite, outside, stretched};
 use ludwig_plane::path::{Path, Refused, Span};
 
 const TOL: Tol = Tol::RESOLUTION;
@@ -179,6 +179,24 @@ fn arcs_go_about_their_centres_and_what_is_beside_them_slides() {
     assert_eq!(moved(&round(10.0), &[-2.0, 0.0], TOL), Err(Fault::InLine { span: 1 }));
     assert_eq!(moved(&round(10.0), &[10.0, 10.0], TOL), Err(Fault::Folds { span: 0 }));
     assert_eq!(outside(&round(10.0)), -1.0);
+}
+
+#[test]
+fn a_free_end_goes_where_it_is_sent_and_its_line_keeps_its_way() {
+    let hook = lines(&[(0.0, 0.0), (10.0, 0.0), (10.0, 5.0)]);
+    let got = stretched(&hook, Vec2::new(-3.0, 0.0), Vec2::new(0.0, 2.0), TOL).unwrap();
+    assert_eq!(points(&got), [(-3.0, 0.0), (10.0, 0.0), (10.0, 7.0)]);
+    let one = lines(&[(0.0, 0.0), (10.0, 0.0)]);
+    assert_eq!(
+        points(&stretched(&one, Vec2::new(2.0, 0.0), Vec2::new(5.0, 0.0), TOL).unwrap()),
+        [(2.0, 0.0), (15.0, 0.0)]
+    );
+    assert_eq!(stretched(&one, Vec2::new(12.0, 0.0), Vec2::ZERO, TOL), Err(Fault::Folds { span: 0 }));
+    assert_eq!(stretched(&hook, Vec2::ZERO, Vec2::new(0.0, -5.0), TOL), Err(Fault::Folds { span: 1 }));
+    assert_eq!(stretched(&lines(&OPENING), Vec2::new(1.0, 0.0), Vec2::ZERO, TOL), Err(Fault::Folds { span: 0 }));
+    let arc = Path::new(p(1.0, 0.0), &[Span::Arc { center: p(0.0, 0.0), to: p(0.0, 1.0), ccw: true }], TOL).unwrap();
+    let round = Err(Fault::Refused(Refused { span: 0, why: Refusal::OffCircle }));
+    assert_eq!(stretched(&arc, Vec2::ZERO, Vec2::new(1.0, 0.0), TOL), round);
 }
 
 /// Shapes with no round number in them: run backwards, with each distance on the other side, the same bits; each

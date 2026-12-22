@@ -563,6 +563,8 @@ pub struct View {
     pub copy: bool,
     /// A copy turned over: mirrored across its own upright line through the origin before it is placed.
     pub mirrored: bool,
+    /// Which type of its block a copy is, and the values it has of its own.
+    pub fit: crate::family::Fit,
 }
 
 impl Body {
@@ -827,6 +829,8 @@ pub struct SheetHead {
     pub print: Option<PrintId>,
     /// Whether it has a legend of what prints otherwise.
     pub legend: bool,
+    /// A block's named values and types ([`crate::family`]).
+    pub family: Option<crate::family::Family>,
 }
 
 impl SheetHead {

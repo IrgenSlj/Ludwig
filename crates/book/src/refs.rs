@@ -9,8 +9,10 @@
 //! (span 0 left out) and a guide `{"through": [x, y], "deg": d}`.
 
 use crate::Point2;
+use crate::family::{self, Shift};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Body, Book, Item, ItemId, Place, Sheet, View};
+use crate::placed::Source;
 use crate::spans::SpanNames;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
@@ -61,33 +63,43 @@ impl Curves {
 
     /// Those of the figure that `view` shows.
     pub fn through(book: &Book, view: &View, figure: &Sheet, tol: Tol) -> Self {
-        Self::those(figure, tol, |item| !view.leaves_out(book, item))
+        let mut out = Self::default();
+        let shift = family::shift(figure, &view.fit);
+        figure.live().filter(|item| !view.leaves_out(book, item)).for_each(|item| out.item(item, &shift, tol));
+        out
+    }
+
+    /// The curves of a path item, as a copy that changes its block by `shift` has them.
+    fn item(&mut self, item: &Item, shift: &Shift, tol: Tol) {
+        let item = family::seen(item, shift);
+        if let Body::Path(p) = &item.body {
+            self.add(&ItemId(item.meta.id.clone()), &p.path, &p.names, &item.place, tol);
+        }
     }
 
     fn those(sheet: &Sheet, tol: Tol, shows: impl Fn(&Item) -> bool) -> Self {
         let mut out = Self::default();
-        for item in sheet.live().filter(|i| shows(i)) {
-            if let Body::Path(p) = &item.body {
-                out.add(&ItemId(item.meta.id.clone()), &p.path, &p.names, &item.place, tol);
-            }
-        }
+        sheet.live().filter(|i| shows(i)).for_each(|item| out.item(item, &Vec::new(), tol));
         out
     }
 
-    /// The curves of the live path items `names` name, for finding many by name.
-    pub(crate) fn named(sheet: &Sheet, mut names: Vec<&str>, tol: Tol) -> Self {
+    /// All of them where a dimension reads them.
+    pub(crate) fn read(from: &Source, tol: Tol) -> Self {
+        let (mut out, shift) = (Self::default(), from.shift());
+        from.sheet.live().for_each(|item| out.item(item, &shift, tol));
+        out
+    }
+
+    /// The curves of the live path items `names` name where a dimension reads them, for finding many by name.
+    pub(crate) fn named(from: &Source, mut names: Vec<&str>, tol: Tol) -> Self {
         let mut out = Self::default();
         if names.is_empty() {
             return out;
         }
         sort_by(&mut names, |a, b| a.cmp(b));
-        for item in sheet.live() {
-            if let Body::Path(p) = &item.body
-                && names.binary_search(&item.meta.id.as_str()).is_ok()
-            {
-                out.add(&ItemId(item.meta.id.clone()), &p.path, &p.names, &item.place, tol);
-            }
-        }
+        let shift = from.shift();
+        let asked = |item: &&Item| names.binary_search(&item.meta.id.as_str()).is_ok();
+        from.sheet.live().filter(asked).for_each(|item| out.item(item, &shift, tol));
         out.sorted = (0..out.keys.len()).collect();
         let keys = &out.keys;
         sort_by(&mut out.sorted, |&a, &b| name(&keys[a]).cmp(&name(&keys[b])));

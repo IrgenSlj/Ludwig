@@ -3,7 +3,7 @@
 //!
 //! All edges move at once and each corner comes from the path as it was, so neither the order they are named in nor
 //! the way the path runs changes a bit of the result. A path that would turn over or run into itself is refused; the
-//! path keeps its spans, one for one.
+//! path keeps its spans, one for one. [`stretched`] moves the free ends of an open path instead.
 
 use crate::curve::{Arc, Circle, Curve, Refusal};
 use crate::hit::hits;
@@ -95,6 +95,29 @@ pub fn moved(path: &Path, by: &[f64], tol: Tol) -> Result<Path, Fault> {
         }
     }
     Ok(made)
+}
+
+/// An open path whose free ends went this far, the first and the last; the spans there are straight and keep their way.
+pub fn stretched(path: &Path, start: Vec2, end: Vec2, tol: Tol) -> Result<Path, Fault> {
+    let (curves, last) = (path.curves(), path.curves().len() - 1);
+    let mut spans: Vec<Span> = path.spans().collect();
+    let from = path.start() + start;
+    if let Span::Line { to } = &mut spans[last] {
+        *to = *to + end;
+    }
+    for (span, by) in [(0, start), (last, end)] {
+        if by == Vec2::ZERO {
+            continue;
+        }
+        let Curve::Seg(was) = &curves[span] else {
+            return Err(Fault::Refused(Refused { span, why: Refusal::OffCircle }));
+        };
+        let a = if span == 0 { from } else { was.a() };
+        if path.closed() || (spans[span].to() - a).dot(was.b() - was.a()) <= 0.0 {
+            return Err(Fault::Folds { span });
+        }
+    }
+    Path::new(from, &spans, tol).map_err(Fault::Refused)
 }
 
 /// Which way out of a closed path lies: 1 to the left of the way it runs, -1 to the right. An open path has no inside,
