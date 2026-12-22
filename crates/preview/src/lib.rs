@@ -18,6 +18,9 @@ pub use api::{Files, Reply, Request};
 pub use serve::{Call, INDEX_HTML, MAX_BODY_BYTES, Preview, Rules, new_token, serve_api, serve_local};
 
 #[cfg(feature = "serve")]
+mod http;
+
+#[cfg(feature = "serve")]
 mod serve;
 
 #[cfg(feature = "serve")]

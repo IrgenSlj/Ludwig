@@ -2,17 +2,17 @@
 
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
-use std::io::{self, Read};
-use std::net::SocketAddr;
+use std::io;
 use std::path::PathBuf;
+use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
 
 use ludwig_engine::persist;
 use ludwig_engine::session::Session;
 use serde_json::json;
-use tiny_http::{Header, Server};
 
 use crate::api::{self, Files, Reply, Request};
+use crate::http::{self, Head, Line};
 use crate::saved_file::{OpenedFile, SaveError};
 
 /// The browser client, built into the binary.
@@ -133,19 +133,20 @@ pub struct Rules<'a> {
     pub body: u64,
 }
 
-/// One request that keeps the rules, answered now or later, from any thread. Dropped unanswered, it gets a 500.
+/// One request that keeps the rules, answered now or later, from any thread.
 pub struct Call {
     pub request: Request,
-    raw: tiny_http::Request,
+    head: Head,
+    line: Line,
 }
 
 impl Call {
     pub fn header(&self, name: &str) -> Option<&str> {
-        find(&self.raw, name)
+        self.head.header(name)
     }
 
     pub fn answer(self, reply: Reply) {
-        respond(self.raw, reply);
+        self.line.answer(reply);
     }
 }
 
@@ -158,60 +159,42 @@ pub fn serve_local(
     ready: impl FnOnce(u16),
     mut handle: impl FnMut(Option<Call>, u16),
 ) -> io::Result<()> {
-    let server = Server::http(SocketAddr::from(([127, 0, 0, 1], port))).map_err(io::Error::other)?;
-    let port = server.server_addr().to_ip().map_or(port, |a| a.port());
+    let (send, calls) = channel();
+    let (token, open, body) = (rules.token.to_owned(), rules.open, rules.body);
+    let rule = move |head: &Head, port: u16| {
+        if open(&head.path) {
+            return Ok(MAX_BODY_BYTES);
+        }
+        // A page of another site sends its own origin; a program that is no browser sends none.
+        let origin = head.header("Origin");
+        let origin = origin.is_none_or(|o| o.strip_prefix("http://").is_some_and(|host| own(host, port)));
+        if origin && authorized(&request(head), port, &token) { Ok(body) } else { Err(forbidden()) }
+    };
+    let port = http::listen(port, send, rule, |head, body, line| {
+        let request = Request { body, ..request(&head) };
+        Call { request, head, line }
+    })?;
     ready(port);
     loop {
-        let Some(raw) = server.recv_timeout(Duration::from_secs(1))? else {
-            handle(None, port);
-            continue;
-        };
-        match read(raw, port, &rules) {
+        match calls.recv_timeout(Duration::from_secs(1)) {
             Ok(call) => handle(Some(call), port),
-            // Letting go of a request reads its body to the end, which may never come: not on this thread.
-            Err(refused) => drop(std::thread::spawn(move || respond(refused.0, refused.1))),
+            Err(RecvTimeoutError::Timeout) => handle(None, port),
+            Err(RecvTimeoutError::Disconnected) => return Err(io::Error::other("the listener stopped")),
         }
     }
 }
 
-type Refused = (tiny_http::Request, Reply);
-
-fn read(mut raw: tiny_http::Request, port: u16, rules: &Rules<'_>) -> Result<Call, Box<Refused>> {
-    let (path, query) = raw.url().split_once('?').unwrap_or((raw.url(), ""));
-    let bearer = || find(&raw, "Authorization").and_then(|a| a.strip_prefix("Bearer "));
-    let mut request = Request {
-        method: raw.method().as_str().to_owned(),
-        path: path.to_owned(),
-        query: query.to_owned(),
-        host: find(&raw, "Host").map(str::to_owned),
-        token: find(&raw, "X-Ludwig-Session").or_else(bearer).map(str::to_owned),
+/// What the routes read of a request, its body aside.
+fn request(head: &Head) -> Request {
+    let bearer = || head.header("Authorization").and_then(|a| a.strip_prefix("Bearer "));
+    Request {
+        method: head.method.clone(),
+        path: head.path.clone(),
+        query: head.query.clone(),
+        host: head.header("Host").map(str::to_owned),
+        token: head.header("X-Ludwig-Session").or_else(bearer).map(str::to_owned),
         body: Vec::new(),
-    };
-    let open = (rules.open)(&request.path);
-    // A page of another site sends its own origin; a program that is no browser sends none.
-    let origin = find(&raw, "Origin").is_none_or(|o| o.strip_prefix("http://").is_some_and(|host| own(host, port)));
-    if !(open || origin && authorized(&request, port, rules.token)) {
-        return Err(Box::new((raw, forbidden())));
     }
-    let most = if open { MAX_BODY_BYTES } else { rules.body };
-    let too_large = || Reply::error(413, "too_large", &format!("request body over {} MiB", most >> 20));
-    if raw.body_length().is_some_and(|n| n as u64 > most) {
-        return Err(Box::new((raw, too_large())));
-    }
-    match raw.as_reader().take(most + 1).read_to_end(&mut request.body) {
-        Ok(_) if request.body.len() as u64 > most => Err(Box::new((raw, too_large()))),
-        Ok(_) => Ok(Call { request, raw }),
-        Err(e) => Err(Box::new((raw, Reply::error(400, "bad_request", &e.to_string())))),
-    }
-}
-
-fn respond(raw: tiny_http::Request, reply: Reply) {
-    let mut response = tiny_http::Response::from_data(reply.body).with_status_code(reply.status);
-    for (k, v) in reply.headers {
-        response.add_header(Header::from_bytes(k.as_bytes(), v.as_bytes()).expect("a header of ours"));
-    }
-    response.add_header(Header::from_bytes(&b"Cache-Control"[..], &b"no-store"[..]).expect("static header"));
-    let _ = raw.respond(response);
 }
 
 fn authorized(req: &Request, port: u16, token: &str) -> bool {
@@ -225,10 +208,6 @@ fn own(host: &str, port: u16) -> bool {
 
 fn forbidden() -> Reply {
     Reply::error(403, "forbidden", "missing or wrong session token, host or origin")
-}
-
-fn find<'a>(raw: &'a tiny_http::Request, name: &str) -> Option<&'a str> {
-    raw.headers().iter().find(|h| h.field.as_str().as_str().eq_ignore_ascii_case(name)).map(|h| h.value.as_str())
 }
 
 impl Drop for Preview {
