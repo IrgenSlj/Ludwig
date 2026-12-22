@@ -8,7 +8,7 @@ use crate::surface::covers;
 use ludwig_math::curve::{Circle2, Line2};
 use ludwig_math::intersect::{Hits2, line_circle_2d};
 use ludwig_math::num::{atan2, cos, sin};
-use ludwig_math::tol::Tol;
+use ludwig_math::tol::{RESOLUTION, Tol};
 use ludwig_math::vec::{Point2, Point3, Vec3};
 use std::f64::consts::PI;
 
@@ -42,13 +42,8 @@ pub(super) fn sides(body: &mut Body) -> Vec<Fault> {
     for (s, &face) in first.iter().enumerate() {
         let vertex = body.coedges[body.faces[face].loops[0].start].from;
         let p = body.vertices[vertex].at;
-        let round = |t: usize| {
-            let own = body.faces.iter().filter(|f| f.shell == t);
-            if own.flat_map(|f| f.loops.iter().cloned().flatten()).all(|c| body.coedges[c].arc.is_none()) {
-                return Ok(encloses(body, t, p));
-            }
-            pierces(body, t, p).ok_or(Fault::Unjudged { a: Part::Vertex(vertex), b: Part::Face(first[t]) })
-        };
+        let unjudged = |t: usize| Fault::Unjudged { a: Part::Vertex(vertex), b: Part::Face(first[t]) };
+        let round = |t: usize| goes_round(body, t, p).ok_or(unjudged(t));
         match (0..first.len()).filter(|t| *t != s).map(round).collect::<Result<Vec<_>, _>>() {
             Err(fault) => faults.push(fault),
             Ok(outer) => {
@@ -60,6 +55,20 @@ pub(super) fn sides(body: &mut Body) -> Vec<Fault> {
         }
     }
     faults
+}
+
+/// Whether a shell goes round a point that is not on it; `None` when that cannot be told.
+fn goes_round(body: &Body, shell: usize, p: Point3) -> Option<bool> {
+    let own = body.faces.iter().filter(|f| f.shell == shell);
+    if own.flat_map(|f| f.loops.iter().cloned().flatten()).all(|c| body.coedges[c].arc.is_none()) {
+        return Some(encloses(body, shell, p));
+    }
+    pierces(body, shell, p)
+}
+
+/// Whether a point that is on none of its faces lies in the solid; `None` when that cannot be told.
+pub(crate) fn inside(body: &Body, p: Point3) -> Option<bool> {
+    (0..body.shells).try_fold(false, |solid, s| Some(solid != goes_round(body, s, p)?))
 }
 
 /// Whether a ray from a point goes through a shell an odd number of times. The solid angle of a round face has no closed
@@ -117,6 +126,10 @@ fn encloses(body: &Body, shell: usize, p: Point3) -> bool {
     for f in body.faces.iter().filter(|f| f.shell == shell) {
         let Some(plane) = f.surface.plane() else { continue };
         let off = plane.signed_distance(p);
+        // Seen edge-on a face covers nothing. Its triangles would, by rounding, where the point is in line with a side.
+        if off.abs() <= RESOLUTION {
+            continue;
+        }
         for l in &f.loops {
             let at: Vec<Point3> = body.ring(l).map(|v| body.vertices[v].at).collect();
             let flat: Vec<Point2> = at.iter().map(|p| plane.to_uv(*p)).collect();

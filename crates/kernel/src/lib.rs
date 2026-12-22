@@ -16,11 +16,14 @@
 
 mod adapter;
 mod body;
+mod boolean;
 mod check;
 mod draft;
 mod fault;
 mod measure;
 mod near;
+mod parts;
+mod placed;
 mod section;
 mod surface;
 mod sweep;
@@ -28,6 +31,7 @@ mod triangles;
 
 pub use adapter::SolidKernel;
 pub use body::{Body, Counts, Joint};
+pub use boolean::{Join, Joined, Operand, Refusal, join};
 pub use draft::{Cylinder, Draft, DraftArc, DraftFace, Step, Surface, Vertex};
 pub use fault::{Fault, Part};
 pub use measure::Measures;

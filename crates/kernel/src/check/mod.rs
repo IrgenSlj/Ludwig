@@ -7,6 +7,9 @@ mod shape;
 mod shells;
 mod through;
 
+pub(crate) use shells::inside;
+pub(crate) use through::{Way, leaves, meets};
+
 use crate::body::Body;
 use crate::draft::Draft;
 use crate::fault::Fault;

@@ -9,7 +9,7 @@ use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Point3};
 
 /// How an edge meets a surface.
-pub(super) enum Way {
+pub(crate) enum Way {
     /// It keeps to the surface, all along.
     On,
     /// It reaches it in these places alone, if any.
@@ -28,7 +28,7 @@ fn hits(h: Hits2) -> Option<[Option<Point2>; 2]> {
 }
 
 /// Where the edge meets the surface within `limit`.
-pub(super) fn meets(edge: &Course, surface: &Surface, limit: f64) -> Way {
+pub(crate) fn meets(edge: &Course, surface: &Surface, limit: f64) -> Way {
     // Twice the finest tolerance at the least, one at the most: always one.
     let tol = Tol::new(limit.min(1.0)).unwrap_or(Tol::RESOLUTION);
     let all = match (edge, surface) {
@@ -77,7 +77,7 @@ fn along(c: &Cylinder, a: Point3, b: Point3, tol: Tol) -> Option<[Option<Point3>
 }
 
 /// Whether an edge leaves the surface between one of its ends and a place where it meets it again.
-pub(super) fn leaves(edge: &Course, surface: &Surface, end: Point3, place: Point3, limit: f64) -> bool {
+pub(crate) fn leaves(edge: &Course, surface: &Surface, end: Point3, place: Point3, limit: f64) -> bool {
     let off = |p: Point3| surface.off(p) > limit;
     match edge {
         Course::Straight(_) => off(end.lerp(place, 0.5)),

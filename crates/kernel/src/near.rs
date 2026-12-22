@@ -4,8 +4,26 @@ use crate::body::Course;
 use ludwig_math::curve::{Arc3, Circle2, Line2};
 use ludwig_math::intersect::{Hits2, PlaneCircle, circle_circle_2d, line_circle_2d, plane_circle};
 use ludwig_math::interval::Box3;
-use ludwig_math::tol::Tol;
+use ludwig_math::sorted::sort_by;
+use ludwig_math::tol::{RESOLUTION, Tol};
 use ludwig_math::vec::{Point2, Point3, Vec3};
+
+/// Every pair of a box of the first list and one of the second that meet, by their places, in the order of the lists.
+/// Found by going along x.
+pub(crate) fn close(first: &[Box3], second: &[Box3]) -> Vec<(usize, usize)> {
+    let mut all: Vec<(usize, &Box3)> = first.iter().chain(second).enumerate().collect();
+    sort_by(&mut all, |a, b| a.1.min.x.total_cmp(&b.1.min.x));
+    let mut pairs = vec![];
+    for (k, (i, a)) in all.iter().enumerate() {
+        for (j, b) in all[k + 1..].iter().take_while(|o| o.1.min.x <= a.max.x + RESOLUTION) {
+            if (*i < first.len()) != (*j < first.len()) && a.intersects(**b, Tol::RESOLUTION) {
+                pairs.push((*i.min(j), i.max(j) - first.len()));
+            }
+        }
+    }
+    sort_by(&mut pairs, Ord::cmp);
+    pairs
+}
 
 /// Where along `a → b` the nearest point to `p` lies, from 0 to 1.
 fn along(p: Point3, a: Point3, b: Point3) -> f64 {

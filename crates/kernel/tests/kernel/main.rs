@@ -1,6 +1,7 @@
 //! The kernel's tests as one binary, one module a subject.
 
 mod adapter;
+mod booleans;
 mod damage;
 mod measures;
 mod meets;

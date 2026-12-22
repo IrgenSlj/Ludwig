@@ -97,6 +97,11 @@ impl Body {
         (2 * c.shells + c.edges + c.holes - c.vertices - c.faces) / 2
     }
 
+    /// A vertex, by its number.
+    pub fn vertex(&self, vertex: usize) -> Option<Vertex> {
+        self.vertices.get(vertex).copied()
+    }
+
     /// Every edge once, by its vertices.
     pub fn joints(&self) -> impl Iterator<Item = Joint> + '_ {
         self.coedges.iter().filter_map(|c| {
