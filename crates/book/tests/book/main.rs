@@ -4,6 +4,7 @@ mod dimension;
 mod dxf;
 mod dxf_blocks;
 mod dxf_curves;
+mod dxf_hatches;
 mod dxf_page;
 mod dxf_read;
 mod dxf_words;

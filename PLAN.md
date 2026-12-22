@@ -104,6 +104,9 @@ Done 2026-12-22:
   or at the right, turned, spaced and broken at its column. Its fonts and colours are dropped.
 - D2h, second part, **free curves in**: an ellipse, a spline and a stretched circle are arcs within 0.01 mm of the curve at true size, and
   that is told. In two drawings of a real project they lie within 0.007 mm of where an independent reader has them.
+- D2h, third part, **hatches in**: a DXF file's filled areas with their holes and islands, a pattern with its lines where the file has
+  them, and a solid area in its own colour. In the same two drawings 20 areas are
+  read, each as large as an independent reader has it; one hatch, open by up to 172 mm in the file itself, is left out and told.
 
 | Step | Work | Done when |
 |---|---|---|
@@ -113,7 +116,7 @@ Done 2026-12-22:
 
 | Step | Work | Done when |
 |---|---|---|
-| D2h | Hatches and dimensions in | A DXF file's hatches are read as ours, and a dimension as the lines and number the file keeps for it. |
+| D2h | Dimensions in | A DXF file's dimension comes in as the lines and number the file keeps for it. |
 | D1d | Any language: a person's own fonts | The owner's idea (V102). Research and a design first: reading a font file in our own code, what a PDF and a DXF may carry of it, and where a book names it. Then a small list to add and remove fonts. |
 
 ### Solids with arcs, then cuts (K2b and K3 in one)

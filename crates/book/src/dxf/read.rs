@@ -1,6 +1,6 @@
 //! DXF read in (D2c): the lines, arcs, circles, polylines and text of a file's model as items of a figure, in mm at true
-//! size, with its blocks laid out ([`blocks`], D2e), its paragraphs line by line ([`words`], D2h) and its free curves as
-//! arcs ([`curves`]).
+//! size, with its blocks laid out ([`blocks`], D2e), its paragraphs line by line ([`words`], D2h), its free curves as arcs
+//! ([`curves`]) and its filled areas ([`hatches`]).
 //!
 //! A drawing program's file holds much more than that, so nothing is passed over in silence: every kind of thing that
 //! is not read is counted with its reason, and so is everything that is kept but changed. The unit is the one the file
@@ -8,7 +8,9 @@
 //! moved near the origin by whole metres, and the move is told.
 
 mod blocks;
+mod colours;
 mod curves;
+mod hatches;
 mod words;
 
 pub use super::drawing::{Drawing, Drawn};
@@ -16,7 +18,7 @@ pub use super::drawing::{Drawing, Drawn};
 use crate::json::decimal;
 use crate::keyed::Keyed;
 use crate::model::{Body, Path, Place};
-use crate::pen::Dash;
+use crate::pen::{Dash, Opacity};
 use crate::{Point2, Vec2, placed, scale};
 use blocks::{Layer, Layout, Map, Thing};
 use ludwig_math::num as maths;
@@ -125,6 +127,7 @@ pub fn read(text: &str, unit: Option<f64>) -> Result<Drawing, Unread> {
         frozen: r.int(70) & 1 != 0,
         off: r.int(62) < 0,
         dash: r.text(6).and_then(|t| types.get(t)).copied().unwrap_or_default(),
+        colour: if let colours::Said::Is(own) = colours::said(r) { own } else { None },
     };
     let mut layers: Keyed<&str, Layer> = Keyed::new();
     layers.extend(tables.iter().filter(|r| r.kind() == "LAYER").filter_map(|r| Some((r.text(2)?, layer(r)))));
@@ -136,11 +139,12 @@ pub fn read(text: &str, unit: Option<f64>) -> Result<Drawing, Unread> {
     let Layout { things, unread, .. } = layout;
     let moved = away(&things);
     let mut out = Drawing { items: Vec::new(), unread, changed: Keyed::new(), unit, moved };
-    for Thing { r, parts, mut map, dash } in things {
+    for Thing { r, parts, mut map, dash, colour } in things {
         map.to = map.to - moved;
         let entity = Entity { r, parts, map };
         let read = match r.kind() {
             "MTEXT" => entity.paragraph(&mut out.changed),
+            "HATCH" => entity.hatch(&mut out.changed),
             _ => entity.read(&mut out.changed).map(|one| vec![one]),
         };
         let read = match read {
@@ -169,7 +173,10 @@ pub fn read(text: &str, unit: Option<f64>) -> Result<Drawing, Unread> {
         if [30, 38].iter().any(|&code| r.real(code).is_some_and(|z| z != 0.0)) {
             count(&mut out.changed, r, " above the plane, laid on it");
         }
-        out.items.extend(read.into_iter().map(|(body, place)| Drawn { body, place, dash }));
+        // Only what fills an area keeps its colour: in our own ink it would hide what lies under it.
+        let tone = r.kind() == "HATCH" && r.int(70) & 1 != 0;
+        let (colour, opacity) = if tone { (colour, colours::opacity(r)) } else { (None, Opacity::FULL) };
+        out.items.extend(read.into_iter().map(|(body, place)| Drawn { body, place, dash, colour, opacity }));
     }
     Ok(out)
 }

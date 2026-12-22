@@ -269,7 +269,8 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Coming in** (D2c), a file's model becomes items of a figure: lines, arcs, circles, polylines in both forms, and text as
   labels. What is not read is counted by kind and reason, and so is what is read and changed. A file without a unit is
   refused until someone names it. A real file stated the wrong one, so an import tells the size it comes to. A site in national coordinates is moved near the origin by whole metres, and told. Things
-  on a layer that is off or frozen stay out, as whoever drew the file does not see them. Layers and colours are not kept.
+  on a layer that is off or frozen stay out, as whoever drew the file does not see them. Layers are not kept, nor
+  colours but those of solid areas.
 - **Blocks** (D2e) are laid out as plain items when the file is read: Ludwig has no block of its own, and a consultant's plan is
   there to be measured and traced. Changing one copy changes that one alone. A file whose blocks draw more than a million
   things is refused.
@@ -278,6 +279,10 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Free curves** (D2h) come in as arcs that lie within 0.01 mm of them at true size, and that is told. Every command and every file we write
   knows lines and arcs, so such a curve can be trimmed, offset, measured and sent on at once. A metre-long ellipse takes about
   120 arcs; ten times finer would take about twice as many. The curve itself is not kept: that waits for a curve of our own (K6).
+- **Hatches** (D2h) come in as ours. A solid area keeps its colour and how much shows through it, its own or its layer's: a real plan
+  fills whole floors, and our black would bury what lies under them. Lines keep our pen. A pattern keeps the file's own lines, so it
+  stays where and as large as it was. Each area with its holes is a hatch of its own. Edges in any order are put end to end, and
+  ends up to 1 mm apart are joined; an outline more open than that is left out, and told. A blend of colours becomes one, and told.
 - **Rejected:** refusing free curves, as we first did, since a real plan is full of them; many short lines in their place, which would take
   far more pieces and have no tangent; guessing a missing unit from the drawing's size; the older format of 1992, which every program reads but which cannot say it is in millimetres; writing the
   page alone, at paper size, since whoever measures it would read 24 mm for a frame of 1200.
@@ -565,7 +570,8 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   drafting module is built without the reader (feature `dxf`), as it is without the analysis. Paragraphs and free curves had taken it
   to 399,194 B gzip, over its ceiling of 393,216; now it is 374,070 and the files module 150,833. The price: a 5.5 MB file shows
   in 0.86 s, not 0.54.
-- **Sizes, gzip:** pad 261,023 B to 253,302; drafting 382,889 to 375,650; files 123,753, its guard 160 KiB.
+- **Sizes, gzip:** pad 261,023 B to 253,302; drafting 382,889 to 375,650; files 123,753, its guard 160 KiB (192 KiB since it
+  reads hatches, at 165,141 B: it comes after first paint, and dimensions are still to come).
 
 ## A title block is words on the sheet, and its strip is drawn from them (2026-12-22)
 

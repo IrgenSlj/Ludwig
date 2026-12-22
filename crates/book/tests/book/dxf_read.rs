@@ -12,7 +12,7 @@ use ludwig_math::tol::Tol;
 use ludwig_plane::path::{Path, Span};
 
 /// A file with these variables, tables and entities; groups are given on one line, a code and its value in turn.
-fn file(header: &str, tables: &str, entities: &str) -> String {
+pub fn file(header: &str, tables: &str, entities: &str) -> String {
     let sections = [("HEADER", header), ("TABLES", tables), ("ENTITIES", entities)];
     let all: String = sections.map(|(name, body)| format!("0 SECTION 2 {name} {body} 0 ENDSEC ")).concat();
     all.split_whitespace().chain(["0", "EOF"]).map(|word| word.replace('_', " ") + "\r\n").collect()
@@ -172,7 +172,7 @@ fn what_is_not_read_is_counted_by_kind_and_reason() {
     let want = [
         ("CIRCLE that does not lie flat", 1),
         ("CIRCLE too small to draw", 1),
-        ("HATCH", 1),
+        ("HATCH with a value missing", 1),
         ("INSERT whose block is missing", 2),
         ("LEADER", 1),
         ("LINE on a hidden layer", 3),

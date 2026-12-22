@@ -6,7 +6,7 @@ use crate::hit::{Bounds, path_bounds};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::keyed::Keyed;
 use crate::model::{Body, Place};
-use crate::pen::Dash;
+use crate::pen::{Colour, Dash, Opacity};
 
 /// What a file's model holds that a figure can.
 #[derive(Clone, Debug, PartialEq)]
@@ -38,6 +38,9 @@ pub struct Drawn {
     pub body: Body,
     pub place: Place,
     pub dash: Dash,
+    /// A solid area's own colour and what it lets through; `None` is the ink of whoever takes it in.
+    pub colour: Option<Colour>,
+    pub opacity: Opacity,
 }
 
 impl ToJson for Drawing {
@@ -89,6 +92,8 @@ impl ToJson for Drawn {
     fn write(&self, out: &mut Out) {
         out.obj()
             .field_if(!self.dash.is_solid(), "dash", &self.dash)
+            .field_if(self.colour.is_some(), "colour", &self.colour)
+            .field_if(self.opacity != Opacity::FULL, "opacity", &self.opacity)
             .field_if(!self.place.is_identity(), "place", &self.place)
             .field("body", &self.body);
     }
@@ -97,6 +102,12 @@ impl ToJson for Drawn {
 impl FromJson for Drawn {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        Ok(Drawn { body: f.req("body")?, place: f.or("place", Place::IDENTITY)?, dash: f.or("dash", Dash::Solid)? })
+        Ok(Drawn {
+            body: f.req("body")?,
+            place: f.or("place", Place::IDENTITY)?,
+            dash: f.or("dash", Dash::Solid)?,
+            colour: f.opt("colour")?,
+            opacity: f.or("opacity", Opacity::FULL)?,
+        })
     }
 }

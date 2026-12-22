@@ -4,9 +4,10 @@
 //! Each thing comes out with the [`Map`] that lays it in the model, so [`super`] reads a curve in a block as it reads
 //! one outside, and an arc in a mirrored copy is still an exact arc.
 
+use super::colours::{Said, said};
 use super::{DAMAGED, Record, Unread, Why, count, turned};
 use crate::keyed::Keyed;
-use crate::pen::Dash;
+use crate::pen::{Colour, Dash};
 use crate::{Point2, Vec2};
 
 /// Things and copies laid out before a file is refused: a few blocks in one another can name more than any drawing has.
@@ -77,12 +78,13 @@ impl Map {
     }
 }
 
-/// A layer: whether it is frozen, whether it is off, and its line type.
+/// A layer: whether it is frozen, whether it is off, its line type and its colour.
 #[derive(Clone, Copy, Default)]
 pub(super) struct Layer {
     pub frozen: bool,
     pub off: bool,
     pub dash: Dash,
+    pub colour: Option<Colour>,
 }
 
 /// A thing to read, with the vertices that follow it.
@@ -91,15 +93,17 @@ pub(super) struct Thing<'a> {
     pub parts: Vec<&'a Record<'a>>,
     pub map: Map,
     pub dash: Dash,
+    pub colour: Option<Colour>,
 }
 
 /// The copy whose things are laid out: what they take from it.
 #[derive(Clone, Copy)]
 struct Copy<'a> {
     map: Map,
-    /// What layer 0 means in it, and a line type "by block".
+    /// What layer 0 means in it, and a line type and a colour "by block".
     layer: &'a str,
     dash: Dash,
+    colour: Option<Colour>,
 }
 
 pub(super) struct Layout<'a> {
@@ -133,7 +137,7 @@ impl<'a> Layout<'a> {
 
     /// Lays out the model's own things.
     pub fn model(&mut self, entities: &'a [Record<'a>], unit: f64) -> Result<(), Unread> {
-        self.lay(entities, Copy { map: Map::of(unit), layer: "0", dash: Dash::Solid })
+        self.lay(entities, Copy { map: Map::of(unit), layer: "0", dash: Dash::Solid, colour: None })
     }
 
     fn lay(&mut self, entities: &'a [Record<'a>], on: Copy<'a>) -> Result<(), Unread> {
@@ -162,12 +166,17 @@ impl<'a> Layout<'a> {
 
     fn thing(&mut self, r: &'a Record<'a>, parts: Vec<&'a Record<'a>>, on: Copy<'a>) -> Result<(), Unread> {
         let layer = r.text(8).filter(|l| *l != "0").unwrap_or(on.layer);
-        let Layer { frozen, off, dash } = self.layers.get(layer).copied().unwrap_or_default();
+        let Layer { frozen, off, dash, colour } = self.layers.get(layer).copied().unwrap_or_default();
         let dash = match r.text(6) {
             None => dash,
             Some(t) if t.eq_ignore_ascii_case("BYLAYER") => dash,
             Some(t) if t.eq_ignore_ascii_case("BYBLOCK") => on.dash,
             Some(t) => self.types.get(t).copied().unwrap_or_default(),
+        };
+        let colour = match said(r) {
+            Said::Layer => colour,
+            Said::Block => on.colour,
+            Said::Is(own) => own,
         };
         let copy = r.kind() == "INSERT";
         let why = if r.int(67) == 1 {
@@ -182,12 +191,12 @@ impl<'a> Layout<'a> {
                 self.one_more()?;
                 self.thing(words, Vec::new(), on)?;
             }
-            match self.insert(r, Copy { map: on.map, layer, dash })? {
+            match self.insert(r, Copy { map: on.map, layer, dash, colour })? {
                 Ok(()) => return Ok(()),
                 Err(why) => why,
             }
         } else {
-            self.things.push(Thing { r, parts, map: on.map, dash });
+            self.things.push(Thing { r, parts, map: on.map, dash, colour });
             return Ok(());
         };
         count(&mut self.unread, r, why);

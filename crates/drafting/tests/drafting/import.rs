@@ -5,7 +5,7 @@ use crate::rig::Rig;
 use crate::rig::framed::framed;
 use ludwig_book::json;
 use ludwig_book::model::{Anchor, Body};
-use ludwig_book::pen::Dash;
+use ludwig_book::pen::{Colour, Dash, Opacity, Outline};
 use ludwig_sketchbook::pad::Request;
 
 /// Groups of a code and its value in turn, as a file has them line by line.
@@ -170,4 +170,19 @@ fn a_drawing_already_read_makes_the_same_figure() {
     let args = json::parse(r#"{"name":"Site","dxf":{"unit":1}}"#).unwrap();
     let why = r.pad.propose(Request { id: "import_dxf".into(), args, checks: vec![] }).unwrap_err().to_string();
     assert!(why.contains("dxf") && why.contains("moved"), "{why}");
+}
+
+/// A solid area comes in its own colour and without the outline that the hand's next hatch would have.
+#[test]
+fn an_imported_area_has_its_own_colour_and_no_outline() {
+    let area =
+        "0 HATCH 10 0 20 0 2 SOLID 70 1 62 1 440 33554559 91 1 92 3 72 0 73 1 93 3 10 0 20 0 10 3 20 0 10 0 20 3 75 1 ";
+    let mut r = framed();
+    r.cmd(r##"{"do":"style","outline":"#00ff00"}"##);
+    r.pad.propose(ask(&file("9 $INSUNITS 70 6 ", area), "Site", None)).unwrap();
+    commit(&mut r);
+    let made = &r.pad.book().sheets.last().unwrap().items[0];
+    assert!(matches!(&made.body, Body::Hatch(h) if h.boundary[1].x == 3000.0));
+    assert_eq!((made.colour, made.opacity), (Some(Colour(0xff_0000)), Opacity::new(127.0 / 255.0).unwrap()));
+    assert_eq!(made.outline, Outline::None);
 }

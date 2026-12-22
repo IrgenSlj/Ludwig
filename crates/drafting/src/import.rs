@@ -9,7 +9,8 @@ use ludwig_book::dxf::drawing::Drawing;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Value};
 use ludwig_book::keyed::Keyed;
-use ludwig_book::model::Place;
+use ludwig_book::model::{Body, Place};
+use ludwig_book::pen::Outline;
 use ludwig_sketchbook::tool::Cx;
 
 /// Kinds a note spells out: a file may name any number.
@@ -55,6 +56,9 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         let id = cx.ids.item(None);
         let mut pen = cx.style.pen;
         pen.dash = item.dash;
+        if matches!(item.body, Body::Hatch(_)) {
+            (pen.colour, pen.opacity, pen.outline) = (item.colour, item.opacity, Outline::None);
+        }
         edits.push(Edit::Add { sheet: sheet.clone(), id: id.clone(), pen, body: item.body });
         if item.place != Place::IDENTITY {
             edits.push(Edit::Place { sheet: sheet.clone(), id, place: item.place });

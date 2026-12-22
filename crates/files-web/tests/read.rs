@@ -7,7 +7,7 @@ use ludwig_files_web::read;
 
 /// A turned word, a dashed arc, something unread, something changed, far from the origin.
 const SITE: &str = "0 SECTION 2 HEADER 9 $INSUNITS 70 6 0 ENDSEC 0 SECTION 2 TABLES 0 LTYPE 2 Hidden 49 6 49 -3 0 ENDSEC \
-                    0 SECTION 2 ENTITIES 0 ARC 6 Hidden 10 476000.1 20 4204000.3 40 0.7 50 10 51 200 0 LEADER \
+                    0 SECTION 2 ENTITIES 0 ARC 6 Hidden 10 476000.1 20 4204000.3 40 0.7 50 10 51 200 0 LEADER 0 HATCH 70 1 62 1 440 33554559 91 1 92 2 72 0 73 1 93 3 10 476000 20 4204000 10 476003 20 4204000 10 476000 20 4204003 75 1 \
                     0 TEXT 10 476001 20 4204000 40 0.2 50 30 1 Caf# 0 CIRCLE 10 476001 20 4204000 38 2 40 0.1 0 ENDSEC 0 EOF";
 
 fn file() -> Vec<u8> {
@@ -25,7 +25,7 @@ fn the_page_reads_the_drawing_the_command_line_reads() {
         let given: Drawing = json::from_str(&asked_for(unit).unwrap()).unwrap();
         let read = asked(&text(&file()), Some(unit).filter(|u| !u.is_empty())).unwrap();
         assert_eq!(given, read, "{unit}");
-        assert_eq!((given.items.len(), given.unread.len(), given.changed.len()), (3, 1, 1));
+        assert_eq!((given.items.len(), given.unread.len(), given.changed.len()), (4, 1, 1));
         assert!(given.moved.x != 0.0 && given.unit == if unit.is_empty() { 1000.0 } else { 304.8 });
     }
 }
