@@ -38,6 +38,25 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Why:** one models a building in one place and issues it on paper; today both kinds stand mixed in one list.
 - **Would reverse:** a project whose drawings must not share one origin.
 
+## Layers hold kind, look and visibility (V112, V113, 2026-12-22)
+
+- **Status:** decided by the owner, 2026-12-22. Being built (PLAN, R2a to R2c).
+- **Decision.** Ludwig has layers, one table for the project. A layer has a name and three options inside it. **Kind**: what lies
+  on it (wall, door, dimension), or none. **Look**: line weight, dash and colour. **Visibility**: shown or hidden, and locked or not.
+  An item lies on one layer or on none.
+- **Look.** An item on a layer is drawn with the layer's weight, dash and colour. Any of the three can be the item's own instead,
+  and the panel shows that it is. A change to a layer is one step of undo and changes no item.
+- **Visibility.** A layer hidden in the model is hidden while one draws. Each placed view keeps which layers it leaves out, so
+  furniture hidden on one page still shows on another. The model's own choice does not change a page.
+- **Where they are.** Under the same key as the pad's sheets and traces. In Ludwig the Model section lists the layers, each with its
+  options in the row's Edit; pages stay in Sheets. The pad keeps sheets and traces and has no layers.
+- **Drawing.** The layer picked in the list takes what is drawn. A tool whose work has a kind, such as a dimension, takes the layer of
+  that kind when there is one.
+- **DXF.** A layer comes in as a layer with its name, weight, dash and colour, and goes out as one.
+- **Why:** one familiar place puts a crowded model in order. The research had proposed four things apart
+  (`lab/research/layers`); the owner prefers layers that hold them. Visibility by view and the kind are what it kept.
+- **Would reverse:** drawings that need two looks for one layer, such as existing and new, more often than a second layer can bear.
+
 ## The project is a book, and a page shows a figure through a placed view (V93, 2026-12-22)
 
 - **Status:** decided 2026-12-22; the owner asked for the best solution after more research. It changes how "One

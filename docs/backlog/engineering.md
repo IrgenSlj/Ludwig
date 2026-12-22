@@ -207,4 +207,6 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../../PLAN.md#now
 | V109 | Blocks, drawn once and placed many times; families, blocks with relations, variations and values; groups that tie items of several layers for a while; or something better for work with an agent (owner, 2026-12-22) | Blocks and groups decided, in PLAN, R3 and R4; families in R5 (V111) |
 | V110 | The modelling space's look: a small ink cross at 0,0,0; no ground, only a soft shade under the solids (owner, 2026-12-22, from a picture) | Done 2026-12-22 (M2) |
 | V111 | Families are blocks with named values; research them before they are built (owner, 2026-12-22) | Yes; researched 2026-12-22 (`lab/research/blocks-and-families`); in PLAN, R5 |
-| V112 | Research the layering system for Ludwig: it is hard to make one that is not what they always are (owner, 2026-12-22) | Researched 2026-12-22 (`lab/research/layers`); the proposal waits for the owner (BACKLOG) |
+| V112 | Research the layering system for Ludwig: it is hard to make one that is not what they always are (owner, 2026-12-22) | Researched 2026-12-22 (`lab/research/layers`); decided in V113 |
+| V113 | Layers in Ludwig, under the key where the pad has its sheets, each with kind, look and visibility as options inside it (owner, 2026-12-22) | Decided 2026-12-22; in PLAN, R2a to R2c |
+| V114 | Yes to taking the two real drawings to issued pages (owner, 2026-12-22) | In PLAN, R2d |

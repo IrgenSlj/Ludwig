@@ -24,10 +24,6 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
   title is the sheet's name; no "approved by" and no "sheet 1 of 5". Until you say otherwise it stays.
 - **The new letters (D1c).** Greek, and the accents of German, French, Italian and Spanish, drawn by us. Type a few words with the text key
   and say which shapes you would change. Until then they stay.
-- **Layers (V112).** Proposed after research: a usual layer mixes four questions, so Ludwig keeps them apart. **Kind**, what a line is
-  (wall, door), given by the tool or block where it can; **look**, one table from kind to weight, colour and dash; **shown**, kept by
-  each view on a page; and where it lies, the figure or sheet as today. A DXF layer comes in as a kind and goes out as a layer. It
-  adds to the book's format, so it waits for a yes; R2's first part needs it.
 - **The agent's look (N3.7d).** The design prompt is written (V90). Two parts hold the build: how a proposal shows on the
   drawing, and where the agent and the yes and no sit.
 - **V64.** Ranking the everyday workflows; it holds V16 and V13.
