@@ -16,6 +16,11 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **Review on the test site.** Ten changes built 2026-12-16 wait for the owner's look: V34–V38, V40–V43, V47.
   Since 2026-12-21 also Offset: its icon, and sharp corners as the first choice (Tab gives round, then bevelled);
   and Array: its icon, and three columns by two rows, or six places round a centre, as the first numbers.
+- **The agent's look (N3.7d).** The design prompt is written (V90). Two parts hold the build: how a proposal shows on the
+  drawing, and where the agent and the yes and no sit.
+- **An agent's address (N3.7c).** Each run of `ludwig draft open` makes a new token, and without `--port` a new port, so an
+  agent's client is set up again each time. Should a drawing keep its address and token between runs (kept in the
+  person's own settings on this computer, never in the book)? Until answered: a new token each run, the safer way.
 - **V64.** Ranking the everyday workflows; it holds V16 and V13.
 - **Q21 (needed by PLANE 13.4).** Ludwig 2D will draw a dimension's number in our own technical lettering (ISO 3098
   type B), not a font. The pad draws its numbers in the hand's font today, and both share one layout. Should the

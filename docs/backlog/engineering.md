@@ -185,4 +185,4 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../../PLAN.md#now
 | V87 | The agent beside the hand (N3.7) and the trial's three fixes (N3.5) as recommended | N3.5 done 2026-12-22: an empty reply is a failure, the guide says a passed check is the measurement, the check's description says a polyline is one item. N3.7 is built with the page as the writer: a to c done 2026-12-22 (`ludwig draft open`), d waits on the panel's look |
 | V88 | Helper agents may work on separate parts, each use approved by the owner first | Standing from 2026-12-22 |
 | V89 | The gates line in `AGENTS.md` says what counts on CI; tell the agora session | Done 2026-12-22 |
-| V90 | A prompt for the next design round: what exists, what changed, which parts need options, the constraints | Relayed 2026-12-22. Goes out after N3.7c and before N3.7d, whose panel needs a look first |
+| V90 | A prompt for the next design round: what exists, what changed, which parts need options, the constraints | Relayed 2026-12-22. Written and handed over 2026-12-22, after N3.7c; N3.7d waits on the look that comes back |
