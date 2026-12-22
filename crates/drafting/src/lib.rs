@@ -24,6 +24,7 @@ mod move_edge;
 mod offset;
 mod operator;
 mod place_view;
+mod print_look;
 pub mod refs;
 mod region;
 mod section;
@@ -57,7 +58,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 29] = [
+pub static ENTRIES: [Entry; 30] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -388,6 +389,16 @@ pub static ENTRIES: [Entry; 29] = [
         cmd: &ludwig::TITLE_BLOCK,
         name: "Title block",
         kind: Kind::Instant(Call::new(title_block::call, r#"{"project":"House","number":"A-101","revision":"B"}"#)),
+        medium: None,
+    },
+    Entry {
+        id: "print_look",
+        cmd: &ludwig::PRINT_LOOK,
+        name: "Print look",
+        kind: Kind::Instant(Call::new(
+            print_look::call,
+            r##"{"look":"Fire plan","rest":"black","but":[{"kind":"structure","colour":"#c02020"}]}"##,
+        )),
         medium: None,
     },
     Entry {

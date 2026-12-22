@@ -14,7 +14,11 @@ use ludwig_book::model::{Anchor, Body, Edge, Image, Rect, SheetHead, SheetId, Sh
 use ludwig_book::paper::{Format, Stock};
 use ludwig_book::pen::Pen;
 use ludwig_book::placed::is_figure;
+use ludwig_book::prints::{Base, Print, PrintDef};
 use ludwig_ops::modes::LUDWIG;
+
+/// The print look a new page has.
+const BLACK: &str = "Black";
 
 /// A change to a sheet's paper; absent fields stay as they are.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -176,7 +180,20 @@ impl Pad {
         self.put_down();
         let id = SheetId(format!("sheet-{}", self.ids.item(None).0));
         let cut = self.cut(id.clone(), &anchor, self.blank(kind));
-        self.commit_or_refuse(vec![Edit::AddSheet { id: id.clone(), name, kind, anchor }, cut])?;
+        // A page of Ludwig's prints in black until it is told otherwise (V121).
+        let page = std::ptr::eq(self.program, &LUDWIG) && kind == SheetKind::Paper && anchor == Anchor::PAGE;
+        let mut edits = vec![Edit::AddSheet { id: id.clone(), name, kind, anchor }, cut];
+        if page {
+            let black = self.book.print_named(BLACK, None).map(Print::id);
+            let print = black.unwrap_or_else(|| {
+                let id = self.ids.print(&self.book);
+                let def = PrintDef { name: BLACK.into(), base: Base::Black, but: Vec::new() };
+                edits.push(Edit::AddPrint { id: id.clone(), def });
+                id
+            });
+            edits.push(Edit::PrintIn { sheet: id.clone(), print: Some(print) });
+        }
+        self.commit_or_refuse(edits)?;
         self.turn_to(id);
         Ok(())
     }

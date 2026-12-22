@@ -77,6 +77,11 @@ impl Proposal {
                 }
                 Edit::DeleteLayer { .. } => effects.push("removes a layer".into()),
                 Edit::LeaveOut { .. } => effects.push("changes what a view leaves out".into()),
+                Edit::AddPrint { def, .. } => effects.push(format!("makes the print look {}", def.name)),
+                Edit::SetPrint { def, .. } => effects.push(format!("changes the print look {}", def.name)),
+                Edit::DeletePrint { .. } => effects.push("removes a print look".into()),
+                Edit::PrintIn { print: Some(_), .. } => effects.push("prints the page in that look".into()),
+                Edit::PrintIn { print: None, .. } => effects.push("prints the page as drawn".into()),
                 Edit::ShowWithin { .. } => effects.push("changes which part of its figure a view shows".into()),
                 _ => {}
             }

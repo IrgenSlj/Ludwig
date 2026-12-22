@@ -146,6 +146,7 @@ fn the_rows_are_the_callable_catalogue() {
                 "dimension",
                 "text",
                 "title_block",
+                "print_look",
                 "layer",
                 "place_view",
                 "extrude",

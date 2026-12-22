@@ -12,7 +12,7 @@ bottom left.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
 - **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: the
-  print look of a page (P1 to P3), then D1e and blocks (R3). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+  print look of a page by hand (P2, P3), then D1e and blocks (R3). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -129,10 +129,11 @@ Done: R2d, from a file to an issued page (V114, 2026-12-22). Both drawings are o
 block, and left as PDF and DXF. An independent reader finds no error in the DXF. What was missing is V114a to V114e in the ledger.
 Done: P0, one plan or section a page (V114a, 2026-12-22). A placed view shows a part of its figure, by a box dragged over it or by call, and
 is clipped to it on screen and in every file. The same two drawings are nine pages at 1:100, on A3 and A4.
+Done: P1, a page prints in a look (V121, 2026-12-22): black, grey or as drawn, but for the layers and kinds its look names. The screen,
+PDF and SVG show the same colours. An agent sets it by call; a new page in Ludwig prints in black.
 
 | Step | Work | Done when |
 |---|---|---|
-| P1 | A page prints in a look (V121) | A look is black, grey or as drawn, with exceptions by layer or kind. A new page prints in black. The screen, PDF and SVG of a page show the same colours; the drawing keeps its own. By call, and undone in one step. |
 | P2 | The look by hand | The sheet's settings show the looks. A touch on a thing on the page says how its layer prints, and why it prints so now. |
 | P3 | The look's small helps | A legend drawn from the exceptions; a warning where layers told apart by colour alone print the same; permit, fire and planting to start from. |
 | D1e | Text on a page in standard heights (V103) | A label or dimension set by hand on a page takes the nearest of 1.8, 2.5, 3.5, 5, 7 and 10 mm at the paper's scale. The pad's sketches and an agent's typed heights stay as given. |

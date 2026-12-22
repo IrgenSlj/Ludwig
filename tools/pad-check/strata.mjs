@@ -102,6 +102,27 @@ try {
   await on(tab, part, null);
   await until(tab, halves, (h) => h.join() === 'true,true', 'and all of it again');
 
+  // A new page prints in black, whatever its layer's colour, and as drawn once it is told so: on screen what prints.
+  const red = () => {
+    const canvas = document.querySelector('canvas'), k = canvas.width / canvas.clientWidth;
+    const [, , , , x, y] = window.pad.pad.view();
+    const { data } = canvas.getContext('2d').getImageData((x + 10) * k, (y - 3) * k, 40 * k, 6 * k);
+    return data.some((v, i) => i % 4 === 0 && v - data[i + 2] > 60);
+  };
+  const call = (id, args) => {
+    const { pad, send } = window.pad;
+    pad.commit(pad.call({ id, args }));
+    send({ do: 'finish' });
+  };
+  const layer = (await on(tab, list)).list[0].name;
+  await on(tab, call, 'layer', { layer, colour: '#d02020' });
+  await wait(100);
+  check(!(await on(tab, red)), 'a red layer prints black on a new page');
+  await on(tab, call, 'print_look', { look: null });
+  await until(tab, red, (r) => r, 'and red on a page as drawn');
+  await on(tab, call, 'print_look', { look: 'Black' });
+  await until(tab, red, (r) => !r, 'and black again');
+
   const [, , , , x, y] = await on(tab, () => [...window.pad.pad.view()]);
   await tab.click(x, y);
   await on(tab, open);

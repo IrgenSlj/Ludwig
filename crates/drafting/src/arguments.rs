@@ -34,6 +34,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("new_figure", &["name"]),
     ("import_dxf", &["dxf", "name", "unit", "weights"]),
     ("title_block", &["studio", "project", "drawn_by", "number", "revision", "date", "title", "remove"]),
+    ("print_look", &["look", "rest", "but", "name", "remove"]),
     ("layer", &["layer", "name", "kind", "weight", "dash", "colour", "hidden", "locked", "items", "view", "remove"]),
     ("place_view", &["figure", "scale", "middle", "within", "view"]),
     ("extrude", &["outline", "depth", "holes", "name", "origins"]),
@@ -48,6 +49,18 @@ const FIELDS: &[(&str, &str)] = &[
     (
         "kind",
         r#"{"enum":["none","wall","door","window","stair","structure","furniture","site","axis","dimension","text","hatch"],"description":"What lies on it. New dimensions, text and hatches find the layer of their kind by themselves."}"#,
+    ),
+    (
+        "look",
+        r#"{"type":["string","null"],"description":"The name of the print look this page prints in; one not there yet is made. Omit it to change the one the page has. null prints the page as drawn."}"#,
+    ),
+    (
+        "rest",
+        r#"{"enum":["black","grey","drawn"],"description":"How all that but does not name prints. A new look's is black."}"#,
+    ),
+    (
+        "but",
+        r##"{"type":"array","minItems":1,"items":{"type":"object","properties":{"layer":{"type":"string","description":"A layer's name. It beats its kind."},"kind":{"enum":["wall","door","window","stair","structure","furniture","site","axis","dimension","text","hatch"]},"colour":{"type":["string","null"],"description":"As #rrggbb, drawn for the colour it is drawn in, or null to print as the rest."}},"required":["colour"],"additionalProperties":false},"description":"What prints otherwise, a layer or a kind of layer each. What the look said of others stays. The drawing keeps its colours."}"##,
     ),
     (
         "weight",
@@ -112,7 +125,7 @@ const FIELDS: &[(&str, &str)] = &[
     ("title", r#"{"type":"string","minLength":1,"description":"What the drawing shows. It is the sheet's name."}"#),
     (
         "remove",
-        r#"{"type":"boolean","description":"Take the title block off this page; or remove the layer, whose items stay as they look."}"#,
+        r#"{"type":"boolean","description":"Take the title block off this page; or remove the layer, whose items stay as they look; or the print look, once no page prints in it."}"#,
     ),
     (
         "weights",
@@ -125,7 +138,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "name",
-        r#"{"type":"string","minLength":1,"description":"What the part or the figure is called; another name for the layer."}"#,
+        r#"{"type":"string","minLength":1,"description":"What the part or the figure is called; another name for the layer or the print look."}"#,
     ),
     (
         "origins",

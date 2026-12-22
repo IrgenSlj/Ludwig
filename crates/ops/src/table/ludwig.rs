@@ -52,6 +52,10 @@ pub static IMPORT_DXF: C = C::new("import_dxf", "Import DXF", F::Sheet, T::Make,
 /// Fills in the strip at a page's bottom right. By hand it is in the sheet's settings.
 pub static TITLE_BLOCK: C =
     C::new("title_block", "Title block", F::Sheet, T::Make, L::Instant).alias("TB").ludwig(Planned).needs(Needs::WRITE);
+/// Says how a page prints: in black, in grey or as drawn, but for the layers and kinds named. By hand it is in the
+/// sheet's settings.
+pub static PRINT_LOOK: C =
+    C::new("print_look", "Print look", F::Sheet, T::Make, L::Instant).alias("PL").ludwig(Planned).needs(Needs::WRITE);
 /// Makes, changes or removes a layer, and lays items on one. By hand it is the list of layers.
 pub static LAYER: C =
     C::new("layer", "Layer", F::Sheet, T::Make, L::Instant).alias("LA").ludwig(Planned).needs(Needs::WRITE);

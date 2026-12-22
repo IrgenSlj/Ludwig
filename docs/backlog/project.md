@@ -28,7 +28,7 @@ exchange. It goes on from [engineering](engineering.md). The owner's messages ar
 | V113 | Layers in Ludwig, under the key where the pad has its sheets, each with kind, look and visibility as options inside it (owner, 2026-12-22) | Done 2026-12-22: R2a, R2b and, for DXF, R2c |
 | V114 | Yes to taking the two real drawings to issued pages (owner, 2026-12-22) | Done 2026-12-22, R2d: both left as PDF and DXF at 1:100; what was missing is V114a to V114e |
 | V114a | A view shows part of a figure: "yes of course" (found in R2d; owner, 2026-12-22) | Done 2026-12-22, P0: a box dragged over a placed view, or `within` in the call; cut at its edge on screen, in PDF, SVG and DXF |
-| V114b | How a page prints: black, grey or as drawn, with exceptions (found in R2d; owner, 2026-12-22) | Researched (`lab/research/print-looks`); the owner said build it. In PLAN, P1 to P3 |
+| V114b | How a page prints: black, grey or as drawn, with exceptions (found in R2d; owner, 2026-12-22) | Researched (`lab/research/print-looks`); the owner said build it. P1 done 2026-12-22 (the look and the call); P2 and P3 in PLAN |
 | V114c | Solid areas leave in a DXF file (found in R2d) | All 20 solid areas, cut walls among them, are in the PDF and missing in the page's DXF, which says so in one line. To plan |
 | V114d | A new sheet in Ludwig has a paper size from the start (found in R2d) | It is endless until one is chosen, and cannot be issued before that. To plan |
 | V114e | An agent can place a view without guessing (found in R2d) | A page's 0,0 is where the window's middle was when it got its size. The call should say so, or give the paper's corners. To plan |
@@ -38,5 +38,5 @@ exchange. It goes on from [engineering](engineering.md). The owner's messages ar
 | V118 | How much work is left in the 3D kernel (owner, 2026-12-22) | Answered 2026-12-22 by stage, S1b to K6; the order in PLAN stays unless the owner changes it |
 | V119 | Match properties passes the layer in Ludwig, not in the pad (owner, 2026-12-22) | Done 2026-12-22, R2b |
 | V120 | Each plan or section on a page of its own, at 1:100 or at most 1:50, on A4 or A3; the practice of scale, paper and detail is to be detailed later (owner, 2026-12-22) | Pages made 2026-12-22: nine, from the two real drawings. The table of scales is in the decision "What a page holds"; the rest waits for the owner |
-| V121 | Keep plot styles by layer as the backbone, and find easier, more contemporary ways that agents can run: templates, exceptions, small automations; research it (owner, 2026-12-22) | Researched 2026-12-22, `lab/research/print-looks`; "build it", with new pages in black. In PLAN, P1 to P3 |
+| V121 | Keep plot styles by layer as the backbone, and find easier, more contemporary ways that agents can run: templates, exceptions, small automations; research it (owner, 2026-12-22) | Researched 2026-12-22, `lab/research/print-looks`; "build it", with new pages in black. P1 done 2026-12-22; P2 and P3 in PLAN |
 | V122 | Yes to a size limit of 448 KiB for the drafting module, brought down to the measured size after families (owner, 2026-12-22) | Done 2026-12-22; the size pass is in PLAN, R5 |

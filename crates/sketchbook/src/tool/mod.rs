@@ -49,7 +49,7 @@ use ludwig_book::layer::{Ink, LayerId};
 use ludwig_book::model::{Book, Guide, ItemId, PartId, Sheet, SheetId, Sticky};
 use ludwig_book::paint::Part;
 use ludwig_book::pen::{Change, Outline, Pen, Size};
-use ludwig_book::prints::Print;
+use ludwig_book::prints::{Print, PrintId};
 use ludwig_material::catalogue::Material;
 
 /// A contact as a tool sees it: the recognizer's gestures with points in sheet units.
@@ -166,6 +166,11 @@ impl Ids {
     /// A fresh id for a layer of `book`.
     pub fn layer(&mut self, book: &Book) -> LayerId {
         LayerId(self.free(|id| book.layer(&LayerId(id.into())).is_none()))
+    }
+
+    /// A fresh id for a print look of `book`.
+    pub fn print(&mut self, book: &Book) -> PrintId {
+        PrintId(self.free(|id| book.print(&PrintId(id.into())).is_none()))
     }
 
     fn free(&mut self, free: impl Fn(&str) -> bool) -> String {

@@ -237,9 +237,14 @@ fn looks_are_kept_merged_and_told() {
     commit(&mut after, &mut h, vec![Edit::SetPrint { id: pid("p"), def: look(Base::Grey, vec![]) }], st(3)).unwrap();
     assert_eq!(Reach::between(&book, &after, &sid("plan")).sheets, [sid("page")]);
     assert_eq!(Changes::between(&book, &after, "plan").prints, ["Look"]);
-    let named = PrintDef { name: "Other".into(), ..look(Base::Grey, vec![]) };
     let before = after.clone();
-    commit(&mut after, &mut h, vec![Edit::SetPrint { id: pid("p"), def: named }], st(4)).unwrap();
+    let but = vec![on(Of::Kind(Kind::Wall), None)];
+    commit(&mut after, &mut h, vec![Edit::SetPrint { id: pid("p"), def: look(Base::Grey, but.clone()) }], st(4))
+        .unwrap();
+    assert_eq!(Reach::between(&before, &after, &sid("plan")).sheets, [sid("page")], "a line of it alone");
+    let named = PrintDef { name: "Other".into(), ..look(Base::Grey, but) };
+    let before = after.clone();
+    commit(&mut after, &mut h, vec![Edit::SetPrint { id: pid("p"), def: named }], st(5)).unwrap();
     assert!(Reach::between(&before, &after, &sid("plan")).is_empty(), "a name alone changes no page");
 }
 

@@ -386,7 +386,7 @@ impl Pad {
 }
 
 /// Whether an edit makes, moves or restyles marks on `sheet`, sets that sheet up, or makes a new part of it, a new
-/// figure or a layer.
+/// figure, a layer or a print look.
 fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
     match edit {
         Edit::Add { sheet, .. }
@@ -399,12 +399,14 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::TitleSheet { sheet, .. }
         | Edit::Lay { sheet, .. }
         | Edit::LeaveOut { sheet, .. }
-        | Edit::ShowWithin { sheet, .. } => sheet == on,
+        | Edit::ShowWithin { sheet, .. }
+        | Edit::PrintIn { sheet, .. } => sheet == on,
         // A new part leaves every sheet as it is, and so does a new figure.
         Edit::AddPart { def, .. } => def.of == *on,
         Edit::AddSheet { anchor, .. } => matches!(anchor, Anchor::View { .. }),
-        // The layers are the project's: what their look reaches is told ([`Reach`]).
+        // The layers and the print looks are the project's: what their look reaches is told ([`Reach`]).
         Edit::AddLayer { .. } | Edit::SetLayer { .. } | Edit::DeleteLayer { .. } => true,
+        Edit::AddPrint { .. } | Edit::SetPrint { .. } | Edit::DeletePrint { .. } => true,
         _ => false,
     }
 }
