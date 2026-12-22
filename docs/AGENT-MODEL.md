@@ -105,6 +105,12 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   `nothing_proposed`, `check_failed`, `out_of_scope`, `record_too_large`, or the call's own; for a page also
   `no_page`, `no_answer` (the question may still have been met: commit again and the page gives its receipt) and
   `bad_answer`.
+- **The page's side** (N3.7b, `apps/pad/beside.js`): opened by the program with a token in the address fragment, the
+  page keeps one request waiting, `POST /page/next` with `X-Ludwig-Session`. The body is `{page, id, answer}` for the
+  question before, `{page}` alone at first; the reply is the next question `{id, question}`, 204 (none yet, ask
+  again), 409 (another window holds the drawing) or 403 (token not known), and the last two end it. An answer whose
+  request failed is sent again, so the program tells a repeat by its `id`. A commit may land while the hand is in the
+  middle of a line, a stroke or a drag: the hand goes on, and each undo takes back one of the two.
 - **The tool table** (`ludwig_agent::tools`, N2.1): `rows`, `inspect`, `measure`, `propose` and `commit`, each
   with a JSON Schema for its input and its output, and one dispatcher. A refusal is a result the model reads, never
   a protocol error. Every host uses this table and none describes a tool again; a new drafting row reaches every

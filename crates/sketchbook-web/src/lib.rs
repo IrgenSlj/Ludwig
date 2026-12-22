@@ -172,6 +172,14 @@ pub extern "C" fn pad_commit(len: u32) -> u32 {
     with(|b| b.commit(len as usize))
 }
 
+/// Answers a program beside the hand (`Bridge::answer`).
+#[cfg(feature = "drafting")]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_answer(len: u32) -> u32 {
+    with(|b| b.answer(len as usize))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

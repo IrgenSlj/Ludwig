@@ -8,6 +8,7 @@ import { BookAutosave } from './autosave.js';
 import { ScreenLayer, DISPLAY, view } from './screen.js';
 import { Pictures } from './pictures.js';
 import { front, behind, host } from './front.js';
+import { Beside, token } from './beside.js';
 
 // One page serves both programs (decision "Ludwig is one program"): Ludwig 2D, where the site's build sets it on the
 // page (`data-program`) or on `?program=ludwig`, and the pad on `?program=pad` or by default. Ludwig's 2D drafting
@@ -25,6 +26,13 @@ const PREFS = LUDWIG ? 'ludwig.prefs/1:drafting' : 'ludwig.prefs/1';
 const PLOT_INSTRUMENTS = 'ludwig.plot-instruments/1';
 /** Ms between frames of a liquid's moving light. */
 const FLOW_MS = 66;
+
+/** What the person is told when the link to the program that opened the page changes. */
+const LINK = {
+  lost: 'The program that opened this drawing does not answer. You can go on drawing.',
+  taken: 'Another window already has this drawing.',
+  refused: 'The program that opened this drawing no longer knows this window.',
+};
 
 function stored(name) {
   try {
@@ -284,6 +292,16 @@ async function main() {
   });
   fx(pad.fx | FX.SCENE | FX.VIEW | FX.CHROME);
   if (analysis) regions();
+  // The program that opened this page asks the pad for an agent; Ludwig's module alone can answer.
+  const program = LUDWIG && token();
+  if (program) {
+    const answer = (question) => {
+      const { text, bits } = pad.answer(question);
+      fx(bits);
+      return text;
+    };
+    new Beside({ token: program, answer, say: (state) => LINK[state] && chrome.toast(LINK[state]) }).run();
+  }
   window.pad = { pad, painter, send }; // for the console and checks
 }
 

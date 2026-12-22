@@ -1,13 +1,15 @@
 // Drives the built Ludwig Pad modules the way the browser client does, and checks their budgets.
 // Run tools/pad.sh first, then: node tools/pad-check.mjs
 // Exits 1 when a check fails, timings included (in CI too: docs/PLANE.md, step 0.2). Prints the measurements as JSON.
-// The parts, in tools/pad-check/: the pad's module, then the drafting and analysis modules.
+// The parts, in tools/pad-check/: the pad's module, then the drafting and analysis modules, then the
+// page beside a program.
 
 import { gzipSize } from './gzip.mjs';
 import { ANALYSIS_GZIP, BUDGET, DRAFTING_GZIP, check, fails } from './pad-check/common.mjs';
 import { bytes, lat, p, STROKES, book, loadMs, crossP99, crossKeep } from './pad-check/pad.mjs';
 import { dBytes, aBytes, dP99, dimP99, denseP95, fP99, hP99 } from './pad-check/drafting.mjs';
 import { regionBench } from './pad-check/regions.mjs';
+import './pad-check/beside.mjs';
 
 const { size: gzip, zlib } = gzipSize(bytes);
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);

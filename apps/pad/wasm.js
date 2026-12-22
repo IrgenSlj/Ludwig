@@ -122,6 +122,16 @@ export class Pad {
     return this.send(this.x.pad_commit, { base, proposal });
   }
 
+  /** The drafting module only: what the pad says to a program's question, and the effect bits it had. */
+  answer(question) {
+    const bytes = enc.encode(question);
+    const ptr = this.x.io_reserve(bytes.length);
+    new Uint8Array(this.x.memory.buffer, ptr, bytes.length).set(bytes);
+    const len = this.x.pad_answer(bytes.length);
+    const bits = new DataView(this.x.memory.buffer, this.x.io_ptr(), len).getUint32(0, true);
+    return { text: dec.decode(this.bytes(len).subarray(4)), bits };
+  }
+
   /** Scene records since the last call, as a DataView valid until the next call. */
   scene() {
     const len = this.x.pad_scene();

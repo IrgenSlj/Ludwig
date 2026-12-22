@@ -2,6 +2,7 @@
 
 use super::call::length;
 use super::{Proposal, Verdict};
+use crate::json;
 use crate::model::Body;
 
 /// How many lengths the line spells out.
@@ -32,8 +33,10 @@ impl Proposal {
                     format!("{} × {} mm", short(size.x), short(size.y))
                 },
             );
-            let scale =
-                paper.anchor.world_per_unit().map_or_else(|| " without a model scale".into(), |n| format!(" at 1:{n}"));
+            let scale = paper
+                .anchor
+                .world_per_unit()
+                .map_or_else(|| " without a model scale".into(), |n| format!(" at 1:{}", number(n)));
             effects.push(format!("sets {size}{scale}"));
         }
         if effects.is_empty() {
@@ -56,14 +59,20 @@ impl Proposal {
 
 fn failure(v: &Verdict) -> String {
     match v.is {
-        Some(is) => format!("item {} is {is} long, not {}", v.check.item, v.check.length),
+        Some(is) => format!("item {} is {} long, not {}", v.check.item, number(is), number(v.check.length)),
         None => format!("item {} has no length", v.check.item),
     }
 }
 
 /// To a thousandth of a sheet unit, the way a person reads a length.
 fn short(length: f64) -> String {
-    format!("{}", (length * 1000.0).round() / 1000.0)
+    number((length * 1000.0).round() / 1000.0)
+}
+
+/// As the book writes it, without a trailing `.0`: the standard printer would add 9 KB to the page's module.
+fn number(x: f64) -> String {
+    let text = json::to_string(&x);
+    text.strip_suffix(".0").map(str::to_owned).unwrap_or(text)
 }
 
 fn count(n: usize, noun: &str) -> String {

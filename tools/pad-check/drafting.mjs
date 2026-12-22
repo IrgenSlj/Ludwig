@@ -637,4 +637,4 @@ check(viewport && Math.abs(20 * viewport.modelMmPerPaperMm - 1000) < 1e-9
   && Math.abs(viewport.bbox[2] * mmPerPoint - 210) < 1e-9
   && Math.abs(viewport.bbox[3] * mmPerPoint - 297) < 1e-9, 'N11: the issued A4 PDF measures 20 paper mm as 1,000 model mm');
 
-export { dBytes, aBytes, dP99, dimP99, denseP95, fP99, hP99 };
+export { analysis, drafting, dBytes, aBytes, dP99, dimP99, denseP95, fP99, hP99 };

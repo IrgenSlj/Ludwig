@@ -486,6 +486,14 @@ impl Bridge {
         }
     }
 
+    /// Answers the question in the first `len` bytes of the buffer ([`Pad::answer`]): the effects' bits, then the
+    /// answer. Returns the length of both. A refusal is an answer too.
+    pub fn answer(&mut self, len: usize) -> u32 {
+        let question = self.text(len).map(str::to_owned).unwrap_or_default();
+        let (text, effects) = self.pad.answer(&question);
+        self.put(&[&effects.bits().to_le_bytes(), text.as_bytes()].concat())
+    }
+
     /// Writes the view transform as six little-endian f64 (see [`crate::view::Viewport::matrix`]); returns 48.
     pub fn view(&mut self) -> u32 {
         let bytes: Vec<u8> = self.pad.view().iter().flat_map(|v| v.to_le_bytes()).collect();

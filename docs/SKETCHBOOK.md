@@ -86,6 +86,8 @@ Outside the crate:
     - `full.js`: full screen (B21), as the pad keeps it (`chrome.full`): the `full` class on the body hides every
       key; a hold on the mark key goes full screen and, on its unseen place, leaves it; the browser's own full
       screen is asked for where it allows, and leaving it leaves the pad's.
+    - `beside.js`: the program on this computer that opened the page: it carries that program's questions to the pad
+      and the pad's answers back ([the page's side](AGENT-MODEL.md#hosts)).
     - `host.js`: the program that opened the pad (`?host=<name>`), and the close that hands back to it: a message
       to the parent frame (`{ludwig: 'pad', event: 'close'}`), or back in history.
     - `front.js`: the pad in front of Ludwig. Ludwig's launch key opens the pad's page in a same-origin frame over
