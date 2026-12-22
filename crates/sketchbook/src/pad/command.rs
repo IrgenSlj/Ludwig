@@ -195,6 +195,8 @@ pub enum PadError {
     Proposal(ProposalRefusal),
     /// A row's call made nothing, and why.
     Call(String),
+    /// A program's question does not read.
+    Question(String),
 }
 
 impl std::fmt::Display for PadError {
@@ -207,11 +209,27 @@ impl std::fmt::Display for PadError {
             PadError::Invalid(why) => f.write_str(why),
             PadError::Proposal(why) => std::fmt::Display::fmt(why, f),
             PadError::Call(why) => write!(f, "the call makes nothing: {why}"),
+            PadError::Question(why) => f.write_str(why),
         }
     }
 }
 
 impl std::error::Error for PadError {}
+
+impl PadError {
+    /// The refusal's stable name for a machine caller.
+    pub const fn code(&self) -> &'static str {
+        match self {
+            Self::UnknownTool(_) => "unknown_row",
+            Self::NoSheet(_) => "no_sheet",
+            Self::Format(_) | Self::Question(_) => "bad_request",
+            Self::Edit(_) => "refused_by_book",
+            Self::Invalid(_) => "invalid",
+            Self::Proposal(why) => why.code(),
+            Self::Call(_) => "refused",
+        }
+    }
+}
 
 impl Pad {
     /// A pen value set, by a key or a shortcut: new marks take it, and so does the selection, as one edit.

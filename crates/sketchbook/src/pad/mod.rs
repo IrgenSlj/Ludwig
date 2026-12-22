@@ -10,6 +10,7 @@
 //! The pad has no clock. Input carries its time; edits are stamped with the epoch given at start plus that time,
 //! and nonces come from a seeded generator, so an input log replays to the same book.
 
+mod answer;
 mod call;
 mod chrome;
 mod command;
@@ -22,6 +23,7 @@ mod near;
 mod paper;
 mod prefs;
 mod sheets;
+mod summary;
 mod tune;
 mod zoom;
 
@@ -167,6 +169,8 @@ pub struct Pad {
     /// The last dry call's answer, until it is committed or the book changes.
     proposal: Option<call::Proposal>,
     proposal_sequence: u64,
+    /// The proposals committed last and the revisions they made.
+    committed: Vec<(String, u64)>,
     session_seed: u32,
 }
 
@@ -218,6 +222,7 @@ impl Pad {
             revision: 0,
             proposal: None,
             proposal_sequence: 0,
+            committed: Vec::new(),
             session_seed: seed,
         };
         let first = Edit::AddSheet {

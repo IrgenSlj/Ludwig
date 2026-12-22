@@ -10,8 +10,8 @@ use ludwig_plane::path::{Path, Span};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::edit::Edit;
 use ludwig_sketchbook::json::{self, Fields, Value};
-use ludwig_sketchbook::model::{self, Body};
-use ludwig_sketchbook::pad::{Check, Config, PadError, ProposalRefusal};
+use ludwig_sketchbook::model::{self, Anchor, Body, SheetId, SheetKind};
+use ludwig_sketchbook::pad::{Check, Config, Effects, PadError, ProposalRefusal};
 use ludwig_sketchbook::tool::catalogue::{Call, Catalogue, Control, Entry, Kind, Plug};
 use ludwig_sketchbook::tool::{Cx, Freehand, Tool};
 use ludwig_sketchbook::wire::{Bridge, REFUSED};
@@ -31,7 +31,13 @@ fn segment(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     Ok(vec![Edit::Add { sheet: cx.sheet.clone(), id, pen: cx.style.pen, body }])
 }
 
-static HOST: [Entry; 2] = [
+/// A row that would reach past the active sheet.
+fn new_sheet(_: &Value, _: &mut Cx) -> Result<Vec<Edit>, String> {
+    let (id, name) = (SheetId("stray".into()), "Stray".to_owned());
+    Ok(vec![Edit::AddSheet { id, name, kind: SheetKind::Paper, anchor: Anchor::PAGE }])
+}
+
+static HOST: [Entry; 3] = [
     Entry {
         id: "line",
         cmd: &table::shared::LINE,
@@ -49,6 +55,18 @@ static HOST: [Entry; 2] = [
         cmd: &table::ludwig::POLYLINE,
         name: "Polyline",
         kind: Kind::Plug(Plug { id: "host_polyline", make: freehand, controls: &[Control::Size], call: None }),
+        medium: None,
+    },
+    Entry {
+        id: "arc",
+        cmd: &table::ludwig::ARC,
+        name: "Arc",
+        kind: Kind::Plug(Plug {
+            id: "host_arc",
+            make: freehand,
+            controls: &[Control::Size],
+            call: Some(Call::new(new_sheet, "{}")),
+        }),
         medium: None,
     },
 ];
@@ -171,4 +189,62 @@ fn the_call_and_its_proposal_go_as_json() {
     assert!(!refused);
     let sheet = b.pad().book().sheet(b.pad().active_sheet()).unwrap();
     assert_eq!(sheet.live().count(), 1);
+}
+
+/// A program beside the hand asks and is answered in JSON; only a commit gives the page something to refresh.
+#[test]
+fn a_program_beside_the_hand_is_answered() {
+    let mut r = rig();
+    let read = |r: &mut Rig, known: &str| {
+        let (text, effects) = r.pad.answer(&format!(r#"{{"ask":"read","known":{known}}}"#));
+        assert_eq!(effects, Effects::default());
+        text
+    };
+    let whole = read(&mut r, "null");
+    let (at, book) = whole.split_once(r#","book":"#).unwrap();
+    assert_eq!(book.strip_suffix('}').unwrap(), r.pad.book().to_json());
+    assert_eq!(read(&mut r, &format!("{at}}}")), format!("{at}}}"), "the book known is not sent again");
+
+    let ask = |r: &mut Rig, rest: &str| r.pad.answer(&format!(r#"{{"at":{at}}},{rest}}}"#));
+    let refused = |answer: (String, Effects), code: &str| {
+        assert!(answer.0.starts_with(&format!(r#"{{"refused":{{"code":"{code}","message":"#)), "{}", answer.0);
+        assert_eq!(answer.1, Effects::default());
+    };
+    refused(ask(&mut r, r#""ask":"propose","request":{"id":"arc"}"#), "out_of_scope");
+    assert_eq!(r.pad.proposal(), None);
+    refused(ask(&mut r, r#""ask":"propose","request":{"id":"polyline"}"#), "row_not_callable");
+    refused(ask(&mut r, r#""ask":"dance""#), "bad_request");
+    refused(r.pad.answer("not json"), "bad_request");
+
+    let line = format!(r#""ask":"propose","request":{{"id":"line","args":{THREE_FOUR}}}"#);
+    let (text, effects) = ask(&mut r, &line);
+    assert_eq!(effects, Effects::default());
+    let id = r.pad.proposal().unwrap().id.clone();
+    assert!(text.starts_with(&format!(r#"{{"record":{{"base":0,"proposal":"{id}","#)), "{text}");
+    assert!(text.ends_with(r#""summary":"line on sheet-1: makes 1 item (length 5000); no checks."}"#), "{text}");
+    let receipt = format!(r#"{{"ask":"receipt","proposal":"{id}"}}"#);
+    assert_eq!(r.pad.answer(&receipt).0, r#"{"revision":null}"#);
+    let commit = format!(r#""ask":"commit","proposal":"{id}""#);
+    let (text, effects) = ask(&mut r, &commit);
+    assert_eq!(text, r#"{"revision":1}"#);
+    assert!(effects.scene && effects.book);
+    assert_eq!(r.items(), 1);
+    refused(ask(&mut r, &commit), "stale");
+    assert_eq!(r.pad.answer(&receipt).0, r#"{"revision":1}"#);
+    refused(r.pad.answer(r#"{"ask":"commit","at":{"session":"x","revision":1,"sheet":"sheet-1"}}"#), "wrong_session");
+}
+
+/// A session remembers its last commits, not all of them.
+#[test]
+fn a_session_remembers_its_last_64_commits() {
+    let mut r = rig();
+    let ids: Vec<String> = (0..65)
+        .map(|_| {
+            let id = r.pad.call("line", &args(THREE_FOUR), vec![]).unwrap().id.clone();
+            r.pad.commit_proposal(r.pad.revision(), &id).unwrap();
+            id
+        })
+        .collect();
+    assert_eq!(r.pad.receipt(&ids[0]), None);
+    assert_eq!((r.pad.receipt(&ids[1]), r.pad.receipt(&ids[64])), (Some(2), Some(65)));
 }

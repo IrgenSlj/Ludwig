@@ -14,10 +14,13 @@
 use super::{Effects, Pad, PadError};
 use crate::edit::{self, Edit, History, Stamp};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
-use crate::model::{Anchor, Body, ItemId, Place, Rect};
+use crate::model::{Anchor, Body, ItemId, Place, Rect, SheetId};
 use crate::tool::Cx;
 use crate::tool::catalogue::{Measure, Run};
 use ludwig_math::tol::RESOLUTION;
+
+/// How many commits a session remembers by their proposal, for a program that lost the answer.
+const RECEIPTS: usize = 64;
 
 /// A refusal raised by the proposal lifecycle, with a stable code for machine callers.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -29,7 +32,12 @@ pub enum ProposalRefusal {
     NotReading,
     Empty,
     Exhausted,
+    /// The program read an earlier session of this pad, or another pad.
+    OtherSession,
     Stale,
+    SheetChanged,
+    /// The call would edit more than the active sheet.
+    OutOfScope,
     Missing,
     Superseded,
     CheckFailed,
@@ -48,7 +56,10 @@ impl ProposalRefusal {
             Self::NotReading => ("row_not_reading", "the row reads nothing: propose it"),
             Self::Empty => ("empty_proposal", "the call makes nothing"),
             Self::Exhausted => ("proposal_ids_exhausted", "proposal ids exhausted"),
-            Self::Stale => ("stale", "stale: the book has changed since the proposal"),
+            Self::OtherSession => ("wrong_session", "the scope belongs to a different document connection"),
+            Self::Stale => ("stale", "stale: the book has changed since inspection"),
+            Self::SheetChanged => ("sheet_changed", "the active sheet has changed since inspection"),
+            Self::OutOfScope => ("out_of_scope", "the call attempted edits outside the scoped drafting operation"),
             Self::Missing => ("nothing_proposed", "nothing proposed"),
             Self::Superseded => ("superseded", "proposal superseded or belongs to another session"),
             Self::CheckFailed => ("check_failed", "required measurement check failed"),
@@ -151,7 +162,7 @@ impl Proposal {
 }
 
 /// A path's exact length: the sum of its curves'.
-fn length(body: &Body) -> Option<f64> {
+pub(super) fn length(body: &Body) -> Option<f64> {
     match body {
         Body::Path(p) => Some(
             p.path.circle().map_or_else(|| p.path.curves().iter().map(|c| c.length()).sum(), |circle| circle.length()),
@@ -182,7 +193,7 @@ impl Pad {
             checks.into_iter().map(|check| Verdict { is: made.get(check.item).copied().flatten(), check }).collect();
         self.proposal_sequence =
             self.proposal_sequence.checked_add(1).ok_or(PadError::Proposal(ProposalRefusal::Exhausted))?;
-        let id = format!("{:x}-{:x}-{}", self.session_seed, self.epoch_ms.to_bits(), self.proposal_sequence);
+        let id = format!("{}-{}", self.session(), self.proposal_sequence);
         let mut changed = Vec::new();
         for edit in &edits {
             let (Edit::Reshape { sheet, id, .. } | Edit::RebuildPath { sheet, id, .. } | Edit::Place { sheet, id, .. }) =
@@ -209,6 +220,29 @@ impl Pad {
             })
             .map(|s| ProposedPaper { rect: s.head.rect, anchor: s.head.anchor.clone() });
         Ok(self.proposal.insert(Proposal { id, base: self.revision, edits, changed, paper, verdicts }))
+    }
+
+    /// [`Pad::call`] for a program that works beside the hand: refused when it would edit more than the active sheet.
+    pub fn propose(&mut self, request: Request) -> Result<&Proposal, PadError> {
+        let sheet = self.sheet.clone();
+        self.call(&request.id, &request.args, request.checks)?;
+        if self.proposal.as_ref().is_some_and(|p| p.edits.iter().all(|e| drafts_on(e, &sheet))) {
+            return Ok(self.proposal.as_ref().expect("the call just answered"));
+        }
+        self.proposal = None;
+        Err(PadError::Proposal(ProposalRefusal::OutOfScope))
+    }
+
+    /// Whether the book is still as a program read it: at `revision`, with `sheet` the active one.
+    pub fn is_at(&self, revision: u64, sheet: &str) -> Result<(), PadError> {
+        let refusal = if revision != self.revision {
+            ProposalRefusal::Stale
+        } else if sheet != self.sheet.0 {
+            ProposalRefusal::SheetChanged
+        } else {
+            return Ok(());
+        };
+        Err(PadError::Proposal(refusal))
     }
 
     /// Reads the row `id` on the active sheet: its exact values in the sheet's units. The book, the revision and
@@ -244,6 +278,11 @@ impl Pad {
         self.proposal.as_ref().filter(|p| p.base == self.revision)
     }
 
+    /// The revision the proposal `id` made, if this session committed it.
+    pub fn receipt(&self, id: &str) -> Option<u64> {
+        self.committed.iter().rev().find(|(made, _)| made == id).map(|&(_, revision)| revision)
+    }
+
     /// Commits the identified proposal if it is current and all requested checks passed.
     pub fn commit_proposal(&mut self, base: u64, id: &str) -> Result<Effects, PadError> {
         if base != self.revision {
@@ -260,7 +299,24 @@ impl Pad {
         if !self.commit(p.edits) {
             return Err(PadError::Proposal(ProposalRefusal::BookRefused));
         }
+        if self.committed.len() == RECEIPTS {
+            self.committed.remove(0);
+        }
+        self.committed.push((p.id, self.revision));
         Ok(self.finish_call())
+    }
+}
+
+/// Whether an edit makes, moves or restyles marks on `sheet`, or sets that sheet up.
+fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
+    match edit {
+        Edit::Add { sheet, .. }
+        | Edit::Place { sheet, .. }
+        | Edit::Reshape { sheet, .. }
+        | Edit::RebuildPath { sheet, .. }
+        | Edit::StyleSheet { sheet, .. }
+        | Edit::ScaleSheet { sheet, .. } => sheet == on,
+        _ => false,
     }
 }
 

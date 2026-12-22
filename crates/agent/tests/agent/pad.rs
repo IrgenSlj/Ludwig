@@ -1,252 +1,321 @@
-//! Offline agent conformance over the real drafting catalogue, writer and history.
+//! Offline agent conformance over the real drafting catalogue, writer and history: the same tests on the port over a
+//! pad and on the port that asks an open page.
 
 use ludwig_agent::pad::PadDocument;
-use ludwig_agent::port::{Document, Proposed, Query, Scope};
+use ludwig_agent::page::{Page, PageDocument};
+use ludwig_agent::port::{Document, Proposed, Query, Refusal, Scope};
 use ludwig_sketchbook::model::{Body, SheetKind};
 use ludwig_sketchbook::pad::{Command, Config, Pad};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 use serde_json::{Value, json};
 
-fn pad() -> Pad {
+pub fn pad() -> Pad {
     let catalogue = Catalogue::with(&ludwig_drafting::ENTRIES);
     let mut pad = Pad::new(Config { project: "test".into(), seed: 7, epoch_ms: 1.0e12, catalogue });
     pad.command(Command::Resize { width: 800.0, height: 600.0 }).unwrap();
     pad
 }
 
-fn line(length: f64, check: f64) -> Value {
+pub fn line(length: f64, check: f64) -> Value {
     json!({"id": "line", "args": {"refs": [[0, 0], [length, 0]]}, "checks": [{"item": 0, "length": check}]})
 }
 
-fn items(doc: &PadDocument<'_>) -> Value {
+/// A page in this process: it holds the pad and answers at once.
+pub struct Open(pub Pad);
+
+impl Page for Open {
+    fn ask(&mut self, question: &str) -> Result<String, Refusal> {
+        Ok(self.0.answer(question).0)
+    }
+}
+
+/// A port, and the hand on the same drawing.
+trait Desk: Document {
+    fn pad(&mut self) -> &mut Pad;
+}
+
+impl Desk for PadDocument<'_> {
+    fn pad(&mut self) -> &mut Pad {
+        self.pad_mut()
+    }
+}
+
+impl Desk for PageDocument<Open> {
+    fn pad(&mut self) -> &mut Pad {
+        &mut self.page_mut().0
+    }
+}
+
+fn on_both(test: impl Fn(&mut dyn Desk)) {
+    test(&mut PadDocument::new(&mut pad()));
+    test(&mut PageDocument::new(Open(pad()), pad()));
+}
+
+fn items(doc: &mut dyn Desk) -> Value {
     doc.inspect(Query::Items { offset: 0 }).unwrap().record["rows"].clone()
 }
 
-fn scope(doc: &PadDocument<'_>) -> Scope {
+fn scope(doc: &mut dyn Desk) -> Scope {
     doc.inspect(Query::Sheets { offset: 0 }).unwrap().scope
 }
 
-fn new_sheet(doc: &mut PadDocument<'_>) {
-    doc.pad_mut().command(Command::NewSheet { name: "Overlay".into(), kind: SheetKind::Trace }).unwrap();
+fn new_sheet(doc: &mut dyn Desk) {
+    doc.pad().command(Command::NewSheet { name: "Overlay".into(), kind: SheetKind::Trace }).unwrap();
 }
 
 #[test]
 fn a_scripted_line_is_inspected_proposed_approved_committed_and_undone() {
-    let fixture: Value = serde_json::from_str(include_str!("../../../../fixtures/agent/line.json")).unwrap();
-    let mut pad = pad();
-    let mut doc = PadDocument::new(&mut pad);
-    let inspected = doc.inspect(Query::Items { offset: 0 }).unwrap();
-    let scope = inspected.scope;
-    assert_eq!(scope.sheet, fixture["expect"]["sheet"].as_str().unwrap());
-    assert_eq!(inspected.record["active"]["units"], fixture["expect"]["units"]);
-    assert_eq!(inspected.record["rows"], json!([]));
-    let start = doc.pad().book().to_json();
-    let row = fixture["request"]["id"].as_str().unwrap();
-    assert!(doc.rows().iter().any(|entry| entry.id == row));
+    on_both(|doc| {
+        let fixture: Value = serde_json::from_str(include_str!("../../../../fixtures/agent/line.json")).unwrap();
+        let inspected = doc.inspect(Query::Items { offset: 0 }).unwrap();
+        let scope = inspected.scope;
+        assert_eq!(scope.sheet, fixture["expect"]["sheet"].as_str().unwrap());
+        assert_eq!(inspected.record["active"]["units"], fixture["expect"]["units"]);
+        assert_eq!(inspected.record["rows"], json!([]));
+        let start = doc.pad().book().to_json();
+        let row = fixture["request"]["id"].as_str().unwrap();
+        assert!(doc.rows().iter().any(|entry| entry.id == row));
 
-    let proposal = doc.propose(&scope, &fixture["request"]).unwrap();
-    assert_eq!(doc.pad().book().to_json(), start);
-    assert_eq!(doc.pad().revision(), scope.revision);
-    // The test host examines the proposal and sends its exact identity as the approval.
-    let approve = |p: &Proposed| {
-        assert_eq!(p.scope, scope);
-        assert_eq!(p.record["sheet"], fixture["expect"]["sheet"]);
-        assert_eq!(p.record["checks"][0]["is"], fixture["expect"]["length"]);
-        assert_eq!(p.record["checks"][0]["ok"], true);
-        p.ok.then(|| (p.scope.clone(), p.id.clone()))
-    };
-    let (approved_scope, approved_id) = approve(&proposal).unwrap();
-    assert_eq!(doc.commit(&approved_scope, &approved_id).unwrap(), scope.revision + 1);
-    let id = proposal.record["made"][0]["id"].as_str().unwrap();
-    assert_eq!(items(&doc), json!([{"id": id, "kind": "path"}]));
-    let measured = doc.inspect(Query::Item { id }).unwrap();
-    assert_eq!(measured.scope.revision, scope.revision + 1);
-    assert_eq!(measured.record["geometry"]["length"], fixture["expect"]["length"]);
-    assert_eq!(measured.record["geometry"]["bounds"], fixture["expect"]["bounds"]);
-    let saved = ludwig_sketchbook::model::Book::from_json(&doc.pad().book().to_json()).unwrap();
-    let stored = ludwig_sketchbook::inspect::item(&saved, &scope.sheet, id).unwrap().item.0;
-    let Body::Path(path) = &stored.body else { panic!("Line must keep an analytic path") };
-    let coords = |p: ludwig_sketchbook::Point2| json!([p.x, p.y]);
-    let refs = &fixture["request"]["args"]["refs"];
-    assert_eq!(coords(path.path.start()), refs[0]);
-    assert_eq!(coords(path.path.end()), refs[1]);
-    assert_eq!(path.path.curves().len(), 1);
+        let proposal = doc.propose(&scope, &fixture["request"]).unwrap();
+        assert_eq!(doc.pad().book().to_json(), start);
+        assert_eq!(doc.pad().revision(), scope.revision);
+        // The test host examines the proposal and sends its exact identity as the approval.
+        let approve = |p: &Proposed| {
+            assert_eq!(p.scope, scope);
+            assert_eq!(p.record["sheet"], fixture["expect"]["sheet"]);
+            assert_eq!(p.record["checks"][0]["is"], fixture["expect"]["length"]);
+            assert_eq!(p.record["checks"][0]["ok"], true);
+            p.ok.then(|| (p.scope.clone(), p.id.clone()))
+        };
+        let (approved_scope, approved_id) = approve(&proposal).unwrap();
+        assert_eq!(doc.commit(&approved_scope, &approved_id).unwrap(), scope.revision + 1);
+        let id = proposal.record["made"][0]["id"].as_str().unwrap();
+        assert_eq!(items(doc), json!([{"id": id, "kind": "path"}]));
+        let measured = doc.inspect(Query::Item { id }).unwrap();
+        assert_eq!(measured.scope.revision, scope.revision + 1);
+        assert_eq!(measured.record["geometry"]["length"], fixture["expect"]["length"]);
+        assert_eq!(measured.record["geometry"]["bounds"], fixture["expect"]["bounds"]);
+        let saved = ludwig_sketchbook::model::Book::from_json(&doc.pad().book().to_json()).unwrap();
+        let stored = ludwig_sketchbook::inspect::item(&saved, &scope.sheet, id).unwrap().item.0;
+        let Body::Path(path) = &stored.body else { panic!("Line must keep an analytic path") };
+        let coords = |p: ludwig_sketchbook::Point2| json!([p.x, p.y]);
+        let refs = &fixture["request"]["args"]["refs"];
+        assert_eq!(coords(path.path.start()), refs[0]);
+        assert_eq!(coords(path.path.end()), refs[1]);
+        assert_eq!(path.path.curves().len(), 1);
 
-    doc.pad_mut().command(Command::Undo).unwrap();
-    assert_eq!(doc.pad().revision(), scope.revision + 2);
-    assert_eq!(items(&doc), json!([]));
-    assert_eq!(doc.inspect(Query::Item { id }).unwrap_err().code, "no_item");
-    doc.pad_mut().command(Command::Undo).unwrap();
-    assert_eq!(doc.pad().revision(), scope.revision + 2);
+        doc.pad().command(Command::Undo).unwrap();
+        assert_eq!(doc.pad().revision(), scope.revision + 2);
+        assert_eq!(items(doc), json!([]));
+        assert_eq!(doc.inspect(Query::Item { id }).unwrap_err().code, "no_item");
+        doc.pad().command(Command::Undo).unwrap();
+        assert_eq!(doc.pad().revision(), scope.revision + 2);
+    });
 }
 
 #[test]
 fn the_rows_are_the_callable_catalogue() {
-    let mut pad = pad();
-    let mut doc = PadDocument::new(&mut pad);
-    let rows = doc.rows();
-    let ids: Vec<_> = rows.iter().map(|r| r.id).collect();
-    assert_eq!(
-        ids,
-        [
-            "line",
-            "polyline",
-            "circle",
-            "arc",
-            "rectangle",
-            "polygon",
-            "trim",
-            "extend",
-            "fillet",
-            "chamfer",
-            "offset",
-            "boundary",
-            "area",
-            "move",
-            "copy",
-            "rotate",
-            "mirror",
-            "scale",
-            "array",
-            "hatch",
-            "dimension",
-            "edit_paper"
-        ]
-    );
-    let reading: Vec<_> = rows.iter().filter(|r| r.reads).map(|r| r.id).collect();
-    assert_eq!(reading, ["area"]);
-    let args: Value = serde_json::from_str(rows[0].example).unwrap();
-    let p = doc.propose(&scope(&doc), &json!({"id": rows[0].id, "args": args})).unwrap();
-    assert_eq!(p.record["made"][0]["length"], 3000.0);
-    assert_eq!(items(&doc), json!([]));
+    on_both(|doc| {
+        let rows = doc.rows();
+        let ids: Vec<_> = rows.iter().map(|r| r.id).collect();
+        assert_eq!(
+            ids,
+            [
+                "line",
+                "polyline",
+                "circle",
+                "arc",
+                "rectangle",
+                "polygon",
+                "trim",
+                "extend",
+                "fillet",
+                "chamfer",
+                "offset",
+                "boundary",
+                "area",
+                "move",
+                "copy",
+                "rotate",
+                "mirror",
+                "scale",
+                "array",
+                "hatch",
+                "dimension",
+                "edit_paper"
+            ]
+        );
+        let reading: Vec<_> = rows.iter().filter(|r| r.reads).map(|r| r.id).collect();
+        assert_eq!(reading, ["area"]);
+        let args: Value = serde_json::from_str(rows[0].example).unwrap();
+        let base = scope(doc);
+        let p = doc.propose(&base, &json!({"id": rows[0].id, "args": args})).unwrap();
+        assert_eq!(p.record["made"][0]["length"], 3000.0);
+        assert_eq!(items(doc), json!([]));
+    });
 }
 
 /// A reading gives exact values in the sheet's units on the scope read, and keeps nothing: not the book, not the
 /// revision, not the connection's proposal. It is refused on a stale scope, and a reading is never proposed.
 #[test]
 fn a_measure_reads_exact_values_and_keeps_the_proposal() {
-    let mut pad = pad();
-    let mut doc = PadDocument::new(&mut pad);
-    let room = json!({"id": "rectangle", "args": {"corners": [[0, 0], [200, 100]]}});
-    let p = doc.propose(&scope(&doc), &room).unwrap();
-    doc.commit(&p.scope, &p.id).unwrap();
-    let base = scope(&doc);
-    let pending = doc.propose(&base, &line(3000.0, 3000.0)).unwrap();
-    let book = doc.pad().book().to_json();
+    on_both(|doc| {
+        let room = json!({"id": "rectangle", "args": {"corners": [[0, 0], [200, 100]]}});
+        let base = scope(doc);
+        let p = doc.propose(&base, &room).unwrap();
+        doc.commit(&p.scope, &p.id).unwrap();
+        let base = scope(doc);
+        let pending = doc.propose(&base, &line(3000.0, 3000.0)).unwrap();
+        let book = doc.pad().book().to_json();
 
-    let m = doc.measure(&base, "area", &json!({"at": [50, 50]})).unwrap();
-    assert_eq!(m.scope, base);
-    let values = m.values.as_array().unwrap();
-    assert_eq!(values[0], json!({"name": "area", "value": 20000.0, "units": "paper_mm^2", "method": "exact"}));
-    assert_eq!(values[1], json!({"name": "perimeter", "value": 600.0, "units": "paper_mm", "method": "exact"}));
-    let c = &values[2]["value"];
-    assert!((c[0].as_f64().unwrap() - 100.0).abs() < 1e-9 && (c[1].as_f64().unwrap() - 50.0).abs() < 1e-9, "{c}");
-    assert_eq!((doc.pad().revision(), doc.pad().book().to_json()), (base.revision, book));
+        let m = doc.measure(&base, "area", &json!({"at": [50, 50]})).unwrap();
+        assert_eq!(m.scope, base);
+        let values = m.values.as_array().unwrap();
+        assert_eq!(values[0], json!({"name": "area", "value": 20000.0, "units": "paper_mm^2", "method": "exact"}));
+        assert_eq!(values[1], json!({"name": "perimeter", "value": 600.0, "units": "paper_mm", "method": "exact"}));
+        let c = &values[2]["value"];
+        assert!((c[0].as_f64().unwrap() - 100.0).abs() < 1e-9 && (c[1].as_f64().unwrap() - 50.0).abs() < 1e-9, "{c}");
+        assert_eq!((doc.pad().revision(), doc.pad().book().to_json()), (base.revision, book));
 
-    fn refused<T>(r: Result<T, ludwig_agent::port::Refusal>) -> &'static str {
-        r.map(drop).unwrap_err().code
-    }
-    assert_eq!(refused(doc.measure(&base, "area", &json!({"at": [500, 500]}))), "refused");
-    assert_eq!(refused(doc.measure(&base, "line", &json!({"refs": [[0, 0], [1, 0]]}))), "row_not_reading");
-    assert_eq!(doc.commit(&base, &pending.id).unwrap(), base.revision + 1, "the proposal outlives the reading");
-    let now = scope(&doc);
-    assert_eq!(refused(doc.propose(&now, &json!({"id": "area", "args": {"at": [50, 50]}}))), "row_reads");
-    assert_eq!(refused(doc.measure(&base, "area", &json!({"at": [50, 50]}))), "stale");
+        fn refused<T>(r: Result<T, ludwig_agent::port::Refusal>) -> &'static str {
+            r.map(drop).unwrap_err().code
+        }
+        assert_eq!(refused(doc.measure(&base, "area", &json!({"at": [500, 500]}))), "refused");
+        assert_eq!(refused(doc.measure(&base, "line", &json!({"refs": [[0, 0], [1, 0]]}))), "row_not_reading");
+        assert_eq!(doc.commit(&base, &pending.id).unwrap(), base.revision + 1, "the proposal outlives the reading");
+        let now = scope(doc);
+        assert_eq!(refused(doc.propose(&now, &json!({"id": "area", "args": {"at": [50, 50]}}))), "row_reads");
+        assert_eq!(refused(doc.measure(&base, "area", &json!({"at": [50, 50]}))), "stale");
+    });
 }
 
 #[test]
 fn an_intervening_hand_edit_refuses_propose_and_commit() {
-    let mut pad = pad();
-    let mut doc = PadDocument::new(&mut pad);
-    let base = scope(&doc);
-    let p = doc.propose(&base, &line(3000.0, 3000.0)).unwrap();
-    doc.pad_mut().command(Command::RenameSheet { sheet: base.sheet.clone(), name: "Hand edit".into() }).unwrap();
-    let after_hand = doc.pad().book().to_json();
-    assert_eq!(doc.propose(&base, &line(100.0, 100.0)).unwrap_err().code, "stale");
-    assert_eq!(doc.commit(&p.scope, &p.id).unwrap_err().code, "stale");
-    assert_eq!(doc.pad().revision(), base.revision + 1);
-    assert_eq!(doc.pad().book().to_json(), after_hand);
-    assert_eq!(items(&doc), json!([]));
+    on_both(|doc| {
+        let base = scope(doc);
+        let p = doc.propose(&base, &line(3000.0, 3000.0)).unwrap();
+        doc.pad().command(Command::RenameSheet { sheet: base.sheet.clone(), name: "Hand edit".into() }).unwrap();
+        let after_hand = doc.pad().book().to_json();
+        assert_eq!(doc.propose(&base, &line(100.0, 100.0)).unwrap_err().code, "stale");
+        assert_eq!(doc.commit(&p.scope, &p.id).unwrap_err().code, "stale");
+        assert_eq!(doc.pad().revision(), base.revision + 1);
+        assert_eq!(doc.pad().book().to_json(), after_hand);
+        assert_eq!(items(doc), json!([]));
+    });
 }
 
 #[test]
 fn a_same_revision_sheet_switch_refuses_propose_and_commit() {
-    let mut pad = pad();
-    let mut doc = PadDocument::new(&mut pad);
-    new_sheet(&mut doc);
-    let base = scope(&doc);
-    let p = doc.propose(&base, &line(3000.0, 3000.0)).unwrap();
-    let before = doc.pad().book().to_json();
-    doc.pad_mut().command(Command::Select { sheet: "sheet-1".into() }).unwrap();
-    let other = scope(&doc);
-    assert_ne!(other.sheet, base.sheet);
-    assert_eq!(other.revision, base.revision);
-    assert_eq!(doc.propose(&base, &line(100.0, 100.0)).unwrap_err().code, "sheet_changed");
-    assert_eq!(doc.commit(&base, &p.id).unwrap_err().code, "sheet_changed");
-    assert_eq!(doc.commit(&other, &p.id).unwrap_err().code, "superseded");
-    assert_eq!(doc.pad().book().to_json(), before);
+    on_both(|doc| {
+        new_sheet(doc);
+        let base = scope(doc);
+        let p = doc.propose(&base, &line(3000.0, 3000.0)).unwrap();
+        let before = doc.pad().book().to_json();
+        doc.pad().command(Command::Select { sheet: "sheet-1".into() }).unwrap();
+        let other = scope(doc);
+        assert_ne!(other.sheet, base.sheet);
+        assert_eq!(other.revision, base.revision);
+        assert_eq!(doc.propose(&base, &line(100.0, 100.0)).unwrap_err().code, "sheet_changed");
+        assert_eq!(doc.commit(&base, &p.id).unwrap_err().code, "sheet_changed");
+        assert_eq!(doc.commit(&other, &p.id).unwrap_err().code, "superseded");
+        assert_eq!(doc.pad().book().to_json(), before);
+    });
 }
 
 #[test]
 fn a_failed_check_blocks_the_commit() {
-    let mut pad = pad();
-    let mut doc = PadDocument::new(&mut pad);
-    let before = doc.pad().book().to_json();
-    let base = scope(&doc);
-    let p = doc.propose(&base, &line(3000.0, 2999.0)).unwrap();
-    assert!(!p.ok);
-    assert_eq!(p.record["checks"][0]["is"], 3000.0);
-    assert_eq!(doc.commit(&base, &p.id).unwrap_err().code, "check_failed");
-    assert_eq!(doc.pad().revision(), base.revision);
-    assert_eq!(doc.pad().book().to_json(), before);
+    on_both(|doc| {
+        let before = doc.pad().book().to_json();
+        let base = scope(doc);
+        let p = doc.propose(&base, &line(3000.0, 2999.0)).unwrap();
+        assert!(!p.ok);
+        assert_eq!(p.record["checks"][0]["is"], 3000.0);
+        assert_eq!(doc.commit(&base, &p.id).unwrap_err().code, "check_failed");
+        assert_eq!(doc.pad().revision(), base.revision);
+        assert_eq!(doc.pad().book().to_json(), before);
+    });
 }
 
 #[test]
 fn each_refusal_names_its_kind() {
-    let mut pad = pad();
-    let mut doc = PadDocument::new(&mut pad);
-    let base = scope(&doc);
-    let mut code = |request: Value| doc.propose(&base, &request).unwrap_err().code;
-    assert_eq!(code(json!({"args": {}})), "bad_request");
-    assert_eq!(code(json!({"id": "wall"})), "unknown_row");
-    assert_eq!(code(json!({"id": "line", "args": {"refs": [[0, 0]]}})), "refused");
-    assert_eq!(code(json!({"id": "pencil"})), "row_not_callable");
-    assert_eq!(doc.commit(&base, "none").unwrap_err().code, "nothing_proposed");
+    on_both(|doc| {
+        let base = scope(doc);
+        let mut code = |request: Value| doc.propose(&base, &request).unwrap_err().code;
+        assert_eq!(code(json!({"args": {}})), "bad_request");
+        assert_eq!(code(json!({"id": "wall"})), "unknown_row");
+        assert_eq!(code(json!({"id": "line", "args": {"refs": [[0, 0]]}})), "refused");
+        assert_eq!(code(json!({"id": "pencil"})), "row_not_callable");
+        assert_eq!(doc.commit(&base, "none").unwrap_err().code, "nothing_proposed");
+    });
 }
 
 #[test]
 fn a_superseded_proposal_leaves_the_new_proposal_usable() {
-    let mut pad = pad();
-    let mut doc = PadDocument::new(&mut pad);
-    let base = scope(&doc);
-    let first = doc.propose(&base, &line(3000.0, 3000.0)).unwrap();
-    let replacement = doc.propose(&base, &line(2000.0, 2000.0)).unwrap();
-    assert_eq!(doc.commit(&base, &first.id).unwrap_err().code, "superseded");
-    assert_eq!(doc.pad().revision(), base.revision);
-    assert_eq!(items(&doc), json!([]));
-    assert_eq!(doc.commit(&base, &replacement.id).unwrap(), base.revision + 1);
-    let id = replacement.record["made"][0]["id"].as_str().unwrap();
-    assert_eq!(items(&doc), json!([{"id": id, "kind": "path"}]));
-    assert_eq!(doc.inspect(Query::Item { id }).unwrap().record["geometry"]["length"], 2000.0);
+    on_both(|doc| {
+        let base = scope(doc);
+        let first = doc.propose(&base, &line(3000.0, 3000.0)).unwrap();
+        let replacement = doc.propose(&base, &line(2000.0, 2000.0)).unwrap();
+        assert_eq!(doc.commit(&base, &first.id).unwrap_err().code, "superseded");
+        assert_eq!(doc.pad().revision(), base.revision);
+        assert_eq!(items(doc), json!([]));
+        assert_eq!(doc.commit(&base, &replacement.id).unwrap(), base.revision + 1);
+        let id = replacement.record["made"][0]["id"].as_str().unwrap();
+        assert_eq!(items(doc), json!([{"id": id, "kind": "path"}]));
+        assert_eq!(doc.inspect(Query::Item { id }).unwrap().record["geometry"]["length"], 2000.0);
+    });
+}
+
+#[test]
+fn a_committed_proposal_is_not_committed_again() {
+    on_both(|doc| {
+        let base = scope(doc);
+        let p = doc.propose(&base, &line(3000.0, 3000.0)).unwrap();
+        doc.commit(&base, &p.id).unwrap();
+        assert_eq!(doc.commit(&base, &p.id).unwrap_err().code, "stale");
+        let now = scope(doc);
+        assert!(doc.commit(&now, &p.id).is_err());
+        assert_eq!(items(doc).as_array().unwrap().len(), 1);
+    });
+}
+
+/// A switch of sheets changes no revision, and still what is read is the sheet the person has in hand.
+#[test]
+fn a_sheet_switched_to_is_the_one_read() {
+    on_both(|doc| {
+        let first = scope(doc);
+        let room = json!({"id": "rectangle", "args": {"corners": [[0, 0], [200, 100]]}});
+        let p = doc.propose(&first, &room).unwrap();
+        doc.commit(&first, &p.id).unwrap();
+        new_sheet(doc);
+        let other = scope(doc);
+        assert_eq!(items(doc), json!([]));
+        doc.pad().command(Command::Select { sheet: first.sheet.clone() }).unwrap();
+        assert_eq!(doc.measure(&other, "area", &json!({"at": [50, 50]})).unwrap_err().code, "sheet_changed");
+        let back = doc.inspect(Query::Items { offset: 0 }).unwrap();
+        assert_eq!((back.scope.revision, &back.scope.sheet), (other.revision, &first.sheet));
+        assert_eq!(back.record["active"]["id"], first.sheet);
+        assert_eq!(back.record["rows"].as_array().unwrap().len(), 1);
+    });
 }
 
 #[test]
 fn a_scope_cannot_move_to_another_connection_with_the_same_pad_seed() {
-    let (mut first, mut other) = (pad(), pad());
-    let first = PadDocument::new(&mut first);
-    let mut other = PadDocument::new(&mut other);
-    let base = scope(&first);
-    assert_eq!(scope(&other).revision, base.revision);
-    assert_eq!(scope(&other).sheet, base.sheet);
-    assert_eq!(other.propose(&base, &line(10.0, 10.0)).unwrap_err().code, "wrong_session");
-    assert_eq!(other.commit(&base, "none").unwrap_err().code, "wrong_session");
+    let test = |first: &mut dyn Desk, other: &mut dyn Desk| {
+        let base = scope(first);
+        assert_eq!(scope(other).revision, base.revision);
+        assert_eq!(scope(other).sheet, base.sheet);
+        assert_eq!(other.propose(&base, &line(10.0, 10.0)).unwrap_err().code, "wrong_session");
+        assert_eq!(other.commit(&base, "none").unwrap_err().code, "wrong_session");
+    };
+    test(&mut PadDocument::new(&mut pad()), &mut PadDocument::new(&mut pad()));
+    test(&mut PageDocument::new(Open(pad()), pad()), &mut PageDocument::new(Open(pad()), pad()));
 }
 
 #[test]
 fn oversized_live_inspection_refuses_the_record() {
-    let mut pad = pad();
-    let mut doc = PadDocument::new(&mut pad);
-    let base = scope(&doc);
-    doc.pad_mut().command(Command::RenameSheet { sheet: base.sheet, name: "wide".repeat(5000) }).unwrap();
-    assert_eq!(doc.inspect(Query::Items { offset: 0 }).unwrap_err().code, "record_too_large");
+    on_both(|doc| {
+        let base = scope(doc);
+        doc.pad().command(Command::RenameSheet { sheet: base.sheet, name: "wide".repeat(5000) }).unwrap();
+        assert_eq!(doc.inspect(Query::Items { offset: 0 }).unwrap_err().code, "record_too_large");
+    });
 }

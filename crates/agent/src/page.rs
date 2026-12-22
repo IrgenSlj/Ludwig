@@ -1,0 +1,165 @@
+//! The document port for a drawing open in a page (PLAN N3.7).
+//!
+//! The page holds the one writer, the session the hand draws in. This side asks it
+//! ([`Pad::answer`](ludwig_sketchbook::pad::Pad::answer) has the questions) and keeps a copy of the book, only to read
+//! from. Nothing here ever edits that copy, so the two cannot drift: a copy of another revision is replaced whole.
+
+use crate::pad::{inspected, measured, next_session, proposed, refuse, rows, turned_down};
+use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope};
+use ludwig_sketchbook::pad::{Command, Pad, ProposalRefusal};
+use serde_json::{Value, json};
+
+/// The way to the open page.
+pub trait Page {
+    /// Carries one question to the page and brings its answer back. Refused when no page is open (`no_page`) or none
+    /// answers in time (`no_answer`): then the question may still have been met.
+    fn ask(&mut self, question: &str) -> Result<String, Refusal>;
+}
+
+/// What a page may refuse with. A code goes on to the model, so a word not in this list does not.
+const CODES: [&str; 18] = [
+    "bad_request",
+    "check_failed",
+    "empty_proposal",
+    "invalid",
+    "no_sheet",
+    "nothing_proposed",
+    "out_of_scope",
+    "proposal_ids_exhausted",
+    "refused",
+    "refused_by_book",
+    "row_not_callable",
+    "row_not_reading",
+    "row_reads",
+    "sheet_changed",
+    "stale",
+    "superseded",
+    "unknown_row",
+    "wrong_session",
+];
+
+/// Hold one for the lifetime of the host's document connection.
+pub struct PageDocument<P> {
+    page: P,
+    /// The page's book as last read, to read from.
+    copy: Pad,
+    /// Which page session and revision `copy` is.
+    known: Option<Known>,
+    /// This connection's number for the page session `known`.
+    session: u64,
+    proposed: Option<(Scope, String)>,
+}
+
+struct Known {
+    session: String,
+    revision: u64,
+}
+
+impl<P: Page> PageDocument<P> {
+    /// `copy` is a pad with the rows the page has; its book is replaced at the first read.
+    pub fn new(page: P, copy: Pad) -> Self {
+        Self { page, copy, known: None, session: next_session(), proposed: None }
+    }
+
+    pub fn page_mut(&mut self) -> &mut P {
+        &mut self.page
+    }
+
+    fn ask(&mut self, question: &Value) -> Result<Value, Refusal> {
+        let answer = self.page.ask(&question.to_string())?;
+        let answer: Value = serde_json::from_str(&answer).map_err(|e| garbled(&e.to_string()))?;
+        let Some(refused) = answer.get("refused") else { return Ok(answer) };
+        let code = CODES.into_iter().find(|&c| refused["code"] == c).unwrap_or("refused");
+        Err(refuse(code, refused["message"].as_str().unwrap_or("the page refused")))
+    }
+
+    /// Where the page is now, with the copy brought up to it.
+    fn read(&mut self) -> Result<Scope, Refusal> {
+        let known = self.known.as_ref().map(|k| json!({"session": k.session, "revision": k.revision}));
+        let mut now = self.ask(&json!({"ask": "read", "known": known}))?;
+        let book = now["book"].take();
+        let text = |key: &str| now[key].as_str().map(str::to_owned).ok_or_else(|| garbled(key));
+        let (session, sheet) = (text("session")?, text("sheet")?);
+        let revision = now["revision"].as_u64().ok_or_else(|| garbled("revision"))?;
+        if self.known.as_ref().is_some_and(|k| k.session != session) {
+            // Another page, or this one loaded again: nothing read or proposed before holds.
+            (self.session, self.proposed) = (next_session(), None);
+        }
+        if !book.is_null() {
+            self.known = None;
+            self.copy.command(Command::Load { book: book.to_string() }).map_err(|e| garbled(&e.to_string()))?;
+            self.known = Some(Known { session, revision });
+        } else if self.known.as_ref().is_none_or(|k| k.session != session || k.revision != revision) {
+            return Err(garbled("no book"));
+        }
+        if self.copy.active_sheet().0 != sheet {
+            self.copy.command(Command::Select { sheet: sheet.clone() }).map_err(|e| garbled(&e.to_string()))?;
+        }
+        Ok(Scope { session: self.session, revision, sheet })
+    }
+
+    /// The scope as the page knows it, or a refusal when it is of another connection or page session.
+    fn at(&self, scope: &Scope) -> Result<Value, Refusal> {
+        match &self.known {
+            Some(k) if scope.session == self.session => {
+                Ok(json!({"session": k.session, "revision": scope.revision, "sheet": scope.sheet}))
+            }
+            _ => Err(turned_down(ProposalRefusal::OtherSession)),
+        }
+    }
+}
+
+impl<P: Page> Document for PageDocument<P> {
+    fn rows(&self) -> Vec<Row> {
+        rows(&self.copy)
+    }
+
+    fn inspect(&mut self, query: Query<'_>) -> Result<Inspection, Refusal> {
+        let scope = self.read()?;
+        Ok(Inspection { scope, record: inspected(&self.copy, query)? })
+    }
+
+    fn measure(&mut self, scope: &Scope, row: &str, args: &Value) -> Result<Measured, Refusal> {
+        self.at(scope)?;
+        let now = self.read()?;
+        let changed = [
+            (now.session != scope.session, ProposalRefusal::OtherSession),
+            (now.revision != scope.revision, ProposalRefusal::Stale),
+            (now.sheet != scope.sheet, ProposalRefusal::SheetChanged),
+        ];
+        if let Some((_, why)) = changed.into_iter().find(|(is, _)| *is) {
+            return Err(turned_down(why));
+        }
+        measured(&mut self.copy, scope, row, args)
+    }
+
+    fn propose(&mut self, scope: &Scope, request: &Value) -> Result<Proposed, Refusal> {
+        let at = self.at(scope)?;
+        let mut answer = self.ask(&json!({"ask": "propose", "at": at, "request": request}))?;
+        self.proposed = None;
+        let summary = answer["summary"].as_str().ok_or_else(|| garbled("summary"))?.to_owned();
+        let answer = proposed(scope, answer["record"].take(), summary)?;
+        self.proposed = Some((scope.clone(), answer.id.clone()));
+        Ok(answer)
+    }
+
+    /// The page remembers what it committed, so an answer lost on the way is found again here.
+    fn receipt(&mut self, id: &str) -> Result<Option<u64>, Refusal> {
+        Ok(self.ask(&json!({"ask": "receipt", "proposal": id}))?["revision"].as_u64())
+    }
+
+    fn commit(&mut self, scope: &Scope, id: &str) -> Result<u64, Refusal> {
+        let at = self.at(scope)?;
+        let (expected_scope, expected_id) =
+            self.proposed.as_ref().ok_or_else(|| refuse("nothing_proposed", "nothing proposed on this connection"))?;
+        if expected_scope != scope || expected_id != id {
+            return Err(Refusal::superseded(expected_id));
+        }
+        let made = self.ask(&json!({"ask": "commit", "at": at, "proposal": id}))?;
+        made["revision"].as_u64().ok_or_else(|| garbled("revision"))
+    }
+}
+
+fn garbled(what: &str) -> Refusal {
+    refuse("bad_answer", format!("the page's answer does not read: {what}"))
+}

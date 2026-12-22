@@ -3,5 +3,6 @@
 mod arguments;
 mod check;
 mod pad;
+mod page;
 mod run;
 mod tools;

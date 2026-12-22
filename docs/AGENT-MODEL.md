@@ -98,8 +98,12 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
 - **The port** (`ludwig_agent::port::Document`): `rows`, `inspect` (sheets, items, one item; at most 64 rows a
   page and 16 KiB a record), `propose` (the row's call run dry on the inspected scope, with a verdict per check)
   and `commit` (the approved proposal on its scope). `PadDocument` adapts a pad session with the drafting
-  catalogue. A refusal has a stable code: `wrong_session`, `stale`, `sheet_changed`, `superseded`,
-  `nothing_proposed`, `check_failed`, `out_of_scope`, `record_too_large`, or the call's own.
+  catalogue. `PageDocument` (N3.7) is the same port for a drawing open in a page: the page holds the session and
+  makes every change, this side asks it (`Pad::answer`) and keeps a copy of the book only to read from. The same
+  tests run on both. A refusal has a stable code: `wrong_session`, `stale`, `sheet_changed`, `superseded`,
+  `nothing_proposed`, `check_failed`, `out_of_scope`, `record_too_large`, or the call's own; for a page also
+  `no_page`, `no_answer` (the question may still have been met: commit again and the page gives its receipt) and
+  `bad_answer`.
 - **The tool table** (`ludwig_agent::tools`, N2.1): `rows`, `inspect`, `measure`, `propose` and `commit`, each
   with a JSON Schema for its input and its output, and one dispatcher. A refusal is a result the model reads, never
   a protocol error. Every host uses this table and none describes a tool again; a new drafting row reaches every

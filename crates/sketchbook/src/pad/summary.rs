@@ -1,0 +1,71 @@
+//! A proposal in one line, for the person who approves it: what it makes, changes and removes, and its checks.
+
+use super::call::length;
+use super::{Proposal, Verdict};
+use crate::model::Body;
+
+/// How many lengths the line spells out.
+const LENGTHS: usize = 6;
+
+impl Proposal {
+    /// `line on sheet-1: makes 1 item (length 50); 1 check passed.`
+    pub fn summary(&self, row: &str, sheet: &str) -> String {
+        let made: Vec<_> = self.made().map(|(id, _)| id).collect();
+        let changed = self.changed.iter().filter(|c| !made.contains(&&c.id)).count();
+        let mut effects: Vec<_> = [("makes", made.len()), ("changes", changed), ("removes", self.removed().count())]
+            .into_iter()
+            .filter(|&(_, n)| n > 0)
+            .map(|(verb, n)| format!("{verb} {}", count(n, "item")))
+            .collect();
+        let lengths: Vec<_> = self.made().filter_map(|(_, body)| length(body)).collect();
+        if let (Some(makes), false) = (effects.first_mut().filter(|_| !made.is_empty()), lengths.is_empty()) {
+            let shown: Vec<_> = lengths.iter().take(LENGTHS).map(|&l| short(l)).collect();
+            let more = if lengths.len() > LENGTHS { ", …" } else { "" };
+            let noun = if lengths.len() == 1 { "length" } else { "lengths" };
+            makes.push_str(&format!(" ({noun} {}{more})", shown.join(", ")));
+        }
+        if let Some(paper) = &self.paper {
+            let size = paper.rect.map_or_else(
+                || "endless paper".to_owned(),
+                |r| {
+                    let size = r.max - r.min;
+                    format!("{} × {} mm", short(size.x), short(size.y))
+                },
+            );
+            let scale =
+                paper.anchor.world_per_unit().map_or_else(|| " without a model scale".into(), |n| format!(" at 1:{n}"));
+            effects.push(format!("sets {size}{scale}"));
+        }
+        if effects.is_empty() {
+            effects.push("changes nothing".into());
+        }
+        let unresolved = |body: &Body| matches!(body, Body::Dimension(d) if d.unresolved);
+        let unresolved = self.changed.iter().filter(|c| unresolved(&c.body)).count();
+        if unresolved > 0 {
+            effects.push(format!("leaves {} unresolved", count(unresolved, "dimension")));
+        }
+        let failed: Vec<_> = self.verdicts.iter().filter(|v| !v.ok()).map(failure).collect();
+        let checks = match (self.verdicts.len(), failed.len()) {
+            (0, _) => "no checks".to_owned(),
+            (n, 0) => format!("{} passed", count(n, "check")),
+            (n, f) => format!("{f} of {} failed: {}", count(n, "check"), failed.join("; ")),
+        };
+        format!("{row} on {sheet}: {}; {checks}.", effects.join(", "))
+    }
+}
+
+fn failure(v: &Verdict) -> String {
+    match v.is {
+        Some(is) => format!("item {} is {is} long, not {}", v.check.item, v.check.length),
+        None => format!("item {} has no length", v.check.item),
+    }
+}
+
+/// To a thousandth of a sheet unit, the way a person reads a length.
+fn short(length: f64) -> String {
+    format!("{}", (length * 1000.0).round() / 1000.0)
+}
+
+fn count(n: usize, noun: &str) -> String {
+    if n == 1 { format!("1 {noun}") } else { format!("{n} {noun}s") }
+}

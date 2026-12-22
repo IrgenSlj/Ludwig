@@ -1,0 +1,119 @@
+//! What an open pad answers a program that works beside the hand (PLAN N3.7).
+//!
+//! The person draws here, so every change is made here: a program on the computer asks, and keeps at most a copy of the
+//! book to read from. One question, one answer, each a JSON object:
+//!
+//! | Question | Answer |
+//! |---|---|
+//! | `{"ask":"read","known":{"session","revision"} or null}` | `AT`, and `"book"` when it is not the one known |
+//! | `{"ask":"propose","at":AT,"request":{"id","args","checks"}}` | `{"record","summary"}` |
+//! | `{"ask":"commit","at":AT,"proposal":ID}` | `{"revision"}` |
+//! | `{"ask":"receipt","proposal":ID}` | `{"revision"}`, null when this session never committed it |
+//!
+//! `AT` is where the book was read: `"session"`, `"revision"`, `"sheet"`. A question that cannot be met is answered
+//! `{"refused":{"code","message"}}`. A lost answer to a commit is asked for again as a receipt, so nothing is made twice.
+
+use super::{Effects, Pad, PadError, ProposalRefusal, Request};
+use crate::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
+
+/// The book a program has a copy of.
+struct Known {
+    session: String,
+    revision: u64,
+}
+
+impl FromJson for Known {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Known { session: f.req("session")?, revision: f.req("revision")? })
+    }
+}
+
+/// Where a program read the book.
+struct At {
+    book: Known,
+    sheet: String,
+}
+
+impl FromJson for At {
+    fn read(v: &Value) -> Result<Self, Error> {
+        Ok(At { book: Known::read(v)?, sheet: Fields::of(v)?.req("sheet")? })
+    }
+}
+
+/// An answer: an object of these fields, in this order.
+struct Answer<'a>(&'a [(&'a str, &'a dyn ToJson)]);
+
+impl ToJson for Answer<'_> {
+    fn write(&self, out: &mut Out) {
+        let mut o = out.obj();
+        for (key, v) in self.0 {
+            o.field(key, *v);
+        }
+    }
+}
+
+fn answer(fields: &[(&str, &dyn ToJson)]) -> String {
+    json::to_string(&Answer(fields))
+}
+
+impl Pad {
+    /// Answers one question, and says what to refresh: only a commit changes anything.
+    pub fn answer(&mut self, question: &str) -> (String, Effects) {
+        self.ask(question).unwrap_or_else(|e| {
+            let refused = Answer(&[("code", &e.code()), ("message", &e.to_string())]);
+            (answer(&[("refused", &refused)]), Effects::default())
+        })
+    }
+
+    fn ask(&mut self, question: &str) -> Result<(String, Effects), PadError> {
+        let bad = |e: Error| PadError::Question(e.to_string());
+        let question = json::parse(question).map_err(bad)?;
+        let f = Fields::of(&question).map_err(bad)?;
+        let text = |key| f.req::<String>(key).map_err(bad);
+        let at = || f.req::<At>("at").map_err(bad);
+        let mut effects = Effects::default();
+        let said = match text("ask")?.as_str() {
+            "read" => {
+                let known: Option<Known> = f.opt("known").map_err(bad)?;
+                let session = self.session();
+                let mut said: Vec<(&str, &dyn ToJson)> =
+                    vec![("session", &session), ("revision", &self.revision), ("sheet", &self.sheet.0)];
+                if known.is_none_or(|k| k.session != session || k.revision != self.revision) {
+                    said.push(("book", &self.book));
+                }
+                answer(&said)
+            }
+            "propose" => {
+                let at = at()?;
+                self.still(&at)?;
+                let request: Request = f.req("request").map_err(bad)?;
+                let row = request.id.clone();
+                let p = self.propose(request)?;
+                answer(&[("record", p), ("summary", &p.summary(&row, &at.sheet))])
+            }
+            "commit" => {
+                let at = at()?;
+                self.still(&at)?;
+                effects = self.commit_proposal(at.book.revision, &text("proposal")?)?;
+                answer(&[("revision", &self.revision)])
+            }
+            "receipt" => answer(&[("revision", &self.receipt(&text("proposal")?))]),
+            _ => return Err(PadError::Question("an unknown question".into())),
+        };
+        Ok((said, effects))
+    }
+
+    /// Whether the book is as the program read it.
+    fn still(&self, at: &At) -> Result<(), PadError> {
+        if at.book.session != self.session() {
+            return Err(PadError::Proposal(ProposalRefusal::OtherSession));
+        }
+        self.is_at(at.book.revision, &at.sheet)
+    }
+
+    /// This session's name: another page, or this one loaded again, has another.
+    pub(super) fn session(&self) -> String {
+        format!("{:x}-{:x}", self.session_seed, self.epoch_ms.to_bits())
+    }
+}
