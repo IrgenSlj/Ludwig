@@ -16,7 +16,7 @@ use serde::Deserialize;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft svg BOOK SHEET_ID\n  ludwig draft pdf BOOK SHEET_ID\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft open BOOK [--port PORT] [--approve checked|ask|never] [--page FOLDER] [--until stdin-closes]\n  ludwig draft mcp BOOK [--approve checked|ask|never]\n  ludwig draft agent BOOK --script TASK.json\n  ludwig draft agent BOOK --model NAME --url URL --task TEXT\n  Use - for BOOK to read stdin with the read commands.";
+pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft parts BOOK [OFFSET]\n  ludwig draft svg BOOK SHEET_ID\n  ludwig draft pdf BOOK SHEET_ID\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft open BOOK [--port PORT] [--approve checked|ask|never] [--page FOLDER] [--until stdin-closes]\n  ludwig draft mcp BOOK [--approve checked|ask|never]\n  ludwig draft agent BOOK --script TASK.json\n  ludwig draft agent BOOK --model NAME --url URL --task TEXT\n  Use - for BOOK to read stdin with the read commands.";
 
 pub fn run(args: Vec<String>) -> Result<ExitCode, (u8, String)> {
     match args.first().map(String::as_str) {
@@ -44,6 +44,9 @@ fn report(args: &[String]) -> Result<String, String> {
         }
         ["items", path, sheet, offset @ ..] if offset.len() <= 1 => {
             inspect(&read(path)?, Query::Items { sheet: (*sheet).into(), offset: read_offset(offset)? })
+        }
+        ["parts", path, offset @ ..] if offset.len() <= 1 => {
+            inspect(&read(path)?, Query::Parts { offset: read_offset(offset)? })
         }
         ["item", path, sheet, id] => inspect(&read(path)?, Query::Item { sheet: (*sheet).into(), id: (*id).into() }),
         _ => Err(USAGE.to_owned()),
@@ -86,11 +89,16 @@ enum Query {
         sheet: String,
         id: String,
     },
+    Parts {
+        #[serde(default)]
+        offset: usize,
+    },
 }
 
 fn inspect(book: &Book, query: Query) -> Result<String, String> {
     Ok(match query {
         Query::Sheets { offset } => json::to_string(&inspect::sheets(book, offset)),
+        Query::Parts { offset } => json::to_string(&inspect::parts(book, offset)),
         Query::Items { sheet, offset } => {
             let sheet = inspect::sheet(book, &sheet).ok_or_else(|| format!("no live sheet {sheet:?}"))?;
             json::to_string(&sheet.items(offset))

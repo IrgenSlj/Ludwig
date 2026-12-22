@@ -2,7 +2,7 @@
 
 use crate::frame::Frame;
 use crate::json::{Out, ToJson};
-use crate::model::{Anchor, Body, Book, Item, Meta, Sheet};
+use crate::model::{Anchor, Body, Book, Item, Meta, Part, Sheet};
 use ludwig_math::interval::Box2;
 use ludwig_math::tol::Tol;
 use ludwig_plane::place::Motion;
@@ -46,6 +46,19 @@ pub fn sheet<'a>(book: &'a Book, id: &str) -> Option<SheetRow<'a>> {
 
 pub fn sheets(book: &Book, offset: usize) -> Page<SheetRow<'_>> {
     page("ludwig.draft-sheets/1", offset, book.sheets.iter().filter(|s| !s.head.meta.deleted).map(SheetRow))
+}
+
+/// The book's parts: what each is made from and where it stands. Its measures are the engine's to give.
+pub fn parts(book: &Book, offset: usize) -> Page<PartRow<'_>> {
+    page("ludwig.draft-parts/1", offset, book.parts.iter().filter(|p| !p.meta.deleted).map(PartRow))
+}
+
+pub struct PartRow<'a>(pub &'a Part);
+
+impl ToJson for PartRow<'_> {
+    fn write(&self, out: &mut Out) {
+        self.0.def.fields(out.obj().field("id", &self.0.meta.id));
+    }
 }
 
 pub struct SheetRow<'a>(pub &'a Sheet);

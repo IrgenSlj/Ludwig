@@ -326,3 +326,29 @@ fn a_commit_that_misspells_its_proposal_is_told_the_latest_one() {
         assert_eq!(doc.pad().revision(), 0);
     }
 }
+
+#[test]
+fn a_figure_is_extruded_and_the_part_read_back() {
+    let mut pad = pad();
+    pad.command(Command::NewFigure { name: "Frame".into() }).unwrap();
+    let mut doc = PadDocument::new(&mut pad);
+    let mut t = table();
+    let mut make = |doc: &mut PadDocument<'_>, row: &str, args: Value| {
+        let scope = call(&mut t, doc, "inspect", json!({"what": "parts"}));
+        let on = json!({"revision": scope["revision"], "sheet": scope["sheet"], "row": row, "args": args});
+        let proposed = call(&mut t, doc, "propose", on);
+        call(&mut t, doc, "commit", json!({"proposal": proposed["proposal"]}));
+        (proposed, call(&mut t, doc, "inspect", json!({"what": "parts"}))["record"]["rows"].clone())
+    };
+    let (outline, none) = make(&mut doc, "rectangle", json!({"corners": [[0, 0], [1200, 1450]]}));
+    assert_eq!(none, json!([]));
+    let (opening, _) = make(&mut doc, "rectangle", json!({"corners": [[110, 200], [1090, 1380]]}));
+    let id = |made: &Value| made["record"]["made"][0]["id"].clone();
+    let args = json!({"outline": id(&outline), "depth": 90, "origins": [[0, 0, 0], [1350, 0, 0]]});
+    let (proposed, rows) = make(&mut doc, "extrude", args);
+    assert_eq!(rows.as_array().unwrap().len(), 1);
+    assert_eq!(rows[0]["name"], "Part 1");
+    assert_eq!((&rows[0]["outline"], &rows[0]["holes"]), (&id(&outline), &json!([id(&opening)])));
+    assert_eq!((rows[0]["depth"].as_f64(), rows[0]["places"].as_array().unwrap().len()), (Some(90.0), 2));
+    assert_eq!(proposed["record"]["parts"], rows, "what was approved is what the book holds");
+}

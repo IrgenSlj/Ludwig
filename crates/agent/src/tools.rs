@@ -181,17 +181,21 @@ impl Table {
     fn inspect(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
         let a = Args::of(args, &["what", "offset", "id"])?;
         let query = match a.text("what")? {
-            Some(what @ ("sheets" | "items")) => {
+            Some(what @ ("sheets" | "items" | "parts")) => {
                 a.absent("id", "is only for `item`")?;
                 let offset = a.uint("offset")?.unwrap_or(0);
                 let offset = usize::try_from(offset).map_err(|_| bad("`offset`: out of range"))?;
-                if what == "sheets" { Query::Sheets { offset } } else { Query::Items { offset } }
+                match what {
+                    "sheets" => Query::Sheets { offset },
+                    "items" => Query::Items { offset },
+                    _ => Query::Parts { offset },
+                }
             }
             Some("item") => {
-                a.absent("offset", "is only for `sheets` and `items`")?;
+                a.absent("offset", "is only for `sheets`, `items` and `parts`")?;
                 Query::Item { id: a.text("id")?.filter(|id| !id.is_empty()).ok_or_else(|| bad("`id`: required"))? }
             }
-            Some(other) => return Err(bad(format!("`what`: `{other}` is not sheets, items or item"))),
+            Some(other) => return Err(bad(format!("`what`: `{other}` is not sheets, items, item or parts"))),
             None => return Err(bad("`what`: required")),
         };
         let inspection = doc.inspect(query)?;

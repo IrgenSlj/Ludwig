@@ -31,10 +31,10 @@ pub const ROWS: Tool = Tool {
 pub const INSPECT: Tool = Tool {
     name: "inspect",
     title: "Inspect the drawing",
-    description: "Read the sheets, the active sheet's items in pages of 64, or one item with its exact length and \
-                  bounds. Every answer gives the revision and the active sheet to propose on, and the sheet's units; \
+    description: "Read the sheets, the active sheet's items in pages of 64, one item with its exact length and \
+                  bounds, or the parts, the solids made from figures. Every answer gives the revision and the active sheet to propose on, and the sheet's units; \
                   `since` in the record names what others drew, changed or removed since you last read.",
-    input: r#"{"type":"object","properties":{"what":{"enum":["sheets","items","item"],"description":"sheets: the sheet stack; items: the active sheet's items; item: one item"},"offset":{"type":"integer","minimum":0,"description":"The first row of the page (sheets, items)."},"id":{"type":"string","minLength":1,"description":"The item's id (item)."}},"required":["what"],"additionalProperties":false}"#,
+    input: r#"{"type":"object","properties":{"what":{"enum":["sheets","items","item","parts"],"description":"sheets: the sheet stack; items: the active sheet's items; item: one item; parts: the book's solids, by the paths they are made from"},"offset":{"type":"integer","minimum":0,"description":"The first row of the page (sheets, items, parts)."},"id":{"type":"string","minLength":1,"description":"The item's id (item)."}},"required":["what"],"additionalProperties":false}"#,
     output: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"record":{"type":"object"}},"required":["revision","sheet","record"]}"#,
     read_only: true,
     idempotent: true,

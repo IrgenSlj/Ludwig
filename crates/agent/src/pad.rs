@@ -110,6 +110,7 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
     let mut record = match query {
         Query::Sheets { offset } => decode_record(&inspect::sheets(book, offset))?,
         Query::Items { offset } => decode_record(&active.items(offset))?,
+        Query::Parts { offset } => decode_record(&inspect::parts(book, offset))?,
         Query::Item { id } => {
             let detail = inspect::item(book, &sheet.0, id)
                 .map_err(|_| refuse("no_item", "no live item with that ID on the active sheet"))?;

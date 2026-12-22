@@ -92,6 +92,17 @@ fn inspection_pages_live_items_and_discovery_lists_only_callable_rows() {
     assert_eq!(deleted.status.code(), Some(2));
     assert!(deleted.stdout.is_empty());
 
+    let mut solid: Value = serde_json::from_str(&input).unwrap();
+    let part = |id: &str, deleted: bool| {
+        serde_json::json!({"meta": {"id": id, "version": 1, "nonce": 1, "deleted": deleted, "order": "V", "at_ms": 0},
+            "name": "Frame", "of": sheet, "outline": "item-00", "depth": 90, "places": []})
+    };
+    solid["parts"] = serde_json::json!([part("a", false), part("b", true)]);
+    let parts = json(&["parts", "-"], &solid.to_string());
+    let row =
+        serde_json::json!({"id": "a", "name": "Frame", "of": sheet, "outline": "item-00", "depth": 90.0, "places": []});
+    assert_eq!((&parts["format"], &parts["rows"]), (&"ludwig.draft-parts/1".into(), &serde_json::json!([row])));
+
     let caps = json(&["capabilities"], "");
     assert_eq!(caps["format"], "ludwig.draft-capabilities/1");
     let callable = caps["callable"].as_array().unwrap();

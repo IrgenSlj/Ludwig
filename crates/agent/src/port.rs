@@ -24,9 +24,19 @@ pub struct Scope {
 /// Read the sheet stack or items on the active sheet. Item details are bounded geometry summaries.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Query<'a> {
-    Sheets { offset: usize },
-    Items { offset: usize },
-    Item { id: &'a str },
+    Sheets {
+        offset: usize,
+    },
+    Items {
+        offset: usize,
+    },
+    Item {
+        id: &'a str,
+    },
+    /// The parts of the whole book.
+    Parts {
+        offset: usize,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]

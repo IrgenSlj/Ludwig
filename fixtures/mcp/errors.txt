@@ -38,6 +38,6 @@
 
 # A bad argument is the tool's answer, for the model to read.
 -> {"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"inspect","arguments":{"what":"layers"}}}
-<- {"id":15,"jsonrpc":"2.0","result":{"content":[{"text":"{\"code\":\"bad_arguments\",\"message\":\"`what`: `layers` is not sheets, items or item\"}","type":"text"}],"isError":true}}
+<- {"id":15,"jsonrpc":"2.0","result":{"content":[{"text":"{\"code\":\"bad_arguments\",\"message\":\"`what`: `layers` is not sheets, items, item or parts\"}","type":"text"}],"isError":true}}
 -> {"jsonrpc":"2.0","id":16,"method":"tools/call","params":{"name":"propose","arguments":{"revision":0,"sheet":"sheet-1","row":"line","args":{}}}}
 <- {"id":16,"jsonrpc":"2.0","result":{"content":[{"text":"{\"code\":\"not_inspected\",\"message\":\"inspect first: a proposal names the revision and sheet you read\"}","type":"text"}],"isError":true}}

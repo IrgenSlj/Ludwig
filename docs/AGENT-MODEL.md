@@ -101,7 +101,7 @@ A drawing gesture first picks a mark and resolves it to an authored operation. M
 One document port, one tool table, three hosts. The order is [PLAN](../PLAN.md#now-and-next) N2 (built first),
 then N3 (approved design, implementation after N11). Manual commands and scripts use the same writer when no agent runs.
 
-- **The port** (`ludwig_agent::port::Document`): `rows`, `inspect` (sheets, items, one item; at most 64 rows a
+- **The port** (`ludwig_agent::port::Document`): `rows`, `inspect` (sheets, items, one item, parts; at most 64 rows a
   page and 16 KiB a record), `propose` (the row's call run dry on the inspected scope, with a verdict per check)
   and `commit` (the approved proposal on its scope). `PadDocument` adapts a pad session with the drafting
   catalogue. `PageDocument` (N3.7) is the same port for a drawing open in a page: the page holds the session and
