@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 11586bb8b993c33740330120d16ac79eaef1ea11770bbf74b6868ec45aa58fbc # shrinks to r = 0.6861049346629472, h = 11.304074903923995, axis = (0.7714959105396639, -0.7853966467416512, 0.12175649566432646), degrees = 90.0, to = (5.085852401315467, 7.759076947200104, -2.7946143038449773), seed = 0
+cc 482e23b9bd60eadc6e9a000bcd1001cd07944ec8147baa9742fa9a74e87d36ea # shrinks to r = 2.808528798034114, h = 2.345016549902642, axis = (0.07675367488195058, -0.5028083787377999, 0.8332795274282624), degrees = 8.751224204649981, to = (-4.201819538865457, 5.818846117568548, 0.0), seed = 0
+cc fb91ee622c827afd4381868ef513e464c2c406c31a70742c2e0b8a46baedacc4 # shrinks to r = 4.7622150964560275, h = 5.830979058263022, axis = (0.03726938612601081, 0.03969874658713058, 0.3998203435793711), degrees = 90.0, to = (-5.052187854126331, 0.0, -7.745306304563888), seed = 0

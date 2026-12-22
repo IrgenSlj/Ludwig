@@ -396,6 +396,25 @@ fn gap(place: &Transform, r: f64, h: f64) -> f64 {
     d
 }
 
+/// How far the point of [`block`] that lies deepest in the pin is from its skin, below zero when it is inside. [`gap`]
+/// closes too slowly on shapes that barely meet; this halves in on them, one axis within the other.
+fn deepest(place: &Transform, r: f64, h: f64) -> f64 {
+    fn least(half: f64, f: &dyn Fn(f64) -> f64) -> f64 {
+        let (mut a, mut b) = (-half, half);
+        for _ in 0..48 {
+            let (p, q) = (a + (b - a) / 3.0, b - (b - a) / 3.0);
+            if f(p) < f(q) { b = q } else { a = p }
+        }
+        f(0.5 * (a + b))
+    }
+    let back = place.inverse();
+    let out = |x: f64, y: f64, z: f64| {
+        let l = back.apply_point(Point3::new(x, y, z));
+        (l.x.hypot(l.y) - r).max(-l.z).max(l.z - h)
+    };
+    least(4.0, &|x| least(3.0, &|y| least(2.0, &|z| out(x, y, z))))
+}
+
 /// Whether the pin lies in the block, or the block in the pin.
 fn nested(place: &Transform, r: f64, h: f64) -> bool {
     let reach = |n: Vec3| {
@@ -515,8 +534,11 @@ proptest! {
     ) {
         let turn = Transform::rotation(Point3::ORIGIN, Dir3::new(Vec3::new(axis.0, axis.1, axis.2)).unwrap(), degrees);
         let place = turn.then(&Transform::translation(Vec3::new(to.0, to.1, to.2)));
-        let apart = gap(&place, r, h);
-        prop_assume!(!(1e-9..1e-3).contains(&apart));
+        let mut apart = gap(&place, r, h);
+        if (1e-9..0.1).contains(&apart) {
+            apart = deepest(&place, r, h);
+            prop_assume!(apart.abs() > 1e-6);
+        }
         let inside = nested(&place, r, h);
         let pin = moved(round_prism(&circle(0.0, 0.0, r), &[], 0.0, h), &place);
         match Body::new(shuffled(&with(block(), pin), seed)) {
