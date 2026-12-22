@@ -19,7 +19,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("fillet", &["picks", "radius"]),
     ("chamfer", &["picks", "setbacks"]),
     ("offset", &["item", "side", "distance", "join"]),
-    ("move_edge", &["edges", "by"]),
+    ("move_edge", &["edges", "by", "view"]),
     ("boundary", &["at"]),
     ("area", &["at"]),
     ("move", &["items", "base", "target"]),
@@ -29,7 +29,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("scale", &["items", "base", "factor"]),
     ("array", &["items", "columns", "rows", "spacing", "base", "count", "degrees"]),
     ("hatch", &["at", "material"]),
-    ("dimension", &["measures", "a", "b", "c", "line", "along", "text"]),
+    ("dimension", &["view", "measures", "a", "b", "c", "line", "along", "text"]),
     ("place_view", &["figure", "scale", "middle"]),
     ("edit_paper", &["format", "landscape", "scale"]),
 ];
@@ -47,6 +47,10 @@ const FIELDS: &[(&str, &str)] = &[
     (
         "figure",
         r#"{"type":"string","minLength":1,"description":"The id of a sheet whose units are model_mm. The view shows it and follows its changes."}"#,
+    ),
+    (
+        "view",
+        r#"{"type":"string","minLength":1,"description":"The id of a placed view on this sheet. Curves and points (a, b, c) are then those of the figure it shows, in model mm; a dimension's line stays on the page."}"#,
     ),
     (
         "middle",

@@ -82,7 +82,7 @@ impl PlaceView {
             return Outcome::commit(edits(cx, figure, scale, at));
         }
         let view = View { of: figure.id(), scale };
-        let mut parts = placed::parts(book, &view, placed::centred(figure, scale, at), cx.style.pen);
+        let mut parts = placed::parts(book, &view, placed::centred(figure, scale, at), cx.style.pen, None);
         parts.extend(hit.map(|s| crate::mark::mark(&s, cx.units_per_px)));
         Outcome::draft(Draft { parts, hidden: Vec::new() })
     }

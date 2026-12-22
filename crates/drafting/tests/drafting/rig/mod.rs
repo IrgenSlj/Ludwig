@@ -1,5 +1,7 @@
 //! The rig: a pad session over a sheet with a wall, a beam crossing it and a quarter arc, all exact paths.
 
+pub mod framed;
+
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::json;
 use ludwig_book::model::{Body, Item, ItemId, Sheet};

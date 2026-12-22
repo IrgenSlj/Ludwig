@@ -458,6 +458,17 @@ check(placedViews().map(i => [i.body.of, i.body.scale, ...i.place.slice(2)].join
   'one figure stands on the page at 1:50 and at 1:10, its middle where it was put');
 bookPad.command({ do: 'undo' });
 check(placedViews().length === 1, 'one undo takes a view and its place');
+bookPad.command({ do: 'redo' });
+const openingId = JSON.parse(bookPad.book()).sheets.find(s => s.head.meta.id === figureId).items[1].meta.id;
+const jambEnd = t => ({ on: 'end', curve: { item: openingId, span: 0 }, t });
+for (const [i, line] of [[0, [32, 15]], [1, [130, 100]]]) {
+  bookPad.commit(bookPad.call({ id: 'dimension', args: { view: placedViews()[i].meta.id, a: jambEnd(0), b: jambEnd(1), line, along: 0 } }));
+}
+const widths = () => placedViews().filter(i => i.body.kind === 'dimension').map(i => i.body.text).join();
+check(widths() === '980,980', 'the opening measures 980 through either view');
+bookPad.commit(bookPad.call({ id: 'move_edge', args: { view: placedViews()[1].meta.id, by: 10,
+  edges: [1, 3].map(span => ({ item: openingId, span })) } }));
+check(widths() === '1000,1000', 'widened through one view, it measures 1,000 through both');
 
 for (let order = 0; order < 8; order++) {
   const near = await drafting(18, analysis);

@@ -10,15 +10,18 @@
 //! it, and an angle in degrees on any sheet; `"text"` types it instead, and a length on a sheet not to scale
 //! needs it.
 //!
+//! With `"view": id` it is read through a placed view: `a`, `b` and `c` are points of the figure the view shows, in
+//! model mm, its number too, and `line` stays on the page. The hand reads through the view its first pick is in.
+//!
 //! The hand picks the same references with the line's snaps and builds the same arguments. A pick on an arc or a
 //! circle measures its radius; Tab makes it the diameter, then an arc's length; the next pick places it. At
 //! points it takes two and a third for the line: linear, horizontal or vertical as its line lies off the two
 //! points; aligned after Tab; an angle after another, its vertex, a point on each arm and then its place, the
 //! angle the one its place lies in. Where a length cannot be measured, the pad's number field opens on it.
 
-use crate::mark;
+use crate::look::{self, ANOTHER, Look};
 use crate::refs::{CurveRef, Curves, Ref, TOL};
-use crate::tool::{picked, target};
+use crate::tool::picked;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model::{Body, Dimension, DimensionKind, ItemId, MEASURES, Measure, Number, Place};
@@ -46,7 +49,7 @@ struct Args {
 
 const APART: &str = "its points are not apart along it";
 
-/// Dimension: `{"measures": kind, "a": ref, "b": ref, "c": ref, "line": ref, "along": deg, "text": "..."}`.
+/// Dimension: `{"view": id, "measures": kind, "a": ref, "b": ref, "c": ref, "line": ref, "along": deg, "text": "..."}`.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = |f: Fields| {
         let text = f.opt::<String>("text")?.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty());
@@ -61,22 +64,34 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
             None => None,
         };
         let (a, b, c, at) = (f.req("a")?, f.req("b")?, f.opt("c")?, f.req("line")?);
-        Ok::<_, Error>(Args { measures, a, b, c, at, along: f.opt("along")?, text })
+        let view = f.opt::<String>("view")?.map(ItemId);
+        Ok::<_, Error>((view, Args { measures, a, b, c, at, along: f.opt("along")?, text }))
     };
-    let args = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
-    let d = dimension(&args, &crate::call::curves(cx), cx)?;
+    let (view, args) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
+    let look = Look::at(cx, view.as_ref())?;
+    let d = dimension(&args, &look, cx)?;
     if d.text.is_empty() {
         return Err("the sheet is not to scale, so the number cannot be measured: give it as text".into());
     }
     Ok(vec![add(cx, d).1])
 }
 
-/// The dimension `args` name on `curves`, in the pen at this zoom, each point kept on the curve its snap named.
-fn dimension(args: &Args, curves: &Curves, cx: &Cx) -> Result<Dimension, String> {
+/// The dimension `args` name on the curves of `look`, in the pen at this zoom, each point kept on the curve its snap
+/// named. Its line lies on the page, whatever view it is read through.
+fn dimension(args: &Args, look: &Look, cx: &Cx) -> Result<Dimension, String> {
     let point = |r: &Ref, name: &str| {
-        curves.resolve(r, TOL).ok_or_else(|| format!("{name} does not resolve on the sheet's curves"))
+        let p = look.curves.resolve(r, TOL).map(|p| look.here(p));
+        p.ok_or_else(|| {
+            format!(
+                "{name} does not resolve on the {}",
+                if look.seen.is_some() { "figure's curves" } else { "sheet's curves" }
+            )
+        })
     };
-    let (a, b, at) = (point(&args.a, "a")?, point(&args.b, "b")?, point(&args.at, "line")?);
+    let (a, b) = (point(&args.a, "a")?, point(&args.b, "b")?);
+    let own = look.seen.as_ref().map(|_| crate::call::curves(cx));
+    let at = own.as_ref().unwrap_or(&look.curves).resolve(&args.at, TOL);
+    let at = at.ok_or("line does not resolve on the sheet's curves")?;
     let c = args.c.as_ref().map(|r| point(r, "c")).transpose()?;
     let kind = match (args.measures, args.along) {
         (Some(_), Some(_)) => return Err("along is for a straight dimension only".into()),
@@ -94,6 +109,11 @@ fn dimension(args: &Args, curves: &Curves, cx: &Cx) -> Result<Dimension, String>
     };
     if !apart {
         return Err(APART.into());
+    }
+    if let Some(seen) = &look.seen {
+        d.through = Some(seen.id.clone());
+        d.number = Number::Plain;
+        d.text = d.measured_at(Some(seen.scale)).unwrap_or_default();
     }
     d.at = Some(at);
     *d.on = [kept(&args.a), kept(&args.b), args.c.as_ref().and_then(kept)];
@@ -163,7 +183,9 @@ pub(crate) fn tool() -> Box<dyn Tool> {
 /// The picks: an arc or a circle and its place; or points and the line's.
 #[derive(Clone, Debug, Default)]
 struct Dimensioning {
-    /// The points picked, each with the reference it came from.
+    /// The view the first pick was made in; `None` on the sheet's own curves.
+    view: Option<ItemId>,
+    /// The points picked, on the page, each with the reference it came from on the curves of that view.
     picks: Vec<(Point2, Ref)>,
     /// The arc or circle picked first, and whether it is an arc.
     round: Option<(CurveRef, bool)>,
@@ -183,7 +205,8 @@ impl Dimensioning {
     }
 
     /// The arguments the picks and one more build.
-    fn args(&self, at: (Point2, Ref), curves: &Curves) -> Option<Args> {
+    fn args(&self, at: (Point2, Ref), look: &Look) -> Option<Args> {
+        let curves = &look.curves;
         let base = |measures, a: &Ref, b: &Ref, c: Option<&Ref>| Args {
             measures,
             a: a.clone(),
@@ -204,7 +227,7 @@ impl Dimensioning {
                 let [b, c] = if arc.ccw() { ends } else { [ends[1].clone(), ends[0].clone()] };
                 return Some(base(Some(kind), &centre, &b, Some(&c)));
             }
-            let (t, _) = curves.curve(curve)?.nearest(at.0)?;
+            let (t, _) = curves.curve(curve)?.nearest(look.there(at.0))?;
             return Some(base(Some(kind), &centre, &on(On::Nearest { curve: curve.clone(), t }), None));
         }
         match self.picks.as_slice() {
@@ -221,11 +244,52 @@ impl Dimensioning {
         }
     }
 
+    /// Whether the next pick places the dimension: its line then, on the page itself.
+    fn placing(&self) -> bool {
+        self.round.is_some() || self.picks.len() == self.needs()
+    }
+
+    /// The curves a pick at `p` is made on and its target there: any at first, then those of the first pick's view,
+    /// and the sheet's own for the line. An error where the pointer is on other curves than the first pick's.
+    fn aim(&self, p: Point2, cx: &mut Cx) -> Result<(Look, Option<Snap<usize>>), &'static str> {
+        let last = self.picks.last().map(|x| x.0);
+        if self.placing() {
+            let own = Look::own(cx);
+            let hit = own.target(p, cx, last);
+            return Ok((own, hit));
+        }
+        if self.picks.is_empty() {
+            return Ok(look::find(p, cx, last));
+        }
+        let look = Look::at(cx, self.view.as_ref())?;
+        let hit = look.target(p, cx, last);
+        // A guide or a free point gives way to a curve that is somewhere else.
+        let loose = hit.as_ref().is_none_or(|s| s.on.curves().is_empty());
+        if loose
+            && let (other, Some(s)) = look::find(p, cx, last)
+            && !other.is(self.view.as_ref())
+            && !s.on.curves().is_empty()
+        {
+            return Err(ANOTHER);
+        }
+        Ok((look, hit))
+    }
+
+    /// The point picked, on the page, and its reference on the curves it was made on.
+    fn taken(p: Point2, look: &Look, hit: Option<&Snap<usize>>) -> (Point2, Ref) {
+        let (at, r) = picked(look.there(p), &look.curves, hit);
+        (look.here(at), r)
+    }
+
     fn pick(&mut self, p: Point2, cx: &mut Cx) -> Outcome {
-        let (curves, hit) = target(p, cx, self.picks.last().map(|x| x.0), &[]);
-        let next = picked(p, &curves, hit.as_ref());
+        let (look, hit) = match self.aim(p, cx) {
+            Ok(aim) => aim,
+            Err(message) => return Outcome::refusal(message),
+        };
+        let next = Self::taken(p, &look, hit.as_ref());
         if self.picks.is_empty() && self.round.is_none() {
-            self.round = round(&curves, hit.as_ref());
+            self.view = look.seen.as_ref().map(|s| s.id.clone());
+            self.round = round(&look.curves, hit.as_ref());
             if let Some((_, arc)) = self.round {
                 self.curve = if arc { self.curve } else { self.curve.min(1) };
                 return self.hover(p, cx);
@@ -238,7 +302,11 @@ impl Dimensioning {
             self.picks.push(next);
             return self.hover(p, cx);
         }
-        let Some(Ok(d)) = self.args(next, &curves).map(|args| dimension(&args, &curves, cx)) else {
+        let look = match Look::at(cx, self.view.as_ref()) {
+            Ok(look) => look,
+            Err(message) => return Outcome::refusal(message),
+        };
+        let Some(Ok(d)) = self.args(next, &look).map(|args| dimension(&args, &look, cx)) else {
             return Outcome::refusal(APART);
         };
         self.reset();
@@ -249,33 +317,39 @@ impl Dimensioning {
     }
 
     /// The draft: the dimension as the next pick would lay it, and the target's mark.
-    fn hover(&mut self, p: Point2, cx: &Cx) -> Outcome {
+    fn hover(&mut self, p: Point2, cx: &mut Cx) -> Outcome {
         self.cursor = Some(p);
-        let (curves, hit) = target(p, cx, self.picks.last().map(|x| x.0), &[]);
-        let next = picked(p, &curves, hit.as_ref());
+        let Ok((aimed, hit)) = self.aim(p, cx) else { return Outcome::clear() };
+        let next = Self::taken(p, &aimed, hit.as_ref());
         let pen = cx.style.pen;
         let laid = match self.picks.as_slice() {
-            _ if self.round.is_some() || self.picks.len() == self.needs() => {
-                self.args(next, &curves).and_then(|args| dimension(&args, &curves, cx).ok())
-            }
+            _ if self.placing() => Look::at(cx, self.view.as_ref())
+                .ok()
+                .and_then(|look| self.args(next, &look).and_then(|args| dimension(&args, &look, cx).ok())),
             // An angle's second arm, to the cursor, on the side its arms are nearer.
             [(a, _), (b, _)] if turn(*a, *b, next.0) > 0.0 => {
                 let (b, c) = if turn(*a, *b, next.0) <= std::f64::consts::PI { (*b, next.0) } else { (next.0, *b) };
                 Some(Dimensioner::laid(DimensionKind::Angular, *a, b, Some(c), Number::Plain, cx))
             }
             [(a, _)] if self.points != ANGLE && a.distance(next.0) > TOL.mm() => {
-                Some(Dimensioner::laid(DimensionKind::Aligned, *a, next.0, None, Number::Plain, cx))
+                let mut d = Dimensioner::laid(DimensionKind::Aligned, *a, next.0, None, Number::Plain, cx);
+                if let Some(seen) = &aimed.seen {
+                    d.number = Number::Plain;
+                    d.text = d.measured_at(Some(seen.scale)).unwrap_or_default();
+                }
+                Some(d)
             }
             _ => None,
         };
         let mut parts = laid.map(|d| paint::dimension(&d, pen, &Place::IDENTITY)).unwrap_or_default();
-        parts.extend(hit.as_ref().map(|s| mark::mark(s, cx.units_per_px)));
+        parts.extend(hit.as_ref().map(|s| aimed.mark(s, cx)));
         Outcome::draft(Draft { parts, hidden: Vec::new() })
     }
 
     fn reset(&mut self) {
         self.picks.clear();
         self.round = None;
+        self.view = None;
     }
 
     /// Tab: the next kind, on the curve picked or at points.

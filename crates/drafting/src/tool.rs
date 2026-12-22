@@ -50,11 +50,23 @@ struct Live {
 
 /// Snap against the current sheet, the optional construction origin and a tool's temporary curves.
 pub(crate) fn target(at: Point2, cx: &Cx, last: Option<Point2>, own: &[Curve]) -> (Curves, Option<Snap<usize>>) {
-    let curves = cx.active().map(|s| Curves::of(s, TOL)).unwrap_or_default();
+    let curves = crate::call::curves(cx);
+    let hit = snapped(&curves, at, cx.units_per_px, last, own);
+    (curves, hit)
+}
+
+/// Snap a point against `curves` and `own`, both in units a screen px spans `units_per_px` of.
+pub(crate) fn snapped(
+    curves: &Curves,
+    at: Point2,
+    units_per_px: f64,
+    last: Option<Point2>,
+    own: &[Curve],
+) -> Option<Snap<usize>> {
     let guides = last.map(|p| Guide::polar(p, POLAR_DEG)).unwrap_or_default();
     let ask = Ask {
         cursor: at,
-        aperture: APERTURE_PX * cx.units_per_px,
+        aperture: APERTURE_PX * units_per_px,
         kinds: Kinds::ALL.without(Kind::Grid),
         last,
         grid: None,
@@ -63,8 +75,7 @@ pub(crate) fn target(at: Point2, cx: &Cx, last: Option<Point2>, own: &[Curve]) -
     };
     let n = curves.len();
     let all = curves.iter().chain(own.iter().enumerate().map(|(i, c)| (n + i, c)));
-    let hit = snap::snap(&ask, all);
-    (curves, hit)
+    snap::snap(&ask, all)
 }
 
 /// Resolve the same construction used by an authored call.

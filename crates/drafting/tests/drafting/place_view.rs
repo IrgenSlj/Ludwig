@@ -2,56 +2,18 @@
 //! where it was put, and every view follows the figure.
 
 use crate::rig::Rig;
-use ludwig_book::edit::{self, Edit, History, Stamp};
-use ludwig_book::frame::Frame;
+use crate::rig::framed::framed as rig;
 use ludwig_book::json;
-use ludwig_book::model::{Anchor, Body, Item, ItemId, Path, SheetId, SheetKind};
+use ludwig_book::model::{Body, Item, ItemId};
 use ludwig_book::paint::Geom;
 use ludwig_book::placed;
 use ludwig_drafting::ENTRIES;
-use ludwig_drafting::refs::TOL;
-use ludwig_plane::path::{Path as PlanePath, Span};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Phase;
-use ludwig_sketchbook::pad::Command;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 
 fn p(x: f64, y: f64) -> Point2 {
     Point2::new(x, y)
-}
-
-fn sid(id: &str) -> SheetId {
-    SheetId(id.into())
-}
-
-/// A rectangle from its lower left corner to its upper right.
-fn rectangle(a: Point2, b: Point2) -> Body {
-    let spans = [p(b.x, a.y), b, p(a.x, b.y), a].map(|to| Span::Line { to });
-    Body::Path(Path::new(PlanePath::new(a, &spans, TOL).unwrap(), 1.0))
-}
-
-/// The rig's page over two figures: the flat frame, and a sill with nothing on it yet.
-fn rig() -> Rig {
-    let mut r = Rig::new(Catalogue::with(&ENTRIES));
-    let mut book = r.pad.book().clone();
-    let mut edits = Vec::new();
-    for id in ["frame", "sill"] {
-        let anchor = Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) };
-        edits.push(Edit::AddSheet { id: sid(id), name: id.into(), kind: SheetKind::Paper, anchor });
-    }
-    for id in ["sill", "frame"] {
-        edits.push(Edit::MoveSheet { sheet: sid(id), above: None });
-    }
-    let pen = r.pad.style().pen;
-    for (id, body) in [
-        ("outline", rectangle(p(0.0, 0.0), p(1200.0, 1450.0))),
-        ("opening", rectangle(p(110.0, 200.0), p(1090.0, 1380.0))),
-    ] {
-        edits.push(Edit::Add { sheet: sid("frame"), id: ItemId(id.into()), pen, body });
-    }
-    edit::commit(&mut book, &mut History::default(), edits, Stamp { nonce: 1, at_ms: 2 }).unwrap();
-    r.pad.command(Command::Load { book: book.to_json() }).unwrap();
-    r
 }
 
 fn run(rig: &mut Rig, data: &str) -> Result<(), String> {

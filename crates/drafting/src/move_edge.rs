@@ -1,13 +1,14 @@
 //! Move edge by pick and by call: straight edges of one path go along their normals and the edges beside them follow
-//! (`docs/PLANE.md`, PLAN L3). The path keeps its spans and their names, so what is kept on them follows.
+//! (`docs/PLANE.md`, PLAN L3). The path keeps its spans and their names, so what is kept on them follows. An edge seen
+//! through a placed view is the figure's: it moves there, in model mm, and every view of it follows.
 
-use crate::cut::{nearest, placed_path, refusal};
-use crate::refs::{CurveRef, Curves, TOL};
-use crate::tool::{APERTURE_PX, target};
+use crate::cut::{placed_path, refusal};
+use crate::look::{Look, find_edge};
+use crate::refs::{CurveRef, TOL};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Fields, Value};
-use ludwig_book::model::{self, Body, Item, Sheet, SheetId};
-use ludwig_book::paint;
+use ludwig_book::model::{self, Body, Item, ItemId, Sheet, SheetId};
+use ludwig_book::{paint, placed};
 use ludwig_plane::curve::Curve;
 use ludwig_plane::edge::{self, Fault};
 use ludwig_plane::path::Path;
@@ -18,16 +19,25 @@ use std::borrow::Cow;
 
 const NO_OPPOSITE: &str = "this path has no single edge opposite; move one edge at a time";
 
-/// The path whose edges move, where it lies on the sheet.
+/// The path whose edges move, where it lies on its sheet.
 struct Source<'a> {
+    sheet: &'a Sheet,
     item: &'a Item,
     body: &'a model::Path,
     path: Cow<'a, Path>,
 }
 
 impl<'a> Source<'a> {
-    fn new(sheet: Option<&'a Sheet>, key: &CurveRef) -> Result<Self, &'static str> {
-        let sheet = sheet.filter(|s| !s.head.locked && !s.head.hidden).ok_or("choose a visible, unlocked sheet")?;
+    fn new(look: &Look, cx: &Cx<'a>, key: &CurveRef) -> Result<Self, &'static str> {
+        let sheet = look.sheet(cx).ok_or("choose a visible, unlocked sheet")?;
+        // A figure hidden on screen still shows in its views.
+        if sheet.head.locked || (sheet.head.hidden && look.seen.is_none()) {
+            return Err(if look.seen.is_some() {
+                "the figure's sheet is locked"
+            } else {
+                "choose a visible, unlocked sheet"
+            });
+        }
         let item = sheet.item(&key.item).filter(|i| !i.meta.deleted).ok_or("picked item is missing")?;
         let Body::Path(body) = &item.body else { return Err("pick an exact path") };
         if body.path.circle().is_some() {
@@ -38,7 +48,7 @@ impl<'a> Source<'a> {
         } else {
             Cow::Owned(placed_path(item, &body.path)?)
         };
-        Ok(Self { item, body, path })
+        Ok(Self { sheet, item, body, path })
     }
 
     fn index(&self, key: &CurveRef) -> Result<usize, &'static str> {
@@ -52,8 +62,8 @@ impl<'a> Source<'a> {
         edge::moved(&self.path, &by, TOL)
     }
 
-    fn edit(&self, sheet: &SheetId, path: Path) -> Edit {
-        Edit::Reshape { sheet: sheet.clone(), id: model::ItemId(self.item.meta.id.clone()), path }
+    fn edit(&self, path: Path) -> Edit {
+        Edit::Reshape { sheet: self.sheet.id(), id: ItemId(self.item.meta.id.clone()), path }
     }
 }
 
@@ -69,11 +79,13 @@ fn why(fault: Fault) -> (&'static str, usize) {
 }
 
 /// `{"edges": [{"item": id, "span": n}, ...], "by": number}`: the edges, all of one path, moved `by` out of a closed
-/// path, or to the left of an open one as it runs; below zero the other way.
+/// path, or to the left of an open one as it runs; below zero the other way. With `"view": id` the edges are the
+/// figure's, seen through that view.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
     let edges: Vec<CurveRef> = fields.req("edges").map_err(|e| e.to_string())?;
     let by: f64 = fields.req("by").map_err(|e| e.to_string())?;
+    let view = fields.opt::<String>("view").map_err(|e| e.to_string())?.map(ItemId);
     let first = edges.first().ok_or("name at least one edge")?;
     if edges.iter().any(|e| e.item != first.item) {
         return Err("the edges belong to one path".into());
@@ -81,22 +93,29 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if !by.is_finite() || by == 0.0 {
         return Err("`by` is a distance above or below zero".into());
     }
-    let source = Source::new(cx.active(), first)?;
+    let source = Source::new(&Look::at(cx, view.as_ref())?, cx, first)?;
     let spans = edges.iter().map(|e| source.index(e)).collect::<Result<Vec<_>, _>>()?;
     let path = source.moved(&spans, by * edge::outside(&source.path)).map_err(|fault| {
         let (what, span) = why(fault);
         format!("edge {}: {what}", source.body.names.name(span))
     })?;
-    Ok(vec![source.edit(cx.sheet, path)])
+    Ok(vec![source.edit(path)])
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
     Box::new(MoveEdge { edge: None, hover: None, distance: None, both: false })
 }
 
+/// The edge picked: the sheet it was picked on, the view it was seen through, and its name.
+struct Picked {
+    sheet: SheetId,
+    view: Option<ItemId>,
+    key: CurveRef,
+}
+
 /// Pick an edge, then where it goes: it follows the pointer, or lies the typed distance to the pointer's side.
 struct MoveEdge {
-    edge: Option<(SheetId, CurveRef)>,
+    edge: Option<Picked>,
     hover: Option<Point2>,
     /// The number typed; `None` follows the pointer.
     distance: Option<f64>,
@@ -106,34 +125,52 @@ struct MoveEdge {
 
 impl MoveEdge {
     fn choose(&mut self, at: Point2, place: bool, cx: &mut Cx) -> Outcome {
-        if self.edge.as_ref().is_some_and(|(sheet, _)| sheet != cx.sheet) {
+        if self.edge.as_ref().is_some_and(|e| e.sheet != *cx.sheet) {
             self.edge = None;
         }
-        let Some((_, key)) = &self.edge else { return self.pick(at, place, cx) };
-        let (_, hit) = target(at, cx, None, &[]);
-        let to = hit.as_ref().map_or(at, |s| s.at);
-        let made = Source::new(cx.active(), key).and_then(|source| {
+        let Some(Picked { view, key, .. }) = &self.edge else { return self.pick(at, place, cx) };
+        let look = match Look::at(cx, view.as_ref()) {
+            Ok(look) => look,
+            Err(message) if place => return Outcome::refusal(message),
+            Err(_) => return Outcome::clear(),
+        };
+        let hit = look.target(at, cx, None);
+        let to = hit.as_ref().map_or_else(|| look.there(at), |s| s.at);
+        let made = Source::new(&look, cx, key).and_then(|source| {
             let (edges, left) = self.going(&source, key, to)?;
             if left == 0.0 {
                 return Ok(None);
             }
             let path = source.moved(&edges, left).map_err(|fault| why(fault).0)?;
-            Ok(Some((source.edit(cx.sheet, path.clone()), path, source.item.pen(), source.body.scale)))
+            Ok(Some((source, path)))
         });
         match made {
             Ok(None) if place => Outcome::refusal("pick to one side of the edge"),
-            Ok(Some((edit, ..))) if place => {
+            Ok(Some((source, path))) if place => {
+                let edit = source.edit(path);
                 self.edge = None;
                 self.hover = None;
                 Outcome::commit(vec![edit])
             }
             Ok(made) => {
                 let mut draft = Draft::default();
-                if let Some((_, path, pen, scale)) = made {
-                    draft.parts.push(paint::path(&model::Path::new(path, scale), pen, model::Place::IDENTITY));
-                    draft.hidden.push(key.item.clone());
+                if let Some((source, path)) = made {
+                    let path = model::Path::new(path, source.body.scale);
+                    match view.as_ref().and_then(|id| Some((id, cx.active()?.item(id)?))) {
+                        Some((id, item)) => {
+                            if let Body::View(shown) = &item.body {
+                                let swap = Some((&key.item, &path));
+                                draft.parts = placed::parts(cx.book, shown, item.place, item.pen(), swap);
+                            }
+                            draft.hidden.push(id.clone());
+                        }
+                        None => {
+                            draft.parts.push(paint::path(&path, source.item.pen(), model::Place::IDENTITY));
+                            draft.hidden.push(key.item.clone());
+                        }
+                    }
                 }
-                draft.parts.extend(hit.map(|s| crate::mark::mark(&s, cx.units_per_px)));
+                draft.parts.extend(hit.map(|s| look.mark(&s, cx)));
                 Outcome::draft(draft)
             }
             Err(message) if place => Outcome::refusal(message),
@@ -160,24 +197,21 @@ impl MoveEdge {
 
     /// The first pick: the edge nearest the pointer, marked while it is only pointed at.
     fn pick(&mut self, at: Point2, place: bool, cx: &mut Cx) -> Outcome {
-        let curves: Curves = crate::call::curves(cx);
-        let straight = |key: &CurveRef| match curves.curve(key) {
-            Some(Curve::Seg(_)) => Source::new(cx.active(), key).map(drop),
+        let found = find_edge(at, cx).and_then(|(look, key)| match look.curves.curve(&key) {
+            Some(Curve::Seg(edge)) => Source::new(&look, cx, &key).map(|_| (look, key, edge)),
             _ => Err("pick a straight edge"),
-        };
-        let key = match nearest(&curves, at, APERTURE_PX * cx.units_per_px).and_then(|k| straight(k).map(|()| k)) {
-            Ok(key) => key,
+        });
+        let (look, key, edge) = match found {
+            Ok(found) => found,
             Err(message) if place => return Outcome::refusal(message),
             Err(_) => return Outcome::clear(),
         };
+        let (t, foot) = Curve::Seg(edge).nearest(look.there(at)).unwrap_or((0.0, edge.a()));
+        let mark = look.mark(&Snap { at: foot, on: On::Nearest { curve: 0, t } }, cx);
         if place {
-            self.edge = Some((cx.sheet.clone(), key.clone()));
+            self.edge = Some(Picked { sheet: cx.sheet.clone(), view: look.seen.map(|s| s.id), key });
         }
-        let mut draft = Draft::default();
-        if let Some((t, at)) = curves.curve(key).and_then(|c| c.nearest(at)) {
-            draft.parts.push(crate::mark::mark(&Snap { at, on: On::Nearest { curve: (), t } }, cx.units_per_px));
-        }
-        Outcome::draft(draft)
+        Outcome::draft(Draft { parts: vec![mark], hidden: Vec::new() })
     }
 }
 

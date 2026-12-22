@@ -10,7 +10,7 @@ use crate::Vec2;
 use crate::frame::Frame;
 use crate::hatch;
 use crate::hit::{Bounds, Shape, path_bounds};
-use crate::model::{Anchor, Body, Book, Dimension, Fill, Item, Pen, Place, Sheet, View};
+use crate::model::{Anchor, Body, Book, Dimension, Fill, Item, ItemId, Path, Pen, Place, Sheet, View};
 use crate::outline::line_radius;
 use crate::paint::{self, Geom, Part};
 use crate::view::CSS_PX_PER_MM;
@@ -58,6 +58,17 @@ fn shown_by<'a>(book: &'a Book, view: &View) -> Option<&'a Sheet> {
     book.sheet(&view.of).filter(|s| !s.head.meta.deleted && is_figure(s))
 }
 
+/// The figure a view item shows; `None` when it is gone, and for any other item.
+pub fn figure<'a>(book: &'a Book, item: &Item) -> Option<&'a Sheet> {
+    let Body::View(view) = &item.body else { return None };
+    shown_by(book, view)
+}
+
+/// The N of a view item's 1:N; `None` for any other item.
+pub fn scale(item: &Item) -> Option<f64> {
+    if let Body::View(view) = &item.body { Some(view.scale) } else { None }
+}
+
 /// Where a view puts its figure on the page: from model mm to paper mm; `None` for any other item.
 pub fn onto(item: &Item) -> Option<Place> {
     let Body::View(view) = &item.body else { return None };
@@ -97,12 +108,12 @@ pub(crate) fn source<'a>(book: &'a Book, sheet: &'a Sheet, views: &[&Item], d: &
 }
 
 /// The live views on a sheet.
-pub(crate) fn views(sheet: &Sheet) -> Vec<&Item> {
+pub fn views(sheet: &Sheet) -> Vec<&Item> {
     sheet.live().filter(|i| matches!(i.body, Body::View(_))).collect()
 }
 
 /// The figure's paths and hatches, in paint order.
-fn figure<'a>(book: &'a Book, view: &View) -> impl Iterator<Item = &'a Item> {
+fn drawn<'a>(book: &'a Book, view: &View) -> impl Iterator<Item = &'a Item> {
     shown_by(book, view).into_iter().flat_map(Sheet::live).filter(|i| matches!(i.body, Body::Path(_) | Body::Hatch(_)))
 }
 
@@ -110,17 +121,25 @@ fn figure<'a>(book: &'a Book, view: &View) -> impl Iterator<Item = &'a Item> {
 /// order, folded. Always 0 for an item that shows only itself.
 pub fn seen(book: &Book, item: &Item) -> u64 {
     let Body::View(view) = &item.body else { return 0 };
-    figure(book, view).fold(1, |mark: u64, i| {
+    drawn(book, view).fold(1, |mark: u64, i| {
         let state = u64::from(i.meta.version) << 32 | u64::from(i.meta.nonce);
         (mark ^ state).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29)
     })
 }
 
+/// A path of the figure as a tool would leave it, by its item's id, to show in the view before it is kept.
+pub type Swap<'a> = Option<(&'a ItemId, &'a Path)>;
+
 /// The figure's items as they lie on the page, each at the widths and spacing it has on paper.
-fn laid(book: &Book, view: &View, place: Place) -> impl Iterator<Item = Item> {
+fn laid(book: &Book, view: &View, place: Place, swap: Swap) -> impl Iterator<Item = Item> {
     let onto = at_scale(view, place);
-    figure(book, view).map(move |item| {
+    drawn(book, view).map(move |item| {
         let mut item = item.clone();
+        if let Some((id, path)) = swap
+            && id.0 == item.meta.id
+        {
+            (item.body, item.place) = (Body::Path(path.clone()), Place::IDENTITY);
+        }
         item.place = onto.after(&item.place);
         let scale = PAPER / item.place.scale();
         match &mut item.body {
@@ -141,16 +160,16 @@ fn laid(book: &Book, view: &View, place: Place) -> impl Iterator<Item = Item> {
 /// What a view covers on its page: the lines and areas it shows, so a press between them misses it.
 pub(crate) fn shape(book: &Book, view: &View, place: Place) -> Shape {
     let boxed = |s: Shape| s.bounds().map(|b| (b, s));
-    let shown: Vec<_> = laid(book, view, place).filter_map(|i| boxed(Shape::of(book, &i))).collect();
+    let shown: Vec<_> = laid(book, view, place, None).filter_map(|i| boxed(Shape::of(book, &i))).collect();
     if shown.is_empty() { Shape::Quad(empty(place)) } else { Shape::Seen(shown) }
 }
 
 /// What a view draws on its page. A frame stands for what it cannot show: nothing at all, or a hatch too fine at
 /// this scale. A page prints no frame and names the item instead.
-pub fn parts(book: &Book, view: &View, place: Place, pen: Pen) -> Vec<Part> {
+pub fn parts(book: &Book, view: &View, place: Place, pen: Pen, swap: Swap) -> Vec<Part> {
     let frame = |ring: Vec<Point2>, colour| Part { geom: Geom::Frame(ring), colour };
     let mut out = Vec::new();
-    for item in laid(book, view, place) {
+    for item in laid(book, view, place, swap) {
         let line = item.pen();
         if let Body::Hatch(h) = &item.body
             && hatch::fault(h, item.size).is_some()

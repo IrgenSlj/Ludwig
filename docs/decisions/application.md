@@ -33,6 +33,11 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Built (L2, 2026-12-22):** a dimension names its view once, not once a point, so one between two scales cannot be
   written down. Dragged off its curve it lets go of the curve and still reads the view's scale. When the curve, the
   figure or the view is gone it keeps its last place and says it is unresolved.
+- **Built (L3, last part, 2026-12-22):** a pick through a view is made in the figure, in model mm: the pointer is taken
+  back through the view, so the 1:50 and the 1:10 view name the same curve and a target is as near on screen in both. A
+  dimension begun in one view is finished in it, and its line lies on the page. Move edge changes the figure, so every
+  view and dimension follows. A program working beside the hand may lay a dimension through a view, but not move the
+  figure's edge from the page: it changes only the sheet it was given.
 - **Built (L3, 2026-12-22):** Place view puts the middle of what a figure shows at a picked or typed point, at 1:N. A
   figure and a page have different units, so their points never meet: only the sheets that lie with the one worked on
   show, and each kind keeps its own place on the screen. A new figure lies on the plan and opens at 1:50. A trace made
