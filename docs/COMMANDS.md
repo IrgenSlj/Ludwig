@@ -65,7 +65,7 @@ share a construction without sharing its result or the way it is started.
 | select | ✓ | ✓ | the pad moves by dragging the selection: Alt copies, Shift held keeps the move level, plumb or diagonal (A9) |
 | pan (hand) | ✓ | ✓ | |
 | zoom fit / home | ✓ | ✓ | Ctrl 0 fits the selection in Pad or returns to home |
-| zoom to selection | ✓ | planned | subcommand on Pad's zoom key |
+| show selection or all | ✓ | planned | on the zoom key: what is selected in the window, or with nothing selected all that is on the sheet (R1) |
 | full screen | ✓ | planned | F; the sheet alone, Escape or F again brings the keys back; in the pad also a hold on the mark key (B21) |
 | zoom in, zoom out | ✓ | ✓ | one standard scale finer or coarser on pages |
 | line | ✓ | ✓ | straight segments in the pen's hand in the pad, exact lines and polylines in Ludwig |

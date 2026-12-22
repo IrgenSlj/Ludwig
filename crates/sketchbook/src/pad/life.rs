@@ -26,12 +26,7 @@ static INSTANTS: [(&CommandSpec, Run); 19] = [
             }
         }),
     ),
-    (
-        &s::ZOOM_SELECTION,
-        Some(|p, _| {
-            p.zoom_selection();
-        }),
-    ),
+    (&s::ZOOM_SELECTION, Some(|p, _| p.show_all())),
     (
         &s::FULL_SCREEN,
         Some(|p, _| {

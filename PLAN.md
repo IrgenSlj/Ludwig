@@ -12,7 +12,7 @@ bottom left.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
 - **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: one
-  real drawing from file to issued page (R1 to R3). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+  real drawing from file to issued page (R2, R3). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -117,10 +117,11 @@ Done 2026-12-22:
 ### One real drawing, start to finish (V106)
 
 Two drawings of a real project, read on the owner's Mac only, showed three faults at the first try.
+Done: R1, an imported drawing is seen (2026-12-22). Import shows all of it; "Show selection or all" on the zoom key does so at any
+time; a house that comes out 39 mm wide is doubted before Import, with its size in metres.
 
 | Step | Work | Done when |
 |---|---|---|
-| R1 | An imported drawing is seen | After Import the whole drawing is in the window, and a key shows all of a sheet at any time. A size no building or detail has (a house 39 mm wide) is doubted before Import, with the unit that would fit. |
 | R2 | From a file to an issued page | Layers come in as line weights and colours that can be set together. Each of the two drawings goes on a page at 1:50 or 1:100 with dimensions, labels and a title block, and leaves as PDF and DXF. Each thing that is missing or awkward is a row in BACKLOG. |
 | D1e | Text on a page in standard heights (V103) | A label or dimension set by hand on a page takes the nearest of 1.8, 2.5, 3.5, 5, 7 and 10 mm at the paper's scale. The pad's sketches and an agent's typed heights stay as given. |
 | R3 | Symbols: drawn once, placed many times | Waits for the owner's word (BACKLOG). |

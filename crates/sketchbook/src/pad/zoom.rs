@@ -44,6 +44,22 @@ impl Pad {
         self.changed.chrome = true;
     }
 
+    /// Fits what is selected on the active sheet in the window, or with nothing selected all that is on it, a page with
+    /// its paper. The view keeps its rotation.
+    #[inline(never)]
+    pub(super) fn show_all(&mut self) {
+        if self.zoom_selection() {
+            return;
+        }
+        let Some(sheet) = self.book.sheet(&self.sheet) else { return };
+        let items = sheet.items.iter().filter(|item| !item.meta.deleted);
+        let drawn = items.filter_map(|item| self.cache.get(&self.book, &self.sheet, item).bounds);
+        let paper = sheet.head.rect.map(|r| ludwig_book::hit::Bounds { min: r.min, max: r.max });
+        if let Some(b) = ludwig_book::hit::Bounds::of(drawn.chain(paper).flat_map(|b| [b.min, b.max])) {
+            self.fit(b);
+        }
+    }
+
     /// Fits the selected visible geometry in the active sheet while keeping the view's rotation.
     #[inline(never)]
     pub(super) fn zoom_selection(&mut self) -> bool {
@@ -56,6 +72,12 @@ impl Pad {
             .filter_map(|item| self.cache.get(&self.book, &self.sheet, item).bounds)
             .flat_map(|b| [b.min, b.max]);
         let Some(b) = ludwig_book::hit::Bounds::of(corners) else { return false };
+        self.fit(b);
+        true
+    }
+
+    /// Shows this part of the sheet in the middle four fifths of the window.
+    fn fit(&mut self, b: ludwig_book::hit::Bounds) {
         let extent = b.max - b.min;
         let (c, s) = (self.view.turn.x.abs(), self.view.turn.y.abs());
         let width = (extent.x * c + extent.y * s).max(1e-9);
@@ -63,7 +85,6 @@ impl Pad {
         let desired = (1.6 * self.view.at.x / width).min(1.6 * self.view.at.y / height);
         self.view.centre = b.min.lerp(b.max, 0.5);
         self.move_view(ViewMove::Zoom { about: self.view.at, k: desired / self.view.px_per_unit });
-        true
     }
 
     /// N in the 1:N shown, where the sheet is to scale.

@@ -95,7 +95,7 @@ fn the_line_type_is_kept_and_a_change_is_told() {
                0 LTYPE 2 HIDDEN 49 6 49 -3 0 ENDSEC 0 SECTION 2 ENTITIES \
                0 LINE 8 a 6 HIDDEN 10 0 20 0 11 30 21 0 0 CIRCLE 8 a 10 0 20 0 30 5 40 9 0 ENDSEC 0 EOF";
     let p = r.pad.propose(ask(&lines(all), "Site", None)).unwrap();
-    assert_eq!(p.notes[1..], ["changed: CIRCLE above the plane, laid on it (1)"]);
+    assert_eq!(p.notes.last().unwrap(), "changed: CIRCLE above the plane, laid on it (1)");
     commit(&mut r);
     let medium = r.pad.style().pen.medium;
     let pens = r.pad.book().sheets.last().unwrap().items.iter().map(|i| (i.pen().medium, i.pen().dash));
@@ -109,9 +109,21 @@ fn the_size_and_the_unit_are_told() {
     let house = "0 LWPOLYLINE 8 a 70 1 10 1.5 20 2 10 38.1 20 2 10 38.1 20 49 0 CIRCLE 8 a 10 38.1 20 20 40 0.4 ";
     let file = file("9 $INSUNITS 70 4 ", house);
     let mut told = |unit: Option<&str>| r.pad.propose(ask(&file, "Site", unit)).unwrap().notes.join("; ");
-    assert_eq!(told(None), "37 by 47 mm, as the file says 1 of its units is 1 mm");
+    let small = "that is small for a building; 37 by 47 m if it is drawn in metres: choose m";
+    assert_eq!(told(None), format!("37 by 47 mm, as the file says 1 of its units is 1 mm; {small}"));
+    assert_eq!(
+        told(Some("mm")),
+        "37 by 47 mm, with 1 unit of the file as 1 mm",
+        "a unit chosen by hand is not doubted"
+    );
     assert_eq!(told(Some("m")), "37000 by 47000 mm, with 1 unit of the file as 1000 mm");
     assert_eq!(told(Some("in")), "939.8 by 1193.8 mm, with 1 unit of the file as 25.4 mm");
+    // A window drawn in millimetres raises no doubt, nor does a small part, nor a house in metres.
+    for (unit, wide, high) in [("4", 1200, 1450), ("4", 250, 90), ("4", 3, 2), ("6", 36, 47)] {
+        let body = format!("0 LINE 8 a 10 0 20 0 11 {wide} 21 {high} ");
+        let file = self::file(&format!("9 $INSUNITS 70 {unit} "), &body);
+        assert_eq!(r.pad.propose(ask(&file, "Site", None)).unwrap().notes.len(), 1, "{unit} {wide} {high}");
+    }
     // Words alone have no size worth telling.
     let words = lines(
         "0 SECTION 2 HEADER 9 $INSUNITS 70 4 0 ENDSEC 0 SECTION 2 ENTITIES 0 TEXT 10 0 20 0 40 5 1 A 0 ENDSEC 0 EOF",

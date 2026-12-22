@@ -77,13 +77,14 @@ export class Import {
     ];
   }
 
-  /** Makes the figure, one undo step, and opens it. */
+  /** Makes the figure, one undo step, and shows all of it. */
   run() {
     // Called again: the book may have changed under the open pop-up, by a program beside the hand.
     this.call();
     if (!this.made) return this.popup.fill();
     this.fx(this.pad.commit(this.made));
     this.send({ do: 'select', sheet: this.made.figures[0].id });
+    this.send({ do: 'run', id: 'zoom_selection' }); // nothing is selected on it yet: all of it
     this.close();
   }
 }

@@ -5,6 +5,7 @@
 //! does not hold the reader: the files module reads there, and the call takes the drawing it read.
 
 use crate::figure;
+use ludwig_book::Vec2;
 use ludwig_book::dxf::drawing::Drawing;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Value};
@@ -34,6 +35,9 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
             None => format!("{wide} by {high} mm, as the file says 1 of its units is {one} mm"),
             Some(_) => format!("{wide} by {high} mm, with 1 unit of the file as {one} mm"),
         });
+        if unit.is_none() {
+            cx.notes.extend(doubt(size, drawing.unit));
+        }
     }
     let Drawing { items, unread, changed, moved, .. } = drawing;
     if items.is_empty() {
@@ -70,6 +74,14 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         }
     }
     Ok(edits)
+}
+
+/// What to try when a building's size came out in mm: many a file states millimetres and is drawn in metres.
+fn doubt(size: Vec2, unit: f64) -> Option<String> {
+    let (longest, meters) = (size.x.max(size.y), |mm: f64| tenths(mm / unit));
+    let building = longest < 200.0 && (5.0..200.0).contains(&(longest / unit));
+    let (wide, high) = (meters(size.x), meters(size.y));
+    building.then(|| format!("that is small for a building; {wide} by {high} m if it is drawn in metres: choose m"))
 }
 
 #[cfg(feature = "dxf")]

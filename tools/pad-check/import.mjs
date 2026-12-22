@@ -60,6 +60,13 @@ try {
   check(text === 'caf\u00e9', `an old file's letters are read: ${text}`);
   const open = () => { const c = window.pad.pad.chrome(); return c.sheets.find((s) => s.id === c.sheet).name; };
   check((await on(tab, open)) === 'Ground floor' && (await on(tab, shown)) === null, 'and opens it');
+  // The wall goes from 0 to 3 m; the page before it was somewhere else.
+  const ends = await on(tab, () => {
+    const m = window.pad.pad.view();
+    const { width, height } = document.getElementById('pad').getBoundingClientRect();
+    return [[0, 0], [3000, 2000]].map(([x, y]) => [(m[0] * x + m[2] * y + m[4]) / width, (m[1] * x + m[3] * y + m[5]) / height]);
+  });
+  check(ends.flat().every((s) => s > 0 && s < 1) && ends[1][0] - ends[0][0] > 0.4, `all of it in the window: ${JSON.stringify(ends)}`);
   if (process.env.SHOT) { await wait(300); (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64')); }
   await on(tab, send, { do: 'undo' });
   check(same(await on(tab, sheets), [page]), 'one undo takes it away');

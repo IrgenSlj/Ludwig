@@ -25,7 +25,7 @@ import { bindZoom } from './zoom.js';
 const ZOOM = [
   ['zoom_in', 'Closer (=)', { do: 'step', by: 1 }],
   ['zoom_out', 'Farther (-)', { do: 'step', by: -1 }],
-  ['fit', 'Zoom to selection', { do: 'run', id: 'zoom_selection' }],
+  ['fit', 'Show selection or all', { do: 'run', id: 'zoom_selection' }],
   ['home', 'Home framing', { do: 'home' }],
   ['calibrate', 'Screen size', null],
 ];
