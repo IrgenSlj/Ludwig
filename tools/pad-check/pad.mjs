@@ -1,87 +1,13 @@
-// The pad's module: the save policy, 1000 strokes against the input and load budgets, paper, scale and instruments.
+// The pad's module: 1000 strokes against the input and load budgets, paper, scale and instruments.
 
 import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { instantiate, Pad, FX } from '../../apps/pad/wasm.js';
 import { decode, KIND } from '../../apps/pad/scene.js';
-import { BookAutosave } from '../../apps/pad/autosave.js';
 import { BUDGET, check } from './common.mjs';
 
 export const bytes = readFileSync(new URL('../../apps/pad/pad.wasm', import.meta.url));
 export const pad = new Pad(await instantiate(bytes), 7, 0);
-
-// Exercise the browser save policy with the real Wasm book reader and an injectable storage slot.
-const savePad = new Pad(await instantiate(bytes), 8, 0);
-const originalBook = savePad.book();
-let slot = originalBook;
-let writes = 0;
-let full = false;
-let inaccessible = false;
-const reports = [];
-const autosave = () => new BookAutosave({
-  read: () => {
-    if (inaccessible) throw new DOMException('Denied', 'SecurityError');
-    return slot;
-  },
-  write: (book) => {
-    if (full) throw new DOMException('Full', 'QuotaExceededError');
-    slot = book;
-    writes++;
-  },
-  snapshot: () => savePad.book(),
-  report: (message, recovery) => reports.push({ message, recovery }),
-});
-const load = (book) => {
-  try {
-    check(savePad.command({ do: 'load', book }) & FX.BOOK, 'load signals a book change');
-    return true;
-  } catch {
-    return false;
-  }
-};
-const save = autosave();
-save.restore(load);
-const canvasOnly = savePad.command({ do: 'resize', width: 800, height: 600 });
-const emptyUndo = savePad.command({ do: 'undo' });
-check(!(canvasOnly & FX.BOOK) && !(emptyUndo & FX.BOOK), 'resize and empty undo are not book changes');
-save.flush();
-check(writes === 0, 'restoring and presenting a book does not rewrite it');
-
-const sheetEdit = savePad.command({ do: 'new_sheet', kind: 'paper', name: 'Autosave fixture' });
-check(sheetEdit & FX.BOOK, 'editing a sheet signals a book change');
-save.change();
-full = true;
-save.flush();
-save.flush();
-check(slot === originalBook && writes === 0 && reports.length === 1 && /full/.test(reports[0].message),
-  'quota failure retains the old copy, and repeated attempts report once');
-full = false;
-save.flush();
-check(slot === savePad.book() && writes === 1 && reports.at(-1).message === '', 'pending book retries after quota clears');
-const undo = savePad.command({ do: 'undo' });
-const redo = savePad.command({ do: 'redo' });
-check(undo & FX.BOOK && redo & FX.BOOK, 'undo and redo of an edit are book changes');
-
-const staleTab = autosave();
-staleTab.restore(load);
-slot = originalBook;
-staleTab.change();
-staleTab.flush();
-check(slot === originalBook && writes === 1 && /changed/.test(reports.at(-1).message),
-  'a stale tab leaves the newer browser copy in place');
-
-for (const unreadable of ['', '{"format":"ludwig.sketch/99"}']) {
-  slot = unreadable;
-  const recovering = autosave();
-  recovering.restore(load);
-  check(!recovering.change(), 'unreadable browser copy pauses autosave');
-  recovering.flush();
-  check(slot === unreadable && reports.at(-1).recovery === unreadable, 'the recovery download retains the raw bytes');
-}
-inaccessible = true;
-const blocked = autosave();
-blocked.restore(load);
-check(!blocked.change() && /unavailable/.test(reports.at(-1).message), 'blocked storage leaves the file workflow available');
 
 /** A client view of the scene, as the painter keeps it, without drawing. */
 const shown = { items: new Map(), orders: new Map(), layers: [], draft: null };

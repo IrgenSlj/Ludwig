@@ -2,14 +2,16 @@
 // Run tools/pad.sh first, then: node tools/pad-check.mjs
 // Exits 1 when a check fails, timings included (in CI too: docs/PLANE.md, step 0.2). Prints the measurements as JSON.
 // The parts, in tools/pad-check/: the pad's module, then the drafting and analysis modules, then the
-// page beside a program.
+// page beside a program and, in the system's browser, where the page keeps its book.
 
 import { gzipSize } from './gzip.mjs';
 import { ANALYSIS_GZIP, BUDGET, DRAFTING_GZIP, check, fails } from './pad-check/common.mjs';
 import { bytes, lat, p, STROKES, book, loadMs, crossP99, crossKeep } from './pad-check/pad.mjs';
 import { dBytes, aBytes, dP99, dimP99, denseP95, fP99, hP99 } from './pad-check/drafting.mjs';
 import { regionBench } from './pad-check/regions.mjs';
+import './pad-check/autosave.mjs';
 import './pad-check/beside.mjs';
+import { storeReport } from './pad-check/store.mjs';
 
 const { size: gzip, zlib } = gzipSize(bytes);
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);
@@ -37,6 +39,7 @@ const report = {
   load: { strokes: STROKES, bookBytes: book.length, ms: +loadMs.toFixed(1) },
   drafting: { raw: dBytes.length, gzip: dGzip, gzipBudget: DRAFTING_GZIP, hoverP99: +dP99.toFixed(4), dimensionHoverP99: +dimP99.toFixed(4), denseHoverP95: +denseP95.toFixed(4), hatchHoverP99: +hP99.toFixed(4) },
   analysis: { raw: aBytes.length, gzip: aGzip, gzipBudget: ANALYSIS_GZIP, boundaryHoverP99: +fP99.toFixed(4), regions: await regionBench(aBytes) },
+  store: storeReport,
   budget: BUDGET,
   fails,
 };

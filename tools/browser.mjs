@@ -1,0 +1,107 @@
+// The system's browser, headless, driven over its remote debugging protocol on a pipe (no package, no port).
+// BROWSER=path overrides where it is looked for.
+
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const CANDIDATES = [
+  process.env.BROWSER,
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  'google-chrome',
+  'google-chrome-stable',
+  'chromium',
+  'chromium-browser',
+];
+/** Ms a browser may take over one answer: a page that hangs fails by name instead of holding the check. */
+const PATIENCE = 20_000;
+const runs = (c, flag) => c && spawnSync(c, [flag]).status === 0;
+
+/** Starts a browser with a profile of its own: `path`, `tab(url)` and `close()`. */
+export function launch() {
+  const path = CANDIDATES.find((c) => runs(c, '--version'));
+  if (!path) throw new Error('no browser found: set BROWSER');
+  // A CI runner's kernel may refuse the browser's sandbox; it opens only our own files there, so it runs without one.
+  const profile = mkdtempSync(join(tmpdir(), 'ludwig-browser-'));
+  const flags = ['--headless=new', '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check'];
+  if (process.env.CI) flags.push('--no-sandbox');
+  const browser = spawn(path, [...flags, '--user-data-dir=' + profile, 'about:blank'], {
+    stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
+  });
+  let said = '';
+  browser.stderr.on('data', (chunk) => (said = (said + chunk).slice(-2000)));
+
+  // The protocol on the pipe: JSON messages, each ended by a NUL.
+  let id = 0;
+  let buffered = '';
+  const pending = new Map();
+  // If the browser dies, every question still open fails with what it last said.
+  let dead = '';
+  const died = (why) => {
+    dead ||= `the browser ${why}: ${said.trim() || 'it said nothing'}`;
+    for (const [, fail] of pending.values()) fail(new Error(dead));
+    pending.clear();
+  };
+  browser.once('exit', (code, signal) => died(`exited (${code ?? signal})`));
+  browser.stdio[3].on('error', (e) => died(`closed its pipe (${e.code})`));
+  browser.stdio[4].on('error', (e) => died(`closed its pipe (${e.code})`));
+  browser.stdio[4].setEncoding('utf8');
+  browser.stdio[4].on('data', (chunk) => {
+    buffered += chunk;
+    for (let end; (end = buffered.indexOf('\0')) >= 0; buffered = buffered.slice(end + 1)) {
+      const m = JSON.parse(buffered.slice(0, end));
+      if (pending.has(m.id)) {
+        const [ok, fail] = pending.get(m.id);
+        pending.delete(m.id);
+        m.error ? fail(new Error(JSON.stringify(m.error))) : ok(m.result);
+      }
+    }
+  });
+  const send = (method, params = {}, sessionId) =>
+    new Promise((ok, fail) => {
+      if (dead) return fail(new Error(dead));
+      const mine = ++id;
+      const late = setTimeout(() => {
+        pending.delete(mine);
+        fail(new Error(`no answer in ${PATIENCE / 1000} s: ${method} ${(params.expression ?? params.url ?? '').slice(0, 120)}`));
+      }, PATIENCE);
+      const settled = (f) => (v) => (clearTimeout(late), f(v));
+      pending.set(mine, [settled(ok), settled(fail)]);
+      browser.stdio[3].write(JSON.stringify({ id: mine, method, params, sessionId }) + '\0');
+    });
+
+  return {
+    path,
+    /** A tab: `open(url)` waits for the page, `run(expression)` answers with its value, a promise's too. */
+    async tab() {
+      const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+      const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+      const run = async (expression) => {
+        const got = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId);
+        if (got.exceptionDetails) throw new Error(JSON.stringify(got.exceptionDetails));
+        return got.result.value;
+      };
+      // The page before may still answer after the address changed, so it is marked, and the new one is waited for.
+      const open = async (url) => {
+        await run('window.isBefore = true');
+        const { errorText } = await send('Page.navigate', { url }, sessionId);
+        if (errorText) throw new Error(`${url}: ${errorText}`);
+        const end = Date.now() + PATIENCE;
+        while (!(await run("!window.isBefore && document.readyState === 'complete'").catch(() => false))) {
+          if (Date.now() > end) throw new Error(`${url} did not load in ${PATIENCE / 1000} s`);
+          await new Promise((r) => setTimeout(r, 50));
+        }
+      };
+      return { open, run, close: () => send('Target.closeTarget', { targetId }) };
+    },
+    async close() {
+      if (browser.exitCode === null && browser.signalCode === null) {
+        const gone = new Promise((r) => browser.once('exit', r));
+        browser.kill();
+        await gone;
+      }
+      rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+    },
+  };
+}

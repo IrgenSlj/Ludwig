@@ -1,7 +1,6 @@
 // The issued page read by readers we did not write (docs/PLANE.md 14.3, 14.5). The system's browser opens the saved
-// SVG, headless, over its remote debugging protocol on a pipe (no package, no port), and measures it against what the
-// Rust side says it drew. The saved PDF is turned into SVG by a PDF reader (tools/pdf-svg, built here) and measured the
-// same way. Each passes when the page reads at its size in mm, the 1,000 mm model line reads 20 mm on the A4 at 1:50,
+// SVG (tools/browser.mjs) and measures it against what the Rust side says it drew. The saved PDF is turned into SVG by
+// a PDF reader (tools/pdf-svg, built here) and measured the same way. Each passes when the page reads at its size in mm, the 1,000 mm model line reads 20 mm on the A4 at 1:50,
 // and every stroke runs through the middle of each of its own curves and nowhere off them: a flipped arc or a wrong
 // number moves a stroke off its curve. The browser and the PDF reader work in single precision and draw an arc as
 // cubics, hence the slack.
@@ -9,72 +8,22 @@
 //
 //   node tools/page-check.mjs [PAGE]   reads PAGE.svg, PAGE.pdf and PAGE.json; BROWSER=path overrides where the
 //                                      browser is looked for.
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { launch } from './browser.mjs';
 import { calibration, mmPerPoint } from './pdf-calibration.mjs';
 
 const name = resolve(process.argv[2] ?? 'crates/sketchbook/tests/golden/page-a4');
 const expect = JSON.parse(readFileSync(name + '.json', 'utf8'));
 
-const CANDIDATES = [
-  process.env.BROWSER,
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  'google-chrome',
-  'google-chrome-stable',
-  'chromium',
-  'chromium-browser',
-];
-const runs = (c, flag) => c && spawnSync(c, [flag]).status === 0;
-const browserPath = CANDIDATES.find((c) => runs(c, '--version'));
-if (!browserPath) throw new Error('no browser found: set BROWSER');
 // The PDF reader, built outside the workspace so that no lockfile we ship holds it.
 const root = resolve(import.meta.dirname, '..');
 const READER = ['run', '-q', '--locked', '--manifest-path', join(root, 'tools/pdf-svg/Cargo.toml')];
 READER.push('--target-dir', join(root, 'target/tools'), '--');
 
-// A CI runner's kernel may refuse the browser's sandbox; it opens only our own file there, so it runs without one.
-const profile = mkdtempSync(join(tmpdir(), 'page-check-'));
-const flags = ['--headless=new', '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check'];
-if (process.env.CI) flags.push('--no-sandbox');
-const browser = spawn(browserPath, [...flags, '--user-data-dir=' + profile, 'about:blank'], {
-  stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
-});
-let said = '';
-browser.stderr.on('data', (chunk) => (said = (said + chunk).slice(-2000)));
-
-// The protocol on the pipe: JSON messages, each ended by a NUL.
-let id = 0;
-let buffered = '';
-const pending = new Map();
-// If the browser dies, every question still open fails with what it last said.
-let dead = '';
-const died = (why) => {
-  dead ||= `the browser ${why}: ${said.trim() || 'it said nothing'}`;
-  for (const [, fail] of pending.values()) fail(new Error(dead));
-  pending.clear();
-};
-browser.once('exit', (code, signal) => died(`exited (${code ?? signal})`));
-browser.stdio[3].on('error', (e) => died(`closed its pipe (${e.code})`));
-browser.stdio[4].on('error', (e) => died(`closed its pipe (${e.code})`));
-browser.stdio[4].on('data', (chunk) => {
-  buffered += chunk.toString('utf8');
-  for (let end; (end = buffered.indexOf('\0')) >= 0; buffered = buffered.slice(end + 1)) {
-    const m = JSON.parse(buffered.slice(0, end));
-    if (pending.has(m.id)) {
-      const [ok, fail] = pending.get(m.id);
-      pending.delete(m.id);
-      m.error ? fail(new Error(JSON.stringify(m.error))) : ok(m.result);
-    }
-  }
-});
-const send = (method, params = {}, sessionId) =>
-  new Promise((ok, fail) => {
-    if (dead) return fail(new Error(dead));
-    pending.set(++id, [ok, fail]);
-    browser.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
-  });
+const browser = launch();
 
 // What the page measures, in the page itself: its size in mm, then for each stroke its length, samples along it and
 // whether each curve's middle is on its stroke (unless it is dashed, where a middle may fall in a gap). An element
@@ -105,18 +54,12 @@ const measure = (strokes) => `(() => {
 
 const fails = [];
 const check = (ok, what) => ok || fails.push(what);
-let sessionId;
 
 // Opens one SVG file and measures it.
+let tab;
 const open = async (file) => {
-  await send('Page.navigate', { url: 'file://' + file }, sessionId);
-  for (let ready = ''; ready !== 'complete'; ) {
-    await new Promise((r) => setTimeout(r, 50));
-    ready = (await send('Runtime.evaluate', { expression: 'document.readyState', returnByValue: true }, sessionId)).result.value;
-  }
-  const got = await send('Runtime.evaluate', { expression: measure(expect.strokes), returnByValue: true }, sessionId);
-  if (got.exceptionDetails) throw new Error(JSON.stringify(got.exceptionDetails));
-  return got.result.value;
+  await tab.open('file://' + file);
+  return tab.run(measure(expect.strokes));
 };
 
 // How far a point is from a curve, each given with its middle last: a segment [L, ax, ay, bx, by, mx, my], an arc
@@ -168,9 +111,8 @@ const checkCalibration = (source) => {
 
 const work = mkdtempSync(join(tmpdir(), 'page-check-pdf-'));
 try {
-  const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
-  ({ sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }));
-  const report = { browser: browserPath, svg: judge('svg', await open(name + '.svg'), 1e-4, 1) };
+  tab = await browser.tab();
+  const report = { browser: browser.path, svg: judge('svg', await open(name + '.svg'), 1e-4, 1) };
   if (!existsSync(name + '.pdf')) check(false, `pdf: no ${name}.pdf`);
   else {
     report.calibration = checkCalibration(readFileSync(name + '.pdf', 'latin1'));
@@ -181,12 +123,7 @@ try {
   }
   console.log(JSON.stringify({ ...report, fails }, null, 2));
 } finally {
-  if (browser.exitCode === null && browser.signalCode === null) {
-    const gone = new Promise((r) => browser.once('exit', r));
-    browser.kill();
-    await gone;
-  }
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  await browser.close();
   rmSync(work, { recursive: true, force: true });
 }
 process.exit(fails.length ? 1 : 0);

@@ -4,7 +4,7 @@ import { instantiate, Analysis, Pad, FX } from './wasm.js';
 import { attach } from './input.js';
 import { Painter } from './paint.js';
 import { Chrome } from './chrome.js';
-import { BookAutosave } from './autosave.js';
+import { BookAutosave, BookStore } from './autosave.js';
 import { FileBook } from './filebook.js';
 import { ScreenLayer, DISPLAY, view } from './screen.js';
 import { Pictures, pack, unpack } from './pictures.js';
@@ -42,6 +42,13 @@ function stored(name) {
     return null; // storage blocked: start from the defaults
   }
 }
+
+/** One value in the browser's settings, for the autosave. */
+const slot = (name) => ({
+  read: () => stored(name),
+  write: (text) => localStorage.setItem(name, text),
+  clear: () => stored(name) !== null && localStorage.removeItem(name),
+});
 
 /** Whether stored settings were left in this mode. */
 function leftIn(prefs, mode) {
@@ -115,8 +122,9 @@ async function main() {
         report,
       })
     : new BookAutosave({
-        read: () => localStorage.getItem(STORE),
-        write: (book) => localStorage.setItem(STORE, book),
+        store: new BookStore(STORE),
+        former: slot(STORE),
+        last: slot(`${STORE}:last`),
         snapshot: () => pad.book(),
         report,
       });
@@ -150,11 +158,14 @@ async function main() {
     }
   };
 
-  window.addEventListener('pagehide', store);
-  // A file is written in its own time: the browser asks before it drops what is not there yet.
+  window.addEventListener('pagehide', () => {
+    store();
+    autosave.leave();
+  });
+  // A book is written in its own time: the browser asks before it drops what is kept nowhere yet.
   window.addEventListener('beforeunload', (e) => {
     store();
-    if (autosave.unsaved) e.preventDefault();
+    if (!autosave.leave()) e.preventDefault();
   });
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && store());
 

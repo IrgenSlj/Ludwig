@@ -159,13 +159,18 @@ pointer event ─ input.js ─▶ Pad::handle(Input)
 
 ## Browser copy and file recovery
 
-The session distinguishes a book change from a scene redraw. The browser autosaves on committed document changes
-and flushes a pending change on page hide. Restoring the local copy, changing the viewport and painting a draft
-leave that copy alone. An unreadable copy remains downloadable in the File menu and pauses autosave for that tab.
-Save file keeps the current book. A storage error is shown in the File menu and the pending write can retry. The
-browser compares the stored copy with the one it last read or wrote before saving. A detected change pauses the
-stale tab. Simultaneous writers require an atomic storage transaction. See
-[U2](backlog/engineering.md#u-model-drawing-and-agent).
+The session distinguishes a book change from a scene redraw. The browser autosaves on committed document changes.
+Restoring the local copy, changing the viewport and painting a draft leave that copy alone. An unreadable copy remains
+downloadable in the File menu and pauses autosave for that tab. Save file keeps the current book. A storage error is
+shown in the File menu and the pending write can retry.
+
+A book lives in the browser's database (`ludwig.books`), each save a new version with a number of its own, the ones
+before it dropped in the same transaction (`apps/pad/autosave.js`). A number that is taken is refused, so of two tabs on
+one book the first to save has it and the other pauses and says so. The settings' store, where a book lived before, holds
+about 5.2 million characters for the whole site: about 577 one-second pen strokes. An earlier copy there opens, and goes
+once a book has read back from the database. The database does not finish a large write for a page that is gone, so on
+leaving, an unsaved book is also written there at once; if it does not fit, the browser asks before it closes the page.
+`tools/pad-check/store.mjs` checks all of this in a real browser.
 
 When a drawing workflow needs callouts, start with one leader anchored to a persistent item or view reference. Test
 the anchor after move, delete, undo and reopen before adding elbow routing. Keep symbols and templates as

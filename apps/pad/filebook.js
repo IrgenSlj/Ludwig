@@ -48,6 +48,11 @@ export class FileBook {
     return this.dirty || this.saving;
   }
 
+  /** The page is about to go. False while the file is behind, so the browser asks. */
+  leave() {
+    return !this.unsaved;
+  }
+
   /** Writes the book, one write at a time: what changes meanwhile goes into the next. */
   async flush() {
     if (this.saving) return;
