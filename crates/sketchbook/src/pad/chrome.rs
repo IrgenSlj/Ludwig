@@ -13,7 +13,7 @@ use ludwig_book::model::{Anchor, Book, Edge, Sheet, SheetKind, Sticky};
 use ludwig_book::paint::{self, PALETTE, Part, Rgba};
 use ludwig_book::paper::{FORMATS, Stock};
 use ludwig_book::pen::{Colour, Size};
-use ludwig_book::placed::is_figure;
+use ludwig_book::placed::{is_block, is_figure};
 use ludwig_book::scale::{Bar, STOPS};
 use ludwig_book::title::{self, Title};
 
@@ -66,6 +66,8 @@ pub struct SheetView {
     pub scale: Option<f64>,
     /// Whether a view can show the sheet: a drawing on a plane, in model mm.
     pub figure: bool,
+    /// Whether that drawing is a block, made to be placed as copies.
+    pub block: bool,
     pub hidden: bool,
     pub locked: bool,
     /// How opaque the sheet's ground shows ([`ludwig_book::model::MIN_OPACITY`] to 1).
@@ -97,6 +99,7 @@ impl SheetView {
             page,
             scale,
             figure: is_figure(sheet),
+            block: is_block(sheet),
             hidden: h.hidden,
             locked: h.locked,
             opacity: h.opacity,
@@ -264,7 +267,8 @@ impl ToJson for SheetView {
             .field("opacity", &self.opacity)
             .field("title", &self.title)
             .field("print", &self.print)
-            .field_if(self.legend, "legend", &self.legend);
+            .field_if(self.legend, "legend", &self.legend)
+            .field_if(self.block, "block", &self.block);
     }
 }
 

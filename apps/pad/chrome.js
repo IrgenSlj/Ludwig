@@ -223,6 +223,7 @@ export class Chrome {
     const st = s.status;
     // The figure Place view shows next, by its place among the book's.
     const figure = s.tool === 'place_view' && s.sheets.filter((sh) => sh.figure)[st.choice?.[0] ?? 0];
+    const block = s.tool === 'place_block' && s.sheets.filter((sh) => sh.block)[st.choice?.[0] ?? 0];
     const say = [];
     if (s.latched) say.push(s.lift === 'press' ? 'Pen down · tap to lift' : 'Pen down · double tap to lift');
     if (s.tool === 'rotate') say.push('Pick a pivot, then an angle from sheet +X · Esc cancels');
@@ -259,6 +260,11 @@ export class Chrome {
     else if (s.tool === 'place_view') say.push(figure
       ? 'Pick where the middle of the figure goes · the number is the N of 1:N · drag a box over a placed one to show only that part'
       : 'No figure to show yet: New figure, in the sheets, makes one');
+    else if (s.tool === 'make_block') say.push('Pick the base: the point the block is placed by');
+    else if (s.tool === 'place_block') say.push(block
+      ? 'Pick where the base of the block goes · the number turns it, in degrees'
+      : 'No block yet: select some lines, then Make block');
+    else if (s.tool === 'take_apart') say.push('Pick a copy of a block: its lines become the sheet’s own');
     else if (s.tool === 'extrude') say.push(s.sheets.some((sh) => sh.id === s.sheet && sh.figure)
       ? 'Type the depth, then pick the outline'
       : 'A part is made from a figure: open one in the sheets, or make one there with New figure');
@@ -268,13 +274,13 @@ export class Chrome {
     const polylineMode = s.tool === 'polyline' && st.choice;
     if (s.tool === 'polyline' && !polylineMode) say.push('Pick the start, then the next vertex');
     if (polylineMode) say.push('Pick the next vertex · Enter ends · Tab changes segment type');
-    const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon', 'offset', 'move_edge', 'array'].includes(s.tool) || polylineMode || figure;
-    if (st.choice && !hasMode && s.tool !== 'place_view') say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
+    const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon', 'offset', 'move_edge', 'array'].includes(s.tool) || polylineMode || figure || block;
+    if (st.choice && !hasMode && !['place_view', 'place_block'].includes(s.tool)) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
     const tangent = s.tool === 'circle' && st.choice?.[0] === 3;
     const polygon = s.tool === 'polygon';
-    const corner = ['fillet', 'chamfer', 'offset', 'move_edge', 'place_view', 'extrude'].includes(s.tool);
+    const corner = ['fillet', 'chamfer', 'offset', 'move_edge', 'place_view', 'place_block', 'extrude'].includes(s.tool);
     const array = s.tool === 'array';
     box.classList.toggle('numeric-tool', tangent || polygon || corner || array);
     this.arrayMode = st.choice?.[0] ?? 0;
@@ -292,14 +298,15 @@ export class Chrome {
     this.cornerLength.hidden = !corner;
     if (st.limited_length != null) say.push(`Radius limited to ${Number(st.limited_length.toPrecision(10))}`);
     if (corner) {
-      const label = { fillet: 'Fillet radius', chamfer: 'Setback on each side', offset: 'Offset distance', move_edge: 'Distance', place_view: 'N of 1:N', extrude: 'Depth' }[s.tool];
-      this.cornerLength.title = s.tool === 'place_view' ? label : `${label} in sheet units`;
+      const label = { fillet: 'Fillet radius', chamfer: 'Setback on each side', offset: 'Offset distance', move_edge: 'Distance', place_view: 'N of 1:N', place_block: 'Turned, degrees', extrude: 'Depth' }[s.tool];
+      this.cornerLength.title = ['place_view', 'place_block'].includes(s.tool) ? label : `${label} in sheet units`;
       this.cornerLength.setAttribute('aria-label', this.cornerLength.title);
       this.cornerLength.placeholder = label;
-      this.cornerLength.required = s.tool !== 'move_edge';
+      this.cornerLength.min = s.tool === 'place_block' ? '' : '0';
+      this.cornerLength.required = !['move_edge', 'place_block'].includes(s.tool);
     }
     // Move edge follows the pointer until a number is typed; the others start from their usual one.
-    if (!corner || this.cornerTool !== s.tool) this.cornerLength.value = { move_edge: '', place_view: '50', extrude: '' }[s.tool] ?? this.cornerLength.defaultValue;
+    if (!corner || this.cornerTool !== s.tool) this.cornerLength.value = { move_edge: '', place_view: '50', place_block: '', extrude: '' }[s.tool] ?? this.cornerLength.defaultValue;
     this.cornerTool = s.tool;
     this.polygonSides.hidden = !polygon;
     if (!polygon) this.polygonSides.value = this.polygonSides.defaultValue;
@@ -322,8 +329,8 @@ export class Chrome {
     } else if (s.tool === 'offset') {
       this.toolMode.textContent = ['Sharp corners', 'Round corners', 'Bevelled corners'][st.choice?.[0] ?? 0];
       this.toolMode.removeAttribute('aria-pressed');
-    } else if (figure) {
-      this.toolMode.textContent = figure.name;
+    } else if (figure || block) {
+      this.toolMode.textContent = (figure || block).name;
       this.toolMode.removeAttribute('aria-pressed');
     } else if (s.tool === 'move_edge') {
       this.toolMode.textContent = 'Opposite edge too';

@@ -8,6 +8,7 @@
 mod arc;
 mod arguments;
 mod array;
+mod block;
 pub mod call;
 mod circle;
 mod corner;
@@ -58,7 +59,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 30] = [
+pub static ENTRIES: [Entry; 33] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -418,6 +419,48 @@ pub static ENTRIES: [Entry; 30] = [
             controls: &[],
             makes: None,
             call: Some(Call::new(place_view::call, r#"{"figure":"plan","scale":50,"middle":[105,150]}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "make_block",
+        cmd: &ludwig::MAKE_BLOCK,
+        name: "Make block",
+        kind: Kind::Plug(Plug {
+            id: "exact_make_block",
+            make: block::make_tool,
+            controls: &[],
+            makes: None,
+            call: Some(Call::new(block::make_call, r#"{"items":["frame","glass"],"base":[0,0],"name":"Window 1200"}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "place_block",
+        cmd: &ludwig::PLACE_BLOCK,
+        name: "Place block",
+        kind: Kind::Plug(Plug {
+            id: "exact_place_block",
+            make: block::place_tool,
+            controls: &[],
+            makes: None,
+            call: Some(Call::new(
+                block::place_call,
+                r#"{"block":"Door 900","at":[1000,0],"degrees":90,"mirrored":true}"#,
+            )),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "take_apart",
+        cmd: &ludwig::TAKE_APART,
+        name: "Take apart",
+        kind: Kind::Plug(Plug {
+            id: "exact_take_apart",
+            make: block::apart_tool,
+            controls: &[],
+            makes: None,
+            call: Some(Call::new(block::apart_call, r#"{"item":"door"}"#)),
         }),
         medium: None,
     },

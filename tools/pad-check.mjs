@@ -17,7 +17,7 @@ import './pad-check/beside.mjs';
 // The parts that open a browser come after the timed ones above: parts imported together run together, and six browsers
 // starting beside the pen once made its slowest inputs three times slower (2026-12-22).
 const page = (part) => import(`./pad-check/${part}.mjs`);
-const [{ storeReport }, { sBytes, solidReport }] = await Promise.all(['store', 'solid', 'label', 'title', 'import', 'model', 'strata'].map(page));
+const [{ storeReport }, { sBytes, solidReport }] = await Promise.all(['store', 'solid', 'label', 'title', 'import', 'model', 'strata', 'blocks'].map(page));
 
 const { size: gzip, zlib } = gzipSize(bytes);
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);

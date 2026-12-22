@@ -296,6 +296,10 @@ DRAWN = {
     "area": ('<path d="M4 4h9v7h7v9H4z"/>' f'<path d="M8.5 15h4M10.5 13v4"{ACT}/>', OLIVE),
     # The issue group's key (board "Modes"): a sheet with its title block.
     "place_view": ('<path d="M4 3h16v18H4z"/>' f'<path d="M8 7h8v7H8z"{ACT}/>', INK),
+    # Blocks: a door drawn once; the same with a cross where it goes; the door in pieces.
+    "make_block": ('<path d="M4 21V5M4 5a16 16 0 0 1 16 16z"/>' f'<path d="M1.5 21h5M4 18.5v5"{ACT}/>', BLUE),
+    "place_block": ('<path d="M3 3h7v7H3zM14 14h7v7h-7z"/>' f'<path d="M17.5 3v8M13.5 7h8"{ACT}/>', BLUE),
+    "take_apart": ('<path d="M3 9V3h6M15 21h6v-6"/>' f'<path d="M14 10l6-6M20 9V4h-5M10 14l-6 6M4 15v5h5"{ACT}/>', BLUE),
     "issue": ('<path d="M4 3h16v18H4z"/><path d="M4 16h16M13 16v5"/>' f'<path d="M7 12l4-5 3 3 3-3"{ACT}/>', INK),
 }
 
@@ -387,7 +391,7 @@ TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "
 TOOLS += ["dimension", "polyline", "move", "copy", "rotate", "mirror", "scale", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
 TOOLS += ["rectangle", "polygon", "circle", "trim", "extend", "fillet", "chamfer", "offset", "move_edge", "boundary", "area", "paper", "place_view", "issue"]
-TOOLS += ["modify", "extrude"]
+TOOLS += ["modify", "extrude", "make_block", "place_block", "take_apart"]
 
 
 def prepare(svg, act, fill, colour):

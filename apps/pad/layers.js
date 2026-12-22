@@ -45,7 +45,9 @@ export class Layers extends Panel {
       this.list.setAttribute('aria-label', 'Model');
       this.strata = new Strata(send, panel);
       const head = (text) => h('div', { class: 'section', 'aria-hidden': 'true' }, text);
-      panel.append(head('Model'), this.list, row(this.newFigure), this.strata.head, this.strata.list, row(this.strata.key));
+      this.blocksHead = head('Blocks');
+      this.blocks = h('div', { class: 'list', role: 'list', 'aria-label': 'Blocks' });
+      panel.append(head('Model'), this.list, row(this.newFigure), this.blocksHead, this.blocks, this.strata.head, this.strata.list, row(this.strata.key));
       panel.append(head('Sheets'), this.pages, row(paper));
       panel.append(h('hr', {}), screenRow, row(trace, ...share), status);
     } else {
@@ -79,7 +81,12 @@ export class Layers extends Panel {
     const show = (list, held) => list.replaceChildren(...held.map((_, i) => this.row(held, i)).reverse());
     this.strata?.fill();
     if (this.pages) show(this.pages, all.filter(({ sh }) => sh.page));
-    show(this.list, this.pages ? all.filter(({ sh }) => !sh.page) : all);
+    if (this.blocks) {
+      const blocks = all.filter(({ sh }) => sh.block);
+      show(this.blocks, blocks);
+      this.blocksHead.hidden = this.blocks.hidden = !blocks.length;
+    }
+    show(this.list, this.pages ? all.filter(({ sh }) => !sh.page && !sh.block) : all);
     this.place();
   }
 

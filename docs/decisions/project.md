@@ -133,3 +133,22 @@ The index is [DECISIONS.md](../DECISIONS.md).
   Moving every book and tool into a shared model immediately would couple the standalone Pad to 3D work.
 - **Review.** Prove the shared opening edit, retry, undo, old-file migration and clean rebuild. Revisit
   the boundary if an independent project link needs its own revision or the shared model pulls 3D into Pad.
+
+## A block is a figure, and a copy is a view of it (R3, 2026-12-22)
+
+- **Status:** built 2026-12-22 (the owner's V109; the research is `lab/research/blocks-and-families`). DXF follows.
+- **Decision.** A block is a sheet of its own, drawn like any figure, its origin the base it is placed by. A copy is a placed view that
+  lies on a figure: the block, a size, mirrored or not, and a rigid place. There is no second mechanism: painting, hits, snaps, boxes,
+  the cache, dimensions and undo are those of views.
+- **Rules.** A copy lies on a figure and a view on paper. A copy's lines are as wide as in the block, at any size. What is on a hidden
+  layer is hidden in a copy; what is on no layer in the block goes with the layer of the copy, and keeps its own look. Copies lie in
+  blocks, never in themselves, through others either; a deleted copy counts, as undo brings it back. A mirrored area keeps the slope
+  of its lines. A copy shows lines, areas and copies, as a view does: text and dimensions stay on the block's sheet.
+- **Its own space.** A block lies with no other figure, though on the same plane: its origin is its own. A trace over it lies with it.
+- **Made and taken apart.** What is drawn keeps its ids in the block, so a dimension on it reads on through the copy; taken apart, it
+  reads the lines again. The agent may take off what a row replaces; the page shows it before the person says yes.
+- **Not yet:** a line in a copy has no name of its own on a page or in another block, so nothing snaps to it there. A dimension that
+  names a line in the block and one outside it lets go.
+- **Rejected:** a list of definitions apart from the sheets (a second editor, and a second reader for each file); a copy of the items
+  that is brought up to date (two truths).
+- **Would reverse:** families (R5) that need more than named values on such a sheet.

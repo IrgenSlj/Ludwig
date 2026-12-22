@@ -128,6 +128,9 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   left out, they go where the person's own would. A hidden or locked one is refused, and the proposal says which layer it is.
 - **A part of a figure** (P0): the row `place_view` takes `within`, a box in the figure's own mm as a measurement gives it; with the id
   of a placed `view` alone it changes the part that one shows, and null shows all of it again.
+- **Blocks** (R3): `make_block` turns items into a block and a copy of it, `place_block` lays another copy, `take_apart` makes a copy the
+  sheet's own lines. `move`, `rotate`, `mirror`, `scale` and `array` take a copy's id as any item's. To change every copy, `inspect` the
+  block's sheet and draw there.
 - **A new figure** (L5): over a saved book the row `new_figure` makes one, and the proposal names its id to open it by. In an
   open window the row is not offered: the sheets are the person's to add to (`other_sheet`).
 - **A file read in** (D2d): over a saved book the row `import_dxf` makes a figure of a DXF file's text (the page hands it the drawing its files module read). The proposal counts the

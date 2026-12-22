@@ -12,6 +12,7 @@ use crate::order::OrderKey;
 use crate::paper::Stock;
 pub use crate::part::{Definition, Part, PartId};
 pub use crate::pen::{Colour, Dash, Medium, Opacity, Outline, Pen, Size};
+use crate::placed;
 use crate::prints::{Print, PrintId};
 use crate::refs::CurveRef;
 use crate::spans::{self, SpanNames};
@@ -710,11 +711,13 @@ impl Anchor {
         }
     }
 
-    /// Whether two sheets can lie on each other: both paper, or both on one view or table. Other sheets have other
+    /// Whether two sheets can lie on each other: both paper, or both on one plane or table, a block's its own. Other sheets have other
     /// units, so their points do not meet.
     pub fn lies_with(&self, other: &Anchor) -> bool {
         match (self, other) {
-            (Anchor::View { frame: a, .. }, Anchor::View { frame: b, .. }) => a == b,
+            (Anchor::View { view, frame: a }, Anchor::View { view: other, frame: b }) => {
+                a == b && placed::one_space(view, other)
+            }
             (Anchor::Table { table: a, .. }, Anchor::Table { table: b, .. }) => a == b,
             _ => self.paper_per_unit().is_some() && other.paper_per_unit().is_some(),
         }

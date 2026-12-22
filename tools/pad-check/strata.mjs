@@ -2,7 +2,7 @@
 // removed and left out of one view with the keys of the list; the pad's list has none.
 
 import { check } from './common.mjs';
-import { on, ready, served, wait } from './page.mjs';
+import { on, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const open = () => document.querySelector('#layers.on') || document.querySelector('#foot [title^=Layers]').click();
@@ -22,16 +22,6 @@ const shown = () => ({
   line: document.querySelector('.strata .on .look path')?.outerHTML ?? null,
 });
 const list = () => window.pad.pad.chrome().layers;
-/** Asks until `f` answers what `is` takes, for the page answers at its next frame; then checks the last answer. */
-const until = async (tab, f, is, what) => {
-  let got = await on(tab, f);
-  for (let i = 0; i < 100 && !is(got); i++) {
-    await wait(20);
-    got = await on(tab, f);
-  }
-  check(is(got), `${what}: ${JSON.stringify(got)}`);
-  return got;
-};
 
 try {
   const tab = await browser.tab();

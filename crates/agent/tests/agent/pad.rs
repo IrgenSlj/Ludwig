@@ -149,6 +149,9 @@ fn the_rows_are_the_callable_catalogue() {
                 "print_look",
                 "layer",
                 "place_view",
+                "make_block",
+                "place_block",
+                "take_apart",
                 "extrude",
                 "edit_paper"
             ]

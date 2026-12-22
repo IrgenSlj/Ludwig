@@ -28,6 +28,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - One modelling space, and the sheets apart (2026-12-22)
 - Layers hold kind, look and visibility (2026-12-22)
 - The project is a book, and a page shows a figure through a placed view (V93, 2026-12-22)
+- A block is a figure, and a copy is a view of it (R3, 2026-12-22)
 - One transaction for a linked project (V53, V65, 2026-12-19)
 
 ## Both programs and the test site: [decisions/application.md](decisions/application.md)

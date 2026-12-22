@@ -400,6 +400,9 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
     match edit {
         Edit::Add { sheet, .. }
         | Edit::Place { sheet, .. }
+        // What a row takes off it replaces, and the page shows it: no row only removes.
+        | Edit::Delete { sheet, .. }
+        | Edit::MoveSheet { sheet, .. }
         | Edit::Reshape { sheet, .. }
         | Edit::RebuildPath { sheet, .. }
         | Edit::StyleSheet { sheet, .. }

@@ -38,8 +38,19 @@ const DEEPEST: usize = 16;
 /// What one view shows at most: a file from elsewhere can name more than any drawing has with a few blocks in one another.
 const MOST: usize = 200_000;
 
-/// What an [`Anchor::View`] names the view of a figure that was made to be placed: the lists show it with the blocks.
-pub const BLOCK: &str = "block";
+/// What the view of a block's own sheet is called, before the sheet's id.
+const BLOCK: &str = "block:";
+
+/// The anchor of a figure made to be placed as copies. It names its sheet, as each block has an origin of its own and lies
+/// with no other figure on that plane; a trace over it takes the anchor and lies with it.
+pub fn block_anchor(id: &SheetId, frame: Frame) -> Anchor {
+    Anchor::View { view: format!("{BLOCK}{}", id.0), frame }
+}
+
+/// Whether two views on one plane are one space to draw in.
+pub(crate) fn one_space(a: &str, b: &str) -> bool {
+    a == b || !a.starts_with(BLOCK) && !b.starts_with(BLOCK)
+}
 
 /// From a figure to the sheet it shows on: mirrored across its upright line first if it is turned over, then placed.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -89,7 +100,7 @@ impl Onto {
                 spans.iter_mut().for_each(turn);
                 // As sound as the path it mirrors: every length in it is the same.
                 if let Ok(path) = ludwig_plane::path::Path::new(over(p.path.start()), &spans, TOL) {
-                    *p = Path::new(path, p.scale);
+                    p.path = path;
                 }
             }
             Body::Hatch(h) => {
@@ -114,7 +125,8 @@ fn over(p: Point2) -> Point2 {
 
 /// Whether a figure was made to be placed as copies.
 pub fn is_block(sheet: &Sheet) -> bool {
-    matches!(&sheet.head.anchor, Anchor::View { view, .. } if view == BLOCK) && is_figure(sheet)
+    let own = |view: &str| view.strip_prefix(BLOCK) == Some(&*sheet.head.meta.id);
+    matches!(&sheet.head.anchor, Anchor::View { view, .. } if own(view)) && is_figure(sheet)
 }
 
 /// Whether a sheet can be shown by a view: a drawing on a plane, in model mm.
@@ -209,6 +221,11 @@ fn rescale(body: &mut Body, to: impl Fn(f64) -> f64) {
     }
 }
 
+/// Whether a view shows it, or a copy holds it.
+fn drawn(item: &&Item) -> bool {
+    matches!(item.body, Body::Path(_) | Body::Hatch(_) | Body::View(_))
+}
+
 /// The views one is inside of, the innermost first.
 struct Inside<'s, 'a> {
     view: &'a View,
@@ -232,7 +249,6 @@ fn into<'a>(book: &'a Book, at: &Inside<'_, 'a>, copy: bool, left: &mut usize, m
     if above.any(|(deep, i)| deep >= DEEPEST || i.view.of == at.view.of) {
         return;
     }
-    let drawn = |i: &&Item| matches!(i.body, Body::Path(_) | Body::Hatch(_) | Body::View(_));
     for item in shown_by(book, at.view).into_iter().flat_map(Sheet::live).filter(drawn) {
         let by = at.by.filter(|_| item.on.is_none()).unwrap_or(item);
         let out = std::iter::successors(Some(at), |i| i.up).any(|i| i.view.leaves_out(book, by));
@@ -525,6 +541,30 @@ pub fn parts(book: &Book, print: Option<&Print>, view: &View, place: Place, pen:
         let clip = |ring| Part { geom: Geom::Clip(ring), colour: paint::colour(pen) };
         out.insert(0, clip(ring.to_vec()));
         out.push(clip(Vec::new()));
+    }
+    out
+}
+
+/// What a copy shows as items of the sheet it lies on, each with the id it has in the block, the copies in it as copies.
+pub fn apart(book: &Book, copy: &Item) -> Vec<Item> {
+    let (Body::View(view), Some(onto)) = (&copy.body, onto(copy)) else { return Vec::new() };
+    let shown = shown_by(book, view).into_iter().flat_map(Sheet::live).filter(drawn);
+    let mut out = Vec::new();
+    for item in shown {
+        let by = if item.on.is_none() { copy } else { item };
+        if view.leaves_out(book, by) {
+            continue;
+        }
+        let met = Met { item, by, onto: Onto::SELF };
+        let mut to = met.laid(book, None, &onto);
+        to.on = met.on().cloned().map(|on| Layered { own: item.on.as_ref().map_or(on.own, |on| on.own), ..on });
+        if let Body::View(inner) = &item.body {
+            let there = onto.after(&at_scale(inner, item.place));
+            let size = there.place.scale();
+            to.body = Body::View(View { scale: 1.0 / size, mirrored: there.mirrored, ..inner.clone() });
+            to.place = Place { a: there.place.a / size, b: there.place.b / size, t: there.place.t };
+        }
+        out.push(to);
     }
     out
 }

@@ -37,6 +37,9 @@ const ROWS: &[(&str, &[&str])] = &[
     ("print_look", &["look", "rest", "but", "name", "legend", "remove"]),
     ("layer", &["layer", "name", "kind", "weight", "dash", "colour", "hidden", "locked", "items", "view", "remove"]),
     ("place_view", &["figure", "scale", "middle", "within", "view"]),
+    ("make_block", &["items", "base", "name"]),
+    ("place_block", &["block", "at", "degrees", "size", "mirrored"]),
+    ("take_apart", &["item"]),
     ("extrude", &["outline", "depth", "holes", "name", "origins"]),
     ("edit_paper", &["format", "landscape", "scale"]),
 ];
@@ -142,7 +145,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "name",
-        r#"{"type":"string","minLength":1,"description":"What the part or the figure is called; another name for the layer or the print look."}"#,
+        r#"{"type":"string","minLength":1,"description":"What the part, the block or the figure is called; another name for the layer or the print look."}"#,
     ),
     (
         "origins",
@@ -207,7 +210,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "item",
-        r#"{"type":"string","minLength":1,"description":"The id of the path to offset, or of the label that says something else."}"#,
+        r#"{"type":"string","minLength":1,"description":"The id of the path to offset, of the label that says something else, or of the copy to take apart."}"#,
     ),
     ("distance", r#"{"type":"number","exclusiveMinimum":0,"description":"In the sheet's units."}"#),
     (
@@ -226,7 +229,22 @@ const FIELDS: &[(&str, &str)] = &[
         "items",
         r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"The ids of the items to change, or to lay on the layer."}"#,
     ),
-    ("at", r##"{"$ref":"#/$defs/ref","description":"A point inside the region."}"##),
+    (
+        "at",
+        r##"{"$ref":"#/$defs/ref","description":"A point inside the region; for a block, where its origin goes."}"##,
+    ),
+    (
+        "block",
+        r#"{"type":"string","minLength":1,"description":"The name or sheet id of the block to place. It is a figure of its own: open it to change every copy."}"#,
+    ),
+    (
+        "size",
+        r#"{"type":"number","exclusiveMinimum":0,"description":"How many times as large as drawn; 1 when left out."}"#,
+    ),
+    (
+        "mirrored",
+        r#"{"type":"boolean","description":"Mirrored across its own upright line first, then turned: a door that opens the other way."}"#,
+    ),
     (
         "material",
         r#"{"enum":["LW-MASONRY","LW-STONE","LW-CONCRETE","LW-RC","LW-PRECAST","LW-LWC","LW-PLASTER","LW-SEALANT","LW-METAL","LW-TIMBER","LW-PANEL","LW-GLASS","LW-GROUND","LW-MADEGROUND","LW-SAND"],"description":"The section's material, by its catalogue name."}"#,

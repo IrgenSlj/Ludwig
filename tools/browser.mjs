@@ -108,6 +108,15 @@ export function launch() {
         if (held) await new Promise((r) => setTimeout(r, held));
         await mouse('mouseReleased', x, y, left);
       };
+      const drag = async (from, to) => {
+        const left = { button: 'left', clickCount: 1 };
+        await mouse('mouseMoved', ...from);
+        await mouse('mousePressed', ...from, { ...left, buttons: 1 });
+        for (const k of [0.3, 0.7, 1]) {
+          await mouse('mouseMoved', from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, { button: 'left', buttons: 1 });
+        }
+        await mouse('mouseReleased', ...to, left);
+      };
       const type = (text) => send('Input.insertText', { text }, sessionId);
       const tabKey = async () => {
         const key = { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 };
@@ -115,7 +124,7 @@ export function launch() {
         await send('Input.dispatchKeyEvent', { type: 'keyUp', ...key }, sessionId);
       };
       const shot = async () => (await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data;
-      return { open, run, size, click, type, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
+      return { open, run, size, click, drag, type, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
     },
     async close() {
       if (browser.exitCode === null && browser.signalCode === null) {

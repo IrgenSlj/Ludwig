@@ -61,6 +61,12 @@ pub static LAYER: C =
     C::new("layer", "Layer", F::Sheet, T::Make, L::Instant).alias("LA").ludwig(Planned).needs(Needs::WRITE);
 /// Shows a figure, a sheet drawn in model mm, on the page at 1:N.
 pub static PLACE_VIEW: C = op("place_view", "Place view", F::Sheet, T::Draw, "PV");
+/// Makes a block of the selected items: a figure of its own, and a copy of it where they lay.
+pub static MAKE_BLOCK: C = on_selection("make_block", "Make block", "BL");
+/// Places a copy of a block, which follows it.
+pub static PLACE_BLOCK: C = op("place_block", "Place block", F::Sketch, T::Draw, "PB");
+/// Turns a copy into items of the sheet's own.
+pub static TAKE_APART: C = op("take_apart", "Take apart", F::Change, T::Change, "TA");
 pub static MIRROR: C = on_selection("mirror", "Mirror", "MI");
 pub static ARRAY: C = on_selection("array", "Array", "AR");
 
@@ -118,6 +124,9 @@ pub static ROWS: &[&C] = &[
     &TITLE_BLOCK,
     &LAYER,
     &PLACE_VIEW,
+    &MAKE_BLOCK,
+    &PLACE_BLOCK,
+    &TAKE_APART,
     &MIRROR,
     &ARRAY,
     &EXTRUDE,

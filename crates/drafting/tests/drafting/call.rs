@@ -117,16 +117,36 @@ fn each_advertised_example_is_a_successful_dry_call() {
         kind: SheetKind::Paper,
         anchor: Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) },
     };
-    let Edit::Add { id, pen, layer: None, body, .. } = &room else { unreachable!() };
+    let Edit::Add { id, pen, layer: None, body, .. } = &room.clone() else { unreachable!() };
     let floor = Edit::Add { sheet: SheetId("plan".into()), id: id.clone(), pen: *pen, layer: None, body: body.clone() };
     let under = Edit::MoveSheet { sheet: SheetId("plan".into()), above: None };
     // The page is a cut sheet, as a title block needs.
     let rect = Some(Rect { min: Point2::new(-200.0, -150.0), max: Point2::new(220.0, 147.0) });
     let cut = Edit::StyleSheet { sheet: page.clone(), paper: None, veil: 0.4, edge: Edge::default(), rect };
+    // What the block examples name: two lines to make one of, another block and a copy of it.
+    let drawn = |id: &str| Edit::Add {
+        sheet: SheetId("plan".into()),
+        id: ItemId(id.into()),
+        pen: *pen,
+        layer: None,
+        body: body.clone(),
+    };
+    let of = SheetId("door-900".into());
+    let anchor = ludwig_book::placed::block_anchor(&of, Frame::plan(Default::default()));
+    let door = Edit::AddSheet { id: of.clone(), name: "Door 900".into(), kind: SheetKind::Paper, anchor };
+    let laid = Edit::Add {
+        sheet: SheetId("plan".into()),
+        id: ItemId("door".into()),
+        pen: *pen,
+        layer: None,
+        body: Body::View(ludwig_book::model::View::copy(of.clone())),
+    };
+    let below = Edit::MoveSheet { sheet: of.clone(), above: None };
+    let leaf = Edit::Add { sheet: of, id: id.clone(), pen: *pen, layer: None, body: body.clone() };
     edit::commit(
         &mut book,
         &mut History::default(),
-        vec![stop, room, plan, floor, under, cut],
+        vec![stop, room, plan, floor, under, cut, drawn("frame"), drawn("glass"), door, below, leaf, laid],
         Stamp { nonce: 1, at_ms: 2 },
     )
     .unwrap();
@@ -137,7 +157,8 @@ fn each_advertised_example_is_a_successful_dry_call() {
     for (entry, call) in ENTRIES.iter().filter_map(|entry| entry.call().map(|call| (entry, call))) {
         let args = json::parse(call.example).unwrap();
         assert!(matches!(args, json::Value::Obj(_)), "{}", entry.id);
-        let on = if entry.id == "extrude" { "plan" } else { &*page.0 };
+        let figure = ["extrude", "make_block", "place_block", "take_apart"].contains(&entry.id);
+        let on = if figure { "plan" } else { &*page.0 };
         r.pad.command(Command::Select { sheet: on.into() }).unwrap();
         if call.reads() {
             let values = r.pad.measure(entry.id, &args).unwrap_or_else(|e| panic!("{}: {e}", entry.id));

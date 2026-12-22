@@ -25,6 +25,8 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **The list of layers (R2b).** On the test site: the layers key, between Model and Sheets. To look at: a line in the layer's look on
   its row, an eye and a lock; Edit with kind, weight, line and colour; a star when the pen has something of its own; the
   heading that names the view while one is selected. Until you say otherwise it stays.
+- **Blocks (R3).** On the test site: select some lines, then the key Blocks. To look at: the three keys' icons (Place, Make, Take apart), the
+  list Blocks among the layers, and that a block opens on its own, without the plan under it. Until you say otherwise they stay.
 - **The legend and the looks to start from (P3).** On the test site: Layers, a sheet's Edit, Prints and Legend. To look at: a thin frame over
   the title block, a sample and the layer's name in 2.5 mm letters, no heading; the colours of Permit, Fire and Planting; the words
   they find layers by. Until you say otherwise they stay.

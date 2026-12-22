@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { launch } from '../browser.mjs';
+import { check } from './common.mjs';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
 const files = new URL('../../apps/pad/', import.meta.url);
@@ -39,3 +40,13 @@ export const ready = (tab) =>
     while (!window.pad?.send) await new Promise((r) => setTimeout(r, 20));
   });
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Asks until `f` answers what `is` takes, for the page answers at its next frame; then checks the last answer. */
+export const until = async (tab, f, is, what) => {
+  let got = await on(tab, f);
+  for (let i = 0; i < 100 && !is(got); i++) {
+    await wait(20);
+    got = await on(tab, f);
+  }
+  check(is(got), `${what}: ${JSON.stringify(got)}`);
+  return got;
+};

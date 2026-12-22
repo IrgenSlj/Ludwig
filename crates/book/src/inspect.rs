@@ -3,7 +3,7 @@
 use crate::frame::Frame;
 use crate::json::{Out, ToJson};
 use crate::layer::Layer;
-use crate::model::{Anchor, Body, Book, Item, Meta, Part, Sheet};
+use crate::model::{Anchor, Body, Book, Item, Meta, Part, Sheet, View};
 use crate::prints::Print;
 use ludwig_math::interval::Box2;
 use ludwig_math::tol::Tol;
@@ -130,6 +130,9 @@ impl ToJson for Laid<'_> {
         let mut o = out.obj();
         o.field("id", &self.item.0.meta.id).field("kind", &self.item.kind());
         o.field_if(self.layer.is_some(), "layer", &self.layer);
+        if let Body::View(view) = &self.item.0.body {
+            o.field("of", &view.of.0);
+        }
     }
 }
 
@@ -143,6 +146,7 @@ impl ItemRow<'_> {
             Body::Note(_) => "note",
             Body::Dimension(_) => "dimension",
             Body::Image(_) => "image",
+            Body::View(View { copy: true, .. }) => "copy",
             Body::View(_) => "view",
         }
     }

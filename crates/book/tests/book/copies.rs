@@ -1,25 +1,29 @@
 //! Copies of a block (R3): a door drawn once, a leaf and its swing, placed on a plan turned, mirrored and larger.
 
+use crate::prints::{lid, look, on};
 use crate::views::{add, iid, p, place, sheet, sid, st};
 use ludwig_book::cache::Cache;
 use ludwig_book::edit::{Edit, History, commit, undo};
 use ludwig_book::frame::Frame;
-use ludwig_book::layer::{LayerDef, LayerId, Own};
+use ludwig_book::layer::{LayerDef, Own};
 use ludwig_book::model::{Anchor, Body, Book, Dimension, DimensionKind, Fill, Hatch, Number, Path, Place, View};
 use ludwig_book::paint::Geom;
-use ludwig_book::placed::{self, BLOCK};
+use ludwig_book::placed;
+use ludwig_book::prints::{Base, Of, PrintId};
 use ludwig_book::refs::CurveRef;
 use ludwig_book::{Point2, Point3, Vec2};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
 use ludwig_plane::snap::On;
 
+const RED: u32 = 0xc82020;
+
 fn change(book: &mut Book, edits: Vec<Edit>) {
     commit(book, &mut History::default(), edits, st(5)).unwrap();
 }
 
-fn figure(view: &str) -> Anchor {
-    Anchor::View { view: view.into(), frame: Frame::plan(Point3::ORIGIN) }
+fn figure(id: &str) -> Anchor {
+    placed::block_anchor(&sid(id), Frame::plan(Point3::ORIGIN))
 }
 
 fn copy(of: &str) -> View {
@@ -35,8 +39,8 @@ fn leaf(size: f64, scale: f64) -> Path {
 fn scene() -> (Book, History) {
     let (mut book, mut h) = (Book::new("House"), History::default());
     let edits = vec![
-        sheet("plan", figure("plan")),
-        sheet("door", figure(BLOCK)),
+        sheet("plan", Anchor::View { view: "plan".into(), frame: Frame::plan(Point3::ORIGIN) }),
+        sheet("door", figure("door")),
         add("door", "leaf", Body::Path(leaf(900.0, 20.0))),
         add("plan", "a", Body::View(copy("door"))),
         place("plan", "a", Place::translate(Vec2::new(5000.0, 1000.0))),
@@ -120,7 +124,7 @@ fn a_change_to_a_block_shows_in_every_copy_as_one_step() {
 #[test]
 fn a_block_lies_in_another_but_never_in_itself() {
     let (mut book, mut h) = scene();
-    change(&mut book, vec![sheet("flat", figure(BLOCK)), add("flat", "door", Body::View(copy("door")))]);
+    change(&mut book, vec![sheet("flat", figure("flat")), add("flat", "door", Body::View(copy("door")))]);
     change(&mut book, vec![add("plan", "flat", Body::View(copy("flat")))]);
     assert_eq!(lines(&book, "plan", "flat").len(), 1);
     assert_eq!(lines(&book, "page", "view").len(), 2, "and through both on paper");
@@ -141,6 +145,10 @@ fn a_block_lies_in_another_but_never_in_itself() {
             "{on} {view:?}"
         );
     }
+    // A program reads which block a copy is of.
+    let rows = ludwig_book::inspect::sheet(&book, "plan").unwrap();
+    let rows = ludwig_book::json::to_string(&rows.items(&book, 0));
+    assert!(rows.contains(r#"{"id":"flat","kind":"copy","of":"flat"}"#), "{rows}");
     let again: Book = Book::from_json(&book.to_json()).unwrap();
     assert_eq!(again, book);
 }
@@ -148,7 +156,6 @@ fn a_block_lies_in_another_but_never_in_itself() {
 #[test]
 fn what_lies_on_no_layer_in_a_block_takes_the_layer_of_its_copy() {
     let (mut book, _) = scene();
-    let lid = |id: &str| LayerId(id.into());
     let named = |id: &str| Edit::AddLayer { id: lid(id), def: LayerDef::new(id.into()) };
     let hidden =
         |id: &str, hidden| Edit::SetLayer { id: lid(id), def: LayerDef { hidden, ..LayerDef::new(id.into()) } };
@@ -222,4 +229,51 @@ fn a_dimension_on_a_copy_reads_it_and_follows_its_block() {
     assert!(end.distance(p(3000.0, 1000.0)) < 1e-9, "{end:?}");
     change(&mut book, vec![Edit::Delete { sheet: sid("plan"), id: iid("a") }]);
     assert!(read(&book).2, "a dimension of nothing says so");
+}
+
+/// In a copy that is turned over, what is turned in the block turns the other way.
+#[test]
+fn a_turned_copy_in_a_mirrored_one_opens_the_other_way() {
+    let (mut book, _) = scene();
+    let turned = Place { a: 0.0, b: 1.0, t: Vec2::new(200.0, 0.0) };
+    let flat =
+        [sheet("flat", figure("flat")), add("flat", "door", Body::View(copy("door"))), place("flat", "door", turned)];
+    let over = Body::View(View { mirrored: true, ..copy("flat") });
+    change(&mut book, flat.into_iter().chain([add("plan", "over", over)]).collect());
+    near(&lines(&book, "flat", "door")[0].0, &[p(200.0, 0.0), p(-700.0, 0.0), p(200.0, 900.0)]);
+    let there = [p(-200.0, 0.0), p(700.0, 0.0), p(-200.0, 900.0)];
+    near(&lines(&book, "plan", "over")[0].0, &there);
+    // Taken apart, the copy in it lies as it did.
+    let own = placed::apart(&book, book.sheet(&sid("plan")).unwrap().item(&iid("over")).unwrap());
+    let [Body::View(door)] = &own.iter().map(|i| i.body.clone()).collect::<Vec<_>>()[..] else { panic!("one copy") };
+    change(&mut book, vec![add("plan", "own", Body::View(door.clone())), place("plan", "own", own[0].place)]);
+    near(&lines(&book, "plan", "own")[0].0, &there);
+}
+
+#[test]
+fn a_copy_prints_as_its_layer_does_and_a_change_to_its_block_reaches_the_page() {
+    let (mut book, _) = scene();
+    let doors = lid("Doors");
+    let red = look(Base::Black, vec![on(Of::Layer(doors.clone()), Some(RED))]);
+    let lay = Edit::Lay { sheet: sid("plan"), id: iid("a"), layer: Some(doors.clone()), own: Own::default() };
+    let id = PrintId("red".into());
+    change(
+        &mut book,
+        vec![
+            Edit::AddLayer { id: doors, def: LayerDef::new("Doors".into()) },
+            lay,
+            Edit::AddPrint { id: id.clone(), def: red },
+            Edit::PrintIn { sheet: sid("page"), print: Some(id) },
+        ],
+    );
+    let page = book.sheet(&sid("page")).unwrap();
+    let parts = Cache::default().get(&book, &sid("page"), page.item(&iid("view")).unwrap()).parts.clone();
+    let red: Vec<u32> = parts.iter().map(|part| part.colour.0 >> 8).collect();
+    assert_eq!(red, [RED], "in the colour of the layer the copy lies on");
+
+    let mut after = book.clone();
+    let reshape = Edit::Reshape { sheet: sid("door"), id: iid("leaf"), path: leaf(1000.0, 20.0).path };
+    change(&mut after, vec![reshape]);
+    let reach = ludwig_book::reach::Reach::between(&book, &after, &sid("door"));
+    assert_eq!(reach.sheets, [sid("plan"), sid("page")], "the plan it lies on, and the page that shows the plan");
 }

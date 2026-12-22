@@ -53,7 +53,7 @@ colour alone print the same, and Permit, Fire and Planting to start from. The sh
 
 | Step | Work | Done when |
 |---|---|---|
-| R3 | Blocks: drawn once, placed many times (V109) | A block is made from picked items and placed at a point, turned, mirrored or scaled. A change to it shows in every copy, on pages too, as one undo step. Blocks in a DXF file come in and go out as blocks. By hand and by call. |
+| R3 | Blocks in DXF (V109). Built 2026-12-22: blocks made, placed, carried, changed in one place and taken apart, by hand and by call | Blocks in a DXF file come in and go out as blocks. |
 | R4 | Groups (V109) | Items of several layers are picked and moved as one until the group is dissolved. A copy of a group follows nothing. |
 | V114c | Solid areas leave in a DXF file | The 20 solid areas of the two real drawings are in the page's file, as large as in the PDF, as an independent reader has them. |
 

@@ -1,0 +1,374 @@
+//! Blocks (PLAN R3): made from picked items, placed many times, taken apart. A block is a figure of its own and a copy is a
+//! view of it on another figure (decision "A block is a figure, and a copy is a view of it"), so what changes in the block
+//! changes in every copy. What was drawn keeps its ids in the block, so a dimension on it goes on, read through the copy.
+
+use crate::call::curves;
+use crate::refs::{CurveRef, Ref, TOL};
+use crate::tool::{picked, target};
+use crate::transform::carried_item;
+use ludwig_book::cache::Derived;
+use ludwig_book::edit::Edit;
+use ludwig_book::hit::Window;
+use ludwig_book::json::{self, Fields, Value};
+use ludwig_book::layer::{Ink, LayerId};
+use ludwig_book::model::{Anchor, Body, Dimension, Item, ItemId, Path, Place, Sheet, SheetId, SheetKind, View};
+use ludwig_book::paint::{self, SELECT};
+use ludwig_book::placed;
+use ludwig_math::angle;
+use ludwig_plane::place::Motion;
+use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
+
+const NOT_A_FIGURE: &str = "a block is made and placed on a figure, in model mm; on paper, Place view shows one";
+const NO_BLOCK: &str = "the book has no block to place here yet: Make block makes one from what is selected";
+const NOTHING: &str = "select the lines, hatches or copies the block is made of";
+const NO_COPY: &str = "pick a copy of a block";
+
+fn figure<'a>(cx: &Cx<'a>) -> Result<&'a Sheet, &'static str> {
+    cx.book.sheet(cx.sheet).filter(|s| placed::is_figure(s)).ok_or(NOT_A_FIGURE)
+}
+
+/// The edits that lay `item` on `sheet` under `id`, on its layer and as it is drawn.
+fn lay(cx: &Cx, sheet: &SheetId, id: ItemId, item: Item) -> impl Iterator<Item = Edit> {
+    let Ink { pen, layer } = cx.book.ink(&item);
+    let place =
+        (!item.place.is_identity()).then(|| Edit::Place { sheet: sheet.clone(), id: id.clone(), place: item.place });
+    std::iter::once(Edit::Add { sheet: sheet.clone(), id, pen, layer, body: item.body }).chain(place)
+}
+
+/// An item carried through a motion, its spans called what they were.
+fn carried(item: &Item, motion: &Motion) -> Result<Item, String> {
+    let mut to = carried_item(item, motion, 0, TOL).map_err(|_| "an item goes beyond what a sheet holds")?;
+    if let (Body::Path(to), Body::Path(Path { names, .. })) = (&mut to.body, &item.body) {
+        to.names = names.clone();
+    }
+    Ok(to)
+}
+
+/// The dimensions of the sheet that stand on `through`, each taken off and laid again on what `now` gives for each curve
+/// it names; one that names another curve too is left as it is.
+fn again(
+    cx: &mut Cx,
+    sheet: &Sheet,
+    was: Option<&ItemId>,
+    through: Option<&ItemId>,
+    now: impl Fn(&CurveRef) -> Option<CurveRef>,
+) -> Vec<Edit> {
+    let mut edits = Vec::new();
+    for item in sheet.live() {
+        let Body::Dimension(d) = &item.body else { continue };
+        let named = || d.on.iter().flatten().flat_map(|on| on.curves());
+        if d.through.as_ref() != was || named().count() == 0 || named().any(|c| now(c).is_none()) {
+            continue;
+        }
+        let on = d.on.each_ref().map(|on| on.as_ref().map(|on| on.map(|c| now(c).unwrap_or_else(|| c.clone()))));
+        let d = Dimension { on: Box::new(on), through: through.cloned(), ..d.clone() };
+        let id = cx.ids.item(Some(sheet));
+        edits.push(Edit::Delete { sheet: sheet.id(), id: ItemId(item.meta.id.clone()) });
+        edits.extend(lay(cx, &sheet.id(), id, Item { body: Body::Dimension(d), ..item.clone() }));
+    }
+    edits
+}
+
+/// A block of the items, its origin at `base`, and a copy of it where they lay.
+fn make(cx: &mut Cx, items: &[ItemId], base: Point2, name: Option<String>) -> Result<Vec<Edit>, String> {
+    let sheet = figure(cx)?;
+    let Anchor::View { frame, .. } = sheet.head.anchor else { return Err(NOT_A_FIGURE.into()) };
+    let picked = |i: &&Item| items.iter().any(|id| id.0 == i.meta.id);
+    if let Some(id) = items.iter().find(|id| sheet.item(id).is_none_or(|i| i.meta.deleted)) {
+        return Err(format!("{} is not on this sheet", id.0));
+    }
+    let (goes, stays): (Vec<&Item>, Vec<&Item>) = (sheet.live().filter(picked))
+        .partition(|i| matches!(&i.body, Body::Path(_) | Body::Hatch(_)) || placed::onto(i).is_some());
+    if goes.is_empty() {
+        return Err(NOTHING.into());
+    }
+    let taken = |name: &str| cx.book.sheets.iter().any(|s| !s.head.meta.deleted && s.head.name == name);
+    let name = match name.map(|n| n.trim().to_owned()) {
+        Some(name) if name.is_empty() || taken(&name) => return Err("a block needs a name no sheet has".into()),
+        Some(name) => name,
+        None => (1..).map(|n| format!("Block {n}")).find(|n| !taken(n)).unwrap_or_default(),
+    };
+    let (block, copy) = (SheetId(format!("sheet-{}", cx.ids.item(None).0)), cx.ids.item(Some(sheet)));
+    let anchor = placed::block_anchor(&block, frame);
+    let mut edits = vec![Edit::AddSheet { id: block.clone(), name, kind: SheetKind::Paper, anchor }];
+    // Under all others: a book opens on the topmost sheet.
+    edits.push(Edit::MoveSheet { sheet: block.clone(), above: None });
+    let home = Motion::moved(Point2::ORIGIN - base);
+    for item in &goes {
+        let id = ItemId(item.meta.id.clone());
+        edits.extend(lay(cx, &block, id.clone(), carried(item, &home)?));
+        edits.push(Edit::Delete { sheet: sheet.id(), id });
+    }
+    edits.extend(copied(cx, copy.clone(), &block, Laid { at: base, turn: 0.0, size: 1.0, mirrored: false }, None)?);
+    let moved = |c: &CurveRef| goes.iter().any(|i| i.meta.id == c.item.0).then(|| c.clone());
+    edits.extend(again(cx, sheet, None, Some(&copy), moved));
+    if !stays.is_empty() {
+        cx.notes.push(format!("{} stays on the sheet: a block holds lines, hatches and copies", stays.len()));
+    }
+    Ok(edits)
+}
+
+/// How a copy lies: its block's origin at a point, turned by degrees, so many times as large.
+#[derive(Clone, Copy)]
+struct Laid {
+    at: Point2,
+    turn: f64,
+    size: f64,
+    mirrored: bool,
+}
+
+/// The view and its place that lay a copy so.
+fn view(of: &SheetId, laid: Laid) -> Result<(View, Place), String> {
+    let turn = angle::direction(laid.turn).ok_or("`degrees` is a finite angle")?;
+    if !(laid.size.is_finite() && laid.size > 0.0) {
+        return Err("`size` is a number above zero: 2 is twice as large".into());
+    }
+    let place = Place { a: turn.x(), b: turn.y(), t: laid.at.to_vec() };
+    Ok((View { scale: 1.0 / laid.size, mirrored: laid.mirrored, ..View::copy(of.clone()) }, place))
+}
+
+fn copied(cx: &Cx, id: ItemId, of: &SheetId, laid: Laid, layer: Option<LayerId>) -> Result<Vec<Edit>, String> {
+    let (view, place) = view(of, laid)?;
+    let sheet = cx.sheet.clone();
+    let pen = cx.style.pen;
+    let add = Edit::Add { sheet: sheet.clone(), id: id.clone(), pen, layer, body: Body::View(view) };
+    Ok(vec![add, Edit::Place { sheet, id, place }])
+}
+
+/// The items of a copy's block laid on the sheet itself in its place, the copies in it as copies.
+fn apart(cx: &mut Cx, id: &ItemId) -> Result<Vec<Edit>, String> {
+    let sheet = figure(cx)?;
+    let copy = sheet.item(id).filter(|i| !i.meta.deleted).ok_or(NO_COPY)?;
+    let mut edits = vec![Edit::Delete { sheet: sheet.id(), id: id.clone() }];
+    let mut ids: Vec<(String, ItemId)> = Vec::new();
+    for item in placed::apart(cx.book, copy) {
+        let to = cx.ids.item(Some(sheet));
+        ids.push((item.meta.id.clone(), to.clone()));
+        edits.extend(lay(cx, &sheet.id(), to, carried(&item, &Motion::IDENTITY)?));
+    }
+    if ids.is_empty() {
+        return Err(NO_COPY.into());
+    }
+    let now = |c: &CurveRef| {
+        let (_, item) = ids.iter().find(|(was, _)| *was == c.item.0)?;
+        Some(CurveRef { item: item.clone(), ..c.clone() })
+    };
+    edits.extend(again(cx, sheet, Some(id), None, now));
+    Ok(edits)
+}
+
+/// `{"items": [item id, ...], "base": ref, "name": text}`: the items become a block with its origin at the base, and a copy
+/// of it lies where they were.
+pub(crate) fn make_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let f = Fields::of(args).map_err(|e| e.to_string())?;
+    let items: Vec<String> = f.req("items").map_err(|e| e.to_string())?;
+    let base: Ref = f.req("base").map_err(|e| e.to_string())?;
+    let name = f.opt::<String>("name").map_err(|e| e.to_string())?;
+    let base = curves(cx).resolve(&base, TOL).ok_or("base does not resolve on the sheet's curves")?;
+    make(cx, &items.into_iter().map(ItemId).collect::<Vec<_>>(), base, name)
+}
+
+/// `{"block": name or sheet id, "at": ref, "degrees", "size", "mirrored"}`: a copy, the block's origin at the point. Any
+/// figure can be placed so, not only one made as a block.
+pub(crate) fn place_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let f = Fields::of(args).map_err(|e| e.to_string())?;
+    let name: String = f.req("block").map_err(|e| e.to_string())?;
+    let at: Ref = f.req("at").map_err(|e| e.to_string())?;
+    let read = || Ok::<_, json::Error>((f.or("degrees", 0.0)?, f.or("size", 1.0)?, f.or("mirrored", false)?));
+    let (turn, size, mirrored) = read().map_err(|e| e.to_string())?;
+    figure(cx)?;
+    let named = |s: &&Sheet| s.head.meta.id == name || s.head.name.eq_ignore_ascii_case(name.trim());
+    let Some(block) = placed::figures(cx.book).find(named).map(Sheet::id) else {
+        let known: Vec<&str> =
+            placed::figures(cx.book).filter(|s| placed::is_block(s)).map(|s| &*s.head.name).collect();
+        return Err(if known.is_empty() {
+            NO_BLOCK.into()
+        } else {
+            format!("no block {name}; one of {}", known.join(", "))
+        });
+    };
+    let at = curves(cx).resolve(&at, TOL).ok_or("at does not resolve on the sheet's curves")?;
+    let id = cx.ids.item(cx.book.sheet(cx.sheet));
+    copied(cx, id, &block, Laid { at, turn, size, mirrored }, cx.layer.clone())
+}
+
+/// `{"item": id}`: the copy gives way to items of the sheet's own, which follow the block no longer.
+pub(crate) fn apart_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let id: String = Fields::of(args).and_then(|f| f.req("item")).map_err(|e| e.to_string())?;
+    apart(cx, &ItemId(id))
+}
+
+/// Where a pick goes: on the target by the pointer, or there.
+fn pick(at: Point2, cx: &mut Cx) -> (Point2, Draft) {
+    let (curves, hit) = target(at, cx, None, &[]);
+    let parts = hit.iter().map(|s| crate::mark::mark(s, cx.units_per_px)).collect();
+    (picked(at, &curves, hit.as_ref()).0, Draft { parts, hidden: Vec::new() })
+}
+
+/// One pick gives the base; what is selected becomes the block.
+struct Make(Vec<ItemId>);
+
+pub(crate) fn make_tool() -> Box<dyn Tool> {
+    Box::new(Make(Vec::new()))
+}
+
+impl Tool for Make {
+    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        match *ev {
+            Event::Hover { p } | Event::Move { p } => Outcome::draft(pick(p.at, cx).1),
+            Event::End { p, .. } => {
+                let base = pick(p.at, cx).0;
+                match figure(cx).map(|_| make(cx, &self.0, base, None)) {
+                    Ok(Ok(edits)) => Outcome::done(edits),
+                    Ok(Err(_)) => Outcome::refusal(NOTHING),
+                    Err(why) => Outcome::refusal(why),
+                }
+            }
+            Event::Cancel => Outcome::clear(),
+            _ => Outcome::default(),
+        }
+    }
+
+    fn hand(&mut self, items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
+        self.0 = items;
+        Outcome::clear()
+    }
+
+    fn selection(&self) -> Vec<ItemId> {
+        self.0.clone()
+    }
+
+    fn status(&self) -> Status {
+        Status { selected: self.0.len(), ..Status::default() }
+    }
+
+    fn latching(&self) -> bool {
+        false
+    }
+
+    fn aided(&self) -> bool {
+        false
+    }
+}
+
+/// Each pick places a copy; Tab takes the next block, a number turns it.
+#[derive(Default)]
+struct Placer {
+    which: usize,
+    count: usize,
+    turn: f64,
+    hover: Option<Point2>,
+}
+
+pub(crate) fn place_tool() -> Box<dyn Tool> {
+    Box::new(Placer::default())
+}
+
+impl Placer {
+    fn choose(&mut self, at: Point2, place: bool, cx: &mut Cx) -> Outcome {
+        let book = cx.book;
+        let fits: Vec<&Sheet> = placed::figures(book).filter(|s| placed::is_block(s)).collect();
+        self.count = fits.len();
+        self.which = self.which.checked_rem(self.count).unwrap_or(0);
+        let block = figure(cx).and_then(|_| fits.get(self.which).map(|s| s.id()).ok_or(NO_BLOCK));
+        let block = match block {
+            Ok(block) => block,
+            Err(why) if place => return Outcome::refusal(why),
+            Err(_) => return Outcome::clear(),
+        };
+        let (at, mut draft) = pick(at, cx);
+        let laid = Laid { at, turn: self.turn, size: 1.0, mirrored: false };
+        if place {
+            let id = cx.ids.item(cx.book.sheet(cx.sheet));
+            return copied(cx, id, &block, laid, cx.layer.clone())
+                .map_or_else(|_| Outcome::refusal(NO_BLOCK), Outcome::commit);
+        }
+        if let Ok((view, place)) = view(&block, laid) {
+            draft.parts.extend(placed::parts(book, cx.print(), &view, place, cx.style.pen, None));
+        }
+        Outcome::draft(draft)
+    }
+}
+
+impl Tool for Placer {
+    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        match *ev {
+            Event::End { p, .. } => self.choose(p.at, true, cx),
+            Event::Move { p } | Event::Hover { p } => {
+                self.hover = Some(p.at);
+                self.choose(p.at, false, cx)
+            }
+            Event::Cancel => {
+                self.hover = None;
+                Outcome::clear()
+            }
+            _ => Outcome::default(),
+        }
+    }
+
+    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+        match act {
+            Act::Text { text, .. } => {
+                self.turn = json::from_str::<f64>(text).ok().filter(|n| n.is_finite()).unwrap_or(0.0);
+            }
+            Act::Cycle => self.which += 1,
+            _ => return Outcome::default(),
+        }
+        self.hover.map_or_else(Outcome::default, |at| self.choose(at, false, cx))
+    }
+
+    fn status(&self) -> Status {
+        Status { choice: Some([self.which, self.count]), ..Status::default() }
+    }
+
+    fn latching(&self) -> bool {
+        false
+    }
+
+    fn aided(&self) -> bool {
+        false
+    }
+}
+
+/// A pick on a copy takes it apart.
+struct Apart;
+
+pub(crate) fn apart_tool() -> Box<dyn Tool> {
+    Box::new(Apart)
+}
+
+impl Tool for Apart {
+    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        let (at, now) = match *ev {
+            Event::End { p, .. } => (p.at, true),
+            Event::Move { p } | Event::Hover { p } => (p.at, false),
+            Event::Cancel => return Outcome::clear(),
+            _ => return Outcome::default(),
+        };
+        let reach = crate::tool::APERTURE_PX * cx.units_per_px;
+        let copy = under(cx, at, reach).into_iter().find(|id| {
+            let item = cx.active().and_then(|s| s.item(id));
+            matches!(item.map(|i| &i.body), Some(Body::View(v)) if v.copy)
+        });
+        match copy {
+            Some(id) if now => apart(cx, &id).map_or_else(|_| Outcome::refusal(NO_COPY), Outcome::commit),
+            Some(id) => {
+                // Its box stands round what the pick will take apart.
+                let bounds = cx.active().and_then(|s| s.item(&id)).and_then(|i| Derived::of(cx.book, i).bounds);
+                let ring = bounds.map(|b| paint::window(&Window { from: b.min, to: b.max }, cx.units_per_px, SELECT));
+                Outcome::draft(Draft { parts: ring.into_iter().collect(), hidden: Vec::new() })
+            }
+            None if now => Outcome::refusal(NO_COPY),
+            None => Outcome::clear(),
+        }
+    }
+
+    fn latching(&self) -> bool {
+        false
+    }
+
+    fn aided(&self) -> bool {
+        false
+    }
+}
