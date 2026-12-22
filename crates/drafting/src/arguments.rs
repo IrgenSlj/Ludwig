@@ -19,6 +19,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("fillet", &["picks", "radius"]),
     ("chamfer", &["picks", "setbacks"]),
     ("offset", &["item", "side", "distance", "join"]),
+    ("move_edge", &["edges", "by"]),
     ("boundary", &["at"]),
     ("area", &["at"]),
     ("move", &["items", "base", "target"]),
@@ -98,6 +99,14 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     ("item", r#"{"type":"string","minLength":1,"description":"The id of the path to offset."}"#),
     ("distance", r#"{"type":"number","exclusiveMinimum":0,"description":"In the sheet's units."}"#),
+    (
+        "edges",
+        r##"{"type":"array","items":{"$ref":"#/$defs/curve"},"minItems":1,"description":"Straight edges of one path. They move together, and the edges beside them grow or shrink on their own lines."}"##,
+    ),
+    (
+        "by",
+        r#"{"type":"number","description":"How far, in the sheet's units: above zero out of a closed path, or to the left of an open one as it runs; below zero the other way. Both sides of an opening by 10 make it 20 wider about its centre."}"#,
+    ),
     (
         "join",
         r#"{"enum":["miter","round","bevel"],"description":"How the outer side of a corner is filled; miter, sharp, when left out."}"#,

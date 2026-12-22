@@ -11,6 +11,7 @@ mod cut;
 mod dimension;
 mod dimension_kinds;
 mod faces;
+mod move_edge;
 mod offset;
 mod refs;
 mod region;

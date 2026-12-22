@@ -164,7 +164,11 @@ pub static DESIGN: Profile = Profile {
             name: "Draw",
             rows: &[&s::LINE, &l::POLYLINE, &l::RECTANGLE, &l::POLYGON, &l::CIRCLE, &l::ARC],
         },
-        &Group { id: "modify", name: "Modify", rows: &[&l::TRIM, &l::EXTEND, &l::FILLET, &l::CHAMFER, &l::OFFSET] },
+        &Group {
+            id: "modify",
+            name: "Modify",
+            rows: &[&l::TRIM, &l::EXTEND, &l::FILLET, &l::CHAMFER, &l::OFFSET, &l::MOVE_EDGE],
+        },
         &Group {
             id: "transform",
             name: "Transform",

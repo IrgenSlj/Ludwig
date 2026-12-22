@@ -74,14 +74,14 @@ fn rows_lists_the_callable_catalogue_and_the_reference_grammar() {
     let example = json!({"refs": [[0, 0], [3000, 0]]});
     let line = json!({"id": "line", "name": "Line", "example": example, "fields": ["refs"], "tool": "propose"});
     assert_eq!(answer["rows"][0], line);
-    assert_eq!(answer["rows"].as_array().unwrap().len(), 22);
+    assert_eq!(answer["rows"].as_array().unwrap().len(), 23);
     assert_eq!(
-        answer["rows"][21],
+        answer["rows"][22],
         json!({"id":"edit_paper","name":"Edit paper","example":{"format":"A4","scale":50},
                "fields":["format","landscape","scale"],"tool":"propose"})
     );
     let area = json!({"id": "area", "name": "Area", "example": {"at": [50, 50]}, "fields": ["at"], "tool": "measure"});
-    assert_eq!(answer["rows"][12], area);
+    assert_eq!(answer["rows"][13], area);
     assert_eq!(answer["references"], ludwig_drafting::call::REFERENCES);
     assert_eq!(refused(&mut table(), &mut doc, "rows", json!({"all": true})).0, "bad_arguments");
 }

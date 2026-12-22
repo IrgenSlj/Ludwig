@@ -3,7 +3,7 @@
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::Point2;
 use ludwig_plane::curve::Refusal;
-use ludwig_plane::edge::{Fault, moved};
+use ludwig_plane::edge::{Fault, moved, opposite, outside};
 use ludwig_plane::path::{Path, Refused, Span};
 
 const TOL: Tol = Tol::RESOLUTION;
@@ -142,4 +142,19 @@ fn the_way_the_path_runs_changes_no_bit() {
         }
     }
     assert!(kept > 300, "{kept} of 400 shapes could move");
+}
+
+#[test]
+fn out_of_a_closed_path_and_the_edge_opposite_do_not_depend_on_how_it_was_drawn() {
+    let opening = lines(&OPENING);
+    assert_eq!((outside(&opening), outside(&reversed(&opening))), (-1.0, 1.0));
+    assert_eq!(outside(&lines(&OPENING[..4])), 1.0, "an open path has no inside");
+    // A half disc: its area is all in the bow of its arc.
+    let bow = |ccw| [Span::Arc { center: p(0.0, 0.0), to: p(-5.0, 0.0), ccw }, Span::Line { to: p(5.0, 0.0) }];
+    assert_eq!([true, false].map(|ccw| outside(&Path::new(p(5.0, 0.0), &bow(ccw), TOL).unwrap())), [-1.0, 1.0]);
+    assert_eq!([0, 1, 2, 3].map(|k| opposite(&opening, k)), [Some(2), Some(3), Some(0), Some(1)]);
+    // Two edges face the long side of an L, and a triangle has none.
+    let ell = lines(&[(0.0, 0.0), (9.0, 0.0), (9.0, 4.0), (4.0, 4.0), (4.0, 9.0), (0.0, 9.0), (0.0, 0.0)]);
+    assert_eq!((opposite(&ell, 0), opposite(&ell, 2)), (None, Some(0)));
+    assert_eq!(opposite(&lines(&[(0.0, 0.0), (9.0, 0.0), (4.0, 7.0), (0.0, 0.0)]), 0), None);
 }

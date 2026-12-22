@@ -213,7 +213,7 @@ pub(crate) fn path_from(curves: impl IntoIterator<Item = Curve>) -> Result<Optio
     Path::new(from, &spans, TOL).map(Some).map_err(|r| refusal(r.why))
 }
 
-fn refusal(r: Refusal) -> &'static str {
+pub(crate) fn refusal(r: Refusal) -> &'static str {
     match r {
         Refusal::OutOfSpace => "cut leaves model space",
         Refusal::Degenerate => "cut leaves an edge at or below model resolution",

@@ -14,6 +14,7 @@ mod corner;
 mod cut;
 mod dimension;
 pub mod mark;
+mod move_edge;
 mod offset;
 mod operator;
 pub mod refs;
@@ -47,7 +48,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 21] = [
+pub static ENTRIES: [Entry; 22] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -186,6 +187,21 @@ pub static ENTRIES: [Entry; 21] = [
             make: offset::tool,
             controls: &[],
             call: Some(Call::new(offset::call, r#"{"item":"wall","side":"left","distance":100}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "move_edge",
+        cmd: &ludwig::MOVE_EDGE,
+        name: "Move edge",
+        kind: Kind::Plug(Plug {
+            id: "exact_move_edge",
+            make: move_edge::tool,
+            controls: &[],
+            call: Some(Call::new(
+                move_edge::call,
+                r#"{"edges":[{"item":"room","span":1},{"item":"room","span":3}],"by":10}"#,
+            )),
         }),
         medium: None,
     },

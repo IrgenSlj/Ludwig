@@ -8,6 +8,7 @@
 use crate::curve::{Curve, Refusal};
 use crate::hit::hits;
 use crate::path::{Path, Refused, Span};
+use ludwig_math::num::sin;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
 
@@ -72,6 +73,31 @@ pub fn moved(path: &Path, by: &[f64], tol: Tol) -> Result<Path, Fault> {
         }
     }
     Ok(made)
+}
+
+/// Which way out of a closed path lies: 1 to the left of the way it runs, -1 to the right. An open path has no inside,
+/// and its left is out.
+pub fn outside(path: &Path) -> f64 {
+    let from = path.start();
+    let twice = |c: &Curve| {
+        let (a, b) = c.ends().expect("a path's curves have ends");
+        let bow =
+            if let Curve::Arc(arc) = c { arc.radius() * arc.radius() * (arc.sweep() - sin(arc.sweep())) } else { 0.0 };
+        (a - from).cross(b - from) + bow
+    };
+    if path.closed() && path.curves().iter().map(twice).sum::<f64>() > 0.0 { -1.0 } else { 1.0 }
+}
+
+/// The one edge that lies parallel to this one and runs the other way, as the far side of an opening does; `None`
+/// when there is none or more than one.
+pub fn opposite(path: &Path, span: usize) -> Option<usize> {
+    let along = |c: &Curve| if let Curve::Seg(s) = c { Some((s.tangent(0.0).vec(), s.length())) } else { None };
+    let (u, long) = along(path.curves().get(span)?)?;
+    let mut facing = path.curves().iter().enumerate().filter(|(_, c)| {
+        along(c).is_some_and(|(v, wide)| v.dot(u) < 0.0 && v.cross(u).abs() * long.max(wide) <= Tol::RESOLUTION.mm())
+    });
+    let (found, _) = facing.next()?;
+    facing.next().is_none().then_some(found)
 }
 
 /// Where the spans `before` and `after` a corner meet once moved; one of them is missing at a free end.

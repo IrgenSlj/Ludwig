@@ -250,19 +250,22 @@ export class Chrome {
       ? 'Pick the second side to keep'
       : 'Pick the first side to keep');
     else if (s.tool === 'offset') say.push(st.selected ? 'Pick the side to offset to' : 'Pick the path to offset');
+    else if (s.tool === 'move_edge') say.push(st.selected
+      ? 'Pick where the edge goes, or type how far and pick the side'
+      : 'Pick the edge to move');
     else if (s.tool === 'array') say.push(ARRAYS[st.choice?.[0] ?? 0].hint);
     else if (s.tool === 'move' || s.tool === 'copy') say.push('Pick a base point, then a destination · Esc cancels');
     else if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
     const polylineMode = s.tool === 'polyline' && st.choice;
     if (s.tool === 'polyline' && !polylineMode) say.push('Pick the start, then the next vertex');
     if (polylineMode) say.push('Pick the next vertex · Enter ends · Tab changes segment type');
-    const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon', 'offset', 'array'].includes(s.tool) || polylineMode;
+    const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon', 'offset', 'move_edge', 'array'].includes(s.tool) || polylineMode;
     if (st.choice && !hasMode) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
     const tangent = s.tool === 'circle' && st.choice?.[0] === 3;
     const polygon = s.tool === 'polygon';
-    const corner = ['fillet', 'chamfer', 'offset'].includes(s.tool);
+    const corner = ['fillet', 'chamfer', 'offset', 'move_edge'].includes(s.tool);
     const array = s.tool === 'array';
     box.classList.toggle('numeric-tool', tangent || polygon || corner || array);
     this.arrayMode = st.choice?.[0] ?? 0;
@@ -280,12 +283,13 @@ export class Chrome {
     this.cornerLength.hidden = !corner;
     if (st.limited_length != null) say.push(`Radius limited to ${Number(st.limited_length.toPrecision(10))}`);
     if (corner) {
-      const label = { fillet: 'Fillet radius', chamfer: 'Setback on each side', offset: 'Offset distance' }[s.tool];
+      const label = { fillet: 'Fillet radius', chamfer: 'Setback on each side', offset: 'Offset distance', move_edge: 'Distance' }[s.tool];
       this.cornerLength.title = `${label} in sheet units`;
       this.cornerLength.setAttribute('aria-label', this.cornerLength.title);
       this.cornerLength.placeholder = label;
     }
-    if (!corner || this.cornerTool !== s.tool) this.cornerLength.value = this.cornerLength.defaultValue;
+    // Move edge follows the pointer until a number is typed; the others start from the usual one.
+    if (!corner || this.cornerTool !== s.tool) this.cornerLength.value = s.tool === 'move_edge' ? '' : this.cornerLength.defaultValue;
     this.cornerTool = s.tool;
     this.polygonSides.hidden = !polygon;
     if (!polygon) this.polygonSides.value = this.polygonSides.defaultValue;
@@ -308,6 +312,9 @@ export class Chrome {
     } else if (s.tool === 'offset') {
       this.toolMode.textContent = ['Sharp corners', 'Round corners', 'Bevelled corners'][st.choice?.[0] ?? 0];
       this.toolMode.removeAttribute('aria-pressed');
+    } else if (s.tool === 'move_edge') {
+      this.toolMode.textContent = 'Opposite edge too';
+      this.toolMode.setAttribute('aria-pressed', String(st.choice?.[0] === 1));
     } else if (array) {
       this.toolMode.textContent = ARRAYS[this.arrayMode].name;
       this.toolMode.removeAttribute('aria-pressed');

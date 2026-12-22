@@ -132,6 +132,7 @@ fn the_rows_are_the_callable_catalogue() {
                 "fillet",
                 "chamfer",
                 "offset",
+                "move_edge",
                 "boundary",
                 "area",
                 "move",

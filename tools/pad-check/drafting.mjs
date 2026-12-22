@@ -431,6 +431,19 @@ const undone = offsetItems();
 offsetPad.command({ do: 'load', book: offsetBook });
 check(undone === 1 && offsetItems() === 2, 'one undo takes the offset back, and it reopens');
 
+const edgePad = await drafting(23, analysis);
+const jambs = edgePad.call({ id: 'rectangle', args: { corners: [[110, 200], [1090, 1380]] } });
+edgePad.commit(jambs);
+const jambsId = jambs.made[0].id;
+const sides = [1, 3].map(span => ({ item: jambsId, span }));
+const edgesX = () => JSON.parse(edgePad.book()).sheets[0].items.find(i => i.meta.id === jambsId).body.spans.map(s => s.to[0]);
+edgePad.commit(edgePad.call({ id: 'move_edge', args: { edges: sides, by: 10 } }));
+check(edgesX().join() === '1100,1100,100,100', 'both jambs go out by 10: 980 becomes 1,000 about the centre');
+edgePad.command({ do: 'undo' });
+check(edgesX().join() === '1090,1090,110,110', 'one undo brings both jambs back');
+check(/edge 0: would fold over/.test(refusal(() => edgePad.call({ id: 'move_edge', args: { edges: sides.slice(0, 1), by: -980 } }))),
+  'an edge moved onto the other jamb is refused by its name');
+
 for (let order = 0; order < 8; order++) {
   const near = await drafting(18, analysis);
   const ends = [[10, 0], [-10, 0]];
