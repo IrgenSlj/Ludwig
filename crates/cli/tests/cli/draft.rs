@@ -243,10 +243,10 @@ fn the_cli_writes_a_paper_sheet_as_its_svg_and_its_pdf_byte_for_byte() {
     let say = |o: &Output| String::from_utf8_lossy(&o.stderr).into_owned();
     assert!(paper.status.success() && paper.stdout.starts_with(b"<?xml"));
     assert_eq!(say(&paper), "left out (no ink on paper yet): j k\n", "a note and a picture named");
-    assert!(view.status.code() == Some(2) && view.stdout.is_empty() && say(&view).contains("not paper"));
+    assert!(view.status.code() == Some(2) && view.stdout.is_empty() && say(&view).contains("not on paper"));
     assert!(no_size.status.code() == Some(2) && say(&no_size).contains("no paper size"));
     let pdf = run(&["pdf", "-", &sheets[1].head.meta.id], BOOK);
-    assert!(pdf.status.code() == Some(2) && pdf.stdout.is_empty() && say(&pdf).contains("not paper"));
+    assert!(pdf.status.code() == Some(2) && pdf.stdout.is_empty() && say(&pdf).contains("not on paper"));
 }
 
 #[test]
