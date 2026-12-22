@@ -9,7 +9,7 @@
 
 use crate::curve::{Circle2, Circle3, Line2, Line3, Plane};
 use crate::num::{acos, atan2, normalize_angle};
-use crate::tol::{REACH, Side, Tol, in_extent, in_model_space};
+use crate::tol::{EXTENT, REACH, Side, Tol, in_extent, in_model_space};
 use crate::vec::{Dir3, Point2, Point3};
 
 /// Line against plane.
@@ -78,7 +78,8 @@ pub fn segment_plane(a: Point3, b: Point3, plane: &Plane, tol: Tol) -> SegmentPl
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PlanePlane {
     /// They meet in this line; its origin is the point of the line nearest
-    /// the first plane's origin, and its direction is `n₁ × n₂`.
+    /// the first plane's origin, which may lie outside model space, and its
+    /// direction is `n₁ × n₂`.
     Line(Line3),
     /// They do not meet inside model space.
     Parallel,
@@ -97,8 +98,25 @@ pub fn plane_plane(p: &Plane, q: &Plane, tol: Tol) -> PlanePlane {
     let Some(dir) = Dir3::new(cross) else { return PlanePlane::Parallel };
     // Step from p's origin within p, perpendicular to the line, onto q.
     let c = n1.dot(n2);
-    let origin = p.origin() + (n2 - n1 * c) * (-gap / s2);
-    if in_model_space(origin) { PlanePlane::Line(Line3 { origin, dir }) } else { PlanePlane::Parallel }
+    let line = Line3 { origin: p.origin() + (n2 - n1 * c) * (-gap / s2), dir };
+    if enters_model_space(&line) { PlanePlane::Line(line) } else { PlanePlane::Parallel }
+}
+
+/// Whether some point of the line lies inside model space.
+fn enters_model_space(line: &Line3) -> bool {
+    let (o, d) = (line.origin, line.dir.vec());
+    let (mut from, mut to) = (f64::NEG_INFINITY, f64::INFINITY);
+    for (o, d) in [(o.x, d.x), (o.y, d.y), (o.z, d.z)] {
+        if d == 0.0 {
+            if !in_extent(o) {
+                return false;
+            }
+        } else {
+            let (a, b) = ((-EXTENT - o) / d, (EXTENT - o) / d);
+            (from, to) = (from.max(a.min(b)), to.min(a.max(b)));
+        }
+    }
+    from <= to
 }
 
 /// The point common to three planes, or `None` if they do not meet in

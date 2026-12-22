@@ -49,6 +49,34 @@ fn planes_meet_in_a_line() {
 }
 
 #[test]
+fn planes_meet_near_the_edge_of_model_space() {
+    // A line in the floor that runs through one corner of model space, against planes whose origins lie at another:
+    // the point nearest that origin is outside, yet the line passes through `inside`.
+    for (sx, sy) in [(1.0, 1.0), (-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)] {
+        let inside = Point3::new(9.9e6 * sx, -9.9e6 * sy, 45.0);
+        let along = Vec3::new(0.2 * sx, sy, 0.0);
+        let wall = Plane::new(inside, Dir3::new(Vec3::new(sy, -0.2 * sx, 0.0)).unwrap());
+        let ground = Plane::new(Point3::new(9.9e6 * sx, 9.9e6 * sy, 45.0), Dir3::Z);
+        let PlanePlane::Line(l) = plane_plane(&ground, &wall, T) else { panic!("they meet at {inside:?}") };
+        assert!(!in_model_space(l.origin), "the case is the one meant");
+        assert!(l.distance(inside) < 1e-6 && l.dir.vec().cross(along).length() < 1e-9, "{l:?}");
+        // With a third plane they still make their corner there.
+        let side = Plane::new(inside, Dir3::Y);
+        assert!(three_planes(&ground, &wall, &side, T).unwrap().distance(inside) < 1e-6);
+        // Moved out past the corner, the line misses model space.
+        let past = Plane::new(Point3::new(1.02e7 * sx, -9.9e6 * sy, 45.0), wall.normal());
+        assert_eq!(plane_plane(&ground, &past, T), PlanePlane::Parallel);
+    }
+    // Two slopes that meet along y at x = 11 km: y runs through model space there, x does not.
+    let slope = |x: f64, z: f64| Plane::new(Point3::new(x, 0.0, 0.0), Dir3::new(Vec3::new(1.0, 0.0, z)).unwrap());
+    assert_eq!(plane_plane(&slope(0.0, 1.0), &slope(5.5e6, 0.5), T), PlanePlane::Parallel);
+    assert!(matches!(plane_plane(&slope(0.0, 1.0), &slope(4.5e6, 0.5), T), PlanePlane::Line(_)), "and at 9 km");
+    // One in 1e12 apart: they would meet 1e12 mm away.
+    let tilted = Plane::new(Point3::new(0.0, 0.0, 46.0), Dir3::new(Vec3::new(1e-12, 0.0, 1.0)).unwrap());
+    assert_eq!(plane_plane(&floor(45.0), &tilted, T), PlanePlane::Parallel);
+}
+
+#[test]
 fn three_planes_meet_in_a_corner() {
     let x = Plane::new(Point3::new(1200.0, 0.0, 0.0), Dir3::X);
     let y = Plane::new(Point3::new(0.0, 1450.0, 0.0), Dir3::Y);

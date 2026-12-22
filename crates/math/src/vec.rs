@@ -178,11 +178,11 @@ impl Point3 {
         Vec3 { x: self.x, y: self.y, z: self.z }
     }
 
-    /// Largest absolute coordinate.
     pub fn is_finite(self) -> bool {
         self.x.is_finite() && self.y.is_finite() && self.z.is_finite()
     }
 
+    /// Largest absolute coordinate.
     pub fn max_abs(self) -> f64 {
         self.x.abs().max(self.y.abs()).max(self.z.abs())
     }
@@ -207,12 +207,12 @@ impl Vec3 {
         self.dot(self)
     }
 
-    /// Length, scaled internally so that tiny and huge vectors neither
-    /// underflow nor overflow.
     pub fn is_finite(self) -> bool {
         self.x.is_finite() && self.y.is_finite() && self.z.is_finite()
     }
 
+    /// Length, scaled internally so that tiny and huge vectors neither
+    /// underflow nor overflow.
     pub fn length(self) -> f64 {
         let m = self.x.abs().max(self.y.abs()).max(self.z.abs());
         if m == 0.0 || !m.is_finite() {

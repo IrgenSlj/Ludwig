@@ -54,7 +54,7 @@ Then qualify the handoff from 2D and the comparison host.
 
 | Step | Work | Done when |
 |---|---|---|
-| V51.6 | Profile and section integration (U3) | Use the shared local-origin maths. Squares of side 0.05 and 0.1 mm at 8.5 km retain orientation and area within the stored-coordinate budget. Include shallow arcs, holes and reversal. Update workspace edges and their checks together. |
+| V51.6 | Profile and section integration (U3) | Done 2026-12-22: 3D profiles and sections measure with the shared local-origin maths; squares of 0.05 and 0.1 mm at 8.5 km keep direction and area within the spacing of stored coordinates, with shallow arcs, holes, loose joints, reversal, separate outers and islands. Two planes that meet near the edge of model space are no longer called parallel. `geometry` depends on `math`. |
 
 ### From profiles to a linked project
 
