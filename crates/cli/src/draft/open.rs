@@ -24,17 +24,20 @@ struct Options<'a> {
     port: u16,
     approval: Approval,
     page: &'a str,
+    /// End when standard input closes, which it does when the program that started this one is gone, killed or not.
+    with_caller: bool,
 }
 
 fn options(args: &[String]) -> Result<Options<'_>, String> {
     let usage = || super::USAGE.to_owned();
     let (book, mut rest) = args.split_first().ok_or_else(usage)?;
-    let mut options = Options { book, port: 0, approval: Approval::Checked, page: "apps/pad" };
+    let mut options = Options { book, port: 0, approval: Approval::Checked, page: "apps/pad", with_caller: false };
     while let [flag, value, after @ ..] = rest {
         match flag.as_str() {
             "--port" => options.port = value.parse().map_err(|_| format!("--port needs 0..=65535, got {value:?}"))?,
             "--approve" => options.approval = super::mcp::approval(value)?,
             "--page" => options.page = value,
+            "--until" if value == "stdin-closes" => options.with_caller = true,
             _ => return Err(usage()),
         }
         rest = after;
@@ -53,6 +56,13 @@ pub fn run(args: &[String]) -> Result<(), String> {
         eprintln!("drawing: http://127.0.0.1:{port}/?program=ludwig#{token}");
         eprintln!("agents: http://127.0.0.1:{port}/mcp with the header Authorization: Bearer {token}");
     };
+    if options.with_caller {
+        std::thread::spawn(|| {
+            let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
+            // As Ctrl-C ends it: a save lands whole or not at all.
+            std::process::exit(0);
+        });
+    }
     let relay = Relay::new(PATIENCE);
     let (calls, asked) = channel();
     let mut host = Host { path, file, files, relay: &relay, calls };

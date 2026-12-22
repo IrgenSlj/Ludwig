@@ -79,7 +79,9 @@ impl Program {
             .arg(folder.join("b.json"))
             .arg("--page")
             .arg(&folder)
-            .stdin(Stdio::null())
+            // The pipe closes with this process, so a killed test run leaves no program behind.
+            .args(["--until", "stdin-closes"])
+            .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
             .spawn()
@@ -201,6 +203,18 @@ impl Program {
 fn new_book() -> String {
     let catalogue = Catalogue::with(&ludwig_drafting::ENTRIES);
     Pad::new(Config { project: String::new(), seed: 3, epoch_ms: 1.0e12, catalogue }).book().to_json()
+}
+
+#[test]
+fn the_program_ends_when_its_caller_is_gone() {
+    let mut program = Program::open("alone", &new_book());
+    assert!(program.child.try_wait().unwrap().is_none(), "it runs while the pipe is open");
+    drop(program.child.stdin.take());
+    let ended = (0..100).find_map(|_| {
+        std::thread::sleep(Duration::from_millis(50));
+        program.child.try_wait().unwrap()
+    });
+    assert!(ended.expect("it ended within five seconds").success());
 }
 
 #[test]

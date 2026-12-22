@@ -80,10 +80,11 @@ file reader and catalogue in a build with no 3D backend.
 [Hosts](#hosts)). A client's server entry runs that command; the book must exist, and `-` is refused, since
 standard input carries the protocol.
 
-`ludwig draft open BOOK [--port PORT] [--approve checked|ask|never] [--page FOLDER]` opens the book in a window of
-this computer's browser, with an agent beside the hand. It prints the window's address, and the address and header
-an agent uses (MCP over HTTP POST). The page's files come from `apps/pad`, built by `tools/pad.sh`, or from
-`--page`. A fixed `--port` keeps the window's own settings from one run to the next.
+`ludwig draft open BOOK [--port PORT] [--approve checked|ask|never] [--page FOLDER] [--until stdin-closes]` opens the
+book in a window of this computer's browser, with an agent beside the hand. It prints the window's address, and the
+address and header an agent uses (MCP over HTTP POST). The page's files come from `apps/pad`, built by `tools/pad.sh`,
+or from `--page`. A fixed `--port` keeps the window's own settings from one run to the next. A program that starts it
+adds `--until stdin-closes` and holds its input open: when that program ends, however it ends, this one does too.
 
 The `edit_paper` row takes `{"format":"A4","scale":50}` to prepare a sheet for issue. The format is a paper
 name or `endless`, `scale` is N in 1:N or `null`, and `landscape` is optional. The proposal's `paper` field
