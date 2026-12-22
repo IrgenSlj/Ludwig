@@ -15,7 +15,8 @@
 //!   of a line falls on), [`grain`] (the paper's surface), [`placed`] (what a view
 //!   shows of its figure), [`cache`] (all of it per item state), [`page`] (a sheet as
 //!   SVG and PDF).
-//! - Change: [`edit`], the only way to change a book; undo and redo are new edits; [`edit::merge`] joins copies.
+//! - Change: [`edit`], the only way to change a book; undo and redo are new edits; [`edit::merge`] joins copies;
+//!   [`reach`] says what a change goes to.
 //!
 //! Stored strokes keep the raw samples; widths and outlines are derived, so a medium can be retuned without
 //! rewriting books. Results match on every target, wasm included: no platform maths.
@@ -46,6 +47,7 @@ pub mod paper;
 pub mod part;
 pub mod pen;
 pub mod placed;
+pub mod reach;
 pub mod refs;
 pub mod route;
 pub mod scale;

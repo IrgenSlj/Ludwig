@@ -15,6 +15,7 @@ mod faces;
 mod move_edge;
 mod offset;
 mod place_view;
+mod reach;
 mod refs;
 mod region;
 mod rig;

@@ -138,7 +138,6 @@ pub struct Changes {
 
 impl Changes {
     pub fn between(before: &Book, after: &Book, sheet: &str) -> Self {
-        let same = |a: &Meta, b: &Meta| (a.version, a.nonce) == (b.version, b.nonce);
         let items = |book: &Book| -> BTreeMap<String, Meta> {
             let live = book.sheets.iter().find(|s| s.head.meta.id == sheet).into_iter().flat_map(Sheet::live);
             live.map(|i| (i.meta.id.clone(), i.meta.clone())).collect()
@@ -148,15 +147,15 @@ impl Changes {
         for item in after.sheets.iter().find(|s| s.head.meta.id == sheet).into_iter().flat_map(Sheet::live) {
             match old.remove(&item.meta.id) {
                 None => out.drawn.push(item.meta.id.clone()),
-                Some(was) if !same(&was, &item.meta) => out.changed.push(item.meta.id.clone()),
+                Some(was) if !was.same(&item.meta) => out.changed.push(item.meta.id.clone()),
                 Some(_) => {}
             }
         }
         out.removed = old.into_keys().collect();
         let alike = |a: &Sheet, b: &Sheet| {
-            same(&a.head.meta, &b.head.meta)
+            a.head.meta.same(&b.head.meta)
                 && a.items.len() == b.items.len()
-                && a.items.iter().zip(&b.items).all(|(a, b)| a.meta.id == b.meta.id && same(&a.meta, &b.meta))
+                && a.items.iter().zip(&b.items).all(|(a, b)| a.meta.id == b.meta.id && a.meta.same(&b.meta))
         };
         let others = after.sheets.iter().filter(|s| s.head.meta.id != sheet);
         let differ = others.filter(|s| !before.sheets.iter().any(|b| b.head.meta.id == s.head.meta.id && alike(b, s)));

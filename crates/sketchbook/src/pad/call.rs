@@ -17,6 +17,7 @@ use crate::tool::catalogue::{Measure, Run};
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::model::{Anchor, Body, Definition, ItemId, PartId, Place, Rect, SheetId};
+use ludwig_book::reach::Reach;
 use ludwig_math::tol::RESOLUTION;
 
 /// How many commits a session remembers by their proposal, for a program that lost the answer.
@@ -110,6 +111,8 @@ pub struct Proposal {
     /// The active page's setup after applying paper edits to the candidate.
     pub paper: Option<ProposedPaper>,
     pub verdicts: Vec<Verdict>,
+    /// The edges it moves, and the parts and other sheets that follow.
+    pub reach: Reach,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -227,7 +230,8 @@ impl Pad {
                 _ => None,
             })
             .map(|s| ProposedPaper { rect: s.head.rect, anchor: s.head.anchor.clone() });
-        Ok(self.proposal.insert(Proposal { id, base: self.revision, edits, changed, paper, verdicts }))
+        let reach = Reach::between(&self.book, &copy, &self.sheet);
+        Ok(self.proposal.insert(Proposal { id, base: self.revision, edits, changed, paper, verdicts, reach }))
     }
 
     /// [`Pad::call`] for a program that works beside the hand: refused when it would edit more than the active sheet.
@@ -395,6 +399,7 @@ impl ToJson for Proposal {
             .field_if(!self.changed.is_empty(), "changed", &self.changed)
             .field_if(!removed.is_empty(), "removed", &removed)
             .field_if(self.paper.is_some(), "paper", &self.paper)
+            .field_if(!self.reach.is_empty(), "reach", &self.reach)
             .field("checks", &self.verdicts)
             .field("ok", &self.ok());
     }

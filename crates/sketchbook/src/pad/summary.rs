@@ -49,6 +49,16 @@ impl Proposal {
                 .map_or_else(|| " without a model scale".into(), |n| format!(" at 1:{}", number(n)));
             effects.push(format!("sets {size}{scale}"));
         }
+        let reach = &self.reach;
+        if !reach.edges.is_empty() {
+            effects.push(format!("moves {}", count(reach.edges.len(), "edge")));
+        }
+        for part in &reach.parts {
+            effects.push(format!("changes the solid {} in {}", part.name, count(part.places, "place")));
+        }
+        if !reach.sheets.is_empty() {
+            effects.push(format!("shows on {}", count(reach.sheets.len(), "other sheet")));
+        }
         if effects.is_empty() {
             effects.push("changes nothing".into());
         }

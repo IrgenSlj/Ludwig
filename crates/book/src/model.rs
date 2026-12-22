@@ -47,6 +47,11 @@ pub struct Meta {
 }
 
 impl Meta {
+    /// Whether `other`, of the same id, is this very state: each change makes a new version or nonce.
+    pub(crate) fn same(&self, other: &Meta) -> bool {
+        (self.version, self.nonce) == (other.version, other.nonce)
+    }
+
     /// Whether this state replaces `other` (same id) in a merge: the higher version wins, then the lower nonce.
     /// Equal version and nonce with different content (a 1 in 2^32 accident) is settled by the caller.
     pub fn wins_over(&self, other: &Meta) -> Option<bool> {

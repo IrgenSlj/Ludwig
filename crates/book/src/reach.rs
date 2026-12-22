@@ -1,0 +1,143 @@
+//! What a change reaches beyond the items it edits: the edges it moves, the parts made from them, and the other sheets
+//! that will look different. A proposal says it, so whoever approves a wider opening sees the solids and the pages it
+//! goes to.
+
+use crate::json::{Out, ToJson};
+use crate::model::{Body, Book, Item, ItemId, Part, PartId, Sheet, SheetId};
+use crate::refs::{CurveRef, Curves};
+use ludwig_math::tol::Tol;
+use ludwig_plane::curve::Curve;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Reach {
+    /// The spans that left their own line or circle, by their sheet; one that only got longer on it is not among them.
+    pub edges: Vec<(SheetId, CurveRef)>,
+    /// The parts there before whose shape or places change.
+    pub parts: Vec<ReachedPart>,
+    /// The sheets that look different, besides the one worked on.
+    pub sheets: Vec<SheetId>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReachedPart {
+    pub id: PartId,
+    pub name: String,
+    /// How many times it stands in the model.
+    pub places: usize,
+}
+
+fn live(book: &Book) -> impl Iterator<Item = &Sheet> {
+    book.sheets.iter().filter(|s| !s.head.meta.deleted)
+}
+
+impl Reach {
+    /// What goes from `before` to `after`, worked on `on`.
+    pub fn between(before: &Book, after: &Book, on: &SheetId) -> Self {
+        let mut out = Self::default();
+        // Every sheet whose own marks differ, with the paths that do.
+        let (mut touched, mut paths) = (Vec::new(), Vec::new());
+        for was in &before.sheets {
+            let id = was.id();
+            let Some(now) = after.sheet(&id) else { continue };
+            let differ: Vec<(&Item, &Item)> = pairs(was, now).filter(|(a, b)| !a.meta.same(&b.meta)).collect();
+            if differ.is_empty() && now.items.len() == was.items.len() && was.head.meta.same(&now.head.meta) {
+                continue;
+            }
+            for (a, b) in differ.iter().filter(|(a, _)| matches!(a.body, Body::Path(_))) {
+                out.edges.extend(moved(a, b).into_iter().map(|key| (id.clone(), key)));
+                paths.push((id.clone(), ItemId(a.meta.id.clone())));
+            }
+            touched.push((id, was.head.meta.deleted != now.head.meta.deleted));
+        }
+        let reached = |was: &&Part| {
+            let gone = |s: &SheetId| touched.iter().any(|(t, whole)| t == s && *whole);
+            let names = |(s, i): &(SheetId, ItemId)| *s == was.def.of && was.def.paths().any(|p| p == i);
+            let now = after.part(&was.id());
+            now.is_none_or(|now| !was.meta.same(&now.meta)) || gone(&was.def.of) || paths.iter().any(names)
+        };
+        let parts = before.parts.iter().filter(|p| !p.meta.deleted).filter(reached);
+        out.parts =
+            parts.map(|p| ReachedPart { id: p.id(), name: p.def.name.clone(), places: p.def.places.len() }).collect();
+        let shows = |sheet: &Sheet| {
+            let seen = |i: &Item| matches!(&i.body, Body::View(v) if touched.iter().any(|(t, _)| *t == v.of));
+            touched.iter().any(|(t, _)| *t == sheet.id()) || sheet.live().any(seen)
+        };
+        out.sheets = live(after).filter(|s| s.id() != *on && shows(s)).map(Sheet::id).collect();
+        out
+    }
+
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// The items on both, each as it was and as it is. An edit keeps most of them in order, so each is looked for from
+/// where the last one was found.
+fn pairs<'a>(was: &'a Sheet, now: &'a Sheet) -> impl Iterator<Item = (&'a Item, &'a Item)> {
+    let mut next = 0;
+    was.live().filter_map(move |a| {
+        let i = (next..now.items.len()).chain(0..next).find(|&i| now.items[i].meta.id == a.meta.id)?;
+        next = i + 1;
+        Some((a, &now.items[i]))
+    })
+}
+
+/// The spans of a path that lie off the line or circle they were on. One that is gone has not moved.
+fn moved(was: &Item, now: &Item) -> Vec<CurveRef> {
+    let (before, after) = (curves(was), curves(now));
+    let off = |i: usize| {
+        let key = before.key(i)?;
+        let (a, b) = (before.curve(key)?, after.curve(key)?);
+        (!along(&a, &b)).then(|| key.clone())
+    };
+    (0..before.len()).filter_map(off).collect()
+}
+
+fn curves(item: &Item) -> Curves {
+    let mut out = Curves::default();
+    if let (false, Body::Path(p)) = (item.meta.deleted, &item.body) {
+        out.add(&ItemId(item.meta.id.clone()), &p.path, &p.names, &item.place, Tol::RESOLUTION);
+    }
+    out
+}
+
+/// Whether `b` lies on the whole line or circle that `a` is a piece of.
+fn along(a: &Curve, b: &Curve) -> bool {
+    let tol = Tol::RESOLUTION.mm();
+    let round = |c: &Curve| match c {
+        Curve::Arc(a) => Some((a.center(), a.radius())),
+        Curve::Circle(c) => Some((c.center(), c.radius())),
+        Curve::Seg(_) => None,
+    };
+    match (a, b) {
+        (Curve::Seg(a), Curve::Seg(b)) => {
+            let across = a.tangent(0.0).vec().perp();
+            [b.a(), b.b()].iter().all(|p| (*p - a.a()).dot(across).abs() <= tol)
+        }
+        _ => round(a).zip(round(b)).is_some_and(|((c, r), (d, s))| c.distance(d) <= tol && (r - s).abs() <= tol),
+    }
+}
+
+impl ToJson for ReachedPart {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("id", &self.id.0).field("name", &self.name).field("places", &self.places);
+    }
+}
+
+impl ToJson for Reach {
+    fn write(&self, out: &mut Out) {
+        struct Edge<'a>(&'a (SheetId, CurveRef));
+        impl ToJson for Edge<'_> {
+            fn write(&self, out: &mut Out) {
+                let (sheet, key) = self.0;
+                out.obj().field("sheet", &sheet.0).field("item", &key.item.0).field("span", &key.span);
+            }
+        }
+        let edges: Vec<Edge> = self.edges.iter().map(Edge).collect();
+        let sheets: Vec<&String> = self.sheets.iter().map(|s| &s.0).collect();
+        out.obj()
+            .field_if(!edges.is_empty(), "edges", &edges)
+            .field_if(!self.parts.is_empty(), "parts", &self.parts)
+            .field_if(!sheets.is_empty(), "sheets", &sheets);
+    }
+}
