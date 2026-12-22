@@ -325,5 +325,16 @@ fn the_cli_reads_a_dxf_file_into_a_saved_book() {
 
     let named = run(&["import", &book, &bare, "--unit", "m", "--name", "Big"], "");
     assert!(String::from_utf8(named.stderr).unwrap().contains("makes the figure Big with "));
+
+    // A weight the file leaves open is asked for by colour, and answered the same way.
+    std::fs::write(&bare, "0 SECTION 2 ENTITIES 0 LINE 62 1 10 0 20 0 11 9 21 0 0 ENDSEC 0 EOF".replace(' ', "\n"))
+        .unwrap();
+    let weighed = |more: &[&str]| run(&[&["import", &book, &bare, "--unit", "m"], more].concat(), "");
+    let said = String::from_utf8(weighed(&[]).stderr).unwrap();
+    assert!(said.contains("by colour: #ff0000 0.25 mm (1)"), "{said}");
+    let said = String::from_utf8(weighed(&["--weight", "#ff0000=50"]).stderr).unwrap();
+    assert!(said.contains("by colour: #ff0000 0.50 mm (1)"), "{said}");
+    let wrong = weighed(&["--weight", "red"]);
+    assert_eq!(wrong.status.code(), Some(2), "{}", String::from_utf8_lossy(&wrong.stderr));
     std::fs::remove_dir_all(&dir).unwrap();
 }

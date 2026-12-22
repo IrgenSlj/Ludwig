@@ -97,9 +97,12 @@ impl LayerDef {
     /// The line weights of drawing practice, in hundredths of a mm.
     pub const WEIGHTS: [u32; 8] = [13, 18, 25, 35, 50, 70, 100, 140];
 
+    /// The weight of a line that states none.
+    pub const USUAL: u32 = 25;
+
     /// A layer that says nothing of itself yet: a fine solid line in the medium's colour.
     pub fn new(name: String) -> Self {
-        Self { name, kind: None, weight: 25, dash: Dash::Solid, colour: None, hidden: false, locked: false }
+        Self { name, kind: None, weight: Self::USUAL, dash: Dash::Solid, colour: None, hidden: false, locked: false }
     }
 
     /// The heaviest line a layer gives, in hundredths of a mm: the heaviest an exchanged drawing can say.
@@ -154,6 +157,11 @@ impl LayerDef {
         }
         pen
     }
+}
+
+/// A line weight as it is read: `0.35 mm`.
+pub fn mm(weight: u32) -> String {
+    format!("{}.{:02} mm", weight / 100, weight % 100)
 }
 
 /// Whether an item is a line that a layer gives its weight and dash: ink has the hand's, a hatch and letters their own.
@@ -247,8 +255,20 @@ impl ToJson for Layer {
 
 impl FromJson for Layer {
     fn read(v: &Value) -> Result<Self, Error> {
+        Ok(Self { meta: Fields::of(v)?.req("meta")?, def: LayerDef::read(v)? })
+    }
+}
+
+impl ToJson for LayerDef {
+    fn write(&self, out: &mut Out) {
+        self.fields(&mut out.obj());
+    }
+}
+
+impl FromJson for LayerDef {
+    fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        let def = LayerDef {
+        Ok(LayerDef {
             name: f.req("name")?,
             kind: f.opt("kind")?,
             weight: f.req("weight")?,
@@ -256,7 +276,6 @@ impl FromJson for Layer {
             colour: f.opt("colour")?,
             hidden: f.or("hidden", false)?,
             locked: f.or("locked", false)?,
-        };
-        Ok(Self { meta: f.req("meta")?, def })
+        })
     }
 }

@@ -16,7 +16,6 @@ export function esc(s) {
   return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 }
 
-/** Calls `close()` on a press outside every element in `inside`. Returns the remover. */
 /** Puts a field in place of a row's name: `set` gets another name when it is kept, `done` runs after either way. */
 export function rename(button, was, label, set, done) {
   const input = h('input', { type: 'text', value: was, 'aria-label': label, maxlength: '60' });
@@ -42,6 +41,7 @@ export function rename(button, was, label, set, done) {
   input.select();
 }
 
+/** Calls `close()` on a press outside every element in `inside`. Returns the remover. */
 export function onPressOutside(inside, close) {
   const f = (e) => inside.some((el) => el && el.contains(e.target)) || close();
   document.addEventListener('pointerdown', f, true);

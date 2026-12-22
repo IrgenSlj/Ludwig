@@ -13,14 +13,15 @@ mod curves;
 mod hatches;
 mod words;
 
-pub use super::drawing::{Drawing, Drawn};
+pub use super::drawing::{Answers, Ask, Drawing, Drawn};
 
 use crate::json::decimal;
 use crate::keyed::Keyed;
+use crate::layer::LayerDef;
 use crate::model::{Body, Path, Place};
-use crate::pen::{Dash, Opacity};
+use crate::pen::{Colour, Dash, Opacity};
 use crate::{Point2, Vec2, placed, scale};
-use blocks::{Layer, Layout, Map, Thing};
+use blocks::{Layer, Layout, Look, Map, Thing, Weight};
 use ludwig_math::num as maths;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{EXTENT, RESOLUTION, Tol};
@@ -94,17 +95,22 @@ fn stated(code: &str) -> Option<f64> {
     })
 }
 
-/// Reads the model of a file as a call asks for it, its unit by name; a refusal is in words.
-pub fn asked(text: &str, unit: Option<&str>) -> Result<Drawing, String> {
-    let unit = match unit {
+/// Reads the model of a file with what a call says of it; a refusal is in words.
+pub fn asked(text: &str, answers: &Answers) -> Result<Drawing, String> {
+    let unit = match &answers.unit {
         Some(name) => Some(self::unit(name).ok_or_else(|| format!("the unit is {UNITS}"))?),
         None => None,
     };
-    read(text, unit).map_err(|why| why.to_string())
+    weighed(text, unit, &answers.weights).map_err(|why| why.to_string())
 }
 
 /// Reads the model of a file; `unit`, in mm, stands before the one the file states.
 pub fn read(text: &str, unit: Option<f64>) -> Result<Drawing, Unread> {
+    weighed(text, unit, &[])
+}
+
+/// [`read`], with the weight of each colour's lines that state none.
+fn weighed(text: &str, unit: Option<f64>, weights: &[(Option<Colour>, u32)]) -> Result<Drawing, Unread> {
     let groups = groups(text)?;
     let records: Vec<Record> = groups.chunk_by(|_, next| next.0 != 0).map(Record).collect();
     if records.last().is_none_or(|r| r.kind() != "EOF") {
@@ -126,20 +132,31 @@ pub fn read(text: &str, unit: Option<f64>) -> Result<Drawing, Unread> {
     let layer = |r: &Record| Layer {
         frozen: r.int(70) & 1 != 0,
         off: r.int(62) < 0,
-        dash: r.text(6).and_then(|t| types.get(t)).copied().unwrap_or_default(),
-        colour: if let colours::Said::Is(own) = colours::said(r) { own } else { None },
+        locked: r.int(70) & 4 != 0,
+        unprinted: r.text(290).is_some() && r.int(290) == 0,
+        look: Look {
+            weight: if let Weight::Is(own) = blocks::weight(r) { own } else { None },
+            dash: r.text(6).and_then(|t| types.get(t)).copied().unwrap_or_default(),
+            colour: if let colours::Said::Is(own) = colours::said(r) { own } else { None },
+        },
     };
-    let mut layers: Keyed<&str, Layer> = Keyed::new();
-    layers.extend(tables.iter().filter(|r| r.kind() == "LAYER").filter_map(|r| Some((r.text(2)?, layer(r)))));
+    let mut layers: Keyed<String, Layer> = Keyed::new();
+    let rows = tables.iter().filter(|r| r.kind() == "LAYER");
+    layers.extend(rows.filter_map(|r| Some((r.text(2)?.trim().to_ascii_lowercase(), layer(r)))));
     let old_set = set("$DWGCODEPAGE").filter(|s| !s.trim().eq_ignore_ascii_case("ANSI_1252")).is_some()
         && set("$ACADVER").is_some_and(|v| v < "AC1021");
 
     let mut layout = Layout::new(section("BLOCKS"), layers, types);
     layout.model(section("ENTITIES").get(1..).unwrap_or_default(), unit)?;
-    let Layout { things, unread, changed, .. } = layout;
+    let Layout { things, unread, changed, layers, .. } = layout;
     let moved = away(&things);
-    let mut out = Drawing { items: Vec::new(), unread, changed, unit, moved };
-    for Thing { r, parts, mut map, dash, colour } in things {
+    let mut out = Drawing { items: vec![], layers: vec![], asks: vec![], notes: vec![], unread, changed, unit, moved };
+    let mut unprinted = Vec::new();
+    let given = |look: &Look| {
+        let said = || weights.iter().find(|w| w.0 == look.colour).map(|w| w.1);
+        look.weight.or_else(said).unwrap_or(LayerDef::USUAL)
+    };
+    for Thing { r, parts, mut map, layer, look, mark } in things {
         map.to = map.to - moved;
         let entity = Entity { r, parts, map };
         let read = match r.kind() {
@@ -174,10 +191,31 @@ pub fn read(text: &str, unit: Option<f64>) -> Result<Drawing, Unread> {
         if [30, 38].iter().any(|&code| r.real(code).is_some_and(|z| z != 0.0)) {
             count(&mut out.changed, r, " above the plane, laid on it");
         }
-        // Only what fills an area keeps its colour: in our own ink it would hide what lies under it.
         let tone = matches!(r.kind(), "SOLID" | "TRACE") || r.kind() == "HATCH" && r.int(70) & 1 != 0;
-        let (colour, opacity) = if tone { (colour, colours::opacity(r)) } else { (None, Opacity::FULL) };
-        out.items.extend(read.into_iter().map(|(body, place)| Drawn { body, place, dash, colour, opacity }));
+        let opacity = if tone { colours::opacity(r) } else { Opacity::FULL };
+        let there = out.layers.iter().position(|l| l.name.eq_ignore_ascii_case(layer));
+        let on = there.unwrap_or_else(|| {
+            let of = layers.get(&layer.to_ascii_lowercase()).copied().unwrap_or_default();
+            let Look { dash, colour, .. } = of.look;
+            let (name, weight) = (layer.to_owned(), given(&of.look));
+            if of.unprinted {
+                unprinted.push(name.clone());
+            }
+            out.layers.push(LayerDef { weight, dash, colour, locked: of.locked, ..LayerDef::new(name) });
+            out.layers.len() - 1
+        });
+        let (weight, Look { dash, colour, .. }) = (given(&look), look);
+        if look.weight.is_none() && read.iter().any(|(body, _)| matches!(body, Body::Path(_))) {
+            match out.asks.iter_mut().find(|a| a.colour == colour) {
+                Some(ask) => ask.items += read.len(),
+                None => out.asks.push(Ask { colour, items: read.len(), weight }),
+            }
+        }
+        let drawn = |(body, place)| Drawn { body, place, layer: on, weight, dash, colour, opacity, mark };
+        out.items.extend(read.into_iter().map(drawn));
+    }
+    if !unprinted.is_empty() {
+        out.notes.push(format!("never printed from the file: {}", unprinted.join(", ")));
     }
     Ok(out)
 }

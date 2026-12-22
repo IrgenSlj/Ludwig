@@ -62,16 +62,18 @@ fn a_dimension_comes_in_as_the_picture_the_file_keeps_of_it() {
     assert!(found(&read).1.distance(p(187.0, 80.0)) < 1e-9);
 }
 
-/// A red arrow on a line in our own ink would be neither the file's nor ours.
+/// A sketch draws lines in the hand's ink, and a red arrow on one would be neither the file's nor ours: each part of a
+/// dimension's picture says that it is one.
 #[test]
-fn a_dimension_s_arrows_are_drawn_as_its_lines_are() {
+fn a_dimension_s_parts_say_so() {
     let read = drawn(&picture(), "0 DIMENSION 2 *D1 62 1");
-    assert!(read.items.iter().all(|i| i.colour.is_none()));
+    assert!(read.items.iter().all(|i| i.mark));
+    assert!(!mm("0 SOLID 10 0 20 0 11 3 21 1 12 3 22 -1").items[0].mark);
     // An arrow kept as a block of its own, too.
     let arrow = block("_Closed", "10 0 20 0", "0 SOLID 62 5 10 0 20 0 11 3 21 1 12 3 22 -1");
     let blocks = arrow + &block("*D1", "10 0 20 0", "0 INSERT 2 _Closed 62 3 10 0 20 0");
     let read = drawn(&blocks, "0 DIMENSION 2 *D1");
-    assert!(read.items.len() == 1 && read.items[0].colour.is_none());
+    assert!(read.items.len() == 1 && read.items[0].mark);
 }
 
 #[test]

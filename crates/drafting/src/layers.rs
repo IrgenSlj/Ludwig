@@ -3,7 +3,7 @@
 
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Fields, Named, Value};
-use ludwig_book::layer::{LayerDef, LayerId, Own};
+use ludwig_book::layer::{LayerDef, LayerId, Own, mm};
 use ludwig_book::model::{Body, ItemId};
 use ludwig_sketchbook::pad::Relayer;
 use ludwig_sketchbook::tool::Cx;
@@ -95,7 +95,7 @@ fn leave_out(layer: LayerId, def: &LayerDef, view: String, change: Relayer, cx: 
 /// `Walls: wall, 0.50 mm, dashed, #a84a2c, locked`.
 fn told(def: &LayerDef) -> String {
     let mut said: Vec<String> = def.kind.iter().map(|k| k.name().to_owned()).collect();
-    said.push(format!("{}.{:02} mm", def.weight / 100, def.weight % 100));
+    said.push(mm(def.weight));
     said.push(def.dash.name().to_owned());
     said.extend(def.colour.map(|c| c.to_string()));
     said.extend([(def.hidden, "hidden"), (def.locked, "locked")].iter().filter(|s| s.0).map(|s| s.1.to_owned()));

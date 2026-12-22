@@ -88,9 +88,12 @@ export class Files {
     return { bytes: read(out), told: dec.decode(read(x.files_told())) };
   }
 
-  /** The drawing a DXF file's bytes hold, in the unit named or in its own, for a call of `import_dxf`; throws as `write`. */
-  async read(bytes, unit = '') {
-    const head = enc.encode(`${unit}\n`);
+  /**
+   * The drawing a DXF file's bytes hold, for a call of `import_dxf`; `answers` is what the file does not say itself, a
+   * `unit` and the `weights` of its colours. Throws as `write`.
+   */
+  async read(bytes, answers = {}) {
+    const head = enc.encode(`${JSON.stringify(answers)}\n`);
     const request = new Uint8Array(head.length + bytes.length);
     request.set(head);
     request.set(bytes, head.length);

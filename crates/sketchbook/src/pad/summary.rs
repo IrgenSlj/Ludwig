@@ -57,13 +57,24 @@ impl Proposal {
                 .map_or_else(|| " without a model scale".into(), |n| format!(" at 1:{}", number(n)));
             effects.push(format!("sets {size}{scale}"));
         }
+        let layers: Vec<&str> = self
+            .edits
+            .iter()
+            .filter_map(|e| if let Edit::AddLayer { def, .. } = e { Some(&*def.name) } else { None })
+            .collect();
+        match &layers[..] {
+            [] => {}
+            [one] => effects.push(format!("makes the layer {one}")),
+            all => effects.push(format!("makes {}: {}", count(all.len(), "layer"), all.join(", "))),
+        }
         for edit in &self.edits {
             match edit {
                 Edit::RenameSheet { name, .. } => effects.push(format!("names the sheet {name}")),
                 Edit::TitleSheet { title: Some(_), .. } => effects.push("sets the title block".into()),
                 Edit::TitleSheet { title: None, .. } => effects.push("takes off the title block".into()),
-                Edit::AddLayer { def, .. } => effects.push(format!("makes the layer {}", def.name)),
-                Edit::SetLayer { def, .. } => effects.push(format!("changes the layer {}", def.name)),
+                Edit::SetLayer { def, .. } if !layers.contains(&&*def.name) => {
+                    effects.push(format!("changes the layer {}", def.name))
+                }
                 Edit::DeleteLayer { .. } => effects.push("removes a layer".into()),
                 Edit::LeaveOut { .. } => effects.push("changes what a view leaves out".into()),
                 _ => {}

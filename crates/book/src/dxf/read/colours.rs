@@ -1,4 +1,4 @@
-//! A file's colours, kept only for what fills an area: black over a floor that was light grey would hide the plan.
+//! A file's colours.
 
 use super::Record;
 use crate::pen::{Colour, Opacity};

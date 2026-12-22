@@ -220,8 +220,8 @@ fn a_pattern_has_its_lines_where_the_file_has_them() {
     assert!(far.len() == all.len() && far[0][0].distance(p(all[0][0].x * 1e3, all[0][0].y * 1e3)) < 1e-6);
 }
 
-/// Black over what was a light floor would hide the plan, so a solid area keeps its colour, its own or its layer's or
-/// its copy's; lines, patterned ones too, are drawn in our pen.
+/// A thing keeps its colour, its own or its layer's or its copy's, and a solid area what it lets through. Black over what was
+/// a light floor would hide the plan.
 #[test]
 fn a_solid_area_keeps_its_colour() {
     let tables = "0 LAYER 2 floor 70 0 62 31 6 Continuous 0 LAYER 2 tan 70 0 62 7 420 16369531";
@@ -248,8 +248,8 @@ fn a_solid_area_keeps_its_colour() {
         (Some(0x33_3333), half),
         (Some(0xc0_c0c0), Opacity::new(0.1).unwrap()),
         (None, full),
-        (None, full),
-        (None, full),
+        (Some(0xff_0000), full),
+        (Some(0xff_0000), full),
     ]);
     assert_eq!(got, want);
     let copy = drawn(&block("b", "10 0 20 0", &area("62 0")), "0 INSERT 2 b 10 0 20 0 62 4");

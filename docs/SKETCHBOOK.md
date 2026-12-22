@@ -75,7 +75,7 @@ Outside the two crates:
     - `sheet.js`: a sheet's settings in a pop-up beside the layers: tone, paper and size, stand or landscape,
       edge, scale, the title block's words, edit paper, remove.
     - `import.js`: a DXF file, picked with Open file or dropped, in a pop-up: what the row `import_dxf` says it would make, a
-      name, a unit, Import.
+      name, a unit, a line weight for each colour the file gives none, Import.
     - `calibrate.js`: screen calibration against a card held to the glass.
     - `file.js`: the file key's panel: save, open, export an image or the open sheet as SVG, PDF or DXF, copy and
       paste the book, and the way to the settings. The files module (`files.wasm`, `crates/files-web`) writes the

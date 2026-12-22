@@ -8,6 +8,7 @@
 use super::colours::{Said, said};
 use super::{DAMAGED, Record, Unread, Why, count, turned};
 use crate::keyed::Keyed;
+use crate::layer::LayerDef;
 use crate::pen::{Colour, Dash};
 use crate::{Point2, Vec2};
 
@@ -79,13 +80,41 @@ impl Map {
     }
 }
 
-/// A layer: whether it is frozen, whether it is off, its line type and its colour.
+/// A layer: whether it is frozen, off, locked or never printed, and its look.
 #[derive(Clone, Copy, Default)]
 pub(super) struct Layer {
     pub frozen: bool,
     pub off: bool,
+    pub locked: bool,
+    pub unprinted: bool,
+    pub look: Look,
+}
+
+/// How a line is drawn; no weight where the file states none.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Look {
+    pub weight: Option<u32>,
     pub dash: Dash,
     pub colour: Option<Colour>,
+}
+
+/// What a thing or a layer says of its line weight, in hundredths of a mm.
+#[derive(Clone, Copy)]
+pub(super) enum Weight {
+    Layer,
+    Block,
+    /// `None` is the reading program's usual one.
+    Is(Option<u32>),
+}
+
+pub(super) fn weight(r: &Record) -> Weight {
+    match r.text(370).map(|_| r.int(370)) {
+        None | Some(-1) => Weight::Layer,
+        Some(-2) => Weight::Block,
+        // The finest there is, as thin as the plotter goes.
+        Some(0) => Weight::Is(Some(5)),
+        Some(w) => Weight::Is(u32::try_from(w).ok().filter(|w| *w <= LayerDef::HEAVIEST)),
+    }
 }
 
 /// A thing to read, with the vertices that follow it.
@@ -93,18 +122,19 @@ pub(super) struct Thing<'a> {
     pub r: &'a Record<'a>,
     pub parts: Vec<&'a Record<'a>>,
     pub map: Map,
-    pub dash: Dash,
-    pub colour: Option<Colour>,
+    pub layer: &'a str,
+    pub look: Look,
+    /// Part of a dimension's picture.
+    pub mark: bool,
 }
 
 /// The copy whose things are laid out: what they take from it.
 #[derive(Clone, Copy)]
 struct Copy<'a> {
     map: Map,
-    /// What layer 0 means in it, and a line type and a colour "by block".
+    /// What layer 0 means in it, and a weight, a line type and a colour "by block".
     layer: &'a str,
-    dash: Dash,
-    colour: Option<Colour>,
+    look: Look,
     /// A dimension's picture: its arrows are drawn as its lines are, and the points it was taken from never print.
     measure: bool,
 }
@@ -112,7 +142,8 @@ struct Copy<'a> {
 pub(super) struct Layout<'a> {
     /// Each block's own record and what it holds.
     blocks: Keyed<String, &'a [Record<'a>]>,
-    layers: Keyed<&'a str, Layer>,
+    /// By their names in lower case, as the format has one name in any case.
+    pub layers: Keyed<String, Layer>,
     types: Keyed<&'a str, Dash>,
     pub things: Vec<Thing<'a>>,
     pub unread: Keyed<String, usize>,
@@ -129,7 +160,7 @@ fn name(text: &str) -> String {
 }
 
 impl<'a> Layout<'a> {
-    pub fn new(blocks: &'a [Record<'a>], layers: Keyed<&'a str, Layer>, types: Keyed<&'a str, Dash>) -> Self {
+    pub fn new(blocks: &'a [Record<'a>], layers: Keyed<String, Layer>, types: Keyed<&'a str, Dash>) -> Self {
         let named = blocks.chunk_by(|_, next| next.kind() != "BLOCK").filter(|b| b[0].kind() == "BLOCK");
         let mut all = Keyed::new();
         all.extend(named.filter_map(|b| {
@@ -150,7 +181,7 @@ impl<'a> Layout<'a> {
 
     /// Lays out the model's own things.
     pub fn model(&mut self, entities: &'a [Record<'a>], unit: f64) -> Result<(), Unread> {
-        self.lay(entities, Copy { map: Map::of(unit), layer: "0", dash: Dash::Solid, colour: None, measure: false })
+        self.lay(entities, Copy { map: Map::of(unit), layer: "0", look: Look::default(), measure: false })
     }
 
     fn lay(&mut self, entities: &'a [Record<'a>], on: Copy<'a>) -> Result<(), Unread> {
@@ -179,19 +210,25 @@ impl<'a> Layout<'a> {
     }
 
     fn thing(&mut self, r: &'a Record<'a>, parts: Vec<&'a Record<'a>>, on: Copy<'a>) -> Result<(), Unread> {
-        let layer = r.text(8).filter(|l| *l != "0").unwrap_or(on.layer);
-        let Layer { frozen, off, dash, colour } = self.layers.get(layer).copied().unwrap_or_default();
+        let layer = r.text(8).map(str::trim).filter(|l| !matches!(*l, "" | "0")).unwrap_or(on.layer);
+        let Layer { frozen, off, look, .. } = self.layers.get(&layer.to_ascii_lowercase()).copied().unwrap_or_default();
+        let weight = match weight(r) {
+            Weight::Layer => look.weight,
+            Weight::Block => on.look.weight,
+            Weight::Is(own) => own,
+        };
         let dash = match r.text(6) {
-            None => dash,
-            Some(t) if t.eq_ignore_ascii_case("BYLAYER") => dash,
-            Some(t) if t.eq_ignore_ascii_case("BYBLOCK") => on.dash,
+            None => look.dash,
+            Some(t) if t.eq_ignore_ascii_case("BYLAYER") => look.dash,
+            Some(t) if t.eq_ignore_ascii_case("BYBLOCK") => on.look.dash,
             Some(t) => self.types.get(t).copied().unwrap_or_default(),
         };
         let colour = match said(r) {
-            Said::Layer => colour,
-            Said::Block => on.colour,
+            Said::Layer => look.colour,
+            Said::Block => on.look.colour,
             Said::Is(own) => own,
         };
+        let look = Look { weight, dash, colour };
         let copy = r.kind() == "INSERT";
         let why = if r.int(67) == 1 {
             " on the paper"
@@ -205,14 +242,13 @@ impl<'a> Layout<'a> {
                 self.one_more()?;
                 self.thing(words, Vec::new(), on)?;
             }
-            let on = Copy { map: on.map, layer, dash, colour, measure: on.measure || !copy };
+            let on = Copy { map: on.map, layer, look, measure: on.measure || !copy };
             match if copy { self.insert(r, on) } else { self.dimension(r, on) }? {
                 Ok(()) => return Ok(()),
                 Err(why) => why,
             }
         } else {
-            let colour = if on.measure { None } else { colour };
-            self.things.push(Thing { r, parts, map: on.map, dash, colour });
+            self.things.push(Thing { r, parts, map: on.map, layer, look, mark: on.measure });
             return Ok(());
         };
         count(&mut self.unread, r, why);

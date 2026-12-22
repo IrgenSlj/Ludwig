@@ -3,7 +3,9 @@
 
 use crate::rig::Rig;
 use crate::rig::framed::framed;
+use ludwig_book::dxf::read::Answers;
 use ludwig_book::json;
+use ludwig_book::layer::{LayerDef, Own};
 use ludwig_book::model::{Anchor, Body};
 use ludwig_book::pen::{Colour, Dash, Opacity, Outline};
 use ludwig_sketchbook::pad::Request;
@@ -41,11 +43,12 @@ fn a_file_becomes_a_figure_at_true_size_in_one_undo() {
     let p = r.pad.propose(ask(&file("9 $INSUNITS 70 6 ", WALL), "Site", None)).unwrap();
     assert_eq!(
         p.summary("import_dxf", "sheet-1"),
-        "import_dxf on sheet-1: makes the figure Site with 2 items; 3000 by 0 mm, as the file says 1 of its units is 1000 mm; \
-         not read: LEADER (2); no checks."
+        "import_dxf on sheet-1: makes the figure Site with 2 items, makes 2 layers: walls, notes; 3000 by 0 mm, as \
+         the file says 1 of its units is 1000 mm; not read: LEADER (2); the file states no line weight for some; by \
+         colour: medium 0.25 mm (1); no checks."
     );
     let record = json::to_string(p);
-    assert!(record.contains(r#"is 1000 mm","not read: LEADER (2)"]"#), "{record}");
+    assert!(record.contains(r#"is 1000 mm","not read: LEADER (2)","the file"#), "{record}");
     assert!(record.contains(r#""made":[]"#) && record.contains(r#""items":2"#), "{record}");
     assert_eq!(r.pad.book().sheets, before, "a proposal changes nothing");
     commit(&mut r);
@@ -95,7 +98,7 @@ fn the_line_type_is_kept_and_a_change_is_told() {
                0 LTYPE 2 HIDDEN 49 6 49 -3 0 ENDSEC 0 SECTION 2 ENTITIES \
                0 LINE 8 a 6 HIDDEN 10 0 20 0 11 30 21 0 0 CIRCLE 8 a 10 0 20 0 30 5 40 9 0 ENDSEC 0 EOF";
     let p = r.pad.propose(ask(&lines(all), "Site", None)).unwrap();
-    assert_eq!(p.notes.last().unwrap(), "changed: CIRCLE above the plane, laid on it (1)");
+    assert_eq!(p.notes[2], "changed: CIRCLE above the plane, laid on it (1)");
     commit(&mut r);
     let medium = r.pad.style().pen.medium;
     let pens = r.pad.book().sheets.last().unwrap().items.iter().map(|i| (i.pen().medium, i.pen().dash));
@@ -108,7 +111,9 @@ fn the_size_and_the_unit_are_told() {
     let mut r = framed();
     let house = "0 LWPOLYLINE 8 a 70 1 10 1.5 20 2 10 38.1 20 2 10 38.1 20 49 0 CIRCLE 8 a 10 38.1 20 20 40 0.4 ";
     let file = file("9 $INSUNITS 70 4 ", house);
-    let mut told = |unit: Option<&str>| r.pad.propose(ask(&file, "Site", unit)).unwrap().notes.join("; ");
+    // The last note is of its line weights.
+    let sizes = |notes: &[String]| notes[..notes.len() - 1].join("; ");
+    let mut told = |unit: Option<&str>| sizes(&r.pad.propose(ask(&file, "Site", unit)).unwrap().notes);
     let small = "that is small for a building; 37 by 47 m if it is drawn in metres: choose m";
     assert_eq!(told(None), format!("37 by 47 mm, as the file says 1 of its units is 1 mm; {small}"));
     assert_eq!(
@@ -122,7 +127,7 @@ fn the_size_and_the_unit_are_told() {
     for (unit, wide, high) in [("4", 1200, 1450), ("4", 250, 90), ("4", 3, 2), ("6", 36, 47)] {
         let body = format!("0 LINE 8 a 10 0 20 0 11 {wide} 21 {high} ");
         let file = self::file(&format!("9 $INSUNITS 70 {unit} "), &body);
-        assert_eq!(r.pad.propose(ask(&file, "Site", None)).unwrap().notes.len(), 1, "{unit} {wide} {high}");
+        assert_eq!(r.pad.propose(ask(&file, "Site", None)).unwrap().notes.len(), 2, "{unit} {wide} {high}");
     }
     // Words alone have no size worth telling.
     let words = lines(
@@ -137,7 +142,7 @@ fn a_drawing_far_out_is_moved_and_the_note_says_so() {
     let mut r = framed();
     let far = "0 LINE 8 a 10 480000 20 4200000 11 480003 21 4200000 ";
     let p = r.pad.propose(ask(&file("9 $INSUNITS 70 6 ", far), "Site", None)).unwrap();
-    assert_eq!(p.notes[1..], ["moved by -480000, -4200000 m, as site coordinates lie outside model space"]);
+    assert_eq!(p.notes[1..2], ["moved by -480000, -4200000 m, as site coordinates lie outside model space"]);
 }
 
 /// The record an agent reads stays under its 16 KiB, and the work grows with the file, not with its square.
@@ -151,7 +156,7 @@ fn a_big_file_makes_a_short_proposal() {
         .collect();
     let start = std::time::Instant::now();
     let p = r.pad.propose(ask(&file("9 $INSUNITS 70 4 ", &all), "Site", None)).unwrap();
-    assert!(p.summary("import_dxf", "sheet-1").contains("makes the figure Site with 20000 items; "));
+    assert!(p.summary("import_dxf", "sheet-1").contains("makes the figure Site with 20000 items, makes the layer a; "));
     assert!(p.notes[1].ends_with("and 280 more kinds"), "{:?}", p.notes);
     let out = json::to_string(p);
     assert!(out.len() < 4096, "{}", out.len());
@@ -173,10 +178,16 @@ fn a_drawing_already_read_makes_the_same_figure() {
         };
         let from_text = ask(&text, "Site", unit);
         let mut from_read = from_text.clone();
-        let read = ludwig_book::dxf::read::asked(&text, unit).unwrap();
+        let read =
+            ludwig_book::dxf::read::asked(&text, &Answers { unit: unit.map(str::to_owned), ..Answers::default() })
+                .unwrap();
         let json::Value::Obj(args) = &mut from_read.args else { panic!("arguments") };
         args.iter_mut().find(|(k, _)| k == "dxf").unwrap().1 = json::parse(&json::to_string(&read)).unwrap();
-        assert_eq!(made(&from_text), made(&from_read));
+        // The page shows the weights the file leaves open as rows, so only the text's caller is told in words.
+        let (words, book) = made(&from_text);
+        let open = " the file states no line weight for some; by colour: medium 0.25 mm (1);";
+        assert!(words.contains(open), "{words}");
+        assert_eq!((words.replace(open, ""), book), made(&from_read));
     }
     let mut r = framed();
     let args = json::parse(r#"{"name":"Site","dxf":{"unit":1}}"#).unwrap();
@@ -200,14 +211,88 @@ fn an_imported_area_has_its_own_colour_and_no_outline() {
     assert_eq!(made.outline, Outline::None);
 }
 
-/// What the file fills in no colour of its own is drawn in the hand's, as its lines are.
+/// A sketch has no layers: its lines are in the hand's ink, and so is what the file fills in no colour of its own.
 #[test]
-fn an_imported_area_without_a_colour_takes_the_pen_s() {
-    let area = "0 SOLID 62 7 10 0 20 0 11 3 21 0 12 0 22 3 0 LINE 10 0 20 0 11 3 21 0 ";
+fn in_a_sketch_a_file_comes_in_the_hand_s_ink() {
+    let area = "0 SOLID 62 7 10 0 20 0 11 3 21 0 12 0 22 3 0 LINE 62 1 10 0 20 0 11 3 21 0 0 SOLID 62 1 10 0 20 0 11 3 21 0 12 0 22 3 ";
     let mut r = framed();
+    r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
     r.cmd(r##"{"do":"style","colour":"#a84a2c"}"##);
-    r.pad.propose(ask(&file("9 $INSUNITS 70 6 ", area), "Site", None)).unwrap();
+    let p = r.pad.propose(ask(&file("9 $INSUNITS 70 6 ", area), "Site", None)).unwrap();
+    assert!(!p.summary("import_dxf", "sheet-1").contains("layer"));
     commit(&mut r);
+    assert_eq!(r.pad.book().live_layers().count(), 0);
     let made = &r.pad.book().sheets.last().unwrap().items;
-    assert_eq!([made[0].colour, made[1].colour], [Some(Colour(0xa8_4a2c)); 2]);
+    let ink = Some(Colour(0xa8_4a2c));
+    assert_eq!([made[0].colour, made[1].colour, made[2].colour], [ink, ink, Some(Colour(0xff_0000))]);
+    // A red arrow on a dimension's line in the hand's ink would be neither the file's nor ours.
+    let picture = "0 SECTION 2 HEADER 9 $INSUNITS 70 4 0 ENDSEC 0 SECTION 2 BLOCKS 0 BLOCK 2 *D1 10 0 20 0 \
+                   0 SOLID 62 1 10 0 20 0 11 3 21 1 12 3 22 -1 0 ENDBLK 0 ENDSEC \
+                   0 SECTION 2 ENTITIES 0 DIMENSION 2 *D1 0 ENDSEC 0 EOF";
+    r.pad.propose(ask(&lines(picture), "Arrow", None)).unwrap();
+    commit(&mut r);
+    assert_eq!(r.pad.book().sheets.last().unwrap().items[0].colour, ink);
+}
+
+const TABLES: &str = "0 SECTION 2 HEADER 9 $INSUNITS 70 4 0 ENDSEC 0 SECTION 2 TABLES 0 LTYPE 2 HIDDEN 49 6 49 -3 \
+                      0 LAYER 2 Walls 70 0 62 1 370 50 0 LAYER 2 Axes 70 4 62 3 6 HIDDEN 0 LAYER 2 Unused 70 0 62 5 0 ENDSEC \
+                      0 SECTION 2 ENTITIES 0 LINE 8 Walls 10 0 20 0 11 30 21 0 0 LINE 8 Walls 62 5 370 25 10 0 20 5 11 30 21 5 \
+                      0 LINE 8 Axes 10 0 20 9 11 30 21 9 0 ENDSEC 0 EOF";
+
+fn layer(r: &Rig, name: &str) -> LayerDef {
+    r.pad.book().layer_named(name, None).unwrap_or_else(|| panic!("no layer {name}")).def.clone()
+}
+
+/// A file's layers are the project's: each with its look, and what a thing has of its own stays its own.
+#[test]
+fn a_file_s_layers_come_in_with_their_look() {
+    let mut r = framed();
+    let green = Some(Colour(0x00_ff00));
+    let mut asked = ask(&lines(TABLES), "Site", None);
+    r.pad.propose(asked.clone()).unwrap();
+    assert!(r.pad.proposal().unwrap().notes.last().unwrap().ends_with("by colour: #00ff00 0.25 mm (1)"));
+    // The one weight it does not state is answered.
+    let json::Value::Obj(args) = &mut asked.args else { panic!("arguments") };
+    args.push(("weights".into(), json::parse(r##"[{"colour":"#00ff00","weight":13}]"##).unwrap()));
+    r.pad.propose(asked).unwrap();
+    commit(&mut r);
+    let walls = LayerDef { weight: 50, colour: Some(Colour(0xff_0000)), ..LayerDef::new("Walls".into()) };
+    assert_eq!(layer(&r, "Walls"), walls);
+    let axes = LayerDef { weight: 13, dash: Dash::Dashed, colour: green, locked: true, ..LayerDef::new("Axes".into()) };
+    assert_eq!(layer(&r, "Axes"), axes);
+    assert_eq!(r.pad.book().live_layers().count(), 2, "one that holds nothing stays out");
+    let own: Vec<_> = r.pad.book().sheets.last().unwrap().items.iter().map(|i| i.on.as_ref().unwrap().own).collect();
+    let plain = Own::default();
+    assert_eq!(own, [plain, Own { weight: true, colour: true, ..plain }, plain]);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(r.pad.book().live_layers().count(), 0);
+}
+
+/// A name that is there already is one layer, and what comes in follows the look it has here.
+#[test]
+fn a_layer_that_is_there_already_keeps_its_look() {
+    let mut r = framed();
+    let args = json::parse(r#"{"layer":"WALLS","weight":100}"#).unwrap();
+    r.pad.propose(Request { id: "layer".into(), args, checks: vec![], layer: None }).unwrap();
+    commit(&mut r);
+    let p = r.pad.propose(ask(&lines(TABLES), "Site", None)).unwrap();
+    let said = p.notes.last().unwrap();
+    assert_eq!(said, "there already, and what is read follows their look: WALLS");
+    commit(&mut r);
+    assert_eq!((layer(&r, "walls").weight, r.pad.book().live_layers().count()), (100, 2));
+    let book = r.pad.book();
+    let items = &book.sheets.last().unwrap().items;
+    assert_eq!(items[0].on.as_ref().unwrap().own, Own::default());
+    assert_eq!(book.pen(&items[1]).colour, Some(Colour(0x00_00ff)), "its own colour stays");
+}
+
+/// Nothing is drawn on a layer that is locked, by a file no more than by the hand.
+#[test]
+fn a_file_does_not_draw_on_a_locked_layer() {
+    let mut r = framed();
+    let args = json::parse(r#"{"layer":"walls","locked":true}"#).unwrap();
+    r.pad.propose(Request { id: "layer".into(), args, checks: vec![], layer: None }).unwrap();
+    commit(&mut r);
+    let why = r.pad.propose(ask(&lines(TABLES), "Site", None)).unwrap_err().to_string();
+    assert!(why.contains("walls is locked"), "{why}");
 }

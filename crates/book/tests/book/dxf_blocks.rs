@@ -3,8 +3,9 @@
 
 use crate::dxf::p;
 use crate::dxf_read::{base, counted, notes, paths};
-use ludwig_book::dxf::read::{Drawing, Unread, read};
-use ludwig_book::pen::Dash;
+use ludwig_book::dxf::read::{Answers, Ask, Drawing, Unread, asked, read};
+use ludwig_book::layer::LayerDef;
+use ludwig_book::pen::{Colour, Dash};
 use ludwig_book::{Point2, Vec2};
 use ludwig_plane::path::Span;
 
@@ -226,4 +227,43 @@ fn a_far_block_is_moved_near_the_origin() {
     );
     assert_eq!(read.moved, Vec2::new(476_123_000.0, 4_205_500_000.0));
     assert_eq!((paths(&read)[0].start(), paths(&read)[0].end()), (p(0.0, 0.0), p(3000.0, 0.0)));
+}
+
+/// What a thing lies on and how it is drawn: its own look, its copy's or its layer's, and a weight that no one states is
+/// asked for by the colour, as a plot table has it.
+#[test]
+fn layers_come_with_their_look_and_an_unstated_weight_is_asked_by_colour() {
+    let tables = "0 LAYER 2 walls 70 0 62 1 370 50 0 LAYER 2 thin 70 4 62 3 370 -3 290 0 0 LAYER 2 empty 70 0 62 7";
+    let ends = "10 0 20 0 11 9 21 0";
+    let things = format!("0 LINE 8 0 370 -2 {ends} 0 LINE 8 thin 370 -2 {ends} 0 LINE 8 0 {ends}");
+    let entities = format!(
+        "0 LINE 8 walls {ends} 0 LINE 8 thin {ends} 0 LINE 8 walls 370 0 {ends} 0 LINE 8 walls 370 -3 {ends} \
+         0 INSERT 2 b 8 walls 370 70 10 0 20 0 0 LINE 8 lost {ends}"
+    );
+    let text = file(tables, &block("b", "10 0 20 0", &things), &entities);
+    let green = Some(Colour(0x00_ff00));
+    let red = Some(Colour(0xff_0000));
+    let answers = Answers { unit: Some("mm".into()), weights: vec![(green, 13), (None, 35)] };
+    let read = asked(&text, &answers).unwrap();
+    let layer = |name: &str, weight, colour, locked| LayerDef { weight, colour, locked, ..LayerDef::new(name.into()) };
+    let layers = [layer("walls", 50, red, false), layer("thin", 13, green, true), layer("lost", 35, None, false)];
+    assert_eq!(read.layers, layers, "only those that hold something");
+    let got: Vec<_> = read.items.iter().map(|i| (i.layer, i.weight, i.colour)).collect();
+    let copy = [(0, 70, red), (1, 70, green), (0, 50, red)];
+    assert_eq!(got[..4], [(0, 50, red), (1, 13, green), (0, 5, red), (0, 25, red)]);
+    assert_eq!((&got[4..7], got[7]), (&copy[..], (2, 35, None)));
+    let ask = |colour, weight| Ask { colour, items: 1, weight };
+    assert_eq!(read.asks, [ask(green, 13), ask(red, 25), ask(None, 35)]);
+    assert_eq!(read.notes, ["never printed from the file: thin"]);
+}
+
+/// The format has one name in any case, and a thing with no layer's name lies on layer 0.
+#[test]
+fn a_layer_s_name_is_the_same_in_any_case() {
+    let ends = "10 0 20 0 11 9 21 0";
+    let entities = format!("0 LINE 8 Walls {ends} 0 LINE 8 WALLS {ends} 0 LINE 8 _ {ends} 0 LINE {ends}");
+    let read = read(&file("0 LAYER 2 walls 70 0 62 1 370 50", "", &entities), None).unwrap();
+    let names: Vec<_> = read.layers.iter().map(|l| (l.name.as_str(), l.weight)).collect();
+    assert_eq!(names, [("Walls", 50), ("0", 25)]);
+    assert_eq!(read.items.iter().map(|i| i.layer).collect::<Vec<_>>(), [0, 0, 1, 1]);
 }

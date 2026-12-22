@@ -32,7 +32,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("dimension", &["view", "measures", "a", "b", "c", "line", "along", "text"]),
     ("text", &["text", "height", "start", "middle", "item"]),
     ("new_figure", &["name"]),
-    ("import_dxf", &["dxf", "name", "unit"]),
+    ("import_dxf", &["dxf", "name", "unit", "weights"]),
     ("title_block", &["studio", "project", "drawn_by", "number", "revision", "date", "title", "remove"]),
     ("layer", &["layer", "name", "kind", "weight", "dash", "colour", "hidden", "locked", "items", "view", "remove"]),
     ("place_view", &["figure", "scale", "middle"]),
@@ -109,6 +109,10 @@ const FIELDS: &[(&str, &str)] = &[
     (
         "remove",
         r#"{"type":"boolean","description":"Take the title block off this page; or remove the layer, whose items stay as they look."}"#,
+    ),
+    (
+        "weights",
+        r##"{"type":"array","items":{"type":"object","properties":{"colour":{"type":"string","description":"As #rrggbb, or medium for black."},"weight":{"type":"integer","minimum":1,"maximum":211}},"required":["colour","weight"],"additionalProperties":false},"description":"For a file that states no line weights: the weight of each colour's lines, in hundredths of a mm. The first proposal names the colours; ask the person which weight each stands for."}"##,
     ),
     ("dxf", r#"{"type":"string","minLength":1,"description":"A DXF file's whole text, in its ASCII form."}"#),
     (

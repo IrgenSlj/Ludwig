@@ -127,7 +127,9 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   open window the row is not offered: the sheets are the person's to add to (`other_sheet`).
 - **A file read in** (D2d): over a saved book the row `import_dxf` makes a figure of a DXF file's text (the page hands it the drawing its files module read). The proposal counts the
   figure's items in place of listing them, and its `notes` tell the size and unit first, as a file may state the wrong one, then what was not read, changed or moved. A file that states no
-  unit is refused until the call gives one. A big file goes in by the terminal, or by hand in the page: a model
+  unit is refused until the call gives one. A file that states no line weights, as many leave them to a table outside it, is drawn at 0.25 mm;
+  the notes name those lines' colours, and `weights` answers with a weight for each. Ask the person once; do not guess. The
+  file's layers come in too, and one whose name is there already keeps the look it has here. A big file goes in by the terminal, or by hand in the page: a model
   would have to write out its text.
 - **The page's side** (N3.7b, `apps/pad/beside.js`): opened by the program with a token in the address fragment, the
   page keeps one request waiting, `POST /page/next` with `X-Ludwig-Session`. The body is `{page, id, answer}` for the

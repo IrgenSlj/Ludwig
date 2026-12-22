@@ -53,8 +53,20 @@ try {
   check(got?.title === 'Ground floor.DXF' && got.pressed === 'As the file says' && got.can, `it is shown first: ${JSON.stringify(got)}`);
   check(/3000 by 2000 mm/.test(got?.lines[0]) && got?.lines.some((l) => l === 'not read: LEADER (1)'), `with its size and what is not read: ${got?.lines}`);
   check(same(await on(tab, sheets), [page]), 'and nothing is made yet');
+  // It states no line weight: each colour is asked for once, and a unit chosen later keeps the answer.
+  const asked = () => [...document.querySelectorAll('#import.on .asks select')].map((s) => [s.ariaLabel ?? s.getAttribute('aria-label'), s.value]);
+  check(same(await on(tab, asked), [['Line weight of Black', '25']]), `a weight is asked for: ${JSON.stringify(await on(tab, asked))}`);
+  await on(tab, () => {
+    const pick = document.querySelector('#import.on .asks select');
+    pick.value = '50';
+    pick.dispatchEvent(new Event('change'));
+  });
+  check(same(await until(tab, asked, (a) => a[0]?.[1] === '50'), [['Line weight of Black', '50']]), 'and taken');
+  got = await until(tab, shown, (s) => s?.can);
   await on(tab, press, 'Import');
   const made = await until(tab, sheets, (s) => s.length === 2);
+  const layers = await on(tab, () => window.pad.pad.chrome().layers.list.map((l) => [l.name, l.weight]));
+  check(same(layers, [['walls', 50], ['notes', 50]]), `the file's layers come with it: ${JSON.stringify(layers)}`);
   check(same(made[1], ['Ground floor', 2]), `Import makes the figure: ${JSON.stringify(made)}`);
   const text = await on(tab, () => JSON.parse(window.pad.pad.book()).sheets[1].items.find((i) => i.body.kind === 'note').body.text);
   check(text === 'caf\u00e9', `an old file's letters are read: ${text}`);
