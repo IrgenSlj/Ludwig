@@ -137,17 +137,22 @@ and a rectangular prism with one through hole 16 − 24 + (10 − 2) = 0.
 
 **Built 2026-12-22.** `sweep` draws a flat region with holes up to a body and says what made each face: the region at
 either end, or one span of one ring. `Body::section` gives the closed loops of a plane, each piece with its face
-(decision "A cut is taken just above its plane"). `Body::triangles` splits a face for display only.
+(decision "A cut is taken just above its plane"). `Body::draw` makes triangles and polylines for display only.
+
+**With arcs since S1** (2026-12-22). A span may be an arc, whose side is a cylinder. A plane level with a cylinder cuts it
+in arcs, one along its axis in straight lines. A slanting one would cut it in part of an ellipse and is refused by name
+until S3. An arc is drawn in equal parts, the same in both its faces and its edge, so a drawing has no gaps. Checked: in
+20,000 random prisms every cut is as long as the profile's own cut by that line, through corners and touching arcs too.
 
 At the seam, `KernelAdapter::extrude` takes an outline and its holes. By default it is a prism and one cut for each
 hole, so the comparison kernels work as before. `SolidKernel` sweeps them and fills `FaceInfo::source`, from which the
-engine names each face without looking at its surface. Arcs, cuts, occurrences and exchange files are `Unsupported`
-until K2b, K3 and K6. Ludwig's 3D mode runs on it, for parts with straight outlines.
+engine names each face without looking at its surface. Cuts, occurrences and exchange files are `Unsupported` until K2b
+and K6. Ludwig's 3D mode runs on it.
 
 Evidence: both rows of the table above, exact. Section areas of 256 turned prisms, taken from both sides of every
 corner's height, add up to the volume within 1e-7 of it, up to 8 km out. Two openings with their sills and heads in
 line keep names of their own through an edit, undo, redo, the removal of one, and reopening. Natively and on WASI a
-turned section has the same bits. A wall of 900 openings is cut in under 1 ms and its face split in 48 ms.
+turned section has the same bits. A wall of 900 openings is cut in 1.6 ms and each end split in 48 ms.
 
 A hole swept with the outer loop proves no Boolean operation. Test cut, union and intersection independently at K2b,
 including coincident and near-touching failures.

@@ -1,9 +1,11 @@
 //! This kernel behind Ludwig's 3D seam. A shape is a swept body with what made each face.
 //!
-//! What it cannot do yet it says: arcs, cuts, occurrences and exchange files are `Unsupported`.
+//! What it cannot do yet it says: cuts, slanting sections of round faces, occurrences and exchange files are
+//! `Unsupported`.
 
-use crate::section::CutLoop;
+use crate::section::{CutLoop, Unclear};
 use crate::sweep::{Source, Sweep, sweep};
+use crate::triangles::Fineness;
 use ludwig_geometry::kernel::{
     BackendInfo, Bounds, CurveKind, Deflection, DisplayMesh, EdgeInfo, FaceInfo, FaceSource, KernelAdapter,
     KernelError, KernelErrorCode as Code, MassProps, MeasurementMethod, SectionLoop, SectionPlane, ShapeKey, StepRead,
@@ -12,7 +14,8 @@ use ludwig_geometry::kernel::{
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile};
 use ludwig_geometry::units::{LengthUnit, PositiveDepthMm};
-use ludwig_math::curve::Plane;
+use ludwig_math::area::Span;
+use ludwig_math::curve::{Arc3, Plane};
 use ludwig_math::tol::{RESOLUTION, Tol};
 use ludwig_math::transform::Frame;
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
@@ -43,20 +46,37 @@ fn line(a: Point3, b: Point3) -> EdgeInfo {
     EdgeInfo { kind: CurveKind::Line, start, mid, end, radius: None, center: None, length: a.distance(b) }
 }
 
-/// A profile's corners, and the widest gap between one segment's end and the next one's start.
-fn ring(profile: &Profile) -> Result<(Vec<Point2>, f64), KernelError> {
+/// The edge between two points, along an arc or straight.
+fn edge(a: Point3, b: Point3, arc: Option<&Arc3>) -> EdgeInfo {
+    let Some(arc) = arc else { return line(a, b) };
+    EdgeInfo {
+        kind: CurveKind::Circle,
+        mid: xyz(arc.middle()),
+        radius: Some(arc.circle.radius),
+        center: Some(xyz(arc.circle.frame.origin)),
+        length: arc.circle.radius * arc.sweep,
+        ..line(a, b)
+    }
+}
+
+/// A profile's corners, how it goes on from each, and the widest gap between one segment's end and the next one's start.
+fn ring(profile: &Profile) -> (Vec<(Point2, Span)>, f64) {
     let segments = profile.segments();
     let mut gap = 0.0f64;
     let corner = |(i, s): (usize, &ludwig_geometry::profile::Segment)| {
         let before = &segments[(i + segments.len() - 1) % segments.len()].curve;
         gap = gap.max(before.end().distance(s.curve.start()));
         match s.curve {
-            Curve2::Line { from, .. } => Ok(Point2::new(from.x, from.y)),
-            Curve2::Arc { .. } => unsupported("extrude", "an outline with an arc"),
+            Curve2::Line { from, .. } => (Point2::new(from.x, from.y), Span::Line),
+            Curve2::Arc { from, center, ccw, .. } => {
+                // The arc has its start's radius, and the next corner may lie a little off it.
+                let next = segments[(i + 1) % segments.len()].curve.start();
+                gap = gap.max((from.distance(center) - next.distance(center)).abs());
+                (Point2::new(from.x, from.y), Span::Arc { center: Point2::new(center.x, center.y), ccw })
+            }
         }
     };
-    let points = segments.iter().enumerate().map(corner).collect::<Result<_, _>>()?;
-    Ok((points, gap))
+    (segments.iter().enumerate().map(corner).collect(), gap)
 }
 
 impl SolidKernel {
@@ -94,8 +114,8 @@ impl KernelAdapter for SolidKernel {
         let refused = |detail: String| KernelError::new(Code::InvalidInput, "extrude", detail);
         let (mut rings, mut gap) = (vec![], RESOLUTION);
         for profile in std::iter::once(outer).chain(holes) {
-            let (points, wide) = ring(profile)?;
-            rings.push(points);
+            let (corners, wide) = ring(profile);
+            rings.push(corners);
             gap = gap.max(wide);
         }
         let tol = Tol::new(gap).ok_or_else(|| refused(format!("segments join with a gap of {gap} mm")))?;
@@ -136,7 +156,11 @@ impl KernelAdapter for SolidKernel {
 
     fn edges(&mut self, shape: ShapeKey) -> Result<Vec<EdgeInfo>, KernelError> {
         let b = &self.get(shape, "edges")?.body;
-        Ok(b.joints().map(|j| j.ends.map(|v| b.vertices[v].at)).map(|[p, q]| line(p, q)).collect())
+        let info = |j: crate::body::Joint| {
+            let [p, q] = j.ends.map(|v| b.vertices[v].at);
+            edge(p, q, j.arc.map(|a| &b.arcs[a].curve))
+        };
+        Ok(b.joints().map(info).collect())
     }
 
     fn section(&mut self, shape: ShapeKey, plane: &SectionPlane) -> Result<Vec<SectionLoop>, KernelError> {
@@ -145,35 +169,34 @@ impl KernelAdapter for SolidKernel {
         let normal = Dir3::new(Vec3::new(i, j, k)).filter(|_| plane.origin.iter().all(|v| v.is_finite()));
         let refused = |detail: String| KernelError::new(Code::InvalidInput, "section", detail);
         let normal = normal.ok_or_else(|| refused(format!("no plane: {plane:?}")))?;
-        let cut = body.section(&Plane::new(Point3::new(x, y, z), normal)).map_err(|e| refused(e.to_string()))?;
+        let cut = body.section(&Plane::new(Point3::new(x, y, z), normal)).map_err(|e| match e {
+            Unclear::Corners { .. } => refused(e.to_string()),
+            Unclear::Slanting { .. } => KernelError::new(Code::Unsupported, "section", e.to_string()),
+        })?;
         let closed = |l: &CutLoop| {
             let to = l.points.iter().cycle().skip(1);
-            SectionLoop { closed: true, edges: l.points.iter().zip(to).map(|(a, b)| line(*a, *b)).collect() }
+            let pieces = l.points.iter().zip(to).zip(&l.arcs);
+            SectionLoop { closed: true, edges: pieces.map(|((a, b), arc)| edge(*a, *b, arc.as_ref())).collect() }
         };
         Ok(cut.loops.iter().map(closed).collect())
     }
 
-    /// Flat faces are drawn as they are, so any deflection is kept.
-    fn tessellate(&mut self, shape: ShapeKey, _: Deflection) -> Result<DisplayMesh, KernelError> {
+    fn tessellate(&mut self, shape: ShapeKey, by: Deflection) -> Result<DisplayMesh, KernelError> {
         let body = &self.get(shape, "tessellate")?.body;
+        let drawn = body.draw(Fineness { bow: by.linear_mm, turn: by.angular_rad });
+        let drawn =
+            drawn.ok_or_else(|| KernelError::new(Code::Unsupported, "tessellate", "a round face with a cut"))?;
         let mut mesh = DisplayMesh::default();
-        // Each face has corners of its own, since each has its own normal.
-        let mut place = vec![0; body.vertices.len()];
-        for (i, f) in body.faces.iter().enumerate() {
-            let Some(plane) = f.surface.plane() else { return unsupported("tessellate", "a round face") };
-            let n = plane.normal().vec();
-            for v in f.loops.iter().flat_map(|l| body.ring(l)) {
-                place[v] = mesh.positions.len() as u32;
-                mesh.positions.push(single(xyz(body.vertices[v].at)));
-                mesh.normals.push(single([n.x, n.y, n.z]));
-            }
+        // Each face has points of its own, since each has its own normals.
+        for f in &drawn.faces {
+            let first = mesh.positions.len() as u32;
+            mesh.positions.extend(f.points.iter().map(|p| single(xyz(*p))));
+            mesh.normals.extend(f.normals.iter().map(|n| single([n.vec().x, n.vec().y, n.vec().z])));
             mesh.face_starts.push(mesh.triangles.len() as u32);
-            mesh.triangles.extend(body.triangles(i).into_iter().map(|t| t.map(|v| place[v])));
+            mesh.triangles.extend(f.triangles.iter().map(|t| t.map(|i| first + i as u32)));
         }
-        for j in body.joints() {
-            mesh.edges.push(j.ends.map(|v| single(xyz(body.vertices[v].at))).to_vec());
-            mesh.edge_faces.push(j.faces.map(|f| f as u32));
-        }
+        mesh.edges = drawn.edges.iter().map(|e| e.iter().map(|p| single(xyz(*p))).collect()).collect();
+        mesh.edge_faces = body.joints().map(|j| j.faces.map(|f| f as u32)).collect();
         mesh.check().map_err(|e| KernelError::new(Code::InvalidResult, "tessellate", e))?;
         Ok(mesh)
     }

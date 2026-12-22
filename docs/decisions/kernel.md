@@ -155,7 +155,12 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   below it. Two slopes that meet in a corner on the plane part or join by the side taken. Slices between all corner
   heights of 256 turned prisms add up to their volumes.
 - **Refused by name:** a plane past two joined corners of unlike tolerance that count as below and above while they lie
-  the other way round.
+  the other way round. A plane that slants through a cylinder, whose cut is part of an ellipse, until S3.
+- **With arcs (S1).** An arc with both ends on one side is cut twice or not at all, by the height of its top or lowest
+  point. Two cuts nearer than the resolution are one point, so rounding cannot swap them. Edges that leave one corner
+  are ordered by where each is a resolution higher up: two arcs may both start out level, and then slopes say nothing.
+- **At a corner (S1).** A cut is the corner itself only when it is within the corner's tolerance of it. Near a corner
+  where an edge starts out nearly level, height alone would move the cut far sideways: 0.07 mm on an arc of 5 m.
 - **Rejected:** deciding each edge by itself, which leaves loops open at a corner on the plane. Moving the plane a
   little, which measures another section than the one asked for.
 - **Would reverse:** a drawing rule that needs both sides of the plane at once. Then the caller takes both cuts.

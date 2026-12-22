@@ -17,7 +17,7 @@ fn level(z: f64) -> Plane {
 fn cut(d: &Draft, plane: &Plane) -> Section {
     let s = Body::new(d.clone()).unwrap().section(plane).unwrap();
     for l in &s.loops {
-        assert!(l.points.len() > 2 && l.points.len() == l.faces.len());
+        assert!(l.points.len() > 2 && l.points.len() == l.faces.len() && l.arcs == vec![None; l.points.len()]);
         assert!((0..l.points.len()).all(|i| l.points[i] != l.points[(i + 1) % l.points.len()]), "{l:?}");
     }
     s
@@ -78,8 +78,8 @@ fn a_plane_through_a_corner_between_two_slopes_parts_or_joins_them() {
     let up = |y: f64| Plane::new(Point3::new(0.0, y, 0.0), Dir3::Y);
     assert_eq!(sum(&cut(&d, &up(4.0))), (2, 30.0), "above the valley, two parts that meet in it");
     assert_eq!(sum(&cut(&d, &up(4.0).reversed())), (1, 30.0), "below it, one");
-    // Within its tolerance the plane passes through the corner itself, a little under it or a little over.
-    for y in [4.0 - 9e-7, 4.0 + 9e-7] {
+    // A cut within its tolerance of the corner is the corner itself, a little under it or a little over.
+    for y in [4.0 - 5e-7, 4.0 + 5e-7] {
         let s = cut(&d, &up(y));
         assert_eq!(s.loops.len(), 2);
         assert!(s.loops.iter().all(|l| l.points.contains(&Point3::new(5.0, 4.0, 3.0))), "{s:?}");
@@ -171,7 +171,7 @@ fn corners_of_unlike_tolerance_the_wrong_way_round_are_refused() {
     let mut d = faces(&v, &[&[0, 2, 1], &[0, 1, 3], &[1, 2, 3], &[2, 0, 3]]);
     d.vertices[0].tol = Tol::new(0.5).unwrap();
     let e = Body::new(d).unwrap().section(&level(0.0)).unwrap_err();
-    assert_eq!(e, Unclear { face: 0 });
+    assert_eq!(e, Unclear::Corners { face: 0 });
     assert!(e.to_string().contains("face 0"));
 }
 

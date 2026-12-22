@@ -2,7 +2,7 @@
 
 use crate::rig::{Ring, points, rect, star};
 use ludwig_kernel::{Counts, Fault, Part, Source, Sweep, sweep};
-use ludwig_math::area::polygon_area;
+use ludwig_math::area::{Span, polygon_area};
 use ludwig_math::tol::Tol;
 use ludwig_math::transform::Frame;
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
@@ -11,8 +11,13 @@ use proptest::prelude::*;
 const T: Tol = Tol::RESOLUTION;
 
 fn upright(rings: &[Ring], depth: f64) -> Result<Sweep, Vec<Fault>> {
-    let rings: Vec<_> = rings.iter().map(points).collect();
+    let rings: Vec<_> = rings.iter().map(|r| lines(&points(r))).collect();
     sweep(&rings, &Frame::new(Point3::ORIGIN, Dir3::Z, None), depth, T)
+}
+
+/// A ring's corners with straight sides between them.
+fn lines(points: &[Point2]) -> Vec<(Point2, Span)> {
+    points.iter().map(|p| (*p, Span::Line)).collect()
 }
 
 fn side(ring: usize, span: usize) -> Source {
@@ -82,7 +87,7 @@ fn a_region_that_makes_no_body_is_refused_with_its_parts() {
 #[test]
 fn the_corners_carry_the_tolerance_given() {
     // A hole 0.3 mm from the edge: clear at the resolution, too near for corners that may each be 0.2 mm off.
-    let rings = [rect(0.0, 0.0, 10.0, 10.0), rect(0.3, 2.0, 5.0, 5.0)].map(|r| points(&r));
+    let rings = [rect(0.0, 0.0, 10.0, 10.0), rect(0.3, 2.0, 5.0, 5.0)].map(|r| lines(&points(&r)));
     let at = |tol: Tol| sweep(&rings, &Frame::new(Point3::ORIGIN, Dir3::Z, None), 2.0, tol);
     assert!(at(T).is_ok());
     assert!(matches!(at(Tol::new(0.2).unwrap()).unwrap_err()[0], Fault::Meet { .. }));
@@ -105,7 +110,7 @@ proptest! {
         if turned.1 { rings[1].reverse() }
         let normal = Dir3::new(Vec3::new(normal.0, normal.1, normal.2)).unwrap();
         let frame = Frame::new(Point3::new(far, -far, 0.5 * far), normal, None);
-        let s = sweep(&rings, &frame, depth, T).map_err(|f| TestCaseError::fail(format!("{f:?}")))?;
+        let s = sweep(&rings.each_ref().map(|r| lines(r)), &frame, depth, T).map_err(|f| TestCaseError::fail(format!("{f:?}")))?;
         prop_assert!((s.body.measures().volume / (area * depth) - 1.0).abs() < 1e-9);
         prop_assert_eq!(s.sources.len(), s.body.counts().faces);
         for (f, source) in s.sources.iter().enumerate() {

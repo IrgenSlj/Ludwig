@@ -1,23 +1,128 @@
-//! A flat face as triangles, for display. Holes are joined to the outline by bridges, then corners that hold no other
-//! corner are cut off one by one (Held 2001, "FIST: fast industrial-strength triangulation of polygons").
+//! A body as triangles and polylines, for display. An arc is drawn in equal parts, the same in every face and edge it
+//! belongs to, so faces meet without gaps. In a flat face holes are joined to the outline by bridges, then corners that
+//! hold no other corner are cut off one by one (Held 2001, "FIST: fast industrial-strength triangulation of polygons").
+//! A round face is a strip between two arcs.
 
-use crate::body::Body;
+use crate::body::{Body, Face, Joint};
+use crate::draft::{Cylinder, Surface};
+use ludwig_math::curve::{Arc3, Plane};
+use ludwig_math::num::asin;
 use ludwig_math::predicates::{Orientation, orient2d};
 use ludwig_math::sorted::sort_by;
-use ludwig_math::vec::Point2;
+use ludwig_math::vec::{Dir3, Point2, Point3};
+
+/// How finely arcs are drawn: how far a chord may lie from its arc, mm, and how wide a part it may stand for, radians.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fineness {
+    pub bow: f64,
+    pub turn: f64,
+}
+
+/// One face for display.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Facets {
+    /// The points along its loops, in order, and which way the face looks at each.
+    pub points: Vec<Point3>,
+    pub normals: Vec<Dir3>,
+    /// Counter-clockwise from outside, each three of the points. Every point is a corner of a triangle, those within a
+    /// straight side too.
+    pub triangles: Vec<[usize; 3]>,
+}
+
+/// A body for display: its faces by their numbers, and its edges as [`Body::joints`] lists them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Drawing {
+    pub faces: Vec<Facets>,
+    pub edges: Vec<Vec<Point3>>,
+}
+
+/// The most parts an arc is drawn in.
+const PARTS: f64 = 4096.0;
+
+impl Fineness {
+    /// The number of parts of an arc. Two of one radius and sweep get the same number, whatever their last digits.
+    fn parts(&self, arc: &Arc3) -> usize {
+        // A part `a` wide bows out by 2r sin²(a/4).
+        let s = (0.5 * self.bow / arc.circle.radius).clamp(0.0, 1.0);
+        let widest = (4.0 * asin(s.sqrt())).min(self.turn);
+        (arc.sweep / widest - 1e-6).ceil().clamp(1.0, PARTS) as usize
+    }
+}
 
 impl Body {
-    /// The triangles of one face, counter-clockwise from outside, each three of the body's vertices. Every corner of
-    /// the face is a corner of a triangle, those within a straight side too, so faces meet without gaps. Empty when
-    /// there is no such face.
-    pub fn triangles(&self, face: usize) -> Vec<[usize; 3]> {
-        let Some(f) = self.faces.get(face) else { return vec![] };
-        let ids: Vec<usize> = f.loops.iter().flat_map(|l| self.ring(l)).collect();
-        split(&self.flat(f).into_iter().map(|l| l.points).collect::<Vec<_>>())
-            .into_iter()
-            .map(|t| t.map(|i| ids[i]))
-            .collect()
+    /// The body drawn as finely as asked, or finer where chords of two arcs close to each other would cross. `None` when
+    /// a round face is no strip between two arcs: such faces come with cuts through them (S3).
+    pub fn draw(&self, fine: Fineness) -> Option<Drawing> {
+        let tries = (0..12).map(|k| Fineness { bow: fine.bow * 0.25f64.powi(k), ..fine });
+        tries.into_iter().find_map(|fine| {
+            let faces = self.faces.iter().map(|f| self.facets(f, &fine)).collect::<Option<_>>()?;
+            Some(Drawing { faces, edges: self.joints().map(|j| self.polyline(&j, &fine)).collect() })
+        })
     }
+
+    fn facets(&self, f: &Face, fine: &Fineness) -> Option<Facets> {
+        let loops: Vec<Vec<Point3>> =
+            f.loops.iter().map(|l| l.clone().flat_map(|c| self.along_edge(c, fine)).collect()).collect();
+        let points: Vec<Point3> = loops.iter().flatten().copied().collect();
+        match &f.surface {
+            Surface::Plane(p) => flat(p, &loops, points),
+            Surface::Cylinder(c) => self.strip(f, c, points),
+        }
+    }
+
+    /// The points of a coedge, without the one where the next begins.
+    fn along_edge(&self, coedge: usize, fine: &Fineness) -> Vec<Point3> {
+        let c = &self.coedges[coedge];
+        let mut all = vec![self.vertices[c.from].at];
+        if let Some(a) = c.arc {
+            let arc = &self.arcs[a].curve;
+            let n = fine.parts(arc);
+            let at = |k: usize| arc.at(arc.sweep * k as f64 / n as f64);
+            if self.along(coedge) { all.extend((1..n).map(at)) } else { all.extend((1..n).rev().map(at)) }
+        }
+        all
+    }
+
+    fn polyline(&self, j: &Joint, fine: &Fineness) -> Vec<Point3> {
+        let mut all = vec![self.vertices[j.ends[0]].at];
+        if let Some(a) = j.arc {
+            let arc = &self.arcs[a].curve;
+            let n = fine.parts(arc);
+            let at = |k: usize| arc.at(arc.sweep * k as f64 / n as f64);
+            if self.arcs[a].ends[0] == j.ends[0] {
+                all.extend((1..n).map(at))
+            } else {
+                all.extend((1..n).rev().map(at))
+            }
+        }
+        all.push(self.vertices[j.ends[1]].at);
+        all
+    }
+
+    /// A round face between two arcs one above the other.
+    fn strip(&self, f: &Face, c: &Cylinder, points: Vec<Point3>) -> Option<Facets> {
+        let [l] = &f.loops[..] else { return None };
+        let bent: Vec<bool> = self.coedges[l.clone()].iter().map(|c| c.arc.is_some()).collect();
+        // Both arcs in as many parts: then half the points are on each.
+        let first = bent.iter().position(|b| *b)?;
+        if bent.len() != 4 || bent[(first + 2) % 4] != bent[first] || bent[(first + 1) % 4] || points.len() % 2 == 1 {
+            return None;
+        }
+        let (n, m) = (points.len() / 2 - 1, points.len());
+        let p = |k: usize| (k + first) % m;
+        let quads = (0..n).flat_map(|k| [[p(k), p(k + 1), p(m - 1 - k)], [p(k + 1), p(m - 2 - k), p(m - 1 - k)]]);
+        let out = |q: &Point3| {
+            let l = c.axis.to_uv(*q);
+            Dir3::new((c.axis.x() * l.x + c.axis.y() * l.y) * c.way())
+        };
+        let normals = points.iter().map(out).collect::<Option<_>>()?;
+        Some(Facets { triangles: quads.collect(), normals, points })
+    }
+}
+
+fn flat(p: &Plane, loops: &[Vec<Point3>], points: Vec<Point3>) -> Option<Facets> {
+    let loops: Vec<Vec<Point2>> = loops.iter().map(|l| l.iter().map(|q| p.to_uv(*q)).collect()).collect();
+    Some(Facets { triangles: split(&loops)?, normals: vec![p.normal(); points.len()], points })
 }
 
 /// The corners of the loops, joined in rings. A bridge doubles both its ends, so a corner may have several nodes.
@@ -93,7 +198,7 @@ impl Rings {
 
     /// Joins the hole whose rightmost corner is `m` to the ring of `outline`, at the nearest corner in sight. There is
     /// one, as long as every hole that reaches farther right has been joined.
-    fn bridge(&mut self, outline: usize, m: usize) {
+    fn bridge(&mut self, outline: usize, m: usize) -> Option<()> {
         let p = self.at[m];
         // From near to far; the nearest is seldom hidden.
         let mut last = (-1.0, 0);
@@ -102,8 +207,7 @@ impl Rings {
             let next = ways
                 .filter(|w| *w > last && self.faces(w.1, p))
                 .fold(None, |best: Option<(f64, usize)>, w| if best.is_none_or(|b| w < b) { Some(w) } else { best });
-            debug_assert!(next.is_some(), "a hole sees no corner of the outline");
-            let Some(next) = next else { return };
+            let next = next?;
             if self.sees(p, self.at[next.1]) {
                 break next.1;
             }
@@ -115,6 +219,7 @@ impl Rings {
         self.join(last, m2);
         self.join(m2, n2);
         self.join(n2, after);
+        Some(())
     }
 
     /// Whether the triangle at a corner can be cut off: the corner is sharp, and no blunt one lies in the triangle or
@@ -131,8 +236,8 @@ impl Rings {
 }
 
 /// The triangles of loops that neither cross nor touch, the first the outline and the others its holes, each corner by
-/// its number over all loops.
-fn split(loops: &[Vec<Point2>]) -> Vec<[usize; 3]> {
+/// its number over all loops. `None` when some do cross, as chords of arcs close to each other may.
+fn split(loops: &[Vec<Point2>]) -> Option<Vec<[usize; 3]>> {
     let mut r = Rings::new(loops);
     let mut o = 0;
     let mut holes = vec![];
@@ -143,7 +248,7 @@ fn split(loops: &[Vec<Point2>]) -> Vec<[usize; 3]> {
     }
     sort_by(&mut holes, |a, b| r.at[*b].x.total_cmp(&r.at[*a].x));
     for m in holes {
-        r.bridge(0, m);
+        r.bridge(0, m)?;
     }
     // Cutting corners off only ever sharpens the others, so this list may go stale but never lacks one.
     let blunt: Vec<usize> = r.ring(0).filter(|n| !r.sharp(*n)).collect();
@@ -162,7 +267,9 @@ fn split(loops: &[Vec<Point2>]) -> Vec<[usize; 3]> {
             (n, tried) = (r.next[n], tried + 1);
         }
     }
-    debug_assert_eq!(left_over, 3, "a ring without an ear");
+    if left_over != 3 {
+        return None;
+    }
     triangles.push([r.prev[n], n, r.next[n]].map(|i| r.corner[i]));
-    triangles
+    Some(triangles)
 }

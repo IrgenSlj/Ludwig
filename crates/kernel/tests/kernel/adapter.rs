@@ -133,21 +133,64 @@ fn segments_that_join_loosely_make_corners_of_that_tolerance() {
     assert!(e.detail.contains("nearer than their tolerances"), "{e}");
 }
 
-#[test]
-fn what_it_cannot_do_it_says() {
-    let (mut k, shape) = frame();
-    let (a, b) = (DVec2::new(0.0, 0.0), DVec2::new(10.0, 0.0));
+/// Half a disc of radius 5 over a base from 0 to 10; the arc starts so far above its centre's level.
+fn half_disc(off: f64) -> Profile {
+    let (a, b) = (DVec2::new(0.0, 0.0), DVec2::new(10.0, off));
     let arc = Curve2::Arc { from: b, to: a, center: DVec2::new(5.0, 0.0), radius: 5.0, ccw: true };
     let half = [("base", Curve2::Line { from: a, to: b }), ("bow", arc)];
     let half = half.map(|(id, curve)| Segment { id: SegmentId::new(id), curve });
-    let half = Profile::new(half.to_vec(), 1e-3).unwrap();
+    Profile::new(half.to_vec(), 1e-3).unwrap()
+}
+
+#[test]
+fn a_round_side_through_the_seam() {
+    use std::f64::consts::PI;
+    let mut k = SolidKernel::default();
+    let shape = k.prism(&half_disc(0.0), 2.0, depth(4.0)).unwrap();
+    let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-9, "{a} for {b}");
+    let m = k.mass(shape).unwrap();
+    near(m.volume_mm3, 50.0 * PI);
+    near(m.centroid[1], 20.0 / (3.0 * PI));
+    near(k.bounds(shape).unwrap().max[1], 5.0);
+    let faces = k.faces(shape).unwrap();
+    let bow = faces.iter().find(|f| f.source == Some(FaceSource::Side { profile: 0, segment: 1 })).unwrap();
+    assert_eq!(bow.surface, Surface::Cylinder { origin: [5.0, 0.0, 2.0], axis: [0.0, 0.0, 1.0], radius: 5.0 });
+    near(bow.area_mm2, 20.0 * PI);
+    // Its two arcs, and the one a section makes.
+    let edges = k.edges(shape).unwrap();
+    let cut = k.section(shape, &SectionPlane { origin: [0.0, 0.0, 3.0], normal: [0.0, 0.0, 1.0] }).unwrap();
+    assert_eq!((edges.len(), cut.len(), cut[0].edges.len()), (6, 1, 2));
+    let arcs: Vec<_> = edges.iter().chain(&cut[0].edges).filter(|e| e.kind == CurveKind::Circle).collect();
+    assert_eq!(arcs.len(), 3);
+    for e in arcs {
+        near(e.length, 5.0 * PI);
+        near(e.mid[1], 5.0);
+        near((e.start[0] - e.end[0]).abs(), 10.0);
+        assert_eq!((e.radius, e.center.map(|c| [c[0], c[1]])), (Some(5.0), Some([5.0, 0.0])));
+    }
+    // Drawn with normals that turn round the side.
+    let (coarse, fine) = (k.tessellate(shape, DRAW).unwrap(), Deflection { linear_mm: 1e-3, angular_rad: 0.2 });
+    let fine = k.tessellate(shape, fine).unwrap();
+    assert!(fine.triangles.len() > 2 * coarse.triangles.len());
+    let (from, to) = (fine.face_starts[1] as usize, fine.face_starts[2] as usize);
+    for v in fine.triangles[from..to].iter().flatten() {
+        let (p, n) = (fine.positions[*v as usize], fine.normals[*v as usize]);
+        assert!((n[0] * 5.0 - (p[0] - 5.0)).abs() < 1e-5 && (n[1] * 5.0 - p[1]).abs() < 1e-5 && n[2] == 0.0);
+    }
+    // An arc that starts a little off its circle, within the profile's tolerance, is a corner of that tolerance.
+    assert!(k.prism(&half_disc(9e-2), 2.0, depth(4.0)).is_ok());
+}
+
+#[test]
+fn what_it_cannot_do_it_says() {
+    let (mut k, shape) = frame();
+    let pin = k.prism(&half_disc(0.0), 0.0, depth(1.0)).unwrap();
     let codes = [
-        k.prism(&half, 0.0, depth(1.0)).unwrap_err().code,
-        k.extrude(&rect((-9.0, -9.0), (90.0, 90.0)), &[half], 0.0, depth(1.0)).unwrap_err().code,
+        k.section(pin, &SectionPlane { origin: [5.0, 2.0, 0.5], normal: [1.0, 0.0, 1.0] }).unwrap_err().code,
         k.cut(shape, shape).unwrap_err().code,
         k.place(shape, &Placement::identity()).unwrap_err().code,
     ];
-    assert_eq!(codes, [KernelErrorCode::Unsupported; 4]);
+    assert_eq!(codes, [KernelErrorCode::Unsupported; 3]);
     k.release(shape);
     assert_eq!(k.mass(shape).unwrap_err().code, KernelErrorCode::InvalidInput);
 }

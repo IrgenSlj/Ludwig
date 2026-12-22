@@ -1,11 +1,11 @@
 //! A flat region swept straight up: the body, and what each of its faces was made from.
 
 use crate::body::Body;
-use crate::draft::{Draft, DraftFace, Vertex};
+use crate::draft::{Cylinder, Draft, DraftArc, DraftFace, Step, Surface, Vertex};
 use crate::fault::Fault;
-use ludwig_math::area::polygon_area;
+use ludwig_math::area::{Span, loop_area};
 use ludwig_math::curve::Plane;
-use ludwig_math::tol::Tol;
+use ludwig_math::tol::{MAX_TOL, Tol};
 use ludwig_math::transform::Frame;
 use ludwig_math::vec::{Dir3, Point2};
 
@@ -29,37 +29,64 @@ pub struct Sweep {
 }
 
 /// Sweeps the region inside `rings` along the frame's z, from its plane to `depth` above. The first ring is the outline
-/// and the others are holes, in the frame's x and y; each may run either way. The body's checks are the only ones: a
-/// ring that crosses itself, a hole outside or a depth that is not positive comes back as their faults.
-pub fn sweep(rings: &[Vec<Point2>], frame: &Frame, depth: f64, tol: Tol) -> Result<Sweep, Vec<Fault>> {
+/// and the others are holes, each by its corners, in the frame's x and y, and how it goes on from there; it may run
+/// either way. A circle takes two arcs or more. The body's checks are the only ones: a ring that crosses itself, a hole
+/// outside or a depth that is not positive comes back as their faults.
+pub fn sweep(rings: &[Vec<(Point2, Span)>], frame: &Frame, depth: f64, tol: Tol) -> Result<Sweep, Vec<Fault>> {
     let (mut draft, mut sources) = (Draft::default(), vec![]);
     let (mut start, mut end) = (vec![], vec![]);
     let rise = frame.z() * depth;
-    for (ring, points) in rings.iter().enumerate() {
-        let (n, o) = (points.len(), draft.vertices.len());
+    let loose = Tol::new(MAX_TOL).expect("the widest tolerance there is");
+    for (ring, corners) in rings.iter().enumerate() {
+        let (n, o) = (corners.len(), draft.vertices.len());
+        let (points, spans): (Vec<Point2>, Vec<Span>) = corners.iter().copied().unzip();
         let low = points.iter().map(|p| Vertex { at: frame.at_uv(*p), tol });
         draft.vertices.extend(low.clone().chain(low.map(|v| Vertex { at: v.at + rise, tol })));
-        // Solid on the left: the outline goes round counter-clockwise, a hole clockwise.
-        let forward = (polygon_area(points) > 0.0) == (ring == 0);
+        // Solid on the left: the outline goes round counter-clockwise, a hole clockwise. A ring without an area is
+        // refused by the checks.
+        let forward = (loop_area(&points, &spans, loose).unwrap_or(0.0) > 0.0) == (ring == 0);
+        let mut arcs = vec![];
         for span in 0..n {
-            let (a, b) = if forward { (span, (span + 1) % n) } else { ((span + 1) % n, span) };
-            let along = draft.vertices[o + b].at - draft.vertices[o + a].at;
-            // A span of no length has no side; any plane serves until the checks name its two vertices.
-            let normal = Dir3::new(along.cross(frame.z().vec())).unwrap_or(frame.x());
-            let plane = Plane::new(draft.vertices[o + a].at, normal);
-            draft.faces.push(DraftFace::flat(plane, vec![vec![o + a, o + b, o + n + b, o + n + a]]));
+            let next = (span + 1) % n;
+            let (a, b) = if forward { (span, next) } else { (next, span) };
+            let surface = match spans[span] {
+                Span::Line => {
+                    arcs.push(None);
+                    let along = draft.vertices[o + b].at - draft.vertices[o + a].at;
+                    // A span of no length has no side; any plane serves until the checks name its two vertices.
+                    let normal = Dir3::new(along.cross(frame.z().vec())).unwrap_or(frame.x());
+                    Surface::Plane(Plane::new(draft.vertices[o + a].at, normal))
+                }
+                Span::Arc { center, ccw } => {
+                    arcs.push(Some(draft.arcs.len()));
+                    let axis = if ccw { frame.z() } else { -frame.z() };
+                    let foot = frame.at_uv(center);
+                    draft.arcs.push(DraftArc { center: foot, axis, ends: [o + span, o + next] });
+                    draft.arcs.push(DraftArc { center: foot + rise, axis, ends: [o + n + span, o + n + next] });
+                    let axis = Frame::new(foot, frame.z(), Some(frame.x()));
+                    Surface::Cylinder(Cylinder { axis, radius: center.distance(points[span]), hollow: ccw != forward })
+                }
+            };
+            let arc = |level: usize| arcs[span].map(|a| a + level);
+            let steps = [(o + a, arc(0)), (o + b, None), (o + n + b, arc(1)), (o + n + a, None)];
+            draft.faces.push(DraftFace { surface, loops: vec![steps.map(|(from, arc)| Step { from, arc }).to_vec()] });
             sources.push(Source::Side { ring, span });
         }
-        let round = |level: usize, up: bool| {
-            let ids = o + level..o + level + n;
-            if up { ids.collect::<Vec<_>>() } else { ids.rev().collect() }
+        let round = |level: usize, up: bool| -> Vec<Step> {
+            let step = |v: usize, span: usize| Step { from: o + level * n + v, arc: arcs[span].map(|a| a + level) };
+            if up {
+                (0..n).map(|i| step(i, i)).collect()
+            } else {
+                (0..n).rev().map(|i| step(i, (i + n - 1) % n)).collect()
+            }
         };
         start.push(round(0, !forward));
-        end.push(round(n, forward));
+        end.push(round(1, forward));
     }
     let o = frame.at_uv(Point2::ORIGIN);
-    draft.faces.push(DraftFace::flat(Plane::new(o, -frame.z()), start));
-    draft.faces.push(DraftFace::flat(Plane::new(o + rise, frame.z()), end));
+    for (at, normal, loops) in [(o, -frame.z(), start), (o + rise, frame.z(), end)] {
+        draft.faces.push(DraftFace { surface: Surface::Plane(Plane::new(at, normal)), loops });
+    }
     sources.extend([Source::Start, Source::End]);
     Ok(Sweep { body: Body::new(draft)?, sources })
 }

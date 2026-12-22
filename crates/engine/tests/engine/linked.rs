@@ -17,6 +17,7 @@ use ludwig_geometry::profile::Profile;
 use ludwig_geometry::units::{LengthUnit, PositiveDepthMm};
 use ludwig_kernel::SolidKernel;
 use ludwig_math::tol::Tol;
+use ludwig_plane::curve::Circle;
 use ludwig_plane::path::{self, Span};
 use std::cell::Cell;
 use std::path as file;
@@ -252,15 +253,41 @@ fn only_a_change_of_shape_builds_a_part_again() {
     assert_eq!(r.undo(), ["frame"]);
 }
 
+/// The frame of `fixtures/modeling/frame-detail.json`: its top is an arc, and its values are the fixture's.
+#[test]
+fn an_arched_top_and_a_round_opening_follow_the_drawing() {
+    let mut r = Rig::new();
+    let top = Span::Arc { center: p(600.0, 325.0), to: p(0.0, 1450.0), ccw: true };
+    let spans =
+        [Span::Line { to: p(1200.0, 0.0) }, Span::Line { to: p(1200.0, 1450.0) }, top, Span::Line { to: p(0.0, 0.0) }];
+    let arched = path::Path::new(p(0.0, 0.0), &spans, Tol::RESOLUTION).unwrap();
+    let shape = |id: &str, path| Edit::Reshape { sheet: sid("plan"), id: iid(id), path };
+    r.edit(vec![shape("outline", arched)]);
+    let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-4, "{a} for {b}");
+    let measured = |r: &Rig| r.shape("frame").measures;
+    near(measured(&r).volume_mm3, 63_457_819.064_210);
+    near(measured(&r).max[1], 1600.0);
+    assert!(measured(&r).verified && r.across(&side("outline", 2)) == (0.0, 1200.0));
+    r.edit(vec![widen()]);
+    near(measured(&r).volume_mm3, 61_333_819.064_210);
+    r.undo();
+    near(measured(&r).volume_mm3, 63_457_819.064_210);
+    // A cut shows the arc as an arc, with its radius.
+    let cut = r.solids.section(&SectionPlane { origin: [0.0, 0.0, 45.0], normal: [0.0, 0.0, 1.0] }).unwrap();
+    let radii: Vec<f64> = cut.loops.iter().flat_map(|l| &l.edges).filter_map(|e| e.radius_mm).collect();
+    assert!(cut.exact && radii.len() == 6 && radii.iter().all(|x| (x - 1275.0).abs() < 1e-9), "{radii:?}");
+
+    let round = Circle::new(p(600.0, 700.0), 200.0, Tol::RESOLUTION).unwrap();
+    r.edit(vec![shape("opening", path::Path::from_circle(round, Tol::RESOLUTION).unwrap())]);
+    near(measured(&r).volume_mm3, 63_457_819.064_210 + 90.0 * (980.0 * 1180.0 - 40_000.0 * std::f64::consts::PI));
+}
+
 #[test]
 fn a_part_without_a_shape_says_why_and_the_rest_stand() {
     let mut r = Rig::new();
     let panel = Definition { name: "Panel".into(), holes: vec![], ..frame() };
     r.edit(vec![Edit::AddPart { id: pid("panel"), def: panel }]);
     let shape = |id: &str, path| vec![Edit::Reshape { sheet: sid("plan"), id: iid(id), path }];
-    let half = |to| Span::Arc { center: p(600.0, 700.0), to, ccw: true };
-    let round =
-        path::Path::new(p(800.0, 700.0), &[half(p(400.0, 700.0)), half(p(800.0, 700.0))], Tol::RESOLUTION).unwrap();
     for (edits, code, says) in [
         (vec![Edit::Delete { sheet: sid("plan"), id: iid("opening") }], "path_gone", "Frame: path opening is gone"),
         (
@@ -274,7 +301,6 @@ fn a_part_without_a_shape_says_why_and_the_rest_stand() {
             "hole opening is not inside",
         ),
         (shape("opening", rectangle(p(0.05, 200.0), p(500.0, 300.0))), "near_coincident_cut", "hole opening is 0.05"),
-        (shape("opening", round), "kernel_unsupported", "arc"),
         (
             shape("opening", polyline(&[p(200.0, 500.0), p(900.0, 500.0), p(500.0, 500.0), p(200.0, 500.0)])),
             "self_intersection",

@@ -33,3 +33,4 @@ pub use fault::{Fault, Part};
 pub use measure::Measures;
 pub use section::{CutLoop, Section, Unclear};
 pub use sweep::{Source, Sweep, sweep};
+pub use triangles::{Drawing, Facets, Fineness};

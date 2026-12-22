@@ -1,35 +1,40 @@
 //! Faces as triangles: every corner used, every triangle the right way round, and their areas the face's.
 
 use crate::rig::{Ring, cuboid, frame, moved, plane, prism, rect, shuffled, star};
-use ludwig_kernel::{Body, Draft};
+use ludwig_kernel::{Body, Draft, Fineness};
 use ludwig_math::transform::Transform;
 use ludwig_math::vec::{Dir3, Point3, Vec3};
 use proptest::prelude::*;
+
+/// How the tests draw arcs.
+const FINE: Fineness = Fineness { bow: 0.1, turn: 0.3 };
 
 /// Checks every face of a draft's body and gives the number of triangles of each. `n` corners and `h` holes make
 /// n + 2h − 2 triangles that cover the face once when all look outwards and their areas add up to its own.
 fn check(d: &Draft) -> Result<Vec<usize>, TestCaseError> {
     let b = Body::new(d.clone()).map_err(|f| TestCaseError::fail(format!("{f:?}")))?;
+    let drawn = b.draw(FINE).expect("a body that can be drawn");
+    prop_assert_eq!(drawn.faces.len(), d.faces.len());
     let mut counts = vec![];
     for (face, f) in d.faces.iter().enumerate() {
-        let t = b.triangles(face);
+        let (t, points) = (&drawn.faces[face].triangles, &drawn.faces[face].points);
         let corners: usize = f.loops.iter().map(Vec::len).sum();
         prop_assert_eq!(t.len(), corners + 2 * f.loops.len() - 4, "face {}", face);
         let normal = plane(f).normal().vec();
         let area = |t: &[usize; 3]| {
-            let [p, q, r] = t.map(|v| d.vertices[v].at);
+            let [p, q, r] = t.map(|i| points[i]);
             (q - p).cross(r - p).dot(normal) / 2.0
         };
         let must = b.face_area(face).unwrap();
         let sum: f64 = t.iter().map(area).sum();
         prop_assert!((sum / must - 1.0).abs() < 1e-9, "face {}: {} for {}", face, sum, must);
         prop_assert!(t.iter().all(|t| area(t) > -1e-9 * must), "face {}: one looks inwards", face);
-        for v in f.loops.iter().flatten() {
-            prop_assert!(t.iter().flatten().any(|x| *x == v.from), "face {} leaves out corner {}", face, v.from);
+        for (i, v) in f.loops.iter().flatten().enumerate() {
+            prop_assert_eq!(points[i], d.vertices[v.from].at);
+            prop_assert!(t.iter().flatten().any(|x| *x == i), "face {} leaves out corner {}", face, v.from);
         }
         counts.push(t.len());
     }
-    prop_assert!(b.triangles(d.faces.len()).is_empty());
     Ok(counts)
 }
 
@@ -115,7 +120,7 @@ proptest! {
 fn a_wall_of_900_openings_takes() {
     let b = Body::new(wall(30, 30)).unwrap();
     let t = std::time::Instant::now();
-    let n = b.triangles(b.counts().faces - 1).len();
+    let n = b.draw(FINE).unwrap().faces.last().unwrap().triangles.len();
     println!("{n} triangles in {:?}", t.elapsed());
     let t = std::time::Instant::now();
     let plane = ludwig_math::curve::Plane::new(Point3::new(0.0, 0.0, 45.0), Dir3::Z);

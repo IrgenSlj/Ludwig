@@ -10,10 +10,10 @@ bottom left.
 - **The agent** draws in a saved book or beside the hand in an open window (`ludwig draft open BOOK`). A local 9B model got
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
-  3D mode for parts with straight outlines (K2a).
-- **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: arcs in
-  solids (S1); a person's own fonts (D1d) are designed and wait for one answer. 3D is a mode of Ludwig's page, on our own
-  kernel. The drawing book is the one project document (V93).
+  3D mode, with arcs and round openings too (K2a, S1).
+- **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: the
+  last part of arcs in solids (S1, the default build on our kernel). Then standard text heights (D1e), an agent's lasting
+  address (N3.7e) and a person's own fonts (D1d). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -119,7 +119,9 @@ Done 2026-12-22:
 
 | Step | Work | Done when |
 |---|---|---|
-| D1d | Any language: a person's own fonts | The owner's idea (V102). Researched; the design and one question wait in BACKLOG. Then: a font file read in our own code, the outlines of the letters used kept in the book, and a small list to add and remove fonts. |
+| D1d | Any language: a person's own fonts | The owner's idea (V102). Researched and designed; a font only fills in labels our lettering can't write (owner, 2026-12-22). A font file read in our own code, the outlines of the letters used kept in the book, and a small list to add and remove fonts. A label our lettering can write stays in it; one it can't goes, whole, to the first font with all its letters. A font that forbids embedding is refused by name. |
+| D1e | Text on a page in standard heights (V103) | A label or dimension set by hand on a page takes the nearest of 1.8, 2.5, 3.5, 5, 7 and 10 mm at the paper's scale. The pad's sketches and an agent's typed heights stay as given. |
+| N3.7e | An agent's address that stays (V105) | A second `ludwig draft open` of a drawing gives the same address and token, kept in the person's settings that only they can read. A taken port is said, and a flag makes a new token. |
 
 ### Solids with arcs, then cuts (K2b and K3 in one)
 
@@ -136,7 +138,7 @@ Arcs come first: they change what a body stores, and a cut reads it. Nothing in 
 | Step | Work | Done when |
 |---|---|---|
 | Drawing sets | K4, the shared plot (O4, O4a), Ludwig's views to trace in the pad (P4, V45): all three need projected views | Issue pinned plans and sections. Verify a revision across the set and a repeatable offline job. |
-| The agent's panel | N3.7d, the chat (O6), the platen (N3) and the key layout (V16, V13), in one round once the owner's look and ranking (V64) are here; it may come earlier | The proposal shows on the drawing, and the panel's yes saves. Later the owner's host links the crate, when the table has a versioned interface. |
+| The agent's panel | N3.7d, the chat (O6), the platen (N3) and the key layout (V16, V13), in one round once the owner's look and ranking (V64) are here; it may come earlier | The proposal shows on the drawing, and the panel's yes saves. On another sheet than the open one an agent may propose, naming the sheet, and never write (V104). Later the owner's host links the crate, when the table has a versioned interface. |
 | U7 | Optional cleanup and meaning (V57) | Preserve rough intent. Review a proposed repair independently of classification. Reopen, undo and replay with the agent disabled. |
 | K5, K6 | Detail, exchange and later geometry | Qualify by consuming use and independent checks under [KERNEL](docs/KERNEL.md#operations-and-queries-by-stage). Retire comparison code by capability. |
 
@@ -158,7 +160,7 @@ extrude, cut, instance, edit a shared dimension, section, STEP out and back. The
   with identical numbers on repeated runs. Without `--features occt` the command exits 3. Another program built on OCCT
   7.8.1 read both STEP files with the same bounds, volume and two R1275 edges.
 - **Truck 0.6 fails** 22 of 88 checks and 5 steps (`crates/geometry-truck/README.md`). It goes at step S1.
-- **Ours** passes the straight-outline fixtures; the arched one comes with S1 and S2.
+- **Ours** gives both fixtures' values, the arched one too, through the engine; the full run of steps waits for S2.
 - The kernel runs on a worker thread; past `--timeout` seconds the report ends with a failing `watchdog` step.
 
 Open:
@@ -178,8 +180,9 @@ On the test site, or locally (DEVELOPMENT "Test site"), with a browser that has 
 4. Turn the solid by a drag, move it with Shift or two fingers, zoom with the wheel or a pinch. A tap names a face.
 5. Reload. The drawing, the solid and 3D are there again.
 
-A path with arcs is refused by name until step S1. `crates/cli/tests/cli/engine_occt.rs` checks the arched frame on the
-independent kernel: 63,457,819.06421 mm³, and 61,333,819.06421 mm³ after the opening is widened.
+A path may have arcs, and an opening may be round. `crates/cli/tests/cli/engine_occt.rs` checks the arched frame on the
+independent kernel and `crates/engine/tests/engine/linked.rs` on ours: 63,457,819.06421 mm³, and 61,333,819.06421 mm³
+after the opening is widened.
 
 ## 2. Establish the document and commands
 
