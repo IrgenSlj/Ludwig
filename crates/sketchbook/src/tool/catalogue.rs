@@ -15,7 +15,7 @@
 
 use super::{
     CIRCLE_PX, Compass, Dimensioner, Erase, Eraser, Framer, Freehand, Hand, Hatcher, Matcher, Polyline, Select, Style,
-    Sweep, Sweeper, Tool, Writer,
+    Sweep, Sweeper, Tool, Writer, Writes,
 };
 use crate::instrument;
 use core::fmt;
@@ -83,6 +83,8 @@ pub enum Kind {
     Desk(instrument::Kind),
     /// A host's own tool.
     Plug(Plug),
+    /// A drawing's label, which a program may call.
+    Label(Call),
     /// A host's command with nothing to point at: a program calls it, and a hand has a key of the page's for it.
     Instant(Call),
 }
@@ -205,7 +207,7 @@ impl Kind {
             Kind::Sweep(Sweep::Circle) => {
                 &[Control::Pattern, Control::Radius, Control::Size, Control::Opacity, Control::Colour, Control::Outline]
             }
-            Kind::Text | Kind::Dimension => &[Control::Size, Control::Colour],
+            Kind::Text | Kind::Label(_) | Kind::Dimension => &[Control::Size, Control::Colour],
             Kind::Sticky => &[Control::Paper, Control::Size, Control::Colour],
             Kind::Plug(plug) => plug.controls,
         }
@@ -221,7 +223,7 @@ impl Kind {
                 media::of(style.pen.medium).nib_px() * size.factor()
             }
             Kind::Hatch | Kind::Sweep(Sweep::Window) => HATCH_PX * size.factor(),
-            Kind::Text | Kind::Sticky | Kind::Dimension => em_px(size),
+            Kind::Text | Kind::Label(_) | Kind::Sticky | Kind::Dimension => em_px(size),
             Kind::Erase(Erase::Circle) | Kind::Sweep(Sweep::Circle) => {
                 return Some((Control::Radius, CIRCLE_PX * style.radius.factor()));
             }
@@ -259,7 +261,7 @@ impl Entry {
     pub fn call(&self) -> Option<Call> {
         match self.kind {
             Kind::Plug(plug) => plug.call,
-            Kind::Instant(call) => Some(call),
+            Kind::Label(call) | Kind::Instant(call) => Some(call),
             Kind::Paper => Some(Call::new(crate::pad::setup_call, r#"{"format":"A4","scale":50}"#)),
             _ => None,
         }
@@ -284,8 +286,9 @@ impl Entry {
             Kind::Erase(way) => Box::new(Eraser::new(way)),
             Kind::Hatch => Box::new(Hatcher::new()),
             Kind::Sweep(way) => Box::new(Sweeper::new(way)),
-            Kind::Text => Box::new(Writer::new(false)),
-            Kind::Sticky => Box::new(Writer::new(true)),
+            Kind::Text => Box::new(Writer::new(Writes::Note)),
+            Kind::Label(_) => Box::new(Writer::new(Writes::Label)),
+            Kind::Sticky => Box::new(Writer::new(Writes::Sticky)),
             Kind::Dimension => Box::new(Dimensioner::new()),
             Kind::Compass => Box::new(Compass::new()),
             Kind::Paper => Box::new(Framer::new()),

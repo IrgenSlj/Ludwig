@@ -158,12 +158,20 @@ fn book() -> Book {
                 em: 4.5,
                 extent: v(40.0, 6.0),
                 sticky: Some(Sticky::Mint),
+                lettered: false,
             }),
         ),
         item(
             "k",
             "B",
-            Body::Note(Note { text: String::new(), at: p(0.0, 0.0), em: 1.0, extent: v(1.0, 1.0), sticky: None }),
+            Body::Note(Note {
+                text: String::new(),
+                at: p(0.0, 0.0),
+                em: 1.0,
+                extent: v(1.0, 1.0),
+                sticky: None,
+                lettered: false,
+            }),
         ),
     ];
     let styled = &mut items[6];

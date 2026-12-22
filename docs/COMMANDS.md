@@ -80,7 +80,7 @@ share a construction without sharing its result or the way it is started.
 | edit paper | ✓ | ✓ | a sheet's paper by hand (F13): a corner or an edge resizes it, a drag inside moves it, a page with its drawing; from the sheet's settings, not on the rail; Ludwig's sheets with plot (O4) |
 | print | ✓ | ✓ | new (W3); pages at true scale |
 | match properties | ✓ | ✓ | built in the pad (H6): a tap takes an item's style, each tap on another gives it as one undo step; a hatch gives a hatch its pattern; a tap on empty paper or on the source, or Esc, lets it go |
-| text | ✓ | ✓ | annotation in Ludwig (produce) |
+| text | ✓ | ✓ | a note in the hand's font in Sketch; a label in our lettering in 2D, by hand and by call (D1) |
 | calibrate screen | ✓ | ✓ | true size on screen |
 | ask (chat) | ✓ | ✓ | new (W4); the agent uses this table |
 | display settings | ✓ | ✓ | one record, `ludwig_ops::display` (L19): the keys' look and size, when they rest and wake, motion, contrast; the pad's `display` command sets it whole |
@@ -96,7 +96,7 @@ share a construction without sharing its result or the way it is started.
 **Ludwig only:**
 - **view:** orbit, view, work plane.
 - **2D construction:** polygon, trim, extend, fillet, chamfer, boundary, offset, move edge, mirror, array. Rectangle, Polygon, Trim and Extend are available in Ludwig 2D with [typed arguments and pointer picks](plane/m4-m8.md#m5-rectangle-and-polygon). Fillet and Chamfer use the [two picks and numeric corner lengths](plane/m4-m8.md#m7-fillet-and-chamfer). Offset takes a [path, a side and a distance](PLANE.md#m9-offset-and-m10-array-after-the-2d-acceptance), and Array [columns, rows and a spacing, or a centre, places and a turn](PLANE.md#m9-offset-and-m10-array-after-the-2d-acceptance). Move edge takes straight edges of one path and how far they go: above zero out of a closed path, or left of an open one as it runs. The edges beside them follow on their own lines. By hand, pick the edge, then where it goes; Tab moves the opposite edge as far the other way, about the centre.
-- **on the page:** place view: a figure, a sheet drawn in model mm, shown at 1:N with its middle where it is picked. Tab takes the next figure (L3). New figure, in the sheets, makes one. Pages and figures have different units, so only the sheets that lie with the one worked on show. Dimension and Move edge take the figure's curves through a view.
+- **on the page:** place view: a figure, a sheet drawn in model mm, shown at 1:N with its middle where it is picked. Tab takes the next figure (L3). New figure, in the sheets, makes one; a program over a saved book calls it. Pages and figures have different units, so only the sheets that lie with the one worked on show. Dimension and Move edge take the figure's curves through a view.
 - **solids:** extrude, revolve, loft, sweep, shell, union, subtract, intersect. Extrude is built (L4): a closed path of a figure becomes a part, the closed paths in it its holes.
 - **transform:** move, copy, rotate, scale, align. The pad moves by selection.
 - **site and building:** site, setback, envelope, floors, grid, level.

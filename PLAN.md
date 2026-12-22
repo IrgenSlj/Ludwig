@@ -11,7 +11,7 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode for parts with straight outlines (K2a).
-- **The linked opening** is done but for L6, which waits for its first caller. Next: D1. 3D is a mode of Ludwig's page, on our own
+- **The linked opening** is done but for L6, which waits for its first caller. Next: D2, as the title block (D1b) waits on the owner. 3D is a mode of Ludwig's page, on our own
   kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
@@ -71,6 +71,8 @@ Done 2026-12-22:
   extrudes it and places the view, with no window and no hand.
 - D1, first part, **small letters**: the lettering has a to z, a word space, ² and ³ and the marks of plain writing, on the
   standard's grid (7 high, tails 3).
+- D1, last part, **a label**: the text key in 2D and the call `text` letter a label; it is changed the same two ways, scaled
+  and moved as a note is, and issued as strokes. A figure is labelled on the page that shows it.
 
 | Step | Work | Done when |
 |---|---|---|
@@ -80,7 +82,6 @@ Done 2026-12-22:
 
 | Step | Work | Done when |
 |---|---|---|
-| D1 | A label on Ludwig's drawings | Text in our lettering is placed and changed by hand and by call, on a page and in a figure, and issues as SVG and PDF. A character the lettering lacks is refused by name. |
 | D1b | A title block | Placed by hand and by call, and issued as SVG and PDF. Waits on the owner: what the block holds ([BACKLOG](docs/BACKLOG.md#waiting-on-the-owner)). |
 | D2 | DXF out, then in, for a stated subset | The linked opening's sheets open in an independent reader with true sizes and arcs kept as arcs. Each loss is listed. Research the subset first. |
 

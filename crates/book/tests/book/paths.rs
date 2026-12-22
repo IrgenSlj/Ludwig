@@ -126,7 +126,14 @@ fn a_reshaped_path_holds_its_place_in_its_coordinates_and_undo_brings_both_back(
         sheet: sheet.clone(),
         id: ItemId("n".into()),
         pen: Pen::default(),
-        body: Body::Note(Note { text: "door".into(), at: p(0.0, 0.0), em: 3.0, extent: Vec2::ZERO, sticky: None }),
+        body: Body::Note(Note {
+            text: "door".into(),
+            at: p(0.0, 0.0),
+            em: 3.0,
+            extent: Vec2::ZERO,
+            sticky: None,
+            lettered: false,
+        }),
     };
     let line = path::Path::new(p(0.0, 0.0), &[Span::Line { to: p(1.0, 0.0) }], Tol::RESOLUTION).unwrap();
     let not = Edit::Reshape { sheet, id: ItemId("n".into()), path: line };

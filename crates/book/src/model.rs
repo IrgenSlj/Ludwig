@@ -17,6 +17,7 @@ use crate::view::Home;
 use crate::{Point2, Vec2};
 use ludwig_material::pattern::Family;
 pub use ludwig_math::area::Span;
+use ludwig_plane::letter;
 use ludwig_plane::path;
 use ludwig_plane::snap::On;
 
@@ -262,8 +263,12 @@ impl Sticky {
 
 /// Line height of note text, in em.
 pub const NOTE_LINE: f64 = 1.3;
+/// The lettering's height in em, a capital as tall as one in the hand's font.
+pub const CAPITAL: f64 = 0.7;
+/// A line's base line below its top, in em: the hand font's, and where it puts a lettered line's capitals in the middle.
+pub const BASELINE: f64 = 1.0;
 
-/// A typed note: text on the sheet, or on a sticky note's paper.
+/// A typed note: text on the sheet, or on a sticky note's paper; or a drawing's label, in our own lettering.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Note {
     pub text: String,
@@ -275,9 +280,29 @@ pub struct Note {
     pub extent: Vec2,
     /// The paper, for a sticky note.
     pub sticky: Option<Sticky>,
+    /// A label (D1): drawn in the lettering, as strokes, so a page issues it. Else it is in the hand's font.
+    pub lettered: bool,
 }
 
 impl Note {
+    /// A label: `text` lettered at `em` from the top left `at`, its box as wide as its widest line is lettered, or as
+    /// a note's estimate when the lettering lacks one of its characters.
+    pub fn label(text: String, at: Point2, em: f64) -> Note {
+        let wider = |w: f64, line| letter::width(line, CAPITAL).ok().map(|l| w.max(l));
+        let width = text.split('\n').try_fold(0.0, wider);
+        Note { lettered: true, ..Self::sized(text, at, em, width, None) }
+    }
+
+    /// The same note with another text, `width` its widest line in em as the client measured it; a label measures
+    /// its own.
+    pub fn saying(&self, text: String, width: Option<f64>) -> Note {
+        if self.lettered {
+            Self::label(text, self.at, self.em)
+        } else {
+            Self::sized(text, self.at, self.em, width, self.sticky)
+        }
+    }
+
     /// The margin between the box and the text, in em.
     pub fn margin(sticky: Option<Sticky>) -> f64 {
         if sticky.is_some() { 0.6 } else { 0.15 }
@@ -303,7 +328,7 @@ impl Note {
         let width = width.filter(|w| w.is_finite() && *w >= 0.0).unwrap_or(widest * 0.56).max(1.0);
         let m = 2.0 * Self::margin(sticky);
         let extent = Vec2::new((width + m) * em, (lines * NOTE_LINE + m) * em);
-        Note { text, at, em, extent, sticky }
+        Note { text, at, em, extent, sticky, lettered: false }
     }
 }
 

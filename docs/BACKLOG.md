@@ -22,6 +22,9 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **The title block (D1b).** What should it hold, and where does it sit? A suggestion to change: studio, project, drawing
   title, drawing number, revision, date and drawn by, all typed once; scale and paper size read from the sheet, so they
   can't be wrong. A strip along the bottom right, in our lettering. Does your studio have one to follow?
+- **A label's height by hand (D1).** It follows the size key at the zoom you work at, as a dimension's number does, so on
+  paper it comes out as 3.33 mm, say. Should labels and dimensions on a page take the nearest standard height instead
+  (1.8, 2.5, 3.5, 5, 7, 10 mm)? Until answered: as now. An agent always gives the height in mm.
 - **Letters with accents (D1).** The lettering writes English, digits and signs such as m². Which other languages do your
   drawings need (ä ö ü ß, é è ç, others)? Until answered: English, and another letter is refused by name.
 - **The agent's look (N3.7d).** The design prompt is written (V90). Two parts hold the build: how a proposal shows on the

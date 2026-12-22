@@ -374,6 +374,8 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
         Edit::Retext { sheet, id, text, extent } => {
             let item = live_item(book, &sheet, &id)?;
             let body = match item.body.clone() {
+                // A label's box is its lettering's, whoever asks.
+                Body::Note(n) if n.lettered => Body::Note(n.saying(text, None)),
                 Body::Note(n) => Body::Note(Note { text, extent, ..n }),
                 // Typed over, a measured number is kept as typed.
                 Body::Dimension(d) => Body::Dimension(Dimension { text, number: Number::Typed, ..d }),

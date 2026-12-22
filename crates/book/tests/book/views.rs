@@ -352,7 +352,14 @@ fn width(book: &Book, view: &str) -> Body {
 /// The scene with the opening's width laid through both views, and a note on the paper.
 fn dimensioned() -> (Book, History) {
     let (mut book, mut h) = scene();
-    let note = Note { text: "Oak".into(), at: p(150.0, 20.0), em: 3.0, extent: Vec2::new(9.0, 4.0), sticky: None };
+    let note = Note {
+        text: "Oak".into(),
+        at: p(150.0, 20.0),
+        em: 3.0,
+        extent: Vec2::new(9.0, 4.0),
+        sticky: None,
+        lettered: false,
+    };
     let edits = vec![
         add("p", "d50", width(&book, "far")),
         add("p", "d10", width(&book, "near")),

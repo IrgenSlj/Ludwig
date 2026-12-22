@@ -9,10 +9,10 @@ use crate::dimension;
 use crate::hatch::{self, Mark};
 use crate::hit::{Take, Window};
 use crate::media;
-use crate::model::{Body, Dimension, Hatch, Item, Line, Note, Path, Place, Sticky};
+use crate::model::{BASELINE, Body, CAPITAL, Dimension, Hatch, Item, Line, NOTE_LINE, Note, Path, Place, Sticky};
 use crate::outline::{self, Kept, Node};
 use crate::pen::{Colour, Dash, Outline, Pen, Size};
-use crate::{Point2, Vec2};
+use crate::{Dir2, Point2, Vec2};
 use ludwig_plane::letter;
 
 /// A colour as `0xRRGGBBAA`.
@@ -267,7 +267,8 @@ fn number(d: &Dimension, colour: Rgba) -> Vec<Part> {
     }
 }
 
-/// What a note draws: a sticky note's paper with a faint shadow, then its text in the pen's colour.
+/// What a note draws: a sticky note's paper with a faint shadow, then its text in the pen's colour, in the hand's
+/// font; a label's as the lettering's strokes, each a tenth of its height wide.
 pub fn note(n: &Note, pen: Pen, place: &Place) -> Vec<Part> {
     let mut out = Vec::new();
     let corners = n.corners().map(|p| place.apply(p));
@@ -281,9 +282,28 @@ pub fn note(n: &Note, pen: Pen, place: &Place) -> Vec<Part> {
         });
     }
     let at = n.text_at();
+    if n.lettered
+        && let Some(strokes) = lettered(n, at)
+    {
+        let width = letter::LINE * CAPITAL * n.em / letter::HEIGHT * place.scale();
+        let stroke =
+            |path| Part { geom: Geom::Path { path, place: *place, width, dash: Dash::Solid }, colour: colour(pen) };
+        out.extend(strokes.into_iter().map(stroke));
+        return out;
+    }
     let frame = [at, Point2::new(at.x + n.em, at.y), Point2::new(at.x, at.y - n.em)].map(|p| place.apply(p));
     out.push(Part { geom: Geom::Text { frame, corners, text: n.text.clone() }, colour: colour(pen) });
     out
+}
+
+/// A label's strokes, its first line's top left at `at`; `None` where the lettering cannot set it.
+fn lettered(n: &Note, at: Point2) -> Option<Vec<ludwig_plane::path::Path>> {
+    let mut out = Vec::new();
+    for (i, line) in n.text.split('\n').enumerate() {
+        let base = Point2::new(at.x, at.y - (i as f64 * NOTE_LINE + BASELINE) * n.em);
+        out.extend(letter::set(line, CAPITAL * n.em, base, Dir2::X, letter::Anchor::Start).ok()?.paths);
+    }
+    Some(out)
 }
 
 /// A reading's text with its top left at `at`, at the note size of the pen's size and in its colour, `units_per_px`

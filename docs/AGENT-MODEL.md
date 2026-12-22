@@ -115,6 +115,9 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
 - **Another sheet** (L5): `inspect` with a `sheet` works on it from then on, so a program with a saved book draws in a
   figure and on the page that shows it. It stays there when the file is read again. Beside a person the sheet is
   theirs to choose: any other is refused, `other_sheet`.
+- **A label** (D1): the row `text` letters a text at a height, its first base line starting at a point or its box centred on
+  one; with an `item` that label says something else. A character the lettering lacks is refused by name. A figure's
+  label goes on the page that shows it, since a view shows no text.
 - **A new figure** (L5): over a saved book the row `new_figure` makes one, and the proposal names its id to open it by. In an
   open window the row is not offered: the sheets are the person's to add to (`other_sheet`).
 - **The page's side** (N3.7b, `apps/pad/beside.js`): opened by the program with a token in the address fragment, the

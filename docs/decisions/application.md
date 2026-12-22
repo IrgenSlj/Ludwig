@@ -243,6 +243,11 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   face through a font reader (a dependency or about 600 lines of our own, and curves to convert); a fixed fine line
   for dimensions (the owner's choice).
 - **Would reverse:** an owner request for a typeface on drawings; a dimension style setting in the display record.
+- **Built (D1, 2026-12-22):** a label is a note that is lettered (`Note::lettered`), so typing, moving, cutting and undo are
+  the note's own; its box is reckoned from the lettering, never from what a client measured. Text in a drawing mode and
+  the call `text` make labels; Sketch keeps the hand's font. By hand a character the lettering lacks keeps the whole
+  label in the hand's font, and the person is told, since losing typed text is worse; a call is refused. A figure's label
+  stays on the figure, as text has one height and a figure shows at several scales.
 
 ## An agent drives the 2D commands by references and batches, the hand by tools (D5, 2026-12-13)
 

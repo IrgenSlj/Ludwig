@@ -36,7 +36,7 @@ pub use polyline::Polyline;
 pub use region::Region;
 pub use select::Select;
 pub use sweeper::{Sweep, Sweeper};
-pub use writer::Writer;
+pub use writer::{Writer, Writes};
 
 use crate::gesture::Point;
 use crate::instrument::{Scope, Shown};

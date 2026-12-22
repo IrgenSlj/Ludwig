@@ -13,7 +13,7 @@
 //!   extension line along each radius where the arc does not reach its point; the arc length's sign before its
 //!   number, drawn, since no face carries it.
 
-use crate::model::{Dimension, DimensionKind};
+use crate::model::{BASELINE, CAPITAL, Dimension, DimensionKind};
 use crate::{Dir2, Point2, Vec2};
 use ludwig_math::num;
 use ludwig_plane::letter;
@@ -23,13 +23,10 @@ use std::f64::consts::FRAC_1_SQRT_2;
 const REACH: f64 = 0.8;
 const PAST: f64 = 0.4;
 const TICK: f64 = 0.5;
-/// In em: the gap from the line to the number's base line, and the number's lettering height, a capital as tall as
-/// one in the hand's font.
+/// In em: the gap from the line to the number's base line, and the number's lettering height.
 const GAP: f64 = 0.3;
-const HEIGHT: f64 = 0.7;
-/// In em: the hand font's base line below the top of its frame (the painter's), and a character's width in it, a
-/// note's estimate, for a number the lettering cannot set.
-const BASELINE: f64 = 1.0;
+const HEIGHT: f64 = CAPITAL;
+/// In em: a character's width in the hand's font, a note's estimate, for a number the lettering cannot set.
 const FIGURE: f64 = 0.56;
 /// In em, with a placement: the gap between a point and its extension line, and the extension line past the line.
 const OFF: f64 = 0.3;

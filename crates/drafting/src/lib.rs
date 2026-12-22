@@ -15,6 +15,7 @@ mod cut;
 mod dimension;
 mod extrude;
 mod figure;
+mod label;
 mod look;
 pub mod mark;
 mod move_edge;
@@ -52,7 +53,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 25] = [
+pub static ENTRIES: [Entry; 26] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -330,6 +331,13 @@ pub static ENTRIES: [Entry; 25] = [
                 r#"{"a":{"on":"end","curve":{"item":"wall"},"t":0},"b":{"on":"end","curve":{"item":"wall"},"t":1},"line":{"on":"end","curve":{"item":"beam"},"t":0},"along":0,"text":"3000"}"#,
             )),
         }),
+        medium: None,
+    },
+    Entry {
+        id: "text",
+        cmd: &shared::TEXT,
+        name: "Text",
+        kind: Kind::Label(Call::new(label::call, r#"{"text":"Living room\n24.5 m²","middle":[105,150],"height":3.5}"#)),
         medium: None,
     },
     Entry {

@@ -30,6 +30,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("array", &["items", "columns", "rows", "spacing", "base", "count", "degrees"]),
     ("hatch", &["at", "material"]),
     ("dimension", &["view", "measures", "a", "b", "c", "line", "along", "text"]),
+    ("text", &["text", "height", "start", "middle", "item"]),
     ("new_figure", &["name"]),
     ("place_view", &["figure", "scale", "middle"]),
     ("extrude", &["outline", "depth", "holes", "name", "origins"]),
@@ -56,7 +57,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "middle",
-        r##"{"$ref":"#/$defs/ref","description":"Where on the page the middle of what the figure shows goes, in paper mm."}"##,
+        r##"{"$ref":"#/$defs/ref","description":"Where the middle goes: of what a placed figure shows, in paper mm; of a label's box, in the sheet's units."}"##,
     ),
     (
         "outline",
@@ -95,7 +96,10 @@ const FIELDS: &[(&str, &str)] = &[
         "tangent",
         r##"{"type":"array","items":{"$ref":"#/$defs/pick"},"minItems":2,"maxItems":3,"description":"Curves it touches: two with a radius, or three."}"##,
     ),
-    ("start", r##"{"$ref":"#/$defs/ref"}"##),
+    (
+        "start",
+        r##"{"$ref":"#/$defs/ref","description":"Where an arc starts; where a label's first base line starts."}"##,
+    ),
     ("end", r##"{"$ref":"#/$defs/ref"}"##),
     ("ccw", r#"{"type":"boolean","description":"Counter-clockwise from start to end."}"#),
     (
@@ -129,7 +133,10 @@ const FIELDS: &[(&str, &str)] = &[
         "setbacks",
         r#"{"type":"array","items":{"type":"number","exclusiveMinimum":0},"minItems":2,"maxItems":2,"description":"Along the first pick's curve, then the second's."}"#,
     ),
-    ("item", r#"{"type":"string","minLength":1,"description":"The id of the path to offset."}"#),
+    (
+        "item",
+        r#"{"type":"string","minLength":1,"description":"The id of the path to offset, or of the label that says something else."}"#,
+    ),
     ("distance", r#"{"type":"number","exclusiveMinimum":0,"description":"In the sheet's units."}"#),
     (
         "edges",
@@ -190,7 +197,11 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "text",
-        r#"{"type":"string","description":"The number as typed. Left out, it is measured in whole millimetres, which needs a sheet to scale."}"#,
+        r#"{"type":"string","description":"What a label says, \\n between lines; or a dimension's number as typed. Left out, the number is measured in whole millimetres, which needs a sheet to scale."}"#,
+    ),
+    (
+        "height",
+        r#"{"type":"number","exclusiveMinimum":0,"description":"How high a label's capitals are, in the sheet's units: 3.5 on a page is usual. Label a figure on the page that shows it: a view shows no text."}"#,
     ),
 ];
 

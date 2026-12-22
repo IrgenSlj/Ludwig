@@ -91,8 +91,14 @@ fn a_place_is_folded_in_and_goes_back_to_identity() {
 fn a_copy_leaves_the_original_and_other_items_move_by_their_place() {
     let r = Rig::new(Catalogue::with(&ENTRIES));
     let sheet = r.sheet().clone();
-    let note =
-        Body::Note(Note { text: "door".into(), at: Point2::new(1.0, 2.0), em: 3.0, extent: Vec2::ZERO, sticky: None });
+    let note = Body::Note(Note {
+        text: "door".into(),
+        at: Point2::new(1.0, 2.0),
+        em: 3.0,
+        extent: Vec2::ZERO,
+        sticky: None,
+        lettered: false,
+    });
     let pen = item(r.pad.book(), &sheet, "wall").pen();
     let add = Edit::Add { sheet: sheet.id(), id: ItemId("n".into()), pen, body: note.clone() };
     let book = committed(r.pad.book(), vec![add]);
@@ -135,7 +141,14 @@ fn a_batch_that_would_break_or_miss_an_item_carries_nothing() {
     let book = committed(r.pad.book(), edits);
     let turned = path(item(&book, &sheet, "arc")).spans().next().unwrap();
     assert!(matches!(turned, Span::Arc { ccw: false, .. }), "a mirror turns the arc round");
-    let note = Body::Note(Note { text: "n".into(), at: Point2::ORIGIN, em: 3.0, extent: Vec2::ZERO, sticky: None });
+    let note = Body::Note(Note {
+        text: "n".into(),
+        at: Point2::ORIGIN,
+        em: 3.0,
+        extent: Vec2::ZERO,
+        sticky: None,
+        lettered: false,
+    });
     let pen = item(r.pad.book(), &sheet, "wall").pen();
     let book = committed(r.pad.book(), vec![Edit::Add { sheet: sheet.id(), id: ItemId("n".into()), pen, body: note }]);
     let with_note = book.sheet(&sheet.id()).unwrap();

@@ -1,18 +1,20 @@
-//! Text and sticky notes.
+//! Text, sticky notes and a drawing's labels.
 //!
 //! A tap on paper opens a new note there; a tap on a note opens it. While a note is open the client shows a text
 //! field over it ([`Status::editing`]) and sends what is typed as [`Act::Text`]; the tool keeps the text and the
 //! measured width and commits when the note closes: a tap elsewhere, the tool put down, Enter with a modifier in
 //! the client. An emptied note is deleted. Escape drops the change. The pen gives the text its colour; the style's
-//! paper makes a sticky note.
+//! paper makes a sticky note. A label is typed the same way and drawn in the lettering once it closes; one with a
+//! character the lettering lacks is kept in the hand's font, and the person is told.
 
 use super::{Act, Cx, Draft, Editing, Event, Outcome, Status, Tool, under};
 use crate::Point2;
 use ludwig_book::edit::Edit;
-use ludwig_book::model::{Body, ItemId, Note, Place, Sticky};
+use ludwig_book::model::{Body, CAPITAL, ItemId, Note, Place, Sticky};
 use ludwig_book::paint::{self, Geom, Part, SELECT};
 use ludwig_book::pen::Pen;
 use ludwig_book::pen::em_px;
+use ludwig_plane::letter;
 
 /// How far past a note a tap still opens it, screen px.
 const REACH_PX: f64 = 4.0;
@@ -32,16 +34,26 @@ struct Open {
     was: String,
 }
 
+/// What a tap on bare paper opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Writes {
+    Note,
+    Sticky,
+    Label,
+}
+
+const NOT_LETTERED: &str =
+    "the lettering lacks a character here: the label stays in the hand's font, and a page leaves it out";
+
 #[derive(Clone, Debug)]
 pub struct Writer {
-    sticky: bool,
+    writes: Writes,
     open: Option<Open>,
 }
 
 impl Writer {
-    /// A text tool, or with `sticky` a sticky-note tool.
-    pub fn new(sticky: bool) -> Self {
-        Self { sticky, open: None }
+    pub fn new(writes: Writes) -> Self {
+        Self { writes, open: None }
     }
 
     /// Opens the note under `p`, if there is one.
@@ -60,10 +72,13 @@ impl Writer {
 
     /// Opens a new note whose first line starts at `p`.
     fn open_new(&mut self, p: Point2, cx: &Cx) {
-        let sticky = self.sticky.then_some(cx.style.sticky);
+        let sticky = (self.writes == Writes::Sticky).then_some(cx.style.sticky);
         let em = em_px(cx.style.pen.size) * cx.units_per_px;
         let m = Note::margin(sticky) * em;
-        let note = Note::sized(String::new(), Point2::new(p.x - m, p.y + m), em, Some(0.0), sticky);
+        let note = Note {
+            lettered: self.writes == Writes::Label,
+            ..Note::sized(String::new(), Point2::new(p.x - m, p.y + m), em, Some(0.0), sticky)
+        };
         self.open = Some(Open {
             id: None,
             place: Place::IDENTITY,
@@ -79,29 +94,28 @@ impl Writer {
         let Some(open) = self.open.take() else { return Outcome::clear() };
         let sheet = cx.sheet.clone();
         let text = open.note.text.trim_end().to_string();
+        let note = open.note.saying(text.clone(), open.width);
+        let lacking = note.lettered && note.text.split('\n').any(|l| letter::width(l, CAPITAL).is_err());
         let edits = match open.id {
             Some(id) if text.trim().is_empty() => vec![Edit::Delete { sheet, id }],
             Some(_) if text == open.was => Vec::new(),
-            Some(id) => {
-                let n = &open.note;
-                let extent = Note::sized(text.clone(), n.at, n.em, open.width, n.sticky).extent;
-                vec![Edit::Retext { sheet, id, text, extent }]
-            }
+            Some(id) => vec![Edit::Retext { sheet, id, text, extent: note.extent }],
             None if text.trim().is_empty() => Vec::new(),
             None => {
-                let n = &open.note;
-                let body = Body::Note(Note::sized(text, n.at, n.em, open.width, n.sticky));
+                let body = Body::Note(note);
                 vec![Edit::Add { id: cx.ids.item(cx.book.sheet(cx.sheet)), sheet, pen: open.pen, body }]
             }
         };
-        Outcome::commit(edits)
+        let refusal = (lacking && !edits.is_empty()).then_some(NOT_LETTERED);
+        Outcome { refusal, ..Outcome::commit(edits) }
     }
 
     /// The open note's paper and a thin frame around it; its text is in the client's field. The note as stored
     /// is hidden meanwhile.
     fn draft(&self) -> Outcome {
         let Some(open) = &self.open else { return Outcome::clear() };
-        let mut parts: Vec<Part> = paint::note(&open.note, open.pen, &open.place)
+        let paper = Note { lettered: false, ..open.note.clone() };
+        let mut parts: Vec<Part> = paint::note(&paper, open.pen, &open.place)
             .into_iter()
             .filter(|p| !matches!(p.geom, Geom::Text { .. }))
             .collect();
@@ -140,8 +154,7 @@ impl Tool for Writer {
 
     fn act(&mut self, act: &Act, _cx: &mut Cx) -> Outcome {
         let (Act::Text { text, width }, Some(open)) = (act, &mut self.open) else { return Outcome::default() };
-        let n = &open.note;
-        open.note = Note::sized(text.clone(), n.at, n.em, *width, n.sticky);
+        open.note = open.note.saying(text.clone(), *width);
         open.width = *width;
         self.draft()
     }
