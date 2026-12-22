@@ -1,0 +1,173 @@
+//! What the exports do: one book's solids and one view of them, with the answers in the forms a page reads. Facts go
+//! out as JSON, and what a graphics buffer takes as bytes.
+
+use ludwig_book::json::{self, Out, ToJson};
+use ludwig_book::model::{Book, PartId};
+use ludwig_engine::solids::{Face, Placed, Solids};
+use ludwig_engine::view::View;
+use ludwig_kernel::SolidKernel;
+
+pub struct Host {
+    solids: Solids,
+    /// What the parts are called, in the solids' order.
+    names: Vec<String>,
+    view: View,
+}
+
+impl Default for Host {
+    fn default() -> Self {
+        let solids = Solids::new(Box::new(SolidKernel::default()));
+        Self { solids, names: Vec::new(), view: View::new(1.0, 1.0) }
+    }
+}
+
+/// How the pointer or the page moves the view.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Move {
+    Orbit { dx: f64, dy: f64 },
+    Pan { dx: f64, dy: f64 },
+    Zoom { x: f64, y: f64, by: f64 },
+    Resize { width: f64, height: f64 },
+    Fit,
+}
+
+impl Move {
+    /// By the number the page sends (`apps/pad/solid.js`, `MOVE`).
+    pub fn of(kind: u32, a: f64, b: f64, c: f64) -> Option<Self> {
+        Some(match kind {
+            0 => Move::Orbit { dx: a, dy: b },
+            1 => Move::Pan { dx: a, dy: b },
+            2 => Move::Zoom { x: a, y: b, by: c },
+            3 => Move::Resize { width: a, height: b },
+            4 => Move::Fit,
+            _ => return None,
+        })
+    }
+}
+
+impl Host {
+    /// Follows the book in `text` (`Book::of_parts` is enough of it): the parts as JSON, and which were built anew. A
+    /// book that does not read leaves the solids as they were.
+    pub fn follow(&mut self, text: &[u8]) -> Result<String, String> {
+        let text = std::str::from_utf8(text).map_err(|_| "the book is not UTF-8 text".to_owned())?;
+        let book = Book::from_json(text).map_err(|e| e.to_string())?;
+        let anew = self.solids.follow(&book);
+        self.names = book.parts.iter().filter(|p| !p.meta.deleted).map(|p| p.def.name.clone()).collect();
+        Ok(json::to_string(&Report { host: self, anew }))
+    }
+
+    /// The mesh of the part at `i`, little endian: how many corners, triangle indices and line ends it has, each a
+    /// `u32`; the corners, each a place and a normal in `f32`; the indices, `u32`; the edges' line ends, `f32`.
+    pub fn mesh(&self, i: usize) -> Vec<u8> {
+        let Some((_, Ok(Placed { shape, .. }))) = self.solids.parts().get(i) else { return Vec::new() };
+        let mesh = &shape.mesh;
+        let lines: Vec<[f32; 3]> = mesh.edges.iter().flat_map(|e| e.windows(2).flatten().copied()).collect();
+        let counts = [mesh.positions.len(), mesh.triangles.len() * 3, lines.len()].map(|n| n as u32);
+        let corners = mesh.positions.iter().zip(&mesh.normals).flat_map(|(p, n)| p.iter().chain(n));
+        let whole = counts.iter().map(|n| n.to_le_bytes());
+        let floats = corners.map(|x| x.to_le_bytes());
+        let indices = mesh.triangles.iter().flatten().map(|i| i.to_le_bytes());
+        whole.chain(floats).chain(indices).chain(lines.iter().flatten().map(|x| x.to_le_bytes())).flatten().collect()
+    }
+
+    pub fn turn(&mut self, by: Move) {
+        match by {
+            Move::Orbit { dx, dy } => self.view.orbit(dx, dy),
+            Move::Pan { dx, dy } => self.view.pan(dx, dy),
+            Move::Zoom { x, y, by } => self.view.zoom([x, y], by),
+            Move::Resize { width, height } => self.view.resize(width, height),
+            Move::Fit => self.view.fit(self.solids.parts()),
+        }
+    }
+
+    /// What to paint each place of each part with, in order, little endian: the 16 numbers to clip space by columns,
+    /// then the way to the eye, `f32`.
+    pub fn looks(&self) -> Vec<u8> {
+        let looks = self.view.looks(self.solids.parts());
+        let numbers = looks.iter().flatten().flat_map(|look| look.clip.iter().chain(&look.eye));
+        numbers.flat_map(|x| x.to_le_bytes()).collect()
+    }
+
+    /// The face under a point of the screen, as JSON; empty when there is none.
+    pub fn pick(&self, x: f64, y: f64) -> String {
+        let parts = self.solids.parts();
+        let Some(pick) = self.view.pick(parts, [x, y]) else { return String::new() };
+        let at = parts.iter().position(|(id, _)| *id == pick.part).expect("the pick is one of the parts");
+        let faces = parts[at].1.as_ref().map_or(&[][..], |placed| &placed.shape.faces[pick.face]);
+        json::to_string(&Picked { part: &pick.part, name: &self.names[at], place: pick.place, faces })
+    }
+}
+
+struct Report<'a> {
+    host: &'a Host,
+    anew: Vec<PartId>,
+}
+
+impl ToJson for Report<'_> {
+    fn write(&self, out: &mut Out) {
+        let of = |(i, name): (usize, &'_ String)| {
+            let (id, made) = &self.host.solids.parts()[i];
+            Row {
+                id: id.0.clone(),
+                name: name.clone(),
+                anew: self.anew.contains(id),
+                method: self.host.solids.method(),
+                made,
+            }
+        };
+        let rows: Vec<Row> = self.host.names.iter().enumerate().map(of).collect();
+        out.obj().field("parts", &rows);
+    }
+}
+
+/// One part for the page: its measures and how they were made, apart from whether the solid passed its checks.
+struct Row<'a> {
+    id: String,
+    name: String,
+    anew: bool,
+    method: &'static str,
+    made: &'a Result<Placed, ludwig_engine::model::CommandError>,
+}
+
+impl ToJson for Row<'_> {
+    fn write(&self, out: &mut Out) {
+        let mut o = out.obj();
+        o.field("id", &self.id).field("name", &self.name).field("anew", &self.anew);
+        match self.made {
+            Ok(Placed { shape, places }) => {
+                let m = &shape.measures;
+                let size: [f64; 3] = std::array::from_fn(|k| m.max[k] - m.min[k]);
+                o.field("places", &places.len())
+                    .field("size", &size)
+                    .field("volume", &m.volume_mm3)
+                    .field("area", &m.area_mm2)
+                    .field("measured", &self.method)
+                    .field("checked", &m.verified);
+            }
+            Err(why) => {
+                o.field("refused", &why.code).field("why", &why.detail);
+            }
+        }
+    }
+}
+
+struct Picked<'a> {
+    part: &'a PartId,
+    name: &'a String,
+    place: usize,
+    /// One name is the face's own; none or several mean it has none.
+    faces: &'a [Face],
+}
+
+impl ToJson for Picked<'_> {
+    fn write(&self, out: &mut Out) {
+        let mut o = out.obj();
+        o.field("part", &self.part.0).field("name", self.name).field("place", &self.place);
+        match self.faces {
+            [Face::Start] => o.field("face", &"start"),
+            [Face::End] => o.field("face", &"end"),
+            [Face::Side(key)] => o.field("face", &"side").field("item", &key.item.0).field("span", &key.span),
+            many => o.field("names", &many.len()),
+        };
+    }
+}

@@ -164,6 +164,14 @@ pub extern "C" fn pad_call(len: u32) -> u32 {
     with(|b| b.call(len as usize))
 }
 
+/// Writes the parts for the 3D module (`Bridge::parts`).
+#[cfg(feature = "drafting")]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_parts() -> u32 {
+    with(|b| b.parts())
+}
+
 /// Commits the proposal (`Bridge::commit`).
 #[cfg(feature = "drafting")]
 #[allow(unsafe_code)]

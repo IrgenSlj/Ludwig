@@ -34,6 +34,7 @@ The live graph for a host depends on its selected features.
 | cli | 6 | Native entry point, saved books, direct agent, stdio and HTTP hosts, comparison runner and backend selection | agent, book, drafting, engine, geometry, geometry-occt, geometry-truck*, kernel, llm, mcp, preview, qualify, sketchbook | — |
 | sketchbook-web | 6 | Pad and drafting Wasm exports, drafting imports for deferred analysis | drafting*, sketchbook | — |
 | analysis-web | 6 | Wasm export for region queries after first paint | plane | math |
+| solid-web | 6 | The 3D module of the page: the open book's parts as solids on the own kernel, and the view they are seen and picked in, loaded when 3D is first opened | book, engine, kernel | math, plane |
 | preview-web | 6 | Test site worker bridge over a browser session | engine, geometry-truck, preview | — |
 
 ## Migration boundaries
@@ -77,7 +78,8 @@ as data or a module in its owner. Extract only a tested dependency boundary. See
   `docs/SKETCHBOOK.md`).
 - Imports point to the same or a lower layer. Both `engine` and the adapters import the contract in
   `geometry`. The host supplies the implementation. Only adapters and host selection name a concrete
-  kernel at runtime. The two comparison consumers are `cli` and the test site's `preview-web`.
+  kernel at runtime. The two comparison consumers are `cli` and the test site's `preview-web`; `solid-web` runs the
+  own kernel.
   Only `cli` imports `qualify`. The native drawing path runs `cli` → `mcp` → `agent` → `sketchbook`.
   The host supplies drafting tools. Keep `mcp` independent of any session implementation.
 - `apps/web/index.html` is the browser client: one file, hand-written WebGL2, no

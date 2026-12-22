@@ -1,0 +1,29 @@
+[package]
+name = "ludwig-solid-web"
+description = "The 3D module of Ludwig's page: the parts of the open book as solids, and the view they are seen in, loaded when 3D is first opened."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.agora]
+layer = 6
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+# Its tests are in tests/; layering.rs refuses one in src/.
+test = false
+
+[dependencies]
+ludwig-book = { path = "../book" }
+ludwig-engine = { path = "../engine" }
+ludwig-kernel = { path = "../kernel" }
+
+[dev-dependencies]
+ludwig-math = { path = "../math" }
+ludwig-plane = { path = "../plane" }
+serde_json = "1"

@@ -447,6 +447,12 @@ impl Bridge {
         self.put(json.as_bytes())
     }
 
+    /// Writes the parts and the paths they are made from (`Book::of_parts`), as a book; returns its length.
+    pub fn parts(&mut self) -> u32 {
+        let json = self.pad.book().of_parts().to_json();
+        self.put(json.as_bytes())
+    }
+
     /// Writes the active sheet's issued page as SVG (`page::svg`), or as PDF (`page::pdf`) when `pdf`, and returns
     /// its length, or [`REFUSED`] plus the length of the page refusal.
     pub fn page(&mut self, pdf: bool) -> u32 {

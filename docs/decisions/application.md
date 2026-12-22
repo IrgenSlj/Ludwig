@@ -37,6 +37,9 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   others as holes, a depth, and one plane for each place it stands. It is versioned, undone and merged as an item is.
   The book checks a part when it is written and never works out its shape. A path opened or deleted later leaves the
   part as written, and the engine says why it has no shape. A book without parts keeps its bytes.
+- **Built (L5, fourth part, 2026-12-22):** the page's 3D is a module of its own, `solid.wasm` (`crates/solid-web`, our own
+  kernel, 132 KB gzip), fetched when 3D is first opened. After each change it gets the parts and the few paths they name
+  (`Book::of_parts`), never the ink, and gives back facts as JSON and meshes as bytes. It holds no book of its own.
 - **Built (L5, third part, 2026-12-22):** the view of the solids is reckoned in `engine::view`: turn, move, zoom, fit,
   the painter's matrices and the face under the pointer, named by its curve. It is parallel, as a drawn axonometric is,
   so a zoom means mm per px as on a sheet and a pick is one straight line. All in f64 about the middle of the view, so a

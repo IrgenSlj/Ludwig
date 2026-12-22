@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Where a wasm module's bytes go: its sections, then its code by crate, by module and by function.
 //
-//   node tools/wasm-size.mjs pad|drafting|analysis [--top N] [--json FILE]
+//   node tools/wasm-size.mjs pad|drafting|analysis|solid [--top N] [--json FILE]
 //   node tools/wasm-size.mjs some.wasm [--top N]
 //
 // A module named by its page builds as tools/pad.sh builds it, with the function names kept (the wasm profile
@@ -17,6 +17,7 @@ const BUILDS = {
   pad: ['ludwig-sketchbook-web', [], 'ludwig_sketchbook_web'],
   drafting: ['ludwig-sketchbook-web', ['--features', 'drafting'], 'ludwig_sketchbook_web'],
   analysis: ['ludwig-analysis-web', [], 'ludwig_analysis_web'],
+  solid: ['ludwig-solid-web', [], 'ludwig_solid_web'],
 };
 
 const args = process.argv.slice(2);
@@ -28,7 +29,7 @@ const top = Number(flag('--top', 25));
 const json = flag('--json', null);
 const target = args[0];
 if (!target) {
-  console.error('usage: node tools/wasm-size.mjs pad|drafting|analysis|FILE.wasm [--top N] [--json FILE]');
+  console.error('usage: node tools/wasm-size.mjs pad|drafting|analysis|solid|FILE.wasm [--top N] [--json FILE]');
   process.exit(2);
 }
 

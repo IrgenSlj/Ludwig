@@ -80,8 +80,8 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 RUSTFLAGS="-D warnings" cargo test --workspace --locked -q --no-fail-fast
 cargo deny check                                         # current comparison graph: OCCT, no Truck, no preview-web
 cargo test --target wasm32-wasip1 --no-fail-fast -p ludwig-math -p ludwig-plane -p ludwig-kernel -p ludwig-book -p ludwig-sketchbook -p ludwig-drafting -p ludwig-material
-tools/pad.sh && node tools/pad-check.mjs                 # builds the pad's three modules, drives them
-node tools/wasm-size.mjs pad                             # where a module's bytes go (pad, drafting, analysis)
+tools/pad.sh && node tools/pad-check.mjs                 # builds the pad's four modules, drives them
+node tools/wasm-size.mjs pad                             # where a module's bytes go (pad, drafting, analysis, solid)
 tools/web.sh && node tools/web-check.mjs                 # builds the test site's engine (Truck), checks it
 node tools/page-check.mjs                                # the issued page's SVG and PDF read back by other readers
 cargo test -p ludwig-cli --features occt --no-fail-fast  # OCCT 7.9.3: brew install opencascade, or OCCT_PREFIX
@@ -112,9 +112,9 @@ crate or edge updates both. A crate's public items are its contract; change them
   an edit the UI lacks (`docs/COMMANDS.md`, `docs/spec/15`).
 - **Kernel seam.** `ludwig_geometry::kernel::KernelAdapter` is the only interface to a 3D kernel; its handles,
   C++ types and arena indices never cross a crate boundary or reach a file. All C++ and `unsafe` live in
-  `crates/geometry-occt`; the only other `unsafe` is the wasm exports of `sketchbook-web`, `analysis-web` and
-  `preview-web`, and `sketchbook-web`'s two imports from the page.
-  Only the adapters, `cli`'s backend selection and `preview-web` name a kernel; tests may use Truck.
+  `crates/geometry-occt`; the only other `unsafe` is the wasm exports of `sketchbook-web`, `analysis-web`,
+  `solid-web` and `preview-web`, and `sketchbook-web`'s two imports from the page.
+  Only the adapters, `cli`'s backend selection, `solid-web` and `preview-web` name a kernel; tests may use Truck.
 - **Exact authority.** Measure and issue from analytic 2D geometry or checked solid boundaries. Keep loose design
   input and label estimates. Display meshes and GPU buffers are derived and never persisted.
 

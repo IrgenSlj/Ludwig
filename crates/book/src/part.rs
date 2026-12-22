@@ -72,6 +72,26 @@ impl Definition {
     }
 }
 
+impl Book {
+    /// The least of the book its parts are made from: the parts, and of their figures only the paths they name.
+    /// Following it gives the same solids as following the whole book, however much ink that holds.
+    pub fn of_parts(&self) -> Book {
+        let parts: Vec<Part> = self.parts.iter().filter(|p| !p.meta.deleted).cloned().collect();
+        let named = |of: &SheetId, item: &Item| {
+            let mut paths = parts.iter().filter(|p| p.def.of == *of).flat_map(|p| p.def.paths());
+            paths.any(|id| id.0 == item.meta.id)
+        };
+        let least = |sheet: &Sheet| {
+            let of = sheet.id();
+            let used = parts.iter().any(|p| p.def.of == of);
+            let items = || sheet.live().filter(|i| named(&of, i)).cloned().collect();
+            (used && !sheet.head.meta.deleted).then(|| Sheet { head: sheet.head.clone(), items: items() })
+        };
+        let sheets = self.sheets.iter().filter_map(least).collect();
+        Book { format: self.format.clone(), project: self.project.clone(), sheets, parts }
+    }
+}
+
 fn closed<'a>(figure: &'a Sheet, id: &ItemId) -> Result<&'a Item, EditError> {
     let item = figure.item(id).filter(|i| !i.meta.deleted).ok_or_else(|| EditError::NoItem(id.clone()))?;
     match &item.body {

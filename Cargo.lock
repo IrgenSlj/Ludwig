@@ -806,6 +806,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ludwig-solid-web"
+version = "0.0.0"
+dependencies = [
+ "ludwig-book",
+ "ludwig-engine",
+ "ludwig-kernel",
+ "ludwig-math",
+ "ludwig-plane",
+ "serde_json",
+]
+
+[[package]]
 name = "lz4_flex"
 version = "0.7.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"

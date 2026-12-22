@@ -1,0 +1,87 @@
+//! The 3D module of Ludwig's page (PLAN L5): the parts of the open book as solids on Ludwig's own kernel, and the
+//! view they are seen and picked in, behind plain exported functions.
+//!
+//! The page loads it when 3D is first opened and hands it the parts of the book after each change. It never changes a
+//! book: an edit goes to the pad's session, and this follows. The page writes into the exchange buffer ([`io_reserve`])
+//! and reads each answer from [`io_ptr`]; [`Host`] has the rules, and this file only the export attributes.
+//!
+//! Build: `cargo build -p ludwig-solid-web --target wasm32-unknown-unknown --profile wasm`.
+
+mod host;
+
+pub use host::{Host, Move};
+use std::cell::RefCell;
+
+/// Set in a returned length when the answer is a refusal.
+pub const REFUSED: u32 = 1 << 31;
+
+thread_local! {
+    static HOST: RefCell<Host> = RefCell::default();
+    static IO: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Leaves an answer in the buffer; its length.
+fn put(answer: impl Into<Vec<u8>>) -> u32 {
+    IO.with(|io| {
+        *io.borrow_mut() = answer.into();
+        io.borrow().len() as u32
+    })
+}
+
+/// The exchange buffer's address in linear memory; it moves when the buffer grows.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn io_ptr() -> u32 {
+    IO.with(|io| io.borrow().as_ptr() as usize as u32)
+}
+
+/// Sizes the buffer to `n` bytes for the page to write into; returns its address.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn io_reserve(n: u32) -> u32 {
+    IO.with(|io| {
+        let mut io = io.borrow_mut();
+        io.resize(n as usize, 0);
+        io.as_ptr() as usize as u32
+    })
+}
+
+/// Follows the book in the buffer's first `n` bytes ([`Host::follow`]); the length of the parts' JSON, or
+/// [`REFUSED`] plus the length of the reason.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_follow(n: u32) -> u32 {
+    let mut book = IO.with(|io| std::mem::take(&mut *io.borrow_mut()));
+    book.truncate(n as usize);
+    match HOST.with(|h| h.borrow_mut().follow(&book)) {
+        Ok(parts) => put(parts),
+        Err(why) => REFUSED | put(why),
+    }
+}
+
+/// The mesh of the part at `i` ([`Host::mesh`]); its length, 0 for a part with no solid.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_mesh(i: u32) -> u32 {
+    put(HOST.with(|h| h.borrow().mesh(i as usize)))
+}
+
+/// Moves the view ([`Move::of`]) and leaves what to paint with ([`Host::looks`]); its length.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_view(kind: u32, a: f64, b: f64, c: f64) -> u32 {
+    put(HOST.with(|h| {
+        let mut host = h.borrow_mut();
+        if let Some(by) = Move::of(kind, a, b, c) {
+            host.turn(by);
+        }
+        host.looks()
+    }))
+}
+
+/// The face under a point of the screen ([`Host::pick`]); its length, 0 for none.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_pick(x: f64, y: f64) -> u32 {
+    put(HOST.with(|h| h.borrow().pick(x, y)))
+}

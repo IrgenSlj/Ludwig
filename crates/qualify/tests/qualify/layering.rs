@@ -16,6 +16,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("sketchbook-web", &["ludwig-drafting", "ludwig-sketchbook"]),
     // The page's analysis module: region work for the drafting module, export attributes only.
     ("analysis-web", &["ludwig-plane"]),
+    // The page's 3D module: the book's parts as solids on Ludwig's own kernel, loaded when 3D is first opened.
+    ("solid-web", &["ludwig-book", "ludwig-engine", "ludwig-kernel"]),
     ("material", &["ludwig-math"]),
     // The 2D kernel: curves, hits, snaps and constructions on K0 alone.
     ("plane", &["ludwig-math"]),
@@ -62,6 +64,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
 const TEST_ONLY: &[(&str, &str)] = &[
     ("analysis-web", "ludwig-math"),
     ("engine", "ludwig-kernel"),
+    ("solid-web", "ludwig-math"),
+    ("solid-web", "ludwig-plane"),
     ("qualify", "ludwig-geometry-truck"),
     ("preview", "ludwig-geometry-truck"),
     ("agent", "ludwig-drafting"),

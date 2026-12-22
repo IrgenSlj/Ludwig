@@ -1,0 +1,173 @@
+//! The 3D module as the page meets it: the frame's figure and part go in as a book, and facts, meshes, matrices and
+//! picks come out.
+
+use ludwig_book::edit::{Edit, History, Stamp, commit};
+use ludwig_book::frame::Frame;
+use ludwig_book::model::{Anchor, Body, Book, Definition, ItemId, PartId, Path, Pen, SheetId, SheetKind};
+use ludwig_book::{Point2, Point3};
+use ludwig_math::tol::Tol;
+use ludwig_plane::path::{self, Span};
+use ludwig_solid_web::{Host, Move};
+use serde_json::{Value, json};
+
+fn edit(book: &mut Book, edits: Vec<Edit>) {
+    commit(book, &mut History::default(), edits, Stamp { nonce: 1, at_ms: 0 }).unwrap();
+}
+
+fn rectangle([x0, y0]: [f64; 2], [x1, y1]: [f64; 2]) -> path::Path {
+    let spans = [(x1, y0), (x1, y1), (x0, y1), (x0, y0)].map(|(x, y)| Span::Line { to: Point2::new(x, y) });
+    path::Path::new(Point2::new(x0, y0), &spans, Tol::RESOLUTION).unwrap()
+}
+
+fn plan() -> SheetId {
+    SheetId("plan".into())
+}
+
+fn add(sheet: &str, id: &str, path: path::Path) -> Edit {
+    let body = Body::Path(Path::new(path, 1.0));
+    Edit::Add { sheet: SheetId(sheet.into()), id: ItemId(id.into()), pen: Pen::default(), body }
+}
+
+fn frame(holes: &[&str], places: Vec<Frame>) -> Definition {
+    let holes = holes.iter().map(|id| ItemId((*id).into())).collect();
+    Definition { name: "Frame".into(), of: plan(), outline: ItemId("outline".into()), holes, depth: 90.0, places }
+}
+
+/// The frame in two places, beside a page and marks no part is made from.
+fn book() -> Book {
+    let mut book = Book::new("Frame");
+    let places = [0.0, 1350.0].map(|x| Frame::plan(Point3::new(x, 0.0, 0.0))).to_vec();
+    let anchor = Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) };
+    let sheet =
+        |id: &str, anchor| Edit::AddSheet { id: SheetId(id.into()), name: id.into(), kind: SheetKind::Paper, anchor };
+    let edits = vec![
+        sheet("plan", anchor),
+        add("plan", "outline", rectangle([0.0, 0.0], [1200.0, 1450.0])),
+        add("plan", "opening", rectangle([110.0, 200.0], [1090.0, 1380.0])),
+        add("plan", "note", rectangle([0.0, 0.0], [5.0, 5.0])),
+        sheet("page", Anchor::PAGE),
+        add("page", "border", rectangle([0.0, 0.0], [210.0, 297.0])),
+        Edit::AddPart { id: PartId("frame".into()), def: frame(&["opening"], places) },
+    ];
+    edit(&mut book, edits);
+    book
+}
+
+fn follow(host: &mut Host, book: &Book) -> Value {
+    serde_json::from_str(&host.follow(book.of_parts().to_json().as_bytes()).unwrap()).unwrap()
+}
+
+fn opened() -> (Host, Book) {
+    let (mut host, book) = (Host::default(), book());
+    follow(&mut host, &book);
+    host.turn(Move::of(3, 800.0, 600.0, 0.0).unwrap());
+    host.turn(Move::of(4, 0.0, 0.0, 0.0).unwrap());
+    (host, book)
+}
+
+fn numbers(bytes: &[u8]) -> Vec<f32> {
+    bytes.chunks(4).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect()
+}
+
+#[test]
+fn the_page_reads_a_part_its_measures_and_how_they_were_made() {
+    let (mut host, mut book) = (Host::default(), book());
+    let read = follow(&mut host, &book);
+    let volume = read["parts"][0]["volume"].as_f64().unwrap();
+    assert!((volume - 52_524_000.0).abs() < 1e-6, "{volume}");
+    let mut row = read["parts"][0].clone();
+    row["volume"] = json!("read above");
+    row["area"].take();
+    assert_eq!(
+        row,
+        json!({"id": "frame", "name": "Frame", "anew": true, "places": 2, "size": [1200.0, 1450.0, 90.0],
+            "volume": "read above", "area": null, "measured": "brep", "checked": true})
+    );
+    // Only what changed is built again. A part that cannot be built says why, and the page still has its row.
+    assert_eq!(follow(&mut host, &book)["parts"][0]["anew"], false);
+    edit(&mut book, vec![Edit::Delete { sheet: plan(), id: ItemId("opening".into()) }]);
+    let row = follow(&mut host, &book)["parts"][0].clone();
+    assert_eq!((&row["refused"], &row["anew"], row.get("volume")), (&json!("path_gone"), &json!(true), None));
+    assert!(row["why"].as_str().unwrap().starts_with("Frame: path opening"), "{row}");
+    assert!(host.mesh(0).is_empty() && host.mesh(7).is_empty() && host.looks().is_empty());
+}
+
+#[test]
+fn a_book_that_does_not_read_leaves_the_solids() {
+    let (mut host, _) = opened();
+    let was = host.mesh(0);
+    assert!(host.follow(b"{").is_err() && host.follow(&[0xff]).is_err());
+    assert_eq!(host.mesh(0), was);
+}
+
+#[test]
+fn the_mesh_is_whole_and_its_corners_carry_their_normals() {
+    let (host, _) = opened();
+    let bytes = host.mesh(0);
+    let [corners, indices, ends] =
+        std::array::from_fn(|i| u32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap()) as usize);
+    assert_eq!(bytes.len(), 12 + corners * 24 + indices * 4 + ends * 12);
+    // Ten faces: eight walls of four corners, and two ends of eight. Twenty-four edges.
+    assert_eq!((corners, ends), (8 * 4 + 2 * 8, 48));
+    let floats = numbers(&bytes[12..12 + corners * 24]);
+    for corner in floats.chunks(6) {
+        assert!((0.0..=1200.0).contains(&corner[0]) && (0.0..=1450.0).contains(&corner[1]), "{corner:?}");
+        assert_eq!(corner[3..].iter().map(|n| n * n).sum::<f32>(), 1.0);
+    }
+    let from = 12 + corners * 24;
+    let index = |b: &[u8]| u32::from_le_bytes(b.try_into().unwrap()) as usize;
+    assert!(bytes[from..from + indices * 4].chunks(4).all(|b| index(b) < corners));
+}
+
+#[test]
+fn the_view_moves_and_the_face_under_the_pointer_is_named() {
+    let (mut host, _) = opened();
+    let looks = numbers(&host.looks());
+    assert_eq!(looks.len(), 2 * 19, "one for each place");
+    let pick = |host: &Host, x: f64, y: f64| -> Value {
+        let text = host.pick(x, y);
+        if text.is_empty() { Value::Null } else { serde_json::from_str(&text).unwrap() }
+    };
+    // Straight down: the plan as it is drawn, the two frames side by side in the middle.
+    host.turn(Move::of(0, -75.0, 1000.0, 0.0).unwrap());
+    host.turn(Move::Fit);
+    let (left, right) = (pick(&host, 75.0, 300.0), pick(&host, 725.0, 300.0));
+    assert_eq!(left, json!({"part": "frame", "name": "Frame", "place": 0, "face": "end"}));
+    assert_eq!(right["place"], 1);
+    assert_eq!(pick(&host, 400.0, 5.0), Value::Null);
+    // Low from the front, the outline's own first edge.
+    host.turn(Move::of(0, 0.0, -225.0, 0.0).unwrap());
+    let front = pick(&host, 200.0, 300.0);
+    assert_eq!((&front["face"], &front["item"], &front["span"]), (&json!("side"), &json!("outline"), &json!(0)));
+    // Moved off the screen by a pan, and back in the middle by a fit.
+    host.turn(Move::of(1, 5000.0, 0.0, 0.0).unwrap());
+    assert_eq!(pick(&host, 200.0, 300.0), Value::Null);
+    host.turn(Move::Fit);
+    assert_eq!(pick(&host, 200.0, 300.0), front);
+    let was = host.looks();
+    host.turn(Move::of(2, 400.0, 300.0, 2.0).unwrap());
+    assert_ne!(host.looks(), was);
+    assert_eq!(Move::of(5, 0.0, 0.0, 0.0), None);
+}
+
+#[test]
+fn the_page_hands_over_no_more_of_the_book_than_the_parts_need() {
+    let book = book();
+    let least = book.of_parts();
+    let items: Vec<&str> = least.sheets.iter().flat_map(|s| &s.items).map(|i| i.meta.id.as_str()).collect();
+    assert_eq!((least.sheets.len(), items), (1, vec!["outline", "opening"]));
+    // The whole book gives the same solids.
+    let (mut few, mut all) = (Host::default(), Host::default());
+    let read = [&least, &book].map(|b| b.to_json());
+    assert_eq!(few.follow(read[0].as_bytes()), all.follow(read[1].as_bytes()));
+    assert_eq!(few.mesh(0), all.mesh(0));
+    // A part taken out keeps its record in the whole book, and gives its name to no other.
+    let mut book = book;
+    let sill = Definition { name: "Sill".into(), ..frame(&[], vec![Frame::plan(Default::default())]) };
+    let edits =
+        vec![Edit::DeletePart { id: PartId("frame".into()) }, Edit::AddPart { id: PartId("sill".into()), def: sill }];
+    edit(&mut book, edits);
+    let read: Value = serde_json::from_str(&all.follow(book.to_json().as_bytes()).unwrap()).unwrap();
+    assert_eq!((read["parts"].as_array().unwrap().len(), &read["parts"][0]["name"]), (1, &json!("Sill")));
+    assert_eq!(follow(&mut few, &book), read);
+}

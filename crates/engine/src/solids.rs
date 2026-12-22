@@ -109,6 +109,11 @@ impl Solids {
         &self.parts
     }
 
+    /// How the kernel reads a solid's measures: from its exact boundary, or from triangles.
+    pub fn method(&self) -> &'static str {
+        self.kernel.measurement_method().as_str()
+    }
+
     pub fn part(&self, id: &PartId) -> Option<&Result<Placed, CommandError>> {
         self.parts.iter().find(|(p, _)| p == id).map(|(_, r)| r)
     }
