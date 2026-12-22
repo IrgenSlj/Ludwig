@@ -1,4 +1,4 @@
-//! A placed view (L1): one figure on a work plane, shown on paper at 1:50 and at 1:10. The figure is the flat frame of
+//! A placed view (L1) and dimensions through it (L2): one figure on a work plane, shown on paper at 1:50 and at 1:10. The figure is the flat frame of
 //! docs/KERNEL.md: 1,200 × 1,450 mm around an opening of 980 × 1,180 mm.
 
 use ludwig_book::cache::{Cache, Derived};
@@ -7,17 +7,21 @@ use ludwig_book::frame::Frame;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::hit::{Bounds, Shape, Take, lasso};
 use ludwig_book::model::{
-    Anchor, Body, Book, Edge, Fill, Hatch, ItemId, Line, Path, Pen, Place, Rect, Section, SheetId, SheetKind, View,
+    Anchor, Body, Book, Dimension, DimensionKind, Edge, Fill, Hatch, ItemId, Line, Note, Number, Path, Pen, Place,
+    Rect, Section, SheetId, SheetKind, View,
 };
 use ludwig_book::page::svg::svg;
 use ludwig_book::page::{Ink, Page};
 use ludwig_book::paint::Geom;
+use ludwig_book::placed;
+use ludwig_book::refs::CurveRef;
 use ludwig_book::view::CSS_PX_PER_MM;
 use ludwig_book::{Point2, Point3, Vec2};
 use ludwig_material::pattern::Family;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
+use ludwig_plane::snap::On;
 
 fn p(x: f64, y: f64) -> Point2 {
     Point2::new(x, y)
@@ -328,4 +332,159 @@ fn a_hatch_too_fine_for_a_view_shows_as_its_outline_and_is_named() {
     let frames = |id: &str| derived(&book, id).parts.iter().filter(|part| matches!(part.geom, Geom::Frame(_))).count();
     assert_eq!((frames("far"), frames("full")), (0, 1));
     assert_eq!(Page::of(&book, book.sheet(&sid("p")).unwrap()).unwrap().left_out, [iid("full")]);
+}
+
+/// A dimension of the opening's width, laid on the page through `view`: it names the opening's lower side in the figure.
+fn width(book: &Book, view: &str) -> Body {
+    let end = |t: f64| On::End { curve: CurveRef { item: iid("opening"), span: 0 }, t };
+    let at = placed::onto(book.sheet(&sid("p")).unwrap().item(&iid(view)).unwrap()).unwrap();
+    let (a, b) = (at.apply(p(110.0, 200.0)), at.apply(p(1090.0, 200.0)));
+    Body::Dimension(Dimension {
+        kind: DimensionKind::Linear((b - a) * (1.0 / (b - a).length())),
+        at: Some(a.lerp(b, 0.5) - Vec2::new(0.0, 6.0)),
+        on: Box::new([Some(end(0.0)), Some(end(1.0)), None]),
+        through: Some(iid(view)),
+        number: Number::Plain,
+        ..Dimension::new(a, b, String::new(), 2.5, 0.25)
+    })
+}
+
+/// The scene with the opening's width laid through both views, and a note on the paper.
+fn dimensioned() -> (Book, History) {
+    let (mut book, mut h) = scene();
+    let note = Note { text: "Oak".into(), at: p(150.0, 20.0), em: 3.0, extent: Vec2::new(9.0, 4.0), sticky: None };
+    let edits = vec![
+        add("p", "d50", width(&book, "far")),
+        add("p", "d10", width(&book, "near")),
+        add("p", "note", Body::Note(note)),
+    ];
+    commit(&mut book, &mut h, edits, st(2)).unwrap();
+    (book, h)
+}
+
+/// A dimension on the page as it lies there.
+fn laid(book: &Book, id: &str) -> Dimension {
+    let item = book.sheet(&sid("p")).unwrap().item(&iid(id)).unwrap();
+    let Body::Dimension(d) = &item.body else { panic!("{id} is a dimension") };
+    d.placed(&item.place)
+}
+
+fn read(book: &Book, id: &str) -> (String, f64) {
+    let d = laid(book, id);
+    (d.text.clone(), (d.a.distance(d.b) * 1e9).round() / 1e9)
+}
+
+fn widen(book: &mut Book, h: &mut History, nonce: u32) {
+    let path = rectangle(p(100.0, 200.0), p(1100.0, 1380.0), 2.0).path;
+    commit(book, h, vec![Edit::Reshape { sheet: sid("plan"), id: iid("opening"), path }], st(nonce)).unwrap();
+}
+
+#[test]
+fn a_dimension_through_a_view_reads_model_millimetres_and_follows_the_figure() {
+    let (mut book, mut h) = dimensioned();
+    assert_eq!((read(&book, "d50"), read(&book, "d10")), (("980".into(), 19.6), ("980".into(), 98.0)));
+    widen(&mut book, &mut h, 3);
+    assert_eq!((read(&book, "d50"), read(&book, "d10")), (("1000".into(), 20.0), ("1000".into(), 100.0)));
+    assert!(laid(&book, "d50").on[0].is_some());
+    assert!(undo(&mut book, &mut h, st(4)));
+    assert_eq!((read(&book, "d50"), read(&book, "d10")), (("980".into(), 19.6), ("980".into(), 98.0)), "one step");
+}
+
+#[test]
+fn a_dimension_moves_and_turns_with_its_view_and_a_paper_note_stays() {
+    let (mut book, mut h) = dimensioned();
+    let note = book.sheet(&sid("p")).unwrap().item(&iid("note")).cloned();
+    let (was, other) = (laid(&book, "d50"), laid(&book, "d10"));
+    let step = Vec2::new(31.0, -4.0);
+    commit(&mut book, &mut h, vec![place("p", "far", Place::translate(FAR.to_vec() + step))], st(3)).unwrap();
+    let now = laid(&book, "d50");
+    assert!(near(now.a, was.a + step) && near(now.b, was.b + step) && near(now.at.unwrap(), was.at.unwrap() + step));
+    assert_eq!((now.text.as_str(), now.on[0].is_some(), laid(&book, "d10")), ("980", true, other));
+    // A quarter turn about the view's own origin: the line turns too, or the number would read its shadow.
+    let turned = Place { a: 0.0, b: 1.0, t: FAR.to_vec() + step };
+    commit(&mut book, &mut h, vec![place("p", "far", turned)], st(4)).unwrap();
+    let now = laid(&book, "d50");
+    assert!((now.b - now.a - Vec2::new(0.0, 19.6)).length() < 1e-9, "{now:?}");
+    assert_eq!((now.text.as_str(), now.unresolved, now.on[0].is_some()), ("980", false, true));
+    widen(&mut book, &mut h, 5);
+    assert_eq!(read(&book, "d50"), ("1000".into(), 20.0), "and still follows the figure");
+    assert_eq!(book.sheet(&sid("p")).unwrap().item(&iid("note")).cloned(), note);
+}
+
+#[test]
+fn a_view_and_its_dimension_moved_together_move_once() {
+    let (mut book, mut h) = dimensioned();
+    let was = laid(&book, "d50");
+    let step = Vec2::new(10.0, 5.0);
+    let both =
+        vec![place("p", "d50", Place::translate(step)), place("p", "far", Place::translate(FAR.to_vec() + step))];
+    commit(&mut book, &mut h, both, st(3)).unwrap();
+    let now = laid(&book, "d50");
+    assert!(near(now.a, was.a + step) && now.on[0].is_some(), "{now:?}");
+}
+
+#[test]
+fn a_dimension_moved_alone_lets_go_of_the_curve_and_still_reads_the_view_s_scale() {
+    let (mut book, mut h) = dimensioned();
+    commit(&mut book, &mut h, vec![place("p", "d50", Place::translate(Vec2::new(0.0, 3.0)))], st(3)).unwrap();
+    let d = laid(&book, "d50");
+    assert_eq!((d.text.as_str(), d.on[0].is_some(), d.unresolved), ("980", false, false));
+    // It is still the view's: it goes where the view goes.
+    let step = Vec2::new(7.0, 0.0);
+    commit(&mut book, &mut h, vec![place("p", "far", Place::translate(FAR.to_vec() + step))], st(4)).unwrap();
+    assert!(near(laid(&book, "d50").a, d.a + step));
+    commit(&mut book, &mut h, vec![Edit::Delete { sheet: sid("p"), id: iid("far") }], st(5)).unwrap();
+    assert!(laid(&book, "d50").unresolved, "with no view its number has no scale");
+}
+
+#[test]
+fn a_lost_curve_figure_or_view_leaves_a_dimension_unresolved_until_undone() {
+    let bare = rectangle(p(0.0, 0.0), p(9.0, 9.0), 1.0).path;
+    let trim = Edit::RebuildPath { sheet: sid("plan"), id: iid("opening"), path: bare, successors: vec![None; 4] };
+    let gone = [
+        ("the curve", trim, [true, true]),
+        ("the path", Edit::Delete { sheet: sid("plan"), id: iid("opening") }, [true, true]),
+        ("the figure", Edit::DeleteSheet { sheet: sid("plan") }, [true, true]),
+        ("one view", Edit::Delete { sheet: sid("p"), id: iid("far") }, [true, false]),
+    ];
+    for (what, edit, lost) in gone {
+        let (mut book, mut h) = dimensioned();
+        let was = [laid(&book, "d50"), laid(&book, "d10")];
+        commit(&mut book, &mut h, vec![edit], st(3)).unwrap();
+        let now = [laid(&book, "d50"), laid(&book, "d10")];
+        assert_eq!([now[0].unresolved, now[1].unresolved], lost, "{what}");
+        assert_eq!((now[0].a, now[0].text.as_str()), (was[0].a, "980"), "{what}: it keeps its last place");
+        assert!(undo(&mut book, &mut h, st(4)));
+        assert_eq!([laid(&book, "d50"), laid(&book, "d10")], was, "{what}");
+    }
+}
+
+#[test]
+fn a_dimension_is_read_through_one_view_on_its_own_sheet() {
+    let (book, _) = scene();
+    let through = |view: &str| {
+        let Body::Dimension(d) = width(&book, "far") else { unreachable!() };
+        Body::Dimension(Dimension { through: Some(iid(view)), ..d })
+    };
+    for (on, view) in [("p", "gone"), ("plan", "far")] {
+        assert_eq!(refused(vec![add(on, "d", through(view))]), EditError::NoItem(iid(view)));
+    }
+    let line = add("p", "line", Body::Path(rectangle(p(0.0, 0.0), p(9.0, 9.0), 1.0)));
+    let why = refused(vec![line, add("p", "d", through("line"))]);
+    assert!(matches!(why, EditError::Invalid(why) if why.contains("through a view")));
+}
+
+#[test]
+fn a_dimension_through_a_view_goes_through_the_file_and_is_checked_against_the_figure() {
+    let (book, _) = dimensioned();
+    let text = book.to_json();
+    assert!(text.contains(r#""through":"far""#));
+    assert_eq!(Book::from_json(&text).unwrap(), book);
+    // A file whose opening is not where the dimension says: the point stays and is not trusted.
+    let mut moved = book.clone();
+    let plan = moved.sheets.iter_mut().find(|s| s.head.meta.id == "plan").unwrap();
+    let opening = plan.items.iter_mut().find(|i| i.meta.id == "opening").unwrap();
+    opening.place = Place::translate(Vec2::new(40.0, 0.0));
+    let read = Book::from_json(&moved.to_json()).unwrap();
+    assert!(laid(&read, "d50").unresolved && laid(&read, "d10").unresolved);
 }

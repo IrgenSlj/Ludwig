@@ -6,7 +6,8 @@ use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::model::{
     Anchor, Body, Book, DEFAULT_VEIL, Dash, Dimension, DimensionKind, Edge, EdgeInk, Fill, Guide, Hatch, Image, Item,
-    Line, MEASURES, Meta, Note, Number, Path, Place, Rect, Sample, Sheet, SheetHead, SheetId, Size, Stroke, View,
+    ItemId, Line, MEASURES, Meta, Note, Number, Path, Place, Rect, Sample, Sheet, SheetHead, SheetId, Size, Stroke,
+    View,
 };
 use crate::pen::{Opacity, Outline, StoredMedium};
 use crate::refs::{CurveRef, Ref};
@@ -350,6 +351,7 @@ impl ToJson for Body {
                     .field_if(d.on[0].is_some(), "a_on", &d.on[0].clone().map(Ref::On))
                     .field_if(d.on[1].is_some(), "b_on", &d.on[1].clone().map(Ref::On))
                     .field_if(d.on[2].is_some(), "c_on", &d.on[2].clone().map(Ref::On))
+                    .field_if(d.through.is_some(), "through", &d.through.as_ref().map(|view| &view.0))
                     .field_if(d.unresolved, "unresolved", &d.unresolved)
                     .field_if(!d.text.is_empty(), "text", &d.text)
                     .field_if(d.number != Number::Typed, "number", &d.number)
@@ -485,6 +487,7 @@ impl FromJson for Body {
                     c: f.opt("c")?,
                     at: f.opt("at")?,
                     on: Box::new([construction(&f, "a_on")?, construction(&f, "b_on")?, construction(&f, "c_on")?]),
+                    through: f.opt("through")?.map(ItemId),
                     unresolved: f.or("unresolved", false)?,
                     text: f.or("text", String::new())?,
                     number: f.or("number", Number::Typed)?,

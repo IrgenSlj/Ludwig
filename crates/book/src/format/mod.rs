@@ -5,8 +5,9 @@ mod fill;
 mod records;
 
 use crate::json;
-use crate::model::{Body, Book, FORMAT};
+use crate::model::{Body, Book, FORMAT, Item};
 use crate::refs::Curves;
+use crate::{Point2, placed};
 use ludwig_math::tol::Tol;
 
 /// Why a file was refused.
@@ -52,26 +53,43 @@ impl Book {
     }
 }
 
-/// Old books keep the point as a witness to the span named by its ordinal.
+/// Old books keep the point as a witness to the span named by its ordinal. One that no longer matches is let go, and
+/// its dimension says so.
 fn check_constructions(book: &mut Book) {
     let tol = Tol::RESOLUTION;
-    for sheet in &mut book.sheets {
-        if !sheet.live().any(|i| matches!(&i.body, Body::Dimension(d) if d.on.iter().any(Option::is_some))) {
+    let kept = |item: &Item| matches!(&item.body, Body::Dimension(d) if d.on.iter().any(Option::is_some));
+    let mut curves: Vec<(&str, Curves)> = Vec::new();
+    let mut lost: Vec<(usize, usize, usize)> = Vec::new();
+    for (s, sheet) in book.sheets.iter().enumerate() {
+        if !sheet.live().any(kept) {
             continue;
         }
-        let curves = Curves::of(sheet, tol);
-        for item in sheet.items.iter_mut().filter(|i| !i.meta.deleted) {
-            let Body::Dimension(d) = &mut item.body else { continue };
-            for (slot, point) in d.on.iter_mut().zip([Some(d.a), Some(d.b), d.c]) {
-                if let Some(on) = slot
-                    && !point
-                        .zip(curves.locate(on, tol))
-                        .is_some_and(|(saved, resolved)| item.place.apply(saved).distance(resolved) <= tol.mm())
-                {
-                    *slot = None;
-                    d.unresolved = true;
+        let views = placed::views(sheet);
+        for (i, item) in sheet.items.iter().enumerate().filter(|(_, i)| !i.meta.deleted && kept(i)) {
+            let Body::Dimension(d) = &item.body else { continue };
+            let from = placed::source(book, sheet, &views, d);
+            let read = from.map(|from| {
+                let id = from.sheet.head.meta.id.as_str();
+                let at = curves.iter().position(|(s, _)| *s == id).unwrap_or_else(|| {
+                    curves.push((id, Curves::of(from.sheet, tol)));
+                    curves.len() - 1
+                });
+                (from, at)
+            });
+            for (slot, (on, point)) in d.on.iter().zip([Some(d.a), Some(d.b), d.c]).enumerate() {
+                let Some(on) = on else { continue };
+                let made = read.and_then(|(from, at)| Some(from.place(curves[at].1.locate(on, tol)?)));
+                let holds = |(saved, made): (Point2, Point2)| item.place.apply(saved).distance(made) <= tol.mm();
+                if !point.zip(made).is_some_and(holds) {
+                    lost.push((s, i, slot));
                 }
             }
+        }
+    }
+    for (s, i, slot) in lost {
+        if let Body::Dimension(d) = &mut book.sheets[s].items[i].body {
+            d.on[slot] = None;
+            d.unresolved = true;
         }
     }
 }

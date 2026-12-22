@@ -26,9 +26,13 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   (`Anchor::View`). A **placed view** is an item on paper: the figure's sheet, N of 1:N and a rigid place. Parts are
   plain records in the book that name closed paths, a depth and places; the engine evaluates them.
 - **Rules.** A view lies on paper without its own scale and shows only a sheet on a plane, so no view can show a view.
-  A curve seen through it is named by view, item and span. A dimension through one view reads model millimetres and
-  moves with it; through two it is refused. A view shows paths and hatches, with pen widths and hatch spacing as on
-  paper. Text and ink stay on their own sheet. A deleted figure leaves an empty view and unresolved dimensions.
+  A curve seen through it is named by view, item and span. A dimension is read through one view, which it names: its
+  number is in model millimetres, its constructions are the figure's own, and it moves with the view. A view shows
+  paths and hatches, with pen widths and hatch spacing as on paper. Text and ink stay on their own sheet. A deleted
+  figure leaves an empty view and unresolved dimensions.
+- **Built (L2, 2026-12-22):** a dimension names its view once, not once a point, so one between two scales cannot be
+  written down. Dragged off its curve it lets go of the curve and still reads the view's scale. When the curve, the
+  figure or the view is gone it keeps its last place and says it is unresolved.
 - **Built (L1, 2026-12-22):** a view is touched on the lines it shows, never in the space between, so an eraser on a note
   over a view leaves the view. A figure hidden on screen still shows on paper. A hatch too fine to draw at N, and an
   empty view, show as a dashed outline; the issued page prints neither and names the view as incomplete.

@@ -279,6 +279,12 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
             if let Body::View(view) = &body {
                 check_view(book, s, view)?;
             }
+            if let Body::Dimension(Dimension { through: Some(view), .. }) = &body {
+                let through = s.item(view).filter(|i| !i.meta.deleted);
+                if !matches!(through.ok_or_else(|| EditError::NoItem(view.clone()))?.body, Body::View(_)) {
+                    return Err(EditError::Invalid("a dimension is read through a view, and this is another item"));
+                }
+            }
             let Pen { medium, size, dash, colour, opacity, outline } = body.keeps(pen);
             let meta = fresh(&id.0, top(s)?, stamp);
             let item = Item { meta, medium, size, dash, colour, opacity, outline, place: Place::IDENTITY, body };

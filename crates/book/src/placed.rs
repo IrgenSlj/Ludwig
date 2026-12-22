@@ -10,7 +10,7 @@ use crate::Vec2;
 use crate::frame::Frame;
 use crate::hatch;
 use crate::hit::{Bounds, Shape};
-use crate::model::{Anchor, Body, Book, Fill, Item, Place, Sheet, View};
+use crate::model::{Anchor, Body, Book, Dimension, Fill, Item, Place, Sheet, View};
 use crate::outline::line_radius;
 use crate::paint::{self, Geom, Part};
 use crate::view::CSS_PX_PER_MM;
@@ -31,10 +31,57 @@ pub fn holds_views(anchor: &Anchor) -> bool {
     matches!(anchor, Anchor::Page { scale: None } | Anchor::DrawingSheet { .. })
 }
 
+/// The figure a view shows; `None` when it is deleted or not on a plane.
+fn shown_by<'a>(book: &'a Book, view: &View) -> Option<&'a Sheet> {
+    book.sheet(&view.of).filter(|s| !s.head.meta.deleted && is_figure(s))
+}
+
+/// Where a view puts its figure on the page: from model mm to paper mm; `None` for any other item.
+pub fn onto(item: &Item) -> Option<Place> {
+    let Body::View(view) = &item.body else { return None };
+    Some(at_scale(view, item.place))
+}
+
+fn at_scale(view: &View, place: Place) -> Place {
+    place.after(&Place { a: 1.0 / view.scale, b: 0.0, t: Vec2::ZERO })
+}
+
+/// Where a dimension's constructions are made.
+#[derive(Clone, Copy)]
+pub(crate) struct Source<'a> {
+    /// The sheet whose curves they name.
+    pub sheet: &'a Sheet,
+    /// From that sheet to the dimension's own, where they are two.
+    pub onto: Option<Place>,
+    /// Real mm per unit of the dimension's own sheet.
+    pub world: Option<f64>,
+}
+
+impl Source<'_> {
+    pub fn place(&self, p: Point2) -> Point2 {
+        self.onto.map_or(p, |onto| onto.apply(p))
+    }
+}
+
+/// Where a dimension on `sheet` is made and what it reads: there, or through one of `views`, the live views there.
+/// `None` when that view or its figure is gone.
+pub(crate) fn source<'a>(book: &'a Book, sheet: &'a Sheet, views: &[&Item], d: &Dimension) -> Option<Source<'a>> {
+    let Some(through) = &d.through else {
+        return Some(Source { sheet, onto: None, world: sheet.head.anchor.world_per_unit() });
+    };
+    let item = views.iter().find(|i| i.meta.id == through.0)?;
+    let Body::View(view) = &item.body else { return None };
+    Some(Source { sheet: shown_by(book, view)?, onto: onto(item), world: Some(view.scale) })
+}
+
+/// The live views on a sheet.
+pub(crate) fn views(sheet: &Sheet) -> Vec<&Item> {
+    sheet.live().filter(|i| matches!(i.body, Body::View(_))).collect()
+}
+
 /// The figure's paths and hatches, in paint order.
 fn figure<'a>(book: &'a Book, view: &View) -> impl Iterator<Item = &'a Item> {
-    let sheet = book.sheet(&view.of).filter(|s| !s.head.meta.deleted && is_figure(s));
-    sheet.into_iter().flat_map(Sheet::live).filter(|i| matches!(i.body, Body::Path(_) | Body::Hatch(_)))
+    shown_by(book, view).into_iter().flat_map(Sheet::live).filter(|i| matches!(i.body, Body::Path(_) | Body::Hatch(_)))
 }
 
 /// A number that differs when what `item` shows from another sheet differs: the versions of a view's figure in paint
@@ -49,7 +96,7 @@ pub fn seen(book: &Book, item: &Item) -> u64 {
 
 /// The figure's items as they lie on the page, each at the widths and spacing it has on paper.
 fn laid(book: &Book, view: &View, place: Place) -> impl Iterator<Item = Item> {
-    let onto = place.after(&Place { a: 1.0 / view.scale, b: 0.0, t: Vec2::ZERO });
+    let onto = at_scale(view, place);
     figure(book, view).map(move |item| {
         let mut item = item.clone();
         item.place = onto.after(&item.place);

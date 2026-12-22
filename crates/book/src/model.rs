@@ -292,6 +292,10 @@ pub struct Dimension {
     /// when those curves change, or lets it go. The point is what a reader reads; this only keeps it on its curve.
     /// Boxed, so that a dimension is no larger than the other bodies.
     pub on: Box<[Option<On<CurveRef>>; 3]>,
+    /// The placed view on its sheet that it is read through. Its constructions then name the figure's curves and are
+    /// made in the figure's mm, its number reads model mm, and it moves with the view. One view, so a dimension
+    /// between two scales cannot be written down.
+    pub through: Option<ItemId>,
     /// An edit lost a source construction. The points retain their last known locations.
     pub unresolved: bool,
     pub text: String,
@@ -364,6 +368,7 @@ impl Dimension {
             c: None,
             at: None,
             on: Box::new([None, None, None]),
+            through: None,
             unresolved: false,
             text,
             number: Number::Typed,
@@ -406,9 +411,14 @@ impl Dimension {
         ludwig_math::num::normalize_angle(ludwig_math::num::atan2(u.cross(v), u.dot(v)))
     }
 
-    /// Its number measured on a sheet anchored by `anchor`, as it lies; `None` when it is typed. A length is empty
-    /// where nothing is to scale; an angle needs no scale.
+    /// Its number measured on a sheet anchored by `anchor`, as it lies; `None` when it is typed.
     pub fn measured(&self, anchor: &Anchor) -> Option<String> {
+        self.measured_at(anchor.world_per_unit())
+    }
+
+    /// Its number where a sheet unit spans `world` real mm; `None` when it is typed. A length is empty where nothing
+    /// is to scale; an angle needs no scale.
+    pub fn measured_at(&self, world: Option<f64>) -> Option<String> {
         if self.number == Number::Typed || self.unresolved {
             return None;
         }
@@ -416,7 +426,7 @@ impl Dimension {
             Measure::Angle(t) => return Some(crate::scale::degrees(t)),
             Measure::Length(l) => l,
         };
-        let mm = anchor.world_per_unit().map(|k| length * k);
+        let mm = world.map(|k| length * k);
         let text =
             if self.number == Number::Readout { mm.map(crate::scale::length) } else { mm.map(crate::scale::whole_mm) };
         Some(text.unwrap_or_default())
@@ -524,6 +534,13 @@ impl Place {
     }
     pub fn is_identity(&self) -> bool {
         *self == Self::IDENTITY
+    }
+    /// The motion that carries what lies on `from` to where it lies on `to`.
+    pub fn between(from: &Place, to: &Place) -> Place {
+        let n = from.a * from.a + from.b * from.b;
+        let (a, b) = ((to.a * from.a + to.b * from.b) / n, (to.b * from.a - to.a * from.b) / n);
+        let turned = Place { a, b, t: Vec2::ZERO }.apply(Point2::ORIGIN + from.t);
+        Place { a, b, t: to.t - turned.to_vec() }
     }
 }
 
