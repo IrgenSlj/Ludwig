@@ -542,8 +542,9 @@ pub enum Body {
     View(View),
 }
 
-/// A figure shown on paper: the sheet it is drawn on, a plane in model mm, at 1:`scale`. The item's place turns and
-/// moves it, never scales it. What it draws is derived (see [`crate::placed`]).
+/// A figure shown elsewhere: the sheet it is drawn on, a plane in model mm, at 1:`scale`. On paper it is a placed view; on
+/// another figure it is a copy, so a block is drawn once and placed many times. The item's place turns and moves it, never
+/// scales it. What it draws is derived (see [`crate::placed`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct View {
     pub of: SheetId,
@@ -553,6 +554,10 @@ pub struct View {
     pub without: Vec<LayerId>,
     /// The part of the figure it shows, in model mm: nothing outside is drawn. `None` shows all of it.
     pub within: Option<Rect>,
+    /// It lies on a figure, as wide in its lines as the figure it copies.
+    pub copy: bool,
+    /// A copy turned over: mirrored across its own upright line through the origin before it is placed.
+    pub mirrored: bool,
 }
 
 impl Body {

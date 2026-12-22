@@ -3,15 +3,17 @@
 //! A drafted path's coordinates are rewritten through the motion, its place folded in first, so the file holds the
 //! exact result and the place goes back to identity: a move adds the same vector to every point, so the path's ends
 //! stay shared and level or plumb segments stay so. Any other item (a stroke, a note) moves by its place, as the
-//! pad's own drag moves it; a mirror, which no place makes, carries drafted paths only.
+//! pad's own drag moves it. A mirror, which no place makes, carries drafted paths, and copies of a block, which it turns over.
 
 use crate::refs::Fault;
 use ludwig_book::edit::Edit;
 use ludwig_book::layer::Ink;
-use ludwig_book::model::{self, Body, Book, Item, ItemId, Place, Sheet};
+use ludwig_book::model::{self, Body, Book, Item, ItemId, Place, Sheet, View};
+use ludwig_book::placed;
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{Path, Refused};
 use ludwig_plane::place::Motion;
+use ludwig_sketchbook::Point2;
 
 /// The edits that carry the named items of `sheet` through `motion`, or that lay copies of them carried so, each
 /// named by `fresh`, and leave the originals. An item is carried once however often it is named, in the sheet's
@@ -44,8 +46,11 @@ pub fn carry(
                 edits.push(Edit::Place { sheet: on.clone(), id, place: placed.place });
             }
         } else {
-            edits.push(match placed.body {
+            edits.push(match placed.body.clone() {
                 Body::Path(p) => Edit::Reshape { sheet: on.clone(), id, path: p.path },
+                Body::View(View { scale, mirrored, .. }) if placed.body != item.body => {
+                    Edit::Resize { sheet: on.clone(), id, scale, mirrored, place: placed.place }
+                }
                 _ => Edit::Place { sheet: on.clone(), id, place: placed.place },
             });
         }
@@ -55,6 +60,13 @@ pub fn carry(
 
 /// One transformed item, also used to paint a preview with the committed pen and placement.
 pub(crate) fn carried_item(item: &Item, motion: &Motion, index: usize, tol: Tol) -> Result<Item, Fault> {
+    let rigid = !motion.mirrors() && motion.scale() == 1.0;
+    if let Body::View(view) = &item.body
+        && view.copy
+        && !rigid
+    {
+        return carried_copy(view, item, motion).ok_or(Fault::Missing(index));
+    }
     let mut placed = item.clone();
     if let Body::Path(p) = &item.body {
         let path = carried(&p.path, &item.place, motion, tol).map_err(|why| Fault::Carried(index, why))?;
@@ -75,4 +87,15 @@ fn carried(path: &Path, place: &Place, motion: &Motion, tol: Tol) -> Result<Path
     // The book checks a place when it is set (finite, a scale above zero), so its motion is made.
     let fold = Motion::similar(place.a, place.b, place.t).map_err(|why| Refused { span: 0, why })?;
     motion.path(&fold.path(path, tol)?, tol)
+}
+
+/// A copy of a block carried through a motion: a mirror turns it over and a scale is its own, so its place stays rigid.
+fn carried_copy(view: &View, item: &Item, motion: &Motion) -> Option<Item> {
+    let onto = placed::onto(item)?;
+    let mirrored = view.mirrored != motion.mirrors();
+    let side = if mirrored { -1.0 } else { 1.0 };
+    let [at, along] = [0.0, side].map(|x| motion.point(onto.apply(Point2::new(x, 0.0))));
+    let (step, size) = (along - at, motion.scale() / view.scale);
+    let place = Place { a: step.x / step.length(), b: step.y / step.length(), t: at.to_vec() };
+    Some(Item { place, body: Body::View(View { scale: 1.0 / size, mirrored, ..view.clone() }), ..item.clone() })
 }

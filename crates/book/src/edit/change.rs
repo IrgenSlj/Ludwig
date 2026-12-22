@@ -70,19 +70,26 @@ fn check_scale(scale: f64) -> Result<(), EditError> {
     if scale.is_finite() && scale > 0.0 { Ok(()) } else { Err(EditError::Invalid("scale must be positive")) }
 }
 
+const NOT_RIGID: EditError = EditError::Invalid("a view turns and moves; its size is its scale, the N of 1:N");
+
 /// Why a view cannot lie on a sheet of that anchor.
 const NOT_ITS_PAPER: EditError =
     EditError::Invalid("a view lies on paper with no scale of its own, as the scale is the view's");
 
-/// A view lies on paper and shows a plane, so no view shows a view.
+/// A view lies on paper and a copy on a figure. Both show a plane, and no figure shows itself, through others either.
 fn check_view(book: &Book, page: &Sheet, view: &View) -> Result<(), EditError> {
-    if !placed::holds_views(&page.head.anchor) {
-        return Err(NOT_ITS_PAPER);
+    let figure = live_sheet(book, &view.of)?;
+    if !placed::is_figure(figure) {
+        return Err(EditError::Invalid("a view shows a sheet on a plane, drawn in model mm"));
     }
-    if placed::is_figure(live_sheet(book, &view.of)?) {
-        Ok(())
-    } else {
-        Err(EditError::Invalid("a view shows a sheet on a plane, drawn in model mm"))
+    match view.copy {
+        false if placed::holds_views(&page.head.anchor) => Ok(()),
+        false => Err(NOT_ITS_PAPER),
+        true if !placed::is_figure(page) => Err(EditError::Invalid("a copy lies on a figure; on paper place a view")),
+        true if placed::shows_sheet(book, &view.of, &page.id()) => {
+            Err(EditError::Invalid("that block holds this figure, which would be in itself"))
+        }
+        true => Ok(()),
     }
 }
 
@@ -160,7 +167,8 @@ pub(super) fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
             }
         }
         Body::View(v) => match v.within {
-            Some(r) if !r.is_open() => Err(EditError::Invalid(NO_PART)),
+            Some(r) if !r.is_open() || v.copy => Err(EditError::Invalid(NO_PART)),
+            _ if v.mirrored && !v.copy => Err(EditError::Invalid("a view on paper is not mirrored")),
             _ => check_scale(v.scale),
         },
         Body::Image(i) => {
@@ -267,7 +275,7 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             let item = live_item(book, index, &sheet, &id)?;
             if let Some(layer) = &layer {
                 open_layer(live_layer(book, layer)?)?;
-                if matches!(item.body, Body::View(_)) {
+                if matches!(&item.body, Body::View(v) if !v.copy) {
                     return Err(EditError::Invalid("a view shows layers and lies on none"));
                 }
             }
@@ -294,6 +302,19 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             let body = Body::View(View { within, ..view.clone() });
             check_body(&body, item.size)?;
             item_change(sheet, item, &|i| i.body = body.clone())
+        }
+        Edit::Resize { sheet, id, scale, mirrored, place } => {
+            check_place(&place)?;
+            let item = live_item(book, index, &sheet, &id)?;
+            let Body::View(view) = &item.body else {
+                return Err(EditError::Invalid("only a view or a copy has a scale of its own"));
+            };
+            if (place.scale() - 1.0).abs() > RIGID {
+                return Err(NOT_RIGID);
+            }
+            let body = Body::View(View { scale, mirrored, ..view.clone() });
+            check_body(&body, item.size)?;
+            item_change(sheet, item, &|i| (i.body, i.place) = (body.clone(), place))
         }
         Edit::DeletePart { id } => part_change(live_part(&id)?, &|p| p.meta.deleted = true),
         Edit::AddSheet { id, name, kind, anchor } => {
@@ -473,7 +494,7 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             check_place(&place)?;
             let item = live_item(book, index, &sheet, &id)?;
             if matches!(item.body, Body::View(_)) && (place.scale() - 1.0).abs() > RIGID {
-                return Err(EditError::Invalid("a view turns and moves; its size is its scale, the N of 1:N"));
+                return Err(NOT_RIGID);
             }
             item_change(sheet, item, &|i| i.place = place)
         }

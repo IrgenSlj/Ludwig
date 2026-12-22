@@ -148,8 +148,13 @@ pub(super) fn follow(
                     return None;
                 }
                 let made = from.map_or(id, |from| from.sheet.head.meta.id.as_str());
-                let on = carried(d, |key| moves.carry(made, key));
+                let mut on = carried(d, |key| moves.carry(made, key));
                 let now = here.iter().find(|i| d.through.as_ref().is_some_and(|v| v.0 == i.meta.id));
+                // Another size or turned over: each point is found again, as a move alone does not take it there.
+                let sized = |i: &Item| if let Body::View(v) = &i.body { Some((v.scale, v.mirrored)) } else { None };
+                if view.zip(now).is_some_and(|((_, b), now)| sized(b) != sized(now)) {
+                    on.iter_mut().flatten().for_each(|(_, changed)| *changed = true);
+                }
                 let carry = view.zip(now).filter(|((_, b), now)| !own && b.place != now.place);
                 let carry = carry.map(|((_, b), now)| Place::between(&b.place, &now.place));
                 Some(Reached { item, d, from, on, carry })

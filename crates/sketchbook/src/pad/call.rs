@@ -409,6 +409,7 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::Lay { sheet, .. }
         | Edit::LeaveOut { sheet, .. }
         | Edit::ShowWithin { sheet, .. }
+        | Edit::Resize { sheet, .. }
         | Edit::LegendSheet { sheet, .. }
         | Edit::PrintIn { sheet, .. } => sheet == on,
         // A new part leaves every sheet as it is, and so does a new figure.

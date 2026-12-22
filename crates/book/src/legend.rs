@@ -27,8 +27,8 @@ struct Shown<'a> {
 fn shown<'a>(book: &'a Book, sheet: &'a Sheet) -> Vec<Shown<'a>> {
     let mut all: Vec<(Shown<'a>, bool)> =
         book.live_layers().map(|layer| (Shown { layer, area: None }, false)).collect();
-    let mut meet = |item: &'a Item, paper: Option<f64>, there: &dyn Fn() -> bool| {
-        let Some(on) = &item.on else { return };
+    let mut meet = |item: &'a Item, on: Option<&Layered>, paper: Option<f64>, there: &dyn Fn() -> bool| {
+        let Some(on) = on else { return };
         let Some((of, met)) = all.iter_mut().find(|(s, _)| s.layer.meta.id == on.layer.0) else { return };
         let area = if let Body::Hatch(h) = &item.body { Some(h).filter(|_| of.area.is_none()) } else { None };
         // One of a kind is enough, so the box of an item is asked for only when it would add something.
@@ -41,11 +41,9 @@ fn shown<'a>(book: &'a Book, sheet: &'a Sheet) -> Vec<Shown<'a>> {
     for item in sheet.live().filter(|i| !book.hides(i)) {
         match &item.body {
             Body::View(view) => {
-                for (item, there) in placed::shows(book, view) {
-                    meet(item, Some(PAPER), &there);
-                }
+                placed::shows(book, view, &mut |item, on, there| meet(item, on, Some(PAPER), there));
             }
-            _ => meet(item, None, &|| true),
+            _ => meet(item, item.on.as_ref(), None, &|| true),
         }
     }
     all.into_iter().filter(|(_, met)| *met).map(|(s, _)| s).collect()

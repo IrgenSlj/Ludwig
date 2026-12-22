@@ -54,7 +54,14 @@ impl Drawn {
             add(
                 page,
                 &format!("{page}{i}"),
-                Body::View(View { of: sid("figure"), scale, without: vec![], within: None }),
+                Body::View(View {
+                    of: sid("figure"),
+                    scale,
+                    without: vec![],
+                    within: None,
+                    copy: false,
+                    mirrored: false,
+                }),
             )
         };
         self.edit(scales.iter().enumerate().map(view).collect())

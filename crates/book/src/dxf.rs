@@ -112,7 +112,7 @@ pub fn dxf(book: &Book, sheet: &Sheet) -> Result<Dxf, Unwritten> {
         draw.out.paper = true;
         for item in shown(book, sheet).chain(&beside::items(book, sheet)) {
             match placed::onto(item) {
-                Some(onto) => draw.view(book, item, &corner, &corner.after(&onto), &behind),
+                Some(onto) => draw.view(book, item, &corner, &corner.after(&onto.place), &behind),
                 None => draw.item(item, &corner, false),
             }
         }
@@ -153,7 +153,7 @@ fn behind<'a>(book: &'a Book, page: &Sheet) -> Vec<Behind<'a>> {
         let (Some(figure), Some(scale)) = (placed::figure(book, item), placed::scale(item)) else { continue };
         if let Some(b) = all.iter_mut().find(|b| b.figure.id() == figure.id()) {
             b.scale = b.scale.max(scale);
-        } else if let Some(extent) = placed::extent(figure) {
+        } else if let Some(extent) = placed::extent(book, figure) {
             all.push(Behind { figure, extent, scale, shift: Vec2::ZERO });
         }
     }

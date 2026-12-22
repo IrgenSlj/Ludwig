@@ -4,8 +4,8 @@
 
 use crate::refs::{CurveRef, Curves, TOL};
 use crate::tool::{APERTURE_PX, snapped};
-use ludwig_book::model::{Body, ItemId, Place, Sheet, SheetId};
-use ludwig_book::placed;
+use ludwig_book::model::{Body, ItemId, Sheet, SheetId};
+use ludwig_book::placed::{self, Onto};
 use ludwig_plane::snap::{Kind, Snap};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::Cx;
@@ -24,7 +24,7 @@ pub(crate) struct Seen {
     /// N of 1:N.
     pub scale: f64,
     /// From the figure, in model mm, to the page.
-    pub onto: Place,
+    pub onto: Onto,
 }
 
 /// The curves of a sheet, and the view they are seen through; `None` for the sheet's own.

@@ -31,7 +31,7 @@ impl Pad {
         self.view = match head.and_then(|h| h.home) {
             Some(h) => Viewport::from_home(&h, self.view.at, self.px_per_mm),
             None if let Some(figure) = sheet.filter(|s| is_figure(s)) => {
-                let life = Viewport::new(middle(figure, None), self.view.at, self.px_per_mm);
+                let life = Viewport::new(middle(&self.book, figure, None), self.view.at, self.px_per_mm);
                 life.at_scale(&figure.head.anchor, self.px_per_mm, scale::USUAL)
             }
             None => {

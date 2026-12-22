@@ -23,19 +23,19 @@ use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
 use ludwig_plane::snap::On;
 
-fn p(x: f64, y: f64) -> Point2 {
+pub fn p(x: f64, y: f64) -> Point2 {
     Point2::new(x, y)
 }
 
-fn sid(id: &str) -> SheetId {
+pub fn sid(id: &str) -> SheetId {
     SheetId(id.into())
 }
 
-fn iid(id: &str) -> ItemId {
+pub fn iid(id: &str) -> ItemId {
     ItemId(id.into())
 }
 
-fn st(n: u32) -> Stamp {
+pub fn st(n: u32) -> Stamp {
     Stamp { nonce: n, at_ms: 1_797_000_000_000 }
 }
 
@@ -50,20 +50,20 @@ fn rectangle(min: Point2, max: Point2, scale: f64) -> Path {
     Path::new(path::Path::new(c[0], &spans, Tol::RESOLUTION).unwrap(), scale)
 }
 
-fn add(sheet: &str, id: &str, body: Body) -> Edit {
+pub fn add(sheet: &str, id: &str, body: Body) -> Edit {
     Edit::Add { sheet: sid(sheet), id: iid(id), pen: Pen::default(), layer: None, body }
 }
 
-fn place(sheet: &str, id: &str, place: Place) -> Edit {
+pub fn place(sheet: &str, id: &str, place: Place) -> Edit {
     Edit::Place { sheet: sid(sheet), id: iid(id), place }
 }
 
-fn sheet(id: &str, anchor: Anchor) -> Edit {
+pub fn sheet(id: &str, anchor: Anchor) -> Edit {
     Edit::AddSheet { id: sid(id), name: id.into(), kind: SheetKind::Paper, anchor }
 }
 
 fn view(of: &str, scale: f64) -> Body {
-    Body::View(View { of: sid(of), scale, without: vec![], within: None })
+    Body::View(View { of: sid(of), scale, without: vec![], within: None, copy: false, mirrored: false })
 }
 
 fn plan() -> Anchor {

@@ -1,27 +1,121 @@
 //! What a placed view shows: the paths and hatches of its figure, a sheet on a work plane in model mm, at 1:N on paper.
+//! And what a copy shows: a view that lies on another figure, so that a block is drawn once and placed many times. A copy
+//! may hold copies; [`walk`] goes through them all, and everything here is made of what it meets.
 //!
 //! A view keeps no copy. It is derived from the book each time its figure changes, so the figure is drawn once and
 //! every view follows it. Lines keep their pen's width on paper and hatches their spacing, whatever N is and at
 //! whatever zoom the figure was drawn. Ink, notes, pictures and dimensions stay on the figure's own sheet. A figure
 //! hidden on screen still shows in its views; a deleted one leaves them empty.
+//!
+//! A copy is part of the drawing it lies on: its lines are as wide as on their own sheet, whatever its size, and what lies
+//! on a hidden layer is hidden in it. What lies on no layer in the block takes the copy's.
 
 use crate::Point2;
 use crate::Vec2;
 use crate::frame::Frame;
 use crate::hatch;
 use crate::hit::{Bounds, Shape, path_bounds, winding};
-use crate::layer::LayerId;
-use crate::model::{Anchor, Body, Book, Dimension, Fill, Item, ItemId, Meta, Path, Pen, Place, Rect, Sheet, View};
+use crate::layer::{LayerId, Layered, Own};
+use crate::model;
+use crate::model::{
+    Anchor, Body, Book, Dimension, Fill, Item, ItemId, Meta, Path, Pen, Place, Rect, Sheet, SheetId, View,
+};
 use crate::outline::line_radius;
 use crate::paint::{self, Geom, Part};
 use crate::prints::Print;
 use crate::view::CSS_PX_PER_MM;
+use ludwig_plane::path::Span;
+use std::borrow::Cow;
 
 /// Paper mm per screen px at true size: what a pen's width and a pattern's spacing are taken at on paper.
 pub(crate) const PAPER: f64 = 1.0 / CSS_PX_PER_MM;
 
 /// Half the side, in paper mm, of the mark an empty view leaves to be picked by.
 const EMPTY: f64 = 5.0;
+
+/// How many copies lie in one another at most. Real drawings stay under ten.
+const DEEPEST: usize = 16;
+/// What one view shows at most: a file from elsewhere can name more than any drawing has with a few blocks in one another.
+const MOST: usize = 200_000;
+
+/// What an [`Anchor::View`] names the view of a figure that was made to be placed: the lists show it with the blocks.
+pub const BLOCK: &str = "block";
+
+/// From a figure to the sheet it shows on: mirrored across its upright line first if it is turned over, then placed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Onto {
+    pub place: Place,
+    pub mirrored: bool,
+}
+
+impl Onto {
+    const SELF: Onto = Onto { place: Place::IDENTITY, mirrored: false };
+
+    pub fn apply(&self, p: Point2) -> Point2 {
+        self.place.apply(if self.mirrored { over(p) } else { p })
+    }
+
+    /// The point it takes to `p`; `None` where it collapses.
+    pub fn unapply(&self, p: Point2) -> Option<Point2> {
+        self.place.unapply(p).map(|p| if self.mirrored { over(p) } else { p })
+    }
+
+    /// `self` applied after `inner`.
+    pub(crate) fn after(&self, inner: &Onto) -> Onto {
+        Onto { place: self.of(&inner.place), mirrored: self.mirrored != inner.mirrored }
+    }
+
+    /// Where an item with a place of its own lies, once its body is turned over if this mirrors.
+    fn of(&self, place: &Place) -> Place {
+        let Place { a, b, t } = *place;
+        // A mirror passes through a turn by turning it the other way.
+        let place = if self.mirrored { Place { a, b: -b, t: Vec2::new(-t.x, t.y) } } else { *place };
+        self.place.after(&place)
+    }
+
+    /// `body` as this turns it over. The lines that fill an area keep their slope, as a material has one.
+    fn turned<'a>(&self, body: &'a Body) -> Cow<'a, Body> {
+        if !self.mirrored {
+            return Cow::Borrowed(body);
+        }
+        let mut body = body.clone();
+        let turn = |s: &mut Span| match s {
+            Span::Line { to } => *to = over(*to),
+            Span::Arc { center, to, ccw } => (*center, *to, *ccw) = (over(*center), over(*to), !*ccw),
+        };
+        match &mut body {
+            Body::Path(p) => {
+                let mut spans: Vec<Span> = p.path.spans().collect();
+                spans.iter_mut().for_each(turn);
+                // As sound as the path it mirrors: every length in it is the same.
+                if let Ok(path) = ludwig_plane::path::Path::new(over(p.path.start()), &spans, TOL) {
+                    *p = Path::new(path, p.scale);
+                }
+            }
+            Body::Hatch(h) => {
+                h.boundary.iter_mut().chain(h.holes.iter_mut().flatten()).for_each(|p| *p = over(*p));
+                for span in h.spans.iter_mut().flatten() {
+                    if let model::Span::Arc { center, ccw } = span {
+                        (*center, *ccw) = (over(*center), !*ccw);
+                    }
+                }
+            }
+            _ => {}
+        }
+        Cow::Owned(body)
+    }
+}
+
+const TOL: ludwig_math::tol::Tol = ludwig_math::tol::Tol::RESOLUTION;
+
+fn over(p: Point2) -> Point2 {
+    Point2::new(-p.x, p.y)
+}
+
+/// Whether a figure was made to be placed as copies.
+pub fn is_block(sheet: &Sheet) -> bool {
+    matches!(&sheet.head.anchor, Anchor::View { view, .. } if view == BLOCK) && is_figure(sheet)
+}
 
 /// Whether a sheet can be shown by a view: a drawing on a plane, in model mm.
 pub fn is_figure(sheet: &Sheet) -> bool {
@@ -40,34 +134,164 @@ pub fn figures(book: &Book) -> impl Iterator<Item = &Sheet> {
 
 /// The middle of what a view of `figure` shows, in model mm: of the part it is given, else of the lines' and areas' own
 /// geometry, whatever pens drew them; an empty figure's origin.
-pub fn middle(figure: &Sheet, within: Option<Rect>) -> Point2 {
-    let shown = within.map(|r| Bounds { min: r.min, max: r.max }).or_else(|| extent(figure));
+pub fn middle(book: &Book, figure: &Sheet, within: Option<Rect>) -> Point2 {
+    let shown = within.map(|r| Bounds { min: r.min, max: r.max }).or_else(|| extent(book, figure));
     shown.map_or(Point2::ORIGIN, |b| b.min.lerp(b.max, 0.5))
 }
 
-/// The box of a path or a hatch on its sheet, whatever pen drew it; `None` for what no view shows.
-fn boxed(item: &Item) -> Option<Bounds> {
-    match &item.body {
-        Body::Path(p) => path_bounds(&p.path, item.place),
-        Body::Hatch(h) => Bounds::of(h.boundary.iter().map(|&p| item.place.apply(p))),
-        _ => None,
+/// Something a view shows: an item of its figure, or of a block whose copy lies there.
+#[derive(Clone, Copy)]
+pub(crate) struct Met<'a> {
+    pub item: &'a Item,
+    /// The item it has its layer from: itself, or the copy it is seen in when it lies on none.
+    pub by: &'a Item,
+    /// From the sheet it is on to the figure.
+    pub onto: Onto,
+}
+
+impl<'a> Met<'a> {
+    pub fn on(&self) -> Option<&'a Layered> {
+        self.by.on.as_ref()
+    }
+
+    /// Its box on the figure, whatever pen drew it; `None` for what no view shows.
+    fn boxed(&self) -> Option<Bounds> {
+        let place = self.onto.of(&self.item.place);
+        match &self.item.body {
+            Body::Path(_) => {
+                let Body::Path(p) = &*self.onto.turned(&self.item.body) else { return None };
+                path_bounds(&p.path, place)
+            }
+            Body::Hatch(h) => {
+                let at = |p: &Point2| self.onto.apply(self.item.place.apply(*p));
+                Bounds::of(h.boundary.iter().map(at))
+            }
+            _ => None,
+        }
+    }
+
+    /// As it lies where `onto` puts the figure, on the layer it has there, as wide as on its own sheet.
+    fn laid(&self, book: &Book, print: Option<&Print>, onto: &Onto) -> Item {
+        let onto = onto.after(&self.onto);
+        let mut item = if self.by.meta.id == self.item.meta.id {
+            book.dressed(self.item, print).into_owned()
+        } else {
+            // What it says itself stays: the copy's layer gives it a colour in print and hides it, no look on screen.
+            let own = Own { weight: true, dash: true, colour: true };
+            let on = self.on().map(|on| Layered { layer: on.layer.clone(), own });
+            book.dressed(&Item { on, ..self.item.clone() }, print).into_owned()
+        };
+        let wide = item.place.scale();
+        item.body = match onto.turned(&item.body) {
+            Cow::Owned(body) => body,
+            Cow::Borrowed(_) => item.body,
+        };
+        item.place = onto.of(&item.place);
+        let k = wide / item.place.scale();
+        rescale(&mut item.body, |scale| scale * k);
+        item
     }
 }
 
-/// What a view of the whole `figure` shows, in model mm; `None` for an empty figure.
-pub(crate) fn extent(figure: &Sheet) -> Option<Bounds> {
-    Bounds::of(figure.live().filter_map(boxed).flat_map(|b| [b.min, b.max]))
+/// Gives a path or a hatch another scale, which is how wide its lines are and how far apart.
+fn rescale(body: &mut Body, to: impl Fn(f64) -> f64) {
+    match body {
+        Body::Path(p) => p.scale = to(p.scale),
+        Body::Hatch(h) => {
+            let scale = to(h.scale);
+            // A section's span was set at the zoom the hatch was laid at, so both go by the same factor.
+            if let Fill::Section(s) = &mut h.fill {
+                s.unit *= scale / h.scale;
+            }
+            h.scale = scale;
+        }
+        _ => {}
+    }
 }
 
-/// Where all of its figure lies on the page of a view item, whatever part of it shows.
+/// The views one is inside of, the innermost first.
+struct Inside<'s, 'a> {
+    view: &'a View,
+    up: Option<&'s Inside<'s, 'a>>,
+    /// The copy that gives its layer to what has none.
+    by: Option<&'a Item>,
+    /// From the view's figure to the outermost one.
+    onto: Onto,
+}
+
+/// Goes through what `view` shows in paint order: the paths and hatches of its figure, and each copy on it, then what that
+/// holds. What the view or a copy on the way leaves out is passed over, and in a copy what lies on a hidden layer.
+fn walk<'a>(book: &'a Book, view: &'a View, met: &mut dyn FnMut(Met<'a>)) {
+    let mut left = MOST;
+    into(book, &Inside { view, up: None, by: None, onto: Onto::SELF }, view.copy, &mut left, met);
+}
+
+fn into<'a>(book: &'a Book, at: &Inside<'_, 'a>, copy: bool, left: &mut usize, met: &mut dyn FnMut(Met<'a>)) {
+    let mut above = std::iter::successors(at.up, |i| i.up).enumerate();
+    // Two books merged can hold a block in itself, which no edit makes: it shows once.
+    if above.any(|(deep, i)| deep >= DEEPEST || i.view.of == at.view.of) {
+        return;
+    }
+    let drawn = |i: &&Item| matches!(i.body, Body::Path(_) | Body::Hatch(_) | Body::View(_));
+    for item in shown_by(book, at.view).into_iter().flat_map(Sheet::live).filter(drawn) {
+        let by = at.by.filter(|_| item.on.is_none()).unwrap_or(item);
+        let out = std::iter::successors(Some(at), |i| i.up).any(|i| i.view.leaves_out(book, by));
+        if out || copy && book.hides(by) {
+            continue;
+        }
+        if *left == 0 {
+            return;
+        }
+        *left -= 1;
+        met(Met { item, by, onto: at.onto });
+        if let Body::View(view) = &item.body {
+            let onto = at.onto.after(&at_scale(view, item.place));
+            into(book, &Inside { view, up: Some(at), by: Some(by), onto }, copy, left, met);
+        }
+    }
+}
+
+/// Whether what `of` shows, through copies on it too, is any of the sheet `is`.
+pub(crate) fn shows_sheet(book: &Book, of: &SheetId, is: &SheetId) -> bool {
+    let mut met = vec![of];
+    let mut next = 0;
+    while let Some(&at) = met.get(next) {
+        next += 1;
+        if at == is {
+            return true;
+        }
+        // A deleted copy counts too: undo brings it back.
+        for item in book.sheet(at).into_iter().flat_map(|s| &s.items) {
+            if let Body::View(view) = &item.body
+                && !met.contains(&&view.of)
+            {
+                met.push(&view.of);
+            }
+        }
+    }
+    false
+}
+
+/// What a view of the whole `figure` shows, in model mm; `None` for an empty figure.
+pub(crate) fn extent(book: &Book, figure: &Sheet) -> Option<Bounds> {
+    let mut all: Option<Bounds> = None;
+    walk(book, &View::whole(figure.id(), 1.0), &mut |m| {
+        if let Some(b) = m.boxed() {
+            all = Bounds::of(all.into_iter().chain([b]).flat_map(|b| [b.min, b.max]));
+        }
+    });
+    all
+}
+
+/// Where all of its figure lies on the sheet of a view item, whatever part of it shows.
 pub fn whole(book: &Book, item: &Item) -> Option<Bounds> {
-    let (all, onto) = (extent(figure(book, item)?)?, onto(item)?);
+    let (all, onto) = (extent(book, figure(book, item)?)?, onto(item)?);
     Bounds::of(all.ring().into_iter().map(|p| onto.apply(p)))
 }
 
 /// Where a view of `figure` lies when the [`middle`] of what it shows is at `at`.
-pub fn centred(figure: &Sheet, view: &View, at: Point2) -> Place {
-    Place::translate(at.to_vec() - middle(figure, view.within).to_vec() * (1.0 / view.scale))
+pub fn centred(book: &Book, figure: &Sheet, view: &View, at: Point2) -> Place {
+    Place::translate(at.to_vec() - middle(book, figure, view.within).to_vec() * (1.0 / view.scale))
 }
 
 /// The figure a view shows; `None` when it is deleted or not on a plane.
@@ -86,14 +310,15 @@ pub fn scale(item: &Item) -> Option<f64> {
     if let Body::View(view) = &item.body { Some(view.scale) } else { None }
 }
 
-/// Where a view puts its figure on the page: from model mm to paper mm; `None` for any other item.
-pub fn onto(item: &Item) -> Option<Place> {
+/// Where a view puts its figure: from model mm to the units of the sheet it lies on; `None` for any other item.
+pub fn onto(item: &Item) -> Option<Onto> {
     let Body::View(view) = &item.body else { return None };
     Some(at_scale(view, item.place))
 }
 
-fn at_scale(view: &View, place: Place) -> Place {
-    place.after(&Place { a: 1.0 / view.scale, b: 0.0, t: Vec2::ZERO })
+fn at_scale(view: &View, place: Place) -> Onto {
+    let place = place.after(&Place { a: 1.0 / view.scale, b: 0.0, t: Vec2::ZERO });
+    Onto { place, mirrored: view.mirrored }
 }
 
 /// The corners on the page of the part a view shows, counter-clockwise; `None` when it shows all of its figure.
@@ -109,7 +334,7 @@ pub(crate) struct Source<'a> {
     /// The sheet whose curves they name.
     pub sheet: &'a Sheet,
     /// From that sheet to the dimension's own, where they are two.
-    pub onto: Option<Place>,
+    pub onto: Option<Onto>,
     /// Real mm per unit of the dimension's own sheet.
     pub world: Option<f64>,
 }
@@ -128,7 +353,9 @@ pub(crate) fn source<'a>(book: &'a Book, sheet: &'a Sheet, views: &[&Item], d: &
     };
     let item = views.iter().find(|i| i.meta.id == through.0)?;
     let Body::View(view) = &item.body else { return None };
-    Some(Source { sheet: shown_by(book, view)?, onto: onto(item), world: Some(view.scale) })
+    // A copy lies in model mm already, whatever its size.
+    let world = if view.copy { sheet.head.anchor.world_per_unit() } else { Some(view.scale) };
+    Some(Source { sheet: shown_by(book, view)?, onto: onto(item), world })
 }
 
 /// The live views on a sheet.
@@ -137,6 +364,16 @@ pub fn views(sheet: &Sheet) -> Vec<&Item> {
 }
 
 impl View {
+    /// All of a figure at 1:`scale`, on paper.
+    pub fn whole(of: SheetId, scale: f64) -> Self {
+        Self { of, scale, without: vec![], within: None, copy: false, mirrored: false }
+    }
+
+    /// A copy of a block at its own size.
+    pub fn copy(of: SheetId) -> Self {
+        Self { copy: true, ..Self::whole(of, 1.0) }
+    }
+
     /// What it leaves out once `layer` is left `out` or shown again.
     pub fn leaving(&self, layer: &LayerId, out: bool) -> Vec<LayerId> {
         let mut without = self.without.clone();
@@ -153,25 +390,27 @@ impl View {
     }
 }
 
-/// The figure's paths and hatches, in paint order, but for the layers the view leaves out.
-fn drawn<'a>(book: &'a Book, view: &'a View) -> impl Iterator<Item = &'a Item> {
-    let shown = shown_by(book, view).into_iter().flat_map(Sheet::live);
-    shown.filter(move |i| matches!(i.body, Body::Path(_) | Body::Hatch(_)) && !view.leaves_out(book, i))
+/// Gets an item, the layer it lies on where it shows, and whether any of it lies in the part shown.
+type Shown<'m, 'a> = dyn FnMut(&'a Item, Option<&'a Layered>, &dyn Fn() -> bool) + 'm;
+
+/// What a view shows of its figure: `met` gets each path and hatch, the layer it lies on there, and whether any of it lies in
+/// the part shown, which is reckoned when asked.
+pub(crate) fn shows<'a>(book: &'a Book, view: &'a View, met: &mut Shown<'_, 'a>) {
+    walk(book, view, &mut |m| {
+        if !matches!(m.item.body, Body::View(_)) {
+            met(m.item, m.on(), &|| inside(view, &m));
+        }
+    });
 }
 
-/// What a view shows of its figure, each with whether any of it lies in the part shown, which is reckoned when asked.
-pub(crate) fn shows<'a>(book: &'a Book, view: &'a View) -> impl Iterator<Item = (&'a Item, impl Fn() -> bool + 'a)> {
-    drawn(book, view).map(move |item| (item, move || inside(view, item)))
-}
-
-/// Whether an item of the figure reaches into the part a view shows.
-fn inside(view: &View, item: &Item) -> bool {
+/// Whether what is met reaches into the part a view shows.
+fn inside(view: &View, met: &Met) -> bool {
     let part = view.within.map(|r| Bounds { min: r.min, max: r.max });
-    part.is_none_or(|part| boxed(item).is_some_and(|b| b.overlaps(&part)))
+    part.is_none_or(|part| met.boxed().is_some_and(|b| b.overlaps(&part)))
 }
 
 /// A number that differs when what `item` shows from elsewhere differs: the version of its layer, and those of a view's
-/// figure in paint order with their layers, folded, and the look it prints in. Always 0 for an item on no layer that shows
+/// figure, and of the blocks on it, in paint order with their layers, folded, and the look it prints in. Always 0 for an item on no layer that shows
 /// only itself, as drawn.
 pub fn seen(book: &Book, print: Option<&Print>, item: &Item) -> u64 {
     let fold = |mark: u64, meta: &Meta| {
@@ -185,47 +424,47 @@ pub fn seen(book: &Book, print: Option<&Print>, item: &Item) -> u64 {
     });
     let mark = layer(mark, item);
     let Body::View(view) = &item.body else { return mark };
-    drawn(book, view).fold(mark ^ 1, |mark, i| layer(fold(mark, &i.meta), i))
+    let mut mark = mark ^ 1;
+    walk(book, view, &mut |m| mark = layer(fold(mark, &m.item.meta), m.by));
+    mark
 }
 
 /// A path of the figure as a tool would leave it, by its item's id, to show in the view before it is kept.
 pub type Swap<'a> = Option<(&'a ItemId, &'a Path)>;
 
-/// The figure's items as they lie on the page, each at the widths and spacing it has on paper, but for those wholly
-/// outside the part the view shows.
+/// What a view shows as it lies on the view's sheet, but for what is wholly outside the part shown: on paper at the widths and
+/// spacing it has there, in a copy at its own.
 fn laid<'a>(
     book: &'a Book,
-    print: Option<&'a Print>,
+    print: Option<&Print>,
     view: &'a View,
     place: Place,
-    swap: Swap<'a>,
-) -> impl Iterator<Item = Item> + 'a {
+    swap: Swap,
+    out: &mut dyn FnMut(Met<'a>, Item),
+) {
     let onto = at_scale(view, place);
-    drawn(book, view).filter(|item| inside(view, item)).map(move |item| {
-        let mut item = book.dressed(item, print).into_owned();
-        if let Some((id, path)) = swap
-            && id.0 == item.meta.id
-        {
-            (item.body, item.place) = (Body::Path(path.clone()), Place::IDENTITY);
+    walk(book, view, &mut |m| {
+        if matches!(m.item.body, Body::View(_)) || !inside(view, &m) {
+            return;
         }
-        item.place = onto.after(&item.place);
-        let scale = PAPER / item.place.scale();
-        match &mut item.body {
-            Body::Path(p) => p.scale = scale,
-            Body::Hatch(h) => {
-                // A section's span was set at the zoom the hatch was laid at, so both go by the same factor.
-                if let Fill::Section(s) = &mut h.fill {
-                    s.unit *= scale / h.scale;
-                }
-                h.scale = scale;
+        let swapped = swap.filter(|(id, _)| id.0 == m.item.meta.id && m.onto == Onto::SELF);
+        let mut item = match swapped {
+            Some((_, path)) => {
+                let item = Item { body: Body::Path(path.clone()), place: Place::IDENTITY, ..m.item.clone() };
+                Met { item: &item, by: &item, ..m }.laid(book, print, &onto)
             }
-            _ => {}
+            None => m.laid(book, print, &onto),
+        };
+        if !view.copy {
+            let scale = PAPER / item.place.scale();
+            rescale(&mut item.body, |_| scale);
         }
-        item
-    })
+        out(m, item);
+    });
 }
 
-/// The topmost thing `sheet` shows within `reach` of `p`, itself or, through a view, on the figure it shows.
+/// The topmost thing `sheet` shows within `reach` of `p`, itself or, through a view, on the figure it shows: the item that has
+/// the layer.
 pub fn at<'a>(book: &'a Book, sheet: &'a Sheet, p: Point2, reach: f64) -> Option<&'a Item> {
     let under = |item: &Item| Shape::of(book, item).touches(p, reach);
     let shown = |item: &'a Item| {
@@ -233,16 +472,24 @@ pub fn at<'a>(book: &'a Book, sheet: &'a Sheet, p: Point2, reach: f64) -> Option
         if window(view, item.place).is_some_and(|ring| winding(p, &ring) == 0) {
             return None;
         }
-        let top = laid(book, None, view, item.place, None).filter(under).last()?;
-        shown_by(book, view)?.item(&ItemId(top.meta.id))
+        let mut top = None;
+        laid(book, None, view, item.place, None, &mut |met, item| {
+            if under(&item) {
+                top = Some(if met.on().is_some() { met.by } else { met.item });
+            }
+        });
+        top
     };
     sheet.live().filter(|i| !book.hides(i)).filter_map(shown).next_back()
 }
 
 /// What a view covers on its page: the lines and areas it shows, so a press between them misses it.
 pub(crate) fn shape(book: &Book, view: &View, place: Place) -> Shape {
-    let boxed = |s: Shape| s.bounds().map(|b| (b, s));
-    let shown: Vec<_> = laid(book, None, view, place, None).filter_map(|i| boxed(Shape::of(book, &i))).collect();
+    let mut shown: Vec<(Bounds, Shape)> = Vec::new();
+    laid(book, None, view, place, None, &mut |_, item| {
+        let shape = Shape::of(book, &item);
+        shown.extend(shape.bounds().map(|b| (b, shape)));
+    });
     match window(view, place) {
         _ if shown.is_empty() => Shape::Quad(empty(view, place)),
         Some(ring) => Shape::Framed(ring, shown),
@@ -250,28 +497,28 @@ pub(crate) fn shape(book: &Book, view: &View, place: Place) -> Shape {
     }
 }
 
-/// What a view draws on its page, in the colours of `print`, clipped to the part it shows. A frame stands for what it cannot show: nothing at all, or a hatch too fine at
-/// this scale. A page prints no frame and names the item instead.
+/// What a view draws on its sheet, in the colours of `print`, clipped to the part it shows. A frame stands for what it cannot
+/// show: nothing at all, or a hatch too fine at this scale. A page prints no frame and names the item instead.
 pub fn parts(book: &Book, print: Option<&Print>, view: &View, place: Place, pen: Pen, swap: Swap) -> Vec<Part> {
     let frame = |ring: Vec<Point2>, colour| Part { geom: Geom::Frame(ring), colour };
     let mut out = Vec::new();
-    for item in laid(book, print, view, place, swap) {
+    laid(book, print, view, place, swap, &mut |_, item| {
         let line = item.pen();
         if let Body::Hatch(h) = &item.body
             && hatch::fault(h, item.size).is_some()
         {
             out.push(frame(h.boundary.iter().map(|&p| item.place.apply(p)).collect(), paint::colour(line)));
-            continue;
+            return;
         }
         let from = out.len();
         out.extend(paint::item(&item, &[]));
         // Set, not scaled down and up again, so the same pen is equal to the bit in every view.
-        if let Body::Path(_) = item.body
+        if !view.copy
             && let Some(Part { geom: Geom::Path { width, .. }, .. }) = out.get_mut(from)
         {
             *width = 2.0 * line_radius(line.medium, line.size, PAPER);
         }
-    }
+    });
     if out.is_empty() {
         out.push(frame(empty(view, place).to_vec(), paint::colour(pen)));
     } else if let Some(ring) = window(view, place) {
@@ -285,7 +532,8 @@ pub fn parts(book: &Book, print: Option<&Print>, view: &View, place: Place, pen:
 /// The mark of a view that shows nothing: about its figure's origin, or the middle of the part it is given.
 fn empty(view: &View, place: Place) -> [Point2; 4] {
     let place = window(view, place).map_or(place, |r| Place { t: r[0].lerp(r[2], 0.5).to_vec(), ..place });
-    let half = Vec2::new(EMPTY, EMPTY);
+    // On a figure as large as it is on paper at the usual scale.
+    let half = Vec2::new(EMPTY, EMPTY) * if view.copy { crate::scale::USUAL } else { 1.0 };
     let b = Bounds { min: Point2::ORIGIN - half, max: Point2::ORIGIN + half };
     [b.min, Point2::new(b.max.x, b.min.y), b.max, Point2::new(b.min.x, b.max.y)].map(|p| place.apply(p))
 }

@@ -22,7 +22,7 @@ const NO_SCALE: &str = "type the scale: the N of 1:N, above zero";
 /// The view and its place, on one undo step.
 fn edits(cx: &mut Cx, figure: &Sheet, view: View, at: Point2) -> Vec<Edit> {
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
-    let place = placed::centred(figure, &view, at);
+    let place = placed::centred(cx.book, figure, &view, at);
     vec![
         Edit::Add { sheet: cx.sheet.clone(), id: id.clone(), pen: cx.style.pen, layer: None, body: Body::View(view) },
         Edit::Place { sheet: cx.sheet.clone(), id, place },
@@ -58,7 +58,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         return Err(NO_SCALE.into());
     }
     let at = crate::call::curves(cx).resolve(&middle, TOL).ok_or("middle does not resolve on the sheet's curves")?;
-    let view = View { of: figure.id(), scale, without: vec![], within };
+    let view = View { of: figure.id(), scale, without: vec![], within, copy: false, mirrored: false };
     Ok(edits(cx, figure, view, at))
 }
 
@@ -93,11 +93,12 @@ impl PlaceView {
         };
         let (curves, hit) = target(at, cx, None, &[]);
         let (at, _) = picked(at, &curves, hit.as_ref());
-        let view = View { of: figure.id(), scale, without: vec![], within: None };
+        let view = View { of: figure.id(), scale, without: vec![], within: None, copy: false, mirrored: false };
         if place {
             return Outcome::commit(edits(cx, figure, view, at));
         }
-        let mut parts = placed::parts(book, cx.print(), &view, placed::centred(figure, &view, at), cx.style.pen, None);
+        let mut parts =
+            placed::parts(book, cx.print(), &view, placed::centred(book, figure, &view, at), cx.style.pen, None);
         parts.extend(hit.map(|s| crate::mark::mark(&s, cx.units_per_px)));
         Outcome::draft(Draft { parts, hidden: Vec::new() })
     }

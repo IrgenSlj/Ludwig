@@ -224,6 +224,14 @@ pub enum Edit {
         id: ItemId,
         within: Option<Rect>,
     },
+    /// How large a placed view or a copy shows its figure, whether a copy is mirrored, and where it lies then.
+    Resize {
+        sheet: SheetId,
+        id: ItemId,
+        scale: f64,
+        mirrored: bool,
+        place: Place,
+    },
 }
 
 /// Why an edit was refused. A refused batch changes nothing.

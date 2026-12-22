@@ -5,6 +5,7 @@
 use crate::json::{Out, ToJson};
 use crate::layer::{Layer, LayerId};
 use crate::model::{Body, Book, Item, ItemId, Part, PartId, Sheet, SheetId, View};
+use crate::placed;
 use crate::refs::{CurveRef, Curves};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Curve;
@@ -68,7 +69,9 @@ impl Reach {
         };
         let shows = |sheet: &Sheet| {
             let seen = |i: &Item| match &i.body {
-                Body::View(v) => touched.iter().any(|(t, _)| *t == v.of) || layers.shows(after, v),
+                Body::View(v) => {
+                    touched.iter().any(|(t, _)| placed::shows_sheet(after, &v.of, t)) || layers.shows(after, v)
+                }
                 _ => false,
             };
             touched.iter().any(|(t, _)| *t == sheet.id())

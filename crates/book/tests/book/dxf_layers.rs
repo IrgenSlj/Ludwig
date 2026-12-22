@@ -151,7 +151,7 @@ fn a_view_leaves_out_in_the_file_what_it_leaves_out_on_the_page() {
     let rect = Some(Rect { min: p(0.0, 0.0), max: p(420.0, 297.0) });
     let view = |without: &[&str]| {
         let without = without.iter().map(|id| LayerId((*id).into())).collect();
-        Body::View(View { of: sid("figure"), scale: 20.0, without, within: None })
+        Body::View(View { of: sid("figure"), scale: 20.0, without, within: None, copy: false, mirrored: false })
     };
     let add = |id: &str, layer: Option<&str>, body| Edit::Add {
         sheet: sid("page"),
