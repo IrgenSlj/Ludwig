@@ -145,6 +145,21 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
 - **Would reverse:** an operation whose decisions on stored corners contradict each other inside the tolerance and
   cannot be refused; then that operation decides on planes, and storage stays.
 
+## A cut is taken just above its plane (K2a, 2026-12-22)
+
+- **Decision:** a section is the solid just above the plane, on the side its normal points to. A corner within its own
+  tolerance of the plane counts as below. So a plane through a floor, a sill or a head has one meaning, and a face
+  lying on it never appears twice or half. What only touches the plane is no section. The plane turned round gives the
+  other side: the cut just below.
+- **Evidence:** the frame cut at its base, sill, head and top, from both sides, gives what stands on the plane or hangs
+  below it. Two slopes that meet in a corner on the plane part or join by the side taken. Slices between all corner
+  heights of 256 turned prisms add up to their volumes.
+- **Refused by name:** a plane past two joined corners of unlike tolerance that count as below and above while they lie
+  the other way round.
+- **Rejected:** deciding each edge by itself, which leaves loops open at a corner on the plane. Moving the plane a
+  little, which measures another section than the one asked for.
+- **Would reverse:** a drawing rule that needs both sides of the plane at once. Then the caller takes both cuts.
+
 ## Topology references are generative names (2026-12-09)
 
 - **Decision:** selections, measurements and dimensions refer to a face by
@@ -160,4 +175,6 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   edit and undo. Notes: `lab/research/picking-and-naming/`.
 - **Counterexample.** Two openings sharing heads and sills defeat the preview's carrier match. Repeat
   this fixture at each kernel switch. Return unresolved when provenance cannot uniquely identify a target.
+  **Closed 2026-12-22 (K2a)** on our own kernel, which says what made each face. The comparison kernels still match
+  by surface and report such faces as ambiguous.
   Revisit the naming scheme when a new operation cannot express its history through the adapter.

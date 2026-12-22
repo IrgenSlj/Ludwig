@@ -5,12 +5,15 @@
 //! - [`Fault`]: why a draft is no body, naming the parts in the draft's own numbers.
 //! - [`sweep()`]: a flat region with holes drawn up to a body, with what made each face.
 //! - [`Body::section`]: the closed loops a plane cuts from a body, each piece with its face.
+//! - [`SolidKernel`]: all of it behind [`KernelAdapter`](ludwig_geometry::kernel::KernelAdapter), for a host to hand to
+//!   the engine.
 //!
 //! A vertex's position is stored once, with its tolerance, and a face keeps the plane its maker gave it (decision "A
 //! corner is stored, a face keeps its plane"). The arenas' indices stay inside this crate.
 
 #![forbid(unsafe_code)]
 
+mod adapter;
 mod body;
 mod check;
 mod draft;
@@ -21,6 +24,7 @@ mod section;
 mod sweep;
 mod triangles;
 
+pub use adapter::SolidKernel;
 pub use body::{Body, Counts, Joint};
 pub use draft::{Draft, DraftFace, Vertex};
 pub use fault::{Fault, Part};

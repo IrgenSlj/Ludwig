@@ -3,6 +3,7 @@
 use crate::body::{Body, Face};
 use ludwig_math::area::{Moments, Span, loop_moments};
 use ludwig_math::curve::Plane;
+use ludwig_math::interval::Box3;
 use ludwig_math::num::Sum;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point3, Vec3};
@@ -33,6 +34,11 @@ impl Body {
         let volume = volume.value();
         let [x, y, z] = moment.map(|m| m.value() / volume);
         Measures { volume, area: area.value(), centroid: o + Vec3::new(x, y, z) }
+    }
+
+    /// The smallest box along the axes that holds the body.
+    pub fn bounds(&self) -> Box3 {
+        Box3::around(self.vertices.iter().map(|v| v.at)).expect("a checked body has vertices")
     }
 
     /// The plane of one face, looking out of the solid.

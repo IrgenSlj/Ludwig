@@ -1,5 +1,6 @@
 //! The kernel's tests as one binary, one module a subject.
 
+mod adapter;
 mod damage;
 mod measures;
 mod rig;

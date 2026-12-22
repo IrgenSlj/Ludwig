@@ -19,7 +19,7 @@ use ludwig_qualify::runner::{self, Event};
 
 use crate::open_backend;
 
-pub const USAGE: &str = "ludwig qualify [--backend occt|truck] [--fixture PATH] [--out PATH] [--timeout SECS]";
+pub const USAGE: &str = "ludwig qualify [--backend ludwig|occt|truck] [--fixture PATH] [--out PATH] [--timeout SECS]";
 const DEFAULT_TIMEOUT_SECS: u64 = 600;
 
 /// What the worker thread sends back.

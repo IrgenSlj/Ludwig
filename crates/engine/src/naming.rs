@@ -3,13 +3,14 @@
 //! Kernel face order is transient. A face is named by what generated it
 //! (Capoyleas, Chen and Hoffmann, "Generic naming in generative,
 //! constraint-based design", 1994/96): the side swept by an outline or
-//! opening segment, or the start or end cap of the extrusion. Every name has a
-//! closed-form carrier surface, so faces are matched to names by geometry and
-//! the result does not depend on the kernel's enumeration or history.
-//! See research/picking-and-naming.
+//! opening segment, or the start or end cap of the extrusion. A kernel that
+//! says what made each face settles its name, however the faces lie. For one
+//! that does not, every name has a closed-form carrier surface, and faces are
+//! matched to names by geometry: two faces on one surface then share their
+//! candidates. See research/picking-and-naming.
 
 use ludwig_geometry::DVec3;
-use ludwig_geometry::kernel::{FaceInfo, Surface};
+use ludwig_geometry::kernel::{FaceInfo, FaceSource, Surface};
 use ludwig_geometry::profile::{Curve2, Profile};
 
 use crate::model::PartGeometry;
@@ -32,52 +33,65 @@ pub fn outer_side(segment: &str) -> String {
 /// guessing (any of them carries the same surface); none means the face has
 /// no generative origin, which for this part family is a defect.
 pub fn name_faces(g: &PartGeometry, faces: &[FaceInfo], tol: f64) -> Vec<Vec<String>> {
-    // Cutter segment ids are already qualified (`opening<id>.<side>`).
+    // Opening segment ids are already qualified (`opening<id>.<side>`).
     let sides: Vec<(String, &Curve2)> = side_segments(&g.outer, outer_side)
-        .chain(g.cutters.iter().flat_map(|(p, _, _)| side_segments(p, str::to_owned)))
+        .chain(g.openings.iter().flat_map(|p| side_segments(p, str::to_owned)))
         .collect();
     let depth = g.depth.mm();
-    faces
-        .iter()
-        .map(|f| match &f.surface {
-            Surface::Plane { origin, normal } => {
-                let (o, n) = (DVec3::from_array(*origin), DVec3::from_array(*normal).normalize());
-                if n.z.abs() > 1.0 - AXIS_EPS {
-                    [(CAP_START, 0.0), (CAP_END, depth)]
-                        .iter()
-                        .filter(|(_, z)| (o.z - z).abs() <= tol)
-                        .map(|(name, _)| (*name).to_owned())
-                        .collect()
-                } else if n.z.abs() < AXIS_EPS {
-                    let on = |p: ludwig_geometry::DVec2| (DVec3::new(p.x, p.y, o.z) - o).dot(n).abs() <= tol;
-                    sides
-                        .iter()
-                        .filter(|(_, c)| matches!(c, Curve2::Line { from, to } if on(*from) && on(*to)))
-                        .map(|(name, _)| name.clone())
-                        .collect()
-                } else {
-                    Vec::new()
-                }
-            }
-            Surface::Cylinder { origin, axis, radius } => {
-                let (o, a) = (DVec3::from_array(*origin), DVec3::from_array(*axis).normalize());
-                if a.z.abs() < 1.0 - AXIS_EPS {
-                    return Vec::new();
-                }
+    let by_surface = |f: &FaceInfo| match &f.surface {
+        Surface::Plane { origin, normal } => {
+            let (o, n) = (DVec3::from_array(*origin), DVec3::from_array(*normal).normalize());
+            if n.z.abs() > 1.0 - AXIS_EPS {
+                [(CAP_START, 0.0), (CAP_END, depth)]
+                    .iter()
+                    .filter(|(_, z)| (o.z - z).abs() <= tol)
+                    .map(|(name, _)| (*name).to_owned())
+                    .collect()
+            } else if n.z.abs() < AXIS_EPS {
+                let on = |p: ludwig_geometry::DVec2| (DVec3::new(p.x, p.y, o.z) - o).dot(n).abs() <= tol;
                 sides
                     .iter()
-                    .filter(|(_, c)| match c {
-                        Curve2::Arc { center, radius: r, .. } => {
-                            (r - radius).abs() <= tol && (center - o.truncate()).length() <= tol
-                        }
-                        Curve2::Line { .. } => false,
-                    })
+                    .filter(|(_, c)| matches!(c, Curve2::Line { from, to } if on(*from) && on(*to)))
                     .map(|(name, _)| name.clone())
                     .collect()
+            } else {
+                Vec::new()
             }
-            Surface::Other(_) => Vec::new(),
-        })
-        .collect()
+        }
+        Surface::Cylinder { origin, axis, radius } => {
+            let (o, a) = (DVec3::from_array(*origin), DVec3::from_array(*axis).normalize());
+            if a.z.abs() < 1.0 - AXIS_EPS {
+                return Vec::new();
+            }
+            sides
+                .iter()
+                .filter(|(_, c)| match c {
+                    Curve2::Arc { center, radius: r, .. } => {
+                        (r - radius).abs() <= tol && (center - o.truncate()).length() <= tol
+                    }
+                    Curve2::Line { .. } => false,
+                })
+                .map(|(name, _)| name.clone())
+                .collect()
+        }
+        Surface::Other(_) => Vec::new(),
+    };
+    let named = |f: &FaceInfo| match f.source {
+        Some(source) => made_by(g, source).into_iter().collect(),
+        None => by_surface(f),
+    };
+    faces.iter().map(named).collect()
+}
+
+/// The name of the face a source made; none when the part has no such segment.
+fn made_by(g: &PartGeometry, source: FaceSource) -> Option<String> {
+    let segment = |p: &Profile, i: usize| p.segments().get(i).map(|s| s.id.as_str().to_owned());
+    match source {
+        FaceSource::Start => Some(CAP_START.to_owned()),
+        FaceSource::End => Some(CAP_END.to_owned()),
+        FaceSource::Side { profile: 0, segment: i } => segment(&g.outer, i).map(|s| outer_side(&s)),
+        FaceSource::Side { profile, segment: i } => g.openings.get(profile - 1).and_then(|p| segment(p, i)),
+    }
 }
 
 fn side_segments<'a>(

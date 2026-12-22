@@ -614,6 +614,7 @@ dependencies = [
  "ludwig-geometry",
  "ludwig-geometry-occt",
  "ludwig-geometry-truck",
+ "ludwig-kernel",
  "ludwig-llm",
  "ludwig-mcp",
  "ludwig-preview",
@@ -639,6 +640,7 @@ name = "ludwig-engine"
 version = "0.0.0"
 dependencies = [
  "ludwig-geometry",
+ "ludwig-kernel",
  "serde",
  "serde_json",
 ]
@@ -679,6 +681,7 @@ dependencies = [
 name = "ludwig-kernel"
 version = "0.0.0"
 dependencies = [
+ "ludwig-geometry",
  "ludwig-math",
  "proptest",
 ]

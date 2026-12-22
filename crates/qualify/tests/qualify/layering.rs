@@ -18,7 +18,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("material", &["ludwig-math"]),
     // The 2D kernel: curves, hits, snaps and constructions on K0 alone.
     ("plane", &["ludwig-math"]),
-    ("kernel", &["ludwig-math"]),
+    ("kernel", &["ludwig-geometry", "ludwig-math"]),
     // Ludwig's 2D drafting in the sketchbook's session: references, the batch, the plugged tools.
     ("drafting", &["ludwig-material", "ludwig-math", "ludwig-ops", "ludwig-plane", "ludwig-sketchbook"]),
     // The 3D contract measures boundaries with the shared integrals.
@@ -41,6 +41,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "ludwig-geometry",
             "ludwig-geometry-occt",
             "ludwig-geometry-truck",
+            "ludwig-kernel",
             "ludwig-llm",
             "ludwig-preview",
             "ludwig-qualify",
@@ -57,6 +58,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
 // An adapter or session used by a fixture must not become a runtime import.
 const TEST_ONLY: &[(&str, &str)] = &[
     ("analysis-web", "ludwig-math"),
+    ("engine", "ludwig-kernel"),
     ("qualify", "ludwig-geometry-truck"),
     ("preview", "ludwig-geometry-truck"),
     ("agent", "ludwig-drafting"),

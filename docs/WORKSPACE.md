@@ -17,20 +17,20 @@ The live graph for a host depends on its selected features.
 | math | 0 | K0 numbers, tolerances, transforms, predicates, intervals, roots, intersections, loop integrals, angles and stable sort | — | — |
 | plane | 0 | [2D kernel](PLANE.md). Analytic paths, intersections, guides, snaps, constructions, arrangements, regions, analysis protocol and lettering | math | — |
 | ops | 1 | [Command table](COMMANDS.md), lifecycle, default keys, modes and display settings | — | — |
-| geometry | 1 | 3D units, budgets, validated profiles and segment IDs, placement, map conversion and `KernelAdapter` | math | — |
+| geometry | 1 | 3D units, budgets, validated profiles and segment IDs, placement, map conversion and `KernelAdapter`, with what made each face | math | — |
 | material | 2 | Section hatch catalogue, patterns, exact clipping to regions with holes, density and pens by scale | math | — |
-| kernel | 2 | [Solid kernel](KERNEL.md), stage K1. Closed bodies of flat faces, the checks a draft must pass and exact measures. Nothing uses it yet | math | — |
+| kernel | 2 | [Solid kernel](KERNEL.md), stages K1 and K2a. Closed bodies of flat faces, the checks a draft must pass, exact measures, the sweep of a region with holes, sections, and its own adapter | geometry, math | — |
 | geometry-occt | 2 | Native comparison bridge. The default stub reports `BackendUnavailable` until the native feature is enabled | geometry | — |
 | geometry-truck | 2 | Test adapter with shared base solids and mesh mass estimates. Fails the reference fixture | geometry | — |
 | llm | 2 | Model stream request, reply events and assembled message. No transport | — | — |
 | qualify | 3 | Fixture schema, harness revisions, comparison runner and report | geometry | geometry-truck |
-| engine | 4 | Preview model, typed commands, session, undo, build cache, mesh generations, grids, persistence, sections and generated names | geometry | — |
+| engine | 4 | Preview model, typed commands, session, undo, build cache, mesh generations, grids, persistence, sections and generated names | geometry | kernel |
 | sketchbook | 4 | [Book and Pad](SKETCHBOOK.md#layers). Codec, merge, sheets, items, snap references, history, tools and instruments, session, scene, wire records and vector page | material, math, ops, plane | — |
 | drafting | 5 | 2D tools plugged into the book session, typed calls, reference resolution, transforms, hatches and dimensions. Local analysis by default | material, math, ops, plane, sketchbook | — |
 | agent | 5 | [Drawing port and tools](AGENT-MODEL.md), session adapter, checks, proposals, approval and direct loop | llm, sketchbook | drafting |
 | preview | 5 | Routes over one engine session, file access, embedded browser client and optional loopback server | engine, geometry | geometry-truck |
 | mcp | 6 | Protocol discovery, bounded framing, tool dispatch, approval modes and transcript replay | agent | drafting, sketchbook |
-| cli | 6 | Native entry point, saved books, direct agent, stdio and HTTP hosts, comparison runner and backend selection | agent, drafting, engine, geometry, geometry-occt, geometry-truck*, llm, mcp, preview, qualify, sketchbook | — |
+| cli | 6 | Native entry point, saved books, direct agent, stdio and HTTP hosts, comparison runner and backend selection | agent, drafting, engine, geometry, geometry-occt, geometry-truck*, kernel, llm, mcp, preview, qualify, sketchbook | — |
 | sketchbook-web | 6 | Pad and drafting Wasm exports, drafting imports for deferred analysis | drafting*, sketchbook | — |
 | analysis-web | 6 | Wasm export for region queries after first paint | plane | math |
 | preview-web | 6 | Test site worker bridge over a browser session | engine, geometry-truck, preview | — |
@@ -43,8 +43,8 @@ boundary with its first test. The [queue](../PLAN.md#now-and-next) determines wh
 | Trigger | Rust ownership and allowed imports | Test that permits the move |
 |---|---|---|
 | Saved documents | Native hosts use `preview::saved_file` for local locking and replacement. `engine::persist` and the book codec own validation and bytes. | Competing writers, interruption, recovery and reopen for each file family |
-| Profile handoff | `geometry` measures profiles and sections with `math` (V51.6). At K2 add `plane` for checked loop sets. Keep coordinate conversion at the boundary. | The same holes, orientation, area and source intervals survive drafting and extrusion |
-| K2 | `kernel` stands at layer 2 on `math` (K1). At K2 import `geometry` and `plane`. Implement the adapter inside `kernel`. A host injects it into `engine`. | Checker rejects damaged bodies. The engine runs the prism fixture without importing an implementation |
+| Profile handoff | `geometry` measures profiles and sections with `math` (V51.6). At Linked 2D, when a drawing first hands over a region, add `plane` for checked loop sets. Keep coordinate conversion at the boundary. | The same holes, orientation, area and source intervals survive drafting and extrusion |
+| K2 | Done at K2a: `kernel` implements the adapter on `geometry` and `math`, and a host injects it into `engine`. Import `plane` when planar work first needs it. | Checker rejects damaged bodies. The engine runs the prism fixture without importing an implementation |
 | First linked figure | Extract authored data, durable IDs and migrations into `model` at layer 2 on `math` and `plane`. Leave legacy decoding and conversion to `geometry` types in `engine`. | An old file reopens. Two views share one driving parameter before adding the solid |
 | First linked edit | In `engine`, separate evaluation from the session. Both use `model`. Evaluation uses `geometry`. Domain commands prepare changes and the session alone publishes. | One history entry covers the figure, feature and sheets. Cancellation and stale work publish nothing |
 | Model views | Move reusable drawing preparation and vector page operations below both sessions when consumed. Keep gestures, instruments and media in `sketchbook`. | Same vectors and references at two scales. Pad builds without project, solid or agent crates |

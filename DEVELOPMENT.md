@@ -39,7 +39,7 @@ directory. `crates/geometry-occt/build.rs` finds OCCT through `OCCT_PREFIX` or t
 ## Preview
 
 ```bash
-cargo run -p ludwig-cli --features occt -- serve [DOC.json] [--port N] [--backend occt|truck]
+cargo run -p ludwig-cli --features occt -- serve [DOC.json] [--port N] [--backend ludwig|occt|truck]
 ```
 
 Serves `apps/web/index.html` (embedded at build time; rebuild after editing it)

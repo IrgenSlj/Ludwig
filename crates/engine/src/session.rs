@@ -302,19 +302,10 @@ fn world_span(occ: &Occurrence, report: &PartReport, n: DVec3) -> (f64, f64) {
     })
 }
 
-/// Extrudes the outline, cuts each opening and measures the result.
+/// Extrudes the outline round its openings and measures the result.
 fn build(kernel: &mut dyn KernelAdapter, doc: &Document, part: &Part) -> Result<Built, CommandError> {
     let g = doc.geometry(part)?;
-    let mut shape = kernel.prism(&g.outer, 0.0, g.depth).map_err(kernel_error)?;
-    for (profile, z, depth) in &g.cutters {
-        let step = kernel.prism(profile, *z, *depth).and_then(|tool| {
-            let r = kernel.cut(shape, tool);
-            kernel.release(tool);
-            r
-        });
-        kernel.release(shape);
-        shape = step.map_err(kernel_error)?;
-    }
+    let shape = kernel.extrude(&g.outer, &g.openings, 0.0, g.depth).map_err(kernel_error)?;
     measure(kernel, shape, part, &g, doc.policy.coincidence_tol_mm).inspect_err(|_| kernel.release(shape))
 }
 

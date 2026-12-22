@@ -19,6 +19,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - Materials crate, M1: section hatches as line families (2026-12-12)
 - Kernel numeric model (2026-12-11)
 - A corner is stored, a face keeps its plane (K1, 2026-12-21)
+- A cut is taken just above its plane (K2a, 2026-12-22)
 - Topology references are generative names (2026-12-09)
 
 ## Both programs and the test site: [decisions/application.md](decisions/application.md)

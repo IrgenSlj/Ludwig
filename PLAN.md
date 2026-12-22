@@ -2,15 +2,16 @@
 
 [Product map](docs/MASTERPLAN.md) · [Rust boundaries](docs/WORKSPACE.md#migration-boundaries) · [Contracts](docs/ARCHITECTURE.md#project-architecture) · [Requests](docs/BACKLOG.md)
 
-**Status (2026-12-21).** Ludwig 2D is qualified through N11: Line through Offset and Array, regions, the section hatch,
+**Status (2026-12-22).** Ludwig 2D is qualified through N11: Line through Offset and Array, regions, the section hatch,
 every dimension kind and the issued page (SVG and PDF at true size), by hand, by typed call and over stdio MCP
 (`ludwig draft mcp BOOK`). Saves, region boundaries, hover and the section cache meet the V51 rows done so far. N3's five
 tasks replay from a script and over loopback, saving only on the person's yes at the terminal, and no, cancel, a
 stale base and each budget stop leave the file byte for byte (N3.1 to N3.3). A local 9B model got four of the
 five books right with no wrong save (N3.4). Offset and Array work by pick and by call (M9, M10).
 Our own solid kernel has its first code (K1): it checks a body of flat faces, names what is wrong with a damaged one
-and measures a sound one. The agent also reaches a hosted model over HTTPS (N3.6),
-replayed but not yet tried on a real server. The fixes from that trial are in (N3.5). A pad stroke lands on the papers it crosses (Pad routing). An agent draws in an open window beside the hand (`ludwig draft open BOOK`, N3.7a to c). Next is N3.7d, after its look is chosen. Waiting on the owner: V64 (workflow ranking, holds V16 and V13)
+and measures a sound one. It also sweeps a region with holes, cuts sections and runs the 3D engine for parts with straight
+outlines (K2a). The agent also reaches a hosted model over HTTPS (N3.6),
+replayed but not yet tried on a real server. The fixes from that trial are in (N3.5). A pad stroke lands on the papers it crosses (Pad routing). An agent draws in an open window beside the hand (`ludwig draft open BOOK`, N3.7a to c). Next is Linked 2D; N3.7d follows once its look is chosen. Waiting on the owner: V64 (workflow ranking, holds V16 and V13)
 and a look at the ten changes built 2026-12-16 (V34–V38, V40–V43, V47). Ludwig is one program on
 one site: the root is Ludwig 2D, and the key at the bottom left opens the pad in front while Ludwig sleeps
 (decision "Ludwig is one program; the pad is its sketch supermode").
@@ -60,8 +61,8 @@ Then qualify the handoff from 2D and the comparison host.
 
 | Step | Work | Done when |
 |---|---|---|
-| K2a | Sweep a region with holes, and cut a section, in our own kernel | The flat frame's volume and section match their closed forms. The body returns which profile segment made each face, so two openings with aligned heads and sills give four distinct faces (V51.7's fixture), through edits, undo and reopen. Genuine ambiguity blocks dependent writes. |
-| Linked 2D | Extract authored data at the first shared figure | Two scaled views share one editable figure. Old files open, paper annotations stay fixed and ambiguous dimensions are unresolved. Occurrence IDs survive a grid change (the open part of U4). |
+| K2a | Sweep a region with holes, and cut a section, in our own kernel | Done 2026-12-22: the flat frame's volume and section match their closed forms, and two openings with aligned heads and sills keep four distinct faces (V51.7's fixture) through edits, undo and reopen ([KERNEL](docs/KERNEL.md#k2a-sweep-and-section)). Nothing writes by a face's name yet, so refusing a write on an ambiguous one moved to Linked 2D. |
+| Linked 2D | Extract authored data at the first shared figure | Two scaled views share one editable figure. Old files open, paper annotations stay fixed and ambiguous dimensions are unresolved. Occurrence IDs survive a grid change (the open part of U4). A missing or ambiguous face name gives a typed answer and blocks the write that depends on it. |
 | Linked opening | The first linked project | Pass [the linked opening](docs/ARCHITECTURE.md#the-first-linked-project) by hand and through the same command port. The page wakes 3D only for qualified tools; first check in a browser what U5 still lacks: measurement quality shown apart from validity, and reopen. |
 | K2b | Union, cut and common of flat-faced bodies | The flat frame cut from a box equals the swept one in volume, faces, winding and names. Near-coincident and touching cases give a checked body or a named refusal. |
 | U7 | Optional cleanup and meaning | Preserve rough intent. Review a proposed repair independently of classification. Reopen, undo and replay with the agent disabled. |

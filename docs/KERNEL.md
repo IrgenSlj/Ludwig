@@ -129,9 +129,24 @@ checked in 46 to 64 ms. The number of pairs grows a little under the square of t
 For a connected shell of genus g with flat faces, V − E + Σ(1 − holes per face) = 2 − 2g. A box gives 8 − 12 + 6 = 2,
 and a rectangular prism with one through hole 16 − 24 + (10 − 2) = 0.
 
-At K2 extend the single-loop prism contract with a region sweep and source correspondence. Give adapters
-an explicit unsupported result where needed. A hole swept with the outer loop proves no Boolean operation.
-Test cut, union and intersection independently, including coincident and near-touching failures.
+### K2a sweep and section
+
+**Built 2026-12-22.** `sweep` draws a flat region with holes up to a body and says what made each face: the region at
+either end, or one span of one ring. `Body::section` gives the closed loops of a plane, each piece with its face
+(decision "A cut is taken just above its plane"). `Body::triangles` splits a face for display only.
+
+At the seam, `KernelAdapter::extrude` takes an outline and its holes. By default it is a prism and one cut for each
+hole, so the comparison kernels work as before. `SolidKernel` sweeps them and fills `FaceInfo::source`, from which the
+engine names each face without looking at its surface. Arcs, cuts, occurrences and exchange files are `Unsupported`
+until K2b, K3 and K6. `ludwig serve --backend ludwig` runs Preview 0 on it, for parts with straight outlines.
+
+Evidence: both rows of the table above, exact. Section areas of 256 turned prisms, taken from both sides of every
+corner's height, add up to the volume within 1e-7 of it, up to 8 km out. Two openings with their sills and heads in
+line keep names of their own through an edit, undo, redo, the removal of one, and reopening. Natively and on WASI a
+turned section has the same bits. A wall of 900 openings is cut in under 1 ms and its face split in 48 ms.
+
+A hole swept with the outer loop proves no Boolean operation. Test cut, union and intersection independently at K2b,
+including coincident and near-touching failures.
 
 ## Numeric model (K0, built)
 

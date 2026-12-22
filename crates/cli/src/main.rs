@@ -1,8 +1,8 @@
 //! `ludwig`: the command-line client.
 //!
 //! ```text
-//! ludwig qualify [--backend occt|truck] [--fixture PATH] [--out PATH] [--timeout SECS]
-//! ludwig serve [DOCUMENT] [--backend occt|truck] [--port N]
+//! ludwig qualify [--backend ludwig|occt|truck] [--fixture PATH] [--out PATH] [--timeout SECS]
+//! ludwig serve [DOCUMENT] [--backend ludwig|occt|truck] [--port N]
 //! ```
 //!
 //! Backend selection is the only place outside the adapter crates that names
@@ -47,12 +47,13 @@ fn main() -> ExitCode {
 /// Opens a kernel by its command-line name.
 pub fn open_backend(backend: &str) -> Result<Box<dyn KernelAdapter>, (u8, String)> {
     let result = match backend {
+        "ludwig" => Ok(Box::new(ludwig_kernel::SolidKernel::default()) as Box<dyn KernelAdapter>),
         "occt" => ludwig_geometry_occt::open(),
         #[cfg(feature = "truck")]
         "truck" => ludwig_geometry_truck::open(),
         #[cfg(not(feature = "truck"))]
         "truck" => return Err((3, "built without the `truck` feature".into())),
-        other => return Err((2, format!("unknown backend {other:?}; available: occt, truck"))),
+        other => return Err((2, format!("unknown backend {other:?}; available: ludwig, occt, truck"))),
     };
     result.map_err(|e| (if e.code == KernelErrorCode::BackendUnavailable { 3 } else { 2 }, e.to_string()))
 }

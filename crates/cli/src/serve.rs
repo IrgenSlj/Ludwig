@@ -11,7 +11,7 @@ use ludwig_preview::saved_file::OpenedFile;
 
 use crate::{DEFAULT_BACKEND, open_backend};
 
-pub const USAGE: &str = "ludwig serve [DOCUMENT] [--backend occt|truck] [--port N]";
+pub const USAGE: &str = "ludwig serve [DOCUMENT] [--backend ludwig|occt|truck] [--port N]";
 
 /// Document path when none is given.
 const DEFAULT_DOCUMENT: &str = "frame-detail.ludwig.json";

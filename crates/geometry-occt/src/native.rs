@@ -312,6 +312,7 @@ impl KernelAdapter for OcctKernel {
                     _ => Surface::Other(f.kind),
                 },
                 area_mm2: f.area,
+                source: None,
             })
             .collect())
     }

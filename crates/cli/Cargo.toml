@@ -30,6 +30,7 @@ ludwig-sketchbook = { path = "../sketchbook" }
 ludwig-engine = { path = "../engine" }
 ludwig-geometry = { path = "../geometry" }
 ludwig-geometry-occt = { path = "../geometry-occt" }
+ludwig-kernel = { path = "../kernel" }
 ludwig-geometry-truck = { path = "../geometry-truck", optional = true }
 ludwig-llm = { path = "../llm" }
 ludwig-preview = { path = "../preview" }

@@ -20,10 +20,6 @@ pub use array::{ArraySpec, MAX_ARRAY};
 /// Schema tag written into every saved document.
 pub const SCHEMA: &str = "ludwig.document/1";
 
-/// Cutters extend this far past both faces so a through-cut never leaves a
-/// coincident skin, mm.
-const CUTTER_OVERSHOOT_MM: f64 = 1.0;
-
 /// Stable entity identity. Allocated once, never reused, survives save/reopen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -210,8 +206,8 @@ pub struct Document {
 pub struct PartGeometry {
     pub outer: Profile,
     pub depth: PositiveDepthMm,
-    /// Cutter profiles with their z range, in opening order.
-    pub cutters: Vec<(Profile, f64, PositiveDepthMm)>,
+    /// In opening order; each segment is named `opening<id>.<side>`.
+    pub openings: Vec<Profile>,
 }
 
 impl Document {
@@ -301,9 +297,7 @@ impl Document {
         let outer =
             Profile::new(part.outer.segments()?, tol).map_err(|e| CommandError::new(e.code(), e.to_string()))?;
         let depth = PositiveDepthMm::from_mm(part.depth_mm).map_err(|e| CommandError::new(e.code(), e.to_string()))?;
-        let cutter_depth = PositiveDepthMm::from_mm(depth.mm() + 2.0 * CUTTER_OVERSHOOT_MM)
-            .map_err(|e| CommandError::new(e.code(), e.to_string()))?;
-        let mut cutters = Vec::with_capacity(part.openings.len());
+        let mut openings = Vec::with_capacity(part.openings.len());
         let mut placed: Vec<(Profile, (DVec2, DVec2))> = Vec::new();
         for o in &part.openings {
             let (lo, hi) = (v2(o.min), v2(o.max));
@@ -333,9 +327,9 @@ impl Document {
                 }
             }
             placed.push((rect.clone(), (lo, hi)));
-            cutters.push((rect, -CUTTER_OVERSHOOT_MM, cutter_depth));
+            openings.push(rect);
         }
-        Ok(PartGeometry { outer, depth, cutters })
+        Ok(PartGeometry { outer, depth, openings })
     }
 }
 

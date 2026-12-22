@@ -201,11 +201,24 @@ pub enum Surface {
     Other(String),
 }
 
+/// What made a face of an extrusion, in the caller's own numbers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum FaceSource {
+    /// The region at the base.
+    Start,
+    /// The region at the full depth.
+    End,
+    /// A segment of a profile, by its place in it: profile 0 is the outline, then the holes in order.
+    Side { profile: usize, segment: usize },
+}
+
 /// One face, in the order [`DisplayMesh::face_starts`] uses.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FaceInfo {
     pub surface: Surface,
     pub area_mm2: f64,
+    /// What made the face, when the kernel keeps track of it. No two faces of a shape have the same.
+    pub source: Option<FaceSource>,
 }
 
 /// Bounds on a display tessellation's deviation from the exact surface.
@@ -269,6 +282,9 @@ impl DisplayMesh {
     }
 }
 
+/// How far the cutter of a hole reaches past both ends of the prism it cuts, mm.
+const CUTTER_OVERSHOOT_MM: f64 = 1.0;
+
 /// Narrow exact-geometry boundary. Implementations are thread-confined
 /// unless they state otherwise; the engine owns IDs, edits and regeneration.
 pub trait KernelAdapter {
@@ -283,6 +299,30 @@ pub trait KernelAdapter {
 
     /// Boolean difference `target − tool`. Callers validate the result.
     fn cut(&mut self, target: ShapeKey, tool: ShapeKey) -> Result<ShapeKey, KernelError>;
+
+    /// Extrudes the region inside `outer` and outside every one of `holes` from `base_z` along +Z. Unless the kernel
+    /// sweeps holes itself, this is a prism with one cut for each.
+    fn extrude(
+        &mut self,
+        outer: &Profile,
+        holes: &[Profile],
+        base_z: f64,
+        depth: PositiveDepthMm,
+    ) -> Result<ShapeKey, KernelError> {
+        let through = PositiveDepthMm::from_mm(depth.mm() + 2.0 * CUTTER_OVERSHOOT_MM)
+            .map_err(|e| KernelError::new(KernelErrorCode::InvalidInput, "extrude", e.to_string()))?;
+        let mut shape = self.prism(outer, base_z, depth)?;
+        for hole in holes {
+            let step = self.prism(hole, base_z - CUTTER_OVERSHOOT_MM, through).and_then(|tool| {
+                let r = self.cut(shape, tool);
+                self.release(tool);
+                r
+            });
+            self.release(shape);
+            shape = step?;
+        }
+        Ok(shape)
+    }
 
     /// An occurrence of `shape` under `placement`, sharing its geometry.
     fn place(&mut self, shape: ShapeKey, placement: &Placement) -> Result<ShapeKey, KernelError>;
