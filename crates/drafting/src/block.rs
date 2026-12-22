@@ -8,6 +8,7 @@ use crate::tool::{picked, target};
 use crate::transform::carried_item;
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
+use ludwig_book::family::Fit;
 use ludwig_book::group;
 use ludwig_book::hit::Window;
 use ludwig_book::json::{self, Fields, Value};
@@ -191,7 +192,7 @@ pub(crate) fn make_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> 
     make(cx, &items.into_iter().map(ItemId).collect::<Vec<_>>(), base, name)
 }
 
-/// `{"block": name or sheet id, "at": ref, "degrees", "size", "mirrored"}`: a copy, the block's origin at the point. Any
+/// `{"block": name or sheet id, "at": ref, "degrees", "size", "mirrored", "type", "values"}`: a copy, the block's origin at the point. Any
 /// figure can be placed so, not only one made as a block.
 pub(crate) fn place_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let f = Fields::of(args).map_err(|e| e.to_string())?;
@@ -199,6 +200,7 @@ pub(crate) fn place_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String>
     let at: Ref = f.req("at").map_err(|e| e.to_string())?;
     let read = || Ok::<_, json::Error>((f.or("degrees", 0.0)?, f.or("size", 1.0)?, f.or("mirrored", false)?));
     let (turn, size, mirrored) = read().map_err(|e| e.to_string())?;
+    let fit = crate::family::fitted(&f, &Fit::default()).map_err(|e| e.to_string())?;
     figure(cx)?;
     let named = |s: &&Sheet| s.head.meta.id == name || s.head.name.eq_ignore_ascii_case(name.trim());
     let Some(block) = placed::figures(cx.book).find(named).map(Sheet::id) else {
@@ -212,7 +214,11 @@ pub(crate) fn place_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String>
     };
     let at = curves(cx).resolve(&at, TOL).ok_or("at does not resolve on the sheet's curves")?;
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
-    copied(cx, id, &block, Laid { at, turn, size, mirrored }, cx.layer.clone())
+    let mut edits = copied(cx, id.clone(), &block, Laid { at, turn, size, mirrored }, cx.layer.clone())?;
+    if !fit.is_drawn() {
+        edits.push(Edit::FitView { sheet: cx.sheet.clone(), id, fit });
+    }
+    Ok(edits)
 }
 
 /// `{"item": id}`: the copy gives way to items of the sheet's own, which follow the block no longer.

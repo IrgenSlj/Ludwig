@@ -5,7 +5,7 @@ use crate::rig::{Rig, bits, on, path, typed};
 use ludwig_book::json::{self, FromJson, Value};
 use ludwig_book::model::{Body, Definition, Edge, Item, PartId, Rect};
 use ludwig_drafting::ENTRIES;
-use ludwig_drafting::refs::{Ref, TOL};
+use ludwig_drafting::refs::{CurveRef, Ref, TOL};
 use ludwig_plane::guide::Guide;
 use ludwig_plane::snap::On;
 use ludwig_sketchbook::Point2;
@@ -82,6 +82,7 @@ fn a_polyline_called_is_the_hand_to_the_bit() {
 #[test]
 fn each_advertised_example_is_a_successful_dry_call() {
     use ludwig_book::edit::{self, Edit, History, Stamp};
+    use ludwig_book::family::{Family, Move, Named, Type, Values};
     use ludwig_book::frame::Frame;
     use ludwig_book::model::{Anchor, ItemId, Path, SheetId, SheetKind};
     use ludwig_plane::path::{Path as PlanePath, Span};
@@ -142,7 +143,22 @@ fn each_advertised_example_is_a_successful_dry_call() {
         body: Body::View(ludwig_book::model::View::copy(of.clone())),
     };
     let below = Edit::MoveSheet { sheet: of.clone(), above: None };
-    let leaf = Edit::Add { sheet: of, id: id.clone(), pen: *pen, layer: None, body: body.clone() };
+    // The door is a frame 900 wide, with that width named and one type.
+    let sides =
+        [(900.0, 0.0), (900.0, 100.0), (0.0, 100.0), (0.0, 0.0)].map(|(x, y)| Span::Line { to: Point2::new(x, y) });
+    let frame = Body::Path(Path::new(PlanePath::new(Point2::new(0.0, 0.0), &sides, TOL).unwrap(), 1.0));
+    let leaf = Edit::Add { sheet: of.clone(), id: ItemId("frame".into()), pen: *pen, layer: None, body: frame };
+    let edge = |span| CurveRef { item: ItemId("frame".into()), span };
+    let width = Named {
+        name: "width".into(),
+        across: vec![edge(3), edge(1)],
+        moves: vec![Move::Edge { edge: edge(1), by: 1.0 }],
+        least: None,
+        most: None,
+    };
+    let kind = Type { name: "800".into(), values: Values(vec![("width".into(), 810.0)]) };
+    let family = Some(Family { values: vec![width], types: vec![kind] });
+    let named = Edit::SetFamily { sheet: of, family };
     // What the section example cuts.
     let def = Definition {
         name: "Room".into(),
@@ -156,7 +172,7 @@ fn each_advertised_example_is_a_successful_dry_call() {
     edit::commit(
         &mut book,
         &mut History::default(),
-        vec![stop, room, plan, floor, under, cut, drawn("frame"), drawn("glass"), door, below, leaf, laid, part],
+        vec![stop, room, plan, floor, under, cut, drawn("frame"), drawn("glass"), door, below, leaf, named, laid, part],
         Stamp { nonce: 1, at_ms: 2 },
     )
     .unwrap();
@@ -168,7 +184,14 @@ fn each_advertised_example_is_a_successful_dry_call() {
         let args = json::parse(call.example).unwrap();
         assert!(matches!(args, json::Value::Obj(_)), "{}", entry.id);
         let figure = ["extrude", "make_block", "place_block", "take_apart", "section"].contains(&entry.id);
-        let on = if figure { "plan" } else { &*page.0 };
+        let block = ["named_value", "block_type"].contains(&entry.id);
+        let on = if block {
+            "door-900"
+        } else if figure || entry.id == "copy_type" {
+            "plan"
+        } else {
+            &*page.0
+        };
         r.pad.command(Command::Select { sheet: on.into() }).unwrap();
         if call.reads() {
             let values = r.pad.measure(entry.id, &args).unwrap_or_else(|e| panic!("{}: {e}", entry.id));

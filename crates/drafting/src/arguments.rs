@@ -38,8 +38,11 @@ const ROWS: &[(&str, &[&str])] = &[
     ("layer", &["layer", "name", "kind", "weight", "dash", "colour", "hidden", "locked", "items", "view", "remove"]),
     ("place_view", &["figure", "scale", "middle", "within", "view"]),
     ("make_block", &["items", "base", "name"]),
-    ("place_block", &["block", "at", "degrees", "size", "mirrored"]),
+    ("place_block", &["block", "at", "degrees", "size", "mirrored", "type", "values"]),
     ("take_apart", &["item"]),
+    ("named_value", &["name", "across", "both", "moves", "least", "most", "rename", "remove"]),
+    ("block_type", &["type", "values", "rename", "remove"]),
+    ("copy_type", &["items", "type", "values"]),
     ("section", &["from", "to", "name"]),
     ("extrude", &["outline", "depth", "holes", "name", "origins"]),
     ("edit_paper", &["format", "landscape", "scale"]),
@@ -135,7 +138,7 @@ const FIELDS: &[(&str, &str)] = &[
     ("title", r#"{"type":"string","minLength":1,"description":"What the drawing shows. It is the sheet's name."}"#),
     (
         "remove",
-        r#"{"type":"boolean","description":"Take the title block off this page; or remove the layer, whose items stay as they look; or the print look, once no page prints in it."}"#,
+        r#"{"type":"boolean","description":"Take the title block off this page; or remove the layer, whose items stay as they look; or the print look, once no page prints in it; or the named value or the type, once no copy uses it."}"#,
     ),
     (
         "weights",
@@ -148,7 +151,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "name",
-        r#"{"type":"string","minLength":1,"description":"What the part, the block, the section or the figure is called; another name for the layer or the print look."}"#,
+        r#"{"type":"string","minLength":1,"description":"What the part, the block, the section or the figure is called; which named value; another name for the layer or the print look."}"#,
     ),
     (
         "origins",
@@ -255,6 +258,29 @@ const FIELDS: &[(&str, &str)] = &[
     (
         "mirrored",
         r#"{"type":"boolean","description":"Mirrored across its own upright line first, then turned: a door that opens the other way."}"#,
+    ),
+    (
+        "across",
+        r##"{"type":"array","minItems":1,"maxItems":2,"items":{"$ref":"#/$defs/curve"},"description":"What the value is measured on: two parallel straight edges of the open block, first the one that stays and then the one that goes, or one arc or circle for its radius."}"##,
+    ),
+    (
+        "both",
+        r#"{"type":"boolean","description":"Both edges go half the way each, so the middle stays, as a window about its middle."}"#,
+    ),
+    (
+        "moves",
+        r##"{"type":"array","minItems":1,"items":{"type":"object","properties":{"item":{"type":"string"},"span":{"type":"integer","minimum":0},"by":{"type":"number","description":"An edge: how far out of a closed path, or to the left of an open one, for each mm the value grows."},"end":{"enum":["first","last"],"description":"A free end of an open path."},"along":{"$ref":"#/$defs/point","description":"An end, or without one the whole item: how far it goes for each mm."}},"required":["item"],"additionalProperties":false},"description":"What goes along with the value. Leave it out to have it worked out from the drawing: what lies past the middle slides, what crosses it stretches, a door's swing and leaf grow."}"##,
+    ),
+    ("least", r#"{"type":["number","null"],"description":"The least a copy may have; null for no limit."}"#),
+    ("most", r#"{"type":["number","null"],"description":"The most a copy may have; null for no limit."}"#),
+    ("rename", r#"{"type":"string","minLength":1,"description":"Another name for it."}"#),
+    (
+        "type",
+        r#"{"type":["string","null"],"description":"The name of a type of the block. For a copy, null shows the block as drawn; a type given takes the place of values of its own."}"#,
+    ),
+    (
+        "values",
+        r#"{"type":"array","minItems":1,"items":{"type":"object","properties":{"name":{"type":"string","minLength":1},"to":{"type":["number","null"]}},"required":["name","to"],"additionalProperties":false},"description":"Named values in mm, each with the number it gets; null takes it away, so it is the type's or as drawn again."}"#,
     ),
     (
         "material",

@@ -25,6 +25,8 @@ pub(crate) struct Seen {
     pub scale: f64,
     /// From the figure, in model mm, to the page.
     pub onto: Onto,
+    /// Whether it is a copy with a type or values of its own, whose edges may lie elsewhere than in the block.
+    pub fitted: bool,
 }
 
 /// The curves of a sheet, and the view they are seen through; `None` for the sheet's own.
@@ -48,7 +50,8 @@ impl Look {
         // The place turns and moves, so its scale is 1 / N alone; N itself is kept in the view.
         let scale = placed::scale(item).ok_or(NO_VIEW)?;
         let curves = Curves::through(cx.book, view, figure, TOL);
-        Ok(Self { curves, seen: Some(Seen { id: id.clone(), of: figure.id(), scale, onto }) })
+        let fitted = !view.fit.is_drawn();
+        Ok(Self { curves, seen: Some(Seen { id: id.clone(), of: figure.id(), scale, onto, fitted }) })
     }
 
     /// The sheet's own curves, then each view's that shows something by the pointer.

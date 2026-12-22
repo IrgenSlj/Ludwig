@@ -131,6 +131,9 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
 - **Blocks** (R3): `make_block` turns items into a block and a copy of it, `place_block` lays another copy, `take_apart` makes a copy the
   sheet's own lines. `move`, `rotate`, `mirror`, `scale` and `array` take a copy's id as any item's. To change every copy, `inspect` the
   block's sheet and draw there.
+- **Families** (R5), on a block's own sheet: `named_value` names a length `across` two parallel edges, or the radius of an arc. What goes along is
+  worked out from the drawing, or said in `moves`; `least` and `most` are its range. `block_type` keeps a named set of values. `copy_type` gives
+  copies a type or `values` of their own, and `place_block` takes both at once. `inspect` reads the values as drawn and what each copy has.
 - **Groups** (R4): `group` ties items so that the hand picks and moves them as one, `ungroup` dissolves the groups of the items named. An
   item's reading names its `group`. A call still carries what it names and no more; the proposal says when it leaves part of a group.
 - **Sections** (S1b): `section` cuts the parts upright along the line `from` … `to` of a figure, seen from the right of the line, and makes a

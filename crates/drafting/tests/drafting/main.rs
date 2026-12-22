@@ -13,6 +13,7 @@ mod dimension;
 mod dimension_kinds;
 mod extrude;
 mod faces;
+mod family;
 mod figure;
 mod group;
 mod import;

@@ -175,7 +175,11 @@ pub static DESIGN: Profile = Profile {
             name: "Transform",
             rows: &[&l::MOVE, &l::COPY, &l::ROTATE, &l::MIRROR, &l::SCALE, &l::ARRAY],
         },
-        &Group { id: "blocks", name: "Blocks", rows: &[&l::PLACE_BLOCK, &l::MAKE_BLOCK, &l::TAKE_APART] },
+        &Group {
+            id: "blocks",
+            name: "Blocks",
+            rows: &[&l::PLACE_BLOCK, &l::MAKE_BLOCK, &l::NAMED_VALUE, &l::TAKE_APART],
+        },
         &Group { id: "annotate", name: "Annotate", rows: &[&s::DIMENSION, &s::TEXT, &s::HATCH, &l::BOUNDARY] },
         &Group { id: "area", name: "Area", rows: &[&l::AREA] },
         &Group { id: "issue", name: "Issue", rows: &[&s::EDIT_PAPER, &l::PLACE_VIEW, &l::SECTION] },

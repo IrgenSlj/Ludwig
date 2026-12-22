@@ -1,5 +1,6 @@
 //! Read-only inspection shared by the saved-book CLI and live sessions.
 
+use crate::family::Told;
 use crate::frame::Frame;
 use crate::json::{Out, ToJson};
 use crate::layer::Layer;
@@ -107,7 +108,8 @@ impl ToJson for SheetRow<'_> {
             .field_if(paper.is_some(), "paper", &paper)
             .field("hidden", &s.hidden)
             .field("locked", &s.locked)
-            .field_if(s.title.is_some(), "title", &s.title);
+            .field_if(s.title.is_some(), "title", &s.title)
+            .field_if(s.family.is_some(), "family", &Told::of(self.0));
     }
 }
 
@@ -133,7 +135,8 @@ impl ToJson for Laid<'_> {
         let group = self.item.0.tied.as_ref().map(|group| &group.0);
         o.field_if(group.is_some(), "group", &group);
         if let Body::View(view) = &self.item.0.body {
-            o.field("of", &view.of.0);
+            o.field("of", &view.of.0).field_if(view.fit.kind.is_some(), "type", &view.fit.kind);
+            o.field_if(!view.fit.values.0.is_empty(), "values", &view.fit.values);
         }
     }
 }

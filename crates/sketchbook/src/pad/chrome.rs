@@ -6,10 +6,11 @@ use super::{LayersView, Pad, Prefs, PrintsView};
 use crate::taps::LiftOn;
 use crate::tool::catalogue::Control;
 use ludwig_book::dash;
+use ludwig_book::family::{Fit, Told};
 use ludwig_book::ground;
 use ludwig_book::json::{Out, ToJson};
 use ludwig_book::media;
-use ludwig_book::model::{Anchor, Book, Edge, Sheet, SheetKind, Sticky};
+use ludwig_book::model::{Anchor, Body, Book, Edge, ItemId, Sheet, SheetKind, Sticky};
 use ludwig_book::paint::{self, PALETTE, Part, Rgba};
 use ludwig_book::paper::{FORMATS, Stock};
 use ludwig_book::pen::{Colour, Size};
@@ -78,6 +79,17 @@ pub struct SheetView {
     pub print: Option<String>,
     /// Whether it has a legend.
     pub legend: bool,
+    /// A block's named values and types.
+    pub family: Option<Told>,
+}
+
+/// The copies that are selected, all of one block that has named values: the page gives them another type, or values.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CopiesView {
+    pub items: Vec<ItemId>,
+    pub of: String,
+    /// What the first of them has.
+    pub fit: Fit,
 }
 
 impl SheetView {
@@ -106,6 +118,7 @@ impl SheetView {
             title: h.title.clone().zip(title::shown(book, sheet)).map(<[Title; 2]>::from),
             print: book.print_on(&sheet.id()).map(|p| p.id().0),
             legend: h.legend,
+            family: Told::of(sheet),
         }
     }
 }
@@ -185,6 +198,8 @@ pub struct Chrome {
     pub layers: Option<LayersView>,
     /// How its pages print; none in the pad.
     pub prints: Option<PrintsView>,
+    /// The copies picked, where their block has named values.
+    pub copies: Option<CopiesView>,
     /// The kept pictures the book names, by hash: the page saves their bytes with the book.
     pub pictures: Vec<String>,
     /// Screen zoom: px per sheet unit.
@@ -268,7 +283,19 @@ impl ToJson for SheetView {
             .field("title", &self.title)
             .field("print", &self.print)
             .field_if(self.legend, "legend", &self.legend)
-            .field_if(self.block, "block", &self.block);
+            .field_if(self.block, "block", &self.block)
+            .field_if(self.family.is_some(), "family", &self.family);
+    }
+}
+
+impl ToJson for CopiesView {
+    fn write(&self, out: &mut Out) {
+        let items: Vec<&String> = self.items.iter().map(|i| &i.0).collect();
+        out.obj()
+            .field("items", &items)
+            .field("of", &self.of)
+            .field("type", &self.fit.kind)
+            .field("values", &self.fit.values);
     }
 }
 
@@ -313,6 +340,7 @@ impl ToJson for Chrome {
             .field("sheets", &self.sheets)
             .field_if(self.layers.is_some(), "layers", &self.layers)
             .field_if(self.prints.is_some(), "prints", &self.prints)
+            .field_if(self.copies.is_some(), "copies", &self.copies)
             .field("pictures", &self.pictures)
             .field("px_per_unit", &self.px_per_unit)
             .field("zoom", &self.zoom)
@@ -330,6 +358,19 @@ impl ToJson for Chrome {
 }
 
 impl Pad {
+    /// The copies picked, when they are all of one block that has named values.
+    fn copies_view(&self) -> Option<CopiesView> {
+        let (sheet, items) = (self.book.sheet(&self.sheet)?, self.laid());
+        let mut views = items.iter().map(|id| match &sheet.item(id)?.body {
+            Body::View(view) if view.copy => Some(view),
+            _ => None,
+        });
+        let first = views.next()??;
+        let block = self.book.sheet(&first.of).filter(|b| b.head.family.is_some())?;
+        let same = views.all(|v| v.is_some_and(|v| v.of == first.of));
+        same.then(|| CopiesView { of: block.head.meta.id.clone(), fit: first.fit.clone(), items: items.clone() })
+    }
+
     /// The keys of the commands the pad hosts.
     fn keys(&self) -> Vec<KeyView> {
         let mut keys = Vec::new();
@@ -477,6 +518,7 @@ impl Pad {
             sheets,
             layers: self.layers_view(),
             prints: self.prints_view(),
+            copies: self.copies_view(),
             pictures: self.book.pictures().into_iter().map(str::to_owned).collect(),
             px_per_unit: self.view.px_per_unit,
             zoom: self.zoom(),

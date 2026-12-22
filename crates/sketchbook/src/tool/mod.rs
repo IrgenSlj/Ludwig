@@ -359,6 +359,12 @@ pub trait Tool {
         None
     }
 
+    /// What the tool shows of something in progress, asked after a change of the book that may not be its own: a row
+    /// of a window, or an agent, may have changed what is selected.
+    fn follow(&mut self, _cx: &mut Cx) -> Option<Draft> {
+        None
+    }
+
     /// A sheet's paper as the tool drags it, shown in its place until the drag is kept (edit paper).
     fn framing(&self) -> Option<crate::scene::Framing> {
         None

@@ -415,6 +415,8 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::ShowWithin { sheet, .. }
         | Edit::Resize { sheet, .. }
         | Edit::LegendSheet { sheet, .. }
+        | Edit::SetFamily { sheet, .. }
+        | Edit::FitView { sheet, .. }
         | Edit::PrintIn { sheet, .. } => sheet == on,
         // A new part leaves every sheet as it is, and so does a new figure.
         Edit::AddPart { def, .. } => def.of == *on,

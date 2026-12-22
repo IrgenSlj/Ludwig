@@ -2,10 +2,11 @@
 //! them follow (`docs/PLANE.md`, PLAN L3). The path keeps its spans and their names, so what is kept on them follows. An edge
 //! seen through a placed view is the figure's: it moves there, in model mm, and every view of it follows.
 
-use crate::cut::{placed_path, refusal};
+use crate::cut::placed_path;
 use crate::look::{Look, find_edge};
 use crate::refs::{CurveRef, TOL};
 use ludwig_book::edit::Edit;
+use ludwig_book::family::why;
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::model::{self, Body, Item, ItemId, Sheet, SheetId};
 use ludwig_book::{paint, placed};
@@ -18,6 +19,9 @@ use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use std::borrow::Cow;
 
 const NO_OPPOSITE: &str = "this path has no single edge opposite; move one edge at a time";
+
+const FITTED: &str =
+    "this copy has other values than its block is drawn at; change them, or move the edge in the block";
 
 /// The path whose edges move, where it lies on its sheet.
 struct Source<'a> {
@@ -37,6 +41,9 @@ impl<'a> Source<'a> {
             } else {
                 "choose a visible, unlocked sheet"
             });
+        }
+        if look.seen.as_ref().is_some_and(|s| s.fitted) {
+            return Err(FITTED);
         }
         let item = sheet.item(&key.item).filter(|i| !i.meta.deleted).ok_or("picked item is missing")?;
         let Body::Path(body) = &item.body else { return Err("pick an exact path") };
@@ -64,17 +71,6 @@ impl<'a> Source<'a> {
 
     fn edit(&self, path: Path) -> Edit {
         Edit::Reshape { sheet: self.sheet.id(), id: ItemId(self.item.meta.id.clone()), path }
-    }
-}
-
-/// What is wrong, and the index of the span it is wrong with.
-fn why(fault: Fault) -> (&'static str, usize) {
-    match fault {
-        Fault::InLine { span } => ("runs on in line with the edge that moves; move both", span),
-        Fault::Parts { span } => ("would no longer reach the next one", span),
-        Fault::Folds { span } => ("would fold over; move it less", span),
-        Fault::Meets { span, .. } => ("would run into another edge of the path", span),
-        Fault::Refused(r) => (refusal(r.why), r.span),
     }
 }
 

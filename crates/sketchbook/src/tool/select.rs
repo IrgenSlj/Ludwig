@@ -302,6 +302,10 @@ impl Tool for Select {
         !self.selected.is_empty() || self.grip.is_some()
     }
 
+    fn follow(&mut self, cx: &mut Cx) -> Option<Draft> {
+        self.grip.is_none().then(|| self.draft(cx))
+    }
+
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
         self.prune(cx);
         match act {

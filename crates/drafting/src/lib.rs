@@ -15,6 +15,7 @@ mod corner;
 mod cut;
 mod dimension;
 mod extrude;
+mod family;
 mod figure;
 mod import;
 mod label;
@@ -60,7 +61,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 34] = [
+pub static ENTRIES: [Entry; 37] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -463,6 +464,36 @@ pub static ENTRIES: [Entry; 34] = [
             makes: None,
             call: Some(Call::new(block::apart_call, r#"{"item":"door"}"#)),
         }),
+        medium: None,
+    },
+    Entry {
+        id: "named_value",
+        cmd: &ludwig::NAMED_VALUE,
+        name: "Named value",
+        kind: Kind::Plug(Plug {
+            id: "exact_named_value",
+            make: family::tool,
+            controls: &[],
+            makes: None,
+            call: Some(Call::new(
+                family::value_call,
+                r#"{"name":"width","across":[{"item":"frame","span":3},{"item":"frame","span":1}],"least":600,"most":1200}"#,
+            )),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "block_type",
+        cmd: &ludwig::BLOCK_TYPE,
+        name: "Block type",
+        kind: Kind::Instant(Call::new(family::type_call, r#"{"type":"800","values":[{"name":"width","to":800}]}"#)),
+        medium: None,
+    },
+    Entry {
+        id: "copy_type",
+        cmd: &ludwig::COPY_TYPE,
+        name: "Copy type",
+        kind: Kind::Instant(Call::new(family::copy_call, r#"{"items":["door"],"type":"800"}"#)),
         medium: None,
     },
     Entry {

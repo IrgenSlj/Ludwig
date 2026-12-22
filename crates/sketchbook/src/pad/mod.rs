@@ -299,7 +299,8 @@ impl Pad {
 
     fn finish_call(&mut self) -> Effects {
         self.sync_desk();
-        if !self.tool.busy() && self.tune.is_none() {
+        let busy = self.tool.busy();
+        if (!busy || self.changed.book) && self.tune.is_none() {
             let (style, layer, layered) = self.on_hand(self.entry);
             let mut cx = Cx {
                 book: &self.book,
@@ -315,7 +316,8 @@ impl Pad {
                 layer,
                 layered,
             };
-            if let Some(d) = self.tool.refresh(&mut cx) {
+            let shown = if busy { self.tool.follow(&mut cx) } else { self.tool.refresh(&mut cx) };
+            if let Some(d) = shown {
                 self.scene.draft(&self.sheet, &d, &[]);
             }
         }

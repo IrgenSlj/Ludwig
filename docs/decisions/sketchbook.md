@@ -276,6 +276,8 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
 - **Raised (R5, 2026-12-22):** the pad's guards go from 288 to 304 KiB gzip and from 768 to 800 KiB raw, the file writer's from 192 to 200 KiB.
   The pad draws what Ludwig drew, so it derives a copy at its own values too (304,648 B; 9 KB of it saved by writing lengths with the
   book's own number writer). The size pass comes right after families.
+- **Raised (R5, 2026-12-22):** the drafting module's guard goes from 448 to 464 KiB: naming a value, types and a copy's values by hand and by
+  call took it from 451,166 to about 462,000 B. The next step is the size pass, which sets it and the pad's down to what is measured.
 
 ## Ludwig Pad reads and writes its JSON itself, and floats round-trip exactly (2026-12-12)
 

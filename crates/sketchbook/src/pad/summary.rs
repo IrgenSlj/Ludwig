@@ -84,6 +84,8 @@ impl Proposal {
                 Edit::PrintIn { print: None, .. } => effects.push("prints the page as drawn".into()),
                 Edit::LegendSheet { legend: true, .. } => effects.push("stands a legend on the page".into()),
                 Edit::LegendSheet { legend: false, .. } => effects.push("takes off the legend".into()),
+                Edit::SetFamily { .. } => effects.push("changes the named values or types of the block".into()),
+                Edit::FitView { .. } => effects.push("gives a copy another type or other values".into()),
                 Edit::Resize { .. } => effects.push("shows a figure at another size or mirrored".into()),
                 Edit::ShowWithin { .. } => effects.push("changes which part of its figure a view shows".into()),
                 _ => {}

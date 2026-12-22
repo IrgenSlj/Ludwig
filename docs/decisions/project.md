@@ -155,7 +155,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 
 ## A family is a block with named values, and its rules move its own edges (R5, 2026-12-22)
 
-- **Status:** the book, its derivation and DXF are built 2026-12-22 (the owner's V109 and V111; the research is `lab/research/blocks-and-families`).
+- **Status:** built 2026-12-22, by hand and by call (the owner's V109 and V111; the research is `lab/research/blocks-and-families`).
 - **Decision.** A block may have named values. A value is measured on the block's own edges: the distance of two parallel ones, or the radius
   of an arc or circle. So the block is always drawn at its values, and no number beside it can go stale. The value says what goes along
   when a copy has another: an edge by a share of the change (as Move edge moves it), the free end of a line or a whole item along a direction.
@@ -167,6 +167,9 @@ The index is [DECISIONS.md](../DECISIONS.md).
   measures each value again. A copy's own values are drawn before they are kept too. What breaks is named: "at width 1200: edge 1 of
   `leaf` would fold over", "width measures 850 and not 800". A type or a value that a copy uses is not taken away.
 - **Drawn again since.** A change in the block is never refused for a rule's sake: an item whose rule fails then shows as drawn.
+- **What goes along is worked out from the drawing** (`crates/drafting/src/family.rs`). Two picks, the edge that stays and the one that goes: what lies
+  past the middle slides, what crosses it stretches, a small thing in the middle stays in the middle, and a door's swing and leaf grow about the
+  hinge. It is kept as plain rules, so a program can say each one otherwise (`moves`).
 - **On paper** a view shows the block as drawn. **DXF:** each set of values that is used is a plain block, `door 800`, as other programs
   read no named values.
 - **Rejected:** a two-way solver (it breaks when a nested part changes, the common complaint about such systems); a family as a kind of

@@ -69,6 +69,16 @@ pub static MAKE_BLOCK: C = on_selection("make_block", "Make block", "BL");
 pub static PLACE_BLOCK: C = op("place_block", "Place block", F::Sketch, T::Draw, "PB");
 /// Turns a copy into items of the sheet's own.
 pub static TAKE_APART: C = op("take_apart", "Take apart", F::Change, T::Change, "TA");
+/// Names a length of the open block, so a copy can have another; what goes along is worked out from the drawing.
+pub static NAMED_VALUE: C = op("named_value", "Named value", F::Change, T::Change, "NV");
+/// Makes or changes a type of the open block, a named set of its values. By hand it is in the sheet's settings.
+pub static BLOCK_TYPE: C = C::new("block_type", "Block type", F::Change, T::Change, L::Instant)
+    .alias("BT")
+    .ludwig(Planned)
+    .needs(Needs::WRITE);
+/// Gives copies a type, or values of their own. By hand it is beside a copy that is picked.
+pub static COPY_TYPE: C =
+    C::new("copy_type", "Copy type", F::Change, T::Change, L::Instant).alias("CT").ludwig(Planned).needs(Needs::WRITE);
 pub static MIRROR: C = on_selection("mirror", "Mirror", "MI");
 pub static ARRAY: C = on_selection("array", "Array", "AR");
 
@@ -128,6 +138,9 @@ pub static ROWS: &[&C] = &[
     &MAKE_BLOCK,
     &PLACE_BLOCK,
     &TAKE_APART,
+    &NAMED_VALUE,
+    &BLOCK_TYPE,
+    &COPY_TYPE,
     &MIRROR,
     &ARRAY,
     &EXTRUDE,

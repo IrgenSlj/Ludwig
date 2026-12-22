@@ -93,6 +93,23 @@ impl Fit {
     }
 }
 
+/// A block's values and types as a page and a program read them: each value with what it is drawn at, `None` when an edge it
+/// is measured on is gone. How a value moves the block is its record's ([`Named`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Told {
+    /// The name, then what it is drawn at and the ends of its range.
+    pub values: Vec<(String, [Option<f64>; 3])>,
+    pub types: Vec<Type>,
+}
+
+impl Told {
+    pub fn of(block: &Sheet) -> Option<Self> {
+        let family = block.head.family.as_ref()?;
+        let told = |v: &Named| (v.name.clone(), [v.drawn(block), v.least, v.most]);
+        Some(Self { values: family.values.iter().map(told).collect(), types: family.types.clone() })
+    }
+}
+
 /// The values that change on a copy, each by how much.
 pub(crate) type Shift<'a> = Vec<(&'a Named, f64)>;
 
@@ -460,5 +477,21 @@ impl FromJson for Family {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
         Ok(Self { values: f.req("values")?, types: f.or("types", Vec::new())? })
+    }
+}
+
+impl ToJson for Told {
+    fn write(&self, out: &mut Out) {
+        struct Row<'a>(&'a (String, [Option<f64>; 3]));
+        impl ToJson for Row<'_> {
+            fn write(&self, out: &mut Out) {
+                let (name, [drawn, least, most]) = self.0;
+                let mut o = out.obj();
+                o.field("name", name).field("drawn", drawn);
+                o.field_if(least.is_some(), "least", least).field_if(most.is_some(), "most", most);
+            }
+        }
+        let values: Vec<Row> = self.values.iter().map(Row).collect();
+        out.obj().field("values", &values).field("types", &self.types);
     }
 }
