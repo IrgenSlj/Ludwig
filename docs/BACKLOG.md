@@ -7,7 +7,7 @@ verbatim messages are kept locally in `lab/research/owner-notes/verbatim.md`. An
 How the work runs, the gates and when work stops for the owner: [AGENTS.md](../AGENTS.md). A question for the owner
 gets its line here, in full, when it arises: session notes do not survive a compressed context (T9).
 
-**Now:** [N3.7](../PLAN.md#now-and-next). V53 approved 2026-12-19. Q23 answered in V63.
+**Now:** [the linked opening](../PLAN.md#now-and-next). A row's state is one line; for a row PLAN carries, PLAN has the state.
 
 ## Waiting on the owner
 
@@ -16,13 +16,6 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **Review on the test site.** Ten changes built 2026-12-16 wait for the owner's look: V34–V38, V40–V43, V47.
   Since 2026-12-21 also Offset: its icon, and sharp corners as the first choice (Tab gives round, then bevelled);
   and Array: its icon, and three columns by two rows, or six places round a centre, as the first numbers.
-- **Where a shared figure lives (Linked 2D).** The architecture accepted on 2026-12-19 puts a second document, with its
-  own session, around the drawing book. We propose to keep the book as the one document: a figure is a sheet on a work
-  plane in model millimetres, which a sheet can already be, and a page shows it through a new kind of item, a **placed
-  view** with its scale. The same writer, undo, saving, 2D tools and agent then serve it, and nothing is written twice. The
-  acceptance test, the three kinds of 2D content and the Pad's own separate book stay as accepted. Against it: a project
-  becomes one book file, so parts with separate owners would later need links between files. May we build it that way?
-  Until answered: Linked 2D waits and K2b goes first.
 - **The agent's look (N3.7d).** The design prompt is written (V90). Two parts hold the build: how a proposal shows on the
   drawing, and where the agent and the yes and no sit.
 - **An agent's address (N3.7c).** Each run of `ludwig draft open` makes a new token, and without `--port` a new port, so an

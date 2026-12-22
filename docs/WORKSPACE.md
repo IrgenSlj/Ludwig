@@ -45,8 +45,8 @@ boundary with its first test. The [queue](../PLAN.md#now-and-next) determines wh
 | Saved documents | Native hosts use `preview::saved_file` for local locking and replacement. `engine::persist` and the book codec own validation and bytes. | Competing writers, interruption, recovery and reopen for each file family |
 | Profile handoff | `geometry` measures profiles and sections with `math` (V51.6). At Linked 2D, when a drawing first hands over a region, add `plane` for checked loop sets. Keep coordinate conversion at the boundary. | The same holes, orientation, area and source intervals survive drafting and extrusion |
 | K2 | Done at K2a: `kernel` implements the adapter on `geometry` and `math`, and a host injects it into `engine`. Import `plane` when planar work first needs it. | Checker rejects damaged bodies. The engine runs the prism fixture without importing an implementation |
-| First linked figure | Extract authored data, durable IDs and migrations into `model` at layer 2 on `math` and `plane`. Leave legacy decoding and conversion to `geometry` types in `engine`. | An old file reopens. Two views share one driving parameter before adding the solid |
-| First linked edit | In `engine`, separate evaluation from the session. Both use `model`. Evaluation uses `geometry`. Domain commands prepare changes and the session alone publishes. | One history entry covers the figure, feature and sheets. Cancellation and stale work publish nothing |
+| First linked figure | A placed view is an item of the book in `sketchbook`, a part a plain record beside the sheets (V93). No new crate. | An old file reopens with the same bytes. Two views share one figure before adding the solid |
+| First linked edit | In `engine`, separate evaluation from the preview's session. Evaluation reads parts from the book (a new import of `sketchbook`) and uses `geometry`. Domain commands prepare changes and the book's session alone publishes. | One history entry covers the figure, feature and sheets. Cancellation and stale work publish nothing |
 | Model views | Move reusable drawing preparation and vector page operations below both sessions when consumed. Keep gestures, instruments and media in `sketchbook`. | Same vectors and references at two scales. Pad builds without project, solid or agent crates |
 | Native jobs | Compose document ports in the host. A job calls the same commands and output code. Separate CLI options for preview and qualification when building the first worker. | Inspect and issue without window, server, comparison backend or model provider. Check the resolved release graph |
 
@@ -57,7 +57,7 @@ as data or a module in its owner. Extract only a tested dependency boundary. See
 
 - `math` is the numeric foundation. Route transcendental functions through it for native and Wasm parity.
   Complete the move of `geometry` and `engine` to shared maths at K2. Keep `sketchbook` and `material`
-  independent of the solid kernel. Pass view anchors into the Pad. A project edit goes through the project session.
+  independent of the solid kernel. Pass view anchors into the Pad. A project edit goes through the book's session.
 - `plane`, the 2D kernel, depends on `math` only. Ludwig's 2D commands and
   the sketchbook (its path body, `docs/PLANE.md` D2) call it; it never calls a
   host, and the B-rep kernel's planar work will call it, never the reverse.

@@ -18,22 +18,27 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **AI routing and approval defaults:** which models run on-device vs remote, and the default approval policy per
   risk class.
 
-## Proposed: the project is a book, and a page shows a figure through a placed view (Linked 2D, 2026-12-22)
+## The project is a book, and a page shows a figure through a placed view (V93, 2026-12-22)
 
-- **Status:** waits for the owner (BACKLOG). It would change how "One transaction for a linked project" is built, not what
-  it promises: one revision, one undo, durable references, the Pad's book apart.
-- **Proposal.** A figure is a sheet on a work plane in model millimetres (`Anchor::View`). A placed view is an item on a
-  page: which sheet, its scale, its place. Dimensions on the page name the figure's curves through the view and follow
-  them. Parts come at Linked opening as records in the book that name closed paths; the engine reads them.
-- **Why.** The book already has the writer, history, locked saving, references that follow, the 2D tools and the agent's
-  ports. A `model` crate with a session above the book needs each of them again or rewired.
-- **Would reverse:** a project whose parts have separate owners, or a figure that must exist without a sheet.
+- **Status:** decided 2026-12-22; the owner asked for the best solution after more research. It changes how "One
+  transaction for a linked project" is built, not what it promises.
+- **Decision.** The drawing book is the one project document. A figure is a sheet on a work plane in model millimetres
+  (`Anchor::View`). A **placed view** is an item on paper: the figure's sheet, N of 1:N and a rigid place. Parts are
+  plain records in the book that name closed paths, a depth and places; the engine evaluates them.
+- **Rules.** A view lies on paper without its own scale and shows only a sheet on a plane, so no view can show a view.
+  A curve seen through it is named by view, item and span. A dimension through one view reads model millimetres and
+  moves with it; through two it is refused. A view shows paths and hatches, with pen widths and hatch spacing as on
+  paper. Text and ink stay on their own sheet. A deleted figure leaves an empty view and unresolved dimensions.
+- **Why.** The book has the writer, history, locked saving, references that follow, the 2D tools and the agent's ports.
+  A second document needs each again. A scale kept as N is exact; a point on a projection has no way back to its source.
+- **Cost.** A project is one file. Parts with separate owners will need links to a pinned revision of another file.
+- **Would reverse:** such owners, or a figure that must exist without a sheet.
 
 ## One transaction for a linked project (V53, V65, 2026-12-19)
 
 - **Accepted by the owner.** Keep independent books and the comparison preview working. When a planar feature first
-  drives a solid and two placed views, let one project session own their common revision, references and undo.
-  Leave the Pad book independent. [Design and acceptance case](../ARCHITECTURE.md#project-architecture).
+  drives a solid and two placed views, let one session own their common revision, references and undo: the
+  book's (V93). Leave the Pad book independent. [Design and acceptance case](../ARCHITECTURE.md#project-architecture).
 - **Evidence.** V51 reproduced a dimension jumping to a different span, ambiguous names on aligned openings
   and a save acknowledging another writer's geometry. All three need identity checks at the point of change.
 - **Alternatives.** Synchronizing separate commits would require recovery from partially applied edits.

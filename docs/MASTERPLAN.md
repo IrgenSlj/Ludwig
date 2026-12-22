@@ -57,7 +57,7 @@ Use these blocks to assign responsibility. [WORKSPACE](WORKSPACE.md) names the a
 | Maths and 2D | `math`, `plane` | Units, predicates, curves, snaps, bounded regions and source intervals |
 | Pad and drafting | `sketchbook`, `drafting`, `material` | Independent books, gestures, exact editing, media, hatches and vector pages |
 | Solid geometry | `geometry`, then `kernel` | Adapter contract, checked topology, analytic queries and provenance |
-| Project | `engine::model`, later `model` | Durable figures, definitions, occurrences, views, annotations and assertions |
+| Project | the book (`sketchbook`); `engine::model` for the preview | Durable figures, definitions, occurrences, views, annotations and assertions |
 | Evaluation and transactions | `engine` | One writer per project, validated edits, history, rebuilds and receipts |
 | Commands | `ops` and domain handlers | Shared IDs, typed arguments, checks and bindings for every enabled surface |
 | Agents | `agent`, `mcp`, optional `llm` | Bounded reads, checked proposals, protocol framing and provider streams |

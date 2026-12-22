@@ -2,64 +2,70 @@
 
 [Product map](docs/MASTERPLAN.md) · [Rust boundaries](docs/WORKSPACE.md#migration-boundaries) · [Contracts](docs/ARCHITECTURE.md#project-architecture) · [Requests](docs/BACKLOG.md)
 
-**Status (2026-12-22).** Ludwig 2D is qualified through N11: Line through Offset and Array, regions, the section hatch,
-every dimension kind and the issued page (SVG and PDF at true size), by hand, by typed call and over stdio MCP
-(`ludwig draft mcp BOOK`). Saves, region boundaries, hover and the section cache meet the V51 rows done so far. N3's five
-tasks replay from a script and over loopback, saving only on the person's yes at the terminal, and no, cancel, a
-stale base and each budget stop leave the file byte for byte (N3.1 to N3.3). A local 9B model got four of the
-five books right with no wrong save (N3.4). Offset and Array work by pick and by call (M9, M10).
-Our own solid kernel has its first code (K1): it checks a body of flat faces, names what is wrong with a damaged one
-and measures a sound one. It also sweeps a region with holes, cuts sections and runs the 3D engine for parts with straight
-outlines (K2a). The agent also reaches a hosted model over HTTPS (N3.6),
-replayed but not yet tried on a real server. The fixes from that trial are in (N3.5). A pad stroke lands on the papers it crosses (Pad routing). An agent draws in an open window beside the hand (`ludwig draft open BOOK`, N3.7a to c). Next is a review of
-progress and of this plan (V91), then K2b. Linked 2D and N3.7d wait for an answer (BACKLOG). Waiting on the owner: V64 (workflow ranking, holds V16 and V13)
-and a look at the ten changes built 2026-12-16 (V34–V38, V40–V43, V47). Ludwig is one program on
-one site: the root is Ludwig 2D, and the key at the bottom left opens the pad in front while Ludwig sleeps
-(decision "Ludwig is one program; the pad is its sketch supermode").
-Preview 0 runs the 3D comparison host.
+**Status (2026-12-22).** Ludwig is one program on one site: Ludwig 2D at the root, the pad in front of it by the key at the
+bottom left.
+
+- **2D** is qualified through N11, with Offset and Array since: by hand, by typed call and over stdio MCP
+  (`ludwig draft mcp BOOK`), down to the issued page (SVG and PDF at true size).
+- **The agent** draws in a saved book or beside the hand in an open window (`ludwig draft open BOOK`). A local 9B model got
+  four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
+- **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
+  3D engine for parts with straight outlines (K2a). Preview 0 runs the 3D comparison host.
+- **Next: the linked opening**, step L1. The drawing book is the one project document (V93).
+- **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
+  [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
 ## Now and next
 
-This queue is the one order of work. [PLANE](docs/PLANE.md) (the 2D kernel's steps), [AGENT-MODEL](docs/AGENT-MODEL.md)
-(the agent's contracts) and [BACKLOG](docs/BACKLOG.md) (requests and their state) each keep a **Now** line that
-points here. An item is done when its exit holds, its gates are green, and its sub-plan has a review line; an item
-that reaches a client also says what to try on the test site, checked on the published build.
+This queue is the one order of work, and the one place for a step's state. [PLANE](docs/PLANE.md) (2D),
+[KERNEL](docs/KERNEL.md) (solids), [AGENT-MODEL](docs/AGENT-MODEL.md) (the agent) and [BACKLOG](docs/BACKLOG.md) (requests)
+point here. Done steps keep their receipts in git, BACKLOG and [PLANE "Reviews"](docs/PLANE.md#reviews).
 
-Each step: its exit only; types and the test first; `cargo check` and `cargo test -p` on one crate, the full
-gates once at the end; review the diff, commit and push on green; a three-line receipt (step, exit, commit). A
-geometry step writes its exact invariants first: input order and reversal equal to the bit, Euler's count,
-closed-form areas.
+**Each step.** Its exit only; types and the test first; one crate at a time; the diff reviewed; a three-line receipt (step,
+exit, commit). A geometry step writes its exact invariants first: input order and reversal equal to the bit, Euler's count,
+closed-form areas. A fix starts with a failing regression in the owning crate. A step that waits on the owner never holds
+the next one. A step that reaches a client says what to try on the test site, checked on the published build.
 
-Done steps keep their exits and receipts in git, BACKLOG and [PLANE "Reviews"](docs/PLANE.md#reviews); Pad routing,
-V51.6 and K2a ([KERNEL](docs/KERNEL.md#k2a-sweep-and-section)) were done on 2026-12-22. The order is ours since
-2026-12-21: build nothing twice, meet the largest unknown sooner. So a step takes with it what is left of the ledger rows it touches (U5). A step that waits on the
-owner never holds the next one. Each fix starts with a failing regression in the owning crate. Deferred: C3, splitting
-`sketchbook` (V30).
+**Checks.** The full checks run on the commit in the background while the next part is written; the push waits for green.
+Measured 2026-12-22: 982 tests run in 15 s and a rebuild after an edit takes 1 to 3 s, so no test is worth cutting. Waiting
+on full checks took 95 minutes of 4.9 active hours. Measure again after the linked opening.
 
-Measured 2026-12-21: the workspace tests take 22 s warm, CI's Rust gates 3 min and the site 2 min. Since then each
-crate's integration tests are one binary (`tests/<crate>/main.rs`): the five gates side by side went from 84 to 59 s.
+### The linked opening (Linked 2D, Linked opening and U5 in one)
 
-| Step | Work | Done when |
-|---|---|---|
-| N3.7 | The agent beside the hand | The app's agent panel and the owner's host form 2 over one loopback JSON-RPC with the session token ([hosts](docs/AGENT-MODEL.md#hosts)): an agent's commit and a hand edit meet in one writer, a stale proposal is refused, and the panel's yes saves. Form 3, linking the crate, follows when the table has a versioned interface. The writer lives where the hand draws: the open page makes every change, the program on the computer passes the agent's calls to it (owner, 2026-12-22). Steps: **a** a document port that asks an open page, passing the same tests as the port over a book (done 2026-12-22: `PageDocument`, `Pad::answer`); **b** the page's side: it answers, and an inspection says what the hand changed (done 2026-12-22: `apps/pad/beside.js`, `since`); **c** MCP by HTTP POST on the local server, a foreign `Origin` refused with 403 (done 2026-12-22: `ludwig draft open BOOK`, which also loads and saves the file); **d** the proposal shown on the drawing, and the panel, after the owner has seen a draft. |
-
-V16 and V13 (arrange the screen, custom profiles) wait for the owner's workflow review (V64); the layout stays
-until then.
-
-### From profiles to a linked project
+One figure, one test scene that grows with the steps: the [flat frame](docs/KERNEL.md#flat-frame), shown at 1:50 and 1:10, six
+copies in 3D, its opening widened to 1,000 mm. Rules: decision "The project is a book, and a page shows a figure through a
+placed view". Done when [the acceptance test](docs/ARCHITECTURE.md#the-first-linked-project) passes by hand and by typed call.
 
 | Step | Work | Done when |
 |---|---|---|
-| K2b | Union, cut and common of flat-faced bodies | The flat frame cut from a box equals the swept one in volume, faces, winding and names. Near-coincident and touching cases give a checked body or a named refusal. |
-| Linked 2D | One figure on two scaled views; where it lives waits on the owner ([BACKLOG](docs/BACKLOG.md#waiting-on-the-owner)) | Two scaled views share one editable figure. Old files open, paper annotations stay fixed and ambiguous dimensions are unresolved. A missing or ambiguous face name gives a typed answer and blocks the write that depends on it. |
-| Linked opening | The first linked project | Pass [the linked opening](docs/ARCHITECTURE.md#the-first-linked-project) by hand and through the same command port. The page wakes 3D only for qualified tools; first check in a browser what U5 still lacks: measurement quality shown apart from validity, and reopen. |
-| U7 | Optional cleanup and meaning | Preserve rough intent. Review a proposed repair independently of classification. Reopen, undo and replay with the agent disabled. |
-| K3, K4 | Arches, then drawing sets | Reproduce the curved fixture, then issue pinned plans and sections. Verify a revision across the set and a repeatable offline job. |
+| L1 | A placed view in the book, on screen and on the issued page | The frame is 24 mm wide at 1:50 and 120 mm at 1:10, in the scene and in the SVG, its lines equally wide in both. A view on scaled paper, of paper or with a scaling place is refused. Old books keep their bytes. |
+| L2 | Dimensions through a view | Both views read 1,000 after the edit, 20 mm and 100 mm on paper. The dimension moves with its view and a paper note stays put. A lost curve or figure leaves it unresolved, undo restores it, and points through two views are refused. |
+| L3 | Placing a view and picking through it | One command row serves the hand, the typed call and MCP, equal to the bit. A pick in either view names the same jamb. |
+| L4 | Parts in the book, evaluated by the engine | Each of the six solids is 52,524,000 mm³ and loses 2,124,000 mm³. One undo restores drawing and solids. Reopening and rebuilding give the same geometry. The pad builds without 3D. |
+| L5 | The edit as a proposal, and the browser | The proposal names the two jambs, six occurrences and the sheets it changes; a hand edit makes it stale. A missing or ambiguous face name blocks the write that needs it. The page wakes 3D only when asked, shows measurement quality apart from validity, and reopens. |
+
+### Solids with arcs, then cuts (K2b and K3 in one)
+
+Arcs come first: they change what a body stores, and a cut reads it. Nothing in the 3D engine cuts bodies yet, so no step waits.
+
+| Step | Work | Done when |
+|---|---|---|
+| S1 | Curved edges and cylinder faces: sweep, section, measures, body check, display | The arched frame runs through the engine on our kernel with the fixture's values. A pair of faces the check can't judge is refused by name. The test site and the default build then use our kernel, and Truck goes with its five libraries. OCCT stays as the independent check. |
+| S2 | Union, cut and common of flat faces, on bodies that may have curved ones elsewhere | The arched-frame qualification passes on our kernel, STEP aside (K5). The flat frame cut from a box equals the swept one in volume, faces, winding and names. Near-coincident and touching cases give a checked body or a named refusal. First test: a box standing in the notch of a U-shaped prism is two shells. |
+| S3 | Cuts through curved faces | A round column and a curved wall with an opening match closed forms and OCCT. |
+
+### After that
+
+| Step | Work | Done when |
+|---|---|---|
+| Drawing sets | K4, the shared plot (O4, O4a), Ludwig's views to trace in the pad (P4, V45): all three need projected views | Issue pinned plans and sections. Verify a revision across the set and a repeatable offline job. |
+| The agent's panel | N3.7d, the chat (O6), the platen (N3) and the key layout (V16, V13), in one round once the owner's look and ranking (V64) are here; it may come earlier | The proposal shows on the drawing, and the panel's yes saves. Later the owner's host links the crate, when the table has a versioned interface. |
+| U7 | Optional cleanup and meaning (V57) | Preserve rough intent. Review a proposed repair independently of classification. Reopen, undo and replay with the agent disabled. |
 | K5, K6 | Detail, exchange and later geometry | Qualify by consuming use and independent checks under [KERNEL](docs/KERNEL.md#operations-and-queries-by-stage). Retire comparison code by capability. |
 
-Keep Pad media and paper (S6.4 onward), cell patterns (material M2), tracing chosen views (V45) and standalone
-export in the backlog. Review their next slice when linked views exist. Product
-workflow selection stays with the owner. The milestones below give scope and evidence.
+Kept in the backlog until linked views exist: Pad media and paper (S6.4 onward), cell patterns (material M2) and standalone
+export. Deferred: C3, splitting `sketchbook` (V30). Product workflow selection stays with the owner. The milestones below give
+scope and evidence.
 
 ## Follow-on architecture milestones
 

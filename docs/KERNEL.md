@@ -198,7 +198,8 @@ records: DECISIONS, "Kernel numeric model" and "K0 is the base maths".
 ## Operations and queries by stage
 
 The engine uses a `KernelAdapter` capability once its fixture passes. K2 starts with polygonal extrusions,
-cuts and sections. K3 takes the arched-frame fixture after K2 qualifies. Test topology, measurement, lineage,
+cuts and sections. The order is PLAN's: K3's arcs come before K2b's Booleans, so those are written once, on bodies that
+may have curved faces. Test topology, measurement, lineage,
 refusals and rollback on native and WASI. For the backend transition and size evidence, see the
 [follow-on milestones](../PLAN.md#follow-on-architecture-milestones).
 
