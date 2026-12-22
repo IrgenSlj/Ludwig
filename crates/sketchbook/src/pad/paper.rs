@@ -7,13 +7,14 @@ use super::command::PadError;
 use super::prefs::Blank;
 use crate::Point2;
 use crate::tool::Cx;
-use ludwig_book::edit::Edit;
+use ludwig_book::edit::{self, Edit};
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{Anchor, Body, Edge, Image, Rect, SheetHead, SheetId, SheetKind};
 use ludwig_book::paper::{Format, Stock};
 use ludwig_book::pen::Pen;
 use ludwig_book::placed::is_figure;
+use ludwig_ops::modes::LUDWIG;
 
 /// A change to a sheet's paper; absent fields stay as they are.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -94,6 +95,11 @@ pub(crate) fn setup_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String>
     Ok(vec![size, Edit::ScaleSheet { sheet: sheet.id(), scale }])
 }
 
+/// The plan of the modelling space, seen from above, 0,0,0 its origin.
+fn plan() -> Anchor {
+    Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) }
+}
+
 impl Pad {
     /// Restyles a sheet's paper, and remembers it as how the next sheet of its kind is cut; not when the sheet
     /// turns into the other kind.
@@ -144,10 +150,26 @@ impl Pad {
         self.add_sheet(kind, name, anchor)
     }
 
+    /// The sheet a book without one gets, not a step to undo: paper on the pad, as one needs something to draw on, and
+    /// in Ludwig a figure on the plan, in the modelling space.
+    pub(super) fn first_sheet(&mut self) {
+        let (name, anchor) =
+            if std::ptr::eq(self.program, &LUDWIG) { ("Plan", plan()) } else { ("Sheet 1", Anchor::PAGE) };
+        // A new id where a loaded book has a removed sheet of that name.
+        let taken = !self.book.sheets.is_empty();
+        self.sheet =
+            if taken { SheetId(format!("sheet-{}", self.ids.item(None).0)) } else { SheetId("sheet-1".into()) };
+        let add = Edit::AddSheet { id: self.sheet.clone(), name: name.into(), kind: SheetKind::Paper, anchor };
+        let stamp = self.stamp();
+        // Not `expect`: its message would link the edit error's Debug, and with it string escaping, into the pad.
+        let made = edit::commit(&mut self.book, &mut self.history, vec![add], stamp);
+        assert!(made.is_ok(), "a new book takes its first sheet");
+        self.history = Default::default();
+    }
+
     /// Adds a figure on top, on the plan, and makes it active.
     pub(super) fn new_figure(&mut self, name: String) -> Result<(), PadError> {
-        let anchor = Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) };
-        self.add_sheet(SheetKind::Paper, name, anchor)
+        self.add_sheet(SheetKind::Paper, name, plan())
     }
 
     fn add_sheet(&mut self, kind: SheetKind, name: String, anchor: Anchor) -> Result<(), PadError> {

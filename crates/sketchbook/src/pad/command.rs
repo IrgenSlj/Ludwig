@@ -7,9 +7,9 @@ use super::{Effects, Pad, Prefs, ProposalRefusal, Restyle};
 use crate::Point2;
 use crate::taps::{LiftOn, TAP_GAP_RANGE};
 use crate::tool::Act;
-use ludwig_book::edit::{self, Edit};
+use ludwig_book::edit;
 use ludwig_book::hatch::Pattern;
-use ludwig_book::model::{Anchor, Book, Image, SheetId, SheetKind, Sticky};
+use ludwig_book::model::{Book, Image, SheetId, SheetKind, Sticky};
 use ludwig_book::pen::{Change, Colour, Dash, Medium, Opacity, Outline, Size};
 use ludwig_book::title::Title;
 use ludwig_material::catalogue::Material;
@@ -398,19 +398,7 @@ impl Pad {
         self.away.clear();
         match self.top() {
             Some(top) => self.sheet = top,
-            None => {
-                self.sheet = SheetId("sheet-1".into());
-                let add = Edit::AddSheet {
-                    id: self.sheet.clone(),
-                    name: "Sheet 1".into(),
-                    kind: SheetKind::Paper,
-                    anchor: Anchor::PAGE,
-                };
-                let stamp = self.stamp();
-                edit::commit(&mut self.book, &mut self.history, vec![add], stamp)
-                    .map_err(|e| PadError::Edit(e.to_string()))?;
-                self.history = Default::default();
-            }
+            None => self.first_sheet(),
         }
         self.scene.sync(&self.book, &self.sheet, &mut self.cache);
         self.changed.chrome = true;

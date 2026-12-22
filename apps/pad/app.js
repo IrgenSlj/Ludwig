@@ -230,7 +230,7 @@ async function main() {
 
   const files = new Files(FILES_WASM);
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    mode, launch, files, fx, drafting, pictures: painter.pictures, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
+    ludwig: LUDWIG, mode, launch, files, fx, drafting, pictures: painter.pictures, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
   });
 
   const solids = new Solids(document, () => pad.parts(), (text) => chrome.toast(text));

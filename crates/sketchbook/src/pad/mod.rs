@@ -228,17 +228,7 @@ impl Pad {
             committed: Vec::new(),
             session_seed: seed,
         };
-        let first = Edit::AddSheet {
-            id: pad.sheet.clone(),
-            name: "Sheet 1".into(),
-            kind: SheetKind::Paper,
-            anchor: Anchor::PAGE,
-        };
-        let stamp = pad.stamp();
-        // Not `expect`: its message would link the edit error's Debug, and with it string escaping, into the pad.
-        let made = edit::commit(&mut pad.book, &mut pad.history, vec![first], stamp);
-        assert!(made.is_ok(), "a new book takes its first sheet");
-        pad.history = History::default();
+        pad.first_sheet();
         pad.scene.sync(&pad.book, &pad.sheet, &mut pad.cache);
         if let Some(g) = pad.group_of(entry) {
             pad.last.insert(g.id, entry.id);

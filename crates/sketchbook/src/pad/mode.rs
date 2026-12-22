@@ -112,10 +112,18 @@ impl Pad {
         Ok(())
     }
 
-    /// Serves another program: a mode it does not offer gives way to its first ready one.
+    /// Serves another program: a mode it does not offer gives way to its first ready one, and a book nothing has been
+    /// done to begins as that program's do.
     pub(super) fn set_program(&mut self, id: &str) -> Result<(), PadError> {
         let program: &'static Program = Program::of(id).ok_or(PadError::Invalid("no such program"))?;
         self.program = program;
+        if self.pristine() {
+            self.book.sheets.clear();
+            self.first_sheet();
+            self.book_changed();
+            self.scene.sync(&self.book, &self.sheet, &mut self.cache);
+            self.go_home();
+        }
         self.changed.chrome = true;
         if program.modes.contains(&self.mode) {
             return Ok(());

@@ -103,6 +103,43 @@ fn ludwig_launches_the_pad_and_switches_between_2d_and_3d() {
     assert!(!try_cmd(&mut r, r#"{"do":"program","program":"paint"}"#));
 }
 
+/// A new book opens on paper in the pad, and in Ludwig in the modelling space, its origin in the middle (PLAN M1). A
+/// book begun is never turned into another, and an emptied one opens as a new one does.
+#[test]
+fn a_new_book_opens_on_paper_in_the_pad_and_in_the_modelling_space_in_ludwig() {
+    let shown = |r: &Rig| {
+        let c = r.pad.chrome();
+        c.sheets.iter().map(|s| (s.name.clone(), s.figure, s.page)).collect::<Vec<_>>()
+    };
+    let (paper, plan) = (vec![("Sheet 1".into(), false, true)], vec![("Plan".into(), true, false)]);
+    let ludwig = r#"{"do":"program","program":"ludwig"}"#;
+    let mut r = Rig::with(Catalogue::with(&HOST));
+    assert_eq!(shown(&r), paper);
+    let empty = r.pad.book().to_json().replacen(r#"{"id":"sheet-1","#, r#"{"id":"sheet-1","deleted":true,"#, 1);
+    assert!(empty.contains("deleted"));
+    r.cmd(ludwig);
+    assert_eq!(shown(&r), plan);
+    let v = *r.pad.viewport();
+    assert_eq!(v.to_screen(ludwig_sketchbook::Point2::default()), v.at, "0,0 is in the middle of the window");
+    assert!((r.pad.chrome().scale.unwrap() - 50.0).abs() < 1e-9);
+    r.cmd(r#"{"do":"undo"}"#);
+    r.cmd(ludwig);
+    assert_eq!(shown(&r), plan, "there is nothing to undo, and it is a plan already");
+    let load = |r: &mut Rig, book: &str| {
+        r.pad.command(ludwig_sketchbook::pad::Command::Load { book: book.to_owned() }).unwrap();
+    };
+    load(&mut r, &empty);
+    assert_eq!(shown(&r), plan, "a book without a sheet");
+    let mut pad = Rig::new();
+    load(&mut pad, &empty);
+    assert_eq!(shown(&pad), paper);
+
+    let mut begun = Rig::with(Catalogue::with(&HOST));
+    begun.drag((100.0, 100.0), (200.0, 100.0));
+    begun.cmd(ludwig);
+    assert_eq!(shown(&begun), paper, "a book begun stays as it is");
+}
+
 #[test]
 fn the_prefs_keep_the_mode_and_each_groups_last_entry() {
     let mut r = Rig::with(Catalogue::with(&HOST));

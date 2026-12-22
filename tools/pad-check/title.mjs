@@ -7,7 +7,8 @@ import { on, ready, served, wait } from './page.mjs';
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
 /** What was typed for each sheet of paper, bottom first. */
-const typed = () => JSON.parse(window.pad.pad.book()).sheets.map((s) => s.head.title ?? null);
+/** The strip of each page: the first sheet is the plan Ludwig opens on. */
+const typed = () => JSON.parse(window.pad.pad.book()).sheets.slice(1).map((s) => s.head.title ?? null);
 /** Presses the key with these words in the open settings. */
 const press = (text) => [...document.querySelectorAll('.popup button')].find((b) => b.offsetParent && b.textContent === text)?.click();
 const middle = (name) => {
@@ -41,10 +42,12 @@ try {
   await ready(tab);
   const sheet = () => on(tab, () => window.pad.pad.chrome().sheet);
   const settings = () => on(tab, () => document.querySelector('.sheet.on .edit').click());
+  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
   await on(tab, send, { do: 'look', sheet: await sheet(), format: 'A4' });
   await on(tab, () => document.querySelector('#foot [title^="Layers"]').click());
   await until(tab, listed, 'Sheet 1');
   await settings();
+  await until(tab, () => [...document.querySelectorAll('.popup.on button')].some((b) => b.textContent === 'Bottom right'), true);
   await on(tab, press, 'Bottom right');
   await expect(tab, typed, [{}], 'the settings turn the strip on');
   await until(tab, fields, EMPTY);

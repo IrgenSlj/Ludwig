@@ -20,13 +20,16 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 
 ## One modelling space, and the sheets apart (V107, V108, 2026-12-22)
 
-- **Status:** decided by the owner, 2026-12-22. Not built. It changes what the window shows, not the book: figures on the
+- **Status:** decided by the owner, 2026-12-22. The sections are built (M1), the look is not (M2). It changes what the window shows, not the book: figures on the
   plan already share one frame in model millimetres.
 - **Decision.** Ludwig's 2D and 3D show one endless modelling space with its origin at 0,0,0. 2D looks at it from above.
   Pages are not in that space: they stand in a section of their own, **Sheets**, with the drawing sets made of them. A
   page shows the model through placed views, as now.
 - **Look.** Simple and grounded: a quiet ground to stand on and a small mark at the origin. No grid, no coloured axes
   and no coordinate readout that is always there. The owner sees a picture before it is built.
+- **Built (M1, 2026-12-22):** a new book in Ludwig begins with a figure, Plan, with 0,0,0 in the middle of the window at
+  1:50; the pad's begins on paper. A book begun in either stays as it is. The layers list Model and Sheets apart. A trace
+  stands with what it is laid over.
 - **The pad** always draws on sheets and traces, never in the empty space.
 - **Why:** one models a building in one place and issues it on paper; today both kinds stand mixed in one list.
 - **Would reverse:** a project whose drawings must not share one origin.

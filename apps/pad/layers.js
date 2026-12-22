@@ -1,4 +1,5 @@
-// The layers: the book's sheets of paper and trace, top of the stack first. A row picks the sheet to draw on (tap
+// The layers: the book's sheets of paper and trace, top of the stack first. Ludwig lists them in two sections, what lies
+// in the modelling space and the pages it is shown on (PLAN M1); the pad has paper and traces alone. A row picks the sheet to draw on (tap
 // the active one to rename it), sets how opaque it shows, shows or hides it, locks it, moves it up or down the stack,
 // and opens its settings (EDIT): the paper, the veil, the scale, edit paper by hand, remove. One line a sheet, so
 // many show at once. Every change is a pad command, undone like a stroke, and a new sheet is cut like the last.
@@ -9,8 +10,8 @@ import { Panel } from './panel.js';
 import { SheetSettings } from './sheet.js';
 
 export class Layers extends Panel {
-  /** `send(cmd)` runs a pad command and says whether the pad took it. */
-  constructor(panel, send, screen) {
+  /** `send(cmd)` runs a pad command and says whether the pad took it; `ludwig` lists the sheets in two sections. */
+  constructor(panel, send, screen, ludwig) {
     super(panel);
     this.send = send;
     this.state = null;
@@ -28,9 +29,24 @@ export class Layers extends Panel {
     const add = (kind, label) => h('button', { onclick: () => this.add(kind) }, `${icon(kind, 18)}${label}`);
     this.newFigure = add('figure', 'New figure');
     this.newFigure.title = 'A sheet drawn in model mm, shown on pages at 1:N by Place view';
-    const foot = h('div', { class: 'row' });
-    foot.append(add('paper', 'New paper'), add('trace', 'New trace'), this.newFigure, ...keys.map(([button]) => button));
-    panel.append(this.list, screenRow, foot, status);
+    const row = (...held) => {
+      const made = h('div', { class: 'row' });
+      made.append(...held);
+      return made;
+    };
+    const paper = add('paper', ludwig ? 'New sheet' : 'New paper');
+    const trace = add('trace', 'New trace');
+    const share = keys.map(([button]) => button);
+    if (ludwig) {
+      paper.title = 'A page to show the model on, at 1:N';
+      this.pages = h('div', { class: 'list', role: 'list', 'aria-label': 'Sheets' });
+      this.list.setAttribute('aria-label', 'Model');
+      const head = (text) => h('div', { class: 'section', 'aria-hidden': 'true' }, text);
+      panel.append(head('Model'), this.list, row(this.newFigure), head('Sheets'), this.pages, row(paper));
+      panel.append(h('hr', {}), screenRow, row(trace, ...share), status);
+    } else {
+      panel.append(this.list, screenRow, row(paper, trace, this.newFigure, ...share), status);
+    }
   }
 
   inside() {
@@ -53,13 +69,19 @@ export class Layers extends Panel {
   fill() {
     const s = this.state;
     if (!s) return;
-    const top = s.sheets.length - 1;
-    this.list.replaceChildren(...s.sheets.map((sh, i) => this.row(sh, i, top)).reverse());
+    const all = s.sheets.map((sh, at) => ({ sh, at }));
+    const show = (list, held) => list.replaceChildren(...held.map((_, i) => this.row(held, i)).reverse());
+    if (this.pages) show(this.pages, all.filter(({ sh }) => sh.page));
+    show(this.list, this.pages ? all.filter(({ sh }) => !sh.page) : all);
     this.place();
   }
 
-  row(sh, i, top) {
+  /** The row of one of the sheets a section holds, each with its place in the whole stack. */
+  row(held, i) {
     const s = this.state;
+    const { sh, at } = held[i];
+    // Past the next one of its section, over any of the other between them.
+    const step = (to) => ({ do: 'move_sheet', sheet: sh.id, by: (held[to]?.at ?? at) - at });
     const on = sh.id === s.sheet;
     const row = h('div', { class: `sheet${on ? ' on' : ''}${sh.hidden ? ' hidden' : ''}`, role: 'listitem' });
     const name = h(
@@ -93,8 +115,8 @@ export class Layers extends Panel {
       opacity,
       ib('eye', sh.hidden ? 'Show' : 'Hide', { class: sh.hidden ? 'ib off' : 'ib' }, { do: 'sheet_state', sheet: id, hidden: !sh.hidden }),
       ib('lock', sh.locked ? 'Unlock' : 'Lock', { 'aria-pressed': String(sh.locked) }, { do: 'sheet_state', sheet: id, locked: !sh.locked }),
-      ib('up', 'Up the stack', { disabled: i === top ? '' : null }, { do: 'move_sheet', sheet: id, by: 1 }),
-      ib('down', 'Down the stack', { disabled: i === 0 ? '' : null }, { do: 'move_sheet', sheet: id, by: -1 }),
+      ib('up', 'Up the stack', { disabled: i === held.length - 1 ? '' : null }, step(i + 1)),
+      ib('down', 'Down the stack', { disabled: i === 0 ? '' : null }, step(i - 1)),
       edit,
     );
     return row;

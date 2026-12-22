@@ -647,8 +647,10 @@ acceptance.command({ do: 'program', program: 'ludwig' });
 acceptance.command({ do: 'resize', width: 900, height: 700 });
 acceptance.command({ do: 'calibrate', px_per_mm: 4 });
 acceptance.command({ do: 'home' });
-acceptance.command({ do: 'look', sheet: 'sheet-1', format: 'A4' });
-acceptance.command({ do: 'scale', sheet: 'sheet-1', n: 50 });
+// Ludwig opens in the modelling space (M1); this sheet is a page to scale.
+acceptance.command({ do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
+acceptance.command({ do: 'look', sheet: acceptance.chrome().sheet, format: 'A4' });
+acceptance.command({ do: 'scale', sheet: acceptance.chrome().sheet, n: 50 });
 let acceptanceTime = 0;
 const gesture = (tool, points) => {
   acceptance.command({ do: 'pick', tool });
@@ -670,7 +672,7 @@ gesture('trim', [[10, -14]]);
 
 const reopenedArch = await drafting(60, analysis);
 reopenedArch.command({ do: 'load', book: acceptance.book() });
-const archItems = JSON.parse(reopenedArch.book()).sheets[0].items.filter(i => !i.meta.deleted);
+const archItems = JSON.parse(reopenedArch.book()).sheets.at(-1).items.filter(i => !i.meta.deleted);
 const archDimension = archItems.find(i => i.body.kind === 'dimension')?.body;
 check(archItems.length === 5 && bits(archItems[1].body.spans[0].to) === bits([10, -10]),
   'N11: one trim closes the right edge');

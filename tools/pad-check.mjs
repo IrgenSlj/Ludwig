@@ -16,6 +16,7 @@ import './pad-check/beside.mjs';
 import './pad-check/label.mjs';
 import './pad-check/title.mjs';
 import './pad-check/import.mjs';
+import './pad-check/model.mjs';
 import { storeReport } from './pad-check/store.mjs';
 import { sBytes, solidReport } from './pad-check/solid.mjs';
 

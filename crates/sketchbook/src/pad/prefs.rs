@@ -196,7 +196,7 @@ impl Pad {
     }
 
     /// A book nothing has been done to: one sheet, empty, as the pad made it.
-    fn pristine(&self) -> bool {
+    pub(super) fn pristine(&self) -> bool {
         let [only] = self.book.sheets.as_slice() else { return false };
         !self.history.can_undo() && only.head.meta.version == 1 && only.live().next().is_none()
     }

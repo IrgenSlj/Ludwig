@@ -68,7 +68,8 @@ Outside the two crates:
     - `panel.js`: a panel beside the rail (toggle, place, Escape closes).
     - `popup.js`: the one pop-up template (L18): a title, a close key, rows of controls bound to commands, one
       spacing scale; a pop-up is described as rows and drawn by this one renderer.
-    - `layers.js`: the sheets, top first, one row each: name, opacity slider, eye, lock, up, down, Edit.
+    - `layers.js`: the sheets, top first, one row each: name, opacity slider, eye, lock, up, down, Edit. Ludwig
+      lists them in two sections: Model, what lies in the modelling space, and Sheets, the pages it is shown on.
     - `sheet.js`: a sheet's settings in a pop-up beside the layers: tone, paper and size, stand or landscape,
       edge, scale, the title block's words, edit paper, remove.
     - `import.js`: a DXF file, picked with Open file or dropped, in a pop-up: what the row `import_dxf` says it would make, a

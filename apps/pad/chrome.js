@@ -85,7 +85,7 @@ export class Chrome {
     this.column = new Column($('#column'));
     this.tools = new Tools($('#tools'), this.column, send);
     this.values = new Values($('#values'), this.column, send);
-    this.layers = new Layers($('#layers'), send, screen);
+    this.layers = new Layers($('#layers'), send, screen, on.ludwig);
     this.calibrate = new Calibrate($('#calibrate'), send);
     this.settings = new Settings($('#settings'), send, (at) => this.calibrate.toggle(at), plot);
     const toast = (t) => this.toast(t);
