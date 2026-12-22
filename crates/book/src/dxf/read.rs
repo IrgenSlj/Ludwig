@@ -8,13 +8,13 @@
 //! moved near the origin by whole metres, and the move is told.
 
 mod blocks;
-mod colours;
 mod curves;
 mod hatches;
 mod words;
 
 pub use super::drawing::{Answers, Ask, Drawing, Drawn};
 
+use super::colours;
 use crate::json::decimal;
 use crate::keyed::Keyed;
 use crate::layer::LayerDef;
@@ -291,19 +291,19 @@ fn number(text: &str) -> Option<f64> {
 
 /// A thing in the file: the group with its kind, then its values.
 #[derive(Clone, Copy)]
-struct Record<'a>(&'a [(i32, &'a str)]);
+pub(super) struct Record<'a>(&'a [(i32, &'a str)]);
 
 impl<'a> Record<'a> {
     fn kind(&self) -> &'a str {
         self.0.first().filter(|g| g.0 == 0).map_or("", |g| g.1)
     }
 
-    fn text(&self, code: i32) -> Option<&'a str> {
+    pub(super) fn text(&self, code: i32) -> Option<&'a str> {
         self.0.iter().find(|g| g.0 == code).map(|g| g.1)
     }
 
     /// A flag or a count; 0 where there is none, as the format has it.
-    fn int(&self, code: i32) -> i64 {
+    pub(super) fn int(&self, code: i32) -> i64 {
         self.text(code).and_then(|t| t.trim().parse().ok()).unwrap_or(0)
     }
 

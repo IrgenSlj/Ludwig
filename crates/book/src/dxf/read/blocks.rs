@@ -5,8 +5,8 @@
 //! Each thing comes out with the [`Map`] that lays it in the model, so [`super`] reads a curve in a block as it reads
 //! one outside, and an arc in a mirrored copy is still an exact arc.
 
-use super::colours::{Said, said};
 use super::{DAMAGED, Record, Unread, Why, count, turned};
+use crate::dxf::colours::{Said, said};
 use crate::keyed::Keyed;
 use crate::layer::LayerDef;
 use crate::pen::{Colour, Dash};

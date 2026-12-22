@@ -57,7 +57,7 @@ leads; their word beats these rules and any tool default.
   Read only, never built, run or imported. The provenance rule in `lab/README.md` binds: read, write a note
   in our own words in `lab/kernel/`, implement from the note and the paper, never translate. OCCT serves only
   as a black-box oracle in tests.
-- Decisions go in `docs/decisions/<area>.md` (kernel, application, agent, issue, sketchbook, pad), each with its line in the
+- Decisions go in `docs/decisions/<area>.md` (kernel, project, application, agent, issue, sketchbook, pad), each with its line in the
   `docs/DECISIONS.md` index; DECISIONS "Title" names an entry there.
 - Record each owner message before working on it: verbatim in `lab/research/owner-notes/verbatim.md`, and each
   request in it as a row with a review stage in the ledger `docs/BACKLOG.md` lists.

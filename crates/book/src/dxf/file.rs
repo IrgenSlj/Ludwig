@@ -1,8 +1,9 @@
 //! The file a drawing is written into: its groups and handles, and the fixed records every reader of the format needs
 //! around what is drawn. The model holds things at true size; the paper is one sheet with windows onto the model.
 
-use super::line_type;
+use super::{colours, line_type, nearest};
 use crate::dash;
+use crate::layer::{LayerDef, LayerId};
 use crate::page::svg::num;
 use crate::pen::Dash;
 use crate::{Point2, Vec2};
@@ -14,7 +15,7 @@ pub(super) const TEXT: &str = "TEXT";
 pub(super) const DIMENSIONS: &str = "DIMENSIONS";
 pub(super) const HATCH: &str = "HATCH";
 /// The windows' own layer, whose frames show on a screen and are not printed.
-const VIEWS: &str = "VIEWS";
+pub(super) const VIEWS: &str = "VIEWS";
 /// The text style: a stroke font of the same standard as our lettering, which the reading program supplies.
 pub(super) const STYLE: (&str, &str) = ("LETTERING", "isocp.shx");
 
@@ -27,8 +28,9 @@ const LAYOUTS: u32 = 0x14;
 const MODEL_LAYOUT: u32 = 0x15;
 const PAPER_LAYOUT: u32 = 0x16;
 const WHOLE: u32 = 0x17;
-/// The first handle of the tables, and of what is drawn.
+/// The first handle of the tables.
 const TABLES: u32 = 0x100;
+/// The book's layers, which windows point to, and after them what is drawn.
 const DRAWN: u32 = 0x1000;
 
 /// The paper of the file.
@@ -51,6 +53,15 @@ pub(super) struct Window {
     pub scale: f64,
     /// How far the model is turned in it, counter-clockwise, in degrees.
     pub turn: f64,
+    /// The layers it leaves out, by their places in [`Out::layers`].
+    pub without: Vec<usize>,
+}
+
+/// A layer of the book as the file has it.
+pub(super) struct FileLayer {
+    pub id: LayerId,
+    pub name: String,
+    pub def: LayerDef,
 }
 
 /// The file as it is written: a group is a code and a value, each on a line of its own.
@@ -62,23 +73,28 @@ pub(super) struct Out {
     pub paper: bool,
     /// The windows so far, with the one that stands for the whole paper.
     windows: u32,
+    pub layers: Vec<FileLayer>,
 }
 
 impl Out {
-    pub fn new() -> Self {
-        Out { text: String::new(), next: DRAWN, paper: false, windows: 1 }
+    pub fn new(layers: Vec<FileLayer>) -> Self {
+        Out { text: String::new(), next: DRAWN + layers.len() as u32, paper: false, windows: 1, layers }
     }
 
     /// The whole file round what is drawn; a dash is `scale` times its length on paper.
     pub fn finish(self, paper: &Paper, scale: f64) -> Vec<u8> {
-        let mut out = Out { text: String::new(), next: TABLES, ..Out::new() };
+        let mut out = Out { text: String::new(), next: TABLES, ..Out::new(self.layers) };
         out.header(self.next, paper.first);
         out.tables(scale);
         out.blocks();
         out.section("ENTITIES", |o| {
             let middle = Point2::ORIGIN + paper.size * 0.5;
             o.paper = true;
-            o.pane(WHOLE, 1, &Window { at: middle, size: paper.size, onto: middle, scale: 1.0, turn: 0.0 });
+            o.pane(
+                WHOLE,
+                1,
+                &Window { at: middle, size: paper.size, onto: middle, scale: 1.0, turn: 0.0, without: vec![] },
+            );
             o.text.push_str(&self.text);
         });
         out.objects(paper);
@@ -176,6 +192,9 @@ impl Out {
         self.group(50, 0);
         self.real(51, w.turn);
         self.group(72, 1000);
+        for &layer in &w.without {
+            self.group(331, format_args!("{:X}", DRAWN + layer as u32));
+        }
         // Always set, and with it the lock that keeps the scale.
         self.group(90, 0x8000 | 0x4000);
         self.groups(&[(1, ""), (281, "0"), (71, "0"), (74, "0")]);
@@ -215,18 +234,24 @@ impl Out {
             let handle = match *row {
                 "*MODEL_SPACE" => MODEL,
                 "*PAPER_SPACE" => PAPER,
-                _ => self.handle(),
+                _ => self.layer(name, row).map_or_else(|| self.handle(), |at| DRAWN + at as u32),
             };
             self.record(name, handle, table);
             self.group(100, "AcDbSymbolTableRecord");
             self.group(100, kind);
             self.group(2, row);
             if name != "BLOCK_RECORD" {
-                self.group(70, 0);
+                let locked = self.layer(name, row).is_some_and(|at| self.layers[at].def.locked);
+                self.group(70, if locked { 4 } else { 0 });
             }
             more(self, row);
         }
         self.group(0, "ENDTAB");
+    }
+
+    /// The place among the book's layers of the row `row` of table `table`.
+    fn layer(&self, table: &str, row: &str) -> Option<usize> {
+        self.layers.iter().position(|l| table == "LAYER" && l.name == row)
     }
 
     fn tables(&mut self, scale: f64) {
@@ -249,7 +274,19 @@ impl Out {
                     o.group(74, 0);
                 }
             });
-            o.table("LAYER", "AcDbLayerTableRecord", &["0", LINES, TEXT, DIMENSIONS, HATCH, VIEWS], |o, name| {
+            let ours: Vec<String> = o.layers.iter().map(|l| l.name.clone()).collect();
+            let fixed = ["0", LINES, TEXT, DIMENSIONS, HATCH, VIEWS].into_iter();
+            let fixed = fixed.filter(|name| !ours.iter().any(|l| l.eq_ignore_ascii_case(name)));
+            let rows: Vec<&str> = fixed.chain(ours.iter().map(String::as_str)).collect();
+            o.table("LAYER", "AcDbLayerTableRecord", &rows, |o, name| {
+                if let Some(at) = o.layer("LAYER", name) {
+                    let LayerDef { colour, dash, weight, hidden, .. } = o.layers[at].def;
+                    // One that is off has its number below zero.
+                    o.group(62, format_args!("{}{}", if hidden { "-" } else { "" }, colours::number(colour)));
+                    o.group(6, line_type(dash));
+                    o.group(370, nearest(f64::from(weight)));
+                    return;
+                }
                 o.group(62, 7);
                 o.group(6, "CONTINUOUS");
                 if name == VIEWS {

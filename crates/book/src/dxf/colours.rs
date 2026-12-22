@@ -1,6 +1,6 @@
-//! A file's colours.
+//! A file's colours: as a thing says its own, and as the format numbers them.
 
-use super::Record;
+use super::read::Record;
 use crate::pen::{Colour, Opacity};
 
 /// What a thing says of its colour; black or white, as the paper has it, is `None`.
@@ -33,7 +33,7 @@ pub(super) fn opacity(r: &Record) -> Opacity {
 
 /// The colour of a number from 1 to 255: seven pure ones, two greys, 24 hues 15 degrees apart, each in five strengths
 /// and every second one half pale, and six more greys.
-fn numbered(n: u64) -> Option<Colour> {
+pub(super) fn numbered(n: u64) -> Option<Colour> {
     const STRENGTHS: [u32; 5] = [255, 165, 127, 76, 38];
     let rgb = |r: u32, g: u32, b: u32| Some(Colour(r << 16 | g << 8 | b));
     let grey = |v: u32| rgb(v, v, v);
@@ -65,4 +65,20 @@ fn numbered(n: u64) -> Option<Colour> {
         250..=255 => grey([51, 91, 132, 173, 214, 255][(n - 250) as usize]),
         _ => None,
     }
+}
+
+/// The number of the colour nearest to this one; our own ink is black or white, as the paper has it.
+pub(super) fn number(colour: Option<Colour>) -> u64 {
+    let Some(Colour(rgb)) = colour else { return 7 };
+    let off = |n: &u64| {
+        let of = numbered(*n).map_or(0, |c| c.0);
+        let apart = |shift: u32| u64::from((rgb >> shift & 0xff).abs_diff(of >> shift & 0xff)).pow(2);
+        apart(16) + apart(8) + apart(0)
+    };
+    (1..=255).filter(|n| *n != 7).min_by_key(off).unwrap_or(7)
+}
+
+/// Whether the format has the colour itself.
+pub(super) fn exact(colour: Colour) -> bool {
+    numbered(number(Some(colour))) == Some(colour)
 }

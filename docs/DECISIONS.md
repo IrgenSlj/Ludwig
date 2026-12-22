@@ -23,13 +23,16 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - An edge may be an arc, and no face goes right round (S1, 2026-12-22)
 - Topology references are generative names (2026-12-09)
 
-## Both programs and the test site: [decisions/application.md](decisions/application.md)
+## What a project holds: [decisions/project.md](decisions/project.md)
 
-- Open: implementation choices within the approved architecture
 - One modelling space, and the sheets apart (2026-12-22)
 - Layers hold kind, look and visibility (2026-12-22)
 - The project is a book, and a page shows a figure through a placed view (V93, 2026-12-22)
 - One transaction for a linked project (V53, V65, 2026-12-19)
+
+## Both programs and the test site: [decisions/application.md](decisions/application.md)
+
+- Open: implementation choices within the approved architecture
 - The open engine runs locally and headlessly (V55–V63, 2026-12-19)
 - Ludwig is one program; the pad is its sketch supermode (V39–V46, 2026-12-16)
 - A mode is a profile of the table's rows, and says whose gesture a shared row takes (N6, V11–V17, 2026-12-16)
