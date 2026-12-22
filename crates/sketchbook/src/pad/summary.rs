@@ -25,6 +25,16 @@ impl Proposal {
             let noun = if lengths.len() == 1 { "length" } else { "lengths" };
             makes.push_str(&format!(" ({noun} {}{more})", shown.join(", ")));
         }
+        for (_, part) in self.parts() {
+            let holes = if part.holes.is_empty() {
+                String::new()
+            } else {
+                format!(" with {}", count(part.holes.len(), "hole"))
+            };
+            let depth = short(part.depth);
+            let places = count(part.places.len(), "place");
+            effects.push(format!("makes a solid, {}, {depth} mm deep{holes}, in {places}", part.name));
+        }
         if let Some(paper) = &self.paper {
             let size = paper.rect.map_or_else(
                 || "endless paper".to_owned(),

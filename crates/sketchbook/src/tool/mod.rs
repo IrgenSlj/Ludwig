@@ -45,7 +45,7 @@ use ludwig_book::cache::Cache;
 use ludwig_book::edit::Edit;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
-use ludwig_book::model::{Book, Guide, ItemId, Sheet, SheetId, Sticky};
+use ludwig_book::model::{Book, Guide, ItemId, PartId, Sheet, SheetId, Sticky};
 use ludwig_book::paint::Part;
 use ludwig_book::pen::{Change, Outline, Pen, Size};
 use ludwig_material::catalogue::Material;
@@ -153,11 +153,20 @@ impl Ids {
 
     /// A fresh id on `sheet`. Deleted items keep their ids, so those count as taken.
     pub fn item(&mut self, sheet: Option<&Sheet>) -> ItemId {
+        ItemId(self.free(|id| sheet.is_none_or(|s| s.item(&ItemId(id.into())).is_none())))
+    }
+
+    /// A fresh id for a part of `book`.
+    pub fn part(&mut self, book: &Book) -> PartId {
+        PartId(self.free(|id| book.part(&PartId(id.into())).is_none()))
+    }
+
+    fn free(&mut self, free: impl Fn(&str) -> bool) -> String {
         loop {
             let id = format!("{}-{}", self.prefix, self.next);
             self.next += 1;
-            if sheet.is_none_or(|s| s.item(&ItemId(id.clone())).is_none()) {
-                return ItemId(id);
+            if free(&id) {
+                return id;
             }
         }
     }

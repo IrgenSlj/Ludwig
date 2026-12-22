@@ -16,7 +16,7 @@ use crate::tool::Cx;
 use crate::tool::catalogue::{Measure, Run};
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
-use ludwig_book::model::{Anchor, Body, ItemId, Place, Rect, SheetId};
+use ludwig_book::model::{Anchor, Body, Definition, ItemId, PartId, Place, Rect, SheetId};
 use ludwig_math::tol::RESOLUTION;
 
 /// How many commits a session remembers by their proposal, for a program that lost the answer.
@@ -143,6 +143,14 @@ impl Proposal {
     pub fn made(&self) -> impl Iterator<Item = (&ItemId, &Body)> {
         self.edits.iter().filter_map(|e| match e {
             Edit::Add { id, body, .. } => Some((id, body)),
+            _ => None,
+        })
+    }
+
+    /// The parts it makes, in order.
+    pub fn parts(&self) -> impl Iterator<Item = (&PartId, &Definition)> {
+        self.edits.iter().filter_map(|e| match e {
+            Edit::AddPart { id, def } => Some((id, def)),
             _ => None,
         })
     }
@@ -307,7 +315,7 @@ impl Pad {
     }
 }
 
-/// Whether an edit makes, moves or restyles marks on `sheet`, or sets that sheet up.
+/// Whether an edit makes, moves or restyles marks on `sheet`, sets that sheet up, or makes a new part of it.
 fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
     match edit {
         Edit::Add { sheet, .. }
@@ -316,6 +324,8 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::RebuildPath { sheet, .. }
         | Edit::StyleSheet { sheet, .. }
         | Edit::ScaleSheet { sheet, .. } => sheet == on,
+        // A new part leaves every sheet as it is.
+        Edit::AddPart { def, .. } => def.of == *on,
         _ => false,
     }
 }
@@ -368,12 +378,20 @@ impl ToJson for Proposal {
                 );
             }
         }
+        struct Solid<'a>(&'a PartId, &'a Definition);
+        impl ToJson for Solid<'_> {
+            fn write(&self, out: &mut Out) {
+                self.1.fields(out.obj().field("id", &self.0.0));
+            }
+        }
         let made: Vec<Made> = self.made().map(|(id, b)| Made(id, b)).collect();
+        let parts: Vec<Solid> = self.parts().map(|(id, def)| Solid(id, def)).collect();
         let removed: Vec<_> = self.removed().map(|id| &id.0).collect();
         let mut o = out.obj();
         o.field("base", &self.base)
             .field("proposal", &self.id)
             .field("made", &made)
+            .field_if(!parts.is_empty(), "parts", &parts)
             .field_if(!self.changed.is_empty(), "changed", &self.changed)
             .field_if(!removed.is_empty(), "removed", &removed)
             .field_if(self.paper.is_some(), "paper", &self.paper)

@@ -107,3 +107,18 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn a_closed_path_holds_what_it_winds_round_and_an_open_one_nothing() {
+    // A door: a quarter arc bowing out past the straight line between its ends.
+    let quarter = Span::Arc { center: p(0.0, 0.0), to: p(0.0, 10.0), ccw: true };
+    let door = [Span::Line { to: p(10.0, 0.0) }, quarter, Span::Line { to: p(0.0, 0.0) }];
+    let closed = Path::new(p(0.0, 0.0), &door, TOL).unwrap();
+    assert!(closed.holds(p(1.0, 1.0)) && closed.holds(p(7.0, 7.0)), "under the arc, past its chord");
+    assert!(!closed.holds(p(7.2, 7.2)) && !closed.holds(p(-1.0, 1.0)));
+    let other_way = [Span::Line { to: p(0.0, 10.0) }, Span::Arc { center: p(0.0, 0.0), to: p(10.0, 0.0), ccw: false }];
+    let back = Path::new(p(0.0, 0.0), &[&other_way[..], &door[2..]].concat(), TOL).unwrap();
+    assert!(back.holds(p(7.0, 7.0)) && !back.holds(p(7.2, 7.2)), "whichever way it runs");
+    let open = Path::new(p(0.0, 0.0), &door[..2], TOL).unwrap();
+    assert!(!open.holds(p(1.0, 1.0)));
+}

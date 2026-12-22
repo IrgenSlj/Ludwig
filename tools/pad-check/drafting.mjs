@@ -469,6 +469,12 @@ check(widths() === '980,980', 'the opening measures 980 through either view');
 bookPad.commit(bookPad.call({ id: 'move_edge', args: { view: placedViews()[1].meta.id, by: 10,
   edges: [1, 3].map(span => ({ item: openingId, span })) } }));
 check(widths() === '1000,1000', 'widened through one view, it measures 1,000 through both');
+bookPad.command({ do: 'select', sheet: figureId });
+const outlineId = JSON.parse(bookPad.book()).sheets.find(s => s.head.meta.id === figureId).items[0].meta.id;
+const part = bookPad.call({ id: 'extrude', args: { outline: outlineId, depth: 90 } });
+check(part.parts?.[0].holes.join() === openingId, 'the frame extruded has the opening as its hole');
+bookPad.commit(part);
+check(JSON.parse(bookPad.book()).parts.length === 1, 'the book keeps the part');
 
 for (let order = 0; order < 8; order++) {
   const near = await drafting(18, analysis);

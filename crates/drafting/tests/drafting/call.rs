@@ -107,7 +107,7 @@ fn each_advertised_example_is_a_successful_dry_call() {
         pen: r.pad.style().pen,
         body: Body::Path(Path::new(PlanePath::new(Point2::new(40.0, 40.0), &spans, TOL).unwrap(), 1.0)),
     };
-    // The figure the view example shows, under the page.
+    // The figure the view example shows, under the page, with a room of its own to extrude.
     let page = r.pad.active_sheet().clone();
     let plan = Edit::AddSheet {
         id: SheetId("plan".into()),
@@ -115,9 +115,16 @@ fn each_advertised_example_is_a_successful_dry_call() {
         kind: SheetKind::Paper,
         anchor: Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) },
     };
+    let Edit::Add { id, pen, body, .. } = &room else { unreachable!() };
+    let floor = Edit::Add { sheet: SheetId("plan".into()), id: id.clone(), pen: *pen, body: body.clone() };
     let under = Edit::MoveSheet { sheet: SheetId("plan".into()), above: None };
-    edit::commit(&mut book, &mut History::default(), vec![stop, room, plan, under], Stamp { nonce: 1, at_ms: 2 })
-        .unwrap();
+    edit::commit(
+        &mut book,
+        &mut History::default(),
+        vec![stop, room, plan, floor, under],
+        Stamp { nonce: 1, at_ms: 2 },
+    )
+    .unwrap();
     r.pad.command(Command::Load { book: book.to_json() }).unwrap();
     assert_eq!(r.pad.active_sheet(), &page);
     let before = r.pad.book().to_json();
@@ -125,6 +132,8 @@ fn each_advertised_example_is_a_successful_dry_call() {
     for (entry, call) in ENTRIES.iter().filter_map(|entry| entry.call().map(|call| (entry, call))) {
         let args = json::parse(call.example).unwrap();
         assert!(matches!(args, json::Value::Obj(_)), "{}", entry.id);
+        let on = if entry.id == "extrude" { "plan" } else { &*page.0 };
+        r.pad.command(Command::Select { sheet: on.into() }).unwrap();
         if call.reads() {
             let values = r.pad.measure(entry.id, &args).unwrap_or_else(|e| panic!("{}: {e}", entry.id));
             assert!(!values.is_empty(), "{}", entry.id);

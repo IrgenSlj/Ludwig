@@ -116,10 +116,11 @@ fn inspection_pages_live_items_and_discovery_lists_only_callable_rows() {
         "array",
         "hatch",
         "place_view",
+        "extrude",
     ] {
         assert!(callable.iter().any(|name| name == id));
     }
-    assert!(callable.iter().all(|id| id != "extrude"));
+    assert!(callable.iter().all(|id| id != "revolve"));
     let rows = caps["rows"].as_array().unwrap();
     assert_eq!(rows.len(), callable.len());
     for (row, id) in rows.iter().zip(callable) {

@@ -31,6 +31,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("hatch", &["at", "material"]),
     ("dimension", &["view", "measures", "a", "b", "c", "line", "along", "text"]),
     ("place_view", &["figure", "scale", "middle"]),
+    ("extrude", &["outline", "depth", "holes", "name", "origins"]),
     ("edit_paper", &["format", "landscape", "scale"]),
 ];
 
@@ -55,6 +56,23 @@ const FIELDS: &[(&str, &str)] = &[
     (
         "middle",
         r##"{"$ref":"#/$defs/ref","description":"Where on the page the middle of what the figure shows goes, in paper mm."}"##,
+    ),
+    (
+        "outline",
+        r#"{"type":"string","minLength":1,"description":"The id of a closed path on this sheet, a figure in model mm."}"#,
+    ),
+    (
+        "depth",
+        r#"{"type":"number","exclusiveMinimum":0,"description":"How far the solid goes from the figure's plane, in model mm."}"#,
+    ),
+    (
+        "holes",
+        r#"{"type":"array","items":{"type":"string","minLength":1},"description":"The ids of closed paths that go right through. Omit for every closed path that lies in the outline; [] for none."}"#,
+    ),
+    ("name", r#"{"type":"string","minLength":1,"description":"What the part is called."}"#),
+    (
+        "origins",
+        r#"{"type":"array","items":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"description":"Where it stands: the figure's origin in the model, [x,y,z] in mm, once for each occurrence. Omit for one, on the figure's own plane."}"#,
     ),
     ("refs", r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"description":"The points in order."}"##),
     ("closed", r#"{"type":"boolean","description":"Close the path back to its first point."}"#),

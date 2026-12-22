@@ -1,0 +1,169 @@
+//! Extrude (L4): a figure's closed path becomes a part with the closed paths in it as holes, by hand and by call alike.
+
+use crate::rig::Rig;
+use crate::rig::framed::{commit, framed, sid};
+use ludwig_book::edit::Edit;
+use ludwig_book::frame::Frame;
+use ludwig_book::json::{self, ToJson};
+use ludwig_book::model::{Body, Definition, ItemId, Path, Place};
+use ludwig_book::paint::Geom;
+use ludwig_book::{Point3, Vec2};
+use ludwig_drafting::refs::TOL;
+use ludwig_plane::path::{Path as PlanePath, Span};
+use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::gesture::Phase;
+use ludwig_sketchbook::pad::{Command, Request};
+
+fn p(x: f64, y: f64) -> Point2 {
+    Point2::new(x, y)
+}
+
+fn iid(id: &str) -> ItemId {
+    ItemId(id.into())
+}
+
+/// The flat frame's figure, worked on, the empty one that lies over it hidden.
+fn rig() -> Rig {
+    let mut r = framed();
+    r.cmd(r#"{"do":"sheet_state","sheet":"sill","hidden":true}"#);
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    r
+}
+
+fn draw(r: &mut Rig, id: &str, points: &[Point2]) {
+    let spans: Vec<Span> = points[1..].iter().map(|&to| Span::Line { to }).collect();
+    let body = Body::Path(Path::new(PlanePath::new(points[0], &spans, TOL).unwrap(), 1.0));
+    let pen = r.pad.style().pen;
+    commit(r, vec![Edit::Add { sheet: sid("frame"), id: iid(id), pen, body }]);
+}
+
+fn square(x: f64, y: f64, side: f64) -> [Point2; 5] {
+    [p(x, y), p(x + side, y), p(x + side, y + side), p(x, y + side), p(x, y)]
+}
+
+fn call(r: &mut Rig, args: &str) -> Result<(), String> {
+    let made = r.pad.call("extrude", &json::parse(args).unwrap(), vec![]).map_err(|e| e.to_string())?;
+    let (base, id) = (made.base, made.id.clone());
+    r.pad.commit_proposal(base, &id).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn parts(r: &Rig) -> Vec<Definition> {
+    r.pad.book().parts.iter().filter(|p| !p.meta.deleted).map(|p| p.def.clone()).collect()
+}
+
+fn notice(r: &Rig) -> String {
+    r.pad.chrome().notice.map(|n| n.text).unwrap_or_default()
+}
+
+fn by_hand(r: &mut Rig, depth: &str, at: Point2) {
+    r.cmd(r#"{"do":"pick","tool":"extrude"}"#);
+    r.cmd(&format!(r#"{{"do":"text","text":"{depth}"}}"#));
+    r.pick(at);
+}
+
+#[test]
+fn the_hand_and_the_call_make_the_same_part_in_one_step() {
+    let mut r = rig();
+    by_hand(&mut r, "90", p(1200.0, 700.0));
+    let frame = Definition {
+        name: "Part 1".into(),
+        of: sid("frame"),
+        outline: iid("outline"),
+        holes: vec![iid("opening")],
+        depth: 90.0,
+        places: vec![Frame::plan(Point3::default())],
+    };
+    assert_eq!(parts(&r), std::slice::from_ref(&frame), "{}", notice(&r));
+    let mut typed = rig();
+    call(&mut typed, r#"{"outline":"outline","depth":90}"#).unwrap();
+    assert_eq!(parts(&typed), parts(&r));
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(parts(&r), []);
+    r.cmd(r#"{"do":"redo"}"#);
+    assert_eq!(parts(&r), std::slice::from_ref(&frame));
+
+    // Named, without holes, in two places.
+    call(&mut typed, r#"{"outline":"outline","depth":12.5,"holes":[],"name":"Panel","origins":[[0,0,0],[1350,0,40]]}"#)
+        .unwrap();
+    let places = [Point3::default(), Point3::new(1350.0, 0.0, 40.0)].map(Frame::plan).to_vec();
+    assert_eq!(parts(&typed)[1], Definition { name: "Panel".into(), holes: vec![], depth: 12.5, places, ..frame });
+}
+
+#[test]
+fn the_holes_are_the_closed_paths_directly_in_the_outline() {
+    let mut r = rig();
+    draw(&mut r, "vent", &square(20.0, 1390.0, 40.0));
+    draw(&mut r, "in_the_opening", &square(300.0, 300.0, 100.0));
+    draw(&mut r, "across", &square(1150.0, 50.0, 100.0));
+    draw(&mut r, "beside", &square(1300.0, 50.0, 100.0));
+    draw(&mut r, "open", &[p(20.0, 20.0), p(60.0, 20.0), p(60.0, 60.0)]);
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    r.cmd(r#"{"do":"pick","tool":"extrude"}"#);
+    r.ev(Phase::Move, r.pad.viewport().to_screen(p(1200.0, 700.0)));
+    let draft = r.pad.take_scene().draft.unwrap();
+    assert_eq!(draft.parts.iter().filter(|p| matches!(p.geom, Geom::Path { .. })).count(), 3, "outline and two holes");
+    by_hand(&mut r, "90", p(1200.0, 700.0));
+    assert_eq!(parts(&r)[0].holes, [iid("opening"), iid("vent")]);
+
+    // Where a path lies counts, not where it was drawn.
+    let place = Place::translate(Vec2::new(2000.0, 0.0));
+    commit(&mut r, vec![Edit::Place { sheet: sid("frame"), id: iid("opening"), place }]);
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    call(&mut r, r#"{"outline":"outline","depth":90}"#).unwrap();
+    assert_eq!(parts(&r)[1].holes, [iid("vent"), iid("in_the_opening")]);
+}
+
+#[test]
+fn what_cannot_be_extruded_is_refused_by_reason() {
+    let mut r = rig();
+    draw(&mut r, "open", &[p(-500.0, 0.0), p(-500.0, 900.0)]);
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    for (args, why) in [
+        (r#"{"outline":"none","depth":90}"#, "none is no closed path"),
+        (r#"{"outline":"open","depth":90}"#, "open is no closed path"),
+        (r#"{"outline":"outline","depth":0}"#, "above zero"),
+        (r#"{"outline":"outline"}"#, "depth"),
+        (r#"{"outline":"outline","depth":90,"holes":["none"]}"#, "no item `none`"),
+        (r#"{"outline":"outline","depth":90,"name":" "}"#, "needs a name"),
+    ] {
+        let said = call(&mut r, args).unwrap_err();
+        assert!(said.contains(why), "{said}");
+    }
+    by_hand(&mut r, "", p(1200.0, 700.0));
+    assert!(notice(&r).contains("type the depth"), "{}", notice(&r));
+    by_hand(&mut r, "90", p(-500.0, 450.0));
+    assert!(notice(&r).contains("closed path"), "{}", notice(&r));
+    let mut page = framed();
+    assert!(call(&mut page, r#"{"outline":"wall","depth":90}"#).unwrap_err().contains("made from a figure"));
+    assert_eq!((parts(&r), parts(&page)), (vec![], vec![]));
+}
+
+#[test]
+fn a_program_beside_the_hand_sees_the_part_it_proposes() {
+    let mut r = rig();
+    let request: Request =
+        json::from_str(r#"{"id":"extrude","args":{"outline":"outline","depth":90,"origins":[[0,0,0],[1350,0,0]]}}"#)
+            .unwrap();
+    let proposal = r.pad.propose(request).unwrap();
+    let text = json::to_string(&proposal as &dyn ToJson);
+    assert!(
+        text.contains(r#""parts":[{"id":""#) && text.contains(r#""outline":"outline","holes":["opening"],"depth":90"#),
+        "{text}"
+    );
+    assert_eq!(
+        proposal.summary("extrude", "frame"),
+        "extrude on frame: makes a solid, Part 1, 90 mm deep with 1 hole, in 2 places; no checks."
+    );
+    let (base, id) = (proposal.base, proposal.id.clone());
+    assert_eq!(parts(&r), []);
+    r.pad.commit_proposal(base, &id).unwrap();
+    assert_eq!(parts(&r)[0].places.len(), 2);
+
+    // Opened in a pad that counts its ids from the start again, the next part still has one of its own.
+    let mut again = rig();
+    again.pad.command(Command::Load { book: r.pad.book().to_json() }).unwrap();
+    again.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    call(&mut again, r#"{"outline":"outline","depth":5}"#).unwrap();
+    assert_eq!(parts(&again).iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Part 1", "Part 2"]);
+}

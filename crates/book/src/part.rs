@@ -4,7 +4,7 @@
 
 use crate::edit::EditError;
 use crate::frame::Frame;
-use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
+use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value};
 use crate::model::{Body, Book, Item, ItemId, Meta, Sheet, SheetId};
 use crate::placed;
 
@@ -82,10 +82,15 @@ fn closed<'a>(figure: &'a Sheet, id: &ItemId) -> Result<&'a Item, EditError> {
 
 impl ToJson for Part {
     fn write(&self, out: &mut Out) {
-        let d = &self.def;
-        out.obj()
-            .field("meta", &self.meta)
-            .field("name", &d.name)
+        self.def.fields(out.obj().field("meta", &self.meta));
+    }
+}
+
+impl Definition {
+    /// Writes its fields into a record that also says which part it is.
+    pub fn fields(&self, o: &mut Obj) {
+        let d = self;
+        o.field("name", &d.name)
             .field("of", &d.of.0)
             .field("outline", &d.outline.0)
             .field_if(!d.holes.is_empty(), "holes", &d.holes.iter().map(|h| &h.0).collect::<Vec<_>>())

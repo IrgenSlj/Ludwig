@@ -10,6 +10,7 @@ mod corner;
 mod cut;
 mod dimension;
 mod dimension_kinds;
+mod extrude;
 mod faces;
 mod move_edge;
 mod offset;

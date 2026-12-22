@@ -37,6 +37,10 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   others as holes, a depth, and one plane for each place it stands. It is versioned, undone and merged as an item is.
   The book checks a part when it is written and never works out its shape. A path opened or deleted later leaves the
   part as written, and the engine says why it has no shape. A book without parts keeps its bytes.
+- **Built (L4, last part, 2026-12-22):** Extrude makes a part from a picked or named outline and a typed depth. The
+  closed paths directly in the outline are its holes; a path in one of them is not, nor one across the outline. A call
+  may name the holes and stand several occurrences. The proposal lists the part it would make, so nobody approves one
+  unseen. A program beside the hand may extrude on its own sheet, as a new part leaves every sheet as it is.
 - **Built (L4, second part, 2026-12-22):** the engine follows the book and keeps no history of its own, so an edit, its
   undo, a merge and a reopened file are one case. It compares what a part is made from, not versions: a part is built
   again only when its paths or its depth change. A face is named by the figure's curve that swept it, the same name a

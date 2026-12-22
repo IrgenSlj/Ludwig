@@ -6,6 +6,7 @@
 //! Its data form, the start and the spans, is what a file keeps, and [`Path::spans`] gives it back unchanged.
 
 use crate::curve::{Arc, Circle, Curve, Refusal, Seg};
+use ludwig_math::area;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
 
@@ -96,6 +97,17 @@ impl Path {
     /// Whether the last span ends at the start.
     pub fn closed(&self) -> bool {
         self.start() == self.end()
+    }
+
+    /// Whether `p` lies inside, as the path winds round it. `p` must lie farther than rounding from the path; an open
+    /// path holds nothing.
+    pub fn holds(&self, p: Point2) -> bool {
+        let points: Vec<Point2> = self.curves.iter().map(|c| ends(c).0).collect();
+        let bow = |c: &Curve| match c {
+            Curve::Arc(a) => area::Span::Arc { center: a.center(), ccw: a.ccw() },
+            _ => area::Span::Line,
+        };
+        self.closed() && area::loop_winding(&points, &self.curves.iter().map(bow).collect::<Vec<_>>(), p) != 0
     }
 
     /// The spans as curves, in order; each starts where the one before it ends.

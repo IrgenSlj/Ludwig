@@ -13,6 +13,7 @@ mod circle;
 mod corner;
 mod cut;
 mod dimension;
+mod extrude;
 mod look;
 pub mod mark;
 mod move_edge;
@@ -50,7 +51,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 23] = [
+pub static ENTRIES: [Entry; 24] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -339,6 +340,18 @@ pub static ENTRIES: [Entry; 23] = [
             make: place_view::tool,
             controls: &[],
             call: Some(Call::new(place_view::call, r#"{"figure":"plan","scale":50,"middle":[105,150]}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "extrude",
+        cmd: &ludwig::EXTRUDE,
+        name: "Extrude",
+        kind: Kind::Plug(Plug {
+            id: "exact_extrude",
+            make: extrude::tool,
+            controls: &[],
+            call: Some(Call::new(extrude::call, r#"{"outline":"room","depth":90}"#)),
         }),
         medium: None,
     },

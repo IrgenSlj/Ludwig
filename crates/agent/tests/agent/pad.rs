@@ -144,6 +144,7 @@ fn the_rows_are_the_callable_catalogue() {
                 "hatch",
                 "dimension",
                 "place_view",
+                "extrude",
                 "edit_paper"
             ]
         );
