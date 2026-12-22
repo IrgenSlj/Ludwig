@@ -549,7 +549,8 @@ pub fn parts(book: &Book, print: Option<&Print>, view: &View, place: Place, pen:
     out
 }
 
-/// What a copy shows as items of the sheet it lies on, each with the id it has in the block, the copies in it as copies.
+/// What a copy shows as items of the sheet it lies on, each with the id and the group it has in the block, the
+/// copies in it as copies.
 pub fn apart(book: &Book, copy: &Item) -> Vec<Item> {
     let (Body::View(view), Some(onto)) = (&copy.body, onto(copy)) else { return Vec::new() };
     let shown = shown_by(book, view).into_iter().flat_map(Sheet::live).filter(drawn);

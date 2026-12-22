@@ -10,6 +10,7 @@
 use crate::operator::{Operation, carry_selection, rotation, scale};
 use crate::refs::{self, Curves, Fault, Ref, TOL};
 use ludwig_book::edit::Edit;
+use ludwig_book::group;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model::{self, Body, ItemId};
 use ludwig_plane::curve::Refusal;
@@ -39,7 +40,15 @@ pub fn polyline(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 
 fn transform(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, String> {
     let (motion, items, copy) = read_transform(args, cx, op).map_err(|e| e.to_string())?;
-    carry_selection(cx, &items, &motion, copy).map_err(why)
+    let edits = carry_selection(cx, &items, &motion, copy).map_err(why)?;
+    // The hand picks a whole group; a call carries what it names.
+    let stay = cx.active().map_or(0, |s| group::whole(s, &items).len().saturating_sub(items.len()));
+    if stay > 0 && !copy {
+        cx.notes.push(format!(
+            "{stay} more in the same group left where it is: name every item of a group to keep it together"
+        ));
+    }
+    Ok(edits)
 }
 
 fn read_transform(args: &Value, cx: &Cx, op: Operation) -> Result<(Motion, Vec<ItemId>, bool), Error> {

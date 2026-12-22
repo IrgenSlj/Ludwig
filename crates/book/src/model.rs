@@ -36,6 +36,10 @@ pub struct SheetId(pub String);
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ItemId(pub String);
 
+/// The name the items of a group share, on one sheet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GroupId(pub String);
+
 /// Merge state of a sheet head or an item.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Meta {
@@ -656,6 +660,8 @@ pub struct Item {
     pub outline: Outline,
     /// The layer it lies on, whose look it takes ([`Book::pen`]).
     pub on: Option<Layered>,
+    /// The group it is in, whatever layer it lies on ([`crate::group`]).
+    pub tied: Option<GroupId>,
     pub place: Place,
     pub body: Body,
 }

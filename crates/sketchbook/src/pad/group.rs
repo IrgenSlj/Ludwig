@@ -1,0 +1,59 @@
+//! Group and ungroup (R4), by hand on what is selected and by call on the items named ([`ludwig_book::group`]).
+
+use super::Pad;
+use crate::tool::Cx;
+use ludwig_book::edit::Edit;
+use ludwig_book::group;
+use ludwig_book::json::{Fields, Value};
+use ludwig_book::model::{GroupId, ItemId, Sheet};
+
+const FEW: &str = "a group is two items or more, not all of one group already";
+const NONE: &str = "none of these is in a group";
+
+fn tie(sheet: &Sheet, fresh: ItemId, items: &[ItemId]) -> Result<Vec<Edit>, &'static str> {
+    Some(group::tie(sheet, &GroupId(fresh.0), items)).filter(|e| !e.is_empty()).ok_or(FEW)
+}
+
+fn dissolve(sheet: &Sheet, items: &[ItemId]) -> Result<Vec<Edit>, &'static str> {
+    Some(group::dissolve(sheet, items)).filter(|e| !e.is_empty()).ok_or(NONE)
+}
+
+/// The sheet and the items a call names, all of them on it.
+fn named<'a>(args: &Value, cx: &Cx<'a>) -> Result<(&'a Sheet, Vec<ItemId>), String> {
+    let items: Vec<String> = Fields::of(args).and_then(|f| f.req("items")).map_err(|e| e.to_string())?;
+    let sheet = cx.book.sheet(cx.sheet).ok_or("no sheet is open")?;
+    let items: Vec<ItemId> = items.into_iter().map(ItemId).collect();
+    match items.iter().find(|id| sheet.item(id).is_none_or(|i| i.meta.deleted)) {
+        Some(id) => Err(format!("{} is not on this sheet", id.0)),
+        None => Ok((sheet, items)),
+    }
+}
+
+/// `{"items": [ids]}`: the items named are one group, out of any they were in.
+pub(crate) fn tie_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let (sheet, items) = named(args, cx)?;
+    Ok(tie(sheet, cx.ids.item(Some(sheet)), &items)?)
+}
+
+/// `{"items": [ids]}`: every group one of them is in is dissolved.
+pub(crate) fn dissolve_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let (sheet, items) = named(args, cx)?;
+    Ok(dissolve(sheet, &items)?)
+}
+
+impl Pad {
+    /// Ties what is selected, or dissolves its groups. It stays selected.
+    pub(super) fn group(&mut self, on: bool) {
+        let items = self.laid();
+        let Some(sheet) = self.book.sheet(&self.sheet) else { return };
+        let edits = match (items.is_empty(), on) {
+            (true, _) => Err("nothing is selected"),
+            (_, true) => tie(sheet, self.ids.item(Some(sheet)), &items),
+            (_, false) => dissolve(sheet, &items),
+        };
+        match edits {
+            Ok(edits) => drop(self.commit(edits)),
+            Err(why) => self.refuse(why.into()),
+        }
+    }
+}

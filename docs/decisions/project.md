@@ -152,3 +152,20 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** a list of definitions apart from the sheets (a second editor, and a second reader for each file); a copy of the items
   that is brought up to date (two truths).
 - **Would reverse:** families (R5) that need more than named values on such a sheet.
+
+## A group is a name its items share (R4, 2026-12-22)
+
+- **Status:** built 2026-12-22 (the owner's V109; the research is `lab/research/blocks-and-families`).
+- **Decision.** An item says which group it is in, and nothing else holds the group: no list, no definition. To take the name off its items
+  dissolves it. Each item stays on its own layer. A group has a new name each time, so what an item leaves behind never joins it.
+- **Picked as one.** A tap, a press, a window and a loop take the whole group. A second tap at the same spot, or Tab, takes the one item
+  under it, so one can be changed without dissolving the group.
+- **A call carries what it names,** as a program can name every item; it is told when part of a group stays where it is.
+- **What is made of a group:** copies are a group of their own and follow nothing. What a cut, the eraser or a corner between two of its
+  items leaves is in it. In a block the groups stay, and each copy taken apart has its own. A copy of a block in a group leaves
+  its lines there.
+- **One group at a time.** An item is in one group: groups do not lie in groups. A thing made of things is a block.
+- **All or nothing.** A group with an item on a locked layer does not move.
+- **Rejected:** a group as an item that holds others (every reader and painter would have to open it, and a layer could not be the item's own).
+- **Not yet:** groups do not go out to DXF.
+- **Would reverse:** an owner who needs groups in groups.

@@ -7,6 +7,7 @@
 
 use crate::refs::Fault;
 use ludwig_book::edit::Edit;
+use ludwig_book::group;
 use ludwig_book::layer::Ink;
 use ludwig_book::model::{self, Body, Book, Item, ItemId, Place, Sheet, View};
 use ludwig_book::placed;
@@ -36,11 +37,13 @@ pub fn carry(
     let named = |item: &Item| items.iter().position(|n| n.0 == item.meta.id);
     let on = sheet.id();
     let mut edits = Vec::new();
+    let mut copies: Vec<(&Item, ItemId)> = Vec::new();
     for (item, i) in sheet.live().filter_map(|item| named(item).map(|i| (item, i))) {
         let placed = carried_item(item, motion, i, tol)?;
         let id = if copy { fresh() } else { ItemId(item.meta.id.clone()) };
         if copy {
             let Ink { pen, layer } = book.ink(item);
+            copies.push((item, id.clone()));
             edits.push(Edit::Add { sheet: on.clone(), id: id.clone(), pen, layer, body: placed.body });
             if !placed.place.is_identity() {
                 edits.push(Edit::Place { sheet: on.clone(), id, place: placed.place });
@@ -55,6 +58,7 @@ pub fn carry(
             });
         }
     }
+    edits.extend(group::copied(&on, &copies));
     Ok(edits)
 }
 

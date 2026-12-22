@@ -34,6 +34,7 @@ pub mod format;
 pub mod frame;
 pub mod grain;
 pub mod ground;
+pub mod group;
 pub mod hatch;
 pub mod hit;
 pub mod inspect;

@@ -15,7 +15,7 @@ use ludwig_ops::{CommandSpec, Input, Life, Step, Steps};
 type Run = Option<fn(&mut Pad, &str)>;
 
 /// The commands the pad runs at once, and what each does here. Save and open are the client's: it has the files.
-static INSTANTS: [(&CommandSpec, Run); 19] = [
+static INSTANTS: [(&CommandSpec, Run); 21] = [
     (&s::UNDO, Some(|p, _| p.undo(true))),
     (&s::REDO, Some(|p, _| p.undo(false))),
     (
@@ -37,6 +37,8 @@ static INSTANTS: [(&CommandSpec, Run); 19] = [
     (&s::ZOOM_IN, Some(|p, _| p.step(true))),
     (&s::ZOOM_OUT, Some(|p, _| p.step(false))),
     (&s::DELETE, Some(|p, _| p.act(&Act::Delete))),
+    (&s::GROUP, Some(|p, _| p.group(true))),
+    (&s::UNGROUP, Some(|p, _| p.group(false))),
     (&p::CYCLE, Some(|p, _| p.act(&Act::Cycle))),
     (&p::SWAP_COLOURS, Some(|p, _| p.change(Change::Swap))),
     (&p::DEFAULT_COLOURS, Some(|p, _| p.change(Change::Defaults))),
@@ -59,7 +61,12 @@ pub fn hosted(catalogue: &Catalogue) -> impl Iterator<Item = &'static CommandSpe
             rail.push(e.cmd);
         }
     }
-    rail.into_iter().chain(INSTANTS.iter().map(|(c, _)| *c))
+    for (c, _) in &INSTANTS {
+        if !rail.contains(c) {
+            rail.push(c);
+        }
+    }
+    rail.into_iter()
 }
 
 impl Pad {
@@ -106,6 +113,11 @@ impl Pad {
             return self.refuse("nothing is selected".into());
         }
         if matches!(entry.kind, Kind::Instant(_)) {
+            if INSTANTS.iter().any(|(c, _)| *c == entry.cmd) {
+                let steps = self.life.step(Input::Start(entry.cmd));
+                let _ = self.carry(steps, None, "");
+                return;
+            }
             return self.refuse(format!("{} has a key of its own", entry.name));
         }
         if let Some(g) = self.group_of(entry) {

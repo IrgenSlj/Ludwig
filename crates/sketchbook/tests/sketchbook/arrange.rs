@@ -78,6 +78,19 @@ fn a_window_dragged_right_takes_what_is_inside_and_left_what_it_touches() {
 }
 
 #[test]
+fn strokes_are_tied_in_the_pad_and_what_the_eraser_leaves_stays_tied() {
+    let mut r = two_crossing_strokes();
+    r.drag((350.0, 90.0), (90.0, 350.0));
+    assert_eq!(r.pad.chrome().status.selected, 2);
+    r.cmd(r#"{"do":"run","id":"group"}"#);
+    r.cmd(r#"{"do":"pick","tool":"circle_eraser"}"#);
+    r.drag((250.0, 180.0), (250.0, 220.0));
+    let items = live(&r);
+    assert!(items.len() == 3 && items[0].tied.is_some(), "one stroke is in two pieces");
+    assert!(items.iter().all(|i| i.tied == items[0].tied));
+}
+
+#[test]
 fn a_shift_loop_on_empty_paper_adds_what_it_touches() {
     let mut r = two_crossing_strokes();
     r.mods = Mods { shift: true, ..Mods::default() };

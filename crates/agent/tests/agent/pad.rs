@@ -153,7 +153,9 @@ fn the_rows_are_the_callable_catalogue() {
                 "place_block",
                 "take_apart",
                 "extrude",
-                "edit_paper"
+                "edit_paper",
+                "group",
+                "ungroup"
             ]
         );
         let reading: Vec<_> = rows.iter().filter(|r| r.reads).map(|r| r.id).collect();

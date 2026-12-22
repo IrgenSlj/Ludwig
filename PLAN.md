@@ -11,8 +11,8 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
-- **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: group 2
-  of [the six groups](#the-order-six-groups-v123-owner-2026-12-22), groups of items (R4). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+- **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: group 3
+  of [the six groups](#the-order-six-groups-v123-owner-2026-12-22), a section of the model on a page (S1b). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -51,11 +51,8 @@ colour alone print the same, and Permit, Fire and Planting to start from. The sh
 
 **2. Blocks and groups, with DXF** (the placed view's code, picking, the DXF writer opened once). R3 is done 2026-12-22 (V109): a block is
 made, placed, carried, changed in one place and taken apart, by hand and by call, and goes out to DXF and comes in as a block. V114c is done too: the 20 solid areas of the two real drawings
-are in their pages' DXF files, as large as in the PDF.
-
-| Step | Work | Done when |
-|---|---|---|
-| R4 | Groups (V109) | Items of several layers are picked and moved as one until the group is dissolved. A copy of a group follows nothing. |
+are in their pages' DXF files, as large as in the PDF. R4 is done too: items of several layers are tied, picked and moved as one, until
+the group is dissolved; a copy of a group is a group of its own.
 
 **3. A section of the model on a page** (what group 2 has for a thing drawn elsewhere)
 

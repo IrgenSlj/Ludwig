@@ -130,6 +130,8 @@ impl ToJson for Laid<'_> {
         let mut o = out.obj();
         o.field("id", &self.item.0.meta.id).field("kind", &self.item.kind());
         o.field_if(self.layer.is_some(), "layer", &self.layer);
+        let group = self.item.0.tied.as_ref().map(|group| &group.0);
+        o.field_if(group.is_some(), "group", &group);
         if let Body::View(view) = &self.item.0.body {
             o.field("of", &view.of.0);
         }

@@ -27,6 +27,9 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
   heading that names the view while one is selected. Until you say otherwise it stays.
 - **Blocks (R3).** On the test site: select some lines, then the key Blocks. To look at: the three keys' icons (Place, Make, Take apart), the
   list Blocks among the layers, and that a block opens on its own, without the plan under it. Until you say otherwise they stay.
+- **Groups (R4).** On the test site: select some items, then hold the key Select for Group and Ungroup, or press Ctrl G and Ctrl Shift G. To
+  look at: the two icons, their place under Select, and that a second tap at the same spot picks the one item under it. Until
+  you say otherwise they stay.
 - **The legend and the looks to start from (P3).** On the test site: Layers, a sheet's Edit, Prints and Legend. To look at: a thin frame over
   the title block, a sample and the layer's name in 2.5 mm letters, no heading; the colours of Permit, Fire and Planting; the words
   they find layers by. Until you say otherwise they stay.

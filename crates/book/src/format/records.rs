@@ -6,9 +6,9 @@ use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::layer::{LayerId, Layered, Own};
 use crate::model::{
-    Anchor, Body, Book, DEFAULT_VEIL, Dash, Dimension, DimensionKind, Edge, EdgeInk, Fill, Guide, Hatch, Image, Item,
-    ItemId, Line, MEASURES, Meta, Note, Number, Path, Place, Rect, Sample, Sheet, SheetHead, SheetId, Size, Stroke,
-    View,
+    Anchor, Body, Book, DEFAULT_VEIL, Dash, Dimension, DimensionKind, Edge, EdgeInk, Fill, GroupId, Guide, Hatch,
+    Image, Item, ItemId, Line, MEASURES, Meta, Note, Number, Path, Place, Rect, Sample, Sheet, SheetHead, SheetId,
+    Size, Stroke, View,
 };
 use crate::pen::{Opacity, Outline, StoredMedium};
 use crate::refs::{CurveRef, Ref};
@@ -268,6 +268,7 @@ impl ToJson for Item {
             .field_if(self.outline != Outline::None, "outline", &self.outline)
             .field_if(self.on.is_some(), "layer", &self.on.as_ref().map(|on| &on.layer.0))
             .field_if(own != Own::default(), "own", &own)
+            .field_if(self.tied.is_some(), "group", &self.tied.as_ref().map(|group| &group.0))
             .field_if(!self.place.is_identity(), "place", &self.place)
             .field("body", &self.body);
     }
@@ -287,6 +288,7 @@ impl FromJson for Item {
             opacity: f.or("opacity", Opacity::FULL)?,
             outline: f.or("outline", Outline::None)?,
             on: f.opt("layer")?.map(|id| Layered { layer: LayerId(id), own }),
+            tied: f.opt("group")?.map(GroupId),
             place: f.or("place", Place::IDENTITY)?,
             body: f.req("body")?,
         })

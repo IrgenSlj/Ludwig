@@ -115,7 +115,7 @@ export class Column {
     return rows[to][Math.min(c, rows[to].length - 1)];
   }
 
-  /** Centred on the anchor, clear of the rail, inside the window. */
+  /** Centred on the anchor, clear of the rail and of the switch of the modes, inside the window. */
   place() {
     const k = this.anchor.getBoundingClientRect();
     const height = this.el.offsetHeight; // laid out at full size, whatever the preview's scale
@@ -124,7 +124,9 @@ export class Column {
     let left = Math.max(railEdge(), k.right) + 14;
     if (left + this.el.offsetWidth > innerWidth - 8) left = Math.max(8, k.left - 14 - this.el.offsetWidth);
     this.el.style.left = `${left}px`;
-    this.el.style.top = `${Math.max(top, 8)}px`;
+    const modes = document.getElementById('modes').getBoundingClientRect(); // empty while the switch is hidden
+    const least = left < modes.right && innerHeight - height - 8 > modes.bottom ? modes.bottom + 8 : 8;
+    this.el.style.top = `${Math.max(top, least)}px`;
     this.wheel?.placePreview();
   }
 

@@ -3,7 +3,7 @@
 //! A press on an item drags it (and the rest of the selection, if it is selected); a press on empty paper drags a
 //! window ([`Window`]: dragged right it picks what lies inside, dragged left what it touches), or with Shift a
 //! freehand loop that picks what it touches and adds it. A tap picks the topmost item under it; a second tap at the same spot, or Tab,
-//! steps down through the items there. Shift adds to or takes from the selection; Alt while dragging leaves the
+//! steps down through the items there. An item of a group is picked with all of it ([`group`]), and by itself at the next step. Shift adds to or takes from the selection; Alt while dragging leaves the
 //! originals and moves copies; Shift held while moving keeps the move level, plumb or on a diagonal ([`held`]). A move
 //! is one undo step. The selection is outlined in the draft and lives only in
 //! the tool: undo drops what no longer exists.
@@ -11,9 +11,10 @@
 use super::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
 use crate::{Dir2, Point2, Vec2};
 use ludwig_book::edit::Edit;
+use ludwig_book::group;
 use ludwig_book::hit::{self, Take, Window};
 use ludwig_book::layer::Ink;
-use ludwig_book::model::{ItemId, Place};
+use ludwig_book::model::{Item, ItemId, Place};
 use ludwig_book::paint::{self, Geom, Part, SELECT};
 use ludwig_book::pen::Pen;
 use ludwig_math::angle;
@@ -35,19 +36,19 @@ fn held(d: Vec2) -> Vec2 {
 
 #[derive(Clone, Debug, PartialEq)]
 enum Grip {
-    /// Dragging the selection from `from`; `added` when the press itself put the item into the selection.
-    Move { from: Point2, to: Point2, moved: bool, copy: bool, added: Option<ItemId> },
+    /// Dragging the selection from `from`; `added` is what the press itself put into the selection.
+    Move { from: Point2, to: Point2, moved: bool, copy: bool, added: Vec<ItemId> },
     /// Drawing a window.
     Window(Window),
     /// Drawing a freehand loop (Shift).
     Lasso(Vec<Point2>),
 }
 
-/// The items under one spot, topmost first, and which of them the last tap there picked.
+/// What there is to pick under one spot, topmost first, an item's group before it, and which the last tap there picked.
 #[derive(Clone, Debug, PartialEq)]
 struct Stack {
     at: Point2,
-    ids: Vec<ItemId>,
+    choices: Vec<Vec<ItemId>>,
     pick: usize,
 }
 
@@ -56,6 +57,20 @@ pub struct Select {
     selected: Vec<ItemId>,
     grip: Option<Grip>,
     stack: Option<Stack>,
+}
+
+/// What a tap at `p` can pick.
+fn choices(cx: &mut Cx, p: Point2) -> Vec<Vec<ItemId>> {
+    let ids = under(cx, p, REACH_PX * cx.units_per_px);
+    let mut out: Vec<Vec<ItemId>> = Vec::new();
+    for id in ids {
+        let whole = cx.active().map(|s| group::whole(s, std::slice::from_ref(&id))).unwrap_or_default();
+        if whole.len() > 1 && !out.contains(&whole) {
+            out.push(whole);
+        }
+        out.push(vec![id]);
+    }
+    out
 }
 
 impl Select {
@@ -105,8 +120,8 @@ impl Select {
 
     /// A tap at `p`: the topmost item there, or the next one down on a second tap at the same spot.
     fn tap(&mut self, p: Point2, shift: bool, cx: &mut Cx) {
-        let ids = under(cx, p, REACH_PX * cx.units_per_px);
-        if ids.is_empty() {
+        let choices = choices(cx, p);
+        if choices.is_empty() {
             self.stack = None;
             if !shift {
                 self.selected.clear();
@@ -115,30 +130,36 @@ impl Select {
         }
         let near = SAME_PX * cx.units_per_px;
         let pick = match &self.stack {
-            Some(s) if s.ids == ids && s.at.distance(p) <= near => (s.pick + 1) % ids.len(),
+            Some(s) if s.choices == choices && s.at.distance(p) <= near => (s.pick + 1) % choices.len(),
             _ => 0,
         };
-        let id = ids[pick].clone();
-        self.stack = Some(Stack { at: p, ids, pick });
-        if shift {
-            match self.selected.iter().position(|s| *s == id) {
-                Some(i) => drop(self.selected.remove(i)),
-                None => self.selected.push(id),
-            }
+        let ids = choices[pick].clone();
+        self.stack = Some(Stack { at: p, choices, pick });
+        if !shift {
+            self.selected = ids;
+        } else if ids.iter().all(|id| self.selected.contains(id)) {
+            self.selected.retain(|s| !ids.contains(s));
         } else {
-            self.selected = vec![id];
+            self.add(ids);
         }
     }
 
-    /// Picks what a window or loop took: in place of the selection, or added to it with Shift.
-    fn pick(&mut self, ids: Vec<ItemId>, add: bool) {
-        if !add {
-            self.selected.clear();
-        }
+    fn add(&mut self, ids: Vec<ItemId>) {
         for id in ids {
             if !self.selected.contains(&id) {
                 self.selected.push(id);
             }
+        }
+    }
+
+    /// Picks what a window or loop took: in place of the selection, or added to it with Shift.
+    fn pick<'a>(&mut self, items: impl IntoIterator<Item = &'a Item>, add: bool, cx: &Cx) {
+        let ids: Vec<ItemId> = items.into_iter().map(|i| ItemId(i.meta.id.clone())).collect();
+        let ids = cx.active().map(|s| group::whole(s, &ids)).unwrap_or_default();
+        if add {
+            self.add(ids);
+        } else {
+            self.selected = ids;
         }
         self.stack = None;
     }
@@ -148,7 +169,7 @@ impl Select {
         let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
         let shift = Place::translate(d);
         let mut edits = Vec::new();
-        let mut copies = Vec::new();
+        let mut copies: Vec<(&Item, ItemId)> = Vec::new();
         for item in sheet.live().filter(|i| self.selected.iter().any(|s| s.0 == i.meta.id)) {
             let place = shift.after(&item.place);
             let id = if copy {
@@ -156,7 +177,7 @@ impl Select {
                 let Ink { pen, layer } = cx.book.ink(item);
                 let body = item.body.clone();
                 edits.push(Edit::Add { sheet: cx.sheet.clone(), id: id.clone(), pen, layer, body });
-                copies.push(id.clone());
+                copies.push((item, id.clone()));
                 id
             } else {
                 ItemId(item.meta.id.clone())
@@ -164,7 +185,8 @@ impl Select {
             edits.push(Edit::Place { sheet: cx.sheet.clone(), id, place });
         }
         if copy {
-            self.selected = copies;
+            edits.extend(group::copied(cx.sheet, &copies));
+            self.selected = copies.into_iter().map(|(_, id)| id).collect();
         }
         edits
     }
@@ -192,14 +214,16 @@ impl Tool for Select {
             Event::Begin { p, .. } => {
                 let ids = under(cx, p.at, REACH_PX * cx.units_per_px);
                 self.grip = match ids.iter().find(|id| self.selected.contains(id)) {
-                    Some(_) => Some(Grip::Move { from: p.at, to: p.at, moved: false, copy: p.mods.alt, added: None }),
+                    Some(_) => Some(Grip::Move { from: p.at, to: p.at, moved: false, copy: p.mods.alt, added: vec![] }),
                     None => match ids.first() {
                         Some(top) => {
                             if !p.mods.shift {
                                 self.selected.clear();
                             }
-                            self.selected.push(top.clone());
-                            let added = Some(top.clone());
+                            let all = cx.active().map(|s| group::whole(s, std::slice::from_ref(top)));
+                            let mut added = all.unwrap_or_default();
+                            added.retain(|id| !self.selected.contains(id));
+                            self.selected.extend(added.iter().cloned());
                             Some(Grip::Move { from: p.at, to: p.at, moved: false, copy: p.mods.alt, added })
                         }
                         None if p.mods.shift => Some(Grip::Lasso(vec![p.at])),
@@ -232,9 +256,7 @@ impl Tool for Select {
                     }
                     Some(Grip::Move { added, .. }) => {
                         // A tap: undo what the press assumed, then pick as a tap does.
-                        if let Some(id) = added {
-                            self.selected.retain(|s| *s != id);
-                        }
+                        self.selected.retain(|s| !added.contains(s));
                         self.tap(p.at, shift, cx);
                     }
                     Some(Grip::Lasso(path)) => {
@@ -242,10 +264,7 @@ impl Tool for Select {
                         if ink <= SLOP_PX * cx.units_per_px {
                             self.tap(p.at, shift, cx);
                         } else if let Some(sheet) = cx.book.sheet(cx.sheet) {
-                            let ids = hit::lasso(cx.book, sheet, &path, Take::Touch)
-                                .into_iter()
-                                .map(|i| ItemId(i.meta.id.clone()));
-                            self.pick(ids.collect(), shift);
+                            self.pick(hit::lasso(cx.book, sheet, &path, Take::Touch), shift, cx);
                         }
                     }
                     Some(Grip::Window(w)) => {
@@ -253,8 +272,7 @@ impl Tool for Select {
                         if (b.max - b.min).x.max((b.max - b.min).y) <= SLOP_PX * cx.units_per_px {
                             self.tap(p.at, shift, cx);
                         } else if let Some(sheet) = cx.book.sheet(cx.sheet) {
-                            let ids = w.items(cx.book, sheet).into_iter().map(|i| ItemId(i.meta.id.clone()));
-                            self.pick(ids.collect(), shift);
+                            self.pick(w.items(cx.book, sheet), shift, cx);
                         }
                     }
                     None => {}
@@ -289,8 +307,10 @@ impl Tool for Select {
         match act {
             Act::Cycle => {
                 let Some(s) = &self.stack else { return Outcome::default() };
-                let (at, ids) = (s.at, s.ids.clone());
-                if ids.len() < 2 || !ids.iter().all(|id| cx.active().is_some_and(|sh| sh.item(id).is_some())) {
+                let at = s.at;
+                if s.choices.len() < 2
+                    || !s.choices.iter().flatten().all(|id| cx.active().is_some_and(|sh| sh.item(id).is_some()))
+                {
                     return Outcome::default();
                 }
                 self.tap(at, false, cx);
@@ -308,7 +328,7 @@ impl Tool for Select {
     }
 
     fn status(&self) -> Status {
-        let choice = self.stack.as_ref().filter(|s| s.ids.len() > 1).map(|s| [s.pick, s.ids.len()]);
+        let choice = self.stack.as_ref().filter(|s| s.choices.len() > 1).map(|s| [s.pick, s.choices.len()]);
         Status { selected: self.selected.len(), choice, ..Status::default() }
     }
 

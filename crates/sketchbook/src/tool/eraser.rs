@@ -16,6 +16,7 @@ use crate::taps::Pointer;
 use ludwig_book::cache::Derived;
 use ludwig_book::cut::{self, Capsule, Convex, Left, Rect};
 use ludwig_book::edit::Edit;
+use ludwig_book::group;
 use ludwig_book::hit::{Bounds, Take, Window};
 use ludwig_book::layer::Ink;
 use ludwig_book::model::{Body, Item, ItemId};
@@ -194,6 +195,7 @@ impl Eraser {
                 let id = cx.ids.item(cx.book.sheet(cx.sheet));
                 let Ink { pen, layer } = ink.clone();
                 edits.push(Edit::Add { sheet: cx.sheet.clone(), id: id.clone(), pen, layer, body });
+                edits.extend(group::kept(cx.sheet, &t.item, &id));
                 edits.push(Edit::Place { sheet: cx.sheet.clone(), id, place: t.item.place });
             }
         }

@@ -93,6 +93,14 @@ impl Proposal {
         if laid > 0 {
             effects.push(format!("puts {} on another layer", count(laid, "item")));
         }
+        // What a cut or a copy leaves in a group is no news.
+        let tied: Vec<bool> = (self.edits.iter())
+            .filter_map(|e| if let Edit::Tie { group, .. } = e { Some(group.is_some()) } else { None })
+            .collect();
+        if let Some(&on) = tied.first().filter(|_| tied.len() == self.edits.len()) {
+            let items = count(tied.len(), "item");
+            effects.push(if on { format!("ties {items} in a group") } else { format!("takes {items} out of a group") });
+        }
         let reach = &self.reach;
         if !reach.edges.is_empty() {
             effects.push(format!("moves {}", count(reach.edges.len(), "edge")));

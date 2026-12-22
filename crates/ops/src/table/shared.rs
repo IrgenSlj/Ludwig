@@ -52,6 +52,20 @@ pub static DELETE: C = C::new("delete", "Delete", F::Change, T::Change, L::Insta
     .pad(Built)
     .ludwig(Planned)
     .needs(Needs::SELECTION);
+/// Ties what is selected, so that it is picked and moved as one, whatever layers it lies on.
+pub static GROUP: C = C::new("group", "Group", F::Change, T::Change, L::Instant)
+    .alias("GP")
+    .keys(&[Key::primary("g")])
+    .pad(Built)
+    .ludwig(Built)
+    .needs(Needs::SELECTION);
+/// Dissolves the groups of what is selected.
+pub static UNGROUP: C = C::new("ungroup", "Ungroup", F::Change, T::Change, L::Instant)
+    .alias("UG")
+    .keys(&[Key::primary_shift("g")])
+    .pad(Built)
+    .ludwig(Built)
+    .needs(Needs::SELECTION);
 pub static UNDO: C = C::new("undo", "Undo", F::Document, T::File, L::Instant)
     .alias("U")
     .keys(&[Key::primary("z")])
@@ -89,6 +103,8 @@ pub static ROWS: &[&C] = &[
     &DIMENSION,
     &MATCH,
     &DELETE,
+    &GROUP,
+    &UNGROUP,
     &UNDO,
     &REDO,
     &SAVE,

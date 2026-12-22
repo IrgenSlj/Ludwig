@@ -1,5 +1,5 @@
-// Blocks in the page (R3): the keys, a pick of the base and of the place, the list of blocks, and a change that shows in each
-// copy.
+// Blocks and groups in the page (R3, R4): the keys, a pick of the base and of the place, the list of blocks, a change that
+// shows in each copy, and items tied and freed.
 
 import { check } from './common.mjs';
 import { on, ready, served, until } from './page.mjs';
@@ -70,6 +70,24 @@ try {
   await on(tab, () => window.pad.send({ do: 'pick', tool: 'take_apart' }));
   await tab.click(...(await on(tab, at, 0, 450)));
   await until(tab, book, (b) => b.plan.join() === 'path,view,path,path,path', 'taken apart it is three lines, the new one too');
+
+  // The three are tied by the keys, picked as one by a tap on one, and freed.
+  const tied = () => {
+    const items = JSON.parse(window.pad.pad.book()).sheets.flatMap((s) => s.items ?? []);
+    return [window.pad.pad.chrome().status.selected, items.filter((i) => i.group && !i.meta.deleted).length].join();
+  };
+  const press = (shiftKey) => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', ctrlKey: true, shiftKey }));
+  await on(tab, () => window.pad.send({ do: 'pick', tool: 'select' }));
+  await tab.drag(from, to);
+  await until(tab, tied, (t) => t === '3,0', 'the three are selected');
+  await on(tab, press, false);
+  await until(tab, tied, (t) => t === '3,3', 'Ctrl G ties them');
+  await tab.click(...(await on(tab, at, 3500, -1000)));
+  await until(tab, tied, (t) => t === '1,3', 'the line outside is picked alone');
+  await tab.click(...(await on(tab, at, 0, 450)));
+  await until(tab, tied, (t) => t === '3,3', 'a tap on one picks the group');
+  await on(tab, press, true);
+  await until(tab, tied, (t) => t === '3,0', 'Ctrl Shift G frees them');
 } finally {
   await close();
 }

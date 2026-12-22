@@ -3,6 +3,7 @@
 use crate::refs::{self, CurveRef, Curves, TOL};
 use crate::tool::APERTURE_PX;
 use ludwig_book::edit::Edit;
+use ludwig_book::group;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::layer::Ink;
 use ludwig_book::model::{self, Body, Item, ItemId};
@@ -77,7 +78,9 @@ impl Change {
             moved.extend(piece.sources.iter().enumerate().filter_map(of));
             let body = Body::Path(model::Path::new(piece.path, self.scale));
             let Ink { pen, layer } = self.ink.clone();
-            edits.push(Edit::Add { sheet: cx.sheet.clone(), id, pen, layer, body });
+            edits.push(Edit::Add { sheet: cx.sheet.clone(), id: id.clone(), pen, layer, body });
+            let item = cx.active().and_then(|s| s.item(&self.id));
+            edits.extend(item.and_then(|item| group::kept(cx.sheet, item, &id)));
         }
         let (sheet, id) = (cx.sheet.clone(), self.id);
         edits.insert(0, Edit::RebuildPath { sheet, id, path: first.path, kept: first.sources, moved });

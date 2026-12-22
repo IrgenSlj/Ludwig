@@ -228,7 +228,7 @@ impl Pad {
     }
 
     /// The items selected on the sheet.
-    fn laid(&self) -> Vec<ItemId> {
+    pub(super) fn laid(&self) -> Vec<ItemId> {
         if self.status.selected > 0 { self.tool.selection() } else { Vec::new() }
     }
 

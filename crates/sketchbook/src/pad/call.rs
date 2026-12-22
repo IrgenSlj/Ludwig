@@ -410,6 +410,7 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::RenameSheet { sheet, .. }
         | Edit::TitleSheet { sheet, .. }
         | Edit::Lay { sheet, .. }
+        | Edit::Tie { sheet, .. }
         | Edit::LeaveOut { sheet, .. }
         | Edit::ShowWithin { sheet, .. }
         | Edit::Resize { sheet, .. }

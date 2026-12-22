@@ -8,6 +8,7 @@ use crate::tool::{picked, target};
 use crate::transform::carried_item;
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
+use ludwig_book::group;
 use ludwig_book::hit::Window;
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::layer::{Ink, LayerId};
@@ -65,7 +66,8 @@ fn again(
         let d = Dimension { on: Box::new(on), through: through.cloned(), ..d.clone() };
         let id = cx.ids.item(Some(sheet));
         edits.push(Edit::Delete { sheet: sheet.id(), id: ItemId(item.meta.id.clone()) });
-        edits.extend(lay(cx, &sheet.id(), id, Item { body: Body::Dimension(d), ..item.clone() }));
+        edits.extend(lay(cx, &sheet.id(), id.clone(), Item { body: Body::Dimension(d), ..item.clone() }));
+        edits.extend(group::kept(&sheet.id(), item, &id));
     }
     edits
 }
@@ -98,9 +100,14 @@ fn make(cx: &mut Cx, items: &[ItemId], base: Point2, name: Option<String>) -> Re
     for item in &goes {
         let id = ItemId(item.meta.id.clone());
         edits.extend(lay(cx, &block, id.clone(), carried(item, &home)?));
+        edits.extend(group::kept(&block, item, &id));
         edits.push(Edit::Delete { sheet: sheet.id(), id });
     }
     edits.extend(copied(cx, copy.clone(), &block, Laid { at: base, turn: 0.0, size: 1.0, mirrored: false }, None)?);
+    // What was drawn of one group leaves the copy in it.
+    if goes.iter().all(|i| i.tied == goes[0].tied) {
+        edits.extend(group::kept(&sheet.id(), goes[0], &copy));
+    }
     let moved = |c: &CurveRef| goes.iter().any(|i| i.meta.id == c.item.0).then(|| c.clone());
     edits.extend(again(cx, sheet, None, Some(&copy), moved));
     if !stays.is_empty() {
@@ -142,10 +149,18 @@ fn apart(cx: &mut Cx, id: &ItemId) -> Result<Vec<Edit>, String> {
     let copy = sheet.item(id).filter(|i| !i.meta.deleted).ok_or(NO_COPY)?;
     let mut edits = vec![Edit::Delete { sheet: sheet.id(), id: id.clone() }];
     let mut ids: Vec<(String, ItemId)> = Vec::new();
-    for item in placed::apart(cx.book, copy) {
+    let items = placed::apart(cx.book, copy);
+    for item in &items {
         let to = cx.ids.item(Some(sheet));
         ids.push((item.meta.id.clone(), to.clone()));
-        edits.extend(lay(cx, &sheet.id(), to, carried(&item, &Motion::IDENTITY)?));
+        edits.extend(lay(cx, &sheet.id(), to, carried(item, &Motion::IDENTITY)?));
+    }
+    // In the copy's group if it is in one, else in groups of their own as in the block.
+    if copy.tied.is_some() {
+        edits.extend(ids.iter().filter_map(|(_, to)| group::kept(&sheet.id(), copy, to)));
+    } else {
+        let made: Vec<_> = items.iter().zip(&ids).map(|(item, (_, to))| (item, to.clone())).collect();
+        edits.extend(group::copied(&sheet.id(), &made));
     }
     if ids.is_empty() {
         return Err(NO_COPY.into());

@@ -42,6 +42,8 @@ const ROWS: &[(&str, &[&str])] = &[
     ("take_apart", &["item"]),
     ("extrude", &["outline", "depth", "holes", "name", "origins"]),
     ("edit_paper", &["format", "landscape", "scale"]),
+    ("group", &["items"]),
+    ("ungroup", &["items"]),
 ];
 
 const FIELDS: &[(&str, &str)] = &[

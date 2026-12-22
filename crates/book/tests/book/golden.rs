@@ -43,6 +43,7 @@ fn item(id: &str, order: &str, body: Body) -> Item {
         opacity: Opacity::FULL,
         outline: Outline::None,
         on: None,
+        tied: None,
         place: Place::IDENTITY,
         body,
     }

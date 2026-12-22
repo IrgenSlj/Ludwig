@@ -4,9 +4,10 @@ use crate::cut::{Piece, nearest, placed_path};
 use crate::refs::{CurveRef, TOL};
 use crate::tool::{APERTURE_PX, add_in};
 use ludwig_book::edit::Edit;
+use ludwig_book::group;
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::layer::Ink;
-use ludwig_book::model::{self, Body, ItemId, Sheet, SheetId};
+use ludwig_book::model::{self, Body, Item, ItemId, Sheet, SheetId};
 use ludwig_book::paint;
 use ludwig_plane::corner::{self, Corner, Fault, Pick, Side};
 use ludwig_plane::curve::{Curve, Refusal};
@@ -109,6 +110,21 @@ struct Change {
     scale: f64,
 }
 
+impl CornerEdit {
+    /// The edits; a connector between two items of one group is in it.
+    fn edits(self, cx: &mut Cx) -> Vec<Edit> {
+        let on = cx.book.sheet(cx.sheet);
+        let tied = |c: &Change| on.and_then(|s| s.item(c.id.as_ref()?)).filter(|i| i.tied.is_some());
+        let of: Vec<&Item> = self.changes.iter().filter_map(tied).collect();
+        let whole = of.len() > 1 && of.iter().all(|i| i.tied == of[0].tied);
+        let sheet = cx.sheet.clone();
+        let mut edits: Vec<Edit> = self.changes.into_iter().map(|change| change.edit(cx)).collect();
+        let new = edits.iter().find_map(|e| if let Edit::Add { id, .. } = e { Some(id.clone()) } else { None });
+        edits.extend(new.filter(|_| whole).and_then(|id| group::kept(&sheet, of[0], &id)));
+        edits
+    }
+}
+
 impl Change {
     fn edit(self, cx: &mut Cx) -> Edit {
         match (self.id, self.piece) {
@@ -196,7 +212,7 @@ impl Operation {
             Self::Fillet => [fields.req(key).map_err(|e| e.to_string())?; 2],
             Self::Chamfer => fields.req(key).map_err(|e| e.to_string())?,
         };
-        Ok(self.changes(cx, [&a, &b], lengths)?.changes.into_iter().map(|change| change.edit(cx)).collect())
+        Ok(self.changes(cx, [&a, &b], lengths)?.edits(cx))
     }
 
     fn tool(self) -> Box<dyn Tool> {
@@ -277,7 +293,7 @@ impl CornerTool {
                 self.limited_radius = edit.limited_radius;
                 self.first = None;
                 self.hover = None;
-                Outcome::commit(edit.changes.into_iter().map(|change| change.edit(cx)).collect())
+                Outcome::commit(edit.edits(cx))
             }
             Ok(Some(edit)) => {
                 self.limited_radius = edit.limited_radius;

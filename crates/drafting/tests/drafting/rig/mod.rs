@@ -17,6 +17,8 @@ use ludwig_sketchbook::tool::catalogue::Catalogue;
 pub struct Rig {
     pub pad: Pad,
     pub t: f64,
+    /// The keys held with the pointer.
+    pub mods: Mods,
 }
 
 impl Rig {
@@ -45,7 +47,7 @@ impl Rig {
         // Each test picks its tool from Select, so a pick never lands on the tool in hand.
         pad.command(Command::Pick { tool: "select".into() }).unwrap();
         pad.take_scene();
-        Self { pad, t: 1000.0 }
+        Self { pad, t: 1000.0, mods: Mods::default() }
     }
 
     pub fn ev(&mut self, phase: Phase, at: Point2) {
@@ -60,7 +62,7 @@ impl Rig {
             pressure: 0.5,
             tilt_deg: 0.0,
             t_ms: self.t,
-            mods: Mods::default(),
+            mods: self.mods,
             clicks,
             resting: Default::default(),
         };

@@ -286,6 +286,10 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
                 i.on = on.clone();
             })
         }
+        Edit::Tie { sheet, id, group } => {
+            let item = live_item(book, index, &sheet, &id)?;
+            item_change(sheet, item, &|i| i.tied = group.clone())
+        }
         Edit::LeaveOut { sheet, id, without } => {
             let item = live_item(book, index, &sheet, &id)?;
             let Body::View(view) = &item.body else { return Err(EditError::Invalid("only a view leaves layers out")) };
@@ -483,7 +487,19 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             };
             let Pen { medium, size, dash, colour, opacity, outline } = pen;
             let meta = fresh(&id.0, top(s)?, stamp);
-            let item = Item { meta, medium, size, dash, colour, opacity, outline, on, place: Place::IDENTITY, body };
+            let item = Item {
+                meta,
+                medium,
+                size,
+                dash,
+                colour,
+                opacity,
+                outline,
+                on,
+                tied: None,
+                place: Place::IDENTITY,
+                body,
+            };
             Change { before: None, after: State::Item(sheet, item) }
         }
         Edit::Delete { sheet, id } => {

@@ -296,6 +296,9 @@ DRAWN = {
     "area": ('<path d="M4 4h9v7h7v9H4z"/>' f'<path d="M8.5 15h4M10.5 13v4"{ACT}/>', OLIVE),
     # The issue group's key (board "Modes"): a sheet with its title block.
     "place_view": ('<path d="M4 3h16v18H4z"/>' f'<path d="M8 7h8v7H8z"{ACT}/>', INK),
+    # A group: two shapes held in one frame; ungroup, the frame open and the shapes apart.
+    "group": ('<path d="M7 7h5v5H7z"/><circle cx="15" cy="15" r="2.5"/>' f'<path d="M3 6V3h3M18 3h3v3M21 18v3h-3M6 21H3v-3"{ACT}/>', BLUE),
+    "ungroup": ('<path d="M9 10h5v5H9z"/>' f'<path d="M3 6V3h3M6 21H3v-3M15 9l6-6M21 7.5V3h-4.5M15 16l6 5M21 16.5V21h-4.5"{ACT}/>', BLUE),
     # Blocks: a door drawn once; the same with a cross where it goes; the door in pieces.
     "make_block": ('<path d="M4 21V5M4 5a16 16 0 0 1 16 16z"/>' f'<path d="M1.5 21h5M4 18.5v5"{ACT}/>', BLUE),
     "place_block": ('<path d="M3 3h7v7H3zM14 14h7v7h-7z"/>' f'<path d="M17.5 3v8M13.5 7h8"{ACT}/>', BLUE),
@@ -391,7 +394,7 @@ TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "
 TOOLS += ["dimension", "polyline", "move", "copy", "rotate", "mirror", "scale", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
 TOOLS += ["rectangle", "polygon", "circle", "trim", "extend", "fillet", "chamfer", "offset", "move_edge", "boundary", "area", "paper", "place_view", "issue"]
-TOOLS += ["modify", "extrude", "make_block", "place_block", "take_apart"]
+TOOLS += ["modify", "extrude", "make_block", "place_block", "take_apart", "group", "ungroup"]
 
 
 def prepare(svg, act, fill, colour):

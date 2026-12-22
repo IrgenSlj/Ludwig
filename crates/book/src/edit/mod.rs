@@ -13,7 +13,7 @@ use crate::Vec2;
 use crate::json::{self, ToJson};
 use crate::layer::{Layer, LayerDef, LayerId, Own};
 use crate::model::{
-    Anchor, Body, Book, Edge, Fill, Item, ItemId, Meta, Place, Rect, Sheet, SheetHead, SheetId, SheetKind,
+    Anchor, Body, Book, Edge, Fill, GroupId, Item, ItemId, Meta, Place, Rect, Sheet, SheetHead, SheetId, SheetKind,
 };
 use crate::order::{OrderError, OrderKey};
 use crate::paper::Stock;
@@ -211,6 +211,12 @@ pub enum Edit {
         id: ItemId,
         layer: Option<LayerId>,
         own: Own,
+    },
+    /// Put an item in a group, or in none.
+    Tie {
+        sheet: SheetId,
+        id: ItemId,
+        group: Option<GroupId>,
     },
     /// The layers a placed view leaves out.
     LeaveOut {

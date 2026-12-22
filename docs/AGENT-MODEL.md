@@ -131,6 +131,8 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
 - **Blocks** (R3): `make_block` turns items into a block and a copy of it, `place_block` lays another copy, `take_apart` makes a copy the
   sheet's own lines. `move`, `rotate`, `mirror`, `scale` and `array` take a copy's id as any item's. To change every copy, `inspect` the
   block's sheet and draw there.
+- **Groups** (R4): `group` ties items so that the hand picks and moves them as one, `ungroup` dissolves the groups of the items named. An
+  item's reading names its `group`. A call still carries what it names and no more; the proposal says when it leaves part of a group.
 - **A new figure** (L5): over a saved book the row `new_figure` makes one, and the proposal names its id to open it by. In an
   open window the row is not offered: the sheets are the person's to add to (`other_sheet`).
 - **A file's blocks** come in with `import_dxf` as blocks on sheets of their own, each named in the proposal (R3).

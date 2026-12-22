@@ -118,8 +118,9 @@ pub static LUDWIG: Program = Program {
 };
 pub static PROGRAMS: [&Program; 2] = [&PAD, &LUDWIG];
 
-/// First in every mode: select, the hand and match properties.
-pub static SELECT: Group = Group { id: "select", name: "Select", rows: &[&s::SELECT, &s::PAN, &s::MATCH] };
+/// First in every mode: select, the hand, match properties, and the group of what is selected.
+pub static SELECT: Group =
+    Group { id: "select", name: "Select", rows: &[&s::SELECT, &s::PAN, &s::MATCH, &s::GROUP, &s::UNGROUP] };
 
 pub static SKETCH: Profile = Profile {
     mode: Mode::Sketch,
