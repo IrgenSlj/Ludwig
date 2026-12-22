@@ -10,7 +10,7 @@ use ludwig_book::{Point2, Vec2};
 use ludwig_plane::path::Span;
 
 /// A file in mm; groups are given on one line, a code and its value in turn.
-fn file(tables: &str, blocks: &str, entities: &str) -> String {
+pub fn file(tables: &str, blocks: &str, entities: &str) -> String {
     let sections = [("HEADER", "9 $INSUNITS 70 4"), ("TABLES", tables), ("BLOCKS", blocks), ("ENTITIES", entities)];
     let all: String = sections.map(|(name, body)| format!("0 SECTION 2 {name} {body} 0 ENDSEC ")).concat();
     all.split_whitespace().chain(["0", "EOF"]).map(|word| word.replace('_', " ") + "\n").collect()
@@ -248,7 +248,8 @@ fn layers_come_with_their_look_and_an_unstated_weight_is_asked_by_colour() {
     let layer = |name: &str, weight, colour, locked| LayerDef { weight, colour, locked, ..LayerDef::new(name.into()) };
     let layers = [layer("walls", 50, red, false), layer("thin", 13, green, true), layer("lost", 35, None, false)];
     assert_eq!(read.layers, layers, "only those that hold something");
-    let got: Vec<_> = read.items.iter().map(|i| (i.layer, i.weight, i.colour)).collect();
+    let laid = read.items[..4].iter().chain(&read.blocks[0].items).chain(&read.items[5..]);
+    let got: Vec<_> = laid.map(|i| (i.layer, i.weight, i.colour)).collect();
     let copy = [(0, 70, red), (1, 70, green), (0, 50, red)];
     assert_eq!(got[..4], [(0, 50, red), (1, 13, green), (0, 5, red), (0, 25, red)]);
     assert_eq!((&got[4..7], got[7]), (&copy[..], (2, 35, None)));

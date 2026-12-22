@@ -17,7 +17,9 @@ use crate::cut;
 use crate::dimension;
 use crate::hit::Bounds;
 use crate::layer::LayerDef;
-use crate::model::{Anchor, BASELINE, Body, Book, CAPITAL, Dimension, Item, ItemId, NOTE_LINE, Note, Place, Sheet};
+use crate::model::{
+    Anchor, BASELINE, Body, Book, CAPITAL, Dimension, Item, ItemId, NOTE_LINE, Note, Place, Sheet, SheetId, View,
+};
 use crate::outline::line_radius;
 use crate::paint::{self, Geom, Part};
 use crate::pen::{Colour, Dash};
@@ -72,7 +74,8 @@ const WEIGHTS: [u16; 24] =
 /// `sheet`, a figure or a page of `book`, as DXF.
 pub fn dxf(book: &Book, sheet: &Sheet) -> Result<Dxf, Unwritten> {
     if placed::is_figure(sheet) {
-        let mut draw = Draw::new(book, sheet.live(), true);
+        let blocks = blocks(book, sheet.live());
+        let mut draw = Draw::new(book, sheet.live().chain(blocks.iter().flat_map(|b| b.live())), true);
         for item in sheet.live() {
             draw.item(item, &Place::IDENTITY, true);
         }
@@ -103,9 +106,12 @@ pub fn dxf(book: &Book, sheet: &Sheet) -> Result<Dxf, Unwritten> {
         draw
     } else {
         let behind = behind(book, sheet);
-        let mut draw = Draw::new(book, shown(book, sheet).chain(behind.iter().flat_map(|b| b.figure.live())), false);
+        let drawn = || behind.iter().flat_map(|b| b.figure.live());
+        let blocks = blocks(book, drawn());
+        let all = shown(book, sheet).chain(drawn()).chain(blocks.iter().flat_map(|b| b.live()));
+        let mut draw = Draw { behind: true, ..Draw::new(book, all, false) };
         for b in &behind {
-            for item in b.figure.live().filter(|i| matches!(i.body, Body::Path(_))) {
+            for item in b.figure.live().filter(|i| matches!(i.body, Body::Path(_) | Body::View(_))) {
                 draw.item(item, &Place::translate(b.shift), true);
             }
         }
@@ -133,6 +139,23 @@ pub fn dxf(book: &Book, sheet: &Sheet) -> Result<Dxf, Unwritten> {
 /// What a page shows of its own: what lies on a hidden layer is not on it.
 fn shown<'a>(book: &'a Book, page: &'a Sheet) -> impl Iterator<Item = &'a Item> {
     page.live().filter(|i| !book.hides(i))
+}
+
+/// The blocks whose copies lie among `items`, and in one another, each once.
+fn blocks<'a>(book: &'a Book, items: impl Iterator<Item = &'a Item>) -> Vec<&'a Sheet> {
+    let mut all: Vec<&Sheet> = Vec::new();
+    let add = |all: &mut Vec<&'a Sheet>, item: &Item| {
+        if let Some(block) = placed::figure(book, item).filter(|b| all.iter().all(|a| a.id() != b.id())) {
+            all.push(block);
+        }
+    };
+    items.for_each(|item| add(&mut all, item));
+    let mut next = 0;
+    while let Some(block) = all.get(next).copied() {
+        block.live().filter(placed::drawn).for_each(|item| add(&mut all, item));
+        next += 1;
+    }
+    all
 }
 
 /// A figure as it lies in the model behind a page.
@@ -175,7 +198,7 @@ fn behind<'a>(book: &'a Book, page: &Sheet) -> Vec<Behind<'a>> {
 fn shown_at(book: &Book, figure: &Sheet) -> f64 {
     let live = book.sheets.iter().filter(|s| !s.head.meta.deleted).flat_map(Sheet::live);
     let mut views = live.filter_map(|i| match &i.body {
-        Body::View(v) if v.of == figure.id() => Some(v.scale),
+        Body::View(v) if v.of == figure.id() && !v.copy => Some(v.scale),
         _ => None,
     });
     views.next().unwrap_or(crate::scale::USUAL)
@@ -240,6 +263,10 @@ fn plain(text: &str) -> String {
 struct Draw<'a> {
     book: &'a Book,
     out: Out,
+    /// The name in the file of each block that is in it, or is being drawn into it.
+    named: Vec<(SheetId, String)>,
+    /// Whether it lies in the model behind a page, whose hatches are lines on the paper.
+    behind: bool,
     lost: Vec<(ItemId, &'static str)>,
 }
 
@@ -256,6 +283,10 @@ impl<'a> Draw<'a> {
     /// page has its own word on what its views leave out.
     fn new(book: &'a Book, items: impl Iterator<Item = &'a Item>, model: bool) -> Self {
         let mut layers: Vec<FileLayer> = Vec::new();
+        let items: Vec<&Item> = items.collect();
+        // The windows' layer is never printed, and in a block 0 is the layer of its copy, so none of ours can be those.
+        let copies = items.iter().any(|i| matches!(&i.body, Body::View(v) if v.copy));
+        let kept = |name: &str| name.eq_ignore_ascii_case(VIEWS) || copies && name == "0";
         for item in items {
             let Some(layer) = book.layer_of(item) else { continue };
             if layers.iter().any(|l| l.id == layer.id()) {
@@ -265,15 +296,14 @@ impl<'a> Draw<'a> {
             let base = if base.is_empty() { "Layer".to_owned() } else { base };
             let mut name = base.clone();
             let mut n = 1;
-            // The windows' layer is never printed, so none of ours can be it.
-            while layers.iter().any(|l| l.name.eq_ignore_ascii_case(&name)) || name.eq_ignore_ascii_case(VIEWS) {
+            while layers.iter().any(|l| l.name.eq_ignore_ascii_case(&name)) || kept(&name) {
                 n += 1;
                 name = format!("{base}-{n}");
             }
             let def = LayerDef { hidden: model && layer.def.hidden, ..layer.def.clone() };
             layers.push(FileLayer { id: layer.id(), name, def });
         }
-        Draw { book, out: Out::new(layers), lost: Vec::new() }
+        Draw { book, out: Out::new(layers), named: Vec::new(), behind: false, lost: Vec::new() }
     }
 
     /// How `item` is drawn: on its layer, or on the one of its `kind`, where it says all that the layer does not.
@@ -287,6 +317,10 @@ impl<'a> Draw<'a> {
         if let Some((layer, own)) = on {
             let (weight, dash) = (!ruled || own.weight, !ruled || own.dash);
             return Look { layer: layer.name.clone(), weight, dash, colour: own.colour.then_some(pen.colour) };
+        }
+        // In a block this layer stands for the copy's.
+        if self.out.in_block() {
+            return Look { layer: "0".into(), weight: true, dash: true, colour: Some(pen.colour) };
         }
         // One of ours may have that name, and a look that is not this item's.
         let ours = self.out.layers.iter().find(|l| l.name.eq_ignore_ascii_case(kind)).map(|l| l.name.clone());
@@ -332,8 +366,55 @@ impl<'a> Draw<'a> {
             Body::Hatch(_) => self.hatches(item, paint::item(item, &[]), base),
             Body::Stroke(_) | Body::Line(_) => self.lose(item, "ink"),
             Body::Image(_) => self.lose(item, "a picture"),
+            Body::View(view) if view.copy => self.copy(item, view, base),
             Body::View(_) => self.lose(item, "a placed view"),
         }
+    }
+
+    /// A copy of a block, and before the first of them the block.
+    fn copy(&mut self, item: &Item, view: &View, base: &Place) {
+        let Some(block) = placed::figure(self.book, item) else {
+            return self.lose(item, "a copy whose block is gone");
+        };
+        let known = self.named.iter().find(|(id, _)| *id == view.of).map(|(_, name)| name.clone());
+        // Two books merged can hold a block in itself, which no edit makes.
+        if known.as_ref().is_some_and(|name| self.out.blocks.iter().all(|b| b.name != *name)) {
+            return self.lose(item, "a copy of a block in itself");
+        }
+        let name = known.unwrap_or_else(|| {
+            let kept = kept_name(&block.head.name);
+            let kept = if kept.is_empty() { "Block".to_owned() } else { kept };
+            let taken = |name: &str| self.named.iter().any(|(_, n)| n.eq_ignore_ascii_case(name));
+            let mut name = kept.clone();
+            let mut n = 1;
+            while taken(&name) {
+                n += 1;
+                name = format!("{kept}-{n}");
+            }
+            self.named.push((view.of.clone(), name.clone()));
+            Out::block(
+                self,
+                |d| &mut d.out,
+                name.clone(),
+                |d| {
+                    for item in block.live().filter(placed::drawn) {
+                        if !(d.behind && matches!(item.body, Body::Hatch(_))) {
+                            d.item(item, &Place::IDENTITY, true);
+                        }
+                    }
+                },
+            );
+            name
+        });
+        let (look, place, size) = (self.look(item, LINES), base.after(&item.place), 1.0 / view.scale);
+        self.out.entity("INSERT", &look.layer);
+        self.out.group(100, "AcDbBlockReference");
+        self.out.group(2, name);
+        self.out.point(10, place.apply(Point2::ORIGIN));
+        self.out.real(41, if view.mirrored { -size } else { size });
+        self.out.real(42, size);
+        self.out.real(43, size);
+        self.out.real(50, maths::atan2(place.b, place.a).to_degrees());
     }
 
     /// A placed view as a window onto its figure, which `onto` puts on the paper. A hatch's spacing belongs to the

@@ -12,7 +12,7 @@ bottom left.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
 - **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: group 2
-  of [the six groups](#the-order-six-groups-v123-owner-2026-12-22), blocks. 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+  of [the six groups](#the-order-six-groups-v123-owner-2026-12-22), solid areas in DXF (V114c), then groups of items (R4). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -49,11 +49,11 @@ standard height (V103); V114d, a new page in Ludwig is A3, lying, until another 
 agent reads a page's two corners with the sheets; P3, a legend of what a look prints otherwise, a word where layers told apart by
 colour alone print the same, and Permit, Fire and Planting to start from. The sheet's settings now send an agent's own call.
 
-**2. Blocks and groups, with DXF** (the placed view's code, picking, the DXF writer opened once)
+**2. Blocks and groups, with DXF** (the placed view's code, picking, the DXF writer opened once). R3 is done 2026-12-22 (V109): a block is
+made, placed, carried, changed in one place and taken apart, by hand and by call, and goes out to DXF and comes in as a block.
 
 | Step | Work | Done when |
 |---|---|---|
-| R3 | Blocks in DXF (V109). Built 2026-12-22: blocks made, placed, carried, changed in one place and taken apart, by hand and by call | Blocks in a DXF file come in and go out as blocks. |
 | R4 | Groups (V109) | Items of several layers are picked and moved as one until the group is dissolved. A copy of a group follows nothing. |
 | V114c | Solid areas leave in a DXF file | The 20 solid areas of the two real drawings are in the page's file, as large as in the PDF, as an independent reader has them. |
 

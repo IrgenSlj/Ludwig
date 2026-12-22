@@ -74,16 +74,35 @@ pub(super) struct Out {
     /// The windows so far, with the one that stands for the whole paper.
     windows: u32,
     pub layers: Vec<FileLayer>,
+    /// The blocks, each written whole before the copy that first names it.
+    pub blocks: Vec<Block>,
+    /// The record of the block that what is drawn lies in; none in the model and on the paper.
+    within: Option<u32>,
+}
+
+/// A block of the file: its name, its record and what is drawn in it.
+pub(super) struct Block {
+    pub name: String,
+    record: u32,
+    text: String,
 }
 
 impl Out {
     pub fn new(layers: Vec<FileLayer>) -> Self {
-        Out { text: String::new(), next: DRAWN + layers.len() as u32, paper: false, windows: 1, layers }
+        Out {
+            text: String::new(),
+            next: DRAWN + layers.len() as u32,
+            paper: false,
+            windows: 1,
+            layers,
+            blocks: Vec::new(),
+            within: None,
+        }
     }
 
     /// The whole file round what is drawn; a dash is `scale` times its length on paper.
     pub fn finish(self, paper: &Paper, scale: f64) -> Vec<u8> {
-        let mut out = Out { text: String::new(), next: TABLES, ..Out::new(self.layers) };
+        let mut out = Out { next: TABLES, blocks: self.blocks, ..Out::new(self.layers) };
         out.header(self.next, paper.first);
         out.tables(scale);
         out.blocks();
@@ -155,12 +174,30 @@ impl Out {
     }
 
     fn lying(&mut self, kind: &str, handle: u32, layer: &str) {
-        self.record(kind, handle, if self.paper { PAPER } else { MODEL });
+        self.record(kind, handle, self.within.unwrap_or(if self.paper { PAPER } else { MODEL }));
         self.group(100, "AcDbEntity");
         if self.paper {
             self.group(67, 1);
         }
         self.group(8, layer);
+    }
+
+    /// Writes a block of that name as `draw` draws it, whatever else is being drawn.
+    pub fn block<T>(to: &mut T, out: impl Fn(&mut T) -> &mut Out, name: String, draw: impl FnOnce(&mut T)) {
+        let o = out(to);
+        let record = o.handle();
+        let (text, within, paper) =
+            (std::mem::take(&mut o.text), o.within.replace(record), std::mem::replace(&mut o.paper, false));
+        draw(to);
+        let o = out(to);
+        let text = std::mem::replace(&mut o.text, text);
+        (o.within, o.paper) = (within, paper);
+        o.blocks.push(Block { name, record, text });
+    }
+
+    /// Whether what is drawn lies in a block.
+    pub fn in_block(&self) -> bool {
+        self.within.is_some()
     }
 
     /// A window on the paper.
@@ -234,6 +271,7 @@ impl Out {
             let handle = match *row {
                 "*MODEL_SPACE" => MODEL,
                 "*PAPER_SPACE" => PAPER,
+                _ if name == "BLOCK_RECORD" => self.blocks.iter().find(|b| b.name == *row).map_or(0, |b| b.record),
                 _ => self.layer(name, row).map_or_else(|| self.handle(), |at| DRAWN + at as u32),
             };
             self.record(name, handle, table);
@@ -241,8 +279,11 @@ impl Out {
             self.group(100, kind);
             self.group(2, row);
             if name != "BLOCK_RECORD" {
-                let locked = self.layer(name, row).is_some_and(|at| self.layers[at].def.locked);
-                self.group(70, if locked { 4 } else { 0 });
+                let layer = self.layer(name, row).map(|at| &self.layers[at].def);
+                // A copy on a layer that is only off still shows what its block has on others; a frozen one hides it all.
+                let frozen = layer.is_some_and(|l| l.hidden) && !self.blocks.is_empty();
+                let locked = layer.is_some_and(|l| l.locked);
+                self.group(70, if locked { 4 } else { 0 } + if frozen { 1 } else { 0 });
             }
             more(self, row);
         }
@@ -302,8 +343,15 @@ impl Out {
             o.table("UCS", "AcDbUCSTableRecord", &[], none);
             o.table("APPID", "AcDbRegAppTableRecord", &["ACAD"], none);
             o.table("DIMSTYLE", "AcDbDimStyleTableRecord", &["STANDARD"], none);
-            o.table("BLOCK_RECORD", "AcDbBlockTableRecord", &["*MODEL_SPACE", "*PAPER_SPACE"], |o, name| {
-                let layout = if name == "*PAPER_SPACE" { PAPER_LAYOUT } else { MODEL_LAYOUT };
+            let blocks: Vec<String> = o.blocks.iter().map(|b| b.name.clone()).collect();
+            let rows: Vec<&str> =
+                ["*MODEL_SPACE", "*PAPER_SPACE"].into_iter().chain(blocks.iter().map(String::as_str)).collect();
+            o.table("BLOCK_RECORD", "AcDbBlockTableRecord", &rows, |o, name| {
+                let layout = match name {
+                    "*PAPER_SPACE" => PAPER_LAYOUT,
+                    "*MODEL_SPACE" => MODEL_LAYOUT,
+                    _ => 0,
+                };
                 o.group(340, format_args!("{layout:X}"));
             });
         });
@@ -313,17 +361,29 @@ impl Out {
         self.section("BLOCKS", |o| {
             for (name, paper) in [("*MODEL_SPACE", false), ("*PAPER_SPACE", true)] {
                 o.paper = paper;
-                o.entity("BLOCK", "0");
-                o.group(100, "AcDbBlockBegin");
-                o.group(2, name);
-                o.group(70, 0);
-                o.point(10, Point2::ORIGIN);
-                o.group(3, name);
-                o.group(1, "");
-                o.entity("ENDBLK", "0");
-                o.group(100, "AcDbBlockEnd");
+                o.definition(name, "");
             }
+            o.paper = false;
+            for block in std::mem::take(&mut o.blocks) {
+                o.within = Some(block.record);
+                o.definition(&block.name, &block.text);
+            }
+            o.within = None;
         });
+    }
+
+    /// A block with what is drawn in it, its base at the origin.
+    fn definition(&mut self, name: &str, drawn: &str) {
+        self.entity("BLOCK", "0");
+        self.group(100, "AcDbBlockBegin");
+        self.group(2, name);
+        self.group(70, 0);
+        self.point(10, Point2::ORIGIN);
+        self.group(3, name);
+        self.group(1, "");
+        self.text.push_str(drawn);
+        self.entity("ENDBLK", "0");
+        self.group(100, "AcDbBlockEnd");
     }
 
     fn dictionary(&mut self, handle: u32, owner: u32, entries: &[(&str, u32)]) {

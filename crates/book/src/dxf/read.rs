@@ -1,5 +1,5 @@
 //! DXF read in (D2c): the lines, arcs, circles, polylines and text of a file's model as items of a figure, in mm at true
-//! size, with its blocks laid out ([`blocks`], D2e), its paragraphs line by line ([`words`], D2h), its free curves as arcs
+//! size, with its blocks as blocks or laid out ([`blocks`], D2e, R3), its paragraphs line by line ([`words`], D2h), its free curves as arcs
 //! ([`curves`]) and its filled areas ([`hatches`]).
 //!
 //! A drawing program's file holds much more than that, so nothing is passed over in silence: every kind of thing that
@@ -12,16 +12,16 @@ mod curves;
 mod hatches;
 mod words;
 
-pub use super::drawing::{Answers, Ask, Drawing, Drawn};
+pub use super::drawing::{Answers, Ask, Block, Drawing, Drawn};
 
 use super::colours;
 use crate::json::decimal;
 use crate::keyed::Keyed;
 use crate::layer::LayerDef;
-use crate::model::{Body, Path, Place};
+use crate::model::{Body, Path, Place, SheetId, View};
 use crate::pen::{Colour, Dash, Opacity};
 use crate::{Point2, Vec2, placed, scale};
-use blocks::{Layer, Layout, Look, Map, Thing, Weight};
+use blocks::{Kept, Layer, Layout, Look, Map, Thing, Weight};
 use ludwig_math::num as maths;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{EXTENT, RESOLUTION, Tol};
@@ -101,16 +101,19 @@ pub fn asked(text: &str, answers: &Answers) -> Result<Drawing, String> {
         Some(name) => Some(self::unit(name).ok_or_else(|| format!("the unit is {UNITS}"))?),
         None => None,
     };
-    weighed(text, unit, &answers.weights).map_err(|why| why.to_string())
+    weighed(text, unit, &answers.weights, true).map_err(|why| why.to_string())
 }
 
-/// Reads the model of a file; `unit`, in mm, stands before the one the file states.
+/// Reads the model of a file with every block laid out in plain items; `unit`, in mm, stands before the one the file states.
 pub fn read(text: &str, unit: Option<f64>) -> Result<Drawing, Unread> {
-    weighed(text, unit, &[])
+    weighed(text, unit, &[], false)
 }
 
-/// [`read`], with the weight of each colour's lines that state none.
-fn weighed(text: &str, unit: Option<f64>, weights: &[(Option<Colour>, u32)]) -> Result<Drawing, Unread> {
+/// The weight of each colour's lines that state none.
+type Weights = [(Option<Colour>, u32)];
+
+/// Reads the model of a file; its blocks stay blocks where they can if `keep` says so.
+fn weighed(text: &str, unit: Option<f64>, weights: &Weights, keep: bool) -> Result<Drawing, Unread> {
     let groups = groups(text)?;
     let records: Vec<Record> = groups.chunk_by(|_, next| next.0 != 0).map(Record).collect();
     if records.last().is_none_or(|r| r.kind() != "EOF") {
@@ -146,60 +149,140 @@ fn weighed(text: &str, unit: Option<f64>, weights: &[(Option<Colour>, u32)]) -> 
     let old_set = set("$DWGCODEPAGE").filter(|s| !s.trim().eq_ignore_ascii_case("ANSI_1252")).is_some()
         && set("$ACADVER").is_some_and(|v| v < "AC1021");
 
-    let mut layout = Layout::new(section("BLOCKS"), layers, types);
-    layout.model(section("ENTITIES").get(1..).unwrap_or_default(), unit)?;
-    let Layout { things, unread, changed, layers, .. } = layout;
-    let moved = away(&things);
-    let mut out = Drawing { items: vec![], layers: vec![], asks: vec![], notes: vec![], unread, changed, unit, moved };
-    let mut unprinted = Vec::new();
-    let given = |look: &Look| {
-        let said = || weights.iter().find(|w| w.0 == look.colour).map(|w| w.1);
-        look.weight.or_else(said).unwrap_or(LayerDef::USUAL)
+    let mut layout = Layout::new(section("BLOCKS"), layers, types, (unit, keep));
+    layout.model(section("ENTITIES").get(1..).unwrap_or_default())?;
+    let Layout { things, unread, changed, layers, kept, .. } = layout;
+    let moved = away(&things, &kept);
+    let out = Drawing {
+        items: vec![],
+        layers: vec![],
+        blocks: vec![],
+        asks: vec![],
+        notes: vec![],
+        unread,
+        changed,
+        unit,
+        moved,
     };
-    for Thing { r, parts, mut map, layer, look, mark } in things {
-        map.to = map.to - moved;
-        let entity = Entity { r, parts, map };
-        let read = match r.kind() {
-            "MTEXT" => entity.paragraph(&mut out.changed),
-            "HATCH" => entity.hatch(&mut out.changed),
-            "SOLID" | "TRACE" => entity.solid().map(|one| vec![one]),
-            _ => entity.read(&mut out.changed).map(|one| vec![one]),
-        };
-        let read = match read {
-            Ok(read) => read,
-            Err(why) => {
-                count(&mut out.unread, r, why);
-                continue;
+    let made = kept.iter().map(|_| None).collect();
+    let mut reader = Reader { out, layers, weights, old_set, unprinted: vec![], kept, made };
+    let items = reader.all(things, moved);
+    let Reader { mut out, unprinted, .. } = reader;
+    out.items = items;
+    if !unprinted.is_empty() {
+        out.notes.push(format!("never printed from the file: {}", unprinted.join(", ")));
+    }
+    Ok(out)
+}
+
+/// What is laid out as items, one after another.
+struct Reader<'a> {
+    out: Drawing,
+    /// The file's, by their names in lower case.
+    layers: Keyed<String, Layer>,
+    weights: &'a Weights,
+    /// Whether the file's letters are of a set we do not know.
+    old_set: bool,
+    /// The layers met that never print.
+    unprinted: Vec<String>,
+    kept: Vec<Kept<'a>>,
+    /// Which of the drawing's blocks each kept one is, once it is asked for; none when nothing in it can be read.
+    made: Vec<Option<Option<usize>>>,
+}
+
+impl<'a> Reader<'a> {
+    /// The things as items, `moved` taken off where they lie.
+    fn all(&mut self, things: Vec<Thing<'a>>, moved: Vec2) -> Vec<Drawn> {
+        let mut out = Vec::new();
+        for mut thing in things {
+            thing.map.to = thing.map.to - moved;
+            let (r, copy) = (thing.r, thing.copy);
+            let read = match copy {
+                Some(kept) => self.copy(kept, &thing.map).map(|one| vec![one]).unwrap_or_default(),
+                None => match self.read(&mut thing) {
+                    Ok(read) => read,
+                    Err(why) => {
+                        count(&mut self.out.unread, r, why);
+                        continue;
+                    }
+                },
+            };
+            if !read.is_empty() {
+                self.lay(&thing, read, &mut out);
             }
+        }
+        out
+    }
+
+    /// A copy of a block, which joins the drawing's with the first of its copies.
+    fn copy(&mut self, kept: usize, map: &Map) -> Option<(Body, Place)> {
+        let block = if let Some(made) = self.made[kept] {
+            made
+        } else {
+            let things = std::mem::take(&mut self.kept[kept].things);
+            let items = self.all(things, self.kept[kept].moved);
+            let name = self.kept[kept].name.trim().trim_start_matches('*').to_owned();
+            let made = (!items.is_empty()).then(|| {
+                self.out.blocks.push(Block { name, items });
+                self.out.blocks.len() - 1
+            });
+            self.made[kept] = Some(made);
+            made
+        }?;
+        let (size, (mirrored, place)) = (map.scale, map.laid(self.kept[kept].moved));
+        Some((Body::View(View { scale: 1.0 / size, mirrored, ..View::copy(SheetId(block.to_string())) }), place))
+    }
+
+    /// One thing as the items it makes, and what is changed about it told.
+    fn read(&mut self, thing: &mut Thing<'a>) -> Result<Vec<(Body, Place)>, Why> {
+        let r = thing.r;
+        let entity = Entity { r, parts: std::mem::take(&mut thing.parts), map: thing.map };
+        let changed = &mut self.out.changed;
+        let read = match r.kind() {
+            "MTEXT" => entity.paragraph(changed)?,
+            "HATCH" => entity.hatch(changed)?,
+            "SOLID" | "TRACE" => vec![entity.solid()?],
+            _ => vec![entity.read(changed)?],
         };
         let lettered = |(body, _): &(Body, Place)| if let Body::Note(n) = body { Some(n.lettered) } else { None };
         let plain = |(body, _): &(Body, Place)| if let Body::Note(n) = body { n.text.is_ascii() } else { true };
         if read.first().and_then(lettered).is_some() {
             if r.kind() != "MTEXT" && r.int(71) != 0 || entity.plane().is_ok_and(|map| map.mirrors()) {
-                count(&mut out.changed, r, " written backwards or upside down, set straight");
+                count(changed, r, " written backwards or upside down, set straight");
             }
-            if !map.even {
-                count(&mut out.changed, r, " stretched, set in plain letters");
+            if !entity.map.even {
+                count(changed, r, " stretched, set in plain letters");
             }
             if read.iter().any(|one| lettered(one) == Some(false)) {
-                count(&mut out.changed, r, " with letters our lettering lacks, kept as a note");
+                count(changed, r, " with letters our lettering lacks, kept as a note");
             }
-            if old_set && !read.iter().all(plain) {
-                count(&mut out.changed, r, " in an older character set, whose letters may be wrong");
+            if self.old_set && !read.iter().all(plain) {
+                count(changed, r, " in an older character set, whose letters may be wrong");
             }
         }
         if [30, 38].iter().any(|&code| r.real(code).is_some_and(|z| z != 0.0)) {
-            count(&mut out.changed, r, " above the plane, laid on it");
+            count(changed, r, " above the plane, laid on it");
         }
+        Ok(read)
+    }
+
+    /// Lays what a thing makes on its layer, with its look.
+    fn lay(&mut self, thing: &Thing, read: Vec<(Body, Place)>, all: &mut Vec<Drawn>) {
+        let Thing { r, layer, look, mark, loose, .. } = *thing;
+        let out = &mut self.out;
         let tone = matches!(r.kind(), "SOLID" | "TRACE") || r.kind() == "HATCH" && r.int(70) & 1 != 0;
         let opacity = if tone { colours::opacity(r) } else { Opacity::FULL };
+        let given = |look: &Look| {
+            let said = || self.weights.iter().find(|w| w.0 == look.colour).map(|w| w.1);
+            look.weight.or_else(said).unwrap_or(LayerDef::USUAL)
+        };
         let there = out.layers.iter().position(|l| l.name.eq_ignore_ascii_case(layer));
         let on = there.unwrap_or_else(|| {
-            let of = layers.get(&layer.to_ascii_lowercase()).copied().unwrap_or_default();
+            let of = self.layers.get(&layer.to_ascii_lowercase()).copied().unwrap_or_default();
             let Look { dash, colour, .. } = of.look;
             let (name, weight) = (layer.to_owned(), given(&of.look));
             if of.unprinted {
-                unprinted.push(name.clone());
+                self.unprinted.push(name.clone());
             }
             out.layers.push(LayerDef { weight, dash, colour, locked: of.locked, ..LayerDef::new(name) });
             out.layers.len() - 1
@@ -211,13 +294,9 @@ fn weighed(text: &str, unit: Option<f64>, weights: &[(Option<Colour>, u32)]) -> 
                 None => out.asks.push(Ask { colour, items: read.len(), weight }),
             }
         }
-        let drawn = |(body, place)| Drawn { body, place, layer: on, weight, dash, colour, opacity, mark };
-        out.items.extend(read.into_iter().map(drawn));
+        let drawn = |(body, place)| Drawn { body, place, layer: on, loose, weight, dash, colour, opacity, mark };
+        all.extend(read.into_iter().map(drawn));
     }
-    if !unprinted.is_empty() {
-        out.notes.push(format!("never printed from the file: {}", unprinted.join(", ")));
-    }
-    Ok(out)
 }
 
 /// One more of a kind. The kind is the file's word, so it is kept short and plain.
@@ -229,8 +308,12 @@ fn count(all: &mut Keyed<String, usize>, r: &Record, why: &str) {
 
 /// How far to move the drawing: nothing, or its middle thing to the origin by whole metres when that lies in the outer
 /// half of model space or beyond.
-fn away(things: &[Thing]) -> Vec2 {
-    let points: Vec<Point2> = things.iter().filter_map(|t| t.r.at(10).map(|p| t.map.point(p))).collect();
+fn away(things: &[Thing], kept: &[Kept]) -> Vec2 {
+    let at = |t: &Thing| match t.copy {
+        Some(copy) => Some(t.map.point(Point2::ORIGIN + kept[copy].moved)),
+        None => t.r.at(10).map(|p| t.map.point(p)),
+    };
+    let points: Vec<Point2> = things.iter().filter_map(at).collect();
     let middle = |of: fn(&Point2) -> f64| {
         let mut all: Vec<f64> = points.iter().map(of).collect();
         sort_by(&mut all, f64::total_cmp);

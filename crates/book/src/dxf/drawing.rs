@@ -8,6 +8,9 @@ use crate::keyed::Keyed;
 use crate::layer::LayerDef;
 use crate::model::{Body, Place};
 use crate::pen::{Colour, Dash, Opacity};
+use crate::placed::{self, Onto};
+use ludwig_math::tol::Tol;
+use ludwig_plane::place::Motion;
 
 /// What a file's model holds that a figure can.
 #[derive(Clone, Debug, PartialEq)]
@@ -16,6 +19,9 @@ pub struct Drawing {
     pub items: Vec<Drawn>,
     /// The layers they lie on, in the order they are met.
     pub layers: Vec<LayerDef>,
+    /// The blocks that stay blocks. A copy of one is a view of the sheet named by its place here, `"0"` the first; a block
+    /// holds copies of those before it alone.
+    pub blocks: Vec<Block>,
     /// The colours whose lines state no weight: many an office keeps that in a table outside the file.
     pub asks: Vec<Ask>,
     /// What else there is to tell, in words.
@@ -33,10 +39,42 @@ pub struct Drawing {
 impl Drawing {
     /// How wide and high its lines are, in mm; `None` when it has none.
     pub fn size(&self) -> Option<Vec2> {
-        let bounds =
-            |item: &Drawn| if let Body::Path(p) = &item.body { path_bounds(&p.path, item.place) } else { None };
-        Bounds::of(self.items.iter().filter_map(bounds).flat_map(|b| [b.min, b.max])).map(|b| b.max - b.min)
+        let mut all = None;
+        self.reach(&self.items, &Onto::SELF, &mut all);
+        all.map(|b| b.max - b.min)
     }
+
+    /// Lets `all` hold the lines of `items` too, where `onto` puts them.
+    fn reach(&self, items: &[Drawn], onto: &Onto, all: &mut Option<Bounds>) {
+        for item in items {
+            if let Some(block) = self.block(&item.body) {
+                self.reach(&self.blocks[block].items, &onto.after(&placed::lies(&item.body, item.place)), all);
+            } else if let Body::Path(p) = &*onto.turned(&item.body) {
+                // Moved itself, as the box of a turned box is larger than what it holds.
+                let place = onto.of(&item.place);
+                let there = Motion::similar(place.a, place.b, place.t).ok();
+                let there = there.and_then(|to| to.path(&p.path, Tol::RESOLUTION).ok());
+                let more = match there {
+                    Some(there) => path_bounds(&there, Place::IDENTITY),
+                    None => path_bounds(&p.path, place),
+                };
+                *all = Bounds::of(all.iter().chain(&more).flat_map(|b| [b.min, b.max]));
+            }
+        }
+    }
+
+    /// The block that `body` is a copy of, by its place among them.
+    pub fn block(&self, body: &Body) -> Option<usize> {
+        let Body::View(view) = body else { return None };
+        view.of.0.parse().ok().filter(|&at| at < self.blocks.len())
+    }
+}
+
+/// A block read: its items in mm from its base.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Block {
+    pub name: String,
+    pub items: Vec<Drawn>,
 }
 
 /// One thing read, with the look it has in the file.
@@ -46,6 +84,8 @@ pub struct Drawn {
     pub place: Place,
     /// Its place among the drawing's layers.
     pub layer: usize,
+    /// On no layer of its own: in a block it is on that of each copy, `layer` being the first one's.
+    pub loose: bool,
     /// How wide its lines are on paper, in hundredths of a mm.
     pub weight: u32,
     pub dash: Dash,
@@ -131,7 +171,21 @@ impl ToJson for Drawing {
             .field("layers", &self.layers)
             .field("asks", &self.asks)
             .field("notes", &self.notes)
+            .field_if(!self.blocks.is_empty(), "blocks", &self.blocks)
             .field("items", &self.items);
+    }
+}
+
+impl ToJson for Block {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("name", &self.name).field("items", &self.items);
+    }
+}
+
+impl FromJson for Block {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Block { name: f.req("name")?, items: f.req("items")? })
     }
 }
 
@@ -141,10 +195,20 @@ impl FromJson for Drawing {
         let (unit, moved) = (f.req("unit")?, f.req("moved")?);
         let items: Vec<Drawn> = f.req("items")?;
         let layers: Vec<LayerDef> = f.req("layers")?;
-        if items.iter().any(|i| i.layer >= layers.len()) {
-            return Err(Error::new("an item on a layer that is not there"));
+        let blocks = f.or("blocks", Vec::<Block>::new())?;
+        let all = blocks.iter().map(|b| &b.items).chain([&items]).enumerate();
+        for (before, item) in all.flat_map(|(at, items)| items.iter().map(move |item| (at, item))) {
+            if item.layer >= layers.len() {
+                return Err(Error::new("an item on a layer that is not there"));
+            }
+            if let Body::View(view) = &item.body
+                && !(view.copy && view.of.0.parse().is_ok_and(|of: usize| of < before))
+            {
+                return Err(Error::new("a copy of a block that does not come before it"));
+            }
         }
         Ok(Drawing {
+            blocks,
             layers,
             asks: f.req("asks")?,
             notes: f.req("notes")?,
@@ -185,6 +249,7 @@ impl ToJson for Drawn {
             .field("layer", &layer)
             .field("weight", &self.weight)
             .field_if(self.mark, "mark", &self.mark)
+            .field_if(self.loose, "loose", &self.loose)
             .field_if(!self.dash.is_solid(), "dash", &self.dash)
             .field_if(self.colour.is_some(), "colour", &self.colour)
             .field_if(self.opacity != Opacity::FULL, "opacity", &self.opacity)
@@ -202,6 +267,7 @@ impl FromJson for Drawn {
             layer: f.req::<u32>("layer")? as usize,
             weight: f.req("weight")?,
             mark: f.or("mark", false)?,
+            loose: f.or("loose", false)?,
             dash: f.or("dash", Dash::Solid)?,
             colour: f.opt("colour")?,
             opacity: f.or("opacity", Opacity::FULL)?,

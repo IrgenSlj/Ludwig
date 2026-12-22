@@ -296,3 +296,42 @@ fn a_file_does_not_draw_on_a_locked_layer() {
     let why = r.pad.propose(ask(&lines(TABLES), "Site", None)).unwrap_err().to_string();
     assert!(why.contains("walls is locked"), "{why}");
 }
+
+/// A block of the file is a block here on a sheet of its own, in the same undo: drawn once, its copies on the figure, and what
+/// is on no layer in it is on none here.
+#[test]
+fn a_file_s_blocks_come_in_as_blocks() {
+    let text = "0 SECTION 2 HEADER 9 $INSUNITS 70 4 0 ENDSEC 0 SECTION 2 TABLES 0 LAYER 2 Doors 70 0 62 1 370 50 0 LAYER 2 Glass 70 0 62 3 370 18 0 ENDSEC \
+        0 SECTION 2 BLOCKS 0 BLOCK 2 Leaf 10 5 20 0 0 LINE 8 0 10 5 20 0 11 5 21 900 0 LINE 8 Glass 10 5 20 0 11 25 21 0 0 ENDBLK \
+        0 BLOCK 2 *U7 10 0 20 0 0 INSERT 8 0 2 Leaf 10 0 20 0 0 INSERT 8 0 2 Leaf 10 2000 20 0 41 -1 0 ENDBLK 0 ENDSEC \
+        0 SECTION 2 ENTITIES 0 INSERT 8 Doors 2 *U7 10 100 20 50 50 90 0 INSERT 8 Doors 2 Leaf 10 7 20 0 0 ENDSEC 0 EOF";
+    let mut r = framed();
+    let before = r.pad.book().clone();
+    let p = r.pad.propose(ask(&lines(text), "Leaf", None)).unwrap();
+    let said = p.summary("import_dxf", "sheet-1");
+    assert!(said.contains("makes the figure Leaf with 2 items") && said.contains("drawn once"), "{said}");
+    assert!(json::to_string(p).contains(r#""figures":[{"id":"#));
+    commit(&mut r);
+    let book = r.pad.book();
+    let named = |name: &str| book.sheets.iter().find(|s| s.head.name == name).unwrap_or_else(|| panic!("no {name}"));
+    let (plan, leaf, pair) = (named("Leaf"), named("Leaf 2"), named("U7"));
+    assert_eq!(book.sheets.last().unwrap().head.name, "Leaf", "the figure is on top");
+    assert!(book.sheets[..2].iter().all(ludwig_book::placed::is_block), "and the blocks lie under all");
+    assert!(ludwig_book::placed::is_block(leaf) && ludwig_book::placed::is_block(pair));
+    let of = |s: &ludwig_book::model::Sheet| -> Vec<_> {
+        s.live()
+            .filter_map(|i| if let Body::View(v) = &i.body { Some((v.of.clone(), v.copy, v.mirrored)) } else { None })
+            .collect()
+    };
+    assert_eq!(of(plan), [(pair.id(), true, false), (leaf.id(), true, false)]);
+    assert_eq!(of(pair), [(leaf.id(), true, false), (leaf.id(), true, true)]);
+    let on = |i: &ludwig_book::model::Item| book.layer_of(i).map(|l| l.def.name.clone());
+    assert_eq!(leaf.live().map(on).collect::<Vec<_>>(), [None, Some("Glass".into())]);
+    assert_eq!(plan.live().map(on).collect::<Vec<_>>(), [Some("Doors".into()), Some("Doors".into())]);
+    // As its layer draws it in the file.
+    assert_eq!(leaf.items[0].colour, Some(Colour(0xff_0000)));
+    let count = |book: &ludwig_book::model::Book| book.sheets.iter().filter(|s| !s.head.meta.deleted).count();
+    assert_eq!(count(book), count(&before) + 3);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(count(r.pad.book()), count(&before), "one undo");
+}

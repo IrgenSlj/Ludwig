@@ -1,19 +1,22 @@
 //! A DXF file as a figure, by call (PLAN D2d): what the file's model holds, at true size, on a sheet of its own. What
-//! the reader ([`ludwig_book::dxf::read`]) passes over, changes or moves is named in the proposal's notes.
+//! the reader ([`ludwig_book::dxf::read`]) passes over, changes or moves is named in the proposal's notes. A block of the file
+//! is a block here, on a sheet of its own (R3).
 //!
 //! A native build reads the file's text itself. The page's drafting module is built without the feature `dxf`, so it
 //! does not hold the reader: the files module reads there, and the call takes the drawing it read.
 
 use crate::figure;
 use ludwig_book::Vec2;
-use ludwig_book::dxf::drawing::Drawing;
+use ludwig_book::dxf::drawing::{Drawing, Drawn};
 use ludwig_book::edit::Edit;
+use ludwig_book::frame::Frame;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::{Error, Fields, FromJson, Value};
 use ludwig_book::keyed::Keyed;
 use ludwig_book::layer::{LayerDef, LayerId, Own};
-use ludwig_book::model::{Body, Fill, Place};
+use ludwig_book::model::{Body, Fill, Place, SheetId, SheetKind};
 use ludwig_book::pen::{Opacity, Outline};
+use ludwig_book::placed;
 use ludwig_sketchbook::tool::Cx;
 
 /// Kinds a note spells out: a file may name any number.
@@ -31,7 +34,8 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         Value::Str(text) => read(text, args)?,
         read => Drawing::read(read).map_err(|e| said(e.in_field("dxf")))?,
     };
-    let (sheet, new) = figure::new(fields.req("name").map_err(said)?, cx)?;
+    let figure: String = fields.req("name").map_err(said)?;
+    let (sheet, new) = figure::new(figure.clone(), cx)?;
     // First, as a file may state one unit and be drawn in another: the size shows it.
     if let Some(size) = drawing.size() {
         let (wide, high, one) = (tenths(size.x), tenths(size.y), tenths(drawing.unit));
@@ -43,7 +47,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
             cx.notes.extend(doubt(size, drawing.unit));
         }
     }
-    let Drawing { items, layers, unread, changed, moved, notes, .. } = drawing;
+    let Drawing { items, layers, blocks, unread, changed, moved, notes, .. } = drawing;
     if items.is_empty() {
         let why = if unread.is_empty() { String::new() } else { format!("; not read: {}", kinds(&unread)) };
         return Err(format!("nothing in the file's model can be read{why}"));
@@ -81,18 +85,61 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if !joined.is_empty() {
         cx.notes.push(format!("there already, and what is read follows their look: {}", joined.join(", ")));
     }
-    for item in items {
+    // A block holds copies of those before it, so each is there when a copy names it. They go under every sheet, as a
+    // book opens on the topmost one.
+    let mut made: Vec<SheetId> = Vec::new();
+    let mut names: Vec<String> = Vec::new();
+    for block in blocks {
+        let taken = |name: &str| {
+            let live = cx.book.sheets.iter().filter(|s| !s.head.meta.deleted).map(|s| s.head.name.as_str());
+            live.chain(names.iter().map(String::as_str)).chain([figure.as_str()]).any(|n| n == name)
+        };
+        let base = if block.name.trim().is_empty() { "Block" } else { block.name.trim() };
+        let name = if taken(base) {
+            (2..).map(|n| format!("{base} {n}")).find(|n| !taken(n)).unwrap_or_default()
+        } else {
+            base.to_owned()
+        };
+        let id = SheetId(format!("sheet-{}", cx.ids.item(None).0));
+        let anchor = placed::block_anchor(&id, Frame::plan(Default::default()));
+        edits.push(Edit::AddSheet { id: id.clone(), name: name.clone(), kind: SheetKind::Paper, anchor });
+        edits.push(Edit::MoveSheet { sheet: id.clone(), above: None });
+        lay(cx, &id, block.items, (&layers, &on), &made, &mut edits);
+        made.push(id);
+        names.push(name);
+    }
+    if !made.is_empty() {
+        cx.notes.push(format!("blocks, each drawn once and changed in one place: {}", some(&names)));
+    }
+    lay(cx, &sheet, items, (&layers, &on), &made, &mut edits);
+    // A lock goes on last: nothing is laid on a locked layer.
+    let locked = on.into_iter().zip(&layers).filter(|((id, _), def)| def.locked && cx.book.layer(id).is_none());
+    edits.extend(locked.map(|((id, _), def)| Edit::SetLayer { id, def: def.clone() }));
+    Ok(edits)
+}
+
+/// Lays what was read on `sheet`: on its layers, the file's and then what each is here, with copies of the blocks `made`.
+fn lay(
+    cx: &mut Cx,
+    sheet: &SheetId,
+    items: Vec<Drawn>,
+    (layers, on): (&[LayerDef], &[(LayerId, LayerDef)]),
+    made: &[SheetId],
+    edits: &mut Vec<Edit>,
+) {
+    for mut item in items {
         let id = cx.ids.item(None);
         let mut pen = cx.style.pen;
         pen.dash = item.dash;
         let solid = matches!(&item.body, Body::Hatch(h) if h.fill == Fill::Pattern(Pattern::Solid));
         if let Some((_, there)) = on.get(item.layer) {
-            // What it does not share with its layer in the file is its own here.
+            // What it does not share with its layer in the file is its own here, and all of it when it is on none.
             let file = &layers[item.layer];
+            let same = |shared: bool| shared && !item.loose;
             let look = LayerDef {
-                weight: if item.weight == file.weight { there.weight } else { item.weight },
-                dash: if item.dash == file.dash { there.dash } else { item.dash },
-                colour: if item.colour == file.colour { there.colour } else { item.colour },
+                weight: if same(item.weight == file.weight) { there.weight } else { item.weight },
+                dash: if same(item.dash == file.dash) { there.dash } else { item.dash },
+                colour: if same(item.colour == file.colour) { there.colour } else { item.colour },
                 ..there.clone()
             };
             pen = look.onto(pen, matches!(item.body, Body::Path(_)), Own::default());
@@ -106,16 +153,26 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
                 pen.opacity = item.opacity;
             }
         }
-        let layer = on.get(item.layer).map(|l| l.0.clone());
+        if let Body::View(view) = &mut item.body
+            && let Some(block) = view.of.0.parse().ok().and_then(|at: usize| made.get(at))
+        {
+            view.of = block.clone();
+        }
+        let layer = on.get(item.layer).filter(|_| !item.loose).map(|l| l.0.clone());
         edits.push(Edit::Add { sheet: sheet.clone(), id: id.clone(), pen, layer, body: item.body });
         if item.place != Place::IDENTITY {
             edits.push(Edit::Place { sheet: sheet.clone(), id, place: item.place });
         }
     }
-    // A lock goes on last: nothing is laid on a locked layer.
-    let locked = on.into_iter().zip(&layers).filter(|((id, _), def)| def.locked && cx.book.layer(id).is_none());
-    edits.extend(locked.map(|((id, _), def)| Edit::SetLayer { id, def: def.clone() }));
-    Ok(edits)
+}
+
+/// The first of many names.
+fn some(all: &[String]) -> String {
+    let mut out = all[..all.len().min(KINDS)].join(", ");
+    if all.len() > KINDS {
+        out += &format!(" and {} more", all.len() - KINDS);
+    }
+    out
 }
 
 /// What to try when a building's size came out in mm: many a file states millimetres and is drawn in metres.

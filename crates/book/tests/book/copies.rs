@@ -18,25 +18,25 @@ use ludwig_plane::snap::On;
 
 const RED: u32 = 0xc82020;
 
-fn change(book: &mut Book, edits: Vec<Edit>) {
+pub fn change(book: &mut Book, edits: Vec<Edit>) {
     commit(book, &mut History::default(), edits, st(5)).unwrap();
 }
 
-fn figure(id: &str) -> Anchor {
+pub fn figure(id: &str) -> Anchor {
     placed::block_anchor(&sid(id), Frame::plan(Point3::ORIGIN))
 }
 
-fn copy(of: &str) -> View {
+pub fn copy(of: &str) -> View {
     View::copy(sid(of))
 }
 
 /// The leaf of a door, 900 up from its hinge at the origin, and the quarter turn it swings to the right.
-fn leaf(size: f64, scale: f64) -> Path {
+pub fn leaf(size: f64, scale: f64) -> Path {
     let spans = [Span::Line { to: p(0.0, size) }, Span::Arc { center: p(0.0, 0.0), to: p(size, 0.0), ccw: false }];
     Path::new(path::Path::new(p(0.0, 0.0), &spans, Tol::RESOLUTION).unwrap(), scale)
 }
 
-fn scene() -> (Book, History) {
+pub fn scene() -> (Book, History) {
     let (mut book, mut h) = (Book::new("House"), History::default());
     let edits = vec![
         sheet("plan", Anchor::View { view: "plan".into(), frame: Frame::plan(Point3::ORIGIN) }),
@@ -65,7 +65,7 @@ fn lines(book: &Book, on: &str, id: &str) -> Vec<(Vec<Point2>, f64)> {
     parts.into_iter().filter_map(|part| of(part.geom)).collect()
 }
 
-fn near(got: &[Point2], want: &[Point2]) {
+pub fn near(got: &[Point2], want: &[Point2]) {
     assert_eq!(got.len(), want.len(), "{got:?}");
     assert!(got.iter().zip(want).all(|(a, b)| a.distance(*b) < 1e-9), "{got:?} is not {want:?}");
 }

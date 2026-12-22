@@ -4,6 +4,7 @@ mod copies;
 mod dimension;
 mod dxf;
 mod dxf_blocks;
+mod dxf_copies;
 mod dxf_curves;
 mod dxf_dimensions;
 mod dxf_hatches;

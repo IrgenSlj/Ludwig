@@ -192,7 +192,9 @@ pub fn whole(text: &str) {
         let hex = |h: &str| u64::from_str_radix(h, 16).unwrap();
         records.iter().filter(|r| r.0 == kind).flat_map(|r| all(r, code)).map(hex).collect()
     };
-    let to = [points("DICTIONARY", 350), points("BLOCK_RECORD", 340), points("LAYOUT", 331)];
+    // A block that is no space has no layout.
+    let spaces = points("BLOCK_RECORD", 340).into_iter().filter(|h| *h != 0).collect();
+    let to = [points("DICTIONARY", 350), spaces, points("LAYOUT", 331)];
     assert_eq!(to.each_ref().map(Vec::len), [4, 2, 1]);
     assert!(to.iter().flatten().all(|h| own.contains(h)), "{to:X?}");
     let windows: Vec<_> = records.iter().filter(|r| r.0 == "VIEWPORT").map(|r| all(r, 69)[0].to_owned()).collect();

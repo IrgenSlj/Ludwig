@@ -34,9 +34,9 @@ pub(crate) const PAPER: f64 = 1.0 / CSS_PX_PER_MM;
 const EMPTY: f64 = 5.0;
 
 /// How many copies lie in one another at most. Real drawings stay under ten.
-const DEEPEST: usize = 16;
+pub(crate) const DEEPEST: usize = 16;
 /// What one view shows at most: a file from elsewhere can name more than any drawing has with a few blocks in one another.
-const MOST: usize = 200_000;
+pub(crate) const MOST: usize = 200_000;
 
 /// What the view of a block's own sheet is called, before the sheet's id.
 const BLOCK: &str = "block:";
@@ -60,7 +60,7 @@ pub struct Onto {
 }
 
 impl Onto {
-    const SELF: Onto = Onto { place: Place::IDENTITY, mirrored: false };
+    pub(crate) const SELF: Onto = Onto { place: Place::IDENTITY, mirrored: false };
 
     pub fn apply(&self, p: Point2) -> Point2 {
         self.place.apply(if self.mirrored { over(p) } else { p })
@@ -77,7 +77,7 @@ impl Onto {
     }
 
     /// Where an item with a place of its own lies, once its body is turned over if this mirrors.
-    fn of(&self, place: &Place) -> Place {
+    pub(crate) fn of(&self, place: &Place) -> Place {
         let Place { a, b, t } = *place;
         // A mirror passes through a turn by turning it the other way.
         let place = if self.mirrored { Place { a, b: -b, t: Vec2::new(-t.x, t.y) } } else { *place };
@@ -85,7 +85,7 @@ impl Onto {
     }
 
     /// `body` as this turns it over. The lines that fill an area keep their slope, as a material has one.
-    fn turned<'a>(&self, body: &'a Body) -> Cow<'a, Body> {
+    pub(crate) fn turned<'a>(&self, body: &'a Body) -> Cow<'a, Body> {
         if !self.mirrored {
             return Cow::Borrowed(body);
         }
@@ -222,7 +222,7 @@ fn rescale(body: &mut Body, to: impl Fn(f64) -> f64) {
 }
 
 /// Whether a view shows it, or a copy holds it.
-fn drawn(item: &&Item) -> bool {
+pub(crate) fn drawn(item: &&Item) -> bool {
     matches!(item.body, Body::Path(_) | Body::Hatch(_) | Body::View(_))
 }
 
@@ -328,8 +328,12 @@ pub fn scale(item: &Item) -> Option<f64> {
 
 /// Where a view puts its figure: from model mm to the units of the sheet it lies on; `None` for any other item.
 pub fn onto(item: &Item) -> Option<Onto> {
-    let Body::View(view) = &item.body else { return None };
-    Some(at_scale(view, item.place))
+    matches!(item.body, Body::View(_)).then(|| lies(&item.body, item.place))
+}
+
+/// Where a view at `place` puts its figure; any other body is where it is.
+pub(crate) fn lies(body: &Body, place: Place) -> Onto {
+    if let Body::View(view) = body { at_scale(view, place) } else { Onto { place, mirrored: false } }
 }
 
 fn at_scale(view: &View, place: Place) -> Onto {

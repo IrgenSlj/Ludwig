@@ -21,9 +21,13 @@ What leaves Ludwig and what comes in: sheets, DXF, SVG and PDF, and the module t
   refused until someone names it. A real file stated the wrong one, so an import tells the size it comes to. A site in national coordinates is moved near the origin by whole metres, and told. Things
   on a layer that is off or frozen stay out, as whoever drew the file does not see them. Layers are not kept, nor
   colours but those of solid areas.
-- **Blocks** (D2e) are laid out as plain items when the file is read: Ludwig has no block of its own, and a consultant's plan is
-  there to be measured and traced. Changing one copy changes that one alone. A file whose blocks draw more than a million
-  things is refused.
+- **Blocks** go out and come in as blocks (R3, 2026-12-22; D2e laid them out, as Ludwig had none). Out, a block is written once in
+  true mm and each copy names it; what is on no layer in it is on layer 0 there, which the format gives to the copy. A layer that is
+  hidden is frozen in such a file, since one that is only off still shows what a copy holds on others. In, a block is read once, and again only for a copy that looks
+  otherwise or for one so much larger that its curves would be coarse. A block drawn at its site's coordinates is moved near its
+  own origin. **Laid out as before** where a copy of ours would not draw the same: a block with words in it, a copy stretched one way, and one that turns or
+  scales a pattern of lines, as ours keep their slope and spacing. Both ways of reading are tested against each other line by line; in two
+  drawings of a real house every line of 722 and 793 is where it was. A file whose blocks draw more than a million things is refused.
 - **Paragraphs** (D2h) come in as one label to a line. A label of several lines keeps to the left and has our spacing, so a
   paragraph in the middle of a room, or one spaced to a form, would shift. The price is that its lines are edited one by one.
 - **Free curves** (D2h) come in as arcs that lie within 0.01 mm of them at true size, and that is told. Every command and every file we write
