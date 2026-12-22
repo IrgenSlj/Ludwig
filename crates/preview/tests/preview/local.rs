@@ -43,9 +43,9 @@ fn send(port: u16, head: &str, body: &[u8]) -> (u16, String) {
     tcp.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
     let head = head.replace("PORT", &port.to_string());
     write!(tcp, "{}\r\nConnection: close\r\n\r\n", head.replace('\n', "\r\n")).unwrap();
-    let _ = tcp.write_all(body); // a refused body may meet a closed door
+    tcp.write_all(body).expect("a refused caller can finish its body");
     let mut reply = Vec::new();
-    let _ = tcp.read_to_end(&mut reply);
+    tcp.read_to_end(&mut reply).expect("the whole answer, then the end");
     let reply = String::from_utf8(reply).unwrap();
     let (head, body) = reply.split_once("\r\n\r\n").unwrap();
     (head.split_ascii_whitespace().nth(1).unwrap().parse().unwrap(), body.to_owned())
