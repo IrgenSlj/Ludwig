@@ -39,7 +39,7 @@ ready for use: it changes with each push and may break.
 | Materials (`crates/material`) | Section hatches with an exact clip on lines and arcs, and a metric catalogue |
 | 3D (`crates/engine`, `crates/solid-web`, `apps/pad/solid.js`) | The parts of a book as solids on our own kernel, beside the sheet: made by a typed depth and a pick, following the drawing and its undo, measured on exact surfaces |
 | Kernel qualification (`crates/qualify`) | OCCT 7.9.3 passes the frame-detail fixture, 139 of 139 checks; our own kernel gives its values through the engine and stops at the first cut of one body by another |
-| Own 3D kernel (`crates/math`, `crates/kernel`) | Exact predicates, closed-form intersections, loop areas; bodies of flat and round faces that are checked before use, with exact volume, area and centroid; regions with arcs and holes swept, cut by planes and drawn. 3D runs on it |
+| Own 3D kernel (`crates/math`, `crates/kernel`) | Exact predicates, closed-form intersections, loop areas; bodies of flat and round faces that are checked before use, with exact volume, area and centroid; regions with arcs and holes swept, cut by planes and drawn; two bodies joined or one cut by the other, flat faces so far. 3D runs on it |
 
 The current step and what comes next are in the **Status** paragraph of [PLAN.md](PLAN.md).
 

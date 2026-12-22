@@ -149,16 +149,32 @@ until S3. An arc is drawn in equal parts, the same in both its faces and its edg
 
 At the seam, `KernelAdapter::extrude` takes an outline and its holes. By default it is a prism and one cut for each
 hole, so the comparison kernels work as before. `SolidKernel` sweeps them and fills `FaceInfo::source`, from which the
-engine names each face without looking at its surface. Cuts, occurrences and exchange files are `Unsupported` until K2b
-and K6. Ludwig's 3D mode runs on it.
+engine names each face without looking at its surface. Exchange files are `Unsupported` until K5.
+Ludwig's 3D mode runs on it.
 
 Evidence: both rows of the table above, exact. Section areas of 256 turned prisms, taken from both sides of every
 corner's height, add up to the volume within 1e-7 of it, up to 8 km out. Two openings with their sills and heads in
 line keep names of their own through an edit, undo, redo, the removal of one, and reopening. Natively and on WASI a
 turned section has the same bits. A wall of 900 openings is cut in 1.6 ms and each end split in 48 ms.
 
-A hole swept with the outer loop proves no Boolean operation. Test cut, union and intersection independently at K2b,
-including coincident and near-touching failures.
+### K2b union, cut and common
+
+**Built 2026-12-23** (step S2). `join` makes one body of two and says which face of which body each of its faces is a
+part of (decision "Where two bodies touch is decided once"). Flat faces are cut, by the ends of round parts too: a
+column on a slab, a round pocket. Round faces stay whole or go whole: a contact with one is refused by name until S3.
+Refusals: a contact that hangs on where one looks, a face whose cuts do not close, nothing left, and a result that is
+no solid, with the place in mm. `Body::placed` moves, turns or mirrors a body.
+
+At the seam `cut` keeps the name of each face of the target that stays in one piece; the tool's faces have none yet.
+The [arched frame's qualification](../fixtures/modeling/frame-detail.md) passes on our kernel, 99 checks, all but the
+exchange files (K5).
+
+A piece's side is judged by the solid angle the other body covers, seen from inside the piece. A face seen edge-on
+counts for nothing: before, rounding could give its triangles a side when the point was in line with two of its
+corners. The body checker uses the same function, so it is mended too.
+
+Evidence: in the decision. Of 39 deliberate breaks no test sees three, which are guards that change no result. The
+100th opening in a wall is cut in 4.6 ms, 1.3 of them the check of the result; the 400th in 21 ms.
 
 ## Numeric model (K0, built)
 

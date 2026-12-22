@@ -1,12 +1,12 @@
 //! The kernel through Ludwig's 3D seam only, as the engine sees it.
 
-use ludwig_geometry::DVec2;
 use ludwig_geometry::kernel::{
     CurveKind, Deflection, FaceSource, KernelAdapter, KernelErrorCode, SectionPlane, ShapeKey, Surface, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile, Segment, SegmentId};
 use ludwig_geometry::units::PositiveDepthMm;
+use ludwig_geometry::{DVec2, DVec3};
 use ludwig_kernel::SolidKernel;
 
 const DRAW: Deflection = Deflection { linear_mm: 0.1, angular_rad: 0.2 };
@@ -181,14 +181,59 @@ fn a_round_side_through_the_seam() {
     assert!(k.prism(&half_disc(9e-2), 2.0, depth(4.0)).is_ok());
 }
 
+/// A cut keeps what made each face of the target while it is in one piece; the tool's faces have no name of their own.
+#[test]
+fn a_cut_keeps_the_target_s_names() {
+    let mut k = SolidKernel::default();
+    let plate = k.prism(&rect((0.0, 0.0), (100.0, 60.0)), 0.0, depth(20.0)).unwrap();
+    let sources = |k: &mut SolidKernel, s| k.faces(s).unwrap().iter().map(|f| f.source).collect::<Vec<_>>();
+    let before = sources(&mut k, plate);
+    let notch = k.prism(&rect((40.0, -10.0), (60.0, 20.0)), -1.0, depth(30.0)).unwrap();
+    let cut = k.cut(plate, notch).unwrap();
+    let after = sources(&mut k, cut);
+    // The front is in two, so neither half is it.
+    let front = Some(FaceSource::Side { profile: 0, segment: 0 });
+    let kept: Vec<_> = before.iter().copied().filter(|s| *s != front).collect();
+    assert_eq!(after.iter().copied().flatten().collect::<Vec<_>>(), kept.into_iter().flatten().collect::<Vec<_>>());
+    assert_eq!(after.iter().filter(|s| s.is_none()).count(), 2 + 3);
+    let slot = k.prism(&rect((40.0, -10.0), (60.0, 70.0)), -1.0, depth(30.0)).unwrap();
+    let two = k.cut(plate, slot).unwrap();
+    let v = k.validate(two).unwrap();
+    assert_eq!((v.solids, v.shells, v.is_single_closed_solid()), (2, 2, false));
+    assert_eq!(k.cut(plate, plate).unwrap_err().code, KernelErrorCode::InvalidInput);
+}
+
+/// An occurrence lies where its placement says, mirrored or not, and keeps its names and its measure.
+#[test]
+fn an_occurrence_is_the_same_body_elsewhere() {
+    let mut k = SolidKernel::default();
+    let shape = k.prism(&half_disc(0.0), 2.0, depth(4.0)).unwrap();
+    let (m, faces) = (k.mass(shape).unwrap(), k.faces(shape).unwrap());
+    let (c, s) = (0.6, 0.8);
+    let (x, y, to) = (DVec3::new(c, s, 0.0), DVec3::new(0.0, 0.0, 1.0), DVec3::new(5e6, -3e6, 700.0));
+    for z in [x.cross(y), -x.cross(y)] {
+        let at = Placement::from_axes(x, y, z, to).unwrap();
+        let there = k.place(shape, &at).unwrap();
+        let got = k.mass(there).unwrap();
+        assert!(
+            (got.volume_mm3 - m.volume_mm3).abs() < 1e-6 && (got.surface_area_mm2 - m.surface_area_mm2).abs() < 1e-6
+        );
+        assert!(DVec3::from_array(got.centroid).distance(at.transform_point(DVec3::from_array(m.centroid))) < 1e-6);
+        let moved = k.faces(there).unwrap();
+        assert!(moved.iter().zip(&faces).all(|(a, b)| a.source == b.source && (a.area_mm2 - b.area_mm2).abs() < 1e-6));
+        assert_eq!(k.validate(there).unwrap(), k.validate(shape).unwrap());
+    }
+}
+
 #[test]
 fn what_it_cannot_do_it_says() {
     let (mut k, shape) = frame();
     let pin = k.prism(&half_disc(0.0), 0.0, depth(1.0)).unwrap();
+    let block = k.prism(&rect((3.0, 1.0), (7.0, 9.0)), -1.0, depth(3.0)).unwrap();
     let codes = [
         k.section(pin, &SectionPlane { origin: [5.0, 2.0, 0.5], normal: [1.0, 0.0, 1.0] }).unwrap_err().code,
-        k.cut(shape, shape).unwrap_err().code,
-        k.place(shape, &Placement::identity()).unwrap_err().code,
+        k.cut(pin, block).unwrap_err().code,
+        k.read_step(std::path::Path::new("none.step")).unwrap_err().code,
     ];
     assert_eq!(codes, [KernelErrorCode::Unsupported; 3]);
     k.release(shape);

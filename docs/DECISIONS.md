@@ -20,6 +20,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - Kernel numeric model (2026-12-11)
 - A corner is stored, a face keeps its plane (K1, 2026-12-21)
 - A cut is taken just above its plane (K2a, 2026-12-22)
+- Where two bodies touch is decided once (S2, 2026-12-23)
 - An edge may be an arc, and no face goes right round (S1, 2026-12-22)
 - Topology references are generative names (2026-12-09)
 

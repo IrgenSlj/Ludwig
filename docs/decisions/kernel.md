@@ -165,6 +165,24 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   little, which measures another section than the one asked for.
 - **Would reverse:** a drawing rule that needs both sides of the plane at once. Then the caller takes both cuts.
 
+## Where two bodies touch is decided once (S2, 2026-12-23)
+
+- **Decision:** a union, a cut or a common part first decides, with the tolerances, every place where the two bodies
+  touch: corners with corners first, then corners with edges and faces, then edges with edges and faces. Each place is one
+  node, known by its part of each body. After that places are only sorted: edges and faces are split at the nodes, each
+  piece stays or goes by where it lies to the other body, and the pieces of a face are joined again. `Body::new` judges
+  the result, and what does not pass is a refusal that names the parts or the place.
+- **Why:** the same question asked twice can get two answers, and a body made from both has a hole in it. One answer that
+  is wrong gives a result the checks refuse, never a wrong solid.
+- **Evidence:** blocks on a grid, whose cells say what must come out: 20,000 random chains each, as drawn and turned up to
+  8.5 km out, give the volume of their cells and are refused only when the cells touch in an edge or a corner alone. The
+  same moved by up to three millionths of a mm: never a wrong volume. Slanting bodies: |A∪B| + |A∩B| = |A| + |B|. The frame
+  cut from a box has the swept one's edges, face by face and by name.
+- **Known limit:** one face that would pass a corner twice is refused, though the solid is sound (3 of 21,000 joins).
+- **Rejected:** a tiny shift to break ties: flush faces are the usual case in a building, and it leaves slivers there.
+  Exact signs on the planes alone: a hipped roof turned by any angle has corners no plane passes exactly.
+- **Would reverse:** curved cuts (S3) that need a contact no point can stand for.
+
 ## An edge may be an arc, and no face goes right round (S1, 2026-12-22)
 
 - **Decision:** a body keeps each arc once: its centre, axis and two end vertices, counter-clockwise about the axis. An

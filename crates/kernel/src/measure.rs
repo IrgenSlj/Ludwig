@@ -60,6 +60,13 @@ impl Body {
     }
 }
 
+impl Body {
+    /// How many separate solids it is: its shells that are no cavities.
+    pub fn solids(&self) -> usize {
+        (0..self.shells).filter(|s| volume(self, *s) > 0.0).count()
+    }
+}
+
 /// The volume one shell goes round: negative when its faces look inwards.
 pub(crate) fn volume(body: &Body, shell: usize) -> f64 {
     let o = body.vertices[0].at;

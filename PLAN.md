@@ -12,7 +12,7 @@ bottom left.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
 - **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Families are built (R5), and
-  group 4 is done: the owner tests it on the test site. Next: S2, group 5 of [the six groups](#the-order-six-groups-v123-owner-2026-12-22). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+  group 4 is done: the owner tests it on the test site. S2 is done: our kernel joins and cuts bodies with flat faces. Next: S3, group 5 of [the six groups](#the-order-six-groups-v123-owner-2026-12-22). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -67,7 +67,7 @@ The owner tests now.
 
 | Step | Work | Done when |
 |---|---|---|
-| S2 | Union, cut and common of flat faces, on bodies that may have curved ones elsewhere | The arched-frame qualification passes on our kernel, STEP aside (K5). The flat frame cut from a box equals the swept one in volume, faces, winding and names. Near-coincident and touching cases give a checked body or a named refusal. First test: a box standing in the notch of a U-shaped prism is two shells. |
+| S2 | Union, cut and common of flat faces, on bodies that may have curved ones elsewhere | Done 2026-12-23: the arched-frame qualification passes on our kernel, exchange files aside (K5); the frame cut from a box equals the swept one, edge by edge and by name; blocks a hair apart give a checked body or a named refusal ([KERNEL](docs/KERNEL.md#k2b-union-cut-and-common)). |
 | S3 | Cuts through curved faces | A round column and a curved wall with an opening match closed forms and OCCT. |
 
 **6. Apart from the rest**
@@ -215,7 +215,7 @@ extrude, cut, instance, edit a shared dimension, section, STEP out and back. The
   with identical numbers on repeated runs. Without `--features occt` the command exits 3. Another program built on OCCT
   7.8.1 read both STEP files with the same bounds, volume and two R1275 edges.
 - **Truck 0.6 failed** 22 of 88 checks and 5 steps, and went with step S1 (2026-12-22); its findings are in git, `crates/geometry-truck/README.md` at `2db1b58`.
-- **Ours** gives both fixtures' values, the arched one too, through the engine; the full run of steps waits for S2.
+- **Ours** gives both fixtures' values, the arched one too, through the engine, and since S2 passes the full run of steps but the exchange files (99 checks).
 - The kernel runs on a worker thread; past `--timeout` seconds the report ends with a failing `watchdog` step.
 
 Open:

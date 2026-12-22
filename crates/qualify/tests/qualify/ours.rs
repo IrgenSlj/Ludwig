@@ -1,6 +1,5 @@
-//! The fixture on Ludwig's own kernel: the run streams exactly what its report records. The kernel can't cut one body by
-//! another before step S2 (docs/KERNEL.md), so the run ends there, by name, and is no pass. `crates/engine` holds the
-//! fixture's values on this kernel, as it sweeps the opening with the outline.
+//! The fixture on Ludwig's own kernel: the run streams exactly what its report records. Every step and
+//! check of it passes but the exchange files, which the kernel cannot write before K5 (docs/KERNEL.md), so it is no pass.
 
 use ludwig_geometry::kernel::KernelErrorCode;
 use ludwig_kernel::SolidKernel;
@@ -9,7 +8,7 @@ use ludwig_qualify::report::Verdict;
 use ludwig_qualify::runner::{self, Event};
 
 #[test]
-fn a_run_on_our_kernel_streams_its_report_and_says_where_it_stops() {
+fn a_run_on_our_kernel_passes_all_but_exchange() {
     let fixture = Fixture::load(&default_fixture_path()).expect("fixture");
     let mut streamed = (vec![], vec![]);
     let report = runner::run_observed(&fixture, &mut SolidKernel::default(), &std::env::temp_dir(), &mut |e| match e {
@@ -20,9 +19,12 @@ fn a_run_on_our_kernel_streams_its_report_and_says_where_it_stops() {
     let checks: Vec<_> = report.checks.iter().map(|c| c.id.clone()).collect();
     assert_eq!(streamed, (steps, checks));
 
-    let names: Vec<_> = streamed.0.iter().map(|(name, ok)| (name.as_str(), *ok)).collect();
-    assert_eq!(names, [("base.prism", true), ("base.cutter", true), ("base.cut", false)]);
-    let why = report.steps[2].error.as_ref().expect("a reason");
-    assert!(format!("{why:?}").contains(KernelErrorCode::Unsupported.as_str()), "{why:?}");
+    let failed: Vec<_> = streamed.0.iter().filter(|(_, ok)| !ok).map(|(name, _)| name.as_str()).collect();
+    assert_eq!(failed, ["step.mm.write", "step.m.write"]);
+    let why = report.steps.iter().filter_map(|s| s.error.as_ref());
+    assert!(why.clone().count() == 2 && why.into_iter().all(|w| w.contains(KernelErrorCode::Unsupported.as_str())));
+    let wrong: Vec<_> = report.checks.iter().filter(|c| !c.pass).collect();
+    assert!(wrong.is_empty(), "{wrong:?}");
+    assert!(report.checks.len() > 80, "{}", report.checks.len());
     assert_eq!(report.verdict, Verdict::Fail);
 }

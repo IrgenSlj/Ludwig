@@ -1,10 +1,12 @@
-//! This kernel behind Ludwig's 3D seam. A shape is a swept body with what made each face.
+//! This kernel behind Ludwig's 3D seam. A shape is a body with what made each face, as far as that is known.
 //!
-//! What it cannot do yet it says: cuts, slanting sections of round faces, occurrences and exchange files are
+//! What it cannot do yet it says: cuts through round faces, slanting sections of them and exchange files are
 //! `Unsupported`.
 
+use crate::body::Body;
+use crate::boolean::{Join, Operand, Refusal, join};
 use crate::section::{CutLoop, Unclear};
-use crate::sweep::{Source, Sweep, sweep};
+use crate::sweep::{Source, sweep};
 use crate::triangles::Fineness;
 use ludwig_geometry::kernel::{
     BackendInfo, Bounds, CurveKind, Deflection, DisplayMesh, EdgeInfo, FaceInfo, FaceSource, KernelAdapter,
@@ -17,15 +19,20 @@ use ludwig_geometry::units::{LengthUnit, PositiveDepthMm};
 use ludwig_math::area::Span;
 use ludwig_math::curve::{Arc3, Plane};
 use ludwig_math::tol::{RESOLUTION, Tol};
-use ludwig_math::transform::Frame;
+use ludwig_math::transform::{Frame, Transform};
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
 use std::collections::HashMap;
 use std::path::Path;
 
+struct Shape {
+    body: Body,
+    sources: Vec<Option<FaceSource>>,
+}
+
 /// One session of our own kernel.
 #[derive(Default)]
 pub struct SolidKernel {
-    shapes: HashMap<u32, Sweep>,
+    shapes: HashMap<u32, Shape>,
     last: u32,
 }
 
@@ -80,9 +87,15 @@ fn ring(profile: &Profile) -> (Vec<(Point2, Span)>, f64) {
 }
 
 impl SolidKernel {
-    fn get(&self, shape: ShapeKey, op: &str) -> Result<&Sweep, KernelError> {
+    fn get(&self, shape: ShapeKey, op: &str) -> Result<&Shape, KernelError> {
         let unknown = || KernelError::new(Code::InvalidInput, op, format!("unknown shape {}", shape.0));
         self.shapes.get(&shape.0).ok_or_else(unknown)
+    }
+
+    fn keep(&mut self, body: Body, sources: Vec<Option<FaceSource>>) -> ShapeKey {
+        self.last += 1;
+        self.shapes.insert(self.last, Shape { body, sources });
+        ShapeKey(self.last)
     }
 }
 
@@ -124,24 +137,64 @@ impl KernelAdapter for SolidKernel {
             let all: Vec<String> = faults.iter().map(ToString::to_string).collect();
             refused(all.join("; "))
         })?;
-        self.last += 1;
-        self.shapes.insert(self.last, made);
-        Ok(ShapeKey(self.last))
+        let source = |s: &Source| match *s {
+            Source::Start => FaceSource::Start,
+            Source::End => FaceSource::End,
+            Source::Side { ring, span } => FaceSource::Side { profile: ring, segment: span },
+        };
+        let sources = made.sources.iter().map(|s| Some(source(s))).collect();
+        Ok(self.keep(made.body, sources))
     }
 
-    fn cut(&mut self, _: ShapeKey, _: ShapeKey) -> Result<ShapeKey, KernelError> {
-        unsupported("cut", "one body cut by another")
+    fn cut(&mut self, target: ShapeKey, tool: ShapeKey) -> Result<ShapeKey, KernelError> {
+        let (of, by) = (self.get(target, "cut")?, self.get(tool, "cut")?);
+        let made = join(&of.body, &by.body, Join::Cut).map_err(|e| {
+            let code = match e {
+                Refusal::Round { .. } => Code::Unsupported,
+                Refusal::Nothing => Code::InvalidInput,
+                _ => Code::InvalidResult,
+            };
+            KernelError::new(code, "cut", e.to_string())
+        })?;
+        // A face of the target in several pieces has no single successor, and the tool's own faces were no part of it.
+        let whole = |s: &(Operand, usize)| made.sources.iter().filter(|o| *o == s).count() == 1;
+        let source = |s: &(Operand, usize)| of.sources[s.1].filter(|_| s.0 == Operand::First && whole(s));
+        let sources = made.sources.iter().map(source).collect();
+        Ok(self.keep(made.body, sources))
     }
 
-    fn place(&mut self, _: ShapeKey, _: &Placement) -> Result<ShapeKey, KernelError> {
-        unsupported("place", "an occurrence of a body")
+    fn place(&mut self, shape: ShapeKey, at: &Placement) -> Result<ShapeKey, KernelError> {
+        let of = self.get(shape, "place")?;
+        let axis =
+            |v: ludwig_geometry::DVec3| Dir3::new(Vec3::new(v.x, v.y, v.z)).expect("a placement's axes have length 1");
+        let (basis, o) = (at.basis(), at.origin());
+        let (x, y) = (axis(basis.x_axis), axis(basis.y_axis));
+        let up = Dir3::new(x.vec().cross(y.vec())).expect("a placement's axes are square to each other");
+        let turn = Transform::from_frame(&Frame::new(Point3::new(o.x, o.y, o.z), up, Some(x)));
+        let mirror = Transform::mirror(Point3::ORIGIN, Dir3::Z);
+        let by = if at.is_mirrored() { mirror.then(&turn) } else { turn };
+        let body = of.body.placed(&by).map_err(|faults| {
+            let all: Vec<String> = faults.iter().map(ToString::to_string).collect();
+            KernelError::new(Code::InvalidResult, "place", all.join("; "))
+        })?;
+        let sources = of.sources.clone();
+        Ok(self.keep(body, sources))
     }
 
     fn validate(&mut self, shape: ShapeKey) -> Result<Validity, KernelError> {
-        // Only a body that has passed every check is ever kept, and a sweep makes one solid.
-        let c = self.get(shape, "validate")?.body.counts();
+        // Only a body that has passed every check is ever kept.
+        let body = &self.get(shape, "validate")?.body;
+        let c = body.counts();
         let [shells, faces, edges, vertices] = [c.shells, c.faces, c.edges, c.vertices].map(|n| n as u32);
-        Ok(Validity { valid: true, solids: 1, shells, closed_shells: shells, faces, edges, vertices })
+        Ok(Validity {
+            valid: true,
+            solids: body.solids() as u32,
+            shells,
+            closed_shells: shells,
+            faces,
+            edges,
+            vertices,
+        })
     }
 
     fn mass(&mut self, shape: ShapeKey) -> Result<MassProps, KernelError> {
@@ -203,7 +256,7 @@ impl KernelAdapter for SolidKernel {
 
     fn faces(&mut self, shape: ShapeKey) -> Result<Vec<FaceInfo>, KernelError> {
         let s = self.get(shape, "faces")?;
-        let info = |(i, source): (usize, &Source)| {
+        let info = |(i, source): (usize, &Option<FaceSource>)| {
             let surface = match s.body.faces[i].surface {
                 crate::draft::Surface::Plane(p) => {
                     let n = p.normal().vec();
@@ -214,15 +267,7 @@ impl KernelAdapter for SolidKernel {
                     Surface::Cylinder { origin: xyz(c.axis.origin), axis: [n.x, n.y, n.z], radius: c.radius }
                 }
             };
-            FaceInfo {
-                surface,
-                area_mm2: s.body.face_area(i).unwrap_or_default(),
-                source: Some(match *source {
-                    Source::Start => FaceSource::Start,
-                    Source::End => FaceSource::End,
-                    Source::Side { ring, span } => FaceSource::Side { profile: ring, segment: span },
-                }),
-            }
+            FaceInfo { surface, area_mm2: s.body.face_area(i).unwrap_or_default(), source: *source }
         };
         Ok(s.sources.iter().enumerate().map(info).collect())
     }
