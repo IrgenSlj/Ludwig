@@ -44,7 +44,7 @@ fn book(anchor: Anchor, rect: Option<Rect>, items: Vec<(&str, Pen, Body, Place)>
 }
 
 fn page(book: &Book) -> Result<Page, Unpaged> {
-    Page::of(book.sheet(&SheetId(SHEET.into())).unwrap())
+    Page::of(book, book.sheet(&SheetId(SHEET.into())).unwrap())
 }
 
 fn path(start: Point2, spans: &[Span]) -> Body {

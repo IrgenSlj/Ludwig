@@ -146,7 +146,7 @@ fn file_round_trip_is_byte_stable() {
 fn eraser_and_lasso() {
     let (book, _) = base();
     let s = book.sheet(&sheet()).unwrap();
-    let shapes: Vec<_> = s.live().map(|i| (i.meta.id.clone(), Shape::of(i))).collect();
+    let shapes: Vec<_> = s.live().map(|i| (i.meta.id.clone(), Shape::of(&book, i))).collect();
     // A short vertical swipe at x = 50 between y = 15 and y = 25 touches only the line at y = 20.
     let hit: Vec<_> = shapes
         .iter()
@@ -160,13 +160,13 @@ fn eraser_and_lasso() {
 
     let loop_ =
         [Point2::new(-10.0, -10.0), Point2::new(110.0, -10.0), Point2::new(110.0, 30.0), Point2::new(-10.0, 30.0)];
-    let ids = |mode| lasso(s, &loop_, mode).iter().map(|i| i.meta.id.clone()).collect::<Vec<_>>();
+    let ids = |mode| lasso(&book, s, &loop_, mode).iter().map(|i| i.meta.id.clone()).collect::<Vec<_>>();
     assert_eq!(ids(Take::Inside), ["i0", "i1"]);
     let cut = [Point2::new(50.0, -10.0), Point2::new(150.0, -10.0), Point2::new(150.0, 50.0), Point2::new(50.0, 50.0)];
-    assert!(lasso(s, &cut, Take::Inside).is_empty());
-    assert_eq!(lasso(s, &cut, Take::Touch).len(), 3);
+    assert!(lasso(&book, s, &cut, Take::Inside).is_empty());
+    assert_eq!(lasso(&book, s, &cut, Take::Touch).len(), 3);
     // The same boxes as windows: dragged right takes what is inside, dragged left what it touches.
-    let w = |a: Point2, b: Point2| Window { from: a, to: b }.items(s).len();
+    let w = |a: Point2, b: Point2| Window { from: a, to: b }.items(&book, s).len();
     assert_eq!(w(loop_[0], loop_[2]), 2);
     assert_eq!(w(cut[2], cut[0]), 3);
     assert_eq!(w(cut[0], cut[2]), 0);

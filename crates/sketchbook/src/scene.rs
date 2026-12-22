@@ -24,6 +24,7 @@ use ludwig_book::hit::Shape;
 use ludwig_book::keyed::Keyed;
 use ludwig_book::model::{Book, ItemId, MIN_OPACITY, Rect, Sheet, SheetHead, SheetId, SheetKind};
 use ludwig_book::paint::{self, Part};
+use ludwig_book::placed;
 use ludwig_book::within::Within;
 
 /// A shown item or sheet.
@@ -119,6 +120,8 @@ struct Look {
     dark: bool,
     /// A stroke whose stretches all lie on the paper, so its ink stops at the paper's edge.
     cut: bool,
+    /// The state of the figure a view shows.
+    seen: u64,
 }
 
 /// An item as sent, and the sync pass that last found it in the book.
@@ -213,16 +216,16 @@ impl Scene {
             let mut fresh = Vec::new();
             // Geometry for the whole sheet first, so new items are sorted into the cache once; the loop then reads it
             // only for what it sends.
-            cache.fill(&sid, sheet.live());
+            cache.fill(book, &sid, sheet.live());
             for item in sheet.live() {
                 let (version, nonce) = (item.meta.version, item.meta.nonce);
                 // Asked again only when the stroke or its paper changed.
                 let known = slot.items.get(&item.meta.id).map(|s| s.look);
                 let cut = match known.filter(|l| same_ground && (l.version, l.nonce) == (version, nonce)) {
                     Some(look) => look.cut,
-                    None => matches!(&cache.get(&sid, item).shape, Shape::Stretches(all) if ground.cuts(all)),
+                    None => matches!(&cache.get(book, &sid, item).shape, Shape::Stretches(all) if ground.cuts(all)),
                 };
-                let look = Look { version, nonce, dark: slot.dark, cut };
+                let look = Look { version, nonce, dark: slot.dark, cut, seen: placed::seen(book, item) };
                 let (handle, send) = match slot.items.get_mut(&item.meta.id) {
                     Some(s) => {
                         let send = s.look != look;
@@ -236,7 +239,7 @@ impl Scene {
                     }
                 };
                 if send {
-                    let d = cache.get(&sid, item);
+                    let d = cache.get(book, &sid, item);
                     let parts = if slot.dark { ground::on_dark(&d.parts) } else { d.parts.clone() };
                     let parts = if cut { paint::cut(parts) } else { parts };
                     self.queue(Upsert { handle, sheet: slot.handle, parts });

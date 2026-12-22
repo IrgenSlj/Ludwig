@@ -6,7 +6,7 @@ use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::model::{
     Anchor, Body, Book, DEFAULT_VEIL, Dash, Dimension, DimensionKind, Edge, EdgeInk, Fill, Guide, Hatch, Image, Item,
-    Line, MEASURES, Meta, Note, Number, Path, Place, Rect, Sample, Sheet, SheetHead, Size, Stroke,
+    Line, MEASURES, Meta, Note, Number, Path, Place, Rect, Sample, Sheet, SheetHead, SheetId, Size, Stroke, View,
 };
 use crate::pen::{Opacity, Outline, StoredMedium};
 use crate::refs::{CurveRef, Ref};
@@ -280,6 +280,7 @@ enum BodyKind {
     Note,
     Dimension,
     Image,
+    View,
     /// A hatch as an earlier book named it: read, never written.
     Fill,
 }
@@ -291,6 +292,7 @@ names!(BodyKind {
     Note: "note",
     Dimension: "dimension",
     Image: "image",
+    View: "view",
     Fill: "fill",
 });
 
@@ -357,6 +359,7 @@ impl ToJson for Body {
             Body::Image(i) => {
                 o.field("kind", &BodyKind::Image).field("hash", &i.hash).field("w", &i.w).field("h", &i.h)
             }
+            Body::View(v) => o.field("kind", &BodyKind::View).field("of", &v.of.0).field("scale", &v.scale),
         };
     }
 }
@@ -490,6 +493,13 @@ impl FromJson for Body {
                 })
             }
             BodyKind::Image => Body::Image(Image { hash: f.req("hash")?, w: f.req("w")?, h: f.req("h")? }),
+            BodyKind::View => {
+                let view = View { of: SheetId(f.req("of")?), scale: f.req("scale")? };
+                if view.scale <= 0.0 {
+                    return Err(Error::new("N of 1:N, above zero").in_field("scale"));
+                }
+                Body::View(view)
+            }
         })
     }
 }
@@ -609,6 +619,7 @@ mod tests {
             sticky: Some(Sticky::Mint),
         }));
         again(Body::Image(crate::model::Image { hash: "0f".repeat(32), w: 1280, h: 720 }));
+        again(Body::View(View { of: SheetId("plan".into()), scale: 50.0 }));
     }
 
     #[test]

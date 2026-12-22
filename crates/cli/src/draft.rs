@@ -142,7 +142,7 @@ fn issued(args: &[String], pdf: bool) -> Result<(), String> {
     let book = read(path)?;
     let sheet = book.sheet(&SheetId(sheet.clone())).filter(|s| !s.head.meta.deleted);
     let sheet = sheet.ok_or_else(|| format!("no live sheet {:?}", args[1]))?;
-    let page = Page::of(sheet).map_err(|why| why.to_string())?;
+    let page = Page::of(&book, sheet).map_err(|why| why.to_string())?;
     let bytes = if pdf { page::pdf::pdf(&page) } else { page::svg::svg(&page).into_bytes() };
     io::stdout().lock().write_all(&bytes).map_err(|e| format!("writing the page: {e}"))?;
     let left: Vec<_> = page.left_out.iter().map(|id| id.0.as_str()).collect();

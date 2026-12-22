@@ -379,7 +379,7 @@ fn scale_by_picked_lengths_matches_a_numeric_factor_and_its_preview() {
     assert_eq!(path(scaled).end(), pivot + (last - pivot) * 2.0);
     let mut parts = draft.parts;
     parts.retain(|p| p.colour != ludwig_sketchbook::tool::GUIDE);
-    assert_eq!(parts, ludwig_book::cache::Derived::of(scaled).parts);
+    assert_eq!(parts, ludwig_book::cache::Derived::of(hand.pad.book(), scaled).parts);
     hand.cmd(r#"{"do":"undo"}"#);
     assert_eq!(path(hand.sheet().item(&id).unwrap()), path(&original));
 

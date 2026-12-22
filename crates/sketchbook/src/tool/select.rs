@@ -78,7 +78,7 @@ impl Select {
         };
         let moving = d != Vec2::ZERO;
         for item in sheet.live().filter(|i| self.selected.iter().any(|s| s.0 == i.meta.id)) {
-            let derived = cx.cache.get(cx.sheet, item);
+            let derived = cx.cache.get(cx.book, cx.sheet, item);
             if moving {
                 draft.parts.extend(derived.parts.iter().map(|p| p.moved(d)));
                 if !copy {
@@ -243,8 +243,9 @@ impl Tool for Select {
                         if ink <= SLOP_PX * cx.units_per_px {
                             self.tap(p.at, shift, cx);
                         } else if let Some(sheet) = cx.book.sheet(cx.sheet) {
-                            let ids =
-                                hit::lasso(sheet, &path, Take::Touch).into_iter().map(|i| ItemId(i.meta.id.clone()));
+                            let ids = hit::lasso(cx.book, sheet, &path, Take::Touch)
+                                .into_iter()
+                                .map(|i| ItemId(i.meta.id.clone()));
                             self.pick(ids.collect(), shift);
                         }
                     }
@@ -253,7 +254,7 @@ impl Tool for Select {
                         if (b.max - b.min).x.max((b.max - b.min).y) <= SLOP_PX * cx.units_per_px {
                             self.tap(p.at, shift, cx);
                         } else if let Some(sheet) = cx.book.sheet(cx.sheet) {
-                            let ids = w.items(sheet).into_iter().map(|i| ItemId(i.meta.id.clone()));
+                            let ids = w.items(cx.book, sheet).into_iter().map(|i| ItemId(i.meta.id.clone()));
                             self.pick(ids.collect(), shift);
                         }
                     }

@@ -208,6 +208,8 @@ pub fn item(item: &Item, line: &[Node]) -> Vec<Part> {
             let geom = Geom::Image { corners: i.corners().map(|c| place.apply(c)), hash: i.hash.clone() };
             vec![Part { geom, colour: colour(pen) }]
         }
+        // Drawn from its figure, which only the book has: [`crate::placed`].
+        Body::View(_) => Vec::new(),
     }
 }
 

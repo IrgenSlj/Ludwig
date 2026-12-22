@@ -9,3 +9,4 @@ mod page;
 mod paths;
 mod properties;
 mod section;
+mod views;

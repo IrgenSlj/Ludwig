@@ -9,7 +9,7 @@
 
 use crate::cache::Derived;
 use crate::dash;
-use crate::model::{ItemId, Place, Rect, Sheet};
+use crate::model::{Book, ItemId, Place, Rect, Sheet};
 use crate::paint::{Geom, Rgba};
 use crate::{Point2, Vec2};
 use ludwig_math::tol::Tol;
@@ -82,7 +82,8 @@ impl std::fmt::Display for Unpaged {
 }
 
 impl Page {
-    pub fn of(sheet: &Sheet) -> Result<Page, Unpaged> {
+    /// The page of `sheet`, a sheet of `book`, whose figures its views show.
+    pub fn of(book: &Book, sheet: &Sheet) -> Result<Page, Unpaged> {
         let anchor = &sheet.head.anchor;
         if anchor.paper_per_unit() != Some(1.0) {
             return Err(Unpaged::NotPaper);
@@ -92,7 +93,7 @@ impl Page {
             Page { size: rect.max - rect.min, scale: anchor.world_per_unit(), marks: Vec::new(), left_out: Vec::new() };
         for item in sheet.live() {
             let mut whole = true;
-            for part in Derived::of(item).parts {
+            for part in Derived::of(book, item).parts {
                 match ink(&part.geom, &rect)
                     .map_err(|fault| Unpaged::Path { item: ItemId(item.meta.id.clone()), fault })?
                 {

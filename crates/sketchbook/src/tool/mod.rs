@@ -346,7 +346,7 @@ pub fn under(cx: &mut Cx, p: Point2, tol: f64) -> Vec<ItemId> {
         .live()
         .rev()
         .filter(|item| {
-            let d = cx.cache.get(cx.sheet, item);
+            let d = cx.cache.get(cx.book, cx.sheet, item);
             d.bounds.is_some_and(|b| b.grow(tol).contains(&probe)) && d.shape.touches(p, tol)
         })
         .map(|item| ItemId(item.meta.id.clone()))

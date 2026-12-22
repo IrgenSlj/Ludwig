@@ -142,7 +142,7 @@ fn a_path_is_drawn_and_hit_along_its_arcs() {
     let (mut book, mut h) = plan();
     commit(&mut book, &mut h, vec![add(drawn(0.5))], st(2)).unwrap();
     let item = book.sheet(&SheetId("s".into())).unwrap().item(&ItemId("room".into())).unwrap();
-    let derived = Derived::of(item);
+    let derived = Derived::of(&book, item);
     let Shape::Path { path, .. } = &derived.shape else { panic!("expected an analytic hit shape") };
     let [part] = &derived.parts[..] else { panic!("expected one analytic stroke") };
     let ludwig_book::paint::Geom::Path { path: drawn, .. } = &part.geom else { panic!("expected an analytic stroke") };
@@ -166,7 +166,7 @@ fn analytic_pick_and_sweep_follow_the_arc_at_the_old_chords_maximum_error() {
     commit(&mut book, &mut h, vec![edit], st(2)).unwrap();
     let mut item = book.sheet(&SheetId("s".into())).unwrap().item(&ItemId("room".into())).unwrap().clone();
     item.place = Place::from([0.0, 2.0, 8_500_000.0, -7_000_000.0]);
-    let shape = Shape::of(&item);
+    let shape = Shape::of(&book, &item);
     let tangent = (exact - circle.center()).perp() * (30.0 / circle.radius());
     assert!(shape.touches(item.place.apply(exact), 0.01));
     assert!(!shape.touches(item.place.apply(chord), 0.01));

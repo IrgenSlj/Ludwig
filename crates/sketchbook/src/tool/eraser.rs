@@ -92,7 +92,7 @@ impl Eraser {
             if self.has(item) {
                 continue;
             }
-            let d = cx.cache.get(cx.sheet, item);
+            let d = cx.cache.get(cx.book, cx.sheet, item);
             if d.bounds.is_some_and(|bx| bx.overlaps(&reach)) && d.shape.erased_by(a, b, tol) {
                 self.taken.push(Taken { item: item.clone(), left: Vec::new() });
             }
@@ -119,7 +119,7 @@ impl Eraser {
             if self.has(item) {
                 continue;
             }
-            let Some(bx) = cx.cache.get(cx.sheet, item).bounds else { continue };
+            let Some(bx) = cx.cache.get(cx.book, cx.sheet, item).bounds else { continue };
             if !bx.overlaps(&reach) {
                 continue;
             }
@@ -145,8 +145,11 @@ impl Eraser {
                     Take::Touch => self.cut(&Rect(w.bounds()), cx),
                     Take::Inside => {
                         let Some(sheet) = cx.book.sheet(cx.sheet) else { return };
-                        self.taken =
-                            w.items(sheet).into_iter().map(|i| Taken { item: i.clone(), left: Vec::new() }).collect();
+                        self.taken = w
+                            .items(cx.book, sheet)
+                            .into_iter()
+                            .map(|i| Taken { item: i.clone(), left: Vec::new() })
+                            .collect();
                     }
                 }
             }
@@ -162,7 +165,7 @@ impl Eraser {
             .taken
             .iter()
             .flat_map(|t| t.left.iter().map(|b| Item { body: b.clone(), ..t.item.clone() }))
-            .flat_map(|piece| Derived::of(&piece).parts)
+            .flat_map(|piece| Derived::of(cx.book, &piece).parts)
             .collect();
         let at = self.last.or(self.hover);
         match (self.way, self.window(), at) {

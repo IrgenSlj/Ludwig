@@ -4,11 +4,11 @@
 //! Tolerances are the caller's: pass them in sheet units (screen pixels × sheet units per pixel), so a hit feels the
 //! same at every zoom.
 
-use crate::model::{Body, Item, Path, Place, Sheet};
+use crate::model::{Body, Book, Item, Path, Place, Sheet};
 use crate::outline::{Kept, Node, line_nodes, line_radius, stretches, trace};
 use crate::within::Within;
 use crate::{Point2, Vec2};
-use crate::{dimension, hatch};
+use crate::{dimension, hatch, placed};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::hit::arc_near_segment;
@@ -112,10 +112,14 @@ pub enum Shape {
     Area(Vec<Vec<Point2>>),
     /// A note's or a dimension's box, as four corners in order.
     Quad([Point2; 4]),
+    /// What a placed view shows, each at its place on the page with its box: a press looks closely only at what it
+    /// can reach.
+    Seen(Vec<(Bounds, Shape)>),
 }
 
 impl Shape {
-    pub fn of(item: &Item) -> Shape {
+    /// The shape of `item`, a view's read from its figure in `book`.
+    pub fn of(book: &Book, item: &Item) -> Shape {
         let place = item.place;
         let k = place.scale();
         let placed = |nodes: Vec<Node>| -> Vec<Node> {
@@ -137,6 +141,7 @@ impl Shape {
             Body::Note(n) => Shape::Quad(n.corners().map(|c| place.apply(c))),
             Body::Dimension(d) => Shape::Quad(dimension::quad(&d.placed(&place))),
             Body::Image(i) => Shape::Quad(i.corners().map(|c| place.apply(c))),
+            Body::View(v) => placed::shape(book, v, place),
         }
     }
 
@@ -149,6 +154,7 @@ impl Shape {
             }
             Shape::Quad(c) => Bounds::of(c.iter().copied()),
             Shape::Area(rings) => Bounds::of(rings.first().into_iter().flatten().copied()),
+            Shape::Seen(all) => Bounds::of(all.iter().flat_map(|(b, _)| [b.min, b.max])),
         }
     }
 
@@ -177,6 +183,10 @@ impl Shape {
                     Curve::Circle(_) => unreachable!("a path stores circles as two semicircles"),
                 })
             }
+            Shape::Seen(all) => {
+                let reach = Bounds::of([a, b]).map(|r| r.grow(tol));
+                all.iter().any(|(bx, s)| reach.is_some_and(|r| r.overlaps(bx)) && s.erased_by(a, b, tol))
+            }
             Shape::Quad(c) => winding(a, c) != 0 || (0..4).any(|i| segment_segment(c[i], c[(i + 1) % 4], a, b) <= tol),
             Shape::Area(rings) => {
                 let inside = rings.iter().filter(|r| winding(a, r) != 0).count() % 2 == 1;
@@ -202,6 +212,7 @@ impl Shape {
                 .collect(),
             Shape::Quad(c) => c.to_vec(),
             Shape::Area(rings) => rings.first().cloned().unwrap_or_default(),
+            Shape::Seen(all) => all.iter().flat_map(|(_, s)| s.points()).collect(),
         }
     }
 }
@@ -263,8 +274,8 @@ impl Window {
     }
 
     /// The live items of `sheet` it takes, in paint order.
-    pub fn items<'a>(&self, sheet: &'a Sheet) -> Vec<&'a Item> {
-        lasso(sheet, &self.ring(), self.take())
+    pub fn items<'a>(&self, book: &Book, sheet: &'a Sheet) -> Vec<&'a Item> {
+        lasso(book, sheet, &self.ring(), self.take())
     }
 
     /// Whether it takes the closed `ring`: wholly inside, or inside or crossing.
@@ -291,7 +302,7 @@ fn crossing(a: &[Point2], b: &[Point2]) -> bool {
 }
 
 /// The live items of `sheet` the closed loop `path` takes, in paint order.
-pub fn lasso<'a>(sheet: &'a Sheet, path: &[Point2], mode: Take) -> Vec<&'a Item> {
+pub fn lasso<'a>(book: &Book, sheet: &'a Sheet, path: &[Point2], mode: Take) -> Vec<&'a Item> {
     let Some(loop_box) = Bounds::of(path.iter().copied()) else { return Vec::new() };
     if path.len() < 3 {
         return Vec::new();
@@ -302,7 +313,7 @@ pub fn lasso<'a>(sheet: &'a Sheet, path: &[Point2], mode: Take) -> Vec<&'a Item>
     sheet
         .live()
         .filter(|item| {
-            let shape = Shape::of(item);
+            let shape = Shape::of(book, item);
             let Some(b) = shape.bounds() else { return false };
             let mut pts = shape.points();
             match &shape {
@@ -311,8 +322,8 @@ pub fn lasso<'a>(sheet: &'a Sheet, path: &[Point2], mode: Take) -> Vec<&'a Item>
                 _ => {}
             }
             let crosses = || {
-                // Not across the gaps between stretches.
-                if matches!(shape, Shape::Path { .. } | Shape::Stretches(_)) {
+                // Not across the gaps between stretches or the lines of a view.
+                if matches!(shape, Shape::Path { .. } | Shape::Stretches(_) | Shape::Seen(_)) {
                     (0..path.len()).any(|i| shape.erased_by(path[i], path[(i + 1) % path.len()], 0.0))
                 } else {
                     crosses(&pts)

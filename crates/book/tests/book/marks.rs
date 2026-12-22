@@ -148,7 +148,7 @@ fn lines_and_fills_are_checked_and_hit() {
     assert!(marks(&coarse, Size::MEDIUM).len() > 20_000);
 
     let s = b.sheet(&sheet()).unwrap();
-    let shape = |id: &str| Shape::of(s.item(&ItemId(id.into())).unwrap());
+    let shape = |id: &str| Shape::of(&b, s.item(&ItemId(id.into())).unwrap());
     // The line is hit midway between its two vertices; the fill inside its outer ring, not in the column.
     assert!(shape("l").erased_by(Point2::new(100.0, -1.0), Point2::new(100.0, 1.0), 0.0));
     let f = shape("f");

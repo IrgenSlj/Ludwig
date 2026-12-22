@@ -90,6 +90,7 @@ impl ToJson for ItemRow<'_> {
             Body::Note(_) => "note",
             Body::Dimension(_) => "dimension",
             Body::Image(_) => "image",
+            Body::View(_) => "view",
         };
         out.obj().field("id", &self.0.meta.id).field("kind", &kind);
     }

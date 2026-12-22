@@ -11,7 +11,8 @@
 //! - Derive: [`outline`] (centrelines and ink outlines), [`hatch`] (hatch marks), [`hit`] (eraser tests, windows and
 //!   loops), [`dash`] (broken lines), [`cut`] (marks cut by an eraser), [`dimension`] (a dimension's marks and number),
 //!   [`paint`] (what a painter draws, with colours), [`ground`] (each sheet's paper), [`route`] (which sheet a stretch
-//!   of a line falls on), [`grain`] (the paper's surface), [`cache`] (all of it per item state), [`page`] (a sheet as
+//!   of a line falls on), [`grain`] (the paper's surface), [`placed`] (what a view
+//!   shows of its figure), [`cache`] (all of it per item state), [`page`] (a sheet as
 //!   SVG and PDF).
 //! - Change: [`edit`], the only way to change a book; undo and redo are new edits; [`edit::merge`] joins copies.
 //!
@@ -42,6 +43,7 @@ pub mod page;
 pub mod paint;
 pub mod paper;
 pub mod pen;
+pub mod placed;
 pub mod refs;
 pub mod route;
 pub mod scale;

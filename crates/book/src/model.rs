@@ -460,6 +460,16 @@ pub enum Body {
     Note(Note),
     Dimension(Dimension),
     Image(Image),
+    View(View),
+}
+
+/// A figure shown on paper: the sheet it is drawn on, a plane in model mm, at 1:`scale`. The item's place turns and
+/// moves it, never scales it. What it draws is derived (see [`crate::placed`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct View {
+    pub of: SheetId,
+    /// N in 1:N.
+    pub scale: f64,
 }
 
 impl Body {

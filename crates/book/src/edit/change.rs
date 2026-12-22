@@ -5,10 +5,14 @@ use crate::Point2;
 use crate::hatch;
 use crate::model::{
     Anchor, Body, Book, DEFAULT_VEIL, Dimension, DimensionKind, Edge, Hatch, Item, ItemId, MAX_VEIL, MIN_OPACITY,
-    Measure, Note, Number, Path, Place, Sheet, SheetHead, SheetId, SheetKind,
+    Measure, Note, Number, Path, Place, Sheet, SheetHead, SheetId, SheetKind, View,
 };
 use crate::order::OrderKey;
 use crate::pen::{Pen, Size};
+use crate::placed;
+
+/// How far from 1 the scale of a view's place may lie: turns are composed in floating point.
+const RIGID: f64 = 1e-9;
 
 pub(super) fn live_sheet<'a>(book: &'a Book, id: &SheetId) -> Result<&'a Sheet, EditError> {
     book.sheet(id).filter(|s| !s.head.meta.deleted).ok_or_else(|| EditError::NoSheet(id.clone()))
@@ -39,6 +43,22 @@ fn finite(points: &[Point2]) -> bool {
 
 fn check_scale(scale: f64) -> Result<(), EditError> {
     if scale.is_finite() && scale > 0.0 { Ok(()) } else { Err(EditError::Invalid("scale must be positive")) }
+}
+
+/// Why a view cannot lie on a sheet of that anchor.
+const NOT_ITS_PAPER: EditError =
+    EditError::Invalid("a view lies on paper with no scale of its own, as the scale is the view's");
+
+/// A view lies on paper and shows a plane, so no view shows a view.
+fn check_view(book: &Book, page: &Sheet, view: &View) -> Result<(), EditError> {
+    if !placed::holds_views(&page.head.anchor) {
+        return Err(NOT_ITS_PAPER);
+    }
+    if placed::is_figure(live_sheet(book, &view.of)?) {
+        Ok(())
+    } else {
+        Err(EditError::Invalid("a view shows a sheet on a plane, drawn in model mm"))
+    }
 }
 
 pub(super) fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
@@ -114,6 +134,7 @@ pub(super) fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
                 ))
             }
         }
+        Body::View(v) => check_scale(v.scale),
         Body::Image(i) => {
             let side = 1..=crate::model::Image::MAX;
             if crate::model::Image::named(&i.hash) && side.contains(&i.w) && side.contains(&i.h) {
@@ -234,12 +255,16 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
             Change { before, after: State::Head(head) }
         }
         Edit::ScaleSheet { sheet, scale } => {
-            let mut head = live_sheet(book, &sheet)?.head.clone();
+            let page = live_sheet(book, &sheet)?;
+            let mut head = page.head.clone();
             let Anchor::Page { .. } = head.anchor else {
                 return Err(EditError::Invalid("only a page has a scale of its own"));
             };
             let anchor = Anchor::Page { scale };
             anchor.check().map_err(EditError::Invalid)?;
+            if !placed::holds_views(&anchor) && page.live().any(|i| matches!(i.body, Body::View(_))) {
+                return Err(NOT_ITS_PAPER);
+            }
             let before = Some(State::Head(head.clone()));
             head.anchor = anchor;
             bump(&mut head.meta, stamp);
@@ -251,6 +276,9 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
                 return Err(EditError::Exists(id.0));
             }
             check_body(&body, pen.size)?;
+            if let Body::View(view) = &body {
+                check_view(book, s, view)?;
+            }
             let Pen { medium, size, dash, colour, opacity, outline } = body.keeps(pen);
             let meta = fresh(&id.0, top(s)?, stamp);
             let item = Item { meta, medium, size, dash, colour, opacity, outline, place: Place::IDENTITY, body };
@@ -263,6 +291,9 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
         Edit::Place { sheet, id, place } => {
             check_place(&place)?;
             let item = live_item(book, &sheet, &id)?;
+            if matches!(item.body, Body::View(_)) && (place.scale() - 1.0).abs() > RIGID {
+                return Err(EditError::Invalid("a view turns and moves; its size is its scale, the N of 1:N"));
+            }
             item_change(sheet, item, &|i| i.place = place)
         }
         Edit::Reshape { sheet, id, path } | Edit::RebuildPath { sheet, id, path, .. } => {

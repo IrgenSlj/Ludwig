@@ -46,7 +46,7 @@ impl Pad {
             .iter()
             .filter_map(|id| sheet.item(id))
             .filter(|item| !item.meta.deleted)
-            .filter_map(|item| self.cache.get(&self.sheet, item).bounds)
+            .filter_map(|item| self.cache.get(&self.book, &self.sheet, item).bounds)
             .flat_map(|b| [b.min, b.max]);
         let Some(b) = ludwig_book::hit::Bounds::of(corners) else { return false };
         let extent = b.max - b.min;

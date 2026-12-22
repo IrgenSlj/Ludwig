@@ -235,7 +235,9 @@ pub fn cut(item: &Item, region: &dyn Convex, crumb: f64) -> Left {
             )
         }
         // An exact path is never cut here: its cut is the trim command's (M6).
-        Body::Path(_) | Body::Hatch(_) | Body::Note(_) | Body::Dimension(_) | Body::Image(_) => Left::Whole,
+        Body::Path(_) | Body::Hatch(_) | Body::Note(_) | Body::Dimension(_) | Body::Image(_) | Body::View(_) => {
+            Left::Whole
+        }
     }
 }
 

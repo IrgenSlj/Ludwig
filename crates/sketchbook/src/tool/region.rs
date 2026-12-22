@@ -11,7 +11,7 @@ use crate::Point2;
 use ludwig_book::cache::Cache;
 use ludwig_book::cut::{self, Rect};
 use ludwig_book::hit::{Bounds, Shape, Take, Window, segment_segment, winding};
-use ludwig_book::model::{Sheet, SheetId};
+use ludwig_book::model::{Book, Sheet, SheetId};
 use ludwig_math::area::polygon_area;
 
 /// How near a stroke's ends must be, in screen px, for it to close a region.
@@ -41,8 +41,9 @@ fn ring(shape: &Shape, tol: f64) -> Option<Vec<Point2>> {
             ludwig_book::outline::path_points(path).into_iter().map(|at| place.apply(at)).collect()
         }
         Shape::Area(rings) => rings.first()?.clone(),
-        // A stroke that went on over another paper closes nothing on this one.
-        Shape::Quad(_) | Shape::Stretches(_) => return None,
+        // A stroke that went on over another paper closes nothing on this one, and what a view shows is hatched on its
+        // figure's sheet.
+        Shape::Quad(_) | Shape::Stretches(_) | Shape::Seen(_) => return None,
     };
     if ring.len() > 1 && ring[0] == ring[ring.len() - 1] {
         ring.pop();
@@ -55,11 +56,11 @@ fn inside(ring: &[Point2], p: Point2) -> bool {
 }
 
 /// Every closed ring on the sheet with its box.
-fn rings(sheet: &Sheet, id: &SheetId, cache: &mut Cache, tol: f64) -> Vec<(Bounds, Vec<Point2>)> {
+fn rings(book: &Book, sheet: &Sheet, id: &SheetId, cache: &mut Cache, tol: f64) -> Vec<(Bounds, Vec<Point2>)> {
     sheet
         .live()
         .filter_map(|item| {
-            let d = cache.get(id, item);
+            let d = cache.get(book, id, item);
             let r = ring(&d.shape, tol)?;
             Some((Bounds::of(r.iter().copied())?, r))
         })
@@ -75,7 +76,7 @@ impl Region {
     /// Every region around `p`, smallest first: the candidates when closed shapes overlap or nest.
     pub fn around(cx: &mut Cx, p: Point2) -> Vec<Region> {
         let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
-        let all = rings(sheet, cx.sheet, cx.cache, CLOSE_PX * cx.units_per_px);
+        let all = rings(cx.book, sheet, cx.sheet, cx.cache, CLOSE_PX * cx.units_per_px);
         let point = Bounds { min: p, max: p };
         let mut outers: Vec<&(Bounds, Vec<Point2>)> =
             all.iter().filter(|(b, r)| b.contains(&point) && inside(r, p)).collect();
@@ -88,7 +89,7 @@ impl Region {
     pub fn all(cx: &mut Cx) -> Vec<Region> {
         let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
         let mut all: Vec<(Bounds, Vec<Point2>)> = Vec::new();
-        for r in rings(sheet, cx.sheet, cx.cache, CLOSE_PX * cx.units_per_px) {
+        for r in rings(cx.book, sheet, cx.sheet, cx.cache, CLOSE_PX * cx.units_per_px) {
             if !all.iter().any(|a| a.1 == r.1) {
                 all.push(r);
             }

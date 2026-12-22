@@ -29,6 +29,9 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   A curve seen through it is named by view, item and span. A dimension through one view reads model millimetres and
   moves with it; through two it is refused. A view shows paths and hatches, with pen widths and hatch spacing as on
   paper. Text and ink stay on their own sheet. A deleted figure leaves an empty view and unresolved dimensions.
+- **Built (L1, 2026-12-22):** a view is touched on the lines it shows, never in the space between, so an eraser on a note
+  over a view leaves the view. A figure hidden on screen still shows on paper. A hatch too fine to draw at N, and an
+  empty view, show as a dashed outline; the issued page prints neither and names the view as incomplete.
 - **Why.** The book has the writer, history, locked saving, references that follow, the 2D tools and the agent's ports.
   A second document needs each again. A scale kept as N is exact; a point on a projection has no way back to its source.
 - **Cost.** A project is one file. Parts with separate owners will need links to a pinned revision of another file.
