@@ -22,7 +22,7 @@ use std::cell::Cell;
 use std::path as file;
 use std::rc::Rc;
 
-fn p(x: f64, y: f64) -> Point2 {
+pub fn p(x: f64, y: f64) -> Point2 {
     Point2::new(x, y)
 }
 
@@ -30,19 +30,19 @@ fn sid(id: &str) -> SheetId {
     SheetId(id.into())
 }
 
-fn iid(id: &str) -> ItemId {
+pub fn iid(id: &str) -> ItemId {
     ItemId(id.into())
 }
 
-fn pid(id: &str) -> PartId {
+pub fn pid(id: &str) -> PartId {
     PartId(id.into())
 }
 
-fn side(item: &str, span: usize) -> Face {
+pub fn side(item: &str, span: usize) -> Face {
     Face::Side(CurveRef { item: iid(item), span })
 }
 
-fn polyline(points: &[Point2]) -> path::Path {
+pub fn polyline(points: &[Point2]) -> path::Path {
     let spans: Vec<Span> = points[1..].iter().map(|&to| Span::Line { to }).collect();
     path::Path::new(points[0], &spans, Tol::RESOLUTION).unwrap()
 }
@@ -52,7 +52,7 @@ fn rectangle(a: Point2, b: Point2) -> path::Path {
     polyline(&[a, p(b.x, a.y), b, p(a.x, b.y), a])
 }
 
-fn add(id: &str, path: path::Path) -> Edit {
+pub fn add(id: &str, path: path::Path) -> Edit {
     Edit::Add { sheet: sid("plan"), id: iid(id), pen: Pen::default(), body: Body::Path(Path::new(path, 1.0)) }
 }
 
@@ -60,22 +60,22 @@ fn places() -> Vec<Frame> {
     (0..6).map(|i| Frame::plan(Point3::new(1350.0 * f64::from(i % 3), 1750.0 * f64::from(i / 3), 0.0))).collect()
 }
 
-fn frame() -> Definition {
+pub fn frame() -> Definition {
     let holes = vec![iid("opening")];
     Definition { name: "Frame".into(), of: sid("plan"), outline: iid("outline"), holes, depth: 90.0, places: places() }
 }
 
 /// A book with its history, and the solids that follow it on a kernel that counts the shapes it holds.
-struct Rig {
-    book: Book,
+pub struct Rig {
+    pub book: Book,
     history: History,
-    solids: Solids,
+    pub solids: Solids,
     held: Rc<Cell<i32>>,
     step: u32,
 }
 
 impl Rig {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let held = Rc::new(Cell::new(0));
         let solids = Solids::new(Box::new(Counted { kernel: SolidKernel::default(), held: held.clone() }));
         let mut rig = Rig { book: Book::new("Frame"), history: History::default(), solids, held, step: 0 };
@@ -99,7 +99,7 @@ impl Rig {
     }
 
     /// Commits one step; the parts it built again.
-    fn edit(&mut self, edits: Vec<Edit>) -> Vec<String> {
+    pub fn edit(&mut self, edits: Vec<Edit>) -> Vec<String> {
         let stamp = self.stamp();
         commit(&mut self.book, &mut self.history, edits, stamp).unwrap();
         self.follow()
@@ -115,7 +115,7 @@ impl Rig {
         self.solids.part(&pid(id)).unwrap().as_ref().unwrap()
     }
 
-    fn shape(&self, id: &str) -> &Shape {
+    pub fn shape(&self, id: &str) -> &Shape {
         &self.part(id).shape
     }
 

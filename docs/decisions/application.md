@@ -37,6 +37,11 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   others as holes, a depth, and one plane for each place it stands. It is versioned, undone and merged as an item is.
   The book checks a part when it is written and never works out its shape. A path opened or deleted later leaves the
   part as written, and the engine says why it has no shape. A book without parts keeps its bytes.
+- **Built (L5, third part, 2026-12-22):** the view of the solids is reckoned in `engine::view`: turn, move, zoom, fit,
+  the painter's matrices and the face under the pointer, named by its curve. It is parallel, as a drawn axonometric is,
+  so a zoom means mm per px as on a sheet and a pick is one straight line. All in f64 about the middle of the view, so a
+  model 40 km from the origin stands still. Picking by line needs no read-back from the painter; it would be reversed
+  for an id drawn per face if a model of many parts made a pick slow.
 - **Built (L5, second part, 2026-12-22):** a program with a saved book opens the sheet it names, as a person selects one,
   and stays on it. In an open window the sheet is the person's: another is refused (`other_sheet`), since an agent does
   not widen its own scope ([spec 15](../spec/15-ai-and-agent-integration.md)).

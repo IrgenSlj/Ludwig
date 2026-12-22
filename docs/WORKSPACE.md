@@ -25,7 +25,7 @@ The live graph for a host depends on its selected features.
 | llm | 2 | Model stream request, reply events and assembled message. No transport | — | — |
 | book | 3 | [The document](SKETCHBOOK.md#layers). Codec, merge, sheets, items, parts as records, snap references, edits with history, geometry derived from a book, inspection and the issued page | material, math, plane | — |
 | qualify | 3 | Fixture schema, harness revisions, comparison runner and report | geometry | geometry-truck |
-| engine | 4 | The solids of a book's parts, kept up with the book, each face named by the curve that swept it. Preview model, typed commands, session, undo, build cache, mesh generations, grids, persistence, sections and generated names | book, geometry, math, plane | kernel |
+| engine | 4 | The solids of a book's parts, kept up with the book, each face named by the curve that swept it, and the view they are seen and picked in. Preview model, typed commands, session, undo, build cache, mesh generations, grids, persistence, sections and generated names | book, geometry, math, plane | kernel |
 | sketchbook | 4 | [The Pad](SKETCHBOOK.md#layers). The session that is a book's one writer, tools and instruments, scene and wire records | book, material, math, ops, plane | — |
 | drafting | 5 | 2D tools plugged into the book session, typed calls, reference resolution, transforms, hatches and dimensions. Local analysis by default | book, material, math, ops, plane, sketchbook | — |
 | agent | 5 | [Drawing port and tools](AGENT-MODEL.md), session adapter, checks, proposals, approval and direct loop | book, llm, sketchbook | drafting |
