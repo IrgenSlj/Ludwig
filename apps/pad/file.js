@@ -1,5 +1,5 @@
 // The file panel, opened by the file key top left (the mark): take the sketch book out as a file or text, bring
-// one in, export the view as an image or the paper sheet as SVG or PDF, and reach the settings. Works where downloads
+// one in, export the view as an image or the open sheet as SVG, PDF or DXF, and reach the settings. Works where downloads
 // or the file picker are blocked (an embedded frame): copy and paste carry the same text.
 
 import { h } from './dom.js';
@@ -9,17 +9,17 @@ import { pack, unpack } from './pictures.js';
 
 export class FileMenu extends Panel {
   /**
-   * `pad.book()` gives the book's text; `send(cmd)` runs a pad command; `toast(text)` tells the user;
+   * `pad.book()` gives the book's text; `files` writes a sheet as a file; `send(cmd)` runs a pad command; `toast(text)` tells the user;
    * `canvas` is the drawn sheet; `settings(anchor)` opens the settings beside the file key; `pictures` holds the
    * kept pictures' bytes and `named()` the hashes of those the book names, which a saved file carries; `saved` says
    * where the book is kept without asking.
    */
   constructor(panel, {
-    pad, send, toast, canvas, settings, pictures, named,
+    pad, files, send, toast, canvas, settings, pictures, named,
     saved = 'This browser keeps an autosave. Use Save file for a separate copy.',
   }) {
     super(panel);
-    Object.assign(this, { pad, send, toast, canvas, pictures, named, saved });
+    Object.assign(this, { pad, files, send, toast, canvas, pictures, named, saved });
     this.text = h('textarea', { rows: '4', spellcheck: 'false', placeholder: 'Paste a sketch book here' });
     const row = (...keys) => {
       const r = h('div', { class: 'row' });
@@ -42,6 +42,7 @@ export class FileMenu extends Panel {
       row(
         h('button', { onclick: () => this.page('svg') }, 'Export SVG'),
         h('button', { onclick: () => this.page('pdf') }, 'Export PDF'),
+        h('button', { onclick: () => this.page('dxf') }, 'Export DXF'),
         h('button', { onclick: () => window.print() }, 'Plot view'),
       ),
       this.text,
@@ -87,11 +88,13 @@ export class FileMenu extends Panel {
     this.canvas.toBlob((blob) => (blob ? this.save(blob, 'sketch.png') : this.toast('The image could not be made')));
   }
 
-  /** The open paper sheet at true size as 'svg' or 'pdf', written by the module; the page only hands the bytes on. */
-  page(kind) {
+  /** The open sheet at true size as 'svg', 'pdf' or 'dxf', written by the files module; the page hands the bytes on. */
+  async page(kind) {
+    const type = { svg: 'image/svg+xml', pdf: 'application/pdf', dxf: 'image/vnd.dxf' }[kind];
     try {
-      const type = kind === 'pdf' ? 'application/pdf' : 'image/svg+xml';
-      this.save(new Blob([this.pad.page(kind)], { type }), `sheet.${kind}`);
+      const { bytes, told } = await this.files.write(kind, this.pad.chrome().sheet, this.pad.book());
+      this.save(new Blob([bytes], { type }), `sheet.${kind}`);
+      if (told) this.toast(told);
     } catch (e) {
       this.toast(`No ${kind.toUpperCase()}: ${e.message}`);
     }

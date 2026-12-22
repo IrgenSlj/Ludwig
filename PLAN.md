@@ -88,6 +88,8 @@ Done 2026-12-22:
 - D2e, **blocks**: a copy's lines, arcs and words lie where the format puts them, mirrored ones too, in copies of copies and in
   rows. A circle stretched into an ellipse is counted. In two drawings of a real project all 163 copies are drawn, and every point
   lies within 0.0000001 mm of where an independent reader has it.
+- D2i, **the page's file writers in a module of their own**, `files.wasm`: the pad's module has 8.8 KB of room again, for the title
+  block and more letters. The file panel exports DXF too, and says what a file lacks.
 - D2g, **an import tells its size** and what its unit was taken to be. One of the two states millimetres and is drawn in metres: its
   house came in 37 mm wide without a word.
 

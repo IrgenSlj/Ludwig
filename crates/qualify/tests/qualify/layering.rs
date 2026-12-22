@@ -16,6 +16,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("sketchbook-web", &["ludwig-drafting", "ludwig-sketchbook"]),
     // The page's analysis module: region work for the drafting module, export attributes only.
     ("analysis-web", &["ludwig-plane"]),
+    // The page's files module: a sheet as SVG, PDF or DXF from the book's text.
+    ("files-web", &["ludwig-book"]),
     // The page's 3D module: the book's parts as solids on Ludwig's own kernel, loaded when 3D is first opened.
     ("solid-web", &["ludwig-book", "ludwig-engine", "ludwig-kernel"]),
     ("material", &["ludwig-math"]),

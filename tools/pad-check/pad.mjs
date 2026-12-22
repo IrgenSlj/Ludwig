@@ -225,38 +225,4 @@ export const crossKeep = crossMs.at(-1);
 check(shownOn.size === 2 && drafts.length === 1 && drafts[0][1] === 0, 'a stroke is shown on both papers, then kept');
 check(crossP99 < BUDGET.inputP99Ms, `a stroke across papers: input p99 ${crossP99} ms`);
 
-// The issued page (docs/PLANE.md 14.4, 14.5): the module's SVG and PDF of a paper sheet are the CLI's, byte for byte;
-// a sheet with no paper size has neither, and says why.
-const golden = (name) => readFileSync(new URL(`../../crates/book/tests/golden/${name}`, import.meta.url), 'utf8');
-export const pageCheck = (made) => {
-  made.command({ do: 'load', book: golden('page-a4-book.json') });
-  for (const kind of ['svg', 'pdf']) {
-    check(new TextDecoder().decode(made.page(kind)) === golden(`page-a4.${kind}`), `the module writes the A4's ${kind} as the CLI does`);
-  }
-  const scaled = JSON.parse(made.book());
-  const line = scaled.sheets[0].items.find(i => i.meta.id === 'line');
-  line.body.start = [0, 0];
-  line.body.spans[0].to = [1, 0];
-  line.place = [0.0000005, 0, 209.999998, 297];
-  made.command({ do: 'load', book: JSON.stringify(scaled) });
-  for (const kind of ['svg', 'pdf']) {
-    let why = '';
-    try {
-      made.page(kind);
-    } catch (e) {
-      why = e.message;
-    }
-    check(/line.*paper resolution/.test(why), `the module refuses the tiny placed line in ${kind}: ${why}`);
-  }
-  made.command({ do: 'new_sheet', kind: 'trace', name: 'No page' });
-  let why = '';
-  try {
-    made.page('pdf');
-  } catch (e) {
-    why = e.message;
-  }
-  check(/no paper size/.test(why), `an endless sheet is no page: ${why}`);
-};
-pageCheck(new Pad(await instantiate(bytes), 9, 0));
-
 export { lat, p, STROKES, book, loadMs };

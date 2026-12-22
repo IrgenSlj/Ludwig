@@ -34,6 +34,7 @@ The live graph for a host depends on its selected features.
 | cli | 6 | Native entry point, saved books, direct agent, stdio and HTTP hosts, comparison runner and backend selection | agent, book, drafting, geometry, geometry-occt, geometry-truck*, kernel, llm, local, mcp, qualify, sketchbook | engine, math, plane |
 | sketchbook-web | 6 | Pad and drafting Wasm exports, drafting imports for deferred analysis | drafting*, sketchbook | — |
 | analysis-web | 6 | Wasm export for region queries after first paint | plane | math |
+| files-web | 6 | The files module of the page: a sheet as SVG, PDF or DXF from the book's text, and what was left out, loaded after first paint | book | — |
 | solid-web | 6 | The 3D module of the page: the open book's parts as solids on the own kernel, and the view they are seen and picked in, loaded when 3D is first opened | book, engine, kernel | math, plane |
 
 ## Migration boundaries
@@ -71,8 +72,8 @@ as data or a module in its owner. Extract only a tested dependency boundary. See
   pins inspections and proposals to a document connection, revision and sheet. No agent or model-stream crate is
   in the Pad or drafting Wasm dependency graph.
 - `sketchbook-web` depends on `sketchbook`, and on `drafting` only in the
-  second module's build; `analysis-web` on `plane` alone. The drafting module reaches the analysis module only
-  through the page, as bytes. `apps/pad/` loads the pad's module, or for Ludwig 2D (`?program=ludwig`) the drafting module and, after first paint, the analysis module;
+  second module's build; `analysis-web` on `plane` alone, `files-web` on `book` alone. The drafting module reaches the analysis module only
+  through the page, as bytes. `apps/pad/` loads the pad's module, or for Ludwig 2D (`?program=ludwig`) the drafting module and, after first paint, the analysis module. Both load the files module after first paint;
   it paints the sheets and owns the browser's live Screen source (see
   `docs/SKETCHBOOK.md`).
 - Imports point to the same or a lower layer. Both `engine` and the adapters import the contract in

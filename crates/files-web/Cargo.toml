@@ -1,0 +1,22 @@
+[package]
+name = "ludwig-files-web"
+description = "The files module of Ludwig's page: a sheet of the open book as an SVG, a PDF or a DXF file, loaded after first paint."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.agora]
+layer = 6
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+# Its tests are in tests/; layering.rs refuses one in src/.
+test = false
+
+[dependencies]
+ludwig-book = { path = "../book" }

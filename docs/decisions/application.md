@@ -543,6 +543,16 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Test, when built:** both renditions of every symbol share insertion point, extent and text slots; the plain
   rendition's line weights come only from the pen set.
 
+## The page's files are written by a module of their own (2026-12-22)
+
+- **Decision:** `files.wasm` (`crates/files-web`, on `book` alone) writes the open sheet as SVG, PDF or DXF from the book's text.
+  The pad's and the drafting modules no longer hold those writers. It loads after first paint, so an export works where the
+  network has gone since; one that did not come is asked for again at the next export.
+- **Why:** the pad's module had 1.1 KB gzip left of its ceiling, and the title block and more letters need room in it. Drawing needs
+  no file writer. DXF import by hand (D2f) will read its file here too.
+- **Also new:** the file panel exports DXF, and says what a file lacks: pictures, text in the hand's font, a dimension kept as lines.
+- **Sizes, gzip:** pad 261,023 B to 253,302; drafting 382,889 to 375,650; files 123,753, its guard 160 KiB.
+
 ## The command table and its lifecycle are a crate (W1, 2026-12-12)
 
 - **Decision:** `crates/ops` (`ludwig-ops`, no dependencies) holds the command table and the lifecycle from

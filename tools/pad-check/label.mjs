@@ -1,5 +1,6 @@
 // A label by hand in the page, in a real browser (PLAN D1): Ludwig's text key opens a field where it is tapped, and
-// what is typed closes as strokes of the lettering; tapped again it opens with its text; one undo takes it back.
+// what is typed closes as strokes of the lettering; tapped again it opens with its text; one undo takes it back. Then
+// the sheet with it leaves by the file panel's keys as SVG, PDF and DXF.
 
 import { check } from './common.mjs';
 import { on, ready, served, wait } from './page.mjs';
@@ -43,6 +44,18 @@ try {
   check(label.extent[0] > wide, 'and its box grew with it');
   await on(tab, send, { do: 'undo' });
   check((await on(tab, labels))[0].text === 'Living room', 'one undo brings the first text back');
+
+  // What the keys hand the browser to save, in place of a download.
+  await on(tab, send, { do: 'look', sheet: (await on(tab, () => window.pad.pad.chrome().sheet)), format: 'A4' });
+  for (const [kind, starts] of [['svg', '<?xml'], ['pdf', '%PDF'], ['dxf', '0\nSECTION']]) {
+    const text = await on(tab, async (kind) => {
+      const file = new Promise((ok) => (HTMLAnchorElement.prototype.click = function () { ok([this.download, this.href]); }));
+      [...document.querySelectorAll('#file button')].find((b) => b.textContent === `Export ${kind.toUpperCase()}`).click();
+      const [name, href] = await file;
+      return `${name} ${(await (await fetch(href)).text()).replace(/\r/g, '').replace(/^ +/gm, '')}`;
+    }, kind);
+    check(text.startsWith(`sheet.${kind} ${starts}`), `Export ${kind.toUpperCase()} saves the sheet: ${text.slice(0, 40)}`);
+  }
 } finally {
   await close();
 }

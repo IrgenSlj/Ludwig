@@ -6,6 +6,8 @@ export const BUDGET = { rawBytes: 768 * 1024, gzipBytes: 256 * 1024, inputP99Ms:
 // The drafting module's and the analysis module's size guards (docs/PLANE.md 11.4a for the analysis module).
 export const DRAFTING_GZIP = 384 * 1024;
 export const ANALYSIS_GZIP = 64 * 1024;
+/** The files module, which comes after first paint: 123,753 bytes when it was built (2026-12-22). */
+export const FILES_GZIP = 160 * 1024;
 /** The 3D module, which comes when 3D is first opened: 132,151 bytes when it was built (2026-12-22). */
 export const SOLID_GZIP = 192 * 1024;
 export const fails = [];

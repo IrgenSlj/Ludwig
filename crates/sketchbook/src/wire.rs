@@ -55,7 +55,6 @@ use crate::scene::Delta;
 use crate::taps::Pointer;
 use crate::{Dir2, Point2, Vec2};
 use ludwig_book::json::{self, FromJson};
-use ludwig_book::page::{self, Page};
 use ludwig_book::paint::{Geom, Part};
 use ludwig_book::within::Within;
 
@@ -451,21 +450,6 @@ impl Bridge {
     pub fn parts(&mut self) -> u32 {
         let json = self.pad.book().of_parts().to_json();
         self.put(json.as_bytes())
-    }
-
-    /// Writes the active sheet's issued page as SVG (`page::svg`), or as PDF (`page::pdf`) when `pdf`, and returns
-    /// its length, or [`REFUSED`] plus the length of the page refusal.
-    pub fn page(&mut self, pdf: bool) -> u32 {
-        let pad = &self.pad;
-        let sheet = pad.book().sheet(pad.active_sheet()).filter(|s| !s.head.meta.deleted);
-        match sheet
-            .ok_or_else(|| "no sheet is open".to_owned())
-            .and_then(|s| Page::of(pad.book(), s).map_err(|e| e.to_string()))
-        {
-            Ok(page) if pdf => self.put(&page::pdf::pdf(&page)),
-            Ok(page) => self.put(page::svg::svg(&page).as_bytes()),
-            Err(why) => REFUSED | self.put(why.as_bytes()),
-        }
     }
 
     /// Runs the call `{"id", "args", "checks"}` in the first `len` bytes of the buffer, dry (`Pad::call`). Writes

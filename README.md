@@ -61,7 +61,7 @@ The gates every change passes are in [AGENTS.md](AGENTS.md); OCCT, the MCP serve
 2D: `math` → `plane` → `book` → `sketchbook` → `drafting` → `agent` → `mcp` → `cli`, with `ops` and `material` beside.
 3D: `math` → `geometry` → kernels (`kernel`, ours; `geometry-occt`, `geometry-truck`, for comparison) → `engine` → `solid-web`,
 and `qualify` → `cli`. A test enforces these directions; [docs/WORKSPACE.md](docs/WORKSPACE.md) lists what each crate owns and may
-depend on. All C++ and `unsafe` code stays in `crates/geometry-occt`, save the exports of the three wasm crates.
+depend on. All C++ and `unsafe` code stays in `crates/geometry-occt`, save the exports of the four wasm crates.
 
 ## Documents
 

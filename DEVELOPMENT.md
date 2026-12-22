@@ -42,7 +42,7 @@ directory. `crates/geometry-occt/build.rs` finds OCCT through `OCCT_PREFIX` or t
 Every push to main publishes Ludwig to the repository's GitHub Pages site, under `/Ludwig/`
 (`.github/workflows/site.yml`). One page, `apps/pad/`, serves both programs: the site's root is Ludwig 2D (the
 build sets `data-program="ludwig"`; it loads the second module, `drafting.wasm`, the region search it asks for,
-`analysis.wasm`, and `solid.wasm` when 3D is first opened, all built by `tools/pad.sh`), and `?program=pad` gives the pad. Each program keeps its own book
+`analysis.wasm`, what writes its files, `files.wasm`, and `solid.wasm` when 3D is first opened, all built by `tools/pad.sh`), and `?program=pad` gives the pad. Each program keeps its own book
 and settings in the browser.
 To build the same site locally:
 

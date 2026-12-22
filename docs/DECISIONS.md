@@ -48,6 +48,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - The file key heads the rail; a host gives the pad its close key (P5, P2, 2026-12-12)
 - A public test site, rebuilt from main (P1, 2026-12-12)
 - A symbol is drawn once and rendered hand or plain (L11, 2026-12-12)
+- The page's files are written by a module of their own (2026-12-22)
 - The command table and its lifecycle are a crate (W1, 2026-12-12)
 
 ## Sketchbook data, geometry, formats and painting: [decisions/sketchbook.md](decisions/sketchbook.md)

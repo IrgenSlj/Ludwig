@@ -2,11 +2,11 @@
 
 import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
-import { instantiate, Analysis, Pad, FX } from '../../apps/pad/wasm.js';
+import { instantiate, Analysis, Files, Pad, FX } from '../../apps/pad/wasm.js';
 import { decode, KIND } from '../../apps/pad/scene.js';
 import { calibration, mmPerPoint } from '../pdf-calibration.mjs';
 import { BUDGET, check } from './common.mjs';
-import { pad, bytes, book as strokes, pageCheck } from './pad.mjs';
+import { pad, bytes, book as strokes } from './pad.mjs';
 
 // The second module: the pad with Ludwig's 2D drafting tools on top (docs/PLANE.md, 2.4d). Line and polyline driven
 // as the client does; their picks snap, so a pick near an end lands on it to the bit.
@@ -640,7 +640,6 @@ const ludwig = await drafting(6, analysis);
 ludwig.command({ do: 'program', program: 'ludwig' });
 check(keys(ludwig) === 'design:ready* 3d:ready' && ludwig.chrome().launch?.id === 'pad',
   `Ludwig: a switch of 2D and 3D, the launch key opens the pad: ${keys(ludwig)}`);
-pageCheck(await drafting(4, analysis));
 
 // N11. Use the sheet controls and pointer for the arched A4, then reopen its saved book before issue.
 const acceptance = await drafting(59, analysis);
@@ -680,7 +679,9 @@ check(bits(archDimension?.a) === bits([0, -10]) && archDimension?.a_on?.curve.it
 const rims = reopenedArch.call({ id: 'boundary', args: { at: [7, 0] } }).made;
 check(rims.length === 2 && Math.abs(rims[0].length - (60 + 10 * Math.PI)) < 1e-8
   && Math.abs(rims[1].length - 8 * Math.PI) < 1e-8, 'N11: the reopened arch and hole have exact perimeters');
-const issue = new TextDecoder().decode(reopenedArch.page('pdf'));
+const files = new Files(readFileSync(new URL('../../apps/pad/files.wasm', import.meta.url)));
+const issued = await files.write('pdf', reopenedArch.chrome().sheet, reopenedArch.book());
+const issue = new TextDecoder().decode(issued.bytes);
 const viewport = calibration(issue);
 check(viewport && Math.abs(20 * viewport.modelMmPerPaperMm - 1000) < 1e-9
   && Math.abs(viewport.bbox[2] * mmPerPoint - 210) < 1e-9

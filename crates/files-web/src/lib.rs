@@ -1,0 +1,72 @@
+//! The files module of Ludwig's page: what the pad's own module need not carry to draw. It writes a sheet as an SVG, a
+//! PDF or a DXF file from the book's text, as the command line does, behind plain exported functions.
+//!
+//! The page loads it after first paint, or when a file is first asked for. It writes the request into the exchange
+//! buffer ([`io_reserve`]) and reads each answer from [`io_ptr`]; [`write`] has the rules, and this file only the export
+//! attributes. It never changes a book.
+//!
+//! Build: `cargo build -p ludwig-files-web --target wasm32-unknown-unknown --profile wasm`.
+
+mod write;
+
+use std::cell::RefCell;
+pub use write::{Written, write};
+
+/// Set in a returned length when the answer is a refusal.
+pub const REFUSED: u32 = 1 << 31;
+
+thread_local! {
+    static IO: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// What the last file left out.
+    static TOLD: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+/// Leaves an answer in the buffer; its length.
+fn put(answer: impl Into<Vec<u8>>) -> u32 {
+    IO.with(|io| {
+        *io.borrow_mut() = answer.into();
+        io.borrow().len() as u32
+    })
+}
+
+/// The exchange buffer's address in linear memory; it moves when the buffer grows.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn io_ptr() -> u32 {
+    IO.with(|io| io.borrow().as_ptr() as usize as u32)
+}
+
+/// Sizes the buffer to `n` bytes for the page to write into; returns its address.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn io_reserve(n: u32) -> u32 {
+    IO.with(|io| {
+        let mut io = io.borrow_mut();
+        io.resize(n as usize, 0);
+        io.as_ptr() as usize as u32
+    })
+}
+
+/// Writes the file asked for in the buffer's first `n` bytes ([`write`]); its length, or [`REFUSED`] plus the length of
+/// the reason.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn files_write(n: u32) -> u32 {
+    let mut request = IO.with(|io| std::mem::take(&mut *io.borrow_mut()));
+    request.truncate(n as usize);
+    let written = String::from_utf8(request).map_err(|_| "the book is not UTF-8 text".into()).and_then(|r| write(&r));
+    match written {
+        Ok(Written { bytes, told }) => {
+            TOLD.with(|t| *t.borrow_mut() = told);
+            put(bytes)
+        }
+        Err(why) => REFUSED | put(why),
+    }
+}
+
+/// What the last file left out, in words; its length, 0 for nothing.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn files_told() -> u32 {
+    put(TOLD.with(|t| t.borrow().clone()))
+}

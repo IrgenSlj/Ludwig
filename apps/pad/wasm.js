@@ -59,6 +59,36 @@ export class Analysis {
   }
 }
 
+/** The files module (crates/files-web): a sheet as a file for another program, written from the book's text. */
+export class Files {
+  /** `source` is the module's bytes or URL. */
+  constructor(source) {
+    this.source = source;
+    this.loading = null;
+  }
+
+  /** Loads the module once; one that did not come is asked for again next time. */
+  load() {
+    this.loading ??= instantiate(this.source).catch((e) => {
+      this.loading = null;
+      throw e;
+    });
+    return this.loading;
+  }
+
+  /** The sheet as 'svg', 'pdf' or 'dxf' bytes, and what was left out in words; throws with the reason for none. */
+  async write(kind, sheet, book) {
+    const x = await this.load();
+    const read = (len) => new Uint8Array(x.memory.buffer, x.io_ptr(), len).slice();
+    const bytes = enc.encode(`${kind}\n${sheet}\n${book}`);
+    const ptr = x.io_reserve(bytes.length);
+    new Uint8Array(x.memory.buffer, ptr, bytes.length).set(bytes);
+    const out = x.files_write(bytes.length);
+    if (out & REFUSED) throw new Error(dec.decode(read(out & 0x7fffffff)));
+    return { bytes: read(out), told: dec.decode(read(x.files_told())) };
+  }
+}
+
 export class Pad {
   /** `seed` keeps item ids distinct between devices; `epoch` is the wall clock in ms. */
   constructor(exports, seed, epoch) {
@@ -103,13 +133,6 @@ export class Pad {
   /** Runs a command object; returns effect bits. */
   command(cmd) {
     return this.send(this.x.pad_command, cmd);
-  }
-
-  /** The open sheet's page as 'svg' or 'pdf' bytes; throws with the reason when the sheet is a view or has no paper size. */
-  page(kind) {
-    const out = this.x.pad_page(kind === 'pdf' ? 1 : 0);
-    if (out & REFUSED) throw new Error(dec.decode(this.bytes(out & ~REFUSED & 0x7fffffff)));
-    return this.bytes(out).slice();
   }
 
   /** The drafting module only: a row called dry with `{id, args, checks}`; returns its proposal. */

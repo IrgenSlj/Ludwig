@@ -73,6 +73,7 @@ impl Program {
             ("index.html", "<p>page"),
             ("drafting.wasm", "w"),
             ("analysis.wasm", "w"),
+            ("files.wasm", "w"),
             ("solid.wasm", "w"),
             ("b.json", book),
         ] {

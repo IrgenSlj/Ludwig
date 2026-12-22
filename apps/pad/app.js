@@ -1,6 +1,6 @@
 // Wires the pad module to the canvas, the input and the chrome. The pad says what changed; this file redraws it.
 
-import { instantiate, Analysis, Pad, FX } from './wasm.js';
+import { instantiate, Analysis, Files, Pad, FX } from './wasm.js';
 import { attach } from './input.js';
 import { Painter } from './paint.js';
 import { Chrome } from './chrome.js';
@@ -21,6 +21,7 @@ const LUDWIG = PROGRAM === 'ludwig';
 const PAD_WASM = new URL('./pad.wasm', import.meta.url);
 const DRAFTING_WASM = new URL('./drafting.wasm', import.meta.url);
 const ANALYSIS_WASM = new URL('./analysis.wasm', import.meta.url);
+const FILES_WASM = new URL('./files.wasm', import.meta.url);
 // Each program keeps its own book and settings, so the pad never opens on Ludwig's drawing or in its mode.
 const STORE = LUDWIG ? 'ludwig.sketch/1:drafting' : 'ludwig.sketch/1';
 /** What was used last (mode, tool, pen, paper, scale, screen size), handed to the next visit. */
@@ -171,9 +172,10 @@ async function main() {
   });
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && store());
 
-  // The region tools' module comes after first paint (docs/PLANE.md 11.4a).
-  const regions = () =>
-    requestAnimationFrame(() => setTimeout(() => analysis.load(ANALYSIS_WASM).catch(console.error)));
+  // What the first paint does not need comes after it: the region tools' module (docs/PLANE.md 11.4a), and the one that
+  // writes files, so that an export works where the network has gone since.
+  const later = (load) => requestAnimationFrame(() => setTimeout(() => load().catch(console.error)));
+  const regions = () => later(() => analysis.load(ANALYSIS_WASM));
 
   // The first Design: the drafting module takes over with the book and the settings. The undo history and the view
   // start afresh there.
@@ -219,8 +221,9 @@ async function main() {
   const launch = LUDWIG ? front(sleep) : null;
   behind(sleep);
 
+  const files = new Files(FILES_WASM);
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    mode, launch, pictures: painter.pictures, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
+    mode, launch, files, pictures: painter.pictures, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
   });
 
   const solids = new Solids(document, () => pad.parts(), (text) => chrome.toast(text));
@@ -329,6 +332,7 @@ async function main() {
   });
   fx(pad.fx | FX.SCENE | FX.VIEW | FX.CHROME);
   if (analysis) regions();
+  later(() => files.load());
   if (program && restored) {
     const answer = (question) => {
       const { text, bits } = pad.answer(question);

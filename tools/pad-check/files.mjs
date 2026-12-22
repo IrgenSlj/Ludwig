@@ -1,0 +1,50 @@
+// The files module: an open sheet as SVG, PDF and DXF (docs/PLANE.md 14.4, 14.5). Its SVG and PDF of a paper sheet are
+// the CLI's, byte for byte, from the pad's book and from the drafting module's; a sheet with no paper size has neither,
+// and says why.
+
+import { readFileSync } from 'node:fs';
+import { Files, Pad, instantiate } from '../../apps/pad/wasm.js';
+import { check } from './common.mjs';
+import { bytes } from './pad.mjs';
+import { analysis, drafting } from './drafting.mjs';
+
+export const fBytes = readFileSync(new URL('../../apps/pad/files.wasm', import.meta.url));
+const files = new Files(fBytes);
+const golden = (name) => readFileSync(new URL(`../../crates/book/tests/golden/${name}`, import.meta.url), 'utf8');
+const written = (made, kind) => files.write(kind, made.chrome().sheet, made.book());
+const refused = (made, kind) => written(made, kind).then(() => '', (e) => e.message);
+
+for (const made of [new Pad(await instantiate(bytes), 9, 0), await drafting(4, analysis)]) {
+  made.command({ do: 'load', book: golden('page-a4-book.json') });
+  for (const kind of ['svg', 'pdf']) {
+    const { bytes: file, told } = await written(made, kind);
+    check(new TextDecoder().decode(file) === golden(`page-a4.${kind}`) && told === '', `the module writes the A4's ${kind} as the CLI does`);
+  }
+  const { bytes: file } = await written(made, 'dxf');
+  check(/^\s*0\r?\nSECTION/.test(new TextDecoder().decode(file)), 'the module writes the A4 as DXF');
+  const pictured = JSON.parse(made.book());
+  const like = pictured.sheets[0].items[0];
+  pictured.sheets[0].items.push({ ...like, meta: { ...like.meta, id: 'photo' }, body: { kind: 'image', hash: '0f'.repeat(32), w: 9, h: 9 } });
+  const { told } = await files.write('pdf', made.chrome().sheet, JSON.stringify(pictured));
+  check(/^Left out: 1 of/.test(told), `a picture left out of a PDF is told: ${told}`);
+  check((await written(made, 'pdf')).told === '', 'and not told again of the next file');
+  const scaled = JSON.parse(made.book());
+  const line = scaled.sheets[0].items.find(i => i.meta.id === 'line');
+  line.body.start = [0, 0];
+  line.body.spans[0].to = [1, 0];
+  line.place = [0.0000005, 0, 209.999998, 297];
+  made.command({ do: 'load', book: JSON.stringify(scaled) });
+  for (const kind of ['svg', 'pdf']) {
+    const why = await refused(made, kind);
+    check(/line.*paper resolution/.test(why), `the module refuses the tiny placed line in ${kind}: ${why}`);
+  }
+  made.command({ do: 'new_sheet', kind: 'trace', name: 'No page' });
+  const why = await refused(made, 'pdf');
+  check(/no paper size/.test(why), `an endless sheet is no page: ${why}`);
+}
+
+// A module that did not come is asked for again.
+const late = new Files(new Uint8Array(4));
+check(await late.load().then(() => false, () => true), 'a broken module is no module');
+late.source = fBytes;
+check(await late.load().then(() => true, () => false), 'and the next export loads it');

@@ -663,6 +663,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ludwig-files-web"
+version = "0.0.0"
+dependencies = [
+ "ludwig-book",
+]
+
+[[package]]
 name = "ludwig-geometry"
 version = "0.0.0"
 dependencies = [
