@@ -18,6 +18,8 @@ use crate::solids::{Placed, Shape};
 const SCALES: [f64; 2] = [1e-5, 1e4];
 /// How much of the screen the model fills when it is fitted.
 const FILL: f64 = 0.86;
+/// Half the width of the mark at the origin, px.
+const CROSS: f64 = 16.0;
 /// Degrees the view turns for each px dragged.
 const TURN: f64 = 0.4;
 
@@ -50,6 +52,8 @@ pub struct Look {
     pub clip: [f32; 16],
     /// The way to the eye in the part's own coordinates: a face looks at us by its normal's share of it.
     pub eye: [f32; 3],
+    /// As `clip`, for the point of the ground (height 0) straight under each point: where the part's shade falls.
+    pub foot: [f32; 16],
 }
 
 /// The face of a solid under a point of the screen.
@@ -149,30 +153,56 @@ impl View {
     /// For each part, in order, what to paint each of its places with; none for a part with no solid.
     pub fn looks(&self, parts: &Parts) -> Vec<Vec<Look>> {
         let axes = self.axes();
-        // The nearest and farthest corner stand a little inside the depth the screen can tell apart.
-        let depth = extent(parts, |p| DVec3::splat(axes.eye.dot(p - self.middle)));
-        let (near, far) = depth.map_or((1.0, -1.0), |[low, high]| (high.x + 1.0, low.x - 1.0));
+        let (near, far) = self.depth(parts);
+        let ground = DVec3::new(1.0, 1.0, 0.0);
         let look = |place: &Placement| {
-            let (basis, off) = (place.basis(), place.origin() - self.middle);
-            let row = |axis: DVec3, k: f64, add: f64| {
-                let own = basis.transpose() * axis * k;
-                [own.x, own.y, own.z, axis.dot(off) * k + add]
-            };
+            let basis = place.basis();
             let deep = 2.0 / (far - near);
-            let rows = [
-                row(axes.right, 2.0 * self.px_per_mm / self.size[0], 0.0),
-                row(axes.up, 2.0 * self.px_per_mm / self.size[1], 0.0),
-                row(axes.eye, deep, -1.0 - near * deep),
-                [0.0, 0.0, 0.0, 1.0],
-            ];
+            // Each height of the model taken so many times.
+            let clip = |keep: DVec3| -> [f32; 16] {
+                let off = place.origin() * keep - self.middle;
+                let row = |axis: DVec3, k: f64, add: f64| {
+                    let own = basis.transpose() * (axis * keep) * k;
+                    [own.x, own.y, own.z, axis.dot(off) * k + add]
+                };
+                let rows = [
+                    row(axes.right, 2.0 * self.px_per_mm / self.size[0], 0.0),
+                    row(axes.up, 2.0 * self.px_per_mm / self.size[1], 0.0),
+                    row(axes.eye, deep, -1.0 - near * deep),
+                    [0.0, 0.0, 0.0, 1.0],
+                ];
+                std::array::from_fn(|i| rows[i % 4][i / 4] as f32)
+            };
             let eye = basis.transpose() * axes.eye;
-            Look {
-                clip: std::array::from_fn(|i| rows[i % 4][i / 4] as f32),
-                eye: [eye.x as f32, eye.y as f32, eye.z as f32],
-            }
+            Look { clip: clip(DVec3::ONE), eye: [eye.x as f32, eye.y as f32, eye.z as f32], foot: clip(ground) }
         };
         let of = |placed: &Placed| placed.places.iter().map(look).collect();
         parts.iter().map(|(_, made)| made.as_ref().map(of).unwrap_or_default()).collect()
+    }
+
+    /// How far the solids reach towards the eye and away from it. The nearest and farthest corner stand a little inside
+    /// the depth the screen can tell apart.
+    fn depth(&self, parts: &Parts) -> (f64, f64) {
+        let eye = self.axes().eye;
+        let depth = extent(parts, |p| DVec3::splat(eye.dot(p - self.middle)));
+        depth.map_or((1.0, -1.0), |[low, high]| (high.x + 1.0, low.x - 1.0))
+    }
+
+    /// The mark at 0,0,0 (PLAN M2): the ends of two lines on the ground, along x and along y, in clip space. It is as
+    /// large at every zoom. Before or behind all of the solids it stays at the edge of their depth, so it is not cut.
+    pub fn cross(&self, parts: &Parts) -> [[f32; 3]; 4] {
+        let (Axes { right, up, eye }, (near, far)) = (self.axes(), self.depth(parts));
+        [DVec3::NEG_X, DVec3::X, DVec3::NEG_Y, DVec3::Y].map(|way| {
+            let off = way * (CROSS / self.px_per_mm) - self.middle;
+            let across = [right.dot(off) / self.size[0], up.dot(off) / self.size[1]].map(|n| 2.0 * n * self.px_per_mm);
+            let deep = (2.0 * (eye.dot(off) - near) / (far - near) - 1.0).clamp(-1.0, 1.0);
+            [across[0] as f32, across[1] as f32, deep as f32]
+        })
+    }
+
+    /// Whether the eye stands above the ground, where the shade on it is seen.
+    pub fn from_above(&self) -> bool {
+        self.tilt > 0.0
     }
 
     /// The nearest face under a point of the screen.

@@ -36,7 +36,7 @@ const place = (x, y) => {
   return [r.left + m[0] * x + m[2] * y + m[4], r.top + m[1] * x + m[3] * y + m[5]];
 };
 const rectangle = (corners) => window.pad.pad.commit(window.pad.pad.call({ id: 'rectangle', args: { corners } }));
-/** The part of the 3D view that is painted, and the part painted as picked. */
+/** The part of the 3D view that solids and the mark cover, the part painted as picked, and the part half covered: shade, and edges. */
 const painted = () => {
   const { solids } = window.pad;
   solids.draw();
@@ -44,12 +44,13 @@ const painted = () => {
   const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
   const px = new Uint8Array(w * h * 4);
   gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
-  let [any, blue] = [0, 0];
+  let [any, blue, soft] = [0, 0, 0];
   for (let i = 0; i < px.length; i += 4) {
-    if (px[i + 3]) any++;
+    if (px[i + 3] === 255) any++;
+    else if (px[i + 3]) soft++;
     if (px[i + 3] && px[i + 2] > px[i] + 40) blue++;
   }
-  return [any / (w * h), blue / (w * h)];
+  return [any / (w * h), blue / (w * h), soft / (w * h)];
 };
 
 export let solidReport;
@@ -74,8 +75,13 @@ try {
   const made = await says(tab, /0\.052524/);
   check(/1200 × 1450 × 90 mm · 0\.052524 m³, measured on the exact surfaces/.test(made), `3D: the frame is made: ${made}`);
   check(/The solid passed its checks/.test(made), '3D: the check is said apart from the measure');
-  const [any] = await on(tab, painted);
+  const [any, , shade] = await on(tab, painted);
   check(any > 0.05 && any < 0.95, `3D: the solid is painted (${any.toFixed(3)} of the view)`);
+  await on(tab, () => window.pad.solids.move(0, 0, -200));
+  const [, , under] = await on(tab, painted);
+  // Edges are smoothed, so a few px are half covered without any shade.
+  check(shade > 3 * under, `3D: it casts a soft shade on the ground, not seen from below (${shade.toFixed(4)} of the view, then ${under.toFixed(4)})`);
+  await on(tab, () => window.pad.solids.move(0, 0, 200));
 
   // Widening the opening by 10 mm to each side takes 20 × 1180 × 90 mm out of the frame, and one undo puts it back.
   await on(tab, send, { do: 'pick', tool: 'move_edge' });

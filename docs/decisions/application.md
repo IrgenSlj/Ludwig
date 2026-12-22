@@ -20,16 +20,20 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 
 ## One modelling space, and the sheets apart (V107, V108, 2026-12-22)
 
-- **Status:** decided by the owner, 2026-12-22. The sections are built (M1), the look is not (M2). It changes what the window shows, not the book: figures on the
+- **Status:** decided by the owner, 2026-12-22. Built (M1, M2). It changes what the window shows, not the book: figures on the
   plan already share one frame in model millimetres.
 - **Decision.** Ludwig's 2D and 3D show one endless modelling space with its origin at 0,0,0. 2D looks at it from above.
   Pages are not in that space: they stand in a section of their own, **Sheets**, with the drawing sets made of them. A
   page shows the model through placed views, as now.
-- **Look.** Simple and grounded: a quiet ground to stand on and a small mark at the origin. No grid, no coloured axes
-  and no coordinate readout that is always there. The owner sees a picture before it is built.
+- **Look.** Simple and grounded: a small ink cross at the origin and, in 3D, a soft shade on the ground under the solids. The
+  ground has no colour or edge of its own, so the space is endless. No grid, no coloured axes and no coordinate readout that is
+  always there. Chosen by the owner from a picture of three (2026-12-22).
 - **Built (M1, 2026-12-22):** a new book in Ludwig begins with a figure, Plan, with 0,0,0 in the middle of the window at
   1:50; the pad's begins on paper. A book begun in either stays as it is. The layers list Model and Sheets apart. A trace
   stands with what it is laid over.
+- **Built (M2, 2026-12-22):** the engine's view gives where each part's foot falls at height 0 and where the cross lies; the
+  page paints them. The cross is as large at every zoom. In 2D it lies over the drawing and is not in it, so no file or print
+  has it. From below there is no shade. 3D stands on the plan's white.
 - **The pad** always draws on sheets and traces, never in the empty space.
 - **Why:** one models a building in one place and issues it on paper; today both kinds stand mixed in one list.
 - **Would reverse:** a project whose drawings must not share one origin.

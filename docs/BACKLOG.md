@@ -24,12 +24,10 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
   title is the sheet's name; no "approved by" and no "sheet 1 of 5". Until you say otherwise it stays.
 - **The new letters (D1c).** Greek, and the accents of German, French, Italian and Spanish, drawn by us. Type a few words with the text key
   and say which shapes you would change. Until then they stay.
-- **The ground and the origin (M2).** A picture of three looks waits for a choice: A, a ground that fades out and a small cross at
-  0,0,0 (proposed); B, a sheet of ground with an edge and a round survey mark; C, a shade alone and two fine lines that fade.
-- **Families (V109).** Proposed: a family is not a second kind of thing. It is a block that has been given named values (width
-  900), rules that run one way from them, and named sets of values (its types). One thing to learn, and a block grows into a
-  family without being drawn again. The rules are short text both you and the agent can read; each type is drawn and checked
-  before a rule is accepted. Blocks (R3) don't wait for this.
+- **Layers (V112).** Proposed after research: a usual layer mixes four questions, so Ludwig keeps them apart. **Kind**, what a line is
+  (wall, door), given by the tool or block where it can; **look**, one table from kind to weight, colour and dash; **shown**, kept by
+  each view on a page; and where it lies, the figure or sheet as today. A DXF layer comes in as a kind and goes out as a layer. It
+  adds to the book's format, so it waits for a yes; R2's first part needs it.
 - **The agent's look (N3.7d).** The design prompt is written (V90). Two parts hold the build: how a proposal shows on the
   drawing, and where the agent and the yes and no sit.
 - **V64.** Ranking the everyday workflows; it holds V16 and V13.

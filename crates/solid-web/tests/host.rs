@@ -90,7 +90,7 @@ fn the_page_reads_a_part_its_measures_and_how_they_were_made() {
     let row = follow(&mut host, &book)["parts"][0].clone();
     assert_eq!((&row["refused"], &row["anew"], row.get("volume")), (&json!("path_gone"), &json!(true), None));
     assert!(row["why"].as_str().unwrap().starts_with("Frame: path opening"), "{row}");
-    assert!(host.mesh(0).is_empty() && host.mesh(7).is_empty() && host.looks().is_empty());
+    assert!(host.mesh(0).is_empty() && host.mesh(7).is_empty() && host.looks().len() == 13 * 4);
 }
 
 #[test]
@@ -124,7 +124,8 @@ fn the_mesh_is_whole_and_its_corners_carry_their_normals() {
 fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     let (mut host, _) = opened();
     let looks = numbers(&host.looks());
-    assert_eq!(looks.len(), 2 * 19, "one for each place");
+    assert_eq!(looks.len(), 2 * 35 + 13, "one for each place, the origin's mark, and whether the ground is seen");
+    assert_eq!(looks.last(), Some(&1.0));
     let pick = |host: &Host, x: f64, y: f64| -> Value {
         let text = host.pick(x, y);
         if text.is_empty() { Value::Null } else { serde_json::from_str(&text).unwrap() }

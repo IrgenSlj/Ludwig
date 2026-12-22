@@ -32,10 +32,23 @@ try {
   await tab.size(1200, 900);
   await tab.open(url('ludwig'));
   await ready(tab);
+  let got;
   await expect(tab, [['Model', ['Plan']], ['Sheets', []]], 'a new Ludwig opens in the modelling space');
+  const mark = () => {
+    const { x, y, width } = document.getElementById('origin').getBoundingClientRect();
+    const m = window.pad.pad.view();
+    return [width, Math.round(x + width / 2 - m[4]), Math.round(y + width / 2 - m[5])];
+  };
+  got = await on(tab, mark);
+  check(same(got, [32, 0, 0]), `a small cross marks 0,0,0: ${JSON.stringify(got)}`);
+  await on(tab, send, { do: 'pan_view', dx: 120, dy: -40 });
+  await wait(60);
+  got = await on(tab, mark);
+  check(same(got, [32, 0, 0]), `and goes with the view: ${JSON.stringify(got)}`);
   // Mixed in the stack: Plan, a page, a figure, a page.
   await on(tab, press, 'New sheet');
   await expect(tab, [['Model', ['Plan']], ['Sheets', ['Sheet 1']]], 'a page goes to the sheets');
+  check((await on(tab, mark))[0] === 0, 'a page has no such mark');
   await on(tab, press, 'New figure');
   await expect(tab, [['Model', ['Figure 2', 'Plan']], ['Sheets', ['Sheet 1']]], 'a figure to the model');
   await on(tab, press, 'New sheet');
@@ -54,6 +67,7 @@ try {
   await pad.open(url('pad'));
   await ready(pad);
   await expect(pad, [[null, ['Sheet 1']]], 'the pad has sheets and traces in one list');
+  check((await on(pad, mark))[0] === 0, 'and no mark, as it draws on paper');
 } finally {
   await close();
 }

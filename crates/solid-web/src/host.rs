@@ -84,11 +84,14 @@ impl Host {
     }
 
     /// What to paint each place of each part with, in order, little endian: the 16 numbers to clip space by columns,
-    /// then the way to the eye, `f32`.
+    /// then the way to the eye, then the 16 numbers to the ground under it, `f32`. After them all the origin's mark, four
+    /// line ends of three numbers, and 1 where the shade on the ground is seen, else 0.
     pub fn looks(&self) -> Vec<u8> {
         let looks = self.view.looks(self.solids.parts());
-        let numbers = looks.iter().flatten().flat_map(|look| look.clip.iter().chain(&look.eye));
-        numbers.flat_map(|x| x.to_le_bytes()).collect()
+        let numbers = looks.iter().flatten().flat_map(|look| look.clip.iter().chain(&look.eye).chain(&look.foot));
+        let cross = self.view.cross(self.solids.parts());
+        let above = f32::from(u8::from(self.view.from_above()));
+        numbers.chain(cross.iter().flatten()).chain([&above]).flat_map(|x| x.to_le_bytes()).collect()
     }
 
     /// The face under a point of the screen, as JSON; empty when there is none.

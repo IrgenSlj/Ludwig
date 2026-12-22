@@ -10,8 +10,11 @@ const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
 /** The moves of the view, by the number the module takes (`Move::of`). */
 const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4 };
 const REFUSED = 0x80000000;
-/** Floats for each place of a part: the matrix to clip space, then the way to the eye. */
-const LOOK = 19;
+/** Floats for each place of a part: the matrix to clip space, the way to the eye, the matrix to the ground under it. */
+const [EYE, FOOT, LOOK] = [16, 19, 35];
+/** Floats after them all: the origin's mark, four line ends, then whether the ground is seen from above. */
+const CROSS = 12;
+const WHOLE = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 /** Px a press may wander and still be a tap. */
 const TAP = 4;
 
@@ -30,6 +33,30 @@ uniform vec4 lit;
 uniform vec4 dark;
 out vec4 colour;
 void main() { colour = mix(dark, lit, clamp(facing, 0.0, 1.0)); }`;
+// The shade the solids cast on the ground (PLAN M2): their feet, painted flat into a texture, laid softly behind them.
+const WINDOW = `#version 300 es
+void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }`;
+const SHADE = `#version 300 es
+precision highp float;
+uniform sampler2D feet;
+uniform float px;
+out vec4 colour;
+const int TAPS = 40;
+void main() {
+  vec2 size = vec2(textureSize(feet, 0));
+  vec2 from = gl_FragCoord.xy - vec2(5.0, -4.0) * px;
+  float sum = 0.0, all = 0.0;
+  for (int i = 0; i < TAPS; i++) {
+    float r = sqrt((float(i) + 0.5) / float(TAPS)), turn = float(i) * 2.39996323;
+    float share = exp(-2.5 * r * r);
+    // A coarser copy of the feet, so that the samples run into each other.
+    sum += share * textureLod(feet, (from + 22.0 * px * r * vec2(cos(turn), sin(turn))) / (2.0 * size), 2.0).r;
+    all += share;
+  }
+  float a = 0.45 * sum / all;
+  colour = vec4(vec3(0.11, 0.106, 0.098) * a, a);
+}`;
+const FEET = [[1, 1, 1, 1], [1, 1, 1, 1]];
 const PAPER = [[0.988, 0.984, 0.969, 1], [0.722, 0.706, 0.655, 1]];
 const PICKED = [[0.663, 0.761, 0.941, 1], [0.361, 0.51, 0.78, 1]];
 const INK = [[0.118, 0.125, 0.149, 1], [0.118, 0.125, 0.149, 1]];
@@ -143,6 +170,7 @@ export class Solids {
     if (!w || !h) return;
     const dpr = devicePixelRatio || 1;
     [this.canvas.width, this.canvas.height] = [Math.round(w * dpr), Math.round(h * dpr)];
+    if (this.gl) this.texture();
     if (this.x) this.move(MOVE.RESIZE, w, h);
   }
 
@@ -152,20 +180,43 @@ export class Solids {
   paint() {
     const gl = (this.gl = this.canvas.getContext('webgl2', { antialias: true, alpha: true }));
     if (!gl) throw new Error('this browser has no WebGL2');
-    const program = gl.createProgram();
-    for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
-      const shader = gl.createShader(type);
-      gl.shaderSource(shader, source);
-      gl.compileShader(shader);
-      gl.attachShader(program, shader);
-    }
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(program));
-    gl.useProgram(program);
-    this.at = Object.fromEntries(['clip', 'eye', 'lit', 'dark'].map((n) => [n, gl.getUniformLocation(program, n)]));
-    gl.enable(gl.DEPTH_TEST);
+    const made = (vertex, fragment, names) => {
+      const program = gl.createProgram();
+      for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        gl.attachShader(program, shader);
+      }
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(program));
+      return { program, ...Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(program, n)])) };
+    };
+    this.at = made(VERTEX, FRAGMENT, ['clip', 'eye', 'lit', 'dark']);
+    this.shade = made(WINDOW, SHADE, ['feet', 'px']);
+    this.feet = { texture: gl.createTexture(), frame: gl.createFramebuffer() };
+    this.texture();
+    this.cross = { lines: gl.createVertexArray(), ends: gl.createBuffer() };
+    gl.bindVertexArray(this.cross.lines);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.cross.ends);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
     // Faces lie a hair behind their edges, so an edge is never half hidden by its own face.
     gl.polygonOffset(1, 1);
+  }
+
+  /** What the feet are painted into: half the window's px, as they are only seen soft. */
+  texture() {
+    const { gl, canvas: { width, height }, feet: { texture, frame } } = this;
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, Math.max(1, width >> 1), Math.max(1, height >> 1), 0, gl.RED, gl.UNSIGNED_BYTE, null);
+    for (const [name, value] of [['MIN_FILTER', 'LINEAR_MIPMAP_LINEAR'], ['MAG_FILTER', 'LINEAR'], ['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE']]) {
+      gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${name}`], gl[value]);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
   /** A mesh in the graphics buffers (`Host::mesh`). */
@@ -206,33 +257,75 @@ export class Solids {
     this.meshes.delete(id);
   }
 
-  draw() {
-    const { gl, at } = this;
-    if (gl.isContextLost()) return;
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const ink = ([lit, dark]) => (gl.uniform4fv(at.lit, lit), gl.uniform4fv(at.dark, dark));
+  /** Each place of each part that has a solid: its mesh and what to paint it with. */
+  *stood() {
     let look = 0;
     for (const row of this.rows) {
       const mesh = this.meshes.get(row.id);
       for (let place = 0; place < (row.places ?? 0); place++, look += LOOK) {
-        if (!mesh || look + LOOK > this.looks.length) continue;
-        gl.uniformMatrix4fv(at.clip, false, this.looks.subarray(look, look + 16));
-        gl.uniform3fv(at.eye, this.looks.subarray(look + 16, look + LOOK));
-        gl.bindVertexArray(mesh.faces);
-        gl.enable(gl.POLYGON_OFFSET_FILL);
-        const triangles = (from, to) => gl.drawElements(gl.TRIANGLES, to - from, gl.UNSIGNED_INT, from * 4);
-        const { from, to } = this.picked?.part === row.id && this.picked.place === place ? this.picked : { from: 0, to: 0 };
-        ink(PAPER);
-        if (from) triangles(0, from);
-        if (to < mesh.indices) triangles(to, mesh.indices);
-        if (to > from) (ink(PICKED), triangles(from, to));
-        gl.disable(gl.POLYGON_OFFSET_FILL);
-        ink(INK);
-        gl.bindVertexArray(mesh.edges);
-        gl.drawArrays(gl.LINES, 0, mesh.ends);
+        if (mesh && look + LOOK <= this.looks.length) yield { row, place, mesh, look: this.looks.subarray(look, look + LOOK) };
       }
+    }
+  }
+
+  draw() {
+    const { gl, at } = this;
+    if (gl.isContextLost()) return;
+    const { width, height } = this.canvas;
+    const ink = ([lit, dark]) => (gl.uniform4fv(at.lit, lit), gl.uniform4fv(at.dark, dark));
+    gl.clearColor(0, 0, 0, 0);
+    gl.disable(gl.DEPTH_TEST);
+    const ground = this.looks.at(-1) > 0;
+    if (ground) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.feet.frame);
+      gl.viewport(0, 0, Math.max(1, width >> 1), Math.max(1, height >> 1));
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(at.program);
+      ink(FEET);
+      for (const { mesh, look } of this.stood()) {
+        // Flat on the ground, and as deep as nothing: only where it falls counts.
+        const foot = look.slice(FOOT, LOOK);
+        for (const k of [2, 6, 10, 14]) foot[k] = 0;
+        gl.uniformMatrix4fv(at.clip, false, foot);
+        gl.bindVertexArray(mesh.faces);
+        gl.drawElements(gl.TRIANGLES, mesh.indices, gl.UNSIGNED_INT, 0);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindTexture(gl.TEXTURE_2D, this.feet.texture);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
+    gl.viewport(0, 0, width, height);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (ground) {
+      gl.useProgram(this.shade.program);
+      gl.uniform1f(this.shade.px, devicePixelRatio || 1);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.enable(gl.DEPTH_TEST);
+    gl.useProgram(at.program);
+    for (const { row, place, mesh, look } of this.stood()) {
+      gl.uniformMatrix4fv(at.clip, false, look.subarray(0, EYE));
+      gl.uniform3fv(at.eye, look.subarray(EYE, FOOT));
+      gl.bindVertexArray(mesh.faces);
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      const triangles = (from, to) => gl.drawElements(gl.TRIANGLES, to - from, gl.UNSIGNED_INT, from * 4);
+      const { from, to } = this.picked?.part === row.id && this.picked.place === place ? this.picked : { from: 0, to: 0 };
+      ink(PAPER);
+      if (from) triangles(0, from);
+      if (to < mesh.indices) triangles(to, mesh.indices);
+      if (to > from) (ink(PICKED), triangles(from, to));
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      ink(INK);
+      gl.bindVertexArray(mesh.edges);
+      gl.drawArrays(gl.LINES, 0, mesh.ends);
+    }
+    if (this.looks.length > CROSS) {
+      ink(INK);
+      gl.uniformMatrix4fv(at.clip, false, WHOLE);
+      gl.bindVertexArray(this.cross.lines);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.cross.ends);
+      gl.bufferData(gl.ARRAY_BUFFER, this.looks.subarray(this.looks.length - CROSS - 1, this.looks.length - 1), gl.DYNAMIC_DRAW);
+      gl.drawArrays(gl.LINES, 0, 4);
     }
     gl.bindVertexArray(null);
   }

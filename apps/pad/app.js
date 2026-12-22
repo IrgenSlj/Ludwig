@@ -72,6 +72,7 @@ async function main() {
   if (LUDWIG) pad.command({ do: 'program', program: 'ludwig' });
   const canvas = document.getElementById('pad');
   const painter = new Painter(canvas);
+  const origin = document.getElementById('origin');
   const video = document.getElementById('screen-view');
   painter.pictures = new Pictures(() => fx(FX.VIEW));
   // A share's last frame, kept on a sheet of its own where it showed (N6c): its bytes stored, then the pad told.
@@ -257,12 +258,14 @@ async function main() {
     if (bits & FX.VIEW) {
       const m = pad.view();
       painter.setView(m);
+      origin.style.transform = `translate(${m[4]}px,${m[5]}px) rotate(${Math.atan2(m[1], m[0])}rad)`;
       chrome.view(m);
     }
     if (bits & FX.CHROME) {
       const s = pad.chrome();
       keys = s.keys;
       chrome.render(s);
+      origin.classList.toggle('on', s.sheets.some((sh) => sh.id === s.sheet && sh.figure));
       solids.show(s.modes.some((m) => m.on && m.id === '3d'));
       keep(s.prefs);
     }
