@@ -35,6 +35,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - Agents reach Ludwig through one tool table, served over stdio MCP first (V6, V7, 2026-12-15)
 - The open page holds the drawing; the program beside it only relays (V87, 2026-12-22)
 - Ludwig 2D goes the shortest way to an issued drawing (V8–V10, 2026-12-15)
+- A drawing goes to other programs as DXF of the year 2000, in millimetres (D2, 2026-12-22)
 - An agent drives the 2D commands by references and batches, the hand by tools (D5, 2026-12-13)
 - Ludwig and the Pad share Rust cores (2026-12-12, confirmed 2026-12-19)
 - Full screen is a view command on F; Escape leaves it first (B21, 2026-12-12)

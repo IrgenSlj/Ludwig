@@ -27,6 +27,7 @@ pub mod cache;
 pub mod cut;
 pub mod dash;
 pub mod dimension;
+pub mod dxf;
 pub mod edit;
 pub mod format;
 pub mod frame;

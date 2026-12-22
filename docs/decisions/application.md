@@ -249,6 +249,19 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   label in the hand's font, and the person is told, since losing typed text is worse; a call is refused. A figure's label
   stays on the figure, as text has one height and a figure shows at several scales.
 
+## A drawing goes to other programs as DXF of the year 2000, in millimetres (D2, 2026-12-22)
+
+- **Status:** decided 2026-12-22 after research (`lab/research/dxf/`); a figure is built (D2a), a page is next (D2b).
+- **Decision.** The format AC1015, the oldest that states its unit and has a polyline with arcs. A figure lies in the model
+  space at true size; a page will be the paper space, with a window at 1:N for each placed view, which is our own model of
+  figures and views. A path is one polyline, each arc by its bulge; a circle is a circle; text is text, so the other
+  program can edit it, in a stroke font of our lettering's standard. Lines, text and dimensions have a layer each.
+- **Losses are named, never silent:** a hatch, ink and pictures are left out; a dimension goes as its lines and number;
+  colours and the pen's look are not carried, line widths and dashes are.
+- **Rejected:** the older format of 1992, which every program reads but which cannot say it is in millimetres; writing the
+  page alone, at paper size, since whoever measures it would read 24 mm for a frame of 1200.
+- **Would reverse:** a consultant's program that refuses the file, or needs true colours (a format of 2004).
+
 ## An agent drives the 2D commands by references and batches, the hand by tools (D5, 2026-12-13)
 
 - **Status:** accepted at the M2 review (`docs/PLANE.md`). Built: `drafting::refs` (references and the batch) and

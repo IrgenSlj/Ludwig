@@ -16,7 +16,7 @@ use crate::paint::{self, Geom, Part};
 use crate::view::CSS_PX_PER_MM;
 
 /// Paper mm per screen px at true size: what a pen's width and a pattern's spacing are taken at on paper.
-const PAPER: f64 = 1.0 / CSS_PX_PER_MM;
+pub(crate) const PAPER: f64 = 1.0 / CSS_PX_PER_MM;
 
 /// Half the side, in paper mm, of the mark an empty view leaves to be picked by.
 const EMPTY: f64 = 5.0;
