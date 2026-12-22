@@ -15,13 +15,13 @@
 use super::shape::members;
 use super::through::{Way, leaves, meets};
 use crate::body::{Body, Course, Joint};
-use crate::draft::{Cylinder, Surface};
+use crate::draft::Surface;
 use crate::fault::{Fault, Part};
 use crate::near::{again, nears};
-use crate::surface::{Flat, covers, rolled};
+use crate::surface::{Flat, covers, parallel, rolled};
 use ludwig_math::interval::Box3;
 use ludwig_math::sorted::sort_by;
-use ludwig_math::tol::{REACH, RESOLUTION, Tol};
+use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Point3};
 use std::f64::consts::PI;
 
@@ -207,26 +207,32 @@ impl Meetings<'_> {
             return;
         }
         if let (Surface::Cylinder(c), Surface::Cylinder(d)) = (one, two)
-            && !parallel(&c, &d)
+            && !parallel(c.axis.z(), d.axis.z())
         {
             self.faults.push(Fault::Unjudged { a: Part::Face(f), b: Part::Face(g) });
             return;
         }
         let limit = self.loose[f] + self.loose[g];
+        let common = if shared.len() > 1 { self.common(f, g) } else { vec![] };
         for (i, &v) in shared.iter().enumerate() {
             for &w in &shared[i + 1..] {
                 let between = middles(&one, &two, self.at(v), self.at(w)).into_iter();
                 let met = between.filter(|p| one.off(*p) <= limit && two.off(*p) <= limit);
-                // Not on an edge between the two.
-                let first = self.joints.partition_point(|j| j.ends < [v, w]);
-                let joined: Vec<Course> =
-                    self.joints[first..].iter().take_while(|j| j.ends == [v, w]).map(|j| self.course(*j)).collect();
-                let mut open = met.filter(|p| joined.iter().all(|e| e.distance(*p) > limit));
+                // Not on an edge they have in common, between these two vertices or others.
+                let mut open = met.filter(|p| common.iter().all(|e| e.distance(*p) > limit));
                 if open.any(|p| self.covers(f, p) && self.covers(g, p)) {
                     self.meet(Part::Face(f), Part::Face(g));
                 }
             }
         }
+    }
+
+    /// The edges two faces have in common.
+    fn common(&self, f: usize, g: usize) -> Vec<Course> {
+        let (few, other) = if self.members[f].len() < self.members[g].len() { (f, g) } else { (g, f) };
+        let coedges = &self.body.coedges;
+        let all = self.body.faces[few].loops.iter().cloned().flatten();
+        all.filter(|c| coedges[coedges[*c].twin].face == other).map(|c| self.body.course(c)).collect()
     }
 
     /// Whether every edge of one face is the other's too.
@@ -238,11 +244,6 @@ impl Meetings<'_> {
 
 fn part(j: Joint) -> Part {
     j.arc.map_or(Part::Edge(j.ends), Part::Arc)
-}
-
-/// Whether two axes keep their distance all across model space.
-fn parallel(c: &Cylinder, d: &Cylinder) -> bool {
-    c.axis.z().vec().cross(d.axis.z().vec()).length() * REACH <= RESOLUTION * 1e3
 }
 
 /// The points half way between two points on both surfaces, on the lines the surfaces may meet in: the straight one, and

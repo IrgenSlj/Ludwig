@@ -14,14 +14,14 @@ use proptest::prelude::*;
 use std::f64::consts::PI;
 
 /// The frame of `fixtures/modeling/frame-detail.json`: an arched top, 1200 wide, round an opening.
-fn arched(left: f64, right: f64) -> Draft {
+pub fn arched(left: f64, right: f64) -> Draft {
     let mut outline = straight(&vec![(0.0, 0.0), (1200.0, 0.0), (1200.0, 1450.0), (0.0, 1450.0)]);
     outline[2].1 = arc(600.0, 325.0, true);
     round_prism(&outline, &[straight(&rect(left, 200.0, right, 1380.0))], 0.0, 90.0)
 }
 
 /// Two half circles joined by straight sides that run on from them.
-fn slot(r: f64, long: f64) -> Round {
+pub fn slot(r: f64, long: f64) -> Round {
     vec![
         ((0.0, -r), Span::Line),
         ((long, -r), arc(long, 0.0, true)),
@@ -414,14 +414,14 @@ fn nested(place: &Transform, r: f64, h: f64) -> bool {
 
 /// How a side bends: its centre beside the chord's middle by so many half chords, to the left when positive, and
 /// whether it takes the long way round. A straight side has none.
-type Bend = Option<(f64, bool)>;
+pub type Bend = Option<(f64, bool)>;
 
-fn bends(by: impl Strategy<Value = f64>, long: impl Strategy<Value = bool>) -> impl Strategy<Value = Vec<Bend>> {
+pub fn bends(by: impl Strategy<Value = f64>, long: impl Strategy<Value = bool>) -> impl Strategy<Value = Vec<Bend>> {
     prop::collection::vec(prop::option::of((by, long)), 6)
 }
 
 /// A ring round the origin with bent sides.
-fn petals(radii: &[f64], bends: &[Bend]) -> Round {
+pub fn petals(radii: &[f64], bends: &[Bend]) -> Round {
     let ring: Ring = crate::rig::star(radii);
     let n = ring.len();
     let bent = |i: usize| {
@@ -433,7 +433,7 @@ fn petals(radii: &[f64], bends: &[Bend]) -> Round {
     (0..n).map(|i| (ring[i], bent(i))).collect()
 }
 
-fn moments(rings: &[Round]) -> Moments {
+pub fn moments(rings: &[Round]) -> Moments {
     let one = |r: &Round| {
         let p: Vec<Point2> = r.iter().map(|p| Point2::new(p.0.0, p.0.1)).collect();
         let m = loop_moments(&p, &r.iter().map(|p| p.1).collect::<Vec<_>>(), Tol::RESOLUTION).unwrap();
@@ -540,7 +540,9 @@ proptest! {
                 // Two sides touch at the corner they share.
                 if s[1] != t[0] && t[1] != s[0] {
                     let (cross, nearer) = meeting(*s, *t, near);
-                    (crosses, near) = (crosses || cross, nearer);
+                    // Beside a corner a curve may pass on one side and its pieces on the other.
+                    let clear = ring.iter().all(|c| s[0].distance(Point2::new(c.0.0, c.0.1)) > 60.0);
+                    (crosses, near) = (crosses || cross && clear, nearer);
                 }
             }
         }
@@ -581,5 +583,18 @@ proptest! {
             Ok(b) => prop_assert!(b.counts().shells == 2 && !(level && (near == 0.0 || within || round)), "{near} {within} {round}"),
             Err(f) => prop_assert!(level && (near == 0.0 || within || round) && f.iter().all(|f| matches!(f, Fault::Meet { .. })), "{near} {within} {round} {f:?}"),
         }
+    }
+}
+
+/// The flat side of a half-round bar goes through the round side's axis. Turned, it does so but for rounding, and then
+/// the line the two would meet in is the other edge they share.
+#[test]
+fn a_half_round_bar_is_sound_however_it_lies() {
+    let half = vec![((5.0, 0.0), arc(0.0, 0.0, true)), ((-5.0, 0.0), Span::Line)];
+    let axis = Dir3::new(Vec3::new(1.0, 2.0, 3.0)).unwrap();
+    for k in 0..200 {
+        let turn = Transform::rotation(Point3::new(3.0, 1.0, 4.0), axis, 1.83 * f64::from(k));
+        let b = Body::new(moved(round_prism(&half, &[], 0.0, 4.0), &turn)).unwrap_or_else(|e| panic!("{k}: {e:?}"));
+        assert!((b.measures().volume - 50.0 * PI).abs() < 1e-6);
     }
 }

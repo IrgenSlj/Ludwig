@@ -225,6 +225,18 @@ impl Arc3 {
         normalize_angle(angle) <= self.sweep
     }
 
+    /// The angle from the start, from 0 to the sweep, that comes nearest to this one.
+    pub fn within(&self, angle: f64) -> f64 {
+        let x = normalize_angle(angle);
+        if self.spans(x) {
+            x
+        } else if x - self.sweep < TAU - x {
+            self.sweep
+        } else {
+            0.0
+        }
+    }
+
     pub fn distance(&self, p: Point3) -> f64 {
         let l = self.circle.frame.to_local(p);
         if self.spans(atan2(l.y, l.x)) {
@@ -299,6 +311,10 @@ mod tests {
         let rest = Arc3::between(center, -Dir3::Z, from, to).unwrap();
         assert!((rest.sweep + crown.sweep - TAU).abs() < 1e-12);
         assert!((rest.bounds().min.y + 950.0).abs() < 1e-9 && (rest.bounds().max.x - 1875.0).abs() < 1e-9);
+        // Past its ends an angle is the nearer end's.
+        let half = 0.5 * crown.sweep;
+        let ends = [half - TAU, crown.sweep + 0.1, -0.1].map(|a| crown.within(a));
+        assert!((ends[0] - half).abs() < 1e-12 && ends[1..] == [crown.sweep, 0.0]);
         // Neither end need be level with the centre, and the second may lie at any distance.
         let far = Arc3::between(center, Dir3::Z, from + Dir3::Z * 800.0, Point3::new(-600.0, 2575.0, 5.0)).unwrap();
         assert!((far.sweep - crown.sweep).abs() < 1e-12 && (far.circle.radius - 1275.0).abs() < 1e-9);

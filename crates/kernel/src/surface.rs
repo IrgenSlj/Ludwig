@@ -6,8 +6,17 @@ use crate::body::{Body, Course, Face};
 use crate::draft::{Cylinder, Surface};
 use ludwig_math::area::{Span, loop_winding};
 use ludwig_math::num::atan2;
-use ludwig_math::vec::{Point2, Point3, Vec2};
+use ludwig_math::tol::{REACH, RESOLUTION};
+use ludwig_math::vec::{Dir3, Point2, Point3, Vec2};
 use std::f64::consts::TAU;
+
+/// Two directions at a smaller angle than this keep their distance all across model space, within a thousandth of a mm.
+pub(crate) const SLANT: f64 = 1e3 * RESOLUTION / REACH;
+
+/// Whether two directions are the same or opposite.
+pub(crate) fn parallel(a: Dir3, b: Dir3) -> bool {
+    a.vec().cross(b.vec()).length() <= SLANT
+}
 
 /// A loop in its surface's coordinates. Edge `i` runs from point `i` to the next.
 #[derive(Clone, Debug, Default)]

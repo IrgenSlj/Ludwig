@@ -135,11 +135,7 @@ pub(crate) fn again(arc: &Arc3, other: &Course, from: Point3, both: bool, limit:
 pub(crate) fn parted(arc: &Arc3, a: Point3, b: Point3, off: impl Fn(Point3) -> bool) -> bool {
     let angle = |p: Point3| Circle2 { center: Point2::ORIGIN, radius: 1.0 }.angle_of(arc.circle.frame.to_uv(p));
     // An end may lie a rounding before the start.
-    let within = |x: f64| {
-        let x = ludwig_math::num::normalize_angle(x);
-        if x > arc.sweep { if x - arc.sweep < std::f64::consts::TAU - x { arc.sweep } else { 0.0 } } else { x }
-    };
-    off(arc.at(0.5 * (within(angle(a)) + within(angle(b)))))
+    off(arc.at(0.5 * (arc.within(angle(a)) + arc.within(angle(b)))))
 }
 
 #[cfg(test)]
