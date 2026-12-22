@@ -29,7 +29,7 @@ exchange. It goes on from [engineering](engineering.md). The owner's messages ar
 | V114 | Yes to taking the two real drawings to issued pages (owner, 2026-12-22) | Done 2026-12-22, R2d: both left as PDF and DXF at 1:100; what was missing is V114a to V114e |
 | V114a | A view shows part of a figure: "yes of course" (found in R2d; owner, 2026-12-22) | Done 2026-12-22, P0: a box dragged over a placed view, or `within` in the call; cut at its edge on screen, in PDF, SVG and DXF |
 | V114b | How a page prints: black, grey or as drawn, with exceptions (found in R2d; owner, 2026-12-22) | Researched (`lab/research/print-looks`); the owner said build it. P1 and P2 done 2026-12-22 (the look, the call, the settings); P3 in PLAN |
-| V114c | Solid areas leave in a DXF file (found in R2d) | All 20 solid areas, cut walls among them, are in the PDF and missing in the page's DXF, which says so in one line. In PLAN, group 2 |
+| V114c | Solid areas leave in a DXF file (found in R2d) | Done 2026-12-22: all 20 are in the pages' files, as an independent reader has them, within 0.04 % of the PDF, which draws arcs in chords |
 | V114d | A new sheet in Ludwig has a paper size from the start (found in R2d) | Done 2026-12-22: A3, lying, or the size last given to a page; endless only when told |
 | V114e | An agent can place a view without guessing (found in R2d) | Done 2026-12-22: `inspect` gives each page's lower left and upper right corner |
 | V115 | Work alone through all decided tasks; no careless or uninformed work; research where it helps and sharpen often (owner, 2026-12-22) | Standing rule for the steps in PLAN |

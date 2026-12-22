@@ -15,17 +15,20 @@ use crate::beside;
 use crate::cache::Derived;
 use crate::cut;
 use crate::dimension;
+use crate::hatch;
 use crate::hit::Bounds;
 use crate::layer::LayerDef;
 use crate::model::{
-    Anchor, BASELINE, Body, Book, CAPITAL, Dimension, Item, ItemId, NOTE_LINE, Note, Place, Sheet, SheetId, View,
+    Anchor, BASELINE, Body, Book, CAPITAL, Dimension, Hatch, Item, ItemId, NOTE_LINE, Note, Place, Sheet, SheetId,
+    Span, View,
 };
 use crate::outline::line_radius;
 use crate::paint::{self, Geom, Part};
-use crate::pen::{Colour, Dash};
+use crate::pen::{Colour, Dash, Outline};
 use crate::placed;
 use crate::{Point2, Vec2};
 use file::{DIMENSIONS, FileLayer, HATCH, LINES, Out, Paper, STYLE, TEXT, VIEWS, Window};
+use ludwig_math::area::arc_sweep;
 use ludwig_math::num as maths;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::path::Path;
@@ -63,6 +66,8 @@ impl std::fmt::Display for Unwritten {
     }
 }
 
+/// What a hatch loses beside its lines.
+const OUTLINE: &str = "a hatch's dots or outline";
 /// What a window shows past its figure on every side, in paper mm: more than half the widest line the format has.
 const EDGE: f64 = 2.0;
 /// Figures lie at whole steps of this from their own coordinates, in mm.
@@ -111,7 +116,7 @@ pub fn dxf(book: &Book, sheet: &Sheet) -> Result<Dxf, Unwritten> {
         let all = shown(book, sheet).chain(drawn()).chain(blocks.iter().flat_map(|b| b.live()));
         let mut draw = Draw { behind: true, ..Draw::new(book, all, false) };
         for b in &behind {
-            for item in b.figure.live().filter(|i| matches!(i.body, Body::Path(_) | Body::View(_))) {
+            for item in b.figure.live().filter(in_model) {
                 draw.item(item, &Place::translate(b.shift), true);
             }
         }
@@ -139,6 +144,15 @@ pub fn dxf(book: &Book, sheet: &Sheet) -> Result<Dxf, Unwritten> {
 /// What a page shows of its own: what lies on a hidden layer is not on it.
 fn shown<'a>(book: &'a Book, page: &'a Sheet) -> impl Iterator<Item = &'a Item> {
     page.live().filter(|i| !book.hides(i))
+}
+
+/// Whether it lies in the model behind a page: a hatch's lines do not, as their spacing belongs to the paper.
+fn in_model(item: &&Item) -> bool {
+    match &item.body {
+        Body::Path(_) | Body::View(_) => true,
+        Body::Hatch(h) => hatch::families(h).is_empty(),
+        _ => false,
+    }
 }
 
 /// The blocks whose copies lie among `items`, and in one another, each once.
@@ -362,6 +376,13 @@ impl<'a> Draw<'a> {
                 self.dimension(&look, &d.placed(&place), wide(d.scale));
                 self.lose(item, "a dimension, kept as its lines and its number");
             }
+            Body::Hatch(h) if hatch::families(h).is_empty() => {
+                self.area(item, h, &place);
+                // Behind a page the view that shows it tells that.
+                if pen.outline != Outline::None && !(figure && self.behind) {
+                    self.lose(item, OUTLINE);
+                }
+            }
             Body::Hatch(_) if figure => self.lose(item, "a hatch"),
             Body::Hatch(_) => self.hatches(item, paint::item(item, &[]), base),
             Body::Stroke(_) | Body::Line(_) => self.lose(item, "ink"),
@@ -397,10 +418,9 @@ impl<'a> Draw<'a> {
                 |d| &mut d.out,
                 name.clone(),
                 |d| {
-                    for item in block.live().filter(placed::drawn) {
-                        if !(d.behind && matches!(item.body, Body::Hatch(_))) {
-                            d.item(item, &Place::IDENTITY, true);
-                        }
+                    let behind = d.behind;
+                    for item in block.live().filter(placed::drawn).filter(|i| !behind || in_model(i)) {
+                        d.item(item, &Place::IDENTITY, true);
                     }
                 },
             );
@@ -446,6 +466,52 @@ impl<'a> Draw<'a> {
         self.hatches(item, Derived::of(book, item).parts, corner);
     }
 
+    /// A solid area, its outer ring and then what is cut out of it, arcs kept as arcs. The format of that year has no word for how
+    /// much shows through, so a pale one has the colour it has on white paper.
+    fn area(&mut self, item: &Item, hatch: &Hatch, place: &Place) {
+        let (mut look, pen) = (self.look(item, HATCH), self.book.pen(item));
+        let part = f64::from(pen.opacity.alpha()) / 255.0;
+        if part < 1.0 {
+            let ink = paint::colour(pen).0 >> 8;
+            let pale = |shift: u32| (255.0 + (f64::from(ink >> shift & 0xff) - 255.0) * part).round() as u32;
+            look.colour = Some(Some(Colour(pale(16) << 16 | pale(8) << 8 | pale(0))));
+            self.lose(item, "how much shows through an area, kept as a paler colour");
+        }
+        let rings = hatch::loops(hatch);
+        self.out.entity("HATCH", &look.layer);
+        self.tint(&look);
+        self.out.group(100, "AcDbHatch");
+        self.out.point(10, Point2::ORIGIN);
+        self.out.groups(&[(210, "0"), (220, "0"), (230, "1"), (2, "SOLID"), (70, "1"), (71, "0")]);
+        self.out.group(91, rings.len());
+        for (i, ring) in rings.iter().enumerate() {
+            let bulge = |k: usize| match ring.spans.and_then(|s| s.get(k)) {
+                Some(&Span::Arc { center, ccw }) => {
+                    let to = ring.vertices[(k + 1) % ring.vertices.len()];
+                    let quarter = arc_sweep(ring.vertices[k], to, center, ccw) / 4.0;
+                    maths::sin(quarter) / maths::cos(quarter)
+                }
+                _ => 0.0,
+            };
+            let corners: Vec<(Point2, f64)> = ring.vertices.iter().enumerate().map(|(k, &at)| (at, bulge(k))).collect();
+            // An outline given as a polyline: the outermost, or one inside it.
+            self.out.group(92, if i == 0 { 1 | 2 } else { 16 | 2 });
+            let bent = corners.iter().any(|c| c.1 != 0.0);
+            self.out.group(72, u8::from(bent));
+            self.out.group(73, 1);
+            self.out.group(93, corners.len());
+            for (at, bulge) in corners {
+                self.out.flat(10, place.apply(at));
+                if bent {
+                    self.out.real(42, bulge);
+                }
+            }
+            self.out.group(97, 0);
+        }
+        // Every second ring is cut out, as our painter has it.
+        self.out.groups(&[(75, "0"), (76, "1"), (98, "0")]);
+    }
+
     /// The lines of the hatches among `parts`, which lie on the sheet.
     fn hatches(&mut self, item: &Item, parts: Vec<Part>, base: &Place) {
         let (mut lines, mut fills) = (false, false);
@@ -453,7 +519,8 @@ impl<'a> Draw<'a> {
         let mut clip: Vec<Point2> = Vec::new();
         for part in parts {
             match part.geom {
-                Geom::Path { .. } => {}
+                // A solid area is written where it lies.
+                Geom::Path { .. } | Geom::Rings(_) => {}
                 Geom::Clip(ring) => clip = ring,
                 Geom::Lines { segs, width } => {
                     lines = true;
@@ -469,7 +536,7 @@ impl<'a> Draw<'a> {
             self.lose(item, "a hatch, kept as its lines");
         }
         if fills {
-            self.lose(item, "a hatch's fill, dots or outline");
+            self.lose(item, OUTLINE);
         }
     }
 

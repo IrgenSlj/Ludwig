@@ -275,7 +275,9 @@ fn a_page_with_a_scale_is_one_window_onto_a_drawing_at_true_size() {
     assert_eq!((real(window, 40), real(window, 41), real(window, 45)), (420.0, 297.0, 297.0 * 50.0));
     let (from, to) = (through(window, p(0.0, 0.0)), through(window, p(21_000.0, 14_850.0)));
     assert!(from.distance(p(0.0, 0.0)) < 1e-9 && to.distance(p(420.0, 297.0)) < 1e-9, "the whole paper");
-    assert_eq!(file.lost, [(ItemId("area".into()), "a hatch's fill, dots or outline")]);
+    let area = records.iter().find(|r| r.0 == "HATCH").unwrap();
+    assert!(!on_paper(area) && corners(area)[3..] == [p(2000.0, 1500.0), p(1000.0, 1500.0)], "{area:?}");
+    assert_eq!(file.lost, []);
 }
 
 #[test]

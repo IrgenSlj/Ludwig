@@ -3,6 +3,7 @@
 mod copies;
 mod dimension;
 mod dxf;
+mod dxf_areas;
 mod dxf_blocks;
 mod dxf_copies;
 mod dxf_curves;

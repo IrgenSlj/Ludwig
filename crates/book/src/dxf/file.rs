@@ -142,7 +142,7 @@ impl Out {
         self.group(code + 20, 0);
     }
 
-    fn groups(&mut self, all: &[(u16, &str)]) {
+    pub fn groups(&mut self, all: &[(u16, &str)]) {
         for (code, value) in all {
             self.group(*code, value);
         }

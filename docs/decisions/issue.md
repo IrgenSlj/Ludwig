@@ -14,7 +14,10 @@ What leaves Ludwig and what comes in: sheets, DXF, SVG and PDF, and the module t
 - **Behind a page** the model holds each figure it shows once, in a row, so far apart that no window shows a neighbour, and
   only what a view shows. A hatch's spacing belongs to the paper, so its lines lie there. A page with a scale of its own is
   drawn in the model at true size, under one window for the whole sheet. The windows' frames are not printed.
-- **Losses are named, never silent:** a figure's hatch, ink and pictures are left out; a hatch on a page goes as its lines; a dimension goes as its lines and number;
+- **A solid area** (V114c, 2026-12-22) goes as one filled area in the model, its holes cut out and its arcs exact, behind a page too: it has no
+  spacing, so it is true size like the lines round it. The format of 2000 cannot say how much shows through one, so a pale area has the colour
+  it has on white paper, and that is told.
+- **Losses are named, never silent:** a figure's hatch lines, ink and pictures are left out; a hatch on a page goes as its lines; a dimension goes as its lines and number;
   colours and the pen's look are not carried, line widths and dashes are.
 - **Coming in** (D2c), a file's model becomes items of a figure: lines, arcs, circles, polylines in both forms, and text as
   labels. What is not read is counted by kind and reason, and so is what is read and changed. A file without a unit is
