@@ -19,7 +19,7 @@ pub enum Mode {
     Sketch,
     /// Exact 2D: drawing, modifying and transforming lines, annotating, issuing sheets.
     Design,
-    /// The model in 3D. Asleep until the 3D work.
+    /// The parts as solids beside the figure they are made from.
     Solid,
 }
 
@@ -74,7 +74,7 @@ pub struct Group {
 pub struct Profile {
     pub mode: Mode,
     pub groups: &'static [&'static Group],
-    /// False while the mode waits for its work: its key shows and does nothing.
+    /// False while a mode waits for its work: its key does not show.
     pub awake: bool,
 }
 
@@ -191,8 +191,10 @@ pub static SOLID: Profile = Profile {
             name: "Solids",
             rows: &[&l::EXTRUDE, &l::REVOLVE, &l::LOFT, &l::SWEEP, &l::SHELL, &l::UNION, &l::SUBTRACT, &l::INTERSECT],
         },
+        // The figure's edge moves and every solid made from it follows, side by side on the screen.
+        &Group { id: "edges", name: "Edges", rows: &[&l::MOVE_EDGE] },
     ],
-    awake: false,
+    awake: true,
 };
 
 /// The modes that show a row.

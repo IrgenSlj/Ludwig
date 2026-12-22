@@ -69,9 +69,13 @@ impl Program {
     fn open(name: &str, book: &str) -> Self {
         let folder = std::env::temp_dir().join(format!("ludwig-draft-open-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
-        for (file, text) in
-            [("index.html", "<p>page"), ("drafting.wasm", "w"), ("analysis.wasm", "w"), ("b.json", book)]
-        {
+        for (file, text) in [
+            ("index.html", "<p>page"),
+            ("drafting.wasm", "w"),
+            ("analysis.wasm", "w"),
+            ("solid.wasm", "w"),
+            ("b.json", book),
+        ] {
             std::fs::write(folder.join(file), text).unwrap();
         }
         let mut child = Command::new(env!("CARGO_BIN_EXE_ludwig"))

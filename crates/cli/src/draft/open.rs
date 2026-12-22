@@ -112,7 +112,7 @@ fn page(folder: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
             files.insert(format!("/{name}"), std::fs::read(&path).map_err(failed)?);
         }
     }
-    for needed in ["/index.html", "/drafting.wasm", "/analysis.wasm"] {
+    for needed in ["/index.html", "/drafting.wasm", "/analysis.wasm", "/solid.wasm"] {
         if !files.contains_key(needed) {
             return Err(format!(
                 "{folder:?} has no {}: build the page with tools/pad.sh, or name it with --page",

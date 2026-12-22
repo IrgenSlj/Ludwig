@@ -10,6 +10,7 @@ import { ScreenLayer, DISPLAY, view } from './screen.js';
 import { Pictures, pack, unpack } from './pictures.js';
 import { front, behind, host } from './front.js';
 import { Beside, token } from './beside.js';
+import { Solids } from './solid.js';
 
 // One page serves both programs (decision "Ludwig is one program"): Ludwig 2D, where the site's build sets it on the
 // page (`data-program`) or on `?program=ludwig`, and the pad on `?program=pad` or by default. Ludwig's 2D drafting
@@ -139,6 +140,7 @@ async function main() {
       clearTimeout(saveTimer);
       saveTimer = setTimeout(store, 400);
     }
+    if (bits & FX.BOOK) solids.changed();
     if (bits & FX.WAKE) chrome.rest.woke();
     pending |= bits & ~(FX.BOOK | FX.WAKE);
     if (!scheduled && pending && !asleep) {
@@ -221,6 +223,8 @@ async function main() {
     mode, launch, pictures: painter.pictures, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
   });
 
+  const solids = new Solids(document, () => pad.parts(), (text) => chrome.toast(text));
+
   const keep = (prefs) => {
     const text = JSON.stringify(prefs);
     if (text === kept) return;
@@ -249,6 +253,7 @@ async function main() {
       const s = pad.chrome();
       keys = s.keys;
       chrome.render(s);
+      solids.show(s.modes.some((m) => m.on && m.id === '3d'));
       keep(s.prefs);
     }
     if (bits & FX.TICK && !ticking) {
@@ -332,7 +337,7 @@ async function main() {
     };
     new Beside({ token: program, page, answer, say: (state) => LINK[state] && chrome.toast(LINK[state]) }).run();
   }
-  window.pad = { pad, painter, send }; // for the console and checks
+  window.pad = { pad, painter, send, solids }; // for the console and checks
 }
 
 /** A key press as the command table writes it: `primary+shift+z`. Shift counts only where it is not in the character. */

@@ -131,8 +131,11 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     // Straight down: the plan as it is drawn, the two frames side by side in the middle.
     host.turn(Move::of(0, -75.0, 1000.0, 0.0).unwrap());
     host.turn(Move::Fit);
-    let (left, right) = (pick(&host, 75.0, 300.0), pick(&host, 725.0, 300.0));
-    assert_eq!(left, json!({"part": "frame", "name": "Frame", "place": 0, "face": "end"}));
+    let (mut left, right) = (pick(&host, 75.0, 300.0), pick(&host, 725.0, 300.0));
+    // The end with its opening is eight triangles of the mesh.
+    let [from, to] = ["from", "to"].map(|k| left[k].take().as_u64().unwrap());
+    assert_eq!(to - from, 8 * 3);
+    assert_eq!(left, json!({"part": "frame", "name": "Frame", "place": 0, "from": null, "to": null, "face": "end"}));
     assert_eq!(right["place"], 1);
     assert_eq!(pick(&host, 400.0, 5.0), Value::Null);
     // Low from the front, the outline's own first edge.

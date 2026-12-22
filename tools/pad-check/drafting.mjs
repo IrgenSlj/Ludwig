@@ -638,8 +638,8 @@ lone.command({ do: 'mode', mode: 'sketch' });
 check(lone.chrome().groups.some((g) => g.id === 'draw'), 'Sketch is a tap away in the drafting module');
 const ludwig = await drafting(6, analysis);
 ludwig.command({ do: 'program', program: 'ludwig' });
-check(keys(ludwig) === '' && ludwig.chrome().launch?.id === 'pad',
-  `Ludwig 2D: no switch while 3D sleeps, the launch key opens the pad: ${keys(ludwig)}`);
+check(keys(ludwig) === 'design:ready* 3d:ready' && ludwig.chrome().launch?.id === 'pad',
+  `Ludwig: a switch of 2D and 3D, the launch key opens the pad: ${keys(ludwig)}`);
 pageCheck(await drafting(4, analysis));
 
 // N11. Use the sheet controls and pointer for the arched A4, then reopen its saved book before issue.

@@ -37,6 +37,10 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   others as holes, a depth, and one plane for each place it stands. It is versioned, undone and merged as an item is.
   The book checks a part when it is written and never works out its shape. A path opened or deleted later leaves the
   part as written, and the engine says why it has no shape. A book without parts keeps its bytes.
+- **Built (L5, fifth part, 2026-12-22):** 3D is a mode of Ludwig's page. The solids stand beside the sheet they are drawn
+  on, half the window each, or under it in a tall window, so an edit and what it does are seen together. The sheet is
+  never drawn in 3D. The readout says how a part was measured apart from whether its solid passed its checks. The page
+  paints and passes the pointer on (`apps/pad/solid.js`). To be reversed if the owner wants the whole window for 3D.
 - **Built (L5, fourth part, 2026-12-22):** the page's 3D is a module of its own, `solid.wasm` (`crates/solid-web`, our own
   kernel, 132 KB gzip), fetched when 3D is first opened. After each change it gets the parts and the few paths they name
   (`Book::of_parts`), never the ink, and gives back facts as JSON and meshes as bytes. It holds no book of its own.

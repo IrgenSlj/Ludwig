@@ -86,15 +86,19 @@ fn a_hosted_pad_designs_and_the_mode_says_whose_hatch_a_tap_takes() {
 }
 
 #[test]
-fn ludwig_launches_the_pad_and_hides_3d_until_it_wakes() {
+fn ludwig_launches_the_pad_and_switches_between_2d_and_3d() {
     let mut r = Rig::with(Catalogue::with(&HOST));
     r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
     let c = r.pad.chrome();
-    assert_eq!((c.groups[1].id, c.modes.len()), ("lines", 0), "in 2D, with 3D asleep and hidden: no switch");
+    let modes: Vec<_> = c.modes.iter().map(|m| (m.id, m.name, m.on)).collect();
+    assert_eq!((c.groups[1].id, modes), ("lines", vec![("design", "2D", true), ("3d", "3D", false)]));
     assert_eq!(c.launch.map(|l| l.id), Some("pad"), "the launch key opens the pad; it is no mode");
     assert!(Rig::new().pad.chrome().launch.is_none());
-    assert!(!try_cmd(&mut r, r#"{"do":"mode","mode":"3d"}"#), "3D waits for its work");
+    // This catalogue has no solid tool, so 3D shows Select alone and the tool in hand stays.
+    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    let three = r.pad.chrome();
+    assert_eq!((three.groups.len(), three.groups[0].id, three.current), (1, "select", c.current));
     assert!(!try_cmd(&mut r, r#"{"do":"mode","mode":"sketch"}"#), "Ludwig sketches in the pad");
     assert!(!try_cmd(&mut r, r#"{"do":"program","program":"paint"}"#));
 }

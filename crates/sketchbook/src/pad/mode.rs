@@ -88,7 +88,7 @@ impl Pad {
     }
 
     /// Takes a mode the program offers, if it is ready. The tool in hand stays where the mode lists it, or its id;
-    /// else the mode's drawing key, the first after Select, gives its last used tool.
+    /// else the mode's drawing key, the first it shows after Select, gives its last used tool.
     pub(super) fn set_mode(&mut self, id: &str) -> Result<(), PadError> {
         let mode = Mode::of(id)
             .filter(|m| self.program.modes.contains(m))
@@ -103,7 +103,7 @@ impl Pad {
         self.changed.chrome = true;
         let held = self.entry.id;
         let same = self.catalogue.of(mode).find(|&e| e.id == held && self.group_of(e).is_some());
-        let next = same.or_else(|| self.profile().groups.get(1).and_then(|&g| self.last_in(g)));
+        let next = same.or_else(|| self.rail().nth(1).and_then(|g| self.last_in(g)));
         if let Some(e) = next
             && !std::ptr::eq(e, self.entry)
         {

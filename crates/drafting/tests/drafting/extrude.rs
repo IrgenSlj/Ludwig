@@ -167,3 +167,21 @@ fn a_program_beside_the_hand_sees_the_part_it_proposes() {
     call(&mut again, r#"{"outline":"outline","depth":5}"#).unwrap();
     assert_eq!(parts(&again).iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Part 1", "Part 2"]);
 }
+
+#[test]
+fn the_3d_mode_shows_extrude_and_move_edge_and_opens_with_extrude() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    let modes: Vec<_> = r.pad.chrome().modes.iter().map(|m| (m.id, m.name)).collect();
+    assert_eq!(modes, [("design", "2D"), ("3d", "3D")]);
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    assert_eq!(r.pad.chrome().tool, "extrude", "a tool the mode lacks gives way to its first");
+    r.cmd(r#"{"do":"text","text":"90"}"#);
+    r.pick(p(1200.0, 700.0));
+    assert_eq!(parts(&r).len(), 1);
+    r.cmd(r#"{"do":"pick","tool":"move_edge"}"#);
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    assert_eq!(r.pad.chrome().tool, "move_edge", "a tool both have stays in hand");
+}

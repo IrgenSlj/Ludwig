@@ -18,6 +18,22 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 #pad{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
 #screen-view{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 #plot{display:none}
+/* 3D: the solids take half the window beside the sheet, or under it in a tall one (solid.js). */
+#solid{position:fixed;inset:0 0 0 50%;width:50%;height:100%;touch-action:none;cursor:grab;display:block;border-left:1px solid var(--rule);background:var(--paper)}
+#solid:active{cursor:grabbing}
+#solid-facts{position:fixed;left:calc(50% + 14px);right:14px;bottom:12px;max-height:40vh;overflow:auto;font-size:12px;color:var(--graphite);pointer-events:none}
+#solid-facts ul{list-style:none;margin:0;padding:0}
+#solid-facts li+li,#solid-facts p{margin:6px 0 0}
+#solid-facts b{color:var(--ink);font-weight:600}
+#solid-facts span{display:block}
+#solid-facts .bad{color:#A6321A}
+body.solid #pad{width:50%}
+@media (orientation:portrait){
+  #solid{inset:50% 0 0 0;width:100%;height:50%;border-left:0;border-top:1px solid var(--rule)}
+  #solid-facts{left:calc(var(--k) + 32px);max-height:16vh}
+  body.solid #pad{width:100%;height:50%}
+  body.solid #bar{bottom:calc(50% + 12px)}
+}
 @media print{
   @page{margin:8mm}
   html,body{margin:0;height:auto;overflow:visible;background:#fff}
@@ -60,7 +76,7 @@ body.rest-file #rail>.key.mark,body.rest-modes #modes,body.rest-tools #tools>*,b
    Paper and Issue keep the cream of the values. */
 .key:is([data-hue=select],[data-hue=lines],[data-hue=view]){--f1:#E1EAFBE6;--f2:#A9C2F0E6}
 .key[data-hue=draw]{--f1:#FDEFCCE6;--f2:#F2C673E6}
-.key:is([data-hue=erase],[data-hue=modify],[data-hue=transform]){--f1:#FBE2EEE6;--f2:#E8A3C4E6}
+.key:is([data-hue=erase],[data-hue=modify],[data-hue=transform],[data-hue=edges]){--f1:#FBE2EEE6;--f2:#E8A3C4E6}
 .key:is([data-hue=instruments],[data-hue=dimension],[data-hue=area]){--f1:#D9F3EFE6;--f2:#8FD4CBE6}
 .key[data-hue=hatch]{--f1:#FDE2D7E6;--f2:#F0A88EE6}
 .key:is([data-hue=notes],[data-hue=annotate]){--f1:#E3F3DAE6;--f2:#A8D794E6}
@@ -241,6 +257,8 @@ body:not(.full) #tool-mode{pointer-events:auto}
 <body>
 <video id="screen-view" autoplay muted playsinline aria-hidden="true" hidden></video>
 <canvas id="pad" aria-label="Sketch sheet"></canvas>
+<canvas id="solid" role="img" aria-label="The parts in 3D" hidden></canvas>
+<div id="solid-facts" role="status" hidden></div>
 <canvas id="plot" aria-hidden="true"></canvas>
 <textarea id="note" aria-label="Note text" spellcheck="false" autocomplete="off"></textarea>
 <nav id="rail" aria-label="Sketchbook">

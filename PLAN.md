@@ -11,7 +11,8 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D engine for parts with straight outlines (K2a). Preview 0 runs the 3D comparison host.
-- **Next: the linked opening**, step L5, the edit as a proposal, and the browser. The drawing book is the one project document (V93).
+- **Next: the linked opening**, step L5, last part: the old 3D page goes. 3D is a mode of Ludwig's page, on our own
+  kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -57,15 +58,18 @@ Done 2026-12-22:
   and the engine follows it. Each of six frames is 52,524,000 mm³, loses 2,124,000 mm³ when the opening is widened, and
   comes back with the drawing in one undo. An edit beside a wall of 900 openings costs it 0.6 ms (229 before).
 - L4, last part, **Extrude**: the frame's outline and 90 mm make the part, the opening its hole, by hand and by call
-  alike, in one undo. It shows when the 3D mode wakes, at L5.
+  alike, in one undo.
 - L5, first part, **what a change reaches**: the proposal for a wider opening names the two jambs, the frame in its six
   places and the two pages that show it. A hand edit makes it stale.
 - L5, second part, **a program opens a figure**: over a saved book it draws the frame's figure, makes it solid and widens
   its opening with no window at all. Beside a person it stays on their sheet.
+- L5, third to fifth parts, **3D in the page**: the 3D mode shows the parts beside the sheet, on our own kernel (136 KB
+  gzip, fetched when 3D is first opened). In a real browser: 90 typed and a pick make the frame, Move edge widens its
+  opening and the solid follows, undo brings it back, a tap names a face, and a reload opens 3D again.
 
 | Step | Work | Done when |
 |---|---|---|
-| L5 | The edit as a proposal, and the browser | A missing or ambiguous face name blocks the write that needs it. The page wakes 3D only when asked, with Extrude in its bar, shows measurement quality apart from validity, and reopens. The separate 3D page goes, with `preview-web`, its check and the engine's own session and file; the local server and the file lock stay. |
+| L5 | The edit as a proposal, and the browser (last part) | The separate 3D page goes, with `preview-web`, its check and the engine's own session and file; the local server and the file lock stay. A program makes a figure as a hand does (New figure is a key of the page alone today). A missing or ambiguous face name blocks the write that needs it, with the first tool that writes from a pick in 3D. |
 
 ### Drawings that can leave (V98)
 

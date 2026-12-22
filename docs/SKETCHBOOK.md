@@ -88,6 +88,8 @@ Outside the two crates:
     - `full.js`: full screen (B21), as the pad keeps it (`chrome.full`): the `full` class on the body hides every
       key; a hold on the mark key goes full screen and, on its unseen place, leaves it; the browser's own full
       screen is asked for where it allows, and leaving it leaves the pad's.
+    - `solid.js`: the parts as solids beside the sheet, in Ludwig's 3D: it fetches `solid.wasm` when 3D is first
+      opened, paints what the module gives and passes the pointer on.
     - `beside.js`: the program on this computer that opened the page: it carries that program's questions to the pad
       and the pad's answers back ([the page's side](AGENT-MODEL.md#hosts)).
     - `filebook.js`: the book in that program's file, in place of the browser's autosave: one write at a time, tried

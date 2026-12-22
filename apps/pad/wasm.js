@@ -117,6 +117,11 @@ export class Pad {
     return JSON.parse(dec.decode(this.bytes(this.send(this.x.pad_call, req))));
   }
 
+  /** The drafting module only: the parts and the paths they are made from, as the 3D module takes them. */
+  parts() {
+    return this.bytes(this.x.pad_parts()).slice();
+  }
+
   /** The drafting module only: commits the identified proposal; returns effect bits. */
   commit({ base, proposal }) {
     return this.send(this.x.pad_commit, { base, proposal });

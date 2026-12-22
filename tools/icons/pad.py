@@ -286,6 +286,8 @@ DRAWN = {
     "fillet": ('<path d="M4 3v8M13 20h8"/>' f'<path d="M4 11a9 9 0 0 0 9 9"{ACT}/>', BLUE),
     "chamfer": ('<path d="M4 3v9M12 20h9"/>' f'<path d="M4 12l8 8"{ACT}/>', BLUE),
     "move_edge": ('<path d="M13 4H4v16h9"/>' f'<path d="M13 4v16M16 12h6M19.5 9l3 3-3 3"{ACT}/>', BLUE),
+    # The solids: a figure's outline, and how far it goes.
+    "extrude": ('<path d="M3 13.5l7-4 7 4-7 4z"/>' f'<path d="M3 13.5V20l7 1.5V17.5M17 13.5V20l-7 1.5"/><path d="M10 9.5V2.5M7 5.5l3-3 3 3"{ACT}/>', BLUE),
     "offset": ('<path d="M4 3v12a5 5 0 0 0 5 5h12"/>' f'<path d="M10 3v9a2 2 0 0 0 2 2h9"{ACT}/>', BLUE),
     # The modify group's key (V35): a line held by its grips, the grips in the accent.
     "modify": ('<path d="M5.5 18.5 18.5 5.5"/>' f'<path d="M3 16h5v5H3zM9.5 9.5h5v5h-5zM16 3h5v5h-5z"{ACT}/>', BLUE),
@@ -385,7 +387,7 @@ TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "
 TOOLS += ["dimension", "polyline", "move", "copy", "rotate", "mirror", "scale", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
 TOOLS += ["rectangle", "polygon", "circle", "trim", "extend", "fillet", "chamfer", "offset", "move_edge", "boundary", "area", "paper", "place_view", "issue"]
-TOOLS += ["modify"]
+TOOLS += ["modify", "extrude"]
 
 
 def prepare(svg, act, fill, colour):

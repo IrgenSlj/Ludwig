@@ -34,6 +34,7 @@ fn a_row_names_its_modes() {
     assert_eq!(of(&pad::RULE), [Mode::Sketch]);
     assert_eq!(of(&ludwig::TRIM), [Mode::Design]);
     assert_eq!(of(&ludwig::EXTRUDE), [Mode::Solid]);
+    assert_eq!(of(&ludwig::MOVE_EDGE), [Mode::Design, Mode::Solid]);
     assert_eq!(of(&shared::UNDO), [], "undo is in every mode, on no group key");
 }
 
@@ -47,7 +48,7 @@ fn programs_offer_their_modes() {
     assert_eq!((ludwig.word(Mode::Design), ludwig.word(Mode::Solid)), ("2D", "3D"), "Ludwig's Design reads 2D");
     assert_eq!(Program::of("pad").unwrap().word(Mode::Design), "Design");
     assert!(Mode::Sketch.profile().awake && Mode::Design.profile().awake);
-    assert!(!Mode::Solid.profile().awake, "3D waits, hidden, for the 3D work");
+    assert!(Mode::Solid.profile().awake, "3D is a mode of Ludwig's (L5)");
 }
 
 /// Every command the pad hosts as a tool sits in a Sketch or Design group, so a mode loses none.

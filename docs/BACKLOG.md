@@ -16,6 +16,9 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **Review on the test site.** Ten changes built 2026-12-16 wait for the owner's look: V34–V38, V40–V43, V47.
   Since 2026-12-21 also Offset: its icon, and sharp corners as the first choice (Tab gives round, then bevelled);
   and Array: its icon, and three columns by two rows, or six places round a centre, as the first numbers.
+- **3D's look (L5).** On the test site since 2026-12-22, to look at: the window split in halves; a parallel view, seen
+  from the front left; faces in paper tones with ink edges, and blue for the face you tapped; the Extrude icon. Until
+  you say otherwise they stay.
 - **The agent's look (N3.7d).** The design prompt is written (V90). Two parts hold the build: how a proposal shows on the
   drawing, and where the agent and the yes and no sit.
 - **An agent's address (N3.7c).** Each run of `ludwig draft open` makes a new token, and without `--port` a new port, so an

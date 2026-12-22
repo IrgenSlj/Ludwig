@@ -94,7 +94,10 @@ impl Host {
         let Some(pick) = self.view.pick(parts, [x, y]) else { return String::new() };
         let at = parts.iter().position(|(id, _)| *id == pick.part).expect("the pick is one of the parts");
         let faces = parts[at].1.as_ref().map_or(&[][..], |placed| &placed.shape.faces[pick.face]);
-        json::to_string(&Picked { part: &pick.part, name: &self.names[at], place: pick.place, faces })
+        let mesh = parts[at].1.as_ref().map(|placed| &placed.shape.mesh).expect("a picked part has a solid");
+        let start = |face: usize| mesh.face_starts.get(face).map_or(mesh.triangles.len(), |t| *t as usize) * 3;
+        let (from, to) = (start(pick.face), start(pick.face + 1));
+        json::to_string(&Picked { part: &pick.part, name: &self.names[at], place: pick.place, from, to, faces })
     }
 }
 
@@ -155,6 +158,9 @@ struct Picked<'a> {
     part: &'a PartId,
     name: &'a String,
     place: usize,
+    /// The face's triangles, from one index of the mesh to before another, to paint it picked.
+    from: usize,
+    to: usize,
     /// One name is the face's own; none or several mean it has none.
     faces: &'a [Face],
 }
@@ -163,6 +169,7 @@ impl ToJson for Picked<'_> {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
         o.field("part", &self.part.0).field("name", self.name).field("place", &self.place);
+        o.field("from", &self.from).field("to", &self.to);
         match self.faces {
             [Face::Start] => o.field("face", &"start"),
             [Face::End] => o.field("face", &"end"),

@@ -2,16 +2,17 @@
 // Run tools/pad.sh first, then: node tools/pad-check.mjs
 // Exits 1 when a check fails, timings included (in CI too: docs/PLANE.md, step 0.2). Prints the measurements as JSON.
 // The parts, in tools/pad-check/: the pad's module, then the drafting and analysis modules, then the
-// page beside a program and, in the system's browser, where the page keeps its book.
+// page beside a program and, in the system's browser, where the page keeps its book and its 3D.
 
 import { gzipSize } from './gzip.mjs';
-import { ANALYSIS_GZIP, BUDGET, DRAFTING_GZIP, check, fails } from './pad-check/common.mjs';
+import { ANALYSIS_GZIP, BUDGET, DRAFTING_GZIP, SOLID_GZIP, check, fails } from './pad-check/common.mjs';
 import { bytes, lat, p, STROKES, book, loadMs, crossP99, crossKeep } from './pad-check/pad.mjs';
 import { dBytes, aBytes, dP99, dimP99, denseP95, fP99, hP99 } from './pad-check/drafting.mjs';
 import { regionBench } from './pad-check/regions.mjs';
 import './pad-check/autosave.mjs';
 import './pad-check/beside.mjs';
 import { storeReport } from './pad-check/store.mjs';
+import { sBytes, solidReport } from './pad-check/solid.mjs';
 
 const { size: gzip, zlib } = gzipSize(bytes);
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);
@@ -20,6 +21,8 @@ const dGzip = gzipSize(dBytes).size;
 check(dGzip <= DRAFTING_GZIP, `drafting gzip ${dGzip} B`);
 const aGzip = gzipSize(aBytes).size;
 check(aGzip <= ANALYSIS_GZIP, `analysis gzip ${aGzip} B`);
+const sGzip = gzipSize(sBytes).size;
+check(sGzip <= SOLID_GZIP, `solid gzip ${sGzip} B`);
 // The arrangement's panic paths mark where it is linked: in the analysis module alone.
 check(!dBytes.includes('plane/src/graph.rs') && aBytes.includes('plane/src/graph.rs'), 'the arrangement is linked once');
 // Debug formatting of a string (an `expect` on an error that holds text, a `{:?}`) links the Unicode escape tables:
@@ -39,6 +42,7 @@ const report = {
   load: { strokes: STROKES, bookBytes: book.length, ms: +loadMs.toFixed(1) },
   drafting: { raw: dBytes.length, gzip: dGzip, gzipBudget: DRAFTING_GZIP, hoverP99: +dP99.toFixed(4), dimensionHoverP99: +dimP99.toFixed(4), denseHoverP95: +denseP95.toFixed(4), hatchHoverP99: +hP99.toFixed(4) },
   analysis: { raw: aBytes.length, gzip: aGzip, gzipBudget: ANALYSIS_GZIP, boundaryHoverP99: +fP99.toFixed(4), regions: await regionBench(aBytes) },
+  solid: { raw: sBytes.length, gzip: sGzip, gzipBudget: SOLID_GZIP, ...solidReport },
   store: storeReport,
   budget: BUDGET,
   fails,

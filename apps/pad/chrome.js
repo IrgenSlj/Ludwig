@@ -257,6 +257,9 @@ export class Chrome {
     else if (s.tool === 'place_view') say.push(figure
       ? 'Pick where the middle of the figure goes · the number is the N of 1:N'
       : 'No figure to show yet: New figure, in the sheets, makes one');
+    else if (s.tool === 'extrude') say.push(s.sheets.some((sh) => sh.id === s.sheet && sh.figure)
+      ? 'Type the depth, then pick the outline'
+      : 'A part is made from a figure: open one in the sheets, or make one there with New figure');
     else if (s.tool === 'array') say.push(ARRAYS[st.choice?.[0] ?? 0].hint);
     else if (s.tool === 'move' || s.tool === 'copy') say.push('Pick a base point, then a destination · Esc cancels');
     else if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
@@ -269,7 +272,7 @@ export class Chrome {
     const box = this.el.hint;
     const tangent = s.tool === 'circle' && st.choice?.[0] === 3;
     const polygon = s.tool === 'polygon';
-    const corner = ['fillet', 'chamfer', 'offset', 'move_edge', 'place_view'].includes(s.tool);
+    const corner = ['fillet', 'chamfer', 'offset', 'move_edge', 'place_view', 'extrude'].includes(s.tool);
     const array = s.tool === 'array';
     box.classList.toggle('numeric-tool', tangent || polygon || corner || array);
     this.arrayMode = st.choice?.[0] ?? 0;
@@ -287,14 +290,14 @@ export class Chrome {
     this.cornerLength.hidden = !corner;
     if (st.limited_length != null) say.push(`Radius limited to ${Number(st.limited_length.toPrecision(10))}`);
     if (corner) {
-      const label = { fillet: 'Fillet radius', chamfer: 'Setback on each side', offset: 'Offset distance', move_edge: 'Distance', place_view: 'N of 1:N' }[s.tool];
+      const label = { fillet: 'Fillet radius', chamfer: 'Setback on each side', offset: 'Offset distance', move_edge: 'Distance', place_view: 'N of 1:N', extrude: 'Depth' }[s.tool];
       this.cornerLength.title = s.tool === 'place_view' ? label : `${label} in sheet units`;
       this.cornerLength.setAttribute('aria-label', this.cornerLength.title);
       this.cornerLength.placeholder = label;
       this.cornerLength.required = s.tool !== 'move_edge';
     }
     // Move edge follows the pointer until a number is typed; the others start from their usual one.
-    if (!corner || this.cornerTool !== s.tool) this.cornerLength.value = { move_edge: '', place_view: '50' }[s.tool] ?? this.cornerLength.defaultValue;
+    if (!corner || this.cornerTool !== s.tool) this.cornerLength.value = { move_edge: '', place_view: '50', extrude: '' }[s.tool] ?? this.cornerLength.defaultValue;
     this.cornerTool = s.tool;
     this.polygonSides.hidden = !polygon;
     if (!polygon) this.polygonSides.value = this.polygonSides.defaultValue;

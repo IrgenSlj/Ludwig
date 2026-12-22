@@ -17,8 +17,8 @@ ready for use: it changes with each push and may break.
 
 - **Ludwig 2D**, at `/Ludwig/`: exact drafting. Lines, polylines, shapes, circles and arcs; trim, extend, fillet and
   chamfer; move, copy, rotate, mirror and scale; dimensions, section hatches, boundaries and areas. The key at the
-  bottom left opens the pad. 3D joins as a mode when it is built; the installed program models the arched frame
-  detail today.
+  bottom left opens the pad. In 3D, a closed path of a figure and a depth make a solid, which stands beside the
+  drawing and follows it.
 - **Ludwig Pad**, at `/Ludwig/?program=pad` or from Ludwig's key
   - Drawing: pencil, pens, brush, marker and watercolour on paper stocks; hatches; text and sticky notes;
     sheets as layers.
