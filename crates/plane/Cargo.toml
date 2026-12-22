@@ -13,6 +13,10 @@ layer = 0
 [lints]
 workspace = true
 
+# Its tests are in tests/; layering.rs refuses one in src/.
+[lib]
+test = false
+
 [dependencies]
 ludwig-math = { path = "../math" }
 

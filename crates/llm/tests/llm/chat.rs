@@ -161,3 +161,65 @@ fn a_servers_message_is_repeated_up_to_a_kibibyte() {
     let Some(Event::Done(done)) = events.last() else { panic!("a single terminal event") };
     assert_eq!(done.failure, Some(Failure::Server(whole)));
 }
+
+/// What servers send beside the documented stream, each read as its maker means it.
+#[test]
+fn the_ways_servers_differ_are_read_alike() {
+    let tool = |id: &str, name: &str, arguments: Value| Part::ToolCall {
+        id: id.into(),
+        name: name.into(),
+        arguments,
+        malformed: None,
+    };
+    let calls = |calls: Value, stop: &str| json!({"choices":[{"delta":{"tool_calls":calls},"finish_reason":stop}]});
+    let one = |id: &str, name: &str, arguments: &str| json!({"id":id,"function":{"name":name,"arguments":arguments}});
+    let at = |index: u64, mut call: Value| {
+        call["index"] = json!(index);
+        call
+    };
+    let (a, b) = (one("a", "propose", r#"{"a":1}"#), one("b", "inspect", r#"{"b":2}"#));
+    let both = vec![tool("a", "propose", json!({"a":1})), tool("b", "inspect", json!({"b":2}))];
+    let said = |text: &str| json!({"error":null,"choices":[{"delta":{"content":text}}]});
+    let stop = json!({"choices":[{"delta":{},"finish_reason":"stop"}]});
+    let cases = [
+        (
+            "no [DONE] after a reason",
+            vec![said("Hi"), stop.clone()],
+            false,
+            StopReason::Stop,
+            vec![Part::Text("Hi".into())],
+        ),
+        ("calls without an index", vec![calls(json!([a, b]), "tool_calls")], true, StopReason::ToolUse, both.clone()),
+        (
+            "calls that share index 0",
+            vec![calls(json!([at(0, a.clone()), at(0, b.clone())]), "tool_calls")],
+            true,
+            StopReason::ToolUse,
+            both,
+        ),
+        ("a null error", vec![said("a"), said("b"), stop], true, StopReason::Stop, vec![Part::Text("ab".into())]),
+        (
+            "stop after a call",
+            vec![calls(json!([a]), "stop")],
+            true,
+            StopReason::ToolUse,
+            vec![tool("a", "propose", json!({"a":1}))],
+        ),
+        (
+            "empty arguments",
+            vec![calls(json!([one("a", "inspect", "")]), "tool_calls")],
+            true,
+            StopReason::ToolUse,
+            vec![tool("a", "inspect", json!({}))],
+        ),
+    ];
+    for (what, chunks, done, stop, parts) in cases {
+        let mut bytes: String = chunks.iter().map(|chunk| format!("data: {chunk}\n\n")).collect();
+        if done {
+            bytes.push_str("data: [DONE]\n\n");
+        }
+        let events = decode(&[bytes.as_bytes()]);
+        let read = message(&events);
+        assert_eq!((read.stop, &read.failure, &read.parts), (stop, &None, &parts), "{what}");
+    }
+}

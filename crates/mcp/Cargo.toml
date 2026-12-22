@@ -13,6 +13,10 @@ layer = 6
 [lints]
 workspace = true
 
+# Its tests are in tests/; layering.rs refuses one in src/.
+[lib]
+test = false
+
 [dependencies]
 ludwig-agent = { path = "../agent" }
 serde_json = { version = "1", features = ["float_roundtrip"] }

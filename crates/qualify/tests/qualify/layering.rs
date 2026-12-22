@@ -1,7 +1,7 @@
 //! Enforces the dependency directions in docs/WORKSPACE.md.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Each workspace crate and the workspace crates it may depend on.
@@ -68,9 +68,8 @@ const TEST_ONLY: &[(&str, &str)] = &[
     ("mcp", "ludwig-sketchbook"),
 ];
 
-#[test]
-fn workspace_crates_depend_only_downward() {
-    // Cargo reports original package names even for renamed, optional and target-specific dependencies.
+/// The folder of crates, and what Cargo says of each.
+fn metadata() -> (PathBuf, serde_json::Value) {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let output = Command::new(env!("CARGO"))
         .current_dir(&crates)
@@ -78,7 +77,41 @@ fn workspace_crates_depend_only_downward() {
         .output()
         .unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    let metadata: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    (crates, serde_json::from_slice(&output.stdout).unwrap())
+}
+
+/// A library without unit tests builds no test program (`test = false`), which saves a start after each edit. A unit
+/// test written there later would never run, so this says so.
+#[test]
+fn a_library_that_skips_its_unit_tests_has_none() {
+    let (_, metadata) = metadata();
+    let mut skipped = 0;
+    let targets = metadata["packages"].as_array().unwrap().iter().flat_map(|p| p["targets"].as_array().unwrap());
+    for target in targets.filter(|t| t["test"] == false && t["src_path"].as_str().unwrap().ends_with("src/lib.rs")) {
+        skipped += 1;
+        let mut folders = vec![Path::new(target["src_path"].as_str().unwrap()).parent().unwrap().to_owned()];
+        while let Some(folder) = folders.pop() {
+            for path in std::fs::read_dir(&folder).unwrap().map(|entry| entry.unwrap().path()) {
+                if path.is_dir() {
+                    folders.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    let holds = text.contains("#[test]") || text.contains("cfg(test)");
+                    assert!(
+                        !holds,
+                        "{path:?} has a unit test that never runs: take `test = false` out of its Cargo.toml"
+                    );
+                }
+            }
+        }
+    }
+    assert!(skipped > 0, "no library skips its unit tests: this test can go");
+}
+
+#[test]
+fn workspace_crates_depend_only_downward() {
+    // Cargo reports original package names even for renamed, optional and target-specific dependencies.
+    let (crates, metadata) = metadata();
     let packages = metadata["packages"].as_array().unwrap();
     let layers: BTreeMap<_, _> = packages
         .iter()
