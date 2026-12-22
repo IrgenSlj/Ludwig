@@ -191,7 +191,7 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../../PLAN.md#now
 | V93 | Start on the recommendations; update the plan, then /clean; restart the conversation fresh; files under 1,000 lines; research the linked figure further and apply the best solution | Done 2026-12-22 up to the restart: the book is the project (DECISIONS), the plan and this ledger brought up to date; the longest hand-written file has 762 lines. The build starts in the next session |
 | V94 | Review Ludwig as a whole: architecture, direction, features, clutter, research, concepts for the owner, what to change now | Done 2026-12-22: `lab/research/plan-review-2026-12-22`; V95 to V98 are the owner's answers |
 | V95 | Split the document from the pad now | Done 2026-12-22: the crate `book` |
-| V96 | A command that moves an edge of a shape; dimensions keep only measuring | In PLAN, L3 |
+| V96 | A command that moves an edge of a shape; dimensions keep only measuring | Built 2026-12-22: Move edge, in Modify |
 | V97 | Remove the specs of the earlier general program and keep the useful bits | Done 2026-12-22: 08, 09, 11, 12 and FEATURES gone, spec 07 and ARCHITECTURE cut to the book; precision, exchange and command rules kept |
 | V98 | Text and DXF before curved solids and cuts | In PLAN, "Drawings that can leave" |
 | V99 | Four suggestions from agora's review of all repositories (2026-12-22): programs left by a killed test run, the size of `target/`, six empty test programs, tests for the chat decoder | Done 2026-12-22: `draft open --until stdin-closes`, used by its tests; `target/debug` cleared; `test = false` in the six, with a guard; one table test of six cases |

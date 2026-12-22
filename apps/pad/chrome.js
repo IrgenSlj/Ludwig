@@ -287,6 +287,7 @@ export class Chrome {
       this.cornerLength.title = `${label} in sheet units`;
       this.cornerLength.setAttribute('aria-label', this.cornerLength.title);
       this.cornerLength.placeholder = label;
+      this.cornerLength.required = s.tool !== 'move_edge';
     }
     // Move edge follows the pointer until a number is typed; the others start from the usual one.
     if (!corner || this.cornerTool !== s.tool) this.cornerLength.value = s.tool === 'move_edge' ? '' : this.cornerLength.defaultValue;

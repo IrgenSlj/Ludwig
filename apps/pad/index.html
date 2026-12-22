@@ -224,6 +224,7 @@ body:has(#column.on) #bar{visibility:hidden}
 #hint.on{display:flex}
 body:not(.full) #tool-mode{pointer-events:auto}
 #tool-mode{border:1px solid var(--rule);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;padding:2px 7px;cursor:pointer}
+#tool-mode[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
 #hint.numeric-tool{flex-wrap:wrap;white-space:normal;max-width:min(330px,calc(100vw - var(--k) - 48px));border-radius:12px}
 #tangent-radius,#polygon-sides,#corner-length,#array-first,#array-second{pointer-events:auto;font:inherit;width:7em;padding:2px 6px;border:1px solid var(--rule);border-radius:6px;color:var(--ink);background:var(--paper);user-select:text}
 #polygon-sides,#array-first,#array-second{width:4em}
