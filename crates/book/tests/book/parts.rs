@@ -1,0 +1,174 @@
+//! Parts (L4): a solid is a record in the book that names a figure's closed paths, a depth and where it stands. The
+//! book keeps it as it keeps a sheet: versioned, undone, merged and written the same way.
+
+use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, merge, redo, undo};
+use ludwig_book::frame::Frame;
+use ludwig_book::model::{Anchor, Body, Book, Definition, ItemId, PartId, Path, Pen, SheetId, SheetKind};
+use ludwig_book::{Point2, Point3, Vec3};
+use ludwig_math::tol::Tol;
+use ludwig_plane::path::{self, Span};
+
+fn p(x: f64, y: f64) -> Point2 {
+    Point2::new(x, y)
+}
+
+fn sid(id: &str) -> SheetId {
+    SheetId(id.into())
+}
+
+fn iid(id: &str) -> ItemId {
+    ItemId(id.into())
+}
+
+fn pid(id: &str) -> PartId {
+    PartId(id.into())
+}
+
+fn st(nonce: u32) -> Stamp {
+    Stamp { nonce, at_ms: 1_797_000_000_000 }
+}
+
+fn line(points: &[Point2]) -> Body {
+    let spans: Vec<Span> = points[1..].iter().map(|&to| Span::Line { to }).collect();
+    Body::Path(Path::new(path::Path::new(points[0], &spans, Tol::RESOLUTION).unwrap(), 1.0))
+}
+
+fn rectangle(a: Point2, b: Point2) -> Body {
+    line(&[a, p(b.x, a.y), b, p(a.x, b.y), a])
+}
+
+fn add(id: &str, body: Body) -> Edit {
+    Edit::Add { sheet: sid("plan"), id: iid(id), pen: Pen::default(), body }
+}
+
+/// Six places, three across and two up.
+fn places() -> Vec<Frame> {
+    (0..6).map(|i| Frame::plan(Point3::new(1350.0 * f64::from(i % 3), 1750.0 * f64::from(i / 3), 0.0))).collect()
+}
+
+fn frame() -> Definition {
+    Definition {
+        name: "Frame".into(),
+        of: sid("plan"),
+        outline: iid("outline"),
+        holes: vec![iid("opening")],
+        depth: 90.0,
+        places: places(),
+    }
+}
+
+fn scene() -> (Book, History) {
+    let (mut book, mut h) = (Book::new("Frame"), History::default());
+    let sheet = |id: &str, anchor| Edit::AddSheet { id: sid(id), name: id.into(), kind: SheetKind::Paper, anchor };
+    let edits = vec![
+        sheet("plan", Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) }),
+        add("outline", rectangle(p(0.0, 0.0), p(1200.0, 1450.0))),
+        add("opening", rectangle(p(110.0, 200.0), p(1090.0, 1380.0))),
+        add("open", line(&[p(0.0, 0.0), p(5.0, 0.0), p(5.0, 5.0)])),
+        sheet("page", Anchor::PAGE),
+    ];
+    commit(&mut book, &mut h, edits, st(1)).unwrap();
+    (book, h)
+}
+
+#[test]
+fn a_part_is_undone_and_changed_as_a_new_version() {
+    let (mut book, mut h) = scene();
+    commit(&mut book, &mut h, vec![Edit::AddPart { id: pid("a"), def: frame() }], st(2)).unwrap();
+    assert_eq!(book.part(&pid("a")).unwrap().def, frame());
+
+    // The drawing and the part change in one step, and one undo takes both back.
+    let deeper = Definition { depth: 120.0, holes: vec![], ..frame() };
+    let step = vec![
+        Edit::Delete { sheet: sid("plan"), id: iid("opening") },
+        Edit::SetPart { id: pid("a"), def: deeper.clone() },
+    ];
+    commit(&mut book, &mut h, step, st(3)).unwrap();
+    assert_eq!(book.part(&pid("a")).unwrap().def, deeper);
+    assert!(undo(&mut book, &mut h, st(4)));
+    let part = book.part(&pid("a")).unwrap();
+    assert_eq!((&part.def, part.meta.version, part.meta.nonce), (&frame(), 3, 4));
+    assert!(!book.sheet(&sid("plan")).unwrap().item(&iid("opening")).unwrap().meta.deleted);
+    assert!(redo(&mut book, &mut h, st(5)) && undo(&mut book, &mut h, st(6)));
+
+    commit(&mut book, &mut h, vec![Edit::DeletePart { id: pid("a") }], st(7)).unwrap();
+    assert!(book.part(&pid("a")).unwrap().meta.deleted);
+    let gone = commit(&mut book, &mut h, vec![Edit::DeletePart { id: pid("a") }], st(8));
+    assert_eq!(gone, Err(EditError::NoPart(pid("a"))));
+    assert!(undo(&mut book, &mut h, st(9)) && !book.part(&pid("a")).unwrap().meta.deleted);
+}
+
+#[test]
+fn a_book_without_parts_keeps_its_bytes_and_one_with_them_reads_back() {
+    let (mut book, mut h) = scene();
+    assert!(!book.to_json().contains("parts"));
+    let edits = ["b", "a"].map(|id| Edit::AddPart { id: pid(id), def: frame() }).to_vec();
+    commit(&mut book, &mut h, edits, st(2)).unwrap();
+    let text = book.to_json();
+    let back = Book::from_json(&text).unwrap();
+    assert_eq!((&back, back.to_json()), (&book, text.clone()));
+    assert_eq!(back.parts.iter().map(|p| p.meta.id.as_str()).collect::<Vec<_>>(), ["b", "a"], "in the order made");
+    let twice = text.replace(r#""id":"a""#, r#""id":"b""#);
+    assert!(Book::from_json(&twice).unwrap_err().to_string().contains("`b` appears twice"));
+}
+
+#[test]
+fn copies_of_a_part_join_the_same_way_round_either_way() {
+    let (base, _) = scene();
+    let change = |edits: Vec<Edit>, nonce| {
+        let mut book = base.clone();
+        commit(&mut book, &mut History::default(), edits, st(nonce)).unwrap();
+        book
+    };
+    let a = change(vec![Edit::AddPart { id: pid("a"), def: frame() }, Edit::AddPart { id: pid("x"), def: frame() }], 9);
+    let deep = Definition { depth: 30.0, ..frame() };
+    let b = change(vec![Edit::AddPart { id: pid("b"), def: frame() }, Edit::AddPart { id: pid("x"), def: deep }], 7);
+    let (mut ab, mut ba) = (a.clone(), b.clone());
+    assert_eq!((merge(&mut ab, &b), merge(&mut ba, &a)), (2, 1), "the lower nonce of `x` stays");
+    assert_eq!(ab.parts, ba.parts);
+    assert_eq!(ab.part(&pid("x")).unwrap().def.depth, 30.0);
+    assert_eq!((merge(&mut ab, &a), merge(&mut ab, &b)), (0, 0));
+}
+
+#[test]
+fn what_cannot_be_a_part_is_refused_by_reason_and_changes_nothing() {
+    let (mut book, mut h) = scene();
+    let edge_on = Frame::Plane { origin: Point3::default(), u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(1.0, 0.0, 0.0) };
+    let eye = Frame::Camera {
+        eye: Point3::default(),
+        forward: Vec3::new(1.0, 0.0, 0.0),
+        up: Vec3::new(0.0, 0.0, 1.0),
+        half_height: 1.0,
+    };
+    let before = book.clone();
+    let mut try_ = |def: Definition| {
+        let why = commit(&mut book, &mut h, vec![Edit::AddPart { id: pid("a"), def }], st(2)).unwrap_err();
+        assert_eq!(book, before);
+        why.to_string()
+    };
+    for (def, why) in [
+        (Definition { name: " ".into(), ..frame() }, "needs a name"),
+        (Definition { depth: 0.0, ..frame() }, "depth must be positive"),
+        (Definition { depth: f64::NAN, ..frame() }, "depth must be positive"),
+        (Definition { places: vec![edge_on], ..frame() }, "square axes"),
+        (Definition { places: vec![eye], ..frame() }, "stands on planes"),
+        (Definition { of: sid("none"), ..frame() }, "no sheet `none`"),
+        (Definition { of: sid("page"), ..frame() }, "a sheet on a plane"),
+        (Definition { outline: iid("none"), ..frame() }, "no item `none`"),
+        (Definition { outline: iid("open"), ..frame() }, "closed drafted paths"),
+        (Definition { holes: vec![iid("outline")], ..frame() }, "different paths"),
+        (Definition { holes: vec![iid("opening"), iid("opening")], ..frame() }, "different paths"),
+    ] {
+        let said = try_(def);
+        assert!(said.contains(why), "{said}");
+    }
+    commit(&mut book, &mut h, vec![Edit::AddPart { id: pid("a"), def: frame() }], st(3)).unwrap();
+    let again = commit(&mut book, &mut h, vec![Edit::AddPart { id: pid("a"), def: frame() }], st(4));
+    assert_eq!(again, Err(EditError::Exists("a".into())));
+    // A change is checked as a new part is.
+    let flat = Edit::SetPart { id: pid("a"), def: Definition { depth: -1.0, ..frame() } };
+    assert!(matches!(commit(&mut book, &mut h, vec![flat], st(5)), Err(EditError::Invalid(_))));
+    let none = commit(&mut book, &mut h, vec![Edit::SetPart { id: pid("b"), def: frame() }], st(6));
+    assert_eq!(none, Err(EditError::NoPart(pid("b"))));
+    assert_eq!(book.part(&pid("a")).unwrap().def, frame());
+}

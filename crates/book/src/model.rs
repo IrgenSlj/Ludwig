@@ -9,6 +9,7 @@ use crate::hatch::Pattern;
 use crate::json::names;
 use crate::order::OrderKey;
 use crate::paper::Stock;
+pub use crate::part::{Definition, Part, PartId};
 pub use crate::pen::{Colour, Dash, Medium, Opacity, Outline, Pen, Size};
 use crate::refs::CurveRef;
 use crate::spans::{self, SpanNames};
@@ -791,14 +792,19 @@ pub struct Book {
     pub format: String,
     pub project: String,
     pub sheets: Vec<Sheet>,
+    /// Solids made from its figures.
+    pub parts: Vec<Part>,
 }
 
 impl Book {
     pub fn new(project: impl Into<String>) -> Self {
-        Self { format: FORMAT.to_owned(), project: project.into(), sheets: Vec::new() }
+        Self { format: FORMAT.to_owned(), project: project.into(), sheets: Vec::new(), parts: Vec::new() }
     }
     pub fn sheet(&self, id: &SheetId) -> Option<&Sheet> {
         self.sheets.iter().find(|s| s.head.meta.id == id.0)
+    }
+    pub fn part(&self, id: &PartId) -> Option<&Part> {
+        self.parts.iter().find(|p| p.meta.id == id.0)
     }
     /// The sheets that show while `active` is worked on, bottom first: the live ones not hidden that lie with it.
     pub fn shown(&self, active: &SheetId) -> impl Iterator<Item = &Sheet> {
@@ -830,5 +836,8 @@ impl Book {
         for s in &mut self.sheets {
             s.sort();
         }
+        ludwig_math::sorted::sort_by(&mut self.parts, |a, b| {
+            (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
+        });
     }
 }

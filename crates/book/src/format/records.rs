@@ -20,14 +20,23 @@ use ludwig_plane::snap::On;
 
 impl ToJson for Book {
     fn write(&self, out: &mut Out) {
-        out.obj().field("format", &self.format).field("project", &self.project).field("sheets", &self.sheets);
+        out.obj().field("format", &self.format).field("project", &self.project).field("sheets", &self.sheets).field_if(
+            !self.parts.is_empty(),
+            "parts",
+            &self.parts,
+        );
     }
 }
 
 impl FromJson for Book {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        Ok(Self { format: f.req("format")?, project: f.req("project")?, sheets: f.req("sheets")? })
+        Ok(Self {
+            format: f.req("format")?,
+            project: f.req("project")?,
+            sheets: f.req("sheets")?,
+            parts: f.or("parts", Vec::new())?,
+        })
     }
 }
 

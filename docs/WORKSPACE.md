@@ -23,7 +23,7 @@ The live graph for a host depends on its selected features.
 | geometry-occt | 2 | Native comparison bridge. The default stub reports `BackendUnavailable` until the native feature is enabled | geometry | — |
 | geometry-truck | 2 | Test adapter with shared base solids and mesh mass estimates. Fails the reference fixture | geometry | — |
 | llm | 2 | Model stream request, reply events and assembled message. No transport | — | — |
-| book | 3 | [The document](SKETCHBOOK.md#layers). Codec, merge, sheets, items, snap references, edits with history, geometry derived from a book, inspection and the issued page | material, math, plane | — |
+| book | 3 | [The document](SKETCHBOOK.md#layers). Codec, merge, sheets, items, parts as records, snap references, edits with history, geometry derived from a book, inspection and the issued page | material, math, plane | — |
 | qualify | 3 | Fixture schema, harness revisions, comparison runner and report | geometry | geometry-truck |
 | engine | 4 | Preview model, typed commands, session, undo, build cache, mesh generations, grids, persistence, sections and generated names | geometry | kernel |
 | sketchbook | 4 | [The Pad](SKETCHBOOK.md#layers). The session that is a book's one writer, tools and instruments, scene and wire records | book, material, math, ops, plane | — |

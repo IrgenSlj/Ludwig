@@ -6,6 +6,7 @@ mod golden;
 mod inspect;
 mod marks;
 mod page;
+mod parts;
 mod paths;
 mod properties;
 mod section;

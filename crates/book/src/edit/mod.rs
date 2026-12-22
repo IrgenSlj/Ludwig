@@ -15,6 +15,7 @@ use crate::model::{
 };
 use crate::order::{OrderError, OrderKey};
 use crate::paper::Stock;
+use crate::part::{Definition, Part, PartId};
 use crate::pen::Pen;
 use crate::refs::CurveRef;
 use crate::view::Home;
@@ -143,6 +144,19 @@ pub enum Edit {
         text: String,
         extent: Vec2,
     },
+    /// A new part, made from closed paths of a figure.
+    AddPart {
+        id: PartId,
+        def: Definition,
+    },
+    /// Make the part of something else, or stand it elsewhere.
+    SetPart {
+        id: PartId,
+        def: Definition,
+    },
+    DeletePart {
+        id: PartId,
+    },
 }
 
 /// Why an edit was refused. A refused batch changes nothing.
@@ -150,6 +164,7 @@ pub enum Edit {
 pub enum EditError {
     NoSheet(SheetId),
     NoItem(ItemId),
+    NoPart(PartId),
     /// The sheet is locked: its items do not change.
     Locked(String),
     /// The id is taken (deleted things keep their ids).
@@ -163,6 +178,7 @@ impl std::fmt::Display for EditError {
         match self {
             EditError::NoSheet(s) => write!(f, "no sheet `{}`", s.0),
             EditError::NoItem(i) => write!(f, "no item `{}`", i.0),
+            EditError::NoPart(p) => write!(f, "no part `{}`", p.0),
             EditError::Locked(name) => write!(f, "{name} is locked"),
             EditError::Exists(id) => write!(f, "id `{id}` is taken"),
             EditError::Invalid(why) => write!(f, "invalid edit: {why}"),
@@ -179,11 +195,12 @@ impl From<OrderError> for EditError {
     }
 }
 
-/// A whole versioned thing: a sheet head, or an item on a sheet.
+/// A whole versioned thing: a sheet head, an item on a sheet, or a part.
 #[derive(Clone, Debug, PartialEq)]
 enum State {
     Head(SheetHead),
     Item(SheetId, Item),
+    Part(Part),
 }
 
 impl State {
@@ -191,12 +208,14 @@ impl State {
         match self {
             State::Head(h) => &h.meta,
             State::Item(_, i) => &i.meta,
+            State::Part(p) => &p.meta,
         }
     }
     fn meta_mut(&mut self) -> &mut Meta {
         match self {
             State::Head(h) => &mut h.meta,
             State::Item(_, i) => &mut i.meta,
+            State::Part(p) => &mut p.meta,
         }
     }
 }
@@ -227,7 +246,7 @@ impl History {
         let after = self.undo.last().map_or(&[][..], |step| step.get(edits..).unwrap_or_default());
         after.iter().filter_map(|c| match &c.after {
             State::Item(sheet, item) => Some((sheet, item)),
-            State::Head(_) => None,
+            State::Head(_) | State::Part(_) => None,
         })
     }
 }
@@ -239,6 +258,7 @@ fn find(book: &Book, like: &State) -> Option<State> {
             .sheet(sheet)
             .and_then(|s| s.item(&ItemId(i.meta.id.clone())))
             .map(|i| State::Item(sheet.clone(), i.clone())),
+        State::Part(p) => book.part(&p.id()).map(|p| State::Part(p.clone())),
     }
 }
 
@@ -259,21 +279,27 @@ fn put(book: &mut Book, state: State) {
         },
         State::Item(sheet, item) => {
             let s = book.sheet_mut(&sheet).expect("items are put only on existing sheets");
-            match s.items.iter_mut().find(|i| i.meta.id == item.meta.id) {
-                Some(slot) => {
-                    let same = slot.meta.order == item.meta.order;
-                    *slot = item;
-                    same
-                }
-                None => {
-                    s.items.push(item);
-                    false
-                }
-            }
+            put_in(&mut s.items, item, |i| &i.meta)
         }
+        State::Part(part) => put_in(&mut book.parts, part, |p| &p.meta),
     };
     if !placed {
         book.sort();
+    }
+}
+
+/// Puts a thing in the place of the one with its id, or last; whether the list is still in order.
+fn put_in<T>(list: &mut Vec<T>, thing: T, meta: fn(&T) -> &Meta) -> bool {
+    match list.iter_mut().find(|t| meta(t).id == meta(&thing).id) {
+        Some(slot) => {
+            let same = meta(slot).order == meta(&thing).order;
+            *slot = thing;
+            same
+        }
+        None => {
+            list.push(thing);
+            false
+        }
     }
 }
 
@@ -286,6 +312,7 @@ fn remove(book: &mut Book, state: &State) {
                 s.items.retain(|i| i.meta.id != item.meta.id);
             }
         }
+        State::Part(part) => book.parts.retain(|p| p.meta.id != part.meta.id),
     }
 }
 
@@ -386,8 +413,22 @@ fn remote_wins<T: ToJson + PartialEq>(local: &T, lm: &Meta, remote: &T, rm: &Met
     }
 }
 
+/// Joins one list of a peer's into ours; how many of its things were taken.
+fn join<T: ToJson + PartialEq + Clone>(local: &mut Vec<T>, remote: &[T], meta: fn(&T) -> &Meta) -> usize {
+    let mut taken = 0;
+    for theirs in remote {
+        match local.iter_mut().find(|t| meta(t).id == meta(theirs).id) {
+            Some(ours) if !remote_wins(ours, meta(ours), theirs, meta(theirs)) => continue,
+            Some(ours) => *ours = theirs.clone(),
+            None => local.push(theirs.clone()),
+        }
+        taken += 1;
+    }
+    taken
+}
+
 /// Joins a peer's copy into `local`, thing by thing. Commutative, associative and idempotent over the book's
-/// contents. Returns how many sheet heads and items were taken from `remote`.
+/// contents. Returns how many sheet heads, items and parts were taken from `remote`.
 pub fn merge(local: &mut Book, remote: &Book) -> usize {
     let mut taken = 0;
     for rs in &remote.sheets {
@@ -400,21 +441,9 @@ pub fn merge(local: &mut Book, remote: &Book) -> usize {
             ls.head = rs.head.clone();
             taken += 1;
         }
-        for ri in &rs.items {
-            match ls.items.iter_mut().find(|i| i.meta.id == ri.meta.id) {
-                Some(li) => {
-                    if remote_wins(li, &li.meta, ri, &ri.meta) {
-                        *li = ri.clone();
-                        taken += 1;
-                    }
-                }
-                None => {
-                    ls.items.push(ri.clone());
-                    taken += 1;
-                }
-            }
-        }
+        taken += join(&mut ls.items, &rs.items, |i| &i.meta);
     }
+    taken += join(&mut local.parts, &remote.parts, |p| &p.meta);
     local.sort();
     taken
 }

@@ -43,7 +43,8 @@ impl Book {
             return Err(FormatError::Format(book.format));
         }
         let twice = twice(book.sheets.iter().map(|s| s.head.meta.id.as_str()))
-            .or_else(|| book.sheets.iter().find_map(|s| twice(s.items.iter().map(|i| i.meta.id.as_str()))));
+            .or_else(|| book.sheets.iter().find_map(|s| twice(s.items.iter().map(|i| i.meta.id.as_str()))))
+            .or_else(|| twice(book.parts.iter().map(|p| p.meta.id.as_str())));
         if let Some(id) = twice {
             return Err(FormatError::DuplicateId(id.to_owned()));
         }

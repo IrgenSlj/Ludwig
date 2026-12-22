@@ -33,6 +33,10 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Built (L2, 2026-12-22):** a dimension names its view once, not once a point, so one between two scales cannot be
   written down. Dragged off its curve it lets go of the curve and still reads the view's scale. When the curve, the
   figure or the view is gone it keeps its last place and says it is unresolved.
+- **Built (L4, first part, 2026-12-22):** a part is a record beside the sheets: its figure, a closed path as outline,
+  others as holes, a depth, and one plane for each place it stands. It is versioned, undone and merged as an item is.
+  The book checks a part when it is written and never works out its shape. A path opened or deleted later leaves the
+  part as written, and the engine says why it has no shape. A book without parts keeps its bytes.
 - **Built (L3, last part, 2026-12-22):** a pick through a view is made in the figure, in model mm: the pointer is taken
   back through the view, so the 1:50 and the 1:10 view name the same curve and a target is as near on screen in both. A
   dimension begun in one view is finished in it, and its line lies on the page. Move edge changes the figure, so every

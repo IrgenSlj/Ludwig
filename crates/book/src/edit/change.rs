@@ -8,6 +8,7 @@ use crate::model::{
     Measure, Note, Number, Path, Place, Sheet, SheetHead, SheetId, SheetKind, View,
 };
 use crate::order::OrderKey;
+use crate::part::{Part, PartId};
 use crate::pen::{Pen, Size};
 use crate::placed;
 use crate::spans;
@@ -159,7 +160,29 @@ pub(super) fn change_for(book: &Book, edit: Edit, stamp: Stamp) -> Result<Change
         bump(&mut item.meta, stamp);
         Change { before, after: State::Item(sheet, item) }
     };
+    let live_part =
+        |id: &PartId| book.part(id).filter(|p| !p.meta.deleted).cloned().ok_or_else(|| EditError::NoPart(id.clone()));
+    let part_change = |mut part: Part, f: &dyn Fn(&mut Part)| {
+        let before = Some(State::Part(part.clone()));
+        f(&mut part);
+        bump(&mut part.meta, stamp);
+        Change { before, after: State::Part(part) }
+    };
     Ok(match edit {
+        Edit::AddPart { id, def } => {
+            if book.part(&id).is_some() {
+                return Err(EditError::Exists(id.0));
+            }
+            def.check(book)?;
+            let order = OrderKey::between(book.parts.last().map(|p| &p.meta.order), None)?;
+            Change { before: None, after: State::Part(Part { meta: fresh(&id.0, order, stamp), def }) }
+        }
+        Edit::SetPart { id, def } => {
+            let part = live_part(&id)?;
+            def.check(book)?;
+            part_change(part, &|p| p.def = def.clone())
+        }
+        Edit::DeletePart { id } => part_change(live_part(&id)?, &|p| p.meta.deleted = true),
         Edit::AddSheet { id, name, kind, anchor } => {
             if book.sheet(&id).is_some() {
                 return Err(EditError::Exists(id.0));

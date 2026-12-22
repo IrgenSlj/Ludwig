@@ -217,7 +217,7 @@ fn book() -> Book {
         },
         Sheet { head: head("p6", "6", SheetKind::Paper, Anchor::PAGE), items: vec![] },
     ];
-    Book { format: FORMAT.into(), project: "golden ✓".into(), sheets }
+    Book { format: FORMAT.into(), project: "golden ✓".into(), sheets, parts: Vec::new() }
 }
 
 #[test]
