@@ -1,0 +1,222 @@
+//! `ludwig draft open BOOK`: the drawing open in a window on this computer, and an agent beside the hand
+//! (docs/AGENT-MODEL.md "Hosts"). The page holds the drawing and makes every change; this program gives it the file,
+//! writes the file back, and passes an agent's calls (MCP over HTTP POST) to it.
+
+use super::relay::{PATIENCE, Relay, taken};
+use ludwig_agent::page::PageDocument;
+use ludwig_mcp::http::{Answer, Http, Post};
+use ludwig_mcp::{Approval, MAX_LINE};
+use ludwig_preview::saved_file::{OpenedFile, SaveError};
+use ludwig_preview::{Call, Reply, Rules, new_token, serve_local};
+use ludwig_sketchbook::model::Book;
+use serde::Deserialize;
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::mpsc::{Receiver, Sender, channel};
+
+/// The largest book taken from the page, pictures included.
+const MAX_BOOK: u64 = 256 << 20;
+/// What a saved file with pictures is called: the book is a text inside it (`apps/pad/pictures.js`).
+const WITH_PICTURES: &str = "ludwig.sketch-file/1";
+
+struct Options<'a> {
+    book: &'a str,
+    port: u16,
+    approval: Approval,
+    page: &'a str,
+}
+
+fn options(args: &[String]) -> Result<Options<'_>, String> {
+    let usage = || super::USAGE.to_owned();
+    let (book, mut rest) = args.split_first().ok_or_else(usage)?;
+    let mut options = Options { book, port: 0, approval: Approval::Checked, page: "apps/pad" };
+    while let [flag, value, after @ ..] = rest {
+        match flag.as_str() {
+            "--port" => options.port = value.parse().map_err(|_| format!("--port needs 0..=65535, got {value:?}"))?,
+            "--approve" => options.approval = super::mcp::approval(value)?,
+            "--page" => options.page = value,
+            _ => return Err(usage()),
+        }
+        rest = after;
+    }
+    if rest.is_empty() { Ok(options) } else { Err(usage()) }
+}
+
+pub fn run(args: &[String]) -> Result<(), String> {
+    let options = options(args)?;
+    let path = Path::new(options.book);
+    let files = page(Path::new(options.page))?;
+    let file = opened(path)?;
+    let token = new_token();
+    let rules = Rules { token: &token, open: |path| !path.starts_with("/page/") && path != "/mcp", body: MAX_BOOK };
+    let ready = |port| {
+        eprintln!("drawing: http://127.0.0.1:{port}/?program=ludwig#{token}");
+        eprintln!("agents: http://127.0.0.1:{port}/mcp with the header Authorization: Bearer {token}");
+    };
+    let relay = Relay::new(PATIENCE);
+    let (calls, asked) = channel();
+    let mut host = Host { path, file, files, relay: &relay, calls };
+    std::thread::scope(|s| {
+        s.spawn(|| agent(&relay, options.approval, asked));
+        let served = serve_local(options.port, rules, ready, |call, _| match call {
+            Some(call) => host.take(call),
+            None => relay.tidy(),
+        });
+        drop(host);
+        served.map_err(|e| format!("draft open: {e}"))
+    })
+}
+
+fn opened(path: &Path) -> Result<OpenedFile, String> {
+    let file = OpenedFile::open(path).map_err(|e| format!("opening {path:?}: {e}"))?;
+    match file.bytes() {
+        Some(bytes) => check(bytes).map_err(|why| format!("{path:?}: {why}"))?,
+        None => return Err(format!("missing book {path:?}")),
+    }
+    Ok(file)
+}
+
+/// Whether the text is a book this program reads, plain or in a file with pictures.
+fn check(bytes: &[u8]) -> Result<(), String> {
+    #[derive(Deserialize)]
+    struct Packed {
+        format: String,
+        book: String,
+    }
+    let text = std::str::from_utf8(bytes).map_err(|_| "the book is not UTF-8 text")?;
+    match serde_json::from_str::<Packed>(text) {
+        Ok(packed) if packed.format == WITH_PICTURES => Book::from_json(&packed.book),
+        _ => Book::from_json(text),
+    }
+    .map(drop)
+    .map_err(|e| e.to_string())
+}
+
+/// The page's files, by the path each is asked for.
+fn page(folder: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    let failed = |e| format!("reading the page in {folder:?}: {e}");
+    let mut files = BTreeMap::new();
+    for entry in std::fs::read_dir(folder).map_err(failed)? {
+        let path = entry.map_err(failed)?.path();
+        if let Some(name) = path.file_name().and_then(|n| n.to_str()).filter(|n| media(n).is_some()) {
+            files.insert(format!("/{name}"), std::fs::read(&path).map_err(failed)?);
+        }
+    }
+    for needed in ["/index.html", "/drafting.wasm", "/analysis.wasm"] {
+        if !files.contains_key(needed) {
+            return Err(format!(
+                "{folder:?} has no {}: build the page with tools/pad.sh, or name it with --page",
+                &needed[1..]
+            ));
+        }
+    }
+    Ok(files)
+}
+
+fn media(name: &str) -> Option<&'static str> {
+    match name.rsplit_once('.')?.1 {
+        "html" => Some("text/html; charset=utf-8"),
+        "js" => Some("text/javascript; charset=utf-8"),
+        "wasm" => Some("application/wasm"),
+        _ => None,
+    }
+}
+
+/// Everything but the agent's calls, on the thread that takes the requests.
+struct Host<'a> {
+    path: &'a Path,
+    file: OpenedFile,
+    files: BTreeMap<String, Vec<u8>>,
+    relay: &'a Relay,
+    calls: Sender<Call>,
+}
+
+impl Host<'_> {
+    fn take(&mut self, mut call: Call) {
+        let request = &mut call.request;
+        let reply = match (request.method.as_str(), request.path.as_str()) {
+            ("POST", "/page/next") => {
+                let body = std::mem::take(&mut request.body);
+                return self.relay.next(&body, Box::new(|reply| call.answer(reply)));
+            }
+            ("GET", "/page/book") => self.give(&request.query),
+            ("POST", "/page/book") => {
+                let body = std::mem::take(&mut request.body);
+                self.keep(&request.query, body)
+            }
+            ("POST", "/mcp") if request.body.len() > MAX_LINE => {
+                Reply::error(413, "too_large", "the message is over 4 MiB")
+            }
+            ("POST", "/mcp") => return drop(self.calls.send(call)),
+            (_, "/mcp") => Reply { headers: vec![("Allow", "POST".into())], ..Reply::error(405, "post_only", "") },
+            ("GET", path) => match self.files.get_key_value(if path == "/" { "/index.html" } else { path }) {
+                Some((name, bytes)) => {
+                    let media = media(name).expect("only files with one are read");
+                    Reply { status: 200, headers: vec![("Content-Type", media.into())], body: bytes.clone() }
+                }
+                None => Reply::error(404, "not_found", path),
+            },
+            (_, path) => Reply::error(404, "not_found", path),
+        };
+        call.answer(reply);
+    }
+
+    /// Gives the file as it is now to a window, which has the drawing from then on.
+    fn give(&mut self, query: &str) -> Reply {
+        let Some(page) = window(query) else { return no_window() };
+        match opened(self.path) {
+            Ok(file) => self.file = file,
+            Err(why) => return Reply::error(500, "unreadable", &why),
+        }
+        self.relay.claim(page);
+        let body = self.file.bytes().expect("checked when opened").to_vec();
+        Reply { status: 200, headers: vec![("Content-Type", "application/json".into())], body }
+    }
+
+    /// Writes the window's book to the file, unless the file is no longer the one this window read or wrote.
+    fn keep(&mut self, query: &str, book: Vec<u8>) -> Reply {
+        let Some(page) = window(query) else { return no_window() };
+        if !self.relay.holds(page) {
+            return taken();
+        }
+        if let Err(why) = check(&book) {
+            return Reply::error(422, "not_a_book", &why);
+        }
+        match self.file.save(book) {
+            Ok(()) => Reply::json(200, &serde_json::json!({})),
+            Err(SaveError::Changed) => Reply::error(409, "file_changed", "the file changed outside this window"),
+            Err(SaveError::Io(e) | SaveError::Uncertain(e)) => Reply::error(500, "io", &e.to_string()),
+        }
+    }
+}
+
+fn window(query: &str) -> Option<&str> {
+    query.strip_prefix("page=").filter(|page| !page.is_empty())
+}
+
+fn no_window() -> Reply {
+    Reply::error(400, "bad_request", "name the window with ?page=")
+}
+
+/// Answers an agent's calls one at a time, each through the page.
+fn agent(relay: &Relay, approval: Approval, calls: Receiver<Call>) {
+    let mut doc = PageDocument::new(relay, super::book::pad());
+    let mut http = Http::new(&ludwig_drafting::ARGUMENTS, approval, new_token);
+    for call in calls {
+        let post = Post {
+            version: call.header("MCP-Protocol-Version"),
+            method: call.header("Mcp-Method"),
+            name: call.header("Mcp-Name"),
+            session: call.header("Mcp-Session-Id"),
+            // Text that is no UTF-8 is no message: an empty one is refused as that.
+            body: std::str::from_utf8(&call.request.body).unwrap_or(""),
+        };
+        let Answer { status, session, body } = http.post(&mut doc, &post);
+        let mut headers = vec![("Content-Type", "application/json".to_owned())];
+        if let Some(session) = session {
+            doc.begin();
+            headers.push(("Mcp-Session-Id", session));
+        }
+        call.answer(Reply { status, headers, body: body.unwrap_or_default().into_bytes() });
+    }
+}

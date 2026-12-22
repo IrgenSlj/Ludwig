@@ -3,4 +3,5 @@
 mod draft;
 mod draft_agent;
 mod draft_mcp;
+mod draft_open;
 mod engine_occt;

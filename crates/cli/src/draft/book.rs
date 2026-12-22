@@ -21,6 +21,15 @@ pub(super) fn with_book<T>(path: &str, host: impl FnOnce(&mut dyn Document) -> R
     let known =
         file.read().map_err(|e| format!("reading {path:?}: {e}"))?.ok_or_else(|| format!("missing book {path:?}"))?;
     let receipts = Receipts::read(&known).map_err(|e| format!("{path:?}: {}", e.message))?;
+    let mut pad = pad();
+    load(&mut pad, &known).map_err(|why| format!("{path:?}: {why}"))?;
+    let mut book =
+        FileBook { doc: PadDocument::new(&mut pad), file, known, receipts, sheets_base: None, items_base: None };
+    host(&mut book)
+}
+
+/// An empty pad session with the drafting rows.
+pub(super) fn pad() -> Pad {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
     let config = Config {
         project: String::new(),
@@ -30,11 +39,8 @@ pub(super) fn with_book<T>(path: &str, host: impl FnOnce(&mut dyn Document) -> R
     };
     let mut pad = Pad::new(config);
     // A host with no screen: the view only sets the scale a path records for its pen.
-    pad.command(Command::Resize { width: 800.0, height: 600.0 }).map_err(|e| e.to_string())?;
-    load(&mut pad, &known).map_err(|why| format!("{path:?}: {why}"))?;
-    let mut book =
-        FileBook { doc: PadDocument::new(&mut pad), file, known, receipts, sheets_base: None, items_base: None };
-    host(&mut book)
+    pad.command(Command::Resize { width: 800.0, height: 600.0 }).expect("a view has a size");
+    pad
 }
 
 /// A pad session backed by one saved book. Commit checks the disk base while holding the save lock.

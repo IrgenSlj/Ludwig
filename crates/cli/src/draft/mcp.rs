@@ -27,7 +27,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     })
 }
 
-fn approval(mode: &str) -> Result<Approval, String> {
+pub(super) fn approval(mode: &str) -> Result<Approval, String> {
     match mode {
         "checked" => Ok(Approval::Checked),
         "ask" => Ok(Approval::Ask),

@@ -1,0 +1,305 @@
+//! `ludwig draft open` as a program: a pad session here plays the page over real sockets, and an agent calls.
+
+use ludwig_sketchbook::model::Book;
+use ludwig_sketchbook::pad::{Command as Act, Config, Pad};
+use ludwig_sketchbook::tool::catalogue::Catalogue;
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{Sender, channel};
+use std::time::Duration;
+
+const BOOK: &str = include_str!("../../../sketchbook/tests/golden/book.json");
+
+struct Program {
+    child: Child,
+    folder: PathBuf,
+    address: String,
+    token: String,
+}
+
+impl Drop for Program {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+}
+
+type Job = Box<dyn FnOnce(&mut Pad) + Send>;
+
+/// The page's pad, on a thread of its own as in a browser: the hand and the program's questions take turns.
+struct Window {
+    name: &'static str,
+    jobs: Sender<Job>,
+}
+
+impl Window {
+    fn with<T: Send + 'static>(&self, job: impl FnOnce(&mut Pad) -> T + Send + 'static) -> T {
+        let (tell, told) = channel();
+        self.jobs.send(Box::new(move |pad| tell.send(job(pad)).unwrap())).unwrap();
+        told.recv().unwrap()
+    }
+
+    fn act(&self, act: Act) {
+        self.with(|pad| pad.command(act).map(drop)).unwrap();
+    }
+
+    fn book(&self) -> Book {
+        self.with(|pad| pad.book().clone())
+    }
+}
+
+struct Got {
+    status: u16,
+    head: String,
+    body: String,
+}
+
+impl Got {
+    fn json(&self) -> Value {
+        serde_json::from_str(&self.body).unwrap_or_else(|e| panic!("{e}: {}", self.body))
+    }
+}
+
+impl Program {
+    /// Opens a book from a folder of its own, with stand-ins for the page's files.
+    fn open(name: &str, book: &str) -> Self {
+        let folder = std::env::temp_dir().join(format!("ludwig-draft-open-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        for (file, text) in
+            [("index.html", "<p>page"), ("drafting.wasm", "w"), ("analysis.wasm", "w"), ("b.json", book)]
+        {
+            std::fs::write(folder.join(file), text).unwrap();
+        }
+        let mut child = Command::new(env!("CARGO_BIN_EXE_ludwig"))
+            .args(["draft", "open"])
+            .arg(folder.join("b.json"))
+            .arg("--page")
+            .arg(&folder)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut lines = BufReader::new(child.stderr.take().unwrap()).lines();
+        let first = lines.next().unwrap().unwrap();
+        let link = first.strip_prefix("drawing: http://").unwrap_or_else(|| panic!("{first}"));
+        let (address, token) = link.split_once("/?program=ludwig#").unwrap();
+        let agents = format!("agents: http://{address}/mcp with the header Authorization: Bearer {token}");
+        assert_eq!(lines.next().unwrap().unwrap(), agents);
+        Self { folder, address: address.to_owned(), token: token.to_owned(), child }
+    }
+
+    fn file(&self) -> String {
+        std::fs::read_to_string(self.folder.join("b.json")).unwrap()
+    }
+
+    fn send(&self, method: &str, path: &str, headers: &str, body: &str) -> Got {
+        let mut tcp = TcpStream::connect(&self.address).unwrap();
+        tcp.set_read_timeout(Some(Duration::from_secs(40))).unwrap();
+        let (host, length) = (&self.address, body.len());
+        write!(tcp, "{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nContent-Length: {length}\r\n{headers}\r\n{body}")
+            .unwrap();
+        let mut reply = String::new();
+        tcp.read_to_string(&mut reply).unwrap();
+        let (head, body) = reply.split_once("\r\n\r\n").unwrap();
+        let status = head.split_ascii_whitespace().nth(1).unwrap().parse().unwrap();
+        Got { status, head: head.to_ascii_lowercase(), body: body.to_owned() }
+    }
+
+    /// As the page sends it.
+    fn page(&self, method: &str, path: &str, body: &str) -> Got {
+        let origin = format!("Origin: http://{}\r\nX-Ludwig-Session: {}\r\n", self.address, self.token);
+        self.send(method, path, &origin, body)
+    }
+
+    /// An agent's message, with the session it was given.
+    fn agent(&self, session: Option<&str>, message: &Value) -> Got {
+        let session = session.map(|s| format!("Mcp-Session-Id: {s}\r\n")).unwrap_or_default();
+        self.send("POST", "/mcp", &format!("Authorization: Bearer {}\r\n{session}", self.token), &message.to_string())
+    }
+
+    fn begin(&self) -> String {
+        let hello = json!({"jsonrpc": "2.0", "id": 0, "method": "initialize",
+            "params": {"protocolVersion": "2025-11-25", "capabilities": {}}});
+        let got = self.agent(None, &hello);
+        assert_eq!(got.status, 200, "{}", got.body);
+        let line = got.head.lines().find_map(|l| l.strip_prefix("mcp-session-id: ")).expect("a session");
+        let ready = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
+        let taken = self.agent(Some(line), &ready);
+        assert_eq!((taken.status, taken.body.as_str()), (202, ""));
+        line.to_owned()
+    }
+
+    /// Calls a tool: its structured answer, or the refusal's code.
+    fn call(&self, session: &str, name: &str, args: Value) -> Result<Value, String> {
+        let message = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": name, "arguments": args}});
+        let result = self.agent(Some(session), &message).json()["result"].take();
+        if result["isError"] == true {
+            let text: Value = serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+            return Err(text["code"].as_str().unwrap().to_owned());
+        }
+        Ok(result["structuredContent"].clone())
+    }
+
+    /// Draws a line and commits it: the new revision.
+    fn line(&self, session: &str) -> Result<Value, String> {
+        let at = self.call(session, "inspect", json!({"what": "items"}))?;
+        let line = json!({"revision": at["revision"], "sheet": at["sheet"], "row": "line",
+            "args": {"refs": [[0, 0], [30, 40]]}, "checks": [{"item": 0, "length": 50}]});
+        let proposal = self.call(session, "propose", line)?["proposal"].clone();
+        Ok(self.call(session, "commit", json!({"proposal": proposal}))?["revision"].clone())
+    }
+
+    /// The page's side, for as long as this window has the drawing.
+    fn answer(&self, window: &Window) {
+        let mut said = json!({"page": window.name});
+        loop {
+            let got = self.page("POST", "/page/next", &said.to_string());
+            said = json!({"page": window.name});
+            match got.status {
+                200 => {
+                    let next = got.json();
+                    let question = next["question"].as_str().unwrap().to_owned();
+                    let text = window.with(move |pad| pad.answer(&question).0);
+                    (said["id"], said["answer"]) = (next["id"].clone(), json!(text));
+                }
+                204 => {}
+                409 => return,
+                status => panic!("{status}: {}", got.body),
+            }
+        }
+    }
+
+    /// Opens the drawing in a window, on its first sheet that takes ink.
+    fn window(&self, name: &'static str, seed: u32) -> Window {
+        let got = self.page("GET", &format!("/page/book?page={name}"), "");
+        assert_eq!(got.status, 200, "{}", got.body);
+        let (jobs, todo) = channel::<Job>();
+        std::thread::spawn(move || {
+            let catalogue = Catalogue::with(&ludwig_drafting::ENTRIES);
+            let mut pad = Pad::new(Config { project: String::new(), seed, epoch_ms: 1.0e12, catalogue });
+            pad.command(Act::Resize { width: 800.0, height: 600.0 }).unwrap();
+            pad.command(Act::Load { book: got.body }).unwrap();
+            let ink = pad.book().sheets.iter().find(|s| !s.head.locked && !s.head.meta.deleted).unwrap().id();
+            pad.command(Act::Select { sheet: ink.0 }).unwrap();
+            todo.into_iter().for_each(|job| job(&mut pad));
+        });
+        Window { name, jobs }
+    }
+
+    fn save(&self, window: &Window) -> (u16, String) {
+        let got = self.page("POST", &format!("/page/book?page={}", window.name), &window.book().to_json());
+        (got.status, got.json()["error"]["code"].as_str().unwrap_or_default().to_owned())
+    }
+}
+
+fn new_book() -> String {
+    let catalogue = Catalogue::with(&ludwig_drafting::ENTRIES);
+    Pad::new(Config { project: String::new(), seed: 3, epoch_ms: 1.0e12, catalogue }).book().to_json()
+}
+
+#[test]
+fn an_agent_draws_in_the_open_window_and_the_window_saves_the_file() {
+    let program = Program::open("draws", &new_book());
+    let window = program.window("a", 11);
+    std::thread::scope(|s| {
+        s.spawn(|| program.answer(&window));
+        let agent = program.begin();
+        let first = program.line(&agent).unwrap();
+        assert_eq!(first, window.with(|pad| pad.revision()), "the window's own session made it");
+        assert_eq!(program.file(), new_book(), "the window writes the file, not the agent");
+        assert_eq!(program.save(&window).0, 200);
+        assert_eq!(Book::from_json(&program.file()).unwrap(), window.book());
+
+        window.act(Act::Undo);
+        let seen = program.call(&agent, "inspect", json!({"what": "items"})).unwrap();
+        assert_eq!(seen["record"]["since"]["removed"].as_array().unwrap().len(), 1, "the hand's undo is told");
+
+        // Another agent: the first is told, and the second is not told what the first had read.
+        let other = program.begin();
+        let list = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"});
+        assert_eq!(program.agent(Some(&agent), &list).status, 404);
+        window.act(Act::Redo);
+        let seen = program.call(&other, "inspect", json!({"what": "items"})).unwrap();
+        assert_eq!(seen["record"]["since"], Value::Null);
+
+        // The drawing goes to a second window; the agent goes on there, with nothing carried over.
+        let at = json!({"revision": seen["revision"], "sheet": seen["sheet"], "row": "line",
+            "args": {"refs": [[0, 0], [30, 40]]}});
+        let proposal = program.call(&other, "propose", at).unwrap()["proposal"].clone();
+        assert_eq!(program.save(&window).0, 200);
+        let second = program.window("b", 12);
+        assert_eq!(program.save(&window), (409, "taken".into()));
+        let shown = &program;
+        s.spawn(move || shown.answer(&second));
+        assert_eq!(program.call(&other, "commit", json!({"proposal": proposal})), Err("wrong_session".into()));
+        program.line(&other).unwrap();
+        program.page("GET", "/page/book?page=end", ""); // lets the second window go
+    });
+}
+
+#[test]
+fn the_file_is_written_only_as_a_book_and_only_over_what_was_read() {
+    let program = Program::open("saves", BOOK);
+    let window = program.window("a", 11);
+    assert_eq!(program.page("POST", "/page/book?page=a", "{}").status, 422);
+    assert_eq!(program.page("POST", "/page/book", BOOK).status, 400);
+    assert_eq!(program.page("POST", "/page/book?page=b", BOOK).status, 409);
+    assert_eq!(program.file(), BOOK);
+
+    // A file with pictures keeps its book as a text beside them, and is written back as it comes.
+    let packed = json!({"format": "ludwig.sketch-file/1", "book": BOOK, "pictures": {"h": "data:,x"}}).to_string();
+    assert_eq!(program.page("POST", "/page/book?page=a", &packed).status, 200);
+    assert_eq!(program.file(), packed);
+    let broken = json!({"format": "ludwig.sketch-file/1", "book": "{}", "pictures": {}}).to_string();
+    assert_eq!(program.page("POST", "/page/book?page=a", &broken).status, 422);
+    assert_eq!(program.page("GET", "/page/book?page=a", "").body, packed);
+
+    std::fs::write(program.folder.join("b.json"), BOOK).unwrap();
+    assert_eq!(program.save(&window), (409, "file_changed".into()));
+    assert_eq!(program.file(), BOOK, "another program's work stays");
+    assert_eq!(program.window("a", 11).book(), Book::from_json(BOOK).unwrap(), "read again");
+    assert_eq!(program.save(&window).0, 200);
+}
+
+#[test]
+fn the_page_is_open_and_the_rest_needs_the_token() {
+    let program = Program::open("rules", BOOK);
+    let plain = |method: &str, path: &str| program.send(method, path, "", "");
+    let page = plain("GET", "/?program=ludwig");
+    assert_eq!((page.status, page.body.as_str()), (200, "<p>page"));
+    let module = plain("GET", "/drafting.wasm?v=1");
+    assert!(module.status == 200 && module.head.contains("content-type: application/wasm"), "{}", module.head);
+    for path in ["/b.json", "/../b.json", "/page"] {
+        assert_eq!(plain("GET", path).status, 404, "{path}");
+    }
+    for (method, path) in [("GET", "/page/book?page=a"), ("POST", "/page/next"), ("POST", "/mcp"), ("GET", "/mcp")] {
+        assert_eq!(plain(method, path).status, 403, "{path}");
+    }
+    let got = program.page("GET", "/mcp", "");
+    assert!(got.status == 405 && got.head.contains("allow: post"), "{}", got.head);
+    assert_eq!(program.page("DELETE", "/mcp", "").status, 405);
+    assert_eq!(program.page("POST", "/page/next", "{}").status, 400);
+    let foreign = format!("Origin: http://site.test\r\nAuthorization: Bearer {}\r\n", program.token);
+    assert_eq!(program.send("POST", "/mcp", &foreign, "{}").status, 403);
+}
+
+#[test]
+fn a_book_or_a_page_that_is_not_there_is_named() {
+    let run = |args: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_ludwig")).args(["draft", "open"]).args(args).output().unwrap();
+        assert!(!out.status.success());
+        String::from_utf8(out.stderr).unwrap()
+    };
+    let here = env!("CARGO_MANIFEST_DIR");
+    assert!(run(&["x.json", "--page", here]).contains("no index.html"));
+    let unbuilt = run(&["x.json", "--page", &format!("{here}/../../apps/web")]);
+    assert!(unbuilt.contains("no drafting.wasm: build the page with tools/pad.sh"), "{unbuilt}");
+    assert!(run(&["x.json", "--page"]).contains("ludwig draft open BOOK"));
+    assert!(run(&["x.json", "--approve", "maybe"]).contains("checked, ask or never"));
+}

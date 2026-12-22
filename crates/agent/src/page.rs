@@ -63,6 +63,11 @@ impl<P: Page> PageDocument<P> {
         Self { page, copy, known: None, session: next_session(), proposed: None, told: Told::default() }
     }
 
+    /// Another agent begins: it has read nothing and proposed nothing yet.
+    pub fn begin(&mut self) {
+        (self.session, self.proposed, self.told) = (next_session(), None, Told::default());
+    }
+
     pub fn page_mut(&mut self) -> &mut P {
         &mut self.page
     }

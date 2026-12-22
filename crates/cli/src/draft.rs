@@ -3,6 +3,8 @@
 mod agent;
 mod book;
 mod mcp;
+mod open;
+mod relay;
 
 use ludwig_preview::{Reply, Request, serve_api};
 use ludwig_sketchbook::inspect::{self, Missing};
@@ -14,11 +16,12 @@ use serde::Deserialize;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft svg BOOK SHEET_ID\n  ludwig draft pdf BOOK SHEET_ID\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft mcp BOOK [--approve checked|ask|never]\n  ludwig draft agent BOOK --script TASK.json\n  ludwig draft agent BOOK --model NAME --url URL --task TEXT\n  Use - for BOOK to read stdin with the read commands.";
+pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft svg BOOK SHEET_ID\n  ludwig draft pdf BOOK SHEET_ID\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft open BOOK [--port PORT] [--approve checked|ask|never] [--page FOLDER]\n  ludwig draft mcp BOOK [--approve checked|ask|never]\n  ludwig draft agent BOOK --script TASK.json\n  ludwig draft agent BOOK --model NAME --url URL --task TEXT\n  Use - for BOOK to read stdin with the read commands.";
 
 pub fn run(args: Vec<String>) -> Result<ExitCode, (u8, String)> {
     match args.first().map(String::as_str) {
         Some("serve") => return serve(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
+        Some("open") => return open::run(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
         Some("mcp") => return mcp::run(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
         Some("agent") => return agent::run(&args[1..]).map_err(|why| (2, why)),
         Some(kind @ ("svg" | "pdf")) => {
@@ -35,14 +38,14 @@ fn report(args: &[String]) -> Result<String, String> {
     let a: Vec<_> = args.iter().map(String::as_str).collect();
     match a.as_slice() {
         ["capabilities"] => Ok(capabilities()),
-        ["normalize", path] => Ok(open(path)?.to_json()),
+        ["normalize", path] => Ok(read(path)?.to_json()),
         ["sheets", path, offset @ ..] if offset.len() <= 1 => {
-            inspect(&open(path)?, Query::Sheets { offset: read_offset(offset)? })
+            inspect(&read(path)?, Query::Sheets { offset: read_offset(offset)? })
         }
         ["items", path, sheet, offset @ ..] if offset.len() <= 1 => {
-            inspect(&open(path)?, Query::Items { sheet: (*sheet).into(), offset: read_offset(offset)? })
+            inspect(&read(path)?, Query::Items { sheet: (*sheet).into(), offset: read_offset(offset)? })
         }
-        ["item", path, sheet, id] => inspect(&open(path)?, Query::Item { sheet: (*sheet).into(), id: (*id).into() }),
+        ["item", path, sheet, id] => inspect(&read(path)?, Query::Item { sheet: (*sheet).into(), id: (*id).into() }),
         _ => Err(USAGE.to_owned()),
     }
 }
@@ -110,7 +113,7 @@ fn serve(args: &[String]) -> Result<(), String> {
         }
         _ => return Err(USAGE.to_owned()),
     };
-    let book = open(path)?;
+    let book = read(path)?;
     serve_api(port, |url| eprintln!("{url}"), |req| route(&book, req)).map_err(|e| format!("draft serve: {e}"))
 }
 
@@ -136,7 +139,7 @@ fn route(book: &Book, req: &Request) -> Reply {
 /// on stderr.
 fn issued(args: &[String], pdf: bool) -> Result<(), String> {
     let [path, sheet] = args else { return Err(USAGE.to_owned()) };
-    let book = open(path)?;
+    let book = read(path)?;
     let sheet = book.sheet(&SheetId(sheet.clone())).filter(|s| !s.head.meta.deleted);
     let sheet = sheet.ok_or_else(|| format!("no live sheet {:?}", args[1]))?;
     let page = Page::of(sheet).map_err(|why| why.to_string())?;
@@ -149,7 +152,7 @@ fn issued(args: &[String], pdf: bool) -> Result<(), String> {
     Ok(())
 }
 
-fn open(path: &str) -> Result<Book, String> {
+fn read(path: &str) -> Result<Book, String> {
     let text = if path == "-" { io::read_to_string(io::stdin().lock()) } else { std::fs::read_to_string(path) }
         .map_err(|e| format!("reading {path:?}: {e}"))?;
     Book::from_json(&text).map_err(|e| format!("{path:?}: {e}"))
