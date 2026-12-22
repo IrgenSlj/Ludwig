@@ -11,8 +11,8 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
-- **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Families are built (R5). Next: the
-  size pass, the end of group 4 of [the six groups](#the-order-six-groups-v123-owner-2026-12-22). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+- **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Families are built (R5), and
+  group 4 is done: the owner tests it on the test site. Next: S2, group 5 of [the six groups](#the-order-six-groups-v123-owner-2026-12-22). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -60,9 +60,8 @@ figure that a page shows at 1:N and a dimension reads. It follows the drawing in
 **4. Families, then the size pass.** R5 is done 2026-12-22: a door and a window made from blocks change by typed values, by hand and by call. Rules go
 one way, from a value to the block's own edges; each type is drawn and checked before it is kept, and what breaks is named.
 
-| Step | Work | Done when |
-|---|---|---|
-| Size | The size pass on the pad and the drafting module (V117, V122) | Both modules are measured by function, what is wasteful goes, and both limits are set down to what is measured. |
+The size pass is done too: the pad and the drafting module are 2 % smaller, and their limits are down to what is measured.
+The owner tests now.
 
 **5. Solid cuts, flat and curved in one** (one design, one set of bodies, one comparison with OCCT; the flat cases pass before a curved one starts)
 

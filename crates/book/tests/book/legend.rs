@@ -225,3 +225,19 @@ fn a_look_to_start_from_is_made_of_the_projects_own_layers() {
     assert_eq!(grey.def, PrintDef { name: "Grey".into(), base: Base::Grey, but: vec![] });
     assert!(grey.missing.is_empty() && starts::of(&book, "Look 1").is_none());
 }
+
+/// Words end at a space and at any sign, a long dash or a quote too, and not at a letter with an accent.
+#[test]
+fn a_layers_name_is_read_word_by_word() {
+    let red = |name: &str| {
+        let mut book = Book::new("p");
+        change(&mut book, vec![Edit::AddLayer { id: lid("l"), def: LayerDef::new(name.into()) }]);
+        !starts::of(&book, "fire").unwrap().def.but.is_empty()
+    };
+    for name in ["Wall–fire", "«fire»", "EG · fire", "fire\u{a0}EI 90", "“fire”", "wall_fire"] {
+        assert!(red(name), "{name}");
+    }
+    for name in ["éfire", "Ωfire", "fireä"] {
+        assert!(!red(name), "{name}");
+    }
+}

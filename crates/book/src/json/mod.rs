@@ -295,7 +295,10 @@ impl<'a> Fields<'a> {
 
     /// A field that must be there.
     pub fn req<T: FromJson>(&self, key: &str) -> Result<T, Error> {
-        T::read(self.need(key)?).map_err(|e| e.in_field(key))
+        match self.need(key) {
+            Ok(v) => read_in(v, key),
+            Err(e) => Err(e),
+        }
     }
 
     /// A field that may be absent or null.
@@ -305,10 +308,21 @@ impl<'a> Fields<'a> {
 
     /// A field that may be absent, `default` then.
     pub fn or<T: FromJson>(&self, key: &str, default: T) -> Result<T, Error> {
-        match self.get(key)? {
-            Some(v) => T::read(v).map_err(|e| e.in_field(key)),
-            None => Ok(default),
+        match self.get(key) {
+            Ok(Some(v)) => read_in(v, key),
+            Ok(None) => Ok(default),
+            Err(e) => Err(e),
         }
+    }
+}
+
+/// The value of the field `key`. Matched arm by arm, here and where it is called: `?` and `map_err` copy the value once more in
+/// the code of every type read, 1 KB of the page.
+#[inline(always)]
+fn read_in<T: FromJson>(v: &Value, key: &str) -> Result<T, Error> {
+    match T::read(v) {
+        Ok(v) => Ok(v),
+        Err(e) => Err(e.in_field(key)),
     }
 }
 

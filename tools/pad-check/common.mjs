@@ -2,12 +2,12 @@
 
 // docs/DECISIONS.md, "Ludwig Pad's module budget": the input and load times are the gates; the size ceilings only
 // catch unusual growth, such as a stray dependency (owner, 2026-12-16).
-export const BUDGET = { rawBytes: 800 * 1024, gzipBytes: 304 * 1024, inputP99Ms: 1, loadMs: 1500 };
+export const BUDGET = { rawBytes: 776 * 1024, gzipBytes: 296 * 1024, inputP99Ms: 1, loadMs: 1500 };
 // The drafting module's and the analysis module's size guards (docs/PLANE.md 11.4a for the analysis module).
-export const DRAFTING_GZIP = 464 * 1024;
+export const DRAFTING_GZIP = 448 * 1024;
 export const ANALYSIS_GZIP = 64 * 1024;
 /** The files module, which comes after first paint: 165,141 bytes since it reads DXF hatches (2026-12-22). */
-export const FILES_GZIP = 200 * 1024;
+export const FILES_GZIP = 192 * 1024;
 /** The 3D module, which comes when 3D is first opened: 132,151 bytes when it was built (2026-12-22). */
 export const SOLID_GZIP = 192 * 1024;
 export const fails = [];

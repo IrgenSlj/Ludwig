@@ -10,8 +10,13 @@ use std::cmp::Ordering;
 
 /// Sorts `v` by `cmp`, keeping equal elements in their order.
 pub fn sort_by<T>(v: &mut [T], cmp: impl Fn(&T, &T) -> Ordering) {
-    let Some(mut order) = positions(v.len(), &|a, b| cmp(&v[a], &v[b])) else { return };
-    // Slot `i` takes the element at `order[i]`: each cycle of the permutation is walked once, by swaps.
+    let Some(order) = positions(v.len(), &|a, b| cmp(&v[a], &v[b])) else { return };
+    walk(order, &mut |a, b| v.swap(a, b));
+}
+
+/// Slot `i` takes the element at `order[i]`: each cycle of the permutation is walked once, by swaps.
+#[inline(never)]
+fn walk(mut order: Vec<usize>, swap: &mut dyn FnMut(usize, usize)) {
     for i in 0..order.len() {
         let mut j = i;
         loop {
@@ -20,7 +25,7 @@ pub fn sort_by<T>(v: &mut [T], cmp: impl Fn(&T, &T) -> Ordering) {
             if next == i {
                 break;
             }
-            v.swap(j, next);
+            swap(j, next);
             j = next;
         }
     }

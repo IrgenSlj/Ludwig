@@ -25,11 +25,18 @@ impl Bounds {
     pub fn of(points: impl IntoIterator<Item = Point2>) -> Option<Bounds> {
         let mut it = points.into_iter();
         let first = it.next()?;
-        Some(it.fold(Bounds { min: first, max: first }, |b, p| Bounds {
-            min: Point2::new(b.min.x.min(p.x), b.min.y.min(p.y)),
-            max: Point2::new(b.max.x.max(p.x), b.max.y.max(p.y)),
-        }))
+        let mut b = Bounds { min: first, max: first };
+        it.for_each(|p| b.reach(p));
+        Some(b)
     }
+
+    /// Takes a point in. Not inlined: every kind of points shares it.
+    #[inline(never)]
+    fn reach(&mut self, p: Point2) {
+        self.min = Point2::new(self.min.x.min(p.x), self.min.y.min(p.y));
+        self.max = Point2::new(self.max.x.max(p.x), self.max.y.max(p.y));
+    }
+
     /// The corners, counter-clockwise from the lowest.
     pub fn ring(self) -> Vec<Point2> {
         vec![self.min, Point2::new(self.max.x, self.min.y), self.max, Point2::new(self.min.x, self.max.y)]

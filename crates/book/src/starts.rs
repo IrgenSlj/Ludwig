@@ -97,11 +97,18 @@ pub fn of(book: &Book, name: &str) -> Option<Start> {
     Some(Start { def, missing })
 }
 
+/// What parts the words of a name. A letter beyond the plain ones is told by what it is not, as the table of all letters is 2 KB of the page.
+fn parts(c: char) -> bool {
+    let sign =
+        matches!(c, '\u{a0}'..='\u{bf}' | '\u{d7}' | '\u{f7}' | '\u{2000}'..='\u{206f}' | '\u{3000}'..='\u{3003}');
+    sign || c.is_ascii() && !c.is_ascii_alphanumeric()
+}
+
 /// Whether a word of the layer's name is `word`, whatever the case of its plain letters.
 fn named(layer: &Layer, word: &str) -> bool {
     let (head, tail) = (word.starts_with('*'), word.ends_with('*'));
     let part = word.trim_matches('*').as_bytes();
-    let mut words = layer.def.name.split(|c: char| !c.is_alphanumeric()).map(str::as_bytes);
+    let mut words = layer.def.name.split(parts).map(str::as_bytes);
     words.any(|w| {
         (0..=w.len().saturating_sub(part.len()).min(if head { usize::MAX } else { 0 })).any(|at| {
             w.get(at..at + part.len()).is_some_and(|p| p.eq_ignore_ascii_case(part))

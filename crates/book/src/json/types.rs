@@ -169,8 +169,16 @@ impl<T: FromJson> FromJson for Option<T> {
 
 impl<T: FromJson> FromJson for Vec<T> {
     fn read(v: &Value) -> Result<Self, Error> {
-        let items = v.as_array().ok_or_else(|| Error::expected("an array", v))?;
-        items.iter().enumerate().map(|(i, x)| T::read(x).map_err(|e| e.in_element(i))).collect()
+        let Some(items) = v.as_array() else { return Err(Error::expected("an array", v)) };
+        // A plain loop: a chain that collects is 4 KB more of the page, over all the types read.
+        let mut out = Vec::with_capacity(items.len());
+        for (i, x) in items.iter().enumerate() {
+            match T::read(x) {
+                Ok(x) => out.push(x),
+                Err(e) => return Err(e.in_element(i)),
+            }
+        }
+        Ok(out)
     }
 }
 
