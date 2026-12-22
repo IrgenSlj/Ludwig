@@ -2,10 +2,11 @@
 
 use crate::frame::Frame;
 use crate::json::{Out, ToJson};
-use crate::model::{Anchor, Body, Book, Item, Sheet};
+use crate::model::{Anchor, Body, Book, Item, Meta, Sheet};
 use ludwig_math::interval::Box2;
 use ludwig_math::tol::Tol;
 use ludwig_plane::place::Motion;
+use std::collections::BTreeMap;
 
 const PAGE_SIZE: usize = 64;
 
@@ -108,6 +109,62 @@ pub fn item<'a>(book: &'a Book, sheet_id: &str, item_id: &str) -> Result<Detail<
 impl ToJson for Detail<'_> {
     fn write(&self, out: &mut Out) {
         out.obj().field("format", &"ludwig.draft-item/1").field("sheet", &self.sheet).field("item", self.item.0);
+    }
+}
+
+/// What differs on a sheet from one state of a book to a later one, by item id: in book order, the removed ones by
+/// id. And which other sheets differ at all.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Changes {
+    pub drawn: Vec<String>,
+    pub changed: Vec<String>,
+    pub removed: Vec<String>,
+    pub sheets: Vec<String>,
+}
+
+impl Changes {
+    pub fn between(before: &Book, after: &Book, sheet: &str) -> Self {
+        let same = |a: &Meta, b: &Meta| (a.version, a.nonce) == (b.version, b.nonce);
+        let items = |book: &Book| -> BTreeMap<String, Meta> {
+            let live = book.sheets.iter().find(|s| s.head.meta.id == sheet).into_iter().flat_map(Sheet::live);
+            live.map(|i| (i.meta.id.clone(), i.meta.clone())).collect()
+        };
+        let mut old = items(before);
+        let mut out = Self::default();
+        for item in after.sheets.iter().find(|s| s.head.meta.id == sheet).into_iter().flat_map(Sheet::live) {
+            match old.remove(&item.meta.id) {
+                None => out.drawn.push(item.meta.id.clone()),
+                Some(was) if !same(&was, &item.meta) => out.changed.push(item.meta.id.clone()),
+                Some(_) => {}
+            }
+        }
+        out.removed = old.into_keys().collect();
+        let alike = |a: &Sheet, b: &Sheet| {
+            same(&a.head.meta, &b.head.meta)
+                && a.items.len() == b.items.len()
+                && a.items.iter().zip(&b.items).all(|(a, b)| a.meta.id == b.meta.id && same(&a.meta, &b.meta))
+        };
+        let others = after.sheets.iter().filter(|s| s.head.meta.id != sheet);
+        let differ = others.filter(|s| !before.sheets.iter().any(|b| b.head.meta.id == s.head.meta.id && alike(b, s)));
+        out.sheets = differ.map(|s| s.head.meta.id.clone()).collect();
+        out
+    }
+
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// Each list that is not empty, cut at a page; `more` says that one was.
+impl ToJson for Changes {
+    fn write(&self, out: &mut Out) {
+        let mut o = out.obj();
+        let lists =
+            [("drawn", &self.drawn), ("changed", &self.changed), ("removed", &self.removed), ("sheets", &self.sheets)];
+        for (name, ids) in lists {
+            o.field_if(!ids.is_empty(), name, &&ids[..ids.len().min(PAGE_SIZE)]);
+        }
+        o.field_if(lists.iter().any(|(_, ids)| ids.len() > PAGE_SIZE), "more", &true);
     }
 }
 

@@ -265,6 +265,50 @@ fn a_superseded_proposal_leaves_the_new_proposal_usable() {
     });
 }
 
+/// An inspection says what the hand did since the last one, once, and never tells the agent of its own work.
+#[test]
+fn an_inspection_says_what_the_hand_changed_since_the_last() {
+    on_both(|doc| {
+        let since = |doc: &mut dyn Desk| doc.inspect(Query::Items { offset: 0 }).unwrap().record["since"].take();
+        let mine = |doc: &mut dyn Desk, length: f64| {
+            let base = scope(doc);
+            let p = doc.propose(&base, &line(length, length)).unwrap();
+            doc.commit(&base, &p.id).unwrap();
+            p.record["made"][0]["id"].clone()
+        };
+        // The hand draws a line through its own session, as a person's tool does.
+        let by_hand = |doc: &mut dyn Desk, length: f64| {
+            let request = ludwig_sketchbook::json::from_str(&line(length, length).to_string()).unwrap();
+            let id = doc.pad().propose(request).unwrap().id.clone();
+            let base = doc.pad().revision();
+            doc.pad().commit_proposal(base, &id).unwrap();
+            let sheet = doc.pad().active_sheet().clone();
+            json!(doc.pad().book().sheet(&sheet).unwrap().live().last().unwrap().meta.id)
+        };
+        assert_eq!(since(doc), Value::Null, "nothing was read before");
+        let first = mine(doc, 10.0);
+        assert_eq!(since(doc), Value::Null, "the agent's own line is no news");
+        let hand = by_hand(doc, 20.0);
+        assert_eq!(since(doc), json!({"drawn": [hand]}));
+        assert_eq!(since(doc), Value::Null, "told once");
+
+        doc.pad().command(Command::Undo).unwrap();
+        doc.pad().command(Command::Undo).unwrap();
+        let mut gone = [&hand, &first];
+        if gone[0].as_str() > gone[1].as_str() {
+            gone.reverse();
+        }
+        assert_eq!(since(doc), json!({"removed": gone}));
+        doc.pad().command(Command::Redo).unwrap();
+        assert_eq!(since(doc), json!({"drawn": [first]}));
+        let sheet = doc.pad().active_sheet().0.clone();
+        new_sheet(doc);
+        doc.pad().command(Command::Select { sheet }).unwrap();
+        let other = doc.pad().book().sheets[1].id().0;
+        assert_eq!(since(doc), json!({"sheets": [other]}));
+    });
+}
+
 #[test]
 fn a_committed_proposal_is_not_committed_again() {
     on_both(|doc| {

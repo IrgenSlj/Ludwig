@@ -25,7 +25,8 @@ static TOOLS: [Tool; 5] = [ROWS, INSPECT, MEASURE, PROPOSE, COMMIT];
 pub const GUIDE: &str = "You draw in Ludwig, a precise 2D drawing program, on the book's active sheet. Lengths and \
 coordinates are millimetres, x to the right and y up; angles are degrees counter-clockwise. Work with the tools:\n\
 1. rows lists the rows you can draw with, an example of each, and how to write a point.\n\
-2. inspect with what=items gives the items already drawn, and the revision and sheet the next call needs.\n\
+2. inspect with what=items gives the items already drawn, and the revision and sheet the next call needs. Its \
+record.since names what the person drew, changed or removed since you last read: keep their work.\n\
 3. propose runs one row dry. Add a check for each length the task states. A passed check is the measurement: do \
 not measure that length again.\n\
 4. commit with the proposal's id asks the person, and only their yes saves it.\n\

@@ -1,6 +1,7 @@
 //! The native document port for a live Pad with Ludwig's drafting rows.
 
 use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope};
+use crate::since::Told;
 use ludwig_sketchbook::inspect::{self, MeasureError};
 use ludwig_sketchbook::json::{self, ToJson};
 use ludwig_sketchbook::pad::{Pad, PadError, ProposalRefusal, Request};
@@ -25,11 +26,12 @@ pub struct PadDocument<'a> {
     pad: &'a mut Pad,
     session: u64,
     proposed: Option<(Scope, String)>,
+    told: Told,
 }
 
 impl<'a> PadDocument<'a> {
     pub fn new(pad: &'a mut Pad) -> Self {
-        Self { pad, session: next_session(), proposed: None }
+        Self { pad, session: next_session(), proposed: None, told: Told::default() }
     }
 
     pub fn pad(&self) -> &Pad {
@@ -40,11 +42,8 @@ impl<'a> PadDocument<'a> {
         self.pad
     }
 
-    /// Reads the current in-memory document.
-    pub fn inspect(&self, query: Query<'_>) -> Result<Inspection, Refusal> {
-        let record = inspected(self.pad, query)?;
-        let (revision, sheet) = (self.pad.revision(), self.pad.active_sheet().0.clone());
-        Ok(Inspection { scope: Scope { session: self.session, revision, sheet }, record })
+    fn scope(&self) -> Scope {
+        Scope { session: self.session, revision: self.pad.revision(), sheet: self.pad.active_sheet().0.clone() }
     }
 
     fn check(&self, scope: &Scope) -> Result<(), Refusal> {
@@ -61,7 +60,9 @@ impl Document for PadDocument<'_> {
     }
 
     fn inspect(&mut self, query: Query<'_>) -> Result<Inspection, Refusal> {
-        Self::inspect(self, query)
+        let scope = self.scope();
+        let record = inspected(self.pad, query, &scope, &mut self.told)?;
+        Ok(Inspection { scope, record })
     }
 
     fn measure(&mut self, scope: &Scope, row: &str, args: &Value) -> Result<Measured, Refusal> {
@@ -90,6 +91,7 @@ impl Document for PadDocument<'_> {
         }
         self.pad.commit_proposal(scope.revision, id).map_err(refusal)?;
         self.proposed = None;
+        self.told.knows(&self.scope(), self.pad.book());
         Ok(self.pad.revision())
     }
 }
@@ -101,8 +103,8 @@ pub(crate) fn rows(pad: &Pad) -> Vec<Row> {
         .collect()
 }
 
-/// What `query` asks of the book the pad holds.
-pub(crate) fn inspected(pad: &Pad, query: Query<'_>) -> Result<Value, Refusal> {
+/// What `query` asks of the book the pad holds, with what the agent does not know yet about it.
+pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut Told) -> Result<Value, Refusal> {
     let (book, sheet) = (pad.book(), pad.active_sheet());
     let active = inspect::sheet(book, &sheet.0).ok_or_else(|| refuse("no_sheet", "no live active sheet"))?;
     let mut record = match query {
@@ -121,7 +123,11 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>) -> Result<Value, Refusal> {
     };
     record["active"] = decode_record(&active)?;
     record["active"]["units"] = json!(active.units());
+    if let Some(since) = told.since(scope, book) {
+        record["since"] = since;
+    }
     check_size(&record.to_string())?;
+    told.knows(scope, book);
     Ok(record)
 }
 

@@ -4,7 +4,8 @@ use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Circle;
 use ludwig_plane::path::{Path as ExactPath, Span};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::inspect::{ItemRow, MeasureError, Measurement};
+use ludwig_sketchbook::inspect::{Changes, ItemRow, MeasureError, Measurement};
+use ludwig_sketchbook::json;
 use ludwig_sketchbook::model::{Body, Book, Item, Line, Path, Place};
 
 fn template() -> Item {
@@ -43,4 +44,41 @@ fn placed_line_arc_and_authored_circle_measure_in_sheet_units() {
     assert_eq!(measure.bounds, [0.0, 10.0, 20.0, 30.0]);
     item.place = Place::from([0.0, 0.0, 0.0, 0.0]);
     assert_eq!(ItemRow(&item).measure(), Err(MeasureError::InvalidGeometry));
+}
+
+/// Two states of a book are compared by what is live and by each item's version; a list stops at 64 and says so.
+#[test]
+fn changes_between_two_states_are_named_and_bounded() {
+    let before = Book::from_json(include_str!("../golden/book.json")).unwrap();
+    let at = before.sheets.iter().position(|s| s.live().count() > 1).unwrap();
+    let sheet = before.sheets[at].id().0;
+    assert!(Changes::between(&before, &before, &sheet).is_empty());
+
+    let live: Vec<usize> =
+        (0..before.sheets[at].items.len()).filter(|&i| !before.sheets[at].items[i].meta.deleted).collect();
+    let mut after = before.clone();
+    let id = |i: usize| before.sheets[at].items[i].meta.id.clone();
+    after.sheets[at].items[live[0]].meta.version += 1;
+    after.sheets[at].items[live[1]].meta.deleted = true;
+    let changes = Changes::between(&before, &after, &sheet);
+    assert_eq!((&changes.changed, &changes.removed), (&vec![id(live[0])], &vec![id(live[1])]));
+    assert!(changes.drawn.is_empty() && changes.sheets.is_empty());
+    assert_eq!(
+        json::to_string(&changes),
+        format!(r#"{{"changed":["{}"],"removed":["{}"]}}"#, id(live[0]), id(live[1]))
+    );
+
+    for n in [64, 65] {
+        let mut after = before.clone();
+        after.sheets[at].items.extend((0..n).map(|i| {
+            let mut item = template();
+            item.meta.id = format!("new-{i}");
+            item
+        }));
+        let changes = Changes::between(&before, &after, &sheet);
+        assert_eq!(changes.drawn.len(), n);
+        let text = json::to_string(&changes);
+        assert_eq!(text.matches("new-").count(), 64);
+        assert_eq!(text.ends_with(r#","more":true}"#), n > 64, "{text}");
+    }
 }

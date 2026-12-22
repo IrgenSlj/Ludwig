@@ -6,6 +6,7 @@
 
 use crate::pad::{inspected, measured, next_session, proposed, refuse, rows, turned_down};
 use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope};
+use crate::since::Told;
 use ludwig_sketchbook::pad::{Command, Pad, ProposalRefusal};
 use serde_json::{Value, json};
 
@@ -48,6 +49,7 @@ pub struct PageDocument<P> {
     /// This connection's number for the page session `known`.
     session: u64,
     proposed: Option<(Scope, String)>,
+    told: Told,
 }
 
 struct Known {
@@ -58,7 +60,7 @@ struct Known {
 impl<P: Page> PageDocument<P> {
     /// `copy` is a pad with the rows the page has; its book is replaced at the first read.
     pub fn new(page: P, copy: Pad) -> Self {
-        Self { page, copy, known: None, session: next_session(), proposed: None }
+        Self { page, copy, known: None, session: next_session(), proposed: None, told: Told::default() }
     }
 
     pub fn page_mut(&mut self) -> &mut P {
@@ -116,7 +118,8 @@ impl<P: Page> Document for PageDocument<P> {
 
     fn inspect(&mut self, query: Query<'_>) -> Result<Inspection, Refusal> {
         let scope = self.read()?;
-        Ok(Inspection { scope, record: inspected(&self.copy, query)? })
+        let record = inspected(&self.copy, query, &scope, &mut self.told)?;
+        Ok(Inspection { scope, record })
     }
 
     fn measure(&mut self, scope: &Scope, row: &str, args: &Value) -> Result<Measured, Refusal> {
@@ -156,7 +159,14 @@ impl<P: Page> Document for PageDocument<P> {
             return Err(Refusal::superseded(expected_id));
         }
         let made = self.ask(&json!({"ask": "commit", "at": at, "proposal": id}))?;
-        made["revision"].as_u64().ok_or_else(|| garbled("revision"))
+        let made = made["revision"].as_u64().ok_or_else(|| garbled("revision"))?;
+        // Read it back at once, while it holds nothing but this commit. Failing that, the next read tells it all.
+        if let Ok(now) = self.read()
+            && now.revision == made
+        {
+            self.told.knows(&now, self.copy.book());
+        }
+        Ok(made)
     }
 }
 
