@@ -181,6 +181,8 @@ fn a_dashed_line_carries_its_pattern_in_mm() {
 fn only_paper_with_a_size_is_paged() {
     let view = Anchor::View { view: "plan".into(), frame: Frame::plan(Point3::new(0.0, 0.0, 0.0)) };
     assert_eq!(page(&book(view, rect(p(0.0, 0.0), A4), vec![])), Err(Unpaged::NotPaper));
+    let said = Unpaged::NotPaper.to_string();
+    assert_eq!(said, "this drawing is in the model, not on paper: place a view of it on a sheet");
     assert_eq!(page(&book(Anchor::PAGE, None, vec![])), Err(Unpaged::NoSize));
 }
 

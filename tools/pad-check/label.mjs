@@ -45,6 +45,16 @@ try {
   await on(tab, send, { do: 'undo' });
   check((await on(tab, labels))[0].text === 'Living room', 'one undo brings the first text back');
 
+  // The model has no paper to print on, and says what to do; so a sheet is made.
+  await on(tab, () => [...document.querySelectorAll('#file button')].find((b) => b.textContent === 'Export PDF').click());
+  let told = '';
+  for (let i = 0; i < 100 && !told.startsWith('No PDF'); i++) {
+    await wait(20);
+    told = await on(tab, () => document.querySelector('#toast, .toast')?.textContent ?? '');
+  }
+  check(/in the model.*on a sheet/.test(told), `a drawing in the model is not a page: ${told}`);
+  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
+
   // What the keys hand the browser to save, in place of a download.
   await on(tab, send, { do: 'look', sheet: (await on(tab, () => window.pad.pad.chrome().sheet)), format: 'A4' });
   for (const [kind, starts] of [['svg', '<?xml'], ['pdf', '%PDF'], ['dxf', '0\nSECTION']]) {

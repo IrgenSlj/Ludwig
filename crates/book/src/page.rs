@@ -68,7 +68,9 @@ pub enum Unpaged {
 impl std::fmt::Display for Unpaged {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Unpaged::NotPaper => f.write_str("this sheet is not paper: its units are not mm"),
+            Unpaged::NotPaper => {
+                f.write_str("this drawing is in the model, not on paper: place a view of it on a sheet")
+            }
             Unpaged::NoSize => f.write_str("this sheet has no paper size"),
             Unpaged::Path { item, fault } => {
                 let why = match fault.why {
