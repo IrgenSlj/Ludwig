@@ -252,9 +252,8 @@ export class Chrome {
       ? 'Pick the second side to keep'
       : 'Pick the first side to keep');
     else if (s.tool === 'offset') say.push(st.selected ? 'Pick the side to offset to' : 'Pick the path to offset');
-    else if (s.tool === 'move_edge') say.push(st.selected
-      ? 'Pick where the edge goes, or type how far and pick the side'
-      : 'Pick the edge to move');
+    // Two hints of about one length, so the button and the field stay where they are between the picks.
+    else if (s.tool === 'move_edge') say.push(st.selected ? 'Pick where it goes to' : 'Pick the edge to move');
     else if (s.tool === 'place_view') say.push(figure
       ? 'Pick where the middle of the figure goes · the number is the N of 1:N'
       : 'No figure to show yet: New figure, in the sheets, makes one');
