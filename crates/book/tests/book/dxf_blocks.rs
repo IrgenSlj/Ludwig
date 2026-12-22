@@ -15,11 +15,11 @@ fn file(tables: &str, blocks: &str, entities: &str) -> String {
     all.split_whitespace().chain(["0", "EOF"]).map(|word| word.replace('_', " ") + "\n").collect()
 }
 
-fn block(name: &str, more: &str, things: &str) -> String {
+pub fn block(name: &str, more: &str, things: &str) -> String {
     format!("0 BLOCK 8 0 2 {name} {more} {things} 0 ENDBLK 8 0 ")
 }
 
-fn drawn(blocks: &str, entities: &str) -> Drawing {
+pub fn drawn(blocks: &str, entities: &str) -> Drawing {
     read(&file("", blocks, entities), None).unwrap()
 }
 
@@ -93,19 +93,21 @@ fn copies_in_copies_lie_where_the_format_puts_them() {
 }
 
 #[test]
-fn a_copy_stretched_one_way_keeps_its_lines_and_counts_its_curves() {
+fn a_copy_stretched_one_way_keeps_its_lines_and_draws_its_curves_as_arcs() {
     let things = "0 LINE 10 0 20 0 11 10 21 10 0 CIRCLE 10 0 20 0 40 5 0 ARC 10 0 20 0 40 5 50 0 51 90 \
                   0 LWPOLYLINE 10 0 20 0 42 1 10 9 20 0 0 LWPOLYLINE 10 0 20 0 10 9 20 3 0 TEXT 10 1 20 1 40 7 1 HALL";
     let read = drawn(&block("b", "10 0 20 0", things), "0 INSERT 2 b 10 0 20 0 41 2 42 3");
     let ends: Vec<_> = paths(&read).iter().map(|q| q.end()).collect();
-    assert_eq!(ends, [p(20.0, 30.0), p(18.0, 9.0)]);
-    let oval = [
-        ("ARC stretched into an ellipse", 1),
-        ("CIRCLE stretched into an ellipse", 1),
-        ("LWPOLYLINE stretched into an ellipse", 1),
+    let want = [p(20.0, 30.0), p(10.0, 0.0), p(0.0, 15.0), p(18.0, 0.0), p(18.0, 9.0)];
+    assert!(ends.iter().zip(want).all(|(a, b)| a.distance(b) < 1e-9) && ends.len() == 5, "{ends:?}");
+    assert!(counted(&read.unread).is_empty());
+    let changed = [
+        ("ARC drawn as arcs that lie within 0.01 mm of it", 1),
+        ("CIRCLE drawn as arcs that lie within 0.01 mm of it", 1),
+        ("LWPOLYLINE drawn as arcs that lie within 0.01 mm of it", 1),
+        ("TEXT stretched, set in plain letters", 1),
     ];
-    assert_eq!(counted(&read.unread), oval);
-    assert_eq!(counted(&read.changed), [("TEXT stretched, set in plain letters", 1)]);
+    assert_eq!(counted(&read.changed), changed);
     assert!((notes(&read)[0].0.em - 30.0).abs() < 1e-9, "as high as the copy is");
 }
 

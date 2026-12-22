@@ -86,7 +86,7 @@ Done 2026-12-22:
 - D2b, its open check, **a page read by an independent reader** (2026-12-22): no errors, and its windows lie where the page prints them.
   It had put a turned window 10 mm off, as it takes no target beside a turn; windows are now aimed by their middle alone.
 - D2e, **blocks**: a copy's lines, arcs and words lie where the format puts them, mirrored ones too, in copies of copies and in
-  rows. A circle stretched into an ellipse is counted. In two drawings of a real project all 163 copies are drawn, and every point
+  rows. In two drawings of a real project all 163 copies are drawn, and every point
   lies within 0.0000001 mm of where an independent reader has it.
 - D2i, **the page's file writers in a module of their own**, `files.wasm`: the pad's module has 8.8 KB of room again, for the title
   block and more letters. The file panel exports DXF too, and says what a file lacks.
@@ -102,6 +102,8 @@ Done 2026-12-22:
   PDF, and as text in a DXF file, which reads back as typed.
 - D2h, first part, **paragraphs in**: a DXF file's MTEXT is one label to a line, each where the file has it: on the left, in the middle
   or at the right, turned, spaced and broken at its column. Its fonts and colours are dropped.
+- D2h, second part, **free curves in**: an ellipse, a spline and a stretched circle are arcs within 0.01 mm of the curve at true size, and
+  that is told. In two drawings of a real project they lie within 0.007 mm of where an independent reader has them.
 
 | Step | Work | Done when |
 |---|---|---|
@@ -111,7 +113,7 @@ Done 2026-12-22:
 
 | Step | Work | Done when |
 |---|---|---|
-| D2h | Free curves, hatches and dimensions in | A DXF file's ellipses and splines are read as arcs within a tolerance that is told, its hatches as ours, and a dimension as the lines and number the file keeps for it. |
+| D2h | Hatches and dimensions in | A DXF file's hatches are read as ours, and a dimension as the lines and number the file keeps for it. |
 | D1d | Any language: a person's own fonts | The owner's idea (V102). Research and a design first: reading a font file in our own code, what a PDF and a DXF may carry of it, and where a book names it. Then a small list to add and remove fonts. |
 
 ### Solids with arcs, then cuts (K2b and K3 in one)

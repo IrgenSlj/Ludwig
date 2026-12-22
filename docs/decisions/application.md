@@ -275,7 +275,11 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   things is refused.
 - **Paragraphs** (D2h) come in as one label to a line. A label of several lines keeps to the left and has our spacing, so a
   paragraph in the middle of a room, or one spaced to a form, would shift. The price is that its lines are edited one by one.
-- **Rejected:** guessing a missing unit from the drawing's size; the older format of 1992, which every program reads but which cannot say it is in millimetres; writing the
+- **Free curves** (D2h) come in as arcs that lie within 0.01 mm of them at true size, and that is told. Every command and every file we write
+  knows lines and arcs, so such a curve can be trimmed, offset, measured and sent on at once. A metre-long ellipse takes about
+  120 arcs; ten times finer would take about twice as many. The curve itself is not kept: that waits for a curve of our own (K6).
+- **Rejected:** refusing free curves, as we first did, since a real plan is full of them; many short lines in their place, which would take
+  far more pieces and have no tangent; guessing a missing unit from the drawing's size; the older format of 1992, which every program reads but which cannot say it is in millimetres; writing the
   page alone, at paper size, since whoever measures it would read 24 mm for a frame of 1200.
 - **Would reverse:** a consultant's program that refuses the file, or needs true colours (a format of 2004).
 

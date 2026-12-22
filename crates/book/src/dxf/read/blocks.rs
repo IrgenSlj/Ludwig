@@ -37,8 +37,13 @@ impl Map {
         self.x * v.x + self.y * v.y
     }
 
+    /// Where a step leads, its length too.
+    pub fn far(&self, v: Vec2) -> Vec2 {
+        self.dir(v * self.scale)
+    }
+
     pub fn point(&self, p: Point2) -> Point2 {
-        Point2::ORIGIN + self.dir(p.to_vec() * self.scale) + self.to
+        Point2::ORIGIN + self.far(p.to_vec()) + self.to
     }
 
     /// The same for things that lie in the plane turned over, whose x runs the other way.

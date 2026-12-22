@@ -1,4 +1,4 @@
-//! DXF read in (D2c): the lines, arcs, circles, polylines and text of a file's model as items of a figure, in mm at
+//! DXF read in (D2c): the lines, arcs, circles, polylines, free curves ([`curves`], D2h) and text of a file's model as items of a figure, in mm at
 //! true size, with its blocks laid out ([`blocks`], D2e) and its paragraphs line by line ([`words`], D2h).
 //!
 //! A drawing program's file holds much more than that, so nothing is passed over in silence: every kind of thing that
@@ -7,6 +7,7 @@
 //! moved near the origin by whole metres, and the move is told.
 
 mod blocks;
+mod curves;
 mod words;
 
 pub use super::drawing::{Drawing, Drawn};
@@ -137,8 +138,11 @@ pub fn read(text: &str, unit: Option<f64>) -> Result<Drawing, Unread> {
     for Thing { r, parts, mut map, dash } in things {
         map.to = map.to - moved;
         let entity = Entity { r, parts, map };
-        let read =
-            if r.kind() == "MTEXT" { entity.paragraph(&mut out.changed) } else { entity.read().map(|one| vec![one]) };
+        let read = if r.kind() == "MTEXT" {
+            entity.paragraph(&mut out.changed)
+        } else {
+            entity.read(&mut out.changed).map(|one| vec![one])
+        };
         let read = match read {
             Ok(read) => read,
             Err(why) => {
@@ -281,7 +285,6 @@ impl<'a> Record<'a> {
 type Why = &'static str;
 const DAMAGED: Why = " with a value missing";
 const TILTED: Why = " that does not lie flat";
-const STRETCHED: Why = " stretched into an ellipse";
 const FAR: Why = " too far away or too wide";
 
 /// An entity, a polyline of the old form with its vertices.
@@ -292,8 +295,13 @@ struct Entity<'a> {
 }
 
 impl Entity<'_> {
-    fn read(&self) -> Result<(Body, Place), Why> {
+    fn read(&self, changed: &mut Keyed<String, usize>) -> Result<(Body, Place), Why> {
         let r = self.r;
+        let mut free = false;
+        let mut arcs = |curve: curves::Drawn| {
+            free = curve.spans.iter().any(|s| matches!(s, Span::Arc { .. }));
+            path::Path::new(curve.start, &curve.spans, Tol::RESOLUTION)
+        };
         let path = match r.kind() {
             // A line's ends are the world's; the others lie in a plane of their own, which may face down.
             "LINE" => {
@@ -303,10 +311,22 @@ impl Entity<'_> {
                 }
                 polyline(&[(a, 0.0), (b, 0.0)], false)
             }
-            "LWPOLYLINE" => polyline(&self.vertices()?, r.int(70) & 1 != 0),
-            "POLYLINE" => polyline(&self.old_vertices()?, r.int(70) & 1 != 0),
+            "LWPOLYLINE" | "POLYLINE" => {
+                let old = r.kind() == "POLYLINE";
+                let map = if old && r.int(70) & 8 != 0 { self.map } else { self.plane()? };
+                let vertices = if old { self.old_vertices()? } else { self.vertices()? };
+                let closed = r.int(70) & 1 != 0;
+                if map.even || vertices.iter().all(|v| v.1 == 0.0) {
+                    polyline(&laid(vertices, &map)?, closed)
+                } else {
+                    arcs(curves::polyline(&vertices, closed, &map)?)
+                }
+            }
+            "CIRCLE" | "ARC" if !self.map.even => arcs(self.stretched()?),
             "CIRCLE" => circle(point(r, 10, &self.plane()?)?, self.radius()?),
             "ARC" => self.arc()?,
+            "ELLIPSE" => arcs(curves::ellipse(r, &self.map)?),
+            "SPLINE" => arcs(curves::spline(r, &self.map)?),
             "TEXT" | "ATTRIB" | "ATTDEF" => return self.label(),
             _ => return Err(""),
         };
@@ -315,6 +335,9 @@ impl Entity<'_> {
             Refusal::OutOfSpace => FAR,
             Refusal::OffCircle => " whose ends are off its circle",
         })?;
+        if free {
+            count(changed, r, " drawn as arcs that lie within 0.01 mm of it");
+        }
         // As wide on the figure's own sheet as on paper at the usual scale.
         Ok((Body::Path(Path::new(path, placed::PAPER * scale::USUAL)), Place::IDENTITY))
     }
@@ -325,9 +348,6 @@ impl Entity<'_> {
     }
 
     fn radius(&self) -> Result<f64, Why> {
-        if !self.map.even {
-            return Err(STRETCHED);
-        }
         self.r.real(40).map(|r| r * self.map.scale).ok_or(DAMAGED)
     }
 
@@ -346,7 +366,7 @@ impl Entity<'_> {
                 _ => return Err(DAMAGED),
             }
         }
-        laid(out, &self.plane()?)
+        Ok(out)
     }
 
     /// The same of the old form, whose vertices are entities of their own.
@@ -363,8 +383,7 @@ impl Entity<'_> {
             return Err(TILTED);
         }
         let bulge = |v: &Record| v.real(42).unwrap_or(0.0);
-        let read = on_it.into_iter().map(|v| Ok((v.at(10).ok_or(DAMAGED)?, bulge(v)))).collect::<Result<_, _>>()?;
-        laid(read, &if solid { self.map } else { self.plane()? })
+        on_it.into_iter().map(|v| Ok((v.at(10).ok_or(DAMAGED)?, bulge(v)))).collect()
     }
 
     /// Counter-clockwise from one angle to the other in its own plane; a whole turn is a circle.
@@ -378,6 +397,16 @@ impl Entity<'_> {
         let end = |degrees| center + map.dir(turned(degrees)) * radius;
         let span = Span::Arc { center, to: end(to), ccw: !map.mirrors() };
         Ok(path::Path::new(end(from), &[span], Tol::RESOLUTION))
+    }
+
+    /// A circle or an arc in a copy that makes an ellipse of it.
+    fn stretched(&self) -> Result<curves::Drawn, Why> {
+        let (map, r) = (self.plane()?, self.r.real(40).ok_or(DAMAGED)?);
+        let whole = self.r.kind() == "CIRCLE";
+        let angle = |code| if whole { Some(0.0) } else { self.r.real(code).map(f64::to_radians) };
+        let (from, to) = (angle(50).ok_or(DAMAGED)?, angle(51).ok_or(DAMAGED)?);
+        let center = point(self.r, 10, &map)?;
+        curves::turned_part(center, map.far(Vec2::new(r, 0.0)), map.far(Vec2::new(0.0, r)), from, to)
     }
 }
 
@@ -393,9 +422,6 @@ fn placed_at(p: Point2, map: &Map) -> Result<Point2, Why> {
 
 /// Vertices with their bulges in the model: a mirror turns every arc the other way.
 fn laid(mut vertices: Vec<(Point2, f64)>, map: &Map) -> Result<Vec<(Point2, f64)>, Why> {
-    if !map.even && vertices.iter().any(|v| v.1 != 0.0) {
-        return Err(STRETCHED);
-    }
     for (p, bulge) in &mut vertices {
         *p = placed_at(*p, map)?;
         if map.mirrors() {

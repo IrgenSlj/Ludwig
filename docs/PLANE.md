@@ -20,7 +20,7 @@ calls it.
 
 It is not a second numeric model: points are K0's `Point2`, decisions go through K0's predicates and `Tol`, and the
 transcendentals come from `ludwig_math::num`, so the bits are the same on wasm. It holds no ellipses or splines (they
-come at K6) and stores no curve approximated by segments.
+come at K6) and stores no curve approximated by segments; a DXF file's come in as arcs (D3).
 
 It is built for programs, not for one kind of user: typed, pure and deterministic functions with exact answers. Two
 equal surfaces sit over it. The architect's hand works through tools, snaps and the pen; the agent works through
@@ -149,7 +149,7 @@ M13, plot with M14.
 |---|---|---|---|
 | D1 | The crate's name and its layering edges | 1.1 | `ludwig-plane` on `ludwig-math`; `sketchbook`, `material` and the later `kernel` may depend on it |
 | D2 | Where Ludwig's 2D entities live, and which wasm module carries them | 2.3 | Decided at 2.3: the book, as exact paths (`Body::Path` over `plane::path`). The pad's module links the curve checks (+2.7 KB gzip); the snaps and Ludwig's 2D tools go into a second module (DECISIONS "Ludwig draws its 2D in the book, as exact paths; its tools are a second module") |
-| D3 | Imported ellipses and splines before K6 | M4 | Refused with a reason; no approximation stored |
+| D3 | Imported ellipses and splines before K6 | M4 | First refused; since D2h (2026-12-22) read from a DXF file as arcs within 0.01 mm of the curve, and told |
 | D4 | Drawing text: a font reader for outlines, or our own lettering | M13 | Decided 2026-12-15 by the owner: our own single-stroke lettering after ISO 3098 type B, no font reader (DECISIONS "Ludwig 2D goes the shortest way to an issued drawing"). Grid (13.1): d = h/10; centre lines 0.5d–9.5d; pitch k + 2d |
 | D5 | How an agent drives the 2D commands (Q7) | M2 review | Decided at the M2 review as proposed: the same command rows as the hand's, each input a value or a reference resolved once, never a screen point, no persistent constraint yet; a batch runs dry by default, its proposal judges the checks sent with it, and the commit is a separate call. Built: references and the batch (2.4b), the hand equal to the batch to the bit (2.4c), the dry call and its commit, the hand equal to the call (3.2) (DECISIONS "An agent drives the 2D commands by references and batches, the hand by tools") |
 | D6 | How a transform reaches a drafted path | 3.3 | Decided at 3.3 as proposed: the path's coordinates are rewritten through `place` with its place folded in, so a mirror is possible and the file holds the exact result; the pad's own drag keeps moving any item by its place (DECISIONS "A transform rewrites a drafted path's coordinates; the pad's drag moves any item by its place") |
