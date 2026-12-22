@@ -198,6 +198,17 @@ fn what_is_seen_through_the_windows_is_what_the_page_prints() {
 
 /// A line is as wide as it is printed and its dashes go by that width; a window leaves room for it on every side, and
 /// its own frame is not printed.
+/// The format measures a window's middle after its turn, from the target. A reader was found that takes no target beside
+/// a turn, so every window is aimed by its middle alone, which means the same to both.
+#[test]
+fn a_window_is_aimed_by_its_middle_alone() {
+    let (_, text) = written(&book(), "page");
+    let windows: Vec<_> = records(&text).into_iter().filter(|r| r.0 == "VIEWPORT").collect();
+    assert_eq!(windows.len(), 4);
+    assert!(windows.iter().all(|w| at(w, 17) == p(0.0, 0.0)));
+    assert!(windows.iter().any(|w| (real(w, 51) - 30.0).abs() < 1e-9));
+}
+
 #[test]
 fn lines_keep_their_printed_width_and_a_window_leaves_room_for_them() {
     let book = book();

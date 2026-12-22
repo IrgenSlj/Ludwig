@@ -6,6 +6,7 @@ use crate::dash;
 use crate::page::svg::num;
 use crate::pen::Dash;
 use crate::{Point2, Vec2};
+use ludwig_math::num as maths;
 use std::fmt::{Display, Write};
 
 pub(super) const LINES: &str = "LINES";
@@ -162,13 +163,14 @@ impl Out {
         self.real(41, w.size.y);
         self.group(68, id);
         self.group(69, id);
-        // The middle is measured from the target after the turn, so a turned window is aimed by its target alone; a
-        // straight one by its middle, which every reader takes.
-        let (middle, target) = if w.turn == 0.0 { (w.onto, Point2::ORIGIN) } else { (Point2::ORIGIN, w.onto) };
+        // The middle is measured from the target after the turn. The target stays at the origin, as a reader was found
+        // that takes none beside a turn.
+        let (sin, cos) = (maths::sin(w.turn.to_radians()), maths::cos(w.turn.to_radians()));
+        let middle = Point2::new(cos * w.onto.x - sin * w.onto.y, sin * w.onto.x + cos * w.onto.y);
         self.flat(12, middle);
         self.groups(&[(13, "0"), (23, "0"), (14, "10"), (24, "10"), (15, "10"), (25, "10")]);
         self.groups(&[(16, "0"), (26, "0"), (36, "1")]);
-        self.point(17, target);
+        self.point(17, Point2::ORIGIN);
         self.groups(&[(42, "50"), (43, "0"), (44, "0")]);
         self.real(45, w.size.y * w.scale);
         self.group(50, 0);

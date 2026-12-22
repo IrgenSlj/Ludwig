@@ -251,8 +251,8 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 
 ## A drawing goes to other programs as DXF of the year 2000, in millimetres (D2, 2026-12-22)
 
-- **Status:** decided 2026-12-22 after research (`lab/research/dxf/`); a figure (D2a) and a page (D2b) are built. No program but
-  our own tests has read a page's windows yet; one read the figures at true size.
+- **Status:** decided 2026-12-22 after research (`lab/research/dxf/`); a figure (D2a) and a page (D2b) are built. Two other
+  programs read the figures at true size, and one of them the windows of a page, where the page prints them.
 - **Decision.** The format AC1015, the oldest that states its unit and has a polyline with arcs. A figure lies in the model
   space at true size; a page is the paper space, with a window at 1:N for each placed view, which is our own model of
   figures and views. A path is one polyline, each arc by its bulge; a circle is a circle; text is text, so the other
