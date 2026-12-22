@@ -629,8 +629,8 @@ dependencies = [
  "ludwig-geometry-truck",
  "ludwig-kernel",
  "ludwig-llm",
+ "ludwig-local",
  "ludwig-mcp",
- "ludwig-preview",
  "ludwig-qualify",
  "ludwig-sketchbook",
  "serde",
@@ -711,6 +711,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ludwig-local"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "ludwig-material"
 version = "0.0.0"
 dependencies = [
@@ -750,27 +757,6 @@ version = "0.0.0"
 dependencies = [
  "ludwig-math",
  "proptest",
- "serde_json",
-]
-
-[[package]]
-name = "ludwig-preview"
-version = "0.0.0"
-dependencies = [
- "ludwig-engine",
- "ludwig-geometry",
- "ludwig-geometry-truck",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "ludwig-preview-web"
-version = "0.0.0"
-dependencies = [
- "ludwig-engine",
- "ludwig-geometry-truck",
- "ludwig-preview",
  "serde_json",
 ]
 

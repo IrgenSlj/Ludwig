@@ -31,9 +31,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
     // It reads the book's parts and the paths they name; it never writes a book.
     ("engine", &["ludwig-book", "ludwig-geometry", "ludwig-math", "ludwig-plane"]),
     ("qualify", &["ludwig-geometry"]),
-    ("preview", &["ludwig-engine", "ludwig-geometry"]),
-    // Export attributes over the preview's routes, on the test kernel, for the test site only.
-    ("preview-web", &["ludwig-engine", "ludwig-geometry-truck", "ludwig-preview"]),
+    // The local server and the file lock: no document of its own.
+    ("local", &[]),
     (
         "cli",
         &[
@@ -42,13 +41,12 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "ludwig-drafting",
             "ludwig-mcp",
             "ludwig-sketchbook",
-            "ludwig-engine",
             "ludwig-geometry",
             "ludwig-geometry-occt",
             "ludwig-geometry-truck",
             "ludwig-kernel",
             "ludwig-llm",
-            "ludwig-preview",
+            "ludwig-local",
             "ludwig-qualify",
         ],
     ),
@@ -64,10 +62,10 @@ const ALLOWED: &[(&str, &[&str])] = &[
 const TEST_ONLY: &[(&str, &str)] = &[
     ("analysis-web", "ludwig-math"),
     ("engine", "ludwig-kernel"),
+    ("cli", "ludwig-engine"),
     ("solid-web", "ludwig-math"),
     ("solid-web", "ludwig-plane"),
     ("qualify", "ludwig-geometry-truck"),
-    ("preview", "ludwig-geometry-truck"),
     ("agent", "ludwig-drafting"),
     ("mcp", "ludwig-drafting"),
     ("mcp", "ludwig-sketchbook"),

@@ -145,7 +145,7 @@ A ticked box names the test that proves it, as `crate: test`. An open one says n
 - [ ] Old schema opens via upcasters; new fields default; unknown fields handled
       per policy.
 - [x] Interrupted atomic write never corrupts the last good document.
-      `preview: interrupted_before_replacement_keeps_the_old_bytes_and_allows_a_retry`
+      `local: interrupted_before_replacement_keeps_the_old_bytes_and_allows_a_retry`
 - [x] Preview leaves revision and entities unchanged; commit bumps revision once.
       `preview: edit_preview_undo_save_and_reopen`; `engine: every_refusal_is_named_and_leaves_the_document`
 - [x] Stale base revision is rejected with no change.

@@ -316,7 +316,11 @@ fn a_book_or_a_page_that_is_not_there_is_named() {
     };
     let here = env!("CARGO_MANIFEST_DIR");
     assert!(run(&["x.json", "--page", here]).contains("no index.html"));
-    let unbuilt = run(&["x.json", "--page", &format!("{here}/../../apps/web")]);
+    let folder = std::env::temp_dir().join(format!("ludwig-page-unbuilt-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("index.html"), "<p>page").unwrap();
+    let unbuilt = run(&["x.json", "--page", folder.to_str().unwrap()]);
+    std::fs::remove_dir_all(&folder).unwrap();
     assert!(unbuilt.contains("no drafting.wasm: build the page with tools/pad.sh"), "{unbuilt}");
     assert!(run(&["x.json", "--page"]).contains("ludwig draft open BOOK"));
     assert!(run(&["x.json", "--approve", "maybe"]).contains("checked, ask or never"));

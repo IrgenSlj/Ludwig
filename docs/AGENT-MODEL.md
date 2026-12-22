@@ -137,7 +137,7 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
     the stateless version here; the panel (N3.7d) will ask in the window.
   - *Who is let in.* Everything but the page's own files needs the run's token (`X-Ludwig-Session`, or
     `Authorization: Bearer`), a loopback `Host` and, from a browser, this server's own `Origin`; else 403, before the
-    body is read. The server is our own, one request a connection (`crates/preview/src/http.rs`).
+    body is read. The server is our own, one request a connection (`crates/local/src/http.rs`).
 - **The tool table** (`ludwig_agent::tools`, N2.1): `rows`, `inspect`, `measure`, `propose` and `commit`, each
   with a JSON Schema for its input and its output, and one dispatcher. A refusal is a result the model reads, never
   a protocol error. Every host uses this table and none describes a tool again; a new drafting row reaches every

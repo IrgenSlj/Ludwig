@@ -11,14 +11,13 @@ Colour (DECISIONS "The mark: never black"): red by default, blue sometimes, whit
 Large and alone the cross has no ground; beside the name it is the badge, first; after the name it is small, the
 angles alone in red or a red badge with the angles in white. The tab icon is that small badge.
 
-With no option the tab icon in apps/pad/index.html and apps/web/index.html, and the pad's file key mark, are
-rewritten; --check exits 1 if any differs. --svg writes one form for review."""
+With no option the tab icon in apps/pad/index.html and the pad's file key mark are rewritten; --check exits 1 if any differs. --svg writes one form for review."""
 import os
 import re
 import sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-PAGES = [os.path.join(ROOT, "apps", p, "index.html") for p in ("pad", "web")]
+PAGES = [os.path.join(ROOT, "apps", "pad", "index.html")]
 
 RED, BLUE, WHITE = "#C4401F", "#2B4C8C", "#FFFFFF"
 H = 121  # half side of the badge: a 12.5-unit margin round the cover strips

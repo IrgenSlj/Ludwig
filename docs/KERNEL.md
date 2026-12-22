@@ -138,7 +138,7 @@ either end, or one span of one ring. `Body::section` gives the closed loops of a
 At the seam, `KernelAdapter::extrude` takes an outline and its holes. By default it is a prism and one cut for each
 hole, so the comparison kernels work as before. `SolidKernel` sweeps them and fills `FaceInfo::source`, from which the
 engine names each face without looking at its surface. Arcs, cuts, occurrences and exchange files are `Unsupported`
-until K2b, K3 and K6. `ludwig serve --backend ludwig` runs Preview 0 on it, for parts with straight outlines.
+until K2b, K3 and K6. Ludwig's 3D mode runs on it, for parts with straight outlines.
 
 Evidence: both rows of the table above, exact. Section areas of 256 turned prisms, taken from both sides of every
 corner's height, add up to the volume within 1e-7 of it, up to 8 km out. Two openings with their sills and heads in

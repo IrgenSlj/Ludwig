@@ -1,6 +1,6 @@
 //! The local server's rules over real sockets: who is let in, how much is read, and an answer that comes later.
 
-use ludwig_preview::{Call, Reply, Rules, serve_local};
+use ludwig_local::{Call, Reply, Rules, serve_local};
 use serde_json::json;
 use std::io::{Read, Write};
 use std::net::TcpStream;

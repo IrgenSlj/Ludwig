@@ -1,0 +1,17 @@
+[package]
+name = "ludwig-local"
+description = "What a host on this computer needs beside a document: a loopback server with token and Host checks, and a file one writer at a time replaces."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.agora]
+layer = 2
+
+[lints]
+workspace = true
+
+[dependencies]
+serde_json = "1"

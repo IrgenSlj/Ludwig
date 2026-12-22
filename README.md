@@ -37,7 +37,7 @@ ready for use: it changes with each push and may break.
 | Pad (`crates/sketchbook`, `apps/pad`) | Paper, pens, instruments, Share screen and Share Ludwig, a stopped share kept as a picture to trace; input p99 under 1 ms in the browser gate |
 | Commands (`crates/ops`) | One table both programs host, its rows grouped into modes |
 | Materials (`crates/material`) | Section hatches with an exact clip on lines and arcs, and a metric catalogue |
-| 3D engine and preview (`crates/engine`, `crates/preview`, `apps/web`) | Preview 0: revisions, dry runs, stale edits refused, undo as new revisions, exact sections, save and reopen |
+| 3D (`crates/engine`, `crates/solid-web`, `apps/pad/solid.js`) | The parts of a book as solids on our own kernel, beside the sheet: made by a typed depth and a pick, following the drawing and its undo, measured on exact surfaces |
 | Kernel qualification (`crates/qualify`) | OCCT 7.9.3 passes the frame-detail fixture, 139 of 139 checks; Truck fails documented checks and is a test kernel only |
 | Own 3D kernel (`crates/math`, `crates/kernel`) | Stages K0 and K1: exact predicates, closed-form intersections, loop areas; bodies of flat faces that are checked before use, with exact volume, area and centroid. Nothing uses it yet |
 
@@ -50,7 +50,7 @@ Rust 1.95.0 (`rust-toolchain.toml`), edition 2024.
 ```bash
 cargo test --workspace --locked                                     # Rust only; Truck stands in for OCCT
 tools/pad.sh && node tools/site.mjs && python3 -m http.server -d target/site   # Ludwig 2D and the pad
-cargo run -p ludwig-cli -- serve                                    # the 3D preview on loopback
+cargo run -p ludwig-cli -- draft open BOOK.json                     # a saved book in a window, an agent beside the hand
 ```
 
 The gates every change passes are in [AGENTS.md](AGENTS.md); OCCT, the MCP server, icons and focused replays in
@@ -59,8 +59,8 @@ The gates every change passes are in [AGENTS.md](AGENTS.md); OCCT, the MCP serve
 ## Layout
 
 2D: `math` → `plane` → `book` → `sketchbook` → `drafting` → `agent` → `mcp` → `cli`, with `ops` and `material` beside.
-3D: `math` → `geometry` → kernels (`kernel`, ours; `geometry-occt`, `geometry-truck`, for comparison) → `engine`, `qualify` → `preview` →
-`cli`. A test enforces these directions; [docs/WORKSPACE.md](docs/WORKSPACE.md) lists what each crate owns and may
+3D: `math` → `geometry` → kernels (`kernel`, ours; `geometry-occt`, `geometry-truck`, for comparison) → `engine` → `solid-web`,
+and `qualify` → `cli`. A test enforces these directions; [docs/WORKSPACE.md](docs/WORKSPACE.md) lists what each crate owns and may
 depend on. All C++ and `unsafe` code stays in `crates/geometry-occt`, save the exports of the three wasm crates.
 
 ## Documents

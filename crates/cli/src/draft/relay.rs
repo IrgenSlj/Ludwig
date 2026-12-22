@@ -4,7 +4,7 @@
 
 use ludwig_agent::page::Page;
 use ludwig_agent::port::Refusal;
-use ludwig_preview::Reply;
+use ludwig_local::Reply;
 use serde::Deserialize;
 use serde_json::json;
 use std::sync::{Condvar, Mutex, MutexGuard};
@@ -166,7 +166,7 @@ mod tests {
 
     fn got(line: &Receiver<Reply>) -> (u16, serde_json::Value) {
         let reply = line.recv_timeout(Duration::from_secs(10)).expect("an answer");
-        (reply.status, reply.value())
+        (reply.status, serde_json::from_slice(&reply.body).unwrap_or_default())
     }
 
     #[test]

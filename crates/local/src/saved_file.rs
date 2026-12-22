@@ -1,4 +1,4 @@
-//! Native file transactions shared by the preview and the saved-book CLI.
+//! Native file transactions for a saved book.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};

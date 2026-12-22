@@ -43,7 +43,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - The mark: never black; red, blue or white by ground; a badge only beside the name (L12, 2026-12-12)
 - Words the user reads (F14, H9, 2026-12-12)
 - One key and one wash per group, in both programs (L14, 2026-12-12)
-- Ludwig on the test site runs on the test kernel (P1, 2026-12-12)
+- Ludwig on the test site runs on the test kernel (P1, 2026-12-12; done with 2026-12-22)
 - The file key heads the rail; a host gives the pad its close key (P5, P2, 2026-12-12)
 - A public test site, rebuilt from main (P1, 2026-12-12)
 - A symbol is drawn once and rendered hand or plain (L11, 2026-12-12)

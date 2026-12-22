@@ -70,19 +70,17 @@ leads; their word beats these rules and any tool default.
 - `PLAN.md` "Now and next" is the one order of work; `docs/PLANE.md`'s **Now** line names the next 2D step.
 - A commit changes up to about 400 lines, tests and goldens aside; split a bigger step.
 - A step is green when the five gates pass here, before the push (the first five commands below), and with them the
-  pad check after a pad change, the page check after a page change, the web check after a preview change and the OCCT
-  tests after an engine or kernel change. On CI the Rust run must be green; what the advice run finds is fixed when
+  pad check after a pad or 3D change, the page check after a page change and the OCCT tests after an engine or kernel change. On CI the Rust run must be green; what the advice run finds is fixed when
   that code is next touched.
 
 ```bash
 cargo fmt --all --check                                  # these five: default features (no OCCT); CI runs them on Linux
 cargo clippy --workspace --all-targets --locked -- -D warnings
 RUSTFLAGS="-D warnings" cargo test --workspace --locked -q --no-fail-fast
-cargo deny check                                         # current comparison graph: OCCT, no Truck, no preview-web
+cargo deny check                                         # current comparison graph: OCCT, no Truck
 cargo test --target wasm32-wasip1 --no-fail-fast -p ludwig-math -p ludwig-plane -p ludwig-kernel -p ludwig-book -p ludwig-sketchbook -p ludwig-drafting -p ludwig-material
 tools/pad.sh && node tools/pad-check.mjs                 # builds the pad's four modules, drives them
 node tools/wasm-size.mjs pad                             # where a module's bytes go (pad, drafting, analysis, solid)
-tools/web.sh && node tools/web-check.mjs                 # builds the test site's engine (Truck), checks it
 node tools/page-check.mjs                                # the issued page's SVG and PDF read back by other readers
 cargo test -p ludwig-cli --features occt --no-fail-fast  # OCCT 7.9.3: brew install opencascade, or OCCT_PREFIX
 cargo test -p ludwig-engine <name>                       # one test; <file>:: for one test file
@@ -90,9 +88,8 @@ cargo test -p ludwig-engine <name>                       # one test; <file>:: fo
 
 Rust 1.95.0, edition 2024, with the wasm32 targets (`rust-toolchain.toml`); the wasm tests run under Node.
 Every crate passes `RUSTFLAGS="-D warnings" cargo test -p <crate>` on its own. OCCT is off by default: the
-default build runs Truck through `ludwig-cli/truck`, which never ships. `apps/web/index.html` is embedded at
-build time, so rebuild after editing it. Qualify, serve, the MCP server, the test site, icons and focused
-replays: `DEVELOPMENT.md`.
+default build runs Truck through `ludwig-cli/truck`, which never ships. Qualify, the MCP server, the test
+site, icons and focused replays: `DEVELOPMENT.md`.
 
 ## Invariants
 
@@ -103,8 +100,8 @@ crate or edge updates both. A crate's public items are its contract; change them
   Import only allowed crates at the same or a lower layer. Hosts supply a kernel through `geometry`
   to `engine` and `qualify`. The 2D kernel depends on `math` alone. See [current imports](docs/WORKSPACE.md#crates)
   and [migration boundaries](docs/WORKSPACE.md#migration-boundaries) before moving code.
-- **Exact in Rust.** What must be exact lives in Rust; `apps/pad/` and `apps/web/` only paint, hold view
-  state and forward input: no rule in JavaScript, save timers that only show and hide keys. Results are
+- **Exact in Rust.** What must be exact lives in Rust; `apps/pad/` only paints, holds view
+  state and forwards input: no rule in JavaScript, save timers that only show and hide keys. Results are
   bit-identical on wasm: no platform maths, transcendentals only through `ludwig-math`.
 - **One writer, one table.** A session is the single writer (`engine::session::Session`, the pad session); a
   command is the only way to change a document, and undo is a new revision. UI, MCP and the agent share the
@@ -112,9 +109,9 @@ crate or edge updates both. A crate's public items are its contract; change them
   an edit the UI lacks (`docs/COMMANDS.md`, `docs/spec/15`).
 - **Kernel seam.** `ludwig_geometry::kernel::KernelAdapter` is the only interface to a 3D kernel; its handles,
   C++ types and arena indices never cross a crate boundary or reach a file. All C++ and `unsafe` live in
-  `crates/geometry-occt`; the only other `unsafe` is the wasm exports of `sketchbook-web`, `analysis-web`,
-  `solid-web` and `preview-web`, and `sketchbook-web`'s two imports from the page.
-  Only the adapters, `cli`'s backend selection, `solid-web` and `preview-web` name a kernel; tests may use Truck.
+  `crates/geometry-occt`; the only other `unsafe` is the wasm exports of `sketchbook-web`, `analysis-web`
+  and `solid-web`, and `sketchbook-web`'s two imports from the page.
+  Only the adapters, `cli`'s backend selection and `solid-web` name a kernel; tests may use Truck.
 - **Exact authority.** Measure and issue from analytic 2D geometry or checked solid boundaries. Keep loose design
   input and label estimates. Display meshes and GPU buffers are derived and never persisted.
 

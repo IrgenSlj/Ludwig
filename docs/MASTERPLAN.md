@@ -62,7 +62,7 @@ Use these blocks to assign responsibility. [WORKSPACE](WORKSPACE.md) names the a
 | Evaluation and transactions | `engine` | One writer per project, validated edits, history, rebuilds and receipts |
 | Commands | `ops` and domain handlers | Shared IDs, typed arguments, checks and bindings for every enabled surface |
 | Agents | `agent`, `mcp`, optional `llm` | Bounded reads, checked proposals, protocol framing and provider streams |
-| Hosts and evidence | Web bridges, `preview`, `cli`, `qualify` | Input, display, files, job execution and repeatable fixtures |
+| Hosts and evidence | Web bridges, `local`, `cli`, `qualify` | Input, display, files, job execution and repeatable fixtures |
 
 ## 3. Workflow blocks
 

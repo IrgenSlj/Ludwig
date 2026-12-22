@@ -6,7 +6,7 @@ use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
-use crate::api::Reply;
+use crate::serve::Reply;
 
 /// The longest request line and headers read, in bytes.
 const MAX_HEAD: u64 = 32 << 10;

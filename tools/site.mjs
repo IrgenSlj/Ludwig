@@ -37,7 +37,7 @@ function app(from, to, files, attrs = '') {
 
 rmSync(out, { recursive: true, force: true });
 // One Ludwig (decision "Ludwig is one program"): the root is Ludwig 2D, and the same page gives the pad on
-// `?program=pad`. The 3D test page stays off the site until 3D is a mode; tools/web-check.mjs still checks it.
+// `?program=pad`.
 app('apps/pad', '.', (f) => /\.(js|html|wasm)$/.test(f), ' data-program="ludwig"');
 
 // Earlier addresses lead to the same place: pad/ to the pad, pad/?tools=drafting and ludwig/ to the root.

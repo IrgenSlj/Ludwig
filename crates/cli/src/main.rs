@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! ludwig qualify [--backend ludwig|occt|truck] [--fixture PATH] [--out PATH] [--timeout SECS]
-//! ludwig serve [DOCUMENT] [--backend ludwig|occt|truck] [--port N]
+//! ludwig draft ...
 //! ```
 //!
 //! Backend selection is the only place outside the adapter crates that names
@@ -13,13 +13,12 @@
 
 mod draft;
 mod qualify;
-mod serve;
 
 use std::process::ExitCode;
 
 use ludwig_geometry::kernel::{KernelAdapter, KernelErrorCode};
 
-const USAGE: &str = "usage:\n  {QUALIFY}\n  {SERVE}\n  {DRAFT}";
+const USAGE: &str = "usage:\n  {QUALIFY}\n  {DRAFT}";
 
 /// The backend used when none is named: OCCT when it is built in.
 pub const DEFAULT_BACKEND: &str = if cfg!(feature = "occt") { "occt" } else { "truck" };
@@ -28,15 +27,8 @@ fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let result = match args.next().as_deref() {
         Some("qualify") => qualify::run(args.collect()),
-        Some("serve") => serve::run(args.collect()),
         Some("draft") => draft::run(args.collect()),
-        _ => Err((
-            2,
-            USAGE
-                .replace("{QUALIFY}", qualify::USAGE)
-                .replace("{SERVE}", serve::USAGE)
-                .replace("{DRAFT}", draft::USAGE),
-        )),
+        _ => Err((2, USAGE.replace("{QUALIFY}", qualify::USAGE).replace("{DRAFT}", draft::USAGE))),
     };
     result.unwrap_or_else(|(code, msg)| {
         eprintln!("ludwig: {msg}");

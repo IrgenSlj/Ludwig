@@ -87,6 +87,28 @@ fn undo_and_redo_are_new_versions() {
 }
 
 #[test]
+fn the_last_200_steps_undo_and_an_undone_branch_never_lends_its_ids() {
+    let (mut book, mut h) = base();
+    let dot = |i: u32| stroke(Point2::new(f64::from(i), 0.0), Point2::new(f64::from(i), 1.0));
+    let mut stamp = (2..).map(st);
+    for i in 0..205 {
+        commit(&mut book, &mut h, vec![add(&format!("n{i}"), dot(i))], stamp.next().unwrap()).unwrap();
+    }
+    let live = |book: &Book| book.sheet(&sheet()).unwrap().live().count();
+    let full = live(&book);
+    let undone = (0..).take_while(|_| undo(&mut book, &mut h, stamp.next().unwrap())).count();
+    assert_eq!((undone, live(&book)), (200, full - 200), "the five oldest steps and the base stay");
+    let redone = (0..).take_while(|_| redo(&mut book, &mut h, stamp.next().unwrap())).count();
+    assert_eq!((redone, live(&book)), (200, full));
+    // A new step after an undo ends the old branch. Its id names what it named, for a peer may have it.
+    assert!(undo(&mut book, &mut h, stamp.next().unwrap()));
+    commit(&mut book, &mut h, vec![add("other", dot(0))], stamp.next().unwrap()).unwrap();
+    assert!(!redo(&mut book, &mut h, stamp.next().unwrap()));
+    let again = commit(&mut book, &mut h, vec![add("n204", dot(1))], stamp.next().unwrap());
+    assert_eq!(again, Err(EditError::Exists("n204".into())));
+}
+
+#[test]
 fn a_refused_batch_changes_nothing() {
     let (mut book, mut h) = base();
     let before = book.clone();

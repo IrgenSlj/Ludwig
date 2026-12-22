@@ -425,8 +425,9 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 
 ## Ludwig on the test site runs on the test kernel (P1, 2026-12-12)
 
-- **Status:** accepted (owner, 2026-12-12: Ludwig and the pad on the public test site, "even if it is not
-  ready"). Built in `crates/preview-web`, `apps/web/engine.js`, `tools/web.sh`, `tools/web-check.mjs`.
+- **Status:** done with, 2026-12-22: 3D is a mode of Ludwig's page on our own kernel, and this page, its bridge and
+  its check are gone (PLAN L5). Accepted by the owner 2026-12-12 (Ludwig and the pad on the public test site, "even if
+  it is not ready"). Was built in `crates/preview-web`, `apps/web/engine.js`, `tools/web.sh`, `tools/web-check.mjs`.
 - **Decision:** the test site's Ludwig runs its engine in the page. `ludwig-preview-web` compiles the engine, the
   Truck adapter and the preview's routes (`api::route`, unchanged) to one WebAssembly module; `engine.js` answers
   the client's requests from it with a `Response`, so `apps/web/index.html` reads both hosts the same way and

@@ -10,8 +10,8 @@ bottom left.
 - **The agent** draws in a saved book or beside the hand in an open window (`ludwig draft open BOOK`). A local 9B model got
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
-  3D engine for parts with straight outlines (K2a). Preview 0 runs the 3D comparison host.
-- **Next: the linked opening**, step L5, last part: the old 3D page goes. 3D is a mode of Ludwig's page, on our own
+  3D mode for parts with straight outlines (K2a).
+- **Next: the linked opening**, step L5, last part: the engine's own document goes. 3D is a mode of Ludwig's page, on our own
   kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
@@ -65,11 +65,11 @@ Done 2026-12-22:
   its opening with no window at all. Beside a person it stays on their sheet.
 - L5, third to fifth parts, **3D in the page**: the 3D mode shows the parts beside the sheet, on our own kernel (136 KB
   gzip, fetched when 3D is first opened). In a real browser: 90 typed and a pick make the frame, Move edge widens its
-  opening and the solid follows, undo brings it back, a tap names a face, and a reload opens 3D again.
+  opening and the solid follows, undo brings it back, a tap names a face, and a reload opens 3D again. The old 3D page, its bridge and `ludwig serve` are gone.
 
 | Step | Work | Done when |
 |---|---|---|
-| L5 | The edit as a proposal, and the browser (last part) | The separate 3D page goes, with `preview-web`, its check and the engine's own session and file; the local server and the file lock stay. A program makes a figure as a hand does (New figure is a key of the page alone today). A missing or ambiguous face name blocks the write that needs it, with the first tool that writes from a pick in 3D. |
+| L5 | The edit as a proposal, and the browser (last part) | The engine's own document, session and file go, after the exact section and the arched frame's checks run on a book's parts. A program makes a figure as a hand does (New figure is a key of the page alone today). A missing or ambiguous face name blocks the write that needs it, with the first tool that writes from a pick in 3D. |
 
 ### Drawings that can leave (V98)
 
@@ -125,23 +125,18 @@ Open:
 - [ ] The baseline recorded with timings and peak memory, and comparison code out of the product build as our own
   capabilities qualify. Independent fixtures and a separate test runner stay until the comparison work ends.
 
-## Preview 0: first testable build
+## 3D to try
 
-```bash
-cargo run -p ludwig-cli --features occt -- serve [DOCUMENT.json]   # Truck without --features occt
-```
+On the test site, or locally (DEVELOPMENT "Test site"), with a browser that has WebGL2:
 
-It prints a loopback URL with a session token. Open it in a browser with WebGL2. It runs the section 2 engine path on whichever kernel the binary was built with. OCCT is the default when built in, because it is the only candidate that passes milestone 1.
+1. In the sheets make a figure with New figure, and draw a closed path on it, with another in it as its opening.
+2. Tap 3D. Type a depth, then pick the outline: its solid stands beside the drawing, with its size and volume.
+3. Take Move edge, choose "Opposite edge too", and pull a side of the opening. The solid follows; one undo brings both back.
+4. Turn the solid by a drag, move it with Shift or two fingers, zoom with the wheel or a pinch. A tap names a face.
+5. Reload. The drawing, the solid and 3D are there again.
 
-**What to test:**
-1. Change the width, side height, rise, depth, an opening, or the grid. All instances update, and the measured volume changes.
-2. Try invalid values: an opening outside the outline, one within 0.1 mm of an edge, two overlapping openings, depth 0, or a rise over half the width. Each gives a named error, and the revision does not move.
-3. Undo and redo with the buttons or Ctrl/Cmd+Z.
-4. Turn on a section and move the slider. The blue loops and labels are the kernel's exact cut; at z = 45 the arc reads R1275.
-5. Save, stop the server, then start it again on the same file.
-6. Export STEP and open it in another tool.
-
-`crates/cli/tests/cli/engine_occt.rs` asserts the fixture volumes through this path (63457819.06421 mm³, and 61333819.06421 mm³ after the opening edit) to within 1e-6 relative. It also asserts the exact sections at z = 45 (R1275; 980, 1180, 1200, 1450) and x = 600 (90, 200, 220). `crates/preview/tests/preview/session_api.rs` covers the API on Truck.
+A path with arcs is refused by name until step S1. `crates/cli/tests/cli/engine_occt.rs` checks the arched frame on the
+independent kernel: 63,457,819.06421 mm³, and 61,333,819.06421 mm³ after the opening is widened.
 
 ## 2. Establish the document and commands
 

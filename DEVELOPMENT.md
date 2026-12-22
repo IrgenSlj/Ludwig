@@ -7,7 +7,8 @@ order of work in [PLAN.md](PLAN.md).
 
 The gates every change passes are in [AGENTS.md "Steps and gates"](AGENTS.md#steps-and-gates). On every push to
 main and every pull request, Linux CI runs the native checks with default features and runs the WASI suite in
-parallel using `tools/wasi-run.mjs` under Node. The OCCT tests, the pad check and the web check run locally.
+parallel using `tools/wasi-run.mjs` under Node. The site run holds the pad check and the page check; the OCCT
+tests run locally.
 Use the owning crate's tests while editing a core library. For saved 2D books, the real CLI and stdio tests run
 without the comparison backend. Set the same `RUSTFLAGS` for focused and full test runs so Cargo can reuse
 artifacts with matching features.
@@ -36,26 +37,13 @@ step. Exit codes: 0 pass, 1 checks failed or timed out, 2 fixture or usage error
 without `--features occt`). The fixture defaults to `fixtures/modeling/frame-detail.json` from any working
 directory. `crates/geometry-occt/build.rs` finds OCCT through `OCCT_PREFIX` or the Homebrew prefix.
 
-## Preview
-
-```bash
-cargo run -p ludwig-cli --features occt -- serve [DOC.json] [--port N] [--backend ludwig|occt|truck]
-```
-
-Serves `apps/web/index.html` (embedded at build time; rebuild after editing it)
-on `127.0.0.1` and prints the URL with its session token. Without a document
-path it starts from the frame detail and saves to `frame-detail.ludwig.json`.
-Ctrl-C ends the session; unsaved changes are lost. What to test is in PLAN.md
-under Preview 0.
-
 ## Test site
 
 Every push to main publishes Ludwig to the repository's GitHub Pages site, under `/Ludwig/`
 (`.github/workflows/site.yml`). One page, `apps/pad/`, serves both programs: the site's root is Ludwig 2D (the
 build sets `data-program="ludwig"`; it loads the second module, `drafting.wasm`, the region search it asks for,
 `analysis.wasm`, and `solid.wasm` when 3D is first opened, all built by `tools/pad.sh`), and `?program=pad` gives the pad. Each program keeps its own book
-and settings in the browser. The 3D test page (`apps/web`, the engine on the test kernel in `crates/preview-web`)
-is off the site and goes next (PLAN L5); `node tools/web-check.mjs` still checks it.
+and settings in the browser.
 To build the same site locally:
 
 ```bash
@@ -97,7 +85,6 @@ cargo test --locked --target wasm32-wasip1 -p ludwig-plane --test plane tangent_
 cargo test --locked --target wasm32-wasip1 -p ludwig-plane -p ludwig-drafting -- cut:: straight_shapes::
 cargo test --locked -p ludwig-plane -p ludwig-drafting corner::
 cargo test --locked --target wasm32-wasip1 -p ludwig-plane -p ludwig-drafting corner::
-cargo test --locked -p ludwig-preview --test preview session_history::
 cargo test --locked -p ludwig-geometry-occt --features native --test parallel_open
 cargo run --locked --no-default-features --features occt -p ludwig-cli -- qualify --backend occt
 ```

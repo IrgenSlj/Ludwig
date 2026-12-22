@@ -10,7 +10,7 @@ use ludwig_book::inspect::{self, Missing};
 use ludwig_book::json;
 use ludwig_book::model::{Book, SheetId};
 use ludwig_book::page::{self, Page};
-use ludwig_preview::{Reply, Request, serve_api};
+use ludwig_local::{Reply, Request, serve_api};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 use serde::Deserialize;
 use std::io::{self, Write};
