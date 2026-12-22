@@ -1,0 +1,84 @@
+//! The sections of the book, cut: each loop an exact path in the section's own x and y, as the book keeps it.
+
+use ludwig_book::Point2;
+use ludwig_book::frame::Frame;
+use ludwig_book::model::Book;
+use ludwig_book::section::{Cut, Loop, sections};
+use ludwig_geometry::kernel::SectionPlane;
+use ludwig_math::tol::Tol;
+use ludwig_plane::curve::Circle;
+use ludwig_plane::path::{Path, Span};
+
+use crate::region::Refusal;
+use crate::section::{CutEdge, CutLoop, EdgeKind};
+use crate::solids::Solids;
+
+const TOL: Tol = Tol::RESOLUTION;
+
+impl Solids {
+    /// Every live section of `book`, cut from the solids as of the last [`Solids::follow`].
+    pub fn cuts(&mut self, book: &Book) -> Vec<Cut> {
+        let all = sections(book).map(|(sheet, frame)| {
+            let (loops, why) = match self.cut(frame) {
+                Ok(loops) => (loops, None),
+                Err(why) => (Vec::new(), Some(why.detail)),
+            };
+            Cut { sheet: sheet.id(), loops, why }
+        });
+        all.collect()
+    }
+
+    fn cut(&mut self, frame: &Frame) -> Result<Vec<Loop>, Refusal> {
+        let Frame::Plane { origin, u, v } = *frame else {
+            return Err(Refusal::new("not_a_plane", "a section cuts by a plane"));
+        };
+        // A cut keeps the solid on the side its normal points to: what lies behind the plane as it is looked at.
+        let into = v.cross(u);
+        let plane = SectionPlane { origin: [origin.x, origin.y, origin.z], normal: [into.x, into.y, into.z] };
+        let section = self.section(&plane)?;
+        if !section.exact {
+            return Err(Refusal::new("not_exact", "the cut has a curve that is neither a line nor an arc"));
+        }
+        let loops = section.loops.iter().map(|l| {
+            let path =
+                path(l, frame).ok_or_else(|| Refusal::new("no_path", "a line of the cut is too short to draw"))?;
+            Ok(Loop { part: l.part.clone(), place: l.place, path })
+        });
+        loops.collect()
+    }
+}
+
+/// A closed loop of the world, in the plane it lies on.
+fn path(of: &CutLoop, frame: &Frame) -> Option<Path> {
+    let on = |p: &[f64; 3]| {
+        let q = frame.from_world(ludwig_book::Point3::new(p[0], p[1], p[2]))?;
+        Some(Point2::new(q.x + 0.0, q.y + 0.0)) // no zero below zero
+    };
+    if let Some(circle) = whole(of, on) {
+        return Path::from_circle(circle, TOL).ok();
+    }
+    let start = on(of.edges.first()?.points.first()?)?;
+    let mut spans = Vec::new();
+    for (i, CutEdge { kind, points, center, .. }) in of.edges.iter().enumerate() {
+        // The last ends where the first starts, to the bit.
+        let to = if i + 1 == of.edges.len() { start } else { on(points.last()?)? };
+        spans.push(match (kind, center) {
+            (EdgeKind::Arc, Some(c)) => {
+                // The middle lies less than half a turn on.
+                let (center, from, mid) = (on(c)?, on(points.first()?)?, on(&points[points.len() / 2])?);
+                Span::Arc { center, to, ccw: (from - center).cross(mid - center) > 0.0 }
+            }
+            _ => Span::Line { to },
+        });
+    }
+    Path::new(start, &spans, TOL).ok()
+}
+
+/// The circle a loop is, however many arcs it is cut in.
+fn whole(of: &CutLoop, on: impl Fn(&[f64; 3]) -> Option<Point2>) -> Option<Circle> {
+    let round = |e: &CutEdge| Some((on(e.center.as_ref()?)?, e.radius_mm?));
+    let (center, radius) = round(of.edges.first()?)?;
+    let near =
+        |e: &CutEdge| round(e).is_some_and(|(c, r)| c.distance(center) <= TOL.mm() && (r - radius).abs() <= TOL.mm());
+    of.edges.iter().all(near).then(|| Circle::new(center, radius, TOL).ok())?
+}

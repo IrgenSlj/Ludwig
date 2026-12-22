@@ -57,6 +57,7 @@ pub mod reach;
 pub mod refs;
 pub mod route;
 pub mod scale;
+pub mod section;
 pub mod spans;
 pub mod starts;
 pub mod title;

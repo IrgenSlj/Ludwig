@@ -7,6 +7,7 @@ use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value};
 use crate::model::{Body, Book, Item, ItemId, Meta, Sheet, SheetId};
 use crate::placed;
+use crate::section;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PartId(pub String);
@@ -73,7 +74,8 @@ impl Definition {
 }
 
 impl Book {
-    /// The least of the book its parts are made from: the parts, and of their figures only the paths they name.
+    /// The least of the book its parts are made from and cut by: the parts, of their figures only the paths they name, and
+    /// the sections without their lines.
     /// Following it gives the same solids as following the whole book, however much ink that holds.
     pub fn of_parts(&self) -> Book {
         let parts: Vec<Part> = self.parts.iter().filter(|p| !p.meta.deleted).cloned().collect();
@@ -85,7 +87,9 @@ impl Book {
             let of = sheet.id();
             let used = parts.iter().any(|p| p.def.of == of);
             let items = || sheet.live().filter(|i| named(&of, i)).cloned().collect();
-            (used && !sheet.head.meta.deleted).then(|| Sheet { head: sheet.head.clone(), items: items() })
+            // A section is cut by its sheet's plane, whatever is drawn on it.
+            ((used || section::is_section(sheet)) && !sheet.head.meta.deleted)
+                .then(|| Sheet { head: sheet.head.clone(), items: items() })
         };
         let sheets = self.sheets.iter().filter_map(least).collect();
         Book {

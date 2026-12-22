@@ -8,6 +8,7 @@
 mod change;
 mod follow;
 mod index;
+mod recut;
 
 use crate::Vec2;
 use crate::json::{self, ToJson};
@@ -26,6 +27,7 @@ use crate::view::Home;
 
 use change::change_for;
 use index::Index;
+pub use recut::recut;
 
 /// Steps kept for undo.
 const HISTORY_LIMIT: usize = 200;
@@ -435,7 +437,7 @@ pub fn commit(book: &mut Book, history: &mut History, edits: Vec<Edit>, stamp: S
         if let Edit::RebuildPath { moved, .. } = &mut edit {
             handed.push((at, std::mem::take(moved)));
         }
-        match change_for(book, &mut index, edit, stamp) {
+        match change_for(book, &mut index, edit, stamp).and_then(|c| recut::hold(book, c)) {
             Ok(c) => {
                 put(book, &mut index, c.after.clone());
                 done.push(c);

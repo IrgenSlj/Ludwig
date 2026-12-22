@@ -23,6 +23,7 @@ use crate::model::{
 use crate::outline::line_radius;
 use crate::paint::{self, Geom, Part};
 use crate::prints::Print;
+use crate::section;
 use crate::view::CSS_PX_PER_MM;
 use ludwig_plane::path::Span;
 use std::borrow::Cow;
@@ -49,7 +50,8 @@ pub fn block_anchor(id: &SheetId, frame: Frame) -> Anchor {
 
 /// Whether two views on one plane are one space to draw in.
 pub(crate) fn one_space(a: &str, b: &str) -> bool {
-    a == b || !a.starts_with(BLOCK) && !b.starts_with(BLOCK)
+    let own = |view: &str| view.starts_with(BLOCK) || view.starts_with(section::SECTION);
+    a == b || !own(a) && !own(b)
 }
 
 /// From a figure to the sheet it shows on: mirrored across its upright line first if it is turned over, then placed.

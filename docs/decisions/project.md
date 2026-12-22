@@ -169,3 +169,22 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** a group as an item that holds others (every reader and painter would have to open it, and a layer could not be the item's own).
 - **Not yet:** groups do not go out to DXF.
 - **Would reverse:** an owner who needs groups in groups.
+
+## A section is a figure the engine fills (S1b, 2026-12-22)
+
+- **Status:** the record and the engine built 2026-12-22; the page and the call next.
+- **Decision.** A section is a figure whose plane is the cutting plane. It is as wide as the model: a view's part (`within`) shows
+  less of it. The engine cuts the parts by that plane exactly, and the lines are kept in the book as ordinary paths. So a page at
+  1:N, a dimension, the PDF and the DXF read them as any other line, and a reader without an engine still has them.
+- **It follows the drawing.** After a change of the parts the engine cuts again, and what it finds is added to the same step: one undo
+  takes the drawing and its section back. A line that is still there keeps its look, its layer, its group and the names of its spans,
+  so what is measured on it goes on.
+- **Not by hand.** No edit moves, reshapes or deletes a cut line, and no edit makes one: only the host hands in what the engine cut.
+  What a person draws beside the lines is theirs.
+- **The side.** The line runs from its first point to its second, and the section is seen from the right of it, x along the line and y up. It
+  shows what lies on the plane and to the left of it.
+- **No stale line.** Where the engine can't cut exactly (a slant through a round face, until S3), the section is empty and says why.
+- **Rejected:** the cut made when a page is painted (the pad, the CLI and the files would each need the engine, and a dimension would have
+  nothing to stand on); a view that holds the plane (two views of one section would be two sections).
+- **Would reverse:** a model whose cuts are too large to keep in the book.
+

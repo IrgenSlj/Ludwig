@@ -1,7 +1,7 @@
 //! The parts of a drawing book as solids (L4): the flat frame of docs/KERNEL.md, drawn as a figure, swept 90 mm and
 //! stood in six places. The drawing is edited through the book's own edits and the solids only follow.
 
-use ludwig_book::edit::{Edit, History, Stamp, commit, redo, undo};
+use ludwig_book::edit::{Edit, History, Stamp, commit, recut, redo, undo};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{Anchor, Body, Book, Definition, ItemId, PartId, Path, Pen, Place, SheetId, SheetKind};
 use ludwig_book::refs::CurveRef;
@@ -112,6 +112,17 @@ impl Rig {
         self.follow()
     }
 
+    pub fn refused(&mut self, edit: Edit) -> String {
+        let stamp = self.stamp();
+        commit(&mut self.book, &mut self.history, vec![edit], stamp).unwrap_err().to_string()
+    }
+
+    pub fn redo(&mut self) -> Vec<String> {
+        let stamp = self.stamp();
+        assert!(redo(&mut self.book, &mut self.history, stamp));
+        self.follow()
+    }
+
     pub fn undo(&mut self) -> Vec<String> {
         let stamp = self.stamp();
         assert!(undo(&mut self.book, &mut self.history, stamp));
@@ -129,6 +140,13 @@ impl Rig {
     fn fault(&self, id: &str) -> (&'static str, &str) {
         let fault = self.solids.part(&pid(id)).unwrap().as_ref().err().expect("no solid");
         (fault.code, &fault.detail)
+    }
+
+    /// Writes what the solids are cut to into the book's sections; whether anything changed.
+    pub fn recut(&mut self) -> bool {
+        let cuts = self.solids.cuts(&self.book);
+        let stamp = self.stamp();
+        recut(&mut self.book, &mut self.history, &cuts, stamp)
     }
 
     /// The least and greatest x of the one face of that name.

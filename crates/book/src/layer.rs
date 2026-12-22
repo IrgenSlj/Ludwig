@@ -131,7 +131,7 @@ impl LayerDef {
     }
 
     /// The size of a nib of `medium` that draws a line of this weight, as near as a nib goes.
-    fn size(&self, medium: Medium) -> Size {
+    pub(crate) fn size(&self, medium: Medium) -> Size {
         let factor = f64::from(self.weight) / 100.0 / (media::of(medium).nib_px() * PAPER);
         let [least, .., most] = Size::LADDER;
         Size::new(factor).unwrap_or(if factor < 1.0 { least } else { most })
