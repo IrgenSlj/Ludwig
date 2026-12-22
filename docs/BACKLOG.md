@@ -24,6 +24,12 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
   title is the sheet's name; no "approved by" and no "sheet 1 of 5". Until you say otherwise it stays.
 - **The new letters (D1c).** Greek, and the accents of German, French, Italian and Spanish, drawn by us. Type a few words with the text key
   and say which shapes you would change. Until then they stay.
+- **Your own fonts (D1d).** Proposed: you add a font file once, on this computer. A label that our lettering can write stays in it; one it
+  can't write goes, whole, to the first of your fonts that has all its letters. The book keeps the outlines of the letters it uses, not the
+  font, so it looks the same on any computer, in SVG and PDF too. It covers every language written letter by letter: Polish, Turkish,
+  Russian, Chinese, Japanese and more. Arabic, Hindi and Thai join and move their letters, which would be a step of its own. A font whose
+  maker forbids embedding is refused. The question: should a font only fill in what our lettering lacks, as proposed, or may a label
+  also be set in it by choice? Until answered it is not built, as it adds to the book's format; the plan goes on with S1.
 - **A label's height by hand (D1).** It follows the size key at the zoom you work at, as a dimension's number does, so on
   paper it comes out as 3.33 mm, say. Should labels and dimensions on a page take the nearest standard height instead
   (1.8, 2.5, 3.5, 5, 7, 10 mm)? Until answered: as now. An agent always gives the height in mm.

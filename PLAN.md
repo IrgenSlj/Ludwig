@@ -11,7 +11,8 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode for parts with straight outlines (K2a).
-- **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: any language by a person's own fonts (D1d), research and a design first. 3D is a mode of Ludwig's page, on our own
+- **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: arcs in
+  solids (S1); a person's own fonts (D1d) are designed and wait for one answer. 3D is a mode of Ludwig's page, on our own
   kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
@@ -118,7 +119,7 @@ Done 2026-12-22:
 
 | Step | Work | Done when |
 |---|---|---|
-| D1d | Any language: a person's own fonts | The owner's idea (V102). Research and a design first: reading a font file in our own code, what a PDF and a DXF may carry of it, and where a book names it. Then a small list to add and remove fonts. |
+| D1d | Any language: a person's own fonts | The owner's idea (V102). Researched; the design and one question wait in BACKLOG. Then: a font file read in our own code, the outlines of the letters used kept in the book, and a small list to add and remove fonts. |
 
 ### Solids with arcs, then cuts (K2b and K3 in one)
 

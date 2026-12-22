@@ -1,0 +1,84 @@
+# Decisions: agents
+
+How an agent reaches Ludwig, what it may do and where it runs. The index is [DECISIONS.md](../DECISIONS.md).
+
+## The open page holds the drawing; the program beside it only relays (V87, 2026-12-22)
+
+- **Status:** accepted by the owner (N3.7 as recommended). Built: N3.7a to c.
+- **Decision:** when a person and an agent work on one open drawing, the writer is the session the hand draws in. The
+  native program gives the page its file, takes the book back, and asks the page on the agent's behalf over
+  same-origin HTTP on 127.0.0.1; the page keeps one request waiting there. The last window opened has the drawing.
+- **Why:** a stroke never waits on another process, there is one command table and one undo history, and a stale
+  proposal is refused where the drawing is. A call costs a few milliseconds against seconds of model time.
+- **Our own HTTP reader** replaces the server library: its queue could leave a new connection waiting behind a held
+  one (12 s seen in a browser), and it read a refused body to its end on the one thread. We need one request a
+  connection, read and answered on threads of their own. Five packages fewer.
+- **Rejected:** the program as the writer with the page showing it (every stroke crosses a process, or the page
+  predicts and reconciles); a web socket (a protocol of our own to write, for no gain at this rate).
+- **Would reverse:** several people on one drawing at once.
+
+## The direct loop and the owner's agent host over the same table (V7, 2026-12-15; answered 2026-12-16)
+
+- **Status:** accepted (owner, 2026-12-16, BACKLOG questions 13–15); drafted at PLAN N3, the design in
+  AGENT-MODEL, "Hosts".
+- **Decision:**
+  - The direct loop is ours and sans-I/O: provider stream (`ludwig-llm`) and loop (`ludwig-agent::run`), copied
+    from the owner's agent host with their tests; the table in process; the host carries out the loop's steps.
+    Hosted models reach the host through HTTPS run by the system's own HTTP client as a process: no new crate,
+    the system's certificates and proxies, the key on its standard input.
+  - The owner's agent host links `ludwig-agent` into its process (the owner's choice, over a process boundary):
+    one program, the two repositories' versions tied. That needs the tool table as a versioned interface, the file
+    host moved from `cli` into `ludwig-agent`, and the host pinned to a Ludwig revision. Until then it spawns the
+    stdio server (stateless, `--approve checked`), which works today.
+  - The host asks the person through its own write gate; Ludwig only checks the proposal (`checked`).
+  - Every served schema stays closed, inside one subset, with local `$defs`; a host resolves them.
+- **Rejected:** a second tool description per host (the table is the one source); the owner's host writing
+  through anything but `commit` (one writer); keys in the book or on a command line; our own TLS; a TLS crate (a
+  new dependency); local models only.
+- **Would reverse:** a provider without a streaming tool-call dialect (then a non-streaming request in the same
+  loop); a version tie that costs more than the process boundary saved.
+
+## Agents reach Ludwig through one tool table, served over stdio MCP first (V6, V7, 2026-12-15)
+
+- **Status:** accepted by the owner (Q-A of the plan review). Build: PLAN N2; the two other hosts are drafted at N3.
+- **Decision:** the agent tools (`rows`, `inspect`, `measure`, `propose`, `commit`) are one table in `ludwig-agent`, with
+  their schemas and dispatcher, over the `Document` port. Hosts frame it and never describe a tool again:
+  - stdio MCP first (`ludwig draft mcp BOOK`), our own JSON-RPC over serde_json, no new dependency;
+  - a direct model loop in the app later, the transport at the host;
+  - the owner's agent host, which spawns the MCP server or links `ludwig-agent` in process.
+
+  Approval is the server's policy (`checked` by default, `ask` through the client, `never` for read-only). The host
+  saves after each commit and refuses a file another writer changed.
+- **Rejected:** copying an agent loop into Ludwig first (a model client and HTTP before any host needs it); linking
+  the owner's host by path dependency first (ties two repositories' versions and toolchains); tool schemas inside
+  the MCP crate (each later host would describe the tools again).
+- **Would reverse:** a host the owner uses that cannot spawn a process (then the same JSON-RPC over loopback HTTP),
+  or an MCP revision that drops stdio.
+
+## An agent drives the 2D commands by references and batches, the hand by tools (D5, 2026-12-13)
+
+- **Status:** accepted at the M2 review (`docs/PLANE.md`). Built: `drafting::refs` (references and the batch) and
+  line and polyline tools that build through it; the dry call (3.2): `Pad::call` proposes, with a verdict per
+  check, `Pad::commit_proposal` commits on the proposal's base, and line and polyline answer it to the hand's bit.
+- **Decision:** Ludwig serves two equal surfaces over one set of command rows (BACKLOG Q7):
+  - the architect's hand, through tools, snaps and the pen;
+  - an agent, through batches.
+
+  Neither gains an edit the other lacks.
+  - An agent's input is a value or a reference resolved once: a curve named by item and span, its end, or where two
+    curves meet. It is never a screen point. A reference is a snap's construction (`plane::snap::On`) carried to
+    the sheet's names, so a click on a crossing and an agent's "where the wall meets the beam" store the same thing.
+  - The hand's picks build through the same functions. Four picks and the typed batch of the same references make
+    the same items, bit for bit; this is tested for line and closed polyline.
+  - A batch runs dry by default. Its answer is a proposal: the new items' names, their paths and exact measures,
+    and a verdict on each check sent with it ("length of B = 3000"). The commit is a second call on the proposal's
+    base version (`docs/ARCHITECTURE.md` "Edits, proposals and history").
+  - There is no persistent constraint yet: a reference resolves when its batch runs.
+- **Rejected:**
+  - Screen points for an agent: they depend on the view and miss the snaps.
+  - An agent API with commands of its own: it would drift from the hand's.
+  - Persistent constraints now: in the research (`lab/research/agent-access/`), checks at claim time cut an
+    agent's silent failures, while constraints lowered its first-try success.
+- **Would reverse:**
+  - an agent that fails more often with references than with another input, measured on the same tasks;
+  - constraints that must hold across edits (dimensions that follow their constructions, M12, are the first case).

@@ -1,0 +1,92 @@
+# Decisions: issued drawings and files
+
+What leaves Ludwig and what comes in: sheets, DXF, SVG and PDF, and the module that writes and reads them. The index is
+[DECISIONS.md](../DECISIONS.md).
+
+## A drawing goes to other programs as DXF of the year 2000, in millimetres (D2, 2026-12-22)
+
+- **Status:** decided 2026-12-22 after research (`lab/research/dxf/`); a figure (D2a) and a page (D2b) are built. Two other
+  programs read the figures at true size, and one of them the windows of a page, where the page prints them.
+- **Decision.** The format AC1015, the oldest that states its unit and has a polyline with arcs. A figure lies in the model
+  space at true size; a page is the paper space, with a window at 1:N for each placed view, which is our own model of
+  figures and views. A path is one polyline, each arc by its bulge; a circle is a circle; text is text, so the other
+  program can edit it, in a stroke font of our lettering's standard. Lines, text and dimensions have a layer each.
+- **Behind a page** the model holds each figure it shows once, in a row, so far apart that no window shows a neighbour, and
+  only what a view shows. A hatch's spacing belongs to the paper, so its lines lie there. A page with a scale of its own is
+  drawn in the model at true size, under one window for the whole sheet. The windows' frames are not printed.
+- **Losses are named, never silent:** a figure's hatch, ink and pictures are left out; a hatch on a page goes as its lines; a dimension goes as its lines and number;
+  colours and the pen's look are not carried, line widths and dashes are.
+- **Coming in** (D2c), a file's model becomes items of a figure: lines, arcs, circles, polylines in both forms, and text as
+  labels. What is not read is counted by kind and reason, and so is what is read and changed. A file without a unit is
+  refused until someone names it. A real file stated the wrong one, so an import tells the size it comes to. A site in national coordinates is moved near the origin by whole metres, and told. Things
+  on a layer that is off or frozen stay out, as whoever drew the file does not see them. Layers are not kept, nor
+  colours but those of solid areas.
+- **Blocks** (D2e) are laid out as plain items when the file is read: Ludwig has no block of its own, and a consultant's plan is
+  there to be measured and traced. Changing one copy changes that one alone. A file whose blocks draw more than a million
+  things is refused.
+- **Paragraphs** (D2h) come in as one label to a line. A label of several lines keeps to the left and has our spacing, so a
+  paragraph in the middle of a room, or one spaced to a form, would shift. The price is that its lines are edited one by one.
+- **Free curves** (D2h) come in as arcs that lie within 0.01 mm of them at true size, and that is told. Every command and every file we write
+  knows lines and arcs, so such a curve can be trimmed, offset, measured and sent on at once. A metre-long ellipse takes about
+  120 arcs; ten times finer would take about twice as many. The curve itself is not kept: that waits for a curve of our own (K6).
+- **Hatches** (D2h) come in as ours. A solid area keeps its colour and how much shows through it, its own or its layer's: a real plan
+  fills whole floors, and our black would bury what lies under them. Lines keep our pen. A pattern keeps the file's own lines, so it
+  stays where and as large as it was. Each area with its holes is a hatch of its own. Edges in any order are put end to end, and
+  ends up to 1 mm apart are joined; an outline more open than that is left out, and told. A blend of colours becomes one, and told.
+- **Dimensions** (D2h) come in as the picture the file keeps of them: lines, arrows and a number, all in our pen. Made ours, one would
+  need the same points, style and rounding to say the same number, and a drawing that says another than its author's is worse than one
+  that cannot follow. So it is told. Whoever needs a live dimension draws it on the points, which come in exact.
+- **Rejected:** refusing free curves, as we first did, since a real plan is full of them; many short lines in their place, which would take
+  far more pieces and have no tangent; guessing a missing unit from the drawing's size; the older format of 1992, which every program reads but which cannot say it is in millimetres; writing the
+  page alone, at paper size, since whoever measures it would read 24 mm for a frame of 1200.
+- **Would reverse:** a consultant's program that refuses the file, or needs true colours (a format of 2004).
+
+## The page's files are written by a module of their own (2026-12-22)
+
+- **Decision:** `files.wasm` (`crates/files-web`, on `book` alone) writes the open sheet as SVG, PDF or DXF from the book's text.
+  The pad's and the drafting modules no longer hold those writers. It loads after first paint, so an export works where the
+  network has gone since; one that did not come is asked for again at the next export.
+- **Why:** the pad's module had 1.1 KB gzip left of its ceiling, and the title block and more letters need room in it. Drawing needs
+  no file writer. DXF import by hand reads its file here too (D2j).
+- **Also new:** the file panel exports DXF, and says what a file lacks: pictures, text in the hand's font, a dimension kept as lines.
+- **Reading** (D2j): the row `import_dxf` takes a file's text, or the drawing already read from it (`dxf::drawing`, as text). The page's
+  drafting module is built without the reader (feature `dxf`), as it is without the analysis. Paragraphs and free curves had taken it
+  to 399,194 B gzip, over its ceiling of 393,216; now it is 374,070 and the files module 150,833. The price: a 5.5 MB file shows
+  in 0.86 s, not 0.54.
+- **Sizes, gzip:** pad 261,023 B to 253,302; drafting 382,889 to 375,650; files 123,753, its guard 160 KiB (192 KiB since it
+  reads hatches, at 165,141 B: it comes after first paint, and dimensions are still to come).
+
+## A title block is words on the sheet, and its strip is drawn from them (2026-12-22)
+
+- **Decision:** a sheet of paper keeps six words (studio, project, drawn by, number, revision, date), and `book::title` makes
+  the strip from them each time as plain lines and labels. The screen, SVG, PDF and DXF draw those like any other.
+- **Typed once:** studio, project and drawn by, left empty, are those of the book's first sheet that has them. The drawing's
+  title is the sheet's name. Scale (the page's own, or its views', up to three) and paper are read, so they cannot be wrong.
+- **Rejected:** a strip of ordinary items. It would be rubbed out by accident, stay behind when the paper changes size, and
+  say an old scale. A strip as a block a person draws: later, if one asks; the words stay the same.
+- **By hand and by call:** the sheet's settings, and the row `title_block`, whose answer says all the strip then says.
+- **Fields:** one is done when it is left. The rows are not built anew under a field or between a press and its release.
+- **Cost, gzip:** pad 253,302 B to 257,703 of 262,144; drafting 375,650 to 383,040 of 393,216.
+
+## Ludwig 2D goes the shortest way to an issued drawing (V8–V10, 2026-12-15)
+
+- **Status:** accepted by the owner (Q-B, Q-C, Q-D of the plan review).
+- **Decision:**
+  - After the arrangement (M8) comes boundary and area (M11), dimensions (M12), lettering (M13), the issued page
+    (M14) and the 2D acceptance; offset (M9) and array (M10) follow it.
+  - Drawing text is our own single-stroke lettering after ISO 3098 type B, made of `plane` segments and arcs: an
+    exact vector on screen, in SVG and in PDF, with no font file or font reader (PLANE D4).
+  - A dimension takes the current pen, like any mark.
+- **Rejected:** keeping PLANE's numeric order (offset and array are not on the way to the acceptance); an outline
+  face through a font reader (a dependency or about 600 lines of our own, and curves to convert); a fixed fine line
+  for dimensions (the owner's choice).
+- **Would reverse:** an owner request for a typeface on drawings; a dimension style setting in the display record.
+- **Built (D1, 2026-12-22):** a label is a note that is lettered (`Note::lettered`), so typing, moving, cutting and undo are
+  the note's own; its box is reckoned from the lettering, never from what a client measured. Text in a drawing mode and
+  the call `text` make labels; Sketch keeps the hand's font. By hand a character the lettering lacks keeps the whole
+  label in the hand's font, and the person is told, since losing typed text is worse; a call is refused. A figure's label
+  stays on the figure, as text has one height and a figure shows at several scales.
+- **Five languages (D1c, 2026-12-22):** the lettering writes Greek, German, French, Italian and Spanish, with their quotes, dashes
+  and signs. An accent is a mark set on the letter's own strokes, in the 4d that the standard keeps for it above a small letter or
+  a capital; a Greek capital that looks like a Latin one is that one. The shapes are ours. The pad grew by 2,810 B gzip
+  to 260,513 of 262,144: a stroke keeps its points in whole sixteenths of the grid, which made room for them.

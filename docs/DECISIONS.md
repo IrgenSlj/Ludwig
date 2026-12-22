@@ -31,12 +31,6 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - Ludwig is one program; the pad is its sketch supermode (V39–V46, 2026-12-16)
 - A mode is a profile of the table's rows, and says whose gesture a shared row takes (N6, V11–V17, 2026-12-16)
 - The page may time showing keys; only a press on a resting key wakes it on touch (T2, B20, 2026-12-16)
-- The direct loop and the owner's agent host over the same table (V7, 2026-12-15; answered 2026-12-16)
-- Agents reach Ludwig through one tool table, served over stdio MCP first (V6, V7, 2026-12-15)
-- The open page holds the drawing; the program beside it only relays (V87, 2026-12-22)
-- Ludwig 2D goes the shortest way to an issued drawing (V8–V10, 2026-12-15)
-- A drawing goes to other programs as DXF of the year 2000, in millimetres (D2, 2026-12-22)
-- An agent drives the 2D commands by references and batches, the hand by tools (D5, 2026-12-13)
 - Ludwig and the Pad share Rust cores (2026-12-12, confirmed 2026-12-19)
 - Full screen is a view command on F; Escape leaves it first (B21, 2026-12-12)
 - Display settings are one record in `ops`; the keys rest and wake by it (L19, B20, 2026-12-12)
@@ -48,9 +42,21 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - The file key heads the rail; a host gives the pad its close key (P5, P2, 2026-12-12)
 - A public test site, rebuilt from main (P1, 2026-12-12)
 - A symbol is drawn once and rendered hand or plain (L11, 2026-12-12)
+- The command table and its lifecycle are a crate (W1, 2026-12-12)
+
+## Agents: [decisions/agent.md](decisions/agent.md)
+
+- The open page holds the drawing; the program beside it only relays (V87, 2026-12-22)
+- The direct loop and the owner's agent host over the same table (V7, 2026-12-15; answered 2026-12-16)
+- Agents reach Ludwig through one tool table, served over stdio MCP first (V6, V7, 2026-12-15)
+- An agent drives the 2D commands by references and batches, the hand by tools (D5, 2026-12-13)
+
+## Issued drawings and files: [decisions/issue.md](decisions/issue.md)
+
+- A drawing goes to other programs as DXF of the year 2000, in millimetres (D2, 2026-12-22)
 - The page's files are written by a module of their own (2026-12-22)
 - A title block is words on the sheet, and its strip is drawn from them (2026-12-22)
-- The command table and its lifecycle are a crate (W1, 2026-12-12)
+- Ludwig 2D goes the shortest way to an issued drawing (V8–V10, 2026-12-15)
 
 ## Sketchbook data, geometry, formats and painting: [decisions/sketchbook.md](decisions/sketchbook.md)
 
