@@ -1,0 +1,107 @@
+//! Layers by call (PLAN R2b): one is made, changed or removed by its name, items are laid on it, and a placed view leaves
+//! it out or shows it. By hand all of it is in the list of layers.
+
+use ludwig_book::edit::Edit;
+use ludwig_book::json::{self, Fields, Named, Value};
+use ludwig_book::layer::{LayerDef, LayerId, Own};
+use ludwig_book::model::{Body, ItemId};
+use ludwig_sketchbook::pad::Relayer;
+use ludwig_sketchbook::tool::Cx;
+
+/// `{"layer": "Walls", "kind", "weight", "dash", "colour", "hidden", "locked", "name", "items": [ids]}` makes the layer or
+/// changes what is given of it, then lays the items on it in its look; `"layer": null` takes them off theirs.
+/// `{"layer", "view": id, "hidden"}` is for that view alone. `{"layer", "remove": true}` removes it.
+pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    if !cx.layered {
+        return Err("a sketch has no layers".into());
+    }
+    let read = || {
+        let f = Fields::of(args)?;
+        let (layer, items) = (f.opt::<String>("layer")?, f.or("items", Vec::<String>::new())?);
+        Ok((layer, items, f.opt::<String>("view")?, f.or("remove", false)?, Relayer::read(&f)?))
+    };
+    let (layer, items, view, remove, change) = read().map_err(|e: json::Error| e.to_string())?;
+    let plain = change == Relayer::default();
+    let Some(name) = layer else {
+        if items.is_empty() || view.is_some() || remove || !plain {
+            return Err("`layer`: its name; null only takes `items` off their layers".into());
+        }
+        return Ok(lay(items, None, cx));
+    };
+    let found = cx.book.layer_named(&name, None).map(|l| (l.id(), l.def.clone()));
+    if view.is_some() || remove {
+        let (id, def) = found.ok_or_else(|| format!("no layer is called {name}"))?;
+        return match view {
+            Some(view) if !remove && items.is_empty() => leave_out(id, &def, view, change, cx),
+            None if plain && items.is_empty() => {
+                cx.notes.push(format!("{} goes, and what lies on it stays as it looks", def.name));
+                Ok(vec![Edit::DeleteLayer { id }])
+            }
+            _ => Err("`view` and `remove` are given alone with `layer`, a view with `hidden`".into()),
+        };
+    }
+    let mut edits = Vec::new();
+    let (id, was) = found.map_or((None, LayerDef::new(name.trim().to_owned())), |(id, def)| (Some(id), def));
+    let def = change.onto(&was);
+    if cx.book.layer_named(&def.name, id.as_ref()).is_some() {
+        return Err("another layer has that name".into());
+    }
+    let id = match id {
+        Some(id) if def == was => id,
+        Some(id) => {
+            cx.notes.push(told(&def));
+            edits.push(Edit::SetLayer { id: id.clone(), def });
+            id
+        }
+        None => {
+            let id = cx.ids.layer(cx.book);
+            cx.notes.push(told(&def));
+            edits.push(Edit::AddLayer { id: id.clone(), def });
+            id
+        }
+    };
+    edits.extend(lay(items, Some(&id), cx));
+    Ok(edits)
+}
+
+/// The items on `layer` with all of its look, but for those that are.
+fn lay(items: Vec<String>, layer: Option<&LayerId>, cx: &Cx) -> Vec<Edit> {
+    let sheet = cx.active();
+    let there = |id: &ItemId| {
+        let on = sheet.and_then(|s| s.item(id)).map(|i| i.on.as_ref());
+        on.is_some_and(|on| on.map(|o| &o.layer) == layer && on.is_none_or(|o| o.own == Own::default()))
+    };
+    let items = items.into_iter().map(ItemId).filter(|id| !there(id));
+    items.map(|id| Edit::Lay { sheet: cx.sheet.clone(), id, layer: layer.cloned(), own: Own::default() }).collect()
+}
+
+fn leave_out(layer: LayerId, def: &LayerDef, view: String, change: Relayer, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let out = change.hidden.ok_or("`hidden`: true leaves the layer out of the view, false shows it there")?;
+    if change != (Relayer { hidden: Some(out), ..Relayer::default() }) {
+        return Err("a view changes only whether it shows a layer".into());
+    }
+    let id = ItemId(view);
+    let Some(Body::View(v)) = cx.active().and_then(|s| s.item(&id)).map(|i| &i.body) else {
+        return Err(format!("`view`: {} is no view on this sheet", id.0));
+    };
+    if v.without.contains(&layer) == out {
+        return Ok(Vec::new());
+    }
+    let mut without = v.without.clone();
+    without.retain(|l| *l != layer);
+    if out {
+        without.push(layer);
+    }
+    cx.notes.push(format!("the view {} {}", if out { "leaves out" } else { "shows" }, def.name));
+    Ok(vec![Edit::LeaveOut { sheet: cx.sheet.clone(), id, without }])
+}
+
+/// `Walls: wall, 0.50 mm, dashed, #a84a2c, locked`.
+fn told(def: &LayerDef) -> String {
+    let mut said: Vec<String> = def.kind.iter().map(|k| k.name().to_owned()).collect();
+    said.push(format!("{}.{:02} mm", def.weight / 100, def.weight % 100));
+    said.push(def.dash.name().to_owned());
+    said.extend(def.colour.map(|c| c.to_string()));
+    said.extend([(def.hidden, "hidden"), (def.locked, "locked")].iter().filter(|s| s.0).map(|s| s.1.to_owned()));
+    format!("{}: {}", def.name, said.join(", "))
+}

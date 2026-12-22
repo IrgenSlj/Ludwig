@@ -5,7 +5,7 @@ use ludwig_agent::pad::PadDocument;
 use ludwig_agent::page::{Page, PageDocument};
 use ludwig_agent::port::{Document, Proposed, Query, Refusal, Scope};
 use ludwig_book::model::{Body, SheetKind};
-use ludwig_sketchbook::pad::{Command, Config, Pad};
+use ludwig_sketchbook::pad::{Command, Config, Pad, Relayer};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 use serde_json::{Value, json};
 
@@ -146,6 +146,7 @@ fn the_rows_are_the_callable_catalogue() {
                 "dimension",
                 "text",
                 "title_block",
+                "layer",
                 "place_view",
                 "extrude",
                 "edit_paper"
@@ -367,5 +368,40 @@ fn oversized_live_inspection_refuses_the_record() {
         let base = scope(doc);
         doc.pad().command(Command::RenameSheet { sheet: base.sheet, name: "wide".repeat(5000) }).unwrap();
         assert_eq!(doc.inspect(Query::Items { offset: 0 }).unwrap_err().code, "record_too_large");
+    });
+}
+
+/// Layers by call: one is made, drawn on by its name, and told in the lists; a name that is not there is refused.
+#[test]
+fn a_call_draws_on_a_layer_and_the_lists_name_it() {
+    on_both(|doc| {
+        let base = scope(doc);
+        let walls = json!({"id": "layer", "args": {"layer": "Walls", "kind": "wall", "weight": 50}});
+        let p = doc.propose(&base, &walls).unwrap();
+        assert!(p.summary.contains("makes the layer Walls"), "{}", p.summary);
+        doc.commit(&p.scope, &p.id).unwrap();
+        let layers = doc.inspect(Query::Layers { offset: 0 }).unwrap().record;
+        let row = &layers["rows"][0];
+        assert_eq!((&row["name"], &row["kind"], &row["weight"]), (&json!("Walls"), &json!("wall"), &json!(50)));
+
+        let base = scope(doc);
+        let mut call = line(3000.0, 3000.0);
+        call["layer"] = json!("Doors");
+        assert_eq!(doc.propose(&base, &call).unwrap_err().code, "no_layer");
+        call["layer"] = json!("walls");
+        let p = doc.propose(&base, &call).unwrap();
+        assert_eq!(p.record["layer"], "Walls");
+        doc.commit(&p.scope, &p.id).unwrap();
+        let list = items(doc);
+        assert_eq!(list[0]["layer"], "Walls");
+        let id = list[0]["id"].as_str().unwrap();
+        assert_eq!(doc.inspect(Query::Item { id }).unwrap().record["item"]["layer"], "Walls");
+
+        // What the hand changes of a layer is told by its name.
+        let id = row["id"].as_str().unwrap().to_owned();
+        let change = Relayer { hidden: Some(true), ..Relayer::default() };
+        doc.pad().command(Command::SetLayer { layer: id, change }).unwrap();
+        let now = doc.inspect(Query::Items { offset: 0 }).unwrap().record;
+        assert_eq!(now["since"]["layers"], json!(["Walls"]));
     });
 }

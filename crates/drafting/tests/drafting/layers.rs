@@ -1,13 +1,15 @@
-//! Layers in the tools (R2b): what is copied, cut or offset stays on its layer, and what a layer hides is not picked.
+//! Layers in the tools (R2b): what is copied, cut or offset stays on its layer, what a layer hides is not picked, and a
+//! call makes layers and draws on the one it names.
 
+use crate::rig::framed::{commit, framed, sid};
 use crate::rig::{Rig, path};
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::json;
-use ludwig_book::layer::{LayerDef, LayerId, Own};
-use ludwig_book::model::{Item, ItemId};
+use ludwig_book::layer::{Kind, LayerDef, LayerId, Own};
+use ludwig_book::model::{Body, Item, ItemId, View};
 use ludwig_book::pen::{Colour, Dash, Outline, Pen};
 use ludwig_drafting::ENTRIES;
-use ludwig_sketchbook::pad::{Command, LayersView, Pad};
+use ludwig_sketchbook::pad::{Command, LayersView, Pad, Request};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 
 const RED: Colour = Colour(0xc0_2020);
@@ -295,4 +297,127 @@ fn a_layer_is_named_once_and_a_wrong_change_is_refused() {
     assert_eq!((def.kind, def.colour), (None, None));
     r.cmd(&format!(r#"{{"do":"delete_layer","layer":"{id}"}}"#));
     assert!(layers(&r).list.is_empty() && layers(&r).picked.is_none());
+}
+
+/// What a program asks of `row`, on the layer it names, as the person who approves it reads it; then committed.
+fn ask(r: &mut Rig, row: &str, args: &str, layer: Option<&str>) -> Result<String, String> {
+    let sheet = r.pad.active_sheet().0.clone();
+    let args = json::from_str(args).unwrap();
+    let request = Request { id: row.into(), args, checks: vec![], layer: layer.map(str::to_owned) };
+    let p = r.pad.propose(request).map_err(|e| e.to_string())?;
+    let (said, base, id) = (p.summary(row, &sheet), p.base, p.id.clone());
+    r.pad.commit_proposal(base, &id).unwrap();
+    Ok(said)
+}
+
+/// A row that only touches layers.
+fn layer(r: &mut Rig, args: &str) -> Result<String, String> {
+    ask(r, "layer", args, None)
+}
+
+fn def(r: &Rig, name: &str) -> LayerDef {
+    r.pad.book().layer_named(name, None).unwrap().def.clone()
+}
+
+#[test]
+fn a_call_makes_a_layer_and_changes_what_it_is_given_of_it() {
+    let mut r = Rig::new(Catalogue::with(&ENTRIES));
+    let said = layer(&mut r, r#"{"layer":" Doors ","kind":"door","weight":35}"#).unwrap();
+    assert_eq!(said, "layer on sheet-1: makes the layer Doors; Doors: door, 0.35 mm, solid; no checks.");
+    let doors = LayerDef { kind: Some(Kind::Door), weight: 35, ..LayerDef::new("Doors".into()) };
+    assert_eq!(def(&r, "Doors"), doors);
+    // The rest stays, and a name is one whatever its case.
+    let said = layer(&mut r, r##"{"layer":"doors","dash":"dashed","colour":"#c02020","locked":true}"##).unwrap();
+    assert!(said.contains("changes the layer Doors; Doors: door, 0.35 mm, dashed, #c02020, locked;"), "{said}");
+    let red = LayerDef { dash: Dash::Dashed, colour: Some(RED), locked: true, ..doors.clone() };
+    assert_eq!(def(&r, "Doors"), red);
+    layer(&mut r, r#"{"layer":"Doors","name":"Openings","kind":"none","colour":"medium"}"#).unwrap();
+    assert_eq!(def(&r, "Openings"), LayerDef { name: "Openings".into(), kind: None, colour: None, ..red });
+
+    layer(&mut r, r#"{"layer":"Walls"}"#).unwrap();
+    let refused = |r: &mut Rig, args: &str, why: &str| {
+        let revision = r.pad.revision();
+        let said = layer(r, args).unwrap_err();
+        assert!(said.contains(why), "{args}: {said}");
+        assert_eq!(r.pad.revision(), revision);
+    };
+    refused(&mut r, r#"{"layer":"Walls","name":"openings"}"#, "another layer has that name");
+    refused(&mut r, r#"{"layer":"Walls"}"#, "the call makes nothing");
+    refused(&mut r, r#"{"layer":"Walls","weight":900}"#, "line weight");
+    refused(&mut r, r#"{"layer":"Axes","remove":true}"#, "no layer is called Axes");
+    refused(&mut r, r#"{"weight":50}"#, "`layer`: its name");
+    refused(&mut r, r#"{"layer":"Walls","remove":true,"weight":50}"#, "given alone");
+}
+
+#[test]
+fn a_call_draws_on_the_layer_it_names_in_its_look() {
+    let mut r = Rig::new(Catalogue::with(&ENTRIES));
+    let line = r#"{"refs":[[0,-100],[50,-100]]}"#;
+    let on = |r: &Rig| r.drawn().last().unwrap().on.clone();
+    assert!(!ask(&mut r, "line", line, None).unwrap().contains("layer"));
+    assert_eq!(on(&r), None);
+    layer(&mut r, r##"{"layer":"Walls","weight":50,"dash":"dashed","colour":"#c02020"}"##).unwrap();
+    let said = ask(&mut r, "line", line, Some("walls")).unwrap();
+    assert_eq!(said, "line on sheet-1: makes 1 item (length 50) on the layer Walls; no checks.");
+    assert_eq!(on(&r).unwrap().own, Own::default());
+    let pen = r.pad.book().pen(r.drawn().last().unwrap());
+    assert_eq!((pen.dash, pen.colour), (Dash::Dashed, Some(RED)));
+
+    // Not on one that is not there, not where nobody sees it, and not by a row that makes no mark.
+    assert_eq!(ask(&mut r, "line", line, Some("Doors")).unwrap_err(), "no layer `Doors`");
+    let copy = ask(&mut r, "move", r#"{"items":["wall"],"base":[0,0],"target":[5,0]}"#, Some("Walls")).unwrap_err();
+    assert!(copy.contains("puts no new mark on a layer"), "{copy}");
+    layer(&mut r, r#"{"layer":"Walls","hidden":true}"#).unwrap();
+    let unseen = ask(&mut r, "line", line, Some("Walls")).unwrap_err();
+    assert!(unseen.contains("Walls is hidden"), "{unseen}");
+}
+
+#[test]
+fn a_call_lays_items_on_a_layer_and_takes_them_off() {
+    let mut r = Rig::new(Catalogue::with(&ENTRIES));
+    let item = |r: &Rig, id: &str| r.sheet().item(&ItemId(id.into())).unwrap().clone();
+    let pen = |r: &Rig, id: &str| r.pad.book().pen(&item(r, id));
+    let plain = pen(&r, "beam");
+    let said = layer(&mut r, r#"{"layer":"Walls","dash":"dashed","items":["wall","beam"]}"#).unwrap();
+    assert!(said.contains("makes the layer Walls, puts 2 items on another layer;"), "{said}");
+    assert_eq!((pen(&r, "wall").dash, pen(&r, "beam").dash), (Dash::Dashed, Dash::Dashed));
+    let said = layer(&mut r, r#"{"layer":"Walls","items":["wall","arc"]}"#).unwrap();
+    assert!(said.contains("puts 1 item on another layer"), "one lies there already: {said}");
+
+    let look = pen(&r, "wall");
+    layer(&mut r, r#"{"layer":null,"items":["wall"]}"#).unwrap();
+    assert_eq!((item(&r, "wall").on, pen(&r, "wall")), (None, look), "off it, it stays as it looked");
+    let said = layer(&mut r, r#"{"layer":"Walls","remove":true}"#).unwrap();
+    assert!(said.contains("removes a layer") && said.contains("Walls goes"), "{said}");
+    assert_eq!(pen(&r, "beam"), look);
+    for _ in 0..4 {
+        r.cmd(r#"{"do":"undo"}"#);
+    }
+    assert_eq!((pen(&r, "beam"), r.pad.book().live_layers().count()), (plain, 0), "each call is one undo");
+}
+
+#[test]
+fn a_call_leaves_a_layer_out_of_one_view() {
+    let mut r = framed();
+    let pen = r.pad.style().pen;
+    let body = Body::View(View { of: sid("frame"), scale: 50.0, without: vec![] });
+    let sheet = r.pad.active_sheet().clone();
+    commit(&mut r, vec![Edit::Add { sheet, id: ItemId("view".into()), pen, layer: None, body }]);
+    layer(&mut r, r#"{"layer":"Walls"}"#).unwrap();
+    let without = |r: &Rig| {
+        let Body::View(v) = &r.sheet().item(&ItemId("view".into())).unwrap().body else { panic!("a view") };
+        v.without.clone()
+    };
+    let said = layer(&mut r, r#"{"layer":"Walls","view":"view","hidden":true}"#).unwrap();
+    assert_eq!(said, "layer on sheet-1: changes what a view leaves out; the view leaves out Walls; no checks.");
+    assert_eq!(without(&r), [r.pad.book().layer_named("Walls", None).unwrap().id()]);
+    assert!(!def(&r, "Walls").hidden, "it shows everywhere else");
+    let refused = |r: &mut Rig, args: &str| layer(r, args).unwrap_err();
+    assert!(refused(&mut r, r#"{"layer":"Walls","view":"view","hidden":true}"#).contains("makes nothing"));
+    assert!(refused(&mut r, r#"{"layer":"Walls","view":"view"}"#).contains("`hidden`"));
+    assert!(refused(&mut r, r#"{"layer":"Walls","view":"nothing","hidden":true}"#).contains("no view on this sheet"));
+    assert!(refused(&mut r, r#"{"layer":"Walls","view":"view","hidden":true,"weight":50}"#).contains("only whether"));
+    let said = layer(&mut r, r#"{"layer":"Walls","view":"view","hidden":false}"#).unwrap();
+    assert!(said.contains("the view shows Walls"), "{said}");
+    assert_eq!(without(&r), []);
 }

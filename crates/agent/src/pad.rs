@@ -2,7 +2,7 @@
 
 use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope};
 use crate::since::Told;
-use ludwig_book::inspect::{self, MeasureError};
+use ludwig_book::inspect::{self, Laid, MeasureError};
 use ludwig_book::json::{self, ToJson};
 use ludwig_sketchbook::pad::{Command, Pad, PadError, ProposalRefusal, Request};
 use ludwig_sketchbook::tool::catalogue::{Measure, Quantity};
@@ -120,8 +120,9 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
     let active = inspect::sheet(book, &sheet.0).ok_or_else(|| refuse("no_sheet", "no live active sheet"))?;
     let mut record = match query {
         Query::Sheets { offset } => decode_record(&inspect::sheets(book, offset))?,
-        Query::Items { offset } => decode_record(&active.items(offset))?,
+        Query::Items { offset } => decode_record(&active.items(book, offset))?,
         Query::Parts { offset } => decode_record(&inspect::parts(book, offset))?,
+        Query::Layers { offset } => decode_record(&inspect::layers(book, offset))?,
         Query::Item { id } => {
             let detail = inspect::item(book, &sheet.0, id)
                 .map_err(|_| refuse("no_item", "no live item with that ID on the active sheet"))?;
@@ -130,7 +131,7 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
                 Err(MeasureError::UnsupportedBody) => json!({"unavailable": "unsupported_body"}),
                 Err(MeasureError::InvalidGeometry) => json!({"unavailable": "invalid_geometry"}),
             };
-            json!({"format": "ludwig.draft-measurement/1", "item": decode_record(&detail.item)?, "geometry": measurement})
+            json!({"format": "ludwig.draft-measurement/1", "item": decode_record(&Laid::of(book, detail.item.0))?, "geometry": measurement})
         }
     };
     record["active"] = decode_record(&active)?;

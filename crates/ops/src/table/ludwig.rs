@@ -52,6 +52,9 @@ pub static IMPORT_DXF: C = C::new("import_dxf", "Import DXF", F::Sheet, T::Make,
 /// Fills in the strip at a page's bottom right. By hand it is in the sheet's settings.
 pub static TITLE_BLOCK: C =
     C::new("title_block", "Title block", F::Sheet, T::Make, L::Instant).alias("TB").ludwig(Planned).needs(Needs::WRITE);
+/// Makes, changes or removes a layer, and lays items on one. By hand it is the list of layers.
+pub static LAYER: C =
+    C::new("layer", "Layer", F::Sheet, T::Make, L::Instant).alias("LA").ludwig(Planned).needs(Needs::WRITE);
 /// Shows a figure, a sheet drawn in model mm, on the page at 1:N.
 pub static PLACE_VIEW: C = op("place_view", "Place view", F::Sheet, T::Draw, "PV");
 pub static MIRROR: C = on_selection("mirror", "Mirror", "MI");
@@ -109,6 +112,7 @@ pub static ROWS: &[&C] = &[
     &NEW_FIGURE,
     &IMPORT_DXF,
     &TITLE_BLOCK,
+    &LAYER,
     &PLACE_VIEW,
     &MIRROR,
     &ARRAY,

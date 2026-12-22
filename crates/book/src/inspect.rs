@@ -2,6 +2,7 @@
 
 use crate::frame::Frame;
 use crate::json::{Out, ToJson};
+use crate::layer::Layer;
 use crate::model::{Anchor, Body, Book, Item, Meta, Part, Sheet};
 use ludwig_math::interval::Box2;
 use ludwig_math::tol::Tol;
@@ -53,6 +54,19 @@ pub fn parts(book: &Book, offset: usize) -> Page<PartRow<'_>> {
     page("ludwig.draft-parts/1", offset, book.parts.iter().filter(|p| !p.meta.deleted).map(PartRow))
 }
 
+/// The project's layers, in the order they were made.
+pub fn layers(book: &Book, offset: usize) -> Page<LayerRow<'_>> {
+    page("ludwig.draft-layers/1", offset, book.live_layers().map(LayerRow))
+}
+
+pub struct LayerRow<'a>(pub &'a Layer);
+
+impl ToJson for LayerRow<'_> {
+    fn write(&self, out: &mut Out) {
+        self.0.def.fields(out.obj().field("id", &self.0.meta.id));
+    }
+}
+
 pub struct PartRow<'a>(pub &'a Part);
 
 impl ToJson for PartRow<'_> {
@@ -74,8 +88,9 @@ impl SheetRow<'_> {
         }
     }
 
-    pub fn items(&self, offset: usize) -> Page<ItemRow<'_>> {
-        page("ludwig.draft-items/1", offset, self.0.live().map(ItemRow))
+    /// The items, each with the name of the layer of `book` it lies on.
+    pub fn items<'a>(&'a self, book: &'a Book, offset: usize) -> Page<Laid<'a>> {
+        page("ludwig.draft-items/1", offset, self.0.live().map(|i| Laid::of(book, i)))
     }
 }
 
@@ -94,9 +109,29 @@ impl ToJson for SheetRow<'_> {
 
 pub struct ItemRow<'a>(pub &'a Item);
 
-impl ToJson for ItemRow<'_> {
+/// An item of a sheet's list and the name of its layer.
+pub struct Laid<'a> {
+    pub item: ItemRow<'a>,
+    pub layer: Option<&'a str>,
+}
+
+impl<'a> Laid<'a> {
+    pub fn of(book: &'a Book, item: &'a Item) -> Self {
+        Self { item: ItemRow(item), layer: book.layer_of(item).map(|l| l.def.name.as_str()) }
+    }
+}
+
+impl ToJson for Laid<'_> {
     fn write(&self, out: &mut Out) {
-        let kind = match self.0.body {
+        let mut o = out.obj();
+        o.field("id", &self.item.0.meta.id).field("kind", &self.item.kind());
+        o.field_if(self.layer.is_some(), "layer", &self.layer);
+    }
+}
+
+impl ItemRow<'_> {
+    fn kind(&self) -> &'static str {
+        match self.0.body {
             Body::Stroke(_) => "stroke",
             Body::Line(_) => "line",
             Body::Path(_) => "path",
@@ -105,8 +140,7 @@ impl ToJson for ItemRow<'_> {
             Body::Dimension(_) => "dimension",
             Body::Image(_) => "image",
             Body::View(_) => "view",
-        };
-        out.obj().field("id", &self.0.meta.id).field("kind", &kind);
+        }
     }
 }
 
@@ -128,13 +162,14 @@ impl ToJson for Detail<'_> {
 }
 
 /// What differs on a sheet from one state of a book to a later one, by item id: in book order, the removed ones by
-/// id. And which other sheets differ at all.
+/// id. And which other sheets differ at all, and which layers, by name.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Changes {
     pub drawn: Vec<String>,
     pub changed: Vec<String>,
     pub removed: Vec<String>,
     pub sheets: Vec<String>,
+    pub layers: Vec<String>,
 }
 
 impl Changes {
@@ -161,6 +196,8 @@ impl Changes {
         let others = after.sheets.iter().filter(|s| s.head.meta.id != sheet);
         let differ = others.filter(|s| !before.sheets.iter().any(|b| b.head.meta.id == s.head.meta.id && alike(b, s)));
         out.sheets = differ.map(|s| s.head.meta.id.clone()).collect();
+        let kept = |l: &&Layer| !before.layers.iter().any(|b| b.meta.id == l.meta.id && b.meta.same(&l.meta));
+        out.layers = after.layers.iter().filter(kept).map(|l| l.def.name.clone()).collect();
         out
     }
 
@@ -173,8 +210,13 @@ impl Changes {
 impl ToJson for Changes {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
-        let lists =
-            [("drawn", &self.drawn), ("changed", &self.changed), ("removed", &self.removed), ("sheets", &self.sheets)];
+        let lists = [
+            ("drawn", &self.drawn),
+            ("changed", &self.changed),
+            ("removed", &self.removed),
+            ("sheets", &self.sheets),
+            ("layers", &self.layers),
+        ];
         for (name, ids) in lists {
             o.field_if(!ids.is_empty(), name, &&ids[..ids.len().min(PAGE_SIZE)]);
         }

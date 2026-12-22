@@ -22,7 +22,7 @@ fn ask(dxf: &str, name: &str, unit: Option<&str>) -> Request {
     let text = |s: &str| json::to_string(&s.to_owned());
     let unit = unit.map_or(String::new(), |u| format!(r#","unit":{}"#, text(u)));
     let args = format!(r#"{{"dxf":{},"name":{}{unit}}}"#, text(dxf), text(name));
-    Request { id: "import_dxf".into(), args: json::parse(&args).unwrap(), checks: vec![] }
+    Request { id: "import_dxf".into(), args: json::parse(&args).unwrap(), checks: vec![], layer: None }
 }
 
 fn commit(r: &mut Rig) {
@@ -180,7 +180,8 @@ fn a_drawing_already_read_makes_the_same_figure() {
     }
     let mut r = framed();
     let args = json::parse(r#"{"name":"Site","dxf":{"unit":1}}"#).unwrap();
-    let why = r.pad.propose(Request { id: "import_dxf".into(), args, checks: vec![] }).unwrap_err().to_string();
+    let why =
+        r.pad.propose(Request { id: "import_dxf".into(), args, checks: vec![], layer: None }).unwrap_err().to_string();
     assert!(why.contains("dxf") && why.contains("moved"), "{why}");
 }
 

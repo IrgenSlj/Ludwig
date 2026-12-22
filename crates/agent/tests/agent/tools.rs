@@ -74,9 +74,9 @@ fn rows_lists_the_callable_catalogue_and_the_reference_grammar() {
     let example = json!({"refs": [[0, 0], [3000, 0]]});
     let line = json!({"id": "line", "name": "Line", "example": example, "fields": ["refs"], "tool": "propose"});
     assert_eq!(answer["rows"][0], line);
-    assert_eq!(answer["rows"].as_array().unwrap().len(), 29);
+    assert_eq!(answer["rows"].as_array().unwrap().len(), 30);
     assert_eq!(
-        answer["rows"][28],
+        answer["rows"][29],
         json!({"id":"edit_paper","name":"Edit paper","example":{"format":"A4","scale":50},
                "fields":["format","landscape","scale"],"tool":"propose"})
     );
@@ -104,7 +104,7 @@ fn inspect_reads_pages_and_items_and_gives_the_scope() {
         (json!({"what": "sheets", "id": "a"}), "bad_arguments"),
         (json!({"what": "items", "offset": -1}), "bad_arguments"),
         (json!({"what": "items", "offset": 1.5}), "bad_arguments"),
-        (json!({"what": "layers"}), "bad_arguments"),
+        (json!({"what": "colours"}), "bad_arguments"),
         (json!({}), "bad_arguments"),
         (json!({"what": "sheets", "page": 2}), "bad_arguments"),
         (json!(["sheets"]), "bad_arguments"),

@@ -22,11 +22,12 @@ pub trait Page {
 }
 
 /// What a page may refuse with. A code goes on to the model, so a word not in this list does not.
-const CODES: [&str; 18] = [
+const CODES: [&str; 19] = [
     "bad_request",
     "check_failed",
     "empty_proposal",
     "invalid",
+    "no_layer",
     "no_sheet",
     "nothing_proposed",
     "out_of_scope",

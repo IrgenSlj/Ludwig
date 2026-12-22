@@ -34,12 +34,32 @@ const ROWS: &[(&str, &[&str])] = &[
     ("new_figure", &["name"]),
     ("import_dxf", &["dxf", "name", "unit"]),
     ("title_block", &["studio", "project", "drawn_by", "number", "revision", "date", "title", "remove"]),
+    ("layer", &["layer", "name", "kind", "weight", "dash", "colour", "hidden", "locked", "items", "view", "remove"]),
     ("place_view", &["figure", "scale", "middle"]),
     ("extrude", &["outline", "depth", "holes", "name", "origins"]),
     ("edit_paper", &["format", "landscape", "scale"]),
 ];
 
 const FIELDS: &[(&str, &str)] = &[
+    (
+        "layer",
+        r#"{"type":["string","null"],"description":"The layer's name; one not there yet is made. null takes the items off their layers."}"#,
+    ),
+    (
+        "kind",
+        r#"{"enum":["none","wall","door","window","stair","structure","furniture","site","axis","dimension","text","hatch"],"description":"What lies on it. New dimensions, text and hatches find the layer of their kind by themselves."}"#,
+    ),
+    (
+        "weight",
+        r#"{"type":"integer","minimum":1,"maximum":211,"description":"How wide its lines are on paper, in hundredths of a mm: 13, 18, 25, 35, 50, 70 and 100 are usual."}"#,
+    ),
+    ("dash", r#"{"enum":["solid","dashed","dotted","dash_dot"]}"#),
+    ("colour", r##"{"type":"string","description":"As #rrggbb, or medium for the pen's own."}"##),
+    (
+        "hidden",
+        r#"{"type":"boolean","description":"Not shown where it is drawn. With view: that view leaves it out."}"#,
+    ),
+    ("locked", r#"{"type":"boolean","description":"Shown, but nothing on it can change."}"#),
     ("format", r#"{"type":"string","description":"An existing paper format by name, or endless."}"#),
     (
         "landscape",
@@ -55,7 +75,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "view",
-        r#"{"type":"string","minLength":1,"description":"The id of a placed view on this sheet. Curves and points (a, b, c) are then those of the figure it shows, in model mm; a dimension's line stays on the page."}"#,
+        r#"{"type":"string","minLength":1,"description":"The id of a placed view on this sheet. Curves and points (a, b, c) are then those of the figure it shows, in model mm; a dimension's line stays on the page. For a layer: change only whether this view shows it."}"#,
     ),
     (
         "middle",
@@ -86,13 +106,19 @@ const FIELDS: &[(&str, &str)] = &[
         r#"{"type":"string","description":"As it is to be read, such as 2026-12-22. Ask the person rather than guess it."}"#,
     ),
     ("title", r#"{"type":"string","minLength":1,"description":"What the drawing shows. It is the sheet's name."}"#),
-    ("remove", r#"{"type":"boolean","description":"Take the title block off this page; nothing else is then read."}"#),
+    (
+        "remove",
+        r#"{"type":"boolean","description":"Take the title block off this page; or remove the layer, whose items stay as they look."}"#,
+    ),
     ("dxf", r#"{"type":"string","minLength":1,"description":"A DXF file's whole text, in its ASCII form."}"#),
     (
         "unit",
         r#"{"enum":["mm","cm","m","in","ft"],"description":"What one unit of the file is. Omit it when the file states its own; never guess it: ask the person."}"#,
     ),
-    ("name", r#"{"type":"string","minLength":1,"description":"What the part or the figure is called."}"#),
+    (
+        "name",
+        r#"{"type":"string","minLength":1,"description":"What the part or the figure is called; another name for the layer."}"#,
+    ),
     (
         "origins",
         r#"{"type":"array","items":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"description":"Where it stands: the figure's origin in the model, [x,y,z] in mm, once for each occurrence. Omit for one, on the figure's own plane."}"#,
@@ -173,7 +199,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "items",
-        r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"The ids of the items to change."}"#,
+        r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"The ids of the items to change, or to lay on the layer."}"#,
     ),
     ("at", r##"{"$ref":"#/$defs/ref","description":"A point inside the region."}"##),
     (

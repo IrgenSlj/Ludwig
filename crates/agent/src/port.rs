@@ -37,6 +37,10 @@ pub enum Query<'a> {
     Parts {
         offset: usize,
     },
+    /// The layers of the whole book.
+    Layers {
+        offset: usize,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -90,7 +94,7 @@ pub trait Document {
     /// Read the reading row `row` on the inspected scope. The document stays as it is, and so does any proposal.
     fn measure(&mut self, scope: &Scope, row: &str, args: &Value) -> Result<Measured, Refusal>;
 
-    /// Run `{"id": row, "args": {...}, "checks": [...]}` dry on the inspected scope.
+    /// Run `{"id": row, "args": {...}, "checks": [...], "layer": name}` dry on the inspected scope.
     fn propose(&mut self, scope: &Scope, request: &Value) -> Result<Proposed, Refusal>;
 
     /// Returns an already-published receipt when the host retains one for this proposal.

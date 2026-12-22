@@ -7,7 +7,7 @@ use super::command::{PadError, Tint};
 use crate::tool::Style;
 use crate::tool::catalogue::{Control, Entry};
 use ludwig_book::edit::Edit;
-use ludwig_book::json::{Error, FromJson, Named, Out, ToJson, Value};
+use ludwig_book::json::{Error, Fields, FromJson, Named, Out, ToJson, Value};
 use ludwig_book::layer::{Kind, Layer, LayerDef, LayerId, Own};
 use ludwig_book::model::ItemId;
 use ludwig_book::pen::Dash;
@@ -50,6 +50,19 @@ pub struct Relayer {
 pub struct Filed(pub Option<Kind>);
 
 impl Relayer {
+    /// The fields of a layer that a command or a call gives.
+    pub fn read(f: &Fields) -> Result<Self, Error> {
+        Ok(Self {
+            name: f.opt("name")?,
+            kind: f.opt("kind")?,
+            weight: f.opt("weight")?,
+            dash: f.opt("dash")?,
+            colour: f.opt("colour")?,
+            hidden: f.opt("hidden")?,
+            locked: f.opt("locked")?,
+        })
+    }
+
     pub fn onto(self, was: &LayerDef) -> LayerDef {
         LayerDef {
             name: self.name.map_or_else(|| was.name.clone(), |n| n.trim().to_owned()),
@@ -140,12 +153,7 @@ impl Pad {
         if !self.entry.kind.controls().contains(&Control::Colour) {
             return None;
         }
-        let def = &self.under(self.entry)?.def;
-        match (def.hidden, def.locked) {
-            (true, _) => Some(format!("{} is hidden", def.name)),
-            (_, true) => Some(format!("{} is locked", def.name)),
-            _ => None,
-        }
+        closed(&self.under(self.entry)?.def)
     }
 
     fn live_layer(&self, id: &str) -> Result<&Layer, PadError> {
@@ -155,11 +163,16 @@ impl Pad {
 
     /// A name that no other layer has: a drawing's file names its layers, and so does a call.
     fn free_name(&self, name: &str, but: Option<&LayerId>) -> Result<(), PadError> {
-        let other = |l: &Layer| Some(&l.id()) != but && l.def.name.eq_ignore_ascii_case(name);
-        if self.book.live_layers().any(other) {
+        if self.book.layer_named(name, but).is_some() {
             return Err(PadError::Invalid("another layer has that name"));
         }
         Ok(())
+    }
+
+    /// The live layer a call names; the sketch has none.
+    pub(super) fn named(&self, name: &str) -> Result<Layer, PadError> {
+        let found = self.book.layer_named(name, None).filter(|_| self.mode != Mode::Sketch);
+        found.cloned().ok_or_else(|| PadError::NoLayer(name.to_owned()))
     }
 
     /// Makes a layer and picks it.
@@ -233,6 +246,15 @@ impl Pad {
     /// What the pen in hand has of its own on its layer.
     pub(super) fn own_in_hand(&self) -> Own {
         self.under(self.entry).map(|l| self.own_on(&l.id())).unwrap_or_default()
+    }
+}
+
+/// Why nothing is drawn on a layer, if so.
+pub(super) fn closed(def: &LayerDef) -> Option<String> {
+    match (def.hidden, def.locked) {
+        (true, _) => Some(format!("{} is hidden", def.name)),
+        (_, true) => Some(format!("{} is locked", def.name)),
+        _ => None,
     }
 }
 

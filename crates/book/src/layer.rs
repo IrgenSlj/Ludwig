@@ -2,7 +2,7 @@
 //! item names its layer and is drawn with the layer's look, but for what is its own ([`Book::pen`]).
 
 use crate::edit::EditError;
-use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
+use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::media;
 use crate::model::{Body, Book, Item, Meta};
 use crate::pen::{Colour, Dash, Medium, Pen, Size};
@@ -115,6 +115,17 @@ impl LayerDef {
         Ok(())
     }
 
+    /// Its fields as a book and a list write them: what is as it was made is left out.
+    pub(crate) fn fields(&self, o: &mut Obj<'_>) {
+        o.field("name", &self.name)
+            .field_if(self.kind.is_some(), "kind", &self.kind)
+            .field("weight", &self.weight)
+            .field_if(!self.dash.is_solid(), "dash", &self.dash)
+            .field_if(self.colour.is_some(), "colour", &self.colour)
+            .field_if(self.hidden, "hidden", &self.hidden)
+            .field_if(self.locked, "locked", &self.locked);
+    }
+
     /// The size of a nib of `medium` that draws a line of this weight, as near as a nib goes.
     fn size(&self, medium: Medium) -> Size {
         let factor = f64::from(self.weight) / 100.0 / (media::of(medium).nib_px() * PAPER);
@@ -158,6 +169,12 @@ impl Book {
 
     pub fn layer(&self, id: &LayerId) -> Option<&Layer> {
         self.layers.iter().find(|l| l.meta.id == id.0)
+    }
+
+    /// The live layer of that name, whatever its case, `but` one: a drawing's file names its layers, and so does a call.
+    pub fn layer_named(&self, name: &str, but: Option<&LayerId>) -> Option<&Layer> {
+        let name = name.trim();
+        self.live_layers().find(|l| l.def.name.eq_ignore_ascii_case(name) && but.is_none_or(|b| b.0 != l.meta.id))
     }
 
     /// The record of the layer an item lies on, a deleted one's too: its items keep the look it had.
@@ -224,16 +241,7 @@ impl FromJson for Own {
 
 impl ToJson for Layer {
     fn write(&self, out: &mut Out) {
-        let d = &self.def;
-        out.obj()
-            .field("meta", &self.meta)
-            .field("name", &d.name)
-            .field_if(d.kind.is_some(), "kind", &d.kind)
-            .field("weight", &d.weight)
-            .field_if(!d.dash.is_solid(), "dash", &d.dash)
-            .field_if(d.colour.is_some(), "colour", &d.colour)
-            .field_if(d.hidden, "hidden", &d.hidden)
-            .field_if(d.locked, "locked", &d.locked);
+        self.def.fields(out.obj().field("meta", &self.meta));
     }
 }
 

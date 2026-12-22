@@ -8,7 +8,7 @@ use ludwig_book::title::Title;
 use ludwig_sketchbook::pad::Request;
 
 fn propose(r: &mut Rig, args: &str) -> Result<String, String> {
-    let ask = Request { id: "title_block".into(), args: json::parse(args).unwrap(), checks: vec![] };
+    let ask = Request { id: "title_block".into(), args: json::parse(args).unwrap(), checks: vec![], layer: None };
     r.pad.propose(ask).map(|p| p.summary("title_block", "sheet-1")).map_err(|e| e.to_string())
 }
 

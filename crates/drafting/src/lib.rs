@@ -17,6 +17,7 @@ mod extrude;
 mod figure;
 mod import;
 mod label;
+mod layers;
 mod look;
 pub mod mark;
 mod move_edge;
@@ -56,7 +57,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 28] = [
+pub static ENTRIES: [Entry; 29] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -387,6 +388,13 @@ pub static ENTRIES: [Entry; 28] = [
         cmd: &ludwig::TITLE_BLOCK,
         name: "Title block",
         kind: Kind::Instant(Call::new(title_block::call, r#"{"project":"House","number":"A-101","revision":"B"}"#)),
+        medium: None,
+    },
+    Entry {
+        id: "layer",
+        cmd: &ludwig::LAYER,
+        name: "Layer",
+        kind: Kind::Instant(Call::new(layers::call, r#"{"layer":"Walls","kind":"wall","weight":50}"#)),
         medium: None,
     },
     Entry {

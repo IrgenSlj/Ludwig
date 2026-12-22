@@ -181,21 +181,22 @@ impl Table {
     fn inspect(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
         let a = Args::of(args, &["what", "offset", "id", "sheet"])?;
         let query = match a.text("what")? {
-            Some(what @ ("sheets" | "items" | "parts")) => {
+            Some(what @ ("sheets" | "items" | "parts" | "layers")) => {
                 a.absent("id", "is only for `item`")?;
                 let offset = a.uint("offset")?.unwrap_or(0);
                 let offset = usize::try_from(offset).map_err(|_| bad("`offset`: out of range"))?;
                 match what {
                     "sheets" => Query::Sheets { offset },
                     "items" => Query::Items { offset },
+                    "layers" => Query::Layers { offset },
                     _ => Query::Parts { offset },
                 }
             }
             Some("item") => {
-                a.absent("offset", "is only for `sheets`, `items` and `parts`")?;
+                a.absent("offset", "is only for `sheets`, `items`, `parts` and `layers`")?;
                 Query::Item { id: a.text("id")?.filter(|id| !id.is_empty()).ok_or_else(|| bad("`id`: required"))? }
             }
-            Some(other) => return Err(bad(format!("`what`: `{other}` is not sheets, items, item or parts"))),
+            Some(other) => return Err(bad(format!("`what`: `{other}` is not sheets, items, item, parts or layers"))),
             None => return Err(bad("`what`: required")),
         };
         if let Some(sheet) = a.text("sheet")? {
@@ -216,7 +217,7 @@ impl Table {
     }
 
     fn propose(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
-        let a = Args::of(args, &["revision", "sheet", "row", "args", "checks"])?;
+        let a = Args::of(args, &["revision", "sheet", "row", "args", "checks", "layer"])?;
         let (revision, sheet, row, call_args) = self.row_call(&a)?;
         let checks = match a.0.get("checks") {
             None => Vec::new(),
@@ -224,7 +225,7 @@ impl Table {
             Some(_) => return Err(bad("`checks`: an array")),
         };
         let scope = self.scope(revision, sheet, "a proposal")?;
-        let request = json!({"id": row, "args": call_args, "checks": checks});
+        let request = json!({"id": row, "args": call_args, "checks": checks, "layer": a.text("layer")?});
         self.proposed = None;
         let p = doc.propose(&scope, &request)?;
         self.proposed = Some(Pending { id: p.id.clone(), summary: p.summary, ok: p.ok, scope: p.scope.clone() });

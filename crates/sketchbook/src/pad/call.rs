@@ -11,11 +11,13 @@
 //!
 //! A reading's row (area) is not proposed: [`Pad::measure`] gives its exact values and keeps nothing.
 
+use super::layers::closed;
 use super::{Effects, Pad, PadError};
 use crate::tool::Cx;
 use crate::tool::catalogue::{Entry, Measure, Run};
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
+use ludwig_book::layer::Own;
 use ludwig_book::model::{Anchor, Body, Definition, ItemId, PartId, Place, Rect, SheetId};
 use ludwig_book::reach::Reach;
 use ludwig_math::tol::RESOLUTION;
@@ -113,6 +115,8 @@ pub struct Proposal {
     pub verdicts: Vec<Verdict>,
     /// The edges it moves, and the parts and other sheets that follow.
     pub reach: Reach,
+    /// The layer its new marks go on, by name.
+    pub layer: Option<String>,
     /// What the row says beside its edits: what of a file it could not read.
     pub notes: Vec<String>,
 }
@@ -203,11 +207,30 @@ impl Pad {
     /// Runs the row `id`'s call on the active sheet, dry: the book stays as it is. The answer is kept for
     /// [`Pad::commit_proposal`], in place of any earlier one.
     pub fn call(&mut self, id: &str, args: &Value, checks: Vec<Check>) -> Result<&Proposal, PadError> {
+        self.call_on(None, id, args, checks)
+    }
+
+    /// [`Pad::call`] with its new marks on the layer named `on`, in that layer's look.
+    fn call_on(&mut self, on: Option<&str>, id: &str, args: &Value, checks: Vec<Check>) -> Result<&Proposal, PadError> {
         self.proposal = None;
         let (entry, Run::Make(run)) = self.batch(id)? else { return Err(PadError::Proposal(ProposalRefusal::Reads)) };
+        let named = on.map(|name| self.named(name)).transpose()?;
         let mut cx = self.call_cx(entry);
+        if let Some(layer) = &named {
+            cx.style.pen = layer.def.onto(cx.style.pen, entry.kind.rules(), Own::default());
+            cx.layer = Some(layer.id());
+        }
         let edits = run(args, &mut cx).map_err(PadError::Call)?;
-        let notes = cx.notes;
+        let (notes, layer) = (cx.notes, cx.layer);
+        let laid = |e: &Edit| matches!(e, Edit::Add { layer: Some(on), .. } if Some(on) == layer.as_ref());
+        let layer = layer.as_ref().filter(|_| edits.iter().any(laid)).and_then(|id| self.book.layer(id));
+        if named.is_some() && layer.is_none() {
+            return Err(PadError::Call(format!("{id} puts no new mark on a layer; the row `layer` lays items on one")));
+        }
+        if let Some(why) = layer.and_then(|l| closed(&l.def)) {
+            return Err(PadError::Call(why));
+        }
+        let layer = layer.map(|l| l.def.name.clone());
         if edits.is_empty() {
             return Err(PadError::Proposal(ProposalRefusal::Empty));
         }
@@ -254,13 +277,23 @@ impl Pad {
             })
             .map(|s| ProposedPaper { rect: s.head.rect, anchor: s.head.anchor.clone() });
         let reach = Reach::between(&self.book, &copy, &self.sheet);
-        Ok(self.proposal.insert(Proposal { id, base: self.revision, edits, changed, paper, verdicts, reach, notes }))
+        Ok(self.proposal.insert(Proposal {
+            id,
+            base: self.revision,
+            edits,
+            changed,
+            paper,
+            verdicts,
+            reach,
+            layer,
+            notes,
+        }))
     }
 
     /// [`Pad::call`] for a program that works beside the hand: refused when it would edit more than the active sheet.
     pub fn propose(&mut self, request: Request) -> Result<&Proposal, PadError> {
         let sheet = self.sheet.clone();
-        self.call(&request.id, &request.args, request.checks)?;
+        self.call_on(request.layer.as_deref(), &request.id, &request.args, request.checks)?;
         let within = |p: &Proposal| {
             let new: Vec<_> = p.figures().map(|(id, _)| id).collect();
             p.edits.iter().all(|e| drafts_on(e, &sheet) || new.iter().any(|id| drafts_on(e, id)))
@@ -352,8 +385,8 @@ impl Pad {
     }
 }
 
-/// Whether an edit makes, moves or restyles marks on `sheet`, sets that sheet up, or makes a new part of it or a new
-/// figure.
+/// Whether an edit makes, moves or restyles marks on `sheet`, sets that sheet up, or makes a new part of it, a new
+/// figure or a layer.
 fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
     match edit {
         Edit::Add { sheet, .. }
@@ -363,27 +396,38 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::StyleSheet { sheet, .. }
         | Edit::ScaleSheet { sheet, .. }
         | Edit::RenameSheet { sheet, .. }
-        | Edit::TitleSheet { sheet, .. } => sheet == on,
+        | Edit::TitleSheet { sheet, .. }
+        | Edit::Lay { sheet, .. }
+        | Edit::LeaveOut { sheet, .. } => sheet == on,
         // A new part leaves every sheet as it is, and so does a new figure.
         Edit::AddPart { def, .. } => def.of == *on,
         Edit::AddSheet { anchor, .. } => matches!(anchor, Anchor::View { .. }),
+        // The layers are the project's: what their look reaches is told ([`Reach`]).
+        Edit::AddLayer { .. } | Edit::SetLayer { .. } | Edit::DeleteLayer { .. } => true,
         _ => false,
     }
 }
 
-/// A program's call as it sends it: the row, its arguments and the checks.
+/// A program's call as it sends it: the row, its arguments, the checks, and the layer its new marks go on, by name.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Request {
     pub id: String,
     pub args: Value,
     pub checks: Vec<Check>,
+    pub layer: Option<String>,
 }
 
-/// `{"id": "line", "args": {...}, "checks": [...]}`; no arguments read as null, no checks as none.
+/// `{"id": "line", "args": {...}, "checks": [...], "layer": "Walls"}`; no arguments read as null, no checks as none, no
+/// layer as the one the hand would draw on.
 impl FromJson for Request {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        Ok(Request { id: f.req("id")?, args: f.or("args", Value::Null)?, checks: f.or("checks", Vec::new())? })
+        Ok(Request {
+            id: f.req("id")?,
+            args: f.or("args", Value::Null)?,
+            checks: f.or("checks", Vec::new())?,
+            layer: f.opt("layer")?,
+        })
     }
 }
 
@@ -445,6 +489,7 @@ impl ToJson for Proposal {
             .field_if(!removed.is_empty(), "removed", &removed)
             .field_if(self.paper.is_some(), "paper", &self.paper)
             .field_if(!self.reach.is_empty(), "reach", &self.reach)
+            .field_if(self.layer.is_some(), "layer", &self.layer)
             .field_if(!self.notes.is_empty(), "notes", &self.notes)
             .field("checks", &self.verdicts)
             .field("ok", &self.ok());

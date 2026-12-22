@@ -101,7 +101,7 @@ A drawing gesture first picks a mark and resolves it to an authored operation. M
 One document port, one tool table, three hosts. The order is [PLAN](../PLAN.md#now-and-next) N2 (built first),
 then N3 (approved design, implementation after N11). Manual commands and scripts use the same writer when no agent runs.
 
-- **The port** (`ludwig_agent::port::Document`): `rows`, `inspect` (sheets, items, one item, parts; at most 64 rows a
+- **The port** (`ludwig_agent::port::Document`): `rows`, `inspect` (sheets, items, one item, parts, layers; at most 64 rows a
   page and 16 KiB a record), `propose` (the row's call run dry on the inspected scope, with a verdict per check and, in
   `reach`, the edges it moves and the solids and other sheets that follow)
   and `commit` (the approved proposal on its scope). `PadDocument` adapts a pad session with the drafting
@@ -120,6 +120,9 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   label goes on the page that shows it, since a view shows no text.
 - **A title block** (D1b): the row `title_block` fills in the strip at a page's bottom right, a word at a time; what is left out
   stays. Its proposal tells all the strip then says, with what it takes from another page. `remove` takes it off.
+- **Layers** (R2b): the row `layer` makes one by its name, changes its kind, look and visibility, lays items on it or takes them
+  off, and removes it; with a `view` it changes only what that view leaves out. Any call that makes marks may name the `layer` they go on;
+  left out, they go where the person's own would. A hidden or locked one is refused, and the proposal says which layer it is.
 - **A new figure** (L5): over a saved book the row `new_figure` makes one, and the proposal names its id to open it by. In an
   open window the row is not offered: the sheets are the person's to add to (`other_sheet`).
 - **A file read in** (D2d): over a saved book the row `import_dxf` makes a figure of a DXF file's text (the page hands it the drawing its files module read). The proposal counts the

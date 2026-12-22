@@ -102,6 +102,16 @@ fn inspection_pages_live_items_and_discovery_lists_only_callable_rows() {
     let row =
         serde_json::json!({"id": "a", "name": "Frame", "of": sheet, "outline": "item-00", "depth": 90.0, "places": []});
     assert_eq!((&parts["format"], &parts["rows"]), (&"ludwig.draft-parts/1".into(), &serde_json::json!([row])));
+    let meta = |id: &str, deleted: bool| {
+        let mut meta = part(id, deleted)["meta"].take();
+        meta["id"] = id.into();
+        meta
+    };
+    let walls = |id: &str, gone: bool| serde_json::json!({"meta": meta(id, gone), "name": "Walls", "weight": 50});
+    solid["layers"] = serde_json::json!([walls("l1", false), walls("l2", true)]);
+    let layers = json(&["layers", "-"], &solid.to_string());
+    let row = serde_json::json!({"id": "l1", "name": "Walls", "weight": 50});
+    assert_eq!((&layers["format"], &layers["rows"]), (&"ludwig.draft-layers/1".into(), &serde_json::json!([row])));
 
     let caps = json(&["capabilities"], "");
     assert_eq!(caps["format"], "ludwig.draft-capabilities/1");

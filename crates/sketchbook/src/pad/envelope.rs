@@ -170,18 +170,7 @@ impl FromJson for Command {
             Verb::MoveSheet => Command::MoveSheet { sheet: f.req("sheet")?, by: f.req("by")? },
             Verb::DeleteSheet => Command::DeleteSheet { sheet: f.req("sheet")? },
             Verb::NewLayer => Command::NewLayer { name: f.req("name")? },
-            Verb::SetLayer => Command::SetLayer {
-                layer: f.req("layer")?,
-                change: Relayer {
-                    name: f.opt("name")?,
-                    kind: f.opt("kind")?,
-                    weight: f.opt("weight")?,
-                    dash: f.opt("dash")?,
-                    colour: f.opt("colour")?,
-                    hidden: f.opt("hidden")?,
-                    locked: f.opt("locked")?,
-                },
-            },
+            Verb::SetLayer => Command::SetLayer { layer: f.req("layer")?, change: Relayer::read(&f)? },
             Verb::DeleteLayer => Command::DeleteLayer { layer: f.req("layer")? },
             Verb::PickLayer => Command::PickLayer { layer: f.opt("layer")? },
         })

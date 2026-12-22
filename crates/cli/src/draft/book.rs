@@ -31,6 +31,7 @@ pub(super) fn with_book<T>(path: &str, host: impl FnOnce(&mut dyn Document) -> R
         sheets_base: None,
         items_base: None,
         parts_base: None,
+        layers_base: None,
     };
     host(&mut book)
 }
@@ -59,6 +60,7 @@ struct FileBook<'a> {
     sheets_base: Option<u64>,
     items_base: Option<u64>,
     parts_base: Option<u64>,
+    layers_base: Option<u64>,
 }
 
 impl FileBook<'_> {
@@ -97,6 +99,7 @@ impl Document for FileBook<'_> {
             Query::Sheets { offset } => (&mut self.sheets_base, offset),
             Query::Items { offset } => (&mut self.items_base, offset),
             Query::Parts { offset } => (&mut self.parts_base, offset),
+            Query::Layers { offset } => (&mut self.layers_base, offset),
             Query::Item { .. } => return self.doc.inspect(query),
         };
         if offset > 0 && base.is_some_and(|revision| revision != self.doc.pad().revision()) {

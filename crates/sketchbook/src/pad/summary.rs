@@ -26,6 +26,9 @@ impl Proposal {
             let noun = if lengths.len() == 1 { "length" } else { "lengths" };
             makes.push_str(&format!(" ({noun} {}{more})", shown.join(", ")));
         }
+        if let Some(layer) = &self.layer {
+            effects[0].push_str(&format!(" on the layer {layer}"));
+        }
         effects.extend(self.figures().map(|(id, name)| match self.items_on(id) {
             0 => format!("makes the figure {name}"),
             n => format!("makes the figure {name} with {}", count(n, "item")),
@@ -59,8 +62,16 @@ impl Proposal {
                 Edit::RenameSheet { name, .. } => effects.push(format!("names the sheet {name}")),
                 Edit::TitleSheet { title: Some(_), .. } => effects.push("sets the title block".into()),
                 Edit::TitleSheet { title: None, .. } => effects.push("takes off the title block".into()),
+                Edit::AddLayer { def, .. } => effects.push(format!("makes the layer {}", def.name)),
+                Edit::SetLayer { def, .. } => effects.push(format!("changes the layer {}", def.name)),
+                Edit::DeleteLayer { .. } => effects.push("removes a layer".into()),
+                Edit::LeaveOut { .. } => effects.push("changes what a view leaves out".into()),
                 _ => {}
             }
+        }
+        let laid = self.edits.iter().filter(|e| matches!(e, Edit::Lay { .. })).count();
+        if laid > 0 {
+            effects.push(format!("puts {} on another layer", count(laid, "item")));
         }
         let reach = &self.reach;
         if !reach.edges.is_empty() {

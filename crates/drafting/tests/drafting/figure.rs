@@ -14,6 +14,7 @@ fn a_program_makes_the_figure_a_hand_makes() {
         id: "new_figure".into(),
         args: json::parse(&format!(r#"{{"name":"{name}"}}"#)).unwrap(),
         checks: vec![],
+        layer: None,
     };
     let proposal = call.pad.propose(ask("Frame")).unwrap();
     assert_eq!(proposal.summary("new_figure", "sheet-1"), "new_figure on sheet-1: makes the figure Frame; no checks.");
