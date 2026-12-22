@@ -278,9 +278,13 @@ Keep numeric code safe and independent of hosts. Check the actual feature graph 
 
 ## 11. Acceptance for this document
 
-- [ ] `math` compiles alone with no workspace dependency.
+A ticked box names the test that proves it, as `crate: test`. An open one says nothing about the code.
+
+- [x] `math` compiles alone with no workspace dependency.
+      `qualify: workspace_crates_depend_only_downward`
 - [ ] Unit, tolerance and conversion tests pass, including the mixed-unit case.
-- [ ] Stale-handle access returns `Error`, never UB.
+- [x] Stale-handle access returns `Error`, never UB.
+      `kernel: what_it_cannot_do_it_says` (a released shape)
 - [ ] BVH/k-d nearest and raycast match brute force on randomized fixtures.
 - [ ] Determinism test passes across 1/2/4/8 threads.
 - [ ] A shared buffer clones only on first write (observable via refcount test).

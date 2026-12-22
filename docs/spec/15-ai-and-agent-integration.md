@@ -226,12 +226,19 @@ AI behaviour is measured like geometry is measured.
 
 ## 12. Acceptance for this document
 
-- [ ] The tool list is generated from the operator registry and property schema.
+A ticked box names the test that proves it, as `crate: test`. An open one says nothing about the code.
+
+- [x] The tool list is generated from the operator registry and property schema.
+      `agent: the_rows_are_the_callable_catalogue`, `the_catalogue_and_its_arguments_name_the_same_rows_and_fields`
 - [ ] Only operators passing `poll` in the current context are offered.
-- [ ] A plan validates before execution and runs atomically or not at all.
-- [ ] A stale plan is rejected at propose and at commit.
-- [ ] `requires_approval` steps cannot be self-approved by the agent.
+- [x] A plan validates before execution and runs atomically or not at all.
+      `drafting: a_batch_that_would_break_or_miss_an_item_carries_nothing`, `mirror_reverses_arc_winding_and_refuses_a_mixed_batch_atomically`
+- [x] A stale plan is rejected at propose and at commit.
+      `agent: an_intervening_hand_edit_refuses_propose_and_commit`
+- [x] `requires_approval` steps cannot be self-approved by the agent.
+      `agent: an_asking_table_commits_only_what_the_person_said_yes_to`
 - [ ] Every agent transaction records model and plan provenance; it is undoable.
-- [ ] The same edit via UI and via the agent yields identical results.
+- [x] The same edit via UI and via the agent yields identical results.
+      `drafting: a_line_called_is_the_hand_to_the_bit`, `move_and_copy_by_hand_match_snapped_calls_and_undo_as_one_edit`
 - [ ] The scenario suite passes on the fixture and gates model changes.
 - [ ] Offline mode disables remote calls; redaction and consent are enforced.

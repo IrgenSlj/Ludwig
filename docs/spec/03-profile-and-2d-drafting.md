@@ -289,15 +289,20 @@ indices. When a profile is edited:
 
 ## 11. Acceptance for this document
 
-- [ ] Fixture profile yields 4 edges (3 line, 1 arc), area 1861486.878 mm²,
+A ticked box names the test that proves it, as `crate: test`. An open one says nothing about the code.
+
+- [x] Fixture profile yields 4 edges (3 line, 1 arc), area 1861486.878 mm²,
       perimeter 5349.391 mm, chord at Y=1500 = 989.949 mm.
-- [ ] Bowtie rejected as self-intersection; open boundary names the gap;
+      `geometry: fixture_outer_area_matches_closed_form`, `arc_crossing_a_line_is_found`; `math: moments_give_centroid_and_length`
+- [x] Bowtie rejected as self-intersection; open boundary names the gap;
       zero-width slit rejected as degenerate; document unchanged in all three.
+      `geometry: open_loop_names_the_gap`; `engine: every_refusal_is_named_and_leaves_the_document`
 - [ ] Fillets meet both carriers tangentially. Chamfers preserve the specified setbacks.
       Check offset distance and keep circular arcs analytic.
 - [ ] Constraint solver solves the tangent/parallel/perpendicular set; reports
       DOF and conflicts; failed solve leaves prior sketch intact.
-- [ ] Snapping resolves endpoints, centers, intersections and tangents to exact
+- [x] Snapping resolves endpoints, centers, intersections and tangents to exact
       points, independent of viewport pixel size.
+      `plane: centres_and_quadrants_are_exact`, `where_two_curves_cross`, `tangent_from_the_last_point`, `a_snap_is_found_again`
 - [ ] Profile → exact wire/face preserves analytic arcs; → `AttrMesh` within
       deflection; point identities persist.

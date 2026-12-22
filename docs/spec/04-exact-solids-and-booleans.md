@@ -223,14 +223,21 @@ way; a crash, silent invalid solid, or revision bump is a failure.
 
 ## 10. Acceptance for this document
 
+A ticked box names the test that proves it, as `crate: test`. An open one says nothing about the code. The fixture has an arch:
+our own kernel proves its solid, cut and section with a straight head today (`engine: the_flat_frame_measures_and_cuts_exactly`),
+and the boxes wait for K3.
+
 - [ ] Fixture solid is watertight: 1 solid, 1 closed shell.
 - [ ] Extrude volume/bbox match analytic values within tolerance.
 - [ ] Through-cut yields the exact volume and perimeter, one solid.
-- [ ] Near-coincident cut yields a documented valid result or a named `Sliver`
+- [x] Near-coincident cut yields a documented valid result or a named `Sliver`
       rejection, never a crash.
+      `engine: every_refusal_is_named_and_leaves_the_document`
 - [ ] Section returns the exact area, loop count and height.
 - [ ] Editing the shared opening width updates every instance and moves no other
       face; dimensions resolve or surface unresolved.
 - [ ] Tessellation stays within deflection and carries a correct back-map.
-- [ ] No kernel handle type is visible outside the adapter crate.
-- [ ] Every failure case returns a typed error with the document unchanged.
+- [x] No kernel handle type is visible outside the adapter crate.
+      `qualify: workspace_crates_depend_only_downward`
+- [x] Every failure case returns a typed error with the document unchanged.
+      `engine: every_refusal_is_named_and_leaves_the_document`

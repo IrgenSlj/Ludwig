@@ -29,15 +29,11 @@ gates once at the end; review the diff, commit and push on green; a three-line r
 geometry step writes its exact invariants first: input order and reversal equal to the bit, Euler's count,
 closed-form areas.
 
-Done steps keep their exits and receipts in git, BACKLOG and [PLANE "Reviews"](docs/PLANE.md#reviews). The order
-comes from the reviews in `lab/research/plan-review-2026-12-15/` and `engineering-review-2026-12-18/` (the V51
-rows); each V51 fix starts with a failing regression in the owning crate. On 2026-12-21 the owner left the order
-to us: K1 came straight after offset, because our own solid kernel is the largest unknown on the way to a linked
-project; array (done) and Pad routing, which nothing else needs, follow it. Later that day the order changed again, to
-build nothing twice and meet the largest unknown sooner. V51.7 joined K2a: our sweep knows which segment made a face,
-while the comparison kernels can only guess it back; until then they go on reporting such faces as ambiguous. The
-linked opening comes before Booleans, because the sweep alone makes it. U4 and U5 are partly built; what is left moved
-to the step that needs it. A step that waits on the owner never holds the next one. Deferred: C3, splitting
+Done steps keep their exits and receipts in git, BACKLOG and [PLANE "Reviews"](docs/PLANE.md#reviews); Pad routing,
+V51.6 and K2a ([KERNEL](docs/KERNEL.md#k2a-sweep-and-section)) were done on 2026-12-22. The order is ours since
+2026-12-21: build nothing twice, meet the largest unknown sooner. So the linked opening comes before Booleans, which it
+does not need, and a step takes with it what is left of the ledger rows it touches (U4, U5). A step that waits on the
+owner never holds the next one. Each fix starts with a failing regression in the owning crate. Deferred: C3, splitting
 `sketchbook` (V30).
 
 Measured 2026-12-21: the workspace tests take 22 s warm, CI's Rust gates 3 min and the site 2 min. Since then each
@@ -46,22 +42,14 @@ crate's integration tests are one binary (`tests/<crate>/main.rs`): the five gat
 | Step | Work | Done when |
 |---|---|---|
 | N3.7 | The agent beside the hand | The app's agent panel and the owner's host form 2 over one loopback JSON-RPC with the session token ([hosts](docs/AGENT-MODEL.md#hosts)): an agent's commit and a hand edit meet in one writer, a stale proposal is refused, and the panel's yes saves. Form 3, linking the crate, follows when the table has a versioned interface. The writer lives where the hand draws: the open page makes every change, the program on the computer passes the agent's calls to it (owner, 2026-12-22). Steps: **a** a document port that asks an open page, passing the same tests as the port over a book (done 2026-12-22: `PageDocument`, `Pad::answer`); **b** the page's side: it answers, and an inspection says what the hand changed (done 2026-12-22: `apps/pad/beside.js`, `since`); **c** MCP by HTTP POST on the local server, a foreign `Origin` refused with 403 (done 2026-12-22: `ludwig draft open BOOK`, which also loads and saves the file); **d** the proposal shown on the drawing, and the panel, after the owner has seen a draft. |
-| Pad routing | Draw through painted papers | Done 2026-12-22: lines, pen strokes (freehand, along a rule, stabilized) and compass arcs across three papers, with no jump, thinning or broken dash at a cut; one undo, reopen (`route`, `crossing`). Try on the test site: two sheets, the lower one selected, a wide marker or a dashed pen over the edge of the upper one. |
 
 V16 and V13 (arrange the screen, custom profiles) wait for the owner's workflow review (V64); the layout stays
 until then.
-
-Then qualify the handoff from 2D and the comparison host.
-
-| Step | Work | Done when |
-|---|---|---|
-| V51.6 | Profile and section integration (U3) | Done 2026-12-22: 3D profiles and sections measure with the shared local-origin maths; squares of 0.05 and 0.1 mm at 8.5 km keep direction and area within the spacing of stored coordinates, with shallow arcs, holes, loose joints, reversal, separate outers and islands. Two planes that meet near the edge of model space are no longer called parallel. `geometry` depends on `math`. |
 
 ### From profiles to a linked project
 
 | Step | Work | Done when |
 |---|---|---|
-| K2a | Sweep a region with holes, and cut a section, in our own kernel | Done 2026-12-22: the flat frame's volume and section match their closed forms, and two openings with aligned heads and sills keep four distinct faces (V51.7's fixture) through edits, undo and reopen ([KERNEL](docs/KERNEL.md#k2a-sweep-and-section)). Nothing writes by a face's name yet, so refusing a write on an ambiguous one moved to Linked 2D. |
 | Linked 2D | Extract authored data at the first shared figure | Two scaled views share one editable figure. Old files open, paper annotations stay fixed and ambiguous dimensions are unresolved. Occurrence IDs survive a grid change (the open part of U4). A missing or ambiguous face name gives a typed answer and blocks the write that depends on it. |
 | Linked opening | The first linked project | Pass [the linked opening](docs/ARCHITECTURE.md#the-first-linked-project) by hand and through the same command port. The page wakes 3D only for qualified tools; first check in a browser what U5 still lacks: measurement quality shown apart from validity, and reopen. |
 | K2b | Union, cut and common of flat-faced bodies | The flat frame cut from a box equals the swept one in volume, faces, winding and names. Near-coincident and touching cases give a checked body or a named refusal. |
@@ -70,7 +58,7 @@ Then qualify the handoff from 2D and the comparison host.
 | K5, K6 | Detail, exchange and later geometry | Qualify by consuming use and independent checks under [KERNEL](docs/KERNEL.md#operations-and-queries-by-stage). Retire comparison code by capability. |
 
 Keep Pad media and paper (S6.4 onward), cell patterns (material M2), tracing chosen views (V45) and standalone
-export in the backlog. Review their next slice at Pad routing and again when linked views exist. Product
+export in the backlog. Review their next slice when linked views exist. Product
 workflow selection stays with the owner. The milestones below give scope and evidence.
 
 ## Follow-on architecture milestones

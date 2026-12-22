@@ -259,14 +259,21 @@ pub struct Diagnostic {
 
 ## 12. Acceptance for this document
 
-- [ ] Save/reopen reproduces stable IDs, units, tolerance and exact geometry.
+A ticked box names the test that proves it, as `crate: test`. An open one says nothing about the code.
+
+- [x] Save/reopen reproduces stable IDs, units, tolerance and exact geometry.
+      `engine: round_trip_is_exact`, `openings_in_line_keep_names_of_their_own`
 - [ ] Old schema opens via upcasters; new fields default; unknown fields handled
       per policy.
-- [ ] Interrupted atomic write never corrupts the last good document.
-- [ ] Preview leaves revision and entities unchanged; commit bumps revision once.
-- [ ] Stale base revision is rejected with no change.
-- [ ] Undo step restores prior volumes on all six instances; revision behaves as
+- [x] Interrupted atomic write never corrupts the last good document.
+      `preview: interrupted_before_replacement_keeps_the_old_bytes_and_allows_a_retry`
+- [x] Preview leaves revision and entities unchanged; commit bumps revision once.
+      `preview: edit_preview_undo_save_and_reopen`; `engine: every_refusal_is_named_and_leaves_the_document`
+- [x] Stale base revision is rejected with no change.
+      `preview: edit_preview_undo_save_and_reopen`; `engine: every_refusal_is_named_and_leaves_the_document`
+- [x] Undo step restores prior volumes on all six instances; revision behaves as
       specified.
+      `engine: the_flat_frame_measures_and_cuts_exactly`
 - [ ] Editing a shared parameter updates all non-overriding instances.
 - [ ] Missing face/edge reference becomes unresolved and is reported.
 - [ ] UI and MCP produce identical results for the same command.
