@@ -4,6 +4,7 @@
 //! Tolerances are the caller's: pass them in sheet units (screen pixels × sheet units per pixel), so a hit feels the
 //! same at every zoom.
 
+use crate::cut;
 use crate::model::{Body, Book, Item, Path, Place, Sheet};
 use crate::outline::{Kept, Node, line_nodes, line_radius, stretches, trace};
 use crate::within::Within;
@@ -36,6 +37,13 @@ impl Bounds {
 
     pub fn grow(self, d: f64) -> Bounds {
         Bounds { min: self.min - Vec2::new(d, d), max: self.max + Vec2::new(d, d) }
+    }
+    /// What of it lies in `o`, which it overlaps.
+    pub fn within(&self, o: &Bounds) -> Bounds {
+        Bounds {
+            min: Point2::new(self.min.x.max(o.min.x), self.min.y.max(o.min.y)),
+            max: Point2::new(self.max.x.min(o.max.x), self.max.y.min(o.max.y)),
+        }
     }
     pub fn overlaps(&self, o: &Bounds) -> bool {
         self.min.x <= o.max.x && o.min.x <= self.max.x && self.min.y <= o.max.y && o.min.y <= self.max.y
@@ -115,6 +123,8 @@ pub enum Shape {
     /// What a placed view shows, each at its place on the page with its box: a press looks closely only at what it
     /// can reach.
     Seen(Vec<(Bounds, Shape)>),
+    /// The same through a frame, its corners counter-clockwise: only what lies inside can be reached.
+    Framed([Point2; 4], Vec<(Bounds, Shape)>),
 }
 
 impl Shape {
@@ -155,6 +165,10 @@ impl Shape {
             Shape::Quad(c) => Bounds::of(c.iter().copied()),
             Shape::Area(rings) => Bounds::of(rings.first().into_iter().flatten().copied()),
             Shape::Seen(all) => Bounds::of(all.iter().flat_map(|(b, _)| [b.min, b.max])),
+            Shape::Framed(ring, all) => {
+                let (seen, frame) = (Bounds::of(all.iter().flat_map(|(b, _)| [b.min, b.max]))?, Bounds::of(*ring)?);
+                Some(seen.within(&frame))
+            }
         }
     }
 
@@ -187,6 +201,8 @@ impl Shape {
                 let reach = Bounds::of([a, b]).map(|r| r.grow(tol));
                 all.iter().any(|(bx, s)| reach.is_some_and(|r| r.overlaps(bx)) && s.erased_by(a, b, tol))
             }
+            Shape::Framed(ring, all) => cut::inside(&cut::Ring(ring), [a, b])
+                .is_some_and(|[a, b]| all.iter().any(|(_, s)| s.erased_by(a, b, tol))),
             Shape::Quad(c) => winding(a, c) != 0 || (0..4).any(|i| segment_segment(c[i], c[(i + 1) % 4], a, b) <= tol),
             Shape::Area(rings) => {
                 let inside = rings.iter().filter(|r| winding(a, r) != 0).count() % 2 == 1;
@@ -213,6 +229,11 @@ impl Shape {
             Shape::Quad(c) => c.to_vec(),
             Shape::Area(rings) => rings.first().cloned().unwrap_or_default(),
             Shape::Seen(all) => all.iter().flat_map(|(_, s)| s.points()).collect(),
+            // The box of each, brought inside: what is drawn reaches no farther.
+            Shape::Framed(ring, all) => {
+                let boxes = all.iter().flat_map(|(b, _)| b.ring());
+                boxes.map(|p| cut::nearest(ring, p)).collect()
+            }
         }
     }
 }
@@ -324,7 +345,7 @@ pub fn lasso<'a>(book: &Book, sheet: &'a Sheet, path: &[Point2], mode: Take) -> 
             }
             let crosses = || {
                 // Not across the gaps between stretches or the lines of a view.
-                if matches!(shape, Shape::Path { .. } | Shape::Stretches(_) | Shape::Seen(_)) {
+                if matches!(shape, Shape::Path { .. } | Shape::Stretches(_) | Shape::Seen(_) | Shape::Framed(..)) {
                     (0..path.len()).any(|i| shape.erased_by(path[i], path[(i + 1) % path.len()], 0.0))
                 } else {
                     crosses(&pts)

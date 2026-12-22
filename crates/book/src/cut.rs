@@ -14,6 +14,7 @@ use crate::dash::lerp;
 use crate::hit::{Bounds, point_segment};
 use crate::model::{Body, Item, Line, Sample, Stroke};
 use crate::outline::{self, Node};
+use crate::within::Within;
 use crate::{Point2, Vec2};
 
 /// A convex region of the sheet.
@@ -57,6 +58,44 @@ impl Convex for Rect {
     fn bounds(&self) -> Bounds {
         self.0
     }
+}
+
+/// A convex ring of the sheet, its corners counter-clockwise.
+#[derive(Clone, Copy, Debug)]
+pub struct Ring<'a>(pub &'a [Point2]);
+
+impl Convex for Ring<'_> {
+    fn depth(&self, p: Point2) -> f64 {
+        let edges = (0..self.0.len()).map(|i| (self.0[i], self.0[(i + 1) % self.0.len()]));
+        let off = edges.map(|(a, b)| (p - a).cross(b - a) / a.distance(b));
+        off.fold(f64::NEG_INFINITY, f64::max)
+    }
+
+    fn bounds(&self) -> Bounds {
+        Bounds::of(self.0.iter().copied()).unwrap_or(Bounds { min: Point2::ORIGIN, max: Point2::ORIGIN })
+    }
+}
+
+/// What of the segment `a`–`b` lies in the region.
+pub fn inside(region: &dyn Convex, [a, b]: [Point2; 2]) -> Option<[Point2; 2]> {
+    let at = |t: f64| if t == 1.0 { b } else { a + (b - a) * t };
+    span(region, a, b).map(|(from, to)| [at(from), at(to)])
+}
+
+/// The point of a convex ring, its inside with it, nearest to `p`.
+pub fn nearest(ring: &[Point2], p: Point2) -> Point2 {
+    if Ring(ring).depth(p) <= 0.0 {
+        return p;
+    }
+    let mut best = (f64::INFINITY, p);
+    for (i, &a) in ring.iter().enumerate() {
+        let d = ring[(i + 1) % ring.len()] - a;
+        let on = a + d * ((p - a).dot(d) / d.dot(d)).within(0.0, 1.0);
+        if on.distance(p) < best.0 {
+            best = (on.distance(p), on);
+        }
+    }
+    best.1
 }
 
 /// What a cut leaves of an item.

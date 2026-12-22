@@ -257,7 +257,7 @@ export class Chrome {
     // Two hints of about one length, so the button and the field stay where they are between the picks.
     else if (s.tool === 'move_edge') say.push(st.selected ? 'Pick where it goes to' : 'Pick the edge to move');
     else if (s.tool === 'place_view') say.push(figure
-      ? 'Pick where the middle of the figure goes · the number is the N of 1:N'
+      ? 'Pick where the middle of the figure goes · the number is the N of 1:N · drag a box over a placed one to show only that part'
       : 'No figure to show yet: New figure, in the sheets, makes one');
     else if (s.tool === 'extrude') say.push(s.sheets.some((sh) => sh.id === s.sheet && sh.figure)
       ? 'Type the depth, then pick the outline'

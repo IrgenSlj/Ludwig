@@ -21,8 +21,8 @@ pub fn svg(page: &Page) -> String {
         out,
         "<svg xmlns=\"http://www.w3.org/2000/svg\" version=\"1.1\" width=\"{w}mm\" height=\"{h}mm\" viewBox=\"0 0 {w} {h}\">"
     );
-    for m in &page.marks {
-        mark(&mut out, m);
+    for (i, m) in page.marks.iter().enumerate() {
+        mark(&mut out, i, m);
     }
     out.push_str("</svg>\n");
     out
@@ -69,7 +69,17 @@ fn pt(p: Point2) -> String {
     format!("{} {}", num(p.x), num(p.y))
 }
 
-fn mark(out: &mut String, m: &Mark) {
+/// A closed ring's path data.
+fn ring(r: &[Point2]) -> String {
+    let mut d = String::new();
+    for (i, p) in r.iter().enumerate() {
+        let _ = write!(d, "{}{} ", if i == 0 { "M" } else { "L" }, pt(*p));
+    }
+    d + "Z"
+}
+
+/// The `i`th mark of its page, which names what it clips by that number.
+fn mark(out: &mut String, i: usize, m: &Mark) {
     let _ = match &m.ink {
         Ink::Stroke { path, width, dash } => {
             let s = stroke(m.colour, *width, dash);
@@ -86,14 +96,7 @@ fn mark(out: &mut String, m: &Mark) {
             writeln!(out, "<path d=\"{}\" {}/>", d.join(" "), stroke(m.colour, *width, &[]))
         }
         Ink::Fill { rings, even_odd } => {
-            let ring = |r: &Vec<Point2>| {
-                let mut d = String::new();
-                for (i, p) in r.iter().enumerate() {
-                    let _ = write!(d, "{}{} ", if i == 0 { "M" } else { "L" }, pt(*p));
-                }
-                d + "Z"
-            };
-            let d: Vec<String> = rings.iter().map(ring).collect();
+            let d: Vec<String> = rings.iter().map(|r| ring(r)).collect();
             let rule = if *even_odd { " fill-rule=\"evenodd\"" } else { "" };
             writeln!(out, "<path d=\"{}\" {}{rule}/>", d.join(" "), paint("fill", m.colour))
         }
@@ -104,6 +107,10 @@ fn mark(out: &mut String, m: &Mark) {
                 let _ = write!(out, "<circle cx=\"{}\" cy=\"{}\" r=\"{r}\"/>", num(p.x), num(p.y));
             }
             writeln!(out, "</g>")
+        }
+        Ink::Clip(r) if r.is_empty() => writeln!(out, "</g>"),
+        Ink::Clip(r) => {
+            writeln!(out, "<clipPath id=\"c{i}\"><path d=\"{}\"/></clipPath><g clip-path=\"url(#c{i})\">", ring(r))
         }
     };
 }

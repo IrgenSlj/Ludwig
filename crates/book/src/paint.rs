@@ -81,6 +81,8 @@ pub enum Geom {
     Lens { c: Point2, r: f64, power: f64, edge: f64 },
     /// A kept picture: the painter lays the bytes named by `hash` on its corners, clockwise from the top left.
     Image { corners: [Point2; 4], hash: String },
+    /// What follows shows only inside this closed ring, until an empty one.
+    Clip(Vec<Point2>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -107,7 +109,7 @@ impl Part {
     /// Every point of the part, for bounds.
     pub fn points(&self) -> Box<dyn Iterator<Item = Point2> + '_> {
         match &self.geom {
-            Geom::Ink(p) | Geom::Frame(p) | Geom::Dots { at: p, .. } => Box::new(p.iter().copied()),
+            Geom::Ink(p) | Geom::Frame(p) | Geom::Clip(p) | Geom::Dots { at: p, .. } => Box::new(p.iter().copied()),
             Geom::Rings(rings) | Geom::Stretches { rings, .. } => Box::new(rings.iter().flatten().copied()),
             Geom::Lines { segs, .. } => Box::new(segs.iter().flatten().copied()),
             Geom::Path { path, place, .. } => Box::new(
@@ -127,6 +129,7 @@ impl Part {
         let geom = match &self.geom {
             Geom::Ink(p) => Geom::Ink(all(p)),
             Geom::Frame(p) => Geom::Frame(all(p)),
+            Geom::Clip(p) => Geom::Clip(all(p)),
             Geom::Rings(rings) => Geom::Rings(rings.iter().map(|r| all(r)).collect()),
             Geom::Stretches { rings, cut } => {
                 Geom::Stretches { rings: rings.iter().map(|r| all(r)).collect(), cut: *cut }

@@ -35,7 +35,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("import_dxf", &["dxf", "name", "unit", "weights"]),
     ("title_block", &["studio", "project", "drawn_by", "number", "revision", "date", "title", "remove"]),
     ("layer", &["layer", "name", "kind", "weight", "dash", "colour", "hidden", "locked", "items", "view", "remove"]),
-    ("place_view", &["figure", "scale", "middle"]),
+    ("place_view", &["figure", "scale", "middle", "within", "view"]),
     ("extrude", &["outline", "depth", "holes", "name", "origins"]),
     ("edit_paper", &["format", "landscape", "scale"]),
 ];
@@ -80,6 +80,10 @@ const FIELDS: &[(&str, &str)] = &[
     (
         "middle",
         r##"{"$ref":"#/$defs/ref","description":"Where the middle goes: of what a placed figure shows, in paper mm; of a label's box, in the sheet's units."}"##,
+    ),
+    (
+        "within",
+        r#"{"type":["array","null"],"items":{"type":"number"},"minItems":4,"maxItems":4,"description":"Only this part of the figure: a box [least x, least y, most x, most y] in its model mm, as a measurement gives it. With view, given alone with it: that placed view shows this part, null all of it again."}"#,
     ),
     (
         "outline",

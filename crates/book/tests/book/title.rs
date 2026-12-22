@@ -51,7 +51,11 @@ impl Drawn {
             self.edit(vec![new, add("figure", "wall", Body::Path(Path::new(line, 1.0)))]);
         }
         let view = |(i, &scale)| {
-            add(page, &format!("{page}{i}"), Body::View(View { of: sid("figure"), scale, without: vec![] }))
+            add(
+                page,
+                &format!("{page}{i}"),
+                Body::View(View { of: sid("figure"), scale, without: vec![], within: None }),
+            )
         };
         self.edit(scales.iter().enumerate().map(view).collect())
     }

@@ -23,4 +23,5 @@ mod properties;
 mod reach;
 mod section;
 mod title;
+mod view_part;
 mod views;

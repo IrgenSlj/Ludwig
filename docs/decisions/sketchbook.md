@@ -271,6 +271,8 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   because Node's own gave 1.6 KB more on CI than on a Mac for the same build.
 - **Raised (V117, 2026-12-22):** the pad's gzip guard goes from 256 to 288 KiB, for layers in the book (265,822 B, 4.3 KB more), then
   blocks and families. After families a size pass, and the guard comes down to what is measured.
+- **Raised (V122, 2026-12-22):** the drafting module's guard goes from 384 to 448 KiB. A view of part of a figure took it to 396,362 B, 3.8 KB more,
+  with nothing wasteful found to cut; blocks, groups and families follow. It comes down with the pad's, after families.
 
 ## Ludwig Pad reads and writes its JSON itself, and floats round-trip exactly (2026-12-12)
 

@@ -82,6 +82,14 @@ fn content(page: &Page, alphas: &mut Vec<u32>) -> String {
 }
 
 fn mark(out: &mut String, m: &Mark, alphas: &mut Vec<u32>) {
+    if let Ink::Clip(ring) = &m.ink {
+        if ring.is_empty() {
+            return out.push_str("Q\n");
+        }
+        out.push_str("q ");
+        self::ring(out, ring);
+        return out.push_str("W n\n");
+    }
     out.push_str("q ");
     let alpha = m.colour.0 & 0xff;
     if alpha != 0xff {
@@ -105,13 +113,7 @@ fn mark(out: &mut String, m: &Mark, alphas: &mut Vec<u32>) {
         }
         Ink::Fill { rings, even_odd } => {
             let _ = write!(out, "{} rg ", rgb(m.colour));
-            for ring in rings.iter().filter(|r| r.len() > 1) {
-                let _ = write!(out, "{} m ", pt(ring[0]));
-                ring[1..].iter().for_each(|p| {
-                    let _ = write!(out, "{} l ", pt(*p));
-                });
-                out.push_str("h ");
-            }
+            rings.iter().filter(|r| r.len() > 1).for_each(|r| ring(out, r));
             out.push_str(if *even_odd { "f*" } else { "f" });
         }
         Ink::Dots { at, r } => {
@@ -119,8 +121,17 @@ fn mark(out: &mut String, m: &Mark, alphas: &mut Vec<u32>) {
             at.iter().for_each(|c| circle(out, *c, *r));
             out.push('f');
         }
+        Ink::Clip(_) => {}
     }
     out.push_str(" Q\n");
+}
+
+/// A closed ring as a path, not yet painted.
+fn ring(out: &mut String, ring: &[Point2]) {
+    for (i, p) in ring.iter().enumerate() {
+        let _ = write!(out, "{} {} ", pt(*p), if i == 0 { "m" } else { "l" });
+    }
+    out.push_str("h ");
 }
 
 fn pen(out: &mut String, colour: Rgba, width: f64, dash: &[f64]) {

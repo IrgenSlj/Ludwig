@@ -18,6 +18,8 @@ use crate::spans;
 /// How far from 1 the scale of a view's place may lie: turns are composed in floating point.
 const RIGID: f64 = 1e-9;
 
+const NO_PART: &str = "a view shows a part of its figure: a box in model mm, wider and higher than nothing";
+
 pub(super) fn live_sheet<'a>(book: &'a Book, id: &SheetId) -> Result<&'a Sheet, EditError> {
     book.sheet(id).filter(|s| !s.head.meta.deleted).ok_or_else(|| EditError::NoSheet(id.clone()))
 }
@@ -156,7 +158,10 @@ pub(super) fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
                 ))
             }
         }
-        Body::View(v) => check_scale(v.scale),
+        Body::View(v) => match v.within {
+            Some(r) if !r.is_open() => Err(EditError::Invalid(NO_PART)),
+            _ => check_scale(v.scale),
+        },
         Body::Image(i) => {
             let side = 1..=crate::model::Image::MAX;
             if crate::model::Image::named(&i.hash) && side.contains(&i.w) && side.contains(&i.h) {
@@ -239,6 +244,13 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
                 live_layer(book, layer)?;
             }
             let body = Body::View(View { without, ..view.clone() });
+            item_change(sheet, item, &|i| i.body = body.clone())
+        }
+        Edit::ShowWithin { sheet, id, within } => {
+            let item = live_item(book, index, &sheet, &id)?;
+            let Body::View(view) = &item.body else { return Err(EditError::Invalid(NO_PART)) };
+            let body = Body::View(View { within, ..view.clone() });
+            check_body(&body, item.size)?;
             item_change(sheet, item, &|i| i.body = body.clone())
         }
         Edit::DeletePart { id } => part_change(live_part(&id)?, &|p| p.meta.deleted = true),

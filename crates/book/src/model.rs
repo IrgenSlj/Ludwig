@@ -550,6 +550,8 @@ pub struct View {
     pub scale: f64,
     /// The layers it leaves out.
     pub without: Vec<LayerId>,
+    /// The part of the figure it shows, in model mm: nothing outside is drawn. `None` shows all of it.
+    pub within: Option<Rect>,
 }
 
 impl Body {
@@ -754,6 +756,13 @@ names!(Edge { Cut: "cut", Torn: "torn", Taped: "taped" });
 pub struct Rect {
     pub min: Point2,
     pub max: Point2,
+}
+
+impl Rect {
+    /// Whether it has a finite width and height, above zero.
+    pub fn is_open(&self) -> bool {
+        self.min.is_finite() && self.max.is_finite() && self.min.x < self.max.x && self.min.y < self.max.y
+    }
 }
 
 impl From<[f64; 4]> for Rect {

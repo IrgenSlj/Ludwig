@@ -58,6 +58,7 @@ export function build(parts) {
       for (let k = 2; k < pts.length; k += 2) path.lineTo(pts[k], pts[k + 1]);
       if (kind !== KIND.LINES) path.closePath();
     }
+    if (kind === KIND.CLIP) return { kind, path: runs[0].length ? path : null };
     return { kind, colour: css(rgba), width, path };
   });
 }
@@ -152,6 +153,11 @@ export function draw(g, parts, px, pictures, outline) {
         break;
       case KIND.TEXT:
         text(g, p);
+        break;
+      // The parts after one show only inside it, until one without a path.
+      case KIND.CLIP:
+        if (p.path) g.save(), g.clip(p.path);
+        else g.restore();
         break;
       case KIND.IMAGE:
         picture(g, p, px, pictures);

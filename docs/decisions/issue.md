@@ -68,6 +68,46 @@ What leaves Ludwig and what comes in: sheets, DXF, SVG and PDF, and the module t
 - **Fields:** one is done when it is left. The rows are not built anew under a field or between a press and its release.
 - **Cost, gzip:** pad 253,302 B to 257,703 of 262,144; drafting 375,650 to 383,040 of 393,216.
 
+## What a page holds: one drawing, at a scale that fits its detail (V114a, V120, 2026-12-22)
+
+- **Status:** decided by the owner, 2026-12-22. A view of a part is built (P0); the table is kept, and nothing enforces it yet.
+- **Decision.** A plan or a section has a page of its own, however many a model or an imported file holds. The scale says what the drawing is for:
+
+| Scale | For |
+|---|---|
+| 1:500 | the plot and the massing in the town |
+| 1:250 | the plot, the site, the ground |
+| 1:100, at most 1:50 | plans and sections of a concept, on A4 or A3 |
+| 1:25 | a part of the building, such as a kitchen or a stair |
+| 1:10 | an assembly |
+| 1:5 | a production detail |
+
+- **A view shows a part.** A placed view may keep a box in its figure's own millimetres. Nothing outside is drawn, and what is inside
+  stays where it lies when the box changes. The box follows the figure at any scale and turn, and dimensions read through it as before.
+- **Clipped, not cut.** The screen, PDF and SVG clip to the box, so a line's dash runs on and nothing of the figure is copied. In DXF the
+  view's window is the box; a hatch lies on the paper as lines, so those end at the edge. A window there is never turned by an odd angle: such a view shows
+  more at its corners, and the export says so.
+- **By hand and by call.** With Place view, a tap places all of a figure; a box dragged from a placed view leaves that part, with all of it shown while one
+  drags. The call takes `within`, in the form a measurement gives.
+- **Rejected:** splitting a file into figures at import: the model would no longer be one, and a wrong split could not be undone later.
+- **Would reverse:** views whose edge is not a box, such as a detail in a circle: then the box becomes an outline.
+
+## A page prints in a look: a ground rule and exceptions by layer or kind (V114b, V121, 2026-12-22)
+
+- **Status:** decided by the owner, 2026-12-22, after research (`lab/research/print-looks`). Not built: PLAN, P1 to P3.
+- **Decision.** The project keeps print looks, and a page names the one it uses. A look has a ground rule, black, grey or as drawn, and
+  exceptions, one line each: a layer or a kind of layer, and its own colour or a given one. A layer's line beats its kind's, and a kind's beats
+  the ground rule. A new page prints in black.
+- **An item's own colour** follows the ground rule too, so nothing prints in colour by accident. Weights and dashes stay the layers'.
+- **For a person** the page on screen is what prints. One picks a look in the sheet's settings, and touches a thing on the page to say how its
+  layer prints. **For an agent** one command changes a look, as a proposal. It never recolours the drawing.
+- **Small helps,** each told and undone in one step: a legend drawn from the exceptions; a warning where two layers told apart by colour alone
+  now print the same; looks to start from (permit, fire, planting), which a person can change.
+- **Why:** where a colour stands for a pen, it cannot also say what a thing is, and the table that explains it lies outside the file. Rules
+  by any criterion need an order that few can follow. Permit rules give colours by meaning: new, existing, taken down, or by material.
+- **Rejected:** a table from colour to pen; rules by any criterion; a style language; looks set on single items.
+- **Would reverse:** looks that must change weights, or a state such as new and existing that no layer holds.
+
 ## Ludwig 2D goes the shortest way to an issued drawing (V8–V10, 2026-12-15)
 
 - **Status:** accepted by the owner (Q-B, Q-C, Q-D of the plan review).

@@ -77,6 +77,7 @@ impl Proposal {
                 }
                 Edit::DeleteLayer { .. } => effects.push("removes a layer".into()),
                 Edit::LeaveOut { .. } => effects.push("changes what a view leaves out".into()),
+                Edit::ShowWithin { .. } => effects.push("changes which part of its figure a view shows".into()),
                 _ => {}
             }
         }

@@ -28,7 +28,8 @@
 //! tint), 9 image (a run of its four corners clockwise from the top left, then its hash as `bytes`, like text: the
 //! painter lays the stored picture of that hash on the corners, the colour's alpha its opacity), 10 the
 //! stretches of one stroke (rings filled together by the non-zero rule, `width` 1 where only what lies on the
-//! sheet's paper is shown, else 0).
+//! sheet's paper is shown, else 0), 11 a clip (one closed run: the parts after it show only inside, until one whose
+//! run is empty).
 //! Kind 8 is a stroked analytic path. Its payload after `width` is a start point, a closed flag, a count and
 //! dash lengths as multiples of width (f32), a span count, and spans. Each span has a flag (0 line, 1 arc) and
 //! its end. An arc adds its centre, radius and signed sweep. Two points bound the full stroke. Path points
@@ -138,12 +139,13 @@ impl<'a> Writer<'a> {
                 Geom::Lens { power, .. } => (7, *power),
                 Geom::Path { width, .. } => (8, *width),
                 Geom::Image { .. } => (9, 0.0),
+                Geom::Clip(_) => (11, 0.0),
             };
             self.u32(kind);
             self.u32(part.colour.0);
             self.f32(width);
             match &part.geom {
-                Geom::Ink(p) | Geom::Frame(p) | Geom::Dots { at: p, .. } => {
+                Geom::Ink(p) | Geom::Frame(p) | Geom::Clip(p) | Geom::Dots { at: p, .. } => {
                     self.u32(1);
                     self.run(o, p.iter().copied());
                 }

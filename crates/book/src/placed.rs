@@ -11,7 +11,7 @@ use crate::frame::Frame;
 use crate::hatch;
 use crate::hit::{Bounds, Shape, path_bounds};
 use crate::layer::LayerId;
-use crate::model::{Anchor, Body, Book, Dimension, Fill, Item, ItemId, Meta, Path, Pen, Place, Sheet, View};
+use crate::model::{Anchor, Body, Book, Dimension, Fill, Item, ItemId, Meta, Path, Pen, Place, Rect, Sheet, View};
 use crate::outline::line_radius;
 use crate::paint::{self, Geom, Part};
 use crate::view::CSS_PX_PER_MM;
@@ -37,25 +37,36 @@ pub fn figures(book: &Book) -> impl Iterator<Item = &Sheet> {
     book.sheets.iter().filter(|s| !s.head.meta.deleted && is_figure(s))
 }
 
-/// The middle of what a view of `figure` shows, in model mm: of the lines' and areas' own geometry, whatever pens drew
-/// them; an empty figure's origin.
-pub fn middle(figure: &Sheet) -> Point2 {
-    extent(figure).map_or(Point2::ORIGIN, |b| b.min.lerp(b.max, 0.5))
+/// The middle of what a view of `figure` shows, in model mm: of the part it is given, else of the lines' and areas' own
+/// geometry, whatever pens drew them; an empty figure's origin.
+pub fn middle(figure: &Sheet, within: Option<Rect>) -> Point2 {
+    let shown = within.map(|r| Bounds { min: r.min, max: r.max }).or_else(|| extent(figure));
+    shown.map_or(Point2::ORIGIN, |b| b.min.lerp(b.max, 0.5))
 }
 
-/// What a view of `figure` shows, in model mm, whatever pens drew it; `None` for an empty figure.
-pub(crate) fn extent(figure: &Sheet) -> Option<Bounds> {
-    let extent = |item: &Item| match &item.body {
+/// The box of a path or a hatch on its sheet, whatever pen drew it; `None` for what no view shows.
+fn boxed(item: &Item) -> Option<Bounds> {
+    match &item.body {
         Body::Path(p) => path_bounds(&p.path, item.place),
         Body::Hatch(h) => Bounds::of(h.boundary.iter().map(|&p| item.place.apply(p))),
         _ => None,
-    };
-    Bounds::of(figure.live().filter_map(extent).flat_map(|b| [b.min, b.max]))
+    }
 }
 
-/// Where a view of `figure` at 1:`scale` lies when the [`middle`] of the figure is at `at`.
-pub fn centred(figure: &Sheet, scale: f64, at: Point2) -> Place {
-    Place::translate(at.to_vec() - middle(figure).to_vec() * (1.0 / scale))
+/// What a view of the whole `figure` shows, in model mm; `None` for an empty figure.
+pub(crate) fn extent(figure: &Sheet) -> Option<Bounds> {
+    Bounds::of(figure.live().filter_map(boxed).flat_map(|b| [b.min, b.max]))
+}
+
+/// Where all of its figure lies on the page of a view item, whatever part of it shows.
+pub fn whole(book: &Book, item: &Item) -> Option<Bounds> {
+    let (all, onto) = (extent(figure(book, item)?)?, onto(item)?);
+    Bounds::of(all.ring().into_iter().map(|p| onto.apply(p)))
+}
+
+/// Where a view of `figure` lies when the [`middle`] of what it shows is at `at`.
+pub fn centred(figure: &Sheet, view: &View, at: Point2) -> Place {
+    Place::translate(at.to_vec() - middle(figure, view.within).to_vec() * (1.0 / view.scale))
 }
 
 /// The figure a view shows; `None` when it is deleted or not on a plane.
@@ -82,6 +93,13 @@ pub fn onto(item: &Item) -> Option<Place> {
 
 fn at_scale(view: &View, place: Place) -> Place {
     place.after(&Place { a: 1.0 / view.scale, b: 0.0, t: Vec2::ZERO })
+}
+
+/// The corners on the page of the part a view shows, counter-clockwise; `None` when it shows all of its figure.
+pub(crate) fn window(view: &View, place: Place) -> Option<[Point2; 4]> {
+    let Rect { min, max } = view.within?;
+    let onto = at_scale(view, place);
+    Some([min, Point2::new(max.x, min.y), max, Point2::new(min.x, max.y)].map(|p| onto.apply(p)))
 }
 
 /// Where a dimension's constructions are made.
@@ -156,10 +174,13 @@ pub fn seen(book: &Book, item: &Item) -> u64 {
 /// A path of the figure as a tool would leave it, by its item's id, to show in the view before it is kept.
 pub type Swap<'a> = Option<(&'a ItemId, &'a Path)>;
 
-/// The figure's items as they lie on the page, each at the widths and spacing it has on paper.
+/// The figure's items as they lie on the page, each at the widths and spacing it has on paper, but for those wholly
+/// outside the part the view shows.
 fn laid<'a>(book: &'a Book, view: &'a View, place: Place, swap: Swap<'a>) -> impl Iterator<Item = Item> + 'a {
     let onto = at_scale(view, place);
-    drawn(book, view).map(move |item| {
+    let part = view.within.map(|r| Bounds { min: r.min, max: r.max });
+    let there = move |item: &&Item| part.is_none_or(|part| boxed(item).is_some_and(|b| b.overlaps(&part)));
+    drawn(book, view).filter(there).map(move |item| {
         let mut item = book.dressed(item).into_owned();
         if let Some((id, path)) = swap
             && id.0 == item.meta.id
@@ -187,10 +208,14 @@ fn laid<'a>(book: &'a Book, view: &'a View, place: Place, swap: Swap<'a>) -> imp
 pub(crate) fn shape(book: &Book, view: &View, place: Place) -> Shape {
     let boxed = |s: Shape| s.bounds().map(|b| (b, s));
     let shown: Vec<_> = laid(book, view, place, None).filter_map(|i| boxed(Shape::of(book, &i))).collect();
-    if shown.is_empty() { Shape::Quad(empty(place)) } else { Shape::Seen(shown) }
+    match window(view, place) {
+        _ if shown.is_empty() => Shape::Quad(empty(view, place)),
+        Some(ring) => Shape::Framed(ring, shown),
+        None => Shape::Seen(shown),
+    }
 }
 
-/// What a view draws on its page. A frame stands for what it cannot show: nothing at all, or a hatch too fine at
+/// What a view draws on its page, clipped to the part it shows. A frame stands for what it cannot show: nothing at all, or a hatch too fine at
 /// this scale. A page prints no frame and names the item instead.
 pub fn parts(book: &Book, view: &View, place: Place, pen: Pen, swap: Swap) -> Vec<Part> {
     let frame = |ring: Vec<Point2>, colour| Part { geom: Geom::Frame(ring), colour };
@@ -213,12 +238,18 @@ pub fn parts(book: &Book, view: &View, place: Place, pen: Pen, swap: Swap) -> Ve
         }
     }
     if out.is_empty() {
-        out.push(frame(empty(place).to_vec(), paint::colour(pen)));
+        out.push(frame(empty(view, place).to_vec(), paint::colour(pen)));
+    } else if let Some(ring) = window(view, place) {
+        let clip = |ring| Part { geom: Geom::Clip(ring), colour: paint::colour(pen) };
+        out.insert(0, clip(ring.to_vec()));
+        out.push(clip(Vec::new()));
     }
     out
 }
 
-fn empty(place: Place) -> [Point2; 4] {
+/// The mark of a view that shows nothing: about its figure's origin, or the middle of the part it is given.
+fn empty(view: &View, place: Place) -> [Point2; 4] {
+    let place = window(view, place).map_or(place, |r| Place { t: r[0].lerp(r[2], 0.5).to_vec(), ..place });
     let half = Vec2::new(EMPTY, EMPTY);
     let b = Bounds { min: Point2::ORIGIN - half, max: Point2::ORIGIN + half };
     [b.min, Point2::new(b.max.x, b.min.y), b.max, Point2::new(b.min.x, b.max.y)].map(|p| place.apply(p))

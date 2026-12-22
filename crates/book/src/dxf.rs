@@ -12,6 +12,7 @@
 //! platform.
 
 use crate::cache::Derived;
+use crate::cut;
 use crate::dimension;
 use crate::hit::Bounds;
 use crate::layer::LayerDef;
@@ -335,15 +336,23 @@ impl<'a> Draw<'a> {
         else {
             return self.lose(item, "a placed view with nothing to show");
         };
-        let Bounds { min, max } = b.extent;
-        let corners = [min, Point2::new(max.x, min.y), max, Point2::new(min.x, max.y)];
-        let Some(seen) = Bounds::of(corners.map(|p| onto.apply(p))).map(|b| b.grow(EDGE)) else { return };
+        let Body::View(view) = &item.body else { return };
+        let on_paper = |b: Bounds| Bounds::of(b.ring().into_iter().map(|p| onto.apply(p)));
+        let Some(mut seen) = on_paper(b.extent).map(|b| b.grow(EDGE)) else { return };
+        if let Some(part) = view.within.and_then(|r| on_paper(Bounds { min: r.min, max: r.max })) {
+            if !part.overlaps(&seen) {
+                return self.lose(item, "a placed view with nothing to show");
+            }
+            if onto.a != 0.0 && onto.b != 0.0 {
+                self.lose(item, "the edge of a turned view, straight in the file, which shows more at its corners");
+            }
+            seen = seen.within(&part);
+        }
         let at = seen.min.lerp(seen.max, 0.5);
         let Some(middle) = onto.unapply(at) else { return };
         let turn = maths::atan2(onto.b, onto.a).to_degrees();
-        let without = if let Body::View(view) = &item.body { &view.without[..] } else { &[] };
         let layers = &self.out.layers;
-        let without = without.iter().filter_map(|id| layers.iter().position(|l| l.id == *id)).collect();
+        let without = view.without.iter().filter_map(|id| layers.iter().position(|l| l.id == *id)).collect();
         self.out.window(&Window { at, size: seen.max - seen.min, onto: middle + b.shift, scale, turn, without });
         self.hatches(item, Derived::of(book, item).parts, corner);
     }
@@ -352,12 +361,15 @@ impl<'a> Draw<'a> {
     fn hatches(&mut self, item: &Item, parts: Vec<Part>, base: &Place) {
         let (mut lines, mut fills) = (false, false);
         let look = self.look(item, HATCH);
+        let mut clip: Vec<Point2> = Vec::new();
         for part in parts {
             match part.geom {
                 Geom::Path { .. } => {}
+                Geom::Clip(ring) => clip = ring,
                 Geom::Lines { segs, width } => {
                     lines = true;
-                    for s in segs {
+                    let shown = |s| if clip.is_empty() { Some(s) } else { cut::inside(&cut::Ring(&clip), s) };
+                    for s in segs.into_iter().filter_map(shown) {
                         self.line(&look, s.map(|p| base.apply(p)), width);
                     }
                 }

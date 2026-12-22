@@ -408,11 +408,11 @@ impl ToJson for Body {
             }
             Body::View(v) => {
                 let without: Vec<&String> = v.without.iter().map(|l| &l.0).collect();
-                o.field("kind", &BodyKind::View).field("of", &v.of.0).field("scale", &v.scale).field_if(
-                    !without.is_empty(),
-                    "without",
-                    &without,
-                )
+                o.field("kind", &BodyKind::View)
+                    .field("of", &v.of.0)
+                    .field("scale", &v.scale)
+                    .field_if(!without.is_empty(), "without", &without)
+                    .field_if(v.within.is_some(), "within", &v.within)
             }
         };
     }
@@ -558,9 +558,13 @@ impl FromJson for Body {
             BodyKind::Image => Body::Image(Image { hash: f.req("hash")?, w: f.req("w")?, h: f.req("h")? }),
             BodyKind::View => {
                 let without = f.or("without", Vec::new())?.into_iter().map(LayerId).collect();
-                let view = View { of: SheetId(f.req("of")?), scale: f.req("scale")?, without };
+                let view =
+                    View { of: SheetId(f.req("of")?), scale: f.req("scale")?, without, within: f.opt("within")? };
                 if view.scale <= 0.0 {
                     return Err(Error::new("N of 1:N, above zero").in_field("scale"));
+                }
+                if view.within.is_some_and(|r| !r.is_open()) {
+                    return Err(Error::new("[least x, least y, most x, most y]").in_field("within"));
                 }
                 Body::View(view)
             }
@@ -685,7 +689,7 @@ mod tests {
         }));
         again(Body::Note(Note::label("Hall\n12.5 m²".into(), p(1.0, 1.0), 5.0)));
         again(Body::Image(crate::model::Image { hash: "0f".repeat(32), w: 1280, h: 720 }));
-        again(Body::View(View { of: SheetId("plan".into()), scale: 50.0, without: vec![] }));
+        again(Body::View(View { of: SheetId("plan".into()), scale: 50.0, without: vec![], within: None }));
     }
 
     #[test]

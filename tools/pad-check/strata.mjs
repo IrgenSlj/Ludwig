@@ -81,6 +81,27 @@ try {
     document.querySelector('#foot [title^=Layers]').click();
   });
   await wait(60);
+  // A view of the left half of its line: the painter shows no ink past the middle of the line, and all of it again after.
+  const part = (within) => {
+    const { pad, send } = window.pad;
+    pad.commit(pad.call({ id: 'place_view', args: { view: JSON.parse(pad.book()).sheets.at(-1).items[0].meta.id, within } }));
+    send({ do: 'finish' }); // paints what the call changed
+  };
+  const halves = () => {
+    const canvas = document.querySelector('canvas'), k = canvas.width / canvas.clientWidth;
+    const [, , , , x, y] = window.pad.pad.view();
+    const dark = (from) => {
+      const { data } = canvas.getContext('2d').getImageData((x + from) * k, (y - 3) * k, 40 * k, 6 * k);
+      return data.some((v, i) => i % 4 === 0 && v < 200); // a 0.25 mm line is under a pixel wide, so grey
+    };
+    return [dark(-50), dark(10)];
+  };
+  await until(tab, halves, (h) => h.join() === 'true,true', 'the whole line is painted');
+  await on(tab, part, [0, -100, 1000, 100]);
+  await until(tab, halves, (h) => h.join() === 'true,false', 'only the part the view shows is painted');
+  await on(tab, part, null);
+  await until(tab, halves, (h) => h.join() === 'true,true', 'and all of it again');
+
   const [, , , , x, y] = await on(tab, () => [...window.pad.pad.view()]);
   await tab.click(x, y);
   await on(tab, open);

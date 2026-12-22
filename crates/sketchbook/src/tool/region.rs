@@ -43,7 +43,7 @@ fn ring(shape: &Shape, tol: f64) -> Option<Vec<Point2>> {
         Shape::Area(rings) => rings.first()?.clone(),
         // A stroke that went on over another paper closes nothing on this one, and what a view shows is hatched on its
         // figure's sheet.
-        Shape::Quad(_) | Shape::Stretches(_) | Shape::Seen(_) => return None,
+        Shape::Quad(_) | Shape::Stretches(_) | Shape::Seen(_) | Shape::Framed(..) => return None,
     };
     if ring.len() > 1 && ring[0] == ring[ring.len() - 1] {
         ring.pop();

@@ -4,7 +4,7 @@
 use crate::rig::Rig;
 use crate::rig::framed::framed as rig;
 use ludwig_book::json;
-use ludwig_book::model::{Body, Item, ItemId};
+use ludwig_book::model::{Body, Item, ItemId, Rect};
 use ludwig_book::paint::Geom;
 use ludwig_book::placed;
 use ludwig_drafting::ENTRIES;
@@ -110,4 +110,70 @@ fn a_refusal_says_what_is_missing_and_leaves_the_book() {
     let mut bare = Rig::new(Catalogue::with(&ENTRIES));
     let got = run(&mut bare, r#"{"figure":"frame","scale":50,"middle":[0,0]}"#).unwrap_err();
     assert!(got.contains("no figure yet"), "{got}");
+}
+
+/// The part of the figure the first view shows.
+fn within(rig: &Rig) -> Option<Rect> {
+    let Body::View(view) = &views(rig)[0].body else { panic!("a view") };
+    view.within
+}
+
+#[test]
+fn a_call_places_a_part_by_its_own_middle_and_changes_it_later() {
+    let mut r = rig();
+    run(&mut r, r#"{"figure":"frame","scale":50,"middle":[100,80],"within":[0,0,600,1450]}"#).unwrap();
+    assert_eq!(within(&r), Some(Rect::from([0.0, 0.0, 600.0, 1450.0])));
+    let (_, _, low, high) = seen(&views(&r)[0]);
+    assert_eq!((low, high), (p(94.0, 65.5), p(118.0, 94.5)), "the left half is about (100, 80)");
+    let id = views(&r)[0].meta.id.clone();
+    run(&mut r, &format!(r#"{{"view":"{id}","within":[600,0,1200,1450]}}"#)).unwrap();
+    assert_eq!(within(&r), Some(Rect::from([600.0, 0.0, 1200.0, 1450.0])));
+    assert_eq!(seen(&views(&r)[0]).2, low, "what it shows stays where it lies");
+    run(&mut r, &format!(r#"{{"view":"{id}","within":null}}"#)).unwrap();
+    assert_eq!(within(&r), None);
+    for (args, why) in [
+        (format!(r#"{{"view":"{id}","scale":20,"within":null}}"#), "alone with `within`"),
+        (format!(r#"{{"view":"{id}","within":[600,0,0,1450]}}"#), "a box in model mm"),
+        (r#"{"view":"wall","within":[0,0,1,1]}"#.into(), "a box in model mm"),
+        (r#"{"view":"none","within":[0,0,1,1]}"#.into(), "none"),
+    ] {
+        let got = run(&mut r, &args).unwrap_err();
+        assert!(got.contains(why), "{args}: {got}");
+    }
+}
+
+#[test]
+fn a_box_dragged_over_a_placed_view_leaves_that_part_of_it() {
+    let mut r = rig();
+    run(&mut r, r#"{"figure":"frame","scale":10,"middle":[100,80]}"#).unwrap();
+    // At 1:10 the figure lies from (40, 7.5) to (160, 152.5).
+    r.cmd(r#"{"do":"pick","tool":"place_view"}"#);
+    let screen = |r: &Rig, x, y| r.pad.viewport().to_screen(p(x, y));
+    let (from, to) = (screen(&r, 50.0, 20.0), screen(&r, 90.0, 140.0));
+    r.ev(Phase::Down, from);
+    r.ev(Phase::Move, from.lerp(to, 0.5));
+    r.ev(Phase::Move, to);
+    let draft = r.pad.take_scene().draft.unwrap();
+    assert_eq!(draft.hidden.len(), 1, "the view itself steps back");
+    let all = draft.parts.iter().filter(|p| matches!(p.geom, Geom::Path { .. })).count();
+    assert_eq!(all, 2, "and all of its figure shows under the box");
+    r.ev(Phase::Up, to);
+    let part = within(&r).expect("a part");
+    let want = Rect::from([100.0, 125.0, 500.0, 1325.0]);
+    assert!((part.min - want.min).length() < 1e-6 && (part.max - want.max).length() < 1e-6, "{part:?}");
+    assert_eq!(views(&r).len(), 1, "no second view is placed");
+    // A box may begin where the figure is no longer seen, so a part grows as well as shrinks.
+    let (from, to) = (screen(&r, 150.0, 150.0), screen(&r, 45.0, 10.0));
+    r.ev(Phase::Down, from);
+    r.ev(Phase::Move, to);
+    let draft = r.pad.take_scene().draft.unwrap();
+    assert!(!draft.parts.iter().any(|p| matches!(p.geom, Geom::Clip(_))), "all of it shows, not the part from before");
+    r.ev(Phase::Up, to);
+    let part = within(&r).expect("a part");
+    assert!((part.max - p(1100.0, 1425.0)).length() < 1e-6 && (part.min - p(50.0, 25.0)).length() < 1e-6, "{part:?}");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert!((within(&r).unwrap().min - want.min).length() < 1e-6, "one step each");
+    // A tap there places another, as before.
+    r.pick(p(100.0, 80.0));
+    assert_eq!(views(&r).len(), 2);
 }

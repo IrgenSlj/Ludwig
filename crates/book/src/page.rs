@@ -52,6 +52,8 @@ pub enum Ink {
     Fill { rings: Vec<Vec<Point2>>, even_odd: bool },
     /// Round dots of radius `r`.
     Dots { at: Vec<Point2>, r: f64 },
+    /// The marks after it show only inside this closed ring, until an empty one.
+    Clip(Vec<Point2>),
 }
 
 /// Why a sheet has no page.
@@ -132,6 +134,7 @@ fn ink(geom: &Geom, rect: &Rect) -> Result<Option<Ink>, Refused> {
         Geom::Ink(ring) => Ink::Fill { rings: vec![all(ring)], even_odd: false },
         Geom::Rings(rings) => Ink::Fill { rings: rings.iter().map(|r| all(r)).collect(), even_odd: true },
         Geom::Dots { at, r } => Ink::Dots { at: all(at), r: *r },
+        Geom::Clip(ring) => Ink::Clip(all(ring)),
         Geom::Text { .. } | Geom::Image { .. } | Geom::Frame(_) | Geom::Lens { .. } => return Ok(None),
     }))
 }

@@ -25,11 +25,8 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **The list of layers (R2b).** On the test site: the layers key, between Model and Sheets. To look at: a line in the layer's look on
   its row, an eye and a lock; Edit with kind, weight, line and colour; a star when the pen has something of its own; the
   heading that names the view while one is selected. Until you say otherwise it stays.
-- **A view of part of a figure (V114a).** One file often holds several plans and sections. Proposed: a placed view can have a frame,
-  drawn as a rectangle over the figure; the page shows only what is inside, at the view's scale, and dimensions still find their points.
-  The other way is to split such a file into several figures at import.
-- **Printing in black (V114b).** Proposed: a page has a choice, in colour or in black, for the PDF, the SVG and the screen alike. Weights and
-  dashes stay, solid areas become greys. The layers keep their colours, so nothing in the drawing changes. Which should a new page start with?
+- **What a page holds (V120).** The table of scales is kept. Still to be detailed by the owner: how much is drawn at each scale, and the usual
+  paper of each kind of drawing. Nothing waits on it: P1 to P3 build the print look without it.
 - **The new letters (D1c).** Greek, and the accents of German, French, Italian and Spanish, drawn by us. Type a few words with the text key
   and say which shapes you would change. Until then they stay.
 - **The agent's look (N3.7d).** The design prompt is written (V90). Two parts hold the build: how a proposal shows on the
@@ -120,7 +117,7 @@ The speed term of the smoothing (1€ β) and pen prediction wait for recorded t
 
 ## Ledger
 
-The rows live in three files, by area; a new row goes at the end of its section there:
+The rows live in four files, by area; a new row goes at the end of its section there:
 
 - [Sketchbook](backlog/sketchbook.md): A–K, input, buttons, context bar, instruments, media, paper, scale, fills,
   diagrams, coordinates, extension.
@@ -128,3 +125,5 @@ The rows live in three files, by area; a new row goes at the end of its section 
   modules.
 - [Engineering and the agent](backlog/engineering.md): Q–V, base and kernel, engineering, hosting, the model and
   agent, session follow-through, plan review.
+- [The project, its sheets and files](backlog/project.md): V93 on, the linked project, layers, blocks, sheets, printing,
+  exchange.

@@ -93,6 +93,20 @@ fn the_stretches_of_a_stroke_are_sent_with_their_cut() {
     }
 }
 
+/// A clip is sent as its ring, and its end as one ring of no points, so what a view shows of a part is cut on screen.
+#[test]
+fn a_clip_is_sent_as_its_ring_and_ends_with_an_empty_one() {
+    let ring = vec![Point2::new(1.0, 1.0), Point2::new(5.0, 1.0), Point2::new(5.0, 4.0)];
+    let clip = |ring: &[Point2]| Part { geom: Geom::Clip(ring.to_vec()), colour: Rgba(0xff) };
+    let up = Upsert { handle: 2, sheet: 1, parts: vec![clip(&ring), clip(&[])] };
+    let mut b = Vec::new();
+    wire::encode(&Delta { upserts: vec![up], ..Delta::default() }, &mut b);
+    let mut r = Reader { b: &b, at: records(&b)[0].1 };
+    assert_eq!((r.u32(), r.u32()), (2, 1));
+    let o = Point2::new(r.f64(), r.f64());
+    assert_eq!(r.parts(o), [(11, 0xff, vec![ring], None), (11, 0xff, vec![vec![]], None)]);
+}
+
 /// The draft's parts on another sheet follow the draft, each with its own origin.
 #[test]
 fn a_draft_over_two_sheets_is_two_records() {

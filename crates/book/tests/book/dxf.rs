@@ -67,7 +67,12 @@ pub fn book() -> Book {
     let edits = vec![
         Edit::AddSheet { id: page.clone(), name: "Page".into(), kind: SheetKind::Paper, anchor: Anchor::PAGE },
         Edit::AddSheet { id: figure.clone(), name: "Frame".into(), kind: SheetKind::Paper, anchor: view },
-        add(&page, "view", Pen::default(), Body::View(View { of: figure.clone(), scale: 20.0, without: vec![] })),
+        add(
+            &page,
+            "view",
+            Pen::default(),
+            Body::View(View { of: figure.clone(), scale: 20.0, without: vec![], within: None }),
+        ),
         add(&figure, "arch", Pen::default(), arch()),
         add(&figure, "axis", dashed, path(p(600.0, -100.0), &[Span::Line { to: p(600.0, 1700.0) }])),
         add(&figure, "hole", Pen::default(), Body::Path(Path::new(hole, 1.0))),

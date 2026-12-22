@@ -1,12 +1,15 @@
 //! Place view by pick and by call: a figure shown on the page at 1:N, its middle where it is put (PLAN L3). A figure
 //! is a sheet on a plane, in model mm (decision "The project is a book, and a page shows a figure through a placed
-//! view"); the view only names it, so each view of it follows every change.
+//! view"); the view only names it, so each view of it follows every change. It may show a part of the figure alone: a box
+//! dragged over a placed one, or `within` in the call.
 
 use crate::refs::{Ref, TOL};
 use crate::tool::{picked, target};
 use ludwig_book::edit::Edit;
+use ludwig_book::hit::{Bounds, Window};
 use ludwig_book::json::{self, Fields, Value};
-use ludwig_book::model::{Body, Sheet, SheetId, View};
+use ludwig_book::model::{Body, Item, ItemId, Rect, Sheet, SheetId, View};
+use ludwig_book::paint::{self, SELECT};
 use ludwig_book::placed;
 use ludwig_book::scale::USUAL;
 use ludwig_sketchbook::Point2;
@@ -17,12 +20,11 @@ const NOT_PAPER: &str = "a view lies on paper with no scale of its own, as the s
 const NO_SCALE: &str = "type the scale: the N of 1:N, above zero";
 
 /// The view and its place, on one undo step.
-fn edits(cx: &mut Cx, figure: &Sheet, scale: f64, at: Point2) -> Vec<Edit> {
+fn edits(cx: &mut Cx, figure: &Sheet, view: View, at: Point2) -> Vec<Edit> {
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
-    let body = Body::View(View { of: figure.id(), scale, without: vec![] });
-    let place = placed::centred(figure, scale, at);
+    let place = placed::centred(figure, &view, at);
     vec![
-        Edit::Add { sheet: cx.sheet.clone(), id: id.clone(), pen: cx.style.pen, layer: None, body },
+        Edit::Add { sheet: cx.sheet.clone(), id: id.clone(), pen: cx.style.pen, layer: None, body: Body::View(view) },
         Edit::Place { sheet: cx.sheet.clone(), id, place },
     ]
 }
@@ -31,9 +33,18 @@ fn on_paper(cx: &Cx) -> Result<(), &'static str> {
     cx.active().filter(|s| placed::holds_views(&s.head.anchor)).map(drop).ok_or(NOT_PAPER)
 }
 
-/// `{"figure": sheet id, "scale": N, "middle": ref}`: the figure at 1:N, the middle of what it shows at a point.
+/// `{"figure": sheet id, "scale": N, "middle": ref, "within": [x0, y0, x1, y1]}`: the figure at 1:N, or only the
+/// part in that box of its own model mm, the middle of what it shows at a point. `{"view": id, "within"}` changes the
+/// part a placed one shows, and null shows all of it again.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
+    let within = fields.opt::<[f64; 4]>("within").map_err(|e| e.to_string())?.map(Rect::from);
+    if let Some(id) = fields.opt::<String>("view").map_err(|e| e.to_string())? {
+        if ["figure", "scale", "middle"].iter().any(|k| args.get(k).is_some()) {
+            return Err("`view` is given alone with `within`".into());
+        }
+        return Ok(vec![Edit::ShowWithin { sheet: cx.sheet.clone(), id: ItemId(id), within }]);
+    }
     let name: String = fields.req("figure").map_err(|e| e.to_string())?;
     let scale: f64 = fields.req("scale").map_err(|e| e.to_string())?;
     let middle: Ref = fields.req("middle").map_err(|e| e.to_string())?;
@@ -47,20 +58,24 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         return Err(NO_SCALE.into());
     }
     let at = crate::call::curves(cx).resolve(&middle, TOL).ok_or("middle does not resolve on the sheet's curves")?;
-    Ok(edits(cx, figure, scale, at))
+    let view = View { of: figure.id(), scale, without: vec![], within };
+    Ok(edits(cx, figure, view, at))
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(PlaceView { which: 0, count: 0, scale: Some(USUAL), hover: None })
+    Box::new(PlaceView { which: 0, count: 0, scale: Some(USUAL), hover: None, framing: None })
 }
 
-/// One pick puts the figure's middle on the page; Tab takes the next figure, a number its scale.
+/// One pick puts the figure's middle on the page; Tab takes the next figure, a number its scale. A box dragged from a
+/// placed one leaves only that part of it.
 struct PlaceView {
     /// The figure to show, by its place among the book's; how many there were when last looked.
     which: usize,
     count: usize,
     scale: Option<f64>,
     hover: Option<Point2>,
+    /// Where a press began on a placed view, and which: a drag from there frames it.
+    framing: Option<(Point2, ItemId)>,
 }
 
 impl PlaceView {
@@ -78,26 +93,61 @@ impl PlaceView {
         };
         let (curves, hit) = target(at, cx, None, &[]);
         let (at, _) = picked(at, &curves, hit.as_ref());
+        let view = View { of: figure.id(), scale, without: vec![], within: None };
         if place {
-            return Outcome::commit(edits(cx, figure, scale, at));
+            return Outcome::commit(edits(cx, figure, view, at));
         }
-        let view = View { of: figure.id(), scale, without: vec![] };
-        let mut parts = placed::parts(book, &view, placed::centred(figure, scale, at), cx.style.pen, None);
+        let mut parts = placed::parts(book, &view, placed::centred(figure, &view, at), cx.style.pen, None);
         parts.extend(hit.map(|s| crate::mark::mark(&s, cx.units_per_px)));
         Outcome::draft(Draft { parts, hidden: Vec::new() })
     }
+
+    /// The box from where the press began, all of the figure shown under it until it is let go.
+    fn frame(&self, to: Point2, keep: bool, cx: &mut Cx) -> Option<Outcome> {
+        let (from, id) = self.framing.as_ref()?;
+        let item = cx.active()?.item(id)?;
+        if keep {
+            let there = placed::onto(item).and_then(|onto| Some([onto.unapply(*from)?, onto.unapply(to)?]));
+            let within = there.and_then(Bounds::of).map(|b| Rect { min: b.min, max: b.max });
+            return Some(Outcome::commit(vec![Edit::ShowWithin { sheet: cx.sheet.clone(), id: id.clone(), within }]));
+        }
+        let Body::View(view) = &item.body else { return None };
+        let whole = View { within: None, ..view.clone() };
+        let mut parts = placed::parts(cx.book, &whole, item.place, cx.book.pen(item), None);
+        parts.push(paint::window(
+            &Window { from: *from, to: Point2::new(to.x.max(from.x), to.y) },
+            cx.units_per_px,
+            SELECT,
+        ));
+        Some(Outcome::draft(Draft { parts, hidden: vec![id.clone()] }))
+    }
+}
+
+/// The topmost placed view whose figure lies at a point, seen there or not.
+fn under(at: Point2, cx: &Cx) -> Option<ItemId> {
+    let views = cx.active().map(placed::views).unwrap_or_default();
+    let there = |item: &&Item| placed::whole(cx.book, item).is_some_and(|b| b.contains(&Bounds { min: at, max: at }));
+    views.into_iter().rev().find(there).map(|item| ItemId(item.meta.id.clone()))
 }
 
 impl Tool for PlaceView {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
         match *ev {
-            Event::End { p, .. } => self.choose(p.at, true, cx),
+            Event::Begin { p, .. } => {
+                self.framing = under(p.at, cx).map(|id| (p.at, id));
+                Outcome::default()
+            }
+            Event::End { p, tap } => {
+                let framed = tap.is_none().then(|| self.frame(p.at, true, cx)).flatten();
+                self.framing = None;
+                framed.unwrap_or_else(|| self.choose(p.at, true, cx))
+            }
             Event::Move { p } | Event::Hover { p } => {
                 self.hover = Some(p.at);
-                self.choose(p.at, false, cx)
+                self.frame(p.at, false, cx).unwrap_or_else(|| self.choose(p.at, false, cx))
             }
             Event::Cancel => {
-                self.hover = None;
+                (self.hover, self.framing) = (None, None);
                 Outcome::clear()
             }
             _ => Outcome::default(),

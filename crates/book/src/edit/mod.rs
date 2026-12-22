@@ -194,6 +194,12 @@ pub enum Edit {
         id: ItemId,
         without: Vec<LayerId>,
     },
+    /// The part of its figure a placed view shows, in model mm; `None` shows all of it. What it shows stays where it lies.
+    ShowWithin {
+        sheet: SheetId,
+        id: ItemId,
+        within: Option<Rect>,
+    },
 }
 
 /// Why an edit was refused. A refused batch changes nothing.
