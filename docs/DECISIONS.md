@@ -63,8 +63,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - Sketchbook: a few drawing aids, vector fills, its own light hatch (2026-12-12); its own clip reversed as "One hatch clip"
 - Sketch coordinates: a sheet stores its frame, the screen is derived (2026-12-12)
 - Sketchbook: interaction lives in the crate, the browser only paints (2026-12-12); amended as "Ludwig Pad's module budget"
-- JSON floats round-trip exactly (2026-12-12)
-- Ludwig Pad reads and writes its JSON itself (2026-12-12)
+- Ludwig Pad reads and writes its JSON itself, and floats round-trip exactly (2026-12-12)
 - Strokes are shaped in time, not in samples (2026-12-12)
 - Ludwig Pad paints the sheets with WebGL2 (2026-12-12)
 - Media are a table; a colour is not a medium (2026-12-12)

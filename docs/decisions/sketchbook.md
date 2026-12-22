@@ -157,8 +157,8 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
     of the span before it, so the ends are shared bit for bit. A path is closed when its last span ends at its
     start.
   - Its record is `{"kind": "path", "start": [x, y], "spans": [{"to": [x, y]}, {"to": [x, y], "center": [x, y],
-    "ccw": true}], "scale": s}`. Floats are written as the shortest text that reads back ("JSON floats round-trip
-    exactly"), so a file keeps every bit. A refused span is named, as `spans[2]: its end is off its circle`.
+    "ccw": true}], "scale": s}`. Floats are written as the shortest text that reads back ("Ludwig Pad
+    reads and writes its JSON itself, and floats round-trip exactly"), so a file keeps every bit. A refused span is named, as `spans[2]: its end is off its circle`.
   - The pad reads every body. It paints a path as a line of the medium's width, arcs in steps of at most 3° by
     K0's turn bisection (no sine), and hits it along that centreline. It moves a path by its place, like any
     item, and Ludwig's tools read the curves through that place. The pad's eraser never cuts a path, as it never
@@ -258,98 +258,33 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
     per item are faster for vector ink (until S6: "Ludwig Pad paints the sheets with WebGL2").
 - **Would reverse:** the input-to-ink budget missed because of the call boundary, or the module over its raw or
   gzip ceiling without a way to split it.
-- **Module budget (amendments 2026-12-12 to 2026-12-16):** the probe's 205 KB had no serde; the pad reads and
-  writes `ludwig.sketch/1` and takes JSON commands, which cost about 200 KB of a 480 KB module (S1: 512 KB raw and
-  160 KB gzip, checked by `tools/pad-check.mjs`, input p99 0.5 ms). Paper, scale, measure and prefs took it
-  from S3 to 553 KB raw (175 KB gzip) at S4, and the ceiling was raised to 640 KB / 200 KB through S8; "Ludwig Pad
-  reads and writes its JSON itself" below brought it back under 512 KB / 160 KB. Size optimisation "s" is larger
-  than "z" (594 KB). The ceilings since, all with the 512 KiB raw ceiling and the input gates (p99 under
-  1 ms) kept:
-  - 2026-12-14 (deployed Pad): the Ubuntu Pages build measured 164,545 B gzip and 431,221 B raw (macOS: 163,567 B
-    gzip) after the instrument and view changes; the shared Pad ceiling became 162 KiB, 1,343 B above the deployed
-    build. Check local and CI results before budgeting further changes.
-  - 2026-12-15 (analytic drafting): about 168 KiB gzip for Pad and 218 KiB for drafting after analytic path strokes
-    and picks, dense snap culling and the three-tangent construction; ceilings 170 KiB (Pad) and 222 KiB
-    (drafting). Analytic paths are preserved when a drawing moves between hosts. The dense snap gate checks input
-    time separately from the transfer ceilings.
-  - 2026-12-15 (M5–M6): Pad 171,680 B gzip, drafting 235,564 B; drafting ceiling 234 KiB, for the four precision
-    commands.
-  - 2026-12-15 (M7): drafting about 242 KiB gzip with the analytic corner solver, preview and proposal bindings;
-    ceiling 246 KiB. Pad stays under 170 KiB.
-  - 2026-12-16 (one measure): gzip budgets are measured at level 9 with the system zlib, through Python
-    (`tools/gzip.mjs`). Node's bundled zlib on the Pages runner measured the drafting module 1,585 B larger than
-    standard zlib did on macOS, so the same build passed locally and failed in CI.
-  - 2026-12-16 (V26, temporary): Pad 173,331 B gzip, 749 B under 170 KiB. The ceiling rises to 177 KiB
-    (181,248 B, 7,917 B of room) for the pad work queued before the size pass: N6's modes on the pad's side
-    (the mode in the session, groups by profile, the switch and its JSON, each `ops` row's modes) about 3 KiB;
-    two rounds of the owner's pad reviews at R8's rate (eight features, +1,651 B) about 3.3 KiB; 1 KiB for the
-    runner's zlib. The size map (`node tools/wasm-size.mjs pad`) gave the base: of 419 KB of code, 60.5 % is
-    `ludwig_sketchbook` (pad 11.9 %, tools 9.7 %, instruments 9.2 %, JSON 7.7 %), and 21.9 % is `Vec` and iterator
-    code from `alloc` and `core`, generic code built once per type it is used with. The size pass P1 starts there.
-    Pad features not in the queue (S6.4 onward, S7) get room when they are queued, from P1's measured base.
-  - 2026-12-16 (one hatch clip, temporary): the clip cost the pad 4,115 B (177,446 B) and the drafting module
-    2,917 B (251,662 B, 242 B under 246 KiB). The drafting module carries the pad's whole base, so V26's raise
-    applies to it too: 253 KiB (259,072 B) until P1. The section hatch takes part of the room V26 set aside for
-    N6, so P1 moves before N6.
-  - 2026-12-16 (section hatch, temporary): the material catalogue and the tool cost the drafting module 4,042 B
-    (259,359 B, 287 B over 253 KiB); the build is already at its smallest settings, so 254 KiB (260,096 B) until
-    P1, which comes next. The pad's module grew 3 B.
-  - 2026-12-16 (owner, V28): size is not a goal; performance is. Kilobytes matter only through speed or when the
-    module is unusually large. The input gate (p99 under 1 ms) and the load gate (1.5 s) bind; the size ceilings
-    become guards against unusual growth, set about half again above the modules: pad 256 KiB gzip and 768 KiB
-    raw (181,150 B and 476,598 B now), drafting 384 KiB (259,359 B), analysis 64 KiB (44,382 B). A guard is
-    raised when a feature needs it and the gates still pass, with a line here; no size pass is planned. P1 found
-    the build at its smallest settings and no lever worth its cost (`lab/research/pad-size/README.md`, "P1").
+- **Module budget (V28, 2026-12-16):** size is not a goal, speed is. The input gate (p99 under 1 ms) and the load gate (1.5 s)
+  bind. The size ceilings only guard against unusual growth: pad 256 KiB gzip and 768 KiB raw, drafting 384 KiB, analysis
+  64 KiB. Raise a guard when a feature needs it and the gates still pass, with a line here; no size pass is planned
+  (`lab/research/pad-size/README.md`, "P1"). Sizes are measured at gzip level 9 with the system zlib (`tools/gzip.mjs`),
+  because Node's own gave 1.6 KB more on CI than on a Mac for the same build.
 
-## JSON floats round-trip exactly (2026-12-12)
+## Ludwig Pad reads and writes its JSON itself, and floats round-trip exactly (2026-12-12)
 
-- **Decision:** `serde_json` is built with `float_roundtrip` in the sketchbook and the engine.
-- **Why:** the default parser can be one unit in the last place off. A saved book reloaded differently from the one
-  in memory, so merge and replay diverged. A property test (`samples_round_trip_exactly`) fails without the feature
-  and passes with it.
-- **Cost:** slower float parsing (a 3 MB book of 1000 strokes loads in about 40 ms in wasm) and about 20 KB of wasm.
-- **Amended 2026-12-12:** the sketchbook no longer uses `serde_json` (next entry). Its reader parses numbers with
-  the standard library's correctly rounded parser, and its writer prints the shortest form that reads back to the
-  same bits. `samples_round_trip_exactly` still holds, and a test checks 20 000 bit patterns both ways. The engine
-  keeps `float_roundtrip`.
-- **Amended 2026-12-13 (G4):** the reader parses numbers itself (`json::decimal`), saving 11.5 KB gzip of the pad's
-  module (the standard parser's table of powers of ten was 10.4 KB). Up to 19 digits with a power of ten within
-  ±22 it is exact (digits up to 2^53 are one rounding; more are corrected against the midpoints in 128-bit
-  integers); any other number is estimated from its leading bits and corrected with exact whole numbers. Tests
-  compare it bit for bit with the standard parser (20 000 floats
-  in shortest and long forms, 20 000 random decimals, integers, the known hard cases) and check that a midpoint goes
-  to the even neighbour. `tools/pad-check.mjs` refuses a module that links the standard parser. Cost: a common
-  number takes 49 ns natively against 13 ns, and the check's 3 MB book loads in 85 ms in wasm against 56 ms.
-
-## Ludwig Pad reads and writes its JSON itself (2026-12-12)
-
-- **Decision:** `crates/sketchbook` drops `serde` and `serde_json` for its own module `json`: a strict reader into
-  a value tree with errors that name the path (`a[1].b: expected a number, found a string`), a writer straight into
-  a string, and `ToJson`/`FromJson` beside each type. Records refuse a field given twice and ignore unknown ones.
-  Defaults are skipped on write and taken when absent. Unit enums get their names from one macro, which refuses a
-  name given twice at compile time. Floats are written by `zmij` (MIT, no dependencies), the shortest-round-trip
-  printer `serde_json` already used, so the bytes are the ones serde wrote: the golden book and chrome files did not
-  change, and the golden test now runs on wasm too.
-- **Why:** serde was 296 KB raw / 85 KB gzip of the 639 KB module (measured by building with JSON stubbed out:
-  343 KB / 119 KB), mostly per-type generated code. With the codec the module is 446 KB raw / 158 KB gzip. The S1
-  objection, a second format to keep in step, no longer applies: serde is gone, so the codec is the only
-  description of `ludwig.sketch/1`, and the golden bytes pin it.
-- **Also in the pass:** `f64::clamp` linked the float printer through its bounds message (17 KB), so a crate helper
-  (`Within`) replaces it; maps keyed by a closed enum became positional tables; the scene and the duplicate-id
-  check sort or sweep instead of hashing. Each removed tree type was 5 to 12 KB of wasm.
-- **Amendment (R7.3, 2026-12-12):** the module reached 165.9 KB gzip with sheet opacity and edit paper. Six
-  `sort_by` call sites each grew a copy of the standard sort; one crate sort (`sorted::sort_by`: positions merged
-  through one non-generic function, then applied by swaps; sorted input is left after one pass) replaced them, with
-  `{:?}` in messages and slicing that can panic. The module is 430 KB raw / 158.7 KB gzip. On 20 000 random entries
-  the crate sort takes 3.8 ms against the standard's 2.6 ms, and 0.19 ms when already sorted, the usual case for a
-  book read back.
-- **Amendment (2026-12-16):** the sort moved to `ludwig-math` for every 2D crate. The 2D kernel's own sorts had
-  cost the drafting module 4.0 KiB gzip; the root `clippy.toml` bans the standard sorts outside tests, so a new one
-  fails the lint gate.
-- **Rejected:** a post-link optimiser (a native tool in the build, and not needed); another derive-based JSON crate
-  (still a dependency and still per-type generated code, for a format we pin byte for byte anyway).
-- **Would reverse:** a second client that needs the full serde data model, or a format change that the
-  hand-written readers make error-prone. Every record has a read-back test, so neither should go unnoticed.
+- **Decision:** `crates/sketchbook` has its own module `json` in place of `serde`: a strict reader into a value tree with errors
+  that name the path (`a[1].b: expected a number, found a string`), a writer straight into a string, and
+  `ToJson`/`FromJson` beside each type. Records refuse a field given twice and ignore unknown ones. Defaults are skipped
+  on write and taken when absent. Unit enums get their names from one macro, which refuses a name given twice at
+  compile time. The codec is the only description of `ludwig.sketch/1`, and golden bytes pin it, on wasm too.
+- **Floats:** every number reads back to the same bits; otherwise a saved book differs from the one in memory, and merge and
+  replay diverge. `zmij` (MIT, no dependencies) writes the shortest form. The reader (`json::decimal`) is exact up to
+  19 digits with a power of ten within ±22, and corrects any other number with whole numbers. Tests compare it bit for
+  bit with the standard parser, and `samples_round_trip_exactly` holds. The engine keeps `serde_json` with
+  `float_roundtrip`.
+- **Why:** serde was 85 KB gzip of a 200 KB module, mostly code generated per type; the standard float parser another
+  10 KB. Cost: a common number takes 49 ns against 13 ns, and a 3 MB book loads in 85 ms in wasm against 56 ms.
+- **Guards:** `tools/pad-check.mjs` refuses a module that links the standard parser. `f64::clamp` links the float printer, so
+  `Within` replaces it. One sort, `ludwig_math::sorted::sort_by`, serves every 2D crate, because each `sort_by` call
+  grew its own copy; the root `clippy.toml` bans the standard sorts outside tests.
+- **Rejected:** a post-link optimiser (a native tool in the build, and not needed); another derive-based JSON crate (a
+  dependency, and code per type again).
+- **Would reverse:** a second client that needs the full serde data model, or a format change that the hand-written
+  readers make error-prone. Every record has a read-back test, so neither should go unnoticed.
 
 ## Strokes are shaped in time, not in samples (2026-12-12)
 

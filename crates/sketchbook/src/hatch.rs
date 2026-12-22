@@ -19,8 +19,8 @@ use ludwig_math::area::{arc_sweep, even_odd, loop_extent, loop_moments, loop_win
 use ludwig_math::num::{cos, sin};
 use ludwig_math::tol::Tol;
 
-/// CSS pixels per millimetre: the screen unit a fill's `scale` is measured in.
-pub const PX_PER_MM: f64 = 96.0 / 25.4;
+/// The screen unit a fill's `scale` is measured in.
+pub use crate::view::CSS_PX_PER_MM as PX_PER_MM;
 /// A fill whose hatch would need more lines than this per family is refused.
 pub const MAX_LINES: f64 = 20_000.0;
 /// A fill whose hatch would lay more marks than this in all is refused, and painted as its outline alone: the

@@ -27,7 +27,7 @@ closed-form areas. A fix starts with a failing regression in the owning crate. A
 the next one. A step that reaches a client says what to try on the test site, checked on the published build.
 
 **Checks.** The full checks run on the commit in the background while the next part is written; the push waits for green.
-Measured 2026-12-22: 982 tests run in 15 s and a rebuild after an edit takes 1 to 3 s, so no test is worth cutting. Waiting
+Measured 2026-12-22: 982 tests run in 15 s and a rebuild after an edit takes under 3 s, so no test is worth cutting. Waiting
 on full checks took 95 minutes of 4.9 active hours. Measure again after the linked opening.
 
 ### The linked opening (Linked 2D, Linked opening and U5 in one)
@@ -73,20 +73,23 @@ These milestones record scope and evidence. The queue above owns the order.
 
 ## 1. Qualify the 3D comparison backends
 
-Run the same headless sequence on two open-source kernel candidates: sketch, extrude, cut, instance, edit one shared dimension, section and export STEP. Include a near-coincident cut and an invalid profile. Check valid topology, dimensions within a declared tolerance, failure recovery and units after reopening the export in an independent tool. Record reference hardware, build and redistribution requirements, timings and peak memory. Record the comparison backends and measured tradeoffs once reproducible. Ludwig develops its own kernel in the order above. Machine-specific research stays local.
+One neutral runner reads `fixtures/modeling/frame-detail.json` and drives any kernel through the same eight operations: sketch,
+extrude, cut, instance, edit a shared dimension, section, STEP out and back. The values are derived by hand
+([frame-detail.md](fixtures/modeling/frame-detail.md)); six failure cases and a near-coincident cut run in fresh documents.
 
-- [x] Fixture: invented arched frame detail in `fixtures/modeling/frame-detail.md` and `.json` (`ludwig.fixture/1`). Local origin, profile 1200 × 1600 with a radius 1275 arc, depth 90, 980 × 1180 through opening edited to 1000, six occurrences at 1350 × 1750 pitch, section at z = 45, separate EPSG:28992 map conversion. Oracle values derived analytically; 0.01 mm linear, 1e-6 relative with absolute floors; six failure cases plus a nearby valid cut.
-- [x] Harness: one neutral runner that reads `frame-detail.json` and drives a candidate through the eight operations. Kernel-specific code sits behind a narrow adapter; the runner, expectations and report format are shared. The failure cases run in fresh documents and must not mutate state.
-- [x] Candidate A, Open CASCADE 7.9.3 behind the owned bridge (`crates/geometry-occt`). Shapes stay in a C++ session; Rust holds transient `ShapeKey`s; OCCT exceptions become typed `KernelError`s. 139/139 checks pass on one Mac; repeated runs give identical numbers.
-- [x] Candidate B, Truck, same fixture and runner, no special-cased operations.
-- [x] First receiving-app import: an open-source CAD application on OCCT 7.8.1 opened the millimetre and metre AP242 frame files. Both returned one valid solid, 1,200 × 1,600 × 90 mm bounds, 63,457,819.06423 mm³ volume and two R1275 circular edges.
-- [ ] Exchange: qualify second-round-trip losses through a receiving application, additional fixtures and the supported entity subset.
-- [ ] Reproduce the better run on a second machine or a clean build with the same numbers.
-- [ ] Record the reproducible baseline and retire comparison code from the product build as our own capabilities qualify. Retain independent fixtures and a separate test runner until the comparison work ends.
+- **OCCT 7.9.3 passes** 139 of 139 checks on one Mac (2026-12-09), volumes within 1e-6 mm³ (2e-5 through the metre file),
+  with identical numbers on repeated runs. Without `--features occt` the command exits 3. Another program built on OCCT
+  7.8.1 read both STEP files with the same bounds, volume and two R1275 edges.
+- **Truck 0.6 fails** 22 of 88 checks and 5 steps (`crates/geometry-truck/README.md`). It goes at step S1.
+- **Ours** passes the straight-outline fixtures; the arched one comes with S1 and S2.
+- The kernel runs on a worker thread; past `--timeout` seconds the report ends with a failing `watchdog` step.
 
-**Qualification (2026-12-09):** Preview 0 is runnable (see below). `ludwig qualify` runs the fixture end to end on OCCT 7.9.3: `pass`, 139/139 checks, volume deltas below 1e-6 mm³ (2e-5 mm³ via the metre file); without `--features occt` it exits 3. Truck 0.6 fails 22 of 88 checks plus 5 steps (`crates/geometry-truck/README.md`). The kernel runs on a worker thread; past `--timeout` seconds the report ends with a failing `watchdog` step. Timings are recorded per step; peak memory is not yet.
+Open:
 
-**Acceptance:** operations 1 to 6 and the exchange check hold within tolerance, every failure case is a typed error with the document unchanged, and the run repeats with identical numbers. Timings and peak memory are recorded per step but not yet gated; the reference budgets come from the selected candidate's reproducible run.
+- [ ] Exchange: losses on a second round trip through a receiving application, more fixtures, the supported subset.
+- [ ] The better run repeated on a second machine or a clean build with the same numbers.
+- [ ] The baseline recorded with timings and peak memory, and comparison code out of the product build as our own
+  capabilities qualify. Independent fixtures and a separate test runner stay until the comparison work ends.
 
 ## Preview 0: first testable build
 
