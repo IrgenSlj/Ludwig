@@ -1,5 +1,5 @@
-// The project's layers in Ludwig's list, in a real browser (PLAN R2b): made, picked, given a look, renamed, hidden and
-// removed with the keys of the list; the pad's list has none.
+// The project's layers in Ludwig's list, in a real browser (PLAN R2b): made, picked, given a look, renamed, hidden,
+// removed and left out of one view with the keys of the list; the pad's list has none.
 
 import { check } from './common.mjs';
 import { on, ready, served, wait } from './page.mjs';
@@ -67,6 +67,27 @@ try {
   await on(tab, press, 'Remove', '#layer-settings');
   await until(tab, shown, (s) => s.rows.join() === 'No layer', 'removed');
   await until(tab, () => document.querySelector('#layer-settings').classList.contains('on'), (o) => !o, 'and its window closes');
+
+  // One view selected: the eyes are for that view alone.
+  await on(tab, press, 'New layer');
+  await on(tab, () => {
+    const { pad, send } = window.pad;
+    const call = (id, args) => pad.commit(pad.call({ id, args }));
+    call('line', { refs: [[0, 0], [2000, 0]] });
+    const plan = pad.chrome().sheet;
+    send({ do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
+    call('place_view', { figure: plan, scale: 50, middle: [0, 0] });
+    send({ do: 'pick', tool: 'select' });
+    document.querySelector('#foot [title^=Layers]').click();
+  });
+  await wait(60);
+  const [, , , , x, y] = await on(tab, () => [...window.pad.pad.view()]);
+  await tab.click(x, y);
+  await on(tab, open);
+  const heading = () => document.querySelector('.strata').previousElementSibling.textContent;
+  await until(tab, heading, (t) => t === 'Layers in the view of Plan', 'the heading names the view');
+  await on(tab, title, 'Layer 1', 'Hide in this view');
+  await until(tab, list, (l) => l.list[0].out && !l.list[0].hidden, 'left out of the view, shown in the model');
 
   const pad = await browser.tab();
   await pad.open(url('pad'));

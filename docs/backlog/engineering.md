@@ -208,7 +208,7 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../../PLAN.md#now
 | V110 | The modelling space's look: a small ink cross at 0,0,0; no ground, only a soft shade under the solids (owner, 2026-12-22, from a picture) | Done 2026-12-22 (M2) |
 | V111 | Families are blocks with named values; research them before they are built (owner, 2026-12-22) | Yes; researched 2026-12-22 (`lab/research/blocks-and-families`); in PLAN, R5 |
 | V112 | Research the layering system for Ludwig: it is hard to make one that is not what they always are (owner, 2026-12-22) | Researched 2026-12-22 (`lab/research/layers`); decided in V113 |
-| V113 | Layers in Ludwig, under the key where the pad has its sheets, each with kind, look and visibility as options inside it (owner, 2026-12-22) | Decided 2026-12-22; in PLAN, R2a to R2c |
+| V113 | Layers in Ludwig, under the key where the pad has its sheets, each with kind, look and visibility as options inside it (owner, 2026-12-22) | R2a and R2b done 2026-12-22; DXF is R2c in PLAN |
 | V114 | Yes to taking the two real drawings to issued pages (owner, 2026-12-22) | In PLAN, R2d |
 | V115 | Work alone through all decided tasks; no careless or uninformed work; research where it helps and sharpen often (owner, 2026-12-22) | Standing rule for the steps in PLAN |
 | V116 | Stop when it makes sense (owner, 2026-12-22) | Standing rule beside V115 |

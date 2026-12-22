@@ -22,6 +22,9 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **The title block's look (D1b).** On the test site: Layers, Edit, Title block. To look at: a strip of 180 × 34 mm, 10 mm from
   the paper's edges; three rows (studio, project; drawing, number; scale, paper, date, drawn by, revision); the drawing's
   title is the sheet's name; no "approved by" and no "sheet 1 of 5". Until you say otherwise it stays.
+- **The list of layers (R2b).** On the test site: the layers key, between Model and Sheets. To look at: a line in the layer's look on
+  its row, an eye and a lock; Edit with kind, weight, line and colour; a star when the pen has something of its own; the
+  heading that names the view while one is selected. Until you say otherwise it stays.
 - **The new letters (D1c).** Greek, and the accents of German, French, Italian and Spanish, drawn by us. Type a few words with the text key
   and say which shapes you would change. Until then they stay.
 - **The agent's look (N3.7d).** The design prompt is written (V90). Two parts hold the build: how a proposal shows on the

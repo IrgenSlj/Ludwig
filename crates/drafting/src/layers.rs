@@ -87,11 +87,7 @@ fn leave_out(layer: LayerId, def: &LayerDef, view: String, change: Relayer, cx: 
     if v.without.contains(&layer) == out {
         return Ok(Vec::new());
     }
-    let mut without = v.without.clone();
-    without.retain(|l| *l != layer);
-    if out {
-        without.push(layer);
-    }
+    let without = v.leaving(&layer, out);
     cx.notes.push(format!("the view {} {}", if out { "leaves out" } else { "shows" }, def.name));
     Ok(vec![Edit::LeaveOut { sheet: cx.sheet.clone(), id, without }])
 }

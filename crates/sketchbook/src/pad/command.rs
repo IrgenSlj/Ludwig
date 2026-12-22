@@ -189,6 +189,11 @@ pub enum Command {
     DeleteLayer {
         layer: String,
     },
+    /// Leave a layer out of the selected view, or show it there again.
+    LeaveOut {
+        layer: String,
+        out: bool,
+    },
     /// The layer what is drawn goes on, and what is selected with it; `None` for none.
     PickLayer {
         layer: Option<String>,
@@ -390,6 +395,7 @@ impl Pad {
             Command::NewLayer { name } => self.new_layer(name)?,
             Command::SetLayer { layer, change } => self.set_layer(&layer, change)?,
             Command::DeleteLayer { layer } => self.delete_layer(&layer)?,
+            Command::LeaveOut { layer, out } => self.leave_out(&layer, out)?,
             Command::PickLayer { layer } => self.pick_layer(layer)?,
         }
         Ok(())

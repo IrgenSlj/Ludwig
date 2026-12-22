@@ -404,6 +404,14 @@ fn a_call_leaves_a_layer_out_of_one_view() {
     let sheet = r.pad.active_sheet().clone();
     commit(&mut r, vec![Edit::Add { sheet, id: ItemId("view".into()), pen, layer: None, body }]);
     layer(&mut r, r#"{"layer":"Walls"}"#).unwrap();
+    // A look changed on the figure is seen on the page that shows it, and the person is told.
+    let walls = r.pad.book().layer_named("Walls", None).unwrap().id();
+    let (sheet, id) = (sid("frame"), ItemId("outline".into()));
+    commit(&mut r, vec![Edit::Lay { sheet, id, layer: Some(walls), own: Own::default() }]);
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    let said = layer(&mut r, r#"{"layer":"Walls","weight":70}"#).unwrap();
+    assert!(said.contains("changes the layer Walls, shows on 1 other sheet;"), "{said}");
+    r.cmd(r#"{"do":"select","sheet":"sheet-1"}"#);
     let without = |r: &Rig| {
         let Body::View(v) = &r.sheet().item(&ItemId("view".into())).unwrap().body else { panic!("a view") };
         v.without.clone()
@@ -420,4 +428,39 @@ fn a_call_leaves_a_layer_out_of_one_view() {
     let said = layer(&mut r, r#"{"layer":"Walls","view":"view","hidden":false}"#).unwrap();
     assert!(said.contains("the view shows Walls"), "{said}");
     assert_eq!(without(&r), []);
+}
+
+#[test]
+fn with_a_view_selected_the_list_shows_and_hides_layers_in_that_view_alone() {
+    let mut r = framed();
+    let pen = r.pad.style().pen;
+    let body = Body::View(View { of: sid("frame"), scale: 50.0, without: vec![] });
+    let sheet = r.pad.active_sheet().clone();
+    commit(&mut r, vec![Edit::Add { sheet, id: ItemId("view".into()), pen, layer: None, body }]);
+    r.cmd(r#"{"do":"new_layer","name":"Walls"}"#);
+    let id = layers(&r).picked.unwrap();
+    let eye = |out: bool| format!(r#"{{"do":"leave_out","layer":"{id}","out":{out}}}"#);
+    let command = |r: &mut Rig, text: &str| r.pad.command(json::from_str(text).unwrap()).map(drop);
+    assert_eq!(layers(&r).view, None);
+    assert!(command(&mut r, &eye(true)).unwrap_err().to_string().contains("select one view"));
+
+    r.cmd(r#"{"do":"pick","tool":"select"}"#);
+    let edge = r.at(12.0, 0.0);
+    r.pick(edge);
+    assert_eq!(layers(&r).view.as_deref(), Some("frame"));
+    r.cmd(&eye(true));
+    let l = layers(&r);
+    assert!(l.list[0].out && !l.list[0].def.hidden, "left out of the view, shown in the model");
+    assert_eq!(l.view.as_deref(), Some("frame"), "it stays selected");
+    // A view lies on no layer: picking one leaves it as it is.
+    let revision = r.pad.revision();
+    r.cmd(&format!(r#"{{"do":"pick_layer","layer":"{id}"}}"#));
+    assert_eq!(r.pad.revision(), revision);
+    assert!(layer(&mut r, r#"{"layer":"Walls","items":["view"]}"#).unwrap_err().contains("lies on none"));
+    r.cmd(&eye(false));
+    assert!(!layers(&r).list[0].out);
+    r.cmd(r#"{"do":"undo"}"#);
+    r.cmd(r#"{"do":"undo"}"#);
+    let Body::View(v) = &r.sheet().item(&ItemId("view".into())).unwrap().body else { panic!("a view") };
+    assert_eq!(v.without, [], "each is one step");
 }

@@ -10,6 +10,7 @@ use crate::Vec2;
 use crate::frame::Frame;
 use crate::hatch;
 use crate::hit::{Bounds, Shape, path_bounds};
+use crate::layer::LayerId;
 use crate::model::{Anchor, Body, Book, Dimension, Fill, Item, ItemId, Meta, Path, Pen, Place, Sheet, View};
 use crate::outline::line_radius;
 use crate::paint::{self, Geom, Part};
@@ -117,6 +118,16 @@ pub fn views(sheet: &Sheet) -> Vec<&Item> {
 }
 
 impl View {
+    /// What it leaves out once `layer` is left `out` or shown again.
+    pub fn leaving(&self, layer: &LayerId, out: bool) -> Vec<LayerId> {
+        let mut without = self.without.clone();
+        without.retain(|l| l != layer);
+        if out {
+            without.push(layer.clone());
+        }
+        without
+    }
+
     /// Whether the view leaves out the layer an item of its figure lies on.
     pub(crate) fn leaves_out(&self, book: &Book, item: &Item) -> bool {
         !self.without.is_empty() && book.layer_of(item).is_some_and(|l| self.without.iter().any(|w| w.0 == l.meta.id))

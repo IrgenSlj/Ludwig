@@ -1,6 +1,6 @@
 // The project's layers in Ludwig's list (R2b), in the order they were made. A tap on a row draws on that layer and lays
 // what is selected on it; a tap on the picked one renames it. The row shows a line in the layer's look, shows or hides
-// it and locks it; EDIT opens its kind, weight, line and colour. Every change is a pad command, undone like a stroke.
+// it and locks it; while one placed view is selected, the eyes show and hide the layers in that view alone. EDIT opens its kind, weight, line and colour. Every change is a pad command, undone like a stroke.
 
 import { h, esc, rename } from './dom.js';
 import { icon, keyIcon } from './icons.js';
@@ -21,6 +21,7 @@ export class Strata {
     this.state = null;
     this.list = h('div', { class: 'list strata', role: 'list', 'aria-label': 'Layers' });
     this.popup = new Popup('layer-settings', 'Layer settings');
+    this.head = h('div', { class: 'section', role: 'status' }, 'Layers');
     this.key = h('button', { onclick: () => this.add() }, `${icon('layers', 18)}New layer`);
     this.id = null;
   }
@@ -33,12 +34,16 @@ export class Strata {
   fill() {
     const all = this.state?.layers;
     if (!all) return this.list.replaceChildren();
+    const head = all.view === null ? 'Layers' : `Layers in the view of ${all.view}`;
+    if (this.head.textContent !== head) this.head.textContent = head;
     const none = { id: null, name: 'No layer', holds: false };
     this.list.replaceChildren(...[none, ...all.list].map((l) => this.row(l, l.id === (all.picked ?? null))));
   }
 
   row(l, on) {
-    const row = h('div', { class: `sheet layer${on ? ' on' : ''}${l.hidden ? ' hidden' : ''}`, role: 'listitem' });
+    const inView = this.state.layers.view !== null;
+    const hidden = inView ? l.out : l.hidden;
+    const row = h('div', { class: `sheet layer${on ? ' on' : ''}${hidden ? ' hidden' : ''}`, role: 'listitem' });
     const name = h(
       'button',
       {
@@ -54,16 +59,17 @@ export class Strata {
     const own = Object.keys(on ? this.state.layers.own : {});
     const look = h('span', { class: 'look', title: own.length ? `The pen has its own ${own.join(' and ')}` : null });
     look.innerHTML = line(l, this.state) + (own.length ? '<b>*</b>' : '');
-    const ib = (id, title, attrs, change) => {
-      const run = () => this.send({ do: 'set_layer', layer: l.id, ...change });
+    const ib = (id, title, attrs, cmd) => {
+      const run = () => this.send({ layer: l.id, ...cmd });
       return h('button', { class: 'ib', title, 'aria-label': `${title} ${l.name}`, onclick: run, ...attrs }, icon(id, 18));
     };
+    const see = inView ? { do: 'leave_out', out: !l.out } : { do: 'set_layer', hidden: !l.hidden };
     const edit = h('button', { class: 'edit', title: 'Kind and look', 'aria-haspopup': 'dialog' }, 'Edit');
     edit.addEventListener('click', () => this.open(edit, l.id));
     row.append(
       look,
-      ib('eye', l.hidden ? 'Show' : 'Hide', { class: l.hidden ? 'ib off' : 'ib' }, { hidden: !l.hidden }),
-      ib('lock', l.locked ? 'Unlock' : 'Lock', { 'aria-pressed': String(l.locked) }, { locked: !l.locked }),
+      ib('eye', (hidden ? 'Show' : 'Hide') + (inView ? ' in this view' : ''), { class: hidden ? 'ib off' : 'ib' }, see),
+      ib('lock', l.locked ? 'Unlock' : 'Lock', { 'aria-pressed': String(l.locked) }, { do: 'set_layer', locked: !l.locked }),
       edit,
     );
     return row;

@@ -220,6 +220,9 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             let item = live_item(book, index, &sheet, &id)?;
             if let Some(layer) = &layer {
                 open_layer(live_layer(book, layer)?)?;
+                if matches!(item.body, Body::View(_)) {
+                    return Err(EditError::Invalid("a view shows layers and lies on none"));
+                }
             }
             let pen = book.pen(&item);
             let on = layer.map(|layer| Layered { layer, own });

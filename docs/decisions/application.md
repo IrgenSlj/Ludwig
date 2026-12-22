@@ -40,7 +40,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 
 ## Layers hold kind, look and visibility (V112, V113, 2026-12-22)
 
-- **Status:** decided by the owner, 2026-12-22. Being built (PLAN, R2a to R2c).
+- **Status:** decided by the owner, 2026-12-22. Built but for DXF (PLAN, R2c).
 - **Decision.** Ludwig has layers, one table for the project. A layer has a name and three options inside it. **Kind**: what lies
   on it (wall, door, dimension), or none. **Look**: line weight, dash and colour. **Visibility**: shown or hidden, and locked or not.
   An item lies on one layer or on none.
@@ -52,6 +52,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   book itself refuses a change to an item on a locked layer, by hand and by call.
 - **Visibility.** A layer hidden in the model is hidden while one draws. Each placed view keeps which layers it leaves out, so
   furniture hidden on one page still shows on another. The model's own choice does not change a page.
+  With one view selected, the list's eyes are for that view, and its heading says so.
 - **Where they are.** Under the same key as the pad's sheets and traces. In Ludwig the Model section lists the layers, each with its
   options in the row's Edit; pages stay in Sheets. The pad keeps sheets and traces and has no layers.
 - **Drawing.** The layer picked in the list takes what is drawn. A tool whose work has a kind, such as a dimension, takes the layer of

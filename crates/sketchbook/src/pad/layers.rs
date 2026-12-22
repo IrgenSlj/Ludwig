@@ -9,7 +9,7 @@ use crate::tool::catalogue::{Control, Entry};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Out, ToJson, Value};
 use ludwig_book::layer::{Kind, Layer, LayerDef, LayerId, Own};
-use ludwig_book::model::ItemId;
+use ludwig_book::model::{Body, ItemId, View};
 use ludwig_book::pen::Dash;
 use ludwig_ops::modes::Mode;
 
@@ -20,6 +20,8 @@ pub struct LayerView {
     pub def: LayerDef,
     /// Whether something selected lies on it.
     pub holds: bool,
+    /// Whether the selected view leaves it out.
+    pub out: bool,
 }
 
 /// The layers as the page lists them, with the kinds and line weights on offer.
@@ -31,6 +33,8 @@ pub struct LayersView {
     pub picked: Option<String>,
     /// What the pen in hand has of its own on the layer its marks go on.
     pub own: Own,
+    /// The figure that the one selected view shows: the list's eyes are then for that view alone.
+    pub view: Option<String>,
 }
 
 /// What a command changes of a layer; what is absent stays as it is.
@@ -206,9 +210,12 @@ impl Pad {
     /// layer's again.
     pub(super) fn pick_layer(&mut self, layer: Option<String>) -> Result<(), PadError> {
         let layer = layer.map(|id| self.live_layer(&id).map(Layer::id)).transpose()?;
+        let sheet = self.book.sheet(&self.sheet);
+        let view = |id: &ItemId| sheet.and_then(|s| s.item(id)).is_some_and(|i| matches!(i.body, Body::View(_)));
         let edits: Vec<Edit> = self
             .laid()
             .into_iter()
+            .filter(|id| !view(id))
             .map(|id| Edit::Lay { sheet: self.sheet.clone(), id, layer: layer.clone(), own: Own::default() })
             .collect();
         if !edits.is_empty() {
@@ -232,15 +239,38 @@ impl Pad {
         }
         let (sheet, laid) = (self.book.sheet(&self.sheet), self.laid());
         let on: Vec<&LayerId> = laid.iter().filter_map(|id| Some(&sheet?.item(id)?.on.as_ref()?.layer)).collect();
+        let viewed = self.viewed().map(|(_, v)| v);
         let view = |l: &Layer| {
             let id = l.id();
-            LayerView { holds: on.contains(&&id), id: id.0, def: l.def.clone() }
+            let out = viewed.is_some_and(|v| v.without.contains(&id));
+            LayerView { holds: on.contains(&&id), out, id: id.0, def: l.def.clone() }
         };
         Some(LayersView {
             list: self.book.live_layers().map(view).collect(),
             picked: self.picked().map(|l| l.id().0),
             own: self.own_in_hand(),
+            view: viewed.and_then(|v| self.book.sheet(&v.of)).map(|s| s.head.name.clone()),
         })
+    }
+
+    /// The placed view that is selected, when it alone is.
+    fn viewed(&self) -> Option<(ItemId, &View)> {
+        let [id] = &self.laid()[..] else { return None };
+        match &self.book.sheet(&self.sheet)?.item(id)?.body {
+            Body::View(view) => Some((id.clone(), view)),
+            _ => None,
+        }
+    }
+
+    /// Leaves the layer out of the selected view, or shows it there again.
+    pub(super) fn leave_out(&mut self, layer: &str, out: bool) -> Result<(), PadError> {
+        let layer = self.live_layer(layer)?.id();
+        let (id, view) = self.viewed().ok_or(PadError::Invalid("select one view first"))?;
+        if view.without.contains(&layer) == out {
+            return Ok(());
+        }
+        let edit = Edit::LeaveOut { sheet: self.sheet.clone(), id, without: view.leaving(&layer, out) };
+        self.commit_or_refuse(vec![edit])
     }
 
     /// What the pen in hand has of its own on its layer.
@@ -264,6 +294,7 @@ impl ToJson for LayersView {
             .field("list", &self.list)
             .field("picked", &self.picked)
             .field("own", &self.own)
+            .field("view", &self.view)
             .field("kinds", &Kind::ALL)
             .field("weights", &LayerDef::WEIGHTS.as_slice());
     }
@@ -281,7 +312,8 @@ impl ToJson for LayerView {
             .field("colour", &d.colour)
             .field("hidden", &d.hidden)
             .field("locked", &d.locked)
-            .field("holds", &self.holds);
+            .field("holds", &self.holds)
+            .field("out", &self.out);
     }
 }
 

@@ -51,6 +51,7 @@ enum Verb {
     SetLayer,
     DeleteLayer,
     PickLayer,
+    LeaveOut,
 }
 
 names!(Verb {
@@ -95,6 +96,7 @@ names!(Verb {
     SetLayer: "set_layer",
     DeleteLayer: "delete_layer",
     PickLayer: "pick_layer",
+    LeaveOut: "leave_out",
 });
 
 impl FromJson for Command {
@@ -172,6 +174,7 @@ impl FromJson for Command {
             Verb::NewLayer => Command::NewLayer { name: f.req("name")? },
             Verb::SetLayer => Command::SetLayer { layer: f.req("layer")?, change: Relayer::read(&f)? },
             Verb::DeleteLayer => Command::DeleteLayer { layer: f.req("layer")? },
+            Verb::LeaveOut => Command::LeaveOut { layer: f.req("layer")?, out: f.req("out")? },
             Verb::PickLayer => Command::PickLayer { layer: f.opt("layer")? },
         })
     }
