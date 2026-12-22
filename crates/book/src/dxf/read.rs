@@ -8,6 +8,7 @@
 
 mod blocks;
 
+use crate::hit::{Bounds, path_bounds};
 use crate::json::decimal;
 use crate::keyed::Keyed;
 use crate::model::{BASELINE, Body, CAPITAL, Note, Path, Place};
@@ -34,6 +35,15 @@ pub struct Drawing {
     pub unit: f64,
     /// Taken off every coordinate, in mm.
     pub moved: Vec2,
+}
+
+impl Drawing {
+    /// How wide and high its lines are, in mm; `None` when it has none.
+    pub fn size(&self) -> Option<Vec2> {
+        let bounds =
+            |item: &Drawn| if let Body::Path(p) = &item.body { path_bounds(&p.path, item.place) } else { None };
+        Bounds::of(self.items.iter().filter_map(bounds).flat_map(|b| [b.min, b.max])).map(|b| b.max - b.min)
+    }
 }
 
 /// One thing read.

@@ -121,7 +121,7 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
 - **A new figure** (L5): over a saved book the row `new_figure` makes one, and the proposal names its id to open it by. In an
   open window the row is not offered: the sheets are the person's to add to (`other_sheet`).
 - **A file read in** (D2d): over a saved book the row `import_dxf` makes a figure of a DXF file's text. The proposal counts the
-  figure's items in place of listing them, and its `notes` name what was not read, changed or moved. A file that states no
+  figure's items in place of listing them, and its `notes` tell the size and unit first, as a file may state the wrong one, then what was not read, changed or moved. A file that states no
   unit is refused until the call gives one. A big file goes in by the terminal: a model would have to write out its text.
 - **The page's side** (N3.7b, `apps/pad/beside.js`): opened by the program with a token in the address fragment, the
   page keeps one request waiting, `POST /page/next` with `X-Ludwig-Session`. The body is `{page, id, answer}` for the

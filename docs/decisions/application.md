@@ -264,7 +264,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   colours and the pen's look are not carried, line widths and dashes are.
 - **Coming in** (D2c), a file's model becomes items of a figure: lines, arcs, circles, polylines in both forms, and text as
   labels. What is not read is counted by kind and reason, and so is what is read and changed. A file without a unit is
-  refused until someone names it. A site in national coordinates is moved near the origin by whole metres, and told. Things
+  refused until someone names it. A real file stated the wrong one, so an import tells the size it comes to. A site in national coordinates is moved near the origin by whole metres, and told. Things
   on a layer that is off or frozen stay out, as whoever drew the file does not see them. Layers and colours are not kept.
 - **Blocks** (D2e) are laid out as plain items when the file is read: Ludwig has no block of its own, and a consultant's plan is
   there to be measured and traced. Changing one copy changes that one alone. A file whose blocks draw more than a million

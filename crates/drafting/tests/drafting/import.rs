@@ -41,10 +41,11 @@ fn a_file_becomes_a_figure_at_true_size_in_one_undo() {
     let p = r.pad.propose(ask(&file("9 $INSUNITS 70 6 ", WALL), "Site", None)).unwrap();
     assert_eq!(
         p.summary("import_dxf", "sheet-1"),
-        "import_dxf on sheet-1: makes the figure Site with 2 items; not read: MTEXT (2); no checks."
+        "import_dxf on sheet-1: makes the figure Site with 2 items; 3000 by 0 mm, as the file says 1 of its units is 1000 mm; \
+         not read: MTEXT (2); no checks."
     );
     let record = json::to_string(p);
-    assert!(record.contains(r#""notes":["not read: MTEXT (2)"]"#), "{record}");
+    assert!(record.contains(r#"is 1000 mm","not read: MTEXT (2)"]"#), "{record}");
     assert!(record.contains(r#""made":[]"#) && record.contains(r#""items":2"#), "{record}");
     assert_eq!(r.pad.book().sheets, before, "a proposal changes nothing");
     commit(&mut r);
@@ -94,11 +95,28 @@ fn the_line_type_is_kept_and_a_change_is_told() {
                0 LTYPE 2 HIDDEN 49 6 49 -3 0 ENDSEC 0 SECTION 2 ENTITIES \
                0 LINE 8 a 6 HIDDEN 10 0 20 0 11 30 21 0 0 CIRCLE 8 a 10 0 20 0 30 5 40 9 0 ENDSEC 0 EOF";
     let p = r.pad.propose(ask(&lines(all), "Site", None)).unwrap();
-    assert_eq!(p.notes, ["changed: CIRCLE above the plane, laid on it (1)"]);
+    assert_eq!(p.notes[1..], ["changed: CIRCLE above the plane, laid on it (1)"]);
     commit(&mut r);
     let medium = r.pad.style().pen.medium;
     let pens = r.pad.book().sheets.last().unwrap().items.iter().map(|i| (i.pen().medium, i.pen().dash));
     assert_eq!(pens.collect::<Vec<_>>(), [(medium, Dash::Dashed), (medium, Dash::Solid)]);
+}
+
+/// A real file stated millimetres and was drawn in metres. The size is told first, so that a house 37 mm wide is seen.
+#[test]
+fn the_size_and_the_unit_are_told() {
+    let mut r = framed();
+    let house = "0 LWPOLYLINE 8 a 70 1 10 1.5 20 2 10 38.1 20 2 10 38.1 20 49 0 CIRCLE 8 a 10 38.1 20 20 40 0.4 ";
+    let file = file("9 $INSUNITS 70 4 ", house);
+    let mut told = |unit: Option<&str>| r.pad.propose(ask(&file, "Site", unit)).unwrap().notes.join("; ");
+    assert_eq!(told(None), "37 by 47 mm, as the file says 1 of its units is 1 mm");
+    assert_eq!(told(Some("m")), "37000 by 47000 mm, with 1 unit of the file as 1000 mm");
+    assert_eq!(told(Some("in")), "939.8 by 1193.8 mm, with 1 unit of the file as 25.4 mm");
+    // Words alone have no size worth telling.
+    let words = lines(
+        "0 SECTION 2 HEADER 9 $INSUNITS 70 4 0 ENDSEC 0 SECTION 2 ENTITIES 0 TEXT 10 0 20 0 40 5 1 A 0 ENDSEC 0 EOF",
+    );
+    assert!(r.pad.propose(ask(&words, "Site", None)).unwrap().notes.is_empty());
 }
 
 /// Site coordinates: the drawing comes near the origin, and the note says how far it was moved.
@@ -107,7 +125,7 @@ fn a_drawing_far_out_is_moved_and_the_note_says_so() {
     let mut r = framed();
     let far = "0 LINE 8 a 10 480000 20 4200000 11 480003 21 4200000 ";
     let p = r.pad.propose(ask(&file("9 $INSUNITS 70 6 ", far), "Site", None)).unwrap();
-    assert_eq!(p.notes, ["moved by -480000, -4200000 m, as site coordinates lie outside model space"]);
+    assert_eq!(p.notes[1..], ["moved by -480000, -4200000 m, as site coordinates lie outside model space"]);
 }
 
 /// The record an agent reads stays under its 16 KiB, and the work grows with the file, not with its square.
@@ -121,8 +139,8 @@ fn a_big_file_makes_a_short_proposal() {
         .collect();
     let start = std::time::Instant::now();
     let p = r.pad.propose(ask(&file("9 $INSUNITS 70 4 ", &all), "Site", None)).unwrap();
-    assert!(p.summary("import_dxf", "sheet-1").contains("makes the figure Site with 20000 items; not read: "));
-    assert!(p.notes[0].ends_with("and 280 more kinds"), "{:?}", p.notes);
+    assert!(p.summary("import_dxf", "sheet-1").contains("makes the figure Site with 20000 items; "));
+    assert!(p.notes[1].ends_with("and 280 more kinds"), "{:?}", p.notes);
     let out = json::to_string(p);
     assert!(out.len() < 4096, "{}", out.len());
     commit(&mut r);

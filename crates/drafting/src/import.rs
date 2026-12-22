@@ -23,10 +23,19 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         None => None,
     };
     let (sheet, new) = figure::new(fields.req("name").map_err(said)?, cx)?;
-    let Drawing { items, unread, changed, moved, .. } = read::read(&text, unit).map_err(|why| match why {
+    let drawing = read::read(&text, unit).map_err(|why| match why {
         Unread::NoUnit => format!("{why}: {UNITS}"),
         _ => why.to_string(),
     })?;
+    // First, as a file may state one unit and be drawn in another: the size shows it.
+    if let Some(size) = drawing.size() {
+        let (wide, high, one) = (tenths(size.x), tenths(size.y), tenths(drawing.unit));
+        cx.notes.push(match unit {
+            None => format!("{wide} by {high} mm, as the file says 1 of its units is {one} mm"),
+            Some(_) => format!("{wide} by {high} mm, with 1 unit of the file as {one} mm"),
+        });
+    }
+    let Drawing { items, unread, changed, moved, .. } = drawing;
     if items.is_empty() {
         let why = if unread.is_empty() { String::new() } else { format!("; not read: {}", kinds(&unread)) };
         return Err(format!("nothing in the file's model can be read{why}"));
@@ -53,6 +62,12 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         }
     }
     Ok(edits)
+}
+
+/// A length to a tenth, without the standard float printer, which the page's module has no room for.
+fn tenths(mm: f64) -> String {
+    let all = (mm * 10.0).round() as i64;
+    if all % 10 == 0 { format!("{}", all / 10) } else { format!("{}.{}", all / 10, all % 10) }
 }
 
 /// `INSERT (2), LINE on a hidden layer (3)`.
