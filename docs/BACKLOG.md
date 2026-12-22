@@ -24,6 +24,8 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
   title is the sheet's name; no "approved by" and no "sheet 1 of 5". Until you say otherwise it stays.
 - **The new letters (D1c).** Greek, and the accents of German, French, Italian and Spanish, drawn by us. Type a few words with the text key
   and say which shapes you would change. Until then they stay.
+- **The ground and the origin (M2).** A picture of three looks waits for a choice: A, a ground that fades out and a small cross at
+  0,0,0 (proposed); B, a sheet of ground with an edge and a round survey mark; C, a shade alone and two fine lines that fade.
 - **Families (V109).** Proposed: a family is not a second kind of thing. It is a block that has been given named values (width
   900), rules that run one way from them, and named sets of values (its types). One thing to learn, and a block grows into a
   family without being drawn again. The rules are short text both you and the agent can read; each type is drawn and checked
