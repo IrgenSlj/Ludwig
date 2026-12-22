@@ -41,6 +41,9 @@ pub static CHAMFER: C = op("chamfer", "Chamfer", F::Sketch, T::Draw, "CHA");
 pub static MOVE_EDGE: C = op("move_edge", "Move edge", F::Sketch, T::Draw, "EDG");
 /// Keeps the loops of the region under a point as closed paths.
 pub static BOUNDARY: C = op("boundary", "Boundary", F::Sketch, T::Draw, "BO");
+/// Makes a figure: a sheet drawn in model mm, on the plan. By hand it is a key of the sheets.
+pub static NEW_FIGURE: C =
+    C::new("new_figure", "New figure", F::Sheet, T::Make, L::Instant).alias("NF").ludwig(Planned).needs(Needs::WRITE);
 /// Shows a figure, a sheet drawn in model mm, on the page at 1:N.
 pub static PLACE_VIEW: C = op("place_view", "Place view", F::Sheet, T::Draw, "PV");
 pub static MIRROR: C = on_selection("mirror", "Mirror", "MI");
@@ -95,6 +98,7 @@ pub static ROWS: &[&C] = &[
     &FILLET,
     &CHAMFER,
     &BOUNDARY,
+    &NEW_FIGURE,
     &PLACE_VIEW,
     &MIRROR,
     &ARRAY,

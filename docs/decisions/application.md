@@ -37,6 +37,9 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   others as holes, a depth, and one plane for each place it stands. It is versioned, undone and merged as an item is.
   The book checks a part when it is written and never works out its shape. A path opened or deleted later leaves the
   part as written, and the engine says why it has no shape. A book without parts keeps its bytes.
+- **Built (L5, 2026-12-22):** a program over a saved book makes a figure as the key in the sheets does (`new_figure`), so
+  it goes from an empty book to a solid on a page alone. It is a row without a tool (`Kind::Instant`) and has no key on
+  the rail. Beside a person it is not offered, by the same rule that keeps an agent on their sheet.
 - **Built (L5, last part, 2026-12-22):** the engine's own document, commands, session and file are gone, with the old 3D
   page they served. What it did that a book needs moved over: the exact section of the parts where they stand
   (`Solids::section`, by any plane) and the arched frame's checks on the independent kernel. The local server and the

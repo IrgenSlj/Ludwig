@@ -3,7 +3,7 @@
 //! an instrument or take it away, run a command at once. The rail, the keys and the agent all come in here.
 
 use super::{Pad, PadError};
-use crate::tool::catalogue::{Catalogue, Control, Entry};
+use crate::tool::catalogue::{Catalogue, Control, Entry, Kind};
 use crate::tool::{Act, Cx, Outcome, Tool};
 use ludwig_book::model::ItemId;
 use ludwig_book::pen::{Change, Opacity, Outline};
@@ -109,6 +109,9 @@ impl Pad {
     pub(super) fn start(&mut self, entry: &'static Entry) {
         if entry.cmd.needs.selection && self.tool.selection().is_empty() {
             return self.refuse("nothing is selected".into());
+        }
+        if matches!(entry.kind, Kind::Instant(_)) {
+            return self.refuse(format!("{} has a key of its own", entry.name));
         }
         if let Some(g) = self.group_of(entry) {
             self.last.insert(g.id, entry.id);

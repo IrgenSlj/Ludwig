@@ -14,6 +14,7 @@ mod corner;
 mod cut;
 mod dimension;
 mod extrude;
+mod figure;
 mod look;
 pub mod mark;
 mod move_edge;
@@ -51,7 +52,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 24] = [
+pub static ENTRIES: [Entry; 25] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -329,6 +330,13 @@ pub static ENTRIES: [Entry; 24] = [
                 r#"{"a":{"on":"end","curve":{"item":"wall"},"t":0},"b":{"on":"end","curve":{"item":"wall"},"t":1},"line":{"on":"end","curve":{"item":"beam"},"t":0},"along":0,"text":"3000"}"#,
             )),
         }),
+        medium: None,
+    },
+    Entry {
+        id: "new_figure",
+        cmd: &ludwig::NEW_FIGURE,
+        name: "New figure",
+        kind: Kind::Instant(Call::new(figure::call, r#"{"name":"Frame"}"#)),
         medium: None,
     },
     Entry {

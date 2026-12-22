@@ -25,6 +25,7 @@ impl Proposal {
             let noun = if lengths.len() == 1 { "length" } else { "lengths" };
             makes.push_str(&format!(" ({noun} {}{more})", shown.join(", ")));
         }
+        effects.extend(self.figures().map(|(_, name)| format!("makes the figure {name}")));
         for (_, part) in self.parts() {
             let holes = if part.holes.is_empty() {
                 String::new()

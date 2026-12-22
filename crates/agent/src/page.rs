@@ -11,6 +11,9 @@ use ludwig_book::inspect;
 use ludwig_sketchbook::pad::{Command, Pad, ProposalRefusal};
 use serde_json::{Value, json};
 
+/// The row that adds a sheet.
+const NEW_FIGURE: &str = "new_figure";
+
 /// The way to the open page.
 pub trait Page {
     /// Carries one question to the page and brings its answer back. Refused when no page is open (`no_page`) or none
@@ -118,8 +121,9 @@ impl<P: Page> PageDocument<P> {
 }
 
 impl<P: Page> Document for PageDocument<P> {
+    /// Without New figure: a person's sheets are theirs to add to, and an agent beside them stays on the one they are on.
     fn rows(&self) -> Vec<Row> {
-        rows(&self.copy)
+        rows(&self.copy).into_iter().filter(|r| r.id != NEW_FIGURE).collect()
     }
 
     fn open(&mut self, sheet: &str) -> Result<(), Refusal> {
@@ -157,6 +161,9 @@ impl<P: Page> Document for PageDocument<P> {
 
     fn propose(&mut self, scope: &Scope, request: &Value) -> Result<Proposed, Refusal> {
         let at = self.at(scope)?;
+        if request["id"] == NEW_FIGURE {
+            return Err(refuse("other_sheet", "ask the person to make the figure: New figure, in their sheets"));
+        }
         let mut answer = self.ask(&json!({"ask": "propose", "at": at, "request": request}))?;
         self.proposed = None;
         let summary = answer["summary"].as_str().ok_or_else(|| garbled("summary"))?.to_owned();

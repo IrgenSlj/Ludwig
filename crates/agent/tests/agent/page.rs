@@ -72,6 +72,18 @@ fn with_no_page_open_every_call_is_refused_by_name() {
     assert_eq!(doc.commit(&base, &p.id).unwrap(), base.revision + 1);
 }
 
+/// Beside a person an agent stays on their sheet, so it is not offered a new one, and is told whom to ask.
+#[test]
+fn a_new_figure_beside_a_person_is_theirs_to_make() {
+    let mut doc = open();
+    assert!(doc.rows().iter().all(|r| r.id != "new_figure") && doc.rows().iter().any(|r| r.id == "extrude"));
+    let base = read(&mut doc);
+    let refused = doc.propose(&base, &json!({"id": "new_figure", "args": {"name": "Frame"}})).unwrap_err();
+    assert_eq!(refused.code, "other_sheet");
+    assert!(refused.message.contains("ask the person"), "{}", refused.message);
+    assert_eq!(live(&mut doc).book().sheets.len(), 1);
+}
+
 /// A commit whose answer is lost has been made. Asked again it gives the receipt: one line, not two.
 #[test]
 fn a_commit_whose_answer_is_lost_is_not_made_twice() {

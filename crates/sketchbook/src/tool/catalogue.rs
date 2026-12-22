@@ -83,6 +83,8 @@ pub enum Kind {
     Desk(instrument::Kind),
     /// A host's own tool.
     Plug(Plug),
+    /// A host's command with nothing to point at: a program calls it, and a hand has a key of the page's for it.
+    Instant(Call),
 }
 
 /// A host's own tool: its id, its factory and the style controls it reads. It draws in the pen's hand, so a size
@@ -126,6 +128,21 @@ impl Call {
 
     pub fn reads(&self) -> bool {
         matches!(self.run, Run::Read(_))
+    }
+}
+
+/// Calls are the same when their examples are: a function has no identity to compare.
+impl PartialEq for Call {
+    fn eq(&self, other: &Self) -> bool {
+        self.example == other.example
+    }
+}
+
+impl Eq for Call {}
+
+impl fmt::Debug for Call {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("Call").field(&self.example).finish()
     }
 }
 
@@ -176,7 +193,7 @@ impl Kind {
     /// The style controls this kind reads, in the order they are shown.
     pub fn controls(self) -> &'static [Control] {
         match self {
-            Kind::Select | Kind::Match | Kind::Hand | Kind::Paper | Kind::Desk(_) => &[],
+            Kind::Select | Kind::Match | Kind::Hand | Kind::Paper | Kind::Desk(_) | Kind::Instant(_) => &[],
             Kind::Erase(Erase::Circle) => &[Control::Radius],
             Kind::Erase(_) => &[],
             Kind::Freehand | Kind::Polyline | Kind::Compass => {
@@ -242,6 +259,7 @@ impl Entry {
     pub fn call(&self) -> Option<Call> {
         match self.kind {
             Kind::Plug(plug) => plug.call,
+            Kind::Instant(call) => Some(call),
             Kind::Paper => Some(Call::new(crate::pad::setup_call, r#"{"format":"A4","scale":50}"#)),
             _ => None,
         }
@@ -255,7 +273,7 @@ impl Entry {
         style
     }
 
-    /// The factory: a fresh tool for this entry, or `None` for an aid on the desk.
+    /// The factory: a fresh tool for this entry, or `None` for an aid on the desk and for an instant.
     pub fn make(&self) -> Option<Box<dyn Tool>> {
         Some(match self.kind {
             Kind::Select => Box::new(Select::new()),
@@ -272,7 +290,7 @@ impl Entry {
             Kind::Compass => Box::new(Compass::new()),
             Kind::Paper => Box::new(Framer::new()),
             Kind::Plug(plug) => (plug.make)(),
-            Kind::Desk(_) => return None,
+            Kind::Desk(_) | Kind::Instant(_) => return None,
         })
     }
 
@@ -419,7 +437,8 @@ impl Catalogue {
             if all[i + 1..].iter().any(|b| b.id == e.id) {
                 faults.push(format!("{} is listed twice", e.id));
             }
-            if e.make().is_some() == e.aid().is_some() {
+            let instant = matches!(e.kind, Kind::Instant(_));
+            if e.make().is_some() == e.aid().is_some() && !instant {
                 faults.push(format!("{} is neither a tool nor an aid alone", e.id));
             }
             let own = all.iter().find(|o| o.id == e.cmd.id);
@@ -430,7 +449,11 @@ impl Catalogue {
             if e.id == e.cmd.id && e.name != e.cmd.name {
                 faults.push(format!("{} renames its command", e.id));
             }
-            let life = if e.aid().is_some() { Life::Aid } else { Life::Tool };
+            let life = match e.aid() {
+                Some(_) => Life::Aid,
+                None if instant => Life::Instant,
+                None => Life::Tool,
+            };
             // A host's plug may also bring an operator, a tool that runs over the one in hand until it is done.
             let operator = e.cmd.life == Life::Operator && matches!(e.kind, Kind::Plug(_));
             if e.cmd.life != life && !operator {

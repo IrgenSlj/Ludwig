@@ -74,9 +74,9 @@ fn rows_lists_the_callable_catalogue_and_the_reference_grammar() {
     let example = json!({"refs": [[0, 0], [3000, 0]]});
     let line = json!({"id": "line", "name": "Line", "example": example, "fields": ["refs"], "tool": "propose"});
     assert_eq!(answer["rows"][0], line);
-    assert_eq!(answer["rows"].as_array().unwrap().len(), 25);
+    assert_eq!(answer["rows"].as_array().unwrap().len(), 26);
     assert_eq!(
-        answer["rows"][24],
+        answer["rows"][25],
         json!({"id":"edit_paper","name":"Edit paper","example":{"format":"A4","scale":50},
                "fields":["format","landscape","scale"],"tool":"propose"})
     );
@@ -351,6 +351,32 @@ fn a_figure_is_extruded_and_the_part_read_back() {
     assert_eq!((&rows[0]["outline"], &rows[0]["holes"]), (&id(&outline), &json!([id(&opening)])));
     assert_eq!((rows[0]["depth"].as_f64(), rows[0]["places"].as_array().unwrap().len()), (Some(90.0), 2));
     assert_eq!(proposed["record"]["parts"], rows, "what was approved is what the book holds");
+}
+
+/// From a book with one empty page, a program alone makes the figure, draws the frame, makes it solid and shows it.
+#[test]
+fn a_program_alone_goes_from_an_empty_book_to_a_solid_on_a_page() {
+    let mut pad = pad();
+    let mut doc = PadDocument::new(&mut pad);
+    let mut t = table();
+    let mut make = |doc: &mut PadDocument<'_>, sheet: &str, row: &str, args: Value| {
+        let scope = call(&mut t, doc, "inspect", json!({"what": "items", "sheet": sheet}));
+        let on = json!({"revision": scope["revision"], "sheet": scope["sheet"], "row": row, "args": args});
+        let proposed = call(&mut t, doc, "propose", on);
+        call(&mut t, doc, "commit", json!({"proposal": proposed["proposal"]}));
+        proposed
+    };
+    let made = make(&mut doc, "sheet-1", "new_figure", json!({"name": "Frame"}));
+    let figure = made["record"]["figures"][0]["id"].as_str().expect("the proposal names the new sheet").to_owned();
+    assert_eq!(made["record"]["figures"][0]["name"], "Frame");
+    let outline = make(&mut doc, &figure, "rectangle", json!({"corners": [[0, 0], [1200, 1450]]}));
+    make(&mut doc, &figure, "rectangle", json!({"corners": [[110, 200], [1090, 1380]]}));
+    let outline = &outline["record"]["made"][0]["id"];
+    make(&mut doc, &figure, "extrude", json!({"outline": outline, "depth": 90}));
+    make(&mut doc, "sheet-1", "place_view", json!({"figure": figure, "scale": 20, "middle": [105, 150]}));
+    let book = doc.pad().book();
+    assert_eq!((book.parts.len(), book.parts[0].def.of.0.as_str()), (1, figure.as_str()));
+    assert_eq!(book.sheets[0].live().count(), 1, "the page shows it");
 }
 
 #[test]

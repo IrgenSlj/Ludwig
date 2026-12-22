@@ -30,6 +30,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("array", &["items", "columns", "rows", "spacing", "base", "count", "degrees"]),
     ("hatch", &["at", "material"]),
     ("dimension", &["view", "measures", "a", "b", "c", "line", "along", "text"]),
+    ("new_figure", &["name"]),
     ("place_view", &["figure", "scale", "middle"]),
     ("extrude", &["outline", "depth", "holes", "name", "origins"]),
     ("edit_paper", &["format", "landscape", "scale"]),
@@ -69,7 +70,7 @@ const FIELDS: &[(&str, &str)] = &[
         "holes",
         r#"{"type":"array","items":{"type":"string","minLength":1},"description":"The ids of closed paths that go right through. Omit for every closed path that lies in the outline; [] for none."}"#,
     ),
-    ("name", r#"{"type":"string","minLength":1,"description":"What the part is called."}"#),
+    ("name", r#"{"type":"string","minLength":1,"description":"What the part or the figure is called."}"#),
     (
         "origins",
         r#"{"type":"array","items":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"description":"Where it stands: the figure's origin in the model, [x,y,z] in mm, once for each occurrence. Omit for one, on the figure's own plane."}"#,

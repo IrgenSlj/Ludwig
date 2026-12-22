@@ -158,6 +158,14 @@ impl Proposal {
         })
     }
 
+    /// The figures it makes, by id and name.
+    pub fn figures(&self) -> impl Iterator<Item = (&SheetId, &str)> {
+        self.edits.iter().filter_map(|e| match e {
+            Edit::AddSheet { id, name, .. } => Some((id, name.as_str())),
+            _ => None,
+        })
+    }
+
     /// Items the validated edit removes, in edit order.
     pub fn removed(&self) -> impl Iterator<Item = &ItemId> {
         self.edits.iter().filter_map(|edit| match edit {
@@ -319,7 +327,8 @@ impl Pad {
     }
 }
 
-/// Whether an edit makes, moves or restyles marks on `sheet`, sets that sheet up, or makes a new part of it.
+/// Whether an edit makes, moves or restyles marks on `sheet`, sets that sheet up, or makes a new part of it or a new
+/// figure.
 fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
     match edit {
         Edit::Add { sheet, .. }
@@ -328,8 +337,9 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::RebuildPath { sheet, .. }
         | Edit::StyleSheet { sheet, .. }
         | Edit::ScaleSheet { sheet, .. } => sheet == on,
-        // A new part leaves every sheet as it is.
+        // A new part leaves every sheet as it is, and so does a new figure.
         Edit::AddPart { def, .. } => def.of == *on,
+        Edit::AddSheet { anchor, .. } => matches!(anchor, Anchor::View { .. }),
         _ => false,
     }
 }
@@ -388,6 +398,13 @@ impl ToJson for Proposal {
                 self.1.fields(out.obj().field("id", &self.0.0));
             }
         }
+        struct Figure<'a>(&'a SheetId, &'a str);
+        impl ToJson for Figure<'_> {
+            fn write(&self, out: &mut Out) {
+                out.obj().field("id", &self.0.0).field("name", &self.1);
+            }
+        }
+        let figures: Vec<Figure> = self.figures().map(|(id, name)| Figure(id, name)).collect();
         let made: Vec<Made> = self.made().map(|(id, b)| Made(id, b)).collect();
         let parts: Vec<Solid> = self.parts().map(|(id, def)| Solid(id, def)).collect();
         let removed: Vec<_> = self.removed().map(|id| &id.0).collect();
@@ -395,6 +412,7 @@ impl ToJson for Proposal {
         o.field("base", &self.base)
             .field("proposal", &self.id)
             .field("made", &made)
+            .field_if(!figures.is_empty(), "figures", &figures)
             .field_if(!parts.is_empty(), "parts", &parts)
             .field_if(!self.changed.is_empty(), "changed", &self.changed)
             .field_if(!removed.is_empty(), "removed", &removed)
