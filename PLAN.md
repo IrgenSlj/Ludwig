@@ -127,7 +127,9 @@ middle; the layers list Model and Sheets apart; the pad keeps its sheets and tra
 | M2 | The space looks grounded (V107) | The owner has chosen from a picture. 2D and 3D show the same quiet ground and a small mark at 0,0,0, without a grid or coloured axes. |
 | R2 | From a file to an issued page | Layers come in as line weights and colours that can be set together. Each of the two drawings goes on a page at 1:50 or 1:100 with dimensions, labels and a title block, and leaves as PDF and DXF. Each thing that is missing or awkward is a row in BACKLOG. |
 | D1e | Text on a page in standard heights (V103) | A label or dimension set by hand on a page takes the nearest of 1.8, 2.5, 3.5, 5, 7 and 10 mm at the paper's scale. The pad's sketches and an agent's typed heights stay as given. |
-| R3 | Symbols: drawn once, placed many times | Waits for the owner's word (BACKLOG). |
+| R3 | Blocks: drawn once, placed many times (V109) | A block is made from picked items and placed at a point, turned, mirrored or scaled. A change to it shows in every copy, on pages too, as one undo step. Blocks in a DXF file come in and go out as blocks. By hand and by call. |
+| R4 | Groups (V109) | Items of several layers are picked and moved as one until the group is dissolved. A copy of a group follows nothing. |
+| R5 | Families: a block with named values (V109) | Waits for the owner's word on the proposal (BACKLOG). |
 
 ### Drawings that can leave (V98)
 
