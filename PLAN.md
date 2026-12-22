@@ -11,8 +11,8 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
-- **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: the
-  print look of a page by hand (P2, P3), then D1e and blocks (R3). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+- **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: group 1
+  of [the six groups](#the-order-six-groups-v123-owner-2026-12-22), from P3. 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -30,6 +30,57 @@ the next one. A step that reaches a client says what to try on the test site, ch
 **Checks.** The full checks run on the commit in the background while the next part is written; the push waits for green.
 Measured 2026-12-22: 982 tests run in 15 s and a rebuild after an edit takes under 3 s, so no test is worth cutting. Waiting
 on full checks took 95 minutes of 4.9 active hours. Measure again after the linked opening.
+
+### The order: six groups (V123, owner, 2026-12-22)
+
+Steps that open the same code are built together. The owner's testing of the look and the use starts **after group 4**; groups 5 and 6 change
+little that shows, so they are built meanwhile. Each group: one design and research pass at its start, from the lab notes; one test scene that
+grows, a small house with a door and a window, drawn, placed, printed, and sent out and back as DXF; small commits, each with its own tests and
+breaks; one full check for each batch pushed. When only the timed check fails on a busy Mac, that check alone runs again, with the same limit.
+At the end of group 4 the owner gets one list of what to try, with the looks that wait in BACKLOG; the answers are one round of work.
+
+**1. Pages, finished** (the sheet's settings, a page's files)
+
+| Step | Work | Done when |
+|---|---|---|
+| P3 | The look's small helps | A legend drawn from the exceptions; a warning where layers told apart by colour alone print the same; permit, fire and planting to start from. |
+| D1e | Text on a page in standard heights (V103) | A label or dimension set by hand on a page takes the nearest of 1.8, 2.5, 3.5, 5, 7 and 10 mm at the paper's scale. The pad's sketches and an agent's typed heights stay as given. |
+| V114d | A new sheet in Ludwig has a paper size | It is A3, lying, until another is chosen, and can be issued at once. |
+| V114e | An agent knows where the page lies | The answers about a page give its corners, and a view is placed by them without a guess. |
+
+**2. Blocks and groups, with DXF** (the placed view's code, picking, the DXF writer opened once)
+
+| Step | Work | Done when |
+|---|---|---|
+| R3 | Blocks: drawn once, placed many times (V109) | A block is made from picked items and placed at a point, turned, mirrored or scaled. A change to it shows in every copy, on pages too, as one undo step. Blocks in a DXF file come in and go out as blocks. By hand and by call. |
+| R4 | Groups (V109) | Items of several layers are picked and moved as one until the group is dissolved. A copy of a group follows nothing. |
+| V114c | Solid areas leave in a DXF file | The 20 solid areas of the two real drawings are in the page's file, as large as in the PDF, as an independent reader has them. |
+
+**3. A section of the model on a page** (what group 2 has for a thing drawn elsewhere)
+
+| Step | Work | Done when |
+|---|---|---|
+| S1b | A section of the model on a page | The engine's exact cut of the parts is a figure a page can show at 1:N, and it follows the drawing it came from. |
+
+**4. Families, then the size pass**
+
+| Step | Work | Done when |
+|---|---|---|
+| R5 | Families: a block with named values (V109, V111) | A door and a window, made from blocks, change by typed values. Rules run one way, from values to the block's own named lines. Each type is drawn and checked before a rule is kept, and what breaks is named. By hand and by call; the agent's guess from examples comes last. Then a size pass on the pad and the drafting module, and both limits set down to what is measured (V117, V122). |
+
+**5. Solid cuts, flat and curved in one** (one design, one set of bodies, one comparison with OCCT; the flat cases pass before a curved one starts)
+
+| Step | Work | Done when |
+|---|---|---|
+| S2 | Union, cut and common of flat faces, on bodies that may have curved ones elsewhere | The arched-frame qualification passes on our kernel, STEP aside (K5). The flat frame cut from a box equals the swept one in volume, faces, winding and names. Near-coincident and touching cases give a checked body or a named refusal. First test: a box standing in the notch of a U-shaped prism is two shells. |
+| S3 | Cuts through curved faces | A round column and a curved wall with an opening match closed forms and OCCT. |
+
+**6. Apart from the rest**
+
+| Step | Work | Done when |
+|---|---|---|
+| N3.7e | An agent's address that stays (V105) | A second `ludwig draft open` of a drawing gives the same address and token, kept in the person's settings that only they can read. A taken port is said, and a flag makes a new token. |
+| D1d | Any language: a person's own fonts | The owner's idea (V102). Researched and designed; a font only fills in labels our lettering can't write (owner, 2026-12-22). A font file read in our own code, the outlines of the letters used kept in the book, and a small list to add and remove fonts. A label our lettering can write stays in it; one it can't goes, whole, to the first font with all its letters. A font that forbids embedding is refused by name. |
 
 ### The ground first (V95 to V97)
 
@@ -131,34 +182,15 @@ Done: P0, one plan or section a page (V114a, 2026-12-22). A placed view shows a 
 is clipped to it on screen and in every file. The same two drawings are nine pages at 1:100, on A3 and A4.
 Done: P1, a page prints in a look (V121, 2026-12-22): black, grey or as drawn, but for the layers and kinds its look names. The screen,
 PDF and SVG show the same colours. An agent sets it by call; a new page in Ludwig prints in black.
-
-| Step | Work | Done when |
-|---|---|---|
-| P2 | The look by hand | The sheet's settings show the looks. A touch on a thing on the page says how its layer prints, and why it prints so now. |
-| P3 | The look's small helps | A legend drawn from the exceptions; a warning where layers told apart by colour alone print the same; permit, fire and planting to start from. |
-| D1e | Text on a page in standard heights (V103) | A label or dimension set by hand on a page takes the nearest of 1.8, 2.5, 3.5, 5, 7 and 10 mm at the paper's scale. The pad's sketches and an agent's typed heights stay as given. |
-| R3 | Blocks: drawn once, placed many times (V109) | A block is made from picked items and placed at a point, turned, mirrored or scaled. A change to it shows in every copy, on pages too, as one undo step. Blocks in a DXF file come in and go out as blocks. By hand and by call. |
-| R4 | Groups (V109) | Items of several layers are picked and moved as one until the group is dissolved. A copy of a group follows nothing. |
-| R5 | Families: a block with named values (V109, V111) | A door and a window, made from blocks, change by typed values. Rules run one way, from values to the block's own named lines. Each type is drawn and checked before a rule is kept, and what breaks is named. By hand and by call; the agent's guess from examples comes last. Then a size pass on the pad, and its limit set down to what is measured (V117). |
+Done: P2, the look by hand (2026-12-22): in the sheet's settings, with a touch on the page that says how a thing prints, and why.
 
 ### Drawings that can leave (V98)
-
-| Step | Work | Done when |
-|---|---|---|
-| N3.7e | An agent's address that stays (V105) | A second `ludwig draft open` of a drawing gives the same address and token, kept in the person's settings that only they can read. A taken port is said, and a flag makes a new token. |
-| D1d | Any language: a person's own fonts | The owner's idea (V102). Researched and designed; a font only fills in labels our lettering can't write (owner, 2026-12-22). A font file read in our own code, the outlines of the letters used kept in the book, and a small list to add and remove fonts. A label our lettering can write stays in it; one it can't goes, whole, to the first font with all its letters. A font that forbids embedding is refused by name. |
 
 ### Solids with arcs, then cuts (K2b and K3 in one)
 
 Done: S1, arcs in solids (2026-12-22). Outlines may have arcs and openings may be round; the arched frame gives its fixture's values
 through the engine; what the check can't judge is refused by name. The default build runs our own kernel. The first comparison kernel
 is gone with 113 packages of 191; OCCT stays as the independent check.
-
-| Step | Work | Done when |
-|---|---|---|
-| S1b | A section of the model on a page | The engine's exact cut of the parts is a figure a page can show at 1:N, and it follows the drawing it came from. S2 and S3 come after it: no part needs a cut yet, as its holes come from the drawing. |
-| S2 | Union, cut and common of flat faces, on bodies that may have curved ones elsewhere | The arched-frame qualification passes on our kernel, STEP aside (K5). The flat frame cut from a box equals the swept one in volume, faces, winding and names. Near-coincident and touching cases give a checked body or a named refusal. First test: a box standing in the notch of a U-shaped prism is two shells. |
-| S3 | Cuts through curved faces | A round column and a curved wall with an opening match closed forms and OCCT. |
 
 ### After that
 
