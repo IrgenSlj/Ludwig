@@ -444,6 +444,21 @@ check(edgesX().join() === '1090,1090,110,110', 'one undo brings both jambs back'
 check(/edge 0: would fold over/.test(refusal(() => edgePad.call({ id: 'move_edge', args: { edges: sides.slice(0, 1), by: -980 } }))),
   'an edge moved onto the other jamb is refused by its name');
 
+const bookPad = await drafting(24, analysis);
+const pageId = bookPad.chrome().sheet;
+bookPad.command({ do: 'new_figure', name: 'Flat frame' });
+const figureId = bookPad.chrome().sheet;
+for (const corners of [[[0, 0], [1200, 1450]], [[110, 200], [1090, 1380]]]) bookPad.commit(bookPad.call({ id: 'rectangle', args: { corners } }));
+bookPad.command({ do: 'select', sheet: pageId });
+for (const [scale, middle] of [[50, [32, 34.5]], [10, [130, 180]]]) {
+  bookPad.commit(bookPad.call({ id: 'place_view', args: { figure: figureId, scale, middle } }));
+}
+const placedViews = () => JSON.parse(bookPad.book()).sheets.find(s => s.head.meta.id === pageId).items.filter(i => !i.meta.deleted);
+check(placedViews().map(i => [i.body.of, i.body.scale, ...i.place.slice(2)].join()).join(' ') === `${figureId},50,20,20 ${figureId},10,70,107.5`,
+  'one figure stands on the page at 1:50 and at 1:10, its middle where it was put');
+bookPad.command({ do: 'undo' });
+check(placedViews().length === 1, 'one undo takes a view and its place');
+
 for (let order = 0; order < 8; order++) {
   const near = await drafting(18, analysis);
   const ends = [[10, 0], [-10, 0]];

@@ -134,6 +134,8 @@ pub struct Pad {
     mode: Mode,
     program: &'static Program,
     style: Style,
+    /// Where the view was on the sheets of other units, by what those lie on.
+    away: Vec<(Anchor, Viewport)>,
     /// Screen px per mm: nominal until the screen is calibrated.
     px_per_mm: f64,
     /// How the next paper sheet and the next trace sheet are cut.
@@ -212,6 +214,7 @@ impl Pad {
             mods: Mods::default(),
             waking: Vec::new(),
             gestures: Vec::new(),
+            away: Vec::new(),
             notice: None,
             barred: None,
             values_at: None,
@@ -236,7 +239,7 @@ impl Pad {
         let made = edit::commit(&mut pad.book, &mut pad.history, vec![first], stamp);
         assert!(made.is_ok(), "a new book takes its first sheet");
         pad.history = History::default();
-        pad.scene.sync(&pad.book, &mut pad.cache);
+        pad.scene.sync(&pad.book, &pad.sheet, &mut pad.cache);
         if let Some(g) = pad.group_of(entry) {
             pad.last.insert(g.id, entry.id);
         }
@@ -502,7 +505,7 @@ impl Pad {
 
     /// Applies a tool's outcome: commits its edits as one step, shows its draft, moves the view.
     fn apply(&mut self, out: Outcome) {
-        self.scene.frame(&self.book, self.tool.framing());
+        self.scene.frame(&self.book, &self.sheet, self.tool.framing());
         if !out.edits.is_empty() {
             self.commit(out.edits);
         }
@@ -546,7 +549,7 @@ impl Pad {
         match edit::commit(&mut self.book, &mut self.history, edits, stamp) {
             Ok(()) => {
                 self.book_changed();
-                self.scene.sync(&self.book, &mut self.cache);
+                self.scene.sync(&self.book, &self.sheet, &mut self.cache);
                 self.changed.chrome = true;
                 true
             }

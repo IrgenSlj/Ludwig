@@ -189,7 +189,7 @@ impl Pad {
             if ludwig_book::edit::commit(&mut self.book, &mut self.history, edits, stamp).is_ok() {
                 self.book_changed();
                 self.history = Default::default();
-                self.scene.sync(&self.book, &mut self.cache);
+                self.scene.sync(&self.book, &self.sheet, &mut self.cache);
             }
         }
         self.go_home();

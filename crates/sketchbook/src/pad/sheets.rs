@@ -7,6 +7,7 @@ use super::command::PadError;
 use crate::Point2;
 use ludwig_book::edit::Edit;
 use ludwig_book::model::{Sheet, SheetHead, SheetId};
+use ludwig_book::view::Viewport;
 
 impl Pad {
     pub(super) fn live_sheet(&self, id: &str) -> Result<&Sheet, PadError> {
@@ -79,7 +80,7 @@ impl Pad {
         self.sheet_edit(Edit::DeleteSheet { sheet: id.clone() })?;
         if self.sheet == id {
             let i = live.iter().position(|s| *s == id).unwrap_or(0);
-            self.sheet = live[if i > 0 { i - 1 } else { 1 }].clone();
+            self.turn_to(live[if i > 0 { i - 1 } else { 1 }].clone());
         }
         Ok(())
     }
@@ -89,9 +90,29 @@ impl Pad {
     pub(super) fn work_on(&mut self, id: SheetId) {
         let id = if self.book.sheet(&id).is_some_and(|s| !s.head.meta.deleted) { Some(id) } else { self.top() };
         if let Some(id) = id.filter(|id| *id != self.sheet) {
-            self.sheet = id;
-            self.changed.chrome = true;
+            self.turn_to(id);
         }
+    }
+
+    /// Works on `id`. Sheets of other units than its own leave the screen, and the view goes back to where it was on
+    /// those that come, or home.
+    pub(super) fn turn_to(&mut self, id: SheetId) {
+        let was = self.anchor().clone();
+        self.sheet = id;
+        self.changed.chrome = true;
+        let now = self.anchor().clone();
+        if now.lies_with(&was) {
+            return;
+        }
+        self.away.retain(|(on, _)| !on.lies_with(&was));
+        self.away.push((was, self.view));
+        match self.away.iter().find(|(on, _)| on.lies_with(&now)) {
+            // The window may have another size by now.
+            Some((_, view)) => self.view = Viewport { at: self.view.at, ..*view },
+            None => self.go_home(),
+        }
+        self.changed.view = true;
+        self.scene.sync(&self.book, &self.sheet, &mut self.cache);
     }
 
     /// The topmost live sheet that shows, or the topmost live one if none shows.
@@ -102,13 +123,8 @@ impl Pad {
 
     /// The topmost opaque paper over the active sheet at this point, using the same outline the painter shows.
     fn cover(&self, p: Point2) -> Option<&SheetHead> {
-        let at = self.book.sheets.iter().position(|s| s.head.meta.id == self.sheet.0)?;
-        self.book.sheets[at + 1..]
-            .iter()
-            .rev()
-            .map(|s| &s.head)
-            .filter(|h| h.covers())
-            .find(|h| self.scene.paper_holds(&h.meta.id, p))
+        let above = self.book.shown(&self.sheet).skip_while(|s| s.head.meta.id != self.sheet.0).skip(1);
+        above.map(|s| &s.head).filter(|h| h.covers()).filter(|h| self.scene.paper_holds(&h.meta.id, p)).last()
     }
 
     /// Why the active tool may not begin at `p`: [`Self::blocked`], or a paper above that would hide the drawing. A

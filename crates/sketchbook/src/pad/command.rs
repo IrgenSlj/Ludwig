@@ -111,6 +111,10 @@ pub enum Command {
         kind: SheetKind,
         name: String,
     },
+    /// Add a figure on top, a sheet drawn in model mm, and make it active.
+    NewFigure {
+        name: String,
+    },
     /// Keep a picture as it shows: a new endless sheet at the bottom of the stack, holding the picture `w` × `h`
     /// pixels named by `hash`, laid where the screen shows its top left at `at` (screen px), `across` px wide.
     Keep {
@@ -331,6 +335,7 @@ impl Pad {
             }
             Command::Load { book } => self.load(&book)?,
             Command::NewSheet { kind, name } => self.new_sheet(kind, name)?,
+            Command::NewFigure { name } => self.new_figure(name)?,
             Command::Keep { hash, w, h, at, across, name } => self.keep(Image { hash, w, h }, at, across, name)?,
             Command::Select { sheet } => {
                 let id = SheetId(sheet);
@@ -338,8 +343,7 @@ impl Pad {
                     return Err(PadError::NoSheet(id.0));
                 }
                 self.put_down();
-                self.sheet = id;
-                self.changed.chrome = true;
+                self.turn_to(id);
             }
             Command::RenameSheet { sheet, name } => self.rename_sheet(&sheet, name)?,
             Command::SheetState { sheet, hidden, locked, opacity } => {
@@ -368,7 +372,7 @@ impl Pad {
         };
         if done {
             self.book_changed();
-            self.scene.sync(&self.book, &mut self.cache);
+            self.scene.sync(&self.book, &self.sheet, &mut self.cache);
             self.work_on(self.sheet.clone());
         }
         self.changed.chrome = true;
@@ -382,6 +386,7 @@ impl Pad {
         self.history = Default::default();
         self.cache = Default::default();
         self.scene.reset();
+        self.away.clear();
         match self.top() {
             Some(top) => self.sheet = top,
             None => {
@@ -398,7 +403,7 @@ impl Pad {
                 self.history = Default::default();
             }
         }
-        self.scene.sync(&self.book, &mut self.cache);
+        self.scene.sync(&self.book, &self.sheet, &mut self.cache);
         self.changed.chrome = true;
         self.changed.view = true;
         Ok(())

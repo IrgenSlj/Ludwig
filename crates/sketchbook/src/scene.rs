@@ -199,11 +199,11 @@ impl Scene {
     }
 
     /// Queue the difference between the book and what was sent. Prunes the cache of what is gone.
-    pub fn sync(&mut self, book: &Book, cache: &mut Cache) {
+    pub fn sync(&mut self, book: &Book, active: &SheetId, cache: &mut Cache) {
         self.pass = self.pass.wrapping_add(1);
         let pass = self.pass;
         let mut layers = Vec::new();
-        for sheet in book.sheets.iter().filter(|s| !s.head.meta.deleted && !s.head.hidden) {
+        for sheet in book.shown(active) {
             let sid = sheet.id();
             let mut slot = match self.sheets.remove(&sid.0) {
                 Some(slot) => slot,
@@ -303,15 +303,13 @@ impl Scene {
     }
 
     /// Shows a sheet's paper where a drag puts it, or as the book has it (`None`). Only the layers are sent again.
-    pub fn frame(&mut self, book: &Book, framing: Option<Framing>) {
+    pub fn frame(&mut self, book: &Book, active: &SheetId, framing: Option<Framing>) {
         if framing == self.framing {
             return;
         }
         self.framing = framing;
         let layers = book
-            .sheets
-            .iter()
-            .filter(|s| !s.head.meta.deleted && !s.head.hidden)
+            .shown(active)
             .filter_map(|s| Some(self.layer(s, self.sheets.get(&s.head.meta.id)?.handle, ground::of(&s.head))))
             .collect();
         self.queue_layers(layers);

@@ -257,7 +257,7 @@ export class Chrome {
       : 'Pick the edge to move');
     else if (s.tool === 'place_view') say.push(figure
       ? 'Pick where the middle of the figure goes · the number is the N of 1:N'
-      : 'No figure to show yet: a sheet drawn in model mm');
+      : 'No figure to show yet: New figure, in the sheets, makes one');
     else if (s.tool === 'array') say.push(ARRAYS[st.choice?.[0] ?? 0].hint);
     else if (s.tool === 'move' || s.tool === 'copy') say.push('Pick a base point, then a destination · Esc cancels');
     else if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);

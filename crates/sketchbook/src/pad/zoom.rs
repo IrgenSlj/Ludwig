@@ -8,6 +8,7 @@ use super::prefs::PX_PER_MM;
 use crate::Point2;
 use crate::gesture::ViewMove;
 use ludwig_book::model::Anchor;
+use ludwig_book::placed::{is_figure, middle};
 use ludwig_book::scale::{self, Bar, STOPS, ZOOMS};
 use ludwig_book::view::Viewport;
 
@@ -22,11 +23,17 @@ impl Pad {
         self.book.sheet(&self.sheet).map_or(&PAGE, |s| &s.head.anchor)
     }
 
-    /// The sheet's stored framing; else its paper at actual size, centred on the sheet.
+    /// The sheet's stored framing; else its paper at actual size, centred on the sheet, or a figure at its usual scale
+    /// about the middle of what is drawn.
     pub(super) fn go_home(&mut self) {
-        let head = self.book.sheet(&self.sheet).map(|s| &s.head);
+        let sheet = self.book.sheet(&self.sheet);
+        let head = sheet.map(|s| &s.head);
         self.view = match head.and_then(|h| h.home) {
             Some(h) => Viewport::from_home(&h, self.view.at, self.px_per_mm),
+            None if let Some(figure) = sheet.filter(|s| is_figure(s)) => {
+                let life = Viewport::new(middle(figure), self.view.at, self.px_per_mm);
+                life.at_scale(&figure.head.anchor, self.px_per_mm, scale::USUAL)
+            }
             None => {
                 let centre = head.and_then(|h| h.rect).map_or(Point2::default(), |r| r.min.lerp(r.max, 0.5));
                 let paper = self.anchor().paper_per_unit().unwrap_or(1.0);

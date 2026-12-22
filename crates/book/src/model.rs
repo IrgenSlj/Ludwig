@@ -651,6 +651,16 @@ impl Anchor {
         }
     }
 
+    /// Whether two sheets can lie on each other: both paper, or both on one view or table. Other sheets have other
+    /// units, so their points do not meet.
+    pub fn lies_with(&self, other: &Anchor) -> bool {
+        match (self, other) {
+            (Anchor::View { frame: a, .. }, Anchor::View { frame: b, .. }) => a == b,
+            (Anchor::Table { table: a, .. }, Anchor::Table { table: b, .. }) => a == b,
+            _ => self.paper_per_unit().is_some() && other.paper_per_unit().is_some(),
+        }
+    }
+
     /// The real distance between two sheet points, or `None` where nothing is to scale.
     pub fn measure(&self, a: Point2, b: Point2) -> Option<f64> {
         self.world_per_unit().map(|k| a.distance(b) * k)
@@ -789,6 +799,14 @@ impl Book {
     }
     pub fn sheet(&self, id: &SheetId) -> Option<&Sheet> {
         self.sheets.iter().find(|s| s.head.meta.id == id.0)
+    }
+    /// The sheets that show while `active` is worked on, bottom first: the live ones not hidden that lie with it.
+    pub fn shown(&self, active: &SheetId) -> impl Iterator<Item = &Sheet> {
+        let on = self.sheet(active).map(|s| &s.head.anchor);
+        self.sheets
+            .iter()
+            .filter(|s| !s.head.meta.deleted && !s.head.hidden)
+            .filter(move |s| on.is_none_or(|a| a.lies_with(&s.head.anchor)))
     }
     /// The kept pictures its live sheets name, by hash, each once and in order: the bytes a saved file carries.
     pub fn pictures(&self) -> Vec<&str> {

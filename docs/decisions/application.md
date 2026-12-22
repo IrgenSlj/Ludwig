@@ -33,6 +33,10 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Built (L2, 2026-12-22):** a dimension names its view once, not once a point, so one between two scales cannot be
   written down. Dragged off its curve it lets go of the curve and still reads the view's scale. When the curve, the
   figure or the view is gone it keeps its last place and says it is unresolved.
+- **Built (L3, 2026-12-22):** Place view puts the middle of what a figure shows at a picked or typed point, at 1:N. A
+  figure and a page have different units, so their points never meet: only the sheets that lie with the one worked on
+  show, and each kind keeps its own place on the screen. A new figure lies on the plan and opens at 1:50. A trace made
+  on a figure lies on it; paper made there is a page. Books of pages alone are as before.
 - **Built (L1, 2026-12-22):** a view is touched on the lines it shows, never in the space between, so an eraser on a note
   over a view leaves the view. A figure hidden on screen still shows on paper. A hatch too fine to draw at N, and an
   empty view, show as a dashed outline; the issued page prints neither and names the view as incomplete.

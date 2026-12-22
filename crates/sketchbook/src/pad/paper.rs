@@ -8,10 +8,12 @@ use super::prefs::Blank;
 use crate::Point2;
 use crate::tool::Cx;
 use ludwig_book::edit::Edit;
+use ludwig_book::frame::Frame;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{Anchor, Body, Edge, Image, Rect, SheetHead, SheetId, SheetKind};
 use ludwig_book::paper::{Format, Stock};
 use ludwig_book::pen::Pen;
+use ludwig_book::placed::is_figure;
 
 /// A change to a sheet's paper; absent fields stay as they are.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -132,15 +134,28 @@ impl Pad {
         self.commit_or_refuse(vec![Edit::ScaleSheet { sheet, scale }])
     }
 
-    /// Adds a sheet on top, cut as the last sheet of its kind was and in the frame of the active sheet, and makes
-    /// it active.
+    /// Adds a sheet on top, cut as the last sheet of its kind was, and makes it active. It lies on what the active
+    /// sheet lies on, but paper asked for on a figure is a page, to show the figure on.
     pub(super) fn new_sheet(&mut self, kind: SheetKind, name: String) -> Result<(), PadError> {
+        let anchor = match self.book.sheet(&self.sheet) {
+            Some(s) if kind == SheetKind::Trace || !is_figure(s) => s.head.anchor.clone(),
+            _ => Anchor::PAGE,
+        };
+        self.add_sheet(kind, name, anchor)
+    }
+
+    /// Adds a figure on top, on the plan, and makes it active.
+    pub(super) fn new_figure(&mut self, name: String) -> Result<(), PadError> {
+        let anchor = Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) };
+        self.add_sheet(SheetKind::Paper, name, anchor)
+    }
+
+    fn add_sheet(&mut self, kind: SheetKind, name: String, anchor: Anchor) -> Result<(), PadError> {
         self.put_down();
         let id = SheetId(format!("sheet-{}", self.ids.item(None).0));
-        let anchor = self.book.sheet(&self.sheet).map_or(Anchor::PAGE, |s| s.head.anchor.clone());
         let cut = self.cut(id.clone(), &anchor, self.blank(kind));
         self.commit_or_refuse(vec![Edit::AddSheet { id: id.clone(), name, kind, anchor }, cut])?;
-        self.sheet = id;
+        self.turn_to(id);
         Ok(())
     }
 

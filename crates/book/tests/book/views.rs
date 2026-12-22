@@ -16,7 +16,7 @@ use ludwig_book::paint::Geom;
 use ludwig_book::placed;
 use ludwig_book::refs::CurveRef;
 use ludwig_book::view::CSS_PX_PER_MM;
-use ludwig_book::{Point2, Point3, Vec2};
+use ludwig_book::{Point2, Point3, Vec2, Vec3};
 use ludwig_material::pattern::Family;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
@@ -488,4 +488,30 @@ fn a_dimension_through_a_view_goes_through_the_file_and_is_checked_against_the_f
     opening.place = Place::translate(Vec2::new(40.0, 0.0));
     let read = Book::from_json(&moved.to_json()).unwrap();
     assert!(laid(&read, "d50").unresolved && laid(&read, "d10").unresolved);
+}
+
+#[test]
+fn a_sheet_shows_with_those_it_can_lie_on() {
+    let section =
+        Frame::Plane { origin: Point3::new(0.0, 0.0, 0.0), u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, 0.0, 1.0) };
+    let table = |t: &str| Anchor::Table { table: t.into(), cells: "A1".into() };
+    let on = [
+        Anchor::PAGE,
+        Anchor::Page { scale: Some(20.0) },
+        Anchor::DrawingSheet { sheet: "a1".into() },
+        plan(),
+        Anchor::View { view: "another name".into(), frame: Frame::plan(Point3::new(0.0, 0.0, 0.0)) },
+        Anchor::View { view: "plan".into(), frame: section },
+        table("doors"),
+        table("windows"),
+    ];
+    let kinds = [0, 0, 0, 1, 1, 2, 3, 4];
+    for (a, i) in on.iter().zip(kinds) {
+        for (b, j) in on.iter().zip(kinds) {
+            assert_eq!(a.lies_with(b), i == j, "{a:?} {b:?}");
+        }
+    }
+    let (book, _) = scene();
+    let shown = |on: &str| book.shown(&sid(on)).map(|s| s.id().0).collect::<Vec<_>>();
+    assert_eq!((shown("p"), shown("plan")), (vec!["p".to_string()], vec!["plan".to_string()]));
 }

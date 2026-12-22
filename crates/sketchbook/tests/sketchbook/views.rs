@@ -50,7 +50,7 @@ fn the_scene_shows_a_figure_at_two_scales_and_follows_it() {
     commit(&mut book, &mut history, edits, Stamp { nonce: 1, at_ms: 1_797_000_000_000 }).unwrap();
 
     let (mut scene, mut cache) = (Scene::new(), Cache::default());
-    scene.sync(&book, &mut cache);
+    scene.sync(&book, &sid("p"), &mut cache);
     let handle = |scene: &Scene, on: &str, id: &str| scene.item(&sid(on), &ItemId(id.into())).unwrap();
     let (far, near) = (handle(&scene, "p", "far"), handle(&scene, "p", "near"));
     let first = scene.take();
@@ -58,17 +58,16 @@ fn the_scene_shows_a_figure_at_two_scales_and_follows_it() {
     assert!((at_50.0 - 24.0).abs() < 1e-9 && (at_10.0 - 120.0).abs() < 1e-9, "{at_50:?} {at_10:?}");
     assert_eq!(at_50.1, at_10.1, "the lines are equally wide");
 
-    scene.sync(&book, &mut cache);
+    scene.sync(&book, &sid("p"), &mut cache);
     assert!(scene.take().is_empty(), "nothing changed, so nothing is sent");
 
     let wider = Edit::Reshape { sheet: sid("plan"), id: ItemId("outline".into()), path: frame(1300.0) };
     commit(&mut book, &mut history, vec![wider], Stamp { nonce: 2, at_ms: 1_797_000_000_001 }).unwrap();
-    scene.sync(&book, &mut cache);
+    scene.sync(&book, &sid("p"), &mut cache);
     let next = scene.take();
     assert!((sent(&next, far).unwrap().0 - 26.0).abs() < 1e-9 && (sent(&next, near).unwrap().0 - 130.0).abs() < 1e-9);
     let mut handles: Vec<Handle> = next.upserts.iter().map(|u| u.handle).collect();
     sort_by(&mut handles, Ord::cmp);
-    let mut want = vec![handle(&scene, "plan", "outline"), far, near];
-    sort_by(&mut want, Ord::cmp);
-    assert_eq!(handles, want, "the ink beside the views is not sent again");
+    assert_eq!(handles, [far, near], "neither the ink beside the views nor the figure's own sheet, which is not shown");
+    assert!(scene.item(&sid("plan"), &ItemId("outline".into())).is_none());
 }

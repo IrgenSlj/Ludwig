@@ -25,10 +25,11 @@ export class Layers extends Panel {
     screenRow.append(name, visibility);
     document.body.append(stop);
     screen.mount({ keys, status, row: screenRow, name, visibility, stop });
-    const add = (kind, label) =>
-      h('button', { onclick: () => this.add(kind) }, `${icon(kind === 'trace' ? 'trace' : 'paper', 18)}${label}`);
+    const add = (kind, label) => h('button', { onclick: () => this.add(kind) }, `${icon(kind, 18)}${label}`);
+    this.newFigure = add('figure', 'New figure');
+    this.newFigure.title = 'A sheet drawn in model mm, shown on pages at 1:N by Place view';
     const foot = h('div', { class: 'row' });
-    foot.append(add('paper', 'New paper'), add('trace', 'New trace'), ...keys.map(([button]) => button));
+    foot.append(add('paper', 'New paper'), add('trace', 'New trace'), this.newFigure, ...keys.map(([button]) => button));
     panel.append(this.list, screenRow, foot, status);
   }
 
@@ -44,6 +45,7 @@ export class Layers extends Panel {
   render(s) {
     this.state = s;
     this.settings.render(s);
+    this.newFigure.hidden = !s.groups.some((g) => g.entries.some((e) => e.id === 'place_view'));
     // A name being typed keeps the rows as they are until it is done.
     if (this.open && !this.panel.querySelector('input[type=text]')) this.fill();
   }
@@ -68,7 +70,7 @@ export class Layers extends Panel {
         'aria-current': on ? 'true' : null,
         onclick: () => (on ? this.rename(sh, name) : this.send({ do: 'select', sheet: sh.id })),
       },
-      `${icon(sh.kind === 'trace' ? 'trace' : 'paper', 18)}<span>${esc(sh.name)}</span>`,
+      `${icon(sh.kind === 'trace' ? 'trace' : sh.figure ? 'figure' : 'paper', 18)}<span>${esc(sh.name)}</span>`,
     );
     const ib = (id, title, attrs, cmd) =>
       h('button', { class: 'ib', title, 'aria-label': title, onclick: () => this.send(cmd), ...attrs }, icon(id, 18));
@@ -123,7 +125,9 @@ export class Layers extends Panel {
   }
 
   add(kind) {
-    const n = this.state.sheets.filter((sh) => sh.kind === kind).length + 1;
-    this.send({ do: 'new_sheet', kind, name: kind === 'trace' ? `Trace ${n}` : `Sheet ${n}` });
+    const is = (sh) => (sh.kind === 'trace' ? 'trace' : sh.figure ? 'figure' : 'paper');
+    const n = this.state.sheets.filter((sh) => is(sh) === kind).length + 1;
+    if (kind === 'figure') this.send({ do: 'new_figure', name: `Figure ${n}` });
+    else this.send({ do: 'new_sheet', kind, name: kind === 'trace' ? `Trace ${n}` : `Sheet ${n}` });
   }
 }

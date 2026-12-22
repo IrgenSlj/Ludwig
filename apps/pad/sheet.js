@@ -73,7 +73,7 @@ export class SheetSettings {
       lies,
       keys('Edge', edges, (edge) => look({ edge })),
       trace ? slider('Opacity', { min: 0, max: 0.9, step: 0.05, value: sh.veil }, (veil) => look({ veil })) : null,
-      sh.page ? this.scale(sh) : sh.scale ? note(`Over the model at 1:${round(sh.scale)}`) : null,
+      sh.page ? this.scale(sh) : sh.figure ? note('Drawn in model mm') : sh.scale ? note(`Over the model at 1:${round(sh.scale)}`) : null,
       actions([
         trace
           ? { text: 'Make paper', icon: 'paper', title: 'Turn this trace into paper: it hides what lies below', run: () => look({ kind: 'paper' }) }

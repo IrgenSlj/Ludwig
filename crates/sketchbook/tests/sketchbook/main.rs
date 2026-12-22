@@ -4,6 +4,7 @@ mod arrange;
 mod call;
 mod crossing;
 mod desk;
+mod figures;
 mod golden;
 mod hatching;
 mod keep;

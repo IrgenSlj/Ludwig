@@ -5,6 +5,9 @@
 pub const STOPS: [f64; 14] =
     [1.0, 2.0, 5.0, 10.0, 20.0, 25.0, 50.0, 100.0, 200.0, 250.0, 500.0, 1000.0, 2000.0, 5000.0];
 
+/// N of 1:N for a figure until another is chosen.
+pub const USUAL: f64 = 50.0;
+
 /// Zoom steps for a sheet that is not to scale, as a fraction of paper size on screen.
 pub const ZOOMS: [f64; 12] = [0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0];
 

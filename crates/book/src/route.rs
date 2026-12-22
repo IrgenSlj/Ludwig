@@ -75,7 +75,7 @@ impl Papers {
     /// The book's shown sheets as the painter lays them; `None` when the selected one is not shown, or is the only one
     /// and takes everything.
     pub fn of(book: &Book, selected: &SheetId) -> Option<Shown> {
-        let shown: Vec<_> = book.sheets.iter().filter(|s| !s.head.meta.deleted && !s.head.hidden).collect();
+        let shown: Vec<_> = book.shown(selected).collect();
         let ids: Vec<SheetId> = shown.iter().map(|s| s.id()).collect();
         let surface = |s: &&crate::model::Sheet| Surface {
             ground: ground::of(&s.head),

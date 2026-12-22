@@ -8,11 +8,9 @@ use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::model::{Body, Sheet, SheetId, View};
 use ludwig_book::placed;
+use ludwig_book::scale::USUAL;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
-
-/// N of 1:N until another is typed.
-const USUAL: f64 = 50.0;
 
 const NO_FIGURE: &str = "the book has no figure yet: a sheet drawn in model mm";
 const NOT_PAPER: &str = "a view lies on paper with no scale of its own, as the scale is the view's";

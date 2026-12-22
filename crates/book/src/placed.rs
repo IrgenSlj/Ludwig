@@ -36,17 +36,21 @@ pub fn figures(book: &Book) -> impl Iterator<Item = &Sheet> {
     book.sheets.iter().filter(|s| !s.head.meta.deleted && is_figure(s))
 }
 
-/// Where a view of `figure` at 1:`scale` lies when the middle of what it shows is at `at`. The middle is of the lines'
-/// and areas' own geometry, whatever pens drew them; an empty figure has its origin there.
-pub fn centred(figure: &Sheet, scale: f64, at: Point2) -> Place {
+/// The middle of what a view of `figure` shows, in model mm: of the lines' and areas' own geometry, whatever pens drew
+/// them; an empty figure's origin.
+pub fn middle(figure: &Sheet) -> Point2 {
     let extent = |item: &Item| match &item.body {
         Body::Path(p) => path_bounds(&p.path, item.place),
         Body::Hatch(h) => Bounds::of(h.boundary.iter().map(|&p| item.place.apply(p))),
         _ => None,
     };
     let all = Bounds::of(figure.live().filter_map(extent).flat_map(|b| [b.min, b.max]));
-    let middle = all.map_or(Point2::ORIGIN, |b| b.min.lerp(b.max, 0.5));
-    Place::translate(at - Point2::ORIGIN - middle.to_vec() * (1.0 / scale))
+    all.map_or(Point2::ORIGIN, |b| b.min.lerp(b.max, 0.5))
+}
+
+/// Where a view of `figure` at 1:`scale` lies when the [`middle`] of the figure is at `at`.
+pub fn centred(figure: &Sheet, scale: f64, at: Point2) -> Place {
+    Place::translate(at.to_vec() - middle(figure).to_vec() * (1.0 / scale))
 }
 
 /// The figure a view shows; `None` when it is deleted or not on a plane.

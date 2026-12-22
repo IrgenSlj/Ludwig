@@ -40,7 +40,7 @@ by hand in Sketch, a section hatch in Design).
 | Mode | Groups |
 |---|---|
 | Sketch (pad) | Select: select, pan, match properties · Draw: free line and the media · Instruments: scale rule, set squares, drafting head, protractor, shape template, compass, glasses · Erase · Hatch, by hand · Notes: text, sticky note, paper tape · Dimension, plain · Paper and sheets |
-| Design (pad, Ludwig 2D) | Select · Draw: line, polyline, rectangle, polygon, circle, arc · Modify: trim, extend, fillet, chamfer, offset · Transform: move, copy, rotate, mirror, scale, array · Annotate: dimension, text, section hatch, boundary · Area: area · Issue: sheets (SVG at N9, PDF at N10) |
+| Design (pad, Ludwig 2D) | Select · Draw: line, polyline, rectangle, polygon, circle, arc · Modify: trim, extend, fillet, chamfer, offset, move edge · Transform: move, copy, rotate, mirror, scale, array · Annotate: dimension, text, section hatch, boundary · Area: area · Issue: sheets (SVG at N9, PDF at N10) |
 | 3D (Ludwig, asleep: hidden) | Select · View: orbit, view, work plane · Solids; it shows when it wakes, at basic 3D |
 
 Snap joins Design as a group when its kinds and tracking are rows to toggle. In every mode, on no group key: the
@@ -96,7 +96,7 @@ share a construction without sharing its result or the way it is started.
 **Ludwig only:**
 - **view:** orbit, view, work plane.
 - **2D construction:** polygon, trim, extend, fillet, chamfer, boundary, offset, move edge, mirror, array. Rectangle, Polygon, Trim and Extend are available in Ludwig 2D with [typed arguments and pointer picks](plane/m4-m8.md#m5-rectangle-and-polygon). Fillet and Chamfer use the [two picks and numeric corner lengths](plane/m4-m8.md#m7-fillet-and-chamfer). Offset takes a [path, a side and a distance](PLANE.md#m9-offset-and-m10-array-after-the-2d-acceptance), and Array [columns, rows and a spacing, or a centre, places and a turn](PLANE.md#m9-offset-and-m10-array-after-the-2d-acceptance). Move edge takes straight edges of one path and how far they go: above zero out of a closed path, or left of an open one as it runs. The edges beside them follow on their own lines. By hand, pick the edge, then where it goes; Tab moves the opposite edge as far the other way, about the centre.
-- **on the page:** place view: a figure, a sheet drawn in model mm, shown at 1:N with its middle where it is picked. Tab takes the next figure (L3).
+- **on the page:** place view: a figure, a sheet drawn in model mm, shown at 1:N with its middle where it is picked. Tab takes the next figure (L3). New figure, in the sheets, makes one. Pages and figures have different units, so only the sheets that lie with the one worked on show.
 - **solids:** extrude, revolve, loft, sweep, shell, union, subtract, intersect.
 - **transform:** move, copy, rotate, scale, align. The pad moves by selection.
 - **site and building:** site, setback, envelope, floors, grid, level.

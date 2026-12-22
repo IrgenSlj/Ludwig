@@ -124,6 +124,7 @@ DRAWN = {
     "circle_eraser": (STRUCK + f'<circle cx="12" cy="10.4" r="6"{ACT}/>', OLIVE),
     "window_eraser": (STRUCK + f'<path d="M7.3 4H16.7V18.5H7.3Z" data-dash="2.4 1.6"{ACT}/>', OLIVE),
     "trace": ('<rect x="3" y="3" width="13" height="15"/><rect x="8" y="7" width="13" height="14" fill="wash"/>', INK),
+    "figure": ('<path d="M4 4h16v16H4z"/><path d="M8.5 8h7v8.5h-7z"/>', INK),
     "paper": ('<rect x="5" y="3" width="14" height="18"/><path d="M8 8h8M8 12h8M8 16h5"/>', INK),
     # Select and arrange: the pointer over a dashed pick.
     "select": (
@@ -292,7 +293,7 @@ DRAWN = {
     "boundary": ('<path d="M4 5h11l5 6-3 9H6z"/>' f'<circle cx="11" cy="12.5" r="1.5"{ACT} fill="currentColor"/>', OLIVE),
     "area": ('<path d="M4 4h9v7h7v9H4z"/>' f'<path d="M8.5 15h4M10.5 13v4"{ACT}/>', OLIVE),
     # The issue group's key (board "Modes"): a sheet with its title block.
-    "place_view": ('<path d="M4 3h16v18H4z"/>' f'<path d="M8 6.5h8v8H8zM10.5 9h3v3h-3z"{ACT}/>', INK),
+    "place_view": ('<path d="M4 3h16v18H4z"/>' f'<path d="M8 7h8v7H8z"{ACT}/>', INK),
     "issue": ('<path d="M4 3h16v18H4z"/><path d="M4 16h16M13 16v5"/>' f'<path d="M7 12l4-5 3 3 3-3"{ACT}/>', INK),
 }
 
