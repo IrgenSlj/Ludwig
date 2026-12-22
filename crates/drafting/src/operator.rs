@@ -87,7 +87,7 @@ impl Transform {
             for (index, id) in self.items.iter().enumerate() {
                 let Some(item) = sheet.item(id).filter(|i| !i.meta.deleted) else { return Draft::default() };
                 let Ok(placed) = carried_item(item, &motion, index, TOL) else { return Draft::default() };
-                draft.parts.extend(Derived::of(cx.book, &placed).parts);
+                draft.parts.extend(Derived::on(cx.book, cx.print(), &placed).parts);
                 if !self.copies() {
                     draft.hidden.push(id.clone());
                 }

@@ -27,7 +27,8 @@ impl ToJson for Book {
             .field("project", &self.project)
             .field("sheets", &self.sheets)
             .field_if(!self.parts.is_empty(), "parts", &self.parts)
-            .field_if(!self.layers.is_empty(), "layers", &self.layers);
+            .field_if(!self.layers.is_empty(), "layers", &self.layers)
+            .field_if(!self.prints.is_empty(), "prints", &self.prints);
     }
 }
 
@@ -40,6 +41,7 @@ impl FromJson for Book {
             sheets: f.req("sheets")?,
             parts: f.or("parts", Vec::new())?,
             layers: f.or("layers", Vec::new())?,
+            prints: f.or("prints", Vec::new())?,
         })
     }
 }
@@ -98,7 +100,8 @@ impl ToJson for SheetHead {
             .field_if(self.hidden, "hidden", &self.hidden)
             .field_if(self.locked, "locked", &self.locked)
             .field_if(self.opacity != 1.0, "opacity", &self.opacity)
-            .field_if(self.title.is_some(), "title", &self.title);
+            .field_if(self.title.is_some(), "title", &self.title)
+            .field_if(self.print.is_some(), "print", &self.print);
     }
 }
 
@@ -119,6 +122,7 @@ impl FromJson for SheetHead {
             locked: f.or("locked", false)?,
             opacity: f.or("opacity", 1.0)?,
             title: f.opt("title")?,
+            print: f.opt("print")?,
         })
     }
 }

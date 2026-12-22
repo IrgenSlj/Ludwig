@@ -96,10 +96,11 @@ impl Page {
         let rect = sheet.head.rect.ok_or(Unpaged::NoSize)?;
         let mut page =
             Page { size: rect.max - rect.min, scale: anchor.world_per_unit(), marks: Vec::new(), left_out: Vec::new() };
-        let strip = title::items(book, sheet);
+        let (strip, print) =
+            (title::items(book, sheet), sheet.head.print.as_ref().and_then(|_| book.print_on(&sheet.id())));
         for item in sheet.live().chain(&strip) {
             let mut whole = true;
-            for part in Derived::of(book, item).parts {
+            for part in Derived::on(book, print, item).parts {
                 match ink(&part.geom, &rect)
                     .map_err(|fault| Unpaged::Path { item: ItemId(item.meta.id.clone()), fault })?
                 {

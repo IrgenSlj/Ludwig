@@ -63,6 +63,7 @@ fn head(id: &str, order: &str, kind: SheetKind, anchor: Anchor) -> SheetHead {
         locked: false,
         opacity: 1.0,
         title: None,
+        print: None,
     }
 }
 
@@ -227,7 +228,14 @@ fn book() -> Book {
         },
         Sheet { head: head("p6", "6", SheetKind::Paper, Anchor::PAGE), items: vec![] },
     ];
-    Book { format: FORMAT.into(), project: "golden ✓".into(), sheets, parts: Vec::new(), layers: Vec::new() }
+    Book {
+        format: FORMAT.into(),
+        project: "golden ✓".into(),
+        sheets,
+        parts: Vec::new(),
+        layers: Vec::new(),
+        prints: Vec::new(),
+    }
 }
 
 #[test]

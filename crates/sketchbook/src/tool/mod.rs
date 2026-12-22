@@ -49,6 +49,7 @@ use ludwig_book::layer::{Ink, LayerId};
 use ludwig_book::model::{Book, Guide, ItemId, PartId, Sheet, SheetId, Sticky};
 use ludwig_book::paint::Part;
 use ludwig_book::pen::{Change, Outline, Pen, Size};
+use ludwig_book::prints::Print;
 use ludwig_material::catalogue::Material;
 
 /// A contact as a tool sees it: the recognizer's gestures with points in sheet units.
@@ -203,6 +204,11 @@ pub struct Cx<'a> {
 impl Cx<'_> {
     pub fn active(&self) -> Option<&Sheet> {
         self.book.sheet(self.sheet)
+    }
+
+    /// The look the active sheet prints in, and is shown in.
+    pub fn print(&self) -> Option<&Print> {
+        self.book.print_on(self.sheet)
     }
 
     /// What a new mark is drawn with, and the layer it goes on.

@@ -166,7 +166,7 @@ impl Eraser {
             .taken
             .iter()
             .flat_map(|t| t.left.iter().map(|b| Item { body: b.clone(), ..t.item.clone() }))
-            .flat_map(|piece| Derived::of(cx.book, &piece).parts)
+            .flat_map(|piece| Derived::on(cx.book, cx.print(), &piece).parts)
             .collect();
         let at = self.last.or(self.hover);
         match (self.way, self.window(), at) {

@@ -19,6 +19,7 @@ use crate::order::{OrderError, OrderKey};
 use crate::paper::Stock;
 use crate::part::{Definition, Part, PartId};
 use crate::pen::Pen;
+use crate::prints::{Print, PrintDef, PrintId};
 use crate::refs::CurveRef;
 use crate::title::Title;
 use crate::view::Home;
@@ -181,6 +182,24 @@ pub enum Edit {
     DeleteLayer {
         id: LayerId,
     },
+    AddPrint {
+        id: PrintId,
+        def: PrintDef,
+    },
+    /// Give a print look another name or base, or other lines.
+    SetPrint {
+        id: PrintId,
+        def: PrintDef,
+    },
+    /// Refused while a page prints in it.
+    DeletePrint {
+        id: PrintId,
+    },
+    /// The look a sheet of paper prints in; `None` is as drawn.
+    PrintIn {
+        sheet: SheetId,
+        print: Option<PrintId>,
+    },
     /// Put an item on a layer, or on none, where it keeps the look it had. `own` is what it does not take from the layer.
     Lay {
         sheet: SheetId,
@@ -209,6 +228,7 @@ pub enum EditError {
     NoItem(ItemId),
     NoPart(PartId),
     NoLayer(LayerId),
+    NoPrint(PrintId),
     /// The sheet or the layer is locked: its items do not change.
     Locked(String),
     /// The id is taken (deleted things keep their ids).
@@ -224,6 +244,7 @@ impl std::fmt::Display for EditError {
             EditError::NoItem(i) => write!(f, "no item `{}`", i.0),
             EditError::NoPart(p) => write!(f, "no part `{}`", p.0),
             EditError::NoLayer(l) => write!(f, "no layer `{}`", l.0),
+            EditError::NoPrint(p) => write!(f, "no print look `{}`", p.0),
             EditError::Locked(name) => write!(f, "{name} is locked"),
             EditError::Exists(id) => write!(f, "id `{id}` is taken"),
             EditError::Invalid(why) => write!(f, "invalid edit: {why}"),
@@ -240,13 +261,14 @@ impl From<OrderError> for EditError {
     }
 }
 
-/// A whole versioned thing: a sheet head, an item on a sheet, a part or a layer.
+/// A whole versioned thing: a sheet head, an item on a sheet, a part, a layer or a print look.
 #[derive(Clone, Debug, PartialEq)]
 enum State {
     Head(SheetHead),
     Item(SheetId, Item),
     Part(Part),
     Layer(Layer),
+    Print(Print),
 }
 
 impl State {
@@ -256,6 +278,7 @@ impl State {
             State::Item(_, i) => &i.meta,
             State::Part(p) => &p.meta,
             State::Layer(l) => &l.meta,
+            State::Print(p) => &p.meta,
         }
     }
     fn meta_mut(&mut self) -> &mut Meta {
@@ -264,6 +287,7 @@ impl State {
             State::Item(_, i) => &mut i.meta,
             State::Part(p) => &mut p.meta,
             State::Layer(l) => &mut l.meta,
+            State::Print(p) => &mut p.meta,
         }
     }
 }
@@ -294,7 +318,7 @@ impl History {
         let after = self.undo.last().map_or(&[][..], |step| step.get(edits..).unwrap_or_default());
         after.iter().filter_map(|c| match &c.after {
             State::Item(sheet, item) => Some((sheet, item)),
-            State::Head(_) | State::Part(_) | State::Layer(_) => None,
+            State::Head(_) | State::Part(_) | State::Layer(_) | State::Print(_) => None,
         })
     }
 }
@@ -308,6 +332,7 @@ fn find(book: &Book, index: &mut Index, like: &State) -> Option<State> {
         }
         State::Part(p) => book.part(&p.id()).map(|p| State::Part(p.clone())),
         State::Layer(l) => book.layer(&l.id()).map(|l| State::Layer(l.clone())),
+        State::Print(p) => book.print(&p.id()).map(|p| State::Print(p.clone())),
     }
 }
 
@@ -349,6 +374,10 @@ fn put(book: &mut Book, index: &mut Index, state: State) {
             Some(l) => *l = layer,
             None => book.layers.push(layer),
         },
+        State::Print(print) => match book.prints.iter_mut().find(|p| p.meta.id == print.meta.id) {
+            Some(p) => *p = print,
+            None => book.prints.push(print),
+        },
     }
 }
 
@@ -364,6 +393,7 @@ fn remove(book: &mut Book, state: &State) {
         }
         State::Part(part) => book.parts.retain(|p| p.meta.id != part.meta.id),
         State::Layer(layer) => book.layers.retain(|l| l.meta.id != layer.meta.id),
+        State::Print(print) => book.prints.retain(|p| p.meta.id != print.meta.id),
     }
 }
 
@@ -481,7 +511,7 @@ fn join<T: ToJson + PartialEq + Clone>(local: &mut Vec<T>, remote: &[T], meta: f
 }
 
 /// Joins a peer's copy into `local`, thing by thing. Commutative, associative and idempotent over the book's
-/// contents. Returns how many sheet heads, items, parts and layers were taken from `remote`.
+/// contents. Returns how many sheet heads, items, parts, layers and print looks were taken from `remote`.
 pub fn merge(local: &mut Book, remote: &Book) -> usize {
     let mut taken = 0;
     for rs in &remote.sheets {
@@ -498,6 +528,7 @@ pub fn merge(local: &mut Book, remote: &Book) -> usize {
     }
     taken += join(&mut local.parts, &remote.parts, |p| &p.meta);
     taken += join(&mut local.layers, &remote.layers, |l| &l.meta);
+    taken += join(&mut local.prints, &remote.prints, |p| &p.meta);
     local.sort();
     taken
 }

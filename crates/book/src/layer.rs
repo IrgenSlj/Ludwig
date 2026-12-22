@@ -7,6 +7,7 @@ use crate::media;
 use crate::model::{Body, Book, Item, Meta};
 use crate::pen::{Colour, Dash, Medium, Pen, Size};
 use crate::placed::PAPER;
+use crate::prints::Print;
 use std::borrow::Cow;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -208,13 +209,16 @@ impl Book {
         Ink { pen: self.pen(item), layer: self.layer_of(item).map(Layer::id) }
     }
 
-    /// The item as it is drawn, its pen the one [`Book::pen`] gives.
-    pub(crate) fn dressed<'a>(&self, item: &'a Item) -> Cow<'a, Item> {
-        if self.under(item).is_none() {
+    /// The item as it is drawn, its pen the one [`Book::pen`] gives, in the colours of the look it prints in.
+    pub(crate) fn dressed<'a>(&self, item: &'a Item, print: Option<&Print>) -> Cow<'a, Item> {
+        if self.under(item).is_none() && print.is_none() {
             return Cow::Borrowed(item);
         }
         let mut item = item.clone();
         item.draw_with(self.pen(&item));
+        if let Some(print) = print {
+            print.dress(self, &mut item);
+        }
         Cow::Owned(item)
     }
 

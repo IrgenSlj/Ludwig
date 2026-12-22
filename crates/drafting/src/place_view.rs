@@ -97,7 +97,7 @@ impl PlaceView {
         if place {
             return Outcome::commit(edits(cx, figure, view, at));
         }
-        let mut parts = placed::parts(book, &view, placed::centred(figure, &view, at), cx.style.pen, None);
+        let mut parts = placed::parts(book, cx.print(), &view, placed::centred(figure, &view, at), cx.style.pen, None);
         parts.extend(hit.map(|s| crate::mark::mark(&s, cx.units_per_px)));
         Outcome::draft(Draft { parts, hidden: Vec::new() })
     }
@@ -113,7 +113,7 @@ impl PlaceView {
         }
         let Body::View(view) = &item.body else { return None };
         let whole = View { within: None, ..view.clone() };
-        let mut parts = placed::parts(cx.book, &whole, item.place, cx.book.pen(item), None);
+        let mut parts = placed::parts(cx.book, cx.print(), &whole, item.place, cx.book.pen(item), None);
         parts.push(paint::window(
             &Window { from: *from, to: Point2::new(to.x.max(from.x), to.y) },
             cx.units_per_px,

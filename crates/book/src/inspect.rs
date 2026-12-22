@@ -4,6 +4,7 @@ use crate::frame::Frame;
 use crate::json::{Out, ToJson};
 use crate::layer::Layer;
 use crate::model::{Anchor, Body, Book, Item, Meta, Part, Sheet};
+use crate::prints::Print;
 use ludwig_math::interval::Box2;
 use ludwig_math::tol::Tol;
 use ludwig_plane::place::Motion;
@@ -170,6 +171,8 @@ pub struct Changes {
     pub removed: Vec<String>,
     pub sheets: Vec<String>,
     pub layers: Vec<String>,
+    /// The print looks new or changed, by name.
+    pub prints: Vec<String>,
 }
 
 impl Changes {
@@ -198,6 +201,8 @@ impl Changes {
         out.sheets = differ.map(|s| s.head.meta.id.clone()).collect();
         let kept = |l: &&Layer| !before.layers.iter().any(|b| b.meta.id == l.meta.id && b.meta.same(&l.meta));
         out.layers = after.layers.iter().filter(kept).map(|l| l.def.name.clone()).collect();
+        let kept = |p: &&Print| !before.prints.iter().any(|b| b.meta.id == p.meta.id && b.meta.same(&p.meta));
+        out.prints = after.prints.iter().filter(kept).map(|p| p.def.name.clone()).collect();
         out
     }
 
@@ -216,6 +221,7 @@ impl ToJson for Changes {
             ("removed", &self.removed),
             ("sheets", &self.sheets),
             ("layers", &self.layers),
+            ("prints", &self.prints),
         ];
         for (name, ids) in lists {
             o.field_if(!ids.is_empty(), name, &&ids[..ids.len().min(PAGE_SIZE)]);

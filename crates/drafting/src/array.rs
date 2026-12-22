@@ -114,7 +114,7 @@ impl ArrayTool {
         let every = motions.iter().flat_map(|m| items.iter().enumerate().map(move |(i, item)| (m, i, *item)));
         for (motion, index, item) in every.take(SHOWN) {
             let Ok(placed) = carried_item(item, motion, index, TOL) else { return Draft::default() };
-            draft.parts.extend(Derived::of(cx.book, &placed).parts);
+            draft.parts.extend(Derived::on(cx.book, cx.print(), &placed).parts);
         }
         draft
     }

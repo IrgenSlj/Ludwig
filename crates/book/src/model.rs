@@ -12,6 +12,7 @@ use crate::order::OrderKey;
 use crate::paper::Stock;
 pub use crate::part::{Definition, Part, PartId};
 pub use crate::pen::{Colour, Dash, Medium, Opacity, Outline, Pen, Size};
+use crate::prints::{Print, PrintId};
 use crate::refs::CurveRef;
 use crate::spans::{self, SpanNames};
 use crate::title::Title;
@@ -808,6 +809,8 @@ pub struct SheetHead {
     pub opacity: f64,
     /// What its title block says; `None` for a sheet without one.
     pub title: Option<Title>,
+    /// The look it prints in, and is shown in; `None` is as drawn.
+    pub print: Option<PrintId>,
 }
 
 impl SheetHead {
@@ -857,12 +860,14 @@ pub struct Book {
     pub parts: Vec<Part>,
     /// The layers its items lie on, one table for all of its sheets.
     pub layers: Vec<Layer>,
+    /// The looks its pages print in.
+    pub prints: Vec<Print>,
 }
 
 impl Book {
     pub fn new(project: impl Into<String>) -> Self {
-        let (sheets, parts, layers) = (Vec::new(), Vec::new(), Vec::new());
-        Self { format: FORMAT.to_owned(), project: project.into(), sheets, parts, layers }
+        let (sheets, parts, layers, prints) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        Self { format: FORMAT.to_owned(), project: project.into(), sheets, parts, layers, prints }
     }
     pub fn sheet(&self, id: &SheetId) -> Option<&Sheet> {
         self.sheets.iter().find(|s| s.head.meta.id == id.0)
@@ -904,6 +909,9 @@ impl Book {
             (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
         });
         ludwig_math::sorted::sort_by(&mut self.layers, |a, b| {
+            (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
+        });
+        ludwig_math::sorted::sort_by(&mut self.prints, |a, b| {
             (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
         });
     }

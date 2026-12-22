@@ -3,20 +3,22 @@
 //! The pad owns one [`Cache`]. Tools read it for hit tests (the eraser), the scene reads it for painting, so an
 //! outline is traced once per item state however many readers want it. An entry is rebuilt when the item's version
 //! or nonce differs from the one it was built for: every edit, undo and merge changes one of them. A placed view is
-//! rebuilt too when the figure it shows changes, which leaves the view's own version alone.
+//! rebuilt too when the figure it shows changes, which leaves the view's own version alone, and so is everything on a
+//! sheet whose print look changes.
 
 use crate::hit::{Bounds, Shape};
 use crate::keyed::Keyed;
 use crate::model::{Body, Book, Item, SheetId};
 use crate::paint::{self, Part};
 use crate::placed;
+use crate::prints::Print;
 
 /// What is derived from one state of an item.
 #[derive(Clone, Debug)]
 pub struct Derived {
     pub version: u32,
     pub nonce: u32,
-    /// The state of the layer, and of the figure a view was built from ([`placed::seen`]).
+    /// The state of the layer, of the look the sheet prints in, and of the figure a view was built from ([`placed::seen`]).
     pub seen: u64,
     pub shape: Shape,
     /// The shape's box, grown by its ink; `None` for an empty item.
@@ -25,13 +27,19 @@ pub struct Derived {
 }
 
 impl Derived {
+    /// `item` in the colours it is drawn in.
     pub fn of(book: &Book, item: &Item) -> Self {
-        let drawn = book.dressed(item);
+        Self::on(book, None, item)
+    }
+
+    /// `item` as it shows on a sheet that prints in `print`.
+    pub fn on(book: &Book, print: Option<&Print>, item: &Item) -> Self {
+        let drawn = book.dressed(item, print);
         let shape = if book.hides(item) { Shape::Seen(Vec::new()) } else { Shape::of(book, &drawn) };
         let bounds = shape.bounds();
         let parts = match (&item.body, &shape) {
             _ if book.hides(item) => Vec::new(),
-            (Body::View(view), _) => placed::parts(book, view, item.place, drawn.pen(), None),
+            (Body::View(view), _) => placed::parts(book, print, view, item.place, drawn.pen(), None),
             (_, Shape::Line(nodes)) => paint::item(&drawn, nodes),
             (_, Shape::Stretches(all)) => paint::stretches(all, drawn.pen()),
             _ => paint::item(&drawn, &[]),
@@ -39,15 +47,16 @@ impl Derived {
         Self {
             version: item.meta.version,
             nonce: item.meta.nonce,
-            seen: placed::seen(book, item),
+            seen: placed::seen(book, print, item),
             shape,
             bounds,
             parts,
         }
     }
 
-    fn is_for(&self, book: &Book, item: &Item) -> bool {
-        (self.version, self.nonce) == (item.meta.version, item.meta.nonce) && self.seen == placed::seen(book, item)
+    fn is_for(&self, book: &Book, print: Option<&Print>, item: &Item) -> bool {
+        (self.version, self.nonce) == (item.meta.version, item.meta.nonce)
+            && self.seen == placed::seen(book, print, item)
     }
 }
 
@@ -62,10 +71,10 @@ impl Cache {
     /// so a hit allocates nothing.
     pub fn get(&mut self, book: &Book, sheet: &SheetId, item: &Item) -> &Derived {
         let items = self.map.get_or_insert_with(sheet.0.as_str(), || (sheet.0.clone(), Keyed::new()));
-        let id = item.meta.id.as_str();
-        let d = items.get_or_insert_with(id, || (id.to_string(), Derived::of(book, item)));
-        if !d.is_for(book, item) {
-            *d = Derived::of(book, item);
+        let (id, print) = (item.meta.id.as_str(), book.print_on(sheet));
+        let d = items.get_or_insert_with(id, || (id.to_string(), Derived::on(book, print, item)));
+        if !d.is_for(book, print, item) {
+            *d = Derived::on(book, print, item);
         }
         d
     }
@@ -73,12 +82,12 @@ impl Cache {
     /// Builds what is missing or stale for `items` of `sheet` in one go: new entries are sorted in once.
     pub fn fill<'a>(&mut self, book: &Book, sheet: &SheetId, items: impl IntoIterator<Item = &'a Item>) {
         let map = self.map.get_or_insert_with(sheet.0.as_str(), || (sheet.0.clone(), Keyed::new()));
-        let mut fresh = Vec::new();
+        let (mut fresh, print) = (Vec::new(), book.print_on(sheet));
         for item in items {
             match map.get_mut(item.meta.id.as_str()) {
-                Some(d) if d.is_for(book, item) => {}
-                Some(d) => *d = Derived::of(book, item),
-                None => fresh.push((item.meta.id.clone(), Derived::of(book, item))),
+                Some(d) if d.is_for(book, print, item) => {}
+                Some(d) => *d = Derived::on(book, print, item),
+                None => fresh.push((item.meta.id.clone(), Derived::on(book, print, item))),
             }
         }
         map.extend(fresh);

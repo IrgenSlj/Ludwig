@@ -60,12 +60,19 @@ impl Reach {
         out.parts =
             parts.map(|p| ReachedPart { id: p.id(), name: p.def.name.clone(), places: p.def.places.len() }).collect();
         let layers = Relaid::between(before, after);
+        let reprinted = |sheet: &Sheet| {
+            let print = after.print_on(&sheet.id());
+            print.is_some_and(|p| {
+                before.print(&p.id()).is_some_and(|was| was.def.base != p.def.base || was.def.but != p.def.but)
+            })
+        };
         let shows = |sheet: &Sheet| {
             let seen = |i: &Item| match &i.body {
                 Body::View(v) => touched.iter().any(|(t, _)| *t == v.of) || layers.shows(after, v),
                 _ => false,
             };
             touched.iter().any(|(t, _)| *t == sheet.id())
+                || reprinted(sheet)
                 || !layers.layers.is_empty() && sheet.live().any(|i| layers.on(i).is_some())
                 || sheet.live().any(seen)
         };

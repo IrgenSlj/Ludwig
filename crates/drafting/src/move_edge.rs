@@ -160,7 +160,8 @@ impl MoveEdge {
                         Some((id, item)) => {
                             if let Body::View(shown) = &item.body {
                                 let swap = Some((&key.item, &path));
-                                draft.parts = placed::parts(cx.book, shown, item.place, cx.book.pen(item), swap);
+                                let pen = cx.book.pen(item);
+                                draft.parts = placed::parts(cx.book, cx.print(), shown, item.place, pen, swap);
                             }
                             draft.hidden.push(id.clone());
                         }

@@ -220,6 +220,7 @@ mod tests {
             locked: false,
             opacity: 1.0,
             title: None,
+            print: None,
         }
     }
 

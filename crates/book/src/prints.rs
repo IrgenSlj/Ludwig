@@ -1,0 +1,198 @@
+//! Print looks (V121): how the pages of a project print. A look has a base, black, grey or as drawn, and says which
+//! layers or kinds of layer print otherwise. A sheet names the look it prints in, and is shown in it; the drawing keeps
+//! its own colours. A layer's line beats its kind's, and a kind's beats the base, so there is no order to keep.
+
+use crate::edit::EditError;
+use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
+use crate::layer::{Kind, LayerId};
+use crate::media;
+use crate::model::{Body, Book, Item, Meta, SheetId};
+use crate::pen::{Colour, Outline};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PrintId(pub String);
+
+/// How all that a look does not name prints.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Base {
+    #[default]
+    Black,
+    /// As light as the colour drawn, but a line no lighter than reads on white paper.
+    Grey,
+    /// In the colours drawn.
+    Drawn,
+}
+
+names!(Base { Black: "black", Grey: "grey", Drawn: "drawn" });
+
+/// What a line of a look is about.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Of {
+    Layer(LayerId),
+    Kind(Kind),
+}
+
+/// A line of a look: what prints otherwise, and in which colour; `None` is the one it is drawn in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct But {
+    pub of: Of,
+    pub colour: Option<Colour>,
+}
+
+/// What a print look is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PrintDef {
+    pub name: String,
+    pub base: Base,
+    pub but: Vec<But>,
+}
+
+/// A print look, versioned as a layer is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Print {
+    pub meta: Meta,
+    pub def: PrintDef,
+}
+
+/// The lightest grey a line prints in, of 255.
+const LIGHTEST: u32 = 0xa0;
+
+impl Print {
+    pub fn id(&self) -> PrintId {
+        PrintId(self.meta.id.clone())
+    }
+
+    /// The line that says how `item` prints; `None` where the base does.
+    pub fn line(&self, book: &Book, item: &Item) -> Option<&But> {
+        let layer = book.layer_of(item)?;
+        let but = |of: &dyn Fn(&Of) -> bool| self.def.but.iter().find(|b| of(&b.of));
+        but(&|of| matches!(of, Of::Layer(l) if l.0 == layer.meta.id))
+            .or_else(|| but(&|of| matches!(of, Of::Kind(k) if Some(*k) == layer.def.kind)))
+    }
+
+    /// `item`, drawn as its layer has it, in the colours it prints in.
+    pub(crate) fn dress(&self, book: &Book, item: &mut Item) {
+        let line = self.line(book, item);
+        let as_drawn = self.def.base == Base::Drawn;
+        if line.map_or(as_drawn, |l| l.colour.is_none()) {
+            return;
+        }
+        let (own, area) = (media::of(item.medium).ink, matches!(item.body, Body::Hatch(_)));
+        let print = |drawn: Option<Colour>, area: bool| match (line.and_then(|l| l.colour), self.def.base) {
+            (Some(given), _) => given,
+            (None, Base::Grey) => grey(drawn.unwrap_or(own), area),
+            _ => Colour(0),
+        };
+        let mut pen = item.pen();
+        pen.colour = Some(print(pen.colour, area));
+        item.draw_with(pen);
+        if let Outline::Ink(edge) = item.outline {
+            item.outline = Outline::Ink(Some(print(edge, false)));
+        }
+    }
+}
+
+/// The grey as light as `colour` is to the eye; a line's is dark enough to read.
+fn grey(colour: Colour, area: bool) -> Colour {
+    let [_, r, g, b] = colour.0.to_be_bytes().map(u32::from);
+    let light = (299 * r + 587 * g + 114 * b + 500) / 1000;
+    Colour(light.min(if area { 255 } else { LIGHTEST }) * 0x01_0101)
+}
+
+impl PrintDef {
+    pub(crate) fn check(&self, book: &Book, before: Option<&PrintDef>) -> Result<(), EditError> {
+        if self.name.trim().is_empty() {
+            return Err(EditError::Invalid("a print look needs a name"));
+        }
+        for (i, but) in self.but.iter().enumerate() {
+            if self.but[..i].iter().any(|b| b.of == but.of) {
+                return Err(EditError::Invalid("a print look names a layer or a kind once"));
+            }
+            // One it named before may be gone since.
+            if let Of::Layer(id) = &but.of
+                && !before.is_some_and(|d| d.but.iter().any(|b| b.of == but.of))
+                && book.live_layers().all(|l| l.meta.id != id.0)
+            {
+                return Err(EditError::NoLayer(id.clone()));
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Book {
+    /// The live print looks, in the order they were made.
+    pub fn live_prints(&self) -> impl Iterator<Item = &Print> {
+        self.prints.iter().filter(|p| !p.meta.deleted)
+    }
+
+    pub fn print(&self, id: &PrintId) -> Option<&Print> {
+        self.prints.iter().find(|p| p.meta.id == id.0)
+    }
+
+    /// The live look of that name, whatever its case, `but` one.
+    pub fn print_named(&self, name: &str, but: Option<&PrintId>) -> Option<&Print> {
+        let name = name.trim();
+        self.live_prints().find(|p| p.def.name.eq_ignore_ascii_case(name) && but.is_none_or(|b| b.0 != p.meta.id))
+    }
+
+    /// The look a sheet prints in; `None` for one that prints as drawn.
+    pub fn print_on(&self, sheet: &SheetId) -> Option<&Print> {
+        self.print(self.sheet(sheet)?.head.print.as_ref()?).filter(|p| !p.meta.deleted)
+    }
+}
+
+impl ToJson for PrintId {
+    fn write(&self, out: &mut Out) {
+        self.0.write(out);
+    }
+}
+
+impl FromJson for PrintId {
+    fn read(v: &Value) -> Result<Self, Error> {
+        String::read(v).map(Self)
+    }
+}
+
+/// `{"layer": id, "colour": "#rrggbb"}` or `{"kind": "window"}`: no colour is the one drawn.
+impl ToJson for But {
+    fn write(&self, out: &mut Out) {
+        let mut o = out.obj();
+        match &self.of {
+            Of::Layer(id) => o.field("layer", &id.0),
+            Of::Kind(kind) => o.field("kind", kind),
+        }
+        .field_if(self.colour.is_some(), "colour", &self.colour);
+    }
+}
+
+impl FromJson for But {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        let of = match (f.opt("layer")?, f.opt("kind")?) {
+            (Some(id), None) => Of::Layer(LayerId(id)),
+            (None, Some(kind)) => Of::Kind(kind),
+            _ => return Err(Error::new("a line of a print look names a layer or a kind")),
+        };
+        Ok(But { of, colour: f.opt("colour")? })
+    }
+}
+
+impl ToJson for Print {
+    fn write(&self, out: &mut Out) {
+        let PrintDef { name, base, but } = &self.def;
+        out.obj().field("meta", &self.meta).field("name", name).field("base", base).field_if(
+            !but.is_empty(),
+            "but",
+            but,
+        );
+    }
+}
+
+impl FromJson for Print {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        let def = PrintDef { name: f.req("name")?, base: f.req("base")?, but: f.or("but", Vec::new())? };
+        Ok(Self { meta: f.req("meta")?, def })
+    }
+}

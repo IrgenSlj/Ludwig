@@ -14,6 +14,7 @@ use crate::layer::LayerId;
 use crate::model::{Anchor, Body, Book, Dimension, Fill, Item, ItemId, Meta, Path, Pen, Place, Rect, Sheet, View};
 use crate::outline::line_radius;
 use crate::paint::{self, Geom, Part};
+use crate::prints::Print;
 use crate::view::CSS_PX_PER_MM;
 
 /// Paper mm per screen px at true size: what a pen's width and a pattern's spacing are taken at on paper.
@@ -159,14 +160,19 @@ fn drawn<'a>(book: &'a Book, view: &'a View) -> impl Iterator<Item = &'a Item> {
 }
 
 /// A number that differs when what `item` shows from elsewhere differs: the version of its layer, and those of a view's
-/// figure in paint order with their layers, folded. Always 0 for an item on no layer that shows only itself.
-pub fn seen(book: &Book, item: &Item) -> u64 {
+/// figure in paint order with their layers, folded, and the look it prints in. Always 0 for an item on no layer that shows
+/// only itself, as drawn.
+pub fn seen(book: &Book, print: Option<&Print>, item: &Item) -> u64 {
     let fold = |mark: u64, meta: &Meta| {
         let state = u64::from(meta.version) << 32 | u64::from(meta.nonce);
         (mark ^ state).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29)
     };
     let layer = |mark, i: &Item| book.under(i).map_or(mark, |l| fold(mark, &l.meta));
-    let mark = layer(0, item);
+    // By its id too: two looks made in one step have the same version and nonce.
+    let mark = print.map_or(0, |p| {
+        p.meta.id.bytes().fold(fold(0, &p.meta), |m, b| (m ^ u64::from(b)).wrapping_mul(0x100_0000_01b3))
+    });
+    let mark = layer(mark, item);
     let Body::View(view) = &item.body else { return mark };
     drawn(book, view).fold(mark ^ 1, |mark, i| layer(fold(mark, &i.meta), i))
 }
@@ -176,12 +182,18 @@ pub type Swap<'a> = Option<(&'a ItemId, &'a Path)>;
 
 /// The figure's items as they lie on the page, each at the widths and spacing it has on paper, but for those wholly
 /// outside the part the view shows.
-fn laid<'a>(book: &'a Book, view: &'a View, place: Place, swap: Swap<'a>) -> impl Iterator<Item = Item> + 'a {
+fn laid<'a>(
+    book: &'a Book,
+    print: Option<&'a Print>,
+    view: &'a View,
+    place: Place,
+    swap: Swap<'a>,
+) -> impl Iterator<Item = Item> + 'a {
     let onto = at_scale(view, place);
     let part = view.within.map(|r| Bounds { min: r.min, max: r.max });
     let there = move |item: &&Item| part.is_none_or(|part| boxed(item).is_some_and(|b| b.overlaps(&part)));
     drawn(book, view).filter(there).map(move |item| {
-        let mut item = book.dressed(item).into_owned();
+        let mut item = book.dressed(item, print).into_owned();
         if let Some((id, path)) = swap
             && id.0 == item.meta.id
         {
@@ -207,7 +219,7 @@ fn laid<'a>(book: &'a Book, view: &'a View, place: Place, swap: Swap<'a>) -> imp
 /// What a view covers on its page: the lines and areas it shows, so a press between them misses it.
 pub(crate) fn shape(book: &Book, view: &View, place: Place) -> Shape {
     let boxed = |s: Shape| s.bounds().map(|b| (b, s));
-    let shown: Vec<_> = laid(book, view, place, None).filter_map(|i| boxed(Shape::of(book, &i))).collect();
+    let shown: Vec<_> = laid(book, None, view, place, None).filter_map(|i| boxed(Shape::of(book, &i))).collect();
     match window(view, place) {
         _ if shown.is_empty() => Shape::Quad(empty(view, place)),
         Some(ring) => Shape::Framed(ring, shown),
@@ -215,12 +227,12 @@ pub(crate) fn shape(book: &Book, view: &View, place: Place) -> Shape {
     }
 }
 
-/// What a view draws on its page, clipped to the part it shows. A frame stands for what it cannot show: nothing at all, or a hatch too fine at
+/// What a view draws on its page, in the colours of `print`, clipped to the part it shows. A frame stands for what it cannot show: nothing at all, or a hatch too fine at
 /// this scale. A page prints no frame and names the item instead.
-pub fn parts(book: &Book, view: &View, place: Place, pen: Pen, swap: Swap) -> Vec<Part> {
+pub fn parts(book: &Book, print: Option<&Print>, view: &View, place: Place, pen: Pen, swap: Swap) -> Vec<Part> {
     let frame = |ring: Vec<Point2>, colour| Part { geom: Geom::Frame(ring), colour };
     let mut out = Vec::new();
-    for item in laid(book, view, place, swap) {
+    for item in laid(book, print, view, place, swap) {
         let line = item.pen();
         if let Body::Hatch(h) = &item.body
             && hatch::fault(h, item.size).is_some()

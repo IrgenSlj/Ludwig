@@ -85,7 +85,7 @@ pub fn dxf(book: &Book, sheet: &Sheet) -> Result<Dxf, Unwritten> {
     }
     let rect = sheet.head.rect.ok_or(Unwritten::NoSize)?;
     let (size, corner) = (rect.max - rect.min, Place::translate(rect.min.to_vec() * -1.0));
-    let draw = if let Anchor::Page { scale: Some(n) } = sheet.head.anchor
+    let mut draw = if let Anchor::Page { scale: Some(n) } = sheet.head.anchor
         && n != 1.0
     {
         let mut draw = Draw::new(book, shown(book, sheet), false);
@@ -118,6 +118,14 @@ pub fn dxf(book: &Book, sheet: &Sheet) -> Result<Dxf, Unwritten> {
         }
         draw
     };
+    // A window has its layers' colours in this format, so the file says what was drawn, not how it prints.
+    if let print @ Some(_) = book.print_on(&sheet.id()) {
+        for item in shown(book, sheet) {
+            if Derived::on(book, print, item).parts != Derived::of(book, item).parts {
+                draw.lose(item, "the colours of the page's print look: the file has those drawn");
+            }
+        }
+    }
     let paper = Paper { name: layout_name(&sheet.head.name), size, first: true };
     Ok(Dxf { bytes: draw.out.finish(&paper, 1.0), lost: draw.lost })
 }

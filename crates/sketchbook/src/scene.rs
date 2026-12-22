@@ -217,7 +217,7 @@ impl Scene {
             let mut fresh = Vec::new();
             // Geometry for the whole sheet first, so new items are sorted into the cache once; the loop then reads it
             // only for what it sends.
-            let strip = title::items(book, sheet);
+            let (strip, print) = (title::items(book, sheet), book.print_on(&sid));
             cache.fill(book, &sid, sheet.live().chain(&strip));
             for item in sheet.live().chain(&strip) {
                 let (version, nonce) = (item.meta.version, item.meta.nonce);
@@ -227,7 +227,7 @@ impl Scene {
                     Some(look) => look.cut,
                     None => matches!(&cache.get(book, &sid, item).shape, Shape::Stretches(all) if ground.cuts(all)),
                 };
-                let look = Look { version, nonce, dark: slot.dark, cut, seen: placed::seen(book, item) };
+                let look = Look { version, nonce, dark: slot.dark, cut, seen: placed::seen(book, print, item) };
                 let (handle, send) = match slot.items.get_mut(&item.meta.id) {
                     Some(s) => {
                         let send = s.look != look;

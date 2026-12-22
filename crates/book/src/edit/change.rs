@@ -13,6 +13,7 @@ use crate::order::OrderKey;
 use crate::part::{Part, PartId};
 use crate::pen::{Pen, Size};
 use crate::placed;
+use crate::prints::{Print, PrintId};
 use crate::spans;
 
 /// How far from 1 the scale of a view's place may lie: turns are composed in floating point.
@@ -194,6 +195,14 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
         bump(&mut layer.meta, stamp);
         Change { before, after: State::Layer(layer) }
     };
+    let live_print =
+        |id: &PrintId| book.live_prints().find(|p| p.meta.id == id.0).ok_or_else(|| EditError::NoPrint(id.clone()));
+    let print_change = |print: &Print, f: &dyn Fn(&mut Print)| {
+        let mut after = print.clone();
+        f(&mut after);
+        bump(&mut after.meta, stamp);
+        Change { before: Some(State::Print(print.clone())), after: State::Print(after) }
+    };
     Ok(match edit {
         Edit::AddPart { id, def } => {
             if book.part(&id).is_some() {
@@ -221,6 +230,39 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             layer_change(live_layer(book, &id)?.clone(), &|l| l.def = def.clone())
         }
         Edit::DeleteLayer { id } => layer_change(live_layer(book, &id)?.clone(), &|l| l.meta.deleted = true),
+        Edit::AddPrint { id, def } => {
+            if book.print(&id).is_some() {
+                return Err(EditError::Exists(id.0));
+            }
+            def.check(book, None)?;
+            let order = OrderKey::between(book.prints.last().map(|p| &p.meta.order), None)?;
+            Change { before: None, after: State::Print(Print { meta: fresh(&id.0, order, stamp), def }) }
+        }
+        Edit::SetPrint { id, def } => {
+            let print = live_print(&id)?;
+            def.check(book, Some(&print.def))?;
+            print_change(print, &|p| p.def = def.clone())
+        }
+        Edit::DeletePrint { id } => {
+            let print = live_print(&id)?;
+            if book.sheets.iter().any(|s| !s.head.meta.deleted && s.head.print.as_ref() == Some(&id)) {
+                return Err(EditError::Invalid("a page prints in this look: give it another one first"));
+            }
+            print_change(print, &|p| p.meta.deleted = true)
+        }
+        Edit::PrintIn { sheet, print } => {
+            let mut head = live_sheet(book, &sheet)?.head.clone();
+            if let Some(id) = &print {
+                live_print(id)?;
+                if head.anchor.paper_per_unit() != Some(1.0) {
+                    return Err(EditError::Invalid("a print look is for a sheet of paper"));
+                }
+            }
+            let before = Some(State::Head(head.clone()));
+            head.print = print;
+            bump(&mut head.meta, stamp);
+            Change { before, after: State::Head(head) }
+        }
         Edit::Lay { sheet, id, layer, own } => {
             let item = live_item(book, index, &sheet, &id)?;
             if let Some(layer) = &layer {
@@ -276,6 +318,7 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
                     locked: false,
                     opacity: 1.0,
                     title: None,
+                    print: None,
                 }),
             }
         }
