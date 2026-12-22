@@ -5,15 +5,15 @@
 //! stays in one face sends its draft once.
 
 use crate::rig::{Rig, bits};
+use ludwig_book::hatch::{self, Mark};
+use ludwig_book::json;
+use ludwig_book::model::{Body, Fill, Hatch};
+use ludwig_book::paint::Geom;
 use ludwig_drafting::ENTRIES;
 use ludwig_material::catalogue::{Density, Material};
 use ludwig_material::hatch::Placement;
 use ludwig_sketchbook::gesture::Phase;
-use ludwig_sketchbook::hatch::{self, Mark};
-use ludwig_sketchbook::json;
-use ludwig_sketchbook::model::{Body, Fill, Hatch};
 use ludwig_sketchbook::pad::Command;
-use ludwig_sketchbook::paint::Geom;
 use ludwig_sketchbook::tool::catalogue::{Catalogue, Measure, Quantity};
 use ludwig_sketchbook::{Point2, Vec2};
 

@@ -14,7 +14,7 @@
 //! `{"refused":{"code","message"}}`. A lost answer to a commit is asked for again as a receipt, so nothing is made twice.
 
 use super::{Effects, Pad, PadError, ProposalRefusal, Request};
-use crate::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
+use ludwig_book::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
 
 /// The book a program has a copy of.
 struct Known {

@@ -2,9 +2,9 @@
 //! on, lies exactly where the screen showed it, and one undo takes it back.
 
 use crate::rig::Rig;
+use ludwig_book::json;
+use ludwig_book::model::{Body, SheetId};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::json;
-use ludwig_sketchbook::model::{Body, SheetId};
 use ludwig_sketchbook::pad::Command;
 
 const HASH: &str = "4a1f0000000000000000000000000000000000000000000000000000000000ee";

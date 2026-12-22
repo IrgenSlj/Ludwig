@@ -50,14 +50,14 @@
 
 use crate::gesture::{Button, Mods, Phase, PointerInput, Resting};
 use crate::instrument::Coat;
-use crate::json::{self, FromJson};
 use crate::pad::{Command, Config, Effects, Pad, Request};
-use crate::page::{self, Page};
-use crate::paint::{Geom, Part};
 use crate::scene::Delta;
 use crate::taps::Pointer;
-use crate::within::Within;
 use crate::{Dir2, Point2, Vec2};
+use ludwig_book::json::{self, FromJson};
+use ludwig_book::page::{self, Page};
+use ludwig_book::paint::{Geom, Part};
+use ludwig_book::within::Within;
 
 pub const TAG_UPSERT: u32 = 1;
 pub const TAG_REMOVE: u32 = 2;
@@ -157,7 +157,7 @@ impl<'a> Writer<'a> {
                     self.origin(relative(path.start()));
                     self.u32(u32::from(path.closed()));
                     let length = path.curves().iter().map(|c| c.length()).sum::<f64>() * place.scale();
-                    let pattern = crate::dash::stroked(*dash, width, length);
+                    let pattern = ludwig_book::dash::stroked(*dash, width, length);
                     self.len(pattern.len());
                     for &step in &pattern {
                         self.f32(step);
@@ -180,7 +180,7 @@ impl<'a> Writer<'a> {
                             Curve::Circle(_) => unreachable!("a path stores circles as two semicircles"),
                         }
                     }
-                    let b = crate::hit::Bounds::of(part.points()).expect("a path has points").grow(width * 0.5);
+                    let b = ludwig_book::hit::Bounds::of(part.points()).expect("a path has points").grow(width * 0.5);
                     self.origin(Point2::ORIGIN + (b.min - o));
                     self.origin(Point2::ORIGIN + (b.max - o));
                 }
@@ -494,7 +494,7 @@ impl Bridge {
         self.put(&[&effects.bits().to_le_bytes(), text.as_bytes()].concat())
     }
 
-    /// Writes the view transform as six little-endian f64 (see [`crate::view::Viewport::matrix`]); returns 48.
+    /// Writes the view transform as six little-endian f64 (see [`ludwig_book::view::Viewport::matrix`]); returns 48.
     pub fn view(&mut self) -> u32 {
         let bytes: Vec<u8> = self.pad.view().iter().flat_map(|v| v.to_le_bytes()).collect();
         self.put(&bytes)

@@ -7,8 +7,8 @@ use super::Kind;
 use super::edge::{Edge, Sector};
 use super::form::{Form, Label, Scale, Sizing, ring};
 use super::ticks::decimal;
-use crate::model::Hole;
 use crate::{Dir2, Point2, Vec2};
+use ludwig_book::model::Hole;
 use ludwig_math::angle;
 
 /// A hole as the plate lists it.

@@ -2,12 +2,12 @@
 //! nothing of either is lost, and each undo takes back one of the two.
 
 use crate::rig::{Rig, bits, path};
+use ludwig_book::json::{self, Value};
+use ludwig_book::model::{Body, Item};
 use ludwig_drafting::ENTRIES;
 use ludwig_math::vec::Vec2;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Phase;
-use ludwig_sketchbook::json::{self, Value};
-use ludwig_sketchbook::model::{Body, Item};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 
 fn rig() -> Rig {

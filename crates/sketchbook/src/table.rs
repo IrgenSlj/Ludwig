@@ -2,7 +2,7 @@
 
 use std::marker::PhantomData;
 
-use crate::json::Named;
+use ludwig_book::json::Named;
 
 /// At most one `V` for each `K`, iterated in the order `K::ALL` lists them.
 #[derive(Clone, Debug, PartialEq)]
@@ -39,7 +39,7 @@ impl<K: Named, V> Table<K, V> {
 #[cfg(test)]
 mod tests {
     use super::Table;
-    use crate::json::names;
+    use ludwig_book::json::names;
 
     #[derive(Clone, Copy, Debug, PartialEq)]
     enum Hue {

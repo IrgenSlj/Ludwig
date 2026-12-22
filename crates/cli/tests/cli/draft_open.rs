@@ -1,6 +1,6 @@
 //! `ludwig draft open` as a program: a pad session here plays the page over real sockets, and an agent calls.
 
-use ludwig_sketchbook::model::Book;
+use ludwig_book::model::Book;
 use ludwig_sketchbook::pad::{Command as Act, Config, Pad};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 use serde_json::{Value, json};
@@ -11,7 +11,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
-const BOOK: &str = include_str!("../../../sketchbook/tests/golden/book.json");
+const BOOK: &str = include_str!("../../../book/tests/golden/book.json");
 
 struct Program {
     child: Child,

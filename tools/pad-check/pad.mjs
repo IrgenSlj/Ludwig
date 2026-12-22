@@ -227,7 +227,7 @@ check(crossP99 < BUDGET.inputP99Ms, `a stroke across papers: input p99 ${crossP9
 
 // The issued page (docs/PLANE.md 14.4, 14.5): the module's SVG and PDF of a paper sheet are the CLI's, byte for byte;
 // a sheet with no paper size has neither, and says why.
-const golden = (name) => readFileSync(new URL(`../../crates/sketchbook/tests/golden/${name}`, import.meta.url), 'utf8');
+const golden = (name) => readFileSync(new URL(`../../crates/book/tests/golden/${name}`, import.meta.url), 'utf8');
 export const pageCheck = (made) => {
   made.command({ do: 'load', book: golden('page-a4-book.json') });
   for (const kind of ['svg', 'pdf']) {

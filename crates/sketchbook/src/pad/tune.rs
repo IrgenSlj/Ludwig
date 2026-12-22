@@ -7,11 +7,11 @@
 
 use super::Pad;
 use crate::gesture::{Button, Phase, PointerInput};
-use crate::paint::{self, Geom, Part};
-use crate::pen::{Change, Opacity, Size};
 use crate::tool::catalogue::Control;
 use crate::tool::{Draft, Style, circle_guide};
 use crate::{Point2, Vec2};
+use ludwig_book::paint::{self, Geom, Part};
+use ludwig_book::pen::{Change, Opacity, Size};
 
 /// Screen px a drag moves before it takes a value.
 const DECIDE_PX: f64 = 6.0;

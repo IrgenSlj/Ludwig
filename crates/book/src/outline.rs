@@ -264,7 +264,7 @@ pub fn trace(medium: Medium, size: Size, stroke: &Stroke) -> Vec<Node> {
 }
 
 /// Align the ink with the boundary after pressure, speed, tilt and taper determine its width.
-pub(crate) fn align_edge(nodes: &mut [Node], guide: Guide, ink: Option<EdgeInk>) {
+pub fn align_edge(nodes: &mut [Node], guide: Guide, ink: Option<EdgeInk>) {
     let Some(ink) = ink else { return };
     let side = match ink.alignment {
         EdgeAlignment::Outer => 1.0,
@@ -336,7 +336,7 @@ pub fn line_nodes(medium: Medium, size: Size, line: &Line) -> Vec<Node> {
 }
 
 /// Samples a path for the sketch hatch's polygon rings. Display and picking use the analytic spans.
-pub(crate) fn path_points(path: &Path) -> Vec<Point2> {
+pub fn path_points(path: &Path) -> Vec<Point2> {
     let mut at = path.path.start();
     let mut out = vec![at];
     for span in path.path.spans() {

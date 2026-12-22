@@ -1,8 +1,8 @@
 //! The pad's modes (`ludwig_ops::modes`): which keys show, whose entry a row takes, and what the prefs keep.
 
 use crate::rig::Rig;
+use ludwig_book::json;
 use ludwig_ops::table;
-use ludwig_sketchbook::json;
 use ludwig_sketchbook::pad::ModeState;
 use ludwig_sketchbook::tool::catalogue::{Catalogue, Control, Entry, Kind, Plug};
 use ludwig_sketchbook::tool::{Freehand, Tool};

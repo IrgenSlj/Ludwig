@@ -3,6 +3,8 @@
 //! batch that would break or miss an item carries nothing.
 
 use crate::rig::{Rig, bits, on, path};
+use ludwig_book::edit::{self, Edit, History, Stamp};
+use ludwig_book::model::{Body, Book, Item, ItemId, Note, Place, Sheet};
 use ludwig_drafting::ENTRIES;
 use ludwig_drafting::refs::{Fault, Ref, TOL};
 use ludwig_drafting::transform::carry;
@@ -11,8 +13,6 @@ use ludwig_plane::curve::Refusal;
 use ludwig_plane::path::{Path, Refused, Span};
 use ludwig_plane::place::Motion;
 use ludwig_plane::snap::On;
-use ludwig_sketchbook::edit::{self, Edit, History, Stamp};
-use ludwig_sketchbook::model::{Body, Book, Item, ItemId, Note, Place, Sheet};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 use ludwig_sketchbook::{Point2, Vec2};
 

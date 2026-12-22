@@ -2,15 +2,15 @@
 //! the writer, in the same undo step, when its place or its sheet's scale changes; a typed one kept as typed; an
 //! earlier book's reads unchanged.
 
+use ludwig_book::edit::{Edit, History, Stamp, commit, undo};
+use ludwig_book::model::{
+    Anchor, Body, Book, Dimension, DimensionKind, ItemId, Number, Path, Pen, Place, SheetId, SheetKind,
+};
+use ludwig_book::refs::CurveRef;
+use ludwig_book::{Point2, Vec2};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
 use ludwig_plane::snap::On;
-use ludwig_sketchbook::edit::{Edit, History, Stamp, commit, undo};
-use ludwig_sketchbook::model::{
-    Anchor, Body, Book, Dimension, DimensionKind, ItemId, Number, Path, Pen, Place, SheetId, SheetKind,
-};
-use ludwig_sketchbook::refs::CurveRef;
-use ludwig_sketchbook::{Point2, Vec2};
 
 fn st(nonce: u32) -> Stamp {
     Stamp { nonce, at_ms: 1_797_000_000_000 + nonce as u64 }
@@ -92,7 +92,7 @@ fn a_dimension_keeps_its_kind_placement_and_number_through_the_file_and_an_earli
     assert_eq!(again, book);
 
     let earlier = r#"{"kind":"dimension","a":[0,0],"b":[3,4],"text":"5.00","em":2,"scale":0.5}"#;
-    let body: Body = ludwig_sketchbook::json::from_str(earlier).unwrap();
+    let body: Body = ludwig_book::json::from_str(earlier).unwrap();
     let plain = Dimension::new(Point2::new(0.0, 0.0), Point2::new(3.0, 4.0), "5.00".into(), 2.0, 0.5);
     assert_eq!(body, Body::Dimension(plain));
 }
@@ -230,7 +230,7 @@ fn a_kept_construction_goes_through_the_file_and_must_name_a_curve() {
     assert!(commit(&mut book, &mut h, vec![add], st(9)).is_err());
 
     let point = r#"{"kind":"dimension","a":[0,0],"b":[3,4],"a_on":[0,0],"em":2,"scale":0.5}"#;
-    assert!(ludwig_sketchbook::json::from_str::<Body>(point).is_err(), "a construction, not a point");
+    assert!(ludwig_book::json::from_str::<Body>(point).is_err(), "a construction, not a point");
 }
 
 /// A dimension of `kind` about (0, 0) through (10, 0), its third point (0, 10), laid on the 1:100 page.
@@ -305,9 +305,9 @@ fn a_radius_kept_on_its_circle_follows_it_and_measures_again() {
 /// lettering cannot set keeps the hand's font.
 #[test]
 fn the_number_is_drawn_in_the_lettering_and_fills_its_box() {
+    use ludwig_book::dimension::{height, shown, slot};
+    use ludwig_book::paint::{self, Geom};
     use ludwig_plane::letter;
-    use ludwig_sketchbook::dimension::{height, shown, slot};
-    use ludwig_sketchbook::paint::{self, Geom};
 
     let pen = Pen::default();
     let at = |d: &Dimension| Dimension { at: Some(d.a.midpoint(d.b) + Vec2::new(0.0, 10.0)), ..d.clone() };

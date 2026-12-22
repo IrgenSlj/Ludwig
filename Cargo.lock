@@ -590,6 +590,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 name = "ludwig-agent"
 version = "0.0.0"
 dependencies = [
+ "ludwig-book",
  "ludwig-drafting",
  "ludwig-llm",
  "ludwig-sketchbook",
@@ -605,10 +606,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "ludwig-book"
+version = "0.0.0"
+dependencies = [
+ "ludwig-material",
+ "ludwig-math",
+ "ludwig-plane",
+ "proptest",
+ "zmij",
+]
+
+[[package]]
 name = "ludwig-cli"
 version = "0.0.0"
 dependencies = [
  "ludwig-agent",
+ "ludwig-book",
  "ludwig-drafting",
  "ludwig-engine",
  "ludwig-geometry",
@@ -628,6 +641,7 @@ dependencies = [
 name = "ludwig-drafting"
 version = "0.0.0"
 dependencies = [
+ "ludwig-book",
  "ludwig-material",
  "ludwig-math",
  "ludwig-ops",
@@ -771,6 +785,7 @@ dependencies = [
 name = "ludwig-sketchbook"
 version = "0.0.0"
 dependencies = [
+ "ludwig-book",
  "ludwig-material",
  "ludwig-math",
  "ludwig-ops",

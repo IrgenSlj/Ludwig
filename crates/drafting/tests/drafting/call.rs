@@ -2,13 +2,13 @@
 //! makes what the hand's picks make, to the bit, ids and pens included.
 
 use crate::rig::{Rig, bits, on, path, typed};
+use ludwig_book::json::{self, FromJson, Value};
+use ludwig_book::model::{Body, Item};
 use ludwig_drafting::ENTRIES;
 use ludwig_drafting::refs::{Ref, TOL};
 use ludwig_plane::guide::Guide;
 use ludwig_plane::snap::On;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::json::{self, FromJson, Value};
-use ludwig_sketchbook::model::{Body, Item};
 use ludwig_sketchbook::pad::{Check, PadError};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 
@@ -81,9 +81,9 @@ fn a_polyline_called_is_the_hand_to_the_bit() {
 
 #[test]
 fn each_advertised_example_is_a_successful_dry_call() {
+    use ludwig_book::edit::{self, Edit, History, Stamp};
+    use ludwig_book::model::{ItemId, Path};
     use ludwig_plane::path::{Path as PlanePath, Span};
-    use ludwig_sketchbook::edit::{self, Edit, History, Stamp};
-    use ludwig_sketchbook::model::{ItemId, Path};
     use ludwig_sketchbook::pad::Command;
 
     let mut r = rig();
@@ -206,7 +206,7 @@ fn move_and_copy_by_hand_match_snapped_calls_and_undo_as_one_edit() {
     for command in ["move", "copy"] {
         let mut hand = rig();
         let mut called = rig();
-        let wall = ludwig_sketchbook::model::ItemId("wall".into());
+        let wall = ludwig_book::model::ItemId("wall".into());
         let points = ludwig_drafting::refs::points(&hand.curves(), &typed(), TOL).unwrap();
         let original = hand.pad.book().clone();
         hand.cmd(r#"{"do":"pick","tool":"select"}"#);
@@ -249,7 +249,7 @@ fn a_snapped_quarter_turn_matches_the_numeric_call_and_undoes_in_one_step() {
     let mut batch = rig();
     let pivot = hand.at(-50.0, 0.0);
     let north = hand.at(-50.0, 150.0);
-    let wall = ludwig_sketchbook::model::ItemId("wall".into());
+    let wall = ludwig_book::model::ItemId("wall".into());
     let original = hand.sheet().item(&wall).unwrap().clone();
     hand.cmd(r#"{"do":"pick","tool":"select"}"#);
     hand.pick(hand.at(-130.0, 0.0));
@@ -379,7 +379,7 @@ fn scale_by_picked_lengths_matches_a_numeric_factor_and_its_preview() {
     assert_eq!(path(scaled).end(), pivot + (last - pivot) * 2.0);
     let mut parts = draft.parts;
     parts.retain(|p| p.colour != ludwig_sketchbook::tool::GUIDE);
-    assert_eq!(parts, ludwig_sketchbook::cache::Derived::of(scaled).parts);
+    assert_eq!(parts, ludwig_book::cache::Derived::of(scaled).parts);
     hand.cmd(r#"{"do":"undo"}"#);
     assert_eq!(path(hand.sheet().item(&id).unwrap()), path(&original));
 

@@ -2,15 +2,15 @@
 
 use crate::refs::{CurveRef, Curves, TOL};
 use crate::tool::{APERTURE_PX, add};
+use ludwig_book::json::{self, Error, Fields, FromJson, Value};
+use ludwig_book::model;
+use ludwig_book::paint::{self, Geom, Part};
 use ludwig_math::curve::Line2;
 use ludwig_math::tol::EXTENT;
 use ludwig_plane::curve::{Circle, Curve};
 use ludwig_plane::path::Path;
 use ludwig_plane::tangent::{Support, TangentError, tangent_radius, tangent_three};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::json::{self, Error, Fields, FromJson, Value};
-use ludwig_sketchbook::model;
-use ludwig_sketchbook::paint::{self, Geom, Part};
 use ludwig_sketchbook::tool::{Cx, Draft, GUIDE, Outcome};
 
 struct Pick {

@@ -4,11 +4,11 @@
 
 use super::relay::{PATIENCE, Relay, taken};
 use ludwig_agent::page::PageDocument;
+use ludwig_book::model::Book;
 use ludwig_mcp::http::{Answer, Http, Post};
 use ludwig_mcp::{Approval, MAX_LINE};
 use ludwig_preview::saved_file::{OpenedFile, SaveError};
 use ludwig_preview::{Call, Reply, Rules, new_token, serve_local};
-use ludwig_sketchbook::model::Book;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::Path;

@@ -9,9 +9,9 @@
 use super::eraser::{GUIDE, circle_guide, radius};
 use super::{Cx, Draft, Event, Hatcher, Outcome, Region, Tool};
 use crate::Point2;
-use crate::edit::Edit;
-use crate::hit::Window;
-use crate::paint;
+use ludwig_book::edit::Edit;
+use ludwig_book::hit::Window;
+use ludwig_book::paint;
 
 /// A way of hatching by sweeping.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

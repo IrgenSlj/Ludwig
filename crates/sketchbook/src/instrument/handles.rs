@@ -1,8 +1,8 @@
 //! The controls drawn on an instrument at the size knob's weight, in its own mm: the turn ring at its grip, and the
 //! centre mark that a turn and a resize keep still, which the person drags where they need it (D16, D17).
 use super::Place;
-use crate::paint::{Geom, Part, SELECT};
 use crate::{Point2, Vec2};
+use ludwig_book::paint::{Geom, Part, SELECT};
 use ludwig_math::angle;
 
 /// The turn ring's radius: the size knob's half-width, so the two read as a pair.

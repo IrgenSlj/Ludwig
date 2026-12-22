@@ -1,5 +1,5 @@
 use super::*;
-use crate::paint::Geom;
+use ludwig_book::paint::Geom;
 
 fn scope() -> Scope {
     Scope { units_per_px: 0.5, px_per_mm: 4.0, real_per_unit: None, paper_per_unit: 1.0, dark: false }
@@ -190,7 +190,7 @@ fn the_knob_sizes_about_the_mark_which_keeps_its_place_on_the_dial() {
 fn the_mark_is_kept_with_the_desk_and_a_bad_one_left_out() {
     let mut r = rule_desk().records();
     r[0].centre = Some(Point2::new(100.0, 16.0));
-    let back: DeskRecord = crate::json::from_str(&crate::json::to_string(&r[0])).unwrap();
+    let back: DeskRecord = ludwig_book::json::from_str(&ludwig_book::json::to_string(&r[0])).unwrap();
     assert_eq!(back, r[0]);
     assert_eq!(Desk::from_records(&r).records(), r);
     r[0].centre = Some(Point2::new(f64::NAN, 0.0));

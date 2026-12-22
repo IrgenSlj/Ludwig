@@ -2,10 +2,10 @@
 //! whole, and a snap or a reference finds it where it now lies.
 
 use crate::rig::{Rig, bits, on, path};
+use ludwig_book::model::Place;
 use ludwig_drafting::ENTRIES;
 use ludwig_drafting::refs::{self, Ref, TOL};
 use ludwig_plane::snap::On;
-use ludwig_sketchbook::model::Place;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 
 /// A rig with a triangle drawn by hand in free paper, above and left of the wall: three picks closed on the first.

@@ -35,18 +35,22 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   onto the wrong span. Stable span ids come only if dimensions keep losing their curves in use.
 - **Would reverse:** dimensions that drive geometry (parametric); the constructions then become constraints.
 
-## The sketchbook stays one crate until the document and the pad have settled (V30, 2026-12-16)
+## The document is a crate of its own (V95, V30, 2026-12-22)
 
-- **Status:** decided by the owner; C3 (research the split) leaves the queue.
-- **Decision:** `sketchbook` keeps the document (book, items, codec, edits) and the pad (session, gestures, tools,
-  desk) in one crate. The split waits until both are ready and it is clear the two have little left to evolve
-  together.
-- **Why:** the two still change together: a new pad feature often adds an item field, an edit or a codec rule in
-  the same step. A crate line now would turn each such step into a change across a public contract.
-- **Cost:** the crate stays large (23.8 k of 56.7 k Rust lines). Today the document's modules (model, edit, format,
-  json) name one pad type, `view::Home`, a sheet's saved view; keeping it that way keeps a later cut cheap.
-- **Would reverse:** a stretch of pad work that leaves the document untouched, or a second user of the document
-  (Ludwig 2D, MCP) that needs it without the pad.
+- **Status:** decided by the owner 2026-12-22, built the same day. It takes the place of "The sketchbook stays one crate until
+  the document and the pad have settled" (V30, 2026-12-16).
+- **Decision:** `book` holds the document: sheets and items, the file, edits with undo and merge, references, what is drawn
+  from a book, and the issued page. `sketchbook` keeps the pad: the session, gestures, tools, instruments and scene. `book`
+  names no command, session or tool.
+- **Why now:** V30 named what would reverse it, a second user of the document that needs it without the pad. The 3D engine
+  is that user: it reads parts from the book (PLAN L4) and must not import brushes and instruments to do so.
+- **Evidence:** the document's modules named the pad in one place, a text height. The move left 10.4 k lines in `book` and 12 k
+  in `sketchbook`; every test passes with only its imports changed, but for one that names a new wrapper type.
+- **Cost:** a pad feature that adds an item field now changes two crates in one step. The pad's module grew from 236.9 to
+  244.4 KB gzip (its ceiling is 256): small derived functions on the document's types, such as clone and compare, are now
+  compiled once in each crate.
+- **Open:** the one writer still lives in the pad's session, so a job without a window runs a pad with no input. Move
+  proposal and commit down when the first job needs them.
 
 ## A section hatch is a hatch with a section fill and arc edges (2026-12-16)
 

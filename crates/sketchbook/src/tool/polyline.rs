@@ -3,16 +3,16 @@
 //! Each tap places a vertex; a drag places one where it ends. Between taps a rubber band follows the pen. A double
 //! tap ends the line, a triple tap ends and closes it (decided when the series settles, so the third tap can still
 //! arrive). Enter ends it, Escape drops it. The aids measure from the last vertex, so the next segment snaps to it.
-//! A line over several papers is kept as one piece a paper, all in one undo step ([`crate::route`]).
+//! A line over several papers is kept as one piece a paper, all in one undo step ([`ludwig_book::route`]).
 
 use super::{Cx, Event, Outcome, Tool};
 use crate::Point2;
-use crate::edit::Edit;
-use crate::model::{Body, Line, SheetId};
-use crate::outline::line_nodes;
-use crate::paint;
-use crate::pen::Pen;
-use crate::route::Papers;
+use ludwig_book::edit::Edit;
+use ludwig_book::model::{Body, Line, SheetId};
+use ludwig_book::outline::line_nodes;
+use ludwig_book::paint;
+use ludwig_book::pen::Pen;
+use ludwig_book::route::Papers;
 
 /// A line in progress.
 #[derive(Clone, Debug)]

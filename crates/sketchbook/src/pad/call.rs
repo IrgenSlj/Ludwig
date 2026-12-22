@@ -12,11 +12,11 @@
 //! A reading's row (area) is not proposed: [`Pad::measure`] gives its exact values and keeps nothing.
 
 use super::{Effects, Pad, PadError};
-use crate::edit::{self, Edit, History, Stamp};
-use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
-use crate::model::{Anchor, Body, ItemId, Place, Rect, SheetId};
 use crate::tool::Cx;
 use crate::tool::catalogue::{Measure, Run};
+use ludwig_book::edit::{self, Edit, History, Stamp};
+use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
+use ludwig_book::model::{Anchor, Body, ItemId, Place, Rect, SheetId};
 use ludwig_math::tol::RESOLUTION;
 
 /// How many commits a session remembers by their proposal, for a program that lost the answer.
@@ -267,7 +267,7 @@ impl Pad {
             style: self.style,
             units_per_px: 1.0 / self.view.px_per_unit,
             ids: &mut self.ids,
-            guide: crate::model::Guide::Hand,
+            guide: ludwig_book::model::Guide::Hand,
             edge_ink: None,
             stabilization: None,
         }

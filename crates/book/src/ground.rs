@@ -33,7 +33,7 @@ pub struct Ground {
 
 impl Ground {
     /// Closed footprint of the painted paper. Cut and torn edges use the same paired x coordinates.
-    pub(crate) fn holds(&self, at: Point2) -> bool {
+    pub fn holds(&self, at: Point2) -> bool {
         if self.shape.is_empty() {
             return true;
         }
@@ -55,7 +55,7 @@ impl Ground {
 
     /// Whether stretches of ink all lie on this paper, their ends on its edge or inside: then the edge cuts them.
     /// Never on a sheet without an edge.
-    pub(crate) fn cuts(&self, all: &[Kept]) -> bool {
+    pub fn cuts(&self, all: &[Kept]) -> bool {
         let on = |s: &Kept| s.nodes.windows(2).all(|w| self.holds(w[0].at.midpoint(w[1].at)));
         !self.shape.is_empty() && all.iter().all(on)
     }

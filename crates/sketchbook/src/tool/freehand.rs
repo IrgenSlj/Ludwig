@@ -7,17 +7,17 @@
 //! lifts the pen. A single tap is a dot, but only once its series settles: if the tap turns out to be the first
 //! half of a double tap, the dot is thrown away and the latch takes over.
 //!
-//! A stroke that crosses papers is kept as one item a sheet, with the stretches that fall on it ([`crate::route`]), all in
+//! A stroke that crosses papers is kept as one item a sheet, with the stretches that fall on it ([`ludwig_book::route`]), all in
 //! one undo step.
 
 use super::{Cx, Draft, Event, Outcome, Style, Tool};
-use crate::edit::Edit;
 use crate::gesture::Point;
-use crate::model::{Body, EdgeInk, Guide, Pressure, Sample, SheetId, Stroke};
-use crate::outline::{Node, Tracer, align_edge, stretches, trace};
-use crate::paint;
-use crate::route::{Lands, Papers, Reach, Shown};
 use crate::taps::Pointer;
+use ludwig_book::edit::Edit;
+use ludwig_book::model::{Body, EdgeInk, Guide, Pressure, Sample, SheetId, Stroke};
+use ludwig_book::outline::{Node, Tracer, align_edge, stretches, trace};
+use ludwig_book::paint;
+use ludwig_book::route::{Lands, Papers, Reach, Shown};
 
 /// A stroke in progress (the compass builds its arcs with one too).
 #[derive(Clone, Debug)]

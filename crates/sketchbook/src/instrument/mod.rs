@@ -25,8 +25,8 @@ pub use figure::{Sweep, compass, straight};
 pub use form::{Dial, Form, Label, Lens, Metal, Scale, Sizing};
 pub use look::{Coat, Look, Posed, Reading, Shown};
 
-use crate::json::names;
 use crate::{Dir2, Point2, Vec2};
+use ludwig_book::json::names;
 
 /// An instrument that can lie on the desk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

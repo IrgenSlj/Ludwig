@@ -1,12 +1,12 @@
 //! Line items, fills and trace sheet style: validation, hit tests, the hatch's geometry and its bits.
 
-use ludwig_sketchbook::edit::{Edit, EditError, History, Stamp, commit, undo};
-use ludwig_sketchbook::hatch::{Mark, PX_PER_MM, Pattern, area, contains, marks};
-use ludwig_sketchbook::hit::{Shape, point_segment};
-use ludwig_sketchbook::model::{
+use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, undo};
+use ludwig_book::hatch::{Mark, PX_PER_MM, Pattern, area, contains, marks};
+use ludwig_book::hit::{Shape, point_segment};
+use ludwig_book::model::{
     Anchor, Body, Book, DEFAULT_VEIL, Edge, Fill, Hatch, ItemId, Line, Medium, Pen, Rect, SheetId, SheetKind, Size,
 };
-use ludwig_sketchbook::{Point2, Vec2};
+use ludwig_book::{Point2, Vec2};
 
 fn st(nonce: u32) -> Stamp {
     Stamp { nonce, at_ms: 1_797_000_000_000 + nonce as u64 }
@@ -23,10 +23,7 @@ fn book() -> (Book, History) {
         id: sheet(),
         name: "Trace 1".into(),
         kind: SheetKind::Trace,
-        anchor: Anchor::View {
-            view: "plan-1".into(),
-            frame: ludwig_sketchbook::frame::Frame::plan(Default::default()),
-        },
+        anchor: Anchor::View { view: "plan-1".into(), frame: ludwig_book::frame::Frame::plan(Default::default()) },
     };
     commit(&mut b, &mut h, vec![add], st(1)).unwrap();
     (b, h)

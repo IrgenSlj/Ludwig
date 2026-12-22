@@ -1,8 +1,8 @@
 //! Size and opacity by Alt + drag on the paper, and Shift with [ ] for the opacity (C2).
 
 use crate::rig::Rig;
-use ludwig_sketchbook::model::{Opacity, Size};
-use ludwig_sketchbook::paint::Geom;
+use ludwig_book::model::{Opacity, Size};
+use ludwig_book::paint::Geom;
 
 fn alt_drag(r: &mut Rig, from: (f64, f64), to: (f64, f64)) {
     r.mods.alt = true;

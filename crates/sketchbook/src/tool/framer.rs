@@ -4,13 +4,13 @@
 //! ([`Framing`]) and nothing is committed. An endless sheet has no edges to take.
 
 use super::{Cx, Draft, Event, Outcome, Tool};
-use crate::edit::Edit;
 use crate::gesture::Point;
-use crate::model::{Anchor, ItemId, Place, Rect, SheetId};
-use crate::paint::{Geom, Part, Rgba, SELECT};
 use crate::scene::Framing;
 use crate::taps::Pointer;
 use crate::{Point2, Vec2};
+use ludwig_book::edit::Edit;
+use ludwig_book::model::{Anchor, ItemId, Place, Rect, SheetId};
+use ludwig_book::paint::{Geom, Part, Rgba, SELECT};
 
 /// How far from a corner or an edge a press takes it, screen px: by mouse or pen, by touch.
 const REACH_PX: [f64; 2] = [9.0, 20.0];

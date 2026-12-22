@@ -125,7 +125,7 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../../PLAN.md#now
 | V27 | Critique the project, put the fixes in the plan, ask what is needed, go on with the queue | Done 2026-12-16: C1 to C4, questions 17 to 19 answered |
 | V28 | Download size in kilobytes is not a goal unless it affects performance; the app's size matters only when unusually large | Done 2026-12-16: P1 dropped; the ceilings are guards (pad 256 KiB gzip and 768 KiB raw, drafting 384 KiB, analysis 64 KiB); the input and load gates bind |
 | V29 | The material key (N5a): list B, a grid by group; the icons as drawn, comments later. How many steps until 2D is done and 3D starts | Done 2026-12-16 (N5a); the count answered in chat from PLAN "Now and next" |
-| V30 | Don't split the pad (C3: `sketchbook` into the document and the pad) until both are ready and it is clear the two have little left to evolve together | Done 2026-12-16: C3 out of the queue; decision "The sketchbook stays one crate until the document and the pad have settled" |
+| V30 | Don't split the pad (C3: `sketchbook` into the document and the pad) until both are ready and it is clear the two have little left to evolve together | Done 2026-12-16: C3 out of the queue; split by V95 on 2026-12-22 |
 | V31 | Research an open-source PDF tool the owner named (the name is in `lab/research/`), for PDF import and export | Done 2026-12-16 (lab `pdf-io`): our own writer for export, plus a measure viewport at the sheet scale; built 2026-12-17 (PLANE 14.5): Export PDF and `ludwig draft pdf`. Import stays on the reader approved for W2 (O1) |
 | V32 | Saving as SVG is not settled: research it further when the step comes | Done 2026-12-17 (`lab/research/svg-page`): SVG first, sized in mm with arcs as arcs; Export SVG in the file panel and `ludwig draft svg` (PLANE 14.1–14.4). Owner: try one file in the laser or CAD programs you use |
 | V33 | The plan is good; go on with it (the modes board, draft 1) | Done with N6, corrected by V34 |
@@ -190,7 +190,7 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../../PLAN.md#now
 | V92 | Sharpen the progress so far and the remaining plan; combine tests and tasks to speed up development | Done 2026-12-22. Tests take seconds, waiting on full checks took 95 min of 4.9 h: they move to the background, none dropped. Linked 2D, Linked opening and U5 are one step; arcs come before cuts; a step's state lives in PLAN alone |
 | V93 | Start on the recommendations; update the plan, then /clean; restart the conversation fresh; files under 1,000 lines; research the linked figure further and apply the best solution | Done 2026-12-22 up to the restart: the book is the project (DECISIONS), the plan and this ledger brought up to date; the longest hand-written file has 762 lines. The build starts in the next session |
 | V94 | Review Ludwig as a whole: architecture, direction, features, clutter, research, concepts for the owner, what to change now | Done 2026-12-22: `lab/research/plan-review-2026-12-22`; V95 to V98 are the owner's answers |
-| V95 | Split the document from the pad now | In PLAN, G2 |
+| V95 | Split the document from the pad now | Done 2026-12-22: the crate `book` |
 | V96 | A command that moves an edge of a shape; dimensions keep only measuring | In PLAN, L3 |
 | V97 | Remove the specs of the earlier general program and keep the useful bits | In PLAN, G3 |
 | V98 | Text and DXF before curved solids and cuts | In PLAN, "Drawings that can leave" |

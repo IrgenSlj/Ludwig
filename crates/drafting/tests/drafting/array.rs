@@ -1,10 +1,10 @@
 //! M10.3: array by pick and by call, one row and one result.
 
 use crate::rig::{Rig, path};
+use ludwig_book::json;
 use ludwig_drafting::ENTRIES;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Phase;
-use ludwig_sketchbook::json;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 
 /// The rig with its wall selected, for the hand.

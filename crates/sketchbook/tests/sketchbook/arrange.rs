@@ -1,8 +1,8 @@
 //! Select and arrange, notes, the sheet stack and fill candidates, replayed through the pad.
 
 use crate::rig::Rig;
+use ludwig_book::model::{Body, Item, NOTE_LINE, Place, Sticky};
 use ludwig_sketchbook::gesture::Mods;
-use ludwig_sketchbook::model::{Body, Item, NOTE_LINE, Place, Sticky};
 use ludwig_sketchbook::pad::Command;
 
 fn live(r: &Rig) -> Vec<Item> {

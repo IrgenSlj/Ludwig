@@ -1,9 +1,9 @@
 use crate::rig::{Rig, path};
 use core::f64::consts::TAU;
+use ludwig_book::json::{self, Value};
 use ludwig_drafting::ENTRIES;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Phase;
-use ludwig_sketchbook::json::{self, Value};
 use ludwig_sketchbook::pad::{Check, Command};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 

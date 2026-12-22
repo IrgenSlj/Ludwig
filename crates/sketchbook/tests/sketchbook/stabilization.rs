@@ -1,6 +1,6 @@
 use crate::rig::Rig;
-use ludwig_sketchbook::json;
-use ludwig_sketchbook::model::Body;
+use ludwig_book::json;
+use ludwig_book::model::Body;
 use ludwig_sketchbook::pad::Command;
 
 #[test]

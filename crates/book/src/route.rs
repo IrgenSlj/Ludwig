@@ -128,7 +128,7 @@ impl Papers {
     }
 
     /// Whether the edge of the sheet at `i` cuts these stretches ([`Ground::cuts`]).
-    pub(crate) fn cuts(&self, i: usize, all: &[Kept]) -> bool {
+    pub fn cuts(&self, i: usize, all: &[Kept]) -> bool {
         self.stack[i].ground.cuts(all)
     }
 

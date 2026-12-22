@@ -2,12 +2,12 @@
 //! typed batch of references (the experiment for PLANE D5): the hand and a program meet in the same bits.
 
 use crate::rig::{Rig, bits, path, typed};
+use ludwig_book::model::ItemId;
+use ludwig_book::paint::Geom;
 use ludwig_drafting::ENTRIES;
 use ludwig_drafting::refs::{self, CurveRef, Ref, TOL};
 use ludwig_plane::snap::On;
 use ludwig_sketchbook::gesture::Phase;
-use ludwig_sketchbook::model::ItemId;
-use ludwig_sketchbook::paint::Geom;
 use ludwig_sketchbook::tool::GUIDE;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 

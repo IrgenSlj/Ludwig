@@ -1,14 +1,14 @@
 use crate::rig::{Rig, path};
+use ludwig_book::json;
+use ludwig_book::model::ItemId;
+use ludwig_book::paint::Geom;
 use ludwig_drafting::ENTRIES;
 use ludwig_drafting::refs::TOL;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Phase;
-use ludwig_sketchbook::json;
-use ludwig_sketchbook::model::ItemId;
 use ludwig_sketchbook::pad::Command;
-use ludwig_sketchbook::paint::Geom;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 
 fn p(x: f64, y: f64) -> Point2 {

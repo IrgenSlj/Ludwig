@@ -1,13 +1,13 @@
 //! An exact path in the book: what Ludwig's 2D tools draw on a plan. It goes through an edit, reads back from the file
 //! bit for bit, names a refused span, and is drawn and hit along its arcs.
 
+use ludwig_book::cache::Derived;
+use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, undo};
+use ludwig_book::hit::Shape;
+use ludwig_book::model::{Anchor, Body, Book, ItemId, Note, Path, Pen, Place, SheetId, SheetKind};
+use ludwig_book::{Point2, Vec2};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
-use ludwig_sketchbook::cache::Derived;
-use ludwig_sketchbook::edit::{Edit, EditError, History, Stamp, commit, undo};
-use ludwig_sketchbook::hit::Shape;
-use ludwig_sketchbook::model::{Anchor, Body, Book, ItemId, Note, Path, Pen, Place, SheetId, SheetKind};
-use ludwig_sketchbook::{Point2, Vec2};
 
 fn st(nonce: u32) -> Stamp {
     Stamp { nonce, at_ms: 1_797_000_000_000 + nonce as u64 }
@@ -46,10 +46,7 @@ fn plan() -> (Book, History) {
         id: SheetId("s".into()),
         name: "Plan".into(),
         kind: SheetKind::Trace,
-        anchor: Anchor::View {
-            view: "plan-1".into(),
-            frame: ludwig_sketchbook::frame::Frame::plan(Default::default()),
-        },
+        anchor: Anchor::View { view: "plan-1".into(), frame: ludwig_book::frame::Frame::plan(Default::default()) },
     };
     commit(&mut book, &mut h, vec![sheet], st(1)).unwrap();
     (book, h)
@@ -148,9 +145,7 @@ fn a_path_is_drawn_and_hit_along_its_arcs() {
     let derived = Derived::of(item);
     let Shape::Path { path, .. } = &derived.shape else { panic!("expected an analytic hit shape") };
     let [part] = &derived.parts[..] else { panic!("expected one analytic stroke") };
-    let ludwig_sketchbook::paint::Geom::Path { path: drawn, .. } = &part.geom else {
-        panic!("expected an analytic stroke")
-    };
+    let ludwig_book::paint::Geom::Path { path: drawn, .. } = &part.geom else { panic!("expected an analytic stroke") };
     assert_eq!(drawn, &path.path);
     let (start, spans) = room();
     assert_eq!((drawn.start(), drawn.end()), (start, start));
@@ -167,7 +162,7 @@ fn analytic_pick_and_sweep_follow_the_arc_at_the_old_chords_maximum_error() {
     let exact = arc.at(1.0 / 128.0);
     let chord = arc.at(0.0).lerp(arc.at(1.0 / 64.0), 0.5);
     let Body::Path(body) = drawn(0.01) else { unreachable!() };
-    let edit = add(Body::Path(ludwig_sketchbook::model::Path { path, ..body }));
+    let edit = add(Body::Path(ludwig_book::model::Path { path, ..body }));
     commit(&mut book, &mut h, vec![edit], st(2)).unwrap();
     let mut item = book.sheet(&SheetId("s".into())).unwrap().item(&ItemId("room".into())).unwrap().clone();
     item.place = Place::from([0.0, 2.0, 8_500_000.0, -7_000_000.0]);

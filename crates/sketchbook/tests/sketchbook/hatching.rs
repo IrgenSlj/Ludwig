@@ -2,7 +2,7 @@
 //! whole with its holes kept, one undo step a gesture.
 
 use crate::rig::Rig;
-use ludwig_sketchbook::model::{Body, Hatch, Item};
+use ludwig_book::model::{Body, Hatch, Item};
 use ludwig_sketchbook::tool::catalogue::Control;
 
 fn live(r: &Rig) -> Vec<Item> {

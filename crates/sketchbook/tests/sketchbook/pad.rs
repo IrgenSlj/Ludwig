@@ -1,9 +1,9 @@
 //! The pad replayed from recorded input: what reaches the book and the scene.
 
 use crate::rig::Rig;
+use ludwig_book::model::{Body, Medium};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::{Mods, Phase, Resting};
-use ludwig_sketchbook::model::{Body, Medium};
 use ludwig_sketchbook::pad::Command;
 use ludwig_sketchbook::taps::{LiftOn, Pointer};
 
@@ -93,7 +93,7 @@ fn the_double_tap_gap_is_a_setting_the_pad_keeps() {
     assert_eq!(r.items(), 0, "no dot yet: the series may still grow");
     r.down(200.0, 200.0);
     assert!(r.pad.chrome().latched, "a pause of 800 ms pairs at 900");
-    assert!(r.pad.command(ludwig_sketchbook::json::from_str(r#"{"do":"tap_gap","ms":5000}"#).unwrap()).is_err());
+    assert!(r.pad.command(ludwig_book::json::from_str(r#"{"do":"tap_gap","ms":5000}"#).unwrap()).is_err());
     let kept = r.pad.chrome();
     assert_eq!(kept.tap_gap_ms, 900.0);
 }
@@ -110,8 +110,8 @@ fn the_display_settings_are_one_record_the_pad_keeps_and_hands_back() {
     assert_eq!(c.display.look, ludwig_ops::display::Look::Mono);
     assert_eq!(c.prefs.display, c.display, "kept with the settings");
     let odd = r#"{"do":"display","display":{"scale":{"all":4}}}"#;
-    assert!(r.pad.command(ludwig_sketchbook::json::from_str(odd).unwrap()).is_err(), "a size out of range");
-    let json = ludwig_sketchbook::json::to_string(&c.prefs);
+    assert!(r.pad.command(ludwig_book::json::from_str(odd).unwrap()).is_err(), "a size out of range");
+    let json = ludwig_book::json::to_string(&c.prefs);
     let mut next = Rig::new();
     next.cmd(&format!(r#"{{"do":"prefs","prefs":{json}}}"#));
     assert_eq!(next.pad.chrome().display, c.display, "the next visit takes it back");
@@ -385,7 +385,7 @@ fn full_screen_hides_every_key_until_escape_or_f_and_escape_leaves_it_before_the
     r.cmd(r#"{"do":"run","id":"full_screen"}"#);
     r.cmd(r#"{"do":"run","id":"full_screen"}"#);
     assert!(!r.pad.chrome().full, "F again leaves it");
-    let kept = ludwig_sketchbook::json::to_string(&r.pad.chrome().prefs);
+    let kept = ludwig_book::json::to_string(&r.pad.chrome().prefs);
     assert!(!kept.contains("full"), "not kept for the next session");
 }
 

@@ -1,11 +1,11 @@
 use crate::rig::{Rig, on, path, typed};
+use ludwig_book::json;
 use ludwig_drafting::ENTRIES;
 use ludwig_drafting::refs::{Ref, TOL};
 use ludwig_plane::curve::Curve;
 use ludwig_plane::snap::On;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Phase;
-use ludwig_sketchbook::json;
 use ludwig_sketchbook::pad::{Check, Command};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 

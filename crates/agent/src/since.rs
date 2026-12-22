@@ -2,9 +2,9 @@
 //! drawing it remembers for the drawing there is, and undoes the person's work.
 
 use crate::port::Scope;
-use ludwig_sketchbook::inspect::Changes;
-use ludwig_sketchbook::json;
-use ludwig_sketchbook::model::Book;
+use ludwig_book::inspect::Changes;
+use ludwig_book::json;
+use ludwig_book::model::Book;
 use serde_json::Value;
 
 /// The book as the agent knows it: as last read, or as its own commit left it.

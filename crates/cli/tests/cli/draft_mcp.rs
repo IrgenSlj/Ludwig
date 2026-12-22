@@ -3,7 +3,7 @@
 //! `--approve never` writes nothing. A stateless client draws with no `initialize`. The arched frame's region is
 //! kept over MCP to its exact perimeter.
 
-use ludwig_sketchbook::model::{Body, Book};
+use ludwig_book::model::{Body, Book};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};

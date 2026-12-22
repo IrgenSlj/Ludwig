@@ -178,6 +178,7 @@ pub trait Named: Copy + PartialEq + 'static {
 
 /// Gives a unit enum its names, which are its JSON form: `names!(Size { Fine: "fine", Medium: "medium" })`.
 /// The compiler holds the list to every variant once (the name lookup is a match) and each name to once.
+#[macro_export]
 macro_rules! names {
     ($ty:ident { $($variant:ident: $name:literal),+ $(,)? }) => {
         const _: () = assert!($crate::json::distinct(&[$($name),+]), "a name is given twice");
@@ -207,7 +208,7 @@ macro_rules! names {
         }
     };
 }
-pub(crate) use names;
+pub use crate::names;
 
 /// Whether no name is given twice; run by [`names!`] as the crate compiles.
 #[doc(hidden)]

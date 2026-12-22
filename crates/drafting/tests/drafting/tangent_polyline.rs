@@ -1,8 +1,8 @@
 use crate::rig::{Rig, path};
+use ludwig_book::json;
+use ludwig_book::model::Body;
 use ludwig_drafting::ENTRIES;
 use ludwig_plane::curve::Curve;
-use ludwig_sketchbook::json;
-use ludwig_sketchbook::model::Body;
 use ludwig_sketchbook::pad::Command;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 

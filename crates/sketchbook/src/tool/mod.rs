@@ -37,18 +37,17 @@ pub use region::Region;
 pub use select::Select;
 pub use sweeper::{Sweep, Sweeper};
 pub use writer::Writer;
-pub(crate) use writer::em_px;
 
-use crate::cache::Cache;
-use crate::edit::Edit;
 use crate::gesture::Point;
-use crate::hatch::Pattern;
 use crate::instrument::{Scope, Shown};
-use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, read_name};
-use crate::model::{Book, Guide, ItemId, Sheet, SheetId, Sticky};
-use crate::paint::Part;
-use crate::pen::{Change, Outline, Pen, Size};
 use crate::{Point2, Vec2};
+use ludwig_book::cache::Cache;
+use ludwig_book::edit::Edit;
+use ludwig_book::hatch::Pattern;
+use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
+use ludwig_book::model::{Book, Guide, ItemId, Sheet, SheetId, Sticky};
+use ludwig_book::paint::Part;
+use ludwig_book::pen::{Change, Outline, Pen, Size};
 use ludwig_material::catalogue::Material;
 
 /// A contact as a tool sees it: the recognizer's gestures with points in sheet units.
@@ -176,7 +175,7 @@ pub struct Cx<'a> {
     pub ids: &'a mut Ids,
     /// What holds the current contact's points: an instrument's edge, the quick rule, or the hand.
     pub guide: Guide,
-    pub edge_ink: Option<crate::model::EdgeInk>,
+    pub edge_ink: Option<ludwig_book::model::EdgeInk>,
     pub stabilization: Option<u32>,
 }
 
@@ -298,7 +297,7 @@ pub trait Tool {
         None
     }
 
-    /// A line is under way that is cut at the papers' edges ([`crate::route`]): it may go on over another paper.
+    /// A line is under way that is cut at the papers' edges ([`ludwig_book::route`]): it may go on over another paper.
     fn crosses_papers(&self) -> bool {
         false
     }
@@ -342,7 +341,7 @@ pub trait Tool {
 /// The live items of the active sheet under `p`, topmost first, within `tol` beyond their ink.
 pub fn under(cx: &mut Cx, p: Point2, tol: f64) -> Vec<ItemId> {
     let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
-    let probe = crate::hit::Bounds { min: p, max: p };
+    let probe = ludwig_book::hit::Bounds { min: p, max: p };
     sheet
         .live()
         .rev()
@@ -375,19 +374,6 @@ impl FromJson for Style {
             sticky: f.or("sticky", Sticky::default())?,
             radius: f.or("radius", Size::default())?,
         })
-    }
-}
-
-/// A material's JSON form is its catalogue name, as a section fill keeps it.
-impl ToJson for Material {
-    fn write(&self, out: &mut Out) {
-        out.str(self.name());
-    }
-}
-
-impl FromJson for Material {
-    fn read(v: &Value) -> Result<Self, Error> {
-        Ok(Material::ALL[read_name(v, &Material::ALL.map(Material::name))?])
     }
 }
 

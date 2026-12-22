@@ -220,7 +220,7 @@ impl History {
     }
     /// The items the last step changed after its `edits`, which [`commit`] records one change each: what followed
     /// them, such as a dimension kept on a curve that moved.
-    pub(crate) fn followed(&self, edits: usize) -> impl Iterator<Item = (&SheetId, &Item)> {
+    pub fn followed(&self, edits: usize) -> impl Iterator<Item = (&SheetId, &Item)> {
         let after = self.undo.last().map_or(&[][..], |step| step.get(edits..).unwrap_or_default());
         after.iter().filter_map(|c| match &c.after {
             State::Item(sheet, item) => Some((sheet, item)),

@@ -1,13 +1,13 @@
 //! The sketchbook contract: edits, undo as new versions, merge convergence, the file format, eraser and lasso.
 
-use ludwig_sketchbook::edit::{Edit, EditError, History, Stamp, commit, merge, redo, undo};
-use ludwig_sketchbook::hit::{Shape, Take, Window, lasso};
-use ludwig_sketchbook::model::{
+use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, merge, redo, undo};
+use ludwig_book::hit::{Shape, Take, Window, lasso};
+use ludwig_book::model::{
     Anchor, Body, Book, Guide, ItemId, Medium, Note, Pen, Place, Pressure, Sample, SheetId, SheetKind, Size, Sticky,
     Stroke,
 };
-use ludwig_sketchbook::outline::{outline, trace};
-use ludwig_sketchbook::{Point2, Vec2};
+use ludwig_book::outline::{outline, trace};
+use ludwig_book::{Point2, Vec2};
 use proptest::prelude::*;
 
 fn st(nonce: u32) -> Stamp {
@@ -52,10 +52,7 @@ fn base() -> (Book, History) {
         id: sheet(),
         name: "Plan markup".into(),
         kind: SheetKind::Trace,
-        anchor: Anchor::View {
-            view: "plan-1".into(),
-            frame: ludwig_sketchbook::frame::Frame::plan(Default::default()),
-        },
+        anchor: Anchor::View { view: "plan-1".into(), frame: ludwig_book::frame::Frame::plan(Default::default()) },
     }];
     for k in 0..5 {
         let y = k as f64 * 20.0;

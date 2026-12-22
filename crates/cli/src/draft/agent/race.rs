@@ -1,7 +1,7 @@
 //! A second native writer finishes a save while the direct host is asking for approval.
 
 use super::*;
-use ludwig_sketchbook::model::{Body, Book};
+use ludwig_book::model::{Body, Book};
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
 

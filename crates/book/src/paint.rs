@@ -53,7 +53,7 @@ pub fn colour(pen: Pen) -> Rgba {
 }
 
 /// Screen px a hatch line is wide at the zoom the fill was drawn at, at size medium.
-pub(crate) const HATCH_PX: f64 = 0.9;
+pub const HATCH_PX: f64 = 0.9;
 
 /// One thing to draw.
 #[derive(Clone, Debug, PartialEq)]
@@ -185,7 +185,7 @@ pub fn stretches(all: &[Kept], pen: Pen) -> Vec<Part> {
 }
 
 /// A stroke's stretches as they are shown on a paper whose edge cuts them.
-pub(crate) fn cut(mut parts: Vec<Part>) -> Vec<Part> {
+pub fn cut(mut parts: Vec<Part>) -> Vec<Part> {
     for p in &mut parts {
         if let Geom::Stretches { cut, .. } = &mut p.geom {
             *cut = true;
@@ -287,7 +287,7 @@ pub fn note(n: &Note, pen: Pen, place: &Place) -> Vec<Part> {
 /// A reading's text with its top left at `at`, at the note size of the pen's size and in its colour, `units_per_px`
 /// sheet units to a screen px: a label a tool shows and never keeps.
 pub fn label(text: String, at: Point2, pen: Pen, units_per_px: f64) -> Vec<Part> {
-    let em = crate::tool::em_px(pen.size) * units_per_px;
+    let em = crate::pen::em_px(pen.size) * units_per_px;
     note(&Note::sized(text, at, em, None, None), pen, &Place::IDENTITY)
 }
 

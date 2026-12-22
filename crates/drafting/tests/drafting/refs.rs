@@ -1,12 +1,12 @@
 //! References resolved on the sheet's curves, and the batch that builds lines and polylines from them.
 
 use crate::rig::{Rig, on, typed};
+use ludwig_book::edit::{self, Edit, History, Stamp};
+use ludwig_book::model::{ItemId, Place};
 use ludwig_drafting::refs::{self, Fault, Ref, TOL};
 use ludwig_plane::curve::Refusal;
 use ludwig_plane::path::Refused;
 use ludwig_plane::snap::On;
-use ludwig_sketchbook::edit::{self, Edit, History, Stamp};
-use ludwig_sketchbook::model::{ItemId, Place};
 use ludwig_sketchbook::pad::Command;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 

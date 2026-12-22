@@ -11,7 +11,7 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D engine for parts with straight outlines (K2a). Preview 0 runs the 3D comparison host.
-- **Next: the ground under the linked opening**, steps G2 and G3, then L1. The drawing book is the one project document (V93).
+- **Next: the ground under the linked opening**, step G3, then L1. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -32,12 +32,11 @@ on full checks took 95 minutes of 4.9 active hours. Measure again after the link
 
 ### The ground first (V95 to V97)
 
-Why before L1: step L4 would make the 3D engine import the pad, and five specs with half of ARCHITECTURE describe a program we no
-longer build. G1, a book kept in the browser's database, is done (2026-12-22).
+Done 2026-12-22: G1, a book in the browser is kept in its database; G2, the document is a crate of its own (`book`), so the 3D engine
+can read a book without the pad.
 
 | Step | Work | Done when |
 |---|---|---|
-| G2 | `sketchbook` splits: `book` (document, derived geometry, pages) and the pad (session, tools, instruments) | Every test passes unchanged but for its imports, the wasm modules keep their size within 1 %, and `book` names neither the pad nor `ops`' tools. |
 | G3 | The general specs go (08, 09, 11, 12, FEATURES), and ARCHITECTURE's second document; rules still in force move to the documents in use | No link is dead, and no document describes a second project format. |
 
 ### The linked opening (Linked 2D, Linked opening and U5 in one)
@@ -81,7 +80,7 @@ Arcs come first: they change what a body stores, and a cut reads it. Nothing in 
 | K5, K6 | Detail, exchange and later geometry | Qualify by consuming use and independent checks under [KERNEL](docs/KERNEL.md#operations-and-queries-by-stage). Retire comparison code by capability. |
 
 Kept in the backlog until linked views exist: Pad media and paper (S6.4 onward), cell patterns (material M2) and standalone
-export. Deferred: C3, splitting `sketchbook` (V30). Product workflow selection stays with the owner. The milestones below give
+export. Product workflow selection stays with the owner. The milestones below give
 scope and evidence.
 
 ## Follow-on architecture milestones

@@ -2,8 +2,8 @@
 
 use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope};
 use crate::since::Told;
-use ludwig_sketchbook::inspect::{self, MeasureError};
-use ludwig_sketchbook::json::{self, ToJson};
+use ludwig_book::inspect::{self, MeasureError};
+use ludwig_book::json::{self, ToJson};
 use ludwig_sketchbook::pad::{Pad, PadError, ProposalRefusal, Request};
 use ludwig_sketchbook::tool::catalogue::{Measure, Quantity};
 use serde_json::{Value, json};

@@ -15,14 +15,15 @@
 
 use super::{
     CIRCLE_PX, Compass, Dimensioner, Erase, Eraser, Framer, Freehand, Hand, Hatcher, Matcher, Polyline, Select, Style,
-    Sweep, Sweeper, Tool, Writer, em_px,
+    Sweep, Sweeper, Tool, Writer,
 };
 use crate::instrument;
-use crate::json::names;
-use crate::media;
-use crate::paint::HATCH_PX;
-use crate::pen::Medium;
 use core::fmt;
+use ludwig_book::json::names;
+use ludwig_book::media;
+use ludwig_book::paint::HATCH_PX;
+use ludwig_book::pen::Medium;
+use ludwig_book::pen::em_px;
 use ludwig_ops::CommandSpec;
 use ludwig_ops::modes::Mode;
 use ludwig_ops::table::{pad as p, shared as s};
@@ -96,8 +97,8 @@ pub struct Plug {
     pub call: Option<Call>,
 }
 
-type RunCall = fn(&crate::json::Value, &mut super::Cx) -> Result<Vec<crate::edit::Edit>, String>;
-type RunRead = fn(&crate::json::Value, &mut super::Cx) -> Result<Vec<Measure>, String>;
+type RunCall = fn(&ludwig_book::json::Value, &mut super::Cx) -> Result<Vec<ludwig_book::edit::Edit>, String>;
+type RunRead = fn(&ludwig_book::json::Value, &mut super::Cx) -> Result<Vec<Measure>, String>;
 
 /// What a row's batch does: make edits, which the session proposes, or read the sheet and keep nothing.
 #[derive(Clone, Copy)]

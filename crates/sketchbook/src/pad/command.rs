@@ -5,12 +5,12 @@
 
 use super::{Effects, Pad, Prefs, ProposalRefusal, Restyle};
 use crate::Point2;
-use crate::edit::{self, Edit};
-use crate::hatch::Pattern;
-use crate::model::{Anchor, Book, Image, SheetId, SheetKind, Sticky};
-use crate::pen::{Change, Colour, Dash, Medium, Opacity, Outline, Size};
 use crate::taps::{LiftOn, TAP_GAP_RANGE};
 use crate::tool::Act;
+use ludwig_book::edit::{self, Edit};
+use ludwig_book::hatch::Pattern;
+use ludwig_book::model::{Anchor, Book, Image, SheetId, SheetKind, Sticky};
+use ludwig_book::pen::{Change, Colour, Dash, Medium, Opacity, Outline, Size};
 use ludwig_material::catalogue::Material;
 
 /// One request to the pad.
@@ -89,7 +89,7 @@ pub enum Command {
         ms: f64,
     },
     InstrumentEdge {
-        alignment: crate::model::EdgeAlignment,
+        alignment: ludwig_book::model::EdgeAlignment,
     },
     Stabilization {
         percent: Option<u32>,

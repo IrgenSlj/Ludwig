@@ -3,7 +3,7 @@
 /// Holds a number between two bounds. `f64::clamp` checks its bounds with a panic message that
 /// prints them, which links the whole float printer into the wasm module; this does not. A NaN
 /// goes to `lo` rather than spreading.
-pub(crate) trait Within {
+pub trait Within {
     fn within(self, lo: f64, hi: f64) -> f64;
 }
 

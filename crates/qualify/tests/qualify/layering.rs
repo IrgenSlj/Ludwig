@@ -9,8 +9,9 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("math", &[]),
     // The command table both programs host; it names no workspace crate.
     ("ops", &[]),
-    ("sketchbook", &["ludwig-material", "ludwig-math", "ludwig-ops", "ludwig-plane"]),
-    // Export attributes only; every rule stays in the sketchbook.
+    // The document: it knows no command, session or tool, so an engine can read it without the pad.
+    ("book", &["ludwig-material", "ludwig-math", "ludwig-plane"]),
+    ("sketchbook", &["ludwig-book", "ludwig-material", "ludwig-math", "ludwig-ops", "ludwig-plane"]),
     // The pad's export attributes; the drafting tools only in the second module's build (feature `drafting`).
     ("sketchbook-web", &["ludwig-drafting", "ludwig-sketchbook"]),
     // The page's analysis module: region work for the drafting module, export attributes only.
@@ -20,7 +21,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("plane", &["ludwig-math"]),
     ("kernel", &["ludwig-geometry", "ludwig-math"]),
     // Ludwig's 2D drafting in the sketchbook's session: references, the batch, the plugged tools.
-    ("drafting", &["ludwig-material", "ludwig-math", "ludwig-ops", "ludwig-plane", "ludwig-sketchbook"]),
+    ("drafting", &["ludwig-book", "ludwig-material", "ludwig-math", "ludwig-ops", "ludwig-plane", "ludwig-sketchbook"]),
     // The 3D contract measures boundaries with the shared integrals.
     ("geometry", &["ludwig-math"]),
     ("geometry-occt", &["ludwig-geometry"]),
@@ -34,6 +35,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
         "cli",
         &[
             "ludwig-agent",
+            "ludwig-book",
             "ludwig-drafting",
             "ludwig-mcp",
             "ludwig-sketchbook",
@@ -52,7 +54,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     // The model stream: no workspace crate.
     ("llm", &[]),
     // The agent loop over a drawing: the stream, and the 2D session it drives through the drafting rows.
-    ("agent", &["ludwig-llm", "ludwig-sketchbook"]),
+    ("agent", &["ludwig-book", "ludwig-llm", "ludwig-sketchbook"]),
 ];
 
 // An adapter or session used by a fixture must not become a runtime import.

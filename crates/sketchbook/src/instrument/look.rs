@@ -11,8 +11,8 @@
 use super::form::{Form, Label, Lens, Sizing};
 use super::ticks::{self, Graduation};
 use super::{Edge, Place, Scope};
-use crate::paint::{Geom, Part, Rgba, SELECT};
 use crate::{Dir2, Point2, Vec2};
+use ludwig_book::paint::{Geom, Part, Rgba, SELECT};
 
 /// A look the painter draws a coat in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -158,7 +158,7 @@ pub fn knob(c: Point2, h: f64, place: &Place, scope: &Scope) -> Part {
 fn caption(scope: &Scope, unit: &str) -> String {
     match scope.real_per_unit {
         Some(real) => {
-            let n = crate::scale::tidy(real / scope.paper_per_unit);
+            let n = ludwig_book::scale::tidy(real / scope.paper_per_unit);
             if n >= 1.0 && n.fract() == 0.0 { format!("1:{} {unit}", n as u64) } else { unit.to_owned() }
         }
         None => unit.to_owned(),

@@ -6,9 +6,9 @@
 //! mm: its top edge shows at y 239.5 px, its bottom (scale) edge at 360.5 px.
 
 use crate::rig::Rig;
+use ludwig_book::json;
+use ludwig_book::model::{Body, Guide, Stroke};
 use ludwig_sketchbook::gesture::Mods;
-use ludwig_sketchbook::json;
-use ludwig_sketchbook::model::{Body, Guide, Stroke};
 use ludwig_sketchbook::taps::Pointer;
 use ludwig_sketchbook::{Dir2, Point2, Vec2};
 
@@ -283,8 +283,8 @@ fn the_knob_steps_the_protractor_through_its_sizes_about_its_centre() {
 
 #[test]
 fn the_ink_edge_accounts_for_width_and_keeps_its_alignment_after_reopen() {
-    use ludwig_sketchbook::model::EdgeAlignment;
-    use ludwig_sketchbook::outline;
+    use ludwig_book::model::EdgeAlignment;
+    use ludwig_book::outline;
     use ludwig_sketchbook::pad::Command;
 
     let mut r = with_rule();

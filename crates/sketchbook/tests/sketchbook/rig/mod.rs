@@ -1,8 +1,8 @@
 //! A pad driven by recorded input, shared by the pad and tool tests.
 
+use ludwig_book::json;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::{Button, Mods, Phase, PointerInput, Resting};
-use ludwig_sketchbook::json;
 use ludwig_sketchbook::pad::{Command, Config, Effects, Pad};
 use ludwig_sketchbook::taps::Pointer;
 use ludwig_sketchbook::tool::catalogue::Catalogue;

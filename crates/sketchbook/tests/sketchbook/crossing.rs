@@ -1,15 +1,15 @@
 //! Strokes that cross papers. Each gesture is drawn twice, over papers and with those papers out of sight: the pieces
 //! must be the one stroke, node for node, however it was held, smoothed or pressed.
 
+use ludwig_book::edit::{Edit, History, Stamp, commit};
+use ludwig_book::ground;
+use ludwig_book::model::{Body, ItemId, Medium, SheetId, Size, Stroke};
+use ludwig_book::outline::{Node, stretch, stretches, trace};
+use ludwig_book::paint::{Geom, Part};
+use ludwig_book::pen::Pen;
+use ludwig_book::route::{Lands, Papers, Reach};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::edit::{Edit, History, Stamp, commit};
-use ludwig_sketchbook::ground;
-use ludwig_sketchbook::model::{Body, ItemId, Medium, SheetId, Size, Stroke};
-use ludwig_sketchbook::outline::{Node, stretch, stretches, trace};
 use ludwig_sketchbook::pad::Command;
-use ludwig_sketchbook::paint::{Geom, Part};
-use ludwig_sketchbook::pen::Pen;
-use ludwig_sketchbook::route::{Lands, Papers, Reach};
 use ludwig_sketchbook::taps::Pointer;
 
 use crate::rig::Rig;

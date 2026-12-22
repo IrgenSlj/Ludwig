@@ -1,10 +1,10 @@
 use std::io::Write;
 use std::process::{Command, Output, Stdio};
 
-use ludwig_sketchbook::model::Book;
+use ludwig_book::model::Book;
 use serde_json::Value;
 
-const BOOK: &str = include_str!("../../../sketchbook/tests/golden/book.json");
+const BOOK: &str = include_str!("../../../book/tests/golden/book.json");
 
 fn run(args: &[&str], input: &str) -> Output {
     let mut child = Command::new(env!("CARGO_BIN_EXE_ludwig"))
@@ -39,7 +39,7 @@ fn the_cli_reads_native_books_and_reports_the_source_frame() {
     let item = sheet.live().next().unwrap();
     let detail = json(&["item", "-", &sheet.head.meta.id, &item.meta.id], BOOK);
     assert_eq!(detail["sheet"]["id"], sheet.head.meta.id);
-    assert_eq!(detail["item"], serde_json::from_str::<Value>(&ludwig_sketchbook::json::to_string(item)).unwrap());
+    assert_eq!(detail["item"], serde_json::from_str::<Value>(&ludwig_book::json::to_string(item)).unwrap());
 
     let invalid = run(&["normalize", "-"], r#"{"format":"ludwig.sketch/999","project":"p","sheets":[]}"#);
     assert_eq!(invalid.status.code(), Some(2));
@@ -49,8 +49,7 @@ fn the_cli_reads_native_books_and_reports_the_source_frame() {
 
 #[test]
 fn issued_files_refuse_a_placed_vector_that_would_disappear() {
-    let mut book: Value =
-        serde_json::from_str(include_str!("../../../sketchbook/tests/golden/page-a4-book.json")).unwrap();
+    let mut book: Value = serde_json::from_str(include_str!("../../../book/tests/golden/page-a4-book.json")).unwrap();
     let sheet = &mut book["sheets"][0];
     let id = sheet["head"]["meta"]["id"].as_str().unwrap().to_owned();
     let line = &mut sheet["items"][0];
@@ -161,7 +160,7 @@ fn the_loopback_server_shares_cli_results_and_requires_session_access() {
 
     let mut server = Server(
         Command::new(env!("CARGO_BIN_EXE_ludwig"))
-            .args(["draft", "serve", concat!(env!("CARGO_MANIFEST_DIR"), "/../sketchbook/tests/golden/book.json")])
+            .args(["draft", "serve", concat!(env!("CARGO_MANIFEST_DIR"), "/../book/tests/golden/book.json")])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
@@ -208,9 +207,8 @@ fn the_loopback_server_shares_cli_results_and_requires_session_access() {
 
 #[test]
 fn the_cli_writes_a_paper_sheet_as_its_svg_and_its_pdf_byte_for_byte() {
-    let golden = |name: &str| {
-        std::fs::read_to_string(format!("{}/../sketchbook/tests/golden/{name}", env!("CARGO_MANIFEST_DIR")))
-    };
+    let golden =
+        |name: &str| std::fs::read_to_string(format!("{}/../book/tests/golden/{name}", env!("CARGO_MANIFEST_DIR")));
     let (book, want) = (golden("page-a4-book.json").unwrap(), golden("page-a4.svg").unwrap());
     let out = run(&["svg", "-", "s"], &book);
     assert!(out.status.success() && out.stderr.is_empty(), "{}", String::from_utf8_lossy(&out.stderr));

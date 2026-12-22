@@ -2,22 +2,22 @@
 //! arc and circle kept exact, a dimension's number in the lettering, and what a page cannot carry named; then
 //! saved as SVG one user unit to the mm, read back bit for bit.
 
+use ludwig_book::edit::{Edit, History, Stamp, commit};
+use ludwig_book::frame::Frame;
+use ludwig_book::model::{
+    Anchor, Body, Book, Dimension, DimensionKind, Edge, ItemId, Line, Note, Number, Path, Pen, Place, Rect, SheetId,
+    SheetKind,
+};
+use ludwig_book::page::pdf::{self, PT, pdf};
+use ludwig_book::page::svg::{num, pieces, svg};
+use ludwig_book::page::{Ink, Page, Unpaged};
+use ludwig_book::paint;
+use ludwig_book::pen::Dash;
+use ludwig_book::{Point2, Point3, Vec2};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::{Circle, Curve};
 use ludwig_plane::letter;
 use ludwig_plane::path::{self, Span};
-use ludwig_sketchbook::edit::{Edit, History, Stamp, commit};
-use ludwig_sketchbook::frame::Frame;
-use ludwig_sketchbook::model::{
-    Anchor, Body, Book, Dimension, DimensionKind, Edge, ItemId, Line, Note, Number, Path, Pen, Place, Rect, SheetId,
-    SheetKind,
-};
-use ludwig_sketchbook::page::pdf::{self, PT, pdf};
-use ludwig_sketchbook::page::svg::{num, pieces, svg};
-use ludwig_sketchbook::page::{Ink, Page, Unpaged};
-use ludwig_sketchbook::paint;
-use ludwig_sketchbook::pen::Dash;
-use ludwig_sketchbook::{Point2, Point3, Vec2};
 
 const SHEET: &str = "s";
 
@@ -91,7 +91,7 @@ fn on_an_a4_at_1_50_a_1000_mm_model_line_is_20_mm_on_the_page() {
     assert_eq!(s[0].0.curves()[0].length(), 20.0);
     assert_eq!((s[1].0.start(), s[1].0.end()), (p(25.0, 57.0), p(45.0, 57.0)), "placed, then laid out");
     let pen = paint::path(&Path { path: s[0].0.clone(), scale: 0.25 }, Pen::default(), Place::IDENTITY);
-    let ludwig_sketchbook::paint::Geom::Path { width, .. } = pen.geom else { unreachable!() };
+    let ludwig_book::paint::Geom::Path { width, .. } = pen.geom else { unreachable!() };
     assert_eq!((s[0].1, s[0].2, page.marks[0].colour), (width, &[][..], pen.colour), "the pen as the sheet shows it");
 }
 

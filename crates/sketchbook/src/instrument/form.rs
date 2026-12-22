@@ -7,8 +7,8 @@
 use super::Kind;
 use super::edge::{Edge, Sector};
 use super::{glass, template};
-use crate::paint::Rgba;
 use crate::{Dir2, Point2};
+use ludwig_book::paint::Rgba;
 use ludwig_math::angle;
 
 /// How an instrument keeps its size on screen.

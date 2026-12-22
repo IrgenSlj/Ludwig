@@ -2,13 +2,13 @@
 use crate::mark;
 use crate::refs::{Ref, TOL};
 use crate::tool::{add, picked, target};
+use ludwig_book::json::{Error, Fields, Value};
+use ludwig_book::model;
+use ludwig_book::paint;
 use ludwig_plane::build::{circle_diameter, circle_through};
 use ludwig_plane::curve::{Circle, Refusal};
 use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::json::{Error, Fields, Value};
-use ludwig_sketchbook::model;
-use ludwig_sketchbook::paint;
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 #[derive(Clone, Copy, Default)]
@@ -60,7 +60,7 @@ fn circle_path(circle: Circle) -> Result<Path, Refusal> {
 /// Propose one circle. Arguments are `{"center": ref, "radius": number}`,
 /// `{"diameter": [ref, ref]}`, `{"through": [ref, ref, ref]}` or
 /// `{"tangent": [pick, pick], "radius": number}`, or `{"tangent": [pick, pick, pick]}`.
-pub fn call(args: &Value, cx: &mut Cx) -> Result<Vec<ludwig_sketchbook::edit::Edit>, String> {
+pub fn call(args: &Value, cx: &mut Cx) -> Result<Vec<ludwig_book::edit::Edit>, String> {
     let path = read(args, cx).map_err(|e| e.to_string())?;
     Ok(vec![add(cx, cx.style.pen, cx.units_per_px, path)])
 }
@@ -151,7 +151,7 @@ impl Tool for CircleTool {
                     self.refs.clear();
                     return Outcome::commit(vec![add(cx, pen, cx.units_per_px, path)]);
                 }
-                let body = ludwig_sketchbook::model::Path { path, scale: cx.units_per_px };
+                let body = ludwig_book::model::Path { path, scale: cx.units_per_px };
                 draft.parts.push(paint::path(&body, pen, model::Place::IDENTITY));
             }
         }

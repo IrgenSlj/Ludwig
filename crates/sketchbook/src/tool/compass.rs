@@ -14,9 +14,9 @@ use super::freehand::Live;
 use super::{Cx, Event, Outcome, Tool};
 use crate::gesture::Point;
 use crate::instrument::{self, Scope, Shown, Sweep};
-use crate::model::Guide;
-use crate::within::Within;
 use crate::{Dir2, Point2, Vec2};
+use ludwig_book::model::Guide;
+use ludwig_book::within::Within;
 use ludwig_math::angle;
 
 /// Screen px: the least opening, how near the needle a press moves it, the shortest arc kept.
@@ -241,11 +241,11 @@ impl Tool for Compass {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cache::Cache;
-    use crate::edit::Edit;
-    use crate::model::{Anchor, Body, Book, SheetId, SheetKind};
     use crate::taps::Pointer;
     use crate::tool::{Ids, Style};
+    use ludwig_book::cache::Cache;
+    use ludwig_book::edit::Edit;
+    use ludwig_book::model::{Anchor, Body, Book, SheetId, SheetKind};
 
     fn pt(x: f64, y: f64) -> Point {
         Point {
@@ -262,8 +262,13 @@ mod tests {
         let mut book = Book::new("t");
         let id = SheetId("s".into());
         let add = Edit::AddSheet { id: id.clone(), name: "S".into(), kind: SheetKind::Paper, anchor: Anchor::PAGE };
-        crate::edit::commit(&mut book, &mut Default::default(), vec![add], crate::edit::Stamp { nonce: 1, at_ms: 0 })
-            .unwrap();
+        ludwig_book::edit::commit(
+            &mut book,
+            &mut Default::default(),
+            vec![add],
+            ludwig_book::edit::Stamp { nonce: 1, at_ms: 0 },
+        )
+        .unwrap();
         (book, id)
     }
 

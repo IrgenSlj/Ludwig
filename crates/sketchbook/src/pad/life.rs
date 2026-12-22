@@ -3,10 +3,10 @@
 //! an instrument or take it away, run a command at once. The rail, the keys and the agent all come in here.
 
 use super::{Pad, PadError};
-use crate::model::ItemId;
-use crate::pen::{Change, Opacity, Outline};
 use crate::tool::catalogue::{Catalogue, Control, Entry};
 use crate::tool::{Act, Cx, Outcome, Tool};
+use ludwig_book::model::ItemId;
+use ludwig_book::pen::{Change, Opacity, Outline};
 use ludwig_ops::table::{pad as p, shared as s};
 use ludwig_ops::{CommandSpec, Input, Life, Step, Steps};
 
@@ -260,7 +260,7 @@ impl Pad {
             style: self.style,
             units_per_px: 1.0 / self.view.px_per_unit,
             ids: &mut self.ids,
-            guide: crate::model::Guide::Hand,
+            guide: ludwig_book::model::Guide::Hand,
             edge_ink: None,
             stabilization: None,
         };

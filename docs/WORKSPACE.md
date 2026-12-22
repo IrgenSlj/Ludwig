@@ -23,14 +23,15 @@ The live graph for a host depends on its selected features.
 | geometry-occt | 2 | Native comparison bridge. The default stub reports `BackendUnavailable` until the native feature is enabled | geometry | — |
 | geometry-truck | 2 | Test adapter with shared base solids and mesh mass estimates. Fails the reference fixture | geometry | — |
 | llm | 2 | Model stream request, reply events and assembled message. No transport | — | — |
+| book | 3 | [The document](SKETCHBOOK.md#layers). Codec, merge, sheets, items, snap references, edits with history, geometry derived from a book, inspection and the issued page | material, math, plane | — |
 | qualify | 3 | Fixture schema, harness revisions, comparison runner and report | geometry | geometry-truck |
 | engine | 4 | Preview model, typed commands, session, undo, build cache, mesh generations, grids, persistence, sections and generated names | geometry | kernel |
-| sketchbook | 4 | [Book and Pad](SKETCHBOOK.md#layers). Codec, merge, sheets, items, snap references, history, tools and instruments, session, scene, wire records and vector page | material, math, ops, plane | — |
-| drafting | 5 | 2D tools plugged into the book session, typed calls, reference resolution, transforms, hatches and dimensions. Local analysis by default | material, math, ops, plane, sketchbook | — |
-| agent | 5 | [Drawing port and tools](AGENT-MODEL.md), session adapter, checks, proposals, approval and direct loop | llm, sketchbook | drafting |
+| sketchbook | 4 | [The Pad](SKETCHBOOK.md#layers). The session that is a book's one writer, tools and instruments, scene and wire records | book, material, math, ops, plane | — |
+| drafting | 5 | 2D tools plugged into the book session, typed calls, reference resolution, transforms, hatches and dimensions. Local analysis by default | book, material, math, ops, plane, sketchbook | — |
+| agent | 5 | [Drawing port and tools](AGENT-MODEL.md), session adapter, checks, proposals, approval and direct loop | book, llm, sketchbook | drafting |
 | preview | 5 | Routes over one engine session, file access, embedded browser client and optional loopback server | engine, geometry | geometry-truck |
 | mcp | 6 | Protocol discovery, bounded framing, tool dispatch, approval modes and transcript replay | agent | drafting, sketchbook |
-| cli | 6 | Native entry point, saved books, direct agent, stdio and HTTP hosts, comparison runner and backend selection | agent, drafting, engine, geometry, geometry-occt, geometry-truck*, kernel, llm, mcp, preview, qualify, sketchbook | — |
+| cli | 6 | Native entry point, saved books, direct agent, stdio and HTTP hosts, comparison runner and backend selection | agent, book, drafting, engine, geometry, geometry-occt, geometry-truck*, kernel, llm, mcp, preview, qualify, sketchbook | — |
 | sketchbook-web | 6 | Pad and drafting Wasm exports, drafting imports for deferred analysis | drafting*, sketchbook | — |
 | analysis-web | 6 | Wasm export for region queries after first paint | plane | math |
 | preview-web | 6 | Test site worker bridge over a browser session | engine, geometry-truck, preview | — |
@@ -45,9 +46,8 @@ boundary with its first test. The [queue](../PLAN.md#now-and-next) determines wh
 | Saved documents | Native hosts use `preview::saved_file` for local locking and replacement. `engine::persist` and the book codec own validation and bytes. | Competing writers, interruption, recovery and reopen for each file family |
 | Profile handoff | `geometry` measures profiles and sections with `math` (V51.6). At Linked 2D, when a drawing first hands over a region, add `plane` for checked loop sets. Keep coordinate conversion at the boundary. | The same holes, orientation, area and source intervals survive drafting and extrusion |
 | K2 | Done at K2a: `kernel` implements the adapter on `geometry` and `math`, and a host injects it into `engine`. Import `plane` when planar work first needs it. | Checker rejects damaged bodies. The engine runs the prism fixture without importing an implementation |
-| First linked figure | A placed view is an item of the book in `sketchbook`, a part a plain record beside the sheets (V93). No new crate. | An old file reopens with the same bytes. Two views share one figure before adding the solid |
-| First linked edit | In `engine`, separate evaluation from the preview's session. Evaluation reads parts from the book (a new import of `sketchbook`) and uses `geometry`. Domain commands prepare changes and the book's session alone publishes. | One history entry covers the figure, feature and sheets. Cancellation and stale work publish nothing |
-| Model views | Move reusable drawing preparation and vector page operations below both sessions when consumed. Keep gestures, instruments and media in `sketchbook`. | Same vectors and references at two scales. Pad builds without project, solid or agent crates |
+| First linked figure | A placed view is an item in `book`, a part a plain record beside the sheets (V93). No new crate. | An old file reopens with the same bytes. Two views share one figure before adding the solid |
+| First linked edit | In `engine`, separate evaluation from the preview's session. Evaluation reads parts from the document (a new import of `book`) and uses `geometry`. Domain commands prepare changes and the book's session alone publishes. | One history entry covers the figure, feature and sheets. Cancellation and stale work publish nothing |
 | Native jobs | Compose document ports in the host. A job calls the same commands and output code. Separate CLI options for preview and qualification when building the first worker. | Inspect and issue without window, server, comparison backend or model provider. Check the resolved release graph |
 
 Keep the current crate names through these moves. A new stage preset, agent role or output format starts
@@ -61,11 +61,13 @@ as data or a module in its owner. Extract only a tested dependency boundary. See
 - `plane`, the 2D kernel, depends on `math` only. Ludwig's 2D commands and
   the sketchbook (its path body, `docs/PLANE.md` D2) call it; it never calls a
   host, and the B-rep kernel's planar work will call it, never the reverse.
+- `book` is the document. It names no command, session, gesture or tool, so an engine, a job or a check reads and
+  issues a book without the pad.
 - `drafting` holds Ludwig's 2D tools over `sketchbook` and `plane`. The
   sketchbook never depends on it: a session takes its tools as plugs in the
   catalogue it is made with.
 - `ops` owns command IDs. Surfaces bind commands by ID. Keep execution and argument checks with the domain.
-- Saved-book and live 2D hosts share `sketchbook::inspect` for paging and measurement. The native agent adapter
+- Saved-book and live 2D hosts share `book::inspect` for paging and measurement. The native agent adapter
   pins inspections and proposals to a document connection, revision and sheet. No agent or model-stream crate is
   in the Pad or drafting Wasm dependency graph.
 - `sketchbook-web` depends on `sketchbook`, and on `drafting` only in the

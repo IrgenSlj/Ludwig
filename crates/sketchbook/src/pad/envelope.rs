@@ -4,8 +4,9 @@
 
 use super::Restyle;
 use super::command::{Command, Tint};
-use crate::json::{Error, Fields, FromJson, Value, names};
-use crate::pen::Colour;
+use super::display::Stored;
+use ludwig_book::json::{Error, Fields, FromJson, Value, names};
+use ludwig_book::pen::Colour;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Verb {
@@ -120,7 +121,7 @@ impl FromJson for Command {
             Verb::InstrumentEdge => Command::InstrumentEdge { alignment: f.req("alignment")? },
             Verb::Stabilization => Command::Stabilization { percent: f.opt("percent")? },
             Verb::InstrumentSize => Command::InstrumentSize { kind: f.req("kind")?, percent: f.req("percent")? },
-            Verb::Display => Command::Display { display: f.req("display")? },
+            Verb::Display => Command::Display { display: f.req::<Stored<_>>("display")?.0 },
             Verb::Load => Command::Load { book: f.req("book")? },
             Verb::NewSheet => Command::NewSheet { kind: f.req("kind")?, name: f.req("name")? },
             Verb::Keep => Command::Keep {
@@ -172,7 +173,7 @@ mod tests {
     use super::*;
 
     fn read(json: &str) -> Result<Command, String> {
-        crate::json::from_str(json).map_err(|e| e.to_string())
+        ludwig_book::json::from_str(json).map_err(|e| e.to_string())
     }
 
     #[test]

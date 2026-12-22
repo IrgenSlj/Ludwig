@@ -6,7 +6,7 @@
 mod hosted;
 mod loopback;
 
-use ludwig_sketchbook::model::{Body, Book};
+use ludwig_book::model::{Body, Book};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::PathBuf;

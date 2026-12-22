@@ -1,10 +1,10 @@
 //! Where sheet units sit in the world, how a sheet sits on a screen, and what a book stores of either.
 
-use ludwig_sketchbook::edit::{Edit, EditError, History, Stamp, commit, undo};
-use ludwig_sketchbook::frame::Frame;
-use ludwig_sketchbook::model::{Anchor, Book, SheetId, SheetKind};
-use ludwig_sketchbook::view::{CSS_PX_PER_MM, Home, Viewport};
-use ludwig_sketchbook::{Point2, Point3, Vec2, Vec3};
+use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, undo};
+use ludwig_book::frame::Frame;
+use ludwig_book::model::{Anchor, Book, SheetId, SheetKind};
+use ludwig_book::view::{CSS_PX_PER_MM, Home, Viewport};
+use ludwig_book::{Point2, Point3, Vec2, Vec3};
 
 fn st(nonce: u32) -> Stamp {
     Stamp { nonce, at_ms: 1_797_000_000_000 + nonce as u64 }

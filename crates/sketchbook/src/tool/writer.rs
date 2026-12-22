@@ -8,18 +8,14 @@
 
 use super::{Act, Cx, Draft, Editing, Event, Outcome, Status, Tool, under};
 use crate::Point2;
-use crate::edit::Edit;
-use crate::model::{Body, ItemId, Note, Place, Sticky};
-use crate::paint::{self, Geom, Part, SELECT};
-use crate::pen::{Pen, Size};
+use ludwig_book::edit::Edit;
+use ludwig_book::model::{Body, ItemId, Note, Place, Sticky};
+use ludwig_book::paint::{self, Geom, Part, SELECT};
+use ludwig_book::pen::Pen;
+use ludwig_book::pen::em_px;
 
 /// How far past a note a tap still opens it, screen px.
 const REACH_PX: f64 = 4.0;
-
-/// Text height on screen at the zoom the note is made, px: 13, 18 and 28 at the three former sizes, never under 6.
-pub(crate) fn em_px(size: Size) -> f64 {
-    size.through(13.0, 18.0, 28.0).max(6.0)
-}
 
 /// The note being typed.
 #[derive(Clone, Debug, PartialEq)]

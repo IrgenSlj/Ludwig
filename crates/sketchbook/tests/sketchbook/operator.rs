@@ -3,10 +3,10 @@
 //! by Enter or dropped by Escape, it hands the selection back to the tool beneath; a new tool takes its place.
 
 use crate::rig::Rig;
+use ludwig_book::edit::Edit;
+use ludwig_book::model::{ItemId, Place};
 use ludwig_ops::table;
 use ludwig_sketchbook::Vec2;
-use ludwig_sketchbook::edit::Edit;
-use ludwig_sketchbook::model::{ItemId, Place};
 use ludwig_sketchbook::tool::catalogue::{Catalogue, Entry, Kind, Plug};
 use ludwig_sketchbook::tool::{Cx, Event, Outcome, Status, Tool};
 

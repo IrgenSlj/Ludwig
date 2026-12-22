@@ -10,12 +10,12 @@
 
 use super::Pad;
 use crate::gesture::{Button, Phase, Point, PointerInput};
-use crate::ground;
 use crate::instrument::{self, BAND_PX, Desk, Edge, Held, On, Place, Reading, Scope, look};
-use crate::model::{EdgeAlignment, EdgeInk, Guide};
 use crate::taps::{Pointer, Taps};
 use crate::tool::Event;
 use crate::{Dir2, Point2};
+use ludwig_book::ground;
+use ludwig_book::model::{EdgeAlignment, EdgeInk, Guide};
 
 /// The desk and what the current contact has to do with it.
 #[derive(Clone, Debug, Default)]

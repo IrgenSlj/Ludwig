@@ -7,9 +7,9 @@ use super::command::PadError;
 use super::prefs::PX_PER_MM;
 use crate::Point2;
 use crate::gesture::ViewMove;
-use crate::model::Anchor;
-use crate::scale::{self, Bar, STOPS, ZOOMS};
-use crate::view::Viewport;
+use ludwig_book::model::Anchor;
+use ludwig_book::scale::{self, Bar, STOPS, ZOOMS};
+use ludwig_book::view::Viewport;
 
 /// The longest a scale bar is drawn, screen px.
 const BAR_PX: f64 = 150.0;
@@ -48,7 +48,7 @@ impl Pad {
             .filter(|item| !item.meta.deleted)
             .filter_map(|item| self.cache.get(&self.sheet, item).bounds)
             .flat_map(|b| [b.min, b.max]);
-        let Some(b) = crate::hit::Bounds::of(corners) else { return false };
+        let Some(b) = ludwig_book::hit::Bounds::of(corners) else { return false };
         let extent = b.max - b.min;
         let (c, s) = (self.view.turn.x.abs(), self.view.turn.y.abs());
         let width = (extent.x * c + extent.y * s).max(1e-9);

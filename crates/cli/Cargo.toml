@@ -26,6 +26,7 @@ default = ["truck"]
 ludwig-agent = { path = "../agent" }
 ludwig-mcp = { path = "../mcp" }
 ludwig-drafting = { path = "../drafting" }
+ludwig-book = { path = "../book" }
 ludwig-sketchbook = { path = "../sketchbook" }
 ludwig-engine = { path = "../engine" }
 ludwig-geometry = { path = "../geometry" }

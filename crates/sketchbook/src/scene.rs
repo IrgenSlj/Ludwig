@@ -15,16 +15,16 @@
 
 use std::borrow::Cow;
 
-use crate::cache::Cache;
-use crate::ground::{self, Ground};
-use crate::hit::Shape;
 use crate::instrument::{self, Coat, Posed, Reading};
-use crate::keyed::Keyed;
-use crate::model::{Book, ItemId, MIN_OPACITY, Rect, Sheet, SheetHead, SheetId, SheetKind};
-use crate::paint::{self, Part};
 use crate::tool::Draft;
-use crate::within::Within;
 use crate::{Point2, Vec2};
+use ludwig_book::cache::Cache;
+use ludwig_book::ground::{self, Ground};
+use ludwig_book::hit::Shape;
+use ludwig_book::keyed::Keyed;
+use ludwig_book::model::{Book, ItemId, MIN_OPACITY, Rect, Sheet, SheetHead, SheetId, SheetKind};
+use ludwig_book::paint::{self, Part};
+use ludwig_book::within::Within;
 
 /// A shown item or sheet.
 pub type Handle = u32;

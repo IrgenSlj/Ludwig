@@ -3,18 +3,19 @@
 use super::mode::ModeView;
 use super::paper::{cut_of, size_name};
 use super::{Pad, Prefs};
-use crate::dash;
-use crate::ground;
-use crate::json::{Out, ToJson};
-use crate::media;
-use crate::model::{Anchor, Edge, SheetHead, SheetKind, Sticky};
-use crate::paint::{self, PALETTE, Part, Rgba};
-use crate::paper::{FORMATS, Stock};
-use crate::pen::{Colour, Size};
-use crate::scale::{Bar, STOPS};
 use crate::taps::LiftOn;
 use crate::tool::catalogue::Control;
+use ludwig_book::dash;
+use ludwig_book::ground;
+use ludwig_book::json::{Out, ToJson};
+use ludwig_book::media;
+use ludwig_book::model::{Anchor, Edge, SheetHead, SheetKind, Sticky};
+use ludwig_book::paint::{self, PALETTE, Part, Rgba};
+use ludwig_book::paper::{FORMATS, Stock};
+use ludwig_book::pen::{Colour, Size};
+use ludwig_book::scale::{Bar, STOPS};
 
+use super::display::Stored;
 use crate::tool::{Status, Style};
 use ludwig_ops::{Display, REST};
 
@@ -63,7 +64,7 @@ pub struct SheetView {
     pub scale: Option<f64>,
     pub hidden: bool,
     pub locked: bool,
-    /// How opaque the sheet's ground shows ([`crate::model::MIN_OPACITY`] to 1).
+    /// How opaque the sheet's ground shows ([`ludwig_book::model::MIN_OPACITY`] to 1).
     pub opacity: f64,
 }
 
@@ -274,7 +275,7 @@ impl ToJson for Chrome {
             .field("latched", &self.latched)
             .field("lift", &self.lift)
             .field("tap_gap_ms", &self.tap_gap_ms)
-            .field("display", &self.display)
+            .field("display", &Stored(self.display))
             .field("full", &self.full)
             .field("current", &self.current)
             .field("desk", &self.desk)
@@ -462,8 +463,8 @@ impl Pad {
 #[cfg(test)]
 mod tests {
     use super::super::{Config, Pad};
-    use crate::edit::Edit;
-    use crate::model::{Anchor, SheetId, SheetKind};
+    use ludwig_book::edit::Edit;
+    use ludwig_book::model::{Anchor, SheetId, SheetKind};
 
     fn refuse(pad: &mut Pad) {
         let again = Edit::AddSheet {

@@ -9,12 +9,12 @@
 //! the tool: undo drops what no longer exists.
 
 use super::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
-use crate::edit::Edit;
-use crate::hit::{self, Take, Window};
-use crate::model::{ItemId, Place};
-use crate::paint::{self, Geom, Part, SELECT};
-use crate::pen::Pen;
 use crate::{Dir2, Point2, Vec2};
+use ludwig_book::edit::Edit;
+use ludwig_book::hit::{self, Take, Window};
+use ludwig_book::model::{ItemId, Place};
+use ludwig_book::paint::{self, Geom, Part, SELECT};
+use ludwig_book::pen::Pen;
 use ludwig_math::angle;
 
 /// How far past an item's ink a press still takes it, screen px.

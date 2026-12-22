@@ -4,13 +4,13 @@
 //! refused as stale.
 
 use crate::rig::Rig;
+use ludwig_book::edit::Edit;
+use ludwig_book::json::{self, Fields, Value};
+use ludwig_book::model::{self, Anchor, Body, SheetId, SheetKind};
 use ludwig_math::tol::Tol;
 use ludwig_ops::table;
 use ludwig_plane::path::{Path, Span};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::edit::Edit;
-use ludwig_sketchbook::json::{self, Fields, Value};
-use ludwig_sketchbook::model::{self, Anchor, Body, SheetId, SheetKind};
 use ludwig_sketchbook::pad::{Check, Config, Effects, PadError, ProposalRefusal};
 use ludwig_sketchbook::tool::catalogue::{Call, Catalogue, Control, Entry, Kind, Plug};
 use ludwig_sketchbook::tool::{Cx, Freehand, Tool};

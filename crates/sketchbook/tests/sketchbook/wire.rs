@@ -1,10 +1,10 @@
 //! The bridge's byte formats, read back the way a client reads them.
 
-use ludwig_sketchbook::ground::Ground;
+use ludwig_book::ground::Ground;
+use ludwig_book::json;
+use ludwig_book::paint::{Geom, Part, Rgba};
 use ludwig_sketchbook::instrument::{Coat, Look, Posed, Shown};
-use ludwig_sketchbook::json;
 use ludwig_sketchbook::pad::Config;
-use ludwig_sketchbook::paint::{Geom, Part, Rgba};
 use ludwig_sketchbook::scene::{Delta, DraftView, Layer, Upsert};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 use ludwig_sketchbook::wire::{self, Bridge, REFUSED, RawInput};

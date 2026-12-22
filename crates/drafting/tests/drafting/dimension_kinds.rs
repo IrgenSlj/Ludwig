@@ -3,11 +3,11 @@
 //! it back; 8.5 km from the origin it measures, reads and lays out as at home.
 
 use crate::rig::Rig;
+use ludwig_book::dimension::{marks, slot};
+use ludwig_book::json;
+use ludwig_book::model::{Anchor, Body, Dimension, DimensionKind, Measure};
 use ludwig_drafting::ENTRIES;
 use ludwig_math::num;
-use ludwig_sketchbook::dimension::{marks, slot};
-use ludwig_sketchbook::json;
-use ludwig_sketchbook::model::{Anchor, Body, Dimension, DimensionKind, Measure};
 use ludwig_sketchbook::pad::Command;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 use ludwig_sketchbook::{Point2, Vec2};
@@ -85,7 +85,7 @@ fn kinds(ids: &[String; 4], o: Point2) -> Vec<(String, f64, &'static str)> {
 const PI: f64 = std::f64::consts::PI;
 
 fn dimensions(r: &Rig) -> Vec<Dimension> {
-    let of = |i: &ludwig_sketchbook::model::Item| match &i.body {
+    let of = |i: &ludwig_book::model::Item| match &i.body {
         Body::Dimension(d) => Some(d.clone()),
         _ => None,
     };

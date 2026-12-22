@@ -5,8 +5,8 @@
 use super::Pad;
 use super::command::PadError;
 use crate::Point2;
-use crate::edit::Edit;
-use crate::model::{Sheet, SheetHead, SheetId};
+use ludwig_book::edit::Edit;
+use ludwig_book::model::{Sheet, SheetHead, SheetId};
 
 impl Pad {
     pub(super) fn live_sheet(&self, id: &str) -> Result<&Sheet, PadError> {

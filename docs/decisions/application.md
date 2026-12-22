@@ -63,8 +63,8 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Decision:**
   - Ludwig is one program: 2D, 3D and the pad. The pad is Ludwig's sketch supermode and Ludwig is its own; each has
     what the other lacks, and they share the 2D section (the pad's Design mode is Ludwig 2D's tools, one module).
-  - One codebase, no code twice, until the 2D and 3D kernels and views are done. The sketchbook stays one crate
-    meanwhile ("The sketchbook stays one crate until the document and the pad have settled").
+  - One codebase, no code twice, until the 2D and 3D kernels and views are done. The document and the pad
+    are two crates of it ("The document is a crate of its own").
   - One public site. It opens in Ludwig 2D, with the pad's launch key at the bottom left. The pad opens in front of
     Ludwig on its own blank infinite sheet, in Sketch. On the web it is the same page in a same-origin frame
     (`?program=pad&host=Ludwig`), so each keeps its own module, book and settings. The one in front runs; the one

@@ -15,7 +15,7 @@ import { join, resolve } from 'node:path';
 import { launch } from './browser.mjs';
 import { calibration, mmPerPoint } from './pdf-calibration.mjs';
 
-const name = resolve(process.argv[2] ?? 'crates/sketchbook/tests/golden/page-a4');
+const name = resolve(process.argv[2] ?? 'crates/book/tests/golden/page-a4');
 const expect = JSON.parse(readFileSync(name + '.json', 'utf8'));
 
 // The PDF reader, built outside the workspace so that no lockfile we ship holds it.

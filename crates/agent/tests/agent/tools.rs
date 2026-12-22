@@ -3,7 +3,7 @@
 
 use ludwig_agent::pad::PadDocument;
 use ludwig_agent::tools::{CallError, Table, Tool};
-use ludwig_sketchbook::model::SheetKind;
+use ludwig_book::model::SheetKind;
 use ludwig_sketchbook::pad::{Command, Config, Pad};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 use serde_json::{Value, json};

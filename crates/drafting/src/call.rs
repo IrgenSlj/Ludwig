@@ -9,12 +9,12 @@
 
 use crate::operator::{Operation, carry_selection, rotation, scale};
 use crate::refs::{self, Curves, Fault, Ref, TOL};
+use ludwig_book::edit::Edit;
+use ludwig_book::json::{Error, Fields, Value};
+use ludwig_book::model::{self, Body, ItemId};
 use ludwig_plane::curve::Refusal;
 use ludwig_plane::path::Path;
 use ludwig_plane::place::Motion;
-use ludwig_sketchbook::edit::Edit;
-use ludwig_sketchbook::json::{Error, Fields, Value};
-use ludwig_sketchbook::model::{self, Body, ItemId};
 use ludwig_sketchbook::tool::Cx;
 
 /// Line: `{"refs": [...]}`, a path per segment, each from the point before.
@@ -154,5 +154,5 @@ guide_curve (guide, curve, t); along (guide, d: distance from its point). A guid
 
 /// The tags used by structured point references. A coordinate pair is also accepted as a point value.
 pub fn reference_kinds() -> impl Iterator<Item = &'static str> {
-    ludwig_sketchbook::refs::KINDS.into_iter()
+    ludwig_book::refs::KINDS.into_iter()
 }

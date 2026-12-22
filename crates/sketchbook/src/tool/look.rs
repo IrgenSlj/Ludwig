@@ -3,8 +3,8 @@
 //! end on the pointer at the width the eraser takes.
 
 use super::eraser::GUIDE;
-use crate::paint::{Geom, Part, Rgba};
 use crate::{Dir2, Point2};
+use ludwig_book::paint::{Geom, Part, Rgba};
 use ludwig_math::angle;
 
 /// The rubber: a pale warm rose, a little clear so the ink under it shows.

@@ -15,6 +15,7 @@ workspace = true
 
 [dependencies]
 ludwig-llm = { path = "../llm" }
+ludwig-book = { path = "../book" }
 ludwig-sketchbook = { path = "../sketchbook" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 

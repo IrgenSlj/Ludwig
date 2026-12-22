@@ -3,16 +3,16 @@
 //! the point with its curve and measures it again in the same step.
 
 use crate::rig::{Rig, on, path};
+use ludwig_book::json;
+use ludwig_book::model::{Anchor, Body, Dimension, DimensionKind, ItemId, MEASURES, Measure, Number};
+use ludwig_book::scale::whole_mm;
 use ludwig_drafting::ENTRIES;
 use ludwig_drafting::refs::{CurveRef, Ref};
 use ludwig_math::num;
 use ludwig_plane::path::Span;
 use ludwig_plane::snap::On;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::json;
-use ludwig_sketchbook::model::{Anchor, Body, Dimension, DimensionKind, ItemId, MEASURES, Measure, Number};
 use ludwig_sketchbook::pad::Command;
-use ludwig_sketchbook::scale::whole_mm;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 
 /// The rig, its sheet at 1:100 when `scale` says so.
@@ -36,7 +36,7 @@ fn call(r: &mut Rig, row: &str, data: &str) -> Result<(), String> {
 
 fn dimensions(r: &Rig) -> Vec<(ItemId, Dimension)> {
     let sheet = r.sheet();
-    let of = |i: &ludwig_sketchbook::model::Item| match &i.body {
+    let of = |i: &ludwig_book::model::Item| match &i.body {
         Body::Dimension(d) => Some((ItemId(i.meta.id.clone()), d.clone())),
         _ => None,
     };
@@ -223,7 +223,7 @@ fn a_split_marks_the_old_midpoint_unresolved_and_moves_the_untouched_reference()
     let after = only(&r);
     assert_eq!((after.a, after.b), (before.a, before.b));
     assert_eq!(*after.on, [None, Some(On::Middle { curve: CurveRef { item: child, span: 1 } }), None]);
-    assert_eq!(ludwig_sketchbook::dimension::shown(&after), "UNRESOLVED");
+    assert_eq!(ludwig_book::dimension::shown(&after), "UNRESOLVED");
     assert!(after.measured(&r.sheet().head.anchor).is_none());
     r.cmd(r#"{"do":"undo"}"#);
     assert_eq!(only(&r), before);

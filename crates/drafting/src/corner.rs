@@ -3,16 +3,16 @@
 use crate::cut::{Piece, nearest, placed_path};
 use crate::refs::{CurveRef, TOL};
 use crate::tool::{APERTURE_PX, add};
+use ludwig_book::edit::Edit;
+use ludwig_book::json::{self, Fields, Value};
+use ludwig_book::model::{self, Body, ItemId, Sheet, SheetId};
+use ludwig_book::paint;
+use ludwig_book::pen::Pen;
 use ludwig_plane::corner::{self, Corner, Fault, Pick, Side};
 use ludwig_plane::curve::{Curve, Refusal};
 use ludwig_plane::path::Path;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::edit::Edit;
-use ludwig_sketchbook::json::{self, Fields, Value};
-use ludwig_sketchbook::model::{self, Body, ItemId, Sheet, SheetId};
-use ludwig_sketchbook::paint;
-use ludwig_sketchbook::pen::Pen;
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use std::borrow::Cow;
 
@@ -191,7 +191,7 @@ impl Operation {
         let [a, b] = picks.as_slice() else { return Err("expected two picks".into()) };
         let read = |value| {
             let f = Fields::of(value)?;
-            Ok::<_, ludwig_sketchbook::json::Error>(Witness { key: f.req("curve")?, near: f.req("near")? })
+            Ok::<_, ludwig_book::json::Error>(Witness { key: f.req("curve")?, near: f.req("near")? })
         };
         let a = read(a).map_err(|e| e.to_string())?;
         let b = read(b).map_err(|e| e.to_string())?;

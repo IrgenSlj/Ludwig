@@ -3,14 +3,14 @@
 use crate::mark;
 use crate::refs::{Ref, TOL};
 use crate::tool::{add, picked, target};
+use ludwig_book::edit::Edit;
+use ludwig_book::json::{Error, Fields, Value};
+use ludwig_book::model;
+use ludwig_book::paint;
 use ludwig_plane::build::{Side, arc_radius, arc_through};
 use ludwig_plane::curve::{Arc, Refusal};
 use ludwig_plane::path::{Path, Span};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::edit::Edit;
-use ludwig_sketchbook::json::{Error, Fields, Value};
-use ludwig_sketchbook::model;
-use ludwig_sketchbook::paint;
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 fn path(arc: Arc) -> Result<Path, Refusal> {
@@ -132,7 +132,7 @@ impl Tool for ArcTool {
                 if matches!(self.mode, 1 | 2) && arc.end() != at {
                     draft.parts.clear();
                 }
-                let body = ludwig_sketchbook::model::Path { path: arc, scale: cx.units_per_px };
+                let body = ludwig_book::model::Path { path: arc, scale: cx.units_per_px };
                 draft.parts.push(paint::path(&body, pen, model::Place::IDENTITY));
             }
         } else if pick && points.first().is_none_or(|a| a.distance(at) > TOL.mm()) {

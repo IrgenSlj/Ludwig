@@ -8,10 +8,10 @@
 
 use super::Cx;
 use crate::Point2;
-use crate::cache::Cache;
-use crate::cut::{self, Rect};
-use crate::hit::{Bounds, Shape, Take, Window, segment_segment, winding};
-use crate::model::{Sheet, SheetId};
+use ludwig_book::cache::Cache;
+use ludwig_book::cut::{self, Rect};
+use ludwig_book::hit::{Bounds, Shape, Take, Window, segment_segment, winding};
+use ludwig_book::model::{Sheet, SheetId};
 use ludwig_math::area::polygon_area;
 
 /// How near a stroke's ends must be, in screen px, for it to close a region.
@@ -38,7 +38,7 @@ fn ring(shape: &Shape, tol: f64) -> Option<Vec<Point2>> {
             if path.path.start().distance(path.path.end()) * place.scale() > tol {
                 return None;
             }
-            crate::outline::path_points(path).into_iter().map(|at| place.apply(at)).collect()
+            ludwig_book::outline::path_points(path).into_iter().map(|at| place.apply(at)).collect()
         }
         Shape::Area(rings) => rings.first()?.clone(),
         // A stroke that went on over another paper closes nothing on this one.

@@ -156,7 +156,7 @@ pub enum LiftOn {
     DoubleTap,
 }
 
-crate::json::names!(LiftOn { Press: "press", DoubleTap: "double_tap" });
+ludwig_book::json::names!(LiftOn { Press: "press", DoubleTap: "double_tap" });
 
 /// What a press does to the pen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

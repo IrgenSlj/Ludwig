@@ -3,11 +3,11 @@
 //! scales; calibration; and what a session hands the next one.
 
 use crate::rig::Rig;
-use ludwig_sketchbook::json;
-use ludwig_sketchbook::model::{Body, Edge, SheetHead, SheetKind};
+use ludwig_book::json;
+use ludwig_book::model::{Body, Edge, SheetHead, SheetKind};
+use ludwig_book::paper::Stock;
+use ludwig_book::scale;
 use ludwig_sketchbook::pad::{Command, Prefs};
-use ludwig_sketchbook::paper::Stock;
-use ludwig_sketchbook::scale;
 
 fn active(r: &Rig) -> ludwig_sketchbook::pad::SheetView {
     let c = r.pad.chrome();
@@ -188,7 +188,7 @@ fn a_sheet_under_paper_is_not_drawn_on_blind() {
     assert!(refused(&mut r, &format!(r#"{{"do":"sheet_state","sheet":"{top}","opacity":-0.01}}"#)));
     assert!(refused(&mut r, &format!(r#"{{"do":"sheet_state","sheet":"{top}","opacity":1.5}}"#)));
     let text = r.pad.book().to_json();
-    let back = ludwig_sketchbook::model::Book::from_json(&text).unwrap();
+    let back = ludwig_book::model::Book::from_json(&text).unwrap();
     assert_eq!(back.sheets[1].head.opacity, 0.5, "the opacity is kept in the file");
     r.cmd(r#"{"do":"undo"}"#);
     r.cmd(r#"{"do":"undo"}"#);
@@ -201,7 +201,7 @@ fn a_sheet_under_paper_is_not_drawn_on_blind() {
     r.cmd(r#"{"do":"select","sheet":"sheet-1"}"#);
     r.cmd(r#"{"do":"home"}"#);
     r.cmd(r#"{"do":"zoom","k":0.3}"#);
-    let page = r.pad.book().sheet(&ludwig_sketchbook::model::SheetId(top.clone())).unwrap().head.rect.unwrap();
+    let page = r.pad.book().sheet(&ludwig_book::model::SheetId(top.clone())).unwrap().head.rect.unwrap();
     let [a, b, c, d, e, f] = r.pad.view();
     let px = |x: f64, y: f64| (a * x + c * y + e, b * x + d * y + f);
     let (mid, off) = (px(page.min.x.midpoint(page.max.x), page.min.y.midpoint(page.max.y)), px(page.max.x, page.max.y));

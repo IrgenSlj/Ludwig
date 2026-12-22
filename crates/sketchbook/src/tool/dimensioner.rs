@@ -3,13 +3,14 @@
 //! left empty and opens to be typed (the client's text field, as for a note). A tap on a dimension opens its
 //! number; Enter, a press elsewhere or another tool keeps what was typed as one more step, and Escape drops it.
 
-use super::{Act, Cx, Draft, Editing, Event, Outcome, Status, Tool, em_px, under};
-use crate::dimension;
-use crate::edit::Edit;
-use crate::model::{Body, Dimension, DimensionKind, ItemId, Number, Place};
-use crate::paint::{self, Geom, Part, SELECT};
-use crate::pen::Pen;
+use super::{Act, Cx, Draft, Editing, Event, Outcome, Status, Tool, under};
 use crate::{Point2, Vec2};
+use ludwig_book::dimension;
+use ludwig_book::edit::Edit;
+use ludwig_book::model::{Body, Dimension, DimensionKind, ItemId, Number, Place};
+use ludwig_book::paint::{self, Geom, Part, SELECT};
+use ludwig_book::pen::Pen;
+use ludwig_book::pen::em_px;
 
 /// Screen px: how far past a dimension a tap still opens it, and the shortest drag that lays one.
 const REACH_PX: f64 = 4.0;

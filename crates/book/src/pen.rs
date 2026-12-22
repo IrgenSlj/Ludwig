@@ -362,6 +362,11 @@ impl FromJson for Pen {
     }
 }
 
+/// Text height on screen at the zoom the note is made, px: 13, 18 and 28 at the three former sizes, never under 6.
+pub fn em_px(size: Size) -> f64 {
+    size.through(13.0, 18.0, 28.0).max(6.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -9,9 +9,9 @@ use super::form::{BRASS, Label, STEEL, Scale, ring};
 use super::look::{self, ACRYLIC, Coat, Look, Shown};
 use super::ticks;
 use super::{Place, Scope};
-use crate::paint::{Geom, Part, Rgba, SELECT};
-use crate::scale;
 use crate::{Dir2, Point2, Vec2};
+use ludwig_book::paint::{Geom, Part, Rgba, SELECT};
+use ludwig_book::scale;
 use ludwig_math::angle;
 
 /// Glass mm: a leg's length, the widest a bow compass opens, the degree ring's radius.

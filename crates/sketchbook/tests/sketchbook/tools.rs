@@ -2,13 +2,13 @@
 #![allow(clippy::disallowed_methods)] // tests never reach the page modules: the standard sorts are fine here
 
 use crate::rig::Rig;
+use ludwig_book::hatch::Pattern;
+use ludwig_book::json;
+use ludwig_book::model::{Body, Fill, Item};
+use ludwig_book::paint::Geom;
+use ludwig_book::pen::{Colour, Dash, Size};
 use ludwig_sketchbook::gesture::Mods;
-use ludwig_sketchbook::hatch::Pattern;
-use ludwig_sketchbook::json;
-use ludwig_sketchbook::model::{Body, Fill, Item};
 use ludwig_sketchbook::pad::Command;
-use ludwig_sketchbook::paint::Geom;
-use ludwig_sketchbook::pen::{Colour, Dash, Size};
 use ludwig_sketchbook::taps::Pointer;
 use ludwig_sketchbook::tool::catalogue::Control;
 

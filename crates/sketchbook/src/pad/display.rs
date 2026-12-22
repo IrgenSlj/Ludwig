@@ -2,21 +2,26 @@
 //! chrome. A choice is stored by the id the shared record gives it, and an absent field reads as its default; the
 //! reader of the record (a stored setting, a command) decides what a value out of range means.
 
-use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, read_name};
+use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value, read_name};
 use ludwig_ops::display::{Contrast, Display, Look, Motion, Rest, Scale};
+
+/// A part of the shared record in its JSON form. The record belongs to `ludwig_ops` and the form to the document, so
+/// the pad, which knows both, joins them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Stored<T>(pub T);
 
 /// A choice of the shared record, read and written by its own ids.
 macro_rules! by_id {
     ($($ty:ty),+) => {$(
-        impl ToJson for $ty {
+        impl ToJson for Stored<$ty> {
             fn write(&self, out: &mut Out) {
-                out.str(self.id());
+                out.str(self.0.id());
             }
         }
 
-        impl FromJson for $ty {
+        impl FromJson for Stored<$ty> {
             fn read(v: &Value) -> Result<Self, Error> {
-                Ok(<$ty>::ALL[read_name(v, <$ty>::IDS)?])
+                Ok(Self(<$ty>::ALL[read_name(v, <$ty>::IDS)?]))
             }
         }
     )+};
@@ -24,93 +29,49 @@ macro_rules! by_id {
 
 by_id!(Look, Motion, Contrast);
 
-impl ToJson for Display {
-    fn write(&self, out: &mut Out) {
-        out.obj()
-            .field("look", &self.look)
-            .field("scale", &self.scale)
-            .field("rest", &self.rest)
-            .field("motion", &self.motion)
-            .field("contrast", &self.contrast);
-    }
+/// A record whose fields are written by name; an absent one reads as the record's default. A field after the bar is
+/// itself a part of the shared record.
+macro_rules! record {
+    ($ty:ident { $($plain:ident),* | $($part:ident),* }) => {
+        impl ToJson for Stored<$ty> {
+            fn write(&self, out: &mut Out) {
+                let mut o = out.obj();
+                $(o.field(stringify!($part), &Stored(self.0.$part));)*
+                $(o.field(stringify!($plain), &self.0.$plain);)*
+            }
+        }
+
+        impl FromJson for Stored<$ty> {
+            fn read(v: &Value) -> Result<Self, Error> {
+                let f = Fields::of(v)?;
+                let d = $ty::default();
+                Ok(Self($ty {
+                    $($part: f.or(stringify!($part), Stored(d.$part))?.0,)*
+                    $($plain: f.or(stringify!($plain), d.$plain)?,)*
+                }))
+            }
+        }
+    };
 }
 
-impl FromJson for Display {
-    fn read(v: &Value) -> Result<Self, Error> {
-        let f = Fields::of(v)?;
-        let d = Display::default();
-        Ok(Self {
-            look: f.or("look", d.look)?,
-            scale: f.or("scale", d.scale)?,
-            rest: f.or("rest", d.rest)?,
-            motion: f.or("motion", d.motion)?,
-            contrast: f.or("contrast", d.contrast)?,
-        })
-    }
-}
-
-impl ToJson for Scale {
-    fn write(&self, out: &mut Out) {
-        out.obj()
-            .field("all", &self.all)
-            .field("file", &self.file)
-            .field("tools", &self.tools)
-            .field("values", &self.values)
-            .field("foot", &self.foot);
-    }
-}
-
-impl FromJson for Scale {
-    fn read(v: &Value) -> Result<Self, Error> {
-        let f = Fields::of(v)?;
-        let d = Scale::default();
-        Ok(Self {
-            all: f.or("all", d.all)?,
-            file: f.or("file", d.file)?,
-            tools: f.or("tools", d.tools)?,
-            values: f.or("values", d.values)?,
-            foot: f.or("foot", d.foot)?,
-        })
-    }
-}
-
-impl ToJson for Rest {
-    fn write(&self, out: &mut Out) {
-        out.obj()
-            .field("idle_s", &self.idle_s)
-            .field("group_s", &self.group_s)
-            .field("plain_s", &self.plain_s)
-            .field("near", &self.near);
-    }
-}
-
-impl FromJson for Rest {
-    fn read(v: &Value) -> Result<Self, Error> {
-        let f = Fields::of(v)?;
-        let d = Rest::default();
-        Ok(Self {
-            idle_s: f.or("idle_s", d.idle_s)?,
-            group_s: f.or("group_s", d.group_s)?,
-            plain_s: f.or("plain_s", d.plain_s)?,
-            near: f.or("near", d.near)?,
-        })
-    }
-}
+record!(Display { | look, scale, rest, motion, contrast });
+record!(Scale { all, file, tools, values, foot | });
+record!(Rest { idle_s, group_s, plain_s, near | });
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::json;
+    use ludwig_book::json;
 
     #[test]
     fn the_record_reads_back_and_a_stored_value_out_of_range_takes_its_default() {
         let mut d = Display { look: Look::Mono, motion: Motion::Reduced, ..Display::default() };
         d.scale.values = 1.25;
         d.rest.idle_s = 0.0;
-        assert_eq!(json::from_str::<Display>(&json::to_string(&d)), Ok(d));
+        assert_eq!(json::from_str(&json::to_string(&Stored(d))), Ok(Stored(d)));
         let odd = r#"{"look":"mono","scale":{"all":9},"rest":{"near":0.5}}"#;
-        let read = json::from_str::<Display>(odd).unwrap().valid();
+        let read = json::from_str::<Stored<Display>>(odd).unwrap().0.valid();
         assert_eq!((read.look, read.scale.all, read.rest.near, read.rest.idle_s), (Look::Mono, 1.0, 0.5, 10.0));
-        assert!(json::from_str::<Display>(r#"{"look":"grey"}"#).is_err(), "an unknown choice is named");
+        assert!(json::from_str::<Stored<Display>>(r#"{"look":"grey"}"#).is_err(), "an unknown choice is named");
     }
 }

@@ -2,8 +2,8 @@
 //! the digits.
 
 use crate::rig::Rig;
-use ludwig_sketchbook::model::{Body, Colour, Item, Opacity, Outline, Size};
-use ludwig_sketchbook::paint::{self, Geom};
+use ludwig_book::model::{Body, Colour, Item, Opacity, Outline, Size};
+use ludwig_book::paint::{self, Geom};
 
 const RED: Colour = Colour(0xa8_4a2c);
 

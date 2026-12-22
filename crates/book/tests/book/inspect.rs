@@ -1,12 +1,12 @@
 //! The agent's bounded measurement summaries use placed centreline geometry.
 
+use ludwig_book::Point2;
+use ludwig_book::inspect::{Changes, ItemRow, MeasureError, Measurement};
+use ludwig_book::json;
+use ludwig_book::model::{Body, Book, Item, Line, Path, Place};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Circle;
 use ludwig_plane::path::{Path as ExactPath, Span};
-use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::inspect::{Changes, ItemRow, MeasureError, Measurement};
-use ludwig_sketchbook::json;
-use ludwig_sketchbook::model::{Body, Book, Item, Line, Path, Place};
 
 fn template() -> Item {
     Book::from_json(include_str!("../golden/book.json"))

@@ -2,14 +2,14 @@
 //! point as a value or as a snap's construction on the sheet's curves, are the sketchbook's ([`Ref`]), since a
 //! dimension keeps them in the file.
 
+use ludwig_book::model::{ItemId, Place};
 use ludwig_math::tol::Tol;
 use ludwig_plane::build::arc_tangent;
 use ludwig_plane::curve::{Curve, Refusal, Seg};
 use ludwig_plane::path::{Path, Refused, Span};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::model::{ItemId, Place};
 
-pub use ludwig_sketchbook::refs::{CurveRef, Curves, Ref};
+pub use ludwig_book::refs::{CurveRef, Curves, Ref};
 
 /// The tolerance references resolve and segments are checked within: the model's resolution.
 pub const TOL: Tol = Tol::RESOLUTION;

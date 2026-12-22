@@ -1,13 +1,13 @@
 //! The rig: a pad session over a sheet with a wall, a beam crossing it and a quarter arc, all exact paths.
 
+use ludwig_book::edit::{self, Edit, History, Stamp};
+use ludwig_book::json;
+use ludwig_book::model::{Body, Item, ItemId, Sheet};
 use ludwig_drafting::refs::{CurveRef, Curves, Ref, TOL};
 use ludwig_plane::path::{Path, Span};
 use ludwig_plane::snap::On;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::edit::{self, Edit, History, Stamp};
 use ludwig_sketchbook::gesture::{Button, Mods, Phase, PointerInput};
-use ludwig_sketchbook::json;
-use ludwig_sketchbook::model::{Body, Item, ItemId, Sheet};
 use ludwig_sketchbook::pad::{Command, Config, Pad};
 use ludwig_sketchbook::taps::Pointer;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
@@ -29,10 +29,7 @@ impl Rig {
             sheet: sheet.clone(),
             id: ItemId(id.into()),
             pen: pad.style().pen,
-            body: Body::Path(ludwig_sketchbook::model::Path {
-                path: Path::new(start, &[span], TOL).unwrap(),
-                scale: 1.0,
-            }),
+            body: Body::Path(ludwig_book::model::Path { path: Path::new(start, &[span], TOL).unwrap(), scale: 1.0 }),
         };
         let (c, r) = (s(100.0, 60.0), s(100.0, 60.0).distance(s(100.0, 0.0)));
         let edits = vec![
@@ -127,7 +124,7 @@ pub fn path(item: &Item) -> &Path {
 }
 
 impl Rig {
-    pub fn take_draft(&mut self) -> Option<Vec<ludwig_sketchbook::paint::Part>> {
+    pub fn take_draft(&mut self) -> Option<Vec<ludwig_book::paint::Part>> {
         self.pad.take_scene().draft.map(|d| d.parts)
     }
 }

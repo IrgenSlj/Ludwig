@@ -2,15 +2,15 @@
 
 use crate::refs::{self, CurveRef, Curves, TOL};
 use crate::tool::APERTURE_PX;
+use ludwig_book::edit::Edit;
+use ludwig_book::json::{Fields, Value};
+use ludwig_book::model::{self, Body, Item, ItemId};
+use ludwig_book::paint;
 use ludwig_plane::curve::{Curve, Refusal};
 use ludwig_plane::cut::{self, End, Fault};
 use ludwig_plane::path::Path;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::edit::Edit;
-use ludwig_sketchbook::json::{Fields, Value};
-use ludwig_sketchbook::model::{self, Body, Item, ItemId};
-use ludwig_sketchbook::paint;
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
 
 #[derive(Clone, Copy)]
@@ -37,7 +37,7 @@ pub(crate) fn extend_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String
 
 struct Change {
     id: ItemId,
-    pen: ludwig_sketchbook::pen::Pen,
+    pen: ludwig_book::pen::Pen,
     scale: f64,
     paths: Vec<Piece>,
     old_spans: usize,

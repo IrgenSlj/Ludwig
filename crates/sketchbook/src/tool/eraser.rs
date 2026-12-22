@@ -4,7 +4,7 @@
 //!
 //! What a gesture takes is hidden from the draft at once and committed together when the contact ends, so a slip
 //! can still be undone in one step. The circle, and a window dragged to the left, cut strokes and lines at their
-//! edge ([`crate::cut`]): a cut item is deleted and what is left of it added as new items with its pen and
+//! edge ([`ludwig_book::cut`]): a cut item is deleted and what is left of it added as new items with its pen and
 //! placement, painted on top. A window dragged to the right takes only the items wholly inside it ([`Window`]).
 //! Fills and notes go whole, when the item eraser touches them or the circle or window holds them. A latched
 //! eraser erases while it hovers, until the press that lifts it. The item and circle erasers show a rubber block at
@@ -12,13 +12,13 @@
 
 use super::{Cx, Draft, Event, Outcome, Tool, look};
 use crate::Point2;
-use crate::cache::Derived;
-use crate::cut::{self, Capsule, Convex, Left, Rect};
-use crate::edit::Edit;
-use crate::hit::{Bounds, Take, Window};
-use crate::model::{Body, Item, ItemId};
-use crate::paint::{self, Geom, Part, Rgba};
 use crate::taps::Pointer;
+use ludwig_book::cache::Derived;
+use ludwig_book::cut::{self, Capsule, Convex, Left, Rect};
+use ludwig_book::edit::Edit;
+use ludwig_book::hit::{Bounds, Take, Window};
+use ludwig_book::model::{Body, Item, ItemId};
+use ludwig_book::paint::{self, Geom, Part, Rgba};
 use ludwig_math::angle;
 
 /// How far past an item's ink the item eraser reaches, screen px: its block is twice this across, wide enough to read.

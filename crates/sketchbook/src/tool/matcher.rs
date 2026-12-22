@@ -6,10 +6,10 @@
 
 use super::{Cx, Draft, Event, Outcome, Tool, under};
 use crate::Point2;
-use crate::edit::Edit;
-use crate::model::{Body, Fill, Item, ItemId};
-use crate::paint::{Geom, Part, SELECT};
-use crate::pen::Pen;
+use ludwig_book::edit::Edit;
+use ludwig_book::model::{Body, Fill, Item, ItemId};
+use ludwig_book::paint::{Geom, Part, SELECT};
+use ludwig_book::pen::Pen;
 
 /// How far past an item's ink a tap still takes it, screen px.
 const REACH_PX: f64 = 6.0;

@@ -6,8 +6,8 @@
 use super::Kind;
 use super::edge::Edge;
 use super::form::{Form, Lens, Metal, STEEL, Sizing, bare, ring, v};
-use crate::paint::Rgba;
 use crate::{Dir2, Point2, Vec2};
+use ludwig_book::paint::Rgba;
 use ludwig_math::angle;
 
 /// Black acetate, as the rims are made.

@@ -4,7 +4,7 @@
 use ludwig_agent::pad::PadDocument;
 use ludwig_agent::page::{Page, PageDocument};
 use ludwig_agent::port::{Document, Proposed, Query, Refusal, Scope};
-use ludwig_sketchbook::model::{Body, SheetKind};
+use ludwig_book::model::{Body, SheetKind};
 use ludwig_sketchbook::pad::{Command, Config, Pad};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 use serde_json::{Value, json};
@@ -95,8 +95,8 @@ fn a_scripted_line_is_inspected_proposed_approved_committed_and_undone() {
         assert_eq!(measured.scope.revision, scope.revision + 1);
         assert_eq!(measured.record["geometry"]["length"], fixture["expect"]["length"]);
         assert_eq!(measured.record["geometry"]["bounds"], fixture["expect"]["bounds"]);
-        let saved = ludwig_sketchbook::model::Book::from_json(&doc.pad().book().to_json()).unwrap();
-        let stored = ludwig_sketchbook::inspect::item(&saved, &scope.sheet, id).unwrap().item.0;
+        let saved = ludwig_book::model::Book::from_json(&doc.pad().book().to_json()).unwrap();
+        let stored = ludwig_book::inspect::item(&saved, &scope.sheet, id).unwrap().item.0;
         let Body::Path(path) = &stored.body else { panic!("Line must keep an analytic path") };
         let coords = |p: ludwig_sketchbook::Point2| json!([p.x, p.y]);
         let refs = &fixture["request"]["args"]["refs"];
@@ -278,7 +278,7 @@ fn an_inspection_says_what_the_hand_changed_since_the_last() {
         };
         // The hand draws a line through its own session, as a person's tool does.
         let by_hand = |doc: &mut dyn Desk, length: f64| {
-            let request = ludwig_sketchbook::json::from_str(&line(length, length).to_string()).unwrap();
+            let request = ludwig_book::json::from_str(&line(length, length).to_string()).unwrap();
             let id = doc.pad().propose(request).unwrap().id.clone();
             let base = doc.pad().revision();
             doc.pad().commit_proposal(base, &id).unwrap();

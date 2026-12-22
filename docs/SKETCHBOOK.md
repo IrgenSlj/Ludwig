@@ -10,11 +10,13 @@ stays in the lab as reference only.
 
 ## Layers
 
-Each layer uses only the layers above it in this table.
+Each layer uses only the layers above it in this table. Values, Model, Derive and Change are the crate `book`, the
+document (`crates/book`); from Recognize on it is the pad, `crates/sketchbook` (decision "The document is a crate of its
+own"). `book` names no command, session or tool.
 
 | Layer | Modules | Owns | Shape |
 |---|---|---|---|
-| Values | `ludwig-math` (points, vectors, directions, angles), `within`, `frame`, `view`, `pen`, `media`, `paper`, `scale` | Tolerance comparisons; sheet frames, viewport and home; pen medium, size, dash and colour; one record per medium (width curve, smoothing, ink, opacity); paper stocks and formats; drawing scales, zoom steps, scale bar, lengths | Value types, pure functions |
+| Values | `ludwig-math` (points, vectors, directions, angles), `within`, `json`, `frame`, `view`, `pen`, `media`, `paper`, `scale` | Tolerance comparisons; sheet frames, viewport and home; pen medium, size, dash and colour; one record per medium (width curve, smoothing, ink, opacity); paper stocks and formats; drawing scales, zoom steps, scale bar, lengths | Value types, pure functions |
 | Model | `model`, `order`, `format`, `record`, `refs` | Book, sheets (paper, edge, veil, opacity, hidden, locked; a sheet covers what lies under it only when it is paper at full opacity, `SheetHead::covers`), items (strokes, lines, exact paths, hatches, notes, dimensions with their points' constructions, kept pictures), merge stamps, `ludwig.sketch/1` | Plain data, the only thing stored; tagged choices are read as flat records |
 | Derive | `outline`, `hatch`, `dimension`, `hit`, `cut`, `dash`, `paint`, `page`, `ground`, `grain` | Outlines, hatch marks, a dimension's marks and number, the issued page (a paper sheet's ink in mm from its top left, y down, arcs exact) and its SVG and PDF, hit tests, windows and loops (`hit::Window`: dragged right takes what is inside, left what it touches), cuts at a convex region's edge (the eraser's circle and leftward window), dash pieces, ink colours; each sheet's ground (tone, tooth, sheen, shadow, outline, tape); the paper's height field (lattice, levels, variance per level, each sheet's place on it) | Pure functions of model data, cached by item id and version |
 | Change | `edit` | Commit, undo and redo as new edits, merge | Command: every change is an `Edit` |
@@ -24,7 +26,7 @@ Each layer uses only the layers above it in this table.
 | Session | `pad` | The single writer: book, history, viewports, recognizers, latch, active tool; sheet, paper and zoom commands, the sheet worked on and what keeps a tool off a sheet that would not show its drawing (`pad/sheets.rs`, `pad/paper.rs`, `pad/zoom.rs`); the desk's input routing, capture and what it sends (`pad/desk.rs`); what you used last, the desk included (`pad/prefs.rs`); the `ludwig-ops` lifecycle carried out, and the instant commands it hosts (`pad/life.rs`); size and opacity by Alt + drag on the paper (`pad/tune.rs`); a host's row called with arguments, dry, its edits committed to a copy of the book, and the proposal committed on its base (`pad/call.rs`) | Facade; `handle(input)` and `command(cmd)` return what changed; a command arrives as one flat record (`pad/envelope.rs`) |
 | Scene | `scene` | What painters need: per-item outlines in sheet units, each sheet's ground with its opacity and the shift a paper being moved shows (`scene::Framing`), the draft, chrome state | Read model, updated from edits; never stored |
 
-Outside the crate:
+Outside the two crates:
 
 - `crates/sketchbook-web` exports one `Pad` to wasm. It holds the export attributes only. Built with its feature
   `drafting`, the same exports run Ludwig's 2D drafting tools on top of the pad's: the second module, which the

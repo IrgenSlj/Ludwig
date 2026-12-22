@@ -6,12 +6,12 @@ use super::Pad;
 use super::command::PadError;
 use super::prefs::Blank;
 use crate::Point2;
-use crate::edit::Edit;
-use crate::json::{Fields, Value};
-use crate::model::{Anchor, Body, Edge, Image, Rect, SheetHead, SheetId, SheetKind};
-use crate::paper::{Format, Stock};
-use crate::pen::Pen;
 use crate::tool::Cx;
+use ludwig_book::edit::Edit;
+use ludwig_book::json::{Fields, Value};
+use ludwig_book::model::{Anchor, Body, Edge, Image, Rect, SheetHead, SheetId, SheetKind};
+use ludwig_book::paper::{Format, Stock};
+use ludwig_book::pen::Pen;
 
 /// A change to a sheet's paper; absent fields stay as they are.
 #[derive(Clone, Debug, Default, PartialEq)]

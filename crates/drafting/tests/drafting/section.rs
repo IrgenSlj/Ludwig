@@ -3,15 +3,15 @@
 //! face's area; a material not in the catalogue and a point in no face are refused.
 
 use crate::rig::Rig;
+use ludwig_book::hatch::{self, Mark};
+use ludwig_book::json;
+use ludwig_book::model::{Body, Fill, Hatch, Item, Span};
+use ludwig_book::paint::Geom;
 use ludwig_drafting::{ARGUMENTS, ENTRIES};
 use ludwig_material::catalogue::{Density, Material};
 use ludwig_material::hatch::Placement;
 use ludwig_sketchbook::gesture::Phase;
-use ludwig_sketchbook::hatch::{self, Mark};
-use ludwig_sketchbook::json;
-use ludwig_sketchbook::model::{Body, Fill, Hatch, Item, Span};
 use ludwig_sketchbook::pad::Command;
-use ludwig_sketchbook::paint::Geom;
 use ludwig_sketchbook::tool::Style;
 use ludwig_sketchbook::tool::catalogue::{Catalogue, Control};
 use ludwig_sketchbook::{Point2, Vec2};

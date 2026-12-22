@@ -37,17 +37,17 @@ pub use paper::{CUSTOM, ENDLESS, Restyle};
 pub use prefs::{Blank, Prefs};
 
 use crate::aid::{AidCx, Aids};
-use crate::cache::Cache;
-use crate::edit::{self, Edit, History, Stamp};
 use crate::gesture::{Gesture, Mods, Phase, Point, PointerInput, Recognizer, Resting, ViewMove};
-use crate::model::{Anchor, Book, SheetId, SheetKind};
 use crate::scene::{Delta, Scene};
 use crate::taps::{LiftOn, Pointer};
 use crate::tool::catalogue::{Catalogue, Entry};
 use crate::tool::{Act, Cx, Event, Ids, Outcome, Status, Style, Tool};
-use crate::view::{CSS_PX_PER_MM, Viewport};
-use crate::within::Within;
 use crate::{Point2, Vec2};
+use ludwig_book::cache::Cache;
+use ludwig_book::edit::{self, Edit, History, Stamp};
+use ludwig_book::model::{Anchor, Book, SheetId, SheetKind};
+use ludwig_book::view::{CSS_PX_PER_MM, Viewport};
+use ludwig_book::within::Within;
 use ludwig_ops::modes::{Mode, Program};
 
 /// How a pad starts.
@@ -298,7 +298,7 @@ impl Pad {
                 style: self.style,
                 units_per_px: 1.0 / self.view.px_per_unit,
                 ids: &mut self.ids,
-                guide: crate::model::Guide::Hand,
+                guide: ludwig_book::model::Guide::Hand,
                 edge_ink: None,
                 stabilization: None,
             };
@@ -492,7 +492,7 @@ impl Pad {
             style: self.style,
             units_per_px,
             ids: &mut self.ids,
-            guide: crate::model::Guide::Hand,
+            guide: ludwig_book::model::Guide::Hand,
             edge_ink: None,
             stabilization: None,
         };

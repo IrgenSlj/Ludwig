@@ -5,8 +5,8 @@
 #![allow(clippy::disallowed_methods)] // tests never reach the page modules: the standard sorts are fine here
 
 use crate::rig::Rig;
+use ludwig_book::model::Body;
 use ludwig_ops::{Host, table};
-use ludwig_sketchbook::model::Body;
 use ludwig_sketchbook::tool::catalogue::{Catalogue, Control, Entry, Kind, Plug};
 use ludwig_sketchbook::tool::{Freehand, Tool};
 
@@ -149,9 +149,9 @@ fn run_starts_a_command_by_its_id() {
     assert!(r.pad.chrome().zoom > 1.0);
     r.cmd(r#"{"do":"run","id":"zoom_fit"}"#);
     assert!((r.pad.chrome().zoom - 1.0).abs() < 1e-9);
-    let refused = r.pad.command(ludwig_sketchbook::json::from_str(r#"{"do":"run","id":"save"}"#).unwrap());
+    let refused = r.pad.command(ludwig_book::json::from_str(r#"{"do":"run","id":"save"}"#).unwrap());
     assert!(refused.is_err(), "the page saves");
-    let unknown = r.pad.command(ludwig_sketchbook::json::from_str(r#"{"do":"run","id":"extrude"}"#).unwrap());
+    let unknown = r.pad.command(ludwig_book::json::from_str(r#"{"do":"run","id":"extrude"}"#).unwrap());
     assert!(unknown.is_err(), "not the pad's");
 }
 

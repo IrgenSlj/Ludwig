@@ -1,8 +1,8 @@
 //! Match properties (H6): a tap takes an item's style, taps on others give it, one edit each.
 
 use crate::rig::Rig;
-use ludwig_sketchbook::hatch::Pattern;
-use ludwig_sketchbook::model::{Body, Colour, Fill, Item, Outline};
+use ludwig_book::hatch::Pattern;
+use ludwig_book::model::{Body, Colour, Fill, Item, Outline};
 
 const RED: Colour = Colour(0xa8_4a2c);
 

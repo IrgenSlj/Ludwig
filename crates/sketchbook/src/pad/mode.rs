@@ -2,8 +2,8 @@
 //! entries a row takes (the catalogue's [`of`](crate::tool::catalogue::Catalogue::of)), and which keys run.
 
 use super::{Pad, PadError};
-use crate::json::names;
 use crate::tool::catalogue::Entry;
+use ludwig_book::json::names;
 use ludwig_ops::CommandSpec;
 use ludwig_ops::modes::{self, Group, Mode, Profile, Program};
 
@@ -29,8 +29,8 @@ pub struct ModeView {
     pub state: ModeState,
 }
 
-impl crate::json::ToJson for ModeView {
-    fn write(&self, out: &mut crate::json::Out) {
+impl ludwig_book::json::ToJson for ModeView {
+    fn write(&self, out: &mut ludwig_book::json::Out) {
         out.obj().field("id", &self.id).field("name", &self.name).field("on", &self.on).field("state", &self.state);
     }
 }

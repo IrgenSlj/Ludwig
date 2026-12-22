@@ -6,9 +6,9 @@
 //! mark, the quick rule) takes its direction once the pen has gone a few px, settled to a whole step.
 
 use super::{Kind, Place};
-use crate::model::{Guide, Hole};
-use crate::within::Within;
 use crate::{Dir2, Point2, Vec2};
+use ludwig_book::model::{Guide, Hole};
+use ludwig_book::within::Within;
 use ludwig_math::angle;
 
 /// An edge of an instrument, in its own mm.

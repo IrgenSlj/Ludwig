@@ -3,8 +3,9 @@
 //! ring's span is `null` for a straight edge and `{"center", "ccw"}` for an arc.
 
 use crate::Vec2;
-use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
+use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, read_name};
 use crate::model::{Section, Span};
+use ludwig_material::catalogue::Material;
 use ludwig_material::pattern::Family;
 
 impl ToJson for Section {
@@ -62,5 +63,18 @@ impl FromJson for Span {
         }
         let f = Fields::of(v)?;
         Ok(Span::Arc { center: f.req("center")?, ccw: f.req("ccw")? })
+    }
+}
+
+/// A material's JSON form is its catalogue name, as a section fill keeps it.
+impl ToJson for Material {
+    fn write(&self, out: &mut Out) {
+        out.str(self.name());
+    }
+}
+
+impl FromJson for Material {
+    fn read(v: &Value) -> Result<Self, Error> {
+        Ok(Material::ALL[read_name(v, &Material::ALL.map(Material::name))?])
     }
 }

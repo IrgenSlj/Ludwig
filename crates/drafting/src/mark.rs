@@ -1,9 +1,9 @@
 //! The mark that shows a snap's kind at its point, drawn in thin lines a few px across, with the guides it
 //! tracks along.
 
+use ludwig_book::paint::{Geom, Part};
 use ludwig_plane::snap::{Kind, On, Snap};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::paint::{Geom, Part};
 use ludwig_sketchbook::tool::GUIDE;
 
 /// Half a mark's width, in screen px.

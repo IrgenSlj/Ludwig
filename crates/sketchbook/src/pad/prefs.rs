@@ -5,15 +5,16 @@
 //! stored record from another version is taken for what in it is still valid.
 
 use super::Pad;
-use crate::edit::Edit;
+use super::display::Stored;
 use crate::instrument::{Desk, DeskRecord};
-use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
-use crate::model::{Anchor, DEFAULT_VEIL, Edge, EdgeAlignment, MAX_VEIL, SheetId, SheetKind};
-use crate::paper::{Format, Stock};
 use crate::taps::{LiftOn, TAP_GAP_MS, TAP_GAP_RANGE};
 use crate::tool::Style;
 use crate::tool::catalogue::{Catalogue, Entry};
-use crate::view::CSS_PX_PER_MM;
+use ludwig_book::edit::Edit;
+use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
+use ludwig_book::model::{Anchor, DEFAULT_VEIL, Edge, EdgeAlignment, MAX_VEIL, SheetId, SheetKind};
+use ludwig_book::paper::{Format, Stock};
+use ludwig_book::view::CSS_PX_PER_MM;
 use ludwig_ops::Display;
 use ludwig_ops::modes::Mode;
 
@@ -185,7 +186,7 @@ impl Pad {
                 edits.push(Edit::ScaleSheet { sheet: self.sheet.clone(), scale: p.scale });
             }
             let stamp = self.stamp();
-            if crate::edit::commit(&mut self.book, &mut self.history, edits, stamp).is_ok() {
+            if ludwig_book::edit::commit(&mut self.book, &mut self.history, edits, stamp).is_ok() {
                 self.book_changed();
                 self.history = Default::default();
                 self.scene.sync(&self.book, &mut self.cache);
@@ -250,7 +251,7 @@ impl ToJson for Prefs {
             .field("instrument_edge", &self.instrument_edge)
             .field_if(self.stabilization.is_some(), "stabilization", &self.stabilization)
             .field("sheet", &self.sheet)
-            .field("display", &self.display);
+            .field("display", &Stored(self.display));
     }
 }
 
@@ -273,7 +274,7 @@ impl FromJson for Prefs {
             instrument_edge: f.or("instrument_edge", d.instrument_edge)?,
             stabilization: f.opt("stabilization")?,
             sheet: f.or("sheet", d.sheet)?,
-            display: f.or("display", d.display)?,
+            display: f.or("display", Stored(d.display))?.0,
         })
     }
 }
@@ -310,11 +311,11 @@ mod tests {
     #[test]
     fn a_stored_record_keeps_what_is_valid_and_drops_the_rest() {
         let json = r#"{"tool":"gone","paper":{"stock":"tracing","format":"A9","veil":3},"trace":{"stock":"detail"},"px_per_mm":0}"#;
-        let p: Prefs = crate::json::from_str(json).unwrap();
+        let p: Prefs = ludwig_book::json::from_str(json).unwrap();
         let paper = p.paper.clone().valid(SheetKind::Paper);
         assert_eq!((paper.stock, paper.format, paper.veil), (Stock::Matte, None, DEFAULT_VEIL));
         assert_eq!(p.trace.valid(SheetKind::Trace).stock, Stock::Detail);
-        assert_eq!(crate::json::from_str::<Prefs>("{}"), Ok(Prefs::default()), "an empty record is the defaults");
-        assert!(crate::json::from_str::<Prefs>(r#"{"lift":"never"}"#).is_err(), "a field that is there must fit");
+        assert_eq!(ludwig_book::json::from_str::<Prefs>("{}"), Ok(Prefs::default()), "an empty record is the defaults");
+        assert!(ludwig_book::json::from_str::<Prefs>(r#"{"lift":"never"}"#).is_err(), "a field that is there must fit");
     }
 }

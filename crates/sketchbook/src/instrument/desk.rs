@@ -13,10 +13,10 @@ use super::form::Form;
 use super::handles;
 use super::look::{self, Coat, Look, Posed, Shown};
 use super::{Kind, Place, Pose, Scope, size};
-use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
-use crate::model::Guide;
 use crate::table::Table;
 use crate::{Dir2, Point2, Vec2};
+use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
+use ludwig_book::model::Guide;
 use ludwig_math::angle;
 
 /// One instrument on the desk.
@@ -29,7 +29,7 @@ struct Laid {
     centre: Option<Point2>,
 }
 
-fn mark(parts: Vec<crate::paint::Part>) -> Coat {
+fn mark(parts: Vec<ludwig_book::paint::Part>) -> Coat {
     Coat { look: Look::Mark, parts }
 }
 

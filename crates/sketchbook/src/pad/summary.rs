@@ -2,8 +2,8 @@
 
 use super::call::length;
 use super::{Proposal, Verdict};
-use crate::json;
-use crate::model::Body;
+use ludwig_book::json;
+use ludwig_book::model::Body;
 
 /// How many lengths the line spells out.
 const LENGTHS: usize = 6;

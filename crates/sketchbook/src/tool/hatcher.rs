@@ -7,10 +7,10 @@
 
 use super::{Act, Cx, Draft, Event, Outcome, Region, Status, Tool};
 use crate::Point2;
-use crate::edit::Edit;
-use crate::hatch::{self, Pattern};
-use crate::model::{Body, Fill, Hatch};
-use crate::paint::{self, Geom, Part};
+use ludwig_book::edit::Edit;
+use ludwig_book::hatch::{self, Pattern};
+use ludwig_book::model::{Body, Fill, Hatch};
+use ludwig_book::paint::{self, Geom, Part};
 
 /// The fewest lasso points that make a boundary.
 const MIN_LASSO: usize = 3;
