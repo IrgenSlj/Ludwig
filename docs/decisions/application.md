@@ -562,6 +562,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** a strip of ordinary items. It would be rubbed out by accident, stay behind when the paper changes size, and
   say an old scale. A strip as a block a person draws: later, if one asks; the words stay the same.
 - **By hand and by call:** the sheet's settings, and the row `title_block`, whose answer says all the strip then says.
+- **Fields:** one is done when it is left. The rows are not built anew under a field or between a press and its release.
 - **Cost, gzip:** pad 253,302 B to 257,703 of 262,144; drafting 375,650 to 383,040 of 393,216.
 
 ## The command table and its lifecycle are a crate (W1, 2026-12-12)

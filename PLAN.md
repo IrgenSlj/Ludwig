@@ -11,7 +11,7 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode for parts with straight outlines (K2a).
-- **The linked opening** is done but for L6, which waits for its first caller. Next: DXF in by hand (D2f), then more letters (D1c). 3D is a mode of Ludwig's page, on our own
+- **The linked opening** is done but for L6, which waits for its first caller. Next: letters of more languages (D1c), then the rest of DXF in (D2h). 3D is a mode of Ludwig's page, on our own
   kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
@@ -92,6 +92,10 @@ Done 2026-12-22:
   block and more letters. The file panel exports DXF too, and says what a file lacks.
 - D2g, **an import tells its size** and what its unit was taken to be. One of the two states millimetres and is drawn in metres: its
   house came in 37 mm wide without a word.
+- D1b, **a title block**: a strip at a page's bottom right. Six words are typed in the sheet's settings, three of them once for the
+  whole book; the drawing's name, the scale and the paper are read from the sheet. It is in every file the page is issued as.
+- D2f, **DXF in by hand**: a file picked with Open file, or dropped on the page, first shows its size, its unit and what is not
+  read; Import makes the figure in one undo. A 5 MB file shows in 0.5 s and is in after 0.8 s more, on this Mac.
 
 | Step | Work | Done when |
 |---|---|---|
@@ -101,7 +105,6 @@ Done 2026-12-22:
 
 | Step | Work | Done when |
 |---|---|---|
-| D2f | DXF in by hand | A file picked or dropped on the page becomes a figure as the call makes it, asks for its unit when it states none, and shows what was not read. Until then only a program over a saved book and the terminal import. |
 | D2h | Paragraphs, hatches, dimensions and free curves in | A DXF file's MTEXT is read as labels and its hatches as ours, a dimension as the lines and number the file keeps for it, and an ellipse or a spline as arcs within a tolerance that is told. |
 | D1c | Letters of more languages | The lettering writes Greek, German, French, Italian and Spanish, on the sheet and in every file it is issued as. |
 | D1d | Any language: a person's own fonts | The owner's idea (V102). Research and a design first: reading a font file in our own code, what a PDF and a DXF may carry of it, and where a book names it. Then a small list to add and remove fonts. |

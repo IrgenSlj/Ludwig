@@ -77,7 +77,7 @@ export function launch() {
   return {
     path,
     /** A tab: `open(url)` waits for the page, `run(expression)` answers with its value, a promise's too; `size` is the
-     * window's in px, `click(x, y)` a press of the mouse there, `type(text)` goes to the field that has the caret,
+     * window's in px, `click(x, y, held)` a press of the mouse there, for `held` ms, `type(text)` goes to the field that has the caret,
      * `tabKey()` presses Tab and `shot()` is the window as a PNG in base64. */
     async tab() {
       const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
@@ -101,10 +101,11 @@ export function launch() {
       const size = (width, height) =>
         send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
       const mouse = (type, x, y, more) => send('Input.dispatchMouseEvent', { type, x, y, ...more }, sessionId);
-      const click = async (x, y) => {
+      const click = async (x, y, held = 0) => {
         const left = { button: 'left', clickCount: 1 };
         await mouse('mouseMoved', x, y);
         await mouse('mousePressed', x, y, { ...left, buttons: 1 });
+        if (held) await new Promise((r) => setTimeout(r, held));
         await mouse('mouseReleased', x, y, left);
       };
       const type = (text) => send('Input.insertText', { text }, sessionId);

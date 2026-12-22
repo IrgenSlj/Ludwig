@@ -6,7 +6,7 @@ use ludwig_book::dxf::dxf;
 use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::model::{Anchor, Body, Book, Edge, Image, ItemId, Note, Rect, SheetId, SheetKind, Sticky};
 use ludwig_book::pen::Pen;
-use ludwig_files_web::{REFUSED, files_told, files_write, io_reserve, write};
+use ludwig_files_web::{REFUSED, files_text, files_told, files_write, io_reserve, write};
 
 const BOOK: &str = include_str!("../../book/tests/golden/page-a4-book.json");
 
@@ -76,4 +76,6 @@ fn the_exports_refuse_what_is_no_request() {
     assert!(n & REFUSED != 0 && n & !REFUSED > 0);
     assert!(files_write(u32::MAX) & REFUSED != 0);
     assert_eq!(files_told(), 0);
+    io_reserve(4);
+    assert_eq!(files_text(3), 3, "the text of the bytes given, and no more");
 }

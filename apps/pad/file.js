@@ -12,14 +12,14 @@ export class FileMenu extends Panel {
    * `pad.book()` gives the book's text; `files` writes a sheet as a file; `send(cmd)` runs a pad command; `toast(text)` tells the user;
    * `canvas` is the drawn sheet; `settings(anchor)` opens the settings beside the file key; `pictures` holds the
    * kept pictures' bytes and `named()` the hashes of those the book names, which a saved file carries; `saved` says
-   * where the book is kept without asking.
+   * where the book is kept without asking; `drawing(file)` draws a DXF file into the book.
    */
   constructor(panel, {
-    pad, files, send, toast, canvas, settings, pictures, named,
+    pad, files, send, toast, canvas, settings, pictures, named, drawing,
     saved = 'This browser keeps an autosave. Use Save file for a separate copy.',
   }) {
     super(panel);
-    Object.assign(this, { pad, files, send, toast, canvas, pictures, named, saved });
+    Object.assign(this, { pad, files, send, toast, canvas, pictures, named, drawing, saved });
     this.text = h('textarea', { rows: '4', spellcheck: 'false', placeholder: 'Paste a sketch book here' });
     const row = (...keys) => {
       const r = h('div', { class: 'row' });
@@ -121,12 +121,25 @@ export class FileMenu extends Panel {
   }
 
   pick() {
-    const input = h('input', { type: 'file', accept: '.json,application/json' });
-    input.onchange = async () => {
+    const input = h('input', { type: 'file', accept: '.json,application/json,.dxf' });
+    input.onchange = () => {
       const file = input.files[0];
-      if (file) this.load(await file.text());
+      if (file) this.take(file);
     };
     input.click();
+  }
+
+  /** A picked file: a DXF drawing goes into the book, a book takes its place. */
+  async take(file) {
+    if (!/\.dxf$/i.test(file.name)) return this.load(await file.text());
+    this.close();
+    this.drawing(file);
+  }
+
+  /** A file dropped on the page: only a drawing, as a book would take this one's place unasked. */
+  dropped(file) {
+    if (/\.dxf$/i.test(file.name)) this.drawing(file);
+    else this.toast('Drop a DXF file here. To open a saved book, use File, Open file.');
   }
 
   paste() {

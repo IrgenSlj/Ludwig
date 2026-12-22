@@ -59,7 +59,10 @@ export class Analysis {
   }
 }
 
-/** The files module (crates/files-web): a sheet as a file for another program, written from the book's text. */
+/**
+ * The files module (crates/files-web): a sheet as a file for another program, written from the book's text, and the
+ * text of a file to read in.
+ */
 export class Files {
   /** `source` is the module's bytes or URL. */
   constructor(source) {
@@ -78,14 +81,25 @@ export class Files {
 
   /** The sheet as 'svg', 'pdf' or 'dxf' bytes, and what was left out in words; throws with the reason for none. */
   async write(kind, sheet, book) {
-    const x = await this.load();
-    const read = (len) => new Uint8Array(x.memory.buffer, x.io_ptr(), len).slice();
-    const bytes = enc.encode(`${kind}\n${sheet}\n${book}`);
-    const ptr = x.io_reserve(bytes.length);
-    new Uint8Array(x.memory.buffer, ptr, bytes.length).set(bytes);
-    const out = x.files_write(bytes.length);
+    const request = enc.encode(`${kind}\n${sheet}\n${book}`);
+    const { x, read } = await this.give(request);
+    const out = x.files_write(request.length);
     if (out & REFUSED) throw new Error(dec.decode(read(out & 0x7fffffff)));
     return { bytes: read(out), told: dec.decode(read(x.files_told())) };
+  }
+
+  /** The text of a DXF file from its bytes. */
+  async text(bytes) {
+    const { x, read } = await this.give(bytes);
+    return dec.decode(read(x.files_text(bytes.length)));
+  }
+
+  /** Puts a request into the module's buffer; the module, and what reads an answer of `len` bytes out of it. */
+  async give(bytes) {
+    const x = await this.load();
+    const ptr = x.io_reserve(bytes.length);
+    new Uint8Array(x.memory.buffer, ptr, bytes.length).set(bytes);
+    return { x, read: (len) => new Uint8Array(x.memory.buffer, x.io_ptr(), len).slice() };
   }
 }
 

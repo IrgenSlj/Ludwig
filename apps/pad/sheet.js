@@ -122,7 +122,7 @@ export class SheetSettings {
     const words = { ...own };
     const word = ([name, label]) =>
       field(label, { name, value: own[name] ?? '', hint: full[name] ?? '' }, (text) => {
-        if (text === (words[name] ?? '')) return this.fill();
+        if (text === (words[name] ?? '')) return void setTimeout(() => this.fill());
         words[name] = text;
         send(words);
       });

@@ -20,6 +20,12 @@ export class Popup {
       e.stopPropagation();
       this.close();
     });
+    // A press on a key ends with its release: rows built anew in between, as a field is left, would lose it.
+    this.held = false;
+    this.el.addEventListener('pointerdown', (e) => (this.held = Boolean(e.target.closest('button'))));
+    for (const end of ['pointerup', 'pointercancel']) {
+      window.addEventListener(end, () => this.held && setTimeout(() => ((this.held = false), this.fill())));
+    }
     document.body.append(this.el);
     this.at = null;
     this.unlisten = null;
@@ -47,7 +53,7 @@ export class Popup {
 
   /** Builds the rows again from the state as it is now. */
   fill() {
-    if (!this.at) return;
+    if (!this.at || this.held) return;
     const rows = this.rows();
     if (!rows) return void this.close();
     this.name.textContent = this.title();
@@ -96,14 +102,14 @@ export function choose(label, options, value, set) {
 
 /**
  * A field for a line of text: `set` gets it each time the field is left, by Enter too; Escape puts back what it was.
- * `hint` shows while it is empty.
+ * `hint` shows while it is empty. The next field has the focus only after `set`, so rows are built anew later than that.
  */
 export function field(label, { value, hint, name }, set) {
   const box = h('label', { class: 'field' }, `<span>${esc(label)}</span>`);
   const input = h('input', {
     type: 'text', value, placeholder: hint, name, maxlength: '80', autocomplete: 'off',
-    // Once the next field has the focus, or the answer would build the rows anew under it.
-    onblur: (e) => setTimeout(() => document.activeElement !== e.target && set(e.target.value.trim())),
+    // At once, so that the press on a key that ends it finds the text; a window that is left keeps its field.
+    onblur: (e) => document.activeElement !== e.target && set(e.target.value.trim()),
     onfocus: (e) => (value = e.target.value),
     onkeydown: (e) => {
       if (e.key === 'Escape') e.target.value = value;

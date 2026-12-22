@@ -10,6 +10,7 @@ import { key, Column } from './keys.js';
 import { Tools } from './tools.js';
 import { Modes } from './modes.js';
 import { Values } from './values.js';
+import { Import } from './import.js';
 import { Layers } from './layers.js';
 import { FileMenu } from './file.js';
 import { Settings } from './settings.js';
@@ -90,8 +91,9 @@ export class Chrome {
     const toast = (t) => this.toast(t);
     this.file = new FileMenu($('#file'), {
       pad, files: on.files, send, toast, canvas, settings: (at) => this.settings.toggle(at),
-      pictures: on.pictures, named: () => this.state?.pictures ?? [], saved: on.saved,
+      drawing: (file) => this.import.open(file), pictures: on.pictures, named: () => this.state?.pictures ?? [], saved: on.saved,
     });
+    this.import = new Import({ pad, files: on.files, fx: on.fx, send, toast, drafting: on.drafting, anchor: () => this.el.rail.querySelector('.mark') });
     this.writer = new Writer($('#note'), send);
     this.rest = new Rest();
     this.state = null;
@@ -159,7 +161,7 @@ export class Chrome {
 
   /** Closes whatever is open over the sheet; says whether anything was. */
   dismiss() {
-    return this.column.close() || this.layers.settings.close() || this.layers.close() || this.file.close() || this.settings.close() || this.calibrate.close();
+    return this.import.close() || this.column.close() || this.layers.settings.close() || this.layers.close() || this.file.close() || this.settings.close() || this.calibrate.close();
   }
 
   render(s) {

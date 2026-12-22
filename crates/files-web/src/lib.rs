@@ -1,5 +1,6 @@
 //! The files module of Ludwig's page: what the pad's own module need not carry to draw. It writes a sheet as an SVG, a
-//! PDF or a DXF file from the book's text, as the command line does, behind plain exported functions.
+//! PDF or a DXF file from the book's text, and gives the text of a DXF file to read in, both as the command line does,
+//! behind plain exported functions.
 //!
 //! The page loads it after first paint, or when a file is first asked for. It writes the request into the exchange
 //! buffer ([`io_reserve`]) and reads each answer from [`io_ptr`]; [`write`] has the rules, and this file only the export
@@ -62,6 +63,16 @@ pub extern "C" fn files_write(n: u32) -> u32 {
         }
         Err(why) => REFUSED | put(why),
     }
+}
+
+/// Leaves the text of a DXF file, whose first `n` bytes the buffer holds, as a call of `import_dxf` takes it; its
+/// length.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn files_text(n: u32) -> u32 {
+    let mut bytes = IO.with(|io| std::mem::take(&mut *io.borrow_mut()));
+    bytes.truncate(n as usize);
+    put(ludwig_book::dxf::read::text(&bytes))
 }
 
 /// What the last file left out, in words; its length, 0 for nothing.

@@ -44,7 +44,7 @@ pub static BOUNDARY: C = op("boundary", "Boundary", F::Sketch, T::Draw, "BO");
 /// Makes a figure: a sheet drawn in model mm, on the plan. By hand it is a key of the sheets.
 pub static NEW_FIGURE: C =
     C::new("new_figure", "New figure", F::Sheet, T::Make, L::Instant).alias("NF").ludwig(Planned).needs(Needs::WRITE);
-/// Makes a figure of a DXF file's model, at true size.
+/// Makes a figure of a DXF file's model, at true size. By hand the file is opened as a book is, or dropped on the page.
 pub static IMPORT_DXF: C = C::new("import_dxf", "Import DXF", F::Sheet, T::Make, L::Instant)
     .alias("DXFIN")
     .ludwig(Planned)

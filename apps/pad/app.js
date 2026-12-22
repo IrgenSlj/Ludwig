@@ -202,6 +202,13 @@ async function main() {
         .finally(() => (loading = null));
     }
   };
+  /** Loads the module that draws exactly, by going to Design; whether it is there. */
+  const drafting = async () => {
+    const m = !pad.x.pad_call && pad.chrome().modes.find((m) => m.id === 'design');
+    if (m) mode(m);
+    await loading;
+    return Boolean(pad.x.pad_call);
+  };
   // The one behind sleeps (decision "Ludwig is one program"); back in front, it takes the size it missed and draws.
   const sleep = (on) => {
     if (on === asleep) return;
@@ -223,7 +230,7 @@ async function main() {
 
   const files = new Files(FILES_WASM);
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    mode, launch, files, pictures: painter.pictures, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
+    mode, launch, files, fx, drafting, pictures: painter.pictures, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
   });
 
   const solids = new Solids(document, () => pad.parts(), (text) => chrome.toast(text));
@@ -329,6 +336,14 @@ async function main() {
     else if (e.key === 'Escape') chrome.dismiss() || send({ do: 'cancel' });
     else return;
     e.preventDefault();
+  });
+  // A file dropped anywhere on the page: without this the browser would leave the drawing for it.
+  window.addEventListener('dragover', (e) => e.dataTransfer.types.includes('Files') && e.preventDefault());
+  window.addEventListener('drop', (e) => {
+    const [file] = e.dataTransfer.files;
+    if (!file) return;
+    e.preventDefault();
+    chrome.file.dropped(file);
   });
   fx(pad.fx | FX.SCENE | FX.VIEW | FX.CHROME);
   if (analysis) regions();
