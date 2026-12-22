@@ -73,7 +73,7 @@ impl FileBook<'_> {
             return Ok(false);
         }
         let receipts = Receipts::read(&now)?;
-        load(self.doc.pad_mut(), &now)
+        reload(self.doc.pad_mut(), &now)
             .map_err(|why| refuse("file_changed", format!("the book changed on disk and does not read: {why}")))?;
         self.known = now;
         self.receipts = receipts;
@@ -84,6 +84,11 @@ impl FileBook<'_> {
 impl Document for FileBook<'_> {
     fn rows(&self) -> Vec<Row> {
         self.doc.rows()
+    }
+
+    fn open(&mut self, sheet: &str) -> Result<(), Refusal> {
+        self.reread()?;
+        self.doc.open(sheet)
     }
 
     fn inspect(&mut self, query: Query<'_>) -> Result<Inspection, Refusal> {
@@ -146,7 +151,7 @@ impl Document for FileBook<'_> {
             Ok(()) => None,
             Err(ReplaceError::After(e)) => Some(e),
             Err(ReplaceError::Before(e)) => {
-                load(self.doc.pad_mut(), &self.known).expect("the last book read or written reads again");
+                reload(self.doc.pad_mut(), &self.known).expect("the last book read or written reads again");
                 return Err(save_failed(e));
             }
         };
@@ -209,6 +214,14 @@ fn save_uncertain(error: io::Error) -> Refusal {
 fn load(pad: &mut Pad, bytes: &[u8]) -> Result<(), String> {
     let book = std::str::from_utf8(bytes).map_err(|_| "the book is not UTF-8 text".to_owned())?;
     pad.command(Command::Load { book: book.to_owned() }).map(drop).map_err(|e| e.to_string())
+}
+
+/// Loads the book again and stays on the sheet worked on, or on the top one when that is gone.
+fn reload(pad: &mut Pad, bytes: &[u8]) -> Result<(), String> {
+    let on = pad.active_sheet().0.clone();
+    load(pad, bytes)?;
+    let _ = pad.command(Command::Select { sheet: on });
+    Ok(())
 }
 
 fn refuse(code: &'static str, message: impl Into<String>) -> Refusal {

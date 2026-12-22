@@ -113,6 +113,23 @@ fn a_page_loaded_again_is_read_again() {
     assert_eq!(doc.commit(&now, &p.id).unwrap(), now.revision + 1);
 }
 
+/// The person's sheet is the one worked on: a program beside them does not turn the page, nor work out of their sight.
+#[test]
+fn beside_a_person_the_sheet_is_theirs_to_choose() {
+    let mut doc = open();
+    let page = read(&mut doc).sheet;
+    live(&mut doc).command(Command::NewFigure { name: "Frame".into() }).unwrap();
+    let figure = read(&mut doc).sheet;
+    doc.open(&figure).unwrap();
+    let refused = doc.open(&page).unwrap_err();
+    assert_eq!(refused.code, "other_sheet");
+    assert!(refused.message.contains("works on Frame") && refused.message.contains("open Sheet 1"), "{refused:?}");
+    assert_eq!(doc.open("attic").unwrap_err().code, "no_sheet");
+    assert_eq!((live(&mut doc).active_sheet().0.clone(), read(&mut doc).sheet), (figure.clone(), figure));
+    live(&mut doc).command(Command::Select { sheet: page.clone() }).unwrap();
+    doc.open(&page).unwrap();
+}
+
 /// The book travels only when it changed, and what is read is what the hand has just drawn.
 #[test]
 fn the_book_is_sent_only_when_the_hand_changed_it() {

@@ -4,9 +4,10 @@
 //! ([`Pad::answer`](ludwig_sketchbook::pad::Pad::answer) has the questions) and keeps a copy of the book, only to read
 //! from. Nothing here ever edits that copy, so the two cannot drift: a copy of another revision is replaced whole.
 
-use crate::pad::{inspected, measured, next_session, proposed, refuse, rows, turned_down};
+use crate::pad::{inspected, measured, next_session, no_sheet, proposed, refuse, rows, turned_down};
 use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope};
 use crate::since::Told;
+use ludwig_book::inspect;
 use ludwig_sketchbook::pad::{Command, Pad, ProposalRefusal};
 use serde_json::{Value, json};
 
@@ -119,6 +120,19 @@ impl<P: Page> PageDocument<P> {
 impl<P: Page> Document for PageDocument<P> {
     fn rows(&self) -> Vec<Row> {
         rows(&self.copy)
+    }
+
+    fn open(&mut self, sheet: &str) -> Result<(), Refusal> {
+        let on = self.read()?.sheet;
+        if on == sheet {
+            return Ok(());
+        }
+        let book = self.copy.book();
+        let name = |id: &str| inspect::sheet(book, id).map(|s| s.0.head.name.clone());
+        let other = name(sheet).ok_or_else(|| no_sheet(sheet))?;
+        let on = name(&on).unwrap_or(on);
+        let why = format!("the person works on {on}, and you work where they do: ask them to open {other}");
+        Err(refuse("other_sheet", why))
     }
 
     fn inspect(&mut self, query: Query<'_>) -> Result<Inspection, Refusal> {

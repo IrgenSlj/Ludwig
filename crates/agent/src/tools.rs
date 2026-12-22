@@ -179,7 +179,7 @@ impl Table {
     }
 
     fn inspect(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
-        let a = Args::of(args, &["what", "offset", "id"])?;
+        let a = Args::of(args, &["what", "offset", "id", "sheet"])?;
         let query = match a.text("what")? {
             Some(what @ ("sheets" | "items" | "parts")) => {
                 a.absent("id", "is only for `item`")?;
@@ -198,6 +198,9 @@ impl Table {
             Some(other) => return Err(bad(format!("`what`: `{other}` is not sheets, items, item or parts"))),
             None => return Err(bad("`what`: required")),
         };
+        if let Some(sheet) = a.text("sheet")? {
+            doc.open(sheet)?;
+        }
         let inspection = doc.inspect(query)?;
         let Scope { session, revision, sheet } = inspection.scope;
         self.session = Some(session);

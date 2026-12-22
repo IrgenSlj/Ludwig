@@ -21,6 +21,10 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **An agent's address (N3.7c).** Each run of `ludwig draft open` makes a new token, and without `--port` a new port, so an
   agent's client is set up again each time. Should a drawing keep its address and token between runs (kept in the
   person's own settings on this computer, never in the book)? Until answered: a new token each run, the safer way.
+- **Where an agent may work beside you (L5).** In a window you have open, the agent works on the sheet you work on, and
+  is refused any other: ask to open a figure and it asks you to open it. So it never changes what you are not looking
+  at. The cost: it cannot widen an opening in a figure while you are on the page that shows it. May it propose there,
+  if the proposal names the sheet and your yes still decides? Until answered: your sheet alone.
 - **V64.** Ranking the everyday workflows; it holds V16 and V13.
 - **Q21 (needed by PLANE 13.4).** Ludwig 2D will draw a dimension's number in our own technical lettering (ISO 3098
   type B), not a font. The pad draws its numbers in the hand's font today, and both share one layout. Should the

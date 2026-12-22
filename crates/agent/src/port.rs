@@ -82,6 +82,9 @@ impl Refusal {
 pub trait Document {
     fn rows(&self) -> Vec<Row>;
 
+    /// Work on another sheet from here on. In a drawing a person has open, theirs is the only one: `other_sheet`.
+    fn open(&mut self, sheet: &str) -> Result<(), Refusal>;
+
     fn inspect(&mut self, query: Query<'_>) -> Result<Inspection, Refusal>;
 
     /// Read the reading row `row` on the inspected scope. The document stays as it is, and so does any proposal.

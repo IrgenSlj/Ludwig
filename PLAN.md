@@ -60,10 +60,12 @@ Done 2026-12-22:
   alike, in one undo. It shows when the 3D mode wakes, at L5.
 - L5, first part, **what a change reaches**: the proposal for a wider opening names the two jambs, the frame in its six
   places and the two pages that show it. A hand edit makes it stale.
+- L5, second part, **a program opens a figure**: over a saved book it draws the frame's figure, makes it solid and widens
+  its opening with no window at all. Beside a person it stays on their sheet.
 
 | Step | Work | Done when |
 |---|---|---|
-| L5 | The edit as a proposal, and the browser | A program reaches a figure's sheet by itself. A missing or ambiguous face name blocks the write that needs it. The page wakes 3D only when asked, with Extrude in its bar, shows measurement quality apart from validity, and reopens. The separate 3D page goes, with `preview-web`, its check and the engine's own session and file; the local server and the file lock stay. |
+| L5 | The edit as a proposal, and the browser | A missing or ambiguous face name blocks the write that needs it. The page wakes 3D only when asked, with Extrude in its bar, shows measurement quality apart from validity, and reopens. The separate 3D page goes, with `preview-web`, its check and the engine's own session and file; the local server and the file lock stay. |
 
 ### Drawings that can leave (V98)
 

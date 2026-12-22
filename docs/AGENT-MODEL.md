@@ -102,8 +102,8 @@ One document port, one tool table, three hosts. The order is [PLAN](../PLAN.md#n
 then N3 (approved design, implementation after N11). Manual commands and scripts use the same writer when no agent runs.
 
 - **The port** (`ludwig_agent::port::Document`): `rows`, `inspect` (sheets, items, one item, parts; at most 64 rows a
-  page and 16 KiB a record), `propose` (the row's call run dry on the inspected scope, with a verdict per check and, in `reach`, the edges it moves and the
-  solids and other sheets that follow)
+  page and 16 KiB a record), `propose` (the row's call run dry on the inspected scope, with a verdict per check and, in
+  `reach`, the edges it moves and the solids and other sheets that follow)
   and `commit` (the approved proposal on its scope). `PadDocument` adapts a pad session with the drafting
   catalogue. `PageDocument` (N3.7) is the same port for a drawing open in a page: the page holds the session and
   makes every change, this side asks it (`Pad::answer`) and keeps a copy of the book only to read from. The same
@@ -112,6 +112,9 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   `nothing_proposed`, `check_failed`, `out_of_scope`, `record_too_large`, or the call's own; for a page also
   `no_page`, `no_answer` (the question may still have been met: commit again and the page gives its receipt) and
   `bad_answer`.
+- **Another sheet** (L5): `inspect` with a `sheet` works on it from then on, so a program with a saved book draws in a
+  figure and on the page that shows it. It stays there when the file is read again. Beside a person the sheet is
+  theirs to choose: any other is refused, `other_sheet`.
 - **The page's side** (N3.7b, `apps/pad/beside.js`): opened by the program with a token in the address fragment, the
   page keeps one request waiting, `POST /page/next` with `X-Ludwig-Session`. The body is `{page, id, answer}` for the
   question before, `{page}` alone at first; the reply is the next question `{id, question}`, 204 (none yet, ask

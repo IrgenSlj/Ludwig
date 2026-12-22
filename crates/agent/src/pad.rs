@@ -4,7 +4,7 @@ use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row,
 use crate::since::Told;
 use ludwig_book::inspect::{self, MeasureError};
 use ludwig_book::json::{self, ToJson};
-use ludwig_sketchbook::pad::{Pad, PadError, ProposalRefusal, Request};
+use ludwig_sketchbook::pad::{Command, Pad, PadError, ProposalRefusal, Request};
 use ludwig_sketchbook::tool::catalogue::{Measure, Quantity};
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -59,6 +59,13 @@ impl Document for PadDocument<'_> {
         rows(self.pad)
     }
 
+    fn open(&mut self, sheet: &str) -> Result<(), Refusal> {
+        if self.pad.active_sheet().0 != sheet {
+            self.pad.command(Command::Select { sheet: sheet.to_owned() }).map_err(|_| no_sheet(sheet))?;
+        }
+        Ok(())
+    }
+
     fn inspect(&mut self, query: Query<'_>) -> Result<Inspection, Refusal> {
         let scope = self.scope();
         let record = inspected(self.pad, query, &scope, &mut self.told)?;
@@ -101,6 +108,10 @@ pub(crate) fn rows(pad: &Pad) -> Vec<Row> {
     entries
         .filter_map(|e| e.call().map(|c| Row { id: e.id, name: e.name, example: c.example, reads: c.reads() }))
         .collect()
+}
+
+pub(crate) fn no_sheet(id: &str) -> Refusal {
+    refuse("no_sheet", format!("no live sheet `{id}`: inspect the sheets for their ids"))
 }
 
 /// What `query` asks of the book the pad holds, with what the agent does not know yet about it.

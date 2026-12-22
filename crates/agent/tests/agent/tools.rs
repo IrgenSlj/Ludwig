@@ -352,3 +352,34 @@ fn a_figure_is_extruded_and_the_part_read_back() {
     assert_eq!((rows[0]["depth"].as_f64(), rows[0]["places"].as_array().unwrap().len()), (Some(90.0), 2));
     assert_eq!(proposed["record"]["parts"], rows, "what was approved is what the book holds");
 }
+
+#[test]
+fn a_program_alone_opens_the_sheet_it_names_and_stays_there() {
+    let mut pad = pad();
+    pad.command(Command::NewFigure { name: "Frame".into() }).unwrap();
+    let figure = pad.active_sheet().0.clone();
+    pad.command(Command::Select { sheet: "sheet-1".into() }).unwrap();
+    let mut doc = PadDocument::new(&mut pad);
+    let mut t = table();
+    let page = call(&mut t, &mut doc, "inspect", json!({"what": "items"}));
+    assert_eq!((page["sheet"].as_str(), &page["record"]["active"]["units"]), (Some("sheet-1"), &json!("paper_mm")));
+    let on = |sheet: &str| json!({"revision": page["revision"], "sheet": sheet, "row": "line", "args": line()});
+    let proposed = call(&mut t, &mut doc, "propose", on("sheet-1"));
+    let opened = call(&mut t, &mut doc, "inspect", json!({"what": "items", "sheet": figure}));
+    assert_eq!((&opened["sheet"], &opened["record"]["active"]["units"]), (&json!(figure), &json!("model_mm")));
+    assert_eq!(opened["revision"], page["revision"], "opening a sheet changes nothing in the book");
+    // What was proposed on the page is not committed from the figure, and the page is no longer the one worked on.
+    let commit = json!({"proposal": proposed["proposal"]});
+    assert_eq!(refused(&mut t, &mut doc, "commit", commit).0, "sheet_changed");
+    assert_eq!(refused(&mut t, &mut doc, "propose", on("sheet-1")).0, "sheet_changed");
+    let proposed = call(&mut t, &mut doc, "propose", on(&figure));
+    call(&mut t, &mut doc, "commit", json!({"proposal": proposed["proposal"]}));
+    let after = call(&mut t, &mut doc, "inspect", json!({"what": "items"}));
+    assert_eq!((&after["sheet"], after["record"]["rows"].as_array().unwrap().len()), (&json!(figure), 1));
+
+    let nowhere = json!({"what": "items", "sheet": "attic"});
+    assert_eq!(refused(&mut t, &mut doc, "inspect", nowhere).0, "no_sheet");
+    let numbered = json!({"what": "items", "sheet": 1});
+    assert_eq!(refused(&mut t, &mut doc, "inspect", numbered).0, "bad_arguments");
+    assert_eq!(call(&mut t, &mut doc, "inspect", json!({"what": "sheets"}))["sheet"], json!(figure));
+}

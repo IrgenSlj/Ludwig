@@ -112,8 +112,8 @@ impl Client {
 
     /// Proposes a row on the current revision and commits it; the proposal's record.
     fn draw(&mut self, row: &str, args: Value) -> Value {
-        let revision = self.call("inspect", json!({"what": "items"})).unwrap()["revision"].clone();
-        let scope = json!({"revision": revision, "sheet": "sheet-1", "row": row, "args": args});
+        let read = self.call("inspect", json!({"what": "items"})).unwrap();
+        let scope = json!({"revision": read["revision"], "sheet": read["sheet"], "row": row, "args": args});
         let proposed = self.call("propose", scope).unwrap();
         assert_eq!(proposed["ok"], true, "{proposed}");
         self.call("commit", json!({"proposal": proposed["proposal"]})).unwrap();
@@ -201,6 +201,63 @@ fn a_book_changed_on_disk_is_read_again_before_anything_commits() {
     let saved = Book::from_json(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!((saved.project.as_str(), lines_on(&path)), ("q", 1));
     client.close();
+}
+
+/// A page that shows a figure with nothing on it yet. The page is on top, so it is the sheet the book opens on.
+fn figure() -> String {
+    use ludwig_book::edit::{Edit, History, Stamp, commit};
+    use ludwig_book::frame::Frame;
+    use ludwig_book::model::{Anchor, ItemId, Pen, SheetId, SheetKind, View};
+
+    let sheet = |id: &str, anchor| {
+        let (id, name) = (SheetId(id.into()), id.into());
+        Edit::AddSheet { id, name, kind: SheetKind::Paper, anchor }
+    };
+    let view = Body::View(View { of: SheetId("frame".into()), scale: 50.0 });
+    let edits = vec![
+        sheet("frame", Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) }),
+        sheet("page", Anchor::PAGE),
+        Edit::Add { sheet: SheetId("page".into()), id: ItemId("shown".into()), pen: Pen::default(), body: view },
+    ];
+    let mut book = Book::new("Frame");
+    commit(&mut book, &mut History::default(), edits, Stamp { nonce: 1, at_ms: 0 }).unwrap();
+    book.to_json()
+}
+
+/// The linked opening with no window: the figure drawn, made solid, widened, and what that reaches.
+#[test]
+fn a_program_alone_draws_a_figure_makes_it_solid_and_widens_its_opening() {
+    let path = book("figure", &figure());
+    let mut client = Client::start(&path, &[]);
+    assert_eq!(client.call("inspect", json!({"what": "sheets"})).unwrap()["sheet"], "page");
+    client.call("inspect", json!({"what": "items", "sheet": "frame"})).unwrap();
+    let mut rectangle = |corners: Value| {
+        client.draw("rectangle", json!({"corners": corners}));
+        let rows = client.call("inspect", json!({"what": "items"})).unwrap()["record"]["rows"].take();
+        rows.as_array().unwrap().last().unwrap()["id"].clone()
+    };
+    let outline = rectangle(json!([[0, 0], [1200, 1450]]));
+    let opening = rectangle(json!([[110, 200], [1090, 1380]]));
+    client.draw("extrude", json!({"outline": outline, "depth": 90, "origins": [[0, 0, 0], [1350, 0, 0]]}));
+
+    // Written by another program: read again, and still on the figure, not back on the page on top.
+    let text = std::fs::read_to_string(&path).unwrap();
+    let other = text.replace(r#""project":"Frame""#, r#""project":"Frames""#);
+    assert_ne!(text, other);
+    std::fs::write(&path, other).unwrap();
+    let read = client.call("inspect", json!({"what": "items"})).unwrap();
+    assert_eq!(read["sheet"], "frame");
+    let jambs = json!({"edges": [{"item": opening, "span": 1}, {"item": opening, "span": 3}], "by": 10});
+    let ask = json!({"revision": read["revision"], "sheet": "frame", "row": "move_edge", "args": jambs});
+    let proposed = client.call("propose", ask).unwrap();
+    let reach = &proposed["record"]["reach"];
+    let edge = |span: u64| json!({"sheet": "frame", "item": opening, "span": span});
+    assert_eq!((&reach["edges"], &reach["parts"][0]["places"]), (&json!([edge(1), edge(3)]), &json!(2)));
+    assert_eq!(reach["sheets"], json!(["page"]));
+    client.call("commit", json!({"proposal": proposed["proposal"]})).unwrap();
+    client.close();
+    let saved = Book::from_json(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!((saved.project.as_str(), saved.parts.len()), ("Frames", 1));
 }
 
 #[test]

@@ -37,6 +37,9 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   others as holes, a depth, and one plane for each place it stands. It is versioned, undone and merged as an item is.
   The book checks a part when it is written and never works out its shape. A path opened or deleted later leaves the
   part as written, and the engine says why it has no shape. A book without parts keeps its bytes.
+- **Built (L5, second part, 2026-12-22):** a program with a saved book opens the sheet it names, as a person selects one,
+  and stays on it. In an open window the sheet is the person's: another is refused (`other_sheet`), since an agent does
+  not widen its own scope ([spec 15](../spec/15-ai-and-agent-integration.md)).
 - **Built (L5, first part, 2026-12-22):** a proposal says what it reaches: the edges it moves, by name; the solids made
   from them, with how many places each stands in; and the other sheets that show them. An edge has moved when it left
   its own line or circle, so a wider opening names its two jambs and not the sill, which only got longer.
