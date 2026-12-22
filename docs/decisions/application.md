@@ -18,6 +18,17 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **AI routing and approval defaults:** which models run on-device vs remote, and the default approval policy per
   risk class.
 
+## Proposed: the project is a book, and a page shows a figure through a placed view (Linked 2D, 2026-12-22)
+
+- **Status:** waits for the owner (BACKLOG). It would change how "One transaction for a linked project" is built, not what
+  it promises: one revision, one undo, durable references, the Pad's book apart.
+- **Proposal.** A figure is a sheet on a work plane in model millimetres (`Anchor::View`). A placed view is an item on a
+  page: which sheet, its scale, its place. Dimensions on the page name the figure's curves through the view and follow
+  them. Parts come at Linked opening as records in the book that name closed paths; the engine reads them.
+- **Why.** The book already has the writer, history, locked saving, references that follow, the 2D tools and the agent's
+  ports. A `model` crate with a session above the book needs each of them again or rewired.
+- **Would reverse:** a project whose parts have separate owners, or a figure that must exist without a sheet.
+
 ## One transaction for a linked project (V53, V65, 2026-12-19)
 
 - **Accepted by the owner.** Keep independent books and the comparison preview working. When a planar feature first

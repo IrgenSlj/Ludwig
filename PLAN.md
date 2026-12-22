@@ -11,7 +11,8 @@ five books right with no wrong save (N3.4). Offset and Array work by pick and by
 Our own solid kernel has its first code (K1): it checks a body of flat faces, names what is wrong with a damaged one
 and measures a sound one. It also sweeps a region with holes, cuts sections and runs the 3D engine for parts with straight
 outlines (K2a). The agent also reaches a hosted model over HTTPS (N3.6),
-replayed but not yet tried on a real server. The fixes from that trial are in (N3.5). A pad stroke lands on the papers it crosses (Pad routing). An agent draws in an open window beside the hand (`ludwig draft open BOOK`, N3.7a to c). Next is Linked 2D; N3.7d follows once its look is chosen. Waiting on the owner: V64 (workflow ranking, holds V16 and V13)
+replayed but not yet tried on a real server. The fixes from that trial are in (N3.5). A pad stroke lands on the papers it crosses (Pad routing). An agent draws in an open window beside the hand (`ludwig draft open BOOK`, N3.7a to c). Next is K2b. Linked 2D and N3.7d wait for
+an answer (BACKLOG). Waiting on the owner: V64 (workflow ranking, holds V16 and V13)
 and a look at the ten changes built 2026-12-16 (V34–V38, V40–V43, V47). Ludwig is one program on
 one site: the root is Ludwig 2D, and the key at the bottom left opens the pad in front while Ludwig sleeps
 (decision "Ludwig is one program; the pad is its sketch supermode").
@@ -31,8 +32,7 @@ closed-form areas.
 
 Done steps keep their exits and receipts in git, BACKLOG and [PLANE "Reviews"](docs/PLANE.md#reviews); Pad routing,
 V51.6 and K2a ([KERNEL](docs/KERNEL.md#k2a-sweep-and-section)) were done on 2026-12-22. The order is ours since
-2026-12-21: build nothing twice, meet the largest unknown sooner. So the linked opening comes before Booleans, which it
-does not need, and a step takes with it what is left of the ledger rows it touches (U4, U5). A step that waits on the
+2026-12-21: build nothing twice, meet the largest unknown sooner. So a step takes with it what is left of the ledger rows it touches (U5). A step that waits on the
 owner never holds the next one. Each fix starts with a failing regression in the owning crate. Deferred: C3, splitting
 `sketchbook` (V30).
 
@@ -50,9 +50,9 @@ until then.
 
 | Step | Work | Done when |
 |---|---|---|
-| Linked 2D | Extract authored data at the first shared figure | Two scaled views share one editable figure. Old files open, paper annotations stay fixed and ambiguous dimensions are unresolved. Occurrence IDs survive a grid change (the open part of U4). A missing or ambiguous face name gives a typed answer and blocks the write that depends on it. |
-| Linked opening | The first linked project | Pass [the linked opening](docs/ARCHITECTURE.md#the-first-linked-project) by hand and through the same command port. The page wakes 3D only for qualified tools; first check in a browser what U5 still lacks: measurement quality shown apart from validity, and reopen. |
 | K2b | Union, cut and common of flat-faced bodies | The flat frame cut from a box equals the swept one in volume, faces, winding and names. Near-coincident and touching cases give a checked body or a named refusal. |
+| Linked 2D | One figure on two scaled views; where it lives waits on the owner ([BACKLOG](docs/BACKLOG.md#waiting-on-the-owner)) | Two scaled views share one editable figure. Old files open, paper annotations stay fixed and ambiguous dimensions are unresolved. A missing or ambiguous face name gives a typed answer and blocks the write that depends on it. |
+| Linked opening | The first linked project | Pass [the linked opening](docs/ARCHITECTURE.md#the-first-linked-project) by hand and through the same command port. The page wakes 3D only for qualified tools; first check in a browser what U5 still lacks: measurement quality shown apart from validity, and reopen. |
 | U7 | Optional cleanup and meaning | Preserve rough intent. Review a proposed repair independently of classification. Reopen, undo and replay with the agent disabled. |
 | K3, K4 | Arches, then drawing sets | Reproduce the curved fixture, then issue pinned plans and sections. Verify a revision across the set and a repeatable offline job. |
 | K5, K6 | Detail, exchange and later geometry | Qualify by consuming use and independent checks under [KERNEL](docs/KERNEL.md#operations-and-queries-by-stage). Retire comparison code by capability. |
