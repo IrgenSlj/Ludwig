@@ -13,7 +13,7 @@
 //!   loops), [`dash`] (broken lines), [`cut`] (marks cut by an eraser), [`dimension`] (a dimension's marks and number),
 //!   [`paint`] (what a painter draws, with colours), [`ground`] (each sheet's paper), [`route`] (which sheet a stretch
 //!   of a line falls on), [`grain`] (the paper's surface), [`placed`] (what a view
-//!   shows of its figure), [`title`] (a sheet's title block), [`cache`] (all of it per item state), [`page`] (a sheet as
+//!   shows of its figure), [`starts`] (print looks to begin with), [`title`] and [`legend`] (what a page says [`beside`] its drawing), [`cache`] (all of it per item state), [`page`] (a sheet as
 //!   SVG and PDF).
 //! - Change: [`edit`], the only way to change a book; undo and redo are new edits; [`edit::merge`] joins copies;
 //!   [`reach`] says what a change goes to.
@@ -23,6 +23,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod beside;
 pub mod cache;
 pub mod cut;
 pub mod dash;
@@ -39,6 +40,7 @@ pub mod inspect;
 pub mod json;
 pub mod keyed;
 pub mod layer;
+pub mod legend;
 pub mod media;
 pub mod model;
 pub mod order;
@@ -55,6 +57,7 @@ pub mod refs;
 pub mod route;
 pub mod scale;
 pub mod spans;
+pub mod starts;
 pub mod title;
 pub mod view;
 pub mod within;

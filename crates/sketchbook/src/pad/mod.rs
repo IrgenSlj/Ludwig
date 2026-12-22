@@ -38,7 +38,7 @@ pub use mode::{ModeState, ModeView};
 pub(crate) use paper::setup_call;
 pub use paper::{CUSTOM, ENDLESS, Restyle};
 pub use prefs::{Blank, Prefs};
-pub use prints::{PrintsView, Reprint, Touched};
+pub use prints::{PrintsView, Touched};
 
 use crate::aid::{AidCx, Aids};
 use crate::gesture::{Gesture, Mods, Phase, Point, PointerInput, Recognizer, Resting, ViewMove};

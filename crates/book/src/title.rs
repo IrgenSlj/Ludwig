@@ -6,15 +6,13 @@
 //! typed once and none can be out of date. The strip is derived as plain items, lines and labels, so every painter and
 //! writer draws it as it draws those; they are in no sheet, so no tool picks, moves or erases them.
 
+use crate::beside::{MARGIN, Made};
 use crate::json::to_string;
-use crate::model::{Body, Book, Item, Meta, Note, Path, Place, Sheet};
-use crate::order::OrderKey;
+use crate::model::{Body, Book, Item, Note, Sheet};
 use crate::paper::Format;
-use crate::pen::{Dash, Medium, Opacity, Outline, Size};
-use crate::placed::{self, PAPER};
+use crate::pen::Size;
+use crate::placed;
 use crate::{Point2, Vec2};
-use ludwig_math::tol::Tol;
-use ludwig_plane::path::Span;
 
 /// The words a person types, by the name each is stored under; the first [`SHARED`] are taken from the first sheet that
 /// has them when left empty.
@@ -27,8 +25,6 @@ pub struct Title(pub [String; FIELDS.len()]);
 
 /// The strip's size, in mm: as wide as an A4 page's drawing space, so one strip fits every sheet.
 const SIZE: Vec2 = Vec2::new(180.0, 34.0);
-/// From the paper's edges to the strip.
-const MARGIN: f64 = 10.0;
 /// How high its captions are lettered, and how far they stand from their cell's edges.
 const CAPTION: f64 = 1.8;
 const INSET: f64 = 1.2;
@@ -112,42 +108,28 @@ fn paper(size: Vec2) -> String {
     }
 }
 
+/// How much of its size the strip has on paper: less where the paper is too small for all of it, `None` where it has no
+/// room for any.
+fn fits(size: Vec2) -> Option<f64> {
+    let k = ((size.x - 2.0 * MARGIN) / SIZE.x).min((size.y - 2.0 * MARGIN) / SIZE.y).min(1.0);
+    Some(k).filter(|k| *k > 0.0)
+}
+
+/// How high the strip of `sheet` is, in mm; `None` where it draws none.
+pub(crate) fn height(book: &Book, sheet: &Sheet) -> Option<f64> {
+    let rect = sheet.head.rect.filter(|_| said(book, sheet).is_some())?;
+    fits(rect.max - rect.min).map(|k| k * SIZE.y)
+}
+
 /// The strip of `sheet` as items on it, lines first; none where it has no strip or is no sheet of paper with a size.
 pub fn items(book: &Book, sheet: &Sheet) -> Vec<Item> {
     let (Some(said), Some(rect)) = (said(book, sheet), sheet.head.rect) else { return Vec::new() };
-    let size = rect.max - rect.min;
-    // On paper too small for it the whole strip is smaller.
-    let k = ((size.x - 2.0 * MARGIN) / SIZE.x).min((size.y - 2.0 * MARGIN) / SIZE.y).min(1.0);
-    if k <= 0.0 {
-        return Vec::new();
-    }
+    let Some(k) = fits(rect.max - rect.min) else { return Vec::new() };
     let corner = Point2::new(rect.max.x - MARGIN - k * SIZE.x, rect.min.y + MARGIN);
     let on = |x: f64, y: f64| corner + Vec2::new(x, y) * k;
-    let mut out = Vec::new();
-    let mut add = |size: Size, body: Body, said: &str| {
-        // Drawn again when it says or lies otherwise: its state is what it is made of.
-        let from = [corner.x, corner.y, k].into_iter().flat_map(|x| x.to_bits().to_le_bytes()).chain(said.bytes());
-        let nonce = from.fold(0x811c_9dc5, |h: u32, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193));
-        let id = format!("title/{}", out.len());
-        let meta = Meta { id, version: 1, nonce, deleted: false, order: OrderKey::first(), at_ms: 0 };
-        out.push(Item {
-            meta,
-            medium: Medium::TechnicalPen,
-            size,
-            dash: Dash::Solid,
-            colour: None,
-            opacity: Opacity::FULL,
-            outline: Outline::None,
-            on: None,
-            place: Place::IDENTITY,
-            body,
-        });
-    };
+    let mut made = Made::new("title", &[corner.x, corner.y, k]);
     for (i, line) in LINES.iter().enumerate() {
-        let spans: Vec<Span> = line.iter().skip(1).map(|&(x, y)| Span::Line { to: on(x, y) }).collect();
-        if let Ok(path) = ludwig_plane::path::Path::new(on(line[0].0, line[0].1), &spans, Tol::RESOLUTION) {
-            add(if i == 0 { Size::BOLD } else { Size::FINE }, Body::Path(Path::new(path, PAPER * k)), "");
-        }
+        made.line(if i == 0 { Size::BOLD } else { Size::FINE }, k, line.iter().map(|&(x, y)| on(x, y)));
     }
     for (Cell(_, [left, right, low, high], height), (caption, words)) in CELLS.iter().zip(said) {
         let room = (right - left - 2.0 * INSET) * k;
@@ -156,8 +138,8 @@ pub fn items(book: &Book, sheet: &Sheet) -> Vec<Item> {
             let set = |height: f64| Note::standing(text.to_owned(), on(left + INSET, y), height);
             let note = set(height * k);
             let wide = note.extent.x;
-            add(Size::FINE, Body::Note(if wide > room { set(height * k * room / wide) } else { note }), text);
+            made.add(Size::FINE, Body::Note(if wide > room { set(height * k * room / wide) } else { note }), text);
         }
     }
-    out
+    made.out
 }

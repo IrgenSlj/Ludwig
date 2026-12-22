@@ -7,11 +7,11 @@
 //! strokes. What a page cannot carry yet, a note in the hand's font or a picture, is left out and its item named.
 //! Only paper is paged: a loose page or a drawing sheet, whose units are paper mm, with a size.
 
+use crate::beside;
 use crate::cache::Derived;
 use crate::dash;
 use crate::model::{Book, ItemId, Place, Rect, Sheet};
 use crate::paint::{Geom, Rgba};
-use crate::title;
 use crate::{Point2, Vec2};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::{Circle, Refusal};
@@ -97,7 +97,7 @@ impl Page {
         let mut page =
             Page { size: rect.max - rect.min, scale: anchor.world_per_unit(), marks: Vec::new(), left_out: Vec::new() };
         let (strip, print) =
-            (title::items(book, sheet), sheet.head.print.as_ref().and_then(|_| book.print_on(&sheet.id())));
+            (beside::items(book, sheet), sheet.head.print.as_ref().and_then(|_| book.print_on(&sheet.id())));
         for item in sheet.live().chain(&strip) {
             let mut whole = true;
             for part in Derived::on(book, print, item).parts {

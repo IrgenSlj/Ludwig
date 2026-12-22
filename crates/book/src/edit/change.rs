@@ -319,6 +319,7 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
                     opacity: 1.0,
                     title: None,
                     print: None,
+                    legend: false,
                 }),
             }
         }
@@ -421,6 +422,16 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             }
             let before = Some(State::Head(head.clone()));
             head.title = title;
+            bump(&mut head.meta, stamp);
+            Change { before, after: State::Head(head) }
+        }
+        Edit::LegendSheet { sheet, legend } => {
+            let mut head = live_sheet(book, &sheet)?.head.clone();
+            if legend && head.anchor.paper_per_unit() != Some(1.0) {
+                return Err(EditError::Invalid("a legend stands on paper"));
+            }
+            let before = Some(State::Head(head.clone()));
+            head.legend = legend;
             bump(&mut head.meta, stamp);
             Change { before, after: State::Head(head) }
         }

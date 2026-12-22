@@ -11,6 +11,7 @@
 //! its item, never dropped in silence. Numbers read back to the same bits, and the bytes are the same on every
 //! platform.
 
+use crate::beside;
 use crate::cache::Derived;
 use crate::cut;
 use crate::dimension;
@@ -21,7 +22,6 @@ use crate::outline::line_radius;
 use crate::paint::{self, Geom, Part};
 use crate::pen::{Colour, Dash};
 use crate::placed;
-use crate::title;
 use crate::{Point2, Vec2};
 use file::{DIMENSIONS, FileLayer, HATCH, LINES, Out, Paper, STYLE, TEXT, VIEWS, Window};
 use ludwig_math::num as maths;
@@ -95,7 +95,7 @@ pub fn dxf(book: &Book, sheet: &Sheet) -> Result<Dxf, Unwritten> {
         }
         let middle = size * 0.5;
         draw.out.paper = true;
-        for item in &title::items(book, sheet) {
+        for item in &beside::items(book, sheet) {
             draw.item(item, &corner, false);
         }
         let (at, onto) = (Point2::ORIGIN + middle, Point2::ORIGIN + middle * n);
@@ -110,7 +110,7 @@ pub fn dxf(book: &Book, sheet: &Sheet) -> Result<Dxf, Unwritten> {
             }
         }
         draw.out.paper = true;
-        for item in shown(book, sheet).chain(&title::items(book, sheet)) {
+        for item in shown(book, sheet).chain(&beside::items(book, sheet)) {
             match placed::onto(item) {
                 Some(onto) => draw.view(book, item, &corner, &corner.after(&onto), &behind),
                 None => draw.item(item, &corner, false),

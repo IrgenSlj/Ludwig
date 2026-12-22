@@ -12,3 +12,10 @@ export const FILES_GZIP = 192 * 1024;
 export const SOLID_GZIP = 192 * 1024;
 export const fails = [];
 export const check = (ok, what) => ok || fails.push(what);
+// A part run on its own says what failed too; all together, pad-check.mjs has said it already.
+process.on('exit', (code) => {
+  if (fails.length && !code) {
+    console.error(fails);
+    process.exitCode = 1;
+  }
+});

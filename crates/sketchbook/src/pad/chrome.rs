@@ -74,6 +74,8 @@ pub struct SheetView {
     pub title: Option<[Title; 2]>,
     /// The id of the look it prints in; none as drawn.
     pub print: Option<String>,
+    /// Whether it has a legend.
+    pub legend: bool,
 }
 
 impl SheetView {
@@ -100,6 +102,7 @@ impl SheetView {
             opacity: h.opacity,
             title: h.title.clone().zip(title::shown(book, sheet)).map(<[Title; 2]>::from),
             print: book.print_on(&sheet.id()).map(|p| p.id().0),
+            legend: h.legend,
         }
     }
 }
@@ -260,7 +263,8 @@ impl ToJson for SheetView {
             .field("locked", &self.locked)
             .field("opacity", &self.opacity)
             .field("title", &self.title)
-            .field("print", &self.print);
+            .field("print", &self.print)
+            .field_if(self.legend, "legend", &self.legend);
     }
 }
 

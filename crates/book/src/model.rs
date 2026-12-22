@@ -811,6 +811,8 @@ pub struct SheetHead {
     pub title: Option<Title>,
     /// The look it prints in, and is shown in; `None` is as drawn.
     pub print: Option<PrintId>,
+    /// Whether it has a legend of what prints otherwise.
+    pub legend: bool,
 }
 
 impl SheetHead {

@@ -14,6 +14,7 @@ mod frames;
 mod golden;
 mod inspect;
 mod layers;
+mod legend;
 mod many;
 mod marks;
 mod page;

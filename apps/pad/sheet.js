@@ -123,16 +123,17 @@ export class SheetSettings {
   /** The look the page prints in: how the rest prints, a line for each layer or kind that prints otherwise, and a key to
    * touch a thing on the page, whose layer then has a line here. The page shows what it prints. */
   prints(sh) {
-    const { list, touched } = this.state.prints;
+    const { list, touched, alike, starts } = this.state.prints;
     const own = list.find((l) => l.id === sh.print);
-    const named = [...new Set(['Black', 'Grey', ...list.map((l) => l.name)])];
+    const named = [...new Set([...starts, ...list.map((l) => l.name)])];
     let n = 1;
     while (named.includes(`Look ${n}`)) n++;
     const looks = [['', 'As drawn'], ...named.map((name) => [name, name]), [`Look ${n}`, 'New look']];
     const row = keys('Prints', [], () => {});
-    row.append(choose('Prints', looks, own?.name ?? '', (name) => this.send({ do: 'print_in', sheet: sh.id, look: name || null })));
+    // As an agent says it: the same row, the same fields.
+    const set = (args) => this.send({ do: 'row', id: 'print_look', sheet: sh.id, args });
+    row.append(choose('Prints', looks, own?.name ?? '', (name) => set({ look: name || null })));
     if (!own) return [row];
-    const set = (change) => this.send({ do: 'set_print', look: own.id, ...change });
     const rest = REST.map(([value, text]) => ({ value, text, pressed: own.rest === value }));
     const lines = own.but.map((b) => this.line(b, set));
     const seen = sh.id === this.state.sheet ? touched : null;
@@ -148,15 +149,18 @@ export class SheetSettings {
     const add = keys('', [{ value: null, text: 'Touch a thing', title: 'Then touch something on the page, to say how its layer prints' }], () => this.touch(sh));
     add.append(choose('Another line', [['', 'Another line'], ...free], '', (v) => {
       const at = v.indexOf(' ');
-      set({ [v.slice(0, at)]: v.slice(at + 1), colour: 'drawn' });
+      set({ but: [{ [v.slice(0, at)]: v.slice(at + 1), colour: 'drawn' }] });
     }));
     return [
       row,
-      named.indexOf(own.name) > 1 ? field('Name', { name: 'look', value: own.name, hint: '' }, (name) => name && set({ name })) : null,
+      !starts.includes(own.name) ? field('Name', { name: 'look', value: own.name, hint: '' }, (name) => name && set({ name })) : null,
       keys('The rest', rest, (value) => set({ rest: value })),
       ...lines,
+      lines.length ? null : note('Nothing prints otherwise yet. Touch a thing to say how its layer prints.'),
       seen ? note(`${seen.said}.`) : null,
       add,
+      alike && sh.id === this.state.sheet ? note(`${alike[0].toUpperCase()}${alike.slice(1)}.`) : null,
+      keys('Legend', [[false, 'None'], [true, 'Bottom right']].map(([value, text]) => ({ value, text, pressed: !!sh.legend === value })), (legend) => set({ legend })),
     ];
   }
 
@@ -166,7 +170,7 @@ export class SheetSettings {
     const inks = this.state.palette.map((p) => [p.colour, p.name]);
     if (b.colour && b.colour !== 'drawn' && !inks.some(([c]) => c === b.colour)) inks.push([b.colour, b.colour]);
     const about = b.layer ? { layer: b.layer } : { kind: b.kind };
-    row.append(choose(b.name, [['', 'As the rest'], ['drawn', 'As drawn'], ...inks], b.colour ?? '', (c) => set({ ...about, colour: c || null })));
+    row.append(choose(b.name, [['', 'As the rest'], ['drawn', 'As drawn'], ...inks], b.colour ?? '', (c) => set({ but: [{ ...about, colour: c || null }] })));
     if (b.colour) row.append(h('i', { class: 'ink', style: b.colour === 'drawn' ? null : `--c:${b.colour}` }));
     return row;
   }

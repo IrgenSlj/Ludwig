@@ -159,6 +159,17 @@ fn drawn<'a>(book: &'a Book, view: &'a View) -> impl Iterator<Item = &'a Item> {
     shown.filter(move |i| matches!(i.body, Body::Path(_) | Body::Hatch(_)) && !view.leaves_out(book, i))
 }
 
+/// What a view shows of its figure, each with whether any of it lies in the part shown, which is reckoned when asked.
+pub(crate) fn shows<'a>(book: &'a Book, view: &'a View) -> impl Iterator<Item = (&'a Item, impl Fn() -> bool + 'a)> {
+    drawn(book, view).map(move |item| (item, move || inside(view, item)))
+}
+
+/// Whether an item of the figure reaches into the part a view shows.
+fn inside(view: &View, item: &Item) -> bool {
+    let part = view.within.map(|r| Bounds { min: r.min, max: r.max });
+    part.is_none_or(|part| boxed(item).is_some_and(|b| b.overlaps(&part)))
+}
+
 /// A number that differs when what `item` shows from elsewhere differs: the version of its layer, and those of a view's
 /// figure in paint order with their layers, folded, and the look it prints in. Always 0 for an item on no layer that shows
 /// only itself, as drawn.
@@ -190,9 +201,7 @@ fn laid<'a>(
     swap: Swap<'a>,
 ) -> impl Iterator<Item = Item> + 'a {
     let onto = at_scale(view, place);
-    let part = view.within.map(|r| Bounds { min: r.min, max: r.max });
-    let there = move |item: &&Item| part.is_none_or(|part| boxed(item).is_some_and(|b| b.overlaps(&part)));
-    drawn(book, view).filter(there).map(move |item| {
+    drawn(book, view).filter(|item| inside(view, item)).map(move |item| {
         let mut item = book.dressed(item, print).into_owned();
         if let Some((id, path)) = swap
             && id.0 == item.meta.id

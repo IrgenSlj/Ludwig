@@ -18,6 +18,7 @@ use std::borrow::Cow;
 use crate::instrument::{self, Coat, Posed, Reading};
 use crate::tool::Draft;
 use crate::{Point2, Vec2};
+use ludwig_book::beside;
 use ludwig_book::cache::Cache;
 use ludwig_book::ground::{self, Ground};
 use ludwig_book::hit::Shape;
@@ -25,7 +26,6 @@ use ludwig_book::keyed::Keyed;
 use ludwig_book::model::{Book, ItemId, MIN_OPACITY, Rect, Sheet, SheetHead, SheetId, SheetKind};
 use ludwig_book::paint::{self, Part};
 use ludwig_book::placed;
-use ludwig_book::title;
 use ludwig_book::within::Within;
 
 /// A shown item or sheet.
@@ -217,7 +217,7 @@ impl Scene {
             let mut fresh = Vec::new();
             // Geometry for the whole sheet first, so new items are sorted into the cache once; the loop then reads it
             // only for what it sends.
-            let (strip, print) = (title::items(book, sheet), book.print_on(&sid));
+            let (strip, print) = (beside::items(book, sheet), book.print_on(&sid));
             cache.fill(book, &sid, sheet.live().chain(&strip));
             for item in sheet.live().chain(&strip) {
                 let (version, nonce) = (item.meta.version, item.meta.nonce);

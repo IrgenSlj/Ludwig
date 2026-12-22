@@ -145,6 +145,12 @@ try {
   check(await on(tab, () => document.querySelector('#touch') === null), 'and one press is asked for, not more');
   await on(tab, choose, layer, 'drawn');
   await until(tab, red, (r) => r, 'its line prints it as drawn');
+  // The legend explains that line, and stands on the page as it prints.
+  const legend = () => JSON.parse(window.pad.pad.book()).sheets.at(-1).head.legend === true;
+  await on(tab, () => document.querySelector('#sheet-settings [aria-label=Legend] button:last-child').click());
+  await until(tab, legend, (l) => l, 'the page has a legend');
+  await on(tab, () => window.pad.send({ do: 'undo' }));
+  await until(tab, legend, (l) => !l, 'and one undo takes it off');
   await on(tab, choose, 'Prints', 'Grey');
   await until(tab, red, (r) => !r, 'and another look has no such line');
   await on(tab, () => window.pad.send({ do: 'undo' }));

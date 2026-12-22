@@ -4,8 +4,10 @@
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Value};
 use ludwig_book::layer::{Kind, LayerId};
+use ludwig_book::legend;
 use ludwig_book::model::Book;
-use ludwig_book::prints::{Base, How, Of, PrintDef};
+use ludwig_book::prints::{Base, How, Of, Print, PrintDef};
+use ludwig_book::starts;
 use ludwig_sketchbook::tool::Cx;
 
 /// A line as a call gives it: what it is about, and how that prints.
@@ -25,7 +27,9 @@ impl FromJson for Line {
 
 /// `{"look": "Fire plan", "rest": "black", "but": [lines], "name"}`: the page prints in the look of that name, which is
 /// made if there is none, and which says what is given of it. Without `look` it is the page's own; `"look": null` prints
-/// the page as drawn. `{"look", "remove": true}` removes one no page prints in. On a figure a look is changed alone.
+/// the page as drawn. `{"look", "remove": true}` removes one no page prints in. On a figure a look is changed alone. A look
+/// of a name in [`starts::STARTS`] begins as that one, any other new one as the page's own is, or black. The sheet's
+/// settings make the same call. `"legend": true` stands a legend on the page.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if !cx.layered {
         return Err("a sketch prints as drawn".into());
@@ -37,28 +41,49 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         Ok((look, rest, but, f.opt::<String>("name")?, f.or("remove", false)?))
     };
     let (look, rest, but, name, remove) = read().map_err(|e: Error| e.to_string())?;
-    let head = &cx.active().ok_or("no sheet")?.head;
+    let sheet = cx.active().ok_or("no sheet")?.clone();
+    let head = &sheet.head;
+    let legend = Fields::of(args).and_then(|f| f.opt::<bool>("legend")).map_err(|e| e.to_string())?;
+    let stand = legend.filter(|on| *on != head.legend).map(|legend| Edit::LegendSheet { sheet: sheet.id(), legend });
     let (page, of) = (head.anchor.paper_per_unit() == Some(1.0), head.print.clone());
     let plain = rest.is_none() && but.is_empty() && name.is_none();
     let print_in = |print| Edit::PrintIn { sheet: cx.sheet.clone(), print };
+    if legend.is_some() && look.is_none() && plain && !remove {
+        return Ok(stand.into_iter().collect());
+    }
     let found = match look {
-        Some(None) if plain && !remove => return Ok(of.map(|_| print_in(None)).into_iter().collect()),
+        Some(None) if plain && legend.is_none() && !remove => {
+            return Ok(of.map(|_| print_in(None)).into_iter().collect());
+        }
         Some(None) => return Err("`look`: null prints the page as drawn, and is given alone".into()),
         Some(Some(name)) => cx.book.print_named(&name, None).ok_or(name),
         None => Ok(cx.print().ok_or("`look`: the name of the look, as this page prints as drawn")?),
     };
     if remove {
         let print = found.map_err(|name| format!("no print look is called {name}"))?;
-        return if plain {
+        return if plain && legend.is_none() {
             Ok(vec![Edit::DeletePrint { id: print.id() }])
         } else {
             Err("`remove` is given alone".into())
         };
     }
     let was = found.as_ref().ok().map(|p| p.def.clone());
+    let mut missing = None;
     let mut def = match &found {
         Ok(print) => print.def.clone(),
-        Err(name) => PrintDef { name: name.trim().to_owned(), base: Base::default(), but: Vec::new() },
+        Err(name) => match starts::of(cx.book, name) {
+            Some(start) => {
+                if !start.missing.is_empty() {
+                    missing = Some(format!("no layer is named for {}", start.missing.join(", ")));
+                }
+                start.def
+            }
+            None => {
+                let own = cx.print().map(|p| p.def.clone());
+                let own = own.unwrap_or(PrintDef { name: String::new(), base: Base::default(), but: Vec::new() });
+                PrintDef { name: name.trim().to_owned(), ..own }
+            }
+        },
     };
     def.base = rest.unwrap_or(def.base);
     if let Some(name) = name {
@@ -67,7 +92,9 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     for line in but {
         let of = match (line.layer, line.kind) {
             (Some(name), None) => {
-                Of::Layer(cx.book.layer_named(&name, None).ok_or(format!("no layer is called {name}"))?.id())
+                // By its id too: the settings know it so, and can take off the line of a layer that is gone.
+                let layer = cx.book.layer_named(&name, None).or_else(|| cx.book.layer(&LayerId(name.clone())));
+                Of::Layer(layer.ok_or(format!("no layer is called {name}"))?.id())
             }
             (None, Some(kind)) => Of::Kind(kind),
             _ => return Err("a line of `but` names a `layer` or a `kind`".into()),
@@ -80,8 +107,11 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     }
     let changed = was.as_ref() != Some(&def);
     let print_it = page && (id.is_none() || of != id);
+    cx.notes.extend(missing);
     if changed || print_it {
         cx.notes.push(told(cx.book, &def));
+        let print = Print { meta: head.meta.clone(), def: def.clone() };
+        cx.notes.extend(legend::alike(cx.book, &sheet, &print).filter(|_| page));
     }
     let mut edits = Vec::new();
     let id = match id {
@@ -99,6 +129,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if print_it {
         edits.push(print_in(Some(id)));
     }
+    edits.extend(stand);
     Ok(edits)
 }
 

@@ -19,25 +19,25 @@ use ludwig_book::{Point2, dxf};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
 
-const RED: u32 = 0xc0_2020;
-const YELLOW: u32 = 0xff_ff00;
+pub const RED: u32 = 0xc0_2020;
+pub const YELLOW: u32 = 0xff_ff00;
 
-fn st(nonce: u32) -> Stamp {
+pub fn st(nonce: u32) -> Stamp {
     Stamp { nonce, at_ms: 1_797_000_000_000 }
 }
-fn sid(id: &str) -> SheetId {
+pub fn sid(id: &str) -> SheetId {
     SheetId(id.into())
 }
-fn lid(id: &str) -> LayerId {
+pub fn lid(id: &str) -> LayerId {
     LayerId(id.into())
 }
-fn pid(id: &str) -> PrintId {
+pub fn pid(id: &str) -> PrintId {
     PrintId(id.into())
 }
-fn on(of: Of, colour: Option<u32>) -> But {
+pub fn on(of: Of, colour: Option<u32>) -> But {
     But { of, colour: colour.map(Colour) }
 }
-fn look(base: Base, but: Vec<But>) -> PrintDef {
+pub fn look(base: Base, but: Vec<But>) -> PrintDef {
     PrintDef { name: "Look".into(), base, but }
 }
 
@@ -90,7 +90,7 @@ fn scene() -> (Book, History) {
     (book, h)
 }
 
-fn printed(def: PrintDef) -> (Book, History) {
+pub fn printed(def: PrintDef) -> (Book, History) {
     let (mut book, mut h) = scene();
     let print_in = Edit::PrintIn { sheet: sid("page"), print: Some(pid("p")) };
     commit(&mut book, &mut h, vec![Edit::AddPrint { id: pid("p"), def }, print_in], st(2)).unwrap();

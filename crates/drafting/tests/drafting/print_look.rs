@@ -123,28 +123,59 @@ fn prints(r: &Rig) -> (String, String) {
     (list, view.touched.map(|t| t.said).unwrap_or_default())
 }
 
+/// What the settings of the page send, whichever sheet is drawn on.
+fn set(r: &mut Rig, args: &str) {
+    r.cmd(&format!(r#"{{"do":"row","id":"print_look","sheet":"sheet-1","args":{args}}}"#));
+}
+
 #[test]
 fn the_settings_give_a_page_a_look_and_its_lines() {
     let mut r = page();
-    r.cmd(r#"{"do":"print_in","sheet":"sheet-1","look":"Grey"}"#);
+    set(&mut r, r#"{"look":"Grey"}"#);
     assert_eq!(look(&r).unwrap().base, Base::Grey);
-    r.cmd(r#"{"do":"print_in","sheet":"sheet-1","look":"Black"}"#);
+    set(&mut r, r#"{"look":"Black"}"#);
     assert_eq!(look(&r).unwrap().base, Base::Black);
-    let id = r.pad.chrome().sheets.iter().find(|s| s.id == "sheet-1").unwrap().print.clone().unwrap();
-    r.cmd(&format!(r##"{{"do":"set_print","look":"{id}","kind":"window","colour":"#00a0c0"}}"##));
+    set(&mut r, r##"{"but":[{"kind":"window","colour":"#00a0c0"}]}"##);
     assert!(
         prints(&r).0.contains(r##"{"kind":"window","colour":"#00a0c0","name":"Every window"}"##),
         "{:?}",
         prints(&r)
     );
     // A new look begins as the page's own is; the Black that others print in stays.
-    r.cmd(r#"{"do":"print_in","sheet":"sheet-1","look":"Look 1"}"#);
+    set(&mut r, r#"{"look":"Look 1"}"#);
     let own = look(&r).unwrap();
     assert_eq!((own.name.as_str(), own.but.len(), r.pad.book().live_prints().count()), ("Look 1", 1, 3));
-    r.cmd(r#"{"do":"print_in","sheet":"sheet-1","look":null}"#);
+    set(&mut r, r#"{"look":null}"#);
     assert_eq!(look(&r), None);
     r.cmd(r#"{"do":"undo"}"#);
     assert_eq!(look(&r), Some(own));
+    // The settings of a page that is not the one drawn on, and a line whose layer is gone.
+    let fire = r.pad.book().layer_named("Fire", None).unwrap().meta.id.clone();
+    r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Over it"}"#);
+    set(&mut r, &format!(r##"{{"but":[{{"layer":"{fire}","colour":"#c02020"}}]}}"##));
+    r.cmd(&format!(r#"{{"do":"delete_layer","layer":"{fire}"}}"#));
+    let lines = |r: &Rig| {
+        r.pad
+            .book()
+            .sheet(&ludwig_book::model::SheetId("sheet-1".into()))
+            .unwrap()
+            .head
+            .print
+            .as_ref()
+            .and_then(|p| r.pad.book().print(p))
+            .unwrap()
+            .def
+            .but
+            .len()
+    };
+    assert_eq!((lines(&r), look(&r)), (2, None));
+    set(&mut r, &format!(r#"{{"but":[{{"layer":"{fire}","colour":null}}]}}"#));
+    assert_eq!(lines(&r), 1);
+    let revision = r.pad.revision();
+    set(&mut r, r#"{"rest":"grey"}"#);
+    set(&mut r, r#"{"rest":"black"}"#);
+    set(&mut r, r#"{"rest":"black"}"#);
+    assert_eq!(r.pad.revision(), revision + 2, "nothing to change is no step");
 }
 
 /// A press goes through a view to the line it shows, and what is said names the line of the look that decides.
@@ -187,4 +218,46 @@ fn a_touch_says_how_a_thing_prints_and_why() {
     let view = r.pad.book().sheet(r.pad.active_sheet()).unwrap().items[0].meta.id.clone();
     call(&mut r, "place_view", &format!(r#"{{"view":"{view}","within":[1500,-500,2000,1500]}}"#));
     assert_eq!(touch(&mut r, -10.0), "");
+}
+
+/// A look named as one to start from takes its lines from the project's layers, by hand and by call alike, and a call says what
+/// it found no layer for; the legend stands or goes by itself.
+#[test]
+fn a_page_starts_from_a_look_and_has_its_legend() {
+    let make = || {
+        let mut r = page();
+        r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+        call(&mut r, "layer", r##"{"layer":"Water","colour":"#0000ff"}"##);
+        call(&mut r, "layer", r##"{"layer":"Paths","colour":"#00ff00"}"##);
+        for (y, layer) in [(0, "Fire"), (10, "Water"), (20, "Paths")] {
+            let args = json::parse(&format!(r#"{{"refs":[[0,{y}],[50,{y}]]}}"#)).unwrap();
+            let sheet = r.pad.active_sheet().0.clone();
+            let ask = Request { id: "line".into(), args, checks: vec![], layer: Some(layer.into()) };
+            assert!(r.pad.propose(ask).unwrap().summary("line", &sheet).contains(layer));
+            let id = r.pad.proposal().unwrap().id.clone();
+            r.pad.commit_proposal(r.pad.revision(), &id).unwrap();
+        }
+        r.cmd(r#"{"do":"look","sheet":"sheet-1","format":"A4"}"#);
+        r
+    };
+    let (mut hand, mut agent) = (make(), make());
+    set(&mut hand, r#"{"look":"Fire"}"#);
+    set(&mut hand, r#"{"legend":true}"#);
+    let said = print(&mut agent, r#"{"look":"Fire","legend":true}"#);
+    for part in [
+        "no layer is named for escape",
+        "Fire prints in black, but Fire in #c82020",
+        "stands a legend",
+        "Water and Paths",
+    ] {
+        assert!(said.contains(part), "{part}: {said}");
+    }
+    assert_eq!(look(&hand), look(&agent));
+    let strip = |r: &Rig| ludwig_book::legend::items(r.pad.book(), r.sheet()).len();
+    assert_eq!((strip(&hand), strip(&agent)), (3, 3), "a frame, a sample and a name");
+    let view = hand.pad.chrome().prints.unwrap();
+    assert!(view.alike.unwrap().ends_with("Water and Paths"));
+    let said = print(&mut agent, r#"{"legend":false}"#);
+    assert!(said.contains("takes off the legend") && strip(&agent) == 0, "{said}");
+    assert_eq!(propose(&mut agent, "print_look", r#"{"legend":false}"#), Err("the call makes nothing".into()));
 }

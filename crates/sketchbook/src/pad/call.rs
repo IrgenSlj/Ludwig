@@ -210,6 +210,15 @@ impl Pad {
         self.call_on(None, id, args, checks)
     }
 
+    /// Runs the row `id`'s call on `sheet` and commits what it makes, for a window of the page: the hand's settings and a
+    /// program's call are one. Nothing to change is no step.
+    pub(super) fn run_row(&mut self, id: &str, sheet: &str, args: &Value) -> Result<(), PadError> {
+        let sheet = self.live_sheet(sheet)?.id();
+        let (entry, Run::Make(run)) = self.batch(id)? else { return Err(PadError::Proposal(ProposalRefusal::Reads)) };
+        let edits = run(args, &mut Cx { sheet: &sheet, ..self.call_cx(entry) }).map_err(PadError::Call)?;
+        if edits.is_empty() { Ok(()) } else { self.commit_or_refuse(edits) }
+    }
+
     /// [`Pad::call`] with its new marks on the layer named `on`, in that layer's look.
     fn call_on(&mut self, on: Option<&str>, id: &str, args: &Value, checks: Vec<Check>) -> Result<&Proposal, PadError> {
         self.proposal = None;
@@ -400,6 +409,7 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::Lay { sheet, .. }
         | Edit::LeaveOut { sheet, .. }
         | Edit::ShowWithin { sheet, .. }
+        | Edit::LegendSheet { sheet, .. }
         | Edit::PrintIn { sheet, .. } => sheet == on,
         // A new part leaves every sheet as it is, and so does a new figure.
         Edit::AddPart { def, .. } => def.of == *on,

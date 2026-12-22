@@ -7,7 +7,7 @@ use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
 use crate::layer::{Kind, Layer, LayerId};
 use crate::media;
 use crate::model::{Body, Book, Item, Meta, SheetId};
-use crate::pen::{Colour, Outline};
+use crate::pen::{Colour, Medium, Outline};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PrintId(pub String);
@@ -69,6 +69,21 @@ impl Print {
             .or_else(|| but(&|of| matches!(of, Of::Kind(k) if Some(*k) == layer.def.kind)))
     }
 
+    /// The colour that what is `drawn` in one prints in, by a line of the look or, without one, by its base.
+    fn inked(&self, line: Option<&But>, drawn: Colour, area: bool) -> Colour {
+        match (line.map(|l| l.colour), self.def.base) {
+            (Some(Some(given)), _) => given,
+            (Some(None), _) | (None, Base::Drawn) => drawn,
+            (None, Base::Grey) => grey(drawn, area),
+            (None, Base::Black) => Colour(0),
+        }
+    }
+
+    /// The colour a layer's lines print in, by `line` or by the base.
+    pub(crate) fn colour(&self, line: Option<&But>, layer: &Layer) -> Colour {
+        self.inked(line, layer.def.colour.unwrap_or(media::of(Medium::TechnicalPen).ink), false)
+    }
+
     /// `item`, drawn as its layer has it, in the colours it prints in.
     pub(crate) fn dress(&self, book: &Book, item: &mut Item) {
         let line = book.layer_of(item).and_then(|l| self.line(l));
@@ -77,11 +92,7 @@ impl Print {
             return;
         }
         let (own, area) = (media::of(item.medium).ink, matches!(item.body, Body::Hatch(_)));
-        let print = |drawn: Option<Colour>, area: bool| match (line.and_then(|l| l.colour), self.def.base) {
-            (Some(given), _) => given,
-            (None, Base::Grey) => grey(drawn.unwrap_or(own), area),
-            _ => Colour(0),
-        };
+        let print = |drawn: Option<Colour>, area: bool| self.inked(line, drawn.unwrap_or(own), area);
         let mut pen = item.pen();
         pen.colour = Some(print(pen.colour, area));
         item.draw_with(pen);

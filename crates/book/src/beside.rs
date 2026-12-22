@@ -1,0 +1,66 @@
+//! What a page draws beside its drawing: the title block ([`crate::title`]) and the legend of its print look
+//! ([`crate::legend`]). Each is derived as plain items, lines, areas and labels, so every painter and writer draws it as it
+//! draws those. They are in no sheet, so no tool picks, moves or erases them, and none can be out of date.
+
+use crate::model::{Body, Book, Item, Meta, Path, Place, Sheet};
+use crate::order::OrderKey;
+use crate::pen::{Dash, Medium, Opacity, Outline, Size};
+use crate::placed::PAPER;
+use crate::{Point2, legend, title};
+use ludwig_math::tol::Tol;
+use ludwig_plane::path::Span;
+
+/// From the paper's edges to what stands in its corner, in mm.
+pub(crate) const MARGIN: f64 = 10.0;
+
+/// All that `sheet` draws beside its own items, in paint order; none on a sheet that is no paper with a size.
+pub fn items(book: &Book, sheet: &Sheet) -> Vec<Item> {
+    let mut out = title::items(book, sheet);
+    out.extend(legend::items(book, sheet));
+    out
+}
+
+/// Items being made, drawn again when what they say or where they lie differs: their state is what they are made of.
+pub(crate) struct Made {
+    /// What their ids begin with.
+    of: &'static str,
+    from: Vec<u8>,
+    pub out: Vec<Item>,
+}
+
+impl Made {
+    /// `at` are the numbers their place follows from.
+    pub fn new(of: &'static str, at: &[f64]) -> Self {
+        Self { of, from: at.iter().flat_map(|x| x.to_bits().to_le_bytes()).collect(), out: Vec::new() }
+    }
+
+    pub fn add(&mut self, size: Size, body: Body, said: &str) -> &mut Item {
+        let nonce = (self.from.iter().copied().chain(said.bytes()))
+            .fold(0x811c_9dc5, |h: u32, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193));
+        let id = format!("{}/{}", self.of, self.out.len());
+        let meta = Meta { id, version: 1, nonce, deleted: false, order: OrderKey::first(), at_ms: 0 };
+        self.out.push(Item {
+            meta,
+            medium: Medium::TechnicalPen,
+            size,
+            dash: Dash::Solid,
+            colour: None,
+            opacity: Opacity::FULL,
+            outline: Outline::None,
+            on: None,
+            place: Place::IDENTITY,
+            body,
+        });
+        let last = self.out.len() - 1;
+        &mut self.out[last]
+    }
+
+    /// A line through `points`, its pen `k` times as wide as on paper.
+    pub fn line(&mut self, size: Size, k: f64, points: impl IntoIterator<Item = Point2>) -> Option<&mut Item> {
+        let mut points = points.into_iter();
+        let start = points.next()?;
+        let spans: Vec<Span> = points.map(|to| Span::Line { to }).collect();
+        let path = ludwig_plane::path::Path::new(start, &spans, Tol::RESOLUTION).ok()?;
+        Some(self.add(size, Body::Path(Path::new(path, PAPER * k)), ""))
+    }
+}

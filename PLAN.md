@@ -11,8 +11,8 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
-- **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: group 1
-  of [the six groups](#the-order-six-groups-v123-owner-2026-12-22), from P3. 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+- **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Next: group 2
+  of [the six groups](#the-order-six-groups-v123-owner-2026-12-22), blocks. 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -46,11 +46,8 @@ written. In groups 2 to 4 a thing drawn once and shown elsewhere is one mechanis
 
 **1. Pages, finished** (the sheet's settings, a page's files). Done 2026-12-22: D1e, what is lettered or measured on a page stands in a
 standard height (V103); V114d, a new page in Ludwig is A3, lying, until another size is chosen, and can be issued at once; V114e, an
-agent reads a page's two corners with the sheets.
-
-| Step | Work | Done when |
-|---|---|---|
-| P3 | The look's small helps | A legend drawn from the exceptions; a warning where layers told apart by colour alone print the same; permit, fire and planting to start from. |
+agent reads a page's two corners with the sheets; P3, a legend of what a look prints otherwise, a word where layers told apart by
+colour alone print the same, and Permit, Fire and Planting to start from. The sheet's settings now send an agent's own call.
 
 **2. Blocks and groups, with DXF** (the placed view's code, picking, the DXF writer opened once)
 

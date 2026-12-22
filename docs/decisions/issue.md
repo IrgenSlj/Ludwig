@@ -95,7 +95,7 @@ What leaves Ludwig and what comes in: sheets, DXF, SVG and PDF, and the module t
 ## A page prints in a look: a ground rule and exceptions by layer or kind (V114b, V121, 2026-12-22)
 
 - **Status:** decided by the owner, 2026-12-22, after research (`lab/research/print-looks`). The record, the call and the settings are built (P1,
-  P2); the small helps are PLAN, P3.
+  P2), and so are the small helps (P3).
 - **Decision.** The project keeps print looks, and a page names the one it uses. A look has a ground rule, black, grey or as drawn, and
   exceptions, one line each: a layer or a kind of layer, and its own colour or a given one. A layer's line beats its kind's, and a kind's beats
   the ground rule. A new page prints in black.
@@ -106,6 +106,11 @@ What leaves Ludwig and what comes in: sheets, DXF, SVG and PDF, and the module t
   layer prints: the press goes through a view to the line it shows, and the settings say what decides. A new look begins as the page's own. **For an agent** one command changes a look, as a proposal. It never recolours the drawing.
 - **Small helps,** each told and undone in one step: a legend drawn from the exceptions; a warning where two layers told apart by colour alone
   now print the same; looks to start from (permit, fire, planting), which a person can change.
+- **As built (P3).** The legend is a switch on the page, drawn like the title block, above it: a row for each layer that is on the page and
+  prints otherwise than the rest, its sample on that layer, so it cannot say anything else than what prints. A look to start from finds
+  its layers by words of their names, in the lettering's languages; a call says which it found none for. It makes no layer.
+- **One way in.** The settings change a look by the row `print_look` (`{"do": "row"}`), as an agent does, so its rules are in the
+  drafting module alone. Pad, gzip: 281,300 B to 285,615, not 290,350.
 - **Why:** where a colour stands for a pen, it cannot also say what a thing is, and the table that explains it lies outside the file. Rules
   by any criterion need an order that few can follow. Permit rules give colours by meaning: new, existing, taken down, or by material.
 - **Rejected:** a table from colour to pen; rules by any criterion; a style language; looks set on single items.

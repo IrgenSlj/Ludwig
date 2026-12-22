@@ -200,6 +200,11 @@ pub enum Edit {
         sheet: SheetId,
         print: Option<PrintId>,
     },
+    /// Whether a sheet of paper has a legend of what its look prints otherwise.
+    LegendSheet {
+        sheet: SheetId,
+        legend: bool,
+    },
     /// Put an item on a layer, or on none, where it keeps the look it had. `own` is what it does not take from the layer.
     Lay {
         sheet: SheetId,

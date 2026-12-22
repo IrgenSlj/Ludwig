@@ -34,7 +34,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("new_figure", &["name"]),
     ("import_dxf", &["dxf", "name", "unit", "weights"]),
     ("title_block", &["studio", "project", "drawn_by", "number", "revision", "date", "title", "remove"]),
-    ("print_look", &["look", "rest", "but", "name", "remove"]),
+    ("print_look", &["look", "rest", "but", "name", "legend", "remove"]),
     ("layer", &["layer", "name", "kind", "weight", "dash", "colour", "hidden", "locked", "items", "view", "remove"]),
     ("place_view", &["figure", "scale", "middle", "within", "view"]),
     ("extrude", &["outline", "depth", "holes", "name", "origins"]),
@@ -61,6 +61,10 @@ const FIELDS: &[(&str, &str)] = &[
     (
         "but",
         r##"{"type":"array","minItems":1,"items":{"type":"object","properties":{"layer":{"type":"string","description":"A layer's name. It beats its kind."},"kind":{"enum":["wall","door","window","stair","structure","furniture","site","axis","dimension","text","hatch"]},"colour":{"type":["string","null"],"description":"As #rrggbb, drawn for the colour it is drawn in, or null to print as the rest."}},"required":["colour"],"additionalProperties":false},"description":"What prints otherwise, a layer or a kind of layer each. What the look said of others stays. The drawing keeps its colours."}"##,
+    ),
+    (
+        "legend",
+        r#"{"type":"boolean","description":"Whether the page has a legend, in its bottom right corner over the title block: a sample and the name of each layer on it that its look prints otherwise."}"#,
     ),
     (
         "weight",

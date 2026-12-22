@@ -4,11 +4,9 @@
 
 use super::command::{Command, Tint};
 use super::display::Stored;
-use super::{Relayer, Reprint, Restyle};
+use super::{Relayer, Restyle};
 use ludwig_book::json::{Error, Fields, FromJson, Value, names};
-use ludwig_book::layer::LayerId;
 use ludwig_book::pen::Colour;
-use ludwig_book::prints::Of;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Verb {
@@ -54,8 +52,7 @@ enum Verb {
     DeleteLayer,
     PickLayer,
     LeaveOut,
-    PrintIn,
-    SetPrint,
+    Row,
     TouchPrint,
 }
 
@@ -102,8 +99,7 @@ names!(Verb {
     DeleteLayer: "delete_layer",
     PickLayer: "pick_layer",
     LeaveOut: "leave_out",
-    PrintIn: "print_in",
-    SetPrint: "set_print",
+    Row: "row",
     TouchPrint: "touch_print",
 });
 
@@ -184,17 +180,9 @@ impl FromJson for Command {
             Verb::DeleteLayer => Command::DeleteLayer { layer: f.req("layer")? },
             Verb::LeaveOut => Command::LeaveOut { layer: f.req("layer")?, out: f.req("out")? },
             Verb::PickLayer => Command::PickLayer { layer: f.opt("layer")? },
-            Verb::PrintIn => Command::PrintIn { sheet: f.req("sheet")?, look: f.opt("look")? },
-            Verb::SetPrint => {
-                let of = match f.opt("layer")? {
-                    Some(id) => Some(Of::Layer(LayerId(id))),
-                    None => f.opt("kind")?.map(Of::Kind),
-                };
-                let line = of.map(|of| Ok((of, f.req("colour")?))).transpose()?;
-                Command::SetPrint {
-                    look: f.req("look")?,
-                    change: Reprint { name: f.opt("name")?, rest: f.opt("rest")?, line },
-                }
+            Verb::Row => {
+                let args = f.get("args")?.cloned().ok_or_else(|| Error::new("the row's arguments").in_field("args"))?;
+                Command::Row { id: f.req("id")?, sheet: f.req("sheet")?, args }
             }
             Verb::TouchPrint => Command::TouchPrint { x: f.req("x")?, y: f.req("y")? },
         })

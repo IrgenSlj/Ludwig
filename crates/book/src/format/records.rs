@@ -101,7 +101,8 @@ impl ToJson for SheetHead {
             .field_if(self.locked, "locked", &self.locked)
             .field_if(self.opacity != 1.0, "opacity", &self.opacity)
             .field_if(self.title.is_some(), "title", &self.title)
-            .field_if(self.print.is_some(), "print", &self.print);
+            .field_if(self.print.is_some(), "print", &self.print)
+            .field_if(self.legend, "legend", &self.legend);
     }
 }
 
@@ -123,6 +124,7 @@ impl FromJson for SheetHead {
             opacity: f.or("opacity", 1.0)?,
             title: f.opt("title")?,
             print: f.opt("print")?,
+            legend: f.or("legend", false)?,
         })
     }
 }
