@@ -18,12 +18,12 @@ fn file(header: &str, tables: &str, entities: &str) -> String {
     all.split_whitespace().chain(["0", "EOF"]).map(|word| word.replace('_', " ") + "\r\n").collect()
 }
 
-fn in_unit(code: u8, entities: &str) -> Drawing {
+pub fn in_unit(code: u8, entities: &str) -> Drawing {
     read(&file(&format!("9 $INSUNITS 70 {code}"), "", entities), None).unwrap()
 }
 
 /// Entities drawn in mm.
-fn mm(entities: &str) -> Drawing {
+pub fn mm(entities: &str) -> Drawing {
     in_unit(4, entities)
 }
 
@@ -162,7 +162,7 @@ fn what_is_not_read_is_counted_by_kind_and_reason() {
     let tables = "0 TABLE 2 LAYER 0 LAYER 2 off 70 0 62 -7 0 LAYER 2 frozen 70 1 62 7 0 LAYER 2 on 70 0 62 7 0 ENDTAB";
     let line = "10 0 20 0 11 9 21 0";
     let entities = format!(
-        "0 INSERT 2 door 10 0 20 0 0 INSERT 2 door 10 9 20 0 0 HATCH 10 0 20 0 0 MTEXT 10 0 20 0 1 hello \
+        "0 INSERT 2 door 10 0 20 0 0 INSERT 2 door 10 9 20 0 0 HATCH 10 0 20 0 0 LEADER 10 0 20 0 1 hello \
          0 LINE 8 off {line} 0 LINE 8 frozen {line} 0 LINE 8 on {line} 0 LINE 60 1 {line} 0 LINE 67 1 {line} \
          0 LINE 10 0 20 0 30 0 11 9 21 0 31 5 0 LINE 10 0 20 0 11 9 0 LINE 10 0 20 zero 11 9 21 0 \
          0 CIRCLE 10 0 20 0 40 5 210 1 220 0 230 0 0 CIRCLE 10 0 20 0 40 0 \
@@ -174,11 +174,11 @@ fn what_is_not_read_is_counted_by_kind_and_reason() {
         ("CIRCLE too small to draw", 1),
         ("HATCH", 1),
         ("INSERT whose block is missing", 2),
+        ("LEADER", 1),
         ("LINE on a hidden layer", 3),
         ("LINE on the paper", 1),
         ("LINE that does not lie flat", 1),
         ("LINE with a value missing", 2),
-        ("MTEXT", 1),
         ("POLYLINE that is a mesh", 1),
         ("TEXT that is empty", 1),
     ];

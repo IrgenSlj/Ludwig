@@ -98,6 +98,8 @@ Done 2026-12-22:
   read; Import makes the figure in one undo. A 5 MB file shows in 0.5 s and is in after 0.8 s more, on this Mac.
 - D1c, **letters of Greek, German, French, Italian and Spanish**, with their marks and signs, in our own strokes: on the sheet, in SVG and
   PDF, and as text in a DXF file, which reads back as typed.
+- D2h, first part, **paragraphs in**: a DXF file's MTEXT is one label to a line, each where the file has it: on the left, in the middle
+  or at the right, turned, spaced and broken at its column. Its fonts and colours are dropped.
 
 | Step | Work | Done when |
 |---|---|---|
@@ -107,7 +109,7 @@ Done 2026-12-22:
 
 | Step | Work | Done when |
 |---|---|---|
-| D2h | Paragraphs, hatches, dimensions and free curves in | A DXF file's MTEXT is read as labels and its hatches as ours, a dimension as the lines and number the file keeps for it, and an ellipse or a spline as arcs within a tolerance that is told. |
+| D2h | Free curves, hatches and dimensions in | A DXF file's ellipses and splines are read as arcs within a tolerance that is told, its hatches as ours, and a dimension as the lines and number the file keeps for it. |
 | D1d | Any language: a person's own fonts | The owner's idea (V102). Research and a design first: reading a font file in our own code, what a PDF and a DXF may carry of it, and where a book names it. Then a small list to add and remove fonts. |
 
 ### Solids with arcs, then cuts (K2b and K3 in one)

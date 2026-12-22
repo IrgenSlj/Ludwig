@@ -1,5 +1,5 @@
 //! DXF read in (D2c): the lines, arcs, circles, polylines and text of a file's model as items of a figure, in mm at
-//! true size, with its blocks laid out ([`blocks`], D2e).
+//! true size, with its blocks laid out ([`blocks`], D2e) and its paragraphs line by line ([`words`], D2h).
 //!
 //! A drawing program's file holds much more than that, so nothing is passed over in silence: every kind of thing that
 //! is not read is counted with its reason, and so is everything that is kept but changed. The unit is the one the file
@@ -7,11 +7,12 @@
 //! moved near the origin by whole metres, and the move is told.
 
 mod blocks;
+mod words;
 
 use crate::hit::{Bounds, path_bounds};
 use crate::json::decimal;
 use crate::keyed::Keyed;
-use crate::model::{BASELINE, Body, CAPITAL, Note, Path, Place};
+use crate::model::{Body, Path, Place};
 use crate::pen::Dash;
 use crate::{Point2, Vec2, placed, scale};
 use blocks::{Layer, Layout, Map, Thing};
@@ -19,7 +20,6 @@ use ludwig_math::num as maths;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{EXTENT, RESOLUTION, Tol};
 use ludwig_plane::curve::{Circle, Refusal};
-use ludwig_plane::letter;
 use ludwig_plane::path::{self, Refused, Span};
 
 /// What a file's model holds that a figure can.
@@ -145,7 +145,7 @@ pub fn read(text: &str, unit: Option<f64>) -> Result<Drawing, Unread> {
     };
     let mut layers: Keyed<&str, Layer> = Keyed::new();
     layers.extend(tables.iter().filter(|r| r.kind() == "LAYER").filter_map(|r| Some((r.text(2)?, layer(r)))));
-    let old_set = set("$DWGCODEPAGE").filter(|s| !s.eq_ignore_ascii_case("ANSI_1252")).is_some()
+    let old_set = set("$DWGCODEPAGE").filter(|s| !s.trim().eq_ignore_ascii_case("ANSI_1252")).is_some()
         && set("$ACADVER").is_some_and(|v| v < "AC1021");
 
     let mut layout = Layout::new(section("BLOCKS"), layers, types);
@@ -156,31 +156,35 @@ pub fn read(text: &str, unit: Option<f64>) -> Result<Drawing, Unread> {
     for Thing { r, parts, mut map, dash } in things {
         map.to = map.to - moved;
         let entity = Entity { r, parts, map };
-        let (body, place) = match entity.read() {
+        let read =
+            if r.kind() == "MTEXT" { entity.paragraph(&mut out.changed) } else { entity.read().map(|one| vec![one]) };
+        let read = match read {
             Ok(read) => read,
             Err(why) => {
                 count(&mut out.unread, r, why);
                 continue;
             }
         };
-        if let Body::Note(n) = &body {
-            if r.int(71) != 0 || entity.plane().is_ok_and(|map| map.mirrors()) {
+        let lettered = |(body, _): &(Body, Place)| if let Body::Note(n) = body { Some(n.lettered) } else { None };
+        let plain = |(body, _): &(Body, Place)| if let Body::Note(n) = body { n.text.is_ascii() } else { true };
+        if read.first().and_then(lettered).is_some() {
+            if r.kind() != "MTEXT" && r.int(71) != 0 || entity.plane().is_ok_and(|map| map.mirrors()) {
                 count(&mut out.changed, r, " written backwards or upside down, set straight");
             }
             if !map.even {
                 count(&mut out.changed, r, " stretched, set in plain letters");
             }
-            if !n.lettered {
+            if read.iter().any(|one| lettered(one) == Some(false)) {
                 count(&mut out.changed, r, " with letters our lettering lacks, kept as a note");
             }
-            if old_set && !n.text.is_ascii() {
+            if old_set && !read.iter().all(plain) {
                 count(&mut out.changed, r, " in an older character set, whose letters may be wrong");
             }
         }
         if [30, 38].iter().any(|&code| r.real(code).is_some_and(|z| z != 0.0)) {
             count(&mut out.changed, r, " above the plane, laid on it");
         }
-        out.items.push(Drawn { body, place, dash });
+        out.items.extend(read.into_iter().map(|(body, place)| Drawn { body, place, dash }));
     }
     Ok(out)
 }
@@ -235,7 +239,8 @@ fn groups(text: &str) -> Result<Vec<(i32, &str)>, Unread> {
         }
         let code = code.trim().parse().map_err(|_| Unread::Broken { line: n + 1 })?;
         let (_, value) = lines.next().ok_or(Unread::Cut)?;
-        out.push((code, if code == 1 { value } else { value.trim() }));
+        // Words keep their spaces: a long text is cut into groups 3 anywhere, and ends with a group 1.
+        out.push((code, if matches!(code, 1 | 3) { value } else { value.trim() }));
     }
     Ok(out)
 }
@@ -393,59 +398,6 @@ impl Entity<'_> {
         let span = Span::Arc { center, to: end(to), ccw: !map.mirrors() };
         Ok(path::Path::new(end(from), &[span], Tol::RESOLUTION))
     }
-
-    /// A line of text as a label, its base line where the file has it.
-    fn label(&self) -> Result<(Body, Place), Why> {
-        let r = self.r;
-        let map = self.plane()?;
-        let text = decoded(r.text(1).unwrap_or_default());
-        let text = text.trim_end();
-        if text.trim_start().is_empty() {
-            return Err(" that is empty");
-        }
-        if text.len() > crate::edit::MAX_NOTE {
-            return Err(" that is too long");
-        }
-        let height = r.real(40).map(|h| h * map.height()).filter(|h| *h > RESOLUTION).ok_or(DAMAGED)?;
-        let em = height / CAPITAL;
-        // Where it stands: by its left end on the base line, or as it says, by its second point.
-        // An attribute has its height above the line elsewhere than a text.
-        let (across, up) = (r.int(72), r.int(if r.kind() == "TEXT" { 73 } else { 74 }));
-        let placed = (across, up) != (0, 0) && !matches!(across, 3 | 5) && r.text(11).is_some();
-        let at = point(r, if placed { 11 } else { 10 }, &map)?;
-        let width = letter::width(text, height);
-        let wide = width.unwrap_or(text.chars().count() as f64 * 0.56 * em);
-        let back = match across {
-            1 | 4 if placed => wide / 2.0,
-            2 if placed => wide,
-            _ => 0.0,
-        };
-        // In a mirror the letters would run backwards from the other end: they fill the same place, the right way round.
-        let mut along = map.dir(turned(r.real(50).unwrap_or(0.0)));
-        along = along * (1.0 / along.length());
-        let back = if map.mirrors() { wide - back } else { back };
-        if map.mirrors() {
-            along = along * -1.0;
-        }
-        let rise = match up {
-            _ if placed && across == 4 => -height / 2.0,
-            1 if placed => em - height,
-            2 if placed => -height / 2.0,
-            3 if placed => -height,
-            _ => 0.0,
-        };
-        let margin = Note::margin(None) * em;
-        let from_base = Vec2::new(-back - margin, rise + BASELINE * em + margin);
-        let note = |at| match width {
-            Ok(_) => Note::label(text.to_owned(), at, em),
-            Err(_) => Note::sized(text.to_owned(), at, em, None, None),
-        };
-        if along == Vec2::new(1.0, 0.0) {
-            return Ok((Body::Note(note(at + from_base)), Place::IDENTITY));
-        }
-        let place = Place { a: along.x, b: along.y, t: at.to_vec() };
-        Ok((Body::Note(note(Point2::ORIGIN + from_base)), place))
-    }
 }
 
 /// The point in groups `code` and `code` + 10 of `r`, in the model.
@@ -517,36 +469,4 @@ fn polyline(vertices: &[(Point2, f64)], closed: bool) -> Result<path::Path, Refu
         *to = start;
     }
     path::Path::new(start, &spans, Tol::RESOLUTION)
-}
-
-/// A line of text without the format's codes: `%%c` is Ø, `%%d` °, `%%p` ±, `%%%` a percent sign, `%%u` and `%%o` lines
-/// under and over it, which are dropped; `\U+` and four digits a character; `^` a control character.
-fn decoded(text: &str) -> String {
-    let mut out = String::new();
-    let mut rest = text;
-    while let Some(c) = rest.chars().next() {
-        let hex = |t: &str| t.get(3..7).and_then(|h| u32::from_str_radix(h, 16).ok());
-        let next = |n: usize| rest.as_bytes().get(n).copied().unwrap_or_default();
-        let (kept, taken) = match c {
-            '%' if next(1) == b'%' => match next(2).to_ascii_lowercase() {
-                b'c' => (Some('Ø'), 3),
-                b'd' => (Some('°'), 3),
-                b'p' => (Some('±'), 3),
-                b'%' => (Some('%'), 3),
-                b'u' | b'o' | b'k' => (None, 3),
-                _ => (Some('%'), 1),
-            },
-            '\\' if matches!(next(1), b'U' | b'u') && next(2) == b'+' => match hex(rest) {
-                Some(n) => (char::from_u32(n).or(Some('\u{fffd}')), 7),
-                None => (Some(c), 1),
-            },
-            '^' if next(1) == b' ' => (Some('^'), 2),
-            '^' if next(1).is_ascii_uppercase() => (Some(' '), 2),
-            c if c.is_control() => (None, c.len_utf8()),
-            c => (Some(c), c.len_utf8()),
-        };
-        out.extend(kept);
-        rest = rest.get(taken..).unwrap_or_default();
-    }
-    out
 }

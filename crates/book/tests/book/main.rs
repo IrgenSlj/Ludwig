@@ -5,6 +5,7 @@ mod dxf;
 mod dxf_blocks;
 mod dxf_page;
 mod dxf_read;
+mod dxf_words;
 mod frames;
 mod golden;
 mod inspect;

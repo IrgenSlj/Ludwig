@@ -273,6 +273,8 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Blocks** (D2e) are laid out as plain items when the file is read: Ludwig has no block of its own, and a consultant's plan is
   there to be measured and traced. Changing one copy changes that one alone. A file whose blocks draw more than a million
   things is refused.
+- **Paragraphs** (D2h) come in as one label to a line. A label of several lines keeps to the left and has our spacing, so a
+  paragraph in the middle of a room, or one spaced to a form, would shift. The price is that its lines are edited one by one.
 - **Rejected:** guessing a missing unit from the drawing's size; the older format of 1992, which every program reads but which cannot say it is in millimetres; writing the
   page alone, at paper size, since whoever measures it would read 24 mm for a frame of 1200.
 - **Would reverse:** a consultant's program that refuses the file, or needs true colours (a format of 2004).
