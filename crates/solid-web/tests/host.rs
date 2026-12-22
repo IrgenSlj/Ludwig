@@ -6,6 +6,7 @@ use ludwig_book::frame::Frame;
 use ludwig_book::model::{Anchor, Body, Book, Definition, ItemId, PartId, Path, Pen, SheetId, SheetKind};
 use ludwig_book::{Point2, Point3};
 use ludwig_math::tol::Tol;
+use ludwig_plane::curve::Circle;
 use ludwig_plane::path::{self, Span};
 use ludwig_solid_web::{Host, Move};
 use serde_json::{Value, json};
@@ -151,6 +152,42 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     host.turn(Move::of(2, 400.0, 300.0, 2.0).unwrap());
     assert_ne!(host.looks(), was);
     assert_eq!(Move::of(5, 0.0, 0.0, 0.0), None);
+}
+
+/// A circle is one curve of the drawing, though its side is made in halves: no line shows where they join, and a tap
+/// lights it whole.
+#[test]
+fn a_round_opening_shows_as_one() {
+    let (mut host, mut book) = opened();
+    let circle = Circle::new(Point2::new(600.0, 700.0), 400.0, Tol::RESOLUTION).unwrap();
+    let path = path::Path::from_circle(circle, Tol::RESOLUTION).unwrap();
+    let arcs = path.spans().count();
+    edit(&mut book, vec![Edit::Reshape { sheet: plan(), id: ItemId("opening".into()), path }]);
+    follow(&mut host, &book);
+    let bytes = host.mesh(0);
+    let [corners, indices, ends] =
+        std::array::from_fn(|i| u32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap()) as usize);
+    let lines = numbers(&bytes[12 + corners * 24 + indices * 4..]);
+    assert_eq!(lines.len(), ends * 3);
+    // The outline's four upright edges, and none of the circle's.
+    let upright = lines.chunks(6).filter(|l| l[2] != l[5]).count();
+    assert_eq!(upright, 4);
+    let round = lines.chunks(6).filter(|l| (l[0] - 600.0).hypot(l[1] - 700.0) < 401.0).count();
+    // Seen at a slant from above, the far side of the opening.
+    host.turn(Move::of(0, -75.0, 100.0, 0.0).unwrap());
+    host.turn(Move::Fit);
+    let side = |x: i32, y: i32| -> Option<Value> {
+        let text = host.pick(f64::from(x), f64::from(y));
+        let read: Value = serde_json::from_str(&text).ok()?;
+        (read["face"] == "side" && read["item"] == "opening").then_some(read)
+    };
+    let picks: Vec<Value> =
+        (0..80).flat_map(|x| (0..60).map(move |y| (10 * x, 10 * y))).filter_map(|(x, y)| side(x, y)).collect();
+    assert!(!picks.is_empty() && arcs > 1);
+    // Two triangles for each piece of the circle; each piece is a line at the top and one at the foot.
+    let ends = |p: &Value| ["from", "to", "span"].map(|k| p[k].as_u64().unwrap());
+    let [from, to, _] = ends(&picks[0]);
+    assert!(picks.iter().all(|p| ends(p) == ends(&picks[0])) && to - from == 3 * round as u64, "{:?}", picks[0]);
 }
 
 #[test]

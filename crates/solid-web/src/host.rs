@@ -61,7 +61,10 @@ impl Host {
     pub fn mesh(&self, i: usize) -> Vec<u8> {
         let Some((_, Ok(Placed { shape, .. }))) = self.solids.parts().get(i) else { return Vec::new() };
         let mesh = &shape.mesh;
-        let lines: Vec<[f32; 3]> = mesh.edges.iter().flat_map(|e| e.windows(2).flatten().copied()).collect();
+        // Where the halves of a round side join nothing is to be seen.
+        let shown = |e: &usize| mesh.edge_faces.get(*e).is_none_or(|[a, b]| !shape.one_curve(*a as usize, *b as usize));
+        let edges = (0..mesh.edges.len()).filter(shown).map(|e| &mesh.edges[e]);
+        let lines: Vec<[f32; 3]> = edges.flat_map(|e| e.windows(2).flatten().copied()).collect();
         let counts = [mesh.positions.len(), mesh.triangles.len() * 3, lines.len()].map(|n| n as u32);
         let corners = mesh.positions.iter().zip(&mesh.normals).flat_map(|(p, n)| p.iter().chain(n));
         let whole = counts.iter().map(|n| n.to_le_bytes());
@@ -93,10 +96,18 @@ impl Host {
         let parts = self.solids.parts();
         let Some(pick) = self.view.pick(parts, [x, y]) else { return String::new() };
         let at = parts.iter().position(|(id, _)| *id == pick.part).expect("the pick is one of the parts");
-        let faces = parts[at].1.as_ref().map_or(&[][..], |placed| &placed.shape.faces[pick.face]);
-        let mesh = parts[at].1.as_ref().map(|placed| &placed.shape.mesh).expect("a picked part has a solid");
+        let shape = parts[at].1.as_ref().map(|placed| &placed.shape).expect("a picked part has a solid");
+        let (mesh, faces) = (&shape.mesh, &shape.faces[pick.face]);
+        // A round side is lit whole: its parts follow one another.
+        let (mut first, mut last) = (pick.face, pick.face);
+        while first > 0 && shape.one_curve(first - 1, pick.face) {
+            first -= 1;
+        }
+        while shape.one_curve(last + 1, pick.face) {
+            last += 1;
+        }
         let start = |face: usize| mesh.face_starts.get(face).map_or(mesh.triangles.len(), |t| *t as usize) * 3;
-        let (from, to) = (start(pick.face), start(pick.face + 1));
+        let (from, to) = (start(first), start(last + 1));
         json::to_string(&Picked { part: &pick.part, name: &self.names[at], place: pick.place, from, to, faces })
     }
 }

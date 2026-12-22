@@ -57,6 +57,12 @@ pub struct Shape {
 }
 
 impl Shape {
+    /// Whether two faces are parts of one: a circle is one curve of the figure and its side is made in halves.
+    pub fn one_curve(&self, a: usize, b: usize) -> bool {
+        let of = |f: usize| self.faces.get(f).filter(|names| names.len() == 1);
+        of(a).is_some() && of(a) == of(b)
+    }
+
     /// The faces that carry this name alone. A name is good for a write when there is exactly one.
     pub fn named<'a>(&'a self, face: &'a Face) -> impl Iterator<Item = usize> + 'a {
         self.faces.iter().enumerate().filter(move |(_, f)| f.as_slice() == std::slice::from_ref(face)).map(|(i, _)| i)
