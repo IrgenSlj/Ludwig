@@ -57,7 +57,7 @@ fn hatch(boundary: Vec<Point2>, pattern: Pattern) -> Body {
 }
 
 /// A page that shows the arched frame twice, once turned, and a wide sill with a hatched end, far from its origin.
-fn book() -> Book {
+pub fn book() -> Book {
     let dashed = Pen { dash: Dash::Dashed, ..Pen::default() };
     let sill = [p(5000.0, 0.0), p(8000.0, 0.0), p(8000.0, 300.0)];
     let across = Dimension::new(p(100.0, 40.0), p(160.0, 40.0), "1200".into(), 2.5, 0.25);

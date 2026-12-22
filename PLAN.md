@@ -11,7 +11,7 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode for parts with straight outlines (K2a).
-- **The linked opening** is done but for L6, which waits for its first caller. Next: D2c, as the title block (D1b) and an outside reading of a page's DXF (D2b) wait on the owner. 3D is a mode of Ludwig's page, on our own
+- **The linked opening** is done but for L6, which waits for its first caller. Next: D2c (many items in one edit), as the title block (D1b) and an outside reading of a page's DXF (D2b) wait on the owner. 3D is a mode of Ludwig's page, on our own
   kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
@@ -77,6 +77,8 @@ Done 2026-12-22:
   what is lost. A program that is not ours read the arch, the circle and the unit back exactly.
 - D2b, **a page as DXF**: the page is the file's paper. Each figure lies once behind it at true size, and each placed view is a
   window at 1:N. A page with a scale of its own is one window onto its drawing at true size.
+- D2c, first part, **the DXF reader** (`book::dxf::read`): lines, arcs, circles, polylines and text of a file's model, in mm at true
+  size. The unit is the file's or the caller's word, never a guess. Everything else is counted by kind and reason.
 
 | Step | Work | Done when |
 |---|---|---|
@@ -88,7 +90,9 @@ Done 2026-12-22:
 |---|---|---|
 | D1b | A title block | Placed by hand and by call, and issued as SVG and PDF. Waits on the owner: what the block holds ([BACKLOG](docs/BACKLOG.md#waiting-on-the-owner)). |
 | D2b | A page as DXF: built, one check open | A program that is not ours opens the linked opening's page and shows its windows at 1:N. The one at hand reads the figures at true size and skips windows, so this waits on the owner's choice of a reader ([BACKLOG](docs/BACKLOG.md#waiting-on-the-owner)). |
-| D2c | DXF in, for the same subset | A consultant's file becomes a figure at true size. Every kind of entity not read is counted and named. |
+| D2c | Many items in one edit | An edit that adds 50,000 items to a sheet takes well under a second; it took 54 s on 2026-12-22, as each looks through the whole sheet. |
+| D2d | DXF in: a command over the reader | `import_dxf` by call and `ludwig draft import BOOK FILE` make a figure of a file at true size, in one undo, and name what is not read. A file another program wrote comes in right. |
+| D2e | Blocks (INSERT) | A block's lines are drawn where each copy stands, turned and scaled as it is. Most consultants' files hold doors, trees and furniture this way. |
 
 ### Solids with arcs, then cuts (K2b and K3 in one)
 

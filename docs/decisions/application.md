@@ -262,7 +262,11 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   drawn in the model at true size, under one window for the whole sheet. The windows' frames are not printed.
 - **Losses are named, never silent:** a figure's hatch, ink and pictures are left out; a hatch on a page goes as its lines; a dimension goes as its lines and number;
   colours and the pen's look are not carried, line widths and dashes are.
-- **Rejected:** the older format of 1992, which every program reads but which cannot say it is in millimetres; writing the
+- **Coming in** (D2c), a file's model becomes items of a figure: lines, arcs, circles, polylines in both forms, and text as
+  labels. What is not read is counted by kind and reason, and so is what is read and changed. A file without a unit is
+  refused until someone names it. A site in national coordinates is moved near the origin by whole metres, and told. Things
+  on a layer that is off or frozen stay out, as whoever drew the file does not see them. Layers and colours are not kept.
+- **Rejected:** guessing a missing unit from the drawing's size; the older format of 1992, which every program reads but which cannot say it is in millimetres; writing the
   page alone, at paper size, since whoever measures it would read 24 mm for a frame of 1200.
 - **Would reverse:** a consultant's program that refuses the file, or needs true colours (a format of 2004).
 

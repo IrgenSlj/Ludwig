@@ -26,6 +26,7 @@ use ludwig_plane::path::Path;
 use std::fmt::Write;
 
 mod file;
+pub mod read;
 
 /// A drawing as DXF.
 #[derive(Clone, Debug, PartialEq)]

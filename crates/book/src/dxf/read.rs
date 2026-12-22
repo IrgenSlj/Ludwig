@@ -1,0 +1,514 @@
+//! DXF read in (D2c): the lines, arcs, circles, polylines and text of a file's model as items of a figure, in mm at
+//! true size.
+//!
+//! A drawing program's file holds much more than that, so nothing is passed over in silence: every kind of thing that
+//! is not read is counted with its reason, and so is everything that is kept but changed. The unit is the one the file
+//! states or the caller's word for it, never a guess. Site coordinates lie outside model space, so such a drawing is
+//! moved near the origin by whole metres, and the move is told.
+
+use crate::json::decimal;
+use crate::model::{BASELINE, Body, CAPITAL, Note, Path, Place};
+use crate::pen::Dash;
+use crate::{Point2, Vec2, placed, scale};
+use ludwig_math::num as maths;
+use ludwig_math::sorted::sort_by;
+use ludwig_math::tol::{EXTENT, RESOLUTION, Tol};
+use ludwig_plane::curve::{Circle, Refusal};
+use ludwig_plane::letter;
+use ludwig_plane::path::{self, Refused, Span};
+use std::collections::BTreeMap;
+
+/// What a file's model holds that a figure can.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Drawing {
+    /// In the file's order.
+    pub items: Vec<Drawn>,
+    /// What is not read, by its kind and why, and how many.
+    pub unread: BTreeMap<String, usize>,
+    /// What is read and changed, the same way.
+    pub changed: BTreeMap<String, usize>,
+    /// Millimetres to a unit of the file.
+    pub unit: f64,
+    /// Taken off every coordinate, in mm.
+    pub moved: Vec2,
+}
+
+/// One thing read.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Drawn {
+    pub body: Body,
+    pub place: Place,
+    pub dash: Dash,
+}
+
+/// Why a file is not read at all.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unread {
+    /// The format's packed form, which few programs write.
+    Binary,
+    /// Not a file of this format, from this line on.
+    Broken { line: usize },
+    /// It ends before its end mark.
+    Cut,
+    /// It does not say what its unit is.
+    NoUnit,
+}
+
+impl std::fmt::Display for Unread {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Unread::Binary => f.write_str("this is a binary DXF: save it as text (ASCII) DXF"),
+            Unread::Broken { line } => write!(f, "this is not a DXF file: line {line} is no group code"),
+            Unread::Cut => f.write_str("this DXF file is cut short: its end mark is missing"),
+            Unread::NoUnit => f.write_str("this file does not state its unit: say which one it is drawn in"),
+        }
+    }
+}
+
+/// A file's bytes as text: UTF-8 as the format has it since 2007, else Windows 1252, the older files' usual set.
+pub fn text(bytes: &[u8]) -> String {
+    const HIGH: [char; 32] = [
+        '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž', '\u{8f}', '\u{90}', '‘',
+        '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}', 'ž', 'Ÿ',
+    ];
+    let one = |b: &u8| if (0x80..0xa0).contains(b) { HIGH[usize::from(b - 0x80)] } else { char::from(*b) };
+    std::str::from_utf8(bytes).map_or_else(|_| bytes.iter().map(one).collect(), str::to_owned)
+}
+
+/// The unit a person or a program names, in mm.
+pub fn unit(name: &str) -> Option<f64> {
+    Some(match name {
+        "mm" => 1.0,
+        "cm" => 10.0,
+        "m" => 1000.0,
+        "in" => 25.4,
+        "ft" => 304.8,
+        _ => return None,
+    })
+}
+
+/// The unit a file states by the format's number for it, in mm.
+fn stated(code: &str) -> Option<f64> {
+    Some(match code.trim() {
+        "1" => 25.4,
+        "2" => 304.8,
+        "4" => 1.0,
+        "5" => 10.0,
+        "6" => 1000.0,
+        "7" => 1e6,
+        "10" => 914.4,
+        "14" => 100.0,
+        _ => return None,
+    })
+}
+
+/// Reads the model of a file; `unit`, in mm, stands before the one the file states.
+pub fn read(text: &str, unit: Option<f64>) -> Result<Drawing, Unread> {
+    let groups = groups(text)?;
+    let records: Vec<Record> = groups.chunk_by(|_, next| next.0 != 0).map(Record).collect();
+    if records.last().is_none_or(|r| r.kind() != "EOF") {
+        return Err(Unread::Cut);
+    }
+    let section = |name: &'static str| {
+        let from = records.iter().position(|r| r.kind() == "SECTION" && r.text(2) == Some(name));
+        let all = from.map_or(&[][..], |i| &records[i..]);
+        &all[..all.iter().position(|r| r.kind() == "ENDSEC").unwrap_or(all.len())]
+    };
+    // The header is a name and its value in turn, with no records of its own.
+    let header = section("HEADER").first().map_or(&[][..], |r| r.0);
+    let set = |name: &str| header.windows(2).find(|w| w[0] == (9, name)).map(|w| w[1].1);
+    let unit = unit.or_else(|| set("$INSUNITS").and_then(stated)).ok_or(Unread::NoUnit)?;
+
+    let tables = section("TABLES");
+    let types: BTreeMap<&str, Dash> =
+        tables.iter().filter(|r| r.kind() == "LTYPE").filter_map(|r| Some((r.text(2)?, dash(r)))).collect();
+    let layer = |r: &Record| {
+        let hidden = r.int(70) & 1 != 0 || r.int(62) < 0;
+        let dash = r.text(6).and_then(|t| types.get(t)).copied().unwrap_or_default();
+        (hidden, dash)
+    };
+    let layers: BTreeMap<&str, (bool, Dash)> =
+        tables.iter().filter(|r| r.kind() == "LAYER").filter_map(|r| Some((r.text(2)?, layer(r)))).collect();
+    let old_set = set("$DWGCODEPAGE").filter(|s| !s.eq_ignore_ascii_case("ANSI_1252")).is_some()
+        && set("$ACADVER").is_some_and(|v| v < "AC1021");
+
+    let entities = section("ENTITIES").get(1..).unwrap_or_default();
+    let moved = away(entities, unit);
+    let mut out = Drawing { items: Vec::new(), unread: BTreeMap::new(), changed: BTreeMap::new(), unit, moved };
+    let mut rest = entities.iter().peekable();
+    while let Some(r) = rest.next() {
+        let mut parts = Vec::new();
+        while let Some(part) = rest.next_if(|r| r.kind() == "VERTEX") {
+            parts.push(part);
+        }
+        if r.kind() == "SEQEND" {
+            continue;
+        }
+        let (hidden, by_layer) = r.text(8).and_then(|l| layers.get(l)).copied().unwrap_or_default();
+        let read = if r.int(67) == 1 {
+            Err(" on the paper")
+        } else if hidden || r.int(60) == 1 {
+            Err(" on a hidden layer")
+        } else {
+            (Entity { r, parts, unit, moved }).read()
+        };
+        match read {
+            Ok((body, place)) => {
+                let dash = r.text(6).and_then(|t| types.get(t)).copied();
+                if let Body::Note(n) = &body {
+                    if r.int(71) != 0 || r.real(230).is_some_and(|z| z < 0.0) {
+                        count(&mut out.changed, r, " written backwards or upside down, set straight");
+                    }
+                    if !n.lettered {
+                        count(&mut out.changed, r, " with letters our lettering lacks, kept as a note");
+                    }
+                    if old_set && !n.text.is_ascii() {
+                        count(&mut out.changed, r, " in an older character set, whose letters may be wrong");
+                    }
+                }
+                if [30, 38].iter().any(|&code| r.real(code).is_some_and(|z| z != 0.0)) {
+                    count(&mut out.changed, r, " above the plane, laid on it");
+                }
+                let by_name = r.text(6).is_none_or(|t| t.eq_ignore_ascii_case("BYLAYER"));
+                out.items.push(Drawn { body, place, dash: if by_name { by_layer } else { dash.unwrap_or_default() } });
+            }
+            Err(why) => count(&mut out.unread, r, why),
+        }
+    }
+    Ok(out)
+}
+
+/// One more of a kind. The kind is the file's word, so it is kept short and plain.
+fn count(all: &mut BTreeMap<String, usize>, r: &Record, why: &str) {
+    let kind: String = r.kind().chars().filter(char::is_ascii_graphic).take(32).collect();
+    *all.entry(kind + why).or_default() += 1;
+}
+
+/// How far to move the drawing: nothing, or its middle thing to the origin by whole metres when that lies in the outer
+/// half of model space or beyond.
+fn away(entities: &[Record], unit: f64) -> Vec2 {
+    let points: Vec<Point2> = entities.iter().filter(|r| r.int(67) != 1).filter_map(|r| r.at(10, unit)).collect();
+    let middle = |of: fn(&Point2) -> f64| {
+        let mut all: Vec<f64> = points.iter().map(of).collect();
+        sort_by(&mut all, f64::total_cmp);
+        all.get(all.len() / 2).copied().unwrap_or(0.0)
+    };
+    let (x, y) = (middle(|p| p.x), middle(|p| p.y));
+    let far = x.abs().max(y.abs()) > EXTENT / 2.0;
+    if far { Vec2::new((x / 1000.0).round() * 1000.0, (y / 1000.0).round() * 1000.0) } else { Vec2::ZERO }
+}
+
+/// A line type by its pattern, whatever its name: lengths drawn, gaps below zero, a dot 0. A dash much shorter than
+/// the longest is a dot to us, as in a centre line.
+fn dash(r: &Record) -> Dash {
+    let steps: Vec<f64> = r.0.iter().filter(|g| g.0 == 49).filter_map(|g| number(g.1)).collect();
+    let long = steps.iter().copied().fold(0.0, f64::max);
+    let gap = steps.iter().any(|&l| l < 0.0);
+    let dot = steps.iter().any(|&l| l >= 0.0 && l * 3.0 <= long);
+    match (gap, long > 0.0, dot) {
+        (false, ..) => Dash::Solid,
+        (true, true, false) => Dash::Dashed,
+        (true, true, true) => Dash::DashDot,
+        (true, false, _) => Dash::Dotted,
+    }
+}
+
+/// The file as its groups: a code on one line, its value on the next.
+fn groups(text: &str) -> Result<Vec<(i32, &str)>, Unread> {
+    if text.as_bytes().starts_with(b"AutoCAD Binary DXF") {
+        return Err(Unread::Binary);
+    }
+    let mut lines = text.trim_start_matches('\u{feff}').lines().enumerate();
+    let mut out = Vec::new();
+    while let Some((n, code)) = lines.next() {
+        // Blank lines after the end mark are no groups.
+        if out.last() == Some(&(0, "EOF")) {
+            break;
+        }
+        let code = code.trim().parse().map_err(|_| Unread::Broken { line: n + 1 })?;
+        let (_, value) = lines.next().ok_or(Unread::Cut)?;
+        out.push((code, if code == 1 { value } else { value.trim() }));
+    }
+    Ok(out)
+}
+
+/// A number as the format writes it, by our own reader.
+fn number(text: &str) -> Option<f64> {
+    let text = text.trim();
+    let text = text.strip_prefix('+').unwrap_or(text);
+    let digits = |t: &str| t.bytes().all(|b| b.is_ascii_digit());
+    let (mantissa, exp) = text.split_once(['e', 'E']).unwrap_or((text, "0"));
+    let (whole, part) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let whole = whole.strip_prefix('-').unwrap_or(whole);
+    let exp = exp.strip_prefix(['+', '-']).unwrap_or(exp);
+    let ok = digits(whole) && digits(part) && digits(exp) && !(whole.is_empty() && part.is_empty()) && !exp.is_empty();
+    if ok { decimal::parse(text) } else { None }
+}
+
+/// A thing in the file: the group with its kind, then its values.
+#[derive(Clone, Copy)]
+struct Record<'a>(&'a [(i32, &'a str)]);
+
+impl<'a> Record<'a> {
+    fn kind(&self) -> &'a str {
+        self.0.first().filter(|g| g.0 == 0).map_or("", |g| g.1)
+    }
+
+    fn text(&self, code: i32) -> Option<&'a str> {
+        self.0.iter().find(|g| g.0 == code).map(|g| g.1)
+    }
+
+    /// A flag or a count; 0 where there is none, as the format has it.
+    fn int(&self, code: i32) -> i64 {
+        self.text(code).and_then(|t| t.trim().parse().ok()).unwrap_or(0)
+    }
+
+    fn real(&self, code: i32) -> Option<f64> {
+        self.text(code).and_then(number)
+    }
+
+    /// The point in groups `code` and `code` + 10, in mm.
+    fn at(&self, code: i32, unit: f64) -> Option<Point2> {
+        Some(Point2::new(self.real(code)? * unit, self.real(code + 10)? * unit))
+    }
+}
+
+/// Why an entity is not read, after its kind.
+type Why = &'static str;
+const DAMAGED: Why = " with a value missing";
+const TILTED: Why = " that does not lie flat";
+
+/// An entity, a polyline of the old form with its vertices.
+struct Entity<'a> {
+    r: &'a Record<'a>,
+    parts: Vec<&'a Record<'a>>,
+    unit: f64,
+    moved: Vec2,
+}
+
+impl Entity<'_> {
+    fn read(&self) -> Result<(Body, Place), Why> {
+        let r = self.r;
+        let path = match r.kind() {
+            // A line's ends are the world's; the others lie in a plane of their own, which may face down.
+            "LINE" => {
+                let (a, b) = (self.point(r, 10, false)?, self.point(r, 11, false)?);
+                if r.real(30).unwrap_or(0.0) != r.real(31).unwrap_or(0.0) {
+                    return Err(TILTED);
+                }
+                polyline(&[(a, 0.0), (b, 0.0)], false)
+            }
+            "LWPOLYLINE" => polyline(&self.vertices(self.mirrored()?)?, r.int(70) & 1 != 0),
+            "POLYLINE" => polyline(&self.old_vertices()?, r.int(70) & 1 != 0),
+            "CIRCLE" => circle(self.point(r, 10, self.mirrored()?)?, self.radius()?),
+            "ARC" => self.arc(self.mirrored()?)?,
+            "TEXT" => return self.label(),
+            _ => return Err(""),
+        };
+        let path = path.map_err(|fault| match fault.why {
+            Refusal::Degenerate => " too small to draw",
+            Refusal::OutOfSpace => " too far away or too wide",
+            Refusal::OffCircle => " whose ends are off its circle",
+        })?;
+        // As wide on the figure's own sheet as on paper at the usual scale.
+        Ok((Body::Path(Path::new(path, placed::PAPER * scale::USUAL)), Place::IDENTITY))
+    }
+
+    /// Whether its plane is the drawing's own turned over, which mirrors it left to right.
+    fn mirrored(&self) -> Result<bool, Why> {
+        let [x, y, z] = [210, 220, 230].map(|code| self.r.real(code));
+        let small = |v: Option<f64>| v.unwrap_or(0.0).abs() < 1e-9;
+        match z.unwrap_or(1.0) {
+            z if small(x) && small(y) && z != 0.0 => Ok(z < 0.0),
+            _ => Err(TILTED),
+        }
+    }
+
+    fn point(&self, r: &Record, code: i32, mirrored: bool) -> Result<Point2, Why> {
+        r.at(code, self.unit).map(|p| self.lay(p, mirrored)).ok_or(DAMAGED)
+    }
+
+    fn lay(&self, p: Point2, mirrored: bool) -> Point2 {
+        Point2::new(if mirrored { -p.x } else { p.x }, p.y) - self.moved
+    }
+
+    fn radius(&self) -> Result<f64, Why> {
+        self.r.real(40).map(|r| r * self.unit).ok_or(DAMAGED)
+    }
+
+    /// The vertices of a polyline, each with the bulge of the edge after it.
+    fn vertices(&self, mirrored: bool) -> Result<Vec<(Point2, f64)>, Why> {
+        let mut out: Vec<(Point2, f64)> = Vec::new();
+        for &(code, value) in self.r.0 {
+            if !matches!(code, 10 | 20 | 42) {
+                continue;
+            }
+            let value = number(value).ok_or(DAMAGED)?;
+            match (code, out.last_mut()) {
+                (10, _) => out.push((Point2::new(value * self.unit, 0.0), 0.0)),
+                (20, Some(v)) => v.0.y = value * self.unit,
+                (_, Some(v)) => v.1 = value,
+                _ => return Err(DAMAGED),
+            }
+        }
+        Ok(out.into_iter().map(|(p, bulge)| (self.lay(p, mirrored), if mirrored { -bulge } else { bulge })).collect())
+    }
+
+    /// The same of the old form, whose vertices are entities of their own.
+    fn old_vertices(&self) -> Result<Vec<(Point2, f64)>, Why> {
+        let flags = self.r.int(70);
+        if flags & (16 | 64) != 0 {
+            return Err(" that is a mesh");
+        }
+        let solid = flags & 8 != 0;
+        let mirrored = !solid && self.mirrored()?;
+        // A spline's frame is not on the curve.
+        let on_it: Vec<_> = self.parts.iter().filter(|v| v.int(70) & 16 == 0).collect();
+        let height = |v: &Record| v.real(30).unwrap_or(0.0);
+        if solid && on_it.windows(2).any(|w| height(w[0]) != height(w[1])) {
+            return Err(TILTED);
+        }
+        let bulge = |v: &Record| v.real(42).unwrap_or(0.0) * if mirrored { -1.0 } else { 1.0 };
+        on_it.into_iter().map(|v| Ok((self.point(v, 10, mirrored)?, bulge(v)))).collect()
+    }
+
+    /// Counter-clockwise from one angle to the other in its own plane; a whole turn is a circle.
+    fn arc(&self, mirrored: bool) -> Result<Result<path::Path, Refused>, Why> {
+        let (center, radius) = (self.point(self.r, 10, mirrored)?, self.radius()?);
+        let (from, to) = (self.r.real(50).ok_or(DAMAGED)?, self.r.real(51).ok_or(DAMAGED)?);
+        if (to - from) % 360.0 == 0.0 {
+            return Ok(circle(center, radius));
+        }
+        let end = |degrees| {
+            let d = turned(degrees) * radius;
+            center + Vec2::new(if mirrored { -d.x } else { d.x }, d.y)
+        };
+        let span = Span::Arc { center, to: end(to), ccw: !mirrored };
+        Ok(path::Path::new(end(from), &[span], Tol::RESOLUTION))
+    }
+
+    /// A line of text as a label, its base line where the file has it.
+    fn label(&self) -> Result<(Body, Place), Why> {
+        let r = self.r;
+        let mirrored = self.mirrored()?;
+        let text = decoded(r.text(1).unwrap_or_default());
+        let text = text.trim_end();
+        if text.trim_start().is_empty() {
+            return Err(" that is empty");
+        }
+        if text.len() > crate::edit::MAX_NOTE {
+            return Err(" that is too long");
+        }
+        let height = r.real(40).map(|h| h * self.unit).filter(|h| *h > RESOLUTION).ok_or(DAMAGED)?;
+        let em = height / CAPITAL;
+        // Where it stands: by its left end on the base line, or as it says, by its second point.
+        let (across, up) = (r.int(72), r.int(73));
+        let placed = (across, up) != (0, 0) && !matches!(across, 3 | 5) && r.text(11).is_some();
+        let at = self.point(r, if placed { 11 } else { 10 }, mirrored)?;
+        let width = letter::width(text, height);
+        let wide = width.unwrap_or(text.chars().count() as f64 * 0.56 * em);
+        let back = match across {
+            1 | 4 if placed => wide / 2.0,
+            2 if placed => wide,
+            _ => 0.0,
+        };
+        let rise = match up {
+            _ if placed && across == 4 => -height / 2.0,
+            1 if placed => em - height,
+            2 if placed => -height / 2.0,
+            3 if placed => -height,
+            _ => 0.0,
+        };
+        let margin = Note::margin(None) * em;
+        let from_base = Vec2::new(-back - margin, rise + BASELINE * em + margin);
+        let note = |at| match width {
+            Ok(_) => Note::label(text.to_owned(), at, em),
+            Err(_) => Note::sized(text.to_owned(), at, em, None, None),
+        };
+        let along = turned(r.real(50).unwrap_or(0.0));
+        if along == Vec2::new(1.0, 0.0) {
+            return Ok((Body::Note(note(at + from_base)), Place::IDENTITY));
+        }
+        let place = Place { a: along.x, b: along.y, t: at.to_vec() };
+        Ok((Body::Note(note(Point2::ORIGIN + from_base)), place))
+    }
+}
+
+/// The direction `degrees` counter-clockwise from x, exact at every quarter turn.
+fn turned(degrees: f64) -> Vec2 {
+    let quarters = (degrees / 90.0).round();
+    let rest = (degrees - quarters * 90.0).to_radians();
+    let (x, y) = (maths::cos(rest), maths::sin(rest));
+    match quarters.rem_euclid(4.0) as u8 {
+        0 => Vec2::new(x, y),
+        1 => Vec2::new(-y, x),
+        2 => Vec2::new(-x, -y),
+        _ => Vec2::new(y, -x),
+    }
+}
+
+fn circle(center: Point2, radius: f64) -> Result<path::Path, Refused> {
+    let circle = Circle::new(center, radius, Tol::RESOLUTION).map_err(|why| Refused { span: 0, why })?;
+    path::Path::from_circle(circle, Tol::RESOLUTION)
+}
+
+/// Vertices end to end, each edge by its bulge, the tangent of a quarter of its sweep. A vertex on the one before it
+/// draws nothing and is left out.
+fn polyline(vertices: &[(Point2, f64)], closed: bool) -> Result<path::Path, Refused> {
+    let Some(&(start, _)) = vertices.first() else {
+        return Err(Refused { span: 0, why: Refusal::Degenerate });
+    };
+    let ends = vertices.iter().skip(1).map(|v| v.0).chain(closed.then_some(start));
+    let (mut at, mut spans) = (start, Vec::new());
+    for (&(_, bulge), to) in vertices.iter().zip(ends) {
+        let chord = to - at;
+        if chord.length() <= RESOLUTION {
+            continue;
+        }
+        // An arc that rises less than the resolution over its chord is a line.
+        let flat = (bulge * chord.length() / 2.0).abs() <= RESOLUTION;
+        let center = at.midpoint(to) + Vec2::new(-chord.y, chord.x) * ((1.0 - bulge * bulge) / (4.0 * bulge));
+        spans.push(if flat { Span::Line { to } } else { Span::Arc { center, to, ccw: bulge > 0.0 } });
+        at = to;
+    }
+    // The last vertex may lie on the first already.
+    if closed
+        && at != start
+        && let Some(Span::Line { to } | Span::Arc { to, .. }) = spans.last_mut()
+    {
+        *to = start;
+    }
+    path::Path::new(start, &spans, Tol::RESOLUTION)
+}
+
+/// A line of text without the format's codes: `%%c` is Ø, `%%d` °, `%%p` ±, `%%%` a percent sign, `%%u` and `%%o` lines
+/// under and over it, which are dropped; `\U+` and four digits a character; `^` a control character.
+fn decoded(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        let hex = |t: &str| t.get(3..7).and_then(|h| u32::from_str_radix(h, 16).ok());
+        let next = |n: usize| rest.as_bytes().get(n).copied().unwrap_or_default();
+        let (kept, taken) = match c {
+            '%' if next(1) == b'%' => match next(2).to_ascii_lowercase() {
+                b'c' => (Some('Ø'), 3),
+                b'd' => (Some('°'), 3),
+                b'p' => (Some('±'), 3),
+                b'%' => (Some('%'), 3),
+                b'u' | b'o' | b'k' => (None, 3),
+                _ => (Some('%'), 1),
+            },
+            '\\' if matches!(next(1), b'U' | b'u') && next(2) == b'+' => match hex(rest) {
+                Some(n) => (char::from_u32(n).or(Some('\u{fffd}')), 7),
+                None => (Some(c), 1),
+            },
+            '^' if next(1) == b' ' => (Some('^'), 2),
+            '^' if next(1).is_ascii_uppercase() => (Some(' '), 2),
+            c if c.is_control() => (None, c.len_utf8()),
+            c => (Some(c), c.len_utf8()),
+        };
+        out.extend(kept);
+        rest = &rest[taken..];
+    }
+    out
+}

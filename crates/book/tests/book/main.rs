@@ -3,6 +3,7 @@
 mod dimension;
 mod dxf;
 mod dxf_page;
+mod dxf_read;
 mod frames;
 mod golden;
 mod inspect;

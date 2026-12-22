@@ -44,7 +44,7 @@ pub fn arch() -> Body {
 }
 
 /// A page and a figure with one of everything, the figure shown on the page at 1:20.
-fn book() -> Book {
+pub fn book() -> Book {
     let mut book = Book::new("Frames");
     let (page, figure) = (sid("page"), sid("frame"));
     let view = Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) };
@@ -112,7 +112,7 @@ pub fn real(record: &Record, code: u16) -> f64 {
 }
 
 /// The figure's file as text: each byte is a character of Windows 1252, which has these at their own numbers.
-fn text_of(book: &Book) -> String {
+pub fn text_of(book: &Book) -> String {
     let file = dxf(book, book.sheet(&sid("frame")).unwrap()).unwrap();
     file.bytes.iter().map(|b| char::from(*b)).collect()
 }
