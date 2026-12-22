@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft parts BOOK [OFFSET]\n  ludwig draft svg BOOK SHEET_ID\n  ludwig draft pdf BOOK SHEET_ID\n  ludwig draft dxf BOOK FIGURE_ID\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft open BOOK [--port PORT] [--approve checked|ask|never] [--page FOLDER] [--until stdin-closes]\n  ludwig draft mcp BOOK [--approve checked|ask|never]\n  ludwig draft agent BOOK --script TASK.json\n  ludwig draft agent BOOK --model NAME --url URL --task TEXT\n  Use - for BOOK to read stdin with the read commands.";
+pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft parts BOOK [OFFSET]\n  ludwig draft svg BOOK SHEET_ID\n  ludwig draft pdf BOOK SHEET_ID\n  ludwig draft dxf BOOK SHEET_ID\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft open BOOK [--port PORT] [--approve checked|ask|never] [--page FOLDER] [--until stdin-closes]\n  ludwig draft mcp BOOK [--approve checked|ask|never]\n  ludwig draft agent BOOK --script TASK.json\n  ludwig draft agent BOOK --model NAME --url URL --task TEXT\n  Use - for BOOK to read stdin with the read commands.";
 
 pub fn run(args: Vec<String>) -> Result<ExitCode, (u8, String)> {
     match args.first().map(String::as_str) {
@@ -160,12 +160,12 @@ fn asked(args: &[String]) -> Result<(Book, SheetId), String> {
     }
 }
 
-/// A figure as DXF on standard output; what is lost on standard error, one line a kind with its items.
+/// A figure or a page as DXF on standard output; what is lost on standard error, one line a kind with its items.
 fn exchanged(args: &[String]) -> Result<(), String> {
     let (book, id) = asked(args)?;
     let sheet = book.sheet(&id).expect("asked for a live sheet");
     let file = dxf(&book, sheet).map_err(|why| why.to_string())?;
-    io::stdout().lock().write_all(&file.bytes).map_err(|e| format!("writing the figure: {e}"))?;
+    io::stdout().lock().write_all(&file.bytes).map_err(|e| format!("writing the DXF: {e}"))?;
     let mut kinds: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for (item, what) in &file.lost {
         kinds.entry(what).or_default().push(&item.0);

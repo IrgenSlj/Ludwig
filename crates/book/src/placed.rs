@@ -39,13 +39,17 @@ pub fn figures(book: &Book) -> impl Iterator<Item = &Sheet> {
 /// The middle of what a view of `figure` shows, in model mm: of the lines' and areas' own geometry, whatever pens drew
 /// them; an empty figure's origin.
 pub fn middle(figure: &Sheet) -> Point2 {
+    extent(figure).map_or(Point2::ORIGIN, |b| b.min.lerp(b.max, 0.5))
+}
+
+/// What a view of `figure` shows, in model mm, whatever pens drew it; `None` for an empty figure.
+pub(crate) fn extent(figure: &Sheet) -> Option<Bounds> {
     let extent = |item: &Item| match &item.body {
         Body::Path(p) => path_bounds(&p.path, item.place),
         Body::Hatch(h) => Bounds::of(h.boundary.iter().map(|&p| item.place.apply(p))),
         _ => None,
     };
-    let all = Bounds::of(figure.live().filter_map(extent).flat_map(|b| [b.min, b.max]));
-    all.map_or(Point2::ORIGIN, |b| b.min.lerp(b.max, 0.5))
+    Bounds::of(figure.live().filter_map(extent).flat_map(|b| [b.min, b.max]))
 }
 
 /// Where a view of `figure` at 1:`scale` lies when the [`middle`] of the figure is at `at`.

@@ -1,7 +1,7 @@
 //! A figure as DXF (D2a): the file holds what a reader of the format needs, a path keeps its arcs and a circle its
 //! centre at true size, text is text, what is lost is named, and the bytes are one golden on every target.
 
-use ludwig_book::dxf::{NotFigure, dxf};
+use ludwig_book::dxf::dxf;
 use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{
@@ -18,20 +18,20 @@ use std::collections::{BTreeMap, BTreeSet};
 const GOLDEN: &[u8] = include_bytes!("../golden/figure.dxf");
 const TOL: Tol = Tol::RESOLUTION;
 
-fn p(x: f64, y: f64) -> Point2 {
+pub fn p(x: f64, y: f64) -> Point2 {
     Point2::new(x, y)
 }
 
-fn sid(id: &str) -> SheetId {
+pub fn sid(id: &str) -> SheetId {
     SheetId(id.into())
 }
 
-fn path(start: Point2, spans: &[Span]) -> Body {
+pub fn path(start: Point2, spans: &[Span]) -> Body {
     Body::Path(Path::new(PlanePath::new(start, spans, TOL).unwrap(), 1.0))
 }
 
 /// The arched frame: 1200 wide, its sides 1000 high, under an arc of 1200 about the middle of its foot's line.
-fn arch() -> Body {
+pub fn arch() -> Body {
     path(
         p(0.0, 0.0),
         &[
@@ -88,9 +88,9 @@ fn book() -> Book {
 }
 
 /// A record of the file: its kind and its groups in order.
-type Record<'a> = (&'a str, Vec<(u16, &'a str)>);
+pub type Record<'a> = (&'a str, Vec<(u16, &'a str)>);
 
-fn records(text: &str) -> Vec<Record<'_>> {
+pub fn records(text: &str) -> Vec<Record<'_>> {
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines.len() % 2, 0, "a code and a value each");
     let mut out: Vec<Record> = Vec::new();
@@ -103,11 +103,11 @@ fn records(text: &str) -> Vec<Record<'_>> {
     out
 }
 
-fn all<'a>(record: &Record<'a>, code: u16) -> Vec<&'a str> {
+pub fn all<'a>(record: &Record<'a>, code: u16) -> Vec<&'a str> {
     record.1.iter().filter(|(c, _)| *c == code).map(|(_, v)| *v).collect()
 }
 
-fn real(record: &Record, code: u16) -> f64 {
+pub fn real(record: &Record, code: u16) -> f64 {
     all(record, code)[0].parse().unwrap()
 }
 
@@ -123,8 +123,12 @@ fn written() -> String {
 
 #[test]
 fn the_file_holds_what_a_reader_of_the_format_needs() {
-    let text = written();
-    let records = records(&text);
+    whole(&written());
+}
+
+/// Whether a file has all a reader of the format needs, each thing it points to in it.
+pub fn whole(text: &str) {
+    let records = records(text);
     let sections: Vec<_> = records.iter().filter(|r| r.0 == "SECTION").map(|r| all(r, 2)[0]).collect();
     assert_eq!(sections, ["HEADER", "CLASSES", "TABLES", "BLOCKS", "ENTITIES", "OBJECTS"]);
     assert_eq!(records.last().unwrap().0, "EOF");
@@ -146,6 +150,7 @@ fn the_file_holds_what_a_reader_of_the_format_needs() {
         ("BLOCK_RECORD", &["*MODEL_SPACE", "*PAPER_SPACE"]),
         ("BLOCK", &["*MODEL_SPACE", "*PAPER_SPACE"]),
         ("DICTIONARY", &[]),
+        ("LAYOUT", &[]),
     ] {
         assert!(needs.iter().all(|n| named(kind).contains(n)), "{kind} lacks one of {needs:?}");
     }
@@ -164,6 +169,17 @@ fn the_file_holds_what_a_reader_of_the_format_needs() {
             assert!(owner == 0 || own.contains(&owner), "{} is owned by {owner:X}, which is not there", r.0);
         }
     }
+    // A dictionary, a layout and a block's record point to what is there; each space has one layout, and the paper a
+    // window that stands for all of it.
+    let points = |kind: &str, code| -> Vec<u64> {
+        let hex = |h: &str| u64::from_str_radix(h, 16).unwrap();
+        records.iter().filter(|r| r.0 == kind).flat_map(|r| all(r, code)).map(hex).collect()
+    };
+    let to = [points("DICTIONARY", 350), points("BLOCK_RECORD", 340), points("LAYOUT", 331)];
+    assert_eq!(to.each_ref().map(Vec::len), [4, 2, 1]);
+    assert!(to.iter().flatten().all(|h| own.contains(h)), "{to:X?}");
+    let windows: Vec<_> = records.iter().filter(|r| r.0 == "VIEWPORT").map(|r| all(r, 69)[0].to_owned()).collect();
+    assert_eq!(windows, (1..=windows.len()).map(|n| n.to_string()).collect::<Vec<_>>(), "the whole paper first");
     // What is drawn names only layers, line types and styles that are defined.
     for r in records.iter().filter(|r| all(r, 100).first() == Some(&"AcDbEntity")) {
         assert!(
@@ -272,12 +288,6 @@ fn a_sign_outside_the_file_s_set_is_written_by_its_number_or_as_its_plain_mark()
         let text = text_of(&book);
         assert_eq!(all(records(&text).iter().rfind(|r| r.0 == "TEXT").unwrap(), 1), [kept]);
     }
-}
-
-#[test]
-fn only_a_figure_is_written() {
-    let book = book();
-    assert_eq!(dxf(&book, book.sheet(&sid("page")).unwrap()), Err(NotFigure));
 }
 
 #[test]

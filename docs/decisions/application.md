@@ -251,12 +251,16 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 
 ## A drawing goes to other programs as DXF of the year 2000, in millimetres (D2, 2026-12-22)
 
-- **Status:** decided 2026-12-22 after research (`lab/research/dxf/`); a figure is built (D2a), a page is next (D2b).
+- **Status:** decided 2026-12-22 after research (`lab/research/dxf/`); a figure (D2a) and a page (D2b) are built. No program but
+  our own tests has read a page's windows yet; one read the figures at true size.
 - **Decision.** The format AC1015, the oldest that states its unit and has a polyline with arcs. A figure lies in the model
-  space at true size; a page will be the paper space, with a window at 1:N for each placed view, which is our own model of
+  space at true size; a page is the paper space, with a window at 1:N for each placed view, which is our own model of
   figures and views. A path is one polyline, each arc by its bulge; a circle is a circle; text is text, so the other
   program can edit it, in a stroke font of our lettering's standard. Lines, text and dimensions have a layer each.
-- **Losses are named, never silent:** a hatch, ink and pictures are left out; a dimension goes as its lines and number;
+- **Behind a page** the model holds each figure it shows once, in a row, so far apart that no window shows a neighbour, and
+  only what a view shows. A hatch's spacing belongs to the paper, so its lines lie there. A page with a scale of its own is
+  drawn in the model at true size, under one window for the whole sheet. The windows' frames are not printed.
+- **Losses are named, never silent:** a figure's hatch, ink and pictures are left out; a hatch on a page goes as its lines; a dimension goes as its lines and number;
   colours and the pen's look are not carried, line widths and dashes are.
 - **Rejected:** the older format of 1992, which every program reads but which cannot say it is in millimetres; writing the
   page alone, at paper size, since whoever measures it would read 24 mm for a frame of 1200.

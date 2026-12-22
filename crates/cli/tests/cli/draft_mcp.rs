@@ -258,6 +258,32 @@ fn a_program_alone_draws_a_figure_makes_it_solid_and_widens_its_opening() {
     client.close();
     let saved = Book::from_json(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!((saved.project.as_str(), saved.parts.len()), ("Frames", 1));
+
+    // Its sheet as DXF, on A3: the outline and the widened opening at true size, behind a window at 1:50.
+    let mut on_a3: Value = serde_json::from_str(&saved.to_json()).unwrap();
+    let page = on_a3["sheets"].as_array_mut().unwrap().iter_mut().find(|s| s["head"]["meta"]["id"] == "page").unwrap();
+    page["head"]["rect"] = json!([0, 0, 420, 297]);
+    std::fs::write(&path, on_a3.to_string()).unwrap();
+    let ludwig =
+        Command::new(env!("CARGO_BIN_EXE_ludwig")).args(["draft", "dxf"]).arg(&path).arg("page").output().unwrap();
+    assert!(ludwig.status.success() && ludwig.stderr.is_empty(), "{}", String::from_utf8_lossy(&ludwig.stderr));
+    let text = String::from_utf8(ludwig.stdout).unwrap();
+    let record = |kind: &str| -> Vec<Vec<(&str, f64)>> {
+        let groups: Vec<_> = text.lines().collect::<Vec<_>>().chunks(2).map(|g| (g[0], g[1])).collect();
+        let starts: Vec<_> =
+            groups.iter().enumerate().filter(|(_, g)| **g == ("0", kind)).map(|(i, _)| i + 1).collect();
+        let to_end = |i: usize| groups[i..].iter().take_while(|g| g.0 != "0");
+        starts.iter().map(|&i| to_end(i).filter_map(|g| Some((g.0, g.1.parse().ok()?))).collect()).collect()
+    };
+    let wide = |r: &[(&str, f64)]| {
+        let x: Vec<f64> = r.iter().filter(|g| g.0 == "10").map(|g| g.1).collect();
+        x.iter().copied().fold(f64::MIN, f64::max) - x.iter().copied().fold(f64::MAX, f64::min)
+    };
+    let drawn = record("LWPOLYLINE");
+    assert_eq!(drawn.iter().map(|r| wide(r)).collect::<Vec<_>>(), [1200.0, 1000.0], "980 and 10 a side");
+    let window = record("VIEWPORT").pop().unwrap();
+    let of = |code| window.iter().find(|g| g.0 == code).unwrap().1;
+    assert!((of("45") / of("41") - 50.0).abs() < 1e-9);
 }
 
 #[test]

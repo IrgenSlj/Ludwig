@@ -1,0 +1,342 @@
+//! The file a drawing is written into: its groups and handles, and the fixed records every reader of the format needs
+//! around what is drawn. The model holds things at true size; the paper is one sheet with windows onto the model.
+
+use super::line_type;
+use crate::dash;
+use crate::page::svg::num;
+use crate::pen::Dash;
+use crate::{Point2, Vec2};
+use std::fmt::{Display, Write};
+
+pub(super) const LINES: &str = "LINES";
+pub(super) const TEXT: &str = "TEXT";
+pub(super) const DIMENSIONS: &str = "DIMENSIONS";
+pub(super) const HATCH: &str = "HATCH";
+/// The windows' own layer, whose frames show on a screen and are not printed.
+const VIEWS: &str = "VIEWS";
+/// The text style: a stroke font of the same standard as our lettering, which the reading program supplies.
+pub(super) const STYLE: (&str, &str) = ("LETTERING", "isocp.shx");
+
+// The handles of the records others point to.
+const MODEL: u32 = 0x10;
+const PAPER: u32 = 0x11;
+const ROOT: u32 = 0x12;
+const GROUPS: u32 = 0x13;
+const LAYOUTS: u32 = 0x14;
+const MODEL_LAYOUT: u32 = 0x15;
+const PAPER_LAYOUT: u32 = 0x16;
+const WHOLE: u32 = 0x17;
+/// The first handle of the tables, and of what is drawn.
+const TABLES: u32 = 0x100;
+const DRAWN: u32 = 0x1000;
+
+/// The paper of the file.
+pub(super) struct Paper {
+    pub name: String,
+    /// Width and height in mm.
+    pub size: Vec2,
+    /// Whether the file opens on it, its dashes measured on paper through every window; else on the model.
+    pub first: bool,
+}
+
+/// A window in the paper onto the model.
+pub(super) struct Window {
+    /// Its middle and size on the paper, in mm.
+    pub at: Point2,
+    pub size: Vec2,
+    /// The point of the model at its middle.
+    pub onto: Point2,
+    /// N in 1:N.
+    pub scale: f64,
+    /// How far the model is turned in it, counter-clockwise, in degrees.
+    pub turn: f64,
+}
+
+/// The file as it is written: a group is a code and a value, each on a line of its own.
+pub(super) struct Out {
+    text: String,
+    /// The next handle, the name in the file of a record.
+    next: u32,
+    /// Whether what is drawn lies on the paper, not in the model.
+    pub paper: bool,
+    /// The windows so far, with the one that stands for the whole paper.
+    windows: u32,
+}
+
+impl Out {
+    pub fn new() -> Self {
+        Out { text: String::new(), next: DRAWN, paper: false, windows: 1 }
+    }
+
+    /// The whole file round what is drawn; a dash is `scale` times its length on paper.
+    pub fn finish(self, paper: &Paper, scale: f64) -> Vec<u8> {
+        let mut out = Out { text: String::new(), next: TABLES, ..Out::new() };
+        out.header(self.next, paper.first);
+        out.tables(scale);
+        out.blocks();
+        out.section("ENTITIES", |o| {
+            let middle = Point2::ORIGIN + paper.size * 0.5;
+            o.paper = true;
+            o.pane(WHOLE, 1, &Window { at: middle, size: paper.size, onto: middle, scale: 1.0, turn: 0.0 });
+            o.text.push_str(&self.text);
+        });
+        out.objects(paper);
+        out.group(0, "EOF");
+        // Every character is below 256 by now ([`super::plain`]), where the file's set has it at its own number.
+        out.text.chars().map(|c| u32::from(c) as u8).collect()
+    }
+
+    pub fn group(&mut self, code: u16, value: impl Display) {
+        let _ = writeln!(self.text, "{code}\n{value}");
+    }
+
+    pub fn real(&mut self, code: u16, value: f64) {
+        self.group(code, num(value));
+    }
+
+    /// A point of the plane in groups `code` and `code` + 10.
+    pub fn flat(&mut self, code: u16, p: Point2) {
+        self.real(code, p.x);
+        self.real(code + 10, p.y);
+    }
+
+    /// A point of space on the plane, its height in `code` + 20.
+    pub fn point(&mut self, code: u16, p: Point2) {
+        self.flat(code, p);
+        self.group(code + 20, 0);
+    }
+
+    fn groups(&mut self, all: &[(u16, &str)]) {
+        for (code, value) in all {
+            self.group(*code, value);
+        }
+    }
+
+    fn section(&mut self, name: &str, body: impl FnOnce(&mut Self)) {
+        self.group(0, "SECTION");
+        self.group(2, name);
+        body(self);
+        self.group(0, "ENDSEC");
+    }
+
+    /// A record's kind, its handle and the record that owns it.
+    fn record(&mut self, kind: &str, handle: u32, owner: u32) {
+        self.group(0, kind);
+        self.group(if kind == "DIMSTYLE" { 105 } else { 5 }, format_args!("{handle:X}"));
+        self.group(330, format_args!("{owner:X}"));
+    }
+
+    fn handle(&mut self) -> u32 {
+        self.next += 1;
+        self.next - 1
+    }
+
+    /// The groups every drawn thing starts with.
+    pub fn entity(&mut self, kind: &str, layer: &str) {
+        let handle = self.handle();
+        self.lying(kind, handle, layer);
+    }
+
+    fn lying(&mut self, kind: &str, handle: u32, layer: &str) {
+        self.record(kind, handle, if self.paper { PAPER } else { MODEL });
+        self.group(100, "AcDbEntity");
+        if self.paper {
+            self.group(67, 1);
+        }
+        self.group(8, layer);
+    }
+
+    /// A window on the paper.
+    pub fn window(&mut self, window: &Window) {
+        let handle = self.handle();
+        self.windows += 1;
+        self.pane(handle, self.windows, window);
+    }
+
+    /// Window `id`; the first stands for the whole paper.
+    fn pane(&mut self, handle: u32, id: u32, w: &Window) {
+        self.lying("VIEWPORT", handle, VIEWS);
+        self.group(100, "AcDbViewport");
+        self.point(10, w.at);
+        self.real(40, w.size.x);
+        self.real(41, w.size.y);
+        self.group(68, id);
+        self.group(69, id);
+        // The middle is measured from the target after the turn, so a turned window is aimed by its target alone; a
+        // straight one by its middle, which every reader takes.
+        let (middle, target) = if w.turn == 0.0 { (w.onto, Point2::ORIGIN) } else { (Point2::ORIGIN, w.onto) };
+        self.flat(12, middle);
+        self.groups(&[(13, "0"), (23, "0"), (14, "10"), (24, "10"), (15, "10"), (25, "10")]);
+        self.groups(&[(16, "0"), (26, "0"), (36, "1")]);
+        self.point(17, target);
+        self.groups(&[(42, "50"), (43, "0"), (44, "0")]);
+        self.real(45, w.size.y * w.scale);
+        self.group(50, 0);
+        self.real(51, w.turn);
+        self.group(72, 1000);
+        // Always set, and with it the lock that keeps the scale.
+        self.group(90, 0x8000 | 0x4000);
+        self.groups(&[(1, ""), (281, "0"), (71, "0"), (74, "0")]);
+        self.groups(&[(110, "0"), (120, "0"), (130, "0"), (111, "1"), (121, "0"), (131, "0")]);
+        self.groups(&[(112, "0"), (122, "1"), (132, "0"), (79, "0"), (146, "0")]);
+    }
+
+    fn header(&mut self, seed: u32, paper: bool) {
+        self.section("HEADER", |o| {
+            for (name, code, value) in [
+                ("$ACADVER", 1, "AC1015"),
+                ("$DWGCODEPAGE", 3, "ANSI_1252"),
+                ("$INSUNITS", 70, "4"),
+                ("$MEASUREMENT", 70, "1"),
+                ("$TILEMODE", 70, if paper { "0" } else { "1" }),
+                ("$PSLTSCALE", 70, if paper { "1" } else { "0" }),
+            ] {
+                o.group(9, name);
+                o.group(code, value);
+            }
+            o.group(9, "$HANDSEED");
+            o.group(5, format_args!("{seed:X}"));
+        });
+        self.section("CLASSES", |_| {});
+    }
+
+    /// A table of records, each a name with what `more` adds; `kind` is the records' class in the format.
+    fn table(&mut self, name: &str, kind: &str, rows: &[&str], more: impl Fn(&mut Self, &str)) {
+        self.group(0, "TABLE");
+        self.group(2, name);
+        let table = self.handle();
+        self.group(5, format_args!("{table:X}"));
+        self.group(330, 0);
+        self.group(100, "AcDbSymbolTable");
+        self.group(70, rows.len());
+        for row in rows {
+            let handle = match *row {
+                "*MODEL_SPACE" => MODEL,
+                "*PAPER_SPACE" => PAPER,
+                _ => self.handle(),
+            };
+            self.record(name, handle, table);
+            self.group(100, "AcDbSymbolTableRecord");
+            self.group(100, kind);
+            self.group(2, row);
+            if name != "BLOCK_RECORD" {
+                self.group(70, 0);
+            }
+            more(self, row);
+        }
+        self.group(0, "ENDTAB");
+    }
+
+    fn tables(&mut self, scale: f64) {
+        let none = |_: &mut Self, _: &str| {};
+        self.section("TABLES", |o| {
+            o.table("VPORT", "AcDbViewportTableRecord", &[], none);
+            let types = ["BYBLOCK", "BYLAYER", "CONTINUOUS", "DASHED", "DOTTED", "DASHDOT"];
+            o.table("LTYPE", "AcDbLinetypeTableRecord", &types, |o, name| {
+                // Drawn and gap lengths in turn, a gap below zero, in line widths; a line's own scale, its width on
+                // paper, turns them into mm.
+                let pattern = Dash::ALL.into_iter().find(|&d| line_type(d) == name).map_or(Vec::new(), dash::sample);
+                let steps: Vec<f64> =
+                    pattern.iter().zip([scale, -scale].into_iter().cycle()).map(|(l, by)| l * by).collect();
+                o.group(3, "");
+                o.group(72, 65);
+                o.group(73, steps.len());
+                o.real(40, steps.iter().map(|l| l.abs()).sum());
+                for l in steps {
+                    o.real(49, l);
+                    o.group(74, 0);
+                }
+            });
+            o.table("LAYER", "AcDbLayerTableRecord", &["0", LINES, TEXT, DIMENSIONS, HATCH, VIEWS], |o, name| {
+                o.group(62, 7);
+                o.group(6, "CONTINUOUS");
+                if name == VIEWS {
+                    o.group(290, 0);
+                }
+            });
+            o.table("STYLE", "AcDbTextStyleTableRecord", &["STANDARD", STYLE.0], |o, name| {
+                o.groups(&[(40, "0"), (41, "1"), (50, "0"), (71, "0"), (42, "2.5")]);
+                o.group(3, if name == STYLE.0 { STYLE.1 } else { "txt" });
+                o.group(4, "");
+            });
+            o.table("VIEW", "AcDbViewTableRecord", &[], none);
+            o.table("UCS", "AcDbUCSTableRecord", &[], none);
+            o.table("APPID", "AcDbRegAppTableRecord", &["ACAD"], none);
+            o.table("DIMSTYLE", "AcDbDimStyleTableRecord", &["STANDARD"], none);
+            o.table("BLOCK_RECORD", "AcDbBlockTableRecord", &["*MODEL_SPACE", "*PAPER_SPACE"], |o, name| {
+                let layout = if name == "*PAPER_SPACE" { PAPER_LAYOUT } else { MODEL_LAYOUT };
+                o.group(340, format_args!("{layout:X}"));
+            });
+        });
+    }
+
+    fn blocks(&mut self) {
+        self.section("BLOCKS", |o| {
+            for (name, paper) in [("*MODEL_SPACE", false), ("*PAPER_SPACE", true)] {
+                o.paper = paper;
+                o.entity("BLOCK", "0");
+                o.group(100, "AcDbBlockBegin");
+                o.group(2, name);
+                o.group(70, 0);
+                o.point(10, Point2::ORIGIN);
+                o.group(3, name);
+                o.group(1, "");
+                o.entity("ENDBLK", "0");
+                o.group(100, "AcDbBlockEnd");
+            }
+        });
+    }
+
+    fn dictionary(&mut self, handle: u32, owner: u32, entries: &[(&str, u32)]) {
+        self.record("DICTIONARY", handle, owner);
+        self.group(100, "AcDbDictionary");
+        self.group(281, 1);
+        for (name, to) in entries {
+            self.group(3, name);
+            self.group(350, format_args!("{to:X}"));
+        }
+    }
+
+    fn objects(&mut self, paper: &Paper) {
+        self.section("OBJECTS", |o| {
+            o.dictionary(ROOT, 0, &[("ACAD_GROUP", GROUPS), ("ACAD_LAYOUT", LAYOUTS)]);
+            o.dictionary(GROUPS, ROOT, &[]);
+            o.dictionary(LAYOUTS, ROOT, &[("Model", MODEL_LAYOUT), (&paper.name, PAPER_LAYOUT)]);
+            o.layout("Model", paper.size, None);
+            o.layout(&paper.name, paper.size, Some(WHOLE));
+        });
+    }
+
+    /// How a space is laid out and printed: the model, or the paper with the window that stands for all of it.
+    fn layout(&mut self, name: &str, size: Vec2, whole: Option<u32>) {
+        let paper = whole.is_some();
+        self.record("LAYOUT", if paper { PAPER_LAYOUT } else { MODEL_LAYOUT }, LAYOUTS);
+        self.group(100, "AcDbPlotSettings");
+        self.groups(&[(1, ""), (2, "none_device")]);
+        self.group(4, format_args!("Sheet_({:.2}_x_{:.2}_MM)", size.x, size.y));
+        self.groups(&[(6, ""), (40, "0"), (41, "0"), (42, "0"), (43, "0")]);
+        self.real(44, size.x);
+        self.real(45, size.y);
+        self.groups(&[(46, "0"), (47, "0"), (48, "0"), (49, "0"), (140, "0"), (141, "0"), (142, "1"), (143, "1")]);
+        // At a standard scale, 1:1, with line weights, windows first; and the model's own mark.
+        self.group(70, 16 + 32 + 128 + 512 + if paper { 0 } else { 1024 });
+        self.groups(&[(72, "1"), (73, "0"), (74, "5"), (7, ""), (75, "16"), (147, "1")]);
+        self.groups(&[(76, "0"), (77, "2"), (78, "300"), (148, "0"), (149, "0")]);
+        self.group(100, "AcDbLayout");
+        self.group(1, name);
+        self.group(70, 1);
+        self.group(71, u8::from(paper));
+        let far = Point2::ORIGIN + size;
+        self.flat(10, Point2::ORIGIN);
+        self.flat(11, far);
+        self.point(12, Point2::ORIGIN);
+        self.point(14, Point2::ORIGIN);
+        self.point(15, far);
+        self.groups(&[(146, "0"), (13, "0"), (23, "0"), (33, "0"), (16, "1"), (26, "0"), (36, "0")]);
+        self.groups(&[(17, "0"), (27, "1"), (37, "0"), (76, "0")]);
+        self.group(330, format_args!("{:X}", if paper { PAPER } else { MODEL }));
+        if let Some(window) = whole {
+            self.group(331, format_args!("{window:X}"));
+        }
+    }
+}

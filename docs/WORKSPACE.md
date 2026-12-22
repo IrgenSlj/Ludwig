@@ -24,7 +24,7 @@ The live graph for a host depends on its selected features.
 | geometry-truck | 2 | Test adapter with shared base solids and mesh mass estimates. Fails the reference fixture | geometry | — |
 | local | 2 | What a host on this computer needs beside a document: the loopback server with its token, host and origin rules, and the file one writer at a time replaces | — | — |
 | llm | 2 | Model stream request, reply events and assembled message. No transport | — | — |
-| book | 3 | [The document](SKETCHBOOK.md#layers). Codec, merge, sheets, items, parts as records, snap references, edits with history, geometry derived from a book, inspection and the issued page | material, math, plane | — |
+| book | 3 | [The document](SKETCHBOOK.md#layers). Codec, merge, sheets, items, parts as records, snap references, edits with history, geometry derived from a book, inspection, the issued page and DXF | material, math, plane | — |
 | qualify | 3 | Fixture schema, harness revisions, comparison runner and report | geometry | geometry-truck |
 | engine | 4 | The solids of a book's parts, kept up with the book, each face named by the curve that swept it, and the view they are seen and picked in. Exact sections of the parts where they stand. It holds no document and saves nothing | book, geometry, math, plane | kernel |
 | sketchbook | 4 | [The Pad](SKETCHBOOK.md#layers). The session that is a book's one writer, tools and instruments, scene and wire records | book, material, math, ops, plane | — |

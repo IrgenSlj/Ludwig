@@ -249,14 +249,14 @@ fn the_cli_writes_a_paper_sheet_as_its_svg_and_its_pdf_byte_for_byte() {
 }
 
 #[test]
-fn the_cli_writes_a_figure_as_dxf_and_names_what_is_lost() {
+fn the_cli_writes_a_figure_and_a_page_as_dxf_and_names_what_is_lost() {
     let mut book: Value = serde_json::from_str(BOOK).unwrap();
     let sheets = book["sheets"].as_array().unwrap();
     let at =
         sheets.iter().position(|s| s["head"]["anchor"]["view"].is_string() && s["head"]["meta"]["deleted"] != true);
     let at = at.expect("the golden book has a figure");
     let id = sheets[at]["head"]["meta"]["id"].as_str().unwrap().to_owned();
-    let paper = sheets[0]["head"]["meta"]["id"].as_str().unwrap().to_owned();
+    let [paper, no_size] = [0, 5].map(|i| sheets[i]["head"]["meta"]["id"].as_str().unwrap().to_owned());
     let page: Value = serde_json::from_str(include_str!("../../../book/tests/golden/page-a4-book.json")).unwrap();
     // Six paths, a line in ink and a dimension.
     book["sheets"][at]["items"] = page["sheets"][0]["items"].clone();
@@ -268,7 +268,11 @@ fn the_cli_writes_a_figure_as_dxf_and_names_what_is_lost() {
     let lost = String::from_utf8(out.stderr).unwrap();
     assert_eq!(lost, "lost: a dimension, kept as its lines and its number: d\nlost: ink: hand\n");
 
-    let refused = run(&["dxf", "-", &paper], &book.to_string());
+    let page = run(&["dxf", "-", &paper], &book.to_string());
+    assert!(page.status.success() && String::from_utf8_lossy(&page.stdout).contains("AcDbViewport"));
+    assert!(String::from_utf8(page.stderr).unwrap().contains("lost: ink: a c d e f g\n"));
+
+    let refused = run(&["dxf", "-", &no_size], &book.to_string());
     assert!(refused.status.code() == Some(2) && refused.stdout.is_empty());
-    assert!(String::from_utf8(refused.stderr).unwrap().contains("not a figure"));
+    assert!(String::from_utf8(refused.stderr).unwrap().contains("no paper size"));
 }
