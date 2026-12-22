@@ -56,7 +56,7 @@ reproduce it.
 | ID | Work | Order |
 | --- | --- | --- |
 | U1 | Bind approval to the actual proposal and require requested checks. Exercise same-revision supersession and stale commit across WASM. | Done with PLANE 3.3c |
-| U2 | Protect Pad recovery and surface browser save failures. Validate historical books and physical print. Use atomic storage when simultaneous writers become a supported workflow. Keep standalone release after shared Ludwig 2D. | Restore, quota/retry and sequential stale-tab behavior verified in both browser modules. Atomic writes and print remain queued |
+| U2 | Protect Pad recovery and surface browser save failures. Validate historical books and physical print. Keep standalone release after shared Ludwig 2D. | Restore, quota, retry, two tabs and leaving the page are checked in a real browser (`tools/pad-check/store.mjs`); a save is one database transaction since 2026-12-22. Physical print remains queued |
 | U3 | Fix tangent residual, bounded plane intersection and large-origin profile cancellation. Add reproducible fixtures including disjoint section outers and nested loops. | Done 2026-12-22 (V51.6): areas from the boundary's own first point, sections with separate outers and islands, planes that meet near the edge of model space |
 | U4 | Durable saved revision and identity migration, stable grid occurrences under array edits, and exclusive native save with an intervening-edit check. | Done: allocated IDs hold across undo, branch and reopen, a native save checks for an intervening edit, and a grid cell that survives a change keeps its ID (`4c6bd1e`) |
 | U5 | Invalidate GPU geometry by content generation, separate shape validity from measurement quality, surface backend-specific capabilities, add reopen on the public preview and exercise each in a browser. | In PLAN, "The linked opening": measurement quality apart from validity, and reopen in a browser. Mesh generations are built |
@@ -189,3 +189,8 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../../PLAN.md#now
 | V91 | A fresh critical review of progress (quality and speed), then sharpen the plan: merge similar tasks and tests to save time; then resume | Done 2026-12-22 with V92 and V93 |
 | V92 | Sharpen the progress so far and the remaining plan; combine tests and tasks to speed up development | Done 2026-12-22. Tests take seconds, waiting on full checks took 95 min of 4.9 h: they move to the background, none dropped. Linked 2D, Linked opening and U5 are one step; arcs come before cuts; a step's state lives in PLAN alone |
 | V93 | Start on the recommendations; update the plan, then /clean; restart the conversation fresh; files under 1,000 lines; research the linked figure further and apply the best solution | Done 2026-12-22 up to the restart: the book is the project (DECISIONS), the plan and this ledger brought up to date; the longest hand-written file has 762 lines. The build starts in the next session |
+| V94 | Review Ludwig as a whole: architecture, direction, features, clutter, research, concepts for the owner, what to change now | Done 2026-12-22: `lab/research/plan-review-2026-12-22`; V95 to V98 are the owner's answers |
+| V95 | Split the document from the pad now | In PLAN, G2 |
+| V96 | A command that moves an edge of a shape; dimensions keep only measuring | In PLAN, L3 |
+| V97 | Remove the specs of the earlier general program and keep the useful bits | In PLAN, G3 |
+| V98 | Text and DXF before curved solids and cuts | In PLAN, "Drawings that can leave" |

@@ -11,7 +11,7 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D engine for parts with straight outlines (K2a). Preview 0 runs the 3D comparison host.
-- **Next: the linked opening**, step L1. The drawing book is the one project document (V93).
+- **Next: the ground under the linked opening**, steps G2 and G3, then L1. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -30,6 +30,16 @@ the next one. A step that reaches a client says what to try on the test site, ch
 Measured 2026-12-22: 982 tests run in 15 s and a rebuild after an edit takes under 3 s, so no test is worth cutting. Waiting
 on full checks took 95 minutes of 4.9 active hours. Measure again after the linked opening.
 
+### The ground first (V95 to V97)
+
+Why before L1: step L4 would make the 3D engine import the pad, and five specs with half of ARCHITECTURE describe a program we no
+longer build. G1, a book kept in the browser's database, is done (2026-12-22).
+
+| Step | Work | Done when |
+|---|---|---|
+| G2 | `sketchbook` splits: `book` (document, derived geometry, pages) and the pad (session, tools, instruments) | Every test passes unchanged but for its imports, the wasm modules keep their size within 1 %, and `book` names neither the pad nor `ops`' tools. |
+| G3 | The general specs go (08, 09, 11, 12, FEATURES), and ARCHITECTURE's second document; rules still in force move to the documents in use | No link is dead, and no document describes a second project format. |
+
 ### The linked opening (Linked 2D, Linked opening and U5 in one)
 
 One figure, one test scene that grows with the steps: the [flat frame](docs/KERNEL.md#flat-frame), shown at 1:50 and 1:10, six
@@ -39,10 +49,17 @@ placed view". Done when [the acceptance test](docs/ARCHITECTURE.md#the-first-lin
 | Step | Work | Done when |
 |---|---|---|
 | L1 | A placed view in the book, on screen and on the issued page | The frame is 24 mm wide at 1:50 and 120 mm at 1:10, in the scene and in the SVG, its lines equally wide in both. A view on scaled paper, of paper or with a scaling place is refused. Old books keep their bytes. |
-| L2 | Dimensions through a view | Both views read 1,000 after the edit, 20 mm and 100 mm on paper. The dimension moves with its view and a paper note stays put. A lost curve or figure leaves it unresolved, undo restores it, and points through two views are refused. |
-| L3 | Placing a view and picking through it | One command row serves the hand, the typed call and MCP, equal to the bit. A pick in either view names the same jamb. |
+| L2 | A span keeps its name through a trim, then dimensions through a view | A trimmed or split path keeps its spans' names, and old files keep their bytes. One edit on 10,000 paths with 1,000 dimensions takes under 2 ms (79 before). Both views read 1,000 after the edit, 20 mm and 100 mm on paper. The dimension moves with its view and a paper note stays put. A lost curve or figure leaves it unresolved, undo restores it, and points through two views are refused. |
+| L3 | Placing a view, picking through it, and **Move edge** (V96): one side of a path moves by a distance and its neighbours follow | An opening goes from 980 to 1,000 mm about its centre in one undo, and an edge that would fold the shape is refused by name. For both commands one row serves the hand, the typed call and MCP, equal to the bit. A pick in either view names the same jamb. |
 | L4 | Parts in the book, evaluated by the engine | Each of the six solids is 52,524,000 mm³ and loses 2,124,000 mm³. One undo restores drawing and solids. Reopening and rebuilding give the same geometry. The pad builds without 3D. |
-| L5 | The edit as a proposal, and the browser | The proposal names the two jambs, six occurrences and the sheets it changes; a hand edit makes it stale. A missing or ambiguous face name blocks the write that needs it. The page wakes 3D only when asked, shows measurement quality apart from validity, and reopens. |
+| L5 | The edit as a proposal, and the browser | The proposal names the two jambs, six occurrences and the sheets it changes; a hand edit makes it stale. A missing or ambiguous face name blocks the write that needs it. The page wakes 3D only when asked, shows measurement quality apart from validity, and reopens. The separate 3D page goes, with `preview-web`, its check and the engine's own session and file; the local server and the file lock stay. |
+
+### Drawings that can leave (V98)
+
+| Step | Work | Done when |
+|---|---|---|
+| D1 | Text on Ludwig's drawings, and a title block | A label and a title block are placed by hand and by call, and issue as SVG and PDF in our lettering. The owner says what the block holds. |
+| D2 | DXF out, then in, for a stated subset | The linked opening's sheets open in an independent reader with true sizes and arcs kept as arcs. Each loss is listed. Research the subset first. |
 
 ### Solids with arcs, then cuts (K2b and K3 in one)
 
@@ -50,7 +67,7 @@ Arcs come first: they change what a body stores, and a cut reads it. Nothing in 
 
 | Step | Work | Done when |
 |---|---|---|
-| S1 | Curved edges and cylinder faces: sweep, section, measures, body check, display | The arched frame runs through the engine on our kernel with the fixture's values. A pair of faces the check can't judge is refused by name. The test site and the default build then use our kernel, and Truck goes with its five libraries. OCCT stays as the independent check. |
+| S1 | Curved edges and cylinder faces: sweep, section, measures, body check, display | The arched frame runs through the engine on our kernel with the fixture's values. A pair of faces the check can't judge is refused by name. The default build then uses our kernel, and Truck goes with its five libraries. OCCT stays as the independent check. |
 | S2 | Union, cut and common of flat faces, on bodies that may have curved ones elsewhere | The arched-frame qualification passes on our kernel, STEP aside (K5). The flat frame cut from a box equals the swept one in volume, faces, winding and names. Near-coincident and touching cases give a checked body or a named refusal. First test: a box standing in the notch of a U-shaped prism is two shells. |
 | S3 | Cuts through curved faces | A round column and a curved wall with an opening match closed forms and OCCT. |
 
