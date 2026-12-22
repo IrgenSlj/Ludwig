@@ -22,6 +22,10 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **The title block (D1b).** What should it hold, and where does it sit? A suggestion to change: studio, project, drawing
   title, drawing number, revision, date and drawn by, all typed once; scale and paper size read from the sheet, so they
   can't be wrong. A strip along the bottom right, in our lettering. Does your studio have one to follow?
+- **An independent reader for DXF (D2b).** Our own tests can't prove that others can open our file. May a check use
+  `ezdxf` (Python, MIT)? It reads a file and reports what is wrong with it. It would be downloaded for the check alone,
+  outside the workspace, as `hayro-svg` is for SVG, and nothing we ship would hold it. Until answered: our own tests only,
+  and D2b stays open.
 - **A label's height by hand (D1).** It follows the size key at the zoom you work at, as a dimension's number does, so on
   paper it comes out as 3.33 mm, say. Should labels and dimensions on a page take the nearest standard height instead
   (1.8, 2.5, 3.5, 5, 7, 10 mm)? Until answered: as now. An agent always gives the height in mm.

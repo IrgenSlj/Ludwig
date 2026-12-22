@@ -11,7 +11,7 @@ bottom left.
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode for parts with straight outlines (K2a).
-- **The linked opening** is done but for L6, which waits for its first caller. Next: D2, as the title block (D1b) waits on the owner. 3D is a mode of Ludwig's page, on our own
+- **The linked opening** is done but for L6, which waits for its first caller. Next: D2a, as the title block (D1b) waits on the owner. 3D is a mode of Ludwig's page, on our own
   kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
@@ -83,7 +83,9 @@ Done 2026-12-22:
 | Step | Work | Done when |
 |---|---|---|
 | D1b | A title block | Placed by hand and by call, and issued as SVG and PDF. Waits on the owner: what the block holds ([BACKLOG](docs/BACKLOG.md#waiting-on-the-owner)). |
-| D2 | DXF out, then in, for a stated subset | The linked opening's sheets open in an independent reader with true sizes and arcs kept as arcs. Each loss is listed. Research the subset first. |
+| D2a | A figure as DXF | `ludwig draft dxf` writes a figure in mm at true size: paths with arcs kept as arcs, circles, labels as text. What is lost is listed. The same bytes on every machine. |
+| D2b | A page as DXF | The page is the paper space with a window at 1:N for each placed view, and the figures lie at true size behind it. The linked opening opens in an independent reader with true sizes (its choice waits on the owner). |
+| D2c | DXF in, for the same subset | A consultant's file becomes a figure at true size. Every kind of entity not read is counted and named. |
 
 ### Solids with arcs, then cuts (K2b and K3 in one)
 
