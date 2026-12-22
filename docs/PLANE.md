@@ -61,7 +61,7 @@ A snap's construction is the reference both use.
 | `build` | constructions from points, including circles, arcs, rectangles and regular polygons | M4, M5 |
 | `corner` | tangent fillets and linear chamfers between picked finite spans | M7 |
 | `cut` | trim and extend against boundaries | M6 |
-| `edge` | straight edges of a path moved along their normals, the edges beside them following on their own lines | L3 |
+| `edge` | edges of a path moved along their normals, arcs about their centres, the edges beside them following on their own lines and circles | L3, R5 |
 | `graph` | the arrangement: curves split at their hits, vertices merged, edges sorted around vertices, faces with holes | M8 |
 | `region` | faces as regions: area, perimeter, centroid, booleans by overlay, offset of loops | M9, M11 |
 | `letter` | single-stroke glyphs after ISO 3098 type B, each exact segments and arcs with its width | M13 |

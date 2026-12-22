@@ -2,7 +2,7 @@
 
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::Point2;
-use ludwig_plane::curve::Refusal;
+use ludwig_plane::curve::{Circle, Curve, Refusal};
 use ludwig_plane::edge::{Fault, moved, opposite, outside};
 use ludwig_plane::path::{Path, Refused, Span};
 
@@ -84,7 +84,7 @@ fn a_shape_that_would_fold_or_run_into_itself_is_refused_by_the_edge() {
 }
 
 #[test]
-fn an_edge_in_line_with_the_next_or_beside_an_arc_says_which() {
+fn an_edge_in_line_with_the_next_or_smooth_with_an_arc_says_which() {
     let wall = lines(&[(0.0, 0.0), (10.0, 0.0), (30.0, 0.0), (30.0, 20.0), (0.0, 20.0), (0.0, 0.0)]);
     assert_eq!(moved(&wall, &[1.0, 0.0, 0.0, 0.0, 0.0], TOL), Err(Fault::InLine { span: 1 }));
     assert_eq!(moved(&wall, &[0.0, 1.0, 0.0, 0.0, 0.0], TOL), Err(Fault::InLine { span: 0 }));
@@ -93,12 +93,92 @@ fn an_edge_in_line_with_the_next_or_beside_an_arc_says_which() {
     let turn = Span::Arc { center: p(10.0, 5.0), to: p(15.0, 5.0), ccw: true };
     let hook = Path::new(p(0.0, 0.0), &[Span::Line { to: p(10.0, 0.0) }, turn, Span::Line { to: p(15.0, 30.0) }], TOL);
     let hook = hook.unwrap();
-    for by in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]] {
-        assert_eq!(moved(&hook, &by, TOL), Err(Fault::Curved { span: 1 }));
+    for (by, span) in [([1.0, 0.0, 0.0], 1), ([0.0, 1.0, 0.0], 0), ([0.0, 0.0, 1.0], 1), ([1.0, 1.0, 0.0], 2)] {
+        assert_eq!(moved(&hook, &by, TOL), Err(Fault::InLine { span }));
     }
+    let round = moved(&hook, &[1.0, 1.0, 1.0], TOL).unwrap();
+    assert_eq!(
+        points(&round),
+        [(0.0, 1.0), (10.0, 1.0), (14.0, 5.0), (14.0, 30.0)],
+        "all three, about the same centre"
+    );
     let refused = Err(Fault::Refused(Refused { span: 0, why: Refusal::OutOfSpace }));
     assert_eq!(moved(&wall, &[1.0, 0.0], TOL), refused, "a distance is missing");
     assert_eq!(moved(&wall, &[f64::NAN, 0.0, 0.0, 0.0, 0.0], TOL), refused);
+}
+
+#[test]
+fn arcs_go_about_their_centres_and_what_is_beside_them_slides() {
+    // A door's swing, 900 to 1,000: its free ends go straight out.
+    let swing = |r: f64, ccw: bool| {
+        let (a, b) = if ccw { (p(r, 0.0), p(0.0, r)) } else { (p(0.0, r), p(r, 0.0)) };
+        Path::new(a, &[Span::Arc { center: p(0.0, 0.0), to: b, ccw }], TOL).unwrap()
+    };
+    for (ccw, left) in [(true, -100.0), (false, 100.0)] {
+        assert_eq!(moved(&swing(900.0, ccw), &[left], TOL).unwrap(), swing(1000.0, ccw));
+        assert_eq!(moved(&swing(900.0, ccw), &[-left * 9.0], TOL), Err(Fault::Folds { span: 0 }), "to its centre");
+    }
+    // A window with a round top, counter-clockwise: both sides and the top go out by 100, and the top stays round.
+    let window = |half: f64| {
+        let top = Span::Arc { center: p(0.0, 1000.0), to: p(-half, 1000.0), ccw: true };
+        let down = Span::Line { to: p(-half, 0.0) };
+        let spans = [Span::Line { to: p(half, 0.0) }, Span::Line { to: p(half, 1000.0) }, top, down];
+        Path::new(p(-half, 0.0), &spans, TOL).unwrap()
+    };
+    assert_eq!(moved(&window(500.0), &[0.0, -100.0, -100.0, -100.0], TOL).unwrap(), window(600.0));
+    assert_eq!(moved(&window(500.0), &[0.0, -100.0, 0.0, -100.0], TOL), Err(Fault::InLine { span: 2 }));
+
+    // A flat top of radius 1,300 over sides 1,000 apart: a side moved slides along the arc, and the arc on the sides.
+    let flat = |half: f64, r: f64| {
+        let high = (r * r - half * half).sqrt();
+        let top = Span::Arc { center: p(0.0, 0.0), to: p(-half, high), ccw: true };
+        let down = Span::Line { to: p(-half, 0.0) };
+        let spans = [Span::Line { to: p(half, 0.0) }, Span::Line { to: p(half, high) }, top, down];
+        Path::new(p(-half, 0.0), &spans, TOL).unwrap()
+    };
+    for (by, want) in [([0.0, -20.0, 0.0, -20.0], flat(520.0, 1300.0)), ([0.0, 0.0, -65.0, 0.0], flat(500.0, 1365.0))] {
+        let got = moved(&flat(500.0, 1300.0), &by, TOL).unwrap();
+        for (got, want) in points(&got).iter().zip(points(&want)) {
+            assert!(p(got.0, got.1).distance(p(want.0, want.1)) < 1e-9, "{got:?} for {want:?}");
+        }
+    }
+    // Drawn the other way round, with each distance to the other side, it is the same shape.
+    let back = flat(500.0, 1300.0);
+    let [Curve::Seg(base), Curve::Seg(up), Curve::Arc(top), Curve::Seg(_)] = back.curves() else { panic!() };
+    let top = Span::Arc { center: top.center(), to: up.b(), ccw: false };
+    let spans = [Span::Line { to: p(-500.0, up.b().y) }, top, Span::Line { to: base.b() }, Span::Line { to: base.a() }];
+    let back = Path::new(base.a(), &spans, TOL).unwrap();
+    let got = moved(&back, &[0.0, 65.0, 0.0, 0.0], TOL).unwrap();
+    assert!((got.spans().nth(1).unwrap().to().distance(p(0.0, 0.0)) - 1365.0).abs() < 1e-9, "{got:?}");
+    // Two legs under an arc, pushed past each other: the arc would come round the other way.
+    let legs = [Span::Line { to: p(60.0, 80.0) }, Span::Arc { center: p(0.0, 0.0), to: p(-60.0, 80.0), ccw: true }];
+    let legs = Path::new(p(60.0, -90.0), &[legs[0], legs[1], Span::Line { to: p(-60.0, -90.0) }], TOL).unwrap();
+    assert!(moved(&legs, &[50.0, 0.0, 50.0], TOL).is_ok());
+    assert_eq!(moved(&legs, &[70.0, 0.0, 70.0], TOL), Err(Fault::Folds { span: 1 }));
+    // Pulled out of the arc's reach, a side has nothing to meet.
+    let far = moved(&flat(500.0, 1300.0), &[0.0, -900.0, 0.0, 0.0], TOL);
+    assert_eq!(far, Err(Fault::Parts { span: 1 }));
+
+    // Two arcs that meet in a point, as a pointed arch has: each about its own centre.
+    let arch = |r: f64| {
+        let high = (r * r - 250_000.0f64).sqrt();
+        let left = Span::Arc { center: p(500.0, 0.0), to: p(500.0 - r, 0.0), ccw: true };
+        let right = Span::Arc { center: p(-500.0, 0.0), to: p(0.0, high), ccw: true };
+        Path::new(p(r - 500.0, 0.0), &[right, left], TOL).unwrap()
+    };
+    let wide = moved(&arch(1000.0), &[-50.0, -50.0], TOL).unwrap();
+    for (got, want) in points(&wide).iter().zip(points(&arch(1050.0))) {
+        assert!(p(got.0, got.1).distance(p(want.0, want.1)) < 1e-9, "{got:?} for {want:?}");
+    }
+    let tip = moved(&arch(1000.0), &[-50.0, -80.0], TOL).unwrap().spans().next().unwrap().to();
+    let off = [(p(-500.0, 0.0), 1050.0), (p(500.0, 0.0), 1080.0)].map(|(c, r)| tip.distance(c) - r);
+    assert!(off.iter().all(|d| d.abs() < 1e-9) && tip.y > 0.0, "{off:?}");
+    // A circle, drawn as its two halves, stays one.
+    let round = |r: f64| Path::from_circle(Circle::new(p(3.0, 4.0), r, TOL).unwrap(), TOL).unwrap();
+    assert_eq!(moved(&round(10.0), &[-2.0, -2.0], TOL).unwrap(), round(12.0));
+    assert_eq!(moved(&round(10.0), &[-2.0, 0.0], TOL), Err(Fault::InLine { span: 1 }));
+    assert_eq!(moved(&round(10.0), &[10.0, 10.0], TOL), Err(Fault::Folds { span: 0 }));
+    assert_eq!(outside(&round(10.0)), -1.0);
 }
 
 /// Shapes with no round number in them: run backwards, with each distance on the other side, the same bits; each

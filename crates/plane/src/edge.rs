@@ -1,24 +1,25 @@
-//! Moving straight edges of a path: each goes along its own normal, and the edges beside it grow or shrink on the
-//! lines they lie on.
+//! Moving edges of a path: a straight one goes along its own normal, an arc about its own centre to another radius, and the
+//! edges beside them grow or shrink on the lines and circles they lie on.
 //!
 //! All edges move at once and each corner comes from the path as it was, so neither the order they are named in nor
 //! the way the path runs changes a bit of the result. A path that would turn over or run into itself is refused; the
 //! path keeps its spans, one for one.
 
-use crate::curve::{Curve, Refusal};
+use crate::curve::{Arc, Circle, Curve, Refusal};
 use crate::hit::hits;
 use crate::path::{Path, Refused, Span};
 use ludwig_math::num::sin;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
+use std::f64::consts::PI;
 
 /// Why the edges cannot move so. Each names spans by their index in the path.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Fault {
-    /// This span is an arc: it cannot move so, or slide beside an edge that does.
-    Curved { span: usize },
-    /// This span runs on in line with the edge that moves, so no corner is left between them.
+    /// This span runs on in line with the edge that moves, or smoothly, so no corner is left between them.
     InLine { span: usize },
+    /// This edge and the next no longer reach each other.
+    Parts { span: usize },
     /// This edge would shrink to nothing or turn over.
     Folds { span: usize },
     /// This edge would run into the other one.
@@ -36,6 +37,17 @@ pub fn moved(path: &Path, by: &[f64], tol: Tol) -> Result<Path, Fault> {
     if by.len() != n || by.iter().any(|d| !d.is_finite()) {
         return Err(refused(0, Refusal::OutOfSpace));
     }
+    if let Some(circle) = path.circle() {
+        let radius = circle.radius() - by[0];
+        if by[0] != by[1] {
+            return Err(Fault::InLine { span: usize::from(by[1] == 0.0) });
+        }
+        if radius <= tol.mm() {
+            return Err(Fault::Folds { span: 0 });
+        }
+        let circle = Circle::new(circle.center(), radius, tol).map_err(|why| refused(0, why))?;
+        return Path::from_circle(circle, tol).map_err(Fault::Refused);
+    }
     // The corner a span starts at, and the end of the last.
     let mut corners = Vec::with_capacity(n + 1);
     for k in 0..n {
@@ -50,8 +62,15 @@ pub fn moved(path: &Path, by: &[f64], tol: Tol) -> Result<Path, Fault> {
         if (a, b) == (to[0], to[1]) {
             continue;
         }
-        let along = (b - a) * (1.0 / a.distance(b));
-        if (to[1] - to[0]).dot(along) <= tol.mm() {
+        let folds = match curve {
+            // A sweep that shrinks past nothing comes round as almost a whole turn.
+            Curve::Arc(arc) => match Arc::new(arc.center(), to[0], to[1], arc.ccw(), tol) {
+                Ok(new) => (new.sweep() - arc.sweep()).abs() > PI,
+                Err(why) => why == Refusal::Degenerate,
+            },
+            _ => (to[1] - to[0]).dot((b - a) * (1.0 / a.distance(b))) <= tol.mm(),
+        };
+        if folds {
             return Err(Fault::Folds { span: k });
         }
         changed.push(k);
@@ -59,7 +78,10 @@ pub fn moved(path: &Path, by: &[f64], tol: Tol) -> Result<Path, Fault> {
     let spans: Vec<Span> = path
         .spans()
         .zip(&corners[1..])
-        .map(|(span, &to)| if let Span::Arc { .. } = span { span } else { Span::Line { to } })
+        .map(|(span, &to)| match span {
+            Span::Arc { center, ccw, .. } => Span::Arc { center, to, ccw },
+            Span::Line { .. } => Span::Line { to },
+        })
         .collect();
     let made = Path::new(corners[0], &spans, tol).map_err(Fault::Refused)?;
     // Where two spans met before, as at a corner, they still may.
@@ -100,6 +122,19 @@ pub fn opposite(path: &Path, span: usize) -> Option<usize> {
     facing.next().is_none().then_some(found)
 }
 
+/// The line or the circle a span lies on once it has moved, as seen from a corner of it.
+enum Carrier {
+    /// Through the corner moved by `d` along the normal `n`.
+    Line {
+        n: Vec2,
+        d: f64,
+    },
+    Circle {
+        center: Point2,
+        radius: f64,
+    },
+}
+
 /// Where the spans `before` and `after` a corner meet once moved; one of them is missing at a free end.
 fn corner(
     curves: &[Curve],
@@ -114,26 +149,63 @@ fn corner(
     if still(before) && still(after) {
         return Ok(at);
     }
-    // The left normal, the distance along it and the length of an edge.
-    let edge = |k: usize| match &curves[k] {
-        Curve::Seg(s) => Ok((s.tangent(0.0).vec().perp(), by[k], s.length())),
-        _ => Err(Fault::Curved { span: k }),
+    // The left normal at the corner and the length of an edge, and where it lies once moved.
+    let edge = |k: usize, t: f64| match &curves[k] {
+        Curve::Arc(a) => {
+            let radius = if a.ccw() { a.radius() - by[k] } else { a.radius() + by[k] };
+            if radius <= tol.mm() {
+                return Err(Fault::Folds { span: k });
+            }
+            Ok((a.tangent(t).vec().perp(), a.length(), Carrier::Circle { center: a.center(), radius }))
+        }
+        c => {
+            let n = c.tangent(t).vec().perp();
+            Ok((n, c.length(), Carrier::Line { n, d: by[k] }))
+        }
     };
     let (i, j) = match (before, after) {
         (Some(i), Some(j)) => (i, j),
-        (Some(k), None) | (None, Some(k)) => {
-            let (normal, d, _) = edge(k)?;
-            return Ok(at + normal * d);
-        }
+        (Some(k), None) => return Ok(at + edge(k, 1.0)?.0 * by[k]),
+        (None, Some(k)) => return Ok(at + edge(k, 0.0)?.0 * by[k]),
         (None, None) => return Ok(at),
     };
-    let ((n, d, long), (m, e, wide)) = (edge(i)?, edge(j)?);
-    let turn = n.cross(m);
+    let ((n, long, one), (m, wide, two)) = (edge(i, 1.0)?, edge(j, 0.0)?);
+    let (d, e, turn) = (by[i], by[j], n.cross(m));
     if turn.abs() * long.max(wide) <= tol.mm() {
-        // One line: both move together or not at all.
+        // One line, or a smooth join: both move together or not at all.
         let span = if by[i] == 0.0 { i } else { j };
         return if d == e { Ok(at + n * d) } else { Err(Fault::InLine { span }) };
     }
-    // The step whose part along each normal is that edge's distance.
-    Ok(at + Vec2::new((d * m.y - e * n.y) / turn, (e * n.x - d * m.x) / turn))
+    let met = match (one, two) {
+        // The step whose part along each normal is that edge's distance.
+        (Carrier::Line { .. }, Carrier::Line { .. }) => {
+            Some(at + Vec2::new((d * m.y - e * n.y) / turn, (e * n.x - d * m.x) / turn))
+        }
+        (Carrier::Line { n, d }, Carrier::Circle { center, radius })
+        | (Carrier::Circle { center, radius }, Carrier::Line { n, d }) => {
+            nearest(at + n * d, n.perp(), at, center, radius)
+        }
+        (Carrier::Circle { center: a, radius: r }, Carrier::Circle { center: b, radius: s }) => {
+            // Both circles cross on one line, square to the way from one centre to the other.
+            let apart = b - a;
+            let square = apart.dot(apart);
+            let along = (square + r * r - s * s) / (2.0 * square);
+            nearest(a + apart * along, apart.perp() * (1.0 / square.sqrt()), at, a, r)
+        }
+    };
+    met.ok_or(Fault::Parts { span: i })
+}
+
+/// Where the line through `p` along the unit `u` crosses a circle, nearest to `at`; `None` where it passes by.
+fn nearest(p: Point2, u: Vec2, at: Point2, center: Point2, radius: f64) -> Option<Point2> {
+    // From the foot of the centre on the line, as far to each side.
+    let foot = p + u * (center - p).dot(u);
+    let off = (center - foot).dot(center - foot);
+    let half = radius * radius - off;
+    if half < 0.0 {
+        return None;
+    }
+    let step = u * half.sqrt();
+    let (one, two) = (foot + step, foot - step);
+    Some(if one.distance(at) <= two.distance(at) { one } else { two })
 }

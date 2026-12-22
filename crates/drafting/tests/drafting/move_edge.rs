@@ -6,6 +6,7 @@ use ludwig_book::json;
 use ludwig_book::model::{Body, Dimension, ItemId};
 use ludwig_book::paint::Geom;
 use ludwig_drafting::ENTRIES;
+use ludwig_plane::curve::Curve;
 use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Phase;
@@ -132,7 +133,7 @@ fn a_refusal_names_the_edge_and_leaves_the_sheet() {
         (edges(&id, &[1], -130.0), "edge 0: would fold over"),
         (edges(&id, &[1, 3], -70.0), "edge 0: would fold over"),
         (edges(&bent, &[0], 3.0), "edge 1: runs on in line"),
-        (edges(&ItemId("arc".into()), &[0], 3.0), "edge 0: an arc cannot move so"),
+        (edges(&ItemId("arc".into()), &[0], 3000.0), "edge 0: would fold over"),
         (edges(&id, &[7], 3.0), "picked span is missing"),
         (edges(&id, &[1], 0.0), "above or below zero"),
         (r#"{"edges":[],"by":3}"#.into(), "at least one edge"),
@@ -143,4 +144,32 @@ fn a_refusal_names_the_edge_and_leaves_the_sheet() {
         assert!(got.contains(why), "{args}: {got}");
     }
     assert_eq!(r.pad.book().to_json(), before);
+}
+
+/// The radius of the circle or arc a path is.
+fn radius(rig: &Rig, id: &ItemId) -> f64 {
+    let path = geometry(rig, id);
+    let Some(Curve::Arc(arc)) = path.curves().first() else { panic!("{path:?}") };
+    arc.radius()
+}
+
+#[test]
+fn a_circle_and_an_arc_go_about_their_centres_by_hand_and_by_call() {
+    for (row, args, on, out) in [
+        ("circle", r#"{"center":[-120,-60],"radius":20}"#, p(-100.0, -60.0), 5.0),
+        ("arc", r#"{"start":[-100,-60],"center":[-120,-60],"end":[-120,-40],"ccw":true}"#, p(-100.0, -60.0), -5.0),
+        ("arc", r#"{"start":[-120,-40],"center":[-120,-60],"end":[-100,-60],"ccw":false}"#, p(-100.0, -60.0), 5.0),
+    ] {
+        let mut r = Rig::new(Catalogue::with(&ENTRIES));
+        let id = run(&mut r, row, args).unwrap();
+        run(&mut r, "move_edge", &edges(&id, &[0], out)).unwrap();
+        assert_eq!(radius(&r, &id), 25.0, "{row}: {}", path(r.sheet().item(&id).unwrap()).closed());
+        r.cmd(r#"{"do":"undo"}"#);
+        r.cmd(r#"{"do":"pick","tool":"move_edge"}"#);
+        r.cmd(r#"{"do":"text","text":"5"}"#);
+        r.pick(on);
+        r.pick(p(-60.0, -60.0));
+        assert_eq!(radius(&r, &id), 25.0, "{row} by hand");
+        assert_eq!(geometry(&r, &id).circle().is_some(), row == "circle", "a circle stays one");
+    }
 }

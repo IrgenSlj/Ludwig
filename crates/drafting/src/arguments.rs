@@ -218,7 +218,7 @@ const FIELDS: &[(&str, &str)] = &[
     ("distance", r#"{"type":"number","exclusiveMinimum":0,"description":"In the sheet's units."}"#),
     (
         "edges",
-        r##"{"type":"array","items":{"$ref":"#/$defs/curve"},"minItems":1,"description":"Straight edges of one path. They move together, and the edges beside them grow or shrink on their own lines."}"##,
+        r##"{"type":"array","items":{"$ref":"#/$defs/curve"},"minItems":1,"description":"Edges of one path, straight or arcs. They move together, an arc about its centre to another radius, and the edges beside them grow or shrink on their own lines."}"##,
     ),
     (
         "by",

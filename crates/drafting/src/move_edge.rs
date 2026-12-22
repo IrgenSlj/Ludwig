@@ -1,6 +1,6 @@
-//! Move edge by pick and by call: straight edges of one path go along their normals and the edges beside them follow
-//! (`docs/PLANE.md`, PLAN L3). The path keeps its spans and their names, so what is kept on them follows. An edge seen
-//! through a placed view is the figure's: it moves there, in model mm, and every view of it follows.
+//! Move edge by pick and by call: edges of one path go along their normals, arcs about their centres, and the edges beside
+//! them follow (`docs/PLANE.md`, PLAN L3). The path keeps its spans and their names, so what is kept on them follows. An edge
+//! seen through a placed view is the figure's: it moves there, in model mm, and every view of it follows.
 
 use crate::cut::{placed_path, refusal};
 use crate::look::{Look, find_edge};
@@ -40,9 +40,6 @@ impl<'a> Source<'a> {
         }
         let item = sheet.item(&key.item).filter(|i| !i.meta.deleted).ok_or("picked item is missing")?;
         let Body::Path(body) = &item.body else { return Err("pick an exact path") };
-        if body.path.circle().is_some() {
-            return Err("pick a straight edge");
-        }
         let path = if item.place.is_identity() {
             Cow::Borrowed(&body.path)
         } else {
@@ -57,8 +54,11 @@ impl<'a> Source<'a> {
 
     /// The path with these edges moved by one distance, to the left of the way it runs.
     fn moved(&self, edges: &[usize], left: f64) -> Result<Path, Fault> {
-        let mut by = vec![0.0; self.body.count()];
+        let mut by = vec![0.0; self.path.curves().len()];
         edges.iter().for_each(|&k| by[k] = left);
+        if self.path.circle().is_some() {
+            by.fill(left); // its two halves are one edge
+        }
         edge::moved(&self.path, &by, TOL)
     }
 
@@ -70,8 +70,8 @@ impl<'a> Source<'a> {
 /// What is wrong, and the index of the span it is wrong with.
 fn why(fault: Fault) -> (&'static str, usize) {
     match fault {
-        Fault::Curved { span } => ("an arc cannot move so, nor follow an edge beside it", span),
         Fault::InLine { span } => ("runs on in line with the edge that moves; move both", span),
+        Fault::Parts { span } => ("would no longer reach the next one", span),
         Fault::Folds { span } => ("would fold over; move it less", span),
         Fault::Meets { span, .. } => ("would run into another edge of the path", span),
         Fault::Refused(r) => (refusal(r.why), r.span),
@@ -182,12 +182,16 @@ impl MoveEdge {
     /// The edges that move and how far, to the left of the way the path runs.
     fn going(&self, source: &Source, key: &CurveRef, to: Point2) -> Result<(Vec<usize>, f64), &'static str> {
         let span = source.index(key)?;
-        let Curve::Seg(edge) = &source.path.curves()[span] else { return Err("pick a straight edge") };
         let mut edges = vec![span];
         if self.both {
             edges.push(edge::opposite(&source.path, span).ok_or(NO_OPPOSITE)?);
         }
-        let off = (to - edge.a()).dot(edge.tangent(0.0).vec().perp());
+        let off = match &source.path.curves()[span] {
+            Curve::Seg(edge) => (to - edge.a()).dot(edge.tangent(0.0).vec().perp()),
+            // Towards the centre is to the left of an arc that runs counter-clockwise.
+            Curve::Arc(arc) => (arc.radius() - to.distance(arc.center())) * if arc.ccw() { 1.0 } else { -1.0 },
+            Curve::Circle(circle) => circle.radius() - to.distance(circle.center()),
+        };
         let left = match self.distance {
             _ if off.abs() <= TOL.mm() => 0.0,
             Some(typed) => typed.copysign(off),
@@ -199,15 +203,15 @@ impl MoveEdge {
     /// The first pick: the edge nearest the pointer, marked while it is only pointed at.
     fn pick(&mut self, at: Point2, place: bool, cx: &mut Cx) -> Outcome {
         let found = find_edge(at, cx).and_then(|(look, key)| match look.curves.curve(&key) {
-            Some(Curve::Seg(edge)) => Source::new(&look, cx, &key).map(|_| (look, key, edge)),
-            _ => Err("pick a straight edge"),
+            Some(edge) => Source::new(&look, cx, &key).map(|_| (look, key, edge)),
+            None => Err("pick an edge"),
         });
         let (look, key, edge) = match found {
             Ok(found) => found,
             Err(message) if place => return Outcome::refusal(message),
             Err(_) => return Outcome::clear(),
         };
-        let (t, foot) = Curve::Seg(edge).nearest(look.there(at)).unwrap_or((0.0, edge.a()));
+        let (t, foot) = edge.nearest(look.there(at)).unwrap_or((0.0, edge.at(0.0)));
         let mark = look.mark(&Snap { at: foot, on: On::Nearest { curve: 0, t } }, cx);
         if place {
             self.edge = Some(Picked { sheet: cx.sheet.clone(), view: look.seen.map(|s| s.id), key });
