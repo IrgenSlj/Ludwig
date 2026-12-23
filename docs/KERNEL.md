@@ -144,7 +144,7 @@ either end, or one span of one ring. `Body::section` gives the closed loops of a
 
 **With arcs since S1** (2026-12-22). A span may be an arc, whose side is a cylinder. A plane level with a cylinder cuts it
 in arcs, one along its axis in straight lines. A slanting one would cut it in part of an ellipse and is refused by name
-until S3. An arc is drawn in equal parts, the same in both its faces and its edge, so a drawing has no gaps. Checked: in
+until an edge can be one (K3). An arc is drawn in equal parts, the same in both its faces and its edge, so a drawing has no gaps. Checked: in
 20,000 random prisms every cut is as long as the profile's own cut by that line, through corners and touching arcs too.
 
 At the seam, `KernelAdapter::extrude` takes an outline and its holes. By default it is a prism and one cut for each
@@ -161,7 +161,7 @@ turned section has the same bits. A wall of 900 openings is cut in 1.6 ms and ea
 
 **Built 2026-12-23** (step S2). `join` makes one body of two and says which face of which body each of its faces is a
 part of (decision "Where two bodies touch is decided once"). Flat faces are cut, by the ends of round parts too: a
-column on a slab, a round pocket. Round faces stay whole or go whole: a contact with one is refused by name until S3.
+column on a slab, a round pocket.
 Refusals: a contact that hangs on where one looks, a face whose cuts do not close, nothing left, and a result that is
 no solid, with the place in mm. `Body::placed` moves, turns or mirrors a body.
 
@@ -175,6 +175,17 @@ corners. The body checker uses the same function, so it is mended too.
 
 Evidence: in the decision. Of 39 deliberate breaks no test sees three, which are guards that change no result. The
 100th opening in a wall is cut in 4.6 ms, 1.3 of them the check of the result; the 400th in 21 ms.
+
+**Round faces are cut too since S3** (2026-12-23), square to their axis or along it: a slot in a column's head, a door in a
+curved wall, a pin in its hole, two pins side by side. The new edges are straight lines and arcs. A plane that slants to a
+round face, or two round faces at an angle, would meet in an ellipse or a wilder curve and are refused by name
+(`Refusal::Slanting`) until an edge can be one (K3). A round face with a cut in it is measured and checked but not yet
+drawn: `Body::draw` gives `None` for it (PLAN, S3b).
+
+Evidence: a slotted column, one with a side cut flat and a curved wall with a door and a window are within 1e-12 of their
+closed forms. Ten cuts of columns, curved walls and drilled plates, as drawn and turned, agree with OCCT within 1e-9 in volume and
+area (`crates/cli/tests/cli/cuts_occt.rs`). 20,000 random chains each of boxes, pins and curved walls: in whole numbers,
+a hair off them, and in no special place.
 
 ## Numeric model (K0, built)
 

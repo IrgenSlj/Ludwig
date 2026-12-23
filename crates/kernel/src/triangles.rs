@@ -51,7 +51,7 @@ impl Fineness {
 
 impl Body {
     /// The body drawn as finely as asked, or finer where chords of two arcs close to each other would cross. `None` when
-    /// a round face is no strip between two arcs: such faces come with cuts through them (S3).
+    /// a round face is no strip between two arcs, as a cut through one leaves it (PLAN, S3b).
     pub fn draw(&self, fine: Fineness) -> Option<Drawing> {
         let tries = (0..12).map(|k| Fineness { bow: fine.bow * 0.25f64.powi(k), ..fine });
         tries.into_iter().find_map(|fine| {

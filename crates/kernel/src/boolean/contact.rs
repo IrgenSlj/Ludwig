@@ -6,10 +6,13 @@ use crate::body::Course;
 use crate::check::{Way, leaves, meets};
 use crate::draft::Surface;
 use crate::fault::Part;
-use crate::near::{again, close, nears};
+use crate::near::{close, nears, parted};
 use crate::parts::{On, Parts};
 use crate::surface::parallel;
+use ludwig_math::curve::{Arc3, Circle2, Line2};
+use ludwig_math::intersect::{Hits2, PlaneCircle, circle_circle_2d, line_circle_2d, plane_circle};
 use ludwig_math::sorted::sort_by;
+use ludwig_math::tol::Tol;
 use ludwig_math::vec::Point3;
 
 #[derive(Clone, Copy, Debug)]
@@ -59,8 +62,14 @@ impl Finder<'_, '_> {
         [(Operand::First, self.sides[0].part(pair[0])), (Operand::Second, self.sides[1].part(pair[1]))]
     }
 
-    fn round(&self, pair: [On; 2]) -> Result<(), Refusal> {
-        Err(Refusal::Round { parts: self.names(pair) })
+    fn slanting(&self, pair: [On; 2]) -> Result<(), Refusal> {
+        Err(Refusal::Slanting { parts: self.names(pair) })
+    }
+
+    /// A place where a part of each body meets the other's.
+    fn node(&mut self, at: Point3, on: [On; 2]) {
+        let tol = self.sides[0].tol(on[0]).max(self.sides[1].tol(on[1]));
+        self.found.nodes.push(Node { at, tol, on: on.map(Some) });
     }
 
     fn pair(&mut self, pair: [On; 2]) -> Result<(), Refusal> {
@@ -74,12 +83,11 @@ impl Finder<'_, '_> {
             [On::Face(f), On::Edge(e)] => self.edge_face(1, e, f, pair, limit),
             [On::Face(f), On::Face(g)] => {
                 match (self.sides[0].body.faces[f].surface, self.sides[1].body.faces[g].surface) {
-                    (Surface::Plane(_), Surface::Plane(_)) => self.found.faces.push([f, g]),
                     // Two slanting cylinders may meet in a loop that no edge finds.
                     (Surface::Cylinder(c), Surface::Cylinder(d)) if !parallel(c.axis.z(), d.axis.z()) => {
-                        return self.round(pair);
+                        return self.slanting(pair);
                     }
-                    _ => {}
+                    _ => self.found.faces.push([f, g]),
                 }
                 Ok(())
             }
@@ -107,9 +115,9 @@ impl Finder<'_, '_> {
     fn corner(&mut self, s: usize, v: usize, pair: [On; 2], limit: f64) -> Result<(), Refusal> {
         let (other, on) = (&self.sides[1 - s], pair[1 - s]);
         let at = self.sides[s].body.vertices[v].at;
-        let (gap, there, flat) = match on {
-            On::Edge(e) => (other.course(e).distance(at), true, other.joints[e].arc.is_none()),
-            On::Face(f) => (other.body.faces[f].surface.off(at), other.covers(f, at), other.flat_face(f)),
+        let (gap, there) = match on {
+            On::Edge(e) => (other.course(e).distance(at), true),
+            On::Face(f) => (other.body.faces[f].surface.off(at), other.covers(f, at)),
             On::Vertex(_) => return Ok(()),
         };
         if gap > limit || !there {
@@ -119,7 +127,6 @@ impl Finder<'_, '_> {
         match self.found.nodes[node].on[1 - s] {
             Some(small) if other.holds(on, small) => Ok(()),
             Some(_) => Err(Refusal::Unclear { parts: self.names(pair) }),
-            None if !flat => self.round(pair),
             None => {
                 self.found.nodes[node].on[1 - s] = Some(on);
                 let tol = &mut self.found.nodes[node].tol;
@@ -145,26 +152,24 @@ impl Finder<'_, '_> {
         shared.extend(self.ends(1, g).into_iter().filter(|n| self.lies(*n, 0, On::Edge(e))));
         sort_by(&mut shared, usize::cmp);
         shared.dedup();
+        let pair = [On::Edge(e), On::Edge(g)];
         let (Course::Straight(s), Course::Straight(t)) = (a, b) else {
             let ((Course::Round(arc), other) | (other, Course::Round(arc))) = (a, b) else { return Ok(()) };
-            let at: Vec<Point3> = shared.iter().map(|n| self.found.nodes[*n].at).collect();
-            let met = match (&at[..], other) {
-                ([], _) => nears(&a, &b, limit),
-                // The arc's end may lie anywhere along a straight edge, which goes on from there both ways.
-                (&[p], Course::Straight(s)) => s
-                    .into_iter()
-                    .any(|q| p.distance(q) > limit && again(&arc, &Course::Straight([p, q]), p, false, limit)),
-                (&[p, q, ..], Course::Straight(_)) => again(&arc, &Course::Straight([p, q]), p, true, limit),
-                (&[p, ..], _) => again(&arc, &other, p, at.len() > 1, limit),
+            let fresh = |p: &Point3| {
+                let old = |n: &usize| !parted(&arc, self.found.nodes[*n].at, *p, |q| other.distance(q) > limit);
+                arc.distance(*p) <= limit && other.distance(*p) <= limit && !shared.iter().any(old)
             };
-            return if met { self.round([On::Edge(e), On::Edge(g)]) } else { Ok(()) };
+            let places: Vec<Point3> = crossings(&arc, &other, limit).into_iter().filter(fresh).collect();
+            if places.is_empty() && shared.is_empty() && nears(&a, &b, limit) {
+                return Err(Refusal::Unclear { parts: self.names(pair) });
+            }
+            places.into_iter().for_each(|p| self.node(p, pair));
+            return Ok(());
         };
         // Where an end of one lies on the other, they part or run together from there.
         let Some([p, q]) = passing(s, t).filter(|_| shared.is_empty()) else { return Ok(()) };
-        let gap = p.distance(q);
-        if gap <= limit {
-            let tol = self.sides[0].tol(On::Edge(e)).max(self.sides[1].tol(On::Edge(g)));
-            self.found.nodes.push(Node { at: p.lerp(q, 0.5), tol, on: [Some(On::Edge(e)), Some(On::Edge(g))] });
+        if p.distance(q) <= limit {
+            self.node(p.lerp(q, 0.5), pair);
         }
         Ok(())
     }
@@ -173,31 +178,52 @@ impl Finder<'_, '_> {
     fn edge_face(&mut self, s: usize, e: usize, f: usize, pair: [On; 2], limit: f64) -> Result<(), Refusal> {
         let (edge, other) = (self.sides[s].course(e), &self.sides[1 - s]);
         let surface = &other.body.faces[f].surface;
-        let on_edge = |n: &usize| self.lies(*n, s, On::Edge(e));
-        let touches: Vec<usize> =
-            (0..self.found.nodes.len()).filter(on_edge).filter(|n| self.lies(*n, 1 - s, On::Face(f))).collect();
-        let straight = matches!(edge, Course::Straight(_));
         let places = match meets(&edge, surface, limit) {
-            // In a flat face it is a cut, found with the faces beside it. A straight edge along a round one has its ends
-            // on that face's border, or was refused there.
-            Way::On if straight || other.flat_face(f) => return Ok(()),
-            Way::On | Way::Unjudged => return self.round(pair),
+            // It is a cut in the face, found with the faces beside it.
+            Way::On => return Ok(()),
+            Way::Unjudged => return self.slanting(pair),
             Way::At(places) => places,
         };
-        if straight && other.flat_face(f) {
-            let place = places[0].filter(|p| touches.is_empty() && other.covers(f, *p));
-            let Some(at) = place else { return Ok(()) };
-            let tol = self.sides[0].tol(pair[0]).max(self.sides[1].tol(pair[1]));
-            let mut on = [None; 2];
-            (on[s], on[1 - s]) = (Some(On::Edge(e)), Some(On::Face(f)));
-            self.found.nodes.push(Node { at, tol, on });
-            return Ok(());
-        }
-        let fresh = |p: &Point3| touches.iter().all(|n| leaves(&edge, surface, self.found.nodes[*n].at, *p, limit));
-        if places.iter().flatten().any(|p| fresh(p) && other.covers(f, *p)) {
-            return self.round(pair);
-        }
+        let touches = self.found.nodes.iter().filter(|n| {
+            let on = |s: usize, part| n.on[s].is_some_and(|on| self.sides[s].holds(part, on));
+            on(s, On::Edge(e)) && on(1 - s, On::Face(f))
+        });
+        let touches: Vec<Point3> = touches.map(|n| n.at).collect();
+        let fresh = |p: &Point3| touches.iter().all(|n| leaves(&edge, surface, *n, *p, limit)) && other.covers(f, *p);
+        let places: Vec<Point3> = places.into_iter().flatten().filter(fresh).collect();
+        places.into_iter().for_each(|p| self.node(p, pair));
         Ok(())
+    }
+}
+
+/// Where an arc and another edge may cross or touch: every place where their whole circles or lines do.
+fn crossings(arc: &Arc3, other: &Course, limit: f64) -> Vec<Point3> {
+    let tol = Tol::new(limit.min(1.0)).unwrap_or(Tol::RESOLUTION);
+    let (frame, plane, circle) = (&arc.circle.frame, arc.circle.plane(), arc.circle.local());
+    let hits = |h: Hits2| match h {
+        Hits2::Two(p, q) => vec![p, q],
+        Hits2::Tangent(p) => vec![p],
+        Hits2::None | Hits2::Coincident => vec![],
+    };
+    let flat = |h: Hits2| hits(h).into_iter().map(|p| frame.at_uv(p)).collect();
+    match other {
+        Course::Straight([a, b]) => {
+            let [da, db] = [a, b].map(|p| plane.signed_distance(*p));
+            if da.abs() <= limit && db.abs() <= limit {
+                let line = Line2::through(frame.to_uv(*a), frame.to_uv(*b));
+                return line.map_or(vec![], |l| flat(line_circle_2d(&l, &circle, tol)));
+            }
+            vec![a.lerp(*b, (da / (da - db)).clamp(0.0, 1.0))]
+        }
+        Course::Round(b) => match plane_circle(&plane, &b.circle, tol) {
+            PlaneCircle::None => vec![],
+            PlaneCircle::Tangent { at, .. } => vec![at],
+            PlaneCircle::Two { at: (p, q), .. } => vec![p, q],
+            PlaneCircle::Contained => {
+                let c = Circle2 { center: frame.to_uv(b.circle.frame.origin), radius: b.circle.radius };
+                flat(circle_circle_2d(&circle, &c, tol))
+            }
+        },
     }
 }
 

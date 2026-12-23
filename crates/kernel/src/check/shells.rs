@@ -82,7 +82,11 @@ fn pierces(body: &Body, shell: usize, p: Point3) -> Option<bool> {
         let mut times = 0;
         for f in body.faces.iter().filter(|f| f.shell == shell) {
             for q in struck(&f.surface, p, along)? {
-                let near = |c: usize| body.course(c).distance(q) <= 1e-3;
+                // Wider than an edge may be off its place, and than rounding moves the place a ray strikes.
+                let near = |c: usize| {
+                    let ends = [c, body.coedges[c].next].map(|c| body.vertices[body.coedges[c].from].tol.mm());
+                    body.course(c).distance(q) <= 10.0 * ends[0].max(ends[1])
+                };
                 if f.loops.iter().cloned().flatten().any(near) {
                     return None;
                 }

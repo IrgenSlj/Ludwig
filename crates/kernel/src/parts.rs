@@ -1,9 +1,8 @@
 //! The parts of a body as the checks and the booleans look at them: edges once, faces in their own coordinates, how loose each is.
 
 use crate::body::{Body, Course, Joint};
-use crate::draft::Surface;
 use crate::fault::Part;
-use crate::surface::{Flat, covers};
+use crate::surface::{Chart, Flat, covers};
 use ludwig_math::interval::Box3;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::vec::Point3;
@@ -109,8 +108,8 @@ impl<'a> Parts<'a> {
         covers(&self.body.faces[f].surface, &self.flat[f], p)
     }
 
-    pub fn flat_face(&self, f: usize) -> bool {
-        matches!(self.body.faces[f].surface, Surface::Plane(_))
+    pub fn chart(&self, f: usize) -> Chart<'_> {
+        Chart::new(&self.body.faces[f].surface, &self.flat[f][0])
     }
 
     /// The parts and the boxes their tolerances reach: vertices, then edges, then faces.

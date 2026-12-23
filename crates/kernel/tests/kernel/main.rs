@@ -7,6 +7,7 @@ mod measures;
 mod meets;
 mod rig;
 mod round;
+mod round_booleans;
 mod round_cuts;
 mod sections;
 mod solids;

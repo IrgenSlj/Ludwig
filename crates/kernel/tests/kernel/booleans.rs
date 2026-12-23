@@ -436,54 +436,45 @@ fn a_small_tile_out_of_level_lies_on_a_wide_floor() {
     }
 }
 
-/// Every way to touch a round face is refused for that reason, and the smallest parts that touch are named.
+/// A round face and one that slants to it, or a pin across another, would meet in a curve no edge can follow: refused,
+/// and the parts named.
 #[test]
-fn what_touches_a_round_face_is_refused_by_name() {
+fn what_slants_to_a_round_face_is_refused_by_name() {
     let body = |d: Draft| Body::new(d).unwrap();
-    // Turned, so that nothing lies on the borders of its two halves.
-    let spin = |degrees| Transform::rotation(Point3::ORIGIN, Dir3::Z, degrees);
-    let pin = body(moved(round_prism(&circle(0.0, 0.0, 5.0), &[], 0.0, 20.0), &spin(40.0)));
+    let turned = |axis, degrees| Transform::rotation(Point3::new(0.0, 0.0, 10.0), axis, degrees);
+    let pin = body(moved(round_prism(&circle(0.0, 0.0, 5.0), &[], 0.0, 20.0), &turned(Dir3::Z, 40.0)));
     // Its axis level, beside the pin's and overlapping it by 1, with the borders of its halves above and below.
     let across = |from: f64, long: f64| {
         let lying =
             Transform::rotation(Point3::ORIGIN, Dir3::X, 90.0).then(&Transform::translation(Vec3::new(7.0, 0.0, 10.0)));
-        moved(round_prism(&circle(0.0, 0.0, 3.0), &[], from, long), &spin(90.0).then(&lying))
+        let spin = Transform::rotation(Point3::ORIGIN, Dir3::Z, 90.0);
+        moved(round_prism(&circle(0.0, 0.0, 3.0), &[], from, long), &spin.then(&lying))
     };
-    let point = &[(5.0, 0.0, 7.0), (9.0, 0.0, 5.0), (9.0, 2.0, 7.0), (9.0, 0.0, 9.0)];
-    let point = rig::faces(point, &[&[0, 2, 1], &[0, 3, 2], &[0, 1, 3], &[1, 2, 3]]);
+    let block = prism(&rect(-9.0, -9.0, 9.0, 9.0), &[], 10.0, 30.0);
     let tools = [
-        ("a side along it", prism(&rect(5.0, -3.0, 9.0, 3.0), &[], 5.0, 5.0), "Edge Face"),
-        ("a corner on it", point, "Face Vertex"),
-        ("a block through it", prism(&rect(-9.0, -2.0, 9.0, 2.0), &[], 5.0, 5.0), "Edge Face"),
-        ("a block over its end's edge", prism(&rect(3.0, -2.0, 9.0, 2.0), &[], 20.0, 5.0), "Arc Edge"),
         ("a pin through its side", across(-20.0, 40.0), "Face Face"),
         ("one that ends in it", across(0.0, 40.0), "Arc Face"),
-        (
-            "a part of it, halved elsewhere",
-            round_prism(&circle(0.0, 0.0, 5.0), &[], 5.0, 5.0),
-            "Arc Edge or Face Vertex",
-        ),
-        (
-            "a part of it, halved as it is",
-            moved(round_prism(&circle(0.0, 0.0, 5.0), &[], 5.0, 5.0), &spin(40.0)),
-            "Arc Face",
-        ),
-        ("a pin beside it", round_prism(&circle(8.0, 0.0, 3.0), &[], 5.0, 5.0), "Face Vertex"),
+        ("a slanting block over its end", moved(block, &turned(Dir3::X, 20.0)), "Face Face"),
     ];
     for (what, tool, parts) in tools {
         let tool = body(tool);
         for how in [Join::Union, Join::Cut, Join::Common] {
             for (a, b) in [(&pin, &tool), (&tool, &pin)] {
-                let Err(Refusal::Round { parts: got }) = join(a, b, how) else { panic!("{what}, {how:?}") };
+                let Err(Refusal::Slanting { parts: got }) = join(a, b, how) else { panic!("{what}, {how:?}") };
                 let mut names = got.map(|(_, p)| format!("{p:?}").split('(').next().unwrap().to_owned());
                 sort_by(&mut names, Ord::cmp);
-                assert!(parts.split(" or ").any(|p| p == names.join(" ")), "{what}, {how:?}: {names:?}");
+                assert_eq!(names.join(" "), parts, "{what}, {how:?}");
             }
         }
     }
+    // Slanting, but clear of the round side: a wedge into its flat end.
+    let wedge = body(moved(prism(&rect(-1.0, -1.0, 1.0, 1.0), &[], 18.0, 20.0), &turned(Dir3::X, 5.0)));
+    let made = join(&pin, &wedge, Join::Cut).unwrap().body;
+    let (common, before) = (join(&pin, &wedge, Join::Common).unwrap().body.measures().volume, pin.measures().volume);
+    assert!(common > 5.0 && (made.measures().volume + common - before).abs() < 1e-6);
 }
 
-/// Round faces elsewhere stay as they are; a cut that reaches one is refused, with both parts named.
+/// Round faces elsewhere stay as they are.
 #[test]
 fn a_flat_cut_leaves_round_faces_alone() {
     let plate = Body::new(round_prism(&straight(&rect(0.0, 0.0, 100.0, 60.0)), &[circle(20.0, 30.0, 10.0)], 0.0, 8.0));
@@ -496,10 +487,6 @@ fn a_flat_cut_leaves_round_faces_alone() {
     let lug = Body::new(round_prism(&straight(&rect(100.0, 0.0, 130.0, 60.0)), &[circle(115.0, 30.0, 5.0)], 0.0, 8.0));
     let both = join(&plate, &lug.unwrap(), Join::Union).unwrap().body;
     assert_eq!((both.counts().shells, both.genus()), (1, 2));
-    let through = Body::new(prism(&rect(15.0, 28.0, 60.0, 32.0), &[], -1.0, 10.0)).unwrap();
-    let Err(Refusal::Round { parts }) = join(&plate, &through, Join::Cut) else { panic!("a round face was cut") };
-    assert_eq!(parts.map(|p| p.0), [Operand::First, Operand::Second]);
-    assert!(matches!(parts[0].1, Part::Arc(_) | Part::Face(_)), "{parts:?}");
 }
 
 /// A piece in the plane of a bent face, in line with its corners: rounding must not say it lies inside. Found by the
@@ -518,6 +505,14 @@ fn a_piece_in_line_with_a_bent_face_keeps_its_side() {
     let place =
         turn((0.3655303033959461, -0.11246499600057436, 0.39767658019612884), 48.985145127141216, 7846304.361054244);
     assert_eq!(cells_agree([(1, 4), (2, 4), (0, 2)], &steps, &place).unwrap(), 2);
+}
+
+/// Two faces share three corners in line and no edge: the middle one lies half way between the others, and is no crossing.
+#[test]
+fn faces_that_share_three_corners_in_line_do_not_cross() {
+    let steps = [([(3, 4), (1, 2), (1, 2)], Join::Cut), ([(0, 4), (1, 2), (1, 4)], Join::Union)];
+    let still = Transform::translation(Vec3::new(0.0, 0.0, 0.0));
+    assert_eq!(cells_agree([(3, 4), (0, 2), (0, 3)], &steps, &still).unwrap(), 2);
 }
 
 /// Two parts of one body, and a tool across both.

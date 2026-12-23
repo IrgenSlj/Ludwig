@@ -182,8 +182,12 @@ impl Meetings<'_> {
             for &w in &shared[i + 1..] {
                 let between = middles(&one, &two, self.at(v), self.at(w)).into_iter();
                 let met = between.filter(|p| one.off(*p) <= limit && two.off(*p) <= limit);
-                // Not on an edge they have in common, between these two vertices or others.
-                let mut open = met.filter(|p| common.iter().all(|e| e.distance(*p) > limit));
+                // Not on an edge they have in common, between these two vertices or others, nor at a third vertex: the
+                // stretches on either side of that are looked at too.
+                let mut open = met.filter(|p| {
+                    let corner = shared.iter().any(|u| *u != v && *u != w && self.at(*u).distance(*p) <= limit);
+                    !corner && common.iter().all(|e| e.distance(*p) > limit)
+                });
                 if open.any(|p| self.parts.covers(f, p) && self.parts.covers(g, p)) {
                     self.meet(Part::Face(f), Part::Face(g));
                 }

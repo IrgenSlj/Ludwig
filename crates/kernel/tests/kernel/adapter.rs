@@ -201,6 +201,12 @@ fn a_cut_keeps_the_target_s_names() {
     let v = k.validate(two).unwrap();
     assert_eq!((v.solids, v.shells, v.is_single_closed_solid()), (2, 2, false));
     assert_eq!(k.cut(plate, plate).unwrap_err().code, KernelErrorCode::InvalidInput);
+    // A half disc has fewer faces than the block that cuts it.
+    let disc = k.prism(&half_disc(0.0), 0.0, depth(4.0)).unwrap();
+    let block = k.prism(&rect((4.0, -1.0), (6.0, 9.0)), 1.0, depth(9.0)).unwrap();
+    let slotted = k.cut(disc, block).unwrap();
+    // Its round side, flat side and foot are in one piece each, its top in two.
+    assert_eq!(sources(&mut k, slotted).iter().flatten().count(), 3);
 }
 
 /// An occurrence lies where its placement says, mirrored or not, and keeps its names and its measure.
@@ -229,7 +235,9 @@ fn an_occurrence_is_the_same_body_elsewhere() {
 fn what_it_cannot_do_it_says() {
     let (mut k, shape) = frame();
     let pin = k.prism(&half_disc(0.0), 0.0, depth(1.0)).unwrap();
-    let block = k.prism(&rect((3.0, 1.0), (7.0, 9.0)), -1.0, depth(3.0)).unwrap();
+    let (s, c) = (0.6, 0.8);
+    let lean = Placement::from_axes(DVec3::X, DVec3::new(0.0, c, s), DVec3::new(0.0, -s, c), DVec3::ZERO).unwrap();
+    let block = k.prism(&rect((-3.0, 1.0), (17.0, 9.0)), -9.0, depth(30.0)).and_then(|b| k.place(b, &lean)).unwrap();
     let codes = [
         k.section(pin, &SectionPlane { origin: [5.0, 2.0, 0.5], normal: [1.0, 0.0, 1.0] }).unwrap_err().code,
         k.cut(pin, block).unwrap_err().code,

@@ -102,6 +102,11 @@ impl Body {
         self.vertices.get(vertex).copied()
     }
 
+    /// Whether a point that is on no face lies in the solid; `None` when it is too near one to tell.
+    pub fn contains(&self, p: Point3) -> Option<bool> {
+        check::inside(self, p)
+    }
+
     /// Every edge once, by its vertices.
     pub fn joints(&self) -> impl Iterator<Item = Joint> + '_ {
         self.coedges.iter().filter_map(|c| {

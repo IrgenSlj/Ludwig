@@ -5,7 +5,7 @@
 //! head has one meaning, and the loops always close.
 //!
 //! A plane level with a cylinder cuts its face in arcs, one upright to it in straight lines. One that slants cuts it in
-//! a part of an ellipse, which is refused by name until bodies are cut (S3).
+//! a part of an ellipse, which is refused by name until an edge can be one (K3).
 
 use crate::body::Body;
 use crate::draft::{Cylinder, Surface};

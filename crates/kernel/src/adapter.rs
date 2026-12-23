@@ -1,7 +1,6 @@
 //! This kernel behind Ludwig's 3D seam. A shape is a body with what made each face, as far as that is known.
 //!
-//! What it cannot do yet it says: cuts through round faces, slanting sections of them and exchange files are
-//! `Unsupported`.
+//! What it cannot do yet it says: cuts and sections that slant to a round face, and exchange files, are `Unsupported`.
 
 use crate::body::Body;
 use crate::boolean::{Join, Operand, Refusal, join};
@@ -150,7 +149,7 @@ impl KernelAdapter for SolidKernel {
         let (of, by) = (self.get(target, "cut")?, self.get(tool, "cut")?);
         let made = join(&of.body, &by.body, Join::Cut).map_err(|e| {
             let code = match e {
-                Refusal::Round { .. } => Code::Unsupported,
+                Refusal::Slanting { .. } => Code::Unsupported,
                 Refusal::Nothing => Code::InvalidInput,
                 _ => Code::InvalidResult,
             };
@@ -158,7 +157,10 @@ impl KernelAdapter for SolidKernel {
         })?;
         // A face of the target in several pieces has no single successor, and the tool's own faces were no part of it.
         let whole = |s: &(Operand, usize)| made.sources.iter().filter(|o| *o == s).count() == 1;
-        let source = |s: &(Operand, usize)| of.sources[s.1].filter(|_| s.0 == Operand::First && whole(s));
+        let source = |s: &(Operand, usize)| match s.0 {
+            Operand::First if whole(s) => of.sources[s.1],
+            _ => None,
+        };
         let sources = made.sources.iter().map(source).collect();
         Ok(self.keep(made.body, sources))
     }

@@ -1,23 +1,24 @@
-//! Edges cut at the nodes on them, and faces cut along the lines where the bodies meet. From here on places are only sorted; what
-//! touches what is settled.
+//! Edges cut at the nodes on them, and faces cut along the lines where the bodies meet. From here on places are only
+//! sorted; what touches what is settled.
 
 use super::contact::{Contacts, Node};
-use super::{Operand, Refusal};
-use crate::body::Course;
+use super::meet::{Common, coincide, common};
+use super::{OPERANDS, Refusal};
 use crate::parts::{On, Parts};
-use crate::surface::{Flat, holds};
+use crate::surface::{Chart, Flat, holds};
 use ludwig_math::area::{Span, loop_area};
-use ludwig_math::curve::{Arc3, Plane};
+use ludwig_math::curve::Arc3;
+use ludwig_math::num::atan2;
 use ludwig_math::predicates::{Orientation, orient2d};
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{MAX_TOL, Tol};
-use ludwig_math::vec::Point2;
+use ludwig_math::vec::{Dir3, Point2, Point3};
 
-/// An edge between two nodes, the lower first, or a whole arc of one of the bodies.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+/// An edge between two nodes, the lower first, and the arc it follows from there if it is not straight.
+#[derive(Clone, Copy, Debug)]
 pub(super) struct Strand {
     pub ends: [usize; 2],
-    pub arc: Option<(usize, usize)>,
+    pub arc: Option<Arc3>,
 }
 
 /// One use of a strand, by its number.
@@ -34,6 +35,20 @@ impl Half {
     }
 }
 
+/// The way an edge goes round: counter-clockwise about an axis.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Turn {
+    pub center: Point3,
+    pub axis: Dir3,
+}
+
+impl Turn {
+    pub fn of(arc: &Arc3, forward: bool) -> Turn {
+        let z = arc.circle.frame.z();
+        Turn { center: arc.circle.frame.origin, axis: if forward { z } else { -z } }
+    }
+}
+
 pub(super) type Loops = Vec<Vec<Half>>;
 
 pub(super) struct Split<'a, 'b> {
@@ -46,7 +61,7 @@ pub(super) struct Split<'a, 'b> {
     pub loops: [Vec<Loops>; 2],
     /// Of each body, the strands that cut each face.
     pub cuts: [Vec<Vec<usize>>; 2],
-    /// Of each face, those of the other body in its plane, and whether they look the same way.
+    /// Of each face, those of the other body on its surface, and whether they look the same way.
     pub level: [Vec<Vec<(usize, bool)>>; 2],
 }
 
@@ -58,7 +73,7 @@ enum Lies {
     Inside,
 }
 
-pub(super) fn split<'a, 'b>(sides: &'a [Parts<'b>; 2], c: &'a Contacts) -> Split<'a, 'b> {
+pub(super) fn split<'a, 'b>(sides: &'a [Parts<'b>; 2], c: &'a Contacts) -> Result<Split<'a, 'b>, Refusal> {
     let empty = |s: usize| vec![vec![]; sides[s].body.faces.len()];
     let mut it = Split {
         sides,
@@ -84,13 +99,13 @@ pub(super) fn split<'a, 'b>(sides: &'a [Parts<'b>; 2], c: &'a Contacts) -> Split
         on
     });
     for &[f, g] in &c.faces {
-        it.meet(f, g, &near);
+        it.meet(f, g, &near)?;
     }
     for cuts in it.cuts.iter_mut().flatten() {
         sort_by(cuts, usize::cmp);
         cuts.dedup();
     }
-    it
+    Ok(it)
 }
 
 /// A loop's edges, each as its strands in the way it runs.
@@ -107,12 +122,24 @@ fn chain(side: &Parts, chains: &[Vec<Half>], l: &std::ops::Range<usize>) -> Vec<
 }
 
 impl Split<'_, '_> {
-    fn strand(&mut self, a: usize, b: usize, arc: Option<(usize, usize)>) -> Half {
-        let key = Strand { ends: [a.min(b), a.max(b)], arc };
-        let known = self.from[key.ends[0]].iter().copied().find(|s| self.strands[*s] == key);
+    /// The strand from one node to another, straight or round `turn`: the one there is, or a new one.
+    pub fn strand(&mut self, a: usize, b: usize, turn: Option<Turn>) -> Half {
+        let ends = [a.min(b), a.max(b)];
+        let arc = turn.and_then(|t| {
+            let axis = if a < b { t.axis } else { -t.axis };
+            Arc3::between(t.center, axis, self.nodes[ends[0]].at, self.nodes[ends[1]].at)
+        });
+        let near = 2.0 * (self.nodes[a].tol + self.nodes[b].tol);
+        let same = |s: &usize| match (&arc, &self.strands[*s]) {
+            (None, Strand { arc: None, ends: e }) => *e == ends,
+            // Two arcs between two nodes are one when they pass the same place half way.
+            (Some(p), Strand { arc: Some(q), ends: e }) => *e == ends && p.middle().distance(q.middle()) <= near,
+            _ => false,
+        };
+        let known = self.from[ends[0]].iter().copied().find(same);
         let strand = known.unwrap_or_else(|| {
-            self.from[key.ends[0]].push(self.strands.len());
-            self.strands.push(key);
+            self.from[ends[0]].push(self.strands.len());
+            self.strands.push(Strand { ends, arc });
             self.strands.len() - 1
         });
         Half { strand, from: a, to: b }
@@ -129,73 +156,67 @@ impl Split<'_, '_> {
         }
         let mut all = vec![];
         for (e, mut between) in on.into_iter().enumerate() {
-            let [a, b] = side.joints[e].ends.map(|v| of[v]);
-            if let Course::Straight([p, q]) = side.course(e) {
-                let along = |n: usize| (self.nodes[n].at - p).dot(q - p);
-                sort_by(&mut between, |m, n| along(*m).total_cmp(&along(*n)));
-            }
+            let joint = side.joints[e];
+            let arc = joint.arc.map(|a| &side.body.arcs[a]);
+            let forward = arc.is_none_or(|a| a.ends[0] == joint.ends[0]);
+            let [p, q] = [0, 1].map(|i: usize| side.body.vertices[joint.ends[i]].at);
+            let along = |n: &usize| match arc {
+                None => (self.nodes[*n].at - p).dot(q - p),
+                Some(a) => {
+                    let l = a.curve.circle.frame.to_uv(self.nodes[*n].at);
+                    a.curve.within(atan2(l.y, l.x)) * if forward { 1.0 } else { -1.0 }
+                }
+            };
+            sort_by(&mut between, |m, n| along(m).total_cmp(&along(n)));
+            let [a, b] = joint.ends.map(|v| of[v]);
             let stops: Vec<usize> = std::iter::once(a).chain(between).chain([b]).collect();
-            let arc = side.joints[e].arc.map(|a| (s, a));
-            all.push(stops.windows(2).map(|w| self.strand(w[0], w[1], arc)).collect());
+            let turn = arc.map(|a| Turn::of(&a.curve, forward));
+            all.push(stops.windows(2).map(|w| self.strand(w[0], w[1], turn)).collect());
         }
         all
     }
 
-    fn plane(&self, s: usize, f: usize) -> Plane {
-        self.sides[s].body.faces[f].surface.plane().expect("only flat faces are cut")
-    }
-
-    fn lies(&self, s: usize, f: usize, strand: usize) -> Lies {
-        if self.loops[s][f].iter().flatten().any(|h| h.strand == strand) {
-            return Lies::Along;
+    fn lies(&self, s: usize, f: usize, h: Half) -> Lies {
+        if self.loops[s][f].iter().flatten().any(|o| o.strand == h.strand) {
+            Lies::Along
+        } else if self.sides[s].covers(f, self.middle(h)) {
+            Lies::Inside
+        } else {
+            Lies::Outside
         }
-        let Strand { ends: [a, b], arc } = self.strands[strand];
-        let middle = match arc {
-            Some((t, a)) => self.sides[t].body.arcs[a].curve.middle(),
-            None => self.nodes[a].at.lerp(self.nodes[b].at, 0.5),
-        };
-        if self.sides[s].covers(f, middle) { Lies::Inside } else { Lies::Outside }
     }
 
-    /// Two flat faces: in one plane the edges of each cut the other; else both are cut along their common line, where
-    /// it is inside them.
-    fn meet(&mut self, f: usize, g: usize, near: &[Vec<Vec<usize>>; 2]) {
-        let planes = [self.plane(0, f), self.plane(1, g)];
-        let within = |s: usize, face: usize| {
-            let (body, limit) = (self.sides[s].body, self.sides[1 - s].loose[[g, f][s]] + self.sides[s].loose[face]);
-            // The middle of each edge too: a face of an arc and its chord has two corners alone.
-            body.faces[face].loops.iter().cloned().flatten().all(|c| {
-                let near = |p| planes[1 - s].signed_distance(p).abs() <= limit;
-                near(body.vertices[body.coedges[c].from].at) && near(body.course(c).middle())
-            })
-        };
-        if within(0, f) || within(1, g) {
-            let same = planes[0].normal().dot(planes[1].normal()) > 0.0;
+    /// Two faces: on one surface the edges of each cut the other; else both are cut along the lines they have in
+    /// common, where those are inside them.
+    fn meet(&mut self, f: usize, g: usize, near: &[Vec<Vec<usize>>; 2]) -> Result<(), Refusal> {
+        if let Some(same) = coincide(self.sides, f, g) {
             self.level[0][f].push((g, same));
             self.level[1][g].push((f, same));
             for (s, own, other) in [(0, f, g), (1, g, f)] {
-                let edges: Vec<usize> = self.loops[1 - s][other].iter().flatten().map(|h| h.strand).collect();
+                let edges: Vec<Half> = self.loops[1 - s][other].iter().flatten().copied().collect();
                 for e in edges {
                     if self.lies(s, own, e) == Lies::Inside {
-                        self.cuts[s][own].push(e);
+                        self.cuts[s][own].push(e.strand);
                     }
                 }
             }
-            return;
+            return Ok(());
         }
-        let along = planes[0].normal().vec().cross(planes[1].normal().vec());
-        let mut both: Vec<usize> = near[0][f].iter().copied().filter(|n| near[1][g].binary_search(n).is_ok()).collect();
-        let place = |n: usize| (self.nodes[n].at - planes[0].origin()).dot(along);
-        sort_by(&mut both, |a, b| place(*a).total_cmp(&place(*b)));
-        for w in both.windows(2) {
-            let strand = self.strand(w[0], w[1], None).strand;
-            let lies = [self.lies(0, f, strand), self.lies(1, g, strand)];
+        let both: Vec<usize> = near[0][f].iter().copied().filter(|n| near[1][g].binary_search(n).is_ok()).collect();
+        if both.len() < 2 {
+            return Ok(());
+        }
+        let Common { order, turn } = common(self.sides, self.nodes, [f, g], both)?;
+        for w in order.windows(2).filter(|w| w[0].0 == w[1].0) {
+            let half = self.strand(w[0].1, w[1].1, turn);
+            let lies = [self.lies(0, f, half), self.lies(1, g, half)];
             for (s, face) in [(0, f), (1, g)] {
                 if lies[s] == Lies::Inside && lies[1 - s] != Lies::Outside {
-                    self.cuts[s][face].push(strand);
+                    self.cuts[s][face].push(half.strand);
                 }
             }
         }
+        Ok(())
     }
 
     /// The pieces of a face: each an outline and its holes.
@@ -212,10 +233,10 @@ impl Split<'_, '_> {
         self.regions(s, f, halves.collect())
     }
 
-    /// The regions of a flat face to the left of these uses, each an outline and its holes.
+    /// The regions of a face to the left of these uses, each an outline and its holes.
     pub fn regions(&self, s: usize, f: usize, mut halves: Vec<Half>) -> Result<Vec<Loops>, Refusal> {
-        let open = || Refusal::Open { operand: [Operand::First, Operand::Second][s], face: f };
-        let plane = self.plane(s, f);
+        let open = || Refusal::Open { operand: OPERANDS[s], face: f };
+        let chart = self.sides[s].chart(f);
         sort_by(&mut halves, |a, b| (a.from, a.strand, a.to).cmp(&(b.from, b.strand, b.to)));
         let mut at: Vec<usize> = halves.iter().flat_map(|h| [h.from, h.to]).collect();
         sort_by(&mut at, usize::cmp);
@@ -223,23 +244,22 @@ impl Split<'_, '_> {
         let place = |n: usize| at.binary_search(&n).expect("a node of these uses");
         let mut rays: Vec<Vec<Ray>> = at.iter().map(|_| vec![]).collect();
         for (i, h) in halves.iter().enumerate() {
-            let q = |n: usize| plane.to_uv(self.nodes[n].at);
             for (at, h, out) in [(h.from, *h, Some(i)), (h.to, h.back(), None)] {
-                let to = match self.arc(h) {
-                    // Off along the arc: square to its radius.
-                    Some((arc, along)) => {
-                        let turn = (arc.circle.frame.z().dot(plane.normal()) > 0.0) == along;
-                        let out = q(at) - plane.to_uv(arc.circle.frame.origin);
-                        q(at) + if turn { out.perp() } else { -out.perp() }
-                    }
-                    None => q(h.to),
-                };
                 let all = &mut rays[place(at)];
-                match all.iter_mut().find(|r| r.strand == h.strand && r.far == h.to) {
+                match all.iter_mut().find(|r| r.half == h) {
                     Some(ray) => ray.out = ray.out.or(out),
-                    None => all.push(Ray { strand: h.strand, far: h.to, to, out }),
+                    None => all.push(Ray { half: h, to: Point2::ORIGIN, out }),
                 }
             }
+        }
+        for all in &mut rays {
+            // Strands that leave one way, as an arc and the line it touches, lie apart a little farther on. They do not
+            // meet before the nearest of their ends, so half way there they are in the order they leave in.
+            let reach = all
+                .iter()
+                .map(|r| self.nodes[r.half.from].at.distance(self.nodes[r.half.to].at))
+                .fold(f64::INFINITY, f64::min);
+            all.iter_mut().for_each(|r| r.to = chart.flat(self.along(r.half, 0.5 * reach)));
         }
         let mut done = vec![false; halves.len()];
         let mut loops = vec![];
@@ -249,7 +269,7 @@ impl Split<'_, '_> {
                 done[i] = true;
                 l.push(halves[i]);
                 let at = halves[i].to;
-                i = turn(plane.to_uv(self.nodes[at].at), &rays[place(at)], halves[i]).ok_or_else(open)?;
+                i = next(chart.flat(self.nodes[at].at), &rays[place(at)], halves[i]).ok_or_else(open)?;
             }
             if !l.is_empty() {
                 if i != first {
@@ -261,7 +281,7 @@ impl Split<'_, '_> {
         let loose = Tol::new(MAX_TOL).expect("the widest tolerance there is");
         let (mut out, mut holes): (Vec<(f64, Flat, Loops)>, Loops) = (vec![], vec![]);
         for l in loops {
-            let flat = self.flat(&plane, &l);
+            let flat = self.flat(&chart, &l);
             // A line walked there and back has no area: a hole of nothing.
             let slit = l.iter().all(|h| l.contains(&h.back()));
             match loop_area(&flat.points, &flat.spans, loose).ok().filter(|a| *a > 0.0 && !slit) {
@@ -271,7 +291,7 @@ impl Split<'_, '_> {
         }
         for hole in holes {
             // The piece on the other side of its first edge has that edge in its outline, and is not round it.
-            let q = plane.to_uv(self.middle(hole[0]));
+            let q = chart.flat(self.middle(hole[0]));
             let round = out.iter_mut().filter(|o| !o.2[0].contains(&hole[0].back()));
             let round = round.filter(|o| holds(std::slice::from_ref(&o.1), q));
             round.min_by(|a, b| a.0.total_cmp(&b.0)).ok_or_else(open)?.2.push(hole);
@@ -281,38 +301,41 @@ impl Split<'_, '_> {
 
     /// The arc a use follows, and whether it goes the way the arc is stored.
     pub fn arc(&self, h: Half) -> Option<(Arc3, bool)> {
-        let (s, a) = self.strands[h.strand].arc?;
-        let arc = &self.sides[s].body.arcs[a];
-        let start = arc.curve.at(0.0);
-        let near = |n: usize| self.nodes[n].at.distance(start);
-        Some((arc.curve, near(h.from) <= near(h.to)))
+        self.strands[h.strand].arc.map(|a| (a, h.from < h.to))
     }
 
-    fn middle(&self, h: Half) -> ludwig_math::vec::Point3 {
+    fn middle(&self, h: Half) -> Point3 {
         match self.arc(h) {
             Some((arc, _)) => arc.middle(),
             None => self.nodes[h.from].at.lerp(self.nodes[h.to].at, 0.5),
         }
     }
 
-    pub fn flat(&self, plane: &Plane, l: &[Half]) -> Flat {
-        let span = |h: &Half| match self.arc(*h) {
-            None => Span::Line,
-            Some((arc, along)) => {
-                let up = arc.circle.frame.z().dot(plane.normal()) > 0.0;
-                Span::Arc { center: plane.to_uv(arc.circle.frame.origin), ccw: up == along }
-            }
+    /// The point of a strand this far from where it leaves, as the crow flies.
+    fn along(&self, h: Half, far: f64) -> Point3 {
+        let at = self.nodes[h.from].at;
+        let Some((arc, forward)) = self.arc(h) else {
+            let to = self.nodes[h.to].at;
+            return at.lerp(to, far / at.distance(to));
         };
-        let points = l.iter().map(|h| plane.to_uv(self.nodes[h.from].at)).collect();
+        let half = far / (2.0 * arc.circle.radius);
+        let angle = 2.0 * atan2(half, ((1.0 - half) * (1.0 + half)).max(0.0).sqrt());
+        let (start, there) = if forward { (0.0, angle) } else { (arc.sweep, arc.sweep - angle) };
+        at + (arc.at(there) - arc.at(start))
+    }
+
+    pub fn flat(&self, chart: &Chart, l: &[Half]) -> Flat {
+        let span = |h: &Half| self.arc(*h).map_or(Span::Line, |(arc, along)| chart.span(&arc, along));
+        // On a round face the arcs are lines, and where one half of a circle ends the other goes on.
+        let points = l.iter().map(|h| chart.flat(self.nodes[h.from].at)).collect();
         Flat { points, spans: l.iter().map(span).collect(), closed: true }
     }
 }
 
 /// A strand as it leaves a node.
 struct Ray {
-    strand: usize,
-    far: usize,
-    /// A point in the direction it leaves.
+    half: Half,
+    /// A point it passes a little farther on.
     to: Point2,
     /// The use that goes that way, if there is one.
     out: Option<usize>,
@@ -320,8 +343,8 @@ struct Ray {
 
 /// The use that goes on from `came` round the region on its left: the first strand clockwise from where it came. `None`
 /// when no use goes that way, or two strands leave in one direction.
-fn turn(at: Point2, rays: &[Ray], came: Half) -> Option<usize> {
-    let back = rays.iter().find(|r| r.strand == came.strand && r.far == came.from)?;
+fn next(at: Point2, rays: &[Ray], came: Half) -> Option<usize> {
+    let back = rays.iter().find(|r| r.half == came.back())?;
     // Clockwise from the way back: up to straight on, past it, and the way back itself.
     let side = |r: &Ray| match orient2d(at, back.to, r.to) {
         Orientation::Negative => 0,

@@ -155,7 +155,7 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   below it. Two slopes that meet in a corner on the plane part or join by the side taken. Slices between all corner
   heights of 256 turned prisms add up to their volumes.
 - **Refused by name:** a plane past two joined corners of unlike tolerance that count as below and above while they lie
-  the other way round. A plane that slants through a cylinder, whose cut is part of an ellipse, until S3.
+  the other way round. A plane that slants through a cylinder, whose cut is part of an ellipse, until an edge can be one (K3).
 - **With arcs (S1).** An arc with both ends on one side is cut twice or not at all, by the height of its top or lowest
   point. Two cuts nearer than the resolution are one point, so rounding cannot swap them. Edges that leave one corner
   are ordered by where each is a resolution higher up: two arcs may both start out level, and then slopes say nothing.
@@ -181,7 +181,10 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
 - **Known limit:** one face that would pass a corner twice is refused, though the solid is sound (3 of 21,000 joins).
 - **Rejected:** a tiny shift to break ties: flush faces are the usual case in a building, and it leaves slivers there.
   Exact signs on the planes alone: a hipped roof turned by any angle has corners no plane passes exactly.
-- **Would reverse:** curved cuts (S3) that need a contact no point can stand for.
+- **Round faces (S3, 2026-12-23).** The same holds for them: where an arc crosses or just touches an edge or a face is a node. A round
+  face is sorted unrolled, where its edges are straight. Pieces that leave a node in one direction are told apart a little farther on, half
+  way to the nearer end. A curve that no node can stand for, an ellipse or two round faces at an angle, is refused by name.
+- **Would reverse:** cuts along ellipses (K3), if they need a contact no point can stand for.
 
 ## An edge may be an arc, and no face goes right round (S1, 2026-12-22)
 
@@ -194,7 +197,7 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   measure as their profiles; a pin and a box, two upright bodies, and the sides of a wild profile meet exactly where an
   independent search says so.
 - **Refused by name:** two cylinders at an angle whose boxes meet, and an arc in the box of a cylinder that lies another
-  way (`Unjudged`). They could meet in a loop on their sides that no edge passes. S3 judges them.
+  way (`Unjudged`). They could meet in a loop on their sides that no edge passes. A cut refuses them by name too (S3).
 - **Rejected:** a seam, one face whose edge it uses twice: every walk round a loop needs a special case. A closed edge
   without a vertex: the same. Polygons for arcs: every measure is then an estimate.
 - **Would reverse:** a face that must stay whole all the way round. The two halves already share their source's ring.

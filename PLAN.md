@@ -2,7 +2,7 @@
 
 [Product map](docs/MASTERPLAN.md) · [Rust boundaries](docs/WORKSPACE.md#migration-boundaries) · [Contracts](docs/ARCHITECTURE.md#project-architecture) · [Requests](docs/BACKLOG.md)
 
-**Status (2026-12-22).** Ludwig is one program on one site: Ludwig 2D at the root, the pad in front of it by the key at the
+**Status (2026-12-23).** Ludwig is one program on one site: Ludwig 2D at the root, the pad in front of it by the key at the
 bottom left.
 
 - **2D** is qualified through N11, with Offset and Array since: by hand, by typed call and over stdio MCP
@@ -12,7 +12,7 @@ bottom left.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
 - **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Families are built (R5), and
-  group 4 is done: the owner tests it on the test site. S2 is done: our kernel joins and cuts bodies with flat faces. Next: S3, group 5 of [the six groups](#the-order-six-groups-v123-owner-2026-12-22). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+  group 4 is done: the owner tests it on the test site. S2 and S3 are done: our kernel joins and cuts bodies with flat and round faces. Next: W1, 3D has the whole window ([the order](#the-order-six-groups-v123-owner-2026-12-22)). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -68,7 +68,16 @@ The owner tests now.
 | Step | Work | Done when |
 |---|---|---|
 | S2 | Union, cut and common of flat faces, on bodies that may have curved ones elsewhere | Done 2026-12-23: the arched-frame qualification passes on our kernel, exchange files aside (K5); the frame cut from a box equals the swept one, edge by edge and by name; blocks a hair apart give a checked body or a named refusal ([KERNEL](docs/KERNEL.md#k2b-union-cut-and-common)). |
-| S3 | Cuts through curved faces | A round column and a curved wall with an opening match closed forms and OCCT. |
+| S3 | Cuts through curved faces | Done 2026-12-23: a slotted round column and a curved wall with a door and a window match closed forms (1e-12) and OCCT (1e-9). Cuts that slant to a round face are refused by name until K3. |
+| S3b | A cut round face drawn | A curved wall with a window shows in 3D without gaps, its triangles' area within the bow asked for. Nothing in the page cuts a round face yet, so it can wait for the first that does. |
+
+**The window** (V125 to V127, owner, 2026-12-23; after S3, before group 6). The basics first, set-ups for a project's phase only after them.
+
+| Step | Work | Done when |
+|---|---|---|
+| W1 | 3D has the whole window | The switch changes the whole window both ways and each mode keeps its place; 3D shows only keys that work there; an edit made in 2D shows in 3D after the switch. |
+| W2 | Views to choose from | 2D: the plans, sections and elevations of the project, one tap each. 3D: top, front, side, bird's eye and eye level, the last in perspective; a view can be named and kept. |
+| W3 | The window split | Researched and designed first. Two to four parts, each with any 2D or 3D view; a change shows in all of them; the set-up is there again after a reload. |
 
 **6. Apart from the rest**
 
