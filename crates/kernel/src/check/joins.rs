@@ -1,10 +1,10 @@
 //! Incidence: faces join in edges and edges in vertices, without a look at where anything lies.
 
 use super::settled;
-use crate::body::{Arc, Body, Coedge, Face};
+use crate::body::{Arc, Body, Coedge, Course, Face};
 use crate::draft::{Draft, Step};
 use crate::fault::Fault;
-use ludwig_math::curve::Arc3;
+use crate::oval::Turn;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::in_model_space;
 
@@ -55,10 +55,8 @@ fn arcs(draft: &Draft) -> Result<Vec<Arc>, Vec<Fault>> {
     for (arc, a) in draft.arcs.iter().enumerate() {
         let [from, to] = a.ends.map(|v| draft.vertices[v]);
         // Its far end on it, both ends level with its centre.
-        let on = |c: &Arc3| {
-            [from, to].iter().all(|v| c.distance(v.at) <= v.tol.mm()) && in_model_space(c.circle.frame.origin)
-        };
-        match Arc3::between(a.center, a.axis, from.at, to.at).filter(on) {
+        let on = |c: &Course| [from, to].iter().all(|v| c.distance(v.at) <= v.tol.mm()) && in_model_space(a.center);
+        match Turn::from(a).between(from.at, to.at).filter(on) {
             Some(curve) => arcs.push(Arc { curve, ends: a.ends }),
             None => faults.push(Fault::Arc { arc }),
         }

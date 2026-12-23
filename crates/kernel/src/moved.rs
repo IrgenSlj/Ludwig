@@ -2,14 +2,16 @@
 //! The parts keep their numbers and their joins: a corner goes to where its moved faces meet, and an edge stays between its two
 //! faces. Where a face or an edge would be used up the body has no such copy, and that is refused by name.
 
-use crate::body::Body;
+use crate::body::{Body, Course};
 use crate::boolean::{Join, Joined, Refusal, join};
 use crate::draft::{Cylinder, Meridian, Surface, Turned};
 use crate::fault::{Fault, Part};
+use crate::oval::Turn;
 use crate::turned::half;
 use ludwig_math::curve::{Circle2, Line2, Plane};
 use ludwig_math::tol::{MAX_TOL, RESOLUTION, Tol};
 use ludwig_math::vec::{Point3, Vec3};
+use std::f64::consts::PI;
 use std::fmt;
 
 /// Why a body's faces cannot be moved so far.
@@ -128,13 +130,32 @@ impl Body {
             let off = on.iter().fold(vertex.tol.mm(), |t, s| t.max(s.off(vertex.at) + 0.01 * RESOLUTION));
             vertex.tol = Tol::new(off.min(MAX_TOL)).ok_or(Unmoved::Apart { vertex: v })?;
         }
+        let faces: Vec<Surface> = draft.faces.iter().map(|f| f.surface).collect();
         for (i, a) in draft.arcs.iter_mut().enumerate() {
             // An arc keeps its axis, and goes along it with its ends.
             let old = &self.arcs[i];
+            if a.oval.is_some() {
+                // It lies where its two faces now meet, and runs the way it did.
+                let turn = self.oval_faces(i).and_then(|[f, g]| {
+                    let (Surface::Plane(p), Surface::Cylinder(c)) = (faces[f], faces[g]) else { return None };
+                    Turn::cut(&c, &p)
+                });
+                let turn = turn.ok_or(Unmoved::Gone(Part::Arc(i)))?;
+                let axis = if turn.axis.dot(a.axis) > 0.0 { turn.axis } else { -turn.axis };
+                (a.center, a.axis, a.oval) = (turn.center, axis, turn.oval);
+                let [p, q] = a.ends.map(|v| draft.vertices[v].at);
+                let sweep = |c: &Course| if let Course::Oval(arc) = c { arc.sweep } else { 0.0 };
+                // One that has shrunk past nothing goes nearly all the way round instead.
+                let now = Turn::from(&*a).between(p, q).map_or(0.0, |c| sweep(&c));
+                if now <= 0.0 || (now - sweep(&old.curve)).abs() >= PI {
+                    return Err(Unmoved::Gone(Part::Arc(i)));
+                }
+                continue;
+            }
             let [p, q] = a.ends.map(|v| draft.vertices[v].at);
             let level = |p: Point3| a.center + a.axis * (p - a.center).dot(a.axis.vec());
             a.center = level(p).lerp(level(q), 0.5);
-            let was = self.vertices[a.ends[0]].at - old.curve.circle.frame.origin;
+            let was = self.vertices[a.ends[0]].at - Turn::of(&old.curve, true).center;
             if (p - a.center).dot(was) <= 0.0 {
                 return Err(Unmoved::Gone(Part::Arc(i)));
             }
@@ -147,6 +168,14 @@ impl Body {
             }
         }
         Body::new(draft).map_err(|faults| Unmoved::Unsound(faults.into_iter().next().unwrap_or(Fault::Empty)))
+    }
+
+    /// The flat face and the cylinder that meet in an ellipse.
+    fn oval_faces(&self, arc: usize) -> Option<[usize; 2]> {
+        let c = self.coedges.iter().find(|c| c.arc == Some(arc))?;
+        let faces = [c.face, self.coedges[c.twin].face];
+        let flat = |f: usize| matches!(self.faces[f].surface, Surface::Plane(_));
+        Some(if flat(faces[0]) { faces } else { [faces[1], faces[0]] })
     }
 
     /// Where a vertex on the axis of a turned face goes: along that axis. There the face looks no way of its own.

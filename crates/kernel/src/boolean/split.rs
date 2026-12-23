@@ -4,21 +4,20 @@
 use super::contact::{Contacts, Node};
 use super::meet::{Common, coincide, common};
 use super::{OPERANDS, Refusal};
+use crate::body::Course;
+use crate::oval::Turn;
 use crate::parts::{On, Parts};
 use crate::surface::{Chart, Flat, holds};
-use ludwig_math::area::{Span, loop_area};
-use ludwig_math::curve::Arc3;
-use ludwig_math::num::atan2;
+use ludwig_math::area::Span;
 use ludwig_math::predicates::{Orientation, orient2d};
 use ludwig_math::sorted::sort_by;
-use ludwig_math::tol::{MAX_TOL, Tol};
-use ludwig_math::vec::{Dir3, Point2, Point3};
+use ludwig_math::vec::{Point2, Point3};
 
-/// An edge between two nodes, the lower first, and the arc it follows from there if it is not straight.
+/// An edge between two nodes, the lower first, and the curve it follows from there if it is not straight.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Strand {
     pub ends: [usize; 2],
-    pub arc: Option<Arc3>,
+    pub arc: Option<Course>,
 }
 
 /// One use of a strand, by its number.
@@ -32,20 +31,6 @@ pub(super) struct Half {
 impl Half {
     pub fn back(self) -> Half {
         Half { from: self.to, to: self.from, ..self }
-    }
-}
-
-/// The way an edge goes round: counter-clockwise about an axis.
-#[derive(Clone, Copy, Debug)]
-pub(super) struct Turn {
-    pub center: Point3,
-    pub axis: Dir3,
-}
-
-impl Turn {
-    pub fn of(arc: &Arc3, forward: bool) -> Turn {
-        let z = arc.circle.frame.z();
-        Turn { center: arc.circle.frame.origin, axis: if forward { z } else { -z } }
     }
 }
 
@@ -127,7 +112,7 @@ impl Split<'_, '_> {
         let ends = [a.min(b), a.max(b)];
         let arc = turn.and_then(|t| {
             let axis = if a < b { t.axis } else { -t.axis };
-            Arc3::between(t.center, axis, self.nodes[ends[0]].at, self.nodes[ends[1]].at)
+            Turn { axis, ..t }.between(self.nodes[ends[0]].at, self.nodes[ends[1]].at)
         });
         let near = 2.0 * (self.nodes[a].tol + self.nodes[b].tol);
         let same = |s: &usize| match (&arc, &self.strands[*s]) {
@@ -162,10 +147,7 @@ impl Split<'_, '_> {
             let [p, q] = [0, 1].map(|i: usize| side.body.vertices[joint.ends[i]].at);
             let along = |n: &usize| match arc {
                 None => (self.nodes[*n].at - p).dot(q - p),
-                Some(a) => {
-                    let l = a.curve.circle.frame.to_uv(self.nodes[*n].at);
-                    a.curve.within(atan2(l.y, l.x)) * if forward { 1.0 } else { -1.0 }
-                }
+                Some(a) => a.curve.place(self.nodes[*n].at) * if forward { 1.0 } else { -1.0 },
             };
             sort_by(&mut between, |m, n| along(m).total_cmp(&along(n)));
             let [a, b] = joint.ends.map(|v| of[v]);
@@ -278,13 +260,12 @@ impl Split<'_, '_> {
                 loops.push(l);
             }
         }
-        let loose = Tol::new(MAX_TOL).expect("the widest tolerance there is");
         let (mut out, mut holes): (Vec<(f64, Flat, Loops)>, Loops) = (vec![], vec![]);
         for l in loops {
             let flat = self.flat(&chart, &l);
             // A line walked there and back has no area: a hole of nothing.
             let slit = l.iter().all(|h| l.contains(&h.back()));
-            match loop_area(&flat.points, &flat.spans, loose).ok().filter(|a| *a > 0.0 && !slit) {
+            match flat.area().filter(|a| *a > 0.0 && !slit) {
                 Some(area) => out.push((area, flat, vec![l])),
                 None => holes.push(l),
             }
@@ -299,8 +280,8 @@ impl Split<'_, '_> {
         Ok(out.into_iter().map(|o| o.2).collect())
     }
 
-    /// The arc a use follows, and whether it goes the way the arc is stored.
-    pub fn arc(&self, h: Half) -> Option<(Arc3, bool)> {
+    /// The curve a use follows, and whether it goes the way that is stored.
+    pub fn arc(&self, h: Half) -> Option<(Course, bool)> {
         self.strands[h.strand].arc.map(|a| (a, h.from < h.to))
     }
 
@@ -318,10 +299,7 @@ impl Split<'_, '_> {
             let to = self.nodes[h.to].at;
             return at.lerp(to, far / at.distance(to));
         };
-        let half = far / (2.0 * arc.circle.radius);
-        let angle = 2.0 * atan2(half, ((1.0 - half) * (1.0 + half)).max(0.0).sqrt());
-        let (start, there) = if forward { (0.0, angle) } else { (arc.sweep, arc.sweep - angle) };
-        at + (arc.at(there) - arc.at(start))
+        at + arc.reaches(far, forward)
     }
 
     pub fn flat(&self, chart: &Chart, l: &[Half]) -> Flat {
@@ -330,10 +308,12 @@ impl Split<'_, '_> {
         let place = |n: usize| chart.flat(self.nodes[n].at);
         let tip = |n: usize| chart.tip(self.nodes[n].at, self.nodes[n].tol);
         if !l.iter().any(|h| tip(h.from)) {
+            let wave = |(i, h): (usize, &Half)| Some((i, chart.wave(&self.arc(*h)?.0)?));
             return Flat {
                 points: l.iter().map(|h| place(h.from)).collect(),
                 spans: l.iter().map(span).collect(),
                 closed: true,
+                waves: l.iter().enumerate().filter_map(wave).collect(),
             };
         }
         // At a tip an edge has no angle of its own but its middle's, and the face is as wide there as elsewhere.
@@ -346,7 +326,7 @@ impl Split<'_, '_> {
                 points.push(end(h.to));
             }
         }
-        Flat { spans: vec![Span::Line; points.len()], points, closed: true }
+        Flat { spans: vec![Span::Line; points.len()], points, closed: true, waves: vec![] }
     }
 }
 

@@ -81,9 +81,13 @@ fn two_bodies_stand_apart_touch_or_clash() {
         assert!(matches!(found, Stand::Touching(Gap { distance, .. }) if distance <= 1e-6), "{found:?}");
     }
     assert!(matches!(stand(&here, &slab(10.0, 0.0, 10.5)), Some(Stand::Apart(g)) if g.distance == 0.5));
-    // A pin that goes in at a slant: they meet, and how much they share is not told.
+    // A pin that goes in at a slant shares a longer piece of itself.
     let lean = Transform::rotation(Point3::new(5.0, 5.0, 5.0), Dir3::X, 17.0);
-    let found = stand(&here, &pin(5.0, 5.0, 2.0).placed(&lean).unwrap());
+    let long = Body::new(round_prism(&circle(5.0, 5.0, 2.0), &[], -20.0, 50.0)).unwrap();
+    let leaning = long.placed(&lean).unwrap();
+    close(volume(&leaning), 40.0 * PI / 17f64.to_radians().cos());
+    // Two that cross meet, and how much they share is not told.
+    let found = stand(&pin(5.0, 5.0, 3.0), &leaning);
     assert!(matches!(found, Some(Stand::Unjudged(_))), "{found:?}");
 }
 

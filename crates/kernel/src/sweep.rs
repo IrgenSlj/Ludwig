@@ -64,8 +64,13 @@ pub fn sweep(rings: &[Vec<(Point2, Span)>], frame: &Frame, depth: f64, tol: Tol)
                     arcs.push(Some(draft.arcs.len()));
                     let axis = if ccw { frame.z() } else { -frame.z() };
                     let foot = frame.at_uv(center);
-                    draft.arcs.push(DraftArc { center: foot, axis, ends: [o + span, o + next] });
-                    draft.arcs.push(DraftArc { center: foot + rise, axis, ends: [o + n + span, o + n + next] });
+                    draft.arcs.push(DraftArc { center: foot, axis, ends: [o + span, o + next], oval: None });
+                    draft.arcs.push(DraftArc {
+                        center: foot + rise,
+                        axis,
+                        ends: [o + n + span, o + n + next],
+                        oval: None,
+                    });
                     let axis = Frame::new(foot, frame.z(), Some(frame.x()));
                     Surface::Cylinder(Cylinder { axis, radius: center.distance(points[span]), hollow: ccw != forward })
                 }

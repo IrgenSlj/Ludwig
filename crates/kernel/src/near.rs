@@ -1,12 +1,15 @@
 //! Distances between points and edges in space.
 
 use crate::body::Course;
-use ludwig_math::curve::{Arc3, Circle2, Line2};
+use crate::oval::crossings;
+use ludwig_math::curve::{Circle2, Line2};
 use ludwig_math::intersect::{Hits2, PlaneCircle, circle_circle_2d, line_circle_2d, plane_circle};
 use ludwig_math::interval::Box3;
+use ludwig_math::num::atan2;
+use ludwig_math::oval::{Form, OvalArc};
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{RESOLUTION, Tol};
-use ludwig_math::vec::{Point2, Point3, Vec3};
+use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
 
 /// Every pair of a box of the first list and one of the second that meet, by their places, in the order of the lists.
 /// Found by going along x.
@@ -57,6 +60,7 @@ impl Course {
         match self {
             Course::Straight(s) => point_segment(p, *s),
             Course::Round(a) => a.distance(p),
+            Course::Oval(a) => a.distance(p),
         }
     }
 
@@ -71,6 +75,10 @@ impl Course {
                 let (at, (low, high)) = (arc.circle.frame.origin.to_vec().dot(n), arc.reach(n));
                 (at + low, at + high)
             }
+            Course::Oval(arc) => {
+                let (at, (low, high)) = (arc.center.to_vec().dot(n), arc.reach(n));
+                (at + low, at + high)
+            }
         }
     }
 
@@ -79,6 +87,7 @@ impl Course {
         match self {
             Course::Straight([a, b]) => a.lerp(*b, t),
             Course::Round(arc) => arc.at(arc.sweep * t),
+            Course::Oval(arc) => arc.at(arc.from + arc.sweep * t),
         }
     }
 
@@ -86,6 +95,7 @@ impl Course {
         match self {
             Course::Straight([a, b]) => a.lerp(*b, 0.5),
             Course::Round(a) => a.middle(),
+            Course::Oval(a) => a.middle(),
         }
     }
 
@@ -93,12 +103,17 @@ impl Course {
         match self {
             Course::Straight(s) => Box3::around(*s).expect("two points"),
             Course::Round(a) => a.bounds(),
+            Course::Oval(a) => a.bounds(),
         }
     }
 
     /// The angles of the whole of it; a straight edge has none.
     fn whole(&self) -> [f64; 2] {
-        if let Course::Round(a) = self { [0.0, a.sweep] } else { [0.0; 2] }
+        match self {
+            Course::Straight(_) => [0.0; 2],
+            Course::Round(a) => [0.0, a.sweep],
+            Course::Oval(a) => [a.from, a.from + a.sweep],
+        }
     }
 
     /// The chord of the part between two angles, and how far the edge bows out from it.
@@ -106,6 +121,7 @@ impl Course {
         match self {
             Course::Straight(s) => (*s, 0.0),
             Course::Round(a) => ([a.at(from), a.at(to)], a.bow(to - from)),
+            Course::Oval(a) => ([a.at(from), a.at(to)], a.bow(to - from)),
         }
     }
 }
@@ -133,16 +149,25 @@ pub(crate) fn nears(a: &Course, b: &Course, limit: f64) -> bool {
     false
 }
 
-/// Whether two edges that share the vertex at `from`, one of them an arc, come together again after they have parted,
-/// other than at their other ends if they share those too.
-pub(crate) fn again(arc: &Arc3, other: &Course, from: Point3, both: bool, limit: f64) -> bool {
-    let round = Course::Round(*arc);
+/// Whether two edges that share the vertex at `from`, one of them curved, come together again after they have parted, other than at
+/// their other ends if they share those too, at `to`.
+pub(crate) fn again(one: &Course, other: &Course, from: Point3, to: Option<Point3>, limit: f64) -> bool {
     // Two arcs of one circle, or an arc and a chord that hardly part.
-    if round.distance(other.middle()) <= limit || other.distance(round.middle()) <= limit {
+    if one.distance(other.middle()) <= limit || other.distance(one.middle()) <= limit {
         return true;
     }
+    let (arc, other) = match (one, other) {
+        (Course::Oval(oval), other) | (other, Course::Oval(oval)) => {
+            let own = Course::Oval(*oval);
+            let fresh = |p: Point3, end: Point3| own.parted(end, p, |q| other.distance(q) > limit);
+            let places = crossings(oval, other, limit);
+            return places.into_iter().any(|p| fresh(p, from) && to.is_none_or(|to| fresh(p, to)));
+        }
+        (Course::Round(arc), other) | (other, Course::Round(arc)) => (arc, other),
+        _ => return false,
+    };
     // An arc and a straight edge, or two arcs, meet twice at most.
-    if both {
+    if to.is_some() {
         return false;
     }
     let frame = &arc.circle.frame;
@@ -164,18 +189,81 @@ pub(crate) fn again(arc: &Arc3, other: &Course, from: Point3, both: bool, limit:
             }
             _ => vec![],
         },
+        Course::Oval(_) => vec![],
     };
     places.into_iter().any(|p| {
         let on = arc.distance(p) <= limit && other.distance(p) <= limit;
-        on && parted(arc, from, p, |q| other.distance(q) > limit)
+        on && Course::Round(*arc).parted(from, p, |q| other.distance(q) > limit)
     })
 }
 
-/// Whether an arc leaves something between two of its points: half way along it, by `off`.
-pub(crate) fn parted(arc: &Arc3, a: Point3, b: Point3, off: impl Fn(Point3) -> bool) -> bool {
-    let angle = |p: Point3| Circle2 { center: Point2::ORIGIN, radius: 1.0 }.angle_of(arc.circle.frame.to_uv(p));
-    // An end may lie a rounding before the start.
-    off(arc.at(0.5 * (arc.within(angle(a)) + arc.within(angle(b)))))
+impl Course {
+    /// A curved one as a part of an ellipse; a circle has two half axes of one length.
+    pub fn oval(&self) -> Option<OvalArc> {
+        match self {
+            Course::Straight(_) => None,
+            Course::Round(arc) => {
+                let (f, r) = (&arc.circle.frame, arc.circle.radius);
+                Some(OvalArc { center: f.origin, long: f.x() * r, short: f.y() * r, from: 0.0, sweep: arc.sweep })
+            }
+            Course::Oval(arc) => Some(*arc),
+        }
+    }
+
+    /// How far along it, by its own measure, the point of it nearest to another lies.
+    pub fn place(&self, p: Point3) -> f64 {
+        match self {
+            Course::Straight([a, b]) => (p - *a).dot(*b - *a),
+            Course::Round(arc) => {
+                let l = arc.circle.frame.to_uv(p);
+                arc.within(atan2(l.y, l.x))
+            }
+            Course::Oval(arc) => arc.nearest(p),
+        }
+    }
+
+    /// The way from its start, or from its end back, to the first point of it that lies this far from there as the crow flies.
+    pub fn reaches(&self, far: f64, forward: bool) -> Vec3 {
+        let (start, there) = match self {
+            Course::Straight([a, b]) => {
+                let way = if forward { *b - *a } else { *a - *b };
+                return way * (far / way.length());
+            }
+            Course::Round(arc) => {
+                let half = far / (2.0 * arc.circle.radius);
+                let angle = 2.0 * atan2(half, ((1.0 - half) * (1.0 + half)).max(0.0).sqrt());
+                let [start, there] = if forward { [0.0, angle] } else { [arc.sweep, arc.sweep - angle] };
+                (arc.at(start), arc.at(there))
+            }
+            Course::Oval(arc) => {
+                let start = if forward { arc.from } else { arc.from + arc.sweep };
+                let o = arc.at(start);
+                let squares = [Dir3::X, Dir3::Y, Dir3::Z].map(|d| (1.0, d.vec())).to_vec();
+                let mut stops = arc.stops(&Form { origin: o, squares, line: Vec3::ZERO, level: -far * far });
+                if !forward {
+                    stops.reverse();
+                }
+                // The place itself is among them, to a rounding.
+                let there = stops.into_iter().map(|t| arc.at(t)).find(|p| p.distance(o) >= far * (1.0 - 1e-9));
+                (o, there.unwrap_or(arc.at(if forward { arc.from + arc.sweep } else { arc.from })))
+            }
+        };
+        there - start
+    }
+
+    /// Whether it leaves something between two of its points: half way along it, by `off`.
+    pub fn parted(&self, a: Point3, b: Point3, off: impl Fn(Point3) -> bool) -> bool {
+        match self {
+            Course::Straight(_) => off(a.lerp(b, 0.5)),
+            Course::Round(arc) => {
+                let one = Circle2 { center: Point2::ORIGIN, radius: 1.0 };
+                let angle = |p: Point3| one.angle_of(arc.circle.frame.to_uv(p));
+                // An end may lie a rounding before the start.
+                off(arc.at(0.5 * (arc.within(angle(a)) + arc.within(angle(b)))))
+            }
+            Course::Oval(arc) => off(arc.at(0.5 * (arc.nearest(a) + arc.nearest(b)))),
+        }
+    }
 }
 
 #[cfg(test)]

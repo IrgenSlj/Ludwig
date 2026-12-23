@@ -230,6 +230,18 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   little, which measures another section than the one asked for.
 - **Would reverse:** a drawing rule that needs both sides of the plane at once. Then the caller takes both cuts.
 
+## A solid's edge may be a part of an ellipse (F3b, 2026-12-23)
+
+- **Decision:** an edge is straight, round or a part of an ellipse, and each answers the same questions: nearest point, box, reach,
+  crossing, half way. The ellipse is kept by its centre, axis, long half axis and the length of the short one, and bounds flat faces
+  and cylinders alone. Seen along the cylinder its angle is the angle round the axis, so unrolled it is one wave that only runs forward.
+- **Why:** where an ellipse meets a plane, a cylinder, a cone, a ball or another edge is one equation of the second degree in the
+  cosine and sine of that angle, so one solver answers all. Area and volume need no new formula: the wave is a side of the unrolled face.
+- **Evidence:** [KERNEL](../KERNEL.md#k2b-union-cut-and-common).
+- **Price:** the 3D module grows from 354 to 368 KB gzipped; its limit goes from 352 to 376 KiB. Results of round bodies moved in their last bits.
+- **Rejected:** arcs or cubics near the ellipse: the two faces would no longer lie on their edge, and the checks would need a looser limit.
+- **Left:** two cylinders at an angle and slanting cuts through cones, balls and rings. Their edges need the curve itself.
+
 ## An open cut of a cone is kept as cubics (F3b, 2026-12-23)
 
 - **Decision:** a cone cut at a slant gives an ellipse by its own numbers, or a parabola or hyperbola as a chain of cubics through
@@ -282,8 +294,8 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   Exact signs on the planes alone: a hipped roof turned by any angle has corners no plane passes exactly.
 - **Round faces (S3, 2026-12-23).** The same holds for them: where an arc crosses or just touches an edge or a face is a node. A round
   face is sorted unrolled, where its edges are straight. Pieces that leave a node in one direction are told apart a little farther on, half
-  way to the nearer end. A curve that no node can stand for, an ellipse or two round faces at an angle, is refused by name.
-- **Would reverse:** cuts along ellipses (K3), if they need a contact no point can stand for.
+  way to the nearer end. Ellipses (F3b) needed nothing else: each contact is still a point. Two round faces at an angle are refused by name.
+- **Would reverse:** a contact no point can stand for.
 
 ## An edge may be an arc, and no face goes right round (S1, 2026-12-22)
 

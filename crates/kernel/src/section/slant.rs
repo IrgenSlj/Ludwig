@@ -5,6 +5,7 @@
 use super::turned::Pieces;
 use super::{Cut, CutArc, Hit, Unclear, sorted};
 use crate::draft::{Cylinder, Meridian, Turned};
+use crate::oval::STEEP;
 use crate::surface::{Chart, covers};
 use ludwig_math::area::arc_sweep;
 use ludwig_math::curve::Arc3;
@@ -15,9 +16,6 @@ use ludwig_math::tol::{EXTENT, RESOLUTION};
 use ludwig_math::transform::Frame;
 use ludwig_math::vec::{Point2, Point3, Vec2, Vec3};
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
-
-/// An ellipse this much longer than wide is no longer told from two straight lines by corners that lie a resolution off.
-const STEEP: f64 = 1e4;
 
 impl Cut<'_> {
     /// The cuts of a cylinder's edges in order, and the whole ellipse the plane cuts from it.

@@ -5,12 +5,12 @@
 
 use crate::body::{Body, Course, Face};
 use crate::draft::{Cylinder, Surface, Turned};
+use crate::oval::Wave;
 use crate::turned::{RADIAN, half, spoke};
-use ludwig_math::area::{Span, loop_winding};
-use ludwig_math::curve::Arc3;
+use ludwig_math::area::{Span, loop_area, loop_winding};
 use ludwig_math::interval::Box3;
 use ludwig_math::num::atan2;
-use ludwig_math::tol::{REACH, RESOLUTION};
+use ludwig_math::tol::{MAX_TOL, REACH, RESOLUTION, Tol};
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec2, Vec3};
 use std::f64::consts::TAU;
 
@@ -29,6 +29,55 @@ pub(crate) struct Flat {
     pub spans: Vec<Span>,
     /// Whether it comes back to where it started, and not a turn farther round.
     pub closed: bool,
+    /// On a cylinder, the edges that are parts of an ellipse, in order.
+    pub waves: Vec<(usize, Wave)>,
+}
+
+impl Flat {
+    /// The edge as a wave, if it is one.
+    pub fn wave(&self, edge: usize) -> Option<&Wave> {
+        self.waves.iter().find(|w| w.0 == edge).map(|w| &w.1)
+    }
+
+    /// Each edge from its first point to the next, with its wave.
+    fn edges(&self) -> impl Iterator<Item = ([Point2; 2], Option<&Wave>)> {
+        let next = self.points.iter().cycle().skip(1);
+        self.points.iter().zip(next).enumerate().map(|(i, (a, b))| ([*a, *b], self.wave(i)))
+    }
+
+    /// The area it goes round, above zero when counter-clockwise. `None` when an arc's ends do not lie on it.
+    pub fn area(&self) -> Option<f64> {
+        if self.waves.is_empty() {
+            let loose = Tol::new(MAX_TOL).expect("the widest tolerance there is");
+            return loop_area(&self.points, &self.spans, loose).ok();
+        }
+        let under = |([a, b], wave): ([Point2; 2], Option<&Wave>)| {
+            wave.map_or(0.5 * (a.y + b.y) * (b.x - a.x), |w| w.under(a.x, b.x))
+        };
+        Some(-self.edges().map(under).sum::<f64>())
+    }
+
+    /// How often it goes round a point.
+    fn winding(&self, q: Point2) -> i32 {
+        if self.waves.is_empty() {
+            return loop_winding(&self.points, &self.spans, q);
+        }
+        self.passes(q.x).filter(|(y, _)| *y > q.y).map(|(_, way)| way).sum()
+    }
+
+    /// Where an upright line meets its edges, and 1 for each that goes back there or -1 for each that goes on. Each edge runs
+    /// forward or back or upright, so the line meets it once or not at all.
+    fn passes(&self, x: f64) -> impl Iterator<Item = (f64, i32)> {
+        self.edges().filter(move |([a, b], _)| (a.x <= x) != (b.x <= x)).map(move |([a, b], wave)| {
+            let y = wave.map_or_else(|| a.y + (b.y - a.y) * ((x - a.x) / (b.x - a.x)), |w| w.at(x));
+            (y, if a.x > b.x { 1 } else { -1 })
+        })
+    }
+
+    /// How high an upright line meets its edges, in no order.
+    pub fn heights(&self, x: f64) -> impl Iterator<Item = f64> {
+        self.passes(x).map(|(y, _)| y)
+    }
 }
 
 impl Cylinder {
@@ -97,29 +146,30 @@ impl Body {
         normal: ludwig_math::vec::Vec3,
     ) -> Flat {
         let points = self.ring(&l).map(|v| uv(self.vertices[v].at)).collect();
-        let span = |c: usize| match self.course(c) {
-            Course::Straight(_) => Span::Line,
-            Course::Round(arc) => {
-                let frame = &arc.circle.frame;
-                Span::Arc { center: uv(frame.origin), ccw: (frame.z().vec().dot(normal) > 0.0) == self.along(c) }
-            }
-        };
-        Flat { points, spans: l.map(span).collect(), closed: true }
+        let span = |c: usize| on_plane(&self.course(c), self.along(c), normal, &uv);
+        Flat { points, spans: l.map(span).collect(), closed: true, waves: vec![] }
     }
 
     fn on_cylinder(&self, l: std::ops::Range<usize>, c: &Cylinder, near: f64) -> Flat {
-        let mut points: Vec<Point2> = vec![];
+        let (mut points, mut waves): (Vec<Point2>, _) = (vec![], vec![]);
         let mut x = c.unrolled(self.vertices[self.coedges[l.start].from].at, near).x;
         for i in l.clone() {
             points.push(c.unrolled(self.vertices[self.coedges[i].from].at, x));
             x = points[points.len() - 1].x;
-            if let Course::Round(arc) = self.course(i) {
-                let up = arc.circle.frame.z().dot(c.axis.z()) > 0.0;
-                x += arc.sweep * c.radius * c.way() * if up == self.along(i) { 1.0 } else { -1.0 };
-            }
+            let (normal, sweep) = match self.course(i) {
+                Course::Straight(_) => continue,
+                Course::Round(arc) => (arc.circle.frame.z().vec(), arc.sweep),
+                Course::Oval(arc) => {
+                    let normal = arc.long.cross(arc.short);
+                    waves.push((points.len() - 1, Wave::new(c, arc.center, normal)));
+                    (normal, arc.sweep)
+                }
+            };
+            let up = normal.dot(c.axis.z().vec()) > 0.0;
+            x += sweep * c.radius * c.way() * if up == self.along(i) { 1.0 } else { -1.0 };
         }
         let closed = (x - points[0].x).abs() < 0.5 * c.round();
-        Flat { spans: vec![Span::Line; points.len()], points, closed }
+        Flat { spans: vec![Span::Line; points.len()], points, closed, waves }
     }
 
     /// Where a turned face reaches its axis it has no angle of its own. In these coordinates it is as wide there as elsewhere,
@@ -152,7 +202,7 @@ impl Body {
         let off = last.map_or(Vec2::ZERO, |(p, _)| p - points[0]);
         let closed =
             off.y.abs() < 0.5 * t.meridian.round() && (off.x.abs() < 0.5 * round || pole(self.coedges[l.start].from));
-        Flat { spans: vec![Span::Line; points.len()], points, closed }
+        Flat { spans: vec![Span::Line; points.len()], points, closed, waves: vec![] }
     }
 
     /// How far an edge of a turned face goes in the face's coordinates: round the axis, or along the meridian.
@@ -173,6 +223,8 @@ impl Body {
                 let ccw = n.vec().dot(out.cross(z.vec())) > 0.0;
                 Vec2::new(0.0, ways(ccw == t.meridian.ccw()) * arc.circle.radius)
             }
+            // None is an edge of a turned face.
+            Course::Oval(_) => Vec2::ZERO,
         }
     }
 
@@ -199,6 +251,21 @@ impl Body {
     pub(crate) fn face_box(&self, face: &Face, flat: &[Flat]) -> Box3 {
         let [x, y, z] = [Dir3::X, Dir3::Y, Dir3::Z].map(|n| self.reach(face, flat, n.vec()));
         Box3 { min: Point3::new(x.0, y.0, z.0), max: Point3::new(x.1, y.1, z.1) }
+    }
+}
+
+/// An edge in a plane's coordinates, by whether it is followed the way it is stored.
+fn on_plane(edge: &Course, along: bool, normal: Vec3, uv: impl Fn(Point3) -> Point2) -> Span {
+    match edge {
+        Course::Straight(_) => Span::Line,
+        Course::Round(arc) => {
+            let frame = &arc.circle.frame;
+            Span::Arc { center: uv(frame.origin), ccw: (frame.z().vec().dot(normal) > 0.0) == along }
+        }
+        Course::Oval(arc) => {
+            let way = arc.way(uv(arc.center), |v| uv(arc.center + v) - uv(arc.center));
+            Span::Free { way: if along { way } else { way.reversed() } }
+        }
     }
 }
 
@@ -254,14 +321,19 @@ impl<'a> Chart<'a> {
         }
     }
 
-    /// An arc on the surface, by whether it is followed the way it is stored.
-    pub fn span(&self, arc: &Arc3, along: bool) -> Span {
+    /// An edge on the surface, by whether it is followed the way it is stored.
+    pub fn span(&self, edge: &Course, along: bool) -> Span {
         match self.surface {
-            Surface::Plane(plane) => {
-                let up = arc.circle.frame.z().dot(plane.normal()) > 0.0;
-                Span::Arc { center: plane.to_uv(arc.circle.frame.origin), ccw: up == along }
-            }
+            Surface::Plane(plane) => on_plane(edge, along, plane.normal().vec(), |p| plane.to_uv(p)),
             Surface::Cylinder(_) | Surface::Turned(_) => Span::Line,
+        }
+    }
+
+    /// A part of an ellipse on an unrolled cylinder.
+    pub fn wave(&self, edge: &Course) -> Option<Wave> {
+        match (self.surface, edge) {
+            (Surface::Cylinder(c), Course::Oval(arc)) => Some(Wave::new(c, arc.center, arc.long.cross(arc.short))),
+            _ => None,
         }
     }
 }
@@ -272,7 +344,7 @@ pub(crate) fn covers(surface: &Surface, flat: &[Flat], p: Point3) -> bool {
 }
 
 pub(crate) fn holds(flat: &[Flat], q: Point2) -> bool {
-    flat.iter().map(|l| loop_winding(&l.points, &l.spans, q)).sum::<i32>() != 0
+    flat.iter().map(|l| l.winding(q)).sum::<i32>() != 0
 }
 
 /// A point of the unrolled cylinder, in space.

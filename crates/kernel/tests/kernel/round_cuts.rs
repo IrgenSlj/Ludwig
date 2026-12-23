@@ -282,7 +282,7 @@ fn a_turned_section_with_an_arc_has_the_same_bits_everywhere() {
     let s = cut(&b, &plane).unwrap();
     let last = s.loops.last().unwrap().points.last().unwrap();
     let bits = [s.area, last.x, last.y, last.z].map(f64::to_bits);
-    let pinned = [0x40f5_c077_4557_df6a, 0x4086_5f19_adae_b14b, 0x409a_c73e_a6ae_1a2c, 0x4052_7495_546f_aa72];
+    let pinned = [0x40f5_c077_4557_df69, 0x4086_5f19_adae_b14b, 0x409a_c73e_a6ae_1a2c, 0x4052_7495_546f_aa72];
     assert_eq!(bits, pinned, "{bits:#x?}");
 }
 

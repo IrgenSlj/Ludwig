@@ -6,7 +6,8 @@ use crate::band::{apart, misses};
 use crate::body::Course;
 use crate::check::{Way, leaves, meets};
 use crate::fault::Part;
-use crate::near::{close, nears, parted};
+use crate::near::{close, nears};
+use crate::oval;
 use crate::parts::{On, Parts};
 use crate::turned::ends;
 use ludwig_math::curve::{Arc3, Circle2, Line2};
@@ -154,12 +155,20 @@ impl Finder<'_, '_> {
         shared.dedup();
         let pair = [On::Edge(e), On::Edge(g)];
         let (Course::Straight(s), Course::Straight(t)) = (a, b) else {
-            let ((Course::Round(arc), other) | (other, Course::Round(arc))) = (a, b) else { return Ok(()) };
-            let fresh = |p: &Point3| {
-                let old = |n: &usize| !parted(&arc, self.found.nodes[*n].at, *p, |q| other.distance(q) > limit);
-                arc.distance(*p) <= limit && other.distance(*p) <= limit && !shared.iter().any(old)
+            let (one, other, places) = match (a, b) {
+                (Course::Oval(oval), other) | (other, Course::Oval(oval)) => {
+                    (Course::Oval(oval), other, oval::crossings(&oval, &other, limit))
+                }
+                (Course::Round(arc), other) | (other, Course::Round(arc)) => {
+                    (Course::Round(arc), other, crossings(&arc, &other, limit))
+                }
+                _ => return Ok(()),
             };
-            let places: Vec<Point3> = crossings(&arc, &other, limit).into_iter().filter(fresh).collect();
+            let fresh = |p: &Point3| {
+                let old = |n: &usize| !one.parted(self.found.nodes[*n].at, *p, |q| other.distance(q) > limit);
+                one.distance(*p) <= limit && other.distance(*p) <= limit && !shared.iter().any(old)
+            };
+            let places: Vec<Point3> = places.into_iter().filter(fresh).collect();
             if places.is_empty() && shared.is_empty() && nears(&a, &b, limit) {
                 return Err(Refusal::Unclear { parts: self.names(pair) });
             }
@@ -225,6 +234,7 @@ fn crossings(arc: &Arc3, other: &Course, limit: f64) -> Vec<Point3> {
                 flat(circle_circle_2d(&circle, &c, tol))
             }
         },
+        Course::Oval(_) => unreachable!("asked in `oval.rs`"),
     }
 }
 

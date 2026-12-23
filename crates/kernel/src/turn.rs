@@ -177,7 +177,7 @@ impl Turning {
                     let up = spoke(&self.axis, angle).cross(self.axis.z().vec());
                     let axis = Dir3::new(if *ccw { up } else { -up }).unwrap_or(self.axis.x());
                     let center = self.at(*center, angle);
-                    Some(self.arc(DraftArc { center, axis, ends: ends.map(|c| c.at[k]) }))
+                    Some(self.arc(DraftArc { center, axis, ends: ends.map(|c| c.at[k]), oval: None }))
                 }
             }));
         }
@@ -230,8 +230,9 @@ impl Turning {
         }
         self.draft.vertices.push(Vertex { at: self.at(p, self.end), tol: self.tol });
         let (at, center, axis) = ([first, first + 1], self.at(Point2::new(0.0, p.y), 0.0), self.axis.z());
-        let there = self.arc(DraftArc { center, axis, ends: at });
-        let back = if self.whole { self.arc(DraftArc { center, axis, ends: [at[1], at[0]] }) } else { there };
+        let there = self.arc(DraftArc { center, axis, ends: at, oval: None });
+        let back =
+            if self.whole { self.arc(DraftArc { center, axis, ends: [at[1], at[0]], oval: None }) } else { there };
         Corner { at, round: [there, back], pole: false }
     }
 

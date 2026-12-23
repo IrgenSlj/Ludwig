@@ -1,5 +1,5 @@
 //! Ludwig's solid kernel (`docs/KERNEL.md`), closed bodies of flat, cylindrical and turned faces, with
-//! straight edges and arcs.
+//! edges that are straight or parts of a circle or an ellipse.
 //!
 //! - [`Draft`]: a body as its maker describes it: vertices, arcs, and faces as loops of them. Anything may stand in it.
 //! - [`Body`]: the same after every check, and the only thing an operation or a measure takes.
@@ -31,6 +31,7 @@ mod gap;
 mod measure;
 mod moved;
 mod near;
+mod oval;
 mod parts;
 mod placed;
 mod section;

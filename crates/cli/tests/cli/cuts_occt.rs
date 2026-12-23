@@ -133,13 +133,43 @@ fn slanting_planes_cut_round_parts_as_the_independent_kernel_has_it() {
     assert!(ellipses > 120, "{ellipses}");
 }
 
+/// Blocks that lean cut and join a column and a curved wall, in parts of ellipses.
 #[test]
-fn a_slanting_cut_of_a_round_face_is_still_refused() {
+fn leaning_blocks_cut_round_parts_as_the_independent_kernel_does() {
+    let shapes = [(pin(0.0, 0.0, 200.0, 0.3), 0.0, 3000.0), (wall(150.0, 300.0, 0.4, 5.9), 0.0, 3000.0)];
+    let tool = (block((-250.0, -140.0), (310.0, 170.0)), -400.0, 800.0);
+    let mut occt = ludwig_geometry_occt::open().expect("the independent kernel");
+    let mut ours = SolidKernel::default();
+    for (n, shape) in shapes.iter().enumerate() {
+        let level = Placement::identity();
+        let (a, b) = (made(&mut ours, shape, &level), made(&mut *occt, shape, &level));
+        for i in 0..20 {
+            let t = f64::from(i);
+            let (round, lean) = (0.37 * t + 0.11, 0.05 + 0.07 * t);
+            let z = DVec3::new(lean.sin() * round.cos(), lean.sin() * round.sin(), lean.cos());
+            let x = DVec3::new(-round.sin(), round.cos(), 0.0);
+            let at = Placement::from_axes(x, z.cross(x), z, DVec3::new(31.0, 47.0, 1500.0 + 80.0 * t)).unwrap();
+            let (t, u) = (made(&mut ours, &tool, &at), made(&mut *occt, &tool, &at));
+            let cut = [ours.cut(a, t).unwrap_or_else(|e| panic!("{n}, {i}: {e}")), occt.cut(b, u).unwrap()];
+            let (m, w) = (ours.mass(cut[0]).unwrap(), occt.mass(cut[1]).unwrap());
+            let near = |x: f64, y: f64| (x - y).abs() <= 1e-7 * y;
+            assert!(near(m.volume_mm3, w.volume_mm3), "shape {n}, block {i}: {m:?} for {w:?}");
+            assert!(near(m.surface_area_mm2, w.surface_area_mm2), "shape {n}, block {i}: {m:?} for {w:?}");
+            let apart = DVec3::from_array(m.centroid).distance(DVec3::from_array(w.centroid));
+            assert!(apart < 1e-3, "shape {n}, block {i}: {apart}");
+            let (v, x) = (ours.validate(cut[0]).unwrap(), occt.validate(cut[1]).unwrap());
+            assert_eq!((v.solids, v.shells, v.valid), (x.solids, x.shells, x.valid), "shape {n}, block {i}");
+        }
+    }
+}
+
+#[test]
+fn two_round_parts_that_cross_are_refused() {
     let mut k = SolidKernel::default();
-    let level = Placement::identity();
-    let column = made(&mut k, &(pin(0.0, 0.0, 200.0, 0.3), 0.0, 3000.0), &level);
+    let column = made(&mut k, &(pin(0.0, 0.0, 200.0, 0.3), 0.0, 3000.0), &Placement::identity());
     let (s, c) = (0.6, 0.8);
-    let lean = Placement::from_axes(DVec3::X, DVec3::new(0.0, c, s), DVec3::new(0.0, -s, c), DVec3::ZERO).unwrap();
-    let block = made(&mut k, &(block((-900.0, -2000.0), (900.0, 4000.0)), 2000.0, 3000.0), &lean);
-    assert_eq!(k.cut(column, block).unwrap_err().code, KernelErrorCode::Unsupported);
+    let origin = DVec3::new(0.0, 0.0, 1500.0);
+    let lean = Placement::from_axes(DVec3::X, DVec3::new(0.0, c, s), DVec3::new(0.0, -s, c), origin).unwrap();
+    let rail = made(&mut k, &(pin(0.0, 0.0, 50.0, 0.3), -900.0, 1800.0), &lean);
+    assert_eq!(k.cut(column, rail).unwrap_err().code, KernelErrorCode::Unsupported);
 }

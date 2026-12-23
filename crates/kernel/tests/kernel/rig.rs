@@ -86,8 +86,13 @@ pub fn round_prism(outline: &Round, holes: &[Round], z0: f64, height: f64) -> Dr
                     arcs.push(Some(d.arcs.len()));
                     let axis = if ccw { Dir3::Z } else { -Dir3::Z };
                     let center = |z| Point3::new(c.x, c.y, z);
-                    d.arcs.push(DraftArc { center: center(z0), axis, ends: [o + i, o + j] });
-                    d.arcs.push(DraftArc { center: center(z0 + height), axis, ends: [o + n + i, o + n + j] });
+                    d.arcs.push(DraftArc { center: center(z0), axis, ends: [o + i, o + j], oval: None });
+                    d.arcs.push(DraftArc {
+                        center: center(z0 + height),
+                        axis,
+                        ends: [o + n + i, o + n + j],
+                        oval: None,
+                    });
                     let axis = Frame::new(center(z0), Dir3::Z, None);
                     Surface::Cylinder(Cylinder { axis, radius: c.distance(points(&vec![ring[i].0])[0]), hollow: !ccw })
                 }

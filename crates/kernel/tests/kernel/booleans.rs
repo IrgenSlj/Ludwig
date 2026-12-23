@@ -450,11 +450,9 @@ fn what_slants_to_a_round_face_is_refused_by_name() {
         let spin = Transform::rotation(Point3::ORIGIN, Dir3::Z, 90.0);
         moved(round_prism(&circle(0.0, 0.0, 3.0), &[], from, long), &spin.then(&lying))
     };
-    let block = prism(&rect(-9.0, -9.0, 9.0, 9.0), &[], 10.0, 30.0);
     let tools = [
         ("a pin through its side", across(-20.0, 40.0), "Face Face"),
         ("one that ends in it", across(0.0, 40.0), "Face Face"),
-        ("a slanting block over its end", moved(block, &turned(Dir3::X, 20.0)), "Face Face"),
     ];
     for (what, tool, parts) in tools {
         let tool = body(tool);

@@ -80,6 +80,29 @@ fn flat_and_round_parts_come_back_as_they_went() {
     round_trip("a hollow wall in two", k, filled);
 }
 
+/// A rail cut off at a slant at both ends, and one through a wall at an angle: their edges are ellipses.
+#[test]
+fn slanting_ends_come_back_as_they_went() {
+    let k = &mut SolidKernel::default();
+    let (s, c) = (0.6, 0.8);
+    let across = |z: f64| {
+        let (x, y) = (DVec3::new(c, 0.0, -s), DVec3::Y);
+        Placement::from_axes(x, y, x.cross(y), DVec3::new(0.0, 0.0, z)).unwrap()
+    };
+    let wall = |k: &mut SolidKernel, z: f64, thick: f64| {
+        let made = up(k, &rect((-400.0, -300.0), (400.0, 300.0)), &[], 0.0, thick);
+        k.place(made, &across(z)).unwrap()
+    };
+    let rail = up(k, &pin(0.0, 0.0, 25.0), &[], -500.0, 1500.0);
+    let (low, high) = (wall(k, 0.0, 100.0), wall(k, 700.0, 900.0));
+    let through = k.combine(rail, low, Combine::Join).unwrap().shape;
+    round_trip("a rail through a wall", k, through);
+    let end = k.cut(rail, high).unwrap();
+    let end = k.cut(end, low).unwrap();
+    let end = k.place(end, &lean()).unwrap();
+    round_trip("a rail in two with slanting ends", k, end);
+}
+
 #[test]
 fn turned_parts_come_back_as_they_went() {
     let k = &mut SolidKernel::default();

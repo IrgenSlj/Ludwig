@@ -4,6 +4,7 @@ use crate::check;
 use crate::draft::{Draft, Surface, Vertex};
 use crate::fault::Fault;
 use ludwig_math::curve::Arc3;
+use ludwig_math::oval::OvalArc;
 use ludwig_math::vec::Point3;
 use std::ops::Range;
 
@@ -24,15 +25,17 @@ pub(crate) struct Coedge {
 /// An arc, and the vertices it starts and ends at.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Arc {
-    pub curve: Arc3,
+    /// Never a straight one.
+    pub curve: Course,
     pub ends: [usize; 2],
 }
 
 /// Where an edge runs.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Course {
     Straight([Point3; 2]),
     Round(Arc3),
+    Oval(OvalArc),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -128,7 +131,7 @@ impl Body {
 
     pub(crate) fn run(&self, ends: [usize; 2], arc: Option<usize>) -> Course {
         match arc {
-            Some(a) => Course::Round(self.arcs[a].curve),
+            Some(a) => self.arcs[a].curve,
             None => Course::Straight(ends.map(|v| self.vertices[v].at)),
         }
     }

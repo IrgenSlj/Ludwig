@@ -2,7 +2,7 @@
 
 use crate::body::{Body, Face};
 use crate::draft::{Meridian, Surface, Turned};
-use crate::surface::Flat;
+use crate::surface::{Flat, across};
 use crate::turned::{RADIAN, spoke};
 use ludwig_math::area::loop_moments;
 use ludwig_math::curve::Plane;
@@ -85,14 +85,9 @@ fn cone(body: &Body, f: &Face, tip: Point3) -> Cone {
     let flat = body.flat(f);
     match &f.surface {
         Surface::Plane(p) => of_plane(p, &flat, tip),
-        Surface::Cylinder(c) => of_round(&c.turned(), &loops(&flat, c.way() / c.radius, c.way()), tip),
-        Surface::Turned(t) => of_round(t, &loops(&flat, 1.0 / RADIAN, 1.0), tip),
+        Surface::Cylinder(c) => of_round(&c.turned(), &flat, [c.way() / c.radius, c.way()], tip),
+        Surface::Turned(t) => of_round(t, &flat, [1.0 / RADIAN, 1.0], tip),
     }
-}
-
-/// The loops of a round face by the angle and the way along the meridian.
-fn loops(flat: &[Flat], x: f64, y: f64) -> Vec<Vec<Point2>> {
-    flat.iter().map(|l| l.points.iter().map(|p| Point2::new(p.x * x, p.y * y)).collect()).collect()
 }
 
 /// A face's holes run the other way and take theirs away.
@@ -107,10 +102,11 @@ fn of_plane(p: &Plane, flat: &[Flat], tip: Point3) -> Cone {
 }
 
 /// Integrals over the unrolled face by its upright edges alone (Green's theorem): with `w` the angle and `s` the way along the
-/// meridian, `∫∫ g(w) h(s) dw ds = ∮ G(w) h(s) ds` where `G' = g`. On a circle round the axis `ds` is nothing.
-fn of_round(t: &Turned, flat: &[Vec<Point2>], tip: Point3) -> Cone {
-    let (a, b) = flat[0].iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| (a.min(p.x), b.max(p.x)));
-    let mid = 0.5 * (a + b);
+/// meridian, `∫∫ g(w) h(s) dw ds = ∮ G(w) h(s) ds` where `G' = g`. On a circle round the axis `ds` is nothing. The scale makes the
+/// face's own coordinates `w` and `s`.
+fn of_round(t: &Turned, flat: &[Flat], [wide, high]: [f64; 2], tip: Point3) -> Cone {
+    let (a, b) = across(&flat[0]).expect("a loop has points");
+    let mid = 0.5 * (a + b) * wide;
     let z = t.axis.z();
     // Out of the axis at the middle of the face, and a quarter turn on.
     let (out, on) = (spoke(&t.axis, mid), t.axis.y() * cos(mid) - t.axis.x() * sin(mid));
@@ -122,27 +118,36 @@ fn of_round(t: &Turned, flat: &[Vec<Point2>], tip: Point3) -> Cone {
 
     // The area; how far the face looks away from the tip; and that times the height, and times the way out and on.
     let mut sums = [Sum::default(); 5];
+    // Up to an angle from the middle, of 1, cos, sin, cos², cos sin and sin².
+    let up_to = |w: f64| {
+        let (s, h, twice) = (sin(w), sin(0.5 * w), 0.5 * sin(2.0 * w));
+        [w, s, 2.0 * h * h, 0.5 * (w + twice), 0.5 * s * s, 0.5 * (w - twice)]
+    };
+    let mut add = |[g, c1, s1, cc, cs, ss]: [f64; 6], r: Point2, n: Vec2, step: f64| {
+        let high = r.y + lift;
+        // Straight out of the axis the face looks this far away from the tip, and `n.x` of what is aside of it.
+        let (a, r) = (n.x * r.x + n.y * high, r.x);
+        let away = (a * g + n.x * (d * c1 + e * s1)) * r * step;
+        sums[0].add(g * r * step);
+        sums[1].add(away);
+        sums[2].add(away * high);
+        sums[3].add((a * c1 + n.x * (d * cc + e * cs)) * r * r * step);
+        sums[4].add((a * s1 + n.x * (d * cs + e * ss)) * r * r * step);
+    };
     for l in flat {
-        for (i, p) in l.iter().enumerate() {
-            let q = l[(i + 1) % l.len()];
-            if p.y == q.y {
-                continue;
+        for (i, p) in l.points.iter().enumerate() {
+            let q = l.points[(i + 1) % l.points.len()];
+            if let Some(wave) = l.wave(i) {
+                // It rises as it goes round, by sines of up to three times the angle.
+                let turn = (q.x - p.x) * wide;
+                gauss(&TWELVE, p.x, q.x, (turn.abs() / FRAC_PI_2 - 1e-9).ceil().max(1.0), |x, step| {
+                    let r = t.meridian.at(wave.at(x) * high);
+                    add(up_to(x * wide - mid), r, t.meridian.front(r), wave.slope(x) * high * step);
+                });
+            } else if p.y != q.y {
+                let sum = up_to(0.5 * (p.x + q.x) * wide - mid);
+                along(&t.meridian, p.y * high, q.y * high, |r, n, step| add(sum, r, n, step));
             }
-            let w = 0.5 * (p.x + q.x) - mid;
-            let (s, h, twice) = (sin(w), sin(0.5 * w), 0.5 * sin(2.0 * w));
-            // Up to this angle, of 1, cos, sin, cos², cos sin and sin².
-            let [g, c1, s1, cc, cs, ss] = [w, s, 2.0 * h * h, 0.5 * (w + twice), 0.5 * s * s, 0.5 * (w - twice)];
-            along(&t.meridian, p.y, q.y, |r, n, step| {
-                let high = r.y + lift;
-                // Straight out of the axis the face looks this far away from the tip, and `n.x` of what is aside of it.
-                let (a, r) = (n.x * r.x + n.y * high, r.x);
-                let away = (a * g + n.x * (d * c1 + e * s1)) * r * step;
-                sums[0].add(g * r * step);
-                sums[1].add(away);
-                sums[2].add(away * high);
-                sums[3].add((a * c1 + n.x * (d * cc + e * cs)) * r * r * step);
-                sums[4].add((a * s1 + n.x * (d * cs + e * ss)) * r * r * step);
-            });
         }
     }
     let [area, away, up, outward, onward] = sums.map(Sum::value);
@@ -170,13 +175,20 @@ fn along(m: &Meridian, from: f64, to: f64, mut f: impl FnMut(Point2, Vec2, f64))
             (&TWELVE, ((to - from).abs() / (FRAC_PI_2 * circle.radius) - 1e-9).ceil().max(1.0))
         }
     };
+    gauss(places, from, to, parts, |s, step| {
+        let q = m.at(s);
+        f(q, m.front(q), step);
+    });
+}
+
+/// Calls `f` with places from one end to the other, in so many parts, and what each stands for.
+fn gauss(places: &[(f64, f64)], from: f64, to: f64, parts: f64, mut f: impl FnMut(f64, f64)) {
     let step = 0.5 * (to - from) / parts;
     for k in 0..parts as usize {
         let middle = from + step * (2 * k + 1) as f64;
         for (x, weight) in places {
             for s in [middle - x * step, middle + x * step] {
-                let q = m.at(s);
-                f(q, m.front(q), weight * step);
+                f(s, weight * step);
             }
         }
     }

@@ -19,6 +19,7 @@ mod sections;
 mod seen;
 mod seen_round;
 mod seen_turned;
+mod slanting_booleans;
 mod slanting_cuts;
 mod slanting_turned;
 mod solids;

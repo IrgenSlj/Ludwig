@@ -125,9 +125,7 @@ impl Meetings<'_> {
             (None, ..) => nears(&a, &b, limit),
             // Two straight edges part for good where they join.
             (Some(_), Course::Straight(_), Course::Straight(_)) => false,
-            (Some(&v), Course::Round(arc), other) | (Some(&v), other, Course::Round(arc)) => {
-                again(&arc, &other, self.at(v), shared.len() == 2, limit)
-            }
+            (Some(&v), ..) => again(&a, &b, self.at(v), shared.get(1).map(|v| self.at(*v)), limit),
         };
         if meets {
             self.meet(part(j), part(k));

@@ -24,6 +24,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A shell and eased rims are values of the part (K5a, K5b, 2026-12-23)
 - A corner is stored, a face keeps its plane (K1, 2026-12-21)
 - A cut is taken just above its plane (K2a, 2026-12-22)
+- A solid's edge may be a part of an ellipse (F3b, 2026-12-23)
 - An open cut of a cone is kept as cubics (F3b, 2026-12-23)
 - Cones, balls and rings are one surface (K3b, 2026-12-23)
 - A part says how it is made: its depth or its turn (K3b, 2026-12-23)

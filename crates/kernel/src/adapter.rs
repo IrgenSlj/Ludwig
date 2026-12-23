@@ -3,7 +3,7 @@
 //! What it cannot do yet it says: joins that slant to a round face, sections that slant to a ring's, and reading an exchange
 //! file, are `Unsupported`.
 
-use crate::body::Body;
+use crate::body::{Body, Course, Joint};
 use crate::boolean::{Join, Joined, Operand, Refusal, join};
 use crate::eased::{Ease, From};
 use crate::gap::{Stand, stand};
@@ -25,6 +25,7 @@ use ludwig_geometry::units::{LengthUnit, PositiveDepthMm};
 use ludwig_math::area::Span;
 use ludwig_math::curve::{Arc3, Plane};
 use ludwig_math::free::{Free, Way};
+use ludwig_math::oval::OvalArc;
 use ludwig_math::tol::{RESOLUTION, Tol};
 use ludwig_math::transform::{Frame, Transform};
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
@@ -84,6 +85,18 @@ fn edge(a: Point3, b: Point3, arc: Option<&Arc3>) -> EdgeInfo {
         radius: Some(arc.circle.radius),
         center: Some(xyz(arc.circle.frame.origin)),
         length: arc.circle.radius * arc.sweep,
+        ..line(a, b)
+    }
+}
+
+/// The edge between two points along an ellipse.
+fn bowed(a: Point3, b: Point3, arc: &OvalArc) -> EdgeInfo {
+    let along = |v: Vec3| [v.x, v.y, v.z];
+    EdgeInfo {
+        kind: CurveKind::Ellipse { long: along(arc.long), short: along(arc.short) },
+        mid: xyz(arc.middle()),
+        center: Some(xyz(arc.center)),
+        length: arc.length(),
         ..line(a, b)
     }
 }
@@ -302,9 +315,13 @@ impl KernelAdapter for SolidKernel {
 
     fn edges(&mut self, shape: ShapeKey) -> Result<Vec<EdgeInfo>, KernelError> {
         let b = &self.get(shape, "edges")?.body;
-        let info = |j: crate::body::Joint| {
+        let info = |j: Joint| {
             let [p, q] = j.ends.map(|v| b.vertices[v].at);
-            edge(p, q, j.arc.map(|a| &b.arcs[a].curve))
+            match j.arc.map(|a| &b.arcs[a].curve) {
+                Some(Course::Round(arc)) => edge(p, q, Some(arc)),
+                Some(Course::Oval(arc)) => bowed(p, q, arc),
+                _ => line(p, q),
+            }
         };
         Ok(b.joints().map(info).collect())
     }
@@ -321,20 +338,13 @@ impl KernelAdapter for SolidKernel {
                 KernelError::new(Code::Unsupported, "section", e.to_string())
             }
         })?;
-        let along = |v: Vec3| [v.x, v.y, v.z];
         let closed = |l: &CutLoop| {
             let to = l.points.iter().cycle().skip(1);
             let pieces = l.points.iter().zip(to).zip(&l.arcs);
             let piece = |((a, b), arc): ((&Point3, &Point3), &Option<CutArc>)| match arc {
                 None => line(*a, *b),
                 Some(CutArc::Round(arc)) => edge(*a, *b, Some(arc)),
-                Some(CutArc::Oval(arc)) => EdgeInfo {
-                    kind: CurveKind::Ellipse { long: along(arc.long), short: along(arc.short) },
-                    mid: xyz(arc.middle()),
-                    center: Some(xyz(arc.center)),
-                    length: arc.length(),
-                    ..line(*a, *b)
-                },
+                Some(CutArc::Oval(arc)) => bowed(*a, *b, arc),
                 Some(CutArc::Bent(by)) => {
                     let flat = |p: Point3| Plane::new(*a, normal).to_uv(p);
                     let way = Way::Cubic { a: flat(by[0]), b: flat(by[1]) };

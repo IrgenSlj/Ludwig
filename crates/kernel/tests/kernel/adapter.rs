@@ -238,11 +238,11 @@ fn what_it_cannot_do_it_says() {
     let pin = k.prism(&half_disc(0.0), 0.0, depth(1.0)).unwrap();
     let (s, c) = (0.6, 0.8);
     let lean = Placement::from_axes(DVec3::X, DVec3::new(0.0, c, s), DVec3::new(0.0, -s, c), DVec3::ZERO).unwrap();
-    let block = k.prism(&rect((-3.0, 1.0), (17.0, 9.0)), -9.0, depth(30.0)).and_then(|b| k.place(b, &lean)).unwrap();
+    let other = k.prism(&half_disc(0.0), -9.0, depth(30.0)).and_then(|b| k.place(b, &lean)).unwrap();
     let slant = |z: f64| SectionPlane { origin: [5.0, 2.0, 0.5], normal: [1.0, 0.0, z] };
     let codes = [
         k.section(pin, &slant(1e-5)).unwrap_err().code,
-        k.cut(pin, block).unwrap_err().code,
+        k.cut(pin, other).unwrap_err().code,
         k.read_step(std::path::Path::new("none.step")).unwrap_err().code,
     ];
     assert_eq!(codes, [KernelErrorCode::Unsupported; 3]);

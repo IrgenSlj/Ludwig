@@ -390,5 +390,5 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Decision:** a part picked in 3D tells every part it clashes with, with the volume both take up, and the nearest of the others with
   the distance. Other places of the same part count. Nothing is saved: it is measured on the exact solids each time.
 - **Why no command:** the question comes with looking at a part, and a second pick would only be needed to ask about one far away.
-- **Refused by name:** how much is in both, when the kernel does not make their common shape (a slanting pin in a wall).
+- **Refused by name:** how much is in both, when the kernel does not make their common shape (two pins that cross).
 - **Left:** an agent works on the book, where no solid is, so it cannot ask this yet.

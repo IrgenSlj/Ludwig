@@ -1,17 +1,23 @@
 //! A body moved, turned or mirrored.
 
-use crate::body::Body;
+use crate::body::{Body, Course};
 use crate::draft::{Draft, DraftArc, DraftFace, Step, Surface};
 use crate::fault::Fault;
+use crate::oval::Turn;
 use ludwig_math::transform::{Frame, Transform};
+
+impl DraftArc {
+    /// A curved edge as its maker would describe it.
+    pub(crate) fn of(curve: &Course, ends: [usize; 2]) -> DraftArc {
+        let Turn { center, axis, oval } = Turn::of(curve, true);
+        DraftArc { center, axis, ends, oval }
+    }
+}
 
 impl Body {
     /// The body as its maker would describe it, its parts in the same order.
     pub(crate) fn draft(&self) -> Draft {
-        let arc = |a: &crate::body::Arc| {
-            let circle = &a.curve.circle.frame;
-            DraftArc { center: circle.origin, axis: circle.z(), ends: a.ends }
-        };
+        let arc = |a: &crate::body::Arc| DraftArc::of(&a.curve, a.ends);
         let ring = |l: &std::ops::Range<usize>| {
             self.coedges[l.clone()].iter().map(|c| Step { from: c.from, arc: c.arc }).collect()
         };
@@ -36,6 +42,7 @@ impl Body {
             // Seen in a mirror an arc runs the other way round.
             let axis = by.apply_dir(a.axis);
             (a.center, a.axis) = (by.apply_point(a.center), if mirrored { -axis } else { axis });
+            a.oval = a.oval.map(|(long, short)| (by.apply_vec(long), short));
         }
         for f in &mut draft.faces {
             match &mut f.surface {

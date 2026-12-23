@@ -9,7 +9,7 @@ use crate::draft::{Meridian, Turned};
 use crate::parts::Parts;
 use crate::surface::{Chart, SLANT, corners};
 use crate::turned::{half, lifted, spoke};
-use ludwig_math::num::atan2;
+use ludwig_math::num::{atan2, cos, sin};
 use ludwig_math::vec::{Dir3, Point2, Vec2, Vec3};
 use std::f64::consts::PI;
 
@@ -104,6 +104,12 @@ pub(crate) fn edge(edge: &Course, parts: &Parts, f: usize, limit: f64) -> bool {
             let z = arc.circle.frame.z().vec();
             let along = ends.map(|p| z.cross(p - arc.circle.frame.origin) * (1.0 / arc.circle.radius));
             vec![z, along[0], along[1]]
+        }
+        Course::Oval(arc) => {
+            let n = arc.long.cross(arc.short);
+            let along = |t: f64| arc.short * cos(t) - arc.long * sin(t);
+            let all = [n, along(arc.from), along(arc.from + arc.sweep)];
+            all.into_iter().filter_map(Dir3::new).map(Dir3::vec).collect()
         }
     };
     tried(ways(parts, f), own, |n| {

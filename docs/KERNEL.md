@@ -179,9 +179,17 @@ Evidence: in the decision. Of 39 deliberate breaks no test sees three, which are
 100th opening in a wall is cut in 4.6 ms, 1.3 of them the check of the result; the 400th in 21 ms.
 
 **Round faces are cut too since S3** (2026-12-23), square to their axis or along it: a slot in a column's head, a door in a
-curved wall, a pin in its hole, two pins side by side. The new edges are straight lines and arcs. A plane that slants to a
-round face, or two round faces at an angle, would meet in an ellipse or a wilder curve and are refused by name
-(`Refusal::Slanting`) until an edge can be one (K3).
+curved wall, a pin in its hole, two pins side by side. The new edges are straight lines and arcs. Two round faces at an angle
+meet in a curve of the fourth degree and are refused by name (`Refusal::Slanting`).
+
+**A flat face cuts a cylinder at any slant since F3b** (2026-12-23): a rail with a slanting end, a pin at an angle through a wall. The
+edge is a part of an ellipse (`oval.rs`), and only one over 10,000 times longer than wide is refused by name. Such a body is
+measured, checked, cut, seen from any side, grown, drawn and written to STEP like any other; its slanting edges are not rounded.
+
+Evidence: a pin cut at a slant has its volume, area and centre by the formulas (1e-9). 27,000 random chains of bars, slots and leaning
+blocks add up, hold the points they should and draw closed. Of 24,000 joins 14 were refused, each a solid that would touch itself.
+20,000 planes cut the parts in as much as the whole, 3,000 views agree with rays through the triangles, and 5,000 bodies grow by
+their area. The independent kernel gives the same for 40 cuts, and reads the files back whole.
 
 **A cut round face is drawn since S3b** (2026-12-23). It is unrolled, where its arcs are level and its other edges upright,
 its holes are bridged as a flat face's are, and the corner that is narrowest round the axis is cut off first. So no
@@ -208,7 +216,7 @@ lies level or in one plane with the axis.
 Turned bodies are joined, cut and shared (2026-12-23) with flat faces square to their axis or through it, and with all that is
 round about the same axis: a ball in halves and eighths, a sunk hole, a ring in a cove. Any other part may touch them or stand
 clear, as a leg does under a top with a rounded edge, or a knob on a door. Whether it stands clear is told by its height and its
-distance from the axis (`band.rs`). What would cross a round face at a slant or beside its axis is refused by name until F3b, and
+distance from the axis (`band.rs`). What would cross a cone, a ball or a ring at a slant or beside its axis is refused by name, and
 so is a cut that leaves a round face with more than four sides.
 
 A plane cuts a turned body level, in circles, or through its axis, in its meridian on one side or both, running over a tip where

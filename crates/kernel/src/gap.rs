@@ -161,6 +161,7 @@ impl Course {
                 if l2 > 0.0 { a.lerp(*b, ((p - *a).dot(d) / l2).clamp(0.0, 1.0)) } else { *a }
             }
             Course::Round(arc) => on_arc(arc, p),
+            Course::Oval(arc) => arc.at(arc.nearest(p)),
         }
     }
 }

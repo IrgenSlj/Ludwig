@@ -3,11 +3,10 @@
 use crate::body::{Body, Course, Face};
 use crate::draft::{Cylinder, Surface};
 use crate::fault::{Fault, Part};
+use crate::oval;
 use crate::surface::{across, corners, holds};
 use crate::turned::RADIAN;
-use ludwig_math::area::loop_area;
 use ludwig_math::curve::Arc3;
-use ludwig_math::tol::{MAX_TOL, Tol};
 
 /// The vertices and the edges between them lie on the surface, and no loop goes right round a cylinder.
 pub(super) fn surfaces(body: &Body) -> Vec<Fault> {
@@ -62,6 +61,7 @@ fn strays(surface: &Surface, edge: &Course) -> f64 {
         }
         (Surface::Cylinder(_), Course::Straight([a, b])) => surface.off(a.lerp(*b, 0.5)),
         (Surface::Cylinder(c), Course::Round(a)) => level(c, a),
+        (_, Course::Oval(a)) => oval::strays(a, surface),
         (Surface::Turned(t), _) => t.strays(edge),
     }
 }
@@ -74,12 +74,11 @@ fn level(c: &Cylinder, a: &Arc3) -> f64 {
 
 /// Needs loops that neither cross nor touch.
 pub(super) fn loops(body: &Body) -> Vec<Fault> {
-    let loose = Tol::new(MAX_TOL).expect("the widest tolerance there is");
     let mut faults = vec![];
     for (face, f) in body.faces.iter().enumerate() {
         let flat = body.flat(f);
         for (ring, l) in flat.iter().enumerate() {
-            let area = loop_area(&l.points, &l.spans, loose).unwrap_or(0.0);
+            let area = l.area().unwrap_or(0.0);
             if if ring == 0 { area <= 0.0 } else { area >= 0.0 } {
                 faults.push(Fault::Turned { face, ring });
             }

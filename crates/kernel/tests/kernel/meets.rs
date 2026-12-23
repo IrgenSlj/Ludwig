@@ -39,7 +39,7 @@ fn an_arc_or_an_upright_line_across_a_face_is_named() {
     // A square with a bow from corner to corner.
     let mut d = Draft::default();
     d.vertices.extend([(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)].map(|p| vertex(p.0, p.1, 0.0)));
-    d.arcs.push(DraftArc { center: Point3::new(4.0, 0.0, 0.0), axis: Dir3::Z, ends: [2, 0] });
+    d.arcs.push(DraftArc { center: Point3::new(4.0, 0.0, 0.0), axis: Dir3::Z, ends: [2, 0], oval: None });
     let flat = |normal| Surface::Plane(Plane::new(Point3::ORIGIN, normal));
     let whole = steps([(0, None), (3, None), (2, None), (1, None)]);
     d.faces.push(DraftFace { surface: flat(-Dir3::Z), loops: vec![whole] });
@@ -50,7 +50,7 @@ fn an_arc_or_an_upright_line_across_a_face_is_named() {
     // A patch of a cylinder, three places round by three high.
     let round = |hollow| Surface::Cylinder(Cylinder { axis: Frame::WORLD, radius: 5.0, hollow });
     let at = |a: f64, z: f64| vertex(5.0 * f64::cos(a), 5.0 * f64::sin(a), z);
-    let bow = |z: f64, ends| DraftArc { center: Point3::new(0.0, 0.0, z), axis: Dir3::Z, ends };
+    let bow = |z: f64, ends| DraftArc { center: Point3::new(0.0, 0.0, z), axis: Dir3::Z, ends, oval: None };
     // In two parts one above the other: an arc lies across the back.
     let mut d = Draft::default();
     d.vertices.extend([at(0.0, 0.0), at(1.0, 0.0), at(1.0, 2.0), at(1.0, 4.0), at(0.0, 4.0), at(0.0, 2.0)]);
@@ -90,12 +90,12 @@ fn kites(both: bool) -> Draft {
     let v = [(0.0, 0.0, 0.0), (0.0, 0.0, 10.0), (5.0, 0.0, 5.0), (-5.0, 0.0, 5.0), (0.0, 5.0, 5.0), (0.0, -5.0, 5.0)];
     d.vertices.extend(v.map(|p| vertex(p.0, p.1, p.2)));
     // Seen from −y, x to the right and z up.
-    d.arcs.push(DraftArc { center: Point3::new(-3.0, 0.0, 2.0), axis: -Dir3::Y, ends: [0, 3] });
+    d.arcs.push(DraftArc { center: Point3::new(-3.0, 0.0, 2.0), axis: -Dir3::Y, ends: [0, 3], oval: None });
     let surface = Surface::Plane(Plane::new(Point3::ORIGIN, -Dir3::Y));
     d.faces.push(DraftFace { surface, loops: vec![steps([(0, Some(0)), (3, None)])] });
     d.faces.push(DraftFace { surface, loops: vec![steps([(0, None), (2, None), (1, None), (3, Some(0))])] });
     if both {
-        d.arcs.push(DraftArc { center: Point3::new(0.0, -3.0, 2.0), axis: Dir3::X, ends: [0, 5] });
+        d.arcs.push(DraftArc { center: Point3::new(0.0, -3.0, 2.0), axis: Dir3::X, ends: [0, 5], oval: None });
         let surface = Surface::Plane(Plane::new(Point3::ORIGIN, Dir3::X));
         d.faces.push(DraftFace { surface, loops: vec![steps([(0, Some(1)), (5, None)])] });
         d.faces.push(DraftFace { surface, loops: vec![steps([(0, None), (4, None), (1, None), (5, Some(1))])] });
@@ -140,7 +140,7 @@ fn a_flat_face_through_a_round_one_between_two_shared_corners_is_named() {
     d.vertices.extend([at(-0.5, -1.0), at(0.5, -1.0), at(0.5, 1.0), at(-0.5, 1.0)]);
     d.vertices.extend([vertex(8.0, 0.0, -1.0), vertex(0.0, 0.0, 1.0)]);
     for (z, ends) in [(-1.0, [4, 5]), (1.0, [7, 6])] {
-        d.arcs.push(DraftArc { center: Point3::new(0.0, 0.0, z), axis: Dir3::Z, ends });
+        d.arcs.push(DraftArc { center: Point3::new(0.0, 0.0, z), axis: Dir3::Z, ends, oval: None });
     }
     through(&mut d, &[0, 3, 1, 2]);
     let surface = Surface::Cylinder(Cylinder { axis: Frame::WORLD, radius: 5.0, hollow: false });

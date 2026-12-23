@@ -5,9 +5,10 @@
 //! approximated. The body is not cut by another: each edge gives way to a face, and the faces next to it end where it begins.
 //! What is not one of these shapes is refused by name, and the body's own checks judge the rest.
 
-use crate::body::Body;
+use crate::body::{Body, Course};
 use crate::draft::{Cylinder, DraftArc, DraftFace, Meridian, Step, Surface, Turned, Vertex};
 use crate::fault::{Fault, Part};
+use crate::oval::Turn;
 use ludwig_math::curve::{Circle2, Line2, Plane};
 use ludwig_math::tol::{MAX_TOL, RESOLUTION, Tol};
 use ludwig_math::transform::Frame;
@@ -170,12 +171,14 @@ impl Body {
         let (it, twin) = (&self.coedges[c], &self.coedges[self.coedges[c].twin]);
         let (faces, ends) = ([it.face, twin.face], [it.from, twin.from]);
         let straight = it.arc.is_none();
+        // Along an ellipse the two faces keep changing how they stand to each other.
+        let circle = if let Course::Round(arc) = self.course(c) { Some(arc.circle.frame) } else { None };
         let section = |v: usize| {
             let p = self.vertices[v].at;
             let along = match it.arc {
                 None => self.vertices[ends[1]].at - self.vertices[ends[0]].at,
-                Some(a) => {
-                    let circle = &self.arcs[a].curve.circle.frame;
+                Some(_) => {
+                    let circle = circle.as_ref().ok_or(Uneased::Bent { faces })?;
                     let on = circle.z().vec().cross(p - circle.origin);
                     if self.along(c) { on } else { -on }
                 }
@@ -197,7 +200,7 @@ impl Body {
         let fronts = faces.map(|f| self.faces[f].surface.out(p).1);
         let surface = match it.arc {
             None => first.straight(fronts, convex, ease),
-            Some(a) => first.turned(&self.arcs[a].curve.circle.frame, p, fronts, convex, ease),
+            Some(_) => circle.and_then(|c| first.turned(&c, p, fronts, convex, ease)),
         };
         let surface = surface.ok_or(Uneased::Bent { faces })?;
         Ok(Edge { coedge: c, faces, ends, at: [first, second], convex, surface })
@@ -409,7 +412,7 @@ impl Making<'_> {
             return Some(*arc);
         }
         let axis = Dir3::new((self.vertices[a].at - centre).cross(self.vertices[b].at - centre))?;
-        self.arcs.push(DraftArc { center: centre, axis, ends: [a, b] });
+        self.arcs.push(DraftArc { center: centre, axis, ends: [a, b], oval: None });
         self.across.insert(key, self.arcs.len() - 1);
         Some(self.arcs.len() - 1)
     }
@@ -450,30 +453,27 @@ impl Making<'_> {
                 continue;
             };
             let old = &body.arcs[arc];
-            let circle = &old.curve.circle.frame;
+            let turn = Turn::of(&old.curve, true);
             let key = if eased { (arc, it.face) } else { (arc, usize::MAX) };
             if arcs.contains_key(&key) {
                 continue;
             }
             let ends = if old.ends[0] == it.from { [a, b] } else { [b, a] };
-            let mut center = circle.origin;
+            let mut center = turn.center;
             if eased {
-                center = center + circle.z() * (p - center).dot(circle.z().vec());
-                let was = body.vertices[it.from].at - circle.origin;
+                center = center + turn.axis * (p - center).dot(turn.axis.vec());
+                let was = body.vertices[it.from].at - turn.center;
                 if (p - center).dot(was) <= RESOLUTION * was.length() {
                     return Err(Uneased::Gone(part));
                 }
             } else {
                 // Shorter at either end, and never past the other.
-                let angle = |v: usize| {
-                    let q = circle.to_uv(self.vertices[v].at);
-                    old.curve.within(ludwig_math::num::atan2(q.y, q.x))
-                };
+                let angle = |v: usize| old.curve.place(self.vertices[v].at);
                 if (a, b) != (it.from, to) && angle(ends[0]) >= angle(ends[1]) {
                     return Err(Uneased::Gone(part));
                 }
             }
-            self.arcs.push(DraftArc { center, axis: circle.z(), ends });
+            self.arcs.push(DraftArc { center, axis: turn.axis, ends, oval: turn.oval });
             arcs.insert(key, self.arcs.len() - 1);
         }
         let bow = |c: usize| {

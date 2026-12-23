@@ -60,6 +60,7 @@ impl Band {
         match edge {
             Course::Straight(ends) => ends.iter().fold(0.0, |far: f64, p| far.max(self.out(*p))),
             Course::Round(a) => self.out(a.circle.frame.origin) + a.circle.radius,
+            Course::Oval(a) => self.out(a.center) + a.long.length(),
         }
     }
 

@@ -1,10 +1,10 @@
-//! The lines two faces have in common: straight ones, or part of a circle.
+//! The lines two faces have in common: straight ones, or part of a circle or an ellipse.
 
 use super::contact::Node;
-use super::split::Turn;
 use super::{OPERANDS, Refusal};
 use crate::draft::{Meridian, Surface, Turned};
 use crate::fault::Part;
+use crate::oval::Turn;
 use crate::parts::Parts;
 use crate::surface::{Chart, SLANT, parallel};
 use crate::turned::half;
@@ -13,8 +13,8 @@ use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
 
-/// The nodes along what two faces have in common, each with the number of its line, in order; and of each line the circle it
-/// is part of, if it is not straight.
+/// The nodes along what two faces have in common, each with the number of its line, in order; and of each line the circle or
+/// ellipse it is part of, if it is not straight.
 pub(super) struct Common {
     pub order: Vec<(usize, usize)>,
     pub turns: Vec<Option<Turn>>,
@@ -95,15 +95,20 @@ pub(super) fn common(
                 sort_by(&mut order, |a, b| chart.flat(at(a.1)).x.total_cmp(&chart.flat(at(b.1)).x));
                 let center = c.axis.origin + z * (-p.signed_distance(c.axis.origin) / slope);
                 let axis = if c.hollow { -z } else { z };
-                return Ok(Common { order, turns: vec![Some(Turn { center, axis })] });
+                return Ok(Common { order, turns: vec![Some(Turn { center, axis, oval: None })] });
             }
             if slope.abs() <= SLANT {
                 let off = p.signed_distance(c.axis.origin).abs();
                 let across = p.normal().vec().cross(z.vec());
                 return Ok(lines(both, at, c.axis.origin, z.vec(), (c.radius - off > limit).then_some(across)));
             }
-            // Part of an ellipse, which no edge can follow yet.
-            slanting()
+            let Some(turn) = Turn::cut(&c, &p) else { return slanting() };
+            let s = usize::from(matches!(two, Surface::Cylinder(_)));
+            let chart = sides[s].chart(faces[s]);
+            let mut order: Vec<(usize, usize)> = both.into_iter().map(|n| (0, n)).collect();
+            sort_by(&mut order, |a, b| chart.flat(at(a.1)).x.total_cmp(&chart.flat(at(b.1)).x));
+            let axis = if (slope > 0.0) == c.hollow { -turn.axis } else { turn.axis };
+            Ok(Common { order, turns: vec![Some(Turn { axis, ..turn })] })
         }
         // Slanting ones never come here.
         (Surface::Cylinder(c), Surface::Cylinder(d)) => {
@@ -138,7 +143,7 @@ fn circles(t: &Turned, both: Vec<usize>, at: impl Fn(usize) -> Point3, chart: &C
     let mut order: Vec<(usize, usize)> = both.into_iter().filter_map(|n| Some((near(n)?, n))).collect();
     let angle = |n: usize| chart.flat(at(n)).x;
     sort_by(&mut order, |a, b| a.0.cmp(&b.0).then(angle(a.1).total_cmp(&angle(b.1))));
-    let turn = |q: &Point2| Some(Turn { center: t.axis.origin + t.axis.z() * q.y, axis: t.axis.z() });
+    let turn = |q: &Point2| Some(Turn { center: t.axis.origin + t.axis.z() * q.y, axis: t.axis.z(), oval: None });
     Common { order, turns: rings.iter().map(turn).collect() }
 }
 
@@ -164,7 +169,11 @@ fn meridians(
         Meridian::Line(_) => None,
         Meridian::Arc { circle: c, ccw } => {
             let axis = Dir3::new(out.vec().cross(z.vec()))?;
-            Some(Turn { center: o + out * c.center.x + z * c.center.y, axis: if *ccw { axis } else { -axis } })
+            Some(Turn {
+                center: o + out * c.center.x + z * c.center.y,
+                axis: if *ccw { axis } else { -axis },
+                oval: None,
+            })
         }
     };
     Some(Common { order, turns: vec![turn(out), turn(-out)] })

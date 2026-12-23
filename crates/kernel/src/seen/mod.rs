@@ -22,7 +22,7 @@ use ludwig_math::curve::{Arc3, Circle2, Line2, Plane};
 use ludwig_math::free::{Free, Way};
 use ludwig_math::intersect::{Hits2, LineLine2, circle_circle_2d, line_circle_2d, line_line_2d};
 use ludwig_math::interval::Box3;
-use ludwig_math::num::{atan2, normalize_angle, sin};
+use ludwig_math::num::{atan2, cos, normalize_angle, sin};
 use ludwig_math::oval::Other;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{RESOLUTION, Tol};
@@ -143,17 +143,19 @@ enum Bend {
 /// How near the eye a strand is, above zero before the plane of the view.
 enum Depth {
     Straight([f64; 2]),
-    /// An arc seen edge on: its centre's depth, its radius, and how far along the line from the centre it starts and ends.
+    /// A circle or an ellipse seen edge on: its centre's depth, how far out it reaches, how much nearer it is there and half way
+    /// between, and how far along the line from the centre it starts and ends.
     Round {
         centre: f64,
-        radius: f64,
+        wide: f64,
+        lean: f64,
+        rise: f64,
         along: [f64; 2],
-        near: bool,
     },
-    /// An arc seen at a slant: its centre's depth, and how much nearer it is a quarter turn on from the long axis.
+    /// One seen at a slant: its centre's depth, and how much nearer it is by the cosine and by the sine of the angle it is seen at.
     Swing {
         centre: f64,
-        rise: f64,
+        rise: [f64; 2],
     },
 }
 
@@ -185,14 +187,14 @@ impl Strand {
         let mix = |[a, b]: [f64; 2]| a + (b - a) * t;
         match self.depth {
             Depth::Swing { centre, rise } => {
-                let Some(Bend::Oval(oval)) = self.bend else { return centre };
-                centre + rise * sin(oval.from() + oval.sweep() * t)
+                let (from, sweep) = self.bend.map_or((0.0, 0.0), |b| b.turn());
+                let angle = from + sweep * t;
+                centre + rise[0] * cos(angle) + rise[1] * sin(angle)
             }
             Depth::Straight(ends) => mix(ends),
-            Depth::Round { centre, radius, along, near } => {
-                let w = mix(along);
-                let out = ((radius - w) * (radius + w)).max(0.0).sqrt();
-                if near { centre + out } else { centre - out }
+            Depth::Round { centre, wide, lean, rise, along } => {
+                let w = mix(along) / wide;
+                centre + lean * w + rise * ((1.0 - w) * (1.0 + w)).max(0.0).sqrt()
             }
         }
     }
@@ -248,14 +250,15 @@ impl Strand {
     fn through(&self) -> Vec<f64> {
         match self.depth {
             Depth::Straight([a, b]) if (a > 0.0) != (b > 0.0) => vec![a / (a - b)],
-            Depth::Round { centre, radius, along: [a, b], .. } if centre.abs() < radius => {
-                let w = ((radius - centre) * (radius + centre)).sqrt();
-                [w, -w].map(|w| (w - a) / (b - a)).to_vec()
+            Depth::Round { centre, wide, lean, rise, along: [a, b] } => {
+                let half = oval::level(centre, [lean, rise]).into_iter().filter(|k| sin(*k) >= 0.0);
+                half.map(|k| (wide * cos(k) - a) / (b - a)).collect()
             }
-            Depth::Swing { centre, rise } => match &self.bend {
-                Some(Bend::Oval(oval)) => oval::level(oval, centre, rise),
-                _ => vec![],
-            },
+            Depth::Swing { centre, rise } => {
+                let (from, sweep) = self.bend.map_or((0.0, 1.0), |b| b.turn());
+                let share = |k: f64| normalize_angle((k - from) * sweep.signum()) / sweep.abs();
+                oval::level(centre, rise).into_iter().map(share).collect()
+            }
             _ => vec![],
         }
     }
@@ -434,6 +437,7 @@ impl<'a> Placed<'a> {
                 Course::Round(arc) => {
                     all.extend(round(number, j.faces, arc, &to, eye));
                 }
+                Course::Oval(arc) => all.extend(oval::strands(number, j.faces, arc, &to)),
             }
         }
         for (face, f) in body.faces.iter().enumerate() {
@@ -479,7 +483,7 @@ impl<'a> Placed<'a> {
                 spans.push(strand.span());
                 all.push(strand);
             }
-            self.cut.push(Flat { points, spans, closed: true });
+            self.cut.push(Flat { points, spans, closed: true, waves: vec![] });
         }
         Ok(())
     }
@@ -544,15 +548,15 @@ fn outward(s: &Surface, p: Point3) -> Vec3 {
 
 /// The box of an edge in the view.
 fn bounds(course: &Course, to: &Transform) -> Box3 {
-    match course {
-        Course::Straight(ends) => Box3::around(ends.map(|p| to.apply_point(p))).expect("two points"),
-        Course::Round(arc) => {
-            let (c, back) = (to.apply_point(arc.circle.frame.origin), to.inverse());
-            let [x, y, z] = [Dir3::X, Dir3::Y, Dir3::Z].map(|n| arc.reach(back.apply_vec(n.vec())));
-            let (min, max) = (Vec3::new(x.0, y.0, z.0), Vec3::new(x.1, y.1, z.1));
-            Box3 { min: c + min, max: c + max }
-        }
-    }
+    let back = to.inverse();
+    let ways = [Dir3::X, Dir3::Y, Dir3::Z].map(|n| back.apply_vec(n.vec()));
+    let (center, [x, y, z]) = match course {
+        Course::Straight(ends) => return Box3::around(ends.map(|p| to.apply_point(p))).expect("two points"),
+        Course::Round(arc) => (arc.circle.frame.origin, ways.map(|n| arc.reach(n))),
+        Course::Oval(arc) => (arc.center, ways.map(|n| arc.reach(n))),
+    };
+    let c = to.apply_point(center);
+    Box3 { min: c + Vec3::new(x.0, y.0, z.0), max: c + Vec3::new(x.1, y.1, z.1) }
 }
 
 /// An arc seen face on, between its ends in the view.
@@ -576,22 +580,7 @@ fn round(body: usize, faces: [usize; 2], arc: &Arc3, to: &Transform, eye: Vec3) 
         let depth = Depth::Straight([a.z, b.z]);
         return vec![Strand { body, faces, ends, bend: Some(bend(arc, to, ends)), depth, cut: false }];
     }
-    if !oval::thin(arc, eye) {
-        return vec![oval::strand(body, faces, arc, to, eye, across)];
-    }
-    let turn = atan2(across.dot(frame.y().vec()), across.dot(frame.x().vec()));
-    let mut stops: Vec<f64> = [turn, turn + PI].into_iter().map(normalize_angle).filter(|a| *a < arc.sweep).collect();
-    stops.extend([0.0, arc.sweep]);
-    sort_by(&mut stops, f64::total_cmp);
-    let (centre, unit) = (to.apply_point(frame.origin).z, across * (1.0 / across.length()));
-    let strand = |w: &[f64]| {
-        let ends = [w[0], w[1]].map(place);
-        let along = [w[0], w[1]].map(|a| (arc.at(a) - frame.origin).dot(unit));
-        let near = place(0.5 * (w[0] + w[1])).z > centre;
-        let depth = Depth::Round { centre, radius: arc.circle.radius, along, near };
-        Strand { body, faces, ends: ends.map(flat), bend: None, depth, cut: false }
-    };
-    stops.windows(2).map(strand).collect()
+    oval::strands(body, faces, &oval::laid(arc, across), to)
 }
 
 /// The upright lines along which a round face turns away from the eye, in the body's coordinates.
@@ -613,7 +602,11 @@ fn outline(c: &Cylinder, flats: &[Flat], eye: Vec3) -> Vec<[Point3; 2]> {
         let mut hits = vec![];
         for l in flats {
             // Square to `up` on the left is −x.
-            loop_crossings(&l.points, &l.spans, Dir2::Y, -x, &mut hits);
+            if l.waves.is_empty() {
+                loop_crossings(&l.points, &l.spans, Dir2::Y, -x, &mut hits);
+            } else {
+                hits.extend(l.heights(x));
+            }
         }
         sort_by(&mut hits, f64::total_cmp);
         lines.extend(hits.chunks_exact(2).map(|h| [h[0], h[1]].map(|y| rolled(c, Point2::new(x, y)))));

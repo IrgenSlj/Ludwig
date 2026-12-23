@@ -4,11 +4,11 @@
 //! A round face is unrolled first, and there the corner that is narrowest round the axis goes first: no triangle is then
 //! much wider than a part of an arc, so all lie as close to the face as its arcs do. A turned face is drawn in rows.
 
-use crate::body::{Body, Face, Joint};
+use crate::body::{Body, Course, Face, Joint};
 use crate::draft::{Cylinder, Surface, Turned};
 use crate::surface::{Flat, corners};
 use crate::turned::RADIAN;
-use ludwig_math::curve::{Arc3, Plane};
+use ludwig_math::curve::Plane;
 use ludwig_math::num::asin;
 use ludwig_math::predicates::{Orientation, orient2d};
 use ludwig_math::sorted::sort_by;
@@ -47,8 +47,12 @@ pub struct Drawing {
 const PARTS: f64 = 4096.0;
 
 impl Fineness {
-    fn parts(&self, arc: &Arc3) -> usize {
-        self.count(arc.circle.radius, arc.sweep)
+    fn parts(&self, edge: &Course) -> usize {
+        match edge {
+            Course::Straight(_) => 1,
+            Course::Round(arc) => self.count(arc.circle.radius, arc.sweep),
+            Course::Oval(arc) => self.count(arc.long.length(), arc.sweep),
+        }
     }
 
     /// The number of parts of an arc. Two of one radius and sweep get the same number, whatever their last digits.
@@ -152,7 +156,7 @@ impl Body {
 
     /// How many parts a coedge is drawn in.
     fn parts(&self, coedge: usize, fine: &Fineness) -> usize {
-        self.coedges[coedge].arc.map_or(1, |a| fine.parts(&self.arcs[a].curve))
+        fine.parts(&self.course(coedge))
     }
 
     /// The points of a coedge, without the one where the next begins.
@@ -161,8 +165,8 @@ impl Body {
         let mut all = vec![self.vertices[c.from].at];
         if let Some(a) = c.arc {
             let arc = &self.arcs[a].curve;
-            let n = self.parts(coedge, fine);
-            let at = |k: usize| arc.at(arc.sweep * k as f64 / n as f64);
+            let n = fine.parts(arc);
+            let at = |k: usize| arc.at(k as f64 / n as f64);
             if self.along(coedge) { all.extend((1..n).map(at)) } else { all.extend((1..n).rev().map(at)) }
         }
         all
@@ -173,7 +177,7 @@ impl Body {
         if let Some(a) = j.arc {
             let arc = &self.arcs[a].curve;
             let n = fine.parts(arc);
-            let at = |k: usize| arc.at(arc.sweep * k as f64 / n as f64);
+            let at = |k: usize| arc.at(k as f64 / n as f64);
             if self.arcs[a].ends[0] == j.ends[0] {
                 all.extend((1..n).map(at))
             } else {
@@ -184,7 +188,7 @@ impl Body {
         all
     }
 
-    /// A round face, unrolled: there its arcs are level and its other edges upright.
+    /// A round face, unrolled: there its arcs are level, its straight edges upright and its ellipses waves.
     fn bent(&self, f: &Face, c: &Cylinder, fine: &Fineness, points: Vec<Point3>) -> Option<Facets> {
         let flat = self.flat(f);
         if flat.iter().any(|l| !l.closed) {
@@ -194,7 +198,11 @@ impl Body {
             let corner = |i: usize| l.points[i % l.points.len()];
             let side = |(i, coedge): (usize, usize)| {
                 let (a, b, n) = (corner(i), corner(i + 1), self.parts(coedge, fine));
-                (0..n).map(move |k| Point2::new(a.x + (b.x - a.x) * k as f64 / n as f64, a.y))
+                let wave = l.wave(i).copied();
+                (0..n).map(move |k| {
+                    let x = a.x + (b.x - a.x) * k as f64 / n as f64;
+                    Point2::new(x, wave.filter(|_| k > 0).map_or(a.y, |w| w.at(x)))
+                })
             };
             coedges.clone().enumerate().flat_map(side).collect()
         };

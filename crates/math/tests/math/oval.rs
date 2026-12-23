@@ -1,7 +1,7 @@
 use ludwig_math::curve::Line2;
 use ludwig_math::free::{Free, Way};
 use ludwig_math::num::{cos, sin};
-use ludwig_math::oval::{Other, Oval, OvalArc, cubic_meets};
+use ludwig_math::oval::{Form, Other, Oval, OvalArc, cubic_meets};
 use ludwig_math::vec::{Dir2, Point2, Point3, Vec2, Vec3};
 use proptest::prelude::*;
 use std::f64::consts::{PI, TAU};
@@ -62,6 +62,49 @@ fn any_other() -> impl Strategy<Value = Other> {
 }
 
 proptest! {
+    /// The nearest point, the reach and the places on a surface, against a walk along the arc in small steps.
+    #[test]
+    fn a_piece_in_space_is_asked_as_a_fine_walk_along_it(
+        (long, from, sweep) in (1.0f64..8.0, 0.0f64..TAU, 0.1f64..6.2),
+        p in prop::array::uniform3(-12.0f64..12.0),
+        n in prop::array::uniform3(-1.0f64..1.0),
+        (radius, k) in (1.0f64..6.0, -1.0f64..1.0),
+    ) {
+        let arc = OvalArc {
+            center: Point3::new(1.0, 2.0, 3.0),
+            long: Vec3::new(0.0, 0.6, 0.8) * long,
+            short: Vec3::new(0.0, -0.8, 0.6),
+            from,
+            sweep,
+        };
+        let (p, n) = (Point3::new(p[0], p[1], p[2]), Vec3::new(n[0], n[1], n[2]));
+        let walk: Vec<Point3> = (0..=4000).map(|i| arc.at(from + sweep * f64::from(i) / 4000.0)).collect();
+        let near = walk.iter().map(|q| q.distance(p)).fold(f64::INFINITY, f64::min);
+        prop_assert!((0.0..=1e-4 * long).contains(&(near - arc.distance(p) + 1e-12)), "{near} for {}", arc.distance(p));
+        prop_assert!(arc.at(arc.foot(p)).distance(p) <= arc.distance(p) + 1e-12);
+        let along = |q: &Point3| (*q - arc.center).dot(n);
+        let (low, high) = arc.reach(n);
+        let seen = walk.iter().map(along).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), x| (a.min(x), b.max(x)));
+        prop_assert!((seen.0 - low).abs() < 1e-4 && (high - seen.1).abs() < 1e-4 && low <= seen.0 + 1e-12);
+        // A cylinder, a cone or what looks like neither, about `p`: between two stops it only rises or falls.
+        let squares = vec![(1.0, Vec3::new(1.0, 0.0, 0.0)), (1.0, Vec3::new(0.0, 1.0, 0.0)), (k, Vec3::new(0.0, 0.0, 1.0))];
+        let form = Form { origin: p, squares, line: n, level: -radius * radius };
+        let of = |t: f64| {
+            let q = arc.at(t) - p;
+            q.x * q.x + q.y * q.y + k * q.z * q.z + n.dot(q) - radius * radius
+        };
+        let stops = arc.stops(&form);
+        prop_assert!(stops[0] == from && *stops.last().unwrap() == from + sweep);
+        for w in stops.windows(2) {
+            let (a, b) = (of(w[0]), of(w[1]));
+            prop_assert!(a * b >= -1e-9, "it passes zero between {} and {}", w[0], w[1]);
+            for i in 1..10 {
+                let x = of(w[0] + (w[1] - w[0]) * f64::from(i) / 10.0);
+                prop_assert!(x >= a.min(b) - 1e-9 && x <= a.max(b) + 1e-9);
+            }
+        }
+    }
+
     #[test]
     fn every_place_where_it_goes_over_is_found(o in any_oval(), other in any_other()) {
         let found = o.meets(&other);

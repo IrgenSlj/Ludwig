@@ -9,18 +9,20 @@ mod contact;
 mod meet;
 mod split;
 
-use crate::body::Body;
+use crate::body::{Body, Course};
 use crate::draft::{Cylinder, Draft, DraftArc, DraftFace, Step, Surface, Turned, Vertex};
 use crate::fault::{Fault, Part};
 use crate::near::point_segment;
+use crate::oval::Turn;
 use crate::parts::Parts;
 use crate::surface::{Chart, Flat};
 use contact::contacts;
 use ludwig_math::area::{Span, loop_crossings};
+use ludwig_math::free::Way;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{MAX_TOL, RESOLUTION, Tol};
-use ludwig_math::vec::{Dir2, Point2, Point3};
-use split::{Half, Loops, Split, Turn, split};
+use ludwig_math::vec::{Dir2, Point2, Point3, Vec2};
+use split::{Half, Loops, Split, split};
 use std::fmt;
 
 /// One of the two bodies.
@@ -55,7 +57,7 @@ pub struct Joined {
 pub enum Refusal {
     /// Two parts are so near that whether they touch depends on where one looks: a corner by two parts that do not join.
     Unclear { parts: [(Operand, Part); 2] },
-    /// A round face and another that slant to each other meet: in part of an ellipse or a wilder curve.
+    /// A round face and another that slant to each other meet in a curve wilder than an ellipse, or in too long a one.
     Slanting { parts: [(Operand, Part); 2] },
     /// The lines the other body cuts in this face do not close.
     Open { operand: Operand, face: usize },
@@ -77,7 +79,7 @@ impl fmt::Display for Refusal {
             Refusal::Slanting { parts: [(a, p), (b, q)] } => {
                 write!(
                     f,
-                    "{p} of {} and {q} of {} slant: a round face is cut square or lengthways only",
+                    "{p} of {} and {q} of {} slant: only a flat face cuts a round one at a slant, and not almost along it",
                     name(a),
                     name(b)
                 )
@@ -206,6 +208,17 @@ fn place(split: &Split, s: usize, f: usize, piece: &Loops) -> Option<Place> {
 /// inside. With a half, the line passes as far as it can from every corner and from where an arc turns back, so it touches no other edge.
 fn inner(flat: &[Flat], share: f64) -> Option<Point2> {
     let outline = &flat[0];
+    let widest = |all: &mut dyn Iterator<Item = [f64; 2]>| all.max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0])));
+    let middle = |[a, b]: [f64; 2]| a + share * (b - a);
+    if flat.iter().any(|l| !l.waves.is_empty()) {
+        // An upright line meets every wave once.
+        let mut stops: Vec<f64> = flat.iter().flat_map(|l| l.points.iter().map(|p| p.x)).collect();
+        sort_by(&mut stops, f64::total_cmp);
+        let x = middle(widest(&mut stops.windows(2).map(|w| [w[0], w[1]]))?);
+        let mut cross: Vec<f64> = flat.iter().flat_map(|l| l.heights(x)).collect();
+        sort_by(&mut cross, f64::total_cmp);
+        return Some(Point2::new(x, middle(widest(&mut cross.chunks_exact(2).map(|w| [w[0], w[1]]))?)));
+    }
     let edge = |i: usize| (outline.points[i], outline.points[(i + 1) % outline.points.len()]);
     let long = |i: usize| edge(i).0.distance(edge(i).1);
     let (a, b) = edge((0..outline.points.len()).max_by(|i, j| long(*i).total_cmp(&long(*j)))?);
@@ -216,15 +229,17 @@ fn inner(flat: &[Flat], share: f64) -> Option<Point2> {
     let mut stops = vec![];
     for (p, span) in flat.iter().flat_map(|l| l.points.iter().zip(&l.spans)) {
         stops.push(level(*p));
-        if let Span::Arc { center, .. } = span {
-            let r = center.distance(*p);
-            stops.extend([level(*center) - r, level(*center) + r]);
-        }
+        let (center, r) = match span {
+            Span::Line | Span::Free { way: Way::Cubic { .. } } => continue,
+            Span::Arc { center, .. } => (center, center.distance(*p)),
+            Span::Free { way: Way::Ellipse { center, long, ratio, .. } } => {
+                (center, Vec2::new(long.dot(across), long.perp().dot(across) * ratio).length())
+            }
+        };
+        stops.extend([level(*center) - r, level(*center) + r]);
     }
     stops.retain(|s| (low..=high).contains(s));
     sort_by(&mut stops, f64::total_cmp);
-    let widest = |all: &mut dyn Iterator<Item = [f64; 2]>| all.max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0])));
-    let middle = |[a, b]: [f64; 2]| a + share * (b - a);
     let at = middle(widest(&mut stops.windows(2).map(|w| [w[0], w[1]]))?);
     let mut cross = vec![];
     for l in flat {
@@ -298,9 +313,16 @@ fn joined(split: &mut Split, a: Half, b: Half) -> Option<Half> {
     let turn = match (split.arc(a), split.arc(b)) {
         (None, None) if point_segment(q.at, [p.at, r.at]) <= near => None,
         (Some((c, back)), Some((d, forward))) => {
+            let middle = c.middle();
             let (c, d) = (Turn::of(&c, !back), Turn::of(&d, forward));
             // Both pass this node, so with one centre they are one circle.
-            Some((c.center.distance(d.center) <= near).then_some(d)?)
+            if c.oval.is_some() || d.oval.is_some() {
+                let passes = |x: &Course| x.distance(q.at) <= near && x.distance(middle) <= near;
+                d.between(p.at, r.at).filter(passes)?;
+                Some(d)
+            } else {
+                Some((c.center.distance(d.center) <= near).then_some(d)?)
+            }
         }
         _ => return None,
     };
@@ -316,6 +338,14 @@ fn draft(split: &Split, kept: &[Kept]) -> Draft {
             // A rounding more than the distance itself, which the check measures again.
             let off = k.surface.off(node.at) + 0.01 * RESOLUTION;
             loose[h.from] = Some(loose[h.from].unwrap_or(node.tol).max(off));
+            // Two faces that slant to each other meet farther off than either lies.
+            if let Some((Course::Oval(arc), _)) = split.arc(*h) {
+                for n in [h.from, h.to] {
+                    let node = &split.nodes[n];
+                    let off = arc.distance(node.at) + 0.01 * RESOLUTION;
+                    loose[n] = Some(loose[n].unwrap_or(node.tol).max(off));
+                }
+            }
         }
     }
     let mut out = Draft::default();
@@ -335,9 +365,7 @@ fn draft(split: &Split, kept: &[Kept]) -> Draft {
                 let strand = &split.strands[h.strand];
                 let arc = strand.arc.map(|arc| {
                     *arcs[h.strand].get_or_insert_with(|| {
-                        let frame = &arc.circle.frame;
-                        let ends = strand.ends.map(|n| number[n]);
-                        out.arcs.push(DraftArc { center: frame.origin, axis: frame.z(), ends });
+                        out.arcs.push(DraftArc::of(&arc, strand.ends.map(|n| number[n])));
                         out.arcs.len() - 1
                     })
                 });

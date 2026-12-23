@@ -247,6 +247,12 @@ impl File {
                     let at = self.placed(&arc.circle.frame);
                     self.put(&format!("CIRCLE('',#{at},{})", real(arc.circle.radius)))
                 }
+                Course::Oval(arc) => {
+                    let axis = Dir3::new(arc.long.cross(arc.short)).expect("an ellipse has two axes");
+                    let at = self.placed(&Frame::new(arc.center, axis, Dir3::new(arc.long)));
+                    let [long, short] = [arc.long, arc.short].map(|v| real(v.length()));
+                    self.put(&format!("ELLIPSE('',#{at},{long},{short})"))
+                }
             };
             let [a, b] = ends.map(|v| corners[v].1);
             let edge = self.put(&format!("EDGE_CURVE('',#{a},#{b},#{curve},.T.)"));

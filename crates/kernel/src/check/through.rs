@@ -2,7 +2,7 @@
 
 use crate::body::Course;
 use crate::draft::{Cylinder, Surface, Turned};
-use crate::near::parted;
+use crate::oval;
 use ludwig_math::curve::{Circle2, Line2};
 use ludwig_math::intersect::{Hits2, PlaneCircle, circle_circle_2d, line_circle_2d, plane_circle};
 use ludwig_math::tol::Tol;
@@ -31,6 +31,13 @@ fn hits(h: Hits2) -> Option<[Option<Point2>; 2]> {
 pub(crate) fn meets(edge: &Course, surface: &Surface, limit: f64) -> Way {
     // Twice the finest tolerance at the least, one at the most: always one.
     let tol = Tol::new(limit.min(1.0)).unwrap_or(Tol::RESOLUTION);
+    if let Course::Oval(arc) = edge {
+        return match oval::meets(arc, surface, limit) {
+            None => Way::Unjudged,
+            Some(None) => Way::On,
+            Some(Some(all)) => Way::At(all),
+        };
+    }
     let all = match (edge, surface) {
         (Course::Straight([a, b]), Surface::Plane(p)) => {
             let [da, db] = [a, b].map(|q| p.signed_distance(*q));
@@ -61,6 +68,7 @@ pub(crate) fn meets(edge: &Course, surface: &Surface, limit: f64) -> Way {
             flat.map(|q| q.map(|q| c.axis.to_world(Point3::new(q.x, q.y, center.z))))
         }
         (_, Surface::Turned(t)) => return about(t, edge, limit, tol),
+        (Course::Oval(_), _) => unreachable!("asked above"),
     };
     let all = all.into_iter().flatten();
     Way::At(all.filter(|p| edge.distance(*p) <= limit).collect())
@@ -88,9 +96,5 @@ fn along(c: &Cylinder, a: Point3, b: Point3, tol: Tol) -> Option<[Option<Point3>
 
 /// Whether an edge leaves the surface between one of its ends and a place where it meets it again.
 pub(crate) fn leaves(edge: &Course, surface: &Surface, end: Point3, place: Point3, limit: f64) -> bool {
-    let off = |p: Point3| surface.off(p) > limit;
-    match edge {
-        Course::Straight(_) => off(end.lerp(place, 0.5)),
-        Course::Round(arc) => parted(arc, end, place, off),
-    }
+    edge.parted(end, place, |p| surface.off(p) > limit)
 }

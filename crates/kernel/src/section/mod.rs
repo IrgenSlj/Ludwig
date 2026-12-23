@@ -12,9 +12,9 @@ mod cone;
 mod slant;
 mod turned;
 
-use crate::body::Body;
+use crate::body::{Body, Course};
 use crate::draft::{Cylinder, Surface};
-use crate::surface::{SLANT, parallel};
+use crate::surface::{Chart, SLANT, parallel};
 use ludwig_math::area::{Span, loop_area};
 use ludwig_math::curve::{Arc3, Plane};
 use ludwig_math::free::Way;
@@ -161,7 +161,10 @@ impl Body {
                 Surface::Plane(p) => (vec![c.on_plane(p, hits)], None),
                 // On a wide one a plane that is level but for rounding may still go through a rim.
                 Surface::Cylinder(r)
-                    if parallel(r.axis.z(), cut.normal()) && hits.iter().all(|(_, h)| h.bend.is_none()) =>
+                    if parallel(r.axis.z(), cut.normal())
+                        && hits
+                            .iter()
+                            .all(|(i, h)| h.bend.is_none() || matches!(c.body.course(*i), Course::Oval(_))) =>
                 {
                     (vec![c.level(r, face, hits)], Some(Around::Level(r)))
                 }
@@ -239,13 +242,13 @@ impl Cut<'_> {
         if cut.distance(v.at) <= v.tol.mm() { v.at } else { cut }
     }
 
-    /// Along an arc the height is that of its centre and a cosine: `h + reach · cos(angle − top)`.
+    /// Along an arc or an ellipse the height is that of its centre and a cosine: `h + reach · cos(angle − top)`.
     fn on_arc(&self, a: usize, place: usize, tol: f64, along: bool) -> Option<[Option<Hit>; 2]> {
-        let (arc, ends) = (&self.body.arcs[a].curve, self.body.arcs[a].ends);
-        let (frame, n) = (&arc.circle.frame, self.plane.normal().vec());
-        let (x, y) = (n.dot(frame.x().vec()), n.dot(frame.y().vec()));
-        let (reach, top) = (arc.circle.radius * Vec2::new(x, y).length(), atan2(y, x));
-        let h = self.plane.signed_distance(frame.origin);
+        let (arc, ends) = (self.body.arcs[a].curve.oval()?, self.body.arcs[a].ends);
+        let n = self.plane.normal().vec();
+        let (x, y) = (n.dot(arc.long), n.dot(arc.short));
+        let (reach, top) = (Vec2::new(x, y).length(), atan2(y, x));
+        let h = self.plane.signed_distance(arc.center);
         let sides = ends.map(|v| self.above(v));
         let level = reach <= tol;
         // Whether it goes up at its first and at its second cut.
@@ -261,7 +264,7 @@ impl Cut<'_> {
         let half = acos(c);
         // Two cuts nearer than the resolution are one point, to the last bit: rounding must not swap them. An arc with both
         // ends below goes the long way between them, so its cuts are never near.
-        let touches = sides != [false; 2] && (PI - half) * arc.circle.radius < RESOLUTION;
+        let touches = sides != [false; 2] && (PI - half) * arc.long.length() < RESOLUTION;
         let hit = |k: usize, up: bool| {
             // The end below. One that lies a little above the plane still counts as below, and is then the nearest cut.
             let end = usize::from(!up);
@@ -270,14 +273,16 @@ impl Cut<'_> {
                 arc.within(top + PI)
             } else if sides == [false; 2] {
                 // From its top back to the one end and on to the other.
-                (normalize_angle(top) + turn * half).clamp(0.0, arc.sweep)
+                arc.from + (normalize_angle(top - arc.from) + turn * half).clamp(0.0, arc.sweep)
             } else {
                 arc.within(top + turn * half)
             };
             let at = self.at_corner(v, arc.at(angle));
-            let up_way = (frame.y() * cos(angle) - frame.x() * sin(angle)) * -turn;
-            let bend = (frame.x() * cos(angle) + frame.y() * sin(angle)) * (-1.0 / arc.circle.radius);
-            Hit { place: place + k, at, up: up_way, bend: Some(bend), leaves: up == along, tol }
+            let (on, back) = (arc.short * cos(angle) - arc.long * sin(angle), arc.center - arc.at(angle));
+            let way = on * (1.0 / on.length());
+            // What of the way back to the centre is square to it: all, on a circle.
+            let bend = (back - way * back.dot(way)) * (1.0 / on.length_squared());
+            Hit { place: place + k, at, up: way * -turn, bend: Some(bend), leaves: up == along, tol }
         };
         Some([0, 1].map(|k| ways[k].map(|up| hit(k, up))))
     }
@@ -292,15 +297,21 @@ impl Cut<'_> {
         sorted(hits.into_iter().map(|(_, h)| (key(&h), h)).collect())
     }
 
-    /// The cuts of a cylinder's face by a level plane, on its upright edges: in order round it.
+    /// The cuts of a cylinder's face by a level plane, on its upright edges and its ellipses: in order round it.
     fn level(&self, c: &Cylinder, face: usize, hits: Vec<(usize, Hit)>) -> Vec<Hit> {
         let f = &self.body.faces[face];
         let flat = self.body.flat(f);
+        let chart = Chart::new(&f.surface, &flat[0]);
         let way = c.axis.z().dot(self.plane.normal()).signum();
         let key = |(i, h): (usize, Hit)| {
             let l = f.loops.iter().position(|l| l.contains(&i)).expect("a coedge of this face");
-            let x = flat[l].points[i - f.loops[l].start].x;
-            ([x * way, 0.0], h)
+            let at = i - f.loops[l].start;
+            let x = match flat[l].wave(at) {
+                None => flat[l].points[at].x,
+                Some(_) => chart.flat(h.at).x,
+            };
+            let around = c.axis.z().vec().cross(h.at - c.axis.origin) * (c.way() * way / c.radius);
+            ([x * way, h.gone(self.plane.normal().vec(), around)], h)
         };
         sorted(hits.into_iter().map(key).collect())
     }
