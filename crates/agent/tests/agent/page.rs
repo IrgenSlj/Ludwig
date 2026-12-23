@@ -25,6 +25,8 @@ struct Link {
     page: Open,
     way: Way,
     asked: Vec<(Value, String)>,
+    /// What the person does, once the program has been told this often to wait.
+    person: Option<(u32, bool)>,
 }
 
 impl Page for Link {
@@ -42,10 +44,19 @@ impl Page for Link {
             _ => Ok(answer),
         }
     }
+
+    fn rest(&mut self, asked: u32) -> bool {
+        if let Some((_, yes)) = self.person.take_if(|(after, _)| *after == asked) {
+            let pad = &mut self.page.0;
+            let proposal = pad.chrome().agent.last().unwrap().proposal.clone();
+            pad.command(Command::Answer { proposal, yes, words: "make it 60".into() }).unwrap();
+        }
+        asked < 3
+    }
 }
 
 fn open() -> PageDocument<Link> {
-    PageDocument::new(Link { page: Open(pad()), way: Way::Clear, asked: Vec::new() }, pad())
+    PageDocument::new(Link { page: Open(pad()), way: Way::Clear, asked: Vec::new(), person: None }, pad())
 }
 
 fn live(doc: &mut PageDocument<Link>) -> &mut Pad {
@@ -177,4 +188,37 @@ fn an_answer_that_does_not_read_is_refused() {
     }
     doc.page_mut().way = Way::Clear;
     assert_eq!(read(&mut doc).revision, base.revision, "and the next read is whole again");
+}
+
+/// N3.7d: a commit waits for the person's yes in the page, and not forever.
+#[test]
+fn a_commit_waits_for_the_person() {
+    let mut doc = open().asking();
+    let mut table = Table::new(&ludwig_drafting::ARGUMENTS);
+    let mut call = |doc: &mut PageDocument<Link>, name: &str, args: Value| match table.call(doc, name, &args) {
+        Ok(value) => Ok(value),
+        Err(CallError::Refused(why)) => Err((why.code, why.message)),
+        Err(_) => panic!("only refusals here"),
+    };
+    type Call<'a> = &'a mut dyn FnMut(&mut PageDocument<Link>, &str, Value) -> Result<Value, (&'static str, String)>;
+    let propose = |call: Call, doc: &mut PageDocument<Link>| {
+        let read = call(doc, "inspect", json!({"what": "sheets"})).unwrap();
+        let args = json!({"revision": read["revision"], "sheet": read["sheet"], "row": "line",
+            "args": {"refs": [[0, 0], [50, 0]]}});
+        json!({"proposal": call(doc, "propose", args).unwrap()["proposal"]})
+    };
+    let id = propose(&mut call, &mut doc);
+    let before = live(&mut doc).revision();
+    assert_eq!(call(&mut doc, "commit", id.clone()).unwrap_err().0, "not_answered");
+    assert_eq!(live(&mut doc).revision(), before);
+    doc.page_mut().person = Some((2, true));
+    assert_eq!(call(&mut doc, "commit", id.clone()).unwrap()["revision"], before + 1);
+    assert_eq!(call(&mut doc, "commit", id).unwrap()["revision"], before + 1, "asked again: the same one");
+
+    let id = propose(&mut call, &mut doc);
+    doc.page_mut().person = Some((1, false));
+    let (code, words) = call(&mut doc, "commit", id).unwrap_err();
+    assert_eq!(code, "declined");
+    assert!(words.ends_with("said: make it 60"), "{words}");
+    assert_eq!(live(&mut doc).revision(), before + 1);
 }

@@ -35,7 +35,7 @@ struct Options<'a> {
 fn options(args: &[String]) -> Result<Options<'_>, String> {
     let usage = || super::USAGE.to_owned();
     let (book, mut rest) = args.split_first().ok_or_else(usage)?;
-    let approval = Approval::Checked;
+    let approval = Approval::Window;
     let mut options = Options { book, port: None, new_token: false, approval, page: "apps/pad", with_caller: false };
     loop {
         if rest.first().is_some_and(|flag| flag == "--new-token") {
@@ -254,7 +254,8 @@ fn no_window() -> Reply {
 
 /// Answers an agent's calls one at a time, each through the page.
 fn agent(relay: &Relay, approval: Approval, calls: Receiver<Call>) {
-    let mut doc = PageDocument::new(relay, super::book::pad());
+    let doc = PageDocument::new(relay, super::book::pad());
+    let mut doc = if approval == Approval::Window { doc.asking() } else { doc };
     let mut http = Http::new(&ludwig_drafting::ARGUMENTS, approval, new_token);
     for call in calls {
         let post = Post {

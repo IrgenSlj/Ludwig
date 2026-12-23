@@ -2,6 +2,20 @@
 
 How an agent reaches Ludwig, what it may do and where it runs. The index is [DECISIONS.md](../DECISIONS.md).
 
+## The person answers an agent in the window, on the drawing itself (N3.7d, 2026-12-23)
+
+- **Status:** built; the look waits for the owner. They chose one accent colour and a panel at the side (V138).
+- **Decision:** the pad, the one writer, also holds what is proposed and who said what. A proposal is one more item over the sheet
+  in the accent (`pad/agent.rs`, `ACCENT`, no pen's colour), and what it would remove or change is sent again faded, so the painter has no
+  rule for it and hits, files and prints never see it. A yes commits there and then; the agent's `commit` waits, and finds it by
+  its receipt. A no is a refusal, `declined`, with the person's words. The program asks the page again every 0.4 s; the page
+  holds no state of its own.
+- **Default:** `ludwig draft open` asks in the window. `checked`, `ask` and `never` stay as flags; over a saved book `checked`
+  stays the default, since nobody may be looking.
+- **Rejected:** the client's own form (few clients have one, and it cannot show the drawing); a yes that only allows a later commit
+  (the drawing may change in between); before and after side by side (two drawings to compare by eye).
+- **Would reverse:** proposals too big to read as one colour, which need parts to be taken one by one.
+
 ## The open page holds the drawing; the program beside it only relays (V87, 2026-12-22)
 
 - **Status:** accepted by the owner (N3.7 as recommended). Built: N3.7a to c.

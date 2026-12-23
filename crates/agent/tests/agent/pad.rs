@@ -27,6 +27,10 @@ impl Page for Open {
     fn ask(&mut self, question: &str) -> Result<String, Refusal> {
         Ok(self.0.answer(question).0)
     }
+
+    fn rest(&mut self, _: u32) -> bool {
+        false
+    }
 }
 
 /// A port, and the hand on the same drawing.

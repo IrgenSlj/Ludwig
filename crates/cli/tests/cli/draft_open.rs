@@ -1,7 +1,7 @@
 //! `ludwig draft open` as a program: a pad session here plays the page over real sockets, and an agent calls.
 
 use ludwig_book::model::Book;
-use ludwig_sketchbook::pad::{Command as Act, Config, Pad};
+use ludwig_sketchbook::pad::{Command as Act, Config, Pad, Stand};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -67,8 +67,12 @@ impl Got {
 }
 
 impl Program {
-    /// Opens a book from a folder of its own, with stand-ins for the page's files.
+    /// Opens a book from a folder of its own, with stand-ins for the page's files. Nobody is asked before a commit.
     fn open(name: &str, book: &str) -> Self {
+        Self::start(Self::folder(name, book), &["--approve", "checked"])
+    }
+
+    fn folder(name: &str, book: &str) -> PathBuf {
         let folder = std::env::temp_dir().join(format!("ludwig-draft-open-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         for (file, text) in [
@@ -81,7 +85,7 @@ impl Program {
         ] {
             std::fs::write(folder.join(file), text).unwrap();
         }
-        Self::start(folder, &[])
+        folder
     }
 
     /// The command, with the test's folder as the person's home: no test reads or writes the settings of who runs it.
@@ -276,6 +280,38 @@ fn an_agent_draws_in_the_open_window_and_the_window_saves_the_file() {
         assert_eq!(program.call(&other, "commit", json!({"proposal": proposal})), Err("wrong_session".into()));
         program.line(&other).unwrap();
         program.page("GET", "/page/book?page=end", ""); // lets the second window go
+    });
+}
+
+/// N3.7d: unless told otherwise, a program beside a person commits on their yes in the window, and hears their words.
+#[test]
+fn an_agent_waits_for_the_yes_in_the_window() {
+    let program = Program::start(Program::folder("yes", &new_book()), &[]);
+    let window = program.window("a", 11);
+    std::thread::scope(|s| {
+        s.spawn(|| program.answer(&window));
+        let agent = program.begin();
+        for yes in [true, false] {
+            let (program, window) = (&program, &window);
+            let person = s.spawn(move || {
+                let open = |pad: &mut Pad| pad.chrome().agent.last().filter(|s| s.stand == Stand::Open).cloned();
+                let shown = (0..200).find_map(|_| {
+                    std::thread::sleep(Duration::from_millis(50));
+                    window.with(open)
+                });
+                let proposal = shown.expect("shown within ten seconds").proposal;
+                assert_eq!(program.file(), new_book());
+                window.act(Act::Answer { proposal, yes, words: String::new() });
+            });
+            let made = program.line(&agent);
+            person.join().unwrap();
+            if yes {
+                assert_eq!(made.unwrap(), window.with(|pad| pad.revision()));
+            } else {
+                assert_eq!(made, Err("declined".into()));
+            }
+        }
+        program.page("GET", "/page/book?page=end", "");
     });
 }
 

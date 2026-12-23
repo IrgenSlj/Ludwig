@@ -80,7 +80,7 @@ file reader and catalogue in a build with no 3D backend.
 [Hosts](#hosts)). A client's server entry runs that command; the book must exist, and `-` is refused, since
 standard input carries the protocol.
 
-`ludwig draft open BOOK [--port PORT] [--new-token] [--approve checked|ask|never] [--page FOLDER] [--until stdin-closes]` opens the
+`ludwig draft open BOOK [--port PORT] [--new-token] [--approve window|checked|ask|never] [--page FOLDER] [--until stdin-closes]` opens the
 book in a window of this computer's browser, with an agent beside the hand. It prints the window's address, and the
 address and header an agent uses (MCP over HTTP POST). The page's files come from `apps/pad`, built by `tools/pad.sh`,
 or from `--page`. A drawing keeps its address and token from one run to the next (V105), so an agent is set up
@@ -169,7 +169,12 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
     (`ludwig_mcp::http`). A version that opens with `initialize` gets an `Mcp-Session-Id`; the next `initialize` ends
     it (404: start again), so one agent works at a time, and a new one is told nothing of the last one's reads. The
     stateless version's headers must say what its body says (400, -32020). A person's yes in a form (`ask`) needs
-    the stateless version here; the panel (N3.7d) will ask in the window.
+    the stateless version here.
+  - *The person's yes* (N3.7d, `sketchbook/src/pad/agent.rs`, `apps/pad/agent.js`). With `--approve window`, the default here, a
+    proposal shows on the drawing in one accent colour, and what it would remove or change goes faded, in every part of a split
+    window. The panel at the side says it in words, with Yes, No and a field for a word back. A yes saves it at once as one
+    undo; `commit` waits up to 40 s for that, then says `not_answered`, and is called again to wait on. A no is `declined` with the
+    person's words. A change of the drawing takes the proposal away (`stale`). One whose checks failed has no Yes.
   - *Who is let in.* Everything but the page's own files needs the drawing's token (`X-Ludwig-Session`, or
     `Authorization: Bearer`), a loopback `Host` and, from a browser, this server's own `Origin`; else 403, before the
     body is read. The server is our own, one request a connection (`crates/local/src/http.rs`).

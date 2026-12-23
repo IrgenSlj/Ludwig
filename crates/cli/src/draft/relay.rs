@@ -15,6 +15,11 @@ const HOLD: Duration = Duration::from_secs(25);
 /// How long an agent's call waits for the page.
 pub const PATIENCE: Duration = Duration::from_secs(15);
 
+/// How often the page is asked whether the person has answered a proposal, and how many times for one call: 40 s in all,
+/// before a client gives the call up.
+const REST: Duration = Duration::from_millis(400);
+const RESTS: u32 = 100;
+
 /// Answers a waiting request.
 pub type Out = Box<dyn FnOnce(Reply) + Send>;
 
@@ -141,6 +146,11 @@ impl Page for &Relay {
                     .into(),
             }),
         }
+    }
+
+    fn rest(&mut self, asked: u32) -> bool {
+        std::thread::sleep(REST);
+        asked < RESTS
     }
 }
 

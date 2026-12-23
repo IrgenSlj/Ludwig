@@ -77,6 +77,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Agents: [decisions/agent.md](decisions/agent.md)
 
+- The person answers an agent in the window, on the drawing itself (N3.7d, 2026-12-23)
 - The open page holds the drawing; the program beside it only relays (V87, 2026-12-22)
 - The direct loop and the owner's agent host over the same table (V7, 2026-12-15; answered 2026-12-16)
 - Agents reach Ludwig through one tool table, served over stdio MCP first (V6, V7, 2026-12-15)

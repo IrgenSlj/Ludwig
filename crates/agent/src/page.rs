@@ -19,12 +19,17 @@ pub trait Page {
     /// Carries one question to the page and brings its answer back. Refused when no page is open (`no_page`) or none
     /// answers in time (`no_answer`): then the question may still have been met.
     fn ask(&mut self, question: &str) -> Result<String, Refusal>;
+
+    /// Rests before the page is asked again whether the person has answered, which it was `asked` times. False when the
+    /// program has waited long enough and should be told so.
+    fn rest(&mut self, asked: u32) -> bool;
 }
 
 /// What a page may refuse with. A code goes on to the model, so a word not in this list does not.
-const CODES: [&str; 19] = [
+const CODES: [&str; 20] = [
     "bad_request",
     "check_failed",
+    "declined",
     "empty_proposal",
     "invalid",
     "no_layer",
@@ -55,6 +60,8 @@ pub struct PageDocument<P> {
     session: u64,
     proposed: Option<(Scope, String)>,
     told: Told,
+    /// The person says yes to each commit in the page.
+    person: bool,
 }
 
 struct Known {
@@ -65,7 +72,13 @@ struct Known {
 impl<P: Page> PageDocument<P> {
     /// `copy` is a pad with the rows the page has; its book is replaced at the first read.
     pub fn new(page: P, copy: Pad) -> Self {
-        Self { page, copy, known: None, session: next_session(), proposed: None, told: Told::default() }
+        Self { page, copy, known: None, session: next_session(), proposed: None, told: Told::default(), person: false }
+    }
+
+    /// A commit waits until the person says yes in the page.
+    #[must_use]
+    pub fn asking(self) -> Self {
+        Self { person: true, ..self }
     }
 
     /// Another agent begins: it has read nothing and proposed nothing yet.
@@ -185,7 +198,18 @@ impl<P: Page> Document for PageDocument<P> {
         if expected_scope != scope || expected_id != id {
             return Err(Refusal::superseded(expected_id));
         }
-        let made = self.ask(&json!({"ask": "commit", "at": at, "proposal": id}))?;
+        let question = json!({"ask": "commit", "at": at, "proposal": id, "person": self.person});
+        let mut asked = 1;
+        let mut made = self.ask(&question)?;
+        while made["waiting"] == true {
+            if !self.page.rest(asked) {
+                let why =
+                    "the person has not answered yet, and still sees the proposal: commit it again to go on waiting";
+                return Err(refuse("not_answered", why));
+            }
+            asked += 1;
+            made = self.ask(&question)?;
+        }
         let made = made["revision"].as_u64().ok_or_else(|| garbled("revision"))?;
         // Read it back at once, while it holds nothing but this commit. Failing that, the next read tells it all.
         if let Ok(now) = self.read()

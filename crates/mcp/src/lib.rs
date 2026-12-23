@@ -51,6 +51,8 @@ pub enum Approval {
     /// The person says yes to each commit in a form the client shows them; a client that declared no forms is
     /// refused the commit.
     Ask,
+    /// The person says yes in Ludwig's own window, where the proposal shows on the drawing: the document waits for them.
+    Window,
     /// No commit is served: inspect and propose only.
     Never,
 }
@@ -93,7 +95,7 @@ impl Server {
     pub fn new(arguments: &'static Arguments, approval: Approval) -> Self {
         let table = Table::new(arguments);
         let table = match approval {
-            Approval::Checked => table,
+            Approval::Checked | Approval::Window => table,
             Approval::Ask => table.asking(),
             Approval::Never => table.read_only(),
         };
@@ -367,6 +369,15 @@ fn instructions(approval: Approval) -> &'static str {
              intend; commit shows the person the proposal you name and applies \
              it only on their yes. When a call is refused, read its code: after declined, ask the person what to \
              change; after stale or sheet_changed, inspect again."
+        }
+        Approval::Window => {
+            "Ludwig draws on the sheet the person has open, beside their hand. Call rows first: the rows you can call \
+             and how to write a point. inspect reads the drawing and gives the revision and sheet to measure and \
+             propose on. measure reads a row such as area and keeps nothing. propose runs a row dry, with a check on \
+             each length you intend, and shows the person the result over their drawing; commit waits for their yes in \
+             Ludwig's window. When a call is refused, read its code: after not_answered, commit the same proposal again \
+             to go on waiting; after declined, do what the person's words ask; after stale or sheet_changed, they drew \
+             on: inspect again."
         }
         Approval::Never => {
             "Ludwig shows what a drawing call would do on the book's active sheet; this connection commits nothing. \

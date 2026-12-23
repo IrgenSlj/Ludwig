@@ -20,6 +20,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             Approval::Checked => "commits checked proposals",
             Approval::Ask => "commits checked proposals the person says yes to",
             Approval::Never => "never commits",
+            Approval::Window => return Err("draft mcp has no window: --approve takes checked, ask or never".into()),
         };
         eprintln!("ludwig: {path} over MCP on stdio, one message a line; {commits}");
         ludwig_mcp::serve(&mut server, book, io::stdin().lock(), io::stdout().lock())
@@ -29,9 +30,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
 
 pub(super) fn approval(mode: &str) -> Result<Approval, String> {
     match mode {
+        "window" => Ok(Approval::Window),
         "checked" => Ok(Approval::Checked),
         "ask" => Ok(Approval::Ask),
         "never" => Ok(Approval::Never),
-        _ => Err(format!("--approve takes checked, ask or never, got {mode:?}")),
+        _ => Err(format!("--approve takes window (of an open drawing), checked, ask or never, got {mode:?}")),
     }
 }
