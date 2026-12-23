@@ -32,6 +32,8 @@ pub static WORK_PLANE: C =
 pub static POLYLINE: C = draw("polyline", "Polyline", "PL");
 pub static RECTANGLE: C = draw("rectangle", "Rectangle", "REC").pair(&["template"]);
 pub static POLYGON: C = draw("polygon", "Polygon", "POL");
+/// A line without end, or from a point on, to snap to and measure from; it never prints.
+pub static CONSTRUCTION_LINE: C = draw("construction_line", "Construction line", "XL");
 pub static ARC: C = draw("arc", "Arc", "A").pair(&["compass"]);
 pub static CIRCLE: C = draw("circle", "Circle", "C").pair(&["compass"]);
 pub static OFFSET: C = op("offset", "Offset", F::Sketch, T::Draw, "OF");
@@ -133,6 +135,7 @@ pub static ROWS: &[&C] = &[
     &POLYLINE,
     &RECTANGLE,
     &POLYGON,
+    &CONSTRUCTION_LINE,
     &ARC,
     &CIRCLE,
     &OFFSET,

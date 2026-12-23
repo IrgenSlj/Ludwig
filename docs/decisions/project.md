@@ -338,3 +338,19 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** a list as an item of its own kind (every painter, writer and tool would have to know it); rows kept in the book and filled by
   the engine (the page would need the 3D module to print a list of doors).
 - **Would reverse:** lists whose columns a person chooses, orders or sums; or volumes and areas, which are the engine's.
+
+## A construction line is an item without end (F1, 2026-12-23)
+
+- **Decision.** A construction line is an item of its own kind: a point, a direction, and whether it runs both ways or from its point on. Its
+  curves are made when asked for: a segment from its point to the edge of model space (10 km), and one before it when it runs both ways.
+  So snaps, crossings and dimensions read it as they read any segment, its point is an end, and no false middle lies in sight.
+- **It is for the drawing alone:** no page, view, copy, plot or PDF shows it, and nothing says it is missing there. It has no box, so all of
+  a sheet still fits the window by what is drawn. A DXF file holds it as that format's own line without end, on a layer that does not print,
+  and one is read back so.
+- **Painting.** The page gets its point and direction and draws what the window shows, one pixel wide at any zoom. A segment 10 km long
+  handed to the browser lies pixels off close by, and its dashes cost time off the screen.
+- **A transform turns and moves it;** it has no size and no sides, so a mirror and a scale do no more.
+- **Evidence:** `crates/book/tests/book/construction.rs`, `crates/drafting/tests/drafting/construction_line.rs`, `tools/pad-check/construction.mjs`.
+- **Rejected:** a very long path with a flag (each reader of paths would have to know the flag, and a move would push its ends out of model
+  space).
+- **Would reverse:** trimming one to a segment, which would turn it into a path.

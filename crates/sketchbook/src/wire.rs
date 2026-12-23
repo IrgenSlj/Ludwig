@@ -30,6 +30,8 @@
 //! stretches of one stroke (rings filled together by the non-zero rule, `width` 1 where only what lies on the
 //! sheet's paper is shown, else 0), 11 a clip (one closed run: the parts after it show only inside, until one whose
 //! run is empty).
+//! Kind 12 is a line without end: after `width`, 1 both ways or 0 from its point on (u32), then its point's offset from the
+//! record origin and its direction as pairs of f64.
 //! Kind 8 is a stroked analytic path. Its payload after `width` is a start point, a closed flag, a count and
 //! dash lengths as multiples of width (f32), a span count, and spans. Each span has a flag (0 line, 1 arc) and
 //! its end. An arc adds its centre, radius and signed sweep. Two points bound the full stroke. Path points
@@ -141,6 +143,7 @@ impl<'a> Writer<'a> {
                 Geom::Path { width, .. } => (8, *width),
                 Geom::Image { .. } => (9, 0.0),
                 Geom::Clip(_) => (11, 0.0),
+                Geom::Endless { .. } => (12, 0.0),
             };
             self.u32(kind);
             self.u32(part.colour.0);
@@ -185,6 +188,11 @@ impl<'a> Writer<'a> {
                     let b = ludwig_book::hit::Bounds::of(part.points()).expect("a path has points").grow(width * 0.5);
                     self.origin(Point2::ORIGIN + (b.min - o));
                     self.origin(Point2::ORIGIN + (b.max - o));
+                }
+                Geom::Endless { at, along, both } => {
+                    self.u32(u32::from(*both));
+                    self.origin(Point2::ORIGIN + (*at - o));
+                    self.origin(Point2::ORIGIN + *along);
                 }
                 Geom::Rings(rings) | Geom::Stretches { rings, .. } => {
                     self.len(rings.len());

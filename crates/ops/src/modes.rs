@@ -184,7 +184,7 @@ pub static DESIGN: Profile = Profile {
         &Group {
             id: "lines",
             name: "Draw",
-            rows: &[&s::LINE, &l::POLYLINE, &l::RECTANGLE, &l::POLYGON, &l::CIRCLE, &l::ARC],
+            rows: &[&s::LINE, &l::POLYLINE, &l::RECTANGLE, &l::POLYGON, &l::CIRCLE, &l::ARC, &l::CONSTRUCTION_LINE],
         },
         &Group {
             id: "modify",

@@ -4,7 +4,7 @@
 export const TAG = {
   UPSERT: 1, REMOVE: 2, ORDER: 3, DRAFT: 4, LAYERS: 5, RESET: 6, INSTRUMENT: 7, DESK: 8, OVER: 9, ASIDE: 10,
 };
-export const KIND = { INK: 1, RINGS: 2, LINES: 3, DOTS: 4, FRAME: 5, TEXT: 6, LENS: 7, PATH: 8, IMAGE: 9, STRETCHES: 10, CLIP: 11 };
+export const KIND = { INK: 1, RINGS: 2, LINES: 3, DOTS: 4, FRAME: 5, TEXT: 6, LENS: 7, PATH: 8, IMAGE: 9, STRETCHES: 10, CLIP: 11, ENDLESS: 12 };
 export const LOOK = { ACRYLIC: 1, METAL: 2, ENGRAVE: 3, MARK: 4, LENS: 5, LIQUID: 6 };
 
 const utf8 = new TextDecoder();
@@ -60,6 +60,12 @@ class Reader {
         box[2] = Math.max(box[2], right);
         box[3] = Math.max(box[3], top);
         out.push({ kind, rgba, width, dash, start, closed, spans });
+        continue;
+      }
+      if (kind === KIND.ENDLESS) {
+        const both = this.u32() !== 0, at = [this.f64(), this.f64()], along = [this.f64(), this.f64()];
+        box[0] = box[1] = -Infinity, box[2] = box[3] = Infinity; // it may show in any view
+        out.push({ kind, rgba, both, at, along });
         continue;
       }
       const runs = [];

@@ -22,7 +22,7 @@ static PAGE: Anchor = Anchor::PAGE;
 /// All that is on a sheet, a page with its paper.
 pub(super) fn extent(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bounds> {
     let sheet = book.sheet(id)?;
-    let drawn = sheet.live().filter_map(|item| cache.get(book, id, item).bounds);
+    let drawn = sheet.live().filter_map(|item| cache.get(book, id, item).extent());
     let paper = sheet.head.rect.map(|r| Bounds { min: r.min, max: r.max });
     Bounds::of(drawn.chain(paper).flat_map(|b| [b.min, b.max]))
 }
@@ -90,7 +90,7 @@ impl Pad {
             .iter()
             .filter_map(|id| sheet.item(id))
             .filter(|item| !item.meta.deleted)
-            .filter_map(|item| self.cache.get(&self.book, &self.sheet, item).bounds)
+            .filter_map(|item| self.cache.get(&self.book, &self.sheet, item).extent())
             .flat_map(|b| [b.min, b.max]);
         let Some(b) = Bounds::of(corners) else { return false };
         self.fit(b);

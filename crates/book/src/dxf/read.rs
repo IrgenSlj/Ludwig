@@ -18,7 +18,7 @@ use super::colours;
 use crate::json::decimal;
 use crate::keyed::Keyed;
 use crate::layer::LayerDef;
-use crate::model::{Body, Path, Place, SheetId, View};
+use crate::model::{Body, Construction, Path, Place, SheetId, View};
 use crate::pen::{Colour, Dash, Opacity};
 use crate::{Point2, Vec2, placed, scale};
 use blocks::{Kept, Layer, Layout, Look, Map, Thing, Weight};
@@ -427,6 +427,11 @@ impl Entity<'_> {
     fn read(&self, changed: &mut Keyed<String, usize>) -> Result<(Body, Place), Why> {
         let r = self.r;
         let exact = |path| Ok(Outline { path: sound(path)?, free: false });
+        if let "XLINE" | "RAY" = r.kind() {
+            let (at, along) = (point(r, 10, &self.map)?, self.map.dir(r.at(11).ok_or(DAMAGED)?.to_vec()));
+            let line = Construction::through(at, at + along, r.kind() == "XLINE").filter(|c| c.path().is_some());
+            return Ok((Body::Construction(line.ok_or(FAR)?), Place::IDENTITY));
+        }
         let line = match r.kind() {
             // A line's ends are the world's; the others lie in a plane of their own, which may face down.
             "LINE" => {

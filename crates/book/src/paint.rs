@@ -9,7 +9,9 @@ use crate::dimension;
 use crate::hatch::{self, Mark};
 use crate::hit::{Take, Window};
 use crate::media;
-use crate::model::{BASELINE, Body, CAPITAL, Dimension, Hatch, Item, Line, NOTE_LINE, Note, Path, Place, Sticky};
+use crate::model::{
+    BASELINE, Body, CAPITAL, Construction, Dimension, Hatch, Item, Line, NOTE_LINE, Note, Path, Place, Sticky,
+};
 use crate::outline::{self, Kept, Node};
 use crate::pen::{Colour, Dash, Outline, Pen, Size};
 use crate::{Dir2, Point2, Vec2};
@@ -69,6 +71,9 @@ pub enum Geom {
     Lines { segs: Vec<[Point2; 2]>, width: f64 },
     /// An analytic centreline with a uniform nib. The painter strokes its circular arcs.
     Path { path: ludwig_plane::path::Path, place: Place, width: f64, dash: Dash },
+    /// A line without end through `at`, or from there along `along` alone, as wide on the screen at any zoom. The painter draws
+    /// what the window shows of it, and nothing on a print.
+    Endless { at: Point2, along: Vec2, both: bool },
     /// Round dots of a radius in sheet units.
     Dots { at: Vec<Point2>, r: f64 },
     /// A closed outline stroked thin and dashed (a lasso, a selection).
@@ -116,6 +121,7 @@ impl Part {
                 std::iter::once(place.apply(path.start()))
                     .chain(crate::hit::path_bounds(path, *place).into_iter().flat_map(|b| [b.min, b.max])),
             ),
+            Geom::Endless { at, .. } => Box::new(std::iter::once(*at)),
             Geom::Text { frame, corners, .. } => Box::new(frame.iter().chain(corners).copied()),
             Geom::Lens { c, r, .. } => Box::new([*c - Vec2::new(*r, *r), *c + Vec2::new(*r, *r)].into_iter()),
             Geom::Image { corners, .. } => Box::new(corners.iter().copied()),
@@ -140,6 +146,7 @@ impl Part {
             Geom::Path { path, place, width, dash } => {
                 Geom::Path { path: path.clone(), place: Place::translate(d).after(place), width: *width, dash: *dash }
             }
+            Geom::Endless { at, along, both } => Geom::Endless { at: f(at), along: *along, both: *both },
             Geom::Dots { at, r } => Geom::Dots { at: all(at), r: *r },
             Geom::Text { frame, corners, text } => {
                 Geom::Text { frame: frame.map(|p| f(&p)), corners: corners.map(|p| f(&p)), text: text.clone() }
@@ -203,6 +210,7 @@ pub fn item(item: &Item, line: &[Node]) -> Vec<Part> {
     let pen = item.pen();
     match &item.body {
         Body::Stroke(_) | Body::Line(_) => self::line(line, pen),
+        Body::Construction(c) => vec![construction(c, pen, &place)],
         Body::Path(p) => vec![path(p, pen, place)],
         Body::Hatch(f) => hatch(f, pen, &|p| place.apply(p), place.scale()),
         Body::Note(n) => note(n, pen, &place),
@@ -214,6 +222,13 @@ pub fn item(item: &Item, line: &[Node]) -> Vec<Part> {
         // Drawn from its figure, which only the book has: [`crate::placed`].
         Body::View(_) => Vec::new(),
     }
+}
+
+/// A construction line in its pen's colour at half strength, so it stays behind what is drawn on it.
+pub fn construction(c: &Construction, pen: Pen, place: &Place) -> Part {
+    let Construction { at, along, both } = c.placed(place);
+    let Rgba(ink) = colour(pen);
+    Part { geom: Geom::Endless { at, along, both }, colour: Rgba((ink & !0xff) | ((ink & 0xff) / 2)) }
 }
 
 /// One stroked path for both the drafting preview and the committed scene.

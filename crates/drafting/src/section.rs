@@ -97,7 +97,7 @@ impl Tool for SectionHatch {
             Event::Cancel => return Outcome::clear(),
             _ => return Outcome::default(),
         };
-        let f = match region(&crate::call::curves(cx), p) {
+        let f = match region(cx, p) {
             Ok(r) => lay(&r, cx.style.material, cx),
             Err(miss) if pick => return Outcome::refusal(miss.hand()),
             Err(_) => return Outcome::clear(),

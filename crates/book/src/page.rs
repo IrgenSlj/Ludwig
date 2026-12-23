@@ -10,7 +10,7 @@
 use crate::beside;
 use crate::cache::Derived;
 use crate::dash;
-use crate::model::{Book, ItemId, Place, Rect, Sheet};
+use crate::model::{Body, Book, ItemId, Place, Rect, Sheet};
 use crate::paint::{Geom, Rgba};
 use crate::{Point2, Vec2};
 use ludwig_math::tol::Tol;
@@ -98,7 +98,8 @@ impl Page {
             Page { size: rect.max - rect.min, scale: anchor.world_per_unit(), marks: Vec::new(), left_out: Vec::new() };
         let (strip, print) =
             (beside::items(book, sheet), sheet.head.print.as_ref().and_then(|_| book.print_on(&sheet.id())));
-        for item in sheet.live().chain(&strip) {
+        // A construction line is for the drawing alone, so a page that leaves it out loses nothing.
+        for item in sheet.live().filter(|i| !matches!(i.body, Body::Construction(_))).chain(&strip) {
             let mut whole = true;
             for part in Derived::on(book, print, item).parts {
                 match ink(&part.geom, &rect)
@@ -136,7 +137,9 @@ fn ink(geom: &Geom, rect: &Rect) -> Result<Option<Ink>, Refused> {
         Geom::Rings(rings) => Ink::Fill { rings: rings.iter().map(|r| all(r)).collect(), even_odd: true },
         Geom::Dots { at, r } => Ink::Dots { at: all(at), r: *r },
         Geom::Clip(ring) => Ink::Clip(all(ring)),
-        Geom::Text { .. } | Geom::Image { .. } | Geom::Frame(_) | Geom::Lens { .. } => return Ok(None),
+        Geom::Endless { .. } | Geom::Text { .. } | Geom::Image { .. } | Geom::Frame(_) | Geom::Lens { .. } => {
+            return Ok(None);
+        }
     }))
 }
 

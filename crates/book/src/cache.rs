@@ -9,7 +9,7 @@
 use crate::hit::{Bounds, Shape};
 use crate::keyed::Keyed;
 use crate::model::{Body, Book, Item, SheetId};
-use crate::paint::{self, Part};
+use crate::paint::{self, Geom, Part};
 use crate::placed;
 use crate::prints::Print;
 
@@ -52,6 +52,15 @@ impl Derived {
             bounds,
             parts,
         }
+    }
+
+    /// The box to zoom to or to frame it by; `None` for an empty item and for a line without end.
+    pub fn extent(&self) -> Option<Bounds> {
+        self.bounds.filter(|_| !self.endless())
+    }
+
+    pub fn endless(&self) -> bool {
+        self.parts.iter().any(|p| matches!(p.geom, Geom::Endless { .. }))
     }
 
     fn is_for(&self, book: &Book, print: Option<&Print>, item: &Item) -> bool {

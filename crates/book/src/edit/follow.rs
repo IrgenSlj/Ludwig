@@ -11,7 +11,7 @@
 use super::change::check_body;
 use super::{Change, Stamp, State, bump};
 use crate::Point2;
-use crate::model::{Body, Book, Dimension, Item, Path, Place};
+use crate::model::{Body, Book, Dimension, Item, Place};
 use crate::placed::{self, Source};
 use crate::refs::{CurveRef, Curves};
 use ludwig_math::sorted::sort_by;
@@ -26,11 +26,20 @@ struct Moved<'a> {
     item: &'a str,
     /// Which of the batch's edits changed it.
     at: usize,
-    was: &'a Path,
+    was: &'a Body,
     /// `None` when it was deleted.
-    now: Option<&'a Path>,
+    now: Option<&'a Body>,
     /// The spans that went on in other paths.
     handed: &'a [(usize, CurveRef)],
+}
+
+/// Where the span called `name` lies in what has curves to keep a point on. A construction line's are never cut or renamed.
+fn index(body: &Body, name: usize) -> Option<usize> {
+    match body {
+        Body::Path(p) => p.index(name),
+        Body::Construction(c) => (name <= usize::from(c.both)).then_some(name),
+        _ => None,
+    }
 }
 
 /// The paths a batch changed, by sheet, item and then edit, so a dimension finds its own without reading the rest.
@@ -59,10 +68,10 @@ impl<'a> Moves<'a> {
         let (mut key, mut changed, mut from) = (key.clone(), false, 0);
         while let Some(m) = self.next(sheet, &key.item.0, from) {
             (changed, from) = (true, m.at + 1);
-            let index = m.was.index(key.span);
-            if let Some((_, next)) = m.handed.iter().find(|(from, _)| Some(*from) == index) {
+            let was = index(m.was, key.span);
+            if let Some((_, next)) = m.handed.iter().find(|(from, _)| Some(*from) == was) {
                 key = next.clone();
-            } else if m.now.and_then(|now| now.index(key.span)).is_none() {
+            } else if m.now.and_then(|now| index(now, key.span)).is_none() {
                 return (None, true);
             }
         }
@@ -105,7 +114,7 @@ pub(super) fn follow(
                 if matches!(b.body, Body::View(_)) {
                     views.push((sheet.0.as_str(), b));
                 }
-                if let Body::Path(was) = &b.body
+                if matches!(b.body, Body::Path(_) | Body::Construction(_))
                     && (b.body != item.body || b.place != item.place || item.meta.deleted)
                 {
                     refitted.push(&sheet.0);
@@ -113,12 +122,8 @@ pub(super) fn follow(
                         sheet: &sheet.0,
                         item: &item.meta.id,
                         at,
-                        was,
-                        now: if let (false, Body::Path(now)) = (item.meta.deleted, &item.body) {
-                            Some(now)
-                        } else {
-                            None
-                        },
+                        was: &b.body,
+                        now: (!item.meta.deleted).then_some(&item.body),
                         handed,
                     });
                 }

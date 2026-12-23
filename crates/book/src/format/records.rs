@@ -7,9 +7,9 @@ use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::layer::{LayerId, Layered, Own};
 use crate::model::{
-    Anchor, Body, Book, DEFAULT_VEIL, Dash, Dimension, DimensionKind, Edge, EdgeInk, Fill, GroupId, Guide, Hatch,
-    Image, Item, ItemId, Line, MEASURES, Meta, Note, Number, Path, Place, Rect, Sample, Sheet, SheetHead, SheetId,
-    Size, Stroke, View,
+    Anchor, Body, Book, Construction, DEFAULT_VEIL, Dash, Dimension, DimensionKind, Edge, EdgeInk, Fill, GroupId,
+    Guide, Hatch, Image, Item, ItemId, Line, MEASURES, Meta, Note, Number, Path, Place, Rect, Sample, Sheet, SheetHead,
+    SheetId, Size, Stroke, View,
 };
 use crate::pen::{Opacity, Outline, StoredMedium};
 use crate::refs::{CurveRef, Ref};
@@ -332,6 +332,7 @@ impl FromJson for Sample {
 enum BodyKind {
     Stroke,
     Line,
+    Construction,
     Path,
     Hatch,
     Note,
@@ -344,6 +345,7 @@ enum BodyKind {
 names!(BodyKind {
     Stroke: "stroke",
     Line: "line",
+    Construction: "construction",
     Path: "path",
     Hatch: "hatch",
     Note: "note",
@@ -363,6 +365,11 @@ impl ToJson for Body {
                 .field("vertices", &l.vertices)
                 .field_if(l.closed, "closed", &l.closed)
                 .field("scale", &l.scale),
+            Body::Construction(c) => o
+                .field("kind", &BodyKind::Construction)
+                .field("at", &c.at)
+                .field("along", &c.along)
+                .field_if(c.both, "both", &c.both),
             Body::Path(p) => {
                 o.field("kind", &BodyKind::Path)
                     .field("start", &p.path.start())
@@ -543,6 +550,11 @@ impl FromJson for Body {
                 holes: f.or("holes", Vec::new())?,
                 spans: f.or("spans", Vec::new())?,
                 scale: f.req("scale")?,
+            }),
+            BodyKind::Construction => Body::Construction(Construction {
+                at: f.req("at")?,
+                along: f.req("along")?,
+                both: f.or("both", false)?,
             }),
             BodyKind::Note => Body::Note(Note {
                 text: f.req("text")?,

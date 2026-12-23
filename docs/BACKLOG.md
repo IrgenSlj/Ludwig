@@ -49,6 +49,8 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
   to put it on a page. Until you say otherwise it stays.
 - **Elevations (K4).** On the test site: with a part made, the key Elevation on a plan. To look at: its icon; the same three picks as Section; hidden
   lines dashed on a layer of their own; a line that goes through a part cuts it. Until you say otherwise they stay.
+- **Construction lines (F1).** On the test site: the key with the lines (Line, Polyline and so on); Tab for one that starts at its point. To
+  look at: half the strength of the pen, one pixel, long and short dashes; and the icon. Until you say otherwise they stay.
 - **Lists of parts (K2g).** On the test site: with parts made and a page open, the key List of parts; or the sheet's Edit, Lists. To look at: its
   icon; the heading, the captions and the bold frame; the order name, count, size, kind, properties; and the size as length × thickness ×
   depth. Until you say otherwise they stay.

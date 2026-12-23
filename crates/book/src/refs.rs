@@ -61,6 +61,11 @@ impl Curves {
         Self::those(sheet, tol, |item| !book.hides(item))
     }
 
+    /// Those shown that are drawn, without the construction lines.
+    pub fn drawn(book: &Book, sheet: &Sheet, tol: Tol) -> Self {
+        Self::those(sheet, tol, |item| !book.hides(item) && matches!(item.body, Body::Path(_)))
+    }
+
     /// Those of the figure that `view` shows.
     pub fn through(book: &Book, view: &View, figure: &Sheet, tol: Tol) -> Self {
         let mut out = Self::default();
@@ -69,11 +74,18 @@ impl Curves {
         out
     }
 
-    /// The curves of a path item, as a copy that changes its block by `shift` has them.
-    fn item(&mut self, item: &Item, shift: &Shift, tol: Tol) {
+    /// The curves of a path item or a construction line, as a copy that changes its block by `shift` has them.
+    pub(crate) fn item(&mut self, item: &Item, shift: &Shift, tol: Tol) {
         let item = family::seen(item, shift);
-        if let Body::Path(p) = &item.body {
-            self.add(&ItemId(item.meta.id.clone()), &p.path, &p.names, &item.place, tol);
+        let id = || ItemId(item.meta.id.clone());
+        match &item.body {
+            Body::Path(p) => self.add(&id(), &p.path, &p.names, &item.place, tol),
+            Body::Construction(c) => {
+                if let Some(path) = c.placed(&item.place).path() {
+                    self.add(&id(), &path, &SpanNames::default(), &Place::IDENTITY, tol);
+                }
+            }
+            _ => {}
         }
     }
 

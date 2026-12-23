@@ -45,7 +45,7 @@ impl Reach {
             if differ.is_empty() && now.items.len() == was.items.len() && was.head.meta.same(&now.head.meta) {
                 continue;
             }
-            for (a, b) in differ.iter().filter(|(a, _)| matches!(a.body, Body::Path(_))) {
+            for (a, b) in differ.iter().filter(|(a, _)| matches!(a.body, Body::Path(_) | Body::Construction(_))) {
                 out.edges.extend(moved(a, b).into_iter().map(|key| (id.clone(), key)));
                 paths.push((id.clone(), ItemId(a.meta.id.clone())));
             }
@@ -157,8 +157,8 @@ fn moved(was: &Item, now: &Item) -> Vec<CurveRef> {
 
 fn curves(item: &Item) -> Curves {
     let mut out = Curves::default();
-    if let (false, Body::Path(p)) = (item.meta.deleted, &item.body) {
-        out.add(&ItemId(item.meta.id.clone()), &p.path, &p.names, &item.place, Tol::RESOLUTION);
+    if !item.meta.deleted {
+        out.item(item, &Vec::new(), Tol::RESOLUTION);
     }
     out
 }

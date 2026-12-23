@@ -147,6 +147,7 @@ impl ItemRow<'_> {
         match self.0.body {
             Body::Stroke(_) => "stroke",
             Body::Line(_) => "line",
+            Body::Construction(_) => "construction",
             Body::Path(_) => "path",
             Body::Hatch(_) => "hatch",
             Body::Note(_) => "note",

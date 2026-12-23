@@ -20,9 +20,11 @@ use crate::refs::CurveRef;
 use crate::spans::{self, SpanNames};
 use crate::title::Title;
 use crate::view::Home;
-use crate::{Point2, Vec2};
+use crate::within::Within;
+use crate::{Dir2, Point2, Vec2};
 use ludwig_material::pattern::Family;
 pub use ludwig_math::area::Span;
+use ludwig_math::tol::{EXTENT, RESOLUTION, Tol};
 use ludwig_plane::letter;
 use ludwig_plane::path;
 use ludwig_plane::snap::On;
@@ -184,6 +186,47 @@ pub struct Line {
     pub closed: bool,
     /// Sheet units per screen pixel when it was drawn.
     pub scale: f64,
+}
+
+/// A construction line: straight, without end both ways, or from its point on. It is there to snap to and to measure from, so
+/// it has no width, and no page, view, copy or print shows it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Construction {
+    pub at: Point2,
+    /// A unit vector.
+    pub along: Vec2,
+    /// Both ways, or from `at` along `along` alone.
+    pub both: bool,
+}
+
+impl Construction {
+    /// Through `at` to `to`; `None` when the two are one point.
+    pub fn through(at: Point2, to: Point2, both: bool) -> Option<Self> {
+        (at.distance(to) > RESOLUTION).then(|| Dir2::new(to - at))?.map(|d| Self { at, along: d.vec(), both })
+    }
+
+    pub fn placed(&self, place: &Place) -> Self {
+        let along = place.apply(Point2::ORIGIN + self.along) - place.apply(Point2::ORIGIN);
+        Self { at: place.apply(self.at), along: Dir2::new(along).map_or(self.along, Dir2::vec), both: self.both }
+    }
+
+    /// The line as far as model space goes: a segment from its point on, and one before it to its point. So its point is an
+    /// end to snap to, and no middle lies where one would be picked. `None` for a point at the edge of model space or beyond.
+    pub fn path(&self) -> Option<path::Path> {
+        let far = |d: Vec2| {
+            let room = |x: f64, d: f64| if d == 0.0 { f64::INFINITY } else { (EXTENT * d.signum() - x) / d };
+            let p = self.at + d * room(self.at.x, d.x).min(room(self.at.y, d.y));
+            Point2::new(p.x.within(-EXTENT, EXTENT), p.y.within(-EXTENT, EXTENT))
+        };
+        let (on, at) = (path::Span::Line { to: far(self.along) }, path::Span::Line { to: self.at });
+        let inside = self.at.x.abs() < EXTENT && self.at.y.abs() < EXTENT;
+        let made = if self.both {
+            path::Path::new(far(-self.along), &[at, on], Tol::RESOLUTION)
+        } else {
+            path::Path::new(self.at, &[on], Tol::RESOLUTION)
+        };
+        made.ok().filter(|_| inside)
+    }
 }
 
 /// Exact segments and arcs end to end, as Ludwig's 2D tools draw them on a plan, in model mm from its origin. The
@@ -550,6 +593,7 @@ impl Image {
 pub enum Body {
     Stroke(Stroke),
     Line(Line),
+    Construction(Construction),
     Path(Path),
     Hatch(Hatch),
     Note(Note),

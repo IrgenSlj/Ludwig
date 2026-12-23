@@ -10,6 +10,7 @@ pub const ARGUMENTS: Arguments =
 const ROWS: &[(&str, &[&str])] = &[
     ("line", &["refs"]),
     ("polyline", &["refs", "closed", "tangent_ends"]),
+    ("construction_line", &["from", "to", "degrees", "one_way"]),
     ("circle", &["center", "radius", "diameter", "through", "tangent"]),
     ("arc", &["through", "center", "start", "end", "ccw", "radius", "side"]),
     ("rectangle", &["corners", "side_height"]),
@@ -272,13 +273,14 @@ const FIELDS: &[(&str, &str)] = &[
         "items",
         r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"The ids of the items to change, or to lay on the layer."}"#,
     ),
+    ("one_way", r#"{"type":"boolean","description":"From its point on, not both ways."}"#),
     (
         "from",
-        r##"{"$ref":"#/$defs/ref","description":"Where the line starts that the parts are cut along, or seen from, upright on this figure. They are seen from its right as it runs: it shows what lies to its left."}"##,
+        r##"{"$ref":"#/$defs/ref","description":"The point a construction line goes through; or where the line starts that the parts are cut along, or seen from, upright on this figure. They are seen from its right as it runs: it shows what lies to its left."}"##,
     ),
     (
         "to",
-        r##"{"$ref":"#/$defs/ref","description":"Where it ends. It only sets the direction: a section and an elevation are as wide as the model."}"##,
+        r##"{"$ref":"#/$defs/ref","description":"Where it ends. It only sets the direction: a construction line has no end, a section and an elevation are as wide as the model."}"##,
     ),
     (
         "at",
@@ -327,7 +329,7 @@ const FIELDS: &[(&str, &str)] = &[
     ("target", r##"{"$ref":"#/$defs/ref"}"##),
     (
         "degrees",
-        r#"{"type":"number","description":"Counter-clockwise. For an array round base, from the original to the last copy, at most 360; a full turn, shared evenly, when left out."}"#,
+        r#"{"type":"number","description":"Counter-clockwise. For a construction line without to, its direction from x. For an array round base, from the original to the last copy, at most 360; a full turn, shared evenly, when left out."}"#,
     ),
     ("columns", r#"{"type":"integer","minimum":1,"description":"Places along x, the original's included."}"#),
     ("rows", r#"{"type":"integer","minimum":1,"description":"Places along y, the original's included."}"#),

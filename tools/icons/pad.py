@@ -279,6 +279,8 @@ DRAWN = {
         OCHRE,
     ),
     "polygon": ('<path d="M12 3l8.6 6.2-3.3 10.3H6.7L3.4 9.2z"/>' f'<path d="M12 12 12 3"{ACT}/>', OCHRE),
+    # A line without end: it leaves the tile both ways, its point in the accent.
+    "construction_line": ('<path d="M2 20 22 4" data-dash="4.2 1.8"/>' f'<circle cx="12" cy="12" r="1.7"{ACT} fill="currentColor"/>', INK),
     "circle": ('<circle cx="12" cy="12" r="8.5"/>' f'<path d="M12 12l6-6"{ACT}/><circle cx="12" cy="12" r="1.25"{ACT} fill="currentColor"/>', OCHRE),
     # Design's modify tools (board "Modes"): the edge they work to, the part they change in the accent.
     "trim": ('<path d="M15 3v18"/><path d="M3 12h12"/>' f'<path d="M18 9.5l4 5M22 9.5l-4 5"{ACT}/>', BLUE),
@@ -405,7 +407,7 @@ TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brus
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension", "polyline", "move", "copy", "rotate", "mirror", "scale", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
-TOOLS += ["rectangle", "polygon", "circle", "trim", "extend", "fillet", "chamfer", "offset", "move_edge", "boundary", "area", "paper", "place_view", "part_list", "issue"]
+TOOLS += ["rectangle", "polygon", "construction_line", "circle", "trim", "extend", "fillet", "chamfer", "offset", "move_edge", "boundary", "area", "paper", "place_view", "part_list", "issue"]
 TOOLS += ["modify", "extrude", "union", "subtract", "intersect", "split", "make_block", "place_block", "named_value", "take_apart", "section", "elevation", "group", "ungroup"]
 
 

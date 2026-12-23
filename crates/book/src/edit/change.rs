@@ -136,6 +136,15 @@ pub(super) fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
             }
             Ok(())
         }
+        Body::Construction(c) => {
+            let unit = c.along.is_finite() && (c.along.length() - 1.0).abs() <= 1e-9;
+            let ok = c.at.is_finite() && unit && c.path().is_some();
+            if ok {
+                Ok(())
+            } else {
+                Err(EditError::Invalid("a construction line has a point in model space and a direction"))
+            }
+        }
         // Its curves were checked when it was made.
         Body::Path(p) => check_scale(p.scale),
         Body::Hatch(f) => {

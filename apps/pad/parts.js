@@ -19,7 +19,8 @@ export function css(rgba) {
 
 /** One Path2D per part, ready to fill or stroke. */
 export function build(parts) {
-  return parts.map(({ kind, rgba, width, runs, text, hash, dash, start, closed, spans }) => {
+  return parts.map(({ kind, rgba, width, runs, text, hash, dash, start, closed, spans, both, at: from, along }) => {
+    if (kind === KIND.ENDLESS) return { kind, colour: css(rgba), both, at: from, along };
     if (kind === KIND.IMAGE) {
       const [x0, y0, x1, y1, x2, y2, x3, y3] = runs[0];
       const path = new Path2D(); // its outline, drawn until its bytes arrive
@@ -96,6 +97,33 @@ function picture(g, { hash, corners, path, alpha }, px, pictures) {
   g.restore();
 }
 
+/** A line without end, as far as the canvas shows it: 1 px wide in long and short dashes that stay where they are in a pan. */
+function endless(g, { at: [x, y], along: [u, v], both, colour }, px) {
+  const m = g.getTransform();
+  const ox = m.a * x + m.c * y + m.e, oy = m.b * x + m.d * y + m.f;
+  const dx = m.a * u + m.c * v, dy = m.b * u + m.d * v, l = Math.hypot(dx, dy), dot = l * px; // canvas px in a CSS px
+  let from = both ? -Infinity : 0, to = Infinity; // canvas px from its point
+  for (const [o, d, size] of [[ox, dx / l, g.canvas.width], [oy, dy / l, g.canvas.height]]) {
+    if (Math.abs(d) < 1e-12) {
+      if (o < 0 || o > size) return;
+      continue;
+    }
+    const a = -o / d, b = (size - o) / d;
+    from = Math.max(from, Math.min(a, b)), to = Math.min(to, Math.max(a, b));
+  }
+  if (from >= to) return;
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.strokeStyle = colour, g.lineWidth = dot, g.lineCap = 'butt';
+  g.setLineDash([14 * dot, 3 * dot, 3 * dot, 3 * dot]);
+  g.lineDashOffset = from % (23 * dot);
+  g.beginPath();
+  g.moveTo(ox + (dx / l) * from, oy + (dy / l) * from);
+  g.lineTo(ox + (dx / l) * to, oy + (dy / l) * to);
+  g.stroke();
+  g.restore();
+}
+
 /** Draws built parts under the current transform; `px` is one CSS px in its units; `pictures` has the bitmaps of
  * kept pictures (pictures.js); `outline` is the sheet's paper in canvas px, which cut ink stays inside. */
 export function draw(g, parts, px, pictures, outline) {
@@ -150,6 +178,9 @@ export function draw(g, parts, px, pictures, outline) {
         g.setLineDash([4 * px, 3 * px]);
         g.stroke(p.path);
         g.setLineDash([]);
+        break;
+      case KIND.ENDLESS:
+        endless(g, p, px);
         break;
       case KIND.TEXT:
         text(g, p);

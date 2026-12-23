@@ -101,7 +101,11 @@ impl Select {
                     draft.hidden.push(ItemId(item.meta.id.clone()));
                 }
             }
-            if let Some(b) = derived.bounds {
+            // A line without end has no box: it is drawn again in the selection's colour.
+            if derived.endless() {
+                draft.parts.extend(derived.parts.iter().map(|p| Part { colour: SELECT, ..p.moved(d) }));
+            }
+            if let Some(b) = derived.extent() {
                 let ring = hit::Bounds { min: b.min + d, max: b.max + d }.ring();
                 draft.parts.push(Part { geom: Geom::Frame(ring), colour: SELECT });
             }

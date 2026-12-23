@@ -13,6 +13,8 @@ use std::fmt::{Display, Write};
 pub(super) const LINES: &str = "LINES";
 pub(super) const TEXT: &str = "TEXT";
 pub(super) const DIMENSIONS: &str = "DIMENSIONS";
+/// Lines without end, which no program prints from here.
+pub(super) const CONSTRUCTION: &str = "CONSTRUCTION";
 pub(super) const HATCH: &str = "HATCH";
 /// The windows' own layer, whose frames show on a screen and are not printed.
 pub(super) const VIEWS: &str = "VIEWS";
@@ -73,6 +75,8 @@ pub(super) struct Out {
     pub paper: bool,
     /// The windows so far, with the one that stands for the whole paper.
     windows: u32,
+    /// Whether it has a line without end, whose layer other files do not have.
+    pub endless: bool,
     pub layers: Vec<FileLayer>,
     /// The blocks, each written whole before the copy that first names it.
     pub blocks: Vec<Block>,
@@ -94,6 +98,7 @@ impl Out {
             next: DRAWN + layers.len() as u32,
             paper: false,
             windows: 1,
+            endless: false,
             layers,
             blocks: Vec::new(),
             within: None,
@@ -102,7 +107,7 @@ impl Out {
 
     /// The whole file round what is drawn; a dash is `scale` times its length on paper.
     pub fn finish(self, paper: &Paper, scale: f64) -> Vec<u8> {
-        let mut out = Out { next: TABLES, blocks: self.blocks, ..Out::new(self.layers) };
+        let mut out = Out { next: TABLES, blocks: self.blocks, endless: self.endless, ..Out::new(self.layers) };
         out.header(self.next, paper.first);
         out.tables(scale);
         out.blocks();
@@ -316,7 +321,8 @@ impl Out {
                 }
             });
             let ours: Vec<String> = o.layers.iter().map(|l| l.name.clone()).collect();
-            let fixed = ["0", LINES, TEXT, DIMENSIONS, HATCH, VIEWS].into_iter();
+            let fixed =
+                ["0", LINES, TEXT, DIMENSIONS, HATCH, VIEWS].into_iter().chain(o.endless.then_some(CONSTRUCTION));
             let fixed = fixed.filter(|name| !ours.iter().any(|l| l.eq_ignore_ascii_case(name)));
             let rows: Vec<&str> = fixed.chain(ours.iter().map(String::as_str)).collect();
             o.table("LAYER", "AcDbLayerTableRecord", &rows, |o, name| {
@@ -330,7 +336,7 @@ impl Out {
                 }
                 o.group(62, 7);
                 o.group(6, "CONTINUOUS");
-                if name == VIEWS {
+                if name == VIEWS || name == CONSTRUCTION {
                     o.group(290, 0);
                 }
             });

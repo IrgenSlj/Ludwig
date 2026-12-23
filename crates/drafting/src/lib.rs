@@ -12,6 +12,7 @@ mod block;
 pub mod call;
 mod circle;
 mod combine;
+mod construction_line;
 mod corner;
 mod cut;
 mod describe;
@@ -66,7 +67,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 45] = [
+pub static ENTRIES: [Entry; 46] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -90,6 +91,19 @@ pub static ENTRIES: [Entry; 45] = [
             controls: CONTROLS,
             makes: None,
             call: Some(Call::new(call::polyline, r#"{"refs":[[0,0],[4000,0],[4000,3000],[0,3000]],"closed":true}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "construction_line",
+        cmd: &ludwig::CONSTRUCTION_LINE,
+        name: "Construction line",
+        kind: Kind::Plug(Plug {
+            id: "exact_construction_line",
+            make: construction_line::tool,
+            controls: CONTROLS,
+            makes: None,
+            call: Some(Call::new(construction_line::call, r#"{"from":[0,3000],"degrees":0}"#)),
         }),
         medium: None,
     },

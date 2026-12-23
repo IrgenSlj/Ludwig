@@ -106,8 +106,9 @@ pub(crate) fn asked(question: &[u8]) -> Result<Vec<u8>, Lack> {
     ANALYSIS.get().and_then(|ask| ask(question)).ok_or(Lack::Absent)
 }
 
-/// The face under `p`: its loops and measures.
-pub(crate) fn region(curves: &Curves, p: Point2) -> Result<Region, Lack> {
+/// The face under `p`: its loops and measures. A construction line bounds none.
+pub(crate) fn region(cx: &Cx, p: Point2) -> Result<Region, Lack> {
+    let curves = cx.active().map(|s| Curves::drawn(cx.book, s, TOL)).unwrap_or_default();
     let all: Vec<Curve> = curves.iter().map(|(_, c)| *c).collect();
     #[cfg(feature = "analysis")]
     let found = region::find(&all, p, TOL);
@@ -122,7 +123,7 @@ pub(crate) fn region_at(args: &Value, cx: &mut Cx) -> Result<Region, String> {
     let at: Ref = fields.req("at").map_err(|e| e.to_string())?;
     let curves = crate::call::curves(cx);
     let p = curves.resolve(&at, TOL).ok_or("reference at does not resolve on the sheet's curves")?;
-    region(&curves, p).map_err(|m| m.call())
+    region(cx, p).map_err(|m| m.call())
 }
 
 /// Keep the loops of the face under a point: `{"at": ref}`.
@@ -159,7 +160,7 @@ impl Tool for Boundary {
             _ => return Outcome::default(),
         };
         let (pen, scale) = (cx.style.pen, cx.units_per_px);
-        match region(&crate::call::curves(cx), p) {
+        match region(cx, p) {
             Ok(r) if pick => Outcome::commit(r.loops.into_iter().map(|path| add(cx, pen, scale, path)).collect()),
             Ok(r) => Outcome::draft(Draft { parts: loops(r.loops, cx), ..Draft::default() }),
             Err(miss) if pick => Outcome::refusal(miss.hand()),
@@ -198,7 +199,7 @@ impl Tool for Area {
             Event::Cancel => return Outcome::clear(),
             _ => return Outcome::default(),
         };
-        let r = match region(&crate::call::curves(cx), p) {
+        let r = match region(cx, p) {
             Ok(r) => r,
             Err(miss) if pick => return Outcome::refusal(miss.hand()),
             Err(_) => return Outcome::clear(),

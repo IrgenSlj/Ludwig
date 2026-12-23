@@ -3,18 +3,19 @@
 //! A drafted path's coordinates are rewritten through the motion, its place folded in first, so the file holds the
 //! exact result and the place goes back to identity: a move adds the same vector to every point, so the path's ends
 //! stay shared and level or plumb segments stay so. Any other item (a stroke, a note) moves by its place, as the
-//! pad's own drag moves it. A mirror, which no place makes, carries drafted paths, and copies of a block, which it turns over.
+//! pad's own drag moves it. A mirror, which no place makes, carries drafted paths, copies of a block, which it turns over, and
+//! construction lines, which it only turns.
 
 use crate::refs::Fault;
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
 use ludwig_book::layer::Ink;
-use ludwig_book::model::{self, Body, Book, Item, ItemId, Place, Sheet, View};
+use ludwig_book::model::{self, Body, Book, Construction, Item, ItemId, Place, Sheet, View};
 use ludwig_book::placed;
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{Path, Refused};
 use ludwig_plane::place::Motion;
-use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::{Dir2, Point2, Vec2};
 
 /// The edits that carry the named items of `sheet` through `motion`, or that lay copies of them carried so, each
 /// named by `fresh`, and leave the originals. An item is carried once however often it is named, in the sheet's
@@ -71,6 +72,9 @@ pub(crate) fn carried_item(item: &Item, motion: &Motion, index: usize, tol: Tol)
     {
         return carried_copy(view, item, motion).ok_or(Fault::Missing(index));
     }
+    if let Body::Construction(c) = &item.body {
+        return Ok(Item { place: turned(c, &item.place, motion).ok_or(Fault::Missing(index))?, ..item.clone() });
+    }
     let mut placed = item.clone();
     if let Body::Path(p) = &item.body {
         let path = carried(&p.path, &item.place, motion, tol).map_err(|why| Fault::Carried(index, why))?;
@@ -81,6 +85,16 @@ pub(crate) fn carried_item(item: &Item, motion: &Motion, index: usize, tol: Tol)
         placed.place = Place { a, b, t }.after(&item.place);
     }
     Ok(placed)
+}
+
+/// Where a construction line's place puts it once it is carried through a motion. It has no size and no sides, so even a mirror
+/// only turns and moves it.
+fn turned(c: &Construction, place: &Place, motion: &Motion) -> Option<Place> {
+    let was = c.placed(place);
+    let [at, on] = [was.at, was.at + was.along].map(|p| motion.point(p));
+    let along = Dir2::new(on - at)?.vec();
+    let turn = Place { a: c.along.dot(along), b: c.along.cross(along), t: Vec2::ZERO };
+    Some(Place { t: at - turn.apply(c.at), ..turn })
 }
 
 /// A path where its place puts it, then carried through the motion; a refused span is named.

@@ -12,7 +12,7 @@ bottom left.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
 - **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Families are built (R5), and
-  group 4 is done: the owner tests it on the test site. S2 and S3 are done: our kernel joins and cuts bodies with flat and round faces. 3D has the whole window (W1) and both modes have views to choose from (W2). The owner answered W3 and ART on 2026-12-23. Modes of one's own are built (M1). A door is taken out of a wall by hand and by call (K2c). Elevations are drawn from the solids (K4), and a page lists the parts (K2g). Next: F1 in group 7, the two kernels finished, then ART ([the order](#the-order-six-groups-v123-owner-2026-12-22)). The owner tests from 2026-12-24. 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+  group 4 is done: the owner tests it on the test site. S2 and S3 are done: our kernel joins and cuts bodies with flat and round faces. 3D has the whole window (W1) and both modes have views to choose from (W2). The owner answered W3 and ART on 2026-12-23. Modes of one's own are built (M1). A door is taken out of a wall by hand and by call (K2c). Elevations are drawn from the solids (K4), and a page lists the parts (K2g). Construction lines are built (F1). Next: F2 in group 7, the two kernels finished, then ART ([the order](#the-order-six-groups-v123-owner-2026-12-22)). The owner tests from 2026-12-24. 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -105,7 +105,7 @@ commands, and what NURBS, meshes, BIM and CNC need later, is in [KERNEL](docs/KE
 | K2g | A list of parts on a page | Done 2026-12-23. A page lists the parts of one role, or all, with their size, count and properties; the list follows the model, prints, and goes out to DXF (decision "A page lists the parts, and keeps none of the rows"). |
 | S3b | A cut round face drawn | Done 2026-12-23. A curved wall with a door and a window shows in 3D without gaps, every triangle within the bow asked for ([KERNEL](docs/KERNEL.md#k2b-union-cut-and-common)). |
 | K4 | Elevations and hidden lines | Done 2026-12-23. A line picked on the plan and a side give an elevation of the solids: exact visible and hidden lines, each with the faces it came from, that a page shows at 1:N and a dimension reads (V137; decision "An elevation is seen from a line of the plan"). |
-| F1 | Construction lines | A line without end, and one from a point on, that snap and never print. |
+| F1 | Construction lines | Done 2026-12-23. A line without end, and one from a point on, that snap, carry dimensions and never print (decision "A construction line is an item without end"). |
 | F2 | Shapes and lengths | Join, break, stretch, align, equal parts; union, cut and common of closed shapes; an offset of a region with islands. |
 | K3b | Turned solids | An outline turned about a line: cones, spheres and rings with exact volume, against closed forms and the independent kernel. Slanting cuts of round faces come with their ellipses. |
 | F3 | Ellipse and smooth curve | Real items with an exact ellipse and a curve through points, in snaps, trims and DXF. The first new kind of curve since arcs. |

@@ -28,7 +28,7 @@ use crate::paint::{self, Geom, Part};
 use crate::pen::{Colour, Dash, Outline};
 use crate::placed;
 use crate::{Point2, Vec2};
-use file::{DIMENSIONS, FileLayer, HATCH, LINES, Out, Paper, STYLE, TEXT, VIEWS, Window};
+use file::{CONSTRUCTION, DIMENSIONS, FileLayer, HATCH, LINES, Out, Paper, STYLE, TEXT, VIEWS, Window};
 use ludwig_math::area::arc_sweep;
 use ludwig_math::num as maths;
 use ludwig_plane::curve::Curve;
@@ -365,6 +365,15 @@ impl<'a> Draw<'a> {
             2.0 * line_radius(pen.medium, pen.size, scale)
         };
         match &item.body {
+            Body::Construction(c) => {
+                let (look, c) = (self.look(item, CONSTRUCTION), c.placed(&place));
+                let (kind, class) = if c.both { ("XLINE", "AcDbXline") } else { ("RAY", "AcDbRay") };
+                self.out.endless = true;
+                self.start(kind, &look, (pen.dash, 0.0));
+                self.out.group(100, class);
+                self.out.point(10, c.at);
+                self.out.point(11, Point2::ORIGIN + c.along);
+            }
             Body::Path(p) => {
                 let look = self.look(item, LINES);
                 self.path(&look, &p.path, &place, (pen.dash, wide(p.scale)));

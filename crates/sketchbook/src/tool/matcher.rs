@@ -41,7 +41,7 @@ impl Matcher {
         let Some(item) = cx.book.sheet(cx.sheet).and_then(|s| s.item(&t.from)).filter(|i| !i.meta.deleted) else {
             return draft;
         };
-        if let Some(b) = cx.cache.get(cx.book, cx.sheet, item).bounds {
+        if let Some(b) = cx.cache.get(cx.book, cx.sheet, item).extent() {
             draft.parts.push(Part { geom: Geom::Frame(b.ring()), colour: SELECT });
         }
         draft

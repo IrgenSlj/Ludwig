@@ -115,7 +115,7 @@ export class Painter {
     snapshot.off.width = canvas.width;
     snapshot.off.height = canvas.height;
     const { m, dpr, layers, items, orders } = this;
-    Object.assign(snapshot, { m, dpr, layers, items, orders });
+    Object.assign(snapshot, { m, dpr, layers, items, orders, plotting: true });
     if (this.screenLive && !video.hidden && video.videoWidth && video.videoHeight && video.readyState >= 2) {
       snapshot.plotVideo = video;
     }
@@ -261,6 +261,8 @@ export class Painter {
     const k = this.dpr;
     // The origin is added in f64 here; the paths hold small f32 offsets.
     g.setTransform(k * a, k * b, k * c, k * d, k * (a * ox + c * oy + e), k * (b * ox + d * oy + f));
-    draw(g, parts, px, this.pictures, outline);
+    // A construction line is on the screen alone.
+    const shown = this.plotting ? parts.filter((p) => p.kind !== KIND.ENDLESS) : parts;
+    draw(g, shown, px, this.pictures, outline);
   }
 }
