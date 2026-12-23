@@ -6,6 +6,7 @@
 //! - [`Fault`]: why a draft is no body, naming the parts in the draft's own numbers.
 //! - [`sweep()`]: a flat region with holes drawn up to a body, with what made each face.
 //! - [`turn()`]: a flat region with holes turned about a line, all the way or a part of it.
+//! - [`Body::with_faces_moved`]: every face out or in by its own distance, and [`Body::layer`]: what lies between two such.
 //! - [`Body::section`]: the closed loops a plane cuts from a body, each piece with its face.
 //! - [`SolidKernel`]: all of it behind [`KernelAdapter`](ludwig_geometry::kernel::KernelAdapter), for a host to hand to
 //!   the engine.
@@ -23,6 +24,7 @@ mod check;
 mod draft;
 mod fault;
 mod measure;
+mod moved;
 mod near;
 mod parts;
 mod placed;
@@ -40,6 +42,7 @@ pub use boolean::{Join, Joined, Operand, Refusal, join};
 pub use draft::{Cylinder, Draft, DraftArc, DraftFace, Meridian, Step, Surface, Turned, Vertex};
 pub use fault::{Fault, Part};
 pub use measure::Measures;
+pub use moved::Unmoved;
 pub use section::{CutArc, CutLoop, Section, Unclear};
 pub use seen::{Seen, Unseen, seen};
 pub use sweep::{Source, Sweep, sweep};

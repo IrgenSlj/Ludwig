@@ -32,7 +32,7 @@ fn lifted(axis: &Frame, q: Point2, angle: f64) -> Point3 {
 
 impl Meridian {
     /// How far a point lies off it, positive on the side of the solid.
-    fn within(&self, q: Point2) -> f64 {
+    pub(crate) fn within(&self, q: Point2) -> f64 {
         match self {
             Meridian::Line(l) => l.signed_distance(q),
             Meridian::Arc { circle, ccw } => {

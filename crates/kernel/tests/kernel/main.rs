@@ -5,6 +5,7 @@ mod booleans;
 mod damage;
 mod measures;
 mod meets;
+mod moved;
 mod rig;
 mod round;
 mod round_booleans;
