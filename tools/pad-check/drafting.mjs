@@ -623,7 +623,7 @@ const counts = (p) => JSON.parse(p.book()).sheets.map((s) => s.items.length).joi
 const lone = new Pad(await instantiate(bytes), 5, 0);
 lone.command({ do: 'resize', width: 1200, height: 800 });
 lone.command({ do: 'load', book: strokes });
-check(keys(lone) === 'sketch:ready* design:load', `the pad alone: ${keys(lone)}`);
+check(keys(lone) === 'sketch:ready* design:load art:load', `the pad alone: ${keys(lone)}`);
 check(/not ready/.test(refusal(() => lone.command({ do: 'mode', mode: 'design' }))), 'the pad alone refuses Design');
 const before = counts(lone);
 const carried = lone.book();
@@ -632,7 +632,7 @@ lone.swap(await instantiate(dBytes, new Modules(analysis.serve)), 5, 0);
 lone.command({ do: 'resize', width: 1200, height: 800 });
 lone.command({ do: 'load', book: carried });
 lone.command({ do: 'prefs', prefs: settings });
-check(keys(lone) === 'sketch:ready design:ready*', `moved into the drafting module: ${keys(lone)}`);
+check(keys(lone) === 'sketch:ready design:ready* art:ready', `moved into the drafting module: ${keys(lone)}`);
 check(counts(lone) === before && before !== '0', `the sheet's items carry over: ${counts(lone)} of ${before}`);
 lone.command({ do: 'mode', mode: 'sketch' });
 check(lone.chrome().groups.some((g) => g.id === 'draw'), 'Sketch is a tap away in the drafting module');

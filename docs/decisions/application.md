@@ -116,6 +116,9 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   physics: contact with the paper's tooth, spray by distance and angle, a tuft of bristles, water in paper, pigments in layers.
 - **Two sorts of tool.** Stencil, collage, neon, LEDs, type, screen print and laser are exact shapes with a look, and need the 2D kernel
   only. Chalk, spray, brush and wash need a surface of small tiles that holds pigment and water. The first sort comes first.
+- **The mode (A1, 2026-12-23).** Art is a profile of the command table like the others: the media and the eraser are Sketch's own groups,
+  the shapes and the construction line are Ludwig's exact ones. The pad offers it; Ludwig opens the pad. A tool that two modes list
+  under different keys has one key in a mode of one's own, the first that lists it.
 - **Open until measured (A7):** whether a wet patch runs fast enough in Rust alone, or the page's graphics chip must help.
 - **Rejected:** a program apart (its papers, undo and files would be built again); paint as very many lines (no water, no depth).
 - **Would reverse:** the speed test failing on both ways.

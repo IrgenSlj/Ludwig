@@ -118,17 +118,23 @@ impl Pad {
         self.own_mode().map_or_else(|| self.mode.id().to_owned(), |o| format!("{OWN}{}", o.name))
     }
 
-    /// Every group of a drawing, `first`'s before the others'.
+    /// Every group of a drawing once, `first`'s before the others'.
     fn all_groups(first: Mode) -> impl Iterator<Item = &'static Group> {
-        let ours = first.profile().groups;
         let others = Mode::ALL.into_iter().filter(move |&m| m != first && m.profile().on_drawing());
-        let others = others.flat_map(|m| m.profile().groups).filter(move |g| !ours.iter().any(|o| o.id == g.id));
-        ours.iter().chain(others).copied()
+        let mut all: Vec<&'static Group> = Vec::new();
+        for g in std::iter::once(first).chain(others).flat_map(|m| m.profile().groups) {
+            if !all.iter().any(|o| o.id == g.id) {
+                all.push(g);
+            }
+        }
+        all.into_iter()
     }
 
-    /// Whether the mode shows a row in this group: one of ours all of the group, one's own what is on its list, each once.
+    /// Whether the mode shows a row in this group: one of ours all of the group, one's own what is on its list, each
+    /// under the first key that lists it.
     fn shows(&self, g: &'static Group, row: &CommandSpec) -> bool {
-        let first = || self.profile().group_of(row).is_none_or(|f| f.id == g.id);
+        let lists = |g: &&Group| g.rows.iter().any(|r| r.id == row.id);
+        let first = || Self::all_groups(self.mode).find(lists).is_some_and(|f| f.id == g.id);
         self.own_mode().is_none_or(|own| own.has(row) && first())
     }
 

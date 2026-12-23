@@ -3,7 +3,7 @@
 //! the program has not built holds its place and stays hidden, and a group with nothing built hides.
 //!
 //! A row in two modes is one command. Where both programs host it, the mode says whose gesture it takes, as a host
-//! does (`table`): Sketch the pad's hand mark, Design Ludwig's exact one. A row's modes are read from the profiles
+//! does (`table`): Sketch the pad's hand mark, Design and Art Ludwig's exact one. A row's modes are read from the profiles
 //! ([`modes`]), so each fact is written once.
 //!
 //! A project stage, a studio role and a subscription are never drawing modes. Rank existing commands for
@@ -19,19 +19,22 @@ pub enum Mode {
     Sketch,
     /// Exact 2D: drawing, modifying and transforming lines, annotating, issuing sheets.
     Design,
+    /// Pictures: the media, exact shapes and guides; what paints, cuts and glows joins as it is built (PLAN, group 8).
+    Art,
     /// The parts as solids, with the whole window and no drawing in sight.
     Solid,
 }
 
 impl Mode {
     /// Every mode, in the order a program lists them.
-    pub const ALL: [Mode; 3] = [Mode::Sketch, Mode::Design, Mode::Solid];
+    pub const ALL: [Mode; 4] = [Mode::Sketch, Mode::Design, Mode::Art, Mode::Solid];
 
     /// The id commands and settings use.
     pub const fn id(self) -> &'static str {
         match self {
             Mode::Sketch => "sketch",
             Mode::Design => "design",
+            Mode::Art => "art",
             Mode::Solid => "3d",
         }
     }
@@ -41,6 +44,7 @@ impl Mode {
         match self {
             Mode::Sketch => "Sketch",
             Mode::Design => "Design",
+            Mode::Art => "Art",
             Mode::Solid => "3D",
         }
     }
@@ -55,6 +59,7 @@ impl Mode {
         match self {
             Mode::Sketch => &SKETCH,
             Mode::Design => &DESIGN,
+            Mode::Art => &ART,
             Mode::Solid => &SOLID,
         }
     }
@@ -63,7 +68,7 @@ impl Mode {
 /// One key on the rail: a named group of rows, in the order its column lists them.
 #[derive(Debug)]
 pub struct Group {
-    /// Unique across every profile, so a program keeps one last used command for each.
+    /// Unique across every profile, so a program keeps one last used command for each; modes may share a group.
     pub id: &'static str,
     pub name: &'static str,
     pub rows: &'static [&'static C],
@@ -125,7 +130,8 @@ impl Program {
     }
 }
 
-pub static PAD: Program = Program { id: "pad", modes: &[Mode::Sketch, Mode::Design], words: &[], launches: None };
+pub static PAD: Program =
+    Program { id: "pad", modes: &[Mode::Sketch, Mode::Design, Mode::Art], words: &[], launches: None };
 /// Ludwig's Design reads 2D, beside its 3D.
 pub static LUDWIG: Program = Program {
     id: "ludwig",
@@ -139,15 +145,20 @@ pub static PROGRAMS: [&Program; 2] = [&PAD, &LUDWIG];
 pub static SELECT: Group =
     Group { id: "select", name: "Select", rows: &[&s::SELECT, &s::PAN, &s::MATCH, &s::GROUP, &s::UNGROUP] };
 
+/// The media, in the hand's modes.
+static MEDIA: Group = Group {
+    id: "draw",
+    name: "Draw",
+    rows: &[&p::FREE, &p::PENCIL, &p::PEN, &p::INK, &p::BRUSH, &p::MARKER, &p::WATERCOLOUR],
+};
+
+static ERASE: Group = Group { id: "erase", name: "Erase", rows: &[&p::ERASER] };
+
 pub static SKETCH: Profile = Profile {
     mode: Mode::Sketch,
     groups: &[
         &SELECT,
-        &Group {
-            id: "draw",
-            name: "Draw",
-            rows: &[&p::FREE, &p::PENCIL, &p::PEN, &p::INK, &p::BRUSH, &p::MARKER, &p::WATERCOLOUR],
-        },
+        &MEDIA,
         &Group {
             id: "instruments",
             name: "Instruments",
@@ -163,7 +174,7 @@ pub static SKETCH: Profile = Profile {
                 &p::COCKTAIL,
             ],
         },
-        &Group { id: "erase", name: "Erase", rows: &[&p::ERASER] },
+        &ERASE,
         &Group { id: "hatch", name: "Hatch", rows: &[&s::HATCH] },
         &Group { id: "notes", name: "Notes", rows: &[&s::TEXT, &p::STICKY, &p::TAPE] },
         &Group { id: "dimension", name: "Dimension", rows: &[&s::DIMENSION] },
@@ -246,6 +257,37 @@ pub static DESIGN: Profile = Profile {
             name: "Issue",
             rows: &[&s::EDIT_PAPER, &l::PLACE_VIEW, &l::PART_LIST, &l::SECTION, &l::ELEVATION],
         },
+    ],
+    awake: true,
+    alone: None,
+};
+
+/// The media on one side, exact shapes on the other: a picture has both (V134). Its layers and prints are the drawing's.
+pub static ART: Profile = Profile {
+    mode: Mode::Art,
+    groups: &[
+        &SELECT,
+        &MEDIA,
+        &Group {
+            id: "shapes",
+            name: "Shapes",
+            rows: &[
+                &s::LINE,
+                &l::POLYLINE,
+                &l::RECTANGLE,
+                &l::POLYGON,
+                &l::CIRCLE,
+                &l::ARC,
+                &l::ELLIPSE,
+                &l::SMOOTH_CURVE,
+            ],
+        },
+        &Group {
+            id: "guides",
+            name: "Guides",
+            rows: &[&l::CONSTRUCTION_LINE, &p::RULE, &p::SQUARE45, &p::SQUARE60, &p::TEMPLATE, &p::COMPASS],
+        },
+        &ERASE,
     ],
     awake: true,
     alone: None,

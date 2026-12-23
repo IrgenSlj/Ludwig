@@ -1,5 +1,5 @@
 // A mode of one's own in a real browser (PLAN M1): copied from one of ours, a tool of the pad put into it, named, on the
-// switch after a reload, and still the one a drawing comes back in from 3D. In the pad too, where the exact tools come later.
+// switch after a reload, and still the one a drawing comes back in from 3D. In the pad too, where the exact tools come later, and Art there.
 
 import { check } from './common.mjs';
 import { on, ready, served, until } from './page.mjs';
@@ -77,15 +77,34 @@ try {
   await ready(pad);
   await on(pad, watch);
   await make(pad, 'Sketch', 'Circle');
-  check((await on(pad, words)) === 'Sketch Design Detail*', `the pad has its own: ${await on(pad, words)}`);
+  check((await on(pad, words)) === 'Sketch Design Art Detail*', `the pad has its own: ${await on(pad, words)}`);
   await pad.open(url('pad'));
   await ready(pad);
-  await until(pad, words, (w) => w === 'Sketch Design Detail*', 'the pad after a reload');
+  await until(pad, words, (w) => w === 'Sketch Design Art Detail*', 'the pad after a reload');
   await until(pad, hues, (all) => all.split(' ').includes('lines'), 'with its exact tool after a reload');
   await press(pad, '#modes .more button');
   await until(pad, () => Boolean(document.querySelector('#mode-sets.on .danger')), Boolean, 'the panel opens on the mode in hand');
   await press(pad, '#mode-sets .danger');
-  await until(pad, words, (w) => w === 'Sketch* Design', 'removed, it leaves the one it started as');
+  await until(pad, words, (w) => w === 'Sketch* Design Art', 'removed, it leaves the one it started as');
+
+  await on(pad, watch);
+  // Art (PLAN A1): its exact shapes come with their module, a circle is drawn, and it opens there again.
+  await press(pad, '#modes > button', 'Art');
+  await until(pad, words, (w) => w === 'Sketch Design Art*', 'to Art');
+  await until(pad, hues, (all) => all.startsWith('select draw shapes guides erase'), 'the groups of Art');
+  await on(pad, () => window.pad.send({ do: 'pick', tool: 'circle' }));
+  const count = () => JSON.parse(window.pad.pad.book()).sheets.flatMap((s) => s.items ?? []).length;
+  const before = await on(pad, count);
+  await pad.click(600, 400);
+  await pad.click(680, 400);
+  await until(pad, count, (n) => n === before + 1, 'a circle in Art');
+  const stopped = await on(pad, () => window.faults);
+  check(!stopped.length, `the pad stopped: ${stopped}`);
+  await pad.open(url('pad'));
+  await ready(pad);
+  await until(pad, words, (w) => w === 'Sketch Design Art*', 'Art after a reload');
+  await until(pad, hues, (all) => all.startsWith('select draw shapes guides erase'), 'and its groups');
+  if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await pad.shot(), 'base64'));
 } finally {
   await close();
 }

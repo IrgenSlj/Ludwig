@@ -3,11 +3,11 @@
 
 use ludwig_ops::modes::{self, Mode, Program};
 use ludwig_ops::table::{self, ludwig, pad, shared};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 #[test]
 fn groups_hold_rows_of_the_table_once_a_mode() {
-    let mut ids = HashSet::new();
+    let mut ids = HashMap::new();
     for m in Mode::ALL {
         let p = m.profile();
         assert_eq!(p.mode, m);
@@ -18,8 +18,8 @@ fn groups_hold_rows_of_the_table_once_a_mode() {
         let mut rows = HashSet::new();
         for g in p.groups {
             assert!(!g.rows.is_empty() && !g.name.is_empty(), "{}", g.id);
-            // One id names one group everywhere: the shared select group, else one mode's.
-            assert!(ids.insert(g.id) || std::ptr::eq(*g, &modes::SELECT), "{} twice", g.id);
+            // One id names one group everywhere: two modes share the group itself, never the id of two.
+            assert!(std::ptr::eq(*ids.entry(g.id).or_insert(*g), *g), "{} names two groups", g.id);
             for r in g.rows {
                 assert_eq!(table::find(r.id), Some(*r), "{} is not the table's", r.id);
                 assert!(rows.insert(r.id), "{}: {} in two groups", m.id(), r.id);
@@ -31,15 +31,35 @@ fn groups_hold_rows_of_the_table_once_a_mode() {
 #[test]
 fn a_row_names_its_modes() {
     let of = |r| modes::modes(r).collect::<Vec<_>>();
-    assert_eq!(of(&shared::SELECT), [Mode::Sketch, Mode::Design]);
+    assert_eq!(of(&shared::SELECT), [Mode::Sketch, Mode::Design, Mode::Art]);
     assert_eq!(of(&shared::HATCH), [Mode::Sketch, Mode::Design]);
-    assert_eq!(of(&pad::RULE), [Mode::Sketch]);
+    assert_eq!(of(&pad::HEAD), [Mode::Sketch]);
+    assert_eq!(of(&pad::PENCIL), [Mode::Sketch, Mode::Art]);
+    assert_eq!(of(&ludwig::CIRCLE), [Mode::Design, Mode::Art]);
     assert_eq!(of(&ludwig::TRIM), [Mode::Design]);
     // Picked on the drawing, which 3D does not show (W1).
     assert_eq!(of(&ludwig::EXTRUDE), [Mode::Design]);
     assert_eq!(of(&ludwig::MOVE_EDGE), [Mode::Design]);
     assert_eq!(of(&ludwig::SECTION), [Mode::Design]);
     assert_eq!(of(&shared::UNDO), [], "undo is in every mode, on no group key");
+}
+
+/// ART begins with what is there (A1, V134): the media and the eraser as Sketch has them, exact shapes, and what guides a line.
+#[test]
+fn art_has_the_media_the_shapes_and_the_guides() {
+    let art = Mode::Art.profile();
+    let ids: Vec<_> = art.groups.iter().map(|g| g.id).collect();
+    assert_eq!(ids, ["select", "draw", "shapes", "guides", "erase"]);
+    assert_eq!((Mode::Art.id(), Mode::Art.name()), ("art", "Art"));
+    let group = |r| art.group_of(r).map(|g| g.id);
+    for r in [&pad::PENCIL, &pad::PEN, &pad::MARKER, &pad::FREE] {
+        assert_eq!(group(r), Some("draw"), "{}", r.id);
+    }
+    for r in [&shared::LINE, &ludwig::RECTANGLE, &ludwig::CIRCLE, &ludwig::SMOOTH_CURVE] {
+        assert_eq!(group(r), Some("shapes"), "{}", r.id);
+    }
+    assert_eq!(group(&ludwig::CONSTRUCTION_LINE), Some("guides"));
+    assert_eq!(group(&shared::DIMENSION), None, "measuring is the other modes'");
 }
 
 /// 3D has the whole window (W1): what acts on the drawing, or on the tool in hand there, does not run unseen.
@@ -60,7 +80,7 @@ fn three_d_runs_only_what_works_without_the_drawing() {
 
 #[test]
 fn programs_offer_their_modes() {
-    assert_eq!(Program::of("pad").unwrap().modes, [Mode::Sketch, Mode::Design]);
+    assert_eq!(Program::of("pad").unwrap().modes, [Mode::Sketch, Mode::Design, Mode::Art]);
     let ludwig = Program::of("ludwig").unwrap();
     assert_eq!(ludwig.modes, [Mode::Design, Mode::Solid]);
     assert_eq!(ludwig.launches.unwrap().id, "pad", "Ludwig's launch key opens the pad; it is no mode");

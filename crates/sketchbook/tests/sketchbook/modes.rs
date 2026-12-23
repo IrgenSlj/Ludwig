@@ -57,7 +57,8 @@ fn try_cmd(r: &mut Rig, line: &str) -> bool {
 #[test]
 fn the_pad_alone_sketches_and_design_waits_for_its_module() {
     let mut r = Rig::new();
-    assert_eq!(modes(&r), [("sketch", true, ModeState::Ready), ("design", false, ModeState::Load)]);
+    let load = ModeState::Load;
+    assert_eq!(modes(&r), [("sketch", true, ModeState::Ready), ("design", false, load), ("art", false, load)]);
     assert_eq!(groups(&r), ["select", "draw", "instruments", "erase", "hatch", "notes", "dimension", "paper"]);
     assert!(!try_cmd(&mut r, r#"{"do":"mode","mode":"design"}"#), "Design needs the drafting module");
     assert!(!try_cmd(&mut r, r#"{"do":"mode","mode":"3d"}"#), "the pad offers no 3D");
@@ -67,7 +68,8 @@ fn the_pad_alone_sketches_and_design_waits_for_its_module() {
 #[test]
 fn a_hosted_pad_designs_and_the_mode_says_whose_hatch_a_tap_takes() {
     let mut r = Rig::with(Catalogue::with(&HOST));
-    assert_eq!(modes(&r), [("sketch", false, ModeState::Ready), ("design", true, ModeState::Ready)]);
+    let ready = ModeState::Ready;
+    assert_eq!(modes(&r), [("sketch", false, ready), ("design", true, ready), ("art", false, ready)]);
     assert_eq!(groups(&r), ["select", "lines", "annotate", "issue"], "a group shows when the host brings a row");
     let c = r.pad.chrome();
     assert_eq!((c.current, c.group), ("line", Some("lines")), "a hosted pad starts with Design's first line tool");
@@ -89,6 +91,44 @@ fn a_hosted_pad_designs_and_the_mode_says_whose_hatch_a_tap_takes() {
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
     r.cmd(r#"{"do":"pick","tool":"marker"}"#);
     assert_eq!(r.pad.chrome().current, "marker", "a pick by name still finds a tool the rail doesn't show");
+}
+
+/// ART (A1): the media as Sketch has them beside the exact shapes, the tool in hand kept where both modes have it.
+#[test]
+fn art_draws_by_hand_and_exactly() {
+    let mut r = Rig::with(Catalogue::with(&HOST));
+    let exact = r.pad.chrome().controls;
+    r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
+    r.cmd(r#"{"do":"pick","tool":"marker"}"#);
+    r.cmd(r#"{"do":"mode","mode":"art"}"#);
+    let c = r.pad.chrome();
+    assert_eq!((c.current, c.group), ("marker", Some("draw")), "the marker stays in hand");
+    assert_eq!(groups(&r), ["select", "draw", "shapes", "guides", "erase"]);
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    let c = r.pad.chrome();
+    assert_eq!((c.current, c.group, c.controls), ("line", Some("shapes"), exact), "the exact line, not the hand's");
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    assert_eq!(r.pad.chrome().group, Some("lines"), "the same line under Design's key");
+    r.cmd(r#"{"do":"mode","mode":"art"}"#);
+    // Left in ART, it opens there again.
+    let prefs = json::to_string(&r.pad.chrome().prefs);
+    let mut next = Rig::with(Catalogue::with(&HOST));
+    next.cmd(&format!(r#"{{"do":"prefs","prefs":{prefs}}}"#));
+    let c = next.pad.chrome();
+    assert_eq!((c.modes[2].on, c.current), (true, "line"));
+}
+
+/// A tool two of our modes list under different keys shows under one in a mode of one's own.
+#[test]
+fn a_tool_has_one_key_in_a_mode_of_ones_own() {
+    let mut r = Rig::with(Catalogue::with(&HOST));
+    let own = r#"[{"name":"Mine","from":"sketch","rows":["pencil","line","polyline"]}]"#;
+    r.cmd(&format!(r#"{{"do":"own_modes","modes":{own},"offer":true}}"#));
+    r.cmd(r#"{"do":"mode","mode":"own:Mine"}"#);
+    assert_eq!(groups(&r), ["draw", "lines"]);
+    let offer = r.pad.chrome().offer;
+    let times = |id: &str| offer.iter().flat_map(|o| &o.rows).filter(|e| e.id == id).count();
+    assert_eq!((times("pencil"), times("line"), times("polyline")), (1, 1, 1));
 }
 
 #[test]
@@ -254,5 +294,6 @@ fn a_mode_of_ones_own_shows_its_tools_and_comes_back() {
     bare.cmd(&format!(r#"{{"do":"prefs","prefs":{prefs}}}"#));
     assert_eq!(bare.pad.chrome().own_modes[0].state, ModeState::Load);
     next.cmd(r#"{"do":"own_modes","modes":[]}"#);
-    assert_eq!(modes(&next), [("sketch", false, ModeState::Ready), ("design", true, ModeState::Ready)]);
+    let on: Vec<_> = modes(&next).into_iter().filter(|m| m.1).map(|m| m.0).collect();
+    assert_eq!(on, ["design"]);
 }

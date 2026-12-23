@@ -261,7 +261,7 @@ export class Chrome {
     else if (s.tool === 'mirror') say.push('Pick two points on the mirror axis');
     else if (s.tool === 'align') say.push('Pick a point, where it goes, a second point, then the way it turns');
     else if (s.tool === 'scale') say.push('Pick a pivot, then points at the original and desired distances');
-    else if (s.tool === 'line' && [...s.modes, ...(s.own_modes ?? [])].some((m) => m.on && (m.from ?? m.id) === 'design')) say.push('Pick two points · Enter finishes the chain');
+    else if (s.tool === 'line' && [...s.modes, ...(s.own_modes ?? [])].some((m) => m.on && ['design', 'art'].includes(m.from ?? m.id))) say.push('Pick two points · Enter finishes the chain');
     else if (s.tool === 'circle') say.push([
       'Pick a centre, then a point on the circle',
       'Pick both ends of a diameter',

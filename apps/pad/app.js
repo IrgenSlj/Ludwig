@@ -54,10 +54,10 @@ const slot = (name) => ({
   clear: () => stored(name) !== null && localStorage.removeItem(name),
 });
 
-/** Whether stored settings were left in this mode. */
-function leftIn(prefs, mode) {
+/** Whether stored settings were left in one of our modes with the exact tools. */
+function leftExact(prefs) {
   try {
-    return JSON.parse(prefs).mode === mode;
+    return ['design', 'art'].includes(JSON.parse(prefs).mode);
   } catch {
     return false;
   }
@@ -67,7 +67,7 @@ async function main() {
   if (LUDWIG) document.title = 'Ludwig 2D';
   // The pad says what to keep for next time; it is written when it changes.
   let kept = stored(PREFS) || '';
-  let analysis = LUDWIG || leftIn(kept, 'design') ? new Analysis() : null;
+  let analysis = LUDWIG || leftExact(kept) ? new Analysis() : null;
   let solids = null;
   let windows = null; // the parts of Ludwig's window; the pad has one
   /** What the drafting module may ask: regions, and the sections of the book. */
