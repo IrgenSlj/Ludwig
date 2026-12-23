@@ -3,12 +3,12 @@
 //!
 //! All edges move at once and each corner comes from the path as it was, so neither the order they are named in nor
 //! the way the path runs changes a bit of the result. A path that would turn over or run into itself is refused; the
-//! path keeps its spans, one for one. [`stretched`] moves the free ends of an open path instead.
+//! path keeps its spans, one for one. [`stretched`] moves the free ends of an open path instead, and [`pulled`] the corners in a window.
 
 use crate::curve::{Arc, Circle, Curve, Refusal};
 use crate::hit::hits;
 use crate::path::{Path, Refused, Span};
-use ludwig_math::num::sin;
+use ludwig_math::num::{cos, sin};
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
 use std::f64::consts::PI;
@@ -118,6 +118,40 @@ pub fn stretched(path: &Path, start: Vec2, end: Vec2, tol: Tol) -> Result<Path, 
         }
     }
     Path::new(from, &spans, tol).map_err(Fault::Refused)
+}
+
+/// A path whose corners and ends that are `taken` went by `by`; `None` when none is. Lines follow, and an arc between a taken and a
+/// left corner keeps the angle it turns through. A full circle goes with its centre.
+pub fn pulled(path: &Path, taken: impl Fn(Point2) -> bool, by: Vec2, tol: Tol) -> Result<Option<Path>, Refused> {
+    if let Some(circle) = path.circle() {
+        if !taken(circle.center()) {
+            return Ok(None);
+        }
+        let to = Circle::new(circle.center() + by, circle.radius(), tol).map_err(|why| Refused { span: 0, why })?;
+        return Path::from_circle(to, tol).map(Some);
+    }
+    let ends = |c: &Curve| c.ends().expect("a path's curves have ends");
+    if !taken(path.start()) && !path.curves().iter().any(|c| taken(ends(c).1)) {
+        return Ok(None);
+    }
+    let goes = |p: Point2| if taken(p) { p + by } else { p };
+    let span = |c: &Curve| {
+        let (was, to) = ends(c);
+        let (from, to) = (goes(was), goes(to));
+        match c {
+            Curve::Arc(a) if taken(was) == taken(a.end()) => {
+                Span::Arc { center: if taken(was) { a.center() + by } else { a.center() }, to, ccw: a.ccw() }
+            }
+            Curve::Arc(a) => {
+                let (chord, half) = (to - from, a.sweep() / 2.0);
+                let off = cos(half) / sin(half) / 2.0;
+                let center = from.midpoint(to) + Vec2::new(-chord.y, chord.x) * off;
+                Span::Arc { center, to, ccw: a.ccw() }
+            }
+            _ => Span::Line { to },
+        }
+    };
+    Path::new(goes(path.start()), &path.curves().iter().map(span).collect::<Vec<_>>(), tol).map(Some)
 }
 
 /// Which way out of a closed path lies: 1 to the left of the way it runs, -1 to the right. An open path has no inside,

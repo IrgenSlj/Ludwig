@@ -16,6 +16,7 @@ use ludwig_book::model::{self, Body, ItemId};
 use ludwig_plane::curve::Refusal;
 use ludwig_plane::path::Path;
 use ludwig_plane::place::Motion;
+use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::Cx;
 
 /// Line: `{"refs": [...]}`, a path per segment, each from the point before.
@@ -51,15 +52,29 @@ fn transform(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, Stri
     Ok(edits)
 }
 
+/// The two points a field names.
+pub(crate) fn two(f: &Fields, curves: &Curves, key: &str) -> Result<[Point2; 2], Error> {
+    let refs: Vec<Ref> = f.req(key)?;
+    let [a, b] = &refs[..] else { return Err(Error::new("expected two points").in_field(key)) };
+    let at = |r| curves.resolve(r, TOL).ok_or_else(|| Error::new("reference does not resolve").in_field(key));
+    Ok([at(a)?, at(b)?])
+}
+
 fn read_transform(args: &Value, cx: &Cx, op: Operation) -> Result<(Motion, Vec<ItemId>, bool), Error> {
     let f = Fields::of(args)?;
     let names: Vec<String> = f.req("items")?;
     let curves = curves(cx);
     let resolve =
         |key| curves.resolve(&f.req(key)?, TOL).ok_or_else(|| Error::new("reference does not resolve").in_field(key));
+    if op == Operation::Align {
+        let motion = Motion::aligned(two(&f, &curves, "points")?, two(&f, &curves, "onto")?, f.or("fit", false)?, TOL)
+            .map_err(|_| Error::new("two distinct points go onto two distinct points"))?;
+        return Ok((motion, names.into_iter().map(ItemId).collect(), false));
+    }
     let base = resolve("base")?;
     let mut copy = op == Operation::Copy;
     let motion = match op {
+        Operation::Align => unreachable!("read above"),
         Operation::Move | Operation::Copy => {
             let to = resolve("target")?;
             if base == to {
@@ -103,6 +118,11 @@ pub fn rotate_items(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 /// Mirror across the line through base and target. Copy keeps the originals.
 pub fn mirror_items(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     transform(args, cx, Operation::Mirror)
+}
+
+/// Two points of the items onto two others: moved and turned, and with `fit` scaled.
+pub fn align_items(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    transform(args, cx, Operation::Align)
 }
 
 /// Uniformly scale selected items about base.

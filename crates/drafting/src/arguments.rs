@@ -25,6 +25,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("chamfer", &["picks", "setbacks"]),
     ("offset", &["item", "at", "side", "distance", "join"]),
     ("move_edge", &["edges", "by", "view"]),
+    ("stretch", &["corners", "base", "target"]),
     ("boundary", &["at"]),
     ("area", &["at"]),
     ("move", &["items", "base", "target"]),
@@ -32,6 +33,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("rotate", &["items", "base", "degrees"]),
     ("mirror", &["items", "base", "target", "copy"]),
     ("scale", &["items", "base", "factor"]),
+    ("align", &["items", "points", "onto", "fit"]),
     ("array", &["items", "columns", "rows", "spacing", "base", "count", "degrees"]),
     ("hatch", &["at", "material"]),
     ("dimension", &["view", "measures", "a", "b", "c", "line", "along", "text"]),
@@ -231,8 +233,14 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "corners",
-        r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"Opposite corners."}"##,
+        r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"Opposite corners; for a stretch, of the window whose corners and ends go from base to target."}"##,
     ),
+    (
+        "points",
+        r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"Two points of the items: the first goes onto the first of onto, the second sets the turn."}"##,
+    ),
+    ("onto", r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2}"##),
+    ("fit", r#"{"type":"boolean","description":"Scale too, so that the second point lands on the second of onto."}"#),
     (
         "side_height",
         r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":3,"maxItems":3,"description":"Two ends of a side, then a point that sets the height and the side it lies on."}"##,

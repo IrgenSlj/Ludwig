@@ -256,3 +256,19 @@ fn out_of_a_closed_path_and_the_edge_opposite_do_not_depend_on_how_it_was_drawn(
     assert_eq!((opposite(&ell, 0), opposite(&ell, 2)), (None, Some(0)));
     assert_eq!(opposite(&lines(&[(0.0, 0.0), (9.0, 0.0), (4.0, 7.0), (0.0, 0.0)]), 0), None);
 }
+
+#[test]
+fn corners_in_a_window_go_and_an_arc_between_keeps_its_angle() {
+    use ludwig_plane::edge::pulled;
+    let p = Point2::new;
+    let half = Span::Arc { center: p(100.0, 10.0), to: p(100.0, 20.0), ccw: true };
+    let hook = Path::new(p(0.0, 0.0), &[Span::Line { to: p(100.0, 0.0) }, half], TOL).unwrap();
+    let by = Vec2::new(0.0, 10.0);
+    let up = pulled(&hook, |q| q.y > 15.0, by, TOL).unwrap().unwrap();
+    let Curve::Arc(a) = up.curves()[1] else { panic!("an arc") };
+    assert!(a.center().distance(p(100.0, 15.0)) < 1e-9 && (a.radius() - 15.0).abs() < 1e-9, "{a:?}");
+    let all = pulled(&hook, |_| true, by, TOL).unwrap().unwrap();
+    assert_eq!((all.start(), all.end()), (p(0.0, 10.0), p(100.0, 30.0)));
+    assert_eq!(pulled(&hook, |q| q.y > 50.0, by, TOL), Ok(None));
+    assert!(pulled(&hook, |q| q.x < 1.0, Vec2::new(100.0, 0.0), TOL).is_err(), "nothing is left of the line");
+}

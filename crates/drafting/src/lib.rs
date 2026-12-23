@@ -41,6 +41,7 @@ mod section_line;
 mod shapes;
 mod split;
 mod straight_shapes;
+mod stretch;
 mod tangent_circle;
 mod title_block;
 pub mod tool;
@@ -70,7 +71,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 50] = [
+pub static ENTRIES: [Entry; 52] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -305,6 +306,19 @@ pub static ENTRIES: [Entry; 50] = [
         medium: None,
     },
     Entry {
+        id: "stretch",
+        cmd: &ludwig::STRETCH,
+        name: "Stretch",
+        kind: Kind::Plug(Plug {
+            id: "exact_stretch",
+            make: stretch::tool,
+            controls: &[],
+            makes: None,
+            call: Some(Call::new(stretch::call, r#"{"corners":[[55,35],[65,65]],"base":[60,40],"target":[70,40]}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
         id: "boundary",
         cmd: &ludwig::BOUNDARY,
         name: "Boundary",
@@ -392,6 +406,22 @@ pub static ENTRIES: [Entry; 50] = [
             controls: &[],
             makes: None,
             call: Some(Call::new(call::scale_items, r#"{"items":["wall"],"base":[0,0],"factor":2}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "align",
+        cmd: &ludwig::ALIGN,
+        name: "Align",
+        kind: Kind::Plug(Plug {
+            id: "exact_align",
+            make: operator::align_tool,
+            controls: &[],
+            makes: None,
+            call: Some(Call::new(
+                call::align_items,
+                r#"{"items":["wall"],"points":[[0,0],[100,0]],"onto":[[0,50],[0,150]]}"#,
+            )),
         }),
         medium: None,
     },

@@ -200,12 +200,13 @@ pub static DESIGN: Profile = Profile {
                 &l::CHAMFER,
                 &l::OFFSET,
                 &l::MOVE_EDGE,
+                &l::STRETCH,
             ],
         },
         &Group {
             id: "transform",
             name: "Transform",
-            rows: &[&l::MOVE, &l::COPY, &l::ROTATE, &l::MIRROR, &l::SCALE, &l::ARRAY],
+            rows: &[&l::MOVE, &l::COPY, &l::ROTATE, &l::MIRROR, &l::SCALE, &l::ALIGN, &l::ARRAY],
         },
         &Group {
             id: "blocks",

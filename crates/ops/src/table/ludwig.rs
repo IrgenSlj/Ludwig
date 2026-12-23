@@ -51,6 +51,8 @@ pub static JOIN: C = on_selection("join", "Join", "J");
 pub static COMBINE: C = op("combine", "Combine", F::Sketch, T::Draw, "CB");
 /// Moves straight edges of a path along their normals; the edges beside them follow.
 pub static MOVE_EDGE: C = op("move_edge", "Move edge", F::Sketch, T::Draw, "EDG");
+/// Moves every corner and end in a window; the lines to the others follow.
+pub static STRETCH: C = op("stretch", "Stretch", F::Sketch, T::Draw, "ST");
 /// Keeps the loops of the region under a point as closed paths.
 pub static BOUNDARY: C = op("boundary", "Boundary", F::Sketch, T::Draw, "BO");
 /// Makes a figure: a sheet drawn in model mm, on the plan. By hand it is a key of the sheets.
@@ -156,6 +158,7 @@ pub static ROWS: &[&C] = &[
     &EQUAL_PARTS,
     &JOIN,
     &COMBINE,
+    &STRETCH,
     &BOUNDARY,
     &NEW_FIGURE,
     &IMPORT_DXF,

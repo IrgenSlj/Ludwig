@@ -37,6 +37,7 @@ pub(crate) enum Operation {
     Rotate,
     Mirror,
     Scale,
+    Align,
 }
 
 struct Transform {
@@ -44,13 +45,24 @@ struct Transform {
     items: Vec<ItemId>,
     base: Option<Point2>,
     length: Option<f64>,
-    mirror_copy: bool,
+    /// Align: where the base goes, and then the point that sets the turn.
+    more: Vec<Point2>,
+    /// Mirror keeps the originals; Align scales as well.
+    other: bool,
     preview: Option<Motion>,
 }
 
 impl Transform {
     fn boxed(op: Operation) -> Box<dyn Tool> {
-        Box::new(Self { op, items: Vec::new(), base: None, length: None, mirror_copy: false, preview: None })
+        Box::new(Self {
+            op,
+            items: Vec::new(),
+            base: None,
+            length: None,
+            more: Vec::new(),
+            other: false,
+            preview: None,
+        })
     }
 
     fn motion(&self, base: Point2, at: Point2) -> Option<Motion> {
@@ -72,13 +84,18 @@ impl Transform {
                 rotation(base, degrees)
             }
             Operation::Move | Operation::Copy => Some(Motion::moved(by)),
+            Operation::Align => match self.more[..] {
+                [onto, from] => Motion::aligned([base, from], [onto, at], self.other, TOL).ok(),
+                [onto] => Some(Motion::moved(onto - base)),
+                _ => Some(Motion::moved(by)),
+            },
             Operation::Mirror => Motion::mirrored(base, at, TOL).ok(),
             Operation::Scale => scale(base, reference_length(by)? / self.length?),
         }
     }
 
     fn copies(&self) -> bool {
-        self.op == Operation::Copy || self.mirror_copy
+        self.op == Operation::Copy || self.op == Operation::Mirror && self.other
     }
 
     fn draft(&self, cx: &Cx) -> Draft {
@@ -118,6 +135,10 @@ pub(crate) fn mirror_tool() -> Box<dyn Tool> {
     Transform::boxed(Operation::Mirror)
 }
 
+pub(crate) fn align_tool() -> Box<dyn Tool> {
+    Transform::boxed(Operation::Align)
+}
+
 pub(crate) fn scale_tool() -> Box<dyn Tool> {
     Transform::boxed(Operation::Scale)
 }
@@ -135,6 +156,8 @@ impl Tool for Transform {
             self.preview = self.motion(base, at);
             if pick && self.op == Operation::Scale && self.length.is_none() {
                 self.length = reference_length(at - base);
+            } else if pick && self.op == Operation::Align && self.more.len() < 2 {
+                self.more.push(at);
             } else if pick && let Some(motion) = self.preview {
                 return match carry_selection(cx, &self.items, &motion, self.copies()) {
                     Ok(edits) => Outcome::done(edits),
@@ -152,8 +175,8 @@ impl Tool for Transform {
     }
 
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
-        if self.op == Operation::Mirror && *act == Act::Cycle {
-            self.mirror_copy = !self.mirror_copy;
+        if matches!(self.op, Operation::Mirror | Operation::Align) && *act == Act::Cycle {
+            self.other = !self.other;
             Outcome::draft(self.draft(cx))
         } else {
             Outcome::default()
@@ -172,7 +195,7 @@ impl Tool for Transform {
     fn status(&self) -> Status {
         Status {
             selected: self.items.len(),
-            choice: (self.op == Operation::Mirror).then_some([usize::from(self.mirror_copy), 2]),
+            choice: matches!(self.op, Operation::Mirror | Operation::Align).then_some([usize::from(self.other), 2]),
             ..Status::default()
         }
     }

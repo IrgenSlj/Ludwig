@@ -44,6 +44,8 @@ const BREAK = [
   ['Pick the path to break · Tab takes a piece out', 'Pick where it breaks'],
   ['Pick the path to take a piece out of · Tab for one point', 'Pick where the piece starts', 'Pick where it ends'],
 ];
+/** Stretch's steps, by what is picked already. */
+const STRETCH = ['Drag a window over the corners to move', 'Pick the window\'s other corner', 'Pick where from', 'Pick where to'];
 /** What Combine makes, in the order Tab goes through them. */
 const SHAPES = ['Together', 'Without the others', 'What they share'];
 const ARRAYS = [
@@ -247,6 +249,7 @@ export class Chrome {
     if (s.latched) say.push(s.lift === 'press' ? 'Pen down · tap to lift' : 'Pen down · double tap to lift');
     if (s.tool === 'rotate') say.push('Pick a pivot, then an angle from sheet +X · Esc cancels');
     else if (s.tool === 'mirror') say.push('Pick two points on the mirror axis');
+    else if (s.tool === 'align') say.push('Pick a point, where it goes, a second point, then the way it turns');
     else if (s.tool === 'scale') say.push('Pick a pivot, then points at the original and desired distances');
     else if (s.tool === 'line' && [...s.modes, ...(s.own_modes ?? [])].some((m) => m.on && (m.from ?? m.id) === 'design')) say.push('Pick two points · Enter finishes the chain');
     else if (s.tool === 'circle') say.push([
@@ -276,6 +279,7 @@ export class Chrome {
       ? 'Pick the second side to keep'
       : 'Pick the first side to keep');
     else if (s.tool === 'offset') say.push(st.selected ? 'Pick the side to offset to' : 'Pick the path to offset, or inside a region');
+    else if (s.tool === 'stretch') say.push(STRETCH[st.choice?.[0] ?? 0]);
     else if (s.tool === 'combine') say.push(st.selected ? 'Pick each other shape · Enter ends' : 'Pick the closed shape to keep · Tab for the way');
     // Two hints of about one length, so the button and the field stay where they are between the picks.
     else if (s.tool === 'move_edge') say.push(st.selected ? 'Pick where it goes to' : 'Pick the edge to move');
@@ -307,8 +311,8 @@ export class Chrome {
     const polylineMode = s.tool === 'polyline' && st.choice;
     if (s.tool === 'polyline' && !polylineMode) say.push('Pick the start, then the next vertex');
     if (polylineMode) say.push('Pick the next vertex · Enter ends · Tab changes segment type');
-    const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon', 'offset', 'combine', 'move_edge', 'named_value', 'array'].includes(s.tool) || polylineMode || figure || block;
-    if (st.choice && !hasMode && !COMBINE[s.tool] && !['break', 'place_view', 'construction_line', 'part_list', 'place_block', 'section', 'elevation'].includes(s.tool)) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
+    const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon', 'offset', 'combine', 'align', 'move_edge', 'named_value', 'array'].includes(s.tool) || polylineMode || figure || block;
+    if (st.choice && !hasMode && !COMBINE[s.tool] && !['break', 'stretch', 'place_view', 'construction_line', 'part_list', 'place_block', 'section', 'elevation'].includes(s.tool)) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
     // Seen in 3D too, but only beside its key: Split is the drawing's and waits there.
@@ -365,6 +369,9 @@ export class Chrome {
     } else if (s.tool === 'offset') {
       this.toolMode.textContent = ['Sharp corners', 'Round corners', 'Bevelled corners'][st.choice?.[0] ?? 0];
       this.toolMode.removeAttribute('aria-pressed');
+    } else if (s.tool === 'align') {
+      this.toolMode.textContent = 'To size';
+      this.toolMode.setAttribute('aria-pressed', String(st.choice?.[0] === 1));
     } else if (s.tool === 'combine') {
       this.toolMode.textContent = SHAPES[st.choice?.[0] ?? 0];
       this.toolMode.removeAttribute('aria-pressed');

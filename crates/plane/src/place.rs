@@ -55,6 +55,23 @@ impl Motion {
         }
     }
 
+    /// Puts the first of `from` on the first of `onto` and turns its second towards the other's; with `fit` it also scales, so the
+    /// second lands on it. Refused where either two lie within the tolerance of each other.
+    pub fn aligned(from: [Point2; 2], onto: [Point2; 2], fit: bool, tol: Tol) -> Result<Motion, Refusal> {
+        let [u, v] = [from, onto].map(|[a, b]| b - a);
+        let (long, wide) = (u.length(), v.length());
+        if !(long.is_finite() && wide.is_finite()) {
+            return Err(Refusal::OutOfSpace);
+        }
+        if long <= tol.mm() || wide <= tol.mm() {
+            return Err(Refusal::Degenerate);
+        }
+        let turn = Dir2::new(Vec2::new(u.dot(v), u.cross(v))).ok_or(Refusal::Degenerate)?;
+        let k = if fit { wide / long } else { 1.0 };
+        let (c, s) = (turn.x() * k, turn.y() * k);
+        Ok(Motion { about: from[0], rows: [[c, -s], [s, c]], scale: k, by: onto[0] - from[0] })
+    }
+
     /// The mirror across the line through `a` and `b`, two points in model space farther apart than the tolerance.
     pub fn mirrored(a: Point2, b: Point2, tol: Tol) -> Result<Motion, Refusal> {
         if ![a.x, a.y, b.x, b.y].into_iter().all(in_extent) {

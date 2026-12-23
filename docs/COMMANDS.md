@@ -100,6 +100,8 @@ share a construction without sharing its result or the way it is started.
 - **on the page:** place view: a figure, a sheet drawn in model mm, shown at 1:N with its middle where it is picked. Tab takes the next figure (L3). New figure, in the sheets, makes one; a program over a saved book calls it, and makes one of a DXF file with Import DXF, which has no key yet (D2f). Pages and figures have different units, so only the sheets that lie with the one worked on show. Dimension and Move edge take the figure's curves through a view.
 - **break, join, equal parts:** a path cut at a point, or without what lies between two (Tab); selected lines whose ends meet made one; a
   corner at every even part. Dimensions stay on their piece (F2).
+- **stretch, align:** a window's corners and ends go by one step and the lines to the others follow; two points of a selection onto two
+  others, turned, and with Tab to size (F2).
 - **combine:** closed paths as one, the first without the others, or what they share (Tab). Offset takes a region with its islands too:
   a pick inside it (F2).
 - **construction line:** without end, or from a point on with Tab or `one_way`; to snap to and measure from, never printed (F1).

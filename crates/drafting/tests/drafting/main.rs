@@ -40,6 +40,7 @@ mod section_line;
 mod shapes;
 mod split;
 mod straight_shapes;
+mod stretch;
 mod tangent_circle;
 mod tangent_polyline;
 mod through;
