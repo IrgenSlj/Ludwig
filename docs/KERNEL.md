@@ -260,6 +260,19 @@ a busy computer).
 - **Checked:** closed forms for boxes, pins, pipes, balls, cones and rings; 8,000 random bodies grow and shrink by their area and come
   back; 2,000 random pairs have no two nearer points among those strewn over them.
 
+### K5b: rounded and cut edges
+
+- **On the body itself** (`eased.rs`). An edge gives way to a face, and the faces beside it end where that begins; no other body is
+  cut out of it. Faces keep their numbers, and each new one tells which edge or corner it stands for.
+- **Exact shapes.** A ball of the radius rolls along the edge: between flat faces it leaves part of a cylinder, between faces round one
+  axis part of a ring, and where three square rounds meet part of a ball. A cut leaves a plane, a cylinder or a cone.
+- **Corners.** An eased edge ends on a face square to it, goes on smoothly into the next, or meets two more. Cuts also turn any corner
+  of flat faces. A round that would turn a sharp corner is refused by name: round the upright edge first, then the rim.
+- **Two round faces with no axis in common** (`between.rs`) are told apart by a plane between them that one of the two touches at
+  its edges alone. Whatever they then share lies on an edge, and edges are asked for themselves.
+- **Checked** by formula: boxes rounded all over at any place (inner box, faces, edges and corners add up), rims of columns and
+  holes, and 2,000 plates of 3 to 7 corners at any angle, both rims rounded and cut; 10,000 pairs of pins against points strewn in them.
+
 ### K5c: STEP out
 
 - **What goes out** (`step.rs`). Each part is one product with one solid shape, and each place is an occurrence of it in the project's

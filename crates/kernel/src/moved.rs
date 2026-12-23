@@ -61,7 +61,7 @@ impl Surface {
     }
 
     /// How far out of the solid a point lies, and the way out there.
-    fn out(&self, p: Point3) -> (f64, Vec3) {
+    pub(crate) fn out(&self, p: Point3) -> (f64, Vec3) {
         match self {
             Surface::Plane(plane) => (plane.signed_distance(p), plane.normal().vec()),
             Surface::Cylinder(c) => {

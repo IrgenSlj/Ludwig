@@ -170,6 +170,15 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** a file for each part (the places are lost); triangles (no exact surface is left to measure).
 - **Left:** reading STEP (K6); colours, roles and properties are not in the file.
 
+## Edges are rounded on the body itself (K5b, 2026-12-23)
+
+- **Decision:** the kernel puts a face in place of the edge and shortens the faces beside it. It does not cut the body with a second one.
+- **Why:** a round touches its two faces without crossing them, and that is where a cut between two bodies is least certain. Built in
+  place, every new corner follows from the edge, the radius and the two faces, and each face keeps its name.
+- **Rejected:** a cut with a shaped rod (touching faces everywhere); a layer in and out again (it rounds every edge or none).
+- **Left, refused by name:** edges of balls and rings, edges along a round side, a round that turns a sharp corner (it needs part of
+  an ellipse), and corners where more than three faces meet.
+
 ## A corner is stored, a face keeps its plane (K1, 2026-12-21)
 
 - **Decision:** a body stores each vertex's position once, with its tolerance, and each face's plane as its maker gave

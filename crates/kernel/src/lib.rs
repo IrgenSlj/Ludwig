@@ -8,6 +8,7 @@
 //! - [`turn()`]: a flat region with holes turned about a line, all the way or a part of it.
 //! - [`Body::with_faces_moved`]: every face out or in by its own distance, and [`Body::layer`]: what lies between two such.
 //! - [`Body::section`]: the closed loops a plane cuts from a body, each piece with its face.
+//! - [`Body::with_edges_eased`]: edges rounded with a constant radius, or cut off.
 //! - [`step()`]: bodies as a STEP file, for other programs.
 //! - [`SolidKernel`]: all of it behind [`KernelAdapter`](ludwig_geometry::kernel::KernelAdapter), for a host to hand to
 //!   the engine.
@@ -24,6 +25,7 @@ mod body;
 mod boolean;
 mod check;
 mod draft;
+mod eased;
 mod fault;
 mod gap;
 mod measure;
@@ -44,6 +46,7 @@ pub use adapter::SolidKernel;
 pub use body::{Body, Counts, Joint};
 pub use boolean::{Join, Joined, Operand, Refusal, join};
 pub use draft::{Cylinder, Draft, DraftArc, DraftFace, Meridian, Step, Surface, Turned, Vertex};
+pub use eased::{Ease, Eased, From as EasedFrom, Uneased};
 pub use fault::{Fault, Part};
 pub use gap::{Gap, Stand, gap, stand};
 pub use measure::Measures;

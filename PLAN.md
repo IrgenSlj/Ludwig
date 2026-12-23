@@ -112,7 +112,7 @@ commands, and what NURBS, meshes, BIM and CNC need later, is in [KERNEL](docs/KE
 | F3b | The rest of the slants | After F4: a cone and a ball cut by any plane that leaves an ellipse or a circle, and joins whose edge is an ellipse, as a pin that goes at an angle through a wall. |
 | K5a | Wall layers and distances | Done 2026-12-23 but for one: the kernel makes a layer of a solid and measures how two stand to each other; a part picked in 3D says what it clashes with and what stands nearest (decision "A picked part says what it stands beside"). Left: a command that makes a part hollow. |
 | K5c | STEP out | Done 2026-12-23: every part leaves by its name, with named faces, in all its places; the independent kernel reads the same back. Export STEP in the file panel, and `ludwig draft step BOOK`. |
-| K5b | Rounded and cut corners in 3D | Constant radius between flat and round faces. |
+| K5b | Rounded and cut corners in 3D | The kernel rounds and cuts edges with a constant size (decision "Edges are rounded on the body itself"). Left: the command, by hand and by call. |
 | F4 | Leaders and level marks | On a page and by call, out to DXF and in again. |
 
 **8. ART** (V131, V135, owner, 2026-12-23), after group 7: a crate `paint` and a module of its own, on the same book, commands and paper as the rest

@@ -4,6 +4,7 @@ mod adapter;
 mod between;
 mod booleans;
 mod damage;
+mod eased;
 mod exchange;
 mod gaps;
 mod measures;
