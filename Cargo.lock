@@ -398,6 +398,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "ludwig-paint"
+version = "0.0.0"
+
+[[package]]
 name = "ludwig-plane"
 version = "0.0.0"
 dependencies = [

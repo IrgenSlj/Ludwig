@@ -57,7 +57,7 @@ leads; their word beats these rules and any tool default.
   Read only, never built, run or imported. The provenance rule in `lab/README.md` binds: read, write a note
   in our own words in `lab/kernel/`, implement from the note and the paper, never translate. OCCT serves only
   as a black-box oracle in tests.
-- Decisions go in `docs/decisions/<area>.md` (kernel, project, application, agent, issue, sketchbook, pad), each with its line in the
+- Decisions go in `docs/decisions/<area>.md` (kernel, project, application, art, agent, issue, sketchbook, pad), each with its line in the
   `docs/DECISIONS.md` index; DECISIONS "Title" names an entry there.
 - Record each owner message before working on it: verbatim in `lab/research/owner-notes/verbatim.md`, and each
   request in it as a row with a review stage in the ledger `docs/BACKLOG.md` lists.
@@ -78,7 +78,7 @@ cargo fmt --all --check                                  # these five: default f
 cargo clippy --workspace --all-targets --locked -- -D warnings
 RUSTFLAGS="-D warnings" cargo test --workspace --locked -q --no-fail-fast
 cargo deny check                                         # licences, advisories, sources
-cargo test --target wasm32-wasip1 --no-fail-fast -p ludwig-math -p ludwig-plane -p ludwig-kernel -p ludwig-book -p ludwig-sketchbook -p ludwig-drafting -p ludwig-material
+cargo test --target wasm32-wasip1 --no-fail-fast -p ludwig-math -p ludwig-plane -p ludwig-kernel -p ludwig-book -p ludwig-sketchbook -p ludwig-drafting -p ludwig-material -p ludwig-paint
 tools/pad.sh && node tools/pad-check.mjs                 # builds the pad's four modules, drives them
 node tools/wasm-size.mjs pad                             # where a module's bytes go (pad, drafting, analysis, solid)
 node tools/page-check.mjs                                # the issued page's SVG and PDF read back by other readers

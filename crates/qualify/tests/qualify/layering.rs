@@ -20,6 +20,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("files-web", &["ludwig-book"]),
     // The page's 3D module: the book's parts as solids on Ludwig's own kernel, loaded when 3D is first opened.
     ("solid-web", &["ludwig-book", "ludwig-engine", "ludwig-kernel"]),
+    // Pigment on the paper's tooth: numbers alone, so any host may use it.
+    ("paint", &[]),
     ("material", &["ludwig-math"]),
     // The 2D kernel: curves, hits, snaps and constructions on K0 alone.
     ("plane", &["ludwig-math"]),

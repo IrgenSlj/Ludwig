@@ -125,6 +125,13 @@ impl Lattice {
         OCTAVES.iter().map(|o| o.weight * self.eased(octave_point(o, q))).sum()
     }
 
+    /// The same place as a stick of chalk feels it, 0 to 255: the finer octaves count for more, as a soft end follows the
+    /// paper's slow waves, and the heights take the whole range.
+    pub fn tooth(&self, q: Point2) -> u8 {
+        let h: f64 = OCTAVES.iter().zip([0.22, 0.36, 0.42]).map(|(o, w)| w * self.eased(octave_point(o, q))).sum();
+        ((h - 0.5) * 1.7 * 255.0 + 127.5).clamp(0.0, 255.0) as u8
+    }
+
     /// The variance of one octave's eased field when sampled at each level, as a renderer samples it: the
     /// coordinate moved by the smoothstep of its base-cell fraction, then bilinear on that level's texels.
     /// Exact for this lattice: the mean of the squared field is a sum over neighbour products of the level's
@@ -289,6 +296,14 @@ mod tests {
         assert_eq!(l.bytes().len(), (4 * SIDE * SIDE - 1) / 3);
         assert_eq!(Lattice::range(LEVELS - 1).len(), 1);
         assert_eq!(fnv(l.bytes().iter().copied()), LATTICE_BITS);
+    }
+
+    #[test]
+    fn a_stick_feels_peaks_and_hollows_over_the_whole_range() {
+        let of = |i: i32| lattice().tooth(Point2::new(f64::from(i % 100) * 0.21, f64::from(i / 100) * 0.21));
+        let mut count = [0; 4];
+        (0..10_000).for_each(|i| count[usize::from(of(i) / 64)] += 1);
+        assert!(count.iter().all(|n| *n > 400) && count[1] + count[2] > 5_000, "{count:?}");
     }
 
     #[test]

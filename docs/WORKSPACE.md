@@ -16,6 +16,7 @@ The live graph for a host depends on its selected features.
 |---|---|---|---|---|
 | math | 0 | K0 numbers, tolerances, transforms, predicates, intervals, roots, intersections, loop integrals, angles and stable sort | — | — |
 | plane | 0 | [2D kernel](PLANE.md). Analytic paths, intersections, guides, snaps, constructions, arrangements, regions, analysis protocol and lettering | math | — |
+| paint | 0 | Paint on paper: a surface of cells in tiles, and what a stick of chalk, pastel or charcoal leaves on the paper's tooth. Numbers alone | — | — |
 | ops | 1 | [Command table](COMMANDS.md), lifecycle, default keys, modes and display settings | — | — |
 | geometry | 1 | 3D units, budgets, validated profiles and segment IDs, placement, map conversion and `KernelAdapter`, with what made each face | math | — |
 | material | 2 | Section hatch catalogue, patterns, exact clipping to regions with holes, density and pens by scale | math | — |

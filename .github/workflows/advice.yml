@@ -55,4 +55,4 @@ jobs:
       - run: rustup toolchain install --profile minimal # reads rust-toolchain.toml
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # The same 2D tests and exact output under Node (tools/wasi-run.mjs).
-      - run: cargo test --target wasm32-wasip1 --locked --no-fail-fast -p ludwig-math -p ludwig-plane -p ludwig-kernel -p ludwig-book -p ludwig-sketchbook -p ludwig-drafting -p ludwig-material
+      - run: cargo test --target wasm32-wasip1 --locked --no-fail-fast -p ludwig-math -p ludwig-plane -p ludwig-kernel -p ludwig-book -p ludwig-sketchbook -p ludwig-drafting -p ludwig-material -p ludwig-paint

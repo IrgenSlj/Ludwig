@@ -1,0 +1,18 @@
+[package]
+name = "ludwig-paint"
+description = "Paint on paper: a surface of small tiles that holds pigment on the paper's tooth, and what a stick of chalk, pastel or charcoal leaves on it."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.agora]
+layer = 0
+
+[lints]
+workspace = true
+
+# Its tests are in tests/; layering.rs refuses one in src/.
+[lib]
+test = false
