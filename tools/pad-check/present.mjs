@@ -14,9 +14,11 @@ try {
   const times = await on(tab, async () => {
     const row = document.querySelector('[aria-label="Keys rest out of sight"]');
     const got = {};
+    const pressed = () => [...row.children].filter((k) => k.getAttribute('aria-pressed') === 'true').map((k) => k.textContent);
+    // The keys know the settings from the first frame on, which nobody clicks ahead of.
+    for (let i = 0; i < 500 && !pressed().length; i++) await new Promise((r) => setTimeout(r, 20));
     for (const b of row.children) {
       b.click();
-      const pressed = () => [...row.children].filter((k) => k.getAttribute('aria-pressed') === 'true').map((k) => k.textContent);
       // A frame or two here, more on a busy machine.
       for (let i = 0; i < 100 && pressed().join() !== b.textContent; i++) await new Promise((r) => setTimeout(r, 20));
       const { idle_s, group_s, plain_s } = pad.pad.chrome().display.rest;
