@@ -153,8 +153,29 @@ fn meets(free: &Free, off: &Off, other: &[Length], tol: Tol) -> Vec<Meet> {
     for w in free.stretches().windows(2) {
         search.part(w[0], w[1], HALVINGS);
     }
-    let mut found = std::mem::take(&mut search.found);
-    for meet in found.iter_mut().filter(|m| m.run.0 < m.run.1) {
+    let mut found: Vec<Meet> = Vec::new();
+    for meet in std::mem::take(&mut search.found) {
+        // At the edge of the tolerance rounding can part one run in two.
+        match found.last_mut() {
+            Some(last) if free.at(last.run.1).distance(free.at(meet.run.0)) <= tol.mm() => {
+                last.run.1 = meet.run.1;
+                if meet.crosses {
+                    (last.t, last.crosses) = (meet.t, true);
+                }
+            }
+            _ => found.push(meet),
+        }
+    }
+    // Where the two cross at a small angle, a part just before the crossing or after it may lie within the tolerance as a
+    // whole. That is the same meeting.
+    let crossings: Vec<(Point2, f64)> =
+        found.iter().filter(|m| m.crosses).map(|m| (free.at(m.t), search.sine(m.t).abs())).collect();
+    let beside = |run: (f64, f64)| {
+        let ends = [run.0, run.1].map(|t| free.at(t));
+        crossings.iter().any(|(at, sine)| ends.iter().all(|p| p.distance(*at) * sine <= 2.0 * tol.mm()))
+    };
+    found.retain(|m| m.crosses || !beside(m.run));
+    for meet in found.iter_mut().filter(|m| !m.crosses && m.run.0 < m.run.1) {
         search.settle(meet);
     }
     found
@@ -184,7 +205,10 @@ fn from_free(free: &Free, a: &Curve, b: &Curve, tol: Tol) -> Vec<Hit> {
             let t1 = [param(a, p), param(a, q)];
             out.push(Hit::Overlap { at: [p, q], t1, t2: along(a, b, param(b, p), param(b, q)) });
         } else {
-            single.push((free.at(meet.t), meet.crosses));
+            // An end within the run is where they touch: what lies beside it is the same touch.
+            let inside = |end: &&Point2| (s..=e).contains(&param(a, **end));
+            let end = ends[0].or(ends[1]).or_else(|| shared.iter().find(inside).copied());
+            single.push((end.filter(|_| s < e).unwrap_or(free.at(meet.t)), meet.crosses));
         }
     }
     let ends = shared.iter().map(|&e| (e, false));

@@ -32,7 +32,7 @@ pub enum End {
 }
 
 /// The unremoved pieces on either side of the picked interval, in traversal order.
-/// For a circle the single retained arc is in `after`.
+/// For a circle, or an ellipse once round, the one piece kept is in `after`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Trimmed {
     pub before: Option<Curve>,
@@ -40,7 +40,7 @@ pub struct Trimmed {
 }
 
 /// Remove the interval under the pick, bounded by the nearest hits or the span's ends.
-/// A full circle needs two distinct hits and keeps the complementary arc.
+/// A circle, and an ellipse once round ([`crate::path::Path::ellipse`]), needs two distinct hits and keeps the rest of it.
 pub fn trim(
     curve: &Curve,
     near: Point2,
@@ -48,7 +48,8 @@ pub fn trim(
     tol: Tol,
 ) -> Result<Trimmed, Fault> {
     let pick = parameter(curve, near)?;
-    let closed = matches!(curve, Curve::Circle(_));
+    let round = if let Curve::Free(f) = curve { Some(f).filter(|f| f.sweep().abs() == TAU) } else { None };
+    let closed = round.is_some() || matches!(curve, Curve::Circle(_));
     let fuzz = tol.mm() / curve.length();
     // A free curve's parameter is no share of its length.
     let together = |s: f64, t: f64| match curve {
@@ -85,14 +86,19 @@ pub fn trim(
     if before.is_none() && after.is_none() {
         return Err(Fault::NoBoundary);
     }
-    if let Curve::Circle(circle) = curve {
+    if closed {
         let from = after.unwrap_or(first);
         let to = before.unwrap_or(last);
         let separation = (from - to).abs();
         if separation <= fuzz || 1.0 - separation <= fuzz {
             return Err(Fault::NoBoundary);
         }
-        return Ok(Trimmed { before: None, after: Some(circle.arc(from, to, tol)?.into()) });
+        let kept = match (curve, round) {
+            (Curve::Circle(circle), _) => circle.arc(from, to, tol)?.into(),
+            (_, Some(f)) => Free::new(f.at(from), f.way(), f.at(to), tol)?.into(),
+            _ => return Err(Fault::NoEnd),
+        };
+        return Ok(Trimmed { before: None, after: Some(kept) });
     }
     Ok(Trimmed {
         before: before.map(|end| interval(curve, 0.0, end, tol)).transpose()?,

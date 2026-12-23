@@ -1,6 +1,6 @@
 //! Constructions from model-space points. A host resolves its references before calling these functions.
 
-use crate::curve::{Arc, Circle, Curve, Refusal, Seg, in_space};
+use crate::curve::{Arc, Circle, Curve, Refusal, Seg, Way, in_space};
 use crate::path::{Path, Refused, Span};
 use ludwig_math::angle::{direction, rotate};
 use ludwig_math::predicates::orient2d_det;
@@ -68,6 +68,28 @@ pub fn regular_polygon(
 fn straight_loop(start: Point2, rest: impl IntoIterator<Item = Point2>, tol: Tol) -> Result<Path, Refused> {
     let spans: Vec<_> = rest.into_iter().chain([start]).map(|to| Span::Line { to }).collect();
     Path::new(start, &spans, tol)
+}
+
+/// The whole ellipse round `center` with an axis that ends at `end`, and the other half as long as `half`: a circle when
+/// both are as long.
+pub fn ellipse(center: Point2, end: Point2, half: f64, tol: Tol) -> Result<Path, Refused> {
+    let refused = |why| Refused { span: 0, why };
+    let (axis, half) = (end - center, half.abs());
+    let long = axis.length();
+    if !in_space(center) || !in_space(end) || !half.is_finite() {
+        return Err(refused(Refusal::OutOfSpace));
+    }
+    if long <= tol.mm() || half <= tol.mm() {
+        return Err(refused(Refusal::Degenerate));
+    }
+    if (long - half).abs() <= tol.mm() {
+        return Path::from_circle(Circle::new(center, long, tol).map_err(refused)?, tol);
+    }
+    let (start, ratio) =
+        if long > half { (end, half / long) } else { (center + axis.perp() * (half / long), long / half) };
+    let way = Way::Ellipse { center, long: start - center, ratio, ccw: true };
+    let opposite = center + (center - start);
+    Path::new(start, &[Span::Free { way, to: opposite }, Span::Free { way, to: start }], tol)
 }
 
 /// A circle whose diameter joins the two points.

@@ -14,6 +14,7 @@
 //! - [`offset`]: the curve or path at a distance to one side of another, and its question and answer as exact bytes.
 //! - [`path`]: segments and arcs end to end, sharing their ends bit for bit: the body a drawing keeps.
 //! - [`build`]: geometric constructions from model-space inputs and their path representation.
+//! - [`smooth`]: a curve through points, as cubics.
 //! - [`tangent`]: fixed-radius tangent circles and their contacts.
 //! - [`letter`]: Ludwig's own single-stroke lettering after ISO 3098 type B: each glyph exact segments and arcs
 //!   on a grid of a tenth of the height, with its width and advance.
@@ -48,5 +49,6 @@ pub mod path;
 pub mod place;
 pub mod region;
 pub mod shapes;
+pub mod smooth;
 pub mod snap;
 pub mod tangent;

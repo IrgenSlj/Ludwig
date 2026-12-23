@@ -118,6 +118,25 @@ fn two_meetings_close_beside_a_narrow_bend_are_both_found() {
     assert_eq!(hits(&round.into(), &bent.into(), T).len(), 2);
 }
 
+/// They cross at three degrees, so for a hundredth of a millimetre each lies within the tolerance of the other.
+#[test]
+fn a_crossing_at_a_small_angle_is_one_meeting_either_way_round() {
+    let c = cubic([
+        p(569.6077286353676, 724.5609550415463),
+        p(785.5449993394257, 755.4673253356046),
+        p(859.7313798216296, -667.3902950344113),
+        p(77.17930906682808, -421.4379798007923),
+    ]);
+    let d = cubic([
+        p(610.9914188817568, 673.2286067632164),
+        p(971.3571598285757, 56.62929406995047),
+        p(192.56753423360718, 945.1112155404098),
+        p(-404.5940602365778, 0.0),
+    ]);
+    assert_eq!(hits(&c.into(), &d.into(), T).len(), 2);
+    assert_eq!(hits(&d.into(), &c.into(), T).len(), 2);
+}
+
 #[test]
 fn pieces_of_one_curve_run_together_as_far_as_both_go() {
     for whole in [

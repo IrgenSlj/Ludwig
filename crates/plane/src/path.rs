@@ -9,6 +9,7 @@ use crate::curve::{Arc, Circle, Curve, Free, Refusal, Seg, Way};
 use ludwig_math::area;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
+use std::f64::consts::TAU;
 
 /// One piece of a path, from where the path has got to.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -96,6 +97,22 @@ impl Path {
     /// The authored circle, if any. Paths authored as arcs keep their own span identities.
     pub fn circle(&self) -> Option<Circle> {
         self.circle
+    }
+
+    /// The whole ellipse, if the path is one and nothing else: once round from its start.
+    pub fn ellipse(&self) -> Option<Free> {
+        let Curve::Free(first) = self.curves[0] else { return None };
+        let mut sweep = 0.0;
+        for c in &self.curves {
+            let Curve::Free(f) = c else { return None };
+            if f.way() != first.way() {
+                return None;
+            }
+            sweep += f.sweep();
+        }
+        let start = first.start();
+        let round = matches!(first.way(), Way::Ellipse { .. }) && self.closed() && (sweep.abs() - TAU).abs() < 1e-6;
+        round.then(|| Free::stored(start, first.way(), start, first.from(), TAU.copysign(sweep)))
     }
 
     pub fn start(&self) -> Point2 {

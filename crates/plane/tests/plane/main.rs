@@ -20,6 +20,7 @@ mod path;
 mod place;
 mod region;
 mod shapes;
+mod smooth;
 mod snap;
 mod straight_shapes;
 mod tangent_radius;
