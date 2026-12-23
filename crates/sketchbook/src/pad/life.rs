@@ -180,6 +180,9 @@ impl Pad {
 
     /// Enter.
     pub(super) fn enter(&mut self) {
+        if !self.profile().on_drawing() {
+            return;
+        }
         let steps = self.life.step(Input::Enter { busy: self.tool.busy() });
         let _ = self.carry(steps, None, "");
         self.changed.chrome = true;
@@ -189,11 +192,16 @@ impl Pad {
     /// put down and the pad rests in select.
     pub(super) fn esc(&mut self) {
         self.changed.chrome = true;
-        if self.tune_restore() || self.values_home() {
+        // Behind a mode without a drawing the tool waits as it is; only full screen is there to leave.
+        let on = self.profile().on_drawing();
+        if on && (self.tune_restore() || self.values_home()) {
             return;
         }
-        if self.full && !self.tool.busy() {
+        if self.full && !(on && self.tool.busy()) {
             self.full = false;
+            return;
+        }
+        if !on {
             return;
         }
         let steps = self.life.step(Input::Esc { busy: self.tool.busy() });

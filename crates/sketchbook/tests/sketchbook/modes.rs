@@ -101,12 +101,43 @@ fn ludwig_launches_the_pad_and_switches_between_2d_and_3d() {
     assert_eq!((c.groups[1].id, modes), ("lines", vec![("design", "2D", true), ("3d", "3D", false)]));
     assert_eq!(c.launch.map(|l| l.id), Some("pad"), "the launch key opens the pad; it is no mode");
     assert!(Rig::new().pad.chrome().launch.is_none());
-    // This catalogue has no solid tool, so 3D shows Select alone and the tool in hand stays.
     r.cmd(r#"{"do":"mode","mode":"3d"}"#);
     let three = r.pad.chrome();
-    assert_eq!((three.groups.len(), three.groups[0].id, three.current), (1, "select", c.current));
+    assert_eq!((three.groups.len(), three.current), (0, c.current), "nothing here works without the drawing");
     assert!(!try_cmd(&mut r, r#"{"do":"mode","mode":"sketch"}"#), "Ludwig sketches in the pad");
     assert!(!try_cmd(&mut r, r#"{"do":"program","program":"paint"}"#));
+}
+
+/// 3D has the whole window (W1): the drawing waits behind it as it was left, and no key reaches it unseen.
+#[test]
+fn the_drawing_waits_behind_3d_as_it_was_left() {
+    let mut r = Rig::with(Catalogue::with(&HOST));
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.drag((100.0, 100.0), (200.0, 100.0));
+    r.settle();
+    r.cmd(r#"{"do":"pick","tool":"select"}"#);
+    r.click(150.0, 100.0);
+    let (view, chrome) = (*r.pad.viewport(), r.pad.chrome());
+    assert_eq!(chrome.status.selected, 1);
+    assert!(chrome.keys.iter().any(|k| k.id == "delete"));
+    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    let ids: Vec<_> = r.pad.chrome().keys.iter().map(|k| k.id).collect();
+    for id in ["undo", "redo", "save", "open", "full_screen", "zoom_in", "zoom_out", "zoom_fit"] {
+        assert!(ids.contains(&id), "{id}");
+    }
+    for id in ["delete", "group", "select", "cycle", "larger", "opacity"] {
+        assert!(!ids.contains(&id), "{id} acts on what is not in sight");
+    }
+    r.cmd(r#"{"do":"cancel"}"#);
+    r.cmd(r#"{"do":"finish"}"#);
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    let back = r.pad.chrome();
+    assert_eq!((back.current, &back.status), (chrome.current, &chrome.status), "what was selected still is");
+    assert_eq!(*r.pad.viewport(), view);
+    r.cmd(r#"{"do":"run","id":"full_screen"}"#);
+    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert!(!r.pad.chrome().full, "Escape still leaves full screen");
 }
 
 /// A new book opens on paper in the pad, and in Ludwig in the modelling space, its origin in the middle (PLAN M1). A

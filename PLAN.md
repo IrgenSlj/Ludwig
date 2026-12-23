@@ -12,7 +12,7 @@ bottom left.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
 - **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Families are built (R5), and
-  group 4 is done: the owner tests it on the test site. S2 and S3 are done: our kernel joins and cuts bodies with flat and round faces. Next: W1, 3D has the whole window ([the order](#the-order-six-groups-v123-owner-2026-12-22)). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+  group 4 is done: the owner tests it on the test site. S2 and S3 are done: our kernel joins and cuts bodies with flat and round faces. 3D has the whole window (W1). Next: W2a, views to choose from in 3D ([the order](#the-order-six-groups-v123-owner-2026-12-22)). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -77,7 +77,7 @@ time W3's design waits.
 
 | Step | Work | Done when |
 |---|---|---|
-| W1 | 3D has the whole window | The switch changes the whole window both ways and each mode keeps its place; 3D shows only keys that work there; an edit made in 2D shows in 3D after the switch. Extrude, Move edge and Section need a touch on the drawing, so their keys are in 2D. |
+| W1 | 3D has the whole window | Done 2026-12-23. The switch changes the whole window both ways and each mode keeps its place; 3D shows only keys that work there; an edit made in 2D shows in 3D after the switch. Extrude, Move edge and Section need a touch on the drawing, so their keys are in 2D. |
 | W2a | Views to choose from in 3D (W1's files, right after it) | Top, front, side, bird's eye and eye level, one tap each, the last in perspective; a view can be named and kept. |
 | W2b | Views to choose from in 2D | The plans, sections and elevations of the project, one tap each. An elevation is one that was drawn: one seen from the solids needs K4. |
 | W3 | The window split | Researched and designed first, and shown to the owner before it is built. Two to four parts, each with any 2D or 3D view; a change shows in all of them; the set-up is there again after a reload. |

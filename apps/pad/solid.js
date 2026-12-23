@@ -1,4 +1,4 @@
-// The solids beside the sheet (PLAN L5): the parts of the open book, painted from what the 3D module gives
+// The solids in 3D (PLAN L5, W1): the parts of the open book in the whole window, painted from what the 3D module gives
 // (crates/solid-web). The module has every rule: it builds the solids on Ludwig's own kernel, holds the view and says
 // which face lies under the pointer; it also cuts the book's sections, with 3D open or not. This file fetches it when 3D
 // is first opened or a section is to be cut, fills the graphics buffers and passes the pointer on.
@@ -9,6 +9,8 @@ import { esc } from './dom.js';
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
 /** The moves of the view, by the number the module takes (`Move::of`). */
 const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4 };
+/** How much closer one press of a zoom key comes. */
+const CLOSER = 1.25;
 const REFUSED = 0x80000000;
 /** Floats for each place of a part: the matrix to clip space, the way to the eye, the matrix to the ground under it. */
 const [EYE, FOOT, LOOK] = [16, 19, 35];
@@ -74,6 +76,12 @@ export class Solids {
     this.say = say;
     this.came = came;
     this.on = false;
+    /** What the zoom keys do while 3D is in sight, by the command's id. */
+    this.keys = {
+      zoom_in: () => this.closer(CLOSER),
+      zoom_out: () => this.closer(1 / CLOSER),
+      zoom_fit: () => this.move(MOVE.FIT),
+    };
     this.x = null; // the module's exports, once it was needed
     this.loading = null;
     this.opening = null; // the first opening of 3D, until its painter stands
@@ -193,6 +201,11 @@ export class Solids {
     if (!this.x) return;
     this.view(...by);
     this.again();
+  }
+
+  /** Zooms on the middle of the view. */
+  closer(by) {
+    this.move(MOVE.ZOOM, this.canvas.clientWidth / 2, this.canvas.clientHeight / 2, by);
   }
 
   size() {
@@ -365,7 +378,7 @@ export class Solids {
   /** Each part with its size and volume, how they were measured, and apart from that whether the solid was checked. */
   tell() {
     if (!this.rows.length) {
-      this.facts.textContent = 'No solids yet. Open a figure, type a depth and pick a closed path.';
+      this.facts.textContent = 'No solids yet. In 2D, take Extrude, type a depth and pick a closed path.';
       return;
     }
     const mm = (n) => String(Number(n.toFixed(3)));

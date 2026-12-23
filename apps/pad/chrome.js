@@ -143,6 +143,7 @@ export class Chrome {
           );
     bindZoom(this.zoom, { tap: zoomTo, close: () => this.column.close(), send: this.send,
       gap: () => this.state?.tap_gap_ms ?? 500 });
+    for (const k of [layers, this.zoom]) k.classList.add('flat'); // they work on the drawing, which 3D does not show
     this.el.foot.append(this.redo, this.undo, layers, this.zoom);
     if (!host) return;
     // The close key keeps the very bottom, under the rail, however the rail wraps.

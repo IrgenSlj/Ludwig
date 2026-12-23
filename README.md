@@ -17,8 +17,8 @@ ready for use: it changes with each push and may break.
 
 - **Ludwig 2D**, at `/Ludwig/`: exact drafting. Lines, polylines, shapes, circles and arcs; trim, extend, fillet and
   chamfer; move, copy, rotate, mirror and scale; dimensions, section hatches, boundaries and areas. The key at the
-  bottom left opens the pad. In 3D, a closed path of a figure and a depth make a solid, which stands beside the
-  drawing and follows it.
+  bottom left opens the pad. A closed path of a figure and a depth make a solid. The switch to 3D gives it the
+  whole window, and it follows the drawing.
 - **Ludwig Pad**, at `/Ludwig/?program=pad` or from Ludwig's key
   - Drawing: pencil, pens, brush, marker and watercolour on paper stocks; hatches; text and sticky notes;
     sheets as layers.
@@ -37,7 +37,7 @@ ready for use: it changes with each push and may break.
 | Pad (`crates/sketchbook`, `apps/pad`) | Paper, pens, instruments, Share screen and Share Ludwig, a stopped share kept as a picture to trace; input p99 under 1 ms in the browser gate |
 | Commands (`crates/ops`) | One table both programs host, its rows grouped into modes |
 | Materials (`crates/material`) | Section hatches with an exact clip on lines and arcs, and a metric catalogue |
-| 3D (`crates/engine`, `crates/solid-web`, `apps/pad/solid.js`) | The parts of a book as solids on our own kernel, beside the sheet: made by a typed depth and a pick, following the drawing and its undo, measured on exact surfaces |
+| 3D (`crates/engine`, `crates/solid-web`, `apps/pad/solid.js`) | The parts of a book as solids on our own kernel, in the whole window: made in 2D by a typed depth and a pick, following the drawing and its undo, measured on exact surfaces |
 | Kernel qualification (`crates/qualify`) | OCCT 7.9.3 passes the frame-detail fixture, 139 of 139 checks; our own kernel gives its values through the engine and stops at the first cut of one body by another |
 | Own 3D kernel (`crates/math`, `crates/kernel`) | Exact predicates, closed-form intersections, loop areas; bodies of flat and round faces that are checked before use, with exact volume, area and centroid; regions with arcs and holes swept, cut by planes and drawn; two bodies joined or one cut by the other, round faces square to their axis or along it. 3D runs on it |
 

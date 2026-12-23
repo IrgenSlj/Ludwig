@@ -19,7 +19,7 @@ pub enum Mode {
     Sketch,
     /// Exact 2D: drawing, modifying and transforming lines, annotating, issuing sheets.
     Design,
-    /// The parts as solids beside the figure they are made from.
+    /// The parts as solids, with the whole window and no drawing in sight.
     Solid,
 }
 
@@ -76,12 +76,29 @@ pub struct Profile {
     pub groups: &'static [&'static Group],
     /// False while a mode waits for its work: its key does not show.
     pub awake: bool,
+    /// The rows of no group that run here, for a mode that shows no drawing: the others act on a drawing, or on the
+    /// tool in hand there, and nobody would see what they did. `None` where the drawing is in sight: every one runs.
+    pub alone: Option<&'static [&'static C]>,
 }
 
 impl Profile {
     /// The group holding this row, if the mode shows it.
     pub fn group_of(&self, row: &C) -> Option<&'static Group> {
         self.groups.iter().copied().find(|g| g.rows.iter().any(|r| r.id == row.id))
+    }
+
+    /// Whether the mode shows a drawing for a tool to work on.
+    pub const fn on_drawing(&self) -> bool {
+        self.alone.is_none()
+    }
+
+    /// Whether a row runs in the mode by its key: one of its groups', or one of no mode's that works here.
+    pub fn runs(&self, row: &C) -> bool {
+        let free = || match self.alone {
+            Some(rows) => rows.iter().any(|r| r.id == row.id),
+            None => modes(row).next().is_none(),
+        };
+        self.group_of(row).is_some() || free()
     }
 }
 
@@ -118,7 +135,7 @@ pub static LUDWIG: Program = Program {
 };
 pub static PROGRAMS: [&Program; 2] = [&PAD, &LUDWIG];
 
-/// First in every mode: select, the hand, match properties, and the group of what is selected.
+/// First in every mode that shows a drawing: select, the hand, match properties, and the group of what is selected.
 pub static SELECT: Group =
     Group { id: "select", name: "Select", rows: &[&s::SELECT, &s::PAN, &s::MATCH, &s::GROUP, &s::UNGROUP] };
 
@@ -153,6 +170,7 @@ pub static SKETCH: Profile = Profile {
         &Group { id: "paper", name: "Paper", rows: &[&s::EDIT_PAPER] },
     ],
     awake: true,
+    alone: None,
 };
 
 /// Snap's toggles join as a group when they are rows; SVG and PDF join Issue at N9 and N10.
@@ -182,26 +200,23 @@ pub static DESIGN: Profile = Profile {
         },
         &Group { id: "annotate", name: "Annotate", rows: &[&s::DIMENSION, &s::TEXT, &s::HATCH, &l::BOUNDARY] },
         &Group { id: "area", name: "Area", rows: &[&l::AREA] },
+        // Made from an outline that is picked on the drawing; a program without 3D does not show it.
+        &Group { id: "solids", name: "Solids", rows: &[&l::EXTRUDE, &l::REVOLVE, &l::LOFT, &l::SWEEP] },
         &Group { id: "issue", name: "Issue", rows: &[&s::EDIT_PAPER, &l::PLACE_VIEW, &l::SECTION] },
     ],
     awake: true,
+    alone: None,
 };
 
+/// The whole window is the solids' (decision "2D and 3D each have the whole window"), so its keys work without a drawing.
 pub static SOLID: Profile = Profile {
     mode: Mode::Solid,
     groups: &[
-        &SELECT,
         &Group { id: "view", name: "View", rows: &[&l::ORBIT, &l::VIEW, &l::WORK_PLANE] },
-        &Group {
-            id: "solids",
-            name: "Solids",
-            rows: &[&l::EXTRUDE, &l::REVOLVE, &l::LOFT, &l::SWEEP, &l::SHELL, &l::UNION, &l::SUBTRACT, &l::INTERSECT],
-        },
-        // The figure's edge moves and every solid made from it follows, side by side on the screen.
-        &Group { id: "edges", name: "Edges", rows: &[&l::MOVE_EDGE] },
-        &Group { id: "section", name: "Section", rows: &[&l::SECTION] },
+        &Group { id: "shape", name: "Shape", rows: &[&l::SHELL, &l::UNION, &l::SUBTRACT, &l::INTERSECT] },
     ],
     awake: true,
+    alone: Some(&[&s::UNDO, &s::REDO, &s::SAVE, &s::OPEN, &s::FULL_SCREEN, &s::ZOOM_IN, &s::ZOOM_OUT, &s::ZOOM_FIT]),
 };
 
 /// The modes that show a row.

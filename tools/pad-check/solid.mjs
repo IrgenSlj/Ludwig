@@ -1,9 +1,10 @@
-// 3D in the page, in a real browser (PLAN L5): its module comes only when 3D is opened; a figure's outline becomes a
-// solid by a typed depth and a pick; the solid follows its figure, and undo; a face is named; a reload opens 3D again.
+// 3D in the page, in a real browser (PLAN L5, W1): its module comes only when 3D is opened, and it then has the whole
+// window; a figure's outline becomes a solid by a typed depth and a pick in 2D; the solid follows its figure, and undo;
+// each mode is found again as it was left; a face is named; a reload opens 3D again.
 
 import { readFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { on, ready, served, wait } from './page.mjs';
+import { on, ready, served, until, wait } from './page.mjs';
 
 export const sBytes = readFileSync(new URL('../../apps/pad/solid.wasm', import.meta.url));
 
@@ -25,6 +26,18 @@ const opened = (tab) =>
   on(tab, async () => {
     while (!document.querySelector('#modes button')) await new Promise((r) => setTimeout(r, 20));
   });
+/** Goes to a mode by its key on the switch, and waits until 3D is there or gone. */
+const go = async (tab, mode) => {
+  await opened(tab);
+  await tab.click(...(await on(tab, middle, `#modes button:${mode === '3d' ? 'last' : 'first'}-of-type`)));
+  await until(tab, () => !document.getElementById('solid').hidden, (shown) => shown === (mode === '3d'), `3D: the switch goes to ${mode}`);
+};
+/** The keys and fields in sight, by what they are called. */
+const inSight = () =>
+  [...document.querySelectorAll('.key, #modes button, #hint, #bar, #pad, #origin, #solid')]
+    .filter((e) => e.checkVisibility({ visibilityProperty: true }))
+    .map((e) => e.id || e.getAttribute('aria-label') || e.title);
+const press = (key) => dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 const middle = (selector) => {
   const b = document.querySelector(selector).getBoundingClientRect();
   return [b.x + b.width / 2, b.y + b.height / 2];
@@ -65,13 +78,26 @@ try {
   await on(tab, send, { do: 'home' });
   check(!asked.includes('solid.wasm'), '3D: its module waits until 3D is opened');
 
-  await opened(tab);
-  await tab.click(...(await on(tab, middle, '#modes button:last-of-type')));
+  const place2d = () => [...window.pad.pad.view()].join();
+  const flat = await on(tab, place2d);
+  await go(tab, '3d');
   check(/No solids yet/.test(await says(tab, /No solids/)), '3D: with no part the view says what to do');
-  check((await on(tab, () => document.getElementById('pad').clientWidth)) === 600, '3D: the sheet keeps half the window');
+  const whole = () => ['solid', 'pad'].map((id) => document.getElementById(id)).map((e) => [e.clientWidth, e.clientHeight].join());
+  check((await on(tab, whole)).join(' ') === '1200,800 1200,800', '3D: it has the whole window, and the drawing keeps its size behind it');
+  const shown = await on(tab, inSight);
+  const stray = shown.filter((n) => !/^(File|Undo|Redo|2D|3D|solid|launch)/.test(n));
+  check(!stray.length && shown.length >= 5, `3D: only what works there is in sight: ${shown}`);
+  await go(tab, 'design');
+  check((await on(tab, place2d)) === flat, '3D: the drawing is where it was');
+
+  // The part is made where its outline is, and seen after the switch.
+  await on(tab, send, { do: 'pick', tool: 'extrude' });
+  await until(tab, () => document.getElementById('corner-length').checkVisibility(), Boolean, '3D: Extrude asks for a depth');
   await tab.click(...(await on(tab, middle, '#corner-length')));
   await tab.type('90');
   await tab.click(...(await on(tab, place, 1200, 700)));
+  await until(tab, () => document.getElementById('toast').textContent, (t) => t === 'Part 1 is made: it shows in 3D', '3D: the hand is told where the part shows');
+  await go(tab, '3d');
   const made = await says(tab, /0\.052524/);
   check(/1200 × 1450 × 90 mm · 0\.052524 m³, measured on the exact surfaces/.test(made), `3D: the frame is made: ${made}`);
   check(/The solid passed its checks/.test(made), '3D: the check is said apart from the measure');
@@ -83,18 +109,36 @@ try {
   check(shade > 3 * under, `3D: it casts a soft shade on the ground, not seen from below (${shade.toFixed(4)} of the view, then ${under.toFixed(4)})`);
   await on(tab, () => window.pad.solids.move(0, 0, 200));
 
-  // Widening the opening by 10 mm to each side takes 20 × 1180 × 90 mm out of the frame, and one undo puts it back.
+  // Widening the opening by 10 mm to each side takes 20 × 1180 × 90 mm out of the frame, and one undo puts it back. 3D is
+  // found again from where it was left, turned and closer.
+  await on(tab, () => window.pad.solids.move(0, 40, 10));
+  await on(tab, press, '=');
+  const eye = () => [...window.pad.solids.looks].join();
+  const [left] = await on(tab, painted);
+  check(left > 1.2 * any, `3D: a zoom key comes closer (${left.toFixed(3)} of the view, ${any.toFixed(3)} before)`);
+  const from = await on(tab, eye);
+  await go(tab, 'design');
+  check((await on(tab, place2d)) === flat, '3D: no zoom of its own moved the drawing');
+  await go(tab, '3d');
+  await says(tab, /0\.052524/);
+  check((await on(tab, eye)) === from, '3D: it is seen from where it was left');
+  await go(tab, 'design');
   await on(tab, send, { do: 'pick', tool: 'move_edge' });
   await on(tab, send, { do: 'cycle' });
   await tab.click(...(await on(tab, place, 1090, 700)));
   await on(tab, send, { do: 'text', text: '10' });
   await tab.click(...(await on(tab, place, 1150, 700)));
+  await go(tab, '3d');
   const wide = await says(tab, /0\.0504 /);
   check(/0\.0504 m³/.test(wide), `3D: the solid follows its opening: ${wide}`);
   const [less] = await on(tab, painted);
-  check(less < 0.99 * any, `3D: the picture follows too (${less.toFixed(4)} of the view, ${any.toFixed(4)} before)`);
-  await on(tab, send, { do: 'undo' });
-  check(/0\.052524/.test(await says(tab, /0\.052524/)), '3D: undo brings the solid back too');
+  check(less < 0.99 * left, `3D: the picture follows too (${less.toFixed(4)} of the view, ${left.toFixed(4)} before)`);
+  await tab.click(...(await on(tab, middle, '[title^=Undo]')));
+  check(/0\.052524/.test(await says(tab, /0\.052524/)), '3D: undo brings the solid back too, from 3D');
+  await on(tab, press, 'Delete');
+  await on(tab, press, 'Escape');
+  check(/0\.052524/.test(await on(tab, facts)), '3D: Delete does not reach the drawing behind');
+  await on(tab, () => window.pad.solids.move(4));
 
   // The far side lies uppermost in the first view: a tap on the solid names a face and paints it.
   const hit = await on(tab, () => {
@@ -117,14 +161,16 @@ try {
   await ready(tab);
   const back = await says(tab, /0\.052524/);
   check(/0\.052524/.test(back), `3D: a reload opens 3D with its solid: ${back}`);
-  await on(tab, send, { do: 'mode', mode: 'design' });
-  const whole = () => document.getElementById('solid').hidden && document.getElementById('pad').clientWidth === 1200;
-  let alone = false;
-  for (let i = 0; i < 100 && !(alone = await on(tab, whole)); i++) await wait(20);
-  check(alone, '3D: 2D has the whole window again');
+  await go(tab, 'design');
+  const two = await on(tab, inSight);
+  check(['pad', 'origin', 'bar'].every((id) => two.includes(id)) && !two.includes('solid'), `3D: 2D has the whole window again: ${two}`);
+  // A tall window is no other case: 3D has all of it too.
+  await tab.size(500, 900);
+  await go(tab, '3d');
+  await until(tab, whole, (w) => w.join(' ') === '500,900 500,900', '3D: a tall window is whole too');
   solidReport = { painted: +any.toFixed(3) };
 
-  // A browser that cannot paint 3D says so, and the drawing goes on beside it.
+  // A browser that cannot paint 3D says so, and the drawing goes on in 2D.
   const plain = await browser.tab();
   await plain.open(url('ludwig'));
   await ready(plain);

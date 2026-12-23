@@ -374,7 +374,7 @@ impl Pad {
     /// The keys of the commands the pad hosts.
     fn keys(&self) -> Vec<KeyView> {
         let mut keys = Vec::new();
-        for c in super::life::hosted(&self.catalogue).filter(|c| self.keyed(c)) {
+        for c in super::life::hosted(&self.catalogue).filter(|c| self.profile().runs(c)) {
             for k in c.keys {
                 keys.push(KeyView { chord: k.chord(), id: c.id, canvas: k.canvas });
             }

@@ -267,9 +267,9 @@ async function main() {
     if (bits & FX.CHROME) {
       const s = pad.chrome();
       keys = s.keys;
+      solids.show(s.modes.some((m) => m.on && m.id === '3d')); // before the keys are placed: 3D shows fewer
       chrome.render(s);
       origin.classList.toggle('on', s.sheets.some((sh) => sh.id === s.sheet && sh.figure));
-      solids.show(s.modes.some((m) => m.on && m.id === '3d'));
       keep(s.prefs);
     }
     if (bits & FX.TICK && !ticking) {
@@ -329,7 +329,7 @@ async function main() {
   }
 
   attach(canvas, pad, fx, (e) => chrome.rest.place(e));
-  // Keys come from the command table (`chrome.keys`); the page runs only the commands that need its files.
+  // Keys come from the command table (`chrome.keys`); the page runs only those that need its files or its view of 3D.
   const local = { save: () => chrome.file.download(), open: () => chrome.file.pick() };
   window.addEventListener('keydown', (e) => {
     const at = e.target instanceof Element ? e.target : document.body; // a key sent to the window has no element
@@ -337,7 +337,8 @@ async function main() {
     const onSheet = !at.closest('button, label, select');
     const k = chord(e);
     const bound = keys.find((b) => b.chord === k && (onSheet || !b.canvas));
-    if (bound) local[bound.id] ? local[bound.id]() : send({ do: 'run', id: bound.id, key: k });
+    const here = bound && ((solids.on && solids.keys[bound.id]) || local[bound.id]);
+    if (bound) here ? here() : send({ do: 'run', id: bound.id, key: k });
     else if (e.key === 'Enter' && onSheet) send({ do: 'finish' });
     else if (e.key === 'Escape') chrome.dismiss() || send({ do: 'cancel' });
     else return;

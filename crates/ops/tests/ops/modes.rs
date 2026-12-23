@@ -12,7 +12,9 @@ fn groups_hold_rows_of_the_table_once_a_mode() {
         let p = m.profile();
         assert_eq!(p.mode, m);
         assert_eq!(Mode::of(m.id()), Some(m));
-        assert!(std::ptr::eq(p.groups[0], &modes::SELECT), "{}: select comes first", m.id());
+        // Select takes what lies on the drawing, so it comes first wherever the drawing is in sight.
+        assert_eq!(p.group_of(&shared::SELECT).is_some(), p.on_drawing(), "{}", m.id());
+        assert!(!p.on_drawing() || std::ptr::eq(p.groups[0], &modes::SELECT), "{}: select comes first", m.id());
         let mut rows = HashSet::new();
         for g in p.groups {
             assert!(!g.rows.is_empty() && !g.name.is_empty(), "{}", g.id);
@@ -29,13 +31,31 @@ fn groups_hold_rows_of_the_table_once_a_mode() {
 #[test]
 fn a_row_names_its_modes() {
     let of = |r| modes::modes(r).collect::<Vec<_>>();
-    assert_eq!(of(&shared::SELECT), Mode::ALL);
+    assert_eq!(of(&shared::SELECT), [Mode::Sketch, Mode::Design]);
     assert_eq!(of(&shared::HATCH), [Mode::Sketch, Mode::Design]);
     assert_eq!(of(&pad::RULE), [Mode::Sketch]);
     assert_eq!(of(&ludwig::TRIM), [Mode::Design]);
-    assert_eq!(of(&ludwig::EXTRUDE), [Mode::Solid]);
-    assert_eq!(of(&ludwig::MOVE_EDGE), [Mode::Design, Mode::Solid]);
+    // Picked on the drawing, which 3D does not show (W1).
+    assert_eq!(of(&ludwig::EXTRUDE), [Mode::Design]);
+    assert_eq!(of(&ludwig::MOVE_EDGE), [Mode::Design]);
+    assert_eq!(of(&ludwig::SECTION), [Mode::Design]);
     assert_eq!(of(&shared::UNDO), [], "undo is in every mode, on no group key");
+}
+
+/// 3D has the whole window (W1): what acts on the drawing, or on the tool in hand there, does not run unseen.
+#[test]
+fn three_d_runs_only_what_works_without_the_drawing() {
+    let (three, two) = (Mode::Solid.profile(), Mode::Design.profile());
+    for r in [&shared::UNDO, &shared::REDO, &shared::SAVE, &shared::OPEN, &shared::FULL_SCREEN] {
+        assert!(three.runs(r) && two.runs(r), "{}", r.id);
+    }
+    for r in [&shared::ZOOM_IN, &shared::ZOOM_OUT, &shared::ZOOM_FIT] {
+        assert!(three.runs(r) && two.runs(r), "{}", r.id);
+    }
+    for r in [&shared::DELETE, &shared::GROUP, &shared::SELECT, &pad::CYCLE, &pad::LARGER, &pad::OPACITY] {
+        assert!(two.runs(r) && !three.runs(r), "{}", r.id);
+    }
+    assert!(!two.runs(&pad::ERASER), "a row of another mode");
 }
 
 #[test]

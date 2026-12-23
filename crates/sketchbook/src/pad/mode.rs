@@ -4,8 +4,8 @@
 use super::{Pad, PadError};
 use crate::tool::catalogue::Entry;
 use ludwig_book::json::names;
-use ludwig_ops::CommandSpec;
-use ludwig_ops::modes::{self, Group, Mode, Profile, Program};
+use ludwig_ops::modes::{Group, Mode, Profile, Program};
+use ludwig_ops::{CommandSpec, Family};
 
 /// What a mode's place on the switch does when pressed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,9 +40,11 @@ impl Pad {
         self.mode.profile()
     }
 
-    /// The entries a group lists in the mode: its rows' in order, each row's variants after its own.
+    /// The entries a group lists in the mode: its rows' in order, each row's variants after its own. What makes a
+    /// solid is listed only where the program has 3D to see it in.
     pub(super) fn entries_of(&self, g: &'static Group) -> impl Iterator<Item = &'static Entry> + '_ {
-        g.rows.iter().flat_map(move |r| self.catalogue.of_row(self.mode, r))
+        let seen = |r: &&&CommandSpec| r.family != Family::Solid || self.program.modes.contains(&Mode::Solid);
+        g.rows.iter().filter(seen).flat_map(move |r| self.catalogue.of_row(self.mode, r))
     }
 
     /// The group of the mode that lists this entry.
@@ -59,12 +61,6 @@ impl Pad {
     /// The groups the rail shows: the mode's, less those with nothing built.
     pub(super) fn rail(&self) -> impl Iterator<Item = &'static Group> + '_ {
         self.profile().groups.iter().copied().filter(|g| self.last_in(g).is_some())
-    }
-
-    /// Whether a key of this command runs in the mode: a row of the mode's groups, or of no mode's.
-    pub(super) fn keyed(&self, c: &CommandSpec) -> bool {
-        let mut shown = modes::modes(c).peekable();
-        shown.peek().is_none() || shown.any(|m| m == self.mode)
     }
 
     fn state(&self, mode: Mode) -> ModeState {
@@ -88,7 +84,8 @@ impl Pad {
     }
 
     /// Takes a mode the program offers, if it is ready. The tool in hand stays where the mode lists it, or its id;
-    /// else the mode's drawing key, the first it shows after Select, gives its last used tool.
+    /// else the mode's drawing key, the first it shows after Select, gives its last used tool. A mode without a drawing
+    /// leaves the tool and what it holds as they are, for the way back.
     pub(super) fn set_mode(&mut self, id: &str) -> Result<(), PadError> {
         let mode = Mode::of(id)
             .filter(|m| self.program.modes.contains(m))
@@ -101,6 +98,9 @@ impl Pad {
         }
         self.mode = mode;
         self.changed.chrome = true;
+        if !self.profile().on_drawing() {
+            return Ok(());
+        }
         let held = self.entry.id;
         let same = self.catalogue.of(mode).find(|&e| e.id == held && self.group_of(e).is_some());
         let next = same.or_else(|| self.rail().nth(1).and_then(|g| self.last_in(g)));

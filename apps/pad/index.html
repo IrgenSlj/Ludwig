@@ -21,22 +21,18 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 /* The mark at 0,0,0 of the modelling space (PLAN M2). It lies over the drawing, not in it: no file or print has it. */
 #origin{position:fixed;left:-16px;top:-16px;width:32px;height:32px;pointer-events:none;display:none;fill:none;stroke:var(--ink);stroke-width:1.4}
 #origin.on{display:block}
-/* 3D: the solids take half the window beside the sheet, or under it in a tall one (solid.js), on the plan's own white. */
-#solid{position:fixed;inset:0 0 0 50%;width:50%;height:100%;touch-action:none;cursor:grab;display:block;border-left:1px solid var(--rule);background:#FBFCFE}
+/* 3D: the solids have the whole window (solid.js), on the plan's own white. The drawing waits behind them at its own size,
+   out of sight with every key and field that works on it, so it is where it was on the way back. */
+#solid{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block;background:#FBFCFE}
+body.solid :is(#pad,#origin,#screen-view,#bar,#hint,#note,.flat){visibility:hidden}
+body.solid #values{display:none}
 #solid:active{cursor:grabbing}
-#solid-facts{position:fixed;left:calc(50% + 14px);right:14px;bottom:12px;max-height:40vh;overflow:auto;font-size:12px;color:var(--graphite);pointer-events:none}
+#solid-facts{position:fixed;left:calc(28px + var(--m));right:14px;bottom:12px;max-height:40vh;overflow:auto;font-size:12px;color:var(--graphite);pointer-events:none}
 #solid-facts ul{list-style:none;margin:0;padding:0}
 #solid-facts li+li,#solid-facts p{margin:6px 0 0}
 #solid-facts b{color:var(--ink);font-weight:600}
 #solid-facts span{display:block}
 #solid-facts .bad{color:#A6321A}
-body.solid #pad{width:50%}
-@media (orientation:portrait){
-  #solid{inset:50% 0 0 0;width:100%;height:50%;border-left:0;border-top:1px solid var(--rule)}
-  #solid-facts{left:calc(var(--k) + 32px);max-height:16vh}
-  body.solid #pad{width:100%;height:50%}
-  body.solid #bar{bottom:calc(50% + 12px)}
-}
 @media print{
   @page{margin:8mm}
   html,body{margin:0;height:auto;overflow:visible;background:#fff}
@@ -129,7 +125,7 @@ body.rest-file #rail>.key.mark,body.rest-modes #modes,body.rest-tools #tools>*,b
 #modes button{position:relative;padding:0 14px;border:0;background:none;color:var(--ink);font-size:14px;cursor:pointer;transition:color .18s ease-out}
 #modes button[aria-pressed=true]{color:#FDFCF8;font-weight:700;cursor:default}
 /* Full screen: the sheet alone. The mark key keeps its place unseen, for the hold that brings the keys back. */
-body.full :is(#rail,#modes,#foot,#close,#launch,#column,.panel,#bar,#hint){opacity:0;pointer-events:none;transition:opacity .25s ease-in}
+body.full :is(#rail,#modes,#foot,#close,#launch,#column,.panel,#bar,#hint,#solid-facts){opacity:0;pointer-events:none;transition:opacity .25s ease-in}
 body.full #rail>.key.mark{pointer-events:auto}
 /* The size wheel: no roller, only the line as a wedge at each stop's width, fading at its ends, turned along its
    length under a red hairline that marks the stop; the readout beside it shows a sample of the line and the width

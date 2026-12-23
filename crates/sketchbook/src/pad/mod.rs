@@ -527,7 +527,14 @@ impl Pad {
     fn apply(&mut self, out: Outcome) {
         self.scene.frame(&self.book, &self.sheet, self.tool.framing());
         if !out.edits.is_empty() {
-            self.commit(out.edits);
+            let part =
+                out.edits.iter().find_map(|e| if let Edit::AddPart { def, .. } = e { Some(&def.name) } else { None });
+            let made = part.map(|name| format!("{name} is made: it shows in 3D"));
+            if self.commit(out.edits)
+                && let Some(made) = made
+            {
+                self.refuse(made);
+            }
         }
         if let Some(d) = out.draft {
             self.scene.draft(&self.sheet, &d, &out.aside);
@@ -551,7 +558,7 @@ impl Pad {
         }
     }
 
-    /// Tells the client why something did not happen.
+    /// Tells the person something: why it did not happen, or what happened out of sight.
     fn refuse(&mut self, text: String) {
         let seq = self.notice.as_ref().map_or(1, |n| n.seq.wrapping_add(1));
         self.notice = Some(Notice { seq, text });
