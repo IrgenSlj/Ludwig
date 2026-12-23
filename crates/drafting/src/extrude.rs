@@ -10,11 +10,13 @@ use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::layer::Kind;
 use ludwig_book::model::{self, Anchor, Body, Definition, Item, ItemId, Path, Place, Sheet};
 use ludwig_book::{paint, placed};
+use ludwig_plane::hit::hits;
 use ludwig_plane::path::Path as Laid;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 use crate::cut::placed_path;
+use crate::refs::TOL;
 use crate::tool::APERTURE_PX;
 
 const NOT_A_FIGURE: &str = "a part is made from a figure, a sheet drawn in model mm";
@@ -38,7 +40,10 @@ pub(crate) fn closed(item: &Item) -> Option<Laid> {
 /// The closed paths that lie wholly in the outline and in no other of them, in the order of the sheet.
 fn holes(figure: &Sheet, outline: &str, around: &Laid) -> Vec<ItemId> {
     let others = figure.live().filter(|i| i.meta.id != outline).filter_map(|i| Some((i, closed(i)?)));
-    let inside: Vec<_> = others.filter(|(_, p)| p.spans().all(|s| around.holds(s.to()))).collect();
+    // An arc may bulge out between ends that lie inside.
+    let meets = |p: &Laid| p.curves().iter().any(|a| around.curves().iter().any(|b| !hits(a, b, TOL).is_empty()));
+    let within = |p: &Laid| p.spans().all(|s| around.holds(s.to())) && !meets(p);
+    let inside: Vec<_> = others.filter(|(_, p)| within(p)).collect();
     let deeper = |i: usize| inside.iter().enumerate().any(|(j, (_, p))| i != j && p.holds(inside[i].1.start()));
     (0..inside.len()).filter(|&i| !deeper(i)).map(|i| ItemId(inside[i].0.meta.id.clone())).collect()
 }

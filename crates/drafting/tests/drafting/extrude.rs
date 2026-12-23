@@ -9,6 +9,7 @@ use ludwig_book::model::{Body, Definition, ItemId, Path, Place};
 use ludwig_book::paint::Geom;
 use ludwig_book::{Point3, Vec2};
 use ludwig_drafting::refs::TOL;
+use ludwig_plane::curve::Circle;
 use ludwig_plane::path::{Path as PlanePath, Span};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Phase;
@@ -115,6 +116,22 @@ fn the_holes_are_the_closed_paths_directly_in_the_outline() {
     r.cmd(r#"{"do":"select","sheet":"frame"}"#);
     call(&mut r, r#"{"outline":"outline","depth":90}"#).unwrap();
     assert_eq!(parts(&r)[1].holes, [iid("vent"), iid("in_the_opening")]);
+}
+
+/// A slot drawn over a round column: both ends of the circle's halves lie in it, and the circle does not.
+#[test]
+fn a_circle_that_bulges_out_of_the_outline_is_no_hole() {
+    let mut r = rig();
+    let slot = [p(3000.0, 0.0), p(4200.0, 0.0), p(4200.0, 600.0), p(3000.0, 600.0), p(3000.0, 0.0)];
+    draw(&mut r, "slot", &slot);
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    for (radius, holes) in [(500.0, 0), (250.0, 1)] {
+        let circle = PlanePath::from_circle(Circle::new(p(3600.0, 300.0), radius, TOL).unwrap(), TOL).unwrap();
+        let (pen, body) = (r.pad.style().pen, Body::Path(Path::new(circle, 1.0)));
+        commit(&mut r, vec![Edit::Add { sheet: sid("frame"), id: iid(&format!("r{radius}")), pen, layer: None, body }]);
+        call(&mut r, r#"{"outline":"slot","depth":90}"#).unwrap();
+        assert_eq!(parts(&r).last().unwrap().holes.len(), holes, "a circle of {radius}");
+    }
 }
 
 #[test]
