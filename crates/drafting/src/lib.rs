@@ -17,6 +17,7 @@ mod corner;
 mod cut;
 mod describe;
 mod dimension;
+mod ellipse;
 mod extrude;
 mod family;
 mod figure;
@@ -67,12 +68,16 @@ fn line() -> Box<dyn Tool> {
     Box::new(Drafter::new(Shape::Line))
 }
 
+fn smooth_curve() -> Box<dyn Tool> {
+    Box::new(Drafter::new(Shape::Smooth))
+}
+
 fn polyline() -> Box<dyn Tool> {
     Box::new(Drafter::new(Shape::Polyline))
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 53] = [
+pub static ENTRIES: [Entry; 55] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -135,6 +140,32 @@ pub static ENTRIES: [Entry; 53] = [
             controls: CONTROLS,
             makes: None,
             call: Some(Call::new(arc::call, r#"{"through":[[0,0],[500,500],[1000,0]]}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "ellipse",
+        cmd: &ludwig::ELLIPSE,
+        name: "Ellipse",
+        kind: Kind::Plug(Plug {
+            id: "exact_ellipse",
+            make: ellipse::tool,
+            controls: CONTROLS,
+            makes: None,
+            call: Some(Call::new(ellipse::call, r#"{"center":[0,0],"axis_ends":[[800,0]],"half_width":500}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "smooth_curve",
+        cmd: &ludwig::SMOOTH_CURVE,
+        name: "Smooth curve",
+        kind: Kind::Plug(Plug {
+            id: "exact_smooth_curve",
+            make: smooth_curve,
+            controls: CONTROLS,
+            makes: None,
+            call: Some(Call::new(call::smooth_curve, r#"{"refs":[[0,0],[1000,600],[2500,0],[4000,800]]}"#)),
         }),
         medium: None,
     },

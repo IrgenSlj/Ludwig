@@ -90,6 +90,15 @@ pub fn polyline_with_tangents(
     Path::new(*start, &spans, tol).map_err(Fault::Refused)
 }
 
+/// One smooth curve through the points, closed back to the first when asked; closed, it takes three at least.
+pub fn smooth(curves: &Curves, refs: &[Ref], closed: bool, tol: Tol) -> Result<Path, Fault> {
+    let points = points(curves, refs, tol)?;
+    if points.len() < 2 || closed && points.len() < 3 {
+        return Err(Fault::TooFew);
+    }
+    ludwig_plane::smooth::smooth(&points, closed, tol).map_err(Fault::Refused)
+}
+
 pub(crate) fn link(from: Point2, to: Point2, tangent_to: Option<&Curve>, tol: Tol) -> Result<Curve, Refusal> {
     match tangent_to {
         Some(prev) => arc_tangent(from, prev.tangent(1.0), to, tol).map(Curve::Arc),

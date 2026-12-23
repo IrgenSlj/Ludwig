@@ -122,6 +122,24 @@ fn a_piece_taken_out_leaves_the_rest_and_a_closed_path_opens_the_shorter_way() {
 }
 
 #[test]
+fn an_ellipse_opened_and_broken_is_joined_to_one_curve() {
+    let mut r = rig();
+    call(&mut r, "ellipse", r#"{"center":[0,0],"axis_ends":[[50,0]],"half_width":30}"#).unwrap();
+    let id = paths(&r)[0].0.clone();
+    // The shorter way goes: from the right end to the top.
+    call(&mut r, "break", &format!(r#"{{"item":"{id}","at":[50,0],"to":[0,30]}}"#)).unwrap();
+    let open = paths(&r)[0].1.clone();
+    call(&mut r, "break", &format!(r#"{{"item":"{id}","at":[0,-30]}}"#)).unwrap();
+    let two = paths(&r);
+    assert_eq!(two.len(), 2);
+    call(&mut r, "join", &format!(r#"{{"items":["{id}","{}"]}}"#, two[1].0)).unwrap();
+    let one = paths(&r);
+    let long = |q: &Path| q.curves().iter().map(Curve::length).sum::<f64>();
+    assert!(one.len() == 1 && (long(&one[0].1) - long(&open)).abs() < 1e-6, "{one:?}");
+    assert_eq!(one[0].1.curves().len(), open.curves().len(), "no corner where it was broken");
+}
+
+#[test]
 fn lines_drawn_any_way_round_join_to_one_outline() {
     let mut r = rig();
     for refs in ["[[0,0],[100,0]]", "[[100,50],[100,0]]", "[[0,50],[0,0]]", "[[100,50],[0,50]]"] {

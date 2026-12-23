@@ -40,7 +40,7 @@ by hand in Sketch, a section hatch in Design).
 | Mode | Groups |
 |---|---|
 | Sketch (pad) | Select: select, pan, match properties · Draw: free line and the media · Instruments: scale rule, set squares, drafting head, protractor, shape template, compass, glasses · Erase · Hatch, by hand · Notes: text, sticky note, paper tape · Dimension, plain · Paper and sheets |
-| Design (pad, Ludwig 2D) | Select · Draw: line, polyline, rectangle, polygon, circle, arc · Modify: trim, extend, fillet, chamfer, offset, move edge · Transform: move, copy, rotate, mirror, scale, array · Annotate: dimension, text, section hatch, boundary · Area: area · Solids (Ludwig alone): extrude, revolve, loft, sweep, union, subtract, intersect, split · Issue: sheets (SVG at N9, PDF at N10) |
+| Design (pad, Ludwig 2D) | Select · Draw: line, polyline, rectangle, polygon, circle, arc, ellipse, smooth curve, construction line · Modify: trim, extend, fillet, chamfer, offset, move edge · Transform: move, copy, rotate, mirror, scale, array · Annotate: dimension, text, section hatch, boundary · Area: area · Solids (Ludwig alone): extrude, revolve, loft, sweep, union, subtract, intersect, split · Issue: sheets (SVG at N9, PDF at N10) |
 | 3D (Ludwig) | View: orbit, work plane · Shape: shell, union, subtract, intersect. The solids have the whole window, so a row that works on the drawing has no key here and its shortcut does not run; undo, redo, save, open, full screen and zoom do. The places to look from and the kept views (`view`) stand at the top right. A group with nothing built does not show |
 
 Snap joins Design as a group when its kinds and tracking are rows to toggle. In every mode, on no group key: the

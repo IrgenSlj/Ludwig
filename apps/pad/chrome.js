@@ -266,6 +266,10 @@ export class Chrome {
       'Pick the start, centre, then end direction',
       'Pick both ends, then the side and height of the bow',
     ][st.choice?.[0] ?? 0]);
+    else if (s.tool === 'ellipse') say.push(st.choice?.[0]
+      ? 'Pick both ends of an axis, then how wide it is'
+      : 'Pick the centre, the end of an axis, then how wide it is');
+    else if (s.tool === 'smooth_curve') say.push('Pick the points it goes through · Enter ends · the first point closes it');
     else if (s.tool === 'rectangle') say.push(st.choice?.[0]
       ? 'Pick a side, then its height'
       : 'Pick opposite corners');
@@ -315,7 +319,7 @@ export class Chrome {
     const polylineMode = s.tool === 'polyline' && st.choice;
     if (s.tool === 'polyline' && !polylineMode) say.push('Pick the start, then the next vertex');
     if (polylineMode) say.push('Pick the next vertex · Enter ends · Tab changes segment type');
-    const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon', 'offset', 'combine', 'align', 'move_edge', 'named_value', 'array'].includes(s.tool) || polylineMode || figure || block;
+    const hasMode = ['mirror', 'circle', 'arc', 'ellipse', 'rectangle', 'polygon', 'offset', 'combine', 'align', 'move_edge', 'named_value', 'array'].includes(s.tool) || polylineMode || figure || block;
     if (st.choice && !hasMode && !COMBINE[s.tool] && !['break', 'stretch', 'place_view', 'construction_line', 'part_list', 'place_block', 'section', 'elevation', 'revolve'].includes(s.tool)) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
@@ -366,8 +370,8 @@ export class Chrome {
     } else if (s.tool === 'arc') {
       this.toolMode.textContent = ['Three points', 'Centre · CCW', 'Centre · CW', 'Chord and bow'][st.choice?.[0] ?? 0];
       this.toolMode.removeAttribute('aria-pressed');
-    } else if (s.tool === 'rectangle' || polygon) {
-      const modes = polygon ? ['Vertex radius', 'Side radius'] : ['Opposite corners', 'Side and height'];
+    } else if (s.tool === 'rectangle' || s.tool === 'ellipse' || polygon) {
+      const modes = polygon ? ['Vertex radius', 'Side radius'] : s.tool === 'ellipse' ? ['From its centre', 'From an axis'] : ['Opposite corners', 'Side and height'];
       this.toolMode.textContent = modes[st.choice?.[0] ?? 0];
       this.toolMode.removeAttribute('aria-pressed');
     } else if (s.tool === 'offset') {

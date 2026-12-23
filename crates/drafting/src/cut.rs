@@ -184,7 +184,9 @@ impl Operation {
             placed = placed_path(item, &body.path)?;
             &placed
         };
-        let boundaries = boundaries(curves, key, explicit)?;
+        // A whole ellipse is two spans, and neither bounds the other.
+        let own = |k: &CurveRef| if path.ellipse().is_some() { k.item == key.item } else { k == key };
+        let boundaries = boundaries(curves, &own, explicit)?;
         let span = body.index(key.span).ok_or("picked span is missing")?;
         let paths = match self {
             Self::Trim => trim_path(path, span, near, boundaries)?,
@@ -203,26 +205,30 @@ pub(crate) fn placed_path(item: &Item, path: &Path) -> Result<Path, &'static str
     motion.path(path, TOL).map_err(|r| refusal(r.why))
 }
 
-fn boundaries(curves: &Curves, key: &CurveRef, explicit: Option<&[CurveRef]>) -> Result<Vec<Curve>, &'static str> {
+fn boundaries(
+    curves: &Curves,
+    own: &dyn Fn(&CurveRef) -> bool,
+    explicit: Option<&[CurveRef]>,
+) -> Result<Vec<Curve>, &'static str> {
     match explicit {
         Some([]) => Err("choose at least one boundary"),
         Some(keys) => keys
             .iter()
             .map(|b| {
-                if b == key {
+                if own(b) {
                     Err("the picked span cannot be its own boundary")
                 } else {
                     curves.curve(b).ok_or("boundary does not resolve")
                 }
             })
             .collect(),
-        None => Ok(curves.iter().filter(|(i, _)| curves.key(*i) != Some(key)).map(|(_, c)| *c).collect()),
+        None => Ok(curves.iter().filter(|(i, _)| !curves.key(*i).is_some_and(own)).map(|(_, c)| *c).collect()),
     }
 }
 
 fn trim_path(path: &Path, span: usize, near: Point2, boundaries: Vec<Curve>) -> Result<Vec<Piece>, &'static str> {
-    if let Some(circle) = path.circle() {
-        let result = cut::trim(&circle.into(), near, boundaries, TOL).map_err(reason)?;
+    if let Some(round) = path.circle().map(Curve::from).or_else(|| path.ellipse().map(Curve::from)) {
+        let result = cut::trim(&round, near, boundaries, TOL).map_err(reason)?;
         return Piece::from_parts(result.after.into_iter().map(|curve| (curve, None))).map(|p| p.into_iter().collect());
     }
     let curves = path.curves();

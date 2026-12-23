@@ -39,6 +39,15 @@ pub fn polyline(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     Ok(vec![add(cx, id, path)])
 }
 
+/// Smooth curve: `{"refs": [...], "closed": false}`, through every point in order.
+pub(crate) fn smooth_curve(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let read = |f: Fields| Ok::<_, Error>((f.req::<Vec<Ref>>("refs")?, f.or("closed", false)?));
+    let (refs, closed) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
+    let path = refs::smooth(&curves(cx), &refs, closed, TOL).map_err(why)?;
+    let id = cx.ids.item(cx.book.sheet(cx.sheet));
+    Ok(vec![add(cx, id, path)])
+}
+
 fn transform(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, String> {
     let (motion, items, copy) = read_transform(args, cx, op).map_err(|e| e.to_string())?;
     let edits = carry_selection(cx, &items, &motion, copy).map_err(why)?;

@@ -399,13 +399,20 @@ fn intersection<K: Copy>(ask: &Ask, near: &[(K, &Curve)]) -> Option<Snap<K>> {
     best.map(|(_, _, hit)| hit)
 }
 
-/// Whether the curve passes within `aperture` of `p`. An arc lies on its circle, so the distance to the circle rules
-/// most curves out before the exact test.
+/// Whether the curve passes within `aperture` of `p`. An arc lies on its circle, and a free curve in its hull:
+/// the distance to those rules most curves out before the exact test.
 fn within(c: &Curve, p: Point2, aperture: f64) -> bool {
     if let Some((m, r)) = circle(c)
         && (p.distance(m) - r).abs() > aperture
     {
         return false;
+    }
+    if let Curve::Free(f) = c {
+        let hull = f.hull();
+        let off = |p: f64, low: f64, high: f64| (low - p).max(p - high) > aperture;
+        if off(p.x, hull.min.x, hull.max.x) || off(p.y, hull.min.y, hull.max.y) {
+            return false;
+        }
     }
     match c.nearest(p) {
         Some((_, q)) => q.distance(p) <= aperture,

@@ -1,0 +1,129 @@
+//! Ellipse, by three points and by call (F3): the centre or one end of an axis, an axis's end, then how far the curve
+//! goes to the side of that axis.
+
+use crate::mark;
+use crate::refs::{Ref, TOL};
+use crate::tool::{add, picked, target};
+use ludwig_book::edit::Edit;
+use ludwig_book::json::{Error, Fields, Value};
+use ludwig_book::{model, paint};
+use ludwig_plane::build;
+use ludwig_plane::curve::Refusal;
+use ludwig_plane::path::Path;
+use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+
+/// The ellipse whose first axis goes from `a`, its centre or, with `ends`, its one end, to `b`.
+fn made(ends: bool, a: Point2, b: Point2, half: f64) -> Result<Path, Refusal> {
+    build::ellipse(if ends { a.midpoint(b) } else { a }, b, half, TOL).map_err(|r| r.why)
+}
+
+/// Ellipse: `{"center": ref, "axis_ends": [ref], "half_width": number}`, or both ends of an axis and no centre.
+pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let path = read(args, cx).map_err(|e| e.to_string())?;
+    Ok(vec![add(cx, cx.style.pen, cx.units_per_px, path)])
+}
+
+fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
+    let fields = Fields::of(args)?;
+    let curves = crate::call::curves(cx);
+    let resolve = |r: &Ref| curves.resolve(r, TOL).ok_or_else(|| Error::new("reference does not resolve"));
+    let ends: Vec<Ref> = fields.req("axis_ends")?;
+    let end = |i: usize| resolve(&ends[i]).map_err(|e| e.in_element(i).in_field("axis_ends"));
+    let (a, b) = match (fields.opt::<Ref>("center")?, ends.len()) {
+        (Some(center), 1) => (resolve(&center).map_err(|e| e.in_field("center"))?, end(0)?),
+        (None, 2) => (end(0)?, end(1)?),
+        _ => return Err(Error::new("give the center and one end of an axis, or both ends and no center")),
+    };
+    made(ends.len() == 2, a, b, fields.req("half_width")?).map_err(|why| {
+        Error::new(match why {
+            Refusal::OutOfSpace => "the ellipse leaves model space",
+            _ => "both axes need a length above resolution",
+        })
+    })
+}
+
+#[derive(Default)]
+struct EllipseTool {
+    /// The first two picks are the ends of an axis, not the centre and one end.
+    ends: bool,
+    refs: Vec<Ref>,
+}
+
+pub(crate) fn tool() -> Box<dyn Tool> {
+    Box::<EllipseTool>::default()
+}
+
+impl Tool for EllipseTool {
+    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        let (p, pick) = match *ev {
+            Event::End { p, .. } => (p.at, true),
+            Event::Move { p } | Event::Hover { p } => (p.at, false),
+            Event::Cancel => return self.abort(),
+            _ => return Outcome::default(),
+        };
+        let (curves, hit) = target(p, cx, None, &[]);
+        let (at, reference) = picked(p, &curves, hit.as_ref());
+        let Ok(points) = crate::refs::points(&curves, &self.refs, TOL) else { return self.abort() };
+        let mut parts: Vec<_> = hit.iter().map(|s| mark::mark(s, cx.units_per_px)).collect();
+        // Before the third point the other axis is not known: the first alone shows, as a line.
+        let path = match points[..] {
+            [a, b] => {
+                let axis = b - a;
+                made(self.ends, a, b, axis.cross(at - a) / axis.length()).ok()
+            }
+            [a] => line(a, at),
+            _ => None,
+        };
+        if pick && points.len() == 2 {
+            if let Some(path) = path {
+                self.refs.clear();
+                return Outcome::commit(vec![add(cx, cx.style.pen, cx.units_per_px, path)]);
+            }
+        } else if pick && points.iter().all(|a| a.distance(at) > TOL.mm()) {
+            self.refs.push(reference);
+        }
+        if let Some(path) = path {
+            let body = model::Path::new(path, cx.units_per_px);
+            parts.push(paint::path(&body, cx.style.pen, model::Place::IDENTITY));
+        }
+        Outcome::draft(Draft { parts, hidden: Vec::new() })
+    }
+
+    fn act(&mut self, act: &Act, _cx: &mut Cx) -> Outcome {
+        if *act != Act::Cycle {
+            return Outcome::default();
+        }
+        self.ends = !self.ends;
+        self.abort()
+    }
+
+    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
+        self.abort()
+    }
+
+    fn abort(&mut self) -> Outcome {
+        self.refs.clear();
+        Outcome::clear()
+    }
+
+    fn busy(&self) -> bool {
+        !self.refs.is_empty()
+    }
+
+    fn status(&self) -> Status {
+        Status { choice: Some([usize::from(self.ends), 2]), ..Status::default() }
+    }
+
+    fn latching(&self) -> bool {
+        false
+    }
+
+    fn aided(&self) -> bool {
+        false
+    }
+}
+
+fn line(a: Point2, b: Point2) -> Option<Path> {
+    Path::new(a, &[ludwig_plane::path::Span::Line { to: b }], TOL).ok()
+}

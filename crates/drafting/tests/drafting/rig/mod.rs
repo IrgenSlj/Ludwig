@@ -148,6 +148,17 @@ impl Rig {
         self.pad.tick(self.t);
     }
 
+    /// Taps right on a sheet point, lets the series settle, and says where the screen's pixels put it.
+    pub fn tap(&mut self, p: Point2) -> Point2 {
+        let at = self.pad.viewport().to_screen(p);
+        self.ev(Phase::Move, at);
+        self.ev(Phase::Down, at);
+        self.ev(Phase::Up, at);
+        self.t += 700.0;
+        self.pad.tick(self.t);
+        self.pad.viewport().to_sheet(at)
+    }
+
     /// A sheet point at screen pixels from the viewport's centre, y up.
     pub fn at(&self, x: f64, y: f64) -> Point2 {
         self.pad.viewport().to_sheet(Point2::new(400.0 + x, 300.0 - y))

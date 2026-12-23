@@ -5,13 +5,14 @@
 
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
-use ludwig_plane::curve::{Arc, Circle, Curve, Seg};
+use ludwig_plane::curve::{Arc, Circle, Curve, Free, Seg, Way};
 use ludwig_plane::guide::Guide;
 use ludwig_plane::snap::{Ask, Grid, Kinds, snap};
 use std::time::Instant;
 
-/// A 100 m square plan of walls up to 3 m, quarter arcs up to 1 m and columns up to 250 mm.
-fn plan() -> Vec<Curve> {
+/// A 100 m square plan of walls up to 3 m, quarter arcs up to 1 m and columns up to 250 mm; with `free`, half ellipses and
+/// cubics in the columns' place.
+fn plan(free: bool) -> Vec<Curve> {
     let tol = Tol::RESOLUTION;
     let mut s: u64 = 0x9E37_79B9_7F4A_7C15;
     let mut r = move || {
@@ -29,6 +30,15 @@ fn plan() -> Vec<Curve> {
                     let rad = 100.0 + r() * 900.0;
                     Arc::new(c, c + Vec2::new(rad, 0.0), c + Vec2::new(0.0, rad), true, tol).unwrap().into()
                 }
+                2 if free => {
+                    let long = Vec2::new(100.0 + r() * 900.0, r() * 300.0);
+                    let way = if i % 2 == 0 {
+                        Way::Ellipse { center: c, long, ratio: 0.2 + 0.7 * r(), ccw: true }
+                    } else {
+                        Way::Cubic { a: c + Vec2::new(0.0, r() * 900.0), b: c + Vec2::new(r() * 900.0, 0.0) }
+                    };
+                    Free::new(c + long, way, c - long, tol).unwrap().into()
+                }
                 _ => Circle::new(c, 50.0 + r() * 200.0, tol).unwrap().into(),
             }
         })
@@ -38,7 +48,12 @@ fn plan() -> Vec<Curve> {
 #[test]
 #[ignore = "timing: run by hand in release"]
 fn a_snap_over_ten_thousand_curves() {
-    let curves = plan();
+    for free in [false, true] {
+        timed(&plan(free), if free { "a third of them ellipses and cubics" } else { "straight and round" });
+    }
+}
+
+fn timed(curves: &[Curve], what: &str) {
     // The polar set from the last point and the ortho pair through three points the cursor rested on.
     let mut guides = Guide::polar(Point2::new(5e4, 5e4), 15);
     for k in [11, 222, 3333] {
@@ -63,6 +78,6 @@ fn a_snap_over_ten_thousand_curves() {
         .collect();
     ms.sort_by(f64::total_cmp);
     let (mean, p99) = (ms.iter().sum::<f64>() / ms.len() as f64, ms[ms.len() * 99 / 100]);
-    println!("snap over 10,000 curves: mean {mean:.3} ms, p99 {p99:.3} ms");
+    println!("snap over 10,000 curves, {what}: mean {mean:.3} ms, p99 {p99:.3} ms");
     assert!(p99 <= 1.0, "past the budget: time for the spatial index");
 }

@@ -67,7 +67,7 @@ fn propose_serves_one_closed_args_whose_fields_name_their_rows() {
     let args = &input["properties"]["args"];
     assert_eq!(args["properties"].as_object().unwrap().len(), ARGUMENTS.fields.len());
     assert_eq!(args["properties"]["radius"]["description"], "Rows: circle, arc, fillet.");
-    assert_eq!(args["properties"]["refs"]["description"], "The points in order. Rows: line, polyline.");
+    assert_eq!(args["properties"]["refs"]["description"], "The points in order. Rows: line, polyline, smooth_curve.");
     assert!(input["$defs"]["ref"].is_object());
     for (row, example) in examples() {
         let call = json!({"revision": 0, "sheet": "sheet-1", "row": row, "args": example});

@@ -121,6 +121,8 @@ fn inspection_pages_live_items_and_discovery_lists_only_callable_rows() {
         "polyline",
         "circle",
         "arc",
+        "ellipse",
+        "smooth_curve",
         "rectangle",
         "polygon",
         "trim",

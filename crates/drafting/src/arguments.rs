@@ -13,6 +13,8 @@ const ROWS: &[(&str, &[&str])] = &[
     ("construction_line", &["from", "to", "degrees", "one_way"]),
     ("circle", &["center", "radius", "diameter", "through", "tangent"]),
     ("arc", &["through", "center", "start", "end", "ccw", "radius", "side"]),
+    ("ellipse", &["center", "axis_ends", "half_width"]),
+    ("smooth_curve", &["refs", "closed"]),
     ("rectangle", &["corners", "side_height"]),
     ("polygon", &["sides", "vertex", "side_midpoint"]),
     ("trim", &["pick", "boundaries"]),
@@ -217,6 +219,14 @@ const FIELDS: &[(&str, &str)] = &[
     (
         "diameter",
         r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"The diameter's two ends."}"##,
+    ),
+    (
+        "axis_ends",
+        r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":1,"maxItems":2,"description":"One end of an axis of the ellipse with its center, or both ends without it."}"##,
+    ),
+    (
+        "half_width",
+        r#"{"type":"number","exclusiveMinimum":0,"description":"How far the ellipse goes to either side of that axis."}"#,
     ),
     (
         "through",

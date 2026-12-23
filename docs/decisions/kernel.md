@@ -143,6 +143,11 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   curve passes close beside itself.
 - **What is not of its kind:** an offset is drawn with arcs within 0.01 mm, a fillet with one is refused, and a cubic does
   not go on beyond its ends. Solids refuse an outline with one by name until they have such edges.
+- **By hand and by call** (2026-12-23): Ellipse takes its centre or one end of an axis, that axis's end, then how far it
+  goes to the side. Smooth curve takes its points; Enter ends it and its first point closes it. The cubics are spaced by
+  the root of the distance between points, so close points make no loops. Trim takes a whole ellipse as it takes a circle.
+- **A snap** first asks a curve for a box it never leaves, without a search. Over 10,000 curves, a third of them free,
+  that takes a snap from 24.0 to 0.19 ms, 0.48 ms at the 99th percentile; straight and round curves alone take 0.12 ms.
 - **In files:** a page has them as cubics, exact for a cubic and within a ten-millionth of its axis for an ellipse. DXF
   has an ellipse as an ellipse and cubics as one spline, both exact.
 - **Evidence:** 60,000 random curves a rule against a walk along each: nearest point, length, box, direction and cut.

@@ -127,6 +127,8 @@ fn the_rows_are_the_callable_catalogue() {
                 "construction_line",
                 "circle",
                 "arc",
+                "ellipse",
+                "smooth_curve",
                 "rectangle",
                 "polygon",
                 "trim",

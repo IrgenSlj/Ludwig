@@ -200,6 +200,8 @@ proptest! {
         prop_assert!(long <= c.length() + 1e-7 && c.length() - long < 1e-4 * long, "{} against {long}", c.length());
         let b = c.bbox();
         prop_assert!(points.iter().all(|&q| b.contains(q, T)));
+        let hull = c.hull();
+        prop_assert!(points.iter().all(|&q| hull.contains(q, T)));
         for side in [b.min.x, b.max.x] {
             prop_assert!(points.iter().any(|q| (q.x - side).abs() < 1e-1));
         }

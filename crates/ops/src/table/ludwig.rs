@@ -36,6 +36,9 @@ pub static POLYGON: C = draw("polygon", "Polygon", "POL");
 pub static CONSTRUCTION_LINE: C = draw("construction_line", "Construction line", "XL");
 pub static ARC: C = draw("arc", "Arc", "A").pair(&["compass"]);
 pub static CIRCLE: C = draw("circle", "Circle", "C").pair(&["compass"]);
+pub static ELLIPSE: C = draw("ellipse", "Ellipse", "ELL");
+/// A curve through every point picked, with one direction and one curvature at each.
+pub static SMOOTH_CURVE: C = draw("smooth_curve", "Smooth curve", "SPL");
 pub static OFFSET: C = op("offset", "Offset", F::Sketch, T::Draw, "OF");
 pub static TRIM: C = op("trim", "Trim", F::Sketch, T::Draw, "TR");
 pub static EXTEND: C = op("extend", "Extend", F::Sketch, T::Draw, "EXT");
@@ -148,6 +151,8 @@ pub static ROWS: &[&C] = &[
     &CONSTRUCTION_LINE,
     &ARC,
     &CIRCLE,
+    &ELLIPSE,
+    &SMOOTH_CURVE,
     &OFFSET,
     &MOVE_EDGE,
     &TRIM,

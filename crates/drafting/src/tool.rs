@@ -1,11 +1,12 @@
-//! Line and polyline over exact curves: each pick a snap on the sheet's paths, kept as its construction.
+//! Line, polyline and smooth curve over exact curves: each pick a snap on the sheet's paths, kept as its construction.
 //!
 //! The cursor snaps to the sheet's paths (read through their places), to the line's own segments and to polar
 //! guides every 15° from the last point; the draft marks the target's kind. A pick is kept as a [`Ref`] and
 //! resolved again on the curves, so the tool builds through the same functions a typed batch does ([`refs`]).
 //! Line keeps a path per segment as it goes and a pick on the chain's start ends it; polyline keeps one path, and
 //! a pick on its start closes it. A double tap ends either, a triple tap closes a polyline, Enter ends, Escape
-//! drops. A zero-length segment is refused: the pick is not taken.
+//! drops. A zero-length segment is refused: the pick is not taken. A smooth curve is picked as a polyline is, and goes
+//! smoothly through its points.
 //!
 //! [`refs`]: crate::refs
 
@@ -19,6 +20,7 @@ use ludwig_book::pen::Pen;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::guide::Guide;
 use ludwig_plane::path::{Path, Span};
+use ludwig_plane::smooth::smooth;
 use ludwig_plane::snap::{self, Ask, Kind, Kinds, Snap};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
@@ -35,6 +37,8 @@ pub enum Shape {
     Line,
     /// One path.
     Polyline,
+    /// One path, a smooth curve through the points.
+    Smooth,
 }
 
 /// A chain in progress: its points as resolved, and the references they came from.
@@ -45,6 +49,7 @@ struct Live {
     start: Point2,
     last: Point2,
     refs: Vec<Ref>,
+    points: Vec<Point2>,
     curves: Vec<Curve>,
     tangent_ends: Vec<u32>,
 }
@@ -92,7 +97,7 @@ pub(crate) fn picked(at: Point2, curves: &Curves, hit: Option<&Snap<usize>>) -> 
     }
 }
 
-/// The line and polyline tool.
+/// The line, polyline and smooth curve tool.
 #[derive(Clone, Debug)]
 pub struct Drafter {
     shape: Shape,
@@ -105,12 +110,14 @@ impl Drafter {
         Self { shape, live: None, tangent: false }
     }
 
-    /// The line's own segments not yet on the sheet: a polyline's, as snap targets.
+    /// The chain's own curves not yet on the sheet, as snap targets.
     fn own(&self) -> &[Curve] {
-        match (&self.live, self.shape) {
-            (Some(l), Shape::Polyline) => &l.curves,
-            _ => &[],
-        }
+        self.live.as_ref().map_or(&[], |l| &l.curves)
+    }
+
+    /// The polyline whose next edge may be an arc that runs on from the one before.
+    fn bends(&self) -> Option<&Live> {
+        self.live.as_ref().filter(|l| self.shape == Shape::Polyline && !l.curves.is_empty())
     }
 
     /// The target under the cursor, if any, with the sheet's curves it was found on.
@@ -134,6 +141,7 @@ impl Drafter {
                 start: p,
                 last: p,
                 refs: vec![r],
+                points: vec![p],
                 curves: Vec::new(),
                 tangent_ends: Vec::new(),
             });
@@ -142,7 +150,7 @@ impl Drafter {
         let (start, last, n) = (live.start, live.last, live.refs.len());
         let Some(curve) = extension(live, p, self.tangent) else { return Outcome::default() };
         let closing = p == start && n >= 3;
-        if self.shape == Shape::Polyline {
+        if self.shape != Shape::Line {
             if self.tangent {
                 let Ok(index) = u32::try_from(n) else { return Outcome::clear() };
                 live.tangent_ends.push(index);
@@ -150,12 +158,17 @@ impl Drafter {
             if closing {
                 return self.end(true, cx);
             }
-            live.curves.push(curve);
+            if self.shape == Shape::Polyline {
+                live.curves.push(curve);
+            } else if let Some(path) = through(live, p, false) {
+                live.curves = path.curves().to_vec();
+            }
         }
         live.last = p;
         live.refs.push(r);
+        live.points.push(p);
         let edits = match self.shape {
-            Shape::Polyline => Vec::new(),
+            Shape::Polyline | Shape::Smooth => Vec::new(),
             Shape::Line => {
                 let Ok(path) = Path::new(last, &[Span::of(&curve)], TOL) else { return Outcome::clear() };
                 vec![add(cx, live.pen, live.scale, path)]
@@ -176,7 +189,11 @@ impl Drafter {
         }
         let curves = cx.active().map(|s| Curves::shown(cx.book, s, TOL)).unwrap_or_default();
         let closed = closed && live.refs.len() >= 3;
-        match refs::polyline_with_tangents(&curves, &live.refs, closed, &live.tangent_ends, TOL) {
+        let made = match self.shape {
+            Shape::Smooth => refs::smooth(&curves, &live.refs, closed, TOL),
+            _ => refs::polyline_with_tangents(&curves, &live.refs, closed, &live.tangent_ends, TOL),
+        };
+        match made {
             Ok(path) => Outcome::commit(vec![add(cx, live.pen, live.scale, path)]),
             Err(_) => Outcome::clear(),
         }
@@ -188,11 +205,15 @@ impl Drafter {
         let to = hit.as_ref().map_or(at, |s| s.at);
         let mut parts = Vec::new();
         if let Some(l) = &self.live {
-            let from = if self.shape == Shape::Polyline { l.start } else { l.last };
-            let rubber = extension(l, to, self.tangent);
-            let accepted = if self.shape == Shape::Polyline { l.curves.as_slice() } else { &[] };
-            let spans: Vec<_> = accepted.iter().chain(rubber.iter()).map(Span::of).collect();
-            if let Ok(path) = Path::new(from, &spans, TOL) {
+            let path = if self.shape == Shape::Smooth {
+                through(l, to, to == l.start && l.points.len() >= 3)
+            } else {
+                let from = if self.shape == Shape::Polyline { l.start } else { l.last };
+                let spans: Vec<_> =
+                    l.curves.iter().chain(extension(l, to, self.tangent).iter()).map(Span::of).collect();
+                Path::new(from, &spans, TOL).ok()
+            };
+            if let Some(path) = path {
                 let body = model::Path::new(path, l.scale);
                 parts.push(paint::path(&body, l.pen, model::Place::IDENTITY));
             }
@@ -207,6 +228,16 @@ impl Drafter {
 fn extension(live: &Live, to: Point2, tangent: bool) -> Option<Curve> {
     let previous = live.curves.last().filter(|_| tangent);
     refs::link(live.last, to, previous, TOL).ok()
+}
+
+/// The smooth curve through the points taken and on to `to`, or back to the start; what there is without `to` when it
+/// lies on the last point.
+fn through(live: &Live, to: Point2, closed: bool) -> Option<Path> {
+    let mut points = live.points.clone();
+    if !closed && to.distance(live.last) > TOL.mm() {
+        points.push(to);
+    }
+    smooth(&points, closed, TOL).ok()
 }
 
 /// The edit that keeps a path as a new item on the active sheet, on the layer in hand.
@@ -240,16 +271,16 @@ impl Tool for Drafter {
 
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
         if *act == Act::Cycle
-            && let Some(live) = self.live.as_ref().filter(|l| !l.curves.is_empty())
+            && let Some(last) = self.bends().map(|l| l.last)
         {
             self.tangent = !self.tangent;
-            return self.hover(live.last, cx);
+            return self.hover(last, cx);
         }
         Outcome::default()
     }
 
     fn status(&self) -> Status {
-        let choice = self.live.as_ref().filter(|l| !l.curves.is_empty()).map(|_| [usize::from(self.tangent), 2]);
+        let choice = self.bends().map(|_| [usize::from(self.tangent), 2]);
         Status { choice, ..Status::default() }
     }
 

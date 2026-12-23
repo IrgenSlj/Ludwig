@@ -301,6 +301,18 @@ impl Free {
         b
     }
 
+    /// A box the curve never leaves, at once: round the whole ellipse, or round a cubic's four points.
+    pub fn hull(&self) -> Box2 {
+        match self.way {
+            Way::Ellipse { center, long, ratio, .. } => {
+                let short = long.perp() * ratio;
+                let half = Vec2::new(Vec2::new(long.x, short.x).length(), Vec2::new(long.y, short.y).length());
+                Box2 { min: center - half, max: center + half }.with(self.start).with(self.end)
+            }
+            Way::Cubic { a, b } => Box2 { min: self.start, max: self.start }.with(a).with(b).with(self.end),
+        }
+    }
+
     /// The parameters that part the curve where it turns back along `axis`, 0 and 1 among them: between two of them it
     /// only rises or only falls.
     pub fn turns(&self, axis: Vec2) -> impl Iterator<Item = f64> {

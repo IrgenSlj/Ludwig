@@ -282,6 +282,13 @@ DRAWN = {
     # A line without end: it leaves the tile both ways, its point in the accent.
     "construction_line": ('<path d="M2 20 22 4" data-dash="4.2 1.8"/>' f'<circle cx="12" cy="12" r="1.7"{ACT} fill="currentColor"/>', INK),
     "circle": ('<circle cx="12" cy="12" r="8.5"/>' f'<path d="M12 12l6-6"{ACT}/><circle cx="12" cy="12" r="1.25"{ACT} fill="currentColor"/>', OCHRE),
+    # An ellipse with its two axes in the accent; a curve through its points.
+    "ellipse": ('<ellipse cx="12" cy="12" rx="10" ry="6"/>' f'<path d="M12 12h10M12 12V6"{ACT}/><circle cx="12" cy="12" r="1.25"{ACT} fill="currentColor"/>', OCHRE),
+    "smooth_curve": (
+        '<path d="M3 17C5 8 8.5 5.5 11 10.5C13.5 15.5 16.5 20 21 8"/>'
+        f'<circle cx="3" cy="17" r="1.25"{ACT} fill="currentColor"/><circle cx="11" cy="10.5" r="1.25"{ACT} fill="currentColor"/><circle cx="21" cy="8" r="1.25"{ACT} fill="currentColor"/>',
+        BLUE,
+    ),
     # Design's modify tools (board "Modes"): the edge they work to, the part they change in the accent.
     "trim": ('<path d="M15 3v18"/><path d="M3 12h12"/>' f'<path d="M18 9.5l4 5M22 9.5l-4 5"{ACT}/>', BLUE),
     "extend": ('<path d="M20 3v18"/><path d="M3 12h7"/>' f'<path d="M10 12h10M16 8.5l4 3.5-4 3.5"{ACT}/>', BLUE),
@@ -418,7 +425,7 @@ TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brus
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
-TOOLS += ["rectangle", "polygon", "construction_line", "circle", "trim", "extend", "break", "join", "equal_parts", "combine", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "paper", "place_view", "part_list", "issue"]
+TOOLS += ["rectangle", "polygon", "construction_line", "circle", "ellipse", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "paper", "place_view", "part_list", "issue"]
 TOOLS += ["modify", "extrude", "revolve", "union", "subtract", "intersect", "split", "make_block", "place_block", "named_value", "take_apart", "section", "elevation", "group", "ungroup"]
 
 
