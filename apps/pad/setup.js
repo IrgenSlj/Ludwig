@@ -1,13 +1,14 @@
 // The set-ups of the window (PLAN W3): how many views it shows, how they lie and what each shows. No page here, only the
 // arithmetic of it. A part is what one view shows: `{ sheet }`, a sheet's id; `{ place }`, a place 3D is looked at from,
 // by its number in `view::From::ALL`; or `{ kept }`, a kept view's name. A set-up is `{ shape, x, y, parts, worked }`: where
-// its upright and its level line lie, as shares of the window, and the part that is drawn in, none (-1) where all are 3D.
+// its upright and its level line lie, as shares of the window, and the part that is drawn in, none (-1) where all are 3D;
+// `own` is its name where a person made it.
 
 /** Each shape: its name, how many parts it has, and which lines part them with the share they start at. */
 export const SHAPES = {
   one: { name: 'One view', count: 1 },
   beside: { name: 'Two, side by side', count: 2, x: 0.5 },
-  above: { name: 'Two, one above the other', count: 2, y: 0.5 },
+  above: { name: 'Two, stacked', count: 2, y: 0.5 },
   three: { name: 'Three, one large', count: 3, x: 2 / 3, y: 0.5 },
   four: { name: 'Four', count: 4, x: 0.5, y: 0.5 },
 };
@@ -78,5 +79,5 @@ export function read(setup) {
   if (!shape || !whole || parts.length !== shape.count) return null;
   const share = (of) => shape[of] && (setup[of] > 0 && setup[of] < 1 ? setup[of] : shape[of]);
   const worked = parts[setup.worked] && flat(parts[setup.worked]) ? setup.worked : parts.findIndex(flat);
-  return { shape: setup.shape, x: share('x'), y: share('y'), parts: parts.map((p) => ({ ...p })), worked };
+  return { shape: setup.shape, x: share('x'), y: share('y'), parts: parts.map((p) => ({ ...p })), worked, own: setup.own };
 }

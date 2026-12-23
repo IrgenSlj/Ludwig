@@ -52,6 +52,18 @@ body.solid #values{display:none}
 #views button[aria-pressed=true]{background:var(--ink);color:#FDFCF8}
 #views .does{color:var(--graphite)}
 #views .shape svg{fill:none;stroke:currentColor;stroke-width:1.4}
+#views .shape:not([data-shape]){gap:5px}
+#view-sets{width:292px;max-height:calc(100vh - 16px);overflow:auto}
+.view-set{display:flex;align-items:center;gap:4px}
+.view-set button:first-child{flex:1;justify-content:flex-start;min-width:0;padding:4px 6px}
+.view-set button[aria-pressed=true]:first-child{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.view-set span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.view-set .offer{font-size:12px;color:var(--ink);white-space:nowrap}
+.view-set .offer[aria-pressed=false]{color:var(--muted)}
+#view-sets svg{fill:none;stroke:currentColor;stroke-width:1.4;flex:none}
+.view-plan{position:relative;background:#fff;box-shadow:inset 0 0 0 1px var(--rule)}
+.view-plan div{position:absolute;display:grid;grid-template-columns:minmax(0,max-content);place-content:center;padding:4px;box-shadow:inset 0 0 0 .5px var(--graphite)}
+.view-plan select{max-width:100%;font:inherit;font-size:12px;padding:3px;border:1px solid var(--rule);border-radius:6px;background:var(--paper);color:var(--ink)}
 #views input{width:11em;height:30px;font:inherit;padding:3px 10px;border:1px solid var(--rule);border-radius:999px;background:#fff;color:var(--ink);user-select:text;-webkit-user-select:text}
 #solid-facts{position:fixed;left:calc(28px + var(--m));right:14px;bottom:12px;max-height:40vh;overflow:auto;font-size:12px;color:var(--graphite);pointer-events:none}
 #solid-facts ul{list-style:none;margin:0;padding:0}

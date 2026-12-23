@@ -25,7 +25,8 @@ The index is [DECISIONS.md](../DECISIONS.md).
 
 ## 2D and 3D each have the whole window (V125 to V127, 2026-12-23)
 
-- **Status:** decided by the owner, 2026-12-23. The whole window (W1) and the views to choose from (W2a, W2b) are built; how it splits is decided too (V133), and is PLAN's W3a to W3d. It reverses "half the window each" (L5, fifth part).
+- **Status:** decided by the owner, 2026-12-23. The whole window (W1) and the views to choose from (W2a, W2b) are built; how it splits is decided and built too (V133,
+  2026-12-23), PLAN's W3a to W3d. It reverses "half the window each" (L5, fifth part).
 - **Decision.** The switch of 2D and 3D changes the whole window; the project stays the same. 2D is worked from its set views:
   plans, sections, elevations. 3D has the space to itself and views of its own: from eye level, from above, a bird's eye.
   Each mode shows its own keys.

@@ -4,18 +4,14 @@
 // the set-up before. A kept view is kept, renamed and removed by the row `view`, as a program does it.
 
 import { esc, h, onPressOutside, rename } from './dom.js';
-import { PLACES, SHAPES, boxes, flat } from './setup.js';
+import { PLACES, SHAPES, flat } from './setup.js';
+import { ViewSets, picture } from './viewsets.js';
 
 const KINDS = [['plan', 'Plans'], ['section', 'Sections'], ['elevation', 'Elevations']];
 const TITLES = { 3: 'From the front left and above, with parallel lines', 4: 'From the front left and above, as a camera sees it' };
 /** Ms between the two taps of a double one, and that the list waits for a pointer that left it. */
 const TWICE = 400;
 const LEAVES = 300;
-
-/** A set-up as a small picture. */
-const picture = (setup) =>
-  `<svg viewBox="-1 -1 26 20" width="26" height="20" aria-hidden="true">${boxes(setup, 2400, 1800)
-    .map(([x, y, w, b]) => `<rect x="${x / 100}" y="${y / 100}" width="${w / 100}" height="${b / 100}"/>`).join('')}</svg>`;
 
 export class ViewKeys {
   constructor(doc, windows) {
@@ -27,6 +23,7 @@ export class ViewKeys {
     this.tapped = [null, 0]; // the last tap: its part and its time
     this.list = h('div', { id: 'views', class: 'panel', role: 'dialog', 'aria-label': 'Views' });
     doc.body.append(this.list);
+    this.sets = new ViewSets(windows);
     this.hovers(this.list);
     // A press elsewhere between two taps makes them two single ones.
     doc.addEventListener('pointerdown', (e) => this.keys.includes(e.target) || (this.tapped = [null, 0]), true);
@@ -95,9 +92,7 @@ export class ViewKeys {
     this.at = part;
     this.i = this.windows.parts.indexOf(part);
     this.pinned = pinned;
-    // 3D reads the kept views as it follows the book; while it is not in sight the book itself says them.
-    const { solids, pad } = this.windows;
-    this.kept = solids.on ? [] : (JSON.parse(pad.book()).eyes ?? []).map((e) => e.name);
+    this.kept = this.windows.keptNames();
     this.list.classList.add('on');
     this.fill();
     this.unlisten = onPressOutside([this.list, ...this.keys], () => this.close());
@@ -126,10 +121,17 @@ export class ViewKeys {
     const shows = (name, to, on, title = name) => key(name, () => windows.show(at, to), { 'aria-pressed': String(on), title });
     const held = s.sheets.filter((sh) => sh.seen);
     this.list.replaceChildren(
-      row('Window', ...Object.entries(SHAPES).map(([shape, { name, x, y }]) => {
+      row('Window', ...Object.entries(SHAPES).filter(([shape]) => !windows.hidden.includes(shape)).map(([shape, { name, x, y }]) => {
         const does = () => (this.close(), windows.shape(shape));
-        return h('button', { class: 'shape', 'data-shape': shape, 'aria-label': name, title: name, 'aria-pressed': String(now.shape === shape), onclick: does }, picture({ shape, x, y }));
-      })),
+        return h('button', { class: 'shape', 'data-shape': shape, 'aria-label': name, title: name, 'aria-pressed': String(!now.own && now.shape === shape), onclick: does }, picture({ shape, x, y }));
+      }), ...windows.own.filter((o) => !windows.hidden.includes(`own:${o.name}`)).map((o) => {
+        const does = () => (this.close(), windows.use(o));
+        return h('button', { class: 'shape', title: o.name, 'aria-pressed': String(now.own === o.name), onclick: does }, `${picture(o.setup)}${esc(o.name)}`);
+      }), key('Custom…', () => {
+        const anchor = this.keys[this.i];
+        this.close();
+        this.sets.show(anchor);
+      }, { title: 'Set-ups of your own, and which ones are offered here' })),
       ...KINDS.map(([kind, label]) => [label, held.filter((sh) => sh.seen === kind)])
         .filter(([, of]) => of.length)
         .map(([label, of]) => row(label, ...of.map((sh) => shows(sh.name, { sheet: sh.id }, at.sheet === sh.id)))),

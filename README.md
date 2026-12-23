@@ -22,13 +22,13 @@ in the browser, so save a file of anything you want to keep.
   - Issue: drawings placed to scale on a page with a title block, out as SVG, PDF or DXF. DXF files come in too.
 - **3D**, by the switch at the top: a closed outline and a depth make a solid, which follows the drawing and its undo.
   Look from the top, the front, the side, above or eye level, and keep a view by its name. A section through the solids
-  is drawn in 2D.
+  is drawn in 2D. The window splits into two, three or four views, 2D and 3D side by side.
 - **The pad**, by the key at the bottom left or at `/Ludwig/?program=pad`: pencil, pen, technical pen, brush and marker
   on paper; hatches, text and sticky notes; a rule, set squares, a drafting head, a protractor, templates and a compass.
 
-![A small house in the 3D window: outer walls with a door opening and a low wall under a window, a wall inside, and the measured size and volume of each part](docs/pictures/solid.webp)
+![The window split in two: on the left the plan of a small house, on the right the same walls in 3D, with a door opening, a low wall under a window, and the measured size and volume of each part](docs/pictures/solid.webp)
 
-*3D: walls made from a plan, each measured on its exact surfaces.*
+*A plan and its walls in 3D side by side, each wall measured on its exact surfaces.*
 
 ## Where it stands
 
@@ -39,7 +39,7 @@ in the browser, so save a file of anything you want to keep.
 | Agent | An AI agent uses the same checked commands as the hand, over MCP: on a saved book, or beside you in an open window. You can ask to approve each change first |
 | Comparison | A test frame is checked on our kernel and on an independent one ([the fixture](fixtures/modeling/frame-detail.md)). Ours does not write 3D exchange files yet |
 
-Planned: a window split into several views, elevations made from the solids, 3D exchange files, and later work shared
+Planned: elevations made from the solids, 3D exchange files, and later work shared
 by a studio. The order of work is in [PLAN.md](PLAN.md).
 
 ## Build and run

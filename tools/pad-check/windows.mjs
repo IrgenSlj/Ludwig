@@ -122,7 +122,7 @@ try {
   await until(tab, parts, (p) => p.startsWith('Frame* 0,0,600,400'), 'windows: a double tap puts a line back');
 
   // Two taps on a key give its part the whole window, and two more the set-up before.
-  const all = await on(tab, parts);
+  let all = await on(tab, parts);
   await twice(...(await on(tab, middle, '.view-key', 'Top')));
   await until(tab, parts, (p) => p === 'Top 0,0,1200,800', 'windows: two taps give 3D the whole window');
   check((await on(tab, () => window.pad.pad.chrome().modes.find((m) => m.on).id)) === '3d', 'windows: with 3D alone the switch says 3D');
@@ -137,7 +137,46 @@ try {
   await twice(...(await on(tab, middle, '.view-key')));
   await until(tab, parts, (p) => p === all, 'windows: and the set-up is there still');
 
-  // A drawing that is taken out of the book leaves its part to the one worked on, and a small window shows one part.
+  // Custom: a set-up of one's own from the window as it is, changed in its picture, named, offered or not, and used again.
+  await press(tab, '.view-key', 'Top');
+  await press(tab, '#views button', 'Custom…');
+  await press(tab, '#view-sets button', 'New set-up');
+  const pickIn = async (i, text) =>
+    on(tab, (i, text) => {
+      const list = document.querySelectorAll('.view-plan select')[i];
+      list.value = [...list.options].find((o) => o.text === text).value;
+      list.dispatchEvent(new Event('change'));
+    }, i, text);
+  await until(tab, () => document.querySelectorAll('.view-plan select').length, (n) => n === 4, 'windows: the manager shows the set-up being made');
+  await on(tab, () => document.querySelector('#view-sets .row [aria-label="Three, one large"]').click());
+  await pickIn(1, '3D: Front');
+  await pickIn(2, 'Plan');
+  const mine = 'Frame* 0,0,800,800 | Front 800,0,400,400 | Plan 800,400,400,400';
+  await until(tab, parts, (p) => p === mine, "windows: a set-up of one's own shows as it is changed");
+  if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-sets.png`, Buffer.from(await tab.shot(), 'base64'));
+  await on(tab, () => {
+    const name = document.querySelector('#view-sets .field input');
+    name.focus();
+    name.value = 'Detailing';
+    name.blur();
+  });
+  await on(tab, () => document.querySelector('#view-sets [title="The view key offers Two, stacked"]').click());
+  await press(tab, '#view-sets .ib');
+  await press(tab, '.view-key', 'Front');
+  const offered = () => [...document.querySelectorAll('#views [aria-label=Window] button')].map((b) => (b.dataset.shape ?? b.textContent) + (b.ariaPressed === 'true' ? '*' : '')).join();
+  await until(tab, offered, (o) => o === 'one,beside,three,four,Detailing*,Custom…', 'windows: the view key offers what the manager says');
+  await on(tab, () => dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })));
+  check(!(await on(tab, shown)), 'windows: Escape closes the list');
+  await tab.drag([800, 200], [720, 200]);
+  await press(tab, '.view-key', 'Front');
+  await press(tab, '[data-shape=four]');
+  await until(tab, parts, (p) => p.split(' | ').length === 4, 'windows: another set-up');
+  await press(tab, '.view-key', 'Front');
+  await press(tab, '#views button', 'Detailing');
+  await until(tab, parts, (p) => p === 'Frame* 0,0,720,800 | Front 720,0,480,400 | Plan 720,400,480,400', "windows: and one's own again, as wide as it was made");
+
+  all = await on(tab, parts);
+  // A small window shows one part.
   await tab.size(500, 800);
   await until(tab, parts, (p) => p === 'Frame* 0,0,500,800', 'windows: a narrow window shows the part worked on');
   await tab.size(1200, 800);
@@ -149,6 +188,8 @@ try {
   await tab.open(url('ludwig'));
   await ready(tab);
   await until(tab, parts, (p) => p === all, 'windows: the set-up is there after a reload');
+  await press(tab, '.view-key', 'Front');
+  check(/Detailing\*/.test(await on(tab, offered)), "windows: and one's own with it");
 } finally {
   await close();
 }

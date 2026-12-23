@@ -38,13 +38,17 @@ export class Windows {
     this.drawn = null;
     this.panes = []; // the other drawings: `{ canvas, painter, part }`, by the pad's number for each
     this.eyes = []; // what takes the pointer over each 3D part, by the part's place
+    this.own = []; // the set-ups a person made: `{ name, setup }`
+    this.hidden = []; // those the view key does not offer: a shape's id, or `own:` and a name
     this.keys = new ViewKeys(doc, this);
     this.lines = ['x', 'y'].map((of) => this.line(of));
   }
 
   /** The book is there: the set-up of last time, or one view. */
   start() {
-    const { now, last } = stored();
+    const { now, last, own, hidden } = stored();
+    this.own = (Array.isArray(own) ? own : []).map((o) => ({ name: String(o?.name), setup: read(o?.setup) })).filter((o) => o.setup);
+    this.hidden = Array.isArray(hidden) ? hidden.map(String) : [];
     const s = (this.s = this.pad.chrome());
     this.last = read(last);
     this.now = read(now) ?? { shape: 'one', parts: [this.solid ? { place: PERSPECTIVE } : { sheet: s.sheet }], worked: this.solid ? -1 : 0 };
@@ -111,12 +115,53 @@ export class Windows {
   /** Has the window take another shape, with what it shows now in it. */
   shape(shape) {
     if (this.now.parts.length > 1 && SHAPES[shape].count === 1) this.last = this.now;
-    this.set(shaped(shape, this.now, this.last, this.s.sheet, this.s.sheets.filter((sh) => sh.seen).map((sh) => sh.id)));
+    this.set(shaped(shape, this.now, this.last, this.s.sheet, this.seen));
+  }
+
+  /** The building's views, by their ids. */
+  get seen() {
+    return this.s.sheets.filter((sh) => sh.seen).map((sh) => sh.id);
+  }
+
+  /** The kept views of 3D by name: 3D reads them as it follows the book; while it is not in sight the book itself says them. */
+  keptNames() {
+    return this.solids.on ? this.solids.names : (JSON.parse(this.pad.book()).eyes ?? []).map((e) => e.name);
+  }
+
+  /** Takes a set-up a person made. */
+  use({ name, setup }) {
+    if (this.now.parts.length > 1 && setup.parts.length === 1) this.last = this.now;
+    this.now = { ...read(plain(setup)), own: name };
+    this.tidy();
+    this.set(this.now);
+  }
+
+  /** Whether the view key offers a set-up. */
+  offer(id, on) {
+    this.hidden = this.hidden.filter((o) => o !== id);
+    if (!on) this.hidden.push(id);
+    this.keep();
+  }
+
+  rename(own, name) {
+    const [was, id] = [own.name, `own:${name}`];
+    this.hidden = this.hidden.map((o) => (o === `own:${was}` ? id : o));
+    for (const setup of [this.now, this.last]) if (setup?.own === was) setup.own = name;
+    own.name = name;
+    this.keep();
+  }
+
+  forget(own) {
+    this.own = this.own.filter((o) => o !== own);
+    this.hidden = this.hidden.filter((o) => o !== `own:${own.name}`);
+    for (const setup of [this.now, this.last]) if (setup?.own === own.name) delete setup.own;
+    this.keep();
   }
 
   /** Shows something else in a part: a sheet's id, a 3D place's number or a kept view's name, by its kind. */
   show(part, to) {
     const i = this.now.parts.indexOf(part);
+    delete this.now.own; // it is that set-up no more
     if (!flat(part) && to.sheet === undefined) {
       this.solids.go(part, to.kept ?? to.place);
       return this.keep();
@@ -163,7 +208,7 @@ export class Windows {
 
   save() {
     try {
-      localStorage.setItem(STORE, JSON.stringify({ now: plain(this.now), last: plain(this.last) }));
+      localStorage.setItem(STORE, JSON.stringify({ now: plain(this.now), last: plain(this.last), own: this.own, hidden: this.hidden }));
     } catch {
       // This visit still has it.
     }
@@ -268,6 +313,8 @@ export class Windows {
     const el = h('div', { class: `edge ${of}`, role: 'separator', 'aria-label': 'Line between views', title: 'Drag to size the views · double tap to put back', hidden: '' });
     const move = (share) => {
       this.now[of] = share;
+      const own = this.own.find((o) => o.name === this.now.own); // a set-up of one's own keeps its sizes
+      if (own) own.setup[of] = share;
       this.layout();
     };
     let off = null; // from the pointer to the line, while it is held

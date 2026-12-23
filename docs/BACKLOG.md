@@ -22,11 +22,12 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **3D in the whole window (W1).** On the test site: the switch of 2D and 3D. To look at: 3D almost without keys; Extrude in 2D, between Area
   and Issue, which on a window under about 850 px high puts Issue in a second column; and the words "Part 1 is made: it shows in 3D".
   Until you say otherwise they stay.
-- **The places to look from (W2a).** On the test site, in 3D: Top, Front, Side, Axonometric, Perspective and Eye level as plain words at the top right, then
-  Keep view, with the kept ones in a row below. To look at: the words' look and place, and eye level at 1,600 mm.
-- **The views in 2D (W2b).** On the test site, once a project has two: its plans, sections and elevations as words at the top right. The view
-  worked on now always shows, also when a later plan lies over it.
-  Until you say otherwise they stay.
+- **The window split and the view key (W3, with W2's lists in it).** On the test site: the view's name at the top right of each view. To
+  look at: the list under it (set-ups, plans, sections, elevations, 3D, kept views, Custom…); the inked key on the view
+  worked on; a press on another drawing works on that one, and a press on 3D turns it and leaves the tool in hand; two
+  taps with no set-up before give two views side by side; the five shapes, two thirds for the large one of three; under
+  700 px wide the view worked on shows alone; Perspective is a camera's view now, and the parallel one stays as Axonometric. Set-ups are
+  kept on this computer, not in the project. Until you say otherwise they stay.
 - **Present (V130).** On the test site: three taps on the mark, Shift F, or Present in the file panel. To look at: the file panel shows for a moment on the way to
   the third tap. Until you say otherwise it stays.
 - **The title block's look (D1b).** On the test site: Layers, Edit, Title block. To look at: a strip of 180 × 34 mm, 10 mm from
