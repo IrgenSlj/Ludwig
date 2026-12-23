@@ -13,6 +13,7 @@ use crate::paint::{Geom, Part, colour};
 use crate::pen::Pen;
 use crate::{Point2, Vec2};
 use ludwig_math::area::polygon_area;
+use ludwig_math::sorted::sort_by;
 use ludwig_plane::snip::Ring;
 
 /// How the squeegee laid the ink.
@@ -65,15 +66,11 @@ fn part(v: u32) -> f64 {
     f64::from(v & 0xffff) / 65_536.0
 }
 
-/// The corners of the cells of a grid along `x` over a box.
-fn cells(b: &Bounds, x: Vec2, cell: f64) -> Vec<(i32, i32)> {
-    let (mut lo, mut hi) = (Vec2::new(f64::MAX, f64::MAX), Vec2::new(f64::MIN, f64::MIN));
-    for p in [b.min, b.max, Point2::new(b.min.x, b.max.y), Point2::new(b.max.x, b.min.y)] {
-        let (u, v) = (p.to_vec().dot(x) / cell, p.to_vec().dot(x.perp()) / cell);
-        (lo, hi) = (Vec2::new(lo.x.min(u), lo.y.min(v)), Vec2::new(hi.x.max(u), hi.y.max(v)));
-    }
-    let (us, vs) = (lo.x.floor() as i32..=hi.x.ceil() as i32, lo.y.floor() as i32..=hi.y.ceil() as i32);
-    vs.flat_map(|v| us.clone().map(move |u| (u, v))).collect()
+/// The corners of the cells of a grid over a box.
+fn cells(b: &Bounds, cell: f64) -> impl Iterator<Item = (i32, i32)> {
+    let to = |v: f64| (v / cell).floor() as i32;
+    let us = to(b.min.x)..=to(b.max.x);
+    (to(b.min.y)..=to(b.max.y)).flat_map(move |v| us.clone().map(move |u| (u, v)))
 }
 
 /// A cell's size, larger where the print would need too many.
@@ -85,8 +82,9 @@ fn sized(b: &Bounds, mut cell: f64) -> f64 {
     cell
 }
 
-/// The dots of a tone: a radius and its places, for each size.
-fn dots(h: &Hatch, [from, to]: [Point2; 2], pen: Pen, b: &Bounds, mm: f64) -> Vec<(f64, Vec<Point2>)> {
+/// The dots of a tone: a radius and its places, for each size. One that the stencil cuts off still prints what lies within,
+/// so a row of dots takes all that its middle line, or one a dot's radius to either side, passes through.
+fn dots(rings: &[Vec<Point2>], [from, to]: [Point2; 2], pen: Pen, b: &Bounds, mm: f64) -> Vec<(f64, Vec<Point2>)> {
     let pitch = sized(b, PITCH * mm);
     let [x, y, l] = TURNS[hash3(colour(pen).0 >> 8, 7, 1)[0] as usize % TURNS.len()];
     let (along, run) = (Vec2::new(x / l, y / l), to - from);
@@ -95,15 +93,41 @@ fn dots(h: &Hatch, [from, to]: [Point2; 2], pen: Pen, b: &Bounds, mm: f64) -> Ve
         pitch * (covers / std::f64::consts::PI).sqrt()
     };
     let mut out: Vec<_> = (0..SIZES).map(|i| (radius(i), Vec::new())).collect();
-    for (u, v) in cells(b, along, pitch) {
-        let p = Point2::ORIGIN + (along * f64::from(u) + along.perp() * f64::from(v)) * pitch;
-        let t = ((p - from).dot(run) / run.dot(run)).clamp(0.0, 1.0);
-        let (r, places) = &mut out[(t * (SIZES - 1) as f64).round() as usize];
-        let r = *r;
-        // One that the stencil cuts off still prints what lies within.
-        let near = [(0.0, 0.0), (r, 0.0), (-r, 0.0), (0.0, r), (0.0, -r)];
-        if near.iter().any(|&(x, y)| hatch::contains(h, p + Vec2::new(x, y))) {
-            places.push(p);
+    // Along the rows and across them, in dots.
+    let reach = radius(0) / pitch;
+    let on = |p: &Point2| Vec2::new(p.to_vec().dot(along), p.to_vec().dot(along.perp())) * (1.0 / pitch);
+    let across = || rings.iter().flatten().map(|p| on(p).y);
+    let (low, high) = (across().fold(f64::MAX, f64::min), across().fold(f64::MIN, f64::max));
+    let first = (low - reach).floor() as i32;
+    let mut crossed =
+        vec![[const { Vec::<f64>::new() }; 3]; ((high + reach).ceil() as i32 - first + 1).max(0) as usize];
+    for ring in rings {
+        for (i, p) in ring.iter().enumerate() {
+            let (a, c) = (on(p), on(&ring[(i + 1) % ring.len()]));
+            for (k, off) in [-reach, 0.0, reach].into_iter().enumerate() {
+                let row = |y: f64| (y - off).ceil() as i32;
+                for v in row(a.y.min(c.y))..row(a.y.max(c.y)) {
+                    let t = (f64::from(v) + off - a.y) / (c.y - a.y);
+                    crossed[(v - first) as usize][k].push(a.x + (c.x - a.x) * t);
+                }
+            }
+        }
+    }
+    for (v, lines) in (first..).zip(&mut crossed) {
+        let mut spans = Vec::new();
+        for line in lines {
+            sort_by(line, f64::total_cmp);
+            spans.extend(line.chunks_exact(2).map(|w| [w[0] - reach, w[1] + reach]));
+        }
+        sort_by(&mut spans, |a, b| a[0].total_cmp(&b[0]));
+        let mut next = i32::MIN;
+        for [lo, hi] in spans {
+            for u in next.max(lo.ceil() as i32)..=hi.floor() as i32 {
+                let p = Point2::ORIGIN + (along * f64::from(u) + along.perp() * f64::from(v)) * pitch;
+                let t = ((p - from).dot(run) / run.dot(run)).clamp(0.0, 1.0);
+                out[(t * (SIZES - 1) as f64).round() as usize].1.push(p);
+                next = u + 1;
+            }
         }
     }
     out.retain(|(_, places)| !places.is_empty());
@@ -114,7 +138,7 @@ fn dots(h: &Hatch, [from, to]: [Point2; 2], pen: Pen, b: &Bounds, mm: f64) -> Ve
 fn pinholes(h: &Hatch, b: &Bounds, mm: f64) -> Vec<Vec<Point2>> {
     let cell = sized(b, 4.5 * mm);
     let mut out = Vec::new();
-    for (x, y) in cells(b, Vec2::new(1.0, 0.0), cell) {
+    for (x, y) in cells(b, cell) {
         let [u, v, w] = hash3(x as u32, y as u32, 41);
         if w & 3 != 0 {
             continue;
@@ -166,7 +190,7 @@ pub(crate) fn parts(h: &Hatch, pulled: &Pulled, pen: Pen, place: &dyn Fn(Point2)
         }
         Some(tone) => {
             out.push(Geom::Clip(lay(stencil(&rings))));
-            out.extend(dots(h, tone, pen, &b, mm).into_iter().map(|(r, at)| Geom::Dots { at: lay(at), r: r * k }));
+            out.extend(dots(&rings, tone, pen, &b, mm).into_iter().map(|(r, at)| Geom::Dots { at: lay(at), r: r * k }));
             out.push(Geom::Clip(Vec::new()));
         }
     }

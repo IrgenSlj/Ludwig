@@ -129,3 +129,32 @@ fn a_page_says_that_inks_multiply() {
         std::fs::write(format!("{to}.pdf"), file).unwrap();
     }
 }
+/// The dots lie on a grid of the sheet, so a small stencil prints those of a large one that touch it, each once: here one with
+/// a window, a notch and a sliver thinner than the dots are apart.
+#[test]
+fn a_stencil_prints_every_dot_that_touches_it() {
+    let tone = Some([p(-10.0, 0.0), p(70.0, 0.0)]);
+    let places = |h: &Hatch| -> Vec<(Point2, f64)> {
+        let parts = drawn(h, ink(7));
+        let of = |part: &Part| match &part.geom {
+            Geom::Dots { at, r } => at.iter().map(|&at| (at - astray(ink(7)), *r)).collect(),
+            _ => Vec::new(),
+        };
+        parts.iter().flat_map(of).collect()
+    };
+    let ring = |ps: &[(f64, f64)]| ps.iter().map(|&(x, y)| (p(x, y), false)).collect::<Vec<_>>();
+    let sheet = |rings| print(rings, Pulled { tone }, 1.0 / PX_PER_MM);
+    let large = sheet(vec![ring(&[(-10.0, -10.0), (70.0, -10.0), (70.0, 70.0), (-10.0, 70.0)])]);
+    let outer = ring(&[(0.0, 0.0), (50.0, 5.0), (60.0, 5.4), (50.0, 5.9), (55.0, 50.0), (30.0, 20.0), (5.0, 55.0)]);
+    let small = sheet(vec![outer, ring(&[(10.0, 10.0), (20.0, 12.0), (12.0, 24.0)])]);
+    let got = places(&small);
+    let found = |q: Point2| got.iter().filter(|(at, _)| at.distance(q) < 1e-9).count();
+    let mut touching = 0;
+    for (q, r) in places(&large) {
+        let round = [(0.0, 0.0), (r, 0.0), (-r, 0.0), (0.0, r), (0.0, -r), (0.7 * r, 0.7 * r), (-0.7 * r, -0.7 * r)];
+        let touches = round.iter().any(|&(x, y)| hatch::contains(&small, q + Vec2::new(x, y)));
+        touching += usize::from(touches);
+        assert!(!touches || found(q) == 1, "{q:?} is printed {} times", found(q));
+    }
+    assert!(touching > 500 && got.len() < touching * 5 / 4, "{touching} touch and {} are printed", got.len());
+}
