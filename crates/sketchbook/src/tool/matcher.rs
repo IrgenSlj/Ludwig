@@ -91,10 +91,11 @@ fn give(t: &Taken, item: &Item, cx: &Cx) -> Vec<Edit> {
     if moves || pen != was {
         edits.push(Edit::Restyle { sheet: cx.sheet.clone(), id: id.clone(), pen });
     }
-    if let (Body::Hatch(h), Some(fill)) = (&item.body, &t.fill)
-        && h.fill != *fill
-    {
-        edits.push(Edit::Refill { sheet: cx.sheet.clone(), id, fill: fill.clone() });
+    if let (Body::Hatch(h), Some(fill)) = (&item.body, &t.fill) {
+        let fill = fill.onto(Some(&h.fill));
+        if h.fill != fill {
+            edits.push(Edit::Refill { sheet: cx.sheet.clone(), id, fill });
+        }
     }
     edits
 }

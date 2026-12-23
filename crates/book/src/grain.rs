@@ -166,7 +166,7 @@ const SALT: u32 = 0x1a77;
 /// An integer hash of three words to three: a linear step on each word, then two rounds in which each word
 /// gains the product of the other two, with a shift between the rounds. Neighbouring inputs give unrelated
 /// outputs.
-fn hash3(x: u32, y: u32, z: u32) -> [u32; 3] {
+pub(crate) fn hash3(x: u32, y: u32, z: u32) -> [u32; 3] {
     let mut v = [x, y, z].map(|a| a.wrapping_mul(1_664_525).wrapping_add(1_013_904_223));
     let mix = |v: &mut [u32; 3]| {
         v[0] = v[0].wrapping_add(v[1].wrapping_mul(v[2]));
@@ -179,11 +179,11 @@ fn hash3(x: u32, y: u32, z: u32) -> [u32; 3] {
     v
 }
 
-fn ease(t: f64) -> f64 {
+pub(crate) fn ease(t: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
 }
 
-fn lerp(a: f64, b: f64, t: f64) -> f64 {
+pub(crate) fn lerp(a: f64, b: f64, t: f64) -> f64 {
     a + (b - a) * t
 }
 

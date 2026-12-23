@@ -109,14 +109,16 @@ pub fn unit(hatch: &Hatch, size: Size) -> f64 {
     match &hatch.fill {
         Fill::Pattern(_) => PX_PER_MM * hatch.scale * density(size),
         Fill::Section(s) => s.unit,
+        Fill::Paper(_) => PX_PER_MM * hatch.scale,
     }
 }
 
-/// The fill's line families in pattern units; none for a solid fill.
+/// The fill's line families in pattern units; none for a solid fill and for paper.
 pub fn families(hatch: &Hatch) -> Vec<Family> {
     match &hatch.fill {
         Fill::Pattern(p) => p.families(),
         Fill::Section(s) => s.families.clone(),
+        Fill::Paper(_) => Vec::new(),
     }
 }
 
@@ -166,6 +168,9 @@ pub fn fault(hatch: &Hatch, size: Size) -> Option<&'static str> {
     }
     if area(hatch).partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
         return Some("a hatch must enclose an area, each arc's ends on its circle");
+    }
+    if let Fill::Paper(cut) = &hatch.fill {
+        return crate::collage::fault(hatch, cut);
     }
     let families = families(hatch);
     if let Fill::Section(s) = &hatch.fill {
@@ -249,16 +254,22 @@ pub fn marks(hatch: &Hatch, size: Size) -> Vec<Mark> {
 
 /// The rings as they are drawn and picked: each curve in chords no farther than `tol` from it, at most one per degree.
 pub fn drawn(hatch: &Hatch, tol: f64) -> Vec<Vec<Point2>> {
+    chords(hatch, tol).into_iter().map(|r| r.into_iter().map(|(p, _)| p).collect()).collect()
+}
+
+/// The rings of [`drawn`], each point with the edge of its ring that begins there or that it lies on.
+pub(crate) fn chords(hatch: &Hatch, tol: f64) -> Vec<Vec<(Point2, u32)>> {
     loops(hatch)
         .into_iter()
         .map(|r| {
-            let Some(spans) = r.spans else { return r.vertices.to_vec() };
+            let Some(spans) = r.spans else { return r.vertices.iter().copied().zip(0..).collect() };
             let mut out = Vec::new();
             for (i, (&a, s)) in r.vertices.iter().zip(spans).enumerate() {
-                out.push(a);
+                let edge = i as u32;
+                out.push((a, edge));
                 let b = r.vertices[(i + 1) % r.vertices.len()];
                 if let Span::Free { way } = *s {
-                    out.extend(Free::through(a, way, b).chords(tol));
+                    out.extend(Free::through(a, way, b).chords(tol).into_iter().map(|p| (p, edge)));
                 }
                 let Span::Arc { center, ccw } = *s else { continue };
                 let (sweep, radius) = (arc_sweep(a, b, center, ccw), (a - center).length());
@@ -268,7 +279,7 @@ pub fn drawn(hatch: &Hatch, tol: f64) -> Vec<Vec<Point2>> {
                 let v = a - center;
                 out.extend((1..n).map(|k| {
                     let t = sweep * k as f64 / n as f64;
-                    center + Vec2::new(v.x * cos(t) - v.y * sin(t), v.x * sin(t) + v.y * cos(t))
+                    (center + Vec2::new(v.x * cos(t) - v.y * sin(t), v.x * sin(t) + v.y * cos(t)), edge)
                 }));
             }
             out

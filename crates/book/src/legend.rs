@@ -51,7 +51,7 @@ fn shown<'a>(book: &'a Book, sheet: &'a Sheet) -> Vec<Shown<'a>> {
 
 /// A hatch without its outline, its pattern as it lies on paper at `scale`.
 fn on_paper(h: &Hatch, scale: f64) -> Hatch {
-    let mut fill = h.fill.clone();
+    let mut fill = h.fill.onto(None);
     if let Fill::Section(s) = &mut fill {
         s.unit *= scale / h.scale;
     }

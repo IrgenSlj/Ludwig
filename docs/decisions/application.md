@@ -119,6 +119,10 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **The mode (A1, 2026-12-23).** Art is a profile of the command table like the others: the media and the eraser are Sketch's own groups,
   the shapes and the construction line are Ludwig's exact ones. The pad offers it; Ludwig opens the pad. A tool that two modes list
   under different keys has one key in a mode of one's own, the first that lists it.
+- **Paper (A2, 2026-12-23).** A piece of a collage is a hatch whose fill is paper: the outline is exact and kept, with what the paper is
+  made of and which of its edges are torn; its colour is the pen's. So it moves, turns, prints and undoes as any hatch. The tear, its
+  bare fibres, the grain and the shadow are derived. A tear strays by a field of the place alone, so two halves of one sheet fit, and a
+  piece cut again keeps its old tear. Rejected: a kind of item of its own (each painter, file and tool would learn it).
 - **Open until measured (A7):** whether a wet patch runs fast enough in Rust alone, or the page's graphics chip must help.
 - **Rejected:** a program apart (its papers, undo and files would be built again); paint as very many lines (no water, no depth).
 - **Would reverse:** the speed test failing on both ways.

@@ -4,6 +4,7 @@
 //! on each change, a deleted flag (a tombstone, never removed) and an order key. Two copies merge item by item
 //! with [`Meta::wins_over`], so every peer reaches the same book whatever order changes arrive in.
 
+use crate::collage::Cutout;
 use crate::eye::Eye;
 pub use crate::finish::{End, Finish, Rim, Shell};
 use crate::frame::Frame;
@@ -310,6 +311,8 @@ pub enum Fill {
     Pattern(Pattern),
     /// A section's material.
     Section(Section),
+    /// Paper of a collage, cut or torn to the boundary.
+    Paper(Cutout),
 }
 
 /// A section's material as it was laid: its catalogue name, its line families in pattern units (none for a solid

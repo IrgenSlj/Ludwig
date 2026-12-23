@@ -3,6 +3,7 @@
 
 use super::fill::{read_way, write_way};
 use crate::Vec2;
+use crate::collage::Cutout;
 use crate::family::{Fit, Values};
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
@@ -389,6 +390,7 @@ impl ToJson for Body {
                 match &h.fill {
                     Fill::Pattern(p) => o.field("pattern", p),
                     Fill::Section(s) => o.field("section", s),
+                    Fill::Paper(c) => o.field("paper", &c.texture).field_if(!c.torn.is_empty(), "torn", &c.torn),
                 };
                 o.field("boundary", &h.boundary)
                     .field_if(!h.holes.is_empty(), "holes", &h.holes)
@@ -551,9 +553,10 @@ impl FromJson for Body {
                 Body::Path(p)
             }
             BodyKind::Hatch | BodyKind::Fill => Body::Hatch(Hatch {
-                fill: match f.opt("section")? {
-                    Some(section) => Fill::Section(section),
-                    None => Fill::Pattern(f.req("pattern")?),
+                fill: match (f.opt("section")?, f.opt("paper")?) {
+                    (Some(section), _) => Fill::Section(section),
+                    (None, Some(texture)) => Fill::Paper(Cutout { texture, torn: f.or("torn", Vec::new())? }),
+                    (None, None) => Fill::Pattern(f.req("pattern")?),
                 },
                 boundary: f.req("boundary")?,
                 holes: f.or("holes", Vec::new())?,

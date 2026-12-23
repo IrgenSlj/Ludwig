@@ -26,6 +26,7 @@
 pub mod about;
 pub mod beside;
 pub mod cache;
+pub mod collage;
 pub mod cut;
 pub mod dash;
 pub mod dimension;

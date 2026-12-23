@@ -183,15 +183,15 @@ impl<T: FromJson> FromJson for Vec<T> {
 }
 
 /// Exactly `N` numbers.
-impl<const N: usize> FromJson for [f64; N] {
+impl<T: FromJson + Copy + Default, const N: usize> FromJson for [T; N] {
     fn read(v: &Value) -> Result<Self, Error> {
         let items = v.as_array().ok_or_else(|| Error::expected("an array", v))?;
         if items.len() != N {
             return Err(Error::new(format!("expected {N} numbers, found {}", items.len())));
         }
-        let mut out = [0.0; N];
+        let mut out = [T::default(); N];
         for (i, (o, x)) in out.iter_mut().zip(items).enumerate() {
-            *o = f64::read(x).map_err(|e| e.in_element(i))?;
+            *o = T::read(x).map_err(|e| e.in_element(i))?;
         }
         Ok(out)
     }

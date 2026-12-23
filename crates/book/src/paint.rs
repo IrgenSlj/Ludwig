@@ -4,13 +4,14 @@
 //! Geometry is in sheet units with the item's placement applied, so a painter needs only the view transform. The
 //! colour of every mark is worked out here, once, so every client paints the same ink.
 
+use crate::collage;
 use crate::dash::{self, Piece};
 use crate::dimension;
 use crate::hatch::{self, Mark};
 use crate::hit::{Take, Window};
 use crate::media;
 use crate::model::{
-    BASELINE, Body, CAPITAL, Construction, Dimension, Hatch, Item, Line, NOTE_LINE, Note, Path, Place, Sticky,
+    BASELINE, Body, CAPITAL, Construction, Dimension, Fill, Hatch, Item, Line, NOTE_LINE, Note, Path, Place, Sticky,
 };
 use crate::outline::{self, Kept, Node};
 use crate::pen::{Colour, Dash, Outline, Pen, Size};
@@ -293,7 +294,7 @@ pub fn note(n: &Note, pen: Pen, place: &Place) -> Vec<Part> {
     if let Some(s) = n.sticky {
         let lift = Vec2::new(0.12 * n.em, -0.18 * n.em);
         let shadow = n.corners().map(|p| place.apply(p + lift)).to_vec();
-        out.push(Part { geom: Geom::Rings(vec![shadow]), colour: Rgba(0x1e20_2618) });
+        out.push(Part { geom: Geom::Rings(vec![shadow]), colour: collage::SHADOW });
         out.push(Part {
             geom: Geom::Rings(vec![corners.to_vec()]),
             colour: Rgba(sticky(s).0 << 8 | u32::from(pen.opacity.alpha())),
@@ -333,6 +334,9 @@ pub fn label(text: String, at: Point2, pen: Pen, units_per_px: f64) -> Vec<Part>
 
 /// The authored region or its hatch marks, with the pen opacity and optional boundary.
 pub fn hatch(f: &Hatch, pen: Pen, place: &dyn Fn(Point2) -> Point2, k: f64) -> Vec<Part> {
+    if let Fill::Paper(cut) = &f.fill {
+        return collage::parts(f, cut, pen, place, k);
+    }
     let c = colour(pen);
     let size: Size = pen.size;
     let rings = hatch::drawn(f, f.scale);
