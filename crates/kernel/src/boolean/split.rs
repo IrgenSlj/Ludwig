@@ -90,6 +90,7 @@ pub(super) fn split<'a, 'b>(sides: &'a [Parts<'b>; 2], c: &'a Contacts) -> Resul
         sort_by(cuts, usize::cmp);
         cuts.dedup();
     }
+    it.lengths()?;
     Ok(it)
 }
 
@@ -128,6 +129,20 @@ impl Split<'_, '_> {
             self.strands.len() - 1
         });
         Half { strand, from: a, to: b }
+    }
+
+    /// Every straight strand has a length. An edge through two others a hair apart may cross both in one place, and the
+    /// strand from there to there has no direction: which of them comes first cannot be told.
+    fn lengths(&self) -> Result<(), Refusal> {
+        for strand in self.strands.iter().filter(|s| s.arc.is_none()) {
+            let [a, b] = strand.ends.map(|n| self.nodes[n]);
+            let on = |s: usize| a.on[s].or(b.on[s]);
+            if let (true, Some(p), Some(q)) = (a.at == b.at, on(0), on(1)) {
+                let parts = [(OPERANDS[0], self.sides[0].part(p)), (OPERANDS[1], self.sides[1].part(q))];
+                return Err(Refusal::Unclear { parts });
+            }
+        }
+        Ok(())
     }
 
     /// Every edge of a body, cut at its nodes, from its first end.

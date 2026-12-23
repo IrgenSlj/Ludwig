@@ -109,6 +109,38 @@ fn cells_agree(first: Block, steps: &[(Block, Join)], place: &Transform) -> Resu
     Ok(made)
 }
 
+/// One of about two million random cases of `blocks_a_hair_off_the_grid_are_never_wrong` stopped here (2026-12-23).
+#[test]
+fn a_block_a_hair_off_a_step_a_hair_wide() {
+    let far = -221_698.987_419_964_4;
+    let at = |b: Block, off: [f64; 3]| {
+        let off = Vec3::new(off[0], off[1], off[2]) * 1e-6;
+        Body::new(moved(block(b), &Transform::translation(off + Vec3::new(far, -far, 0.5 * far)))).unwrap()
+    };
+    let steps = [
+        ([(3, 4), (1, 3), (0, 4)], Join::Cut, [-2.679_660_548_165_403_4, 0.0, 0.0], 3.0),
+        ([(1, 4), (2, 4), (3, 4)], Join::Union, [0.0; 3], 7.0),
+        (
+            [(2, 4), (2, 3), (2, 3)],
+            Join::Union,
+            [2.553_054_383_670_21, -1.441_559_000_019_156_7, -1.674_449_689_594_026_2],
+            9.0,
+        ),
+    ];
+    let mut body = at([(0, 4), (2, 3), (3, 4)], [0.0; 3]);
+    for (b, how, off, cells) in steps {
+        match join(&body, &at(b, off), how) {
+            Ok(j) => {
+                let volume = j.body.measures().volume / 1e6;
+                assert!((volume - cells).abs() < 1e-5, "{volume} for {cells}");
+                body = j.body;
+            }
+            // Only the last: its edge crosses two that lie nearer than their tolerances.
+            Err(e) => assert!(cells == 9.0 && matches!(e, Refusal::Unclear { .. }), "{cells}: {e}"),
+        }
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(400))]
 
