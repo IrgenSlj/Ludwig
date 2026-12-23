@@ -98,9 +98,11 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 
 ## A person makes modes; ours are presets (V134, 2026-12-23)
 
-- **Status:** decided by the owner, 2026-12-23. Not built (PLAN, M1).
-- **Decision.** A mode of one's own is a name and an ordered list of rows, from any tool of 2D and the pad. It is data of the same
-  shape as ours, kept with the person's settings, and the rail draws both by one path. Ours cannot be changed, only copied.
+- **Status:** decided by the owner, 2026-12-23. Built (PLAN, M1): `OwnMode` in `crates/sketchbook/src/pad/mode.rs`, the panel in
+  `apps/pad/modesets.js`.
+- **Decision.** A mode of one's own is a name, the mode it started as and a list of rows, from any tool of 2D and the pad. It is
+  kept with the person's settings, and the rail draws both kinds by one path. Its tools show in the groups they have in ours, in our
+  order, so a tool is found in the same place in every mode; an order of one's own waits until it is missed. Ours cannot be changed, only copied.
 - **What a list cannot say.** A row that both programs host needs a host: hand mark or exact ("A mode is a profile of the table's
   rows"). A mode of one's own starts as a copy of one of ours and takes that one's host. 3D tools stay out until one picks in 3D.
 - **Agents** are untouched: a mode chooses what the hand sees, never what may be called.

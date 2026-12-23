@@ -12,7 +12,7 @@ bottom left.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
 - **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Families are built (R5), and
-  group 4 is done: the owner tests it on the test site. S2 and S3 are done: our kernel joins and cuts bodies with flat and round faces. 3D has the whole window (W1) and both modes have views to choose from (W2). The owner answered W3 and ART on 2026-12-23. Next: M1, modes of one's own, then group 7, the two kernels finished, then ART ([the order](#the-order-six-groups-v123-owner-2026-12-22)). The owner tests from 2026-12-24. 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+  group 4 is done: the owner tests it on the test site. S2 and S3 are done: our kernel joins and cuts bodies with flat and round faces. 3D has the whole window (W1) and both modes have views to choose from (W2). The owner answered W3 and ART on 2026-12-23. Modes of one's own are built (M1). Next: K2c, the first of group 7, the two kernels finished, then ART ([the order](#the-order-six-groups-v123-owner-2026-12-22)). The owner tests from 2026-12-24. 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -83,7 +83,7 @@ The owner approved the split's design on 2026-12-23 (V133).
 | W3b | The view key and the five set-ups (V133) | Done 2026-12-23 (`apps/pad/windows.js`, `viewkey.js`, `setup.js`). At the top right of every part stands its view's name. Under it, on a hover or a tap: the five set-ups (one, two beside, two above, three, four), the views to choose from, and Custom. Bird's eye is called Perspective, and is one. A double tap on the name gives the part the whole window, and again the last set-up. The set-up is there again after a reload. |
 | W3c | Edges that move (V133) | Done 2026-12-23. A drag of the line between two parts changes their sizes, a double tap puts it back. Four parts follow one edit in the browser check; four 3D parts share one upload of the solids. |
 | W3d | Custom, the views manager (V133) | Done 2026-12-23 (`apps/pad/viewsets.js`). A person makes a set-up of their own: its shape, what each part shows, its name; changes, renames and removes it; and says which set-ups the view key offers. |
-| M1 | Modes of one's own (V134) | A mode is a named list of tools. The ones we give are presets; a person copies one, puts in any tool of 2D and the pad, names it, and finds it on the switch after a reload. It keeps the host of the one it was copied from, so a tool of both programs is by hand or exact as there. |
+| M1 | Modes of one's own (V134) | Done 2026-12-23 (`apps/pad/modesets.js`). A mode is a named list of tools. The ones we give are presets; a person copies one, puts in any tool of 2D and the pad, names it, and finds it on the switch after a reload. It keeps the host of the one it was copied from, so a tool of both programs is by hand or exact as there. |
 
 **6. Apart from the rest**
 

@@ -1,10 +1,11 @@
 //! The mode the pad is in and the program it serves (`ludwig_ops::modes`): which groups the rail shows, whose
 //! entries a row takes (the catalogue's [`of`](crate::tool::catalogue::Catalogue::of)), and which keys run.
 
+use super::chrome::EntryView;
 use super::{Pad, PadError};
 use crate::tool::catalogue::Entry;
-use ludwig_book::json::names;
-use ludwig_ops::modes::{Group, Mode, Profile, Program};
+use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
+use ludwig_ops::modes::{self, Group, Mode, Profile, Program};
 use ludwig_ops::{CommandSpec, Family};
 
 /// What a mode's place on the switch does when pressed.
@@ -35,7 +36,164 @@ impl ludwig_book::json::ToJson for ModeView {
     }
 }
 
+/// What the id of a mode a person made begins with; its name follows.
+const OWN: &str = "own:";
+
+/// A mode a person made (decision "A person makes modes; ours are presets"): the tools it shows. It started as one of ours,
+/// whose side it takes where both programs have a tool, and shows its tools in the groups they have in ours.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OwnMode {
+    pub name: String,
+    /// The id of the mode it started as.
+    pub from: String,
+    /// Its rows, by id; none for all that mode has.
+    pub rows: Vec<String>,
+}
+
+impl ToJson for OwnMode {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("name", &self.name).field("from", &self.from).field("rows", &self.rows);
+    }
+}
+
+impl FromJson for OwnMode {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { name: f.req("name")?, from: f.req("from")?, rows: f.or("rows", Vec::new())? })
+    }
+}
+
+impl OwnMode {
+    fn mode(&self) -> Option<Mode> {
+        Mode::of(&self.from).filter(|m| m.profile().on_drawing())
+    }
+
+    fn has(&self, row: &CommandSpec) -> bool {
+        self.rows.iter().any(|id| id == row.id)
+    }
+}
+
+/// A mode a person made as the switch shows it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OwnView {
+    pub id: String,
+    pub name: String,
+    /// The mode it started as.
+    pub from: &'static str,
+    pub on: bool,
+    pub state: ModeState,
+}
+
+impl ToJson for OwnView {
+    fn write(&self, out: &mut Out) {
+        out.obj()
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("from", &self.from)
+            .field("on", &self.on)
+            .field("state", &self.state);
+    }
+}
+
+/// The tools a mode of one's own can have, by the name of the group they show in: both programs have a Draw.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Offer {
+    pub name: &'static str,
+    pub rows: Vec<EntryView>,
+}
+
+impl ToJson for Offer {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("name", &self.name).field("rows", &self.rows);
+    }
+}
+
 impl Pad {
+    fn own_mode(&self) -> Option<&OwnMode> {
+        self.own_at.and_then(|i| self.own_modes.get(i))
+    }
+
+    /// The id of the mode it is in.
+    pub(super) fn mode_id(&self) -> String {
+        self.own_mode().map_or_else(|| self.mode.id().to_owned(), |o| format!("{OWN}{}", o.name))
+    }
+
+    /// Every group of a drawing, `first`'s before the others'.
+    fn all_groups(first: Mode) -> impl Iterator<Item = &'static Group> {
+        let ours = first.profile().groups;
+        let others = Mode::ALL.into_iter().filter(move |&m| m != first && m.profile().on_drawing());
+        let others = others.flat_map(|m| m.profile().groups).filter(move |g| !ours.iter().any(|o| o.id == g.id));
+        ours.iter().chain(others).copied()
+    }
+
+    /// Whether the mode shows a row in this group: one of ours all of the group, one's own what is on its list, each once.
+    fn shows(&self, g: &'static Group, row: &CommandSpec) -> bool {
+        let first = || self.profile().group_of(row).is_none_or(|f| f.id == g.id);
+        self.own_mode().is_none_or(|own| own.has(row) && first())
+    }
+
+    /// Whether what makes a solid can be seen, or the row makes none.
+    fn seen(&self, row: &CommandSpec) -> bool {
+        row.family != Family::Solid || self.program.modes.contains(&Mode::Solid)
+    }
+
+    /// Whether a row runs in the mode by its key.
+    pub(super) fn runs(&self, row: &CommandSpec) -> bool {
+        self.own_mode().map_or_else(|| self.profile().runs(row), |o| o.has(row) || modes::modes(row).next().is_none())
+    }
+
+    /// The modes a person made, for the switch.
+    pub(super) fn own_views(&self) -> Vec<OwnView> {
+        let view = |(i, own): (usize, &OwnMode)| {
+            let mode = own.mode().filter(|m| self.program.modes.contains(m))?;
+            let built = |id: &String| self.catalogue.entries().iter().any(|e| e.cmd.id == *id);
+            let whole = self.catalogue.hosted() || own.rows.iter().all(built);
+            let state = if whole { self.state(mode) } else { ModeState::Load };
+            let (id, name) = (format!("{OWN}{}", own.name), own.name.clone());
+            Some(OwnView { id, name, from: mode.id(), on: self.own_at == Some(i), state })
+        };
+        self.own_modes.iter().enumerate().filter_map(view).collect()
+    }
+
+    /// The tools a mode of one's own can have; none unless one is being made.
+    pub(super) fn offer(&self) -> Vec<Offer> {
+        let mut offers: Vec<Offer> = Vec::new();
+        for g in Self::all_groups(self.program.modes[0]).filter(|_| self.offering) {
+            let built = |r: &CommandSpec| self.seen(r) && self.catalogue.entries().iter().any(|e| e.cmd == r);
+            let new = |r: &CommandSpec| !offers.iter().any(|o| o.rows.iter().any(|e| e.id == r.id));
+            let rows = g.rows.iter().filter(|r| built(r) && new(r)).map(|r| EntryView { id: r.id, name: r.name });
+            let rows: Vec<_> = rows.collect();
+            match offers.iter_mut().find(|o| o.name == g.name) {
+                Some(same) => same.rows.extend(rows),
+                None if rows.is_empty() => {}
+                None => offers.push(Offer { name: g.name, rows }),
+            }
+        }
+        offers
+    }
+
+    /// Takes the modes a person made, all of them: what has no name or a taken one, or started as none of ours, drops out. The mode
+    /// it is in stays, also under a new name; a mode that is gone gives way to the one it started as.
+    pub(super) fn set_own_modes(&mut self, own: Vec<OwnMode>) {
+        let was = self.own_mode().map(|o| o.name.clone());
+        let same = own.len() == self.own_modes.len();
+        self.own_modes.clear();
+        for mut o in own {
+            o.name = o.name.trim().to_owned();
+            let Some(mode) = o.mode().filter(|_| !o.name.is_empty()) else { continue };
+            if self.own_modes.iter().any(|x| x.name == o.name) {
+                continue;
+            }
+            if o.rows.is_empty() {
+                o.rows = mode.profile().groups.iter().flat_map(|g| g.rows).map(|r| r.id.to_owned()).collect();
+            }
+            self.own_modes.push(o);
+        }
+        let named = was.and_then(|name| self.own_modes.iter().position(|o| o.name == name));
+        self.own_at = named.or(self.own_at.filter(|&i| same && i < self.own_modes.len()));
+        self.changed.chrome = true;
+    }
+
     pub(super) fn profile(&self) -> &'static Profile {
         self.mode.profile()
     }
@@ -43,13 +201,16 @@ impl Pad {
     /// The entries a group lists in the mode: its rows' in order, each row's variants after its own. What makes a
     /// solid is listed only where the program has 3D to see it in.
     pub(super) fn entries_of(&self, g: &'static Group) -> impl Iterator<Item = &'static Entry> + '_ {
-        let seen = |r: &&&CommandSpec| r.family != Family::Solid || self.program.modes.contains(&Mode::Solid);
-        g.rows.iter().filter(seen).flat_map(move |r| self.catalogue.of_row(self.mode, r))
+        g.rows
+            .iter()
+            .filter(move |r| self.seen(r) && self.shows(g, r))
+            .flat_map(move |r| self.catalogue.of_row(self.mode, r))
     }
 
     /// The group of the mode that lists this entry.
     pub(super) fn group_of(&self, e: &'static Entry) -> Option<&'static Group> {
-        self.profile().group_of(e.cmd).filter(|g| self.entries_of(g).any(|x| std::ptr::eq(x, e)))
+        let listed = |g: &&Group| g.rows.iter().any(|r| r.id == e.cmd.id);
+        self.groups().filter(listed).find(|g| self.entries_of(g).any(|x| std::ptr::eq(x, e)))
     }
 
     /// A group's last used entry, or its first; `None` while nothing in it is built.
@@ -58,9 +219,15 @@ impl Pad {
         last.or_else(|| self.entries_of(g).next())
     }
 
+    /// The mode's groups, and in one of one's own the others' after them.
+    fn groups(&self) -> impl Iterator<Item = &'static Group> + use<> {
+        let all = if self.own_at.is_some() { usize::MAX } else { self.profile().groups.len() };
+        Self::all_groups(self.mode).take(all)
+    }
+
     /// The groups the rail shows: the mode's, less those with nothing built.
     pub(super) fn rail(&self) -> impl Iterator<Item = &'static Group> + '_ {
-        self.profile().groups.iter().copied().filter(|g| self.last_in(g).is_some())
+        self.groups().filter(|g| self.last_in(g).is_some())
     }
 
     fn state(&self, mode: Mode) -> ModeState {
@@ -77,7 +244,12 @@ impl Pad {
     /// nothing does not show (V37).
     pub(super) fn modes(&self) -> Vec<ModeView> {
         let modes: Vec<_> = (self.program.modes.iter())
-            .map(|&m| ModeView { id: m.id(), name: self.program.word(m), on: m == self.mode, state: self.state(m) })
+            .map(|&m| ModeView {
+                id: m.id(),
+                name: self.program.word(m),
+                on: m == self.mode && self.own_at.is_none(),
+                state: self.state(m),
+            })
             .filter(|v| v.state != ModeState::Asleep)
             .collect();
         if modes.len() < 2 { Vec::new() } else { modes }
@@ -87,23 +259,25 @@ impl Pad {
     /// else the mode's drawing key, the first it shows after Select, gives its last used tool. A mode without a drawing
     /// leaves the tool and what it holds as they are, for the way back.
     pub(super) fn set_mode(&mut self, id: &str) -> Result<(), PadError> {
-        let mode = Mode::of(id)
+        let own = id.strip_prefix(OWN).and_then(|name| self.own_modes.iter().position(|o| o.name == name));
+        let mode = own
+            .map_or_else(|| Mode::of(id), |i| self.own_modes[i].mode())
             .filter(|m| self.program.modes.contains(m))
             .ok_or(PadError::Invalid("the program offers no such mode"))?;
         if self.state(mode) != ModeState::Ready {
             return Err(PadError::Invalid("the mode is not ready"));
         }
-        if mode == self.mode {
+        if (mode, own) == (self.mode, self.own_at) {
             return Ok(());
         }
-        self.mode = mode;
+        (self.mode, self.own_at) = (mode, own);
         self.changed.chrome = true;
         if !self.profile().on_drawing() {
             return Ok(());
         }
         let held = self.entry.id;
         let same = self.catalogue.of(mode).find(|&e| e.id == held && self.group_of(e).is_some());
-        let next = same.or_else(|| self.rail().nth(1).and_then(|g| self.last_in(g)));
+        let next = same.or_else(|| self.rail().find(|g| g.id != modes::SELECT.id).and_then(|g| self.last_in(g)));
         if let Some(e) = next
             && !std::ptr::eq(e, self.entry)
         {

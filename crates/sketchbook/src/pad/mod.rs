@@ -37,7 +37,7 @@ pub use command::{Command, PadError, Tint};
 pub(crate) use group::{dissolve_call, tie_call};
 pub use layers::{Filed, LayerView, LayersView, Relayer};
 pub use life::hosted;
-pub use mode::{ModeState, ModeView};
+pub use mode::{ModeState, ModeView, Offer, OwnMode, OwnView};
 pub use pane::Pane;
 pub(crate) use paper::setup_call;
 pub use paper::{CUSTOM, ENDLESS, Restyle};
@@ -142,6 +142,11 @@ pub struct Pad {
     last: std::collections::BTreeMap<&'static str, &'static str>,
     /// The mode the rail shows; the program says which modes there are.
     mode: Mode,
+    /// The modes a person made, and which of them it is in; `mode` is then the one that started as.
+    own_modes: Vec<OwnMode>,
+    own_at: Option<usize>,
+    /// Whether the chrome lists the tools a mode of one's own can have: one is being made.
+    offering: bool,
     program: &'static Program,
     /// What new marks are made with where no layer says otherwise ([`Pad::style`]).
     style: Style,
@@ -222,6 +227,9 @@ impl Pad {
             instruments: desk::Instruments::default(),
             last: Default::default(),
             mode,
+            own_modes: Vec::new(),
+            own_at: None,
+            offering: false,
             program: &ludwig_ops::modes::PAD,
             style: entry.preset(Style::default()),
             layer: None,

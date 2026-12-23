@@ -211,6 +211,15 @@ async function main() {
         .finally(() => (loading = null));
     }
   };
+  /** Brings the exact tools into the mode it is in, for a mode of one's own to choose from. */
+  const exact = () => {
+    if (!pad.x.pad_call && !loading) {
+      loading = design(pad.chrome().prefs.mode)
+        .catch((e) => chrome.toast(`The exact tools did not load: ${e.message}`))
+        .finally(() => (loading = null));
+    }
+    return loading;
+  };
   /** Loads the module that draws exactly, by going to Design; whether it is there. */
   const drafting = async () => {
     const m = !pad.x.pad_call && pad.chrome().modes.find((m) => m.id === 'design');
@@ -239,7 +248,7 @@ async function main() {
 
   const files = new Files(FILES_WASM);
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    ludwig: LUDWIG, mode, launch, files, fx, drafting, pictures: painter.pictures, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
+    ludwig: LUDWIG, mode, exact, launch, files, fx, drafting, pictures: painter.pictures, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
   });
 
   solids = new Solids(document, {
@@ -338,7 +347,11 @@ async function main() {
   });
   if (kept) {
     try {
-      fx(pad.command({ do: 'prefs', prefs: JSON.parse(kept) }) & ~FX.BOOK);
+      const prefs = JSON.parse(kept);
+      fx(pad.command({ do: 'prefs', prefs }) & ~FX.BOOK);
+      // Left in a mode of one's own that has exact tools: it waits for their module.
+      const own = pad.chrome().own_modes?.find((m) => m.id === prefs.mode && m.state === 'load');
+      if (own) mode(own);
     } catch {
       kept = ''; // from an older pad: the defaults stand, and the next change writes them anew
     }

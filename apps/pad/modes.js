@@ -1,17 +1,20 @@
 // The mode switch beside the mark (ludwig_ops::modes; board "Modes", option B): one switch with a word for each mode
 // the program offers; the inked thumb slides to the chosen one. The pad sends only the modes that do something, and
-// none under two, so a lone mode shows no switch. This file draws them and passes a press on.
+// none under two, so a lone mode shows no switch. The ones a person made come after ours, and a small key at the end opens
+// their panel (modesets.js). This file draws them and passes a press on.
 
-import { esc } from './dom.js';
+import { esc, h } from './dom.js';
 
 export class Modes {
-  /** `press(mode)` acts on a mode the pad sent: `{id, name, on, state}`. */
-  constructor(el, press) {
+  /** `press(mode)` acts on a mode the pad sent: `{id, name, on, state}`; `more(switch)` opens the panel of one's own. */
+  constructor(el, press, more) {
     this.el = el;
     this.press = press;
     this.shown = null; // so that no modes, the first time, still hides the switch
     this.thumb = document.createElement('span');
     this.thumb.className = 'thumb';
+    this.more = h('span', { class: 'more' });
+    this.more.append(h('button', { title: 'Modes of your own', 'aria-label': 'Modes of your own', 'aria-haspopup': 'dialog', onclick: () => more(this.el) }, '⋯'));
   }
 
   render(modes) {
@@ -26,8 +29,10 @@ export class Modes {
         b.title = m.name;
         b.innerHTML = `<span>${esc(m.name)}</span>`;
         return b;
-      }));
+      }), this.more);
     }
+    // A mode of one's own is of 2D, so its panel's key goes with 3D.
+    this.more.hidden = modes.some((m) => m.on && m.id === '3d');
     modes.forEach((m, i) => {
       const b = this.el.children[i + 1];
       b.setAttribute('aria-pressed', String(m.on));

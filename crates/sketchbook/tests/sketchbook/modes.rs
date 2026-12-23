@@ -201,3 +201,58 @@ fn the_prefs_keep_the_mode_and_each_groups_last_entry() {
     let c = moved.pad.chrome();
     assert_eq!((c.current, c.group), ("line", Some("lines")), "no pencil off the rail in Design");
 }
+
+/// A mode a person made (M1): it starts as one of ours, shows the tools on its list in the groups they have in ours, takes
+/// that mode's side of a tool both programs have, and is there again in the next session.
+#[test]
+fn a_mode_of_ones_own_shows_its_tools_and_comes_back() {
+    let mut r = Rig::with(Catalogue::with(&HOST));
+    r.cmd(r#"{"do":"own_modes","modes":[{"name":"Mine","from":"design"},{"name":" ","from":"design"},{"name":"No","from":"3d"},{"name":"Mine","from":"sketch"}],"offer":true}"#);
+    let c = r.pad.chrome();
+    let own: Vec<_> = c.own_modes.iter().map(|m| (m.id.as_str(), m.on, m.state)).collect();
+    assert_eq!(own, [("own:Mine", false, ModeState::Ready)], "what has no name, a taken one, or no drawing drops out");
+    let offered: Vec<_> = c.offer.iter().flat_map(|g| g.rows.iter().map(|r| r.id)).collect();
+    assert!(
+        ["select", "line", "polyline", "pencil", "hatch"]
+            .iter()
+            .all(|id| offered.iter().filter(|o| *o == id).count() == 1),
+        "{offered:?}"
+    );
+    r.cmd(r#"{"do":"mode","mode":"own:Mine"}"#);
+    assert_eq!(
+        groups(&r),
+        ["select", "lines", "annotate", "issue"],
+        "with no list it is a copy of the one it started as"
+    );
+
+    r.cmd(r#"{"do":"own_modes","modes":[{"name":"Mine","from":"design","rows":["pencil","line","hatch","gone"]}],"offer":false}"#);
+    let c = r.pad.chrome();
+    assert!(c.offer.is_empty());
+    assert_eq!(groups(&r), ["lines", "annotate", "draw"]);
+    let listed: Vec<_> = c.groups.iter().flat_map(|g| g.entries.iter().map(|e| e.id)).collect();
+    assert!(listed.contains(&"pencil") && !listed.contains(&"pen") && !listed.contains(&"polyline"), "{listed:?}");
+    assert!(c.modes.iter().all(|m| !m.on) && c.own_modes[0].on);
+    r.cmd(r#"{"do":"pick","tool":"hatch"}"#);
+    assert!(r.pad.chrome().controls.is_empty(), "the exact hatch, as in the mode it started as");
+    r.cmd(r#"{"do":"pick","tool":"pencil"}"#);
+    assert_eq!(r.pad.chrome().group, Some("draw"));
+    let keys: Vec<_> = r.pad.chrome().keys.iter().map(|k| k.id).collect();
+    assert!(
+        keys.contains(&"undo") && !keys.contains(&"group"),
+        "a key runs what the mode lists, or a row of no mode: {keys:?}"
+    );
+
+    // Another name keeps it in hand; the next session has it, its tool and the mode it was left in.
+    r.cmd(r#"{"do":"own_modes","modes":[{"name":"Detail","from":"design","rows":["pencil","line","hatch"]}]}"#);
+    let prefs = json::to_string(&r.pad.chrome().prefs);
+    let mut next = Rig::with(Catalogue::with(&HOST));
+    next.cmd(&format!(r#"{{"do":"prefs","prefs":{prefs}}}"#));
+    let c = next.pad.chrome();
+    assert_eq!((c.own_modes[0].id.as_str(), c.own_modes[0].on, c.current), ("own:Detail", true, "pencil"));
+    // Without the module that has its tools it waits for it; taken away, it leaves the mode it started as.
+    let mut bare = Rig::new();
+    bare.cmd(&format!(r#"{{"do":"prefs","prefs":{prefs}}}"#));
+    assert_eq!(bare.pad.chrome().own_modes[0].state, ModeState::Load);
+    next.cmd(r#"{"do":"own_modes","modes":[]}"#);
+    assert_eq!(modes(&next), [("sketch", false, ModeState::Ready), ("design", true, ModeState::Ready)]);
+}

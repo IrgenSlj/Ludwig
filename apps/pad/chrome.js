@@ -10,6 +10,7 @@ import { keyIcon } from './icons.js';
 import { key, Column } from './keys.js';
 import { Tools } from './tools.js';
 import { Modes } from './modes.js';
+import { ModeSets } from './modesets.js';
 import { Values } from './values.js';
 import { Import } from './import.js';
 import { Layers } from './layers.js';
@@ -54,7 +55,8 @@ export class Chrome {
     const $ = (sel) => root.querySelector(sel);
     this.send = send;
     this.on = on;
-    this.modes = new Modes($('#modes'), on.mode);
+    this.modeSets = new ModeSets(pad, send, on.mode, on.exact);
+    this.modes = new Modes($('#modes'), on.mode, (el) => this.modeSets.show(el));
     this.el = { rail: $('#rail'), foot: $('#foot'), hint: $('#hint'), toastBox: $('#toast'), bar: $('#bar') };
     this.toolMode = $('#tool-mode');
     this.toolMode.addEventListener('click', () => send({ do: 'cycle' }));
@@ -173,7 +175,8 @@ export class Chrome {
     this.undo.hidden = !s.can_undo;
     this.redo.hidden = !s.can_redo;
     this.tools.render(s);
-    this.modes.render(s.modes);
+    this.modes.render([...s.modes, ...(s.own_modes ?? [])]);
+    this.modeSets.render();
     if (s.launch && !this.launchKey) this.launcher(s.launch);
     this.values.render(s);
     // After the value keys, which may wrap the rail into a second column.
@@ -232,7 +235,7 @@ export class Chrome {
     if (s.tool === 'rotate') say.push('Pick a pivot, then an angle from sheet +X · Esc cancels');
     else if (s.tool === 'mirror') say.push('Pick two points on the mirror axis');
     else if (s.tool === 'scale') say.push('Pick a pivot, then points at the original and desired distances');
-    else if (s.tool === 'line' && s.modes.some((m) => m.on && m.id === 'design')) say.push('Pick two points · Enter finishes the chain');
+    else if (s.tool === 'line' && [...s.modes, ...(s.own_modes ?? [])].some((m) => m.on && (m.from ?? m.id) === 'design')) say.push('Pick two points · Enter finishes the chain');
     else if (s.tool === 'circle') say.push([
       'Pick a centre, then a point on the circle',
       'Pick both ends of a diameter',

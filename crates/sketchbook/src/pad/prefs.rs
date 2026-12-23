@@ -6,6 +6,7 @@
 
 use super::Pad;
 use super::display::Stored;
+use super::mode::OwnMode;
 use crate::instrument::{Desk, DeskRecord};
 use crate::taps::{LiftOn, TAP_GAP_MS, TAP_GAP_RANGE};
 use crate::tool::Style;
@@ -28,6 +29,8 @@ pub struct Prefs {
     pub last: Vec<String>,
     /// The mode last in (`ludwig_ops::modes`); the page loads what it needs before it passes the record back.
     pub mode: Option<String>,
+    /// The modes the person made.
+    pub own_modes: Vec<OwnMode>,
     pub style: Style,
     pub lift: LiftOn,
     /// The longest gap from a release to the next press of a double tap, ms.
@@ -96,6 +99,7 @@ impl Default for Prefs {
             tool: first.id.to_owned(),
             last: Vec::new(),
             mode: None,
+            own_modes: Vec::new(),
             style: first.preset(Style::default()),
             lift: LiftOn::default(),
             tap_gap_ms: TAP_GAP_MS,
@@ -135,7 +139,8 @@ impl Pad {
         Prefs {
             tool: self.entry.id.to_owned(),
             last: self.last.iter().map(|(g, id)| format!("{g}/{id}")).collect(),
-            mode: Some(self.mode.id().to_owned()),
+            mode: Some(self.mode_id()),
+            own_modes: self.own_modes.clone(),
             style: self.style,
             lift: self.lift,
             tap_gap_ms: self.recognizer.gap_ms,
@@ -155,6 +160,7 @@ impl Pad {
     /// Takes a stored record: what is valid in it applies, the rest stays. A fresh book's first sheet is cut as
     /// paper was last cut, at the scale last drawn at, and the view goes home at the screen's calibration.
     pub(super) fn take_prefs(&mut self, p: Prefs) {
+        self.set_own_modes(p.own_modes);
         if let Some(mode) = &p.mode {
             let _ = self.set_mode(mode);
         }
@@ -247,6 +253,7 @@ impl ToJson for Prefs {
             .field("tool", &self.tool)
             .field("last", &self.last)
             .field("mode", &self.mode)
+            .field_if(!self.own_modes.is_empty(), "own_modes", &self.own_modes)
             .field("style", &self.style)
             .field("lift", &self.lift)
             .field("tap_gap_ms", &self.tap_gap_ms)
@@ -271,6 +278,7 @@ impl FromJson for Prefs {
             tool: f.or("tool", d.tool)?,
             last: f.or("last", d.last)?,
             mode: f.opt("mode")?,
+            own_modes: f.or("own_modes", d.own_modes)?,
             style: f.or("style", d.style)?,
             lift: f.or("lift", d.lift)?,
             tap_gap_ms: f.or("tap_gap_ms", d.tap_gap_ms)?,

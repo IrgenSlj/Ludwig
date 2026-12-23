@@ -3,6 +3,7 @@
 //! A command is data (`{"do": "pick", "tool": "eraser"}`), so the UI, keyboard shortcuts, tests and an agent all
 //! drive the pad the same way. Its wire form is read by [`super::envelope`].
 
+use super::mode::OwnMode;
 use super::{Effects, Pad, Prefs, ProposalRefusal, Relayer, Restyle};
 use crate::taps::{LiftOn, TAP_GAP_RANGE};
 use crate::tool::{Act, Style};
@@ -31,6 +32,11 @@ pub enum Command {
     /// Take a mode the program offers (`ludwig_ops::modes`): `"sketch"`, `"design"`.
     Mode {
         mode: String,
+    },
+    /// The modes the person made, all of them, where `modes` is there; `offer` has the chrome list the tools they can have.
+    OwnModes {
+        modes: Option<Vec<OwnMode>>,
+        offer: Option<bool>,
     },
     /// Say which program the pad serves: `"pad"`, or `"ludwig"` for Ludwig 2D.
     Program {
@@ -303,6 +309,11 @@ impl Pad {
             Command::Run { id, key } => self.run_id(&id, key.as_deref().unwrap_or_default())?,
             Command::Pick { tool } => self.pick(&tool)?,
             Command::Mode { mode } => self.set_mode(&mode)?,
+            Command::OwnModes { modes, offer } => {
+                self.offering = offer.unwrap_or(self.offering);
+                self.changed.chrome = true;
+                modes.into_iter().for_each(|own| self.set_own_modes(own));
+            }
             Command::Program { program } => self.set_program(&program)?,
             Command::Undo => self.undo(true),
             Command::Redo => self.undo(false),

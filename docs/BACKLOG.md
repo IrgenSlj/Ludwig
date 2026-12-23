@@ -28,6 +28,9 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
   taps with no set-up before give two views side by side; the five shapes, two thirds for the large one of three; under
   700 px wide the view worked on shows alone; Perspective is a camera's view now, and the parallel one stays as Axonometric. Set-ups are
   kept on this computer, not in the project. Until you say otherwise they stay.
+- **Modes of your own (M1, V134).** On the test site: the key ⋯ after 2D and 3D, and after Sketch and Design in the pad. Copy a mode, put tools in
+  or out, name it. To look at: the panel under the switch; tools keep our groups and our order; a mode is kept on this computer.
+  Until you say otherwise they stay.
 - **Present (V130).** On the test site: three taps on the mark, Shift F, or Present in the file panel. To look at: the file panel shows for a moment on the way to
   the third tap. Until you say otherwise it stays.
 - **The title block's look (D1b).** On the test site: Layers, Edit, Title block. To look at: a strip of 180 × 34 mm, 10 mm from

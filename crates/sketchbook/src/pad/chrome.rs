@@ -1,6 +1,6 @@
 //! The chrome: what the client's buttons and bars show, as one view of the pad written as JSON.
 
-use super::mode::ModeView;
+use super::mode::{ModeView, Offer, OwnView};
 use super::paper::{cut_of, size_name};
 use super::{LayersView, Pad, Prefs, PrintsView};
 use crate::taps::LiftOn;
@@ -162,6 +162,10 @@ pub struct Chrome {
     pub groups: Vec<GroupView>,
     /// The mode switch beside the mark: the program's modes that do something, none under two.
     pub modes: Vec<ModeView>,
+    /// The modes a person made, after them on the switch.
+    pub own_modes: Vec<OwnView>,
+    /// The tools such a mode can have, while one is being made.
+    pub offer: Vec<Offer>,
     /// The program's launch key, bottom left: Ludwig's opens the pad in front of it.
     pub launch: Option<EntryView>,
     pub style: Style,
@@ -323,6 +327,8 @@ impl ToJson for Chrome {
             .field("group", &self.group)
             .field("groups", &self.groups)
             .field("modes", &self.modes)
+            .field_if(!self.own_modes.is_empty(), "own_modes", &self.own_modes)
+            .field_if(!self.offer.is_empty(), "offer", &self.offer)
             .field("launch", &self.launch)
             .field("style", &self.style)
             .field("controls", &self.controls)
@@ -381,7 +387,7 @@ impl Pad {
     /// The keys of the commands the pad hosts.
     fn keys(&self) -> Vec<KeyView> {
         let mut keys = Vec::new();
-        for c in super::life::hosted(&self.catalogue).filter(|c| self.profile().runs(c)) {
+        for c in super::life::hosted(&self.catalogue).filter(|c| self.runs(c)) {
             for k in c.keys {
                 keys.push(KeyView { chord: k.chord(), id: c.id, canvas: k.canvas });
             }
@@ -496,6 +502,8 @@ impl Pad {
             group: self.group_of(self.entry).map(|g| g.id),
             groups,
             modes: self.modes(),
+            own_modes: self.own_views(),
+            offer: self.offer(),
             launch: self.program.launches.map(|r| EntryView { id: r.id, name: r.name }),
             style,
             controls: self.controls(),

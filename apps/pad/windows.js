@@ -80,6 +80,8 @@ export class Windows {
   /** The pad said how it stands. */
   render(s) {
     this.s = s;
+    // The 2D mode in hand, one of one's own or not, is the one a drawing comes back in.
+    this.flat = [...s.modes, ...(s.own_modes ?? [])].find((m) => m.on && m.id !== '3d')?.id ?? this.flat;
     if (!this.now) return;
     this.tidy();
     const { worked, solid } = this;
@@ -188,11 +190,16 @@ export class Windows {
     this.set(this.now);
   }
 
+  /** The mode a drawing comes back in from 3D: the last 2D one, while it is there. */
+  back() {
+    return this.s.own_modes?.some((m) => m.id === this.flat) ? this.flat : 'design';
+  }
+
   /** Takes a set-up: the pad's mode and sheet follow it, and the parts are laid out. */
   set(now) {
     this.now = now;
     const { worked } = this;
-    if (this.solid === Boolean(worked)) this.send({ do: 'mode', mode: worked ? 'design' : '3d' });
+    if (this.solid === Boolean(worked)) this.send({ do: 'mode', mode: worked ? this.back() : '3d' });
     if (worked && worked.sheet !== this.s.sheet) this.send({ do: 'select', sheet: worked.sheet });
     this.s = this.pad.chrome();
     if (worked) (this.drawn = worked).sheet = this.s.sheet;
