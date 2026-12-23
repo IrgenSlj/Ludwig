@@ -23,8 +23,12 @@ pub fn pdf(page: &Page) -> Vec<u8> {
     let mut alphas = Vec::new();
     let body = content(page, &mut alphas);
     let mut resources = String::new();
-    if !alphas.is_empty() {
+    let pressed = page.marks.iter().any(|m| m.ink == Ink::Press(true));
+    if pressed || !alphas.is_empty() {
         resources.push_str("/ExtGState <<");
+        if pressed {
+            resources.push_str(" /m << /BM /Multiply >>");
+        }
         for a in &alphas {
             let _ = write!(resources, " /a{a} << /CA {o} /ca {o} >>", o = num(opacity(*a)));
         }
@@ -90,6 +94,9 @@ fn mark(out: &mut String, m: &Mark, alphas: &mut Vec<u32>) {
         self::ring(out, ring);
         return out.push_str("W n\n");
     }
+    if let Ink::Press(on) = m.ink {
+        return out.push_str(if on { "q /m gs\n" } else { "Q\n" });
+    }
     out.push_str("q ");
     let alpha = m.colour.0 & 0xff;
     if alpha != 0xff {
@@ -117,11 +124,15 @@ fn mark(out: &mut String, m: &Mark, alphas: &mut Vec<u32>) {
             out.push_str(if *even_odd { "f*" } else { "f" });
         }
         Ink::Dots { at, r } => {
-            let _ = write!(out, "{} rg ", rgb(m.colour));
-            at.iter().for_each(|c| circle(out, *c, *r));
-            out.push('f');
+            // A touch of the round pen each: a line of no length, which a reader fills as a circle (ISO 32000, 8.5.3.2).
+            pen(out, m.colour, 2.0 * r, &[]);
+            for c in at {
+                let at = pt(*c);
+                let _ = write!(out, "{at} m {at} l ");
+            }
+            out.push('S');
         }
-        Ink::Clip(_) => {}
+        Ink::Clip(_) | Ink::Press(_) => {}
     }
     out.push_str(" Q\n");
 }

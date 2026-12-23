@@ -22,6 +22,7 @@ pub use crate::place::Place;
 use crate::placed;
 use crate::prints::{Print, PrintId};
 use crate::refs::CurveRef;
+use crate::screen::Pulled;
 use crate::spans::{self, SpanNames};
 use crate::title::Title;
 use crate::view::Home;
@@ -314,6 +315,8 @@ pub enum Fill {
     Section(Section),
     /// Paper of a collage, cut or torn to the boundary.
     Paper(Cutout),
+    /// Ink through a screen.
+    Screen(Pulled),
 }
 
 /// A section's material as it was laid: its catalogue name, its line families in pattern units (none for a solid

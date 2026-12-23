@@ -146,6 +146,7 @@ impl<'a> Writer<'a> {
                 Geom::Image { .. } => (9, 0.0),
                 Geom::Clip(_) => (11, 0.0),
                 Geom::Endless { .. } => (12, 0.0),
+                Geom::Press(on) => (13, f64::from(u8::from(*on))),
             };
             self.u32(kind);
             self.u32(part.colour.0);
@@ -155,6 +156,7 @@ impl<'a> Writer<'a> {
                     self.u32(1);
                     self.run(o, p.iter().copied());
                 }
+                Geom::Press(_) => self.u32(0),
                 Geom::Lens { c, r, edge, .. } => {
                     self.u32(1);
                     self.run(o, [*c, *c + Vec2::new(*r, 0.0), *c + Vec2::new(*r - *edge, 0.0)].into_iter());

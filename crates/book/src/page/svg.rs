@@ -108,6 +108,8 @@ fn mark(out: &mut String, i: usize, m: &Mark) {
             }
             writeln!(out, "</g>")
         }
+        Ink::Press(true) => writeln!(out, "<g style=\"mix-blend-mode:multiply\">"),
+        Ink::Press(false) => writeln!(out, "</g>"),
         Ink::Clip(r) if r.is_empty() => writeln!(out, "</g>"),
         Ink::Clip(r) => {
             writeln!(out, "<clipPath id=\"c{i}\"><path d=\"{}\"/></clipPath><g clip-path=\"url(#c{i})\">", ring(r))

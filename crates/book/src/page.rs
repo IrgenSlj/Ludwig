@@ -54,6 +54,8 @@ pub enum Ink {
     Dots { at: Vec<Point2>, r: f64 },
     /// The marks after it show only inside this closed ring, until an empty one.
     Clip(Vec<Point2>),
+    /// What follows multiplies with what lies under it, until this says no more.
+    Press(bool),
 }
 
 /// Why a sheet has no page.
@@ -137,6 +139,7 @@ fn ink(geom: &Geom, rect: &Rect) -> Result<Option<Ink>, Refused> {
         Geom::Rings(rings) => Ink::Fill { rings: rings.iter().map(|r| all(r)).collect(), even_odd: true },
         Geom::Dots { at, r } => Ink::Dots { at: all(at), r: *r },
         Geom::Clip(ring) => Ink::Clip(all(ring)),
+        Geom::Press(on) => Ink::Press(*on),
         Geom::Endless { .. } | Geom::Text { .. } | Geom::Image { .. } | Geom::Frame(_) | Geom::Lens { .. } => {
             return Ok(None);
         }

@@ -16,8 +16,8 @@ use crate::model::{
 };
 use crate::outline::{self, Kept, Node};
 use crate::pen::{Colour, Dash, Outline, Pen, Size};
-use crate::typed;
 use crate::{Dir2, Point2, Vec2};
+use crate::{screen, typed};
 use ludwig_plane::letter;
 
 /// A colour as `0xRRGGBBAA`.
@@ -91,6 +91,8 @@ pub enum Geom {
     Image { corners: [Point2; 4], hash: String },
     /// What follows shows only inside this closed ring, until an empty one.
     Clip(Vec<Point2>),
+    /// What follows is printed: each ink multiplies with what lies under it, until this says no more.
+    Press(bool),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -124,6 +126,7 @@ impl Part {
                 std::iter::once(place.apply(path.start()))
                     .chain(crate::hit::path_bounds(path, *place).into_iter().flat_map(|b| [b.min, b.max])),
             ),
+            Geom::Press(_) => Box::new(std::iter::empty()),
             Geom::Endless { at, .. } => Box::new(std::iter::once(*at)),
             Geom::Text { frame, corners, .. } => Box::new(frame.iter().chain(corners).copied()),
             Geom::Lens { c, r, .. } => Box::new([*c - Vec2::new(*r, *r), *c + Vec2::new(*r, *r)].into_iter()),
@@ -139,6 +142,7 @@ impl Part {
             Geom::Ink(p) => Geom::Ink(all(p)),
             Geom::Frame(p) => Geom::Frame(all(p)),
             Geom::Clip(p) => Geom::Clip(all(p)),
+            Geom::Press(on) => Geom::Press(*on),
             Geom::Rings(rings) => Geom::Rings(rings.iter().map(|r| all(r)).collect()),
             Geom::Stretches { rings, cut } => {
                 Geom::Stretches { rings: rings.iter().map(|r| all(r)).collect(), cut: *cut }
@@ -350,6 +354,9 @@ pub fn label(text: String, at: Point2, pen: Pen, units_per_px: f64) -> Vec<Part>
 pub fn hatch(f: &Hatch, pen: Pen, place: &dyn Fn(Point2) -> Point2, k: f64) -> Vec<Part> {
     if let Fill::Paper(cut) = &f.fill {
         return collage::parts(f, cut, pen, place, k);
+    }
+    if let Fill::Screen(pulled) = &f.fill {
+        return screen::parts(f, pulled, pen, place, k);
     }
     let c = colour(pen);
     let size: Size = pen.size;

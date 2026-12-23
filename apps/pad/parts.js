@@ -21,6 +21,7 @@ export function css(rgba) {
 export function build(parts) {
   return parts.map(({ kind, rgba, width, runs, text, hash, dash, start, closed, spans, both, at: from, along }) => {
     if (kind === KIND.ENDLESS) return { kind, colour: css(rgba), both, at: from, along };
+    if (kind === KIND.PRESS) return { kind, on: width === 1 };
     if (kind === KIND.IMAGE) {
       const [x0, y0, x1, y1, x2, y2, x3, y3] = runs[0];
       const path = new Path2D(); // its outline, drawn until its bytes arrive
@@ -189,6 +190,11 @@ export function draw(g, parts, px, pictures, outline) {
       // The parts after one show only inside it, until one without a path.
       case KIND.CLIP:
         if (p.path) g.save(), g.clip(p.path);
+        else g.restore();
+        break;
+      // The parts after one are ink on ink, until one that is off.
+      case KIND.PRESS:
+        if (p.on) g.save(), g.globalCompositeOperation = 'multiply';
         else g.restore();
         break;
       case KIND.IMAGE:

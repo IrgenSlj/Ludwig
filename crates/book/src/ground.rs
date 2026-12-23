@@ -193,12 +193,14 @@ pub fn in_ink(parts: &[Part], ink: Rgba) -> impl Iterator<Item = Part> {
 
 /// An item's parts as shown on dark paper: dark inks are shown light. Marks over an opaque light patch of the
 /// same item keep their colour, as does anything already light, and all of a paper that lies on the sheet with its
-/// shadow (a sticky note, a piece of a collage), or that gives light.
+/// shadow (a sticky note, a piece of a collage), or that gives light. A screen print is laid on it with inks that cover.
 pub fn on_dark(parts: &[Part]) -> Vec<Part> {
-    let own = parts.first().is_some_and(|p| p.colour == crate::collage::SHADOW);
+    let printed = |p: &Part| matches!(p.geom, Geom::Press(_));
+    let own = parts.first().is_some_and(|p| p.colour == crate::collage::SHADOW || printed(p));
     let mut over_light = own || crate::light::is(parts);
     parts
         .iter()
+        .filter(|p| !printed(p))
         .map(|p| {
             let light = lightness(p.colour) >= 128;
             if light && p.colour.0 & 0xff >= 0xc0 && matches!(p.geom, Geom::Rings(_)) {

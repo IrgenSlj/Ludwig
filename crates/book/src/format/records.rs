@@ -2,7 +2,6 @@
 //! […]}`); a field at its default is left out when written and taken as the default when absent.
 
 use super::fill::{read_way, write_way};
-use crate::Vec2;
 use crate::collage::Cutout;
 use crate::family::{Fit, Values};
 use crate::frame::Frame;
@@ -15,9 +14,11 @@ use crate::model::{
 };
 use crate::pen::{Opacity, Outline, StoredMedium};
 use crate::refs::{CurveRef, Ref};
+use crate::screen::Pulled;
 use crate::spans::SpanNames;
 use crate::title::{FIELDS, Title};
 use crate::view::Home;
+use crate::{Point2, Vec2};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::{Circle, Refusal};
 use ludwig_plane::path::{self, Span};
@@ -393,6 +394,7 @@ impl ToJson for Body {
                     Fill::Pattern(p) => o.field("pattern", p),
                     Fill::Section(s) => o.field("section", s),
                     Fill::Paper(c) => o.field("paper", &c.texture).field_if(!c.torn.is_empty(), "torn", &c.torn),
+                    Fill::Screen(p) => o.field("screen", &p.tone.map_or(Vec::new(), |t| t.to_vec())),
                 };
                 o.field("boundary", &h.boundary)
                     .field_if(!h.holes.is_empty(), "holes", &h.holes)
@@ -556,10 +558,15 @@ impl FromJson for Body {
                 Body::Path(p)
             }
             BodyKind::Hatch | BodyKind::Fill => Body::Hatch(Hatch {
-                fill: match (f.opt("section")?, f.opt("paper")?) {
-                    (Some(section), _) => Fill::Section(section),
-                    (None, Some(texture)) => Fill::Paper(Cutout { texture, torn: f.or("torn", Vec::new())? }),
-                    (None, None) => Fill::Pattern(f.req("pattern")?),
+                fill: match (f.opt("section")?, f.opt("paper")?, f.opt::<Vec<Point2>>("screen")?) {
+                    (Some(section), ..) => Fill::Section(section),
+                    (None, None, Some(run)) => Fill::Screen(match run[..] {
+                        [] => Pulled::default(),
+                        [from, to] => Pulled { tone: Some([from, to]) },
+                        _ => return Err(Error::new("a tone runs from one point to another").in_field("screen")),
+                    }),
+                    (None, Some(texture), _) => Fill::Paper(Cutout { texture, torn: f.or("torn", Vec::new())? }),
+                    (None, None, None) => Fill::Pattern(f.req("pattern")?),
                 },
                 boundary: f.req("boundary")?,
                 holes: f.or("holes", Vec::new())?,
@@ -744,6 +751,10 @@ mod tests {
             lettered: false,
             typed: false,
         }));
+        for tone in [None, Some([p(0.0, 1.0), p(4.0, 1.0)])] {
+            let ring = [p(0.0, 0.0), p(4.0, 0.0), p(4.0, 3.0)].map(|p| (p, false)).to_vec();
+            again(Body::Hatch(crate::screen::print(vec![ring], Pulled { tone }, 0.3)));
+        }
         again(Body::Note(Note::typed("Dear Sir,\nno.".into(), p(1.0, 1.0), 5.0)));
         again(Body::Note(Note::label("Hall\n12.5 m²".into(), p(1.0, 1.0), 5.0)));
         again(Body::Image(crate::model::Image { hash: "0f".repeat(32), w: 1280, h: 720 }));
