@@ -55,6 +55,7 @@ pub mod paint;
 pub mod paper;
 pub mod part;
 pub mod pen;
+mod place;
 pub mod placed;
 pub mod prints;
 pub mod reach;

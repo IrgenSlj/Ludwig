@@ -61,6 +61,7 @@ try {
   await on(tab, send, { do: 'mode', mode: '3d' });
   await on(tab, send, { do: 'pick', tool: 'subtract' });
   await until(tab, () => document.getElementById('hint').checkVisibility({ visibilityProperty: true }), Boolean, 'combine: 3D says what to pick');
+  await until(tab, () => Boolean(window.pad.solids.eye), Boolean, 'combine: 3D is drawn');
   /** A point of the 3D view where that part is under the pointer. */
   const seen = (name) => {
     const { solids } = window.pad;

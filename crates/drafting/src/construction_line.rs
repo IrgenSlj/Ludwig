@@ -105,6 +105,10 @@ impl Tool for Liner {
         self.from.is_some()
     }
 
+    fn latching(&self) -> bool {
+        false
+    }
+
     fn aided(&self) -> bool {
         true
     }

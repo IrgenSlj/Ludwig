@@ -69,7 +69,10 @@ try {
   await on(tab, send, { do: 'mode', mode: 'design' });
 
   await on(tab, send, { do: 'pick', tool: 'section' });
-  for (const at of [[0, -100], [0, 200], [-150, 100]]) await tab.click(...(await on(tab, place, ...at)));
+  for (const [says, ...at] of [['where the section line starts', 0, -100], ['where it ends', 0, 200], ['the side to look at', -150, 100]]) {
+    await until(tab, hint, (t) => t.includes(says), `revolve: the section asks for ${says}`);
+    await tab.click(...(await on(tab, place, ...at)));
+  }
   const sides = await until(tab, cut, (t) => t.split(' ').length >= 2, 'revolve: the section is made');
   check(/^-?\d+,-200,-?\d+,-100 /.test(sides) && /100,-?\d+,200$/.test(sides), `revolve: both sides are cut: ${sides}`);
   await on(tab, send, { do: 'undo' });

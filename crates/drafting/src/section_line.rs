@@ -172,6 +172,10 @@ impl Tool for Cutter {
         Status { choice: (!self.0.is_empty()).then_some([self.0.len(), 3]), ..Status::default() }
     }
 
+    fn latching(&self) -> bool {
+        false
+    }
+
     fn aided(&self) -> bool {
         false
     }

@@ -10,10 +10,12 @@ use ludwig_book::json;
 use ludwig_book::model::{Anchor, Body, Book, Definition, How, ItemId, PartId, Sheet};
 use ludwig_book::pen::Dash;
 use ludwig_book::section::{self, Cut, Loop, is_section, sections};
+use ludwig_drafting::ENTRIES;
 use ludwig_drafting::refs::TOL;
 use ludwig_plane::path::{Path, Span};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Phase;
+use ludwig_sketchbook::tool::catalogue::Kind;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -250,4 +252,11 @@ fn an_elevation_is_the_same_three_picks_and_brings_the_layer_of_hidden_lines_onc
     commit(&mut r, vec![Edit::DeletePart { id: PartId("frame".into()) }]);
     let why = run(&mut r, "elevation", r#"{"from":[600,0],"to":[600,9]}"#).unwrap_err();
     assert!(why.contains("no part to look at"), "{why}");
+}
+
+/// Two quick picks close together are two picks: no drafting tool puts the pen down on a double tap.
+#[test]
+fn no_drafting_tool_latches_the_pen() {
+    let latching = ENTRIES.iter().filter(|e| matches!(&e.kind, Kind::Plug(p) if (p.make)().latching()));
+    assert_eq!(latching.map(|e| e.id).collect::<Vec<_>>(), Vec::<&str>::new());
 }
