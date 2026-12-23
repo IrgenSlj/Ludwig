@@ -1,6 +1,7 @@
-//! Section by pick and by call (PLAN S1b): a line on a figure becomes a figure of its own, the parts cut upright along the
-//! line. The line only names the plane; the host's engine cuts, in the same step and after every change of the parts
-//! (decision "A section is a figure the engine fills").
+//! Section and Elevation by pick and by call (PLAN S1b, K4): a line on a figure becomes a figure of its own, the parts cut
+//! upright along the line, or seen from there. The line only names the plane; the host's engine cuts and looks, in the same
+//! step and after every change of the parts (decisions "A section is a figure the engine fills" and "An elevation is seen from
+//! a line of the plan").
 
 use crate::block::{named, pick};
 use crate::call::curves;
@@ -8,37 +9,78 @@ use crate::refs::{Ref, TOL};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Fields, Value};
+use ludwig_book::layer::LayerDef;
 use ludwig_book::model::{Anchor, SheetId, SheetKind};
 use ludwig_book::paint::{Geom, Part};
+use ludwig_book::pen::Dash;
 use ludwig_book::{placed, section};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::{Cx, Draft, Event, GUIDE, Outcome, Status, Tool};
 
-const NOT_A_FIGURE: &str = "a section is cut along a line of a figure, a sheet drawn in model mm";
-const NO_PART: &str = "the book has no part to cut yet: Extrude makes one";
-const NO_LINE: &str = "a section needs two points apart";
+/// What the two commands differ in.
+struct Kind {
+    name: &'static str,
+    anchor: fn(&SheetId, Frame) -> Anchor,
+    not_a_figure: &'static str,
+    no_part: &'static str,
+    no_line: &'static str,
+}
+
+static SECTION: Kind = Kind {
+    name: "Section",
+    anchor: section::anchor,
+    not_a_figure: "a section is cut along a line of a figure, a sheet drawn in model mm",
+    no_part: "the book has no part to cut yet: Extrude makes one",
+    no_line: "a section needs two points apart",
+};
+static ELEVATION: Kind = Kind {
+    name: "Elevation",
+    anchor: section::elevation,
+    not_a_figure: "an elevation is seen from a line of a figure, a sheet drawn in model mm",
+    no_part: "the book has no part to look at yet: Extrude makes one",
+    no_line: "an elevation needs two points apart",
+};
+/// How hidden lines are drawn until someone says otherwise, in hundredths of a mm.
+const HIDDEN_WEIGHT: u32 = 13;
 /// How long the arrows at the line's ends are, screen px.
 const ARROW_PX: f64 = 18.0;
 
 /// The plane of the figure in hand, when there is something to cut.
-fn ready<'a>(cx: &Cx<'a>) -> Result<&'a Frame, &'static str> {
-    let sheet = cx.book.sheet(cx.sheet).filter(|s| placed::is_figure(s)).ok_or(NOT_A_FIGURE)?;
-    let Anchor::View { frame, .. } = &sheet.head.anchor else { return Err(NOT_A_FIGURE) };
-    if cx.book.parts.iter().all(|p| p.meta.deleted) { Err(NO_PART) } else { Ok(frame) }
+fn ready<'a>(cx: &Cx<'a>, kind: &Kind) -> Result<&'a Frame, &'static str> {
+    let sheet = cx.book.sheet(cx.sheet).filter(|s| placed::is_figure(s)).ok_or(kind.not_a_figure)?;
+    let Anchor::View { frame, .. } = &sheet.head.anchor else { return Err(kind.not_a_figure) };
+    if cx.book.parts.iter().all(|p| p.meta.deleted) { Err(kind.no_part) } else { Ok(frame) }
 }
 
-fn make(cx: &mut Cx, from: Point2, to: Point2, name: Option<String>) -> Result<Vec<Edit>, String> {
-    let frame = section::upright(ready(cx)?, from, to).ok_or(NO_LINE)?;
-    let name = named(cx, "Section", name)?;
+fn make(cx: &mut Cx, kind: &Kind, [from, to]: [Point2; 2], name: Option<String>) -> Result<Vec<Edit>, String> {
+    let frame = section::upright(ready(cx, kind)?, from, to).ok_or(kind.no_line)?;
+    let name = named(cx, kind.name, name)?;
     let id = SheetId(format!("sheet-{}", cx.ids.item(None).0));
-    let anchor = section::anchor(&id, frame);
+    let anchor = (kind.anchor)(&id, frame);
     let add = Edit::AddSheet { id: id.clone(), name, kind: SheetKind::Paper, anchor };
     // Under all others: a book opens on the topmost sheet.
-    Ok(vec![add, Edit::MoveSheet { sheet: id, above: None }])
+    let mut edits = vec![add, Edit::MoveSheet { sheet: id, above: None }];
+    // One layer for all the hidden lines of the project, so one tap shows or hides them.
+    if std::ptr::eq(kind, &ELEVATION) && cx.layered && cx.book.layer_named(section::HIDDEN_LAYER, None).is_none() {
+        let new = LayerDef::new(section::HIDDEN_LAYER.into());
+        let def = LayerDef { weight: HIDDEN_WEIGHT, dash: Dash::Dashed, ..new };
+        edits.push(Edit::AddLayer { id: cx.ids.layer(cx.book), def });
+    }
+    Ok(edits)
 }
 
 /// `{"from": ref, "to": ref, "name": text}`: the parts cut upright along the line, seen from its right as it runs.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    along(args, cx, &SECTION)
+}
+
+/// The same arguments: the parts seen from the line, from its right as it runs. What lies before the line is left out, and
+/// a part it goes through is cut.
+pub(crate) fn elevation_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    along(args, cx, &ELEVATION)
+}
+
+fn along(args: &Value, cx: &mut Cx, kind: &Kind) -> Result<Vec<Edit>, String> {
     let f = Fields::of(args).map_err(|e| e.to_string())?;
     let end = |key: &str| {
         let at: Ref = f.req(key).map_err(|e| e.to_string())?;
@@ -46,15 +88,18 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     };
     let (from, to) = (end("from")?, end("to")?);
     let name = f.opt::<String>("name").map_err(|e| e.to_string())?;
-    make(cx, from, to, name)
+    make(cx, kind, [from, to], name)
 }
 
 /// Two picks give the line, a third the side that is looked at.
-#[derive(Default)]
-struct Cutter(Vec<Point2>);
+struct Cutter(Vec<Point2>, &'static Kind);
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(Cutter::default())
+    Box::new(Cutter(Vec::new(), &SECTION))
+}
+
+pub(crate) fn elevation_tool() -> Box<dyn Tool> {
+    Box::new(Cutter(Vec::new(), &ELEVATION))
 }
 
 /// The line as it runs with `side` on its left.
@@ -92,17 +137,17 @@ impl Cutter {
 
     fn choose(&mut self, at: Point2, cx: &mut Cx) -> Outcome {
         if let [a, b] = self.0[..] {
-            let [from, to] = seen([a, b], at);
             self.0.clear();
-            return make(cx, from, to, None).map_or_else(|_| Outcome::refusal(NO_LINE), Outcome::done);
+            let made = make(cx, self.1, seen([a, b], at), None);
+            return made.map_or_else(|_| Outcome::refusal(self.1.no_line), Outcome::done);
         }
         // What would refuse the third pick refuses the first.
-        if let Err(why) = ready(cx) {
+        if let Err(why) = ready(cx, self.1) {
             return Outcome::refusal(why);
         }
         let (at, _) = pick(at, self.0.first().copied(), cx);
         if self.0.first().is_some_and(|a| a.distance(at) <= TOL.mm()) {
-            return Outcome::refusal(NO_LINE);
+            return Outcome::refusal(self.1.no_line);
         }
         self.0.push(at);
         self.hover(at, cx)

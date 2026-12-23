@@ -51,7 +51,7 @@ pub fn block_anchor(id: &SheetId, frame: Frame) -> Anchor {
 
 /// Whether two views on one plane are one space to draw in.
 pub(crate) fn one_space(a: &str, b: &str) -> bool {
-    let own = |view: &str| view.starts_with(BLOCK) || view.starts_with(section::SECTION);
+    let own = |view: &str| view.starts_with(BLOCK) || section::own(view);
     a == b || !own(a) && !own(b)
 }
 

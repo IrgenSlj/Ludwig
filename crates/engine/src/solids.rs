@@ -11,14 +11,15 @@ use std::sync::Arc;
 
 use ludwig_book::Point2;
 use ludwig_book::frame::Frame;
-use ludwig_book::model::{Body, Book, Definition, Item, ItemId, Part, PartId, Path, Place};
+use ludwig_book::model::{Body, Book, Definition, Item, ItemId, Part, PartId, Path, Place, SheetId};
 use ludwig_book::refs::CurveRef;
-use ludwig_geometry::kernel::{DisplayMesh, FaceSource, KernelAdapter, SectionPlane, ShapeKey};
+use ludwig_book::section::Line;
+use ludwig_geometry::kernel::{DisplayMesh, FaceSource, KernelAdapter, SectionPlane, SeenLine, ShapeKey};
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile, Segment, SegmentId};
 use ludwig_geometry::units::PositiveDepthMm;
 use ludwig_geometry::{DVec2, DVec3};
-use ludwig_math::tol::Tol;
+use ludwig_math::tol::{RESOLUTION, Tol};
 use ludwig_plane::path::Span;
 use ludwig_plane::place::Motion;
 
@@ -26,6 +27,9 @@ use crate::build::{self, Solid};
 use crate::joined::{self, Half, Joined, With};
 use crate::region::{PartGeometry, Policy, Refusal, check_region};
 use crate::section::{self, Section};
+
+/// How far a part reaches past a plane that goes through it, mm.
+const THROUGH_MM: f64 = 10.0 * RESOLUTION;
 
 /// What a face of a part is: the figure's region at either end, or the side one of its curves swept.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -129,9 +133,16 @@ pub struct Solids {
     /// The last number given to a solid, and the one each part had that was shown.
     serial: u64,
     shown: HashMap<PartId, u64>,
+    names: HashMap<PartId, String>,
     /// Every live part that no other is made with, in the book's order.
     parts: Vec<(PartId, Result<Placed, Refusal>)>,
+    /// The lines of each elevation, and what they were made from.
+    pub(crate) elevations: HashMap<SheetId, Drawn>,
 }
+
+/// What an elevation is made from: its plane, and each part with the number of its solid and its places.
+pub(crate) type From = (Frame, Vec<(PartId, u64, Vec<Placement>)>);
+pub(crate) type Drawn = (From, Result<Vec<Line>, Refusal>);
 
 impl Solids {
     pub fn new(kernel: Box<dyn KernelAdapter>) -> Self {
@@ -142,7 +153,9 @@ impl Solids {
             joined: HashMap::new(),
             serial: 0,
             shown: HashMap::new(),
+            names: HashMap::new(),
             parts: Vec::new(),
+            elevations: HashMap::new(),
         }
     }
 
@@ -202,6 +215,7 @@ impl Solids {
             parts.push((id.clone(), placed.map_err(named)));
             shown.insert(id, serial);
         }
+        self.names = live.iter().map(|p| (p.id(), p.def.name.clone())).collect();
         (self.shown, self.parts) = (shown, parts);
         anew
     }
@@ -262,13 +276,57 @@ impl Solids {
         joined.or_else(|| self.built.get(id).map(|b| (&b.made, b.serial)))
     }
 
-    /// The exact cut of every part that has a solid, where it stands, by a plane of the world.
+    /// The parts that have a solid, each with its places and the number of what it is now.
+    pub(crate) fn standing(&self) -> Vec<(PartId, u64, Vec<Placement>)> {
+        let of = |(id, placed): &(PartId, Result<Placed, Refusal>)| {
+            Some((id.clone(), *self.shown.get(id)?, placed.as_ref().ok()?.places.clone()))
+        };
+        self.parts.iter().filter_map(of).collect()
+    }
+
+    /// The lines of the parts where they stand, as `view` shows them (`KernelAdapter::seen`); each says which of `parts` and
+    /// which of its places it is of.
+    pub(crate) fn seen(
+        &mut self,
+        parts: &[(PartId, u64, Vec<Placement>)],
+        view: &Placement,
+    ) -> Result<Vec<(usize, usize, SeenLine)>, Refusal> {
+        let (mut all, mut whose) = (Vec::new(), Vec::new());
+        for (i, (id, _, places)) in parts.iter().enumerate() {
+            let Some((Ok((shape, _)), _)) = self.made(id) else { continue };
+            for (n, place) in places.iter().enumerate() {
+                all.push((*shape, *place));
+                whose.push((i, n));
+            }
+        }
+        let lines = self.kernel.seen(&all, view).map_err(|e| (e.of.map(|of| whose[of].0), e.why));
+        match lines {
+            Ok(lines) => Ok(lines.into_iter().map(|l| (whose[l.of].0, whose[l.of].1, l)).collect()),
+            Err((of, why)) => Err((of.map(|i| parts[i].0.clone()), why)),
+        }
+        .map_err(|(of, why)| Refusal::new(why.code.as_str(), [self.called(of), why.detail].concat()))
+    }
+
+    /// A part's name before what is said of it.
+    fn called(&self, id: Option<PartId>) -> String {
+        id.and_then(|id| self.names.get(&id)).map_or_else(String::new, |name| format!("{name}: "))
+    }
+
+    /// The exact cut of every part that has a solid, where it stands, by a plane of the world. `through` leaves out what the
+    /// plane only touches.
     pub fn section(&mut self, plane: &SectionPlane) -> Result<Section, Refusal> {
+        self.section_of(plane, false)
+    }
+
+    pub(crate) fn section_of(&mut self, plane: &SectionPlane, through: bool) -> Result<Section, Refusal> {
         let (built, joined) = (&self.built, &self.joined);
         let made = |id| joined.get(id).map(|j| &j.made).or_else(|| built.get(id).map(|b| &b.made));
         let shape = |id| made(id).and_then(|m| m.as_ref().ok()).map(|(shape, _)| *shape);
         let parts = self.parts.iter().filter_map(|(id, placed)| Some((id, shape(id)?, placed.as_ref().ok()?)));
-        section::cut(self.kernel.as_mut(), parts, plane, self.policy.coincidence_tol_mm)
+        // What reaches through the plane does so by more than the kernel holds for one point.
+        let reach = if through { -THROUGH_MM } else { self.policy.coincidence_tol_mm };
+        section::cut(self.kernel.as_mut(), parts, plane, reach)
+            .map_err(|(of, why)| Refusal::new(why.code, [self.called(of), why.detail].concat()))
     }
 
     fn release(&mut self, old: Option<Made>) {

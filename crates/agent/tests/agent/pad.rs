@@ -157,6 +157,7 @@ fn the_rows_are_the_callable_catalogue() {
                 "block_type",
                 "copy_type",
                 "section",
+                "elevation",
                 "extrude",
                 "union",
                 "subtract",

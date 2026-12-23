@@ -78,16 +78,16 @@ pub struct Section {
 }
 
 /// Cuts every part where it stands by a plane of the world. `tol` is how far outside a part's bounds a plane still
-/// counts as touching it, in mm.
+/// counts as touching it, in mm; below zero, how far inside it must be.
 pub(crate) fn cut<'a>(
     kernel: &mut dyn KernelAdapter,
     parts: impl Iterator<Item = (&'a PartId, ShapeKey, &'a Placed)>,
     plane: &SectionPlane,
     tol: f64,
-) -> Result<Section, Refusal> {
+) -> Result<Section, (Option<PartId>, Refusal)> {
     let (origin, normal) = (DVec3::from_array(plane.origin), DVec3::from_array(plane.normal));
     let normal = normal.try_normalize().filter(|n| n.is_finite() && origin.is_finite());
-    let n = normal.ok_or_else(|| Refusal::new("not_a_plane", "a cut needs a finite point and a direction"))?;
+    let n = normal.ok_or_else(|| (None, Refusal::new("not_a_plane", "a cut needs a finite point and a direction")))?;
     let world = SectionPlane { origin: plane.origin, normal: n.to_array() };
     let offset = origin.dot(n);
     let (mut loops, mut dimensions) = (Vec::new(), Vec::new());
@@ -105,7 +105,9 @@ pub(crate) fn cut<'a>(
                 loops.extend(lay(raw));
                 continue;
             }
-            let raw = kernel.section(shape, &local).map_err(|e| Refusal::new(e.code.as_str(), e.detail))?;
+            let raw = kernel
+                .section(shape, &local)
+                .map_err(|e| (Some(part.clone()), Refusal::new(e.code.as_str(), e.detail)))?;
             let laid = lay(&raw);
             dimensions.extend(self::dimensions(&laid));
             loops.extend(laid);

@@ -8,6 +8,7 @@
 
 mod build;
 pub mod cut;
+mod elevation;
 mod joined;
 mod naming;
 mod region;

@@ -45,6 +45,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("block_type", &["type", "values", "rename", "remove"]),
     ("copy_type", &["items", "type", "values"]),
     ("section", &["from", "to", "name"]),
+    ("elevation", &["from", "to", "name"]),
     ("extrude", &["outline", "depth", "holes", "name", "origins"]),
     ("union", &["part", "with", "remove"]),
     ("subtract", &["part", "with", "remove"]),
@@ -186,7 +187,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "name",
-        r#"{"type":"string","minLength":1,"description":"What the part, the block, the section or the figure is called; which named value; another name for the layer, the print look or the kept view."}"#,
+        r#"{"type":"string","minLength":1,"description":"What the part, the block, the section, the elevation or the figure is called; which named value; another name for the layer, the print look or the kept view."}"#,
     ),
     (
         "origins",
@@ -272,11 +273,11 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "from",
-        r##"{"$ref":"#/$defs/ref","description":"Where the line starts that the parts are cut along, upright on this figure. The section is seen from its right as it runs, and shows what lies to its left."}"##,
+        r##"{"$ref":"#/$defs/ref","description":"Where the line starts that the parts are cut along, or seen from, upright on this figure. They are seen from its right as it runs: it shows what lies to its left."}"##,
     ),
     (
         "to",
-        r##"{"$ref":"#/$defs/ref","description":"Where it ends. It only sets the direction: the cut goes through every part it meets."}"##,
+        r##"{"$ref":"#/$defs/ref","description":"Where it ends. It only sets the direction: a section and an elevation are as wide as the model."}"##,
     ),
     (
         "at",

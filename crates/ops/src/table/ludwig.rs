@@ -65,6 +65,9 @@ pub static LAYER: C =
 pub static PLACE_VIEW: C = op("place_view", "Place view", F::Sheet, T::Draw, "PV");
 /// Cuts the parts along a line of a figure: a figure of its own, which follows them and a page can show.
 pub static SECTION: C = op("section", "Section", F::Sheet, T::Draw, "SEC");
+/// Shows the parts as seen from a line of a figure, hidden lines too: a figure of its own, which follows them and a page can
+/// show.
+pub static ELEVATION: C = op("elevation", "Elevation", F::Sheet, T::Draw, "EL");
 /// Makes a block of the selected items: a figure of its own, and a copy of it where they lay.
 pub static MAKE_BLOCK: C = on_selection("make_block", "Make block", "BL");
 /// Places a copy of a block, which follows it.
@@ -174,6 +177,7 @@ pub static ROWS: &[&C] = &[
     &AREA,
     &MEASURE,
     &SECTION,
+    &ELEVATION,
     &CHECK,
     &COMPARE,
     &OPTION,

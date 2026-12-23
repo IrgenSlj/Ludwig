@@ -194,8 +194,8 @@ impl Book {
             let of = sheet.id();
             let used = parts.iter().any(|p| p.def.of == of);
             let items = || sheet.live().filter(|i| named(&of, i)).cloned().collect();
-            // A section is cut by its sheet's plane, whatever is drawn on it.
-            ((used || section::is_section(sheet)) && !sheet.head.meta.deleted)
+            // A section or an elevation is made by its sheet's plane, whatever is drawn on it.
+            ((used || section::follows(sheet)) && !sheet.head.meta.deleted)
                 .then(|| Sheet { head: sheet.head.clone(), items: items() })
         };
         let sheets = self.sheets.iter().filter_map(least).collect();

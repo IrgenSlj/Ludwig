@@ -47,6 +47,8 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **Sections (S1b).** On the test site: with a part made, the key Section on a figure. To look at: its icon; three picks, the line's two ends and
   then the side to look at, with an arrow at each end; the cut in 0.50 mm lines without a hatch; "Section 1" in the list Model, and Place view
   to put it on a page. Until you say otherwise it stays.
+- **Elevations (K4).** On the test site: with a part made, the key Elevation on a plan. To look at: its icon; the same three picks as Section; hidden
+  lines dashed on a layer of their own; a line that goes through a part cuts it. Until you say otherwise they stay.
 - **Families (R5).** On the test site: open a block, then Blocks, Named value: pick the edge that stays, then the one that goes. Its sheet's Edit
   has the table of values and types; a copy that is picked has the type and the numbers beside the tool. To look at: the icon, the table,
   the names it gives by itself (width, height, radius), and "About the middle" for a window. Until you say otherwise they stay.

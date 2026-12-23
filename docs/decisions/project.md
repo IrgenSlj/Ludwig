@@ -304,3 +304,21 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** a table of properties fixed for each role (each office has its own); numbers with units in the record (a unit is said in the
   name until a list has to add them up); roles of the person's own (an exchange file could not say them; a property can).
 - **Would reverse:** a list that must sum a property across units.
+
+## An elevation is seen from a line of the plan (K4, V137, 2026-12-23)
+
+- **Decision.** Two picks on a figure name an upright plane and a third the side to look at, as for a section; a program gives the line alone.
+  The engine fills the figure with the lines of the parts behind that plane, exact lines and arcs, seen or hidden. It follows the
+  drawing, is held against a change by hand, and is shown by a page at 1:N, as a section is (decision "A section is a figure the engine fills").
+- **A part the line goes through is cut,** and what lies before the line is left out. A line along a part's own face only touches it.
+- **Names.** Each line is named by its part and the faces it lies between, and runs from its left or lower end, so what is measured on it
+  stays when the drawing moves.
+- **Looks.** What is cut 0.50 mm, what is seen 0.25 mm, what is hidden 0.13 mm and dashed. The first elevation brings the layer "Hidden
+  lines", one for the project, so one tap shows or hides them everywhere.
+- **Width in its own figure.** The lines of sections and elevations are as wide there as on paper at the finest standard scale at which the
+  whole is within 150 mm. They were 0.50 mm of the model before, which nobody sees on a house. A page keeps their own width.
+- **Refused by name:** a round part seen at a slant, until an edge can be an ellipse (F3).
+- **Evidence:** `crates/kernel/tests/kernel/seen.rs` and `seen_round.rs`, `crates/engine/tests/engine/elevations.rs`, `tools/pad-check/elevation.mjs`.
+- **Rejected:** the four sides of the model given at once (a plan at an angle has other sides, and each costs its lines in the book); lines
+  taken from the 3D view's triangles (no arcs, and no names to measure on).
+- **Would reverse:** a model whose lines are too many to keep in the book.

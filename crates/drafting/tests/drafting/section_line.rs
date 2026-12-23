@@ -1,5 +1,5 @@
 //! Section (S1b): a line on a figure becomes a figure of its own, the parts cut along it, by hand and by call alike, in the
-//! step of each change.
+//! step of each change; and Elevation (K4), the same line that the parts are seen from.
 
 use crate::rig::Rig;
 use crate::rig::framed::{commit, framed, sid};
@@ -8,6 +8,7 @@ use ludwig_book::edit::{Edit, follower};
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
 use ludwig_book::model::{Anchor, Body, Book, Definition, ItemId, PartId, Sheet};
+use ludwig_book::pen::Dash;
 use ludwig_book::section::{self, Cut, Loop, is_section, sections};
 use ludwig_drafting::refs::TOL;
 use ludwig_plane::path::{Path, Span};
@@ -126,10 +127,11 @@ fn cut(book: &Book) -> Vec<Cut> {
     let bar = [p(wide, 0.0), p(wide, 90.0), p(0.0, 90.0), p(0.0, 0.0)].map(|to| Span::Line { to });
     let path = Path::new(p(0.0, 0.0), &bar, TOL).unwrap();
     let of = |sheet: &Sheet| match wide > 2000.0 {
-        true => Cut { sheet: sheet.id(), loops: vec![], why: Some("too wide".into()) },
+        true => Cut { sheet: sheet.id(), loops: vec![], lines: vec![], why: Some("too wide".into()) },
         false => Cut {
             sheet: sheet.id(),
             loops: vec![Loop { part: PartId("frame".into()), place: 0, path: path.clone() }],
+            lines: vec![],
             why: None,
         },
     };
@@ -214,4 +216,38 @@ fn a_change_and_what_is_cut_anew_are_one_step_and_one_revision() {
     let saved = json::to_string(&r.pad.book().to_json());
     r.cmd(&format!(r#"{{"do":"load","book":{saved}}}"#));
     assert_eq!(bar(&r), Some(800.0));
+}
+
+#[test]
+fn an_elevation_is_the_same_three_picks_and_brings_the_layer_of_hidden_lines_once() {
+    let mut r = rig();
+    let (from, to) = (p(0.0, 0.0), p(1200.0, 0.0));
+    r.cmd(r#"{"do":"pick","tool":"elevation"}"#);
+    for at in [to, from, p(600.0, 100.0)] {
+        r.pick(at);
+    }
+    let at = section::upright(&Frame::plan(Point3::default()), from, to).unwrap();
+    assert_eq!(made(&r), [("Elevation 1".into(), at)], "{}", notice(&r));
+    let sheet = sections(r.pad.book()).next().unwrap().0;
+    assert!(section::is_elevation(sheet) && !is_section(sheet));
+    let hidden = |r: &Rig| {
+        let all: Vec<_> = r.pad.book().live_layers().map(|l| l.def.clone()).collect();
+        all.into_iter().filter(|l| l.name == section::HIDDEN_LAYER).collect::<Vec<_>>()
+    };
+    assert!(matches!(&hidden(&r)[..], [l] if l.dash == Dash::Dashed && l.weight == 13), "{:?}", hidden(&r));
+
+    let mut typed = rig();
+    run(&mut typed, "elevation", r#"{"from":[0,0],"to":[1200,0]}"#).unwrap();
+    assert_eq!((made(&typed), hidden(&typed)), (made(&r), hidden(&r)));
+    run(&mut r, "elevation", r#"{"from":[1300,2000],"to":[-100,2000],"name":"North"}"#).unwrap();
+    assert_eq!((made(&r).len(), hidden(&r).len()), (2, 1), "one layer for both");
+    r.cmd(r#"{"do":"undo"}"#);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert!(made(&r).is_empty() && hidden(&r).is_empty(), "one undo takes the layer along");
+
+    let why = run(&mut r, "elevation", r#"{"from":[600,0],"to":[600,0]}"#).unwrap_err();
+    assert!(why.contains("an elevation needs two points apart"), "{why}");
+    commit(&mut r, vec![Edit::DeletePart { id: PartId("frame".into()) }]);
+    let why = run(&mut r, "elevation", r#"{"from":[600,0],"to":[600,9]}"#).unwrap_err();
+    assert!(why.contains("no part to look at"), "{why}");
 }

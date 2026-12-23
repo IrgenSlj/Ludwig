@@ -297,7 +297,7 @@ are finished when PLAN's group 7 is; nothing in this table is built before a use
 | CNC and laser | Exact loops with holes, an offset that keeps arcs, and the side and order of a cut as data | Loops and the offset of one path hold. Islands come with F2; a machine's file is a writer beside DXF |
 
 **How the two join.** Neither edits the other: both follow the book. Today an outline goes up into a solid and a section comes
-back as paths. Two joints are missing. A body seen from a side comes back as paths, each with the names of the faces it lies between (K4; the kernel's part is built).
+back as paths. Two joints are missing. A body seen from a side comes back as paths, each with the names of the faces it lies between (K4).
 A picked face becomes the plane of a new outline, which needs the lasting names of L6.
 
 ## Not in scope

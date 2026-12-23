@@ -1,0 +1,274 @@
+//! Elevations as figures of the book (K4): parts seen from a line of the plan, what is hidden behind them, on a page, and
+//! following the drawing.
+
+use crate::linked::{Rig, add, iid, p, pid, polyline, sid};
+use ludwig_book::cache::Derived;
+use ludwig_book::edit::Edit;
+use ludwig_book::frame::Frame;
+use ludwig_book::json;
+use ludwig_book::layer::{LayerDef, LayerId};
+use ludwig_book::model::{Anchor, Body, Book, Definition, Dimension, Item, Number, Pen, Place, Rect, SheetKind, View};
+use ludwig_book::pen::Dash;
+use ludwig_book::placed::{Seen, seen_as};
+use ludwig_book::refs::CurveRef;
+use ludwig_book::section::{self, Cut, elevation, upright};
+use ludwig_book::{Point2, Point3, Vec2, Vec3};
+use ludwig_math::tol::Tol;
+use ludwig_plane::curve::Circle;
+use ludwig_plane::path::{self, Span};
+use ludwig_plane::snap::On;
+
+const PLAN: Frame =
+    Frame::Plane { origin: Point3::new(0.0, 0.0, 0.0), u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, 1.0, 0.0) };
+
+fn facade(id: &str, from: Point2, to: Point2) -> Edit {
+    let anchor = elevation(&sid(id), upright(&PLAN, from, to).unwrap());
+    Edit::AddSheet { id: sid(id), name: id.into(), kind: SheetKind::Paper, anchor }
+}
+
+fn part(name: &str, outline: &str, depth: f64) -> Edit {
+    let def = Definition {
+        name: name.into(),
+        of: sid("plan"),
+        outline: iid(outline),
+        holes: vec![],
+        depth,
+        places: vec![PLAN],
+        with: vec![],
+        halves: vec![],
+        about: Default::default(),
+    };
+    Edit::AddPart { id: pid(name), def }
+}
+
+fn rectangle(a: [f64; 2], b: [f64; 2]) -> path::Path {
+    polyline(&[p(a[0], a[1]), p(b[0], a[1]), p(b[0], b[1]), p(a[0], b[1]), p(a[0], a[1])])
+}
+
+/// A low wall, 1 m high, before a house of 4 by 3 m that is 2.5 m high, seen from the front with the line's left end at 0.
+fn rig() -> Rig {
+    let mut r = Rig::new();
+    r.edit(vec![Edit::DeletePart { id: pid("frame") }]);
+    r.edit(vec![
+        add("house", rectangle([1000.0, 2000.0], [5000.0, 5000.0])),
+        add("wall", rectangle([0.0, 1000.0], [3000.0, 1200.0])),
+        part("house", "house", 2500.0),
+        part("wall", "wall", 1000.0),
+        facade("a", p(0.0, 0.0), p(6000.0, 0.0)),
+    ]);
+    assert!(r.recut());
+    r
+}
+
+/// Every line an engine made on a sheet, by its id, with its ends.
+fn lines(book: &Book, sheet: &str) -> Vec<(String, [f64; 4])> {
+    let ends = |i: &Item| match &i.body {
+        Body::Path(p) => {
+            let (a, b) = (p.path.start(), p.path.spans().last().unwrap().to());
+            [a.x, a.y, b.x, b.y]
+        }
+        other => panic!("{other:?}"),
+    };
+    let live = book.sheet(&sid(sheet)).unwrap().live().filter(|i| i.meta.id.contains('/'));
+    let mut all: Vec<_> = live.map(|i| (i.meta.id.clone(), ends(i))).collect();
+    ludwig_math::sorted::sort_by(&mut all, |a, b| a.0.cmp(&b.0));
+    all
+}
+
+fn line(book: &Book, id: &str) -> [f64; 4] {
+    let all = lines(book, "a");
+    all.iter().find(|l| l.0 == id).unwrap_or_else(|| panic!("no {id} in {all:?}")).1
+}
+
+#[test]
+fn a_line_on_the_plan_shows_what_is_seen_and_what_is_hidden_by_the_names_of_the_faces() {
+    let r = rig();
+    // The outlines run along the bottom, the right, the top and the left: spans 0 to 3; `start` lies on the ground.
+    let must = [
+        ("hidden/house/0/house.0+house.3/0", [1000.0, 0.0, 1000.0, 1000.0]),
+        ("hidden/house/0/house.0+start/0", [1000.0, 0.0, 3000.0, 0.0]),
+        ("seen/house/0/end+house.0/0", [1000.0, 2500.0, 5000.0, 2500.0]),
+        ("seen/house/0/house.0+house.1/0", [5000.0, 0.0, 5000.0, 2500.0]),
+        ("seen/house/0/house.0+house.3/0", [1000.0, 1000.0, 1000.0, 2500.0]),
+        ("seen/house/0/house.0+start/0", [3000.0, 0.0, 5000.0, 0.0]),
+        ("seen/wall/0/end+wall.0/0", [0.0, 1000.0, 3000.0, 1000.0]),
+        ("seen/wall/0/start+wall.0/0", [0.0, 0.0, 3000.0, 0.0]),
+        ("seen/wall/0/wall.0+wall.1/0", [3000.0, 0.0, 3000.0, 1000.0]),
+        ("seen/wall/0/wall.0+wall.3/0", [0.0, 0.0, 0.0, 1000.0]),
+    ];
+    // The house's foot lies on the wall's and behind it, so there the wall's is the one drawn.
+    let must: Vec<_> = must.iter().filter(|m| m.0 != "hidden/house/0/house.0+start/0").collect();
+    let is = lines(&r.book, "a");
+    assert_eq!(is.iter().map(|l| l.0.as_str()).collect::<Vec<_>>(), must.iter().map(|m| m.0).collect::<Vec<_>>());
+    for (l, m) in is.iter().zip(must) {
+        assert!(l.1.iter().zip(m.1).all(|(a, b)| (a - b).abs() < 1e-9), "{l:?} is not {m:?}");
+    }
+    let sheet = r.book.sheet(&sid("a")).unwrap();
+    assert_eq!(seen_as(sheet), Some(Seen::Elevation));
+    let look = |id: &str| r.book.pen(sheet.item(&iid(id)).unwrap());
+    let (seen, hidden) = (look("seen/wall/0/end+wall.0/0"), look("hidden/house/0/house.0+house.3/0"));
+    assert!(seen.dash == Dash::Solid && hidden.dash == Dash::Dashed && hidden.size < seen.size);
+
+    // From behind the house hides the wall, and what is on the right is on the left.
+    let mut r = r;
+    r.edit(vec![facade("back", p(6000.0, 6000.0), p(0.0, 6000.0))]);
+    assert!(r.recut());
+    let back = lines(&r.book, "back");
+    let of = |id: &str| back.iter().find(|l| l.0 == id).map(|l| l.1);
+    assert_eq!(of("seen/house/0/end+house.2/0"), Some([1000.0, 2500.0, 5000.0, 2500.0]));
+    assert_eq!(of("hidden/wall/0/end+wall.2/0"), Some([3000.0, 1000.0, 5000.0, 1000.0]), "{back:?}");
+    assert_eq!(of("seen/wall/0/end+wall.2/0"), Some([5000.0, 1000.0, 6000.0, 1000.0]));
+}
+
+#[test]
+fn it_follows_the_drawing_in_the_same_step_and_keeps_what_is_measured_on_it() {
+    let mut r = rig();
+    let (a, b) = (p(5000.0, 0.0), p(5000.0, 2500.0));
+    let end = |t| On::End { curve: CurveRef { item: iid("seen/house/0/house.0+house.1/0"), span: 0 }, t };
+    let on = Box::new([Some(end(0.0)), Some(end(1.0)), None]);
+    let body = Dimension { on, number: Number::Plain, ..Dimension::new(a, b, String::new(), 60.0, 1.0) };
+    r.edit(vec![Edit::Add {
+        sheet: sid("a"),
+        id: iid("d"),
+        pen: Pen::default(),
+        layer: None,
+        body: Body::Dimension(body),
+    }]);
+    let was = lines(&r.book, "a");
+    assert!(!r.recut(), "what is right already changes nothing");
+    let higher = |depth| match part("house", "house", depth) {
+        Edit::AddPart { id, def } => Edit::SetPart { id, def },
+        _ => unreachable!(),
+    };
+    r.edit(vec![higher(3100.0)]);
+    assert!(r.recut());
+    let Body::Dimension(d) = &r.book.sheet(&sid("a")).unwrap().item(&iid("d")).unwrap().body else { panic!() };
+    assert!(!d.unresolved && d.text == "3100", "{d:?}");
+    let now = lines(&r.book, "a");
+    assert_eq!(lines(&Book::from_json(&r.book.to_json()).unwrap(), "a"), now, "kept in the file");
+    r.undo();
+    assert_eq!(lines(&r.book, "a"), was, "one undo takes the part and its elevation back");
+    assert!(!r.recut());
+
+    // Ink elsewhere asks nothing of the kernel; a part that is moved does.
+    r.edit(vec![add("ink", polyline(&[p(0.0, 0.0), p(5.0, 5.0)]))]);
+    assert!(!r.recut());
+    r.edit(vec![Edit::Place { sheet: sid("plan"), id: iid("wall"), place: Place::translate(Vec2::new(500.0, 0.0)) }]);
+    assert!(r.recut());
+    assert_eq!(line(&r.book, "seen/wall/0/end+wall.0/0"), [500.0, 1000.0, 3500.0, 1000.0]);
+    // A line of an elevation is no more moved by hand than one of a section.
+    let why = r.refused(Edit::Delete { sheet: sid("a"), id: iid("seen/wall/0/end+wall.0/0") });
+    assert!(why.contains("change the drawing"), "{why}");
+}
+
+#[test]
+fn hidden_lines_go_on_their_layer_when_the_book_has_it() {
+    let mut r = Rig::new();
+    let def = LayerDef { weight: 13, dash: Dash::Dashed, ..LayerDef::new(section::HIDDEN_LAYER.into()) };
+    r.edit(vec![
+        Edit::AddLayer { id: LayerId("h".into()), def: def.clone() },
+        // Behind the first row of frames, seen from the front.
+        facade("a", p(0.0, -100.0), p(4000.0, -100.0)),
+    ]);
+    assert!(r.recut());
+    let sheet = r.book.sheet(&sid("a")).unwrap();
+    let on = |i: &Item| i.on.as_ref().map(|o| o.layer.0.clone());
+    let of = |kind: &str| sheet.live().filter(|i| i.meta.id.starts_with(kind)).map(on).collect::<Vec<_>>();
+    assert!(!of("hidden/").is_empty() && of("hidden/").iter().all(|l| l.as_deref() == Some("h")));
+    assert!(!of("seen/").is_empty() && of("seen/").iter().all(Option::is_none));
+    // Shut, the layer takes them all out of sight.
+    r.edit(vec![Edit::SetLayer { id: LayerId("h".into()), def: LayerDef { hidden: true, ..def } }]);
+    assert!(!r.recut());
+}
+
+#[test]
+fn a_line_through_a_part_cuts_it_and_one_along_its_face_does_not() {
+    let mut r = rig();
+    // Along the front of the house: the wall lies before it and is gone, the house is seen and not cut.
+    r.edit(vec![facade("face", p(0.0, 2000.0), p(6000.0, 2000.0))]);
+    assert!(r.recut());
+    let ids = |r: &Rig, sheet: &str| lines(&r.book, sheet).into_iter().map(|l| l.0).collect::<Vec<_>>();
+    let on = ids(&r, "face");
+    assert!(on.len() == 4 && on.iter().all(|id| id.starts_with("seen/house/")), "{on:?}");
+    // Through the house: a heavy outline, and nothing behind it but its own back, which the cut hides.
+    r.edit(vec![facade("through", p(0.0, 3000.0), p(6000.0, 3000.0))]);
+    assert!(r.recut());
+    assert_eq!(ids(&r, "through"), ["cut/house/0/0"]);
+}
+
+#[test]
+fn a_round_part_shows_its_outline_and_one_that_leans_is_refused_by_the_parts_name() {
+    let mut r = rig();
+    let round = Circle::new(p(4000.0, 800.0), 200.0, Tol::RESOLUTION).unwrap();
+    r.edit(vec![
+        add("disc", path::Path::from_circle(round, Tol::RESOLUTION).unwrap()),
+        part("Column", "disc", 2000.0),
+        Edit::AddSheet {
+            id: sid("top"),
+            name: "top".into(),
+            kind: SheetKind::Paper,
+            anchor: elevation(&sid("top"), Frame::plan(Point3::new(0.0, 0.0, 9000.0))),
+        },
+    ]);
+    assert!(r.recut());
+    let column = |r: &Rig, sheet: &str| {
+        lines(&r.book, sheet).into_iter().filter(|l| l.0.contains("/Column/")).collect::<Vec<_>>()
+    };
+    let sides: Vec<_> = column(&r, "a").into_iter().filter(|l| l.1[0] == l.1[2]).map(|l| l.1[0]).collect();
+    assert_eq!(sides, [3800.0, 4200.0], "{:?}", column(&r, "a"));
+    // From above it is a circle, in arcs.
+    let sheet = r.book.sheet(&sid("top")).unwrap();
+    let arcs: Vec<_> = sheet.live().filter(|i| i.meta.id.starts_with("seen/Column/")).collect();
+    let arc = |i: &Item| matches!(&i.body, Body::Path(q) if q.path.spans().all(|s| matches!(s, Span::Arc { center, .. } if center.distance(p(4000.0, 800.0)) < 1e-9)));
+    assert!(!arcs.is_empty() && arcs.iter().all(|i| arc(i)));
+
+    let leans = Frame::Plane { origin: Point3::ORIGIN, u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, 0.8, 0.6) };
+    let Edit::AddPart { id, def } = part("Column", "disc", 2000.0) else { unreachable!() };
+    r.edit(vec![Edit::SetPart { id, def: Definition { places: vec![leans], ..def } }]);
+    let cuts = r.solids.cuts(&r.book);
+    let why = cuts.iter().find(|c| c.sheet == sid("a")).unwrap().why.clone().unwrap();
+    assert!(why.starts_with("Column: ") && why.contains("at a slant"), "{why}");
+}
+
+#[test]
+fn a_page_shows_it_to_scale_and_the_parts_alone_are_enough() {
+    let mut r = rig();
+    let view = Body::View(View::whole(sid("a"), 50.0));
+    r.edit(vec![
+        Edit::AddSheet { id: sid("page"), name: "Page".into(), kind: SheetKind::Paper, anchor: Anchor::PAGE },
+        Edit::Add { sheet: sid("page"), id: iid("v"), pen: Pen::default(), layer: None, body: view },
+    ]);
+    let item = r.book.sheet(&sid("page")).unwrap().item(&iid("v")).unwrap().clone();
+    let b = Derived::of(&r.book, &item).bounds.unwrap();
+    let b = Rect { min: b.min, max: b.max };
+    assert!((b.max.x - b.min.x - 5000.0 / 50.0 - 0.25).abs() < 0.01, "{b:?}");
+    let least = r.book.of_parts();
+    let all = r.solids.cuts(&r.book);
+    r.solids.follow(&least);
+    assert_eq!(r.solids.cuts(&least), all);
+    assert_eq!(json::from_str::<Vec<Cut>>(&json::to_string(&all)).unwrap(), all, "to the bit");
+}
+
+#[test]
+fn its_lines_are_as_wide_as_on_paper_at_the_scale_that_suits_its_size() {
+    // A line of 0.25 mm drawn in model mm is not seen on a house: it is drawn as on a sheet at 1:50.
+    let scales = |r: &Rig| {
+        let mut all: Vec<f64> = Vec::new();
+        for item in r.book.sheet(&sid("a")).unwrap().live() {
+            let Body::Path(path) = &item.body else { panic!() };
+            all.push(path.scale * 96.0 / 25.4);
+        }
+        ludwig_math::sorted::sort_by(&mut all, f64::total_cmp);
+        all.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
+        all.iter().map(|n| n.round()).collect::<Vec<_>>()
+    };
+    let mut r = rig();
+    assert_eq!(scales(&r), [50.0]);
+    // A town's length away, all of them follow, and one that is made later is as wide as the rest.
+    r.edit(vec![
+        add("far", rectangle([100_000.0, 2000.0], [104_000.0, 5000.0])),
+        Edit::AddPart { id: pid("far"), def: Definition { outline: iid("far"), ..r.book.parts[1].def.clone() } },
+    ]);
+    assert!(r.recut());
+    assert_eq!(scales(&r), [1000.0]);
+}

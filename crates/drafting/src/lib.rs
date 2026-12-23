@@ -65,7 +65,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 43] = [
+pub static ENTRIES: [Entry; 44] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -520,6 +520,22 @@ pub static ENTRIES: [Entry; 43] = [
             controls: &[],
             makes: None,
             call: Some(Call::new(section_line::call, r#"{"from":[600,-100],"to":[600,1600],"name":"Section A"}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "elevation",
+        cmd: &ludwig::ELEVATION,
+        name: "Elevation",
+        kind: Kind::Plug(Plug {
+            id: "exact_elevation",
+            make: section_line::elevation_tool,
+            controls: &[],
+            makes: None,
+            call: Some(Call::new(
+                section_line::elevation_call,
+                r#"{"from":[-100,-500],"to":[1300,-500],"name":"South"}"#,
+            )),
         }),
         medium: None,
     },

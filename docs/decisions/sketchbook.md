@@ -291,7 +291,8 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   module from 216,908 to 221,086 B and the files module, which reads and writes the same record, from 195,883 to 196,785 B. The guards go to
   480, 224 and 200 KiB. Numbers in a sentence are written by the book's own writer: the standard one would have cost 9 KB.
 - **Raised (K4, 2026-12-23):** bodies seen from a side took the solid module from 223,870 to 235,515 B, and the elevations the engine
-  makes of them to 242,892 B. No new dependency: 25 KB of the raw code is the views' own. The guard goes to 240 KiB.
+  makes of them to 242,892 B. No new dependency: 25 KB of the raw code is the views' own. The guard goes to 240 KiB. The command took
+  the drafting module to 480,688 B, within its guard.
 - **Left as it is:** the pad holds the changes only Ludwig makes (5.7 KB), as leaving them out would split one document's rules in two.
 
 ## Ludwig Pad reads and writes its JSON itself, and floats round-trip exactly (2026-12-12)

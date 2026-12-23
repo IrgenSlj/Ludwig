@@ -1,10 +1,10 @@
-//! The sections of the book, cut: each loop an exact path in the section's own x and y, as the book keeps it.
+//! The sections and elevations of the book, cut: each loop an exact path in the section's own x and y, as the book keeps it.
 
 use ludwig_book::Point2;
 use ludwig_book::edit::{self, Follower};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::Book;
-use ludwig_book::section::{Cut, Loop, sections};
+use ludwig_book::section::{Cut, Loop, is_elevation, sections};
 use ludwig_geometry::kernel::{KernelAdapter, SectionPlane};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Circle;
@@ -29,23 +29,31 @@ impl Solids {
     /// Every live section of `book`, cut from the solids as of the last [`Solids::follow`].
     pub fn cuts(&mut self, book: &Book) -> Vec<Cut> {
         let all = sections(book).map(|(sheet, frame)| {
-            let (loops, why) = match self.cut(frame) {
-                Ok(loops) => (loops, None),
-                Err(why) => (Vec::new(), Some(why.detail)),
+            let through = is_elevation(sheet);
+            let made = self.cut(frame, through).and_then(|loops| {
+                let lines = if through { self.elevation(&sheet.id(), frame)? } else { Vec::new() };
+                Ok((loops, lines))
+            });
+            let (loops, lines, why) = match made {
+                Ok((loops, lines)) => (loops, lines, None),
+                Err(why) => (Vec::new(), Vec::new(), Some(why.detail)),
             };
-            Cut { sheet: sheet.id(), loops, why }
+            Cut { sheet: sheet.id(), loops, lines, why }
         });
-        all.collect()
+        let all = all.collect();
+        self.elevations.retain(|id, _| book.sheet(id).is_some_and(|s| !s.head.meta.deleted));
+        all
     }
 
-    fn cut(&mut self, frame: &Frame) -> Result<Vec<Loop>, Refusal> {
+    /// An elevation is cut where a part reaches through its plane; one that begins there is only seen.
+    fn cut(&mut self, frame: &Frame, through: bool) -> Result<Vec<Loop>, Refusal> {
         let Frame::Plane { origin, u, v } = *frame else {
             return Err(Refusal::new("not_a_plane", "a section cuts by a plane"));
         };
         // A cut keeps the solid on the side its normal points to: what lies behind the plane as it is looked at.
         let into = v.cross(u);
         let plane = SectionPlane { origin: [origin.x, origin.y, origin.z], normal: [into.x, into.y, into.z] };
-        let section = self.section(&plane)?;
+        let section = self.section_of(&plane, through)?;
         if !section.exact {
             return Err(Refusal::new("not_exact", "the cut has a curve that is neither a line nor an arc"));
         }

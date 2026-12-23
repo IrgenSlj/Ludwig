@@ -205,7 +205,7 @@ pub static DESIGN: Profile = Profile {
         &Group { id: "area", name: "Area", rows: &[&l::AREA] },
         // Made from an outline that is picked on the drawing; a program without 3D does not show it.
         &Group { id: "solids", name: "Solids", rows: SOLIDS },
-        &Group { id: "issue", name: "Issue", rows: &[&s::EDIT_PAPER, &l::PLACE_VIEW, &l::SECTION] },
+        &Group { id: "issue", name: "Issue", rows: &[&s::EDIT_PAPER, &l::PLACE_VIEW, &l::SECTION, &l::ELEVATION] },
     ],
     awake: true,
     alone: None,
