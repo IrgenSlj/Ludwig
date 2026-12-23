@@ -1,0 +1,134 @@
+//! How far apart two bodies are, against closed forms and against points strewn over both.
+
+use crate::rig::{Round, circle, moved, prism, rect, round_prism, star, straight};
+use crate::round_booleans::place;
+use crate::turns::{about_y, half, outline};
+use ludwig_kernel::{Body, Fineness, Gap, Stand, gap, stand};
+use ludwig_math::transform::Transform;
+use ludwig_math::vec::{Dir3, Point3, Vec3};
+use proptest::prelude::*;
+use std::f64::consts::PI;
+
+fn slab(x: f64, y: f64, z: f64) -> Body {
+    Body::new(prism(&rect(x, y, x + 10.0, y + 10.0), &[], z, 10.0)).unwrap()
+}
+
+fn pin(x: f64, y: f64, r: f64) -> Body {
+    Body::new(round_prism(&circle(x, y, r), &[], 0.0, 40.0)).unwrap()
+}
+
+fn ball(r: f64, at: Vec3) -> Body {
+    about_y(&[half(r, 0.0)], None).unwrap().body.placed(&Transform::translation(at)).unwrap()
+}
+
+fn apart(a: &Body, b: &Body) -> f64 {
+    let there = gap(a, b).unwrap();
+    let back = gap(b, a).unwrap();
+    assert!((there.distance - back.distance).abs() < 1e-7, "{there:?} {back:?}");
+    assert_eq!(there.at[0].distance(there.at[1]), there.distance);
+    there.distance
+}
+
+fn close(a: f64, b: f64) {
+    assert!((a - b).abs() <= 1e-7, "{a} for {b}");
+}
+
+#[test]
+fn the_smallest_distance_by_its_formula() {
+    let here = slab(0.0, 0.0, 0.0);
+    // Face to face, edge to edge, corner to corner.
+    close(apart(&here, &slab(13.0, 0.0, 0.0)), 3.0);
+    close(apart(&here, &slab(13.0, 14.0, 0.0)), 5.0);
+    close(apart(&here, &slab(12.0, 13.0, 16.0)), 7.0);
+    // A pin by a flat face, by a corner, by a pin, across a pin and in a bore.
+    close(apart(&here, &pin(20.0, 5.0, 4.0)), 6.0);
+    close(apart(&here, &pin(13.0, 14.0, 4.0)), 1.0);
+    let post = pin(0.0, 0.0, 300.0);
+    close(apart(&post, &pin(600.0, 800.0, 200.0)), 500.0);
+    let to = |b: Body, x: f64, y: f64, z: f64| b.placed(&Transform::translation(Vec3::new(x, y, z))).unwrap();
+    let tipped =
+        |b: Body, angle: f64| b.placed(&Transform::rotation(Point3::new(0.0, 0.0, 0.0), Dir3::X, angle)).unwrap();
+    let beam = to(tipped(to(pin(0.0, 0.0, 3.0), 0.0, 0.0, -20.0), 63.0), 9.0, 0.0, 20.0);
+    close(apart(&pin(0.0, 0.0, 4.0), &beam), 2.0);
+    let pipe = Body::new(round_prism(&circle(0.0, 0.0, 9.0), &[circle(0.0, 0.0, 6.0)], 0.0, 40.0)).unwrap();
+    close(apart(&pipe, &pin(1.5, 0.0, 4.0)), 0.5);
+    close(apart(&pipe, &pin(0.0, 0.0, 4.0)), 2.0);
+    // Balls, a ball in a corner's way, and a ball by a cone's side: 3 to 4 to 5.
+    close(apart(&ball(5.0, Vec3::ZERO), &ball(2.0, Vec3::new(6.0, 8.0, 0.0))), 3.0);
+    close(apart(&here, &ball(1.0, Vec3::new(12.0, 13.0, 16.0))), 6.0);
+    let cone = about_y(&[straight(&vec![(0.0, 0.0), (3.0, 0.0), (0.0, 4.0)])], None).unwrap().body;
+    close(apart(&cone, &ball(1.0, Vec3::new(1.5 + 4.0, 2.0 + 3.0, 0.0))), 4.0);
+    close(apart(&cone, &ball(1.0, Vec3::new(0.0, 7.0, 0.0))), 2.0);
+    // A ring, and a pin that goes through it off its middle.
+    let ring = about_y(&[circle(20.0, 0.0, 5.0)], None).unwrap().body;
+    let through = tipped(to(pin(3.0, 0.0, 4.0), 0.0, 0.0, -20.0), 90.0);
+    close(apart(&ring, &through), 8.0);
+}
+
+#[test]
+fn two_bodies_stand_apart_touch_or_clash() {
+    let here = slab(0.0, 0.0, 0.0);
+    let volume = |b: &Body| match stand(&here, b).unwrap() {
+        Stand::Clashing(both) => both.body.measures().volume,
+        other => panic!("{other:?}"),
+    };
+    close(volume(&slab(9.0, 8.0, 7.0)), 6.0);
+    // One wholly in the other, and one gone through.
+    close(volume(&ball(2.0, Vec3::new(5.0, 5.0, 5.0))), 32.0 / 3.0 * PI);
+    close(volume(&pin(5.0, 5.0, 2.0)), 40.0 * PI);
+    for touching in [slab(10.0, 0.0, 0.0), slab(10.0, 10.0, 0.0), slab(10.0, 10.0, 10.0), pin(12.0, 5.0, 2.0)] {
+        let found = stand(&here, &touching).unwrap();
+        assert!(matches!(found, Stand::Touching(Gap { distance, .. }) if distance <= 1e-6), "{found:?}");
+    }
+    assert!(matches!(stand(&here, &slab(10.0, 0.0, 10.5)), Some(Stand::Apart(g)) if g.distance == 0.5));
+    // A pin that goes in at a slant: they meet, and how much they share is not told.
+    let lean = Transform::rotation(Point3::new(5.0, 5.0, 5.0), Dir3::X, 17.0);
+    let found = stand(&here, &pin(5.0, 5.0, 2.0).placed(&lean).unwrap());
+    assert!(matches!(found, Some(Stand::Unjudged(_))), "{found:?}");
+}
+
+/// The nearest two of many points of both.
+fn strewn(a: &Body, b: &Body) -> f64 {
+    let all = |b: &Body| {
+        let drawing = b.draw(Fineness { bow: 0.05, turn: 0.2 }).unwrap();
+        let points: Vec<Point3> = drawing.faces.iter().flat_map(|f| f.points.iter().copied()).collect();
+        points
+    };
+    let (p, q) = (all(a), all(b));
+    p.iter().flat_map(|p| q.iter().map(|q| p.distance(*q))).fold(f64::INFINITY, f64::min)
+}
+
+/// A random body near the origin.
+fn body() -> impl Strategy<Value = Body> {
+    let sharp = proptest::collection::vec(10.0..40.0f64, 3..8).prop_map(|r| prism(&star(&r), &[], -10.0, 20.0));
+    let round = (5.0..30.0f64, 5.0..40.0f64).prop_map(|(r, h)| round_prism(&circle(0.0, 0.0, r), &[], 0.0, h));
+    let flat = (prop_oneof![sharp, round], place()).prop_map(|(d, at)| Body::new(moved(d, &at)).ok());
+    let turned = (outline(), place()).prop_map(|(r, at)| {
+        let made = about_y(std::slice::from_ref::<Round>(&r), None).ok()?;
+        made.body.placed(&at).ok()
+    });
+    prop_oneof![3 => flat, 1 => turned].prop_filter_map("no solid", |b| b)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { max_global_rejects: 20_000, ..ProptestConfig::with_cases(40) })]
+
+    /// No two points strewn over the bodies are nearer, and the gap is at least as wide as the room left between them.
+    #[test]
+    fn no_two_points_are_nearer(a in body(), b in body(), way in (0.0..6.2f64, -1.5..1.5f64), by in 0.1..100.0f64) {
+        // Beside each other: their boxes along the way are `by` apart.
+        let n = Vec3::new(way.1.cos() * way.0.cos(), way.1.cos() * way.0.sin(), way.1.sin());
+        let level = |b: &Body, s: f64| {
+            let drawing = b.draw(Fineness { bow: 0.01, turn: 0.2 }).unwrap();
+            drawing.faces.iter().flat_map(|f| f.points.iter()).map(|p| p.to_vec().dot(n) * s).fold(f64::NEG_INFINITY, f64::max)
+        };
+        let beside = Transform::translation(n * (level(&a, 1.0) + level(&b, -1.0) + by));
+        let Ok(b) = b.placed(&beside) else { return Err(TestCaseError::reject("out of model space")) };
+        let found = gap(&a, &b).unwrap();
+        prop_assert!(found.distance >= by - 0.03, "{found:?} for {by}");
+        let near = strewn(&a, &b);
+        prop_assert!(found.distance <= near + 1e-9, "{found:?} for {near}");
+        let back = gap(&b, &a).unwrap();
+        prop_assert!((back.distance - found.distance).abs() < 1e-6, "{found:?} {back:?}");
+    }
+}

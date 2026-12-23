@@ -246,6 +246,20 @@ The tests hold it against closed forms, against boxes in whole numbers that line
 triangles of 12,000 random shapes with round faces, of 8,000 more looked at from any height, and of 3,000 cones and balls. A building of 1,010 parts gives 2,139 lines in 0.2 to 0.4 s (release build,
 a busy computer).
 
+### K5a: layers and distances
+
+- **Faces moved** (`moved.rs`). Each face goes out or in, square to itself, by a distance of its own. The parts keep their numbers and
+  joins: a corner goes to the point nearest its old place that lies on all its moved faces, an arc keeps its axis, and the tip of a
+  turned face goes along the axis. What would shrink to nothing is refused by name; the body's own checks judge the rest.
+- **A layer** is one moved copy cut out of another, open at the faces named. Each of its faces tells which face it runs along.
+- **The gap** (`gap.rs`). Triangles within 0.001 mm of the faces (0.05 mm for those bent both ways) say which pairs of faces may hold
+  the nearest points. From there each point goes to the nearest one of the other face, on the face itself, until neither moves. So the
+  distance is one between two real points and never a triangle's.
+- **How two bodies stand:** apart, with the gap; touching; clashing, with the solid they share; or unjudged, when they meet in a
+  shape the kernel does not make.
+- **Checked:** closed forms for boxes, pins, pipes, balls, cones and rings; 8,000 random bodies grow and shrink by their area and come
+  back; 2,000 random pairs have no two nearer points among those strewn over them.
+
 ## Numeric model (K0, built)
 
 Code: `crates/math` (`ludwig-math`), the base crate under material and the
@@ -308,7 +322,7 @@ refusals and rollback on native and WASI. For the backend transition and size ev
 | **K2 prismatic** | Operators that edit a body in place (make or kill vertex, edge, face, loop), where an operation needs them. Extrude a polygon with holes; box. Booleans on planar bodies: union, cut, common, split by plane. Exact planar section → loops and areas. Point-in-solid. Bounding box. Area by face filter (orientation, tag). Tessellation of planar faces | massing options, envelope intersection (zoning), floors by slicing, floor and facade areas, volumes; walls, slabs, openings |
 | **K3 round** | Cylinders and arcs in profiles; plane–cylinder booleans and sections (lines, circles, ellipses); tessellation by chord tolerance | round columns, curved walls, pipes, rounded corners |
 | **K4 drawings** | Exact hidden-line projection of bodies to a view plane, with visible and hidden edges, silhouettes of cylinders and section cuts with their face tags (for hatching); 2D offsets of loops | plans, sections, elevations, details; drawing sets as a function of a revision |
-| **K5 detail and exchange** | Offset faces and shell (wall layers, linings); constant-radius fillets and chamfers between planes and cylinders; distance and interference (clash) between bodies; STEP write | layered types, quantities per layer, clash checks, technical design, export to consultants |
+| **K5 detail and exchange** | Offset faces and shell (wall layers, linings) and distance and clash (built); constant-radius fillets and chamfers between planes and cylinders; STEP write | layered types, quantities per layer, clash checks, technical design, export to consultants |
 | **K6 later** | Sweep along a path (handrails, profiles), loft, NURBS curves and surfaces, STEP read, unfolding of sheet parts, CNC contours with tool offset | freeform facades, fabrication and shop drawings |
 
 ## Queries the rest of Ludwig relies on

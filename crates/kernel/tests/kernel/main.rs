@@ -3,6 +3,7 @@
 mod adapter;
 mod booleans;
 mod damage;
+mod gaps;
 mod measures;
 mod meets;
 mod moved;

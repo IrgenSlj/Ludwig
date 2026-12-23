@@ -1,0 +1,316 @@
+//! How two bodies stand to each other: how far apart, and between which two points; touching; or one in the other, and in what.
+//!
+//! The nearest points are looked for on triangles that lie as close to the faces as asked, and found on the faces themselves:
+//! from every pair of faces that may hold them, each point goes to the nearest one of the other face until neither moves. So
+//! the distance is always one between two points of the bodies, and never a triangle's.
+
+use crate::body::{Body, Course};
+use crate::boolean::{Join, Joined, Refusal, join};
+use crate::draft::{Meridian, Surface};
+use crate::parts::Parts;
+use crate::triangles::Fineness;
+use crate::turned::{half, spoke};
+use ludwig_math::curve::Arc3;
+use ludwig_math::interval::Box3;
+use ludwig_math::num::atan2;
+use ludwig_math::sorted::sort_by;
+use ludwig_math::tol::{RESOLUTION, Tol};
+use ludwig_math::vec::{Point2, Point3, Vec2};
+use std::ops::Range;
+
+/// The nearest two points of two bodies, the face of each it lies on, and the distance between them, mm.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Gap {
+    pub distance: f64,
+    pub at: [Point3; 2],
+    pub faces: [usize; 2],
+}
+
+/// How two bodies stand to each other.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Stand {
+    Apart(Gap),
+    /// They have a point, a line or a face in common, and nothing more.
+    Touching(Gap),
+    /// They take up the same room: this much of it.
+    Clashing(Box<Joined>),
+    /// They meet, and what they share is a shape the kernel does not make.
+    Unjudged(Refusal),
+}
+
+/// A triangle, the face it stands for, and its box.
+struct Tile {
+    at: [Point3; 3],
+    face: usize,
+    room: Box3,
+}
+
+/// Tiles by halves: the box of a run of them, and where its second half starts when it has any.
+struct Tree {
+    tiles: Vec<Tile>,
+    nodes: Vec<(Box3, Range<usize>, Option<[usize; 2]>)>,
+}
+
+/// So many tiles are looked at one by one.
+const FEW: usize = 4;
+
+impl Tree {
+    fn new(tiles: Vec<Tile>) -> Tree {
+        let mut tree = Tree { nodes: vec![], tiles };
+        tree.node(0..tree.tiles.len());
+        tree
+    }
+
+    fn node(&mut self, run: Range<usize>) -> usize {
+        let tiles = &mut self.tiles[run.clone()];
+        let room = tiles.iter().map(|t| t.room).reduce(Box3::union).expect("a body has faces");
+        let place = self.nodes.len();
+        self.nodes.push((room, run.clone(), None));
+        if run.len() > FEW {
+            let size = room.size();
+            let along = |t: &Tile| {
+                let p = t.room.min.lerp(t.room.max, 0.5);
+                if size.x >= size.y && size.x >= size.z {
+                    p.x
+                } else if size.y >= size.z {
+                    p.y
+                } else {
+                    p.z
+                }
+            };
+            sort_by(tiles, |a, b| along(a).total_cmp(&along(b)));
+            let middle = run.start + run.len() / 2;
+            let halves = [self.node(run.start..middle), self.node(middle..run.end)];
+            self.nodes[place].2 = Some(halves);
+        }
+        place
+    }
+}
+
+/// How far apart two boxes are.
+fn between(a: &Box3, b: &Box3) -> f64 {
+    let (p, q) = (b.min - a.max, a.min - b.max);
+    ludwig_math::vec::Vec3::new(p.x.max(q.x).max(0.0), p.y.max(q.y).max(0.0), p.z.max(q.z).max(0.0)).length()
+}
+
+/// The nearest points of a segment and another. The ends first, so what is told of parallel ones is an end's.
+fn segments(s: [Point3; 2], t: [Point3; 2]) -> [Point3; 2] {
+    let ends = [
+        [s[0], Course::Straight(t).nearest(s[0])],
+        [s[1], Course::Straight(t).nearest(s[1])],
+        [Course::Straight(s).nearest(t[0]), t[0]],
+        [Course::Straight(s).nearest(t[1]), t[1]],
+    ];
+    let (u, v, w) = (s[1] - s[0], t[1] - t[0], s[0] - t[0]);
+    let n = u.cross(v);
+    let n2 = n.length_squared();
+    let (i, j) = (v.cross(w).dot(n) / n2, u.cross(w).dot(n) / n2);
+    let passing = (n2 > 0.0 && (0.0..=1.0).contains(&i) && (0.0..=1.0).contains(&j))
+        .then(|| [s[0].lerp(s[1], i), t[0].lerp(t[1], j)]);
+    ends.into_iter().chain(passing).min_by(|a, b| wide(a).total_cmp(&wide(b))).expect("four at least")
+}
+
+fn wide([p, q]: &[Point3; 2]) -> f64 {
+    p.distance(*q)
+}
+
+/// Where a line square to a triangle, or a segment that goes through it, meets it.
+fn through(t: &[Point3; 3], [p, q]: [Point3; 2]) -> Option<Point3> {
+    let n = (t[1] - t[0]).cross(t[2] - t[0]);
+    let (a, b) = ((p - t[0]).dot(n), (q - t[0]).dot(n));
+    if a == b || a * b > 0.0 {
+        return None;
+    }
+    let at = p.lerp(q, a / (a - b));
+    (0..3).all(|i| (t[(i + 1) % 3] - t[i]).cross(at - t[i]).dot(n) >= 0.0).then_some(at)
+}
+
+/// The nearest points of two triangles: on an edge of each, at a corner of one, or where an edge goes through.
+fn tiles(a: &[Point3; 3], b: &[Point3; 3]) -> [Point3; 2] {
+    let edge = |t: &[Point3; 3], i: usize| [t[i], t[(i + 1) % 3]];
+    let mut best = segments(edge(a, 0), edge(b, 0));
+    let mut keep = |c: [Point3; 2]| {
+        if wide(&c) < wide(&best) {
+            best = c;
+        }
+    };
+    for i in 0..3 {
+        (0..3).for_each(|j| keep(segments(edge(a, i), edge(b, j))));
+        for (t, o, first) in [(a, b, true), (b, a, false)] {
+            let side = |p: Point3, q: Point3| if first { [p, q] } else { [q, p] };
+            if let Some(p) = through(o, edge(t, i)) {
+                keep([p, p]);
+            }
+            let n = (o[1] - o[0]).cross(o[2] - o[0]);
+            let foot = t[i] - n * ((t[i] - o[0]).dot(n) / n.length_squared().max(f64::MIN_POSITIVE));
+            if (0..3).all(|k| (o[(k + 1) % 3] - o[k]).cross(foot - o[k]).dot(n) >= 0.0) {
+                keep(side(t[i], foot));
+            }
+        }
+    }
+    best
+}
+
+impl Course {
+    /// The point of it nearest to another.
+    pub fn nearest(&self, p: Point3) -> Point3 {
+        match self {
+            Course::Straight([a, b]) => {
+                let d = *b - *a;
+                let l2 = d.length_squared();
+                if l2 > 0.0 { a.lerp(*b, ((p - *a).dot(d) / l2).clamp(0.0, 1.0)) } else { *a }
+            }
+            Course::Round(arc) => on_arc(arc, p),
+        }
+    }
+}
+
+fn on_arc(arc: &Arc3, p: Point3) -> Point3 {
+    let l = arc.circle.frame.to_uv(p);
+    let angle = atan2(l.y, l.x);
+    if arc.spans(angle) {
+        return arc.at(arc.within(angle));
+    }
+    let [a, b] = arc.ends();
+    if p.distance(a) <= p.distance(b) { a } else { b }
+}
+
+impl Surface {
+    /// The point of the whole surface nearest to another; `None` when it is the tip of a cone.
+    fn nearest(&self, p: Point3) -> Option<Point3> {
+        if let Surface::Plane(plane) = self {
+            return Some(plane.project(p));
+        }
+        let t = self.round()?;
+        let (q, angle) = half(&t.axis, p);
+        let on: Point2 = match &t.meridian {
+            Meridian::Line(l) => l.at(l.param(q)),
+            Meridian::Arc { circle, .. } => {
+                let out = q - circle.center;
+                let l = out.length();
+                circle.center + if l > 0.0 { out * (circle.radius / l) } else { Vec2::new(circle.radius, 0.0) }
+            }
+        };
+        (on.x >= 0.0).then(|| t.axis.origin + spoke(&t.axis, angle) * on.x + t.axis.z() * on.y)
+    }
+}
+
+impl Parts<'_> {
+    /// The point of a face nearest to another: where the surface comes nearest, if that is on the face, or on an edge.
+    fn nearest(&self, f: usize, p: Point3) -> Point3 {
+        let face = &self.body.faces[f];
+        if let Some(q) = face.surface.nearest(p).filter(|q| self.covers(f, *q)) {
+            return q;
+        }
+        let edges = face.loops.iter().cloned().flatten().map(|c| self.body.course(c).nearest(p));
+        edges.min_by(|a, b| a.distance(p).total_cmp(&b.distance(p))).expect("a face has edges")
+    }
+}
+
+/// So close do the triangles lie to flat and once bent faces, and to those bent both ways, where there are many more, mm.
+const NEAR: [f64; 2] = [1e-3, 0.05];
+
+/// The triangles of a body, and how far they may lie from its faces.
+fn tree(body: &Body) -> Option<(Tree, f64)> {
+    let twice = body.faces.iter().any(|f| matches!(f.surface, Surface::Turned(_)));
+    let bow = NEAR[usize::from(twice)];
+    let drawing = body.draw(Fineness { bow, turn: 0.5 })?;
+    let mut all = vec![];
+    for (face, f) in drawing.faces.iter().enumerate() {
+        all.extend(f.triangles.iter().map(|t| {
+            let at = t.map(|i| f.points[i]);
+            Tile { at, face, room: Box3::around(at).expect("three points") }
+        }));
+    }
+    let tree = Tree::new(all);
+    // A very large arc is drawn in so many parts and no more.
+    let most = 4e-7 * tree.nodes[0].0.size().length();
+    let flat = body.arcs.is_empty();
+    Some((tree, if flat { RESOLUTION } else { bow + most }))
+}
+
+/// The nearest two points of two bodies that do not overlap. `None` when a body cannot be drawn.
+pub fn gap(first: &Body, second: &Body) -> Option<Gap> {
+    let ((a, near), (b, far)) = (tree(first)?, tree(second)?);
+    let slack = 2.0 * (near + far);
+    // The nearest tiles so far of each pair of faces.
+    let mut found: Vec<([usize; 2], [Point3; 2])> = vec![];
+    let mut least = f64::INFINITY;
+    let mut open = vec![(0, 0, between(&a.nodes[0].0, &b.nodes[0].0))];
+    while let Some((i, j, apart)) = open.pop() {
+        if apart > least + slack {
+            continue;
+        }
+        let ((room, run, halves), (other, along, others)) = (&a.nodes[i], &b.nodes[j]);
+        let mut next: Vec<(usize, usize, f64)> = match (halves, others) {
+            (Some(h), Some(_)) if room.size().length() >= other.size().length() => h.map(|i| (i, j, 0.0)).to_vec(),
+            (_, Some(h)) => h.map(|j| (i, j, 0.0)).to_vec(),
+            (Some(h), None) => h.map(|i| (i, j, 0.0)).to_vec(),
+            (None, None) => vec![],
+        };
+        next.iter_mut().for_each(|(i, j, d)| *d = between(&a.nodes[*i].0, &b.nodes[*j].0));
+        // The nearer one is looked at first.
+        sort_by(&mut next, |p, q| q.2.total_cmp(&p.2));
+        if !next.is_empty() {
+            open.extend(next);
+            continue;
+        }
+        for s in &a.tiles[run.clone()] {
+            for t in &b.tiles[along.clone()] {
+                if between(&s.room, &t.room) > least + slack {
+                    continue;
+                }
+                let (pair, at) = ([s.face, t.face], tiles(&s.at, &t.at));
+                least = least.min(wide(&at));
+                match found.iter_mut().find(|f| f.0 == pair) {
+                    Some(f) if wide(&at) < wide(&f.1) => f.1 = at,
+                    Some(_) => {}
+                    None => found.push((pair, at)),
+                }
+            }
+        }
+    }
+    let sides = [Parts::new(first), Parts::new(second)];
+    found.retain(|f| wide(&f.1) <= least + slack);
+    let gaps = found.into_iter().map(|(faces, at)| settled(&sides, faces, at));
+    gaps.min_by(|a, b| a.distance.total_cmp(&b.distance))
+}
+
+/// From two points near two faces, the points of the faces that are nearest to each other there.
+fn settled(sides: &[Parts; 2], faces: [usize; 2], [_, q]: [Point3; 2]) -> Gap {
+    let mut p = sides[0].nearest(faces[0], q);
+    let mut q = sides[1].nearest(faces[1], p);
+    let mut distance = p.distance(q);
+    for _ in 0..10_000 {
+        let next = sides[0].nearest(faces[0], q);
+        let other = sides[1].nearest(faces[1], next);
+        let now = next.distance(other);
+        if now >= distance {
+            break;
+        }
+        let less = distance - now;
+        (p, q, distance) = (next, other, now);
+        if less <= 1e-6 * RESOLUTION {
+            break;
+        }
+    }
+    Gap { distance, at: [p, q], faces }
+}
+
+/// How two bodies stand to each other. `None` when one of them cannot be drawn.
+pub fn stand(first: &Body, second: &Body) -> Option<Stand> {
+    let refused = if first.bounds().intersects(second.bounds(), Tol::RESOLUTION) {
+        match join(first, second, Join::Common) {
+            Ok(both) => return Some(Stand::Clashing(Box::new(both))),
+            Err(why) => Some(why).filter(|why| *why != Refusal::Nothing),
+        }
+    } else {
+        None
+    };
+    let gap = gap(first, second)?;
+    Some(match refused {
+        None if gap.distance <= RESOLUTION => Stand::Touching(gap),
+        Some(why) if gap.distance <= RESOLUTION => Stand::Unjudged(why),
+        _ => Stand::Apart(gap),
+    })
+}
