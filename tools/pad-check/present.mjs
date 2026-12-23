@@ -16,9 +16,11 @@ try {
     const got = {};
     for (const b of row.children) {
       b.click();
-      await new Promise((r) => setTimeout(r, 60));
+      const pressed = () => [...row.children].filter((k) => k.getAttribute('aria-pressed') === 'true').map((k) => k.textContent);
+      // A frame or two here, more on a busy machine.
+      for (let i = 0; i < 100 && pressed().join() !== b.textContent; i++) await new Promise((r) => setTimeout(r, 20));
       const { idle_s, group_s, plain_s } = pad.pad.chrome().display.rest;
-      const on = [...row.children].filter((k) => k.getAttribute('aria-pressed') === 'true').map((k) => k.textContent);
+      const on = pressed();
       got[b.textContent] = [idle_s, group_s, plain_s, on.join()];
     }
     return got;
