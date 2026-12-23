@@ -72,12 +72,15 @@ The owner tests now.
 | S3b | A cut round face drawn | A curved wall with a window shows in 3D without gaps, its triangles' area within the bow asked for. Nothing in the page cuts a round face yet, so it can wait for the first that does. |
 
 **The window** (V125 to V127, owner, 2026-12-23; after S3, before group 6). The basics first, set-ups for a project's phase only after them.
+Checked for speed 2026-12-23 (V128): W3's reading and N3.7e open none of the window's code, so they fill the time a full check takes and the
+time W3's design waits.
 
 | Step | Work | Done when |
 |---|---|---|
-| W1 | 3D has the whole window | The switch changes the whole window both ways and each mode keeps its place; 3D shows only keys that work there; an edit made in 2D shows in 3D after the switch. |
-| W2 | Views to choose from | 2D: the plans, sections and elevations of the project, one tap each. 3D: top, front, side, bird's eye and eye level, the last in perspective; a view can be named and kept. |
-| W3 | The window split | Researched and designed first. Two to four parts, each with any 2D or 3D view; a change shows in all of them; the set-up is there again after a reload. |
+| W1 | 3D has the whole window | The switch changes the whole window both ways and each mode keeps its place; 3D shows only keys that work there; an edit made in 2D shows in 3D after the switch. Extrude, Move edge and Section need a touch on the drawing, so their keys are in 2D. |
+| W2a | Views to choose from in 3D (W1's files, right after it) | Top, front, side, bird's eye and eye level, one tap each, the last in perspective; a view can be named and kept. |
+| W2b | Views to choose from in 2D | The plans, sections and elevations of the project, one tap each. An elevation is one that was drawn: one seen from the solids needs K4. |
+| W3 | The window split | Researched and designed first, and shown to the owner before it is built. Two to four parts, each with any 2D or 3D view; a change shows in all of them; the set-up is there again after a reload. |
 
 **6. Apart from the rest**
 
