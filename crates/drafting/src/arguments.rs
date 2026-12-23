@@ -55,6 +55,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("section", &["from", "to", "name"]),
     ("elevation", &["from", "to", "name"]),
     ("extrude", &["outline", "depth", "holes", "name", "origins"]),
+    ("revolve", &["outline", "axis", "degrees", "holes", "name", "origins"]),
     ("union", &["part", "with", "remove"]),
     ("subtract", &["part", "with", "remove"]),
     ("intersect", &["part", "with", "remove"]),
@@ -141,6 +142,10 @@ const FIELDS: &[(&str, &str)] = &[
     (
         "depth",
         r#"{"type":"number","exclusiveMinimum":0,"description":"How far the solid goes from the figure's plane, in model mm."}"#,
+    ),
+    (
+        "axis",
+        r##"{"$ref":"#/$defs/curve","description":"The straight line the outline is turned about: an item drawn for it, or a side of a path by its span. The outline may touch it but lies on one side."}"##,
     ),
     ("part", r#"{"type":"string","minLength":1,"description":"The id of the part to change."}"#),
     (
@@ -345,7 +350,7 @@ const FIELDS: &[(&str, &str)] = &[
     ("target", r##"{"$ref":"#/$defs/ref"}"##),
     (
         "degrees",
-        r#"{"type":"number","description":"Counter-clockwise. For a construction line without to, its direction from x. For an array round base, from the original to the last copy, at most 360; a full turn, shared evenly, when left out."}"#,
+        r#"{"type":"number","description":"Counter-clockwise. For a construction line without to, its direction from x. For an array round base, from the original to the last copy, at most 360; a full turn, shared evenly, when left out. For a revolved part, right-handed about axis as it runs, from -360 to 360; all the way when left out."}"#,
     ),
     ("columns", r#"{"type":"integer","minimum":1,"description":"Places along x, the original's included."}"#),
     ("rows", r#"{"type":"integer","minimum":1,"description":"Places along y, the original's included."}"#),

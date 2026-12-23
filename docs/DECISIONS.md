@@ -21,6 +21,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A corner is stored, a face keeps its plane (K1, 2026-12-21)
 - A cut is taken just above its plane (K2a, 2026-12-22)
 - Cones, balls and rings are one surface (K3b, 2026-12-23)
+- A part says how it is made: its depth or its turn (K3b, 2026-12-23)
 - Where two bodies touch is decided once (S2, 2026-12-23)
 - An edge may be an arc, and no face goes right round (S1, 2026-12-22)
 - Topology references are generative names (2026-12-09)

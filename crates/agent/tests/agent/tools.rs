@@ -74,9 +74,9 @@ fn rows_lists_the_callable_catalogue_and_the_reference_grammar() {
     let example = json!({"refs": [[0, 0], [3000, 0]]});
     let line = json!({"id": "line", "name": "Line", "example": example, "fields": ["refs"], "tool": "propose"});
     assert_eq!(answer["rows"][0], line);
-    assert_eq!(answer["rows"].as_array().unwrap().len(), 55);
+    assert_eq!(answer["rows"].as_array().unwrap().len(), 56);
     assert_eq!(
-        answer["rows"][52],
+        answer["rows"][53],
         json!({"id":"edit_paper","name":"Edit paper","example":{"format":"A4","scale":50},
                "fields":["format","landscape","scale"],"tool":"propose"})
     );
@@ -351,6 +351,13 @@ fn a_figure_is_extruded_and_the_part_read_back() {
     assert_eq!((&rows[0]["outline"], &rows[0]["holes"]), (&id(&outline), &json!([id(&opening)])));
     assert_eq!((rows[0]["depth"].as_f64(), rows[0]["places"].as_array().unwrap().len()), (Some(90.0), 2));
     assert_eq!(proposed["record"]["parts"], rows, "what was approved is what the book holds");
+    // Beside it the same outline is turned a quarter about its own left side.
+    let turned =
+        json!({"outline": id(&outline), "axis": {"item": id(&outline), "span": 3}, "degrees": 90, "holes": []});
+    let (_, rows) = make(&mut doc, "revolve", turned);
+    assert_eq!(rows[1]["name"], "Part 2");
+    assert_eq!(rows[1]["turn"], json!({"about": {"item": id(&outline), "span": 3}, "degrees": 90.0}));
+    assert_eq!(rows[1].get("depth"), None);
 }
 
 /// From a book with one empty page, a program alone makes the figure, draws the frame, makes it solid and shows it.

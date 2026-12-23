@@ -235,7 +235,8 @@ fn each_advertised_example_is_a_successful_dry_call() {
     for (entry, call) in ENTRIES.iter().filter_map(|entry| entry.call().map(|call| (entry, call))) {
         let args = json::parse(call.example).unwrap();
         assert!(matches!(args, json::Value::Obj(_)), "{}", entry.id);
-        let figure = ["extrude", "make_block", "place_block", "take_apart", "section", "elevation"].contains(&entry.id);
+        let figure = ["extrude", "revolve", "make_block", "place_block", "take_apart", "section", "elevation"]
+            .contains(&entry.id);
         let block = ["named_value", "block_type"].contains(&entry.id);
         let on = if block {
             "door-900"

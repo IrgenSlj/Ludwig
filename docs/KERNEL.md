@@ -216,7 +216,7 @@ and is as near as the bow asked for. An outline that crosses itself or its hole 
 100,000 random cuts each: level, the rings of the outline's own cut; through the axis, the outline on each side; a hair off, right
 or refused. The lines of 20,000 random shapes are where rays through their triangles say. The bits are the same natively and on WASI.
 Through the seam (`KernelAdapter::revolve`) sixteen solids, whole and in part, measure as the independent kernel's do
-(`crates/cli/tests/cli/turns_occt.rs`).
+(`crates/cli/tests/cli/turns_occt.rs`). In the book a part is made by its depth or its turn (decision "A part says how it is made").
 
 ### K4: seen from a side
 

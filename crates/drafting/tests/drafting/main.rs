@@ -34,6 +34,7 @@ mod print_look;
 mod reach;
 mod refs;
 mod region;
+mod revolve;
 mod rig;
 mod section;
 mod section_line;

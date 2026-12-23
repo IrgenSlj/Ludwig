@@ -167,6 +167,7 @@ fn the_rows_are_the_callable_catalogue() {
                 "section",
                 "elevation",
                 "extrude",
+                "revolve",
                 "union",
                 "subtract",
                 "intersect",

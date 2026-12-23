@@ -177,6 +177,17 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   treated apart in the loop, the check and the drawing.
 - **Would reverse:** an everyday part that needs a hole through a cone or a ball. The patch rule then gives way to any loop.
 
+## A part says how it is made: its depth or its turn (K3b, 2026-12-23)
+
+- **Decision:** a part has one `how`: the depth it goes, or the straight line it is turned about and by how many degrees, up to
+  360 either way. The line is named by its item and span, so it may be drawn for the turn or be a side of the outline. The solid
+  follows it as it follows the outline. Revolve is two picks, the outline and then the line, with the degrees typed.
+- **Why:** one field with two shapes cannot hold a depth and a turn at once, and lofts and sweeps are further shapes of it. A book
+  with depths keeps its bytes. An axis of numbers would stay behind when the drawing moves.
+- **Price:** the list of parts gives a turned part no size yet.
+- **Evidence:** `crates/engine/tests/engine/turned.rs`, `crates/drafting/tests/drafting/revolve.rs`, `tools/pad-check/revolve.mjs`.
+- **Would reverse:** turned parts about a line that no figure holds.
+
 ## Where two bodies touch is decided once (S2, 2026-12-23)
 
 - **Decision:** a union, a cut or a common part first decides, with the tolerances, every place where the two bodies

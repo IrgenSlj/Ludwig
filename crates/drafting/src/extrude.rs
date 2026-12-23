@@ -21,10 +21,10 @@ use crate::tool::APERTURE_PX;
 
 const NOT_A_FIGURE: &str = "a part is made from a figure, a sheet drawn in model mm";
 const NO_DEPTH: &str = "type the depth: a number above zero";
-const NOT_CLOSED: &str = "pick a closed path, the outline of the part";
+pub(crate) const NOT_CLOSED: &str = "pick a closed path, the outline of the part";
 
 /// The active sheet, when it is a figure, and the plane it lies on.
-fn figure<'a>(cx: &Cx<'a>) -> Result<(&'a Sheet, Frame), &'static str> {
+pub(crate) fn figure<'a>(cx: &Cx<'a>) -> Result<(&'a Sheet, Frame), &'static str> {
     let sheet = cx.book.sheet(cx.sheet).filter(|s| placed::is_figure(s)).ok_or(NOT_A_FIGURE)?;
     let Anchor::View { frame, .. } = sheet.head.anchor else { return Err(NOT_A_FIGURE) };
     Ok((sheet, frame))
@@ -38,7 +38,7 @@ pub(crate) fn closed(item: &Item) -> Option<Laid> {
 }
 
 /// The closed paths that lie wholly in the outline and in no other of them, in the order of the sheet.
-fn holes(figure: &Sheet, outline: &str, around: &Laid) -> Vec<ItemId> {
+pub(crate) fn holes(figure: &Sheet, outline: &str, around: &Laid) -> Vec<ItemId> {
     let others = figure.live().filter(|i| i.meta.id != outline).filter_map(|i| Some((i, closed(i)?)));
     // An arc may bulge out between ends that lie inside.
     let meets = |p: &Laid| p.curves().iter().any(|a| around.curves().iter().any(|b| !hits(a, b, TOL).is_empty()));
@@ -48,7 +48,28 @@ fn holes(figure: &Sheet, outline: &str, around: &Laid) -> Vec<ItemId> {
     (0..inside.len()).filter(|&i| !deeper(i)).map(|i| ItemId(inside[i].0.meta.id.clone())).collect()
 }
 
-fn edit(cx: &mut Cx, def: Definition) -> Vec<Edit> {
+/// The part a region of the figure makes, standing where that lies, under the next name.
+pub(crate) fn part(
+    cx: &Cx,
+    (sheet, frame): (&Sheet, Frame),
+    outline: ItemId,
+    holes: Vec<ItemId>,
+    how: How,
+) -> Definition {
+    Definition {
+        name: format!("Part {}", cx.book.parts.len() + 1),
+        of: sheet.id(),
+        about: sheet.item(&outline).map(|i| about(cx, i)).unwrap_or_default(),
+        outline,
+        holes,
+        how,
+        places: vec![frame],
+        with: Vec::new(),
+        halves: Vec::new(),
+    }
+}
+
+pub(crate) fn edit(cx: &mut Cx, def: Definition) -> Vec<Edit> {
     vec![Edit::AddPart { id: cx.ids.part(cx.book), def }]
 }
 
@@ -65,49 +86,48 @@ fn about(cx: &Cx, outline: &Item) -> About {
     About { role, ..About::default() }
 }
 
-/// The name a part gets when none is given.
-fn next_name(cx: &Cx) -> String {
-    format!("Part {}", cx.book.parts.len() + 1)
-}
-
 /// `{"outline": item id, "depth": mm}` on a figure: the part, its holes the closed paths in the outline, standing where
 /// the figure lies. `"holes": [item id, ...]` names them instead, `"name"` is its name, and `"origins": [[x, y, z], ...]`
 /// stands one occurrence for each point, the figure's origin there and its plane parallel.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    called(args, cx, |fields, _, _| {
+        let depth: f64 = fields.req("depth").map_err(|e| e.to_string())?;
+        if depth.is_finite() && depth > 0.0 {
+            Ok(How::Depth(depth))
+        } else {
+            Err("`depth` is a number above zero".into())
+        }
+    })
+}
+
+/// The part a call names, made as `how` reads from its fields, the figure and the outline.
+pub(crate) fn called(
+    args: &Value,
+    cx: &mut Cx,
+    how: impl FnOnce(&Fields, &Sheet, &Laid) -> Result<How, String>,
+) -> Result<Vec<Edit>, String> {
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
     let outline: String = fields.req("outline").map_err(|e| e.to_string())?;
-    let depth: f64 = fields.req("depth").map_err(|e| e.to_string())?;
     let named = fields.opt::<Vec<String>>("holes").map_err(|e| e.to_string())?;
     let name = fields.opt::<String>("name").map_err(|e| e.to_string())?;
     let origins = fields.opt::<Vec<Point3>>("origins").map_err(|e| e.to_string())?;
     let (sheet, frame) = figure(cx)?;
-    if !(depth.is_finite() && depth > 0.0) {
-        return Err("`depth` is a number above zero".into());
-    }
     let outline = ItemId(outline);
     let around =
         sheet.item(&outline).and_then(closed).ok_or_else(|| format!("{} is no closed path here", outline.0))?;
+    let how = how(&fields, sheet, &around)?;
     let holes = match named {
         Some(ids) => ids.into_iter().map(ItemId).collect(),
         None => holes(sheet, &outline.0, &around),
     };
-    let places = origins.map_or_else(|| vec![frame], |all| all.into_iter().map(|p| moved(frame, p)).collect());
-    let name = name.unwrap_or_else(|| next_name(cx));
-    let about = sheet.item(&outline).map(|i| about(cx, i)).unwrap_or_default();
-    Ok(edit(
-        cx,
-        Definition {
-            name,
-            of: sheet.id(),
-            outline,
-            holes,
-            how: How::Depth(depth),
-            places,
-            with: Vec::new(),
-            halves: Vec::new(),
-            about,
-        },
-    ))
+    let mut def = part(cx, (sheet, frame), outline, holes, how);
+    if let Some(name) = name {
+        def.name = name;
+    }
+    if let Some(all) = origins {
+        def.places = all.into_iter().map(|p| moved(frame, p)).collect();
+    }
+    Ok(edit(cx, def))
 }
 
 /// The plane parallel to the figure's, its origin at `origin`.
@@ -143,19 +163,7 @@ impl Extrude {
         let holes = holes(sheet, &outline.0, &around);
         if place {
             let Some(depth) = self.depth else { return Outcome::refusal(NO_DEPTH) };
-            let (name, of, places) = (next_name(cx), sheet.id(), vec![frame]);
-            let about = sheet.item(&outline).map(|i| about(cx, i)).unwrap_or_default();
-            let def = Definition {
-                name,
-                of,
-                outline,
-                holes,
-                how: How::Depth(depth),
-                places,
-                with: Vec::new(),
-                halves: Vec::new(),
-                about,
-            };
+            let def = part(cx, (sheet, frame), outline, holes, How::Depth(depth));
             return Outcome::commit(edit(cx, def));
         }
         let rings = holes.iter().filter_map(|id| closed(sheet.item(id)?)).chain([around]);

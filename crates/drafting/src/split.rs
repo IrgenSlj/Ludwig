@@ -6,6 +6,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{Body, Definition, Half, Item, ItemId, Part, PartId, Path, Place};
 use ludwig_book::paint;
+use ludwig_plane::path::Path as Laid;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
@@ -40,14 +41,11 @@ pub(crate) fn keeps(cx: &Cx, def: &Definition, at: Point2) -> bool {
 }
 
 /// Whether the outline reaches to both sides of the line.
-fn crosses(cx: &Cx, def: &Definition, line: [Point2; 2]) -> bool {
-    let item = cx.book.sheet(&def.of).and_then(|s| s.item(&def.outline));
-    let Some(outline) = item.and_then(crate::extrude::closed) else { return false };
-    let [from, to] = line;
+pub(crate) fn crosses(outline: &Laid, [from, to]: [Point2; 2]) -> bool {
     let along = (to - from) * (1.0 / from.distance(to));
     // Turned so the line lies along x, the boxes of its curves say how far it goes to each side.
     let Ok(turn) = Motion::similar(along.x, -along.y, Vec2::new(0.0, 0.0)) else { return false };
-    let Ok(turned) = turn.path(&outline, crate::refs::TOL) else { return false };
+    let Ok(turned) = turn.path(outline, crate::refs::TOL) else { return false };
     let (height, tol) = (along.cross(from - Point2::ORIGIN), crate::refs::TOL.mm());
     let boxes = || turned.curves().iter().map(|c| c.bbox());
     boxes().any(|b| b.min.y < height - tol) && boxes().any(|b| b.max.y > height + tol)
@@ -70,7 +68,8 @@ fn split(cx: &mut Cx, of: &Part, line: &ItemId, left: bool, name: Option<String>
     if had.halves.iter().any(|h| h.line == *line) {
         return Err("it is split by that line already");
     }
-    if !crosses(cx, had, at) {
+    let outline = cx.book.sheet(&had.of).and_then(|s| s.item(&had.outline)).and_then(crate::extrude::closed);
+    if !outline.is_some_and(|o| crosses(&o, at)) {
         return Err("the line does not run through the part");
     }
     let half = |name: String, left| {

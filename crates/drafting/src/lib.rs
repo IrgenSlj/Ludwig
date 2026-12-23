@@ -36,6 +36,7 @@ mod place_view;
 mod print_look;
 pub mod refs;
 mod region;
+mod revolve;
 mod section;
 mod section_line;
 mod shapes;
@@ -71,7 +72,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 52] = [
+pub static ENTRIES: [Entry; 53] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -662,6 +663,19 @@ pub static ENTRIES: [Entry; 52] = [
             controls: &[],
             makes: None,
             call: Some(Call::new(extrude::call, r#"{"outline":"room","depth":90}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "revolve",
+        cmd: &ludwig::REVOLVE,
+        name: "Revolve",
+        kind: Kind::Plug(Plug {
+            id: "exact_revolve",
+            make: revolve::tool,
+            controls: &[],
+            makes: None,
+            call: Some(Call::new(revolve::call, r#"{"outline":"room","axis":{"item":"room"}}"#)),
         }),
         medium: None,
     },

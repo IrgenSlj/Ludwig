@@ -144,7 +144,7 @@ fn inspection_pages_live_items_and_discovery_lists_only_callable_rows() {
     ] {
         assert!(callable.iter().any(|name| name == id));
     }
-    assert!(callable.iter().all(|id| id != "revolve"));
+    assert!(callable.iter().all(|id| id != "loft"));
     let rows = caps["rows"].as_array().unwrap();
     assert_eq!(rows.len(), callable.len());
     for (row, id) in rows.iter().zip(callable) {

@@ -473,7 +473,7 @@ export class Solids {
   /** Each part with its size and volume, how they were measured, and apart from that whether the solid was checked. */
   tell() {
     if (!this.rows.length) {
-      this.facts.textContent = 'No solids yet. In 2D, take Extrude, type a depth and pick a closed path.';
+      this.facts.textContent = 'No solids yet. In 2D, take Extrude, type a depth and pick a closed path, or turn one with Revolve.';
       this.about.show(null);
       return;
     }
