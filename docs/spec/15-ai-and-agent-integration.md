@@ -35,7 +35,7 @@ Rules:
 
 ## 2. Tool surface generated from the schema
 
-[The shared tool table](../AGENT-MODEL.md#hosts) exposes five operations. Generate each command's
+[The shared tool table](../AGENT-HOSTS.md#hosts) exposes five operations. Generate each command's
 arguments and examples from its domain handler. The following metadata describes a callable command.
 
 ```rust

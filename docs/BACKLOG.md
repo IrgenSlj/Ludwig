@@ -88,63 +88,25 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
   pad's dimension numbers take the lettering too (one look, one code path; notes keep the hand), or keep the hand
   font? Default if unanswered by 13.4: the lettering in both, notes in the hand. Taken at 13.4 (2026-12-17); say
   if the pad should keep the hand.
-- **Q22 (PLANE 14.5), answered 2026-12-21.** Yes, as long as it never limits selling Ludwig. The reader is now
-  hayro-svg (Apache-2.0 or MIT) in `tools/pdf-svg`, a tool with its own lockfile outside the workspace, so nothing
-  we ship holds it. It passes at the same 2 µm slack and fails the same damaged pages as poppler did, which is gone.
+- **Ellipses, smooth curves, Revolve, Shell and Rim (F3, K3b, K5).** On the test site. To look at: the icons, and the words each
+  asks with.
 
+## Stages still open
 
-## Stages
+The finished stages (S1 to S5, W0, W1, W3, the reviews R1 to R8 and the design drafts D1 to D4) are in git (this file at
+`e2af387`); their requests are in the ledger. [PLAN](../PLAN.md#now-and-next) has the order; these come after its groups.
 
 | Stage | Content | Items |
 |---|---|---|
-| S1 | Browser bridge: `crates/sketchbook-web` exports the crate to wasm; the page loads it; taps, latch, viewport, frames, outlines, hit, fill and edits go through it; book JSON in and out; a Node test runs the wasm; input-to-ink latency measured | A1 A2 A6 J2 J3 |
-| S2 | Prototype 5 core: group buttons with flyouts and last used, the context bar, freehand and polyline, double tap for every tool, a fill tool whose patterns show only while it is active | A3 A4 A5 B1–B4 C1 H1 H4 |
-| S3 | Select and arrange: select, move, Shift to copy, Tab through overlapping items, layers as a ruled notebook, sticky notes, text | A8 A9 F5 F6 H3 |
-| S4 | Paper and scale: paper types and formats, trace opacity and edges, screen tones, scale bar, ‹ › scale steps, screen calibration, measure; layers as papers, hold and drag through a group, what you used last | A10 B9 B10 F1–F4 F7 G2 G3 |
-| S5 | Instruments drawn properly: ruler, set squares, T-square, compass and beam compass, protractor, shaper template, drafting machine | D1–D6 |
-| W0 | One base maths: the kernel's K0 values, exact predicates, angles and intervals under kernel, material and sketchbook; the duplicate vector types and angle modules go | O8 |
-| W1 | One command table and lifecycle: `ops` rows hosted by both programs, spec 12's operator contract with operators, tools and aids, chrome state as a pure module; the pad's catalogue becomes rows plus a binding | O3 O5 O7 |
-| R1 | Review of S2–S5 (owner, 2026-12-12): keys that stay pressed, the Sketch order, one pencil key, one fill key, lighter keys, Esc/Enter for instruments, scaling instruments, measure as a dimension, a drawn eraser, match properties, brush size and opacity on the paper, the group preview on hover, the tool's keys under its group key, keys that rest out of sight; the eraser's own group, a size wheel, the hatch icon | A11 B11–B18 C2 C3 D7 D8 E4 G4 H5–H7 |
-| R2 | Second review (owner, 2026-12-12): a double tap resets a rotation or a size; two instruments of character, the round glasses (a magnifier) and the cocktail glass (a circle rim), fixed in size | D9–D11 |
-| R3 | Third review (owner, 2026-12-12): a public test site to try both programs on a tablet; the file key top left; the close key and the PAD command; the pad tracing over Ludwig's views; an agent drawing beside the user | P1–P7 |
-| R4 | Fourth review (owner, 2026-12-12): value keys only while their command runs, the colour key for a selection; a wheel that shows the line; smaller instruments; fill by circle and window; rectangular windows that take what they touch or what is inside | A12 C4 C5 D12 H8 |
-| R5 | Fifth review (owner, 2026-12-12): the zoom key back under the layers key; a more detailed cross on the file key; keys that rest and wake in a set order (the file key last to rest and first back, the others back as the pointer nears them), with the times as settings and a calm default | B19 B20 L16 |
-| R6 | Fault report (owner, 2026-12-12): nothing draws, or the eraser takes everything; check the wiring | F9 A12 |
-| R7 | Seventh review (owner, 2026-12-12): complete the pad and consolidate the shared modules (text and fonts, plot, pop-ups, key bindings, the `.mies` format), then Ludwig in 2D, then a clean codebase and the base marked, then the kernel's compartments; a double tap that always works; hatch never called fill | A13 A14 B16 B19 B20 C2 C4 C5 C6 D10 D11 D12 F10–F14 H8 H9 L15–L19 N5 O4 O9–O11 K2 Q1 Q2 |
-| R8 | Eighth review (owner, 2026-12-16): the open questions answered; instruments that drag anywhere, a full-size rotate grip, a centre the person places, the glasses at one size beside an A4 and their look; V and E; the wake on touch; the glass light and the lens | A14 B20 D10 D11 D15–D19 |
 | S6 | Media: colour pencil, marker, chalk, pastel, watercolour, paper tape; media as data; paper grain renderer | E1–E3 |
 | W2 | Underlay core and the pad host: import images and PDFs, place, calibrate by two points, crop, opacity, looks (mono, sepia, sketch); a PDF reader loaded only on import: our own, reading vector paths first, proposed 2026-12-21 to confirm at W2 (the check's outside reader stays separate) | O1 |
-| W3 | Page core (formats, scale ladder, frames) and print at true scale, shared with produce | O2 O4 |
 | W4 | The chat as a client of the command table, in both programs | O6 |
 | W5 | Trace to model: paired commands turn a calibrated trace into a model proposal | O3 |
 | S7 | Diagrams and annotation: bound and elbow arrows, labels, architectural arrow ends, leader with note, revision cloud, level/section/north marks, dimension tool, sketch packs | G3 I1 I2 K1 |
 | S8 | Device pass and polish on every input device; prototype 5 final; the source copied to the lab | A7 J3 |
-| D1–D4 | Design canvas draft 3: mark options, command icons, main view options, screen tone board | L1–L7 |
 | D5 | Ludwig with the Pad's keys: round keys sized by importance, the floating mark that opens a row of pill keys, the command line as a typewriter platen, every command group placed to judge the clutter | L9 L10 L11 N1–N4 |
 
-W0 is done: K0 is the base crate `crates/math` under material and the sketchbook (DECISIONS "K0 is the base
-maths"). W1 is done: the command table and the lifecycle are the crate `crates/ops`, and the pad's catalogue binds
-its rows (DECISIONS "The command table and its lifecycle are a crate"); A11, B11, B13 and B17 landed with it. W0
-and W1 run before R1 (owner, 2026-12-12: the shared rewrite is accepted, "this is the process i trust"). A11 and
-B13 are the lifecycle W1 defines, and E4 and H5 change rows of the table W1 creates. They follow the kernel's
-method: seam first, then stages, each with a fixture both hosts pass (`lab/research/shared-modules`, DECISIONS
-"Ludwig and the Pad share Rust cores"). W2 runs after S6.4. W3–W5 run with produce and the agent.
-
-The size pass ran before S6 and is done: 446 / 158 KB (the module had hit its 640/200 KB budget after S5).
-
-### R7 in steps: the base
-
-The owner's order (2026-12-12), changed by Q4 (2026-12-13): complete the pad, then Ludwig in 2D and the kernel's 2D
-compartments command by command, then a clean codebase and the base marked complete.
-
-- Done: R7.1 daily faults (A13 F10 F11 F14 H9 L17), R7.2 the rail at rest and the mark, R7.3 pop-ups (F12 F13
-  L18), R7.4 drawing, and the retrospective (Q3, findings T1–T10).
-- R7.6 Ludwig in 2D (N5) and R7.8 the 2D compartments (Q4 Q2 Q5 Q6) became PLAN's queue and `docs/PLANE.md`.
-- R7.5 the shared modules (A14 O9 O4 O11 O10 K2) each come with the first command that needs it (Q4).
-- Open: R7.7 a clean codebase and the base marked complete (Q1).
-
-After the base: S6.4–S6.7 (the WebGL2 sheets, papers at true size, the swatch bench, tape, watercolour), S7
-(diagrams and annotation), S8 (devices), W2 (underlays), W4–W5 (the chat, trace to model).
+Also open: R7.7, a clean codebase and the base marked complete (Q1); PLAN groups 1 and 2 lead there.
 
 ### S6 in steps
 

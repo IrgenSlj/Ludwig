@@ -225,7 +225,7 @@ UI thread ──calls─► engine thread (Session, single writer) ──► wor
 - Each worker owns its kernel session. Shape handles stay in their originating session. Use direct Rust calls
   within the writer and add async I/O at the native provider or transport boundary when needed.
 - Keep comparison jobs isolated. Test crashes, hangs and retries before relying on process recovery.
-  [Runtime milestone](../PLAN.md#follow-on-architecture-milestones)
+  [Milestones](../PLAN.md#milestones-beyond-the-queue)
 
 ## Headless jobs and publication
 

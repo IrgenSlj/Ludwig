@@ -99,7 +99,7 @@ Outside the two crates:
     - `solid.js`: the parts as solids beside the sheet, in Ludwig's 3D: it fetches `solid.wasm` when 3D is first
       opened, paints what the module gives and passes the pointer on.
     - `beside.js`: the program on this computer that opened the page: it carries that program's questions to the pad
-      and the pad's answers back ([the page's side](AGENT-MODEL.md#hosts)).
+      and the pad's answers back ([the page's side](AGENT-HOSTS.md#hosts)).
     - `filebook.js`: the book in that program's file, in place of the browser's autosave: one write at a time, tried
       again when it fails, stopped when the file or the drawing is another's.
     - `host.js`: the program that opened the pad (`?host=<name>`), and the close that hands back to it: a message

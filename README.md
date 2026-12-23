@@ -76,7 +76,8 @@ depend on. All C++ and `unsafe` code stays in `crates/geometry-occt`, save the e
 - [docs/KERNEL.md](docs/KERNEL.md): the own 3D kernel's stages, K0 to K6.
 - [docs/SKETCHBOOK.md](docs/SKETCHBOOK.md): the pad's layers, its wasm bridge and its thin client.
 - [docs/COMMANDS.md](docs/COMMANDS.md): the one command table and the operator, tool and aid lifecycle.
-- [docs/AGENT-MODEL.md](docs/AGENT-MODEL.md): the agent's contracts and hosts.
+- [docs/AGENT-MODEL.md](docs/AGENT-MODEL.md): what a drawing means to an agent, and the evidence.
+- [docs/AGENT-HOSTS.md](docs/AGENT-HOSTS.md): the agent's tools and the programs that serve them.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the foundation contracts (invariants, document model, proposals).
 - [docs/MASTERPLAN.md](docs/MASTERPLAN.md): core modules, workflow blocks, Studio and hosting.
 - [docs/PROCESS.md](docs/PROCESS.md): the design process, from brief to use, that every module serves.

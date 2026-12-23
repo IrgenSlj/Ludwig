@@ -357,7 +357,7 @@ The engine uses a `KernelAdapter` capability once its fixture passes. K2 starts 
 cuts and sections. The order is PLAN's: K3's arcs come before K2b's Booleans, so those are written once, on bodies that
 may have curved faces. Test topology, measurement, lineage,
 refusals and rollback on native and WASI. For the backend transition and size evidence, see the
-[follow-on milestones](../PLAN.md#follow-on-architecture-milestones).
+[milestones](../PLAN.md#milestones-beyond-the-queue).
 
 | Stage | Capability | Process need |
 |---|---|---|
@@ -396,8 +396,8 @@ are finished when PLAN's group 7 is; nothing in this table is built before a use
 | CNC and laser | Exact loops with holes, an offset that keeps arcs, and the side and order of a cut as data | Loops, islands and the offset hold; a sheet for a laser is written as DXF, sides and order worked out (A6). Tool paths for a mill are not begun |
 
 **How the two join.** Neither edits the other: both follow the book. Today an outline goes up into a solid and a section comes
-back as paths. Two joints are missing. A body seen from a side comes back as paths, each with the names of the faces it lies between (K4).
-A picked face becomes the plane of a new outline, which needs the lasting names of L6.
+back as paths. A body seen from a side comes back as paths, each with the names of the faces it lies between (K4).
+Two joints are missing: a level cut as a floor plan (PLAN X12), and a drawing on a face (PLAN X13). A picked face becomes the plane of a new outline, which needs the lasting names of L6.
 
 ## Not in scope
 

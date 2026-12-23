@@ -50,6 +50,16 @@ To build the same site locally:
 tools/pad.sh && node tools/site.mjs && python3 -m http.server -d target/site
 ```
 
+### 3D to try
+
+On the test site, or locally (above), with a browser that has WebGL2:
+
+1. In the sheets make a figure with New figure, and draw a closed path on it, with another in it as its opening.
+2. Tap 3D. Type a depth, then pick the outline: its solid stands beside the drawing, with its size and volume.
+3. Take Move edge, choose "Opposite edge too", and pull a side of the opening. The solid follows; one undo brings both back.
+4. Turn the solid by a drag, move it with Shift or two fingers, zoom with the wheel or a pinch. A tap names a face.
+5. Reload. The drawing, the solid and 3D are there again.
+
 ## Native agent hosts
 
 ```bash
@@ -67,6 +77,13 @@ With `--model`, a chat server on this machine answers instead, the same lines go
 asked at the terminal: `yes` saves it, `no` tells the model, `cancel` ends the run. An `https://` URL reaches a
 hosted server through the system's `curl` (8.2 or newer takes requests up to 10 MB); set the key in the shell's
 environment or from a key store, so it stays out of the shell's history.
+
+**By hand over MCP:** add `ludwig draft mcp /path/to/book.json --approve ask` as a stdio server in an MCP
+client that shows forms, and ask it to draw a line from (0,0) to (30,40) with a length check of 50. The client
+shows a form, "Commit this drawing proposal? line on sheet-1: makes 1 item (length 50); 1 check passed.": untick
+or decline it and the book stays as it was; tick it and the line is in the book when the pad opens it. A
+headless client closes the form and is refused `not_answered`, nothing saved. With `--approve checked` the same
+request commits once the client's own prompt allows the call.
 
 ## Icons
 

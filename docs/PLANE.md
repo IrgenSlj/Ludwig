@@ -3,8 +3,8 @@
 The build plan for R7.8 with R7.6 (BACKLOG Q4, Q5, Q6). The research behind it is in
 `lab/research/kernel-2d/`. This file records the next step and which acceptance checks passed locally.
 
-**Now:** every step here is done (M10 was the last); [PLAN](../PLAN.md#now-and-next) names the next work.
-See [PLAN, Now and next](../PLAN.md#now-and-next). Line through Chamfer work by pointer and typed
+**Now:** every step here is done (M10 was the last); [PLAN](../PLAN.md#now-and-next) names the next work, X1 to X3 in this
+crate. Line through Chamfer work by pointer and typed
 proposal; `ludwig draft` reads saved books ([CLI and I/O](AGENT-MODEL.md#saved-2d-books-through-the-cli)). N11 has
 one MCP run in `crates/cli/tests/cli/draft_mcp.rs` (snapped refs, a boundary with a hole, a dimension, commit, reopen,
 `ludwig draft pdf` at 1:50) and one hand run in `tools/pad-check/drafting.mjs`. Use `edit_paper` to set the
@@ -49,7 +49,7 @@ A snap's construction is the reference both use.
    areas, points, tangent points and membership, never topology counts. Properties are checked on random input. Every
    decided edge case has its own test.
 10. **A call is an agent's tool.** A step that adds a row's call adds its example, and a scripted task once
-    `fixtures/agent/` exists; a refusal it adds has a code ([AGENT-MODEL wiring](AGENT-MODEL.md#hosts)).
+    `fixtures/agent/` exists; a refusal it adds has a code ([AGENT-MODEL wiring](AGENT-HOSTS.md#hosts)).
 
 ## The crate
 

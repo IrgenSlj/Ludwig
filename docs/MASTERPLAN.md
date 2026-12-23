@@ -100,7 +100,7 @@ screen-space edges, selection outlines, ID picking with exact refinement and off
 scenes. A drawing export runs without a viewport.
 
 **People and agents share commands.** Today the tool table exposes discovery, inspection, measurement,
-proposal and controlled commit. The [agent plan](AGENT-MODEL.md#hosts) owns the surface and its evaluation.
+proposal and controlled commit. The [agent plan](AGENT-HOSTS.md#hosts) owns the surface and its evaluation.
 Qualify a batch on one base revision with named intermediate results when a real workflow needs it. Compare
 the resulting document and evidence across hosts. A model provider is optional.
 

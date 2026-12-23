@@ -67,3 +67,5 @@ Light, print, type, laser and paint: the tools of the Art mode and what they are
 - **Rejected:** tiles kept in the book (large, and two versions of a tile cannot be merged); a picture of chalk laid along the stroke (no second
   pass, no pressure, no mixing); the grain worked out in the page's shader (it could not know what already lies there).
 - **Would reverse:** a drawing whose paint takes longer to work out than to load. Then tiles are kept beside the book, never in it.
+
+**2026-12-23, the owner (V142):** the exact Art tools stay in the drafting module.

@@ -58,3 +58,10 @@ exchange. It goes on from [engineering](engineering.md). The owner's messages ar
 | V138 | The agent's look: a proposal shows on the drawing in one accent colour, with what would go faded; the conversation and the yes and no are together in one panel at the side (owner, 2026-12-23) | Built 2026-12-23 but for the conversation, which needs a model of our own (O6); waits for the owner's look: `ludwig draft open BOOK` |
 | V139 | In a split window the first press in another drawing only switches to it. Exact 2D drawing and 3D from drawings are done most in a day, and come first in the order of the keys (owner, 2026-12-23) | The press works so (W3). The order of the keys is still to do (V16, V13) |
 | V140 | Wrap up: sharpen, research and clean the last long session's work, twice round, to catch mistakes and what does not agree; leave a status of where things stand (owner, 2026-12-23, passed on by another session) | Done 2026-12-23, two rounds; the status is in the local lab (`lab/status/2026-12-23.md`) |
+| V141 | After the wrap-up, a deep look back at the work so far in a new session (owner, 2026-12-23) | Done 2026-12-23: the review; its faults and gaps are PLAN X1 to X14 and O11 |
+| V142 | Art's exact tools stay in the drafting module; chalk by hand (A8b) waits for the owner's tests (owner, 2026-12-23) | PLAN, group 4 |
+| V143 | The original 2D and 3D engines properly set up and complete, working well together and open to new features; the UI, MCP and the command line up to speed and well connected, efficiently (owner, 2026-12-23) | PLAN, groups 1 and 2 |
+| V144 | The order: faults, then joints, then the order of the keys, then more Art (owner, 2026-12-23) | PLAN's order |
+| V145 | A floor plan from the solids is a cut view of its own, at a chosen height; the drawn outlines stay (owner, 2026-12-23) | PLAN X12 |
+| V146 | An agent may delete and restyle; a deletion always waits for a person's yes (owner, 2026-12-23) | PLAN X9 |
+| V147 | Ludwig's own save format is `.mies`, for Ludwig Mies van der Rohe (owner, 2026-12-23) | PLAN O11 |

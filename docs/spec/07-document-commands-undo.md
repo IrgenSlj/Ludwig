@@ -114,7 +114,7 @@ Rules:
 
 ## 10. MCP adapter mapping
 
-MCP frames the [shared tool table](../AGENT-MODEL.md#hosts). Discover with `rows`, then `inspect`,
+MCP frames the [shared tool table](../AGENT-HOSTS.md#hosts). Discover with `rows`, then `inspect`,
 `measure`, `propose` and `commit`. Approval names the exact held proposal. An edit through MCP and
 the same edit by hand must produce the same result and undo boundary.
 
