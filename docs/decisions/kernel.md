@@ -155,7 +155,7 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   the tolerance, none is missed, and either order finds as many. An ellipse of 5 and 3 has the length of its series to
   1e-11 mm.
 - **Size:** pad 319,146 to 334,513 B gzip, drafting 517,048 to 534,669, solid 274,611 to 287,692, files 203,274 to
-  221,607. The guards go to 344 KiB (900 KiB raw), 544, 288 and 224 KiB.
+  221,607. The guards go to 344 KiB (900 KiB raw), 544, 288 and 224 KiB; the solid one to 304 KiB with the views at a slant (296,943).
 - **Rejected:** one rational cubic for both: exact, but a cut bends its parameter, and the axes must be dug out of it. Arcs
   with the ellipse kept beside them as a name: snaps and trims would meet the arcs, up to 0.01 mm off.
 - **Would reverse:** a file format or a machine that needs one form for all; `Free` can take that form as a further kind.

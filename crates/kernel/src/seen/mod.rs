@@ -9,6 +9,7 @@
 //! refused by name.
 
 mod oval;
+mod tilted;
 mod turned;
 
 use crate::body::{Body, Course};
@@ -46,7 +47,7 @@ pub struct Seen {
 /// Why bodies cannot be drawn from a side.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unseen {
-    /// This turned face is looked at neither along its axis nor square to it.
+    /// This face of a ring is looked at neither along its axis nor square to it.
     Slanting { body: usize, face: usize },
     /// The plane of the view goes through this body and does not cut it.
     Uncut { body: usize, why: Unclear },
@@ -431,8 +432,8 @@ impl<'a> Placed<'a> {
             }
         }
         for (face, f) in body.faces.iter().enumerate() {
-            if let Surface::Turned(t) = &f.surface {
-                let lines = turned::outline(number, face, t, &placed.flats[face][0], &to, eye);
+            if let Surface::Turned(_) = &f.surface {
+                let lines = turned::outline(number, face, &f.surface, &placed.flats[face], &to, eye);
                 all.extend(lines.ok_or(Unseen::Slanting { body: number, face })?);
             }
             if let Surface::Cylinder(c) = &f.surface {

@@ -63,7 +63,41 @@ fn a_ball_a_cone_and_a_ring_are_seen_as_their_outlines() {
     close(long(&look(&cone, None), false), 6.0 * PI);
     close(long(&look(&torus, None), false), 20.0 * PI);
     let slant = Frame::new(Point3::new(0.0, 50.0, 50.0), Dir3::new(Vec3::new(0.0, 1.0, 1.0)).unwrap(), None);
-    assert!(matches!(seen(&[(&cone, Transform::IDENTITY)], &slant), Err(Unseen::Slanting { body: 0, .. })));
+    assert!(matches!(seen(&[(&torus, Transform::IDENTITY)], &slant), Err(Unseen::Slanting { body: 0, .. })));
+}
+
+#[test]
+fn a_ball_and_a_cone_are_seen_at_a_slant() {
+    let ball = about_y(&[half(5.0, 2.0)], None).unwrap().body;
+    let cone = about_y(&[straight(&vec![(0.0, 0.0), (3.0, 0.0), (0.0, 4.0)])], None).unwrap().body;
+    for k in (1..24).filter(|k| *k != 12) {
+        // From straight below, round to straight above.
+        let up = (f64::from(k) / 12.0 - 1.0) * 0.5 * PI;
+        let z = Dir3::new(Vec3::new(up.cos() * 0.8, up.sin(), up.cos() * 0.6)).unwrap();
+        let eye = Frame::new(Point3::new(0.0, 0.5, 0.0) + z * 50.0, z, None);
+        let look = |b: &Body| seen(&[(b, Transform::IDENTITY)], &eye).unwrap();
+        let lines = look(&ball);
+        assert!(lines.iter().all(|l| !l.hidden && l.span != Span::Line), "{up}: {lines:?}");
+        close(long(&lines, false), 10.0 * PI);
+        let lines = look(&cone);
+        // Its sides are seen where the eye is not within the cone that goes on over the tip: 3 / 4 is its slope.
+        let sides: Vec<_> = lines.iter().filter(|l| l.span == Span::Line).collect();
+        let above = up.sin().abs() * 3.0 >= 4.0 * up.cos();
+        assert_eq!(
+            (sides.len(), sides.iter().any(|l| l.hidden)),
+            (if above { 0 } else { 2 }, false),
+            "{up}: {lines:?}"
+        );
+        // From the tip to where the ellipse of the rim is touched.
+        let far = 4.0 * up.cos();
+        let touch = (far * far - (3.0 * up.sin()).powi(2)).max(0.0).sqrt() / far;
+        let tip = Point2::new(0.0, far);
+        let side = tip.distance(Point2::new(3.0 * touch, 9.0 * up.sin().powi(2) / far));
+        assert!(sides.iter().all(|l| (l.ends[0].distance(l.ends[1]) - side).abs() < 1e-6), "{up}: {side} {sides:?}");
+        // The rim is whole from below, and as much of it as lies on the near side from above.
+        let hidden = lines.iter().any(|l| l.hidden);
+        assert_eq!(hidden, up > 1e-9 && !above, "{up}: {lines:?}");
+    }
 }
 
 /// Corners in whole numbers or anywhere, some on the axis, some sides bent.
@@ -85,8 +119,43 @@ fn outline() -> impl Strategy<Value = Round> {
     })
 }
 
+/// A ball between two heights, or a bowl cut out of a block, or a ball with a cone on it.
+fn ball() -> impl Strategy<Value = Round> {
+    (1.5..5.0f64, -1.4..0.6f64, 0.3..2.0f64, 0..3u8).prop_map(|(r, low, by, kind)| {
+        let (a, b) = (low, (low + by).min(1.45));
+        let [p, q] = [a, b].map(|t| (r * t.cos(), r * t.sin()));
+        match kind {
+            0 => vec![((0.0, p.1), Span::Line), (p, arc(0.0, 0.0, true)), (q, Span::Line), ((0.0, q.1), Span::Line)],
+            1 => vec![((6.0, p.1), Span::Line), ((6.0, q.1), Span::Line), (q, arc(0.0, 0.0, false)), (p, Span::Line)],
+            _ => vec![
+                ((0.0, p.1), Span::Line),
+                (p, arc(0.0, 0.0, true)),
+                (q, Span::Line),
+                ((0.0, q.1 + 2.0), Span::Line),
+            ],
+        }
+    })
+}
+
 proptest! {
     #![proptest_config(ProptestConfig { max_global_rejects: 20_000, ..ProptestConfig::with_cases(20) })]
+
+    /// Shapes of straight sides, and parts of a ball, seen from any height.
+    #[test]
+    fn cones_and_balls_seen(
+        r in prop_oneof![outline(), ball()], way in 0.0..6.2f64, up in -1.5..1.5f64, place in place(),
+    ) {
+        let flat = |(_, s): &((f64, f64), Span)| matches!(s, Span::Line) || matches!(s, Span::Arc { center, .. } if center.x == 0.0);
+        if !r.iter().all(flat) {
+            return Err(TestCaseError::reject("a ring"));
+        }
+        let Ok(made) = about_y(std::slice::from_ref(&r), None) else { return Err(TestCaseError::reject("no solid")) };
+        let z = Dir3::new(Vec3::new(up.cos() * way.cos(), up.sin(), -up.cos() * way.sin())).unwrap();
+        let own = Frame::new(Point3::new(0.0, 0.5, 0.0) + z * 30.0, z, Dir3::new(Vec3::new(0.0, 1.0, 0.0).cross(z.vec())));
+        let there = Frame::new(place.apply_point(own.origin), place.apply_dir(own.z()), Some(place.apply_dir(own.x())));
+        let tight = |q: Point2| q.x.abs() < 0.5;
+        sees(&made.body, &place, &own, &there, Fineness { bow: 2e-3, turn: 0.1 }, &tight, &|| format!("{r:?} way {way:?} up {up}"))?;
+    }
 
     #[test]
     fn turned_shapes_seen(

@@ -214,8 +214,10 @@ so is a cut that leaves a round face with more than four sides.
 A plane cuts a turned body level, in circles, or through its axis, in its meridian on one side or both, running over a tip where
 it has to. Any other plane through a turned face gives a curve no edge can follow and is refused by name.
 
-`seen` draws a turned body from any side square to its axis and along it. It shows its meridian on either side, the highest and
-lowest circles of an arc from the side and the widest and narrowest from above. At a slant it is refused by name; a cylinder is not (F3).
+`seen` draws a turned body from any side. It shows its meridian on either side, the highest and
+lowest circles of an arc from the side and the widest and narrowest from above. At a slant (F3) a cone shows two
+straight sides, or none when the eye is within the cone that goes on over its tip, and a ball a great circle (`seen/tilted.rs`). A
+ring's outline is of the fourth degree there and is refused by name.
 
 Evidence of the joins: 12,000 random chains each, about one axis in no special place, in whole numbers where circles and tips
 fall together, and with blocks beside and across. Every point asked is in or out as the formula says, what is in both is counted
@@ -241,7 +243,7 @@ on, edge on, or at a slant as a part of an ellipse, whose angle keeps pace with 
 depth are in closed form, and two such lines meet at the roots of a polynomial of the fourth degree (`math/src/oval.rs`).
 
 The tests hold it against closed forms, against boxes in whole numbers that line up and touch, and against rays through the
-triangles of 12,000 random shapes with round faces, and of 8,000 more looked at from any height. A building of 1,010 parts gives 2,139 lines in 0.2 to 0.4 s (release build,
+triangles of 12,000 random shapes with round faces, of 8,000 more looked at from any height, and of 3,000 cones and balls. A building of 1,010 parts gives 2,139 lines in 0.2 to 0.4 s (release build,
 a busy computer).
 
 ## Numeric model (K0, built)

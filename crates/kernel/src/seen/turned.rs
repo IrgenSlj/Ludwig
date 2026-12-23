@@ -1,7 +1,7 @@
 //! Where a turned face turns away from the eye, and where a line of sight meets it: along its axis or square to it.
 
-use super::{BESIDE, Flat, NEAR, SMOOTH, Strand, round};
-use crate::draft::{Meridian, Turned};
+use super::{BESIDE, Flat, NEAR, SMOOTH, Strand, round, tilted};
+use crate::draft::{Meridian, Surface, Turned};
 use crate::surface::{SLANT, corners};
 use crate::turned::{RADIAN, half, spoke};
 use ludwig_math::curve::{Arc3, Circle2, Line2};
@@ -12,21 +12,22 @@ use ludwig_math::transform::Transform;
 use ludwig_math::vec::{Dir2, Dir3, Point2, Point3, Vec2, Vec3};
 use std::f64::consts::PI;
 
-/// The lines along which a face turns away from the eye. `None` when it is seen at a slant.
+/// The lines along which a face turns away from the eye. `None` for a ring seen at a slant.
 pub(super) fn outline(
     body: usize,
     face: usize,
-    t: &Turned,
-    flat: &Flat,
+    surface: &Surface,
+    flats: &[Flat],
     to: &Transform,
     eye: Vec3,
 ) -> Option<Vec<Strand>> {
+    let Surface::Turned(t) = surface else { return Some(vec![]) };
     let z = t.axis.z();
     let along = z.vec().cross(eye).length() <= SLANT;
     if !along && z.vec().dot(eye).abs() > SLANT {
-        return None;
+        return tilted::outline(body, face, surface, flats, to, eye);
     }
-    let (low, high) = corners(flat);
+    let (low, high) = corners(&flats[0]);
     let mut all = vec![];
     // Circles: the widest and the narrowest seen along the axis, the highest and the lowest seen from a side.
     if let Meridian::Arc { circle, .. } = &t.meridian {
@@ -76,6 +77,9 @@ impl Turned {
         let mut found = vec![];
         let from = half(&self.axis, q).0;
         let across = eye - z * z.dot(eye);
+        if across.length() > SLANT && z.dot(eye).abs() > SLANT {
+            return self.tilted_sights(p, q, eye);
+        }
         if across.length() <= SLANT {
             // Up or down at one distance from the axis.
             let line = Line2 { origin: from, dir: Dir2::Y };

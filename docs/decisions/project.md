@@ -317,7 +317,8 @@ The index is [DECISIONS.md](../DECISIONS.md).
   lines", one for the project, so one tap shows or hides them everywhere.
 - **Width in its own figure.** The lines of sections and elevations are as wide there as on paper at the finest standard scale at which the
   whole is within 150 mm. They were 0.50 mm of the model before, which nobody sees on a house. A page keeps their own width.
-- **At a slant (F3):** a cylinder shows ellipses for its ends and its cut. **Refused by name:** a cone, a ball or a ring at a slant.
+- **At a slant (F3):** ellipses for circles, a cone's two sides, a ball's outline. **Refused by name:** a ring, and a cone or a ball where the
+  view's plane cuts it.
 - **Evidence:** `crates/kernel/tests/kernel/seen.rs` and `seen_round.rs`, `crates/engine/tests/engine/elevations.rs`, `tools/pad-check/elevation.mjs`.
 - **Rejected:** the four sides of the model given at once (a plan at an angle has other sides, and each costs its lines in the book); lines
   taken from the 3D view's triangles (no arcs, and no names to measure on).
