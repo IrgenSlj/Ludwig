@@ -79,6 +79,13 @@ pub extern "C" fn solid_mesh(i: u32) -> u32 {
     put(HOST.with(|h| h.borrow().mesh(i as usize)))
 }
 
+/// The view every later call moves, reads and picks in ([`Host::look`]).
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_look(i: u32) {
+    HOST.with(|h| h.borrow_mut().look(i as usize));
+}
+
 /// Moves the view ([`Move::of`]) and leaves what to paint with ([`Host::looks`]); its length.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

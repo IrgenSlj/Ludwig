@@ -1,4 +1,4 @@
-//! What the exports do: one book's solids and one view of them, with the answers in the forms a page reads. Facts go
+//! What the exports do: one book's solids and the views of them that share the window, with the answers in the forms a page reads. Facts go
 //! out as JSON, and what a graphics buffer takes as bytes.
 
 use ludwig_book::eye::Stand;
@@ -18,7 +18,9 @@ pub struct Host {
     anew: Vec<PartId>,
     /// The last question [`Host::cut`] was asked, and its answer.
     cut: (Vec<u8>, String),
-    view: View,
+    /// A view for each 3D part of the window, by the number the page gives it, and the one that is moved and read now.
+    views: Vec<View>,
+    at: usize,
 }
 
 impl Default for Host {
@@ -30,7 +32,8 @@ impl Default for Host {
             eyes: Vec::new(),
             anew: Vec::new(),
             cut: Default::default(),
-            view: View::new(1.0, 1.0),
+            views: vec![View::new(1.0, 1.0)],
+            at: 0,
         }
     }
 }
@@ -80,7 +83,23 @@ impl Move {
     }
 }
 
+/// More than a window and the set-up it goes back to can show.
+const MOST_VIEWS: usize = 16;
+
 impl Host {
+    /// Moves, reads and picks in view `i` from now on; a number that was not used yet is a new view. The solids are the same
+    /// ones in each.
+    pub fn look(&mut self, i: usize) {
+        self.at = i.min(MOST_VIEWS - 1);
+        if self.views.len() <= self.at {
+            self.views.resize(self.at + 1, View::new(1.0, 1.0));
+        }
+    }
+
+    fn view(&self) -> &View {
+        &self.views[self.at]
+    }
+
     /// Follows the book in `text` (`Book::of_parts` is enough of it): the parts as JSON, which were built anew, and the names of the kept views. A
     /// book that does not read leaves the solids as they were.
     pub fn follow(&mut self, text: &[u8]) -> Result<String, String> {
@@ -114,7 +133,7 @@ impl Host {
 
     /// Where the view stands now, as JSON (`ludwig_book::eye::Stand`), for the book to keep.
     pub fn stand(&self) -> String {
-        json::to_string(&self.view.kept())
+        json::to_string(&self.view().kept())
     }
 
     /// The mesh of the part at `i`, little endian: how many corners, triangle indices and line ends it has, each a
@@ -135,16 +154,17 @@ impl Host {
     }
 
     pub fn turn(&mut self, by: Move) {
+        let (view, parts) = (&mut self.views[self.at], self.solids.parts());
         match by {
-            Move::Orbit { dx, dy } => self.view.orbit(dx, dy),
-            Move::Pan { dx, dy } => self.view.pan(dx, dy),
-            Move::Zoom { x, y, by } => self.view.zoom([x, y], by),
-            Move::Resize { width, height } => self.view.resize(width, height),
-            Move::Fit => self.view.fit(self.solids.parts()),
-            Move::Stand(at) => self.view.stand(at, self.solids.parts()),
+            Move::Orbit { dx, dy } => view.orbit(dx, dy),
+            Move::Pan { dx, dy } => view.pan(dx, dy),
+            Move::Zoom { x, y, by } => view.zoom([x, y], by),
+            Move::Resize { width, height } => view.resize(width, height),
+            Move::Fit => view.fit(parts),
+            Move::Stand(at) => view.stand(at, parts),
             Move::Kept(i) => {
                 if let Some((_, stand)) = self.eyes.get(i) {
-                    self.view.look_from(stand);
+                    view.look_from(stand);
                 }
             }
         }
@@ -154,17 +174,17 @@ impl Host {
     /// then the way to the eye, then the 16 numbers to the ground under it, `f32`. After them all the origin's mark, four
     /// line ends of three numbers, and 1 where the shade on the ground is seen, else 0.
     pub fn looks(&self) -> Vec<u8> {
-        let looks = self.view.looks(self.solids.parts());
+        let looks = self.view().looks(self.solids.parts());
         let numbers = looks.iter().flatten().flat_map(|look| look.clip.iter().chain(&look.eye).chain(&look.foot));
-        let cross = self.view.cross(self.solids.parts());
-        let above = f32::from(u8::from(self.view.from_above()));
+        let cross = self.view().cross(self.solids.parts());
+        let above = f32::from(u8::from(self.view().from_above()));
         numbers.chain(cross.iter().flatten()).chain([&above]).flat_map(|x| x.to_le_bytes()).collect()
     }
 
     /// The face under a point of the screen, as JSON; empty when there is none.
     pub fn pick(&self, x: f64, y: f64) -> String {
         let parts = self.solids.parts();
-        let Some(pick) = self.view.pick(parts, [x, y]) else { return String::new() };
+        let Some(pick) = self.view().pick(parts, [x, y]) else { return String::new() };
         let at = parts.iter().position(|(id, _)| *id == pick.part).expect("the pick is one of the parts");
         let shape = parts[at].1.as_ref().map(|placed| &placed.shape).expect("a picked part has a solid");
         let (mesh, faces) = (&shape.mesh, &shape.faces[pick.face]);

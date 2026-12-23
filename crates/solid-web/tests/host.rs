@@ -173,6 +173,35 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     assert_eq!(Move::of(7, 0.0, 0.0, 0.0), None);
 }
 
+/// Four views of a split window: each is moved on its own, over one set of solids.
+#[test]
+fn each_view_keeps_its_own_place_over_the_same_solids() {
+    let (mut host, mut book) = opened();
+    let looks: Vec<Vec<u8>> = (0..4)
+        .map(|n| {
+            host.look(n);
+            host.turn(Move::Resize { width: 400.0, height: 300.0 });
+            host.turn(Move::of(5, n as f64, 0.0, 0.0).unwrap());
+            host.looks()
+        })
+        .collect();
+    assert!((0..3).all(|n| looks[n] != looks[n + 1]));
+    host.look(2);
+    assert_eq!(host.looks(), looks[2]);
+    host.turn(Move::of(0, 10.0, 0.0, 0.0).unwrap());
+    host.look(1);
+    assert_eq!(host.looks(), looks[1], "turning one moves no other");
+    edit(
+        &mut book,
+        vec![Edit::AddEye {
+            id: EyeId("e".into()),
+            def: EyeDef { name: "A".into(), stand: json::from_str(&host.stand()).ok().unwrap() },
+        }],
+    );
+    follow(&mut host, &book);
+    assert_eq!(host.looks(), looks[1], "nor does a change of the book");
+}
+
 /// A view kept in the book is looked from by its place in the report, on whatever screen, and one that went is not.
 #[test]
 fn a_view_is_kept_and_looked_from_again() {
