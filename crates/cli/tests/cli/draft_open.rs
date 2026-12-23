@@ -412,7 +412,7 @@ fn a_log_gets_no_token() {
         .unwrap();
     let said = (0..200).find_map(|_| {
         std::thread::sleep(Duration::from_millis(25));
-        std::fs::read_to_string(&log).ok().filter(|t| t.lines().count() == 2)
+        std::fs::read_to_string(&log).ok().filter(|t| t.lines().count() == 2 && t.ends_with('\n'))
     });
     let _ = (child.kill(), child.wait());
     let said = said.expect("both lines within five seconds");
