@@ -23,6 +23,7 @@ mod frames;
 mod free;
 mod golden;
 mod inspect;
+mod kinds;
 mod laser;
 mod layers;
 mod legend;

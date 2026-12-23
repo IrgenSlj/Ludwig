@@ -11,7 +11,7 @@ use ludwig_book::model::{Anchor, Body, Book, Fill, Hatch, ItemId, Note, Path, Pl
 use ludwig_book::pen::{Pen, Size};
 use ludwig_book::{Point2, Vec2};
 use ludwig_math::tol::Tol;
-use ludwig_plane::curve::Circle;
+use ludwig_plane::curve::{Circle, Way};
 use ludwig_plane::path::{Path as Laid, Span};
 
 fn boxed(x: f64, y: f64, w: f64, h: f64) -> Body {
@@ -173,4 +173,25 @@ fn nothing_to_burn_or_no_beam_is_refused() {
     for beam in [-0.1, 6.0, f64::NAN] {
         assert!(laser(&plain, sheet, beam).unwrap_err().contains("0 to 5 mm"), "{beam}");
     }
+}
+
+#[test]
+fn the_same_outline_begun_at_another_corner_is_cut_once() {
+    let cut = Some(Burn::Cut);
+    let begun =
+        path(p(40.0, 0.0), &[p(40.0, 40.0), p(0.0, 40.0), p(0.0, 0.0), p(40.0, 0.0)].map(|to| Span::Line { to }));
+    let book = book(vec![("a", cut, boxed(0.0, 0.0, 40.0, 40.0)), ("b", cut, begun)], None);
+    let (all, lost) = drawn(&book, "plate", 0.4);
+    assert_eq!(all.len(), 1, "{all:?}");
+    assert!(near(all[0].2, [-0.2, 40.2]) && lost.len() == 1 && lost[0].1.contains("burnt once"), "{all:?} {lost:?}");
+}
+
+#[test]
+fn an_ellipse_keeps_its_size() {
+    let way = Way::Ellipse { center: p(0.0, 0.0), long: Vec2::new(30.0, 0.0), ratio: 0.5, ccw: true };
+    let halves = [p(-30.0, 0.0), p(30.0, 0.0)].map(|to| Span::Free { way, to });
+    let book = book(vec![("oval", Some(Burn::Cut), path(p(30.0, 0.0), &halves))], None);
+    let (all, lost) = drawn(&book, "plate", 0.4);
+    assert!(lost.is_empty() && all.len() == 1, "{all:?} {lost:?}");
+    assert!((all[0].2[1] - 30.2).abs() < 0.01 && (all[0].2[0] + 30.2).abs() < 0.01, "{all:?}");
 }

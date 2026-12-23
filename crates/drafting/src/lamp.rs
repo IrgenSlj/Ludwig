@@ -21,9 +21,9 @@ const NO_LINE: &str = "draw the tube, or tap a line or a label to light it";
 const CLOSE_PX: f64 = 14.0;
 const STRAY_PX: f64 = 1.5;
 
-/// Whether a light keeps to the item: it is a line, or a label in the lettering.
+/// Whether a light keeps to the item: it is a line, or a label in the lettering. Typed letters are ink on paper.
 pub(crate) fn takes(item: &Item) -> bool {
-    matches!(item.body, Body::Path(_) | Body::Line(_) | Body::Note(Note { lettered: true, .. }))
+    matches!(item.body, Body::Path(_) | Body::Line(_) | Body::Note(Note { lettered: true, typed: false, .. }))
 }
 
 /// The item with this light, or put out when it has it already.

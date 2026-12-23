@@ -86,3 +86,18 @@ fn a_piece_cut_off_keeps_its_light() {
     assert_eq!(all.len(), 2);
     assert!(all.iter().all(|i| i.light == Some(Light::Neon) && i.colour == colour(Glow::Gold)));
 }
+
+#[test]
+fn typed_letters_are_ink_and_take_no_light_and_no_beam() {
+    let mut r = rig();
+    call(&mut r, "typewriter", r#"{"start":[0,0],"text":"Dear Sir"}"#).unwrap();
+    let id = items(&r)[0].meta.id.clone();
+    for (row, more) in [("neon", ""), ("leds", ""), ("laser", r#","job":"cut""#)] {
+        let said = call(&mut r, row, &format!(r#"{{"item":"{id}"{more}}}"#)).unwrap_err();
+        assert!(said.contains(&id), "{row}: {said}");
+        r.cmd(&format!(r#"{{"do":"pick","tool":"{row}"}}"#));
+        tap(&mut r, p(1.0, 1.0));
+        let typed = &items(&r)[0];
+        assert_eq!((typed.light, typed.burn), (None, None), "{row}, by hand");
+    }
+}

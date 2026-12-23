@@ -12,6 +12,7 @@ use crate::order::OrderKey;
 use crate::pen::{Colour, Dash, Medium, Opacity, Outline, Size};
 use crate::{Point3, light, paint, placed};
 use ludwig_math::tol::Tol;
+use ludwig_plane::curve::Curve;
 use ludwig_plane::offset::{self, Join};
 use ludwig_plane::path::Path as Laid;
 use ludwig_plane::place::Motion;
@@ -164,14 +165,16 @@ pub fn laser(book: &Book, sheet: &Sheet, beam: f64) -> Result<Dxf, String> {
     Ok(Dxf { bytes: file.bytes, lost })
 }
 
-/// Whether one is the other, whichever way it runs.
+/// Whether the beam would go over the same line for both: as long, each on the other. Which way a line runs and at which corner
+/// an outline begins say nothing.
 fn same(a: &Laid, b: &Laid) -> bool {
-    let near = |p: crate::Point2, q: crate::Point2| p.distance(q) <= Tol::RESOLUTION.mm();
-    let (a, b) = (a.curves(), b.curves());
-    let on = |i: usize, t: f64| a[i].at(t);
-    a.len() == b.len()
-        && ((0..a.len()).all(|i| [0.0, 0.5, 1.0].iter().all(|&t| near(on(i, t), b[i].at(t))))
-            || (0..a.len()).all(|i| [0.0, 0.5, 1.0].iter().all(|&t| near(on(i, t), b[b.len() - 1 - i].at(1.0 - t)))))
+    let tol = Tol::RESOLUTION.mm();
+    let long = |p: &Laid| p.curves().iter().map(Curve::length).sum::<f64>();
+    let on = |a: &Laid, b: &Laid| {
+        let near = |p| b.curves().iter().any(|c| c.nearest(p).is_some_and(|(_, q)| q.distance(p) <= tol));
+        a.curves().iter().all(|c| [0.0, 0.5, 1.0].iter().all(|&t| near(c.at(t))))
+    };
+    a.closed() == b.closed() && (long(a) - long(b)).abs() <= tol * a.curves().len() as f64 && on(a, b) && on(b, a)
 }
 
 /// The jobs as a book of one figure: a layer for each, in their order.

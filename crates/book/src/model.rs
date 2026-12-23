@@ -559,11 +559,11 @@ pub struct View {
 
 impl Body {
     /// The pen as an item of this body keeps it: only a hatch has an outline, only lines and lettering are lit, and only
-    /// those and an area are burnt. What is burnt gives no light, and an area is engraved or nothing.
+    /// those and an area are burnt; typed letters are ink. What is burnt gives no light, and an area is engraved or nothing.
     pub fn keeps(&self, pen: Pen) -> Pen {
         match self {
             Body::Hatch(_) => Pen { light: None, burn: pen.burn.filter(|b| *b == Burn::Engrave), ..pen },
-            Body::Path(_) | Body::Line(_) | Body::Note(Note { lettered: true, .. }) => {
+            Body::Path(_) | Body::Line(_) | Body::Note(Note { lettered: true, typed: false, .. }) => {
                 Pen { outline: Outline::None, light: pen.light.filter(|_| pen.burn.is_none()), ..pen }
             }
             _ => Pen { outline: Outline::None, light: None, burn: None, ..pen },

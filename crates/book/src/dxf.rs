@@ -20,13 +20,14 @@ use crate::hatch;
 use crate::hit::Bounds;
 use crate::layer::LayerDef;
 use crate::model::{
-    Anchor, BASELINE, Body, Book, CAPITAL, Dimension, DimensionKind, Hatch, Item, ItemId, NOTE_LINE, Note, Place,
+    Anchor, BASELINE, Body, Book, CAPITAL, Dimension, DimensionKind, Fill, Hatch, Item, ItemId, NOTE_LINE, Note, Place,
     Sheet, SheetId, Span, View,
 };
 use crate::outline::line_radius;
 use crate::paint::{self, Geom, Part};
-use crate::pen::{Colour, Dash, Outline};
+use crate::pen::{Colour, Dash, Outline, Pen};
 use crate::placed;
+use crate::screen::Pulled;
 use crate::{Point2, Vec2};
 use file::{CONSTRUCTION, DIMENSIONS, FileLayer, HATCH, LINES, Out, Paper, STYLE, TEXT, VIEWS, Window};
 use ludwig_math::area::arc_sweep;
@@ -72,6 +73,19 @@ impl std::fmt::Display for Unwritten {
 
 /// What a hatch loses beside its lines.
 const OUTLINE: &str = "a hatch's dots or outline";
+
+/// What `item`, drawn with `pen`, looks like beyond the lines, areas and words a file has.
+fn beyond(item: &Item, pen: Pen) -> Option<&'static str> {
+    match &item.body {
+        Body::Hatch(Hatch { fill: Fill::Paper(_), .. }) => Some("paper's grain and torn edge, kept as an area"),
+        Body::Hatch(Hatch { fill: Fill::Screen(Pulled { tone: Some(_) }), .. }) => {
+            Some("a print's dots, kept as an area")
+        }
+        _ if pen.light.is_some() => Some("a light, kept as its line"),
+        _ if pen.burn.is_some() => Some("a laser's job, which the file for the laser has"),
+        _ => None,
+    }
+}
 /// What a window shows past its figure on every side, in paper mm: more than half the widest line the format has.
 const EDGE: f64 = 2.0;
 /// Figures lie at whole steps of this from their own coordinates, in mm.
@@ -367,6 +381,11 @@ impl<'a> Draw<'a> {
             let scale = if figure { placed::PAPER } else { laid * item.place.scale() };
             2.0 * line_radius(pen.medium, pen.size, scale)
         };
+        // Behind a page the view that shows it tells that.
+        let told = figure && self.behind;
+        if let Some(what) = beyond(item, pen).filter(|_| !told) {
+            self.lose(item, what);
+        }
         match &item.body {
             Body::Construction(c) => {
                 let (look, c) = (self.look(item, CONSTRUCTION), c.placed(&place));
@@ -404,13 +423,12 @@ impl<'a> Draw<'a> {
             }
             Body::Hatch(h) if hatch::families(h).is_empty() => {
                 self.area(item, h, &place);
-                // Behind a page the view that shows it tells that.
-                if pen.outline != Outline::None && !(figure && self.behind) {
+                if pen.outline != Outline::None && !told {
                     self.lose(item, OUTLINE);
                 }
             }
             Body::Hatch(_) if figure => self.lose(item, "a hatch"),
-            Body::Hatch(_) => self.hatches(item, paint::item(item, &[]), base),
+            Body::Hatch(_) => self.hatches(item, paint::item(item, &[]), &[], base),
             Body::Stroke(_) | Body::Line(_) => self.lose(item, "ink"),
             Body::Image(_) => self.lose(item, "a picture"),
             Body::View(view) if view.copy => self.copy(item, view, base),
@@ -503,7 +521,26 @@ impl<'a> Draw<'a> {
         let layers = &self.out.layers;
         let without = view.without.iter().filter_map(|id| layers.iter().position(|l| l.id == *id)).collect();
         self.out.window(&Window { at, size: seen.max - seen.min, onto: middle + b.shift, scale, turn, without });
-        self.hatches(item, Derived::of(book, item).parts, corner);
+        let (mut parts, mut told) = (Vec::new(), Vec::new());
+        placed::each(book, view, item.place, &mut |shown| {
+            let Body::Hatch(h) = &shown.body else { return told.extend(beyond(shown, shown.pen())) };
+            told.extend(beyond(shown, shown.pen()));
+            // A solid area lies in the figure behind; one too fine for this scale is a frame here.
+            if hatch::families(h).is_empty() {
+                told.extend((shown.pen().outline != Outline::None).then_some(OUTLINE));
+            } else if hatch::fault(h, shown.size).is_some() {
+                told.push(OUTLINE);
+            } else {
+                parts.extend(paint::item(shown, &[]));
+            }
+        });
+        let edge = placed::window(view, item.place);
+        self.hatches(item, parts, edge.as_ref().map_or(&[], |e| e), corner);
+        for (i, what) in told.iter().enumerate() {
+            if !told[..i].contains(what) && !self.lost.contains(&(ItemId(item.meta.id.clone()), *what)) {
+                self.lose(item, what);
+            }
+        }
     }
 
     /// A solid area, its outer ring and then what is cut out of it, arcs kept as arcs. The format of that year has no word for how
@@ -557,19 +594,17 @@ impl<'a> Draw<'a> {
         self.out.groups(&[(75, "0"), (76, "1"), (98, "0")]);
     }
 
-    /// The lines of the hatches among `parts`, which lie on the sheet.
-    fn hatches(&mut self, item: &Item, parts: Vec<Part>, base: &Place) {
+    /// The lines of hatches, their `parts` as they lie on the sheet, within `edge` where it has corners.
+    fn hatches(&mut self, item: &Item, parts: Vec<Part>, edge: &[Point2], base: &Place) {
         let (mut lines, mut fills) = (false, false);
         let look = self.look(item, HATCH);
-        let mut clip: Vec<Point2> = Vec::new();
         for part in parts {
             match part.geom {
                 // A solid area is written where it lies.
                 Geom::Path { .. } | Geom::Rings(_) => {}
-                Geom::Clip(ring) => clip = ring,
                 Geom::Lines { segs, width } => {
                     lines = true;
-                    let shown = |s| if clip.is_empty() { Some(s) } else { cut::inside(&cut::Ring(&clip), s) };
+                    let shown = |s| if edge.is_empty() { Some(s) } else { cut::inside(&cut::Ring(edge), s) };
                     for s in segs.into_iter().filter_map(shown) {
                         self.line(&look, s.map(|p| base.apply(p)), width);
                     }
