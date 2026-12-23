@@ -94,7 +94,7 @@ fn dimensions(r: &Rig) -> Vec<Dimension> {
 
 fn value(d: &Dimension) -> f64 {
     match d.measure() {
-        Measure::Length(l) | Measure::Angle(l) => l,
+        Measure::Length(l) | Measure::Height(l) | Measure::Angle(l) => l,
     }
 }
 

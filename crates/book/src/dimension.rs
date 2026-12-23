@@ -12,6 +12,10 @@
 //! - Angle and arc length: the line an arc about the centre through the placement, an arrowhead at each end, an
 //!   extension line along each radius where the arc does not reach its point; the arc length's sign before its
 //!   number, drawn, since no face carries it.
+//! - Level mark: a line level with its point to where the mark stands, an open triangle with its tip on that line, and the
+//!   height over the line on top of it, on the side away from the point.
+//! - Leader: a line from its arrowhead to the words, which stand upright over a line under them, on the side away from the
+//!   point (after ISO 128-22).
 
 use crate::model::{BASELINE, CAPITAL, Dimension, DimensionKind};
 use crate::{Dir2, Point2, Vec2};
@@ -38,6 +42,8 @@ const SPREAD: f64 = 0.267_949_192_431_122_7;
 /// placement says.
 const SIGN: f64 = 0.8;
 const ROOM: f64 = 2.0;
+/// In em: how high a level mark's triangle is, and half its width.
+const MARK: f64 = 0.7;
 
 /// A dimension's marks, in sheet units: thin lines and arcs, ticks drawn bolder, and filled arrowheads.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -192,8 +198,42 @@ fn round(d: &Dimension) -> (Reading, Marks) {
     (read(Vec2::new(m.y, -m.x), c + m * big), marks)
 }
 
+/// The side of `from` that `to` lies on along `t`, 1 where it is neither.
+fn side(from: Point2, to: Point2, t: Vec2) -> f64 {
+    if (to - from).dot(t) < 0.0 { -1.0 } else { 1.0 }
+}
+
+/// A line under the number from `start` to a side of it along `t`, a little longer than the number or than `least`.
+fn shelf(d: &Dimension, start: Point2, t: Vec2, side: f64, least: f64) -> [Point2; 2] {
+    [start, start + t * (side * (width(d) + 2.0 * GAP * d.em).max(least))]
+}
+
+/// The marks a level mark draws, and how it reads.
+fn level(d: &Dimension, up: Vec2) -> (Reading, Marks) {
+    let (t, e) = (Vec2::new(up.y, -up.x), d.em);
+    let tip = d.a + t * d.at.map_or(0.0, |p| (p - d.a).dot(t));
+    let (out, high) = (side(d.a, tip, t), up * (MARK * e));
+    let half = t * (out * MARK * e);
+    let shelf = shelf(d, tip + high - half, t, out, 2.0 * MARK * e);
+    // From a gap off the point to past the tip, or only under the mark where it stands on the point.
+    let off = d.a + t * (out * OFF * e);
+    let from = if d.a.distance(tip) > (MARK + OFF) * e { off } else { tip - half };
+    let lines = vec![[from, tip + half], [tip, tip + high - half], [tip, tip + high + half], shelf];
+    (read(t, shelf[0].midpoint(shelf[1])), Marks { lines, ..Marks::default() })
+}
+
+/// The marks a leader draws, and how it reads: upright on the page however it was turned.
+fn leader(d: &Dimension) -> (Reading, Marks) {
+    let t = Vec2::new(1.0, 0.0);
+    let shelf = shelf(d, d.b, t, side(d.a, d.b, t), 0.0);
+    let heads = vec![head(d.a, toward(d.a, d.b), d.em)];
+    (read(t, shelf[0].midpoint(shelf[1])), Marks { lines: vec![[d.a, d.b], shelf], heads, ..Marks::default() })
+}
+
 fn layout(d: &Dimension) -> (Reading, Marks) {
     match d.kind {
+        DimensionKind::Level(up) => level(d, up),
+        DimensionKind::Leader => leader(d),
         DimensionKind::Aligned | DimensionKind::Linear(_) => straight(d),
         DimensionKind::Radius | DimensionKind::Diameter => radial(d),
         DimensionKind::Angular | DimensionKind::ArcLength => round(d),
@@ -206,7 +246,8 @@ pub fn shown(d: &Dimension) -> String {
 }
 
 fn shown_as(d: &Dimension, text: &str) -> String {
-    if d.unresolved {
+    // The words of a leader are true wherever its point went.
+    if d.unresolved && d.kind != DimensionKind::Leader {
         return "UNRESOLVED".to_owned();
     }
     match d.kind {

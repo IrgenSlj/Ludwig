@@ -163,14 +163,17 @@ pub(super) fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
         }
         Body::Dimension(d) => {
             check_scale(d.scale)?;
-            let ok = d.a.is_finite() && d.b.is_finite() && d.a != d.b && d.em.is_finite() && d.em > 0.0;
+            let level = matches!(d.kind, DimensionKind::Level(_));
+            let apart = d.a != d.b || level;
+            let ok = d.a.is_finite() && d.b.is_finite() && apart && d.em.is_finite() && d.em > 0.0;
             let third = d.c.is_some() == d.kind.three() && d.c.is_none_or(|c| c.is_finite() && c != d.a);
             let along = match d.kind {
-                DimensionKind::Linear(v) => v.is_finite() && (v.length() - 1.0).abs() <= 1e-9,
+                DimensionKind::Linear(v) | DimensionKind::Level(v) => v.is_finite() && (v.length() - 1.0).abs() <= 1e-9,
                 _ => true,
             };
             let measures = match d.measure() {
                 Measure::Length(x) | Measure::Angle(x) => x > 0.0,
+                Measure::Height(x) => x.is_finite() && d.at.is_some(),
             };
             let kept = d.on.iter().flatten().all(|on| !on.curves().is_empty()) && (d.c.is_some() || d.on[2].is_none());
             if ok
@@ -186,7 +189,7 @@ pub(super) fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
                 Err(EditError::Invalid(
                     "a dimension's points must be finite and apart along it, a third only for an angle or an arc \
                      length, each kept on a curve if kept at all, its direction a unit vector, its size positive, its \
-                     number at most 4000 bytes",
+                     number at most 4000 bytes; a level mark has a place to stand",
                 ))
             }
         }

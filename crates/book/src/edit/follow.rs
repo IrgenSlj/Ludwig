@@ -6,12 +6,13 @@
 //!   keeps the last point and marks the dimension unresolved. Moving the dimension alone detaches it;
 //! - a dimension read through a placed view does the same against the view's figure, on any sheet, and is carried
 //!   along when the view moves. When the view or the figure is gone it is unresolved;
-//! - a measured number is measured again where its points, its place or its sheet's scale changed.
+//! - a measured number is measured again where its points, its place or its sheet's scale changed;
+//! - a level mark's zero is the figure's origin, found again each time, unless it is kept on a curve.
 
 use super::change::check_body;
 use super::{Change, Stamp, State, Went, bump};
 use crate::Point2;
-use crate::model::{Body, Book, Dimension, Item, Place};
+use crate::model::{Body, Book, Dimension, DimensionKind, Item, Place};
 use crate::placed::{self, Source};
 use crate::refs::{CurveRef, Curves};
 use ludwig_math::sorted::sort_by;
@@ -309,8 +310,10 @@ fn followed(r: &Reached, find: impl Fn(&On<CurveRef>) -> Option<Point2>) -> Opti
                 None => continue,
             },
         };
+        // The zero of a level mark stays its line's, though the mark is moved by itself.
+        let zero = i == 1 && matches!(d.kind, DimensionKind::Level(_));
         match find(on).and_then(|p| place.unapply(p)) {
-            Some(p) if *changed => {
+            Some(p) if *changed || zero && (*point - p).length() > TOL.mm() => {
                 *point = p;
                 next.on[i] = Some(on.clone());
             }
@@ -318,6 +321,20 @@ fn followed(r: &Reached, find: impl Fn(&On<CurveRef>) -> Option<Point2>) -> Opti
             p => {
                 next.unresolved |= p.is_none();
                 next.on[i] = None;
+            }
+        }
+    }
+    // The height of a level mark is the figure's own, wherever the mark and the view it is read through have gone.
+    if let (DimensionKind::Level(was), Some(from)) = (d.kind, r.from) {
+        let there = |x, y| place.unapply(from.place(Point2::new(x, y)));
+        if let (Some(zero), Some(one)) = (there(0.0, 0.0), there(0.0, 1.0)) {
+            // What only rounding would change stays as it is.
+            let up = (one - zero) * (1.0 / (one - zero).length());
+            if (up - was).length() > 1e-9 {
+                next.kind = DimensionKind::Level(up);
+            }
+            if next.on[1].is_none() && !next.unresolved && zero.distance(next.b) > TOL.mm() {
+                next.b = zero;
             }
         }
     }

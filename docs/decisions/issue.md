@@ -123,6 +123,22 @@ What leaves Ludwig and what comes in: sheets, DXF, SVG and PDF, and the module t
 - **Rejected:** a table from colour to pen; rules by any criterion; a style language; looks set on single items.
 - **Would reverse:** looks that must change weights, or a state such as new and existing that no layer holds.
 
+## A level mark and a leader are dimensions with one point (F4, 2026-12-23)
+
+- **Chosen:** two more kinds of the dimension's one body. A level mark has the point it is about, a zero and the place it stands at;
+  a leader has its arrow's end and the place of its words. Both keep their point on its curve, are read through a placed view,
+  followed by the writer, typed, painted and written to every file by the dimension's own code.
+- **The number:** the height of the point in the figure's own coordinates, in metres to the millimetre with its sign, `±0.000` at
+  the zero. It is measured again whenever the figure, the view or the mark changes. The zero is the figure's origin, or a point of a
+  curve picked first (Tab, or `zero` in a call), which must be on a curve so that it stays there. A page has no zero of its own:
+  a height picked there, off every view, is refused, or typed.
+- **The look:** an open triangle whose tip is on the level, the number over a line on top of it, on the side away from the point. A
+  leader's words stand upright over a line, whichever way the drawing was turned (after ISO 128-22). When its curve is gone, a
+  height says UNRESOLVED as a dimension does; a leader keeps its words, which are still true.
+- **Why not:** a body of their own (the following, the views, the typing and the files a second time); a height typed as text (it
+  goes stale in silence).
+- **Would reverse:** a leader with several arrows or with words in several lines; a national level sign (a second look, not a kind).
+
 ## Ludwig 2D goes the shortest way to an issued drawing (V8–V10, 2026-12-15)
 
 - **Status:** accepted by the owner (Q-B, Q-C, Q-D of the plan review).

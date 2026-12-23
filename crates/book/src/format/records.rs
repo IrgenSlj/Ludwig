@@ -405,10 +405,14 @@ impl ToJson for Body {
                 .field_if(n.lettered, "lettered", &n.lettered),
             Body::Dimension(d) => {
                 let along = match d.kind {
-                    DimensionKind::Linear(along) => Some(along),
+                    DimensionKind::Linear(along) | DimensionKind::Level(along) => Some(along),
                     _ => None,
                 };
-                let measures = MEASURES.iter().find(|(_, k)| *k == d.kind).map(|(name, _)| *name);
+                let measures = match d.kind {
+                    DimensionKind::Level(_) => Some("level"),
+                    DimensionKind::Leader => Some("leader"),
+                    kind => MEASURES.iter().find(|(_, k)| *k == kind).map(|(name, _)| *name),
+                };
                 o.field("kind", &BodyKind::Dimension)
                     .field_if(measures.is_some(), "measures", &measures)
                     .field("a", &d.a)
@@ -574,8 +578,10 @@ impl FromJson for Body {
                     // A fixed direction makes it linear; an earlier book's (G4) is aligned, its number typed.
                     kind: match f.opt::<String>("measures")? {
                         None => f.opt("along")?.map_or(DimensionKind::Aligned, DimensionKind::Linear),
+                        Some(m) if m == "level" => DimensionKind::Level(f.req("along")?),
+                        Some(m) if m == "leader" => DimensionKind::Leader,
                         Some(m) => MEASURES.iter().find(|(name, _)| *name == m).map(|(_, k)| *k).ok_or_else(|| {
-                            Error::new("one of angle, radius, diameter, arc_length").in_field("measures")
+                            Error::new("one of angle, radius, diameter, arc_length, level, leader").in_field("measures")
                         })?,
                     },
                     a: f.req("a")?,

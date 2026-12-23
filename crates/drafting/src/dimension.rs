@@ -104,7 +104,7 @@ fn dimension(args: &Args, look: &Look, cx: &Cx) -> Result<Dimension, String> {
     }
     let mut d = Dimensioner::laid(kind, a, b, c, Number::Plain, cx);
     let apart = match d.measure() {
-        Measure::Length(l) => l > TOL.mm(),
+        Measure::Length(l) | Measure::Height(l) => l > TOL.mm(),
         Measure::Angle(t) => t > 0.0,
     };
     if !apart {

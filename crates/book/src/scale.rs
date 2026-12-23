@@ -106,6 +106,16 @@ pub fn area(mm2: f64) -> String {
     }
 }
 
+/// A height as a level mark gives it: metres to the millimetre with its sign, which zero has both of.
+pub fn level(mm: f64) -> String {
+    let m = fixed(mm / 1000.0, 3);
+    match m.as_str() {
+        "0.000" => "±0.000".to_owned(),
+        _ if m.starts_with('-') => m,
+        _ => format!("+{m}"),
+    }
+}
+
 /// A length as a drawing's dimension gives it: whole millimetres, no unit; five figures and more in groups of three
 /// split by a thin space (ISO 80000-1), four figures whole.
 pub fn whole_mm(mm: f64) -> String {

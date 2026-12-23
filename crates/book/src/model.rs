@@ -464,6 +464,11 @@ pub enum DimensionKind {
     /// The length of the arc about the centre `a` from `b` to `c`, counter-clockwise, at the radius of `b`; its line
     /// an arc about `a`.
     ArcLength,
+    /// How high `a` lies above `b` along a direction, the figure's upwards (a unit vector). `b` is the zero: the figure's
+    /// origin, which the writer keeps there, or a point kept on a curve. The mark stands level with `a`, at the placement.
+    Level(Vec2),
+    /// Nothing: an arrow from the words at `b` to the point `a` they are about.
+    Leader,
 }
 
 /// What a round dimension measures, by the name a file and a call give it; an aligned or linear one names none.
@@ -481,10 +486,11 @@ impl DimensionKind {
     }
 }
 
-/// What a dimension measures: a length in sheet units, or an angle in radians.
+/// What a dimension measures: a length in sheet units, a height in them that may be below zero, or an angle in radians.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Measure {
     Length(f64),
+    Height(f64),
     Angle(f64),
 }
 
@@ -522,11 +528,11 @@ impl Dimension {
     /// The dimension where `place` puts it, so that it is drawn and read the way it lies.
     pub fn placed(&self, place: &Place) -> Dimension {
         let k = place.scale();
+        let turned = |d: Vec2| Vec2::new(place.a * d.x - place.b * d.y, place.b * d.x + place.a * d.y) * (1.0 / k);
         let kind = match self.kind {
             DimensionKind::Aligned => DimensionKind::Aligned,
-            DimensionKind::Linear(d) => DimensionKind::Linear(
-                Vec2::new(place.a * d.x - place.b * d.y, place.b * d.x + place.a * d.y) * (1.0 / k),
-            ),
+            DimensionKind::Linear(d) => DimensionKind::Linear(turned(d)),
+            DimensionKind::Level(up) => DimensionKind::Level(turned(up)),
             round => round,
         };
         let (a, b) = (place.apply(self.a), place.apply(self.b));
@@ -538,7 +544,8 @@ impl Dimension {
     pub fn measure(&self) -> Measure {
         let r = self.a.distance(self.b);
         match self.kind {
-            DimensionKind::Aligned | DimensionKind::Radius => Measure::Length(r),
+            DimensionKind::Aligned | DimensionKind::Radius | DimensionKind::Leader => Measure::Length(r),
+            DimensionKind::Level(up) => Measure::Height((self.a - self.b).dot(up)),
             DimensionKind::Linear(d) => Measure::Length((self.b - self.a).dot(d).abs()),
             DimensionKind::Diameter => Measure::Length(2.0 * r),
             DimensionKind::Angular => Measure::Angle(self.sweep()),
@@ -561,11 +568,12 @@ impl Dimension {
     /// Its number where a sheet unit spans `world` real mm; `None` when it is typed. A length is empty where nothing
     /// is to scale; an angle needs no scale.
     pub fn measured_at(&self, world: Option<f64>) -> Option<String> {
-        if self.number == Number::Typed || self.unresolved {
+        if self.number == Number::Typed || self.unresolved || self.kind == DimensionKind::Leader {
             return None;
         }
         let length = match self.measure() {
             Measure::Angle(t) => return Some(crate::scale::degrees(t)),
+            Measure::Height(h) => return Some(world.map(|k| crate::scale::level(h * k)).unwrap_or_default()),
             Measure::Length(l) => l,
         };
         let mm = world.map(|k| length * k);

@@ -88,6 +88,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A title block is words on the sheet, and its strip is drawn from them (2026-12-22)
 - What a page holds: one drawing, at a scale that fits its detail (V114a, V120, 2026-12-22)
 - A page prints in a look: a ground rule and exceptions by layer or kind (V114b, V121, 2026-12-22)
+- A level mark and a leader are dimensions with one point (F4, 2026-12-23)
 - Ludwig 2D goes the shortest way to an issued drawing (V8–V10, 2026-12-15)
 
 ## Sketchbook data, geometry, formats and painting: [decisions/sketchbook.md](decisions/sketchbook.md)
