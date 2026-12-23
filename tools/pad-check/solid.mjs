@@ -34,7 +34,7 @@ const go = async (tab, mode) => {
 };
 /** The keys and fields in sight, by what they are called. */
 const inSight = () =>
-  [...document.querySelectorAll('.key, #modes button, #places button, #hint, #bar, #pad, #origin, #solid')]
+  [...document.querySelectorAll('.key, #modes button, .view-key, #hint, #bar, #pad, #origin, #solid')]
     .filter((e) => e.checkVisibility({ visibilityProperty: true }))
     .map((e) => e.id || e.getAttribute('aria-label') || e.title || e.textContent);
 const press = (key) => dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
@@ -42,6 +42,8 @@ const middle = (selector) => {
   const b = document.querySelector(selector).getBoundingClientRect();
   return [b.x + b.width / 2, b.y + b.height / 2];
 };
+/** Opens the list of the view key, where it is not open yet. */
+const list = async (tab) => (await on(tab, () => document.getElementById('views').classList.contains('on'))) || tab.click(...(await on(tab, middle, '.view-key')));
 /** A point of the figure, in model mm, on the screen. */
 const place = (x, y) => {
   const m = window.pad.pad.view();
@@ -85,7 +87,7 @@ try {
   const whole = () => ['solid', 'pad'].map((id) => document.getElementById(id)).map((e) => [e.clientWidth, e.clientHeight].join());
   check((await on(tab, whole)).join(' ') === '1200,800 1200,800', '3D: it has the whole window, and the drawing keeps its size behind it');
   const shown = await on(tab, inSight);
-  const stray = shown.filter((n) => !/^(File|Undo|Redo|2D|3D|solid|launch|Top|Front|Side|From the front left|Eye level|Keep this view)/.test(n));
+  const stray = shown.filter((n) => !/^(File|Undo|Redo|2D|3D|solid|launch|Top|Front|Side|Perspective)/.test(n));
   check(!stray.length && shown.length >= 5, `3D: only what works there is in sight: ${shown}`);
   await go(tab, 'design');
   check((await on(tab, place2d)) === flat, '3D: the drawing is where it was');
@@ -142,8 +144,9 @@ try {
 
   // Six places to look from, one tap each: all of the solid is seen from each, and the last two are in perspective.
   const from6 = [];
+  await list(tab);
   for (let i = 1; i <= 6; i++) {
-    await tab.click(...(await on(tab, middle, `#places .set button:nth-child(${i})`)));
+    await tab.click(...(await on(tab, middle, `#views [aria-label="3D"] button:nth-of-type(${i})`)));
     from6.push(await on(tab, () => [window.pad.solids.looks[7] || window.pad.solids.looks[3] ? 1 : 0, ...window.pad.solids.looks.subarray(0, 16)].join()));
     const [seen] = await on(tab, painted);
     check(seen > 0.002 && seen < 0.95, `3D: place ${i} shows the solid (${seen.toFixed(4)} of the view)`);
@@ -152,22 +155,24 @@ try {
   // The view at eye level, turned a little, is kept by a name; it is there again from elsewhere, renamed, and after undo.
   await on(tab, () => window.pad.solids.move(0, 30, 12));
   const street = await on(tab, eye);
-  const keptNames = () => [...document.querySelectorAll('#places .kept button:not(.does)')].map((b) => b.textContent).join();
-  await tab.click(...(await on(tab, middle, '#places .keep')));
+  const keptNames = () => [...document.querySelectorAll('#views [aria-label=Kept] button:not(.does)')].map((b) => b.textContent).join();
+  await tab.click(...(await on(tab, middle, '#views .keep')));
   check((await on(tab, () => document.activeElement.value)) === 'View 1', '3D: a kept view has a name to begin with');
   await tab.type('Street');
   await on(tab, () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
   await until(tab, keptNames, (n) => n === 'Street', '3D: the view is kept by its name');
-  check(await on(tab, () => document.querySelector('#places .kept [aria-pressed=true]')?.textContent === 'Street'), '3D: and is the one in sight');
-  await tab.click(...(await on(tab, middle, '#places .set button:nth-child(5)')));
+  check(await on(tab, () => document.querySelector('#views [aria-label=Kept] [aria-pressed=true]')?.textContent === 'Street'), '3D: and is the one in sight');
+  await tab.click(...(await on(tab, middle, '#views [aria-label="3D"] button:nth-of-type(5)')));
   check((await on(tab, eye)) !== street, '3D: a place is looked from after it');
-  await tab.click(...(await on(tab, middle, '#places .kept button')));
+  await tab.click(...(await on(tab, middle, '#views [aria-label=Kept] button')));
   check((await on(tab, eye)) === street, '3D: the kept view is looked from again, exactly');
-  await tab.click(...(await on(tab, middle, '#places .kept .does:last-child')));
+  await tab.click(...(await on(tab, middle, '#views [aria-label=Kept] .does:nth-of-type(3)')));
   await until(tab, keptNames, (n) => n === '', '3D: a kept view is removed');
   await tab.click(...(await on(tab, middle, '[title^=Undo]')));
+  await list(tab);
   await until(tab, keptNames, (n) => n === 'Street', '3D: undo brings a kept view back');
-  await tab.click(...(await on(tab, middle, '#places .set button:nth-child(5)')));
+  await tab.click(...(await on(tab, middle, '#views [aria-label="3D"] button:nth-of-type(5)')));
+  await on(tab, press, 'Escape');
 
   // The far side lies uppermost in the first view: a tap on the solid names a face and paints it.
   const hit = await on(tab, () => {
@@ -190,6 +195,7 @@ try {
   await ready(tab);
   const back = await says(tab, /0\.052524/);
   check(/0\.052524/.test(back), `3D: a reload opens 3D with its solid: ${back}`);
+  await list(tab);
   check((await on(tab, keptNames)) === 'Street', '3D: a reload has the kept view');
   await go(tab, 'design');
   const two = await on(tab, inSight);

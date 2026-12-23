@@ -192,6 +192,30 @@ export class Pad {
     return this.x.pad_follow();
   }
 
+  // The drafting module only: the other 2D views of the window, by number (crates/sketchbook/src/pad/pane.rs).
+  /** Has one show a sheet at this size, px. */
+  paneShow(i, sheet, width, height) {
+    const bytes = enc.encode(sheet);
+    new Uint8Array(this.x.memory.buffer, this.x.io_reserve(bytes.length), bytes.length).set(bytes);
+    return Boolean(this.x.pane_show(i, bytes.length, width, height));
+  }
+  /** Its scene changes, as `scene`; empty when nothing changed. */
+  paneScene(i) {
+    const n = this.x.pane_scene(i);
+    return new DataView(this.x.memory.buffer, this.x.io_ptr(), n);
+  }
+  paneView(i) {
+    this.x.pane_view(i);
+    return this.matrix();
+  }
+  paneWheel(i, x, y, dx, dy, mods) {
+    this.x.pane_wheel(i, x, y, dx, dy, mods);
+  }
+  /** Works on what it shows, and it shows what was worked on; returns effect bits. */
+  paneWork(i) {
+    return this.x.pane_work(i);
+  }
+
   /** The drafting module only: commits the identified proposal; returns effect bits. */
   commit({ base, proposal }) {
     return this.send(this.x.pad_commit, { base, proposal });
@@ -218,9 +242,12 @@ export class Pad {
   book() {
     return dec.decode(this.bytes(this.x.pad_book()));
   }
+  matrix() {
+    return Array.from(new Float64Array(this.x.memory.buffer.slice(this.x.io_ptr(), this.x.io_ptr() + 48)));
+  }
   /** The view transform `[a, b, c, d, e, f]`: sheet units to CSS px. */
   view() {
     this.x.pad_view();
-    return Array.from(new Float64Array(this.x.memory.buffer.slice(this.x.io_ptr(), this.x.io_ptr() + 48)));
+    return this.matrix();
   }
 }

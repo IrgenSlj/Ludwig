@@ -1,0 +1,154 @@
+// The parts of Ludwig's window in a real browser (PLAN W3b, W3c): the view key, the five set-ups, another drawing and 3D
+// views beside the one worked on, the double tap, the lines between them, and a reload.
+
+import { check } from './common.mjs';
+import { on, ready, served, until } from './page.mjs';
+
+const { url, browser, close } = await served();
+const send = (cmd) => window.pad.send(cmd);
+/** The parts in sight: each name, the one worked on starred, and its box. */
+const parts = () => {
+  const { windows } = window.pad;
+  if (windows.parts.some((p) => !p.box)) return 'not laid out: ' + window.faults;
+  return windows.parts.map((p) => `${windows.name(p)}${p === windows.worked ? '*' : ''} ${p.box.join()}`).join(' | ');
+};
+/** The middle of what the selector finds, or of the button of that text inside it. */
+const middle = (selector, text) => {
+  const all = [...document.querySelectorAll(selector)].filter((e) => e.checkVisibility());
+  const r = (text ? all.find((e) => e.textContent === text) : all[0]).getBoundingClientRect();
+  return [r.x + r.width / 2, r.y + r.height / 2];
+};
+const press = async (tab, ...what) => tab.click(...(await on(tab, middle, ...what)));
+const rectangle = (corners) => window.pad.pad.commit(window.pad.pad.call({ id: 'rectangle', args: { corners } }));
+const shown = () => document.getElementById('views').classList.contains('on');
+/** How many px of each other drawing are neither desk nor paper, and of each 3D view hold a solid. */
+const painted = () => {
+  const { windows, solids } = window.pad;
+  const other = windows.panes.filter((p) => p.part).map(({ canvas }) => {
+    const px = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) if (px[i + 3] && px[i] + px[i + 1] + px[i + 2] < 300) n++;
+    return n;
+  });
+  if (!solids.on || !solids.gl) return { other, solid: [] };
+  solids.draw();
+  const { gl, canvas } = solids;
+  const k = canvas.width / canvas.clientWidth;
+  const solid = solids.views.map(({ box: [x, y, w, h] }) => {
+    const [pw, ph] = [Math.floor(w * k), Math.floor(h * k)];
+    const px = new Uint8Array(pw * ph * 4);
+    gl.readPixels(Math.ceil(x * k), canvas.height - Math.floor((y + h) * k), pw, ph, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    let n = 0;
+    for (let i = 3; i < px.length; i += 4) if (px[i] === 255) n++;
+    return n;
+  });
+  return { other, solid };
+};
+
+try {
+  const tab = await browser.tab();
+  await tab.size(1200, 800);
+  await tab.open(url('ludwig'));
+  await ready(tab);
+  await on(tab, () => {
+    window.faults = [];
+    addEventListener('error', (e) => window.faults.push(e.message));
+    addEventListener('unhandledrejection', (e) => window.faults.push(String(e.reason)));
+  });
+  await on(tab, send, { do: 'new_figure', name: 'Frame' });
+  await on(tab, rectangle, [[0, 0], [1200, 1450]]);
+  await on(tab, () => {
+    const { pad } = window.pad;
+    const item = JSON.parse(pad.book()).sheets.find((s) => s.head.name === 'Frame').items[0].meta.id;
+    pad.commit(pad.call({ id: 'extrude', args: { outline: item, depth: 90 } }));
+  });
+  await on(tab, send, { do: 'home' });
+  await until(tab, parts, (p) => p === 'Frame* 0,0,1200,800', 'windows: one view at first');
+
+  // The key names the view; a tap opens its list, and a set-up of it puts 3D beside the drawing. A hover opens it too.
+  await on(tab, () => document.querySelector('.view-key').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' })));
+  check(await on(tab, shown), 'windows: a hover on the view key opens the list');
+  await on(tab, () => document.querySelector('.view-key').dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' })));
+  await until(tab, shown, (s) => !s, 'windows: and it closes once the pointer has left');
+  await press(tab, '.view-key');
+  check(await on(tab, shown), 'windows: a tap opens it');
+  await press(tab, '[data-shape=beside]');
+  await until(tab, parts, (p) => p === 'Frame* 0,0,600,800 | Perspective 600,0,600,800', 'windows: two side by side, the drawing and 3D');
+  await until(tab, painted, (p) => p.solid[0] > 1000, 'windows: the solid is in the part beside the drawing');
+  check(await on(tab, () => document.getElementById('pad').checkVisibility({ visibilityProperty: true })), 'windows: the drawing stays in sight');
+  if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-2.png`, Buffer.from(await tab.shot(), 'base64'));
+
+  // Another drawing in place of 3D: a press on it works on it, and each keeps its place.
+  await press(tab, '.view-key', 'Perspective');
+  await press(tab, '#views button', 'Plan');
+  await until(tab, parts, (p) => p === 'Frame* 0,0,600,800 | Plan 600,0,600,800', 'windows: a part shows another drawing');
+  await tab.click(900, 500);
+  await until(tab, parts, (p) => p === 'Frame 0,0,600,800 | Plan* 600,0,600,800', 'windows: a press on it works on it');
+  await until(tab, painted, (p) => p.other[0] > 100, 'windows: the one before is still painted in its part');
+  check((await on(tab, () => window.pad.pad.chrome().sheet)) === (await on(tab, () => window.pad.windows.worked.sheet)), 'windows: the pad works on the same drawing');
+  await tab.click(300, 700);
+  await until(tab, parts, (p) => p === 'Frame* 0,0,600,800 | Plan 600,0,600,800', 'windows: and back');
+
+  // Four parts: a change by hand is in every one of them after the next frame.
+  await press(tab, '.view-key', 'Plan');
+  await press(tab, '[data-shape=four]');
+  const four = 'Frame* 0,0,600,400 | Plan 600,0,600,400 | Perspective 0,400,600,400 | Top 600,400,600,400';
+  await until(tab, parts, (p) => p === four, 'windows: four');
+  await press(tab, '.view-key', 'Plan');
+  await press(tab, '#views button', 'Frame');
+  await until(tab, parts, (p) => p === four.replace('Plan', 'Frame'), 'windows: one drawing in two parts, each from its own place');
+  const before = await until(tab, painted, (p) => p.other[0] > 100 && p.solid.every((n) => n > 1000), 'windows: all four are painted');
+  await tab.click(200, 60);
+  await tab.click(400, 330);
+  await on(tab, send, { do: 'finish' });
+  await until(tab, painted, (p) => p.other[0] > before.other[0] + 50, 'windows: a line drawn by hand is in the other part');
+  check((await on(tab, () => window.pad.solids.meshes.size)) === 1, 'windows: two 3D views share one upload of the solid');
+  if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-4.png`, Buffer.from(await tab.shot(), 'base64'));
+
+  // A 3D view is turned where it lies: the tool and the other views stay.
+  const looks = () => window.pad.solids.views.map((v) => [...v.looks].join());
+  const [one, two] = await on(tab, looks);
+  await tab.drag([300, 700], [380, 720]);
+  await until(tab, looks, ([a, b]) => a !== one && b === two, 'windows: a drag turns the 3D view under it alone').then((l) => l, () => null);
+  check((await on(tab, () => window.pad.pad.chrome().tool)) === 'line', 'windows: and the tool in hand stays');
+
+  // The lines between the parts: a drag sizes them, a double tap puts them back.
+  await tab.drag([600, 200], [700, 200]);
+  await until(tab, parts, (p) => p.startsWith('Frame* 0,0,700,400 | Frame 700,0,500,400'), 'windows: a drag of the upright line sizes the parts');
+  await tab.drag([300, 400], [300, 500]);
+  await until(tab, parts, (p) => p.startsWith('Frame* 0,0,700,500'), 'windows: and of the level one');
+  const twice = async (x, y) => (await tab.click(x, y), await tab.click(x, y));
+  await on(tab, () => document.querySelectorAll('.edge').forEach((e) => e.dispatchEvent(new MouseEvent('dblclick'))));
+  await until(tab, parts, (p) => p.startsWith('Frame* 0,0,600,400'), 'windows: a double tap puts a line back');
+
+  // Two taps on a key give its part the whole window, and two more the set-up before.
+  const all = await on(tab, parts);
+  await twice(...(await on(tab, middle, '.view-key', 'Top')));
+  await until(tab, parts, (p) => p === 'Top 0,0,1200,800', 'windows: two taps give 3D the whole window');
+  check((await on(tab, () => window.pad.pad.chrome().modes.find((m) => m.on).id)) === '3d', 'windows: with 3D alone the switch says 3D');
+  await twice(...(await on(tab, middle, '.view-key')));
+  await until(tab, parts, (p) => p === all, 'windows: and two more bring the set-up back');
+  await until(tab, () => window.pad.pad.chrome().modes.find((m) => m.on).id, (m) => m === 'design', 'windows: in 2D');
+  // The switch may rest by now, so its command is sent.
+  await on(tab, send, { do: 'mode', mode: '3d' });
+  await until(tab, parts, (p) => /^\S+ 0,0,1200,800$/.test(p), 'windows: the switch gives 3D the whole window');
+  await on(tab, send, { do: 'mode', mode: 'design' });
+  await until(tab, parts, (p) => p === 'Frame* 0,0,1200,800', 'windows: and the drawing');
+  await twice(...(await on(tab, middle, '.view-key')));
+  await until(tab, parts, (p) => p === all, 'windows: and the set-up is there still');
+
+  // A drawing that is taken out of the book leaves its part to the one worked on, and a small window shows one part.
+  await tab.size(500, 800);
+  await until(tab, parts, (p) => p === 'Frame* 0,0,500,800', 'windows: a narrow window shows the part worked on');
+  await tab.size(1200, 800);
+  await until(tab, parts, (p) => p === all, 'windows: a wide one all of them again');
+
+  await on(tab, () => new Promise((r) => setTimeout(r, 600)));
+  const faults = await on(tab, () => window.faults);
+  check(!faults.length, `windows: nothing breaks: ${faults[0]}`);
+  await tab.open(url('ludwig'));
+  await ready(tab);
+  await until(tab, parts, (p) => p === all, 'windows: the set-up is there after a reload');
+} finally {
+  await close();
+}

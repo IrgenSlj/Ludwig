@@ -70,12 +70,13 @@ try {
   await on(tab, send, { do: 'redo' });
 
   // The project's views at the top right: one tap to the section, and back to the drawing it is cut from.
-  const views = () => [...document.querySelectorAll('#drawn [role=group]')]
-    .map((g) => `${g.ariaLabel}: ${[...g.children].map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : ''))}`).join('; ');
+  const views = () => [...document.querySelectorAll('#views [role=group]')].filter((g) => /^(Plans|Sections)$/.test(g.ariaLabel))
+    .map((g) => `${g.ariaLabel}: ${[...g.querySelectorAll('button')].map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : ''))}`).join('; ');
   const viewKey = (name) => {
-    const r = [...document.querySelectorAll('#drawn button')].find((b) => b.textContent === name).getBoundingClientRect();
+    const r = [...document.querySelectorAll('#views button')].find((b) => b.textContent === name).getBoundingClientRect();
     return [r.left + r.width / 2, r.top + r.height / 2];
   };
+  await on(tab, () => document.querySelector('.view-key').click());
   await until(tab, views, (v) => v === 'Plans: Plan,Frame*; Sections: Section 1', 'the views are listed by kind');
   await tab.click(...(await on(tab, viewKey, 'Section 1')));
   await until(tab, views, (v) => v === 'Plans: Plan,Frame; Sections: Section 1*', 'one tap opens the section');

@@ -3,7 +3,8 @@
 // Exits 1 when a check fails, timings included (in CI too: docs/PLANE.md, step 0.2). Prints the measurements as JSON.
 // The parts, in tools/pad-check/: the pad's module, then the drafting, analysis and files modules, then the
 // page beside a program and, in the system's browser, a typed label, a title block, a DXF file read in, the lists of
-// sheets and layers, where the page keeps its book and its 3D.
+// sheets and layers, where the page keeps its book, its 3D and the parts of
+// its window.
 
 import { gzipSize } from './gzip.mjs';
 import { ANALYSIS_GZIP, BUDGET, DRAFTING_GZIP, FILES_GZIP, SOLID_GZIP, check, fails } from './pad-check/common.mjs';
@@ -17,7 +18,7 @@ import './pad-check/beside.mjs';
 // The parts that open a browser come after the timed ones above: parts imported together run together, and six browsers
 // starting beside the pen once made its slowest inputs three times slower (2026-12-22).
 const page = (part) => import(`./pad-check/${part}.mjs`);
-const [{ storeReport }, { sBytes, solidReport }, { sectionReport }] = await Promise.all(['store', 'solid', 'section', 'label', 'title', 'import', 'model', 'strata', 'blocks', 'families', 'present'].map(page));
+const [{ storeReport }, { sBytes, solidReport }, { sectionReport }] = await Promise.all(['store', 'solid', 'section', 'label', 'title', 'import', 'model', 'strata', 'blocks', 'families', 'present', 'windows'].map(page));
 
 const { size: gzip, zlib } = gzipSize(bytes);
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);

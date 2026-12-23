@@ -218,7 +218,7 @@ export class Chrome {
     for (let i = 0; i < b.parts; i++) cells += `<rect x="${(0.5 + i * part).toFixed(2)}" y=".5" width="${part.toFixed(2)}" height="5"${i % 2 ? '' : ' class="dark"'}/>`;
     el.innerHTML = `<svg width="${Math.ceil(b.px + 1)}" height="6" aria-hidden="true">${cells}</svg><span>${esc(b.label)}</span>`;
     el.setAttribute('aria-label', `Scale bar ${b.label}`);
-    el.style.left = `${railEdge() + 14}px`;
+    el.style.left = `max(${railEdge() + 14}px, calc(var(--part-left, 0px) + 14px))`;
   }
 
   /** What the tool holds, beside its key: a latched pen, a selection, which of several candidates shows. */

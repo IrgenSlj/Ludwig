@@ -1,0 +1,286 @@
+// The parts of Ludwig's window (PLAN W3): up to four views of the one book, 2D and 3D, side by side. The drawing worked on
+// keeps the whole canvas and is told which part of it is in sight; the other parts lie over it. Another drawing is painted
+// on a canvas of its own from the pad's `pane`, which reads the book when it is painted; the 3D views are solid.js's. A press
+// on another drawing works on that one. This file holds what lies where, and the view key (viewkey.js) at the top right of
+// each part; what each view shows is the module's.
+
+import { Painter } from './paint.js';
+import { mods } from './input.js';
+import { h } from './dom.js';
+import { PLACES, SHAPES, boxes, edges, flat, plain, read, shaped } from './setup.js';
+import { ViewKeys } from './viewkey.js';
+
+const STORE = 'ludwig.window/1';
+/** A window narrower than this, px, shows the part worked on alone. */
+const NARROW = 700;
+const PERSPECTIVE = 4;
+
+function stored() {
+  try {
+    return JSON.parse(localStorage.getItem(STORE)) ?? {};
+  } catch {
+    return {}; // blocked, or not ours: one view, as at first
+  }
+}
+
+const lay = (el, [x, y, width, height]) => Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
+
+export class Windows {
+  /** `send(cmd)` runs a command, `fx(bits)` takes effects, `row(args)` calls the row that keeps views. */
+  constructor(doc, { pad, painter, solids, send, fx, row }) {
+    Object.assign(this, { pad, painter, solids, send, fx, row });
+    this.root = doc.documentElement;
+    this.el = doc.getElementById('parts');
+    this.s = null; // the pad's last chrome
+    this.now = null; // the set-up in sight, once the book is there
+    this.last = null; // the last one of several parts
+    this.deep = null; // the 3D view last in sight, and the drawing last worked on, for the switch
+    this.drawn = null;
+    this.panes = []; // the other drawings: `{ canvas, painter, part }`, by the pad's number for each
+    this.eyes = []; // what takes the pointer over each 3D part, by the part's place
+    this.keys = new ViewKeys(doc, this);
+    this.lines = ['x', 'y'].map((of) => this.line(of));
+  }
+
+  /** The book is there: the set-up of last time, or one view. */
+  start() {
+    const { now, last } = stored();
+    const s = (this.s = this.pad.chrome());
+    this.last = read(last);
+    this.now = read(now) ?? { shape: 'one', parts: [this.solid ? { place: PERSPECTIVE } : { sheet: s.sheet }], worked: this.solid ? -1 : 0 };
+    this.tidy();
+    this.set(this.now);
+  }
+
+  /** Whether the pad is in 3D, where no drawing is in sight. */
+  get solid() {
+    return this.s.modes.some((m) => m.on && m.id === '3d');
+  }
+
+  get worked() {
+    return this.now.parts[this.now.worked];
+  }
+
+  /** What a part shows, by its name. */
+  name(part) {
+    if (flat(part)) return this.s.sheets.find((sh) => sh.id === part.sheet)?.name ?? '';
+    return part.kept ?? PLACES[part.place];
+  }
+
+  /** A sheet that is gone gives its part to the drawing worked on. */
+  tidy() {
+    const has = (id) => this.s.sheets.some((sh) => sh.id === id);
+    for (const p of [...this.now.parts, ...(this.last?.parts ?? [])]) if (flat(p) && !has(p.sheet)) p.sheet = this.s.sheet;
+  }
+
+  /** The pad said how it stands. */
+  render(s) {
+    this.s = s;
+    if (!this.now) return;
+    this.tidy();
+    const { worked, solid } = this;
+    if (solid === Boolean(worked)) {
+      // The switch of 2D and 3D was pressed: the window is that mode's alone, and the set-up stays for the view key.
+      return this.whole(solid ? this.now.parts.find((p) => !flat(p)) ?? this.deep ?? { place: PERSPECTIVE } : Object.assign(this.drawn ?? {}, { sheet: s.sheet }));
+    }
+    if (worked && worked.sheet !== s.sheet) {
+      // Opened elsewhere, such as in the layers: a part that had it gets what was worked on.
+      const other = this.now.parts.find((p) => p !== worked && p.sheet === s.sheet);
+      if (other) other.sheet = worked.sheet;
+      worked.sheet = s.sheet;
+      this.set(this.now);
+    }
+    this.keys.render();
+  }
+
+  /** Gives a part the whole window. */
+  whole(part) {
+    if (this.now.parts.length > 1) this.last = this.now;
+    this.set({ shape: 'one', parts: [part], worked: flat(part) ? 0 : -1 });
+  }
+
+  /** A double tap on a part's key: the whole window, or again the set-up before; without one, two side by side. */
+  toggle(part) {
+    if (this.now.parts.length > 1) return this.whole(part);
+    if (!this.last) return this.shape('beside');
+    const at = this.last.parts.indexOf(part);
+    if (at >= 0 && flat(part)) this.last.worked = at;
+    this.set(this.last);
+  }
+
+  /** Has the window take another shape, with what it shows now in it. */
+  shape(shape) {
+    if (this.now.parts.length > 1 && SHAPES[shape].count === 1) this.last = this.now;
+    this.set(shaped(shape, this.now, this.last, this.s.sheet, this.s.sheets.filter((sh) => sh.seen).map((sh) => sh.id)));
+  }
+
+  /** Shows something else in a part: a sheet's id, a 3D place's number or a kept view's name, by its kind. */
+  show(part, to) {
+    const i = this.now.parts.indexOf(part);
+    if (!flat(part) && to.sheet === undefined) {
+      this.solids.go(part, to.kept ?? to.place);
+      return this.keep();
+    }
+    if (flat(part) && to.sheet !== undefined) part.sheet = to.sheet;
+    else this.now = { ...this.now, parts: this.now.parts.with(i, to) };
+    // What was drawn in went to 3D: another drawing in sight is drawn in now, from where it lies.
+    const next = this.worked && flat(this.worked) ? this.now.worked : this.now.parts.findIndex(flat);
+    if (next !== this.now.worked && next >= 0) this.work(next);
+    else this.set({ ...this.now, worked: next });
+  }
+
+  /** Works on the drawing in part `i`, and leaves the one before where it is. */
+  work(i) {
+    const part = this.now.parts[i];
+    const was = this.worked;
+    const at = this.panes.findIndex((p) => p.part === part);
+    this.now.worked = i;
+    if (at >= 0) {
+      this.panes[at].part = was && flat(was) ? was : null;
+      this.fx(this.pad.paneWork(at));
+      this.s = { ...this.s, sheet: part.sheet };
+    }
+    this.set(this.now);
+  }
+
+  /** Takes a set-up: the pad's mode and sheet follow it, and the parts are laid out. */
+  set(now) {
+    this.now = now;
+    const { worked } = this;
+    if (this.solid === Boolean(worked)) this.send({ do: 'mode', mode: worked ? 'design' : '3d' });
+    if (worked && worked.sheet !== this.s.sheet) this.send({ do: 'select', sheet: worked.sheet });
+    this.s = this.pad.chrome();
+    if (worked) (this.drawn = worked).sheet = this.s.sheet;
+    this.save();
+    this.layout();
+  }
+
+  /** Keeps the set-up for the next visit, and names its views again. */
+  keep() {
+    this.save();
+    this.keys.render();
+  }
+
+  save() {
+    try {
+      localStorage.setItem(STORE, JSON.stringify({ now: plain(this.now), last: plain(this.last) }));
+    } catch {
+      // This visit still has it.
+    }
+  }
+
+  /** Lays the parts out; `fit` says that the window's own size changed. */
+  layout(fit = false) {
+    const { clientWidth: w, clientHeight: height } = this.painter.canvas;
+    const { now } = this;
+    const worked = now && this.worked;
+    const alone = now && now.parts.length > 1 && w < NARROW ? worked ?? now.parts.find((p) => p === this.solids.eye) ?? now.parts[0] : null;
+    const setup = alone ? { shape: 'one', parts: [alone] } : now;
+    const all = setup ? boxes(setup, w, height) : [];
+    const size = fit ? this.painter.fit() : { width: w, height };
+    this.parts = setup?.parts ?? []; // those in sight
+    this.parts.forEach((p, i) => (p.box = all[i]));
+    const [x, y, across, down] = worked?.box ?? [0, 0, size.width, size.height];
+    this.send({ do: 'resize', width: across, height: down, from: [x, y] });
+    // What belongs to the drawing worked on, such as its scale bar, lies in its part.
+    this.root.style.setProperty('--part-left', `${x}px`);
+    this.root.style.setProperty('--part-below', `${height - y - down}px`);
+    if (!now) return;
+    this.layPanes(this.parts.filter((p) => flat(p) && p !== worked));
+    this.layEyes(this.parts.filter((p) => !flat(p)));
+    const between = edges(setup, w, height);
+    for (const { of, el } of this.lines) {
+      el.hidden = !between[of];
+      if (between[of]) lay(el, between[of]);
+    }
+    this.keys.render();
+    this.fx(1); // each canvas is painted at the next frame
+  }
+
+  /** The other drawings, each on a canvas of its own. */
+  layPanes(parts) {
+    for (const pane of this.panes) if (!parts.includes(pane.part)) (pane.part = null), (pane.canvas.hidden = true);
+    for (const part of parts) {
+      let at = this.panes.findIndex((p) => p.part === part);
+      if (at < 0) at = this.panes.findIndex((p) => !p.part && p.was === part);
+      if (at < 0) at = this.panes.findIndex((p) => !p.part);
+      if (at < 0) at = this.panes.push(this.pane(this.panes.length)) - 1;
+      const pane = this.panes[at];
+      pane.part = pane.was = part;
+      pane.canvas.hidden = false;
+      lay(pane.canvas, part.box);
+      pane.painter.fit();
+      this.pad.paneShow(at, part.sheet, part.box[2], part.box[3]);
+      pane.painter.setView(this.pad.paneView(at));
+    }
+  }
+
+  pane(at) {
+    const canvas = h('canvas', { 'aria-label': 'Another drawing' });
+    this.el.append(canvas);
+    const painter = new Painter(canvas);
+    painter.pictures = this.painter.pictures;
+    const pane = { canvas, painter, part: null };
+    canvas.addEventListener('pointerdown', (e) => (e.preventDefault(), this.work(this.now.parts.indexOf(pane.part))));
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const r = canvas.getBoundingClientRect();
+      const k = e.deltaMode === 1 ? 16 : 1;
+      this.pad.paneWheel(at, e.clientX - r.left, e.clientY - r.top, e.deltaX * k, e.deltaY * k, mods(e));
+      painter.setView(this.pad.paneView(at));
+      painter.frame();
+    }, { passive: false });
+    return pane;
+  }
+
+  /** The 3D views: one canvas paints them all, and each takes its own pointer. */
+  layEyes(parts) {
+    if (parts.length) this.deep = this.solids.eye && parts.includes(this.solids.eye) ? this.solids.eye : parts[0];
+    const known = [...this.now.parts, ...(this.last?.parts ?? []), this.deep].filter(Boolean);
+    this.eyes.forEach((el) => (el.hidden = true));
+    parts.forEach((part, i) => {
+      if (part.n === undefined) part.n = [...Array(16).keys()].find((n) => !known.some((p) => p.n === n));
+      if (!this.eyes[i]) {
+        this.eyes[i] = h('div', { class: 'eye' });
+        this.el.append(this.eyes[i]);
+        this.solids.listen(this.eyes[i]);
+      }
+      part.el = this.eyes[i];
+      part.el.hidden = false;
+      lay(part.el, part.box);
+    });
+    this.solids.show(parts, !this.worked);
+  }
+
+  /** Paints the other drawings: only what changed in them is read. */
+  frame() {
+    this.panes.forEach(({ painter, part }, at) => {
+      if (!part) return;
+      const scene = this.pad.paneScene(at);
+      if (scene.byteLength) painter.apply(scene);
+      painter.frame();
+    });
+  }
+
+  /** A line between parts, which a drag moves and a double tap puts back. */
+  line(of) {
+    const el = h('div', { class: `edge ${of}`, role: 'separator', 'aria-label': 'Line between views', title: 'Drag to size the views · double tap to put back', hidden: '' });
+    const move = (share) => {
+      this.now[of] = share;
+      this.layout();
+    };
+    let off = null; // from the pointer to the line, while it is held
+    const at = (e) => (of === 'x' ? e.clientX / innerWidth : e.clientY / innerHeight);
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      off = this.now[of] - at(e);
+    });
+    el.addEventListener('pointermove', (e) => off !== null && move(Math.max(0.05, Math.min(0.95, at(e) + off))));
+    for (const end of ['pointerup', 'pointercancel']) el.addEventListener(end, () => ((off = null), this.keep()));
+    el.addEventListener('dblclick', () => (move(SHAPES[this.now.shape][of]), this.keep()));
+    this.el.after(el);
+    return { of, el };
+  }
+}

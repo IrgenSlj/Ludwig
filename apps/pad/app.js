@@ -11,7 +11,7 @@ import { Pictures, pack, unpack } from './pictures.js';
 import { front, behind, host } from './front.js';
 import { Beside, token } from './beside.js';
 import { Solids } from './solid.js';
-import { Drawn } from './places.js';
+import { Windows } from './windows.js';
 
 // One page serves both programs (decision "Ludwig is one program"): Ludwig 2D, where the site's build sets it on the
 // page (`data-program`) or on `?program=ludwig`, and the pad on `?program=pad` or by default. Ludwig's 2D drafting
@@ -68,6 +68,7 @@ async function main() {
   let kept = stored(PREFS) || '';
   let analysis = LUDWIG || leftIn(kept, 'design') ? new Analysis() : null;
   let solids = null;
+  let windows = null; // the parts of Ludwig's window; the pad has one
   /** What the drafting module may ask: regions, and the sections of the book. */
   const modules = (regions) => new Modules(regions.serve, (book) => solids && solids.cut(book));
   const exports = await instantiate(analysis ? DRAFTING_WASM : PAD_WASM, analysis && modules(analysis));
@@ -78,7 +79,10 @@ async function main() {
   const painter = new Painter(canvas);
   const origin = document.getElementById('origin');
   const video = document.getElementById('screen-view');
-  painter.pictures = new Pictures(() => fx(FX.VIEW));
+  painter.pictures = new Pictures(() => {
+    windows?.panes.forEach((p) => p.painter.again());
+    fx(FX.VIEW);
+  });
   // A share's last frame, kept on a sheet of its own where it showed (N6c): its bytes stored, then the pad told.
   const keepFrame = async ({ canvas: frame, at, across }, source) => {
     try {
@@ -148,7 +152,7 @@ async function main() {
     }
     if (bits & FX.BOOK) solids.changed();
     if (bits & FX.WAKE) chrome.rest.woke();
-    pending |= bits & ~(FX.BOOK | FX.WAKE);
+    pending |= bits & ~FX.WAKE; // a change of the book may be in another part of the window alone
     if (!scheduled && pending && !asleep) {
       scheduled = true;
       requestAnimationFrame(flush);
@@ -238,10 +242,13 @@ async function main() {
     ludwig: LUDWIG, mode, launch, files, fx, drafting, pictures: painter.pictures, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
   });
 
-  solids = new Solids(document, () => pad.parts(), (text) => chrome.toast(text), () => fx(pad.follow()),
-    (args) => send({ do: 'row', id: 'view', sheet: pad.chrome().sheet, args }));
-
-  const drawn = new Drawn(document, (sheet) => send({ do: 'select', sheet }));
+  solids = new Solids(document, {
+    parts: () => pad.parts(), say: (text) => chrome.toast(text), came: () => fx(pad.follow()), named: () => windows.keep(),
+  });
+  if (LUDWIG) {
+    const row = (args) => send({ do: 'row', id: 'view', sheet: pad.chrome().sheet, args });
+    windows = new Windows(document, { pad, painter, solids, send, fx, row });
+  }
 
   const keep = (prefs) => {
     const text = JSON.stringify(prefs);
@@ -271,9 +278,7 @@ async function main() {
     if (bits & FX.CHROME) {
       const s = pad.chrome();
       keys = s.keys;
-      const in3d = s.modes.some((m) => m.on && m.id === '3d');
-      solids.show(in3d); // before the keys are placed: 3D shows fewer
-      if (LUDWIG) drawn.render(s, in3d);
+      windows?.render(s); // before the keys are placed: 3D shows fewer
       chrome.render(s);
       origin.classList.toggle('on', s.sheets.some((sh) => sh.id === s.sheet && sh.figure));
       keep(s.prefs);
@@ -282,6 +287,7 @@ async function main() {
       ticking = true;
       requestAnimationFrame(tick);
     }
+    windows?.frame();
     painter.frame();
     if (!flowTimer && !asleep && painter.flowing()) flowTimer = setTimeout(flow, FLOW_MS);
   }
@@ -313,7 +319,11 @@ async function main() {
     fx(bits);
   }
 
-  const resize = () => (asleep ? (missed = true) : send({ do: 'resize', ...painter.fit() }));
+  const resize = () => {
+    if (asleep) missed = true;
+    else if (windows) windows.layout(true);
+    else send({ do: 'resize', ...painter.fit() });
+  };
   new ResizeObserver(resize).observe(canvas);
   resize();
 
@@ -334,6 +344,7 @@ async function main() {
     }
   }
 
+  windows?.start();
   attach(canvas, pad, fx, (e) => chrome.rest.place(e));
   // Keys come from the command table (`chrome.keys`); the page runs only those that need its files or its view of 3D.
   const local = { save: () => chrome.file.download(), open: () => chrome.file.pick() };
@@ -343,10 +354,10 @@ async function main() {
     const onSheet = !at.closest('button, label, select');
     const k = chord(e);
     const bound = keys.find((b) => b.chord === k && (onSheet || !b.canvas));
-    const here = bound && ((solids.on && solids.keys[bound.id]) || local[bound.id]);
+    const here = bound && ((solids.alone && solids.keys[bound.id]) || local[bound.id]);
     if (bound) here ? here() : send({ do: 'run', id: bound.id, key: k });
     else if (e.key === 'Enter' && onSheet) send({ do: 'finish' });
-    else if (e.key === 'Escape') chrome.dismiss() || send({ do: 'cancel' });
+    else if (e.key === 'Escape') windows?.keys.close() || chrome.dismiss() || send({ do: 'cancel' });
     else return;
     e.preventDefault();
   });
@@ -369,7 +380,7 @@ async function main() {
     };
     new Beside({ token: program, page, answer, say: (state) => LINK[state] && chrome.toast(LINK[state]) }).run();
   }
-  window.pad = { pad, painter, send, solids }; // for the console and checks
+  window.pad = { pad, painter, send, solids, windows }; // for the console and checks
 }
 
 /** A key press as the command table writes it: `primary+shift+z`. Shift counts only where it is not in the character. */

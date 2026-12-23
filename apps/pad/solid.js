@@ -1,17 +1,17 @@
-// The solids in 3D (PLAN L5, W1): the parts of the open book in the whole window, painted from what the 3D module gives
-// (crates/solid-web). The module has every rule: it builds the solids on Ludwig's own kernel, holds the view and says
-// which face lies under the pointer; it also cuts the book's sections, with 3D open or not. This file fetches it when 3D
-// is first opened or a section is to be cut, fills the graphics buffers and passes the pointer on.
+// The solids in 3D (PLAN L5, W1, W3): the parts of the open book, painted from what the 3D module gives (crates/solid-web),
+// in each 3D part of the window. The module has every rule: it builds the solids on Ludwig's own kernel, holds the views
+// and says which face lies under the pointer; it also cuts the book's sections, with 3D open or not. This file fetches it
+// when 3D is first opened or a section is to be cut, fills the graphics buffers and passes the pointer on. One canvas over
+// the whole window paints all the parts, so the solids are uploaded once.
 
 import { instantiate, served } from './wasm.js';
 import { esc } from './dom.js';
-import { Places } from './places.js';
 
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
 /** The moves of the view, by the number the module takes (`Move::of`). */
 const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5, KEPT: 6 };
-/** The place 3D opens on, by its key's order: Perspective (`view::From::ALL`). */
-const OPENS = 4;
+/** Two of the places, by their order in `view::From::ALL`: what a view is called once it was turned. */
+export const [AXONOMETRIC, PERSPECTIVE] = [3, 4];
 /** How much closer one press of a zoom key comes. */
 const CLOSER = 1.25;
 const REFUSED = 0x80000000;
@@ -66,25 +66,26 @@ const PAPER = [[0.988, 0.984, 0.969, 1], [0.722, 0.706, 0.655, 1]];
 const PICKED = [[0.663, 0.761, 0.941, 1], [0.361, 0.51, 0.78, 1]];
 const INK = [[0.118, 0.125, 0.149, 1], [0.118, 0.125, 0.149, 1]];
 
+/**
+ * A 3D view of the window (windows.js makes them): `n` is its number in the module, `el` takes its pointer, `box` is
+ * `[x, y, width, height]` in px, and it looks from `place`, a number of `view::From::ALL`, or from the kept view of the name
+ * `kept`. This file adds `looks`, what to paint with, and `stood` and `sized`, what the module was last told.
+ */
 export class Solids {
   /**
    * `parts()` gives the book's parts as the module takes them; `say(text)` tells the person something; `came()` is called
-   * when the module has come and a section waits to be cut; `keep(args)` calls the row that keeps a view.
+   * when the module has come and a section waits to be cut; `named()` when the kept views or a view's name have changed.
    */
-  constructor(doc, parts, say, came, keep) {
+  constructor(doc, { parts, say, came, named }) {
     this.canvas = doc.getElementById('solid');
     this.facts = doc.getElementById('solid-facts');
-    this.places = new Places(doc, {
-      go: (kind, i) => this.move(MOVE[kind], i),
-      stand: () => this.json(this.x.solid_stand()),
-      row: keep,
-    });
     this.body = doc.body;
-    this.parts = parts;
-    this.say = say;
-    this.came = came;
-    this.on = false;
-    /** What the zoom keys do while 3D is in sight, by the command's id. */
+    Object.assign(this, { parts, say, came, named });
+    this.views = []; // those in sight
+    this.eye = null; // the one last touched
+    this.alone = false; // no 2D view is in sight
+    this.names = []; // the kept views, as the module read them from the book
+    /** What the zoom keys do while 3D has the window, by the command's id. */
     this.keys = {
       zoom_in: () => this.closer(CLOSER),
       zoom_out: () => this.closer(1 / CLOSER),
@@ -96,22 +97,39 @@ export class Solids {
     this.stale = true; // the book changed since the module read it
     this.rows = [];
     this.meshes = new Map(); // part id -> its buffers
-    this.looks = new Float32Array();
     this.picked = null;
-    this.fitted = false;
-    this.pointers = new Map();
-    this.listen();
+    this.canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      this.meshes.clear();
+      this.paint();
+      this.changed();
+    });
   }
 
-  /** Opens or closes the view; the module comes the first time. */
-  show(on) {
-    if (on === this.on) return;
-    this.on = on;
-    this.body.classList.toggle('solid', on);
-    this.canvas.hidden = this.facts.hidden = !on;
-    this.places.show(on);
-    if (!on) return;
-    if (this.gl) return this.again();
+  get on() {
+    return this.views.length > 0;
+  }
+
+  /** What the view last touched is painted with. */
+  get looks() {
+    return this.eye?.looks ?? new Float32Array();
+  }
+
+  /** Shows these views, or none; `alone` when no 2D view is in sight. The module comes the first time. */
+  show(views, alone) {
+    this.views = views;
+    this.alone = alone;
+    if (!views.includes(this.eye)) this.eye = views[0] ?? null;
+    this.body.classList.toggle('solid', alone);
+    this.canvas.hidden = this.facts.hidden = !this.on;
+    if (!this.on) return;
+    const [x, y, w, h] = views[0].box;
+    const px = (n) => `${n + 14}px`;
+    Object.assign(this.facts.style, { left: x ? px(x) : '', right: px(innerWidth - x - w), bottom: px(innerHeight - y - h) });
+    if (this.gl) {
+      this.size();
+      return this.again();
+    }
     this.facts.textContent = 'Opening 3D…';
     this.opening ??= this.load()
       .then(() => {
@@ -186,7 +204,8 @@ export class Solids {
     if (len & REFUSED) return this.say(`The solids did not follow: ${new TextDecoder().decode(this.bytes(len & 0x7fffffff))}`);
     const { parts, views } = this.json(len);
     this.rows = parts;
-    this.places.read(views);
+    const names = views.join('\n') !== this.names.join('\n');
+    this.names = views;
     this.rows.forEach((row, i) => {
       const old = this.meshes.get(row.id);
       if (old && !row.anew) return;
@@ -195,39 +214,84 @@ export class Solids {
     });
     for (const id of [...this.meshes.keys()]) if (!this.rows.some((r) => r.id === id)) this.free(id);
     this.picked = null;
-    // The first solid is brought into view; after that the view is the person's.
-    const solid = this.rows.some((r) => r.places);
-    if (solid && !this.fitted) this.view(MOVE.STAND, OPENS);
-    else this.view(MOVE.PAN);
-    this.fitted = solid && (this.fitted || this.canvas.clientWidth > 0);
+    for (const v of this.views) this.stand(v);
     this.tell();
+    if (names) this.named();
   }
 
-  /** Moves the view and reads what to paint with. */
-  view(kind, a = 0, b = 0, c = 0) {
+  /** Moves a view and reads what to paint it with. */
+  view(v, kind, a = 0, b = 0, c = 0) {
+    this.x.solid_look(v.n);
     const len = this.x.solid_view(kind, a, b, c);
-    this.looks = new Float32Array(this.bytes(len).slice().buffer);
+    v.looks = new Float32Array(this.bytes(len).slice().buffer);
   }
 
+  /** Has the module look from where the view says it does, at its size; a view already there keeps how it was moved. */
+  stand(v) {
+    if (v.kept !== undefined && !this.names.includes(v.kept)) this.call(v, PERSPECTIVE);
+    const [, , w, h] = v.box;
+    if (v.sized !== `${w},${h}`) this.view(v, MOVE.RESIZE, w, h);
+    v.sized = `${w},${h}`;
+    // Until there is a solid there is nothing to bring into sight: it is looked at again then.
+    const at = this.rows.some((r) => r.places) && (v.kept ?? v.place);
+    if (at === v.stood) return this.view(v, MOVE.PAN);
+    v.stood = at;
+    if (v.kept !== undefined) this.view(v, MOVE.KEPT, this.names.indexOf(v.kept));
+    else this.view(v, MOVE.STAND, v.place);
+  }
+
+  /** Looks from somewhere else in this view: a place's number, or the name of a kept view. */
+  go(v, at) {
+    delete v.kept;
+    delete v.place;
+    v[typeof at === 'string' ? 'kept' : 'place'] = at;
+    v.stood = null;
+    this.eye = v;
+    if (this.gl && this.views.includes(v)) this.stand(v);
+    this.again();
+  }
+
+  /** Calls a view by the place at `n` without moving it. */
+  call(v, n) {
+    if (v.place === n) return;
+    delete v.kept;
+    v.stood = v.place = n;
+    this.named();
+  }
+
+  /** Where the view last touched stands, for the book to keep. */
+  stands() {
+    this.x.solid_look(this.eye.n);
+    return this.json(this.x.solid_stand());
+  }
+
+  /** Moves the view last touched. */
   move(...by) {
-    if (!this.x) return;
-    this.view(...by);
-    if (by[0] !== MOVE.RESIZE) this.places.left();
+    const v = this.eye;
+    if (!this.x || !v) return;
+    this.view(v, ...by);
+    // Turned, a front is a front no more; and a kept view that was moved is not the kept one.
+    const turned = by[0] === MOVE.ORBIT && v.place !== AXONOMETRIC && v.place !== PERSPECTIVE;
+    if (v.kept !== undefined || turned) this.call(v, this.stands().perspective ? PERSPECTIVE : AXONOMETRIC);
     this.again();
   }
 
   /** Zooms on the middle of the view. */
   closer(by) {
-    this.move(MOVE.ZOOM, this.canvas.clientWidth / 2, this.canvas.clientHeight / 2, by);
+    const [, , w, h] = this.eye.box;
+    this.move(MOVE.ZOOM, w / 2, h / 2, by);
   }
 
   size() {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (!w || !h) return;
     const dpr = devicePixelRatio || 1;
-    [this.canvas.width, this.canvas.height] = [Math.round(w * dpr), Math.round(h * dpr)];
-    if (this.gl) this.texture();
-    if (this.x) this.move(MOVE.RESIZE, w, h);
+    const [width, height] = [Math.round(w * dpr), Math.round(h * dpr)];
+    if (this.canvas.width !== width || this.canvas.height !== height) {
+      [this.canvas.width, this.canvas.height] = [width, height];
+      this.texture();
+    }
+    if (!this.stale) for (const v of this.views) this.stand(v);
   }
 
   // ---- painting
@@ -313,32 +377,47 @@ export class Solids {
     this.meshes.delete(id);
   }
 
-  /** Each place of each part that has a solid: its mesh and what to paint it with. */
-  *stood() {
+  /** Each place of each part that has a solid: its mesh and what to paint it with in one view. */
+  *placed({ looks }) {
     let look = 0;
     for (const row of this.rows) {
       const mesh = this.meshes.get(row.id);
       for (let place = 0; place < (row.places ?? 0); place++, look += LOOK) {
-        if (mesh && look + LOOK <= this.looks.length) yield { row, place, mesh, look: this.looks.subarray(look, look + LOOK) };
+        if (mesh && look + LOOK <= looks.length) yield { row, place, mesh, look: looks.subarray(look, look + LOOK) };
       }
     }
   }
 
   draw() {
-    const { gl, at } = this;
+    const { gl } = this;
     if (gl.isContextLost()) return;
-    const { width, height } = this.canvas;
-    const ink = ([lit, dark]) => (gl.uniform4fv(at.lit, lit), gl.uniform4fv(at.dark, dark));
+    gl.disable(gl.SCISSOR_TEST);
     gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    for (const v of this.views) if (v.looks) this.part(v);
+    gl.bindVertexArray(null);
+  }
+
+  /** Paints one view into its part of the canvas. */
+  part({ box: [x, y, w, h], looks }) {
+    const { gl, at } = this;
+    const dpr = this.canvas.width / this.canvas.clientWidth;
+    const { width, height } = this.canvas;
+    const [left, right] = [x, x + w].map((n) => Math.round(n * dpr));
+    const [top, bottom] = [y, y + h].map((n) => Math.round(n * dpr));
+    const lies = [left, height - bottom, right - left, bottom - top]; // from the bottom, as the graphics count
+    const ink = ([lit, dark]) => (gl.uniform4fv(at.lit, lit), gl.uniform4fv(at.dark, dark));
+    const placed = [...this.placed({ looks })];
     gl.disable(gl.DEPTH_TEST);
-    const ground = this.looks.at(-1) > 0;
+    const ground = looks.at(-1) > 0;
     if (ground) {
+      gl.disable(gl.SCISSOR_TEST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.feet.frame);
-      gl.viewport(0, 0, Math.max(1, width >> 1), Math.max(1, height >> 1));
+      gl.viewport(...lies.map((n) => n / 2));
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.useProgram(at.program);
       ink(FEET);
-      for (const { mesh, look } of this.stood()) {
+      for (const { mesh, look } of placed) {
         // Flat on the ground, and as deep as nothing: only where it falls counts.
         const foot = look.slice(FOOT, LOOK);
         for (const k of [2, 6, 10, 14]) foot[k] = 0;
@@ -350,16 +429,18 @@ export class Solids {
       gl.bindTexture(gl.TEXTURE_2D, this.feet.texture);
       gl.generateMipmap(gl.TEXTURE_2D);
     }
-    gl.viewport(0, 0, width, height);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(...lies);
     if (ground) {
+      gl.viewport(0, 0, width, height); // the feet lie in their texture where the part lies in the window
       gl.useProgram(this.shade.program);
       gl.uniform1f(this.shade.px, devicePixelRatio || 1);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
+    gl.viewport(...lies);
     gl.enable(gl.DEPTH_TEST);
     gl.useProgram(at.program);
-    for (const { row, place, mesh, look } of this.stood()) {
+    for (const { row, place, mesh, look } of placed) {
       gl.uniformMatrix4fv(at.clip, false, look.subarray(0, EYE));
       gl.uniform3fv(at.eye, look.subarray(EYE, FOOT));
       gl.bindVertexArray(mesh.faces);
@@ -375,15 +456,14 @@ export class Solids {
       gl.bindVertexArray(mesh.edges);
       gl.drawArrays(gl.LINES, 0, mesh.ends);
     }
-    if (this.looks.length > CROSS) {
+    if (looks.length > CROSS) {
       ink(INK);
       gl.uniformMatrix4fv(at.clip, false, WHOLE);
       gl.bindVertexArray(this.cross.lines);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.cross.ends);
-      gl.bufferData(gl.ARRAY_BUFFER, this.looks.subarray(this.looks.length - CROSS - 1, this.looks.length - 1), gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, looks.subarray(looks.length - CROSS - 1, looks.length - 1), gl.DYNAMIC_DRAW);
       gl.drawArrays(gl.LINES, 0, 4);
     }
-    gl.bindVertexArray(null);
   }
 
   // ---- what is said
@@ -410,41 +490,50 @@ export class Solids {
 
   // ---- the pointer
 
-  listen() {
-    const el = this.canvas;
+  /** Takes the pointer on `el` for whichever view lies there. */
+  listen(el) {
+    const pointers = new Map();
+    let press = null;
+    /** The view that lies there is the one last touched; none where `el` holds no view now. */
+    const touch = () => {
+      const v = this.views.find((v) => v.el === el);
+      if (v && v !== this.eye) (this.eye = v), this.named();
+      return v;
+    };
     const here = (e) => {
       const r = el.getBoundingClientRect();
       return [e.clientX - r.left, e.clientY - r.top];
     };
     el.addEventListener('pointerdown', (e) => {
+      if (!touch()) return;
       e.preventDefault();
       el.setPointerCapture(e.pointerId);
-      this.pointers.set(e.pointerId, here(e));
+      pointers.set(e.pointerId, here(e));
       const pan = e.button !== 0 || e.shiftKey;
-      this.press = this.pointers.size === 1 ? { at: here(e), pan, moved: pan } : { ...this.press, moved: true };
+      press = pointers.size === 1 ? { at: here(e), pan, moved: pan } : { ...press, moved: true };
     });
     el.addEventListener('pointermove', (e) => {
-      const was = this.pointers.get(e.pointerId);
+      const was = pointers.get(e.pointerId);
       if (!was) return;
       const now = here(e);
       const [dx, dy] = [now[0] - was[0], now[1] - was[1]];
-      const other = [...this.pointers].find(([id]) => id !== e.pointerId)?.[1];
+      const other = [...pointers].find(([id]) => id !== e.pointerId)?.[1];
       if (other) {
         // Two fingers: what is under them stays under them.
         const apart = (p) => Math.hypot(p[0] - other[0], p[1] - other[1]) || 1;
         this.move(MOVE.PAN, dx / 2, dy / 2);
         this.move(MOVE.ZOOM, (now[0] + other[0]) / 2, (now[1] + other[1]) / 2, apart(now) / apart(was));
       } else {
-        const p = this.press;
-        p.moved ||= Math.hypot(now[0] - p.at[0], now[1] - p.at[1]) > TAP;
-        if (!p.moved) return;
-        this.move(p.pan ? MOVE.PAN : MOVE.ORBIT, dx, dy);
+        press.moved ||= Math.hypot(now[0] - press.at[0], now[1] - press.at[1]) > TAP;
+        if (!press.moved) return;
+        this.move(press.pan ? MOVE.PAN : MOVE.ORBIT, dx, dy);
       }
-      this.pointers.set(e.pointerId, now);
+      pointers.set(e.pointerId, now);
     });
     const up = (e) => {
-      if (!this.pointers.delete(e.pointerId) || this.pointers.size) return;
-      if (e.type === 'pointerup' && !this.press.moved && this.x) {
+      if (!pointers.delete(e.pointerId) || pointers.size) return;
+      if (e.type === 'pointerup' && !press.moved && this.x) {
+        this.x.solid_look(this.eye.n);
         this.picked = this.json(this.x.solid_pick(...here(e)));
         this.tell();
         this.again();
@@ -452,19 +541,13 @@ export class Solids {
     };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
-    el.addEventListener('dblclick', () => this.move(MOVE.FIT));
+    el.addEventListener('dblclick', () => touch() && this.move(MOVE.FIT));
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('wheel', (e) => {
+      if (!touch()) return;
       e.preventDefault();
       const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
       this.move(MOVE.ZOOM, ...here(e), Math.exp(-px * (e.ctrlKey ? 0.01 : 0.0015)));
     }, { passive: false });
-    el.addEventListener('webglcontextlost', (e) => e.preventDefault());
-    el.addEventListener('webglcontextrestored', () => {
-      this.meshes.clear();
-      this.paint();
-      this.changed();
-    });
-    new ResizeObserver(() => this.size()).observe(el);
   }
 }
