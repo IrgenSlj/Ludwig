@@ -406,7 +406,8 @@ impl ToJson for Body {
                 .field("em", &n.em)
                 .field("extent", &n.extent)
                 .field_if(n.sticky.is_some(), "sticky", &n.sticky)
-                .field_if(n.lettered, "lettered", &n.lettered),
+                .field_if(n.lettered, "lettered", &n.lettered)
+                .field_if(n.typed, "typed", &n.typed),
             Body::Dimension(d) => {
                 let along = match d.kind {
                     DimensionKind::Linear(along) | DimensionKind::Level(along) => Some(along),
@@ -577,6 +578,7 @@ impl FromJson for Body {
                 extent: f.req("extent")?,
                 sticky: f.opt("sticky")?,
                 lettered: f.or("lettered", false)?,
+                typed: f.or("typed", false)?,
             }),
             BodyKind::Dimension => {
                 Body::Dimension(Dimension {
@@ -740,7 +742,9 @@ mod tests {
             extent: Vec2::new(2.0, 2.6),
             sticky: Some(Sticky::Mint),
             lettered: false,
+            typed: false,
         }));
+        again(Body::Note(Note::typed("Dear Sir,\nno.".into(), p(1.0, 1.0), 5.0)));
         again(Body::Note(Note::label("Hall\n12.5 m²".into(), p(1.0, 1.0), 5.0)));
         again(Body::Image(crate::model::Image { hash: "0f".repeat(32), w: 1280, h: 720 }));
         again(Body::View(View {

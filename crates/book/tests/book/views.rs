@@ -367,6 +367,7 @@ fn dimensioned() -> (Book, History) {
         extent: Vec2::new(9.0, 4.0),
         sticky: None,
         lettered: false,
+        typed: false,
     };
     let edits = vec![
         add("p", "d50", width(&book, "far")),

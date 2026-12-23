@@ -16,6 +16,7 @@ use crate::model::{
 };
 use crate::outline::{self, Kept, Node};
 use crate::pen::{Colour, Dash, Outline, Pen, Size};
+use crate::typed;
 use crate::{Dir2, Point2, Vec2};
 use ludwig_plane::letter;
 
@@ -303,6 +304,12 @@ pub fn note(n: &Note, pen: Pen, place: &Place) -> Vec<Part> {
         });
     }
     let at = n.text_at();
+    if n.typed
+        && let Some(struck) = typed::paint(n, colour(pen), place)
+    {
+        out.extend(struck);
+        return out;
+    }
     if n.lettered
         && let Some(strokes) = lettered(n, at)
     {

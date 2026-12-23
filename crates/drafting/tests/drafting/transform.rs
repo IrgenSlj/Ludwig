@@ -100,6 +100,7 @@ fn a_copy_leaves_the_original_and_other_items_move_by_their_place() {
         extent: Vec2::ZERO,
         sticky: None,
         lettered: false,
+        typed: false,
     });
     let pen = item(r.pad.book(), &sheet, "wall").pen();
     let add = Edit::Add { sheet: sheet.id(), id: ItemId("n".into()), pen, layer: None, body: note.clone() };
@@ -151,6 +152,7 @@ fn a_batch_that_would_break_or_miss_an_item_carries_nothing() {
         extent: Vec2::ZERO,
         sticky: None,
         lettered: false,
+        typed: false,
     });
     let pen = item(r.pad.book(), &sheet, "wall").pen();
     let book = committed(

@@ -51,6 +51,7 @@ pub mod light;
 pub mod list;
 pub mod media;
 pub mod model;
+pub mod note;
 pub mod order;
 pub mod outline;
 pub mod page;
@@ -69,6 +70,7 @@ pub mod section;
 pub mod spans;
 pub mod starts;
 pub mod title;
+pub mod typed;
 pub mod view;
 pub mod within;
 

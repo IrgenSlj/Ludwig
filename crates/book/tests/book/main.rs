@@ -37,5 +37,6 @@ mod properties;
 mod reach;
 mod section;
 mod title;
+mod typed;
 mod view_part;
 mod views;

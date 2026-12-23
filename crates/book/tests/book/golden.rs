@@ -169,6 +169,7 @@ fn book() -> Book {
                 extent: v(40.0, 6.0),
                 sticky: Some(Sticky::Mint),
                 lettered: false,
+                typed: false,
             }),
         ),
         item(
@@ -181,6 +182,7 @@ fn book() -> Book {
                 extent: v(1.0, 1.0),
                 sticky: None,
                 lettered: false,
+                typed: false,
             }),
         ),
     ];

@@ -147,6 +147,7 @@ fn file_round_trip_is_byte_stable() {
         extent: Vec2::new(150.0, 45.0),
         sticky: Some(Sticky::Mint),
         lettered: false,
+        typed: false,
     });
     commit(&mut book, &mut h, vec![add("n", note)], st(2)).unwrap();
     commit(

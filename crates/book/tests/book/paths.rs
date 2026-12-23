@@ -134,6 +134,7 @@ fn a_reshaped_path_holds_its_place_in_its_coordinates_and_undo_brings_both_back(
             extent: Vec2::ZERO,
             sticky: None,
             lettered: false,
+            typed: false,
         }),
     };
     let line = path::Path::new(p(0.0, 0.0), &[Span::Line { to: p(1.0, 0.0) }], Tol::RESOLUTION).unwrap();
