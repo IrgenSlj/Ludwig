@@ -141,6 +141,18 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Would reverse it:** the shared maths breaking the pad's wasm budget or bit tests, or the registry making a
   surface slower to change than a local list.
 
+## Full screen keeps the keys; presenting hides them (V130, 2026-12-23)
+
+- **Status:** accepted (owner, 2026-12-23: in full screen the command keys stay as in the normal mode, and a presentation mode hides
+  them; "not sure how to trigger it, maybe triple click on the main logo icon?"). Changes the entry below.
+- **Decision:** `full_screen` (F, or a hold on the mark key) takes the whole screen and changes nothing else: the keys show, and rest, as in
+  the window. `present` (Shift F, or three quick taps on the mark key) shows the sheet alone on the whole screen. Escape brings the
+  keys back first, then leaves full screen. While presenting, the mark stays in its place unseen, so three taps or a hold there bring
+  the keys back without a keyboard, and one tap there opens nothing. Both also have a button in the file panel, so they can be found.
+- **Three taps on the mark, not on the sheet:** a triple tap on the sheet would latch the pen on its way (rejected at B21). On the mark the
+  first tap opens the file panel at once and the second closes it: a wait to tell one tap from three would slow every opening.
+- **Would reverse it:** the file panel's flash on the way to the third tap being a nuisance; then a hold goes to presenting and full screen keeps F.
+
 ## Full screen is a view command on F; Escape leaves it first (B21, 2026-12-12)
 
 - **Status:** accepted (owner, 2026-12-12: "tap and hold the main logo button it should get to full screen mode
@@ -175,6 +187,10 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
     back on any input. A press near a resting group wakes it and draws nothing (on touch only a press on a key,
     2026-12-16); focus wakes the group it lands on. Nothing rests while a column, a panel or a note is open, or
     under reduced motion. The settings offer the times as four choices: soon, calm (the default), late, never.
+- **Twice as long (V129, 2026-12-23):** the owner found the keys gone sooner than what they had set. Cause: the settings set the file key's
+  and the tools' times and left the plain keys at 5 s on every choice, "never" too. Each choice now sets all three, and each time is
+  doubled: soon 10, 6 and 6 s; calm 20, 12 and 10 s; late 60, 30 and 30 s; never. A choice kept from before reads as the same choice now
+  (`Rest::renewed`).
 - **Rejected:** the record in the sketchbook (Ludwig would depend on the pad's crate to read its own keys); a
   record per program (the keys are shared, so their settings are); fading every key at once (the file key is the
   way back, so it stays longest).

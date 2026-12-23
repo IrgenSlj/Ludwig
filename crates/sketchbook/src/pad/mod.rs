@@ -156,8 +156,10 @@ pub struct Pad {
     blanks: [Blank; 2],
     /// How the client draws the chrome (`ludwig_ops::display`).
     display: ludwig_ops::Display,
-    /// Full screen: the sheet alone, no key in sight. Not kept: a new session opens with its keys.
+    /// Full screen, with the keys as they are; not kept for the next session.
     full: bool,
+    /// Presenting: the sheet alone, no key in sight. Not kept: a new session opens with its keys.
+    presenting: bool,
     ids: Ids,
     nonces: Nonces,
     epoch_ms: f64,
@@ -225,6 +227,7 @@ impl Pad {
             blanks: [Blank::for_kind(SheetKind::Paper), Blank::for_kind(SheetKind::Trace)],
             display: ludwig_ops::Display::default(),
             full: false,
+            presenting: false,
             ids: Ids::new(format!("{seed:x}")),
             nonces: Nonces(seed),
             epoch_ms: config.epoch_ms,

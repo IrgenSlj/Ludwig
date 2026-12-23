@@ -101,7 +101,22 @@ impl Default for Scale {
 
 impl Default for Rest {
     fn default() -> Self {
-        Self { idle_s: 10.0, group_s: 6.0, plain_s: 5.0, near: 1.0 }
+        Self { idle_s: 20.0, group_s: 12.0, plain_s: 10.0, near: 1.0 }
+    }
+}
+
+impl Rest {
+    /// The times as kept in the settings, a choice made before V129 as the same choice now: twice as long, and for
+    /// the plain keys too, which every choice then left at 5 s. No choice of today is one of those four.
+    pub fn renewed(self) -> Self {
+        let (idle_s, group_s, plain_s) = match (self.idle_s, self.group_s, self.plain_s) {
+            (5.0, 3.0, 5.0) => (10.0, 6.0, 6.0),
+            (10.0, 6.0, 5.0) => (20.0, 12.0, 10.0),
+            (30.0, 15.0, 5.0) => (60.0, 30.0, 30.0),
+            (0.0, 0.0, 5.0) => (0.0, 0.0, 0.0),
+            other => other,
+        };
+        Self { idle_s, group_s, plain_s, ..self }
     }
 }
 
@@ -147,7 +162,7 @@ mod tests {
     fn the_defaults_are_a_calm_clean_screen() {
         let d = Display::default();
         assert_eq!((d.look, d.motion, d.contrast), (Look::Colour, Motion::System, Contrast::Normal));
-        assert_eq!((d.rest.idle_s, d.rest.group_s, d.rest.plain_s, d.rest.near), (10.0, 6.0, 5.0, 1.0));
+        assert_eq!((d.rest.idle_s, d.rest.group_s, d.rest.plain_s, d.rest.near), (20.0, 12.0, 10.0, 1.0));
         assert_eq!(d.scale, Scale { all: 1.0, file: 1.0, tools: 1.0, values: 1.0, foot: 1.0 });
         assert_eq!(d.valid(), d);
     }
@@ -161,7 +176,28 @@ mod tests {
         d.rest = Rest { idle_s: 0.0, group_s: 1.0, plain_s: 200.0, near: 9.0 };
         let v = d.valid();
         assert_eq!((v.scale.tools, v.scale.all, v.scale.foot), (1.0, 1.0, 1.25));
-        assert_eq!((v.rest.idle_s, v.rest.group_s, v.rest.plain_s, v.rest.near), (0.0, 6.0, 5.0, 1.0), "0 never rests");
+        assert_eq!(
+            (v.rest.idle_s, v.rest.group_s, v.rest.plain_s, v.rest.near),
+            (0.0, 12.0, 10.0, 1.0),
+            "0 never rests"
+        );
+    }
+
+    /// Before V129 the settings set two of the three times, so the plain keys always went after 5 s.
+    #[test]
+    fn a_choice_kept_from_before_reads_as_the_same_choice_twice_as_long() {
+        let kept = |idle_s, group_s, plain_s| {
+            let r = Rest { idle_s, group_s, plain_s, near: 1.5 }.renewed();
+            assert_eq!(r.near, 1.5);
+            (r.idle_s, r.group_s, r.plain_s)
+        };
+        assert_eq!(kept(5.0, 3.0, 5.0), (10.0, 6.0, 6.0), "soon");
+        assert_eq!(kept(10.0, 6.0, 5.0), (20.0, 12.0, 10.0), "calm");
+        assert_eq!(kept(30.0, 15.0, 5.0), (60.0, 30.0, 30.0), "late");
+        assert_eq!(kept(0.0, 0.0, 5.0), (0.0, 0.0, 0.0), "never is never for every key");
+        for now in [(10.0, 6.0, 6.0), (20.0, 12.0, 10.0), (60.0, 30.0, 30.0), (0.0, 0.0, 0.0), (8.0, 4.0, 5.0)] {
+            assert_eq!(kept(now.0, now.1, now.2), now, "a time of today stays");
+        }
     }
 
     #[test]

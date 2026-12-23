@@ -185,8 +185,10 @@ pub struct Chrome {
     pub tap_gap_ms: f64,
     /// How the chrome is drawn: the keys' look and size, when they rest and wake, motion, contrast.
     pub display: Display,
-    /// Full screen: the client shows the sheet alone.
+    /// Full screen: the client takes the whole screen, its keys as they are.
     pub full: bool,
+    /// Presenting: the client shows the sheet alone on the whole screen.
+    pub presenting: bool,
     /// The entry whose key shows pressed: the tool in hand's, or the instrument's whose turn it is.
     pub current: &'static str,
     /// The entries whose instruments are out on the desk.
@@ -335,6 +337,7 @@ impl ToJson for Chrome {
             .field("tap_gap_ms", &self.tap_gap_ms)
             .field("display", &Stored(self.display))
             .field("full", &self.full)
+            .field("presenting", &self.presenting)
             .field("current", &self.current)
             .field("desk", &self.desk)
             .field("keys", &self.keys)
@@ -507,6 +510,7 @@ impl Pad {
             tap_gap_ms: self.recognizer.gap_ms,
             display: self.display,
             full: self.full,
+            presenting: self.presenting,
             current: current.id,
             desk: self
                 .catalogue

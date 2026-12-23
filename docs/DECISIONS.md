@@ -44,6 +44,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A mode is a profile of the table's rows, and says whose gesture a shared row takes (N6, V11–V17, 2026-12-16)
 - The page may time showing keys; only a press on a resting key wakes it on touch (T2, B20, 2026-12-16)
 - Ludwig and the Pad share Rust cores (2026-12-12, confirmed 2026-12-19)
+- Full screen keeps the keys; presenting hides them (V130, 2026-12-23)
 - Full screen is a view command on F; Escape leaves it first (B21, 2026-12-12)
 - Display settings are one record in `ops`; the keys rest and wake by it (L19, B20, 2026-12-12)
 - A design stage is a preset of the project, chosen in its settings (L13, 2026-12-12)

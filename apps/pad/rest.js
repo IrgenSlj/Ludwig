@@ -5,8 +5,8 @@
 // beside it (V47). The file key rests on its own, `idle_s` after the last input of any kind
 // and only once the others rest, and is the first back on any input. Where a press lands among the resting keys goes
 // to the pad with it, and the pad says whether the press woke them (and draws nothing); focus wakes the group it
-// lands on. Nothing rests while a column or a panel is open, while the values float at the pointer, in full screen
-// (every key is out of sight), under reduced motion, or at a time of 0. The times come from the display settings
+// lands on. Nothing rests while a column or a panel is open, while the values float at the pointer, while
+// presenting (every key is out of sight), under reduced motion, or at a time of 0. The times come from the display settings
 // (`ludwig_ops::display`); this file only shows and hides.
 
 const GROUPS = {
@@ -42,10 +42,10 @@ export class Rest {
     reduced.addEventListener('change', () => this.display && this.render(this.display));
   }
 
-  /** The display settings as the pad sent them, and whether it is in full screen; the keys may have changed too. */
-  render(display, full = false) {
+  /** The display settings as the pad sent them, and whether it is presenting; the keys may have changed too. */
+  render(display, presenting = false) {
     this.display = display;
-    this.full = full;
+    this.presenting = presenting;
     this.boxes = null;
     const was = this.on;
     this.on = this.rests();
@@ -69,7 +69,7 @@ export class Rest {
   /** Whether the keys rest at all. */
   rests() {
     const d = this.display;
-    if (!d || this.full || d.motion === 'reduced' || (d.motion === 'system' && reduced.matches)) return false;
+    if (!d || this.presenting || d.motion === 'reduced' || (d.motion === 'system' && reduced.matches)) return false;
     return d.rest.idle_s > 0 || d.rest.group_s > 0 || d.rest.plain_s > 0;
   }
 

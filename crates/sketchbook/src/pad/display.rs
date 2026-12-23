@@ -71,7 +71,7 @@ mod tests {
         assert_eq!(json::from_str(&json::to_string(&Stored(d))), Ok(Stored(d)));
         let odd = r#"{"look":"mono","scale":{"all":9},"rest":{"near":0.5}}"#;
         let read = json::from_str::<Stored<Display>>(odd).unwrap().0.valid();
-        assert_eq!((read.look, read.scale.all, read.rest.near, read.rest.idle_s), (Look::Mono, 1.0, 0.5, 10.0));
+        assert_eq!((read.look, read.scale.all, read.rest.near, read.rest.idle_s), (Look::Mono, 1.0, 0.5, 20.0));
         assert!(json::from_str::<Stored<Display>>(r#"{"look":"grey"}"#).is_err(), "an unknown choice is named");
     }
 }

@@ -122,7 +122,7 @@ fn the_drawing_waits_behind_3d_as_it_was_left() {
     assert!(chrome.keys.iter().any(|k| k.id == "delete"));
     r.cmd(r#"{"do":"mode","mode":"3d"}"#);
     let ids: Vec<_> = r.pad.chrome().keys.iter().map(|k| k.id).collect();
-    for id in ["undo", "redo", "save", "open", "full_screen", "zoom_in", "zoom_out", "zoom_fit"] {
+    for id in ["undo", "redo", "save", "open", "full_screen", "present", "zoom_in", "zoom_out", "zoom_fit"] {
         assert!(ids.contains(&id), "{id}");
     }
     for id in ["delete", "group", "select", "cycle", "larger", "opacity"] {

@@ -198,6 +198,7 @@ fn the_chrome_sends_the_keys_of_what_the_pad_hosts() {
     assert_eq!(of("primary+shift+z"), Some(("redo", false)));
     assert_eq!(of("tab"), Some(("cycle", true)));
     assert_eq!(of("f"), Some(("full_screen", true)));
+    assert_eq!(of("shift+f"), Some(("present", true)));
     assert_eq!(of("primary+0"), Some(("zoom_fit", false)));
     assert!(keys.iter().all(|k| k.chord != "enter" && k.chord != "escape"));
 }

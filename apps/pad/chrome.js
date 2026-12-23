@@ -2,7 +2,7 @@
 // its head, the tools and what they draw with) over the foot (undo, redo, the layers and the zoom, one block that
 // never wraps, and the close key under it when a host opened the pad), the column and panels they open, the scale
 // bar, the hint beside the active tool, the note field and the toast; the keys rest and wake by the display
-// settings, and full screen hides them all. Every key sends a command; nothing here decides.
+// settings, and presenting hides them all. Every key sends a command; nothing here decides.
 
 import { esc, railEdge } from './dom.js';
 import { CopyFields } from './family.js';
@@ -103,9 +103,9 @@ export class Chrome {
     this.foot();
   }
 
-  /** The file key at the rail's head: the mark, opening save, open, export and the settings; held, full screen. */
+  /** The file key at the rail's head: the mark, opening save, open, export and the settings; held, full screen; tapped three times, presenting. */
   head() {
-    const title = 'File: save, open, export, settings · hold for full screen (F)';
+    const title = 'File: save, open, export, settings · hold for full screen (F) · three taps to present (Shift F)';
     const file = key(true, { title, 'aria-label': title, 'aria-haspopup': 'dialog' });
     file.classList.add('mark');
     file.innerHTML = document.getElementById('mark').innerHTML;
@@ -189,9 +189,9 @@ export class Chrome {
     }
     this.bar(s.bar);
     this.hint(s);
-    this.full.render(s.full);
-    if (s.full) this.dismiss();
-    this.rest.render(s.display, s.full);
+    this.full.render(s);
+    if (s.presenting) this.dismiss();
+    this.rest.render(s.display, s.presenting);
     if (s.values_at) this.rest.stay('values'); // afloat at the pointer: awake, and held so (rest.js)
     this.writer.show(s.status.editing, s.ink_shown);
     if (s.notice && s.notice.seq !== this.noticeSeq) {

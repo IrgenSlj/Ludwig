@@ -46,7 +46,7 @@ fn a_row_names_its_modes() {
 #[test]
 fn three_d_runs_only_what_works_without_the_drawing() {
     let (three, two) = (Mode::Solid.profile(), Mode::Design.profile());
-    for r in [&shared::UNDO, &shared::REDO, &shared::SAVE, &shared::OPEN, &shared::FULL_SCREEN] {
+    for r in [&shared::UNDO, &shared::REDO, &shared::SAVE, &shared::OPEN, &shared::FULL_SCREEN, &shared::PRESENT] {
         assert!(three.runs(r) && two.runs(r), "{}", r.id);
     }
     for r in [&shared::ZOOM_IN, &shared::ZOOM_OUT, &shared::ZOOM_FIT] {

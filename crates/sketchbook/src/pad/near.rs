@@ -1,6 +1,6 @@
 //! The values at the pointer (C7): a secondary click, or two fingers tapped on glass, brings the value keys of the
 //! tool in hand to where it happened, as photo editors do. They stay while values are set there. A press on the
-//! sheet, Esc, another tool or full screen sends them back to the rail; that press, and a tap series it begins,
+//! sheet, Esc, another tool or presenting sends them back to the rail; that press, and a tap series it begins,
 //! draws nothing.
 
 use super::Pad;
@@ -9,7 +9,7 @@ use crate::Point2;
 impl Pad {
     /// The values come to `at`, screen px, when the tool reads any and nothing is in progress.
     pub(super) fn values_here(&mut self, at: Point2) {
-        if self.controls().is_empty() || self.tool.busy() || self.full {
+        if self.controls().is_empty() || self.tool.busy() || self.presenting {
             return;
         }
         self.values_at = Some(at);

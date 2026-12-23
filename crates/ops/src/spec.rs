@@ -101,6 +101,11 @@ impl Key {
         Key { key, primary: false, shift: false, canvas: true }
     }
 
+    /// Shift and the key, on the drawing area.
+    pub const fn canvas_shift(key: &'static str) -> Key {
+        Key { key, primary: false, shift: true, canvas: true }
+    }
+
     /// Ctrl (Cmd) and the key, anywhere.
     pub const fn primary(key: &'static str) -> Key {
         Key { key, primary: true, shift: false, canvas: false }

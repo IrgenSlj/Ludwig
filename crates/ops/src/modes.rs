@@ -216,7 +216,17 @@ pub static SOLID: Profile = Profile {
         &Group { id: "shape", name: "Shape", rows: &[&l::SHELL, &l::UNION, &l::SUBTRACT, &l::INTERSECT] },
     ],
     awake: true,
-    alone: Some(&[&s::UNDO, &s::REDO, &s::SAVE, &s::OPEN, &s::FULL_SCREEN, &s::ZOOM_IN, &s::ZOOM_OUT, &s::ZOOM_FIT]),
+    alone: Some(&[
+        &s::UNDO,
+        &s::REDO,
+        &s::SAVE,
+        &s::OPEN,
+        &s::FULL_SCREEN,
+        &s::PRESENT,
+        &s::ZOOM_IN,
+        &s::ZOOM_OUT,
+        &s::ZOOM_FIT,
+    ]),
 };
 
 /// The modes that show a row.

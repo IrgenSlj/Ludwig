@@ -49,6 +49,10 @@ export class FileMenu extends Panel {
       this.status,
       this.recoveryButton,
       h('hr'),
+      row(
+        h('button', { onclick: () => this.close() || send({ do: 'run', id: 'full_screen' }) }, 'Full screen'),
+        h('button', { onclick: () => this.close() || send({ do: 'run', id: 'present' }) }, 'Present'),
+      ),
       h(
         'button',
         {

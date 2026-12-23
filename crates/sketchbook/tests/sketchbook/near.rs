@@ -61,16 +61,16 @@ fn escape_sends_them_home_before_it_puts_the_tool_down() {
 }
 
 #[test]
-fn another_tool_or_full_screen_sends_them_home() {
+fn another_tool_or_presenting_sends_them_home() {
     let mut r = Rig::new();
     r.secondary(300.0, 200.0);
     r.cmd(r#"{"do":"pick","tool":"line"}"#);
     assert_eq!(at(&r), None);
     r.secondary(300.0, 200.0);
-    r.cmd(r#"{"do":"run","id":"full_screen"}"#);
+    r.cmd(r#"{"do":"run","id":"present"}"#);
     assert_eq!(at(&r), None);
     r.secondary(300.0, 200.0);
-    assert_eq!(at(&r), None, "nothing shows in full screen");
+    assert_eq!(at(&r), None, "nothing shows while presenting");
 }
 
 #[test]

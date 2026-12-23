@@ -25,23 +25,23 @@ export class Settings extends Panel {
     ].map(([ms, name]) => [ms, h('button', { onclick: () => send({ do: 'tap_gap', ms }) }, name)]);
     const gap = h('div', { class: 'row', role: 'group', 'aria-label': 'A double tap may be' });
     gap.append(...this.gap.map(([, b]) => b));
-    // When the keys rest out of sight: the file key after `idle` s without input, a group `group` s after the
-    // pointer was last near it; 0 never. The display record keeps everything else as it is.
+    // When the keys rest out of sight: the file key after `idle` s without input, the switch and the
+    // tools `group` s and the plain keys `plain` s after the pointer was last near them; 0 never. The display record keeps everything else as it is.
     this.display = null;
     this.rest = [
-      [5, 3, 'soon'],
-      [10, 6, 'calm'],
-      [30, 15, 'late'],
-      [0, 0, 'never'],
-    ].map(([idle_s, group_s, name]) => {
+      [10, 6, 6, 'soon'],
+      [20, 12, 10, 'calm'],
+      [60, 30, 30, 'late'],
+      [0, 0, 0, 'never'],
+    ].map(([idle_s, group_s, plain_s, name]) => {
       const set = () => {
         const d = this.display;
-        send({ do: 'display', display: { ...d, rest: { ...d.rest, idle_s, group_s } } });
+        send({ do: 'display', display: { ...d, rest: { ...d.rest, idle_s, group_s, plain_s } } });
       };
-      return [idle_s, group_s, h('button', { onclick: set }, name)];
+      return [{ idle_s, group_s, plain_s }, h('button', { onclick: set }, name)];
     });
     const rest = h('div', { class: 'row', role: 'group', 'aria-label': 'Keys rest out of sight' });
-    rest.append(...this.rest.map(([, , b]) => b));
+    rest.append(...this.rest.map(([, b]) => b));
     const align = h('div', { class: 'row', role: 'group', 'aria-label': 'Ink against instrument edges' });
     this.alignment = [['outer', 'Outer'], ['centerline', 'Centerline'], ['inner', 'Inner']].map(([value, name]) =>
       [value, h('button', { onclick: () => send({ do: 'instrument_edge', alignment: value }) }, name)]);
@@ -108,7 +108,7 @@ export class Settings extends Panel {
     for (const [ms, b] of this.gap) b.setAttribute('aria-pressed', String(s.tap_gap_ms === ms));
     this.display = s.display;
     const r = s.display.rest;
-    for (const [idle, group, b] of this.rest) b.setAttribute('aria-pressed', String(r.idle_s === idle && r.group_s === group));
+    for (const [t, b] of this.rest) b.setAttribute('aria-pressed', String(Object.keys(t).every((k) => t[k] === r[k])));
     for (const [value, b] of this.alignment) b.setAttribute('aria-pressed', String(s.prefs.instrument_edge === value));
     const strength = s.prefs.stabilization;
     this.mediumResponse.setAttribute('aria-pressed', String(strength == null));

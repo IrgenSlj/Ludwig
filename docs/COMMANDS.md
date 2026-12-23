@@ -66,7 +66,8 @@ share a construction without sharing its result or the way it is started.
 | pan (hand) | ✓ | ✓ | |
 | zoom fit / home | ✓ | ✓ | Ctrl 0 fits the selection in Pad or returns to home |
 | show selection or all | ✓ | planned | on the zoom key: what is selected in the window, or with nothing selected all that is on the sheet (R1) |
-| full screen | ✓ | planned | F; the sheet alone, Escape or F again brings the keys back; in the pad also a hold on the mark key (B21) |
+| full screen | ✓ | ✓ | F, or a hold on the mark key; the whole screen, with the keys as they are in the window; Escape or the same again leaves it (B21, V130) |
+| present | ✓ | ✓ | Shift F, or three quick taps on the mark key; the sheet alone on the whole screen; Escape or the same again brings the keys back (V130) |
 | zoom in, zoom out | ✓ | ✓ | one standard scale finer or coarser on pages |
 | line | ✓ | ✓ | straight segments in the pen's hand in the pad, exact lines and polylines in Ludwig |
 | hatch | ✓ | ✓ | never called fill (H9); the pad's own light hatch by hand, a pattern as a value on one key (H5), by tap, lasso, circle or window (H8); Ludwig's section hatch from the material catalogue |

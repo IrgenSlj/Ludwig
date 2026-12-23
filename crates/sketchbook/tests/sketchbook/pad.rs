@@ -103,7 +103,7 @@ fn the_display_settings_are_one_record_the_pad_keeps_and_hands_back() {
     let mut r = Rig::new();
     let d = r.pad.chrome().display;
     let rest = (d.rest.idle_s, d.rest.group_s, d.rest.plain_s, d.rest.near);
-    assert_eq!(rest, (10.0, 6.0, 5.0, 1.0), "a calm default: the plain keys under the tools go first");
+    assert_eq!(rest, (20.0, 12.0, 10.0, 1.0), "a calm default: the plain keys under the tools go first");
     r.cmd(r#"{"do":"display","display":{"look":"mono","rest":{"idle_s":0,"group_s":2}}}"#);
     let c = r.pad.chrome();
     assert_eq!((c.display.rest.idle_s, c.display.rest.group_s), (0.0, 2.0), "0: the file key never rests");
@@ -117,6 +117,8 @@ fn the_display_settings_are_one_record_the_pad_keeps_and_hands_back() {
     assert_eq!(next.pad.chrome().display, c.display, "the next visit takes it back");
     next.cmd(r#"{"do":"prefs","prefs":{"display":{"rest":{"near":40}}}}"#);
     assert_eq!(next.pad.chrome().display.rest.near, 1.0, "a stored value out of range takes its default");
+    next.cmd(r#"{"do":"prefs","prefs":{"display":{"rest":{"idle_s":0,"group_s":0,"plain_s":5}}}}"#);
+    assert_eq!(next.pad.chrome().display.rest.plain_s, 0.0, "never, as it was chosen before V129, is every key's");
 }
 
 #[test]
@@ -370,7 +372,7 @@ fn trace_sheets_stack_with_their_veil() {
 }
 
 #[test]
-fn full_screen_hides_every_key_until_escape_or_f_and_escape_leaves_it_before_the_tool() {
+fn full_screen_keeps_the_keys_and_presenting_hides_them_and_escape_leaves_each_before_the_tool() {
     let mut r = Rig::new();
     let keys = r.pad.chrome().keys;
     let bound = |id: &str| keys.iter().filter(|k| k.id == id).map(|k| k.chord.clone()).collect::<Vec<_>>();
@@ -378,7 +380,13 @@ fn full_screen_hides_every_key_until_escape_or_f_and_escape_leaves_it_before_the
     assert!(!r.pad.chrome().full, "a session opens with its keys");
     r.cmd(r#"{"do":"run","id":"pencil"}"#);
     r.cmd(r#"{"do":"run","id":"full_screen"}"#);
-    assert!(r.pad.chrome().full);
+    let c = r.pad.chrome();
+    assert!(c.full && !c.presenting, "full screen keeps its keys (V130)");
+    r.cmd(r#"{"do":"run","id":"present"}"#);
+    assert!(r.pad.chrome().presenting, "the sheet alone");
+    r.cmd(r#"{"do":"cancel"}"#);
+    let c = r.pad.chrome();
+    assert!(c.full && !c.presenting, "Escape brings the keys back first");
     r.cmd(r#"{"do":"cancel"}"#);
     let c = r.pad.chrome();
     assert_eq!((c.full, c.current), (false, "pencil"), "Escape leaves full screen and keeps the pencil in hand");
@@ -386,7 +394,7 @@ fn full_screen_hides_every_key_until_escape_or_f_and_escape_leaves_it_before_the
     r.cmd(r#"{"do":"run","id":"full_screen"}"#);
     assert!(!r.pad.chrome().full, "F again leaves it");
     let kept = ludwig_book::json::to_string(&r.pad.chrome().prefs);
-    assert!(!kept.contains("full"), "not kept for the next session");
+    assert!(!kept.contains("full") && !kept.contains("present"), "not kept for the next session");
 }
 
 #[test]

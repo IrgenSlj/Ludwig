@@ -141,8 +141,8 @@ body.rest-file #rail>.key.mark,body.rest-modes #modes,body.rest-tools #tools>*,b
 #modes button{position:relative;padding:0 14px;border:0;background:none;color:var(--ink);font-size:14px;cursor:pointer;transition:color .18s ease-out}
 #modes button[aria-pressed=true]{color:#FDFCF8;font-weight:700;cursor:default}
 /* Full screen: the sheet alone. The mark key keeps its place unseen, for the hold that brings the keys back. */
-body.full :is(#rail,#modes,#foot,#close,#launch,#column,.panel,#bar,#hint,#solid-facts,#drawn,#places){opacity:0;pointer-events:none;transition:opacity .25s ease-in}
-body.full #rail>.key.mark{pointer-events:auto}
+body.presenting :is(#rail,#modes,#foot,#close,#launch,#column,.panel,#bar,#hint,#solid-facts,#drawn,#places){opacity:0;pointer-events:none;transition:opacity .25s ease-in}
+body.presenting #rail>.key.mark{pointer-events:auto}
 /* The size wheel: no roller, only the line as a wedge at each stop's width, fading at its ends, turned along its
    length under a red hairline that marks the stop; the readout beside it shows a sample of the line and the width
    as it lands. */
@@ -272,7 +272,7 @@ body:has(#touch) :is(#layers,.popup){opacity:.15;pointer-events:none}
 #hint{position:fixed;display:none;align-items:center;gap:7px;padding:4px 11px;font-size:12px;color:var(--graphite);white-space:nowrap;pointer-events:none;z-index:2;
   background:var(--grain) 0 0/96px,#FDFCF8EE;border:1px solid var(--rule);border-radius:999px}
 #hint.on{display:flex}
-body:not(.full) #tool-mode{pointer-events:auto}
+body:not(.presenting) #tool-mode{pointer-events:auto}
 #tool-mode{border:1px solid var(--rule);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;padding:2px 7px;cursor:pointer}
 #tool-mode[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
 #hint.numeric-tool{flex-wrap:wrap;white-space:normal;max-width:min(330px,calc(100vw - var(--k) - 48px));border-radius:12px}

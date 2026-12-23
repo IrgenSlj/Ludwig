@@ -90,11 +90,12 @@ Outside the two crates:
       where it lands among the resting keys (clear, near, on a key) to the pad session, which decides: one on a key,
       or near a group but for a touch, wakes them and draws nothing until it lifts (effect bit 32); focus wakes the
       group it lands on. Nothing
-      rests while a column, panel or note is open, in full screen, under reduced motion, or at a time of 0. It
+      rests while a column, panel or note is open, while presenting, under reduced motion, or at a time of 0. It
       only adds and removes `rest-<group>` classes on the body.
-    - `full.js`: full screen (B21), as the pad keeps it (`chrome.full`): the `full` class on the body hides every
-      key; a hold on the mark key goes full screen and, on its unseen place, leaves it; the browser's own full
-      screen is asked for where it allows, and leaving it leaves the pad's.
+    - `full.js`: full screen (B21) and presenting (V130), as the pad keeps them (`chrome.full`, `chrome.presenting`). A hold on
+      the mark key goes full screen, its keys as they are. Three taps on it present: the `presenting` class on the body hides
+      every key, and three taps or a hold on the mark's unseen place bring them back. Both ask for the browser's own full
+      screen where it allows, and leaving that leaves them.
     - `solid.js`: the parts as solids beside the sheet, in Ludwig's 3D: it fetches `solid.wasm` when 3D is first
       opened, paints what the module gives and passes the pointer on.
     - `beside.js`: the program on this computer that opened the page: it carries that program's questions to the pad

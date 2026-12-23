@@ -168,6 +168,7 @@ impl Pad {
         }
         self.lift = p.lift;
         self.display = p.display.valid();
+        self.display.rest = self.display.rest.renewed();
         self.recognizer.set_lift(p.lift);
         if (TAP_GAP_RANGE.0..=TAP_GAP_RANGE.1).contains(&p.tap_gap_ms) {
             self.recognizer.gap_ms = p.tap_gap_ms;

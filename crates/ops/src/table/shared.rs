@@ -17,9 +17,14 @@ pub static ZOOM_FIT: C = C::new("zoom_fit", "Zoom fit", F::View, T::Look, L::Ins
 /// What is selected in the window, or with nothing selected all that is on the sheet.
 pub static ZOOM_SELECTION: C =
     C::new("zoom_selection", "Show selection or all", F::View, T::Look, L::Instant).pad(Built).ludwig(Planned);
-/// The sheet alone, every key out of sight; Escape or the same command brings them back.
+/// The whole screen, with the keys as they are in the window; Escape or the same command leaves it.
 pub static FULL_SCREEN: C = C::new("full_screen", "Full screen", F::View, T::Look, L::Instant)
     .keys(&[Key::canvas("f")])
+    .pad(Built)
+    .ludwig(Planned);
+/// The sheet alone on the whole screen, every key out of sight; Escape or the same command brings them back.
+pub static PRESENT: C = C::new("present", "Present", F::View, T::Look, L::Instant)
+    .keys(&[Key::canvas_shift("f")])
     .pad(Built)
     .ludwig(Planned);
 pub static ZOOM_IN: C = C::new("zoom_in", "Zoom in", F::View, T::Look, L::Instant)
@@ -95,6 +100,7 @@ pub static ROWS: &[&C] = &[
     &ZOOM_FIT,
     &ZOOM_SELECTION,
     &FULL_SCREEN,
+    &PRESENT,
     &ZOOM_IN,
     &ZOOM_OUT,
     &LINE,

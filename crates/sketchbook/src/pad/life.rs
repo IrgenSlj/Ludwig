@@ -15,7 +15,7 @@ use ludwig_ops::{CommandSpec, Input, Life, Step, Steps};
 type Run = Option<fn(&mut Pad, &str)>;
 
 /// The commands the pad runs at once, and what each does here. Save and open are the client's: it has the files.
-static INSTANTS: [(&CommandSpec, Run); 21] = [
+static INSTANTS: [(&CommandSpec, Run); 22] = [
     (&s::UNDO, Some(|p, _| p.undo(true))),
     (&s::REDO, Some(|p, _| p.undo(false))),
     (
@@ -27,10 +27,11 @@ static INSTANTS: [(&CommandSpec, Run); 21] = [
         }),
     ),
     (&s::ZOOM_SELECTION, Some(|p, _| p.show_all())),
+    (&s::FULL_SCREEN, Some(|p, _| p.full = !p.full)),
     (
-        &s::FULL_SCREEN,
+        &s::PRESENT,
         Some(|p, _| {
-            p.full = !p.full;
+            p.presenting = !p.presenting;
             p.values_home();
         }),
     ),
@@ -188,17 +189,18 @@ impl Pad {
         self.changed.chrome = true;
     }
 
-    /// Escape. With nothing in progress it first leaves full screen; then, with no instrument's turn, the tool is
+    /// Escape. With nothing in progress it first brings the keys back, then leaves full screen; then, with no instrument's turn, the tool is
     /// put down and the pad rests in select.
     pub(super) fn esc(&mut self) {
         self.changed.chrome = true;
-        // Behind a mode without a drawing the tool waits as it is; only full screen is there to leave.
+        // Behind a mode without a drawing the tool waits as it is; only presenting and full screen are there to leave.
         let on = self.profile().on_drawing();
         if on && (self.tune_restore() || self.values_home()) {
             return;
         }
-        if self.full && !(on && self.tool.busy()) {
-            self.full = false;
+        if (self.presenting || self.full) && !(on && self.tool.busy()) {
+            let keys = std::mem::take(&mut self.presenting);
+            self.full &= keys;
             return;
         }
         if !on {

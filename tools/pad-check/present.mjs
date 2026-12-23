@@ -1,0 +1,74 @@
+// The page: how long the keys show, full screen with its keys, and presenting without them (V129, V130).
+
+import { check } from './common.mjs';
+import { on, ready, served, until, wait } from './page.mjs';
+
+const { url, browser, close } = await served();
+try {
+  const tab = await browser.tab();
+  await tab.size(1200, 800);
+  await tab.open(url('pad'));
+  await ready(tab);
+
+  // Every choice sets the three times, so that "never" is never for the plain keys too.
+  const times = await on(tab, async () => {
+    const row = document.querySelector('[aria-label="Keys rest out of sight"]');
+    const got = {};
+    for (const b of row.children) {
+      b.click();
+      await new Promise((r) => setTimeout(r, 60));
+      const { idle_s, group_s, plain_s } = pad.pad.chrome().display.rest;
+      const on = [...row.children].filter((k) => k.getAttribute('aria-pressed') === 'true').map((k) => k.textContent);
+      got[b.textContent] = [idle_s, group_s, plain_s, on.join()];
+    }
+    return got;
+  });
+  const want = { soon: [10, 6, 6, 'soon'], calm: [20, 12, 10, 'calm'], late: [60, 30, 30, 'late'], never: [0, 0, 0, 'never'] };
+  check(JSON.stringify(times) === JSON.stringify(want), `rest times: ${JSON.stringify(times)}`);
+
+  const state = () => {
+    const c = pad.pad.chrome();
+    const seen = (q) => getComputedStyle(document.querySelector(q)).opacity !== '0';
+    return `${c.full ? 'full ' : ''}${c.presenting ? 'presenting ' : ''}${seen('#rail') && seen('#foot') ? 'keys' : 'none'}`;
+  };
+  const key = (k, shiftKey = false) =>
+    on(tab, (key, shiftKey) => {
+      document.activeElement?.blur?.();
+      dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true }));
+    }, k, shiftKey);
+  const taps = async (n) => {
+    for (let i = 0; i < n; i++) await on(tab, () => document.querySelector('#rail > .key.mark').click());
+  };
+  const shows = (what, how) => until(tab, state, (s) => s === what, `${how}: ${what}`);
+
+  await shows('keys', 'at the start');
+  await on(tab, () => pad.send({ do: 'run', id: 'full_screen' }));
+  await shows('full keys', 'full screen keeps its keys');
+  await on(tab, () => pad.send({ do: 'run', id: 'full_screen' }));
+  await shows('keys', 'full screen left');
+
+  await taps(3);
+  await shows('presenting none', 'three taps on the mark');
+  check(await on(tab, () => !document.querySelector('.panel.on')), 'the file panel is not left open');
+  await wait(600);
+  await taps(1);
+  await wait(100);
+  check((await on(tab, state)) === 'presenting none', 'one tap where the mark was opens nothing');
+  await wait(600);
+  await taps(3);
+  await shows('keys', 'three taps bring the keys back');
+
+  await key('F', true);
+  await shows('presenting none', 'Shift F');
+  await key('Escape');
+  await shows('keys', 'Escape brings the keys back');
+
+  await wait(600);
+  await taps(1);
+  check(await on(tab, () => !!document.querySelector('.panel.on')), 'one tap opens the file panel');
+  await wait(600);
+  await taps(1);
+  check((await on(tab, state)) === 'keys', 'two slow taps do not present');
+} finally {
+  await close();
+}
