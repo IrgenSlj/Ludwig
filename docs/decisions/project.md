@@ -277,3 +277,17 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** a third part made of two (three names for one wall, and its places and kind would have to be chosen again); a new kind of
   part without an outline (every reader of a part would need the second kind); a copy of the door's outline in the wall (two drawings to keep).
 - **Would reverse:** a need for one part cut differently in each of its places.
+
+## A part is split by a line of its figure (K2f, V135, 2026-12-23)
+
+- **Decision:** each half is a part of its own that names the whole outline, the line and the side of it that is kept. The line is one
+  straight path of the figure; it goes on past its ends and cuts upright. Splitting changes the part and adds the other half in one step.
+- **Both follow.** A moved line moves the joint of both, a moved outline both halves; the joint's face is called after the line. What the
+  part was made with stays with both halves, so a door that lies across the joint is out of each.
+- **By hand** the half on the side where the part was picked keeps the name and the id; by call `keep` says left or right of the line as it
+  runs. Of two halves with one outline, a pick means the one on that side.
+- **Refused:** a line that does not run through the part; a part that another is made with, since only half of it would be left there.
+- **Evidence:** `crates/engine/tests/engine/joined.rs`: the two halves are 1.782 m³ together to nine digits, the line upright or leaning.
+- **Rejected:** two new outlines drawn in place of the one (the halves would not follow it); a cut by any path (a curved joint can come
+  later as another kind of line in the same list).
+- **Would reverse:** nothing yet; Union makes one solid of the two again.

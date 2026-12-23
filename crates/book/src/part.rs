@@ -46,6 +46,27 @@ impl FromJson for With {
     }
 }
 
+/// The side of a straight line of the part's figure that is left of it, as the line runs. The line goes on without end, and
+/// the part is cut upright through it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Half {
+    pub line: ItemId,
+    pub left: bool,
+}
+
+impl ToJson for Half {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("line", &self.line.0).field("left", &self.left);
+    }
+}
+
+impl FromJson for Half {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { line: ItemId(f.req("line")?), left: f.req("left")? })
+    }
+}
+
 /// What a part is made of, and where it stands.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Definition {
@@ -60,6 +81,8 @@ pub struct Definition {
     pub places: Vec<Frame>,
     /// The parts it is made with, one after another, as it and they stand at its first place. Every place shows that solid.
     pub with: Vec<With>,
+    /// The halves that are left of it, taken one after another when all else is made.
+    pub halves: Vec<Half>,
 }
 
 /// A part, versioned as a sheet or an item is.
@@ -79,6 +102,11 @@ impl Definition {
     /// The outline, then the holes.
     pub fn paths(&self) -> impl Iterator<Item = &ItemId> {
         std::iter::once(&self.outline).chain(&self.holes)
+    }
+
+    /// All it takes from its figure: its paths, then the lines it is split by.
+    pub fn drawn(&self) -> impl Iterator<Item = &ItemId> {
+        self.paths().chain(self.halves.iter().map(|h| &h.line))
     }
 
     /// Whether it is made with the part `id`, by way of others too.
@@ -122,6 +150,12 @@ impl Definition {
                 return bad("a part is made with another one once");
             }
         }
+        for (i, half) in self.halves.iter().enumerate() {
+            straight(figure, &half.line)?;
+            if self.halves[..i].iter().any(|h| h.line == half.line) {
+                return bad("a part is split by a line once");
+            }
+        }
         if self.needs(book, id) {
             return bad("a part cannot be made with itself");
         }
@@ -143,7 +177,7 @@ impl Book {
     pub fn of_parts(&self) -> Book {
         let parts: Vec<Part> = self.parts.iter().filter(|p| !p.meta.deleted).cloned().collect();
         let named = |of: &SheetId, item: &Item| {
-            let mut paths = parts.iter().filter(|p| p.def.of == *of).flat_map(|p| p.def.paths());
+            let mut paths = parts.iter().filter(|p| p.def.of == *of).flat_map(|p| p.def.drawn());
             paths.any(|id| id.0 == item.meta.id)
         };
         let least = |sheet: &Sheet| {
@@ -175,6 +209,14 @@ fn closed<'a>(figure: &'a Sheet, id: &ItemId) -> Result<&'a Item, EditError> {
     }
 }
 
+fn straight(figure: &Sheet, id: &ItemId) -> Result<(), EditError> {
+    let item = figure.item(id).filter(|i| !i.meta.deleted).ok_or_else(|| EditError::NoItem(id.clone()))?;
+    match &item.body {
+        Body::Path(p) if p.straight().is_some() => Ok(()),
+        _ => Err(EditError::Invalid("a part is split by one straight line of its figure")),
+    }
+}
+
 impl ToJson for Part {
     fn write(&self, out: &mut Out) {
         self.def.fields(out.obj().field("meta", &self.meta));
@@ -191,7 +233,8 @@ impl Definition {
             .field_if(!d.holes.is_empty(), "holes", &d.holes.iter().map(|h| &h.0).collect::<Vec<_>>())
             .field("depth", &d.depth)
             .field("places", &d.places)
-            .field_if(!d.with.is_empty(), "with", &d.with);
+            .field_if(!d.with.is_empty(), "with", &d.with)
+            .field_if(!d.halves.is_empty(), "halves", &d.halves);
     }
 }
 
@@ -206,6 +249,7 @@ impl FromJson for Part {
             depth: f.req("depth")?,
             places: f.req("places")?,
             with: f.or("with", Vec::new())?,
+            halves: f.or("halves", Vec::new())?,
         };
         Ok(Self { meta: f.req("meta")?, def })
     }

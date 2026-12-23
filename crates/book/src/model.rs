@@ -11,7 +11,7 @@ use crate::json::names;
 pub use crate::layer::{Layer, LayerId, Layered};
 use crate::order::OrderKey;
 use crate::paper::Stock;
-pub use crate::part::{By, Definition, Part, PartId, With};
+pub use crate::part::{By, Definition, Half, Part, PartId, With};
 pub use crate::pen::{Colour, Dash, Medium, Opacity, Outline, Pen, Size};
 use crate::placed;
 use crate::prints::{Print, PrintId};
@@ -200,6 +200,15 @@ impl Path {
     /// A path as drawn, its spans named in order.
     pub fn new(path: path::Path, scale: f64) -> Self {
         Path { path, scale, names: SpanNames::default() }
+    }
+
+    /// The two ends of a path that is one straight line.
+    pub fn straight(&self) -> Option<[Point2; 2]> {
+        let mut spans = self.path.spans();
+        match (spans.next(), spans.next()) {
+            (Some(path::Span::Line { to }), None) => Some([self.path.start(), to]),
+            _ => None,
+        }
     }
 
     /// How many spans it has ([`spans::count`]).

@@ -197,3 +197,44 @@ fn a_part_is_made_with_one_that_is_made_with_another() {
     let sill = Face::Of(pid("slot"), Box::new(Face::End));
     assert_eq!(r.shape("wall").named(&sill).count(), 1, "the sill is the slot's face, by way of the door");
 }
+
+/// The wall in two by a line across it: together they are the whole, the door is out of both, and both follow the line.
+#[test]
+fn a_part_is_split_by_a_line_and_both_halves_follow_it() {
+    let mut r = wall();
+    let across =
+        |x: f64, lean: f64| polyline(&[ludwig_book::Point2::new(x, 90.0), ludwig_book::Point2::new(x + lean, 110.0)]);
+    let half = |name: &str, left| Definition {
+        halves: vec![ludwig_book::model::Half { line: iid("joint"), left }],
+        ..on_plan(name, "wall line", 2700.0, vec![with(By::Cut, "door")])
+    };
+    r.edit(vec![
+        add("joint", across(1450.0, 0.0)),
+        Edit::SetPart { id: pid("wall"), def: half("Wall", true) },
+        Edit::AddPart { id: pid("rest"), def: half("Rest", false) },
+    ]);
+    assert_eq!(seen(&r), ["wall", "rest"]);
+    let volumes = |r: &Rig| ["wall", "rest"].map(|id| r.shape(id).measures.volume_mm3 / 1e6);
+    let left = 1450.0 * 200.0 * 2700.0 / 1e6 - DOOR / 2.0;
+    let [a, b] = volumes(&r);
+    near(a, left);
+    near(b, WALL - DOOR - left);
+    // Above the door the joint is one face of each half, called after the line.
+    let joint = side("joint", 0);
+    assert_eq!(["wall", "rest"].map(|id| r.shape(id).named(&joint).count()), [1, 1]);
+    assert!(r.shape("wall").measures.max[0] == 1450.0 && r.shape("rest").measures.min[0] == 1450.0);
+
+    let lean = Edit::Reshape { sheet: sid("plan"), id: iid("joint"), path: across(3000.0, 7.0) };
+    assert_eq!(r.edit(vec![lean]), ["wall", "rest"], "a leaning line, clear of the door");
+    let [a, b] = volumes(&r);
+    near(a + b, WALL - DOOR);
+    near(a, 3003.5 * 200.0 * 2700.0 / 1e6 - DOOR);
+
+    let clear = Edit::Reshape { sheet: sid("plan"), id: iid("joint"), path: across(5000.0, 0.0) };
+    r.edit(vec![clear]);
+    near(volume(&r), WALL - DOOR);
+    assert!(why(&r, "rest").contains("nothing of the part is on that side"), "{}", why(&r, "rest"));
+    r.edit(vec![Edit::Delete { sheet: sid("plan"), id: iid("joint") }]);
+    assert!(why(&r, "wall").contains("line joint") && why(&r, "rest").contains("line joint"), "{}", why(&r, "wall"));
+    assert_eq!(r.held.get(), 3, "the door, and the wall's own solid for each half");
+}

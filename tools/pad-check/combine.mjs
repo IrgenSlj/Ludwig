@@ -77,6 +77,20 @@ try {
   await on(tab, (key) => dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })), 'Escape');
   await on(tab, send, { do: 'mode', mode: 'design' });
   check((await on(tab, () => window.pad.pad.chrome().tool)) === 'polyline', 'combine: the tool of the drawing is there again');
+
+  // A line across the wall makes two of it (K2f): the side that is picked keeps the name.
+  await on(tab, call, 'line', { refs: [[2500, -500], [2500, 700]] });
+  await on(tab, send, { do: 'pick', tool: 'split' });
+  await tab.click(...(await on(tab, place, 3500, 200)));
+  await until(tab, hint, (t) => t.includes('straight line'), 'combine: split asks for the line');
+  await tab.click(...(await on(tab, place, 2500, 500)));
+  await on(tab, send, { do: 'mode', mode: '3d' });
+  // 1.5 × 0.2 × 2.7 m, and what is left of 1.782 m³.
+  await until(tab, facts, (t) => t.includes('0.81 m³') && t.includes('Wall 2') && t.includes('0.972 m³'), 'combine: two halves, the door in one');
+  check(!(await on(tab, () => document.getElementById('hint').checkVisibility({ visibilityProperty: true }))), 'combine: 3D has no key for split, so no hint');
+  if (process.env.SPLIT) {
+    (await import('node:fs')).writeFileSync(process.env.SPLIT, Buffer.from(await tab.shot(), 'base64'));
+  }
 } finally {
   await close();
 }

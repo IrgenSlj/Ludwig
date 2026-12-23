@@ -73,7 +73,10 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     };
     let places = origins.map_or_else(|| vec![frame], |all| all.into_iter().map(|p| moved(frame, p)).collect());
     let name = name.unwrap_or_else(|| next_name(cx));
-    Ok(edit(cx, Definition { name, of: sheet.id(), outline, holes, depth, places, with: Vec::new() }))
+    Ok(edit(
+        cx,
+        Definition { name, of: sheet.id(), outline, holes, depth, places, with: Vec::new(), halves: Vec::new() },
+    ))
 }
 
 /// The plane parallel to the figure's, its origin at `origin`.
@@ -110,7 +113,7 @@ impl Extrude {
         if place {
             let Some(depth) = self.depth else { return Outcome::refusal(NO_DEPTH) };
             let (name, of, places) = (next_name(cx), sheet.id(), vec![frame]);
-            let def = Definition { name, of, outline, holes, depth, places, with: Vec::new() };
+            let def = Definition { name, of, outline, holes, depth, places, with: Vec::new(), halves: Vec::new() };
             return Outcome::commit(edit(cx, def));
         }
         let rings = holes.iter().filter_map(|id| closed(sheet.item(id)?)).chain([around]);

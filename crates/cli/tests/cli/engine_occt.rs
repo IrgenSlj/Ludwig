@@ -77,7 +77,16 @@ impl Rig {
             add("outline", arched(1200.0)),
             add("opening", rectangle(p(110.0, 200.0), p(1090.0, 1380.0))),
         ]);
-        let def = Definition { name, of: plan(), outline: item("outline"), holes, depth: 90.0, places, with: vec![] };
+        let def = Definition {
+            name,
+            of: plan(),
+            outline: item("outline"),
+            holes,
+            depth: 90.0,
+            places,
+            with: vec![],
+            halves: vec![],
+        };
         rig.edit(vec![Edit::AddPart { id: frame(), def }]);
         rig
     }

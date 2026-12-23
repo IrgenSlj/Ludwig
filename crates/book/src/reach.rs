@@ -53,7 +53,7 @@ impl Reach {
         }
         let reached = |was: &&Part| {
             let gone = |s: &SheetId| touched.iter().any(|(t, whole)| t == s && *whole);
-            let names = |(s, i): &(SheetId, ItemId)| *s == was.def.of && was.def.paths().any(|p| p == i);
+            let names = |(s, i): &(SheetId, ItemId)| *s == was.def.of && was.def.drawn().any(|p| p == i);
             let now = after.part(&was.id());
             now.is_none_or(|now| !was.meta.same(&now.meta)) || gone(&was.def.of) || paths.iter().any(names)
         };

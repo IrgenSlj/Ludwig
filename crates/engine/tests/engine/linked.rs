@@ -77,6 +77,7 @@ pub fn frame() -> Definition {
         depth: 90.0,
         places: places(),
         with: vec![],
+        halves: vec![],
     }
 }
 

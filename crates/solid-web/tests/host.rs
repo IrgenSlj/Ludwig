@@ -42,6 +42,7 @@ fn frame(holes: &[&str], places: Vec<Frame>) -> Definition {
         depth: 90.0,
         places,
         with: vec![],
+        halves: vec![],
     }
 }
 

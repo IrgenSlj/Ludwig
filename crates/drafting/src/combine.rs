@@ -15,11 +15,11 @@ use crate::tool::APERTURE_PX;
 const NO_PART: &str = "pick the outline of a part: Extrude makes one";
 const ITSELF: &str = "pick another part: this one is the part to change";
 
-fn live<'a>(cx: &Cx<'a>) -> impl DoubleEndedIterator<Item = &'a Part> + use<'a> {
+pub(crate) fn live<'a>(cx: &Cx<'a>) -> impl DoubleEndedIterator<Item = &'a Part> + use<'a> {
     cx.book.parts.iter().filter(|p| !p.meta.deleted)
 }
 
-fn part<'a>(cx: &Cx<'a>, id: &str) -> Result<&'a Part, String> {
+pub(crate) fn part<'a>(cx: &Cx<'a>, id: &str) -> Result<&'a Part, String> {
     live(cx).find(|p| p.meta.id == id).ok_or_else(|| {
         let all: Vec<String> = live(cx).map(|p| format!("{} ({})", p.meta.id, p.def.name)).collect();
         format!("no part {id}; {}", if all.is_empty() { "there is none".into() } else { all.join(", ") })
@@ -111,15 +111,15 @@ struct Combine {
 }
 
 /// The part whose outline is nearest the pointer. Where two run together, as a door's does along its wall, it is not `of`,
-/// the one that is picked already; else the last made.
-fn under<'a>(cx: &mut Cx<'a>, at: Point2, of: Option<&PartId>) -> Result<&'a Part, &'static str> {
+/// the one that is picked already; else the last made. Of two halves of one outline it is the one on that side.
+pub(crate) fn under<'a>(cx: &mut Cx<'a>, at: Point2, of: Option<&PartId>) -> Result<&'a Part, &'static str> {
     let curves = crate::call::curves(cx);
     let far = |p: &Part| {
         let own = curves.iter().filter(|(i, _)| curves.key(*i).is_some_and(|c| c.item == p.def.outline));
         own.filter_map(|(_, c)| c.nearest(at)).map(|(_, near)| near.distance(at)).fold(f64::INFINITY, f64::min)
     };
     let mut best: Option<(f64, &Part)> = None;
-    for part in live(cx).filter(|p| p.def.of == *cx.sheet) {
+    for part in live(cx).filter(|p| p.def.of == *cx.sheet && crate::split::keeps(cx, &p.def, at)) {
         let d = far(part);
         let first = |p: &Part| of.is_some_and(|id| p.meta.id == id.0);
         if best.is_none_or(|(least, was)| d < least - TOL.mm() || d <= least + TOL.mm() && (first(was) || !first(part)))
@@ -130,15 +130,17 @@ fn under<'a>(cx: &mut Cx<'a>, at: Point2, of: Option<&PartId>) -> Result<&'a Par
     best.filter(|(d, _)| *d <= APERTURE_PX * cx.units_per_px).map(|(_, part)| part).ok_or(NO_PART)
 }
 
+/// The outline of a part of the active sheet, in the pen in hand.
+pub(crate) fn outline(cx: &Cx, p: &Part) -> Option<paint::Part> {
+    let item = cx.book.sheet(&p.def.of).filter(|s| s.id() == *cx.sheet)?.item(&p.def.outline)?;
+    let path = crate::extrude::closed(item)?;
+    Some(paint::path(&Path::new(path, cx.units_per_px), cx.style.pen, Place::IDENTITY))
+}
+
 impl Combine {
     fn drawn(&self, cx: &Cx, hover: Option<&Part>) -> Draft {
         let of = self.of.as_ref().and_then(|id| cx.book.part(id));
-        let outline = |p: &Part| {
-            let item = cx.book.sheet(&p.def.of).filter(|s| s.id() == *cx.sheet)?.item(&p.def.outline)?;
-            let path = crate::extrude::closed(item)?;
-            Some(paint::path(&Path::new(path, cx.units_per_px), cx.style.pen, Place::IDENTITY))
-        };
-        Draft { parts: of.into_iter().chain(hover).filter_map(outline).collect(), hidden: Vec::new() }
+        Draft { parts: of.into_iter().chain(hover).filter_map(|p| outline(cx, p)).collect(), hidden: Vec::new() }
     }
 
     fn choose(&mut self, picked: &Part, cx: &mut Cx) -> Outcome {

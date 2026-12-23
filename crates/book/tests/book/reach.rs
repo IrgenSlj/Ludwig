@@ -42,6 +42,7 @@ fn part(outline: &str) -> Edit {
         depth: 40.0,
         places: vec![Frame::plan(Default::default())],
         with: vec![],
+        halves: vec![],
     };
     Edit::AddPart { id: PartId(outline.into()), def }
 }

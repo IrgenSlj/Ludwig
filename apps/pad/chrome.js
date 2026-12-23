@@ -37,6 +37,7 @@ const COMBINE = {
   union: 'Pick each part to join to it · Esc ends',
   subtract: 'Pick each part to take out of it · Esc ends',
   intersect: 'Pick the part whose common piece stays · Esc ends',
+  split: 'Pick one straight line across it · Esc ends',
 };
 const ARRAYS = [
   {
@@ -298,7 +299,8 @@ export class Chrome {
     if (st.choice && !hasMode && !COMBINE[s.tool] && !['place_view', 'place_block', 'section'].includes(s.tool)) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
-    box.classList.toggle('solids', Boolean(COMBINE[s.tool]));
+    // Seen in 3D too, but only beside its key: Split is the drawing's and waits there.
+    box.classList.toggle('solids', Boolean(COMBINE[s.tool] && this.tools.active()));
     const tangent = s.tool === 'circle' && st.choice?.[0] === 3;
     const polygon = s.tool === 'polygon';
     const corner = ['fillet', 'chamfer', 'offset', 'move_edge', 'place_view', 'place_block', 'extrude'].includes(s.tool);

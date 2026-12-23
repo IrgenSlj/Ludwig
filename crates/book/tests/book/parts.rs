@@ -55,6 +55,7 @@ fn frame() -> Definition {
         depth: 90.0,
         places: places(),
         with: vec![],
+        halves: vec![],
     }
 }
 
@@ -220,4 +221,39 @@ fn a_part_is_not_made_with_itself_one_that_is_gone_or_the_same_one_twice() {
         assert!(said.contains(why), "{said}");
         assert_eq!(book, before);
     }
+}
+
+#[test]
+fn a_part_split_by_lines_is_kept_and_read_back_and_a_line_that_is_none_is_refused() {
+    let (mut book, mut h) = scene();
+    let joint = add("joint", line(&[p(600.0, 0.0), p(600.0, 1450.0)]));
+    commit(&mut book, &mut h, vec![joint, Edit::AddPart { id: pid("a"), def: frame() }], st(2)).unwrap();
+    assert!(!book.to_json().contains("halves"), "a whole part keeps its bytes");
+    let half = |lines: &[&str]| Definition {
+        halves: lines.iter().map(|id| ludwig_book::model::Half { line: iid(id), left: true }).collect(),
+        ..frame()
+    };
+    let before = book.clone();
+    for (lines, why) in [
+        (&["outline"][..], "straight line"),
+        (&["open"], "straight line"),
+        (&["none"], "none"),
+        (&["joint", "joint"], "once"),
+    ] {
+        let set = Edit::SetPart { id: pid("a"), def: half(lines) };
+        let said = commit(&mut book, &mut h, vec![set], st(3)).unwrap_err().to_string();
+        assert!(said.contains(why), "{said}");
+        assert_eq!(book, before);
+    }
+    commit(&mut book, &mut h, vec![Edit::SetPart { id: pid("a"), def: half(&["joint"]) }], st(4)).unwrap();
+    let text = book.to_json();
+    assert!(text.contains(r#""halves":[{"line":"joint","left":true}]"#), "{text}");
+    assert_eq!(Book::from_json(&text).unwrap(), book);
+    // The solids are made from the least of the book, and the line is of it.
+    assert!(book.of_parts().sheet(&sid("plan")).unwrap().item(&iid("joint")).is_some());
+    let gone = vec![Edit::Delete { sheet: sid("plan"), id: iid("joint") }];
+    let mut next = book.clone();
+    commit(&mut next, &mut h, gone, st(5)).unwrap();
+    let reach = ludwig_book::reach::Reach::between(&book, &next, &sid("plan"));
+    assert_eq!(reach.parts.iter().map(|p| &p.id).collect::<Vec<_>>(), [&pid("a")]);
 }

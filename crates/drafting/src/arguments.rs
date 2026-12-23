@@ -49,6 +49,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("union", &["part", "with", "remove"]),
     ("subtract", &["part", "with", "remove"]),
     ("intersect", &["part", "with", "remove"]),
+    ("split", &["part", "by_line", "keep", "name"]),
     ("edit_paper", &["format", "landscape", "scale"]),
     ("group", &["items"]),
     ("ungroup", &["items"]),
@@ -132,6 +133,14 @@ const FIELDS: &[(&str, &str)] = &[
         r#"{"type":"number","exclusiveMinimum":0,"description":"How far the solid goes from the figure's plane, in model mm."}"#,
     ),
     ("part", r#"{"type":"string","minLength":1,"description":"The id of the part to change."}"#),
+    (
+        "by_line",
+        r#"{"type":"string","minLength":1,"description":"The id of one straight line on the figure the part is made from. It cuts upright and goes on past its ends; both halves follow it."}"#,
+    ),
+    (
+        "keep",
+        r#"{"enum":["left","right"],"description":"The side of the line, as it runs, that the part keeps: left when omitted. The other half is the new part, called name."}"#,
+    ),
     (
         "with",
         r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"The ids of the parts it is joined with, cut by or compared with, where they stand. They are seen in it alone then, and it follows their drawings too."}"#,

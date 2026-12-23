@@ -291,6 +291,7 @@ DRAWN = {
     "union": (f'<path d="M3 3.5h12v6h6v11H9v-6H3z"/><path d="M9 14.5v-5h6"{ACT}/><path d="M9 14.5h6v-5"{ACT}/>', BLUE),
     "subtract": (f'<path d="M3 3.5h12v6H9v5H3z"/><path d="M9 9.5h12v11H9z"{ACT}/>', BLUE),
     "intersect": (f'<path d="M9 14.5H3v-11h12v6"/><path d="M15 9.5h6v11H9v-6"/><path d="M9 9.5h6v5H9z"{ACT}/>', BLUE),
+    "split": (f'<path d="M3 5h18v14H3z"/><path d="M15.5 2 8.5 22"{ACT}/>', BLUE),
     "extrude": ('<path d="M3 13.5l7-4 7 4-7 4z"/>' f'<path d="M3 13.5V20l7 1.5V17.5M17 13.5V20l-7 1.5"/><path d="M10 9.5V2.5M7 5.5l3-3 3 3"{ACT}/>', BLUE),
     "offset": ('<path d="M4 3v12a5 5 0 0 0 5 5h12"/>' f'<path d="M10 3v9a2 2 0 0 0 2 2h9"{ACT}/>', BLUE),
     # The modify group's key (V35): a line held by its grips, the grips in the accent.
@@ -401,7 +402,7 @@ TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "
 TOOLS += ["dimension", "polyline", "move", "copy", "rotate", "mirror", "scale", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
 TOOLS += ["rectangle", "polygon", "circle", "trim", "extend", "fillet", "chamfer", "offset", "move_edge", "boundary", "area", "paper", "place_view", "issue"]
-TOOLS += ["modify", "extrude", "union", "subtract", "intersect", "make_block", "place_block", "named_value", "take_apart", "section", "group", "ungroup"]
+TOOLS += ["modify", "extrude", "union", "subtract", "intersect", "split", "make_block", "place_block", "named_value", "take_apart", "section", "group", "ungroup"]
 
 
 def prepare(svg, act, fill, colour):

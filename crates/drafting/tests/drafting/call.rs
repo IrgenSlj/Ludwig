@@ -159,6 +159,15 @@ fn each_advertised_example_is_a_successful_dry_call() {
     let kind = Type { name: "800".into(), values: Values(vec![("width".into(), 810.0)]) };
     let family = Some(Family { values: vec![width], types: vec![kind] });
     let named = Edit::SetFamily { sheet: of, family };
+    // What the split example cuts the room along.
+    let half = ludwig_drafting::refs::segment(Point2::new(50.0, 30.0), Point2::new(50.0, 70.0), TOL).unwrap();
+    let half = Edit::Add {
+        sheet: SheetId("plan".into()),
+        id: ItemId("line".into()),
+        pen: *pen,
+        layer: None,
+        body: Body::Path(Path::new(half, 1.0)),
+    };
     // What the section example cuts.
     let def = Definition {
         name: "Room".into(),
@@ -168,6 +177,7 @@ fn each_advertised_example_is_a_successful_dry_call() {
         depth: 90.0,
         places: vec![Frame::plan(Default::default())],
         with: vec![],
+        halves: vec![],
     };
     let other = Edit::AddPart { id: PartId("other".into()), def: def.clone() };
     let part = Edit::AddPart { id: PartId("part".into()), def };
@@ -183,6 +193,7 @@ fn each_advertised_example_is_a_successful_dry_call() {
             cut,
             drawn("frame"),
             drawn("glass"),
+            half,
             door,
             below,
             leaf,

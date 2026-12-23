@@ -92,6 +92,8 @@ pub static SHELL: C = op("shell", "Shell", F::Solid, T::Make, "SH");
 pub static UNION: C = op("union", "Union", F::Solid, T::Make, "UN");
 pub static SUBTRACT: C = op("subtract", "Subtract", F::Solid, T::Make, "SU");
 pub static INTERSECT: C = op("intersect", "Intersect", F::Solid, T::Make, "IN");
+/// Cuts a part in two along a line of its figure, each half a part of its own.
+pub static SPLIT: C = op("split", "Split", F::Solid, T::Make, "SP");
 
 pub static MOVE: C = on_selection("move", "Move", "M");
 pub static COPY: C = on_selection("copy", "Copy", "CO");
@@ -153,6 +155,7 @@ pub static ROWS: &[&C] = &[
     &UNION,
     &SUBTRACT,
     &INTERSECT,
+    &SPLIT,
     &MOVE,
     &COPY,
     &ROTATE,

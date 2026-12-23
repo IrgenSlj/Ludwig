@@ -23,7 +23,7 @@ use ludwig_plane::path::Span;
 use ludwig_plane::place::Motion;
 
 use crate::build::{self, Solid};
-use crate::joined::{self, Joined, With};
+use crate::joined::{self, Half, Joined, With};
 use crate::region::{PartGeometry, Policy, Refusal, check_region};
 use crate::section::{self, Section};
 
@@ -168,7 +168,7 @@ impl Solids {
         let (mut kept, mut figures) = (HashMap::new(), HashMap::new());
         for part in &live {
             let (id, def) = (part.id(), &part.def);
-            let figure = figures.entry(&def.of.0).or_insert_with(|| live_items(book, def));
+            let figure = figures.entry(def.of.0.as_str()).or_insert_with(|| live_items(book, def));
             let from = inputs(figure.as_ref(), def);
             let built = match self.built.remove(&id) {
                 Some(built) if built.from == from => built,
@@ -185,7 +185,7 @@ impl Solids {
             self.release(Some(old.made));
         }
         let order = joined::order(&live);
-        self.join(&live, &order);
+        self.join(&live, &order, &figures);
         let used = joined::used_up(&live, &order);
         let (mut parts, mut shown, mut anew) = (Vec::new(), HashMap::new(), Vec::new());
         for part in live.iter().filter(|p| !used.contains(p.meta.id.as_str())) {
@@ -207,13 +207,15 @@ impl Solids {
     }
 
     /// Makes the parts that are made with others, each after those.
-    fn join(&mut self, live: &[&Part], order: &[(&Part, bool)]) {
+    fn join(&mut self, live: &[&Part], order: &[(&Part, bool)], figures: &HashMap<&str, Option<Items>>) {
         let mut old = std::mem::take(&mut self.joined);
         for &(part, round) in order {
             let id = part.id();
             let first = self.built[&id].serial;
             let with: Vec<With> = part.def.with.iter().map(|w| self.with(live, &part.def, w)).collect();
-            let from = (first, with, round);
+            let figure = figures.get(part.def.of.0.as_str()).and_then(Option::as_ref);
+            let halves: Vec<Half> = part.def.halves.iter().map(|h| half(figure, h)).collect();
+            let from = (first, with, halves, round);
             let joined = match old.remove(&id) {
                 Some(joined) if joined.from == from => joined,
                 was => {
@@ -225,7 +227,7 @@ impl Solids {
                         let of = |id: &PartId| self.made(id).map(|(made, _)| made.clone());
                         let tools: Vec<Option<Made>> = from.1.iter().map(|w| of(&w.part)).collect();
                         let first = self.built[&id].made.clone();
-                        made = first.and_then(|first| joined::make(self.kernel.as_mut(), first, &from.1, &tools));
+                        made = first.and_then(|first| joined::make(self.kernel.as_mut(), first, &from, &tools));
                     }
                     Joined { from, made, serial: self.serial }
                 }
@@ -331,11 +333,7 @@ fn read(id: &ItemId, input: &Input, policy: Policy) -> Result<(Profile, Vec<Curv
         Input::Path(path, _) if !path.path.closed() => return Err(bad("path_open", "is open")),
         Input::Path(path, place) => (path, place),
     };
-    let laid = Motion::similar(place.a, place.b, place.t).ok().and_then(|motion| match place.is_identity() {
-        true => Some(drafted.path.clone()),
-        false => motion.path(&drafted.path, Tol::RESOLUTION).ok(),
-    });
-    let path = laid.ok_or_else(|| bad("path_unusable", "cannot be laid where it is placed"))?;
+    let path = laid(drafted, place).ok_or_else(|| bad("path_unusable", "cannot be laid where it is placed"))?;
     // A full circle is drawn as arcs and is one span.
     let round = path.circle().is_some();
     let v = |p: Point2| DVec2::new(p.x, p.y);
@@ -355,6 +353,25 @@ fn read(id: &ItemId, input: &Input, policy: Policy) -> Result<(Profile, Vec<Curv
     let profile = Profile::new(segments, policy.coincidence_tol_mm)
         .map_err(|e| Refusal::new(e.code(), format!("path {}: {e}", id.0)))?;
     Ok((profile, keys))
+}
+
+/// A drafted path where its item is placed.
+fn laid(drafted: &Path, place: &Place) -> Option<ludwig_plane::path::Path> {
+    if place.is_identity() {
+        return Some(drafted.path.clone());
+    }
+    Motion::similar(place.a, place.b, place.t).ok()?.path(&drafted.path, Tol::RESOLUTION).ok()
+}
+
+/// The line a part is split by, as it is drawn now.
+fn half(figure: Option<&Items>, half: &ludwig_book::model::Half) -> Half {
+    let item = figure.and_then(|items| items.get(half.line.0.as_str()));
+    let line = item.and_then(|item| {
+        let Body::Path(path) = &item.body else { return None };
+        let straight = Path::new(laid(path, &item.place)?, path.scale).straight()?;
+        Some((straight.map(|p| DVec2::new(p.x, p.y)), CurveRef { item: half.line.clone(), span: path.names.name(0) }))
+    });
+    Half { line: half.line.clone(), left: half.left, at: line }
 }
 
 /// Where an occurrence stands: the figure's x, y and the way it is seen from, on the plane of the world it lies on.
