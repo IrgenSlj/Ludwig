@@ -91,7 +91,7 @@ try {
   // Art (PLAN A1): its exact shapes come with their module, a circle is drawn, and it opens there again.
   await press(pad, '#modes > button', 'Art');
   await until(pad, words, (w) => w === 'Sketch Design Art*', 'to Art');
-  await until(pad, hues, (all) => all.startsWith('select draw shapes collage print light type guides erase'), 'the groups of Art');
+  await until(pad, hues, (all) => all.startsWith('select draw shapes collage light type guides erase'), 'the groups of Art');
   await on(pad, () => window.pad.send({ do: 'pick', tool: 'circle' }));
   const count = () => JSON.parse(window.pad.pad.book()).sheets.flatMap((s) => s.items ?? []).length;
   const before = await on(pad, count);
@@ -103,7 +103,7 @@ try {
   await pad.open(url('pad'));
   await ready(pad);
   await until(pad, words, (w) => w === 'Sketch Design Art*', 'Art after a reload');
-  await until(pad, hues, (all) => all.startsWith('select draw shapes collage print light type guides erase'), 'and its groups');
+  await until(pad, hues, (all) => all.startsWith('select draw shapes collage light type guides erase'), 'and its groups');
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await pad.shot(), 'base64'));
 } finally {
   await close();

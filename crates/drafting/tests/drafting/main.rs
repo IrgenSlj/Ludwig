@@ -25,6 +25,7 @@ mod import;
 mod kept_view;
 mod label;
 mod lamp;
+mod laser;
 mod layers;
 mod move_edge;
 mod new_page;

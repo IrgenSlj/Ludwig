@@ -58,6 +58,7 @@ const CRAFT = {
   cut_paper: 'Draw round a piece, or click in a closed shape · Tab tears',
   scissors: 'Cut right across the paper, or round for a window · Tab tears',
   screen_print: 'Pull the squeegee across a closed shape, or draw round one · Tab for dots',
+  laser: 'Tap a line, a label or, to engrave, in a closed shape; or draw · Tab for the next job',
   neon: 'Draw a tube, or click a line or a label to light it',
   leds: 'Draw a strip, or click a line or a label to light it',
   typewriter: 'Click where the line starts, then type · click beside it to finish',
@@ -405,6 +406,9 @@ export class Chrome {
       this.toolMode.setAttribute('aria-pressed', String(st.choice?.[0] === 1));
     } else if (FINISH[s.tool]) {
       this.toolMode.textContent = FINISH[s.tool][st.choice?.[0] ?? 0];
+      this.toolMode.removeAttribute('aria-pressed');
+    } else if (s.tool === 'laser') {
+      this.toolMode.textContent = ['Cut', 'Score', 'Engrave'][st.choice?.[0] ?? 0];
       this.toolMode.removeAttribute('aria-pressed');
     } else if (CRAFT[s.tool]) {
       this.toolMode.textContent = { leds: 'Lamps apart', screen_print: 'In dots' }[s.tool] ?? 'Torn by hand';

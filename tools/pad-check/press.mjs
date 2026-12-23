@@ -34,7 +34,7 @@ try {
   });
   await wait(60);
   await tab.click(...await on(tab, spot, 'Art'));
-  await until(tab, () => window.pad.pad.chrome().groups.some((g) => g.id === 'print'), Boolean, 'the screen is in Art');
+  await until(tab, () => window.pad.pad.chrome().groups.some((g) => g.entries.some((e) => e.id === 'screen_print')), Boolean, 'the screen is in Art');
   if (process.env.DARK) await on(tab, () => window.pad.send({ do: 'look', sheet: window.pad.pad.chrome().sheets[0].id, paper: 'blueprint' }));
   await on(tab, send, { do: 'pick', tool: 'circle' });
   await tab.click(450, 300), await tab.click(600, 300);

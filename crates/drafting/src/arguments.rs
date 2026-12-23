@@ -26,6 +26,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("cut_paper", &["refs", "at", "paper", "torn"]),
     ("scissors", &["refs", "closed", "torn", "item"]),
     ("screen_print", &["refs", "at", "tone", "colour"]),
+    ("laser", &["item", "refs", "closed", "at", "job", "engraving", "off"]),
     ("neon", &["refs", "closed", "item", "glow", "off"]),
     ("leds", &["refs", "closed", "item", "glow", "apart", "off"]),
     ("typewriter", &["text", "height", "start", "middle"]),
@@ -347,7 +348,18 @@ const FIELDS: &[(&str, &str)] = &[
         "tone",
         r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"Prints in dots, from full at the first point to hardly any at the second. Left out, the ink is even."}"##,
     ),
-    ("off", r#"{"type":"boolean","description":"Puts the item's light out; it stays a line of that colour."}"#),
+    (
+        "job",
+        r#"{"type":"string","enum":["cut","score","engrave"],"description":"Cut is through, along the line; score is a thin line into the face; engrave burns an area away, or a line."}"#,
+    ),
+    (
+        "engraving",
+        r#"{"type":"string","enum":["shallow","medium","deep"],"description":"How deep an engraving goes. Power and speed are set at the machine."}"#,
+    ),
+    (
+        "off",
+        r#"{"type":"boolean","description":"Puts the item's light out, or takes the laser off it; it stays a line."}"#,
+    ),
     ("torn", r#"{"type":"boolean","description":"Torn by hand along that line, not cut."}"#),
     ("one_way", r#"{"type":"boolean","description":"From its point on, not both ways."}"#),
     (

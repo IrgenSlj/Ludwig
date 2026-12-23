@@ -115,7 +115,7 @@ body.rest-file #rail>.key.mark,body.rest-modes #modes,body.rest-tools #tools>*,b
 .key[data-hue=draw]{--f1:#FDEFCCE6;--f2:#F2C673E6}
 .key:is([data-hue=erase],[data-hue=modify],[data-hue=transform],[data-hue=edges]){--f1:#FBE2EEE6;--f2:#E8A3C4E6}
 .key:is([data-hue=instruments],[data-hue=guides],[data-hue=dimension],[data-hue=area]){--f1:#D9F3EFE6;--f2:#8FD4CBE6}
-.key:is([data-hue=hatch],[data-hue=collage],[data-hue=print],[data-hue=light],[data-hue=type]){--f1:#FDE2D7E6;--f2:#F0A88EE6}
+.key:is([data-hue=hatch],[data-hue=collage],[data-hue=light],[data-hue=type]){--f1:#FDE2D7E6;--f2:#F0A88EE6}
 .key:is([data-hue=notes],[data-hue=annotate]){--f1:#E3F3DAE6;--f2:#A8D794E6}
 .key[data-hue=solids]{--f1:#E9E3FBE6;--f2:#BBA9EDE6}
 /* A colour key uses its swatch as the icon. */
@@ -302,7 +302,7 @@ body:has(#touch) :is(#layers,.popup){opacity:.15;pointer-events:none}
 .sheet .name{justify-content:flex-start;min-width:0;padding:4px 6px}
 .sheet .name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sheet.hidden .name{opacity:.5}
-.sheet input[type=text]{min-width:0;font:inherit;padding:3px 6px;border:1px solid var(--ink);border-radius:6px;background:#fff;-webkit-user-select:text;user-select:text}
+.sheet input:is([type=text],[type=number]){min-width:0;font:inherit;padding:3px 6px;border:1px solid var(--ink);border-radius:6px;background:#fff;-webkit-user-select:text;user-select:text}
 .screen-layer{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 6px;padding:5px 8px;border-block-start:1px solid var(--rule)}
 .screen-status{display:block;color:var(--graphite);padding:3px 8px 0}
 .panel .row .screen-share{background:#B63832;color:white;box-shadow:none}

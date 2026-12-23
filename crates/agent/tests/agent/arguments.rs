@@ -69,7 +69,7 @@ fn propose_serves_one_closed_args_whose_fields_name_their_rows() {
     assert_eq!(args["properties"]["radius"]["description"], "Rows: circle, arc, fillet.");
     assert_eq!(
         args["properties"]["refs"]["description"],
-        "The points in order. Rows: line, polyline, smooth_curve, cut_paper, scissors, screen_print, neon, leds."
+        "The points in order. Rows: line, polyline, smooth_curve, cut_paper, scissors, screen_print, laser, neon, leds."
     );
     assert!(input["$defs"]["ref"].is_object());
     for (row, example) in examples() {

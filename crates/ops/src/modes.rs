@@ -282,8 +282,11 @@ pub static ART: Profile = Profile {
                 &l::SMOOTH_CURVE,
             ],
         },
-        &Group { id: "collage", name: "Collage", rows: &[&l::CUT_PAPER, &l::SCISSORS] },
-        &Group { id: "print", name: "Print", rows: &[&l::SCREEN_PRINT] },
+        &Group {
+            id: "collage",
+            name: "Cut and print",
+            rows: &[&l::CUT_PAPER, &l::SCISSORS, &l::LASER, &l::SCREEN_PRINT],
+        },
         &Group { id: "light", name: "Light", rows: &[&l::NEON, &l::LEDS] },
         &Group { id: "type", name: "Type", rows: &[&l::TYPEWRITER] },
         &Group {

@@ -27,6 +27,7 @@ mod join;
 mod kept_view;
 mod label;
 mod lamp;
+mod laser;
 mod layers;
 mod look;
 pub mod mark;
@@ -82,7 +83,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 65] = [
+pub static ENTRIES: [Entry; 66] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -320,6 +321,19 @@ pub static ENTRIES: [Entry; 65] = [
                 press::call,
                 r##"{"refs":[[0,0],[1200,0],[1200,800]],"tone":[[0,0],[1200,800]],"colour":"#2f62ab"}"##,
             )),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "laser",
+        cmd: &ludwig::LASER,
+        name: "Laser",
+        kind: Kind::Plug(Plug {
+            id: "laser",
+            make: laser::tool,
+            controls: &[Control::Size],
+            makes: None,
+            call: Some(Call::new(laser::call, r#"{"refs":[[0,0],[1000,600],[2500,0]],"job":"score"}"#)),
         }),
         medium: None,
     },

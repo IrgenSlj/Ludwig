@@ -58,6 +58,8 @@ pub static CUT_PAPER: C = draw("cut_paper", "Cut paper", "PAP");
 pub static SCISSORS: C = op("scissors", "Scissors", F::Sketch, T::Draw, "SCI");
 /// Ink through a screen: a closed shape is the stencil, and the squeegee is pulled across it.
 pub static SCREEN_PRINT: C = draw("screen_print", "Screen print", "SCP");
+/// A laser's three jobs on a line, a label or an area: cut, score, engrave.
+pub static LASER: C = draw("laser", "Laser", "LAS");
 /// A glass tube of light along a line, drawn or there already.
 pub static NEON: C = draw("neon", "Neon", "NEO");
 /// Lamps along a line: a strip, or one by one.
@@ -186,6 +188,7 @@ pub static ROWS: &[&C] = &[
     &CUT_PAPER,
     &SCISSORS,
     &SCREEN_PRINT,
+    &LASER,
     &NEON,
     &LEDS,
     &TYPEWRITER,

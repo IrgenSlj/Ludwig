@@ -144,6 +144,7 @@ fn the_rows_are_the_callable_catalogue() {
                 "cut_paper",
                 "scissors",
                 "screen_print",
+                "laser",
                 "neon",
                 "leds",
                 "typewriter",

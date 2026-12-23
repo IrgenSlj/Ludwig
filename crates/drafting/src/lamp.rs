@@ -22,7 +22,7 @@ const CLOSE_PX: f64 = 14.0;
 const STRAY_PX: f64 = 1.5;
 
 /// Whether a light keeps to the item: it is a line, or a label in the lettering.
-fn takes(item: &Item) -> bool {
+pub(crate) fn takes(item: &Item) -> bool {
     matches!(item.body, Body::Path(_) | Body::Line(_) | Body::Note(Note { lettered: true, .. }))
 }
 
@@ -90,7 +90,7 @@ fn tube(path: Path, lamp: Pen, cx: &mut Cx) -> Edit {
 }
 
 /// The smooth line through what a hand drew, closed where it comes back to its start.
-fn bent(drawn: &[Point2], px: f64) -> Option<Path> {
+pub(crate) fn bent(drawn: &[Point2], px: f64) -> Option<Path> {
     let (first, last) = (drawn.first()?, drawn.last()?);
     let long: f64 = drawn.windows(2).map(|w| w[0].distance(w[1])).sum();
     let closed = first.distance(*last) < CLOSE_PX * px && long > 3.0 * CLOSE_PX * px;
