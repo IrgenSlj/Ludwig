@@ -11,6 +11,8 @@ mod round_booleans;
 mod round_cuts;
 mod round_drawings;
 mod sections;
+mod seen;
+mod seen_round;
 mod solids;
 mod sweeps;
 mod triangles;

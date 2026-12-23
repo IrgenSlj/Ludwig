@@ -308,6 +308,27 @@ pub struct Combined {
     pub from: Vec<(Operand, usize)>,
 }
 
+/// One line of a view, or an arc, seen or hidden all along.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SeenLine {
+    /// Which of the shapes asked for, and the two faces of it that the line lies between, by their place in
+    /// [`KernelAdapter::faces`]. Where a round face turns away it names that face twice.
+    pub of: usize,
+    pub faces: [usize; 2],
+    /// In the view's own x and y.
+    pub ends: [[f64; 2]; 2],
+    /// The centre of an arc, and whether it runs counter-clockwise.
+    pub arc: Option<([f64; 2], bool)>,
+    pub hidden: bool,
+}
+
+/// Why shapes cannot be drawn from a side, and which of them is the cause.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NotSeen {
+    pub of: Option<usize>,
+    pub why: KernelError,
+}
+
 /// How far the cutter of a hole reaches past both ends of the prism it cuts, mm.
 const CUTTER_OVERSHOOT_MM: f64 = 1.0;
 
@@ -366,6 +387,13 @@ pub trait KernelAdapter {
     fn bounds(&mut self, shape: ShapeKey) -> Result<Bounds, KernelError>;
     fn edges(&mut self, shape: ShapeKey) -> Result<Vec<EdgeInfo>, KernelError>;
     fn section(&mut self, shape: ShapeKey, plane: &SectionPlane) -> Result<Vec<SectionLoop>, KernelError>;
+
+    /// Every line of the shapes where they stand, as seen from the plane of `view` along its z from above: its x to the
+    /// right and its y up. What lies above the plane is cut away.
+    fn seen(&mut self, _shapes: &[(ShapeKey, Placement)], _view: &Placement) -> Result<Vec<SeenLine>, NotSeen> {
+        let why = KernelError::new(KernelErrorCode::Unsupported, "seen", "this kernel draws no view from a side");
+        Err(NotSeen { of: None, why })
+    }
 
     /// A display mesh of `shape` within `deflection`, for preview only.
     fn tessellate(&mut self, shape: ShapeKey, deflection: Deflection) -> Result<DisplayMesh, KernelError>;

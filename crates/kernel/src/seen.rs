@@ -1,0 +1,566 @@
+//! Bodies as they are seen from one side: the lines of an elevation, in closed form on the plane of the view.
+//!
+//! An edge shows where its faces meet at an angle, a round face where it turns away. Each such line is split where it
+//! meets another, and one point in the middle of each piece decides for all of it: it is hidden when the solids cover it
+//! on both its sides. Nothing is asked at a border, where the answer would hang on rounding. Of lines that lie on each
+//! other the nearest is kept. What lies before the plane is cut away, and the cut hides what is behind it.
+//!
+//! An arc seen at a slant would be a part of an ellipse. It is refused by name until an edge can be one (K3).
+
+use crate::body::{Body, Course};
+use crate::draft::{Cylinder, Surface};
+use crate::near::close;
+use crate::section::Unclear;
+use crate::surface::{Flat, SLANT, across, covers, holds, rolled};
+use ludwig_math::area::{Span, loop_crossings};
+use ludwig_math::curve::{Arc3, Circle2, Line2, Plane};
+use ludwig_math::intersect::{Hits2, LineLine2, circle_circle_2d, line_circle_2d, line_line_2d};
+use ludwig_math::interval::Box3;
+use ludwig_math::num::{atan2, normalize_angle};
+use ludwig_math::sorted::sort_by;
+use ludwig_math::tol::{RESOLUTION, Tol};
+use ludwig_math::transform::{Frame, Transform};
+use ludwig_math::vec::{Dir2, Dir3, Point2, Point3, Vec2, Vec3};
+use std::f64::consts::{PI, TAU};
+use std::fmt;
+
+/// A line of the view, or an arc, seen or hidden all along.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Seen {
+    /// Which of the bodies, and the two faces it lies between; the outline of a round face names that face twice.
+    pub body: usize,
+    pub faces: [usize; 2],
+    /// In the view's own x and y.
+    pub ends: [Point2; 2],
+    /// The centre of an arc, and whether it runs counter-clockwise.
+    pub arc: Option<(Point2, bool)>,
+    pub hidden: bool,
+}
+
+/// Why bodies cannot be drawn from a side.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unseen {
+    /// This round face is looked at neither along its axis nor square to it.
+    Slanting { body: usize, face: usize },
+    /// The plane of the view goes through this body and does not cut it.
+    Uncut { body: usize, why: Unclear },
+}
+
+impl fmt::Display for Unseen {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Unseen::Slanting { face, .. } => write!(f, "its round face {face} is seen at a slant"),
+            Unseen::Uncut { why, .. } => why.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for Unseen {}
+
+/// Points of the view this near are one, mm.
+const NEAR: f64 = 10.0 * RESOLUTION;
+/// How far to each side of a line one looks whether it is covered, mm; two cuts nearer than twice this are one.
+const BESIDE: f64 = 1e-4;
+/// A face whose normal is this near to square to the way of looking is seen edge on.
+const EDGE_ON: f64 = 1e-9;
+/// Two faces whose normals differ by less than this angle join smoothly, radians.
+const SMOOTH: f64 = 1e-6;
+
+/// Every line of the bodies that lie behind the plane of the view, where they stand. The view's z points to the eye.
+pub fn seen(bodies: &[(&Body, Transform)], view: &Frame) -> Result<Vec<Seen>, Unseen> {
+    let to_view = Transform::from_frame(view).inverse();
+    let mut all = vec![];
+    let mut placed = vec![];
+    for (i, (body, at)) in bodies.iter().enumerate() {
+        let p = Placed::new(i, body, at.then(&to_view), &mut all)?;
+        placed.push(p);
+    }
+    let (cuts, beside) = meetings(&all);
+    let mut pieces = vec![];
+    for (i, cuts) in cuts.into_iter().enumerate().filter(|(i, _)| !all[*i].cut) {
+        let s = &all[i];
+        let mut from = 0.0;
+        for to in cuts {
+            let (at, depth) = (s.at(0.5 * (from + to)), s.depth(0.5 * (from + to)));
+            pieces.push(Piece { of: i, from, to, at, depth });
+            from = to;
+        }
+    }
+    let covered = covered(&placed, &all, &pieces);
+    let mut lines: Vec<Seen> = vec![];
+    // The strand and the place on it where the last line ends, to go on from there.
+    let mut open: Option<(usize, f64, f64)> = None;
+    for (piece, hidden) in pieces.iter().zip(covered) {
+        let s = &all[piece.of];
+        if piece.depth > NEAR || beside[piece.of].iter().any(|&o| all[o].stands_for(o, piece)) {
+            open = None;
+            continue;
+        }
+        let from = match open {
+            Some((of, from, to))
+                if of == piece.of && to == piece.from && lines.last().is_some_and(|l| l.hidden == hidden) =>
+            {
+                lines.pop();
+                from
+            }
+            _ => piece.from,
+        };
+        open = Some((piece.of, from, piece.to));
+        let arc = s.bend.map(|b| (b.circle.center, b.sweep > 0.0));
+        lines.push(Seen { body: s.body, faces: s.faces, ends: [s.at(from), s.at(piece.to)], arc, hidden });
+    }
+    Ok(lines)
+}
+
+/// A line of the view before it is known how much of it shows, from 0 at its start to 1 at its end.
+struct Strand {
+    body: usize,
+    faces: [usize; 2],
+    ends: [Point2; 2],
+    bend: Option<Bend>,
+    depth: Depth,
+    /// Where the plane of the view cuts a body: drawn by the section, and it hides what lies on it farther off.
+    cut: bool,
+}
+
+#[derive(Clone, Copy)]
+struct Bend {
+    circle: Circle2,
+    from: f64,
+    /// Counter-clockwise above zero.
+    sweep: f64,
+}
+
+/// How near the eye a strand is, above zero before the plane of the view.
+enum Depth {
+    Straight([f64; 2]),
+    /// An arc seen edge on: its centre's depth, its radius, and how far along the line from the centre it starts and ends.
+    Round {
+        centre: f64,
+        radius: f64,
+        along: [f64; 2],
+        near: bool,
+    },
+}
+
+impl Strand {
+    fn line(body: usize, faces: [usize; 2], [a, b]: [Point3; 2]) -> Strand {
+        let depth = Depth::Straight([a.z, b.z]);
+        Strand { body, faces, ends: [flat(a), flat(b)], bend: None, depth, cut: false }
+    }
+
+    fn at(&self, t: f64) -> Point2 {
+        match self.bend {
+            _ if t == 0.0 => self.ends[0],
+            _ if t == 1.0 => self.ends[1],
+            Some(b) => b.circle.at(b.from + b.sweep * t),
+            None => self.ends[0].lerp(self.ends[1], t),
+        }
+    }
+
+    fn depth(&self, t: f64) -> f64 {
+        let mix = |[a, b]: [f64; 2]| a + (b - a) * t;
+        match self.depth {
+            Depth::Straight(ends) => mix(ends),
+            Depth::Round { centre, radius, along, near } => {
+                let w = mix(along);
+                let out = ((radius - w) * (radius + w)).max(0.0).sqrt();
+                if near { centre + out } else { centre - out }
+            }
+        }
+    }
+
+    fn length(&self) -> f64 {
+        self.bend.map_or_else(|| self.ends[0].distance(self.ends[1]), |b| b.circle.radius * b.sweep.abs())
+    }
+
+    /// Square to it at a place, of length one.
+    fn aside(&self, t: f64) -> Vec2 {
+        let v = match self.bend {
+            Some(b) => self.at(t) - b.circle.center,
+            None => (self.ends[1] - self.ends[0]).perp(),
+        };
+        v * (1.0 / v.length())
+    }
+
+    /// Where on it a point lies, when it does.
+    fn on(&self, p: Point2) -> Option<f64> {
+        let long = self.length();
+        let t = match self.bend {
+            Some(b) => {
+                let r = p - b.circle.center;
+                if (r.length() - b.circle.radius).abs() > NEAR {
+                    return None;
+                }
+                let turn = normalize_angle((atan2(r.y, r.x) - b.from) * b.sweep.signum());
+                // Just before its start is not nearly a whole turn on.
+                let turn = if turn > 0.5 * (TAU + b.sweep.abs()) { turn - TAU } else { turn };
+                turn / b.sweep.abs()
+            }
+            None => {
+                let d = self.ends[1] - self.ends[0];
+                if d.cross(p - self.ends[0]).abs() > NEAR * long {
+                    return None;
+                }
+                d.dot(p - self.ends[0]) / (long * long)
+            }
+        };
+        (t * long >= -NEAR && (t - 1.0) * long <= NEAR).then(|| t.clamp(0.0, 1.0))
+    }
+
+    /// Where the plane of the view cuts it.
+    fn through(&self) -> Vec<f64> {
+        match self.depth {
+            Depth::Straight([a, b]) if (a > 0.0) != (b > 0.0) => vec![a / (a - b)],
+            Depth::Round { centre, radius, along: [a, b], .. } if centre.abs() < radius => {
+                let w = ((radius - centre) * (radius + centre)).sqrt();
+                [w, -w].map(|w| (w - a) / (b - a)).to_vec()
+            }
+            _ => vec![],
+        }
+    }
+
+    /// Whether this strand is drawn in place of a piece of another: it runs along it and lies nearer, or as near and is the
+    /// earlier of the two (`own` is its number).
+    fn stands_for(&self, own: usize, piece: &Piece) -> bool {
+        self.on(piece.at).is_some_and(|t| {
+            let nearer = self.depth(t) - piece.depth;
+            self.depth(t) <= NEAR && (nearer > NEAR || nearer >= -NEAR && (self.cut || own < piece.of))
+        })
+    }
+
+    fn bounds(&self) -> Box3 {
+        let mut b = Box3::around(self.ends.map(|p| Point3::new(p.x, p.y, 0.0))).expect("two points");
+        if let Some(bend) = self.bend {
+            for quarter in 0..4 {
+                let angle = 0.5 * PI * f64::from(quarter);
+                if normalize_angle((angle - bend.from) * bend.sweep.signum()) <= bend.sweep.abs() {
+                    let p = bend.circle.at(angle);
+                    b = b.with(Point3::new(p.x, p.y, 0.0));
+                }
+            }
+        }
+        b
+    }
+}
+
+/// A part of a strand that no other line crosses.
+struct Piece {
+    of: usize,
+    from: f64,
+    to: f64,
+    /// Its middle, and how near the eye that is.
+    at: Point2,
+    depth: f64,
+}
+
+fn flat(p: Point3) -> Point2 {
+    Point2::new(p.x, p.y)
+}
+
+/// Where each strand has to be split, its end last, and which others it meets.
+fn meetings(all: &[Strand]) -> (Vec<Vec<f64>>, Vec<Vec<usize>>) {
+    let mut cuts: Vec<Vec<f64>> = all.iter().map(Strand::through).collect();
+    let mut beside = vec![vec![]; all.len()];
+    let boxes: Vec<Box3> = all.iter().map(Strand::bounds).collect();
+    for (i, j) in close(&boxes, &boxes).into_iter().filter(|(i, j)| i < j) {
+        let (a, b) = (&all[i], &all[j]);
+        let mut met = false;
+        for p in crossings(a, b).into_iter().flatten().chain(a.ends).chain(b.ends) {
+            if let (Some(s), Some(t)) = (a.on(p), b.on(p)) {
+                cuts[i].push(s);
+                cuts[j].push(t);
+                met = true;
+            }
+        }
+        if met {
+            beside[i].push(j);
+            beside[j].push(i);
+        }
+    }
+    for (s, cuts) in all.iter().zip(&mut cuts) {
+        let gap = 2.0 * BESIDE / s.length();
+        cuts.retain(|t| *t > gap && *t < 1.0 - gap);
+        sort_by(cuts, f64::total_cmp);
+        cuts.dedup_by(|b, a| *b - *a <= gap);
+        cuts.push(1.0);
+    }
+    (cuts, beside)
+}
+
+/// Where the lines or circles two strands run on meet.
+fn crossings(a: &Strand, b: &Strand) -> [Option<Point2>; 2] {
+    let line = |s: &Strand| Line2::through(s.ends[0], s.ends[1]);
+    let hits = match (a.bend, b.bend) {
+        (None, None) => {
+            let (Some(k), Some(l)) = (line(a), line(b)) else { return [None; 2] };
+            return match line_line_2d(&k, &l, Tol::RESOLUTION) {
+                LineLine2::Point { at, .. } => [Some(at), None],
+                _ => [None; 2],
+            };
+        }
+        (Some(c), None) => line(b).map(|l| line_circle_2d(&l, &c.circle, Tol::RESOLUTION)),
+        (None, Some(c)) => line(a).map(|l| line_circle_2d(&l, &c.circle, Tol::RESOLUTION)),
+        (Some(c), Some(d)) => Some(circle_circle_2d(&c.circle, &d.circle, Tol::RESOLUTION)),
+    };
+    match hits {
+        Some(Hits2::Tangent(p)) => [Some(p), None],
+        Some(Hits2::Two(p, q)) => [Some(p), Some(q)],
+        _ => [None; 2],
+    }
+}
+
+/// A body where it stands before the eye.
+struct Placed<'a> {
+    body: &'a Body,
+    /// From the view to the body's own coordinates, and the way to the eye there.
+    own: Transform,
+    eye: Vec3,
+    flats: Vec<Vec<Flat>>,
+    /// The body's own box of each face in the view.
+    boxes: Vec<Box3>,
+    /// The loops the plane of the view cuts from it.
+    cut: Vec<Flat>,
+}
+
+impl<'a> Placed<'a> {
+    /// Adds the body's lines to `all`.
+    fn new(number: usize, body: &'a Body, to: Transform, all: &mut Vec<Strand>) -> Result<Self, Unseen> {
+        let own = to.inverse();
+        let eye = own.apply_vec(Vec3::new(0.0, 0.0, 1.0));
+        let mut edges = vec![];
+        let mut boxes: Vec<Option<Box3>> = vec![None; body.faces.len()];
+        for j in body.joints() {
+            let course = body.run(j.ends, j.arc);
+            let b = bounds(&course, &to);
+            for f in j.faces {
+                boxes[f] = Some(boxes[f].map_or(b, |a| a.union(b)));
+            }
+            edges.push((j, course));
+        }
+        let boxes: Vec<Box3> = boxes.into_iter().map(|b| b.expect("a face has edges")).collect();
+        let whole = boxes.iter().copied().reduce(Box3::union).expect("a body has faces");
+        let mut placed = Placed { body, own, eye, flats: vec![], boxes, cut: vec![] };
+        // All of it before the plane.
+        if whole.min.z >= -NEAR {
+            placed.boxes.clear();
+            return Ok(placed);
+        }
+        placed.flats = body.faces.iter().map(|f| body.flat(f)).collect();
+        for (j, course) in &edges {
+            let [f, g] = j.faces.map(|f| outward(&body.faces[f].surface, course.middle()));
+            if f.cross(g).length() <= SMOOTH && f.dot(g) > 0.0 && f.dot(eye).abs() > SMOOTH {
+                continue;
+            }
+            match course {
+                Course::Straight(ends) => all.push(Strand::line(number, j.faces, ends.map(|p| to.apply_point(p)))),
+                Course::Round(arc) => {
+                    let round = round(number, j.faces, arc, &to, eye);
+                    all.extend(round.ok_or(Unseen::Slanting { body: number, face: j.faces[0] })?);
+                }
+            }
+        }
+        for (face, f) in body.faces.iter().enumerate() {
+            if let Surface::Cylinder(c) = &f.surface {
+                let lines = outline(c, &placed.flats[face], eye).ok_or(Unseen::Slanting { body: number, face })?;
+                all.extend(lines.into_iter().map(|l| Strand::line(number, [face; 2], l.map(|p| to.apply_point(p)))));
+            }
+        }
+        if whole.max.z > NEAR {
+            placed.cut_open(number, &to, all).map_err(|why| Unseen::Uncut { body: number, why })?;
+        }
+        all.retain(|s| s.length() > 2.0 * BESIDE);
+        Ok(placed)
+    }
+
+    /// Cuts it by the plane of the view.
+    fn cut_open(&mut self, number: usize, to: &Transform, all: &mut Vec<Strand>) -> Result<(), Unclear> {
+        let away = Dir3::new(-self.eye).expect("a way to look");
+        let section = self.body.section(&Plane::new(self.own.apply_point(Point3::ORIGIN), away))?;
+        for l in &section.loops {
+            let points: Vec<Point2> = l.points.iter().map(|p| flat(to.apply_point(*p))).collect();
+            let mut spans = vec![];
+            for (i, arc) in l.arcs.iter().enumerate() {
+                let ends = [points[i], points[(i + 1) % points.len()]];
+                let bend = arc.map(|a| bend(&a, to, ends));
+                spans.push(bend.map_or(Span::Line, |b| Span::Arc { center: b.circle.center, ccw: b.sweep > 0.0 }));
+                let depth = Depth::Straight([0.0; 2]);
+                all.push(Strand { body: number, faces: [l.faces[i]; 2], ends, bend, depth, cut: true });
+            }
+            self.cut.push(Flat { points, spans, closed: true });
+        }
+        Ok(())
+    }
+
+    /// Whether a face lies before the point `p` of a line, as seen a little beside it at `q`. All in the body's coordinates.
+    fn before(&self, face: usize, p: Point3, q: Point3, depth: f64) -> bool {
+        let surface = &self.body.faces[face].surface;
+        // It is no longer there before the plane of the view.
+        let there = |t: f64| depth + t <= NEAR && covers(surface, &self.flats[face], q + self.eye * t);
+        match surface {
+            Surface::Plane(plane) => {
+                let rate = plane.normal().vec().dot(self.eye);
+                let (high, beside) = (plane.signed_distance(p), plane.signed_distance(q));
+                rate.abs() > EDGE_ON && high.abs() > NEAR && -high / rate > 0.0 && there(-beside / rate)
+            }
+            Surface::Cylinder(c) => {
+                let Some((middle, half)) = c.sight(p, self.eye, NEAR) else { return false };
+                let on = (c.out(p) - c.radius).abs() <= NEAR;
+                let mut ways = [-1.0, 1.0].map(|s| (s, middle + s * half));
+                if ways[1].1.abs() < ways[0].1.abs() {
+                    ways.swap(0, 1);
+                }
+                // On the surface itself the nearer of the two is the point one looks from.
+                let ways = &ways[usize::from(on)..];
+                let beside = c.sight(q, self.eye, 0.0);
+                ways.iter().any(|(s, t)| *t > 0.0 && beside.is_some_and(|(m, h)| there(m + s * h)))
+            }
+        }
+    }
+}
+
+impl Cylinder {
+    /// Where a line of sight through `p` meets the round surface: how far along it the middle between the two places lies, and
+    /// how far each is from there. `None` when it passes by more than `limit` outside, or looks along the axis.
+    fn sight(&self, p: Point3, eye: Vec3, limit: f64) -> Option<(f64, f64)> {
+        let (l, x, y) = (self.axis.to_uv(p).to_vec(), self.axis.x().vec().dot(eye), self.axis.y().vec().dot(eye));
+        let way = Vec2::new(x, y);
+        let rate = way.length();
+        if rate <= EDGE_ON {
+            return None;
+        }
+        let past = way.cross(l).abs() / rate;
+        (past <= self.radius + limit).then(|| {
+            let half = ((self.radius - past) * (self.radius + past)).max(0.0).sqrt();
+            (-l.dot(way) / (rate * rate), half / rate)
+        })
+    }
+}
+
+/// Which way a surface looks at a point of it, out of the solid.
+fn outward(s: &Surface, p: Point3) -> Vec3 {
+    match s {
+        Surface::Plane(p) => p.normal().vec(),
+        Surface::Cylinder(c) => {
+            let q = c.axis.to_uv(p);
+            (c.axis.x() * q.x + c.axis.y() * q.y) * (c.way() / c.out(p))
+        }
+    }
+}
+
+/// The box of an edge in the view.
+fn bounds(course: &Course, to: &Transform) -> Box3 {
+    match course {
+        Course::Straight(ends) => Box3::around(ends.map(|p| to.apply_point(p))).expect("two points"),
+        Course::Round(arc) => {
+            let (c, back) = (to.apply_point(arc.circle.frame.origin), to.inverse());
+            let [x, y, z] = [Dir3::X, Dir3::Y, Dir3::Z].map(|n| arc.reach(back.apply_vec(n.vec())));
+            let (min, max) = (Vec3::new(x.0, y.0, z.0), Vec3::new(x.1, y.1, z.1));
+            Box3 { min: c + min, max: c + max }
+        }
+    }
+}
+
+/// An arc seen face on, between its ends in the view.
+fn bend(arc: &Arc3, to: &Transform, ends: [Point2; 2]) -> Bend {
+    let center = flat(to.apply_point(arc.circle.frame.origin));
+    let (from, mid) = (ends[0] - center, flat(to.apply_point(arc.middle())) - center);
+    // Its middle lies less than half a turn on.
+    let sweep = if from.cross(mid) > 0.0 { arc.sweep } else { -arc.sweep };
+    Bend { circle: Circle2 { center, radius: arc.circle.radius }, from: atan2(from.y, from.x), sweep }
+}
+
+/// The strands of an arc: one that is seen face on, or straight ones when it is seen edge on, each all near or all far.
+/// `None` when it is seen at a slant.
+fn round(body: usize, faces: [usize; 2], arc: &Arc3, to: &Transform, eye: Vec3) -> Option<Vec<Strand>> {
+    let frame = &arc.circle.frame;
+    let place = |angle: f64| to.apply_point(arc.at(angle));
+    let across = frame.z().vec().cross(eye);
+    if across.length() <= SLANT {
+        let [a, b] = [place(0.0), place(arc.sweep)];
+        let ends = [flat(a), flat(b)];
+        let depth = Depth::Straight([a.z, b.z]);
+        return Some(vec![Strand { body, faces, ends, bend: Some(bend(arc, to, ends)), depth, cut: false }]);
+    }
+    if frame.z().vec().dot(eye).abs() > SLANT {
+        return None;
+    }
+    let turn = atan2(across.dot(frame.y().vec()), across.dot(frame.x().vec()));
+    let mut stops: Vec<f64> = [turn, turn + PI].into_iter().map(normalize_angle).filter(|a| *a < arc.sweep).collect();
+    stops.extend([0.0, arc.sweep]);
+    sort_by(&mut stops, f64::total_cmp);
+    let (centre, unit) = (to.apply_point(frame.origin).z, across * (1.0 / across.length()));
+    let strand = |w: &[f64]| {
+        let ends = [w[0], w[1]].map(place);
+        let along = [w[0], w[1]].map(|a| (arc.at(a) - frame.origin).dot(unit));
+        let near = place(0.5 * (w[0] + w[1])).z > centre;
+        let depth = Depth::Round { centre, radius: arc.circle.radius, along, near };
+        Strand { body, faces, ends: ends.map(flat), bend: None, depth, cut: false }
+    };
+    Some(stops.windows(2).map(strand).collect())
+}
+
+/// The upright lines along which a round face turns away from the eye, in the body's coordinates. `None` when it is seen at
+/// a slant.
+fn outline(c: &Cylinder, flats: &[Flat], eye: Vec3) -> Option<Vec<[Point3; 2]>> {
+    let across_eye = c.axis.z().vec().cross(eye);
+    if across_eye.length() <= SLANT {
+        return Some(vec![]);
+    }
+    if c.axis.z().vec().dot(eye).abs() > SLANT {
+        return None;
+    }
+    let mut lines = vec![];
+    let (least, most) = across(&flats[0])?;
+    let turn = atan2(across_eye.dot(c.axis.y().vec()), across_eye.dot(c.axis.x().vec()));
+    for angle in [turn, turn + PI] {
+        let x = angle * c.radius * c.way();
+        // The first turn in which it lies on the face, if it does.
+        let x = x + ((least - x) / c.round()).ceil() * c.round();
+        if x > most {
+            continue;
+        }
+        let mut hits = vec![];
+        for l in flats {
+            // Square to `up` on the left is −x.
+            loop_crossings(&l.points, &l.spans, Dir2::Y, -x, &mut hits);
+        }
+        sort_by(&mut hits, f64::total_cmp);
+        lines.extend(hits.chunks_exact(2).map(|h| [h[0], h[1]].map(|y| rolled(c, Point2::new(x, y)))));
+    }
+    Some(lines)
+}
+
+/// For each piece whether it is covered on both its sides.
+fn covered(placed: &[Placed], all: &[Strand], pieces: &[Piece]) -> Vec<bool> {
+    let mut faces = vec![];
+    let mut boxes = vec![];
+    for (i, p) in placed.iter().enumerate() {
+        faces.extend((0..p.boxes.len()).map(|f| (i, f)));
+        boxes.extend(p.boxes.iter().map(|b| b.expand(BESIDE)));
+    }
+    // From the point on towards the eye.
+    let top = boxes.iter().fold(0.0, |t, b| b.max.z.max(t));
+    let rays: Vec<Box3> = pieces
+        .iter()
+        .map(|p| Box3 { min: Point3::new(p.at.x, p.at.y, p.depth), max: Point3::new(p.at.x, p.at.y, top.max(p.depth)) })
+        .collect();
+    let sides = |p: &Piece| {
+        let w = all[p.of].aside(0.5 * (p.from + p.to)) * BESIDE;
+        [p.at + w, p.at - w]
+    };
+    let cut = |q: Point2| placed.iter().any(|b| !b.cut.is_empty() && holds(&b.cut, q));
+    let mut found: Vec<[bool; 2]> = pieces.iter().map(|p| sides(p).map(cut)).collect();
+    for (i, k) in close(&rays, &boxes) {
+        if found[i] == [true; 2] {
+            continue;
+        }
+        let ((b, face), piece) = (faces[k], &pieces[i]);
+        let own = |q: Point2| placed[b].own.apply_point(Point3::new(q.x, q.y, piece.depth));
+        let q = sides(piece);
+        for side in 0..2 {
+            found[i][side] |= placed[b].before(face, own(piece.at), own(q[side]), piece.depth);
+        }
+    }
+    found.into_iter().map(|s| s == [true; 2]).collect()
+}

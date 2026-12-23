@@ -5,12 +5,13 @@
 use crate::body::Body;
 use crate::boolean::{Join, Joined, Operand, Refusal, join};
 use crate::section::{CutLoop, Unclear};
+use crate::seen::{Unseen, seen};
 use crate::sweep::{Source, sweep};
 use crate::triangles::Fineness;
 use ludwig_geometry::kernel::{
     self, BackendInfo, Bounds, Combine, Combined, CurveKind, Deflection, DisplayMesh, EdgeInfo, FaceInfo, FaceSource,
-    KernelAdapter, KernelError, KernelErrorCode as Code, MassProps, MeasurementMethod, SectionLoop, SectionPlane,
-    ShapeKey, StepRead, StepWrite, Surface, Validity,
+    KernelAdapter, KernelError, KernelErrorCode as Code, MassProps, MeasurementMethod, NotSeen, SectionLoop,
+    SectionPlane, SeenLine, ShapeKey, StepRead, StepWrite, Surface, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile};
@@ -50,6 +51,18 @@ fn single(v: [f64; 3]) -> [f32; 3] {
 fn line(a: Point3, b: Point3) -> EdgeInfo {
     let (start, mid, end) = (xyz(a), xyz(a.lerp(b, 0.5)), xyz(b));
     EdgeInfo { kind: CurveKind::Line, start, mid, end, radius: None, center: None, length: a.distance(b) }
+}
+
+/// Where an occurrence stands.
+fn standing(at: &Placement) -> Transform {
+    let axis =
+        |v: ludwig_geometry::DVec3| Dir3::new(Vec3::new(v.x, v.y, v.z)).expect("a placement's axes have length 1");
+    let (basis, o) = (at.basis(), at.origin());
+    let (x, y) = (axis(basis.x_axis), axis(basis.y_axis));
+    let up = Dir3::new(x.vec().cross(y.vec())).expect("a placement's axes are square to each other");
+    let turn = Transform::from_frame(&Frame::new(Point3::new(o.x, o.y, o.z), up, Some(x)));
+    let mirror = Transform::mirror(Point3::ORIGIN, Dir3::Z);
+    if at.is_mirrored() { mirror.then(&turn) } else { turn }
 }
 
 /// The edge between two points, along an arc or straight.
@@ -188,15 +201,7 @@ impl KernelAdapter for SolidKernel {
 
     fn place(&mut self, shape: ShapeKey, at: &Placement) -> Result<ShapeKey, KernelError> {
         let of = self.get(shape, "place")?;
-        let axis =
-            |v: ludwig_geometry::DVec3| Dir3::new(Vec3::new(v.x, v.y, v.z)).expect("a placement's axes have length 1");
-        let (basis, o) = (at.basis(), at.origin());
-        let (x, y) = (axis(basis.x_axis), axis(basis.y_axis));
-        let up = Dir3::new(x.vec().cross(y.vec())).expect("a placement's axes are square to each other");
-        let turn = Transform::from_frame(&Frame::new(Point3::new(o.x, o.y, o.z), up, Some(x)));
-        let mirror = Transform::mirror(Point3::ORIGIN, Dir3::Z);
-        let by = if at.is_mirrored() { mirror.then(&turn) } else { turn };
-        let body = of.body.placed(&by).map_err(|faults| {
+        let body = of.body.placed(&standing(at)).map_err(|faults| {
             let all: Vec<String> = faults.iter().map(ToString::to_string).collect();
             KernelError::new(Code::InvalidResult, "place", all.join("; "))
         })?;
@@ -255,6 +260,36 @@ impl KernelAdapter for SolidKernel {
             SectionLoop { closed: true, edges: pieces.map(|((a, b), arc)| edge(*a, *b, arc.as_ref())).collect() }
         };
         Ok(cut.loops.iter().map(closed).collect())
+    }
+
+    fn seen(&mut self, shapes: &[(ShapeKey, Placement)], view: &Placement) -> Result<Vec<SeenLine>, NotSeen> {
+        let refused = |of, code, detail: String| NotSeen { of, why: KernelError::new(code, "seen", detail) };
+        if view.is_mirrored() {
+            return Err(refused(None, Code::InvalidInput, "nobody looks at a view from behind".into()));
+        }
+        let body = |(i, (shape, at)): (usize, &(ShapeKey, Placement))| {
+            let of = self.get(*shape, "seen").map_err(|why| NotSeen { of: Some(i), why })?;
+            Ok((&of.body, standing(at)))
+        };
+        let bodies: Vec<_> = shapes.iter().enumerate().map(body).collect::<Result<_, _>>()?;
+        let stands = standing(view);
+        let at =
+            Frame::new(stands.apply_point(Point3::ORIGIN), stands.apply_dir(Dir3::Z), Some(stands.apply_dir(Dir3::X)));
+        let lines = seen(&bodies, &at).map_err(|e| match e {
+            Unseen::Slanting { body, .. } | Unseen::Uncut { body, why: Unclear::Slanting { .. } } => {
+                refused(Some(body), Code::Unsupported, e.to_string())
+            }
+            Unseen::Uncut { body, .. } => refused(Some(body), Code::InvalidInput, e.to_string()),
+        })?;
+        let flat = |p: Point2| [p.x, p.y];
+        let line = |l: crate::seen::Seen| SeenLine {
+            of: l.body,
+            faces: l.faces,
+            ends: l.ends.map(flat),
+            arc: l.arc.map(|(c, ccw)| (flat(c), ccw)),
+            hidden: l.hidden,
+        };
+        Ok(lines.into_iter().map(line).collect())
     }
 
     fn tessellate(&mut self, shape: ShapeKey, by: Deflection) -> Result<DisplayMesh, KernelError> {

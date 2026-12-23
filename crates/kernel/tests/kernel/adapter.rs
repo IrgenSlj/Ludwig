@@ -247,3 +247,60 @@ fn what_it_cannot_do_it_says() {
     k.release(shape);
     assert_eq!(k.mass(shape).unwrap_err().code, KernelErrorCode::InvalidInput);
 }
+
+#[test]
+fn a_view_from_a_side_through_the_seam() {
+    let (mut k, shape) = frame();
+    // From the front, y = -10, at one frame and its mirror image a little to the right and behind.
+    let view = Placement::from_axes(DVec3::X, DVec3::Z, -DVec3::Y, DVec3::new(0.0, -10.0, 0.0)).unwrap();
+    let here = Placement::from_axes(DVec3::X, DVec3::Y, DVec3::Z, DVec3::ZERO).unwrap();
+    let mirrored = Placement::from_axes(-DVec3::X, DVec3::Y, DVec3::Z, DVec3::new(1300.0, 2000.0, 45.0)).unwrap();
+    let all = k.seen(&[(shape, here), (shape, mirrored)], &view).unwrap();
+    let ends = |of: usize, hidden: bool| {
+        let mut on: Vec<_> = all
+            .iter()
+            .filter(|l| l.of == of && l.hidden == hidden)
+            .map(|l| {
+                let mut e = l.ends.map(|p| p.map(|v| v.round() as i64));
+                ludwig_math::sorted::sort_by(&mut e, Ord::cmp);
+                e
+            })
+            .collect();
+        ludwig_math::sorted::sort_by(&mut on, Ord::cmp);
+        on
+    };
+    assert_eq!(
+        ends(0, false),
+        [[[0, 5], [0, 95]], [[0, 5], [1200, 5]], [[0, 95], [1200, 95]], [[1200, 5], [1200, 95]]]
+    );
+    // The mirror image reaches from 100 to 1300 and from 50 to 140 mm: the nearer one hides its lower left part.
+    assert!(ends(1, false).contains(&[[100, 95], [100, 140]]) && ends(1, true).contains(&[[100, 50], [100, 95]]));
+    assert!(ends(1, false).contains(&[[1300, 50], [1300, 140]]) && ends(1, false).contains(&[[100, 140], [1300, 140]]));
+    // Each says which faces it lies between: the outline's first side is the front.
+    let faces = k.faces(shape).unwrap();
+    let front =
+        all.iter().find(|l| l.of == 0 && !l.hidden && l.ends.iter().all(|e| (e[1] - 95.0).abs() < 1e-9)).unwrap();
+    let mut of = front.faces.map(|f| faces[f].source.unwrap());
+    ludwig_math::sorted::sort_by(&mut of, |a, b| {
+        matches!(a, FaceSource::Side { .. }).cmp(&matches!(b, FaceSource::Side { .. }))
+    });
+    assert_eq!(of, [FaceSource::End, FaceSource::Side { profile: 0, segment: 0 }]);
+
+    let e = k.seen(&[(shape, here), (ShapeKey(99), here)], &view).unwrap_err();
+    assert_eq!((e.of, e.why.code), (Some(1), KernelErrorCode::InvalidInput));
+    let round = k.prism(&disc(), 0.0, depth(50.0)).unwrap();
+    let lean =
+        Placement::from_axes(DVec3::X, DVec3::new(0.0, 0.8, 0.6), DVec3::new(0.0, -0.6, 0.8), DVec3::Y * 90.0).unwrap();
+    let e = k.seen(&[(shape, here), (round, lean)], &view).unwrap_err();
+    assert_eq!((e.of, e.why.code), (Some(1), KernelErrorCode::Unsupported), "{e:?}");
+}
+
+/// A disc of 20 mm, in two halves.
+fn disc() -> Profile {
+    let (a, b) = (DVec2::new(20.0, 0.0), DVec2::new(-20.0, 0.0));
+    let half = |(i, from, to)| Segment {
+        id: SegmentId::new(i),
+        curve: Curve2::Arc { from, to, center: DVec2::ZERO, radius: 20.0, ccw: true },
+    };
+    Profile::new([("0", a, b), ("1", b, a)].map(half).to_vec(), 1e-3).unwrap()
+}

@@ -192,6 +192,19 @@ closed forms. Ten cuts of columns, curved walls and drilled plates, as drawn and
 area (`crates/cli/tests/cli/cuts_occt.rs`). 20,000 random chains each of boxes, pins and curved walls: in whole numbers,
 a hair off them, and in no special place.
 
+### K4: seen from a side
+
+`seen` gives the lines of any number of bodies where they stand, as they are seen on a plane (2026-12-23). It works on that plane,
+in closed form, and no mesh takes part. An edge shows where its faces meet at an angle, and a round face where it turns away from
+the eye. Each line is split where it meets another. One point in the middle of a piece decides for all of it: it is hidden when the
+solids cover it on both its sides, so nothing is asked at a border, where the answer would hang on rounding. Of lines that lie on
+each other the nearest is kept. What lies before the plane is cut away, and the cut hides what is behind it. An arc is seen face on
+or edge on; one at a slant would be a part of an ellipse and is refused with its body's number, until F3.
+
+The tests hold it against closed forms, against boxes in whole numbers that line up and touch, and against rays through the
+triangles of 12,000 random shapes with round faces. A building of 1,010 parts gives 2,139 lines in 0.2 to 0.4 s (release build,
+a busy computer).
+
 ## Numeric model (K0, built)
 
 Code: `crates/math` (`ludwig-math`), the base crate under material and the
@@ -284,7 +297,7 @@ are finished when PLAN's group 7 is; nothing in this table is built before a use
 | CNC and laser | Exact loops with holes, an offset that keeps arcs, and the side and order of a cut as data | Loops and the offset of one path hold. Islands come with F2; a machine's file is a writer beside DXF |
 
 **How the two join.** Neither edits the other: both follow the book. Today an outline goes up into a solid and a section comes
-back as paths. Two joints are missing. A body seen from a side comes back as paths, each with the name of the face it came from (K4).
+back as paths. Two joints are missing. A body seen from a side comes back as paths, each with the names of the faces it lies between (K4; the kernel's part is built).
 A picked face becomes the plane of a new outline, which needs the lasting names of L6.
 
 ## Not in scope

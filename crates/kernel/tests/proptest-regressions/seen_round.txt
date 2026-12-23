@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 6b2f34411dc7b3b2ce42c013cbfbe07098dc85421343695bbfe9a1636143ab5c # shrinks to first = Upright { plan: Wall { x: 0.01, y: 3.884013037964217, r: (2.01, 5.91), from: 3, quarters: 1 }, z: (0.01, 2.4114826187156053) }, steps = [(Upright { plan: Wall { x: 5.464687217725742, y: 4.853153981931368, r: (1.8158127734028011, 2.9099999999999997), from: 2, quarters: 1 }, z: (0.01, 1.01) }, Cut)], place = Transform { r: [Vec3 { x: 1.0, y: 0.0, z: 0.0 }, Vec3 { x: 0.0, y: 1.0, z: 0.0 }, Vec3 { x: 0.0, y: 0.0, z: 1.0 }], t: Vec3 { x: 0.0, y: 0.0, z: 0.0 } }, way = 3.9269908169872414, from = -0.3439223837150046
+cc 851536ab8268eb7f92b1ec465123c12bc46e852c0c875b64e6f77477d7817838 # shrinks to first = Upright { plan: Wall { x: 0.01, y: 1.3467223554600911, r: (1.01, 4.625202382434981), from: 0, quarters: 2 }, z: (1.9262643183608752, 2.01) }, steps = [(Upright { plan: Pin { x: 1.01, y: 5.01, r: 1.01 }, z: (1.9411929866113349, 2.01) }, Cut)], place = Transform { r: [Vec3 { x: 1.0, y: 0.0, z: 0.0 }, Vec3 { x: 0.0, y: 1.0, z: 0.0 }, Vec3 { x: 0.0, y: 0.0, z: 1.0 }], t: Vec3 { x: 0.0, y: 0.0, z: 0.0 } }, way = 1.1919183625830247, from = 0.0
+cc 96c7107ec81cc5a74b48d04ae1f9fd455959fc3f0d1bd3f6ba1d1339f329a5ba # shrinks to first = Upright { plan: Wall { x: 4.0, y: 5.0, r: (3.0, 4.0), from: 2, quarters: 2 }, z: (3.0, 4.0) }, steps = [], place = Transform { r: [Vec3 { x: 1.0, y: 0.0, z: 0.0 }, Vec3 { x: 0.0, y: 1.0, z: 0.0 }, Vec3 { x: 0.0, y: 0.0, z: 1.0 }], t: Vec3 { x: 0.0, y: 0.0, z: 0.0 } }, way = 2.356194490192345, from = -1.440701873097758

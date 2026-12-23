@@ -11,13 +11,13 @@ use std::f64::consts::PI;
 
 /// An upright shape: its outline in plan, and from where to where it stands.
 #[derive(Clone, Copy, Debug)]
-struct Upright {
-    plan: Plan,
-    z: (f64, f64),
+pub struct Upright {
+    pub plan: Plan,
+    pub z: (f64, f64),
 }
 
 #[derive(Clone, Copy, Debug)]
-enum Plan {
+pub enum Plan {
     Box {
         x: (f64, f64),
         y: (f64, f64),
@@ -42,7 +42,7 @@ fn quarter(n: u8) -> (f64, f64) {
 }
 
 impl Upright {
-    fn draft(&self) -> Draft {
+    pub fn draft(&self) -> Draft {
         let (z, height) = (self.z.0, self.z.1 - self.z.0);
         match self.plan {
             Plan::Box { x, y } => prism(&rect(x.0, y.0, x.1, y.1), &[], z, height),
@@ -76,7 +76,7 @@ impl Upright {
 }
 
 /// Sizes in small whole numbers, so that sides touch, line up and share their centres often.
-fn whole() -> impl Strategy<Value = Upright> {
+pub fn whole() -> impl Strategy<Value = Upright> {
     let at = || (0..7i8).prop_map(f64::from);
     let long = || (1..5i8).prop_map(f64::from);
     let plan = prop_oneof![
@@ -94,7 +94,7 @@ fn whole() -> impl Strategy<Value = Upright> {
 }
 
 /// The same shapes with sizes that line up with nothing.
-fn free() -> impl Strategy<Value = Upright> {
+pub fn free() -> impl Strategy<Value = Upright> {
     (whole(), prop::array::uniform6(0.01..0.99f64)).prop_map(|(u, d)| {
         let pair = |(a, b): (f64, f64), i: usize| (a + d[i], b + 0.9 + d[i + 1]);
         let plan = match u.plan {
@@ -108,11 +108,11 @@ fn free() -> impl Strategy<Value = Upright> {
     })
 }
 
-fn how() -> impl Strategy<Value = Join> {
+pub fn how() -> impl Strategy<Value = Join> {
     prop_oneof![Just(Join::Union), Just(Join::Cut), Just(Join::Common)]
 }
 
-fn place() -> impl Strategy<Value = Transform> {
+pub fn place() -> impl Strategy<Value = Transform> {
     let turned =
         ((-1.0..1.0f64, -1.0..1.0f64, 0.1..1.0f64), -180.0..180.0f64, -8e6..8e6f64).prop_map(|(a, degrees, far)| {
             let axis = Dir3::new(Vec3::new(a.0, a.1, a.2)).unwrap();

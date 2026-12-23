@@ -19,7 +19,7 @@ The live graph for a host depends on its selected features.
 | ops | 1 | [Command table](COMMANDS.md), lifecycle, default keys, modes and display settings | — | — |
 | geometry | 1 | 3D units, budgets, validated profiles and segment IDs, placement, map conversion and `KernelAdapter`, with what made each face | math | — |
 | material | 2 | Section hatch catalogue, patterns, exact clipping to regions with holes, density and pens by scale | math | — |
-| kernel | 2 | [Solid kernel](KERNEL.md), stages K1 and K2a, with arcs. Closed bodies of flat and round faces, the checks a draft must pass, exact measures, the sweep of a region with holes, sections, and its own adapter | geometry, math | — |
+| kernel | 2 | [Solid kernel](KERNEL.md), stages K1 and K2a, with arcs. Closed bodies of flat and round faces, the checks a draft must pass, exact measures, the sweep of a region with holes, sections, the lines seen from a side, and its own adapter | geometry, math | — |
 | geometry-occt | 2 | Native comparison bridge. The default stub reports `BackendUnavailable` until the native feature is enabled | geometry | — |
 | local | 2 | What a host on this computer needs beside a document: the loopback server with its token, host and origin rules, and the file one writer at a time replaces | — | — |
 | llm | 2 | Model stream request, reply events and assembled message. No transport | — | — |
