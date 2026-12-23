@@ -283,7 +283,7 @@ fn live<'a>(sheet: &'a Sheet, id: &ItemId) -> Option<&'a Item> {
 }
 
 /// A length as a person reads it, to a thousandth of a mm. Not by `format!`, which brings a writer of its own for numbers.
-pub(crate) fn mm(length: f64) -> String {
+pub fn mm(length: f64) -> String {
     let text = json::to_string(&((length * 1e3).round() / 1e3));
     text.strip_suffix(".0").map_or(text.clone(), str::to_owned)
 }

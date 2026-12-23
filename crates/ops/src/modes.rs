@@ -173,8 +173,18 @@ pub static SKETCH: Profile = Profile {
     alone: None,
 };
 
-static SOLIDS: &[&C] =
-    &[&l::EXTRUDE, &l::REVOLVE, &l::LOFT, &l::SWEEP, &l::UNION, &l::SUBTRACT, &l::INTERSECT, &l::SPLIT];
+static SOLIDS: &[&C] = &[
+    &l::EXTRUDE,
+    &l::REVOLVE,
+    &l::LOFT,
+    &l::SWEEP,
+    &l::UNION,
+    &l::SUBTRACT,
+    &l::INTERSECT,
+    &l::SPLIT,
+    &l::SHELL,
+    &l::RIM,
+];
 
 /// Snap's toggles join as a group when they are rows; SVG and PDF join Issue at N9 and N10.
 pub static DESIGN: Profile = Profile {
@@ -242,7 +252,7 @@ pub static SOLID: Profile = Profile {
     mode: Mode::Solid,
     groups: &[
         &Group { id: "view", name: "View", rows: &[&l::ORBIT, &l::WORK_PLANE] },
-        &Group { id: "shape", name: "Shape", rows: &[&l::SHELL, &l::UNION, &l::SUBTRACT, &l::INTERSECT] },
+        &Group { id: "shape", name: "Shape", rows: &[&l::UNION, &l::SUBTRACT, &l::INTERSECT, &l::SHELL, &l::RIM] },
     ],
     awake: true,
     alone: Some(&[

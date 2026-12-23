@@ -108,7 +108,10 @@ pub static EXTRUDE: C = op("extrude", "Extrude", F::Solid, T::Make, "E");
 pub static REVOLVE: C = op("revolve", "Revolve", F::Solid, T::Make, "REV");
 pub static LOFT: C = op("loft", "Loft", F::Solid, T::Make, "LO");
 pub static SWEEP: C = op("sweep", "Sweep", F::Solid, T::Make, "SW");
+/// Hollows a part out to a wall, open at either end or closed.
 pub static SHELL: C = op("shell", "Shell", F::Solid, T::Make, "SH");
+/// Rounds or cuts off the edges round one end of a part.
+pub static RIM: C = op("rim", "Rim", F::Solid, T::Make, "RI");
 pub static UNION: C = op("union", "Union", F::Solid, T::Make, "UN");
 pub static SUBTRACT: C = op("subtract", "Subtract", F::Solid, T::Make, "SU");
 pub static INTERSECT: C = op("intersect", "Intersect", F::Solid, T::Make, "IN");
@@ -188,6 +191,7 @@ pub static ROWS: &[&C] = &[
     &SUBTRACT,
     &INTERSECT,
     &SPLIT,
+    &RIM,
     &DESCRIBE,
     &MOVE,
     &COPY,

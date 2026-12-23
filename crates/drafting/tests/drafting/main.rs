@@ -19,6 +19,7 @@ mod extrude;
 mod faces;
 mod family;
 mod figure;
+mod finish;
 mod group;
 mod import;
 mod kept_view;

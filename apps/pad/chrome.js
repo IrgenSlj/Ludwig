@@ -39,6 +39,11 @@ const COMBINE = {
   intersect: 'Pick the part whose common piece stays · Esc ends',
   split: 'Pick one straight line across it · Esc ends',
 };
+/** Shell's and Rim's ways, in the order Tab goes through them. */
+const FINISH = {
+  shell: ['Open at the front', 'Open at the back', 'Open at both ends', 'Closed all round'],
+  rim: ['Front, rounded', 'Front, cut off', 'Back, rounded', 'Back, cut off'],
+};
 const NO_FIGURE = 'A part is made from a figure: open one in the sheets, or make one there with New figure';
 /** Break's two ways, by what is picked already. */
 const BREAK = [
@@ -246,6 +251,7 @@ export class Chrome {
     // The figure Place view shows next, by its place among the book's.
     const figure = s.tool === 'place_view' && s.sheets.filter((sh) => sh.figure)[st.choice?.[0] ?? 0];
     const block = s.tool === 'place_block' && s.sheets.filter((sh) => sh.block)[st.choice?.[0] ?? 0];
+    const in3d = s.modes.some((m) => m.on && m.id === '3d');
     const say = [];
     if (s.latched) say.push(s.lift === 'press' ? 'Pen down · tap to lift' : 'Pen down · double tap to lift');
     if (s.tool === 'rotate') say.push('Pick a pivot, then an angle from sheet +X · Esc cancels');
@@ -312,22 +318,23 @@ export class Chrome {
     else if (s.tool === 'revolve') say.push(!s.sheets.some((sh) => sh.id === s.sheet && sh.figure)
       ? NO_FIGURE
       : st.choice?.[0] ? 'Pick the straight line it turns about, or a side of it · Esc ends' : 'Pick the outline, then the line it turns about');
-    else if (COMBINE[s.tool]) say.push(st.choice?.[0] ? COMBINE[s.tool] : s.modes.some((m) => m.on && m.id === '3d') ? 'Pick the part to change' : 'Pick the outline of the part to change');
+    else if (FINISH[s.tool]) say.push(`Type the ${s.tool === 'shell' ? 'wall' : 'size'}, then pick ${in3d ? 'the part' : 'the outline of the part'} · 0 takes it away`);
+    else if (COMBINE[s.tool]) say.push(st.choice?.[0] ? COMBINE[s.tool] : in3d ? 'Pick the part to change' : 'Pick the outline of the part to change');
     else if (s.tool === 'array') say.push(ARRAYS[st.choice?.[0] ?? 0].hint);
     else if (s.tool === 'move' || s.tool === 'copy') say.push('Pick a base point, then a destination · Esc cancels');
     else if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
     const polylineMode = s.tool === 'polyline' && st.choice;
     if (s.tool === 'polyline' && !polylineMode) say.push('Pick the start, then the next vertex');
     if (polylineMode) say.push('Pick the next vertex · Enter ends · Tab changes segment type');
-    const hasMode = ['mirror', 'circle', 'arc', 'ellipse', 'rectangle', 'polygon', 'offset', 'combine', 'align', 'move_edge', 'named_value', 'array'].includes(s.tool) || polylineMode || figure || block;
+    const hasMode = ['mirror', 'circle', 'arc', 'ellipse', 'rectangle', 'polygon', 'offset', 'combine', 'align', 'move_edge', 'named_value', 'array', 'shell', 'rim'].includes(s.tool) || polylineMode || figure || block;
     if (st.choice && !hasMode && !COMBINE[s.tool] && !['break', 'stretch', 'place_view', 'construction_line', 'part_list', 'place_block', 'section', 'elevation', 'revolve'].includes(s.tool)) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
     // Seen in 3D too, but only beside its key: Split is the drawing's and waits there.
-    box.classList.toggle('solids', Boolean(COMBINE[s.tool] && this.tools.active()));
+    box.classList.toggle('solids', Boolean((COMBINE[s.tool] || FINISH[s.tool]) && this.tools.active()));
     const tangent = s.tool === 'circle' && st.choice?.[0] === 3;
     const polygon = s.tool === 'polygon';
-    const corner = ['equal_parts', 'fillet', 'chamfer', 'offset', 'move_edge', 'place_view', 'place_block', 'extrude', 'revolve'].includes(s.tool);
+    const corner = ['equal_parts', 'fillet', 'chamfer', 'offset', 'move_edge', 'place_view', 'place_block', 'extrude', 'revolve', 'shell', 'rim'].includes(s.tool);
     const array = s.tool === 'array';
     const copies = this.copyFields.render(s);
     box.classList.toggle('numeric-tool', tangent || polygon || corner || array || copies);
@@ -346,7 +353,7 @@ export class Chrome {
     this.cornerLength.hidden = !corner;
     if (st.limited_length != null) say.push(`Radius limited to ${Number(st.limited_length.toPrecision(10))}`);
     if (corner) {
-      const label = { equal_parts: 'Parts', fillet: 'Fillet radius', chamfer: 'Setback on each side', offset: 'Offset distance', move_edge: 'Distance', place_view: 'N of 1:N', place_block: 'Turned, degrees', extrude: 'Depth', revolve: 'Turned, degrees' }[s.tool];
+      const label = { equal_parts: 'Parts', fillet: 'Fillet radius', chamfer: 'Setback on each side', offset: 'Offset distance', move_edge: 'Distance', place_view: 'N of 1:N', place_block: 'Turned, degrees', extrude: 'Depth', revolve: 'Turned, degrees', shell: 'Wall', rim: 'Size' }[s.tool];
       this.cornerLength.title = ['place_view', 'place_block', 'equal_parts', 'revolve'].includes(s.tool) ? label : `${label} in sheet units`;
       this.cornerLength.setAttribute('aria-label', this.cornerLength.title);
       this.cornerLength.placeholder = label;
@@ -354,7 +361,7 @@ export class Chrome {
       this.cornerLength.required = !['move_edge', 'place_block', 'revolve'].includes(s.tool);
     }
     // Move edge follows the pointer until a number is typed; the others start from their usual one.
-    if (!corner || this.cornerTool !== s.tool) this.cornerLength.value = { equal_parts: '2', move_edge: '', place_view: '50', place_block: '', extrude: '', revolve: '360' }[s.tool] ?? this.cornerLength.defaultValue;
+    if (!corner || this.cornerTool !== s.tool) this.cornerLength.value = { equal_parts: '2', move_edge: '', place_view: '50', place_block: '', extrude: '', revolve: '360', shell: '20', rim: '5' }[s.tool] ?? this.cornerLength.defaultValue;
     this.cornerTool = s.tool;
     this.polygonSides.hidden = !polygon;
     if (!polygon) this.polygonSides.value = this.polygonSides.defaultValue;
@@ -380,6 +387,9 @@ export class Chrome {
     } else if (s.tool === 'align') {
       this.toolMode.textContent = 'To size';
       this.toolMode.setAttribute('aria-pressed', String(st.choice?.[0] === 1));
+    } else if (FINISH[s.tool]) {
+      this.toolMode.textContent = FINISH[s.tool][st.choice?.[0] ?? 0];
+      this.toolMode.removeAttribute('aria-pressed');
     } else if (s.tool === 'combine') {
       this.toolMode.textContent = SHAPES[st.choice?.[0] ?? 0];
       this.toolMode.removeAttribute('aria-pressed');

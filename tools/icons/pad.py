@@ -310,6 +310,9 @@ DRAWN = {
     "subtract": (f'<path d="M3 3.5h12v6H9v5H3z"/><path d="M9 9.5h12v11H9z"{ACT}/>', BLUE),
     "intersect": (f'<path d="M9 14.5H3v-11h12v6"/><path d="M15 9.5h6v11H9v-6"/><path d="M9 9.5h6v5H9z"{ACT}/>', BLUE),
     "split": (f'<path d="M3 5h18v14H3z"/><path d="M15.5 2 8.5 22"{ACT}/>', BLUE),
+    # A tray, its inner wall in the accent; a block whose top edge is rounded.
+    "shell": ('<path d="M3 5v15h18V5"/>' f'<path d="M3 5h4v11h10V5h4"{ACT}/>', BLUE),
+    "rim": ('<path d="M3 11v9h18v-9"/>' f'<path d="M3 11a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6"{ACT}/>', BLUE),
     "extrude": ('<path d="M3 13.5l7-4 7 4-7 4z"/>' f'<path d="M3 13.5V20l7 1.5V17.5M17 13.5V20l-7 1.5"/><path d="M10 9.5V2.5M7 5.5l3-3 3 3"{ACT}/>', BLUE),
     # The outline beside its line, and the way it goes round.
     "revolve": ('<path d="M12 3v18" data-dash="4 1.6"/><path d="M12 5h5.5l-2 5 3 9H12"/>' f'<path d="M9.5 8C4.5 8.6 2.5 10.6 2.8 12.6 3 14.4 5.4 15.6 9 16M6.6 13.4 9.4 16l-3 2.4"{ACT}/>', BLUE),
@@ -426,7 +429,7 @@ TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "
 TOOLS += ["dimension", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
 TOOLS += ["rectangle", "polygon", "construction_line", "circle", "ellipse", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "paper", "place_view", "part_list", "issue"]
-TOOLS += ["modify", "extrude", "revolve", "union", "subtract", "intersect", "split", "make_block", "place_block", "named_value", "take_apart", "section", "elevation", "group", "ungroup"]
+TOOLS += ["modify", "extrude", "revolve", "union", "subtract", "intersect", "split", "shell", "rim", "make_block", "place_block", "named_value", "take_apart", "section", "elevation", "group", "ungroup"]
 
 
 def prepare(svg, act, fill, colour):

@@ -62,6 +62,8 @@ const ROWS: &[(&str, &[&str])] = &[
     ("subtract", &["part", "with", "remove"]),
     ("intersect", &["part", "with", "remove"]),
     ("split", &["part", "by_line", "keep", "name"]),
+    ("shell", &["part", "thick", "open"]),
+    ("rim", &["part", "face", "round", "cut"]),
     ("describe", &["part", "name", "role", "about"]),
     ("edit_paper", &["format", "landscape", "scale"]),
     ("group", &["items"]),
@@ -150,6 +152,26 @@ const FIELDS: &[(&str, &str)] = &[
         r##"{"$ref":"#/$defs/curve","description":"The straight line the outline is turned about: an item drawn for it, or a side of a path by its span. The outline may touch it but lies on one side."}"##,
     ),
     ("part", r#"{"type":"string","minLength":1,"description":"The id of the part to change."}"#),
+    (
+        "thick",
+        r#"{"type":"number","minimum":0,"description":"How thick the wall is that stays, in mm, inside the faces as drawn; zero makes the part solid again."}"#,
+    ),
+    (
+        "open",
+        r#"{"type":"array","items":{"enum":["front","back"]},"description":"The ends with no wall. The back lies on the figure's plane, the front is towards the viewer: the top of what a plan draws. Closed all round when left out."}"#,
+    ),
+    (
+        "face",
+        r#"{"enum":["front","back"],"description":"The end whose edges all change, round its holes too. The back lies on the figure's plane, the front is towards the viewer: the top of what a plan draws."}"#,
+    ),
+    (
+        "round",
+        r#"{"type":"number","minimum":0,"description":"The radius in mm; zero leaves the edges as drawn. The outline has no sharp corner: fillet it first."}"#,
+    ),
+    (
+        "cut",
+        r#"{"type":"number","minimum":0,"description":"How far from the edge the slope begins on both sides, in mm; zero leaves the edges as drawn. Sharp corners are fine."}"#,
+    ),
     (
         "by_line",
         r#"{"type":"string","minLength":1,"description":"The id of one straight line on the figure the part is made from. It cuts upright and goes on past its ends; both halves follow it."}"#,

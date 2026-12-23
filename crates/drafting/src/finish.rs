@@ -1,0 +1,220 @@
+//! Shell and Rim, by one pick and by call: a part is hollowed out to a wall, and the edges round either of its ends are rounded
+//! or cut off (PLAN K5a, K5b). Both stay values of the part, so a later call changes them and zero takes them away.
+
+use ludwig_book::edit::Edit;
+use ludwig_book::family::mm;
+use ludwig_book::json::{self, Error, Fields, Value};
+use ludwig_book::model::{End, How, Part, Rim, Shell};
+use ludwig_plane::path::Path as Laid;
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+
+use crate::combine::{live, outline, part, under};
+
+const SIZE: &str = "type a size first; zero takes it away";
+const TURNED: &str = "a turned part has no rim to ease: round the corner of its outline";
+const NO_END: &str = "a part turned all the way round has no end to open";
+const SHARP: &str = "a round cannot turn a sharp corner: fillet the corners of the outline first, or cut the rim";
+const SAME: &str = "it is so already: it shows in 3D";
+
+/// How far two directions may be apart for one side to go on smoothly into the next, as the sine of the angle.
+const SMOOTH: f64 = 1e-6;
+
+/// Whether any corner of the path is sharp.
+fn sharp(path: &Laid) -> bool {
+    let curves = path.curves();
+    let ends = curves.iter().zip(curves.iter().cycle().skip(1));
+    ends.map(|(a, b)| (a.tangent(1.0).vec(), b.tangent(0.0).vec()))
+        .any(|(a, b)| a.dot(b) < 0.0 || a.cross(b).abs() > SMOOTH)
+}
+
+/// `of` with a wall `thick` mm wide, open at those ends; solid again at zero.
+fn shell(cx: &mut Cx, of: &Part, thick: f64, open: Vec<End>) -> Result<Vec<Edit>, &'static str> {
+    if matches!(&of.def.how, How::Turn(t) if t.degrees.abs() >= 360.0) && !open.is_empty() {
+        return Err(NO_END);
+    }
+    let mut def = of.def.clone();
+    let words: Vec<&str> = open.iter().map(|e| e.word()).collect();
+    def.finish.shell = (thick != 0.0).then_some(Shell { thick, open });
+    if def == of.def {
+        return Err(SAME);
+    }
+    cx.notes.push(match words[..] {
+        _ if thick == 0.0 => format!("makes {} solid again", def.name),
+        [] => format!("hollows {} out to a wall of {} mm, closed all round", def.name, mm(thick)),
+        _ => format!("hollows {} out to a wall of {} mm, open at the {}", def.name, mm(thick), words.join(" and ")),
+    });
+    Ok(vec![Edit::SetPart { id: of.id(), def }])
+}
+
+/// `of` with all edges round one end eased; as drawn again at zero.
+fn rim(cx: &mut Cx, of: &Part, end: End, how: Rim) -> Result<Vec<Edit>, &'static str> {
+    if !matches!(of.def.how, How::Depth(_)) {
+        return Err(TURNED);
+    }
+    let (Rim::Round(size) | Rim::Cut(size)) = how;
+    let figure = cx.book.sheet(&of.def.of);
+    let paths = std::iter::once(&of.def.outline).chain(&of.def.holes);
+    let mut paths = paths.filter_map(|id| crate::extrude::closed(figure?.item(id)?));
+    if size > 0.0 && matches!(how, Rim::Round(_)) && paths.any(|p| sharp(&p)) {
+        return Err(SHARP);
+    }
+    let mut def = of.def.clone();
+    *def.finish.rim(end) = (size != 0.0).then_some(how);
+    if def == of.def {
+        return Err(SAME);
+    }
+    let (name, end) = (&def.name, end.word());
+    cx.notes.push(match how {
+        _ if size == 0.0 => format!("leaves the {end} rim of {name} as drawn"),
+        Rim::Round(_) => format!("rounds the {end} rim of {name} by {} mm", mm(size)),
+        Rim::Cut(_) => format!("cuts the {end} rim of {name} off by {} mm", mm(size)),
+    });
+    Ok(vec![Edit::SetPart { id: of.id(), def }])
+}
+
+/// The part a call names, with its fields.
+fn asked<'a>(args: &'a Value, cx: &Cx<'a>) -> Result<(&'a Part, Fields<'a>), String> {
+    if !cx.layered {
+        return Err("a sketch has no 3D".into());
+    }
+    let fields = Fields::of(args).map_err(|e| e.to_string())?;
+    let of: String = fields.req("part").map_err(|e| e.to_string())?;
+    Ok((part(cx, &of)?, fields))
+}
+
+fn length(x: f64, name: &str) -> Result<f64, String> {
+    if x.is_finite() && x >= 0.0 { Ok(x) } else { Err(format!("`{name}` is a length in mm, or zero to take it away")) }
+}
+
+/// `{"part": id, "thick": mm, "open": ["front"]}`; zero makes it solid again.
+pub(crate) fn shell_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let (of, fields) = asked(args, cx)?;
+    let read = || Ok((fields.req("thick")?, fields.or("open", Vec::<String>::new())?));
+    let (thick, words): (f64, Vec<String>) = read().map_err(|e: Error| e.to_string())?;
+    let mut open = Vec::new();
+    for word in &words {
+        let end = End::read(word).ok_or("`open` names front, back or both")?;
+        if !open.contains(&end) {
+            open.push(end);
+        }
+    }
+    shell(cx, of, length(thick, "thick")?, open).map_err(|why| format!("{}: {why}", of.def.name))
+}
+
+/// `{"part": id, "face": "front", "round": mm}`, or `"cut"` in place of `"round"`; zero leaves the rim as drawn.
+pub(crate) fn rim_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let (of, fields) = asked(args, cx)?;
+    let read = || Ok((fields.req::<String>("face")?, fields.opt("round")?, fields.opt("cut")?));
+    let (face, round, cut) = read().map_err(|e: Error| e.to_string())?;
+    let face = End::read(&face).ok_or("`face` is front or back")?;
+    let how = match (round, cut) {
+        (Some(size), None) => Rim::Round(length(size, "round")?),
+        (None, Some(size)) => Rim::Cut(length(size, "cut")?),
+        _ => return Err("give `round` or `cut`, one of the two".into()),
+    };
+    rim(cx, of, face, how).map_err(|why| format!("{}: {why}", of.def.name))
+}
+
+pub(crate) fn shell_tool() -> Box<dyn Tool> {
+    Box::new(Finish { rim: false, size: Some(SHELL_MM), way: 0 })
+}
+
+pub(crate) fn rim_tool() -> Box<dyn Tool> {
+    Box::new(Finish { rim: true, size: Some(RIM_MM), way: 0 })
+}
+
+/// What the page's field starts with.
+const SHELL_MM: f64 = 20.0;
+const RIM_MM: f64 = 5.0;
+
+/// The ways Tab goes through: where a shell is open, and which rim is eased how.
+const OPEN: [&[End]; 4] = [&[End::Front], &[End::Back], &[End::Front, End::Back], &[]];
+type Way = (End, fn(f64) -> Rim);
+const RIMS: [Way; 4] =
+    [(End::Front, Rim::Round), (End::Front, Rim::Cut), (End::Back, Rim::Round), (End::Back, Rim::Cut)];
+
+/// The number and the way are set, then every part that is picked takes them: by its outline, or in 3D by any face.
+struct Finish {
+    rim: bool,
+    size: Option<f64>,
+    way: usize,
+}
+
+impl Finish {
+    fn choose(&self, of: &Part, cx: &mut Cx) -> Outcome {
+        let made = match self.size {
+            None => Err(SIZE),
+            Some(size) if self.rim => {
+                let (end, how) = RIMS[self.way];
+                rim(cx, of, end, how(size))
+            }
+            Some(size) => shell(cx, of, size, OPEN[self.way].to_vec()),
+        };
+        match made {
+            Ok(edits) => Outcome { draft: Some(Draft::default()), ..Outcome::commit(edits) },
+            Err(why) => Outcome::refusal(why),
+        }
+    }
+}
+
+impl Tool for Finish {
+    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        match *ev {
+            Event::End { p, .. } => match under(cx, p.at, None) {
+                Ok(part) => self.choose(part, cx),
+                Err(why) => Outcome::refusal(why),
+            },
+            Event::Move { p } | Event::Hover { p } => {
+                let hover = under(cx, p.at, None).ok();
+                Outcome::draft(Draft {
+                    parts: hover.and_then(|p| outline(cx, p)).into_iter().collect(),
+                    hidden: Vec::new(),
+                })
+            }
+            Event::Cancel => Outcome::clear(),
+            _ => Outcome::default(),
+        }
+    }
+
+    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+        match act {
+            Act::Text { text, .. } => {
+                self.size = json::from_str::<f64>(text).ok().filter(|n| n.is_finite() && *n >= 0.0);
+                Outcome::default()
+            }
+            Act::Cycle => {
+                self.way = (self.way + 1) % OPEN.len();
+                Outcome::default()
+            }
+            Act::Part(id) => match live(cx).find(|p| p.meta.id == id.0) {
+                Some(of) => self.choose(of, cx),
+                None => Outcome::default(),
+            },
+            _ => Outcome::default(),
+        }
+    }
+
+    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
+        Outcome::clear()
+    }
+
+    fn abort(&mut self) -> Outcome {
+        Outcome::clear()
+    }
+
+    fn busy(&self) -> bool {
+        false
+    }
+
+    fn status(&self) -> Status {
+        Status { choice: Some([self.way, OPEN.len()]), ..Status::default() }
+    }
+
+    fn latching(&self) -> bool {
+        false
+    }
+
+    fn aided(&self) -> bool {
+        false
+    }
+}

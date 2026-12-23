@@ -21,6 +21,7 @@ mod ellipse;
 mod extrude;
 mod family;
 mod figure;
+mod finish;
 mod import;
 mod join;
 mod kept_view;
@@ -77,7 +78,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 55] = [
+pub static ENTRIES: [Entry; 57] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -759,6 +760,32 @@ pub static ENTRIES: [Entry; 55] = [
             controls: &[],
             makes: None,
             call: Some(Call::new(split::call, r#"{"part":"part","by_line":"line"}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "shell",
+        cmd: &ludwig::SHELL,
+        name: "Shell",
+        kind: Kind::Plug(Plug {
+            id: "exact_shell",
+            make: finish::shell_tool,
+            controls: &[],
+            makes: None,
+            call: Some(Call::new(finish::shell_call, r#"{"part":"part","thick":20,"open":["front"]}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "rim",
+        cmd: &ludwig::RIM,
+        name: "Rim",
+        kind: Kind::Plug(Plug {
+            id: "exact_rim",
+            make: finish::rim_tool,
+            controls: &[],
+            makes: None,
+            call: Some(Call::new(finish::rim_call, r#"{"part":"part","face":"front","cut":5}"#)),
         }),
         medium: None,
     },

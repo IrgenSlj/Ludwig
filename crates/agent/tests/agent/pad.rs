@@ -174,6 +174,8 @@ fn the_rows_are_the_callable_catalogue() {
                 "subtract",
                 "intersect",
                 "split",
+                "shell",
+                "rim",
                 "describe",
                 "edit_paper",
                 "group",
