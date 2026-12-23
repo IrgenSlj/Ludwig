@@ -35,8 +35,7 @@ async function make(tab, first, tool) {
   await until(tab, () => Boolean(document.querySelector('#mode-sets.on .offer')), Boolean, 'the panel opens');
   await press(tab, '#mode-sets .offer');
   await until(tab, () => Boolean(document.querySelector('.mode-tools button')), Boolean, 'a copy shows its tools');
-  const copied = await on(tab, words);
-  check(copied.endsWith(`${first} copy*`), `a copy is on the switch and in hand: ${copied}`);
+  await until(tab, words, (w) => w.endsWith(`${first} copy*`), 'a copy is on the switch and in hand');
   const was = await on(tab, pressed, tool);
   await press(tab, '.mode-tools button', tool);
   for (let i = 0; i < 50 && (await on(tab, pressed, tool)) !== 'true'; i++) await wait(20);
