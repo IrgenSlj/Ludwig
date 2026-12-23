@@ -6,7 +6,7 @@ use serde_json::Value;
 
 const BOOK: &str = include_str!("../../../book/tests/golden/book.json");
 
-fn run(args: &[&str], input: &str) -> Output {
+pub(crate) fn run(args: &[&str], input: &str) -> Output {
     let mut child = Command::new(env!("CARGO_BIN_EXE_ludwig"))
         .arg("draft")
         .args(args)

@@ -72,6 +72,21 @@ pub extern "C" fn solid_cut(n: u32) -> u32 {
     })
 }
 
+/// The solids as a STEP file ([`Host::step`]). The buffer's first `n` bytes are the time as 19 letters, then the book. The length
+/// of the answer's JSON, or [`REFUSED`] plus the length of the reason.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_step(n: u32) -> u32 {
+    let mut book = IO.with(|io| std::mem::take(&mut *io.borrow_mut()));
+    book.truncate(n as usize);
+    let (when, book) = book.split_at(19.min(book.len()));
+    let when = std::str::from_utf8(when).unwrap_or_default();
+    match HOST.with(|h| h.borrow_mut().step(when, book)) {
+        Ok(file) => put(file),
+        Err(why) => REFUSED | put(why),
+    }
+}
+
 /// The mesh of the part at `i` ([`Host::mesh`]); its length, 0 for a part with no solid.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

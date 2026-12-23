@@ -33,6 +33,9 @@
 #include <Interface_Static.hxx>
 #include <STEPControl_Reader.hxx>
 #include <STEPControl_Writer.hxx>
+#include <StepBasic_Product.hxx>
+#include <StepData_StepModel.hxx>
+#include <StepShape_AdvancedFace.hxx>
 #include <ShapeAnalysis_FreeBounds.hxx>
 #include <Standard_Version.hxx>
 #include <TColStd_SequenceOfAsciiString.hxx>
@@ -393,6 +396,13 @@ StepReadOut Session::read_step(rust::Str path) {
   TColStd_SequenceOfAsciiString lengths, angles, solid_angles;
   r.FileUnits(lengths, angles, solid_angles);
   for (int i = 1; i <= lengths.Length(); ++i) out.units.push_back(rust::String(lengths(i).ToCString()));
+  Handle(StepData_StepModel) model = r.StepModel();
+  for (int i = 1; i <= model->NbEntities(); ++i) {
+    Handle(StepBasic_Product) product = Handle(StepBasic_Product)::DownCast(model->Value(i));
+    if (!product.IsNull()) out.products.push_back(rust::String(product->Name()->ToCString()));
+    Handle(StepShape_AdvancedFace) face = Handle(StepShape_AdvancedFace)::DownCast(model->Value(i));
+    if (!face.IsNull()) out.faces.push_back(rust::String(face->Name()->ToCString()));
+  }
   out.shape = store(r.OneShape());
   return out;
 }

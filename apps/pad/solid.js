@@ -171,6 +171,16 @@ export class Solids {
     return null;
   };
 
+  /** The book's solids as a STEP file's `text`, and why each part `left` out of it is; throws with the reason for none. */
+  async step() {
+    await this.load();
+    const [when, book] = [new Date().toISOString().slice(0, 19), this.parts()];
+    const question = new Uint8Array(when.length + book.length);
+    question.set(new TextEncoder().encode(when));
+    question.set(book, when.length);
+    return JSON.parse(new TextDecoder().decode(served(this.x, 'solid_step', question)));
+  }
+
   /** The book changed. */
   changed() {
     this.stale = true;

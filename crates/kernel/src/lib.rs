@@ -8,6 +8,7 @@
 //! - [`turn()`]: a flat region with holes turned about a line, all the way or a part of it.
 //! - [`Body::with_faces_moved`]: every face out or in by its own distance, and [`Body::layer`]: what lies between two such.
 //! - [`Body::section`]: the closed loops a plane cuts from a body, each piece with its face.
+//! - [`step()`]: bodies as a STEP file, for other programs.
 //! - [`SolidKernel`]: all of it behind [`KernelAdapter`](ludwig_geometry::kernel::KernelAdapter), for a host to hand to
 //!   the engine.
 //!
@@ -31,6 +32,7 @@ mod parts;
 mod placed;
 mod section;
 mod seen;
+mod step;
 mod surface;
 mod sweep;
 mod triangles;
@@ -47,6 +49,7 @@ pub use measure::Measures;
 pub use moved::Unmoved;
 pub use section::{CutArc, CutLoop, Section, Unclear};
 pub use seen::{Seen, Unseen, seen};
+pub use step::{Exported, step};
 pub use sweep::{Source, Sweep, sweep};
 pub use triangles::{Drawing, Facets, Fineness};
 pub use turn::{Unturned, turn};

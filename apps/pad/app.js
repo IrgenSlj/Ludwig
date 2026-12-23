@@ -249,7 +249,7 @@ async function main() {
 
   const files = new Files(FILES_WASM);
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    ludwig: LUDWIG, mode, exact, launch, files, fx, drafting, pictures: painter.pictures, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
+    ludwig: LUDWIG, mode, exact, launch, files, fx, drafting, step: LUDWIG && (() => solids.step()), pictures: painter.pictures, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
   });
 
   solids = new Solids(document, {

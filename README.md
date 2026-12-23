@@ -35,11 +35,11 @@ in the browser, so save a file of anything you want to keep.
 | Part | Today |
 |---|---|
 | 2D | Exact lines, arcs and circles, the same bits on native and wasm. The drawing commands work by hand and by typed call |
-| 3D | Our own solid kernel: outlines with arcs and holes made into solids, checked before use, with exact volume and area; bodies joined and cut, with flat and round faces. Joining and cutting have no command in the window yet |
+| 3D | Our own solid kernel: outlines with arcs and holes made into solids, checked before use, with exact volume and area; bodies joined and cut, with flat and round faces. The parts of a book leave as one STEP file for other programs |
 | Agent | An AI agent uses the same checked commands as the hand, over MCP: on a saved book, or beside you in an open window. You can ask to approve each change first |
-| Comparison | A test frame is checked on our kernel and on an independent one ([the fixture](fixtures/modeling/frame-detail.md)). Ours does not write 3D exchange files yet |
+| Comparison | A test frame is checked on our kernel and on an independent one ([the fixture](fixtures/modeling/frame-detail.md)). The STEP files we write are read back by the independent one |
 
-Planned: elevations made from the solids, 3D exchange files, and later work shared
+Planned: rounded corners in 3D, 3D files from other programs, and later work shared
 by a studio. The order of work is in [PLAN.md](PLAN.md).
 
 ## Build and run

@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft parts BOOK [OFFSET]\n  ludwig draft layers BOOK [OFFSET]\n  ludwig draft svg BOOK SHEET_ID\n  ludwig draft pdf BOOK SHEET_ID\n  ludwig draft dxf BOOK SHEET_ID\n  ludwig draft import BOOK FILE.dxf [--unit mm|cm|m|in|ft] [--name NAME] [--weight COLOUR=N]...\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft open BOOK [--port PORT] [--new-token] [--approve checked|ask|never] [--page FOLDER] [--until stdin-closes]\n  ludwig draft mcp BOOK [--approve checked|ask|never]\n  ludwig draft agent BOOK --script TASK.json\n  ludwig draft agent BOOK --model NAME --url URL --task TEXT\n  Use - for BOOK to read stdin with the read commands.";
+pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft parts BOOK [OFFSET]\n  ludwig draft layers BOOK [OFFSET]\n  ludwig draft svg BOOK SHEET_ID\n  ludwig draft pdf BOOK SHEET_ID\n  ludwig draft dxf BOOK SHEET_ID\n  ludwig draft step BOOK\n  ludwig draft import BOOK FILE.dxf [--unit mm|cm|m|in|ft] [--name NAME] [--weight COLOUR=N]...\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft open BOOK [--port PORT] [--new-token] [--approve checked|ask|never] [--page FOLDER] [--until stdin-closes]\n  ludwig draft mcp BOOK [--approve checked|ask|never]\n  ludwig draft agent BOOK --script TASK.json\n  ludwig draft agent BOOK --model NAME --url URL --task TEXT\n  Use - for BOOK to read stdin with the read commands.";
 
 pub fn run(args: Vec<String>) -> Result<ExitCode, (u8, String)> {
     match args.first().map(String::as_str) {
@@ -33,6 +33,7 @@ pub fn run(args: Vec<String>) -> Result<ExitCode, (u8, String)> {
         Some("dxf") => {
             return exchanged(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why));
         }
+        Some("step") => return stepped(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
         Some("import") => return import::run(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
         _ => {}
     }
@@ -182,6 +183,20 @@ fn exchanged(args: &[String]) -> Result<(), String> {
     }
     for (what, items) in kinds {
         eprintln!("lost: {what}: {}", items.join(" "));
+    }
+    Ok(())
+}
+
+/// The book's solids as STEP on standard output; why a part is left out on standard error, a line each.
+fn stepped(args: &[String]) -> Result<(), String> {
+    let [path] = args else { return Err(USAGE.to_owned()) };
+    let book = read(path)?;
+    let mut solids = ludwig_engine::solids::Solids::new(Box::new(ludwig_kernel::SolidKernel::default()));
+    solids.follow(&book);
+    let file = solids.step(&book, "").map_err(|why| why.detail)?;
+    io::stdout().lock().write_all(file.text.as_bytes()).map_err(|e| format!("writing the STEP file: {e}"))?;
+    for why in &file.left_out {
+        eprintln!("left out: {why}");
     }
     Ok(())
 }

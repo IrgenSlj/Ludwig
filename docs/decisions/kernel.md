@@ -155,10 +155,20 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   the tolerance, none is missed, and either order finds as many. An ellipse of 5 and 3 has the length of its series to
   1e-11 mm.
 - **Size:** pad 319,146 to 334,513 B gzip, drafting 517,048 to 534,669, solid 274,611 to 287,692, files 203,274 to
-  221,607. The guards go to 344 KiB (900 KiB raw), 544, 288 and 224 KiB; the solid one to 304 KiB with the views at a slant (296,943).
+  221,607. The guards go to 344 KiB (900 KiB raw), 544, 288 and 224 KiB; the solid one to 304 KiB with the views at a slant (296,943), and to 320 with
+  distances and the STEP writer (314,014).
 - **Rejected:** one rational cubic for both: exact, but a cut bends its parameter, and the axes must be dug out of it. Arcs
   with the ellipse kept beside them as a name: snaps and trims would meet the arcs, up to 0.01 mm off.
 - **Would reverse:** a file format or a machine that needs one form for all; `Free` can take that form as a further kind.
+
+## The solids leave as one STEP file (K5c, 2026-12-23)
+
+- **Decision:** the whole book leaves as one assembly: a part once, by its name, with an occurrence for each place. Our own writer,
+  in the kernel crate, gives text; the page saves it and `ludwig draft step BOOK` prints it. A part without a solid is left out and
+  named with its reason.
+- **Why:** other programs then count six windows as one window six times, and a face keeps the name of the curve that made it.
+- **Rejected:** a file for each part (the places are lost); triangles (no exact surface is left to measure).
+- **Left:** reading STEP (K6); colours, roles and properties are not in the file.
 
 ## A corner is stored, a face keeps its plane (K1, 2026-12-21)
 

@@ -110,7 +110,7 @@ export class Chrome {
     this.settings = new Settings($('#settings'), send, (at) => this.calibrate.toggle(at), plot);
     const toast = (t) => this.toast(t);
     this.file = new FileMenu($('#file'), {
-      pad, files: on.files, send, toast, canvas, settings: (at) => this.settings.toggle(at),
+      pad, files: on.files, step: on.step, send, toast, canvas, settings: (at) => this.settings.toggle(at),
       drawing: (file) => this.import.open(file), pictures: on.pictures, named: () => this.state?.pictures ?? [], saved: on.saved,
     });
     this.import = new Import({ pad, files: on.files, fx: on.fx, send, toast, drafting: on.drafting, anchor: () => this.el.rail.querySelector('.mark') });

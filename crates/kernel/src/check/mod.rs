@@ -7,7 +7,7 @@ mod shape;
 mod shells;
 mod through;
 
-pub(crate) use shells::inside;
+pub(crate) use shells::{goes_round, inside};
 pub(crate) use through::{Way, leaves, meets};
 
 use crate::body::Body;

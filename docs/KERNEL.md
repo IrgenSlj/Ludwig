@@ -260,6 +260,19 @@ a busy computer).
 - **Checked:** closed forms for boxes, pins, pipes, balls, cones and rings; 8,000 random bodies grow and shrink by their area and come
   back; 2,000 random pairs have no two nearer points among those strewn over them.
 
+### K5c: STEP out
+
+- **What goes out** (`step.rs`). Each part is one product with one solid shape, and each place is an occurrence of it in the project's
+  own product. A mirrored place has a shape of its own, since a mirror is no place in the format. Lengths are mm, and the file says
+  how far its corners may be off.
+- **Exact surfaces:** plane, cylinder, cone, sphere and ring, with lines and circles. A turned arc of less than half a circle on its
+  chord goes as an arc swept round: as the inner part of a ring that crosses itself, the independent kernel read the wrong side of
+  the angle (17,508 for 39,791 mm³).
+- **Names:** part, project and face, each in any letters. A face goes by what made it (`edge 3`, `hole 2, edge 1`, `Door: edge 3`).
+- **Checked:** the independent kernel reads each file back with the same volume and area (1e-9), middle (1e-5 mm), solids, shells,
+  faces and names: plates, a hollow wall in two with a solid in its cavity, eight turned outlines at three angles, and four places,
+  one leant and one mirrored.
+
 ## Numeric model (K0, built)
 
 Code: `crates/math` (`ludwig-math`), the base crate under material and the
@@ -322,7 +335,7 @@ refusals and rollback on native and WASI. For the backend transition and size ev
 | **K2 prismatic** | Operators that edit a body in place (make or kill vertex, edge, face, loop), where an operation needs them. Extrude a polygon with holes; box. Booleans on planar bodies: union, cut, common, split by plane. Exact planar section → loops and areas. Point-in-solid. Bounding box. Area by face filter (orientation, tag). Tessellation of planar faces | massing options, envelope intersection (zoning), floors by slicing, floor and facade areas, volumes; walls, slabs, openings |
 | **K3 round** | Cylinders and arcs in profiles; plane–cylinder booleans and sections (lines, circles, ellipses); tessellation by chord tolerance | round columns, curved walls, pipes, rounded corners |
 | **K4 drawings** | Exact hidden-line projection of bodies to a view plane, with visible and hidden edges, silhouettes of cylinders and section cuts with their face tags (for hatching); 2D offsets of loops | plans, sections, elevations, details; drawing sets as a function of a revision |
-| **K5 detail and exchange** | Offset faces and shell (wall layers, linings) and distance and clash (built); constant-radius fillets and chamfers between planes and cylinders; STEP write | layered types, quantities per layer, clash checks, technical design, export to consultants |
+| **K5 detail and exchange** | Offset faces and shell (wall layers, linings) and distance and clash (built) and STEP write (built); constant-radius fillets and chamfers between planes and cylinders | layered types, quantities per layer, clash checks, technical design, export to consultants |
 | **K6 later** | Sweep along a path (handrails, profiles), loft, NURBS curves and surfaces, STEP read, unfolding of sheet parts, CNC contours with tool offset | freeform facades, fabrication and shop drawings |
 
 ## Queries the rest of Ludwig relies on
@@ -348,7 +361,7 @@ are finished when PLAN's group 7 is; nothing in this table is built before a use
 | Free curves and surfaces (NURBS) | Kinds of curve and surface are closed lists, and each kind answers the same few questions: point, direction, box, crossing, split. An exact kind stays exact; a new one states its tolerance | Holds. F3 proves it first in 2D, with the ellipse and the smooth curve |
 | Meshes | A mesh is a third sort of body: shown, measured and cut for a drawing, and never an operand of an exact join or cut | Holds. Our own triangles are for display only |
 | Building models (BIM) | A part has a lasting id, a kind and properties; its shape is an outline, a depth and places, as an extruded solid is in the building exchange standard | All hold; a part's role has the standard's class names (K2e) |
-| Exchange with other CAD | Faces and edges lie on exact planes, cylinders, lines and circles | Holds. K5c writes them |
+| Exchange with other CAD | Faces and edges lie on exact planes, cylinders, lines and circles | Holds. They go out as STEP (K5c) |
 | CNC and laser | Exact loops with holes, an offset that keeps arcs, and the side and order of a cut as data | Loops and the offset of one path hold. Islands come with F2; a machine's file is a writer beside DXF |
 
 **How the two join.** Neither edits the other: both follow the book. Today an outline goes up into a solid and a section comes

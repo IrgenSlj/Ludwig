@@ -1,0 +1,154 @@
+//! The STEP files our kernel writes, read back by the independent one: the same volume, area, middle, box and faces, and the
+//! names they were given.
+#![cfg(feature = "occt")]
+
+use crate::turns_occt::{arc, baluster, p, pin, polygon, profile};
+use ludwig_geometry::DVec3;
+use ludwig_geometry::kernel::{Combine, KernelAdapter, ShapeKey, StepPart};
+use ludwig_geometry::placement::Placement;
+use ludwig_geometry::profile::{Curve2, Profile};
+use ludwig_geometry::units::PositiveDepthMm;
+use ludwig_kernel::SolidKernel;
+
+/// A shape that stands in one place, written and read back.
+fn round_trip(what: &str, k: &mut SolidKernel, shape: ShapeKey) {
+    let count = k.faces(shape).unwrap().len();
+    let names: Vec<String> = (0..count).map(|i| format!("side {i} of it's own: é, ß, 木 \\ 🪵")).collect();
+    let part = StepPart { name: what, shape, faces: &names, places: &[Placement::identity()] };
+    let text = k.step("A \"house\"", "2026-12-23T12:00:00", &[part]).unwrap();
+    let mut occt = ludwig_geometry_occt::open().expect("the independent kernel");
+    let read = read(&mut *occt, what, &text);
+    assert_eq!(read.file_length_units, ["millimetre"], "{what}");
+    assert_eq!((read.products, read.faces), (vec![what.to_owned(), "A \"house\"".to_owned()], names), "{what}");
+    let (m, n) = (k.mass(shape).unwrap(), occt.mass(read.shape).unwrap());
+    let near = |x: f64, y: f64| (x - y).abs() <= 1e-9 * y;
+    assert!(
+        near(n.volume_mm3, m.volume_mm3) && near(n.surface_area_mm2, m.surface_area_mm2),
+        "{what}: {n:?} for {m:?}"
+    );
+    let apart = DVec3::from_array(m.centroid).distance(DVec3::from_array(n.centroid));
+    assert!(apart < 1e-5, "{what}: {apart}");
+    let (v, w) = (k.validate(shape).unwrap(), occt.validate(read.shape).unwrap());
+    let counts = |v: &ludwig_geometry::kernel::Validity| (v.valid, v.solids, v.shells, v.closed_shells, v.faces);
+    assert_eq!(counts(&w), counts(&v), "{what}");
+}
+
+fn read(occt: &mut dyn KernelAdapter, what: &str, text: &str) -> ludwig_geometry::kernel::StepRead {
+    let path = std::env::temp_dir().join(format!("ludwig-step-{}-{}.step", std::process::id(), what.replace(' ', "-")));
+    std::fs::write(&path, text).unwrap();
+    let read = occt.read_step(&path);
+    std::fs::remove_file(path).unwrap();
+    read.unwrap_or_else(|e| panic!("{what}: {e}"))
+}
+
+fn up(k: &mut SolidKernel, outer: &Profile, holes: &[Profile], z: f64, height: f64) -> ShapeKey {
+    k.extrude(outer, holes, z, PositiveDepthMm::from_mm(height).unwrap()).unwrap()
+}
+
+/// Turned about the y axis by this much, and leant over.
+fn round(k: &mut SolidKernel, outline: &Profile, degrees: Option<f64>) -> ShapeKey {
+    let made = k.revolve(outline, &[], [p(0.0, 0.0), p(0.0, 1.0)], degrees.map(f64::to_radians)).unwrap();
+    k.place(made, &lean()).unwrap()
+}
+
+fn lean() -> Placement {
+    let (s, c) = (0.6, 0.8);
+    let (x, y, z) = (DVec3::new(c, s, 0.0), DVec3::new(-s * c, c * c, s), DVec3::new(s * s, -s * c, c));
+    Placement::from_axes(x, y, z, DVec3::new(1200.0, -700.0, 450.0)).unwrap()
+}
+
+fn rect(a: (f64, f64), b: (f64, f64)) -> Profile {
+    polygon(&[p(a.0, a.1), p(b.0, a.1), p(b.0, b.1), p(a.0, b.1)])
+}
+
+#[test]
+fn flat_and_round_parts_come_back_as_they_went() {
+    let k = &mut SolidKernel::default();
+    let plate = rect((0.0, 0.0), (600.0, 400.0));
+    let slab = up(k, &plate, &[pin(100.0, 200.0, 50.0), rect((300.0, 100.0), (400.0, 300.0))], 0.0, 20.0);
+    round_trip("a plate", k, slab);
+    let leant = k.place(slab, &lean()).unwrap();
+    round_trip("a leaning plate", k, leant);
+    // Two solids of one part, and a cavity in one of them with a solid in it.
+    let long = up(k, &rect((0.0, 0.0), (4000.0, 200.0)), &[], 0.0, 2700.0);
+    let gap = up(k, &rect((1000.0, -10.0), (2000.0, 210.0)), &[], -10.0, 2800.0);
+    let split = k.cut(long, gap).unwrap();
+    let room = up(k, &rect((2500.0, 50.0), (3500.0, 150.0)), &[], 500.0, 1000.0);
+    let hollow = k.cut(split, room).unwrap();
+    let core = up(k, &pin(3000.0, 100.0, 30.0), &[], 700.0, 300.0);
+    let filled = k.combine(hollow, core, Combine::Join).unwrap().shape;
+    round_trip("a hollow wall in two", k, filled);
+}
+
+#[test]
+fn turned_parts_come_back_as_they_went() {
+    let k = &mut SolidKernel::default();
+    let line = |from, to| Curve2::Line { from, to };
+    let whole = |x: f64, r: f64| {
+        profile(vec![
+            arc(p(x + r, 0.0), p(x - r, 0.0), p(x, 0.0), true),
+            arc(p(x - r, 0.0), p(x + r, 0.0), p(x, 0.0), true),
+        ])
+    };
+    // Part of a circle that bulges from the axis: its middle on the far side of it, or on this one.
+    let bulge = |x: f64, r: f64| {
+        let y = (r * r - x * x).sqrt();
+        profile(vec![arc(p(0.0, -y), p(0.0, y), p(x, 0.0), true), line(p(0.0, y), p(0.0, -y))])
+    };
+    let cone = polygon(&[p(0.0, 0.0), p(80.0, 0.0), p(30.0, 100.0), p(0.0, 100.0)]);
+    let tip = polygon(&[p(0.0, 0.0), p(80.0, 100.0), p(0.0, 100.0)]);
+    let bowl = polygon(&[p(20.0, 0.0), p(90.0, 0.0), p(90.0, 100.0), p(70.0, 100.0)]);
+    let outlines = [
+        ("a baluster", baluster()),
+        ("a cone", cone),
+        ("a point down", tip),
+        ("a bowl", bowl),
+        ("a ball", bulge(0.0, 50.0)),
+        ("a ring", whole(120.0, 40.0)),
+        ("a lemon", bulge(-30.0, 50.0)),
+        ("an apple", bulge(30.0, 50.0)),
+    ];
+    for (what, outline) in &outlines {
+        for degrees in [None, Some(250.0), Some(70.0)] {
+            let made = round(k, outline, degrees);
+            round_trip(&format!("{what} turned {degrees:?}"), k, made);
+        }
+    }
+    let post = k.revolve(&baluster(), &[], [p(0.0, 0.0), p(0.0, 1.0)], None).unwrap();
+    let half = up(k, &rect((0.0, -10.0), (200.0, 700.0)), &[], -200.0, 400.0);
+    let cut = k.cut(post, half).unwrap();
+    round_trip("a baluster halved", k, cut);
+}
+
+#[test]
+fn a_part_stands_in_all_its_places_and_mirrored() {
+    let k = &mut SolidKernel::default();
+    let wall = up(k, &rect((0.0, 0.0), (4000.0, 200.0)), &[], 0.0, 2700.0);
+    let hook = up(k, &polygon(&[p(0.0, 0.0), p(90.0, 0.0), p(40.0, 60.0)]), &[pin(40.0, 20.0, 9.0)], 0.0, 50.0);
+    let at = |x: f64| Placement::from_axes(DVec3::X, DVec3::Y, DVec3::Z, DVec3::new(x, 900.0, 0.0)).unwrap();
+    let mirrored = Placement::from_axes(-DVec3::X, DVec3::Y, DVec3::Z, DVec3::new(-70.0, 0.0, 30.0)).unwrap();
+    let (here, places) = ([Placement::identity()], [at(0.0), at(300.0), lean(), mirrored]);
+    let parts = [
+        StepPart { name: "Wall", shape: wall, faces: &[], places: &here },
+        StepPart { name: "Hook", shape: hook, faces: &[], places: &places },
+    ];
+    let text = k.step("House", "2026-12-23T12:00:00", &parts).unwrap();
+    let mut occt = ludwig_geometry_occt::open().expect("the independent kernel");
+    let read = read(&mut *occt, "places", &text);
+    // The mirrored one is a shape of its own.
+    assert_eq!(read.products, ["Wall", "Hook", "Hook", "House"]);
+    let (mut volume, mut moment) = (0.0, DVec3::ZERO);
+    for part in &parts {
+        for place in part.places {
+            let stands = k.place(part.shape, place).unwrap();
+            let m = k.mass(stands).unwrap();
+            volume += m.volume_mm3;
+            moment += DVec3::from_array(m.centroid) * m.volume_mm3;
+        }
+    }
+    let m = occt.mass(read.shape).unwrap();
+    assert!((m.volume_mm3 - volume).abs() <= 1e-9 * volume, "{m:?} for {volume}");
+    assert!((moment / volume).distance(DVec3::from_array(m.centroid)) < 1e-5, "{m:?}");
+    let v = occt.validate(read.shape).unwrap();
+    assert_eq!((v.valid, v.solids), (true, 5));
+}

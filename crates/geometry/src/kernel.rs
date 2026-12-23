@@ -190,6 +190,17 @@ pub struct StepRead {
     pub roots: u32,
     /// Length unit names the reader found in the file.
     pub file_length_units: Vec<String>,
+    /// What the file calls its products and its faces, in the file's order.
+    pub products: Vec<String>,
+    pub faces: Vec<String>,
+}
+
+/// One part for an exchange file: what it is called, its solid, what each of its faces is called, and where it stands.
+pub struct StepPart<'a> {
+    pub name: &'a str,
+    pub shape: ShapeKey,
+    pub faces: &'a [String],
+    pub places: &'a [Placement],
 }
 
 /// A face's carrier surface in the shape's model coordinates.
@@ -454,6 +465,11 @@ pub trait KernelAdapter {
     /// How two shapes stand to each other where they are placed.
     fn stand(&mut self, _shapes: [(ShapeKey, Placement); 2]) -> Result<Standing, KernelError> {
         Err(KernelError::new(KernelErrorCode::Unsupported, "stand", "this kernel measures no distances"))
+    }
+
+    /// The parts as the text of one STEP file in mm, named `title` and made at `when` (`2026-12-23T12:00:00`).
+    fn step(&mut self, _title: &str, _when: &str, _parts: &[StepPart]) -> Result<String, KernelError> {
+        Err(KernelError::new(KernelErrorCode::Unsupported, "step", "this kernel writes no file of several parts"))
     }
 
     /// A display mesh of `shape` within `deflection`, for preview only.

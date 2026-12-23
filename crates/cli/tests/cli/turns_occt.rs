@@ -9,31 +9,31 @@ use ludwig_geometry::{DVec2, DVec3};
 use ludwig_kernel::SolidKernel;
 use std::f64::consts::PI;
 
-fn p(x: f64, y: f64) -> DVec2 {
+pub(crate) fn p(x: f64, y: f64) -> DVec2 {
     DVec2::new(x, y)
 }
 
-fn profile(curves: Vec<Curve2>) -> Profile {
+pub(crate) fn profile(curves: Vec<Curve2>) -> Profile {
     let segment = |(i, curve): (usize, Curve2)| Segment { id: SegmentId::new(i.to_string()), curve };
     Profile::new(curves.into_iter().enumerate().map(segment).collect(), 1e-6).unwrap()
 }
 
-fn polygon(at: &[DVec2]) -> Profile {
+pub(crate) fn polygon(at: &[DVec2]) -> Profile {
     let line = |i: usize| Curve2::Line { from: at[i], to: at[(i + 1) % at.len()] };
     profile((0..at.len()).map(line).collect())
 }
 
-fn arc(from: DVec2, to: DVec2, center: DVec2, ccw: bool) -> Curve2 {
+pub(crate) fn arc(from: DVec2, to: DVec2, center: DVec2, ccw: bool) -> Curve2 {
     Curve2::Arc { from, to, center, radius: from.distance(center), ccw }
 }
 
-fn pin(x: f64, y: f64, r: f64) -> Profile {
+pub(crate) fn pin(x: f64, y: f64, r: f64) -> Profile {
     let (a, b) = (p(x + r, y), p(x - r, y));
     profile(vec![arc(a, b, p(x, y), true), arc(b, a, p(x, y), true)])
 }
 
 /// A baluster beside the y axis: a flat foot, a cove, a bulge, a cone and a round top that ends on the axis.
-fn baluster() -> Profile {
+pub(crate) fn baluster() -> Profile {
     let line = |from, to| Curve2::Line { from, to };
     profile(vec![
         line(p(0.0, 0.0), p(60.0, 0.0)),

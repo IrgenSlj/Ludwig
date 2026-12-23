@@ -1,12 +1,13 @@
 //! This kernel behind Ludwig's 3D seam. A shape is a body with what made each face, as far as that is known.
 //!
-//! What it cannot do yet it says: cuts and sections that slant to a round face, and exchange files, are `Unsupported`.
+//! What it cannot do yet it says: cuts and sections that slant to a round face, and reading an exchange file, are `Unsupported`.
 
 use crate::body::Body;
 use crate::boolean::{Join, Joined, Operand, Refusal, join};
 use crate::gap::{Stand, stand};
 use crate::section::{CutArc, CutLoop, Unclear};
 use crate::seen::{Unseen, seen};
+use crate::step::{Exported, step};
 use crate::sweep::{Source, Sweep, sweep};
 use crate::triangles::Fineness;
 use crate::turn::turn;
@@ -14,7 +15,7 @@ use ludwig_geometry::DVec2;
 use ludwig_geometry::kernel::{
     self, BackendInfo, Bounds, Combine, Combined, CurveKind, Deflection, DisplayMesh, EdgeInfo, FaceInfo, FaceSource,
     KernelAdapter, KernelError, KernelErrorCode as Code, MassProps, MeasurementMethod, NotSeen, SectionLoop,
-    SectionPlane, SeenCourse, SeenLine, ShapeKey, Standing, StepRead, StepWrite, Surface, Validity,
+    SectionPlane, SeenCourse, SeenLine, ShapeKey, Standing, StepPart, StepRead, StepWrite, Surface, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile};
@@ -404,8 +405,18 @@ impl KernelAdapter for SolidKernel {
         Ok(s.sources.iter().enumerate().map(info).collect())
     }
 
+    fn step(&mut self, title: &str, when: &str, parts: &[StepPart]) -> Result<String, KernelError> {
+        let places: Vec<Vec<Transform>> = parts.iter().map(|p| p.places.iter().map(standing).collect()).collect();
+        let mut all = vec![];
+        for (p, places) in parts.iter().zip(&places) {
+            let body = &self.get(p.shape, "step")?.body;
+            all.push(Exported { name: p.name, body, faces: p.faces, places });
+        }
+        step(title, when, &all).map_err(|f| refused("step", f.first().map_or_else(String::new, ToString::to_string)))
+    }
+
     fn write_step(&mut self, _: ShapeKey, _: &Path, _: LengthUnit) -> Result<StepWrite, KernelError> {
-        unsupported("write_step", "writing an exchange file")
+        unsupported("write_step", "writing to a disk; `step` gives the text")
     }
 
     fn read_step(&mut self, _: &Path) -> Result<StepRead, KernelError> {

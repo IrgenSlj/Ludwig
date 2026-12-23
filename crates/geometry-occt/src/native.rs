@@ -74,6 +74,8 @@ mod ffi {
         shape: u32,
         roots: u32,
         units: Vec<String>,
+        products: Vec<String>,
+        faces: Vec<String>,
     }
 
     /// Flat arrays: three floats per position, normal and edge point.
@@ -367,7 +369,13 @@ impl KernelAdapter for OcctKernel {
     fn read_step(&mut self, path: &Path) -> Result<StepRead, KernelError> {
         let p = path_str("read_step", path)?;
         let r = self.session.pin_mut().read_step(p).map_err(|e| err("read_step", e))?;
-        Ok(StepRead { shape: ShapeKey(r.shape), roots: r.roots, file_length_units: r.units })
+        Ok(StepRead {
+            shape: ShapeKey(r.shape),
+            roots: r.roots,
+            file_length_units: r.units,
+            products: r.products,
+            faces: r.faces,
+        })
     }
 
     fn release(&mut self, shape: ShapeKey) {

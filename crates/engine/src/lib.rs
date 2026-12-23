@@ -10,6 +10,7 @@ pub mod beside;
 mod build;
 pub mod cut;
 mod elevation;
+pub mod exchange;
 mod joined;
 mod naming;
 mod region;

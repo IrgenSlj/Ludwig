@@ -5,6 +5,7 @@ use ludwig_book::eye::Stand;
 use ludwig_book::json::{self, Out, ToJson};
 use ludwig_book::model::{Book, Definition, PartId, With};
 use ludwig_engine::beside::{Beside, Standing};
+use ludwig_engine::exchange::Exchange;
 use ludwig_engine::solids::{Face, Placed, Solids};
 use ludwig_engine::view::{From, View};
 use ludwig_kernel::SolidKernel;
@@ -119,6 +120,13 @@ impl Host {
         Ok(&self.cut.1)
     }
 
+    /// The solids of the book in `text` as a STEP file made at `when`, as JSON: the file's `text`, and why each part `left` out is.
+    pub fn step(&mut self, when: &str, text: &[u8]) -> Result<String, String> {
+        let book = self.read(text)?;
+        let made = self.solids.step(&book, when).map_err(|why| why.detail)?;
+        Ok(json::to_string(&File(made)))
+    }
+
     fn read(&mut self, text: &[u8]) -> Result<Book, String> {
         let text = std::str::from_utf8(text).map_err(|_| "the book is not UTF-8 text".to_owned())?;
         let book = Book::from_json(text).map_err(|e| e.to_string())?;
@@ -216,6 +224,14 @@ impl Host {
         let found = part.and_then(|part| self.solids.beside(&part, place).ok()).unwrap_or_default();
         let rows: Vec<Near> = found.iter().map(|b| Near(self, b)).collect();
         json::to_string(&rows)
+    }
+}
+
+struct File(Exchange);
+
+impl ToJson for File {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("text", &self.0.text).field("left", &self.0.left_out);
     }
 }
 

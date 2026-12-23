@@ -9,7 +9,7 @@ export const ANALYSIS_GZIP = 80 * 1024;
 /** The files module, which comes after first paint: 165,141 bytes since it reads DXF hatches (2026-12-22). */
 export const FILES_GZIP = 224 * 1024;
 /** The 3D module, which comes when 3D is first opened: 132,151 bytes when it was built (2026-12-22). */
-export const SOLID_GZIP = 304 * 1024;
+export const SOLID_GZIP = 320 * 1024;
 export const fails = [];
 export const check = (ok, what) => ok || fails.push(what);
 // A part run on its own says what failed too; all together, pad-check.mjs has said it already.

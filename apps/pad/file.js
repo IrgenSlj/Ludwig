@@ -1,5 +1,5 @@
 // The file panel, opened by the file key top left (the mark): take the sketch book out as a file or text, bring
-// one in, export the view as an image or the open sheet as SVG, PDF or DXF, and reach the settings. Works where downloads
+// one in, export the view as an image, the open sheet as SVG, PDF or DXF, or the solids as STEP, and reach the settings. Works where downloads
 // or the file picker are blocked (an embedded frame): copy and paste carry the same text.
 
 import { h } from './dom.js';
@@ -9,17 +9,17 @@ import { pack, unpack } from './pictures.js';
 
 export class FileMenu extends Panel {
   /**
-   * `pad.book()` gives the book's text; `files` writes a sheet as a file; `send(cmd)` runs a pad command; `toast(text)` tells the user;
+   * `pad.book()` gives the book's text; `files` writes a sheet as a file; `step()` the solids as one, where there are any; `send(cmd)` runs a pad command; `toast(text)` tells the user;
    * `canvas` is the drawn sheet; `settings(anchor)` opens the settings beside the file key; `pictures` holds the
    * kept pictures' bytes and `named()` the hashes of those the book names, which a saved file carries; `saved` says
    * where the book is kept without asking; `drawing(file)` draws a DXF file into the book.
    */
   constructor(panel, {
-    pad, files, send, toast, canvas, settings, pictures, named, drawing,
+    pad, files, step, send, toast, canvas, settings, pictures, named, drawing,
     saved = 'This browser keeps an autosave. Use Save file for a separate copy.',
   }) {
     super(panel);
-    Object.assign(this, { pad, files, send, toast, canvas, pictures, named, drawing, saved });
+    Object.assign(this, { pad, files, step, send, toast, canvas, pictures, named, drawing, saved });
     this.text = h('textarea', { rows: '4', spellcheck: 'false', placeholder: 'Paste a sketch book here' });
     const row = (...keys) => {
       const r = h('div', { class: 'row' });
@@ -43,6 +43,7 @@ export class FileMenu extends Panel {
         h('button', { onclick: () => this.page('svg') }, 'Export SVG'),
         h('button', { onclick: () => this.page('pdf') }, 'Export PDF'),
         h('button', { onclick: () => this.page('dxf') }, 'Export DXF'),
+        ...(step ? [h('button', { onclick: () => this.solids() }, 'Export STEP')] : []),
         h('button', { onclick: () => window.print() }, 'Plot view'),
       ),
       this.text,
@@ -101,6 +102,17 @@ export class FileMenu extends Panel {
       if (told) this.toast(told);
     } catch (e) {
       this.toast(`No ${kind.toUpperCase()}: ${e.message}`);
+    }
+  }
+
+  /** Every solid of the book as one STEP file, for other programs. */
+  async solids() {
+    try {
+      const { text, left } = await this.step();
+      this.save(new Blob([text], { type: 'model/step' }), 'solids.step');
+      if (left.length) this.toast(`Left out: ${left.join('; ')}`);
+    } catch (e) {
+      this.toast(`No STEP: ${e.message}`);
     }
   }
 

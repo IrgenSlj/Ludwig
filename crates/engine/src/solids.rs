@@ -14,7 +14,9 @@ use ludwig_book::frame::Frame;
 use ludwig_book::model::{Body, Book, Definition, How, Item, ItemId, Part, PartId, Path, Place, SheetId, WHOLE_TURN};
 use ludwig_book::refs::CurveRef;
 use ludwig_book::section::Line;
-use ludwig_geometry::kernel::{DisplayMesh, FaceSource, KernelAdapter, SectionPlane, SeenLine, ShapeKey, Standing};
+use ludwig_geometry::kernel::{
+    DisplayMesh, FaceSource, KernelAdapter, SectionPlane, SeenLine, ShapeKey, Standing, StepPart,
+};
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile, Segment, SegmentId};
 use ludwig_geometry::units::PositiveDepthMm;
@@ -24,6 +26,7 @@ use ludwig_plane::path::Span;
 use ludwig_plane::place::Motion;
 
 use crate::build::{self, Solid};
+use crate::exchange::Row;
 use crate::joined::{self, Half, Joined, With};
 use crate::region::{self, PartGeometry, Policy, Refusal, check_region};
 use crate::section::{self, Section};
@@ -317,6 +320,16 @@ impl Solids {
         };
         let found = self.kernel.stand([(first, *two[0].1), (second, *two[1].1)]);
         found.map_err(|why| Refusal::new(why.code.as_str(), why.detail))
+    }
+
+    /// The parts as one STEP file (`KernelAdapter::step`).
+    pub(crate) fn written(&mut self, title: &str, when: &str, rows: &[Row]) -> Result<String, Refusal> {
+        let mut parts = Vec::new();
+        for (id, name, faces, places) in rows {
+            let Some((Ok((shape, _)), _)) = self.made(id) else { continue };
+            parts.push(StepPart { name, shape: *shape, faces, places });
+        }
+        self.kernel.step(title, when, &parts).map_err(|why| Refusal::new(why.code.as_str(), why.detail))
     }
 
     /// A part's name before what is said of it.

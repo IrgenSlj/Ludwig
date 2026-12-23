@@ -58,7 +58,7 @@ pub(super) fn sides(body: &mut Body) -> Vec<Fault> {
 }
 
 /// Whether a shell goes round a point that is not on it; `None` when that cannot be told.
-fn goes_round(body: &Body, shell: usize, p: Point3) -> Option<bool> {
+pub(crate) fn goes_round(body: &Body, shell: usize, p: Point3) -> Option<bool> {
     let own = body.faces.iter().filter(|f| f.shell == shell);
     if own.flat_map(|f| f.loops.iter().cloned().flatten()).all(|c| body.coedges[c].arc.is_none()) {
         return Some(encloses(body, shell, p));

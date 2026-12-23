@@ -9,7 +9,8 @@ use ludwig_book::{Point2, Point3, Vec2, Vec3};
 use ludwig_engine::solids::{Face, Placed, Shape, Solids};
 use ludwig_geometry::kernel::{
     BackendInfo, Bounds, Combine, Combined, Deflection, DisplayMesh, EdgeInfo, FaceInfo, KernelAdapter, KernelError,
-    MassProps, NotSeen, SectionLoop, SectionPlane, SeenLine, ShapeKey, Standing, StepRead, StepWrite, Validity,
+    MassProps, NotSeen, SectionLoop, SectionPlane, SeenLine, ShapeKey, Standing, StepPart, StepRead, StepWrite,
+    Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::Profile;
@@ -472,6 +473,9 @@ impl KernelAdapter for Counted {
     }
     fn stand(&mut self, shapes: [(ShapeKey, Placement); 2]) -> Result<Standing, KernelError> {
         self.kernel.stand(shapes)
+    }
+    fn step(&mut self, title: &str, when: &str, parts: &[StepPart]) -> Result<String, KernelError> {
+        self.kernel.step(title, when, parts)
     }
     fn seen(&mut self, shapes: &[(ShapeKey, Placement)], view: &Placement) -> Result<Vec<SeenLine>, NotSeen> {
         self.kernel.seen(shapes, view)

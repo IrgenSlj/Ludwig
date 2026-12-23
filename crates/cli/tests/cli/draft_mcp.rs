@@ -3,6 +3,7 @@
 //! `--approve never` writes nothing. A stateless client draws with no `initialize`. The arched frame's region is
 //! kept over MCP to its exact perimeter.
 
+use crate::draft::run;
 use ludwig_book::model::{Body, Book};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
@@ -212,6 +213,29 @@ fn a_section_drawn_over_mcp_is_cut_and_follows_in_the_saved_book() {
     draw("move_edge", json!({"edges": [{"item": outline, "span": 1}], "by": 300.0}));
     assert_eq!(cut_on(&path), [1500.0], "cut again in the save of the change");
     client.close();
+}
+
+#[test]
+fn a_solid_drawn_over_mcp_leaves_as_step() {
+    let path = book("step", EMPTY);
+    let name = path.to_str().unwrap();
+    let refused = run(&["step", name], "");
+    assert!(refused.status.code() == Some(2) && refused.stdout.is_empty());
+    assert!(String::from_utf8(refused.stderr).unwrap().contains("there is no solid to write"));
+    let mut client = Client::start(&path, &[]);
+    let made = client.draw("new_figure", json!({"name": "Plan"}));
+    let on = json!({"what": "items", "sheet": made["figures"][0]["id"]});
+    let made = client.draw_on(on.clone(), "rectangle", json!({"corners": [[0.0, 0.0], [1200.0, 1450.0]]}));
+    let origins = json!([[0, 0, 0], [1350, 0, 0]]);
+    let args = json!({"outline": made["made"][0]["id"], "depth": 90.0, "name": "Frame", "origins": origins});
+    client.draw_on(on, "extrude", args);
+    client.close();
+    let out = run(&["step", name], "");
+    assert!(out.status.success() && out.stderr.is_empty(), "{}", String::from_utf8_lossy(&out.stderr));
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.starts_with("ISO-10303-21;\n") && text.ends_with("END-ISO-10303-21;\n"));
+    let count = |what: &str| text.matches(what).count();
+    assert_eq!((count("=PRODUCT('Frame',"), count("=NEXT_ASSEMBLY_USAGE_OCCURRENCE(")), (1, 2));
 }
 
 #[test]
