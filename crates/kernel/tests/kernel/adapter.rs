@@ -1,7 +1,8 @@
 //! The kernel through Ludwig's 3D seam only, as the engine sees it.
 
 use ludwig_geometry::kernel::{
-    CurveKind, Deflection, FaceSource, KernelAdapter, KernelErrorCode, SectionPlane, ShapeKey, Surface, Validity,
+    CurveKind, Deflection, FaceSource, KernelAdapter, KernelErrorCode, SectionPlane, SeenCourse, SeenLine, ShapeKey,
+    Surface, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile, Segment, SegmentId};
@@ -291,8 +292,13 @@ fn a_view_from_a_side_through_the_seam() {
     let round = k.prism(&disc(), 0.0, depth(50.0)).unwrap();
     let lean =
         Placement::from_axes(DVec3::X, DVec3::new(0.0, 0.8, 0.6), DVec3::new(0.0, -0.6, 0.8), DVec3::Y * 90.0).unwrap();
-    let e = k.seen(&[(shape, here), (round, lean)], &view).unwrap_err();
-    assert_eq!((e.of, e.why.code), (Some(1), KernelErrorCode::Unsupported), "{e:?}");
+    let all = k.seen(&[(shape, here), (round, lean)], &view).unwrap();
+    let ovals: Vec<_> = all.iter().filter(|l| matches!(l.course, SeenCourse::Ellipse { .. })).collect();
+    let right = |l: &&SeenLine| {
+        matches!(l.course, SeenCourse::Ellipse { long: [x, y], ratio, .. }
+            if (x.hypot(y) - 20.0).abs() < 1e-9 && (ratio - 0.6).abs() < 1e-9)
+    };
+    assert!(ovals.len() >= 3 && ovals.iter().all(right), "{ovals:?}");
 }
 
 /// A disc of 20 mm, in two halves.

@@ -2,7 +2,9 @@
 
 use crate::round_booleans::{Upright, free, how, place, whole};
 use ludwig_kernel::{Body, CutLoop, Fineness, Join, Seen, Unseen, join, seen};
+use ludwig_math::area::Span;
 use ludwig_math::curve::Plane;
+use ludwig_math::free::Free;
 use ludwig_math::transform::{Frame, Transform};
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec2, Vec3};
 use proptest::prelude::*;
@@ -76,9 +78,13 @@ fn parted(a: Top, b: Top) -> bool {
 }
 
 fn along(l: &Seen, t: f64) -> (Point2, Vec2) {
-    match l.arc {
-        None => (l.ends[0].lerp(l.ends[1], t), (l.ends[1] - l.ends[0]).perp()),
-        Some((c, ccw)) => {
+    match l.span {
+        Span::Line => (l.ends[0].lerp(l.ends[1], t), (l.ends[1] - l.ends[0]).perp()),
+        Span::Free { way } => {
+            let f = Free::through(l.ends[0], way, l.ends[1]);
+            (f.at(t), f.tangent(t).vec().perp())
+        }
+        Span::Arc { center: c, ccw } => {
             let (a, b) = (l.ends[0] - c, l.ends[1] - c);
             let turn = a.cross(b).atan2(a.dot(b));
             let turn = if (turn > 0.0) == ccw { turn } else { turn - turn.signum() * std::f64::consts::TAU };
@@ -101,7 +107,7 @@ fn agrees(
     first: &Upright,
     steps: &[(Upright, Join)],
     at: &Transform,
-    way: f64,
+    (way, up): (f64, f64),
     from: f64,
 ) -> Result<(), TestCaseError> {
     let mut now = Body::new(first.draft()).unwrap();
@@ -110,12 +116,13 @@ fn agrees(
             now = j.body;
         }
     }
-    // Level all round, or from above.
-    let z = if way < 0.0 { Dir3::Z } else { Dir3::new(Vec3::new(way.cos(), way.sin(), 0.0)).unwrap() };
+    // Level all round, looking up or down on it, or from above.
+    let z = Vec3::new(way.cos() * up.cos(), way.sin() * up.cos(), up.sin());
+    let z = if way < 0.0 { Dir3::Z } else { Dir3::new(z).unwrap() };
     let x = if way < 0.0 { Dir3::X } else { Dir3::new(Vec3::new(-way.sin(), way.cos(), 0.0)).unwrap() };
     let own = Frame::new(Point3::new(4.0, 4.0, 3.0) + z * from, z, Some(x));
     let eye = Frame::new(at.apply_point(own.origin), at.apply_dir(z), Some(at.apply_dir(x)));
-    sees(&now, at, &own, &eye, FINE, &|_| false, &|| format!("{first:?} {steps:?} way {way} from {from}"))
+    sees(&now, at, &own, &eye, FINE, &|_| false, &|| format!("{first:?} {steps:?} way {way} up {up} from {from}"))
 }
 
 /// The outline of the cut the plane of the view makes, as lines of the view: the section draws it, not the view.
@@ -127,7 +134,10 @@ fn section_lines(b: &Body, own: &Frame) -> Vec<Seen> {
             body: 0,
             faces: [l.faces[i]; 2],
             ends: [flat(l.points[i]), flat(l.points[(i + 1) % l.points.len()])],
-            arc: l.arcs[i].map(|a| (flat(a.circle.frame.origin), a.circle.frame.z().dot(own.z()) > 0.0)),
+            span: l.arcs[i].map_or(Span::Line, |a| Span::Arc {
+                center: flat(a.circle.frame.origin),
+                ccw: a.circle.frame.z().dot(own.z()) > 0.0,
+            }),
             hidden: false,
         };
         (0..l.points.len()).map(line).collect::<Vec<_>>()
@@ -188,12 +198,13 @@ pub fn sees(
     Ok(())
 }
 
-fn way() -> impl Strategy<Value = f64> {
-    prop_oneof![
+fn way() -> impl Strategy<Value = (f64, f64)> {
+    let round = prop_oneof![
         Just(-1.0),
         (0..8u8).prop_map(|n| f64::from(n) * std::f64::consts::FRAC_PI_4),
         0.0..std::f64::consts::TAU
-    ]
+    ];
+    (round, prop_oneof![Just(0.0), -1.5..1.5f64])
 }
 
 proptest! {

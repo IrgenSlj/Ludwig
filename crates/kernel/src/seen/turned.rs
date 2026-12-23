@@ -39,7 +39,7 @@ pub(super) fn outline(
             }
             let ends = [low.x, high.x].map(|x| t.at(x / RADIAN, s));
             let arc = Arc3::between(t.axis.origin + z * q.y, z, ends[0], ends[1])?;
-            all.extend(round(body, [face; 2], &arc, to, eye)?);
+            all.extend(round(body, [face; 2], &arc, to, eye));
         }
     }
     if along {
@@ -61,7 +61,7 @@ pub(super) fn outline(
                 let up = Dir3::new(out.cross(z.vec()))?;
                 let center = t.axis.origin + out * circle.center.x + z * circle.center.y;
                 let arc = Arc3::between(center, if *ccw { up } else { -up }, ends[0], ends[1])?;
-                all.extend(round(body, [face; 2], &arc, to, eye)?);
+                all.extend(round(body, [face; 2], &arc, to, eye));
             }
         }
     }

@@ -311,7 +311,7 @@ pub struct Combined {
     pub from: Vec<(Operand, usize)>,
 }
 
-/// One line of a view, or an arc, seen or hidden all along.
+/// One line of a view, straight or bent, seen or hidden all along.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SeenLine {
     /// Which of the shapes asked for, and the two faces of it that the line lies between, by their place in
@@ -320,9 +320,26 @@ pub struct SeenLine {
     pub faces: [usize; 2],
     /// In the view's own x and y.
     pub ends: [[f64; 2]; 2],
-    /// The centre of an arc, and whether it runs counter-clockwise.
-    pub arc: Option<([f64; 2], bool)>,
+    pub course: SeenCourse,
     pub hidden: bool,
+}
+
+/// How a line of a view goes from its one end to the other.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SeenCourse {
+    Line,
+    /// About a centre, counter-clockwise or clockwise.
+    Arc {
+        center: [f64; 2],
+        ccw: bool,
+    },
+    /// Along an ellipse: `long` goes from its centre to an end of one axis, and the other axis is `ratio` times as long.
+    Ellipse {
+        center: [f64; 2],
+        long: [f64; 2],
+        ratio: f64,
+        ccw: bool,
+    },
 }
 
 /// Why shapes cannot be drawn from a side, and which of them is the cause.

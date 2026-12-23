@@ -1,9 +1,11 @@
 //! What is seen of bodies from one side, and what they hide.
 
 use crate::rig::{arc, circle, moved, prism, rect, round_prism};
-use ludwig_kernel::{Body, Draft, Join, Seen, Unseen, join, seen};
+use ludwig_kernel::{Body, Draft, Join, Seen, join, seen};
+use ludwig_math::area::Span;
+use ludwig_math::free::{Free, Way};
 use ludwig_math::transform::{Frame, Transform};
-use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
+use ludwig_math::vec::{Dir3, Point2, Point3, Vec2, Vec3};
 use proptest::prelude::*;
 
 const HERE: Transform = Transform::IDENTITY;
@@ -42,7 +44,7 @@ fn told(lines: &[Seen]) -> Vec<([i64; 4], bool)> {
 }
 
 fn long(lines: &[Seen], hidden: bool) -> f64 {
-    lines.iter().filter(|l| l.hidden == hidden && l.arc.is_none()).map(|l| l.ends[0].distance(l.ends[1])).sum()
+    lines.iter().filter(|l| l.hidden == hidden && l.span == Span::Line).map(|l| l.ends[0].distance(l.ends[1])).sum()
 }
 
 #[test]
@@ -125,8 +127,13 @@ fn a_hole_seen_from_above_is_round_and_from_the_side_hidden() {
         body(&round_prism(&crate::rig::straight(&rect(0.0, 0.0, 40.0, 20.0)), &[circle(20.0, 10.0, 5.0)], 0.0, 8.0));
     let top = Frame::new(Point3::new(0.0, 0.0, 50.0), Dir3::Z, Some(Dir3::X));
     let all = look(&[&plate], &top);
-    let round: Vec<_> = all.iter().filter(|l| l.arc.is_some()).collect();
-    assert!(!round.is_empty() && round.iter().all(|l| !l.hidden && l.arc.unwrap().0 == Point2::new(20.0, 10.0)));
+    let round: Vec<_> = all.iter().filter(|l| l.span != Span::Line).collect();
+    assert!(
+        !round.is_empty()
+            && round
+                .iter()
+                .all(|l| !l.hidden && matches!(l.span, Span::Arc { center, .. } if center == Point2::new(20.0, 10.0)))
+    );
     assert_eq!(all.len(), 4 + round.len());
     let all = look(&[&plate], &front(-1.0));
     assert_eq!(told(&all).iter().filter(|l| l.1).map(|l| l.0).collect::<Vec<_>>(), [[15, 0, 15, 8], [25, 0, 25, 8]]);
@@ -163,11 +170,33 @@ fn what_lies_before_the_plane_is_cut_away() {
 }
 
 #[test]
-fn a_leaning_round_part_is_refused_by_name() {
+fn a_leaning_round_part_is_seen_with_ellipses_for_its_ends() {
     let lean = Transform::rotation(Point3::ORIGIN, Dir3::X, 20.0);
     let pin = body(&round_prism(&circle(0.0, 0.0, 5.0), &[], 0.0, 30.0));
-    let e = seen(&[(&block([0.0, 1.0], [0.0, 1.0], [0.0, 1.0]), HERE), (&pin, lean)], &front(-50.0)).unwrap_err();
-    assert!(matches!(e, Unseen::Slanting { body: 1, .. }), "{e:?}");
+    let lines = seen(&[(&pin, lean)], &front(-50.0)).unwrap();
+    let (sin, cos) = 20.0_f64.to_radians().sin_cos();
+    close(long(&lines, false), 60.0 * cos);
+    // The end that faces the eye is seen whole, half of the other lies behind the side.
+    let oval = |hidden: bool| -> f64 {
+        let own = |l: &&Seen| l.hidden == hidden;
+        let one = |l: &Seen| match l.span {
+            Span::Free { way: way @ Way::Ellipse { long, ratio, .. } } => {
+                close(long.length(), 5.0);
+                close(ratio, sin);
+                Free::through(l.ends[0], way, l.ends[1]).length()
+            }
+            _ => 0.0,
+        };
+        lines.iter().filter(own).map(one).sum()
+    };
+    let half = Way::Ellipse { center: Point2::ORIGIN, long: Vec2::new(5.0, 0.0), ratio: sin, ccw: true };
+    let whole = 2.0 * Free::through(Point2::new(5.0, 0.0), half, Point2::new(-5.0, 0.0)).length();
+    close(oval(false), 1.5 * whole);
+    close(oval(true), 0.5 * whole);
+}
+
+fn close(a: f64, b: f64) {
+    assert!((a - b).abs() <= 1e-6, "{a} for {b}");
 }
 
 /// `cargo test --release -p ludwig-kernel --test kernel seen::a_building -- --ignored --nocapture`

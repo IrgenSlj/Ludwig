@@ -213,7 +213,7 @@ A plane cuts a turned body level, in circles, or through its axis, in its meridi
 it has to. Any other plane through a turned face gives a curve no edge can follow and is refused by name.
 
 `seen` draws a turned body from any side square to its axis and along it. It shows its meridian on either side, the highest and
-lowest circles of an arc from the side and the widest and narrowest from above. At a slant it waits for F3's ellipses.
+lowest circles of an arc from the side and the widest and narrowest from above. At a slant it is refused by name; a cylinder is not (F3).
 
 Evidence of the joins: 12,000 random chains each, about one axis in no special place, in whole numbers where circles and tips
 fall together, and with blocks beside and across. Every point asked is in or out as the formula says, what is in both is counted
@@ -234,11 +234,12 @@ Through the seam (`KernelAdapter::revolve`) sixteen solids, whole and in part, m
 in closed form, and no mesh takes part. An edge shows where its faces meet at an angle, and a round face where it turns away from
 the eye. Each line is split where it meets another. One point in the middle of a piece decides for all of it: it is hidden when the
 solids cover it on both its sides, so nothing is asked at a border, where the answer would hang on rounding. Of lines that lie on
-each other the nearest is kept. What lies before the plane is cut away, and the cut hides what is behind it. An arc is seen face on
-or edge on; one at a slant would be a part of an ellipse and is refused with its body's number, until F3.
+each other the nearest is kept. What lies before the plane is cut away, and the cut hides what is behind it. An arc is seen face
+on, edge on, or at a slant as a part of an ellipse, whose angle keeps pace with the arc's (F3, 2026-12-23): its place and its
+depth are in closed form, and two such lines meet at the roots of a polynomial of the fourth degree (`math/src/oval.rs`).
 
 The tests hold it against closed forms, against boxes in whole numbers that line up and touch, and against rays through the
-triangles of 12,000 random shapes with round faces. A building of 1,010 parts gives 2,139 lines in 0.2 to 0.4 s (release build,
+triangles of 12,000 random shapes with round faces, and of 8,000 more looked at from any height. A building of 1,010 parts gives 2,139 lines in 0.2 to 0.4 s (release build,
 a busy computer).
 
 ## Numeric model (K0, built)

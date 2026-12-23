@@ -6,6 +6,7 @@ use crate::seen_round::sees;
 use crate::turns::{about_y, half};
 use ludwig_kernel::{Body, Fineness, Seen, Unseen, seen};
 use ludwig_math::area::Span;
+use ludwig_math::free::Free;
 use ludwig_math::transform::{Frame, Transform};
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
 use proptest::prelude::*;
@@ -24,9 +25,10 @@ fn look(b: &Body, round: Option<f64>) -> Vec<Seen> {
 
 /// How long all lines are together.
 fn long(lines: &[Seen], hidden: bool) -> f64 {
-    let one = |l: &Seen| match l.arc {
-        None => l.ends[0].distance(l.ends[1]),
-        Some((c, ccw)) => {
+    let one = |l: &Seen| match l.span {
+        Span::Line => l.ends[0].distance(l.ends[1]),
+        Span::Free { way } => Free::through(l.ends[0], way, l.ends[1]).length(),
+        Span::Arc { center: c, ccw } => {
             let (a, b) = (l.ends[0] - c, l.ends[1] - c);
             let turn = a.cross(b).atan2(a.dot(b)) * if ccw { 1.0 } else { -1.0 };
             a.length() * if turn > 0.0 { turn } else { turn + 2.0 * PI }
@@ -47,7 +49,7 @@ fn a_ball_a_cone_and_a_ring_are_seen_as_their_outlines() {
     for k in 0..16 {
         let way = Some(f64::from(k) * PI / 8.0);
         let lines = look(&ball, way);
-        assert!(lines.iter().all(|l| !l.hidden && l.arc.is_some()), "{lines:?}");
+        assert!(lines.iter().all(|l| !l.hidden && l.span != Span::Line), "{lines:?}");
         close(long(&lines, false), 10.0 * PI);
         let lines = look(&cone, way);
         close(long(&lines, false), 16.0);

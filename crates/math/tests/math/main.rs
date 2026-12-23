@@ -4,4 +4,5 @@ mod crossings;
 mod determinism;
 mod exact_predicates;
 mod free;
+mod oval;
 mod properties;

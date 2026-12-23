@@ -5,9 +5,10 @@
 //! on both its sides. Nothing is asked at a border, where the answer would hang on rounding. Of lines that lie on each
 //! other the nearest is kept. What lies before the plane is cut away, and the cut hides what is behind it.
 //!
-//! An arc seen at a slant would be a part of an ellipse. It is refused by name until an edge can be one (K3). A turned face is
-//! seen along its axis or square to it.
+//! An arc seen at a slant is a part of an ellipse. A turned face is seen along its axis or square to it; at a slant it is
+//! refused by name.
 
+mod oval;
 mod turned;
 
 use crate::body::{Body, Course};
@@ -17,9 +18,11 @@ use crate::section::Unclear;
 use crate::surface::{Flat, SLANT, across, covers, holds, rolled};
 use ludwig_math::area::{Span, loop_crossings};
 use ludwig_math::curve::{Arc3, Circle2, Line2, Plane};
+use ludwig_math::free::Free;
 use ludwig_math::intersect::{Hits2, LineLine2, circle_circle_2d, line_circle_2d, line_line_2d};
 use ludwig_math::interval::Box3;
-use ludwig_math::num::{atan2, normalize_angle};
+use ludwig_math::num::{atan2, normalize_angle, sin};
+use ludwig_math::oval::Other;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{RESOLUTION, Tol};
 use ludwig_math::transform::{Frame, Transform};
@@ -27,7 +30,7 @@ use ludwig_math::vec::{Dir2, Dir3, Point2, Point3, Vec2, Vec3};
 use std::f64::consts::{PI, TAU};
 use std::fmt;
 
-/// A line of the view, or an arc, seen or hidden all along.
+/// A line of the view, or a part of a circle or an ellipse, seen or hidden all along.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Seen {
     /// Which of the bodies, and the two faces it lies between; the outline of a round face names that face twice.
@@ -35,15 +38,15 @@ pub struct Seen {
     pub faces: [usize; 2],
     /// In the view's own x and y.
     pub ends: [Point2; 2],
-    /// The centre of an arc, and whether it runs counter-clockwise.
-    pub arc: Option<(Point2, bool)>,
+    /// How it goes from the one to the other.
+    pub span: Span,
     pub hidden: bool,
 }
 
 /// Why bodies cannot be drawn from a side.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unseen {
-    /// This round face is looked at neither along its axis nor square to it.
+    /// This turned face is looked at neither along its axis nor square to it.
     Slanting { body: usize, face: usize },
     /// The plane of the view goes through this body and does not cut it.
     Uncut { body: usize, why: Unclear },
@@ -109,8 +112,7 @@ pub fn seen(bodies: &[(&Body, Transform)], view: &Frame) -> Result<Vec<Seen>, Un
             _ => piece.from,
         };
         open = Some((piece.of, from, piece.to));
-        let arc = s.bend.map(|b| (b.circle.center, b.sweep > 0.0));
-        lines.push(Seen { body: s.body, faces: s.faces, ends: [s.at(from), s.at(piece.to)], arc, hidden });
+        lines.push(Seen { body: s.body, faces: s.faces, ends: [s.at(from), s.at(piece.to)], span: s.span(), hidden });
     }
     Ok(lines)
 }
@@ -127,11 +129,14 @@ struct Strand {
 }
 
 #[derive(Clone, Copy)]
-struct Bend {
-    circle: Circle2,
-    from: f64,
-    /// Counter-clockwise above zero.
-    sweep: f64,
+enum Bend {
+    Round {
+        circle: Circle2,
+        from: f64,
+        /// Counter-clockwise above zero.
+        sweep: f64,
+    },
+    Oval(Free),
 }
 
 /// How near the eye a strand is, above zero before the plane of the view.
@@ -143,6 +148,11 @@ enum Depth {
         radius: f64,
         along: [f64; 2],
         near: bool,
+    },
+    /// An arc seen at a slant: its centre's depth, and how much nearer it is a quarter turn on from the long axis.
+    Swing {
+        centre: f64,
+        rise: f64,
     },
 }
 
@@ -156,14 +166,27 @@ impl Strand {
         match self.bend {
             _ if t == 0.0 => self.ends[0],
             _ if t == 1.0 => self.ends[1],
-            Some(b) => b.circle.at(b.from + b.sweep * t),
+            Some(Bend::Round { circle, from, sweep }) => circle.at(from + sweep * t),
+            Some(Bend::Oval(oval)) => oval.at(t),
             None => self.ends[0].lerp(self.ends[1], t),
+        }
+    }
+
+    fn span(&self) -> Span {
+        match self.bend {
+            Some(Bend::Round { circle, sweep, .. }) => Span::Arc { center: circle.center, ccw: sweep > 0.0 },
+            Some(Bend::Oval(oval)) => Span::Free { way: oval.way() },
+            None => Span::Line,
         }
     }
 
     fn depth(&self, t: f64) -> f64 {
         let mix = |[a, b]: [f64; 2]| a + (b - a) * t;
         match self.depth {
+            Depth::Swing { centre, rise } => {
+                let Some(Bend::Oval(oval)) = self.bend else { return centre };
+                centre + rise * sin(oval.from() + oval.sweep() * t)
+            }
             Depth::Straight(ends) => mix(ends),
             Depth::Round { centre, radius, along, near } => {
                 let w = mix(along);
@@ -174,13 +197,18 @@ impl Strand {
     }
 
     fn length(&self) -> f64 {
-        self.bend.map_or_else(|| self.ends[0].distance(self.ends[1]), |b| b.circle.radius * b.sweep.abs())
+        match &self.bend {
+            Some(Bend::Round { circle, sweep, .. }) => circle.radius * sweep.abs(),
+            Some(Bend::Oval(oval)) => oval.length(),
+            None => self.ends[0].distance(self.ends[1]),
+        }
     }
 
     /// Square to it at a place, of length one.
     fn aside(&self, t: f64) -> Vec2 {
         let v = match self.bend {
-            Some(b) => self.at(t) - b.circle.center,
+            Some(Bend::Round { circle, .. }) => self.at(t) - circle.center,
+            Some(Bend::Oval(oval)) => oval.tangent(t).vec().perp(),
             None => (self.ends[1] - self.ends[0]).perp(),
         };
         v * (1.0 / v.length())
@@ -190,15 +218,19 @@ impl Strand {
     fn on(&self, p: Point2) -> Option<f64> {
         let long = self.length();
         let t = match self.bend {
-            Some(b) => {
-                let r = p - b.circle.center;
-                if (r.length() - b.circle.radius).abs() > NEAR {
+            Some(Bend::Round { circle, from, sweep }) => {
+                let r = p - circle.center;
+                if (r.length() - circle.radius).abs() > NEAR {
                     return None;
                 }
-                let turn = normalize_angle((atan2(r.y, r.x) - b.from) * b.sweep.signum());
+                let turn = normalize_angle((atan2(r.y, r.x) - from) * sweep.signum());
                 // Just before its start is not nearly a whole turn on.
-                let turn = if turn > 0.5 * (TAU + b.sweep.abs()) { turn - TAU } else { turn };
-                turn / b.sweep.abs()
+                let turn = if turn > 0.5 * (TAU + sweep.abs()) { turn - TAU } else { turn };
+                turn / sweep.abs()
+            }
+            Some(Bend::Oval(oval)) => {
+                let (t, at) = oval.nearest(p);
+                return (at.distance(p) <= NEAR).then_some(t);
             }
             None => {
                 let d = self.ends[1] - self.ends[0];
@@ -219,6 +251,10 @@ impl Strand {
                 let w = ((radius - centre) * (radius + centre)).sqrt();
                 [w, -w].map(|w| (w - a) / (b - a)).to_vec()
             }
+            Depth::Swing { centre, rise } => match &self.bend {
+                Some(Bend::Oval(oval)) => oval::level(oval, centre, rise),
+                _ => vec![],
+            },
             _ => vec![],
         }
     }
@@ -234,14 +270,21 @@ impl Strand {
 
     fn bounds(&self) -> Box3 {
         let mut b = Box3::around(self.ends.map(|p| Point3::new(p.x, p.y, 0.0))).expect("two points");
-        if let Some(bend) = self.bend {
-            for quarter in 0..4 {
-                let angle = 0.5 * PI * f64::from(quarter);
-                if normalize_angle((angle - bend.from) * bend.sweep.signum()) <= bend.sweep.abs() {
-                    let p = bend.circle.at(angle);
-                    b = b.with(Point3::new(p.x, p.y, 0.0));
+        let mut with = |p: Point2| b = b.with(Point3::new(p.x, p.y, 0.0));
+        match &self.bend {
+            Some(Bend::Round { circle, from, sweep }) => {
+                for quarter in 0..4 {
+                    let angle = 0.5 * PI * f64::from(quarter);
+                    if normalize_angle((angle - from) * sweep.signum()) <= sweep.abs() {
+                        with(circle.at(angle));
+                    }
                 }
             }
+            Some(Bend::Oval(oval)) => {
+                let own = oval.bbox();
+                [own.min, own.max].into_iter().for_each(with);
+            }
+            None => {}
         }
         b
     }
@@ -269,7 +312,7 @@ fn meetings(all: &[Strand]) -> (Vec<Vec<f64>>, Vec<Vec<usize>>) {
     for (i, j) in close(&boxes, &boxes).into_iter().filter(|(i, j)| i < j) {
         let (a, b) = (&all[i], &all[j]);
         let mut met = false;
-        for p in crossings(a, b).into_iter().flatten().chain(a.ends).chain(b.ends) {
+        for p in crossings(a, b).into_iter().chain(a.ends).chain(b.ends) {
             if let (Some(s), Some(t)) = (a.on(p), b.on(p)) {
                 cuts[i].push(s);
                 cuts[j].push(t);
@@ -291,25 +334,35 @@ fn meetings(all: &[Strand]) -> (Vec<Vec<f64>>, Vec<Vec<usize>>) {
     (cuts, beside)
 }
 
-/// Where the lines or circles two strands run on meet.
-fn crossings(a: &Strand, b: &Strand) -> [Option<Point2>; 2] {
+/// Where the lines, circles or ellipses two strands run on meet, and with an ellipse a few places more.
+fn crossings(a: &Strand, b: &Strand) -> Vec<Point2> {
     let line = |s: &Strand| Line2::through(s.ends[0], s.ends[1]);
-    let hits = match (a.bend, b.bend) {
+    let hits = match (&a.bend, &b.bend) {
         (None, None) => {
-            let (Some(k), Some(l)) = (line(a), line(b)) else { return [None; 2] };
+            let (Some(k), Some(l)) = (line(a), line(b)) else { return vec![] };
             return match line_line_2d(&k, &l, Tol::RESOLUTION) {
-                LineLine2::Point { at, .. } => [Some(at), None],
-                _ => [None; 2],
+                LineLine2::Point { at, .. } => vec![at],
+                _ => vec![],
             };
         }
-        (Some(c), None) => line(b).map(|l| line_circle_2d(&l, &c.circle, Tol::RESOLUTION)),
-        (None, Some(c)) => line(a).map(|l| line_circle_2d(&l, &c.circle, Tol::RESOLUTION)),
-        (Some(c), Some(d)) => Some(circle_circle_2d(&c.circle, &d.circle, Tol::RESOLUTION)),
+        (Some(Bend::Round { circle, .. }), None) => line(b).map(|l| line_circle_2d(&l, circle, Tol::RESOLUTION)),
+        (None, Some(Bend::Round { circle, .. })) => line(a).map(|l| line_circle_2d(&l, circle, Tol::RESOLUTION)),
+        (Some(Bend::Round { circle, .. }), Some(Bend::Round { circle: other, .. })) => {
+            Some(circle_circle_2d(circle, other, Tol::RESOLUTION))
+        }
+        (Some(oval), other) | (other, Some(oval)) => {
+            let other = match other {
+                Some(bend) => bend.whole().map(Other::Oval),
+                None => line(if a.bend.is_none() { a } else { b }).map(Other::Line),
+            };
+            let (Some(oval), Some(other)) = (oval.whole(), other) else { return vec![] };
+            return oval.meets(&other);
+        }
     };
     match hits {
-        Some(Hits2::Tangent(p)) => [Some(p), None],
-        Some(Hits2::Two(p, q)) => [Some(p), Some(q)],
-        _ => [None; 2],
+        Some(Hits2::Tangent(p)) => vec![p],
+        Some(Hits2::Two(p, q)) => vec![p, q],
+        _ => vec![],
     }
 }
 
@@ -373,8 +426,7 @@ impl<'a> Placed<'a> {
             match course {
                 Course::Straight(ends) => all.push(Strand::line(number, j.faces, ends.map(|p| to.apply_point(p)))),
                 Course::Round(arc) => {
-                    let round = round(number, j.faces, arc, &to, eye);
-                    all.extend(round.ok_or(Unseen::Slanting { body: number, face: j.faces[0] })?);
+                    all.extend(round(number, j.faces, arc, &to, eye));
                 }
             }
         }
@@ -384,7 +436,7 @@ impl<'a> Placed<'a> {
                 all.extend(lines.ok_or(Unseen::Slanting { body: number, face })?);
             }
             if let Surface::Cylinder(c) = &f.surface {
-                let lines = outline(c, &placed.flats[face], eye).ok_or(Unseen::Slanting { body: number, face })?;
+                let lines = outline(c, &placed.flats[face], eye);
                 all.extend(lines.into_iter().map(|l| Strand::line(number, [face; 2], l.map(|p| to.apply_point(p)))));
             }
         }
@@ -405,9 +457,10 @@ impl<'a> Placed<'a> {
             for (i, arc) in l.arcs.iter().enumerate() {
                 let ends = [points[i], points[(i + 1) % points.len()]];
                 let bend = arc.map(|a| bend(&a, to, ends));
-                spans.push(bend.map_or(Span::Line, |b| Span::Arc { center: b.circle.center, ccw: b.sweep > 0.0 }));
                 let depth = Depth::Straight([0.0; 2]);
-                all.push(Strand { body: number, faces: [l.faces[i]; 2], ends, bend, depth, cut: true });
+                let strand = Strand { body: number, faces: [l.faces[i]; 2], ends, bend, depth, cut: true };
+                spans.push(strand.span());
+                all.push(strand);
             }
             self.cut.push(Flat { points, spans, closed: true });
         }
@@ -491,12 +544,12 @@ fn bend(arc: &Arc3, to: &Transform, ends: [Point2; 2]) -> Bend {
     let (from, mid) = (ends[0] - center, flat(to.apply_point(arc.middle())) - center);
     // Its middle lies less than half a turn on.
     let sweep = if from.cross(mid) > 0.0 { arc.sweep } else { -arc.sweep };
-    Bend { circle: Circle2 { center, radius: arc.circle.radius }, from: atan2(from.y, from.x), sweep }
+    Bend::Round { circle: Circle2 { center, radius: arc.circle.radius }, from: atan2(from.y, from.x), sweep }
 }
 
-/// The strands of an arc: one that is seen face on, or straight ones when it is seen edge on, each all near or all far.
-/// `None` when it is seen at a slant.
-fn round(body: usize, faces: [usize; 2], arc: &Arc3, to: &Transform, eye: Vec3) -> Option<Vec<Strand>> {
+/// The strands of an arc: one when it is seen face on or at a slant, or straight ones when it is seen edge on, each all
+/// near or all far.
+fn round(body: usize, faces: [usize; 2], arc: &Arc3, to: &Transform, eye: Vec3) -> Vec<Strand> {
     let frame = &arc.circle.frame;
     let place = |angle: f64| to.apply_point(arc.at(angle));
     let across = frame.z().vec().cross(eye);
@@ -504,10 +557,10 @@ fn round(body: usize, faces: [usize; 2], arc: &Arc3, to: &Transform, eye: Vec3) 
         let [a, b] = [place(0.0), place(arc.sweep)];
         let ends = [flat(a), flat(b)];
         let depth = Depth::Straight([a.z, b.z]);
-        return Some(vec![Strand { body, faces, ends, bend: Some(bend(arc, to, ends)), depth, cut: false }]);
+        return vec![Strand { body, faces, ends, bend: Some(bend(arc, to, ends)), depth, cut: false }];
     }
-    if frame.z().vec().dot(eye).abs() > SLANT {
-        return None;
+    if !oval::thin(arc, eye) {
+        return vec![oval::strand(body, faces, arc, to, eye, across)];
     }
     let turn = atan2(across.dot(frame.y().vec()), across.dot(frame.x().vec()));
     let mut stops: Vec<f64> = [turn, turn + PI].into_iter().map(normalize_angle).filter(|a| *a < arc.sweep).collect();
@@ -521,21 +574,17 @@ fn round(body: usize, faces: [usize; 2], arc: &Arc3, to: &Transform, eye: Vec3) 
         let depth = Depth::Round { centre, radius: arc.circle.radius, along, near };
         Strand { body, faces, ends: ends.map(flat), bend: None, depth, cut: false }
     };
-    Some(stops.windows(2).map(strand).collect())
+    stops.windows(2).map(strand).collect()
 }
 
-/// The upright lines along which a round face turns away from the eye, in the body's coordinates. `None` when it is seen at
-/// a slant.
-fn outline(c: &Cylinder, flats: &[Flat], eye: Vec3) -> Option<Vec<[Point3; 2]>> {
+/// The upright lines along which a round face turns away from the eye, in the body's coordinates.
+fn outline(c: &Cylinder, flats: &[Flat], eye: Vec3) -> Vec<[Point3; 2]> {
     let across_eye = c.axis.z().vec().cross(eye);
     if across_eye.length() <= SLANT {
-        return Some(vec![]);
-    }
-    if c.axis.z().vec().dot(eye).abs() > SLANT {
-        return None;
+        return vec![];
     }
     let mut lines = vec![];
-    let (least, most) = across(&flats[0])?;
+    let Some((least, most)) = across(&flats[0]) else { return lines };
     let turn = atan2(across_eye.dot(c.axis.y().vec()), across_eye.dot(c.axis.x().vec()));
     for angle in [turn, turn + PI] {
         let x = angle * c.radius * c.way();
@@ -552,7 +601,7 @@ fn outline(c: &Cylinder, flats: &[Flat], eye: Vec3) -> Option<Vec<[Point3; 2]>> 
         sort_by(&mut hits, f64::total_cmp);
         lines.extend(hits.chunks_exact(2).map(|h| [h[0], h[1]].map(|y| rolled(c, Point2::new(x, y)))));
     }
-    Some(lines)
+    lines
 }
 
 /// For each piece whether it is covered on both its sides.

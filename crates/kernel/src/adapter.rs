@@ -13,13 +13,14 @@ use ludwig_geometry::DVec2;
 use ludwig_geometry::kernel::{
     self, BackendInfo, Bounds, Combine, Combined, CurveKind, Deflection, DisplayMesh, EdgeInfo, FaceInfo, FaceSource,
     KernelAdapter, KernelError, KernelErrorCode as Code, MassProps, MeasurementMethod, NotSeen, SectionLoop,
-    SectionPlane, SeenLine, ShapeKey, StepRead, StepWrite, Surface, Validity,
+    SectionPlane, SeenCourse, SeenLine, ShapeKey, StepRead, StepWrite, Surface, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile};
 use ludwig_geometry::units::{LengthUnit, PositiveDepthMm};
 use ludwig_math::area::Span;
 use ludwig_math::curve::{Arc3, Plane};
+use ludwig_math::free::Way;
 use ludwig_math::tol::{RESOLUTION, Tol};
 use ludwig_math::transform::{Frame, Transform};
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
@@ -318,7 +319,14 @@ impl KernelAdapter for SolidKernel {
             of: l.body,
             faces: l.faces,
             ends: l.ends.map(flat),
-            arc: l.arc.map(|(c, ccw)| (flat(c), ccw)),
+            course: match l.span {
+                Span::Line => SeenCourse::Line,
+                Span::Arc { center, ccw } => SeenCourse::Arc { center: flat(center), ccw },
+                Span::Free { way: Way::Ellipse { center, long, ratio, ccw } } => {
+                    SeenCourse::Ellipse { center: flat(center), long: [long.x, long.y], ratio, ccw }
+                }
+                Span::Free { way: Way::Cubic { .. } } => unreachable!("no view has a cubic"),
+            },
             hidden: l.hidden,
         };
         Ok(lines.into_iter().map(line).collect())
