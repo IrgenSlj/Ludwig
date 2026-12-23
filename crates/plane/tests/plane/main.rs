@@ -22,6 +22,7 @@ mod region;
 mod shapes;
 mod smooth;
 mod snap;
+mod snip;
 mod straight_shapes;
 mod tangent_radius;
 mod tangent_three;

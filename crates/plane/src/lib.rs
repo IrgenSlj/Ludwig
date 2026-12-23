@@ -51,4 +51,5 @@ pub mod region;
 pub mod shapes;
 pub mod smooth;
 pub mod snap;
+pub mod snip;
 pub mod tangent;
