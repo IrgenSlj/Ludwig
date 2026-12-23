@@ -130,7 +130,7 @@ impl FromJson for Command {
             Verb::Text => Command::Text { text: f.req("text")?, width: f.opt("width")? },
             Verb::Finish => Command::Finish,
             Verb::Cancel => Command::Cancel,
-            Verb::Resize => Command::Resize { width: f.req("width")?, height: f.req("height")? },
+            Verb::Resize => Command::Resize { width: f.req("width")?, height: f.req("height")?, from: f.opt("from")? },
             Verb::Zoom => Command::Zoom { k: f.req("k")? },
             Verb::PanView => Command::PanView { dx: f.req("dx")?, dy: f.req("dy")? },
             Verb::Home => Command::Home,

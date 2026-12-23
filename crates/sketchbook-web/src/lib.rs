@@ -195,6 +195,46 @@ pub extern "C" fn pad_answer(len: u32) -> u32 {
     with(|b| b.answer(len as usize))
 }
 
+/// Has another 2D view of the window show a sheet (`Bridge::pane_show`), its id in the first `len` bytes of the buffer.
+#[cfg(feature = "drafting")]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pane_show(i: u32, len: u32, width: f64, height: f64) -> u32 {
+    with(|b| b.pane_show(i, len as usize, width, height))
+}
+
+#[cfg(feature = "drafting")]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pane_scene(i: u32) -> u32 {
+    with(|b| b.pane_scene(i))
+}
+
+#[cfg(feature = "drafting")]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pane_view(i: u32) -> u32 {
+    with(|b| b.pane_view(i))
+}
+
+#[cfg(feature = "drafting")]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pane_wheel(i: u32, x: f64, y: f64, dx: f64, dy: f64, mods: u32) {
+    with(|b| {
+        b.pane_wheel(i, x, y, dx, dy, mods);
+        0
+    });
+}
+
+/// Works on what the view shows (`Bridge::pane_work`); returns effect bits.
+#[cfg(feature = "drafting")]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pane_work(i: u32) -> u32 {
+    with(|b| b.pane_work(i))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

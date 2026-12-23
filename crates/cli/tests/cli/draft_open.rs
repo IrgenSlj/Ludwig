@@ -207,7 +207,7 @@ impl Program {
         std::thread::spawn(move || {
             let catalogue = Catalogue::with(&ludwig_drafting::ENTRIES);
             let mut pad = Pad::new(Config { project: String::new(), seed, epoch_ms: 1.0e12, catalogue });
-            pad.command(Act::Resize { width: 800.0, height: 600.0 }).unwrap();
+            pad.command(Act::Resize { width: 800.0, height: 600.0, from: None }).unwrap();
             pad.command(Act::Load { book: got.body }).unwrap();
             let ink = pad.book().sheets.iter().find(|s| !s.head.locked && !s.head.meta.deleted).unwrap().id();
             pad.command(Act::Select { sheet: ink.0 }).unwrap();

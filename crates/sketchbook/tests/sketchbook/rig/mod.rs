@@ -29,7 +29,7 @@ impl Rig {
     /// A rig whose session offers `catalogue`.
     pub fn with(catalogue: Catalogue) -> Self {
         let mut pad = Pad::new(Config { project: "test".into(), seed: 7, epoch_ms: 1.0e12, catalogue });
-        pad.command(Command::Resize { width: 800.0, height: 600.0 }).unwrap();
+        pad.command(Command::Resize { width: 800.0, height: 600.0, from: None }).unwrap();
         pad.take_scene();
         Self {
             pad,

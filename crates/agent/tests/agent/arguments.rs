@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 fn pad() -> Pad {
     let catalogue = Catalogue::with(&ludwig_drafting::ENTRIES);
     let mut pad = Pad::new(Config { project: "test".into(), seed: 7, epoch_ms: 1.0e12, catalogue });
-    pad.command(Command::Resize { width: 800.0, height: 600.0 }).unwrap();
+    pad.command(Command::Resize { width: 800.0, height: 600.0, from: None }).unwrap();
     pad
 }
 

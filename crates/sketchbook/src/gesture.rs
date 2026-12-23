@@ -15,6 +15,8 @@
 
 use crate::taps::{Latch, LiftOn, PenStep, Pointer, TAP_GAP_MS, TapRules, Taps};
 use crate::{Point2, Vec2};
+use ludwig_book::view::Viewport;
+use ludwig_book::within::Within;
 
 /// How long a timer tick waits past a series' gap before settling it, ms: a bound on how late a press may reach the
 /// pad after the time it carries (a busy page, a frame being drawn).
@@ -114,6 +116,28 @@ pub enum ViewMove {
     Pan(Vec2),
     /// Zoom by `k` about a screen point.
     Zoom { about: Point2, k: f64 },
+}
+
+impl ViewMove {
+    /// A wheel or trackpad scroll at a screen point: Ctrl zooms about the point, otherwise the sheet pans.
+    pub(crate) fn wheel(at: Point2, delta: Point2, mods: Mods) -> Self {
+        if mods.ctrl {
+            let k = 1.0 + delta.y.abs() * 0.002;
+            Self::Zoom { about: at, k: if delta.y < 0.0 { k } else { 1.0 / k } }
+        } else {
+            Self::Pan(Vec2::new(-delta.x, -delta.y))
+        }
+    }
+
+    /// The view after the move.
+    pub(crate) fn of(self, view: Viewport) -> Viewport {
+        match self {
+            Self::Pan(d) => view.pan(d),
+            Self::Zoom { about, k } => {
+                view.zoom_about(about, k.within(1e-6 / view.px_per_unit, 1e6 / view.px_per_unit))
+            }
+        }
+    }
 }
 
 /// What the recognizer reports.

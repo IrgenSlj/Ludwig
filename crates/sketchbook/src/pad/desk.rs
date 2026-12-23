@@ -13,7 +13,7 @@ use crate::gesture::{Button, Phase, Point, PointerInput};
 use crate::instrument::{self, BAND_PX, Desk, Edge, Held, On, Place, Reading, Scope, look};
 use crate::taps::{Pointer, Taps};
 use crate::tool::Event;
-use crate::{Dir2, Point2};
+use crate::{Dir2, Point2, Vec2};
 use ludwig_book::ground;
 use ludwig_book::model::{EdgeAlignment, EdgeInk, Guide};
 
@@ -147,9 +147,9 @@ impl Pad {
     /// comes to the top, and into view.
     pub(super) fn lay(&mut self, kind: instrument::Kind) {
         let scope = self.scope();
-        let size = self.view.at.to_vec() * 2.0;
-        let seen = [Point2::ORIGIN, Point2::new(size.x, 0.0), Point2::ORIGIN + size, Point2::new(0.0, size.y)]
-            .map(|c| self.view.to_sheet(c));
+        let half = self.room * 0.5;
+        let seen = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+            .map(|(x, y)| self.view.to_sheet(self.view.at + Vec2::new(half.x * x, half.y * y)));
         let lo = seen.iter().fold(seen[0], |a, c| Point2::new(a.x.min(c.x), a.y.min(c.y)));
         let hi = seen.iter().fold(seen[0], |a, c| Point2::new(a.x.max(c.x), a.y.max(c.y)));
         self.instruments.desk.lay(kind, self.view.centre, (lo, hi), &scope);

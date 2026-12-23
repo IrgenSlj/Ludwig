@@ -48,7 +48,7 @@ pub(super) fn pad() -> Pad {
     let mut pad = Pad::new(config);
     pad.follow_with(ludwig_engine::cut::follower(Box::new(ludwig_kernel::SolidKernel::default())));
     // A host with no screen: the view only sets the scale a path records for its pen.
-    pad.command(Command::Resize { width: 800.0, height: 600.0 }).expect("a view has a size");
+    pad.command(Command::Resize { width: 800.0, height: 600.0, from: None }).expect("a view has a size");
     pad
 }
 

@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 fn answers(input: &[u8]) -> Vec<Value> {
     let catalogue = Catalogue::with(&ludwig_drafting::ENTRIES);
     let mut pad = Pad::new(Config { project: "test".into(), seed: 7, epoch_ms: 1.0e12, catalogue });
-    pad.command(Command::Resize { width: 800.0, height: 600.0 }).unwrap();
+    pad.command(Command::Resize { width: 800.0, height: 600.0, from: None }).unwrap();
     let mut doc = PadDocument::new(&mut pad);
     let mut server = Server::new(&ludwig_drafting::ARGUMENTS, Approval::Checked);
     let mut output = Vec::new();

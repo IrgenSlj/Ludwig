@@ -4,9 +4,9 @@
 //! drive the pad the same way. Its wire form is read by [`super::envelope`].
 
 use super::{Effects, Pad, Prefs, ProposalRefusal, Relayer, Restyle};
-use crate::Point2;
 use crate::taps::{LiftOn, TAP_GAP_RANGE};
 use crate::tool::{Act, Style};
+use crate::{Point2, Vec2};
 use ludwig_book::edit;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::Value;
@@ -66,10 +66,12 @@ pub enum Command {
     Finish,
     /// Escape: drop what is in progress; else take away the instrument whose turn it is.
     Cancel,
-    /// The canvas has this size in screen px; the sheet point at its centre stays there.
+    /// What is worked on has this size in screen px, its top left this far into the canvas (`[0, 0]` when left out); the
+    /// sheet point in its middle stays there.
     Resize {
         width: f64,
         height: f64,
+        from: Option<Point2>,
     },
     /// Zoom about the canvas centre.
     Zoom {
@@ -326,11 +328,13 @@ impl Pad {
             Command::Text { text, width } => self.act(&Act::Text { text, width }),
             Command::Finish => self.enter(),
             Command::Cancel => self.esc(),
-            Command::Resize { width, height } => {
-                if !(width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0) {
+            Command::Resize { width, height, from } => {
+                let from = from.unwrap_or_default();
+                if !(width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0 && from.is_finite()) {
                     return Err(PadError::Invalid("a canvas needs a positive size"));
                 }
-                self.view.at = Point2::new(width / 2.0, height / 2.0);
+                self.room = Vec2::new(width, height);
+                self.view.at = from + self.room * 0.5;
                 self.changed.view = true;
             }
             Command::Zoom { k } => {

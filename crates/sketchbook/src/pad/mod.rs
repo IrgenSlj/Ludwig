@@ -22,6 +22,7 @@ mod layers;
 mod life;
 mod mode;
 mod near;
+mod pane;
 mod paper;
 mod prefs;
 mod prints;
@@ -37,6 +38,7 @@ pub(crate) use group::{dissolve_call, tie_call};
 pub use layers::{Filed, LayerView, LayersView, Relayer};
 pub use life::hosted;
 pub use mode::{ModeState, ModeView};
+pub use pane::Pane;
 pub(crate) use paper::setup_call;
 pub use paper::{CUSTOM, ENDLESS, Restyle};
 pub use prefs::{Blank, Prefs};
@@ -54,7 +56,6 @@ use ludwig_book::edit::{self, Edit, Follower, History, Stamp};
 use ludwig_book::layer::{LayerId, Own};
 use ludwig_book::model::{Anchor, Book, SheetId, SheetKind};
 use ludwig_book::view::{CSS_PX_PER_MM, Viewport};
-use ludwig_book::within::Within;
 use ludwig_ops::modes::{Mode, Program};
 
 /// How a pad starts.
@@ -121,6 +122,8 @@ pub struct Pad {
     scene: Scene,
     sheet: SheetId,
     view: Viewport,
+    /// The size of what is worked on, screen px; its middle is at `view.at`.
+    room: Vec2,
     lift: LiftOn,
     stabilization: Option<u32>,
     recognizer: Recognizer,
@@ -206,6 +209,7 @@ impl Pad {
             scene: Scene::new(),
             sheet: SheetId("sheet-1".into()),
             view: Viewport::new(Point2::default(), Point2::default(), CSS_PX_PER_MM),
+            room: Vec2::ZERO,
             lift: LiftOn::default(),
             stabilization: None,
             recognizer: Recognizer::new(LiftOn::default()),
@@ -369,13 +373,7 @@ impl Pad {
     /// A wheel or trackpad scroll at a screen point: Ctrl zooms about the point, otherwise the sheet pans.
     pub fn wheel(&mut self, at: Point2, delta: Point2, mods: Mods, t_ms: f64) -> Effects {
         self.now_ms = self.now_ms.max(t_ms);
-        let step = if mods.ctrl {
-            let k = 1.0 + delta.y.abs() * 0.002;
-            ViewMove::Zoom { about: at, k: if delta.y < 0.0 { k } else { 1.0 / k } }
-        } else {
-            ViewMove::Pan(Vec2::new(-delta.x, -delta.y))
-        };
-        self.move_view(step);
+        self.move_view(ViewMove::wheel(at, delta, mods));
         let mut gestures = std::mem::take(&mut self.gestures);
         self.recognizer.tick(t_ms, &mut gestures);
         self.dispatch(&mut gestures);
@@ -394,13 +392,7 @@ impl Pad {
     }
 
     fn move_view(&mut self, m: ViewMove) {
-        self.view = match m {
-            ViewMove::Pan(d) => self.view.pan(d),
-            ViewMove::Zoom { about, k } => {
-                let k = k.within(1e-6 / self.view.px_per_unit, 1e6 / self.view.px_per_unit);
-                self.view.zoom_about(about, k)
-            }
-        };
+        self.view = m.of(self.view);
         self.changed.view = true;
         self.changed.chrome = true; // the shown scale
     }

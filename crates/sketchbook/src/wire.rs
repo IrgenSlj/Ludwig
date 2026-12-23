@@ -51,7 +51,7 @@
 
 use crate::gesture::{Button, Mods, Phase, PointerInput, Resting};
 use crate::instrument::Coat;
-use crate::pad::{Command, Config, Effects, Pad, Request};
+use crate::pad::{Command, Config, Effects, Pad, Pane, Request};
 use crate::scene::Delta;
 use crate::taps::Pointer;
 use crate::{Dir2, Point2, Vec2};
@@ -361,15 +361,20 @@ impl RawInput {
 /// again after each call, since it may have moved.
 pub struct Bridge {
     pad: Pad,
+    /// The other 2D views in the window, by the number the page gives each (W3).
+    panes: Vec<Pane>,
     io: Vec<u8>,
 }
+
+/// Four views at most share a window, and one of them is the pad's own.
+const MOST_PANES: usize = 3;
 
 /// Returned by [`Bridge::command`] for a refused command; the reason is in the buffer.
 pub const REFUSED: u32 = 1 << 31;
 
 impl Bridge {
     pub fn new(config: Config) -> Self {
-        Self { pad: Pad::new(config), io: vec![0; 64 * 1024] }
+        Self { pad: Pad::new(config), panes: Vec::new(), io: vec![0; 64 * 1024] }
     }
 
     pub fn pad(&self) -> &Pad {
@@ -507,8 +512,62 @@ impl Bridge {
 
     /// Writes the view transform as six little-endian f64 (see [`ludwig_book::view::Viewport::matrix`]); returns 48.
     pub fn view(&mut self) -> u32 {
-        let bytes: Vec<u8> = self.pad.view().iter().flat_map(|v| v.to_le_bytes()).collect();
+        self.put_matrix(self.pad.view())
+    }
+
+    fn put_matrix(&mut self, matrix: [f64; 6]) -> u32 {
+        let bytes: Vec<u8> = matrix.iter().flat_map(|v| v.to_le_bytes()).collect();
         self.put(&bytes)
+    }
+
+    /// The place of the pane of that number, which is made when it is first asked for.
+    fn pane(&mut self, i: u32) -> usize {
+        let i = (i as usize).min(MOST_PANES - 1);
+        if self.panes.len() <= i {
+            self.panes.resize_with(i + 1, Pane::default);
+        }
+        i
+    }
+
+    /// Has pane `i` show the sheet named in the first `len` bytes of the buffer, this large. Returns 1, or 0 where the book
+    /// has no such sheet.
+    pub fn pane_show(&mut self, i: u32, len: usize, width: f64, height: f64) -> u32 {
+        let Ok(sheet) = self.text(len).map(str::to_owned) else { return 0 };
+        let i = self.pane(i);
+        self.panes[i].resize(width, height);
+        u32::from(self.panes[i].show(&self.pad, &sheet))
+    }
+
+    /// Writes pane `i`'s scene changes since the last call, as [`Bridge::scene`]; returns their length, 0 for none.
+    pub fn pane_scene(&mut self, i: u32) -> u32 {
+        let i = self.pane(i);
+        let delta = self.panes[i].take_scene(&self.pad);
+        self.io.clear();
+        if !delta.is_empty() {
+            encode(&delta, &mut self.io);
+        }
+        u32::try_from(self.io.len()).expect("outputs fit in u32")
+    }
+
+    /// Writes pane `i`'s view transform, as [`Bridge::view`].
+    pub fn pane_view(&mut self, i: u32) -> u32 {
+        let i = self.pane(i);
+        let matrix = self.panes[i].view();
+        self.put_matrix(matrix)
+    }
+
+    /// A scroll over pane `i`.
+    pub fn pane_wheel(&mut self, i: u32, x: f64, y: f64, dx: f64, dy: f64, mods: u32) {
+        if [x, y, dx, dy].iter().all(|v| v.is_finite()) {
+            let i = self.pane(i);
+            self.panes[i].wheel(Point2::new(x, y), Point2::new(dx, dy), Mods::from_bits(mods));
+        }
+    }
+
+    /// Works on what pane `i` shows, and has it show what was worked on ([`Pad::work_in`]); returns the effects' bits.
+    pub fn pane_work(&mut self, i: u32) -> u32 {
+        let i = self.pane(i);
+        self.pad.work_in(&mut self.panes[i]).bits()
     }
 
     /// Effects as bits, for a client that wants everything once (start, after a reload).

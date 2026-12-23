@@ -25,7 +25,7 @@ impl Rig {
     /// A pad with a catalogue, its sheet holding a wall and a beam crossing it, and a quarter arc.
     pub fn new(catalogue: Catalogue) -> Self {
         let mut pad = Pad::new(Config { project: "test".into(), seed: 7, epoch_ms: 1.0e12, catalogue });
-        pad.command(Command::Resize { width: 800.0, height: 600.0 }).unwrap();
+        pad.command(Command::Resize { width: 800.0, height: 600.0, from: None }).unwrap();
         let mut book = pad.book().clone();
         let sheet = pad.active_sheet().clone();
         let s = |x: f64, y: f64| pad.viewport().to_sheet(Point2::new(400.0 + x, 300.0 - y));

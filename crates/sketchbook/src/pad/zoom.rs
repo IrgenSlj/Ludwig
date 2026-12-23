@@ -5,9 +5,11 @@
 use super::Pad;
 use super::command::PadError;
 use super::prefs::PX_PER_MM;
-use crate::Point2;
 use crate::gesture::ViewMove;
-use ludwig_book::model::Anchor;
+use crate::{Point2, Vec2};
+use ludwig_book::cache::Cache;
+use ludwig_book::hit::Bounds;
+use ludwig_book::model::{Anchor, Book, SheetId};
 use ludwig_book::placed::{is_figure, middle};
 use ludwig_book::scale::{self, Bar, STOPS, ZOOMS};
 use ludwig_book::view::Viewport;
@@ -16,6 +18,24 @@ use ludwig_book::view::Viewport;
 const BAR_PX: f64 = 150.0;
 
 static PAGE: Anchor = Anchor::PAGE;
+
+/// All that is on a sheet, a page with its paper.
+pub(super) fn extent(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bounds> {
+    let sheet = book.sheet(id)?;
+    let drawn = sheet.live().filter_map(|item| cache.get(book, id, item).bounds);
+    let paper = sheet.head.rect.map(|r| Bounds { min: r.min, max: r.max });
+    Bounds::of(drawn.chain(paper).flat_map(|b| [b.min, b.max]))
+}
+
+/// The view with `b` in the middle four fifths of a `room` of this many px.
+pub(super) fn fitted(view: &Viewport, room: Vec2, b: Bounds) -> Viewport {
+    let extent = b.max - b.min;
+    let (c, s) = (view.turn.x.abs(), view.turn.y.abs());
+    let width = (extent.x * c + extent.y * s).max(1e-9);
+    let height = (extent.x * s + extent.y * c).max(1e-9);
+    let px_per_unit = (0.8 * room.x / width).min(0.8 * room.y / height);
+    Viewport { centre: b.min.lerp(b.max, 0.5), px_per_unit, ..*view }
+}
 
 impl Pad {
     /// What the active sheet's units are.
@@ -26,22 +46,27 @@ impl Pad {
     /// The sheet's stored framing; else its paper at actual size, centred on the sheet, or a figure at its usual scale
     /// about the middle of what is drawn.
     pub(super) fn go_home(&mut self) {
-        let sheet = self.book.sheet(&self.sheet);
+        self.view = self.home_of(&self.sheet, self.view.at);
+        self.changed.view = true;
+        self.changed.chrome = true;
+    }
+
+    /// Where a sheet is at home on this screen, its middle at `at`.
+    pub(super) fn home_of(&self, sheet: &SheetId, at: Point2) -> Viewport {
+        let sheet = self.book.sheet(sheet);
         let head = sheet.map(|s| &s.head);
-        self.view = match head.and_then(|h| h.home) {
-            Some(h) => Viewport::from_home(&h, self.view.at, self.px_per_mm),
+        match head.and_then(|h| h.home) {
+            Some(h) => Viewport::from_home(&h, at, self.px_per_mm),
             None if let Some(figure) = sheet.filter(|s| is_figure(s)) => {
-                let life = Viewport::new(middle(&self.book, figure, None), self.view.at, self.px_per_mm);
+                let life = Viewport::new(middle(&self.book, figure, None), at, self.px_per_mm);
                 life.at_scale(&figure.head.anchor, self.px_per_mm, scale::USUAL)
             }
             None => {
                 let centre = head.and_then(|h| h.rect).map_or(Point2::default(), |r| r.min.lerp(r.max, 0.5));
-                let paper = self.anchor().paper_per_unit().unwrap_or(1.0);
-                Viewport::new(centre, self.view.at, self.px_per_mm * paper)
+                let paper = head.and_then(|h| h.anchor.paper_per_unit()).unwrap_or(1.0);
+                Viewport::new(centre, at, self.px_per_mm * paper)
             }
-        };
-        self.changed.view = true;
-        self.changed.chrome = true;
+        }
     }
 
     /// Fits what is selected on the active sheet in the window, or with nothing selected all that is on it, a page with
@@ -51,11 +76,7 @@ impl Pad {
         if self.zoom_selection() {
             return;
         }
-        let Some(sheet) = self.book.sheet(&self.sheet) else { return };
-        let items = sheet.items.iter().filter(|item| !item.meta.deleted);
-        let drawn = items.filter_map(|item| self.cache.get(&self.book, &self.sheet, item).bounds);
-        let paper = sheet.head.rect.map(|r| ludwig_book::hit::Bounds { min: r.min, max: r.max });
-        if let Some(b) = ludwig_book::hit::Bounds::of(drawn.chain(paper).flat_map(|b| [b.min, b.max])) {
+        if let Some(b) = extent(&self.book, &self.sheet, &mut self.cache) {
             self.fit(b);
         }
     }
@@ -71,20 +92,16 @@ impl Pad {
             .filter(|item| !item.meta.deleted)
             .filter_map(|item| self.cache.get(&self.book, &self.sheet, item).bounds)
             .flat_map(|b| [b.min, b.max]);
-        let Some(b) = ludwig_book::hit::Bounds::of(corners) else { return false };
+        let Some(b) = Bounds::of(corners) else { return false };
         self.fit(b);
         true
     }
 
     /// Shows this part of the sheet in the middle four fifths of the window.
-    fn fit(&mut self, b: ludwig_book::hit::Bounds) {
-        let extent = b.max - b.min;
-        let (c, s) = (self.view.turn.x.abs(), self.view.turn.y.abs());
-        let width = (extent.x * c + extent.y * s).max(1e-9);
-        let height = (extent.x * s + extent.y * c).max(1e-9);
-        let desired = (1.6 * self.view.at.x / width).min(1.6 * self.view.at.y / height);
-        self.view.centre = b.min.lerp(b.max, 0.5);
-        self.move_view(ViewMove::Zoom { about: self.view.at, k: desired / self.view.px_per_unit });
+    fn fit(&mut self, b: Bounds) {
+        let to = fitted(&self.view, self.room, b);
+        self.view.centre = to.centre;
+        self.move_view(ViewMove::Zoom { about: self.view.at, k: to.px_per_unit / self.view.px_per_unit });
     }
 
     /// N in the 1:N shown, where the sheet is to scale.
