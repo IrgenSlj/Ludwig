@@ -156,7 +156,7 @@ fn pinholes(h: &Hatch, b: &Bounds, mm: f64) -> Vec<Vec<Point2>> {
 }
 
 /// The rings as one closed line to clip to: out along the first, with a way in to every hole and back, holes turned against it.
-fn stencil(rings: &[Vec<Point2>]) -> Vec<Point2> {
+pub(crate) fn stencil(rings: &[Vec<Point2>]) -> Vec<Point2> {
     let Some((outer, holes)) = rings.split_first() else { return Vec::new() };
     let mut out = outer.clone();
     out.extend(outer.first());

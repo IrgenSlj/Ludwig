@@ -25,6 +25,7 @@
 
 pub mod about;
 pub mod beside;
+pub mod burn;
 pub mod cache;
 pub mod collage;
 pub mod cut;

@@ -17,7 +17,7 @@ use crate::model::{
 use crate::outline::{self, Kept, Node};
 use crate::pen::{Colour, Dash, Outline, Pen, Size};
 use crate::{Dir2, Point2, Vec2};
-use crate::{screen, typed};
+use crate::{burn, screen, typed};
 use ludwig_plane::letter;
 
 /// A colour as `0xRRGGBBAA`.
@@ -216,7 +216,9 @@ pub fn item(item: &Item, line: &[Node]) -> Vec<Part> {
     let place = item.place;
     let pen = item.pen();
     match &item.body {
-        Body::Line(l) if pen.light.is_some() => light::line(l, pen, place).unwrap_or_else(|| self::line(line, pen)),
+        Body::Line(l) if pen.light.is_some() || pen.burn.is_some() => {
+            light::line(l, pen, place).unwrap_or_else(|| self::line(line, pen))
+        }
         Body::Stroke(_) | Body::Line(_) => self::line(line, pen),
         Body::Construction(c) => vec![construction(c, pen, &place)],
         Body::Path(p) => light::path(p, pen, place),
@@ -318,8 +320,12 @@ pub fn note(n: &Note, pen: Pen, place: &Place) -> Vec<Part> {
         && let Some(strokes) = lettered(n, at)
     {
         let width = letter::LINE * CAPITAL * n.em / letter::HEIGHT * place.scale();
+        let all: Vec<_> = strokes.iter().collect();
+        if let Some(burn) = pen.burn {
+            out.extend(burn::lines(&all, *place, width, pen, burn));
+            return out;
+        }
         if let Some(light) = pen.light {
-            let all: Vec<_> = strokes.iter().collect();
             out.extend(light::lit(&all, *place, width, colour(pen), light));
             return out;
         }
@@ -357,6 +363,9 @@ pub fn hatch(f: &Hatch, pen: Pen, place: &dyn Fn(Point2) -> Point2, k: f64) -> V
     }
     if let Fill::Screen(pulled) = &f.fill {
         return screen::parts(f, pulled, pen, place, k);
+    }
+    if pen.burn.is_some() && hatch::families(f).is_empty() {
+        return burn::area(f, pen, place, k);
     }
     let c = colour(pen);
     let size: Size = pen.size;

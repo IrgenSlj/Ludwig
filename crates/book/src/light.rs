@@ -9,7 +9,7 @@
 use crate::model::{Line, Path, Place};
 use crate::paint::{self, Geom, Part, Rgba};
 use crate::pen::{Colour, Dash, Medium, Pen, Size};
-use crate::{Point2, json::names, outline};
+use crate::{Point2, burn, json::names, outline};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{Path as Laid, Span};
 
@@ -122,16 +122,19 @@ pub fn height(body: &Path, pen: Pen) -> f64 {
     pen.light.unwrap_or_default().stands().0 * 2.0 * outline::line_radius(pen.medium, pen.size, body.scale)
 }
 
-/// A line as it is drawn, lit or not.
+/// A line as it is drawn, lit, burnt or neither.
 pub fn path(body: &Path, pen: Pen, place: Place) -> Vec<Part> {
     let plain = paint::path(body, pen, place);
     match (pen.light, &plain.geom) {
+        (_, Geom::Path { width, .. }) if let Some(burn) = pen.burn => {
+            burn::lines(&[&body.path], place, *width, pen, burn)
+        }
         (Some(light), Geom::Path { width, .. }) => lit(&[&body.path], place, *width, plain.colour, light),
         _ => vec![plain],
     }
 }
 
-/// Straight segments, lit; `None` where two corners are one point.
+/// Straight segments, lit or burnt; `None` where two corners are one point.
 pub(crate) fn line(l: &Line, pen: Pen, place: Place) -> Option<Vec<Part>> {
     let (start, rest) = l.vertices.split_first()?;
     let to = rest.iter().chain(l.closed.then_some(start)).map(|&to| Span::Line { to });

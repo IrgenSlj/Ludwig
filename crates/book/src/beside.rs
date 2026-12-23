@@ -49,6 +49,7 @@ impl Made {
             opacity: Opacity::FULL,
             outline: Outline::None,
             light: None,
+            burn: None,
             on: None,
             tied: None,
             place: Place::IDENTITY,

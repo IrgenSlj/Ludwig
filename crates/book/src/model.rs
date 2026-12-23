@@ -4,6 +4,7 @@
 //! on each change, a deleted flag (a tombstone, never removed) and an order key. Two copies merge item by item
 //! with [`Meta::wins_over`], so every peer reaches the same book whatever order changes arrive in.
 
+use crate::burn::Burn;
 use crate::collage::Cutout;
 use crate::eye::Eye;
 pub use crate::finish::{End, Finish, Rim, Shell};
@@ -557,14 +558,15 @@ pub struct View {
 }
 
 impl Body {
-    /// The pen as an item of this body keeps it: only a hatch has an outline, and only lines and lettering are lit.
+    /// The pen as an item of this body keeps it: only a hatch has an outline, only lines and lettering are lit, and only
+    /// those and an area are burnt. What is burnt gives no light, and an area is engraved or nothing.
     pub fn keeps(&self, pen: Pen) -> Pen {
         match self {
-            Body::Hatch(_) => Pen { light: None, ..pen },
+            Body::Hatch(_) => Pen { light: None, burn: pen.burn.filter(|b| *b == Burn::Engrave), ..pen },
             Body::Path(_) | Body::Line(_) | Body::Note(Note { lettered: true, .. }) => {
-                Pen { outline: Outline::None, ..pen }
+                Pen { outline: Outline::None, light: pen.light.filter(|_| pen.burn.is_none()), ..pen }
             }
-            _ => Pen { outline: Outline::None, light: None, ..pen },
+            _ => Pen { outline: Outline::None, light: None, burn: None, ..pen },
         }
     }
 }
@@ -584,6 +586,8 @@ pub struct Item {
     pub outline: Outline,
     /// A line that gives light; none on every other item.
     pub light: Option<Light>,
+    /// What a laser does to it; nothing on every other item.
+    pub burn: Option<Burn>,
     /// The layer it lies on, whose look it takes ([`Book::pen`]).
     pub on: Option<Layered>,
     /// The group it is in, whatever layer it lies on ([`crate::group`]).
@@ -596,13 +600,14 @@ impl Item {
     /// The item's own pen; [`Book::pen`] is how it is drawn, on a layer or off.
     pub fn pen(&self) -> Pen {
         let (medium, size, dash, colour, opacity) = (self.medium, self.size, self.dash, self.colour, self.opacity);
-        Pen { medium, size, dash, colour, opacity, outline: self.outline, light: self.light }
+        Pen { medium, size, dash, colour, opacity, outline: self.outline, light: self.light, burn: self.burn }
     }
 
     pub(crate) fn draw_with(&mut self, pen: Pen) {
-        let Pen { medium, size, dash, colour, opacity, outline, light } = pen;
+        let Pen { medium, size, dash, colour, opacity, outline, light, burn } = pen;
         (self.medium, self.size, self.dash) = (medium, size, dash);
-        (self.colour, self.opacity, self.outline, self.light) = (colour, opacity, outline, light);
+        (self.colour, self.opacity, self.outline) = (colour, opacity, outline);
+        (self.light, self.burn) = (light, burn);
     }
 }
 

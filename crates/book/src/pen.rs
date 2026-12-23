@@ -3,6 +3,7 @@
 //! These are values: tools make marks with a [`Pen`], items store its parts, and [`crate::paint`] turns them into
 //! colours and geometry.
 
+use crate::burn::Burn;
 use crate::json::{self, Error, FromJson, Out, ToJson, Value, names};
 use crate::light::Light;
 
@@ -309,6 +310,8 @@ pub struct Pen {
     pub outline: Outline,
     /// A line that is a tube or a strip of light.
     pub light: Option<Light>,
+    /// A line or a solid area that a laser cuts, scores or engraves.
+    pub burn: Option<Burn>,
 }
 
 /// One change to a pen: what a value key or a shortcut sets, and what a selection takes from it.
@@ -347,7 +350,8 @@ impl ToJson for Pen {
             .field("colour", &self.colour)
             .field_if(self.opacity != Opacity::FULL, "opacity", &self.opacity)
             .field_if(self.outline != Outline::None, "outline", &self.outline)
-            .field_if(self.light.is_some(), "light", &self.light);
+            .field_if(self.light.is_some(), "light", &self.light)
+            .field_if(self.burn.is_some(), "burn", &self.burn);
     }
 }
 
@@ -363,6 +367,7 @@ impl FromJson for Pen {
             opacity: f.or("opacity", Opacity::FULL)?,
             outline: f.or("outline", Outline::None)?,
             light: f.opt("light")?,
+            burn: f.opt("burn")?,
         })
     }
 }
