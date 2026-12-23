@@ -2,9 +2,9 @@
 //! the pointer is taken back into the figure, so a target, its construction and every length are the figure's own, in
 //! model mm, and equal whichever view of it is picked in.
 
-use crate::refs::{CurveRef, Curves, TOL};
-use crate::tool::{APERTURE_PX, snapped};
-use ludwig_book::model::{Body, ItemId, Sheet, SheetId};
+use crate::refs::{CurveRef, Curves, Ref, TOL};
+use crate::tool::{APERTURE_PX, picked, snapped};
+use ludwig_book::model::{Body, Dimension, ItemId, Number, Sheet, SheetId};
 use ludwig_book::placed::{self, Onto};
 use ludwig_plane::snap::{Kind, Snap};
 use ludwig_sketchbook::Point2;
@@ -89,6 +89,27 @@ impl Look {
         self.seen.as_ref().map_or(p, |s| s.onto.apply(p))
     }
 
+    /// The point of the page that a reference by these curves means; `name` is what the call says for it.
+    pub fn point(&self, r: &Ref, name: &str) -> Result<Point2, String> {
+        let p = self.curves.resolve(r, TOL).map(|p| self.here(p));
+        let of = if self.seen.is_some() { "figure's" } else { "sheet's" };
+        p.ok_or_else(|| format!("{name} does not resolve on the {of} curves"))
+    }
+
+    /// The point where something stands: on the page itself, whatever view it is read through.
+    pub fn stands(&self, r: &Ref, name: &str, cx: &Cx) -> Result<Point2, String> {
+        if self.seen.is_some() { Self::own(cx).point(r, name) } else { self.point(r, name) }
+    }
+
+    /// Makes a dimension the view's, measured in the figure's millimetres, where these curves are seen through one.
+    pub fn read(&self, d: &mut Dimension) {
+        if let Some(seen) = &self.seen {
+            d.through = Some(seen.id.clone());
+            d.number = Number::Plain;
+            d.text = d.measured_at(Some(seen.scale)).unwrap_or_default();
+        }
+    }
+
     /// The units of the curves in a screen px.
     pub fn units_per_px(&self, cx: &Cx) -> f64 {
         cx.units_per_px * self.seen.as_ref().map_or(1.0, |s| s.scale)
@@ -98,6 +119,12 @@ impl Look {
     pub fn target(&self, at: Point2, cx: &Cx, last: Option<Point2>) -> Option<Snap<usize>> {
         let last = last.map(|p| self.there(p));
         snapped(&self.curves, self.there(at), self.units_per_px(cx), last, &[])
+    }
+
+    /// The point picked, on the page, and its reference on these curves.
+    pub fn taken(&self, p: Point2, hit: Option<&Snap<usize>>) -> (Point2, Ref) {
+        let (at, r) = picked(self.there(p), &self.curves, hit);
+        (self.here(at), r)
     }
 
     /// The mark of a target on the page.
@@ -136,6 +163,27 @@ pub(crate) fn find(at: Point2, cx: &mut Cx, last: Option<Point2>) -> (Look, Opti
         Some((look, s)) => (look, Some(s)),
         None => (own.unwrap_or_else(|| Look::own(cx)), None),
     }
+}
+
+/// The target of a pick after one made in `view`, on the same curves. An error where the pointer is on others.
+pub(crate) fn again(
+    at: Point2,
+    view: Option<&ItemId>,
+    cx: &mut Cx,
+    last: Option<Point2>,
+) -> Result<(Look, Option<Snap<usize>>), &'static str> {
+    let look = Look::at(cx, view)?;
+    let hit = look.target(at, cx, last);
+    // A guide or a free point gives way to a curve that is somewhere else.
+    let loose = hit.as_ref().is_none_or(|s| s.on.curves().is_empty());
+    if loose
+        && let (other, Some(s)) = find(at, cx, last)
+        && !other.is(view)
+        && !s.on.curves().is_empty()
+    {
+        return Err(ANOTHER);
+    }
+    Ok((look, hit))
 }
 
 /// The curves whose edge is nearest the pointer, and its name; else why there is none.

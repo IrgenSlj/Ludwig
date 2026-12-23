@@ -18,7 +18,7 @@ fn p(x: f64, y: f64) -> Point2 {
     Point2::new(x, y)
 }
 
-fn iid(id: &str) -> ItemId {
+pub fn iid(id: &str) -> ItemId {
     ItemId(id.into())
 }
 
@@ -27,7 +27,7 @@ const FAR: Vec2 = Vec2 { x: -95.0, y: -60.0 };
 const NEAR: Vec2 = Vec2 { x: -40.0, y: -72.0 };
 
 /// The flat frame with a round hole, at 1:50 and at 1:10 on one page.
-fn rig() -> Rig {
+pub fn rig() -> Rig {
     let mut r = framed();
     let hole = PlanePath::new(p(800.0, 1000.0), &[half(p(400.0, 1000.0)), half(p(800.0, 1000.0))], TOL).unwrap();
     let pen = r.pad.style().pen;
@@ -61,7 +61,7 @@ fn half(to: Point2) -> Span {
 }
 
 /// A point of the figure where a view shows it.
-fn far(x: f64, y: f64) -> Point2 {
+pub fn far(x: f64, y: f64) -> Point2 {
     p(x / 50.0, y / 50.0) + FAR
 }
 
@@ -69,14 +69,14 @@ fn near(x: f64, y: f64) -> Point2 {
     p(x / 10.0, y / 10.0) + NEAR
 }
 
-fn call(r: &mut Rig, row: &str, data: &str) -> Result<(), String> {
+pub fn call(r: &mut Rig, row: &str, data: &str) -> Result<(), String> {
     let proposal = r.pad.call(row, &json::parse(data).unwrap(), vec![]).map_err(|e| e.to_string())?;
     let (base, id) = (proposal.base, proposal.id.clone());
     r.pad.commit_proposal(base, &id).map_err(|e| e.to_string())?;
     Ok(())
 }
 
-fn dimensions(r: &Rig) -> Vec<Dimension> {
+pub fn dimensions(r: &Rig) -> Vec<Dimension> {
     let of = |i: &Item| if let Body::Dimension(d) = &i.body { Some(d.clone()) } else { None };
     r.sheet().live().filter_map(of).collect()
 }
@@ -85,7 +85,7 @@ fn opening(r: &Rig) -> PlanePath {
     path(r.pad.book().sheet(&sid("frame")).unwrap().item(&iid("opening")).unwrap()).clone()
 }
 
-fn notice(r: &Rig) -> String {
+pub fn notice(r: &Rig) -> String {
     r.pad.chrome().notice.map(|n| n.text).unwrap_or_default()
 }
 

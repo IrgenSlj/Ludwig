@@ -135,6 +135,11 @@ pub static FLOORS: C = op("floors", "Floors", F::Building, T::Make, "FL");
 pub static GRID: C = op("grid", "Grid", F::Building, T::Make, "GR");
 pub static LEVEL: C = op("level", "Level", F::Building, T::Make, "LV");
 
+/// An arrow to a thing, with words about it.
+pub static LEADER: C = op("leader", "Leader", F::Document, T::Draw, "LE");
+/// The height of a point, by a mark that stands level with it.
+pub static LEVEL_MARK: C = op("level_mark", "Level mark", F::Document, T::Draw, "LM");
+
 pub static AREA: C = look("area", "Area", L::Operator, "AA");
 /// A reading that keeps nothing; the pad lays a plain dimension instead (G4).
 pub static MEASURE: C = look("measure", "Measure", L::Tool, "ME").needs(Needs::SCALE);
@@ -204,6 +209,8 @@ pub static ROWS: &[&C] = &[
     &FLOORS,
     &GRID,
     &LEVEL,
+    &LEADER,
+    &LEVEL_MARK,
     &AREA,
     &MEASURE,
     &SECTION,

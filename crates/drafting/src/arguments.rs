@@ -39,6 +39,8 @@ const ROWS: &[(&str, &[&str])] = &[
     ("array", &["items", "columns", "rows", "spacing", "base", "count", "degrees"]),
     ("hatch", &["at", "material"]),
     ("dimension", &["view", "measures", "a", "b", "c", "line", "along", "text"]),
+    ("leader", &["view", "a", "at", "text"]),
+    ("level_mark", &["view", "a", "at", "zero", "text"]),
     ("text", &["text", "height", "start", "middle", "item"]),
     ("new_figure", &["name"]),
     ("import_dxf", &["dxf", "name", "unit", "weights"]),
@@ -337,7 +339,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "at",
-        r##"{"$ref":"#/$defs/ref","description":"A point inside the region, whose islands count; for a break, where on the path; for a block, where its origin goes; for a list, its top left corner, or left out the page's."}"##,
+        r##"{"$ref":"#/$defs/ref","description":"A point inside the region, whose islands count; for a break, where on the path; for a block, where its origin goes; for a leader or a level mark, where its words or its mark stand, on the page; for a list, its top left corner, or left out the page's."}"##,
     ),
     (
         "block",
@@ -400,7 +402,14 @@ const FIELDS: &[(&str, &str)] = &[
         "measures",
         r#"{"enum":["angle","radius","diameter","arc_length"],"description":"A round dimension, a its centre. Left out, it is straight."}"#,
     ),
-    ("a", r##"{"$ref":"#/$defs/ref","description":"The first point measured; the centre of a round one."}"##),
+    (
+        "a",
+        r##"{"$ref":"#/$defs/ref","description":"The first point measured; the centre of a round one; what a leader points at; the point whose height a level mark gives."}"##,
+    ),
+    (
+        "zero",
+        r##"{"$ref":"#/$defs/ref","description":"A point of a curve whose height counts as zero; left out, the figure's own zero."}"##,
+    ),
     ("b", r##"{"$ref":"#/$defs/ref","description":"The second point measured; on the curve of a round one."}"##),
     (
         "c",
@@ -416,7 +425,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "text",
-        r#"{"type":"string","description":"What a label says, \\n between lines; or a dimension's number as typed. Left out, the number is measured in whole millimetres, which needs a sheet to scale."}"#,
+        r#"{"type":"string","description":"What a label says, \\n between lines; a leader's words, in one line; or a dimension's or level mark's number as typed. Left out, the number is measured, a length in whole millimetres and a height in metres, which needs a sheet to scale."}"#,
     ),
     (
         "height",

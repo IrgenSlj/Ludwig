@@ -151,6 +151,9 @@ DRAWN = {
         '<path d="M3 15.5h18M3 19.5V11M21 19.5V11M1.5 17.5l3-4M19.5 17.5l3-4"/>' f'<path d="M8.5 9h7"{ACT}/>',
         OCHRE,
     ),
+    # Leader: the words over their line, an arrow to the thing. Level mark: a triangle on its level, the height above it.
+    "leader": ('<path d="M4 20 11.5 9.5H21M4 20l.6-4.6M4 20l4.3-1.8"/>' f'<path d="M13 5.5h7"{ACT}/>', OCHRE),
+    "level_mark": ('<path d="M2.5 19h19M8 19 3.5 11.5h17M8 19l4.5-7.5"/>' f'<path d="M14 7h6M17 4v6"{ACT}/>', OCHRE),
     # The drafting instruments. The edge a line is drawn along is the acting part.
     "rule": (
         '<rect x="2" y="7" width="20" height="9" fill="wash"/><rect x="2" y="7" width="20" height="9"/>'
@@ -426,7 +429,7 @@ SHARED = {
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
 TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker"]
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
-TOOLS += ["dimension", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
+TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
 TOOLS += ["rectangle", "polygon", "construction_line", "circle", "ellipse", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "paper", "place_view", "part_list", "issue"]
 TOOLS += ["modify", "extrude", "revolve", "union", "subtract", "intersect", "split", "shell", "rim", "make_block", "place_block", "named_value", "take_apart", "section", "elevation", "group", "ungroup"]

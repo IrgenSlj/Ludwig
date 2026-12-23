@@ -306,6 +306,8 @@ export class Chrome {
       : 'Pick the edge that stays, or an arc for its radius');
     else if (s.tool === 'take_apart') say.push('Pick a copy of a block: its lines become the sheet’s own');
     else if (s.tool === 'construction_line') say.push(st.choice?.[0] ? 'Pick where it starts, then its direction · Tab for both ways' : 'Pick a point, then the direction · Tab for one way');
+    else if (s.tool === 'leader') say.push('Pick what it is about, then where the words stand');
+    else if (s.tool === 'level_mark') say.push(st.choice?.[0] ? 'Pick what counts as zero, the point, then where the mark stands' : 'Pick the point, then where the mark stands');
     else if (s.tool === 'part_list') say.push('Pick where the list’s top left corner goes · Tab for one kind of part');
     else if (s.tool === 'section' || s.tool === 'elevation') say.push([
       s.tool === 'section' ? 'Pick where the section line starts' : 'Pick where the line starts that you look from',
@@ -326,7 +328,7 @@ export class Chrome {
     const polylineMode = s.tool === 'polyline' && st.choice;
     if (s.tool === 'polyline' && !polylineMode) say.push('Pick the start, then the next vertex');
     if (polylineMode) say.push('Pick the next vertex · Enter ends · Tab changes segment type');
-    const hasMode = ['mirror', 'circle', 'arc', 'ellipse', 'rectangle', 'polygon', 'offset', 'combine', 'align', 'move_edge', 'named_value', 'array', 'shell', 'rim'].includes(s.tool) || polylineMode || figure || block;
+    const hasMode = ['mirror', 'circle', 'arc', 'ellipse', 'rectangle', 'polygon', 'offset', 'combine', 'align', 'move_edge', 'named_value', 'array', 'shell', 'rim'].includes(s.tool) || (s.tool === 'level_mark' && st.choice) || polylineMode || figure || block;
     if (st.choice && !hasMode && !COMBINE[s.tool] && !['break', 'stretch', 'place_view', 'construction_line', 'part_list', 'place_block', 'section', 'elevation', 'revolve'].includes(s.tool)) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
@@ -396,6 +398,9 @@ export class Chrome {
     } else if (figure || block) {
       this.toolMode.textContent = (figure || block).name;
       this.toolMode.removeAttribute('aria-pressed');
+    } else if (s.tool === 'level_mark') {
+      this.toolMode.textContent = 'From a zero I pick';
+      this.toolMode.setAttribute('aria-pressed', String(st.choice?.[0] === 1));
     } else if (s.tool === 'move_edge') {
       this.toolMode.textContent = 'Opposite edge too';
       this.toolMode.setAttribute('aria-pressed', String(st.choice?.[0] === 1));

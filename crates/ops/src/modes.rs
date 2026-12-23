@@ -233,7 +233,11 @@ pub static DESIGN: Profile = Profile {
             name: "Blocks",
             rows: &[&l::PLACE_BLOCK, &l::MAKE_BLOCK, &l::NAMED_VALUE, &l::TAKE_APART],
         },
-        &Group { id: "annotate", name: "Annotate", rows: &[&s::DIMENSION, &s::TEXT, &s::HATCH, &l::BOUNDARY] },
+        &Group {
+            id: "annotate",
+            name: "Annotate",
+            rows: &[&s::DIMENSION, &l::LEVEL_MARK, &l::LEADER, &s::TEXT, &s::HATCH, &l::BOUNDARY],
+        },
         &Group { id: "area", name: "Area", rows: &[&l::AREA] },
         // Made from an outline that is picked on the drawing; a program without 3D does not show it.
         &Group { id: "solids", name: "Solids", rows: SOLIDS },

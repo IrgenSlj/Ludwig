@@ -19,9 +19,8 @@
 //! points; aligned after Tab; an angle after another, its vertex, a point on each arm and then its place, the
 //! angle the one its place lies in. Where a length cannot be measured, the pad's number field opens on it.
 
-use crate::look::{self, ANOTHER, Look};
+use crate::look::{self, Look};
 use crate::refs::{CurveRef, Curves, Ref, TOL};
-use crate::tool::picked;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model::{Body, Dimension, DimensionKind, ItemId, MEASURES, Measure, Number, Place};
@@ -79,20 +78,9 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 /// The dimension `args` name on the curves of `look`, in the pen at this zoom, each point kept on the curve its snap
 /// named. Its line lies on the page, whatever view it is read through.
 fn dimension(args: &Args, look: &Look, cx: &Cx) -> Result<Dimension, String> {
-    let point = |r: &Ref, name: &str| {
-        let p = look.curves.resolve(r, TOL).map(|p| look.here(p));
-        p.ok_or_else(|| {
-            format!(
-                "{name} does not resolve on the {}",
-                if look.seen.is_some() { "figure's curves" } else { "sheet's curves" }
-            )
-        })
-    };
-    let (a, b) = (point(&args.a, "a")?, point(&args.b, "b")?);
-    let own = look.seen.as_ref().map(|_| crate::call::curves(cx));
-    let at = own.as_ref().unwrap_or(&look.curves).resolve(&args.at, TOL);
-    let at = at.ok_or("line does not resolve on the sheet's curves")?;
-    let c = args.c.as_ref().map(|r| point(r, "c")).transpose()?;
+    let (a, b) = (look.point(&args.a, "a")?, look.point(&args.b, "b")?);
+    let at = look.stands(&args.at, "line", cx)?;
+    let c = args.c.as_ref().map(|r| look.point(r, "c")).transpose()?;
     let kind = match (args.measures, args.along) {
         (Some(_), Some(_)) => return Err("along is for a straight dimension only".into()),
         (Some(kind), None) => kind,
@@ -110,11 +98,7 @@ fn dimension(args: &Args, look: &Look, cx: &Cx) -> Result<Dimension, String> {
     if !apart {
         return Err(APART.into());
     }
-    if let Some(seen) = &look.seen {
-        d.through = Some(seen.id.clone());
-        d.number = Number::Plain;
-        d.text = d.measured_at(Some(seen.scale)).unwrap_or_default();
-    }
+    look.read(&mut d);
     d.at = Some(at);
     *d.on = [kept(&args.a), kept(&args.b), args.c.as_ref().and_then(kept)];
     if let Some(text) = &args.text {
@@ -125,7 +109,7 @@ fn dimension(args: &Args, look: &Look, cx: &Cx) -> Result<Dimension, String> {
 }
 
 /// The construction a point keeps: a snap's on the sheet's curves; a value or a guide keeps none.
-fn kept(r: &Ref) -> Option<On<CurveRef>> {
+pub(crate) fn kept(r: &Ref) -> Option<On<CurveRef>> {
     match r {
         Ref::On(on) if !on.curves().is_empty() => Some(on.clone()),
         _ => None,
@@ -133,7 +117,7 @@ fn kept(r: &Ref) -> Option<On<CurveRef>> {
 }
 
 /// The edit that keeps a dimension as a new item on the active sheet, in the pen, and its id.
-fn add(cx: &mut Cx, d: Dimension) -> (ItemId, Edit) {
+pub(crate) fn add(cx: &mut Cx, d: Dimension) -> (ItemId, Edit) {
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
     let edit = Edit::Add {
         sheet: cx.sheet.clone(),
@@ -267,24 +251,7 @@ impl Dimensioning {
         if self.picks.is_empty() {
             return Ok(look::find(p, cx, last));
         }
-        let look = Look::at(cx, self.view.as_ref())?;
-        let hit = look.target(p, cx, last);
-        // A guide or a free point gives way to a curve that is somewhere else.
-        let loose = hit.as_ref().is_none_or(|s| s.on.curves().is_empty());
-        if loose
-            && let (other, Some(s)) = look::find(p, cx, last)
-            && !other.is(self.view.as_ref())
-            && !s.on.curves().is_empty()
-        {
-            return Err(ANOTHER);
-        }
-        Ok((look, hit))
-    }
-
-    /// The point picked, on the page, and its reference on the curves it was made on.
-    fn taken(p: Point2, look: &Look, hit: Option<&Snap<usize>>) -> (Point2, Ref) {
-        let (at, r) = picked(look.there(p), &look.curves, hit);
-        (look.here(at), r)
+        look::again(p, self.view.as_ref(), cx, last)
     }
 
     fn pick(&mut self, p: Point2, cx: &mut Cx) -> Outcome {
@@ -292,7 +259,7 @@ impl Dimensioning {
             Ok(aim) => aim,
             Err(message) => return Outcome::refusal(message),
         };
-        let next = Self::taken(p, &look, hit.as_ref());
+        let next = look.taken(p, hit.as_ref());
         if self.picks.is_empty() && self.round.is_none() {
             self.view = look.seen.as_ref().map(|s| s.id.clone());
             self.round = round(&look.curves, hit.as_ref());
@@ -326,7 +293,7 @@ impl Dimensioning {
     fn hover(&mut self, p: Point2, cx: &mut Cx) -> Outcome {
         self.cursor = Some(p);
         let Ok((aimed, hit)) = self.aim(p, cx) else { return Outcome::clear() };
-        let next = Self::taken(p, &aimed, hit.as_ref());
+        let next = aimed.taken(p, hit.as_ref());
         let pen = cx.style.pen;
         let laid = match self.picks.as_slice() {
             _ if self.placing() => Look::at(cx, self.view.as_ref())
@@ -339,10 +306,7 @@ impl Dimensioning {
             }
             [(a, _)] if self.points != ANGLE && a.distance(next.0) > TOL.mm() => {
                 let mut d = Dimensioner::laid(DimensionKind::Aligned, *a, next.0, None, Number::Plain, cx);
-                if let Some(seen) = &aimed.seen {
-                    d.number = Number::Plain;
-                    d.text = d.measured_at(Some(seen.scale)).unwrap_or_default();
-                }
+                aimed.read(&mut d);
                 Some(d)
             }
             _ => None,

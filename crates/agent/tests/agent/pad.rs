@@ -153,6 +153,8 @@ fn the_rows_are_the_callable_catalogue() {
                 "array",
                 "hatch",
                 "dimension",
+                "leader",
+                "level_mark",
                 "text",
                 "title_block",
                 "print_look",

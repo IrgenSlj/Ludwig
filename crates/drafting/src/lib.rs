@@ -35,6 +35,7 @@ mod operator;
 mod part;
 mod part_list;
 mod place_view;
+mod pointed;
 mod print_look;
 pub mod refs;
 mod region;
@@ -78,7 +79,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 57] = [
+pub static ENTRIES: [Entry; 59] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -496,6 +497,38 @@ pub static ENTRIES: [Entry; 57] = [
             call: Some(Call::new(
                 dimension::call,
                 r#"{"a":{"on":"end","curve":{"item":"wall"},"t":0},"b":{"on":"end","curve":{"item":"wall"},"t":1},"line":{"on":"end","curve":{"item":"beam"},"t":0},"along":0,"text":"3000"}"#,
+            )),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "leader",
+        cmd: &ludwig::LEADER,
+        name: "Leader",
+        kind: Kind::Plug(Plug {
+            id: "exact_leader",
+            make: pointed::leader_tool,
+            controls: CONTROLS,
+            makes: Some(layer::Kind::Dimension),
+            call: Some(Call::new(
+                pointed::leader_call,
+                r#"{"a":{"on":"end","curve":{"item":"wall"},"t":0},"at":[-300,400],"text":"Oak, oiled"}"#,
+            )),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "level_mark",
+        cmd: &ludwig::LEVEL_MARK,
+        name: "Level mark",
+        kind: Kind::Plug(Plug {
+            id: "exact_level_mark",
+            make: pointed::level_tool,
+            controls: CONTROLS,
+            makes: Some(layer::Kind::Dimension),
+            call: Some(Call::new(
+                pointed::level_call,
+                r#"{"a":{"on":"end","curve":{"item":"beam"},"t":1},"at":[-300,0],"text":"+2.700"}"#,
             )),
         }),
         medium: None,

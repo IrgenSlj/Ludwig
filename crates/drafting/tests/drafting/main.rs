@@ -32,6 +32,7 @@ mod pane;
 mod part_list;
 mod pieces;
 mod place_view;
+mod pointed;
 mod print_look;
 mod reach;
 mod refs;
