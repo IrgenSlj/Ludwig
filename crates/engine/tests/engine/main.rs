@@ -1,5 +1,6 @@
 //! The engine on Ludwig's own kernel, one binary.
 
+mod beside;
 mod cuts;
 mod elevations;
 mod joined;

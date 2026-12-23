@@ -14,7 +14,7 @@ use ludwig_book::frame::Frame;
 use ludwig_book::model::{Body, Book, Definition, How, Item, ItemId, Part, PartId, Path, Place, SheetId, WHOLE_TURN};
 use ludwig_book::refs::CurveRef;
 use ludwig_book::section::Line;
-use ludwig_geometry::kernel::{DisplayMesh, FaceSource, KernelAdapter, SectionPlane, SeenLine, ShapeKey};
+use ludwig_geometry::kernel::{DisplayMesh, FaceSource, KernelAdapter, SectionPlane, SeenLine, ShapeKey, Standing};
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile, Segment, SegmentId};
 use ludwig_geometry::units::PositiveDepthMm;
@@ -307,6 +307,16 @@ impl Solids {
             Err((of, why)) => Err((of.map(|i| parts[i].0.clone()), why)),
         }
         .map_err(|(of, why)| Refusal::new(why.code.as_str(), [self.called(of), why.detail].concat()))
+    }
+
+    /// How two parts stand to each other, each at one place.
+    pub(crate) fn stand(&mut self, two: [(&PartId, &Placement); 2]) -> Result<Standing, Refusal> {
+        let shape = |id: &PartId| self.made(id).and_then(|(made, _)| made.as_ref().ok()).map(|(shape, _)| *shape);
+        let [Some(first), Some(second)] = two.map(|(id, _)| shape(id)) else {
+            return Err(Refusal::new("no_part", "there is no such solid"));
+        };
+        let found = self.kernel.stand([(first, *two[0].1), (second, *two[1].1)]);
+        found.map_err(|why| Refusal::new(why.code.as_str(), why.detail))
     }
 
     /// A part's name before what is said of it.

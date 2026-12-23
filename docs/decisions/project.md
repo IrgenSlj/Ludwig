@@ -385,3 +385,11 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Evidence:** `crates/plane/tests/plane/shapes.rs`: random shapes against what "covered" and "nearer than" mean at 400 and 900 points each;
   `crates/drafting/tests/drafting/shapes.rs`; `tools/pad-check/shapes.mjs`.
 - **Would reverse:** a need for a region as one item that holds its own holes.
+
+## A picked part says what it stands beside (K5a, V136, 2026-12-23)
+
+- **Decision:** a part picked in 3D tells every part it clashes with, with the volume both take up, and the nearest of the others with
+  the distance. Other places of the same part count. Nothing is saved: it is measured on the exact solids each time.
+- **Why no command:** the question comes with looking at a part, and a second pick would only be needed to ask about one far away.
+- **Refused by name:** how much is in both, when the kernel does not make their common shape (a slanting pin in a wall).
+- **Left:** an agent works on the book, where no solid is, so it cannot ask this yet.

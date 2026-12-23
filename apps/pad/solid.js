@@ -493,8 +493,20 @@ export class Solids {
     const p = this.picked;
     const side = p && { start: 'the figure’s side', end: 'the far side', side: `edge ${p.span + 1} of its path` }[p.face];
     const picked = p ? `<p>${esc(this.rows.find((r) => r.id === p.part)?.name ?? p.name)}, place ${p.place + 1}: ${side ?? 'a face with no single name'}${p.of ? ` of ${esc(p.of)}` : ''}</p>` : '';
-    this.facts.innerHTML = `<ul>${this.rows.map(row).join('')}</ul>${picked}`;
+    this.facts.innerHTML = `<ul>${this.rows.map(row).join('')}</ul>${picked}${this.on && p ? this.beside(p, mm) : ''}`;
     this.about.show(this.on && p ? this.rows.find((r) => r.id === p.part) : null);
+  }
+
+  /** What the picked part clashes with, and what stands nearest to it. */
+  beside({ part, place }, mm) {
+    const i = this.rows.findIndex((r) => r.id === part);
+    const said = (b) => {
+      const name = `${esc(b.name)}${this.rows.find((r) => r.id === b.part)?.places > 1 ? `, place ${b.place + 1}` : ''}`;
+      if (b.clash !== undefined) return `<p class="bad">Clashes with ${name}: ${Number((b.clash / 1e9).toPrecision(3))} m³ in both</p>`;
+      if (b.unjudged !== undefined) return `<p class="bad">Meets ${name}; how much is in both is not known: ${esc(b.unjudged)}</p>`;
+      return `<p>${b.apart > 1e-6 ? `Nearest: ${name}, ${mm(b.apart)} mm away` : `Touches ${name}`}</p>`;
+    };
+    return i < 0 ? '' : (this.json(this.x.solid_beside(i, place)) ?? []).map(said).join('');
   }
 
   // ---- the pointer

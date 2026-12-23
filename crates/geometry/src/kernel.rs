@@ -348,6 +348,24 @@ pub enum SeenCourse {
     },
 }
 
+/// How two shapes stand to each other, and at which two points when they do not overlap. Lengths are in mm.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Standing {
+    Apart {
+        distance: f64,
+        at: [[f64; 3]; 2],
+    },
+    Touching {
+        at: [f64; 3],
+    },
+    /// They take up the same room: this much of it.
+    Clashing {
+        volume_mm3: f64,
+    },
+    /// They meet, and why no more is known.
+    Unjudged(String),
+}
+
 /// Why shapes cannot be drawn from a side, and which of them is the cause.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NotSeen {
@@ -431,6 +449,11 @@ pub trait KernelAdapter {
     fn seen(&mut self, _shapes: &[(ShapeKey, Placement)], _view: &Placement) -> Result<Vec<SeenLine>, NotSeen> {
         let why = KernelError::new(KernelErrorCode::Unsupported, "seen", "this kernel draws no view from a side");
         Err(NotSeen { of: None, why })
+    }
+
+    /// How two shapes stand to each other where they are placed.
+    fn stand(&mut self, _shapes: [(ShapeKey, Placement); 2]) -> Result<Standing, KernelError> {
+        Err(KernelError::new(KernelErrorCode::Unsupported, "stand", "this kernel measures no distances"))
     }
 
     /// A display mesh of `shape` within `deflection`, for preview only.

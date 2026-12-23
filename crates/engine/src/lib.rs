@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod beside;
 mod build;
 pub mod cut;
 mod elevation;

@@ -4,6 +4,7 @@
 use ludwig_book::eye::Stand;
 use ludwig_book::json::{self, Out, ToJson};
 use ludwig_book::model::{Book, Definition, PartId, With};
+use ludwig_engine::beside::{Beside, Standing};
 use ludwig_engine::solids::{Face, Placed, Solids};
 use ludwig_engine::view::{From, View};
 use ludwig_kernel::SolidKernel;
@@ -207,6 +208,30 @@ impl Host {
         let start = |face: usize| mesh.face_starts.get(face).map_or(mesh.triangles.len(), |t| *t as usize) * 3;
         let (from, to) = (start(first), start(last + 1));
         json::to_string(&Picked { host: self, part: &pick.part, place: pick.place, from, to, faces })
+    }
+
+    /// What the part at `i` stands beside at one of its places, as a JSON list; empty when it has no solid.
+    pub fn beside(&mut self, i: usize, place: usize) -> String {
+        let part = self.solids.parts().get(i).map(|(id, _)| id.clone());
+        let found = part.and_then(|part| self.solids.beside(&part, place).ok()).unwrap_or_default();
+        let rows: Vec<Near> = found.iter().map(|b| Near(self, b)).collect();
+        json::to_string(&rows)
+    }
+}
+
+struct Near<'a>(&'a Host, &'a Beside);
+
+impl ToJson for Near<'_> {
+    fn write(&self, out: &mut Out) {
+        let Near(host, beside) = self;
+        let mut o = out.obj();
+        o.field("part", &beside.part.0).field("name", &host.called(&beside.part)).field("place", &beside.place);
+        match &beside.how {
+            Standing::Apart { distance, .. } => o.field("apart", distance),
+            Standing::Touching { .. } => o.field("apart", &0.0),
+            Standing::Clashing { volume_mm3 } => o.field("clash", volume_mm3),
+            Standing::Unjudged(why) => o.field("unjudged", why),
+        };
     }
 }
 

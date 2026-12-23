@@ -41,6 +41,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A part may be made with others (K2c, V135, 2026-12-23)
 - A part is split by a line of its figure (K2f, V135, 2026-12-23)
 - A part says what it is, and has properties by name (K2e, V135, 2026-12-23)
+- A picked part says what it stands beside (K5a, V136, 2026-12-23)
 - An elevation is seen from a line of the plan (K4, V137, 2026-12-23)
 - A page lists the parts, and keeps none of the rows (K2g, 2026-12-23)
 - A construction line is an item without end (F1, 2026-12-23)

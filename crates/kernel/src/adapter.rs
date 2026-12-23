@@ -4,6 +4,7 @@
 
 use crate::body::Body;
 use crate::boolean::{Join, Joined, Operand, Refusal, join};
+use crate::gap::{Stand, stand};
 use crate::section::{CutArc, CutLoop, Unclear};
 use crate::seen::{Unseen, seen};
 use crate::sweep::{Source, Sweep, sweep};
@@ -13,7 +14,7 @@ use ludwig_geometry::DVec2;
 use ludwig_geometry::kernel::{
     self, BackendInfo, Bounds, Combine, Combined, CurveKind, Deflection, DisplayMesh, EdgeInfo, FaceInfo, FaceSource,
     KernelAdapter, KernelError, KernelErrorCode as Code, MassProps, MeasurementMethod, NotSeen, SectionLoop,
-    SectionPlane, SeenCourse, SeenLine, ShapeKey, StepRead, StepWrite, Surface, Validity,
+    SectionPlane, SeenCourse, SeenLine, ShapeKey, Standing, StepRead, StepWrite, Surface, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile};
@@ -307,6 +308,23 @@ impl KernelAdapter for SolidKernel {
             SectionLoop { closed: true, edges: pieces.map(piece).collect() }
         };
         Ok(cut.loops.iter().map(closed).collect())
+    }
+
+    fn stand(&mut self, shapes: [(ShapeKey, Placement); 2]) -> Result<Standing, KernelError> {
+        let body = |(shape, at): (ShapeKey, Placement)| {
+            let moved = self.get(shape, "stand")?.body.placed(&standing(&at));
+            moved.map_err(|f| refused("stand", f.first().map_or_else(String::new, ToString::to_string)))
+        };
+        let [first, second] = shapes.map(body);
+        let (first, second) = (first?, second?);
+        let found = stand(&first, &second).ok_or_else(|| refused("stand", "a solid cannot be drawn".into()))?;
+        let point = |p: Point3| [p.x, p.y, p.z];
+        Ok(match found {
+            Stand::Apart(gap) => Standing::Apart { distance: gap.distance, at: gap.at.map(point) },
+            Stand::Touching(gap) => Standing::Touching { at: point(gap.at[0]) },
+            Stand::Clashing(both) => Standing::Clashing { volume_mm3: both.body.measures().volume },
+            Stand::Unjudged(why) => Standing::Unjudged(why.to_string()),
+        })
     }
 
     fn seen(&mut self, shapes: &[(ShapeKey, Placement)], view: &Placement) -> Result<Vec<SeenLine>, NotSeen> {
