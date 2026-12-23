@@ -76,7 +76,7 @@ impl Meridian {
     }
 
     /// How far from the axis it passes a height.
-    fn level(&self, z: f64, tol: Tol) -> Vec<f64> {
+    pub(crate) fn level(&self, z: f64, tol: Tol) -> Vec<f64> {
         let line = Line2 { origin: Point2::new(0.0, z), dir: Dir2::X };
         self.meets(&Meridian::Line(line), tol).map_or(vec![], |all| all.into_iter().map(|q| q.x).collect())
     }
@@ -282,51 +282,47 @@ impl Turned {
         let v = [self.axis.x(), self.axis.y(), self.axis.z()].map(|a| a.vec().dot(along));
         // The square of the distance from the axis, along the ray.
         let out = [l.x * l.x + l.y * l.y, 2.0 * (l.x * v[0] + l.y * v[1]), v[0] * v[0] + v[1] * v[1]];
-        let square = |[a, b, c]: [f64; 3]| [a * a, 2.0 * a * b, b * b + 2.0 * a * c, 2.0 * b * c, c * c];
-        let equation = match &self.meridian {
+        // How far off the surface the ray is, on its own side of the axis, and where along the ray that may turn round.
+        let within = |t: f64| self.meridian.within(half(&self.axis, p + along * t).0);
+        let mut slack = 1e-3;
+        let turns = match &self.meridian {
             Meridian::Line(m) => {
-                // n.x ρ = −(n.y z + c), squared.
-                let n = m.dir.perp();
-                let rest = square([n.y() * l.z - n.vec().dot(m.origin.to_vec()), n.y() * v[2], 0.0]);
-                vec![
-                    n.x() * n.x() * out[0] - rest[0],
-                    n.x() * n.x() * out[1] - rest[1],
-                    n.x() * n.x() * out[2] - rest[2],
-                ]
+                // The distance from the axis has to grow as fast as this for the ray to run along a cone.
+                let ([c, b, a], n) = (out, m.dir.perp());
+                let pace = -n.y() * v[2] / n.x();
+                let steep = a * (a - pace * pace);
+                let least = (c - 0.25 * b * b / a).max(0.0);
+                // Straight up, or steeper than the cone, it goes through once.
+                let turn = (steep > 0.0).then(|| -0.5 * b / a + pace * (least / steep).sqrt());
+                turn.filter(|t| *t > 0.0 && *t < far).into_iter().collect()
             }
             Meridian::Arc { circle, .. } => {
                 let (z, wide, r) = (l.z - circle.center.y, circle.center.x, circle.radius);
                 let sum = [out[0] + z * z + (wide - r) * (wide + r), out[1] + 2.0 * z * v[2], out[2] + v[2] * v[2]];
-                if wide == 0.0 {
-                    sum.to_vec()
+                // A hair from a ball it turns where that does. The equation of a ring would have a second surface beside it.
+                if wide.abs() < 0.01 {
+                    slack += 2.0 * wide.abs();
+                    roots(&derivative(&sum), far)
                 } else {
-                    let s = square(sum);
-                    let less = 4.0 * wide * wide;
-                    vec![s[0] - less * out[0], s[1] - less * out[1], s[2] - less * out[2], s[3], s[4]]
+                    let ([a, b, c], less) = (sum, 4.0 * wide * wide);
+                    let square = [a * a, 2.0 * a * b, b * b + 2.0 * a * c, 2.0 * b * c, c * c];
+                    let ring = [
+                        square[0] - less * out[0],
+                        square[1] - less * out[1],
+                        square[2] - less * out[2],
+                        square[3],
+                        square[4],
+                    ];
+                    roots(&derivative(&ring), far)
                 }
             }
         };
-        let place = |t: f64| half(&self.axis, p + along * t).0;
-        let turns = roots(&derivative(&equation), far);
-        if turns.iter().any(|t| self.meridian.within(place(*t)).abs() <= 1e-3) {
+        if turns.iter().any(|t| within(*t).abs() <= slack) {
             return None;
         }
-        let mut all = vec![];
-        for mut t in between(&equation, turns, far) {
-            // The equation has places on the far side of the axis too.
-            if self.meridian.within(place(t)).abs() > 1e-3 {
-                continue;
-            }
-            for _ in 0..3 {
-                let steep = self.front(p + along * t).dot(along);
-                if steep.abs() < 1e-3 {
-                    return None;
-                }
-                t += self.meridian.within(place(t)) / steep;
-            }
-            all.push(t);
-        }
-        Some(all)
+        let all = between(within, turns, far);
+        let grazes = |t: &f64| self.front(p + along * *t).dot(along).abs() < 1e-3;
+        (!all.iter().any(grazes)).then_some(all)
     }
 }
 
@@ -339,14 +335,14 @@ fn roots(c: &[f64], far: f64) -> Vec<f64> {
     match c {
         [] | [_] => vec![],
         [a, b] => Some(-a / b).filter(|t| *t > 0.0 && *t < far).into_iter().collect(),
-        _ => between(c, roots(&derivative(c), far), far),
+        _ => between(|t| c.iter().rev().fold(0.0, |sum, c| sum * t + c), roots(&derivative(c), far), far),
     }
 }
 
-fn between(c: &[f64], turns: Vec<f64>, far: f64) -> Vec<f64> {
-    let value = |t: f64| c.iter().rev().fold(0.0, |sum, c| sum * t + c);
+/// Where a function is nothing from 0 to `far`, given where it may turn round.
+fn between(value: impl Fn(f64) -> f64, turns: Vec<f64>, far: f64) -> Vec<f64> {
     let stops: Vec<f64> = std::iter::once(0.0).chain(turns).chain([far]).collect();
-    stops.windows(2).filter_map(|w| bracketed_root(value, w[0], w[1], 1e-9)).collect()
+    stops.windows(2).filter_map(|w| bracketed_root(&value, w[0], w[1], 1e-9)).collect()
 }
 
 /// Whether two surfaces meet only in lines that no face holds a whole round of: the check finds those by their ends.

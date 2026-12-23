@@ -463,6 +463,21 @@ pub fn moments(rings: &[Round]) -> Moments {
     one(&rings[0]) + Moments { area: -hole.area, moment: hole.moment * -1.0, ..hole }
 }
 
+/// How far from a corner the lines or circles of its two sides meet again. Beside the corner their pieces are too long to tell.
+fn again(ring: &Round, i: usize) -> f64 {
+    let n = ring.len();
+    let p = |i: usize| Point2::new(ring[i % n].0.0, ring[i % n].0.1);
+    let (at, sides) = (p(i), [(ring[(i + n - 1) % n].1, p(i + n - 1)), (ring[i].1, p(i + 1))]);
+    // The corner's mirror image in the line through both centres, or square to a straight side through the one.
+    let axis = match sides {
+        [(Span::Arc { center: a, .. }, _), (Span::Arc { center: b, .. }, _)] => b - a,
+        [(Span::Arc { .. }, _), (Span::Line, end)] | [(Span::Line, end), (Span::Arc { .. }, _)] => (end - at).perp(),
+        _ => return f64::INFINITY,
+    };
+    let center = sides.iter().find_map(|(s, _)| if let Span::Arc { center, .. } = s { Some(*center) } else { None });
+    2.0 * (at - center.unwrap()).cross(axis).abs() / axis.length()
+}
+
 /// A ring as short straight pieces, each with the side it belongs to.
 fn pieces(ring: &Round) -> Vec<(usize, [Point2; 2])> {
     let n = ring.len();
@@ -567,6 +582,9 @@ proptest! {
                     (crosses, near) = (crosses || cross && clear, nearer);
                 }
             }
+        }
+        if (0..ring.len()).any(|i| again(&ring, i) < 100.0) {
+            near = 0.0;
         }
         match Body::new(shuffled(&round_prism(&ring, &[], 0.0, height), seed)) {
             Ok(_) => prop_assert!(!crosses),

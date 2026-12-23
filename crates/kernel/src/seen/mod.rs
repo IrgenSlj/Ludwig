@@ -5,7 +5,10 @@
 //! on both its sides. Nothing is asked at a border, where the answer would hang on rounding. Of lines that lie on each
 //! other the nearest is kept. What lies before the plane is cut away, and the cut hides what is behind it.
 //!
-//! An arc seen at a slant would be a part of an ellipse. It is refused by name until an edge can be one (K3).
+//! An arc seen at a slant would be a part of an ellipse. It is refused by name until an edge can be one (K3). A turned face is
+//! seen along its axis or square to it.
+
+mod turned;
 
 use crate::body::{Body, Course};
 use crate::draft::{Cylinder, Surface};
@@ -339,17 +342,32 @@ impl<'a> Placed<'a> {
             edges.push((j, course));
         }
         let boxes: Vec<Box3> = boxes.into_iter().map(|b| b.expect("a face has edges")).collect();
-        let whole = boxes.iter().copied().reduce(Box3::union).expect("a body has faces");
         let mut placed = Placed { body, own, eye, flats: vec![], boxes, cut: vec![] };
+        placed.flats = body.faces.iter().map(|f| body.flat(f)).collect();
+        for (face, f) in body.faces.iter().enumerate() {
+            if let Surface::Turned(_) = &f.surface {
+                // It may bulge past its edges.
+                let origin = own.apply_point(Point3::ORIGIN).to_vec();
+                let [x, y, z] = [Dir3::X, Dir3::Y, Dir3::Z].map(|n| {
+                    let n = own.apply_vec(n.vec());
+                    let (low, high) = body.reach(f, &placed.flats[face], n);
+                    (low - origin.dot(n), high - origin.dot(n))
+                });
+                placed.boxes[face] = Box3 { min: Point3::new(x.0, y.0, z.0), max: Point3::new(x.1, y.1, z.1) };
+            }
+        }
+        let whole = placed.boxes.iter().copied().reduce(Box3::union).expect("a body has faces");
         // All of it before the plane.
         if whole.min.z >= -NEAR {
             placed.boxes.clear();
             return Ok(placed);
         }
-        placed.flats = body.faces.iter().map(|f| body.flat(f)).collect();
         for (j, course) in &edges {
-            let [f, g] = j.faces.map(|f| outward(&body.faces[f].surface, course.middle()));
-            if f.cross(g).length() <= SMOOTH && f.dot(g) > 0.0 && f.dot(eye).abs() > SMOOTH {
+            let front = |f: usize, p: Point3| outward(&body.faces[f].surface, p);
+            let [f, g] = j.faces.map(|f| front(f, course.middle()));
+            // A smooth joint shows where the faces turn away all along it.
+            let away = |t: f64| front(j.faces[0], course.at(t)).dot(eye).abs() <= SMOOTH;
+            if f.cross(g).length() <= SMOOTH && f.dot(g) > 0.0 && ![0.25, 0.5, 0.75].into_iter().all(away) {
                 continue;
             }
             match course {
@@ -361,8 +379,9 @@ impl<'a> Placed<'a> {
             }
         }
         for (face, f) in body.faces.iter().enumerate() {
-            if let Surface::Turned(_) = &f.surface {
-                return Err(Unseen::Slanting { body: number, face });
+            if let Surface::Turned(t) = &f.surface {
+                let lines = turned::outline(number, face, t, &placed.flats[face][0], &to, eye);
+                all.extend(lines.ok_or(Unseen::Slanting { body: number, face })?);
             }
             if let Surface::Cylinder(c) = &f.surface {
                 let lines = outline(c, &placed.flats[face], eye).ok_or(Unseen::Slanting { body: number, face })?;
@@ -406,8 +425,7 @@ impl<'a> Placed<'a> {
                 let (high, beside) = (plane.signed_distance(p), plane.signed_distance(q));
                 rate.abs() > EDGE_ON && high.abs() > NEAR && -high / rate > 0.0 && there(-beside / rate)
             }
-            // A body with one is not drawn yet.
-            Surface::Turned(_) => false,
+            Surface::Turned(t) => t.sights(p, q, self.eye).into_iter().any(|t| t > 0.0 && there(t)),
             Surface::Cylinder(c) => {
                 let Some((middle, half)) = c.sight(p, self.eye, NEAR) else { return false };
                 let on = (c.out(p) - c.radius).abs() <= NEAR;

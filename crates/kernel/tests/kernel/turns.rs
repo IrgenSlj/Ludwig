@@ -303,3 +303,45 @@ proptest! {
         prop_assert!((volume - m.volume).abs() <= 2.0 * bow * m.area, "{volume} for {}", m.volume);
     }
 }
+
+/// A ring a hair from a ball, and a cone a hair from flat or from upright: a ray must not take their far side for a graze.
+#[test]
+fn a_point_is_told_inside_a_shape_a_hair_from_a_simpler_one() {
+    for k in 1..12 {
+        let by = 10f64.powi(-k);
+        for by in [by, -by] {
+            let nearly = [
+                vec![
+                    ((0.0, 0.0), Span::Line),
+                    ((50.0, by), Span::Line),
+                    ((50.0, 40.0), Span::Line),
+                    ((0.0, 40.0), Span::Line),
+                ],
+                vec![
+                    ((0.0, 0.0), Span::Line),
+                    ((50.0, 0.0), Span::Line),
+                    ((50.0 + by, 40.0), Span::Line),
+                    ((0.0, 40.0), Span::Line),
+                ],
+                vec![
+                    ((0.0, 0.0), Span::Line),
+                    ((50.0, 0.0), arc(by, 0.0, true)),
+                    ((by, 50.0 - by), Span::Line),
+                    ((0.0, 50.0 - by), Span::Line),
+                ],
+            ];
+            for r in &nearly[usize::from(by < 0.0)..if by < 0.0 { 2 } else { 3 }] {
+                let body = about_y(std::slice::from_ref(r), None).unwrap().body;
+                for i in 0..60 {
+                    let (x, y, at) = (f64::from(i), f64::from(i * 7 % 60) - 5.5, f64::from(i));
+                    let inside =
+                        x < 49.0 && y > 0.2 && if r[1].1 == Span::Line { y < 39.0 } else { x * x + y * y < 2490.0 };
+                    if inside || x > 51.0 || !(-0.2..=50.5).contains(&y) {
+                        let found = body.contains(Point3::new(x * at.cos(), y, x * at.sin()));
+                        assert_eq!(found, Some(inside), "{by}: {x} {y} in {r:?}");
+                    }
+                }
+            }
+        }
+    }
+}

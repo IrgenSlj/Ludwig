@@ -1,7 +1,8 @@
 //! What is seen of round bodies, against rays through their triangles.
 
 use crate::round_booleans::{Upright, free, how, place, whole};
-use ludwig_kernel::{Body, Fineness, Join, Seen, Unseen, join, seen};
+use ludwig_kernel::{Body, CutLoop, Fineness, Join, Seen, Unseen, join, seen};
+use ludwig_math::curve::Plane;
 use ludwig_math::transform::{Frame, Transform};
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec2, Vec3};
 use proptest::prelude::*;
@@ -23,8 +24,8 @@ enum Top {
 struct Rays(Vec<(usize, [Point3; 3])>);
 
 impl Rays {
-    fn new(b: &Body, to: &Transform) -> Option<Rays> {
-        let d = b.draw(FINE)?;
+    fn new(b: &Body, to: &Transform, fine: Fineness) -> Option<Rays> {
+        let d = b.draw(fine)?;
         let of = |(i, f): (usize, &ludwig_kernel::Facets)| {
             let at: Vec<Point3> = f.points.iter().map(|p| to.apply_point(*p)).collect();
             f.triangles.iter().map(|t| (i, t.map(|k| at[k]))).collect::<Vec<_>>()
@@ -63,10 +64,11 @@ impl Rays {
 /// Whether there must be a line between two places this near to each other.
 fn parted(a: Top, b: Top) -> bool {
     match (a, b) {
-        (Top::Face { depth: d, normal: n, .. }, Top::Face { depth: e, normal: m, .. }) => {
+        (Top::Face { depth: d, normal: n, face: f }, Top::Face { depth: e, normal: m, face: g }) => {
             // Steep faces change their depth fast; only plain jumps and plain bends count.
             let steep = n.z.min(m.z) < 0.2;
-            !steep && ((d - e).abs() > 0.4 || n.dot(m) < 0.8)
+            // One face bends, but never breaks.
+            !steep && ((d - e).abs() > 0.4 || f != g && n.dot(m) < 0.8)
         }
         (Top::Face { .. }, Top::Nothing) | (Top::Nothing, Top::Face { .. }) => true,
         _ => false,
@@ -113,14 +115,44 @@ fn agrees(
     let x = if way < 0.0 { Dir3::X } else { Dir3::new(Vec3::new(-way.sin(), way.cos(), 0.0)).unwrap() };
     let own = Frame::new(Point3::new(4.0, 4.0, 3.0) + z * from, z, Some(x));
     let eye = Frame::new(at.apply_point(own.origin), at.apply_dir(z), Some(at.apply_dir(x)));
-    let lines = match seen(&[(&now, *at)], &eye) {
+    sees(&now, at, &own, &eye, FINE, &|_| false, &|| format!("{first:?} {steps:?} way {way} from {from}"))
+}
+
+/// The outline of the cut the plane of the view makes, as lines of the view: the section draws it, not the view.
+fn section_lines(b: &Body, own: &Frame) -> Vec<Seen> {
+    let cut = Plane::new(own.origin, -own.z());
+    let flat = |p: Point3| own.to_uv(p);
+    let of = |l: &CutLoop| {
+        let line = |i: usize| Seen {
+            body: 0,
+            faces: [l.faces[i]; 2],
+            ends: [flat(l.points[i]), flat(l.points[(i + 1) % l.points.len()])],
+            arc: l.arcs[i].map(|a| (flat(a.circle.frame.origin), a.circle.frame.z().dot(own.z()) > 0.0)),
+            hidden: false,
+        };
+        (0..l.points.len()).map(line).collect::<Vec<_>>()
+    };
+    b.section(&cut).map_or(vec![], |s| s.loops.iter().flat_map(of).collect())
+}
+
+/// Whether the lines of a body are where rays through its triangles say, for a view in its own coordinates and in the world's.
+/// Where it is `tight` a smooth face may bend within a ray's width.
+pub fn sees(
+    now: &Body,
+    at: &Transform,
+    own: &Frame,
+    eye: &Frame,
+    fine: Fineness,
+    tight: &dyn Fn(Point2) -> bool,
+    told: &dyn Fn() -> String,
+) -> Result<(), TestCaseError> {
+    let lines = match seen(&[(now, *at)], eye) {
         Ok(l) => l,
         // A cut along the side of a corner within its tolerance.
         Err(Unseen::Uncut { .. }) => return Err(TestCaseError::reject("not cut")),
         Err(e) => return Err(TestCaseError::fail(e.to_string())),
     };
-    let Some(rays) = Rays::new(&now, &Transform::from_frame(&own).inverse()) else { return Ok(()) };
-    let told = || format!("{first:?} {steps:?} way {way} from {from}");
+    let Some(rays) = Rays::new(now, &Transform::from_frame(own).inverse(), fine) else { return Ok(()) };
     for l in lines.iter().filter(|l| l.ends[0].distance(l.ends[1]) > 0.3) {
         let (m, w) = along(l, 0.4871);
         let w = w * (1.0 / w.length());
@@ -141,12 +173,13 @@ fn agrees(
         prop_assert!(l.hidden || !alike(a, b) || parted(a, b), "{:?} parts nothing: {:?} {:?} {}", l, a, b, told());
         prop_assert!(!l.hidden || !parted(a, b), "{:?} is seen: {:?} {:?} {}", l, a, b, told());
     }
+    let drawn = section_lines(now, own);
     for i in 0..400 {
         let t = f64::from(i);
         let q = Point2::new((t * 0.754_878).fract() * 14.0 - 7.0, (t * 0.569_84).fract() * 14.0 - 7.0);
         let w = Vec2::new((t * 1.3).cos(), (t * 1.3).sin()) * (2.0 * ASIDE);
-        if parted(rays.top(q + w), rays.top(q - w)) {
-            let near = lines.iter().any(|l| !l.hidden && off(l, q) < 2.5 * ASIDE);
+        if !tight(q) && parted(rays.top(q + w), rays.top(q - w)) {
+            let near = lines.iter().chain(&drawn).any(|l| !l.hidden && off(l, q) < 2.5 * ASIDE);
             // The outline of a cut is the section's to draw, and what is cut there may be thinner than the rays are apart.
             let cut = || (1..200).any(|i| rays.top((q + w).lerp(q - w, f64::from(i) / 200.0)) == Top::Cut);
             prop_assert!(near || cut(), "no line at {:?}: {:?} {:?} {}", q, rays.top(q + w), rays.top(q - w), told());

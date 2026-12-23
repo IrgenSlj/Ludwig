@@ -74,6 +74,14 @@ impl Course {
         }
     }
 
+    /// The point at a part of its way, from 0 to 1.
+    pub fn at(&self, t: f64) -> Point3 {
+        match self {
+            Course::Straight([a, b]) => a.lerp(*b, t),
+            Course::Round(arc) => arc.at(arc.sweep * t),
+        }
+    }
+
     pub fn middle(&self) -> Point3 {
         match self {
             Course::Straight([a, b]) => a.lerp(*b, 0.5),
