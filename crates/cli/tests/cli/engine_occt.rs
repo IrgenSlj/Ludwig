@@ -86,6 +86,7 @@ impl Rig {
             places,
             with: vec![],
             halves: vec![],
+            about: Default::default(),
         };
         rig.edit(vec![Edit::AddPart { id: frame(), def }]);
         rig

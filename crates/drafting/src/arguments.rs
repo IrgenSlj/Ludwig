@@ -50,6 +50,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("subtract", &["part", "with", "remove"]),
     ("intersect", &["part", "with", "remove"]),
     ("split", &["part", "by_line", "keep", "name"]),
+    ("describe", &["part", "name", "role", "about"]),
     ("edit_paper", &["format", "landscape", "scale"]),
     ("group", &["items"]),
     ("ungroup", &["items"]),
@@ -136,6 +137,14 @@ const FIELDS: &[(&str, &str)] = &[
     (
         "by_line",
         r#"{"type":"string","minLength":1,"description":"The id of one straight line on the figure the part is made from. It cuts upright and goes on past its ends; both halves follow it."}"#,
+    ),
+    (
+        "role",
+        r#"{"enum":["wall","slab","roof","column","beam","stair","railing","door","window","opening","covering","furniture",null],"description":"What the part is in the building; null for none of these."}"#,
+    ),
+    (
+        "about",
+        r#"{"type":"array","minItems":1,"items":{"type":"object","properties":{"name":{"type":"string","minLength":1,"description":"Such as Fire rating or Supplier."},"to":{"type":["string","number","boolean","null"],"description":"null takes the property away."}},"required":["name","to"],"additionalProperties":false},"description":"What is known of the part, by name. Those not listed stay."}"#,
     ),
     (
         "keep",

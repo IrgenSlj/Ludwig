@@ -3,9 +3,11 @@
 //! follows every change of the drawing, and one undo takes both back.
 
 use ludwig_book::Point3;
+use ludwig_book::about::{About, Role};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{self, Fields, Value};
+use ludwig_book::layer::Kind;
 use ludwig_book::model::{self, Anchor, Body, Definition, Item, ItemId, Path, Place, Sheet};
 use ludwig_book::{paint, placed};
 use ludwig_plane::path::Path as Laid;
@@ -45,6 +47,19 @@ fn edit(cx: &mut Cx, def: Definition) -> Vec<Edit> {
     vec![Edit::AddPart { id: cx.ids.part(cx.book), def }]
 }
 
+/// What the layer of its outline says a part is.
+fn about(cx: &Cx, outline: &Item) -> About {
+    let role = cx.book.layer_of(outline).and_then(|l| l.def.kind).and_then(|kind| match kind {
+        Kind::Wall => Some(Role::Wall),
+        Kind::Door => Some(Role::Door),
+        Kind::Window => Some(Role::Window),
+        Kind::Stair => Some(Role::Stair),
+        Kind::Furniture => Some(Role::Furniture),
+        _ => None,
+    });
+    About { role, ..About::default() }
+}
+
 /// The name a part gets when none is given.
 fn next_name(cx: &Cx) -> String {
     format!("Part {}", cx.book.parts.len() + 1)
@@ -73,9 +88,10 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     };
     let places = origins.map_or_else(|| vec![frame], |all| all.into_iter().map(|p| moved(frame, p)).collect());
     let name = name.unwrap_or_else(|| next_name(cx));
+    let about = sheet.item(&outline).map(|i| about(cx, i)).unwrap_or_default();
     Ok(edit(
         cx,
-        Definition { name, of: sheet.id(), outline, holes, depth, places, with: Vec::new(), halves: Vec::new() },
+        Definition { name, of: sheet.id(), outline, holes, depth, places, with: Vec::new(), halves: Vec::new(), about },
     ))
 }
 
@@ -113,7 +129,9 @@ impl Extrude {
         if place {
             let Some(depth) = self.depth else { return Outcome::refusal(NO_DEPTH) };
             let (name, of, places) = (next_name(cx), sheet.id(), vec![frame]);
-            let def = Definition { name, of, outline, holes, depth, places, with: Vec::new(), halves: Vec::new() };
+            let about = sheet.item(&outline).map(|i| about(cx, i)).unwrap_or_default();
+            let def =
+                Definition { name, of, outline, holes, depth, places, with: Vec::new(), halves: Vec::new(), about };
             return Outcome::commit(edit(cx, def));
         }
         let rings = holes.iter().filter_map(|id| closed(sheet.item(id)?)).chain([around]);

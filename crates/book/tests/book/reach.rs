@@ -43,6 +43,7 @@ fn part(outline: &str) -> Edit {
         places: vec![Frame::plan(Default::default())],
         with: vec![],
         halves: vec![],
+        about: Default::default(),
     };
     Edit::AddPart { id: PartId(outline.into()), def }
 }
@@ -119,4 +120,17 @@ fn a_part_made_with_a_reached_one_is_reached_too() {
     assert_eq!(reached(&book, vec![reshape("left", door(p(0.0, 0.0), 950.0))]), (vec![1], both));
     let alone = vec!["right".to_owned()];
     assert_eq!(reached(&book, vec![reshape("right", door(p(3000.0, 0.0), 850.0))]), (vec![1], alone));
+}
+
+/// What a part is called and known by changes no solid.
+#[test]
+fn a_part_that_is_only_described_is_not_reached() {
+    use ludwig_book::about::{About, Role};
+    let book = scene();
+    let left = book.part(&PartId("left".into())).unwrap().def.clone();
+    let about = About { role: Some(Role::Wall), ..About::default() };
+    let def = Definition { name: "North wall".into(), about, ..left.clone() };
+    assert_eq!(reached(&book, vec![Edit::SetPart { id: PartId("left".into()), def }]).1, Vec::<String>::new());
+    let def = Definition { depth: left.depth + 1.0, ..left };
+    assert_eq!(reached(&book, vec![Edit::SetPart { id: PartId("left".into()), def }]).1.len(), 1);
 }

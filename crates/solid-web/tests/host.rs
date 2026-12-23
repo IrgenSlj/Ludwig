@@ -43,6 +43,7 @@ fn frame(holes: &[&str], places: Vec<Frame>) -> Definition {
         places,
         with: vec![],
         halves: vec![],
+        about: Default::default(),
     }
 }
 

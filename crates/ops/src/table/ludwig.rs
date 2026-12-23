@@ -94,6 +94,9 @@ pub static SUBTRACT: C = op("subtract", "Subtract", F::Solid, T::Make, "SU");
 pub static INTERSECT: C = op("intersect", "Intersect", F::Solid, T::Make, "IN");
 /// Cuts a part in two along a line of its figure, each half a part of its own.
 pub static SPLIT: C = op("split", "Split", F::Solid, T::Make, "SP");
+/// Says what a part is called, what it is and what is known of it. By hand it is beside a part that is picked in 3D.
+pub static DESCRIBE: C =
+    C::new("describe", "Describe", F::Solid, T::Change, L::Instant).alias("DE").ludwig(Planned).needs(Needs::WRITE);
 
 pub static MOVE: C = on_selection("move", "Move", "M");
 pub static COPY: C = on_selection("copy", "Copy", "CO");
@@ -156,6 +159,7 @@ pub static ROWS: &[&C] = &[
     &SUBTRACT,
     &INTERSECT,
     &SPLIT,
+    &DESCRIBE,
     &MOVE,
     &COPY,
     &ROTATE,

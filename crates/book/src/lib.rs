@@ -23,6 +23,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod about;
 pub mod beside;
 pub mod cache;
 pub mod cut;

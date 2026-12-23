@@ -10,6 +10,7 @@ import { ScreenLayer, DISPLAY, view } from './screen.js';
 import { Pictures, pack, unpack } from './pictures.js';
 import { front, behind, host } from './front.js';
 import { Beside, token } from './beside.js';
+import { PartAbout } from './about.js';
 import { Solids } from './solid.js';
 import { Windows } from './windows.js';
 
@@ -254,6 +255,7 @@ async function main() {
   solids = new Solids(document, {
     parts: () => pad.parts(), say: (text) => chrome.toast(text), came: () => fx(pad.follow()), named: () => windows.keep(),
     pick: (part) => send({ do: 'part', part }),
+    about: new PartAbout((args) => send({ do: 'row', id: 'describe', sheet: pad.chrome().sheet, args })),
   });
   if (LUDWIG) {
     const row = (args) => send({ do: 'row', id: 'view', sheet: pad.chrome().sheet, args });

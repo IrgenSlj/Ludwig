@@ -291,3 +291,16 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** two new outlines drawn in place of the one (the halves would not follow it); a cut by any path (a curved joint can come
   later as another kind of line in the same list).
 - **Would reverse:** nothing yet; Union makes one solid of the two again.
+
+## A part says what it is, and has properties by name (K2e, V135, 2026-12-23)
+
+- **Decision:** a part has a role, one of twelve (wall, slab, roof, column, beam, stair, railing, door, window, opening, covering,
+  furniture) or none, and properties of its own: a name, and text, a number, or yes or no. Both are fields of the part's record, so one
+  undo takes them back, and no solid is built anew for them.
+- **Read and written** by a person beside a part picked in 3D, and by a program with the row `describe` and `inspect` of the parts. A list
+  of parts on a page (K2g) will read the same fields.
+- **From the drawing:** a part extruded from an outline on a layer of walls, doors, windows, stairs or furniture starts as that.
+- **The names** match the element classes of the building exchange standard one to one, so a file can carry them later.
+- **Rejected:** a table of properties fixed for each role (each office has its own); numbers with units in the record (a unit is said in the
+  name until a list has to add them up); roles of the person's own (an exchange file could not say them; a property can).
+- **Would reverse:** a list that must sum a property across units.

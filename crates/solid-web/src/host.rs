@@ -3,7 +3,7 @@
 
 use ludwig_book::eye::Stand;
 use ludwig_book::json::{self, Out, ToJson};
-use ludwig_book::model::{Book, PartId, With};
+use ludwig_book::model::{Book, Definition, PartId, With};
 use ludwig_engine::solids::{Face, Placed, Solids};
 use ludwig_engine::view::{From, View};
 use ludwig_kernel::SolidKernel;
@@ -11,7 +11,7 @@ use ludwig_kernel::SolidKernel;
 pub struct Host {
     solids: Solids,
     /// What each live part is called and made with, by the solids' order first and the ones seen only in others after them.
-    names: Vec<(PartId, String, Vec<With>)>,
+    names: Vec<(PartId, Definition)>,
     /// The kept views: what each is called and where it stands.
     eyes: Vec<(String, Stand)>,
     /// The parts built anew that no report has told of yet: a cut follows the book too.
@@ -126,7 +126,7 @@ impl Host {
                 self.anew.push(part);
             }
         }
-        let named = |id: &PartId| book.part(id).map(|p| (p.id(), p.def.name.clone(), p.def.with.clone()));
+        let named = |id: &PartId| book.part(id).map(|p| (p.id(), p.def.clone()));
         let seen = |id: &PartId| self.solids.part(id).is_some();
         let hidden = book.parts.iter().filter(|p| !p.meta.deleted && !seen(&p.id()));
         let hidden: Vec<PartId> = hidden.map(|p| p.id()).collect();
@@ -136,7 +136,7 @@ impl Host {
     }
 
     fn called<'a>(&'a self, id: &'a PartId) -> &'a str {
-        self.names.iter().find(|(part, ..)| part == id).map_or(&id.0, |(_, name, _)| name)
+        self.names.iter().find(|(part, _)| part == id).map_or(&id.0, |(_, def)| &def.name)
     }
 
     /// Where the view stands now, as JSON (`ludwig_book::eye::Stand`), for the book to keep.
@@ -218,9 +218,9 @@ struct Report<'a> {
 impl ToJson for Report<'_> {
     fn write(&self, out: &mut Out) {
         let rows = self.host.solids.parts().iter().zip(&self.host.names);
-        let rows = rows.map(|((id, made), (_, name, with))| {
+        let rows = rows.map(|((id, made), (_, def))| {
             let (anew, method) = (self.anew.contains(id), self.host.solids.method());
-            Row { host: self.host, id: id.0.clone(), name: String::clone(name), anew, method, made, with }
+            Row { host: self.host, id: id.0.clone(), def, anew, method, made }
         });
         let rows: Vec<Row> = rows.collect();
         let eyes: Vec<&String> = self.host.eyes.iter().map(|(name, _)| name).collect();
@@ -232,11 +232,10 @@ impl ToJson for Report<'_> {
 struct Row<'a> {
     host: &'a Host,
     id: String,
-    name: String,
+    def: &'a Definition,
     anew: bool,
     method: &'static str,
     made: &'a Result<Placed, ludwig_engine::Refusal>,
-    with: &'a [With],
 }
 
 /// Another part it is made with, as the page shows it.
@@ -252,8 +251,14 @@ impl ToJson for Other<'_> {
 impl ToJson for Row<'_> {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
-        o.field("id", &self.id).field("name", &self.name).field("anew", &self.anew);
-        let with: Vec<Other> = self.with.iter().map(|w| Other(self.host, w)).collect();
+        o.field("id", &self.id).field("name", &self.def.name).field("anew", &self.anew);
+        let about = &self.def.about;
+        o.field_if(about.role.is_some(), "role", &about.role).field_if(
+            !about.props.0.is_empty(),
+            "props",
+            &about.props,
+        );
+        let with: Vec<Other> = self.def.with.iter().map(|w| Other(self.host, w)).collect();
         o.field_if(!with.is_empty(), "with", &with);
         match self.made {
             Ok(Placed { shape, places }) => {

@@ -2,6 +2,7 @@
 //! holes, a depth, where it stands, and the other parts it is joined with or cut by. It is plain input: the book stores
 //! it, checks that it can be read and never works out its shape; an engine does, from the same paths the drawings show.
 
+use crate::about::{About, Props};
 use crate::edit::EditError;
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
@@ -83,6 +84,7 @@ pub struct Definition {
     pub with: Vec<With>,
     /// The halves that are left of it, taken one after another when all else is made.
     pub halves: Vec<Half>,
+    pub about: About,
 }
 
 /// A part, versioned as a sheet or an item is.
@@ -109,6 +111,11 @@ impl Definition {
         self.paths().chain(self.halves.iter().map(|h| &h.line))
     }
 
+    /// Whether the same solids stand in the same places, whatever they are called and known by.
+    pub fn stands_as(&self, was: &Self) -> bool {
+        *self == Self { name: self.name.clone(), about: self.about.clone(), ..was.clone() }
+    }
+
     /// Whether it is made with the part `id`, by way of others too.
     fn needs(&self, book: &Book, id: &PartId) -> bool {
         let (mut seen, mut next) = (Vec::new(), self.with.iter().map(|w| &w.part).collect::<Vec<_>>());
@@ -130,6 +137,9 @@ impl Definition {
         let bad = |why| Err(EditError::Invalid(why));
         if self.name.trim().is_empty() {
             return bad("a part needs a name");
+        }
+        if let Some(why) = self.about.props.fault() {
+            return bad(why);
         }
         if !(self.depth.is_finite() && self.depth > 0.0) {
             return bad("a part's depth must be positive");
@@ -234,7 +244,9 @@ impl Definition {
             .field("depth", &d.depth)
             .field("places", &d.places)
             .field_if(!d.with.is_empty(), "with", &d.with)
-            .field_if(!d.halves.is_empty(), "halves", &d.halves);
+            .field_if(!d.halves.is_empty(), "halves", &d.halves)
+            .field_if(d.about.role.is_some(), "role", &d.about.role)
+            .field_if(!d.about.props.0.is_empty(), "props", &d.about.props);
     }
 }
 
@@ -250,6 +262,7 @@ impl FromJson for Part {
             places: f.req("places")?,
             with: f.or("with", Vec::new())?,
             halves: f.or("halves", Vec::new())?,
+            about: About { role: f.opt("role")?, props: f.or("props", Props::default())? },
         };
         Ok(Self { meta: f.req("meta")?, def })
     }

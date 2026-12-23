@@ -55,7 +55,9 @@ impl Reach {
             let gone = |s: &SheetId| touched.iter().any(|(t, whole)| t == s && *whole);
             let names = |(s, i): &(SheetId, ItemId)| *s == was.def.of && was.def.drawn().any(|p| p == i);
             let now = after.part(&was.id());
-            now.is_none_or(|now| !was.meta.same(&now.meta)) || gone(&was.def.of) || paths.iter().any(names)
+            now.is_none_or(|now| now.meta.deleted || !now.def.stands_as(&was.def))
+                || gone(&was.def.of)
+                || paths.iter().any(names)
         };
         // A part made with a reached one is another solid too, and so on.
         let standing = || before.parts.iter().filter(|p| !p.meta.deleted);

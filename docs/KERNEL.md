@@ -274,7 +274,7 @@ are finished when PLAN's group 7 is; nothing in this table is built before a use
 |---|---|---|
 | Free curves and surfaces (NURBS) | Kinds of curve and surface are closed lists, and each kind answers the same few questions: point, direction, box, crossing, split. An exact kind stays exact; a new one states its tolerance | Holds. F3 proves it first in 2D, with the ellipse and the smooth curve |
 | Meshes | A mesh is a third sort of body: shown, measured and cut for a drawing, and never an operand of an exact join or cut | Holds. Our own triangles are for display only |
-| Building models (BIM) | A part has a lasting id, a kind and properties; its shape is an outline, a depth and places, as an extruded solid is in the building exchange standard | Id, outline, depth and places hold. Kind and properties come with K2e |
+| Building models (BIM) | A part has a lasting id, a kind and properties; its shape is an outline, a depth and places, as an extruded solid is in the building exchange standard | All hold; a part's role has the standard's class names (K2e) |
 | Exchange with other CAD | Faces and edges lie on exact planes, cylinders, lines and circles | Holds. K5c writes them |
 | CNC and laser | Exact loops with holes, an offset that keeps arcs, and the side and order of a cut as data | Loops and the offset of one path hold. Islands come with F2; a machine's file is a writer beside DXF |
 

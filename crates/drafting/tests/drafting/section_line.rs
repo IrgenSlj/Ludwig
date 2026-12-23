@@ -34,6 +34,7 @@ fn rig() -> Rig {
         places: vec![Frame::plan(Point3::default())],
         with: vec![],
         halves: vec![],
+        about: Default::default(),
     };
     commit(&mut r, vec![Edit::AddPart { id: PartId("frame".into()), def }]);
     r

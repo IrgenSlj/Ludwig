@@ -277,7 +277,7 @@ fn used(cx: &Cx, sheet: &Sheet, asks: impl Fn(&Fit) -> bool) -> bool {
 }
 
 /// A field that is left out, null, or given.
-fn given<T: FromJson>(f: &Fields, key: &str) -> Result<Option<Option<T>>, Error> {
+pub(crate) fn given<T: FromJson>(f: &Fields, key: &str) -> Result<Option<Option<T>>, Error> {
     Ok(if f.get(key)?.is_some() { Some(f.opt(key)?) } else { None })
 }
 

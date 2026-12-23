@@ -37,6 +37,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - One transaction for a linked project (V53, V65, 2026-12-19)
 - A part may be made with others (K2c, V135, 2026-12-23)
 - A part is split by a line of its figure (K2f, V135, 2026-12-23)
+- A part says what it is, and has properties by name (K2e, V135, 2026-12-23)
 
 ## Both programs and the test site: [decisions/application.md](decisions/application.md)
 

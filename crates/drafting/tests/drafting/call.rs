@@ -178,6 +178,7 @@ fn each_advertised_example_is_a_successful_dry_call() {
         places: vec![Frame::plan(Default::default())],
         with: vec![],
         halves: vec![],
+        about: Default::default(),
     };
     let other = Edit::AddPart { id: PartId("other".into()), def: def.clone() };
     let part = Edit::AddPart { id: PartId("part".into()), def };

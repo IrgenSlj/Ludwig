@@ -56,6 +56,7 @@ fn frame() -> Definition {
         places: places(),
         with: vec![],
         halves: vec![],
+        about: Default::default(),
     }
 }
 

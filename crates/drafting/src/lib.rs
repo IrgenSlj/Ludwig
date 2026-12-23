@@ -14,6 +14,7 @@ mod circle;
 mod combine;
 mod corner;
 mod cut;
+mod describe;
 mod dimension;
 mod extrude;
 mod family;
@@ -64,7 +65,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 42] = [
+pub static ENTRIES: [Entry; 43] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -585,6 +586,16 @@ pub static ENTRIES: [Entry; 42] = [
             makes: None,
             call: Some(Call::new(split::call, r#"{"part":"part","by_line":"line"}"#)),
         }),
+        medium: None,
+    },
+    Entry {
+        id: "describe",
+        cmd: &ludwig::DESCRIBE,
+        name: "Describe",
+        kind: Kind::Instant(Call::new(
+            describe::call,
+            r#"{"part":"part","role":"wall","about":[{"name":"Fire rating","to":"EI 30"}]}"#,
+        )),
         medium: None,
     },
 ];

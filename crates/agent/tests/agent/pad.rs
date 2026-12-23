@@ -162,6 +162,7 @@ fn the_rows_are_the_callable_catalogue() {
                 "subtract",
                 "intersect",
                 "split",
+                "describe",
                 "edit_paper",
                 "group",
                 "ungroup"

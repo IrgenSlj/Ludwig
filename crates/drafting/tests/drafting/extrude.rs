@@ -75,6 +75,7 @@ fn the_hand_and_the_call_make_the_same_part_in_one_step() {
         places: vec![Frame::plan(Point3::default())],
         with: vec![],
         halves: vec![],
+        about: Default::default(),
     };
     assert_eq!(parts(&r), std::slice::from_ref(&frame), "{}", notice(&r));
     let mut typed = rig();

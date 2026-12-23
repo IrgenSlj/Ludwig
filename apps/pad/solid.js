@@ -75,13 +75,13 @@ export class Solids {
   /**
    * `parts()` gives the book's parts as the module takes them; `say(text)` tells the person something; `came()` is called
    * when the module has come and a section waits to be cut; `named()` when the kept views or a view's name have changed;
-   * `pick(part)` when a part is picked, by its id.
+   * `pick(part)` when a part is picked, by its id; `about` is the panel of the part that is picked.
    */
-  constructor(doc, { parts, say, came, named, pick }) {
+  constructor(doc, { parts, say, came, named, pick, about }) {
     this.canvas = doc.getElementById('solid');
     this.facts = doc.getElementById('solid-facts');
     this.body = doc.body;
-    Object.assign(this, { parts, say, came, named, pick });
+    Object.assign(this, { parts, say, came, named, pick, about });
     this.views = []; // those in sight
     this.eye = null; // the one last touched
     this.alone = false; // no 2D view is in sight
@@ -123,7 +123,7 @@ export class Solids {
     if (!views.includes(this.eye)) this.eye = views[0] ?? null;
     this.body.classList.toggle('solid', alone);
     this.canvas.hidden = this.facts.hidden = !this.on;
-    if (!this.on) return;
+    if (!this.on) return void this.about.show(null);
     const [x, y, w, h] = views[0].box;
     const px = (n) => `${n + 14}px`;
     Object.assign(this.facts.style, { left: x ? px(x) : '', right: px(innerWidth - x - w), bottom: px(innerHeight - y - h) });
@@ -214,7 +214,8 @@ export class Solids {
       if (row.places) this.meshes.set(row.id, this.upload(this.bytes(this.x.solid_mesh(i)).slice().buffer));
     });
     for (const id of [...this.meshes.keys()]) if (!this.rows.some((r) => r.id === id)) this.free(id);
-    this.picked = null;
+    // Its triangles are the same while its solid is.
+    if (!this.rows.some((r) => r.id === this.picked?.part && !r.anew)) this.picked = null;
     for (const v of this.views) this.stand(v);
     this.tell();
     if (names) this.named();
@@ -473,6 +474,7 @@ export class Solids {
   tell() {
     if (!this.rows.length) {
       this.facts.textContent = 'No solids yet. In 2D, take Extrude, type a depth and pick a closed path.';
+      this.about.show(null);
       return;
     }
     const mm = (n) => String(Number(n.toFixed(3)));
@@ -485,13 +487,14 @@ export class Solids {
       if (!r.places && r.refused) return `<li><b>${esc(r.name)}</b><span class="bad">Not built: ${esc(r.why)}</span></li>`;
       const how = { brep: 'measured on the exact surfaces', tessellation: 'measured on triangles, about right' }[r.measured] ?? 'measured in an unknown way';
       const times = r.places === 1 ? 'one place' : `${r.places} places`;
-      return `<li><b>${esc(r.name)}</b> in ${times}<span>${r.size.map(mm).join(' × ')} mm · ${Number((r.volume / 1e9).toPrecision(6))} m³${r.places > 1 ? ' each' : ''}, ${how}</span>
+      return `<li><b>${esc(r.name)}</b>${r.role ? `, ${esc(r.role)},` : ''} in ${times}<span>${r.size.map(mm).join(' × ')} mm · ${Number((r.volume / 1e9).toPrecision(6))} m³${r.places > 1 ? ' each' : ''}, ${how}</span>
         ${withs(r)}<span${r.checked ? '' : ' class="bad"'}>${r.checked ? 'The solid passed its checks' : 'The solid is not checked'}</span></li>`;
     };
     const p = this.picked;
     const side = p && { start: 'the figure’s side', end: 'the far side', side: `edge ${p.span + 1} of its path` }[p.face];
-    const picked = p ? `<p>${esc(p.name)}, place ${p.place + 1}: ${side ?? 'a face with no single name'}${p.of ? ` of ${esc(p.of)}` : ''}</p>` : '';
+    const picked = p ? `<p>${esc(this.rows.find((r) => r.id === p.part)?.name ?? p.name)}, place ${p.place + 1}: ${side ?? 'a face with no single name'}${p.of ? ` of ${esc(p.of)}` : ''}</p>` : '';
     this.facts.innerHTML = `<ul>${this.rows.map(row).join('')}</ul>${picked}`;
+    this.about.show(this.on && p ? this.rows.find((r) => r.id === p.part) : null);
   }
 
   // ---- the pointer

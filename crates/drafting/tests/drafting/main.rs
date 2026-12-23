@@ -10,6 +10,7 @@ mod circle;
 mod combine;
 mod corner;
 mod cut;
+mod describe;
 mod dimension;
 mod dimension_kinds;
 mod extrude;
