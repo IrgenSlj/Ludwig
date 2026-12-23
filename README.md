@@ -1,47 +1,46 @@
 # Ludwig
 
-Ludwig is a 2D and 3D precision modelling application for architects, engineers, designers and makers. A Rust session
-owns each document. People and agents work through checked commands. Exact measurements use analytic 2D
-geometry or checked solid boundaries. Display meshes are derived. The [approved architecture](docs/ARCHITECTURE.md)
-extends today's separate books and 3D preview into linked figures, solids and drawing sets. Studio coordination
-and hosted jobs are planned.
+Ludwig is a 2D and 3D precision modelling application for architects, engineers, designers and makers, with a
+sketchbook in front of it. It runs in the browser; the exact work is done in Rust.
 
-Ludwig is one program: 2D, 3D and the pad. Ludwig Pad is its sketchbook, the sketch supermode: pen, paper and
-drafting instruments. It opens in front of Ludwig, shares its 2D tools and its command table, and will one day also
-ship alone, exported from this repository.
+**Work in progress: this is a preview for testing only, not for real building work.** It changes with every push and
+may break. There is no release yet.
+
+![The pad with a small house drawn in perspective by pen, pencil and marker, the draw tools open on the left and a scale rule below](docs/pictures/pad.webp)
+
+*The pad: a sketch on paper, the draw tools open, a scale rule on the desk.*
 
 ## Try it
 
-Every push to main publishes a test build to this repository's GitHub Pages site, under `/Ludwig/`. It is not
-ready for use: it changes with each push and may break.
+Every push to main publishes a test build to this repository's GitHub Pages site, under `/Ludwig/`. Your work is kept
+in the browser, so save a file of anything you want to keep.
 
-- **Ludwig 2D**, at `/Ludwig/`: exact drafting. Lines, polylines, shapes, circles and arcs; trim, extend, fillet and
-  chamfer; move, copy, rotate, mirror and scale; dimensions, section hatches, boundaries and areas. The key at the
-  bottom left opens the pad. A closed path of a figure and a depth make a solid. The switch to 3D gives it the
-  whole window, and it follows the drawing.
-- **Ludwig Pad**, at `/Ludwig/?program=pad` or from Ludwig's key
-  - Drawing: pencil, pens, brush, marker and watercolour on paper stocks; hatches; text and sticky notes;
-    sheets as layers.
-  - Instruments: a rule, set squares, a drafting head, a protractor, a shape template and a compass; round
-    glasses that enlarge the sketch below and a cocktail glass to draw round.
-  - The file key (the mark, top left) saves and opens a sketch and exports an image. It also opens the settings.
-  - Sketches are kept in the browser.
+- **2D**, at `/Ludwig/`: exact drafting.
+  - Draw and change: lines, shapes, circles and arcs; trim, extend, fillet, chamfer, offset and array; move, copy,
+    rotate, mirror and scale; dimensions, section hatches and areas.
+  - Organise: layers, groups, blocks, and block types whose sizes are named values.
+  - Issue: drawings placed to scale on a page with a title block, out as SVG, PDF or DXF. DXF files come in too.
+- **3D**, by the switch at the top: a closed outline and a depth make a solid, which follows the drawing and its undo.
+  Look from the top, the front, the side, above or eye level, and keep a view by its name. A section through the solids
+  is drawn in 2D.
+- **The pad**, by the key at the bottom left or at `/Ludwig/?program=pad`: pencil, pen, technical pen, brush and marker
+  on paper; hatches, text and sticky notes; a rule, set squares, a drafting head, a protractor, templates and a compass.
+
+![A small house in the 3D window: outer walls with a door opening and a low wall under a window, a wall inside, and the measured size and volume of each part](docs/pictures/solid.webp)
+
+*3D: walls made from a plan, each measured on its exact surfaces.*
 
 ## Where it stands
 
-| Part | State |
+| Part | Today |
 |---|---|
-| 2D kernel (`crates/plane`) | Exact lines, arcs and circles, snaps, transforms, tangents, trim, fillet, faces and holes from an arrangement, exact areas; the same bits on native and wasm |
-| Ludwig 2D (`crates/drafting`) | Line through Chamfer, Boundary, Area, the section hatch and dimensions (linear, aligned, angle, radius, diameter, arc length), each by hand and by typed call, equal to the bit |
-| Agent seam (`crates/agent`, `crates/mcp`) | The 2D commands over stdio MCP (`ludwig draft mcp BOOK`); each commit saved, the person asked first if set; or over HTTP on a drawing open in a window (`ludwig draft open BOOK`), beside the hand |
-| Pad (`crates/sketchbook`, `apps/pad`) | Paper, pens, instruments, Share screen and Share Ludwig, a stopped share kept as a picture to trace; input p99 under 1 ms in the browser gate |
-| Commands (`crates/ops`) | One table both programs host, its rows grouped into modes |
-| Materials (`crates/material`) | Section hatches with an exact clip on lines and arcs, and a metric catalogue |
-| 3D (`crates/engine`, `crates/solid-web`, `apps/pad/solid.js`) | The parts of a book as solids on our own kernel, in the whole window: made in 2D by a typed depth and a pick, following the drawing and its undo, measured on exact surfaces |
-| Kernel qualification (`crates/qualify`) | OCCT 7.9.3 passes the frame-detail fixture, 139 of 139 checks; our own kernel gives its values through the engine and stops at the first cut of one body by another |
-| Own 3D kernel (`crates/math`, `crates/kernel`) | Exact predicates, closed-form intersections, loop areas; bodies of flat and round faces that are checked before use, with exact volume, area and centroid; regions with arcs and holes swept, cut by planes and drawn; two bodies joined or one cut by the other, round faces square to their axis or along it. 3D runs on it |
+| 2D | Exact lines, arcs and circles, the same bits on native and wasm. The drawing commands work by hand and by typed call |
+| 3D | Our own solid kernel: outlines with arcs and holes made into solids, checked before use, with exact volume and area; bodies joined and cut, with flat and round faces. Joining and cutting have no command in the window yet |
+| Agent | An AI agent uses the same checked commands as the hand, over MCP: on a saved book, or beside you in an open window. You can ask to approve each change first |
+| Comparison | A test frame is checked on our kernel and on an independent one ([the fixture](fixtures/modeling/frame-detail.md)). Ours does not write 3D exchange files yet |
 
-The current step and what comes next are in the **Status** paragraph of [PLAN.md](PLAN.md).
+Planned: a window split into several views, elevations made from the solids, 3D exchange files, and later work shared
+by a studio. The order of work is in [PLAN.md](PLAN.md).
 
 ## Build and run
 
