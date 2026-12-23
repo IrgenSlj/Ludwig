@@ -1,6 +1,6 @@
 [package]
 name = "ludwig-mcp"
-description = "The agent's tool table over the Model Context Protocol, sans-I/O."
+description = "The agent's tool table over the Model Context Protocol, and the protocol's rules for HTTP, sans-I/O."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

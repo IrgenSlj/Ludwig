@@ -47,7 +47,8 @@ Light, print, type, laser and paint: the tools of the Art mode and what they are
   pigments, takes 2.50 ms a step with vector instructions (5.65 without) and 1.82 ms to colour; 1024 × 1024 takes 11.1 and 7.7. Four steps
   and the colour make 12 ms of the 16.7 a frame has. So a wash may be 128 mm wide with water cells of 0.25 mm, and the graphics chip is not
   needed. Water and pigment are whole numbers: none is made or lost, and native, wasm and vector builds give the same bits. One computer
-  was measured, no phone. Not yet as nature: the dark rim of a dried wash does not come by itself (A11).
+  was measured, under Node, with no browser and no phone, and the builds we ship have no vector instructions yet: without them the four
+  steps take 22.6 ms, so A11 turns them on or takes a smaller patch. Not yet as nature: the dark rim of a dried wash does not come by itself (A11).
 - **Rejected:** a program apart (its papers, undo and files would be built again); paint as very many lines (no water, no depth).
 - **Would reverse:** the speed test failing on both ways.
 
@@ -62,7 +63,7 @@ Light, print, type, laser and paint: the tools of the Art mode and what they are
 - **The surface.** Cells of 0.125 mm, as fine as the finest grain of our papers, in tiles of 64 made only where paint lands. A cell has the
   paper's height, the amount of pigment and its colour.
 - **The stick.** It sinks until the heights over its level carry the hand's force. A light hand marks the peaks, a firm one the hollows,
-  and what full peaks do not take is rubbed into the hollows. Nothing else says how chalk looks. Chalk, pastel and charcoal differ in six numbers.
+  and what full peaks do not take is rubbed into the hollows. Nothing else says how chalk looks. Chalk, pastel and charcoal differ in seven numbers.
 - **Rejected:** tiles kept in the book (large, and two versions of a tile cannot be merged); a picture of chalk laid along the stroke (no second
   pass, no pressure, no mixing); the grain worked out in the page's shader (it could not know what already lies there).
 - **Would reverse:** a drawing whose paint takes longer to work out than to load. Then tiles are kept beside the book, never in it.

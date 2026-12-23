@@ -1,6 +1,6 @@
 [package]
 name = "ludwig-kernel"
-description = "The solid kernel: closed bodies of flat faces, checked before anything may use them, and their exact measures."
+description = "The solid kernel: closed bodies with flat, round and turned faces, checked before anything may use them, joined, cut and measured exactly."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

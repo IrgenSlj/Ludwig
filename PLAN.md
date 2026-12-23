@@ -9,10 +9,10 @@ bottom left.
   (`ludwig draft mcp BOOK`), down to the issued page (SVG and PDF at true size).
 - **The agent** draws in a saved book or beside the hand in an open window (`ludwig draft open BOOK`). A local 9B model got
   four of five tasks right with no wrong save. A hosted model is replayed, not yet tried on a real server.
-- **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
-  3D mode, with arcs and round openings too (K2a, S1).
+- **3D:** our own solid kernel makes, checks and measures bodies with flat, round and turned faces, joins and cuts them, hollows them and
+  eases their edges, draws their sections and elevations, and runs the 3D mode (group 7).
 - **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Families are built (R5), and
-  group 4 is done: the owner tests it on the test site. S2 and S3 are done: our kernel joins and cuts bodies with flat and round faces. 3D has the whole window (W1) and both modes have views to choose from (W2). The owner answered W3 and ART on 2026-12-23. Modes of one's own are built (M1). A door is taken out of a wall by hand and by call (K2c). Elevations are drawn from the solids (K4), and a page lists the parts (K2g). Construction lines are built (F1). The lengths and shapes of F2 are built. Revolve turns an outline about a line, and turned parts are joined and cut like any other (K3b). Ellipses and smooth curves are drawn, cut, snapped to and exact in DXF (F3's 2D part). Round parts are seen at a slant, and all but rings are cut at one (F3, F3b). A part picked in 3D says what it clashes with and what is nearest (K5a). The solids leave as STEP (K5c). A part is hollowed out and the rims of its ends rounded or cut off (K5a, K5b). Level marks and leaders keep to their point, through a view too, and leaders come in from DXF (F4). An agent's proposal shows on the drawing and waits for a yes in the window (N3.7d). Flat faces cut cylinders at any slant (F3b). The pad has its Art mode, with the media, exact shapes and guides (A1), and there papers are cut, torn and parted with scissors (A2), lines and labels shine as neon and LEDs (A3), and shapes are screen printed (A5). Next: chalk as a stroke of the book, then in the page (A8b, A8c).
+  group 4 is done: the owner tests it on the test site. S2 and S3 are done: our kernel joins and cuts bodies with flat and round faces. 3D has the whole window (W1) and both modes have views to choose from (W2). The owner answered W3 and ART on 2026-12-23. Modes of one's own are built (M1). A door is taken out of a wall by hand and by call (K2c). Elevations are drawn from the solids (K4), and a page lists the parts (K2g). Construction lines are built (F1). The lengths and shapes of F2 are built. Revolve turns an outline about a line, and turned parts are joined and cut like any other (K3b). Ellipses and smooth curves are drawn, cut, snapped to and exact in DXF (F3's 2D part). Round parts are seen at a slant, and all but rings are cut at one (F3, F3b). A part picked in 3D says what it clashes with and what is nearest (K5a). The solids leave as STEP (K5c). A part is hollowed out and the rims of its ends rounded or cut off (K5a, K5b). Level marks and leaders keep to their point, through a view too, and leaders come in from DXF (F4). An agent's proposal shows on the drawing and waits for a yes in the window (N3.7d). Flat faces cut cylinders at any slant (F3b). The pad has its Art mode, with the media, exact shapes and guides (A1), and there papers are cut, torn and parted with scissors (A2), lines and labels shine as neon and LEDs (A3), letters are typed (A4), shapes are screen printed (A5), and lines, labels and areas get a job for a laser (A6). A wet patch is fast enough (A7), and chalk is worked out but no key shows it yet (A8a). Next: chalk as a stroke of the book, then in the page (A8b, A8c).
 - **Waiting on the owner:** a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -31,7 +31,7 @@ the next one. A step that reaches a client says what to try on the test site, ch
 Measured 2026-12-22: 982 tests run in 15 s and a rebuild after an edit takes under 3 s, so no test is worth cutting. Waiting
 on full checks took 95 minutes of 4.9 active hours. Measure again after the linked opening.
 
-### The order: six groups (V123, owner, 2026-12-22)
+### The order: groups 1 to 6 (V123, owner, 2026-12-22); 7 and 8 follow (V135, V136)
 
 Steps that open the same code are built together. The owner's testing of the look and the use starts **after group 4**; groups 5 and 6 change
 little that shows, so they are built meanwhile. Each group: one design and research pass at its start, from the lab notes; one test scene that
@@ -108,7 +108,7 @@ commands, and what NURBS, meshes, BIM and CNC need later, is in [KERNEL](docs/KE
 | F1 | Construction lines | Done 2026-12-23. A line without end, and one from a point on, that snap, carry dimensions and never print (decision "A construction line is an item without end"). |
 | F2 | Shapes and lengths | Done 2026-12-23. Break, join, equal parts, stretch and align; union, cut and common of closed shapes; an offset of a region with islands. Dimensions follow each of them. |
 | K3b | Turned solids | Done 2026-12-23. An outline turned about a line: cones, spheres and rings with exact volume, against closed forms and the independent kernel. The kernel makes, measures, cuts and draws them ([KERNEL](docs/KERNEL.md#k3b-turned-solids)), and Revolve turns them by hand and by call. Parts that touch one, or cut it level or through its axis, are joined to it, taken out of it or shared with it. Slanting cuts of cylinders came with F3b. |
-| F3 | Ellipse and smooth curve | Real items with an exact ellipse and a curve through points, in snaps, trims and DXF. The first new kind of curve since arcs. Done in 2D 2026-12-23; cylinders are seen and cut by a plane at a slant; cones and balls are seen so. |
+| F3 | Ellipse and smooth curve | Real items with an exact ellipse and a curve through points, in snaps, trims and DXF. The first new kind of curve since arcs. Done 2026-12-23; in 3D the slants came with it and F3b. |
 | F3b | The rest of the slants | Done 2026-12-23. A cone and a ball are cut by any plane. Joins and cuts may leave an ellipse as an edge, as a pin that goes at an angle through a wall (decision "A solid's edge may be a part of an ellipse"). Refused by name: two round parts that cross, and rings, cones and balls joined at a slant. |
 | K5a | Wall layers and distances | Done 2026-12-23: the kernel makes a layer of a solid and measures how two stand to each other; a part picked in 3D says what it clashes with and what stands nearest (decision "A picked part says what it stands beside"). Shell makes a part hollow, open at either end or closed (decision "A shell and eased rims are values of the part"). |
 | K5c | STEP out | Done 2026-12-23: every part leaves by its name, with named faces, in all its places; the independent kernel reads the same back. Export STEP in the file panel, and `ludwig draft step BOOK`. |
@@ -116,8 +116,8 @@ commands, and what NURBS, meshes, BIM and CNC need later, is in [KERNEL](docs/KE
 | F4 | Leaders and level marks | Done 2026-12-23. By two picks and by call, in a figure or through a view on a page; out to DXF as lines, arrow and words, and both kinds of a file's leaders in (decision "A level mark and a leader are dimensions with one point"). |
 
 **8. ART** (V131, V135, owner, 2026-12-23), after group 7: a crate `paint` and a module of its own, on the same book, commands and paper as the rest
-(decision "ART is a third kernel in a module of its own"). From the easiest to the hardest; each tool shows its real thing on the desk, as the
-instruments do, and each ends with a swatch the owner looks at.
+(decision "ART is a third kernel in a module of its own"). From the easiest to the hardest. Where a tool has a real thing to
+hold, it shows on the desk, as the instruments do. What the owner looks at stands in BACKLOG "Waiting on the owner".
 
 | Step | Tool | Rests on |
 |---|---|---|
@@ -127,7 +127,7 @@ instruments do, and each ends with a swatch the owner looks at.
 | A4 | Typewriter on A3 | Done 2026-12-23: Typewriter strikes our letters on slab feet, ten to the inch, unevenly and through a worn ribbon |
 | A5 | Screen print: one screen an ink, squeegee, dots, a hair out of place | Done 2026-12-23: Screen print pulls a squeegee across a shape, even or in dots; inks multiply |
 | A6 | Laser: cut, score and engrave as three jobs | Done 2026-12-23: Laser gives lines, labels and areas a job; a sheet leaves as DXF for the machine, cuts half a beam aside |
-| A7 | Speed test: how large a wet patch runs at 60 frames a second in Rust | Done 2026-12-23: 512 × 512 wet cells in 12 ms of a frame's 16.7; paint stays in Rust on the processor |
+| A7 | Speed test: how large a wet patch runs at 60 frames a second in Rust | Done 2026-12-23: 512 × 512 wet cells in 12 ms of a frame's 16.7 with vector instructions, 24.4 without, under Node; paint stays in Rust on the processor. A browser and a phone are still to be measured |
 | A8 | Chalk, pastel, charcoal: (a) the surface and the sticks, (b) as strokes in the book, (c) in the page, (d) on a print | (a) done 2026-12-23, crate `paint`; no key shows it yet |
 | A9 | Spray can and stencils: distance, tilt, speed, drips | A8's surface; A2's cut shapes |
 | A10 | Brushes we generate, with ink | a tuft of bristles |

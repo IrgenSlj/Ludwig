@@ -1,6 +1,6 @@
 [package]
 name = "ludwig-plane"
-description = "The 2D kernel: exact segments, arcs and circles, their hits, snaps, paths, and the arrangement's faces and measures."
+description = "The 2D kernel: exact segments, arcs, circles, ellipses and cubics, their hits, snaps, paths, and the arrangement's faces and measures."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

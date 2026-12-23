@@ -7,7 +7,7 @@ verbatim messages are kept locally in `lab/research/owner-notes/verbatim.md`. An
 How the work runs, the gates and when work stops for the owner: [AGENTS.md](../AGENTS.md). A question for the owner
 gets its line here, in full, when it arises: session notes do not survive a compressed context (T9).
 
-**Now:** [the linked opening](../PLAN.md#now-and-next). A row's state is one line; for a row PLAN carries, PLAN has the state.
+**Now:** [the step PLAN names](../PLAN.md#now-and-next). A row's state is one line; for a row PLAN carries, PLAN has the state.
 
 ## Waiting on the owner
 

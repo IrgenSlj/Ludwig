@@ -1,6 +1,6 @@
 [package]
 name = "ludwig-local"
-description = "What a host on this computer needs beside a document: a loopback server with token and Host checks, and a file one writer at a time replaces."
+description = "What a host on this computer needs beside a document: a loopback server with token and Host checks, a private file with its address, and a file one writer at a time replaces."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

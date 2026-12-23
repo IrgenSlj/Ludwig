@@ -16,15 +16,18 @@ Every push to main publishes a test build to this repository's GitHub Pages site
 in the browser, so save a file of anything you want to keep.
 
 - **2D**, at `/Ludwig/`: exact drafting.
-  - Draw and change: lines, shapes, circles and arcs; trim, extend, fillet, chamfer, offset and array; move, copy,
-    rotate, mirror and scale; dimensions, section hatches and areas.
+  - Draw and change: lines, shapes, circles, arcs, ellipses and smooth curves, over construction lines; trim, extend, fillet, chamfer, offset and array; move, copy,
+    rotate, mirror and scale; dimensions, leaders, level marks, section hatches and areas.
   - Organise: layers, groups, blocks, and block types whose sizes are named values.
   - Issue: drawings placed to scale on a page with a title block, out as SVG, PDF or DXF. DXF files come in too.
-- **3D**, by the switch at the top: a closed outline and a depth make a solid, which follows the drawing and its undo.
+- **3D**, by the switch at the top: a closed outline and a depth make a solid, or a turn about a line does; it follows the drawing and its undo.
+  A part is taken out of another, hollowed out, or gets rounded rims.
   Look from the top, the front, the side, above or eye level, and keep a view by its name. A section through the solids
-  is drawn in 2D. The window splits into two, three or four views, 2D and 3D side by side.
+  and an elevation of them are drawn in 2D. The window splits into two, three or four views, 2D and 3D side by side.
 - **The pad**, by the key at the bottom left or at `/Ludwig/?program=pad`: pencil, pen, technical pen, brush and marker
   on paper; hatches, text and sticky notes; a rule, set squares, a drafting head, a protractor, templates and a compass.
+  Its Art mode cuts and tears paper, lights lines as neon and LEDs, types, prints through a screen, and gives lines and areas a job
+  for a laser cutter.
 
 ![The window split in two: on the left the plan of a small house, on the right the same walls in 3D, with a door opening, a low wall under a window, and the measured size and volume of each part](docs/pictures/solid.webp)
 
@@ -34,12 +37,12 @@ in the browser, so save a file of anything you want to keep.
 
 | Part | Today |
 |---|---|
-| 2D | Exact lines, arcs and circles, the same bits on native and wasm. The drawing commands work by hand and by typed call |
-| 3D | Our own solid kernel: outlines with arcs and holes made into solids, checked before use, with exact volume and area; bodies joined and cut, with flat and round faces. The parts of a book leave as one STEP file for other programs |
+| 2D | Exact lines, arcs, circles, ellipses and smooth curves, the same bits on native and wasm. The drawing commands work by hand and by typed call |
+| 3D | Our own solid kernel: outlines with arcs and holes made into solids or turned about a line, checked before use, with exact volume and area; bodies joined, cut, hollowed and rounded. The parts of a book leave as one STEP file for other programs |
 | Agent | An AI agent uses the same checked commands as the hand, over MCP: on a saved book, or beside you in an open window. There each change shows on the drawing first and waits for your yes |
 | Comparison | A test frame is checked on our kernel and on an independent one ([the fixture](fixtures/modeling/frame-detail.md)). The STEP files we write are read back by the independent one |
 
-Planned: rounded corners in 3D, 3D files from other programs, and later work shared
+Planned: chalk, spray, brushes and watercolour in the Art mode, 3D files from other programs, and later work shared
 by a studio. The order of work is in [PLAN.md](PLAN.md).
 
 ## Build and run
@@ -57,7 +60,7 @@ The gates every change passes are in [AGENTS.md](AGENTS.md); OCCT, the MCP serve
 
 ## Layout
 
-2D: `math` → `plane` → `book` → `sketchbook` → `drafting` → `agent` → `mcp` → `cli`, with `ops` and `material` beside.
+2D: `math` → `plane` → `book` → `sketchbook` → `drafting` → `agent` → `mcp` → `cli`, with `ops` and `material` beside, and `paint` begun.
 3D: `math` → `geometry` → kernels (`kernel`, ours; `geometry-occt`, for comparison) → `engine` → `solid-web`,
 and `qualify` → `cli`. A test enforces these directions; [docs/WORKSPACE.md](docs/WORKSPACE.md) lists what each crate owns and may
 depend on. All C++ and `unsafe` code stays in `crates/geometry-occt`, save the exports of the four wasm crates.

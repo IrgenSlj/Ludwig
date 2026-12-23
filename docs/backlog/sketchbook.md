@@ -138,7 +138,7 @@ our words, how, its stage and its state.
 | Id | Request | How | Stage | State |
 |---|---|---|---|---|
 | I1 | Arrows for architecture diagrams and annotations | Ends bound to items (target, focus, gap), right-angle routing on a sparse grid, labels on arrows, tool lock, number keys, seeded roughness | S7 | researched |
-| I2 | Architecture's own marks | Arrow ends (dot, open, closed, oblique tick), leader with note, revision cloud, level/section/north marks | S7 | planned |
+| I2 | Architecture's own marks | Arrow ends (dot, open, closed, oblique tick), leader with note, revision cloud, level/section/north marks | S7 | Leaders and level marks built 2026-12-23 (PLAN, F4), section marks with S1; the rest planned |
 
 # J. Coordinates and efficiency
 | Id | Request | How | Stage | State |

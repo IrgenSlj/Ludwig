@@ -1,6 +1,6 @@
 [package]
 name = "ludwig-analysis-web"
-description = "The analysis module of Ludwig 2D's page: exact region work that the drafting module asks for, loaded after first paint."
+description = "The analysis module of Ludwig 2D's page: exact region work and offsets that the drafting module asks for, loaded after first paint."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,5 +1,6 @@
 //! The fixture on Ludwig's own kernel: the run streams exactly what its report records. Every step and
-//! check of it passes but the exchange files, which the kernel cannot write before K5 (docs/KERNEL.md), so it is no pass.
+//! check of it passes but the exchange files, so it is no pass. Our kernel writes the parts of a book as STEP (K5c, tested in `cli`),
+//! not one shape in a unit of choice, and reads none before K6 (docs/KERNEL.md).
 
 use ludwig_geometry::kernel::KernelErrorCode;
 use ludwig_kernel::SolidKernel;
