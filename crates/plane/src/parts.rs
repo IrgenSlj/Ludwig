@@ -3,9 +3,11 @@
 
 use crate::curve::{Circle, Curve, Refusal};
 use crate::path::Path;
+use ludwig_math::num::atan2;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::Point2;
+use std::f64::consts::TAU;
 
 /// A place on a path: a span, or 0 for a full circle, and the parameter on it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -123,4 +125,35 @@ pub fn even(path: &Path, count: u32) -> Vec<Spot> {
         out.push(Spot { span, t: ((along - before) / curves[span].length()).min(1.0) });
     }
     out
+}
+
+/// The stretch of `old` that `new` is, by `old`'s parameters at `new`'s ends: running back where `new` does, and beyond 0..1
+/// where `new` reaches further. `None` when they lie on no one line or circle, or share no length.
+pub fn stretch(old: &Curve, new: &Curve, tol: Tol) -> Option<(f64, f64)> {
+    let near = |d: f64| d.abs() <= tol.mm();
+    let shares = |from: f64, till: f64, len: f64| (from.max(till).min(1.0) - from.min(till).max(0.0)) * len > tol.mm();
+    if let (Curve::Seg(old), Curve::Seg(new)) = (old, new) {
+        let (way, len) = (old.tangent(0.0).vec(), old.length());
+        let [from, till] = [new.a(), new.b()].map(|p| p - old.a());
+        let on = near(way.cross(from)) && near(way.cross(till));
+        let (from, till) = (from.dot(way) / len, till.dot(way) / len);
+        return (on && shares(from, till, len)).then_some((from, till));
+    }
+    let round = |c: &Curve| match c {
+        Curve::Arc(a) => Some((a.center(), a.radius(), a.sweep(), a.start())),
+        Curve::Circle(c) => Some((c.center(), c.radius(), TAU, c.at(0.0))),
+        Curve::Seg(_) => None,
+    };
+    let ((center, radius, sweep, start), (c, r, turn, first)) = (round(old)?, round(new)?);
+    if !near(center.distance(c)) || !near(radius - r) {
+        return None;
+    }
+    let (a, b) = (start - center, first - center);
+    let from = atan2(a.cross(b), a.dot(b)) / sweep;
+    // Once round is so much of the old arc: the first turn on which they share a length.
+    let full = TAU / sweep.abs();
+    (-1..=1)
+        .map(|k| from + f64::from(k) * full)
+        .map(|from| (from, from + turn / sweep))
+        .find(|&(from, till)| shares(from, till, radius * sweep.abs()))
 }

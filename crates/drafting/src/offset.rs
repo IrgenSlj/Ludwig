@@ -1,10 +1,13 @@
-//! Offset by pick and by call: new paths at a distance from one path, on one side of it (`docs/PLANE.md` M9).
+//! Offset by pick and by call: new paths at a distance from one path, on one side of it (`docs/PLANE.md` M9), or a
+//! region with its islands made narrower or wider (PLAN F2).
 
 use crate::cut::{nearest, placed_path};
 use crate::refs::TOL;
 #[cfg(not(feature = "analysis"))]
 use crate::region::{Lack, asked};
-use crate::tool::{APERTURE_PX, add_in};
+use crate::region::{region, region_at};
+use crate::shapes::shape;
+use crate::tool::{APERTURE_PX, add, add_in};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Error, Fields, Value};
 use ludwig_book::layer::Ink;
@@ -13,6 +16,7 @@ use ludwig_book::paint;
 use ludwig_plane::curve::Refusal;
 use ludwig_plane::offset::{self, Fault, Join};
 use ludwig_plane::path::Path;
+use ludwig_plane::shapes::How;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
@@ -53,10 +57,7 @@ impl<'a> Source<'a> {
 
     /// The offsets `side` times the distance to the path's left.
     fn offsets(&self, side: f64, distance: f64, join: Join) -> Result<Vec<Path>, &'static str> {
-        if !(distance.is_finite() && distance > 0.0) {
-            return Err(DISTANCE);
-        }
-        let d = side * distance;
+        let d = side * within(distance)?;
         #[cfg(feature = "analysis")]
         let made = offset::path(&self.path, d, join, TOL);
         #[cfg(not(feature = "analysis"))]
@@ -67,7 +68,11 @@ impl<'a> Source<'a> {
     }
 }
 
-fn refusal(fault: Fault) -> &'static str {
+fn within(distance: f64) -> Result<f64, &'static str> {
+    if distance.is_finite() && distance > 0.0 { Ok(distance) } else { Err(DISTANCE) }
+}
+
+pub(crate) fn refusal(fault: Fault) -> &'static str {
     match fault {
         Fault::Collapsed => "nothing is left at this distance on that side",
         Fault::MeetsItself { .. } => "the closed path crosses or touches itself",
@@ -77,21 +82,35 @@ fn refusal(fault: Fault) -> &'static str {
     }
 }
 
+/// The loops of a region moved `out` of it; into it below 0.
+fn around(loops: &[Path], out: f64, join: Join) -> Result<Vec<Path>, &'static str> {
+    shape(loops, How::Offset { out, join })
+}
+
 /// `{"item": id, "side": "left", "distance": number, "join": "miter"}`: the item's offset as new items in its pen,
-/// one for each part. The side is seen along the item's path, from its start.
+/// one for each part. The side is seen along the item's path, from its start. Or `{"at": ref, "side": "inside", ...}`: the
+/// region at the point with its islands, in the pen in hand.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = |f: Fields| {
-        let side = match f.req::<String>("side")?.as_str() {
-            "left" => 1.0,
-            "right" => -1.0,
-            _ => return Err(Error::new("expected left or right").in_field("side")),
+        let item = f.opt::<String>("item")?.map(ItemId);
+        let side = match (item.is_some(), f.req::<String>("side")?.as_str()) {
+            (true, "left") | (false, "outside") => 1.0,
+            (true, "right") | (false, "inside") => -1.0,
+            (true, _) => return Err(Error::new("expected left or right, the sides of an item").in_field("side")),
+            _ => return Err(Error::new("expected inside or outside, of the region at a point").in_field("side")),
         };
         let join = f.or("join", JOINS[0].0.to_string())?;
         let join = JOINS.iter().find(|(name, _)| *name == join);
         let join = join.ok_or_else(|| Error::new("expected miter, round or bevel").in_field("join"))?.1;
-        Ok::<_, Error>((ItemId(f.req("item")?), side, f.req("distance")?, join))
+        Ok::<_, Error>((item, side, f.req("distance")?, join))
     };
     let (id, side, distance, join) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
+    let Some(id) = id else {
+        let loops = region_at(args, cx)?.loops;
+        let (pen, scale) = (cx.style.pen, cx.units_per_px);
+        let made = around(&loops, side * within(distance)?, join)?;
+        return Ok(made.into_iter().map(|path| add(cx, pen, scale, path)).collect());
+    };
     let source = Source::new(cx, &id)?;
     let made = source.offsets(side, distance, join)?;
     let Source { ink, scale, .. } = source;
@@ -102,9 +121,15 @@ pub(crate) fn tool() -> Box<dyn Tool> {
     Box::new(OffsetTool { source: None, hover: None, distance: Some(DEFAULT_DISTANCE), join: 0 })
 }
 
-/// Pick a path, then the side: the offset follows the pointer from one side to the other until the second pick.
+/// What was picked: a path, or a point inside a region for its loops.
+enum Of {
+    Item(ItemId),
+    Region(Vec<Path>),
+}
+
+/// Pick a path, or inside a region away from any, then the side: the offset follows the pointer from one side to the other until the second pick.
 struct OffsetTool {
-    source: Option<(SheetId, ItemId)>,
+    source: Option<(SheetId, Of)>,
     hover: Option<Point2>,
     distance: Option<f64>,
     join: usize,
@@ -115,17 +140,27 @@ impl OffsetTool {
         if self.source.as_ref().is_some_and(|(sheet, _)| sheet != cx.sheet) {
             self.source = None;
         }
-        let Some((_, id)) = &self.source else { return self.pick(at, place, cx) };
-        let made = Source::new(cx, id).and_then(|source| {
-            let side = offset::side(&source.path, at);
-            // On the path itself there is no side yet.
-            let made = if side == 0.0 {
-                Vec::new()
-            } else {
-                source.offsets(side, self.distance.ok_or(DISTANCE)?, JOINS[self.join].1)?
-            };
-            Ok((made, source.ink, source.scale))
-        });
+        let Some((_, of)) = &self.source else { return self.pick(at, place, cx) };
+        let join = JOINS[self.join].1;
+        let ink = Ink { pen: cx.style.pen, layer: cx.layer.clone() };
+        let made = match of {
+            Of::Region(loops) => {
+                // Inside its outline and outside its islands.
+                let side = if loops.iter().filter(|l| l.holds(at)).count() == 1 { -1.0 } else { 1.0 };
+                let made = self.distance.ok_or(DISTANCE).and_then(|d| around(loops, side * d, join));
+                made.map(|made| (made, ink, cx.units_per_px))
+            }
+            Of::Item(id) => Source::new(cx, id).and_then(|source| {
+                let side = offset::side(&source.path, at);
+                // On the path itself there is no side yet.
+                let made = if side == 0.0 {
+                    Vec::new()
+                } else {
+                    source.offsets(side, self.distance.ok_or(DISTANCE)?, join)?
+                };
+                Ok((made, source.ink, source.scale))
+            }),
+        };
         match made {
             Ok((made, ..)) if place && made.is_empty() => Outcome::refusal("pick to one side of the path"),
             Ok((made, ink, scale)) if place => {
@@ -147,14 +182,18 @@ impl OffsetTool {
         let curves = crate::call::curves(cx);
         let key = match nearest(&curves, at, APERTURE_PX * cx.units_per_px) {
             Ok(key) => key,
-            Err(message) if place => return Outcome::refusal(message),
+            Err(message) if place => {
+                let Ok(found) = region(cx, at) else { return Outcome::refusal(message) };
+                self.source = Some((cx.sheet.clone(), Of::Region(found.loops)));
+                return Outcome::clear();
+            }
             Err(_) => return Outcome::clear(),
         };
         if place {
             if let Err(message) = Source::new(cx, &key.item) {
                 return Outcome::refusal(message);
             }
-            self.source = Some((cx.sheet.clone(), key.item.clone()));
+            self.source = Some((cx.sheet.clone(), Of::Item(key.item.clone())));
         }
         let mut draft = Draft::default();
         if let Some((t, at)) = curves.curve(key).and_then(|c| c.nearest(at)) {

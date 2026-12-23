@@ -289,6 +289,8 @@ DRAWN = {
     "break": ('<path d="M2 12h7M15 12h7"/>' f'<path d="M9 7.5v9M15 7.5v9"{ACT}/>', BLUE),
     "join": ('<path d="M3 19 11.4 7.6M12.6 7.6 21 19"/>' f'<circle cx="12" cy="6.4" r="2.2"{ACT} fill="currentColor"/>', BLUE),
     "equal_parts": ('<path d="M2 12h20"/>' f'<path d="M2 8v8M8.7 9v6M15.3 9v6M22 8v8"{ACT}/>', BLUE),
+    # Two shapes that overlap, the outline round both in the accent.
+    "combine": ('<path d="M9.5 9.5h5v5h-5z" data-dash="1.6 1.4"/>' f'<path d="M3 3h11.5v6.5H21V21H9.5v-6.5H3z"{ACT}/>', BLUE),
     "fillet": ('<path d="M4 3v8M13 20h8"/>' f'<path d="M4 11a9 9 0 0 0 9 9"{ACT}/>', BLUE),
     "chamfer": ('<path d="M4 3v9M12 20h9"/>' f'<path d="M4 12l8 8"{ACT}/>', BLUE),
     "move_edge": ('<path d="M13 4H4v16h9"/>' f'<path d="M13 4v16M16 12h6M19.5 9l3 3-3 3"{ACT}/>', BLUE),
@@ -411,7 +413,7 @@ TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brus
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension", "polyline", "move", "copy", "rotate", "mirror", "scale", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
-TOOLS += ["rectangle", "polygon", "construction_line", "circle", "trim", "extend", "break", "join", "equal_parts", "fillet", "chamfer", "offset", "move_edge", "boundary", "area", "paper", "place_view", "part_list", "issue"]
+TOOLS += ["rectangle", "polygon", "construction_line", "circle", "trim", "extend", "break", "join", "equal_parts", "combine", "fillet", "chamfer", "offset", "move_edge", "boundary", "area", "paper", "place_view", "part_list", "issue"]
 TOOLS += ["modify", "extrude", "union", "subtract", "intersect", "split", "make_block", "place_block", "named_value", "take_apart", "section", "elevation", "group", "ungroup"]
 
 

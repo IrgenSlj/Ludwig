@@ -49,6 +49,8 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
   to put it on a page. Until you say otherwise it stays.
 - **Elevations (K4).** On the test site: with a part made, the key Elevation on a plan. To look at: its icon; the same three picks as Section; hidden
   lines dashed on a layer of their own; a line that goes through a part cuts it. Until you say otherwise they stay.
+- **Combine, and Offset of a region (F2).** On the test site, beside Join: pick the closed shape to keep, then each other. To look at: the
+  name beside the solids' Union, the words for its three ways, and Offset taking a pick inside a room.
 - **Break, Join and Equal parts (F2).** On the test site: the key with Trim and Extend; Join works on what is selected. To look at: the three
   icons, and Break asking for the path first, then the place, so it can break where another line crosses.
 - **Construction lines (F1).** On the test site: the key with the lines (Line, Polyline and so on); Tab for one that starts at its point. To

@@ -37,6 +37,7 @@ mod region;
 mod rig;
 mod section;
 mod section_line;
+mod shapes;
 mod split;
 mod straight_shapes;
 mod tangent_circle;

@@ -20,9 +20,10 @@ const ROWS: &[(&str, &[&str])] = &[
     ("break", &["item", "at", "to"]),
     ("join", &["items"]),
     ("equal_parts", &["item", "count"]),
+    ("combine", &["items", "how"]),
     ("fillet", &["picks", "radius"]),
     ("chamfer", &["picks", "setbacks"]),
-    ("offset", &["item", "side", "distance", "join"]),
+    ("offset", &["item", "at", "side", "distance", "join"]),
     ("move_edge", &["edges", "by", "view"]),
     ("boundary", &["at"]),
     ("area", &["at"]),
@@ -226,7 +227,7 @@ const FIELDS: &[(&str, &str)] = &[
     ("ccw", r#"{"type":"boolean","description":"Counter-clockwise from start to end."}"#),
     (
         "side",
-        r#"{"enum":["left","right"],"description":"Seen from the start to the end. For an arc by its radius, the side of the chord its centre lies on; for an offset, the side of the path to put it."}"#,
+        r#"{"enum":["left","right","inside","outside"],"description":"Seen from the start to the end. For an arc by its radius, the side of the chord its centre lies on; for an offset, the side of the path to put it. Inside or outside is for the offset of the region at a point: narrower or wider, its islands too."}"#,
     ),
     (
         "corners",
@@ -274,7 +275,11 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "items",
-        r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"The ids of the items to change, or to lay on the layer. Joined, the first keeps its id and its look."}"#,
+        r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"The ids of the items to change, or to lay on the layer. Joined or combined, the first keeps its id and its look."}"#,
+    ),
+    (
+        "how",
+        r#"{"enum":["union","cut","common"],"description":"Of closed paths: all of them as one, the first without the others, or only what all of them cover."}"#,
     ),
     ("one_way", r#"{"type":"boolean","description":"From its point on, not both ways."}"#),
     (
@@ -287,7 +292,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "at",
-        r##"{"$ref":"#/$defs/ref","description":"A point inside the region; for a break, where on the path; for a block, where its origin goes; for a list, its top left corner, or left out the page's."}"##,
+        r##"{"$ref":"#/$defs/ref","description":"A point inside the region, whose islands count; for a break, where on the path; for a block, where its origin goes; for a list, its top left corner, or left out the page's."}"##,
     ),
     (
         "block",

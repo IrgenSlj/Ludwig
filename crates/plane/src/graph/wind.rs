@@ -12,6 +12,11 @@ impl Graph {
     /// It is 0 outside. Crossing an edge to its left adds the curves that run along it and takes away those that run
     /// against it, so chains that overlap in opposite directions cancel.
     pub fn windings(&self, curves: &[Curve]) -> Vec<i32> {
+        self.windings_of(curves, |_| true)
+    }
+
+    /// The same for some of the curves alone, themselves closed chains.
+    pub fn windings_of(&self, curves: &[Curve], among: impl Fn(usize) -> bool) -> Vec<i32> {
         let face = self.face_of_halves();
         let outside = self.faces.len();
         let place = |f: usize| if f == NONE { outside } else { f };
@@ -24,7 +29,7 @@ impl Graph {
                     let (t, _) = curves[s].nearest(mid).expect("an edge lies on its sources, off their centres");
                     if curves[s].tangent(t).dot(along) > 0.0 { 1 } else { -1 }
                 };
-                let count: i32 = e.sources.iter().map(with).sum();
+                let count: i32 = e.sources.iter().filter(|s| among(**s)).map(with).sum();
                 across[right].push((left, count));
                 across[left].push((right, -count));
             }

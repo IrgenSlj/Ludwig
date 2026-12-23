@@ -44,6 +44,8 @@ const BREAK = [
   ['Pick the path to break · Tab takes a piece out', 'Pick where it breaks'],
   ['Pick the path to take a piece out of · Tab for one point', 'Pick where the piece starts', 'Pick where it ends'],
 ];
+/** What Combine makes, in the order Tab goes through them. */
+const SHAPES = ['Together', 'Without the others', 'What they share'];
 const ARRAYS = [
   {
     name: 'Columns × rows', hint: 'Pick a base point, then the place of the next copy across and up',
@@ -273,7 +275,8 @@ export class Chrome {
     else if (s.tool === 'fillet' || s.tool === 'chamfer') say.push(st.selected
       ? 'Pick the second side to keep'
       : 'Pick the first side to keep');
-    else if (s.tool === 'offset') say.push(st.selected ? 'Pick the side to offset to' : 'Pick the path to offset');
+    else if (s.tool === 'offset') say.push(st.selected ? 'Pick the side to offset to' : 'Pick the path to offset, or inside a region');
+    else if (s.tool === 'combine') say.push(st.selected ? 'Pick each other shape · Enter ends' : 'Pick the closed shape to keep · Tab for the way');
     // Two hints of about one length, so the button and the field stay where they are between the picks.
     else if (s.tool === 'move_edge') say.push(st.selected ? 'Pick where it goes to' : 'Pick the edge to move');
     else if (s.tool === 'place_view') say.push(figure
@@ -304,7 +307,7 @@ export class Chrome {
     const polylineMode = s.tool === 'polyline' && st.choice;
     if (s.tool === 'polyline' && !polylineMode) say.push('Pick the start, then the next vertex');
     if (polylineMode) say.push('Pick the next vertex · Enter ends · Tab changes segment type');
-    const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon', 'offset', 'move_edge', 'named_value', 'array'].includes(s.tool) || polylineMode || figure || block;
+    const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon', 'offset', 'combine', 'move_edge', 'named_value', 'array'].includes(s.tool) || polylineMode || figure || block;
     if (st.choice && !hasMode && !COMBINE[s.tool] && !['break', 'place_view', 'construction_line', 'part_list', 'place_block', 'section', 'elevation'].includes(s.tool)) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
@@ -361,6 +364,9 @@ export class Chrome {
       this.toolMode.removeAttribute('aria-pressed');
     } else if (s.tool === 'offset') {
       this.toolMode.textContent = ['Sharp corners', 'Round corners', 'Bevelled corners'][st.choice?.[0] ?? 0];
+      this.toolMode.removeAttribute('aria-pressed');
+    } else if (s.tool === 'combine') {
+      this.toolMode.textContent = SHAPES[st.choice?.[0] ?? 0];
       this.toolMode.removeAttribute('aria-pressed');
     } else if (figure || block) {
       this.toolMode.textContent = (figure || block).name;

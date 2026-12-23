@@ -18,6 +18,7 @@ mod parts;
 mod path;
 mod place;
 mod region;
+mod shapes;
 mod snap;
 mod straight_shapes;
 mod tangent_radius;

@@ -370,3 +370,17 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** finding the nearest edge again after each cut (with two edges close by it may take the wrong one, and nobody is told); loose
   division marks (one more kind of item for what a corner says already).
 - **Would reverse:** a wish for parts as items of their own; `break` makes those.
+
+## Closed shapes are combined by one rule on one arrangement (F2, 2026-12-23)
+
+- **Decision.** Union, cut and common of closed paths, and the offset of a region with its islands, are one function (`plane::shapes`): cut
+  all edges where they meet, then keep the faces by how often each path runs round them. Combine is one command with three ways, not three:
+  the solids have Union, Subtract and Intersect already, and those act on parts.
+- The first shape keeps its id and look, the others are used up, and dimensions on any of them follow (the entry above). A hole is a path of
+  its own. A full circle stays one, to the bit.
+- **Offset takes a region too:** a pick inside it, away from any line, then the side. Its outline and islands move together, may run into
+  each other, and an island it closes over is gone.
+- The page asks its analysis module, as for an offset.
+- **Evidence:** `crates/plane/tests/plane/shapes.rs`: random shapes against what "covered" and "nearer than" mean at 400 and 900 points each;
+  `crates/drafting/tests/drafting/shapes.rs`; `tools/pad-check/shapes.mjs`.
+- **Would reverse:** a need for a region as one item that holds its own holes.

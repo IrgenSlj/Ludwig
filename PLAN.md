@@ -106,7 +106,7 @@ commands, and what NURBS, meshes, BIM and CNC need later, is in [KERNEL](docs/KE
 | S3b | A cut round face drawn | Done 2026-12-23. A curved wall with a door and a window shows in 3D without gaps, every triangle within the bow asked for ([KERNEL](docs/KERNEL.md#k2b-union-cut-and-common)). |
 | K4 | Elevations and hidden lines | Done 2026-12-23. A line picked on the plan and a side give an elevation of the solids: exact visible and hidden lines, each with the faces it came from, that a page shows at 1:N and a dimension reads (V137; decision "An elevation is seen from a line of the plan"). |
 | F1 | Construction lines | Done 2026-12-23. A line without end, and one from a point on, that snap, carry dimensions and never print (decision "A construction line is an item without end"). |
-| F2 | Shapes and lengths | Join, break and equal parts done 2026-12-23. Next: stretch and align; union, cut and common of closed shapes; an offset of a region with islands. |
+| F2 | Shapes and lengths | Join, break, equal parts, union, cut and common of closed shapes, and an offset of a region with islands done 2026-12-23. Next: stretch and align. |
 | K3b | Turned solids | An outline turned about a line: cones, spheres and rings with exact volume, against closed forms and the independent kernel. Slanting cuts of round faces come with their ellipses. |
 | F3 | Ellipse and smooth curve | Real items with an exact ellipse and a curve through points, in snaps, trims and DXF. The first new kind of curve since arcs. |
 | K5a | Wall layers and distances | An offset shell; the smallest distance and the clash of two parts. |

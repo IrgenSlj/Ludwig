@@ -45,5 +45,6 @@ pub mod parts;
 pub mod path;
 pub mod place;
 pub mod region;
+pub mod shapes;
 pub mod snap;
 pub mod tangent;

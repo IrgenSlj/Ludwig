@@ -14,16 +14,30 @@ pub fn ask(source: &Path, d: f64, join: Join, tol: Tol) -> Vec<u8> {
     let mut w = vec![VERSION];
     bytes::num(&mut w, tol.mm());
     bytes::num(&mut w, d);
+    join_to(&mut w, join);
+    bytes::path(&mut w, source);
+    w
+}
+
+/// The bytes of a join.
+pub(crate) fn join_to(w: &mut Vec<u8>, join: Join) {
     match join {
         Join::Round => w.push(0),
         Join::Miter { limit } => {
             w.push(1);
-            bytes::num(&mut w, limit);
+            bytes::num(w, limit);
         }
         Join::Bevel => w.push(2),
     }
-    bytes::path(&mut w, source);
-    w
+}
+
+pub(crate) fn join_of(r: &mut Reader) -> Option<Join> {
+    Some(match r.byte()? {
+        0 => Join::Round,
+        1 => Join::Miter { limit: r.num()? },
+        2 => Join::Bevel,
+        _ => return None,
+    })
 }
 
 /// Answers a question from [`ask`]. `None` for a question that is not about an offset; one it cannot read gets no
@@ -36,18 +50,13 @@ fn read(question: &[u8]) -> Option<Result<Vec<Path>, Fault>> {
     let mut r = Reader::new(question);
     let tol = Tol::new(r.num()?)?;
     let d = r.num()?;
-    let join = match r.byte()? {
-        0 => Join::Round,
-        1 => Join::Miter { limit: r.num()? },
-        2 => Join::Bevel,
-        _ => return None,
-    };
+    let join = join_of(&mut r)?;
     let source = r.path(tol)?;
     r.done(())?;
     Some(path(&source, d, join, tol))
 }
 
-fn reply(made: Result<Vec<Path>, Fault>) -> Vec<u8> {
+pub(crate) fn reply(made: Result<Vec<Path>, Fault>) -> Vec<u8> {
     let mut w = vec![VERSION];
     match made {
         Ok(parts) => {

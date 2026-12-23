@@ -4,7 +4,7 @@
 //! the other side a curve or an open path has the same offset, to the bit: each point is worked out from its own
 //! normal, never from a neighbour.
 
-mod page;
+pub(crate) mod page;
 
 use crate::curve::{Arc, Circle, Curve, Refusal, Seg};
 use crate::graph::{self, Graph, arrange};
@@ -232,7 +232,7 @@ fn open(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Vec<Path>, Fault> {
 }
 
 /// 1 for a closed path that runs counter-clockwise, −1 for a clockwise one; refused where it meets itself.
-fn winds(path: &Path, tol: Tol) -> Result<i32, Fault> {
+pub(crate) fn winds(path: &Path, tol: Tol) -> Result<i32, Fault> {
     let g = arrange(path.curves(), tol)?;
     let mut degree = vec![0; g.vertices.len()];
     for e in &g.edges {
@@ -250,7 +250,7 @@ fn winds(path: &Path, tol: Tol) -> Result<i32, Fault> {
 
 /// Half-edges of the graph that follow each other, as a path; `closed` when the last leads to the first. Pieces that follow each other on one source, or on sources that overlap, are made
 /// one span again where that span still passes their ends.
-fn whole(g: &Graph, cycle: &[usize], closed: bool, tol: Tol) -> Result<Path, Fault> {
+pub(crate) fn whole(g: &Graph, cycle: &[usize], closed: bool, tol: Tol) -> Result<Path, Fault> {
     let n = cycle.len();
     let half = |k: usize| cycle[k % n];
     let head = |k: usize| g.vertices[g.origin(half(k) ^ 1)];

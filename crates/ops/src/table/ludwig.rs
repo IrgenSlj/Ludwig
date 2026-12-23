@@ -47,6 +47,8 @@ pub static BREAK: C = op("break", "Break", F::Sketch, T::Draw, "BR");
 pub static EQUAL_PARTS: C = op("equal_parts", "Equal parts", F::Sketch, T::Draw, "DIV");
 /// Makes one path of the selected lines whose ends meet.
 pub static JOIN: C = on_selection("join", "Join", "J");
+/// Makes one of closed paths, takes the others out of the first, or keeps what they share.
+pub static COMBINE: C = op("combine", "Combine", F::Sketch, T::Draw, "CB");
 /// Moves straight edges of a path along their normals; the edges beside them follow.
 pub static MOVE_EDGE: C = op("move_edge", "Move edge", F::Sketch, T::Draw, "EDG");
 /// Keeps the loops of the region under a point as closed paths.
@@ -153,6 +155,7 @@ pub static ROWS: &[&C] = &[
     &BREAK,
     &EQUAL_PARTS,
     &JOIN,
+    &COMBINE,
     &BOUNDARY,
     &NEW_FIGURE,
     &IMPORT_DXF,

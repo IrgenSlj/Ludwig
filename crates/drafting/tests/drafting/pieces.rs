@@ -12,12 +12,12 @@ use ludwig_sketchbook::gesture::Phase;
 use ludwig_sketchbook::pad::Command;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 
-fn p(x: f64, y: f64) -> Point2 {
+pub fn p(x: f64, y: f64) -> Point2 {
     Point2::new(x, y)
 }
 
 /// An empty page at 1:50.
-fn rig() -> Rig {
+pub fn rig() -> Rig {
     let mut r = Rig::new(Catalogue::with(&ENTRIES));
     let mut book = r.pad.book().clone();
     for sheet in &mut book.sheets {
@@ -28,14 +28,14 @@ fn rig() -> Rig {
     r
 }
 
-fn call(r: &mut Rig, id: &str, args: &str) -> Result<(), String> {
+pub fn call(r: &mut Rig, id: &str, args: &str) -> Result<(), String> {
     let made = r.pad.call(id, &json::parse(args).unwrap(), vec![]).map_err(|e| e.to_string())?;
     let (base, id) = (made.base, made.id.clone());
     r.pad.commit_proposal(base, &id).map(|_| ()).map_err(|e| e.to_string())
 }
 
 /// The sheet's paths, each with its id, in their order.
-fn paths(r: &Rig) -> Vec<(String, Path)> {
+pub fn paths(r: &Rig) -> Vec<(String, Path)> {
     let of = |i: &ludwig_book::model::Item| match &i.body {
         Body::Path(path) => Some((i.meta.id.clone(), path.path.clone())),
         _ => None,
@@ -43,7 +43,7 @@ fn paths(r: &Rig) -> Vec<(String, Path)> {
     r.pad.book().sheet(r.pad.active_sheet()).unwrap().live().filter_map(of).collect()
 }
 
-fn dimension(r: &Rig) -> Dimension {
+pub fn dimension(r: &Rig) -> Dimension {
     let sheet = r.pad.book().sheet(r.pad.active_sheet()).unwrap();
     let found = sheet.live().find_map(|i| if let Body::Dimension(d) = &i.body { Some(d.clone()) } else { None });
     found.expect("a dimension")

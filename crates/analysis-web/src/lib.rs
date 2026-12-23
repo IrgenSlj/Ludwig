@@ -7,7 +7,7 @@
 //!
 //! Build: `cargo build -p ludwig-analysis-web --target wasm32-unknown-unknown --profile wasm`.
 
-use ludwig_plane::offset;
+use ludwig_plane::{offset, shapes};
 use std::cell::RefCell;
 
 thread_local! {
@@ -41,7 +41,9 @@ pub extern "C" fn analysis_serve(n: u32) -> u32 {
     IO.with(|io| {
         let mut io = io.borrow_mut();
         let answer = io.get(..n as usize).map_or_else(Vec::new, |question| {
-            offset::serve(question).unwrap_or_else(|| REGIONS.with(|regions| regions.borrow_mut().serve(question)))
+            offset::serve(question)
+                .or_else(|| shapes::serve(question))
+                .unwrap_or_else(|| REGIONS.with(|regions| regions.borrow_mut().serve(question)))
         });
         *io = answer;
         io.len() as u32

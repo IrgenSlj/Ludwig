@@ -38,6 +38,7 @@ pub mod refs;
 mod region;
 mod section;
 mod section_line;
+mod shapes;
 mod split;
 mod straight_shapes;
 mod tangent_circle;
@@ -69,7 +70,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 49] = [
+pub static ENTRIES: [Entry; 50] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -226,6 +227,19 @@ pub static ENTRIES: [Entry; 49] = [
             controls: &[],
             makes: None,
             call: Some(Call::new(part::parts_call, r#"{"item":"wall","count":4}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "combine",
+        cmd: &ludwig::COMBINE,
+        name: "Combine",
+        kind: Kind::Plug(Plug {
+            id: "exact_combine",
+            make: shapes::tool,
+            controls: &[],
+            makes: None,
+            call: Some(Call::new(shapes::call, r#"{"items":["room","bay"],"how":"union"}"#)),
         }),
         medium: None,
     },

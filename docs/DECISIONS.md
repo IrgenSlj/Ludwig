@@ -42,6 +42,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A page lists the parts, and keeps none of the rows (K2g, 2026-12-23)
 - A construction line is an item without end (F1, 2026-12-23)
 - What is kept on an edge follows the stretch of it (F2, 2026-12-23)
+- Closed shapes are combined by one rule on one arrangement (F2, 2026-12-23)
 
 ## Both programs and the test site: [decisions/application.md](decisions/application.md)
 

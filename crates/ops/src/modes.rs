@@ -195,6 +195,7 @@ pub static DESIGN: Profile = Profile {
                 &l::BREAK,
                 &l::JOIN,
                 &l::EQUAL_PARTS,
+                &l::COMBINE,
                 &l::FILLET,
                 &l::CHAMFER,
                 &l::OFFSET,

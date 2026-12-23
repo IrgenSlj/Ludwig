@@ -294,7 +294,7 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   makes of them to 242,892 B. No new dependency: 25 KB of the raw code is the views' own. The guard goes to 240 KiB. The command took
   the drafting module to 480,688 B, within its guard.
 - **Raised (K2g, 2026-12-23):** a page's list of parts, which the pad shows too, took it from 310,429 to 316,223 B and the drafting module from
-  480,688 to 487,151 B. The pad's guards go to 312 KiB gzip and 832 KiB raw (F1's construction lines took it to 836,103 B raw and 317,849 B gzip), and drafting's to 512 KiB (F2's break, join and equal parts: 490,560 to 503,329 B). Two calls of the standard library cost more than the list
+  480,688 to 487,151 B. The pad's guards go to 312 KiB gzip and 832 KiB raw (F1's construction lines took it to 836,103 B raw and 317,849 B gzip), and drafting's to 512 KiB (F2: 490,560 to 509,309 B). Two calls of the standard library cost more than the list
   before they went: `to_lowercase` brings the case table of all scripts (8 KB), and `trim_end_matches` with a text a general search (5 KB).
 - **Left as it is:** the pad holds the changes only Ludwig makes (5.7 KB), as leaving them out would split one document's rules in two.
 

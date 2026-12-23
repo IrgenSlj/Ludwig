@@ -120,6 +120,16 @@ fn each_advertised_example_is_a_successful_dry_call() {
         layer: None,
         body: Body::Path(Path::new(ludwig_drafting::refs::segment(end, up, TOL).unwrap(), 1.0)),
     };
+    // A bay over the room's corner, which the combine example makes one with it.
+    let side =
+        [(80.0, 50.0), (80.0, 80.0), (50.0, 80.0), (50.0, 50.0)].map(|(x, y)| Span::Line { to: Point2::new(x, y) });
+    let bay = Edit::Add {
+        sheet: r.pad.active_sheet().clone(),
+        id: ItemId("bay".into()),
+        pen: r.pad.style().pen,
+        layer: None,
+        body: Body::Path(Path::new(PlanePath::new(Point2::new(50.0, 50.0), &side, TOL).unwrap(), 1.0)),
+    };
     // The figure the view example shows, under the page, with a room of its own to extrude.
     let page = r.pad.active_sheet().clone();
     let plan = Edit::AddSheet {
@@ -198,6 +208,7 @@ fn each_advertised_example_is_a_successful_dry_call() {
         vec![
             stop,
             next,
+            bay,
             room,
             plan,
             floor,

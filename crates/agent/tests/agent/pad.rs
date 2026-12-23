@@ -134,6 +134,7 @@ fn the_rows_are_the_callable_catalogue() {
                 "break",
                 "join",
                 "equal_parts",
+                "combine",
                 "fillet",
                 "chamfer",
                 "offset",
