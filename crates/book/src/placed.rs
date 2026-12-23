@@ -13,13 +13,13 @@
 use crate::Point2;
 use crate::Vec2;
 use crate::family::{self, Fit, Shift};
-use crate::frame::Frame;
+use crate::frame::{AXIS_TOL, Frame};
 use crate::hatch;
 use crate::hit::{Bounds, Shape, path_bounds, winding};
 use crate::layer::{LayerId, Layered, Own};
 use crate::model;
 use crate::model::{
-    Anchor, Body, Book, Dimension, Fill, Item, ItemId, Meta, Path, Pen, Place, Rect, Sheet, SheetId, View,
+    Anchor, Body, Book, Dimension, Fill, Item, ItemId, Meta, Path, Pen, Place, Rect, Sheet, SheetId, SheetKind, View,
 };
 use crate::outline::line_radius;
 use crate::paint::{self, Geom, Part};
@@ -135,6 +135,44 @@ pub fn is_block(sheet: &Sheet) -> bool {
 /// Whether a sheet can be shown by a view: a drawing on a plane, in model mm.
 pub fn is_figure(sheet: &Sheet) -> bool {
     matches!(sheet.head.anchor, Anchor::View { frame: Frame::Plane { .. }, .. })
+}
+
+/// What a figure of the project is a view of the building as, by the plane it is drawn on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seen {
+    /// It lies level.
+    Plan,
+    /// An engine cuts the parts by its plane.
+    Section,
+    /// It stands, and what is on it was drawn.
+    Elevation,
+}
+
+impl Seen {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Seen::Plan => "plan",
+            Seen::Section => "section",
+            Seen::Elevation => "elevation",
+        }
+    }
+}
+
+/// What a sheet is a view of the building as. `None` for a page, a block, and a trace, which stands with what it lies over.
+pub fn seen_as(sheet: &Sheet) -> Option<Seen> {
+    let Anchor::View { frame: Frame::Plane { u, v, .. }, .. } = &sheet.head.anchor else { return None };
+    if is_block(sheet) || sheet.head.kind == SheetKind::Trace {
+        return None;
+    }
+    // Level when neither axis climbs, to what a stored axis may be off.
+    let level = u.z.abs() <= AXIS_TOL && v.z.abs() <= AXIS_TOL;
+    Some(if section::is_section(sheet) {
+        Seen::Section
+    } else if level {
+        Seen::Plan
+    } else {
+        Seen::Elevation
+    })
 }
 
 /// Whether a sheet can hold a view: paper with no scale of its own, as the scale is the view's.

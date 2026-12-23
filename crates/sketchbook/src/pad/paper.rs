@@ -11,7 +11,7 @@ use crate::tool::Cx;
 use ludwig_book::edit::{self, Edit};
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Fields, Value};
-use ludwig_book::model::{Anchor, Body, Edge, Image, Rect, SheetHead, SheetId, SheetKind};
+use ludwig_book::model::{Anchor, Body, Edge, Image, Rect, Sheet, SheetHead, SheetId, SheetKind};
 use ludwig_book::paper::{Format, Stock};
 use ludwig_book::pen::Pen;
 use ludwig_book::placed::is_figure;
@@ -185,7 +185,13 @@ impl Pad {
             (blank.format, blank.landscape) = (Some("A3".into()), true);
         }
         let cut = self.cut(id.clone(), &anchor, &blank);
+        // A trace lies on what shows, so on a view of the model it goes under the next view above.
+        let last = self.book.shown(&self.sheet).last().map(Sheet::id);
+        let over = last.filter(|_| kind == SheetKind::Trace && matches!(anchor, Anchor::View { .. }));
         let mut edits = vec![Edit::AddSheet { id: id.clone(), name, kind, anchor }, cut];
+        if over.is_some() {
+            edits.push(Edit::MoveSheet { sheet: id.clone(), above: over });
+        }
         // It prints in black until it is told otherwise (V121).
         if page {
             let black = self.book.print_named(BLACK, None).map(Print::id);

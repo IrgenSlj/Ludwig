@@ -898,10 +898,15 @@ impl Book {
     pub fn part(&self, id: &PartId) -> Option<&Part> {
         self.parts.iter().find(|p| p.meta.id == id.0)
     }
-    /// The sheets that show while `active` is worked on, bottom first: the live ones not hidden that lie with it.
+    /// The sheets that show while `active` is worked on, bottom first: the live ones not hidden that lie with it. The stack
+    /// of a view of the model ends below the next one that would hide it, so whichever is worked on shows, with its traces.
     pub fn shown(&self, active: &SheetId) -> impl Iterator<Item = &Sheet> {
-        let on = self.sheet(active).map(|s| &s.head.anchor);
-        self.sheets
+        let at = self.sheets.iter().position(|s| s.head.meta.id == active.0);
+        let on = at.map(|i| &self.sheets[i].head.anchor);
+        let hides = |s: &Sheet| s.head.covers() && on.is_some_and(|a| a.lies_with(&s.head.anchor));
+        let view = at.filter(|_| matches!(on, Some(Anchor::View { .. })));
+        let above = view.and_then(|i| self.sheets[i + 1..].iter().position(hides).map(|n| i + 1 + n));
+        self.sheets[..above.unwrap_or(self.sheets.len())]
             .iter()
             .filter(|s| !s.head.meta.deleted && !s.head.hidden)
             .filter(move |s| on.is_none_or(|a| a.lies_with(&s.head.anchor)))

@@ -25,7 +25,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 
 ## 2D and 3D each have the whole window (V125 to V127, 2026-12-23)
 
-- **Status:** decided by the owner, 2026-12-23. The whole window (W1) and the views in 3D (W2a) are built; the 2D views and the split are not (PLAN, W2b, W3). It reverses "half the window each" (L5, fifth part).
+- **Status:** decided by the owner, 2026-12-23. The whole window (W1) and the views to choose from (W2a, W2b) are built; the split is not (PLAN, W3). It reverses "half the window each" (L5, fifth part).
 - **Decision.** The switch of 2D and 3D changes the whole window; the project stays the same. 2D is worked from its set views:
   plans, sections, elevations. 3D has the space to itself and views of its own: from eye level, from above, a bird's eye.
   Each mode shows its own keys.
@@ -48,6 +48,12 @@ The index is [DECISIONS.md](../DECISIONS.md).
   and the point one turns about is missing; a sheet over a view will take its frame from the kept view. On a narrower window
   as much shows from top to bottom and less from side to side. The hand and a program keep, rename and remove one by the
   same row, `view`. A book without kept views has the same bytes as before.
+- **Built (W2b, 2026-12-23):** in 2D the plans, sections and elevations stand at the top right, a row for each kind, one tap each;
+  one view alone is not listed. What a figure is comes from its plane: a section cuts the parts, a level one is a plan, any other
+  is an elevation. No key makes an elevation yet, so that row waits for one. **The view worked on always shows:** two plans
+  share one plane, and the paper of the upper one hid the lower. Now the stack of a view ends below the next one that would hide
+  it. A faded one still shows over it, those below show through a faded one as before, and a new trace goes on what shows. Pages keep
+  the old rule, where a paper on top hides.
 - **Open:** how windows are divided and remembered.
 - **Would reverse:** nothing foreseen for the whole window; the ways to split are open until W3 is designed.
 

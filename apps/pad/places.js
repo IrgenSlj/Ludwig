@@ -1,7 +1,37 @@
-// Where 3D is looked at from (PLAN W2a): one key for each of the module's places, and under them the views the project
+// What a tap at the top right looks at. In 2D: the project's plans, sections and elevations (`Drawn`, PLAN W2b).
+// In 3D: where it is looked at from (`Places`, PLAN W2a): one key for each of the module's places, and under them the views the project
 // keeps, by their names. A kept view is kept, renamed and removed by the row `view`, as a program does it.
 
-import { h, rename } from './dom.js';
+import { esc, h, rename } from './dom.js';
+
+const KINDS = [['plan', 'Plans'], ['section', 'Sections'], ['elevation', 'Elevations']];
+
+export class Drawn {
+  /** `go(sheet)` works on the sheet of that id. */
+  constructor(doc, go) {
+    this.el = doc.getElementById('drawn');
+    this.go = go;
+    this.was = '';
+  }
+
+  /** A row for each kind the project has, in the order they were made. One view alone is in sight already. */
+  render(s, in3d) {
+    const views = s.sheets.filter((sh) => sh.seen);
+    this.el.hidden = in3d || !views.some((sh) => sh.id !== s.sheet);
+    const now = JSON.stringify([s.sheet, views.map((sh) => [sh.id, sh.name, sh.seen])]);
+    if (this.el.hidden || now === this.was) return;
+    this.was = now;
+    this.el.replaceChildren(
+      ...KINDS.flatMap(([kind, label]) => {
+        const held = views.filter((sh) => sh.seen === kind);
+        if (!held.length) return [];
+        const row = h('div', { role: 'group', 'aria-label': label });
+        row.append(...held.map((sh) => h('button', { 'aria-pressed': String(sh.id === s.sheet), title: sh.name, onclick: () => this.go(sh.id) }, esc(sh.name))));
+        return [row];
+      }),
+    );
+  }
+}
 
 export class Places {
   /** `go(kind, i)` looks from the place or the kept view at `i`; `stand()` says where the view stands; `row(args)` calls the row. */

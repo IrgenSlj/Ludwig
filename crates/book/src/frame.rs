@@ -11,7 +11,7 @@
 use crate::{Point2, Point3, Vec3};
 
 /// How far a stored axis may be from unit length or from square, so a frame written by any client reads back.
-const AXIS_TOL: f64 = 1e-9;
+pub(crate) const AXIS_TOL: f64 = 1e-9;
 
 /// The view a sheet lies over, as the engine framed it when the sheet was made.
 #[derive(Clone, Copy, Debug, PartialEq)]

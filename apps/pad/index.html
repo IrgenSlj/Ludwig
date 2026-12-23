@@ -27,17 +27,22 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 body.solid :is(#pad,#origin,#screen-view,#bar,#hint,#note,.flat){visibility:hidden}
 body.solid #values{display:none}
 #solid:active{cursor:grabbing}
-/* Where to look from: one key each, beside the switch, or under it in a narrow window; the kept views in a row below. */
-#places{position:fixed;top:calc(12px + var(--m)/2 - 16px);right:14px;display:grid;gap:4px;justify-items:end;z-index:2;max-width:calc(100% - 200px)}
-#places[hidden]{display:none}
-#places div{display:flex;flex-wrap:wrap;gap:2px;justify-content:flex-end}
-#places button{min-height:32px;padding:0 10px;border:0;border-radius:999px;background:none;color:var(--ink);font:inherit;font-size:13px;white-space:nowrap;max-width:16em;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-#places button:hover{background:#2A2C3114}
-#places button:active{background:#2A2C3126}
-#places button[aria-pressed=true]{background:var(--ink);color:#FDFCF8}
-#places .does,#places .keep{color:var(--graphite)}
+/* The views of 2D (#drawn) and where to look from in 3D (#places): one key each, beside the switch, 3D's under it in a narrow window; each kind of view, and the kept ones, in a row of its own. */
+:is(#drawn,#places){position:fixed;top:calc(12px + var(--m)/2 - 16px);right:14px;display:grid;gap:4px;justify-items:end;z-index:2;max-width:calc(100% - 200px)}
+:is(#drawn,#places)[hidden]{display:none}
+:is(#drawn,#places) div{display:flex;flex-wrap:wrap;gap:2px;justify-content:flex-end}
+:is(#drawn,#places) button{min-height:32px;padding:0 10px;border:0;border-radius:999px;background:none;color:var(--ink);font:inherit;font-size:13px;white-space:nowrap;max-width:16em;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+:is(#drawn,#places) button:hover{background:#2A2C3114}
+:is(#drawn,#places) button:active{background:#2A2C3126}
+:is(#drawn,#places) button[aria-pressed=true]{background:var(--ink);color:#FDFCF8}
+:is(#places,#drawn){pointer-events:none}
+:is(#drawn,#places) :is(button,input){pointer-events:auto}
+#places :is(.does,.keep){color:var(--graphite)}
 #places input{width:11em;height:32px;box-sizing:border-box;font:inherit;font-size:13px;padding:3px 10px;border:1px solid var(--rule);border-radius:999px;background:#fff;color:var(--ink);user-select:text;-webkit-user-select:text}
-@media (max-width:640px){#places{top:calc(16px + var(--m));left:calc(16px + var(--m));right:8px;justify-items:start;max-width:none}#places div{justify-content:flex-start}}
+/* 2D has a second column of keys on the left, so its views stay at the right. */
+#drawn{max-width:calc(100% - 256px)}
+#drawn button{max-width:min(16em,100%)}
+@media (max-width:640px){#places{top:calc(16px + var(--m));left:calc(16px + var(--m));right:8px;justify-items:start;max-width:none}#places div{justify-content:flex-start}#drawn{right:4px}}
 #solid-facts{position:fixed;left:calc(28px + var(--m));right:14px;bottom:12px;max-height:40vh;overflow:auto;font-size:12px;color:var(--graphite);pointer-events:none}
 #solid-facts ul{list-style:none;margin:0;padding:0}
 #solid-facts li+li,#solid-facts p{margin:6px 0 0}
@@ -136,7 +141,7 @@ body.rest-file #rail>.key.mark,body.rest-modes #modes,body.rest-tools #tools>*,b
 #modes button{position:relative;padding:0 14px;border:0;background:none;color:var(--ink);font-size:14px;cursor:pointer;transition:color .18s ease-out}
 #modes button[aria-pressed=true]{color:#FDFCF8;font-weight:700;cursor:default}
 /* Full screen: the sheet alone. The mark key keeps its place unseen, for the hold that brings the keys back. */
-body.full :is(#rail,#modes,#foot,#close,#launch,#column,.panel,#bar,#hint,#solid-facts,#places){opacity:0;pointer-events:none;transition:opacity .25s ease-in}
+body.full :is(#rail,#modes,#foot,#close,#launch,#column,.panel,#bar,#hint,#solid-facts,#drawn,#places){opacity:0;pointer-events:none;transition:opacity .25s ease-in}
 body.full #rail>.key.mark{pointer-events:auto}
 /* The size wheel: no roller, only the line as a wedge at each stop's width, fading at its ends, turned along its
    length under a red hairline that marks the stop; the readout beside it shows a sample of the line and the width
@@ -296,6 +301,7 @@ body:not(.full) #tool-mode{pointer-events:auto}
 <svg id="origin" viewBox="-16 -16 32 32" aria-hidden="true"><path d="M-16 0H16M0-16V16"/></svg>
 <canvas id="solid" role="img" aria-label="The parts in 3D" hidden></canvas>
 <div id="solid-facts" role="status" hidden></div>
+<div id="drawn" role="toolbar" aria-label="Views" hidden></div>
 <div id="places" role="toolbar" aria-label="Look from" hidden>
   <div class="set"><button data-place>Top</button><button data-place>Front</button><button data-place>Side</button><button data-place>Bird’s eye</button><button data-place>Eye level</button><button class="keep" title="Keep this view by a name">Keep view</button></div>
   <div class="kept" role="group" aria-label="Kept views"></div>

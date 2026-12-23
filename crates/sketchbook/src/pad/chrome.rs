@@ -14,7 +14,7 @@ use ludwig_book::model::{Anchor, Body, Book, Edge, ItemId, Sheet, SheetKind, Sti
 use ludwig_book::paint::{self, PALETTE, Part, Rgba};
 use ludwig_book::paper::{FORMATS, Stock};
 use ludwig_book::pen::{Colour, Size};
-use ludwig_book::placed::{is_block, is_figure};
+use ludwig_book::placed::{Seen, is_block, is_figure, seen_as};
 use ludwig_book::scale::{Bar, STOPS};
 use ludwig_book::title::{self, Title};
 
@@ -67,6 +67,8 @@ pub struct SheetView {
     pub scale: Option<f64>,
     /// Whether a view can show the sheet: a drawing on a plane, in model mm.
     pub figure: bool,
+    /// What it is a view of the building as; none for a block or a trace.
+    pub seen: Option<Seen>,
     /// Whether that drawing is a block, made to be placed as copies.
     pub block: bool,
     pub hidden: bool,
@@ -111,6 +113,7 @@ impl SheetView {
             page,
             scale,
             figure: is_figure(sheet),
+            seen: seen_as(sheet),
             block: is_block(sheet),
             hidden: h.hidden,
             locked: h.locked,
@@ -283,6 +286,7 @@ impl ToJson for SheetView {
             .field("title", &self.title)
             .field("print", &self.print)
             .field_if(self.legend, "legend", &self.legend)
+            .field_if(self.seen.is_some(), "seen", &self.seen.map(Seen::name))
             .field_if(self.block, "block", &self.block)
             .field_if(self.family.is_some(), "family", &self.family);
     }

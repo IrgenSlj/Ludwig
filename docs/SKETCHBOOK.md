@@ -309,6 +309,7 @@ hosts.
 ## Layers, references and recent projects
 
 An opaque paper above the active sheet blocks a press only inside its painted footprint, including the torn edge.
+A view of the model is never blocked so: while it is worked on, the next view that would hide it does not show (W2b).
 The Pad uses the painter's paired paper edges for this test. Hidden paper leaves the surface below writable.
 
 Ink goes to the selected sheet, also under a trace (owner, 2026-12-22). `route` holds the rule, for each stretch of a

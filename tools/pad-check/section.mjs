@@ -69,6 +69,19 @@ try {
   check((await on(tab, cut)) === '-200,0,1250,90', 'section: one undo takes both back');
   await on(tab, send, { do: 'redo' });
 
+  // The project's views at the top right: one tap to the section, and back to the drawing it is cut from.
+  const views = () => [...document.querySelectorAll('#drawn [role=group]')]
+    .map((g) => `${g.ariaLabel}: ${[...g.children].map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : ''))}`).join('; ');
+  const viewKey = (name) => {
+    const r = [...document.querySelectorAll('#drawn button')].find((b) => b.textContent === name).getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  };
+  await until(tab, views, (v) => v === 'Plans: Plan,Frame*; Sections: Section 1', 'the views are listed by kind');
+  await tab.click(...(await on(tab, viewKey, 'Section 1')));
+  await until(tab, views, (v) => v === 'Plans: Plan,Frame; Sections: Section 1*', 'one tap opens the section');
+  await tab.click(...(await on(tab, viewKey, 'Frame')));
+  await until(tab, views, (v) => v === 'Plans: Plan,Frame*; Sections: Section 1', 'and one goes back');
+
   // On a page at 1:10 the cut is 145 mm wide.
   const id = await on(tab, () => window.pad.pad.chrome().sheets.find((s) => s.name === 'Section 1').id);
   await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });

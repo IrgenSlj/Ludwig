@@ -3,6 +3,8 @@
 use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, undo};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{Anchor, Book, SheetId, SheetKind};
+use ludwig_book::placed::{self, Seen};
+use ludwig_book::section;
 use ludwig_book::view::{CSS_PX_PER_MM, Home, Viewport};
 use ludwig_book::{Point2, Point3, Vec2, Vec3};
 
@@ -180,4 +182,34 @@ fn a_page_without_a_scale_reads_as_before() {
     )
     .unwrap();
     assert_eq!(b.sheets[0].head.anchor, Anchor::PAGE);
+}
+
+#[test]
+fn a_sheet_is_told_as_the_view_it_is() {
+    let on = |id: &str, kind, anchor| Edit::AddSheet { id: SheetId(id.into()), name: id.into(), kind, anchor };
+    let view = |frame| Anchor::View { view: "plan".into(), frame };
+    let first = Frame::plan(Point3::new(0.0, 0.0, 3_000.0));
+    // The same plane from below, as a ceiling is drawn, and one that leans.
+    let below = Frame::Plane { origin: Point3::ORIGIN, u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, -1.0, 0.0) };
+    let leans = Frame::Plane { origin: Point3::ORIGIN, u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, 0.6, 0.8) };
+    let paper = SheetKind::Paper;
+    let cut = section::anchor(&SheetId("cut".into()), section());
+    let edits = vec![
+        on("first floor", paper, view(first)),
+        on("ceiling", paper, view(below)),
+        on("cut", paper, cut.clone()),
+        on("north", paper, view(section())),
+        on("roof", paper, view(leans)),
+        on("page", paper, Anchor::PAGE),
+        on("eye", paper, view(camera())),
+        on("window", paper, placed::block_anchor(&SheetId("window".into()), first)),
+        on("over the plan", SheetKind::Trace, view(first)),
+        on("over the cut", SheetKind::Trace, cut),
+    ];
+    let mut b = Book::new("Views");
+    commit(&mut b, &mut History::default(), edits, st(1)).unwrap();
+    let seen: Vec<_> = b.sheets.iter().filter_map(|s| Some((s.head.name.as_str(), placed::seen_as(s)?))).collect();
+    let (plan, cut, drawn) = (Seen::Plan, Seen::Section, Seen::Elevation);
+    let all = [("first floor", plan), ("ceiling", plan), ("cut", cut), ("north", drawn), ("roof", drawn)];
+    assert_eq!(seen, all, "no page, camera, block or trace is one of the views");
 }

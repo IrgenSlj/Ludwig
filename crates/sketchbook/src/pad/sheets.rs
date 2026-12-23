@@ -122,6 +122,8 @@ impl Pad {
         self.changed.chrome = true;
         let now = self.anchor().clone();
         if now.lies_with(&was) {
+            // Another view of the same plane may show other sheets.
+            self.scene.sync(&self.book, &self.sheet, &mut self.cache);
             return;
         }
         self.away.retain(|(on, _)| !on.lies_with(&was));

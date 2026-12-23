@@ -11,6 +11,7 @@ import { Pictures, pack, unpack } from './pictures.js';
 import { front, behind, host } from './front.js';
 import { Beside, token } from './beside.js';
 import { Solids } from './solid.js';
+import { Drawn } from './places.js';
 
 // One page serves both programs (decision "Ludwig is one program"): Ludwig 2D, where the site's build sets it on the
 // page (`data-program`) or on `?program=ludwig`, and the pad on `?program=pad` or by default. Ludwig's 2D drafting
@@ -240,6 +241,8 @@ async function main() {
   solids = new Solids(document, () => pad.parts(), (text) => chrome.toast(text), () => fx(pad.follow()),
     (args) => send({ do: 'row', id: 'view', sheet: pad.chrome().sheet, args }));
 
+  const drawn = new Drawn(document, (sheet) => send({ do: 'select', sheet }));
+
   const keep = (prefs) => {
     const text = JSON.stringify(prefs);
     if (text === kept) return;
@@ -268,7 +271,9 @@ async function main() {
     if (bits & FX.CHROME) {
       const s = pad.chrome();
       keys = s.keys;
-      solids.show(s.modes.some((m) => m.on && m.id === '3d')); // before the keys are placed: 3D shows fewer
+      const in3d = s.modes.some((m) => m.on && m.id === '3d');
+      solids.show(in3d); // before the keys are placed: 3D shows fewer
+      if (LUDWIG) drawn.render(s, in3d);
       chrome.render(s);
       origin.classList.toggle('on', s.sheets.some((sh) => sh.id === s.sheet && sh.figure));
       keep(s.prefs);

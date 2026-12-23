@@ -81,3 +81,32 @@ fn each_kind_of_sheet_keeps_its_view() {
     r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Over it"}"#);
     assert_eq!(r.pad.viewport().centre, on_figure.centre);
 }
+
+#[test]
+fn a_view_worked_on_is_never_under_another() {
+    let (mut r, _, ground) = rig();
+    r.cmd(r#"{"do":"new_figure","name":"First floor"}"#);
+    let first = r.pad.active_sheet().clone();
+    let shown = |r: &Rig| r.pad.book().shown(r.pad.active_sheet()).map(|s| s.head.name.clone()).collect::<Vec<_>>();
+    r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Over the first"}"#);
+    papers(&mut r);
+    select(&mut r, &ground);
+    assert_eq!((papers(&mut r), shown(&r)), (Some(1), vec!["Frame".into()]), "nor under a trace over the other");
+    r.drag((100.0, 300.0), (300.0, 300.0));
+    assert_eq!(r.pad.book().sheet(&ground).unwrap().live().count(), 1, "it is drawn on");
+    // A trace lies on what shows, under the other view, and one undo takes it away.
+    r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Over it"}"#);
+    let trace = r.pad.active_sheet().clone();
+    assert_eq!(shown(&r), ["Frame", "Over it"]);
+    select(&mut r, &ground);
+    assert_eq!(shown(&r), ["Frame", "Over it"]);
+    select(&mut r, &first);
+    assert_eq!(shown(&r), ["Frame", "Over it", "First floor", "Over the first"]);
+    // One that is faded lets the view below show, so it stays.
+    r.cmd(&format!(r#"{{"do":"sheet_state","sheet":"{}","opacity":0.5}}"#, first.0));
+    select(&mut r, &ground);
+    assert_eq!(shown(&r).len(), 4);
+    r.cmd(r#"{"do":"undo"}"#);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert!(r.pad.book().sheet(&trace).is_none_or(|s| s.head.meta.deleted));
+}
