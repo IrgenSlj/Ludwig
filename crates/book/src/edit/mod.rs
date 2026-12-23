@@ -16,7 +16,8 @@ use crate::family::{Family, Fit};
 use crate::json::{self, ToJson};
 use crate::layer::{Layer, LayerDef, LayerId, Own};
 use crate::model::{
-    Anchor, Body, Book, Edge, Fill, GroupId, Item, ItemId, Meta, Place, Rect, Sheet, SheetHead, SheetId, SheetKind,
+    Anchor, Body, Book, Edge, Fill, GroupId, Hatch, Item, ItemId, Meta, Place, Rect, Sheet, SheetHead, SheetId,
+    SheetKind,
 };
 use crate::order::{OrderError, OrderKey};
 use crate::paper::Stock;
@@ -165,6 +166,18 @@ pub enum Edit {
         sheet: SheetId,
         id: ItemId,
         fill: Fill,
+    },
+    /// Another outline and fill for a hatch: a paper after a cut.
+    Recut {
+        sheet: SheetId,
+        id: ItemId,
+        hatch: Hatch,
+    },
+    /// Paint right above another item of the sheet.
+    Above {
+        sheet: SheetId,
+        id: ItemId,
+        of: ItemId,
     },
     /// Change a note's text and the box it takes, or a dimension's number (`extent` is a note's alone).
     Retext {

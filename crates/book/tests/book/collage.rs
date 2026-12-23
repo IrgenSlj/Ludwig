@@ -1,6 +1,6 @@
 //! Pieces of paper (PLAN A2): what is kept is where the scissors went; the tear, the fibres and the shadow are derived.
 
-use ludwig_book::collage::{Craft, Cutout, SHADOW, Texture};
+use ludwig_book::collage::{Craft, Cutout, SHADOW, Texture, piece as laid, rings as rings_of};
 use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::ground::on_dark;
 use ludwig_book::hatch::{area, contains};
@@ -100,6 +100,32 @@ fn fibres_lie_on_the_paper_and_go_with_it() {
     assert!(segs(&drawn(&large)).len() < 4_000);
 }
 
+/// Whichever way its rings run, a piece has the same torn edges.
+#[test]
+fn a_ring_turned_round_keeps_its_tears() {
+    let cut = Cutout { texture: Texture::Card, torn: vec![[0, 1, 2]] };
+    let there = piece(square(), Texture::Card, cut.torn.clone());
+    let mut round = square();
+    round.reverse();
+    // The edge from (100, 0) to (100, 60) is the reversed ring's second.
+    let back = piece(round, Texture::Card, cut.torn.clone());
+    let torn = |h: &Hatch| {
+        let ring = rings_of(h, &cut).remove(0);
+        let e = ring.iter().position(|c| c.1).unwrap();
+        assert_eq!(ring.iter().filter(|c| c.1).count(), 1);
+        [ring[e].0, ring[(e + 1) % 4].0]
+    };
+    assert_eq!(torn(&there), [p(100.0, 0.0), p(100.0, 60.0)]);
+    assert_eq!(torn(&back), torn(&there));
+    let again = laid(rings_of(&back, &cut), Texture::Card, MM);
+    assert_eq!(rings_of(&again, &cut_of(&again)), rings_of(&back, &cut));
+}
+
+fn cut_of(h: &Hatch) -> Cutout {
+    let Fill::Paper(cut) = &h.fill else { panic!() };
+    cut.clone()
+}
+
 #[test]
 fn a_piece_is_kept_read_and_refused_like_any_hatch() {
     let mut book = Book::new("p");
@@ -125,6 +151,19 @@ fn a_piece_is_kept_read_and_refused_like_any_hatch() {
     assert_eq!(back, book);
     let Body::Hatch(h) = &back.sheet(&sheet).unwrap().items[0].body else { panic!() };
     assert_eq!((h, area(h)), (&kept, 6_000.0));
+    // A cut gives it another outline, and a piece made of it lies right above it, under what was over it.
+    run(&mut book, vec![add("over", piece(square(), Texture::Card, vec![]))]).unwrap();
+    let small = piece(vec![p(0.0, 0.0), p(9.0, 0.0), p(9.0, 9.0)], Texture::Kraft, vec![]);
+    let id = |id: &str| ItemId(id.into());
+    let edits = vec![
+        Edit::Recut { sheet: sheet.clone(), id: id("a"), hatch: small.clone() },
+        add("off", small.clone()),
+        Edit::Above { sheet: sheet.clone(), id: id("off"), of: id("a") },
+    ];
+    run(&mut book, edits).unwrap();
+    let names = |b: &Book| b.sheet(&sheet).unwrap().items.iter().map(|i| i.meta.id.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&book), ["a", "off", "over"]);
+    assert_eq!(book.sheet(&sheet).unwrap().items[0].body, Body::Hatch(small));
     for torn in [[0, 3, 5], [1, 0, 1], [0, 2, 2]] {
         assert!(run(&mut book, vec![add("b", piece(square(), Texture::Card, vec![torn]))]).is_err(), "{torn:?}");
     }

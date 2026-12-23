@@ -53,6 +53,11 @@ const BREAK = [
 ];
 /** Stretch's steps, by what is picked already. */
 const STRETCH = ['Drag a window over the corners to move', 'Pick the window\'s other corner', 'Pick where from', 'Pick where to'];
+/** The two paper tools' hints. */
+const PAPER = {
+  cut_paper: 'Draw round a piece, or click in a closed shape · Tab tears',
+  scissors: 'Cut right across the paper, or round for a window · Tab tears',
+};
 /** What Combine makes, in the order Tab goes through them. */
 const SHAPES = ['Together', 'Without the others', 'What they share'];
 const ARRAYS = [
@@ -294,6 +299,7 @@ export class Chrome {
       : 'Pick the first side to keep');
     else if (s.tool === 'offset') say.push(st.selected ? 'Pick the side to offset to' : 'Pick the path to offset, or inside a region');
     else if (s.tool === 'stretch') say.push(STRETCH[st.choice?.[0] ?? 0]);
+    else if (PAPER[s.tool]) say.push(PAPER[s.tool]);
     else if (s.tool === 'combine') say.push(st.selected ? 'Pick each other shape · Enter ends' : 'Pick the closed shape to keep · Tab for the way');
     // Two hints of about one length, so the button and the field stay where they are between the picks.
     else if (s.tool === 'move_edge') say.push(st.selected ? 'Pick where it goes to' : 'Pick the edge to move');
@@ -331,7 +337,7 @@ export class Chrome {
     const polylineMode = s.tool === 'polyline' && st.choice;
     if (s.tool === 'polyline' && !polylineMode) say.push('Pick the start, then the next vertex');
     if (polylineMode) say.push('Pick the next vertex · Enter ends · Tab changes segment type');
-    const hasMode = ['mirror', 'circle', 'arc', 'ellipse', 'rectangle', 'polygon', 'offset', 'combine', 'align', 'move_edge', 'named_value', 'array', 'shell', 'rim'].includes(s.tool) || (s.tool === 'level_mark' && st.choice) || polylineMode || figure || block;
+    const hasMode = ['mirror', 'circle', 'arc', 'ellipse', 'rectangle', 'polygon', 'offset', 'combine', 'align', 'move_edge', 'named_value', 'array', 'shell', 'rim'].includes(s.tool) || (s.tool === 'level_mark' && st.choice) || PAPER[s.tool] || polylineMode || figure || block;
     if (st.choice && !hasMode && !COMBINE[s.tool] && !['break', 'stretch', 'place_view', 'construction_line', 'part_list', 'place_block', 'section', 'elevation', 'revolve'].includes(s.tool)) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
@@ -395,6 +401,9 @@ export class Chrome {
     } else if (FINISH[s.tool]) {
       this.toolMode.textContent = FINISH[s.tool][st.choice?.[0] ?? 0];
       this.toolMode.removeAttribute('aria-pressed');
+    } else if (PAPER[s.tool]) {
+      this.toolMode.textContent = 'Torn by hand';
+      this.toolMode.setAttribute('aria-pressed', String(st.choice?.[0] === 1));
     } else if (s.tool === 'combine') {
       this.toolMode.textContent = SHAPES[st.choice?.[0] ?? 0];
       this.toolMode.removeAttribute('aria-pressed');

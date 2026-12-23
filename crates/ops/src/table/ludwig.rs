@@ -52,6 +52,10 @@ pub static EQUAL_PARTS: C = op("equal_parts", "Equal parts", F::Sketch, T::Draw,
 pub static JOIN: C = on_selection("join", "Join", "J");
 /// Makes one of closed paths, takes the others out of the first, or keeps what they share.
 pub static COMBINE: C = op("combine", "Combine", F::Sketch, T::Draw, "CB");
+/// A piece out of a drawer of papers, cut or torn to a closed line.
+pub static CUT_PAPER: C = draw("cut_paper", "Cut paper", "PAP");
+/// Parts the paper under a line, or cuts a window out of it.
+pub static SCISSORS: C = op("scissors", "Scissors", F::Sketch, T::Draw, "SCI");
 /// Moves straight edges of a path along their normals; the edges beside them follow.
 pub static MOVE_EDGE: C = op("move_edge", "Move edge", F::Sketch, T::Draw, "EDG");
 /// Moves every corner and end in a window; the lines to the others follow.
@@ -171,6 +175,8 @@ pub static ROWS: &[&C] = &[
     &EQUAL_PARTS,
     &JOIN,
     &COMBINE,
+    &CUT_PAPER,
+    &SCISSORS,
     &STRETCH,
     &BOUNDARY,
     &NEW_FIGURE,

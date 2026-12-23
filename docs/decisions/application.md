@@ -123,6 +123,9 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   made of and which of its edges are torn; its colour is the pen's. So it moves, turns, prints and undoes as any hatch. The tear, its
   bare fibres, the grain and the shadow are derived. A tear strays by a field of the place alone, so two halves of one sheet fit, and a
   piece cut again keeps its old tear. Rejected: a kind of item of its own (each painter, file and tool would learn it).
+  The cut is the 2D kernel's (`plane::snip`): one rule for a line across, in and out, or round. The largest piece stays the item and
+  the others lie right above it. Only the uppermost paper is cut, as a hand would hold it. Drafting's guard goes to 560 KiB (550,923 to
+  568,679 B gzip): the two tools, the cut and the look, with no part of it larger than 8 KB.
 - **Open until measured (A7):** whether a wet patch runs fast enough in Rust alone, or the page's graphics chip must help.
 - **Rejected:** a program apart (its papers, undo and files would be built again); paint as very many lines (no water, no depth).
 - **Would reverse:** the speed test failing on both ways.

@@ -130,6 +130,18 @@ fn each_advertised_example_is_a_successful_dry_call() {
         layer: None,
         body: Body::Path(Path::new(PlanePath::new(Point2::new(50.0, 50.0), &side, TOL).unwrap(), 1.0)),
     };
+    // A sheet of paper, which the scissors example parts.
+    let paper = Edit::Add {
+        sheet: r.pad.active_sheet().clone(),
+        id: ItemId("paper".into()),
+        pen: r.pad.style().pen,
+        layer: None,
+        body: Body::Hatch(ludwig_book::collage::piece(
+            vec![[(1900.0, 0.0), (2100.0, 0.0), (2100.0, 3000.0)].map(|(x, y)| (Point2::new(x, y), false)).to_vec()],
+            Default::default(),
+            1.0,
+        )),
+    };
     // The figure the view example shows, under the page, with a room of its own to extrude.
     let page = r.pad.active_sheet().clone();
     let plan = Edit::AddSheet {
@@ -210,6 +222,7 @@ fn each_advertised_example_is_a_successful_dry_call() {
             stop,
             next,
             bay,
+            paper,
             room,
             plan,
             floor,

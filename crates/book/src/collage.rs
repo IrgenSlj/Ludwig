@@ -11,9 +11,10 @@ use crate::hatch;
 use crate::json::names;
 use crate::model::{Fill, Hatch};
 use crate::paint::{Geom, Part, Rgba, colour};
-use crate::pen::Pen;
+use crate::pen::{Colour, Opacity, Pen};
 use crate::{Point2, Vec2};
 use ludwig_math::area::polygon_area;
+use ludwig_plane::snip::Ring;
 
 /// What a paper is made of.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -99,6 +100,13 @@ impl Craft {
         Craft::SkyTissue,
     ];
 
+    /// The pen that gives a piece its colour. Tissue is seen through.
+    pub fn pen(self) -> Pen {
+        let (rgb, texture) = self.look();
+        let through = if texture == Texture::Tissue { Opacity::new(0.55) } else { None };
+        Pen { colour: Some(Colour(rgb)), opacity: through.unwrap_or_default(), ..Pen::default() }
+    }
+
     /// Its colour and what it is made of.
     pub const fn look(self) -> (u32, Texture) {
         match self {
@@ -139,6 +147,44 @@ pub(crate) fn fault(h: &Hatch, cut: &Cutout) -> Option<&'static str> {
     (!cut.torn.iter().all(fits)).then_some("a torn run names edges its ring does not have")
 }
 
+/// A piece's rings for the scissors: its bends as chords, the paper on the left of each, and which edges are torn.
+pub fn rings(h: &Hatch, cut: &Cutout) -> Vec<Ring> {
+    let ring = |(i, corners): (usize, Vec<(Point2, u32)>)| {
+        let is = |e: u32| cut.torn.iter().any(|&[r, from, to]| r as usize == i && (from..to).contains(&e));
+        let mut ring: Ring = corners.into_iter().map(|(p, e)| (p, is(e))).collect();
+        let at: Vec<Point2> = ring.iter().map(|c| c.0).collect();
+        if (polygon_area(&at) > 0.0) != (i == 0) {
+            // Turned round, an edge begins at its other corner.
+            let first = ring[ring.len() - 1].1;
+            for k in (1..ring.len()).rev() {
+                ring[k].1 = ring[k - 1].1;
+            }
+            ring[0].1 = first;
+            ring.reverse();
+        }
+        ring
+    };
+    hatch::chords(h, h.scale).into_iter().enumerate().map(ring).collect()
+}
+
+/// A piece of paper with these rings, the outer one first.
+pub fn piece(rings: Vec<Ring>, texture: Texture, scale: f64) -> Hatch {
+    let mut torn: Vec<[u32; 3]> = Vec::new();
+    for (i, ring) in rings.iter().enumerate() {
+        for (e, _) in ring.iter().enumerate().filter(|(_, c)| c.1) {
+            let (i, e) = (i as u32, e as u32);
+            match torn.last_mut() {
+                Some([r, _, to]) if *r == i && *to == e => *to += 1,
+                _ => torn.push([i, e, e + 1]),
+            }
+        }
+    }
+    let mut rings = rings.into_iter().map(|r| r.into_iter().map(|c| c.0).collect());
+    let boundary = rings.next().unwrap_or_default();
+    let fill = Fill::Paper(Cutout { texture, torn });
+    Hatch { fill, boundary, holes: rings.collect(), spans: Vec::new(), scale }
+}
+
 /// A smooth value in -1..=1 at a place, `p` in cells: the same place always gives the same.
 fn noise(p: Point2, salt: u32) -> f64 {
     let (x, y) = (p.x.floor(), p.y.floor());
@@ -163,17 +209,17 @@ struct Shown {
     face: Vec<Point2>,
 }
 
-/// A ring with its torn edges strayed and bared. `inward` is 1 where the paper lies left of the ring, else -1.
-fn show(ring: &[Point2], torn: &[bool], inward: f64, mm: f64) -> Shown {
+/// A ring with its torn edges strayed and bared.
+fn show(ring: &Ring, mm: f64) -> Shown {
     let n = ring.len();
     let (mut edge, mut bare) = (Vec::with_capacity(n), Vec::with_capacity(n));
     for i in 0..n {
-        let (a, b) = (ring[i], ring[(i + 1) % n]);
+        let ((a, torn), b) = (ring[i], ring[(i + 1) % n].0);
         // A tear starts and ends on the line, at the corner it shares with an edge that was cut.
-        let free = torn[i] && torn[(i + n - 1) % n];
+        let free = torn && ring[(i + n - 1) % n].1;
         edge.push(if free { strayed(a, mm) } else { a });
         bare.push(if free { width(a, mm) } else { 0.0 });
-        if torn[i] {
+        if torn {
             let k = (a.distance(b) / (STEP * mm)).ceil().clamp(1.0, MOST) as usize;
             for j in 1..k {
                 let p = a.lerp(b, j as f64 / k as f64);
@@ -186,7 +232,7 @@ fn show(ring: &[Point2], torn: &[bool], inward: f64, mm: f64) -> Shown {
     let face = (0..m).map(|i| {
         let way = edge[(i + 1) % m] - edge[(i + m - 1) % m];
         let l = way.length();
-        if bare[i] == 0.0 || l == 0.0 { edge[i] } else { edge[i] + way.perp() * (inward * bare[i] / l) }
+        if bare[i] == 0.0 || l == 0.0 { edge[i] } else { edge[i] + way.perp() * (bare[i] / l) }
     });
     Shown { face: face.collect(), edge }
 }
@@ -247,13 +293,9 @@ pub(crate) fn parts(h: &Hatch, cut: &Cutout, pen: Pen, place: &dyn Fn(Point2) ->
     let mm = hatch::PX_PER_MM * h.scale;
     let tone = colour(pen);
     let (mut edges, mut faces) = (Vec::new(), Vec::new());
-    for (i, ring) in hatch::chords(h, h.scale).into_iter().enumerate() {
-        let is = |e: u32| cut.torn.iter().any(|&[r, from, to]| r as usize == i && (from..to).contains(&e));
-        let torn: Vec<bool> = ring.iter().map(|&(_, e)| is(e)).collect();
-        let ring: Vec<Point2> = ring.into_iter().map(|(p, _)| p).collect();
-        let left = (polygon_area(&ring) > 0.0) == (i == 0);
-        let shown = show(&ring, &torn, if left { 1.0 } else { -1.0 }, mm);
-        if torn.contains(&true) {
+    for ring in rings(h, cut) {
+        let shown = show(&ring, mm);
+        if ring.iter().any(|c| c.1) {
             faces.push(shown.face);
         } else {
             faces.push(shown.edge.clone());

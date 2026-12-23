@@ -63,6 +63,7 @@ const TITLE = {
   colour: 'Colour',
   outline: 'Outline',
   paper: 'Note paper',
+  craft: 'Paper',
 };
 /** The style command's field for each control. */
 const FIELD = {
@@ -75,6 +76,7 @@ const FIELD = {
   colour: 'colour',
   outline: 'outline',
   paper: 'sticky',
+  craft: 'craft',
 };
 const OWN = 'The instrument’s own colour';
 const NONE = 'No outline';
@@ -82,7 +84,7 @@ const SWAP = 'Swap fill and outline (X)';
 
 function current(c, s) {
   if (c === 'size' || c === 'dash') return s.style.pen[c];
-  if (c === 'pattern' || c === 'material' || c === 'radius') return s.style[c];
+  if (c === 'pattern' || c === 'material' || c === 'radius' || c === 'craft') return s.style[c];
   if (c === 'colour') return s.style.pen.colour || 'medium';
   if (c === 'opacity') return String(s.style.pen.opacity ?? 1);
   if (c === 'outline') return s.style.pen.outline ?? 'none';
@@ -94,8 +96,10 @@ function named(c, v, s) {
   if (CHOICES[c]) return CHOICES[c].find(([id]) => id === v)?.[1] ?? v;
   if (v === 'none') return NONE;
   if (c === 'colour' || c === 'outline') return v === 'medium' ? OWN : s.palette.find((p) => p.colour === v)?.name ?? v;
-  return v.charAt(0).toUpperCase() + v.slice(1);
+  return (v.charAt(0).toUpperCase() + v.slice(1)).replace('_', ' ');
 }
+
+const PAPERS = { paper: 'papers', craft: 'crafts' };
 
 function iconOf(c, v) {
   if (c === 'opacity') return `<i class="dab" style="opacity:${v}"></i>`;
@@ -133,7 +137,7 @@ export class Values {
     this.keys.clear();
     this.tray.replaceChildren(
       ...s.controls.flatMap((c) => {
-        const k = key(false, { class: c === 'colour' || c === 'paper' ? 'key s swatch' : 'key s', 'aria-haspopup': 'true' });
+        const k = key(false, { class: c === 'colour' || PAPERS[c] ? 'key s swatch' : 'key s', 'aria-haspopup': 'true' });
         bind(k, this.column, {
           tap: (focus) => (this.column.shows(k) ? this.column.close() : this.open(c, focus)),
           open: (focus) => this.open(c, focus),
@@ -181,8 +185,8 @@ export class Values {
     } else if (c === 'outline') {
       k.style.setProperty('--c', v === 'medium' ? s.own : v);
       k.classList.toggle('none', v === 'none');
-    } else if (c === 'paper') {
-      k.style.setProperty('--c', s.papers.find((p) => p.id === v)?.colour ?? '#fff');
+    } else if (PAPERS[c]) {
+      k.style.setProperty('--c', s[PAPERS[c]].find((p) => p.id === v)?.colour ?? '#fff');
     } else if (isWheel(c, s)) {
       k.innerHTML = `<span class="read">${mm(s)}</span>`;
     } else if (c === 'opacity') {
@@ -231,8 +235,8 @@ export class Values {
       const ink = c === 'opacity' ? { style: `--c:${s.ink}` } : {};
       items = CHOICES[c].map(([id, name]) => opt(id, name, iconOf(c, id) + label(name), ink));
     }
-    else if (c === 'paper') {
-      items = s.papers.map((p) =>
+    else if (PAPERS[c]) {
+      items = s[PAPERS[c]].map((p) =>
         opt(p.id, named(c, p.id, s), label(named(c, p.id, s)), { class: 'key s swatch', style: `--c:${p.colour}` }),
       );
     } else items = this.colours(c, s, opt);

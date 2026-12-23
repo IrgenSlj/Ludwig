@@ -141,6 +141,8 @@ fn the_rows_are_the_callable_catalogue() {
                 "join",
                 "equal_parts",
                 "combine",
+                "cut_paper",
+                "scissors",
                 "fillet",
                 "chamfer",
                 "offset",

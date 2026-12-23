@@ -649,9 +649,25 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
         Edit::Refill { sheet, id, fill } => {
             let item = live_item(book, index, &sheet, &id)?;
             let Body::Hatch(h) = &item.body else { return Err(EditError::Invalid("only a hatch has a fill")) };
-            let body = Body::Hatch(Hatch { fill, ..h.clone() });
+            let hatch = Hatch { fill, ..h.clone() };
+            return change_for(book, index, Edit::Recut { sheet, id, hatch }, stamp);
+        }
+        Edit::Recut { sheet, id, hatch } => {
+            let item = live_item(book, index, &sheet, &id)?;
+            if !matches!(item.body, Body::Hatch(_)) {
+                return Err(EditError::Invalid("only a hatch is cut to another outline"));
+            }
+            let body = Body::Hatch(hatch);
             check_body(&body, item.size)?;
             item_change(sheet, item, &|i| i.body = body.clone())
+        }
+        Edit::Above { sheet, id, of } => {
+            let item = live_item(book, index, &sheet, &id)?;
+            let s = live_sheet(book, &sheet)?;
+            let below = index.find(s, &of.0).ok_or_else(|| EditError::NoItem(of.clone()))?;
+            let next = s.items[below + 1..].iter().find(|i| i.meta.id != item.meta.id);
+            let order = OrderKey::between(Some(&s.items[below].meta.order), next.map(|i| &i.meta.order))?;
+            item_change(sheet, item, &|i| i.meta.order = order.clone())
         }
         Edit::Retext { sheet, id, text, extent } => {
             let item = live_item(book, index, &sheet, &id)?;

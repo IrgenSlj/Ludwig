@@ -23,6 +23,8 @@ const ROWS: &[(&str, &[&str])] = &[
     ("join", &["items"]),
     ("equal_parts", &["item", "count"]),
     ("combine", &["items", "how"]),
+    ("cut_paper", &["refs", "at", "paper", "torn"]),
+    ("scissors", &["refs", "closed", "torn", "item"]),
     ("fillet", &["picks", "radius"]),
     ("chamfer", &["picks", "setbacks"]),
     ("offset", &["item", "at", "side", "distance", "join"]),
@@ -305,7 +307,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "item",
-        r#"{"type":"string","minLength":1,"description":"The id of the path to offset, break or part, of the label that says something else, or of the copy to take apart."}"#,
+        r#"{"type":"string","minLength":1,"description":"The id of the path to offset, break or part, of the label that says something else, of the copy to take apart, or of the paper to cut where another lies over it."}"#,
     ),
     ("distance", r#"{"type":"number","exclusiveMinimum":0,"description":"In the sheet's units."}"#),
     (
@@ -328,6 +330,11 @@ const FIELDS: &[(&str, &str)] = &[
         "how",
         r#"{"enum":["union","cut","common"],"description":"Of closed paths: all of them as one, the first without the others, or only what all of them cover."}"#,
     ),
+    (
+        "paper",
+        r#"{"enum":["white","black","red","orange","yellow","green","blue","pink","kraft","newsprint","rose_tissue","sky_tissue"],"description":"From the drawer; tissue is seen through."}"#,
+    ),
+    ("torn", r#"{"type":"boolean","description":"Torn by hand along that line, not cut."}"#),
     ("one_way", r#"{"type":"boolean","description":"From its point on, not both ways."}"#),
     (
         "from",

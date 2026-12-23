@@ -42,6 +42,7 @@ use crate::gesture::Point;
 use crate::instrument::{Scope, Shown};
 use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
+use ludwig_book::collage::Craft;
 use ludwig_book::edit::Edit;
 use ludwig_book::eye::EyeId;
 use ludwig_book::hatch::Pattern;
@@ -132,6 +133,8 @@ pub struct Style {
     pub pattern: Pattern,
     pub material: Material,
     pub sticky: Sticky,
+    /// The paper a collage's piece is cut from.
+    pub craft: Craft,
     /// The circle eraser's size, on [`CIRCLE_PX`].
     pub radius: Size,
 }
@@ -141,7 +144,14 @@ impl Default for Style {
         // A new hatch has an outline in its medium's colour (H10); every other mark drops it.
         let pen = Pen { outline: Outline::Ink(None), ..Pen::default() };
         let material = Material::Concrete;
-        Self { pen, pattern: Pattern::Lines45, material, sticky: Sticky::default(), radius: Size::default() }
+        Self {
+            pen,
+            pattern: Pattern::Lines45,
+            material,
+            sticky: Sticky::default(),
+            craft: Craft::default(),
+            radius: Size::default(),
+        }
     }
 }
 
@@ -420,6 +430,7 @@ impl ToJson for Style {
             .field("pattern", &self.pattern)
             .field("material", &self.material)
             .field("sticky", &self.sticky)
+            .field("craft", &self.craft)
             .field("radius", &self.radius);
     }
 }
@@ -432,6 +443,7 @@ impl FromJson for Style {
             pattern: f.req("pattern")?,
             material: f.or("material", Material::Concrete)?,
             sticky: f.or("sticky", Sticky::default())?,
+            craft: f.or("craft", Craft::default())?,
             radius: f.or("radius", Size::default())?,
         })
     }

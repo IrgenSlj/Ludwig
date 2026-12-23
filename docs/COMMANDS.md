@@ -105,6 +105,8 @@ share a construction without sharing its result or the way it is started.
   others, turned, and with Tab to size (F2).
 - **combine:** closed paths as one, the first without the others, or what they share (Tab). Offset takes a region with its islands too:
   a pick inside it (F2).
+- **cut paper, scissors:** a piece out of a drawer of twelve papers, cut to a line drawn round or to a closed shape that is there; then
+  the uppermost paper under a line parted in two, or a window cut where the line comes round. Tab tears instead of cutting (A2).
 - **construction line:** without end, or from a point on with Tab or `one_way`; to snap to and measure from, never printed (F1).
 - **level mark, leader:** the height of a point in its figure, in metres with its sign, by a mark that stands level with it, or over a point
   picked first (Tab); and an arrow to a thing with words about it (F4). Both follow their line as a dimension does, and are read through a view.

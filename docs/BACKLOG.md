@@ -31,6 +31,8 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **Modes of your own (M1, V134).** On the test site: the key ⋯ after 2D and 3D, and after Sketch and Design in the pad. Copy a mode, put tools in
   or out, name it. To look at: the panel under the switch; tools keep our groups and our order; a mode is kept on this computer.
   Until you say otherwise they stay.
+- **Collage (A2, V135).** In Art: Cut paper (draw round a piece, or click in a closed shape; the drawer is the key beside it) and Scissors
+  (right across, or round for a window). Tab tears. To look at: the twelve papers, the tear, how much shadow, and the scissors at the pointer.
 - **The Art mode (A1, V135).** On the test site: the third word on the pad's switch. To look at: which tools it starts with (the media, exact shapes,
   construction line, rule, set squares, template and compass, the eraser). Until you say otherwise they stay.
 - **Present (V130).** On the test site: three taps on the mark, Shift F, or Present in the file panel. To look at: the file panel shows for a moment on the way to

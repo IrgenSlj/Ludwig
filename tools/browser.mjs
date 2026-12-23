@@ -108,14 +108,17 @@ export function launch() {
         if (held) await new Promise((r) => setTimeout(r, held));
         await mouse('mouseReleased', x, y, left);
       };
-      const drag = async (from, to) => {
+      const drag = async (...line) => {
         const left = { button: 'left', clickCount: 1 };
-        await mouse('mouseMoved', ...from);
-        await mouse('mousePressed', ...from, { ...left, buttons: 1 });
-        for (const k of [0.3, 0.7, 1]) {
-          await mouse('mouseMoved', from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, { button: 'left', buttons: 1 });
+        await mouse('mouseMoved', ...line[0]);
+        await mouse('mousePressed', ...line[0], { ...left, buttons: 1 });
+        for (const [i, to] of line.slice(1).entries()) {
+          const from = line[i];
+          for (const k of [0.3, 0.7, 1]) {
+            await mouse('mouseMoved', from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, { button: 'left', buttons: 1 });
+          }
         }
-        await mouse('mouseReleased', ...to, left);
+        await mouse('mouseReleased', ...line[line.length - 1], left);
       };
       const type = (text) => send('Input.insertText', { text }, sessionId);
       const tabKey = async () => {

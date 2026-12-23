@@ -32,6 +32,7 @@ pub mod mark;
 mod move_edge;
 mod offset;
 mod operator;
+mod paper;
 mod part;
 mod part_list;
 mod place_view;
@@ -79,7 +80,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 59] = [
+pub static ENTRIES: [Entry; 61] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -275,6 +276,32 @@ pub static ENTRIES: [Entry; 59] = [
             controls: &[],
             makes: None,
             call: Some(Call::new(shapes::call, r#"{"items":["room","bay"],"how":"union"}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "cut_paper",
+        cmd: &ludwig::CUT_PAPER,
+        name: "Cut paper",
+        kind: Kind::Plug(Plug {
+            id: "cut_paper",
+            make: paper::cut_tool,
+            controls: &[Control::Craft],
+            makes: Some(layer::Kind::Hatch),
+            call: Some(Call::new(paper::cut_call, r#"{"refs":[[0,0],[4000,0],[4000,3000]],"paper":"kraft"}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "scissors",
+        cmd: &ludwig::SCISSORS,
+        name: "Scissors",
+        kind: Kind::Plug(Plug {
+            id: "scissors",
+            make: paper::scissors_tool,
+            controls: &[],
+            makes: Some(layer::Kind::Hatch),
+            call: Some(Call::new(paper::scissors_call, r#"{"refs":[[2000,-100],[2000,3100]]}"#)),
         }),
         medium: None,
     },

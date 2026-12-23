@@ -8,6 +8,7 @@ use super::{Effects, Pad, Prefs, ProposalRefusal, Relayer, Restyle};
 use crate::taps::{LiftOn, TAP_GAP_RANGE};
 use crate::tool::{Act, Style};
 use crate::{Point2, Vec2};
+use ludwig_book::collage::Craft;
 use ludwig_book::edit;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::Value;
@@ -56,6 +57,8 @@ pub enum Command {
         /// The section hatch's material.
         material: Option<Material>,
         sticky: Option<Sticky>,
+        /// The paper a collage's piece is cut from.
+        craft: Option<Craft>,
         /// The circle eraser's size.
         radius: Option<Size>,
     },
@@ -334,7 +337,19 @@ impl Pad {
             Command::Program { program } => self.set_program(&program)?,
             Command::Undo => self.undo(true),
             Command::Redo => self.undo(false),
-            Command::Style { medium, size, dash, colour, opacity, outline, pattern, material, sticky, radius } => {
+            Command::Style {
+                medium,
+                size,
+                dash,
+                colour,
+                opacity,
+                outline,
+                pattern,
+                material,
+                sticky,
+                craft,
+                radius,
+            } => {
                 self.style.pen.medium = medium.unwrap_or(self.style.pen.medium);
                 let mut style = self.style();
                 style.pen.size = size.unwrap_or(style.pen.size);
@@ -348,6 +363,7 @@ impl Pad {
                 self.style.pattern = pattern.unwrap_or(self.style.pattern);
                 self.style.material = material.unwrap_or(self.style.material);
                 self.style.sticky = sticky.unwrap_or(self.style.sticky);
+                self.style.craft = craft.unwrap_or(self.style.craft);
                 self.style.radius = radius.unwrap_or(self.style.radius);
                 self.changed.chrome = true;
             }

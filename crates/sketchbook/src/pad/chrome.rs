@@ -7,6 +7,7 @@ use super::{LayersView, Pad, Prefs, PrintsView};
 use crate::taps::LiftOn;
 use crate::tool::catalogue::Control;
 use ludwig_book::about::Role;
+use ludwig_book::collage::Craft;
 use ludwig_book::dash;
 use ludwig_book::family::{Fit, Told};
 use ludwig_book::ground;
@@ -204,7 +205,9 @@ pub struct Chrome {
     /// Named colours for the pen, as `"#rrggbb"`.
     pub palette: Vec<Swatch>,
     /// Sticky-note papers, by name.
-    pub papers: Vec<Paper>,
+    pub papers: Vec<Paper<Sticky>>,
+    /// The papers of a collage, by name.
+    pub crafts: Vec<Paper<Craft>>,
     /// What the active tool shows of its state: the selection, the candidate Tab is on, the note being typed.
     pub status: Status,
     pub latched: bool,
@@ -262,8 +265,8 @@ pub struct Chrome {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Paper {
-    pub id: Sticky,
+pub struct Paper<T> {
+    pub id: T,
     pub colour: String,
 }
 
@@ -364,6 +367,7 @@ impl ToJson for Chrome {
             .field("own", &self.own)
             .field("palette", &self.palette)
             .field("papers", &self.papers)
+            .field("crafts", &self.crafts)
             .field("status", &self.status)
             .field("latched", &self.latched)
             .field("lift", &self.lift)
@@ -467,7 +471,7 @@ impl ToJson for KeyView {
     }
 }
 
-impl ToJson for Paper {
+impl<T: ToJson> ToJson for Paper<T> {
     fn write(&self, out: &mut Out) {
         out.obj().field("id", &self.id).field("colour", &self.colour);
     }
@@ -541,6 +545,7 @@ impl Pad {
             own: media::of(style.pen.medium).ink.to_string(),
             palette: PALETTE.iter().map(|&(name, c)| Swatch { name, colour: c.to_string() }).collect(),
             papers: Sticky::ALL.iter().map(|&id| Paper { id, colour: paint::sticky(id).to_string() }).collect(),
+            crafts: Craft::ALL.iter().map(|&id| Paper { id, colour: Colour(id.look().0).to_string() }).collect(),
             status: self.status.clone(),
             latched: self.recognizer.latched(),
             lift: self.lift,

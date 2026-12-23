@@ -29,6 +29,7 @@ mod move_edge;
 mod new_page;
 mod offset;
 mod pane;
+mod paper;
 mod part_list;
 mod pieces;
 mod place_view;

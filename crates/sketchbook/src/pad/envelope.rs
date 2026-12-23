@@ -130,6 +130,7 @@ impl FromJson for Command {
                 pattern: f.opt("pattern")?,
                 material: f.opt("material")?,
                 sticky: f.opt("sticky")?,
+                craft: f.opt("craft")?,
                 radius: f.opt("radius")?,
             },
             Verb::Cycle => Command::Cycle,
@@ -241,6 +242,7 @@ mod tests {
                 pattern: None,
                 material: None,
                 sticky: None,
+                craft: None,
                 radius: None
             })
         );
