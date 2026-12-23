@@ -282,6 +282,32 @@ impl DisplayMesh {
     }
 }
 
+/// What to make of two shapes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Combine {
+    /// What is in either.
+    Join,
+    /// The first without the second.
+    Cut,
+    /// What is in both.
+    Common,
+}
+
+/// Which of two combined shapes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Operand {
+    First,
+    Second,
+}
+
+/// The shape made of two, and for each of its faces the face it is a part of, by its place in [`KernelAdapter::faces`]
+/// of that shape. `from` is empty when the kernel cannot say.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Combined {
+    pub shape: ShapeKey,
+    pub from: Vec<(Operand, usize)>,
+}
+
 /// How far the cutter of a hole reaches past both ends of the prism it cuts, mm.
 const CUTTER_OVERSHOOT_MM: f64 = 1.0;
 
@@ -299,6 +325,14 @@ pub trait KernelAdapter {
 
     /// Boolean difference `target − tool`. Callers validate the result.
     fn cut(&mut self, target: ShapeKey, tool: ShapeKey) -> Result<ShapeKey, KernelError>;
+
+    /// Both shapes made into one, neither changed. Callers validate the result.
+    fn combine(&mut self, first: ShapeKey, second: ShapeKey, how: Combine) -> Result<Combined, KernelError> {
+        match how {
+            Combine::Cut => self.cut(first, second).map(|shape| Combined { shape, from: Vec::new() }),
+            _ => Err(KernelError::new(KernelErrorCode::Unsupported, "combine", "this kernel only cuts")),
+        }
+    }
 
     /// Extrudes the region inside `outer` and outside every one of `holes` from `base_z` along +Z. Unless the kernel
     /// sweeps holes itself, this is a prism with one cut for each.

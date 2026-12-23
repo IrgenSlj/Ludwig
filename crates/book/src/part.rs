@@ -1,16 +1,50 @@
 //! Parts: solids as the book keeps them. A part names a closed path of a figure as its outline, other paths of it as
-//! holes, a depth, and where it stands. It is plain input: the book stores it, checks that it can be read and never
-//! works out its shape; an engine does, from the same paths the drawings show.
+//! holes, a depth, where it stands, and the other parts it is joined with or cut by. It is plain input: the book stores
+//! it, checks that it can be read and never works out its shape; an engine does, from the same paths the drawings show.
 
 use crate::edit::EditError;
 use crate::frame::Frame;
-use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value};
+use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::model::{Body, Book, Item, ItemId, Meta, Sheet, SheetId};
 use crate::placed;
 use crate::section;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PartId(pub String);
+
+/// What is made of a part and another one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum By {
+    /// The other one is added to it.
+    Join,
+    /// The other one is taken out of it.
+    Cut,
+    /// What both have is left.
+    Common,
+}
+
+names!(By { Join: "join", Cut: "cut", Common: "common" });
+
+/// Another part a part is made with, in all the places that one stands. It is then used up: it has no solid of its own to
+/// see, and its drawing still shapes this one.
+#[derive(Clone, Debug, PartialEq)]
+pub struct With {
+    pub by: By,
+    pub part: PartId,
+}
+
+impl ToJson for With {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("by", &self.by).field("part", &self.part.0);
+    }
+}
+
+impl FromJson for With {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { by: f.req("by")?, part: PartId(f.req("part")?) })
+    }
+}
 
 /// What a part is made of, and where it stands.
 #[derive(Clone, Debug, PartialEq)]
@@ -24,6 +58,8 @@ pub struct Definition {
     pub depth: f64,
     /// Each occurrence: the plane in the world that the figure's own plane lies on there. Always [`Frame::Plane`].
     pub places: Vec<Frame>,
+    /// The parts it is made with, one after another, as it and they stand at its first place. Every place shows that solid.
+    pub with: Vec<With>,
 }
 
 /// A part, versioned as a sheet or an item is.
@@ -45,9 +81,24 @@ impl Definition {
         std::iter::once(&self.outline).chain(&self.holes)
     }
 
-    /// Whether the book can take it as it is now. Later edits may still open or delete a path it names: the part then
-    /// stays as written, and the engine says why it has no shape.
-    pub(crate) fn check(&self, book: &Book) -> Result<(), EditError> {
+    /// Whether it is made with the part `id`, by way of others too.
+    fn needs(&self, book: &Book, id: &PartId) -> bool {
+        let (mut seen, mut next) = (Vec::new(), self.with.iter().map(|w| &w.part).collect::<Vec<_>>());
+        while let Some(part) = next.pop() {
+            if part == id {
+                return true;
+            }
+            if !seen.contains(&part) {
+                seen.push(part);
+                next.extend(book.part(part).iter().flat_map(|p| &p.def.with).map(|w| &w.part));
+            }
+        }
+        false
+    }
+
+    /// Whether the book can take it as it is now, as the part `id`. Later edits may still open or delete a path it names:
+    /// the part then stays as written, and the engine says why it has no shape.
+    pub(crate) fn check(&self, id: &PartId, book: &Book) -> Result<(), EditError> {
         let bad = |why| Err(EditError::Invalid(why));
         if self.name.trim().is_empty() {
             return bad("a part needs a name");
@@ -62,6 +113,17 @@ impl Definition {
         let figure = figure.ok_or_else(|| EditError::NoSheet(self.of.clone()))?;
         if !placed::is_figure(figure) {
             return bad("a part is made from a sheet on a plane, drawn in model mm");
+        }
+        for (i, with) in self.with.iter().enumerate() {
+            if book.part(&with.part).is_none_or(|p| p.meta.deleted) {
+                return Err(EditError::NoPart(with.part.clone()));
+            }
+            if self.with[..i].iter().any(|w| w.part == with.part) {
+                return bad("a part is made with another one once");
+            }
+        }
+        if self.needs(book, id) {
+            return bad("a part cannot be made with itself");
         }
         for (i, id) in self.paths().enumerate() {
             closed(figure, id)?;
@@ -128,7 +190,8 @@ impl Definition {
             .field("outline", &d.outline.0)
             .field_if(!d.holes.is_empty(), "holes", &d.holes.iter().map(|h| &h.0).collect::<Vec<_>>())
             .field("depth", &d.depth)
-            .field("places", &d.places);
+            .field("places", &d.places)
+            .field_if(!d.with.is_empty(), "with", &d.with);
     }
 }
 
@@ -142,6 +205,7 @@ impl FromJson for Part {
             holes: f.or("holes", Vec::new())?.into_iter().map(ItemId).collect(),
             depth: f.req("depth")?,
             places: f.req("places")?,
+            with: f.or("with", Vec::new())?,
         };
         Ok(Self { meta: f.req("meta")?, def })
     }

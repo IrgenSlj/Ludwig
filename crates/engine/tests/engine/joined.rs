@@ -1,0 +1,199 @@
+//! Parts made with others (PLAN K2c): a wall with its door taken out, both drawn on the plan. The solid follows both
+//! drawings, a part used in another is seen there alone, and a face keeps the name of the curve that swept it.
+
+use crate::linked::{Rig, add, frame, iid, pid, polyline, sid, side};
+use ludwig_book::Point3;
+use ludwig_book::edit::Edit;
+use ludwig_book::frame::Frame;
+use ludwig_book::model::{By, Definition, PartId, With};
+use ludwig_engine::solids::Face;
+use ludwig_plane::path::Path;
+
+fn rectangle(x: [f64; 2], y: [f64; 2]) -> Path {
+    let p = |x, y| ludwig_book::Point2::new(x, y);
+    polyline(&[p(x[0], y[0]), p(x[1], y[0]), p(x[1], y[1]), p(x[0], y[1]), p(x[0], y[0])])
+}
+
+fn on_plan(name: &str, outline: &str, depth: f64, with: Vec<With>) -> Definition {
+    let places = vec![Frame::plan(Point3::default())];
+    Definition { name: name.into(), outline: iid(outline), holes: vec![], depth, places, with, ..frame() }
+}
+
+fn with(by: By, part: &str) -> With {
+    With { by, part: pid(part) }
+}
+
+/// A wall 4 m long, 200 thick and 2700 high, and a door 900 wide and 2100 high through it.
+fn wall() -> Rig {
+    let mut r = Rig::new();
+    r.edit(vec![
+        Edit::DeletePart { id: pid("frame") },
+        add("wall line", rectangle([0.0, 4000.0], [0.0, 200.0])),
+        add("door line", rectangle([1000.0, 1900.0], [-50.0, 250.0])),
+        Edit::AddPart { id: pid("door"), def: on_plan("Door", "door line", 2100.0, vec![]) },
+        Edit::AddPart { id: pid("wall"), def: on_plan("Wall", "wall line", 2700.0, vec![]) },
+    ]);
+    r
+}
+
+fn make(r: &mut Rig, by: By) -> Vec<String> {
+    r.edit(vec![Edit::SetPart { id: pid("wall"), def: on_plan("Wall", "wall line", 2700.0, vec![with(by, "door")]) }])
+}
+
+fn seen(r: &Rig) -> Vec<&str> {
+    r.solids.parts().iter().map(|(id, _)| id.0.as_str()).collect()
+}
+
+fn volume(r: &Rig) -> f64 {
+    r.shape("wall").measures.volume_mm3 / 1e6
+}
+
+fn near(a: f64, b: f64) {
+    assert!((a - b).abs() < 1e-9 * b.abs().max(1.0), "{a} is not {b}");
+}
+
+fn why(r: &Rig, id: &str) -> String {
+    r.solids.part(&pid(id)).unwrap().as_ref().err().unwrap().to_string()
+}
+
+const WALL: f64 = 4000.0 * 200.0 * 2700.0 / 1e6;
+const DOOR: f64 = 900.0 * 200.0 * 2100.0 / 1e6;
+
+#[test]
+fn a_door_is_taken_out_of_a_wall_and_the_wall_follows_both_drawings() {
+    let mut r = wall();
+    assert_eq!(seen(&r), ["door", "wall"]);
+    assert_eq!(make(&mut r, By::Cut), ["wall"], "the wall alone is made anew");
+    assert_eq!(seen(&r), ["wall"], "the door is seen in the wall");
+    near(volume(&r), WALL - DOOR);
+    assert!(r.shape("wall").apart.is_empty() && r.shape("wall").measures.verified);
+
+    let of_door = |face: Face| Face::Of(pid("door"), Box::new(face));
+    let shaped = r.shape("wall");
+    for (name, faces) in [
+        (side("wall line", 0), 1),
+        (Face::Start, 2), // the foot of the wall is in two pieces now
+        (Face::End, 1),
+        (of_door(side("door line", 1)), 1),
+        (of_door(side("door line", 3)), 1),
+        (of_door(Face::End), 1),
+        (of_door(side("door line", 0)), 0),
+    ] {
+        assert_eq!(shaped.named(&name).count(), faces, "{name:?}");
+    }
+
+    // Each drawing moves it; nothing else is built again.
+    let wider =
+        |x| Edit::Reshape { sheet: sid("plan"), id: iid("door line"), path: rectangle([1000.0, x], [-50.0, 250.0]) };
+    assert_eq!(r.edit(vec![wider(2000.0)]), ["wall"]);
+    near(volume(&r), WALL - DOOR * 10.0 / 9.0);
+    assert_eq!(r.undo(), ["wall"]);
+    near(volume(&r), WALL - DOOR);
+    let stood = Definition {
+        name: "Wall A".into(),
+        places: vec![],
+        ..on_plan("", "wall line", 2700.0, vec![with(By::Cut, "door")])
+    };
+    r.edit(vec![Edit::SetPart { id: pid("wall"), def: stood }]);
+
+    // Without the wall the door is a part of its own again.
+    assert_eq!(r.edit(vec![Edit::DeletePart { id: pid("wall") }]), ["door"]);
+    assert_eq!(seen(&r), ["door"]);
+    assert_eq!(r.held.get(), 1, "nothing else is kept in the kernel");
+}
+
+#[test]
+fn parts_are_joined_and_what_they_have_in_common_is_left() {
+    let mut r = wall();
+    make(&mut r, By::Join);
+    // The door stands 50 mm out of the wall on both sides.
+    near(volume(&r), WALL + 900.0 * 100.0 * 2100.0 / 1e6);
+    make(&mut r, By::Common);
+    near(volume(&r), DOOR);
+    assert_eq!(seen(&r), ["wall"]);
+    assert_eq!(r.held.get(), 3, "both parts' own solids and the one made of them");
+}
+
+/// The others are taken as they stand in the world, all their places, from the part's first place; its other places show
+/// the same solid.
+#[test]
+fn every_place_of_the_door_is_cut_and_every_place_of_the_wall_shows_it() {
+    let mut r = wall();
+    let at = |x: f64, y: f64| Frame::plan(Point3::new(x, y, 0.0));
+    let door = Definition {
+        places: vec![at(100.0, 700.0), at(1500.0, 700.0)],
+        ..on_plan("Door", "door line", 2100.0, vec![])
+    };
+    let wall = Definition {
+        places: vec![at(0.0, 700.0), at(0.0, 9000.0)],
+        ..on_plan("Wall", "wall line", 2700.0, vec![with(By::Cut, "door")])
+    };
+    r.edit(vec![Edit::SetPart { id: pid("door"), def: door.clone() }, Edit::SetPart { id: pid("wall"), def: wall }]);
+    near(volume(&r), WALL - 2.0 * DOOR);
+    // A wall on its side: the frame of the wall is turned, and so is the door as it sees it.
+    let turned = |origin| Frame::Plane {
+        origin,
+        u: ludwig_book::Vec3::new(0.0, 1.0, 0.0),
+        v: ludwig_book::Vec3::new(-1.0, 0.0, 0.0),
+    };
+    let wall = Definition {
+        places: vec![turned(Point3::new(0.0, 0.0, 0.0))],
+        ..on_plan("Wall", "wall line", 2700.0, vec![with(By::Cut, "door")])
+    };
+    r.edit(vec![
+        Edit::SetPart { id: pid("door"), def: Definition { places: vec![turned(Point3::default())], ..door } },
+        Edit::SetPart { id: pid("wall"), def: wall },
+    ]);
+    near(volume(&r), WALL - DOOR);
+}
+
+#[test]
+fn a_part_that_cannot_be_made_says_which_other_one_is_at_fault() {
+    let mut r = wall();
+    make(&mut r, By::Cut);
+    // Moved clear of the wall, the door takes nothing out: the wall is whole, and that is said.
+    let clear =
+        Edit::Reshape { sheet: sid("plan"), id: iid("door line"), path: rectangle([1000.0, 1900.0], [500.0, 700.0]) };
+    r.edit(vec![clear]);
+    near(volume(&r), WALL);
+    assert_eq!(r.shape("wall").apart, ["Door"]);
+    make(&mut r, By::Common);
+    assert!(why(&r, "wall").contains("Wall: what it has in common with Door"), "{}", why(&r, "wall"));
+    // A door that has no solid itself.
+    r.edit(vec![Edit::Delete { sheet: sid("plan"), id: iid("door line") }]);
+    assert!(why(&r, "wall").contains("Door") && why(&r, "wall").contains("door line is gone"), "{}", why(&r, "wall"));
+    r.edit(vec![Edit::DeletePart { id: pid("door") }]);
+    assert!(why(&r, "wall").contains("that part is gone"), "{}", why(&r, "wall"));
+    assert_eq!(r.held.get(), 1);
+}
+
+/// The book takes no part made with itself, but two people's changes can meet in one: it is refused and nothing hangs.
+#[test]
+fn a_circle_of_parts_is_said_and_not_followed_for_ever() {
+    let mut r = wall();
+    make(&mut r, By::Cut);
+    r.book.parts.iter_mut().find(|p| p.meta.id == "door").unwrap().def.with = vec![with(By::Join, "wall")];
+    r.follow();
+    assert!(!seen(&r).is_empty());
+    let said: Vec<String> = seen(&r).iter().map(|id| why(&r, id)).collect();
+    assert!(said.iter().any(|s| s.contains("made with itself")), "{said:?}");
+}
+
+/// A part made with a part made with a third: a wall, its door, and a slot cut into the door's own shape.
+#[test]
+fn a_part_is_made_with_one_that_is_made_with_another() {
+    let mut r = wall();
+    let slot = on_plan("Slot", "slot line", 100.0, vec![]);
+    let door = on_plan("Door", "door line", 2100.0, vec![with(By::Cut, "slot")]);
+    let id = |s: &str| PartId(s.into());
+    // The wall comes first in the book here: order in the book does not matter.
+    r.edit(vec![
+        add("slot line", rectangle([1000.0, 1900.0], [-60.0, 260.0])),
+        Edit::AddPart { id: id("slot"), def: slot },
+        Edit::SetPart { id: id("door"), def: door },
+    ]);
+    make(&mut r, By::Cut);
+    near(volume(&r), WALL - 900.0 * 200.0 * 2000.0 / 1e6);
+    let sill = Face::Of(pid("slot"), Box::new(Face::End));
+    assert_eq!(r.shape("wall").named(&sill).count(), 1, "the sill is the slot's face, by way of the door");
+}

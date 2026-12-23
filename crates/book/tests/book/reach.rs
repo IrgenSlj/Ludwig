@@ -4,7 +4,7 @@
 use ludwig_book::Point2;
 use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::frame::Frame;
-use ludwig_book::model::{Anchor, Body, Book, Definition, ItemId, PartId, Path, Pen, SheetId, SheetKind};
+use ludwig_book::model::{Anchor, Body, Book, By, Definition, ItemId, PartId, Path, Pen, SheetId, SheetKind, With};
 use ludwig_book::reach::Reach;
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
@@ -41,6 +41,7 @@ fn part(outline: &str) -> Edit {
         holes: Vec::new(),
         depth: 40.0,
         places: vec![Frame::plan(Default::default())],
+        with: vec![],
     };
     Edit::AddPart { id: PartId(outline.into()), def }
 }
@@ -104,4 +105,17 @@ fn a_path_raised_over_the_rest_is_still_compared_with_itself() {
     let both = vec!["left".to_owned(), "right".to_owned()];
     let edits = vec![raise, reshape("left", door(p(0.0, 0.0), 950.0)), reshape("right", door(p(3000.0, 0.0), 850.0))];
     assert_eq!(reached(&book, edits), (vec![1, 1], both));
+}
+
+/// What is cut by a part is another solid when that part's drawing changes.
+#[test]
+fn a_part_made_with_a_reached_one_is_reached_too() {
+    let book = scene();
+    let right = book.part(&PartId("right".into())).unwrap().def.clone();
+    let def = Definition { with: vec![With { by: By::Cut, part: PartId("left".into()) }], ..right };
+    let book = step(&book, vec![Edit::SetPart { id: PartId("right".into()), def }]);
+    let both = vec!["left".to_owned(), "right".to_owned()];
+    assert_eq!(reached(&book, vec![reshape("left", door(p(0.0, 0.0), 950.0))]), (vec![1], both));
+    let alone = vec!["right".to_owned()];
+    assert_eq!(reached(&book, vec![reshape("right", door(p(3000.0, 0.0), 850.0))]), (vec![1], alone));
 }

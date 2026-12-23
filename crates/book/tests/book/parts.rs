@@ -3,7 +3,7 @@
 
 use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, merge, redo, undo};
 use ludwig_book::frame::Frame;
-use ludwig_book::model::{Anchor, Body, Book, Definition, ItemId, PartId, Path, Pen, SheetId, SheetKind};
+use ludwig_book::model::{Anchor, Body, Book, By, Definition, ItemId, PartId, Path, Pen, SheetId, SheetKind, With};
 use ludwig_book::{Point2, Point3, Vec3};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
@@ -54,6 +54,7 @@ fn frame() -> Definition {
         holes: vec![iid("opening")],
         depth: 90.0,
         places: places(),
+        with: vec![],
     }
 }
 
@@ -171,4 +172,52 @@ fn what_cannot_be_a_part_is_refused_by_reason_and_changes_nothing() {
     let none = commit(&mut book, &mut h, vec![Edit::SetPart { id: pid("b"), def: frame() }], st(6));
     assert_eq!(none, Err(EditError::NoPart(pid("b"))));
     assert_eq!(book.part(&pid("a")).unwrap().def, frame());
+}
+
+fn made_with(parts: &[(By, &str)]) -> Definition {
+    Definition { with: parts.iter().map(|(by, id)| With { by: *by, part: pid(id) }).collect(), ..frame() }
+}
+
+#[test]
+fn a_part_made_with_others_is_kept_undone_and_read_back() {
+    let (mut book, mut h) = scene();
+    let new = ["wall", "door", "pier"].map(|id| Edit::AddPart { id: pid(id), def: frame() }).to_vec();
+    commit(&mut book, &mut h, new, st(2)).unwrap();
+    assert!(!book.to_json().contains("with"), "a part alone keeps its bytes");
+    let def = made_with(&[(By::Cut, "door"), (By::Join, "pier")]);
+    commit(&mut book, &mut h, vec![Edit::SetPart { id: pid("wall"), def: def.clone() }], st(3)).unwrap();
+    let text = book.to_json();
+    assert!(text.contains(r#""with":[{"by":"cut","part":"door"},{"by":"join","part":"pier"}]"#), "{text}");
+    assert_eq!(Book::from_json(&text).unwrap(), book);
+    assert_eq!(Book::from_json(&book.of_parts().to_json()).unwrap().part(&pid("wall")).unwrap().def, def);
+    assert!(undo(&mut book, &mut h, st(4)));
+    assert_eq!(book.part(&pid("wall")).unwrap().def, frame());
+    assert!(redo(&mut book, &mut h, st(5)));
+    assert_eq!(book.part(&pid("wall")).unwrap().def, def);
+}
+
+#[test]
+fn a_part_is_not_made_with_itself_one_that_is_gone_or_the_same_one_twice() {
+    let (mut book, mut h) = scene();
+    let new = ["wall", "door", "slot", "gone"].map(|id| Edit::AddPart { id: pid(id), def: frame() }).to_vec();
+    commit(&mut book, &mut h, new, st(2)).unwrap();
+    let step = vec![
+        Edit::DeletePart { id: pid("gone") },
+        Edit::SetPart { id: pid("wall"), def: made_with(&[(By::Cut, "door")]) },
+        Edit::SetPart { id: pid("door"), def: made_with(&[(By::Cut, "slot")]) },
+    ];
+    commit(&mut book, &mut h, step, st(3)).unwrap();
+    let before = book.clone();
+    for (id, with, why) in [
+        ("wall", vec![(By::Cut, "wall")], "with itself"),
+        ("slot", vec![(By::Join, "wall")], "with itself"),
+        ("slot", vec![(By::Join, "gone")], "gone"),
+        ("slot", vec![(By::Join, "none")], "none"),
+        ("wall", vec![(By::Cut, "door"), (By::Join, "door")], "once"),
+    ] {
+        let set = Edit::SetPart { id: pid(id), def: made_with(&with) };
+        let said = commit(&mut book, &mut h, vec![set], st(4)).unwrap_err().to_string();
+        assert!(said.contains(why), "{said}");
+        assert_eq!(book, before);
+    }
 }

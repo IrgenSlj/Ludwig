@@ -3,14 +3,14 @@
 //! What it cannot do yet it says: cuts and sections that slant to a round face, and exchange files, are `Unsupported`.
 
 use crate::body::Body;
-use crate::boolean::{Join, Operand, Refusal, join};
+use crate::boolean::{Join, Joined, Operand, Refusal, join};
 use crate::section::{CutLoop, Unclear};
 use crate::sweep::{Source, sweep};
 use crate::triangles::Fineness;
 use ludwig_geometry::kernel::{
-    BackendInfo, Bounds, CurveKind, Deflection, DisplayMesh, EdgeInfo, FaceInfo, FaceSource, KernelAdapter,
-    KernelError, KernelErrorCode as Code, MassProps, MeasurementMethod, SectionLoop, SectionPlane, ShapeKey, StepRead,
-    StepWrite, Surface, Validity,
+    self, BackendInfo, Bounds, Combine, Combined, CurveKind, Deflection, DisplayMesh, EdgeInfo, FaceInfo, FaceSource,
+    KernelAdapter, KernelError, KernelErrorCode as Code, MassProps, MeasurementMethod, SectionLoop, SectionPlane,
+    ShapeKey, StepRead, StepWrite, Surface, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile};
@@ -91,6 +91,17 @@ impl SolidKernel {
         self.shapes.get(&shape.0).ok_or_else(unknown)
     }
 
+    fn joined(&self, of: &Shape, by: &Shape, how: Join, op: &str) -> Result<Joined, KernelError> {
+        join(&of.body, &by.body, how).map_err(|e| {
+            let code = match e {
+                Refusal::Slanting { .. } => Code::Unsupported,
+                Refusal::Nothing => Code::InvalidInput,
+                _ => Code::InvalidResult,
+            };
+            KernelError::new(code, op, e.to_string())
+        })
+    }
+
     fn keep(&mut self, body: Body, sources: Vec<Option<FaceSource>>) -> ShapeKey {
         self.last += 1;
         self.shapes.insert(self.last, Shape { body, sources });
@@ -147,14 +158,7 @@ impl KernelAdapter for SolidKernel {
 
     fn cut(&mut self, target: ShapeKey, tool: ShapeKey) -> Result<ShapeKey, KernelError> {
         let (of, by) = (self.get(target, "cut")?, self.get(tool, "cut")?);
-        let made = join(&of.body, &by.body, Join::Cut).map_err(|e| {
-            let code = match e {
-                Refusal::Slanting { .. } => Code::Unsupported,
-                Refusal::Nothing => Code::InvalidInput,
-                _ => Code::InvalidResult,
-            };
-            KernelError::new(code, "cut", e.to_string())
-        })?;
+        let made = self.joined(of, by, Join::Cut, "cut")?;
         // A face of the target in several pieces has no single successor, and the tool's own faces were no part of it.
         let whole = |s: &(Operand, usize)| made.sources.iter().filter(|o| *o == s).count() == 1;
         let source = |s: &(Operand, usize)| match s.0 {
@@ -163,6 +167,23 @@ impl KernelAdapter for SolidKernel {
         };
         let sources = made.sources.iter().map(source).collect();
         Ok(self.keep(made.body, sources))
+    }
+
+    fn combine(&mut self, first: ShapeKey, second: ShapeKey, how: Combine) -> Result<Combined, KernelError> {
+        let (op, how) = match how {
+            Combine::Join => ("join", Join::Union),
+            Combine::Cut => ("cut", Join::Cut),
+            Combine::Common => ("common", Join::Common),
+        };
+        let made = self.joined(self.get(first, op)?, self.get(second, op)?, how, op)?;
+        let side = |s: Operand| match s {
+            Operand::First => kernel::Operand::First,
+            Operand::Second => kernel::Operand::Second,
+        };
+        let from = made.sources.iter().map(|(s, face)| (side(*s), *face)).collect();
+        // What made each face the caller knows, from `from`.
+        let sources = vec![None; made.sources.len()];
+        Ok(Combined { shape: self.keep(made.body, sources), from })
     }
 
     fn place(&mut self, shape: ShapeKey, at: &Placement) -> Result<ShapeKey, KernelError> {

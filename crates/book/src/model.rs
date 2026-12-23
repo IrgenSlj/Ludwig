@@ -11,7 +11,7 @@ use crate::json::names;
 pub use crate::layer::{Layer, LayerId, Layered};
 use crate::order::OrderKey;
 use crate::paper::Stock;
-pub use crate::part::{Definition, Part, PartId};
+pub use crate::part::{By, Definition, Part, PartId, With};
 pub use crate::pen::{Colour, Dash, Medium, Opacity, Outline, Pen, Size};
 use crate::placed;
 use crate::prints::{Print, PrintId};

@@ -57,7 +57,15 @@ impl Reach {
             let now = after.part(&was.id());
             now.is_none_or(|now| !was.meta.same(&now.meta)) || gone(&was.def.of) || paths.iter().any(names)
         };
-        let parts = before.parts.iter().filter(|p| !p.meta.deleted).filter(reached);
+        // A part made with a reached one is another solid too, and so on.
+        let standing = || before.parts.iter().filter(|p| !p.meta.deleted);
+        let mut all: Vec<PartId> = standing().filter(reached).map(Part::id).collect();
+        while let Some(p) =
+            standing().find(|p| !all.contains(&p.id()) && p.def.with.iter().any(|w| all.contains(&w.part)))
+        {
+            all.push(p.id());
+        }
+        let parts = standing().filter(|p| all.contains(&p.id()));
         out.parts =
             parts.map(|p| ReachedPart { id: p.id(), name: p.def.name.clone(), places: p.def.places.len() }).collect();
         let layers = Relaid::between(before, after);

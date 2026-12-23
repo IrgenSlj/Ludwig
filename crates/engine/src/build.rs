@@ -39,18 +39,35 @@ pub(crate) fn solid(
     tol: f64,
 ) -> Result<Solid, Refusal> {
     let shape = kernel.extrude(&g.outer, &g.openings, 0.0, g.depth).map_err(kernel_error)?;
-    measure(kernel, shape, g, called, tol).inspect_err(|_| kernel.release(shape))
+    let mut faced = || {
+        let mut solid = measure(kernel, shape, called, false)?;
+        solid.faces = match kernel.faces(shape) {
+            Ok(faces) => naming::sources(g, &faces, tol),
+            Err(e) if e.code == KernelErrorCode::Unsupported => Vec::new(),
+            Err(e) => return Err(kernel_error(e)),
+        };
+        solid.diagnostics.extend(nameless(&solid.faces));
+        Ok(solid)
+    };
+    let made = faced();
+    made.inspect_err(|_| kernel.release(shape))
 }
 
-fn measure(
+/// What there is to say when some faces have no name of their own.
+pub(crate) fn nameless<T>(faces: &[Vec<T>]) -> Option<String> {
+    let unnamed = faces.iter().filter(|f| f.len() != 1).count();
+    (unnamed > 0).then(|| format!("{unnamed} of {} faces have no single generative name", faces.len()))
+}
+
+/// Checks and measures a shape, its faces not named yet. Only what was cut may be in several `pieces`.
+pub(crate) fn measure(
     kernel: &mut dyn KernelAdapter,
     shape: ShapeKey,
-    g: &PartGeometry,
     called: &dyn std::fmt::Display,
-    tol: f64,
+    pieces: bool,
 ) -> Result<Solid, Refusal> {
     let v = kernel.validate(shape).map_err(kernel_error)?;
-    if v.solids != 1 || v.closed_shells != v.shells || v.shells == 0 {
+    if v.solids == 0 || v.solids > 1 && !pieces || v.closed_shells != v.shells || v.shells == 0 {
         return Err(Refusal::new("kernel_invalid_result", format!("part {called} is not one closed solid: {v:?}")));
     }
     let mut diagnostics = Vec::new();
@@ -60,14 +77,5 @@ fn measure(
     let mass = kernel.mass(shape).map_err(kernel_error)?;
     let bounds = kernel.bounds(shape).map_err(kernel_error)?;
     let mesh = Arc::new(kernel.tessellate(shape, DISPLAY_DEFLECTION).map_err(kernel_error)?);
-    let faces = match kernel.faces(shape) {
-        Ok(faces) => naming::sources(g, &faces, tol),
-        Err(e) if e.code == KernelErrorCode::Unsupported => Vec::new(),
-        Err(e) => return Err(kernel_error(e)),
-    };
-    let unnamed = faces.iter().filter(|f| f.len() != 1).count();
-    if unnamed > 0 {
-        diagnostics.push(format!("{unnamed} of {} faces have no single generative name", faces.len()));
-    }
-    Ok(Solid { shape, validity: v, mass, bounds, mesh, faces, diagnostics })
+    Ok(Solid { shape, validity: v, mass, bounds, mesh, faces: Vec::new(), diagnostics })
 }

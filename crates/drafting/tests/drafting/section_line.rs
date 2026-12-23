@@ -32,6 +32,7 @@ fn rig() -> Rig {
         holes: vec![],
         depth: 90.0,
         places: vec![Frame::plan(Point3::default())],
+        with: vec![],
     };
     commit(&mut r, vec![Edit::AddPart { id: PartId("frame".into()), def }]);
     r

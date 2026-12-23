@@ -27,7 +27,7 @@ fn figure<'a>(cx: &Cx<'a>) -> Result<(&'a Sheet, Frame), &'static str> {
 }
 
 /// A closed drafted path, where it lies.
-fn closed(item: &Item) -> Option<Laid> {
+pub(crate) fn closed(item: &Item) -> Option<Laid> {
     let Body::Path(Path { path, .. }) = &item.body else { return None };
     let laid = if item.place.is_identity() { path.clone() } else { placed_path(item, path).ok()? };
     (!item.meta.deleted && laid.closed()).then_some(laid)
@@ -73,7 +73,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     };
     let places = origins.map_or_else(|| vec![frame], |all| all.into_iter().map(|p| moved(frame, p)).collect());
     let name = name.unwrap_or_else(|| next_name(cx));
-    Ok(edit(cx, Definition { name, of: sheet.id(), outline, holes, depth, places }))
+    Ok(edit(cx, Definition { name, of: sheet.id(), outline, holes, depth, places, with: Vec::new() }))
 }
 
 /// The plane parallel to the figure's, its origin at `origin`.
@@ -109,7 +109,8 @@ impl Extrude {
         let holes = holes(sheet, &outline.0, &around);
         if place {
             let Some(depth) = self.depth else { return Outcome::refusal(NO_DEPTH) };
-            let def = Definition { name: next_name(cx), of: sheet.id(), outline, holes, depth, places: vec![frame] };
+            let (name, of, places) = (next_name(cx), sheet.id(), vec![frame]);
+            let def = Definition { name, of, outline, holes, depth, places, with: Vec::new() };
             return Outcome::commit(edit(cx, def));
         }
         let rings = holes.iter().filter_map(|id| closed(sheet.item(id)?)).chain([around]);

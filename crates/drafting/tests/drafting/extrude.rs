@@ -73,6 +73,7 @@ fn the_hand_and_the_call_make_the_same_part_in_one_step() {
         holes: vec![iid("opening")],
         depth: 90.0,
         places: vec![Frame::plan(Point3::default())],
+        with: vec![],
     };
     assert_eq!(parts(&r), std::slice::from_ref(&frame), "{}", notice(&r));
     let mut typed = rig();

@@ -9,8 +9,8 @@ use ludwig_book::{Point2, Point3, Vec2, Vec3};
 use ludwig_engine::solids::{Face, Placed, Shape, Solids};
 use ludwig_geometry::DVec3;
 use ludwig_geometry::kernel::{
-    BackendInfo, Bounds, Deflection, DisplayMesh, EdgeInfo, FaceInfo, KernelAdapter, KernelError, MassProps,
-    SectionLoop, SectionPlane, ShapeKey, StepRead, StepWrite, Validity,
+    BackendInfo, Bounds, Combine, Combined, Deflection, DisplayMesh, EdgeInfo, FaceInfo, KernelAdapter, KernelError,
+    MassProps, SectionLoop, SectionPlane, ShapeKey, StepRead, StepWrite, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::Profile;
@@ -69,7 +69,15 @@ fn places() -> Vec<Frame> {
 
 pub fn frame() -> Definition {
     let holes = vec![iid("opening")];
-    Definition { name: "Frame".into(), of: sid("plan"), outline: iid("outline"), holes, depth: 90.0, places: places() }
+    Definition {
+        name: "Frame".into(),
+        of: sid("plan"),
+        outline: iid("outline"),
+        holes,
+        depth: 90.0,
+        places: places(),
+        with: vec![],
+    }
 }
 
 /// A book with its history, and the solids that follow it on a kernel that counts the shapes it holds.
@@ -77,7 +85,7 @@ pub struct Rig {
     pub book: Book,
     history: History,
     pub solids: Solids,
-    held: Rc<Cell<i32>>,
+    pub held: Rc<Cell<i32>>,
     step: u32,
 }
 
@@ -101,7 +109,7 @@ impl Rig {
         Stamp { nonce: self.step, at_ms: 0 }
     }
 
-    fn follow(&mut self) -> Vec<String> {
+    pub fn follow(&mut self) -> Vec<String> {
         self.solids.follow(&self.book).into_iter().map(|id| id.0).collect()
     }
 
@@ -405,8 +413,15 @@ impl KernelAdapter for Counted {
     fn cut(&mut self, target: ShapeKey, tool: ShapeKey) -> Result<ShapeKey, KernelError> {
         self.kernel.cut(target, tool)
     }
+    fn combine(&mut self, target: ShapeKey, tool: ShapeKey, how: Combine) -> Result<Combined, KernelError> {
+        let made = self.kernel.combine(target, tool, how)?;
+        self.held.set(self.held.get() + 1);
+        Ok(made)
+    }
     fn place(&mut self, shape: ShapeKey, placement: &Placement) -> Result<ShapeKey, KernelError> {
-        self.kernel.place(shape, placement)
+        let made = self.kernel.place(shape, placement)?;
+        self.held.set(self.held.get() + 1);
+        Ok(made)
     }
     fn validate(&mut self, shape: ShapeKey) -> Result<Validity, KernelError> {
         self.kernel.validate(shape)

@@ -5,7 +5,7 @@ use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::eye::{EyeDef, EyeId, Stand};
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
-use ludwig_book::model::{Anchor, Body, Book, Definition, ItemId, PartId, Path, Pen, SheetId, SheetKind};
+use ludwig_book::model::{Anchor, Body, Book, By, Definition, ItemId, PartId, Path, Pen, SheetId, SheetKind, With};
 use ludwig_book::section::{self, Cut};
 use ludwig_book::{Point2, Point3};
 use ludwig_math::tol::Tol;
@@ -34,7 +34,15 @@ fn add(sheet: &str, id: &str, path: path::Path) -> Edit {
 
 fn frame(holes: &[&str], places: Vec<Frame>) -> Definition {
     let holes = holes.iter().map(|id| ItemId((*id).into())).collect();
-    Definition { name: "Frame".into(), of: plan(), outline: ItemId("outline".into()), holes, depth: 90.0, places }
+    Definition {
+        name: "Frame".into(),
+        of: plan(),
+        outline: ItemId("outline".into()),
+        holes,
+        depth: 90.0,
+        places,
+        with: vec![],
+    }
 }
 
 /// The frame in two places, beside a page and marks no part is made from.
@@ -304,4 +312,41 @@ fn it_cuts_the_sections_and_the_view_still_hears_what_is_new() {
     assert_eq!(cut(&mut host, &book)[0].loops[1].path.spans().map(|s| s.to().x).fold(0.0, f64::max), 1100.0);
     assert_eq!(follow(&mut host, &book)["parts"][0]["anew"], true);
     assert!(host.cut(b"{").is_err());
+}
+
+/// A part cut by another: one row for both, the other named in it and on the faces it left.
+#[test]
+fn a_part_made_with_another_is_one_row_that_names_both() {
+    let (mut host, mut book) = (Host::default(), book());
+    let glass = Definition { name: "Glass".into(), outline: ItemId("opening".into()), ..frame(&[], vec![]) };
+    let on_plan = |x| vec![Frame::plan(Point3::new(x, 0.0, 0.0))];
+    let with = vec![With { by: By::Cut, part: PartId("glass".into()) }];
+    let leaf = |with| Definition { with, ..frame(&[], on_plan(0.0)) };
+    edit(
+        &mut book,
+        vec![Edit::AddPart { id: PartId("glass".into()), def: Definition { places: on_plan(0.0), ..glass.clone() } }],
+    );
+    edit(&mut book, vec![Edit::SetPart { id: PartId("frame".into()), def: leaf(with.clone()) }]);
+    let said = follow(&mut host, &book);
+    let rows = said["parts"].as_array().unwrap();
+    assert_eq!(rows.len(), 1, "{said}");
+    assert_eq!(rows[0]["with"], json!([{"by": "cut", "part": "glass", "name": "Glass"}]));
+    assert_eq!((&rows[0]["name"], rows[0].get("apart")), (&json!("Frame"), None));
+    host.turn(Move::of(3, 800.0, 600.0, 0.0).unwrap());
+    host.turn(Move::of(5, 4.0, 0.0, 0.0).unwrap());
+    host.turn(Move::Fit);
+    let picked: Vec<Value> = (0..800)
+        .step_by(20)
+        .flat_map(|x| (0..600).step_by(20).map(move |y| (f64::from(x), f64::from(y))))
+        .map(|(x, y)| host.pick(x, y))
+        .filter(|text| text.contains("\"of\""))
+        .map(|text| serde_json::from_str(&text).unwrap())
+        .collect();
+    assert!(!picked.is_empty(), "a side that the glass left is in sight");
+    assert!(picked.iter().all(|p| p["of"] == "Glass" && p["name"] == "Frame" && p["item"] == "opening"), "{picked:?}");
+
+    // Moved clear, the glass takes nothing out, and that is said.
+    let clear = Definition { places: on_plan(5000.0), ..glass };
+    edit(&mut book, vec![Edit::SetPart { id: PartId("glass".into()), def: clear }]);
+    assert_eq!(follow(&mut host, &book)["parts"][0]["apart"], json!(["Glass"]));
 }

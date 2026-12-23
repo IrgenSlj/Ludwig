@@ -3,15 +3,15 @@
 
 use ludwig_book::eye::Stand;
 use ludwig_book::json::{self, Out, ToJson};
-use ludwig_book::model::{Book, PartId};
+use ludwig_book::model::{Book, PartId, With};
 use ludwig_engine::solids::{Face, Placed, Solids};
 use ludwig_engine::view::{From, View};
 use ludwig_kernel::SolidKernel;
 
 pub struct Host {
     solids: Solids,
-    /// What the parts are called, in the solids' order.
-    names: Vec<String>,
+    /// What each live part is called and made with, by the solids' order first and the ones seen only in others after them.
+    names: Vec<(PartId, String, Vec<With>)>,
     /// The kept views: what each is called and where it stands.
     eyes: Vec<(String, Stand)>,
     /// The parts built anew that no report has told of yet: a cut follows the book too.
@@ -126,9 +126,17 @@ impl Host {
                 self.anew.push(part);
             }
         }
-        self.names = book.parts.iter().filter(|p| !p.meta.deleted).map(|p| p.def.name.clone()).collect();
+        let named = |id: &PartId| book.part(id).map(|p| (p.id(), p.def.name.clone(), p.def.with.clone()));
+        let seen = |id: &PartId| self.solids.part(id).is_some();
+        let hidden = book.parts.iter().filter(|p| !p.meta.deleted && !seen(&p.id()));
+        let hidden: Vec<PartId> = hidden.map(|p| p.id()).collect();
+        self.names = self.solids.parts().iter().map(|(id, _)| id).chain(&hidden).filter_map(named).collect();
         self.eyes = book.live_eyes().map(|e| (e.def.name.clone(), e.def.stand)).collect();
         Ok(book)
+    }
+
+    fn called<'a>(&'a self, id: &'a PartId) -> &'a str {
+        self.names.iter().find(|(part, ..)| part == id).map_or(&id.0, |(_, name, _)| name)
     }
 
     /// Where the view stands now, as JSON (`ludwig_book::eye::Stand`), for the book to keep.
@@ -198,7 +206,7 @@ impl Host {
         }
         let start = |face: usize| mesh.face_starts.get(face).map_or(mesh.triangles.len(), |t| *t as usize) * 3;
         let (from, to) = (start(first), start(last + 1));
-        json::to_string(&Picked { part: &pick.part, name: &self.names[at], place: pick.place, from, to, faces })
+        json::to_string(&Picked { host: self, part: &pick.part, place: pick.place, from, to, faces })
     }
 }
 
@@ -209,17 +217,12 @@ struct Report<'a> {
 
 impl ToJson for Report<'_> {
     fn write(&self, out: &mut Out) {
-        let of = |(i, name): (usize, &'_ String)| {
-            let (id, made) = &self.host.solids.parts()[i];
-            Row {
-                id: id.0.clone(),
-                name: name.clone(),
-                anew: self.anew.contains(id),
-                method: self.host.solids.method(),
-                made,
-            }
-        };
-        let rows: Vec<Row> = self.host.names.iter().enumerate().map(of).collect();
+        let rows = self.host.solids.parts().iter().zip(&self.host.names);
+        let rows = rows.map(|((id, made), (_, name, with))| {
+            let (anew, method) = (self.anew.contains(id), self.host.solids.method());
+            Row { host: self.host, id: id.0.clone(), name: String::clone(name), anew, method, made, with }
+        });
+        let rows: Vec<Row> = rows.collect();
         let eyes: Vec<&String> = self.host.eyes.iter().map(|(name, _)| name).collect();
         out.obj().field("parts", &rows).field("views", &eyes);
     }
@@ -227,17 +230,31 @@ impl ToJson for Report<'_> {
 
 /// One part for the page: its measures and how they were made, apart from whether the solid passed its checks.
 struct Row<'a> {
+    host: &'a Host,
     id: String,
     name: String,
     anew: bool,
     method: &'static str,
     made: &'a Result<Placed, ludwig_engine::Refusal>,
+    with: &'a [With],
+}
+
+/// Another part it is made with, as the page shows it.
+struct Other<'a>(&'a Host, &'a With);
+
+impl ToJson for Other<'_> {
+    fn write(&self, out: &mut Out) {
+        let Other(host, with) = self;
+        out.obj().field("by", &with.by).field("part", &with.part.0).field("name", &host.called(&with.part));
+    }
 }
 
 impl ToJson for Row<'_> {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
         o.field("id", &self.id).field("name", &self.name).field("anew", &self.anew);
+        let with: Vec<Other> = self.with.iter().map(|w| Other(self.host, w)).collect();
+        o.field_if(!with.is_empty(), "with", &with);
         match self.made {
             Ok(Placed { shape, places }) => {
                 let m = &shape.measures;
@@ -247,7 +264,8 @@ impl ToJson for Row<'_> {
                     .field("volume", &m.volume_mm3)
                     .field("area", &m.area_mm2)
                     .field("measured", &self.method)
-                    .field("checked", &m.verified);
+                    .field("checked", &m.verified)
+                    .field_if(!shape.apart.is_empty(), "apart", &shape.apart);
             }
             Err(why) => {
                 o.field("refused", &why.code).field("why", &why.detail);
@@ -257,8 +275,8 @@ impl ToJson for Row<'_> {
 }
 
 struct Picked<'a> {
+    host: &'a Host,
     part: &'a PartId,
-    name: &'a String,
     place: usize,
     /// The face's triangles, from one index of the mesh to before another, to paint it picked.
     from: usize,
@@ -270,13 +288,22 @@ struct Picked<'a> {
 impl ToJson for Picked<'_> {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
-        o.field("part", &self.part.0).field("name", self.name).field("place", &self.place);
+        o.field("part", &self.part.0).field("name", &self.host.called(self.part)).field("place", &self.place);
         o.field("from", &self.from).field("to", &self.to);
-        match self.faces {
-            [Face::Start] => o.field("face", &"start"),
-            [Face::End] => o.field("face", &"end"),
-            [Face::Side(key)] => o.field("face", &"side").field("item", &key.item.0).field("span", &key.span),
-            many => o.field("names", &many.len()),
+        // A face that another part left is that part's.
+        let face = match self.faces {
+            [Face::Of(part, face)] => {
+                o.field("of", &self.host.called(part));
+                Some(&**face)
+            }
+            [face] => Some(face),
+            _ => None,
+        };
+        match face {
+            Some(Face::Start) => o.field("face", &"start"),
+            Some(Face::End) => o.field("face", &"end"),
+            Some(Face::Side(key)) => o.field("face", &"side").field("item", &key.item.0).field("span", &key.span),
+            _ => o.field("names", &self.faces.len()),
         };
     }
 }

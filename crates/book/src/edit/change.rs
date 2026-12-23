@@ -239,13 +239,13 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             if book.part(&id).is_some() {
                 return Err(EditError::Exists(id.0));
             }
-            def.check(book)?;
+            def.check(&id, book)?;
             let order = OrderKey::between(book.parts.last().map(|p| &p.meta.order), None)?;
             Change { before: None, after: State::Part(Part { meta: fresh(&id.0, order, stamp), def }) }
         }
         Edit::SetPart { id, def } => {
             let part = live_part(&id)?;
-            def.check(book)?;
+            def.check(&id, book)?;
             part_change(part, &|p| p.def = def.clone())
         }
         Edit::AddLayer { id, def } => {

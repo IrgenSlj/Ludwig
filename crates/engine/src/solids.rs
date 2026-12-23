@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use ludwig_book::Point2;
 use ludwig_book::frame::Frame;
-use ludwig_book::model::{Body, Book, Definition, Item, ItemId, PartId, Path, Place};
+use ludwig_book::model::{Body, Book, Definition, Item, ItemId, Part, PartId, Path, Place};
 use ludwig_book::refs::CurveRef;
 use ludwig_geometry::kernel::{DisplayMesh, FaceSource, KernelAdapter, SectionPlane, ShapeKey};
 use ludwig_geometry::placement::Placement;
@@ -22,7 +22,8 @@ use ludwig_math::tol::Tol;
 use ludwig_plane::path::Span;
 use ludwig_plane::place::Motion;
 
-use crate::build;
+use crate::build::{self, Solid};
+use crate::joined::{self, Joined, With};
 use crate::region::{PartGeometry, Policy, Refusal, check_region};
 use crate::section::{self, Section};
 
@@ -34,6 +35,8 @@ pub enum Face {
     /// At the full depth.
     End,
     Side(CurveRef),
+    /// That face of the part that left it: one that this part is joined with or cut by.
+    Of(PartId, Box<Face>),
 }
 
 /// Exact measures of a part, in model mm, before it is placed.
@@ -54,9 +57,22 @@ pub struct Shape {
     /// What each face may be, in the mesh's order. One is its name; none or several mean it has no single name.
     pub faces: Vec<Vec<Face>>,
     pub diagnostics: Vec<String>,
+    /// The parts it is made with that do not touch it, by name.
+    pub apart: Vec<String>,
 }
 
 impl Shape {
+    pub(crate) fn new(solid: Solid, faces: Vec<Vec<Face>>, apart: Vec<String>) -> Self {
+        let measures = Measures {
+            volume_mm3: solid.mass.volume_mm3,
+            area_mm2: solid.mass.surface_area_mm2,
+            min: solid.bounds.min,
+            max: solid.bounds.max,
+            verified: solid.validity.valid,
+        };
+        Self { measures, mesh: solid.mesh, faces, diagnostics: solid.diagnostics, apart }
+    }
+
     /// Whether two faces are parts of one: a circle is one curve of the figure and its side is made in halves.
     pub fn one_curve(&self, a: usize, b: usize) -> bool {
         let of = |f: usize| self.faces.get(f).filter(|names| names.len() == 1);
@@ -92,26 +108,46 @@ enum Input {
     Path(Path, Place),
 }
 
+/// A solid and what it is known by to the kernel, or why there is none.
+pub(crate) type Made = Result<(ShapeKey, Arc<Shape>), Refusal>;
+
 struct Built {
     from: Inputs,
-    made: Result<(ShapeKey, Arc<Shape>), Refusal>,
+    made: Made,
+    /// Another number each time it is made.
+    serial: u64,
 }
 
 /// The solids of one book, kept up with it.
 pub struct Solids {
     kernel: Box<dyn KernelAdapter>,
     policy: Policy,
+    /// What each live part's own drawing gives.
     built: HashMap<PartId, Built>,
-    /// Every live part, in the book's order.
+    /// What the parts are that are made with others.
+    joined: HashMap<PartId, Joined>,
+    /// The last number given to a solid, and the one each part had that was shown.
+    serial: u64,
+    shown: HashMap<PartId, u64>,
+    /// Every live part that no other is made with, in the book's order.
     parts: Vec<(PartId, Result<Placed, Refusal>)>,
 }
 
 impl Solids {
     pub fn new(kernel: Box<dyn KernelAdapter>) -> Self {
-        Self { kernel, policy: Policy::default(), built: HashMap::new(), parts: Vec::new() }
+        Self {
+            kernel,
+            policy: Policy::default(),
+            built: HashMap::new(),
+            joined: HashMap::new(),
+            serial: 0,
+            shown: HashMap::new(),
+            parts: Vec::new(),
+        }
     }
 
-    /// Every live part as of the last [`Solids::follow`], in the book's order: its solid, or why it has none.
+    /// Every live part as of the last [`Solids::follow`], in the book's order: its solid, or why it has none. A part that
+    /// another is made with is seen in that one alone.
     pub fn parts(&self) -> &[(PartId, Result<Placed, Refusal>)] {
         &self.parts
     }
@@ -126,47 +162,115 @@ impl Solids {
     }
 
     /// Brings the solids up to the book. Gives the parts whose shape it made anew or found it can no longer make, in
-    /// the book's order; a part that was only renamed or stood elsewhere is not among them.
+    /// the book's order, and those seen again; a part that was only renamed or stood elsewhere is not among them.
     pub fn follow(&mut self, book: &Book) -> Vec<PartId> {
-        let (mut parts, mut kept, mut anew) = (Vec::new(), HashMap::new(), Vec::new());
-        let mut figures = HashMap::new();
-        for part in book.parts.iter().filter(|p| !p.meta.deleted) {
+        let live: Vec<&Part> = book.parts.iter().filter(|p| !p.meta.deleted).collect();
+        let (mut kept, mut figures) = (HashMap::new(), HashMap::new());
+        for part in &live {
             let (id, def) = (part.id(), &part.def);
             let figure = figures.entry(&def.of.0).or_insert_with(|| live_items(book, def));
             let from = inputs(figure.as_ref(), def);
             let built = match self.built.remove(&id) {
                 Some(built) if built.from == from => built,
                 old => {
-                    self.release(old);
-                    anew.push(id.clone());
-                    Built { made: make(self.kernel.as_mut(), &from, self.policy), from }
+                    self.release(old.map(|b| b.made));
+                    self.serial += 1;
+                    Built { made: make(self.kernel.as_mut(), &from, self.policy), from, serial: self.serial }
                 }
             };
-            let placed = built.made.as_ref().map_err(Refusal::clone).and_then(|(_, shape)| {
+            kept.insert(id, built);
+        }
+        let gone = std::mem::replace(&mut self.built, kept);
+        for old in gone.into_values() {
+            self.release(Some(old.made));
+        }
+        let order = joined::order(&live);
+        self.join(&live, &order);
+        let used = joined::used_up(&live, &order);
+        let (mut parts, mut shown, mut anew) = (Vec::new(), HashMap::new(), Vec::new());
+        for part in live.iter().filter(|p| !used.contains(p.meta.id.as_str())) {
+            let (id, def) = (part.id(), &part.def);
+            let (made, serial) = self.made(&id).expect("every live part is made or refused");
+            let placed = made.as_ref().map_err(Refusal::clone).and_then(|(_, shape)| {
                 let places = def.places.iter().map(stand).collect::<Result<_, _>>()?;
                 Ok(Placed { shape: Arc::clone(shape), places })
             });
             let named = |e: Refusal| Refusal::new(e.code, format!("{}: {}", def.name, e.detail));
+            if self.shown.get(&id) != Some(&serial) {
+                anew.push(id.clone());
+            }
             parts.push((id.clone(), placed.map_err(named)));
-            kept.insert(id, built);
+            shown.insert(id, serial);
         }
-        let gone: Vec<Built> = self.built.drain().map(|(_, b)| b).collect();
-        for old in gone {
-            self.release(Some(old));
-        }
-        (self.built, self.parts) = (kept, parts);
+        (self.shown, self.parts) = (shown, parts);
         anew
+    }
+
+    /// Makes the parts that are made with others, each after those.
+    fn join(&mut self, live: &[&Part], order: &[(&Part, bool)]) {
+        let mut old = std::mem::take(&mut self.joined);
+        for &(part, round) in order {
+            let id = part.id();
+            let first = self.built[&id].serial;
+            let with: Vec<With> = part.def.with.iter().map(|w| self.with(live, &part.def, w)).collect();
+            let from = (first, with, round);
+            let joined = match old.remove(&id) {
+                Some(joined) if joined.from == from => joined,
+                was => {
+                    self.release(was.map(|j| j.made));
+                    self.serial += 1;
+                    let mut made =
+                        Err(Refusal::new("made_with_itself", "it is made with itself, by way of other parts"));
+                    if !round {
+                        let of = |id: &PartId| self.made(id).map(|(made, _)| made.clone());
+                        let tools: Vec<Option<Made>> = from.1.iter().map(|w| of(&w.part)).collect();
+                        let first = self.built[&id].made.clone();
+                        made = first.and_then(|first| joined::make(self.kernel.as_mut(), first, &from.1, &tools));
+                    }
+                    Joined { from, made, serial: self.serial }
+                }
+            };
+            self.joined.insert(id, joined);
+        }
+        for gone in old.into_values() {
+            self.release(Some(gone.made));
+        }
+    }
+
+    /// One part another is made with, as it is now, and where it stands as seen from that one's first place.
+    fn with(&self, live: &[&Part], of: &Definition, with: &ludwig_book::model::With) -> With {
+        let part = live.iter().find(|p| p.meta.id == with.part.0);
+        let places = part.map_or(&[][..], |p| &p.def.places);
+        let from = of.places.first();
+        With {
+            by: with.by,
+            part: with.part.clone(),
+            name: part.map_or_else(|| with.part.0.clone(), |p| p.def.name.clone()),
+            serial: self.made(&with.part).map(|(_, serial)| serial),
+            at: places
+                .iter()
+                .map(|place| Ok(joined::seen_from(&stand(from.unwrap_or(place))?, &stand(place)?)))
+                .collect(),
+        }
+    }
+
+    /// A part's solid with all it is made with, and its number.
+    fn made(&self, id: &PartId) -> Option<(&Made, u64)> {
+        let joined = self.joined.get(id).map(|j| (&j.made, j.serial));
+        joined.or_else(|| self.built.get(id).map(|b| (&b.made, b.serial)))
     }
 
     /// The exact cut of every part that has a solid, where it stands, by a plane of the world.
     pub fn section(&mut self, plane: &SectionPlane) -> Result<Section, Refusal> {
-        let shape = |id| self.built.get(id).and_then(|b| b.made.as_ref().ok()).map(|(shape, _)| *shape);
+        let (built, joined) = (&self.built, &self.joined);
+        let made = |id| joined.get(id).map(|j| &j.made).or_else(|| built.get(id).map(|b| &b.made));
+        let shape = |id| made(id).and_then(|m| m.as_ref().ok()).map(|(shape, _)| *shape);
         let parts = self.parts.iter().filter_map(|(id, placed)| Some((id, shape(id)?, placed.as_ref().ok()?)));
         section::cut(self.kernel.as_mut(), parts, plane, self.policy.coincidence_tol_mm)
     }
 
-    fn release(&mut self, old: Option<Built>) {
-        if let Some(Built { made: Ok((shape, _)), .. }) = old {
+    fn release(&mut self, old: Option<Made>) {
+        if let Some(Ok((shape, _))) = old {
             self.kernel.release(shape);
         }
     }
@@ -190,7 +294,7 @@ fn inputs(figure: Option<&Items>, def: &Definition) -> Inputs {
     Inputs { depth: def.depth, figure: figure.is_some(), paths }
 }
 
-fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Result<(ShapeKey, Arc<Shape>), Refusal> {
+fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Made {
     let refused = |code, detail: String| Refusal::new(code, detail);
     if !from.figure {
         return Err(refused("figure_gone", "its figure is gone".into()));
@@ -213,19 +317,9 @@ fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Result
         FaceSource::End => Some(Face::End),
         FaceSource::Side { profile, segment } => curves.get(profile)?.get(segment).cloned().map(Face::Side),
     };
-    let shape = Shape {
-        measures: Measures {
-            volume_mm3: solid.mass.volume_mm3,
-            area_mm2: solid.mass.surface_area_mm2,
-            min: solid.bounds.min,
-            max: solid.bounds.max,
-            verified: solid.validity.valid,
-        },
-        mesh: solid.mesh,
-        faces: solid.faces.iter().map(|f| f.iter().filter_map(face).collect()).collect(),
-        diagnostics: solid.diagnostics,
-    };
-    Ok((solid.shape, Arc::new(shape)))
+    let faces = solid.faces.iter().map(|f| f.iter().filter_map(face).collect()).collect();
+    let (key, shape) = (solid.shape, Shape::new(solid, faces, Vec::new()));
+    Ok((key, Arc::new(shape)))
 }
 
 /// A path of the figure where it lies, as a checked outline, with the name of the curve behind each segment.
