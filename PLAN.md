@@ -35,7 +35,7 @@ Measured 2026-12-23 while other builds ran: 1,776 tests in 70 s; measure again o
 ### 1. Faults
 
 Those of the review (X1 to X7) are mended. `crates/cli/tests/cli/odd_input.rs` now feeds the whole program random calls,
-damaged books and damaged DXF, some in every run and 400,000 in the weekly one; what it finds comes here first.
+damaged books and damaged DXF, some in every run and 400,000 in the nightly one; what it finds comes here first.
 
 | Step | Fault | Done when |
 |---|---|---|
