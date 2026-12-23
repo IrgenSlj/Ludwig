@@ -33,3 +33,22 @@ fn of_two_first_saves_at_once_one_wins_and_the_other_is_told() {
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn a_new_file_is_its_owners_alone_and_a_replaced_one_keeps_its_rights() {
+    use std::fs::{self, Permissions};
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!("ludwig-rights-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("book.json");
+    let rights = || fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+    assert!(OpenedFile::open(&path).unwrap().save(b"one".to_vec()).is_ok());
+    assert_eq!(rights(), 0o600);
+    for kept in [0o644, 0o640, 0o600] {
+        fs::set_permissions(&path, Permissions::from_mode(kept)).unwrap();
+        assert!(OpenedFile::open(&path).unwrap().save(format!("{kept}").into_bytes()).is_ok());
+        assert_eq!(rights(), kept);
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}

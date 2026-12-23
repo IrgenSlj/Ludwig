@@ -22,41 +22,74 @@ enum Top {
     Face { depth: f64, normal: Vec3, face: usize },
 }
 
-/// The triangles of a body in the view's coordinates.
-struct Rays(Vec<(usize, [Point3; 3])>);
+/// The triangles of a body in the view's coordinates that a ray can meet, by the rows of the view they lie in: a ray asks
+/// only those of its own row.
+struct Rays {
+    rows: Vec<Vec<Triangle>>,
+    low: f64,
+}
+
+/// How high a row is.
+const ROW: f64 = 0.05;
+
+#[derive(Clone, Copy)]
+struct Triangle {
+    face: usize,
+    at: [Point3; 3],
+    /// Twice its area as it is seen; below zero from behind.
+    whole: f64,
+    /// Its reach across the row.
+    across: [f64; 2],
+}
+
+fn flat(p: Point3) -> Point2 {
+    Point2::new(p.x, p.y)
+}
 
 impl Rays {
     fn new(b: &Body, to: &Transform, fine: Fineness) -> Option<Rays> {
         let d = b.draw(fine)?;
-        let of = |(i, f): (usize, &ludwig_kernel::Facets)| {
-            let at: Vec<Point3> = f.points.iter().map(|p| to.apply_point(*p)).collect();
-            f.triangles.iter().map(|t| (i, t.map(|k| at[k]))).collect::<Vec<_>>()
-        };
-        Some(Rays(d.faces.iter().enumerate().flat_map(of).collect()))
+        let reach = |of: [f64; 3]| [of[0].min(of[1]).min(of[2]) - 1e-9, of[0].max(of[1]).max(of[2]) + 1e-9];
+        let mut all = Vec::new();
+        for (face, f) in d.faces.iter().enumerate() {
+            let points: Vec<Point3> = f.points.iter().map(|p| to.apply_point(*p)).collect();
+            for t in &f.triangles {
+                let at = t.map(|k| points[k]);
+                let [a, b, c] = at.map(flat);
+                let whole = (b - a).cross(c - a);
+                if whole.abs() >= 1e-12 && at.iter().any(|p| p.z < 0.0) {
+                    all.push((Triangle { face, at, whole, across: reach([a.x, b.x, c.x]) }, reach([a.y, b.y, c.y])));
+                }
+            }
+        }
+        let low = all.iter().fold(0.0, |m: f64, (_, [y, _])| m.min(*y));
+        let mut rows = Vec::new();
+        for (t, [from, to]) in all {
+            let [from, to] = [from, to].map(|y| ((y - low) / ROW) as usize);
+            rows.resize_with(rows.len().max(to + 1), Vec::new);
+            rows[from..=to].iter_mut().for_each(|r| r.push(t));
+        }
+        Some(Rays { rows, low })
     }
 
     fn top(&self, q: Point2) -> Top {
-        let flat = |p: Point3| Point2::new(p.x, p.y);
         let mut best = Top::Nothing;
         let mut most = f64::NEG_INFINITY;
-        for (face, [a, b, c]) in &self.0 {
-            let whole = (flat(*b) - flat(*a)).cross(flat(*c) - flat(*a));
-            if whole.abs() < 1e-12 {
+        let row = (q.y >= self.low).then(|| self.rows.get(((q.y - self.low) / ROW) as usize)).flatten();
+        for &Triangle { face, at, whole, across } in row.into_iter().flatten() {
+            if q.x < across[0] || q.x > across[1] {
                 continue;
             }
-            let share = [(b, c), (c, a), (a, b)].map(|(p, r)| (flat(*p) - q).cross(flat(*r) - q) / whole);
+            let [a, b, c] = at;
+            let share = [(b, c), (c, a), (a, b)].map(|(p, r)| (flat(p) - q).cross(flat(r) - q) / whole);
             if share.iter().any(|s| *s < 0.0) {
                 continue;
             }
             let depth = share[0] * a.z + share[1] * b.z + share[2] * c.z;
             if depth < 0.0 && depth > most {
                 most = depth;
-                let n = (*b - *a).cross(*c - *a);
-                best = if whole < 0.0 {
-                    Top::Cut
-                } else {
-                    Top::Face { depth, normal: n * (1.0 / n.length()), face: *face }
-                };
+                let n = (b - a).cross(c - a);
+                best = if whole < 0.0 { Top::Cut } else { Top::Face { depth, normal: n * (1.0 / n.length()), face } };
             }
         }
         best

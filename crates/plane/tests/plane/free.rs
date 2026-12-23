@@ -324,3 +324,53 @@ proptest! {
         prop_assert!((moved.length() - 2.0 * c.length()).abs() < 1e-6 * c.length());
     }
 }
+
+/// Two curves that touch, come close to it or run beside each other are searched at once: a touch once took a minute.
+#[test]
+fn curves_that_touch_are_met_at_once() {
+    let round = |x: f64, y: f64, a: f64, b: f64| {
+        [0.0, PI].map(|from| Curve::from(ellipse(p(x, y), Vec2::new(a, 0.0), b / a, from, PI)))
+    };
+    let met = |a: &[Curve; 2], b: &[Curve; 2]| {
+        let began = std::time::Instant::now();
+        let mut at: Vec<Point2> = Vec::new();
+        for hit in a.iter().flat_map(|a| b.iter().flat_map(|b| hits(a, b, T))) {
+            let (Hit::Cross { at: q, .. } | Hit::Touch { at: q, .. }) = hit else { panic!("{hit:?}") };
+            if at.iter().all(|p| p.distance(q) > 0.1) {
+                at.push(q);
+            }
+        }
+        // 0.3 s at most on a quiet desk; the search this replaced took a minute.
+        assert!(began.elapsed().as_secs() < 5, "{:?} for {a:?} and {b:?}", began.elapsed());
+        at
+    };
+    // Side by side, and one inside the other: the drawings it was found on.
+    let (tall, small) = (round(2900.0, 0.0, 2100.0, 5200.0), round(0.0, 0.0, 800.0, 500.0));
+    let (long, short) = (round(4300.0, 0.0, 3500.0, 500.0), round(1900.0, 0.0, 1100.0, 500.0));
+    for (a, b, many) in [(&tall, &small, 1), (&long, &short, 3)] {
+        for at in [met(a, b), met(b, a)] {
+            assert!(at.len() == many && at.iter().any(|q| q.distance(p(800.0, 0.0)) < 1e-6), "{at:?}");
+        }
+    }
+    // As near to a touch as can be told, away from the ends of the halves too.
+    for k in 0..14 {
+        for side in [-1.0, 1.0] {
+            let gap = T.mm() * (1.0 + side * 10f64.powi(-k));
+            let above = round(0.0, 700.0 + gap, 300.0, 200.0);
+            let at = met(&small, &above);
+            let back = met(&above, &small);
+            // Past a millionth of the tolerance the places themselves are rounded: then only the time counts.
+            if k <= 6 {
+                assert!(at.len() == usize::from(side < 0.0), "a gap of {gap}: {at:?}");
+                assert_eq!(back.len(), at.len());
+            }
+        }
+    }
+    // The circle that hugs the tip of an ellipse closest, and an ellipse just out of another's reach.
+    let tip = 500.0 * 500.0 / 800.0;
+    met(&small, &round(800.0 - tip, 0.0, tip, tip));
+    for out in [1.001, 1.1, 3.0].map(|k| k * T.mm()) {
+        let round = met(&small, &round(0.0, 0.0, 800.0 + out, 500.0 + out));
+        assert!(round.is_empty() || out < 1.1 * T.mm(), "{out} out: {round:?}");
+    }
+}

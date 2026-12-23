@@ -177,3 +177,33 @@ fn a_box_dragged_over_a_placed_view_leaves_that_part_of_it() {
     r.pick(p(100.0, 80.0));
     assert_eq!(views(&r).len(), 2);
 }
+
+#[test]
+fn the_example_of_the_paper_row_leads_to_a_page_that_takes_a_view() {
+    let mut r = rig();
+    let paper = |r: &mut Rig, args: &str| {
+        let made = r.pad.call("edit_paper", &json::parse(args).unwrap(), vec![]).unwrap();
+        let (base, id) = (made.base, made.id.clone());
+        r.pad.commit_proposal(base, &id).unwrap();
+    };
+    let view = |at: [i32; 2]| format!(r#"{{"figure":"frame","scale":20,"middle":[{},{}]}}"#, at[0], at[1]);
+    // A page drawn at a scale of its own takes none, and the refusal says the way out.
+    paper(&mut r, r#"{"format":"A4","scale":50}"#);
+    let why = run(&mut r, &view([0, 0])).unwrap_err();
+    assert!(why.contains("edit_paper with the scale null"), "{why}");
+    let example = Catalogue::with(&ENTRIES).find("edit_paper").unwrap().call().unwrap().example;
+    paper(&mut r, example);
+    run(&mut r, &view([0, 0])).unwrap();
+    assert_eq!(views(&r).len(), 1);
+
+    // The frame at 1:20 is 60 by 72.5 on a page of 210 by 297 about the origin.
+    let mut told = |at| r.pad.call("place_view", &json::parse(&view(at)).unwrap(), vec![]).unwrap().notes.clone();
+    assert!(told([0, 0]).is_empty() && told([75, 112]).is_empty());
+    assert_eq!(
+        told([100, 0]),
+        [
+            "the view lies partly off the page: it takes [70, -36.25, 130, 36.25] and the page is [-105, -148.5, 105, 148.5]"
+        ]
+    );
+    assert!(told([400, 0])[0].starts_with("the view lies off the page"));
+}

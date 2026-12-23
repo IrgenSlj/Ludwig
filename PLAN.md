@@ -3,8 +3,8 @@
 [Product map](docs/MASTERPLAN.md) · [Rust boundaries](docs/WORKSPACE.md#migration-boundaries) · [Contracts](docs/ARCHITECTURE.md#project-architecture) · [Requests](docs/BACKLOG.md)
 
 **Status (2026-12-23).** Ludwig is one program on one site: Ludwig 2D at the root, the pad in front of it by the key at the
-bottom left. The two engines work and follow each other; the review of 2026-12-23 changed no code and found faults and
-missing joints, which come first.
+bottom left. The two engines work and follow each other. The faults the review of 2026-12-23 found are mended; its missing
+joints come first now.
 
 - **2D** (`plane`, `drafting`): lines, arcs, ellipses and smooth curves, snapped, cut, combined, dimensioned and placed on
   pages, by hand and by call; out as SVG, PDF and DXF, DXF in.
@@ -13,7 +13,7 @@ missing joints, which come first.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: X1.** **Waiting on the owner:** a look at the changes in
+- **Next step: X8**, then FH1, the showpiece. **Waiting on the owner:** a look at the changes in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
 Finished steps and their receipts are in git (this file at `e2af387`), the ledger and [PLANE](docs/PLANE.md#reviews).
@@ -30,19 +30,16 @@ the next one. A step that reaches a client says what to try on the test site, ch
 step leaves this file; its receipt is the commit.
 
 **Checks.** The full checks run on the commit in the background while the next part is written; the push waits for green.
-Measured 2026-12-23: 1,767 tests in 40 s, 30 of them one test (X6).
+Measured 2026-12-23 while other builds ran: 1,776 tests in 70 s; measure again on a quiet machine.
 
 ### 1. Faults
 
+Those of the review (X1 to X7) are mended. `crates/cli/tests/cli/odd_input.rs` now feeds the whole program random calls,
+damaged books and damaged DXF, some in every run and 400,000 in the weekly one; what it finds comes here first.
+
 | Step | Fault | Done when |
 |---|---|---|
-| X1 | No test feeds the whole program odd input. A trial did (`lab/drafts/odd-input/`): random calls of every row on growing books, damaged books, damaged DXF. The files held (204,000 tries, no crash); the calls found X2 and X3 | The test is in `crates/cli/tests`, with a few seconds in every run and minutes in the weekly one, a time limit for each call, and the failing input kept. It fails on X2 and X3 |
-| X2 | **Boundary, Area, Hatch and Trim take from 5 seconds to minutes where two curves touch** (two ellipses side by side: 68 s). `Search::part` in `crates/plane/src/hit/free.rs` halves both curves by distance alone, up to 48 deep, so a touch costs thousands of halvings, each with a new nearest-point search | The kept books answer within 50 ms with the touch found, near a touch the search uses direction and bend, and a count of halvings ends in a refusal by name, never in a wait |
-| X3 | **A very short line ends the program** in Hatch and LEDs: `plane/src/hit.rs:197` "a segment has length", `plane/src/curve.rs:118` "a segment is longer than its tolerance" | No row makes a segment shorter than the tolerance; where one could come out it is dropped or refused by name. X1 is green with ten times its minutes |
-| X4 | After a fault in the solids' module the page keeps calling the broken one (`apps/pad/solid.js`: `follow`, `cut`); `wasm.js` does it right for the region search | A forced fault in the browser check: 3D says so, loads a fresh module and shows the parts again; the drawing is untouched |
-| X5 | Saving widens a private drawing's rights, from its owner only to readable by all (`TempFile::stage` in `crates/local/src/saved_file.rs`) | A saved file keeps the rights it had; a new one is its owner's only |
-| X6 | One kernel test takes 30 of the suite's 40 s (`seen_round::round_shapes_anywhere_seen`), and Shell can take 13 s on one part | The test is parts that run side by side, few cases each time and all of them weekly (`tests/slow`); the suite is under 15 s. Shell is measured, and is under 1 s or says what it refuses |
-| X7 | The page's trap: `edit_paper` asks for a scale, its example gives 50, and then `place_view` refuses the page. A view may be placed off the paper without a word | The example leads to a page that takes a view; a view outside the paper is noted in the proposal |
+| X17 | Area and Hatch on many outlines that all overlap are slow: 34 ellipses over each other take 2 s in release, 26,000 parts, and each asks five times for the nearest point | Under 0.3 s: a part that is halved keeps the two looks of its parent that it shares, and the count of asks is in a test |
 
 ### 2. Joints: the engines, the agent, the command line and the window
 
@@ -51,6 +48,7 @@ Measured 2026-12-23: 1,767 tests in 40 s, 30 of them one test (X6).
 | X8 | The command table is not true: 62 of 66 working commands stand as planned for Ludwig, `PRINT_LOOK` is missing from `ludwig::ROWS` and shares its short name PL with Polyline | A row's state follows from its binding, not from a typed word; a test fails on a missing row or a short name used twice |
 | X9 | The book knows 43 kinds of edit, and some no surface can make: nobody can delete a solid but by undo (`DeletePart`), nor use `SetHome` and `Raise`; an agent can't delete, restyle, refill, undo, or hide a page | Rows for them, by hand and by call. **An agent's deletion always waits for a person's yes**, whatever the approval setting; restyling is like any change (V146). A test lists every kind of edit with its row, or the reason it has none |
 | O11 | Ludwig's own file has no name of its own: the page saves `sketch.json` | **Ludwig saves `.mies`** (V147, for Ludwig Mies van der Rohe). First the name: page and command line write `.mies` with today's text inside, a double click or a drop opens it, and older `.json` books still open. Then the inside, researched first: one file with a list of its named parts (model, pad book, pictures), where a program keeps the parts it can't read. Today a part of a book that Ludwig doesn't know is dropped without a word (tried 2026-12-23: `draft normalize` returns the book without it): refuse the file or keep the part, before the name changes |
+| FH1 | Nothing shows all of Ludwig in one project, and each test makes its own small shapes | **The showpiece is the Farnsworth House** (Ludwig Mies van der Rohe, 1951), faithful first, a variation later (V148), as a book that opens from the start screen. First research: a measured survey that is free to use, its sizes and sources noted. Then built only through the command table, by a script kept with the tests, so that every element is a real case: slabs, columns, glass, core, steps, terrace, then plan, section, elevations and an issued page. What the house needs and Ludwig can't do yet becomes a step here. Each new ability that suits it is added to it, and a test opens it, compares its sizes and volumes, and times it |
 | X10 | The command line can't make a drawing or run one command without a script | `ludwig draft new BOOK` and `ludwig draft call BOOK ROW ARGS`, through the same table, checks and save as MCP |
 | X11 | An agent reads 83 KB before it draws (57.7 KB of tools, 25 KB of rows, which are sent twice); 28 KB of it is `measure`, for one row | The five tasks score no worse at under 25 KB; research first (below) |
 | X12 | No floor plan from the solids: a door cut out of a wall leaves the drawn plan as it was | **A cut view of its own** (V145): a plan is cut at a chosen height, such as 1.00 m, follows the solids, goes on a page and takes dimensions; the drawn outlines stay. By hand, by call and on the command line |
@@ -104,7 +102,7 @@ The exact Art tools stay in the drafting module (V142). Where a tool has a real 
 
 Each closes with a note in the local lab before its step starts.
 
-1. **Curves that touch** (X2): how a search near a tangency ends quickly and exactly, for ellipses and cubics alike.
+1. **Many outlines at once** (X17): how the areas of some hundred overlapping curves are found without asking for each nearest point five times.
 2. **Names that last** (X13): what a face is called after a cut splits it or a join swallows it, and what is asked of the person.
 3. **What an agent must read first** (X11): schemas a row at a time, or groups of rows; scored on the five tasks with a small model.
 4. **Plans from solids** (X12): what is cut, seen below and seen above, and how levels name the heights.

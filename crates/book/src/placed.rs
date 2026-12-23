@@ -356,6 +356,15 @@ pub fn whole(book: &Book, item: &Item) -> Option<Bounds> {
     Bounds::of(all.ring().into_iter().map(|p| onto.apply(p)))
 }
 
+/// What a view of `figure` at `place` takes up on its sheet: the part it shows, or all of it; `None` for an empty figure.
+pub fn shown(book: &Book, figure: &Sheet, view: &View, place: Place) -> Option<Bounds> {
+    if let Some(corners) = window(view, place) {
+        return Bounds::of(corners);
+    }
+    let onto = at_scale(view, place);
+    Bounds::of(extent(book, figure, &view.fit)?.ring().into_iter().map(|p| onto.apply(p)))
+}
+
 /// Where a view of `figure` lies when the [`middle`] of what it shows is at `at`.
 pub fn centred(book: &Book, figure: &Sheet, view: &View, at: Point2) -> Place {
     Place::translate(at.to_vec() - middle(book, figure, view.within).to_vec() * (1.0 / view.scale))

@@ -4,6 +4,9 @@
 //! Each stretch of the curve is looked at. A part too far off to come within the tolerance is dropped, one within the
 //! tolerance all along is kept as a run, and one that can only cross once has one zero in its bracket. That is so when
 //! what it meets is one connected length there, and runs another way all along. Any other part is halved.
+//!
+//! Beside a touch a part is dropped by its bend: between two looks the curve comes nearer by no more than it can turn.
+//! By its length alone a part has to be as short as the gap that is left, and a touch then takes minutes.
 
 use super::{Hit, all_ends, along, on, order_by_parameter, param, push_new};
 use crate::biarc::off_line;
@@ -22,6 +25,13 @@ const CLEAN: f64 = 0.02;
 const PARALLEL: f64 = 1e-6;
 /// Where a part is looked at: at uneven shares, for an S meets its own chord at both ends and halfway.
 const LOOKS: [f64; 5] = [0.0, 0.21, 0.5, 0.66, 1.0];
+/// The widest step between two looks, by a part's reach: 0.34 of the parameter, at no more than twice the pace.
+const STEP: f64 = 0.68;
+/// Parts a search looks at to the last digit: three times what a drawing full of touches needs. Two curves that run beside
+/// each other a tolerance apart have no end of them: from here on [`FLAT`] decides.
+const EXACT: u32 = 1000;
+/// A share of the tolerance. Past [`EXACT`], a part whose looks differ by no more is as far off as they are all along.
+const FLAT: f64 = 0.01;
 
 /// How far off a point is from what the curve meets, below 0 on its right, and the unit it runs along there.
 type Off<'a> = dyn Fn(Point2) -> (f64, Vec2) + 'a;
@@ -33,6 +43,13 @@ struct Length {
     reach: f64,
     /// Its direction at both ends; between them it has none beyond these.
     ways: [Vec2; 2],
+    /// One over its least radius, or more.
+    bend: f64,
+}
+
+/// One over the least radius from `s` to `e`, or more: a curve's bend changes little over a part of a stretch.
+fn bend(free: &Free, s: f64, e: f64) -> f64 {
+    2.0 * LOOKS.iter().map(|k| free.bend(s + (e - s) * k).abs()).fold(0.0, f64::max)
 }
 
 fn lengths(c: &Curve) -> Vec<Length> {
@@ -40,6 +57,12 @@ fn lengths(c: &Curve) -> Vec<Length> {
         mid: c.at(0.5 * (s + e)),
         reach,
         ways: [s, e].map(|t| c.tangent(t).vec()),
+        bend: match c {
+            Curve::Seg(_) => 0.0,
+            Curve::Arc(arc) => 1.0 / arc.radius(),
+            Curve::Circle(circle) => 1.0 / circle.radius(),
+            Curve::Free(free) => bend(free, s, e),
+        },
     };
     let even = |n: u32, long: f64| {
         let share = |k: u32| f64::from(k) / f64::from(n);
@@ -77,8 +100,12 @@ struct Search<'a> {
     free: &'a Free,
     off: &'a Off<'a>,
     other: &'a [Length],
+    /// Where what it meets ends, if it does.
+    ends: Option<(Point2, Point2)>,
     tol: f64,
     found: Vec<Meet>,
+    /// How many parts it has looked at.
+    parts: u32,
 }
 
 impl Search<'_> {
@@ -104,14 +131,53 @@ impl Search<'_> {
         there.iter().all(near) && (clean(1.0) || clean(-1.0))
     }
 
+    /// How much nearer than at its looks a part may come between them, all of them on one side: a distance that bends by
+    /// `k` falls below its chord by `k h² / 8` over a length `h`. Without end where its bend has no bound.
+    fn dip(&self, s: f64, e: f64, mid: Point2, reach: f64, offs: [f64; 5]) -> f64 {
+        let far = offs.iter().fold(0.0, |m: f64, d| m.max(d.abs())) + reach;
+        let least = offs.iter().fold(f64::INFINITY, |m: f64, d| m.min(d.abs()));
+        // What it is off from lies within `far` of each of its places.
+        let near = |l: &&Length| l.mid.distance(mid) <= l.reach + reach + far;
+        let round = self.other.iter().filter(near).map(|l| l.bend).fold(0.0, f64::max);
+        if round * far > 0.5 {
+            return f64::INFINITY;
+        }
+        // About an end the distance is that from a point, and bends as a circle there does.
+        let end = self.ends.is_some_and(|(p, q)| p.distance(mid).min(q.distance(mid)) <= far + reach);
+        let other = if end { (2.0 * round).max(1.0 / least) } else { 2.0 * round };
+        let step = STEP * reach;
+        (bend(self.free, s, e) + other) * step * step / 8.0
+    }
+
+    /// Whether a part is as far off all along, by its looks: they differ by little, and it hardly turns between them.
+    fn flat(&self, s: f64, e: f64, reach: f64, offs: [f64; 5]) -> bool {
+        let (least, most) = offs.iter().fold((f64::MAX, f64::MIN), |(a, b), d| (a.min(*d), b.max(*d)));
+        most - least <= FLAT * self.tol && bend(self.free, s, e) * STEP * reach < 0.1
+    }
+
     fn part(&mut self, s: f64, e: f64, halvings: u8) {
+        self.parts += 1;
         let looks = LOOKS.map(|k| s + (e - s) * k);
         let offs = looks.map(|t| self.off(t));
         let (mid, reach) = (self.free.at(looks[2]), reach(self.free, s, e));
         if offs[2].abs() > reach + self.tol {
             return;
         }
-        if offs.iter().all(|d| d.abs() <= self.tol) {
+        let apart = offs.iter().all(|d| *d > self.tol) || offs.iter().all(|d| *d < -self.tol);
+        let mut within = self.tol;
+        if self.parts > EXACT && self.flat(s, e, reach, offs) {
+            if apart {
+                return;
+            }
+            within *= 1.0 + FLAT;
+        }
+        if apart {
+            let dip = self.dip(s, e, mid, reach, offs);
+            if offs.iter().all(|d| d.abs() - dip > self.tol) {
+                return;
+            }
+        }
+        if offs.iter().all(|d| d.abs() <= within) {
             return match self.found.last_mut() {
                 Some(last) if last.run.1 == s && last.run.0 < s => last.run.1 = e,
                 _ => self.found.push(Meet { t: s, crosses: false, run: (s, e) }),
@@ -148,8 +214,8 @@ impl Search<'_> {
 }
 
 /// Every place where the curve comes within the tolerance of what `off` measures, along the curve.
-fn meets(free: &Free, off: &Off, other: &[Length], tol: Tol) -> Vec<Meet> {
-    let mut search = Search { free, off, other, tol: tol.mm(), found: Vec::new() };
+fn meets(free: &Free, off: &Off, other: &[Length], ends: Option<(Point2, Point2)>, tol: Tol) -> Vec<Meet> {
+    let mut search = Search { free, off, other, ends, tol: tol.mm(), found: Vec::new(), parts: 0 };
     for w in free.stretches().windows(2) {
         search.part(w[0], w[1], HALVINGS);
     }
@@ -193,7 +259,7 @@ fn from_free(free: &Free, a: &Curve, b: &Curve, tol: Tol) -> Vec<Hit> {
     let end_near = |p: Point2, mm: f64| shared.iter().find(|e| e.distance(p) <= mm).copied();
     let (mut points, mut out) = (Vec::new(), Vec::new());
     let mut single = Vec::new();
-    for meet in meets(free, &off, &lengths(b), tol) {
+    for meet in meets(free, &off, &lengths(b), b.ends(), tol) {
         let (s, e) = meet.run;
         let (p, q) = (free.at(s), free.at(e));
         // Two of these curves that run together do so until one of them ends; any other run is a touch.
@@ -242,8 +308,8 @@ pub(super) fn hits(a: &Curve, b: &Curve, tol: Tol) -> Vec<Hit> {
 /// Every hit of an unbounded line with the curve, as [`super::line_hits`] tells them.
 pub(super) fn line_hits(line: &Line2, free: &Free, tol: Tol) -> Vec<Hit> {
     let mut out: Vec<Hit> = Vec::new();
-    let all = Length { mid: line.origin, reach: f64::INFINITY, ways: [line.dir.vec(); 2] };
-    for meet in meets(free, &|p| (line.signed_distance(p), line.dir.vec()), &[all], tol) {
+    let all = Length { mid: line.origin, reach: f64::INFINITY, ways: [line.dir.vec(); 2], bend: 0.0 };
+    for meet in meets(free, &|p| (line.signed_distance(p), line.dir.vec()), &[all], None, tol) {
         let near = |p: Point2, end: Point2| p.distance(end) <= tol.mm() && line.signed_distance(end).abs() <= tol.mm();
         let (mut at, mut t2) = (free.at(meet.t), meet.t);
         if meet.run == (0.0, 1.0) {
@@ -278,7 +344,7 @@ pub(super) fn circle_hits(circle: &Circle2, free: &Free, tol: Tol) -> Option<Vec
     };
     let round = lengths(&Curve::Circle(Circle::stored(circle.center, circle.radius)));
     let mut points = Vec::new();
-    for meet in meets(free, &off, &round, tol) {
+    for meet in meets(free, &off, &round, None, tol) {
         if meet.run == (0.0, 1.0) {
             return None;
         }

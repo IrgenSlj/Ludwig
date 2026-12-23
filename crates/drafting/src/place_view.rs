@@ -6,6 +6,7 @@
 use crate::refs::{Ref, TOL};
 use crate::tool::{picked, target};
 use ludwig_book::edit::Edit;
+use ludwig_book::family::mm;
 use ludwig_book::hit::{Bounds, Window};
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::model::{Body, Item, ItemId, Rect, Sheet, SheetId, View};
@@ -16,7 +17,7 @@ use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 const NO_FIGURE: &str = "the book has no figure yet: a sheet drawn in model mm";
-const NOT_PAPER: &str = "a view lies on paper with no scale of its own, as the scale is the view's";
+const NOT_PAPER: &str = "a view lies on paper with no scale of its own, as the scale is the view's; edit_paper with the scale null makes a page so";
 const NO_SCALE: &str = "type the scale: the N of 1:N, above zero";
 
 /// The view and its place, on one undo step.
@@ -27,6 +28,20 @@ fn edits(cx: &mut Cx, figure: &Sheet, view: View, at: Point2) -> Vec<Edit> {
         Edit::Add { sheet: cx.sheet.clone(), id: id.clone(), pen: cx.style.pen, layer: None, body: Body::View(view) },
         Edit::Place { sheet: cx.sheet.clone(), id, place },
     ]
+}
+
+/// What to say of a view that does not lie on its page whole: whoever places it by a call does not see it.
+fn off_paper(cx: &Cx, figure: &Sheet, view: &View, at: Point2) -> Option<String> {
+    let page = cx.active()?.head.rect?;
+    let page = Bounds { min: page.min, max: page.max };
+    let view = placed::shown(cx.book, figure, view, placed::centred(cx.book, figure, view, at))?;
+    let how = match (page.contains(&view), page.overlaps(&view)) {
+        (true, _) => return None,
+        (_, true) => "partly off",
+        _ => "off",
+    };
+    let said = |b: &Bounds| [b.min.x, b.min.y, b.max.x, b.max.y].map(mm).join(", ");
+    Some(format!("the view lies {how} the page: it takes [{}] and the page is [{}]", said(&view), said(&page)))
 }
 
 fn on_paper(cx: &Cx) -> Result<(), &'static str> {
@@ -60,6 +75,8 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let at = crate::call::curves(cx).resolve(&middle, TOL).ok_or("middle does not resolve on the sheet's curves")?;
     let view =
         View { of: figure.id(), scale, without: vec![], within, copy: false, mirrored: false, fit: Default::default() };
+    let off = off_paper(cx, figure, &view, at);
+    cx.notes.extend(off);
     Ok(edits(cx, figure, view, at))
 }
 

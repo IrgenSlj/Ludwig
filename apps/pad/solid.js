@@ -69,7 +69,7 @@ const INK = [[0.118, 0.125, 0.149, 1], [0.118, 0.125, 0.149, 1]];
 /**
  * A 3D view of the window (windows.js makes them): `n` is its number in the module, `el` takes its pointer, `box` is
  * `[x, y, width, height]` in px, and it looks from `place`, a number of `view::From::ALL`, or from the kept view of the name
- * `kept`. This file adds `looks`, what to paint with, and `stood` and `sized`, what the module was last told.
+ * `kept`. This file adds `looks`, what to paint with, and `stood` and `sized`, what the module `by` was last told.
  */
 export class Solids {
   /**
@@ -94,6 +94,7 @@ export class Solids {
     };
     this.x = null; // the module's exports, once it was needed
     this.loading = null;
+    this.broke = false; // it stopped on the book as it is now
     this.opening = null; // the first opening of 3D, until its painter stands
     this.stale = true; // the book changed since the module read it
     this.rows = [];
@@ -149,12 +150,48 @@ export class Solids {
   /** Loads the module, once; after a failure the next call tries again. */
   load() {
     this.loading ??= instantiate(SOLID_WASM)
-      .then((x) => (this.x = x))
+      .then((x) => (this.x = this.guarded(x)))
       .catch((e) => {
         this.loading = null;
         throw e;
       });
     return this.loading;
+  }
+
+  /** The module's exports, where a fault in one drops them all: after a trap its memory holds nothing to go by. */
+  guarded(x) {
+    const guard = (run) => (...given) => {
+      try {
+        return run(...given);
+      } catch (e) {
+        if (this.x === own) this.stopped();
+        throw e;
+      }
+    };
+    const own = Object.fromEntries(Object.entries(x).map(([name, it]) => [name, typeof it === 'function' ? guard(it) : it]));
+    return own;
+  }
+
+  /** The module stopped: a fresh one takes its place, once for the same book, as it may stop on it again. */
+  stopped() {
+    const again = this.broke;
+    this.broke = true;
+    this.x = this.loading = this.picked = null;
+    this.rows = [];
+    for (const id of [...this.meshes.keys()]) this.free(id);
+    this.stale = true;
+    this.about.show(null);
+    this.facts.textContent = again ? '3D stopped on this drawing. It tries again after the next change.' : 'Opening 3D again…';
+    this.say(again ? '3D stopped again; it tries again after the next change' : '3D stopped and opens again; the drawing is as it was');
+    if (!again) this.fresh();
+  }
+
+  /** Has a module again: the sections are asked for anew, and the views in sight are drawn. */
+  fresh() {
+    this.load().then(
+      () => (this.came(), this.again()),
+      (e) => this.say(`3D did not open: ${e.message}`),
+    );
   }
 
   /** The sections of the book in `question` (`Pad.parts`), cut; null while the module is on its way (`came`). */
@@ -167,6 +204,7 @@ export class Solids {
         return null;
       }
     }
+    if (this.broke) return null; // `fresh` asks again
     this.load().then(this.came, (e) => this.say(`The sections are not cut: ${e.message}`));
     return null;
   };
@@ -184,15 +222,17 @@ export class Solids {
   /** The book changed. */
   changed() {
     this.stale = true;
+    if (this.broke && !this.x && !this.loading) this.fresh();
+    this.broke = false;
     this.again();
   }
 
   /** Draws at the next frame, following the book first where it changed. */
   again() {
-    if (this.due || !this.on || !this.gl) return;
+    if (this.due || !this.on || !this.gl || !this.x) return;
     this.due = requestAnimationFrame(() => {
       this.due = 0;
-      if (!this.on) return;
+      if (!this.on || !this.x) return;
       if (this.stale) this.follow();
       this.draw();
     });
@@ -240,6 +280,9 @@ export class Solids {
 
   /** Has the module look from where the view says it does, at its size; a view already there keeps how it was moved. */
   stand(v) {
+    if (!this.x) return;
+    if (v.by !== this.x) v.sized = v.stood = null; // a fresh module was told nothing yet
+    v.by = this.x;
     if (v.kept !== undefined && !this.names.includes(v.kept)) this.call(v, PERSPECTIVE);
     const [, , w, h] = v.box;
     if (v.sized !== `${w},${h}`) this.view(v, MOVE.RESIZE, w, h);
@@ -273,8 +316,8 @@ export class Solids {
 
   /** Where the view last touched stands, for the book to keep. */
   stands() {
-    this.x.solid_look(this.eye.n);
-    return this.json(this.x.solid_stand());
+    this.x?.solid_look(this.eye.n);
+    return this.json(this.x?.solid_stand() ?? 0);
   }
 
   /** Moves the view last touched. */

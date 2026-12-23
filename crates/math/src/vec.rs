@@ -7,6 +7,10 @@
 
 use std::ops::{Add, AddAssign, Mul, Neg, Sub};
 
+/// The least exponent a length is scaled by. The numbers under it are scaled as if they had it: their own power of two
+/// has no finite inverse, and a length that is not a number passes every test of being long enough.
+const LEAST: i32 = -1021;
+
 macro_rules! scalar_ops {
     ($V:ident { $($f:ident),+ }) => {
         impl Add for $V {
@@ -142,7 +146,7 @@ impl Vec2 {
         if m == 0.0 || !m.is_finite() {
             return m;
         }
-        let (_, e) = libm::frexp(m);
+        let e = libm::frexp(m).1.max(LEAST);
         let s = self * libm::ldexp(1.0, -e);
         libm::ldexp(s.length_squared().sqrt(), e)
     }
@@ -219,7 +223,7 @@ impl Vec3 {
             return m;
         }
         // Scale by a power of two, which is exact, so only the sum rounds.
-        let (_, e) = libm::frexp(m);
+        let e = libm::frexp(m).1.max(LEAST);
         let s = self * libm::ldexp(1.0, -e);
         libm::ldexp(s.length_squared().sqrt(), e)
     }
@@ -233,10 +237,10 @@ impl Dir2 {
     pub const X: Dir2 = Dir2(Vec2 { x: 1.0, y: 0.0 });
     pub const Y: Dir2 = Dir2(Vec2 { x: 0.0, y: 1.0 });
 
-    /// The direction of `v`, or `None` if it is zero or not finite.
+    /// The direction of `v`, or `None` if it is not finite, zero, or too small to keep its digits.
     pub fn new(v: Vec2) -> Option<Dir2> {
         let l = v.length();
-        (l > 0.0 && l.is_finite()).then(|| Dir2(Vec2::new(v.x / l, v.y / l)))
+        (l >= f64::MIN_POSITIVE && l.is_finite()).then(|| Dir2(Vec2::new(v.x / l, v.y / l)))
     }
 
     /// A direction from components already of unit length, for exact tables and turns of unit directions.
@@ -280,10 +284,10 @@ impl Dir3 {
     pub const Y: Dir3 = Dir3(Vec3 { x: 0.0, y: 1.0, z: 0.0 });
     pub const Z: Dir3 = Dir3(Vec3 { x: 0.0, y: 0.0, z: 1.0 });
 
-    /// The direction of `v`, or `None` if it is zero or not finite.
+    /// The direction of `v`, or `None` if it is not finite, zero, or too small to keep its digits.
     pub fn new(v: Vec3) -> Option<Dir3> {
         let l = v.length();
-        (l > 0.0 && l.is_finite()).then(|| Dir3(Vec3::new(v.x / l, v.y / l, v.z / l)))
+        (l >= f64::MIN_POSITIVE && l.is_finite()).then(|| Dir3(Vec3::new(v.x / l, v.y / l, v.z / l)))
     }
 
     pub fn vec(self) -> Vec3 {
@@ -362,6 +366,17 @@ mod tests {
         assert_eq!(Vec3::new(1e-300, 0.0, 0.0).length(), 1e-300);
         assert!(Dir3::new(Vec3::ZERO).is_none());
         assert!(Dir3::new(Vec3::new(f64::NAN, 0.0, 0.0)).is_none());
+    }
+
+    #[test]
+    fn the_smallest_vectors_have_their_length_and_no_direction() {
+        for k in [f64::from_bits(1), f64::from_bits(1000), 1e-310, f64::MIN_POSITIVE / 2.0] {
+            assert_eq!(Vec2::new(0.0, k).length(), k);
+            assert_eq!(Vec2::new(-3.0 * k, 4.0 * k).length(), 5.0 * k);
+            assert_eq!(Vec3::new(0.0, 3.0 * k, -4.0 * k).length(), 5.0 * k);
+            // Too few digits are left for one of unit length.
+            assert!(Dir2::new(Vec2::new(k, k)).is_none() && Dir3::new(Vec3::new(k, k, k)).is_none());
+        }
     }
 
     #[test]

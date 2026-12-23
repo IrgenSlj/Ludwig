@@ -46,6 +46,10 @@ pub struct Drawing {
 /// The most parts an arc is drawn in.
 const PARTS: f64 = 4096.0;
 
+/// About the most triangles for all faces that bend both ways: a ball of 10 m to 0.05 mm. There are four times as many for
+/// twice the parts, so of a ball of 1 km there would be a hundred million.
+const MOST: usize = 1_000_000;
+
 impl Fineness {
     fn parts(&self, edge: &Course) -> usize {
         match edge {
@@ -65,6 +69,28 @@ impl Fineness {
 }
 
 impl Body {
+    /// This fineness, or the finest under it with which the body has no more than about [`MOST`] triangles.
+    pub fn eased(&self, mut fine: Fineness) -> Fineness {
+        // Of each such face how wide it is, how far round it goes, and its edges from row to row.
+        let turned = |f: &Face| {
+            let Surface::Turned(t) = f.surface else { return None };
+            let (from, to) = corners(&self.flat(f)[0]);
+            let wide = |k: u8| t.meridian.at(from.y + (to.y - from.y) * f64::from(k) / 4.0).x;
+            let rows: Vec<Course> =
+                f.loops[0].clone().filter(|c| self.step(*c, &t).y != 0.0).map(|c| self.course(c)).collect();
+            Some(((0..=4).map(wide).fold(0.0, f64::max), (to.x - from.x) / RADIAN, rows))
+        };
+        let faces: Vec<_> = self.faces.iter().filter_map(turned).collect();
+        let count = |fine: &Fineness| -> usize {
+            let rows = |all: &[Course]| all.iter().map(|c| fine.parts(c)).max().unwrap_or(1);
+            faces.iter().map(|(wide, turn, edges)| 2 * rows(edges) * fine.count(*wide, *turn)).sum()
+        };
+        while fine.bow.is_finite() && count(&fine) > MOST {
+            fine.bow *= 2.0;
+        }
+        fine
+    }
+
     /// The body drawn as finely as asked, or finer where chords of two arcs close to each other would cross. `None` when
     /// they would however finely it is drawn.
     pub fn draw(&self, fine: Fineness) -> Option<Drawing> {

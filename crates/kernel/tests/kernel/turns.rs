@@ -345,3 +345,20 @@ fn a_point_is_told_inside_a_shape_a_hair_from_a_simpler_one() {
         }
     }
 }
+
+#[test]
+fn a_giant_ball_is_drawn_coarser_and_measured_exactly() {
+    let drawn = |radius: f64| {
+        let ball = about_y(&[half(radius, 0.0)], None).unwrap().body;
+        let fine = Fineness { bow: 0.05, turn: 0.25 };
+        let eased = ball.eased(fine);
+        let volume = 4.0 / 3.0 * std::f64::consts::PI * radius.powi(3);
+        assert!((ball.measures().volume / volume - 1.0).abs() < 1e-9);
+        let count: usize = ball.draw(eased).unwrap().faces.iter().map(|f| f.triangles.len()).sum();
+        (count, eased == fine)
+    };
+    assert!(drawn(5.0).1 && drawn(3_500.0).1);
+    // 1 km: 100 million triangles as asked.
+    let (count, as_asked) = drawn(1e6);
+    assert!(!as_asked && (250_000..1_100_000).contains(&count), "{count}");
+}

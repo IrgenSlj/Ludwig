@@ -129,17 +129,31 @@ impl SaveLock {
 struct TempFile(PathBuf);
 
 impl TempFile {
+    /// A drawing is private: a new file is its owner's alone, and one that is replaced keeps the rights it had. Until its
+    /// bytes are whole nobody else reads them.
     fn stage(path: &Path, bytes: &[u8]) -> io::Result<Self> {
+        let rights = match fs::metadata(path) {
+            Ok(there) => Some(there.permissions()),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e),
+        };
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
         loop {
             let sequence = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
             let name = format!(".ludwig-save-{}-{sequence}", std::process::id());
             let path = path.with_file_name(name);
-            let mut file = match File::create_new(&path) {
+            let mut file = match options.open(&path) {
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
                 other => other?,
             };
             let staged = Self(path);
-            let written = file.write_all(bytes).and_then(|()| file.sync_all());
+            let written = file.write_all(bytes).and_then(|()| {
+                rights.map_or(Ok(()), |rights| file.set_permissions(rights))?;
+                file.sync_all()
+            });
             drop(file);
             written?;
             return Ok(staged);

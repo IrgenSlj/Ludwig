@@ -293,7 +293,7 @@ impl Entry {
         match self.kind {
             Kind::Plug(plug) => plug.call,
             Kind::Label(call) | Kind::Typed(call) | Kind::Instant(call) => Some(call),
-            Kind::Paper => Some(Call::new(crate::pad::setup_call, r#"{"format":"A4","scale":50}"#)),
+            Kind::Paper => Some(Call::new(crate::pad::setup_call, r#"{"format":"A4","scale":null}"#)),
             _ => None,
         }
     }

@@ -87,8 +87,8 @@ or from `--page`. A drawing keeps its address and token from one run to the next
 once; `--port` gives it another port, `--new-token` another token. A port that is taken is said. A program that starts it
 adds `--until stdin-closes` and holds its input open: when that program ends, however it ends, this one does too.
 
-The `edit_paper` row takes `{"format":"A4","scale":50}` to prepare a sheet for issue. The format is a paper
-name or `endless`, `scale` is N in 1:N or `null`, and `landscape` is optional. The proposal's `paper` field
+The `edit_paper` row takes `{"format":"A4","scale":null}` to prepare a sheet for issue. The format is a paper
+name or `endless`; `scale` is null on a page of placed views, or N in 1:N on a page drawn on itself; `landscape` is optional. The proposal's `paper` field
 reports the resulting rectangle and anchor. Approval saves size and scale in one revision.
 
 ## Drawings and edits through drawings

@@ -77,7 +77,7 @@ fn rows_lists_the_callable_catalogue_and_the_reference_grammar() {
     assert_eq!(answer["rows"].as_array().unwrap().len(), 69);
     assert_eq!(
         answer["rows"][66],
-        json!({"id":"edit_paper","name":"Edit paper","example":{"format":"A4","scale":50},
+        json!({"id":"edit_paper","name":"Edit paper","example":{"format":"A4","scale":null},
                "fields":["format","landscape","scale"],"tool":"propose"})
     );
     let area = json!({"id": "area", "name": "Area", "example": {"at": [50, 50]}, "fields": ["at"], "tool": "measure"});

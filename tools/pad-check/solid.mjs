@@ -189,6 +189,28 @@ try {
   const [, blue] = await on(tab, painted);
   check(blue > 0.001, `3D: the picked face is painted (${blue.toFixed(4)} of the view)`);
 
+  // A fault in the module: it is said, a fresh one shows the parts again, and the drawing is untouched. One that stops on
+  // the same book again waits for the next change.
+  const fault = () => {
+    const { solids, pad } = window.pad;
+    const [was, book] = [solids.x, pad.book()];
+    try {
+      was.io_reserve(-1); // more than there is: the module traps
+    } catch (e) {
+      return [e instanceof WebAssembly.RuntimeError, solids.x === null, pad.book() === book, document.getElementById('toast').textContent].join();
+    }
+    return 'no fault';
+  };
+  check((await on(tab, fault)) === 'true,true,true,3D stopped and opens again; the drawing is as it was', '3D: a fault is said, and the drawing is untouched');
+  check(/0\.052524/.test(await says(tab, /0\.052524/)), '3D: after a fault a fresh module shows the part again');
+  const [fresh] = await on(tab, painted);
+  check(fresh > 0.002, `3D: and it is painted (${fresh.toFixed(4)} of the view)`);
+  check(/stopped again/.test(await on(tab, fault)), '3D: a second fault on the same drawing is said too');
+  check(/after the next change/.test(await on(tab, facts)), '3D: and 3D waits for a change');
+  await on(tab, press, '=');
+  await on(tab, () => window.pad.solids.changed());
+  check(/0\.052524/.test(await says(tab, /0\.052524/)), '3D: which opens it again');
+
   // What was made is kept, and the mode with it.
   await wait(600);
   await tab.open(url('ludwig'));

@@ -417,7 +417,7 @@ impl KernelAdapter for SolidKernel {
 
     fn tessellate(&mut self, shape: ShapeKey, by: Deflection) -> Result<DisplayMesh, KernelError> {
         let body = &self.get(shape, "tessellate")?.body;
-        let drawn = body.draw(Fineness { bow: by.linear_mm, turn: by.angular_rad });
+        let drawn = body.draw(body.eased(Fineness { bow: by.linear_mm, turn: by.angular_rad }));
         let drawn = drawn.ok_or_else(|| {
             KernelError::new(Code::Unsupported, "tessellate", "arcs so close that their chords cross")
         })?;

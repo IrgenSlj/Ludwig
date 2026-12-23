@@ -65,3 +65,4 @@ exchange. It goes on from [engineering](engineering.md). The owner's messages ar
 | V145 | A floor plan from the solids is a cut view of its own, at a chosen height; the drawn outlines stay (owner, 2026-12-23) | PLAN X12 |
 | V146 | An agent may delete and restyle; a deletion always waits for a person's yes (owner, 2026-12-23) | PLAN X9 |
 | V147 | Ludwig's own save format is `.mies`, for Ludwig Mies van der Rohe (owner, 2026-12-23) | PLAN O11 |
+| V148 | A default project shows all that Ludwig can do: the Farnsworth House (Ludwig Mies van der Rohe, 1951), with its real sizes first; a variation may follow. Its elements also serve as test cases (owner, 2026-12-23) | PLAN FH1 |

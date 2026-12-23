@@ -214,8 +214,8 @@ const NEAR: [f64; 2] = [1e-3, 0.05];
 /// The triangles of a body, and how far they may lie from its faces.
 fn tree(body: &Body) -> Option<(Tree, f64)> {
     let twice = body.faces.iter().any(|f| matches!(f.surface, Surface::Turned(_)));
-    let bow = NEAR[usize::from(twice)];
-    let drawing = body.draw(Fineness { bow, turn: 0.5 })?;
+    let fine = body.eased(Fineness { bow: NEAR[usize::from(twice)], turn: 0.5 });
+    let drawing = body.draw(fine)?;
     let mut all = vec![];
     for (face, f) in drawing.faces.iter().enumerate() {
         all.extend(f.triangles.iter().map(|t| {
@@ -227,7 +227,7 @@ fn tree(body: &Body) -> Option<(Tree, f64)> {
     // A very large arc is drawn in so many parts and no more.
     let most = 4e-7 * tree.nodes[0].0.size().length();
     let flat = body.arcs.is_empty();
-    Some((tree, if flat { RESOLUTION } else { bow + most }))
+    Some((tree, if flat { RESOLUTION } else { fine.bow + most }))
 }
 
 /// The nearest two points of two bodies that do not overlap. `None` when a body cannot be drawn.
