@@ -129,7 +129,7 @@ impl Rig {
         self.follow()
     }
 
-    fn part(&self, id: &str) -> &Placed {
+    pub fn part(&self, id: &str) -> &Placed {
         self.solids.part(&pid(id)).unwrap().as_ref().unwrap()
     }
 

@@ -78,7 +78,7 @@ time W3's design waits.
 | Step | Work | Done when |
 |---|---|---|
 | W1 | 3D has the whole window | Done 2026-12-23. The switch changes the whole window both ways and each mode keeps its place; 3D shows only keys that work there; an edit made in 2D shows in 3D after the switch. Extrude, Move edge and Section need a touch on the drawing, so their keys are in 2D. |
-| W2a | Views to choose from in 3D (W1's files, right after it) | Top, front, side, bird's eye and eye level, one tap each, the last in perspective; a view can be named and kept. |
+| W2a | Views to choose from in 3D (W1's files, right after it) | Top, front, side, bird's eye and eye level, one tap each, the last in perspective (done 2026-12-23); a view can be named and kept. |
 | W2b | Views to choose from in 2D | The plans, sections and elevations of the project, one tap each. An elevation is one that was drawn: one seen from the solids needs K4. |
 | W3 | The window split | Researched and designed first, and shown to the owner before it is built. Two to four parts, each with any 2D or 3D view; a change shows in all of them; the set-up is there again after a reload. |
 

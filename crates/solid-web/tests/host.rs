@@ -145,6 +145,21 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     host.turn(Move::of(0, 0.0, -225.0, 0.0).unwrap());
     let front = pick(&host, 200.0, 300.0);
     assert_eq!((&front["face"], &front["item"], &front["span"]), (&json!("side"), &json!("outline"), &json!(0)));
+    // The places to look from, by the number of the page's key: the fifth is in perspective, and there is no sixth.
+    let before = host.looks();
+    let stands: Vec<Vec<f32>> = (0..5)
+        .map(|n| {
+            host.turn(Move::of(5, f64::from(n), 0.0, 0.0).unwrap());
+            numbers(&host.looks())
+        })
+        .collect();
+    let perspective = |looks: &Vec<f32>| [3, 7, 11].iter().any(|&w| looks[w] != 0.0);
+    assert_eq!(stands.iter().map(perspective).collect::<Vec<_>>(), [false, false, false, false, true]);
+    assert!((0..4).all(|n| stands[n] != stands[n + 1]));
+    assert_eq!((Move::of(5, 5.0, 0.0, 0.0), Move::of(5, 0.5, 0.0, 0.0)), (None, None));
+    host.turn(Move::of(5, 1.0, 0.0, 0.0).unwrap());
+    assert_eq!(pick(&host, 200.0, 300.0)["face"], json!("side"), "the front shows the outline's first edge");
+    assert_eq!(host.looks(), before, "and is the view the drags above led to");
     // Moved off the screen by a pan, and back in the middle by a fit.
     host.turn(Move::of(1, 5000.0, 0.0, 0.0).unwrap());
     assert_eq!(pick(&host, 200.0, 300.0), Value::Null);
@@ -153,7 +168,7 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     let was = host.looks();
     host.turn(Move::of(2, 400.0, 300.0, 2.0).unwrap());
     assert_ne!(host.looks(), was);
-    assert_eq!(Move::of(5, 0.0, 0.0, 0.0), None);
+    assert_eq!(Move::of(6, 0.0, 0.0, 0.0), None);
 }
 
 /// A circle is one curve of the drawing, though its side is made in halves: no line shows where they join, and a tap

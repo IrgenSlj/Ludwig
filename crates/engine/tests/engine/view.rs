@@ -7,7 +7,7 @@ use ludwig_book::frame::Frame;
 use ludwig_book::model::Definition;
 use ludwig_book::{Point3, Vec3};
 use ludwig_engine::solids::Face;
-use ludwig_engine::view::{Look, Pick, View};
+use ludwig_engine::view::{EYE_LEVEL, From, Look, Pick, View};
 use ludwig_geometry::DVec3;
 
 const SIZE: [f64; 2] = [800.0, 600.0];
@@ -36,10 +36,22 @@ fn face(r: &Rig, pick: &Pick) -> Vec<Face> {
 
 /// Where a look puts a point of the part on the screen, and how deep: from −1, nearest, to 1.
 fn painted(look: &Look, at: [f64; 3]) -> ([f64; 2], f64) {
+    let (at, z, w) = divided(look, at);
+    assert!((w - 1.0).abs() < 1e-12, "a parallel view has no vanishing point");
+    (at, z)
+}
+
+/// The same for any view, with how far off the point is: 1 at the depth of the view's middle, 0 at the eye.
+fn divided(look: &Look, at: [f64; 3]) -> ([f64; 2], f64, f64) {
     let v = [at[0], at[1], at[2], 1.0];
     let [x, y, z, w] = std::array::from_fn(|row| (0..4).map(|c| f64::from(look.clip[c * 4 + row]) * v[c]).sum::<f64>());
-    assert!((w - 1.0).abs() < 1e-12, "a parallel view has no vanishing point");
-    ([(x + 1.0) / 2.0 * SIZE[0], (1.0 - y) / 2.0 * SIZE[1]], z)
+    ([(x / w + 1.0) / 2.0 * SIZE[0], (1.0 - y / w) / 2.0 * SIZE[1]], z / w, w)
+}
+
+fn from(r: &Rig, at: From) -> View {
+    let mut view = View::new(SIZE[0], SIZE[1]);
+    view.stand(at, r.solids.parts());
+    view
 }
 
 #[test]
@@ -259,4 +271,98 @@ fn a_frame_stood_upright_far_from_the_origin_is_painted_and_picked_as_exactly() 
     assert!(looks[0][0].eye.iter().zip(own).all(|(a, b)| (f64::from(*a) - b).abs() < 1e-5), "{:?}", looks[0][0].eye);
     let foot = view.screen(place.transform_point(DVec3::new(55.0, 700.0, 0.0)));
     assert_eq!(face(&r, &view.pick(r.solids.parts(), foot).unwrap()), [Face::Start]);
+}
+
+/// The places to look from (W2a): each shows all of the solids, the way a drawing of that name does.
+#[test]
+fn from_the_top_the_front_and_the_side_the_model_lies_as_a_drawing_does() {
+    let r = Rig::new();
+    let o = DVec3::ZERO;
+    let way = |view: &View, to: DVec3| {
+        let (a, b) = (view.screen(o), view.screen(to * 100.0));
+        [b[0] - a[0], a[1] - b[1]].map(|n| (n / (100.0 * view.px_per_mm()) * 1e9).round() / 1e9)
+    };
+    for (at, x, y, z) in [
+        (From::Top, [1.0, 0.0], [0.0, 1.0], [0.0, 0.0]),
+        (From::Front, [1.0, 0.0], [0.0, 0.0], [0.0, 1.0]),
+        (From::Side, [0.0, 0.0], [1.0, 0.0], [0.0, 1.0]),
+    ] {
+        let view = from(&r, at);
+        assert_eq!([way(&view, DVec3::X), way(&view, DVec3::Y), way(&view, DVec3::Z)], [x, y, z], "{at:?}");
+    }
+    let mut bird = View::new(SIZE[0], SIZE[1]);
+    bird.fit(r.solids.parts());
+    assert_eq!(from(&r, From::Bird), bird, "3D opens on the bird's eye");
+}
+
+#[test]
+fn at_eye_level_the_eye_stands_level_at_a_persons_height_and_all_is_seen() {
+    let r = Rig::new();
+    let view = from(&r, From::EyeLevel);
+    let looks = view.looks(r.solids.parts());
+    let corners = [[0.0, 0.0, 0.0], [1200.0, 0.0, 0.0], [1200.0, 1450.0, 90.0], [0.0, 1450.0, 90.0]];
+    let all: Vec<_> = looks[0].iter().flat_map(|look| corners.map(|c| divided(look, c))).collect();
+    for (at, z, w) in &all {
+        assert!(at[0] > 0.0 && at[0] < SIZE[0] && at[1] > 0.0 && at[1] < SIZE[1], "{at:?}");
+        assert!(z.abs() < 1.0 && *w > 0.0, "nothing is cut off by depth: {z} {w}");
+    }
+    // What is as high as the eye lies on the horizon, in the middle of the screen, however far off it is.
+    for (x, y) in [(0.0, 0.0), (4000.0, 3000.0), (-9e4, 8e4)] {
+        let at = view.screen(DVec3::new(x, y, EYE_LEVEL));
+        assert!((at[1] - SIZE[1] / 2.0).abs() < 1e-6, "{at:?}");
+    }
+    // Uprights stay upright, and of two of one height the farther is the smaller.
+    let tall = |x: f64, y: f64| {
+        let (foot, head) = (view.screen(DVec3::new(x, y, 0.0)), view.screen(DVec3::new(x, y, 1000.0)));
+        assert!((foot[0] - head[0]).abs() < 1e-6);
+        foot[1] - head[1]
+    };
+    assert!(tall(0.0, 0.0) > 1.2 * tall(3900.0, 3200.0));
+}
+
+/// Paint, screen, pick, zoom and pan agree in perspective as they do in a parallel view.
+#[test]
+fn in_perspective_what_is_painted_is_what_is_picked() {
+    let r = Rig::new();
+    let mut view = from(&r, From::EyeLevel);
+    view.orbit(35.0, 60.0);
+    view.zoom([500.0, 200.0], 1.7);
+    let looks = view.looks(r.solids.parts());
+    let mut met = 0;
+    for x in (10..800).step_by(9) {
+        for y in (10..600).step_by(9) {
+            let at = [f64::from(x), f64::from(y)];
+            let Some(pick) = view.pick(r.solids.parts(), at) else { continue };
+            met += 1;
+            assert!(near(view.screen(pick.at), at, 1e-6), "{at:?} {pick:?}");
+            let place = r.part(&pick.part.0).places[pick.place];
+            let own = place.basis().transpose() * (pick.at - place.origin());
+            assert!(near(divided(&looks[0][pick.place], own.to_array()).0, at, 0.01), "{at:?} {pick:?}");
+        }
+    }
+    assert!(met > 200, "the frames are on the screen: {met}");
+    // Nothing behind the eye is picked.
+    let mut close = view;
+    close.zoom([400.0, 300.0], 1e4);
+    for pick in
+        [[10.0, 10.0], [400.0, 300.0], [790.0, 590.0]].map(|at| close.pick(r.solids.parts(), at)).into_iter().flatten()
+    {
+        let place = r.part(&pick.part.0).places[pick.place];
+        let own = place.basis().transpose() * (pick.at - place.origin());
+        assert!(divided(&close.looks(r.solids.parts())[0][pick.place], own.to_array()).2 > 0.0, "{pick:?}");
+    }
+}
+
+#[test]
+fn a_perspective_view_keeps_its_picture_when_the_screen_changes_and_ends_with_the_next_place() {
+    let r = Rig::new();
+    let mut view = from(&r, From::EyeLevel);
+    let p = DVec3::new(700.0, 900.0, 90.0);
+    let share = |at: [f64; 2], size: [f64; 2]| [(at[0] - size[0] / 2.0) / size[1], at[1] / size[1]];
+    let before = share(view.screen(p), SIZE);
+    view.resize(1000.0, 300.0);
+    assert!(near(share(view.screen(p), [1000.0, 300.0]), before, 1e-12), "as much is seen from top to bottom");
+    view.resize(SIZE[0], SIZE[1]);
+    view.stand(From::Top, r.solids.parts());
+    assert_eq!(view, from(&r, From::Top));
 }

@@ -25,7 +25,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 
 ## 2D and 3D each have the whole window (V125 to V127, 2026-12-23)
 
-- **Status:** decided by the owner, 2026-12-23. The whole window is built (W1); the views and the split are not (PLAN, W2a to W3). It reverses "half the window each" (L5, fifth part).
+- **Status:** decided by the owner, 2026-12-23. The whole window (W1) and the places to look from in 3D (W2a) are built; views that are kept, the 2D views and the split are not (PLAN, W2a to W3). It reverses "half the window each" (L5, fifth part).
 - **Decision.** The switch of 2D and 3D changes the whole window; the project stays the same. 2D is worked from its set views:
   plans, sections, elevations. 3D has the space to itself and views of its own: from eye level, from above, a bird's eye.
   Each mode shows its own keys.
@@ -36,7 +36,12 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Built (W1, 2026-12-23):** 3D lies over the drawing, which keeps its size, its tool, its selection and its place behind it. What is
   picked on the drawing (Extrude, Move edge, Section) has its key in 2D, and Extrude says that the part shows in 3D. No
   shortcut reaches the drawing unseen: the mode's table names what runs without one. The pad, which has no 3D, shows no Extrude.
-- **Open:** eye level needs a view in perspective, and today's is parallel; how windows are divided and remembered.
+- **Built (W2a, first part, 2026-12-23):** five places to look from, one tap each: top, front, side, bird's eye, and eye level. The
+  first four are parallel. Eye level is in perspective: the eye looks level from 1,600 mm over the ground, about 46 degrees
+  from top to bottom, and stands as far back as it takes to see all of the solids. One set of formulas serves both, so what
+  is painted, picked and zoomed agrees in each (`engine::view`). A plane keeps one tone all over in perspective too: lit
+  point by point, a wall showed bands.
+- **Open:** how windows are divided and remembered.
 - **Would reverse:** nothing foreseen for the whole window; the ways to split are open until W3 is designed.
 
 ## Layers hold kind, look and visibility (V112, V113, 2026-12-22)

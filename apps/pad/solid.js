@@ -8,7 +8,7 @@ import { esc } from './dom.js';
 
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
 /** The moves of the view, by the number the module takes (`Move::of`). */
-const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4 };
+const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5 };
 /** How much closer one press of a zoom key comes. */
 const CLOSER = 1.25;
 const REFUSED = 0x80000000;
@@ -71,6 +71,7 @@ export class Solids {
   constructor(doc, parts, say, came) {
     this.canvas = doc.getElementById('solid');
     this.facts = doc.getElementById('solid-facts');
+    this.places = doc.getElementById('places'); // in the order of `view::From::ALL`
     this.body = doc.body;
     this.parts = parts;
     this.say = say;
@@ -100,7 +101,7 @@ export class Solids {
     if (on === this.on) return;
     this.on = on;
     this.body.classList.toggle('solid', on);
-    this.canvas.hidden = this.facts.hidden = !on;
+    this.canvas.hidden = this.facts.hidden = this.places.hidden = !on;
     if (!on) return;
     if (this.gl) return this.again();
     this.facts.textContent = 'Opening 3D…';
@@ -440,6 +441,7 @@ export class Solids {
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
     el.addEventListener('dblclick', () => this.move(MOVE.FIT));
+    [...this.places.children].forEach((key, i) => key.addEventListener('click', () => this.move(MOVE.STAND, i)));
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('wheel', (e) => {
       e.preventDefault();

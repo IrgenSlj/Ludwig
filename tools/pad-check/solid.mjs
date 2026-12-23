@@ -34,9 +34,9 @@ const go = async (tab, mode) => {
 };
 /** The keys and fields in sight, by what they are called. */
 const inSight = () =>
-  [...document.querySelectorAll('.key, #modes button, #hint, #bar, #pad, #origin, #solid')]
+  [...document.querySelectorAll('.key, #modes button, #places button, #hint, #bar, #pad, #origin, #solid')]
     .filter((e) => e.checkVisibility({ visibilityProperty: true }))
-    .map((e) => e.id || e.getAttribute('aria-label') || e.title);
+    .map((e) => e.id || e.getAttribute('aria-label') || e.title || e.textContent);
 const press = (key) => dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 const middle = (selector) => {
   const b = document.querySelector(selector).getBoundingClientRect();
@@ -85,7 +85,7 @@ try {
   const whole = () => ['solid', 'pad'].map((id) => document.getElementById(id)).map((e) => [e.clientWidth, e.clientHeight].join());
   check((await on(tab, whole)).join(' ') === '1200,800 1200,800', '3D: it has the whole window, and the drawing keeps its size behind it');
   const shown = await on(tab, inSight);
-  const stray = shown.filter((n) => !/^(File|Undo|Redo|2D|3D|solid|launch)/.test(n));
+  const stray = shown.filter((n) => !/^(File|Undo|Redo|2D|3D|solid|launch|Top|Front|Side|Bird’s eye|Eye level)/.test(n));
   check(!stray.length && shown.length >= 5, `3D: only what works there is in sight: ${shown}`);
   await go(tab, 'design');
   check((await on(tab, place2d)) === flat, '3D: the drawing is where it was');
@@ -140,6 +140,17 @@ try {
   check(/0\.052524/.test(await on(tab, facts)), '3D: Delete does not reach the drawing behind');
   await on(tab, () => window.pad.solids.move(4));
 
+  // Five places to look from, one tap each: all of the solid is seen from each, and only the last is in perspective.
+  const from5 = [];
+  for (let i = 1; i <= 5; i++) {
+    await tab.click(...(await on(tab, middle, `#places button:nth-child(${i})`)));
+    from5.push(await on(tab, () => [window.pad.solids.looks[7] || window.pad.solids.looks[3] ? 1 : 0, ...window.pad.solids.looks.subarray(0, 16)].join()));
+    const [seen] = await on(tab, painted);
+    check(seen > 0.002 && seen < 0.95, `3D: place ${i} shows the solid (${seen.toFixed(4)} of the view)`);
+  }
+  check(new Set(from5).size === 5 && from5.every((v, i) => v.startsWith(i === 4 ? '1,' : '0,')), '3D: each place is its own view, the last in perspective');
+  await tab.click(...(await on(tab, middle, '#places button:nth-child(4)')));
+
   // The far side lies uppermost in the first view: a tap on the solid names a face and paints it.
   const hit = await on(tab, () => {
     const { solids } = window.pad;
@@ -168,6 +179,7 @@ try {
   await tab.size(500, 900);
   await go(tab, '3d');
   await until(tab, whole, (w) => w.join(' ') === '500,900 500,900', '3D: a tall window is whole too');
+  await go(tab, 'design'); // the next tab opens in the mode this one leaves, and is to open 3D only when told
   solidReport = { painted: +any.toFixed(3) };
 
   // A browser that cannot paint 3D says so, and the drawing goes on in 2D.

@@ -27,6 +27,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 body.solid :is(#pad,#origin,#screen-view,#bar,#hint,#note,.flat){visibility:hidden}
 body.solid #values{display:none}
 #solid:active{cursor:grabbing}
+/* Where to look from: one key each, beside the switch, or under it in a narrow window. */
+#places{position:fixed;top:calc(12px + var(--m)/2);right:14px;transform:translateY(-50%);display:flex;gap:2px;z-index:2}
+#places[hidden]{display:none}
+#places button{min-height:32px;padding:0 10px;border:0;border-radius:999px;background:none;color:var(--ink);font:inherit;font-size:13px;white-space:nowrap;cursor:pointer}
+#places button:hover{background:#2A2C3114}
+#places button:active{background:#2A2C3126}
+@media (max-width:640px){#places{top:calc(28px + var(--m)*1.5);left:calc(16px + var(--m));right:auto}}
 #solid-facts{position:fixed;left:calc(28px + var(--m));right:14px;bottom:12px;max-height:40vh;overflow:auto;font-size:12px;color:var(--graphite);pointer-events:none}
 #solid-facts ul{list-style:none;margin:0;padding:0}
 #solid-facts li+li,#solid-facts p{margin:6px 0 0}
@@ -125,7 +132,7 @@ body.rest-file #rail>.key.mark,body.rest-modes #modes,body.rest-tools #tools>*,b
 #modes button{position:relative;padding:0 14px;border:0;background:none;color:var(--ink);font-size:14px;cursor:pointer;transition:color .18s ease-out}
 #modes button[aria-pressed=true]{color:#FDFCF8;font-weight:700;cursor:default}
 /* Full screen: the sheet alone. The mark key keeps its place unseen, for the hold that brings the keys back. */
-body.full :is(#rail,#modes,#foot,#close,#launch,#column,.panel,#bar,#hint,#solid-facts){opacity:0;pointer-events:none;transition:opacity .25s ease-in}
+body.full :is(#rail,#modes,#foot,#close,#launch,#column,.panel,#bar,#hint,#solid-facts,#places){opacity:0;pointer-events:none;transition:opacity .25s ease-in}
 body.full #rail>.key.mark{pointer-events:auto}
 /* The size wheel: no roller, only the line as a wedge at each stop's width, fading at its ends, turned along its
    length under a red hairline that marks the stop; the readout beside it shows a sample of the line and the width
@@ -285,6 +292,7 @@ body:not(.full) #tool-mode{pointer-events:auto}
 <svg id="origin" viewBox="-16 -16 32 32" aria-hidden="true"><path d="M-16 0H16M0-16V16"/></svg>
 <canvas id="solid" role="img" aria-label="The parts in 3D" hidden></canvas>
 <div id="solid-facts" role="status" hidden></div>
+<div id="places" role="toolbar" aria-label="Look from" hidden><button>Top</button><button>Front</button><button>Side</button><button>Bird’s eye</button><button>Eye level</button></div>
 <canvas id="plot" aria-hidden="true"></canvas>
 <textarea id="note" aria-label="Note text" spellcheck="false" autocomplete="off"></textarea>
 <nav id="rail" aria-label="Sketchbook">

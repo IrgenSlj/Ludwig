@@ -4,7 +4,7 @@
 use ludwig_book::json::{self, Out, ToJson};
 use ludwig_book::model::{Book, PartId};
 use ludwig_engine::solids::{Face, Placed, Solids};
-use ludwig_engine::view::View;
+use ludwig_engine::view::{From, View};
 use ludwig_kernel::SolidKernel;
 
 pub struct Host {
@@ -28,11 +28,26 @@ impl Default for Host {
 /// How the pointer or the page moves the view.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Move {
-    Orbit { dx: f64, dy: f64 },
-    Pan { dx: f64, dy: f64 },
-    Zoom { x: f64, y: f64, by: f64 },
-    Resize { width: f64, height: f64 },
+    Orbit {
+        dx: f64,
+        dy: f64,
+    },
+    Pan {
+        dx: f64,
+        dy: f64,
+    },
+    Zoom {
+        x: f64,
+        y: f64,
+        by: f64,
+    },
+    Resize {
+        width: f64,
+        height: f64,
+    },
     Fit,
+    /// To a place, all of the solids in sight.
+    Stand(From),
 }
 
 impl Move {
@@ -44,6 +59,7 @@ impl Move {
             2 => Move::Zoom { x: a, y: b, by: c },
             3 => Move::Resize { width: a, height: b },
             4 => Move::Fit,
+            5 => Move::Stand(*From::ALL.iter().enumerate().find(|(i, _)| *i as f64 == a)?.1),
             _ => return None,
         })
     }
@@ -104,6 +120,7 @@ impl Host {
             Move::Zoom { x, y, by } => self.view.zoom([x, y], by),
             Move::Resize { width, height } => self.view.resize(width, height),
             Move::Fit => self.view.fit(self.solids.parts()),
+            Move::Stand(at) => self.view.stand(at, self.solids.parts()),
         }
     }
 
