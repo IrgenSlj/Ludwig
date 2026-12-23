@@ -9,7 +9,7 @@ use ludwig_geometry::kernel::{
 };
 
 use crate::naming;
-use crate::region::{PartGeometry, Refusal};
+use crate::region::{How, PartGeometry, Refusal};
 
 /// Display tessellation bounds, independent of the adapter's measurement method.
 pub const DISPLAY_DEFLECTION: Deflection = Deflection { linear_mm: 0.05, angular_rad: 0.25 };
@@ -31,14 +31,18 @@ pub(crate) fn kernel_error(e: KernelError) -> Refusal {
     Refusal::new(e.code.as_str(), e.to_string())
 }
 
-/// Extrudes the outline round its openings and measures the result. `called` names the part in a refusal.
+/// Extrudes or turns the outline with its openings and measures the result. `called` names the part in a refusal.
 pub(crate) fn solid(
     kernel: &mut dyn KernelAdapter,
     g: &PartGeometry,
     called: &dyn std::fmt::Display,
     tol: f64,
 ) -> Result<Solid, Refusal> {
-    let shape = kernel.extrude(&g.outer, &g.openings, 0.0, g.depth).map_err(kernel_error)?;
+    let shape = match g.how {
+        How::Depth(depth) => kernel.extrude(&g.outer, &g.openings, 0.0, depth),
+        How::Turn { axis, angle } => kernel.revolve(&g.outer, &g.openings, axis, angle),
+    };
+    let shape = shape.map_err(kernel_error)?;
     let mut faced = || {
         let mut solid = measure(kernel, shape, called, false)?;
         solid.faces = match kernel.faces(shape) {

@@ -5,7 +5,9 @@ use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::eye::{EyeDef, EyeId, Stand};
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
-use ludwig_book::model::{Anchor, Body, Book, By, Definition, ItemId, PartId, Path, Pen, SheetId, SheetKind, With};
+use ludwig_book::model::{
+    Anchor, Body, Book, By, Definition, How, ItemId, PartId, Path, Pen, SheetId, SheetKind, With,
+};
 use ludwig_book::section::{self, Cut};
 use ludwig_book::{Point2, Point3};
 use ludwig_math::tol::Tol;
@@ -39,7 +41,7 @@ fn frame(holes: &[&str], places: Vec<Frame>) -> Definition {
         of: plan(),
         outline: ItemId("outline".into()),
         holes,
-        depth: 90.0,
+        how: How::Depth(90.0),
         places,
         with: vec![],
         halves: vec![],

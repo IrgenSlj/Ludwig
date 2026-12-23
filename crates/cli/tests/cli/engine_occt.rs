@@ -4,7 +4,7 @@
 
 use ludwig_book::edit::{Edit, History, Stamp, commit, undo};
 use ludwig_book::frame::Frame;
-use ludwig_book::model::{Anchor, Body, Book, Definition, ItemId, PartId, Path, Pen, SheetId, SheetKind};
+use ludwig_book::model::{Anchor, Body, Book, Definition, How, ItemId, PartId, Path, Pen, SheetId, SheetKind};
 use ludwig_book::refs::CurveRef;
 use ludwig_book::{Point2, Point3, Vec3};
 use ludwig_engine::section::{CutLoop, DimensionKind, Section};
@@ -82,7 +82,7 @@ impl Rig {
             of: plan(),
             outline: item("outline"),
             holes,
-            depth: 90.0,
+            how: How::Depth(90.0),
             places,
             with: vec![],
             halves: vec![],

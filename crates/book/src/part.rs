@@ -1,5 +1,5 @@
 //! Parts: solids as the book keeps them. A part names a closed path of a figure as its outline, other paths of it as
-//! holes, a depth, where it stands, and the other parts it is joined with or cut by. It is plain input: the book stores
+//! holes, how deep it goes or what line it is turned about, where it stands, and the other parts it is joined with or cut by. It is plain input: the book stores
 //! it, checks that it can be read and never works out its shape; an engine does, from the same paths the drawings show.
 
 use crate::about::{About, Props};
@@ -8,6 +8,7 @@ use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::model::{Body, Book, Item, ItemId, Meta, Sheet, SheetId};
 use crate::placed;
+use crate::refs::CurveRef;
 use crate::section;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -68,6 +69,38 @@ impl FromJson for Half {
     }
 }
 
+/// How the region of a part becomes a solid.
+#[derive(Clone, Debug, PartialEq)]
+pub enum How {
+    /// It goes this far from the figure's plane, on the side the figure is seen from, in model mm.
+    Depth(f64),
+    Turn(Turn),
+}
+
+/// All the way round.
+pub const WHOLE_TURN: f64 = 360.0;
+
+/// A region carried round a straight line of its figure: one drawn for it, or a side of a path.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Turn {
+    pub about: CurveRef,
+    /// How far, right-handed about the line as it runs, and the other way below zero.
+    pub degrees: f64,
+}
+
+impl ToJson for Turn {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("about", &self.about).field_if(self.degrees != WHOLE_TURN, "degrees", &self.degrees);
+    }
+}
+
+impl FromJson for Turn {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { about: f.req("about")?, degrees: f.or("degrees", WHOLE_TURN)? })
+    }
+}
+
 /// What a part is made of, and where it stands.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Definition {
@@ -76,8 +109,7 @@ pub struct Definition {
     pub of: SheetId,
     pub outline: ItemId,
     pub holes: Vec<ItemId>,
-    /// How far it goes from the figure's plane, on the side the figure is seen from, in model mm.
-    pub depth: f64,
+    pub how: How,
     /// Each occurrence: the plane in the world that the figure's own plane lies on there. Always [`Frame::Plane`].
     pub places: Vec<Frame>,
     /// The parts it is made with, one after another, as it and they stand at its first place. Every place shows that solid.
@@ -106,9 +138,10 @@ impl Definition {
         std::iter::once(&self.outline).chain(&self.holes)
     }
 
-    /// All it takes from its figure: its paths, then the lines it is split by.
+    /// All it takes from its figure: its paths, what it is turned about, then the lines it is split by.
     pub fn drawn(&self) -> impl Iterator<Item = &ItemId> {
-        self.paths().chain(self.halves.iter().map(|h| &h.line))
+        let axis = if let How::Turn(t) = &self.how { Some(&t.about.item) } else { None };
+        self.paths().chain(axis).chain(self.halves.iter().map(|h| &h.line))
     }
 
     /// Whether the same solids stand in the same places, whatever they are called and known by.
@@ -141,8 +174,12 @@ impl Definition {
         if let Some(why) = self.about.props.fault() {
             return bad(why);
         }
-        if !(self.depth.is_finite() && self.depth > 0.0) {
-            return bad("a part's depth must be positive");
+        match &self.how {
+            How::Depth(depth) if !(depth.is_finite() && *depth > 0.0) => return bad("a part's depth must be positive"),
+            How::Turn(t) if t.degrees == 0.0 || !(-WHOLE_TURN..=WHOLE_TURN).contains(&t.degrees) => {
+                return bad("a part is turned by up to 360 degrees, either way");
+            }
+            _ => {}
         }
         if !self.places.iter().all(|f| matches!(f, Frame::Plane { .. }) && f.check().is_ok()) {
             return bad("a part stands on planes with a finite origin and unit, square axes");
@@ -158,6 +195,13 @@ impl Definition {
             }
             if self.with[..i].iter().any(|w| w.part == with.part) {
                 return bad("a part is made with another one once");
+            }
+        }
+        if let How::Turn(t) = &self.how {
+            let line = figure.item(&t.about.item).filter(|i| !i.meta.deleted);
+            match &line.ok_or_else(|| EditError::NoItem(t.about.item.clone()))?.body {
+                Body::Path(p) if p.side(t.about.span).is_some() => {}
+                _ => return bad("a part is turned about a straight line of its figure"),
             }
         }
         for (i, half) in self.halves.iter().enumerate() {
@@ -237,11 +281,16 @@ impl Definition {
     /// Writes its fields into a record that also says which part it is.
     pub fn fields(&self, o: &mut Obj) {
         let d = self;
+        let (depth, turn) = match &d.how {
+            How::Depth(depth) => (Some(depth), None),
+            How::Turn(turn) => (None, Some(turn)),
+        };
         o.field("name", &d.name)
             .field("of", &d.of.0)
             .field("outline", &d.outline.0)
             .field_if(!d.holes.is_empty(), "holes", &d.holes.iter().map(|h| &h.0).collect::<Vec<_>>())
-            .field("depth", &d.depth)
+            .field_if(depth.is_some(), "depth", &depth)
+            .field_if(turn.is_some(), "turn", &turn)
             .field("places", &d.places)
             .field_if(!d.with.is_empty(), "with", &d.with)
             .field_if(!d.halves.is_empty(), "halves", &d.halves)
@@ -258,7 +307,10 @@ impl FromJson for Part {
             of: SheetId(f.req("of")?),
             outline: ItemId(f.req("outline")?),
             holes: f.or("holes", Vec::new())?.into_iter().map(ItemId).collect(),
-            depth: f.req("depth")?,
+            how: match f.opt("turn")? {
+                Some(turn) => How::Turn(turn),
+                None => How::Depth(f.req("depth")?),
+            },
             places: f.req("places")?,
             with: f.or("with", Vec::new())?,
             halves: f.or("halves", Vec::new())?,

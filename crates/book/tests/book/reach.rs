@@ -4,7 +4,9 @@
 use ludwig_book::Point2;
 use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::frame::Frame;
-use ludwig_book::model::{Anchor, Body, Book, By, Definition, ItemId, PartId, Path, Pen, SheetId, SheetKind, With};
+use ludwig_book::model::{
+    Anchor, Body, Book, By, Definition, How, ItemId, PartId, Path, Pen, SheetId, SheetKind, With,
+};
 use ludwig_book::reach::Reach;
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
@@ -39,7 +41,7 @@ fn part(outline: &str) -> Edit {
         of: plan(),
         outline: iid(outline),
         holes: Vec::new(),
-        depth: 40.0,
+        how: How::Depth(40.0),
         places: vec![Frame::plan(Default::default())],
         with: vec![],
         halves: vec![],
@@ -131,6 +133,6 @@ fn a_part_that_is_only_described_is_not_reached() {
     let about = About { role: Some(Role::Wall), ..About::default() };
     let def = Definition { name: "North wall".into(), about, ..left.clone() };
     assert_eq!(reached(&book, vec![Edit::SetPart { id: PartId("left".into()), def }]).1, Vec::<String>::new());
-    let def = Definition { depth: left.depth + 1.0, ..left };
+    let def = Definition { how: How::Depth(41.0), ..left };
     assert_eq!(reached(&book, vec![Edit::SetPart { id: PartId("left".into()), def }]).1.len(), 1);
 }

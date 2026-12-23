@@ -4,7 +4,7 @@
 use crate::about::{Role, Said};
 use crate::beside::{MARGIN, Made};
 use crate::json::{Error, Fields, FromJson, Named, Out, ToJson, Value};
-use crate::model::{Body, Book, Item, ItemId, Note, Part, Sheet};
+use crate::model::{Body, Book, How, Item, ItemId, Note, Part, Sheet};
 use crate::part::By;
 use crate::pen::Size;
 use crate::{Point2, Vec2, scale};
@@ -170,9 +170,10 @@ impl Side {
 
 /// How long, how thick and how deep a part is as it is drawn: its outline along its longest straight side and across it,
 /// then its depth. What a line splits off is left out. `None` where the drawing gives no such size: a part joined with others
-/// or left with what they have in common, or one whose outline is gone.
+/// or left with what they have in common, one that is turned about a line, or one whose outline is gone.
 pub fn size(book: &Book, part: &Part) -> Option<[f64; 3]> {
     let def = &part.def;
+    let How::Depth(depth) = def.how else { return None };
     if def.with.iter().any(|w| w.by != By::Cut) {
         return None;
     }
@@ -210,7 +211,7 @@ pub fn size(book: &Book, part: &Part) -> Option<[f64; 3]> {
         Some(most - least).filter(|w| *w > RESOLUTION)
     };
     let (a, b) = (across(u)?, across(u.perp())?);
-    Some([a.max(b), a.min(b), def.depth])
+    Some([a.max(b), a.min(b), depth])
 }
 
 /// Where an outline can be widest along `u` or across it once it is split: at a corner, where an arc turns back, where a

@@ -30,14 +30,29 @@ pub enum Unturned {
     Unsound(Vec<Fault>),
 }
 
+/// A span of a ring, counted from one.
+struct Side(usize, usize);
+
+impl fmt::Display for Side {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Side(ring, span) = self;
+        match ring {
+            0 => write!(f, "side {} of the outline", span + 1),
+            hole => write!(f, "side {} of hole {hole}", span + 1),
+        }
+    }
+}
+
 impl fmt::Display for Unturned {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Unturned::Axis => write!(f, "the axis has no direction: its two points are one"),
             Unturned::Angle => write!(f, "the angle is not between nothing and a whole turn"),
-            Unturned::Crosses { ring, span } => write!(f, "span {span} of ring {ring} reaches over the axis"),
+            Unturned::Crosses { ring, span } => {
+                write!(f, "{} reaches over the axis", Side(*ring, *span))
+            }
             Unturned::Touches { ring, span } => {
-                write!(f, "span {span} of ring {ring} touches the axis between its ends")
+                write!(f, "{} touches the axis between its ends", Side(*ring, *span))
             }
             Unturned::Unsound(faults) => {
                 let all: Vec<String> = faults.iter().map(ToString::to_string).collect();

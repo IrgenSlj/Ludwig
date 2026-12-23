@@ -8,7 +8,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::layer::Kind;
-use ludwig_book::model::{self, Anchor, Body, Definition, Item, ItemId, Path, Place, Sheet};
+use ludwig_book::model::{self, Anchor, Body, Definition, How, Item, ItemId, Path, Place, Sheet};
 use ludwig_book::{paint, placed};
 use ludwig_plane::hit::hits;
 use ludwig_plane::path::Path as Laid;
@@ -96,7 +96,17 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let about = sheet.item(&outline).map(|i| about(cx, i)).unwrap_or_default();
     Ok(edit(
         cx,
-        Definition { name, of: sheet.id(), outline, holes, depth, places, with: Vec::new(), halves: Vec::new(), about },
+        Definition {
+            name,
+            of: sheet.id(),
+            outline,
+            holes,
+            how: How::Depth(depth),
+            places,
+            with: Vec::new(),
+            halves: Vec::new(),
+            about,
+        },
     ))
 }
 
@@ -135,8 +145,17 @@ impl Extrude {
             let Some(depth) = self.depth else { return Outcome::refusal(NO_DEPTH) };
             let (name, of, places) = (next_name(cx), sheet.id(), vec![frame]);
             let about = sheet.item(&outline).map(|i| about(cx, i)).unwrap_or_default();
-            let def =
-                Definition { name, of, outline, holes, depth, places, with: Vec::new(), halves: Vec::new(), about };
+            let def = Definition {
+                name,
+                of,
+                outline,
+                holes,
+                how: How::Depth(depth),
+                places,
+                with: Vec::new(),
+                halves: Vec::new(),
+                about,
+            };
             return Outcome::commit(edit(cx, def));
         }
         let rings = holes.iter().filter_map(|id| closed(sheet.item(id)?)).chain([around]);

@@ -7,7 +7,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
 use ludwig_book::layer::LayerId;
-use ludwig_book::model::{Anchor, Body, Book, Definition, Dimension, Number, Path, Pen, Place, Rect};
+use ludwig_book::model::{Anchor, Body, Book, Definition, Dimension, How, Number, Path, Pen, Place, Rect};
 use ludwig_book::model::{Item, SheetKind, View};
 use ludwig_book::pen::Size;
 use ludwig_book::refs::CurveRef;
@@ -153,7 +153,7 @@ fn what_is_measured_on_it_follows_and_its_look_stays() {
         Edit::Restyle { sheet: sid("a"), id: iid("cut/frame/0/0"), pen: bold },
         Edit::Lay { sheet: sid("a"), id: iid("cut/frame/0/1"), layer: Some(layer.clone()), own: Default::default() },
     ]);
-    let wide = Definition { depth: 120.0, ..frame() };
+    let wide = Definition { how: How::Depth(120.0), ..frame() };
     let lower = polyline(&[p(110.0, 150.0), p(1090.0, 150.0), p(1090.0, 1380.0), p(110.0, 1380.0), p(110.0, 150.0)]);
     r.edit(vec![
         Edit::SetPart { id: pid("frame"), def: wide },
@@ -280,7 +280,7 @@ fn a_page_shows_it_to_scale_and_the_parts_alone_are_enough_to_cut_it() {
     // From the first sill to the last head, 3,200 mm, and 90 mm up; its heavy line lies half outside.
     assert!((b.max.x - b.min.x - 3200.0 / 50.0 - 0.5).abs() < 0.01, "{b:?}");
     assert!((b.max.y - b.min.y - 90.0 / 50.0 - 0.5).abs() < 0.01, "{b:?}");
-    r.edit(vec![Edit::SetPart { id: pid("frame"), def: Definition { depth: 190.0, ..frame() } }]);
+    r.edit(vec![Edit::SetPart { id: pid("frame"), def: Definition { how: How::Depth(190.0), ..frame() } }]);
     assert!(r.recut());
     assert!((of(&r).max.y - b.max.y - 2.0).abs() < 1e-9, "the page has it at once");
 

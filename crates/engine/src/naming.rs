@@ -2,7 +2,7 @@
 //!
 //! Kernel face order is transient, so a face goes by what generated it (Capoyleas, Chen and Hoffmann, "Generic naming
 //! in generative, constraint-based design", 1994/96): the side one segment of a profile swept, or the start or end of
-//! the sweep. A kernel that says what made each face settles it, however the faces lie. For one that does not, every
+//! the sweep or the turn. A kernel that says what made each face settles it, however the faces lie. For one that does not, every
 //! source has a closed-form carrier surface, and faces are matched by geometry: two faces on one surface then share
 //! their candidates. [`crate::solids`] turns a source into the curve of the figure.
 
@@ -10,7 +10,7 @@ use ludwig_geometry::kernel::{FaceInfo, FaceSource, Surface};
 use ludwig_geometry::profile::Curve2;
 use ludwig_geometry::{DVec2, DVec3};
 
-use crate::region::PartGeometry;
+use crate::region::{How, PartGeometry};
 
 /// |n·z| below this is a side face; above `1 - AXIS_EPS` a cap or a z axis.
 const AXIS_EPS: f64 = 1e-9;
@@ -20,6 +20,11 @@ const AXIS_EPS: f64 = 1e-9;
 /// guessing (any of them carries the same surface); none means the face has
 /// no generative origin, which for this part family is a defect.
 pub(crate) fn sources(g: &PartGeometry, faces: &[FaceInfo], tol: f64) -> Vec<Vec<FaceSource>> {
+    let How::Depth(depth) = g.how else {
+        // Only a kernel that says so can tell the two halves of a turn.
+        return faces.iter().map(|f| f.source.into_iter().collect()).collect();
+    };
+    let depth = depth.mm();
     let sides: Vec<(FaceSource, &Curve2)> = std::iter::once(&g.outer)
         .chain(&g.openings)
         .enumerate()
@@ -28,7 +33,6 @@ pub(crate) fn sources(g: &PartGeometry, faces: &[FaceInfo], tol: f64) -> Vec<Vec
             p.segments().iter().enumerate().map(move |(i, s)| (side(i), &s.curve))
         })
         .collect();
-    let depth = g.depth.mm();
     let carried = |on: &dyn Fn(&Curve2) -> bool| sides.iter().filter(|(_, c)| on(c)).map(|(s, _)| *s).collect();
     let by_surface = |f: &FaceInfo| match &f.surface {
         Surface::Plane { origin, normal } => {

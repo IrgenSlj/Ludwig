@@ -5,7 +5,7 @@ use crate::rig::framed::{commit, framed, sid};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{self, ToJson};
-use ludwig_book::model::{Body, Definition, ItemId, Path, Place};
+use ludwig_book::model::{Body, Definition, How, ItemId, Path, Place};
 use ludwig_book::paint::Geom;
 use ludwig_book::{Point3, Vec2};
 use ludwig_drafting::refs::TOL;
@@ -72,7 +72,7 @@ fn the_hand_and_the_call_make_the_same_part_in_one_step() {
         of: sid("frame"),
         outline: iid("outline"),
         holes: vec![iid("opening")],
-        depth: 90.0,
+        how: How::Depth(90.0),
         places: vec![Frame::plan(Point3::default())],
         with: vec![],
         halves: vec![],
@@ -91,7 +91,10 @@ fn the_hand_and_the_call_make_the_same_part_in_one_step() {
     call(&mut typed, r#"{"outline":"outline","depth":12.5,"holes":[],"name":"Panel","origins":[[0,0,0],[1350,0,40]]}"#)
         .unwrap();
     let places = [Point3::default(), Point3::new(1350.0, 0.0, 40.0)].map(Frame::plan).to_vec();
-    assert_eq!(parts(&typed)[1], Definition { name: "Panel".into(), holes: vec![], depth: 12.5, places, ..frame });
+    assert_eq!(
+        parts(&typed)[1],
+        Definition { name: "Panel".into(), holes: vec![], how: How::Depth(12.5), places, ..frame }
+    );
 }
 
 #[test]

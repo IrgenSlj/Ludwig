@@ -1,5 +1,5 @@
 //! The parts of a drawing book as solids. The book is the one document and its session the one writer; this only
-//! follows it: [`Solids::follow`] takes the book as it now is, builds the parts whose paths or depth changed, and
+//! follows it: [`Solids::follow`] takes the book as it now is, builds the parts whose paths, depth or turn changed, and
 //! keeps the rest. So an edit, its undo, a merge and a reopened file need nothing of their own here.
 //!
 //! Each part stands alone: one that cannot be built says why, and the others keep their shapes. A face is named by
@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use ludwig_book::Point2;
 use ludwig_book::frame::Frame;
-use ludwig_book::model::{Body, Book, Definition, Item, ItemId, Part, PartId, Path, Place, SheetId};
+use ludwig_book::model::{Body, Book, Definition, How, Item, ItemId, Part, PartId, Path, Place, SheetId, WHOLE_TURN};
 use ludwig_book::refs::CurveRef;
 use ludwig_book::section::Line;
 use ludwig_geometry::kernel::{DisplayMesh, FaceSource, KernelAdapter, SectionPlane, SeenLine, ShapeKey};
@@ -25,7 +25,7 @@ use ludwig_plane::place::Motion;
 
 use crate::build::{self, Solid};
 use crate::joined::{self, Half, Joined, With};
-use crate::region::{PartGeometry, Policy, Refusal, check_region};
+use crate::region::{self, PartGeometry, Policy, Refusal, check_region};
 use crate::section::{self, Section};
 
 /// How far a part reaches past a plane that goes through it, mm.
@@ -36,7 +36,7 @@ const THROUGH_MM: f64 = 10.0 * RESOLUTION;
 pub enum Face {
     /// On the figure's plane.
     Start,
-    /// At the full depth.
+    /// At the full depth, or at the end of its turn.
     End,
     Side(CurveRef),
     /// That face of the part that left it: one that this part is joined with or cut by.
@@ -98,7 +98,9 @@ pub struct Placed {
 /// All that a part's shape is made from, as the book has it: the same again gives the same shape or refusal.
 #[derive(Clone, PartialEq)]
 struct Inputs {
-    depth: f64,
+    how: How,
+    /// The line it is turned about, where that lies now.
+    axis: Option<[Point2; 2]>,
     /// Whether the figure is there.
     figure: bool,
     /// The outline, then the holes.
@@ -350,8 +352,9 @@ fn inputs(figure: Option<&Items>, def: &Definition) -> Inputs {
         Some(Item { body: Body::Path(path), place, .. }) => Input::Path(path.clone(), *place),
         Some(_) => Input::NotAPath,
     };
+    let axis = if let How::Turn(turn) = &def.how { side(figure, &turn.about) } else { None };
     let paths = def.paths().map(|id| (id.clone(), read(id))).collect();
-    Inputs { depth: def.depth, figure: figure.is_some(), paths }
+    Inputs { how: def.how.clone(), axis, figure: figure.is_some(), paths }
 }
 
 fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Made {
@@ -368,9 +371,21 @@ fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Made {
     }
     let openings = profiles.split_off(1);
     let outer = profiles.remove(0);
-    let depth = PositiveDepthMm::from_mm(from.depth).map_err(|e| refused(e.code(), e.to_string()))?;
+    let how = match &from.how {
+        How::Depth(depth) => {
+            region::How::Depth(PositiveDepthMm::from_mm(*depth).map_err(|e| refused(e.code(), e.to_string()))?)
+        }
+        How::Turn(turn) => {
+            let gone = || refused("axis_gone", "the line it is turned about is no straight line of the figure".into());
+            let [a, b] = from.axis.ok_or_else(gone)?.map(|p| DVec2::new(p.x, p.y));
+            // The other way about the line is the same way about it from its other end.
+            let axis = if turn.degrees < 0.0 { [b, a] } else { [a, b] };
+            let part = turn.degrees.abs();
+            region::How::Turn { axis, angle: (part < WHOLE_TURN).then(|| part.to_radians()) }
+        }
+    };
     check_region(&outer, &openings, |i| format!("hole {}", from.paths[i + 1].0.0), policy)?;
-    let geometry = PartGeometry { outer, depth, openings };
+    let geometry = PartGeometry { outer, how, openings };
     let solid = build::solid(kernel, &geometry, &"of the book", policy.coincidence_tol_mm)?;
     let face = |s: &FaceSource| match *s {
         FaceSource::Start => Some(Face::Start),
@@ -423,13 +438,21 @@ fn laid(drafted: &Path, place: &Place) -> Option<ludwig_plane::path::Path> {
     Motion::similar(place.a, place.b, place.t).ok()?.path(&drafted.path, Tol::RESOLUTION).ok()
 }
 
+/// A straight span of the figure where it is drawn now.
+fn side(figure: Option<&Items>, key: &CurveRef) -> Option<[Point2; 2]> {
+    let item = figure?.get(key.item.0.as_str())?;
+    let Body::Path(path) = &item.body else { return None };
+    Path { path: laid(path, &item.place)?, ..path.clone() }.side(key.span)
+}
+
 /// The line a part is split by, as it is drawn now.
 fn half(figure: Option<&Items>, half: &ludwig_book::model::Half) -> Half {
     let item = figure.and_then(|items| items.get(half.line.0.as_str()));
     let line = item.and_then(|item| {
         let Body::Path(path) = &item.body else { return None };
-        let straight = Path::new(laid(path, &item.place)?, path.scale).straight()?;
-        Some((straight.map(|p| DVec2::new(p.x, p.y)), CurveRef { item: half.line.clone(), span: path.names.name(0) }))
+        path.straight()?;
+        let key = CurveRef { item: half.line.clone(), span: path.names.name(0) };
+        Some((side(figure, &key)?.map(|p| DVec2::new(p.x, p.y)), key))
     });
     Half { line: half.line.clone(), left: half.left, at: line }
 }

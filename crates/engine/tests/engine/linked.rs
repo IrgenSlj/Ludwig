@@ -3,11 +3,10 @@
 
 use ludwig_book::edit::{Edit, History, Stamp, commit, recut, redo, undo};
 use ludwig_book::frame::Frame;
-use ludwig_book::model::{Anchor, Body, Book, Definition, ItemId, PartId, Path, Pen, Place, SheetId, SheetKind};
+use ludwig_book::model::{Anchor, Body, Book, Definition, How, ItemId, PartId, Path, Pen, Place, SheetId, SheetKind};
 use ludwig_book::refs::CurveRef;
 use ludwig_book::{Point2, Point3, Vec2, Vec3};
 use ludwig_engine::solids::{Face, Placed, Shape, Solids};
-use ludwig_geometry::DVec3;
 use ludwig_geometry::kernel::{
     BackendInfo, Bounds, Combine, Combined, Deflection, DisplayMesh, EdgeInfo, FaceInfo, KernelAdapter, KernelError,
     MassProps, NotSeen, SectionLoop, SectionPlane, SeenLine, ShapeKey, StepRead, StepWrite, Validity,
@@ -15,6 +14,7 @@ use ludwig_geometry::kernel::{
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::Profile;
 use ludwig_geometry::units::{LengthUnit, PositiveDepthMm};
+use ludwig_geometry::{DVec2, DVec3};
 use ludwig_kernel::SolidKernel;
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Circle;
@@ -74,7 +74,7 @@ pub fn frame() -> Definition {
         of: sid("plan"),
         outline: iid("outline"),
         holes,
-        depth: 90.0,
+        how: How::Depth(90.0),
         places: places(),
         with: vec![],
         halves: vec![],
@@ -277,7 +277,7 @@ fn only_a_change_of_shape_builds_a_part_again() {
     let [at] = &r.part("frame").places[..] else { panic!("one place") };
     assert_eq!(at.transform_point(DVec3::new(10.0, 20.0, 90.0)), DVec3::new(10.0, -90.0, 720.0));
     assert_eq!(r.edit(vec![widen()]), ["frame"], "the panel has no opening");
-    let deep = Definition { depth: 100.0, ..frame() };
+    let deep = Definition { how: How::Depth(100.0), ..frame() };
     assert_eq!(r.edit(vec![Edit::SetPart { id: pid("frame"), def: deep }]), ["frame"]);
     assert!((r.shape("frame").measures.volume_mm3 / 56_000_000.0 - 1.0).abs() < 1e-14);
     assert_eq!(r.held.get(), 2);
@@ -405,6 +405,17 @@ impl KernelAdapter for Counted {
         d: PositiveDepthMm,
     ) -> Result<ShapeKey, KernelError> {
         let made = self.kernel.extrude(o, h, base_z, d)?;
+        self.held.set(self.held.get() + 1);
+        Ok(made)
+    }
+    fn revolve(
+        &mut self,
+        o: &Profile,
+        h: &[Profile],
+        axis: [DVec2; 2],
+        angle: Option<f64>,
+    ) -> Result<ShapeKey, KernelError> {
+        let made = self.kernel.revolve(o, h, axis, angle)?;
         self.held.set(self.held.get() + 1);
         Ok(made)
     }

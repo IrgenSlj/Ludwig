@@ -6,7 +6,7 @@ use ludwig_book::about::{About, Role};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::list::List;
-use ludwig_book::model::{Anchor, Definition, ItemId, PartId, SheetId};
+use ludwig_book::model::{Anchor, Definition, How, ItemId, PartId, SheetId};
 use ludwig_book::{Point2, Point3, json};
 use ludwig_sketchbook::gesture::Phase;
 
@@ -18,7 +18,7 @@ fn rig() -> (Rig, SheetId) {
         of: sid("frame"),
         outline: ItemId("outline".into()),
         holes: vec![],
-        depth: 90.0,
+        how: How::Depth(90.0),
         places: vec![Frame::plan(Point3::default())],
         with: vec![],
         halves: vec![],

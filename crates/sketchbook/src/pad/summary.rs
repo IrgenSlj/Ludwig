@@ -5,7 +5,7 @@ use super::{Proposal, Verdict};
 use ludwig_book::edit::Edit;
 use ludwig_book::json;
 use ludwig_book::list;
-use ludwig_book::model::Body;
+use ludwig_book::model::{Body, How};
 
 /// How many lengths the line spells out.
 const LENGTHS: usize = 6;
@@ -40,9 +40,12 @@ impl Proposal {
             } else {
                 format!(" with {}", count(part.holes.len(), "hole"))
             };
-            let depth = short(part.depth);
+            let how = match &part.how {
+                How::Depth(depth) => format!("{} mm deep", short(*depth)),
+                How::Turn(turn) => format!("turned {} degrees about a line", short(turn.degrees)),
+            };
             let places = count(part.places.len(), "place");
-            effects.push(format!("makes a solid, {}, {depth} mm deep{holes}, in {places}", part.name));
+            effects.push(format!("makes a solid, {}, {how}{holes}, in {places}", part.name));
         }
         if let Some(paper) = &self.paper {
             let size = paper.rect.map_or_else(

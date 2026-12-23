@@ -7,7 +7,9 @@ use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
 use ludwig_book::layer::{LayerDef, LayerId};
-use ludwig_book::model::{Anchor, Body, Book, Definition, Dimension, Item, Number, Pen, Place, Rect, SheetKind, View};
+use ludwig_book::model::{
+    Anchor, Body, Book, Definition, Dimension, How, Item, Number, Pen, Place, Rect, SheetKind, View,
+};
 use ludwig_book::pen::Dash;
 use ludwig_book::placed::{Seen, seen_as};
 use ludwig_book::refs::CurveRef;
@@ -32,7 +34,7 @@ fn part(name: &str, outline: &str, depth: f64) -> Edit {
         of: sid("plan"),
         outline: iid(outline),
         holes: vec![],
-        depth,
+        how: How::Depth(depth),
         places: vec![PLAN],
         with: vec![],
         halves: vec![],

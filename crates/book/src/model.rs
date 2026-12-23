@@ -12,7 +12,7 @@ pub use crate::layer::{Layer, LayerId, Layered};
 pub use crate::list::List;
 use crate::order::OrderKey;
 use crate::paper::Stock;
-pub use crate::part::{By, Definition, Half, Part, PartId, With};
+pub use crate::part::{By, Definition, Half, How, Part, PartId, Turn, WHOLE_TURN, With};
 pub use crate::pen::{Colour, Dash, Medium, Opacity, Outline, Pen, Size};
 use crate::placed;
 use crate::prints::{Print, PrintId};
@@ -253,6 +253,18 @@ impl Path {
             (Some(path::Span::Line { to }), None) => Some([self.path.start(), to]),
             _ => None,
         }
+    }
+
+    /// The two ends of the span called `name`, when that is straight.
+    pub fn side(&self, name: usize) -> Option<[Point2; 2]> {
+        let (i, mut from) = (self.index(name)?, self.path.start());
+        for (k, span) in self.path.spans().enumerate() {
+            if k == i {
+                return matches!(span, path::Span::Line { .. }).then(|| [from, span.to()]);
+            }
+            from = span.to();
+        }
+        None
     }
 
     /// How many spans it has ([`spans::count`]).

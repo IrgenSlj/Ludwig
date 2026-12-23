@@ -3,7 +3,7 @@
 
 use crate::rig::{Rig, bits, on, path, typed};
 use ludwig_book::json::{self, FromJson, Value};
-use ludwig_book::model::{Body, Definition, Edge, Item, PartId, Rect};
+use ludwig_book::model::{Body, Definition, Edge, How, Item, PartId, Rect};
 use ludwig_drafting::ENTRIES;
 use ludwig_drafting::refs::{CurveRef, Ref, TOL};
 use ludwig_plane::guide::Guide;
@@ -194,7 +194,7 @@ fn each_advertised_example_is_a_successful_dry_call() {
         of: SheetId("plan".into()),
         outline: id.clone(),
         holes: vec![],
-        depth: 90.0,
+        how: How::Depth(90.0),
         places: vec![Frame::plan(Default::default())],
         with: vec![],
         halves: vec![],

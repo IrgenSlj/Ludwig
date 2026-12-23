@@ -9,7 +9,7 @@ use ludwig_book::frame::Frame;
 use ludwig_book::json;
 use ludwig_book::list::{List, rows, size};
 use ludwig_book::model::{
-    Anchor, Body, Book, By, Definition, Edge, Half, ItemId, PartId, Path, Pen, Rect, SheetId, SheetKind, With,
+    Anchor, Body, Book, By, Definition, Edge, Half, How, ItemId, PartId, Path, Pen, Rect, SheetId, SheetKind, With,
 };
 use ludwig_book::{Point2, Point3};
 use ludwig_math::tol::Tol;
@@ -50,7 +50,7 @@ fn part(id: &str, outline: &str, depth: f64) -> (String, Definition) {
         of: sid("plan"),
         outline: ItemId(outline.into()),
         holes: vec![],
-        depth,
+        how: How::Depth(depth),
         places: vec![Frame::plan(Point3::default())],
         with: vec![],
         halves: vec![],

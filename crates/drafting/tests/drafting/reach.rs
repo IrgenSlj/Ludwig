@@ -6,7 +6,7 @@ use crate::rig::framed::{commit, framed, sid};
 use ludwig_book::Vec2;
 use ludwig_book::edit::Edit;
 use ludwig_book::json;
-use ludwig_book::model::{Anchor, Body, Definition, ItemId, PartId, Place, SheetKind, View};
+use ludwig_book::model::{Anchor, Body, Definition, How, ItemId, PartId, Place, SheetKind, View};
 use ludwig_book::reach::Reach;
 use ludwig_sketchbook::pad::{PadError, Proposal, ProposalRefusal};
 
@@ -136,7 +136,7 @@ fn a_move_deletion_or_new_depth_reaches_the_solid() {
     let gone = after(&mut r, vec![Edit::Delete { sheet: on.clone(), id: iid("opening") }]);
     assert_eq!(told(&gone), (vec![], vec![("Frame", 6)], told(&moved).2));
     let part = before.parts[0].clone();
-    let def = Definition { depth: 60.0, ..part.def.clone() };
+    let def = Definition { how: How::Depth(60.0), ..part.def.clone() };
     let thinner = after(&mut r, vec![Edit::SetPart { id: PartId(part.meta.id.clone()), def }]);
     assert_eq!(told(&thinner), (vec![], vec![("Frame", 6)], vec![]));
     let whole = after(&mut r, vec![Edit::DeleteSheet { sheet: on.clone() }]);

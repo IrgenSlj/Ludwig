@@ -1,4 +1,4 @@
-//! What a solid is swept from: an outline, the holes in it and a depth, checked before any kernel sees them.
+//! What a solid is swept from: an outline, the holes in it and its depth or its turn, checked before any kernel sees them.
 
 use std::fmt;
 
@@ -42,11 +42,22 @@ impl Default for Policy {
     }
 }
 
+/// How the region becomes a solid.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum How {
+    Depth(PositiveDepthMm),
+    /// About the line from the first point to the second, by so many radians or all the way.
+    Turn {
+        axis: [DVec2; 2],
+        angle: Option<f64>,
+    },
+}
+
 /// Exact inputs for building one part.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct PartGeometry {
     pub outer: Profile,
-    pub depth: PositiveDepthMm,
+    pub how: How,
     pub openings: Vec<Profile>,
 }
 

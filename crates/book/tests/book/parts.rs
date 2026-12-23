@@ -3,7 +3,10 @@
 
 use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, merge, redo, undo};
 use ludwig_book::frame::Frame;
-use ludwig_book::model::{Anchor, Body, Book, By, Definition, ItemId, PartId, Path, Pen, SheetId, SheetKind, With};
+use ludwig_book::model::{
+    Anchor, Body, Book, By, Definition, How, ItemId, PartId, Path, Pen, SheetId, SheetKind, Turn, WHOLE_TURN, With,
+};
+use ludwig_book::refs::CurveRef;
 use ludwig_book::{Point2, Point3, Vec3};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
@@ -52,7 +55,7 @@ fn frame() -> Definition {
         of: sid("plan"),
         outline: iid("outline"),
         holes: vec![iid("opening")],
-        depth: 90.0,
+        how: How::Depth(90.0),
         places: places(),
         with: vec![],
         halves: vec![],
@@ -81,7 +84,7 @@ fn a_part_is_undone_and_changed_as_a_new_version() {
     assert_eq!(book.part(&pid("a")).unwrap().def, frame());
 
     // The drawing and the part change in one step, and one undo takes both back.
-    let deeper = Definition { depth: 120.0, holes: vec![], ..frame() };
+    let deeper = Definition { how: How::Depth(120.0), holes: vec![], ..frame() };
     let step = vec![
         Edit::Delete { sheet: sid("plan"), id: iid("opening") },
         Edit::SetPart { id: pid("a"), def: deeper.clone() },
@@ -124,12 +127,12 @@ fn copies_of_a_part_join_the_same_way_round_either_way() {
         book
     };
     let a = change(vec![Edit::AddPart { id: pid("a"), def: frame() }, Edit::AddPart { id: pid("x"), def: frame() }], 9);
-    let deep = Definition { depth: 30.0, ..frame() };
+    let deep = Definition { how: How::Depth(30.0), ..frame() };
     let b = change(vec![Edit::AddPart { id: pid("b"), def: frame() }, Edit::AddPart { id: pid("x"), def: deep }], 7);
     let (mut ab, mut ba) = (a.clone(), b.clone());
     assert_eq!((merge(&mut ab, &b), merge(&mut ba, &a)), (2, 1), "the lower nonce of `x` stays");
     assert_eq!(ab.parts, ba.parts);
-    assert_eq!(ab.part(&pid("x")).unwrap().def.depth, 30.0);
+    assert_eq!(ab.part(&pid("x")).unwrap().def.how, How::Depth(30.0));
     assert_eq!((merge(&mut ab, &a), merge(&mut ab, &b)), (0, 0));
 }
 
@@ -151,8 +154,8 @@ fn what_cannot_be_a_part_is_refused_by_reason_and_changes_nothing() {
     };
     for (def, why) in [
         (Definition { name: " ".into(), ..frame() }, "needs a name"),
-        (Definition { depth: 0.0, ..frame() }, "depth must be positive"),
-        (Definition { depth: f64::NAN, ..frame() }, "depth must be positive"),
+        (Definition { how: How::Depth(0.0), ..frame() }, "depth must be positive"),
+        (Definition { how: How::Depth(f64::NAN), ..frame() }, "depth must be positive"),
         (Definition { places: vec![edge_on], ..frame() }, "square axes"),
         (Definition { places: vec![eye], ..frame() }, "stands on planes"),
         (Definition { of: sid("none"), ..frame() }, "no sheet `none`"),
@@ -169,7 +172,7 @@ fn what_cannot_be_a_part_is_refused_by_reason_and_changes_nothing() {
     let again = commit(&mut book, &mut h, vec![Edit::AddPart { id: pid("a"), def: frame() }], st(4));
     assert_eq!(again, Err(EditError::Exists("a".into())));
     // A change is checked as a new part is.
-    let flat = Edit::SetPart { id: pid("a"), def: Definition { depth: -1.0, ..frame() } };
+    let flat = Edit::SetPart { id: pid("a"), def: Definition { how: How::Depth(-1.0), ..frame() } };
     assert!(matches!(commit(&mut book, &mut h, vec![flat], st(5)), Err(EditError::Invalid(_))));
     let none = commit(&mut book, &mut h, vec![Edit::SetPart { id: pid("b"), def: frame() }], st(6));
     assert_eq!(none, Err(EditError::NoPart(pid("b"))));
@@ -257,4 +260,49 @@ fn a_part_split_by_lines_is_kept_and_read_back_and_a_line_that_is_none_is_refuse
     commit(&mut next, &mut h, gone, st(5)).unwrap();
     let reach = ludwig_book::reach::Reach::between(&book, &next, &sid("plan"));
     assert_eq!(reach.parts.iter().map(|p| &p.id).collect::<Vec<_>>(), [&pid("a")]);
+}
+
+/// Turned about a side of a path of its figure, by its name.
+fn turned(item: &str, span: usize, degrees: f64) -> Definition {
+    let turn = Turn { about: CurveRef { item: iid(item), span }, degrees };
+    Definition { how: How::Turn(turn), ..frame() }
+}
+
+#[test]
+fn a_turned_part_reads_back_and_takes_its_line_along() {
+    let (mut book, mut h) = scene();
+    let all = [turned("open", 1, WHOLE_TURN), turned("open", 0, -90.0), frame()];
+    let edits = all.iter().zip(["a", "b", "c"]).map(|(def, id)| Edit::AddPart { id: pid(id), def: def.clone() });
+    commit(&mut book, &mut h, edits.collect(), st(2)).unwrap();
+    let text = book.to_json();
+    assert!(text.contains(r#""turn":{"about":{"item":"open","span":1}}"#), "{text}");
+    assert!(text.contains(r#""turn":{"about":{"item":"open"},"degrees":-90.0}"#), "{text}");
+    assert!(text.contains(r#""holes":["opening"],"depth":90.0,"places""#), "{text}");
+    let back = Book::from_json(&text).unwrap();
+    assert_eq!(back.parts.iter().map(|p| p.def.clone()).collect::<Vec<_>>(), all);
+    // The least of the book that makes the parts holds the line too.
+    let least = book.of_parts();
+    assert!(least.sheet(&sid("plan")).unwrap().item(&iid("open")).is_some());
+    let neither = text.replace(r#""depth":90.0,"#, "");
+    assert!(Book::from_json(&neither).unwrap_err().to_string().contains("depth"));
+}
+
+#[test]
+fn a_part_is_turned_about_a_straight_line_of_its_figure_alone() {
+    let (mut book, mut h) = scene();
+    let round = ludwig_plane::curve::Circle::new(p(9.0, 9.0), 3.0, Tol::RESOLUTION).unwrap();
+    let round = add("round", Body::Path(Path::new(path::Path::from_circle(round, Tol::RESOLUTION).unwrap(), 1.0)));
+    commit(&mut book, &mut h, vec![round], st(2)).unwrap();
+    for (def, why) in [
+        (turned("open", 0, 0.0), "up to 360 degrees"),
+        (turned("open", 0, 361.0), "up to 360 degrees"),
+        (turned("open", 0, f64::NAN), "up to 360 degrees"),
+        (turned("open", 7, 90.0), "a straight line of its figure"),
+        (turned("round", 0, 90.0), "a straight line of its figure"),
+        (turned("none", 0, 90.0), "no item `none`"),
+    ] {
+        let edit = Edit::AddPart { id: pid("a"), def };
+        let said = commit(&mut book, &mut h, vec![edit], st(3)).unwrap_err().to_string();
+        assert!(said.contains(why), "{said}");
+    }
 }

@@ -5,7 +5,7 @@ use crate::linked::{Rig, add, frame, iid, pid, polyline, sid, side};
 use ludwig_book::Point3;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
-use ludwig_book::model::{By, Definition, PartId, With};
+use ludwig_book::model::{By, Definition, How, PartId, With};
 use ludwig_engine::solids::Face;
 use ludwig_plane::path::Path;
 
@@ -16,7 +16,15 @@ fn rectangle(x: [f64; 2], y: [f64; 2]) -> Path {
 
 fn on_plan(name: &str, outline: &str, depth: f64, with: Vec<With>) -> Definition {
     let places = vec![Frame::plan(Point3::default())];
-    Definition { name: name.into(), outline: iid(outline), holes: vec![], depth, places, with, ..frame() }
+    Definition {
+        name: name.into(),
+        outline: iid(outline),
+        holes: vec![],
+        how: How::Depth(depth),
+        places,
+        with,
+        ..frame()
+    }
 }
 
 fn with(by: By, part: &str) -> With {

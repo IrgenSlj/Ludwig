@@ -7,7 +7,7 @@ use ludwig_book::Point3;
 use ludwig_book::edit::{Edit, follower};
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
-use ludwig_book::model::{Anchor, Body, Book, Definition, ItemId, PartId, Sheet};
+use ludwig_book::model::{Anchor, Body, Book, Definition, How, ItemId, PartId, Sheet};
 use ludwig_book::pen::Dash;
 use ludwig_book::section::{self, Cut, Loop, is_section, sections};
 use ludwig_drafting::refs::TOL;
@@ -31,7 +31,7 @@ fn rig() -> Rig {
         of: sid("frame"),
         outline: ItemId("outline".into()),
         holes: vec![],
-        depth: 90.0,
+        how: How::Depth(90.0),
         places: vec![Frame::plan(Point3::default())],
         with: vec![],
         halves: vec![],
