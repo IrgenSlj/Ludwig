@@ -12,7 +12,7 @@ bottom left.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
 - **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Families are built (R5), and
-  group 4 is done: the owner tests it on the test site. S2 and S3 are done: our kernel joins and cuts bodies with flat and round faces. 3D has the whole window (W1) and both modes have views to choose from (W2). The owner answered W3 and ART on 2026-12-23. Modes of one's own are built (M1). A door is taken out of a wall by hand and by call (K2c). Next: S3b in group 7, the two kernels finished, then ART ([the order](#the-order-six-groups-v123-owner-2026-12-22)). The owner tests from 2026-12-24. 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+  group 4 is done: the owner tests it on the test site. S2 and S3 are done: our kernel joins and cuts bodies with flat and round faces. 3D has the whole window (W1) and both modes have views to choose from (W2). The owner answered W3 and ART on 2026-12-23. Modes of one's own are built (M1). A door is taken out of a wall by hand and by call (K2c). Next: K4 in group 7, the two kernels finished, then ART ([the order](#the-order-six-groups-v123-owner-2026-12-22)). The owner tests from 2026-12-24. 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -69,7 +69,7 @@ The owner tests now.
 |---|---|---|
 | S2 | Union, cut and common of flat faces, on bodies that may have curved ones elsewhere | Done 2026-12-23: the arched-frame qualification passes on our kernel, exchange files aside (K5); the frame cut from a box equals the swept one, edge by edge and by name; blocks a hair apart give a checked body or a named refusal ([KERNEL](docs/KERNEL.md#k2b-union-cut-and-common)). |
 | S3 | Cuts through curved faces | Done 2026-12-23: a slotted round column and a curved wall with a door and a window match closed forms (1e-12) and OCCT (1e-9). Cuts that slant to a round face are refused by name until K3. |
-| S3b | A cut round face drawn | A curved wall with a window shows in 3D without gaps, its triangles' area within the bow asked for. Nothing in the page cuts a round face yet, so it can wait for the first that does. |
+| S3b | A cut round face drawn | Moved to group 7. |
 
 **The window** (V125 to V127, owner, 2026-12-23; after S3, before group 6). The basics first, set-ups for a project's phase only after them.
 The owner approved the split's design on 2026-12-23 (V133).
@@ -103,7 +103,7 @@ commands, and what NURBS, meshes, BIM and CNC need later, is in [KERNEL](docs/KE
 | K2f | A part split in two | Done 2026-12-23. A straight line of the figure splits a part, each half with its own name; both follow the line and the outline. |
 | K2e | What a part is | Done 2026-12-23. A part has a role (wall, door, slab and so on) and properties of its own, given and read by a person beside a part picked in 3D, and by an agent. |
 | K2g | A list of parts on a page | A page lists the parts of one role with their size, count and properties; the list follows the model, prints, and goes out to DXF. After K4. |
-| S3b | A cut round face drawn | As in group 5: with K2c the page can cut one. |
+| S3b | A cut round face drawn | Done 2026-12-23. A curved wall with a door and a window shows in 3D without gaps, every triangle within the bow asked for ([KERNEL](docs/KERNEL.md#k2b-union-cut-and-common)). |
 | K4 | Elevations and hidden lines | A line picked on the plan and a side give an elevation of the solids: exact visible and hidden lines, each with the face it came from, that a page shows at 1:N and a dimension reads (V137). |
 | F1 | Construction lines | A line without end, and one from a point on, that snap and never print. |
 | F2 | Shapes and lengths | Join, break, stretch, align, equal parts; union, cut and common of closed shapes; an offset of a region with islands. |

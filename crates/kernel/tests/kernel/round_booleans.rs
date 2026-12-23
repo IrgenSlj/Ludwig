@@ -1,7 +1,8 @@
 //! Bodies with round faces made one, against shapes whose every point is known to be in or out by a formula.
 
 use crate::rig::{self, moved, prism, rect, round_prism};
-use ludwig_kernel::{Body, Draft, Join, Joined, Refusal, join};
+use crate::round_cuts::closed_but;
+use ludwig_kernel::{Body, Draft, Fineness, Join, Joined, Refusal, join};
 use ludwig_math::area::Span;
 use ludwig_math::transform::Transform;
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
@@ -144,6 +145,7 @@ fn volume(made: Result<Joined, Refusal>) -> Result<f64, Refusal> {
 }
 
 /// Makes the steps one after another, leaving out those refused, and looks at points all over the result.
+/// The result is drawn too, and the drawing must close.
 fn agrees(first: &Upright, steps: &[(Upright, Join)], place: &Transform, whole: bool) -> Result<(), TestCaseError> {
     let body = |u: &Upright| Body::new(moved(u.draft(), place)).unwrap();
     let (mut now, mut taken) = (body(first), vec![]);
@@ -173,6 +175,10 @@ fn agrees(first: &Upright, steps: &[(Upright, Join)], place: &Transform, whole: 
             taken.push((*u, *how));
         }
     }
+    let d = now.draw(Fineness { bow: 0.02, turn: 0.5 });
+    let d = d.ok_or_else(|| TestCaseError::fail(format!("not drawn: {first:?} {taken:?}")))?;
+    let (drawn, m) = (closed_but(&d, 0.02), now.measures());
+    prop_assert!((drawn - m.volume).abs() < 0.02 * m.area, "{drawn} for {}, {first:?} {taken:?}", m.volume);
     for i in 0..300 {
         let t = f64::from(i);
         let p = Point3::new(

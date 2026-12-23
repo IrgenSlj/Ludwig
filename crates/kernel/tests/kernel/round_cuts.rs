@@ -263,6 +263,11 @@ fn a_turned_section_with_an_arc_has_the_same_bits_everywhere() {
 
 /// A drawing must close: every side of a triangle is another's the other way round, to the bit. Gives its volume.
 fn closed(d: &Drawing) -> f64 {
+    closed_but(d, 0.0)
+}
+
+/// The same, where a triangle no higher than `thin` may look anywhere: on a round face one thinner than its bow can.
+pub fn closed_but(d: &Drawing, thin: f64) -> f64 {
     let bits = |p: Point3| [p.x, p.y, p.z].map(|x| (x + 0.0).to_bits());
     let mut sides: HashMap<_, i32> = HashMap::new();
     let mut volume = 0.0;
@@ -275,7 +280,9 @@ fn closed(d: &Drawing) -> f64 {
             // It looks where its corners say.
             let n = (b - a).cross(c - a);
             let looks = t.iter().all(|i| n.dot(f.normals[*i].vec()) > -1e-9 * n.length());
-            assert!(looks, "a triangle looks away from its normals");
+            let longest = [b - a, c - b, a - c].iter().fold(0.0, |m, s| s.length().max(m));
+            let looks = looks || n.length() <= thin * longest;
+            assert!(looks, "a triangle looks away from its normals: {a:?} {b:?} {c:?}");
             for (p, q) in [(a, b), (b, c), (c, a)] {
                 *sides.entry((bits(p), bits(q))).or_default() += 1;
                 *sides.entry((bits(q), bits(p))).or_default() -= 1;

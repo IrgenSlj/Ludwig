@@ -179,8 +179,13 @@ Evidence: in the decision. Of 39 deliberate breaks no test sees three, which are
 **Round faces are cut too since S3** (2026-12-23), square to their axis or along it: a slot in a column's head, a door in a
 curved wall, a pin in its hole, two pins side by side. The new edges are straight lines and arcs. A plane that slants to a
 round face, or two round faces at an angle, would meet in an ellipse or a wilder curve and are refused by name
-(`Refusal::Slanting`) until an edge can be one (K3). A round face with a cut in it is measured and checked but not yet
-drawn: `Body::draw` gives `None` for it (PLAN, S3b).
+(`Refusal::Slanting`) until an edge can be one (K3).
+
+**A cut round face is drawn since S3b** (2026-12-23). It is unrolled, where its arcs are level and its other edges upright,
+its holes are bridged as a flat face's are, and the corner that is narrowest round the axis is cut off first. So no
+triangle of a curved wall with a door and a window lies farther from it than the bow asked for, from 30 mm to 0.1.
+Numbers that are the same but for rounding are made one first, or a triangle without width could look inwards. 40,000
+random chains of round shapes draw closed; a wall with 80 windows, 2,052 triangles, takes 1.1 ms.
 
 Evidence: a slotted column, one with a side cut flat and a curved wall with a door and a window are within 1e-12 of their
 closed forms. Ten cuts of columns, curved walls and drilled plates, as drawn and turned, agree with OCCT within 1e-9 in volume and

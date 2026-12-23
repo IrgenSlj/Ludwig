@@ -1,15 +1,21 @@
 //! A body as triangles and polylines, for display. An arc is drawn in equal parts, the same in every face and edge it
 //! belongs to, so faces meet without gaps. In a flat face holes are joined to the outline by bridges, then corners that
 //! hold no other corner are cut off one by one (Held 2001, "FIST: fast industrial-strength triangulation of polygons").
-//! A round face is a strip between two arcs.
+//! A round face is unrolled first, and there the corner that is narrowest round the axis goes first: no triangle is then
+//! much wider than a part of an arc, so all lie as close to the face as its arcs do.
 
 use crate::body::{Body, Face, Joint};
 use crate::draft::{Cylinder, Surface};
+use crate::surface::Flat;
 use ludwig_math::curve::{Arc3, Plane};
 use ludwig_math::num::asin;
 use ludwig_math::predicates::{Orientation, orient2d};
 use ludwig_math::sorted::sort_by;
+use ludwig_math::tol::RESOLUTION;
 use ludwig_math::vec::{Dir3, Point2, Point3};
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+use std::ops::Range;
 
 /// How finely arcs are drawn: how far a chord may lie from its arc, mm, and how wide a part it may stand for, radians.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -51,7 +57,7 @@ impl Fineness {
 
 impl Body {
     /// The body drawn as finely as asked, or finer where chords of two arcs close to each other would cross. `None` when
-    /// a round face is no strip between two arcs, as a cut through one leaves it (PLAN, S3b).
+    /// they would however finely it is drawn.
     pub fn draw(&self, fine: Fineness) -> Option<Drawing> {
         let tries = (0..12).map(|k| Fineness { bow: fine.bow * 0.25f64.powi(k), ..fine });
         tries.into_iter().find_map(|fine| {
@@ -66,8 +72,13 @@ impl Body {
         let points: Vec<Point3> = loops.iter().flatten().copied().collect();
         match &f.surface {
             Surface::Plane(p) => flat(p, &loops, points),
-            Surface::Cylinder(c) => self.strip(f, c, points),
+            Surface::Cylinder(c) => self.bent(f, c, fine, points),
         }
+    }
+
+    /// How many parts a coedge is drawn in.
+    fn parts(&self, coedge: usize, fine: &Fineness) -> usize {
+        self.coedges[coedge].arc.map_or(1, |a| fine.parts(&self.arcs[a].curve))
     }
 
     /// The points of a coedge, without the one where the next begins.
@@ -76,7 +87,7 @@ impl Body {
         let mut all = vec![self.vertices[c.from].at];
         if let Some(a) = c.arc {
             let arc = &self.arcs[a].curve;
-            let n = fine.parts(arc);
+            let n = self.parts(coedge, fine);
             let at = |k: usize| arc.at(arc.sweep * k as f64 / n as f64);
             if self.along(coedge) { all.extend((1..n).map(at)) } else { all.extend((1..n).rev().map(at)) }
         }
@@ -99,30 +110,48 @@ impl Body {
         all
     }
 
-    /// A round face between two arcs one above the other.
-    fn strip(&self, f: &Face, c: &Cylinder, points: Vec<Point3>) -> Option<Facets> {
-        let [l] = &f.loops[..] else { return None };
-        let bent: Vec<bool> = self.coedges[l.clone()].iter().map(|c| c.arc.is_some()).collect();
-        // Both arcs in as many parts: then half the points are on each.
-        let first = bent.iter().position(|b| *b)?;
-        if bent.len() != 4 || bent[(first + 2) % 4] != bent[first] || bent[(first + 1) % 4] || points.len() % 2 == 1 {
+    /// A round face, unrolled: there its arcs are level and its other edges upright.
+    fn bent(&self, f: &Face, c: &Cylinder, fine: &Fineness, points: Vec<Point3>) -> Option<Facets> {
+        let flat = self.flat(f);
+        if flat.iter().any(|l| !l.closed) {
             return None;
         }
-        let (n, m) = (points.len() / 2 - 1, points.len());
-        let p = |k: usize| (k + first) % m;
-        let quads = (0..n).flat_map(|k| [[p(k), p(k + 1), p(m - 1 - k)], [p(k + 1), p(m - 2 - k), p(m - 1 - k)]]);
+        let ring = |(l, coedges): (&Flat, &Range<usize>)| {
+            let corner = |i: usize| l.points[i % l.points.len()];
+            let side = |(i, coedge): (usize, usize)| {
+                let (a, b, n) = (corner(i), corner(i + 1), self.parts(coedge, fine));
+                (0..n).map(move |k| Point2::new(a.x + (b.x - a.x) * k as f64 / n as f64, a.y))
+            };
+            coedges.clone().enumerate().flat_map(side).collect()
+        };
+        let mut loops: Vec<Vec<Point2>> = flat.iter().zip(&f.loops).map(ring).collect();
+        let across = steady(loops.iter().flatten().map(|p| p.x).collect());
+        let up = steady(loops.iter().flatten().map(|p| p.y).collect());
+        for p in loops.iter_mut().flatten() {
+            *p = Point2::new(across(p.x), up(p.y) * LOW);
+        }
         let out = |q: &Point3| {
             let l = c.axis.to_uv(*q);
             Dir3::new((c.axis.x() * l.x + c.axis.y() * l.y) * c.way())
         };
         let normals = points.iter().map(out).collect::<Option<_>>()?;
-        Some(Facets { triangles: quads.collect(), normals, points })
+        Some(Facets { triangles: Rings::joined(&loops)?.narrow()?, normals, points })
     }
+}
+
+/// An unrolled face is drawn this low, so that what is near round the axis is near. A power of two rounds nothing.
+const LOW: f64 = 1.0 / (1u64 << 30) as f64;
+
+/// Gives numbers that are the same but for rounding as one number, so what is level or upright is exactly so.
+fn steady(mut all: Vec<f64>) -> impl Fn(f64) -> f64 {
+    sort_by(&mut all, f64::total_cmp);
+    all.dedup_by(|b, a| *b - *a <= RESOLUTION);
+    move |x| all[all.partition_point(|a| *a <= x).max(1) - 1]
 }
 
 fn flat(p: &Plane, loops: &[Vec<Point3>], points: Vec<Point3>) -> Option<Facets> {
     let loops: Vec<Vec<Point2>> = loops.iter().map(|l| l.iter().map(|q| p.to_uv(*q)).collect()).collect();
-    Some(Facets { triangles: split(&loops)?, normals: vec![p.normal(); points.len()], points })
+    Some(Facets { triangles: Rings::joined(&loops)?.split()?, normals: vec![p.normal(); points.len()], points })
 }
 
 /// The corners of the loops, joined in rings. A bridge doubles both its ends, so a corner may have several nodes.
@@ -233,43 +262,101 @@ impl Rings {
         };
         left(a, b, c) && !blunt.iter().any(|i| holds(self.at[*i]))
     }
-}
 
-/// The triangles of loops that neither cross nor touch, the first the outline and the others its holes, each corner by
-/// its number over all loops. `None` when some do cross, as chords of arcs close to each other may.
-fn split(loops: &[Vec<Point2>]) -> Option<Vec<[usize; 3]>> {
-    let mut r = Rings::new(loops);
-    let mut o = 0;
-    let mut holes = vec![];
-    for l in loops {
-        let right = (o..o + l.len()).max_by(|a, b| r.at[*a].x.total_cmp(&r.at[*b].x));
-        holes.extend(right.filter(|_| o > 0));
-        o += l.len();
-    }
-    sort_by(&mut holes, |a, b| r.at[*b].x.total_cmp(&r.at[*a].x));
-    for m in holes {
-        r.bridge(0, m)?;
-    }
-    // Cutting corners off only ever sharpens the others, so this list may go stale but never lacks one.
-    let blunt: Vec<usize> = r.ring(0).filter(|n| !r.sharp(*n)).collect();
-    let mut left_over = r.ring(0).count();
-    let mut triangles = Vec::with_capacity(left_over);
-    let (mut n, mut tried) = (0, 0);
-    while left_over > 3 && tried < left_over {
-        if r.ear(n, &blunt) {
-            let (a, c) = (r.prev[n], r.next[n]);
-            triangles.push([a, n, c].map(|i| r.corner[i]));
-            r.join(a, c);
-            left_over -= 1;
-            // Not the neighbour at once: that would fan out from one corner.
-            (n, tried) = (r.next[c], 0);
-        } else {
-            (n, tried) = (r.next[n], tried + 1);
+    /// Loops that neither cross nor touch, the first the outline and the others its holes, bridged into one ring.
+    fn joined(loops: &[Vec<Point2>]) -> Option<Rings> {
+        let mut r = Rings::new(loops);
+        let mut o = 0;
+        let mut holes = vec![];
+        for l in loops {
+            let right = (o..o + l.len()).max_by(|a, b| r.at[*a].x.total_cmp(&r.at[*b].x));
+            holes.extend(right.filter(|_| o > 0));
+            o += l.len();
         }
+        sort_by(&mut holes, |a, b| r.at[*b].x.total_cmp(&r.at[*a].x));
+        for m in holes {
+            r.bridge(0, m)?;
+        }
+        Some(r)
     }
-    if left_over != 3 {
-        return None;
+
+    /// Cutting corners off only ever sharpens the others, so this list may go stale but never lacks one.
+    fn blunt(&self) -> Vec<usize> {
+        self.ring(0).filter(|n| !self.sharp(*n)).collect()
     }
-    triangles.push([r.prev[n], n, r.next[n]].map(|i| r.corner[i]));
-    Some(triangles)
+
+    /// Cuts a corner off: its triangle, by the numbers of the corners over all loops, and the nodes beside it.
+    fn cut(&mut self, n: usize) -> ([usize; 3], usize, usize) {
+        let (a, c) = (self.prev[n], self.next[n]);
+        self.join(a, c);
+        ([a, n, c].map(|i| self.corner[i]), a, c)
+    }
+
+    /// Adds the last triangle, at `n`. When the loops cross, it may be what is left and look the wrong way.
+    fn finish(mut self, n: usize, left_over: usize, mut all: Vec<[usize; 3]>) -> Option<Vec<[usize; 3]>> {
+        let [a, b, c] = [self.prev[n], n, self.next[n]].map(|i| self.at[i]);
+        (left_over == 3 && orient2d(a, b, c) != Orientation::Negative).then(|| {
+            all.push(self.cut(n).0);
+            all
+        })
+    }
+
+    /// The triangles of the ring. `None` when its loops do cross, as chords of arcs close to each other may.
+    fn split(mut self) -> Option<Vec<[usize; 3]>> {
+        let blunt = self.blunt();
+        let mut left_over = self.ring(0).count();
+        let mut triangles = Vec::with_capacity(left_over);
+        let (mut n, mut tried) = (0, 0);
+        while left_over > 3 && tried < left_over {
+            if self.ear(n, &blunt) {
+                let (t, _, c) = self.cut(n);
+                triangles.push(t);
+                left_over -= 1;
+                // Not the neighbour at once: that would fan out from one corner.
+                (n, tried) = (self.next[c], 0);
+            } else {
+                (n, tried) = (self.next[n], tried + 1);
+            }
+        }
+        self.finish(n, left_over, triangles)
+    }
+
+    /// The triangles of the ring, the corner least wide along x cut off first.
+    fn narrow(mut self) -> Option<Vec<[usize; 3]>> {
+        let mut blunt = self.blunt();
+        sort_by(&mut blunt, |a, b| self.at[*a].x.total_cmp(&self.at[*b].x));
+        let mut left_over = self.ring(0).count();
+        let mut triangles = Vec::with_capacity(left_over);
+        // How wide a corner is with the neighbours it has now. A width is never below zero, so its bits are in order.
+        let wide = |r: &Rings, n: usize| {
+            let x = [r.prev[n], n, r.next[n]].map(|i| r.at[i].x);
+            let width = x.iter().copied().fold(x[0], f64::max) - x.iter().copied().fold(x[0], f64::min);
+            Reverse((width.to_bits(), n, r.prev[n], r.next[n]))
+        };
+        let sharp = |r: &Rings, n: usize| r.sharp(n).then(|| wide(r, n));
+        let mut next: BinaryHeap<_> = self.ring(0).filter_map(|n| sharp(&self, n)).collect();
+        let mut hidden = vec![];
+        // A corner that is still there; the first may be cut off.
+        let mut live = 0;
+        while left_over > 3 {
+            let corner = next.pop()?;
+            let Reverse((_, n, a, c)) = corner;
+            // It has other neighbours since, or is gone: a node that is cut off is no one's neighbour.
+            if (self.prev[n], self.next[n]) != (a, c) || self.next[a] != n {
+                continue;
+            }
+            let xs = [a, n, c].map(|i| self.at[i].x);
+            let (from, to) = (xs[0].min(xs[1]).min(xs[2]), xs[0].max(xs[1]).max(xs[2]));
+            let first = blunt.partition_point(|i| self.at[*i].x < from);
+            let last = blunt.partition_point(|i| self.at[*i].x <= to);
+            if !self.ear(n, &blunt[first..last]) {
+                hidden.push(corner);
+                continue;
+            }
+            triangles.push(self.cut(n).0);
+            (left_over, live) = (left_over - 1, c);
+            next.extend(hidden.drain(..).chain([a, c].into_iter().filter_map(|i| sharp(&self, i))));
+        }
+        self.finish(live, left_over, triangles)
+    }
 }

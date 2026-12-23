@@ -91,6 +91,28 @@ try {
   if (process.env.SPLIT) {
     (await import('node:fs')).writeFileSync(process.env.SPLIT, Buffer.from(await tab.shot(), 'base64'));
   }
+
+  // A slot through a round column (S3b): its round side is drawn with the cut in it.
+  await on(tab, send, { do: 'mode', mode: 'design' });
+  await on(tab, send, { do: 'new_figure', name: 'Column' });
+  await on(tab, call, 'circle', { center: [0, 0], radius: 500 });
+  await on(tab, call, 'rectangle', { corners: [[-600, -300], [600, 300]] });
+  const [column, slot] = await on(tab, () => {
+    const figure = JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Column');
+    return figure.items.map((i) => i.meta.id);
+  });
+  await on(tab, call, 'extrude', { outline: column, depth: 3000, name: 'Column' });
+  await on(tab, call, 'extrude', { outline: slot, depth: 1000, name: 'Slot' });
+  await on(tab, send, { do: 'home' });
+  await on(tab, send, { do: 'pick', tool: 'subtract' });
+  await tab.click(...(await on(tab, place, 0, 500)));
+  await tab.click(...(await on(tab, place, 600, 0)));
+  await on(tab, send, { do: 'mode', mode: '3d' });
+  // π × 0.5² × 3 m less the slot: 4 × (the area under a quarter arc up to 0.3 m) × 1 m.
+  await until(tab, facts, (t) => t.includes('1.79') && t.includes('Cut by Slot'), 'combine: a slot through a round column');
+  if (process.env.ROUND) {
+    (await import('node:fs')).writeFileSync(process.env.ROUND, Buffer.from(await tab.shot(), 'base64'));
+  }
 } finally {
   await close();
 }

@@ -9,6 +9,7 @@ mod rig;
 mod round;
 mod round_booleans;
 mod round_cuts;
+mod round_drawings;
 mod sections;
 mod solids;
 mod sweeps;
