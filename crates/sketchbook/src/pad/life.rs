@@ -181,7 +181,7 @@ impl Pad {
 
     /// Enter.
     pub(super) fn enter(&mut self) {
-        if !self.profile().on_drawing() {
+        if !self.works() {
             return;
         }
         let steps = self.life.step(Input::Enter { busy: self.tool.busy() });
@@ -189,12 +189,18 @@ impl Pad {
         self.changed.chrome = true;
     }
 
+    /// Whether the tool in hand has something to work on: a drawing in sight, or it is one of a mode without one.
+    fn works(&self) -> bool {
+        self.profile().on_drawing() || self.group_of(self.entry).is_some()
+    }
+
     /// Escape. With nothing in progress it first brings the keys back, then leaves full screen; then, with no instrument's turn, the tool is
     /// put down and the pad rests in select.
     pub(super) fn esc(&mut self) {
         self.changed.chrome = true;
-        // Behind a mode without a drawing the tool waits as it is; only presenting and full screen are there to leave.
-        let on = self.profile().on_drawing();
+        // Behind a mode without a drawing the drawing's tool waits as it is; only presenting and full screen are there to
+        // leave, and a tool of that mode's own.
+        let on = self.works();
         if on && (self.tune_restore() || self.values_home()) {
             return;
         }

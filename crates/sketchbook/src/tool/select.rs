@@ -309,6 +309,7 @@ impl Tool for Select {
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
         self.prune(cx);
         match act {
+            Act::Part(_) => Outcome::default(),
             Act::Cycle => {
                 let Some(s) = &self.stack else { return Outcome::default() };
                 let at = s.at;

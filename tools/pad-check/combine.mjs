@@ -54,6 +54,29 @@ try {
   await on(tab, send, { do: 'undo' });
   await on(tab, send, { do: 'undo' });
   await until(tab, facts, (t) => t.includes('2.16 m³') && t.includes('Door in one place'), 'combine: undone, each is a solid of its own');
+
+  // The same in 3D, by a face of each: the tool in hand on the drawing is there again on the way back.
+  await on(tab, send, { do: 'mode', mode: 'design' });
+  await on(tab, send, { do: 'pick', tool: 'polyline' });
+  await on(tab, send, { do: 'mode', mode: '3d' });
+  await on(tab, send, { do: 'pick', tool: 'subtract' });
+  await until(tab, () => document.getElementById('hint').checkVisibility({ visibilityProperty: true }), Boolean, 'combine: 3D says what to pick');
+  /** A point of the 3D view where that part is under the pointer. */
+  const seen = (name) => {
+    const { solids } = window.pad;
+    solids.x.solid_look(solids.eye.n);
+    for (let y = 100; y < 700; y += 10) {
+      for (let x = 100; x < 1100; x += 10) if (solids.json(solids.x.solid_pick(x, y))?.name === name) return [x, y];
+    }
+    return null;
+  };
+  await tab.click(...(await on(tab, seen, 'Wall')));
+  await until(tab, hint, (t) => t.includes('take out of it'), 'combine: the wall is picked by a face');
+  await tab.click(...(await on(tab, seen, 'Door')));
+  await until(tab, facts, (t) => t.includes('1.782 m³') && t.includes('Cut by Door'), 'combine: and the door out of it');
+  await on(tab, (key) => dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })), 'Escape');
+  await on(tab, send, { do: 'mode', mode: 'design' });
+  check((await on(tab, () => window.pad.pad.chrome().tool)) === 'polyline', 'combine: the tool of the drawing is there again');
 } finally {
   await close();
 }

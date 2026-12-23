@@ -253,6 +253,7 @@ async function main() {
 
   solids = new Solids(document, {
     parts: () => pad.parts(), say: (text) => chrome.toast(text), came: () => fx(pad.follow()), named: () => windows.keep(),
+    pick: (part) => send({ do: 'part', part }),
   });
   if (LUDWIG) {
     const row = (args) => send({ do: 'row', id: 'view', sheet: pad.chrome().sheet, args });

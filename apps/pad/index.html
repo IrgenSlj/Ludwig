@@ -30,7 +30,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 #parts .eye:active{cursor:grabbing}
 #solid{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:block}
 /* With no drawing in sight every key and field that works on one is out of sight too. It waits behind at its own size, so it is where it was on the way back. */
-body.solid :is(#pad,#origin,#screen-view,#bar,#hint,#note,.flat){visibility:hidden}
+body.solid :is(#pad,#origin,#screen-view,#bar,#hint:not(.solids),#note,.flat){visibility:hidden}
 body.solid #values{display:none}
 .edge{position:fixed;z-index:1;touch-action:none}
 .edge::before{content:"";position:absolute;background:#B9B6AC}

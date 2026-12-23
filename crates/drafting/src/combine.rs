@@ -7,7 +7,7 @@ use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{By, Part, PartId, Path, Place, With};
 use ludwig_book::paint;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 use crate::refs::TOL;
 use crate::tool::APERTURE_PX;
@@ -104,7 +104,7 @@ pub(crate) fn intersect() -> Box<dyn Tool> {
     Box::new(Combine { by: By::Common, of: None })
 }
 
-/// The part to change is picked by its outline, then each other one, a step each. Escape ends it, as it does any operator.
+/// The part to change is picked, then each other one, a step each: by its outline, or in 3D by any face. Escape ends it, as it does any operator.
 struct Combine {
     by: By,
     of: Option<PartId>,
@@ -141,11 +141,7 @@ impl Combine {
         Draft { parts: of.into_iter().chain(hover).filter_map(outline).collect(), hidden: Vec::new() }
     }
 
-    fn choose(&mut self, at: Point2, cx: &mut Cx) -> Outcome {
-        let picked = match under(cx, at, self.of.as_ref()) {
-            Ok(part) => part,
-            Err(why) => return Outcome::refusal(why),
-        };
+    fn choose(&mut self, picked: &Part, cx: &mut Cx) -> Outcome {
         let Some(of) = self.of.as_ref().and_then(|id| live(cx).find(|p| p.meta.id == id.0)) else {
             self.of = Some(picked.id());
             return Outcome::draft(self.drawn(cx, None));
@@ -164,7 +160,10 @@ impl Combine {
 impl Tool for Combine {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
         match *ev {
-            Event::End { p, .. } => self.choose(p.at, cx),
+            Event::End { p, .. } => match under(cx, p.at, self.of.as_ref()) {
+                Ok(part) => self.choose(part, cx),
+                Err(why) => Outcome::refusal(why),
+            },
             Event::Move { p } | Event::Hover { p } => {
                 let hover = under(cx, p.at, self.of.as_ref()).ok();
                 Outcome::draft(self.drawn(cx, hover))
@@ -172,6 +171,12 @@ impl Tool for Combine {
             Event::Cancel => Outcome::draft(self.drawn(cx, None)),
             _ => Outcome::default(),
         }
+    }
+
+    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+        let Act::Part(id) = act else { return Outcome::default() };
+        let picked = live(cx).find(|p| p.meta.id == id.0);
+        picked.map_or_else(Outcome::default, |part| self.choose(part, cx))
     }
 
     fn finish(&mut self, _cx: &mut Cx) -> Outcome {

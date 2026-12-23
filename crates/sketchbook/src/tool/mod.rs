@@ -94,6 +94,8 @@ pub enum Act {
     Text { text: String, width: Option<f64> },
     /// A value picked or a shortcut (a colour, an opacity, an outline, X, D): the selection takes it, as one edit.
     Restyle(Change),
+    /// A part picked where it is seen as a solid.
+    Part(PartId),
 }
 
 /// A note open for typing, for the client's text field.

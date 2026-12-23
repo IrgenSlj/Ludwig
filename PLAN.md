@@ -12,7 +12,7 @@ bottom left.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
 - **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Families are built (R5), and
-  group 4 is done: the owner tests it on the test site. S2 and S3 are done: our kernel joins and cuts bodies with flat and round faces. 3D has the whole window (W1) and both modes have views to choose from (W2). The owner answered W3 and ART on 2026-12-23. Modes of one's own are built (M1). A door is taken out of a wall by hand and by call (K2c). Next: K2d in group 7, the two kernels finished, then ART ([the order](#the-order-six-groups-v123-owner-2026-12-22)). The owner tests from 2026-12-24. 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+  group 4 is done: the owner tests it on the test site. S2 and S3 are done: our kernel joins and cuts bodies with flat and round faces. 3D has the whole window (W1) and both modes have views to choose from (W2). The owner answered W3 and ART on 2026-12-23. Modes of one's own are built (M1). A door is taken out of a wall by hand and by call (K2c). Next: K2f in group 7, the two kernels finished, then ART ([the order](#the-order-six-groups-v123-owner-2026-12-22)). The owner tests from 2026-12-24. 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -99,7 +99,8 @@ commands, and what NURBS, meshes, BIM and CNC need later, is in [KERNEL](docs/KE
 | Step | Work | Done when |
 |---|---|---|
 | K2c | Join, cut and common as commands | Done 2026-12-23. A person and an agent take a door out of a wall, part from part, in one undo; the result follows both drawings, and a refusal names the part at fault (decision "A part may be made with others"). |
-| K2d | Parts picked in 3D, and split | A part is picked where it is seen, for the same three commands, and the tool in hand in 2D is there again on the way back. A line on the drawing splits a part in two, each with its own name. |
+| K2d | Parts picked in 3D | Done 2026-12-23. A part is picked by any face where it is seen, for the same three commands, and the tool in hand in 2D is there again on the way back. |
+| K2f | A part split in two | A line on the drawing splits a part, each half with its own name; both follow the line and the outline. |
 | K2e | What a part is | A part has a kind (wall, door, slab and so on) and properties of its own, read by a person, an agent and a schedule. |
 | S3b | A cut round face drawn | As in group 5: with K2c the page can cut one. |
 | K4 | Elevations and hidden lines | A line picked on the plan and a side give an elevation of the solids: exact visible and hidden lines, each with the face it came from, that a page shows at 1:N and a dimension reads (V137). |

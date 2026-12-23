@@ -118,3 +118,26 @@ fn where_two_outlines_run_together_the_second_pick_is_the_other_part() {
     assert_eq!(with(&r), [], "the last made is picked first");
     assert_eq!(parts(&r)[2].1.with, [With { by: By::Cut, part: leaf }], "{}", notice(&r));
 }
+
+/// In 3D a part is picked by any face: the page says which. The tool that was in hand on the drawing is there again.
+#[test]
+fn a_part_is_picked_in_3d_and_the_tool_of_the_drawing_comes_back() {
+    let (mut r, leaf, glass) = rig();
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    let part = |id: &PartId| format!(r#"{{"do":"part","part":"{}"}}"#, id.0);
+    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.cmd(&part(&leaf));
+    assert_eq!(with(&r), [], "a drawing's tool takes no part");
+    r.cmd(r#"{"do":"pick","tool":"subtract"}"#);
+    r.cmd(&part(&leaf));
+    r.cmd(r#"{"do":"part","part":"none"}"#);
+    r.cmd(&part(&leaf));
+    assert!(notice(&r).contains("another part"), "{}", notice(&r));
+    r.cmd(&part(&glass));
+    assert_eq!(with(&r), [With { by: By::Cut, part: glass }], "{}", notice(&r));
+    r.cmd(r#"{"do":"cancel"}"#);
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    assert_eq!(r.pad.chrome().tool, "polyline");
+}

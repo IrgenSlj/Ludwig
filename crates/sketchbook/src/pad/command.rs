@@ -11,7 +11,7 @@ use crate::{Point2, Vec2};
 use ludwig_book::edit;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::Value;
-use ludwig_book::model::{Book, Image, SheetId, SheetKind, Sticky};
+use ludwig_book::model::{Book, Image, PartId, SheetId, SheetKind, Sticky};
 use ludwig_book::pen::{Change, Colour, Dash, Medium, Opacity, Outline, Size};
 use ludwig_book::title::Title;
 use ludwig_material::catalogue::Material;
@@ -61,6 +61,10 @@ pub enum Command {
     },
     /// Tab: the next of the candidates under the pointer.
     Cycle,
+    /// A part picked in 3D, for the tool in hand.
+    Part {
+        part: String,
+    },
     /// Delete what the tool has selected.
     Delete,
     /// The text of the open note as typed; `width` is its widest line in em, measured by the client.
@@ -335,6 +339,7 @@ impl Pad {
                 self.changed.chrome = true;
             }
             Command::Cycle => self.act(&Act::Cycle),
+            Command::Part { part } => self.act(&Act::Part(PartId(part))),
             Command::Delete => self.act(&Act::Delete),
             Command::Text { text, width } => self.act(&Act::Text { text, width }),
             Command::Finish => self.enter(),

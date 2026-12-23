@@ -74,13 +74,14 @@ const INK = [[0.118, 0.125, 0.149, 1], [0.118, 0.125, 0.149, 1]];
 export class Solids {
   /**
    * `parts()` gives the book's parts as the module takes them; `say(text)` tells the person something; `came()` is called
-   * when the module has come and a section waits to be cut; `named()` when the kept views or a view's name have changed.
+   * when the module has come and a section waits to be cut; `named()` when the kept views or a view's name have changed;
+   * `pick(part)` when a part is picked, by its id.
    */
-  constructor(doc, { parts, say, came, named }) {
+  constructor(doc, { parts, say, came, named, pick }) {
     this.canvas = doc.getElementById('solid');
     this.facts = doc.getElementById('solid-facts');
     this.body = doc.body;
-    Object.assign(this, { parts, say, came, named });
+    Object.assign(this, { parts, say, came, named, pick });
     this.views = []; // those in sight
     this.eye = null; // the one last touched
     this.alone = false; // no 2D view is in sight
@@ -542,6 +543,7 @@ export class Solids {
         this.picked = this.json(this.x.solid_pick(...here(e)));
         this.tell();
         this.again();
+        if (this.picked) this.pick(this.picked.part);
       }
     };
     el.addEventListener('pointerup', up);
