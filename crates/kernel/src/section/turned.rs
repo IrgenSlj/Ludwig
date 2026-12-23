@@ -1,13 +1,14 @@
 //! A turned face cut level or through its axis: in circles round the axis, or in its meridian on one side of it or both.
+//! Any other plane is for `slant.rs`.
 
-use super::{Cut, Hit, Unclear};
+use super::{Cut, CutArc, Hit, Unclear};
 use crate::draft::{Meridian, Turned};
 use crate::surface::parallel;
 use ludwig_math::curve::Arc3;
 use ludwig_math::vec::{Dir3, Point3, Vec3};
 
 /// Pieces of one face from a cut to a cut, with the arc each follows.
-pub(super) type Pieces = Vec<([Hit; 2], Option<Arc3>)>;
+pub(super) type Pieces = Vec<([Hit; 2], Option<CutArc>)>;
 
 impl Cut<'_> {
     /// The pieces the plane cuts from a turned face. `fresh` is the first place no edge has; places from there on are
@@ -32,11 +33,11 @@ impl Cut<'_> {
         if let Some(n) = Dir3::new(sideways).filter(|_| through) {
             return self.meridians(t, face, &hits, n, fresh);
         }
-        // Any other plane cuts it in a curve no edge can follow yet, unless it passes by or touches it between its edges.
+        // Any other plane passes by it, touches it between its edges, or cuts it.
         let (low, high) = self.body.reach(f, &self.body.flat(f), n.vec());
         let level = self.plane.origin().to_vec().dot(n.vec());
         if !hits.is_empty() || low < level - tol && level + tol < high {
-            return Err(Unclear::Slanting { face });
+            return self.slanted(t, face, hits, fresh);
         }
         Ok(vec![])
     }
@@ -74,7 +75,8 @@ impl Cut<'_> {
             let [Some(left), Some(right)] = pair else { continue };
             let on = t.axis.to_local(left.at).z;
             let (ends, axis) = if right.leaves { ([left, right], t.axis.z()) } else { ([right, left], -t.axis.z()) };
-            all.push((ends, Arc3::between(t.axis.origin + t.axis.z() * on, axis, ends[0].at, ends[1].at)));
+            let arc = Arc3::between(t.axis.origin + t.axis.z() * on, axis, ends[0].at, ends[1].at);
+            all.push((ends, arc.map(CutArc::Round)));
         }
         Ok(all)
     }
@@ -171,7 +173,7 @@ impl Cut<'_> {
                         let c = circle.center;
                         let way = if *line == 0 { out } else { -out };
                         let center: Point3 = t.axis.origin + way * c.x + z * c.y;
-                        Arc3::between(center, if *ccw { n } else { -n }, ends[0].at, ends[1].at)
+                        Arc3::between(center, if *ccw { n } else { -n }, ends[0].at, ends[1].at).map(CutArc::Round)
                     }
                 };
                 Ok((ends, arc))

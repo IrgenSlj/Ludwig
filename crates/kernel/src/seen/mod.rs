@@ -19,7 +19,7 @@ use crate::section::{CutArc, Unclear};
 use crate::surface::{Flat, SLANT, across, covers, holds, rolled};
 use ludwig_math::area::{Span, loop_crossings};
 use ludwig_math::curve::{Arc3, Circle2, Line2, Plane};
-use ludwig_math::free::Free;
+use ludwig_math::free::{Free, Way};
 use ludwig_math::intersect::{Hits2, LineLine2, circle_circle_2d, line_circle_2d, line_line_2d};
 use ludwig_math::interval::Box3;
 use ludwig_math::num::{atan2, normalize_angle, sin};
@@ -351,13 +351,18 @@ fn crossings(a: &Strand, b: &Strand) -> Vec<Point2> {
         (Some(Bend::Round { circle, .. }), Some(Bend::Round { circle: other, .. })) => {
             Some(circle_circle_2d(circle, other, Tol::RESOLUTION))
         }
-        (Some(oval), other) | (other, Some(oval)) => {
-            let other = match other {
+        _ => {
+            let whole = |s: &Strand| match &s.bend {
                 Some(bend) => bend.whole().map(Other::Oval),
-                None => line(if a.bend.is_none() { a } else { b }).map(Other::Line),
+                None => line(s).map(Other::Line),
             };
-            let (Some(oval), Some(other)) = (oval.whole(), other) else { return vec![] };
-            return oval.meets(&other);
+            return match (whole(a), whole(b)) {
+                (Some(Other::Oval(oval)), Some(other)) | (Some(other), Some(Other::Oval(oval))) => oval.meets(&other),
+                // Only a cut has a cubic, and two cuts split no line.
+                (None, Some(other)) => a.cubic(&other),
+                (Some(other), None) => b.cubic(&other),
+                _ => vec![],
+            };
         }
     };
     match hits {
@@ -463,6 +468,10 @@ impl<'a> Placed<'a> {
                         let lay = |v| to.apply_vec(v);
                         let way = a.way(flat(to.apply_point(a.center)), |v| Vec2::new(lay(v).x, lay(v).y));
                         Bend::Oval(Free::through(ends[0], way, ends[1]))
+                    }
+                    CutArc::Bent(by) => {
+                        let [a, b] = by.map(|p| flat(to.apply_point(p)));
+                        Bend::Oval(Free::through(ends[0], Way::Cubic { a, b }, ends[1]))
                     }
                 });
                 let depth = Depth::Straight([0.0; 2]);

@@ -24,6 +24,40 @@ pub enum Other {
     Oval(Oval),
 }
 
+/// Every place where a cubic, by its ends and the two control points between them, may cross or touch the other.
+pub fn cubic_meets(points: &[Point2; 4], other: &Other) -> Vec<Point2> {
+    // One coordinate of the cubic as a polynomial, its constant first, over -1 to 1.
+    let along = |of: &dyn Fn(Point2) -> f64| {
+        let [p, a, b, q] = points.map(of);
+        let (a, b) = (3.0 * a, 3.0 * b);
+        [p + a + b + q, 3.0 * (q - p) + b - a, 3.0 * (p + q) - a - b, a - b + q - p].map(|c| 0.125 * c)
+    };
+    let mut poly = vec![0.0; 7];
+    match other {
+        Other::Line(l) => {
+            let n = l.dir.vec().perp();
+            poly.truncate(4);
+            poly.copy_from_slice(&along(&|p| (p - l.origin).dot(n)));
+        }
+        Other::Oval(o) => {
+            for w in o.axes().map(|v| v * (1.0 / v.length_squared())) {
+                let own = along(&|p| (p - o.center).dot(w));
+                for (i, a) in own.iter().enumerate() {
+                    for (j, b) in own.iter().enumerate() {
+                        poly[i + j] += a * b;
+                    }
+                }
+            }
+            poly[0] -= 1.0;
+        }
+    }
+    let mut at = vec![];
+    places(&poly, &mut at);
+    let [x, y] = [along(&|p| p.x), along(&|p| p.y)];
+    let value = |c: &[f64; 4], t: f64| c.iter().rev().fold(0.0, |sum, c| sum * t + c);
+    at.into_iter().map(|t| Point2::new(value(&x, t), value(&y, t))).collect()
+}
+
 impl Oval {
     /// The half axes.
     fn axes(&self) -> [Vec2; 2] {

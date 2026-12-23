@@ -3,13 +3,15 @@
 use crate::linked::{Rig, add, frame, iid, p, pid, polyline, rectangle, sid, side};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
-use ludwig_book::model::{By, Definition, How, Place, Turn, WHOLE_TURN, With};
+use ludwig_book::model::{By, Definition, How, Place, SheetKind, Turn, WHOLE_TURN, With};
 use ludwig_book::refs::CurveRef;
-use ludwig_book::{Point2, Vec2};
+use ludwig_book::section::anchor;
+use ludwig_book::{Point2, Point3, Vec2, Vec3};
 use ludwig_engine::section::EdgeKind;
 use ludwig_engine::solids::{Face, Shape};
 use ludwig_geometry::kernel::SectionPlane;
 use ludwig_math::tol::Tol;
+use ludwig_plane::curve::Curve;
 use ludwig_plane::path::{self, Span};
 use std::f64::consts::PI;
 use std::sync::Arc;
@@ -117,6 +119,56 @@ fn a_turned_part_is_cut_along_its_axis() {
     let round: f64 = edges.iter().filter(|e| e.kind == EdgeKind::Arc).map(|e| e.length_mm).sum();
     let straight: f64 = edges.iter().filter(|e| e.kind == EdgeKind::Line).map(|e| e.length_mm).sum();
     assert!((round - 20.0 * PI).abs() < 1e-9 && (straight - 100.0).abs() < 1e-9, "{edges:?}");
+}
+
+/// A cone cut beside its axis draws a hyperbola in its section, as cubics, and the ball on it a circle.
+#[test]
+fn a_cone_with_a_ball_on_it_is_drawn_cut_beside_its_axis() {
+    let mut r = rig(how("knob", 1, WHOLE_TURN));
+    let ball = Span::Arc { to: p(1990.0, 30.0), center: p(2000.0, 30.0), ccw: true };
+    let spans = [
+        Span::Line { to: p(2000.0, 0.0) },
+        Span::Line { to: p(2000.0, 40.0) },
+        ball,
+        Span::Line { to: p(1980.0, 0.0) },
+    ];
+    let spike = path::Path::new(p(1980.0, 0.0), &spans, Tol::RESOLUTION).unwrap();
+    r.edit(vec![Edit::Reshape { sheet: sid("plan"), id: iid("knob"), path: spike }]);
+    // It looks along x from 4 beside the axis.
+    let on = Frame::Plane {
+        origin: Point3::new(2004.0, 0.0, 0.0),
+        u: Vec3::new(0.0, 0.0, 1.0),
+        v: Vec3::new(0.0, 1.0, 0.0),
+    };
+    r.edit(vec![Edit::AddSheet {
+        id: sid("cut"),
+        name: "Cut".into(),
+        kind: SheetKind::Paper,
+        anchor: anchor(&sid("cut"), on),
+    }]);
+    let cuts = r.solids.cuts(&r.book);
+    let cut = cuts.iter().find(|c| c.sheet == sid("cut")).unwrap();
+    assert_eq!(cut.why, None);
+    let of = cut.loops.iter().find(|l| l.part == pid("knob")).unwrap();
+    let mut kinds = [0u32; 3];
+    for curve in of.path.curves() {
+        match curve {
+            // The cone goes from 20 out to 10 over 30.
+            Curve::Free(f) => {
+                for q in (0..=8).map(|i| f.at(f64::from(i) / 8.0)) {
+                    assert!((q.x.hypot(4.0) - (60.0 - q.y) / 3.0).abs() < 2e-6, "{q:?}");
+                }
+                kinds[0] += 1;
+            }
+            Curve::Arc(a) => {
+                assert!((a.radius() - 84f64.sqrt()).abs() < 1e-9 && a.center().distance(p(0.0, 30.0)) < 1e-9);
+                kinds[1] += 1;
+            }
+            _ => kinds[2] += 1,
+        }
+    }
+    // Both sides of the cone, the ball and the foot.
+    assert!(kinds[0] >= 2 && kinds[0].is_multiple_of(2) && kinds[1] >= 1 && kinds[2] >= 1, "{kinds:?}");
 }
 
 /// A board drawn behind the knob's foot is joined to it, and half the room taken out of it leaves half a knob.

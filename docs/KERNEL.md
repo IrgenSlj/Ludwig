@@ -208,11 +208,19 @@ lies level or in one plane with the axis.
 Turned bodies are joined, cut and shared (2026-12-23) with flat faces square to their axis or through it, and with all that is
 round about the same axis: a ball in halves and eighths, a sunk hole, a ring in a cove. Any other part may touch them or stand
 clear, as a leg does under a top with a rounded edge, or a knob on a door. Whether it stands clear is told by its height and its
-distance from the axis (`band.rs`). What would cross a round face at a slant or beside its axis is refused by name until F3, and
+distance from the axis (`band.rs`). What would cross a round face at a slant or beside its axis is refused by name until F3b, and
 so is a cut that leaves a round face with more than four sides.
 
 A plane cuts a turned body level, in circles, or through its axis, in its meridian on one side or both, running over a tip where
-it has to. Any other plane through a turned face gives a curve no edge can follow and is refused by name.
+it has to.
+
+**Any other plane cuts a cone and a ball too** (F3b, 2026-12-23): a ball in a circle, a cone in an ellipse, a parabola or a
+hyperbola, or in two lines through its tip. The open ones are kept as cubics, exact for a parabola and within a millionth of a mm
+for a hyperbola (`section/cone.rs`). A ring's cut is a curve of the fourth degree and is still refused by name.
+
+Evidence: 60,000 random shapes and planes give the area of an independent integral within a millionth of it, a part and the part
+missing from it make up the whole, and every piece lies on its face and in the plane. 60 planes through a cone with a ball on it
+give the loops and lengths of the independent kernel. 2,500 views with the plane inside such shapes agree with rays.
 
 `seen` draws a turned body from any side. It shows its meridian on either side, the highest and
 lowest circles of an arc from the side and the widest and narrowest from above. At a slant (F3) a cone shows two

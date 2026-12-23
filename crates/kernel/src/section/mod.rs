@@ -5,9 +5,10 @@
 //! head has one meaning, and the loops always close.
 //!
 //! A plane level with a cylinder cuts its face in arcs, one upright to it in straight lines, and one that slants in parts
-//! of an ellipse (`slant.rs`). A turned face is cut level, in circles, or
-//! through its axis, in its meridian; any other plane through one is refused too.
+//! of an ellipse (`slant.rs`). A turned face is cut level, in circles, or through its axis, in its meridian. Any other plane
+//! cuts a ball in a circle and a cone in an ellipse or an open curve (`cone.rs`); a ring's is refused.
 
+mod cone;
 mod slant;
 mod turned;
 
@@ -16,7 +17,8 @@ use crate::draft::{Cylinder, Surface};
 use crate::surface::{SLANT, parallel};
 use ludwig_math::area::{Span, loop_area};
 use ludwig_math::curve::{Arc3, Plane};
-use ludwig_math::num::{acos, atan2, cos, sin};
+use ludwig_math::free::Way;
+use ludwig_math::num::{acos, atan2, cos, normalize_angle, sin};
 use ludwig_math::oval::OvalArc;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{MAX_TOL, RESOLUTION, Tol};
@@ -29,6 +31,8 @@ use std::fmt;
 pub enum CutArc {
     Round(Arc3),
     Oval(OvalArc),
+    /// A cubic between the piece's ends, by its two control points.
+    Bent([Point3; 2]),
 }
 
 /// One closed loop of a section. Seen with the plane's normal towards the eye, the solid lies on its left: an outline
@@ -55,7 +59,7 @@ pub enum Unclear {
     /// The plane passes two joined corners of this face within their tolerances, and these say it goes between them
     /// where their places say it does not. Only corners of unlike tolerance can.
     Corners { face: usize },
-    /// The plane cuts this turned face at a slant, or beside its axis.
+    /// The plane cuts this turned face in a curve no piece can follow yet: a ring, in any but its own circles.
     Slanting { face: usize },
     /// The plane goes so nearly along the axis of this cylinder that it cuts it in an ellipse too long to keep.
     Steep { face: usize },
@@ -71,7 +75,7 @@ impl fmt::Display for Unclear {
                 )
             }
             Unclear::Slanting { face } => {
-                write!(f, "the plane cuts the turned face {face} at a slant, or beside its axis")
+                write!(f, "the plane cuts the ring's face {face} at a slant, or beside its axis")
             }
             Unclear::Steep { face } => {
                 write!(f, "the plane goes almost, but not quite, along the axis of the round face {face}")
@@ -144,7 +148,7 @@ impl Body {
                 let found = c.turned(t, face, hits, &mut fresh)?;
                 pieces.resize(fresh, None);
                 for ([from, to], arc) in found {
-                    arcs.extend(arc.map(CutArc::Round));
+                    arcs.extend(arc);
                     let arc = arc.map(|_| arcs.len() - 1);
                     pieces[from.place] = Some(Piece { from: from.at, tol: from.tol, to: to.place, face, arc });
                 }
@@ -255,13 +259,21 @@ impl Cut<'_> {
         // How far from its top it goes through the plane; at its lowest point when that lies a tolerance above.
         let c = (-h / reach).clamp(-1.0, 1.0);
         let half = acos(c);
-        // Two cuts nearer than the resolution are one point, to the last bit: rounding must not swap them.
-        let touches = (PI - half) * arc.circle.radius < RESOLUTION;
+        // Two cuts nearer than the resolution are one point, to the last bit: rounding must not swap them. An arc with both
+        // ends below goes the long way between them, so its cuts are never near.
+        let touches = sides != [false; 2] && (PI - half) * arc.circle.radius < RESOLUTION;
         let hit = |k: usize, up: bool| {
             // The end below. One that lies a little above the plane still counts as below, and is then the nearest cut.
             let end = usize::from(!up);
             let (v, turn) = (ends[end], if up { -1.0 } else { 1.0 });
-            let angle = arc.within(if touches { top + PI } else { top + turn * half });
+            let angle = if touches {
+                arc.within(top + PI)
+            } else if sides == [false; 2] {
+                // From its top back to the one end and on to the other.
+                (normalize_angle(top) + turn * half).clamp(0.0, arc.sweep)
+            } else {
+                arc.within(top + turn * half)
+            };
             let at = self.at_corner(v, arc.at(angle));
             let up_way = (frame.y() * cos(angle) - frame.x() * sin(angle)) * -turn;
             let bend = (frame.x() * cos(angle) + frame.y() * sin(angle)) * (-1.0 / arc.circle.radius);
@@ -350,6 +362,10 @@ fn chain(
     let span = |a: &Option<CutArc>| match a {
         None => Span::Line,
         Some(CutArc::Oval(a)) => Span::Free { way: a.way(cut.to_uv(a.center), own) },
+        Some(CutArc::Bent(by)) => {
+            let [a, b] = by.map(|p| cut.to_uv(p));
+            Span::Free { way: Way::Cubic { a, b } }
+        }
         Some(CutArc::Round(a)) => {
             let f = &a.circle.frame;
             Span::Arc { center: cut.to_uv(f.origin), ccw: f.z().dot(cut.normal()) > 0.0 }

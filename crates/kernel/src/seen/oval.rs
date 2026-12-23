@@ -5,9 +5,9 @@ use super::{Bend, Depth, NEAR, Strand, flat};
 use ludwig_math::curve::Arc3;
 use ludwig_math::free::{Free, Way};
 use ludwig_math::num::{asin, atan2, normalize_angle};
-use ludwig_math::oval::Oval;
+use ludwig_math::oval::{Other, Oval, cubic_meets};
 use ludwig_math::transform::Transform;
-use ludwig_math::vec::{Vec2, Vec3};
+use ludwig_math::vec::{Point2, Vec2, Vec3};
 use std::f64::consts::PI;
 
 /// Whether an arc is seen so nearly edge on that its ellipse is no wider than points are told apart by.
@@ -59,6 +59,19 @@ impl Bend {
                 Way::Ellipse { center, long, ratio, .. } => Some(Oval { center, long, ratio }),
                 Way::Cubic { .. } => None,
             },
+        }
+    }
+}
+
+impl Strand {
+    /// Where a cubic may meet another.
+    pub(super) fn cubic(&self, other: &Other) -> Vec<Point2> {
+        match &self.bend {
+            Some(Bend::Oval(free)) => match free.way() {
+                Way::Cubic { a, b } => cubic_meets(&[free.start(), a, b, free.end()], other),
+                Way::Ellipse { .. } => vec![],
+            },
+            _ => vec![],
         }
     }
 }

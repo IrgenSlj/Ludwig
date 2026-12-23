@@ -2,7 +2,7 @@
 
 use crate::rig::{circle, straight};
 use crate::turns::{about_y, half, outline, ring};
-use ludwig_kernel::{CutArc, Section, Unclear, sweep};
+use ludwig_kernel::{CutArc, Section, sweep};
 use ludwig_math::curve::Plane;
 use ludwig_math::tol::Tol;
 use ludwig_math::transform::{Frame, Transform};
@@ -12,15 +12,16 @@ use std::f64::consts::PI;
 
 const UP: Dir3 = Dir3::Y;
 
-fn close(a: f64, b: f64, within: f64) {
+pub fn close(a: f64, b: f64, within: f64) {
     assert!((a - b).abs() <= within * b.abs().max(1.0), "{a} for {b}");
 }
 
 /// How long the pieces of a section are, arcs along their curve.
-fn length(s: &Section) -> f64 {
+pub fn length(s: &Section) -> f64 {
     let one = |l: &ludwig_kernel::CutLoop, i: usize| match &l.arcs[i] {
         Some(CutArc::Round(a)) => a.sweep * a.circle.radius,
         Some(CutArc::Oval(a)) => a.length(),
+        Some(CutArc::Bent(_)) => unreachable!("not in these cuts"),
         None => l.points[i].distance(l.points[(i + 1) % l.points.len()]),
     };
     s.loops.iter().flat_map(|l| (0..l.points.len()).map(move |i| one(l, i))).sum()
@@ -49,7 +50,7 @@ fn a_ball_is_cut_in_whole_circles() {
         close(length(&s), 10.0 * PI, 1e-13);
     }
     let beside = Plane::new(Point3::new(1.0, 0.0, 0.0), Dir3::X);
-    assert!(matches!(ball.section(&beside), Err(Unclear::Slanting { .. })));
+    close(ball.section(&beside).unwrap().area, 24.0 * PI, 1e-13);
     assert!(ball.section(&Plane::new(Point3::new(6.0, 0.0, 0.0), Dir3::X)).unwrap().loops.is_empty());
 }
 
@@ -126,7 +127,7 @@ proptest! {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { max_global_rejects: 20_000, ..ProptestConfig::with_cases(1000) })]
+    #![proptest_config(ProptestConfig { max_global_rejects: 200_000, ..ProptestConfig::with_cases(1000) })]
 
     /// A plane a hair off the axis, or a hair turned from a border, is cut right or refused by name, never wrong.
     #[test]
@@ -135,6 +136,11 @@ proptest! {
         prop_assume!(!(-2..3).contains(&(aside - turned)));
         // At the tolerance itself some corners count as on the plane and some do not, and the cut goes between them.
         prop_assume!(aside != -6);
+        // Nor may the other border lie so near to straight across that the plane leaves through that.
+        prop_assume!(whole || (angle - PI).abs() > 0.2);
+        // A plane beside the axis enters a part turn through its other border, this far out: nothing is cut before that.
+        let lost = if whole { 0.0 } else { 10f64.powi(aside) / angle.sin().abs() };
+        prop_assume!(lost < 0.2);
         let area = crate::turns::moments(&r).area.abs();
         let body = about_y(&[r], (!whole).then_some(angle)).unwrap().body;
         let sign = |b: bool| if b { 1.0 } else { -1.0 };
@@ -144,7 +150,9 @@ proptest! {
         let plane = Plane::new(Point3::ORIGIN + n * (sign(swap.1) * 10f64.powi(aside)), n);
         if let Ok(s) = body.section(&plane) {
             let sides = s.area / area;
-            prop_assert!((sides - sides.round()).abs() < 1e-3 && sides < 2.1, "{sides}");
+            // A plane beside the axis cuts a little less than the outline on each side.
+            let near = 1e-3 + 0.1 * 10f64.powi(aside) + lost;
+            prop_assert!((sides - sides.round()).abs() < near && sides < 2.1, "{sides}");
         }
     }
 }

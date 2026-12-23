@@ -2,7 +2,7 @@
 //! measures, the same box, the same cuts and the same rest when one is taken out of another.
 #![cfg(feature = "occt")]
 
-use ludwig_geometry::kernel::{KernelAdapter, SectionPlane, ShapeKey};
+use ludwig_geometry::kernel::{CurveKind, KernelAdapter, SectionPlane, ShapeKey};
 use ludwig_geometry::profile::{Curve2, Profile, Segment, SegmentId};
 use ludwig_geometry::units::PositiveDepthMm;
 use ludwig_geometry::{DVec2, DVec3};
@@ -166,4 +166,34 @@ fn turned_solids_are_cut_by_others_as_the_independent_kernel_cuts_them() {
             }
         }
     }
+}
+
+/// Planes at every lean through a cone with half a ball on it: ellipses, parabolas and hyperbolas, and circles. Ours follows
+/// the open ones by more pieces than the other kernel, so the whole length and the number of loops are what is compared. Its
+/// length of an ellipse is a coarse sum: at the 18th plane the perimeter by hand agrees with ours to 13 digits and with it
+/// to 5. So this finds a piece too many or too few; the kernel's own tests hold each piece to its face.
+#[test]
+fn slanting_planes_cut_cones_and_balls_as_the_independent_kernel_has_it() {
+    let line = |from, to| Curve2::Line { from, to };
+    let shape = profile(vec![
+        line(p(0.0, 0.0), p(60.0, 0.0)),
+        line(p(60.0, 0.0), p(20.0, 120.0)),
+        arc(p(20.0, 120.0), p(0.0, 140.0), p(0.0, 120.0), true),
+        line(p(0.0, 140.0), p(0.0, 0.0)),
+    ]);
+    let mut made = both(|k| k.revolve(&shape, &[], [p(0.0, 0.0), p(0.0, 1.0)], None).unwrap());
+    let mut open = 0;
+    for i in 0..60 {
+        let t = f64::from(i);
+        let (round, lean) = (0.37 * t + 0.11, 0.03 + 0.026 * t);
+        let normal = [lean.sin() * round.cos(), lean.cos(), lean.sin() * round.sin()];
+        let plane = SectionPlane { origin: [7.0, 4.0 + 2.2 * t, 5.0], normal };
+        let [ours, theirs] = made.each_mut().map(|(k, s)| k.section(*s, &plane).unwrap());
+        assert_eq!(ours.len(), theirs.len(), "{i}");
+        assert!(ours.iter().all(|l| l.closed), "{i}");
+        open += ours.iter().flat_map(|l| &l.edges).filter(|e| matches!(e.kind, CurveKind::Cubic { .. })).count();
+        let [x, y] = [ours, theirs].map(|s| s.iter().flat_map(|l| &l.edges).map(|e| e.length).sum::<f64>());
+        assert!((x - y).abs() < 1e-3 * y, "{i}: {x} for {y}");
+    }
+    assert!(open > 20, "{open}");
 }

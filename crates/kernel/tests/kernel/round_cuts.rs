@@ -2,7 +2,9 @@
 
 use crate::rig::{Round, arc, circle, moved, rect, round_prism, shuffled, straight};
 use crate::round::{arched, bends, moments, petals};
-use ludwig_kernel::{Body, Counts, CutArc, Draft, Drawing, Fault, Fineness, Section, Source, Surface, Unclear, sweep};
+use ludwig_kernel::{
+    Body, Counts, CutArc, Draft, Drawing, Fault, Fineness, Meridian, Section, Source, Surface, Unclear, sweep,
+};
 use ludwig_math::area::{Span, loop_crossings};
 use ludwig_math::curve::Plane;
 use ludwig_math::sorted::sort_by;
@@ -69,23 +71,45 @@ pub fn cut(b: &Body, plane: &Plane) -> Result<Section, Unclear> {
             let middle = match &l.arcs[i] {
                 None => p.lerp(q, 0.5),
                 Some(CutArc::Round(a)) => {
-                    assert!(a.ends()[0].distance(p) < 3e-6 && a.ends()[1].distance(q) < 3e-6);
-                    a.middle()
-                }
-                // A corner a little off moves farther along it, the more it slants.
-                Some(CutArc::Oval(a)) => {
-                    let far = 3e-6 * a.long.length() / a.short.length();
+                    // The more a plane only grazes a ball, the farther a corner a little off lies from its circle.
+                    let far = match b.face_surface(l.faces[i]).unwrap() {
+                        Surface::Turned(t) if let Meridian::Arc { circle, .. } = &t.meridian => {
+                            3e-6 * (circle.radius / a.circle.radius).max(1.0)
+                        }
+                        _ => 3e-6,
+                    };
                     assert!(
                         a.ends()[0].distance(p) < far && a.ends()[1].distance(q) < far,
                         "{a:?} from {p:?} to {q:?}"
                     );
                     a.middle()
                 }
+                // A corner a little off moves farther along it, the more it slants, and the flatter a cone lies.
+                Some(CutArc::Oval(a)) => {
+                    let flat = match b.face_surface(l.faces[i]).unwrap() {
+                        Surface::Turned(t) if let Meridian::Line(m) = &t.meridian => m.dir.vec().y.abs(),
+                        _ => 1.0,
+                    };
+                    let far = 3e-6 / flat * a.long.length() / a.short.length();
+                    assert!(
+                        a.ends()[0].distance(p) < far && a.ends()[1].distance(q) < far,
+                        "{a:?} from {p:?} to {q:?}"
+                    );
+                    a.middle()
+                }
+                Some(CutArc::Bent([a, b])) => p.lerp(q, 0.5).lerp(a.lerp(*b, 0.5), 0.75),
             };
             let off = match b.face_surface(l.faces[i]).unwrap() {
                 Surface::Plane(f) => f.signed_distance(middle),
                 Surface::Cylinder(c) => c.axis.to_uv(middle).to_vec().length() - c.radius,
-                Surface::Turned(_) => unreachable!("nothing here is turned"),
+                Surface::Turned(t) => {
+                    let l = t.axis.to_local(middle);
+                    let q = Point2::new(l.x.hypot(l.y), l.z);
+                    match &t.meridian {
+                        Meridian::Line(m) => m.signed_distance(q),
+                        Meridian::Arc { circle, .. } => q.distance(circle.center) - circle.radius,
+                    }
+                }
             };
             assert!(off.abs() < 3e-6 && plane.signed_distance(middle).abs() < 3e-6, "piece {i} of {l:?}");
         }

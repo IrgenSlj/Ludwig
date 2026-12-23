@@ -140,10 +140,11 @@ fn ball() -> impl Strategy<Value = Round> {
 proptest! {
     #![proptest_config(ProptestConfig { max_global_rejects: 20_000, ..ProptestConfig::with_cases(20) })]
 
-    /// Shapes of straight sides, and parts of a ball, seen from any height.
+    /// Shapes of straight sides, and parts of a ball, seen from any height, some cut by the plane of the view.
     #[test]
     fn cones_and_balls_seen(
         r in prop_oneof![outline(), ball()], way in 0.0..6.2f64, up in -1.5..1.5f64, place in place(),
+        from in prop_oneof![Just(30.0), -3.0..3.0f64],
     ) {
         let flat = |(_, s): &((f64, f64), Span)| matches!(s, Span::Line) || matches!(s, Span::Arc { center, .. } if center.x == 0.0);
         if !r.iter().all(flat) {
@@ -151,10 +152,10 @@ proptest! {
         }
         let Ok(made) = about_y(std::slice::from_ref(&r), None) else { return Err(TestCaseError::reject("no solid")) };
         let z = Dir3::new(Vec3::new(up.cos() * way.cos(), up.sin(), -up.cos() * way.sin())).unwrap();
-        let own = Frame::new(Point3::new(0.0, 0.5, 0.0) + z * 30.0, z, Dir3::new(Vec3::new(0.0, 1.0, 0.0).cross(z.vec())));
+        let own = Frame::new(Point3::new(0.0, 0.5, 0.0) + z * from, z, Dir3::new(Vec3::new(0.0, 1.0, 0.0).cross(z.vec())));
         let there = Frame::new(place.apply_point(own.origin), place.apply_dir(own.z()), Some(place.apply_dir(own.x())));
         let tight = |q: Point2| q.x.abs() < 0.5;
-        sees(&made.body, &place, &own, &there, Fineness { bow: 2e-3, turn: 0.1 }, &tight, &|| format!("{r:?} way {way:?} up {up}"))?;
+        sees(&made.body, &place, &own, &there, Fineness { bow: 2e-3, turn: 0.1 }, &tight, &|| format!("{r:?} way {way:?} up {up} from {from}"))?;
     }
 
     #[test]

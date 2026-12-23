@@ -220,7 +220,7 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   below it. Two slopes that meet in a corner on the plane part or join by the side taken. Slices between all corner
   heights of 256 turned prisms add up to their volumes.
 - **Refused by name:** a plane past two joined corners of unlike tolerance that count as below and above while they lie
-  the other way round. A plane that slants through a turned face, or runs within 1 in 10,000 along a cylinder's axis.
+  the other way round. A plane that slants through a ring's face, or runs within 1 in 10,000 along a cylinder's axis.
 - **With arcs (S1).** An arc with both ends on one side is cut twice or not at all, by the height of its top or lowest
   point. Two cuts nearer than the resolution are one point, so rounding cannot swap them. Edges that leave one corner
   are ordered by where each is a resolution higher up: two arcs may both start out level, and then slopes say nothing.
@@ -229,6 +229,17 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** deciding each edge by itself, which leaves loops open at a corner on the plane. Moving the plane a
   little, which measures another section than the one asked for.
 - **Would reverse:** a drawing rule that needs both sides of the plane at once. Then the caller takes both cuts.
+
+## An open cut of a cone is kept as cubics (F3b, 2026-12-23)
+
+- **Decision:** a cone cut at a slant gives an ellipse by its own numbers, or a parabola or hyperbola as a chain of cubics through
+  points of the curve with its own tangents: exact for a parabola, within 1e-6 mm for a hyperbola.
+- **Why:** the 2D side, its snaps, DXF and PDF know cubics already. A conic arm of its own would touch each of them for a curve
+  that is seen only in sections.
+- **Evidence:** [KERNEL](../KERNEL.md#k3b-turned-solids). On a cone 300 wide a hyperbola takes 16 pieces when cut 100 from the axis and 74
+  at a ten-thousandth of a mm.
+- **Rejected:** one wide limit of a hundredth of a mm for fewer pieces: a dimension taken on the cut would show it.
+- **Would reverse:** joins whose edge is such a curve (then the body needs the conic itself), or files that must keep it as one.
 
 ## Cones, balls and rings are one surface (K3b, 2026-12-23)
 

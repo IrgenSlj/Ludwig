@@ -140,6 +140,11 @@ pub enum CurveKind {
         long: [f64; 3],
         short: [f64; 3],
     },
+    /// By its two control points: it leaves its start towards the near one and comes to its end from the far one.
+    Cubic {
+        near: [f64; 3],
+        far: [f64; 3],
+    },
     Other(String),
 }
 
@@ -149,6 +154,7 @@ impl CurveKind {
             Self::Line => "line",
             Self::Circle => "circle",
             Self::Ellipse { .. } => "ellipse",
+            Self::Cubic { .. } => "cubic",
             Self::Other(s) => s,
         }
     }

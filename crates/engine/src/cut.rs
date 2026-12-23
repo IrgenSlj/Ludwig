@@ -55,7 +55,7 @@ impl Solids {
         let plane = SectionPlane { origin: [origin.x, origin.y, origin.z], normal: [into.x, into.y, into.z] };
         let section = self.section_of(&plane, through)?;
         if !section.exact {
-            return Err(Refusal::new("not_exact", "the cut has a curve that is no line, arc or ellipse"));
+            return Err(Refusal::new("not_exact", "the cut has a curve that is no line, arc, ellipse or cubic"));
         }
         let loops = section.loops.iter().map(|l| {
             let path = path(l, frame)
@@ -97,6 +97,7 @@ fn path(of: &CutLoop, frame: &Frame) -> Option<Path> {
                 let ratio = short.length() / long.length();
                 Span::Free { way: Way::Ellipse { center: on(c)?, long, ratio, ccw: long.cross(short) > 0.0 }, to }
             }
+            (EdgeKind::Cubic { near, far }, _) => Span::Free { way: Way::Cubic { a: on(near)?, b: on(far)? }, to },
             _ => Span::Line { to },
         });
     }

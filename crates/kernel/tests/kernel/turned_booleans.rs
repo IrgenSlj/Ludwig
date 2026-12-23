@@ -165,7 +165,8 @@ fn agrees(
             prop_assert!(may(e), "{e}: {first:?} after {taken:?}, with {u:?}");
         }
         let (a, b) = (now.measures().volume, tool.measures().volume);
-        let near = |x: f64, y: f64| (x - y).abs() < 1e-8 * (a + b);
+        // A face of some square mm that lies a hundredth of the resolution off, kilometres from the origin, is right.
+        let near = |x: f64, y: f64| (x - y).abs() < 1e-8 * (a + b) + 1e-5;
         if let [Ok(union), _, Ok(common)] = &all {
             prop_assert!(near(union + common, a + b), "{union}, {common} of {a}, {b}: {first:?} {taken:?} {u:?}");
         }

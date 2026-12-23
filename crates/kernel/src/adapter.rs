@@ -1,6 +1,7 @@
 //! This kernel behind Ludwig's 3D seam. A shape is a body with what made each face, as far as that is known.
 //!
-//! What it cannot do yet it says: cuts and sections that slant to a round face, and reading an exchange file, are `Unsupported`.
+//! What it cannot do yet it says: joins that slant to a round face, sections that slant to a ring's, and reading an exchange
+//! file, are `Unsupported`.
 
 use crate::body::Body;
 use crate::boolean::{Join, Joined, Operand, Refusal, join};
@@ -23,7 +24,7 @@ use ludwig_geometry::profile::{Curve2, Profile};
 use ludwig_geometry::units::{LengthUnit, PositiveDepthMm};
 use ludwig_math::area::Span;
 use ludwig_math::curve::{Arc3, Plane};
-use ludwig_math::free::Way;
+use ludwig_math::free::{Free, Way};
 use ludwig_math::tol::{RESOLUTION, Tol};
 use ludwig_math::transform::{Frame, Transform};
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
@@ -334,6 +335,16 @@ impl KernelAdapter for SolidKernel {
                     length: arc.length(),
                     ..line(*a, *b)
                 },
+                Some(CutArc::Bent(by)) => {
+                    let flat = |p: Point3| Plane::new(*a, normal).to_uv(p);
+                    let way = Way::Cubic { a: flat(by[0]), b: flat(by[1]) };
+                    EdgeInfo {
+                        kind: CurveKind::Cubic { near: xyz(by[0]), far: xyz(by[1]) },
+                        mid: xyz(a.lerp(*b, 0.5).lerp(by[0].lerp(by[1], 0.5), 0.75)),
+                        length: Free::through(flat(*a), way, flat(*b)).length(),
+                        ..line(*a, *b)
+                    }
+                }
             };
             SectionLoop { closed: true, edges: pieces.map(piece).collect() }
         };

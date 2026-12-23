@@ -4,7 +4,7 @@ use crate::round_booleans::{Upright, free, how, place, whole};
 use ludwig_kernel::{Body, CutArc, CutLoop, Fineness, Join, Seen, Unseen, join, seen};
 use ludwig_math::area::Span;
 use ludwig_math::curve::Plane;
-use ludwig_math::free::Free;
+use ludwig_math::free::{Free, Way};
 use ludwig_math::transform::{Frame, Transform};
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec2, Vec3};
 use proptest::prelude::*;
@@ -143,6 +143,7 @@ fn section_lines(b: &Body, own: &Frame) -> Vec<Seen> {
                     let lay = |v: Vec3| Vec2::new(v.dot(own.x().vec()), v.dot(own.y().vec()));
                     Span::Free { way: a.way(flat(a.center), lay) }
                 }
+                Some(CutArc::Bent([a, b])) => Span::Free { way: Way::Cubic { a: flat(a), b: flat(b) } },
             },
             hidden: false,
         };
@@ -182,7 +183,8 @@ pub fn sees(
             (Top::Face { face: f, .. }, Top::Face { face: g, .. }) => f == g,
             (a, b) => a == b,
         };
-        if ![(ASIDE, a), (-ASIDE, b)].iter().all(|(s, far)| alike(rays.top(m + w * (s * 0.01)), *far)) {
+        let nearer = |s: f64, far: Top| [0.01, 0.1, 0.3, 0.6].iter().all(|k| alike(rays.top(m + w * (s * k)), far));
+        if !(nearer(ASIDE, a) && nearer(-ASIDE, b)) {
             continue;
         }
         // A face may go on round a line of its own: there the depth jumps.

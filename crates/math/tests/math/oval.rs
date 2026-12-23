@@ -1,6 +1,7 @@
 use ludwig_math::curve::Line2;
+use ludwig_math::free::{Free, Way};
 use ludwig_math::num::{cos, sin};
-use ludwig_math::oval::{Other, Oval, OvalArc};
+use ludwig_math::oval::{Other, Oval, OvalArc, cubic_meets};
 use ludwig_math::vec::{Dir2, Point2, Point3, Vec2, Vec3};
 use proptest::prelude::*;
 use std::f64::consts::{PI, TAU};
@@ -99,5 +100,33 @@ fn a_piece_in_space_is_as_long_as_its_integral() {
         assert!((arc.length() / want - 1.0).abs() < 1e-12, "{} for {want}", arc.length());
         let [p, q] = arc.ends();
         assert!(p.distance(arc.at(from)) < 1e-12 && q.distance(arc.at(from + sweep)) < 1e-12);
+    }
+}
+
+proptest! {
+    /// Every place where a cubic passes a line or an ellipse, seen by walking along it, is among those found, and each
+    /// of them lies on it.
+    #[test]
+    fn a_cubic_meets_all_it_passes(
+        p in prop::array::uniform4((-9.0..9.0f64, -9.0..9.0f64)), c in (-3.0..3.0f64, -3.0..3.0f64), long in 1.0..6.0f64,
+        turn in 0.0..6.2f64, ratio in 0.2..1.0f64, line in any::<bool>(),
+    ) {
+        let p = p.map(|(x, y)| Point2::new(x, y));
+        let (center, v) = (Point2::new(c.0, c.1), Vec2::new(turn.cos(), turn.sin()));
+        let other = if line {
+            Other::Line(Line2 { origin: center, dir: Dir2::new(v).unwrap() })
+        } else {
+            Other::Oval(Oval { center, long: v * long, ratio })
+        };
+        let free = Free::through(p[0], Way::Cubic { a: p[1], b: p[2] }, p[3]);
+        let found = cubic_meets(&p, &other);
+        for q in &found {
+            prop_assert!(free.nearest(*q).1.distance(*q) < 1e-6, "{q:?}");
+        }
+        let walk: Vec<Point2> = (0..=2000).map(|i| free.at(f64::from(i) / 2000.0)).collect();
+        for w in walk.windows(2).filter(|w| (off(&other, w[0]) > 0.0) != (off(&other, w[1]) > 0.0)) {
+            let near = |q: &&Point2| q.distance(w[0]).min(q.distance(w[1])) <= w[0].distance(w[1]) + 1e-9;
+            prop_assert!(found.iter().filter(near).any(|q| off(&other, *q).abs() < 1e-9), "{w:?} {found:?}");
+        }
     }
 }

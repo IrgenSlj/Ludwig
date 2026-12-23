@@ -253,7 +253,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
   What a person draws beside the lines is theirs.
 - **The side.** The line runs from its first point to its second, and the section is seen from the right of it, x along the line and y up. It
   shows what lies on the plane and to the left of it.
-- **No stale line.** Where the engine can't cut exactly (a slant through a cone or a ball), the section is empty and says why.
+- **No stale line.** Where the engine can't cut exactly (a slant through a ring), the section is empty and says why.
 - **Not yet:** the line of the section is not marked on the figure it was cut from, and a cut has no hatch, as a part has no material yet.
 - **Rejected:** the cut made when a page is painted (the pad, the CLI and the files would each need the engine, and a dimension would have
   nothing to stand on); a view that holds the plane (two views of one section would be two sections).
@@ -317,8 +317,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
   lines", one for the project, so one tap shows or hides them everywhere.
 - **Width in its own figure.** The lines of sections and elevations are as wide there as on paper at the finest standard scale at which the
   whole is within 150 mm. They were 0.50 mm of the model before, which nobody sees on a house. A page keeps their own width.
-- **At a slant (F3):** ellipses for circles, a cone's two sides, a ball's outline. **Refused by name:** a ring, and a cone or a ball where the
-  view's plane cuts it.
+- **At a slant (F3):** ellipses for circles, a cone's two sides, a ball's outline. **Refused by name:** a ring.
 - **Evidence:** `crates/kernel/tests/kernel/seen.rs` and `seen_round.rs`, `crates/engine/tests/engine/elevations.rs`, `tools/pad-check/elevation.mjs`.
 - **Rejected:** the four sides of the model given at once (a plan at an angle has other sides, and each costs its lines in the book); lines
   taken from the 3D view's triangles (no arcs, and no names to measure on).

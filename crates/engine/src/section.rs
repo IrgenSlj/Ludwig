@@ -33,6 +33,11 @@ pub enum EdgeKind {
         long: [f64; 3],
         short: [f64; 3],
     },
+    /// By its two control points, the one its start points to first.
+    Cubic {
+        near: [f64; 3],
+        far: [f64; 3],
+    },
     /// A curve the section reports without an analytic form; its polyline
     /// passes through three exact points only.
     Other,
@@ -149,7 +154,7 @@ fn same_plane(a: &SectionPlane, b: &SectionPlane) -> bool {
     a.normal == b.normal && along(a) == along(b)
 }
 
-/// Whether the loops are what a cut by `world` must be: closed, of lines, arcs and parts of ellipses, with every point
+/// Whether the loops are what a cut by `world` must be: closed, of lines, arcs, parts of ellipses and cubics, with every point
 /// on the plane.
 fn is_exact(loops: &[CutLoop], world: &SectionPlane) -> bool {
     let (n, o) = (DVec3::from_array(world.normal), DVec3::from_array(world.origin));
@@ -203,6 +208,13 @@ fn world_edge(
             center: Some(p(c)),
             points: ellipse_points(c, [long, short], e.start, e.mid).into_iter().map(p).collect(),
         },
+        (&CurveKind::Cubic { near, far }, ..) => CutEdge {
+            kind: EdgeKind::Cubic { near: p(near), far: p(far) },
+            length_mm: e.length,
+            radius_mm: None,
+            center: None,
+            points: cubic_points([e.start, near, far, e.end]).into_iter().map(p).collect(),
+        },
         _ => CutEdge {
             kind: EdgeKind::Other,
             length_mm: e.length,
@@ -235,6 +247,16 @@ fn ellipse_points(center: [f64; 3], axes: [[f64; 3]; 2], start: [f64; 3], mid: [
     let from = angle(start);
     let sweep = 2.0 * (angle(mid) - from).rem_euclid(std::f64::consts::TAU);
     walk(long.length(), sweep, |a| c + long * (from + a).cos() + short * (from + a).sin())
+}
+
+/// Points of a cubic so near each other that no chord leaves it by more than an arc's may: that is an eighth of the step
+/// squared times how fast its speed changes.
+fn cubic_points(of: [[f64; 3]; 4]) -> Vec<[f64; 3]> {
+    let [p, a, b, q] = of.map(DVec3::from_array);
+    let turns = 6.0 * (p - 2.0 * a + b).length().max((a - 2.0 * b + q).length());
+    let n = ((turns / (8.0 * ARC_CHORD_MM)).sqrt().ceil() as usize).clamp(1, ARC_MAX_SEGMENTS);
+    let at = |t: f64| p.lerp(a, t).lerp(a.lerp(b, t), t).lerp(a.lerp(b, t).lerp(b.lerp(q, t), t), t).to_array();
+    (0..=n).map(|i| at(i as f64 / n as f64)).collect()
 }
 
 /// Points at even steps of a sweep, none of whose chords leaves a curve that bends no faster than this radius.
@@ -274,7 +296,7 @@ fn dimensions(loops: &[CutLoop]) -> Vec<Dimension> {
                         });
                     }
                 }
-                EdgeKind::Ellipse { .. } | EdgeKind::Other => {}
+                EdgeKind::Ellipse { .. } | EdgeKind::Cubic { .. } | EdgeKind::Other => {}
             }
         }
     }
