@@ -36,6 +36,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("title_block", &["studio", "project", "drawn_by", "number", "revision", "date", "title", "remove"]),
     ("print_look", &["look", "rest", "but", "name", "legend", "remove"]),
     ("layer", &["layer", "name", "kind", "weight", "dash", "colour", "hidden", "locked", "items", "view", "remove"]),
+    ("view", &["kept", "stand", "name", "remove"]),
     ("place_view", &["figure", "scale", "middle", "within", "view"]),
     ("make_block", &["items", "base", "name"]),
     ("place_block", &["block", "at", "degrees", "size", "mirrored", "type", "values"]),
@@ -104,6 +105,14 @@ const FIELDS: &[(&str, &str)] = &[
         r#"{"type":"string","minLength":1,"description":"The id of a placed view on this sheet. Curves and points (a, b, c) are then those of the figure it shows, in model mm; a dimension's line stays on the page. For a layer: change only whether this view shows it."}"#,
     ),
     (
+        "kept",
+        r#"{"type":"string","minLength":1,"description":"The name of a view of the solids that the project keeps: a new one with stand, or one kept before."}"#,
+    ),
+    (
+        "stand",
+        r#"{"type":"object","properties":{"middle":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"The point of the model in the middle of the view, x, y, z in mm; z is up."},"turn":{"type":"number","description":"Degrees the eye stands round the upright axis from +x: -90 looks along +y."},"tilt":{"type":"number","minimum":-90,"maximum":90,"description":"Degrees the eye stands above the middle: 90 looks straight down."},"height":{"type":"number","exclusiveMinimum":0,"description":"How many mm of the model show from top to bottom, at the middle."},"perspective":{"type":"boolean","description":"Omit for a parallel view."}},"required":["middle","turn","tilt","height"],"additionalProperties":false,"description":"Where the solids are looked at from."}"#,
+    ),
+    (
         "middle",
         r##"{"$ref":"#/$defs/ref","description":"Where the middle goes: of what a placed figure shows, in paper mm; of a label's box, in the sheet's units."}"##,
     ),
@@ -138,7 +147,7 @@ const FIELDS: &[(&str, &str)] = &[
     ("title", r#"{"type":"string","minLength":1,"description":"What the drawing shows. It is the sheet's name."}"#),
     (
         "remove",
-        r#"{"type":"boolean","description":"Take the title block off this page; or remove the layer, whose items stay as they look; or the print look, once no page prints in it; or the named value or the type, once no copy uses it."}"#,
+        r#"{"type":"boolean","description":"Take the title block off this page; or remove the layer, whose items stay as they look; or the print look, once no page prints in it; or the kept view; or the named value or the type, once no copy uses it."}"#,
     ),
     (
         "weights",
@@ -151,7 +160,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "name",
-        r#"{"type":"string","minLength":1,"description":"What the part, the block, the section or the figure is called; which named value; another name for the layer or the print look."}"#,
+        r#"{"type":"string","minLength":1,"description":"What the part, the block, the section or the figure is called; which named value; another name for the layer, the print look or the kept view."}"#,
     ),
     (
         "origins",

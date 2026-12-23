@@ -92,6 +92,13 @@ pub extern "C" fn solid_view(kind: u32, a: f64, b: f64, c: f64) -> u32 {
     }))
 }
 
+/// Where the view stands ([`Host::stand`]); its length.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_stand() -> u32 {
+    put(HOST.with(|h| h.borrow().stand()))
+}
+
 /// The face under a point of the screen ([`Host::pick`]); its length, 0 for none.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

@@ -17,6 +17,7 @@ mod family;
 mod figure;
 mod group;
 mod import;
+mod kept_view;
 mod label;
 mod layers;
 mod move_edge;

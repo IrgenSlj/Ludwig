@@ -43,6 +43,7 @@ use crate::instrument::{Scope, Shown};
 use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
 use ludwig_book::edit::Edit;
+use ludwig_book::eye::EyeId;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::{Ink, LayerId};
@@ -172,6 +173,11 @@ impl Ids {
     /// A fresh id for a print look of `book`.
     pub fn print(&mut self, book: &Book) -> PrintId {
         PrintId(self.free(|id| book.print(&PrintId(id.into())).is_none()))
+    }
+
+    /// A fresh id for a kept view of `book`.
+    pub fn eye(&mut self, book: &Book) -> EyeId {
+        EyeId(self.free(|id| book.eye(&EyeId(id.into())).is_none()))
     }
 
     fn free(&mut self, free: impl Fn(&str) -> bool) -> String {

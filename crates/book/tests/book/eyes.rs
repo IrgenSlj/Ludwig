@@ -1,0 +1,97 @@
+//! Kept views (W2a): a place to look at the solids from is named, kept in the book, changed and taken back like the rest
+//! of it. A book without one keeps its bytes.
+
+use ludwig_book::Point3;
+use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, merge, undo};
+use ludwig_book::eye::{EyeDef, EyeId, Stand};
+use ludwig_book::inspect::Changes;
+use ludwig_book::model::Book;
+
+fn st(nonce: u32) -> Stamp {
+    Stamp { nonce, at_ms: 1_797_000_000_000 }
+}
+
+fn eid(id: &str) -> EyeId {
+    EyeId(id.into())
+}
+
+const STREET: Stand =
+    Stand { middle: Point3::new(3000.0, 2000.1, 1600.0), turn: 239.9, tilt: 0.0, height: 6543.21, perspective: true };
+
+fn def(name: &str) -> EyeDef {
+    EyeDef { name: name.into(), stand: STREET }
+}
+
+fn add(id: &str, name: &str) -> Edit {
+    Edit::AddEye { id: eid(id), def: def(name) }
+}
+
+#[test]
+fn a_view_is_kept_changed_removed_and_taken_back() {
+    let (mut book, mut h) = (Book::new("Eyes"), History::default());
+    let bare = book.to_json();
+    assert!(!bare.contains("eyes"), "a book without one keeps its bytes");
+    commit(&mut book, &mut h, vec![add("a", "From the street")], st(1)).unwrap();
+    let text = book.to_json();
+    let kept = r#""name":"From the street","stand":{"middle":[3000.0,2000.1,1600.0],"turn":239.9,"tilt":0.0,"height":6543.21,"perspective":true}"#;
+    assert!(text.contains(kept), "{text}");
+    assert_eq!(Book::from_json(&text).unwrap(), book, "every number comes back as it was");
+    assert_eq!(book.eye_named(" from THE street ", None).unwrap().id(), eid("a"));
+
+    let from_above = Stand { tilt: 90.0, perspective: false, ..STREET };
+    let above = EyeDef { name: "Roof".into(), stand: from_above };
+    commit(&mut book, &mut h, vec![Edit::SetEye { id: eid("a"), def: above.clone() }], st(2)).unwrap();
+    assert_eq!(book.eye(&eid("a")).unwrap().def, above);
+    commit(&mut book, &mut h, vec![Edit::DeleteEye { id: eid("a") }], st(3)).unwrap();
+    assert_eq!((book.live_eyes().count(), book.eye_named("Roof", None)), (0, None));
+    assert!(undo(&mut book, &mut h, st(4)));
+    assert_eq!(book.eye_named("Roof", None).unwrap().def, above);
+    assert!(undo(&mut book, &mut h, st(5)) && undo(&mut book, &mut h, st(6)));
+    assert_eq!(book.live_eyes().count(), 0);
+}
+
+#[test]
+fn a_view_that_cannot_be_looked_from_is_refused() {
+    let (mut book, mut h) = (Book::new("Eyes"), History::default());
+    commit(&mut book, &mut h, vec![add("a", "Street")], st(1)).unwrap();
+    let was = book.clone();
+    let mut refused = |edit: Edit| {
+        let said = commit(&mut book, &mut h, vec![edit], st(2)).unwrap_err();
+        assert_eq!(book, was);
+        said
+    };
+    assert_eq!(refused(add("a", "Other")), EditError::Exists("a".into()));
+    let named = EditError::Invalid("another kept view has that name");
+    assert_eq!(refused(add("b", "street")), named);
+    assert_eq!(refused(add("b", "  ")), EditError::Invalid("a kept view needs a name"));
+    assert_eq!(refused(Edit::SetEye { id: eid("b"), def: def("B") }), EditError::NoEye(eid("b")));
+    assert_eq!(refused(Edit::DeleteEye { id: eid("b") }), EditError::NoEye(eid("b")));
+    for stand in [
+        Stand { height: 0.0, ..STREET },
+        Stand { height: f64::INFINITY, ..STREET },
+        Stand { tilt: 90.5, ..STREET },
+        Stand { turn: f64::NAN, ..STREET },
+        Stand { middle: Point3::new(f64::NAN, 0.0, 0.0), ..STREET },
+    ] {
+        let def = EyeDef { name: "B".into(), stand };
+        assert!(matches!(refused(Edit::AddEye { id: eid("b"), def }), EditError::Invalid(_)), "{stand:?}");
+    }
+}
+
+#[test]
+fn views_kept_apart_are_both_there_after_a_merge_and_a_change_names_them() {
+    let (mut one, mut h) = (Book::new("Eyes"), History::default());
+    commit(&mut one, &mut h, vec![add("a", "Street")], st(1)).unwrap();
+    let (before, mut other, mut theirs) = (one.clone(), one.clone(), History::default());
+    commit(&mut one, &mut h, vec![add("b", "Garden")], st(2)).unwrap();
+    commit(&mut other, &mut theirs, vec![add("c", "Roof")], st(3)).unwrap();
+    let mut joined = one.clone();
+    assert_eq!(merge(&mut joined, &other), 1);
+    let mut back = other.clone();
+    merge(&mut back, &one);
+    let names = |b: &Book| b.live_eyes().map(|e| e.def.name.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&joined).len(), 3);
+    assert_eq!(joined, back, "in whatever order they are joined");
+    assert_eq!(Changes::between(&before, &one, "none").views, ["Garden"]);
+    assert_eq!(one.of_parts().eyes, one.eyes, "3D gets them with the parts");
+}

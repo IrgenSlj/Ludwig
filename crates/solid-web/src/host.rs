@@ -1,6 +1,7 @@
 //! What the exports do: one book's solids and one view of them, with the answers in the forms a page reads. Facts go
 //! out as JSON, and what a graphics buffer takes as bytes.
 
+use ludwig_book::eye::Stand;
 use ludwig_book::json::{self, Out, ToJson};
 use ludwig_book::model::{Book, PartId};
 use ludwig_engine::solids::{Face, Placed, Solids};
@@ -11,6 +12,8 @@ pub struct Host {
     solids: Solids,
     /// What the parts are called, in the solids' order.
     names: Vec<String>,
+    /// The kept views: what each is called and where it stands.
+    eyes: Vec<(String, Stand)>,
     /// The parts built anew that no report has told of yet: a cut follows the book too.
     anew: Vec<PartId>,
     /// The last question [`Host::cut`] was asked, and its answer.
@@ -21,7 +24,14 @@ pub struct Host {
 impl Default for Host {
     fn default() -> Self {
         let solids = Solids::new(Box::new(SolidKernel::default()));
-        Self { solids, names: Vec::new(), anew: Vec::new(), cut: Default::default(), view: View::new(1.0, 1.0) }
+        Self {
+            solids,
+            names: Vec::new(),
+            eyes: Vec::new(),
+            anew: Vec::new(),
+            cut: Default::default(),
+            view: View::new(1.0, 1.0),
+        }
     }
 }
 
@@ -48,25 +58,30 @@ pub enum Move {
     Fit,
     /// To a place, all of the solids in sight.
     Stand(From),
+    /// To the kept view at a place in the report's list.
+    Kept(usize),
 }
 
 impl Move {
     /// By the number the page sends (`apps/pad/solid.js`, `MOVE`).
     pub fn of(kind: u32, a: f64, b: f64, c: f64) -> Option<Self> {
+        // A place in a list, as the page counts it.
+        let nth = |n: f64| (n >= 0.0 && n.fract() == 0.0).then_some(n as usize);
         Some(match kind {
             0 => Move::Orbit { dx: a, dy: b },
             1 => Move::Pan { dx: a, dy: b },
             2 => Move::Zoom { x: a, y: b, by: c },
             3 => Move::Resize { width: a, height: b },
             4 => Move::Fit,
-            5 => Move::Stand(*From::ALL.iter().enumerate().find(|(i, _)| *i as f64 == a)?.1),
+            5 => Move::Stand(*From::ALL.get(nth(a)?)?),
+            6 => Move::Kept(nth(a)?),
             _ => return None,
         })
     }
 }
 
 impl Host {
-    /// Follows the book in `text` (`Book::of_parts` is enough of it): the parts as JSON, and which were built anew. A
+    /// Follows the book in `text` (`Book::of_parts` is enough of it): the parts as JSON, which were built anew, and the names of the kept views. A
     /// book that does not read leaves the solids as they were.
     pub fn follow(&mut self, text: &[u8]) -> Result<String, String> {
         self.read(text)?;
@@ -93,7 +108,13 @@ impl Host {
             }
         }
         self.names = book.parts.iter().filter(|p| !p.meta.deleted).map(|p| p.def.name.clone()).collect();
+        self.eyes = book.live_eyes().map(|e| (e.def.name.clone(), e.def.stand)).collect();
         Ok(book)
+    }
+
+    /// Where the view stands now, as JSON (`ludwig_book::eye::Stand`), for the book to keep.
+    pub fn stand(&self) -> String {
+        json::to_string(&self.view.kept())
     }
 
     /// The mesh of the part at `i`, little endian: how many corners, triangle indices and line ends it has, each a
@@ -121,6 +142,11 @@ impl Host {
             Move::Resize { width, height } => self.view.resize(width, height),
             Move::Fit => self.view.fit(self.solids.parts()),
             Move::Stand(at) => self.view.stand(at, self.solids.parts()),
+            Move::Kept(i) => {
+                if let Some((_, stand)) = self.eyes.get(i) {
+                    self.view.look_from(stand);
+                }
+            }
         }
     }
 
@@ -174,7 +200,8 @@ impl ToJson for Report<'_> {
             }
         };
         let rows: Vec<Row> = self.host.names.iter().enumerate().map(of).collect();
-        out.obj().field("parts", &rows);
+        let eyes: Vec<&String> = self.host.eyes.iter().map(|(name, _)| name).collect();
+        out.obj().field("parts", &rows).field("views", &eyes);
     }
 }
 

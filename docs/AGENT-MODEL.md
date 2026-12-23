@@ -120,6 +120,8 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   label goes on the page that shows it, since a view shows no text.
 - **A title block** (D1b): the row `title_block` fills in the strip at a page's bottom right, a word at a time; what is left out
   stays. Its proposal tells all the strip then says, with what it takes from another page. `remove` takes it off.
+- **A kept view** (W2a): the row `view` keeps a place to look at the solids from by its name, moves, renames or removes it. A name that
+  is not kept is answered with those that are.
 - **A print look** (P1): the row `print_look` says how the page prints: the rest in black, grey or as drawn, and `but` the layers and
   kinds named, each in a colour or as drawn. It makes a look by its name, or changes the page's own; the proposal says the whole look and
   the other pages that print in it. It never recolours the drawing.

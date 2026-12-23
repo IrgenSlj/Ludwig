@@ -30,6 +30,7 @@ pub mod dash;
 pub mod dimension;
 pub mod dxf;
 pub mod edit;
+pub mod eye;
 pub mod family;
 pub mod format;
 pub mod frame;

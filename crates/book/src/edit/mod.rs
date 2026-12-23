@@ -11,6 +11,7 @@ mod index;
 mod recut;
 
 use crate::Vec2;
+use crate::eye::{Eye, EyeDef, EyeId};
 use crate::family::{Family, Fit};
 use crate::json::{self, ToJson};
 use crate::layer::{Layer, LayerDef, LayerId, Own};
@@ -210,6 +211,19 @@ pub enum Edit {
     DeletePrint {
         id: PrintId,
     },
+    /// Keep a view of the solids, by a name no other has.
+    AddEye {
+        id: EyeId,
+        def: EyeDef,
+    },
+    /// Give a kept view another name, or look from elsewhere.
+    SetEye {
+        id: EyeId,
+        def: EyeDef,
+    },
+    DeleteEye {
+        id: EyeId,
+    },
     /// The look a sheet of paper prints in; `None` is as drawn.
     PrintIn {
         sheet: SheetId,
@@ -263,6 +277,7 @@ pub enum EditError {
     NoPart(PartId),
     NoLayer(LayerId),
     NoPrint(PrintId),
+    NoEye(EyeId),
     /// The sheet or the layer is locked: its items do not change.
     Locked(String),
     /// The id is taken (deleted things keep their ids).
@@ -281,6 +296,7 @@ impl std::fmt::Display for EditError {
             EditError::NoPart(p) => write!(f, "no part `{}`", p.0),
             EditError::NoLayer(l) => write!(f, "no layer `{}`", l.0),
             EditError::NoPrint(p) => write!(f, "no print look `{}`", p.0),
+            EditError::NoEye(e) => write!(f, "no kept view `{}`", e.0),
             EditError::Locked(name) => write!(f, "{name} is locked"),
             EditError::Exists(id) => write!(f, "id `{id}` is taken"),
             EditError::Invalid(why) => write!(f, "invalid edit: {why}"),
@@ -298,7 +314,7 @@ impl From<OrderError> for EditError {
     }
 }
 
-/// A whole versioned thing: a sheet head, an item on a sheet, a part, a layer or a print look.
+/// A whole versioned thing: a sheet head, an item on a sheet, a part, a layer, a print look or a kept view.
 #[derive(Clone, Debug, PartialEq)]
 enum State {
     Head(SheetHead),
@@ -306,6 +322,7 @@ enum State {
     Part(Part),
     Layer(Layer),
     Print(Print),
+    Eye(Eye),
 }
 
 impl State {
@@ -316,6 +333,7 @@ impl State {
             State::Part(p) => &p.meta,
             State::Layer(l) => &l.meta,
             State::Print(p) => &p.meta,
+            State::Eye(e) => &e.meta,
         }
     }
     fn meta_mut(&mut self) -> &mut Meta {
@@ -325,6 +343,7 @@ impl State {
             State::Part(p) => &mut p.meta,
             State::Layer(l) => &mut l.meta,
             State::Print(p) => &mut p.meta,
+            State::Eye(e) => &mut e.meta,
         }
     }
 }
@@ -355,7 +374,7 @@ impl History {
         let after = self.undo.last().map_or(&[][..], |step| step.get(edits..).unwrap_or_default());
         after.iter().filter_map(|c| match &c.after {
             State::Item(sheet, item) => Some((sheet, item)),
-            State::Head(_) | State::Part(_) | State::Layer(_) | State::Print(_) => None,
+            State::Head(_) | State::Part(_) | State::Layer(_) | State::Print(_) | State::Eye(_) => None,
         })
     }
 }
@@ -370,6 +389,7 @@ fn find(book: &Book, index: &mut Index, like: &State) -> Option<State> {
         State::Part(p) => book.part(&p.id()).map(|p| State::Part(p.clone())),
         State::Layer(l) => book.layer(&l.id()).map(|l| State::Layer(l.clone())),
         State::Print(p) => book.print(&p.id()).map(|p| State::Print(p.clone())),
+        State::Eye(e) => book.eye(&e.id()).map(|e| State::Eye(e.clone())),
     }
 }
 
@@ -415,6 +435,10 @@ fn put(book: &mut Book, index: &mut Index, state: State) {
             Some(p) => *p = print,
             None => book.prints.push(print),
         },
+        State::Eye(eye) => match book.eyes.iter_mut().find(|e| e.meta.id == eye.meta.id) {
+            Some(e) => *e = eye,
+            None => book.eyes.push(eye),
+        },
     }
 }
 
@@ -431,6 +455,7 @@ fn remove(book: &mut Book, state: &State) {
         State::Part(part) => book.parts.retain(|p| p.meta.id != part.meta.id),
         State::Layer(layer) => book.layers.retain(|l| l.meta.id != layer.meta.id),
         State::Print(print) => book.prints.retain(|p| p.meta.id != print.meta.id),
+        State::Eye(eye) => book.eyes.retain(|e| e.meta.id != eye.meta.id),
     }
 }
 
@@ -548,7 +573,7 @@ fn join<T: ToJson + PartialEq + Clone>(local: &mut Vec<T>, remote: &[T], meta: f
 }
 
 /// Joins a peer's copy into `local`, thing by thing. Commutative, associative and idempotent over the book's
-/// contents. Returns how many sheet heads, items, parts, layers and print looks were taken from `remote`.
+/// contents. Returns how many sheet heads, items, parts, layers, print looks and kept views were taken from `remote`.
 pub fn merge(local: &mut Book, remote: &Book) -> usize {
     let mut taken = 0;
     for rs in &remote.sheets {
@@ -566,6 +591,7 @@ pub fn merge(local: &mut Book, remote: &Book) -> usize {
     taken += join(&mut local.parts, &remote.parts, |p| &p.meta);
     taken += join(&mut local.layers, &remote.layers, |l| &l.meta);
     taken += join(&mut local.prints, &remote.prints, |p| &p.meta);
+    taken += join(&mut local.eyes, &remote.eyes, |e| &e.meta);
     local.sort();
     taken
 }

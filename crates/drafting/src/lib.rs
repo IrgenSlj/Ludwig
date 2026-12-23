@@ -18,6 +18,7 @@ mod extrude;
 mod family;
 mod figure;
 mod import;
+mod kept_view;
 mod label;
 mod layers;
 mod look;
@@ -61,7 +62,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 37] = [
+pub static ENTRIES: [Entry; 38] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -409,6 +410,16 @@ pub static ENTRIES: [Entry; 37] = [
         cmd: &ludwig::LAYER,
         name: "Layer",
         kind: Kind::Instant(Call::new(layers::call, r#"{"layer":"Walls","kind":"wall","weight":50}"#)),
+        medium: None,
+    },
+    Entry {
+        id: "view",
+        cmd: &ludwig::VIEW,
+        name: "View",
+        kind: Kind::Instant(Call::new(
+            kept_view::call,
+            r#"{"kept":"From the street","stand":{"middle":[3000,2000,1600],"turn":240,"tilt":0,"height":9000,"perspective":true}}"#,
+        )),
         medium: None,
     },
     Entry {

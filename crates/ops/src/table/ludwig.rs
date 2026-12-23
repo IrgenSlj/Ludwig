@@ -23,7 +23,9 @@ const fn look(id: &'static str, name: &'static str, life: L, alias: &'static str
 }
 
 pub static ORBIT: C = C::new("orbit", "Orbit", F::View, T::Look, L::Tool).alias("O").ludwig(Built);
-pub static VIEW: C = C::new("view", "View", F::View, T::Look, L::Instant).alias("V").ludwig(Planned);
+/// Keeps a view of the solids by its name. By hand it is beside the places to look from, in 3D, and no key.
+pub static VIEW: C =
+    C::new("view", "View", F::View, T::Look, L::Instant).alias("V").ludwig(Planned).needs(Needs::WRITE);
 pub static WORK_PLANE: C =
     C::new("work_plane", "Work plane", F::View, T::Look, L::Operator).alias("WP").ludwig(Planned);
 

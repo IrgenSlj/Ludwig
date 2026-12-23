@@ -2,7 +2,9 @@
 //! picks come out.
 
 use ludwig_book::edit::{Edit, History, Stamp, commit};
+use ludwig_book::eye::{EyeDef, EyeId, Stand};
 use ludwig_book::frame::Frame;
+use ludwig_book::json;
 use ludwig_book::model::{Anchor, Body, Book, Definition, ItemId, PartId, Path, Pen, SheetId, SheetKind};
 use ludwig_book::section::{self, Cut};
 use ludwig_book::{Point2, Point3};
@@ -168,7 +170,29 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     let was = host.looks();
     host.turn(Move::of(2, 400.0, 300.0, 2.0).unwrap());
     assert_ne!(host.looks(), was);
-    assert_eq!(Move::of(6, 0.0, 0.0, 0.0), None);
+    assert_eq!(Move::of(7, 0.0, 0.0, 0.0), None);
+}
+
+/// A view kept in the book is looked from by its place in the report, on whatever screen, and one that went is not.
+#[test]
+fn a_view_is_kept_and_looked_from_again() {
+    let (mut host, mut book) = opened();
+    host.turn(Move::of(5, 4.0, 0.0, 0.0).unwrap());
+    host.turn(Move::of(0, 30.0, 12.0, 0.0).unwrap());
+    let (looks, stand) = (host.looks(), json::from_str::<Stand>(&host.stand()).ok().unwrap());
+    assert!(stand.perspective);
+    let def = EyeDef { name: "Street".into(), stand };
+    edit(&mut book, vec![Edit::AddEye { id: EyeId("e".into()), def }]);
+    host.turn(Move::of(5, 0.0, 0.0, 0.0).unwrap());
+    let report = follow(&mut host, &book);
+    assert_eq!((&report["views"], &report["parts"][0]["anew"]), (&json!(["Street"]), &json!(false)));
+    assert_ne!(host.looks(), looks);
+    host.turn(Move::of(6, 0.0, 0.0, 0.0).unwrap());
+    assert_eq!(host.looks(), looks);
+    edit(&mut book, vec![Edit::DeleteEye { id: EyeId("e".into()) }]);
+    assert_eq!(follow(&mut host, &book)["views"], json!([]));
+    host.turn(Move::of(6, 0.0, 0.0, 0.0).unwrap());
+    assert_eq!(host.looks(), looks, "a view that is gone moves nothing");
 }
 
 /// A circle is one curve of the drawing, though its side is made in halves: no line shows where they join, and a tap

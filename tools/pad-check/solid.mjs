@@ -85,7 +85,7 @@ try {
   const whole = () => ['solid', 'pad'].map((id) => document.getElementById(id)).map((e) => [e.clientWidth, e.clientHeight].join());
   check((await on(tab, whole)).join(' ') === '1200,800 1200,800', '3D: it has the whole window, and the drawing keeps its size behind it');
   const shown = await on(tab, inSight);
-  const stray = shown.filter((n) => !/^(File|Undo|Redo|2D|3D|solid|launch|Top|Front|Side|Bird’s eye|Eye level)/.test(n));
+  const stray = shown.filter((n) => !/^(File|Undo|Redo|2D|3D|solid|launch|Top|Front|Side|Bird’s eye|Eye level|Keep this view)/.test(n));
   check(!stray.length && shown.length >= 5, `3D: only what works there is in sight: ${shown}`);
   await go(tab, 'design');
   check((await on(tab, place2d)) === flat, '3D: the drawing is where it was');
@@ -143,13 +143,31 @@ try {
   // Five places to look from, one tap each: all of the solid is seen from each, and only the last is in perspective.
   const from5 = [];
   for (let i = 1; i <= 5; i++) {
-    await tab.click(...(await on(tab, middle, `#places button:nth-child(${i})`)));
+    await tab.click(...(await on(tab, middle, `#places .set button:nth-child(${i})`)));
     from5.push(await on(tab, () => [window.pad.solids.looks[7] || window.pad.solids.looks[3] ? 1 : 0, ...window.pad.solids.looks.subarray(0, 16)].join()));
     const [seen] = await on(tab, painted);
     check(seen > 0.002 && seen < 0.95, `3D: place ${i} shows the solid (${seen.toFixed(4)} of the view)`);
   }
   check(new Set(from5).size === 5 && from5.every((v, i) => v.startsWith(i === 4 ? '1,' : '0,')), '3D: each place is its own view, the last in perspective');
-  await tab.click(...(await on(tab, middle, '#places button:nth-child(4)')));
+  // The view at eye level, turned a little, is kept by a name; it is there again from elsewhere, renamed, and after undo.
+  await on(tab, () => window.pad.solids.move(0, 30, 12));
+  const street = await on(tab, eye);
+  const keptNames = () => [...document.querySelectorAll('#places .kept button:not(.does)')].map((b) => b.textContent).join();
+  await tab.click(...(await on(tab, middle, '#places .keep')));
+  check((await on(tab, () => document.activeElement.value)) === 'View 1', '3D: a kept view has a name to begin with');
+  await tab.type('Street');
+  await on(tab, () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+  await until(tab, keptNames, (n) => n === 'Street', '3D: the view is kept by its name');
+  check(await on(tab, () => document.querySelector('#places .kept [aria-pressed=true]')?.textContent === 'Street'), '3D: and is the one in sight');
+  await tab.click(...(await on(tab, middle, '#places .set button:nth-child(4)')));
+  check((await on(tab, eye)) !== street, '3D: a place is looked from after it');
+  await tab.click(...(await on(tab, middle, '#places .kept button')));
+  check((await on(tab, eye)) === street, '3D: the kept view is looked from again, exactly');
+  await tab.click(...(await on(tab, middle, '#places .kept .does:last-child')));
+  await until(tab, keptNames, (n) => n === '', '3D: a kept view is removed');
+  await tab.click(...(await on(tab, middle, '[title^=Undo]')));
+  await until(tab, keptNames, (n) => n === 'Street', '3D: undo brings a kept view back');
+  await tab.click(...(await on(tab, middle, '#places .set button:nth-child(4)')));
 
   // The far side lies uppermost in the first view: a tap on the solid names a face and paints it.
   const hit = await on(tab, () => {
@@ -172,6 +190,7 @@ try {
   await ready(tab);
   const back = await says(tab, /0\.052524/);
   check(/0\.052524/.test(back), `3D: a reload opens 3D with its solid: ${back}`);
+  check((await on(tab, keptNames)) === 'Street', '3D: a reload has the kept view');
   await go(tab, 'design');
   const two = await on(tab, inSight);
   check(['pad', 'origin', 'bar'].every((id) => two.includes(id)) && !two.includes('solid'), `3D: 2D has the whole window again: ${two}`);

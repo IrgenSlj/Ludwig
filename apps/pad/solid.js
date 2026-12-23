@@ -5,10 +5,11 @@
 
 import { instantiate, served } from './wasm.js';
 import { esc } from './dom.js';
+import { Places } from './places.js';
 
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
 /** The moves of the view, by the number the module takes (`Move::of`). */
-const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5 };
+const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5, KEPT: 6 };
 /** How much closer one press of a zoom key comes. */
 const CLOSER = 1.25;
 const REFUSED = 0x80000000;
@@ -66,12 +67,16 @@ const INK = [[0.118, 0.125, 0.149, 1], [0.118, 0.125, 0.149, 1]];
 export class Solids {
   /**
    * `parts()` gives the book's parts as the module takes them; `say(text)` tells the person something; `came()` is called
-   * when the module has come and a section waits to be cut.
+   * when the module has come and a section waits to be cut; `keep(args)` calls the row that keeps a view.
    */
-  constructor(doc, parts, say, came) {
+  constructor(doc, parts, say, came, keep) {
     this.canvas = doc.getElementById('solid');
     this.facts = doc.getElementById('solid-facts');
-    this.places = doc.getElementById('places'); // in the order of `view::From::ALL`
+    this.places = new Places(doc, {
+      go: (kind, i) => this.move(MOVE[kind], i),
+      stand: () => this.json(this.x.solid_stand()),
+      row: keep,
+    });
     this.body = doc.body;
     this.parts = parts;
     this.say = say;
@@ -101,7 +106,8 @@ export class Solids {
     if (on === this.on) return;
     this.on = on;
     this.body.classList.toggle('solid', on);
-    this.canvas.hidden = this.facts.hidden = this.places.hidden = !on;
+    this.canvas.hidden = this.facts.hidden = !on;
+    this.places.show(on);
     if (!on) return;
     if (this.gl) return this.again();
     this.facts.textContent = 'Opening 3D…';
@@ -176,7 +182,9 @@ export class Solids {
     new Uint8Array(this.x.memory.buffer, at, book.length).set(book);
     const len = this.x.solid_follow(book.length);
     if (len & REFUSED) return this.say(`The solids did not follow: ${new TextDecoder().decode(this.bytes(len & 0x7fffffff))}`);
-    this.rows = this.json(len).parts;
+    const { parts, views } = this.json(len);
+    this.rows = parts;
+    this.places.read(views);
     this.rows.forEach((row, i) => {
       const old = this.meshes.get(row.id);
       if (old && !row.anew) return;
@@ -201,6 +209,7 @@ export class Solids {
   move(...by) {
     if (!this.x) return;
     this.view(...by);
+    if (by[0] !== MOVE.RESIZE) this.places.left();
     this.again();
   }
 
@@ -441,7 +450,6 @@ export class Solids {
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
     el.addEventListener('dblclick', () => this.move(MOVE.FIT));
-    [...this.places.children].forEach((key, i) => key.addEventListener('click', () => this.move(MOVE.STAND, i)));
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('wheel', (e) => {
       e.preventDefault();

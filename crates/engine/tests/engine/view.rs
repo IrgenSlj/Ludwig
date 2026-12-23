@@ -366,3 +366,23 @@ fn a_perspective_view_keeps_its_picture_when_the_screen_changes_and_ends_with_th
     view.stand(From::Top, r.solids.parts());
     assert_eq!(view, from(&r, From::Top));
 }
+
+#[test]
+fn a_kept_view_is_looked_from_again_on_this_screen_and_another() {
+    let r = Rig::new();
+    for at in [From::Bird, From::EyeLevel] {
+        let mut view = from(&r, at);
+        view.orbit(12.5, 7.0);
+        view.zoom([100.0, 80.0], 1.3);
+        let kept = view.kept();
+        let mut other = View::new(SIZE[0], SIZE[1]);
+        other.look_from(&kept);
+        let p = DVec3::new(700.0, 900.0, 90.0);
+        assert!(near(other.screen(p), view.screen(p), 1e-9), "{at:?}");
+        assert_eq!(other.kept(), kept, "nothing is lost by looking");
+        // On a screen twice as high everything is twice as large.
+        let mut large = View::new(2.0 * SIZE[0], 2.0 * SIZE[1]);
+        large.look_from(&kept);
+        assert!(near(large.screen(p), view.screen(p).map(|n| 2.0 * n), 1e-9), "{at:?}");
+    }
+}

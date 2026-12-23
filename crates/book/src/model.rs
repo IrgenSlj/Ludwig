@@ -4,6 +4,7 @@
 //! on each change, a deleted flag (a tombstone, never removed) and an order key. Two copies merge item by item
 //! with [`Meta::wins_over`], so every peer reaches the same book whatever order changes arrive in.
 
+use crate::eye::Eye;
 use crate::frame::Frame;
 use crate::hatch::Pattern;
 use crate::json::names;
@@ -882,12 +883,14 @@ pub struct Book {
     pub layers: Vec<Layer>,
     /// The looks its pages print in.
     pub prints: Vec<Print>,
+    /// The views of its solids that are kept.
+    pub eyes: Vec<Eye>,
 }
 
 impl Book {
     pub fn new(project: impl Into<String>) -> Self {
         let (sheets, parts, layers, prints) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        Self { format: FORMAT.to_owned(), project: project.into(), sheets, parts, layers, prints }
+        Self { format: FORMAT.to_owned(), project: project.into(), sheets, parts, layers, prints, eyes: Vec::new() }
     }
     pub fn sheet(&self, id: &SheetId) -> Option<&Sheet> {
         self.sheets.iter().find(|s| s.head.meta.id == id.0)
@@ -929,6 +932,9 @@ impl Book {
             (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
         });
         ludwig_math::sorted::sort_by(&mut self.layers, |a, b| {
+            (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
+        });
+        ludwig_math::sorted::sort_by(&mut self.eyes, |a, b| {
             (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
         });
         ludwig_math::sorted::sort_by(&mut self.prints, |a, b| {

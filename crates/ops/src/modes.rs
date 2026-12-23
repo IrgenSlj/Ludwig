@@ -212,7 +212,7 @@ pub static DESIGN: Profile = Profile {
 pub static SOLID: Profile = Profile {
     mode: Mode::Solid,
     groups: &[
-        &Group { id: "view", name: "View", rows: &[&l::ORBIT, &l::VIEW, &l::WORK_PLANE] },
+        &Group { id: "view", name: "View", rows: &[&l::ORBIT, &l::WORK_PLANE] },
         &Group { id: "shape", name: "Shape", rows: &[&l::SHELL, &l::UNION, &l::SUBTRACT, &l::INTERSECT] },
     ],
     awake: true,

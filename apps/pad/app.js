@@ -237,7 +237,8 @@ async function main() {
     ludwig: LUDWIG, mode, launch, files, fx, drafting, pictures: painter.pictures, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
   });
 
-  solids = new Solids(document, () => pad.parts(), (text) => chrome.toast(text), () => fx(pad.follow()));
+  solids = new Solids(document, () => pad.parts(), (text) => chrome.toast(text), () => fx(pad.follow()),
+    (args) => send({ do: 'row', id: 'view', sheet: pad.chrome().sheet, args }));
 
   const keep = (prefs) => {
     const text = JSON.stringify(prefs);

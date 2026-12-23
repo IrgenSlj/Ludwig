@@ -25,7 +25,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 
 ## 2D and 3D each have the whole window (V125 to V127, 2026-12-23)
 
-- **Status:** decided by the owner, 2026-12-23. The whole window (W1) and the places to look from in 3D (W2a) are built; views that are kept, the 2D views and the split are not (PLAN, W2a to W3). It reverses "half the window each" (L5, fifth part).
+- **Status:** decided by the owner, 2026-12-23. The whole window (W1) and the views in 3D (W2a) are built; the 2D views and the split are not (PLAN, W2b, W3). It reverses "half the window each" (L5, fifth part).
 - **Decision.** The switch of 2D and 3D changes the whole window; the project stays the same. 2D is worked from its set views:
   plans, sections, elevations. 3D has the space to itself and views of its own: from eye level, from above, a bird's eye.
   Each mode shows its own keys.
@@ -41,6 +41,13 @@ The index is [DECISIONS.md](../DECISIONS.md).
   from top to bottom, and stands as far back as it takes to see all of the solids. One set of formulas serves both, so what
   is painted, picked and zoomed agrees in each (`engine::view`). A plane keeps one tone all over in perspective too: lit
   point by point, a wall showed bands.
+- **Built (W2a, second part, 2026-12-23):** a view is kept in the book by a name no other has, versioned, undone and merged as a layer
+  is (`ludwig_book::eye`). It holds the point in the middle, degrees round and above, the mm shown from top to bottom, and
+  whether it is in perspective: the numbers a view is made of, so it comes back exactly, and nothing of the screen. Rejected:
+  the camera a sheet can lie on (`Frame::Camera`: eye, forward, up), from which the angles would have to be worked out again
+  and the point one turns about is missing; a sheet over a view will take its frame from the kept view. On a narrower window
+  as much shows from top to bottom and less from side to side. The hand and a program keep, rename and remove one by the
+  same row, `view`. A book without kept views has the same bytes as before.
 - **Open:** how windows are divided and remembered.
 - **Would reverse:** nothing foreseen for the whole window; the ways to split are open until W3 is designed.
 

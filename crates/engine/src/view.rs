@@ -8,6 +8,8 @@
 //! set of formulas serves both. World z is up on the screen. All of it is reckoned in f64 from the middle of the view,
 //! and only what the painter takes is f32, so a model far from the origin does not tremble.
 
+use ludwig_book::Point3;
+use ludwig_book::eye::Stand;
 use ludwig_book::model::PartId;
 use ludwig_geometry::DVec3;
 use ludwig_geometry::placement::Placement;
@@ -158,6 +160,25 @@ impl View {
         (self.turn, self.tilt) = at.way();
         self.perspective = at == From::EyeLevel;
         self.fit(parts);
+    }
+
+    /// What to keep of it, to be looked from again on any screen.
+    pub fn kept(&self) -> Stand {
+        let m = self.middle;
+        Stand {
+            middle: Point3::new(m.x, m.y, m.z),
+            turn: self.turn,
+            tilt: self.tilt,
+            height: self.size[1] / self.px_per_mm,
+            perspective: self.perspective,
+        }
+    }
+
+    /// Looks from where a kept view did: as much is seen from top to bottom.
+    pub fn look_from(&mut self, at: &Stand) {
+        self.middle = DVec3::new(at.middle.x, at.middle.y, at.middle.z);
+        (self.turn, self.tilt, self.perspective) = (at.turn, at.tilt, at.perspective);
+        self.px_per_mm = (self.size[1] / at.height).clamp(SCALES[0], SCALES[1]);
     }
 
     /// Turns the model under the pointer: across round the upright axis, up and down from below to straight above.

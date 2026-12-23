@@ -148,6 +148,7 @@ fn the_rows_are_the_callable_catalogue() {
                 "title_block",
                 "print_look",
                 "layer",
+                "view",
                 "place_view",
                 "make_block",
                 "place_block",

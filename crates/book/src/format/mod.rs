@@ -47,7 +47,8 @@ impl Book {
             .or_else(|| book.sheets.iter().find_map(|s| twice(s.items.iter().map(|i| i.meta.id.as_str()))))
             .or_else(|| twice(book.parts.iter().map(|p| p.meta.id.as_str())))
             .or_else(|| twice(book.layers.iter().map(|l| l.meta.id.as_str())))
-            .or_else(|| twice(book.prints.iter().map(|p| p.meta.id.as_str())));
+            .or_else(|| twice(book.prints.iter().map(|p| p.meta.id.as_str())))
+            .or_else(|| twice(book.eyes.iter().map(|e| e.meta.id.as_str())));
         if let Some(id) = twice {
             return Err(FormatError::DuplicateId(id.to_owned()));
         }

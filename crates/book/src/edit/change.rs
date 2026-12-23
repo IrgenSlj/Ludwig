@@ -3,6 +3,7 @@
 use super::index::Index;
 use super::{Change, Edit, EditError, MAX_NOTE, Stamp, State, bump, fresh};
 use crate::Point2;
+use crate::eye::{Eye, EyeId};
 use crate::family::{Family, Fit};
 use crate::hatch;
 use crate::layer::{Layer, LayerId, Layered};
@@ -225,6 +226,14 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
         bump(&mut after.meta, stamp);
         Change { before: Some(State::Print(print.clone())), after: State::Print(after) }
     };
+    let live_eye =
+        |id: &EyeId| book.live_eyes().find(|e| e.meta.id == id.0).ok_or_else(|| EditError::NoEye(id.clone()));
+    let eye_change = |eye: &Eye, f: &dyn Fn(&mut Eye)| {
+        let mut after = eye.clone();
+        f(&mut after);
+        bump(&mut after.meta, stamp);
+        Change { before: Some(State::Eye(eye.clone())), after: State::Eye(after) }
+    };
     Ok(match edit {
         Edit::AddPart { id, def } => {
             if book.part(&id).is_some() {
@@ -272,6 +281,20 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             }
             print_change(print, &|p| p.meta.deleted = true)
         }
+        Edit::AddEye { id, def } => {
+            if book.eye(&id).is_some() {
+                return Err(EditError::Exists(id.0));
+            }
+            def.check(book, None)?;
+            let order = OrderKey::between(book.eyes.last().map(|e| &e.meta.order), None)?;
+            Change { before: None, after: State::Eye(Eye { meta: fresh(&id.0, order, stamp), def }) }
+        }
+        Edit::SetEye { id, def } => {
+            let eye = live_eye(&id)?;
+            def.check(book, Some(&id))?;
+            eye_change(eye, &|e| e.def = def.clone())
+        }
+        Edit::DeleteEye { id } => eye_change(live_eye(&id)?, &|e| e.meta.deleted = true),
         Edit::PrintIn { sheet, print } => {
             let mut head = live_sheet(book, &sheet)?.head.clone();
             if let Some(id) = &print {

@@ -22,8 +22,8 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **3D in the whole window (W1).** On the test site: the switch of 2D and 3D. To look at: 3D almost without keys; Extrude in 2D, between Area
   and Issue, which on a window under about 850 px high puts Issue in a second column; and the words "Part 1 is made: it shows in 3D".
   Until you say otherwise they stay.
-- **The places to look from (W2a).** On the test site, in 3D: Top, Front, Side, Bird's eye and Eye level as plain words at the top right. To
-  look at: the words' look and place, and eye level at 1,600 mm. Until you say otherwise they stay.
+- **The places to look from (W2a).** On the test site, in 3D: Top, Front, Side, Bird's eye and Eye level as plain words at the top right, then
+  Keep view, with the kept ones in a row below. To look at: the words' look and place, and eye level at 1,600 mm. Until you say otherwise they stay.
 - **The title block's look (D1b).** On the test site: Layers, Edit, Title block. To look at: a strip of 180 × 34 mm, 10 mm from
   the paper's edges; three rows (studio, project; drawing, number; scale, paper, date, drawn by, revision); the drawing's
   title is the sheet's name; no "approved by" and no "sheet 1 of 5". Until you say otherwise it stays.

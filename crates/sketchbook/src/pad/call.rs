@@ -395,7 +395,7 @@ impl Pad {
 }
 
 /// Whether an edit makes, moves or restyles marks on `sheet`, sets that sheet up, or makes a new part of it, a new
-/// figure, a layer or a print look.
+/// figure, a layer, a print look or a kept view.
 fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
     match edit {
         Edit::Add { sheet, .. }
@@ -424,6 +424,8 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         // The layers and the print looks are the project's: what their look reaches is told ([`Reach`]).
         Edit::AddLayer { .. } | Edit::SetLayer { .. } | Edit::DeleteLayer { .. } => true,
         Edit::AddPrint { .. } | Edit::SetPrint { .. } | Edit::DeletePrint { .. } => true,
+        // So are the kept views, which no sheet shows.
+        Edit::AddEye { .. } | Edit::SetEye { .. } | Edit::DeleteEye { .. } => true,
         _ => false,
     }
 }
