@@ -86,7 +86,7 @@ time W3's design waits.
 
 | Step | Work | Done when |
 |---|---|---|
-| N3.7e | An agent's address that stays (V105) | A second `ludwig draft open` of a drawing gives the same address and token, kept in the person's settings that only they can read. A taken port is said, and a flag makes a new token. |
+| N3.7e | An agent's address that stays (V105) | Done 2026-12-23. A second `ludwig draft open` of a drawing gives the same address and token, kept in the person's settings that only they can read. A taken port is said, and a flag makes a new token. |
 | R5b | The agent guesses a family from examples (V111) | From two or three drawn sizes of one door an agent makes one block with values and types, checked as any family. Last. |
 | D1d | Any language: a person's own fonts | The owner's idea (V102). Researched and designed; a font only fills in labels our lettering can't write (owner, 2026-12-22). A font file read in our own code, the outlines of the letters used kept in the book, and a small list to add and remove fonts. A label our lettering can write stays in it; one it can't goes, whole, to the first font with all its letters. A font that forbids embedding is refused by name. |
 

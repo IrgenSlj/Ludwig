@@ -6,7 +6,7 @@ use ludwig_sketchbook::tool::catalogue::Catalogue;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
@@ -24,7 +24,9 @@ impl Drop for Program {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
-        let _ = std::fs::remove_dir_all(&self.folder);
+        if self.folder.is_absolute() {
+            let _ = std::fs::remove_dir_all(&self.folder);
+        }
     }
 }
 
@@ -79,11 +81,19 @@ impl Program {
         ] {
             std::fs::write(folder.join(file), text).unwrap();
         }
-        let mut child = Command::new(env!("CARGO_BIN_EXE_ludwig"))
-            .args(["draft", "open"])
-            .arg(folder.join("b.json"))
-            .arg("--page")
-            .arg(&folder)
+        Self::start(folder, &[])
+    }
+
+    /// The command, with the test's folder as the person's home: no test reads or writes the settings of who runs it.
+    fn command(folder: &Path, more: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_ludwig"));
+        command.args(["draft", "open"]).arg(folder.join("b.json")).arg("--page").arg(folder).args(more);
+        command.env("HOME", folder).env_remove("XDG_CONFIG_HOME");
+        command
+    }
+
+    fn start(folder: PathBuf, more: &[&str]) -> Self {
+        let mut child = Self::command(&folder, more)
             // The pipe closes with this process, so a killed test run leaves no program behind.
             .args(["--until", "stdin-closes"])
             .stdin(Stdio::piped())
@@ -98,6 +108,13 @@ impl Program {
         let agents = format!("agents: http://{address}/mcp with the header Authorization: Bearer {token}");
         assert_eq!(lines.next().unwrap().unwrap(), agents);
         Self { folder, address: address.to_owned(), token: token.to_owned(), child }
+    }
+
+    /// Ends it and opens the drawing again.
+    fn again(mut self, more: &[&str]) -> Self {
+        let folder = std::mem::take(&mut self.folder);
+        drop(self);
+        Self::start(folder, more)
     }
 
     fn file(&self) -> String {
@@ -325,4 +342,79 @@ fn a_book_or_a_page_that_is_not_there_is_named() {
     assert!(unbuilt.contains("no drafting.wasm: build the page with tools/pad.sh"), "{unbuilt}");
     assert!(run(&["x.json", "--page"]).contains("ludwig draft open BOOK"));
     assert!(run(&["x.json", "--approve", "maybe"]).contains("checked, ask or never"));
+}
+
+/// The files that keep an address under this home, wherever the system has its settings.
+#[cfg(unix)]
+fn kept(home: &Path) -> Vec<PathBuf> {
+    let folder = ["Library/Application Support/Ludwig/open", ".config/ludwig/open"].map(|f| home.join(f));
+    let files = folder.iter().filter_map(|f| std::fs::read_dir(f).ok()).flatten();
+    files.map(|f| f.unwrap().path()).collect()
+}
+
+/// Compared without printing either: a token never reaches a test's output.
+#[cfg(unix)]
+#[test]
+fn a_drawing_keeps_its_address_and_only_the_person_can_read_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let first = Program::open("kept", BOOK);
+    let (address, token) = (first.address.clone(), first.token.clone());
+    let same = |p: &Program| (p.address == address, p.token == token);
+    let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    let files = kept(&first.folder);
+    assert_eq!(files.len(), 1, "one file, nothing left beside it");
+    let file = files[0].clone();
+    assert_eq!((mode(&file), mode(file.parent().unwrap())), (0o600, 0o700));
+    assert!(!first.file().contains(&token), "the book never holds it");
+
+    // Opened twice at once: the port is said, and the first goes on.
+    let twice = Program::command(&first.folder, &[]).output().unwrap();
+    let said = String::from_utf8(twice.stderr).unwrap();
+    let port = address.rsplit_once(':').unwrap().1;
+    assert!(!twice.status.success() && said.contains(&format!("port {port} is taken")) && !said.contains(&token));
+    first.begin();
+
+    let second = first.again(&[]);
+    assert_eq!(same(&second), (true, true), "the same address and token");
+    second.begin();
+    let renewed = second.again(&["--new-token"]);
+    assert_eq!(same(&renewed), (true, false), "a flag makes a new token");
+    let old = format!("Authorization: Bearer {token}\r\n");
+    assert_eq!(renewed.send("POST", "/mcp", &old, "{}").status, 403, "the old one is over");
+    let newer = renewed.token.clone();
+    let third = renewed.again(&[]);
+    assert!(third.token == newer, "and the new one stays");
+
+    // Others could read it, so it is not trusted: said, and made anew.
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let mut third = third;
+    let _ = (third.child.kill(), third.child.wait());
+    let mut child = Program::command(&third.folder, &["--until", "stdin-closes"])
+        .stdin(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let first_line = BufReader::new(child.stderr.take().unwrap()).lines().next().unwrap().unwrap();
+    assert!(first_line.contains("others on this computer can read it") && !first_line.contains(&newer));
+    let _ = (child.kill(), child.wait());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_log_gets_no_token() {
+    let program = Program::open("log", BOOK);
+    let (folder, token) = (program.folder.clone(), program.token.clone());
+    let log = folder.join("log.txt");
+    let mut child = Program::command(&folder, &["--port", "0"])
+        .stdin(Stdio::null())
+        .stderr(std::fs::File::create(&log).unwrap())
+        .spawn()
+        .unwrap();
+    let said = (0..200).find_map(|_| {
+        std::thread::sleep(Duration::from_millis(25));
+        std::fs::read_to_string(&log).ok().filter(|t| t.lines().count() == 2)
+    });
+    let _ = (child.kill(), child.wait());
+    let said = said.expect("both lines within five seconds");
+    assert!(said.contains("/mcp; the token is not written to a log") && !said.contains(&token));
 }

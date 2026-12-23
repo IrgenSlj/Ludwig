@@ -5,12 +5,14 @@
 use super::relay::{PATIENCE, Relay, taken};
 use ludwig_agent::page::PageDocument;
 use ludwig_book::model::Book;
+use ludwig_local::kept::{Address, Kept, settings};
 use ludwig_local::saved_file::{OpenedFile, SaveError};
 use ludwig_local::{Call, Reply, Rules, new_token, serve_local};
 use ludwig_mcp::http::{Answer, Http, Post};
 use ludwig_mcp::{Approval, MAX_LINE};
 use serde::Deserialize;
 use std::collections::BTreeMap;
+use std::io::{ErrorKind, IsTerminal};
 use std::path::Path;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -21,7 +23,9 @@ const WITH_PICTURES: &str = "ludwig.sketch-file/1";
 
 struct Options<'a> {
     book: &'a str,
-    port: u16,
+    /// The one asked for; else the one the drawing keeps.
+    port: Option<u16>,
+    new_token: bool,
     approval: Approval,
     page: &'a str,
     /// End when standard input closes, which it does when the program that started this one is gone, killed or not.
@@ -31,10 +35,19 @@ struct Options<'a> {
 fn options(args: &[String]) -> Result<Options<'_>, String> {
     let usage = || super::USAGE.to_owned();
     let (book, mut rest) = args.split_first().ok_or_else(usage)?;
-    let mut options = Options { book, port: 0, approval: Approval::Checked, page: "apps/pad", with_caller: false };
-    while let [flag, value, after @ ..] = rest {
+    let approval = Approval::Checked;
+    let mut options = Options { book, port: None, new_token: false, approval, page: "apps/pad", with_caller: false };
+    loop {
+        if rest.first().is_some_and(|flag| flag == "--new-token") {
+            options.new_token = true;
+            rest = &rest[1..];
+            continue;
+        }
+        let [flag, value, after @ ..] = rest else { break };
         match flag.as_str() {
-            "--port" => options.port = value.parse().map_err(|_| format!("--port needs 0..=65535, got {value:?}"))?,
+            "--port" => {
+                options.port = Some(value.parse().map_err(|_| format!("--port needs 0..=65535, got {value:?}"))?);
+            }
             "--approve" => options.approval = super::mcp::approval(value)?,
             "--page" => options.page = value,
             "--until" if value == "stdin-closes" => options.with_caller = true,
@@ -50,11 +63,37 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let path = Path::new(options.book);
     let files = page(Path::new(options.page))?;
     let file = opened(path)?;
-    let token = new_token();
+    let place = settings().and_then(|folder| Kept::of(&folder, path).ok());
+    let kept = place.as_ref().and_then(|place| {
+        place.read().unwrap_or_else(|why| {
+            eprintln!("a new address is made, as the one kept in {:?} is not used: {why}", place.file());
+            None
+        })
+    });
+    let token = kept.as_ref().filter(|_| !options.new_token).map_or_else(new_token, |k| k.token.clone());
+    let wanted = options.port.or(kept.as_ref().map(|k| k.port)).unwrap_or(0);
     let rules = Rules { token: &token, open: |path| !path.starts_with("/page/") && path != "/mcp", body: MAX_BOOK };
+    // A kept token is told to the person at a terminal or to the program that asked for it, never to a log.
+    let told = options.with_caller || std::io::stderr().is_terminal();
     let ready = |port| {
-        eprintln!("drawing: http://127.0.0.1:{port}/?program=ludwig#{token}");
-        eprintln!("agents: http://127.0.0.1:{port}/mcp with the header Authorization: Bearer {token}");
+        let address = Address { port, token: token.clone() };
+        let saved = kept.as_ref() == Some(&address) || place.as_ref().is_some_and(|p| p.write(&address).is_ok());
+        if !saved {
+            eprintln!("this address lasts until the program ends: it could not be kept in your settings");
+        }
+        match place.as_ref().filter(|_| saved && !told) {
+            Some(place) => {
+                eprintln!("drawing: http://127.0.0.1:{port}/?program=ludwig");
+                eprintln!(
+                    "agents: http://127.0.0.1:{port}/mcp; the token is not written to a log, it is in {:?}",
+                    place.file()
+                );
+            }
+            None => {
+                eprintln!("drawing: http://127.0.0.1:{port}/?program=ludwig#{token}");
+                eprintln!("agents: http://127.0.0.1:{port}/mcp with the header Authorization: Bearer {token}");
+            }
+        }
     };
     if options.with_caller {
         std::thread::spawn(|| {
@@ -68,12 +107,17 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let mut host = Host { path, file, files, relay: &relay, calls };
     std::thread::scope(|s| {
         s.spawn(|| agent(&relay, options.approval, asked));
-        let served = serve_local(options.port, rules, ready, |call, _| match call {
+        let served = serve_local(wanted, rules, ready, |call, _| match call {
             Some(call) => host.take(call),
             None => relay.tidy(),
         });
         drop(host);
-        served.map_err(|e| format!("draft open: {e}"))
+        served.map_err(|e| match e.kind() {
+            ErrorKind::AddrInUse => format!(
+                "draft open: port {wanted} is taken. This drawing may be open already: close that one, or give this one another port with --port"
+            ),
+            _ => format!("draft open: {e}"),
+        })
     })
 }
 

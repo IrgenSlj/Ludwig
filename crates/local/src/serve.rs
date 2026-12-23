@@ -45,8 +45,12 @@ impl Reply {
     }
 }
 
-/// 128 bits from the OS-seeded hasher keys, in hex; enough for a per-run loopback token.
+/// 128 random bits in hex: from the system where it gives them as a file, else from the hasher keys it seeds.
 pub fn new_token() -> String {
+    let mut bits = [0; 16];
+    if std::fs::File::open("/dev/urandom").and_then(|mut f| io::Read::read_exact(&mut f, &mut bits)).is_ok() {
+        return format!("{:032x}", u128::from_ne_bytes(bits));
+    }
     let word = || RandomState::new().hash_one(std::process::id());
     format!("{:016x}{:016x}", word(), word())
 }

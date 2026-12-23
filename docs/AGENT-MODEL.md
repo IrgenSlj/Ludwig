@@ -80,10 +80,11 @@ file reader and catalogue in a build with no 3D backend.
 [Hosts](#hosts)). A client's server entry runs that command; the book must exist, and `-` is refused, since
 standard input carries the protocol.
 
-`ludwig draft open BOOK [--port PORT] [--approve checked|ask|never] [--page FOLDER] [--until stdin-closes]` opens the
+`ludwig draft open BOOK [--port PORT] [--new-token] [--approve checked|ask|never] [--page FOLDER] [--until stdin-closes]` opens the
 book in a window of this computer's browser, with an agent beside the hand. It prints the window's address, and the
 address and header an agent uses (MCP over HTTP POST). The page's files come from `apps/pad`, built by `tools/pad.sh`,
-or from `--page`. A fixed `--port` keeps the window's own settings from one run to the next. A program that starts it
+or from `--page`. A drawing keeps its address and token from one run to the next (V105), so an agent is set up
+once; `--port` gives it another port, `--new-token` another token. A port that is taken is said. A program that starts it
 adds `--until stdin-closes` and holds its input open: when that program ends, however it ends, this one does too.
 
 The `edit_paper` row takes `{"format":"A4","scale":50}` to prepare a sheet for issue. The format is a paper
@@ -169,9 +170,15 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
     it (404: start again), so one agent works at a time, and a new one is told nothing of the last one's reads. The
     stateless version's headers must say what its body says (400, -32020). A person's yes in a form (`ask`) needs
     the stateless version here; the panel (N3.7d) will ask in the window.
-  - *Who is let in.* Everything but the page's own files needs the run's token (`X-Ludwig-Session`, or
+  - *Who is let in.* Everything but the page's own files needs the drawing's token (`X-Ludwig-Session`, or
     `Authorization: Bearer`), a loopback `Host` and, from a browser, this server's own `Origin`; else 403, before the
     body is read. The server is our own, one request a connection (`crates/local/src/http.rs`).
+  - *The address that stays* (N3.7e, `ludwig_local::kept`). One small file for each drawing in the person's settings, known by where
+    the drawing lies: its port and token, never in the book. Only the person can read it (0600, in a 0700 folder); one others
+    can read is not used, and that is said. The token goes to a terminal or to the program that started this one
+    (`--until stdin-closes`); a log gets the name of the file instead. A drawing that is moved gets a new address. Where the system
+    is no Unix nothing is kept yet, and each run has its own address. The window's link holds the token after `#`, so the browser's
+    history has it; it opens nothing from another computer.
 - **The tool table** (`ludwig_agent::tools`, N2.1): `rows`, `inspect`, `measure`, `propose` and `commit`, each
   with a JSON Schema for its input and its output, and one dispatcher. A refusal is a result the model reads, never
   a protocol error. Every host uses this table and none describes a tool again; a new drafting row reaches every

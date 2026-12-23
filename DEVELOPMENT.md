@@ -53,7 +53,7 @@ tools/pad.sh && node tools/site.mjs && python3 -m http.server -d target/site
 ## Native agent hosts
 
 ```bash
-cargo run -p ludwig-cli -- draft open BOOK.json [--port PORT]   # after tools/pad.sh: a window and an agent on one drawing
+cargo run -p ludwig-cli -- draft open BOOK.json [--new-token]   # after tools/pad.sh: a window and an agent on one drawing
 cargo run -p ludwig-cli -- draft mcp BOOK.json [--approve checked|ask|never]   # stdio MCP; each commit saved
 cargo run -p ludwig-cli -- draft agent BOOK.json --script fixtures/agent/draw-line.json
 cargo run -p ludwig-cli -- draft agent BOOK.json --model NAME --url http://localhost:PORT/v1 --task "Draw a 3 m line"
