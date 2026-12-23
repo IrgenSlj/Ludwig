@@ -102,30 +102,23 @@ fn unit(h: u32) -> f64 {
     f64::from(h) / f64::from(u32::MAX) * 2.0 - 1.0
 }
 
-/// A character's strokes as short straight ones on the lettering's grid, with its feet. The painters end a line flat, so
-/// each reaches on: a straight one by half a line, as type is square at its ends, and a piece of a round by what closes
-/// the gap to the next at their outer corner.
+/// A character's strokes as short straight ones on the lettering's grid, with its feet. Every painter ends and joins them
+/// round, as ink does at the edge of a type.
 fn strokes(ch: char, glyph: &letter::Letter) -> Vec<[Point2; 2]> {
     if ch == 'l' {
         // The lettering's own ends in a hook; on a type bar it is a post on a wide foot.
-        let (x, half) = (glyph.width / 2.0, WIDE + SQUARE);
-        let [top, base] = [9.5, 0.5].map(|y| Point2::new(x, y));
-        return vec![reach(top, base, SQUARE), side(top, half, 0.0), side(base, half, half)];
+        let [top, base] = [9.5, 0.5].map(|y| Point2::new(glyph.width / 2.0, y));
+        return vec![[top, base], side(top, WIDE, 0.0), side(base, WIDE, WIDE)];
     }
     let mut out = Vec::new();
-    let half = if glyph.width < 3.0 { WIDE } else { FOOT } + SQUARE;
+    let half = if glyph.width < 3.0 { WIDE } else { FOOT };
     for path in glyph.paths() {
         for curve in path.curves() {
-            let Curve::Arc(arc) = curve else {
-                out.push(reach(curve.at(0.0), curve.at(1.0), SQUARE));
-                continue;
-            };
-            let steps = (arc.sweep().abs() / 0.5).ceil().max(1.0);
-            let more = 0.4 * arc.sweep().abs() / steps;
+            let steps = if let Curve::Arc(arc) = curve { (arc.sweep().abs() / 0.3).ceil().max(1.0) } else { 1.0 };
             let mut from = curve.at(0.0);
             for i in 1..=steps as u32 {
                 let to = curve.at(f64::from(i) / steps);
-                out.push(reach(from, to, more));
+                out.push([from, to]);
                 from = to;
             }
         }
@@ -152,22 +145,14 @@ fn strokes(ch: char, glyph: &letter::Letter) -> Vec<[Point2; 2]> {
     out
 }
 
-/// A straight piece from `a` to `b`, longer by `by` at both ends.
-fn reach(a: Point2, b: Point2, by: f64) -> [Point2; 2] {
-    let long = b - a;
-    let more = long * (by / long.length());
-    [a - more, b + more]
-}
-
 /// A foot at a stroke's end, to its left and right.
 fn side(p: Point2, left: f64, right: f64) -> [Point2; 2] {
-    [Point2::new(p.x - left, p.y), Point2::new(p.x + right.max(SQUARE), p.y)]
+    [Point2::new(p.x - left, p.y), Point2::new(p.x + right, p.y)]
 }
 
 /// The heights a type's strokes end on, on the lettering's grid: base, small letter, capital and descender.
 const LINES: [f64; 4] = [0.5, 6.5, 9.5, -2.5];
-/// Half a line, half a foot's width without it, and that of a thin letter; and the widest a letter's outline is in its cell.
-const SQUARE: f64 = 0.5;
-const FOOT: f64 = 0.8;
-const WIDE: f64 = 1.9;
+/// Half a foot's width, and that of a thin letter; and the widest a letter's outline is in its cell.
+const FOOT: f64 = 1.1;
+const WIDE: f64 = 2.2;
 const ROOM: f64 = 7.4;
