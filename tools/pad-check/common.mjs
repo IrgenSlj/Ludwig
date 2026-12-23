@@ -12,6 +12,8 @@ export const FILES_GZIP = 304 * 1024;
 export const SOLID_GZIP = 376 * 1024;
 export const fails = [];
 export const check = (ok, what) => ok || fails.push(what);
+// A part that stops says what had failed before: it is often why (2026-12-23).
+process.on('uncaughtExceptionMonitor', () => fails.length && console.error('failed before it stopped:', fails));
 // A part run on its own says what failed too; all together, pad-check.mjs has said it already.
 process.on('exit', (code) => {
   if (fails.length && !code) {

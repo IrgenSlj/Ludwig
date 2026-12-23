@@ -3,6 +3,7 @@
 mod adapter;
 mod between;
 mod booleans;
+mod chained;
 mod damage;
 mod eased;
 mod exchange;

@@ -15,7 +15,9 @@ const parts = () => {
 /** The middle of what the selector finds, or of the button of that text inside it. */
 const middle = (selector, text) => {
   const all = [...document.querySelectorAll(selector)].filter((e) => e.checkVisibility());
-  const r = (text ? all.find((e) => e.textContent === text) : all[0]).getBoundingClientRect();
+  const found = text ? all.find((e) => e.textContent === text) : all[0];
+  if (!found) throw new Error(`no ${selector} ${text ?? ''} in sight, but ${all.map((e) => e.textContent).join(' | ')}; ${window.pad.windows.parts.length} parts`);
+  const r = found.getBoundingClientRect();
   return [r.x + r.width / 2, r.y + r.height / 2];
 };
 const press = async (tab, ...what) => tab.click(...(await on(tab, middle, ...what)));
@@ -117,7 +119,7 @@ try {
   await until(tab, parts, (p) => p.startsWith('Frame* 0,0,700,400 | Frame 700,0,500,400'), 'windows: a drag of the upright line sizes the parts');
   await tab.drag([300, 400], [300, 500]);
   await until(tab, parts, (p) => p.startsWith('Frame* 0,0,700,500'), 'windows: and of the level one');
-  const twice = async (x, y) => (await tab.click(x, y), await tab.click(x, y));
+  const { twice } = tab;
   await on(tab, () => document.querySelectorAll('.edge').forEach((e) => e.dispatchEvent(new MouseEvent('dblclick'))));
   await until(tab, parts, (p) => p.startsWith('Frame* 0,0,600,400'), 'windows: a double tap puts a line back');
 

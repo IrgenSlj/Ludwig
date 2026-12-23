@@ -77,7 +77,7 @@ export function launch() {
   return {
     path,
     /** A tab: `open(url)` waits for the page, `run(expression)` answers with its value, a promise's too; `size` is the
-     * window's in px, `click(x, y, held)` a press of the mouse there, for `held` ms, `type(text)` goes to the field that has the caret,
+     * window's in px, `click(x, y, held)` a press of the mouse there, for `held` ms, `twice(x, y)` a double tap, `type(text)` goes to the field that has the caret,
      * `tabKey()` presses Tab and `shot()` is the window as a PNG in base64. */
     async tab() {
       const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
@@ -108,6 +108,12 @@ export function launch() {
         if (held) await new Promise((r) => setTimeout(r, held));
         await mouse('mouseReleased', x, y, left);
       };
+      // Both taps are sent in one go: on a busy computer the answer to the first came so late that they were two single ones (2026-12-23).
+      const twice = (x, y) => {
+        const left = { button: 'left', clickCount: 1 };
+        const tap = () => [mouse('mousePressed', x, y, { ...left, buttons: 1 }), mouse('mouseReleased', x, y, left)];
+        return Promise.all([mouse('mouseMoved', x, y), ...tap(), ...tap()]);
+      };
       const drag = async (...line) => {
         const left = { button: 'left', clickCount: 1 };
         await mouse('mouseMoved', ...line[0]);
@@ -127,7 +133,7 @@ export function launch() {
         await send('Input.dispatchKeyEvent', { type: 'keyUp', ...key }, sessionId);
       };
       const shot = async () => (await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data;
-      return { open, run, size, mouse, click, drag, type, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
+      return { open, run, size, mouse, click, twice, drag, type, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
     },
     async close() {
       if (browser.exitCode === null && browser.signalCode === null) {

@@ -130,7 +130,7 @@ hold, it shows on the desk, as the instruments do. What the owner looks at stand
 | A7 | Speed test: how large a wet patch runs at 60 frames a second in Rust | Done 2026-12-23: 512 × 512 wet cells in 12 ms of a frame's 16.7 with vector instructions, 24.4 without, under Node; paint stays in Rust on the processor. A browser and a phone are still to be measured |
 | A8 | Chalk, pastel, charcoal: (a) the surface and the sticks, (b) as strokes in the book, (c) in the page, (d) on a print | (a) done 2026-12-23, crate `paint`; no key shows it yet |
 | A9 | Spray can and stencils: distance, tilt, speed, drips | A8's surface; A2's cut shapes |
-| A10 | Brushes we generate, with ink | a tuft of bristles |
+| A10 | Brushes we generate, with ink | a tuft of bristles; first a check that no patent claim covers it |
 | A11 | Ink wash and coffee, with a cup that leaves its ring | water in paper |
 | A12 | Watercolour, with the palette and its empty wells | A11; pigments that mix as paint does |
 | A13 | Oil, acrylic, palette knife | thickness with light on it |

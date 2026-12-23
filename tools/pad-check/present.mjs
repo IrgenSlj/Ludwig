@@ -40,9 +40,11 @@ try {
       document.activeElement?.blur?.();
       dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true }));
     }, k, shiftKey);
-  const taps = async (n) => {
-    for (let i = 0; i < n; i++) await on(tab, () => document.querySelector('#rail > .key.mark').click());
-  };
+  // All in one go: asked for one by one, they came too far apart on a slow computer (2026-12-23).
+  const taps = (n) =>
+    on(tab, (n) => {
+      for (let i = 0; i < n; i++) document.querySelector('#rail > .key.mark').click();
+    }, n);
   const shows = (what, how) => until(tab, state, (s) => s === what, `${how}: ${what}`);
 
   await shows('keys', 'at the start');
