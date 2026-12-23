@@ -340,7 +340,7 @@ pub fn note(n: &Note, pen: Pen, place: &Place) -> Vec<Part> {
 }
 
 /// A label's strokes, its first line's top left at `at`; `None` where the lettering cannot set it.
-fn lettered(n: &Note, at: Point2) -> Option<Vec<ludwig_plane::path::Path>> {
+pub(crate) fn lettered(n: &Note, at: Point2) -> Option<Vec<ludwig_plane::path::Path>> {
     let mut out = Vec::new();
     for (i, line) in n.text.split('\n').enumerate() {
         let base = Point2::new(at.x, at.y - (i as f64 * NOTE_LINE + BASELINE) * n.em);

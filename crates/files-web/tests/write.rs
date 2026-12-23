@@ -2,10 +2,12 @@
 //! file is told.
 
 use ludwig_book::Point2;
+use ludwig_book::burn::Burn;
 use ludwig_book::dxf::dxf;
 use ludwig_book::edit::{Edit, History, Stamp, commit};
-use ludwig_book::model::{Anchor, Body, Book, Edge, Image, ItemId, Note, Rect, SheetId, SheetKind, Sticky};
-use ludwig_book::pen::Pen;
+use ludwig_book::laser::laser;
+use ludwig_book::model::{Anchor, Body, Book, Edge, Image, ItemId, Line, Note, Rect, SheetId, SheetKind, Sticky};
+use ludwig_book::pen::{Pen, Size};
 use ludwig_files_web::{REFUSED, files_read, files_told, files_write, io_reserve, write};
 
 const BOOK: &str = include_str!("../../book/tests/golden/page-a4-book.json");
@@ -72,6 +74,31 @@ fn a_file_that_cannot_be_written_says_why() {
     let endless = endless.to_json();
     assert_eq!(why("pdf", &sheet(), &endless), "this sheet has no paper size");
     assert_eq!(why("dxf", &sheet(), &endless), "this sheet has no paper size");
+}
+
+/// A square to cut and a line across it, by the pen the laser gives.
+#[test]
+fn a_sheet_for_the_laser_has_the_beam_asked_for() {
+    let (mut book, sheet) = (Book::new("p"), SheetId("s".into()));
+    let line = |id: &str, closed, to: &[(f64, f64)]| Edit::Add {
+        sheet: sheet.clone(),
+        id: ItemId(id.into()),
+        pen: Burn::Cut.pen(Size::default()),
+        layer: None,
+        body: Body::Line(Line { vertices: to.iter().map(|&(x, y)| Point2::new(x, y)).collect(), closed, scale: 1.0 }),
+    };
+    let edits = vec![
+        Edit::AddSheet { id: sheet.clone(), name: "Page".into(), kind: SheetKind::Paper, anchor: Anchor::PAGE },
+        line("square", true, &[(0.0, 0.0), (40.0, 0.0), (40.0, 40.0), (0.0, 40.0)]),
+        line("slit", false, &[(0.0, 0.0), (40.0, 40.0)]),
+    ];
+    commit(&mut book, &mut History::default(), edits, Stamp { nonce: 1, at_ms: 0 }).unwrap();
+    let book_text = book.to_json();
+    let made = asked("laser 0.3", "s", &book_text).unwrap();
+    assert_eq!(made.bytes, laser(&book, &book.sheets[0], 0.3).unwrap().bytes);
+    assert!(made.told.starts_with("Not as drawn: an open cut") && made.told.ends_with("(1)"), "{}", made.told);
+    assert_eq!(asked("laser wide", "s", &book_text).unwrap_err(), "a beam is a number of mm");
+    assert!(asked("laser 9", "s", &book_text).unwrap_err().contains("0 to 5 mm"));
 }
 
 /// The exports keep to the buffer: a request that is not text, or longer than what was written, is refused.

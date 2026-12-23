@@ -393,7 +393,7 @@ are finished when PLAN's group 7 is; nothing in this table is built before a use
 | Meshes | A mesh is a third sort of body: shown, measured and cut for a drawing, and never an operand of an exact join or cut | Holds. Our own triangles are for display only |
 | Building models (BIM) | A part has a lasting id, a kind and properties; its shape is an outline, a depth and places, as an extruded solid is in the building exchange standard | All hold; a part's role has the standard's class names (K2e) |
 | Exchange with other CAD | Faces and edges lie on exact planes, cylinders, lines and circles | Holds. They go out as STEP (K5c) |
-| CNC and laser | Exact loops with holes, an offset that keeps arcs, and the side and order of a cut as data | Loops and the offset of one path hold. Islands come with F2; a machine's file is a writer beside DXF |
+| CNC and laser | Exact loops with holes, an offset that keeps arcs, and the side and order of a cut as data | Loops, islands and the offset hold; a sheet for a laser is written as DXF, sides and order worked out (A6). Tool paths for a mill are not begun |
 
 **How the two join.** Neither edits the other: both follow the book. Today an outline goes up into a solid and a section comes
 back as paths. Two joints are missing. A body seen from a side comes back as paths, each with the names of the faces it lies between (K4).

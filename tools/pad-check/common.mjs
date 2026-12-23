@@ -4,10 +4,10 @@
 // catch unusual growth, such as a stray dependency (owner, 2026-12-16).
 export const BUDGET = { rawBytes: 940 * 1024, gzipBytes: 360 * 1024, inputP99Ms: 1, loadMs: 1500 };
 // The drafting module's and the analysis module's size guards (docs/PLANE.md 11.4a for the analysis module).
-export const DRAFTING_GZIP = 576 * 1024;
+export const DRAFTING_GZIP = 592 * 1024;
 export const ANALYSIS_GZIP = 80 * 1024;
-/** The files module, which comes after first paint: 165,141 bytes since it reads DXF hatches (2026-12-22), 229,525 with its leaders (F4), 246,175 with ART's looks to print (A5). */
-export const FILES_GZIP = 248 * 1024;
+/** The files module, which comes after first paint: 165,141 bytes since it reads DXF hatches (2026-12-22), 229,525 with its leaders (F4), 246,175 with ART's looks to print (A5), 297,961 since it moves a laser's cuts by half the beam (A6). */
+export const FILES_GZIP = 304 * 1024;
 /** The 3D module, which comes when 3D is first opened: 132,151 bytes when it was built (2026-12-22), 345,639 since it hollows, rounds and cuts edges, 368,064 since its edges may be ellipses (2026-12-23). */
 export const SOLID_GZIP = 376 * 1024;
 export const fails = [];

@@ -46,6 +46,7 @@ pub mod hit;
 pub mod inspect;
 pub mod json;
 pub mod keyed;
+pub mod laser;
 pub mod layer;
 pub mod legend;
 pub mod light;

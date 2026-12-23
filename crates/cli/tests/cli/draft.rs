@@ -290,6 +290,30 @@ fn the_cli_writes_a_figure_and_a_page_as_dxf_and_names_what_is_lost() {
     assert!(String::from_utf8(refused.stderr).unwrap().contains("no paper size"));
 }
 
+#[test]
+fn the_cli_writes_what_a_laser_is_to_do() {
+    let mut book: Value = serde_json::from_str(include_str!("../../../book/tests/golden/page-a4-book.json")).unwrap();
+    let id = book["sheets"][0]["head"]["meta"]["id"].as_str().unwrap().to_owned();
+    let none = run(&["laser", "-", &id], &book.to_string());
+    assert!(none.status.code() == Some(2) && String::from_utf8_lossy(&none.stderr).contains("nothing on this sheet"));
+    for item in book["sheets"][0]["items"].as_array_mut().unwrap() {
+        for (name, job) in [("circle", "cut"), ("line", "score"), ("box", "engrave")] {
+            if item["meta"]["id"] == name {
+                item["burn"] = job.into();
+            }
+        }
+    }
+    let made = |beam: &[&str]| run(&[&["laser", "-", &id], beam].concat(), &book.to_string());
+    let (usual, wide) = (made(&[]), made(&["--beam", "0.4"]));
+    assert!(usual.status.success() && wide.status.success(), "{}", String::from_utf8_lossy(&usual.stderr));
+    let text = String::from_utf8(usual.stdout.clone()).unwrap();
+    let at = ["Engrave", "Score", "Cut"].map(|layer| text.rfind(&format!("\n8\n{layer}\n")).expect(layer));
+    assert!(at.is_sorted(), "in the order they are burnt: {at:?}");
+    assert!(usual.stdout != wide.stdout, "the circle is cut by the beam's width");
+    assert_eq!(usual.stdout, made(&["--beam", "0.2"]).stdout, "a beam of 0.2 mm where none is said");
+    assert_eq!(made(&["--beam", "wide"]).status.code(), Some(2));
+}
+
 /// Out as DXF and in again: the same curves at true size, on a figure of the saved book, with its losses told.
 #[test]
 fn the_cli_reads_a_dxf_file_into_a_saved_book() {

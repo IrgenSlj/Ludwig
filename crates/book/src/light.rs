@@ -134,12 +134,16 @@ pub fn path(body: &Path, pen: Pen, place: Place) -> Vec<Part> {
     }
 }
 
-/// Straight segments, lit or burnt; `None` where two corners are one point.
-pub(crate) fn line(l: &Line, pen: Pen, place: Place) -> Option<Vec<Part>> {
+/// Straight segments as one path; `None` where two corners are one point.
+pub(crate) fn straight(l: &Line) -> Option<Laid> {
     let (start, rest) = l.vertices.split_first()?;
     let to = rest.iter().chain(l.closed.then_some(start)).map(|&to| Span::Line { to });
-    let laid = Laid::new(*start, &to.collect::<Vec<_>>(), Tol::RESOLUTION).ok()?;
-    Some(path(&Path::new(laid, l.scale), pen, place))
+    Laid::new(*start, &to.collect::<Vec<_>>(), Tol::RESOLUTION).ok()
+}
+
+/// Straight segments, lit or burnt; `None` where two corners are one point.
+pub(crate) fn line(l: &Line, pen: Pen, place: Place) -> Option<Vec<Part>> {
+    Some(path(&Path::new(straight(l)?, l.scale), pen, place))
 }
 
 /// Whether these are the parts of a light, which has its own colours on any wall.

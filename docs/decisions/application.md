@@ -142,6 +142,12 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   that none is laid twice. Its rows are found from where the outline crosses them: a stencil of 2,000 corners took 170 ms and takes 0.15.
   Rejected: a real mix of inks over each other (A12's pigments); dots kept in the record. The pad's guard goes to 360 KiB, the files' to 248:
   pad 358,178 to 362,702 B gzip, drafting 580,483 to 588,752, files 241,793 to 246,175.
+- **Laser (A6, 2026-12-23).** The job is a word of the pen, as a light is: the line stays exact and what is burnt is a look. No watts and no
+  speed, which differ with every machine and wood; how deep an engraving goes is the pen's size. The machine's file is an ordinary drawing of
+  the jobs written by the DXF writer we have: a layer a job, engraved first and cut last, the innermost cut first so that no part is loose
+  while it is worked on. An outline is cut half a beam outside, a hole half a beam inside; an open cut runs on its line and is told.
+  Collage, print and laser share one key, or Art's keys need a second column. Rejected: a file of machine steps (each maker has its own).
+  Guards: drafting 592 KiB (588,752 to 595,575 B gzip), files 304 (246,175 to 297,961: the exact offset; it loads with the first file). Pad 364,544.
 - **Open until measured (A7):** whether a wet patch runs fast enough in Rust alone, or the page's graphics chip must help.
 - **Rejected:** a program apart (its papers, undo and files would be built again); paint as very many lines (no water, no depth).
 - **Would reverse:** the speed test failing on both ways.

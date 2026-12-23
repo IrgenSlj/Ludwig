@@ -557,6 +557,11 @@ fn laid<'a>(
     });
 }
 
+/// Each thing a view shows, as it lies on the view's sheet.
+pub(crate) fn each(book: &Book, view: &View, place: Place, out: &mut dyn FnMut(&Item)) {
+    laid(book, None, view, place, None, &mut |_, item| out(&item));
+}
+
 /// The topmost thing `sheet` shows within `reach` of `p`, itself or, through a view, on the figure it shows: the item that has
 /// the layer.
 pub fn at<'a>(book: &'a Book, sheet: &'a Sheet, p: Point2, reach: f64) -> Option<&'a Item> {

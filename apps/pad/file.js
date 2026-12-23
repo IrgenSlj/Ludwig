@@ -32,6 +32,9 @@ export class FileMenu extends Panel {
       onclick: () => this.save(new Blob([this.recovery], { type: 'application/json' }), 'browser-sketch-recovery.json'),
     }, 'Download browser copy');
     this.autosaveStatus('', null);
+    const label = h('label', { class: 'note' }, 'Beam, mm ');
+    this.beam = h('input', { type: 'number', value: '0.2', min: '0', max: '5', step: '0.05' });
+    label.append(this.beam);
     panel.append(
       row(
         h('button', { onclick: () => this.download() }, `${icon('save', 20)}Save file`),
@@ -45,6 +48,10 @@ export class FileMenu extends Panel {
         h('button', { onclick: () => this.page('dxf') }, 'Export DXF'),
         ...(step ? [h('button', { onclick: () => this.solids() }, 'Export STEP')] : []),
         h('button', { onclick: () => window.print() }, 'Plot view'),
+      ),
+      row(
+        h('button', { onclick: () => this.page('laser') }, 'Export for laser'),
+        label,
       ),
       this.text,
       this.status,
@@ -93,15 +100,17 @@ export class FileMenu extends Panel {
     this.canvas.toBlob((blob) => (blob ? this.save(blob, 'sketch.png') : this.toast('The image could not be made')));
   }
 
-  /** The open sheet at true size as 'svg', 'pdf' or 'dxf', written by the files module; the page hands the bytes on. */
+  /** The open sheet at true size as 'svg', 'pdf' or 'dxf', or its 'laser' jobs as DXF, written by the files module; the page hands
+   *  the bytes on. */
   async page(kind) {
-    const type = { svg: 'image/svg+xml', pdf: 'application/pdf', dxf: 'image/vnd.dxf' }[kind];
+    const type = { svg: 'image/svg+xml', pdf: 'application/pdf' }[kind] ?? 'image/vnd.dxf';
+    const [asked, name] = kind === 'laser' ? [`laser ${this.beam.value}`, 'laser.dxf'] : [kind, `sheet.${kind}`];
     try {
-      const { bytes, told } = await this.files.write(kind, this.pad.chrome().sheet, this.pad.book());
-      this.save(new Blob([bytes], { type }), `sheet.${kind}`);
+      const { bytes, told } = await this.files.write(asked, this.pad.chrome().sheet, this.pad.book());
+      this.save(new Blob([bytes], { type }), name);
       if (told) this.toast(told);
     } catch (e) {
-      this.toast(`No ${kind.toUpperCase()}: ${e.message}`);
+      this.toast(`No ${kind === 'laser' ? 'laser file' : kind.toUpperCase()}: ${e.message}`);
     }
   }
 

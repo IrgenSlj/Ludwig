@@ -7,9 +7,10 @@ mod mcp;
 mod open;
 mod relay;
 
-use ludwig_book::dxf::dxf;
+use ludwig_book::dxf::{Dxf, dxf};
 use ludwig_book::inspect::{self, Missing};
 use ludwig_book::json;
+use ludwig_book::laser::{BEAM, laser};
 use ludwig_book::model::{Book, SheetId};
 use ludwig_book::page::{self, Page};
 use ludwig_local::{Reply, Request, serve_api};
@@ -19,7 +20,7 @@ use std::collections::BTreeMap;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft parts BOOK [OFFSET]\n  ludwig draft layers BOOK [OFFSET]\n  ludwig draft svg BOOK SHEET_ID\n  ludwig draft pdf BOOK SHEET_ID\n  ludwig draft dxf BOOK SHEET_ID\n  ludwig draft step BOOK\n  ludwig draft import BOOK FILE.dxf [--unit mm|cm|m|in|ft] [--name NAME] [--weight COLOUR=N]...\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft open BOOK [--port PORT] [--new-token] [--approve window|checked|ask|never] [--page FOLDER] [--until stdin-closes]\n  ludwig draft mcp BOOK [--approve checked|ask|never]\n  ludwig draft agent BOOK --script TASK.json\n  ludwig draft agent BOOK --model NAME --url URL --task TEXT\n  Use - for BOOK to read stdin with the read commands.";
+pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft parts BOOK [OFFSET]\n  ludwig draft layers BOOK [OFFSET]\n  ludwig draft svg BOOK SHEET_ID\n  ludwig draft pdf BOOK SHEET_ID\n  ludwig draft dxf BOOK SHEET_ID\n  ludwig draft laser BOOK SHEET_ID [--beam MM]\n  ludwig draft step BOOK\n  ludwig draft import BOOK FILE.dxf [--unit mm|cm|m|in|ft] [--name NAME] [--weight COLOUR=N]...\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft open BOOK [--port PORT] [--new-token] [--approve window|checked|ask|never] [--page FOLDER] [--until stdin-closes]\n  ludwig draft mcp BOOK [--approve checked|ask|never]\n  ludwig draft agent BOOK --script TASK.json\n  ludwig draft agent BOOK --model NAME --url URL --task TEXT\n  Use - for BOOK to read stdin with the read commands.";
 
 pub fn run(args: Vec<String>) -> Result<ExitCode, (u8, String)> {
     match args.first().map(String::as_str) {
@@ -33,6 +34,7 @@ pub fn run(args: Vec<String>) -> Result<ExitCode, (u8, String)> {
         Some("dxf") => {
             return exchanged(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why));
         }
+        Some("laser") => return burnt(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
         Some("step") => return stepped(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
         Some("import") => return import::run(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
         _ => {}
@@ -175,14 +177,30 @@ fn asked(args: &[String]) -> Result<(Book, SheetId), String> {
 fn exchanged(args: &[String]) -> Result<(), String> {
     let (book, id) = asked(args)?;
     let sheet = book.sheet(&id).expect("asked for a live sheet");
-    let file = dxf(&book, sheet).map_err(|why| why.to_string())?;
+    told(&dxf(&book, sheet).map_err(|why| why.to_string())?, "lost")
+}
+
+/// What of a sheet is to be cut, scored and engraved, as DXF for the machine; what is not as drawn on standard error.
+fn burnt(args: &[String]) -> Result<(), String> {
+    let (args, beam) = match args {
+        [rest @ .., flag, beam] if flag == "--beam" => {
+            (rest, beam.parse().map_err(|_| format!("a beam is a number of mm, not {beam:?}"))?)
+        }
+        _ => (args, BEAM),
+    };
+    let (book, id) = asked(args)?;
+    let sheet = book.sheet(&id).expect("asked for a live sheet");
+    told(&laser(&book, sheet, beam)?, "not as drawn")
+}
+
+fn told(file: &Dxf, how: &str) -> Result<(), String> {
     io::stdout().lock().write_all(&file.bytes).map_err(|e| format!("writing the DXF: {e}"))?;
     let mut kinds: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for (item, what) in &file.lost {
         kinds.entry(what).or_default().push(&item.0);
     }
     for (what, items) in kinds {
-        eprintln!("lost: {what}: {}", items.join(" "));
+        eprintln!("{how}: {what}: {}", items.join(" "));
     }
     Ok(())
 }
