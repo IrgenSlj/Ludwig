@@ -233,6 +233,17 @@ body.presenting #rail>.key.mark{pointer-events:auto}
 #front.on{visibility:visible}
 body.hosted #foot{bottom:calc(12px + var(--s) + var(--gap))}
 body.hosted #rail{bottom:calc(12px + 5*(var(--s) + var(--gap)))}
+/* What a program beside the hand proposes (agent.js), at the side, in the colour the drawing shows it in. */
+#agent{right:12px;bottom:12px;width:264px;max-height:50vh;overflow:auto;box-sizing:border-box}
+#agent p{margin:0;padding-left:8px;border-left:3px solid var(--agent);line-height:1.4;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#agent .row{flex-wrap:nowrap}
+#agent .row button{padding:5px 12px}
+#agent .row .yes{background:var(--agent);color:#fff;box-shadow:none}
+#agent input{flex:1;min-width:0;font:inherit;padding:5px 8px;border:1px solid var(--rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--ink)}
+#agent summary{cursor:pointer;color:var(--muted);font-size:12px}
+#agent ul{margin:6px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+#agent li{overflow-wrap:anywhere;line-height:1.35}
+#agent small{display:block;color:var(--muted);font-size:12px}
 #layers{width:352px}
 #layers .list{display:flex;flex-direction:column;gap:2px;max-height:72vh;overflow:auto}
 #layers .section{font-size:12px;color:var(--muted)}
@@ -351,6 +362,7 @@ body:not(.presenting) #tool-mode{pointer-events:auto}
 <div id="modes" role="toolbar" aria-label="Modes"></div>
 <div id="file" class="panel" role="dialog" aria-label="File"></div>
 <div id="settings" class="panel" role="dialog" aria-label="Settings"></div>
+<aside id="agent" class="panel" aria-label="The agent"></aside>
 <div id="hint"><span role="status"></span><button id="tool-mode" type="button" title="Change mode (Tab)" hidden></button><input id="tangent-radius" type="number" step="any" min="0" inputmode="decimal" aria-label="Circle radius in sheet units" placeholder="Radius" hidden><input id="polygon-sides" type="number" step="1" min="3" max="65535" value="6" required inputmode="numeric" aria-label="Polygon sides" title="Polygon sides" hidden><input id="corner-length" type="number" step="any" min="0" value="10" required inputmode="decimal" hidden><input id="array-first" type="number" step="1" inputmode="numeric" value="3" hidden><input id="array-second" type="number" step="any" inputmode="decimal" value="2" hidden><div id="copy-fields" role="group" aria-label="Type and values of the copy" hidden></div></div>
 <div id="toast" role="alert"></div>
 <!-- File key: the column mark alone in red, angles and cladding (DECISIONS "The mark"). -->

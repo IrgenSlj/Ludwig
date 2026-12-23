@@ -181,6 +181,16 @@ fn lighten(c: Rgba) -> Rgba {
     Rgba(r << 24 | g << 16 | b << 8 | (c.0 & 0xff))
 }
 
+/// An item's parts all in one ink, for a mark that is only suggested. An opaque light patch, such as a sticky note's paper,
+/// stays; what lies on it is in the ink too.
+pub fn in_ink(parts: &[Part], ink: Rgba) -> impl Iterator<Item = Part> {
+    parts.iter().map(move |p| {
+        let patch = lightness(p.colour) >= 128 && p.colour.0 & 0xff >= 0xc0 && matches!(p.geom, Geom::Rings(_));
+        let colour = if patch { p.colour } else { Rgba(ink.0 & !0xff | p.colour.0 & 0xff) };
+        Part { geom: p.geom.clone(), colour }
+    })
+}
+
 /// An item's parts as shown on dark paper: dark inks are shown light. Marks over an opaque light patch of the
 /// same item (a sticky note's paper) keep their colour, as does anything already light.
 pub fn on_dark(parts: &[Part]) -> Vec<Part> {

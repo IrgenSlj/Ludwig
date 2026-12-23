@@ -24,7 +24,7 @@ use ludwig_book::ground::{self, Ground};
 use ludwig_book::hit::Shape;
 use ludwig_book::keyed::Keyed;
 use ludwig_book::model::{Book, ItemId, MIN_OPACITY, Rect, Sheet, SheetHead, SheetId, SheetKind};
-use ludwig_book::paint::{self, Part};
+use ludwig_book::paint::{self, Part, Rgba};
 use ludwig_book::placed;
 use ludwig_book::within::Within;
 
@@ -112,6 +112,25 @@ impl Delta {
     }
 }
 
+/// What a program proposes for a sheet, shown over it until it is answered: its marks, and the sheet's own that would go,
+/// which show faded.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Suggested {
+    pub proposal: String,
+    pub sheet: SheetId,
+    pub parts: Vec<Part>,
+    pub faded: Keyed<String, ()>,
+}
+
+/// The name its marks go under among a sheet's items; no item has one like it.
+const SUGGESTED: &str = "\u{0}suggested";
+/// How much of its ink a mark that would go keeps, of 255.
+const FADED: u32 = 64;
+
+fn fade(c: Rgba) -> Rgba {
+    Rgba(c.0 & !0xff | ((c.0 & 0xff) * FADED / 255))
+}
+
 /// What an item was sent as: a change in any of these sends it again.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Look {
@@ -121,6 +140,8 @@ struct Look {
     dark: bool,
     /// A stroke whose stretches all lie on the paper, so its ink stops at the paper's edge.
     cut: bool,
+    /// It would go, if the person says yes to what is suggested.
+    faded: bool,
     /// The state of the figure a view shows.
     seen: u64,
 }
@@ -164,6 +185,7 @@ pub struct Scene {
     framing: Option<Framing>,
     /// The draft queued last: a hover that shows the same thing again sends nothing.
     drafted: Option<(DraftView, Aside)>,
+    suggested: Option<Suggested>,
 }
 
 impl Scene {
@@ -203,6 +225,7 @@ impl Scene {
     pub fn sync(&mut self, book: &Book, active: &SheetId, cache: &mut Cache) {
         self.pass = self.pass.wrapping_add(1);
         let pass = self.pass;
+        let all_suggested = self.suggested.take();
         let mut layers = Vec::new();
         for sheet in book.shown(active) {
             let sid = sheet.id();
@@ -215,6 +238,7 @@ impl Scene {
             let same_ground = self.layers.iter().any(|l| l.sheet == slot.handle && l.ground == ground);
             let mut order = Vec::new();
             let mut fresh = Vec::new();
+            let suggested = all_suggested.as_ref().filter(|s| s.sheet == sid);
             // Geometry for the whole sheet first, so new items are sorted into the cache once; the loop then reads it
             // only for what it sends.
             let (strip, print) = (beside::items(book, sheet), book.print_on(&sid));
@@ -227,7 +251,8 @@ impl Scene {
                     Some(look) => look.cut,
                     None => matches!(&cache.get(book, &sid, item).shape, Shape::Stretches(all) if ground.cuts(all)),
                 };
-                let look = Look { version, nonce, dark: slot.dark, cut, seen: placed::seen(book, print, item) };
+                let faded = suggested.is_some_and(|s| s.faded.contains_key(&item.meta.id));
+                let look = Look { version, nonce, dark: slot.dark, cut, faded, seen: placed::seen(book, print, item) };
                 let (handle, send) = match slot.items.get_mut(&item.meta.id) {
                     Some(s) => {
                         let send = s.look != look;
@@ -243,9 +268,30 @@ impl Scene {
                 if send {
                     let d = cache.get(book, &sid, item);
                     let parts = if slot.dark { ground::on_dark(&d.parts) } else { d.parts.clone() };
-                    let parts = if cut { paint::cut(parts) } else { parts };
+                    let mut parts = if cut { paint::cut(parts) } else { parts };
+                    if faded {
+                        parts.iter_mut().for_each(|p| p.colour = fade(p.colour));
+                    }
                     self.queue(Upsert { handle, sheet: slot.handle, parts });
                 }
+                order.push(handle);
+            }
+            if let Some(s) = suggested {
+                // It goes last, over all there is, and is sent again only as another one.
+                let handle = match slot.items.get_mut(SUGGESTED) {
+                    Some(sent) => {
+                        sent.pass = pass;
+                        sent.handle
+                    }
+                    None => {
+                        let handle = self.handle();
+                        let look = Look { version: 0, nonce: 0, dark: slot.dark, cut: false, faded: false, seen: 0 };
+                        fresh.push((SUGGESTED.to_owned(), Sent { handle, look, pass }));
+                        let parts = if slot.dark { ground::on_dark(&s.parts) } else { s.parts.clone() };
+                        self.queue(Upsert { handle, sheet: slot.handle, parts });
+                        handle
+                    }
+                };
                 order.push(handle);
             }
             slot.items.extend(fresh);
@@ -276,8 +322,24 @@ impl Scene {
         });
         self.remove(gone);
         self.queue_layers(layers);
+        self.suggested = all_suggested;
         let sheets = &self.sheets;
         cache.retain(|s, i| sheets.get(s).is_some_and(|slot| slot.items.contains_key(i)));
+    }
+
+    /// The proposal shown.
+    pub fn suggested(&self) -> Option<&Suggested> {
+        self.suggested.as_ref()
+    }
+
+    /// Shows another proposal, or none, from the next [`Scene::sync`] on.
+    pub fn suggest(&mut self, suggested: Option<Suggested>) {
+        for slot in self.sheets.values_mut() {
+            if let Some(old) = slot.items.remove(SUGGESTED) {
+                self.pending.removes.push(old.handle);
+            }
+        }
+        self.suggested = suggested;
     }
 
     /// A shown sheet's layer, its paper as `ground` unless the sheet is being framed.

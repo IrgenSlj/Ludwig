@@ -388,15 +388,15 @@ async function main() {
   fx(pad.fx | FX.SCENE | FX.VIEW | FX.CHROME);
   if (analysis) regions();
   later(() => files.load());
+  const answer = (question) => {
+    const { text, bits } = pad.answer(question);
+    fx(bits);
+    return text;
+  };
   if (program && restored) {
-    const answer = (question) => {
-      const { text, bits } = pad.answer(question);
-      fx(bits);
-      return text;
-    };
     new Beside({ token: program, page, answer, say: (state) => LINK[state] && chrome.toast(LINK[state]) }).run();
   }
-  window.pad = { pad, painter, send, solids, windows }; // for the console and checks
+  window.pad = { pad, painter, send, solids, windows, answer }; // for the console and checks
 }
 
 /** A key press as the command table writes it: `primary+shift+z`. Shift counts only where it is not in the character. */

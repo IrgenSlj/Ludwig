@@ -213,6 +213,12 @@ pub enum Command {
         sheet: String,
         args: Value,
     },
+    /// The person's yes or no to a program's proposal; `words` go back to it with a no.
+    Answer {
+        proposal: String,
+        yes: bool,
+        words: String,
+    },
     /// Ask how what lies at a point of the screen prints, and why.
     TouchPrint {
         x: f64,
@@ -254,6 +260,8 @@ pub enum PadError {
     Call(String),
     /// A program's question does not read.
     Question(String),
+    /// The person said no to the program's proposal, with these words.
+    Declined(String),
 }
 
 impl std::fmt::Display for PadError {
@@ -268,6 +276,10 @@ impl std::fmt::Display for PadError {
             PadError::Proposal(why) => std::fmt::Display::fmt(why, f),
             PadError::Call(why) => write!(f, "the call makes nothing: {why}"),
             PadError::Question(why) => f.write_str(why),
+            PadError::Declined(words) if words.is_empty() => {
+                f.write_str("the person declined this proposal: ask what to change")
+            }
+            PadError::Declined(words) => write!(f, "the person declined this proposal and said: {words}"),
         }
     }
 }
@@ -286,6 +298,7 @@ impl PadError {
             Self::Invalid(_) => "invalid",
             Self::Proposal(why) => why.code(),
             Self::Call(_) => "refused",
+            Self::Declined(_) => "declined",
         }
     }
 }
@@ -430,6 +443,7 @@ impl Pad {
             Command::LeaveOut { layer, out } => self.leave_out(&layer, out)?,
             Command::PickLayer { layer } => self.pick_layer(layer)?,
             Command::Row { id, sheet, args } => self.run_row(&id, &sheet, &args)?,
+            Command::Answer { proposal, yes, words } => self.answer_proposal(&proposal, yes, &words)?,
             Command::TouchPrint { x, y } => self.touch_print(Point2::new(x, y)),
         }
         Ok(())

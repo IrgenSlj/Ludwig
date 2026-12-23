@@ -7,11 +7,13 @@
 //! |---|---|
 //! | `{"ask":"read","known":{"session","revision"} or null}` | `AT`, and `"book"` when it is not the one known |
 //! | `{"ask":"propose","at":AT,"request":{"id","args","checks"}}` | `{"record","summary"}` |
-//! | `{"ask":"commit","at":AT,"proposal":ID}` | `{"revision"}` |
+//! | `{"ask":"commit","at":AT,"proposal":ID,"person":true or left out}` | `{"revision"}`; with `person`, `{"waiting":true}` until they say yes |
 //! | `{"ask":"receipt","proposal":ID}` | `{"revision"}`, null when this session never committed it |
 //!
 //! `AT` is where the book was read: `"session"`, `"revision"`, `"sheet"`. A question that cannot be met is answered
-//! `{"refused":{"code","message"}}`. A lost answer to a commit is asked for again as a receipt, so nothing is made twice.
+//! `{"refused":{"code","message"}}`. The person may answer a proposal in the page before the program asks to commit it:
+//! with `person`, a yes is then found as done, and a no is refused as `declined` with their words. A lost answer to a commit is
+//! asked for again as a receipt, so nothing is made twice.
 
 use super::{Effects, Pad, PadError, ProposalRefusal, Request};
 use ludwig_book::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
@@ -58,7 +60,7 @@ fn answer(fields: &[(&str, &dyn ToJson)]) -> String {
 }
 
 impl Pad {
-    /// Answers one question, and says what to refresh: only a commit changes anything.
+    /// Answers one question, and says what to refresh: only a commit changes the book.
     pub fn answer(&mut self, question: &str) -> (String, Effects) {
         self.ask(question).unwrap_or_else(|e| {
             let refused = Answer(&[("code", &e.code()), ("message", &e.to_string())]);
@@ -90,12 +92,28 @@ impl Pad {
                 let request: Request = f.req("request").map_err(bad)?;
                 let row = request.id.clone();
                 let p = self.propose(request)?;
-                answer(&[("record", p), ("summary", &p.summary(&row, &at.sheet))])
+                let said = answer(&[("record", p), ("summary", &p.summary(&row, &at.sheet))]);
+                self.list_proposal(&row);
+                effects = self.finish_call();
+                said
             }
             "commit" => {
                 let at = at()?;
+                self.ours(&at)?;
+                let id = text("proposal")?;
+                if f.or("person", false).map_err(bad)? {
+                    if let Some(done) = self.receipt(&id) {
+                        return Ok((answer(&[("revision", &done)]), effects));
+                    }
+                    if let Some(words) = self.declined(&id) {
+                        return Err(PadError::Declined(words.to_owned()));
+                    }
+                    if self.waits(&id) {
+                        return Ok((answer(&[("waiting", &true)]), effects));
+                    }
+                }
                 self.still(&at)?;
-                effects = self.commit_proposal(at.book.revision, &text("proposal")?)?;
+                effects = self.commit_proposal(at.book.revision, &id)?;
                 answer(&[("revision", &self.revision)])
             }
             "receipt" => answer(&[("revision", &self.receipt(&text("proposal")?))]),
@@ -106,10 +124,13 @@ impl Pad {
 
     /// Whether the book is as the program read it.
     fn still(&self, at: &At) -> Result<(), PadError> {
-        if at.book.session != self.session() {
-            return Err(PadError::Proposal(ProposalRefusal::OtherSession));
-        }
+        self.ours(at)?;
         self.is_at(at.book.revision, &at.sheet)
+    }
+
+    fn ours(&self, at: &At) -> Result<(), PadError> {
+        let ours = at.book.session == self.session();
+        if ours { Ok(()) } else { Err(PadError::Proposal(ProposalRefusal::OtherSession)) }
     }
 
     /// This session's name: another page, or this one loaded again, has another.

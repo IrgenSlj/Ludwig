@@ -11,6 +11,7 @@
 //!
 //! A reading's row (area) is not proposed: [`Pad::measure`] gives its exact values and keeps nothing.
 
+use super::agent::Stand;
 use super::layers::closed;
 use super::{Effects, Pad, PadError};
 use crate::tool::Cx;
@@ -45,6 +46,8 @@ pub enum ProposalRefusal {
     Superseded,
     CheckFailed,
     BookRefused,
+    /// The person answered one that no longer waits for them.
+    Gone,
 }
 
 impl ProposalRefusal {
@@ -67,6 +70,7 @@ impl ProposalRefusal {
             Self::Superseded => ("superseded", "proposal superseded or belongs to another session"),
             Self::CheckFailed => ("check_failed", "required measurement check failed"),
             Self::BookRefused => ("refused_by_book", "refused by the book"),
+            Self::Gone => ("gone", "this proposal no longer stands: the drawing has changed since"),
         }
     }
 }
@@ -380,6 +384,12 @@ impl Pad {
         if base != self.revision {
             return Err(PadError::Proposal(ProposalRefusal::Stale));
         }
+        self.commit_standing(id)?;
+        Ok(self.finish_call())
+    }
+
+    /// Commits the proposal that stands, if it is this one and all its checks passed.
+    pub(super) fn commit_standing(&mut self, id: &str) -> Result<(), PadError> {
         let p = self.proposal().ok_or(PadError::Proposal(ProposalRefusal::Missing))?;
         if p.id != id {
             return Err(PadError::Proposal(ProposalRefusal::Superseded));
@@ -394,8 +404,9 @@ impl Pad {
         if self.committed.len() == RECEIPTS {
             self.committed.remove(0);
         }
+        self.stands(&p.id, Stand::Saved);
         self.committed.push((p.id, self.revision));
-        Ok(self.finish_call())
+        Ok(())
     }
 }
 

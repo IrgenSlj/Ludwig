@@ -67,7 +67,12 @@ impl Pane {
 
     /// What changed on it since the last take.
     pub fn take_scene(&mut self, pad: &Pad) -> Delta {
-        if self.seen != Some(pad.revision) {
+        let suggested = pad.scene.suggested();
+        let other = self.scene.suggested().map(|s| &s.proposal) != suggested.map(|s| &s.proposal);
+        if other {
+            self.scene.suggest(suggested.cloned());
+        }
+        if other || self.seen != Some(pad.revision) {
             self.seen = Some(pad.revision);
             self.scene.sync(&pad.book, &self.sheet, &mut self.cache);
         }

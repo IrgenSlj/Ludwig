@@ -1,5 +1,6 @@
 //! The chrome: what the client's buttons and bars show, as one view of the pad written as JSON.
 
+use super::agent::{ACCENT, Said};
 use super::mode::{ModeView, Offer, OwnView};
 use super::paper::{cut_of, size_name};
 use super::{LayersView, Pad, Prefs, PrintsView};
@@ -256,6 +257,8 @@ pub struct Chrome {
     pub prefs: Prefs,
     /// Why the last change was refused. Its number grows with each refusal, so a client shows each one once.
     pub notice: Option<Notice>,
+    /// What a program beside the hand proposed, the oldest first; none without one.
+    pub agent: Vec<Said>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -390,7 +393,9 @@ impl ToJson for Chrome {
             .field("formats", &self.formats)
             .field("stops", &self.stops)
             .field("prefs", &self.prefs)
-            .field("notice", &self.notice);
+            .field("notice", &self.notice)
+            .field_if(!self.agent.is_empty(), "accent", &Colour(ACCENT.0 >> 8).to_string())
+            .field_if(!self.agent.is_empty(), "agent", &self.agent);
     }
 }
 
@@ -572,6 +577,7 @@ impl Pad {
             stops: &STOPS,
             prefs: self.prefs(),
             notice: self.notice.clone(),
+            agent: self.said(),
         }
     }
 }

@@ -11,7 +11,7 @@ use ludwig_math::tol::Tol;
 use ludwig_ops::table;
 use ludwig_plane::path::{Path, Span};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::pad::{Check, Config, Effects, PadError, ProposalRefusal};
+use ludwig_sketchbook::pad::{Check, Command, Config, Effects, PadError, ProposalRefusal, Stand};
 use ludwig_sketchbook::tool::catalogue::{Call, Catalogue, Control, Entry, Kind, Plug};
 use ludwig_sketchbook::tool::{Cx, Freehand, Tool};
 use ludwig_sketchbook::wire::{Bridge, REFUSED};
@@ -226,7 +226,7 @@ fn a_program_beside_the_hand_is_answered() {
 
     let line = format!(r#""ask":"propose","request":{{"id":"line","args":{THREE_FOUR}}}"#);
     let (text, effects) = ask(&mut r, &line);
-    assert_eq!(effects, Effects::default());
+    assert_eq!(effects, Effects { scene: true, chrome: true, ..Effects::default() }, "the person sees it");
     let id = r.pad.proposal().unwrap().id.clone();
     assert!(text.starts_with(&format!(r#"{{"record":{{"base":0,"proposal":"{id}","#)), "{text}");
     assert!(text.ends_with(r#""summary":"line on sheet-1: makes 1 item (length 5000); no checks."}"#), "{text}");
@@ -240,6 +240,95 @@ fn a_program_beside_the_hand_is_answered() {
     refused(ask(&mut r, &commit), "stale");
     assert_eq!(r.pad.answer(&receipt).0, r#"{"revision":1}"#);
     refused(r.pad.answer(r#"{"ask":"commit","at":{"session":"x","revision":1,"sheet":"sheet-1"}}"#), "wrong_session");
+}
+
+/// Asks for a line as a program does, and gives back where it read the book and the proposal's id.
+fn proposed(r: &mut Rig) -> (String, String) {
+    let at = r.pad.answer(r#"{"ask":"read"}"#).0.split_once(r#","book":"#).unwrap().0.to_owned();
+    let request = format!(r#"{{"id":"line","args":{THREE_FOUR}}}"#);
+    let (text, effects) = r.pad.answer(&format!(r#"{{"at":{at}}},"ask":"propose","request":{request}}}"#));
+    assert!(text.starts_with(r#"{"record""#), "{text}");
+    assert!(effects.scene && effects.chrome && !effects.book, "the person sees it, and the book is as it was");
+    (at, r.pad.proposal().unwrap().id.clone())
+}
+
+fn commit(r: &mut Rig, (at, id): &(String, String)) -> (String, Effects) {
+    r.pad.answer(&format!(r#"{{"at":{at}}},"ask":"commit","proposal":"{id}","person":true}}"#))
+}
+
+fn reply(r: &mut Rig, id: &str, yes: bool, words: &str) -> Result<Effects, String> {
+    r.pad.command(Command::Answer { proposal: id.into(), yes, words: words.into() }).map_err(|e| e.code().to_owned())
+}
+
+/// The marks sent to the painter, by their colours.
+fn sent(r: &mut Rig) -> (Vec<u32>, usize) {
+    let d = r.pad.take_scene();
+    (d.upserts.iter().flat_map(|u| u.parts.iter().map(|p| p.colour.0)).collect(), d.removes.len())
+}
+
+/// N3.7d: what a program proposes is on the drawing in one accent colour until the person answers in the page.
+#[test]
+fn a_proposal_shows_until_the_person_answers_it() {
+    let mut r = rig();
+    r.pad.take_scene();
+    let p = proposed(&mut r);
+    let accent = 0xd614_a8ff;
+    assert_eq!(sent(&mut r), (vec![accent], 0));
+    let said = r.pad.chrome().agent;
+    assert_eq!((said.len(), said[0].stand, said[0].ok), (1, Stand::Open, true));
+    assert_eq!(said[0].summary, "Line on Sheet 1: makes 1 item (length 5000); no checks.");
+    // The program asks to commit, and is told to wait as often as it asks.
+    for _ in 0..2 {
+        assert_eq!(commit(&mut r, &p), (r#"{"waiting":true}"#.to_owned(), Effects::default()));
+    }
+    assert_eq!(r.items(), 0);
+
+    let done = reply(&mut r, &p.1, true, "").unwrap();
+    assert!(done.book && done.scene && done.chrome);
+    let (colours, removed) = sent(&mut r);
+    assert!(removed == 1 && colours.len() == 1 && colours[0] != accent, "the line itself is there instead");
+    assert_eq!((r.items(), r.pad.chrome().agent[0].stand), (1, Stand::Saved));
+    assert_eq!(commit(&mut r, &p), (r#"{"revision":1}"#.to_owned(), Effects::default()), "it finds it done");
+    assert_eq!(reply(&mut r, &p.1, true, ""), Err("gone".into()), "once");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(r.items(), 0, "one undo takes it back");
+}
+
+#[test]
+fn a_no_goes_back_to_the_program_with_the_words() {
+    let mut r = rig();
+    let p = proposed(&mut r);
+    r.pad.take_scene();
+    let done = reply(&mut r, &p.1, false, "  a little shorter ").unwrap();
+    assert!(done.scene && done.chrome && !done.book);
+    assert_eq!((sent(&mut r).1, r.items()), (1, 0));
+    let said =
+        r#"{"refused":{"code":"declined","message":"the person declined this proposal and said: a little shorter"}}"#;
+    assert_eq!(commit(&mut r, &p).0, said);
+    assert_eq!(r.pad.chrome().agent[0].words, "a little shorter");
+    // Another may follow, and the first keeps its line.
+    let next = proposed(&mut r);
+    assert_ne!(next.1, p.1);
+    let stands: Vec<_> = r.pad.chrome().agent.iter().map(|s| s.stand).collect();
+    assert_eq!(stands, [Stand::Declined, Stand::Open]);
+}
+
+#[test]
+fn a_change_of_the_drawing_takes_a_proposal_away() {
+    let mut r = rig();
+    let p = proposed(&mut r);
+    r.pad.take_scene();
+    r.pad.command(Command::NewLayer { name: "Walls".into() }).unwrap();
+    assert_eq!(sent(&mut r).1, 1);
+    assert_eq!(r.pad.chrome().agent[0].stand, Stand::Gone);
+    assert!(commit(&mut r, &p).0.starts_with(r#"{"refused":{"code":"stale""#));
+    assert_eq!(reply(&mut r, &p.1, true, ""), Err("gone".into()));
+    // A second proposal takes the place of one that still stands.
+    let (a, b) = (proposed(&mut r), proposed(&mut r));
+    assert_eq!(reply(&mut r, &a.1, true, ""), Err("gone".into()));
+    let stands: Vec<_> = r.pad.chrome().agent.iter().map(|s| s.stand).collect();
+    assert_eq!(stands, [Stand::Gone, Stand::Gone, Stand::Open]);
+    assert_eq!(reply(&mut r, &b.1, true, "").map(|e| e.book), Ok(true));
 }
 
 /// A session remembers its last commits, not all of them.

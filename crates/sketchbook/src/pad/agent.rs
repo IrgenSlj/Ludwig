@@ -1,0 +1,170 @@
+//! What the person sees of a program that works beside the hand, and how they answer it (N3.7d). The proposal that stands
+//! is on the drawing in one accent colour, with what it would take away or change faded. The panel lists the last ones;
+//! a yes there commits the one that stands, and a no goes back to the program with the person's own words.
+
+use super::{Pad, PadError, ProposalRefusal};
+use crate::scene::Suggested;
+use ludwig_book::cache::Cache;
+use ludwig_book::edit::{self, History, Stamp};
+use ludwig_book::ground;
+use ludwig_book::json::{Out, ToJson, names};
+use ludwig_book::keyed::Keyed;
+use ludwig_book::model::SheetId;
+use ludwig_book::paint::Rgba;
+
+/// What a proposal is drawn in: no pen's own colour, and not a selection's.
+pub(super) const ACCENT: Rgba = Rgba(0xd614_a8ff);
+/// How many proposals the panel lists.
+const LISTED: usize = 20;
+/// The longest answer a program is given, in characters.
+const WORDS: usize = 500;
+
+/// How a proposal stands.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Stand {
+    /// It waits for the person.
+    Open,
+    Saved,
+    Declined,
+    /// Another took its place, or the drawing has changed since.
+    Gone,
+}
+
+names!(Stand { Open: "open", Saved: "saved", Declined: "declined", Gone: "gone" });
+
+/// One proposal as the panel lists it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Said {
+    pub proposal: String,
+    pub summary: String,
+    /// All its checks passed, so a yes saves it.
+    pub ok: bool,
+    pub stand: Stand,
+    /// What the person said with their no.
+    pub words: String,
+    /// The sheet it is on.
+    pub on: SheetId,
+}
+
+impl ToJson for Said {
+    fn write(&self, out: &mut Out) {
+        out.obj()
+            .field("proposal", &self.proposal)
+            .field("summary", &self.summary)
+            .field("ok", &self.ok)
+            .field("stand", &self.stand)
+            .field_if(!self.words.is_empty(), "words", &self.words);
+    }
+}
+
+impl Pad {
+    /// The program proposed what now stands: it is listed, and shown from the next [`Pad::show_proposal`] on.
+    pub(super) fn list_proposal(&mut self, row: &str) {
+        let Some(p) = self.proposal() else { return };
+        let name = self.catalogue.find(row).map_or(row, |e| e.name);
+        let sheet = self.book.sheet(&self.sheet).map_or("", |s| &s.head.name);
+        let said = Said {
+            proposal: p.id.clone(),
+            summary: p.summary(name, sheet),
+            ok: p.ok(),
+            stand: Stand::Open,
+            words: String::new(),
+            on: self.sheet.clone(),
+        };
+        if self.said.len() == LISTED {
+            self.said.remove(0);
+        }
+        self.said.push(said);
+        self.changed.chrome = true;
+    }
+
+    /// The proposal of the program that stands and waits for the person.
+    fn waiting(&self) -> Option<&Said> {
+        let standing = self.proposal()?;
+        self.said.last().filter(|s| s.stand == Stand::Open && s.proposal == standing.id)
+    }
+
+    /// The last proposals, the oldest first.
+    pub(super) fn said(&self) -> Vec<Said> {
+        let open = self.waiting().map(|s| &s.proposal);
+        let stands = |s: &Said| match s.stand {
+            Stand::Open if open != Some(&s.proposal) => Stand::Gone,
+            stand => stand,
+        };
+        self.said.iter().map(|s| Said { stand: stands(s), ..s.clone() }).collect()
+    }
+
+    /// The person's yes or no to the proposal `id`. A yes commits it here, so the program finds it done.
+    pub(super) fn answer_proposal(&mut self, id: &str, yes: bool, words: &str) -> Result<(), PadError> {
+        if self.waiting().is_none_or(|s| s.proposal != id) {
+            return Err(PadError::Proposal(ProposalRefusal::Gone));
+        }
+        if yes {
+            self.commit_standing(id)?;
+        } else {
+            self.proposal = None;
+            self.stands(id, Stand::Declined);
+            if let Some(s) = self.said.last_mut() {
+                s.words = words.trim().chars().take(WORDS).collect();
+            }
+        }
+        Ok(())
+    }
+
+    /// Marks how a listed proposal ended.
+    pub(super) fn stands(&mut self, id: &str, stand: Stand) {
+        if let Some(s) = self.said.iter_mut().rev().find(|s| s.proposal == id) {
+            s.stand = stand;
+            self.changed.chrome = true;
+        }
+    }
+
+    /// What the person said no to it with, if they did.
+    pub(super) fn declined(&self, id: &str) -> Option<&str> {
+        self.said.iter().find(|s| s.proposal == id && s.stand == Stand::Declined).map(|s| &*s.words)
+    }
+
+    /// Whether the program must wait for the person before it commits this one.
+    pub(super) fn waits(&self, id: &str) -> bool {
+        self.waiting().is_some_and(|s| s.proposal == id && s.ok)
+    }
+
+    /// Has the drawing show the proposal that stands, and no other.
+    pub(super) fn show_proposal(&mut self) {
+        if self.scene.suggested().map(|s| &s.proposal) == self.waiting().map(|s| &s.proposal) {
+            return;
+        }
+        let shown = self.waiting().map(|s| self.suggestion(s));
+        self.scene.suggest(shown);
+        self.scene.sync(&self.book, &self.sheet, &mut self.cache);
+        // A proposal that has gone keeps its line in the panel, without its keys.
+        self.changed.chrome = true;
+    }
+
+    /// What the proposal would change on the sheet it was made on: the marks it makes or changes, and which it replaces.
+    fn suggestion(&self, said: &Said) -> Suggested {
+        let (proposal, sheet) = (said.proposal.clone(), said.on.clone());
+        let mut shown = Suggested { proposal, sheet, parts: vec![], faded: Keyed::default() };
+        let (mut after, mut history) = (self.book.clone(), History::default());
+        let edits = self.proposal().map(|p| p.edits.clone()).unwrap_or_default();
+        // It went through once, when it was proposed.
+        let done = edit::commit(&mut after, &mut history, edits, Stamp { nonce: 0, at_ms: 0 });
+        let (Ok(()), Some(old), Some(new)) = (done, self.book.sheet(&said.on), after.sheet(&said.on)) else {
+            return shown;
+        };
+        let mut before: Keyed<String, (u32, u32)> = Keyed::default();
+        before.extend(old.live().map(|i| (i.meta.id.clone(), (i.meta.version, i.meta.nonce))).collect::<Vec<_>>());
+        let mut cache = Cache::default();
+        for item in new.live() {
+            if before.get(&item.meta.id) == Some(&(item.meta.version, item.meta.nonce)) {
+                before.remove(&item.meta.id);
+            } else {
+                shown.parts.extend(ground::in_ink(&cache.get(&after, &said.on, item).parts, ACCENT));
+            }
+        }
+        // What is left was taken away or is other than it was.
+        let left = old.live().filter(|i| before.contains_key(&i.meta.id));
+        shown.faded.extend(left.map(|i| (i.meta.id.clone(), ())).collect::<Vec<_>>());
+        shown
+    }
+}

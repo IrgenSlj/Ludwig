@@ -17,7 +17,7 @@ const at = { session, revision, sheet };
 check(!('book' in ask({ ask: 'read', known: at })), 'read: a book that is known is not sent again');
 const line = { id: 'line', args: { refs: [[0, 0], [30, 40]] }, checks: [{ item: 0, length: 50 }] };
 const { record, summary, bits: dry } = ask({ ask: 'propose', at, request: line });
-check(record.ok && dry === 0, 'propose: checked, and nothing to draw again');
+check(record.ok && dry === (FX.SCENE | FX.CHROME), 'propose: checked, and shown to the person; nothing to save');
 check(summary === `line on ${sheet}: makes 1 item (length 50); 1 check passed.`, `propose: ${summary}`);
 const made = ask({ ask: 'commit', at, proposal: record.proposal });
 check(made.revision === revision + 1 && made.bits & FX.SCENE && made.bits & FX.BOOK, 'commit: drawn and to be saved');

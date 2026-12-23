@@ -10,6 +10,7 @@
 //! The pad has no clock. Input carries its time; edits are stamped with the epoch given at start plus that time,
 //! and nonces come from a seeded generator, so an input log replays to the same book.
 
+mod agent;
 mod answer;
 mod call;
 mod chrome;
@@ -31,6 +32,7 @@ mod summary;
 mod tune;
 mod zoom;
 
+pub use agent::{Said, Stand};
 pub use call::{Check, Proposal, ProposalRefusal, ProposedChange, ProposedPaper, Request, Verdict};
 pub use chrome::{Chrome, KeyView, Notice, SheetView, StockView, WheelView};
 pub use command::{Command, PadError, Tint};
@@ -197,6 +199,8 @@ pub struct Pad {
     proposal_sequence: u64,
     /// The proposals committed last and the revisions they made.
     committed: Vec<(String, u64)>,
+    /// What a program beside the hand proposed last, and how the person answered.
+    said: Vec<Said>,
     session_seed: u32,
     /// Brings the sections up to the parts, where the host has an engine ([`Pad::follow_with`]).
     follower: Option<Follower>,
@@ -260,6 +264,7 @@ impl Pad {
             proposal: None,
             proposal_sequence: 0,
             committed: Vec::new(),
+            said: Vec::new(),
             session_seed: seed,
             follower: None,
         };
@@ -314,6 +319,7 @@ impl Pad {
 
     fn finish_call(&mut self) -> Effects {
         self.sync_desk();
+        self.show_proposal();
         let busy = self.tool.busy();
         if (!busy || self.changed.book) && self.tune.is_none() {
             let (style, layer, layered) = self.on_hand(self.entry);

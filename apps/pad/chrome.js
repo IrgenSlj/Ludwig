@@ -4,6 +4,7 @@
 // bar, the hint beside the active tool, the note field and the toast; the keys rest and wake by the display
 // settings, and presenting hides them all. Every key sends a command; nothing here decides.
 
+import { Agent } from './agent.js';
 import { esc, railEdge } from './dom.js';
 import { CopyFields } from './family.js';
 import { keyIcon } from './icons.js';
@@ -120,6 +121,7 @@ export class Chrome {
     });
     this.import = new Import({ pad, files: on.files, fx: on.fx, send, toast, drafting: on.drafting, anchor: () => this.el.rail.querySelector('.mark') });
     this.writer = new Writer($('#note'), send);
+    this.agent = new Agent($('#agent'), send);
     this.rest = new Rest();
     this.state = null;
     this.head();
@@ -204,6 +206,7 @@ export class Chrome {
     this.modes.place(railEdge() + 12);
     this.layers.render(s);
     this.settings.render(s);
+    this.agent.render(s);
     this.calibrate.render(s);
     const zoom = s.scale ? `1:${fmt(s.scale)}` : `${Math.round(s.zoom * 100)}%`;
     if (this.zoom.dataset.shows !== zoom) {

@@ -8,7 +8,10 @@ use ludwig_drafting::ENTRIES;
 use ludwig_math::vec::Vec2;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Phase;
+use ludwig_sketchbook::pad::{Command, Pane};
+use ludwig_sketchbook::scene::Delta;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
+use std::collections::BTreeSet;
 
 fn rig() -> Rig {
     Rig::new(Catalogue::with(&ENTRIES))
@@ -153,4 +156,33 @@ fn an_item_in_the_hand_that_a_program_removes_stays_removed() {
     assert_eq!(state(&r), after, "the drop brings nothing back and moves nothing else");
     r.cmd(r#"{"do":"undo"}"#);
     assert_eq!(state(&r), start, "and leaves no step of its own to undo");
+}
+
+/// N3.7d: a program's move shows where the wall would go in the accent, and the wall itself faded, here and in the other
+/// window; a no brings the wall back as it was.
+#[test]
+fn a_proposed_change_shows_over_what_it_changes() {
+    let mut r = rig();
+    let mut pane = Pane::default();
+    let sheet = r.pad.active_sheet().0.clone();
+    assert!(pane.show(&r.pad, &sheet));
+    let colours = |d: Delta| -> Vec<u32> {
+        let all: BTreeSet<u32> = d.upserts.iter().flat_map(|u| u.parts.iter().map(|p| p.colour.0)).collect();
+        all.into_iter().collect()
+    };
+    r.pad.take_scene();
+    let ink = colours(pane.take_scene(&r.pad))[0];
+    let at = r.pad.answer(r#"{"ask":"read"}"#).0.split_once(r#","book":"#).unwrap().0.to_owned();
+    let request = r#"{"id":"move","args":{"items":["wall"],"base":[0,0],"target":[0,50]}}"#;
+    r.pad.answer(&format!(r#"{{"at":{at}}},"ask":"propose","request":{request}}}"#));
+    // The ink is the darker, so it comes first.
+    let shown = [ink & !0xff | 64, 0xd614_a8ff];
+    assert_eq!(colours(r.pad.take_scene()), shown);
+    assert_eq!(colours(pane.take_scene(&r.pad)), shown, "the other window shows it too");
+    let proposal = r.pad.chrome().agent[0].proposal.clone();
+    r.pad.command(Command::Answer { proposal, yes: false, words: String::new() }).unwrap();
+    for d in [r.pad.take_scene(), pane.take_scene(&r.pad)] {
+        assert_eq!(d.removes.len(), 1);
+        assert_eq!(colours(d), [ink], "the wall is itself again");
+    }
 }
