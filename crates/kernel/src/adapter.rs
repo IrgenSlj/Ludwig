@@ -4,7 +4,7 @@
 
 use crate::body::Body;
 use crate::boolean::{Join, Joined, Operand, Refusal, join};
-use crate::section::{CutLoop, Unclear};
+use crate::section::{CutArc, CutLoop, Unclear};
 use crate::seen::{Unseen, seen};
 use crate::sweep::{Source, Sweep, sweep};
 use crate::triangles::Fineness;
@@ -285,12 +285,26 @@ impl KernelAdapter for SolidKernel {
         let normal = normal.ok_or_else(|| refused(format!("no plane: {plane:?}")))?;
         let cut = body.section(&Plane::new(Point3::new(x, y, z), normal)).map_err(|e| match e {
             Unclear::Corners { .. } => refused(e.to_string()),
-            Unclear::Slanting { .. } => KernelError::new(Code::Unsupported, "section", e.to_string()),
+            Unclear::Slanting { .. } | Unclear::Steep { .. } => {
+                KernelError::new(Code::Unsupported, "section", e.to_string())
+            }
         })?;
+        let along = |v: Vec3| [v.x, v.y, v.z];
         let closed = |l: &CutLoop| {
             let to = l.points.iter().cycle().skip(1);
             let pieces = l.points.iter().zip(to).zip(&l.arcs);
-            SectionLoop { closed: true, edges: pieces.map(|((a, b), arc)| edge(*a, *b, arc.as_ref())).collect() }
+            let piece = |((a, b), arc): ((&Point3, &Point3), &Option<CutArc>)| match arc {
+                None => line(*a, *b),
+                Some(CutArc::Round(arc)) => edge(*a, *b, Some(arc)),
+                Some(CutArc::Oval(arc)) => EdgeInfo {
+                    kind: CurveKind::Ellipse { long: along(arc.long), short: along(arc.short) },
+                    mid: xyz(arc.middle()),
+                    center: Some(xyz(arc.center)),
+                    length: arc.length(),
+                    ..line(*a, *b)
+                },
+            };
+            SectionLoop { closed: true, edges: pieces.map(piece).collect() }
         };
         Ok(cut.loops.iter().map(closed).collect())
     }

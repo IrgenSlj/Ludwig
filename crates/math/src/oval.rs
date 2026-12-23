@@ -5,8 +5,9 @@
 //! halves of the ellipse where the tangent stays within 1.
 
 use crate::curve::Line2;
-use crate::num::bracketed_root;
-use crate::vec::{Point2, Vec2};
+use crate::free::{Free, Way};
+use crate::num::{bracketed_root, cos, sin};
+use crate::vec::{Point2, Point3, Vec2, Vec3};
 
 /// A whole ellipse: `long` goes from its centre to an end of one axis, the other is `ratio` times as long. A circle has 1.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -83,4 +84,42 @@ fn places(p: &[f64], out: &mut Vec<f64>) {
         out.extend(bracketed_root(value, w[0], w[1], 1e-16).filter(|t| w[0] < *t && *t < w[1]));
     }
     out.extend(still.last());
+}
+
+/// A part of an ellipse in space: from `center` by `long · cos + short · sin`, the two square to each other, from the angle
+/// `from` on through `sweep`, which is above zero.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct OvalArc {
+    pub center: Point3,
+    pub long: Vec3,
+    pub short: Vec3,
+    pub from: f64,
+    pub sweep: f64,
+}
+
+impl OvalArc {
+    pub fn at(&self, angle: f64) -> Point3 {
+        self.center + self.long * cos(angle) + self.short * sin(angle)
+    }
+
+    pub fn ends(&self) -> [Point3; 2] {
+        [self.at(self.from), self.at(self.from + self.sweep)]
+    }
+
+    pub fn middle(&self) -> Point3 {
+        self.at(self.from + 0.5 * self.sweep)
+    }
+
+    /// The same ellipse on a plane it lies in, whose coordinates `lay` gives.
+    pub fn way(&self, center: Point2, lay: impl Fn(Vec3) -> Vec2) -> Way {
+        let (long, short) = (lay(self.long), lay(self.short));
+        Way::Ellipse { center, long, ratio: short.length() / long.length(), ccw: long.cross(short) > 0.0 }
+    }
+
+    pub fn length(&self) -> f64 {
+        let (a, b) = (self.long.length(), self.short.length());
+        let way = Way::Ellipse { center: Point2::ORIGIN, long: Vec2::new(a, 0.0), ratio: b / a, ccw: true };
+        let [p, q] = [self.from, self.from + self.sweep].map(|t| Point2::new(a * cos(t), b * sin(t)));
+        Free::stored(p, way, q, self.from, self.sweep).length()
+    }
 }

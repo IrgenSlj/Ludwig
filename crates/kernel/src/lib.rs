@@ -40,7 +40,7 @@ pub use boolean::{Join, Joined, Operand, Refusal, join};
 pub use draft::{Cylinder, Draft, DraftArc, DraftFace, Meridian, Step, Surface, Turned, Vertex};
 pub use fault::{Fault, Part};
 pub use measure::Measures;
-pub use section::{CutLoop, Section, Unclear};
+pub use section::{CutArc, CutLoop, Section, Unclear};
 pub use seen::{Seen, Unseen, seen};
 pub use sweep::{Source, Sweep, sweep};
 pub use triangles::{Drawing, Facets, Fineness};

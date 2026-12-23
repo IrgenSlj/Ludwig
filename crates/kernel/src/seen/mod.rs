@@ -14,7 +14,7 @@ mod turned;
 use crate::body::{Body, Course};
 use crate::draft::{Cylinder, Surface};
 use crate::near::close;
-use crate::section::Unclear;
+use crate::section::{CutArc, Unclear};
 use crate::surface::{Flat, SLANT, across, covers, holds, rolled};
 use ludwig_math::area::{Span, loop_crossings};
 use ludwig_math::curve::{Arc3, Circle2, Line2, Plane};
@@ -456,7 +456,14 @@ impl<'a> Placed<'a> {
             let mut spans = vec![];
             for (i, arc) in l.arcs.iter().enumerate() {
                 let ends = [points[i], points[(i + 1) % points.len()]];
-                let bend = arc.map(|a| bend(&a, to, ends));
+                let bend = arc.map(|a| match a {
+                    CutArc::Round(a) => bend(&a, to, ends),
+                    CutArc::Oval(a) => {
+                        let lay = |v| to.apply_vec(v);
+                        let way = a.way(flat(to.apply_point(a.center)), |v| Vec2::new(lay(v).x, lay(v).y));
+                        Bend::Oval(Free::through(ends[0], way, ends[1]))
+                    }
+                });
                 let depth = Depth::Straight([0.0; 2]);
                 let strand = Strand { body: number, faces: [l.faces[i]; 2], ends, bend, depth, cut: true };
                 spans.push(strand.span());

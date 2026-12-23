@@ -188,7 +188,7 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   below it. Two slopes that meet in a corner on the plane part or join by the side taken. Slices between all corner
   heights of 256 turned prisms add up to their volumes.
 - **Refused by name:** a plane past two joined corners of unlike tolerance that count as below and above while they lie
-  the other way round. A plane that slants through a cylinder, whose cut is part of an ellipse, until an edge can be one (K3).
+  the other way round. A plane that slants through a turned face, or runs within 1 in 10,000 along a cylinder's axis.
 - **With arcs (S1).** An arc with both ends on one side is cut twice or not at all, by the height of its top or lowest
   point. Two cuts nearer than the resolution are one point, so rounding cannot swap them. Edges that leave one corner
   are ordered by where each is a resolution higher up: two arcs may both start out level, and then slopes say nothing.

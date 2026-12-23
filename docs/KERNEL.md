@@ -143,9 +143,11 @@ either end, or one span of one ring. `Body::section` gives the closed loops of a
 (decision "A cut is taken just above its plane"). `Body::draw` makes triangles and polylines for display only.
 
 **With arcs since S1** (2026-12-22). A span may be an arc, whose side is a cylinder. A plane level with a cylinder cuts it
-in arcs, one along its axis in straight lines. A slanting one would cut it in part of an ellipse and is refused by name
-until an edge can be one (K3). An arc is drawn in equal parts, the same in both its faces and its edge, so a drawing has no gaps. Checked: in
-20,000 random prisms every cut is as long as the profile's own cut by that line, through corners and touching arcs too.
+in arcs, one along its axis in straight lines. Since F3 (2026-12-23) a slanting
+one cuts it in parts of an ellipse, whose angle is the angle round the axis (`section/slant.rs`); only one so nearly along the
+axis that the ellipse is 10,000 times longer than wide is refused by name. An arc is drawn in equal parts, the same in both its faces and its edge, so a drawing has no gaps. Checked: in
+20,000 random prisms every cut is as long as the profile's own cut by that line, through corners and touching arcs too,
+and in 60,000 cut at any slant the area is that of the strip of the profile the plane goes through.
 
 At the seam, `KernelAdapter::extrude` takes an outline and its holes. By default it is a prism and one cut for each
 hole, so the comparison kernels work as before. `SolidKernel` sweeps them and fills `FaceInfo::source`, from which the

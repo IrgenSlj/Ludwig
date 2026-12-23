@@ -251,6 +251,8 @@ rust::Vec<SectionEdge> Session::section(uint32_t shape, double ox, double oy, do
   if (!op.IsDone() || op.HasErrors()) fail("operation_failed", "section");
   Handle(TopTools_HSequenceOfShape) edges = new TopTools_HSequenceOfShape;
   for (TopExp_Explorer ex(op.Shape(), TopAbs_EDGE); ex.More(); ex.Next()) edges->Append(ex.Current());
+  // A plane that misses the shape: joining no edges gives no list at all, not an empty one.
+  if (edges->IsEmpty()) return {};
   Handle(TopTools_HSequenceOfShape) wires;
   ShapeAnalysis_FreeBounds::ConnectEdgesToWires(edges, 1e-6, Standard_False, wires);
   rust::Vec<SectionEdge> out;

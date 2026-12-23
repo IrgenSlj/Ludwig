@@ -239,12 +239,19 @@ fn what_it_cannot_do_it_says() {
     let (s, c) = (0.6, 0.8);
     let lean = Placement::from_axes(DVec3::X, DVec3::new(0.0, c, s), DVec3::new(0.0, -s, c), DVec3::ZERO).unwrap();
     let block = k.prism(&rect((-3.0, 1.0), (17.0, 9.0)), -9.0, depth(30.0)).and_then(|b| k.place(b, &lean)).unwrap();
+    let slant = |z: f64| SectionPlane { origin: [5.0, 2.0, 0.5], normal: [1.0, 0.0, z] };
     let codes = [
-        k.section(pin, &SectionPlane { origin: [5.0, 2.0, 0.5], normal: [1.0, 0.0, 1.0] }).unwrap_err().code,
+        k.section(pin, &slant(1e-5)).unwrap_err().code,
         k.cut(pin, block).unwrap_err().code,
         k.read_step(std::path::Path::new("none.step")).unwrap_err().code,
     ];
     assert_eq!(codes, [KernelErrorCode::Unsupported; 3]);
+    // A slanting cut is an ellipse, by its half axes.
+    let cut = k.section(pin, &slant(1.0)).unwrap();
+    let round: Vec<_> = cut[0].edges.iter().filter(|e| e.kind.as_str() == "ellipse").collect();
+    let CurveKind::Ellipse { long, short } = &round[0].kind else { panic!("{round:?}") };
+    let near = |a: [f64; 3], long: f64| (DVec3::from_array(a).length() - long).abs() < 1e-9;
+    assert!(round.len() == 1 && near(*long, 50.0f64.sqrt()) && near(*short, 5.0), "{round:?}");
     k.release(shape);
     assert_eq!(k.mass(shape).unwrap_err().code, KernelErrorCode::InvalidInput);
 }

@@ -150,8 +150,12 @@ pub fn loop_moments(vertices: &[Point2], spans: &[Span], tol: Tol) -> Result<Mom
                 my.add(segment * c.y - about_centre * w.x);
             }
             Span::Free { way } => {
-                let curve = Free::new(vertices[i], way, vertices[(i + 1) % n], tol)
-                    .map_err(|_| LoopError::ArcRadius { index: i })?;
+                let ends = [vertices[i], vertices[(i + 1) % n]];
+                // However near its ends are, it has an area.
+                if !ends.into_iter().all(|p| way.off(p) <= tol.mm()) {
+                    return Err(LoopError::ArcRadius { index: i });
+                }
+                let curve = Free::through(ends[0], way, ends[1]);
                 let (cap, moment) = curve.cap();
                 segments.add(cap);
                 length.add(curve.length());

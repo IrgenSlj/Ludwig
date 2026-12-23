@@ -1,7 +1,7 @@
 //! Our kernel's cuts against the independent one's: the same shapes through the same seam give the same measures.
 #![cfg(feature = "occt")]
 
-use ludwig_geometry::kernel::{KernelAdapter, KernelErrorCode, ShapeKey};
+use ludwig_geometry::kernel::{EdgeInfo, KernelAdapter, KernelErrorCode, SectionPlane, ShapeKey};
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile, Segment, SegmentId};
 use ludwig_geometry::units::PositiveDepthMm;
@@ -95,6 +95,42 @@ fn round_columns_and_curved_walls_are_cut_as_the_independent_kernel_cuts_them() 
         let holes = holes.map(|(x, r)| (pin(x, 200.0, r, 0.7), -1.0, 30.0));
         same("a drilled plate", &plate, &holes, &at);
     }
+}
+
+/// Whether two edges have the same ends, whichever way they run, and the same middle.
+fn alike(a: &EdgeInfo, b: &EdgeInfo) -> bool {
+    let near = |p: [f64; 3], q: [f64; 3]| DVec3::from_array(p).distance(DVec3::from_array(q)) < 1e-5;
+    near(a.mid, b.mid) && (near(a.start, b.start) && near(a.end, b.end) || near(a.start, b.end) && near(a.end, b.start))
+}
+
+#[test]
+fn slanting_planes_cut_round_parts_as_the_independent_kernel_has_it() {
+    let shapes = [
+        (pin(0.0, 0.0, 200.0, 0.3), 0.0, 3000.0),
+        (wall(4850.0, 5150.0, 0.2, 1.9), 0.0, 3000.0),
+        (wall(20.0, 90.0, 0.4, 5.9), 0.0, 3000.0),
+    ];
+    let mut occt = ludwig_geometry_occt::open().expect("the independent kernel");
+    let mut ours = SolidKernel::default();
+    let mut ellipses = 0;
+    for (n, shape) in shapes.iter().enumerate() {
+        let level = Placement::identity();
+        let (a, b) = (made(&mut ours, shape, &level), made(&mut *occt, shape, &level));
+        for i in 0..40 {
+            let t = f64::from(i);
+            let (round, lean) = (0.37 * t + 0.11, 0.05 + 0.036 * t);
+            let normal = [lean.sin() * round.cos(), lean.sin() * round.sin(), lean.cos()];
+            // Off the middle, so some planes leave through an end.
+            let plane = SectionPlane { origin: [31.0, 47.0, 40.0 + 73.0 * t], normal };
+            let (x, y) = (ours.section(a, &plane).unwrap(), occt.section(b, &plane).unwrap());
+            let [x, y] = [x, y].map(|s| (s.len(), s.into_iter().flat_map(|l| l.edges).collect::<Vec<_>>()));
+            // Not their lengths: its own of a long ellipse are up to three thousandths off its integral.
+            let same = x.0 == y.0 && x.1.len() == y.1.len();
+            assert!(same && x.1.iter().all(|e| y.1.iter().any(|o| alike(e, o))), "shape {n}, plane {i}: {x:#?} {y:#?}");
+            ellipses += x.1.iter().filter(|e| e.kind.as_str() == "ellipse").count();
+        }
+    }
+    assert!(ellipses > 120, "{ellipses}");
 }
 
 #[test]

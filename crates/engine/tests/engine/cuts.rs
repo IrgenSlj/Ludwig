@@ -14,7 +14,7 @@ use ludwig_book::refs::CurveRef;
 use ludwig_book::section::{self, Cut, anchor, upright};
 use ludwig_book::{Point2, Point3, Vec2, Vec3};
 use ludwig_math::tol::Tol;
-use ludwig_plane::curve::Circle;
+use ludwig_plane::curve::{Circle, Way};
 use ludwig_plane::path::{self, Span};
 use ludwig_plane::snap::On;
 
@@ -201,7 +201,7 @@ fn a_cut_line_is_moved_by_its_part_alone() {
 }
 
 #[test]
-fn round_parts_are_cut_to_arcs_and_a_curve_that_is_none_is_refused_by_name() {
+fn round_parts_are_cut_to_arcs_and_at_a_slant_to_ellipses() {
     let mut r = Rig::new();
     let round = Circle::new(p(600.0, 700.0), 200.0, Tol::RESOLUTION).unwrap();
     let level = Frame::plan(Point3::new(0.0, 0.0, 40.0));
@@ -248,9 +248,17 @@ fn round_parts_are_cut_to_arcs_and_a_curve_that_is_none_is_refused_by_name() {
     };
     r.edit(vec![section("b", slant)]);
     let cuts = r.solids.cuts(&r.book);
-    assert!(cuts[0].why.is_none() && !cuts[0].loops.is_empty(), "the other section stands");
-    let why = cuts[1].why.as_deref().unwrap();
-    assert!(cuts[1].sheet == sid("b") && cuts[1].loops.is_empty() && why.contains("at a slant"), "{why}");
+    assert!(cuts[1].sheet == sid("b") && cuts.iter().all(|c| c.why.is_none() && !c.loops.is_empty()));
+    let ovals = |s: Span| match s {
+        Span::Free { way: Way::Ellipse { long, ratio, .. }, .. } => Some((long.length(), ratio)),
+        _ => None,
+    };
+    let all: Vec<_> = cuts[1].loops.iter().flat_map(|l| l.path.spans()).filter_map(ovals).collect();
+    // The two arcs, 300 and 600 in radius, are as wide in it and longer by the slant.
+    let is =
+        |r: f64| all.iter().filter(move |(long, ratio)| (long * 0.8 - r).abs() < 1e-9 && (ratio - 0.8).abs() < 1e-12);
+    assert!(is(300.0).count() > 0 && is(600.0).count() > 0, "{all:?}");
+    assert_eq!(is(300.0).count() + is(600.0).count(), all.len());
 }
 
 #[test]

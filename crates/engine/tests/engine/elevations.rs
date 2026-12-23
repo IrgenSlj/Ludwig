@@ -16,7 +16,7 @@ use ludwig_book::refs::CurveRef;
 use ludwig_book::section::{self, Cut, elevation, upright};
 use ludwig_book::{Point2, Point3, Vec2, Vec3};
 use ludwig_math::tol::Tol;
-use ludwig_plane::curve::Circle;
+use ludwig_plane::curve::{Circle, Way};
 use ludwig_plane::path::{self, Span};
 use ludwig_plane::snap::On;
 
@@ -199,7 +199,7 @@ fn a_line_through_a_part_cuts_it_and_one_along_its_face_does_not() {
 }
 
 #[test]
-fn a_round_part_shows_its_outline_and_one_that_leans_is_refused_by_the_parts_name() {
+fn a_round_part_shows_its_outline_and_one_that_leans_shows_ellipses() {
     let mut r = rig();
     let round = Circle::new(p(4000.0, 800.0), 200.0, Tol::RESOLUTION).unwrap();
     r.edit(vec![
@@ -227,9 +227,23 @@ fn a_round_part_shows_its_outline_and_one_that_leans_is_refused_by_the_parts_nam
     let leans = Frame::Plane { origin: Point3::ORIGIN, u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, 0.8, 0.6) };
     let Edit::AddPart { id, def } = part("Column", "disc", 2000.0) else { unreachable!() };
     r.edit(vec![Edit::SetPart { id, def: Definition { places: vec![leans], ..def } }]);
+    assert!(r.recut());
     let cuts = r.solids.cuts(&r.book);
-    let why = cuts.iter().find(|c| c.sheet == sid("a")).unwrap().why.clone().unwrap();
-    assert!(why.starts_with("Column: ") && why.contains("at a slant"), "{why}");
+    assert!(cuts.iter().all(|c| c.why.is_none()), "{:?}", cuts.iter().map(|c| &c.why).collect::<Vec<_>>());
+    let sheet = r.book.sheet(&sid("a")).unwrap();
+    // Its foot is seen from the front, its far half hidden, and the plane cuts it in a longer ellipse.
+    let oval = |id: &str| {
+        let item = sheet.live().find(|i| i.meta.id == id);
+        let Some(Body::Path(q)) = item.map(|i| &i.body) else { panic!("no path {id}") };
+        let Some(Span::Free { way: Way::Ellipse { long, ratio, .. }, .. }) = q.path.spans().next() else { panic!() };
+        (long, ratio, q.path.ellipse().is_some())
+    };
+    let near = |got: (Vec2, f64, bool), long: Vec2, whole: bool| {
+        assert!((got.0 - long).length() < 1e-9 && (got.1 - 0.6).abs() < 1e-9 && got.2 == whole, "{got:?}");
+    };
+    near(oval("seen/Column/0/disc.0+start/0"), Vec2::new(200.0, 0.0), false);
+    near(oval("hidden/Column/0/disc.0+start/0"), Vec2::new(200.0, 0.0), false);
+    near(oval("cut/Column/0/0"), Vec2::new(0.0, 200.0 / 0.6), true);
 }
 
 #[test]

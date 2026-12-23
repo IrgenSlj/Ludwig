@@ -24,6 +24,16 @@ fn cubic(points: [Point2; 4]) -> Free {
     Free::new(points[0], Way::Cubic { a: points[1], b: points[2] }, points[3], T).unwrap()
 }
 
+/// The tolerance says how far off the curve an end may lie, not how near to each other the two may be.
+#[test]
+fn a_short_piece_has_an_area_within_a_wide_tolerance() {
+    let long = Vec2::new(5.0, 0.0);
+    let piece = ellipse(p(10.0, 5.0), long, 0.6, 1.0, 0.1);
+    let spans = [Span::Free { way: piece.way() }, Span::Line];
+    let m = loop_moments(&[piece.start(), piece.end()], &spans, Tol::new(1.0).unwrap()).unwrap();
+    assert!((m.area - 0.5 * 15.0 * (0.1 - sin(0.1))).abs() < 1e-14, "{m:?}");
+}
+
 #[test]
 fn half_an_ellipse_is_known_by_its_axes() {
     let half = ellipse(p(10.0, 5.0), Vec2::new(5.0, 0.0), 0.6, 0.0, PI);

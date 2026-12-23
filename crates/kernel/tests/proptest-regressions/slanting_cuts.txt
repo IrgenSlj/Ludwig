@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc a29ea6b996c4f0c4aa38aeb1ac1ada9f82aea5c9ac6bfef55b774114b8580204 # shrinks to radii = [2000.0, 2000.0, 2000.0, 2000.0, 2000.0, 2000.0, 2000.0, 2000.0, 2000.0], bends = [Some((1.5, false)), Some((1.5, false)), Some((1.5, false)), Some((1.5, false)), Some((1.5, false)), Some((1.5, false))], r = 20.0, height = 10.0, degrees = -9.935386311029525, way = 0.0, lean = 1.4601360324709927, at = 0.9125449724464277, kind = 1, seed = 0
+cc 5ee3e1a8f181dad3890ae0c600db10883ad190e606d321bcd4de0a6a8f41470f # shrinks to radii = [2000.0, 2000.0, 2000.0, 2000.0, 2000.0, 2000.0, 2000.0], bends = [None, None, Some((1.5, false)), None, Some((12.92561299755745, false)), Some((12.96194216626146, false))], r = 20.0, height = 10.0, degrees = 0.0, way = 1.2131937357414118, lean = 0.001, at = 0.6270121124537816, kind = 1, seed = 27652670353000251

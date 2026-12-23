@@ -1,9 +1,9 @@
 use ludwig_math::curve::Line2;
 use ludwig_math::num::{cos, sin};
-use ludwig_math::oval::{Other, Oval};
-use ludwig_math::vec::{Dir2, Point2, Vec2};
+use ludwig_math::oval::{Other, Oval, OvalArc};
+use ludwig_math::vec::{Dir2, Point2, Point3, Vec2, Vec3};
 use proptest::prelude::*;
-use std::f64::consts::TAU;
+use std::f64::consts::{PI, TAU};
 
 fn at(o: &Oval, a: f64) -> Point2 {
     o.center + o.long * cos(a) + o.long.perp() * (o.ratio * sin(a))
@@ -74,5 +74,30 @@ proptest! {
                 prop_assert!(nearest < 1e-7, "{:?} {nearest}", w);
             }
         }
+    }
+}
+
+/// A part of an ellipse in space is as long as a fine walk along it, by the rule of Simpson.
+#[test]
+fn a_piece_in_space_is_as_long_as_its_integral() {
+    let of = |long: f64, from: f64, sweep: f64| OvalArc {
+        center: Point3::new(3.0, 1.0, 4.0),
+        long: Vec3::new(0.0, 0.6, 0.8) * long,
+        short: Vec3::new(0.0, -0.8, 0.6) * 200.0,
+        from,
+        sweep,
+    };
+    for (long, from, sweep) in [(200.1, 0.0, TAU), (313.0, 0.3, 2.0), (436.4, 5.0, 6.0), (4000.0, 1.0, PI)] {
+        let arc = of(long, from, sweep);
+        let n = 20_000;
+        let speed = |i: i32| {
+            let t = from + sweep * f64::from(i) / f64::from(n);
+            Vec2::new(long * t.sin(), 200.0 * t.cos()).length()
+        };
+        let sum: f64 = (0..=n).map(|i| speed(i) * [2.0, 4.0][i as usize % 2]).sum::<f64>() - speed(0) - speed(n);
+        let want = sum * sweep / f64::from(3 * n);
+        assert!((arc.length() / want - 1.0).abs() < 1e-12, "{} for {want}", arc.length());
+        let [p, q] = arc.ends();
+        assert!(p.distance(arc.at(from)) < 1e-12 && q.distance(arc.at(from + sweep)) < 1e-12);
     }
 }

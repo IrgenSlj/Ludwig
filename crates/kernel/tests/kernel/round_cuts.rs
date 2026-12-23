@@ -1,8 +1,8 @@
 //! Regions with arcs swept into bodies, those bodies cut by planes, and drawn.
 
 use crate::rig::{Round, arc, circle, moved, rect, round_prism, shuffled, straight};
-use crate::round::{arched, bends, moments, petals, slot};
-use ludwig_kernel::{Body, Counts, Draft, Drawing, Fault, Fineness, Section, Source, Surface, Unclear, sweep};
+use crate::round::{arched, bends, moments, petals};
+use ludwig_kernel::{Body, Counts, CutArc, Draft, Drawing, Fault, Fineness, Section, Source, Surface, Unclear, sweep};
 use ludwig_math::area::{Span, loop_crossings};
 use ludwig_math::curve::Plane;
 use ludwig_math::sorted::sort_by;
@@ -58,7 +58,7 @@ fn a_region_with_arcs_sweeps_to_the_same_body_as_its_parts_by_hand() {
 }
 
 /// A section, each of whose pieces must lie on its face and in the plane, and end where the next one starts.
-fn cut(b: &Body, plane: &Plane) -> Result<Section, Unclear> {
+pub fn cut(b: &Body, plane: &Plane) -> Result<Section, Unclear> {
     let s = b.section(plane)?;
     for l in &s.loops {
         let n = l.points.len();
@@ -68,8 +68,17 @@ fn cut(b: &Body, plane: &Plane) -> Result<Section, Unclear> {
             assert!(p != q && plane.signed_distance(p).abs() < 3e-6);
             let middle = match &l.arcs[i] {
                 None => p.lerp(q, 0.5),
-                Some(a) => {
+                Some(CutArc::Round(a)) => {
                     assert!(a.ends()[0].distance(p) < 3e-6 && a.ends()[1].distance(q) < 3e-6);
+                    a.middle()
+                }
+                // A corner a little off moves farther along it, the more it slants.
+                Some(CutArc::Oval(a)) => {
+                    let far = 3e-6 * a.long.length() / a.short.length();
+                    assert!(
+                        a.ends()[0].distance(p) < far && a.ends()[1].distance(q) < far,
+                        "{a:?} from {p:?} to {q:?}"
+                    );
                     a.middle()
                 }
             };
@@ -97,7 +106,7 @@ fn the_arched_frame_cuts_as_the_fixture_says() {
         let below = cut(&b, &Plane::new(Point3::new(0.0, 0.0, 45.0), -Dir3::Z)).unwrap();
         assert!(below.loops.len() == 2 && (below.area - net).abs() < 1e-6, "{below:?}");
         let crown: Vec<_> = s.loops.iter().flat_map(|l| l.arcs.iter().flatten()).collect();
-        assert!(crown.len() == 1 && (crown[0].circle.radius - 1275.0).abs() < 1e-9);
+        assert!(matches!(crown[..], [CutArc::Round(a)] if (a.circle.radius - 1275.0).abs() < 1e-9));
         // Upright through the crown: at 1,500 it is 2·√(1275² − 1175²) wide.
         let up = |y: f64| Plane::new(Point3::new(0.0, y, 0.0), Dir3::Y);
         let wide = 2.0 * (1275.0f64.powi(2) - 1175.0f64.powi(2)).sqrt();
@@ -144,18 +153,6 @@ fn a_plane_through_a_circle_s_own_corners_or_beside_it_has_one_meaning() {
         let (loops, area) = sum(&cut(&plate, &up(n, d)).unwrap());
         assert!(loops == want && (area - 72.0).abs() < 1e-6, "{n:?} {d}: {loops} loops, {area}");
     }
-}
-
-#[test]
-fn a_slanting_plane_is_refused_only_where_it_cuts_a_round_face() {
-    let b = Body::new(round_prism(&slot(2.0, 7.0), &[], 0.0, 9.0)).unwrap();
-    let slant =
-        |x: f64, z: f64| Plane::new(Point3::new(x, 0.0, 4.0), Dir3::new(Vec3::new(x.signum(), 0.0, z)).unwrap());
-    assert!(matches!(cut(&b, &slant(7.0, 1.0)), Err(Unclear::Slanting { .. })));
-    assert!(cut(&b, &slant(7.0, 1.0)).unwrap_err().to_string().contains("at a slant"));
-    // Steep through the straight part alone, from foot to top.
-    let s = cut(&b, &slant(3.5, 0.2)).unwrap();
-    assert!(s.loops.len() == 1 && (s.area - 4.0 * 9.0 * 1.04f64.sqrt()).abs() < 1e-9, "{s:?}");
 }
 
 /// A horn between two circles that touch: at its tip both arcs start out level, so their slopes cannot tell them apart.
@@ -243,12 +240,14 @@ fn a_level_arc_with_corners_of_unlike_tolerance_is_refused() {
 
 /// On a disc 2 km wide a plane so nearly level that the round side counts as upright to it still cuts across the rim.
 #[test]
-fn a_nearly_level_plane_across_a_wide_rim_is_refused() {
+fn a_nearly_level_plane_across_a_wide_rim_cuts_what_lies_above_it() {
     let disc = Body::new(round_prism(&circle(0.0, 0.0, 1e6), &[], 0.0, 4.0)).unwrap();
     let at =
         |z: f64| disc.section(&Plane::new(Point3::new(0.0, 0.0, z), Dir3::new(Vec3::new(2e-11, 0.0, 1.0)).unwrap()));
-    assert!(matches!(at(4.0), Err(Unclear::Slanting { .. })));
-    assert_eq!(at(2.0).unwrap().loops.len(), 1);
+    let (half, whole) = (at(4.0).unwrap(), at(2.0).unwrap());
+    assert!(half.loops.len() == 1 && whole.loops.len() == 1);
+    // It rises only twenty times a corner's tolerance over the disc, so the line lies up to a twentieth beside the middle.
+    assert!((half.area / whole.area - 0.5).abs() < 0.05, "{} of {}", half.area, whole.area);
 }
 
 #[test]

@@ -24,10 +24,15 @@ const PARALLEL_COS: f64 = 1.0 - 1e-9;
 /// of the placement, far below any tolerance of the model.
 const ON_PLANE_MM: f64 = 1e-6;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum EdgeKind {
     Line,
     Arc,
+    /// About the edge's centre, by its half axes: it runs from the long one to the short one.
+    Ellipse {
+        long: [f64; 3],
+        short: [f64; 3],
+    },
     /// A curve the section reports without an analytic form; its polyline
     /// passes through three exact points only.
     Other,
@@ -40,7 +45,7 @@ pub struct CutEdge {
     pub length_mm: f64,
     pub radius_mm: Option<f64>,
     pub center: Option<[f64; 3]>,
-    /// Display polyline from start to end, within [`ARC_CHORD_MM`] of an arc.
+    /// Display polyline from start to end, within [`ARC_CHORD_MM`] of an arc or an ellipse.
     pub points: Vec<[f64; 3]>,
 }
 
@@ -73,7 +78,7 @@ pub struct Dimension {
 pub struct Section {
     pub loops: Vec<CutLoop>,
     pub dimensions: Vec<Dimension>,
-    /// Every edge is a line or an arc, every loop closes and every point lies on the plane, so every value is analytic.
+    /// Every edge is a line, an arc or a part of an ellipse, every loop closes and every point lies on the plane, so every value is analytic.
     pub exact: bool,
 }
 
@@ -144,8 +149,8 @@ fn same_plane(a: &SectionPlane, b: &SectionPlane) -> bool {
     a.normal == b.normal && along(a) == along(b)
 }
 
-/// Whether the loops are what a cut by `world` must be: closed, of lines and
-/// arcs, with every point on the plane.
+/// Whether the loops are what a cut by `world` must be: closed, of lines, arcs and parts of ellipses, with every point
+/// on the plane.
 fn is_exact(loops: &[CutLoop], world: &SectionPlane) -> bool {
     let (n, o) = (DVec3::from_array(world.normal), DVec3::from_array(world.origin));
     let on = |p: &[f64; 3]| n.dot(DVec3::from_array(*p) - o).abs() <= ON_PLANE_MM;
@@ -157,18 +162,25 @@ fn place_loops(at: (&PartId, usize, &Placement), local: &SectionPlane, loops: &[
     let (part, place, placement) = at;
     let normal = DVec3::from_array(local.normal);
     let p = |a: [f64; 3]| placement.transform_point(DVec3::from_array(a)).to_array();
+    let v = |a: [f64; 3]| (placement.basis() * DVec3::from_array(a)).to_array();
     loops
         .iter()
         .map(|l| CutLoop {
             part: part.clone(),
             place,
             closed: l.closed,
-            edges: l.edges.iter().map(|e| world_edge(e, normal, &p)).collect(),
+            edges: l.edges.iter().map(|e| world_edge(e, normal, &p, &v)).collect(),
         })
         .collect()
 }
 
-fn world_edge(e: &EdgeInfo, normal: DVec3, p: &impl Fn([f64; 3]) -> [f64; 3]) -> CutEdge {
+/// An edge where the part stands: `p` places a point and `v` turns a direction.
+fn world_edge(
+    e: &EdgeInfo,
+    normal: DVec3,
+    p: &impl Fn([f64; 3]) -> [f64; 3],
+    v: &impl Fn([f64; 3]) -> [f64; 3],
+) -> CutEdge {
     match (&e.kind, e.radius, e.center) {
         (CurveKind::Line, ..) => CutEdge {
             kind: EdgeKind::Line,
@@ -183,6 +195,13 @@ fn world_edge(e: &EdgeInfo, normal: DVec3, p: &impl Fn([f64; 3]) -> [f64; 3]) ->
             radius_mm: Some(r),
             center: Some(p(c)),
             points: arc_points(c, e.start, e.mid, r, normal).into_iter().map(p).collect(),
+        },
+        (&CurveKind::Ellipse { long, short }, _, Some(c)) => CutEdge {
+            kind: EdgeKind::Ellipse { long: v(long), short: v(short) },
+            length_mm: e.length,
+            radius_mm: None,
+            center: Some(p(c)),
+            points: ellipse_points(c, [long, short], e.start, e.mid).into_iter().map(p).collect(),
         },
         _ => CutEdge {
             kind: EdgeKind::Other,
@@ -203,14 +222,26 @@ fn arc_points(center: [f64; 3], start: [f64; 3], mid: [f64; 3], radius: f64, nor
     let u = s.normalize();
     let v = normal.normalize().cross(u);
     let sweep = 2.0 * m.dot(v).atan2(m.dot(u));
+    walk(radius, sweep, |a| c + radius * (u * a.cos() + v * a.sin()))
+}
+
+/// The same along an ellipse with these half axes, by its own angle.
+fn ellipse_points(center: [f64; 3], axes: [[f64; 3]; 2], start: [f64; 3], mid: [f64; 3]) -> Vec<[f64; 3]> {
+    let (c, [long, short]) = (DVec3::from_array(center), axes.map(DVec3::from_array));
+    let angle = |p: [f64; 3]| {
+        let d = DVec3::from_array(p) - c;
+        (d.dot(short) / short.length_squared()).atan2(d.dot(long) / long.length_squared())
+    };
+    let from = angle(start);
+    let sweep = 2.0 * (angle(mid) - from).rem_euclid(std::f64::consts::TAU);
+    walk(long.length(), sweep, |a| c + long * (from + a).cos() + short * (from + a).sin())
+}
+
+/// Points at even steps of a sweep, none of whose chords leaves a curve that bends no faster than this radius.
+fn walk(radius: f64, sweep: f64, at: impl Fn(f64) -> DVec3) -> Vec<[f64; 3]> {
     let step = if radius > ARC_CHORD_MM { 2.0 * (1.0 - ARC_CHORD_MM / radius).acos() } else { ARC_MAX_STEP_RAD };
     let n = ((sweep.abs() / step.min(ARC_MAX_STEP_RAD)).ceil() as usize).clamp(2, ARC_MAX_SEGMENTS);
-    (0..=n)
-        .map(|i| {
-            let a = sweep * i as f64 / n as f64;
-            (c + radius * (u * a.cos() + v * a.sin())).to_array()
-        })
-        .collect()
+    (0..=n).map(|i| at(sweep * i as f64 / n as f64).to_array()).collect()
 }
 
 /// Dimensions for one place's loops: each arc's radius, and each line's
@@ -243,7 +274,7 @@ fn dimensions(loops: &[CutLoop]) -> Vec<Dimension> {
                         });
                     }
                 }
-                EdgeKind::Other => {}
+                EdgeKind::Ellipse { .. } | EdgeKind::Other => {}
             }
         }
     }

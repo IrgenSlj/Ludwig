@@ -40,6 +40,14 @@ pub enum Way {
 }
 
 impl Way {
+    /// How far from an ellipse a point lies, by how fast the ellipse's own measure grows there. A cubic goes from any point.
+    pub fn off(self, p: Point2) -> f64 {
+        let Way::Ellipse { center, long, ratio, .. } = self else { return 0.0 };
+        let (u, a) = (unit(p, center, long, ratio), long.length());
+        let r = u.distance(Point2::ORIGIN);
+        (r - 1.0).abs() * r / Vec2::new(u.x / a, u.y / (a * ratio)).length()
+    }
+
     /// The same from the other end.
     pub fn reversed(self) -> Way {
         match self {
@@ -94,22 +102,16 @@ impl Free {
         if start.distance(end) <= tol.mm() {
             return Err(Refusal::Degenerate);
         }
-        if let Way::Ellipse { center, long, ratio, .. } = way {
+        if let Way::Ellipse { long, ratio, .. } = way {
             let (a, b) = (long.length(), long.length() * ratio);
             // The first also refuses a ratio that is no number.
             if !(b > tol.mm() && a > tol.mm()) {
                 return Err(Refusal::Degenerate);
             }
-            let [u, v] = [start, end].map(|p| unit(p, center, long, ratio));
-            // How far off the ellipse a point lies, by how fast its own measure grows there.
-            let off = |u: Point2| {
-                let r = u.distance(Point2::ORIGIN);
-                (r - 1.0).abs() * r / Vec2::new(u.x / a, u.y / b).length()
-            };
-            // A point at the centre is no number of mm off, and off all the same.
-            if ![u, v].into_iter().all(|u| off(u) <= tol.mm()) {
-                return Err(Refusal::OffCircle);
-            }
+        }
+        // A point at the centre is no number of mm off, and off all the same.
+        if ![start, end].into_iter().all(|p| way.off(p) <= tol.mm()) {
+            return Err(Refusal::OffCircle);
         }
         let made = Free::through(start, way, end);
         let b = made.bbox();

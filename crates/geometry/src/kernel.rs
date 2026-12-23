@@ -131,10 +131,15 @@ pub struct Bounds {
     pub max: [f64; 3],
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum CurveKind {
     Line,
     Circle,
+    /// About the edge's centre, by its half axes: it runs from the long one to the short one.
+    Ellipse {
+        long: [f64; 3],
+        short: [f64; 3],
+    },
     Other(String),
 }
 
@@ -143,6 +148,7 @@ impl CurveKind {
         match self {
             Self::Line => "line",
             Self::Circle => "circle",
+            Self::Ellipse { .. } => "ellipse",
             Self::Other(s) => s,
         }
     }

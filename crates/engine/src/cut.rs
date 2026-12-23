@@ -1,13 +1,13 @@
 //! The sections and elevations of the book, cut: each loop an exact path in the section's own x and y, as the book keeps it.
 
-use ludwig_book::Point2;
 use ludwig_book::edit::{self, Follower};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::Book;
 use ludwig_book::section::{Cut, Loop, is_elevation, sections};
+use ludwig_book::{Point2, Vec2};
 use ludwig_geometry::kernel::{KernelAdapter, SectionPlane};
 use ludwig_math::tol::Tol;
-use ludwig_plane::curve::Circle;
+use ludwig_plane::curve::{Circle, Way};
 use ludwig_plane::path::{Path, Span};
 
 use crate::region::Refusal;
@@ -55,11 +55,11 @@ impl Solids {
         let plane = SectionPlane { origin: [origin.x, origin.y, origin.z], normal: [into.x, into.y, into.z] };
         let section = self.section_of(&plane, through)?;
         if !section.exact {
-            return Err(Refusal::new("not_exact", "the cut has a curve that is neither a line nor an arc"));
+            return Err(Refusal::new("not_exact", "the cut has a curve that is no line, arc or ellipse"));
         }
         let loops = section.loops.iter().map(|l| {
-            let path =
-                path(l, frame).ok_or_else(|| Refusal::new("no_path", "a line of the cut is too short to draw"))?;
+            let path = path(l, frame)
+                .ok_or_else(|| Refusal::new("no_path", "a line of the cut is too short or too long to draw"))?;
             Ok(Loop { part: l.part.clone(), place: l.place, path })
         });
         loops.collect()
@@ -75,6 +75,12 @@ fn path(of: &CutLoop, frame: &Frame) -> Option<Path> {
     if let Some(circle) = whole(of, on) {
         return Path::from_circle(circle, TOL).ok();
     }
+    // An ellipse of the world, as the frame sees it.
+    let own = |v: &[f64; 3]| {
+        let Frame::Plane { u, v: up, .. } = *frame else { return Vec2::ZERO };
+        let v = ludwig_book::Vec3::new(v[0], v[1], v[2]);
+        Vec2::new(v.dot(u), v.dot(up))
+    };
     let start = on(of.edges.first()?.points.first()?)?;
     let mut spans = Vec::new();
     for (i, CutEdge { kind, points, center, .. }) in of.edges.iter().enumerate() {
@@ -85,6 +91,11 @@ fn path(of: &CutLoop, frame: &Frame) -> Option<Path> {
                 // The middle lies less than half a turn on.
                 let (center, from, mid) = (on(c)?, on(points.first()?)?, on(&points[points.len() / 2])?);
                 Span::Arc { center, to, ccw: (from - center).cross(mid - center) > 0.0 }
+            }
+            (EdgeKind::Ellipse { long, short }, Some(c)) => {
+                let (long, short) = (own(long), own(short));
+                let ratio = short.length() / long.length();
+                Span::Free { way: Way::Ellipse { center: on(c)?, long, ratio, ccw: long.cross(short) > 0.0 }, to }
             }
             _ => Span::Line { to },
         });

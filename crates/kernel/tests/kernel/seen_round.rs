@@ -1,7 +1,7 @@
 //! What is seen of round bodies, against rays through their triangles.
 
 use crate::round_booleans::{Upright, free, how, place, whole};
-use ludwig_kernel::{Body, CutLoop, Fineness, Join, Seen, Unseen, join, seen};
+use ludwig_kernel::{Body, CutArc, CutLoop, Fineness, Join, Seen, Unseen, join, seen};
 use ludwig_math::area::Span;
 use ludwig_math::curve::Plane;
 use ludwig_math::free::Free;
@@ -134,10 +134,16 @@ fn section_lines(b: &Body, own: &Frame) -> Vec<Seen> {
             body: 0,
             faces: [l.faces[i]; 2],
             ends: [flat(l.points[i]), flat(l.points[(i + 1) % l.points.len()])],
-            span: l.arcs[i].map_or(Span::Line, |a| Span::Arc {
-                center: flat(a.circle.frame.origin),
-                ccw: a.circle.frame.z().dot(own.z()) > 0.0,
-            }),
+            span: match l.arcs[i] {
+                None => Span::Line,
+                Some(CutArc::Round(a)) => {
+                    Span::Arc { center: flat(a.circle.frame.origin), ccw: a.circle.frame.z().dot(own.z()) > 0.0 }
+                }
+                Some(CutArc::Oval(a)) => {
+                    let lay = |v: Vec3| Vec2::new(v.dot(own.x().vec()), v.dot(own.y().vec()));
+                    Span::Free { way: a.way(flat(a.center), lay) }
+                }
+            },
             hidden: false,
         };
         (0..l.points.len()).map(line).collect::<Vec<_>>()

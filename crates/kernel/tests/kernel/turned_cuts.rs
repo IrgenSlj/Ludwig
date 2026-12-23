@@ -2,7 +2,7 @@
 
 use crate::rig::{circle, straight};
 use crate::turns::{about_y, half, outline, ring};
-use ludwig_kernel::{Section, Unclear, sweep};
+use ludwig_kernel::{CutArc, Section, Unclear, sweep};
 use ludwig_math::curve::Plane;
 use ludwig_math::tol::Tol;
 use ludwig_math::transform::{Frame, Transform};
@@ -19,7 +19,8 @@ fn close(a: f64, b: f64, within: f64) {
 /// How long the pieces of a section are, arcs along their curve.
 fn length(s: &Section) -> f64 {
     let one = |l: &ludwig_kernel::CutLoop, i: usize| match &l.arcs[i] {
-        Some(a) => a.sweep * a.circle.radius,
+        Some(CutArc::Round(a)) => a.sweep * a.circle.radius,
+        Some(CutArc::Oval(a)) => a.length(),
         None => l.points[i].distance(l.points[(i + 1) % l.points.len()]),
     };
     s.loops.iter().flat_map(|l| (0..l.points.len()).map(move |i| one(l, i))).sum()
