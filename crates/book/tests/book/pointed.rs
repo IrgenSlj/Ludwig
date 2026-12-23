@@ -3,6 +3,7 @@
 
 use crate::views::{add, iid, p, place, sheet, sid, st};
 use ludwig_book::dimension;
+use ludwig_book::dxf::{dxf, read::read};
 use ludwig_book::edit::{Edit, History, commit, undo};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{Anchor, Body, Book, Dimension, DimensionKind, Number, Path, Place, View};
@@ -163,4 +164,23 @@ fn a_leader_s_words_and_a_level_s_number_stand_on_the_side_away_from_the_point_a
     let mid = middle(&dimension::slot(&d));
     assert!(mid.x < -500.0 && mid.y > 2700.0, "{mid:?}");
     assert!(dimension::marks(&d).lines.iter().any(|l| l.contains(&p(-500.0, 2700.0))), "its tip is level with it");
+}
+
+/// Another program has their lines, their arrow and their words, and so have we when the file comes back.
+#[test]
+fn both_leave_as_dxf_and_come_in_again_as_they_are_drawn() {
+    let (mut book, mut h) = scene();
+    let edits = vec![add("f", "own", level(false)), add("f", "says", Body::Dimension(leader("Oak")))];
+    commit(&mut book, &mut h, edits, st(2)).unwrap();
+    let out = dxf(&book, book.sheet(&sid("f")).unwrap()).unwrap();
+    let told: Vec<_> = out.lost.iter().map(|l| l.1).collect();
+    assert_eq!(told, ["a level mark, kept as its lines and its number", "a leader, kept as its lines and its words"]);
+    let back = read(std::str::from_utf8(&out.bytes).unwrap(), None).unwrap();
+    let words: Vec<_> =
+        back.items.iter().filter_map(|i| if let Body::Note(n) = &i.body { Some(&*n.text) } else { None }).collect();
+    assert_eq!(words, ["+2.700", "Oak"]);
+    let of = |kind: fn(&Body) -> bool| back.items.iter().filter(|i| kind(&i.body)).count();
+    // The floor, the mark's four lines and the leader's two; its arrow.
+    assert_eq!((of(|b| matches!(b, Body::Path(_))), of(|b| matches!(b, Body::Hatch(_)))), (7, 1));
+    assert!(back.unread.is_empty());
 }

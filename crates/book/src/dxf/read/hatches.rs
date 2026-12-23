@@ -149,7 +149,7 @@ impl Entity<'_> {
     }
 }
 
-fn drawable(hatch: Hatch) -> Result<(Body, Place), Why> {
+pub(super) fn drawable(hatch: Hatch) -> Result<(Body, Place), Why> {
     match hatch::fault(&hatch, Size::MEDIUM) {
         Some(_) => Err(" too small or too fine to draw"),
         None => Ok((Body::Hatch(hatch), Place::IDENTITY)),

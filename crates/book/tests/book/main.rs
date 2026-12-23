@@ -11,6 +11,7 @@ mod dxf_curves;
 mod dxf_dimensions;
 mod dxf_hatches;
 mod dxf_layers;
+mod dxf_leaders;
 mod dxf_page;
 mod dxf_read;
 mod dxf_words;

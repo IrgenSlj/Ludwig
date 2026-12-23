@@ -8,7 +8,7 @@ use crate::{Point2, Vec2};
 use ludwig_math::tol::RESOLUTION;
 use ludwig_plane::letter;
 
-const EMPTY: Why = " that is empty";
+pub(super) const EMPTY: Why = " that is empty";
 const LONG: Why = " that is too long";
 
 /// A line's width lettered `height` high, or a note's estimate where the lettering lacks a letter.

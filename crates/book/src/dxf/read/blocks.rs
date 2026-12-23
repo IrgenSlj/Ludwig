@@ -135,7 +135,7 @@ pub(super) struct Thing<'a> {
     pub map: Map,
     pub layer: &'a str,
     pub look: Look,
-    /// Part of a dimension's picture.
+    /// Part of a dimension's picture, or of a leader.
     pub mark: bool,
     /// On layer 0 in a block that stays one, so on whatever layer a copy is.
     pub loose: bool,
@@ -152,7 +152,8 @@ impl Thing<'_> {
     }
 
     fn is_words(&self) -> bool {
-        self.copy.is_none() && matches!(self.r.kind(), "TEXT" | "MTEXT" | "ATTRIB" | "ATTDEF")
+        self.copy.is_none()
+            && matches!(self.r.kind(), "TEXT" | "MTEXT" | "ATTRIB" | "ATTDEF" | "MULTILEADER" | "MLEADER")
     }
 
     fn is_pattern(&self) -> bool {
@@ -371,7 +372,8 @@ impl<'a> Layout<'a> {
                 Err(why) => why,
             }
         } else {
-            self.things.push(Thing { r, parts, map: on.map, layer, look, mark: on.measure, loose, copy: None });
+            let mark = on.measure || matches!(r.kind(), "LEADER" | "MULTILEADER" | "MLEADER");
+            self.things.push(Thing { r, parts, map: on.map, layer, look, mark, loose, copy: None });
             return Ok(());
         };
         count(&mut self.unread, r, why);

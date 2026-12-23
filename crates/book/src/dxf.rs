@@ -20,8 +20,8 @@ use crate::hatch;
 use crate::hit::Bounds;
 use crate::layer::LayerDef;
 use crate::model::{
-    Anchor, BASELINE, Body, Book, CAPITAL, Dimension, Hatch, Item, ItemId, NOTE_LINE, Note, Place, Sheet, SheetId,
-    Span, View,
+    Anchor, BASELINE, Body, Book, CAPITAL, Dimension, DimensionKind, Hatch, Item, ItemId, NOTE_LINE, Note, Place,
+    Sheet, SheetId, Span, View,
 };
 use crate::outline::line_radius;
 use crate::paint::{self, Geom, Part};
@@ -393,7 +393,14 @@ impl<'a> Draw<'a> {
             Body::Dimension(d) => {
                 let look = self.look(item, DIMENSIONS);
                 self.dimension(&look, &d.placed(&place), wide(d.scale));
-                self.lose(item, "a dimension, kept as its lines and its number");
+                self.lose(
+                    item,
+                    match d.kind {
+                        DimensionKind::Leader => "a leader, kept as its lines and its words",
+                        DimensionKind::Level(_) => "a level mark, kept as its lines and its number",
+                        _ => "a dimension, kept as its lines and its number",
+                    },
+                );
             }
             Body::Hatch(h) if hatch::families(h).is_empty() => {
                 self.area(item, h, &place);

@@ -135,6 +135,8 @@ What leaves Ludwig and what comes in: sheets, DXF, SVG and PDF, and the module t
 - **The look:** an open triangle whose tip is on the level, the number over a line on top of it, on the side away from the point. A
   leader's words stand upright over a line, whichever way the drawing was turned (after ISO 128-22). When its curve is gone, a
   height says UNRESOLVED as a dimension does; a leader keeps its words, which are still true.
+- **In files:** they leave as a dimension does, as lines, arrow and words. A file's leaders come in the same way and say that they no
+  longer follow. One that ends in a block says that the block is not there.
 - **Why not:** a body of their own (the following, the views, the typing and the files a second time); a height typed as text (it
   goes stale in silence).
 - **Would reverse:** a leader with several arrows or with words in several lines; a national level sign (a second look, not a kind).

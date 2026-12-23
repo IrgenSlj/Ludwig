@@ -38,7 +38,7 @@ const until = async (tab, ask, ok) => {
   return got;
 };
 const lines = (groups) => groups.split(' ').join('\n') + '\n';
-const file = (header) => [...Buffer.from(lines(`0 SECTION 2 HEADER ${header}0 ENDSEC 0 SECTION 2 ENTITIES 0 LINE 8 walls 10 0 20 0 11 3 21 2 0 LEADER 8 walls 0 TEXT 8 notes 10 1 20 1 40 0.2 1 caf#`).replace('#', '\u00e9') + lines('0 ENDSEC 0 EOF'), 'latin1')];
+const file = (header) => [...Buffer.from(lines(`0 SECTION 2 HEADER ${header}0 ENDSEC 0 SECTION 2 ENTITIES 0 LINE 8 walls 10 0 20 0 11 3 21 2 0 WIPEOUT 8 walls 0 TEXT 8 notes 10 1 20 1 40 0.2 1 caf#`).replace('#', '\u00e9') + lines('0 ENDSEC 0 EOF'), 'latin1')];
 
 try {
   const tab = await browser.tab();
@@ -51,7 +51,7 @@ try {
   check(await on(tab, drop, 'Ground floor.DXF', file('9 $INSUNITS 70 6 ')), 'the page takes a dropped file');
   let got = await until(tab, shown, Boolean);
   check(got?.title === 'Ground floor.DXF' && got.pressed === 'As the file says' && got.can, `it is shown first: ${JSON.stringify(got)}`);
-  check(/3000 by 2000 mm/.test(got?.lines[0]) && got?.lines.some((l) => l === 'not read: LEADER (1)'), `with its size and what is not read: ${got?.lines}`);
+  check(/3000 by 2000 mm/.test(got?.lines[0]) && got?.lines.some((l) => l === 'not read: WIPEOUT (1)'), `with its size and what is not read: ${got?.lines}`);
   check(same(await on(tab, sheets), [page]), 'and nothing is made yet');
   // It states no line weight: each colour is asked for once, and a unit chosen later keeps the answer.
   const asked = () => [...document.querySelectorAll('#import.on .asks select')].map((s) => [s.ariaLabel ?? s.getAttribute('aria-label'), s.value]);

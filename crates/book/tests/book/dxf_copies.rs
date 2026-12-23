@@ -222,9 +222,9 @@ fn an_open_outline_is_joined_at_the_size_of_its_copy() {
 
 #[test]
 fn a_block_tells_once_what_is_not_read_in_it() {
-    let things = "0 LINE 10 0 20 0 11 9 21 0 0 LEADER 10 0 20 0 0 LINE 60 1 10 0 20 0 11 9 21 0";
+    let things = "0 LINE 10 0 20 0 11 9 21 0 0 WIPEOUT 10 0 20 0 0 LINE 60 1 10 0 20 0 11 9 21 0";
     let blocks = block("b", "10 0 20 0", things)
-        + &block("none", "10 0 20 0", "0 LEADER 10 0 20 0")
+        + &block("none", "10 0 20 0", "0 WIPEOUT 10 0 20 0")
         + &block("it", "10 0 20 0", "0 INSERT 2 it 10 0 20 0 0 INSERT 2 b 10 0 20 0");
     let made = kept(&file(
         "",
@@ -233,7 +233,7 @@ fn a_block_tells_once_what_is_not_read_in_it() {
     ));
     assert_eq!(
         counted(&made.unread),
-        [("INSERT of a block in itself", 1), ("LEADER", 2), ("LINE on a hidden layer", 1)]
+        [("INSERT of a block in itself", 1), ("LINE on a hidden layer", 1), ("WIPEOUT", 2)]
     );
     assert_eq!((made.blocks.len(), made.items.len()), (2, 3), "a block with nothing to read is not there");
     // Blocks in blocks draw without end, whether laid out or not.

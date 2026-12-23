@@ -10,6 +10,7 @@
 mod blocks;
 mod curves;
 mod hatches;
+mod leaders;
 mod words;
 
 pub use super::drawing::{Answers, Ask, Block, Drawing, Drawn};
@@ -143,6 +144,7 @@ fn weighed(text: &str, unit: Option<f64>, weights: &Weights, keep: bool) -> Resu
             colour: if let colours::Said::Is(own) = colours::said(r) { own } else { None },
         },
     };
+    let heads = leaders::Heads::of(tables, [set("$DIMASZ"), set("$DIMSCALE")]);
     let mut layers: Keyed<String, Layer> = Keyed::new();
     let rows = tables.iter().filter(|r| r.kind() == "LAYER");
     layers.extend(rows.filter_map(|r| Some((r.text(2)?.trim().to_ascii_lowercase(), layer(r)))));
@@ -165,7 +167,7 @@ fn weighed(text: &str, unit: Option<f64>, weights: &Weights, keep: bool) -> Resu
         moved,
     };
     let made = kept.iter().map(|_| None).collect();
-    let mut reader = Reader { out, layers, weights, old_set, unprinted: vec![], kept, made };
+    let mut reader = Reader { out, layers, weights, heads, old_set, unprinted: vec![], kept, made };
     let items = reader.all(things, moved);
     let Reader { mut out, unprinted, .. } = reader;
     out.items = items;
@@ -181,6 +183,7 @@ struct Reader<'a> {
     /// The file's, by their names in lower case.
     layers: Keyed<String, Layer>,
     weights: &'a Weights,
+    heads: leaders::Heads,
     /// Whether the file's letters are of a set we do not know.
     old_set: bool,
     /// The layers met that never print.
@@ -241,6 +244,8 @@ impl<'a> Reader<'a> {
         let read = match r.kind() {
             "MTEXT" => entity.paragraph(changed)?,
             "HATCH" => entity.hatch(changed)?,
+            "LEADER" => entity.leader(&self.heads, changed)?,
+            "MULTILEADER" | "MLEADER" => entity.leaders(changed)?,
             "SOLID" | "TRACE" => vec![entity.solid()?],
             _ => vec![entity.read(changed)?],
         };

@@ -12,7 +12,7 @@ bottom left.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
 - **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Families are built (R5), and
-  group 4 is done: the owner tests it on the test site. S2 and S3 are done: our kernel joins and cuts bodies with flat and round faces. 3D has the whole window (W1) and both modes have views to choose from (W2). The owner answered W3 and ART on 2026-12-23. Modes of one's own are built (M1). A door is taken out of a wall by hand and by call (K2c). Elevations are drawn from the solids (K4), and a page lists the parts (K2g). Construction lines are built (F1). The lengths and shapes of F2 are built. Revolve turns an outline about a line, and turned parts are joined and cut like any other (K3b). Ellipses and smooth curves are drawn, cut, snapped to and exact in DXF (F3's 2D part). Round parts are seen at a slant, and cylinders cut at one (F3). A part picked in 3D says what it clashes with and what is nearest (K5a). The solids leave as STEP (K5c). A part is hollowed out and the rims of its ends rounded or cut off (K5a, K5b). Next: leaders and level marks (F4).
+  group 4 is done: the owner tests it on the test site. S2 and S3 are done: our kernel joins and cuts bodies with flat and round faces. 3D has the whole window (W1) and both modes have views to choose from (W2). The owner answered W3 and ART on 2026-12-23. Modes of one's own are built (M1). A door is taken out of a wall by hand and by call (K2c). Elevations are drawn from the solids (K4), and a page lists the parts (K2g). Construction lines are built (F1). The lengths and shapes of F2 are built. Revolve turns an outline about a line, and turned parts are joined and cut like any other (K3b). Ellipses and smooth curves are drawn, cut, snapped to and exact in DXF (F3's 2D part). Round parts are seen at a slant, and cylinders cut at one (F3). A part picked in 3D says what it clashes with and what is nearest (K5a). The solids leave as STEP (K5c). A part is hollowed out and the rims of its ends rounded or cut off (K5a, K5b). Level marks and leaders keep to their point, through a view too, and leaders come in from DXF (F4). Next: the rest of the slants (F3b).
 - **Waiting on the owner:** a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -113,7 +113,7 @@ commands, and what NURBS, meshes, BIM and CNC need later, is in [KERNEL](docs/KE
 | K5a | Wall layers and distances | Done 2026-12-23: the kernel makes a layer of a solid and measures how two stand to each other; a part picked in 3D says what it clashes with and what stands nearest (decision "A picked part says what it stands beside"). Shell makes a part hollow, open at either end or closed (decision "A shell and eased rims are values of the part"). |
 | K5c | STEP out | Done 2026-12-23: every part leaves by its name, with named faces, in all its places; the independent kernel reads the same back. Export STEP in the file panel, and `ludwig draft step BOOK`. |
 | K5b | Rounded and cut corners in 3D | Done 2026-12-23: the kernel rounds and cuts edges with a constant size (decision "Edges are rounded on the body itself"), and Rim does it round either end of a part, by hand and by call. |
-| F4 | Leaders and level marks | On a page and by call, out to DXF and in again. |
+| F4 | Leaders and level marks | Done 2026-12-23. By two picks and by call, in a figure or through a view on a page; out to DXF as lines, arrow and words, and both kinds of a file's leaders in (decision "A level mark and a leader are dimensions with one point"). |
 
 **8. ART** (V131, V135, owner, 2026-12-23), after group 7: a crate `paint` and a module of its own, on the same book, commands and paper as the rest
 (decision "ART is a third kernel in a module of its own"). From the easiest to the hardest; each tool shows its real thing on the desk, as the
@@ -212,7 +212,7 @@ Done 2026-12-22:
   them, and a solid area in its own colour. In the same two drawings 20 areas are
   read, each as large as an independent reader has it; one hatch, open by up to 172 mm in the file itself, is left out and told.
 - D2h, last part, **dimensions in**: a DXF file's dimension is the lines, arrows and number the file keeps for it, in one pen, and that is
-  told, as they no longer follow what was measured. Areas filled by their corners come in with it. Leaders are still left out and counted.
+  told, as they no longer follow what was measured. Areas filled by their corners come in with it. Leaders come in since F4.
 
 | Step | Work | Done when |
 |---|---|---|
