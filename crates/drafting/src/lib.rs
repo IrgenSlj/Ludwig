@@ -26,6 +26,7 @@ mod import;
 mod join;
 mod kept_view;
 mod label;
+mod lamp;
 mod layers;
 mod look;
 pub mod mark;
@@ -80,7 +81,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 61] = [
+pub static ENTRIES: [Entry; 63] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -302,6 +303,32 @@ pub static ENTRIES: [Entry; 61] = [
             controls: &[],
             makes: Some(layer::Kind::Hatch),
             call: Some(Call::new(paper::scissors_call, r#"{"refs":[[2000,-100],[2000,3100]]}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "neon",
+        cmd: &ludwig::NEON,
+        name: "Neon",
+        kind: Kind::Plug(Plug {
+            id: "neon",
+            make: lamp::neon_tool,
+            controls: &[Control::Glow],
+            makes: None,
+            call: Some(Call::new(lamp::neon_call, r#"{"refs":[[0,0],[1000,600],[2500,0]],"glow":"pink"}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "leds",
+        cmd: &ludwig::LEDS,
+        name: "LEDs",
+        kind: Kind::Plug(Plug {
+            id: "leds",
+            make: lamp::leds_tool,
+            controls: &[Control::Glow],
+            makes: None,
+            call: Some(Call::new(lamp::leds_call, r#"{"item":"wall","glow":"warm_white"}"#)),
         }),
         medium: None,
     },

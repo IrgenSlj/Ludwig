@@ -25,6 +25,8 @@ const ROWS: &[(&str, &[&str])] = &[
     ("combine", &["items", "how"]),
     ("cut_paper", &["refs", "at", "paper", "torn"]),
     ("scissors", &["refs", "closed", "torn", "item"]),
+    ("neon", &["refs", "closed", "item", "glow", "off"]),
+    ("leds", &["refs", "closed", "item", "glow", "apart", "off"]),
     ("fillet", &["picks", "radius"]),
     ("chamfer", &["picks", "setbacks"]),
     ("offset", &["item", "at", "side", "distance", "join"]),
@@ -334,6 +336,12 @@ const FIELDS: &[(&str, &str)] = &[
         "paper",
         r#"{"enum":["white","black","red","orange","yellow","green","blue","pink","kraft","newsprint","rose_tissue","sky_tissue"],"description":"From the drawer; tissue is seen through."}"#,
     ),
+    (
+        "glow",
+        r#"{"enum":["red","ruby","gold","green","turquoise","blue","violet","pink","warm_white","cool_white"],"description":"The colour of the light; red is neon's own."}"#,
+    ),
+    ("apart", r#"{"type":"boolean","description":"Lamps one by one on a wire, not a strip."}"#),
+    ("off", r#"{"type":"boolean","description":"Puts the item's light out; it stays a line of that colour."}"#),
     ("torn", r#"{"type":"boolean","description":"Torn by hand along that line, not cut."}"#),
     ("one_way", r#"{"type":"boolean","description":"From its point on, not both ways."}"#),
     (

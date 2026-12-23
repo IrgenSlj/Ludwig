@@ -56,6 +56,10 @@ pub static COMBINE: C = op("combine", "Combine", F::Sketch, T::Draw, "CB");
 pub static CUT_PAPER: C = draw("cut_paper", "Cut paper", "PAP");
 /// Parts the paper under a line, or cuts a window out of it.
 pub static SCISSORS: C = op("scissors", "Scissors", F::Sketch, T::Draw, "SCI");
+/// A glass tube of light along a line, drawn or there already.
+pub static NEON: C = draw("neon", "Neon", "NEO");
+/// Lamps along a line: a strip, or one by one.
+pub static LEDS: C = draw("leds", "LEDs", "LED");
 /// Moves straight edges of a path along their normals; the edges beside them follow.
 pub static MOVE_EDGE: C = op("move_edge", "Move edge", F::Sketch, T::Draw, "EDG");
 /// Moves every corner and end in a window; the lines to the others follow.
@@ -177,6 +181,8 @@ pub static ROWS: &[&C] = &[
     &COMBINE,
     &CUT_PAPER,
     &SCISSORS,
+    &NEON,
+    &LEDS,
     &STRETCH,
     &BOUNDARY,
     &NEW_FIGURE,

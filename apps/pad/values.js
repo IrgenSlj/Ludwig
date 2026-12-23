@@ -64,6 +64,7 @@ const TITLE = {
   outline: 'Outline',
   paper: 'Note paper',
   craft: 'Paper',
+  glow: 'Colour of the light',
 };
 /** The style command's field for each control. */
 const FIELD = {
@@ -77,6 +78,7 @@ const FIELD = {
   outline: 'outline',
   paper: 'sticky',
   craft: 'craft',
+  glow: 'glow',
 };
 const OWN = 'The instrument’s own colour';
 const NONE = 'No outline';
@@ -84,7 +86,7 @@ const SWAP = 'Swap fill and outline (X)';
 
 function current(c, s) {
   if (c === 'size' || c === 'dash') return s.style.pen[c];
-  if (c === 'pattern' || c === 'material' || c === 'radius' || c === 'craft') return s.style[c];
+  if (c === 'pattern' || c === 'material' || c === 'radius' || c === 'craft' || c === 'glow') return s.style[c];
   if (c === 'colour') return s.style.pen.colour || 'medium';
   if (c === 'opacity') return String(s.style.pen.opacity ?? 1);
   if (c === 'outline') return s.style.pen.outline ?? 'none';
@@ -99,7 +101,7 @@ function named(c, v, s) {
   return (v.charAt(0).toUpperCase() + v.slice(1)).replace('_', ' ');
 }
 
-const PAPERS = { paper: 'papers', craft: 'crafts' };
+const PAPERS = { paper: 'papers', craft: 'crafts', glow: 'glows' };
 
 function iconOf(c, v) {
   if (c === 'opacity') return `<i class="dab" style="opacity:${v}"></i>`;

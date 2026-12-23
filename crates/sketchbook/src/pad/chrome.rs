@@ -12,6 +12,7 @@ use ludwig_book::dash;
 use ludwig_book::family::{Fit, Told};
 use ludwig_book::ground;
 use ludwig_book::json::{Out, ToJson};
+use ludwig_book::light::Glow;
 use ludwig_book::list;
 use ludwig_book::media;
 use ludwig_book::model::{Anchor, Body, Book, Edge, ItemId, Sheet, SheetKind, Sticky};
@@ -208,6 +209,8 @@ pub struct Chrome {
     pub papers: Vec<Paper<Sticky>>,
     /// The papers of a collage, by name.
     pub crafts: Vec<Paper<Craft>>,
+    /// The colours of a light, by name.
+    pub glows: Vec<Paper<Glow>>,
     /// What the active tool shows of its state: the selection, the candidate Tab is on, the note being typed.
     pub status: Status,
     pub latched: bool,
@@ -368,6 +371,7 @@ impl ToJson for Chrome {
             .field("palette", &self.palette)
             .field("papers", &self.papers)
             .field("crafts", &self.crafts)
+            .field("glows", &self.glows)
             .field("status", &self.status)
             .field("latched", &self.latched)
             .field("lift", &self.lift)
@@ -546,6 +550,7 @@ impl Pad {
             palette: PALETTE.iter().map(|&(name, c)| Swatch { name, colour: c.to_string() }).collect(),
             papers: Sticky::ALL.iter().map(|&id| Paper { id, colour: paint::sticky(id).to_string() }).collect(),
             crafts: Craft::ALL.iter().map(|&id| Paper { id, colour: Colour(id.look().0).to_string() }).collect(),
+            glows: Glow::ALL.iter().map(|&id| Paper { id, colour: id.colour().to_string() }).collect(),
             status: self.status.clone(),
             latched: self.recognizer.latched(),
             lift: self.lift,

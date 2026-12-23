@@ -48,6 +48,7 @@ use ludwig_book::eye::EyeId;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::{Ink, LayerId};
+use ludwig_book::light::Glow;
 use ludwig_book::model::{Book, CAPITAL, Guide, ItemId, PartId, Sheet, SheetId, Sticky};
 use ludwig_book::paint::Part;
 use ludwig_book::paper;
@@ -135,6 +136,8 @@ pub struct Style {
     pub sticky: Sticky,
     /// The paper a collage's piece is cut from.
     pub craft: Craft,
+    /// The colour of a light.
+    pub glow: Glow,
     /// The circle eraser's size, on [`CIRCLE_PX`].
     pub radius: Size,
 }
@@ -150,6 +153,7 @@ impl Default for Style {
             material,
             sticky: Sticky::default(),
             craft: Craft::default(),
+            glow: Glow::default(),
             radius: Size::default(),
         }
     }
@@ -431,6 +435,7 @@ impl ToJson for Style {
             .field("material", &self.material)
             .field("sticky", &self.sticky)
             .field("craft", &self.craft)
+            .field("glow", &self.glow)
             .field("radius", &self.radius);
     }
 }
@@ -444,6 +449,7 @@ impl FromJson for Style {
             material: f.or("material", Material::Concrete)?,
             sticky: f.or("sticky", Sticky::default())?,
             craft: f.or("craft", Craft::default())?,
+            glow: f.or("glow", Glow::default())?,
             radius: f.or("radius", Size::default())?,
         })
     }

@@ -12,6 +12,7 @@ use ludwig_book::collage::Craft;
 use ludwig_book::edit;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::Value;
+use ludwig_book::light::Glow;
 use ludwig_book::model::{Book, Image, PartId, SheetId, SheetKind, Sticky};
 use ludwig_book::pen::{Change, Colour, Dash, Medium, Opacity, Outline, Size};
 use ludwig_book::title::Title;
@@ -59,6 +60,8 @@ pub enum Command {
         sticky: Option<Sticky>,
         /// The paper a collage's piece is cut from.
         craft: Option<Craft>,
+        /// The colour of a light.
+        glow: Option<Glow>,
         /// The circle eraser's size.
         radius: Option<Size>,
     },
@@ -348,6 +351,7 @@ impl Pad {
                 material,
                 sticky,
                 craft,
+                glow,
                 radius,
             } => {
                 self.style.pen.medium = medium.unwrap_or(self.style.pen.medium);
@@ -364,6 +368,7 @@ impl Pad {
                 self.style.material = material.unwrap_or(self.style.material);
                 self.style.sticky = sticky.unwrap_or(self.style.sticky);
                 self.style.craft = craft.unwrap_or(self.style.craft);
+                self.style.glow = glow.unwrap_or(self.style.glow);
                 self.style.radius = radius.unwrap_or(self.style.radius);
                 self.changed.chrome = true;
             }

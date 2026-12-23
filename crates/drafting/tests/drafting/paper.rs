@@ -23,7 +23,7 @@ fn cut(i: &Item) -> &Cutout {
     cut
 }
 
-fn drag(r: &mut Rig, line: &[Point2]) {
+pub fn drag(r: &mut Rig, line: &[Point2]) {
     let at: Vec<Point2> = line.iter().map(|&q| r.pad.viewport().to_screen(q)).collect();
     r.ev(Phase::Move, at[0]);
     r.ev(Phase::Down, at[0]);

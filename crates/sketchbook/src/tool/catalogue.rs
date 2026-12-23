@@ -40,6 +40,8 @@ pub enum Control {
     Paper,
     /// The drawer of papers a collage is cut from.
     Craft,
+    /// The colours of a light.
+    Glow,
     /// The circle eraser's size.
     Radius,
     /// How see-through the marks are (C6).
@@ -57,6 +59,7 @@ names!(Control {
     Pattern: "pattern",
     Paper: "paper",
     Craft: "craft",
+    Glow: "glow",
     Radius: "radius",
     Opacity: "opacity",
     Outline: "outline",

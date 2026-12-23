@@ -126,6 +126,11 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   The cut is the 2D kernel's (`plane::snip`): one rule for a line across, in and out, or round. The largest piece stays the item and
   the others lie right above it. Only the uppermost paper is cut, as a hand would hold it. Drafting's guard goes to 560 KiB (550,923 to
   568,679 B gzip): the two tools, the cut and the look, with no part of it larger than 8 KB.
+- **Light (A3, 2026-12-23).** A light is of the pen, as a dash is: what is lit stays an exact line, or a label in the lettering, and a
+  copy, a cut and "match properties" keep it. The light on the wall is the sum over a long tube, or over a lamp, in closed form; a tube's
+  very ends are drawn a little too bright. It is painted as 24 strokes over each other, so every painter and file has it with no mark
+  of its own kind. Rejected: a blur by the page (print and files would lack it); an item of its own kind. The pad's guard goes to 352 KiB
+  (940 KiB raw), drafting's to 576 (349,553 to 351,849 and 568,679 to 573,850 B gzip).
 - **Open until measured (A7):** whether a wet patch runs fast enough in Rust alone, or the page's graphics chip must help.
 - **Rejected:** a program apart (its papers, undo and files would be built again); paint as very many lines (no water, no depth).
 - **Would reverse:** the speed test failing on both ways.
