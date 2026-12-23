@@ -5,6 +5,7 @@
 //! - [`Body`]: the same after every check, and the only thing an operation or a measure takes.
 //! - [`Fault`]: why a draft is no body, naming the parts in the draft's own numbers.
 //! - [`sweep()`]: a flat region with holes drawn up to a body, with what made each face.
+//! - [`turn()`]: a flat region with holes turned about a line, all the way or a part of it.
 //! - [`Body::section`]: the closed loops a plane cuts from a body, each piece with its face.
 //! - [`SolidKernel`]: all of it behind [`KernelAdapter`](ludwig_geometry::kernel::KernelAdapter), for a host to hand to
 //!   the engine.
@@ -29,6 +30,7 @@ mod seen;
 mod surface;
 mod sweep;
 mod triangles;
+mod turn;
 mod turned;
 
 pub use adapter::SolidKernel;
@@ -41,3 +43,4 @@ pub use section::{CutLoop, Section, Unclear};
 pub use seen::{Seen, Unseen, seen};
 pub use sweep::{Source, Sweep, sweep};
 pub use triangles::{Drawing, Facets, Fineness};
+pub use turn::{Unturned, turn};

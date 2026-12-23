@@ -165,6 +165,18 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   little, which measures another section than the one asked for.
 - **Would reverse:** a drawing rule that needs both sides of the plane at once. Then the caller takes both cuts.
 
+## Cones, balls and rings are one surface (K3b, 2026-12-23)
+
+- **Decision:** a turned face lies on a line or an arc, its meridian, carried round an axis. The meridian runs with the solid on
+  its left, so no mark says which side is solid. A face is one patch: two circles round the axis and two meridians, or one circle
+  and a tip. Its loop is a rectangle in the angle and the way along the meridian. A whole turn is two halves.
+- **Why:** where a level or an upright edge meets it is a question about two plane curves, already answered by the 2D rules, and
+  one measure serves all, the cylinder too. Three kinds would each need their own check, measure and drawing.
+- **Evidence:** [KERNEL](../KERNEL.md#k3b-turned-solids).
+- **Price:** a cut may not leave a turned face in another shape, so it is refused by name. A tip has no angle of its own and is
+  treated apart in the loop, the check and the drawing.
+- **Would reverse:** an everyday part that needs a hole through a cone or a ball. The patch rule then gives way to any loop.
+
 ## Where two bodies touch is decided once (S2, 2026-12-23)
 
 - **Decision:** a union, a cut or a common part first decides, with the tolerances, every place where the two bodies

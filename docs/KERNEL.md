@@ -78,7 +78,7 @@ Body ─► Shell* ─► Face ─► Loop* ─► Coedge ─► Edge ─► Ver
 | Layer | Stage K2 (prismatic) | Stage K3 (round) | Later (K6) |
 |---|---|---|---|
 | Curves | line segment | circle, arc, ellipse (plane ∩ cylinder) | NURBS |
-| Surfaces | plane | cylinder | cone, sphere, torus, NURBS |
+| Surfaces | plane | cylinder; cone, sphere, torus (K3b) | NURBS |
 
 - **Storage:** arenas with typed indices inside one body. Indices never
   leave the kernel crate. Outside, entities are reached through
@@ -191,6 +191,23 @@ Evidence: a slotted column, one with a side cut flat and a curved wall with a do
 closed forms. Ten cuts of columns, curved walls and drilled plates, as drawn and turned, agree with OCCT within 1e-9 in volume and
 area (`crates/cli/tests/cli/cuts_occt.rs`). 20,000 random chains each of boxes, pins and curved walls: in whole numbers,
 a hair off them, and in no special place.
+
+### K3b: turned solids
+
+`turn` carries a flat region with holes round a line in its plane, all the way or a part of it (2026-12-23), and says what made
+each face as `sweep` does. A cone, a ball and a ring are one kind of surface: a line or an arc, the meridian, carried round an
+axis (decision "Cones, balls and rings are one surface"). A face of it is one patch between two circles and two meridians, so a
+whole turn has two for each span. A region that reaches over its axis, or touches it in the middle of an arc, is refused by name.
+
+Measures of all round faces, cylinders too, come from one formula: the angle is integrated in closed form and the meridian by a
+rule that is exact for a line and off by less than rounding for an arc. The checks find where an edge meets such a face when it
+lies level or in one plane with the axis. A cut through a turned face, a section of one and a view of one are refused by name
+for now; a cut that stays clear of it is made.
+
+Evidence: ball, cone, ring and tube, whole and in part, against their closed forms. 40,000 random outlines each: the volume is the
+area times the way its middle goes; a point is inside when it is inside the outline there; the drawing is closed, looks outwards
+and is as near as the bow asked for. An outline that crosses itself or its hole is refused exactly when a prism on it is. The
+bits are the same natively and on WASI.
 
 ### K4: seen from a side
 

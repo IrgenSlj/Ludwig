@@ -1,0 +1,296 @@
+//! A flat region turned about a line in its plane, all the way round or a part of it: the body, and what each of its faces was
+//! made from.
+
+use crate::body::Body;
+use crate::draft::{Cylinder, Draft, DraftArc, DraftFace, Meridian, Step, Surface, Turned, Vertex};
+use crate::fault::Fault;
+use crate::sweep::{Source, Sweep};
+use crate::turned::spoke;
+use ludwig_math::area::{Span, arc_sweep, loop_area};
+use ludwig_math::curve::{Circle2, Line2, Plane};
+use ludwig_math::num::{atan2, normalize_angle};
+use ludwig_math::tol::{MAX_TOL, Tol};
+use ludwig_math::transform::Frame;
+use ludwig_math::vec::{Dir2, Dir3, Point2};
+use std::f64::consts::{PI, TAU};
+use std::fmt;
+
+/// Why a region cannot be turned about a line. A ring and a span are in the caller's own numbers.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Unturned {
+    /// The two points of the axis are one.
+    Axis,
+    /// Not an angle above nothing and below a whole turn.
+    Angle,
+    /// The span reaches over the axis, where the solid would lie in itself.
+    Crosses { ring: usize, span: usize },
+    /// The arc touches the axis between its ends, so the solid would touch itself in a point.
+    Touches { ring: usize, span: usize },
+    /// What it makes is no solid.
+    Unsound(Vec<Fault>),
+}
+
+impl fmt::Display for Unturned {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Unturned::Axis => write!(f, "the axis has no direction: its two points are one"),
+            Unturned::Angle => write!(f, "the angle is not between nothing and a whole turn"),
+            Unturned::Crosses { ring, span } => write!(f, "span {span} of ring {ring} reaches over the axis"),
+            Unturned::Touches { ring, span } => {
+                write!(f, "span {span} of ring {ring} touches the axis between its ends")
+            }
+            Unturned::Unsound(faults) => {
+                let all: Vec<String> = faults.iter().map(ToString::to_string).collect();
+                write!(f, "{}", all.join("; "))
+            }
+        }
+    }
+}
+
+impl std::error::Error for Unturned {}
+
+/// A corner's vertices at the start of the turn and half round, or at its end; on the axis they are one. And the arcs
+/// between them: one, or two for a whole turn.
+#[derive(Clone, Copy)]
+struct Corner {
+    at: [usize; 2],
+    round: [usize; 2],
+    pole: bool,
+}
+
+struct Turning {
+    axis: Frame,
+    /// The angle of the second vertex of each corner.
+    end: f64,
+    whole: bool,
+    tol: Tol,
+    draft: Draft,
+    sources: Vec<Source>,
+}
+
+/// Turns the region inside `rings` about the line from the first point of `axis` to the second, both in the frame's x and y as
+/// the rings are, by `angle` in radians, right-handed about it, or all the way. The first ring is the outline and the others are
+/// holes, as for [`sweep`](crate::sweep()). They may touch the axis but not cross it. A span on the axis makes no face, one
+/// square to it a flat one, and a whole turn gives every other span two: `Side`, and `Back` on the far half.
+pub fn turn(
+    rings: &[Vec<(Point2, Span)>],
+    frame: &Frame,
+    axis: [Point2; 2],
+    angle: Option<f64>,
+    tol: Tol,
+) -> Result<Sweep, Unturned> {
+    let along = Dir2::new(axis[1] - axis[0]).ok_or(Unturned::Axis)?;
+    if angle.is_some_and(|a| a.is_nan() || a <= 0.0 || a >= TAU) {
+        return Err(Unturned::Angle);
+    }
+    // Out of the axis on the side where the region lies.
+    let far = rings.iter().flatten().map(|(p, _)| (*p - axis[0]).dot(-along.perp().vec()));
+    let right = far.fold(0.0, |far: f64, d| if d.abs() > far.abs() { d } else { far }) >= 0.0;
+    let out = if right { -along.perp() } else { along.perp() };
+    let space = |d: Dir2| Dir3::new(frame.x() * d.x() + frame.y() * d.y()).ok_or(Unturned::Axis);
+    let half = |p: Point2| Point2::new((p - axis[0]).dot(out.vec()), (p - axis[0]).dot(along.vec()));
+    let mut t = Turning {
+        axis: Frame::new(frame.at_uv(axis[0]), space(along)?, Some(space(out)?)),
+        end: angle.unwrap_or(PI),
+        whole: angle.is_none(),
+        tol,
+        draft: Draft::default(),
+        sources: vec![],
+    };
+    let mut caps: [Vec<Vec<Step>>; 2] = [vec![], vec![]];
+    for (ring, corners) in rings.iter().enumerate() {
+        // On the axis within the tolerance is on it. Seen from its other side the region is its own mirror image.
+        let snapped = |p: Point2| if p.x.abs() <= tol.mm() { Point2::new(0.0, p.y) } else { p };
+        let points: Vec<Point2> = corners.iter().map(|(p, _)| snapped(half(*p))).collect();
+        let span = |s: &Span| match *s {
+            Span::Line => Span::Line,
+            Span::Arc { center, ccw } => Span::Arc { center: snapped(half(center)), ccw: ccw == right },
+        };
+        let spans: Vec<Span> = corners.iter().map(|(_, s)| span(s)).collect();
+        t.ring(ring, &points, &spans, &mut caps)?;
+    }
+    if !t.whole {
+        for (k, loops) in caps.into_iter().enumerate() {
+            let aside = t.axis.z().vec().cross(spoke(&t.axis, if k == 0 { 0.0 } else { t.end }));
+            let normal = Dir3::new(if k == 0 { -aside } else { aside }).ok_or(Unturned::Axis)?;
+            t.draft.faces.push(DraftFace { surface: Surface::Plane(Plane::new(t.axis.origin, normal)), loops });
+            t.sources.push(if k == 0 { Source::Start } else { Source::End });
+        }
+    }
+    let body = Body::new(t.draft).map_err(Unturned::Unsound)?;
+    Ok(Sweep { body, sources: t.sources })
+}
+
+impl Turning {
+    fn ring(
+        &mut self,
+        ring: usize,
+        points: &[Point2],
+        spans: &[Span],
+        caps: &mut [Vec<Vec<Step>>; 2],
+    ) -> Result<(), Unturned> {
+        let n = points.len();
+        for (span, p) in points.iter().enumerate() {
+            let inmost = inmost(*p, points[(span + 1) % n], spans[span]);
+            if p.x.min(points[(span + 1) % n].x).min(inmost.unwrap_or(f64::INFINITY)) < -self.tol.mm() {
+                return Err(Unturned::Crosses { ring, span });
+            }
+            if inmost.is_some_and(|x| x <= self.tol.mm()) {
+                return Err(Unturned::Touches { ring, span });
+            }
+        }
+        let loose = Tol::new(MAX_TOL).expect("the widest tolerance there is");
+        // The solid on the left: the outline goes round counter-clockwise, a hole clockwise.
+        let forward = (loop_area(points, spans, loose).unwrap_or(0.0) > 0.0) == (ring == 0);
+        // The middle of a whole disc is no corner of it.
+        let ends = |span: usize| {
+            let (a, b) = (points[span], points[(span + 1) % n]);
+            matches!(spans[span], Span::Arc { .. }) || !self.level(a, b) && a.x.max(b.x) > 0.0
+        };
+        let kept: Vec<bool> = (0..n).map(|i| !self.whole || ends(i) || ends((i + n - 1) % n)).collect();
+        let corners: Vec<Corner> = points.iter().zip(kept).map(|(p, kept)| self.corner(*p, kept)).collect();
+        // The arc of a span at the start and at the end of the turn, or half round.
+        let mut sides: Vec<[Option<usize>; 2]> = vec![];
+        for (span, how) in spans.iter().enumerate() {
+            let next = (span + 1) % n;
+            let ends = [corners[span], corners[next]];
+            sides.push([0, 1].map(|k| match how {
+                Span::Line => None,
+                Span::Arc { center, ccw } => {
+                    let angle = [0.0, self.end][k];
+                    let up = spoke(&self.axis, angle).cross(self.axis.z().vec());
+                    let axis = Dir3::new(if *ccw { up } else { -up }).unwrap_or(self.axis.x());
+                    let center = self.at(*center, angle);
+                    Some(self.arc(DraftArc { center, axis, ends: ends.map(|c| c.at[k]) }))
+                }
+            }));
+        }
+        for span in 0..n {
+            let next = (span + 1) % n;
+            let (a, b) = if forward { (span, next) } else { (next, span) };
+            self.side(
+                (ring, span),
+                [points[a], points[b]],
+                [corners[a], corners[b]],
+                (spans[span], forward),
+                sides[span],
+            );
+        }
+        for (k, loops) in caps.iter_mut().enumerate() {
+            let step = |v: usize, span: usize| Step { from: corners[v].at[k], arc: sides[span][k] };
+            loops.push(if (k == 0) == forward {
+                (0..n).map(|i| step(i, i)).collect()
+            } else {
+                (0..n).rev().map(|i| step(i, (i + n - 1) % n)).collect()
+            });
+        }
+        Ok(())
+    }
+
+    fn at(&self, p: Point2, angle: f64) -> ludwig_math::vec::Point3 {
+        // Half round is the other way to the last bit.
+        let out = if angle == PI { -self.axis.x().vec() } else { spoke(&self.axis, angle) };
+        self.axis.origin + out * p.x + self.axis.z() * p.y
+    }
+
+    fn arc(&mut self, arc: DraftArc) -> usize {
+        self.draft.arcs.push(arc);
+        self.draft.arcs.len() - 1
+    }
+
+    fn level(&self, a: Point2, b: Point2) -> bool {
+        (b.y - a.y).abs() <= self.tol.mm()
+    }
+
+    /// A corner off the axis is always a vertex, one on it when it is `kept`.
+    fn corner(&mut self, p: Point2, kept: bool) -> Corner {
+        let first = self.draft.vertices.len();
+        if p.x == 0.0 && !kept {
+            return Corner { at: [first; 2], round: [0; 2], pole: true };
+        }
+        self.draft.vertices.push(Vertex { at: self.at(p, 0.0), tol: self.tol });
+        if p.x == 0.0 {
+            return Corner { at: [first; 2], round: [0; 2], pole: true };
+        }
+        self.draft.vertices.push(Vertex { at: self.at(p, self.end), tol: self.tol });
+        let (at, center, axis) = ([first, first + 1], self.at(Point2::new(0.0, p.y), 0.0), self.axis.z());
+        let there = self.arc(DraftArc { center, axis, ends: at });
+        let back = if self.whole { self.arc(DraftArc { center, axis, ends: [at[1], at[0]] }) } else { there };
+        Corner { at, round: [there, back], pole: false }
+    }
+
+    /// The faces of one span from `a` to `b`, the solid on its left.
+    fn side(
+        &mut self,
+        (ring, span): (usize, usize),
+        [a, b]: [Point2; 2],
+        [p, q]: [Corner; 2],
+        (how, forward): (Span, bool),
+        sides: [Option<usize>; 2],
+    ) {
+        let level = matches!(how, Span::Line) && self.level(a, b);
+        if matches!(how, Span::Line) && p.pole && q.pole {
+            return;
+        }
+        let surface = if level {
+            let normal = if b.x > a.x { -self.axis.z() } else { self.axis.z() };
+            Surface::Plane(Plane::new(self.at(Point2::new(0.0, a.y), 0.0), normal))
+        } else {
+            self.surface(a, b, how, forward)
+        };
+        // Round at one corner from its vertex `k`, and back.
+        let round = |c: Corner, k: usize, on: bool| {
+            let from = c.at[if on { k } else { 1 - k }];
+            (!c.pole).then_some(Step { from, arc: Some(c.round[k]) })
+        };
+        if level && self.whole {
+            let whole = |c: Corner, on: bool| -> Vec<Step> {
+                (if on { [0, 1] } else { [1, 0] }).into_iter().filter_map(|k| round(c, k, on)).collect()
+            };
+            // The wider circle is the outline. The face looks down when the span leads outwards, and is then on its left.
+            let (first, last) = (whole(p, true), whole(q, false));
+            let loops = if b.x > a.x { [last, first] } else { [first, last] };
+            let loops = loops.into_iter().filter(|l| !l.is_empty()).collect();
+            self.draft.faces.push(DraftFace { surface, loops });
+            self.sources.push(Source::Side { ring, span });
+            return;
+        }
+        for k in 0..if self.whole { 2 } else { 1 } {
+            // On round the first corner, along the span at the far side, back round the last, and back along the near side.
+            let l = [
+                round(p, k, true),
+                Some(Step { from: p.at[1 - k], arc: sides[1 - k] }),
+                round(q, k, false),
+                Some(Step { from: q.at[k], arc: sides[k] }),
+            ];
+            self.draft.faces.push(DraftFace { surface, loops: vec![l.into_iter().flatten().collect()] });
+            self.sources.push(if k == 0 { Source::Side { ring, span } } else { Source::Back { ring, span } });
+        }
+    }
+
+    fn surface(&self, a: Point2, b: Point2, how: Span, forward: bool) -> Surface {
+        let axis = self.axis;
+        match how {
+            Span::Line if (b.x - a.x).abs() <= self.tol.mm() => {
+                Surface::Cylinder(Cylinder { axis, radius: a.x, hollow: b.y < a.y })
+            }
+            Span::Line => {
+                // A span of no length has no direction; any serves until the checks name its two vertices.
+                let line = Line2::through(a, b).unwrap_or(Line2 { origin: a, dir: Dir2::Y });
+                Surface::Turned(Turned { axis, meridian: Meridian::Line(line) })
+            }
+            Span::Arc { center, ccw } => {
+                let circle = Circle2 { center, radius: center.distance(a) };
+                Surface::Turned(Turned { axis, meridian: Meridian::Arc { circle, ccw: ccw == forward } })
+            }
+        }
+    }
+}
+
+/// How near the axis an arc comes between its ends, or how far beyond; `None` when one of its ends is nearest.
+fn inmost(a: Point2, b: Point2, how: Span) -> Option<f64> {
+    let Span::Arc { center, ccw } = how else { return None };
+    let from = if ccw { a } else { b };
+    let turned = normalize_angle(PI - atan2(from.y - center.y, from.x - center.x));
+    (turned > 0.0 && turned < arc_sweep(a, b, center, ccw).abs()).then(|| center.x - center.distance(a))
+}
