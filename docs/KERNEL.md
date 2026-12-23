@@ -265,6 +265,23 @@ refusals and rollback on native and WASI. For the backend transition and size ev
 - **Display:** tessellation with a chord tolerance and per-face tags. It is
   derived and never persisted.
 
+## Doors kept open
+
+What later markets need from the two kernels, so that each is an addition and never a rewrite (V136, 2026-12-23). The kernels
+are finished when PLAN's group 7 is; nothing in this table is built before a use asks for it.
+
+| Later | What must hold now | State, 2026-12-23 |
+|---|---|---|
+| Free curves and surfaces (NURBS) | Kinds of curve and surface are closed lists, and each kind answers the same few questions: point, direction, box, crossing, split. An exact kind stays exact; a new one states its tolerance | Holds. F3 proves it first in 2D, with the ellipse and the smooth curve |
+| Meshes | A mesh is a third sort of body: shown, measured and cut for a drawing, and never an operand of an exact join or cut | Holds. Our own triangles are for display only |
+| Building models (BIM) | A part has a lasting id, a kind and properties; its shape is an outline, a depth and places, as an extruded solid is in the building exchange standard | Id, outline, depth and places hold. Kind and properties come with K2c |
+| Exchange with other CAD | Faces and edges lie on exact planes, cylinders, lines and circles | Holds. K5c writes them |
+| CNC and laser | Exact loops with holes, an offset that keeps arcs, and the side and order of a cut as data | Loops and the offset of one path hold. Islands come with F2; a machine's file is a writer beside DXF |
+
+**How the two join.** Neither edits the other: both follow the book. Today an outline goes up into a solid and a section comes
+back as paths. Two joints are missing. A body seen from a side comes back as paths, each with the name of the face it came from (K4).
+A picked face becomes the plane of a new outline, which needs the lasting names of L6.
+
 ## Not in scope
 
 Healing of broken foreign geometry. Legacy exchange formats. Non-manifold

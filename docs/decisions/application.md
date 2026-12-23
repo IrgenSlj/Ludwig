@@ -96,6 +96,28 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** every timer in Rust (the page would send the time each frame for no exact result).
 - **Would reverse:** a timer whose outcome changes the document.
 
+## A person makes modes; ours are presets (V134, 2026-12-23)
+
+- **Status:** decided by the owner, 2026-12-23. Not built (PLAN, M1).
+- **Decision.** A mode of one's own is a name and an ordered list of rows, from any tool of 2D and the pad. It is data of the same
+  shape as ours, kept with the person's settings, and the rail draws both by one path. Ours cannot be changed, only copied.
+- **What a list cannot say.** A row that both programs host needs a host: hand mark or exact ("A mode is a profile of the table's
+  rows"). A mode of one's own starts as a copy of one of ours and takes that one's host. 3D tools stay out until one picks in 3D.
+- **Agents** are untouched: a mode chooses what the hand sees, never what may be called.
+- **Would reverse:** projects that need their modes shared; then they move into the book, as records like the kept views.
+
+## ART is a third kernel in a module of its own (V131, V135, 2026-12-23)
+
+- **Status:** decided by the owner, 2026-12-23. It comes after both kernels are finished (PLAN, group 8).
+- **Decision.** What paint does is a crate of its own, `paint`, in a module that loads on the first use, as solids do. It uses the same
+  book, commands, papers, inks and undo, and no code is written twice. Its mathematics is ours, in Rust, from the published
+  physics: contact with the paper's tooth, spray by distance and angle, a tuft of bristles, water in paper, pigments in layers.
+- **Two sorts of tool.** Stencil, collage, neon, LEDs, type, screen print and laser are exact shapes with a look, and need the 2D kernel
+  only. Chalk, spray, brush and wash need a surface of small tiles that holds pigment and water. The first sort comes first.
+- **Open until measured (A7):** whether a wet patch runs fast enough in Rust alone, or the page's graphics chip must help.
+- **Rejected:** a program apart (its papers, undo and files would be built again); paint as very many lines (no water, no depth).
+- **Would reverse:** the speed test failing on both ways.
+
 ## Ludwig and the Pad share Rust cores (2026-12-12, confirmed 2026-12-19)
 
 - **Status.** The base maths, command table, shared 2D and kept frame are in use. The Pad retains

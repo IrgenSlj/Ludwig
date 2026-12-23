@@ -43,6 +43,8 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - Ludwig is one program; the pad is its sketch supermode (V39–V46, 2026-12-16)
 - A mode is a profile of the table's rows, and says whose gesture a shared row takes (N6, V11–V17, 2026-12-16)
 - The page may time showing keys; only a press on a resting key wakes it on touch (T2, B20, 2026-12-16)
+- A person makes modes; ours are presets (V134, 2026-12-23)
+- ART is a third kernel in a module of its own (V131, V135, 2026-12-23)
 - Ludwig and the Pad share Rust cores (2026-12-12, confirmed 2026-12-19)
 - Full screen keeps the keys; presenting hides them (V130, 2026-12-23)
 - Full screen is a view command on F; Escape leaves it first (B21, 2026-12-12)

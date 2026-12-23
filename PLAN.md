@@ -12,7 +12,7 @@ bottom left.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
 - **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Families are built (R5), and
-  group 4 is done: the owner tests it on the test site. S2 and S3 are done: our kernel joins and cuts bodies with flat and round faces. 3D has the whole window (W1) and both modes have views to choose from (W2). Next: W3, the window split: it is designed, and building it waits for the owner's word ([the order](#the-order-six-groups-v123-owner-2026-12-22)). 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+  group 4 is done: the owner tests it on the test site. S2 and S3 are done: our kernel joins and cuts bodies with flat and round faces. 3D has the whole window (W1) and both modes have views to choose from (W2). The owner answered W3 and ART on 2026-12-23. Next: W3a to W3d, the window split, then M1, modes of one's own, then group 7, the two kernels finished, then ART ([the order](#the-order-six-groups-v123-owner-2026-12-22)). The owner tests from 2026-12-24. 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
 - **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -72,15 +72,18 @@ The owner tests now.
 | S3b | A cut round face drawn | A curved wall with a window shows in 3D without gaps, its triangles' area within the bow asked for. Nothing in the page cuts a round face yet, so it can wait for the first that does. |
 
 **The window** (V125 to V127, owner, 2026-12-23; after S3, before group 6). The basics first, set-ups for a project's phase only after them.
-Checked for speed 2026-12-23 (V128): W3's reading and N3.7e open none of the window's code, so they fill the time a full check takes and the
-time W3's design waits.
+The owner approved the split's design on 2026-12-23 (V133).
 
 | Step | Work | Done when |
 |---|---|---|
 | W1 | 3D has the whole window | Done 2026-12-23. The switch changes the whole window both ways and each mode keeps its place; 3D shows only keys that work there; an edit made in 2D shows in 3D after the switch. Extrude, Move edge and Section need a touch on the drawing, so their keys are in 2D. |
 | W2a | Views to choose from in 3D | Done 2026-12-23. Top, front, side, bird's eye and eye level, one tap each, the last in perspective; a view can be named and kept. |
 | W2b | Views to choose from in 2D | Done 2026-12-23. The plans, sections and elevations of the project, one tap each. An elevation is one that was drawn: one seen from the solids needs K4. |
-| W3 | The window split | Designed 2026-12-23, waits for the owner (BACKLOG, "Waiting on the owner"). Researched and designed first, and shown to the owner before it is built. Two to four parts, each with any 2D or 3D view; a change shows in all of them; the set-up is there again after a reload. |
+| W3a | Parts that follow (V133) | A plan and a section are open at once: a change by hand in the worked one is in the other after the same call, each keeps its own place and zoom, and the worked part's input stays within its limit. |
+| W3b | The view key and the five set-ups (V133) | At the top right of every part stands its view's name. Under it, on a hover or a tap: the five set-ups (one, two beside, two above, three, four), the views to choose from, and Custom. Bird's eye is called Perspective, and is one. A double tap on the name gives the part the whole window, and again the last set-up. The set-up is there again after a reload. |
+| W3c | Edges that move (V133) | A drag of the line between two parts changes their sizes, a double tap puts it back. Four parts follow one edit in the browser check; four 3D parts share one upload of the solids. |
+| W3d | Custom, the views manager (V133) | A person makes a set-up of their own: its shape, what each part shows, its name; changes, renames and removes it; and says which set-ups the view key offers. |
+| M1 | Modes of one's own (V134) | A mode is a named list of tools. The ones we give are presets; a person copies one, puts in any tool of 2D and the pad, names it, and finds it on the switch after a reload. It keeps the host of the one it was copied from, so a tool of both programs is by hand or exact as there. |
 
 **6. Apart from the rest**
 
@@ -89,6 +92,43 @@ time W3's design waits.
 | N3.7e | An agent's address that stays (V105) | Done 2026-12-23. A second `ludwig draft open` of a drawing gives the same address and token, kept in the person's settings that only they can read. A taken port is said, and a flag makes a new token. |
 | R5b | The agent guesses a family from examples (V111) | From two or three drawn sizes of one door an agent makes one block with values and types, checked as any family. Last. |
 | D1d | Any language: a person's own fonts | The owner's idea (V102). Researched and designed; a font only fills in labels our lettering can't write (owner, 2026-12-22). A font file read in our own code, the outlines of the letters used kept in the book, and a small list to add and remove fonts. A label our lettering can write stays in it; one it can't goes, whole, to the first font with all its letters. A font that forbids embedding is refused by name. |
+
+**7. The two kernels, finished** (V136, owner, 2026-12-23). "Finished" is this list and no more. The comparison with the reference kernel's
+commands, and what NURBS, meshes, BIM and CNC need later, is in [KERNEL](docs/KERNEL.md#doors-kept-open). In this order:
+
+| Step | Work | Done when |
+|---|---|---|
+| K2c | Join, cut, common and split as commands | A person and an agent take a door out of a wall, part from part, in one undo; the result follows both drawings, and a refusal names the place. The kernel has done this since S2; nothing reaches it yet. A part gets a kind and properties in the same change of its record. |
+| S3b | A cut round face drawn | As in group 5: with K2c the page can cut one. |
+| K4 | Elevations and hidden lines | A line picked on the plan and a side give an elevation of the solids: exact visible and hidden lines, each with the face it came from, that a page shows at 1:N and a dimension reads (V137). |
+| F1 | Construction lines | A line without end, and one from a point on, that snap and never print. |
+| F2 | Shapes and lengths | Join, break, stretch, align, equal parts; union, cut and common of closed shapes; an offset of a region with islands. |
+| K3b | Turned solids | An outline turned about a line: cones, spheres and rings with exact volume, against closed forms and the independent kernel. Slanting cuts of round faces come with their ellipses. |
+| F3 | Ellipse and smooth curve | Real items with an exact ellipse and a curve through points, in snaps, trims and DXF. The first new kind of curve since arcs. |
+| K5a | Wall layers and distances | An offset shell; the smallest distance and the clash of two parts. |
+| K5c | STEP out | A body written and read back by the independent kernel with the same volume, faces and names. |
+| K5b | Rounded and cut corners in 3D | Constant radius between flat and round faces. |
+| F4 | Leaders and level marks | On a page and by call, out to DXF and in again. |
+
+**8. ART** (V131, V135, owner, 2026-12-23), after group 7: a crate `paint` and a module of its own, on the same book, commands and paper as the rest
+(decision "ART is a third kernel in a module of its own"). From the easiest to the hardest; each tool shows its real thing on the desk, as the
+instruments do, and each ends with a swatch the owner looks at.
+
+| Step | Tool | Rests on |
+|---|---|---|
+| A1 | The mode, with pencil, pen, marker, shapes and construction lines in it | M1, F1 |
+| A2 | Collage: scissors, a torn edge, coloured and textured papers | regions, F2 |
+| A3 | Neon and LEDs: tubes, points and strips with their light on the wall | paths; light in closed form |
+| A4 | Typewriter on A3 | our letters; uneven strike, worn ribbon |
+| A5 | Screen print: one screen an ink, squeegee, dots, a hair out of place | regions, inks over inks |
+| A6 | Laser: cut, score and engrave as three jobs | F2's offset by half the beam |
+| A7 | Speed test: how large a wet patch runs at 60 frames a second in Rust | decides where paint is computed |
+| A8 | Chalk, pastel, charcoal | the first paint surface: tiles, undo, the paper's tooth |
+| A9 | Spray can and stencils: distance, tilt, speed, drips | A8's surface; A2's cut shapes |
+| A10 | Brushes we generate, with ink | a tuft of bristles |
+| A11 | Ink wash and coffee, with a cup that leaves its ring | water in paper |
+| A12 | Watercolour, with the palette and its empty wells | A11; pigments that mix as paint does |
+| A13 | Oil, acrylic, palette knife | thickness with light on it |
 
 ### The ground first (V95 to V97)
 
@@ -204,10 +244,10 @@ is gone with 113 packages of 191; OCCT stays as the independent check.
 
 | Step | Work | Done when |
 |---|---|---|
-| Drawing sets | K4, the shared plot (O4, O4a), Ludwig's views to trace in the pad (P4, V45): all three need projected views | Issue pinned plans and sections. Verify a revision across the set and a repeatable offline job. |
+| Drawing sets | The shared plot (O4, O4a), Ludwig's views to trace in the pad (P4, V45): all three need K4 (group 7) | Issue pinned plans and sections. Verify a revision across the set and a repeatable offline job. |
 | The agent's panel | N3.7d, the chat (O6), the platen (N3) and the key layout (V16, V13), in one round once the owner's look and ranking (V64) are here; it may come earlier | The proposal shows on the drawing, and the panel's yes saves. On another sheet than the open one an agent may propose, naming the sheet, and never write (V104). Later the owner's host links the crate, when the table has a versioned interface. |
 | U7 | Optional cleanup and meaning (V57) | Preserve rough intent. Review a proposed repair independently of classification. Reopen, undo and replay with the agent disabled. |
-| K5, K6 | Detail, exchange and later geometry | Qualify by consuming use and independent checks under [KERNEL](docs/KERNEL.md#operations-and-queries-by-stage). Retire comparison code by capability. |
+| K6 | Later geometry: sweeps, lofts, free surfaces, reading STEP | Qualify by consuming use and independent checks under [KERNEL](docs/KERNEL.md#operations-and-queries-by-stage). Retire comparison code by capability. |
 
 Kept in the backlog until linked views exist: Pad media and paper (S6.4 onward), cell patterns (material M2) and standalone
 export. Product workflow selection stays with the owner. The milestones below give

@@ -27,22 +27,8 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **The views in 2D (W2b).** On the test site, once a project has two: its plans, sections and elevations as words at the top right. The view
   worked on now always shows, also when a later plan lies over it.
   Until you say otherwise they stay.
-- **ART, a mode of the pad (V131).** Blocks ART. Researched (`lab/research/art-mode/`). Proposed: a crate `paint` of its own, Ludwig's third kernel, with
-  a module that loads when ART is first opened. It holds what flows, mixes and dries: brushes, spray, pastel, watercolour, coffee, oil and the
-  palette. Collage, typewriter and neon become items of the drawing book. Asked: (1) Is that the way? Or all of ART in the pad's crate, or a
-  program of its own. (2) What comes first? Spray, stencils and pastel (proposed: dry, so the first to be good); watercolour with the palette;
-  or collage. (3) When? A timing probe now and the build after the window split (proposed), or ART before it.
 - **Present (V130).** On the test site: three taps on the mark, Shift F, or Present in the file panel. To look at: the file panel shows for a moment on the way to
   the third tap. Until you say otherwise it stays.
-- **The window split (W3).** Blocks W3. Designed, with a picture (`lab/research/window-split/`). One key offers five set-ups: one, two beside, two
-  above, three, four. One part is worked in and has the tools; the others follow each change; 3D turns in place. Asked: (1) Is that the way?
-  Or free splitting anywhere, or only two parts. Proposed: the five, as free splitting is known for splits nobody meant. (2) Does the
-  first press in another 2D part only choose it, or draw at once? Proposed: only choose, so no stray line.
-- **Picking on the ground in 3D (after W1).** Blocks nothing. Should 3D show the plan's lines on the ground, so Extrude can be picked there? (a) No:
-  draw in 2D, look in 3D, as built. (b) Yes, on the ground in 3D. (c) Only through a split window. Proposed: (c) first, then see if (b) is missed.
-- **How an elevation is begun (after W2b).** Blocks only the Elevations row, which stays empty until then. (a) A key beside New figure asks which side:
-  north, east, south or west. (b) A line is picked on the plan, as for a section. (c) Wait for elevations seen from the
-  solids (K4). Proposed: (b), as it is the gesture Section has and it also says where the wall stands.
 - **The title block's look (D1b).** On the test site: Layers, Edit, Title block. To look at: a strip of 180 × 34 mm, 10 mm from
   the paper's edges; three rows (studio, project; drawing, number; scale, paper, date, drawn by, revision); the drawing's
   title is the sheet's name; no "approved by" and no "sheet 1 of 5". Until you say otherwise it stays.

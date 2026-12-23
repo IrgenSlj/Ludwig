@@ -25,7 +25,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 
 ## 2D and 3D each have the whole window (V125 to V127, 2026-12-23)
 
-- **Status:** decided by the owner, 2026-12-23. The whole window (W1) and the views to choose from (W2a, W2b) are built; the split is not (PLAN, W3). It reverses "half the window each" (L5, fifth part).
+- **Status:** decided by the owner, 2026-12-23. The whole window (W1) and the views to choose from (W2a, W2b) are built; how it splits is decided too (V133), and is PLAN's W3a to W3d. It reverses "half the window each" (L5, fifth part).
 - **Decision.** The switch of 2D and 3D changes the whole window; the project stays the same. 2D is worked from its set views:
   plans, sections, elevations. 3D has the space to itself and views of its own: from eye level, from above, a bird's eye.
   Each mode shows its own keys.
@@ -54,8 +54,16 @@ The index is [DECISIONS.md](../DECISIONS.md).
   share one plane, and the paper of the upper one hid the lower. Now the stack of a view ends below the next one that would hide
   it. A faded one still shows over it, those below show through a faded one as before, and a new trace goes on what shows. Pages keep
   the old rule, where a paper on top hides.
-- **Open:** how windows are divided and remembered. A design waits for the owner (BACKLOG, "The window split").
-- **Would reverse:** nothing foreseen for the whole window; the ways to split are open until W3 is designed.
+- **How it splits (V133, owner, 2026-12-23).** Five set-ups: one, two beside, two above, three with one large, four. Every part has a
+  key at its top right with the name of its view. On a hover, or a tap where nothing can hover, the set-ups, the views and Custom
+  stand under it. Custom opens the views manager: set-ups of one's own, with a shape, a view for each part and a name. A
+  double tap on the name gives the part the whole window, and again brings the last set-up back. The line between two parts
+  drags; a double tap puts it back.
+- **One part is worked in.** The pad stays the one writer with one tool. Every other 2D part follows: a sheet, a view and a
+  scene of its own, fed from the same book. A press in another 2D part only chooses it, so no stray line is drawn. All 3D
+  parts are painted by one graphics context from one upload. Rejected: a session for each part (two writers on one
+  book), and free splitting by dragging corners (it does not show whether it will split or join).
+- **Would reverse:** a person who misses a fifth part, or a choosing press that costs more than a stray line would.
 
 ## Layers hold kind, look and visibility (V112, V113, 2026-12-22)
 
