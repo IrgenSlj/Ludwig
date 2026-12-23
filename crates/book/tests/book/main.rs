@@ -24,6 +24,7 @@ mod golden;
 mod inspect;
 mod layers;
 mod legend;
+mod light;
 mod list;
 mod many;
 mod marks;

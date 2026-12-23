@@ -11,6 +11,7 @@ use crate::frame::Frame;
 use crate::hatch::Pattern;
 use crate::json::names;
 pub use crate::layer::{Layer, LayerId, Layered};
+use crate::light::Light;
 pub use crate::list::List;
 use crate::order::OrderKey;
 use crate::paper::Stock;
@@ -648,11 +649,14 @@ pub struct View {
 }
 
 impl Body {
-    /// The pen as an item of this body keeps it: only a hatch has an outline.
+    /// The pen as an item of this body keeps it: only a hatch has an outline, and only lines and lettering are lit.
     pub fn keeps(&self, pen: Pen) -> Pen {
         match self {
-            Body::Hatch(_) => pen,
-            _ => Pen { outline: Outline::None, ..pen },
+            Body::Hatch(_) => Pen { light: None, ..pen },
+            Body::Path(_) | Body::Line(_) | Body::Note(Note { lettered: true, .. }) => {
+                Pen { outline: Outline::None, ..pen }
+            }
+            _ => Pen { outline: Outline::None, light: None, ..pen },
         }
     }
 }
@@ -670,6 +674,8 @@ pub struct Item {
     pub opacity: Opacity,
     /// A hatch's outline (H10); none on every other item.
     pub outline: Outline,
+    /// A line that gives light; none on every other item.
+    pub light: Option<Light>,
     /// The layer it lies on, whose look it takes ([`Book::pen`]).
     pub on: Option<Layered>,
     /// The group it is in, whatever layer it lies on ([`crate::group`]).
@@ -682,13 +688,13 @@ impl Item {
     /// The item's own pen; [`Book::pen`] is how it is drawn, on a layer or off.
     pub fn pen(&self) -> Pen {
         let (medium, size, dash, colour, opacity) = (self.medium, self.size, self.dash, self.colour, self.opacity);
-        Pen { medium, size, dash, colour, opacity, outline: self.outline }
+        Pen { medium, size, dash, colour, opacity, outline: self.outline, light: self.light }
     }
 
     pub(crate) fn draw_with(&mut self, pen: Pen) {
-        let Pen { medium, size, dash, colour, opacity, outline } = pen;
+        let Pen { medium, size, dash, colour, opacity, outline, light } = pen;
         (self.medium, self.size, self.dash) = (medium, size, dash);
-        (self.colour, self.opacity, self.outline) = (colour, opacity, outline);
+        (self.colour, self.opacity, self.outline, self.light) = (colour, opacity, outline, light);
     }
 }
 

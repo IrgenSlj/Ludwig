@@ -585,7 +585,7 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
                 }
                 None => None,
             };
-            let Pen { medium, size, dash, colour, opacity, outline } = pen;
+            let Pen { medium, size, dash, colour, opacity, outline, light } = pen;
             let meta = fresh(&id.0, top(s)?, stamp);
             let item = Item {
                 meta,
@@ -595,6 +595,7 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
                 colour,
                 opacity,
                 outline,
+                light,
                 on,
                 tied: None,
                 place: Place::IDENTITY,

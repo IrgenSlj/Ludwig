@@ -47,6 +47,7 @@ pub mod json;
 pub mod keyed;
 pub mod layer;
 pub mod legend;
+pub mod light;
 pub mod list;
 pub mod media;
 pub mod model;

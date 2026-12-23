@@ -9,6 +9,7 @@ use crate::dash::{self, Piece};
 use crate::dimension;
 use crate::hatch::{self, Mark};
 use crate::hit::{Take, Window};
+use crate::light;
 use crate::media;
 use crate::model::{
     BASELINE, Body, CAPITAL, Construction, Dimension, Fill, Hatch, Item, Line, NOTE_LINE, Note, Path, Place, Sticky,
@@ -210,9 +211,10 @@ pub fn item(item: &Item, line: &[Node]) -> Vec<Part> {
     let place = item.place;
     let pen = item.pen();
     match &item.body {
+        Body::Line(l) if pen.light.is_some() => light::line(l, pen, place).unwrap_or_else(|| self::line(line, pen)),
         Body::Stroke(_) | Body::Line(_) => self::line(line, pen),
         Body::Construction(c) => vec![construction(c, pen, &place)],
-        Body::Path(p) => vec![path(p, pen, place)],
+        Body::Path(p) => light::path(p, pen, place),
         Body::Hatch(f) => hatch(f, pen, &|p| place.apply(p), place.scale()),
         Body::Note(n) => note(n, pen, &place),
         Body::Dimension(d) => dimension(d, pen, &place),
@@ -305,6 +307,11 @@ pub fn note(n: &Note, pen: Pen, place: &Place) -> Vec<Part> {
         && let Some(strokes) = lettered(n, at)
     {
         let width = letter::LINE * CAPITAL * n.em / letter::HEIGHT * place.scale();
+        if let Some(light) = pen.light {
+            let all: Vec<_> = strokes.iter().collect();
+            out.extend(light::lit(&all, *place, width, colour(pen), light));
+            return out;
+        }
         let stroke =
             |path| Part { geom: Geom::Path { path, place: *place, width, dash: Dash::Solid }, colour: colour(pen) };
         out.extend(strokes.into_iter().map(stroke));

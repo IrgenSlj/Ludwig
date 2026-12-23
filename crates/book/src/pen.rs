@@ -4,6 +4,7 @@
 //! colours and geometry.
 
 use crate::json::{self, Error, FromJson, Out, ToJson, Value, names};
+use crate::light::Light;
 
 /// A drawing medium: how input becomes a line, and the ink it draws in unless the pen is given a colour. Its numbers
 /// are one record each in [`crate::media`].
@@ -306,6 +307,8 @@ pub struct Pen {
     pub opacity: Opacity,
     /// A hatch's outline.
     pub outline: Outline,
+    /// A line that is a tube or a strip of light.
+    pub light: Option<Light>,
 }
 
 /// One change to a pen: what a value key or a shortcut sets, and what a selection takes from it.
@@ -343,7 +346,8 @@ impl ToJson for Pen {
             .field("dash", &self.dash)
             .field("colour", &self.colour)
             .field_if(self.opacity != Opacity::FULL, "opacity", &self.opacity)
-            .field_if(self.outline != Outline::None, "outline", &self.outline);
+            .field_if(self.outline != Outline::None, "outline", &self.outline)
+            .field_if(self.light.is_some(), "light", &self.light);
     }
 }
 
@@ -358,6 +362,7 @@ impl FromJson for Pen {
             colour,
             opacity: f.or("opacity", Opacity::FULL)?,
             outline: f.or("outline", Outline::None)?,
+            light: f.opt("light")?,
         })
     }
 }

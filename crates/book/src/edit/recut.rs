@@ -175,6 +175,7 @@ fn made(id: &str, path: &path::Path, scale: f64, look: &Look, stamp: Stamp) -> I
         colour: def.colour,
         opacity,
         outline,
+        light: None,
         on: on.clone().map(|layer| Layered { layer, own: Own::default() }),
         tied: None,
         place: Place::IDENTITY,

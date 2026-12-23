@@ -110,3 +110,30 @@ fn solved(rows: &[Row]) -> Vec<Vec2> {
     }
     out
 }
+
+/// The points of a line drawn by hand that say its shape: all the others lie within `stray` of the straight lines from one to
+/// the next.
+pub fn telling(drawn: &[Point2], stray: f64) -> Vec<Point2> {
+    let mut keep = vec![false; drawn.len()];
+    let mut open = vec![(0, drawn.len().saturating_sub(1))];
+    while let Some((from, to)) = open.pop() {
+        if to >= drawn.len() {
+            continue;
+        }
+        (keep[from], keep[to]) = (true, true);
+        let (a, way) = (drawn[from], drawn[to] - drawn[from]);
+        let mut far = (stray, from);
+        for (i, &p) in drawn.iter().enumerate().take(to).skip(from + 1) {
+            let long = way.length_squared();
+            let t = if long > 0.0 { ((p - a).dot(way) / long).clamp(0.0, 1.0) } else { 0.0 };
+            let off = p.distance(a + way * t);
+            if off > far.0 {
+                far = (off, i);
+            }
+        }
+        if far.1 > from {
+            open.extend([(from, far.1), (far.1, to)]);
+        }
+    }
+    drawn.iter().zip(keep).filter(|k| k.1).map(|k| *k.0).collect()
+}

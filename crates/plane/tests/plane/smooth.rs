@@ -7,7 +7,7 @@ use ludwig_plane::build::ellipse;
 use ludwig_plane::curve::{Curve, Free, Refusal, Seg, Way};
 use ludwig_plane::cut::{self, Fault};
 use ludwig_plane::path::{Path, Refused, Span};
-use ludwig_plane::smooth::smooth;
+use ludwig_plane::smooth::{smooth, telling};
 use proptest::prelude::*;
 use std::f64::consts::{PI, TAU};
 
@@ -150,4 +150,22 @@ fn a_whole_ellipse_is_trimmed_as_a_circle_is() {
     assert!((half.sweep() - PI).abs() < 1e-12);
     let spans = [Span::Free { way: half.way(), to: half.end() }, Span::Line { to: half.start() }];
     assert!(Path::new(half.start(), &spans, T).unwrap().ellipse().is_none());
+}
+
+/// A shaking hand's ring: a few of its points say it, and the curve through them stays by all of them.
+#[test]
+fn a_hand_s_line_is_told_by_few_points() {
+    let drawn: Vec<Point2> = (0..=400)
+        .map(|i| (f64::from(i) * TAU / 400.0, 100.0 + 0.4 * sin(f64::from(i) * 2.3)))
+        .map(|(a, r)| p(r * cos(a), r * sin(a)))
+        .collect();
+    let told = telling(&drawn, 1.5);
+    assert!(told.len() < 40 && told[0] == drawn[0] && told.last() == drawn.last(), "{}", told.len());
+    let curve = smooth(&told, false, T).unwrap();
+    let off =
+        |q: &Point2| curve.curves().iter().map(|c| c.nearest(*q).unwrap().1.distance(*q)).fold(f64::MAX, f64::min);
+    assert!(drawn.iter().map(off).fold(0.0, f64::max) < 3.0);
+    // There and back: the far end tells it, and one point or none is no line.
+    assert_eq!(telling(&[p(0.0, 0.0), p(9.0, 0.0), p(0.0, 0.0)], 1.0).len(), 3);
+    assert_eq!((telling(&[], 1.0).len(), telling(&[p(1.0, 1.0)], 1.0).len()), (0, 1));
 }
