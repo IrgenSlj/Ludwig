@@ -2,13 +2,13 @@
 //! smallest parts first: a corner that meets a corner is not looked at again with the edges and faces that join there.
 
 use super::{Operand, Refusal};
+use crate::band::{apart, misses};
 use crate::body::Course;
 use crate::check::{Way, leaves, meets};
-use crate::draft::Surface;
 use crate::fault::Part;
 use crate::near::{close, nears, parted};
 use crate::parts::{On, Parts};
-use crate::surface::parallel;
+use crate::turned::ends;
 use ludwig_math::curve::{Arc3, Circle2, Line2};
 use ludwig_math::intersect::{Hits2, PlaneCircle, circle_circle_2d, line_circle_2d, plane_circle};
 use ludwig_math::sorted::sort_by;
@@ -73,11 +73,6 @@ impl Finder<'_, '_> {
     }
 
     fn pair(&mut self, pair: [On; 2]) -> Result<(), Refusal> {
-        // A cut across a turned face is a curve no edge can follow yet, or would leave more than one patch.
-        let turned = |s: usize| matches!(pair[s], On::Face(f) if matches!(self.sides[s].body.faces[f].surface, Surface::Turned(_)));
-        if turned(0) || turned(1) {
-            return self.slanting(pair);
-        }
         let limit = self.sides[0].tol(pair[0]) + self.sides[1].tol(pair[1]);
         match pair {
             [On::Vertex(v), On::Vertex(w)] => self.corners(v, w, limit),
@@ -87,12 +82,12 @@ impl Finder<'_, '_> {
             [On::Edge(e), On::Face(f)] => self.edge_face(0, e, f, pair, limit),
             [On::Face(f), On::Edge(e)] => self.edge_face(1, e, f, pair, limit),
             [On::Face(f), On::Face(g)] => {
-                match (self.sides[0].body.faces[f].surface, self.sides[1].body.faces[g].surface) {
-                    // Two slanting cylinders may meet in a loop that no edge finds.
-                    (Surface::Cylinder(c), Surface::Cylinder(d)) if !parallel(c.axis.z(), d.axis.z()) => {
-                        return self.slanting(pair);
-                    }
-                    _ => self.found.faces.push([f, g]),
+                let [one, two] = [self.sides[0].body.faces[f].surface, self.sides[1].body.faces[g].surface];
+                if ends(&one, &two, limit) {
+                    self.found.faces.push([f, g]);
+                } else if !apart(&self.sides[0], f, &self.sides[1], g, limit) {
+                    // They may meet in a loop that no edge finds.
+                    return self.slanting(pair);
                 }
                 Ok(())
             }
@@ -186,6 +181,7 @@ impl Finder<'_, '_> {
         let places = match meets(&edge, surface, limit) {
             // It is a cut in the face, found with the faces beside it.
             Way::On => return Ok(()),
+            Way::Unjudged if misses(&edge, other, f, limit) => return Ok(()),
             Way::Unjudged => return self.slanting(pair),
             Way::At(places) => places,
         };

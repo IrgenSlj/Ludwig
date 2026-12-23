@@ -1,9 +1,10 @@
 //! Our kernel's turned solids against the independent one's: the same profile turned through the same seam gives the same
-//! measures, the same box and the same cuts.
+//! measures, the same box, the same cuts and the same rest when one is taken out of another.
 #![cfg(feature = "occt")]
 
 use ludwig_geometry::kernel::{KernelAdapter, SectionPlane, ShapeKey};
 use ludwig_geometry::profile::{Curve2, Profile, Segment, SegmentId};
+use ludwig_geometry::units::PositiveDepthMm;
 use ludwig_geometry::{DVec2, DVec3};
 use ludwig_kernel::SolidKernel;
 use std::f64::consts::PI;
@@ -58,17 +59,26 @@ fn both(make: impl Fn(&mut dyn KernelAdapter) -> ShapeKey) -> [Made; 2] {
 }
 
 fn same(what: &str, made: &mut [Made; 2]) {
+    near(what, made, 1e-9, 1e-5);
+}
+
+/// The same within a share of the volume and the area, and this far off in place, mm.
+fn near(what: &str, made: &mut [Made; 2], share: f64, far: f64) {
     let [(m, b, v), (n, c, w)] = made.each_mut().map(|(k, s)| {
         let valid = k.validate(*s).unwrap();
         (k.mass(*s).unwrap(), k.bounds(*s).unwrap(), (valid.valid, valid.solids, valid.shells))
     });
-    let near = |x: f64, y: f64| (x - y).abs() <= 1e-9 * y;
+    let near = |x: f64, y: f64| (x - y).abs() <= share * y;
     assert!(near(m.volume_mm3, n.volume_mm3) && near(m.surface_area_mm2, n.surface_area_mm2), "{what}: {m:?} {n:?}");
-    assert!(DVec3::from_array(m.centroid).distance(DVec3::from_array(n.centroid)) < 1e-5, "{what}: {m:?} {n:?}");
+    assert!(DVec3::from_array(m.centroid).distance(DVec3::from_array(n.centroid)) < far, "{what}: {m:?} {n:?}");
     for (x, y) in b.min.iter().chain(&b.max).zip(c.min.iter().chain(&c.max)) {
-        assert!((x - y).abs() < 1e-5, "{what}: {b:?} {c:?}");
+        assert!((x - y).abs() < far, "{what}: {b:?} {c:?}");
     }
     assert_eq!(v, w, "{what}");
+}
+
+fn volume((k, s): &mut Made) -> f64 {
+    k.mass(*s).unwrap().volume_mm3
 }
 
 /// The length of the lines and arcs of a cut.
@@ -114,5 +124,46 @@ fn turned_solids_are_cut_as_the_independent_kernel_cuts_them() {
         let [ours, theirs] = cut(&mut made, &SectionPlane { origin, normal });
         // The other kernel follows a ring's circle by a fitted curve, some 7e-4 mm short here.
         assert!((ours - theirs).abs() < 1e-5 * theirs, "{origin:?} {normal:?}: {ours} for {theirs}");
+    }
+}
+
+/// The baluster less parts that touch it, lie in it and cross it, and each of them less the baluster.
+#[test]
+fn turned_solids_are_cut_by_others_as_the_independent_kernel_cuts_them() {
+    let up = [p(0.0, 0.0), p(0.0, 1.0)];
+    let block = |low: DVec2, high: DVec2| polygon(&[low, p(high.x, low.y), high, p(low.x, high.y)]);
+    let deep = |d: f64| PositiveDepthMm::from_mm(d).unwrap();
+    let turned = |of: Profile| move |k: &mut dyn KernelAdapter| k.revolve(&of, &[], up, None).unwrap();
+    // The page's third axis is the prisms' height, so these are blocks and pins beside or through the axis.
+    let prism = |of: Profile, z: f64, d: f64| move |k: &mut dyn KernelAdapter| k.prism(&of, z, deep(d)).unwrap();
+    type Make = Box<dyn Fn(&mut dyn KernelAdapter) -> ShapeKey>;
+    let tools: [(&str, Make); 6] = [
+        ("a board under its foot", Box::new(prism(block(p(-80.0, -30.0), p(80.0, 0.0)), -80.0, 160.0))),
+        ("half the room", Box::new(prism(block(p(-100.0, -10.0), p(100.0, 700.0)), 0.0, 100.0))),
+        ("a ring in its cove", Box::new(turned(pin(45.0, 50.0, 25.0)))),
+        (
+            "a ball in its bulge",
+            Box::new(turned(profile(vec![
+                arc(p(0.0, 30.0), p(0.0, 150.0), p(0.0, 90.0), true),
+                Curve2::Line { from: p(0.0, 150.0), to: p(0.0, 30.0) },
+            ]))),
+        ),
+        ("a hole from below", Box::new(turned(block(p(0.0, -10.0), p(15.0, 300.0))))),
+        ("a shelf round its cone", Box::new(turned(block(p(0.0, 200.0), p(150.0, 220.0))))),
+    ];
+    for (what, tool) in &tools {
+        for back in [false, true] {
+            let mut made = both(|k| {
+                let (a, b) = (k.revolve(&baluster(), &[], up, None).unwrap(), tool(k));
+                let made = if back { k.cut(b, a) } else { k.cut(a, b) };
+                made.unwrap_or_else(|e| panic!("{what}, {back}: {e}"))
+            });
+            // The other kernel follows a cut through a ring by a fitted curve: half the baluster is a millionth short there.
+            near(&format!("{what}, {back}"), &mut made, 2e-6, 1e-4);
+            if (*what, back) == ("half the room", false) {
+                let whole = volume(&mut both(turned(baluster()))[0]);
+                assert!((2.0 * volume(&mut made[0]) / whole - 1.0).abs() < 1e-14);
+            }
+        }
     }
 }

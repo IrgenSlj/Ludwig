@@ -49,7 +49,7 @@ pub fn polyline(points: &[Point2]) -> path::Path {
 }
 
 /// Its spans: the bottom, the right, the top, the left.
-fn rectangle(a: Point2, b: Point2) -> path::Path {
+pub fn rectangle(a: Point2, b: Point2) -> path::Path {
     polyline(&[a, p(b.x, a.y), b, p(a.x, b.y), a])
 }
 

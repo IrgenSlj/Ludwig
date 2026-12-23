@@ -1,11 +1,11 @@
 //! Parts turned about a line of their figure (K3b): a knob drawn as half an outline, on the plan of the flat frame.
 
-use crate::linked::{Rig, add, frame, iid, p, pid, polyline, sid, side};
-use ludwig_book::Vec2;
+use crate::linked::{Rig, add, frame, iid, p, pid, polyline, rectangle, sid, side};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
-use ludwig_book::model::{Definition, How, Place, Turn, WHOLE_TURN};
+use ludwig_book::model::{By, Definition, How, Place, Turn, WHOLE_TURN, With};
 use ludwig_book::refs::CurveRef;
+use ludwig_book::{Point2, Vec2};
 use ludwig_engine::section::EdgeKind;
 use ludwig_engine::solids::{Face, Shape};
 use ludwig_geometry::kernel::SectionPlane;
@@ -117,4 +117,31 @@ fn a_turned_part_is_cut_along_its_axis() {
     let round: f64 = edges.iter().filter(|e| e.kind == EdgeKind::Arc).map(|e| e.length_mm).sum();
     let straight: f64 = edges.iter().filter(|e| e.kind == EdgeKind::Line).map(|e| e.length_mm).sum();
     assert!((round - 20.0 * PI).abs() < 1e-9 && (straight - 100.0).abs() < 1e-9, "{edges:?}");
+}
+
+/// A board drawn behind the knob's foot is joined to it, and half the room taken out of it leaves half a knob.
+#[test]
+fn a_turned_part_is_made_with_another() {
+    let mut r = rig(how("knob", 1, WHOLE_TURN));
+    let places = vec![Frame::plan(Default::default())];
+    let block = |name: &str, low: Point2, high: Point2| {
+        let def = Definition {
+            name: name.into(),
+            outline: iid(name),
+            holes: vec![],
+            how: How::Depth(100.0),
+            places: places.clone(),
+            ..frame()
+        };
+        [add(name, rectangle(low, high)), Edit::AddPart { id: pid(name), def }]
+    };
+    r.edit(block("board", p(1900.0, -30.0), p(2100.0, 0.0)).into());
+    r.edit(block("room", p(1900.0, -50.0), p(2100.0, 60.0)).into());
+    let whole = r.book.part(&pid("knob")).unwrap().def.clone();
+    for (by, with, want) in [(By::Join, "board", 200.0 * 30.0 * 100.0 + WHOLE), (By::Cut, "room", 0.5 * WHOLE)] {
+        let def = Definition { with: vec![With { by, part: pid(with) }], ..whole.clone() };
+        r.edit(vec![Edit::SetPart { id: pid("knob"), def }]);
+        let got = shape(&r).measures.volume_mm3;
+        assert!((got - want).abs() < 1e-6, "{by:?}: {got} for {want}");
+    }
 }

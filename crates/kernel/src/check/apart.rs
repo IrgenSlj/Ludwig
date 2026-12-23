@@ -9,12 +9,13 @@
 //! A plane and a cylinder's face meet in such lines too: straight ones, or a curve that would have to go right round to
 //! close, and no face does. So do two cylinders whose axes are parallel, two surfaces turned about one axis, and one with a
 //! plane square to its axis or through it. Any two others with a round face may meet in a loop inside both faces that no
-//! edge finds, so those are refused by name when they come near.
+//! edge finds, so those are refused by name unless they keep apart in height, or in distance from an axis ([`apart`]).
 //!
 //! Where two vertices meet, their edges and faces do too. Only the meetings of the smallest parts are reported.
 
 use super::shape::members;
 use super::through::{Way, leaves, meets};
+use crate::band::{apart, misses};
 use crate::body::{Body, Course, Joint};
 use crate::draft::Surface;
 use crate::fault::{Fault, Part};
@@ -147,16 +148,8 @@ impl Meetings<'_> {
         let (edge, surface) = (self.course(j), &self.parts.body.faces[f].surface);
         let own = j.ends.map(|v| self.has(f, v));
         let limit = self.tol(&j.ends) + self.parts.loose[f];
-        if let Surface::Turned(t) = surface {
-            // Above or below all of the face.
-            let n = t.axis.z().vec();
-            let (low, high) = self.parts.body.reach(&self.parts.body.faces[f], &self.parts.flat[f], n);
-            let (from, to) = edge.reach(n);
-            if from > high + limit || to < low - limit {
-                return;
-            }
-        }
         let through = match meets(&edge, surface, limit) {
+            Way::Unjudged if misses(&edge, &self.parts, f, limit) => return,
             Way::Unjudged => {
                 self.faults.push(Fault::Unjudged { a: part(j), b: Part::Face(f) });
                 return;
@@ -183,7 +176,7 @@ impl Meetings<'_> {
         }
         let limit = self.parts.loose[f] + self.parts.loose[g];
         if !ends(&one, &two, limit) {
-            if !self.beyond(f, &two, limit) && !self.beyond(g, &one, limit) {
+            if !apart(&self.parts, f, &self.parts, g, limit) {
                 self.faults.push(Fault::Unjudged { a: Part::Face(f), b: Part::Face(g) });
             }
             return;
@@ -206,19 +199,15 @@ impl Meetings<'_> {
         }
     }
 
-    /// Whether two faces are the two halves of a ball or the like: all their edges in common, and the ball between them.
+    /// Whether two faces are the two halves of a ball or the like, or half a one and its flat side: all their edges in
+    /// common, and the solid between them.
     fn halves(&self, f: usize, g: usize) -> bool {
-        let surface = &self.parts.body.faces[f].surface;
-        matches!(surface, Surface::Turned(_)) && !self.parts.covers(g, self.parts.body.middle(f))
-    }
-
-    /// Whether a face lies on one side of a plane, and off it.
-    fn beyond(&self, f: usize, plane: &Surface, limit: f64) -> bool {
-        let Some(p) = plane.plane() else { return false };
-        let n = p.normal().vec();
-        let (low, high) = self.parts.body.reach(&self.parts.body.faces[f], &self.parts.flat[f], n);
-        let level = p.origin().to_vec().dot(n);
-        low > level + limit || high < level - limit
+        let clear = |f: usize, g: usize| {
+            let (body, middle) = (self.parts.body, self.parts.body.middle(f));
+            let off = body.faces[g].surface.off(middle) > self.parts.tol(On::Face(g));
+            matches!(body.faces[f].surface, Surface::Turned(_)) && (off || !self.parts.covers(g, middle))
+        };
+        clear(f, g) || clear(g, f)
     }
 
     /// The edges two faces have in common.

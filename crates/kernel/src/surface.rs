@@ -240,6 +240,11 @@ impl<'a> Chart<'a> {
         }
     }
 
+    /// Whether a point is a tip of the surface, on the axis itself.
+    pub fn tip(&self, p: Point3, tol: f64) -> bool {
+        matches!(self.surface, Surface::Turned(t) if half(&t.axis, p).0.x <= tol)
+    }
+
     /// The point of the surface at these coordinates.
     pub fn solid(&self, q: Point2) -> Point3 {
         match self.surface {

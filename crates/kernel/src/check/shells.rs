@@ -1,6 +1,6 @@
 //! Which faces hang together, and on which side of each closed shell the solid lies.
 
-use crate::body::Body;
+use crate::body::{Body, Face};
 use crate::draft::Surface;
 use crate::fault::{Fault, Part};
 use crate::measure::volume;
@@ -66,8 +66,18 @@ fn goes_round(body: &Body, shell: usize, p: Point3) -> Option<bool> {
     pierces(body, shell, p)
 }
 
-/// Whether a point that is on none of its faces lies in the solid; `None` when that cannot be told.
+/// Whether a point lies in the solid; `None` when that cannot be told, as on a face.
 pub(crate) fn inside(body: &Body, p: Point3) -> Option<bool> {
+    let limit = body.vertices.iter().fold(RESOLUTION, |most, v| most.max(v.tol.mm()));
+    let on = |f: &Face| {
+        let near = |c: usize| body.course(c).distance(p) <= limit;
+        // At a tip a point has no angle, so its edges tell.
+        f.surface.off(p) <= limit
+            && (covers(&f.surface, &body.flat(f), p) || f.loops.iter().cloned().flatten().any(near))
+    };
+    if body.faces.iter().any(on) {
+        return None;
+    }
     (0..body.shells).try_fold(false, |solid, s| Some(solid != goes_round(body, s, p)?))
 }
 

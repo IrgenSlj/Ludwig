@@ -3,19 +3,21 @@
 use super::contact::Node;
 use super::split::Turn;
 use super::{OPERANDS, Refusal};
-use crate::draft::Surface;
+use crate::draft::{Meridian, Surface, Turned};
 use crate::fault::Part;
 use crate::parts::Parts;
-use crate::surface::{SLANT, parallel};
+use crate::surface::{Chart, SLANT, parallel};
+use crate::turned::half;
 use ludwig_math::curve::Plane;
 use ludwig_math::sorted::sort_by;
-use ludwig_math::vec::{Point3, Vec3};
+use ludwig_math::tol::Tol;
+use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
 
-/// The nodes along what two faces have in common, each with the number of its line, in order; and the circle it is part
-/// of, if it is not straight.
+/// The nodes along what two faces have in common, each with the number of its line, in order; and of each line the circle it
+/// is part of, if it is not straight.
 pub(super) struct Common {
     pub order: Vec<(usize, usize)>,
-    pub turn: Option<Turn>,
+    pub turns: Vec<Option<Turn>>,
 }
 
 /// Whether two faces lie on one surface, and then whether they look the same way.
@@ -41,6 +43,10 @@ pub(super) fn coincide(sides: &[Parts; 2], f: usize, g: usize) -> Option<bool> {
                 && (c.radius - d.radius).abs() <= limit;
             one.then_some(c.hollow == d.hollow)
         }
+        (Surface::Turned(t), Surface::Turned(u)) if t.beside(&u.axis, limit) && t.rings(&u, wide(limit)).is_none() => {
+            let p = sides[0].body.middle(f);
+            Some(t.front(p).dot(u.front(p)) > 0.0)
+        }
         _ => None,
     }
 }
@@ -55,7 +61,27 @@ pub(super) fn common(
     let [one, two] = [0, 1].map(|s: usize| sides[s].body.faces[faces[s]].surface);
     let limit = sides[0].loose[faces[0]] + sides[1].loose[faces[1]];
     let at = |n: usize| nodes[n].at;
+    let slanting = || {
+        let part = |s: usize| (OPERANDS[s], Part::Face(faces[s]));
+        Err(Refusal::Slanting { parts: [part(0), part(1)] })
+    };
     match (one, two) {
+        (Surface::Turned(t), other) | (other, Surface::Turned(t)) => {
+            let s = usize::from(!matches!(one, Surface::Turned(_)));
+            let chart = sides[s].chart(faces[s]);
+            let along = |t: &Turned, rings: Vec<Point2>| Ok(circles(t, both.clone(), at, &chart, &rings));
+            match other {
+                Surface::Plane(p) if parallel(p.normal(), t.axis.z()) => {
+                    let z = -p.signed_distance(t.axis.origin) / p.normal().dot(t.axis.z());
+                    along(&t, t.levels(z, wide(limit)))
+                }
+                Surface::Plane(p) => meridians(&t, both, at, &chart, p, limit).map_or_else(slanting, Ok),
+                _ => match other.round().and_then(|o| t.rings(&o, wide(limit))) {
+                    Some(rings) => along(&t, rings),
+                    None => slanting(),
+                },
+            }
+        }
         (Surface::Plane(p), Surface::Plane(q)) => {
             let along = p.normal().vec().cross(q.normal().vec());
             Ok(lines(both, at, p.origin(), along, None))
@@ -69,7 +95,7 @@ pub(super) fn common(
                 sort_by(&mut order, |a, b| chart.flat(at(a.1)).x.total_cmp(&chart.flat(at(b.1)).x));
                 let center = c.axis.origin + z * (-p.signed_distance(c.axis.origin) / slope);
                 let axis = if c.hollow { -z } else { z };
-                return Ok(Common { order, turn: Some(Turn { center, axis }) });
+                return Ok(Common { order, turns: vec![Some(Turn { center, axis })] });
             }
             if slope.abs() <= SLANT {
                 let off = p.signed_distance(c.axis.origin).abs();
@@ -77,8 +103,7 @@ pub(super) fn common(
                 return Ok(lines(both, at, c.axis.origin, z.vec(), (c.radius - off > limit).then_some(across)));
             }
             // Part of an ellipse, which no edge can follow yet.
-            let part = |s: usize| (OPERANDS[s], Part::Face(faces[s]));
-            Err(Refusal::Slanting { parts: [part(0), part(1)] })
+            slanting()
         }
         // Slanting ones never come here.
         (Surface::Cylinder(c), Surface::Cylinder(d)) => {
@@ -87,10 +112,6 @@ pub(super) fn common(
             let touch = (far - big - small).abs() <= limit || (far - big + small).abs() <= limit;
             let across = c.axis.y() * to.x - c.axis.x() * to.y;
             Ok(lines(both, at, c.axis.origin, c.axis.z().vec(), (!touch).then_some(across)))
-        }
-        // Turned ones never come here either.
-        (Surface::Turned(_), _) | (_, Surface::Turned(_)) => {
-            Err(Refusal::Slanting { parts: [0, 1].map(|s: usize| (OPERANDS[s], Part::Face(faces[s]))) })
         }
     }
 }
@@ -101,5 +122,50 @@ fn lines(both: Vec<usize>, at: impl Fn(usize) -> Point3, o: Point3, along: Vec3,
     let mut order: Vec<(usize, usize)> = both.into_iter().map(|n| (side(n), n)).collect();
     let far = |n: usize| (at(n) - o).dot(along);
     sort_by(&mut order, |a, b| a.0.cmp(&b.0).then(far(a.1).total_cmp(&far(b.1))));
-    Common { order, turn: None }
+    Common { order, turns: vec![None; 2] }
+}
+
+fn wide(limit: f64) -> Tol {
+    Tol::new(limit.min(1.0)).unwrap_or(Tol::RESOLUTION)
+}
+
+/// Nodes on circles round the axis, each on the one it is nearest to.
+fn circles(t: &Turned, both: Vec<usize>, at: impl Fn(usize) -> Point3, chart: &Chart, rings: &[Point2]) -> Common {
+    let near = |n: usize| {
+        let far = |i: &usize| half(&t.axis, at(n)).0.distance(rings[*i]);
+        (0..rings.len()).min_by(|i, j| far(i).total_cmp(&far(j)))
+    };
+    let mut order: Vec<(usize, usize)> = both.into_iter().filter_map(|n| Some((near(n)?, n))).collect();
+    let angle = |n: usize| chart.flat(at(n)).x;
+    sort_by(&mut order, |a, b| a.0.cmp(&b.0).then(angle(a.1).total_cmp(&angle(b.1))));
+    let turn = |q: &Point2| Some(Turn { center: t.axis.origin + t.axis.z() * q.y, axis: t.axis.z() });
+    Common { order, turns: rings.iter().map(turn).collect() }
+}
+
+/// Nodes on the two meridians in a plane through the axis, a tip on both.
+fn meridians(
+    t: &Turned,
+    both: Vec<usize>,
+    at: impl Fn(usize) -> Point3,
+    chart: &Chart,
+    plane: Plane,
+    limit: f64,
+) -> Option<Common> {
+    let (o, z) = (t.axis.origin, t.axis.z());
+    let out = Dir3::new(z.vec().cross(plane.normal().vec()))?;
+    let far = |n: usize| (at(n) - o).dot(out.vec());
+    let on = |line: usize, n: &usize| if line == 0 { far(*n) >= -limit } else { far(*n) <= limit };
+    let both = &both;
+    let mut order: Vec<(usize, usize)> =
+        [0, 1].into_iter().flat_map(|l| both.iter().filter(move |n| on(l, n)).map(move |n| (l, *n))).collect();
+    let up = |n: usize| chart.flat(at(n)).y;
+    sort_by(&mut order, |a, b| a.0.cmp(&b.0).then(up(a.1).total_cmp(&up(b.1))));
+    let turn = |out: Dir3| match &t.meridian {
+        Meridian::Line(_) => None,
+        Meridian::Arc { circle: c, ccw } => {
+            let axis = Dir3::new(out.vec().cross(z.vec()))?;
+            Some(Turn { center: o + out * c.center.x + z * c.center.y, axis: if *ccw { axis } else { -axis } })
+        }
+    };
+    Some(Common { order, turns: vec![turn(out), turn(-out)] })
 }

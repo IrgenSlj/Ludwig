@@ -174,6 +174,32 @@ impl Turned {
         parallel(self.axis.z(), axis.z()) && self.axis.to_uv(axis.origin).to_vec().length() <= limit
     }
 
+    /// Another surface round the same axis, as its curve lies in this one's half plane.
+    fn curve(&self, other: &Turned) -> Meridian {
+        let (lift, same) = (self.axis.to_local(other.axis.origin).z, self.axis.z().dot(other.axis.z()) > 0.0);
+        let way = if same { 1.0 } else { -1.0 };
+        let at = |q: Point2| Point2::new(q.x, lift + way * q.y);
+        match other.meridian {
+            Meridian::Line(l) => {
+                let dir = Dir2::new(Vec2::new(l.dir.x(), way * l.dir.y())).unwrap_or(l.dir);
+                Meridian::Line(Line2 { origin: at(l.origin), dir })
+            }
+            Meridian::Arc { circle, ccw } => {
+                Meridian::Arc { circle: Circle2 { center: at(circle.center), ..circle }, ccw: ccw == same }
+            }
+        }
+    }
+
+    /// Where two surfaces round one axis meet, in this one's half plane; `None` when they are one.
+    pub(crate) fn rings(&self, other: &Turned, tol: Tol) -> Option<Vec<Point2>> {
+        self.meridian.meets(&self.curve(other), tol)
+    }
+
+    /// Where a plane square to the axis meets it, in its half plane.
+    pub(crate) fn levels(&self, z: f64, tol: Tol) -> Vec<Point2> {
+        self.meridian.level(z, tol).into_iter().map(|r| Point2::new(r, z)).collect()
+    }
+
     /// The farthest an edge gets from it, when both its ends are on it. Only circles round the axis and meridians count as
     /// on it: any other gets as far as it likes.
     pub(crate) fn strays(&self, edge: &Course) -> f64 {

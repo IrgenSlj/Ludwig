@@ -173,7 +173,7 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
 - **Why:** where a level or an upright edge meets it is a question about two plane curves, already answered by the 2D rules, and
   one measure serves all, the cylinder too. Three kinds would each need their own check, measure and drawing.
 - **Evidence:** [KERNEL](../KERNEL.md#k3b-turned-solids).
-- **Price:** a cut may not leave a turned face in another shape, so it is refused by name. A tip has no angle of its own and is
+- **Price:** a cut that would leave a turned face in another shape is refused by name: a notch half way round a ball. A tip has no angle of its own and is
   treated apart in the loop, the check and the drawing.
 - **Would reverse:** an everyday part that needs a hole through a cone or a ball. The patch rule then gives way to any loop.
 

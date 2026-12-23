@@ -206,9 +206,9 @@ impl Split<'_, '_> {
         if both.len() < 2 {
             return Ok(());
         }
-        let Common { order, turn } = common(self.sides, self.nodes, [f, g], both)?;
+        let Common { order, turns } = common(self.sides, self.nodes, [f, g], both)?;
         for w in order.windows(2).filter(|w| w[0].0 == w[1].0) {
-            let half = self.strand(w[0].1, w[1].1, turn);
+            let half = self.strand(w[0].1, w[1].1, turns[w[0].0]);
             let lies = [self.lies(0, f, half), self.lies(1, g, half)];
             for (s, face) in [(0, f), (1, g)] {
                 if lies[s] == Lies::Inside && lies[1 - s] != Lies::Outside {
@@ -327,8 +327,26 @@ impl Split<'_, '_> {
     pub fn flat(&self, chart: &Chart, l: &[Half]) -> Flat {
         let span = |h: &Half| self.arc(*h).map_or(Span::Line, |(arc, along)| chart.span(&arc, along));
         // On a round face the arcs are lines, and where one half of a circle ends the other goes on.
-        let points = l.iter().map(|h| chart.flat(self.nodes[h.from].at)).collect();
-        Flat { points, spans: l.iter().map(span).collect(), closed: true }
+        let place = |n: usize| chart.flat(self.nodes[n].at);
+        let tip = |n: usize| chart.tip(self.nodes[n].at, self.nodes[n].tol);
+        if !l.iter().any(|h| tip(h.from)) {
+            return Flat {
+                points: l.iter().map(|h| place(h.from)).collect(),
+                spans: l.iter().map(span).collect(),
+                closed: true,
+            };
+        }
+        // At a tip an edge has no angle of its own but its middle's, and the face is as wide there as elsewhere.
+        let mut points = vec![];
+        for h in l {
+            let beside = chart.flat(self.middle(*h)).x;
+            let end = |n: usize| if tip(n) { Point2::new(beside, place(n).y) } else { place(n) };
+            points.push(end(h.from));
+            if tip(h.to) {
+                points.push(end(h.to));
+            }
+        }
+        Flat { spans: vec![Span::Line; points.len()], points, closed: true }
     }
 }
 

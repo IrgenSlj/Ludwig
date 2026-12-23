@@ -1,0 +1,313 @@
+//! Bodies with cones, balls and rings made one, against shapes whose every point is known to be in or out by a formula.
+
+use crate::rig::{arc, circle, moved, prism, rect, straight};
+use crate::round_booleans::{how, place};
+use crate::round_cuts::closed_but;
+use crate::turns::{half, ring};
+use ludwig_kernel::{Body, Fault, Fineness, Join, Refusal, join, turn};
+use ludwig_math::area::Span;
+use ludwig_math::tol::Tol;
+use ludwig_math::transform::{Frame, Transform};
+use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
+use proptest::prelude::*;
+use std::f64::consts::PI;
+
+/// A shape round the z axis, or one cut square.
+#[derive(Clone, Copy, Debug)]
+enum Shape {
+    /// From one height and width to another; either may be a tip.
+    Cone {
+        z: (f64, f64),
+        r: (f64, f64),
+    },
+    Ball {
+        z: f64,
+        r: f64,
+    },
+    /// Its middle line and how thick it is, `r` the less.
+    Ring {
+        z: f64,
+        wide: f64,
+        r: f64,
+    },
+    /// All that lies on one side of a plane through the axis, or between two heights.
+    Side {
+        degrees: f64,
+    },
+    Slab {
+        z: (f64, f64),
+    },
+    /// An upright block anywhere.
+    Block {
+        x: (f64, f64),
+        y: (f64, f64),
+        z: (f64, f64),
+    },
+}
+
+/// Farther than any shape reaches.
+const FAR: f64 = 60.0;
+
+impl Shape {
+    fn body(&self, by: &Transform) -> Body {
+        let turned = |r: crate::rig::Round| {
+            let frame = Frame::new(by.apply_point(Point3::ORIGIN), by.apply_dir(-Dir3::Y), Some(by.apply_dir(Dir3::X)));
+            let axis = [Point2::ORIGIN, Point2::new(0.0, 1.0)];
+            turn(&[ring(&r)], &frame, axis, None, Tol::RESOLUTION).unwrap().body
+        };
+        let block = |x: (f64, f64), y: (f64, f64), z: (f64, f64)| prism(&rect(x.0, y.0, x.1, y.1), &[], z.0, z.1 - z.0);
+        let all = (-FAR, FAR);
+        match *self {
+            Shape::Cone { z, r } => {
+                let mut outline = vec![(0.0, z.0), (r.0, z.0), (r.1, z.1), (0.0, z.1)];
+                outline.dedup();
+                turned(straight(&outline))
+            }
+            Shape::Ball { z, r } => turned(half(r, z)),
+            Shape::Ring { z, wide, r } => turned(circle(wide, z, r)),
+            Shape::Side { degrees } => {
+                let round = Transform::rotation(Point3::ORIGIN, Dir3::Z, degrees);
+                Body::new(moved(block((0.0, FAR), all, all), &round.then(by))).unwrap()
+            }
+            Shape::Slab { z } => Body::new(moved(block(all, all, z), by)).unwrap(),
+            Shape::Block { x, y, z } => Body::new(moved(block(x, y, z), by)).unwrap(),
+        }
+    }
+
+    /// How deep a point lies within, below 0 outside: never too much, and of the right sign.
+    fn depth(&self, p: Point3) -> f64 {
+        let between = |v: f64, (a, b): (f64, f64)| (v - a).min(b - v);
+        let out = p.x.hypot(p.y);
+        match *self {
+            Shape::Cone { z, r } => {
+                let slope = (r.1 - r.0) / (z.1 - z.0);
+                between(p.z, z).min((r.0 + slope * (p.z - z.0) - out) / 1.0f64.hypot(slope))
+            }
+            Shape::Ball { z, r } => r - out.hypot(p.z - z),
+            Shape::Ring { z, wide, r } => r - (out - wide).hypot(p.z - z),
+            Shape::Side { degrees } => p.x * degrees.to_radians().cos() + p.y * degrees.to_radians().sin(),
+            Shape::Slab { z } => between(p.z, z),
+            Shape::Block { x, y, z } => between(p.x, x).min(between(p.y, y)).min(between(p.z, z)),
+        }
+    }
+}
+
+/// In small whole numbers, so that circles, tips and flat ends fall together often.
+fn whole() -> impl Strategy<Value = Shape> {
+    let n = |r: std::ops::Range<i8>| r.prop_map(f64::from);
+    prop_oneof![
+        (n(0..6), n(1..5), n(0..6), n(0..6)).prop_filter_map("a line", |(z, h, a, b)| {
+            (a > 0.0 || b > 0.0).then_some(Shape::Cone { z: (z, z + h), r: (a, b) })
+        }),
+        (n(0..8), n(1..6)).prop_map(|(z, r)| Shape::Ball { z, r }),
+        (n(0..8), n(1..4), n(1..4)).prop_map(|(z, r, more)| Shape::Ring { z, wide: r + more, r }),
+        (0..8u8).prop_map(|k| Shape::Side { degrees: 45.0 * f64::from(k) }),
+        (n(0..8), n(1..5)).prop_map(|(z, h)| Shape::Slab { z: (z, z + h) }),
+    ]
+}
+
+/// The same with sizes that line up with nothing.
+fn free() -> impl Strategy<Value = Shape> {
+    (whole(), prop::array::uniform4(0.05..0.95f64)).prop_map(|(s, d)| match s {
+        Shape::Cone { z, r } => {
+            let wider = |r: f64, by: f64| if r > 0.0 { r + by } else { r };
+            Shape::Cone { z: (z.0 + d[0], z.1 + d[1] + 1.0), r: (wider(r.0, d[2]), wider(r.1, d[3])) }
+        }
+        Shape::Ball { z, r } => Shape::Ball { z: z + d[0], r: r + d[1] },
+        Shape::Ring { z, wide, r } => Shape::Ring { z: z + d[0], wide: wide + d[1] + 1.0, r: r + d[2] },
+        Shape::Side { degrees } => Shape::Side { degrees: degrees + 40.0 * d[0] },
+        Shape::Slab { z } => Shape::Slab { z: (z.0 + d[0], z.1 + d[1] + 1.0) },
+        block => block,
+    })
+}
+
+fn block() -> impl Strategy<Value = Shape> {
+    let n = |r: std::ops::Range<i8>| r.prop_map(f64::from);
+    (n(-6..6), n(-6..6), n(0..8), n(1..6), n(1..6), n(1..5)).prop_map(|(x, y, z, a, b, c)| Shape::Block {
+        x: (x, x + a),
+        y: (y, y + b),
+        z: (z, z + c),
+    })
+}
+
+fn volume(made: Result<ludwig_kernel::Joined, Refusal>) -> Result<f64, Refusal> {
+    match made {
+        Ok(j) => Ok(j.body.measures().volume),
+        Err(Refusal::Nothing) => Ok(0.0),
+        Err(e) => Err(e),
+    }
+}
+
+/// What is left touches itself in a point or along a line; an open or folded body would be a fault of ours.
+fn touches(e: &Refusal) -> bool {
+    use Fault::{Crowded, Meet, Pinched, Twice};
+    matches!(e, Refusal::Unsound { fault: Meet { .. } | Pinched { .. } | Twice { .. } | Crowded { .. }, .. })
+}
+
+/// A round face is left with more than four sides.
+fn patch(e: &Refusal) -> bool {
+    matches!(e, Refusal::Unsound { fault: Fault::Patch { .. }, .. })
+}
+
+/// Makes the steps one after another, leaving out those refused for a reason `may` allows. What is made adds up, holds the points
+/// it should, and its drawing closes.
+fn agrees(
+    first: &Shape,
+    steps: &[(Shape, Join)],
+    place: &Transform,
+    may: impl Fn(&Refusal) -> bool,
+) -> Result<usize, TestCaseError> {
+    let (mut now, mut taken) = (first.body(place), vec![]);
+    for (u, how) in steps {
+        let tool = u.body(place);
+        let all = [Join::Union, Join::Cut, Join::Common].map(|h| volume(join(&now, &tool, h)));
+        for e in all.iter().filter_map(|v| v.as_ref().err()) {
+            prop_assert!(may(e), "{e}: {first:?} after {taken:?}, with {u:?}");
+        }
+        let (a, b) = (now.measures().volume, tool.measures().volume);
+        let near = |x: f64, y: f64| (x - y).abs() < 1e-8 * (a + b);
+        if let [Ok(union), _, Ok(common)] = &all {
+            prop_assert!(near(union + common, a + b), "{union}, {common} of {a}, {b}: {first:?} {taken:?} {u:?}");
+        }
+        if let [_, Ok(cut), Ok(common)] = &all {
+            prop_assert!(near(cut + common, a), "{cut} and {common} of {a}: {first:?} {taken:?} {u:?}");
+        }
+        if let Ok(made) = join(&now, &tool, *how) {
+            now = made.body;
+            taken.push((*u, *how));
+        }
+    }
+    let d = now.draw(Fineness { bow: 0.02, turn: 0.5 });
+    let d = d.ok_or_else(|| TestCaseError::fail(format!("not drawn: {first:?} {taken:?}")))?;
+    let (drawn, m) = (closed_but(&d, 0.02), now.measures());
+    // A ball bows both ways at once.
+    prop_assert!((drawn - m.volume).abs() < 0.04 * m.area, "{drawn} for {}, {first:?} {taken:?}", m.volume);
+    for i in 0..200 {
+        let t = f64::from(i);
+        let at = |step: f64, wide: f64| (t * step).fract() * wide;
+        let p = Point3::new(at(0.618_034, 16.0) - 8.0, at(0.754_878, 16.0) - 8.0, at(0.569_84, 18.0) - 5.0);
+        let (mut want, mut near) = (first.depth(p) > 0.0, first.depth(p).abs());
+        for (u, how) in &taken {
+            let d = u.depth(p);
+            near = near.min(d.abs());
+            want = match how {
+                Join::Union => want || d > 0.0,
+                Join::Cut => want && d < 0.0,
+                Join::Common => want && d > 0.0,
+            };
+        }
+        if near > 1e-2 {
+            prop_assert_eq!(now.contains(place.apply_point(p)), Some(want), "at {:?} of {:?} {:?}", p, first, taken);
+        }
+    }
+    Ok(taken.len())
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(300))]
+
+    /// Shapes about one axis in no special place, cut level and through it: none is refused, but for two wedges that touch
+    /// along the axis alone, and for a round face left with more than four sides.
+    #[test]
+    fn turned_shapes_anywhere(first in free(), steps in prop::collection::vec((free(), how()), 1..4), place in place()) {
+        let side = |s: &Shape| matches!(s, Shape::Side { .. });
+        let wedges = steps.iter().filter(|(s, _)| side(s)).count() + usize::from(side(&first)) > 1;
+        agrees(&first, &steps, &place, |e| patch(e) || wedges && touches(e))?;
+    }
+
+    /// In whole numbers, where circles fall together and surfaces touch: right, or no solid.
+    #[test]
+    fn turned_shapes_in_whole_numbers(first in whole(), steps in prop::collection::vec((whole(), how()), 1..4), place in place()) {
+        agrees(&first, &steps, &place, |e| patch(e) || touches(e))?;
+    }
+
+    /// Upright blocks beside, on and across them: made right, or refused by name.
+    #[test]
+    fn blocks_and_turned_shapes(first in whole(), steps in prop::collection::vec((block(), how()), 1..4), place in place()) {
+        agrees(&first, &steps, &place, |e| patch(e) || touches(e) || matches!(e, Refusal::Slanting { .. }))?;
+    }
+}
+
+fn near(b: &Body, want: f64) {
+    let v = b.measures().volume;
+    assert!((v / want - 1.0).abs() < 1e-12, "{v} for {want}");
+}
+
+/// A round top 30 thick with its lower edge rounded, on four square legs and on four round ones.
+#[test]
+fn a_table_with_a_rounded_edge_stands_on_its_legs() {
+    let top = vec![
+        ((0.0, 700.0), Span::Line),
+        ((490.0, 700.0), arc(490.0, 710.0, true)),
+        ((500.0, 710.0), Span::Line),
+        ((500.0, 730.0), Span::Line),
+        ((0.0, 730.0), Span::Line),
+    ];
+    let frame = Frame::new(Point3::ORIGIN, -Dir3::Y, Some(Dir3::X));
+    let top = turn(&[ring(&top)], &frame, [Point2::ORIGIN, Point2::new(0.0, 1.0)], None, Tol::RESOLUTION).unwrap().body;
+    let whole = top.measures().volume;
+    for round in [false, true] {
+        let mut table = top.clone();
+        for (x, y) in [(-280.0, -280.0), (240.0, -280.0), (240.0, 240.0), (-280.0, 240.0)] {
+            let leg = if round {
+                crate::rig::round_prism(&circle(x + 20.0, y + 20.0, 20.0), &[], 0.0, 700.0)
+            } else {
+                prism(&rect(x, y, x + 40.0, y + 40.0), &[], 0.0, 700.0)
+            };
+            table = join(&table, &Body::new(leg).unwrap(), Join::Union).unwrap().body;
+        }
+        near(&table, whole + 4.0 * 700.0 * if round { 400.0 * PI } else { 1600.0 });
+        assert_eq!((table.solids(), table.genus()), (1, 0));
+    }
+}
+
+/// A door's knob: a turned one stands on the door's face, and joins it on both sides.
+#[test]
+fn a_knob_stands_on_a_door() {
+    let door = Body::new(prism(&rect(0.0, 0.0, 900.0, 40.0), &[], 0.0, 2100.0)).unwrap();
+    let knob: crate::rig::Round = vec![
+        ((0.0, 0.0), Span::Line),
+        ((25.0, 0.0), Span::Line),
+        ((10.0, 15.0), Span::Line),
+        ((10.0, 40.0), arc(0.0, 40.0 + 600.0f64.sqrt(), true)),
+        ((0.0, 40.0 + 600.0f64.sqrt() + 700.0f64.sqrt()), Span::Line),
+    ];
+    let mut now = door.clone();
+    let mut want = door.measures().volume;
+    for (y, out) in [(0.0, -Dir3::Y), (40.0, Dir3::Y)] {
+        // The outline's own up is the way out of the door.
+        let x = Dir3::X;
+        let frame = Frame::new(Point3::new(830.0, y, 1000.0), Dir3::new(x.vec().cross(out.vec())).unwrap(), Some(x));
+        let line = [Point2::ORIGIN, Point2::new(0.0, 1.0)];
+        let knob = turn(&[ring(&knob)], &frame, line, None, Tol::RESOLUTION).unwrap().body;
+        want += knob.measures().volume;
+        now = join(&now, &knob, Join::Union).unwrap().body;
+    }
+    near(&now, want);
+    assert_eq!((now.solids(), now.genus()), (1, 0));
+    // A block that cuts the knob beside its axis leaves a curve no edge can follow yet.
+    let aside = Body::new(prism(&rect(835.0, -100.0, 900.0, -1.0), &[], 900.0, 200.0)).unwrap();
+    let refused = join(&now, &aside, Join::Cut).unwrap_err();
+    assert!(matches!(refused, Refusal::Slanting { .. }), "{refused}");
+}
+
+/// Half a ball, a quarter and an eighth, by planes through its middle; and a hole along the axis with its edge sunk.
+#[test]
+fn a_ball_in_parts_and_a_sunk_hole() {
+    let by = Transform::translation(Vec3::new(0.0, 0.0, 0.0));
+    let mut now = Shape::Ball { z: 3.0, r: 5.0 }.body(&by);
+    let whole = 500.0 * PI / 3.0;
+    let cuts = [Shape::Side { degrees: 20.0 }, Shape::Side { degrees: 110.0 }, Shape::Slab { z: (3.0, 20.0) }];
+    for (i, cut) in cuts.into_iter().enumerate() {
+        now = join(&now, &cut.body(&by), Join::Common).unwrap().body;
+        near(&now, whole / f64::from(2 << i));
+    }
+    assert_eq!(now.counts().faces, 4);
+    let plate = Body::new(prism(&rect(-20.0, -20.0, 20.0, 20.0), &[], 0.0, 10.0)).unwrap();
+    let hole = Shape::Cone { z: (-1.0, 11.0), r: (3.0, 3.0) }.body(&by);
+    let sink = Shape::Cone { z: (7.0, 11.0), r: (2.0, 6.0) }.body(&by);
+    let made = join(&join(&plate, &hole, Join::Cut).unwrap().body, &sink, Join::Cut).unwrap().body;
+    // From 3 wide at 8 to 5 at the top.
+    near(&made, 16000.0 - PI * (9.0 * 8.0 + 2.0 / 3.0 * (9.0 + 15.0 + 25.0)));
+    assert_eq!((made.genus(), made.counts().faces), (1, 6 + 2 + 2));
+}

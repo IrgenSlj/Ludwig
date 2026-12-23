@@ -17,5 +17,6 @@ mod seen_turned;
 mod solids;
 mod sweeps;
 mod triangles;
+mod turned_booleans;
 mod turned_cuts;
 mod turns;

@@ -14,7 +14,7 @@ use crate::draft::{Cylinder, Draft, DraftArc, DraftFace, Step, Surface, Turned, 
 use crate::fault::{Fault, Part};
 use crate::near::point_segment;
 use crate::parts::Parts;
-use crate::surface::{Flat, corners};
+use crate::surface::{Chart, Flat};
 use contact::contacts;
 use ludwig_math::area::{Span, loop_crossings};
 use ludwig_math::sorted::sort_by;
@@ -190,23 +190,21 @@ fn reversed(l: &[Half]) -> Vec<Half> {
 fn place(split: &Split, s: usize, f: usize, piece: &Loops) -> Option<Place> {
     let (own, other) = (&split.sides[s], &split.sides[1 - s]);
     let chart = own.chart(f);
-    let p = if let Surface::Turned(_) = own.body.faces[f].surface {
-        // Never cut, so its middle speaks for it.
-        let (low, high) = corners(&own.flat[f][0]);
-        chart.solid(low.midpoint(high))
-    } else {
-        let flat: Vec<Flat> = piece.iter().map(|l| split.flat(&chart, l)).collect();
-        chart.solid(inner(&flat)?)
+    let flat: Vec<Flat> = piece.iter().map(|l| split.flat(&chart, l)).collect();
+    let at = |share: f64| {
+        let p = chart.solid(inner(&flat, share)?);
+        if let Some((_, same)) = split.level[s][f].iter().find(|(g, _)| other.covers(*g, p)) {
+            return Some(if *same { Place::Same } else { Place::Opposite });
+        }
+        Some(if other.body.contains(p)? { Place::Inside } else { Place::Outside })
     };
-    if let Some((_, same)) = split.level[s][f].iter().find(|(g, _)| other.covers(*g, p)) {
-        return Some(if *same { Place::Same } else { Place::Opposite });
-    }
-    Some(if other.body.contains(p)? { Place::Inside } else { Place::Outside })
+    // A round face may touch this one at the very point asked for, so there are two more.
+    [0.5, 0.37, 0.71].into_iter().find_map(at)
 }
 
-/// A point well inside a flat region: on a line square to its longest edge, half way along the widest stretch inside.
-/// The line passes as far as it can from every corner and from where an arc turns back, so it touches no other edge.
-fn inner(flat: &[Flat]) -> Option<Point2> {
+/// A point well inside a flat region: on a line square to its longest edge, that share of the way along the widest stretch
+/// inside. With a half, the line passes as far as it can from every corner and from where an arc turns back, so it touches no other edge.
+fn inner(flat: &[Flat], share: f64) -> Option<Point2> {
     let outline = &flat[0];
     let edge = |i: usize| (outline.points[i], outline.points[(i + 1) % outline.points.len()]);
     let long = |i: usize| edge(i).0.distance(edge(i).1);
@@ -226,7 +224,7 @@ fn inner(flat: &[Flat]) -> Option<Point2> {
     stops.retain(|s| (low..=high).contains(s));
     sort_by(&mut stops, f64::total_cmp);
     let widest = |all: &mut dyn Iterator<Item = [f64; 2]>| all.max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0])));
-    let middle = |[a, b]: [f64; 2]| 0.5 * (a + b);
+    let middle = |[a, b]: [f64; 2]| a + share * (b - a);
     let at = middle(widest(&mut stops.windows(2).map(|w| [w[0], w[1]]))?);
     let mut cross = vec![];
     for l in flat {
@@ -256,9 +254,18 @@ fn straighten(split: &mut Split, kept: &mut [Kept]) {
             }
         }
     }
+    // Two meridians that meet in a tip are one circle, but edges of two sides.
+    let mut tips = vec![false; joins.len()];
+    for k in kept.iter() {
+        let chart = Chart::new(&k.surface, &Flat::default());
+        for h in k.loops.iter().flatten() {
+            let node = &split.nodes[h.from];
+            tips[h.from] |= chart.tip(node.at, node.tol);
+        }
+    }
     // What a strand has become a part of.
     let mut part: Vec<Option<usize>> = vec![];
-    for n in 0..joins.len() {
+    for n in (0..joins.len()).filter(|n| !tips[*n]) {
         let [a, b] = joins[n][..] else { continue };
         let Some(one) = joined(split, a, b) else { continue };
         part.resize(split.strands.len(), None);

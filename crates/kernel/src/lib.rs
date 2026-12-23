@@ -16,6 +16,7 @@
 #![forbid(unsafe_code)]
 
 mod adapter;
+mod band;
 mod body;
 mod boolean;
 mod check;

@@ -43,7 +43,7 @@ pub(crate) struct Face {
     pub shell: usize,
 }
 
-/// A solid: closed shells of flat and cylindrical faces that has passed every check. It never changes; an operation makes another.
+/// A solid: closed shells of flat, cylindrical and turned faces that has passed every check. It never changes; an operation makes another.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Body {
     pub(crate) vertices: Vec<Vertex>,

@@ -109,6 +109,15 @@ impl<'a> Parts<'a> {
         covers(&self.body.faces[f].surface, &self.flat[f], p)
     }
 
+    /// Whether a face lies on one side of a plane, and off it.
+    pub fn beyond(&self, f: usize, plane: &Surface, limit: f64) -> bool {
+        let Some(p) = plane.plane() else { return false };
+        let n = p.normal().vec();
+        let (low, high) = self.body.reach(&self.body.faces[f], &self.flat[f], n);
+        let level = p.origin().to_vec().dot(n);
+        low > level + limit || high < level - limit
+    }
+
     pub fn chart(&self, f: usize) -> Chart<'_> {
         Chart::new(&self.body.faces[f].surface, &self.flat[f][0])
     }
