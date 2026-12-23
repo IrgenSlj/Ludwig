@@ -345,10 +345,11 @@ fn two_cylinders_near_each_other_at_an_angle_are_refused_by_name() {
         let got = Body::new(d).unwrap_err();
         let faces = |f: &Fault| matches!(f, Fault::Unjudged { a: Part::Face(_), b: Part::Face(_) });
         assert!(!got.is_empty() && got.iter().all(faces), "{got:?}");
-        // Its end beside the first, clear of it by a quarter of a millimetre: the arc of that end is named.
-        let beside = Transform::translation(Vec3::new(43.0, 9.3, 0.0));
-        let d = shuffled(&with(upright.clone(), pin(&turn.then(&beside))), seed);
-        let got = Body::new(d).unwrap_err();
+        // Its end beside the first, a quarter of a millimetre off: a plane goes between them. Less far out it runs into the
+        // first, and the arc of that end is named.
+        let beside = |y| pin(&turn.then(&Transform::translation(Vec3::new(43.0, y, 0.0))));
+        assert_eq!(Body::new(shuffled(&with(upright.clone(), beside(9.3)), seed)).unwrap().counts().shells, 2);
+        let got = Body::new(shuffled(&with(upright.clone(), beside(8.9)), seed)).unwrap_err();
         assert!(
             !got.is_empty() && got.iter().all(|f| matches!(f, Fault::Unjudged { a: Part::Arc(_), b: Part::Face(_) })),
             "{got:?}"

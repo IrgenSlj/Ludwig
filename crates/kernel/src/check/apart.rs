@@ -9,7 +9,8 @@
 //! A plane and a cylinder's face meet in such lines too: straight ones, or a curve that would have to go right round to
 //! close, and no face does. So do two cylinders whose axes are parallel, two surfaces turned about one axis, and one with a
 //! plane square to its axis or through it. Any two others with a round face may meet in a loop inside both faces that no
-//! edge finds, so those are refused by name unless they keep apart in height, or in distance from an axis ([`apart`]).
+//! edge finds, so those are refused by name unless they keep apart in height, in distance from an axis, or on either side of
+//! a plane ([`apart`]).
 //!
 //! Where two vertices meet, their edges and faces do too. Only the meetings of the smallest parts are reported.
 

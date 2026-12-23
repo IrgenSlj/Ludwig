@@ -2,6 +2,7 @@
 //! surface meets another in a curve no edge can follow, this tells the everyday parts apart: a leg under a round top
 //! with a rounded edge lies below that edge and nearer the axis.
 
+use crate::between;
 use crate::body::Course;
 use crate::draft::{Meridian, Surface, Turned};
 use crate::parts::Parts;
@@ -95,10 +96,11 @@ impl Band {
 
 /// Whether an edge cannot meet a round face but at an end of its own, which is asked for itself.
 pub(crate) fn misses(edge: &Course, parts: &Parts, f: usize, limit: f64) -> bool {
-    Band::new(parts, f).is_some_and(|b| {
+    let by_band = Band::new(parts, f).is_some_and(|b| {
         let shared = common(b.z, b.heights(edge));
         shared <= if let Course::Straight(_) = edge { limit } else { -limit } || b.far(edge) < b.out.0 - limit
-    })
+    });
+    by_band || between::edge(edge, parts, f, limit)
 }
 
 /// Whether two faces are known to keep clear of each other but at their edges.
@@ -108,4 +110,5 @@ pub(crate) fn apart(a: &Parts, f: usize, b: &Parts, g: usize, limit: f64) -> boo
         || b.beyond(g, one, limit)
         || Band::new(a, f).is_some_and(|band| band.clear(b, g, limit))
         || Band::new(b, g).is_some_and(|band| band.clear(a, f, limit))
+        || between::faces(a, f, b, g, limit)
 }

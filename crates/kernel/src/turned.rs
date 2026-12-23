@@ -26,7 +26,7 @@ pub(crate) fn spoke(axis: &Frame, angle: f64) -> Vec3 {
     axis.x() * cos(angle) + axis.y() * sin(angle)
 }
 
-fn lifted(axis: &Frame, q: Point2, angle: f64) -> Point3 {
+pub(crate) fn lifted(axis: &Frame, q: Point2, angle: f64) -> Point3 {
     axis.origin + spoke(axis, angle) * q.x + axis.z() * q.y
 }
 
